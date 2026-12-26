@@ -425,6 +425,8 @@ import { CpapRender } from './cpapdex-render.js';
       renderResults();
       var lead = res.nights.length > 1 ? 'Loaded ' + res.nights.length + ' nights' : '';
       if (res.strError) note += (note ? ' \u00b7 ' : '') + 'could not read the daily summary in STR.edf (' + res.strError + ')';
+      var lost = res.eventOnlyUnplaced;
+      if (lost && lost.sets > 0) note += (note ? ' \u00b7 ' : '') + lost.events + ' scored event' + (lost.events === 1 ? '' : 's') + ' in no night: an event file with no therapy file for its night';
       setStatus(lead + (lead && note ? ' \u00b7 ' : '') + note, kept.failed.length || res.strError ? 'error' : '');
     } catch (err) {
       setStatus(err.message || String(err), 'error');
@@ -468,6 +470,7 @@ import { CpapRender } from './cpapdex-render.js';
     var clusters = groupEdfFiles(files);
     if (!clusters.length) throw new Error('no recognizable AirSense EDF files (expected *_BRP/PLD/SA2/EVE/CSL.edf)');
     var sessions = [],
+      allSets = [],
       badClock = [],
       cache = [];
     clusters.forEach(function (c) {
@@ -481,6 +484,7 @@ import { CpapRender } from './cpapdex-render.js';
            missing pressure channel for a set that held both. */
         if (!set[t].clock) badClock.push(c.files[t].name + ' ("' + set[t].startDate + ' ' + set[t].startTime + '")');
       });
+      allSets.push(set);
       // the same decoded files give the same session, so a drop that adds one night decodes no other again
       var hit = SESSION_CACHE.filter(function (h) {
         return (
@@ -514,6 +518,8 @@ import { CpapRender } from './cpapdex-render.js';
       nn.clockAlignment = CpapDsp.nightClockAlignment(nn.sessions); // before the STR rule reads it
       return nn;
     });
+    // a set with events and no therapy file builds no session; `lost` counts the sets that no night can take
+    var lost = CpapDsp.attachEventOnlySets(nights, allSets);
     // STR.edf daily summary (CPAPDEX-STR-SUMMARY-INGEST): the device's own declared mode + RERA + CSR +
     // prescription. It carries no timestamp prefix and no FILE_TYPES suffix, so it never clustered into
     // a session above — parse it separately here and attach to matching nights (inferred mode untouched).
@@ -533,7 +539,7 @@ import { CpapRender } from './cpapdex-render.js';
     // AFTER attachAcqEvidence, which is what supplies the offset.
     CpapDsp.applyStrClockOffset(nights);
     nights.sort(_cpByStamp('t0Ms'));
-    return { nights: nights, clusters: clusters, sessions: sessions, strError: strError };
+    return { nights: nights, clusters: clusters, sessions: sessions, strError: strError, eventOnlyUnplaced: lost };
   }
 
   /* The session that shares the most time with the live record, or the first one when none shares any

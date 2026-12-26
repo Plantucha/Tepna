@@ -1956,6 +1956,38 @@
     });
     return { n: seen ? n : null, texts: texts.sort() };
   }
+  /* EDF-1 (board #26741) — A SET WITH SCORED EVENTS AND NO THERAPY RECORD BUILDS NO SESSION, AND THE
+     NIGHT SAYS SO. `buildSessionFromEdf` answers null for it, because no file states a span, and the
+     events then left the night with no word. Each night takes the count of such sets and of their
+     events. EDF-5 (board #26755): a set goes only to the night that has the same `nightKey`. With no
+     such night, or no readable start in the event file, no night takes it, because its events belong
+     to none of them. The return value counts these sets, and the page states them for the drop. */
+  function attachEventOnlySets(nights, sets) {
+    var ns = nights || [],
+      unplaced = { sets: 0, events: 0 };
+    ns.forEach(function (n) {
+      n.eventOnlySets = { sets: 0, events: 0 };
+    });
+    (sets || []).forEach(function (set) {
+      var th = set && (set.PLD || set.BRP || set.SA2);
+      if (!set || (th && th.clock)) return;
+      var nEv = eveEvents(set.EVE && set.EVE.annotations, null).length;
+      if (!nEv) return;
+      var key = nightKey(set.EVE.clock ? set.EVE.clock.t0Ms : null);
+      var home = ns.filter(function (n) {
+        return (
+          key != null &&
+          (n.sessions || []).some(function (s) {
+            return nightKey(s.t0Ms) === key;
+          })
+        );
+      })[0];
+      var to = home ? home.eventOnlySets : unplaced;
+      to.sets++;
+      to.events += nEv;
+    });
+    return unplaced;
+  }
   // EVE annotations (absolute tMs) → session-relative events {type,timeSec,durSec,class}
   function eveEvents(annotations, sessionT0Ms) {
     if (!annotations) return [];
@@ -4272,6 +4304,7 @@
     }
     if (!sessions.length) return null;
     var night = buildNight(sessions);
+    attachEventOnlySets([night], sets);
     if (comps) night.clockAlignment = nightClockAlignment(sessions);
     return night;
   }
@@ -4784,6 +4817,7 @@
     complianceWindow: complianceWindow,
     withoutFutureNights: withoutFutureNights,
     eveEvents: eveEvents,
+    attachEventOnlySets: attachEventOnlySets,
     eveClassToType: eveClassToType,
     periodicBreathingSec: periodicBreathingSec,
     periodicBreathingSpans: periodicBreathingSpans,

@@ -541,6 +541,8 @@
            mask-on time at all, which manufactures a determinate answer out of an absence. It now
            reads the resolver above, and it answers `null` when that figure is absent. */
         lowUsage: usageH == null ? null : usageH < 2,
+        // EDF-1: scored events of a set with no therapy record. Written only when the night has one.
+        ...(night.eventOnlySets && night.eventOnlySets.sets > 0 ? { eventOnlySets: night.eventOnlySets } : {}),
         truncatedSessions: (night.sessions || []).filter(function (s) {
           return s.truncated;
         }).length

@@ -93594,6 +93594,7 @@
         };
         var dsp = {
           groupByNight: D.groupByNight,
+          attachEventOnlySets: D.attachEventOnlySets,
           attachStrSummary: function () {},
           attachAcqEvidence: D.attachAcqEvidence,
           applyStrClockOffset: function () {},
@@ -159764,6 +159765,94 @@
               .join(','),
             '5,5'
           );
+          /* EDF-1 (board #26739, #26741). Two EVE/CSL pairs 13 s apart, then the waveforms, in
+             made-up names. The assertions compare the MEMBERS, because the first-match rule
+             gives two sets as well. */
+          var members = function (names) {
+            return CE.groupSessionSets(names).map(function (c) {
+              return Object.keys(c.byType)
+                .sort()
+                .map(function (t) {
+                  return t + '@' + c.byType[t].file.slice(9, 15);
+                })
+                .join(' ');
+            });
+          };
+          var twoPairs = [
+            '20260102_210015_CSL.edf',
+            '20260102_210015_EVE.edf',
+            '20260102_210028_CSL.edf',
+            '20260102_210028_EVE.edf',
+            '20260102_210033_BRP.edf',
+            '20260102_210033_PLD.edf',
+            '20260102_210033_SA2.edf'
+          ];
+          var mem = members(twoPairs);
+          T.eq('EDF-1 · the first EVE/CSL pair gets no waveform', mem[0], 'CSL@210015 EVE@210015', JSON.stringify(mem));
+          T.eq('EDF-1 · the waveforms join the NEAREST pair', mem[1], 'BRP@210033 CSL@210028 EVE@210028 PLD@210033 SA2@210033', JSON.stringify(mem));
+          T.eq('EDF-1 · the input order does not matter', JSON.stringify(members(twoPairs.slice().reverse())), JSON.stringify(mem));
+          /* An equal distance needs one stamp on two sets: a name given twice opens the second. */
+          var tie = members(['20260102_210000_EVE.edf', '20260102_210000_EVE.edf', '20260102_210010_BRP.edf']);
+          T.eq('EDF-1 · an equal distance keeps the EARLIER set', JSON.stringify(tie), JSON.stringify(['BRP@210010 EVE@210000', 'EVE@210000']));
+          var CD1 = env.CPAPDex,
+            D1 = env.CpapDsp;
+          if (!CD1 || !D1 || typeof D1._synthEdfSet !== 'function') {
+            T.skip('EDF-1 · the night through CPAPDex.compute', 'CPAPDex not co-loaded in this runner');
+          } else {
+            /* The decoded files by name: the early event file holds no scored event, the later one holds
+               the events of the synthetic night. */
+            var full = D1._synthEdfSet({ oxi: true, cs: true });
+            var quiet = function (rec) {
+              return Object.assign({}, rec, { annotations: [] });
+            };
+            var decoded = {
+              '20260102_210015_CSL.edf': quiet(full.CSL),
+              '20260102_210015_EVE.edf': quiet(full.EVE),
+              '20260102_210028_CSL.edf': full.CSL,
+              '20260102_210028_EVE.edf': full.EVE,
+              '20260102_210033_BRP.edf': full.BRP,
+              '20260102_210033_PLD.edf': full.PLD,
+              '20260102_210033_SA2.edf': full.SA2
+            };
+            var asSets = CE.groupSessionSets(twoPairs).map(function (c) {
+              var o = {};
+              Object.keys(c.byType).forEach(function (t) {
+                o[t] = decoded[c.byType[t].file];
+              });
+              return o;
+            });
+            var nx = CD1.compute({ edfSets: asSets });
+            T.ok('EDF-1 · the night has an AHI above 0', nx.metrics.residualAHI > 0, String(nx.metrics.residualAHI));
+            T.eq('EDF-1 · …equal to the AHI of the one full set', nx.metrics.residualAHI, CD1.compute({ edfSets: [full] }).metrics.residualAHI);
+            T.ok('EDF-1 · control: no event-only set, so the export names none', !('eventOnlySets' in nx.quality), JSON.stringify(nx.quality));
+            /* A set with scored events and no therapy file builds no session. The night says so. */
+            var nScored = D1.eveEvents(full.EVE.annotations, null).length;
+            var lost = CD1.compute({ edfSets: [{ EVE: full.EVE }, { BRP: full.BRP, PLD: full.PLD, SA2: full.SA2, EVE: quiet(full.EVE) }] });
+            T.ok('control · the synthetic night holds scored events', nScored > 0, String(nScored));
+            T.eq('EDF-1 · the export counts the set and its events', JSON.stringify(lost.quality.eventOnlySets), JSON.stringify({ sets: 1, events: nScored }));
+            /* EDF-5 · a set joins only the night that has its night key. */
+            var evT = full.EVE.clock.t0Ms,
+              nightAt = function (t) {
+                return { sessions: [{ t0Ms: t }] };
+              },
+              counts = function (nights, eve) {
+                var un = D1.attachEventOnlySets(nights, [{ EVE: eve }]);
+                return nights
+                  .map(function (n) {
+                    return n.eventOnlySets.events;
+                  })
+                  .concat(un.sets, un.events)
+                  .join(',');
+              };
+            T.eq('EDF-5 · the night of the same key takes the count', counts([nightAt(evT - 86400000), nightAt(evT + 5000)], full.EVE), '0,' + nScored + ',0,0');
+            T.eq('EDF-5 · an event file of a third day joins neither night', counts([nightAt(evT - 86400000), nightAt(evT + 86400000)], full.EVE), '0,0,1,' + nScored);
+            T.eq('EDF-5 · one night of a different day does not take it', counts([nightAt(evT + 86400000)], full.EVE), '0,1,' + nScored);
+            T.eq('EDF-5 · an event file with no readable start joins no night', counts([nightAt(evT)], Object.assign({}, full.EVE, { clock: null })), '0,1,' + nScored);
+            if (env.CpapRender && typeof env.CpapRender.renderKPIs === 'function') {
+              var nn1 = CD1.buildNightFromSets({ edfSets: [{ EVE: full.EVE }, { PLD: full.PLD, BRP: full.BRP, EVE: quiet(full.EVE) }] });
+              T.ok('EDF-1 · the AHI tile states the events it does not count', env.CpapRender.renderKPIs(nn1).indexOf(nScored + ' scored events not counted: a session with no therapy file') !== -1);
+            }
+          }
         }
       }
     });

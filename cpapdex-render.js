@@ -313,13 +313,19 @@ import { CpapDsp } from './cpapdex-dsp.js';
     if (nm && nm.usageHours != null && isFinite(nm.usageHours)) return { h: nm.usageHours, word: ' h mask-on' };
     return null;
   }
+  /* EDF-1 (board #26741) — the scored events of a set with no therapy file stand in no index. */
+  function _cpEventOnlyClause(night) {
+    var x = night && night.eventOnlySets;
+    if (!x || !(x.sets > 0)) return '';
+    return ' \u00b7 ' + x.events + ' scored event' + (x.events === 1 ? '' : 's') + ' not counted: ' + (x.sets === 1 ? 'a session' : x.sets + ' sessions') + ' with no therapy file';
+  }
   function _cpAhiSub(nm, night) {
     /* Tern batch 191 S3 — the token set this line explains gained `events-outside-mask-on`, and a
        bare token does not tell a reader that the device kept scoring after the mask came off. The
        dictionary above already holds the sentence for every token the node can write. */
-    if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored';
+    if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return (nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored') + _cpEventOnlyClause(night);
     var span = _cpScoredSpan(nm);
-    return (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) + _cpUnmeasuredClause(night);
+    return (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) + _cpUnmeasuredClause(night) + _cpEventOnlyClause(night);
   }
 
   function renderKPIs(night) {
