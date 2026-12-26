@@ -83,7 +83,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -131,7 +131,15 @@ export const resumeDone = (done) => (done.includes('stamp') ? done : []);
 
 /* Does a resume read main before its first step? Only between the commit and the merge: before the
    commit the steps `gate` and `commit` read it, and after the merge the release is on main. */
-export const resumeGuards = (done) => done.includes('commit') && !done.includes('merge');
+export const resumeGuards = (done, pr = 'NONE') => done.includes('commit') && !done.includes('merge') && pr !== 'MERGED';
+
+/* RL-1 (Tern, #26777). Is the run that the state names alive on this host? The state holds the
+   process number and the host of its run. `alive(pid)` is injected, so the selftest has no process.
+   The state folder belongs to one machine, so a different host name is a renamed machine: its
+   process numbers name nothing here. */
+export function runLive(st, { host, self, alive }) {
+  return Boolean(st && st.pid && st.pid !== self && st.host === host && alive(st.pid));
+}
 
 /* ── transient API failures ─────────────────────────────────────────────────────────────────────
    Measured 2026-11-12: one transient GitHub error at the `pr` step killed the v2.32.0 chain AFTER
@@ -809,21 +817,45 @@ export function parseNameStatus(text) {
     });
 }
 
-export function isBuildInput(path, inlined, tools) {
-  if (inlined.includes(path) || tools.includes(path)) return true;
+/* RL-3 (Tern, #26777): what `build-docs.mjs` reads and no other rule names. `git ls-files` text and
+   the text of `suite.manifest.json` → the paths that have a twin below `docs/` (the builder copies
+   them; it copies no Markdown), and each `authoritativeContext` path (it goes into `llms-full.txt`). */
+export function docInputs(lsFilesText, manifestText) {
+  const files = new Set(
+    String(lsFilesText || '')
+      .split('\n')
+      .filter(Boolean)
+  );
+  const out = new Set();
+  for (const f of files) {
+    const twin = f.startsWith('docs/') ? f.slice(5) : '';
+    if (twin && files.has(twin) && !/\.md$/i.test(twin)) out.add(twin);
+  }
+  let ctx = [];
+  try {
+    ctx = JSON.parse(manifestText).authoritativeContext || [];
+  } catch {
+    /* An unreadable manifest names no path here. The manifest is a root file, so main's change to it stops the run by itself. */
+  }
+  for (const d of Array.isArray(ctx) ? ctx : []) if (d && typeof d.repoPath === 'string' && d.repoPath) out.add(d.repoPath);
+  return [...out].sort();
+}
+
+export function isBuildInput(path, inlined, tools, docs = []) {
+  if (inlined.includes(path) || tools.includes(path) || docs.includes(path)) return true;
   if (/\.src\.html$/.test(path) || /^codegen\//.test(path)) return true;
   return !path.includes('/') && /\.(js|mjs|cjs|css|json|html)$/.test(path);
 }
 
 /* THE DECISION, pure. `changed` is what main changed since the base, `release` is what the release
    tree changed since the base. */
-export function mainMoved({ changed, release, inlined, tools }) {
+export function mainMoved({ changed, release, inlined, tools, docs }) {
   const rel = new Set(release || []);
   const out = { shared: [], inputs: [], changesets: [], other: 0, stop: false };
   for (const c of changed || []) {
     if (rel.has(c.path)) out.shared.push(c.path);
     else if (c.status === 'A' && isChangeset(c.path)) out.changesets.push(c.path);
-    else if (isBuildInput(c.path, inlined || [], tools || [])) out.inputs.push(c.path);
+    else if (isBuildInput(c.path, inlined || [], tools || [], docs || [])) out.inputs.push(c.path);
     else out.other++;
   }
   out.stop = out.shared.length + out.inputs.length > 0;
@@ -861,26 +893,22 @@ export function mainMovedText(m, base, head) {
 export function restampRefusal(f) {
   const no = (reason, why) => ({ reason, why });
   if (!f || !f.state) return no('no-run', 'no release-land run with a worktree is recorded on this machine');
+  if (f.live) return no('run-live', 'the run of v' + f.to + ' is alive (process ' + f.pid + '); stop it first');
   if (f.merged) return no('merged', 'the release PR of this run is merged; continue with --resume');
   if (f.pr == null) return no('pr-unreadable', 'the PR state of ' + f.branch + ' could not be read');
   if (f.pr === 'OPEN') return no('pr-open', f.branch + ' has an open PR; close it first (this tool uses no force push)');
   if (f.pr === 'MERGED') return no('pr-merged', f.branch + ' has a merged PR; continue with --resume');
   if (f.tag == null) return no('tag-unreadable', 'the tag v' + f.to + ' could not be read on origin');
   if (f.tag) return no('tag-exists', 'the tag v' + f.to + ' exists; this version is released');
+  /* RL-4: before the worktree test. The branch can hold a commit when its worktree is gone, and the
+     restamp removes the branch. */
+  if (f.foreign.length) {
+    const heads = f.foreign.slice(0, 4).map((c) => c.slice(0, 10));
+    return no('foreign-commit', 'the branch holds ' + f.foreign.length + ' commit(s) that this run did not make: ' + heads.join(' '));
+  }
   if (!f.worktree) return null;
   if (!f.branchOk) return no('not-my-worktree', f.path + ' is not on ' + f.branch);
   if (f.untracked.length) return no('untracked', 'the worktree holds ' + f.untracked.length + ' untracked path(s): ' + f.untracked.slice(0, 8).join(' '));
-  if (f.foreign.length)
-    return no(
-      'foreign-commit',
-      'the branch holds ' +
-        f.foreign.length +
-        ' commit(s) that this run did not make: ' +
-        f.foreign
-          .slice(0, 4)
-          .map((c) => c.slice(0, 10))
-          .join(' ')
-    );
   if (f.strange.length) return no('foreign-file', 'the worktree changed ' + f.strange.length + ' path(s) that a release cannot produce: ' + f.strange.slice(0, 8).join(' '));
   return null;
 }
@@ -1169,9 +1197,26 @@ function denylist() {
 
 /* ── the guard and the restamp (impure halves) ────────────────────────────────────────────────── */
 
+/* The base of the run. An old state holds none, so the branch answers; the read needs no worktree. */
 function baseOf(st) {
-  return st.base || must('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: st.worktree }).trim();
+  return st.base || must('git', ['merge-base', 'refs/heads/' + st.branch, 'origin/main'], { cwd: ROOT }).trim();
 }
+
+/* Does this process number name a live release-land run? A number that the kernel gave to another
+   program is not one. Where /proc gives no answer, a live number counts as the run. */
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+  } catch (e) {
+    if (!e || e.code !== 'EPERM') return false;
+  }
+  try {
+    return readFileSync('/proc/' + pid + '/cmdline', 'utf8').includes('release-land');
+  } catch {
+    return true;
+  }
+}
+const liveRun = (st) => runLive(st, { host: hostname(), self: process.pid, alive: pidAlive });
 
 /* Read main again and stop when the stamp is stale. `mainMoved` decides; this half only reads. */
 function guardMain(st) {
@@ -1184,7 +1229,9 @@ function guardMain(st) {
   /* exit 1 = no bundle carries the attribute; the list is then empty, and the other sets still hold. */
   const inlined = inlinedSources(sh('git', ['grep', '-h', '-o', '-E', 'data-inline-src="[^"]+"', '--', '*.html'], { cwd: st.worktree }).out);
   const tools = importClosure(BUILD_TOOL_ENTRIES, (f) => (existsSync(join(st.worktree, f)) ? readFileSync(join(st.worktree, f), 'utf8') : null));
-  const m = mainMoved({ changed, release, inlined, tools });
+  const manifest = join(st.worktree, 'suite.manifest.json');
+  const docs = docInputs(must('git', ['ls-files'], { cwd: st.worktree }), existsSync(manifest) ? readFileSync(manifest, 'utf8') : '');
+  const m = mainMoved({ changed, release, inlined, tools, docs });
   if (m.changesets.length) log(st, 'main added ' + m.changesets.length + ' changeset(s); they go into the next release: ' + m.changesets.join(' '));
   if (m.stop) throw refusal('main-moved', mainMovedText(m, base, head));
   log(st, 'main moved ' + base.slice(0, 10) + ' → ' + head.slice(0, 10) + ' (' + changed.length + ' path(s)); none is shared and none is a build input');
@@ -1213,6 +1260,13 @@ function restampFacts(st) {
   const remote = sh('git', ['ls-remote', '--tags', 'origin', 'refs/tags/v' + st.to], { cwd: ROOT });
   const local = sh('git', ['tag', '-l', 'v' + st.to], { cwd: ROOT });
   f.tag = remote.code !== 0 || local.code !== 0 ? null : Boolean(remote.out.trim() || local.out.trim());
+  f.live = liveRun(st);
+  f.pid = st.pid || null;
+  if (sh('git', ['rev-parse', '--verify', '-q', 'refs/heads/' + st.branch], { cwd: ROOT }).code === 0) {
+    f.foreign = must('git', ['log', '--format=%H', baseOf(st) + '..refs/heads/' + st.branch], { cwd: ROOT })
+      .split('\n')
+      .filter((c) => c && c !== st.commit);
+  }
   f.worktree = existsSync(st.worktree);
   if (!f.worktree) return f;
   f.branchOk = sh('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: st.worktree }).out.trim() === st.branch;
@@ -1220,9 +1274,6 @@ function restampFacts(st) {
   const cls = classifyStatus(must('git', ['status', '--porcelain'], { cwd: st.worktree }));
   f.untracked = cls.untracked;
   const base = baseOf(st);
-  f.foreign = must('git', ['log', '--format=%H', base + '..HEAD'], { cwd: st.worktree })
-    .split('\n')
-    .filter((c) => c && c !== st.commit);
   const gen = generatedSet();
   const touched = new Set(cls.add.concat(cls.del, must('git', ['diff', '--name-only', '--no-renames', base], { cwd: st.worktree }).split('\n').filter(Boolean)));
   f.strange = [...touched].filter((p) => !releaseProduces(p, gen)).concat(cls.other);
@@ -1283,7 +1334,21 @@ function newState(argv) {
   };
 }
 
+/* The run writes its process number and its host into the state, and takes them out at its end. A
+   run that died left its number; `runLive` then finds no such process. */
 function run(st) {
+  st.pid = process.pid;
+  st.host = hostname();
+  if (st.file) saveState(st);
+  try {
+    return runSteps(st);
+  } finally {
+    st.pid = null;
+    if (st.file) saveState(st);
+  }
+}
+
+function runSteps(st) {
   for (const step of remaining(st.done)) {
     st.current = step;
     log(st, `▸ ${step}`);
@@ -1388,14 +1453,20 @@ function main(argv) {
       console.error('nothing to resume');
       return 1;
     }
+    if (liveRun(st)) {
+      console.error('RESUME REFUSED (run-live): the run of v' + st.to + ' is alive (process ' + st.pid + '); stop it first');
+      return 1;
+    }
     st.failed = null;
     st.done = resumeDone(st.done);
     st.log.push(`[${nowIso().slice(11, 19)}] resume from ${remaining(st.done)[0] || 'nothing'}`);
     /* A resume after the commit meets no step that reads main, so the read is here. `gate` and `commit`
        read main themselves. A merged release is past the question: main moved BECAUSE it merged. */
-    if (resumeGuards(st.done)) {
+    const prNow = st.done.includes('pr') && !st.done.includes('merge') ? prStateOf(st.branch) : 'NONE';
+    if (prNow == null) st.log.push(`[${nowIso().slice(11, 19)}] the PR state of ${st.branch} could not be read; main is read without it`);
+    if (resumeGuards(st.done, prNow)) {
       try {
-        if (!st.done.includes('pr') || prStateOf(st.branch) === 'OPEN') guardMain(st);
+        guardMain(st);
       } catch (e) {
         st.failed = { step: remaining(st.done)[0], why: String(e.message || e), at: nowIso() };
         if (e && e.reason) st.failed.reason = e.reason;
@@ -1773,6 +1844,30 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
       !releaseProduces('oxydex-dsp.js', gen) && !releaseProduces('OxyDex.html', null) && !releaseProduces('changes/sub/a.md', gen),
       'a source file is not, and an unreadable builder list names no bundle'
     );
+    // RL-1 to RL-4 (Tern #26777)
+    const liveArgs = { host: 'rig', self: 10, alive: (pid) => pid === 77 };
+    ok(runLive({ pid: 77, host: 'rig' }, liveArgs) && !runLive({ pid: 78, host: 'rig' }, liveArgs), 'RL-1: a run is alive when its process is, and a dead number is no run');
+    ok(!runLive({ pid: 77, host: 'box' }, liveArgs) && !runLive({ pid: null, host: 'rig' }, liveArgs) && !runLive(null, liveArgs), 'RL-1: another host, no number and no state are not a live run');
+    ok(!runLive({ pid: 77, host: 'rig' }, { ...liveArgs, self: 77 }), 'RL-1: the process that asks is not a second run');
+    ok(why({ live: true, pid: 77 }) === 'run-live' && /process 77/.test(restampRefusal({ ...base, live: true, pid: 77 }).why), 'RL-1: a live run refuses the restamp, and the text names the process');
+    const past = ['plan', 'worktree', 'stamp', 'commit', 'push', 'pr'];
+    ok(resumeGuards(past, null) && resumeGuards(past, 'OPEN') && resumeGuards(past, 'CLOSED'), 'RL-2: a PR state that could not be read still reads main, as an open PR does');
+    ok(!resumeGuards(past, 'MERGED'), 'RL-2: only a merged PR is past the read of main');
+    const docs = docInputs(
+      'docs/a/pic.png\na/pic.png\ndocs/x.md\nx.md\ndocs/only.html\nhow/image-slot.js\ndocs/how/image-slot.js\ndocs/LEXICON.md',
+      '{"authoritativeContext":[{"repoPath":"ORIENTATION.md"},{"repoPath":"docs/LEXICON.md"},{"note":"none"}]}'
+    );
+    ok(
+      docs.join(' ') === 'ORIENTATION.md a/pic.png docs/LEXICON.md how/image-slot.js',
+      'RL-3: a path with a twin below docs/ and each context path are doc inputs, and a Markdown twin is not: ' + docs.join(' ')
+    );
+    ok(docInputs('docs/a.png\na.png', 'not json').join() === 'a.png', 'RL-3: an unreadable manifest keeps the twins');
+    const withDocs = (line) => mainMoved({ changed: parseNameStatus(line), release, inlined: inl, tools, docs });
+    ok(
+      withDocs('M\tORIENTATION.md').stop && withDocs('M\thow/image-slot.js').inputs.length === 1 && !mm('M\tORIENTATION.md').stop && !withDocs('M\tx.md').stop,
+      'RL-3: a doc input alone stops the run'
+    );
+    ok(why({ worktree: false, branchOk: false, foreign: ['d'.repeat(40)] }) === 'foreign-commit', 'RL-4: a foreign commit refuses when the worktree is gone also');
     ok(ARGV_SPEC.boolean.includes('--restamp'), 'the flag --restamp is one that the guard accepts');
   }
   // every step has a runner, in order
