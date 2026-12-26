@@ -137,6 +137,27 @@ const CLAMP_CASES = [];
   const exact = (k) => Array.from({ length: k }, (_, i) => (i < 8 ? 54 : 55 + ((i * 7) % 40)));
   for (const k of [19, 20, 21]) CLAMP_CASES.push(exact(k));
   for (const k of [19, 20, 21]) CLAMP_CASES.push(exact(k).flatMap((v, i) => (i % 4 ? [v] : [v, NaN])));
+  /* BOTH ENDS, WITH THE KNOWN VENDOR BAND ON ITS EDGES. The lists above have a rail at 54 or far outside
+     the band, and none has a rail at both ends. So no input separated `>= 53` from `> 53`, or one `&&` of
+     the vendor rule from `||`. Each end has `[at the bound, one unit inside, two units inside]` readings:
+     a full rail stands alone (30×), a soft rail has 3× its neighbours, and `none` is one reading. */
+  const FULL = [30, 0, 0];
+  const SOFT = [30, 10, 10];
+  const NONE = [1, 0, 0];
+  const twoEnds = (lo, hi, atLo, atHi) => {
+    const v = [];
+    atLo.forEach((n, d) => v.push(...new Array(n).fill(lo + d)));
+    atHi.forEach((n, d) => v.push(...new Array(n).fill(hi - d)));
+    for (let i = 0; i < 120; i++) v.push(100 + ((i * 7) % 40));
+    return v;
+  };
+  for (const lo of [52, 53, 54, 57, 58]) for (const hi of [194, 195, 200, 205, 206]) for (const end of [FULL, SOFT]) CLAMP_CASES.push(twoEnds(lo, hi, end, end));
+  for (const [lo, hi] of [
+    [54, 200],
+    [40, 200],
+    [54, 300]
+  ])
+    for (const atLo of [FULL, SOFT, NONE]) for (const atHi of [FULL, SOFT, NONE]) CLAMP_CASES.push(twoEnds(lo, hi, atLo, atHi));
   CLAMP_CASES.push(thinningTail({}));
   CLAMP_CASES.push(railed({ floor: 40 }));
   CLAMP_CASES.push(railed({ floor: 400, base: 60 })); // a CEILING rail rather than a floor

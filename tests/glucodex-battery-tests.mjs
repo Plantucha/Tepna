@@ -78,7 +78,17 @@ const MUTANTS = [
   ['postprandial', 'const DAY_MIN = 1440;', 'const DAY_MIN = 1441;'],
   ['pair', 'isFinite(a[i]) && b[i] != null', 'isFinite(a[i]) && b[i] == null'],
   ['hypoQtcRead', 'qtc > qtcBorderline', 'qtc >= qtcBorderline'],
-  ['pearson', 'if (n < 3) return null;', 'if (n < 2) return null;']
+  ['pearson', 'if (n < 3) return null;', 'if (n < 2) return null;'],
+  ['detectClampSaturation', 'lo >= 53 && lo <= 57', 'lo > 53 && lo <= 57'],
+  ['detectClampSaturation', 'lo >= 53 && lo <= 57', 'lo >= 53 && lo < 57'],
+  ['detectClampSaturation', 'hi >= 195 && hi <= 205', 'hi > 195 && hi <= 205'],
+  ['detectClampSaturation', 'hi >= 195 && hi <= 205', 'hi >= 195 && hi < 205'],
+  ['detectClampSaturation', 'hi >= 195 && hi <= 205', 'hi >= 195 || hi <= 205'],
+  ['detectClampSaturation', 'hi >= 195 && hi <= 205', 'hi >= 0 && hi <= 205'],
+  ['detectClampSaturation', 'hi >= 195 && hi <= 205', 'hi >= 195 && hi <= 0'],
+  ['detectClampSaturation', 'floor.saturated && ceiling.saturated && nearLingoFloor && nearLingoCeil', 'floor.saturated && ceiling.saturated || nearLingoFloor && nearLingoCeil'],
+  ['detectClampSaturation', 'floor.saturated && ceiling.saturated && nearLingoFloor && nearLingoCeil', 'floor.saturated && ceiling.saturated && nearLingoFloor || nearLingoCeil'],
+  ['detectClampSaturation', '(ceiling.saturated && nearLingoCeil)) vendor', '(ceiling.saturated || nearLingoCeil)) vendor']
 ];
 for (const [fn, from, to] of MUTANTS) {
   const what = `${fn}: "${from}" → "${to}"`;
