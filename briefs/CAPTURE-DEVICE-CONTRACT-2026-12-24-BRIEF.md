@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 · Copyright 2026 Michal Planicka -->
-**Status:** PROPOSED — 2026-12-24 (study only, no code. Tern ruled FIX on D1 to D8, board #24983. The probes P1 to P5 wait for the owner.) · **Created:** 2026-12-24
+**Status:** IN-PROGRESS — 2026-12-26 (Plover, read against main: #8916 merged on 2026-12-25. U2 and U6 are built. U3, U4 and U5 are built in part, and §5 names what each one lacks. U1 and U7 are open. Tern ruled FIX on D1 to D8, board #24983. The probes P1 to P5 wait for the owner, and #8945 put their scripts on main) · **Created:** 2026-12-24
 
 # One capture contract for each device of the capture host
 
@@ -131,11 +131,11 @@ A source test proves that a call exists. It does not prove that the call works. 
 ## 5 · Better ways, in order of gain for cost
 
 - [ ] **U1 · One FIND step (D2, D3).** Scan under the lock before each connect of a Polar or the Muse. See the conditions and the size below. **This unit does not go on the box before P1 has a result.**
-- [ ] **U2 · One writer-health helper (D1).** One test asserts two publish places. It changes to "each live runner".
-- [ ] **U3 · The Muse meets duties 3, 4, 8 and 9 (D4, D5, D8).**
-- [ ] **U4 · Count the ring's connects and the lock wait (D6).** Do this before U1, so that U1 has a before and an after.
-- [ ] **U5 · The guard of §4.** Do this last, because it reds until U1 to U4 are in.
-- [ ] **U6 · Correct the sidecar note (D7).**
+- [x] **U2 · One writer-health helper (D1).** One test asserts two publish places. It changes to "each live runner". Built in #8916: `writer_health`, and `capture-host/tests/test_runner_duties.py` reads the runners from `_spawn`.
+- [ ] **U3 · The Muse meets duties 3, 4, 8 and 9 (D4, D5, D8).** Built in part, #8916: the recovery wait, the GATT table and the thinned link log. Open: `run_muse_athena` calls no `session_end`, so duty 8 has no named end reason.
+- [ ] **U4 · Count the ring's connects and the lock wait (D6).** Do this before U1, so that U1 has a before and an after. Built in part, #8916: the scan and the connect of the ring each have a count. Open: no code records the wait for `_CONNECT_LOCK`.
+- [ ] **U5 · The guard of §4.** Do this last, because it reds until U1 to U4 are in. Built in part, #8916: it covers the write health, the recovery wait, the link log, the GATT record and the retry wait. Open: it has no entry for the FIND step, the lock wait or the end reason.
+- [x] **U6 · Correct the sidecar note (D7).** Built in #8916.
 - [ ] **U7 · Fewer daemon starts while a sensor is worn.** Our starts cut 163 links in the window. First count which of the 124 starts came from the auto-update and which from a person. The owner decides on a rule.
 
 Order: U4, U2, U3, U6, U1, U5. U7 is separate.
