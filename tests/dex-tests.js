@@ -21108,6 +21108,20 @@
       T.approx('…and p95 is the linear order statistic at rank 3.8', r.piP95Pct, q(pis, 0.95), 1e-12);
       T.ok('p5 sits strictly between the two lowest epochs, so it interpolates', r.piP5Pct > pis[0] && r.piP5Pct < pis[1], JSON.stringify([pis[0], r.piP5Pct, pis[1]]));
       T.ok('p95 sits strictly between the two highest epochs', r.piP95Pct > pis[3] && r.piP95Pct < pis[4], JSON.stringify([pis[3], r.piP95Pct, pis[4]]));
+      /* Tern #28471 · small bands reach the record and the file as numbers. Each epoch of this night is still. */
+      T.eq(
+        'the record takes its robust bands from the epochs that have an SDNN',
+        JSON.stringify([r.vlfRobust, r.lfRobust, r.hfRobust, r.tpRobust]),
+        JSON.stringify(Object.values(P.ppgRobustBands(ep.filter((e) => e.sdnn != null))))
+      );
+      var small = Object.assign({}, r, {
+          epochs: ep.map(function (e) {
+            return Object.assign({}, e, { lf: 0.034, hf: 1.24 });
+          })
+        }),
+        smallE = P.buildSummaryExport(small, {});
+      var rowsE = smallE.epochs || (smallE.timeseries && smallE.timeseries.epochs) || [];
+      T.eq('the summary file keeps a 0.034 ms² band of an epoch', JSON.stringify([rowsE.length, rowsE[0] && rowsE[0].lf, rowsE[0] && rowsE[0].hf]), '[5,0.034,1.24]');
       if (typeof P.buildNodeExport === 'function') {
         var ex = P.buildNodeExport(r, { rich: true }),
           qu = (ex && ex.quality) || {};
@@ -30671,6 +30685,28 @@
       var cell = cellM ? new Function('fq', 'return ' + cellM[1] + ';') : function () {};
       T.eq('the Total power cell shows no floating-point dust', cell({ totalPower: 0.1 + 0.2 + 40.3 }), 40.6);
       T.eq('… and an absent total stays absent', JSON.stringify([cell({ totalPower: null }), cell({})]), '[null,null]');
+      /* Tern #28471 · the bands of an epoch and their medians print one decimal, which gave 0.034 ms² as 0. */
+      T.eq(
+        'an epoch band below 10 ms² keeps three figures, and one from 10 ms² keeps one decimal',
+        JSON.stringify([0.034, 0.06, 1.24, 9.876, 12.34, 456.78, 1234.56].map(P.ppgEpochBandMs2)),
+        '[0.034,0.06,1.24,9.88,12.3,456.8,1234.6]'
+      );
+      T.eq('∅ an absent epoch band stays absent, and an exact 0 stays 0', JSON.stringify([null, undefined, NaN, Infinity, 0].map(P.ppgEpochBandMs2)), '[null,null,null,null,0]');
+      var bandRow = function (v, l, h) {
+        return { vlf: v, lf: l, hf: h };
+      };
+      T.eq(
+        'the robust total is the sum of the three bands it stands beside, with no floating-point dust',
+        JSON.stringify(P.ppgRobustBands([bandRow(0.1, 0.2, 0.01), bandRow(40.3, 0.2, 0.034), bandRow(90, 0.2, 0.05)])),
+        '{"vlf":40.3,"lf":0.2,"hf":0.034,"tp":40.534}'
+      );
+      T.eq('… and 0.1 + 0.2 + 0.3 is 0.6', P.ppgRobustBands([1, 2, 3].map(() => bandRow(0.1, 0.2, 0.3))).tp, 0.6);
+      T.eq(
+        '∅ a band that two epochs hold is absent, and so is the total',
+        JSON.stringify(P.ppgRobustBands([bandRow(1, 2, 3), bandRow(1, 2, 3), bandRow(1, 2, null)])),
+        '{"vlf":1,"lf":2,"hf":null,"tp":null}'
+      );
+      T.eq('the epoch CSV of the page reads the same rule for its two bands', ((env.sources || {})['ppgdex-app.js'] || '').split(/DSP\.ppgEpochBandMs2\(e\.[lh]f\)/).length - 1, 2);
       T.eq('an EXACT 0 stays 0 — the variance floor sets the three bands to zero deliberately', P.ppgBandMs2(0), 0);
       T.eq('∅ a non-finite input refuses', JSON.stringify([P.ppgBandMs2(NaN), P.ppgBandMs2(Infinity), P.ppgBandMs2(null)]), JSON.stringify([null, null, null]));
       var dsT = [],
@@ -147343,6 +147379,11 @@
 
       // THE SIBLING AGREEMENT — hfRobust and hfRobustLowMotion are the SAME quantity computed by the
       // gate that was fixed and the gate that was not. Pre-fix they differed 8x on this input.
+      T.eq(
+        'the low-motion HF is the median of the still epochs, by the rule of an epoch band',
+        res.hfRobustLowMotion,
+        P.ppgRobustBands(eps.filter((e) => e.motionIndex != null && e.motionIndex <= 0.15)).hf
+      );
       if (res.hfRobust != null && res.hfRobustLowMotion != null) {
         T.ok(
           'hfRobust no longer disagrees with its motion-gated twin',

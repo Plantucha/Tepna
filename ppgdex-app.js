@@ -1966,8 +1966,8 @@ import { PPGUI } from './ppgdex-render.js';
         _round(e.rmssd, 2),
         _round(e.sdnn, 2),
         _round(e.pnn50, 1),
-        _round(e.lf, 1),
-        _round(e.hf, 1),
+        DSP.ppgEpochBandMs2(e.lf),
+        DSP.ppgEpochBandMs2(e.hf),
         _round(e.lfhf, 3),
         _round(e.pi, 1),
         _round(e.motionIndex, 3)

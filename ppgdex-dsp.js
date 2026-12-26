@@ -6068,6 +6068,25 @@
     if (v === 0) return 0;
     return Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(3));
   }
+  /* The bands of an epoch, and their medians over the epochs, print one decimal. Below 10 ms² they keep
+     three significant figures, because one decimal gave a true 0.034 ms² as 0 (Tern #28471). */
+  function ppgEpochBandMs2(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    return Math.abs(v) < 10 ? Number(v.toPrecision(3)) : r1(v);
+  }
+  /* The median of one band over at least three epochs that hold it, or null. */
+  function ppgEpochBandMedian(rows, band) {
+    const vals = rows.map((e) => e[band]).filter((v) => v != null && isFinite(v));
+    return vals.length >= 3 ? ppgEpochBandMs2(median(vals)) : null;
+  }
+  /* The three robust bands and their total. DEEP-AUDIT §10: the total is DEFINED as the sum of the
+     reported bands. Twelve figures drop only the floating-point dust of that sum. */
+  function ppgRobustBands(rows) {
+    const vlf = ppgEpochBandMedian(rows, 'vlf'),
+      lf = ppgEpochBandMedian(rows, 'lf'),
+      hf = ppgEpochBandMedian(rows, 'hf');
+    return { vlf, lf, hf, tp: vlf != null && lf != null && hf != null ? Number((vlf + lf + hf).toPrecision(12)) : null };
+  }
   function lombScargle(tt, nn) {
     if (nn.length < 8) return null;
     const t = tt.map((x) => x);
@@ -9724,16 +9743,9 @@
         const sd1 = poin ? poin.sd1 : null;
         if (sd1 != null && sdnnRobust != null) sd2Robust = r1(Math.sqrt(Math.max(0, 2 * sdnnRobust * sdnnRobust - sd1 * sd1)));
         // robust frequency = gated-median of per-epoch bands (per-epoch spectrum drops the SDANN/VLF drift)
-        const lfA = usable.map((e) => e.lf).filter((v) => v != null && isFinite(v));
-        const hfA = usable.map((e) => e.hf).filter((v) => v != null && isFinite(v));
         const lhA = usable.map((e) => e.lfhf).filter((v) => v != null && isFinite(v));
-        const vlA = usable.map((e) => e.vlf).filter((v) => v != null && isFinite(v));
-        if (lfA.length >= 3) lfRobust = r1(median(lfA));
-        if (hfA.length >= 3) hfRobust = r1(median(hfA));
         if (lhA.length >= 3) lfhfRobust = r2(median(lhA));
-        if (vlA.length >= 3) vlfRobust = r1(median(vlA));
-        // DEEP-AUDIT §10: totalPower is DEFINED as the sum of the reported bands, so vlf+lf+hf == tp exactly.
-        if (vlfRobust != null && lfRobust != null && hfRobust != null) tpRobust = r1(vlfRobust + lfRobust + hfRobust);
+        ({ vlf: vlfRobust, lf: lfRobust, hf: hfRobust, tp: tpRobust } = ppgRobustBands(usable));
       }
       // (a) MOTION-GATED HF — HF excess is motion-driven, so a low-motion-only median approaches the
       // clean floor (~+12% vs ECG) rather than the mixed +17%. Stricter gate than the shared 0.5.
@@ -9746,8 +9758,7 @@
          motion term contributing a phantom 1.0. Unmeasured epochs now leave the pool AND the count.  */
       const motKnown = epochs.filter((e) => e.motionIndex != null);
       const lowMot = motKnown.filter((e) => e.motionIndex <= MOT_STRICT);
-      const hfLM = lowMot.map((e) => e.hf).filter((v) => v != null && isFinite(v));
-      if (hfLM.length >= 3) hfRobustLowMotion = r1(median(hfLM));
+      hfRobustLowMotion = ppgEpochBandMedian(lowMot, 'hf');
       // (b) GRADED per-metric confidence (0..1) from measured drivers — replaces the binary flag.
       // Each metric family is scored by the cause that predicts ITS error (validated on paired night):
       // motion→hf, posture/baseline drift→vlf/sdnn, coverage+correction→beat-to-beat.
@@ -11004,6 +11015,8 @@
        "a 0.498 ms² band is not 0" without reconstructing a whole recording around them. */
     ppgSpanSupport,
     ppgBandMs2,
+    ppgEpochBandMs2,
+    ppgRobustBands,
     poincare,
     lombScargle,
     pavWaves,
@@ -12869,8 +12882,8 @@
       rmssd: _round(e.rmssd, 2),
       sdnn: _round(e.sdnn, 2),
       pnn50: _round(e.pnn50, 1),
-      lf: _round(e.lf, 1),
-      hf: _round(e.hf, 1),
+      lf: ppgEpochBandMs2(e.lf),
+      hf: ppgEpochBandMs2(e.hf),
       lfhf: _round(e.lfhf, 3),
       respRate: _round(e.respRate, 1),
       pi: _round(e.pi, 1),
