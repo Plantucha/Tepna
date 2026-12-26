@@ -193,6 +193,52 @@ def _placed(files: list[dict], device_id, tag: str | tuple[str, ...], fs: float,
         yield (t0, dur)
 
 
+def _files_of(files: list[dict], device_id, tag: str | tuple[str, ...]):
+    """`(file, floating_start_s, start_source)` for every file of this stream that has rows and a start.
+    The one selection rule: the bars, the unmeasured count and the share of the rows all read it."""
+    ids = {device_id} if isinstance(device_id, str) else {i for i in (device_id or []) if i}
+    ids.discard("")
+    # A SET, because one configured stream can be written under more than one file tag. A bare string
+    # stays accepted so every existing caller keeps its exact behaviour.
+    want = {tag} if isinstance(tag, str) else set(tag)
+    for f in files:
+        if f["stream"] not in want or not ids or _file_device_id(f["file"]) not in ids:
+            continue
+        t0, src = _start_of(f)
+        if t0 is None or not f["rows"]:
+            continue
+        yield f, t0, src
+
+
+def row_share(files: list[dict], device_id, tag: str | tuple[str, ...], hz: float | None) -> dict:
+    """How many of the expected rows this stream's files hold: `rows / (hz x span)`.
+
+    A BAR IS A SPAN, AND A SPAN SAYS NOTHING ABOUT THE TIME INSIDE IT. A file of one hour with no row for
+    40 minutes gave 100 % of the window and 12 captured buckets of 12 (Tern TL-1, #27548 and #27555). This
+    share is the figure that shows such a hole. It does not say where the hole is.
+
+    ONLY A FILE THAT STATES ITS OWN SPAN COUNTS. The extent of any other file is `rows / fs`, and rows over
+    that are 100 % by construction. `row_share_files` is the number of files that counted.
+
+    Where no share is possible it is None and `row_share_reason` names the cause (§∅): no file with rows, no
+    rate, no file with its own span, or less than `nightqc._MIN_SPAN_SEC` of it."""
+    mine = [f for f, _t0, _src in _files_of(files, device_id, tag)]
+    timed = [(f["rows"], span) for f in mine if (span := _extent_sec(f, 0))]
+    total = sum(span for _rows, span in timed)
+    pct = reason = None
+    if not mine:
+        reason = "no-rows"
+    elif not hz:
+        reason = "no-rate"
+    elif not timed:
+        reason = "no-own-span"
+    elif total < nightqc._MIN_SPAN_SEC:
+        reason = "span-too-short"
+    else:
+        pct = round(100 * sum(rows for rows, _span in timed) / (hz * total), 1)
+    return {"row_share_pct": pct, "row_share_files": len(timed), "row_share_reason": reason}
+
+
 def _placed_from(files: list[dict], device_id, tag: str | tuple[str, ...], fs: float, offset_sec: float | None = 0.0):
     """`(start_s, duration_or_None, start_source)` for every file of this stream that carries rows.
 
@@ -230,17 +276,7 @@ def _placed_from(files: list[dict], device_id, tag: str | tuple[str, ...], fs: f
     Still never the file's mtime, for a killed or still-open session that is when the last flush landed
     rather than where the data ends — that refusal is unchanged and is why this list has a `None`.
     """
-    ids = {device_id} if isinstance(device_id, str) else {i for i in (device_id or []) if i}
-    ids.discard("")
-    # A SET, because one configured stream can be written under more than one file tag. A bare string
-    # stays accepted so every existing caller keeps its exact behaviour.
-    want = {tag} if isinstance(tag, str) else set(tag)
-    for f in files:
-        if f["stream"] not in want or not ids or _file_device_id(f["file"]) not in ids:
-            continue
-        t0, src = _start_of(f)
-        if t0 is None or not f["rows"]:
-            continue
+    for f, t0, src in _files_of(files, device_id, tag):
         # The stamp is floating; `offset_sec` raises it into the frame the caller's window is in. 0.0 (the
         # default) means "already one frame", which is what every synthetic file list in the suite is.
         t0 += 0.0 if offset_sec is None else offset_sec
@@ -694,6 +730,14 @@ def build(
     t1 = max(*spans, t0 + 1)
     wedged = wedge_buckets(link, t0, t1, buckets)
 
+    # THE RATE THE FILES CARRY, by the rule of the night's QC: the configured rate is a request, so a share
+    # against it calls a refused rate a loss. A pooled night holds the files of two folders.
+    carried = {
+        (r["device"], r["stream"]): r["measured_hz"]
+        for folder in dirs
+        for r in nightqc.rate_reality(folder, devices)
+        if r["measured_hz"]
+    }
     out_devs = []
     for i, d in enumerate(devices):
         did, addr = d.get("device_id"), d.get("address")
@@ -717,6 +761,12 @@ def build(
             # where something could be measured, with the unmeasured file count beside it, and an
             # explicit refusal with a reason where nothing could.
             unmeasured = unmeasurable_files(data, ids, nightqc.stream_file_tags(s), fs)
+            event = s in nightqc._EVENT_STREAMS  # one row per beat, so no rate is a rate for it
+            measured = None if event else carried.get((nightqc._rate_key(d), s))
+            hz = None if event else measured or fs or None
+            share = row_share(data, ids, nightqc.stream_file_tags(s), hz)
+            if event and share["row_share_reason"] == "no-rate":
+                share["row_share_reason"] = "event-stream"
             streams[s] = {
                 "states": st,
                 "covered_sec": round(covered),
@@ -734,6 +784,12 @@ def build(
                 # How many files with rows carry no duration this could be measured from. 0 for every
                 # stream with a rate or a device clock, so a reader sees the qualifier only when it bites.
                 "coverage_unmeasured": unmeasured,
+                # THE ROWS INSIDE THE BARS, beside the span of the bars. `coverage_pct` is the part of the
+                # session that the files span, and a hole inside a file does not lower it.
+                **share,
+                "row_rate_hz": hz,
+                "row_rate_basis": "measured" if measured else "expected" if hz else None,
+                "row_rate_expected_hz": fs or None,
                 # WHICH START PLACED EACH BAR. A filename stamp is the session's start, so a stream that
                 # opened late is painted early by exactly that gap; the count says how many bars risk it.
                 "start_source": start_sources(data, ids, nightqc.stream_file_tags(s), fs),
