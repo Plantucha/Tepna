@@ -93379,6 +93379,23 @@
         BAD = '\nno stamp;X [mg];900;750;750;1000;1;stuck',
         GOOD = '\n' + new Date(t0S + 30000).toISOString().replace('Z', '') + ';X [mg];900;750;750;30000;1;stuck';
       T.eq('MX-3 F1 · a sidecar whose every row is bad: null, named, and not a measured 0', bk(RULE + BAD), [null, 'sidecar-rows-unreadable']);
+      // The text above names no unit, so its activity block refuses. This one names it, and each axis moves.
+      var moveText =
+        'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n' +
+        textRows
+          .map(function (l, li) {
+            return l.replace(/;0$/, ';' + (200 + Math.round(25 * Math.sin(li / 7))));
+          })
+          .join('\n');
+      var gx = function (runs) {
+        return M.buildNodeExport(runs == null ? M.compute({ acc: moveText }) : M.compute({ acc: moveText, accRuns: runs }), {}).motion;
+      };
+      var LONG = GOOD.replace(';30000;', ';60000;');
+      T.eq('MX-3 · one bad row beside a good one: the count and a 1', [gx(RULE + LONG + BAD).blankedEpochs > 0, gx(RULE + LONG + BAD).unreadableGapRows], [true, 1]);
+      T.eq('MX-3 · a clean gap file: the same count and a 0', [gx(RULE + LONG).blankedEpochs, gx(RULE + LONG).unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 0]);
+      var back = M.reviewSummary({ recording: {}, motion: gx(RULE + LONG + BAD) }).activity;
+      T.eq('MX-3 · a stored export gives the page the same two numbers', [back.blankedEpochs, back.unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 1]);
+      T.ok('MX-3 control · a stream with no gap file has no such key', !('unreadableGapRows' in gx(null)));
       T.eq('MX-3 F1 control · one bad row beside a good one keeps the count', bk(RULE + GOOD + BAD), bk(RULE + GOOD));
       T.eq('MX-3 F1 control · a sidecar that states its rule and found no run: a measured 0', bk('# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR), [0, null]);
       T.eq(
@@ -159932,6 +159949,11 @@
             T.ok('D17 §MX · …and says the movement index still stands', /Movement index still stands/.test(_mxSeam), _mxSeam.slice(0, 400));
             // ── reduced COVERAGE annotates, so the epoch counts beside the figures read honestly ──
             T.ok('D17 §MX · blanked epochs annotate with their count', _mxSeam.indexOf('Blanked epochs · 7') >= 0, _mxSeam.slice(0, 600));
+            var _mxBad = function (n) {
+              return _mxProv({ position: { hasData: true }, activity: { hasData: true, immobileFrac: 0.4, unreadableGapRows: n }, clockResyncs: 0 });
+            };
+            T.ok('D17 §MX · gap rows that name no span give their count, also with no blanked epoch', _mxBad(3).indexOf('Unreadable gap rows · 3') >= 0, _mxBad(3).slice(0, 300));
+            T.ok('D17 §MX · a count of 0 unreadable gap rows draws no note', _mxBad(0).indexOf('Unreadable gap rows') < 0, _mxBad(0).slice(0, 300));
             T.ok('D17 §MX · a device-clock step annotates with its count', _mxSeam.indexOf('Device-clock steps · 1') >= 0, _mxSeam.slice(0, 600));
             T.ok('D17 §MX · a recorded seam count annotates with its placement', /Recorded seams · 2/.test(_mxSeam) && /2 of them land on this axis/.test(_mxSeam), _mxSeam.slice(0, 600));
             /* A DISCONTINUITY REFUSES, REDUCED COVERAGE ANNOTATES — so the refusal must lead the

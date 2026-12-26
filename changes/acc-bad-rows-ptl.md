@@ -10,4 +10,5 @@ The motion gap file: a row that cannot be read is now counted, and the page show
 - The respiratory-rate page gives the count beside the night. MotionDex now counts these rows for it.
 - MotionDex: a row with an empty duration is not a gap of 0 ms. It counts as a row that cannot be read.
 - MotionDex: when no row of the file can be read, the number of blanked epochs is absent, with the reason. It was 0 before.
+- MotionDex: the export and the page give the number of rows that cannot be read beside the number of blanked epochs, which is then a minimum.
 - The respiratory-rate page names a companion file with no bytes. It said nothing before.

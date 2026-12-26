@@ -2076,6 +2076,9 @@
          The COUNT is published rather than folded away: a denominator that shrank silently is the
          shape §∅ objects to, and a reader can see how much of the night the box called absent. */
       ...(nBlankEpochs ? { blankedEpochs: nBlankEpochs } : {}),
+      /* The rows of the gap file that name no span. Their gaps stay in the signal, so the count above is a
+         minimum. Present only with a gap file, and 0 is then a measured 0. */
+      ...(accRows._runsSidecar && accRows._runsSidecar.malformedRows != null ? { unreadableGapRows: accRows._runsSidecar.malformedRows } : {}),
       movementIndex: covered ? total / covered : null,
       /* MET-3 · magnitudes like `movementIndex`, so a seam leaves them published (see above). Each
          is null with the reason `no-covered-epoch` when no epoch passed the floors. */
@@ -4454,6 +4457,7 @@
         /* MX-3 (Tern batch 187 F1) — why `blankedEpochs` is null: no usable sidecar arrived. Null on a
            night that has a count, and on a night with no activity block. */
         blankedEpochsReason: summary.activity && summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable ? summary.runsSidecar.reason : null,
+        ...(summary.activity && summary.activity.unreadableGapRows != null ? { unreadableGapRows: summary.activity.unreadableGapRows } : {}),
         constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
         ...(summary.activity && summary.activity.sensorOffEpochs ? { sensorOffEpochs: summary.activity.sensorOffEpochs } : {}),
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
@@ -4673,6 +4677,7 @@
         lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
         blankedEpochs: motionKeep(m.blankedEpochs),
         blankedEpochsReason: motionKeep(m.blankedEpochsReason),
+        ...(m.unreadableGapRows != null ? { unreadableGapRows: motionKeep(m.unreadableGapRows) } : {}),
         constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs),
         ...(m.sensorOffEpochs != null ? { sensorOffEpochs: motionKeep(m.sensorOffEpochs) } : {})
       },
