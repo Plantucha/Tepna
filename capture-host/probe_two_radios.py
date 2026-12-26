@@ -11,10 +11,13 @@ It connects and disconnects. It makes no bond, writes nothing to a sensor and re
 
 THE OWNER RUNS THIS, between 10:00 and 17:30, with both sensors worn and a spare radio free:
 
-    sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 30
+    sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 25
     cd /opt/tepna/capture-host
-    .venv/bin/python probe_two_radios.py --a H10 --a-radio hci1 --b Sense --b-radio hci2 --out ~/p3.json
+    .venv/bin/python probe_two_radios.py --a H10 --a-radio hci1 --b Sense --b-radio hci2 --max-min 20 --out ~/p3.json
     sudo -n /usr/local/lib/tepna/tepna-restart.sh restart
+
+Give the stop between minute 01 and 03 of a half hour. The watchdog runs at minutes 00 and 30, and it starts
+a stopped daemon again. The daemon comes back by itself after 25 minutes, and the probe then ends.
 
 READING IT. A round counts only when BOTH single connects worked, because only then does a failed pair say
 something about the pair. PASS is at most 1 failed pair in 20 counted rounds. That still allows a true failure
