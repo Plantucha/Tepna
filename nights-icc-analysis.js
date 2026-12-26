@@ -674,7 +674,7 @@
      subjects have two occasions. */
   function iccReason(st) {
     if (!st) return 'too-few-subjects';
-    return iccOf(st) == null ? 'no-spread' : null;
+    return iccOf(st) == null ? 'no-variance' : null;
   }
   /* The test for "no spread" is on the VALUES, before the page reads the kernel answer. A test for
      NaN does not find each case: for three subjects with 0.1, 0.1, 0.1 the mean rounds, the two sums

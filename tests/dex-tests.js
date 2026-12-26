@@ -196848,8 +196848,8 @@
         )
       );
       T.eq('🔴 N2 · the export gives the ODI arm no ICC', flat.metrics.odi.icc1, null);
-      T.eq('🔴 N2 · ...with the reason `no-spread` beside it', flat.metrics.odi.iccReason, 'no-spread');
-      T.eq('🔴 N2 · ...and the occasion counts carry the same reason, not `icc-not-positive`', flat.metrics.odi.minOccReason, 'no-spread');
+      T.eq('🔴 N2 · ...with the reason `no-variance` beside it', flat.metrics.odi.iccReason, 'no-variance');
+      T.eq('🔴 N2 · ...and the occasion counts carry the same reason, not `icc-not-positive`', flat.metrics.odi.minOccReason, 'no-variance');
       T.eq(
         'N2 · ...the four counts are null',
         [flat.metrics.odi.minOcc['0.75'], flat.metrics.odi.minOcc['0.80'], flat.metrics.odi.minOcc['0.90'], flat.metrics.odi.minOcc.target],
@@ -196888,9 +196888,9 @@
       P.analyze();
       var round = P.result();
       T.eq(
-        '🔴 NI-A · the export gives that arm no ICC, and the reason `no-spread`',
+        '🔴 NI-A · the export gives that arm no ICC, and the reason `no-variance`',
         [round.metrics.odi.icc1, round.metrics.odi.iccReason, round.metrics.odi.minOccReason],
-        [null, 'no-spread', 'no-spread']
+        [null, 'no-variance', 'no-variance']
       );
       T.eq(
         'NI-A · ...the arm keeps its 3 subjects and its four null counts',
@@ -196959,7 +196959,7 @@
         .replace(/<[^>]+>/g, '|');
       T.ok('NI-C · the table row of that arm prints 1 subject and no "NaN"', /\|1\|/.test(loneRow) && loneRow.indexOf('NaN') < 0 && loneRow.indexOf('undefined') < 0, loneRow);
       var flatLat = analyse(cohort(12, { odiLatent: [7, 7, 7, 7, 7] }));
-      T.eq('🔴 NI-C · a latent arm of equal values has no ICC, the reason `no-spread` and its 12 subjects', flatLat.latent.odi, { icc1: null, iccReason: 'no-spread', subjects: 12 });
+      T.eq('🔴 NI-C · a latent arm of equal values has no ICC, the reason `no-variance` and its 12 subjects', flatLat.latent.odi, { icc1: null, iccReason: 'no-variance', subjects: 12 });
 
       /* NI-D — the CSV of a cancelled run says `partial` in its file name. */
       T.ok('NI-D · csvName is on the page', has('csvName'));
