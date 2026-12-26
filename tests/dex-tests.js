@@ -46465,6 +46465,135 @@
       T.ok('🔴 9 · the rate reads the work of this run only', /rate = \(doneWork - work0\) \/ \(el \|\| 1\);/.test(flat));
       T.ok('🔴 9 · a resumed or a short run sets no stored rate', /if \(!work0 && !short\) persistRate\(secs\);/.test(flat));
     });
+    group('the trio power page tells when a run draws more numbers than its generator holds', 'sensor-trio-power-analysis · sensor-trio-gpu · generator', function (T) {
+      var src = (env.sources && env.sources['sensor-trio-power-analysis.js']) || '';
+      var gpu = (env.sources && env.sources['sensor-trio-gpu.js']) || '';
+      var wrk = (env.sources && env.sources['sensor-trio-worker.js']) || '';
+      T.ok('ANTI-VACUITY · the three sources are readable', src.length > 1000 && gpu.length > 1000 && wrk.length > 1000);
+      if (!src || !gpu || !wrk) return;
+      function cut(t, a, b) {
+        var i = t.indexOf(a),
+          j = t.indexOf(b, i + 1);
+        return i >= 0 && j > i ? t.slice(i, j) : '';
+      }
+      var body = cut(src, '  const RNG_STATES', '  /* `gpu` is true only');
+      T.ok('ANTI-VACUITY · the two functions were located', body.indexOf('function drawUse(') > 0 && body.indexOf('function drawUseText(') > 0);
+      var M = new Function('N_GRID', body + '\nreturn { use: drawUse, text: drawUseText, states: RNG_STATES };')([1, 2, 3, 5, 8, 12, 20]);
+
+      /* The states of each generator, from its own code: the step is linear over bits, so its rank gives
+         the count of states that it can reach. */
+      function rank(step) {
+        var rows = [],
+          b,
+          k;
+        for (b = 0; b < 32; b++) {
+          var v = step((1 << b) >>> 0) >>> 0;
+          for (k = 0; k < rows.length; k++) if ((v ^ rows[k]) >>> 0 < v) v = (v ^ rows[k]) >>> 0;
+          if (v) {
+            rows.push(v);
+            rows.sort(function (x, y) {
+              return y - x;
+            });
+          }
+        }
+        return rows.length;
+      }
+      function pageStep(t) {
+        var f = new Function('var _s = 0;\n' + cut(t, 'function rnd()', 'function gauss()') + '\nreturn function (x) { _s = x; rnd(); return _s; };')();
+        return f;
+      }
+      T.eq('🔴 the worker generator loses no bit, so it reaches 2^32 - 1 states', Math.pow(2, rank(pageStep(wrk))) - 1, M.states);
+      T.eq('the page generator reaches the same count', Math.pow(2, rank(pageStep(src))) - 1, M.states);
+      T.ok('the shader has the three shifts of the full generator', /x \^= x << 13u;\s*x \^= x >> 17u;\s*x \^= x << 5u;/.test(gpu));
+      T.eq(
+        'the full generator reaches 2^32 - 1 states',
+        Math.pow(
+          2,
+          rank(function (x) {
+            x = (x ^ (x << 13)) >>> 0;
+            x = (x ^ (x >>> 17)) >>> 0;
+            return (x ^ (x << 5)) >>> 0;
+          })
+        ) - 1,
+        M.states
+      );
+      /* Rank says that no bit is lost. One cycle through every state is a second fact: the step, repeated
+         2^32 - 1 times, gives the start again, and a repeat of that number divided by one of its five
+         prime factors does not. */
+      function power(step, e) {
+        var out = [],
+          sq = [],
+          b;
+        function go(cols, x) {
+          for (var v = 0, k = 0; k < 32; k++) if ((x >>> k) & 1) v ^= cols[k];
+          return v >>> 0;
+        }
+        for (b = 0; b < 32; b++) {
+          out.push((1 << b) >>> 0);
+          sq.push(step((1 << b) >>> 0) >>> 0);
+        }
+        while (e > 0) {
+          if (e % 2)
+            out = out.map(function (x) {
+              return go(sq, x);
+            });
+          sq = sq.map(function (x) {
+            return go(sq, x);
+          });
+          e = Math.floor(e / 2);
+        }
+        return out.every(function (x, k) {
+          return x === (1 << k) >>> 0;
+        });
+      }
+      [
+        ['worker', wrk],
+        ['page', src]
+      ].forEach(function (g) {
+        var step = pageStep(g[1]);
+        T.ok('the ' + g[0] + ' generator comes back to its start after 2^32 - 1 steps', power(step, 4294967295));
+        T.eq(
+          '…and not after a part of them',
+          [3, 5, 17, 257, 65537].filter(function (q) {
+            return power(step, 4294967295 / q);
+          }).length,
+          0
+        );
+        T.ok('🔴 the ' + g[0] + ' seed that went to the state 0 does not', step(0xfc001fff) !== 0, String(step(0xfc001fff)));
+      });
+
+      /* The draws of one resting window of the worker, counted on its own code. */
+      var n = 0,
+        W = new Function('rnd', 'gauss', 'SD_H_DYN', 'SD_H_REST', 'DKEYS', 'DEV', cut(wrk, 'function genWindow(', '\n}\n') + '\n}\nreturn genWindow;')(
+          function () {
+            n++;
+            return 0.5;
+          },
+          function () {
+            n += 2;
+            return 0.1;
+          },
+          4,
+          1,
+          ['o2', 'h10', 'verity'],
+          { o2: { sigma0: 1, resp: 1 }, h10: { sigma0: 1, resp: 1 }, verity: { sigma0: 1, resp: 1 } }
+        );
+      W('resting', 0, 0.9, 1200);
+      T.eq('the worker count of one window is the count of its code', M.use(1, 1200, false).drawn, 20 * n);
+      T.eq('the shader has five Gaussian calls, one of them for the correlation only', cut(gpu, 'fn main(', '`;').split('gauss(&st)').length - 1, 5);
+      T.eq('a window of the shader draws 8 numbers per second and one more', M.use(1, 3600, true).drawn, 20 * 28801);
+
+      T.eq('a default run says nothing', M.text(M.use(500, 3600, true)) + M.text(M.use(200, 3600, false)), '');
+      T.eq('the last count of trials that fits says nothing', M.text(M.use(7456, 3600, true)), '');
+      T.ok('🔴 one more trial than that gives the sentence', /1\.0 times as many random numbers/.test(M.text(M.use(7457, 3600, true))), M.text(M.use(7457, 3600, true)));
+      T.ok('🔴 the largest run that the page permits gives its own ratio', /10000000 trials\) drew 1341\.2 times/.test(M.text(M.use(10000000, 3600, true))), M.text(M.use(10000000, 3600, true)));
+      T.ok('🔴 the worker lane has the same sentence', /N=20, 20000 trials\) drew 3\.4 times/.test(M.text(M.use(20000, 3600, false))), M.text(M.use(20000, 3600, false)));
+      T.eq('a result with no count gives no sentence', M.text(null), '');
+
+      var flat = src.replace(/\s+/g, ' ');
+      T.ok('🔴 the note beside the table shows the sentence', flat.indexOf('[minNoteText(RESULT.minNTrue), drawUseText(RESULT.drawUse)].filter(Boolean)') > 0);
+      T.ok('🔴 the run hands its lane to the count', flat.indexOf('assembleResult(dyn, rest, rhoS, real, GPU_OK);') > 0 && flat.indexOf('drawUse: drawUse(CFG.trials, CFG.winSec, gpu === true)') > 0);
+    });
     group("the paper's power tool and the gated TCH kernel compute the same hat", 'sensor-trio · tch-parity', function (T) {
       var K = env.IntegratorTCH;
       var src = env.sources && env.sources['sensor-trio-power-analysis.js'];

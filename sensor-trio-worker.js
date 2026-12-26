@@ -121,7 +121,7 @@ function seedOf(m) {
 function rnd() {
   _s ^= _s << 13;
   _s >>>= 0;
-  _s ^= _s >> 17;
+  _s ^= _s >>> 17; // `>>` keeps the sign and loses one bit: one seed then went to 0 and stayed there
   _s ^= _s << 5;
   _s >>>= 0;
   return _s / 4294967296;
