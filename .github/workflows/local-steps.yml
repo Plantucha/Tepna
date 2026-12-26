@@ -210,6 +210,9 @@ jobs:
       - name: verify:pre-statement-stamp-logic
         if: ${{ !cancelled() }}
         run: npm run -s verify:pre-statement-stamp-logic
+      - name: verify:copied-bodies-logic
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:copied-bodies-logic
       - name: verify:shard-union-logic
         if: ${{ !cancelled() }}
         run: npm run -s verify:shard-union-logic
