@@ -22,9 +22,11 @@
  * only self-applied evidence of which bird did a piece of work, so the suffix is what this file
  * keys on — never a PR author, which is one GitHub login for the whole fleet.
  *
- * AN UNKNOWN SUFFIX GETS THE ADULT CAP, and that is a decision, not an oversight. Most birds are
- * adults, and a new junior joins `JUNIOR_SUFFIXES` in the same commit that names its bird. The cost
- * of the other default is a new adult bird capped at one PR with no visible reason.
+ * AN UNKNOWN SUFFIX DOES NOT REACH THIS FILE FROM `tools/pr-open.mjs` (board #27013, 2026-12-26). That
+ * tool refuses a branch whose suffix `SUFFIX_BIRDS` does not hold, with exit 2, before it counts. Until
+ * then an unknown suffix got the adult cap here, and the count went by the last word of the branch:
+ * `claude/thing-fix` counted the `-fix` branches of other birds. `capForSuffix` still answers the adult
+ * cap for an unknown suffix, so a reader other than `pr-open` is not capped at one by a typed error.
  *
  * NOT HERE: the fleet WIP cap of 8 non-draft PRs (CLAUDE.md §5). That one guards the CI jobs and the
  * walker owns it, so it lives with the walker.
