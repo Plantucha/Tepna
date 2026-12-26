@@ -251037,6 +251037,43 @@
       }
     );
 
+    /* Plover · Starnout — the read tool for the expected rMSSD of an age. Its --selftest makes signals and
+       persons, writes two made-up sets to a temporary folder and reads them back through ECGDSP. */
+    group('Plover · Starnout — the read tool proves its reader, its lines and its refusals on made-up input', 'tools · verdict · starnout · ecgdex-dsp · expected-rmssd · known-answer', function (T) {
+      var probe = env.probeToolArgv;
+      if (!probe) {
+        T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+        return;
+      }
+      var NAMES = [
+        'gate 1: 24 made-up signals at 1000 Hz come back within 1 ms of the true rMSSD at 130 Hz',
+        'gate 3: persons at the expected value pass',
+        'gate 3: persons at 0.60 of it fail',
+        'gate 3: 32 usable of 43 in the band 60-69 is underpowered',
+        'gate 3: three good bands do not carry a band 60-69 at 0.82 to a pass',
+        'usable: a null correction rate is an exclusion',
+        'gate 4: the table has no value at 29 or 70',
+        'gate 5: the two copies of the formula agree from 18 to 92',
+        'gate 2: marks of other beats do not agree',
+        'study: a hole at minute 2 moves the window behind it',
+        'study: the printed object holds no id of a person',
+        'study: a failed gate 2 leaves the second set shut',
+        'gate 6: a wrong count of a band refuses before a signal opens',
+        'gate 6: one changed bit in a signal file refuses',
+        'stamp: no stamped digest refuses',
+        'stamp: a changed tool refuses'
+      ];
+      var r = probe('tools/starnout.mjs', ['--selftest'], { timeoutMs: 180000 });
+      T.eq('tools/starnout.mjs --selftest exits 0', r.status, 0);
+      for (var i = 0; i < NAMES.length; i++) {
+        T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+      }
+      /* The tool holds no stamped digest, so a run opens nothing and says so with exit 2. */
+      var run = probe('tools/starnout.mjs', ['--run', '--json', '--fantasia', 'no-such-folder', '--aging', 'no-such-folder'], { timeoutMs: 180000 });
+      T.eq('a run before the stamp exits 2', run.status, 2);
+      T.ok('a run before the stamp names the reason', run.out.indexOf('no stamp: the tool holds no stamped digest') >= 0);
+    });
+
     /* Ibis · Prist 2 — the scoring tool of the second spindle study. Its --selftest writes a made-up set
        of 8 nights to a temporary folder and reads it back through the EDF reader and both detectors. */
     group(

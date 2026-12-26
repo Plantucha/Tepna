@@ -1862,6 +1862,18 @@
    },
    "note": "emits one tepna.verdict/1 for gate `eeg-night-summary-study`: the count of primary night summaries of EEGDex (TST, SE, latencySleepMin, wasoMin) that do not agree with the summaries of a laboratory stage series of the same night. The shipped `EEGDSP.sleepArchitecture` reads the two series; the margins, the statistics and the rule are fixed in `pre-statements/2026-12-18-eeg-night-summary-study.md`, stamped before any read. Population = pairs scored of pairs in the pair file; no pair file is NOT_RUN, under 30 nights is UNDERPOWERED, and more than 5 % of refused pairs is UNKNOWN. The tool prints pooled figures only, gives no agreement of epochs, changes no code under test and writes no file. scope: internal."
   },
+  "tools/starnout.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/starnout.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for gate `starnout-expected-rmssd`: the count of age bands (30-39, 40-49, 50-59, 60-69) in which the 99 % interval of measured / expected rMSSD is fully outside 0.85 to 1.15. The shipped `expectedRmssd` is the expected value and the shipped `ECGDSP` measures each person of an open set. Population = usable persons of the persons in the four bands; a refusal is NOT_RUN, a band under its floor is UNDERPOWERED, and a result between the lines is UNKNOWN. The tool prints pooled figures only, writes no file of a set and opens no set without its stamp. scope: internal."
+  },
   "tools/prist-score.mjs": {
    "bin": "decides",
    "status": "adopted",
