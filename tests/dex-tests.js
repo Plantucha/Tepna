@@ -34968,6 +34968,20 @@
       T.eq('a run of 700 s in a long night is, at 4.9 % of the record', ceil([3600], 700, 14400), 'Sensor lift possible');
       T.eq('many short runs that fill 20 % of the record are', ceil([100, 400, 700, 1000, 1300, 1600], 120, 3600), 'Sensor lift possible');
       T.eq('CONTROL · no run is None', ceil([], 0, 3600), 'None');
+      // The edges themselves, each with the value just below it.
+      // The flat value is 72, which no row beside the run has. With 60, the next even row makes the run longer by one.
+      var flat = function (len) {
+        var h = hrWith([], 0);
+        for (var i = 3600; i < 3600 + len; i++) h[i] = 72;
+        return B.computeHRFlatlines(rows(wake, h));
+      };
+      T.eq('ANTI-VACUITY · the two flat runs are 299 s and 300 s', flat(299).maxFlatlineSec + '/' + flat(300).maxFlatlineSec, '299/300');
+      T.eq('a flat run of 299 s is not long', flat(299).flatlineLabel, 'Occasional');
+      T.eq('a flat run of 300 s is', flat(300).flatlineLabel, 'Long (possible firmware artifact)');
+      T.eq('a ceiling run of 599 s in 7000 s is not a sensor lift', ceil([3600], 599, 7000), 'Occasional');
+      T.eq('a ceiling run of 600 s in 7000 s is, at 8.6 % of the record', ceil([3600], 600, 7000), 'Sensor lift possible');
+      T.eq('9 % of the record at the ceiling is not a sensor lift', ceil([10], 9, 100), 'Occasional');
+      T.eq('10 % of the record is', ceil([10], 10, 100), 'Sensor lift possible');
     });
 
     group('§∅ · OxyDex — meanRecSlope averages the MEASURED recoveries and says how many (plant-backed)', 'oxydex-dsp · absence · desat · plant', function (T) {
