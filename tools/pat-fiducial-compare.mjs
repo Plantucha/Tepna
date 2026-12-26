@@ -95,7 +95,7 @@ export function compareNight(night, dir, nSur) {
     { path: pair.files.ppg, stream: 'PPG' }
   ]);
   /* Each skip from here on has read the sidecars, so its row says what they held. */
-  const skip = (skipped) => ({ night, skipped, seamsUnknown: seams.unknown, seamBadRows: seams.nBad });
+  const skip = (skipped) => ({ night, skipped, seamsUnknown: seams.unknown, seamsPartial: seams.partial, seamBadRows: seams.nBad });
   const sh = sharedSpan(ecg.times, ppg.times);
   if (!sh) return skip('the two beat trains share no stretch');
   const inside = seamsInside(seams, sh.lo, sh.hi);
@@ -128,6 +128,7 @@ export function compareNight(night, dir, nSur) {
     nBeats: ppg.n,
     nOffsets: offs.length,
     seamsUnknown: seams.unknown,
+    seamsPartial: seams.partial,
     seamBadRows: seams.nBad,
     nHalfUnusable: ppg.nHalfUnusable,
     medHalfMinusFootMs: +medOff.toFixed(1),
@@ -261,6 +262,7 @@ if (IS_CLI) {
         skipped: rows.filter((r) => r.skipped).length,
         of: rows.length,
         seamListUnread: used.filter((r) => r.seamsUnknown.length).length,
+        seamListPartial: used.filter((r) => r.seamsPartial?.length).length,
         seamBadRows: badRowTotal(rows.map((r) => r.seamBadRows)),
         base: summary('base'),
         halfFixed: summary('halfFixed'),

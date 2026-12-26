@@ -25,13 +25,16 @@ const DexClock = clockModule.DexClock || clockModule.default || clockModule;
 
 /** The seam instants of one sidecar, floating wall-clock ms. `tMs: null` is UNKNOWN, with a reason.
  *  A row with no readable stamp counts in `nBad` and never becomes a time. When no row has one, the
- *  list is unknown too: a file of unreadable seams is not a clean clock. PURE. */
+ *  list is unknown too: a file of unreadable seams is not a clean clock.
+ *  `partial` says why the file does not show a full examination, from the final line that the writer
+ *  puts below each session. Null when it does, and null when the list is unknown, because `reason` then
+ *  says why. It annotates and never refuses: a capture that stopped early can have no final line. PURE. */
 export function seamTimes(text) {
-  if (typeof text !== 'string') return { tMs: null, nBad: null, reason: 'no seam sidecar' };
-  if (!text.trim()) return { tMs: null, nBad: null, reason: 'seam sidecar present and empty' };
+  if (typeof text !== 'string') return { tMs: null, nBad: null, reason: 'no seam sidecar', partial: null };
+  if (!text.trim()) return { tMs: null, nBad: null, reason: 'seam sidecar present and empty', partial: null };
   const lines = text.split(/\r?\n/).map((l) => l.trim());
   const head = lines.findIndex((l) => /^phone_ts;/i.test(l));
-  if (head < 0) return { tMs: null, nBad: null, reason: 'seam sidecar has no column line' };
+  if (head < 0) return { tMs: null, nBad: null, reason: 'seam sidecar has no column line', partial: null };
   const tMs = [];
   let nBad = 0;
   for (const line of lines.slice(head + 1)) {
@@ -41,15 +44,48 @@ export function seamTimes(text) {
     else nBad++;
   }
   /* The words of `parseEcgSeams` and `parsePpgSeams`, which refuse the same file. */
-  if (nBad && !tMs.length) return { tMs: null, nBad, reason: 'seam sidecar rows unplaced: unparsed host stamp' };
-  return { tMs: tMs.sort((a, b) => a - b), nBad, reason: null };
+  if (nBad && !tMs.length) return { tMs: null, nBad, reason: 'seam sidecar rows unplaced: unparsed host stamp', partial: null };
+  return { tMs: tMs.sort((a, b) => a - b), nBad, reason: null, partial: finalLineGap(lines.slice(head + 1)) };
+}
+
+/* One final line for each writer session, so the counts are summed. `failures` came later than the rest
+   of the line, and a line without it states no failure count. A session with `examined=0` beside one that
+   examined intervals is a short session, so only the total counts. */
+const FINAL = /^# final stream=\S+ seams=(\d+) examined=(\d+)(?: failures=(\d+))?\s*$/;
+function finalLineGap(lines) {
+  let finals = 0;
+  let claimed = 0;
+  let examined = 0;
+  let failures = 0;
+  let closed = 0;
+  let open = 0;
+  for (const line of lines) {
+    const m = FINAL.exec(line);
+    if (m) {
+      finals++;
+      claimed += Number(m[1]);
+      examined += Number(m[2]);
+      failures += m[3] === undefined ? 0 : Number(m[3]);
+      closed += open;
+      open = 0;
+    } else if (line && !line.startsWith('#') && !/^phone_ts;/i.test(line)) open++;
+  }
+  if (!finals) return 'no final line';
+  const why = [];
+  if (open) why.push(`${open} row(s) after the last final line`);
+  if (claimed !== closed) why.push(`the final lines count ${claimed} seam(s) over ${closed} row(s)`);
+  if (!examined) why.push('no interval examined');
+  if (failures) why.push(`${failures} write failure(s)`);
+  return why.length ? why.join(', ') : null;
 }
 
 /** Both legs of one pair. `legs` is [{ path, stream }]. The instants are the union over the legs that
  *  were read, and `unknown` names the others. `nBad` counts the unreadable rows of every leg whose rows
- *  were examined, so a leg can be unknown and still add to it. Null when no leg had rows to examine. */
+ *  were examined, so a leg can be unknown and still add to it. Null when no leg had rows to examine.
+ *  `partial` names each leg that was read and does not show a full examination. Null when no leg was read. */
 export function pairSeams(legs, opts = {}) {
   const unknown = [];
+  const partial = [];
   const all = [];
   let nRead = 0;
   let nBad = null;
@@ -61,9 +97,10 @@ export function pairSeams(legs, opts = {}) {
       continue;
     }
     nRead++;
+    if (s.partial) partial.push(`${stream}: ${s.partial}`);
     all.push(...s.tMs);
   }
-  return { tMs: nRead ? all.sort((a, b) => a - b) : null, nRead, nBad, unknown };
+  return { tMs: nRead ? all.sort((a, b) => a - b) : null, nRead, nBad, unknown, partial: nRead ? partial : null };
 }
 
 /** The unreadable seam rows of a run. `counts` holds one `nBad` for each pair. Null when no pair had
@@ -78,6 +115,14 @@ export function badRowLine(counts) {
   const n = badRowTotal(counts);
   if (n === null) return 'seam rows with no readable time: not counted, no pair had a seam sidecar with a column line';
   return `seam rows with no readable time: ${n}, over ${counts.filter((c) => Number.isFinite(c)).length} pair(s) that had a seam sidecar with a column line`;
+}
+
+/** The line a text run prints about the legs that were read in part, at zero also. `lists` holds one
+ *  `partial` for each pair, and a pair with no list that was read is not in the count. PURE. */
+export function partialLine(lists) {
+  const read = lists.filter((l) => Array.isArray(l));
+  if (!read.length) return 'seam lists not fully examined: not counted, no pair had a seam list to read';
+  return `seam lists not fully examined: ${read.filter((l) => l.length).length} of ${read.length} pair(s) with a list to read`;
 }
 
 /** The recorded seams inside (lo, hi). Null when no leg was read. PURE. */
@@ -134,6 +179,28 @@ function selftest() {
   const mixed = pairSeams(legs, { io: badLeg('garbage;1;2\n2026-09-27T06:26:57.632;1;8.0\n') });
   ok('a bad row beside a good row is counted and does not refuse the leg', mixed.nBad === 1 && mixed.tMs.length === 1 && !mixed.unknown.length);
   ok('two clean legs count 0 bad rows', pairSeams(legs, { io: badLeg('') }).nBad === 0);
+  /* The final line. Each text has a correct header and no row, and only the first one is clean. */
+  const ROW = '2026-09-27T06:26:57.632;1;8.0\n';
+  const fin = (s, e, f) => `# final stream=ppg seams=${s} examined=${e}${f === undefined ? '' : ` failures=${f}`}\n`;
+  const part = (t) => seamTimes(HEAD + t).partial;
+  ok('a closed sidecar that examined intervals is complete, with or without a failure count', part(fin(0, 10)) === null && part(fin(0, 10, 0)) === null && part(ROW + fin(1, 10, 0)) === null);
+  ok('no final line is named', part('') === 'no final line' && part(ROW) === 'no final line');
+  ok('a final line that was cut is no final line', part('# final stream=ppg seams=0 exam') === 'no final line');
+  ok('a count of seams with no row is named', part(fin(1, 10, 0)) === 'the final lines count 1 seam(s) over 0 row(s)');
+  ok('a row that the final line does not count is named', part(ROW + fin(0, 10, 0)) === 'the final lines count 0 seam(s) over 1 row(s)');
+  ok('no interval examined is named', part(fin(0, 0, 0)) === 'no interval examined');
+  ok('a write failure is named', part(fin(0, 10, 7)) === '7 write failure(s)');
+  ok('two causes are both named', part(fin(0, 0, 7)) === 'no interval examined, 7 write failure(s)');
+  ok('the sessions of one file are summed, and one short session is no gap', part(fin(0, 0, 0) + ROW + fin(1, 10, 0)) === null && part(fin(0, 10, 0) + fin(0, 0, 0)) === null);
+  ok('failures of an early session stay', part(fin(0, 10, 2) + fin(0, 10, 0)) === '2 write failure(s)');
+  ok('a last session that did not close is named', part(fin(0, 10, 0) + ROW) === '1 row(s) after the last final line');
+  ok('an unreadable row counts as a row', part('garbage;1;2\n' + ROW + fin(2, 10, 0)) === null);
+  ok('a gap annotates: the instants stay', seamTimes(HEAD + ROW).tMs.length === 1 && seamTimes(HEAD).reason === null);
+  ok('an unknown list has no partial note, because its reason says why', seamTimes(null).partial === null && allBad.partial === null);
+  ok('a pair names the leg', half.partial.length === 1 && half.partial[0] === 'ECG: no final line');
+  ok('a pair with no read leg has no partial list', none.partial === null);
+  ok('the partial line counts the pairs with a list', partialLine([['ECG: no final line'], [], null, undefined]) === 'seam lists not fully examined: 1 of 2 pair(s) with a list to read');
+  ok('the partial line does not print a zero for an unread run', /not counted/.test(partialLine([null, undefined])));
   ok('the run total adds the pairs that were read', badRowTotal([2, null, 0, undefined, 1]) === 3 && badRowTotal([0]) === 0);
   ok('a run with no read pair has no total', badRowTotal([null, undefined]) === null && badRowTotal([]) === null);
   ok('the line prints a zero, and it does not print one for an unread run', /: 0, over 1 pair/.test(badRowLine([0])) && /not counted/.test(badRowLine([null])));

@@ -33,7 +33,7 @@ import { loadDsps, ecgRpeakTimes, ppgFootTimes } from './pat-matchrate-strict.mj
 import { readFileSync, statSync } from 'node:fs';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
-import { badRowLine, pairSeams, sharedSpan } from './pat-seams.mjs';
+import { badRowLine, pairSeams, partialLine, sharedSpan } from './pat-seams.mjs';
 
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────
    Row 2026-11-02-no-caller-hands-the-shared-pat-foot-extractor-its-sidecar: the foot extractor has
@@ -173,6 +173,7 @@ function main() {
         skip: r.reason,
         files: { ecg: pair.ecg.file, ppg: pair.ppg.file },
         seamsUnknown: seams.unknown,
+        seamsPartial: seams.partial,
         seamBadRows: seams.nBad,
         seamsApplied: r.seams ? r.seams.applied : null,
         segmentsApplied: r.segments ? r.segments.applied : null,
@@ -203,6 +204,7 @@ function main() {
          seam-blind. `seamsUnknown` names each leg whose list this run could not read: one read leg
          makes `seamsApplied` true while the other leg stays unknown. */
       seamsUnknown: seams.unknown,
+      seamsPartial: seams.partial,
       seamBadRows: seams.nBad,
       // The same contract for the sensor connections: `false` means no list reached the detector.
       segmentsApplied: r.segments ? r.segments.applied : null,
@@ -236,6 +238,7 @@ function main() {
   const asked = rows.filter((r) => r.seamsApplied != null).length;
   console.log(`\nclock seams: ${asked - blind - half} of ${asked} night(s) had the seam list of both legs · ${half} had one leg · ${blind} had none, so their covered hours can hold a seam.`);
   console.log(badRowLine(rows.map((r) => r.seamBadRows)));
+  console.log(partialLine(rows.map((r) => r.seamsPartial)));
   if (rows.some((r) => r.segmentsApplied === false)) console.log('\nNo sensor-connection list reached the detector, so a run or a covered span can cross a reconnect.');
   /* The text run says it too. A population that moved under a table nobody re-read is the defect. */
   /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
