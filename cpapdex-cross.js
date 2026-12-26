@@ -712,6 +712,8 @@
   // math is CPAPDex's local crossNight). nightsChrono = ascending by time.
   function crossNightBlock(nightsChrono) {
     var block;
+    // An absent list gives the empty block. Both arms stopped on it, because the annotations below read the list too.
+    nightsChrono = nightsChrono || [];
     if (global.CrossNightEnvelope) {
       block = global.CrossNightEnvelope.build({
         node: 'CPAPDex',

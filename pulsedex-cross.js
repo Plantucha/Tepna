@@ -595,7 +595,9 @@
        do. A row carries EVERY metric of the list, under the metric id. A metric with no finite value
        on the row is `null`, so the key stays in the JSON. */
     out.nights = sorted.map((s, i) => {
-      const row = { t0Ms: s.t0Ms, date: _fmtDateUTC(s.t0Ms), coverage: s.coverage, ...(covAbsent[i] ? { weightAbsent: true } : {}) };
+      // JSON drops an `undefined`, so an absent stamp and an absent share are null and keep their keys.
+      const t0 = typeof s.t0Ms === 'number' && isFinite(s.t0Ms) ? s.t0Ms : null;
+      const row = { t0Ms: t0, date: _fmtDateUTC(t0), coverage: covAbsent[i] ? null : s.coverage, ...(covAbsent[i] ? { weightAbsent: true } : {}) };
       for (const m of METRICS) {
         const v = m.get(s);
         row[m.id] = typeof v === 'number' && isFinite(v) ? v : null;

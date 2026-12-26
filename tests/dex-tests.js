@@ -103798,6 +103798,95 @@
     );
 
     group(
+      '∅ the same faults in four more cross modules — the day weight, the absent list and the absent row keys',
+      'crossnight · fallback · glucodex-cross · ppgdex-cross · pulsedex-cross · cpapdex-cross · absence · six-small-points',
+      function (T) {
+        /* The second part of residue `2026-12-25-six-small-absence-points-in-the-cross-night-blocks-of-four-nodes`.
+           Every item is made up. */
+        var srcs = env.sources || {};
+        var MODS = [
+          ['glucodex-cross.js', 'GluCross'],
+          ['ppgdex-cross.js', 'PPGCross'],
+          ['pulsedex-cross.js', 'PulseCross'],
+          ['cpapdex-cross.js', 'CPAPCross']
+        ];
+        var need = ['crossnight-envelope.js'].concat(MODS.map((m) => m[0])).filter((f) => !srcs[f]);
+        if (need.length) {
+          T.skip('the fallback arms of four more cross modules', 'env.sources has no ' + need.join(', '));
+          return;
+        }
+        var realm = function (m, withEnvelope) {
+          var box = {};
+          if (withEnvelope) new Function('window', 'module', 'DexKernel', 'DexClock', srcs['crossnight-envelope.js'])(box, undefined, env.DexKernel, env.DexClock);
+          new Function('window', 'module', 'DexKernel', 'DexClock', srcs[m[0]])(box, undefined, env.DexKernel, env.DexClock);
+          T.eq(m[0] + ' · the realm ' + (withEnvelope ? 'has' : 'has no') + ' envelope', !!box.CrossNightEnvelope, withEnvelope);
+          return box[m[1]];
+        };
+        var F = {},
+          E = {};
+        MODS.forEach(function (m) {
+          F[m[1]] = realm(m, false);
+          E[m[1]] = realm(m, true);
+        });
+        var D = 86400000,
+          T0 = Date.UTC(2026, 5, 10);
+
+        // The absent list. CPAPDex stopped on both arms, and PpgDex on the fallback.
+        MODS.forEach(function (m) {
+          [null, undefined].forEach(function (list) {
+            [F, E].forEach(function (arm) {
+              var got;
+              try {
+                var ms = arm[m[1]].crossNightBlock(list).metrics;
+                got = Object.keys(ms).map((k) => (ms[k].central ? ms[k].central.n : ms[k].n) || 0); // absence-ok: a count of items
+                got = got.length > 0 && got.every((n) => n === 0) ? 'empty' : JSON.stringify(got);
+              } catch (e) {
+                got = String(e.message);
+              }
+              T.eq(m[0] + ' · ' + (arm === F ? 'fallback' : 'envelope') + ' · a list of ' + list + ' gives the empty block', got, 'empty');
+            });
+          });
+        });
+
+        // The GlucoDex day weight.
+        var met = F.GluCross.METRICS.filter((m) => m.id === 'gmi')[0];
+        var day = function (i, gmi, cov) {
+          return { startMs: T0 + i * D, gmi: gmi, gmiDays: 14, coveragePct: cov };
+        };
+        T.eq('GlucoDex · control: the made-up day gives its GMI to the metric', met.get(day(0, 6, 100)), 6);
+        var days = [day(0, 6, 100), day(1, 6, 100), day(2, 6, 100), day(3, 10, 2)];
+        var gF = F.GluCross.crossNightBlock(days);
+        // Weights 1, 1, 1 and the floor 0.05: 18.5 / 3.05 = 6.07. Equal weights gave 7.
+        T.approx('GlucoDex · a day 2 % covered has the floor weight: the mean is 6.07, not 7', gF.metrics.gmi.mean, 6.07, 0.01);
+        T.eq('GlucoDex · …the mean of the envelope arm', gF.metrics.gmi.mean, E.GluCross.crossNightBlock(days).metrics.gmi.central.mean);
+        T.eq('GlucoDex · control: no day here has an absent share', gF.weightAbsentCount, 0);
+        var over = [day(0, 6, 100), day(1, 10, 900)];
+        T.eq('GlucoDex · a share over 100 % weighs 1: the mean is 8', F.GluCross.crossNightBlock(over).metrics.gmi.mean, 8);
+        var none = F.GluCross.crossNightBlock([day(0, 6, 100), day(1, 10, null)]);
+        T.approx('GlucoDex · a day with no share keeps the floor: 6.5 / 1.05', none.metrics.gmi.mean, 6.19, 0.01);
+        T.eq('GlucoDex · …and the block counts it', none.weightAbsentCount, 1);
+
+        // The two row keys of PpgDex and PulseDex.
+        [
+          ['PPGCross', 'analyzablePct'],
+          ['PulseCross', 'coverage']
+        ].forEach(function (p) {
+          var one = function (it) {
+            return JSON.parse(JSON.stringify(F[p[0]].crossNightBlock([it]).nights[0]));
+          };
+          var bare = one({ rmssd: 35, dispRm: 35 });
+          T.ok(p[0] + ' · the row of an item with no stamp has t0Ms, and it is null', 't0Ms' in bare && bare.t0Ms === null, JSON.stringify(bare));
+          T.ok(p[0] + ' · …and ' + p[1] + ', and it is null', p[1] in bare && bare[p[1]] === null, JSON.stringify(bare));
+          T.eq(p[0] + ' · …and the row keeps its flag', bare.weightAbsent, true);
+          var it = { t0Ms: T0, rmssd: 35, dispRm: 35 };
+          it[p[1]] = 0;
+          var full = one(it);
+          T.eq(p[0] + ' · control: a measured stamp and a measured share of 0 stay', [full.t0Ms, full[p[1]], 'weightAbsent' in full], [T0, 0, false]);
+        });
+      }
+    );
+
+    group(
       '∅ six cross clones — an unmeasurable cross-night z is absent, never 0σ',
       'crossnight · pulsedex-cross · ppgdex-cross · ecgdex-cross · hrvdex-cross · glucodex-cross · motiondex-cross · absence · in-band-default',
       function (T) {
@@ -119839,8 +119928,8 @@
         T.eq(n + ' · A5 a dated row reads its date with no DSP module in the box', rows[0].date, '2026-06-10');
         T.eq(n + ' · A5 the next day reads the next date', rows[1].date, '2026-06-11');
         T.eq(n + ' · A5 an undated row has a null date', rows[2].date, null);
-        // ECGDex writes null for an absent stamp, so the key stays in the JSON. The other two still leave it out.
-        T.ok(n + ' · the row keeps its stamp', rows[0].t0Ms === D0 && rows[2].t0Ms === (n === 'ECGDex' ? null : undefined));
+        // An absent stamp is null, so the key stays in the JSON.
+        T.ok(n + ' · the row keeps its stamp', rows[0].t0Ms === D0 && rows[2].t0Ms === null);
         var shareKey = n === 'PulseDex' ? 'coverage' : 'analyzablePct';
         T.eq(n + ' · the row keeps its measured share', rows[0][shareKey], 90);
         T.ok(n + ' · a measured row carries no absence flag', !('weightAbsent' in rows[0]));

@@ -666,7 +666,8 @@
       return _ppgTimingCensus(_ppgDroppedCensus(block, list), list);
     }
     // ── legacy fallback (pre-envelope flat shape) — only when the shared builder is ABSENT ──
-    const sorted = [...list].sort(_byStamp('t0Ms'));
+    // A null list gives the empty block, as `CrossNightEnvelope.build` does.
+    const sorted = [...(list || [])].sort(_byStamp('t0Ms'));
     /* §∅ — The fallback arm cannot answer `null`: `crossNight` reads `p.w != null ? p.w : 1`, so a
        null weight becomes a FULL recording one layer down. So an absence keeps the floor COEFFICIENT
        and travels on a flag beside the number, in the envelope's own vocabulary. */
@@ -681,7 +682,9 @@
     /* XC-2 (Tern batch 78, A4) — a fallback row carries EVERY metric of the list, under the metric id.
        A metric with no finite value on the row is `null`, so the key stays in the JSON. */
     out.nights = sorted.map((s, i) => {
-      const row = { t0Ms: s.t0Ms, ...(covAbsent[i] ? { weightAbsent: true } : {}), date: _fmtDateUTC(s.t0Ms), analyzablePct: s.analyzablePct };
+      // JSON drops an `undefined`, so an absent stamp and an absent share are null and keep their keys.
+      const t0 = typeof s.t0Ms === 'number' && isFinite(s.t0Ms) ? s.t0Ms : null;
+      const row = { t0Ms: t0, ...(covAbsent[i] ? { weightAbsent: true } : {}), date: _fmtDateUTC(t0), analyzablePct: covAbsent[i] ? null : s.analyzablePct };
       for (const k in PPG_DEFS) {
         const v = PPG_DEFS[k].get(s);
         row[k] = typeof v === 'number' && isFinite(v) ? v : null;

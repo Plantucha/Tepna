@@ -555,6 +555,10 @@
     }
     return block;
   }
+  const _dayShare = (r) => {
+    const pct = _v(r && r.coveragePct);
+    return pct == null ? null : pct / 100;
+  };
   function _crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
       const block = global.CrossNightEnvelope.build({
@@ -566,10 +570,7 @@
         t0Of: (r) => (r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null),
         /* GXC-1 F1 · the day's share of the full calendar day, 0..1. `null` when `perDay`
            could not measure the cadence, which the envelope reads as UNMEASURED. */
-        weightOf: (r) => {
-          const pct = _v(r && r.coveragePct);
-          return pct == null ? null : pct / 100;
-        },
+        weightOf: _dayShare,
         coverageWeighted: true,
         crossNight: crossNight,
         metrics: METRICS
@@ -590,11 +591,17 @@
       return ka - kb;
     });
     const out = { doc: 'day-to-day robust stats — same crossNight() engine as ECGDex/OxyDex', metrics: {} };
+    /* GXC-1 F1 on this arm too: every day weighed 1 here, so a day 2 % covered weighed as much as a
+       full one. The limits are the envelope's, 0.05 to 1. `crossNight` reads a null weight as 1, so an
+       absent share keeps the floor coefficient, and `weightAbsentCount` carries the absence. */
+    const shares = sorted.map(_dayShare);
+    const w = shares.map((s) => (s == null ? 0.05 : Math.max(0.05, Math.min(1, s))));
     for (const m of METRICS) {
       // The stamp is the guarded sort key, so a NaN `startMs` travels as absent (Tern batch 77 A7).
-      const ser = sorted.map((r, i) => ({ x: i, t: _sortKey(r), v: m.get(r), w: 1 }));
+      const ser = sorted.map((r, i) => ({ x: i, t: _sortKey(r), v: m.get(r), w: w[i] }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
+    out.weightAbsentCount = shares.filter((s) => s == null).length;
     return _gluDroppedCensus(out, sorted);
   }
 
