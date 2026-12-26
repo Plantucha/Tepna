@@ -1346,14 +1346,58 @@
     return out;
   }
 
-  /* WHERE THE AXIS GOES ON AFTER A DEVICE STEP, in ms from the first stamp. The host gives the place, because
-     the counter before the step is another clock state. But a host clock that was set back before the step,
-     or in it, reads less than the axis already holds, and the axis would run back over its own samples.
-     Then the axis goes on from the row before, by the host gap, and a negative gap counts as 0. */
-  function _seamBaseMs(curMs, prevMs, prevRelMs) {
-    const gapMs = curMs - prevMs;
-    if (prevMs - prevRelMs < -PPG_RESYNC_BOUND_MS || gapMs < -PPG_RESYNC_BOUND_MS) return prevRelMs + Math.max(0, gapMs);
-    return curMs;
+  /* The host stamps go back by 287 ms at most with no step of the clock, so 1 s back is a step.
+     LIMIT: steps back that are each smaller are not counted, and their sum stays in the axis. */
+  const PPG_HOST_BACK_MS = 1000;
+
+  /* HOW FAR THE HOST IS BEHIND THE AXIS AT A DEVICE STEP, in ms, 0 or less. The axis goes on at the host stamp
+     less this value. The host gives the place, because the counter before the step is another clock state.
+     But a host clock that was set back reads less than the axis already holds, and the axis would run back
+     over its own samples. Two values can show that, and the one nearer to 0 is right:
+       · the stamp less the axis. A small forward step of the counter also makes it negative;
+       · `hostBackMs`, the sum of the steps back of the host stamps. A later forward step does not end it.
+     So a small forward device step alone gives 0, and the axis goes back to the host. */
+  function _seamShiftMs(curMs, prevMs, prevRelMs, hostBackMs) {
+    return Math.min(0, Math.max(prevMs - prevRelMs + Math.min(0, curMs - prevMs), hostBackMs));
+  }
+
+  /* One mark for one row: a counter step in the row of a host step takes the mark over. */
+  function _markClock(marks, idx, tMs, dev, stepMs) {
+    if (marks.length && marks[marks.length - 1].idx === idx) marks.pop();
+    marks.push({ idx: idx, tMs: tMs, dev: dev, stepMs: stepMs });
+  }
+
+  /* THE PLACE OF EACH CLOCK MARK ON THE FINISHED AXIS. A mark is a row where the counter or the host stamp
+     stepped. The box writes a row only for a step over 60 s, so a smaller host step is known here alone. */
+  function _clockPlaces(marks, t0Ms, relMsAt) {
+    const out = [];
+    for (const m of marks) {
+      const rel = relMsAt(m.idx);
+      if (t0Ms != null && rel != null && isFinite(rel)) out.push({ idx: m.idx, tMs: m.tMs, axisMs: t0Ms + rel, dev: m.dev, stepMs: m.stepMs });
+    }
+    return out;
+  }
+
+  /* THE SEAM READER USES THE SHIFT OF THE AXIS. A sidecar row whose stamp and kind are those of a mark sits where
+     the axis put that mark. Before a row with no mark, each small host step that came first gives its shift. */
+  function _placeOnAxis(row, places, st) {
+    const dev = row.deviceStepMs,
+      pd = row.phoneDeltaMs;
+    if (!places || typeof dev !== 'number' || typeof pd !== 'number') return null;
+    const isDev = dev < -PPG_RESYNC_BOUND_MS || dev - Math.max(0, pd) > PPG_RESYNC_BOUND_MS;
+    for (let j = st.next; j < places.length; j++) {
+      const p = places[j];
+      if (p.dev !== isDev || Math.abs(p.tMs - row.tMs) > 1) continue;
+      st.next = j + 1;
+      st.shift = row.tMs - p.axisMs;
+      return p;
+    }
+    const before = row.tMs - Math.max(0, pd);
+    while (st.next < places.length && places[st.next].tMs <= before && (places[st.next].dev || places[st.next].stepMs >= -PPG_RESYNC_BOUND_MS)) {
+      st.shift = places[st.next].tMs - places[st.next].axisMs;
+      st.next++;
+    }
+    return null;
   }
 
   /* A HOST STEP MOVES THE STAMP AND NOT THE AXIS. `relSec` follows the device counter through a backward
@@ -1365,14 +1409,15 @@
      the stamps cannot tell the two apart. Then the row is moved only when `at_rel_ms`, its device time
      from the start of the stream, agrees. A row with a step missing keeps its stamp.
      At a device step the parser puts the axis back on the host, so the shift ends there. After a backward
-     host step it does not: the axis goes on, and the shift stays (`_seamBaseMs`). */
+     host step it does not: the axis goes on, and the shift stays (`_seamShiftMs`).
+     This is the rule for a row that `_placeOnAxis` cannot place. */
   function _ppgSeamPos(row, shift, startMs, t0Ms, relSec, N) {
     const pos = row.tMs - shift,
       dev = row.deviceStepMs,
       pd = row.phoneDeltaMs;
     if (typeof dev !== 'number' || typeof pd !== 'number') return { pos: pos, shift: shift };
     if (dev < -PPG_RESYNC_BOUND_MS || dev - Math.max(0, pd) > PPG_RESYNC_BOUND_MS) {
-      // the same test as `_seamBaseMs`: after a backward host step the axis did not go back to the host
+      // as `_seamShiftMs` does: after a backward host step the axis did not go back to the host
       const after = shift < -PPG_RESYNC_BOUND_MS || pd < -PPG_RESYNC_BOUND_MS ? shift + Math.min(0, pd) : 0;
       return { pos: row.tMs - after, shift: after };
     }
@@ -1408,12 +1453,12 @@
      non-monotone axis would place a seam LATE, never on the wrong side of the recording. */
   /* `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
      cut is LOCATED, so it counts as placed, and it contributes no index: no scored beat spans it. */
-  function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n, edgeMs) {
+  function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n, edgeMs, places) {
     const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = n > 0 && relSec && relSec.length ? Math.min(n, relSec.length) : 0;
     const stamps = [];
-    let shift = 0;
+    const st = { shift: 0, next: 0 };
     for (let i = 0; i < recordedSeams.length; i++) {
       let tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (t0Ms == null || !isFinite(t0Ms) || tMs == null || !isFinite(tMs) || !(N > 0)) {
@@ -1427,9 +1472,13 @@
          it, so the record is one stretch. `startMs` is the first sample of the WHOLE record; an
          edge object of an older build has none and keeps its former reading. */
       const startMs = edgeMs ? (isFinite(edgeMs.startMs) ? edgeMs.startMs : null) : t0Ms + relSec[0] * 1000;
-      const at = _ppgSeamPos(recordedSeams[i], shift, startMs, t0Ms, relSec, N);
-      tMs = at.pos;
-      shift = at.shift;
+      const onAxis = _placeOnAxis(recordedSeams[i], places, st);
+      if (onAxis) tMs = onAxis.axisMs;
+      else {
+        const at = _ppgSeamPos(recordedSeams[i], st.shift, startMs, t0Ms, relSec, N);
+        tMs = at.pos;
+        st.shift = at.shift;
+      }
       if (startMs != null && tMs < startMs) {
         out.unplaced++;
         out.beforeStart++;
@@ -1440,6 +1489,13 @@
         continue;
       }
       if (!edgeMs && tMs === startMs) {
+        out.placed++;
+        continue;
+      }
+      /* The row itself, when it is known. After a small forward counter step the axis goes back at the next
+         device step, and the first sample at or after that place is then too early. */
+      if (onAxis && onAxis.idx > 0 && onAxis.idx < N) {
+        out.seamIdx.push(onAxis.idx);
         out.placed++;
         continue;
       }
@@ -1458,6 +1514,9 @@
       out.seamIdx.push(k);
       out.placed++;
     }
+    out.seamIdx.sort(function (a, b) {
+      return a - b;
+    });
     return out;
   }
 
@@ -1800,7 +1859,9 @@
       segNs0 = null,
       segBaseNs = 0,
       prevRelNs = NaN,
-      preResyncAnchorsDropped = 0;
+      preResyncAnchorsDropped = 0,
+      hostBackMs = 0; // how far the host stamps went back, see `_seamShiftMs`
+    const clockMarks = [];
     const resyncs = [];
     let pcols = null;
     /* The headerless layout, locked ONCE by the vote above. `tailVoted` records that the ballot already
@@ -1985,6 +2046,17 @@
       }
       // sensor ns → relative seconds (BigInt: values exceed Number safe range)
       let relNs = 0;
+      /* A HOST CLOCK THAT WAS SET BACK. The text compare costs no parse, and it is right for ISO stamps; in another
+         layout it can only miss a step or ask for one parse too many. */
+      if (prevPhoneRaw != null && p[0] < prevPhoneRaw) {
+        const a = parseTimestamp(prevPhoneRaw),
+          b = parseTimestamp(p[0]);
+        const back = a && b && a.tMs != null && b.tMs != null ? b.tMs - a.tMs : 0;
+        if (b && back < -PPG_HOST_BACK_MS) {
+          hostBackMs += back;
+          _markClock(clockMarks, nsArr.length, b.tMs, false, back);
+        }
+      }
       try {
         /* ── F3 · A LAYOUT THAT NAMES NO COUNTER COLUMN HAS NO COUNTER ───────────────────────────
            This line read `pcols && pcols.ns >= 0 ? pcols.ns : 1`, so a header that matched no
@@ -2065,12 +2137,11 @@
                  removed. The honest anchor is then the PREVIOUS row's position — an unmeasured gap
                  contributes nothing rather than a fabricated duration (§∅ / Clock Contract §2.6) —
                  and the seam is recorded with `phoneDeltaMs: null` so the absence stays visible. */
-              segBaseNs =
-                t0Ms != null && curTs && curTs.tMs != null
-                  ? (prvTs && prvTs.tMs != null && isFinite(prevRelNs) ? _seamBaseMs(curTs.tMs - t0Ms, prvTs.tMs - t0Ms, prevRelNs / 1e6) : curTs.tMs - t0Ms) * 1e6
-                  : isFinite(prevRelNs)
-                    ? prevRelNs
-                    : Number(b - ns0);
+              if (t0Ms != null && curTs && curTs.tMs != null) {
+                if (prvTs && prvTs.tMs != null && isFinite(prevRelNs)) hostBackMs = _seamShiftMs(curTs.tMs - t0Ms, prvTs.tMs - t0Ms, prevRelNs / 1e6, hostBackMs);
+                _markClock(clockMarks, nsArr.length, curTs.tMs, true, devDeltaMs);
+              }
+              segBaseNs = t0Ms != null && curTs && curTs.tMs != null ? (curTs.tMs - t0Ms - hostBackMs) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
               segNs0 = b;
               /* ONE DEVICE CLOCK PER AXIS (Clock Contract §7). Re-anchoring `relNs` makes the axis
                  CONTINUOUS; it does not make the pre-seam samples the same CLOCK. `hostAxis` measures
@@ -2933,6 +3004,8 @@
          that wants to refuse a duration spanning a seam has the seam; one that ignores the field gets
          an axis that no longer silently spans it, which is the half that cannot be opted out of. */
       clockResyncs: resyncs.length ? resyncs : undefined,
+      // for `placeRecordedPpgSeams`
+      clockPlaces: clockMarks.length ? _clockPlaces(clockMarks, t0Ms, (i) => relSec[i] * 1000) : undefined,
       /* THE OFFSET SEGMENTS, and they are published whether or not any rate could be measured —
          a reader who cannot see the segmentation cannot tell a corrected night from an uncorrected
          one. Present only when the stream produced more than one, so a clean single-segment night's
@@ -6558,6 +6631,7 @@
       firstRowTMs = null,
       segNs0 = null,
       segBaseNs = 0,
+      hostBackMs = 0,
       prevRelNs = NaN;
     const resyncs = [];
     let nNonFinite = 0;
@@ -6607,6 +6681,7 @@
       }
       let relNs = NaN;
       const ts = parseTimestamp(p[c.phone >= 0 ? c.phone : 0]);
+      if (ts && ts.tMs != null && prevRowTMs != null && ts.tMs - prevRowTMs < -PPG_HOST_BACK_MS) hostBackMs += ts.tMs - prevRowTMs;
       try {
         const b = BigInt(p[c.ns >= 0 ? c.ns : 1].trim());
         if (ns0 === null) ns0 = b;
@@ -6623,12 +6698,9 @@
           if (backward || devDeltaMs > PPG_RESYNC_BOUND_MS) {
             const phoneDeltaMs = ts && ts.tMs != null && prevRowTMs != null ? Math.max(0, ts.tMs - prevRowTMs) : null;
             if (backward || (phoneDeltaMs != null ? devDeltaMs - phoneDeltaMs > PPG_RESYNC_BOUND_MS : devDeltaMs > PPG_GAP_CEIL_MS)) {
-              segBaseNs =
-                firstRowTMs != null && ts && ts.tMs != null
-                  ? (prevRowTMs != null && isFinite(prevRelNs) ? _seamBaseMs(ts.tMs - firstRowTMs, prevRowTMs - firstRowTMs, prevRelNs / 1e6) : ts.tMs - firstRowTMs) * 1e6
-                  : isFinite(prevRelNs)
-                    ? prevRelNs
-                    : Number(b - ns0);
+              if (firstRowTMs != null && ts && ts.tMs != null && prevRowTMs != null && isFinite(prevRelNs))
+                hostBackMs = _seamShiftMs(ts.tMs - firstRowTMs, prevRowTMs - firstRowTMs, prevRelNs / 1e6, hostBackMs);
+              segBaseNs = firstRowTMs != null && ts && ts.tMs != null ? (ts.tMs - firstRowTMs - hostBackMs) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
               segNs0 = b;
               resyncs.push({
                 idx: out.length,
@@ -8548,6 +8620,7 @@
           )
         : rec.spans,
       clockResyncs: Array.isArray(rec.clockResyncs) ? rec.clockResyncs.filter((c) => c && c.idx > a && c.idx < b).map((c) => Object.assign({}, c, { idx: c.idx - a })) : rec.clockResyncs,
+      clockPlaces: rec.clockPlaces ? rec.clockPlaces.map((c) => Object.assign({}, c, { idx: c.idx - a })) : rec.clockPlaces,
       _preChannels: undefined,
       settleEdgeMs:
         rec.t0Ms != null ? { startMs: rec.t0Ms + rec.relSec[0] * 1000, fromMs: rec.t0Ms + rec.relSec[a] * 1000, toMs: rec.t0Ms + rec.relSec[b - 1] * 1000, endMs: rec.t0Ms + endSec * 1000 } : null,
@@ -8964,7 +9037,7 @@
        computed across a discontinuity and report nothing wrong, which is the §∅ failure the whole
        seam channel exists to prevent. Row
        2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar, PpgDex leg. */
-    const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n, rec.settleEdgeMs);
+    const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n, rec.settleEdgeMs, rec.clockPlaces);
     const _seamState = _ppgSeamState(rec, _rsPlaced.placed, _rsPlaced.unplaced, _rsPlaced.beforeStart);
     const _clockSeam = !!(rec.clockResyncs && rec.clockResyncs.length) || _rsPlaced.seamIdx.length > 0;
     /* PPGV — the per-beat amplitude of the beats the node already accepts: the consensus spine after
