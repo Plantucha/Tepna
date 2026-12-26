@@ -155,7 +155,7 @@ export function durationRow(durSec) {
    its own night's desats + that night's span) and then POOL — summing hits and n across nights
    rather than averaging per-night percentages, so a 20-event night cannot outvote a 200-event one. */
 export function couplingPerNight(evs, window) {
-  if (!evs.length) return { n: 0, excluded: 0, observedPct: NaN, chancePct: NaN, lift: NaN, saturated: false };
+  if (!evs.length) return { n: 0, excluded: 0, expectedHits: NaN, underpowered: true, observedPct: NaN, chancePct: NaN, lift: NaN, maxLift: NaN, saturated: false };
 
   // group by night (each event carries a reference to its own night's desat array)
   const byNight = new Map();
@@ -188,7 +188,8 @@ export function couplingPerNight(evs, window) {
   }
   const observedPct = nTot ? (hitsTot / nTot) * 100 : NaN;
   const chancePct = nTot ? chanceWeighted / nTot : NaN;
-  const maxLift = chancePct > 0 ? 100 / chancePct : Infinity;
+  // ∅ no chance rate → no bound. `Infinity` would read as "no limit" (the same rule as event-coupling.js).
+  const maxLift = Number.isFinite(chancePct) ? (chancePct > 0 ? 100 / chancePct : Infinity) : NaN;
   // how many hits chance ALONE would have produced. Below ~3, a low lift (even ×0.0) says nothing
   // about coupling — only about sample size. The parent brief's "provably no signal" was this.
   const expectedHits = (nTot * chancePct) / 100;
@@ -196,7 +197,7 @@ export function couplingPerNight(evs, window) {
     n: nTot,
     excluded: exclTot,
     expectedHits,
-    underpowered: isFinite(expectedHits) && expectedHits < 3,
+    underpowered: !(expectedHits >= 3), // an unknown expected count is no power either
     observedPct,
     chancePct,
     lift: chancePct > 0 ? observedPct / chancePct : NaN,
