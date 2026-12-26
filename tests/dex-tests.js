@@ -131420,6 +131420,17 @@
         null
       );
       T.eq('…or at a row where the two clocks step back', back(axis([[240, -90, -200]])), null);
+      /* The device clock goes forward 30 s, less than the bound, and the host is right. At the next device
+         step the axis goes back to the host. An axis that only goes on stays 30 s wrong to the end. */
+      T.approx(
+        'after a small forward device step, the axis is at the host time again at the next device step',
+        axis([
+          [100, 0, 30],
+          [240, 0, -90]
+        ])[410 * FS],
+        410,
+        0.1
+      );
       T.approx(
         '…and the row after the step is one sample later',
         axis([
