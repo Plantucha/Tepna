@@ -5,6 +5,7 @@ The proof is one equality over made-up nights: the old reply = the new rows + th
 two times. In Python, `split_lists` of the old row must equal `night_lists`. In node, the page's own
 functions must join the two replies into the old row, and must draw the same cells from the lean row."""
 
+import functools
 import json
 import os
 import shutil
@@ -13,6 +14,7 @@ import subprocess
 import pytest
 
 import nights_index as N
+import solid_night_inputs as S
 import webmon
 from tests.test_webmon_api import _mk, _serve
 
@@ -119,12 +121,40 @@ def test_a_night_that_was_not_indexed_keeps_its_error_and_gains_no_kinds():
 
 
 def test_a_folder_that_cannot_be_read_gives_no_empty_list(tmp_path, monkeypatch):
+    folder = str(_tree(tmp_path) / "captures" / "2026-09-19")
+
     def refuse(path):
-        raise PermissionError(13, "no", path)
+        if path == folder:  # the folder of the night itself, not any other path
+            raise PermissionError(13, "no", path)
 
     monkeypatch.setattr(N, "_open_folder", refuse)
     with pytest.raises(PermissionError):
-        N.night_lists(str(_tree(tmp_path)), "2026-09-19")
+        N.night_lists(str(tmp_path), "2026-09-19")
+
+
+def test_a_morning_file_of_the_phone_app_is_in_the_night_before_and_in_no_other(tmp_path):
+    """The phone app writes `YYYYMMDD_HHMMSS`. The band of a folder does not read that stamp, so the band lets
+    the file into the night of its own folder. The session starts keep it out: 08:30 is the night before."""
+    root = str(_tree(tmp_path))
+    name = "Polar_H10_00000001_20260920_083000_ECG.txt"
+    _stream(tmp_path / "captures" / "2026-09-20" / name, "2026-09-20T08:30")
+    rows = {r["night"]: r for r in N.index_nights(root)}
+    for night, holds in (("2026-09-19", True), ("2026-09-20", False)):
+        lists = N.night_lists(root, night)
+        assert any(f.endswith(name) for f in rows[night]["ECGDex"]["files"]) is holds, night
+        assert any(f.endswith(name) for f in lists["nodes"]["ECGDex"]) is holds, night
+        assert lists == N.split_lists(rows[night])[1]
+
+
+def test_a_scope_that_refuses_gives_the_files_of_this_folder_alone(tmp_path, monkeypatch):
+    """`recording_scope` refuses a night that needs more folders than its bound. The row then holds the files
+    of its own folder, and the lists of that night must hold the same ones."""
+    root = str(_tree(tmp_path))
+    monkeypatch.setattr(S, "recording_scope", functools.partial(S.recording_scope, max_dirs=1))
+    lists = N.night_lists(root, "2026-09-19")
+    assert lists == N.split_lists(N.index_nights(root)[0])[1]
+    assert lists["arrival"] and lists["sidecars"] and lists["host_clock"]
+    assert {f.split("/")[0] for k in ("arrival", "sidecars", "host_clock") for f in lists[k]} == {"2026-09-19"}
 
 
 def test_the_lists_of_a_night_open_no_stream(tmp_path, monkeypatch):
