@@ -5685,12 +5685,15 @@ async def run_polar(dev: dict, root: str):
                             # `pmd_started`, not `started`: that name already holds a datetime in this scope
                             pmd_started = False
                             transient = False
-                            for cmd, how in (
-                                (pmd.build_start(meas, settings, _prefer), "negotiated"),
-                                (pmd.START.get(meas), "fixed"),
+                            for cmd, how, asked in (
+                                (pmd.build_start(meas, settings, _prefer), "negotiated", {}),
+                                (pmd.START.get(meas), "fixed", pmd.fixed_settings(meas)),
                             ):
                                 if not cmd:  # pragma: no cover — every requested stream is a known measurement,
                                     continue  # for which build_start() and START[meas] both return a command.
+                                # The fixed command names its own rate and range, so the menu no longer says
+                                # what this stream runs at.
+                                used_fs = asked.get(0x00, [used_fs])[0]
                                 ack = await _ctrl(cmd)
                                 st = ack[3] if len(ack) >= 4 else pmd.NO_ACK
                                 # `already_streaming` is NOT proof that the data will reach US. The H10 serves
@@ -5819,7 +5822,7 @@ async def run_polar(dev: dict, root: str):
                                 # over a 250 dps session is wrong by eight, and no byte of the file says
                                 # so. The line is unconditional: a native stream reports 1 and says it is
                                 # native, which is the one reading nobody has to re-derive later.
-                                stream_scale[meas], scale_source = pmd.axis_scale_source(meas, settings)
+                                stream_scale[meas], scale_source = pmd.axis_scale_source(meas, settings, asked)
                                 log.info(
                                     "%s: %s raw-to-physical factor %.6g per LSB — %s; the device states %s",
                                     name,
