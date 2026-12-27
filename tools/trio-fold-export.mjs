@@ -1,9 +1,9 @@
 // Copyright 2026 Michal Planicka
 // SPDX-License-Identifier: Apache-2.0
 //
-// trio-fold-export.mjs — two things the fold states about an export before it writes the file.
+// trio-fold-export.mjs — what the fold states about an export before it writes the file, and why a ring night has none.
 //
-// `trio-batch.mjs` runs its night loop at import, so a test can call nothing inside it. Both rules
+// `trio-batch.mjs` runs its night loop at import, so a test can call nothing inside it. The rules
 // live here for that reason, as `trio-fold-clock.mjs` does.
 import { measuredSettle, oxyBins, uncutBeatBins } from './edge-settle-core.mjs';
 
@@ -43,4 +43,30 @@ export function unreviewedDrops(scrubbed) {
   const list = scrubbed && scrubbed.schema && scrubbed.schema.scrubDropped;
   if (!Array.isArray(list)) throw new Error('the export names no scrubDropped list, so no drop can be read from it');
   return list.filter((k) => !Object.prototype.hasOwnProperty.call(DELIBERATE_DROPS, k));
+}
+
+/* THE RING FILES OF ONE NIGHT AS ONE TEXT, in the order given, with the header kept one time. */
+export function joinRingText(parts) {
+  const head = parts[0].split('\n')[0];
+  return (
+    [parts[0].trimEnd()]
+      .concat(
+        parts
+          .slice(1)
+          .map((t) => {
+            const lines = t.split('\n');
+            return (lines[0].trim() === head.trim() ? lines.slice(1) : lines).join('\n').trimEnd();
+          })
+          .filter(Boolean)
+      )
+      .join('\n') + '\n'
+  );
+}
+
+/* WHY OxyDex BUILT NO NIGHT from that text. `why` is the answer of `OxyDex.computeRefusal`. Its detail
+   speaks of one file, and the fold hands it a join, so the count of the files goes beside it. Two files
+   that overlap by more than a minute step the clock back at the join, and that reads as two sessions. */
+export function ringRefusalText(why, nFiles) {
+  const input = `the input was a join of ${nFiles} ring file(s)`;
+  return why ? `no night (${why.reason}): ${why.detail}; ${input}` : `no night, and OxyDex names no reason; ${input}`;
 }

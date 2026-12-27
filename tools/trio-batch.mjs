@@ -124,7 +124,7 @@ import { fitDatToSpo2Csv, readDat, readSpo2Csv, timefitDisagrees } from './o2rin
 import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
-import { stateUncutSettle, unreviewedDrops } from './trio-fold-export.mjs';
+import { joinRingText, ringRefusalText, stateUncutSettle, unreviewedDrops } from './trio-fold-export.mjs';
 import { annotateNoStart, keptOverlapHours, mergeEcg, mergePpg, sessionsLeftOutBlock, unmeasuredLeftOutBlock } from './trio-fold-merge.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 
@@ -5717,21 +5717,11 @@ for (const p of work) {
       };
       const parts = p.oxy.map(oxyText).filter((t) => t && t.trim());
       if (!parts.length) throw new Error('no readable O2Ring session');
-      const head = parts[0].split('\n')[0];
-      const text =
-        [parts[0].trimEnd()]
-          .concat(
-            parts
-              .slice(1)
-              .map((t) => {
-                const lines = t.split('\n');
-                return (lines[0].trim() === head.trim() ? lines.slice(1) : lines).join('\n').trimEnd();
-              })
-              .filter(Boolean)
-          )
-          .join('\n') + '\n';
+      const text = joinRingText(parts);
       const isDat = p.oxy.some((f) => f.kind === 'dat');
-      const ex = OxyDex.compute({ text, fileMeta: { name: p.oxy[0].name } }, { ...COMMON, epochWindow, source: isDat ? 'o2ring-dat' : 'o2ring-csv' });
+      const oxyIn = { text, fileMeta: { name: p.oxy[0].name } };
+      const ex = OxyDex.compute(oxyIn, { ...COMMON, epochWindow, source: isDat ? 'o2ring-dat' : 'o2ring-csv' });
+      if (!ex) throw new Error(ringRefusalText(OxyDex.computeRefusal(oxyIn), parts.length));
       const h = hoursOf(ex);
       if (!KEEP_DAYTIME && h != null && h < MIN_HOURS) console.log(`    ⊘ OxyDex  ${h.toFixed(1)} h < --min-hours ${MIN_HOURS} (daytime/short) — skipped`);
       else {
