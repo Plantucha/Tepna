@@ -19,6 +19,8 @@
 <!-- fonts: system stacks only, no CDN (see AUDIT.md) -->
 <link rel="stylesheet" href="ans-design.css">
 <style>
+/* The tabs are buttons, so the keyboard reaches them. `:where` keeps this reset weaker than each rule of ans-design.css. */
+:where(button.tab,button.sb-item){margin:0;border:0;background:none;font-family:inherit;line-height:inherit;text-align:left}
 
 
 /* ──────────────────────────────────────────────────────────────────
@@ -703,25 +705,25 @@ body.light .topbar::after{ opacity:.25; }
 
     <div class="sec-label">Core</div>
     <div class="sb-nav">
-      <div class="sb-item active" data-act="switchTab" data-tab="overview">📈 Overview</div>
-      <div class="sb-item" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</div>
-      <div class="sb-item" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</div>
-      <div class="sb-item" data-act="switchTab" data-tab="composite">🧮 Composite &amp; ANS</div>
+      <button type="button" class="sb-item active" data-act="switchTab" data-tab="overview">📈 Overview</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="composite">🧮 Composite &amp; ANS</button>
     </div>
 
     <div class="sec-label">Analysis</div>
     <div class="sb-nav">
-      <div class="sb-item" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</div>
-      <div class="sb-item" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</div>
-      <div class="sb-item" data-act="switchTab" data-tab="poincare">🔵 Poincaré &amp; Toichi</div>
-      <div class="sb-item" data-act="switchTab" data-tab="cognitive">🧠 Cognitive &amp; Resilience</div>
-      <div class="sb-item" data-act="switchTab" data-tab="patterns">📊 Distributions &amp; Patterns</div>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="poincare">🔵 Poincaré &amp; Toichi</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="cognitive">🧠 Cognitive &amp; Resilience</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="patterns">📊 Distributions &amp; Patterns</button>
     </div>
 
     <div class="sec-label">Fitness</div>
     <div class="sb-nav">
-      <div class="sb-item" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</div>
-      <div class="sb-item" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</div>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</button>
     </div>
 
     <div class="sec-label">Detail Tier</div>
@@ -902,17 +904,17 @@ body.light .topbar::after{ opacity:.25; }
   </div>
 
   <div class="tab-bar">
-    <div class="tab active" data-act="switchTab" data-tab="overview">📈 Overview</div>
-    <div class="tab" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</div>
-    <div class="tab" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</div>
-    <div class="tab" data-act="switchTab" data-tab="composite">🧮 Composite & ANS</div>
-    <div class="tab" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</div>
-    <div class="tab" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</div>
-    <div class="tab" data-act="switchTab" data-tab="poincare">🔵 Poincaré & Toichi</div>
-    <div class="tab" data-act="switchTab" data-tab="cognitive">🧠 Cognitive & Resilience</div>
-    <div class="tab" data-act="switchTab" data-tab="patterns">📊 Distributions & Patterns</div>
-    <div class="tab" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</div>
-    <div class="tab" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</div>
+    <button type="button" class="tab active" data-act="switchTab" data-tab="overview">📈 Overview</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="composite">🧮 Composite & ANS</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="poincare">🔵 Poincaré & Toichi</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="cognitive">🧠 Cognitive & Resilience</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="patterns">📊 Distributions & Patterns</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</button>
   </div>
 
   <!-- Which rows the all-night charts draw. hrvPaintChartRowsNote fills it; hidden when no row is left out. -->

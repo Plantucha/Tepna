@@ -41246,6 +41246,52 @@
       });
     });
 
+    group('A person with no mouse can open a file in each app', 'file inputs · button · tabs', function (T) {
+      var src = env.srcHtml || {};
+      var pages = ['CPAPDex', 'Data Unifier', 'ECGDex', 'EEGDex', 'GlucoDex', 'HRVDex', 'Integrator', 'MotionDex', 'OverDex', 'OxyDex', 'PpgDex', 'PulseDex'];
+      var gone = pages.filter(function (p) {
+        return !src[p + '.src.html'];
+      });
+      if (gone.length) {
+        T.skip('the twelve app sources are readable', 'absent from env.srcHtml in this lane: ' + gone.join(', '));
+        return;
+      }
+      /* A button that a script wires by its id, or that sits in a drop zone whose click opens the input. */
+      var byId = {
+        'CPAPDex compareInput': /<button id="compareBtn"/,
+        'Data Unifier file': /<div id="drop">(?:(?!<\/div>\s*\n\s*\n)[\s\S])*<button /,
+        'EEGDex egInput': /id="egZone" data-act="clickEl" data-target="egInput">[\s\S]{0,200}?<button /,
+        'MotionDex mxInput': /id="mxZone" data-act="clickEl" data-target="mxInput">[\s\S]{0,250}?<button /,
+        'OverDex dir': /<div id="drop">(?:(?!<\/div>\s*\n\s*\n)[\s\S])*<button /,
+        'PpgDex fileInput': /<button [^>]*id="loadBtn"/
+      };
+      var noButton = function (page, html) {
+        var ids = (html.match(/<input type="file"[^>]*>/g) || []).map(function (t) {
+          return (/ id="(\w+)"/.exec(t) || ['', '?'])[1];
+        });
+        return {
+          n: ids.length,
+          bad: ids.filter(function (id) {
+            if (new RegExp('<button [^>]*data-target="' + id + '"').test(html)) return false;
+            var other = byId[page + ' ' + id];
+            return !(other && other.test(html));
+          })
+        };
+      };
+      var total = 0;
+      pages.forEach(function (p) {
+        var r = noButton(p, src[p + '.src.html']);
+        total += r.n;
+        T.eq(p + ' · each file input has a button', r.bad.join(','), '');
+        T.ok(p + ' · no label stands for a button', !/<label [^>]*for="\w*(Input|file)"[^>]*class="[^"]*btn/.test(src[p + '.src.html']));
+      });
+      T.ok('each app page has a file input', total >= pages.length, String(total));
+      T.eq('PLANT · an input that only a label opens is found', noButton('X', '<label for="aInput">x</label><input type="file" id="aInput">').bad.join(), 'aInput');
+      var h = src['HRVDex.src.html'];
+      T.eq('HRVDex · the 22 tabs are buttons', (h.match(/<button type="button" class="(tab|sb-item)( active)?" data-act="switchTab"/g) || []).length, 22);
+      T.ok('HRVDex · no other element is a tab', !/<(?!button)\w+ [^>]*data-act="switchTab"/.test(h));
+    });
+
     group('The start page links one demo for each app, and each app opens it', 'index.html · #demo · build-docs', function (T) {
       var src = env.sources || {};
       var ix = src['index.html'];
