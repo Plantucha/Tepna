@@ -380,7 +380,9 @@ RATCHET = {
     "seal_audit.py": 1,
     "adapter_hci.py": 3,
     "solid_night.py": 2,
-    "solid_night_inputs.py": 40,
+    # solid_night_inputs.py goes 40 -> 39: `int(t / A5_BIN_MS)` in `_a5_strongest` had an entry, and an
+    # axis that crosses 0 ms separates it (`test_the_vantage_bins_are_as_wide_BEFORE_the_epoch_as_after_it`).
+    "solid_night_inputs.py": 39,
     "telemetry.py": 1,
     "timeline.py": 1,
     "verity_sdk_config.py": 5,
