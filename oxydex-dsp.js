@@ -5538,9 +5538,12 @@
     function pushEvent(endIdxRaw) {
       // Follow-up 2026-10-08: eligibility uses MEASURED duration, not elapsed span.
       var measuredDur = endIdxRaw - evStart - evMissing;
-      var onset = fallOnset();
+      var ev = measuredDur < minSec ? null : eventTo(endIdxRaw); // ignore sub-minSec blips (measured, not span)
       prevEnd = endIdxRaw;
-      if (measuredDur < minSec) return; // ignore sub-minSec blips (measured, not span)
+      if (ev) events.push(ev);
+    }
+    function eventTo(endIdxRaw) {
+      var onset = fallOnset();
       var recEnd = Math.min(n - 1, endIdxRaw);
       /* ⚠️ §∅ · A TERMINAL EVENT OBSERVED NO RESATURATION, so `recSlope` is null and says why.
          `endIdxRaw === n` only at the end-of-record flush, where the clamp above pulls `recEnd` back
@@ -5552,7 +5555,7 @@
          a true 0.7 to 0.35 over two events. Absence is null, never an in-range number. */
       var terminal = endIdxRaw >= n;
       var recDur = Math.max(1, recEnd - evNadirIdx);
-      events.push({
+      return {
         startIdx: evStart,
         nadirIdx: evNadirIdx,
         endIdx: recEnd,
@@ -5569,7 +5572,7 @@
         dipSlopeReason: onset.reason,
         recSlope: terminal ? null : +((spo2[recEnd] - evNadir) / recDur).toFixed(3),
         recSlopeReason: terminal ? 'record-ended' : null
-      });
+      };
     }
     /* OXY-L3 — THE CEILING CAN COME DOWN TO THE PERSON. It is the p90 of the last WIN samples, so a long
        desaturation fills that window with itself and the close test then passes on the plateau: 5 min and
@@ -5607,31 +5610,89 @@
          5. gap    — more than MED_W absent samples in sequence, and the last sample before them is not
                      low: the event closes at its end, because nobody saw what came next. The end of
                      the record does the same.
-         6. counts — L stays low for `minSec` measured samples in sequence.
+         6. counts — L stays low for `minSec` measured samples in sequence. Only such a stretch sets the
+                     start and the end, so a short dip before it or after it is not in the event. Two
+                     stretches with a pause of less than LEVEL_PAUSE measured samples are one stretch: a
+                     noisy floor keeps its last part (Tern #29220).
        The rise of 3 and the return to 1 are from Levy et al. 2021 (doi:10.1038/s41746-020-00373-5). The
        median of five, and the fall of `dropPct` before a split, are choices of this file. A clean fall
        keeps each field of its event. */
     var LEVEL_BACK = 1,
-      LEVEL_RISE = 3;
-    function scoreEvent(end) {
-      var run = 0,
-        best = 0;
-      evMissing = 0;
-      evNadir = Infinity;
-      for (var k = evStart; k < end; k++) {
-        if (k >= n || spo2[k] == null || blArr[k] == null) {
-          evMissing++;
+      LEVEL_RISE = 3,
+      LEVEL_PAUSE = 10;
+    /* The stretches of rule 6 in evStart..end, as [start, end) pairs. */
+    function lowStretches(end) {
+      var all = [],
+        cur = null,
+        run = 0,
+        pause = 0;
+      for (var k = evStart; k < Math.min(end, n); k++) {
+        if (spo2[k] == null || blArr[k] == null) continue;
+        if (_sidesMedAt(spo2, k) > blArr[k] - dropPct) {
+          run = 0;
+          pause++;
           continue;
         }
-        if (spo2[k] < evNadir) {
+        if (!cur || pause >= LEVEL_PAUSE) all.push((cur = { from: k, last: k, best: 0 }));
+        pause = 0;
+        cur.last = k;
+        if (++run > cur.best) cur.best = run;
+      }
+      var isLow = function (k) {
+        return spo2[k] != null && blArr[k] != null && spo2[k] <= blArr[k] - dropPct;
+      };
+      return all
+        .map(function (c, at) {
+          var from = c.from,
+            to = c.last + 1;
+          if (at === 0) from = evStart;
+          else {
+            while (from < c.last && !isLow(from)) from++;
+            while (isLow(from - 1)) from--;
+          }
+          if (at === all.length - 1) to = end;
+          else while (to < end && (spo2[to] == null || blArr[to] == null || isLow(to))) to++;
+          return { from: from, to: to, best: c.best };
+        })
+        .filter(function (c) {
+          return c.best >= minSec;
+        });
+    }
+    function scan(from, to) {
+      evStart = from;
+      evBaseline = blArr[from];
+      evMissing = 0;
+      evNadir = Infinity;
+      for (var k = from; k < to; k++) {
+        if (k >= n || spo2[k] == null || blArr[k] == null) evMissing++;
+        else if (spo2[k] < evNadir) {
           evNadir = spo2[k];
           evNadirIdx = k;
         }
-        run = _sidesMedAt(spo2, k) <= blArr[k] - dropPct ? run + 1 : 0;
-        if (run > best) best = run;
       }
-      if (best < minSec) prevEnd = end;
-      else pushEvent(end);
+    }
+    function scoreEvent(end) {
+      var parts = lowStretches(end);
+      if (!parts.length && minSec <= 0) parts = [{ from: evStart, to: end, best: 0 }];
+      if (!parts.length) {
+        prevEnd = end;
+        return;
+      }
+      var to = parts[parts.length - 1].to,
+        later = [];
+      /* The self-gate judges each stretch and can start the event at a later one, so each stretch carries
+         the event as it reads from there. One stretch is the whole event and carries nothing. */
+      if (parts.length > 1)
+        later = parts.map(function (c) {
+          scan(c.from, c.to);
+          var nadirIdx = evNadirIdx;
+          scan(c.from, to);
+          return { startIdx: c.from, nadirIdx: nadirIdx, endIdx: Math.min(n - 1, c.to), event: eventTo(to) };
+        });
+      scan(parts[0].from, to);
+      var had = events.length;
+      pushEvent(to);
+      if (later.length && events.length > had) /** @type {any} */ (events[had]).stretches = later;
     }
     function walkLevels() {
       var endAt = null, // the end of rule 4, null while L is low
@@ -7010,11 +7071,31 @@
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
      drop:4 set. Returns the SURVIVING (non-artifact) events. With no pulse series the fall-rate
      test alone judges them, because it reads SpO2 only (Tern #24884). */
+  /* THE GATE JUDGES EACH STRETCH, NOT THE FIRST EDGE OF THE EVENT (Tern #29220). An event of the level
+     close can hold more than one stretch of 10 s. One fast fall at its start took the whole event out, with
+     each slow fall behind it. The event starts at the first stretch that passes, and it is an artifact only
+     when no stretch passes. Moves `e` to that start, removes `stretches`, and returns the verdict. */
+  function gateStretches(e, pulseSeries, spo2, fallSec) {
+    var judge = function (c) {
+      return selfGateDesat({ onset: c.startIdx, nadirIdx: c.nadirIdx, endIdx: c.endIdx }, pulseSeries, spo2, fallSec);
+    };
+    var parts = /** @type {any} */ (e).stretches || [e],
+      out = judge(parts[0]);
+    delete (/** @type {any} */ (e).stretches);
+    for (var i = 1; i < parts.length && out.artifact; i++) {
+      var next = judge(parts[i]);
+      if (next.artifact) continue;
+      Object.assign(e, parts[i].event);
+      out = next;
+    }
+    delete out.nadirIdx;
+    delete out.endIdx;
+    return out;
+  }
   function detectDesatEventsGated(spo2, opts, pulseSeries, fallSec) {
     var events = detectDesatEvents(spo2, opts);
     var gated = events.filter(function (e) {
-      /** @type {any} */ (e).onset = e.startIdx;
-      selfGateDesat(e, pulseSeries, spo2, fallSec);
+      Object.assign(e, gateStretches(e, pulseSeries, spo2, fallSec));
       return !(/** @type {any} */ (e).artifact);
     });
     /** @type {any} */ (gated).levelChangeCount = /** @type {any} */ (events).levelChangeCount;
@@ -7093,6 +7174,14 @@
     var _nadirRaw = detectDesatEvents(spo2, { dropPct: _odiDropOf(odiDrop), exitPct: _odiDropOf(odiDrop), blArr: blArr });
     var levelChangeCount = /** @type {any} */ (_nadirRaw).levelChangeCount;
     var _stamped = _oxyStampsMove(rows);
+    /* The gate can move the start of an event, so it runs before the map below reads the start. */
+    var fallSec = _oxyFallSec(rows);
+    var pulseSeries = rows.map(function (r) {
+      return r.hr;
+    });
+    var _verdicts = _nadirRaw.map(function (e) {
+      return gateStretches(e, pulseSeries, spo2, fallSec);
+    });
     var nadirEvents = _nadirRaw.map(function (e) {
       /* METRIC AUDIT D9 — this map dropped the gap facts of the detector, so each exported event said
          "unknown". The detector counts the rows with no reading. A second with no ROW is in the stamps
@@ -7133,13 +7222,8 @@
     //    downstream consumer (O2HR efficiency, nadir trend, IEI, recovery-CV, the
     //    Integrator's event synthesis) inherits the exclusion automatically;
     //    `eventsAll` retains the flagged set for the UI (shown struck-through). ──
-    var fallSec = _oxyFallSec(rows);
-    var pulseSeries = rows.map(function (r) {
-      return r.hr;
-    });
-    nadirEvents.forEach(function (ev) {
-      /** @type {any} */ (ev).onset = ev.startIdx;
-      selfGateDesat(ev, pulseSeries, spo2, fallSec);
+    nadirEvents.forEach(function (ev, i) {
+      Object.assign(ev, _verdicts[i]);
     });
     var artifactCount = nadirEvents.filter(function (e) {
       return /** @type {any} */ (e).artifact;

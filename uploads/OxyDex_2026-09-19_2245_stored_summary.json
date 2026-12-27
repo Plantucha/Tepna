@@ -215,8 +215,8 @@
         {
           "key": "nsi",
           "label": "NSI",
-          "value": 12,
-          "displayVal": 12,
+          "value": 9,
+          "displayVal": 9,
           "score": 0,
           "sev": "g",
           "cat": "hr"
@@ -251,8 +251,8 @@
         {
           "key": "pred3p",
           "label": "pRED-3p",
-          "value": 0.44,
-          "displayVal": "0.44%",
+          "value": 0.45,
+          "displayVal": "0.45%",
           "score": 0,
           "sev": "g",
           "cat": "spo2"
@@ -591,7 +591,7 @@
       "eventsAll": [],
       "artifactCount": 0,
       "levelChangeCount": 0,
-      "dip3Rate": 2.3
+      "dip3Rate": 1.8
     },
     "hrProfile": {
       "circadianScore": 4.55,
@@ -634,7 +634,7 @@
     "composite": {
       "couplingScore": null,
       "sfi": 0.4,
-      "nsi": 12,
+      "nsi": 9,
       "nsiComponents": 4
     },
     "sbii": {
@@ -642,7 +642,7 @@
       "sbiiQ": "Q1(low)"
     },
     "pred3p": {
-      "pred3p": 0.44,
+      "pred3p": 0.45,
       "pred3pQ": "Q1(low)"
     },
     "desSev": {
@@ -1299,13 +1299,13 @@
         "spo2EnLabel": "Normal"
       },
       "hypLoad": {
-        "hypoxicLoad": 0.487,
+        "hypoxicLoad": 0.52,
         "hlLabel": null,
         "hlLabelReason": "no-cited-band",
         "hlReason": null,
         "hl_nadirCount": 4,
         "hl_meanDepth": 3.3,
-        "hl_meanDurSec": 15
+        "hl_meanDurSec": 16
       },
       "recIdx": null,
       "breathI": null,

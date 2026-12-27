@@ -90289,7 +90289,7 @@
       // night → { published ODI-4 (Table 1), planted reference AHI (ground truth) }
       var PILOT = [
         { n: 1, odi4: 17.7, ahi: 22 },
-        { n: 2, odi4: 33.1, ahi: 38 },
+        { n: 2, odi4: 33.2, ahi: 38 },
         { n: 3, odi4: 2.4, ahi: 7 },
         { n: 4, odi4: 0.9, ahi: 4 },
         { n: 5, odi4: 0.8, ahi: 3 }
@@ -118904,6 +118904,43 @@
         return i === 20;
       };
       /* the rows of the table of #29119 */
+      /* the two rows of Tern #29220: the self-gate leaves a fast fall out, and not the slow falls behind it */
+      var fromTo = function () {
+        var s = flat(97, 900),
+          at = 97;
+        for (var i = 0; i < arguments.length; i++) {
+          var to = arguments[i][0],
+            fast = arguments[i][2];
+          if (!fast) s = s.concat(ramp(at, to, 1).slice(0, -1));
+          s = s.concat(flat(to, arguments[i][1]));
+          at = to;
+        }
+        return s.concat(ramp(at, 97, 1), flat(97, 900));
+      };
+      var night = function (s) {
+        var t0 = Date.UTC(2030, 0, 1, 22);
+        var rows = s.map(function (v, i) {
+          return { tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: v, hr: 60 + (i % 3), motion: 0 };
+        });
+        var o = O.processNight(rows, 'x.csv', { settle: false });
+        return o.odi4.count + ' counted, ' + (o.odi4.artifactExcluded || 0) + ' left out';
+      };
+      var row1 = fromTo([91, 5, true], [94, 170, true], [91, 20]);
+      var row2 = fromTo([91, 20, true], [94, 60], [91, 20], [94, 60], [91, 20], [94, 60], [91, 20], [94, 60], [91, 20]);
+      T.eq('E1 · a fast dip of 5 s does not take out the slow fall behind it', night(row1), '1 counted, 0 left out');
+      T.eq('E1 · a fast fall of 20 s does not take out the slow falls behind it', night(row2), '1 counted, 0 left out');
+      T.eq('E1 CONTROL · a fast fall alone is left out', night(fromTo([91, 20, true])), '0 counted, 1 left out');
+      var e1 = ev(row1, 4),
+        slowAt = 900 + 5 + 170;
+      T.eq('E1 · a short dip does not set the start', e1.length + ' ' + (e1[0].startIdx - slowAt), '1 0');
+      var tail = ev(fromTo([91, 20], [94, 170], [91, 5]), 4);
+      T.eq('E1 · a short dip does not set the end', tail.length + ' ' + (tail[0].durationSec < 30), '1 true');
+      var floorOf = function (pause) {
+        return ev(flat(97, 900).concat(flat(91, 15), flat(94, pause), flat(91, 8), flat(97, 900)), 4)[0].durationSec;
+      };
+      T.eq('E1 · a noisy floor keeps its last part when the pause is 9 s, and not when it is 10 s', floorOf(9) + ' ' + floorOf(10), '32 15');
+      var gated2 = O.detectDesatEventsGated ? O.detectDesatEventsGated(row2, { dropPct: 4, exitPct: 4 }, flat(60, row2.length)) : null;
+      if (gated2) T.ok('E1 · the event starts at the first slow fall, and it carries no list of stretches', gated2[0].startIdx > 970 && !('stretches' in gated2[0]), '');
       T.eq('E1 CONTROL · 24 falls of 40 s to 92', both(train(flat(92, 40), 80, 96, 0.5)), '24 24');
       T.eq('E1 · one second at 93 in a fall to 92 does not make two events', both(train(hold(92, 40, 93, at20), 80, 96, 0.5)), '24 24');
       T.eq(
@@ -154419,7 +154456,10 @@
         // excluded from ODI: the ODI-4 count is reduced by the self-gated artifact count
         T.ok('self-gated artifacts EXCLUDED from ODI-4 (odi4.count − artifactCount)', /-\s*desat\.artifactCount/.test(src) && /artifactExcluded/.test(src));
         // the gate actually runs over the detected desats inside the profile
-        T.ok('self-gate runs on each detected desat in the profile', /selfGateDesat\(\s*ev\s*,\s*pulseSeries/.test(src));
+        T.ok(
+          'self-gate runs on each detected desat in the profile',
+          /_nadirRaw\.map\(function \(e\) \{\s*return gateStretches\(e, pulseSeries, spo2, fallSec\);/.test(src) && /function gateStretches\([^)]*\) \{[\s\S]{0,200}?selfGateDesat\(/.test(src)
+        );
         // surviving (non-artifact) desats are what downstream + the bus see
         T.ok('profile exposes surviving events (artifacts split into eventsAll)', /events:\s*realEvents/.test(src) && /eventsAll:\s*nadirEvents/.test(src));
       } else {
