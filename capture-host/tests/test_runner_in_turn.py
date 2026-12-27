@@ -41,7 +41,21 @@ class Runners:
         self.close.set()
         for t in self.tasks:
             t.cancel()
-        await asyncio.wait(self.tasks)
+        if self.tasks:
+            await asyncio.wait(self.tasks)
+
+
+def _play(scene):
+    """Run one scene. A scene that fails must still let its runners close, or the test hangs."""
+
+    async def go():
+        r = Runners()
+        try:
+            await scene(r)
+        finally:
+            await r.stop()
+
+    asyncio.run(go())
 
 
 async def _turns(n=10):
@@ -50,8 +64,7 @@ async def _turns(n=10):
 
 
 def test_a_second_remember_waits_until_the_old_runner_has_closed():
-    async def go():
-        r = Runners()
+    async def scene(r):
         r.remember("one")
         await _turns()
         r.remember("two")
@@ -60,16 +73,14 @@ def test_a_second_remember_waits_until_the_old_runner_has_closed():
         r.close.set()
         await _turns()
         assert r.log == ["one opens", "one closed", "two opens"]
-        await r.stop()
 
-    asyncio.run(go())
+    _play(scene)
 
 
 def test_a_third_remember_still_waits_for_the_FIRST_runner():
     """The second one ends at once, because it only waited. The first one still has its files open."""
 
-    async def go():
-        r = Runners()
+    async def scene(r):
         r.remember("one")
         await _turns()
         two = r.remember("two")
@@ -80,14 +91,12 @@ def test_a_third_remember_still_waits_for_the_FIRST_runner():
         r.close.set()
         await _turns()
         assert r.log == ["one opens", "one closed", "three opens"]
-        await r.stop()
 
-    asyncio.run(go())
+    _play(scene)
 
 
 def test_a_remember_straight_after_a_forget_waits_too():
-    async def go():
-        r = Runners()
+    async def scene(r):
         r.remember("one")
         await _turns()
         r.forget()
@@ -97,23 +106,20 @@ def test_a_remember_straight_after_a_forget_waits_too():
         r.close.set()
         await _turns()
         assert r.log == ["one opens", "one closed", "two opens"]
-        await r.stop()
 
-    asyncio.run(go())
+    _play(scene)
 
 
 def test_another_device_does_not_wait():
-    async def go():
-        r = Runners()
+    async def scene(r):
         r.remember("one")
         await _turns()
         r.forget()
         r.remember("other", addr="AA:BB:CC:DD:E0:11")
         await _turns()
         assert r.log == ["one opens", "other opens"]
-        await r.stop()
 
-    asyncio.run(go())
+    _play(scene)
 
 
 def test_a_runner_that_has_ended_is_not_kept():
@@ -141,8 +147,7 @@ def test_a_runner_that_has_ended_is_not_kept():
 def test_a_runner_that_does_not_end_is_named_and_the_new_one_keeps_waiting(monkeypatch, caplog):
     monkeypatch.setattr(capture, "_RUNNER_END_SAY_S", 0.01)
 
-    async def go():
-        r = Runners()
+    async def scene(r):
         r.remember("one")
         await _turns()
         r.remember("two")
@@ -156,10 +161,9 @@ def test_a_runner_that_does_not_end_is_named_and_the_new_one_keeps_waiting(monke
         await _turns()
         assert r.log[-1] == "two opens"
         assert capture.STATUS["devices"]["Ring"]["last_error"] is None
-        await r.stop()
 
     with caplog.at_level(logging.INFO, logger=capture.log.name):
-        asyncio.run(go())
+        _play(scene)
 
 
 def test_a_runner_with_nothing_before_it_leaves_the_card_alone():
