@@ -82,6 +82,20 @@ function delinkText(html, drop, cls) {
   return pageText(html, (t) => t.replace(/<a\b[^>]*?\bhref="([^"]+)"[^>]*?>([\s\S]*?)<\/a>/gi, (m, href, inner) => (drop(href) ? `<span class="${cls}">${inner}</span>` : m)));
 }
 
+/** A link as a file name: `ECGDex%20Reference.html` names the file `ECGDex Reference.html`. A broken escape stays as written. */
+function decodedHref(href) {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+}
+/** The demo files that the CPAPDex source names. An empty list means that the source names none. */
+function demoFilesOf(src) {
+  const m = src.match(/var DEMO_FILES = \[([^\]]+)\]/);
+  return m ? [...m[1].matchAll(/'([\w.-]+\.edf)'/g)].map((x) => x[1]) : [];
+}
+
 /* Every read keeps its own reach, so this starts at the tool's own checkout. A WRITING run reassigns
    it to the agreed write tree below, or `writeRootOrDie` refuses two checkouts that disagree. */
 const SELF_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -181,7 +195,7 @@ function isNonPublic(dir, href) {
   if (!c) return false; // pure anchor
   if (/^(https?:)?\/\//i.test(c) || /^mailto:/i.test(c)) return false; // external
   if (/\.md$/i.test(c)) return true; // raw markdown is never a public link
-  if (/\.html$/i.test(c)) return !htmlSet.has(resolveRel(dir, c));
+  if (/\.html$/i.test(c)) return !htmlSet.has(resolveRel(dir, decodedHref(c)));
   return false; // css/js/img asset — keep
 }
 function mechanicalDelink(html, dir) {
@@ -579,8 +593,7 @@ for (const rel of assetFiles) syncAsset(rel);
    the demo on the site found no file. The list is READ from the app, so the two cannot differ, and a
    list that cannot be read stops the build. */
 const DEMO_ASSETS = (() => {
-  const m = readFileSync(join(ROOT, 'cpapdex-app.js'), 'utf8').match(/var DEMO_FILES = \[([^\]]+)\]/);
-  const names = m ? [...m[1].matchAll(/'([\w.-]+\.edf)'/g)].map((x) => x[1]) : [];
+  const names = demoFilesOf(readFileSync(join(ROOT, 'cpapdex-app.js'), 'utf8'));
   if (!names.length) throw new Error('build-docs: cpapdex-app.js names no DEMO_FILES — the demo of the site would have no data');
   return names.map((n) => 'uploads/' + n);
 })();
@@ -817,6 +830,12 @@ if (SELFTEST) {
     ['a script from a file is not counted', refusedScripts(page(code) + '<script src="x.js"></script>') === 0],
     ['a data block is not a script that runs', refusedScripts(page(code) + '<script type="application/ld+json">{}</script>') === 0],
     ['a page with no hash in its policy gives 0', refusedScripts('<script>1</script>') === 0],
+    ['an escaped space in a link is a space in the file name', decodedHref('A%20B.html') === 'A B.html'],
+    ['a broken escape stays as written', decodedHref('A%2.html') === 'A%2.html'],
+    ['two demo files are read from the source', demoFilesOf("var DEMO_FILES = ['a_PLD.edf', 'a_EVE.edf'];").join() === 'a_PLD.edf,a_EVE.edf'],
+    ['a source with no list gives no file', demoFilesOf('var OTHER = 1;').length === 0],
+    ['a list with no EDF name gives no file', demoFilesOf("var DEMO_FILES = ['a.csv'];").length === 0],
+    ['a path outside the folder is not a file name', demoFilesOf("var DEMO_FILES = ['../a.edf'];").length === 0],
     ['an unknown flag is refused', !checkArgv(['--chek'], ARGV).ok],
     ['CONTROL: the call of package.json is accepted', checkArgv(['--check'], ARGV).ok]
   ];
