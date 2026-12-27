@@ -50,6 +50,17 @@ export const PRE_PATH = 'pre-statements/2026-12-26-starnout-expected-rmssd.md';
 export const NOTE_PATH = 'pre-statements/2026-12-26-starnout-expected-rmssd.note-1.md';
 /** The code under test. The stamp replaces the values with those of its own commit. */
 export const CODE_SHA256 = null;
+/** Each file whose code makes a figure. A stamp that does not name all of them refuses. */
+export const CODE_FILES = [
+  'clock.js',
+  'kernel-constants.js',
+  'ecgdex-dsp.js',
+  'ecgdex-profile.js',
+  'ppgdex-profile.js',
+  'tools/ecg-physionet-differential.mjs',
+  'tools/prist-score.mjs',
+  'tools/build-core.js'
+];
 
 export const LO = 0.85;
 export const HI = 1.15;
@@ -398,7 +409,7 @@ export function gate2(ctx, dir, ids, need = GATE2_NEED) {
     if (Math.abs(p.rmssd / ref - 1) <= GATE2_TOL) agree++;
     else count('outside-10-percent');
   }
-  return { persons: ids.length, agree, need, pass: agree >= need, medianRatio: medianOf(ratios), notAgreed: reasons };
+  return { persons: ids.length, agree, need, pass: agree >= need, medianRatio: round3(medianOf(ratios)), notAgreed: reasons };
 }
 
 /* ── the lines ───────────────────────────────────────────────────────────────────────────────── */
@@ -513,25 +524,35 @@ const notRun = (reason) =>
 
 /* ── the stamp and the run ───────────────────────────────────────────────────────────────────── */
 /** Null when the stamped state holds, else the reason. `at` lets the self-test point at a made-up folder. */
-export function stampReason({ root = ROOT, preSha = PRE_SHA256, code = CODE_SHA256, tool = fileURLToPath(import.meta.url) } = {}) {
+export function stampReason({ root = ROOT, preSha = PRE_SHA256, code = CODE_SHA256, tool = fileURLToPath(import.meta.url), need = CODE_FILES } = {}) {
   if (!preSha || !code) return 'no stamp: the tool holds no stamped digest, so no set opens';
   for (const f of [PRE_PATH, NOTE_PATH].flatMap((q) => [q, q + '.digicert.tsr', q + '.sectigo.tsr'])) if (!existsSync(join(root, f))) return `no stamp: ${f} is absent`;
   if (sha256(readFileSync(join(root, PRE_PATH))) !== preSha) return 'the digest of the stamped text differs';
   if (!readFileSync(join(root, NOTE_PATH), 'utf8').includes(sha256(readFileSync(tool)))) return 'the stamped note does not name the digest of this tool';
+  for (const f of need) if (!Object.hasOwn(code, f)) return `the stamp does not name the code file ${f}`;
   for (const [f, d] of Object.entries(code)) if (!existsSync(join(root, f)) || sha256(readFileSync(join(root, f))) !== d) return `the code under test differs: ${f}`;
   return null;
 }
-/** The two sets in their order. The second set stays shut when gate 2 fails. */
-export function study(ctx, old, dirs, { fantasia = FANTASIA, aging = AGING, need = GATE2_NEED, draws = DRAWS } = {}) {
-  const g = gate2(ctx, dirs.fantasia, checkSet(dirs.fantasia, fantasia), need);
+/** PURE. The two results, the proposal and the verdict from the rows. The run prints this and nothing else. */
+export function conclude(rows, old, { draws = DRAWS, id = {} } = {}) {
+  const results = { old: judge(rows, old, { draws }), table: judge(rows, tableRmssd, { draws }) };
+  return { results, proposal: proposal(results.old.result, results.table.result), verdict: verdictObject(rows, results.old, results.table, id) };
+}
+/** The two sets in their order. The second set stays shut when gate 2 fails. `at.stage` names the place of a crash. */
+export function study(ctx, old, dirs, { fantasia = FANTASIA, aging = AGING, need = GATE2_NEED, draws = DRAWS, id = {}, at = {} } = {}) {
+  at.stage = 'the checks of Fantasia, no signal decoded';
+  const fids = checkSet(dirs.fantasia, fantasia);
+  at.stage = 'gate 2, Autonomic Aging still shut';
+  const g = gate2(ctx, dirs.fantasia, fids, need);
   if (!g.pass) return { gate2: g, reason: `gate 2 failed: ${g.agree} of ${g.persons} agree, ${need} necessary` };
+  at.stage = 'the checks of Autonomic Aging, no signal of it decoded';
   const ids = checkSet(dirs.aging, aging);
   const ages = ageTable(readFileSync(join(dirs.aging, 'subject-info.csv'), 'utf8'));
   const people = ids.map((id) => ({ id, ...(ages.get(String(Number(id))) || refuse('a record has no line in the age table')) })).filter((p) => existsSync(join(dirs.aging, p.id + '.dat')));
   checkCounts(people, aging);
+  at.stage = 'the signals of Autonomic Aging, a read';
   const rows = people.filter((p) => p.group !== null).map((p) => ({ ...p, ...person(ctx, dirs.aging, p.id, { extra: true }) }));
-  const results = { old: judge(rows, old, { draws }), table: judge(rows, tableRmssd, { draws }) };
-  return { gate2: g, rows, results, noAge: people.length - rows.length, noSignalFile: ids.length - people.length, description: describe(rows, old) };
+  return { gate2: g, rows, ...conclude(rows, old, { draws, id }), noAge: people.length - rows.length, noSignalFile: ids.length - people.length, description: describe(rows, old) };
 }
 const show = (j) => ({
   result: j.result,
@@ -539,37 +560,40 @@ const show = (j) => ({
   pooled: j.pooled && { median: round3(j.pooled.median), ci95: j.pooled.ci95.map(round3) },
   bands: j.bands.map((b) => ({ ...b, median: round3(b.median), ci99: b.ci99 && b.ci99.map(round3) }))
 });
-function runReal(dirs, json) {
-  const out = [];
-  let verdict;
+/** The printed object of a run. A refusal and a crash each give NOT_RUN with the stage, so no run ends with no verdict. */
+export function report(work, at = {}) {
   try {
-    const red = selftest(() => {});
-    if (red) refuse('a leg of the self-test is red');
+    const s = work(at);
+    if (!s.results) return { gate2: s.gate2, verdict: notRun(s.reason) };
+    return {
+      gate2: s.gate2,
+      old: show(s.results.old),
+      table: show(s.results.table),
+      proposal: s.proposal,
+      noAge: s.noAge,
+      noSignalFile: s.noSignalFile,
+      description: s.description,
+      verdict: s.verdict
+    };
+  } catch (e) {
+    const stage = at.stage || 'before the sets';
+    if (e instanceof Refusal) return { verdict: notRun(`refused at ${stage}: ${e.message}`) };
+    /* The message of a crash can hold a path with an id, so only the name and the place in the code go out. */
+    const place = /([\w.-]+\.m?js:\d+)/.exec(String((e && e.stack) || ''));
+    return { verdict: notRun(`crash at ${stage}: ${(e && (e.code || e.name)) || 'unknown error'} in ${place ? place[1] : 'an unknown place'}`) };
+  }
+}
+function runReal(dirs, json) {
+  const out = report((at) => {
+    if (selftest(() => {})) refuse('a leg of the self-test is red');
     const why = stampReason();
     if (why) refuse(why);
     const { ctx, f } = sources();
-    const s = study(ctx, f.a, dirs);
-    if (!s.results) {
-      verdict = notRun(s.reason);
-      out.push({ gate2: s.gate2 });
-    } else {
-      verdict = verdictObject(s.rows, s.results.old, s.results.table);
-      out.push({
-        gate2: s.gate2,
-        old: show(s.results.old),
-        table: show(s.results.table),
-        proposal: proposal(s.results.old.result, s.results.table.result),
-        noAge: s.noAge,
-        noSignalFile: s.noSignalFile,
-        description: s.description
-      });
-    }
-  } catch (e) {
-    if (!(e instanceof Refusal)) throw e;
-    verdict = notRun('refused: ' + e.message);
-  }
+    return study(ctx, f.a, dirs, { at });
+  });
+  const { verdict } = out;
   if (!json) console.log(`${TOOL}: ${verdict.status}${verdict.reason ? ' · ' + verdict.reason : ''}`);
-  console.log(JSON.stringify({ ...out[0], verdict }, null, 2));
+  console.log(JSON.stringify(out, null, 2));
   return exitFor(verdict.status, { couldNotLook: verdict.status === 'NOT_RUN' });
 }
 
@@ -693,6 +717,9 @@ export function selftest(say = console.log) {
   ok('gate 3: an underpowered band cannot fail', judge(madeUpRows(old, [1, 1, 1, 0.6], SIZES, { lost: { '60-69': 20 } }), old).result === 'underpowered');
   const one = judge(madeUpRows(old, [1, 1, 1, 0.82], SIZES), old);
   ok('gate 3: three good bands do not carry a band 60-69 at 0.82 to a pass', one.result !== 'pass' && one.bands[3].median < LO, one.result);
+  ok('gate 3: a band with its median outside and its interval partly inside is not decided', one.result === 'not decided' && one.bands[3].ci99[1] >= LO, one);
+  const high = judge(madeUpRows(old, [1, 1, 1, 1.17], SIZES), old);
+  ok('gate 3: a band median above 1.15 is no pass', high.result === 'not decided' && high.bands[3].median > HI && high.bands[3].ci99[0] <= HI && high.pooled.ci95[1] <= HI, high);
   ok('gate 3: persons at 1.50 of the expected value fail', judge(madeUpRows(old, 1.5, SIZES), old).result === 'fail');
   /* Each band is moved so that its own median is 2 % above the lower limit. */
   const at = judge(madeUpRows(old, 1, SIZES, { spread: 0.3 }), old).bands.map((b) => (1.02 * LO) / b.median);
@@ -702,6 +729,19 @@ export function selftest(say = console.log) {
     wide.bands.every((b) => b.median >= LO && b.median <= HI) && wide.pooled.ci95[0] < LO && wide.result === 'not decided',
     wide
   );
+  const top = judge(madeUpRows(old, 1, SIZES, { spread: 0.3 }), old).bands.map((b) => (0.98 * HI) / b.median);
+  const wideTop = judge(madeUpRows(old, top, SIZES, { spread: 0.3 }), old);
+  ok(
+    'gate 3: medians inside with a pooled interval above 1.15 are no pass',
+    wideTop.bands.every((b) => b.median >= LO && b.median <= HI) && wideTop.pooled.ci95[1] > HI && wideTop.pooled.ci95[0] >= LO && wideTop.result === 'not decided',
+    wideTop
+  );
+  const four = judge(madeUpRows(old, [0.9, 1, 1.1, 1.14], SIZES, { spread: 0 }), old).pooled.median;
+  ok('gate 3: the pooled median is the geometric mean of the four bands', Math.abs(four - (0.9 * 1.1 * 1.14) ** 0.25) < 1e-9, four);
+  ok('ages: the 15 groups have their 15 middles', AGE_MID.join(' ') === '18.5 22 27 32 37 42 47 52 57 62 67 72 77 82 88.5');
+  const redRows = [0.69, 0.7, 0.71].map((k) => ({ group: 4, sex: '0', rmssd: k * old(32), reason: null }));
+  ok('describe: the count of the red line takes 0.70 and not 0.71', describe(redRows, old)[1].atOrBelowRed === 2, describe(redRows, old)[1]);
+
   /* The median of n normal values has a standard error of 1.2533 sd / sqrt(n). */
   const ci = judge(madeUpRows(old, 1, [2000, 2000, 2000, 2000]), old);
   const half = (c) => Math.log(c[1] / c[0]) / 2;
@@ -796,6 +836,27 @@ export function selftest(say = console.log) {
     const g2 = gate2(ctx, fa, checkSet(fa, fs2), 4);
     ok('gate 2: marks of other beats do not agree', !g2.pass && g2.agree === 3 && g2.notAgreed['outside-10-percent'] === 1, g2);
 
+    /* f1 gets marks of a larger rMSSD than its signal, so its value is too low. */
+    const low = madeUpEcg({ fs: 250, sec: 450, rmssd: 20, seed: 91 });
+    writeRecord(fa, 'f1', low.x, 250, { desc: 'ECG', beats: madeUpEcg({ fs: 250, sec: 450, rmssd: 60, seed: 92 }).beats });
+    const g3 = gate2(ctx, fa, checkSet(fa, { ...fs1, sums: seal(fa, names) }), 4);
+    ok('gate 2: a value that is too low does not agree', g3.agree === 2 && g3.notAgreed['outside-10-percent'] === 2, g3);
+    /* The marks of f2 and f3 jump by 250 ms before the window and after it. Inside it they stay correct. */
+    const jump = (beats, out) => beats.map((t, i) => (out(t) && i % 2 ? t + 0.25 : t));
+    for (const [name, seed, out] of [
+      ['f2', 42, (t) => t < WIN_START - 1],
+      ['f3', 43, (t) => t > WIN_START + WIN_SEC + 1]
+    ]) {
+      const e = madeUpEcg({ fs: 250, sec: 450, rmssd: seed === 42 ? 40 : 50, seed });
+      writeRecord(fa, name, e.x, 250, { desc: 'ECG', beats: jump(e.beats, out) });
+    }
+    const g4 = gate2(ctx, fa, checkSet(fa, { ...fs1, sums: seal(fa, names) }), 4);
+    ok('gate 2: marks before the window and after it do not count', g4.agree === 2, g4);
+    fs2.sums = seal(fa, names);
+
+    writeFileSync(join(fa, 'two.hea'), 'two 2 250 112500\nf2.dat 16 1000/mV 16 0 0 0 0 ECG\nf3.dat 16 1000/mV 16 0 0 0 0 NIBP\n');
+    ok('person: channels in two files are an exclusion with its reason', person(ctx, fa, 'two').reason === 'channels-in-two-files', person(ctx, fa, 'two'));
+
     const groups = [4, 6, 8, 10, 'NaN', 4];
     const an = ['subject-info.csv'];
     groups.forEach((_, i) => {
@@ -807,21 +868,41 @@ export function selftest(say = console.log) {
     writeFileSync(join(ag, 'subject-info.csv'), 'ID,Age_group,Sex,BMI,Length,Device\n' + groups.map((v, i) => `${i + 1},${v},${i % 2},22,450,1`).join('\n') + '\n');
     const as = { name: 'made-up Aging', sums: seal(ag, an), records: 6, signals: 5, bands: { '18-29': 0, '30-39': 1, '40-49': 1, '50-59': 1, '60-69': 1, '70+': 0 }, noAge: 1 };
     const dirs = { fantasia: fa, aging: ag };
-    const s = study(ctx, old, dirs, { fantasia: fs2, aging: as, need: 3, draws: 50 });
+    const s = study(ctx, old, dirs, { fantasia: fs2, aging: as, need: 2, draws: 50, id: { commit: null, commitReason: 'self-test' } });
     const by = Object.fromEntries((s.rows || []).map((r) => [r.id, r]));
     ok('study: each result comes out, and four persons in four bands are underpowered', s.results && s.results.old.result === 'underpowered' && s.results.table.result === 'underpowered');
+    ok('study: the two results are those of `conclude` on its rows', JSON.stringify(conclude(s.rows, old, { draws: 50 }).results) === JSON.stringify(s.results));
     ok('study: one person has no age, and one has no signal file', s.noAge === 1 && s.noSignalFile === 1);
     ok('study: a hole at minute 2 moves the window behind it', by['0002'] && by['0002'].start === 140 * 500 && by['0002'].rmssd > 0);
     ok('study: a hole in the only window is an exclusion with its reason', by['0003'] && by['0003'].rmssd === null && by['0003'].reason === 'no-window-of-5-minutes');
     ok('study: the native rate and the whole recording have a value', by['0001'].native > 0 && by['0001'].whole > 0);
-    ok('study: the printed object holds no id of a person', !/000[1-6]/.test(JSON.stringify([show(s.results.old), s.description, s.gate2])));
+    const printed = report(() => s);
+    ok(
+      'study: the printed object holds no id of a person',
+      !/"[1-6]"|"[^"]*000[1-6][^"]*"/.test(JSON.stringify({ ...printed, verdict: null })) && printed.old && printed.table && printed.description,
+      printed
+    );
     const v = verdictObject(s.rows, s.results.old, s.results.table, { commit: null, commitReason: 'self-test' });
     ok('verdict: 3 of 4 persons are checked, and the status is UNDERPOWERED', v.status === 'UNDERPOWERED' && v.population.checked === 3 && v.population.eligible === 4);
     /* A folder that does not exist stands for the second set, so an attempt to open it is a refusal. */
     ok(
       'study: a failed gate 2 leaves the second set shut',
       refused(() => study(ctx, old, { fantasia: fa, aging: join(tmp, 'none') }, { fantasia: fs2, aging: as, need: 4 })) === null &&
-        refused(() => study(ctx, old, { fantasia: fa, aging: join(tmp, 'none') }, { fantasia: fs2, aging: as, need: 3 })) !== null
+        refused(() => study(ctx, old, { fantasia: fa, aging: join(tmp, 'none') }, { fantasia: fs2, aging: as, need: 2 })) !== null
+    );
+
+    /* The stage tells if a crash comes before the first signal of the second set or after it. */
+    const stageOf = (over, spec = as) => {
+      const q = {};
+      refused(() => study(ctx, old, dirs, { fantasia: fs2, aging: spec, need: 2, draws: 50, id: { commit: null, commitReason: 'self-test' }, at: q, ...over }));
+      return q.stage || 'none';
+    };
+    ok(
+      'study: the stage names the last place that the run reached',
+      stageOf({ fantasia: { ...fs2, records: 9 } }).startsWith('the checks of Fantasia') &&
+        stageOf({ need: 4 }).startsWith('gate 2') &&
+        stageOf({}, { ...as, noAge: 0 }).startsWith('the checks of Autonomic Aging') &&
+        stageOf({}).startsWith('the signals of Autonomic Aging')
     );
 
     /* gate 6 */
@@ -830,9 +911,9 @@ export function selftest(say = console.log) {
     ok('gate 6: a wrong count of signal files refuses', /signal files/.test(refused(() => checkSet(ag, { ...as, signals: 6 }))));
     ok(
       'gate 6: a wrong count of a band refuses before a signal opens',
-      /band 60-69/.test(refused(() => study(ctx, old, dirs, { fantasia: fs2, aging: { ...as, bands: { ...as.bands, '60-69': 2 } }, need: 3 })))
+      /band 60-69/.test(refused(() => study(ctx, old, dirs, { fantasia: fs2, aging: { ...as, bands: { ...as.bands, '60-69': 2 } }, need: 2 })))
     );
-    ok('gate 6: a wrong count of persons with no age refuses', /no age/.test(refused(() => study(ctx, old, dirs, { fantasia: fs2, aging: { ...as, noAge: 0 }, need: 3 }))));
+    ok('gate 6: a wrong count of persons with no age refuses', /no age/.test(refused(() => study(ctx, old, dirs, { fantasia: fs2, aging: { ...as, noAge: 0 }, need: 2 }))));
     const dat = readFileSync(join(ag, '0001.dat'));
     dat[999] ^= 1;
     writeFileSync(join(ag, '0001.dat'), dat);
@@ -847,11 +928,15 @@ export function selftest(say = console.log) {
     writeFileSync(join(st, 'code.js'), 'x');
     writeFileSync(join(st, PRE_PATH), 'text');
     writeFileSync(join(st, NOTE_PATH), sha256(readFileSync(me)));
-    const at = { root: st, preSha: sha256('text'), code: { 'code.js': sha256('x') } };
+    const at = { root: st, preSha: sha256('text'), code: { 'code.js': sha256('x') }, need: ['code.js'] };
     ok('stamp: no stamped digest refuses', /holds no stamped digest/.test(stampReason({ ...at, preSha: null })));
     ok('stamp: an absent stamp file refuses', /absent/.test(stampReason(at)));
     for (const q of [PRE_PATH, NOTE_PATH]) for (const e of ['.digicert.tsr', '.sectigo.tsr']) writeFileSync(join(st, q + e), 'x');
     ok('stamp: the full state gives no reason', stampReason(at) === null, stampReason(at));
+    ok(
+      'stamp: an empty code list refuses, and the real list has eight files',
+      /does not name the code file code\.js/.test(stampReason({ ...at, code: {} })) && CODE_FILES.length === 8 && CODE_FILES.every((f) => existsSync(join(ROOT, f)))
+    );
     ok('stamp: a changed text refuses', /stamped text differs/.test(stampReason({ ...at, preSha: sha256('other') })));
     ok('stamp: changed code refuses', /code under test differs/.test(stampReason({ ...at, code: { 'code.js': sha256('y') } })));
     writeFileSync(join(st, NOTE_PATH), 'other');
@@ -859,6 +944,28 @@ export function selftest(say = console.log) {
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+  /* Persons at the table value pass the table and fail the formula, and the other way. */
+  const exact = (f) => VERDICT_BANDS.flatMap((b, i) => Array.from({ length: SIZES[i] }, (_, q) => ({ group: b.groups[q % 2], sex: '0', rmssd: f(AGE_MID[b.groups[q % 2] - 1]), reason: null })));
+  const id0 = { commit: null, commitReason: 'self-test' };
+  const byTable = conclude(exact(tableRmssd), old, { draws: 50, id: id0 });
+  const byOld = conclude(exact(old), old, { draws: 50, id: id0 });
+  ok('conclude: persons at the table value fail the formula and pass the table', byTable.results.old.result === 'fail' && byTable.results.table.result === 'pass', byTable.results);
+  ok('conclude: persons at the formula value pass the formula and fail the table', byOld.results.old.result === 'pass' && byOld.results.table.result === 'fail', byOld.results);
+  ok('conclude: the verdict is about the formula', byTable.verdict.status === 'FAIL' && byOld.verdict.status === 'PASS');
+  ok('conclude: the proposal takes the formula first', byTable.proposal.startsWith('the table replaces') && byOld.proposal.startsWith('the formula stays'), [byTable.proposal, byOld.proposal]);
+
+  /* a crash and a refusal */
+  const boom = report((q) => {
+    q.stage = 'a made-up stage';
+    throw new TypeError('cannot open /sets/0003.dat');
+  });
+  ok(
+    'run: a crash gives NOT_RUN with its stage, its place and no path of a person',
+    boom.verdict.status === 'NOT_RUN' && /^crash at a made-up stage: TypeError in [\w-]+\.mjs:\d+$/.test(boom.verdict.reason),
+    boom.verdict.reason
+  );
+  ok('run: a refusal gives NOT_RUN with its reason', /^refused at before the sets: made-up$/.test(report(() => refuse('made-up')).verdict.reason));
+  ok('run: NOT_RUN stops with exit 2', exitFor('NOT_RUN', { couldNotLook: true }) === 2);
   ok(
     'proposal: the four rows of the text',
     proposal('pass', 'fail').startsWith('the formula stays') &&
