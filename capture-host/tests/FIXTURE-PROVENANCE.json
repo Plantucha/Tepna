@@ -649,6 +649,12 @@
       "source": "\"a synthetic captures tree with the box's real file layouts\"",
       "sha256": null
     },
+    "test_nights_rows.py": {
+      "class": "format",
+      "kind": "real-layout",
+      "source": "the made-up nights of test_night_lists.py, and files that the test writes beside them under tmp_path",
+      "sha256": null
+    },
     "test_o2ring.py": {
       "class": "synthetic",
       "kind": "standard-vectors",

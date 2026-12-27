@@ -3583,7 +3583,8 @@ def test_the_breathing_rate_column_does_NOT_count_an_EMPTY_signal_of_the_same_ni
 def test_a_save_survives_an_entry_that_another_thread_adds_while_it_writes(tmp_path, monkeypatch):
     """`index_nights` runs in a worker thread for each request, and the encoder walks the entries in Python.
     The made-up encoder adds one entry in the middle of the walk, so the test needs no thread and no luck."""
-    ni._cache.clear()
+    captures = str(tmp_path / "captures")
+    ni._cache_load(captures)  # the entries of another box root leave the memory here
     ni._cache.update({f"f{i}": {"key": "k", "stats": None} for i in range(3)})
     real = ni.json.dump
 
@@ -3594,7 +3595,6 @@ def test_a_save_survives_an_entry_that_another_thread_adds_while_it_writes(tmp_p
         real(obj, fh)
 
     monkeypatch.setattr(ni.json, "dump", dump)
-    captures = str(tmp_path / "captures")
     ni._cache_save(captures)
     assert set(json.loads(open(ni._cache_path(captures)).read())) == {"f0", "f1", "f2"}
     monkeypatch.undo()
@@ -3622,10 +3622,44 @@ def test_a_load_and_a_save_hold_the_same_lock_for_their_whole_length(tmp_path, m
     captures = str(tmp_path / "captures")
     ni._cache_save(captures)
     ni._cache_load(captures)
+    assert held == [("open", True), ("replace", True)], "a file that this process wrote is not read again"
+    path = ni._cache_path(captures)
+    with real_open(path, "w", encoding="utf-8") as fh:
+        fh.write('{"other": {"key": "k", "stats": null}}')
+    ni._cache_load(captures)
     assert held == [("open", True), ("replace", True), ("open", True)]
+    assert "other" in ni._cache
     assert not ni._cache_lock.locked(), "each one gives the lock back"
-    ni._cache_load(captures)  # loaded already: no second read, and the lock is free again
+    ni._cache_load(captures)  # read already: no second read, and the lock is free again
     assert len(held) == 3 and not ni._cache_lock.locked()
+
+
+def test_two_processes_keep_the_entries_of_each_other(tmp_path, monkeypatch):
+    """The filler and the web server write one cache file. The memory of each process is one state here, and
+    a save must add to what the other one wrote. Before this, the last save won and dropped the rest."""
+    captures = str(tmp_path / "captures")
+    path = ni._cache_path(captures)
+    monkeypatch.setattr(ni, "_cache_loaded_from", None)
+    ni._cache_load(captures)
+    ni._cache["mine"] = {"key": "k", "stats": None}
+    ni._cache_save(captures)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"theirs": {"key": "k", "stats": None}}, fh)
+    ni._cache["later"] = {"key": "k", "stats": None}
+    ni._cache_save(captures)
+    assert set(json.load(open(path))) == {"mine", "theirs", "later"}
+    assert os.listdir(tmp_path / "run") == [ni._CACHE_NAME], "no temporary file stays"
+
+
+def test_the_temporary_file_is_named_for_its_process(tmp_path, monkeypatch):
+    """Two processes that save at one time must not write into one temporary file."""
+    seen = []
+    real = ni.os.replace
+    monkeypatch.setattr(ni.os, "replace", lambda a, b: (seen.append(os.path.basename(a)), real(a, b)))
+    for pid in (11, 12):
+        monkeypatch.setattr(ni.os, "getpid", lambda pid=pid: pid)
+        ni._cache_save(str(tmp_path / "captures"))
+    assert seen == [f"{ni._CACHE_NAME}.11.tmp", f"{ni._CACHE_NAME}.12.tmp"]
 
 
 def test_the_cache_is_read_as_utf_8_and_a_list_in_it_is_an_empty_cache(tmp_path, monkeypatch):
