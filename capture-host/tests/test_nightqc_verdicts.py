@@ -64,9 +64,12 @@ def test_night_qc_pass_names_the_population_split_by_optional():
 
 
 def test_night_qc_fail_names_what_missed_and_by_how_much():
-    o = nightqc.qc_verdict(_summary(missing=["H10:acc"], degraded=["H10:ecg 31%"]), DEV)
+    o = nightqc.qc_verdict(_summary(missing=["H10:acc", "H10:hr"], degraded=["H10:ecg 31%", "H10:rr 40%"]), DEV)
     assert o["status"] == "FAIL"
-    assert "missing: H10:acc" in o["reason"] and "degraded (< 50 %): H10:ecg 31%" in o["reason"]
+    assert "missing: H10:acc, H10:hr" in o["reason"]
+    assert "degraded (< 50 %): H10:ecg 31%, H10:rr 40%" in o["reason"]
+    # No night folder was named, so the evidence is the bare name of the summary.
+    assert o["evidence"] == [nightqc._TOOL, nightqc._SUMMARY_NAME]
 
 
 def test_night_qc_shortfall_is_a_headline_met_with_a_session_excluded_inside_the_night():
