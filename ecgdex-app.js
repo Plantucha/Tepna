@@ -2152,7 +2152,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ${zoneBar}
     ${cad}
     ${bouts}
-    <div class="q-note" style="margin-top:8px">Steps come from vertical acceleration (0.5–3.5 Hz, ≥ 250 ms apart). One chest sensor cannot tell left from right. Cadence CV% shows how regular the gait is. A strong heart pulse on the chest, or a vibration of about 2 Hz as in a vehicle, can also count as steps.</div>
+    <div class="q-note" style="margin-top:8px">Steps come from vertical acceleration (0.5–3.5 Hz, ≥ 250 ms apart). One chest sensor cannot tell left from right. Cadence CV% shows how regular the gait is. A strong pulse of the heart on the chest, or a vibration of about 2 Hz, as in a vehicle, can also count as steps.</div>
   </section>`;
   }
 
