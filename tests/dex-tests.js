@@ -148215,6 +148215,24 @@
           yes.respRate + ' · ' + yes.respRateReason
         );
       });
+      /* Tern #29445: over 500 s a rhythm can stand between two bins of 0.002 Hz. Each of these four gave
+         the leakage of the rhythm as a breath, 9.2 to 9.5. */
+      [
+        [600, 0.08],
+        [1200, 0.1],
+        [1200, 0.08],
+        [1800, 0.11]
+      ].forEach(function (c) {
+        var no = run(c[0], [[c[1], 10]]);
+        T.eq('🔴 ' + c[0] + ' s of ' + c[1] + ' Hz alone gives no rate, also between two bins', no.respRate, null);
+        var yes = run(c[0], [
+          [c[1], 10],
+          [0.2513, 3]
+        ]);
+        T.ok('CONTROL · …and a small true breath beside it stays', Math.abs(yes.respRate - 15.08) < 0.1, String(yes.respRate));
+      });
+      var edge = run(1200, [[0.1508, 10]]);
+      T.ok('CONTROL · a slow breath just above 0.15 Hz stays: the second look stops at the band', Math.abs(edge.respRate - 9.06) < 0.1, edge.respRate + ' · ' + edge.respRateReason);
       var S = env.sources || {};
       var rule = function (f) {
         var m = /const LEAK_MARGIN = [^;]+;/.exec(S[f] || ''),

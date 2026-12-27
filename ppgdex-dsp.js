@@ -6116,6 +6116,46 @@
     if (cycles >= 1 && P[j] <= (LEAK_MARGIN * P[o]) / Math.pow(Math.PI * cycles, 2)) return 'the power in ' + name + ' is no more than a stronger rhythm outside it leaks, so the band holds no peak';
     return null;
   }
+  /** The Lomb-Scargle power of the detrended series at one frequency.
+      @param {number[]} t beat times, s @param {number[]} y detrended intervals, ms @param {number} f Hz
+      @returns {number} */
+  function _lsPower(t, y, f) {
+    const w = 2 * Math.PI * f;
+    /* ONE PASS PER BIN. `sin(2wt)` and `cos(2wt)` come from the double-angle identities on the
+       same `sin(wt)`/`cos(wt)` this loop already needs, and the tau-shifted sums come back from the
+       angle-difference identities after the loop. So the bin costs two trig calls per sample
+       instead of four, over one pass instead of two. The algebra is exact, so only the last bits of
+       the sums move. Residue 2026-11-08-lomb-scargle-makes-two-trig-passes-per-bin-and-sample. */
+    let ss = 0,
+      sc = 0,
+      yC = 0,
+      yS = 0,
+      ccSum = 0,
+      ssSum = 0,
+      scSum = 0;
+    for (let i = 0; i < t.length; i++) {
+      const wt0 = w * t[i],
+        cw0 = Math.cos(wt0),
+        sw0 = Math.sin(wt0);
+      ss += 2 * sw0 * cw0; // sin(2wt)
+      sc += cw0 * cw0 - sw0 * sw0; // cos(2wt)
+      yC += y[i] * cw0;
+      yS += y[i] * sw0;
+      ccSum += cw0 * cw0;
+      ssSum += sw0 * sw0;
+      scSum += sw0 * cw0;
+    }
+    const tau = Math.atan2(ss, sc) / (2 * w);
+    /* cos(w(t - tau)) = cos(wt)*ct + sin(wt)*st and sin(w(t - tau)) = sin(wt)*ct - cos(wt)*st,
+       which turns the four shifted sums into products of the unshifted ones. */
+    const ct = Math.cos(w * tau),
+      st = Math.sin(w * tau);
+    const c1 = ct * yC + st * yS,
+      s1 = ct * yS - st * yC,
+      c2 = ct * ct * ccSum + 2 * ct * st * scSum + st * st * ssSum,
+      s2 = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
+    return 0.5 * ((c1 * c1) / (c2 || 1e-9) + (s1 * s1) / (s2 || 1e-9));
+  }
   function lombScargle(tt, nn) {
     if (nn.length < 8) return null;
     const t = tt.map((x) => x);
@@ -6181,41 +6221,7 @@
       totalFull = 0; // full-support total — the Parseval denominator
     const _pw = []; // the power of every bin, for the peak test
     for (let f = fmin; f <= fCal; f += df) {
-      const w = 2 * Math.PI * f;
-      /* ONE PASS PER BIN. `sin(2wt)` and `cos(2wt)` come from the double-angle identities on the
-         same `sin(wt)`/`cos(wt)` this loop already needs, and the tau-shifted sums come back from the
-         angle-difference identities after the loop. So the bin costs two trig calls per sample
-         instead of four, over one pass instead of two. The algebra is exact, so only the last bits of
-         the sums move. Residue 2026-11-08-lomb-scargle-makes-two-trig-passes-per-bin-and-sample. */
-      let ss = 0,
-        sc = 0,
-        yC = 0,
-        yS = 0,
-        ccSum = 0,
-        ssSum = 0,
-        scSum = 0;
-      for (let i = 0; i < t.length; i++) {
-        const wt0 = w * t[i],
-          cw0 = Math.cos(wt0),
-          sw0 = Math.sin(wt0);
-        ss += 2 * sw0 * cw0; // sin(2wt)
-        sc += cw0 * cw0 - sw0 * sw0; // cos(2wt)
-        yC += y[i] * cw0;
-        yS += y[i] * sw0;
-        ccSum += cw0 * cw0;
-        ssSum += sw0 * sw0;
-        scSum += sw0 * cw0;
-      }
-      const tau = Math.atan2(ss, sc) / (2 * w);
-      /* cos(w(t - tau)) = cos(wt)*ct + sin(wt)*st and sin(w(t - tau)) = sin(wt)*ct - cos(wt)*st,
-         which turns the four shifted sums into products of the unshifted ones. */
-      const ct = Math.cos(w * tau),
-        st = Math.sin(w * tau);
-      const c1 = ct * yC + st * yS,
-        s1 = ct * yS - st * yC,
-        c2 = ct * ct * ccSum + 2 * ct * st * scSum + st * st * ssSum,
-        s2 = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
-      const P = 0.5 * ((c1 * c1) / (c2 || 1e-9) + (s1 * s1) / (s2 || 1e-9));
+      const P = _lsPower(t, y, f);
       const pw = P * df;
       _pw.push(P);
       totalFull += pw; // every evaluated bin — the Parseval denominator
@@ -6249,6 +6255,22 @@
     if (variance < RR_VAR_MIN_MS2) {
       vlf = lf = hf = 0; // residue is not power
       hfPeakF = null;
+    }
+    /* THE LEAKAGE TEST NEEDS THE TRUE HEIGHT OF THE STRONGER RHYTHM (Tern #29445). The step is 0.002 Hz.
+       On a record longer than 1/step, 500 s, a narrow rhythm can stand between two bins. Its bin then
+       reads too low, and its own leakage passes for a breath: 0.10 Hz over 1200 s gave 9.2. So the
+       search looks again around the largest bin outside the band, at a quarter of the resolution of the
+       record. Only this test reads the result: the band powers and the breath peak keep their bins. */
+    if (hfPeakF != null && df * spanSec > 1) {
+      let o = -1;
+      const outside = (f) => f < bands.hf[0] || f >= bands.hf[1];
+      for (let k = 0; k < _pw.length; k++) if (outside(fmin + k * df) && (o < 0 || _pw[k] > _pw[o])) o = k;
+      const f0 = fmin + o * df,
+        n = Math.ceil(4 * df * spanSec);
+      for (let k = -n; o >= 0 && k <= n; k++) {
+        const f = f0 + (k * df) / n;
+        if (f > 0 && outside(f)) _pw[o] = Math.max(_pw[o], _lsPower(t, y, f));
+      }
     }
     const hfPeakNo = hfPeakF != null ? _bandPeakRefusal(_pw, fmin, df, bands.hf[0], bands.hf[1], spanSec) : null;
     if (hfPeakNo != null) hfPeakF = null;
