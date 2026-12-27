@@ -2956,7 +2956,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
       // recorded union with a NON-zero envelope is exactly the case worth seeing: the recordings
       // bracketed each other but never ran at the same time.
       overlapCoverage: _overlapCoverage(oxy, cardiac, _u, 0),
-      apneaAuthority: _deviceScoredAuthority(recs, null),
+      apneaAuthority: _deviceScoredAuthority(recs, null, oxy),
       desatObserver: desatObserver,
       matched: { desat: 0, surge: 0 },
       total: { desat: 0, surge: 0 },
@@ -3305,7 +3305,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
        moved it, and count the segments. `basis:'envelope'` means no node declared coverage — the two
        hours figures are then equal by construction, which is itself the honest statement. */
     overlapCoverage: _overlapCoverage(oxy, cardiac, _u, totHrs),
-    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null),
+    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null, oxy),
     desatObserver: desatObserver,
     matched: { desat: nConf, surge: nConf },
     total: { desat: desats.length, surge: nSurges },
@@ -3439,29 +3439,55 @@ function apneaIndexContributions(recs, dtMs, gate, confirmedIndex) {
    apneas, which produce no desat→surge signature — so the confirmed index is ≤
    device AHI by construction; the gap ≈ central / non-desaturating events. A
    confirmed index ABOVE device AHI flags a scoring conflict. */
-function _deviceScoredAuthority(recs, confirmedIndex) {
-  var cpap = _byNode(recs, 'CPAPDex');
-  for (var ci = 0; ci < cpap.length; ci++) {
-    var cs = cpap[ci].summary || {};
-    if (cs.residualAHI != null) {
-      var dev = cs.residualAHI;
-      return {
-        source: 'device-scored',
-        node: 'CPAPDex',
-        ahi: dev,
-        components: {
-          central: cs.centralIndex != null ? cs.centralIndex : null,
-          obstructive: cs.obstructiveIndex != null ? cs.obstructiveIndex : null,
-          hypopnea: cs.hypopneaIndex != null ? cs.hypopneaIndex : null
-        },
-        therapyHours: cs.therapyHours != null ? cs.therapyHours : null,
-        confirmedIndex: confirmedIndex != null ? confirmedIndex : null,
-        residualGap: confirmedIndex != null ? +(dev - confirmedIndex).toFixed(2) : null,
-        agreement: confirmedIndex != null ? (confirmedIndex <= dev * 1.2 ? 'consistent' : 'confirmed-exceeds-device') : null
-      };
-    }
-  }
-  return null;
+/* THE TIME SELECTS THE CPAP NIGHT (Tern #29186). The card took the first CPAP file and tested no time, so
+   a CPAP night one week later gave its AHI to the ring night, with the word "consistent". Only a CPAP night
+   with recorded time in common with the ring night counts now. When none has, `ahi` is null and `reason`
+   says why. When more than one has, `nights` names each, `ahi` is the one with the most common time, and no
+   gap is given: the confirmed index then covers more than that one night. */
+function _deviceScoredAuthority(recs, confirmedIndex, ringRecs) {
+  var cpap = _byNode(recs, 'CPAPDex').filter(function (r) {
+    return r.summary && r.summary.residualAHI != null;
+  });
+  if (!cpap.length) return null;
+  var unknown = 0;
+  var nights = cpap
+    .map(function (r) {
+      var ms = 0;
+      (ringRecs || []).forEach(function (o) {
+        overlapIntervals(o, r).forEach(function (iv) {
+          ms += iv[1] - iv[0];
+        });
+      });
+      if (!ms && !recWindow(r)) unknown++;
+      return { rec: r, startMs: r.t0Ms, ahi: r.summary.residualAHI, overlapMin: +(ms / 60000).toFixed(1), ms: ms };
+    })
+    .filter(function (n) {
+      return n.ms > 0;
+    })
+    .sort(function (a, b) {
+      return b.ms - a.ms || a.startMs - b.startMs || a.ahi - b.ahi;
+    });
+  var cs = nights.length ? nights[0].rec.summary : {};
+  var dev = nights.length ? nights[0].ahi : null;
+  var ci = nights.length === 1 && confirmedIndex != null ? confirmedIndex : null;
+  return {
+    source: 'device-scored',
+    node: 'CPAPDex',
+    ahi: dev,
+    reason: nights.length ? null : unknown ? 'cpap-window-unknown' : 'no-cpap-night-overlap',
+    nights: nights.map(function (n) {
+      return { startMs: n.startMs, ahi: n.ahi, overlapMin: n.overlapMin };
+    }),
+    components: {
+      central: cs.centralIndex != null ? cs.centralIndex : null,
+      obstructive: cs.obstructiveIndex != null ? cs.obstructiveIndex : null,
+      hypopnea: cs.hypopneaIndex != null ? cs.hypopneaIndex : null
+    },
+    therapyHours: cs.therapyHours != null ? cs.therapyHours : null,
+    confirmedIndex: ci,
+    residualGap: ci != null ? +(dev - ci).toFixed(2) : null,
+    agreement: ci != null ? (ci <= dev * 1.2 ? 'consistent' : 'confirmed-exceeds-device') : null
+  };
 }
 
 /* Poisson survival P(X ≥ k) for mean `lam` — small λ, small k; pure + stable. */
@@ -6000,27 +6026,51 @@ function searchClockShifts(recs, skip) {
   return { findings: findings, pairs: pairs, reason: null };
 }
 function fuseHeartRate(recs) {
-  var cand = recs.filter(function (r) {
-    return !r.dateUnknown && r.series && r.series.hr;
-  });
+  /* THE FILE ORDER DECIDES NOTHING (Tern #29186). Two files of one node gave a bias of -1 or -30 bpm by
+     load order. The order below comes from the records, one file of each node is compared, and
+     `leftOut` names each other file. */
+  var cand = recs
+    .filter(function (r) {
+      return !r.dateUnknown && r.series && r.series.hr;
+    })
+    .map(function (r) {
+      return { rec: r, night: _rateNight(r.node, r, r.series.hr, HR_SPEC), key: [r.node, _recSite(r) || '', r.contentId || '', JSON.stringify(r.series.hr)].join('|') };
+    })
+    .sort(function (a, b) {
+      return a.rec.t0Ms - b.rec.t0Ms || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    });
   if (cand.length < 2) return null;
   var best = /** @type {any[]} */ ([]);
   cand.forEach(function (seed) {
     var grp = cand.filter(function (r) {
-      return r === seed || _mayOverlap(seed, r);
+      return r === seed || _mayOverlap(seed.rec, r.rec);
     });
     if (grp.length > best.length) best = grp;
   });
   var src = HR_NODE_ORDER.map(function (node) {
-    return best.filter(function (r) {
-      return r.node === node;
-    })[0];
+    // of two files of one node, the one with more windows is compared; the order above decides a tie
+    return best
+      .filter(function (r) {
+        return r.rec.node === node;
+      })
+      .sort(function (a, b) {
+        return b.night.n - a.night.n;
+      })[0];
   })
     .filter(Boolean)
     .map(function (r) {
-      return { node: r.node, rec: r, ser: r.series.hr, night: _rateNight(r.node, r, r.series.hr, HR_SPEC) };
+      return { node: r.rec.node, rec: r.rec, ser: r.rec.series.hr, night: r.night, from: r };
     });
   if (src.length < 2) return null;
+  var leftOut = cand
+    .filter(function (c) {
+      return !src.some(function (s) {
+        return s.from === c;
+      });
+    })
+    .map(function (c) {
+      return { node: c.rec.node, site: _recSite(c.rec), startMs: c.rec.t0Ms, reason: best.indexOf(c) >= 0 ? 'another-file-of-this-node' : 'another-night' };
+    });
   // ∅ A node that is on this night and gives no series is named, with its reason.
   var absent = /** @type {any[]} */ ([]);
   recs.forEach(function (r) {
@@ -6066,6 +6116,7 @@ function fuseHeartRate(recs) {
       return { node: s.node, stat: s.ser.stat, bpm: v.length ? +_meanOf(v).toFixed(1) : null };
     }),
     absentSources: absent,
+    ...(leftOut.length ? { leftOut: leftOut } : {}),
     cellSec: RESP_CELL_SEC,
     pairMin: RESP_PAIR_MIN,
     series: src.map(function (s) {

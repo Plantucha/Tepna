@@ -16949,6 +16949,71 @@
       T.eq('A1 · the device figure still stands on its own', aa && aa.ahi, 4.2);
       T.eq('A1 · …but a refused index leaves the gap null', aa && aa.residualGap, null);
       T.eq('A1 · …and the agreement verdict null, never "consistent"', aa && aa.agreement, null);
+      /* AD-1 (Tern #29186) — THE FIRST CPAP FILE GAVE ITS AHI TO ANY RING NIGHT. */
+      var pap = function (days, ahi, endMs) {
+        var r = rec('CPAPDex', [], { residualAHI: ahi, centralIndex: 1, therapyHours: 8 });
+        var len = r.endMs - r.t0Ms;
+        r.t0Ms = t0 + days * 24 * H;
+        r.endMs = endMs === null ? null : r.t0Ms + (endMs || len);
+        return r;
+      };
+      var night2 = function (paps, surges) {
+        return RF([rec('OxyDex', ds), rec('ECGDex', surges || sg)].concat(paps), {}).apnea;
+      };
+      var week = night2([pap(7, 30)]);
+      var wk = week.apneaAuthority || {};
+      T.ok('ANTI-VACUITY · AD-1 · the ring night itself has a confirmed index', week.confirmedAHI != null, week.confirmedAHIReason);
+      T.eq('AD-1 · a CPAP night one week later gives no device AHI', wk.ahi, null);
+      T.eq('AD-1 · …and the reason is named', wk.reason, 'no-cpap-night-overlap');
+      T.eq(
+        'AD-1 · …and no gap, no verdict, no component and no hours come from it',
+        JSON.stringify([wk.residualGap, wk.agreement, wk.components && wk.components.central, wk.therapyHours]),
+        '[null,null,null,null]'
+      );
+      T.eq(
+        'AD-1 · the time selects the CPAP night, whatever the file order',
+        [
+          [pap(0, 3), pap(7, 30)],
+          [pap(7, 30), pap(0, 3)]
+        ]
+          .map(function (p) {
+            var x = night2(p).apneaAuthority;
+            return x.ahi + '/' + (x.nights || []).length;
+          })
+          .join(' '),
+        '3/1 3/1'
+      );
+      var two = [
+        [pap(0, 3), pap(0, 12, H)],
+        [pap(0, 12, H), pap(0, 3)]
+      ].map(function (p) {
+        return night2(p).apneaAuthority;
+      });
+      T.eq('AD-1 · two CPAP nights that overlap: the most common time wins in each order', two[0].ahi + ' ' + two[1].ahi, '3 3');
+      T.eq(
+        'AD-1 · …and both are named',
+        JSON.stringify(
+          (two[1].nights || []).map(function (n) {
+            return n.ahi;
+          })
+        ),
+        '[3,12]'
+      );
+      T.eq('AD-1 · …and no gap is given against one of the two', two[0].residualGap, null);
+      T.eq('AD-1 · a CPAP file with no end is refused under its own reason', (night2([pap(0, 3, null)]).apneaAuthority || {}).reason, 'cpap-window-unknown');
+      T.eq('AD-1 CONTROL · with no CPAP file there is no block', night2([]).apneaAuthority, null);
+      var same = night2([pap(0, 3)]).apneaAuthority;
+      T.ok(
+        'AD-1 CONTROL · one CPAP night on the ring night keeps its AHI, gap and verdict',
+        same.ahi === 3 && same.reason === null && same.residualGap != null && same.agreement != null,
+        JSON.stringify(same)
+      );
+      var IR = env.IntegratorRender;
+      T.ok('AD-1 · the page has a sentence for each reason', !!IR && typeof IR.deviceAhiWhy === 'function' && /shares recorded time/.test(IR.deviceAhiWhy(wk)) && IR.deviceAhiWhy(same) === null);
+      T.ok(
+        'AD-1 · …and names each night by its start',
+        !!IR && typeof IR.deviceAhiNights === 'function' && (IR.deviceAhiNights(two[0]).match(/min in common/g) || []).length === 2 && IR.deviceAhiNights(same) === ''
+      );
       // THE CONTROL — a real population still publishes a number, so this is a fix and not a mute.
       var fused = RF([rec('OxyDex', ds), rec('ECGDex', sg)], {}).apnea;
       T.ok(
@@ -186579,6 +186644,25 @@
       T.ok('the absent source keeps a row with its reason', html.indexOf('absent: no oximeter on the PAP machine gave a pulse') >= 0);
       T.ok('the two statistics carry a note', html.indexOf('summarise a window in different ways') >= 0);
       T.ok('no figure prints as null, NaN or undefined', !/null|NaN|undefined/.test(html));
+      /* HR-1 (Tern #29186) — the first file of a node won. */
+      var far = mk('PpgDex', { timeseries: { epochs: epochs(30).slice(0, N - 12) } });
+      var o1 = FH([ecg, ppg, far]),
+        o2 = FH([far, ppg, ecg]);
+      T.eq('HR-1 · two PpgDex files: the bias does not follow the file order', say(pairOf(o1, 'ECGDex', 'PpgDex')), say(pairOf(o2, 'ECGDex', 'PpgDex')));
+      T.eq('HR-1 · …and the file with more windows is compared', pairOf(o2, 'ECGDex', 'PpgDex').biasBpm, pairOf(FH([ecg, ppg]), 'ECGDex', 'PpgDex').biasBpm);
+      T.eq(
+        'HR-1 · …and the other file is named with its reason',
+        JSON.stringify(
+          (o2.leftOut || []).map(function (x) {
+            return [x.node, x.startMs, x.reason];
+          })
+        ),
+        JSON.stringify([['PpgDex', t0, 'another-file-of-this-node']])
+      );
+      var eq1 = mk('PpgDex', { timeseries: { epochs: epochs(5) } });
+      T.eq('HR-1 · equal files: the answer still does not follow the order', say(pairOf(FH([ecg, ppg, eq1]), 'ECGDex', 'PpgDex')), say(pairOf(FH([eq1, ppg, ecg]), 'ECGDex', 'PpgDex')));
+      T.ok('HR-1 · the page names the file that is out', /PpgDex[^<]*, start 2/.test(R.hrCompareHtml(o1)) && /another file of this node/.test(R.hrCompareHtml(o1)));
+      T.ok('HR-1 CONTROL · one file of each node leaves no list', !('leftOut' in FH([ecg, ppg])));
       T.ok('no source loaded: an empty state and no graph', R.hrCompareHtml(null).indexOf('<svg') < 0);
       var src = env.sources || {},
         regs = { CPAPDex: ['cpapdex-registry.js', 'pulseMedian'], ECGDex: ['ecgdex-registry.js', 'hr'], OxyDex: ['oxydex-registry.js', 'meanHr'], PpgDex: ['ppgdex-registry.js', 'hr'] };

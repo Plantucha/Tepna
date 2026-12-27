@@ -606,6 +606,20 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* ── KPI strip ───────────────────────────────────────────────────────── */
   /* The gap is device minus confirmed, so it carries a sign. Central and non-desaturating events can only
      make the device figure the LARGER one, so that reason belongs to a positive gap alone (Swift F17). */
+  /* Why the page gives no device AHI, or null when it gives one. */
+  function _deviceAhiWhy(aa) {
+    if (aa.ahi != null) return null;
+    return aa.reason === 'cpap-window-unknown' ? 'the CPAP file does not say when it ends' : 'no CPAP night shares recorded time with this oximetry night';
+  }
+  /* Each CPAP night that shares time with the oximetry night, when there is more than one. */
+  function _deviceAhiNights(aa) {
+    if (!aa.nights || aa.nights.length < 2) return '';
+    return aa.nights
+      .map(function (n) {
+        return D.fmtDateTime(n.startMs) + ': ' + n.ahi + '/h, ' + n.overlapMin + ' min in common';
+      })
+      .join(' \u00B7 ');
+  }
   function _apneaGapText(aa) {
     var g = aa.residualGap;
     if (g == null) return { kpi: '', sentence: 'has no gap to the device AHI: the difference was not computed.' };
@@ -663,8 +677,16 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, _at.why != null ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
       if (a.apneaAuthority) {
         var aa = a.apneaAuthority;
-        var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi : aa.node + ' firmware-scored';
-        k.push(kpi('Device-scored AHI', aa.ahi, aaSub, aa.ahi > 15 ? 'warn' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
+        var aaNights = _deviceAhiNights(aa);
+        var aaSub =
+          aa.ahi == null
+            ? _deviceAhiWhy(aa)
+            : aaNights
+              ? aa.nights.length + ' CPAP nights overlap · ' + aaNights
+              : aa.confirmedIndex != null
+                ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi
+                : aa.node + ' firmware-scored';
+        k.push(kpi('Device-scored AHI', aa.ahi != null ? aa.ahi : '—', aaSub, aa.ahi == null ? 'neutral' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
       }
       /* ∅ A4 (Tern batch 73) — THE CHANCE FIGURE BELONGS TO THE NULL MODEL, not to the first
          finding. An empty findings list printed "p(spurious)=?", and a question mark is neither a
@@ -1289,26 +1311,38 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (comp.central != null) compBits.push('central ' + comp.central);
         if (comp.obstructive != null) compBits.push('obstructive ' + comp.obstructive);
         if (comp.hypopnea != null) compBits.push('hypopnea ' + comp.hypopnea);
+        var several = _deviceAhiNights(aa);
         var recon =
-          aa.confirmedIndex != null
-            ? 'The confirmed index (' + aa.confirmedIndex + '/h, desaturating obstructive events) ' + _apneaGapText(aa).sentence
-            : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
+          aa.ahi == null
+            ? ''
+            : several
+              ? aa.nights.length +
+                ' CPAP nights share time with this oximetry night: ' +
+                several +
+                '. The figure is the night with the most common time, and it is not reconciled with the confirmed index.'
+              : aa.confirmedIndex != null
+                ? 'The confirmed index (' + aa.confirmedIndex + '/h, desaturating obstructive events) ' + _apneaGapText(aa).sentence
+                : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
                  three things, and the reader is told which: nothing overlapped, nothing could confirm,
                  or the figure did not clear the chance null and is withheld from the reconciliation. */
-              a.confirmedAHIReason === 'no-surge-population'
-              ? 'The overlap held no autonomic surge, so no desaturation could be confirmed and there is nothing to reconcile; the device figure stands alone.'
-              : a.confirmedAHI != null
-                ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
-                : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
+                  a.confirmedAHIReason === 'no-surge-population'
+                  ? 'The overlap held no autonomic surge, so no desaturation could be confirmed and there is nothing to reconcile; the device figure stands alone.'
+                  : a.confirmedAHI != null
+                    ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
+                    : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
         cards.push(
           findingCard(
             'Device-scored AHI (reference)',
             '#14B8A6',
-            '<div class="fc-big">' + aa.ahi + '<span class="fc-unit">/h · ' + aa.node + (aa.therapyHours != null ? ' · ' + aa.therapyHours + ' h' : '') + '</span></div>',
-            'Firmware-scored on the PAP device itself — the strongest single apnea truth on the bus, used here as the clinical reference.' +
-              (compBits.length ? ' Components: ' + compBits.join(' · ') + '/h.' : '') +
-              ' ' +
-              recon,
+            aa.ahi == null
+              ? '<div class="fc-big fc-na">N/A</div>'
+              : '<div class="fc-big">' + aa.ahi + '<span class="fc-unit">/h · ' + aa.node + (aa.therapyHours != null ? ' · ' + aa.therapyHours + ' h' : '') + '</span></div>',
+            aa.ahi == null
+              ? 'No device AHI for this night: ' + _deviceAhiWhy(aa) + '.'
+              : 'Firmware-scored on the PAP device itself — the strongest single apnea truth on the bus, used here as the clinical reference.' +
+                  (compBits.length ? ' Components: ' + compBits.join(' · ') + '/h.' : '') +
+                  ' ' +
+                  recon,
             [aa.node],
             'device_ahi'
           )
@@ -2243,7 +2277,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'hr-series-slower-than-one-cell': 'the heart rate series has less than one sample in two minutes',
     'no-dated-hr-window': 'no dated window has a heart rate',
     'too-few-pairs': 'too few common windows for a bias',
-    'no-common-window': 'no common window'
+    'no-common-window': 'no common window',
+    'another-file-of-this-node': 'not compared: another file of this node has more windows, or the same number',
+    'another-night': 'not compared: from another night'
   };
   var HR_STAT = { 'rate-of-mean': 'rate of the mean interval', 'mean-rate': 'mean of the rates' };
   function _hrWhy(k) {
@@ -2273,6 +2309,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     rows += (h.absentSources || [])
       .map(function (a) {
         return '<tr><td>' + esc(a.node) + '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">absent: ' + esc(_hrWhy(a.reason)) + '</td></tr>';
+      })
+      .join('');
+    rows += (h.leftOut || [])
+      .map(function (a) {
+        var who = a.node + (a.site ? ' (' + a.site + ')' : '') + ', start ' + D.fmtDateTime(a.startMs);
+        return '<tr><td>' + esc(who) + '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">' + esc(_hrWhy(a.reason)) + '</td></tr>';
       })
       .join('');
     return '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th><th>Mean rate, bpm</th><th>Covered</th><th>Statistic</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
@@ -2756,6 +2798,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     tchBars,
     tchNote,
     apneaGapText: _apneaGapText,
+    deviceAhiWhy: _deviceAhiWhy,
+    deviceAhiNights: _deviceAhiNights,
     recordingCount: _recordingCount,
     confirmedEventsTile: _confirmedEventsTile,
     tchGridNote,
