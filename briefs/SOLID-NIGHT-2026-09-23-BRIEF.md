@@ -459,6 +459,18 @@ The judge never implemented §3.3's second clause, so any end other than `doff` 
   to FAIL: the sibling clause gave its H10 a worn interval, and inside it the judge found a `daemon:not-worn`
   drop. The old judge never examined that interval, so the FAIL is a defect that was there all along.
 
+**A9 · One rule changed after nights had a verdict** (2026-12-24, Heron; Tern ruled FIX in board #23726).
+Section 3 asks for a dated line with the reason for each change. No bar of §3.4 moves.
+- **K1, worn minutes with no witness.** `loss_audit` now gives the worn minutes that no recorded evidence covers,
+  and the highest fraction that these minutes permit. A night at or below the 2 % limit is UNKNOWN when that
+  highest fraction is above the limit. It was a PASS, although the audit had no evidence for those minutes.
+
+Two more changes repair the audit under the rules that §3 already had:
+- **J3.** The audit window ends at the end of the night plus the time in which a cause can arrive. A late cause
+  is no longer lost.
+- **K2.** The cause in the verdict comes from the device with the most worn minutes lost, and only from its worn
+  loss.
+
 ## 4 · Assignments (issued 2026-09-23 ~19:30)
 
 | bird | lane | first unit |
