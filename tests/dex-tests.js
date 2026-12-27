@@ -32352,9 +32352,15 @@
       T.eq('each figure travels beside its control', JSON.stringify([t.uv, t.controlUv, t.nWindows, t.nBeats, t.max, t.controlMaxUv]), '[40,12,3,128,{"uv":70,"tMin":8.5,"nBeats":90},15]');
       T.eq('the limit and its flag are gone', JSON.stringify(['abnormal' in t, 'thresholdUv' in t, 'reason' in t]), '[false,false,false]');
       var none = put({ uv: null, controlUv: null, nWindows: 0, nBeats: null, max: null, controlMaxUv: null, beatsBlanked: 0, method: 'm', reason: 'too-few-beats' });
-      r.morph.af = Object.assign({}, r.morph.af, { windowsScored: 4, windowsTotal: 10 });
+      var busitAf = r.morph.af,
+        rrOnly = Object.assign({}, busitAf.rrRule || busitAf, { windowsScored: 4, windowsTotal: 10 });
+      r.morph.af = Object.assign({}, busitAf, { engine: 'busit-0.3', rrRule: rrOnly });
       var af = put(null).afScreen;
-      T.eq('the AF block carries the scored count and the total', JSON.stringify([af.windowsScored, af.windowsTotal]), '[4,10]');
+      T.eq('the earlier rule carries the scored count and the total', JSON.stringify([af.rrRule.windowsScored, af.rrRule.windowsTotal]), '[4,10]');
+      r.morph.af = rrOnly;
+      af = put(null).afScreen;
+      T.eq('with no Busit file, the AF block itself carries both counts', JSON.stringify([af.engine, af.windowsScored, af.windowsTotal]), '[null,4,10]');
+      r.morph.af = busitAf;
       T.eq(
         'a refusal travels with its reason and no number',
         JSON.stringify([none.twa, none.tWaveAlternans.uv, none.tWaveAlternans.max, none.tWaveAlternans.nWindows, none.tWaveAlternans.reason]),
@@ -91510,18 +91516,135 @@
         dsp = String((env.sources || {})['ecgdex-dsp.js'] || '');
       if (!app || !dsp) T.skip('ecgdex-app.js + ecgdex-dsp.js sources available', 'not loaded');
       else {
+        /* Busit 0.3 is the answer now, and this rule prints beside it under its own name. */
+        T.ok('the card states the share of the rule and why it stays', app.indexOf('The earlier RR rule gave a false flag for 6.07 % of 1121 such people, so it stands here for comparison only') >= 0);
         T.ok(
-          'the card states both limits',
-          app.indexOf('it read Flag for 6.07 % of 1121 people') >= 0 && app.indexOf('over a whole night') >= 0 && app.indexOf('misses most records with little') >= 0
+          'the card states the limits of the screen',
+          app.indexOf('Nobody has measured that share over a whole night') >= 0 && app.indexOf('Bursts of noise and many early beats can read as AF') >= 0
         );
         T.ok('no surface still calls the false-alarm rate unmeasured', !/false-alarm rate (on [a-z ]+ is )?not measured/.test(app + dsp));
-        T.ok('a flag and a watch tile each state their own share', app.indexOf("'possible-af': ' · about 6 of 100") >= 0 && app.indexOf("'occasional-irregular': ' · about 4 of 100") >= 0);
-        T.ok('a clear tile says that it does not exclude AF', app.indexOf("'no-af': ' · does not exclude AF'") >= 0);
+        var view = env.ECGUI && env.ECGUI.afView;
+        if (!view) T.skip('ECGUI.afView available', 'not loaded');
+        else {
+          T.ok(
+            'a clear tile says that it does not exclude AF',
+            /does not exclude AF/.test(view({ engine: 'busit-0.3', verdict: 'no-af', flaggedTimePct: 0, windows: 9, flaggedWindows: 0, episodes: [] }).sub)
+          );
+          var ep = view({ engine: 'busit-0.3', verdict: 'short-episode', flaggedTimePct: 12.5, windows: 40, flaggedWindows: 5, episodes: [{}], rrRule: { verdict: 'possible-af', suspiciousPct: 40 } });
+          T.eq('a short episode reads Watch with its share and its counts', [ep.tile, ep.share], ['Watch', '12.5% of the analysed time marked · 5 of 40 windows of 64 beats · 1 episode']);
+          T.eq('the earlier rule keeps its own answer', view(ep.rr).tile, 'Flag');
+          var no = view({ engine: 'busit-0.3', verdict: 'insufficient', reason: 'beats-in-under-half-of-the-record', flaggedTimePct: 0, windows: 9, flaggedWindows: 0, episodes: [] });
+          T.eq('a refusal has no share, and names its reason', [no.tile, no.pct, no.share], ['—', null, 'not screened: beats were found in under half of the recording']);
+          T.eq('an absent screen has no share', view(null).pct, null);
+        }
         T.ok(
-          'the export note states both limits',
+          'the export note of the rule states both limits',
           dsp.indexOf('it read `possible-af` for 6.07 % of 1121 people without known fibrillation') >= 0 && dsp.indexOf('`no-af` does not exclude fibrillation') >= 0
         );
       }
+    });
+
+    /* A made-up strap signal: each beat is a sum of Gauss waves, and `isV` draws a wide early beat. */
+    function madeUpEcg(rr, isV) {
+      var s = 11;
+      var rnd = function () {
+        s = (s * 1664525 + 1013904223) % 4294967296;
+        return s / 4294967296;
+      };
+      var at = [],
+        t = 1;
+      for (var i = 0; i < rr.length; i++) {
+        at.push(t);
+        t += rr[i];
+      }
+      var N = Math.round((t + 1) * 130),
+        x = new Float64Array(N);
+      var wave = function (m, a, w) {
+        for (var k = Math.max(0, Math.ceil((m - 4 * w) * 130)); k < Math.min(N, (m + 4 * w) * 130); k++) x[k] += a * Math.exp(-0.5 * Math.pow((k / 130 - m) / w, 2));
+      };
+      at.forEach(function (m, i) {
+        var p = isV(i)
+          ? [
+              [0, 1300, 0.035],
+              [0.09, -700, 0.04],
+              [0.28, -350, 0.06]
+            ]
+          : [
+              [-0.16, 120, 0.022],
+              [-0.03, -120, 0.01],
+              [0, 1100, 0.011],
+              [0.03, -200, 0.01],
+              [0.25, 220, 0.04]
+            ];
+        p.forEach(function (q) {
+          wave(m + q[0], q[1], q[2]);
+        });
+      });
+      return {
+        x: Int16Array.from(x, function (v) {
+          return Math.round(v + (rnd() - 0.5) * 30);
+        }),
+        P: at.map(function (m) {
+          return Math.round(m * 130);
+        })
+      };
+    }
+    var rrList = function (n, f) {
+      return Array.from({ length: n }, function (_, i) {
+        return f(i);
+      });
+    };
+    var never = function () {
+      return false;
+    };
+
+    group('ECGDex AF screen · Busit 0.3 answers from the signal, with a named reason for each refusal', 'ecgdex-busit · af-screen · absence', function (T) {
+      var B = env.ECGBusit;
+      if (!B) {
+        T.skip('ecgdex-busit.js loaded', 'not loaded');
+        return;
+      }
+      var s = 5;
+      var wild = function () {
+        s = (s * 1664525 + 1013904223) % 4294967296;
+        return 0.45 + (0.8 * s) / 4294967296;
+      };
+      var calm = function (i) {
+        return 0.9 + 0.01 * (i % 5);
+      };
+      var steady = madeUpEcg(rrList(640, calm), never);
+      var a = B.screen(steady.x, 130, {});
+      T.eq('a steady rhythm reads no-af', [a.verdict, a.flaggedTimePct, a.windows, a.reason], ['no-af', 0, 9, null]);
+      var f = B.screen(madeUpEcg(rrList(640, wild), never).x, 130, {});
+      T.eq('a random rhythm reads possible-af over all of it', [f.verdict, f.flaggedTimePct, f.flaggedWindows, f.episodes.length], ['possible-af', 100, 9, 1]);
+      var part = B.screen(
+        madeUpEcg(
+          rrList(2000, function (i) {
+            return i >= 600 && i < 1000 ? wild() : calm(i);
+          }),
+          never
+        ).x,
+        130,
+        {}
+      );
+      T.eq('five marked windows in a row under the 30 % cut read short-episode', [part.verdict, part.flaggedWindows, part.episodes.length], ['short-episode', 5, 1]);
+      T.ok('and the episode starts where the rhythm turns', Math.abs(part.episodes[0].startSample / 130 - 0.92 * 600) < 64, String(part.episodes[0].startSample / 130));
+
+      /* §∅: each refusal has no verdict on the rhythm, and its own name. */
+      var why = function (o) {
+        return [o.verdict, o.reason];
+      };
+      T.eq('under 100 samples per second', why(B.screen(steady.x, 90, {})), ['insufficient', 'rate-under-100-hz']);
+      T.eq('fewer than 64 beats', why(B.screen(madeUpEcg(rrList(50, calm), never).x, 130, {})), ['insufficient', 'no-window-of-64-beats']);
+      var long = new Int16Array(steady.x.length * 3);
+      long.set(steady.x);
+      T.eq('two thirds of the record with no beat', why(B.screen(long, 130, {})), ['insufficient', 'beats-in-under-half-of-the-record']);
+      T.eq('lost time counts as time with no beat', why(B.screen(steady.x, 130, { lostSec: 900 })), ['insufficient', 'beats-in-under-half-of-the-record']);
+      var cuts = rrList(12, function (i) {
+        return steady.P[(i + 1) * 50];
+      });
+      T.eq('no window reaches across a join', why(B.screen(steady.x, 130, { cuts: cuts })), ['insufficient', 'no-window-of-64-beats']);
+      T.eq('ANTI-VACUITY · the same signal with no join is read', why(a), ['no-af', null]);
     });
 
     group('ECGDex parseECG reshape carries every field the timing resolver publishes', 'ecgdex-dsp · timing-reshape · export-boundary', function (T) {
@@ -221061,6 +221184,7 @@
       function rows(src, r, night) {
         var w = {
           DexTimeline: env.DexTimeline,
+          ECGUI: env.ECGUI,
           ECGChecks: {
             strapNight: function () {
               return night;
@@ -221095,7 +221219,7 @@
         epochs: windows(12, 12),
         dispHr: 60.5,
         dispRm: 30.2,
-        morph: { af: { suspiciousPct: 1.5, windowsScored: 200 }, nPAC: 1, nPVC: 0, beatsAssessed: 1234 },
+        morph: { af: { verdict: 'no-af', suspiciousPct: 1.5, windowsScored: 200 }, nPAC: 1, nPVC: 0, beatsAssessed: 1234 },
         respRate: 13.2,
         longRec: true,
         stageNet: {},
@@ -221147,6 +221271,18 @@
           2,
           { morph: { af: { suspiciousPct: null, windowsScored: 0 } } },
           'gave no result: no window gave enough readable beats to screen. No beat class was computed for this recording.|Not measured'
+        ],
+        [
+          'the Busit screen',
+          2,
+          { morph: { af: { engine: 'busit-0.3', verdict: 'no-af', flaggedTimePct: 1.5, windows: 210, flaggedWindows: 3, episodes: [] } } },
+          'The rhythm screen marked 1.5 % of the analysed time, over 210 windows of 64 beats.'
+        ],
+        [
+          'a refusal of the Busit screen',
+          2,
+          { morph: { af: { engine: 'busit-0.3', verdict: 'insufficient', reason: 'no-window-of-64-beats', flaggedTimePct: null } } },
+          'gave no result: no stretch held 64 beats.'
         ],
         ['a screen that scored windows and read no change', 2, { morph: { af: { suspiciousPct: null, windowsScored: 7 } } }, 'gave no result: no window gave a readable interval change.'],
         ['beats that carry no class', 2, { morph: { af: {}, beatsAssessed: 0, beatsUnassessed: 1200 } }, 'None of the 1,200 beats could be assessed.|Not measured'],

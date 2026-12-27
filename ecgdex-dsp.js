@@ -6212,6 +6212,20 @@
           sqiType: _sqiTypeMorph,
           times
         });
+        /* Busit 0.3 answers the AF screen where its file is loaded. It reads the signal and finds its own
+           beats, so it takes the array, the samples where a dropout was joined, and the runs that the
+           device did not measure. The earlier rule on the RR intervals stays beside it as `rrRule`; in a
+           realm without the file that rule is the answer, as before, and `engine` says which one spoke. */
+        if (morph && global.ECGBusit) {
+          const _rrRule = morph.af;
+          const _g = Array.isArray(rec.gaps) ? rec.gaps.filter((g) => g && Number.isFinite(g.idx)) : [];
+          const _busit = global.ECGBusit.screen(int16, fs, {
+            cuts: _g.map((g) => g.idx),
+            holes: Array.isArray(rec.blankingSpans) ? rec.blankingSpans.filter((s) => s && Number.isFinite(s.first) && Number.isFinite(s.n)).map((s) => [s.first, s.first + s.n]) : [],
+            lostSec: _g.reduce((t, g) => t + (g.ms > 0 ? g.ms / 1000 : 0), 0)
+          });
+          morph.af = { ..._busit, rrRule: _rrRule };
+        }
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
            answers trust 1 for every second when it could not calibrate (no per-beat SQI reached it,
@@ -8755,6 +8769,23 @@
     });
   }
 
+  /* The AF rule on the RR intervals, as the export has carried it since schema 2. */
+  function ecgRrRuleBlock(_rr) {
+    return {
+      verdict: _rr.verdict,
+      flaggedWindowsPct: _rr.suspiciousPct,
+      // the share is over the scored windows, of all the 32-beat windows of the record
+      windowsScored: _rr.windowsScored == null ? null : _rr.windowsScored,
+      windowsTotal: _rr.windowsTotal == null ? null : _rr.windowsTotal,
+      deltaRREntropy: _rr.shannon,
+      /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
+             refused because a dropout ran through them. `null` means the mask never arrived. */
+      windowsSpanningGap: _rr.windowsSpanningGap == null ? null : _rr.windowsSpanningGap,
+      /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
+             were left after the ectopic ones came out. They are in the denominator, unflagged. */
+      windowsNoFeature: _rr.windowsNoFeature == null ? null : _rr.windowsNoFeature
+    };
+  }
   function ecgBuildSummaryExport(r, opts) {
     opts = opts || {};
     const p = r.profile || {};
@@ -9204,21 +9235,25 @@
                   note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes from the start of the recording. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
                 }
               : null,
-            afScreen: {
-              verdict: r.morph.af.verdict,
-              flaggedWindowsPct: r.morph.af.suspiciousPct,
-              // the share is over the scored windows, of all the 32-beat windows of the record
-              windowsScored: r.morph.af.windowsScored == null ? null : r.morph.af.windowsScored,
-              windowsTotal: r.morph.af.windowsTotal == null ? null : r.morph.af.windowsTotal,
-              deltaRREntropy: r.morph.af.shannon,
-              /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
-                 refused because a dropout ran through them. `null` means the mask never arrived. */
-              windowsSpanningGap: r.morph.af.windowsSpanningGap == null ? null : r.morph.af.windowsSpanningGap,
-              /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
-                 were left after the ectopic ones came out. They are in the denominator, unflagged. */
-              windowsNoFeature: r.morph.af.windowsNoFeature == null ? null : r.morph.af.windowsNoFeature,
-              note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: in short recordings at rest it read `possible-af` for 6.07 % of 1121 people without known fibrillation (95 % interval 4.74 to 7.63 %, ages 18 to 92; not measured over a night), and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
-            }
+            afScreen: r.morph.af.engine
+              ? {
+                  engine: r.morph.af.engine,
+                  verdict: r.morph.af.verdict,
+                  reason: r.morph.af.reason,
+                  /* the share of the analysed time in marked windows of 64 beats; the cut is 30 % */
+                  flaggedTimePct: r.morph.af.flaggedTimePct,
+                  windows: r.morph.af.windows,
+                  flaggedWindows: r.morph.af.flaggedWindows,
+                  /* each run of 5 or more marked windows; `startSample` indexes the joined signal */
+                  episodes: r.morph.af.episodes,
+                  beatCoverPct: r.morph.af.beatCoverPct,
+                  rrRule: ecgRrRuleBlock(r.morph.af.rrRule),
+                  note: 'Busit 0.3, a port of tenhz-af v2.2 (T. Jayarathna, MIT licence). It reads the signal in windows of 64 beats. `short-episode` is five or more marked windows in a row under the 30 % cut. Limits: bursts of noise and many early beats can read as fibrillation, atrial flutter has no answer of its own, and `no-af` does not exclude fibrillation. `rrRule` is the earlier rule on the RR intervals, with its own verdict. A screen of one lead, not a diagnosis.'
+                }
+              : {
+                  ...ecgRrRuleBlock(r.morph.af),
+                  note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: in short recordings at rest it read `possible-af` for 6.07 % of 1121 people without known fibrillation (95 % interval 4.74 to 7.63 %, ages 18 to 92; not measured over a night), and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
+                }
           }
         : null,
       sleep: r.ambulatory

@@ -953,15 +953,46 @@ window.evBadge = evBadge;
     return { ms: Math.round((Number.isFinite(dClock) ? dClock : dSamp) * 1000), why: null };
   }
 
-  const AF_WORD = { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag' };
+  /* One reading of the AF screen for each place that prints it. Busit 0.3 is the screen. The earlier rule on
+     the RR intervals prints beside it under its own name and decides nothing. A realm without the Busit file
+     has the earlier rule as its answer, and `engine` says which one spoke. */
+  const AF_VIEW = {
+    'no-af': { tile: 'Clear', text: 'Clear', sev: 'neutral', sub: ' · does not exclude AF' },
+    'short-episode': { tile: 'Watch', text: 'Watch: short irregular episode', sev: 'warn', sub: ' · look at the ECG strip' },
+    'occasional-irregular': { tile: 'Watch', text: 'Watch: occasional irregularity', sev: 'warn', sub: ' · about 4 of 100 people without known AF also read Watch' },
+    'possible-af': { tile: 'Flag', text: 'Flag: possible AF, confirm with a 12-lead ECG', sev: 'bad', sub: ' · noise or many early beats can cause it' },
+    insufficient: { tile: '—', text: 'Insufficient', sev: 'neutral', sub: '' }
+  };
+  const AF_WHY = {
+    'rate-under-100-hz': 'the signal has under 100 samples per second',
+    'no-window-of-64-beats': 'no stretch held 64 beats',
+    'beats-in-under-half-of-the-record': 'beats were found in under half of the recording'
+  };
+  function afView(af) {
+    af = af || {};
+    const v = AF_VIEW[af.verdict] || AF_VIEW.insufficient,
+      busit = !!af.engine,
+      pct = v === AF_VIEW.insufficient ? null : busit ? af.flaggedTimePct : af.suspiciousPct,
+      why = busit
+        ? AF_WHY[af.reason] || 'no window gave enough readable beats to screen'
+        : af.windowsScored > 0
+          ? 'no window gave a readable interval change'
+          : 'no window gave enough readable beats to screen';
+    const eps = busit && af.episodes ? af.episodes.length : 0,
+      share = busit
+        ? `${pct}% of the analysed time marked · ${ovNum(af.flaggedWindows)} of ${ovNum(af.windows)} windows of 64 beats${eps ? ` · ${eps} episode${eps === 1 ? '' : 's'}` : ''}`
+        : `${pct}% of windows irregular${af.windowsTotal != null ? ` · ${ovNum(af.windowsScored)} of ${ovNum(af.windowsTotal)} windows scored` : ''}`;
+    return { ...v, pct, why: pct == null ? why : null, share: pct == null ? 'not screened: ' + why : share, rr: (busit ? af.rrRule : af) || {} };
+  }
   function rhythmTile(r) {
     /* A clear screen is no proof, so the tile says what it does not show and on how many windows it rests. */
-    const af = (r.morph && r.morph.af) || {};
+    const af = (r.morph && r.morph.af) || {},
+      v = afView(af);
     const afSub =
-      af.suspiciousPct == null
-        ? 'unmeasured · too few readable beats to screen'
-        : `${af.suspiciousPct}% of ${ovNum(af.windowsScored)} windows irregular${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
-    return ovTile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '');
+      v.pct == null
+        ? 'unmeasured · ' + v.why
+        : `${af.engine ? `${ovNum(af.flaggedWindows)} of ${ovNum(af.windows)} windows marked` : `${v.pct}% of ${ovNum(af.windowsScored)} windows irregular`}${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
+    return ovTile('shield', 'Rhythm screen', 'AF screen', v.tile, '', afSub, '');
   }
   function overviewTiles(r) {
     return nightTiles(r) + rhythmTile(r);
@@ -1882,6 +1913,7 @@ window.evBadge = evBadge;
     postureShares,
     qtcSev,
     prSev,
+    afView,
     qtcLimits,
     qtcShortNote,
     correctionCause,

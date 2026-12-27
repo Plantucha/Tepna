@@ -70,7 +70,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ecgdex-morph.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">The “second half” of single-lead ECG: median-beat template, QRS/QT/QTc/PR delineation, beat classification (PVC/PAC), ectopy burden, and an AF screen from RR irregularity.</div>
+              <div class="fdesc">The “second half” of single-lead ECG: median-beat template, QRS/QT/QTc/PR delineation, beat classification (PVC/PAC), ectopy burden, and the earlier AF rule on RR irregularity. <b>ecgdex-busit.js</b> gives the AF screen (Busit 0.3).</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ecgdex-profile.js</span><span class="ftag">DSP</span></div>
@@ -184,7 +184,7 @@
     <p class="sec-d">Honesty is architectural: a guess is never dressed as a measurement, a missing value stays <code>null</code> rather than fabricated, and confidence is kept separate from signal quality. The node-specific caveats:</p>
     <div class="notes">
         <div class="note lim"><h4>Single lead ≠ 12-lead<span class="tagi">limitation</span></h4><p>Morphology (QT, ST, axis) is <b>directional within-subject trend</b> only. A single chest lead cannot replace a diagnostic 12-lead ECG.</p></div>
-        <div class="note warn"><h4>P-wave is weak at 130 Hz<span class="tagi">caution</span></h4><p>The AF screen reads RR irregularity (ΔRR entropy + CV), not P-wave morphology. It is a screen, not an arrhythmia diagnosis.</p></div>
+        <div class="note warn"><h4>P-wave is weak at 130 Hz<span class="tagi">caution</span></h4><p>The AF screen (Busit 0.3) reads windows of 64 beats, not the P wave. It is a screen, not an arrhythmia diagnosis.</p></div>
         <div class="note info"><h4>Never subsample the waveform<span class="tagi">note</span></h4><p>ECGScope draws a multi-resolution min/max envelope pyramid — plain decimation would alias R-peaks away and corrupt the read.</p></div>
         <div class="note good"><h4>Authority is quality-gated<span class="tagi">by design</span></h4><p>ECG owns HRV magnitude — but a tripped SQI gate yields to a clean PPG/oximetry backup rather than reporting a confident wrong number.</p></div>
     </div>
