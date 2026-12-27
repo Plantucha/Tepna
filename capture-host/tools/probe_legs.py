@@ -100,6 +100,11 @@ def shared(box) -> list[tuple[str, bool]]:
     ]
 
 
+def selftest_verdict(p, *measured) -> dict:
+    """The verdict object that the probe under test builds from made-up results. No leg publishes it."""
+    return p.verdict_object(*measured)
+
+
 def find_time(p) -> list[tuple[str, bool]]:
     """The rules of `probe_find_time`."""
 
@@ -107,9 +112,9 @@ def find_time(p) -> list[tuple[str, bool]]:
         return {"sensor": "s", "radio": "hci0", "answers_s": answers, "no_answer": silent, "errors": ["E"] * errors}
 
     def status(*rows: dict) -> str:
-        return p.verdict_object(list(rows), 3, None)["status"]
+        return selftest_verdict(p, list(rows), 3, None)["status"]
 
-    silent = p.verdict_object([row([1.0, 1.0, 1.0]), row([], 3)], 3, None)
+    silent = selftest_verdict(p, [row([1.0, 1.0, 1.0]), row([], 3)], 3, None)
     return [
         ("each answer in the window passes", status(row([1.0, 2.0, p.FIND_WINDOW_S])) == "PASS"),
         ("the window is the 6 s of the FIND step", status(row([1.0, 2.0, 6.01])) == "FAIL"),
@@ -137,7 +142,7 @@ def two_radios(p) -> list[tuple[str, bool]]:
     good, broken = {"a": [ok], "b": [ok], "pair": [ok, ok]}, {"a": [ok], "b": [ok], "pair": [ok, bad]}
 
     def status(rounds: list[dict]) -> str:
-        return p.verdict_object(rounds, None)["status"]
+        return selftest_verdict(p, rounds, None)["status"]
 
     n = p.ROUNDS_WANTED
     full = ["--a", "x", "--a-radio", "hci0", "--b", "y", "--b-radio", "hci1", "--out", "o"]
