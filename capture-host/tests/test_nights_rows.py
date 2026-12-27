@@ -566,6 +566,40 @@ def test_the_reader_gives_each_stored_row_as_the_job_wrote_it(quiet, monkeypatch
     assert [r["night"] for r in R.listing(quiet, 2, NOON)["rows"]] == NIGHTS[-2:]
 
 
+def test_a_short_pause_closes_a_night_only_when_the_daemon_says_that_nothing_records(quiet):
+    now = NOON - 9000 + R.QUIET_S
+    for body, waits in (({"recording": False}, "due"), ({}, "open"), ({"recording": True}, "recording")):
+        _status(quiet, now, body)
+        assert _by_night(R.listing(quiet, 60, now))["2026-09-20"]["waits"] == waits, body
+
+
+def test_an_older_stored_row_stays_when_its_file_in_a_checked_folder_changes(quiet):
+    """09-22 has no folder of its own, so its files are in the folder of 09-23. On 09-25 the reader checks 09-23
+    to 09-25. It sees the changed file, and it leaves the row of 09-22 to the next tick of the job."""
+    later = NOON + 3 * 86400
+    R.fill(quiet, later)
+    want = R.load(quiet)["2026-09-22"]["row"]
+    day = _night(quiet, "2026-09-23")
+    for f in os.listdir(day):
+        os.utime(os.path.join(day, f), (NOON, NOON))
+    assert R.scan(quiet)["2026-09-22"]["key"] != R.load(quiet)["2026-09-22"]["key"]
+    said = R.listing(quiet, 60, later)
+    assert _by_night(said)["2026-09-22"] == want and said["due"] == 0
+
+
+def test_a_card_folder_out_of_scope_hides_no_other_one(root):
+    """The disk gives the folders in no fixed order, so each one is asked for alone."""
+    nights = ("2026-08-01", "2026-08-02", "2026-08-03")
+    for n in nights:
+        card = os.path.join(root, "captures", "cpap", "DATALOG", n.replace("-", ""))
+        os.makedirs(card)
+        with open(os.path.join(card, "no-stamp.edf"), "w") as fh:
+            fh.write("x")
+    whole = R.scan(root)
+    for n in nights:
+        assert R.scan(root, {n}) == {n: whole[n]}
+
+
 @pytest.mark.parametrize(
     "recording, waits", [(True, "recording"), (False, "open"), (None, "open")], ids=["recording", "quiet", "unknown"]
 )
