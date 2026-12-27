@@ -232,7 +232,7 @@ export function decideB1(parts) {
 /* ── the read: B1, then B2 ───────────────────────────────────────────────────────────────── */
 
 const tally = (o, k) => {
-  o[k] = (o[k] || 0) + 1;
+  o[k] = (o[k] || 0) + 1; // absence-ok: a tally starts at zero, never a measured value
 };
 
 /** One loaded record → a night, or `{ why }`. */
@@ -251,7 +251,7 @@ export function admit(rec) {
     spo2: rec.spo2,
     hr: rec.pulse,
     pulse: epochPulse(rec.pulse, nEpochs),
-    otherMarks: rec.otherMarks || 0,
+    otherMarks: rec.otherMarks || 0, // absence-ok: a read stage list always gives this count, and only a made-up record leaves it out
     afterLast: afterLastMark(rec.marks, nEpochs),
     noClock: rec.noClock ? 1 : 0
   };

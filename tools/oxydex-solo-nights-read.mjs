@@ -263,7 +263,7 @@ export function read({ tables, batched, model, full, rule = RULE, scoreAlone = n
       /* A system error message can hold a path, and a path holds a night. Its code does not. */
       const why = e.code || e.message;
       const key = e instanceof SyntaxError ? 'the table description is not valid JSON' : why;
-      faults[key] = (faults[key] || 0) + 1;
+      faults[key] = (faults[key] || 0) + 1; // absence-ok: a tally starts at zero, never a measured value
     }
   }
   if (Object.keys(faults).length)
@@ -295,7 +295,7 @@ export function read({ tables, batched, model, full, rule = RULE, scoreAlone = n
     const n = { alone, batched: stored };
     const s = shownEpochs(f);
     n.shown = s.shown;
-    if (s.nightReason) nightsNotShown[s.nightReason] = (nightsNotShown[s.nightReason] || 0) + 1;
+    if (s.nightReason) nightsNotShown[s.nightReason] = (nightsNotShown[s.nightReason] || 0) + 1; // absence-ok: a tally starts at zero, never a measured value
     epochs += T;
     for (let t = 0; t < T; t++) {
       if (n.alone[t] !== n.batched[t]) changed++;
