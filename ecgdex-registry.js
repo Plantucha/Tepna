@@ -629,8 +629,22 @@
     accelCapacity: { label: 'Accel cap', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Heart-rate acceleration capacity (PRSA, Bauer 2006) — sympathetic' },
     pip: { label: 'PIP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Percentage of inflection points — RR fragmentation (Costa 2017)' },
     rsaAmplitude: { label: 'RSA amplitude', unit: 'bpm', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Peak-to-trough HR swing across the respiratory cycle' },
-    crcPLV: { label: 'CRC PLV', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'RR↔respiration phase-locking value — coupling strength' },
-    couplingStrength: { label: 'Coupling strength', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'CSI-style cardiorespiratory sync index' },
+    crcPLV: {
+      label: 'CRC PLV',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'RR↔respiration phase-locking value in 60 s windows — a value near 0.2 can come from chance'
+    },
+    couplingStrength: {
+      label: 'Coupling strength',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'In-house mix of 65 % PLV and 35 % RSA swing — no published source'
+    },
     /* ADJUDICATED emerging → experimental, 2026-09-02 (DEEP-AUDIT-VI-FOLLOWUPS §1.5, the sibling of
        #1455's `rraccRate` re-tier). Measured against the CPAP device's own mask-on `RespRate.2s`
        channel on 23 co-recorded nights (24 paired, 1 excluded as a genuine refusal), bands frozen before

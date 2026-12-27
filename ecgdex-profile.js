@@ -484,15 +484,17 @@
        carries the measured quantity instead. */
     // Signal quality describes the DATA, not the HRV, so it stands in the hero's top-right corner
     // and not between the chips.
-    const qCls = r.analyzablePct >= 90 ? 'ok' : r.analyzablePct >= 75 ? 'warn' : 'bad';
-    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">${r.analyzablePct}% analyzable</div>`;
+    // ∅ an unmeasured share printed "null% analyzable" in `bad`: it has no grade and prints a dash
+    const anPct = typeof r.analyzablePct === 'number' && isFinite(r.analyzablePct) ? r.analyzablePct : null;
+    const qCls = anPct == null ? '' : anPct >= 90 ? 'ok' : anPct >= 75 ? 'warn' : 'bad';
+    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">${anPct == null ? '— ' : anPct + '% '}analyzable</div>`;
 
     wrap.classList.add('show');
     wrap.innerHTML =
       `<div class="readiness-hero" style="--readiness-color:${css}">` +
       qualBadge +
       `<div class="readiness-hero-label">${typeof evBadge === 'function' ? evBadge('rMSSD') : ''}rMSSD</div>` +
-      `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h overnight' : r.durMin + ' min'}</div>` +
+      `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h overnight' : r.durMin == null ? 'length unmeasured' : r.durMin + ' min'}</div>` +
       `<div class="readiness-score" style="color:${css}">${shown}</div>` +
       `<div class="readiness-tier">${hero.tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
@@ -545,6 +547,7 @@
     const sev = word ? 'proj-' + word : '';
     const vc = word ? 'proj-val-' + word : '';
     const eb = (l) => (typeof evBadge === 'function' ? evBadge(l) : '');
+    const qtcLim = global.ECGUI.qtcLimits(r.profile);
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
     const st = (lbl, val, unit, cls) =>
@@ -561,7 +564,7 @@
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', r.hrvLowConfidence ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
-      st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, 450, 470).replace('ok', 'good')) +
+      st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, qtcLim.warn, qtcLim.bad).replace('ok', 'good')) +
       `</div>` +
       `<div class="proj-subline">Standard HRV measures (Task Force 1996). QTc is experimental: its QT has not been checked against expert marks.</div>` +
       `</div>`;

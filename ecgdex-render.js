@@ -1560,6 +1560,23 @@ window.evBadge = evBadge;
     if (badOver != null && v > badOver) return 'bad';
     return v > warnOver || v <= QTC_SHORT_MS ? 'warn' : 'ok';
   }
+  /* ONE PAIR OF QTc LIMITS PER SEX, FOR BOTH FORMULAS. The page printed 450 for men and 460 for women
+     and graded every person at 450 and 470. The Fridericia value warned only above 460 and was never
+     `bad`. These are the pairs that GlucoDex reads (`glucodex-app.js`, qtcBorderline and qtcLong). A
+     sex that nobody entered takes the lower pair, and the text says so. */
+  const QTC_LIMITS = { M: { warn: 450, bad: 470 }, F: { warn: 460, bad: 480 } };
+  function qtcLimits(profile) {
+    const sex = profile && profile.sex === 'F' ? 'F' : 'M';
+    const from = profile && profile._origins ? profile._origins.sex : null;
+    const entered = from === 'you' || from === 'detected';
+    const l = QTC_LIMITS[sex];
+    return {
+      warn: l.warn,
+      bad: l.bad,
+      range: '>' + QTC_SHORT_MS + ', ≤' + l.warn,
+      note: ' · ' + (entered ? 'limits for ' + (sex === 'F' ? 'women' : 'men') : 'sex not entered, so the limits for men') + ': long above ' + l.warn + ' ms, red above ' + l.bad + ' ms'
+    };
+  }
   function qtcShortNote(v, bazett) {
     if (typeof v !== 'number' || !isFinite(v) || v > QTC_SHORT_MS) return '';
     return ' · short: at or below ' + QTC_SHORT_MS + ' ms (ESC 2022), not a diagnosis' + (bazett ? '; Bazett reads low at a slow heart rate, so compare Fridericia' : '');
@@ -1776,6 +1793,7 @@ window.evBadge = evBadge;
     postureHeadline,
     postureShares,
     qtcSev,
+    qtcLimits,
     qtcShortNote,
     correctionCause,
     beatMarkLabel,

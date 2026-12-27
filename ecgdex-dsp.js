@@ -3306,9 +3306,11 @@
   //      respiratory cycle (Border et al. 2025, arXiv:2507.00597 — RSA minimises
   //      cardiac power; efficient hearts raise HR ~1.5× on inspiration).
   //    · crcPLV              — phase-locking value between the RR oscillation and
-  //      the EDR respiration (model-free CRC strength, arXiv:2508.00773). [0..1]
-  //    · couplingStrength    — CSI-style single-number cardiorespiratory-sync
-  //      index (arXiv:2605.18802), a PLV/RSA composite. [0..1]
+  //      the EDR respiration, 1:1, in 60 s windows. [0..1] NOT the formula of
+  //      arXiv:2508.00773, which takes n:m phases at each heartbeat in windows of
+  //      50 beats and gives no limit. Two series with no link give about 0.2 here.
+  //    · couplingStrength    — an in-house 65/35 mix of PLV and RSA swing. [0..1]
+  //      No source validates it.
   //  EDR = R-peak amplitude modulation (the chest sensor's electrical axis swings
   //  with lung volume). No airflow, no PPG, no extra hardware — just the ECG.
   // ════════════════════════════════════════════════════════════════════════
@@ -3616,7 +3618,7 @@
     for (let b = 0; b < NB; b++) {
       phaseCurve.push(binN[b] >= 2 ? +(binSum[b] / binN[b]).toFixed(1) : null);
     }
-    // 5) per-epoch PLV (windowed) — drops during CVHR/apnea clusters → CVHR confidence channel
+    // 5) per-epoch PLV (windowed) — a series to look at; a fall confirms no surge
     const epochCRC = [];
     if (epochs && epochs.length) {
       for (const e of epochs) {
@@ -8707,11 +8709,11 @@
             method: 'EDR (R-peak amplitude modulation) ⟷ RR coupling — ECG-only, no airflow/PPG',
             refs: {
               rsaEfficiency: 'Border et al. 2025 arXiv:2507.00597 (RSA minimises cardiac power; ~1.5× insp HR optimum)',
-              crcPLV: 'arXiv:2508.00773 (model-free CRC via phase-locking value)',
-              couplingStrength: 'arXiv:2605.18802 (CSI cardiorespiratory-coupling index)'
+              crcPLV: 'in-house: 1:1 phase in 60 s windows. arXiv:2508.00773 is related and differs: n:m phases at each heartbeat, windows of 50 beats, no limit given',
+              couplingStrength: 'in-house: 0.65 × PLV + 0.35 × RSA swing (normalised); no published source'
             },
             interpretation:
-              'rsaEfficiencyRatio = insp:exp HR ratio (higher = stronger RSA). crcPLV & couplingStrength ∈ [0,1]; both drop during CVHR/apnea clusters (plvDuringSurges < plvBaseline) → a CVHR confidence channel. All derived from existing pipeline outputs — zero new sensors.'
+              'rsaEfficiencyRatio = insp:exp HR ratio (higher = stronger RSA). crcPLV & couplingStrength ∈ [0,1], with no target: a crcPLV near 0.2 can come from chance. plvDuringSurges against plvBaseline does not confirm or rule out a surge. All derived from existing pipeline outputs — zero new sensors.'
           }
         : null,
       morphology: r.morph
@@ -9227,7 +9229,8 @@
     var nsCol = null,
       ecgCol = null,
       msCol = null, // the column the header names `[ms]`; null when it names none
-      sawFirstRow = false;
+      sawFirstRow = false,
+      uvPerUnit = 1;
     var openBack = null; // the step back whose next row has not come yet
     /* ∅ THE DROP COUNTER AND THE STEP IT MUST NOT BE SPENT AS. A data row the sample column refuses
        is skipped, and before this counter a file that lost rows published the same shape as a file
@@ -9276,16 +9279,24 @@
            a ~2.8e6 value clamped to the +32767 rail, a full-scale sample the device never emitted.
            A named column cannot slide, and a row too short to hold it is a drop with a reason.
            Returned rather than only remembered, because the caller owns the cell read. */
+        /* THE UNIT TRAVELS WITH THE COLUMN. A header with `[mV]` or `[V]` was read as µV, so a beat of
+           1 mV became 1 µV and no message said so. */
         for (var ec = 0; ec < cols.length; ec++) {
           var eh = String(cols[ec] == null ? '' : cols[ec])
             .trim()
             .toLowerCase();
-          if (/\becg\b/.test(eh) || /\[(u|\u00b5|\u03bc)v\]/.test(eh)) {
+          var eu = /[[(]\s*(n|u|\u00b5|\u03bc|m|)v\s*[\])]/.exec(eh);
+          if (/\becg\b/.test(eh) || eu) {
             ecgCol = ec;
+            if (eu) uvPerUnit = { n: 1e-3, m: 1e3, '': 1e6 }[eu[1]] || 1;
             break;
           }
         }
         return ecgCol;
+      },
+      // The sample in µV. A header that names no unit keeps µV, the unit of both known writers.
+      toUv: function (v) {
+        return v * uvPerUnit;
       },
       /* Called for a DATA row the caller could not read a sample from. `kind` is `'short'` when the
          row cannot hold the named sample column at all and `'sample'` when the cell is there and
@@ -10885,7 +10896,7 @@
         } else scan.dropped(tooShort ? 'short' : 'sample');
         continue;
       }
-      push(Math.max(-32768, Math.min(32767, Math.round(v))));
+      push(Math.max(-32768, Math.min(32767, Math.round(scan.toUv(v)))));
       scan.row(p, n);
     }
     var t = ecgTimingResolve(scan.done());

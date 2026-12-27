@@ -3990,7 +3990,7 @@
         FR.prototype.readAsText = function () {
           this.onerror();
         };
-        var f = new Function('FileReader', 'showErr', 'DSP', _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
+        var f = new Function('FileReader', 'showErr', 'DSP', 'var _clearGen = 0;\n' + _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
           FR,
           function (m) {
             errs.push(m);
@@ -78039,6 +78039,19 @@
       );
       T.ok('the doubted record has no colour and names no age reference', /--readiness-color:var\(--text3\)/.test(bad) && !/Age reference/.test(bad), bad.slice(0, 900));
       T.ok('…it names the cause, and the number stays', /Low confidence · 61\.22%/.test(bad) && />72 ms</.test(bad), bad.slice(0, 500));
+      var badge = function (over) {
+        return (/readiness-quality-badge ?(\w*)"[^>]*>([^<]*)</.exec(hero(Object.assign({ durMin: 5 }, over))) || []).slice(1);
+      };
+      T.eq('ANALYZABLE · an unmeasured share prints a dash with no grade (was "null% analyzable" in `bad`)', badge({ analyzablePct: null }), ['', '— analyzable']);
+      T.eq(
+        'CONTROL · a measured share keeps its number and grade',
+        [badge({ analyzablePct: 97 }), badge({ analyzablePct: 0 })],
+        [
+          ['ok', '97% analyzable'],
+          ['bad', '0% analyzable']
+        ]
+      );
+      T.ok('ANALYZABLE · an unmeasured length says so', /length unmeasured/.test(hero({ durMin: null })) && !/null min/.test(hero({ durMin: null })), hero({ durMin: null }).slice(0, 600));
       T.ok('…and no subscore keeps a grade', /rs-val/.test(bad) && !/rs-val (ok|warn|bad)/.test(bad), bad.slice(0, 900));
 
       /* a subscore that FAILED keeps its chip, with a dash and the reason; one that does not exist has none */
@@ -78680,8 +78693,8 @@
       cap.renderCRC(rBoth);
       T.ok(
         'CONTROL · both windows measured ⇒ the sentence is printed',
-        /Coupling falls/.test(String(el('crcBody').innerHTML)),
-        (String(el('crcBody').innerHTML).match(/Coupling falls[^<]*/) || ['(none)'])[0]
+        /PLV is 0\.4 during CVHR surges and 0\.9 outside them/.test(String(el('crcBody').innerHTML)),
+        (String(el('crcBody').innerHTML).match(/PLV is [^<]*/) || ['(none)'])[0]
       );
 
       /* L1727 — the Ganglior summary counts impulses by name. Inverted, a one-surge night reads
@@ -78762,12 +78775,12 @@
           return (rowOf(Object.assign({}, graded, over), l) || [])[4];
         });
       };
-      T.eq('CONTROL · a clean night grades the trend, the surges and the coupling', overnight({}), ['bad', 'bad', 'bad', 'bad', 'ok']);
+      T.eq('CONTROL · a clean night grades the trend and the surges, and never the coupling', overnight({}), ['bad', 'bad', 'bad', 'bad', 'neutral']);
       T.eq('LARK-ECG2-3 · low confidence: the five rows have no grade', overnight(noise), ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']);
       T.eq(
         'LARK-ECG2-3 · …and the CR Coupling tile has none',
         [tone(tiles(Object.assign({}, graded)), 'CR Coupling'), tone(tiles(Object.assign({}, graded, noise)), 'CR Coupling')],
-        ['ok', 'neutral']
+        ['neutral', 'neutral']
       );
       var crcColour = function (over) {
         cap.renderCRC(Object.assign({}, graded, over));
@@ -78775,6 +78788,42 @@
       };
       T.ok('CONTROL · the coupling card of a clean night is green', /#0f0/.test(crcColour({})), crcColour({}));
       T.ok('LARK-ECG2-3 · …and of a doubted night is not', !/#0f0/.test(crcColour(noise)) && /#6F8096/.test(crcColour(noise)), crcColour(noise));
+      /* AN2 · with every beat covered and half of them bad, the tile said "night usable" (Tern #29221). */
+      var anSub = function (over) {
+        return (/kpi-sub">([^<]*)</.exec(tileOf(tiles(Object.assign(baseR(), { coveragePct: 100, analyzablePct: 50 }, over)), '% Analyzable')) || [])[1];
+      };
+      T.eq(
+        'ANALYZABLE · the tile reads the share of clean beats too',
+        [anSub({ cleanBeatPct: 50 }), anSub({ cleanBeatPct: 89.9 }), anSub({ cleanBeatPct: null }), anSub({ cleanBeatPct: 90 })],
+        ['covered · 50% of beats clean', 'covered · 89.9% of beats clean', 'covered · beat quality unmeasured', 'night usable']
+      );
+
+      /* #29537 · two series with no link give a PLV near 0.2, and the page called that `bad`. No value
+         has a grade now. The sweep takes both sides of the two retired limits, 0.3 and 0.5. */
+      var atPlv = function (v) {
+        return Object.assign({}, rBoth.crc, { crcPLV: v, couplingStrength: v });
+      };
+      [0.17, 0.4, 0.97].forEach(function (v) {
+        var rv = Object.assign(baseR(), { crc: atPlv(v) });
+        var kv = tiles(rv);
+        var kvAt = kv.slice(0, kv.indexOf('CR Coupling<'));
+        T.ok('COUPLING · the tile has no grade at ' + v, /^<div class="kpi neutral"/.test(kvAt.slice(kvAt.lastIndexOf('<div class="kpi '))), kvAt.slice(-160));
+        ['CRC PLV', 'Coupling strength'].forEach(function (l) {
+          var row = rowOf({ crc: rv.crc }, l) || [];
+          T.eq('COUPLING · the row ' + l + ' has its value, no target and no grade at ' + v, [row[1], row[3], row[4]], [v, '—', 'neutral']);
+          T.ok('COUPLING · …and says that 0.2 can come from chance', /near 0\.2 can come from chance/.test(String(row[5])), String(row[5]));
+        });
+        cap.renderCRC(rv);
+        var cv = String(el('crcBody').innerHTML);
+        T.ok(
+          'COUPLING · the pill is dim at ' + v,
+          /border-color:#6F8096;color:#6F8096">(?:<span class="ev[^>]*>[^<]*<\/span>)?<b>CRC PLV/.test(cv),
+          (cv.match(/border-color:[^"]+">(?:<span[^>]*>[^<]*<\/span>)?<b>CRC PLV/) || ['(none)'])[0]
+        );
+        T.ok('COUPLING · the card says that 0.2 can come from chance', /near 0\.2 can come from chance/.test(cv));
+        T.ok('COUPLING · the card draws no conclusion on the surges and names no withdrawn source', !/raises confidence|explains them less|2605\.18802/.test(cv));
+      });
+      T.eq('COUPLING · the surge row has no target', (rowOf({ crc: rBoth.crc }, 'PLV surge vs base') || []).slice(3, 5), ['—', 'neutral']);
       var trendColour = function (over) {
         cap.renderSleep(Object.assign({}, graded, over, { longRec: false }));
         return (String(el('stabilityBody').innerHTML).match(/border-color:(#\w+)/) || [])[1];
@@ -90858,6 +90907,32 @@
         standalone = null;
       }
       T.ok('the scan text evaluates and runs on its own (this is what the Worker does)', typeof standalone === 'function' && !!standalone(), standalone ? 'ok' : 'threw');
+
+      /* THE UNIT OF THE HEADER (Tern #29186). `[mV]` was read as µV, so a beat of 1.2 mV became 1 µV. */
+      if (typeof D.parseECG === 'function') {
+        var inUnit = function (name, per) {
+          var rows = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];' + name];
+          for (var q = 0; q < 40; q++) {
+            var p2 = function (x) {
+              return (x < 10 ? '0' : '') + x;
+            };
+            rows.push('2026-01-01T22:00:' + p2(q >> 3) + '.' + (q % 8) * 125 + ';' + q * 125000000 + ';' + q * 125 + ';' + (q % 10 === 5 ? 1200 : -80) / per);
+          }
+          return Array.from(D.parseECG(rows.join('\n')).int16).slice(4, 7);
+        };
+        [
+          ['ecg [uV]', 1],
+          ['ecg', 1],
+          ['ecg [mV]', 1e3],
+          ['ecg (mV)', 1e3],
+          ['ecg [V]', 1e6],
+          ['ecg [nV]', 1e-3],
+          ['voltage [mV]', 1e3]
+        ].forEach(function (u) {
+          T.eq('ECG-UNIT · a file with the header ' + u[0] + ' gives its samples in µV', inUnit(u[0], u[1]), [-80, 1200, -80]);
+        });
+        T.eq('ECG-UNIT · both row bodies take the sample through the same conversion', [(app || '').split('scan.toUv(v)').length - 1, (D.parseECGLines + '').split('scan.toUv(v)').length - 1], [1, 1]);
+      }
 
       // ── the OUTCOME: the app lane's own tokenizer + the shared resolve ≡ headless parseECG ──
       var eq = env.equiv && env.equiv.ecgdex_rich;
@@ -105810,7 +105885,7 @@
       );
       if (!parts.every(Boolean)) return;
       // a reset is its queue lines: the rest of resetAll clears cards that this realm does not have
-      var clear = (parts[9].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];/) || [null])[0];
+      var clear = (parts[9].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];\n {4}_clearGen\+\+;/) || [null])[0];
       T.ok('the queue lines of resetAll are extractable', !!clear, 'an anchor moved — re-read resetAll');
       if (!clear) return;
       var body = parts
@@ -105985,7 +106060,7 @@
         w.api = new Function(
           keys.join(','),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0,\n' +
-            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _runsFiles = [], _seamsFiles = [], _replaceMode = false;\n' +
+            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false;\n' +
             body +
             '\nfunction reset() {' +
             clear +
@@ -106034,6 +106109,114 @@
       c.read(N(1), 'one');
       c.read(N(2), 'two');
       T.eq('control · two good files of one drop both load, in order, with no error', [c.shown, c.err, c.api.left()], [['one', 'two'], null, 0]);
+
+      /* CLEAR DURING A LOAD (Tern #29177). Clear ended the worker and the queue, but not a header read, a
+         drop that waited for it, or an analysis with no queue entry. Each one put its recording back
+         on the cleared page. */
+      var settleHead,
+        held = page();
+      held.drop({
+        name: N(1),
+        size: 10,
+        sniff: new P(function (res) {
+          settleHead = res;
+        })
+      });
+      held.drop(N(2));
+      held.api.reset();
+      settleHead('ecg');
+      held.read(N(1), 'old');
+      held.read(N(2), 'waiting');
+      T.eq('CLEAR · a header read that ends after Clear, and the drop behind it, load nothing', [held.shown, held.api.left()], [[], 0]);
+      held.drop(N(3));
+      held.read(N(3), 'next');
+      T.eq('CONTROL · a drop after Clear loads as usual', [held.shown, held.api.left()], [['next'], 0]);
+      var bare = page();
+      bare.api.run({ text: 'synthetic' });
+      bare.api.reset();
+      bare.turn();
+      T.eq('CLEAR · an analysis with no queue entry shows nothing after Clear', bare.shown, []);
+      bare.api.run({ text: 'synthetic' });
+      bare.turn();
+      T.eq('CONTROL · …and shows its result with no Clear', bare.shown, ['synthetic']);
+
+      /* The three companion readers, each lifted and run on a read that Clear overtakes. */
+      ['RR', 'HR', 'ACC'].forEach(function (kind) {
+        var src = lift('loadDevice' + kind);
+        T.ok('CLEAR · loadDevice' + kind + ' is extractable', !!src);
+        if (!src) return;
+        var run = function (clearFirst, fail) {
+          var fr = null,
+            said = [];
+          var FRc = function () {
+            fr = this;
+          };
+          FRc.prototype.readAsText = function () {};
+          var rows = [1, 2, 3];
+          var api = new Function(
+            'FileReader,DSP,showErr,setLoad,_dropNote',
+            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null;\n' +
+              src
+                .replace('async (e)', 'function* (e)')
+                .replace('fr.onload = function* (e) =>', 'fr.onload = function* (e)')
+                .replace(/\bawait /g, 'yield ') +
+              '\nreturn { load: loadDevice' +
+              kind +
+              ', clear: function () { _clearGen++; }, held: function () { return DEVICE_' +
+              kind +
+              '; } };'
+          )(
+            FRc,
+            {
+              parseDeviceRR: function () {
+                return rows;
+              },
+              parseDeviceHR: function () {
+                return rows;
+              },
+              parseDeviceACC: function () {
+                return { acc: rows, accFs: 50, accFsSource: 'measured' };
+              },
+              fsReadable: function (v) {
+                return String(v);
+              }
+            },
+            function (m) {
+              said.push(m);
+            },
+            function (_k, m) {
+              said.push(m);
+            },
+            function () {
+              return '';
+            }
+          );
+          api.load({ name: 'x.txt' });
+          if (clearFirst) api.clear();
+          if (fail) fr.onerror();
+          else {
+            var g = fr.onload({ target: { result: '' } });
+            if (g && g.next) while (!g.next(null).done);
+          }
+          return [api.held() !== null, said.length > 0];
+        };
+        T.eq(
+          'CLEAR · the ' + kind + ' file of a cleared page is not kept and says nothing',
+          [run(true, false), run(true, true)],
+          [
+            [false, false],
+            [false, false]
+          ]
+        );
+        T.eq(
+          'CONTROL · with no Clear the ' + kind + ' file loads, and a failed read says so',
+          [run(false, false), run(false, true)],
+          [
+            [true, true],
+            [false, true]
+          ]
+        );
+      });
 
       /* a slow header read: the older drop still joins first, so the newer recording is the last one shown */
       [
@@ -130127,6 +130310,27 @@
       T.eq('the limit is inclusive and one ms over it is ok', [grade(300), grade(360), grade(361)].join(), 'warn,warn,ok');
       T.eq('the upper limits hold', [grade(450), grade(451), grade(470), grade(471)].join(), 'ok,warn,warn,bad');
       T.eq('with no second limit the grade stops at warn', U.qtcSev(600, 460), 'warn');
+      /* One pair of limits per sex, for both formulas. A man at 455 and a woman at 465 are long; a woman
+         at 455 is not. A sex that nobody entered takes the lower pair and says so. */
+      var limOf = function (sex, from) {
+        return U.qtcLimits({ sex: sex, _origins: { sex: from } });
+      };
+      var gradeAt = function (l) {
+        return [450, 451, 460, 461, 470, 471, 480, 481].map(function (v) {
+          return U.qtcSev(v, l.warn, l.bad);
+        });
+      };
+      T.eq('QTC-SEX · a man: long above 450, red above 470', gradeAt(limOf('M', 'you')), ['ok', 'warn', 'warn', 'warn', 'warn', 'bad', 'bad', 'bad']);
+      T.eq('QTC-SEX · a woman: long above 460, red above 480', gradeAt(limOf('F', 'you')), ['ok', 'ok', 'ok', 'warn', 'warn', 'warn', 'warn', 'bad']);
+      T.eq('QTC-SEX · the range that the page prints is the range that grades', [limOf('M', 'you').range, limOf('F', 'detected').range], ['>360, ≤450', '>360, ≤460']);
+      T.ok('QTC-SEX · an entered sex is named', /limits for women/.test(limOf('F', 'detected').note) && !/not entered/.test(limOf('M', 'you').note), limOf('F', 'detected').note);
+      T.ok(
+        'QTC-SEX · a sex that nobody entered, and no profile at all, say so',
+        [U.qtcLimits(null), U.qtcLimits({ sex: 'M', _origins: null }), limOf('M', 'pop')].every(function (l) {
+          return l.warn === 450 && /sex not entered/.test(l.note);
+        }),
+        U.qtcLimits(null).note
+      );
       T.eq('an absent value has no grade', [grade(null), grade(undefined), grade(NaN)].join(), 'neutral,neutral,neutral');
       T.eq('…and no note', U.qtcShortNote(null) + U.qtcShortNote(NaN) + U.qtcShortNote(361), '');
       T.ok('the note is no diagnosis, and only the Bazett one names the slow-rate bias', /not a diagnosis$/.test(U.qtcShortNote(360)) && /slow heart rate/.test(U.qtcShortNote(360, true)));
@@ -156300,7 +156504,7 @@
       var asrc = (env.sources || {})['ecgdex-app.js'] || '';
       T.ok('pv() refuses a null or non-finite value with an em dash', /const pv = \(v, u\) => \(v == null \|\| !isFinite\(v\) \? '—'/.test(asrc));
       T.ok('the analyzable KPI value goes through pv', /v: pv\(r\.analyzablePct, '%'\)/.test(asrc));
-      T.ok('the KPI sub-line prints the node cause when coverage is absent', /r\.coveragePct == null \? r\.coveragePctReason/.test(asrc));
+      T.ok('the KPI sub-line prints the node cause when coverage is absent', /r\.coveragePct == null\s*\? r\.coveragePctReason/.test(asrc));
       T.ok('the correction rate grades through scLo, so a refusal is neutral', /scLo\(r\.correctionRate, 3, 8\)/.test(asrc));
     });
 
