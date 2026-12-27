@@ -218089,6 +218089,17 @@
       ['Glucose Rate of Change (mg/dL/min)', 'Glucose Trend', 'Ketone (mmol/L)'].forEach(function (h) {
         T.eq('the column ' + h + ' is not the glucose column', meanOf(file(['Time,' + h + ',Glucose (mg/dL)'], ins)), 121);
       });
+      ['Glucose & Trend (mg/dL)', 'Trend and Glucose (mg/dL)', 'Glucose + Trend (mg/dL)'].forEach(function (h) {
+        T.eq(
+          'the column ' + h + ' is the glucose column',
+          meanOf(
+            file(['Time,' + h], function (i) {
+              return [at(i), val(i)];
+            })
+          ),
+          121
+        );
+      });
       T.eq(
         'a column that holds the glucose and the trend is the glucose column',
         meanOf(
@@ -218135,6 +218146,21 @@
       );
       T.eq('a note removes no sensor reading', noted.tMs.length, N);
       T.eq('and the parser counts no calibration row', noted.rowsDropped.calibration, undefined);
+      var eventNotes = G.parseCSV(
+        file(['Timestamp,Event Notes,Glucose Value (mg/dL)'], function (i) {
+          return [at(i), i % 10 ? '' : 'finger stick', val(i)];
+        })
+      );
+      T.eq('a column of notes on an event removes no sensor reading', [eventNotes.tMs.length, eventNotes.rowsDropped.calibration], [N, undefined]);
+      /* either word in the header makes it a column of row types: one name holds only "event", one only "type" */
+      ['Event', 'Record Type'].forEach(function (h) {
+        var typed = G.parseCSV(
+          file(['Timestamp,' + h + ',Glucose Value (mg/dL)'], function (i) {
+            return i % 12 ? [at(i), 'EGV', val(i)] : [at(i), 'Calibration', 250];
+          })
+        );
+        T.eq('the column ' + h + ' marks a calibration row', [typed.rowsDropped.calibration, G.analyze(typed).max], [48, 131]);
+      });
       var sticks = null;
       try {
         G.parseCSV(
