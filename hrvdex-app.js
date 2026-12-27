@@ -132,10 +132,30 @@ function genSyntheticPatient() {
   // Generating a fresh synthetic patient REPLACES the table (a new subject, not more data).
   parseCSV(document.getElementById('pasteArea').value, { replace: true });
 }
+/* The demo link of the start page. The generator REPLACES the table and the saved history, so the link
+   of a person with saved measurements opens nothing. The demo itself is not saved. */
+function openDemo() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(HRV_STORE_KEY);
+  } catch {}
+  if (saved) {
+    setStatus('The demo did not open: it would replace the measurements saved in this browser.');
+    return false;
+  }
+  genSyntheticPatient();
+  try {
+    localStorage.removeItem(HRV_STORE_KEY);
+  } catch {}
+  setStatus('Demo with made-up data. It is no recording of a person, and this browser does not save it.');
+  return true;
+}
 // Wire the generate button (markup sits above this script, so it already exists).
 (function () {
   const b = document.getElementById('genBtn');
   if (b) b.addEventListener('click', genSyntheticPatient);
+  // The demo link of the start page: made-up data only.
+  if (b && location.hash === '#demo') window.addEventListener('load', () => setTimeout(openDemo, 200));
 })();
 
 // Imports are additive and accept BOTH a Welltory-style CSV and an ECGDex / Ganglior
