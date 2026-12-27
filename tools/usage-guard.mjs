@@ -65,7 +65,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { isCliEntry } from './argv-guard.mjs';
 import { producedByOf } from './corpus-scope-core.mjs';
 
@@ -988,6 +988,16 @@ export function selftest() {
   );
   ok('list_cost reads as cents, and a session without one is counted, never priced at $0', mr?.listCostUsd === 0.83 && mr.costWithout === 1, JSON.stringify(mr));
   ok('a session whose last record precedes the window is out of it', maRows(ma, Date.parse('2026-10-11T03:00:00Z')).length === 0);
+  {
+    /* THE EXIT CODE, THROUGH THE REAL CLI, with a home that holds no session. */
+    const home = mkdtempSync(join(tmpdir(), 'usage-guard-empty-'));
+    try {
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--json', '--project', home], { encoding: 'utf8', timeout: 60000, env: { ...process.env, HOME: home } });
+      ok('no session could not look, and exits 2', r.status === 2 && /could not look: /.test(r.stderr), `exit ${r.status} ${String(r.stderr).slice(0, 200)}`);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }
   return { pass, fail, ok: fail.length === 0, line: fail.length ? `✗ ${fail.length} failed, ${pass} passed` : `✓ all ${pass} selftests passed` };
 }
 
@@ -1040,7 +1050,9 @@ async function main() {
   } else {
     process.stdout.write(`${renderTable(verdict, usage)}\n\n${JSON.stringify(verdict)}\n`);
   }
-  process.exit(verdict.status === 'FAIL' ? 1 : 0);
+  /* No session was read, so this run examined nothing. A caller that reads the code alone sees no pass. */
+  if (verdict.status === 'NOT_RUN') process.stderr.write(`usage-guard: could not look: ${verdict.reason}\n`);
+  process.exit(verdict.status === 'FAIL' ? 1 : verdict.status === 'NOT_RUN' ? 2 : 0);
 }
 if (IS_MAIN)
   main().catch((e) => {

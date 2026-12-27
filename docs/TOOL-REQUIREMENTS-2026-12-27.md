@@ -122,6 +122,30 @@ At `ed9d0f8d1b`, `tools/seam-sidecar-yield.mjs`, `tools/tch-four-corner-census.m
 
 The change that adds this page repairs the three calls. Each of the three has a new leg that starts the tool with an unknown flag. The guard now also refuses a call that gives no list of arguments. The table shows these three after the repair, and each other tool at `ed9d0f8d1b`.
 
+## Repairs after the census
+
+The table above keeps the state at the census. A later change repaired eight of the 14 faults. Each of these tools now exits 2 and says "could not look", and each has a leg for that:
+
+- `tools/ble-jitter-probe.py`
+- `tools/breathing-source-score.mjs`
+- `tools/combinator.mjs`
+- `tools/mask-foot-paired-bar.mjs`
+- `tools/mask-h10-offset-bar.mjs`
+- `tools/survivor-witness.mjs`
+- `tools/trio-cache-audit.mjs`
+- `tools/usage-guard.mjs`
+
+The other six still exit 0 with nothing examined. A stamped plan or its result names the hash of each one, so an edit breaks that record:
+
+- `tools/af-screen-rhythm-study.mjs`
+- `tools/breathing-rate-round2.mjs`
+- `tools/breathing-rate-study.mjs`
+- `tools/ecg-physionet-differential.mjs`
+- `tools/eeg-night-summary-study.mjs`
+- `tools/oxydex-event-study.mjs`
+
+Do not read exit code 0 of these six as a pass. Read the status that the tool prints.
+
 ## Limits
 
 - A `2` shows the exit code for an absent argument only. It does not show the exit code for an empty folder.

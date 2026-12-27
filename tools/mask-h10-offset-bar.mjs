@@ -39,7 +39,7 @@
  * file. The caller names the tree, so the tool takes no guard.
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
@@ -723,6 +723,16 @@ export function selftest() {
     const vFail = buildVerdict({ rows: [{ winner: 'raw', unreadCandidates: ['a: x', 'b: y'] }], walked: 1, unreachable: 0, tree: 'uploads/', commit: null });
     t.push(ok('2691 · a FAIL keeps its status and names the failed candidates', vFail.status === 'FAIL' && /; 2 candidate export\(s\) did not stat, read or parse$/.test(vFail.reason), vFail.reason));
   }
+  {
+    /* THE EXIT CODE, THROUGH THE REAL CLI: a folder with no paired night exits 2 and says so. */
+    const dir = mkdtempSync(join(tmpdir(), 'mask-empty-'));
+    try {
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--tree', dir], { encoding: 'utf8', timeout: 60000 });
+      t.push(ok('an empty folder could not look, and exits 2', r.status === 2 && /could not look: /.test(r.stderr)));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
   const fails = t.filter((x) => !x.pass).map((x) => x.what);
   console.log(fails.length ? `SELFTEST FAIL (${fails.length}/${t.length})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${t.length}/${t.length})`);
   return fails.length === 0;
@@ -798,6 +808,11 @@ async function main() {
   if (out) {
     writeFileSync(out, `${JSON.stringify(v, null, 1)}\n`);
     console.log(`▸ wrote ${out}`);
+  }
+  /* No paired night means that this run examined nothing. A caller that reads the code alone sees no pass. */
+  if (v.status === 'NOT_RUN') {
+    console.error(`${TOOL}: could not look: ${v.reason}`);
+    process.exitCode = 2;
   }
 }
 
