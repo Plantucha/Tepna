@@ -294,19 +294,40 @@ function withOwnRuns(use) {
   };
   try {
     const nights = Array.from({ length: CONTROL_N }, (_, i) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10));
-    const trio = join(root, 'trio');
-    for (const [i, n] of nights.entries()) {
-      mkdirSync(join(trio, n), { recursive: true });
-      put(join('trio', n, `ECGDex_${n}.node-export.json`), JSON.stringify({ apnea: { cvhrIndex: i % 7, surgeEscalationPct: 5 } }));
-    }
+    /* SIX FIELDS, SIX DIFFERENT ANSWERS. The score of night i is i/10, a straight line, and a parabola about
+       the middle night has no correlation with it. So `mix(r)` correlates with the score at exactly r. */
+    const unit = (a) => {
+      const m = mean(a);
+      const len = Math.sqrt(a.reduce((t, v) => t + (v - m) ** 2, 0));
+      return a.map((v) => (v - m) / len);
+    };
+    const line = unit(nights.map((_, i) => i));
+    const bow = unit(nights.map((_, i) => (i - (CONTROL_N - 1) / 2) ** 2));
+    const mix = (r) => line.map((v, i) => 50 + 10 * (r * v + Math.sqrt(1 - r * r) * bow[i]));
+    const [hfc, lfc, vlfc, index, surge] = [-0.408, -0.045, 0.356, -0.151, 0.25].map(mix);
+    const foldFor = (i) => ({ apnea: { cpc: { hfcPct: hfc[i], lfcPct: lfc[i], vlfcPct: vlfc[i] }, cvhrIndex: index[i], cvhrEvents: i ** 4, surgeEscalationPct: surge[i] } });
+    const last = nights.length - 1;
+    const rootOf = (name, textFor) => {
+      for (const [i, n] of nights.entries()) {
+        mkdirSync(join(root, name, n), { recursive: true });
+        put(join(name, n, `ECGDex_${n}.node-export.json`), textFor(i));
+      }
+      return join(root, name);
+    };
+    const trio = rootOf('trio', (i) => JSON.stringify(foldFor(i)));
     const scores = nights.map((n, i) => ({ _day: n.replace(/-/g, ''), metrics: { residualAHI: i / 10 } }));
     const flat = scores.map((x) => ({ ...x, metrics: { residualAHI: 1 } }));
     use(
       (...args) => {
-        const got = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', trio, ...args], { encoding: 'utf8', timeout: 60000 });
+        /* `--dir` is read at its first place, so a root that a leg names goes in front of the usual one. */
+        const got = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args, '--dir', trio], { encoding: 'utf8', timeout: 60000 });
         return { code: got.status, err: got.stderr, out: got.stdout };
       },
       {
+        /* one fold that is no JSON, so a run that opens it says so */
+        badFold: rootOf('bad', (i) => (i === last ? 'not JSON' : JSON.stringify(foldFor(i)))),
+        /* one column that never varies, so five predictors are tested and not six */
+        fiveOnly: rootOf('five', (i) => JSON.stringify({ apnea: { ...foldFor(i).apnea, surgeEscalationPct: 5 } })),
         all: put('all.txt', nights.join('\n')),
         short: put('short.txt', nights.slice(1).join('\n')),
         scores: put('scores.json', JSON.stringify(scores)),
@@ -463,7 +484,58 @@ if (SELFTEST) {
     is('--count on 39 passes and prints the folder counts', `${count.code} ${/39 night folder\(s\) offered, 39 listed, 39 of those/.test(count.err)} ${count.out === ''}`, '0 true true');
     const good = run('--nights', f.all, '--cpap', f.scores, '--json');
     is('39 nights run, and stdout is one JSON object', `${good.code} ${good.code === 0 ? JSON.parse(good.out).rows.find((x) => x.key === 'cvhrIndex').n : null}`, '0 39');
-    is('a table run exits 0', run('--nights', f.all, '--cpap', f.scores).code, 0);
+    /* THE LOST SCORE IS FOUND BEFORE THE FIRST FOLD OPENS: the bad fold is there and nobody met it. */
+    const lost = run('--dir', f.badFold, '--nights', f.all, '--cpap', f.oneLost);
+    is(
+      'a lost score refuses before a fold opens',
+      `${lost.code} ${lost.err.includes('1 listed night(s) cannot be used: 2020-01-01: no paired CPAP night')} ${lost.err.includes('unparseable')}`,
+      '2 true false'
+    );
+    no('a fold that cannot be read refuses by name', run('--dir', f.badFold, '--nights', f.all, '--cpap', f.scores), '2020-02-08: unparseable');
+    /* EACH ROW, AGAINST ANSWERS THAT THIS FILE DID NOT COMPUTE. r is by construction, rho and p are from
+       scipy.stats, and the figures of §9 are typed here a second time on purpose. */
+    const WANT_JSON = [
+      'cpc.hfcPct 39 -0.408 -0.308 0.0099 -0.408 39 reproduces',
+      'cpc.lfcPct 39 -0.045 -0.038 0.7856 -0.045 39 reproduces',
+      'cpc.vlfcPct 39 0.356 0.246 0.0261 0.356 39 reproduces',
+      'cvhrIndex 39 -0.151 -0.112 0.3588 -0.151 39 reproduces',
+      'cvhrEvents 39 0.863 1.000 0.0000 null null null',
+      'surgeEscalationPct 39 0.250 0.181 0.1248 null null null'
+    ].join('\n');
+    const WANT_TABLE = [
+      'cpc.hfcPct | 39 | -0.408 | [-0.641, -0.106] | 0.010 | -0.308 | ✓ -0.408 over 39',
+      'cpc.lfcPct | 39 | -0.045 | [-0.355, +0.274] | 0.786 | -0.038 | ✓ -0.045 over 39',
+      'cpc.vlfcPct | 39 | +0.356 | [+0.046, +0.604] | 0.026 | +0.246 | ✓ 0.356 over 39',
+      'cvhrIndex | 39 | -0.151 | [-0.445, +0.173] | 0.359 | -0.112 | ✓ -0.151 over 39',
+      'cvhrEvents | 39 | +0.863 | [+0.753, +0.926] | 0.000 | +1.000',
+      'surgeEscalationPct | 39 | +0.250 | [-0.071, +0.524] | 0.125 | +0.181'
+    ].join('\n');
+    const told = good.code === 0 ? JSON.parse(good.out) : { rows: [], corpusPopulation: { producedBy: {} } };
+    is(
+      'each row of the JSON: r, rho, p, the figure of §9 and its verdict',
+      told.rows.map((x) => [x.key, x.n, x.r.toFixed(3), x.rho.toFixed(3), x.p.toFixed(4), x.control, x.controlN, x.controlCheck.verdict].map(String).join(' ')).join('\n'),
+      WANT_JSON
+    );
+    const head = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: __dirname, encoding: 'utf8' });
+    is('the verdict names the commit of this checkout', told.corpusPopulation.producedBy.commit, head.status === 0 ? head.stdout.trim() : null);
+    const table = run('--nights', f.all, '--cpap', f.scores);
+    is('a table run exits 0', table.code, 0);
+    const linesOf = (t, re) =>
+      t
+        .split('\n')
+        .filter((x) => re.test(x))
+        .map((x) => x.trim().replace(/ {2,}/g, ' | '))
+        .join('\n');
+    is('each row of the table', linesOf(table.out, /^ {2}(cpc\.|cvhr|surge)/), WANT_TABLE);
+    is('the heads of the columns', linesOf(table.out, /^ {2}predictor/), 'predictor | n | Pearson r | 95% CI | p | Spearman | vs §9');
+    is('the count of judged controls', linesOf(table.out, /controls judged/), '§9 controls judged: 4 of 4');
+    /* hfcPct has p = 0.0099: under 0.05 and over 0.05 / 6, so a limit that is not divided lets it through. */
+    is('the limit is divided by six, and one predictor passes it', linesOf(table.out, /Bonferroni|SURVIVES/), 'Bonferroni over 6 predictors: α = 0.0083\ncvhrEvents SURVIVES (p = 0.0000)');
+    is(
+      'a column with no coefficient is not counted in the limit',
+      linesOf(run('--dir', f.fiveOnly, '--nights', f.all, '--cpap', f.scores).out, /Bonferroni/),
+      'Bonferroni over 5 predictors: α = 0.0100'
+    );
     is('no coefficient exits 2, as a table', run('--nights', f.all, '--cpap', f.flat).code, 2);
     is('no coefficient exits 2, as JSON', run('--nights', f.all, '--cpap', f.flat, '--json').code, 2);
   });
@@ -560,6 +632,13 @@ const cpapNights = Array.isArray(cpapRaw) ? cpapRaw : (cpapRaw && (cpapRaw.night
 const { byDate: ahiByDate, undated: cpapUndated, unscored: cpapUnscored, conflicts: cpapConflicts } = scoresByDate(cpapNights);
 console.error(`input: ${CPAP} — ${cpapNights.length} CPAP night(s) offered, ${ahiByDate.size} scored date(s)`);
 
+/* A LOST SCORE IS KNOWN HERE, so it refuses here: no fold is open yet, and the run is not spent. */
+const unpaired = refusalOf(
+  plan.ready.length,
+  plan.ready.filter((n) => !ahiByDate.has(n)).map((n) => `${n}: no paired CPAP night`)
+);
+if (unpaired) refuse(unpaired);
+
 /* Candidates. `hfcPct` and `cvhrIndex` are CONTROLS with published values (§9); the rest are the
    open questions. Everything in the apnea block that carries a number is included on purpose —
    testing only the favourite is how a fishing expedition looks respectable. */
@@ -576,8 +655,8 @@ const CANDIDATES = [
    enough for a commit to land in this worktree, and Node loaded this module at the start. */
 const commit = gitCommit();
 const { paired, skipped } = pairNights(plan.ready, ahiByDate, (n) => JSON.parse(readFileSync(foldOf(n), 'utf8')));
-/* The second reading of the floor. The names were enough, and a score or an apnea block can still be
-   absent. No coefficient exists yet, so a refusal here shows no result. */
+/* The last reading of the floor. The names and the scores were enough, and an apnea block can
+   still be absent. No coefficient exists yet, so a refusal here shows no result. */
 const late = refusalOf(paired.length, skipped);
 if (late) refuse(late);
 
