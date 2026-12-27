@@ -98267,6 +98267,63 @@
       }
     });
 
+    /* HOW A CPAP RECORDING ENDED (`recording.ending`, #29209 and #29296). The header of the file states its
+       count of records, so the device says when a file is whole. Made-up files only. */
+    group('CPAPDex recording.ending · the file header says if the recording is whole', 'cpapdex-edf · cpapdex-dsp · cpapdex-fusion · known-answer · absence', function (T) {
+      var E = env.CpapEdf,
+        C = env.CpapDsp,
+        FU = env.CpapFusion;
+      if (!(E && E._buildSyntheticEDF && E.readEDF && C && C.buildSessionFromEdf && FU && FU.cpapBuildExport)) {
+        T.skip('CpapEdf, CpapDsp and CpapFusion exposed', 'CpapEdf not co-loaded in this runner');
+        return;
+      }
+      var T0 = Date.UTC(2026, 2, 2, 22);
+      var HOUR = 3600000;
+      var sess = function (opts, at) {
+        var rec = E.readEDF(E._buildSyntheticEDF(Object.assign({ records: 60 }, opts)));
+        rec.clock = Object.assign({}, rec.clock, { t0Ms: at == null ? T0 : at });
+        return C.buildSessionFromEdf({ PLD: rec }, {});
+      };
+      var endOf = function (list) {
+        return FU.cpapBuildExport(C.buildNight(list)).recording.ending;
+      };
+      var WHOLE = { state: 'complete', reason: null, basis: 'device-header' };
+      var CUT = { state: 'interrupted', reason: 'file-cut-short', basis: 'device-header' };
+      var NONE = { state: 'unknown', reason: null, basis: null };
+      T.eq('a file that holds each record of its header is complete', endOf([sess({})]), WHOLE);
+      T.eq('a file with fewer records than its header is interrupted', endOf([sess({ truncateBytes: 200 })]), CUT);
+      T.eq('a header with no count says nothing about the end', endOf([sess({ numRecordsField: -1 })]), NONE);
+      T.eq('…and a part of a record at the end of that file is a cut, from the file size', endOf([sess({ numRecordsField: -1, truncateBytes: 10 })]), {
+        state: 'interrupted',
+        reason: 'file-cut-short',
+        basis: 'file-size'
+      });
+      T.eq('a file with more records than its header does not match it, so the end is not known', endOf([sess({ numRecordsField: 50 })]), NONE);
+      T.eq('a file with no record says nothing about the end', endOf([sess({ numRecordsField: 0 })]), NONE);
+      /* the last part gives the state of the night, in each order of the list, and each part keeps its own */
+      var cut = sess({ truncateBytes: 200 }),
+        after = sess({}, T0 + 2 * HOUR),
+        cutAfter = sess({ truncateBytes: 200 }, T0 + 2 * HOUR);
+      T.eq('a cut first part does not make the end of the night a cut', endOf([cut, after]), WHOLE);
+      T.eq('a cut last part does', endOf([sess({}), cutAfter]), CUT);
+      T.eq('…also when the list is not in the order of time', endOf([cutAfter, sess({})]), CUT);
+      var two = FU.cpapBuildExport(C.buildNight([cut, after])).recording.sessions.map(function (s) {
+        return s.ending && s.ending.state;
+      });
+      T.eq('each part keeps its own state', two, ['interrupted', 'complete']);
+      /* a night that an older version stored has no such field: unknown, never complete */
+      var old = sess({});
+      delete old.ending;
+      T.eq('a stored session with no such field is unknown', endOf([old]), NONE);
+      var word = /^[a-z][a-z0-9-]{0,39}$/;
+      T.ok('the words have the form that the Integrator reads', word.test(CUT.reason) && word.test(CUT.basis) && word.test('file-size'), 'form');
+      var DX = env.DexExport;
+      if (DX && DX.scrubExport) {
+        var scr = DX.scrubExport(FU.cpapBuildExport(C.buildNight([cut])));
+        T.eq('the scrub of a shared export keeps the block', scr.recording.ending, CUT);
+      } else T.skip('env.DexExport.scrubExport wired', 'the realm carries no DexExport');
+    });
+
     group('CPAPDex EDF geometry — ∅ an unreadable header field REFUSES, it never becomes a number', 'cpapdex-edf · absence', function (T) {
       var E = env.CpapEdf;
       if (!E || typeof E._buildSyntheticEDF !== 'function' || typeof E.readEDF !== 'function') {

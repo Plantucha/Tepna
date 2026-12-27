@@ -3303,6 +3303,8 @@
       fname: meta.fname || null,
       /* ∅ A file that carried no record has no tail to call partial or whole, so the flag is null. */
       truncated: hasRecords ? !!therapy.truncated : null,
+      // how this part ended, from the header of the therapy file; a file with no record says nothing
+      ending: (hasRecords && therapy.ending) || null,
       recordsRead: therapy.recordsRead,
       numRecords: therapy.numRecords,
       metrics: metrics,

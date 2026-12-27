@@ -351,6 +351,13 @@
     var truncated = declaredRecords == null ? partialTail : maxWhole < declaredRecords;
     if (declaredRecords == null) numRecords = maxWhole; // -1 ⇒ compute from file size
     var recordsRead = Math.min(numRecords, maxWhole);
+    /* What the FILE says about its own end. The header count is the word of the device, so a file with that
+       count of records, and no byte more, is whole. More data than the count means that the header is old. */
+    var ending = truncated
+      ? { state: 'interrupted', reason: 'file-cut-short', basis: declaredRecords == null ? 'file-size' : 'device-header' }
+      : declaredRecords > 0 && maxWhole === declaredRecords && !partialTail
+        ? { state: 'complete', reason: null, basis: 'device-header' }
+        : { state: 'unknown', reason: null, basis: null };
 
     // ── identify annotation signals (EDF+) ──
     var annIdx = {};
@@ -484,6 +491,7 @@
          divides into whole records and still falls short of the declared count, the bytes do not say
          where the absent records were (Tern batch 190 F1). */
       partialTail: partialTail,
+      ending: ending,
       continuity: continuity,
       recordOnsets: recordOnsets,
       startOnsetSec: startOnsetSec,
