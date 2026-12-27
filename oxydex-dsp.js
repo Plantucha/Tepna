@@ -4162,6 +4162,11 @@
     });
     return steps[steps.length >> 1];
   }
+  /** True when the stamps give a row step. Minute stamps, and no stamps, give none. */
+  function _oxyStampsMove(rows) {
+    var step = _oxyRowStepMs(rows);
+    return step != null && step > 0;
+  }
   /** Null when the ODI family can read this row step, else the reason in words. */
   function oxyCadenceRefusal(rows) {
     var step = _oxyRowStepMs(rows);
@@ -4236,7 +4241,7 @@
   var OX_BRIDGE_MAX_MS = 10000;
   /** @param {any[]} rows @returns {{ sec: number, bridgedSec: number }} */
   function _oxyLookedSec(rows) {
-    var stamped = (_oxyRowStepMs(rows) || 0) > 0,
+    var stamped = _oxyStampsMove(rows),
       last = -1,
       ms = 0,
       measured = 0;
@@ -4259,7 +4264,7 @@
       stamps, and at least the step of a held file, because all of one step falls between two held rows. Never
       under 2. Null when the stamps cannot tell (minutes only, or none): then two rows are 2 s. */
   function _oxyFallSec(rows) {
-    if (!((_oxyRowStepMs(rows) || 0) > 0)) return null;
+    if (!_oxyStampsMove(rows)) return null;
     var least = Math.max(2000, /** @type {any} */ (rows).heldStepMs || 0);
     return rows.map(function (r, i) {
       var dt = i < 2 ? NaN : _rowTMs(r) - _rowTMs(rows[i - 2]);
@@ -6972,13 +6977,13 @@
     // onset baseline − 1) + the oximeter self-gate are preserved on top of the shared set.
     var _nadirRaw = detectDesatEvents(spo2, { dropPct: _odiDropOf(odiDrop), exitPct: _odiDropOf(odiDrop), blArr: blArr });
     var levelChangeCount = /** @type {any} */ (_nadirRaw).levelChangeCount;
-    var _stamped = (_oxyRowStepMs(rows) || 0) > 0;
+    var _stamped = _oxyStampsMove(rows);
     var nadirEvents = _nadirRaw.map(function (e) {
       /* METRIC AUDIT D9 — this map dropped the gap facts of the detector, so each exported event said
          "unknown". The detector counts the rows with no reading. A second with no ROW is in the stamps
          alone. When the stamps cannot tell, a found gap is still true and "no gap" is not claimed. */
       var hole = _oxyHoleSec(rows, _stamped, e.startIdx, e.endIdx),
-        missing = hole == null && !e.missingSec ? null : e.missingSec + (hole || 0);
+        missing = hole == null ? e.missingSec || null : e.missingSec + hole;
       /* §∅ — AN IN-BAND SENTINEL THE FILE ITSELF READS TWO OPPOSITE WAYS. When the look-forward
          window expires without SpO2 returning to baseline-1, recovery was NOT OBSERVED — but `0`
          is a legal recovery time, so `meanRecovery` averaged it in as "recovered instantly" (and
