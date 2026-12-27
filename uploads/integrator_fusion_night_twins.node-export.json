@@ -3212,7 +3212,7 @@
               "ECGDex",
               "PpgDex"
             ],
-            "note": "Sources agree within 10% on wholeRecord HRV — reconciled autonomic state is reliable. Per metric: RMSSD 10%, SDNN 5%. HR-hat: the three HR estimators are not separable at n = 22 (correlated-external, ρ=0.381); reconciled HR 58.5 bpm. ⚠ Its legs do NOT share one epoch statistic (ECGDex=undeclared, PpgDex=undeclared, OxyDex=undeclared), so part of this spread is the choice of statistic, not the sensors: median-rate sits ≈0.3 bpm below rate-of-mean on real RR. Do not read a per-device bias off it.",
+            "note": "Sources agree within 10% on wholeRecord HRV. The values match, and this does not show that they are correct. Per metric: RMSSD 10%, SDNN 5%. Not each file states its device, so one device can stand behind more than one source. HR-hat: the three HR estimators are not separable at n = 22 (correlated-external, ρ=0.381); reconciled HR 58.5 bpm. ⚠ Its legs do NOT share one epoch statistic (ECGDex=undeclared, PpgDex=undeclared, OxyDex=undeclared), so part of this spread is the choice of statistic, not the sensors: median-rate sits ≈0.3 bpm below rate-of-mean on real RR. Do not read a per-device bias off it.",
             "qc": "agreement",
             "rmssd": {
               "divergencePct": 10,
