@@ -8,7 +8,9 @@
  *
  * ────────────────────────────────────────────────────────────────────────
  * Wellue / Viatom O2Ring RAW TWO-CHANNEL OPTICAL WAVEFORM (cmd 0x05), captured by
- * the Tepna capture host as `*_PPG2W.txt` (~20 Hz, `channel 0` ≈ IR, `channel 1` ≈ RED).
+ * the Tepna capture host as `*_PPG2W.txt` (about 200 Hz, `channel 0` = infrared, `channel 1` = red).
+ * Captures of August 2026 kept about 102 rows of each second (brief
+ * O2RING-RAW-DUAL-WAVELENGTH-2026-08-05, correction of 2026-12-21).
  *
  * WHY THIS ADAPTER EXISTS — residue `2026-09-25-ppg2w-routes-to-spo2`.
  * `adapters/o2ring-ppg.js`'s header records the §1.4 tie: `oxydex-spo2` matched the
@@ -20,7 +22,7 @@
  * the router did not even report `ambiguous`. Measured 2026-09-25 by execution.
  *
  * SEVERITY WAS A LOST SIGNAL, NOT A WRONG NUMBER — measured, not assumed.
- * `oxydex-spo2.parse` on a 400-row 20 Hz `_PPG2W.txt` returns
+ * `oxydex-spo2.parse` on a made-up `_PPG2W.txt` of 400 rows returns
  * `usable:false · "no usable SpO₂ rows parsed (need time + SpO₂ + pulse columns)"`, with the
  * real 1 Hz CSV as the live control (it parsed and refused on its own ≥10 floor). So the
  * hosts failed honestly and the waveform was simply never analyzed — exactly the outcome

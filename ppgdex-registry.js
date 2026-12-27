@@ -574,7 +574,7 @@
       goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Respiration rate as the HF peak of the whole-record pulse-interval spectrum (RSA, Lomb–Scargle) — same method as ECGDex respRate. Against two effort belts on 81 finger-clip recordings it read 1.19 br/min too low on average, with 79.0 % within 2; no other PPG site was tested'
+      cite: 'Respiration rate as the HF peak of the whole-record pulse-interval spectrum (RSA, Lomb–Scargle) — same method as ECGDex respRate. Against two effort belts on 81 finger-clip recordings it read 1.19 br/min too low on average, with 79.0 % within 2 (measured before the rule that refuses a rate with no breath peak was added, and not again since); no other PPG site was tested'
     },
     /* PPGV — the variability of the pulse AMPLITUDE, not of the interval. `experimental`: the source
        validated finger PPG in a clinical cohort, and no site this node reads is in it. `neutral`:
