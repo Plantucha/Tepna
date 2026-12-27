@@ -226,6 +226,15 @@ def test_markers_are_in_time_order(tmp_path):
     near(s[2]["t"], [T0_S, T0_S + 1.2, T0_S + 60])
 
 
+def test_a_row_that_the_seam_file_names_starts_a_new_run(tmp_path):
+    """The stamps show no step at row 25, so only `<base>SEAMS.txt` can split the stream."""
+    d = night(tmp_path, rows(60), seams=["x;25;overlap"])
+    m, (s, _tags) = export(d, tmp_path)
+    assert m["files"][0]["runs"] == 2
+    assert s[2]["v"] == ["run-start samples=25", "run-start samples=35"]
+    near(s[2]["t"], [T0_S, T0_S + 2.5])
+
+
 def test_a_span_on_a_dropped_sample_starts_at_the_next_exported_one(tmp_path):
     """Row 30 is 50 ms before row 29, so it is dropped. The span moves to row 31's own stamp."""
     d = night(
