@@ -1687,6 +1687,25 @@ def test_a_record_of_the_last_run_that_does_not_read_is_no_record(tmp_path):
     assert stitch_31d._nights_stitched(stitched) is None
 
 
+def test_a_run_that_did_not_END_is_no_record_with_its_list_of_nights_in_place(tmp_path):
+    """`stitch_31d` removes its verdict first, so a run that a restart ended leaves the old list and no verdict."""
+    captures, stitched = _due_tree(tmp_path)
+    stitch_31d.stitch_31d(captures, stitched)
+    assert stitch_31d._nights_stitched(stitched) == ["2026-10-16"]
+    os.remove(os.path.join(stitched, stitch_31d.VERDICT_OUT_NAME))
+    assert stitch_31d._nights_stitched(stitched) is None
+
+
+def test_the_record_of_the_last_run_is_read_as_UTF_8_on_each_host(tmp_path, monkeypatch):
+    captures, stitched = _due_tree(tmp_path)
+    stitch_31d.stitch_31d(captures, stitched)
+    real, seen = open, []
+    monkeypatch.setattr("builtins.open", lambda *a, **k: seen.append(k.get("encoding")) or real(*a, **k))
+    nights = stitch_31d._nights_stitched(stitched)
+    monkeypatch.undo()
+    assert (nights, seen) == (["2026-10-16"], ["utf-8"])
+
+
 def test_the_try_is_recorded_BEFORE_the_work_and_again_at_each_try(tmp_path, monkeypatch):
     captures, stitched = _due_tree(tmp_path)
     _tried(stitched, 1_000_000)
