@@ -1432,10 +1432,15 @@ def test_an_abbreviated_flag_and_a_value_out_of_range_are_refused(capsys):
 
 
 def test_refuses_and_raises_tell_a_refusal_from_each_other_end(capsys):
+    def refuse():
+        raise ValueError("a")
+
     assert probe_legs.refuses(lambda _a: sys.exit(2), []) is True
     assert probe_legs.refuses(lambda _a: sys.exit(1), []) is False
     assert probe_legs.refuses(lambda _a: None, []) is False
     assert probe_legs.raises(lambda: None) is False
+    assert probe_legs.raises(refuse, "a") is True
+    assert probe_legs.raises(refuse, "b") is False  # another reason is no pass
     assert probe_legs.refuses(p1.arguments, []) and capsys.readouterr().err == ""  # the self-test prints legs only
 
 
