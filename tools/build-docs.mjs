@@ -104,7 +104,7 @@ if (IS_CLI && process.argv.includes('--selftest')) {
   ];
   const bad = legs.filter((l) => !l[1]);
   for (const [name] of bad) console.error(`✗ ${name}`);
-  console.log(bad.length ? `build-docs selftest: ${bad.length} of ${legs.length} legs failed` : `build-docs selftest: all ${legs.length} legs passed`);
+  console.log(bad.length ? `build-docs: ${bad.length} of ${legs.length} selftests failed` : `all ${legs.length} selftests passed`);
   process.exit(bad.length ? 1 : 0);
 }
 
