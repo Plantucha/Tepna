@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="db27e9b9458c" data-compute-hash="a9582d537678">
+<html lang="en" data-manifest-hash="3ece601b1223" data-compute-hash="328880ef5d34">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,10 +12,10 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-KUX+NdqvY5eXltzrlvVTOIK75hjrO+mJNrpgoegK7fs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4o7KUg5ugJANHWVquxKhzqPsrrZ+Gp8WtFS1AVhLBk=' 'sha256-jQh5gFVOXR99P9zGXzRshgNT+o6exq2t23+Li/0ozJk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xUTvjhp6Ckx8I6CcycoDiBPwcLIqiWbkAMVkDkxvh/I=' 'sha256-yOmtnkbSXoEipc3JGsu7qoRRi9BTpu2+Jd0lLAJI7SQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-RNlipSuCP8gbdYWftgWNpPCoc52/D+lFpPoI3H/3kP4=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dyj42AOCUSLY2+4MXPV6jUL1rj707aWvVirB8Q6XuKw=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4o7KUg5ugJANHWVquxKhzqPsrrZ+Gp8WtFS1AVhLBk=' 'sha256-llD8rZ/DNLNGt1SB44RjZGZLILSvTXEdBQywmSwUxcM=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>EEGDex — Sleep EEG Analyzer · v4.0.0</title>
+<title>EEGDex — Sleep EEG Analyzer · v5.0.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%2050%20C22%2026%2030%2074%2038%2050%20C44%2034%2050%2066%2056%2050%20C64%2030%2072%2070%2086%2050%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -2806,7 +2806,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
 <noscript>
   <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#0b0f14;background:#fff">
     <h1>EEGDex — Sleep EEG Analyzer</h1>
-    <p>Raw EEG from a Muse headband → band powers, a hypnogram and sleep architecture. 100% in your browser: no upload, no account.</p>
+    <p>Raw EEG from an EDF recording or a Muse headband → band powers, a hypnogram and sleep architecture. 100% in your browser: no upload, no account.</p>
     <p><strong>EEGDex is an interactive analyzer that requires JavaScript.</strong> For the full method &amp; metric reference, read <span class="tool-off">the EEGDex Reference guide</span>, or see the <a href="index.html">Tepna suite overview</a>.</p>
     <p>Part of <strong>Tepna — the Dex Suite</strong> · Apache-2.0 · Personal self-quantification, not a medical device.</p>
   </div>
@@ -6831,6 +6831,10 @@ global.EegRegistry = {
        from the first annotation lane of each record. A record whose onset does not parse holds
        `null`, never its index times the record duration. `null` for every other form. */
     var recordOnsets = continuity === 'D' ? [] : null;
+    /* THE ONSET OF THE FIRST RECORD, for each EDF+ form. The header stamp holds whole seconds, so this is
+       where a file states the fraction of its start. `null` when no onset is there to read. */
+    var startOnsetSec = null,
+      startLaneRead = false;
 
     for (var r = 0; r < recordsRead; r++) {
       var p = dataStart + r * bytesPerRecord;
@@ -6839,6 +6843,10 @@ global.EegRegistry = {
         if (annIdx[sg]) {
           var annBytes = new Uint8Array(buf, p, spr2 * 2);
           if (recordOnsets && recordOnsets.length === r) recordOnsets.push(talRecordOnset(annBytes));
+          if (edfPlus && r === 0 && !startLaneRead) {
+            startLaneRead = true;
+            startOnsetSec = talRecordOnset(annBytes);
+          }
           var tals = parseTAL(annBytes);
           for (var k = 0; k < tals.length; k++) {
             var cls = classifyAnnotation(tals[k].text);
@@ -6892,6 +6900,7 @@ global.EegRegistry = {
       partialTail: partialTail,
       continuity: continuity,
       recordOnsets: recordOnsets,
+      startOnsetSec: startOnsetSec,
       recDurSec: recDurSec,
       ns: ns,
       signals: signals,
@@ -9937,70 +9946,42 @@ global.EegRegistry = {
  * Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
  * project root, or http://www.apache.org/licenses/LICENSE-2.0
  * ═════════════════════════════════════════════════════════════════════════════
- * The engine of a stage-formula model file. `window.DexStageFormula`.
+ * The generic parts of a stage-formula model. `window.DexStageFormula`.
  *
  * Brief: `briefs/ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`.
  *
- * ── THE NUMBERS ARE DATA, THE CODE IS NOT ────────────────────────────────────
- * A model file of schema `tepna.stage-formula/1` names its input blocks, its
- * design blocks and its passes. This file holds the kinds; it holds no
- * coefficient and it names no node. So a model fitted on another signal is a
- * NEW FILE and no new code, which the oximetry line of the same schema then
- * needs no code for.
+ * ── WHAT THIS FILE HOLDS ─────────────────────────────────────────────────────
+ * `prepare`, `pfeat55` and `softmax`. `eegdex-stage-model.js` calls them and
+ * holds no copy. No node owns this file, so it names no node.
  *
- * ── WHY THIS FILE CARRIES NO NODE NAME ──────────────────────────────────────
- * `eegdex-stage-model.js` is the first evaluator of this schema, and it holds
- * four design kinds shaped around 35 EEG inputs. The ECG model uses none of
- * them. It needs the block-driven `prepare` that Kestrel ruled on (board
- * #10180 item 2), one new design kind (`inputs`), and two parts of the EEG
- * file unchanged (`pfeat55`, `softmax`). It later added a second PASS kind,
- * `lowrank-softmax`, which the ECG line's adopted file asks of its first pass
- * and no EEG file asks of any pass.
+ * ── WHAT LEFT, AND WHY ───────────────────────────────────────────────────────
+ * `evaluate` and `stages` scored a night from a model file of schema
+ * `tepna.stage-formula/1`. The fitted formula left the pages on 2026-12-10, and
+ * nothing called the two functions after that. They gave a stage to each epoch
+ * when a weight was text or `null`, when a row was short, or when the policy had
+ * no threshold (residue
+ * `2026-12-25-the-stage-formula-engine-scores-a-night-from-a-bad-model-file`).
+ * They left on 2026-12-26 with the helpers that only they used. A change that
+ * brings an evaluator back owes a check of the model file and of the policy
+ * before the first pass.
  *
- * So the generic parts live here, under a name that no node owns. The EEG
- * evaluator held its own copies of all three until 2026-11-30, when the
- * delegation unit (board decision #10200) landed: `eegdex-stage-model.js` now
- * calls `prepare`, `pfeat55` and `softmax` here and keeps only its four EEG
- * design kinds and its own refusal rule. So THERE IS ONE COPY OF EACH, and
- * `tests/dex-tests.js` asserts that: the EEG module's `pfeat55` and `softmax`
- * ARE these functions, and its `prepare` is the thin block-fixing wrapper.
- *
- * ⚠ TWO NODES NOW READ THESE THREE FUNCTIONS, so a change to any of them moves
- * the `manifestHash` AND the `computeHash` of every bundle that carries this
- * file, and every corpus-backed fixture of each owes re-verification in the
- * same diff. Both model lines are also pinned by their own committed vector,
- * so a change in arithmetic reds those vectors first.
+ * ⚠ A change here moves the `manifestHash` AND the `computeHash` of each bundle
+ * that carries this file. Each corpus-backed fixture of that bundle then owes
+ * re-verification.
  *
  * ── THE NUMBER TYPES ARE PART OF THE CONTRACT ────────────────────────────────
- * The prepared inputs and every design column round to 32-BIT floats, and the
- * product with the coefficients and the softmax run in 64-BIT. A port that
- * stays in 64-bit throughout disagrees with the fit's own results, so the
- * `Float32Array` of each block is load-bearing and never an optimisation. The
- * first-pass posterior rounds to 32-bit before `pfeat55` reads it. The
- * standardised `z` of a `lowrank-softmax` pass is NOT a design column: it is
- * derived inside the pass and stays 64-bit, as the reference does.
+ * The prepared inputs round to 32-BIT floats, and the softmax runs in 64-BIT.
+ * The `Float32Array` is thus load-bearing and never an optimisation. A posterior
+ * rounds to 32-bit before `pfeat55` reads it.
  *
  * THE FIT IS NOT IN THIS REPOSITORY, so this file carries no `@port-from`
- * declaration and `tools/port-parity.mjs` reads nothing about it. The pin is
- * the committed vector, which compares the two sides' NUMBERS rather than
- * noticing that a source file moved. The reference the port was read from is
- * `ref/ecg_stage_ref.py` of the hand-off, 72 lines of numpy.
+ * declaration and `tools/port-parity.mjs` reads nothing about it.
  *
  * ── ABSENCE (§∅) ─────────────────────────────────────────────────────────────
- * The formula tolerates a gap BY DESIGN: `prepare` puts a 0 in the place of
- * every absent input, and it carries the missing share as a column and one
- * presence flag per block. That keeps the arithmetic finite, and it is exactly
- * the substitution §∅ forbids a SURFACE to make. So a posterior is not a
- * stage: `stages` refuses an epoch and a night by the caller's own rule, and it
- * answers `{ stage: null, reason }` — never a stage computed over nothing.
- *
- * The refusal rule is the NODE's policy and not a fact of the fit, so it
- * arrives as an argument. For the ECG line Kestrel ruled (board #10180 item 1)
- * an epoch `null` with reason `ecg-unmeasured` at half or more of its 155
- * `ecg.` columns unmeasured, a night `null` with reason `no-beat-block` when
- * the beat block is unmeasured throughout, and an absent effort block KEEPS
- * the stages — reduced coverage annotates, a discontinuity refuses. The node
- * passes those values; this file holds none of them.
+ * `prepare` puts a 0 in the place of every absent input. It carries the missing
+ * share as a column and one presence flag per block. That is the substitution
+ * §∅ forbids a SURFACE to make, so the caller must refuse by its own rule
+ * before it shows a stage.
  */
 (function (root) {
   'use strict';
@@ -10015,20 +9996,6 @@ global.EegRegistry = {
      EEG posterior in silence. */
   const DEFAULT_BLOCKS = [{ prefix: 'eeg.', first: 0, count: 35 }];
 
-  /* THE REACH OF A SECOND PASS, AS A PROPERTY OF THE SCHEMA AND NOT OF ONE FILE. `pfeat55` reads a
-     window of the first-pass posterior, and 160 epochs is the furthest epoch any of its 55 columns
-     looks. A caller holding fewer epochs than this cannot score a two-pass model at all, so the
-     number belongs to the engine that defines `pfeat55` and every node reads it from here. */
-  const SECOND_PASS_REACH = 160;
-
-  /* Whether a model file scores a pass that reads the first pass's posterior. A one-pass file has no
-     reach, so a short import still scores with it. */
-  function hasSecondPass(model) {
-    const passes = (model && model.passes) || [];
-    for (const p of passes) if (p && p.posterior_columns) return true;
-    return false;
-  }
-
   function mat(n, m, single) {
     return { n: n, m: m, d: single ? new Float32Array(n * m) : new Float64Array(n * m) };
   }
@@ -10037,7 +10004,7 @@ global.EegRegistry = {
      module does not write a conversion of its own: an array of per-epoch arrays (what a
      committed vector holds), or `{ X, k }` with one Float32Array of n * k. `null`,
      `undefined` and NaN all read as not measured. */
-  function _rows(F, kWant) {
+  function _rows(F) {
     let rows;
     if (F && !Array.isArray(F) && F.X && F.k) {
       const k = F.k;
@@ -10046,15 +10013,13 @@ global.EegRegistry = {
       rows = [];
       for (let i = 0; i < n; i++) rows.push(F.X.subarray ? F.X.subarray(i * k, (i + 1) * k) : F.X.slice(i * k, (i + 1) * k));
     } else {
-      if (!Array.isArray(F) || !F.length) throw new Error('the night holds no epoch');
+      if (!Array.isArray(F)) throw new Error('the night holds no epoch');
       rows = F;
     }
+    if (!rows.length) throw new Error('the night holds no epoch');
     const w = rows[0].length;
     for (const r of rows) {
       if (r.length !== w) throw new Error('the epochs of the night hold different widths: ' + w + ' and ' + r.length);
-    }
-    if (kWant != null && w !== kWant) {
-      throw new Error('an epoch holds ' + w + ' values and the model file names ' + kWant + ' inputs');
     }
     return rows;
   }
@@ -10069,7 +10034,7 @@ global.EegRegistry = {
      does NOT raise `miss`, which is the reference's own split (`np.isnan`, not `isfinite`). */
   function prepare(F, blocks) {
     const bl = blocks && blocks.length ? blocks : DEFAULT_BLOCKS;
-    const rows = _rows(F, null);
+    const rows = _rows(F);
     const n = rows.length;
     const k = rows[0].length;
     const pres = new Float32Array(bl.length);
@@ -10107,15 +10072,6 @@ global.EegRegistry = {
       A.d[o + k] = f32(nan / k);
       for (let b = 0; b < bl.length; b++) A.d[o + k + 1 + b] = pres[b];
     }
-    return A;
-  }
-
-  // -- the design blocks -------------------------------------------------------
-
-  /* THE ONE KIND THIS FILE HOLDS: `inputs` hands the prepared columns through unchanged.
-     It is a kind and not an absence of one — a model file says which design it was fitted
-     on, and a file naming a kind this code does not hold must throw rather than guess. */
-  function inputsBlock(A) {
     return A;
   }
 
@@ -10181,101 +10137,7 @@ global.EegRegistry = {
     return O;
   }
 
-  // -- the passes --------------------------------------------------------------
-
-  function hcat(parts) {
-    const n = parts[0].n;
-    let m = 0;
-    for (const P of parts) {
-      if (P.n !== n) throw new Error('a design block has ' + P.n + ' epochs, not ' + n);
-      m += P.m;
-    }
-    const O = mat(n, m, true);
-    for (let i = 0; i < n; i++) {
-      let o = i * m;
-      for (const P of parts) {
-        const b = i * P.m;
-        for (let j = 0; j < P.m; j++) O.d[o + j] = P.d[b + j];
-        o += P.m;
-      }
-    }
-    return O;
-  }
-
-  function _affine(cols, W, b) {
-    const n = cols.n;
-    const k = b.length;
-    const O = mat(n, k, false);
-    if (W.length !== cols.m) throw new Error('the coefficient block has ' + W.length + ' rows, not ' + cols.m);
-    for (let i = 0; i < n; i++) {
-      const base = i * cols.m;
-      for (let j = 0; j < k; j++) O.d[i * k + j] = b[j];
-      for (let col = 0; col < cols.m; col++) {
-        const x = cols.d[base + col];
-        if (x === 0) continue;
-        const Wr = W[col];
-        for (let j = 0; j < k; j++) O.d[i * k + j] += x * Wr[j];
-      }
-    }
-    return O;
-  }
-
-  /* THE SECOND PASS KIND: `lowrank-softmax`, the logit of the `softmax` kind plus a rank-R
-     quadratic term, over columns the pass standardises itself.
-
-       z[j]     = (columns[j] - mean[j]) / spread[j]
-       logit[k] = z . W[:, k] + b[k] + sum over r of signs[r] * (z . V[k][r])^2
-
-     `mean` and `spread` hold one value per design column, `V` is classes x rank x columns and
-     `signs` holds one +1 or -1 per rank. THE `softmax` KIND HAS NEITHER STEP, so a file of that
-     kind carries none of these five fields and this function never runs over it.
-
-     ⚠ `z` IS 64-BIT AND STAYS 64-BIT. The design columns round to 32-bit before they arrive, as
-     the number-type contract above says, and the standardising, the inner products and the
-     squares all run in 64-bit from there — the reference does the same, and a 32-bit `z` moves
-     the posterior far past the hand-off's 1e-6.
-
-     EVERY SHAPE IS CHECKED AGAINST THE DESIGN AND AGAINST THE CLASSES, because a V block one
-     class short or one column short still answers four numbers for every epoch and still stages
-     a night. `rank` is the file's own statement of R, so it must agree with `signs`. */
-  function _lowrankLogit(cols, ps) {
-    const n = cols.n;
-    const m = cols.m;
-    const K = ps.b.length;
-    const mean = ps.mean;
-    const spread = ps.spread;
-    const signs = ps.signs;
-    const V = ps.V;
-    if (!mean || mean.length !== m) throw new Error('the pass holds ' + (mean ? mean.length : 0) + ' column means, not ' + m);
-    if (!spread || spread.length !== m) throw new Error('the pass holds ' + (spread ? spread.length : 0) + ' column spreads, not ' + m);
-    if (!signs || !signs.length) throw new Error('the low-rank pass names no signs, so it states no rank');
-    const R = signs.length;
-    if (ps.rank != null && ps.rank !== R) throw new Error('the pass names rank ' + ps.rank + ' and holds ' + R + ' signs');
-    if (!V || V.length !== K) throw new Error('the low-rank block holds ' + (V ? V.length : 0) + ' classes, not ' + K);
-
-    const Z = mat(n, m, false);
-    for (let i = 0; i < n; i++) {
-      const o = i * m;
-      for (let j = 0; j < m; j++) Z.d[o + j] = (cols.d[o + j] - mean[j]) / spread[j];
-    }
-    const O = _affine(Z, ps.W, ps.b);
-    for (let k = 0; k < K; k++) {
-      const Vk = V[k];
-      if (!Vk || Vk.length !== R) throw new Error('the low-rank block of a class holds ' + (Vk ? Vk.length : 0) + ' rows, not the rank ' + R);
-      for (let r = 0; r < R; r++) {
-        const v = Vk[r];
-        if (!v || v.length !== m) throw new Error('a low-rank row holds ' + (v ? v.length : 0) + ' values, not ' + m);
-        const s = signs[r];
-        for (let i = 0; i < n; i++) {
-          const o = i * m;
-          let q = 0;
-          for (let j = 0; j < m; j++) q += Z.d[o + j] * v[j];
-          O.d[i * K + k] += s * q * q;
-        }
-      }
-    }
-    return O;
-  }
+  // -- the softmax -------------------------------------------------------------
 
   function softmax(Z) {
     const n = Z.n;
@@ -10295,140 +10157,12 @@ global.EegRegistry = {
     return O;
   }
 
-  // -- the evaluator ------------------------------------------------------------
-
-  /* The posterior of every epoch, in the order of the file's `classes`. It answers a number
-     for every epoch BY DESIGN, because `prepare` carries the absence as columns — so this is
-     not the surface's answer. `stages` below turns it into stages and refusals. */
-  function evaluate(model, F) {
-    if (!model || model.schema !== SCHEMA) {
-      throw new Error('the model file reads schema ' + (model && model.schema) + ', not ' + SCHEMA);
-    }
-    const names = model.inputs && model.inputs.names;
-    if (!names || !names.length) throw new Error('the model file names no inputs');
-    const rows = _rows(F, names.length);
-    const X = mapDesign(model, prepare(rows, model.inputs.blocks));
-    let p = null;
-    for (const ps of model.passes) {
-      if (ps.posterior_columns && ps.posterior_columns !== 'pfeat55') {
-        throw new Error('unknown posterior columns ' + ps.posterior_columns);
-      }
-      const cols = ps.posterior_columns ? hcat([X, pfeat55(p)]) : X;
-      if (cols.m !== ps.columns.length) {
-        throw new Error('a pass names ' + ps.columns.length + ' columns and the design gives ' + cols.m);
-      }
-      if (ps.kind === 'lowrank-softmax') p = softmax(_lowrankLogit(cols, ps));
-      else if (ps.kind === 'softmax') p = softmax(_affine(cols, ps.W, ps.b));
-      else throw new Error('unknown pass kind ' + ps.kind);
-    }
-    if (!p) throw new Error('the model file holds no pass');
-    const out = [];
-    for (let i = 0; i < p.n; i++) {
-      const row = [];
-      for (let j = 0; j < p.m; j++) row.push(p.d[i * p.m + j]);
-      out.push(row);
-    }
-    return { id: model.id, classes: (model.classes || []).slice(), posterior: out };
-  }
-
-  function mapDesign(model, A) {
-    const parts = (model.design || []).map((blk) => {
-      if (blk === 'inputs') return inputsBlock(A);
-      throw new Error('unknown design block ' + blk);
-    });
-    if (!parts.length) throw new Error('the model file names no design block');
-    return parts.length === 1 ? parts[0] : hcat(parts);
-  }
-
-  // -- the stages, and the refusals ---------------------------------------------
-
-  /* THE POLICY ARRIVES FROM THE NODE, because which block makes a night unreadable is a fact
-     about the device and not about the fit:
-       opts.epoch = { prefix, threshold, reason }   one block, a share of its columns
-       opts.night = [{ prefix, reason }, …]         each block that the night cannot lack
-     A prefix names a block of the model file's `inputs.blocks`. An absent policy refuses
-     nothing, and that is the caller's declaration, never this file's default. */
-  function stages(model, F, opts) {
-    const p = evaluate(model, F);
-    const o = opts || {};
-    const blocks = (model.inputs.blocks && model.inputs.blocks.length ? model.inputs.blocks : DEFAULT_BLOCKS).slice();
-    const byPrefix = {};
-    for (const b of blocks) byPrefix[b.prefix] = b;
-    const rows = _rows(F, model.inputs.names.length);
-    const n = rows.length;
-
-    let nightReason = null;
-    for (const req of o.night || []) {
-      const b = byPrefix[req.prefix];
-      if (!b) throw new Error('the model file holds no input block with prefix ' + req.prefix);
-      let any = false;
-      for (let i = 0; i < n && !any; i++) {
-        for (let j = b.first; j < b.first + b.count; j++) if (_measured(rows[i][j])) any = true;
-      }
-      if (!any) {
-        nightReason = req.reason;
-        break;
-      }
-    }
-
-    const eb = o.epoch ? byPrefix[o.epoch.prefix] : null;
-    if (o.epoch && !eb) throw new Error('the model file holds no input block with prefix ' + o.epoch.prefix);
-    /* THE WHOLE ROW IS THE SUBSTITUTION POPULATION (residue
-       `2026-12-06-stage-formula-prepare-writes-zero-for-an-absent-input`). `prepare` writes 0 in the
-       place of every absent input before the network, and it hands the SHARE to the network in the
-       `miss` column. The network therefore sees the substitution and, until now, no reader of the
-       posterior did. `nSubstituted` is that count per epoch over all `nAll` inputs the model names,
-       so a reader of one stage can ask how much of the epoch the answer rests on, whatever the
-       node's own epoch rule covers. An infinity is MEASURED here, exactly as `prepare` has it
-       (`np.isnan`, never `isfinite`), so the two counts cannot disagree. */
-    const nAll = model.inputs.names.length;
-    const epochs = [];
-    let scored = 0;
-    for (let i = 0; i < n; i++) {
-      /* §∅ — A RULE THAT COVERS NOTHING COUNTS NOTHING. With no epoch rule handed in, there is no
-         ruled block, so `nMeasured` and `nInputs` were a pair of zeros that read as "0 of 0
-         measured" — a population nothing took. EEGDex's formula path calls this function with no
-         policy (`eegdex-dsp.js`), so that pair shipped on every epoch of every EEGDex night. Both
-         are `null` now, and `nSubstituted` beside them is the count that always exists. */
-      let nMeasured = eb ? 0 : null;
-      const nInputs = eb ? eb.count : null;
-      if (eb) {
-        for (let j = eb.first; j < eb.first + eb.count; j++) if (_measured(rows[i][j])) nMeasured++;
-      }
-      let nSubstituted = 0;
-      for (let j = 0; j < nAll; j++) if (!_measured(rows[i][j])) nSubstituted++;
-      const pop = { nMeasured: nMeasured, nInputs: nInputs, nSubstituted: nSubstituted, nAll: nAll };
-      let reason = nightReason;
-      if (!reason && eb && nMeasured <= nInputs * (1 - o.epoch.threshold)) reason = o.epoch.reason;
-      if (reason) {
-        epochs.push({ stage: null, reason: reason, ...pop, posterior: null });
-        continue;
-      }
-      const row = p.posterior[i];
-      let k = 0;
-      for (let j = 1; j < row.length; j++) if (row[j] > row[k]) k = j;
-      scored++;
-      epochs.push({ stage: p.classes[k], reason: null, ...pop, posterior: row });
-    }
-    return { id: p.id, classes: p.classes.slice(), epochs: epochs, scored: scored, refused: n - scored };
-  }
-
-  function _measured(v) {
-    return v !== null && v !== undefined && !Number.isNaN(f32(v));
-  }
-
   root.DexStageFormula = {
     SCHEMA: SCHEMA,
     DEFAULT_BLOCKS: DEFAULT_BLOCKS,
-    SECOND_PASS_REACH: SECOND_PASS_REACH,
-    hasSecondPass: hasSecondPass,
     prepare: prepare,
-    inputsBlock: inputsBlock,
     pfeat55: pfeat55,
-    softmax: softmax,
-    hcat: hcat,
-    evaluate: evaluate,
-    stages: stages
+    softmax: softmax
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -12251,7 +11985,10 @@ global.EegRegistry = {
      staged `wake`. The count is the record's own smallest non-zero step between two finite
      neighbours: an EDF road stores integers times one scale, and the Muse road stores raw counts,
      so that step is the quantum on both roads with nothing declared. A run is a stretch whose
-     spread stays within one count either side of a centre (max − min ≤ 2 counts). A spread, not a
+     spread stays within one count either side of a centre (max − min ≤ 2 counts). The limit in the
+     code is `FLAT_SPAN_COUNTS`, 2.5 counts: float32 rounding makes the smallest step a little less
+     than one true count, so three true levels spread over a little more than twice that step. The
+     limit is between two counts and three, so it admits three levels and never four. A spread, not a
      chain of neighbours: a chain admits a 1-count-per-sample ramp, which is signal. A rail run is
      a sample within one count of the declared bound. A constant record has no step, so its count
      is 0 and the test is exact equality.
@@ -12259,6 +11996,7 @@ global.EegRegistry = {
      AT THE BOUND, NEVER PAST IT (residue 2026-12-18-eegdex-msl-nights-mostly-unscored). A clipped
      sample stops at the bound. A sample past the bound shows that the bound did not limit it, so it is
      signal. `railRangeOf` below decides which bound is the rail of the channel. */
+  var FLAT_SPAN_COUNTS = 2.5;
   var _countCache = typeof WeakMap === 'function' ? new WeakMap() : null;
   function countOf(sig) {
     if (!sig || typeof sig !== 'object') return 0;
@@ -12296,24 +12034,55 @@ global.EegRegistry = {
       railRun = 0,
       q = countOf(sig),
       railTol = railable ? railTolOf(q, lo, hi) : 0,
-      span = 2 * q,
+      span = FLAT_SPAN_COUNTS * q,
       rMin = NaN,
       rMax = NaN,
       i;
-    /* A2 (Tern batch 112) — a flat run is counted at its FULL length, across the window edge. A 0.6 s
-       run split 0.3 s and 0.3 s by an epoch edge fell under the 0.5 s limit on both sides and read as
-       signal. The limit is tested on the whole run; only the samples INSIDE the window are counted,
-       the way `eegQualityCensus` counts a run over the whole record. The look-behind and look-ahead
-       stop at the limit, so a long run costs no more than one limit's worth of samples. */
-    var lead = 0,
-      trail = 0;
-    if (from < to && isFinite(sig[from])) {
-      rMin = rMax = sig[from];
-      for (i = from - 1; i >= 0 && lead < flatLimit && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i--) {
+    /* ONE RULE FOR A RUN THAT CROSSES A WINDOW EDGE, flat and rail alike (A2 of Tern batch 112, and
+       Tern #26250). The FULL run must reach the limit. Then the window counts its own samples of the
+       run when that inside part reaches the limit, and also when the outside part does not. So a 0.6 s
+       run that an epoch edge divides into 0.3 s and 0.3 s refuses the two epochs, and one last sample
+       of a flat epoch does not refuse the epoch behind it. The look-behind and the look-ahead stop at
+       the limit, so a long run costs no more than one limit's worth of samples. */
+    function crosses(inside, outside, limit) {
+      return inside < limit && outside < limit && inside + outside >= limit;
+    }
+    function countFlat(a, b) {
+      flatSamples += b - a;
+      flatRuns++;
+      if (ranges) ranges.push({ from: a, to: b, kind: 'flat' });
+    }
+    function atRail(v) {
+      return railable && (Math.abs(v - lo) <= railTol || Math.abs(v - hi) <= railTol);
+    }
+    function countRail(n) {
+      railSamples += n;
+      railRuns++;
+    }
+    /* The samples from `i` on, in direction `d`, that keep the spread of the run in `rMin`..`rMax`. */
+    function extend(i, d, stop, most) {
+      var n = 0;
+      for (; i !== stop && n < most && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i += d) {
         rMin = Math.min(rMin, sig[i]);
         rMax = Math.max(rMax, sig[i]);
-        lead++;
+        n++;
       }
+      return n;
+    }
+    function railReach(i, d, stop) {
+      var n = 0;
+      for (; i !== stop && n < railLimit && atRail(sig[i]); i += d) n++;
+      return n;
+    }
+    /* The run on the FIRST edge is measured alone, before the walk. The outside samples narrow the
+       spread that the inside may use, so a walk that starts with them can split a run that reaches the
+       limit inside the window. `head` is the inside part of the run that crosses the edge. */
+    var lead = 0,
+      head = 0;
+    if (from < to && isFinite(sig[from])) {
+      rMin = rMax = sig[from];
+      lead = extend(from - 1, -1, -1, flatLimit);
+      if (lead) head = 1 + extend(from + 1, 1, to, flatLimit);
     }
     for (i = from; i < to; i++) {
       var v = sig[i],
@@ -12324,38 +12093,21 @@ global.EegRegistry = {
         rMin = Math.min(rMin, v);
         rMax = Math.max(rMax, v);
       } else {
-        if (run + (i - run === from ? lead : 0) >= flatLimit) {
-          flatSamples += run;
-          flatRuns++;
-          if (ranges) ranges.push({ from: Math.max(from, i - run), to: i, kind: 'flat' });
-        }
+        if (run >= flatLimit) countFlat(i - run, i);
+        else if (i > from && i - run === from && crosses(head, lead, flatLimit)) countFlat(from, from + head);
         run = 1;
-        if (i > from) rMin = rMax = ok ? v : NaN; // at `from` the span keeps the look-behind
+        rMin = rMax = ok ? v : NaN; // at `from` too: the walk does not keep the outside samples
       }
-      if (railable && ok && (Math.abs(v - lo) <= railTol || Math.abs(v - hi) <= railTol)) railRun++;
+      if (atRail(v)) railRun++;
       else {
-        if (railRun >= railLimit) {
-          railSamples += railRun;
-          railRuns++;
-        }
+        if (railRun >= railLimit || (railRun && i - railRun === from && crosses(railRun, railReach(from - 1, -1, -1), railLimit))) countRail(railRun);
         railRun = 0;
       }
     }
-    if (to < sig.length && to > from && isFinite(sig[to - 1])) {
-      for (i = to; i < sig.length && trail < flatLimit && isFinite(sig[i]) && Math.max(rMax, sig[i]) - Math.min(rMin, sig[i]) <= span; i++) {
-        rMin = Math.min(rMin, sig[i]);
-        rMax = Math.max(rMax, sig[i]);
-        trail++;
-      }
-    }
-    if (run + (to - run === from ? lead : 0) + trail >= flatLimit) {
-      flatSamples += run;
-      flatRuns++;
-      if (ranges) ranges.push({ from: Math.max(from, to - run), to: to, kind: 'flat' });
-    }
-    if (railRun >= railLimit) {
-      railSamples += railRun;
-      railRuns++;
+    if (from < to) {
+      if (run >= flatLimit) countFlat(to - run, to);
+      else if (isFinite(sig[to - 1]) && crosses(run, extend(to, 1, sig.length, flatLimit), flatLimit)) countFlat(to - run, to);
+      if (railRun >= railLimit || (railRun && crosses(railRun, railReach(to, 1, sig.length), railLimit))) countRail(railRun);
     }
     return { n: to - from, finite: finite, flatSamples: flatSamples, flatRuns: flatRuns, railable: railable, railSamples: railSamples, railRuns: railRuns };
   }
@@ -12624,6 +12376,19 @@ global.EegRegistry = {
     return null;
   }
 
+  /* THE CLOCK BEHIND A HOLE THAT IS NOT FILLED (Tern #24090, finding G of #24078). The samples join across a
+     `hole-over-12h` seam, so an epoch time read from the sample index alone puts each later epoch early by
+     the whole hole: 13 h on a night with a 13 h hole. The part behind the seam keeps its own start, which
+     is the hole added to the epochs that start at the seam or behind it. A backward step moves NO
+     epoch, because two epochs would then hold one minute: it is named and measured, and the axis stays.
+     Give `Infinity` for the sum over the whole record. */
+  function holeMsBefore(seams, at) {
+    var ms = 0,
+      i;
+    for (i = 0; seams && i < seams.length; i++) if (seams[i] && seams[i].cause === 'hole-over-12h' && seams[i].firstSample <= at) ms += seams[i].stepMs;
+    return ms;
+  }
+
   /* RMS of a window, used for EMG tone and EOG activity. Null on an unusable window. */
   function rms(sig, from, to) {
     if (!sig) return null;
@@ -12864,10 +12629,16 @@ global.EegRegistry = {
 
      ∅ · A STAGE WITH NO EPOCH IS NOT A ROW OF ZEROS. It reads `rel: null` with `epochs: 0` and the
      reason `no-epoch-of-stage`. A stage that has epochs, none of them with a spectrum, is a different fact and
-     reads `no-spectrum-in-stage`. `stageEpochs` counts the epochs of the stage, and `epochs` counts those with a
-     spectrum, which are the ones behind the shares. A night where no scored epoch carries bands reads `byStage: null`.
+     reads `no-spectrum-in-stage`. `stageEpochs` counts the epochs of the stage, and `epochs` counts those behind
+     the shares. A night where no scored epoch carries bands reads `byStage: null`.
      Fewer epochs annotate rather than refuse (owner ruling 2026-09-17): `epochs` travels beside each
-     row, so a reader sees a share over three epochs as a share over three epochs. */
+     row, so a reader sees a share over three epochs as a share over three epochs.
+
+     ∅ · A STAGE THAT HAS EPOCHS AND NO SHARE SAYS WHY (Tern #26250). An epoch under
+     `BAND_COVER_FLOOR` has a spectrum and no band power to share out, so its five shares are rounding
+     noise. `nightBands` leaves it out, and so does this row, which counts it in `noBandPowerEpochs`.
+     The row reads `no-band-power` when at least one of its epochs has a spectrum, and
+     `no-spectrum-in-stage` when none has. `no-epoch-of-stage` is only for a stage that the night did not hold. */
   function stageBands(bands, stages) {
     if (!bands || !stages || bands.length !== stages.length) return { byStage: null, reason: 'no-epoch-bands' };
     var byStage = {},
@@ -12879,14 +12650,17 @@ global.EegRegistry = {
     for (i = 0; i < TRANSITION_KEYS.length; i++) {
       var key = TRANSITION_KEYS[i],
         rows = [],
-        inStage = 0;
+        inStage = 0,
+        noBand = 0;
       for (j = 0; j < stages.length; j++) {
         if (stages[j] !== key) continue;
         inStage++;
-        if (bands[j] && bands[j].rel) rows.push(bands[j].rel);
+        if (!bands[j] || !bands[j].rel) continue;
+        if (bands[j].bandCover >= BAND_COVER_FLOOR) rows.push(bands[j].rel);
+        else noBand++;
       }
       if (!rows.length) {
-        byStage[key] = { epochs: 0, stageEpochs: inStage, rel: null, reason: inStage ? 'no-spectrum-in-stage' : 'no-epoch-of-stage' };
+        byStage[key] = { epochs: 0, stageEpochs: inStage, noBandPowerEpochs: noBand, rel: null, reason: !inStage ? 'no-epoch-of-stage' : noBand ? 'no-band-power' : 'no-spectrum-in-stage' };
         continue;
       }
       any += rows.length;
@@ -12900,7 +12674,7 @@ global.EegRegistry = {
           )
         );
       }
-      byStage[key] = { epochs: rows.length, stageEpochs: inStage, rel: rel, reason: null };
+      byStage[key] = { epochs: rows.length, stageEpochs: inStage, noBandPowerEpochs: noBand, rel: rel, reason: null };
     }
     if (!any) return { byStage: null, reason: 'no-scored-epoch-with-bands' };
     return { byStage: byStage, reason: null };
@@ -13232,7 +13006,7 @@ global.EegRegistry = {
     }
 
     /* ── §🔒.7 · THE EPOCH TIMES ARE PLACED ON THE HOST AXIS WHEN ONE DISCIPLINES THIS RECORDING ──
-       `i * EPOCH_SEC * 1000` is a DEVICE duration, not a host one: `spe` is `round(EPOCH_SEC * fs)`
+       `i * spe / fs` is a DEVICE duration, not a host one: `spe` is `round(EPOCH_SEC * fs)`
        samples and `fs` counts samples per device-second, so the offset carries the device's whole
        rate error with it. At the measured -49.9 ppm an 8 h night places its last stage transition
        about 1.4 s off the host timeline, and `buildNodeExport` copies these times into
@@ -13250,14 +13024,20 @@ global.EegRegistry = {
       devMs0 = typeof rec.devMs0 === 'number' && isFinite(rec.devMs0) ? rec.devMs0 : null,
       corrMs = null,
       corrWhy = null,
+      devMs = [], // the device time of each epoch start, counted from the first sample
       qc;
+    /* An epoch holds `spe` whole samples. When 30 s is not a whole number of samples, the epoch is not 30 s
+       long, so its start comes from its first sample and the rate. At 99.95 Hz the count of 30 s steps is
+       4.8 s early after 8 h. At a whole number the step stays 30,000 ms exactly, with no rounding error. */
+    var epMs = Math.abs(spe - EPOCH_SEC * fs) < 1e-6 ? EPOCH_SEC * 1000 : (spe / fs) * 1000;
+    for (qc = 0; qc < nEp; qc++) devMs.push(Math.round(qc * epMs) + holeMsBefore(rec.clockSeams, qc * spe));
     if (!hostCorr) corrWhy = 'no-host-disciplined-axis';
     else if (devMs0 === null) corrWhy = 'no-device-anchor';
     else {
       var corr0 = hostCorr.correctionAt(devMs0),
         cs = [];
       for (qc = 0; qc < nEp; qc++) {
-        var cq = hostCorr.correctionAt(devMs0 + qc * EPOCH_SEC * 1000);
+        var cq = hostCorr.correctionAt(devMs0 + devMs[qc]);
         if (!isFinite(cq) || !isFinite(corr0)) {
           cs = null;
           break;
@@ -13296,7 +13076,7 @@ global.EegRegistry = {
         st2 = absAny || mainsOpen ? null : stages[i];
       hypnogram.push({
         epoch: i,
-        tMs: rec.t0Ms == null ? null : rec.t0Ms + i * EPOCH_SEC * 1000 + (corrMs ? corrMs[i] : 0),
+        tMs: rec.t0Ms == null ? null : rec.t0Ms + devMs[i] + (corrMs ? corrMs[i] : 0),
         stage: st2,
         conf: absAny || mainsOpen ? null : confs[i],
         /* THE DEEP SCORE BESIDE THE STAGE (brief §7 item 6). It is the deep class's posterior for
@@ -13833,7 +13613,8 @@ global.EegRegistry = {
           dropped++;
           continue;
         }
-        samp.push(env[i]);
+        /* A sample of a hole entered the filter as 0. It is no background, so it leaves the baseline. */
+        if (!mask[i]) samp.push(env[i]);
       }
       var base = median(samp);
       if (!(base > 0)) {
@@ -13846,7 +13627,7 @@ global.EegRegistry = {
       /* THE COVERED SAMPLES OF THIS EPOCH, at the full rate. `dropped` above counts the DECIMATED
          samples the baseline left out, which is a quarter of them, so it cannot state a span. */
       var maskedN = 0;
-      if (rm) for (i = 0; i < rm.length; i++) if (rm[i]) maskedN++;
+      for (i = from; i < to; i++) if (mask[i] || (rm && rm[i - from])) maskedN++;
       coveredN += to - from - maskedN;
       stageCoveredN[st] += to - from - maskedN;
       /* Runs above the LOW threshold of the epoch each sample lies in. An eligible epoch beside this
@@ -13905,7 +13686,48 @@ global.EegRegistry = {
      NO SILENT FALLBACK. The reader lives in another module, so a realm that did not load it gets a
      NAMED refusal. A guard that quietly returned null here would turn a load-order bug into "this
      file has no EEG", which is the same class of lie one layer up. */
-  var EEG_LABEL_RE = /\b(EEG|C3|C4|O1|O2|F3|F4|F7|F8|Fp1|Fp2|Fpz|Cz|Pz|AF7|AF8|TP9|TP10)\b/i;
+  /* `EEG` may carry a number (`EEG1`, `EEG_1`), so it needs no word end before a digit or an underscore.
+     T3 to T6 are the old names of the temporal electrodes T7, T8, P7 and P8. */
+  var EEG_LABEL_RE = /\b(?:EEG(?![a-z])|(?:C3|C4|O1|O2|F3|F4|F7|F8|T3|T4|T5|T6|T7|T8|P7|P8|Fp1|Fp2|Fpz|Cz|Pz|AF7|AF8|TP9|TP10)\b)/i;
+  /* WHAT MAY STAND FOR AN EEG CHANNEL (Tern #23910, finding N1 of #23877). A bare electrode name is a
+     weak match: `O2` is an occipital site and also the first word of `O2 Sat`, and a header that put the
+     oxygen channel first had it staged as a full hypnogram. So a label is a candidate when the pattern
+     matches, when it does not name another signal, and when its STATED unit is a voltage.
+     ∅ · AN ABSENT UNIT REFUSES NOTHING: many headers leave the field blank, and a blank is no statement
+     that the channel is something else. The frame then says `unit-not-stated`. */
+  var EEG_WORD_RE = /\bEEG(?![a-z])/i, // the word rule of EEG_LABEL_RE, so `EEG1` and `EEG_1` carry the word too
+    OTHER_SIGNAL_RE = /ECG|EKG|EMG|EOG|\bLEG/i,
+    /* One optional prefix sign before the `V`. The micro sign arrives as U+00B5, U+03BC, `u`, or the
+       replacement character of a reader that could not decode the byte. The reader makes one character
+       of each byte, so a UTF-8 micro sign arrives as two: C2 B5, or CE BC for the Greek letter. The
+       header field holds 8 characters, so `microvolt` arrives as `microvol`. */
+    VOLT_UNIT_RE = /^(?:[munµμ?\uFFFD]|\u00C2\u00B5|\u00CE\u00BC|(?:micro|milli|nano)-?)?V(?:ol(?:ts?)?)?$/i;
+  function eegUnitState(dim) {
+    var u = dim == null ? '' : String(dim).trim();
+    return u === '' ? 'not-stated' : VOLT_UNIT_RE.test(u) ? 'voltage' : 'not-voltage';
+  }
+  /* The pick over the header, in the header's own order: `{ pick, rule, candidates, unitRefused }`.
+     A label with the word `EEG` goes before a bare electrode name, and header order decides inside one
+     class. `rule` says which of the two decided. */
+  function eegPickChannel(labels, signals) {
+    var out = { pick: null, rule: 'first-eeg-label-in-header-order', candidates: [], unitRefused: [] },
+      worded = null,
+      i;
+    for (i = 0; i < labels.length; i++) {
+      var word = EEG_WORD_RE.test(labels[i]);
+      if (!EEG_LABEL_RE.test(labels[i]) || (!word && OTHER_SIGNAL_RE.test(labels[i]))) continue;
+      if (eegUnitState(signals[labels[i]].dim) === 'not-voltage') {
+        out.unitRefused.push(labels[i]);
+        continue;
+      }
+      out.candidates.push(labels[i]);
+      if (word && worded === null) worded = labels[i];
+    }
+    if (!out.candidates.length) return out;
+    out.pick = worded === null ? out.candidates[0] : worded;
+    if (out.pick !== out.candidates[0]) out.rule = 'eeg-word-before-electrode-name';
+    return out;
+  }
 
   /* ── EDF+D: EACH RECORD AT ITS OWN ONSET (Tern batch 190 F1, EF-1) ──────────────────────────
      An `EDF+D` file states the onset of every data record, and the reader decodes the records end to
@@ -13922,7 +13744,16 @@ global.EegRegistry = {
   function edfPlaceRecords(edf, ch) {
     var cont = edf.continuity == null ? null : edf.continuity;
     var out = { samples: ch.data, shiftSec: 0, time: { continuity: cont, placed: 'end-to-end', reason: null, gapCount: 0, gapSec: 0, gaps: [] } };
-    if (cont !== 'D') return out;
+    if (cont !== 'D') {
+      /* A CONTINUOUS FILE STATES THE FRACTION OF ITS START in the onset of its first record, because the
+         header stamp holds whole seconds. That onset is from 0 to below 1 s. Another value contradicts the
+         header stamp, so it moves nothing and is named. */
+      var first = cont === 'C' && edf.startOnsetSec != null ? edf.startOnsetSec : null;
+      if (first === null) return out;
+      if (first >= 0 && first < 1) out.shiftSec = first;
+      else out.time.reason = 'start-onset-out-of-range';
+      return out;
+    }
     var on = edf.recordOnsets,
       nRec = edf.recordsRead,
       spr = ch._spr,
@@ -13989,29 +13820,21 @@ global.EegRegistry = {
     var edf = lib.readEDF(arrayBuffer);
     if (!edf || !edf.signals) return { ok: false, reason: 'edf-unreadable' };
     var labels = Object.keys(edf.signals),
-      pick = null,
-      i;
+      auto = eegPickChannel(labels, edf.signals),
+      pick = auto.pick;
     if (opts.channel) {
       if (labels.indexOf(opts.channel) < 0) return { ok: false, reason: 'named-channel-absent', channels: labels };
       pick = opts.channel;
-    } else {
-      for (i = 0; i < labels.length; i++) {
-        if (EEG_LABEL_RE.test(labels[i])) {
-          pick = labels[i];
-          break;
-        }
-      }
+      if (eegUnitState(edf.signals[pick].dim) === 'not-voltage') return { ok: false, reason: 'named-channel-not-voltage', channel: pick, unit: edf.signals[pick].dim, channels: labels };
     }
-    if (!pick) return { ok: false, reason: 'no-eeg-channel', channels: labels };
+    if (!pick) return { ok: false, reason: auto.unitRefused.length ? 'eeg-label-not-voltage' : 'no-eeg-channel', channels: labels };
     /* THE PICK RULE IS STATED, NOT IMPLIED (row `2026-11-30-eegdex-channel-pick-follows-edf-header-order`).
-       With no name given, the node takes the FIRST label that matches `EEG_LABEL_RE` in the header's
-       own order. The pattern ranks no derivation over another, so on a file with two EEG labels the
-       header order decides which one stages: 5,081 of 5,136 SHHS1 headers carry more than one (board
-       #10281). The pick does not change here. What changes is that every successful ingest names its
-       rule and every label the pattern matched, so a reader sees that another derivation sat in the file. */
-    var candidates = [];
-    for (i = 0; i < labels.length; i++) if (EEG_LABEL_RE.test(labels[i])) candidates.push(labels[i]);
-    var rule = opts.channel ? 'named' : 'first-eeg-label-in-header-order';
+       `eegPickChannel` ranks the word `EEG` over a bare electrode name and ranks no derivation over
+       another, so on a file with two EEG labels the header order decides which one stages: 5,081 of 5,136
+       SHHS1 headers carry more than one (board #10281). Every successful ingest names its rule and every
+       candidate, so a reader sees that another derivation sat in the file. */
+    var candidates = auto.candidates;
+    var rule = opts.channel ? 'named' : auto.rule;
     var ch = edf.signals[pick];
     /* §∅ — the reader writes `fs: null` when the record duration is zero, which means "no periodic
        sampling", not "zero hertz". A rate we do not have is not recoverable from a sample count. */
@@ -14037,6 +13860,7 @@ global.EegRegistry = {
       channelRule: rule,
       channelCandidates: candidates,
       unit: ch.dim || null,
+      unitReason: eegUnitState(ch.dim) === 'not-stated' ? 'unit-not-stated' : null,
       /* THE DECLARED FULL-SCALE RANGE, which only this road has. `cpapdex-edf.js` reads `physMin`
          and `physMax` per signal out of the header, and the rail census below cannot run without
          them: a clip is a sample AT A DECLARED BOUND, never a sample that looks loud. */
@@ -14086,7 +13910,29 @@ global.EegRegistry = {
      that restarts inside a file puts the counter and the index back to 0, so no counter measures the
      silence and the device time alone does, held against the host stamps. */
   var MUSE_GAP_HOST_TOL_NS = 10e9, // a counted loss past one index cycle sits this close to the host gap
-    MUSE_RESTART_TOL_NS = 2e9; // past this the device clock itself moved at the restart
+    MUSE_RESTART_TOL_NS = 2e9, // past this the device clock itself moved at the restart
+    MUSE_HOLE_MAX_NS = 12 * 3600e9, // a longer hole is a seam between two recordings and is not filled
+    MUSE_RATIO_MIN_PACKETS = 64, // fewer packets than this state no EEG records per packet
+    MUSE_WITNESS_TOL = 0.1, // the packet witness agrees within a tenth of the device count,
+    MUSE_WITNESS_MIN = 16; // or within 16 records, which is a few packets at the edges of the loss
+
+  /* THE THIRD WITNESS OF A LOSS: THE PACKET COUNTER (Tern #23927, finding MU1 of #23911). When the host
+     clock steps inside a dropout, the index and the device time agree and the host gap does not, and the
+     reader then took the host gap: 300 lost records became a hole of an hour. The packet counter decides
+     between the two.
+     A PACKET IS NOT A RECORD, because one packet carries records of several tags. `eegPerPacket` is the
+     ratio this file showed before the loss, and it turns the packet loss into EEG records. The counter
+     turns over at 65536, so a device count that needs a whole turn is no count this witness can confirm.
+     Across a file seam, an unreadable row or a blank counter the packet loss is a part of the whole, so
+     it falls short of the device count and confirms nothing.
+     IT NEEDS NO HOST CLOCK. With no host stamp beside the loss, this counter is the only witness past one
+     turn of the index, and without it 300 lost records read as 44 (Tern #25393). */
+  function musePacketsConfirm(cur, missed) {
+    if (!(cur.eegPerPacket > 0)) return false;
+    var tol = Math.max(MUSE_WITNESS_MIN, MUSE_WITNESS_TOL * missed);
+    if ((missed + tol) / cur.eegPerPacket >= 65536) return false;
+    return Math.abs(cur.packetLoss * cur.eegPerPacket - missed) <= tol;
+  }
 
   /* One EEG record against the one before it: `{ missed, spanNs, restart }`. `missed` is the count of
      records between the two. `spanNs` is the device time between them, or `null` when the header does
@@ -14105,6 +13951,7 @@ global.EegRegistry = {
     out.restart = true;
     if (spanNs < 0) {
       out.backward = true;
+      out.stepMs = Math.round(spanNs / 1e6);
       out.missed = 0;
       out.spanNs = null;
       return;
@@ -14132,7 +13979,7 @@ global.EegRegistry = {
       n = Math.round(dNs / lib.EEG_RECORD_NS);
     var agree = (n - 1 - m8) % 256 === 0;
     if (agree && n < 1 && n > -256) out.old = true;
-    else if (agree && n >= 1 && (n <= 256 || (hostNs !== null && Math.abs(hostNs - dNs) <= MUSE_GAP_HOST_TOL_NS))) {
+    else if (agree && n >= 1 && (n <= 256 || (hostNs !== null && Math.abs(hostNs - dNs) <= MUSE_GAP_HOST_TOL_NS) || musePacketsConfirm(cur, n - 1))) {
       out.missed = n - 1;
       out.spanNs = dNs;
     } else if (cur.seqBroken && hostNs !== null) {
@@ -14197,6 +14044,8 @@ global.EegRegistry = {
       prevTick = null,
       seqBroken = false,
       pendingLost = 0,
+      packets = 0,
+      packetEeg = 0,
       seq,
       base,
       cur,
@@ -14254,8 +14103,24 @@ global.EegRegistry = {
           prevTick = null;
           continue;
         }
-        cur = { index: rec.index, tick: rec.tick, base: base, hostMs: hostMs, seqBroken: seqBroken };
+        cur = {
+          index: rec.index,
+          tick: rec.tick,
+          base: base,
+          hostMs: hostMs,
+          seqBroken: seqBroken,
+          packetLoss: pendingLost,
+          eegPerPacket: packets >= MUSE_RATIO_MIN_PACKETS ? packetEeg / packets : null
+        };
         gap = museGap(lib, prev, cur);
+        /* A HOLE OF MORE THAN 12 h IS NOT FILLED. No night holds one: it is a clock that moved, or two
+           recordings in one drop. The filled hole took 559 MB at 24 h and threw at 30 days. The seam
+           refuses its epoch, as a backward step does, and its `cause` and `stepMs` say why. */
+        if (gap.missed * lib.EEG_RECORD_NS > MUSE_HOLE_MAX_NS) {
+          clockSeams.push({ firstSample: out.length, reason: 'clock-seam', cause: 'hole-over-12h', stepMs: Math.round((gap.missed * lib.EEG_RECORD_NS) / 1e6) });
+          gap.missed = 0;
+          gap.spanNs = null;
+        }
         if (gap.old) {
           repeats++; // the link delivered one record twice
           continue;
@@ -14268,7 +14133,7 @@ global.EegRegistry = {
            hole and counts NO loss: nothing was lost, and the axis simply stopped being one axis. The
            sample offset travels to `analyze`, which refuses the one epoch holding it. The list has NO limit
            (Tern #23727, E1): it is what refuses, and with a limit of 64 the epoch of the 65th step got a stage. */
-        if (gap.backward) clockSeams.push({ firstSample: out.length, reason: 'clock-seam' });
+        if (gap.backward) clockSeams.push({ firstSample: out.length, reason: 'clock-seam', cause: 'host-clock-back', stepMs: gap.stepMs });
         pendingLost = 0;
         seqBroken = false;
         if (missed) {
@@ -14292,6 +14157,8 @@ global.EegRegistry = {
         if (t0Row === null) t0Row = row;
         eegRecords++;
       }
+      packets++;
+      for (r = 0; r < pkt.packet.records.length; r++) if (pkt.packet.records[r].tag === lib.TAG_EEG) packetEeg++;
       if (rowTick === null) continue;
       /* §🔒.7 — an anchor is `{ devMs, hostMs }` from the SAME row, and a row with no parseable host
          stamp contributes none rather than a fabricated one. */
@@ -14323,7 +14190,7 @@ global.EegRegistry = {
        out: this node quotes no rate to gate.
 
        The quantity that DOES carry the drift reaches the bus. `compute` places every epoch at
-       `t0Ms + i * EPOCH_SEC * 1000`, which is device-index arithmetic, and `buildNodeExport` copies
+       `t0Ms + i * spe / fs`, which is device-index arithmetic, and `buildNodeExport` copies
        it into `ganglior_events[].t` and `.tMs`. At -49.9 ppm an 8 h night publishes its last stage
        transition about 1.4 s off the host timeline, so a fusion consumer pairs it against another
        device's beat on the wrong axis. §🔒.7's line is that a drawn axis may be PLACED on the host
@@ -14405,6 +14272,8 @@ global.EegRegistry = {
         anchors: anchors.length,
         n: ax.n == null ? null : ax.n,
         ppm: ax.ppm == null ? null : ax.ppm,
+        /* The span the rate was measured over: §🔒.7 quotes no rate without it. */
+        spanMs: ax.spanMs == null ? null : ax.spanMs,
         independent: ax.independent == null ? null : ax.independent,
         /* ── THE FIVE FIELDS A TRIMMED AXIS DROPS, AND WHAT DROPPING THEM PUBLISHES ──────────────
            Measured 2026-11-15 against `dex-export.js timingBlock`, which is the one consumer of an
@@ -14466,7 +14335,16 @@ global.EegRegistry = {
        print the power unit it actually has. A synthetic frame declares none, and a renderer then
        says the amplitude unit is undeclared instead of asserting µV². */
     res.unit = frame.unit || null;
-    res.durSec = +(sig.length / fs).toFixed(1);
+    if (frame.unitReason) res.unitReason = frame.unitReason;
+    /* From the first sample to the last one, so start plus duration is the end. A hole that is not
+       filled holds no samples, and it is still a part of that span. */
+    res.durSec = +(sig.length / fs + holeMsBefore(seams, Infinity) / 1000).toFixed(1);
+    /* The seams, by epoch, with the cause and the size of each. Absent when there is none. */
+    if (seams && seams.length) {
+      res.clockSeams = seams.map(function (s) {
+        return { epoch: Math.floor(s.firstSample / Math.round(EPOCH_SEC * fs)), cause: s.cause || null, stepMs: s.stepMs == null ? null : s.stepMs };
+      });
+    }
     /* ∅ · THE INGEST'S OWN COMPLETENESS FLAG, carried and never derived here (Tern batch 52 C4).
        The EDF road sets it when the last data record is cut, and the raw Muse road sets it when the
        stream lost records. A frame that declares no flag (a synthetic or a serialised frame) reads
@@ -14481,6 +14359,16 @@ global.EegRegistry = {
     res.lossReason = frame.lossReason == null ? null : frame.lossReason;
     res.recordTime = frame.recordTime && typeof frame.recordTime === 'object' ? frame.recordTime : null;
     res.source = frame.source || null;
+    /* X2: WHAT A TRUNCATED MUSE NIGHT LOST. `truncated` alone says that something is absent. The
+       reader counted it, so the counts travel. Present on the frame-file road only. */
+    if (res.source === 'muse-raw' && frame.frames) {
+      res.streamLoss = {
+        gapCount: eegKeep(frame.frames.gapCount),
+        lostRecords: eegKeep(frame.frames.lostRecords),
+        refusedRows: eegKeep(frame.frames.refusedRows),
+        unparsable: eegKeep(frame.frames.unparsable)
+      };
+    }
     /* EVERY LABEL THE FILE CARRIES, not only the one this node staged. The signal-quality table
        draws a column per channel, and a label this node did not read is a fact about the file that
        the analysed channel cannot state (SIGNAL-QUALITY-TABLE §3, board #9464). */
@@ -15097,6 +14985,12 @@ global.EegRegistry = {
      reached this node unread. A label this node did not stage carries `not-applicable` on every
      fact, so `sq-table.js` drops the column and keeps its scope-card census — the ruling's first
      row, applied per channel instead of per node. */
+  /* THE ONE CALL OF THE TIMING BLOCK, so the export and the quality table state one timing source. */
+  function eegTimingBlock(summary) {
+    if (typeof DexExport === 'undefined' || !DexExport || !DexExport.timingBlock) return null;
+    return DexExport.timingBlock(summary.hostAxis ? { hostAxis: summary.hostAxis } : {});
+  }
+
   function eegSignalQuality(summary) {
     summary = summary || {};
     var q = summary.sqCensus || null;
@@ -15109,21 +15003,32 @@ global.EegRegistry = {
        the measurement cannot be made, which is `failed` and DRAWS with its reason (board #9467 row
        4), not `not-applicable`. The raw-frame road hands over a real report and the cell is the
        measurement. */
-    var axPpm = ax && typeof ax.ppm === 'number' && isFinite(ax.ppm) ? ax.ppm : NaN;
+    /* X1: A RATE NEEDS TWO CLOCKS (§🔒.7: read `independent`, never a ~0 ppm). A host column that is
+       the device time rounded gives a rate near 0 and measures nothing, and a drawn device column is
+       no clock. An axis that gives no verdict is not a measured one, so only a plain `true` and a
+       plain `false` admit the rate. */
+    var twoClocks = !!ax && ax.ok === true && ax.independent === true && ax.deviceDrawn === false;
+    var axPpm = twoClocks && typeof ax.ppm === 'number' && isFinite(ax.ppm) ? ax.ppm : NaN;
+    var axBlock = ax ? eegTimingBlock(summary) : null;
+    var axWhy = ax
+      ? ax.reason || ax.drawnReason || ax.inertReason || (twoClocks ? 'the host axis placed no rate and named no reason' : 'the axis gives no verdict that the two columns are independent clocks')
+      : null;
     var timing = _sqCell(
       axPpm,
       'ppm of the device rate against the host axis',
-      ax
-        ? ax.reason || 'the host axis placed no rate and named no reason'
-        : 'no second clock on this input: an EDF header and a synthetic frame each carry one clock and no host stamp column, so there is nothing to measure the device rate against',
+      ax ? axWhy : 'no second clock on this input: an EDF header and a synthetic frame each carry one clock and no host stamp column, so there is nothing to measure the device rate against',
       {
         independent: ax && ax.independent != null ? ax.independent : null,
         anchors: ax && ax.anchors != null ? ax.anchors : null,
         spanMs: ax && ax.spanMs != null ? ax.spanMs : null,
-        timingSource: ax ? ax.timingSource || null : 'device',
-        resyncs: ax && ax.resyncs != null ? ax.resyncs : null
+        timingSource: ax ? (axBlock ? axBlock.timingSource : null) : 'device'
       }
     );
+    /* X3: THE RECORDER DOES WRITE TWO COMPANIONS beside each frame file. This node opens neither. */
+    var roadSidecars =
+      summary.source === 'muse-raw'
+        ? 'the recorder writes `_RAWRUNS.txt` and `_RAWSEAMS.txt` beside each frame file, and this node reads neither: it measures each gap from the frames themselves'
+        : 'an EDF file and a synthetic night carry no companion file, so this node has none to read and none to miss';
     var out = { epochSec: summary.epochSec == null ? EPOCH_SEC : summary.epochSec, channels: {} };
     labels.forEach(function (label) {
       var mine = label === picked;
@@ -15197,17 +15102,16 @@ global.EegRegistry = {
           changed: [],
           unchanged: ['coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains', 'nodeSqi'],
           how: 'no sidecar reaches this node, so every cell’s before value and after value are one number',
-          population: 'the sidecar registry of `tools/sidecar-census.mjs`, read row by row: no RUNS row and no SEAMS row names an EEG stream, so this node reads none',
+          population: roadSidecars,
           measuredOn: null
         }
       };
     });
-    /* §3b — AN EMPTY LEDGER, AND THE REASON IT IS EMPTY. The census registry declares RUNS rows for
-       the ECG, optical and motion streams and SEAMS rows for five streams, and NONE of them names
-       an EEG stream. So the honest ledger is empty: a row per sidecar this node could read, of
-       which there are none. The table states the absence rather than drawing a clean ledger. */
+    /* §3b — AN EMPTY LEDGER, AND THE REASON IT IS EMPTY. A row is a companion file that this node
+       read, and it reads none on any road. The table states the reason of its own road rather than
+       drawing a clean ledger. */
     out.sidecars = [];
-    out.sidecarsReason = 'the box writes no EEG validity companion: `tools/sidecar-census.mjs` declares no RUNS row and no SEAMS row for an EEG stream, so this node has none to read and none to miss';
+    out.sidecarsReason = roadSidecars;
     return out;
   }
 
@@ -15272,7 +15176,7 @@ global.EegRegistry = {
            Guarded like every other `DexExport` reach in this file; `dex-export.js` is inlined in
            every bundle that builds an export and co-loaded by every realm that does, so a `null`
            here is a load-order bug and the export-parity group reds on it. */
-        timing: typeof DexExport !== 'undefined' && DexExport && DexExport.timingBlock ? DexExport.timingBlock(summary.hostAxis ? { hostAxis: summary.hostAxis } : {}) : null
+        timing: eegTimingBlock(summary)
       },
       sleep: {
         epochSec: summary.epochSec == null ? EPOCH_SEC : summary.epochSec,
@@ -15335,6 +15239,9 @@ global.EegRegistry = {
         swaDecayPctPerPeriod: swa.decayPctPerPeriod == null ? null : swa.decayPctPerPeriod,
         swaReason: swa.reason || null,
         swaPeriods: swa.periods || [],
+        /* The stretches behind the percentage: how many the night holds, how many gave a median and how
+           many were excluded. A compatible ADDITION: an older export has no such key. */
+        swaPopulation: swa.population || null,
         bands: summary.bands || null
       },
       quality: {
@@ -15351,6 +15258,9 @@ global.EegRegistry = {
         numRecords: summary.numRecords == null ? null : summary.numRecords,
         /* The reason the start stamp is absent, beside the absence itself. */
         t0Reason: summary.t0Reason || null,
+        /* Present only when the clock broke, so an export with one clean clock keeps its bytes. */
+        ...(summary.clockSeams ? { clockSeams: summary.clockSeams } : {}),
+        ...(summary.streamLoss ? { streamLoss: summary.streamLoss } : {}),
         /* THE PICK RULE rides `quality` and not `recording`: `export-schema.js` scrubs `recording` to an
            allow-list carried by 11 bundles, and `quality` is a declared envelope bag whose keys survive. */
         channelRule: summary.channelRule || null,
@@ -15370,6 +15280,7 @@ global.EegRegistry = {
       out.quality.lossPosition = summary.lossPosition == null ? null : summary.lossPosition;
       out.quality.lossReason = summary.lossReason || null;
     }
+    if (summary.unitReason) out.quality.unitReason = summary.unitReason;
     if (summary.recordTime && summary.recordTime.continuity === 'D') {
       var rt = summary.recordTime;
       out.quality.recordTime = { placed: rt.placed, reason: rt.reason, gapCount: rt.gapCount, gapSec: rt.gapSec };
@@ -15401,7 +15312,9 @@ global.EegRegistry = {
     var rec = (el && el.recording) || {},
       sl = (el && el.sleep) || {},
       q = (el && el.quality) || {},
-      spm = sl.spindlesPerMin || null;
+      spm = sl.spindlesPerMin || null,
+      /* Three counts, or nothing: a changed file can hold a number or a text here. */
+      swp = sl.swaPopulation && typeof sl.swaPopulation === 'object' && !Array.isArray(sl.swaPopulation) ? sl.swaPopulation : null;
     return {
       _reviewMode: true,
       _fromExport: true,
@@ -15441,7 +15354,18 @@ global.EegRegistry = {
         reason: eegKeep(sl.spindleReason),
         population: eegKeep(sl.spindlePopulation)
       },
-      swa: { decayPctPerPeriod: eegKeep(sl.swaDecayPctPerPeriod), reason: eegKeep(sl.swaReason), periods: Array.isArray(sl.swaPeriods) ? sl.swaPeriods : [] },
+      swa: {
+        decayPctPerPeriod: eegKeep(sl.swaDecayPctPerPeriod),
+        reason: eegKeep(sl.swaReason),
+        periods: Array.isArray(sl.swaPeriods) ? sl.swaPeriods : [],
+        /* An older export holds the measured stretches and not their population. The number of measured
+           stretches is the length of that list. Nobody wrote how many were excluded, so that stays null. */
+        population: swp
+          ? { stretches: eegKeep(swp.stretches), measured: eegKeep(swp.measured), excluded: eegKeep(swp.excluded) }
+          : Array.isArray(sl.swaPeriods)
+            ? { stretches: null, measured: sl.swaPeriods.length, excluded: null }
+            : null
+      },
       bands: eegKeep(sl.bands),
       quality: {
         analyzablePct: eegKeep(q.analyzablePct),
@@ -15456,6 +15380,8 @@ global.EegRegistry = {
       recordsRead: eegKeep(q.recordsRead),
       numRecords: eegKeep(q.numRecords),
       t0Reason: eegKeep(q.t0Reason),
+      clockSeams: Array.isArray(q.clockSeams) ? q.clockSeams : null,
+      streamLoss: q.streamLoss && typeof q.streamLoss === 'object' ? q.streamLoss : null,
       channelRule: eegKeep(q.channelRule),
       channelCandidates: eegKeep(q.channelCandidates),
       refused: eegKeep(q.refused)
@@ -15802,6 +15728,43 @@ __exports.EEGDSP = window.EEGDSP;
     'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
 
+  /* ∅ · WHY A SPINDLE, SLOW-WAVE OR BAND RESULT IS ABSENT, in the reader's words. The engine's keys are
+     the authority, so an untranslated key prints raw. */
+  var RESULT_WHY = {
+    'no-samples': 'the record holds no samples',
+    'no-sample-rate': 'the record states no sample rate',
+    'no-hypnogram': 'the night has no stage series, so no epoch was searched',
+    'no-staged-epoch': 'no epoch has a stage, so no epoch was searched',
+    'no-staged-nrem-epoch': 'no epoch was scored light or deep, so no epoch was searched',
+    'no-baseline-in-any-staged-epoch': 'no light or deep epoch has a signal level to compare with',
+    'every-staged-epoch-too-short': 'every light or deep epoch is too short to hold a spindle',
+    'no-eligible-staged-epoch': 'each light or deep epoch is too short or has no signal level to compare with',
+    'no-spindle-answer': 'this summary carries no spindle answer',
+    'no-epoch-bands': 'the band powers and the stages do not cover the same epochs',
+    'no-sleep-onset': 'sleep never began in this recording',
+    'under-two-nrem-stretches': 'under two NREM stretches are long enough to measure, so there is no trend',
+    'no-first-stretch-power': 'the first NREM stretch has no delta power to compare with',
+    'no-swa-answer': 'this summary carries no slow-wave trend',
+    'no-analyzable-epoch': 'no epoch has a spectrum',
+    'no-band-power': 'the five bands hold none of this night’s power',
+    'no-epoch-with-theta-power': 'no epoch has theta power to divide by',
+    'no-epoch-with-a-spectral-edge': 'no epoch has a spectral edge'
+  };
+  function resultWhy(key, absent) {
+    return key ? RESULT_WHY[key] || key : absent || 'absent, with no reason given';
+  }
+
+  /* The minutes a spindle rate divides by. The engine divides by the COVERED minutes, so the page
+     prints those. An older export carries the span only, and the text then says that. */
+  function spindleMinutes(pop) {
+    if (pop && pop.coveredMin != null) return num(pop.coveredMin, 1) + ' measured NREM min';
+    if (pop && pop.eligibleMin != null) return num(pop.eligibleMin, 0) + ' staged NREM min; the measured minutes are not stated';
+    return 'an unstated number of NREM min';
+  }
+  function spindleStage(byStage, k) {
+    return k + ' ' + (byStage[k] == null ? '— (no ' + k + ' epoch was searched)' : num(byStage[k], 2));
+  }
+
   /* The twelve architecture rows, in the order a reader walks a night: how much, how well, of what,
      how long until, how broken. Each entry is [registry abbr, key, decimals, suffix]. The abbr IS
      the badge key, so a row whose label is not a registry abbr would mint nothing and the coverage
@@ -15968,7 +15931,7 @@ __exports.EEGDSP = window.EEGDSP;
 
   // the samples after the last whole epoch reach no epoch, no band and no stage (JAY-EEG-2)
   function tailNote(q) {
-    return q && q.tailSec > 0 ? 'the last ' + num(q.tailSec, 1) + ' s fill no whole epoch, so no figure reads them' : '';
+    return q && q.tailSec > 0 ? 'the last ' + num(q.tailSec, q.tailSec < 0.1 ? 3 : 1) + ' s fill no whole epoch, so no figure reads them' : '';
   }
 
   /* ── ESA-1 · THE SCORED COUNT TRAVELS WITH THE ANSWER, AND NOW THE SURFACE PRINTS IT ───────────
@@ -16016,6 +15979,7 @@ __exports.EEGDSP = window.EEGDSP;
      A summary that carries no rule prints nothing, never a guessed rule. */
   var CHANNEL_RULE_TEXT = {
     'first-eeg-label-in-header-order': 'first EEG label in the header order',
+    'eeg-word-before-electrode-name': 'the word EEG in the label, before a bare electrode name',
     'first-electrode-in-packing-order': 'first electrode in the device packing order',
     named: 'named by the reader'
   };
@@ -16033,6 +15997,18 @@ __exports.EEGDSP = window.EEGDSP;
   function clock(tMs) {
     if (tMs == null) return '—';
     return global.EEGDSP && typeof global.EEGDSP.fmtClock === 'function' ? global.EEGDSP.fmtClock(tMs) : '—';
+  }
+
+  /* The start of a RECORDING carries its date: two nights that begin at 23:10 are not one night. The
+     floating `tMs` reads back through UTC only (§🔒.5). An absent start stays one dash, with no date. */
+  function startStamp(tMs) {
+    var d = new Date(Number.isFinite(tMs) ? tMs : NaN);
+    if (Number.isNaN(d.getTime())) return '—'; // no stamp, or a number that no date can hold
+    var two = function (n) {
+      return String(n).padStart(2, '0');
+    };
+    var c = clock(tMs);
+    return d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()) + (c === '—' ? '' : ' ' + c);
   }
 
   /* ── THE HYPNOGRAM ────────────────────────────────────────────────────────────────────────────
@@ -16143,6 +16119,37 @@ __exports.EEGDSP = window.EEGDSP;
     return 'The model also reads the place of each epoch in the night, and it takes that place from this recording alone, from its first epoch to its last. The fit read whole nights. A recording of a part of a night is thus read as a whole night, and some of its epochs can get a different class than the whole night gives them.';
   }
 
+  /* A STAGE NAME THAT THE STRIP CANNOT DRAW. An export of this node from before 2026-11-26 holds `W`, `N1`,
+     `N2` and `N3`. Its epochs are scored, but no colour and no legend entry fits them, so they looked
+     unscored. The card names the stored names and maps none of them: `light` here is not N1 and not N2. */
+  function otherStagesNote(hyp) {
+    var n = 0,
+      names = [],
+      i,
+      st;
+    for (i = 0; i < hyp.length; i++) {
+      st = hyp[i] ? hyp[i].stage : null;
+      if (st == null || STAGE_ORDER.indexOf(st) >= 0) continue;
+      n++;
+      if (names.indexOf(String(st)) < 0) names.push(String(st));
+    }
+    if (!n) return '';
+    names.sort();
+    return (
+      '<p class="chart-note">' +
+      esc(
+        n +
+          ' of ' +
+          hyp.length +
+          ' epochs have a stage name that this page does not draw: ' +
+          names.slice(0, 8).join(', ') +
+          (names.length > 8 ? ' and ' + (names.length - 8) + ' more' : '') +
+          '. These epochs are scored, but this page has no colour for them, so it hatches them. An EEGDex export from before 2026-11-26 can hold W, N1, N2 and N3. The page does not map these names to its four classes.'
+      ) +
+      '</p>'
+    );
+  }
+
   function hypnoHtml(summary, truth) {
     var hyp = (summary && summary.hypnogram) || [];
     if (!hyp.length) return '<p class="eg-empty">No epochs to draw.</p>';
@@ -16164,7 +16171,7 @@ __exports.EEGDSP = window.EEGDSP;
       var h = hyp[from],
         t = clock(h.tMs) + ' · ';
       if (to - from > 1) return t + (cls == null ? 'unscored' : cls) + ' · ' + (to - from) + ' epochs merged, most common class';
-      if (cls == null) return t + 'unscored — ' + (h.absentReason || 'no reason given');
+      if (cls == null) return t + 'unscored — ' + (ABSENCE_WHY[h.absentReason] || h.absentReason || 'no reason given');
       return t + cls + (h.conf == null ? '' : ' · confidence ' + num(h.conf, 2)) + (h.deepScore == null ? '' : ' · deep score ' + num(h.deepScore, 2));
     });
     for (i = 0; i < STAGE_ORDER.length; i++) {
@@ -16226,9 +16233,13 @@ __exports.EEGDSP = window.EEGDSP;
       eps +
       '</div><div class="eg-legend">' +
       legend +
-      '</div><p class="chart-note">' +
+      '</div>' +
+      otherStagesNote(hyp) +
+      '<p class="chart-note">' +
       esc(
-        'A hatched column is an epoch with no class, and its hover carries the reason. ' +
+        (per > 1
+          ? 'A hatched column has none of the four classes below as its most common result, and its hover carries that result. '
+          : 'A hatched column is an epoch with none of the four classes below, and its hover carries the reason or the stored name. ') +
           (per > 1 ? 'Each column merges ' + per + ' epochs and draws their most common class. A tie with an unscored epoch reads as unscored. A tie of two classes takes the earlier one. ' : '') +
           'Four classes: wake, light, deep and REM. `light` is the one non-deep NREM class this model names, and it is neither N1 nor N2. ' +
           'Each column’s hover carries the deep score beside the class: the model’s own posterior for the deep class in that epoch, so a light epoch that came near deep says so. It inherits the stager’s grade like every other number from this series, it is not a depth measurement, and no heart signal enters it.'
@@ -16254,8 +16265,8 @@ __exports.EEGDSP = window.EEGDSP;
   function bandHtml(summary) {
     var b = summary && summary.bands;
     if (!b) return '<p class="eg-empty">No spectrum in this summary.</p>';
-    if (b.reason) return '<p class="eg-empty">' + esc('No band summary — ' + b.reason) + '</p>';
-    if (!b.rel && b.relReason) return '<p class="eg-empty">' + esc('No band shares — ' + b.relReason + ': the five bands hold none of this night’s power') + '</p>';
+    if (b.reason) return '<p class="eg-empty">' + esc('No band summary — ' + resultWhy(b.reason)) + '</p>';
+    if (!b.rel && b.relReason) return '<p class="eg-empty">' + esc('No band shares — ' + resultWhy(b.relReason)) + '</p>';
     var rel = b.rel || {},
       pop = b.population || {},
       /* ∅ · the five medians rest on `shareEpochs`, never on `withBands`. An epoch with a spectrum but
@@ -16279,13 +16290,17 @@ __exports.EEGDSP = window.EEGDSP;
       k = BAND_ORDER[i];
       rows += row(BAND_LABEL[k], pct(rel[k]), BAND_EDGE[k]);
     }
-    rows += row('α/θ', num(b.alphaTheta, 3), b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs with theta power');
+    rows += row(
+      'α/θ',
+      num(b.alphaTheta, 3),
+      b.alphaTheta == null ? resultWhy(b.ratioReason, 'refused') : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs with theta power'
+    );
     /* The edge carries the CEILING in its own subtext, because 95 % of a 45 Hz band is a different
        claim from 95 % of the channel, and a reader cannot see the ceiling in the number. */
     rows += row(
       'SEF95',
       b.sef95 == null ? '—' : num(b.sef95, 2) + ' Hz',
-      b.sef95 == null ? b.sefReason || 'refused' : 'median over ' + (pop.sefEpochs == null ? '—' : pop.sefEpochs) + ' epochs · 95 % of (0, 45] Hz power'
+      b.sef95 == null ? resultWhy(b.sefReason, 'refused') : 'median over ' + (pop.sefEpochs == null ? '—' : pop.sefEpochs) + ' epochs · 95 % of (0, 45] Hz power'
     );
     return (
       '<div class="eg-bar">' +
@@ -16334,16 +16349,16 @@ __exports.EEGDSP = window.EEGDSP;
     /* THE POPULATION TRAVELS WITH THE RATE. A density over 6 staged NREM minutes is a different
        number from the same density over 360, and only the subtext can say which one this is. */
     if (!sp) out += row('Spindles', '—', 'this summary carries no spindle answer');
-    else if (sp.density == null) out += row('Spindles', '—', sp.reason || 'absent, with no reason given');
+    else if (sp.density == null) out += row('Spindles', '—', resultWhy(sp.reason));
     else
       out += row(
         'Spindles',
         num(sp.density, 2) + ' /min',
-        (sp.population ? sp.population.detections + ' detections over ' + num(sp.population.eligibleMin, 0) + ' staged NREM min' : '') +
-          (sp.byStage ? ' · light ' + num(sp.byStage.light, 2) + ' · deep ' + num(sp.byStage.deep, 2) : '')
+        (sp.population ? sp.population.detections + ' detections over ' + spindleMinutes(sp.population) : '') +
+          (sp.byStage ? ' · ' + spindleStage(sp.byStage, 'light') + ' · ' + spindleStage(sp.byStage, 'deep') : '')
       );
     if (!sw) out += row('SWA Decay', '—', 'this summary carries no slow-wave trend');
-    else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', sw.reason || 'absent, with no reason given');
+    else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', resultWhy(sw.reason));
     else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, ' + swaAgainst(sw));
     return out + '<p class="chart-note">Every number here comes from the staged series, so each one inherits the stager and none of them is a polysomnogram score. A dash carries its own reason.</p>';
   }
@@ -16357,6 +16372,24 @@ __exports.EEGDSP = window.EEGDSP;
   /* ── QUALITY, AND THE REFUSALS ───────────────────────────────────────────────────────────────
      The refusals LEAD nothing and trail nothing: they sit in the same table as the provenance, with
      one row each, because a refusal qualifies every figure above it. */
+  /* The breaks of the clock, for the row of the start time. The start holds for the first part only. */
+  function seamNote(seams) {
+    if (!seams || !seams.length) return '';
+    var said = seams.slice(0, 3).map(function (s) {
+      var size =
+        s.stepMs == null
+          ? 'an unknown time'
+          : Math.abs(s.stepMs) >= 5.4e6
+            ? num(Math.abs(s.stepMs) / 3.6e6, 1) + ' h'
+            : Math.abs(s.stepMs) >= 9e4
+              ? num(Math.abs(s.stepMs) / 6e4, 0) + ' min'
+              : num(Math.abs(s.stepMs) / 1000, 1) + ' s';
+      if (s.cause === 'hole-over-12h') return 'epoch ' + s.epoch + ': a hole of ' + size + ' is not filled, and the later epochs keep their own time';
+      return 'epoch ' + s.epoch + ': the host clock goes back ' + size + ', and the later epochs do not follow it';
+    });
+    return 'clock seams: ' + seams.length + ' · ' + said.join(' · ') + (seams.length > 3 ? ' · and ' + (seams.length - 3) + ' more' : '');
+  }
+
   function qualityHtml(summary) {
     if (!summary) return '<p class="eg-empty">Nothing analyzed.</p>';
     var q = summary.quality || {},
@@ -16372,7 +16405,7 @@ __exports.EEGDSP = window.EEGDSP;
     out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
     out += row('Duration', summary.durSec == null ? '—' : summary.durSec < 120 ? num(summary.durSec, 0) + ' s' : num(summary.durSec / 60, 0) + ' min', tailNote(q));
-    out += row('Start', clock(summary.t0Ms), summary.t0Reason || '');
+    out += row('Start', startStamp(summary.t0Ms), [summary.t0Reason, seamNote(summary.clockSeams)].filter(Boolean).join(' · '));
     for (i = 0; i < REFUSAL_ORDER.length; i++) {
       k = REFUSAL_ORDER[i];
       r = ref[k];
@@ -16438,7 +16471,7 @@ __exports.EEGDSP = window.EEGDSP;
     'no-band-power': 'the epoch has a spectrum, and none of its power is in the five bands',
     'rail-run': 'the signal sits at the recorder limit for part of the epoch',
     'flat-run': 'the signal holds one value for part of the epoch',
-    'clock-seam': 'the clock stepped back inside the epoch',
+    'clock-seam': 'the clock breaks inside the epoch: a step back, or a hole of more than 12 h',
     'mains-dominated': 'the mains tone holds most of the power, so the lead reads as open',
     'ambiguous-posterior': 'the stage model named no class clearly enough',
     'under-half-measured': 'the epoch measured half of the model inputs or fewer',
@@ -16540,8 +16573,16 @@ __exports.EEGDSP = window.EEGDSP;
 
   /* Six x labels along the epoch axis: a wall clock when the recording declared a start, else the
      elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter.
-     The axis holds `n` whole epochs, so its right end is the END of the last epoch and not its start. */
-  function xTicks(H, n, epochSec, t0Ms) {
+     The axis holds `n` whole epochs, so its right end is the END of the last epoch and not its start.
+     The label reads the time of the epoch that it names, because an epoch behind a long hole starts later
+     than its number says. A summary with no such time takes the number. */
+  function xTicks(H, n, epochSec, t0Ms, hyp) {
+    /* The end of the last epoch is the start of that epoch plus its length. */
+    function tickMs(ep) {
+      var last = ep >= n && n > 0 ? 1 : 0,
+        row = hyp && hyp[ep - last];
+      return row && row.tMs != null ? row.tMs + last * (epochSec || 30) * 1000 : t0Ms + ep * (epochSec || 30) * 1000;
+    }
     var out = '',
       i,
       frac,
@@ -16550,7 +16591,7 @@ __exports.EEGDSP = window.EEGDSP;
     for (i = 0; i <= 5; i++) {
       frac = i / 5;
       ep = Math.round(frac * n);
-      lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(t0Ms + ep * (epochSec || 30) * 1000);
+      lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(tickMs(ep));
       out += tx((CH.P.l + frac * (CH.W - CH.P.l - CH.P.r)).toFixed(1), H - 6, lab, 'middle');
     }
     return out;
@@ -16629,7 +16670,7 @@ __exports.EEGDSP = window.EEGDSP;
       H = Math.round(P.t + nb * cellH + P.b),
       bks = buckets(n, SPEC_COLS),
       cw = (CH.W - P.l - P.r) / bks.length,
-      body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms),
+      body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
       absentCols = 0,
       partialCols = 0,
       mixedCols = 0,
@@ -16878,7 +16919,7 @@ __exports.EEGDSP = window.EEGDSP;
     var sy = function (y) {
       return H - P.b - (y / ymx) * (H - P.t - P.b);
     };
-    var body = frameOf(H, num(ymx, 1) + ' %', '0 %') + xTicks(H, n, sp.epochSec, summary.t0Ms),
+    var body = frameOf(H, num(ymx, 1) + ' %', '0 %') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
       legend = '';
     for (j = 0; j < BAND_ORDER.length; j++) {
       k = BAND_ORDER[j];
@@ -16961,7 +17002,7 @@ __exports.EEGDSP = window.EEGDSP;
     var sw = summary && summary.swa;
     if (!sw) return '<p class="eg-empty">This summary carries no slow-wave trend.</p>';
     var per = sw.periods || [];
-    if (!per.length) return '<p class="eg-empty">' + esc('No NREM stretch to draw — ' + (sw.reason || 'no reason given')) + '</p>';
+    if (!per.length) return '<p class="eg-empty">' + esc('No NREM stretch to draw — ' + resultWhy(sw.reason, 'no reason given')) + '</p>';
     var P = CH.P,
       H = 170,
       ymx = 0,
@@ -17026,7 +17067,7 @@ __exports.EEGDSP = window.EEGDSP;
     }
     var pop = sw.population || {};
     return (
-      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : swaAgainst(sw)) +
+      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? resultWhy(sw.reason) : swaAgainst(sw)) +
       svg(H, body) +
       /* EGB-1 F4 · the bars are absolute delta power, a measured series. The only disc on this card
          graded the slope, which is the dashed line. Each series now carries its own disc. */
@@ -17061,7 +17102,7 @@ __exports.EEGDSP = window.EEGDSP;
                   ? 'The fit goes below zero in this night, and power cannot, so the line stops at zero. '
                   : '')
           )
-        : esc('No line is drawn, because this summary carries no fit — ' + (sw.reason || 'no reason given') + '. ')) +
+        : esc('No line is drawn, because this summary carries no fit — ' + resultWhy(sw.reason, 'no reason given') + '. ')) +
       esc(
         'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch, and a span of wake alone between two REM periods is not one. The x axis counts stretches and not hours.'
       ) +
@@ -17088,12 +17129,31 @@ __exports.EEGDSP = window.EEGDSP;
     return e && e.stage == null ? e.absentReason || 'no-reason-given' : null;
   }
 
+  /* The reasons of one unscored run. A run can hold more than one, and each then carries its count. */
+  function unscoredWhy(run) {
+    var parts = reasonCounts(
+      run.map(function (e) {
+        return { reason: unscoredReason(e) };
+      })
+    );
+    return parts
+      .map(function (p) {
+        var why = p.reason === 'no-reason-given' ? 'no reason given' : ABSENCE_WHY[p.reason] || p.reason;
+        return parts.length > 1 ? p.n + ' of ' + run.length + ': ' + why : why;
+      })
+      .join(' · ');
+  }
+
   function spindleRasterHtml(summary, truth) {
     var sp = summary && summary.spindles;
     if (!sp) return '<p class="eg-empty">This summary carries no spindle answer.</p>';
     var ev = sp.spindles || [],
-      dur = summary.durSec,
       hyp = summary.hypnogram || [],
+      tail = summary.quality ? summary.quality.tailSec : null,
+      /* THE LENGTH OF THE SAMPLES (Tern #24134): the epochs, and the tail that fills none. The stages and the
+         events count seconds of samples. `durSec` runs to the end of the record, so it includes a hole
+         that is not filled, and on a night with a 13 h hole it put each of them at the left edge. */
+      dur = hyp.length ? hyp.length * (summary.epochSec || 30) + (tail > 0 ? tail : 0) : summary.durSec,
       P = CH.P,
       H = 150,
       i,
@@ -17106,7 +17166,7 @@ __exports.EEGDSP = window.EEGDSP;
       sxSec = function (sec) {
         return P.l + (sec / dur) * span;
       };
-    var body = frameOf(H, 'wake', 'deep') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms);
+    var body = frameOf(H, 'wake', 'deep') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms, hyp);
     /* The staircase is a STEP line and not a smoothed one: a stage holds for its whole epoch, and a
        slope between two epochs would draw a transition that took 30 s.
 
@@ -17138,7 +17198,7 @@ __exports.EEGDSP = window.EEGDSP;
           '" fill="' +
           C.dim +
           '" opacity=".18"><title>' +
-          esc('epochs ' + runStart + '–' + (i - 1) + ' · unscored') +
+          esc('epochs ' + runStart + '–' + (i - 1) + ' · unscored — ' + unscoredWhy(hyp.slice(runStart, i))) +
           '</title></rect>';
       } else nScoredRun++;
       if (s != null && STAGE_DEPTH[s] != null) {
@@ -17162,8 +17222,9 @@ __exports.EEGDSP = window.EEGDSP;
     var tickD = {};
     for (i = 0; i < ev.length; i++) {
       /* F3 (Tern batch 128) — a detection with no stage is NOT a wake detection. It takes its own key
-         and is drawn in the absence grey below, with a title naming the absence. */
-      kk = STAGE_DEPTH[ev[i].stage] == null ? (ev[i].stage == null ? 'absent' : 'wake') : ev[i].stage;
+         and is drawn in the absence grey below, with a title naming the absence. A stage name that this
+         page does not know is not a wake detection either, so it takes the same grey and its own title. */
+      kk = STAGE_DEPTH[ev[i].stage] == null ? (ev[i].stage == null ? 'absent' : 'unknown') : ev[i].stage;
       tickD[kk] = (tickD[kk] || '') + 'M' + sxSec(ev[i].atSec).toFixed(1) + ',' + (detRow - 7) + 'v8';
     }
     for (ki = 0; ki < stageKeys.length; ki++) {
@@ -17177,6 +17238,14 @@ __exports.EEGDSP = window.EEGDSP;
         '" fill="none" stroke="' +
         C.dim +
         '" stroke-width="1.1" opacity=".6"><title>Detections with no stage: the hypnogram holds no scored epoch there, so no stage is claimed.</title></path>';
+    }
+    if (tickD.unknown) {
+      body +=
+        '<path d="' +
+        tickD.unknown +
+        '" fill="none" stroke="' +
+        C.dim +
+        '" stroke-width="1.1" opacity=".6"><title>Detections in a stage whose name this page does not know, so no stage colour is claimed.</title></path>';
     }
     body += tx(P.l - 5, detRow - 1, 'found', 'end');
     var planted = truth && truth.spindles ? truth.spindles : null;
@@ -17193,16 +17262,16 @@ __exports.EEGDSP = window.EEGDSP;
       row(
         'Spindles',
         sp.density == null ? '—' : num(sp.density, 2) + ' /min',
-        sp.density == null ? sp.reason || 'absent, with no reason given' : (pop.detections == null ? '—' : pop.detections) + ' detections over ' + num(pop.eligibleMin, 0) + ' staged NREM min'
+        sp.density == null ? resultWhy(sp.reason) : (pop.detections == null ? '—' : pop.detections) + ' detections over ' + spindleMinutes(pop)
       ) +
       svg(H, body) +
       '<p class="chart-note">' +
       esc(
         'Each upper tick is one detection at its own second, coloured by the stage it was found in, over the stage staircase. ' +
-          ev.length +
-          ' detections are drawn and ' +
-          (pop.excludedByHole == null ? '—' : pop.excludedByHole) +
-          ' were dropped for touching an absent span. '
+          /* ∅ · A night with no rate had no search, so its zeros are not counts. */
+          (sp.density == null && !ev.length
+            ? 'No detection is drawn, and no count exists: ' + resultWhy(sp.reason) + '. '
+            : ev.length + ' detections are drawn and ' + (pop.excludedByHole == null ? '—' : pop.excludedByHole) + ' were dropped for touching an absent span. ')
       ) +
       (planted
         ? esc('The lower ticks are the ' + planted.length + ' spindles the simulator planted, so the two rows read as the detector against its own plant.')
@@ -17262,7 +17331,7 @@ __exports.EEGDSP = window.EEGDSP;
       run = i;
       cur = r;
     }
-    var body = frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms);
+    var body = frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms, hyp);
     var q = summary.quality || {};
     return (
       row('% Analyzable', pct(q.analyzablePct), analyzableSub(q, hyp.length - absent + ' of ' + hyp.length + ' epochs scored')) +
@@ -17326,15 +17395,15 @@ __exports.EEGDSP = window.EEGDSP;
     k += kpi(
       'Spindles',
       spk && spk.density != null ? num(spk.density, 2) + ' /min' : '—',
-      spk && spk.density != null ? 'over ' + num(spk.population ? spk.population.eligibleMin : null, 0) + ' staged NREM min' : (spk && spk.reason) || 'no spindle answer',
-      (spk && spk.reason) || 'no spindle answer'
+      spk && spk.density != null ? 'over ' + spindleMinutes(spk.population) : resultWhy(spk && spk.reason, 'no spindle answer'),
+      resultWhy(spk && spk.reason, 'no spindle answer')
     );
-    k += kpi('Total Power', pow(b.totalPower), powerSub(summary), b.reason || 'no band summary');
+    k += kpi('Total Power', pow(b.totalPower), powerSub(summary), resultWhy(b.reason, 'no band summary'));
     k += kpi(
       'α/θ',
       num(b.alphaTheta, 3),
-      b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
-      b.ratioReason || b.reason || 'refused'
+      b.alphaTheta == null ? resultWhy(b.ratioReason, 'refused') : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
+      resultWhy(b.ratioReason || b.reason, 'refused')
     );
     var grid = $('egKpiGrid');
     if (grid) setHTML(grid, k + tileCautionNote(summary));
@@ -17447,10 +17516,35 @@ __exports.EEGDSP = window.EEGDSP;
 
   /* The stored view keeps `truncated` and the two record counts. The live page names a truncated night in
      its status line, so the review names it too. `null` means that the export did not say. */
+  /* A tally of `{ reason: count }`, as `5 refused row(s) (bad-hex 5)`. An empty tally gives no text. */
+  function lossTally(tally, what) {
+    var keys = Object.keys(tally || {}),
+      n = 0;
+    if (!keys.length) return '';
+    var each = keys.map(function (k) {
+      n += tally[k];
+      return k + ' ' + tally[k];
+    });
+    return n + ' ' + what + ' (' + each.join(', ') + ')';
+  }
+  /* What a Muse night lost, by cause. The status line and the stored view print one text. */
+  function streamLossText(loss) {
+    if (!loss) return '';
+    return [
+      loss.gapCount ? loss.gapCount + ' gap(s), ' + loss.lostRecords + ' records absent' : '',
+      loss.restarts ? loss.restarts + ' reconnect(s)' : '',
+      lossTally(loss.refusedRows, 'refused row(s)'),
+      lossTally(loss.unparsable, 'unreadable packet(s)')
+    ]
+      .filter(Boolean)
+      .join(', ');
+  }
+
   function reviewLossNote(v) {
     if (!v || v.truncated !== true) return '';
     var lost = v.numRecords != null && v.recordsRead != null ? v.numRecords - v.recordsRead : null;
-    return ' · the stored night is truncated' + (lost > 0 ? ', ' + lost + ' of ' + v.numRecords + ' records absent' : '');
+    var stream = streamLossText(v.streamLoss);
+    return ' · the stored night is truncated' + (lost > 0 ? ', ' + lost + ' of ' + v.numRecords + ' records absent' : '') + (stream ? ': ' + stream : '');
   }
 
   function renderReview(review) {
@@ -17491,17 +17585,17 @@ __exports.EEGDSP = window.EEGDSP;
     k += kpi(
       'Spindles',
       spk && spk.density != null ? num(spk.density, 2) + ' /min' : '—',
-      spk && spk.density != null ? 'over ' + num(spk.population ? spk.population.eligibleMin : null, 0) + ' staged NREM min' : (spk && spk.reason) || 'no spindle answer',
-      (spk && spk.reason) || 'no spindle answer'
+      spk && spk.density != null ? 'over ' + spindleMinutes(spk.population) : resultWhy(spk && spk.reason, 'no spindle answer'),
+      resultWhy(spk && spk.reason, 'no spindle answer')
     );
     /* The export carries the number and not the amplitude unit, so the tile says which of the two
        is absent instead of calling the unit undeclared. */
-    k += kpi('Total Power', pow(b.totalPower), 'median epoch · the export carries no amplitude unit', b.reason || 'no band summary');
+    k += kpi('Total Power', pow(b.totalPower), 'median epoch · the export carries no amplitude unit', resultWhy(b.reason, 'no band summary'));
     k += kpi(
       'α/θ',
       num(b.alphaTheta, 3),
-      b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
-      b.ratioReason || b.reason || 'refused'
+      b.alphaTheta == null ? resultWhy(b.ratioReason, 'refused') : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
+      resultWhy(b.ratioReason || b.reason, 'refused')
     );
     var grid = $('egKpiGrid');
     if (grid) setHTML(grid, k + tileCautionNote(v));
@@ -17547,6 +17641,7 @@ __exports.EEGDSP = window.EEGDSP;
 
   global.EEGUI = {
     synthNote: synthNote,
+    streamLossText: streamLossText,
     renderSummary: renderSummary,
     scoredSubs: scoredSubs,
     clearSummary: clearSummary,
@@ -17584,6 +17679,8 @@ __exports.EEGDSP = window.EEGDSP;
     powerSub: powerSub,
     ARCH_ROWS: ARCH_ROWS,
     ABSENCE_WHY: ABSENCE_WHY,
+    RESULT_WHY: RESULT_WHY,
+    tailNote: tailNote,
     ABSENCE_COLOR: ABSENCE_COLOR,
     reviewLossNote: reviewLossNote,
     SPEC_LEVELS: SPEC_LEVELS,
@@ -17715,11 +17812,13 @@ const { EEGUI } = __require('eegdex-render.js');
     });
   }
 
+  /* ONLY A FAILED READ IS NULL. A file of zero bytes gives an empty text, and that is an answer: it was
+     null here once, so an empty part refused a whole night as a file that nobody could read. */
   function readText(file) {
     return new Promise(function (resolve) {
       var fr = new FileReader();
       fr.onload = function () {
-        resolve(fr.result || null);
+        resolve(typeof fr.result === 'string' ? fr.result : null);
       };
       fr.onerror = function () {
         resolve(null);
@@ -17728,11 +17827,71 @@ const { EEGUI } = __require('eegdex-render.js');
     });
   }
 
+  /* A NET IS TRIED BEFORE THE PAGE SAYS THAT IT SCORES. The schema names the format and says nothing
+     about the weights, so a file with no tensor was announced as the model of the night and then gave
+     no epoch a class. One epoch of zeros goes through the evaluator, so its own checks answer and this
+     file holds no second list of them. Returns the reason, or null for a net that runs.
+
+     §∅ · THE RUN ALONE DOES NOT SEE AN ABSENT WEIGHT: `null` multiplies as 0, so a net with holes gives
+     four finite probabilities. So each number that the evaluator reads must be a finite number, by type.
+     The evaluator reads a tensor by its key, and `used` records those keys, so a tensor that the
+     evaluator never reads refuses no file. The last test is the posterior: finite weights can overflow. */
+  function netFault(m) {
+    var N = window.EEGNET;
+    if (!(N && typeof N.runPrepared === 'function')) return 'this build publishes no EEGNET.runPrepared';
+    var used = [];
+    var post;
+    try {
+      var tried = Object.assign({}, m);
+      if (Array.isArray(m.nets)) {
+        tried.nets = m.nets.map(function (net, i) {
+          used[i] = {};
+          if (!net || typeof net !== 'object') return net;
+          return new Proxy(net, {
+            get: function (t, k) {
+              used[i][k] = true;
+              return t[k];
+            }
+          });
+        });
+      }
+      post = N.runPrepared(tried, { n: 1, m: N.NIN, d: new Float64Array(N.NIN) });
+    } catch (e) {
+      return (e && e.message) || String(e);
+    }
+    var bad = notFinite('mu', m.mu) || notFinite('sd', m.sd);
+    used.forEach(function (keys, i) {
+      Object.keys(keys).forEach(function (k) {
+        if (!bad) bad = notFinite('tensor ' + k + ' of net ' + (i + 1), m.nets[i][k].data);
+      });
+    });
+    if (bad) return bad;
+    return post.posterior[0].every(Number.isFinite) ? null : 'its weights give a probability that is not a finite number';
+  }
+
+  /* The first value of a list that is not a finite number, by its place, or null. */
+  function notFinite(what, list) {
+    for (var i = 0; i < list.length; i++) {
+      if (!Number.isFinite(list[i])) return what + ' holds ' + JSON.stringify(list[i]) + ' at place ' + (i + 1) + ', and that is not a finite number';
+    }
+    return null;
+  }
+
+  /* A REFUSED NET LEAVES THE MODEL OF THE PAGE IN PLACE, so the line names that model (Tern #24493). */
+  function modelInPlace() {
+    var a = activeModel();
+    if (!a) return ' · the page has no model: ' + (activeWhy() || 'no reason given');
+    return ' · the ' + (MODEL ? 'model file loaded before' : 'built-in net') + ' stays in place: ' + (a.id || 'unnamed');
+  }
+
   /* THE MODEL IS RECOGNISED BY ITS OWN SCHEMA, never by its name. A filename is a claim about the
      writer, so `.json` only makes a file a CANDIDATE here; the `schema` field inside it decides. A
      JSON that is not a stage formula is reported and dropped, and it never reaches the EDF reader. */
   function takeModel(file) {
     return readText(file).then(function (txt) {
+      /* A read that failed and a file with no text hold no schema to name, so each has its own reason. */
+      if (txt == null) return { ok: false, why: file.name + ' — the browser could not read the file' };
+      if (txt === '') return { ok: false, why: file.name + ' — the file is empty' };
       var m = null;
       try {
         m = JSON.parse(txt);
@@ -17763,8 +17922,10 @@ const { EEGUI } = __require('eegdex-render.js');
             (m && m.schema === 'tepna.stage-formula/1' ? '. The fitted formula left this page on 2026-12-10' : '')
         };
       }
+      var bad = netFault(m);
+      if (bad) return { ok: false, refusedNet: true, why: file.name + ' — the net cannot score a night: ' + bad };
       /* The caller loads it: only the caller knows whether the drop is still the newest one. */
-      return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
+      return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded' };
     });
   }
 
@@ -17784,13 +17945,21 @@ const { EEGUI } = __require('eegdex-render.js');
      status line: the later write erased the earlier one. So a refused model file beside a night left
      no sentence, or the model's sentence erased the night's channel line. `NIGHT_NOTE` holds the
      night's own line and `MODEL_NOTE` the model file's answer of the same drop; `nightStatus` is the
-     one writer of the night's line and it prints both, whichever read ends first. A new drop empties
-     both, and so does Clear all. */
-  var MODEL_NOTE = '',
+     one writer of the night's line and it prints both, whichever read ends first. A drop with a recording
+     empties both, and so does Clear all. A drop of a model file alone keeps the line of the night on screen.
+
+     `MODEL_NOTE` is a function that gives the text, or nothing. The text says if the model scores a night,
+     and the page can take or lose its night between the read of the model and the last write of the line. */
+  var MODEL_NOTE = null,
     NIGHT_NOTE = '';
+  function modelScores() {
+    /* A refused night stays on the page with its reason, and no model scores it (Avocet #28178). */
+    if (FRAME && RESULT && RESULT.err) return '. The page refused this night, so it scores the next one in place of the built-in model';
+    return FRAME ? ', and it scores this night in place of the built-in model' : '. The page holds no recording to score, so it scores the next one in place of the built-in model';
+  }
   function nightStatus(msg) {
     NIGHT_NOTE = msg;
-    setStatus(msg + (MODEL_NOTE ? ' · model file: ' + MODEL_NOTE : ''));
+    setStatus(msg + (MODEL_NOTE ? ' · model file: ' + MODEL_NOTE() : ''));
   }
 
   function fileNames(list) {
@@ -17821,8 +17990,8 @@ const { EEGUI } = __require('eegdex-render.js');
     var withRecording = files.length > 0;
     var seq = ++SEQ;
     if (withRecording) NIGHT_SEQ = seq;
-    MODEL_NOTE = '';
-    NIGHT_NOTE = '';
+    MODEL_NOTE = null;
+    if (withRecording || !FRAME) NIGHT_NOTE = '';
     /* ONE MODEL FILE PER DROP. A second `.json` is named, as a second recording is. */
     var moreModels = models.length > 1 ? ' · ' + (models.length - 1) + ' other .json file(s) ignored: ' + fileNames(models.slice(1)) : '';
     if (models.length) {
@@ -17833,6 +18002,7 @@ const { EEGUI } = __require('eegdex-render.js');
           MODEL = r.model;
           MODEL_SEQ = seq;
         }
+        if (r.refusedNet) r.why += modelInPlace();
         /* SELF-INGEST: an own export REPLACES the night on screen with the stored one. The held
            frame and result are dropped, and the export button is disarmed, because a review holds
            no live result to write and a second export of a view would re-stamp a past computation. */
@@ -17844,13 +18014,16 @@ const { EEGUI } = __require('eegdex-render.js');
           if (withRecording) {
             /* …and the export that lost is NAMED on that line: a file the page read and did not
                show is a refusal, and the reader dropped it to see it. */
-            MODEL_NOTE = models[0].name + ' — an EEGDex export, not shown: the recording of the same drop is the night on screen' + moreModels;
+            MODEL_NOTE = function () {
+              return models[0].name + ' — an EEGDex export, not shown: the recording of the same drop is the night on screen' + moreModels;
+            };
             if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
             return;
           }
           NIGHT_SEQ = seq;
           FRAME = null;
           RESULT = null;
+          NIGHT_NOTE = '';
           setExportReady(false);
           EEGUI.renderReview(r.review);
           return;
@@ -17858,15 +18031,13 @@ const { EEGUI } = __require('eegdex-render.js');
         /* `rescore` paints the summary, and a refused summary writes the status line, so the model's own
            reason goes AFTER it or the reader never sees why the file was not taken (Tern batch 65, A5). */
         rescore();
-        if (!withRecording) {
-          setStatus(r.why + moreModels);
-          return;
-        }
-        /* With a recording in the drop the answer joins the night's line. A night line that is
-           already written is written again with it; one still to come takes it in `showFrame`. */
-        MODEL_NOTE = r.why + moreModels;
+        /* The answer joins the night's line. A night line that is already written is written again with
+           it, also when the model file came alone; one still to come takes it in `showFrame`. */
+        MODEL_NOTE = function () {
+          return r.why + (r.model ? modelScores() : '') + moreModels;
+        };
         if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
-        else setStatus(MODEL_NOTE);
+        else setStatus(MODEL_NOTE());
       });
       if (!files.length) return;
     }
@@ -17977,7 +18148,13 @@ const { EEGUI } = __require('eegdex-render.js');
       label +
         ' · channel ' +
         (frame.channel || 'label absent') +
-        (others.length ? ' (' + (frame.channelRule === 'named' ? 'named' : 'the first EEG label') + '; also in the file: ' + others.join(', ') + ')' : '') +
+        (others.length
+          ? ' (' +
+            (frame.channelRule === 'named' ? 'named' : frame.channelRule === 'eeg-word-before-electrode-name' ? 'the first label with the word EEG' : 'the first EEG label') +
+            '; also in the file: ' +
+            others.join(', ') +
+            ')'
+          : '') +
         note +
         (ignored || '')
     );
@@ -17990,22 +18167,34 @@ const { EEGUI } = __require('eegdex-render.js');
 
      A PART WITH THE SAME TEXT AS AN EARLIER PART LEAVES, and the line names it (E4). A clock correction
      can step the host stamps backward, but it cannot write two equal parts, so the second one is a copy
-     and not more signal. Two parts that overlap in part both stay: the line then counts the clock seams. */
+     and not more signal. Two parts that overlap in part both stay: the line then counts the clock seams.
+
+     A PART OF ZERO BYTES LEAVES TOO, and the line names it. It was read and it holds no signal, so it is
+     neither a failed read nor a copy of another empty part. */
   function ingestMuseFiles(raws, seq, ignored) {
     var label = raws.length === 1 ? raws[0].name : raws[0].name + ' + ' + (raws.length - 1) + ' more';
     setStatus('Reading ' + label + '…');
     var texts = [],
       copies = [],
+      empties = [],
       k = 0;
     function next() {
       if (k === raws.length) {
         var frame = EEGDSP.ingestMuseRaw(texts);
         texts = null;
         var fr = frame && frame.frames,
-          seams = fr && fr.clockSeams ? fr.clockSeams.length : 0,
-          note = fr && fr.gapCount ? ' · ' + fr.gapCount + ' gap(s), ' + fr.lostRecords + ' records absent' + (fr.restarts ? ', ' + fr.restarts + ' reconnect(s)' : '') : '';
-        if (seams) note += ' · ' + seams + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
-        showFrame(frame, label, 'muse-unreadable', note, (copies.length ? ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies) : '') + ignored);
+          seams = (fr && fr.clockSeams) || [],
+          holes = seams.filter(function (s) {
+            return s.cause === 'hole-over-12h';
+          }).length,
+          /* X2: a refused row and an unreadable packet are named too, not only a counted gap. */
+          lossText = EEGUI.streamLossText(fr),
+          note = lossText ? ' · ' + lossText : '';
+        if (seams.length > holes) note += ' · ' + (seams.length - holes) + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
+        if (holes) note += ' · ' + holes + ' clock seam(s): a hole of more than 12 h, which is not filled';
+        var left = empties.length ? ' · ' + empties.length + ' part(s) left out, zero bytes: ' + fileNames(empties) : '';
+        if (copies.length) left += ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies);
+        showFrame(frame, label, 'muse-unreadable', note, left + ignored);
         return;
       }
       var file = raws[k++];
@@ -18015,7 +18204,8 @@ const { EEGUI } = __require('eegdex-render.js');
           showFrame({ ok: false, reason: 'file-unreadable: ' + file.name }, label, 'muse-unreadable', '', ignored);
           return;
         }
-        if (texts.indexOf(txt) >= 0) copies.push(file);
+        if (txt === '') empties.push(file);
+        else if (texts.indexOf(txt) >= 0) copies.push(file);
         else texts.push(txt);
         next();
       });
@@ -18049,10 +18239,13 @@ const { EEGUI } = __require('eegdex-render.js');
     FRAME = frame;
     EEGUI.renderSummary(RESULT, frame.truth);
     renderSqTable(RESULT);
-    setStatus(
-      'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.' +
-        (activeModel() ? '' : ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.')
-    );
+    /* X4: THE DEMO OWNS THE STATUS LINE. A model that arrives later writes `NIGHT_NOTE` again, so the
+       note holds the demo's line and never that of the night before it. The sentence about an absent
+       model stays out of the note, because that model can still arrive. */
+    var demoLine = 'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.';
+    MODEL_NOTE = null;
+    nightStatus(demoLine);
+    if (!activeModel()) setStatus(demoLine + ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
     setExportReady(true);
   }
 
@@ -18180,7 +18373,7 @@ const { EEGUI } = __require('eegdex-render.js');
         if ($('egInput')) $('egInput').value = '';
         /* The READER's model is dropped by a clear, and the page's own model is not: it is part of
            the page rather than part of the night. */
-        MODEL_NOTE = '';
+        MODEL_NOTE = null;
         NIGHT_NOTE = '';
         setStatus('Cleared.');
       });
@@ -18193,6 +18386,6 @@ const { EEGUI } = __require('eegdex-render.js');
 
 });__M.require("eegdex-app.js");})();</script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v4.0.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v5.0.0</div>
 </body>
 </html>

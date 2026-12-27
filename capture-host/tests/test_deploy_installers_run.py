@@ -262,6 +262,7 @@ TIMERS = [
     "tepna-fold.timer",
     "tepna-stitch31.timer",
     "tepna-seal-audit.timer",
+    "tepna-nights.timer",
     "tepna-update.timer",
     "tepna-sniff.timer",
 ]
@@ -290,6 +291,8 @@ def test_an_install_in_which_every_step_works_is_exit_0(tmp_path):
         ("install*tepna-fold.service", "fold timer NOT enabled", "fold timer enabled"),
         ("install*tepna-stitch31.timer", "31-day timer NOT enabled", "31-day timer enabled"),
         ("install*0750*/seal-audit", "seal-audit timer NOT enabled", "seal-audit timer enabled"),
+        ("*enable*tepna-nights.timer", "nights timer NOT enabled", "nights timer enabled"),
+        ("install*0755*/run", "nights timer NOT enabled", "nights timer enabled"),
         ("*enable*tepna-update.timer", "tepna-update.timer failed to enable", "tepna-update.timer"),
         ("install*tepna-update.service", "tepna-update.timer failed to enable", "tepna-update.timer"),
         ("*enable*tepna-sniff.timer", "tepna-sniff.timer failed to enable", "tepna-sniff.timer"),
@@ -322,7 +325,7 @@ def test_each_failure_counts(tmp_path):
     crosses = _crosses(r)
     assert "bundle sync failed" in crosses and "daemon-reload failed" in crosses
     assert crosses[-1].startswith(f"{len(crosses) - 1} step(s) FAILED")
-    assert len(crosses) == 11, crosses
+    assert len(crosses) == 12, crosses
     assert not [c for c in box.calls if "enable --now" in c and ".timer" in c], "a unit file nobody re-read"
 
 
@@ -342,6 +345,7 @@ def test_an_absent_optional_unit_is_a_warning_and_an_absent_required_one_a_failu
         (
             ("tepna-fold.timer", 0, "⚠ fold unit absent"),
             ("tepna-stitch31.service", 0, "⚠ 31-day unit absent"),
+            ("tepna-nights.timer", 0, "⚠ nights unit absent"),
             ("tepna-seal-audit.timer", 0, "⚠ seal-audit unit absent"),
             ("tepna-update.timer", 1, "✗ updater units missing"),
             ("tepna-update-pending.service", 1, "✗ patient-restart units missing"),

@@ -31,8 +31,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    # D2 (Crane decision #11235): a draft defers this analysis to the run its undraft starts.
-    types: [opened, synchronize, reopened, ready_for_review]
+    # D2 (Crane decision #11235): a draft defers this analysis to its merge-queue batch. An undraft
+    # starts no run (PR W, board #25632 and #27024), so `ready_for_review` is not in this list.
+    types: [opened, synchronize, reopened]
   schedule:
     # weekly full sweep, so a new query pack still sees the tree even in a quiet week
     - cron: '17 3 * * 1'

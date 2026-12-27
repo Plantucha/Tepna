@@ -71,6 +71,9 @@ CLAUDE.md keeps a short pointer to this section. The text below is verbatim.
   `journalctl --user -u tepna-pr-walker.service` (local time), never ask the owner. A bird asking for
   an undraft is usually already served: read `gh pr view` first. **A capture-host PR the walker lands
   deploys to vigil, and it carries NO deploy hold** (owner, 2026-11-02): vigil's update path defers the daemon restart while the box records.
+- **Never merge by hand a head that has no green `full-run`** (board #28713). An undraft starts no CI run,
+  so an open PR can show the deferred greens of its draft, and its suite did not run. GitHub reads a
+  skipped job as a pass. The merge-queue batch makes the full run; `tools/land-pr.mjs` waits for it.
 - **An author PR carries no build output** (`GENERATED-OUT-OF-PRS-2026-10-20-BRIEF.md`, 2026-11-18).
   Check 10 `no-build-outputs` in `tools/pr-compliance.mjs` is BLOCKING: no bundle, no `docs/` served
   copy, no analysis page, no `docs/TOOLS-INDEX.md`. The PR carries the source, `provenance/<App>.json`

@@ -595,6 +595,12 @@
       "source": "stamps and samples built in the test (synthetic sidecar and stream rows); no provenance claim in the file",
       "sha256": null
     },
+    "test_night_lists.py": {
+      "class": "format",
+      "kind": "real-layout",
+      "source": "made-up nights under tmp_path in the box's file layouts; each stamp, row and byte is written by the test",
+      "sha256": null
+    },
     "test_night_omh.py": {
       "class": "authored",
       "kind": "constructed-stamps",
@@ -641,6 +647,12 @@
       "class": "format",
       "kind": "real-layout",
       "source": "\"a synthetic captures tree with the box's real file layouts\"",
+      "sha256": null
+    },
+    "test_nights_rows.py": {
+      "class": "format",
+      "kind": "real-layout",
+      "source": "the made-up nights of test_night_lists.py, and files that the test writes beside them under tmp_path",
       "sha256": null
     },
     "test_o2ring.py": {
