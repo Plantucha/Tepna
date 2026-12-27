@@ -23,10 +23,8 @@ than the stamped texts name.
 ## The change
 
 The repository has a gate against a zero that stands for an absent value. It asks for a reason on each line
-with `|| 0`. Four lines got such a comment, and no other byte changed:
-
-- three tallies, which start at zero;
-- the count of marks that are not a stage. A stage list that the tool read always gives this count.
+with `|| 0`. Two lines of this tool got such a comment, and no other byte changed. Both are tallies, which
+start at zero.
 
 ## How to get the file that ran
 
