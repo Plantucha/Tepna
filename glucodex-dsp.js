@@ -4971,7 +4971,8 @@
   global.GlucoDex.scrubExport = function (env) {
     if (global.DexExport && typeof global.DexExport.scrubExport === 'function') return global.DexExport.scrubExport(env);
     if (typeof global.dexScrubExport === 'function') return global.dexScrubExport(env);
-    return env;
+    // No scrub, no export: the full envelope must not leave under the name of a scrubbed one.
+    throw new Error('GlucoDex export refused: the shared scrub did not load.');
   };
 })(window);
 

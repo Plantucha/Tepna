@@ -168061,7 +168061,13 @@
         var keep = JSON.stringify(raw);
         var s3 = DX.scrubExport(raw);
         var n3 = s3.nights[0];
-        T.eq('F3 · IDENTITY_KEYS are device, serial, inputRef and sha256', JSON.stringify(S.IDENTITY_KEYS), '["device","serial","inputRef","sha256"]');
+        T.eq(
+          'F3 · IDENTITY_KEYS hold device, serial, inputRef and sha256, each in its normalised spelling',
+          ['device', 'serial', 'inputref', 'sha256'].filter(function (k) {
+            return S.IDENTITY_KEYS.indexOf(k) < 0;
+          }),
+          []
+        );
         T.eq(
           'F3 · no identity key survives inside stats, measurement or event meta',
           JSON.stringify([n3.stats, n3.measurement.rmssd.evidence, s3.ganglior_events[0].meta]),
@@ -168142,6 +168148,63 @@
       var raw = mk(true);
       raw.schema.scrubDropped = ['hrv.rmssd'];
       T.eq('a file that no scrub marked brings no list', DX.scrubExport(raw).schema.scrubDropped, ['recording.serial', 'recordings[].recording.serial']);
+    });
+
+    group('A scrub takes an identity name in each spelling, and a measurement with a like name stays', 'dex-export · export-schema · scrub · known-answer', function (T) {
+      var DX = env.DexExport;
+      if (!(DX && typeof DX.scrubExport === 'function' && env.ExportSchema)) {
+        T.ok('env.DexExport.scrubExport and env.ExportSchema available', false, 'namespace not wired: the gate examined nothing');
+        return;
+      }
+      var ids = [
+        'serialNumber',
+        'serial_number',
+        'Serial-Number',
+        'device_id',
+        'deviceId',
+        'deviceName',
+        'MAC',
+        'mac_address',
+        'bdAddr',
+        'fileName',
+        'patient_id',
+        'patientName',
+        'dateOfBirth',
+        'DOB',
+        'SHA256'
+      ];
+      var stay = ['deviceDrawn', 'deviceStepMs', 'deviceAgreementPct', 'filePresent', 'fileSpanMin', 'hostMs', 'inputHash', 'serialCorr'];
+      var meta = {};
+      ids.concat(stay).forEach(function (k) {
+        meta[k] = 'PLANT';
+      });
+      var out = DX.scrubExport({ schema: { name: 'ganglior.node-export' }, recording: {}, ganglior_events: [{ t: '22:00:10', impulse: 'desat', conf: 0.9, meta: { deep: [meta] } }] });
+      T.eq('only the measurements stay, two levels down', Object.keys(out.ganglior_events[0].meta.deep[0]).sort(), stay.slice().sort());
+      T.eq('the drop list names each identity key as the file wrote it', out.schema.scrubDropped.slice().sort(), ids.map((k) => 'ganglior_events[].meta.deep[].' + k).sort());
+      T.eq(
+        'each entry of the table is in the normalised spelling the match reads',
+        env.ExportSchema.IDENTITY_KEYS.filter((k) => k !== k.toLowerCase().replace(/[^a-z0-9]/g, '')),
+        []
+      );
+    });
+
+    group('A node with no shared scrub refuses the export, and never returns the full one', 'dex-export · scrub · seven nodes · known-answer', function (T) {
+      ['ECGDex', 'GlucoDex', 'MotionDex', 'PpgDex', 'HRVDex', 'PulseDex', 'OxyDex'].forEach(function (name) {
+        var fn = env[name] && env[name].scrubExport;
+        if (typeof fn !== 'function') {
+          T.ok(name + '.scrubExport available', false, 'namespace not wired: the gate examined nothing');
+          return;
+        }
+        /* The real wrapper, run in a realm where neither spelling of the shared scrub exists. */
+        var lone = new Function('global', 'DexExport', 'dexScrubExport', 'return (' + fn.toString() + ');')({}, undefined, undefined);
+        var got = null;
+        try {
+          got = { returned: lone({ recording: { serial: 'PLANT-SN' } }) };
+        } catch (e) {
+          got = String(e.message);
+        }
+        T.eq(name + ' refuses and names the cause', got, name + ' export refused: the shared scrub did not load.');
+      });
     });
 
     group('EXPORT-SCRUB-ALLOWLIST — a scrubbed export keeps its timebase, its seam verdict and its measurement blocks', 'dex-export · export-schema · scrub · timebase · GATE-C', function (T) {

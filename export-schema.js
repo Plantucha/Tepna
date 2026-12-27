@@ -1070,9 +1070,49 @@
   var SCHEMA_PRESENCE = { required: ['name', 'node'], warnIfAbsent: ['version'] };
 
   /* ES-1 F3 — the keys that leave a declared LEAF at any depth (see the file header). */
-  var IDENTITY_KEYS = ['device', 'serial', 'inputRef', 'sha256'];
+  /* Each entry is a NORMALISED name: lower case, letters and digits only. So `serialNumber`,
+     `serial_number` and `Serial-Number` are one entry. The match is on the whole name, because
+     `deviceDrawn`, `deviceStepMs` and `filePresent` are measurements and must stay. */
+  var IDENTITY_KEYS = [
+    'device',
+    'deviceid',
+    'devicename',
+    'deviceaddress',
+    'devicemac',
+    'deviceserial',
+    'deviceserialnumber',
+    'serial',
+    'serialno',
+    'serialnumber',
+    'mac',
+    'macaddress',
+    'bdaddr',
+    'bluetoothaddress',
+    'uuid',
+    'imei',
+    'inputref',
+    'sha256',
+    'filename',
+    'fname',
+    'filepath',
+    'patientid',
+    'patientname',
+    'subjectid',
+    'subjectname',
+    'userid',
+    'username',
+    'email',
+    'phonenumber',
+    'dateofbirth',
+    'birthdate',
+    'dob'
+  ];
   var _identitySet = {};
   for (var _ik = 0; _ik < IDENTITY_KEYS.length; _ik++) _identitySet[IDENTITY_KEYS[_ik]] = true;
+
+  function _isIdentityKey(k) {
+    return _identitySet[k.toLowerCase().replace(/[^a-z0-9]/g, '')] === true;
+  }
 
   function _shallow(o) {
     var c = {};
@@ -1102,7 +1142,7 @@
     var keys = Object.keys(v);
     for (i = 0; i < keys.length; i++) {
       var k = keys[i];
-      if (_identitySet[k] === true) {
+      if (_isIdentityKey(k)) {
         if (dropped) dropped.push(path + '.' + k);
         if (out === v) out = _shallow(v);
         delete out[k];

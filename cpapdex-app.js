@@ -1024,6 +1024,13 @@ import { CpapRender } from './cpapdex-render.js';
 
   /* export: a single-night ganglior.node-export, OR (≥3 nights) a multi-night array
    wrapped in a ganglior.crossnight v1.0 aggregate header — same pattern as OxyDex. */
+  /* A user who asked for the scrub gets a scrubbed file or no file, never the full one. */
+  function scrubReady() {
+    if (!window._cpapScrub || typeof global.dexScrubExport === 'function') return true;
+    setStatus('Export refused: the scrub for sharing did not load.', 'error');
+    return false;
+  }
+
   function exportNight() {
     // SELF-INGEST review-mode RE-EXPORT: re-emit the LOADED export stamped schema.derivedFrom (the
     // original build's identity) — NEVER GangliorProvenance.stamp() over it — with optional scrub.
@@ -1036,7 +1043,8 @@ import { CpapRender } from './cpapdex-render.js';
         generated: (rv.provenance && rv.provenance.generated) || rv.generated || null,
         via: 'CPAPDex review-mode re-export'
       };
-      var outEnv = window._cpapScrub && global.dexScrubExport ? global.dexScrubExport(env) : env;
+      if (!scrubReady()) return;
+      var outEnv = window._cpapScrub ? global.dexScrubExport(env) : env;
       var t0R =
         outEnv.recording && outEnv.recording.startEpochMs != null
           ? outEnv.recording.startEpochMs
@@ -1082,7 +1090,8 @@ import { CpapRender } from './cpapdex-render.js';
     }
     // SELF-INGEST §5 — optional "scrub for sharing" (default ON): strip device serial / filename / input
     // sha256 while keeping the clinical summary + a coarse build stamp. OFF → byte-identical to before.
-    var outPayload = window._cpapScrub && global.dexScrubExport ? global.dexScrubExport(payload) : payload;
+    if (!scrubReady()) return;
+    var outPayload = window._cpapScrub ? global.dexScrubExport(payload) : payload;
     var blob = new Blob([JSON.stringify(outPayload, null, 2)], { type: 'application/json;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
