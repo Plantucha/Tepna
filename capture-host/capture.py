@@ -8323,14 +8323,12 @@ async def run_oxyii(dev: dict, root: str):
                         quiet_why=O2_PLETHA_WHY,
                     )
                 if ppg2wr:
-                    # fs=0 DELIBERATELY. Every reply carries exactly 102 records whatever the poll
-                    # spacing, which is a fixed buffer cap and not a rate (cmd 0x03 caps the same way at
-                    # 250). Declaring a rate we have not measured would put a fabricated number on the
-                    # card and into stream_health's weak/stall arithmetic; 0 means "irregular", which is
-                    # what it is until somebody measures it.
-                    # Labels are the DEVICE ORDER, not the wavelengths. The SDK calls these IR and RED;
-                    # that is a vendor-header claim we have not measured, and a monitor card is a bad
-                    # place to publish a guess (see oxyii "WHICH-IS-WHICH" for the test that settles it).
+                    # fs=0 DELIBERATELY. The ring stamps no sample and a reply holds at most 102 records, so
+                    # the rows per second follow the poll of this host. The stream itself runs at about
+                    # 200 Hz (oxyii). A declared 200 would make stream_health call a slow poll a weak
+                    # sensor; 0 means "irregular".
+                    # Labels are the DEVICE ORDER, as in the file. Channel 0 is the infrared light and
+                    # channel 1 the red light (see oxyii "WHICH IS WHICH").
                     BUS.register(
                         "o2ppg2w", "Raw 2-wavelength (O2Ring)", "raw", 0, chans=2, labels=("ch0", "ch1"), device=name
                     )
