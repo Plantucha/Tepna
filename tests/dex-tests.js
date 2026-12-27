@@ -51885,7 +51885,7 @@
       };
       /* The shim IS the realm the orchestrator was handed. `gp === null` states "this page ships no
          provenance module", and `gp === undefined` leaves the shim silent about it. */
-      function emitOpts(name, gp) {
+      function emitOpts(name, gp, doc) {
         var opts = null;
         function cap(_input, o) {
           opts = o || {};
@@ -51893,6 +51893,7 @@
         }
         var sh = { DexKernel: null };
         if (gp !== undefined) sh.GangliorProvenance = gp;
+        if (doc !== undefined) sh.document = doc;
         if (name === 'emitRRNodeExport') sh.PulseDex = { compute: cap };
         if (name === 'emitSpO2NodeExport') sh.OxyDex = { compute: cap };
         if (name === 'emitSummaryNodeExport') sh.HRVDex = { compute: cap };
@@ -51910,6 +51911,28 @@
         SO[name](FRAME, sh);
         return opts;
       }
+      /* E8 of Tern #29119 · the two nodes with no `document` get the hashes of the page that computes. */
+      var page = function (m, c) {
+        return { documentElement: { dataset: { manifestHash: m, computeHash: c } } };
+      };
+      ['emitPpgNodeExport', 'emitEcgNodeExport'].forEach(function (name) {
+        var code = function (doc) {
+          return emitOpts(name, GP, doc).code;
+        };
+        T.eq(name + ' · the page gives its two hashes', code(page('0123456789ab', 'ba9876543210')), { manifestHash: '0123456789ab', computeHash: 'ba9876543210' });
+        T.eq(
+          name + ' · no stamp, half a stamp or a stamp that is no hash gives null',
+          [code(null), code({}), code(page(undefined, undefined)), code(page('0123456789ab', undefined)), code(page(undefined, '0123456789ab')), code(page('0123456789abc', '0123456789ab'))],
+          [null, null, null, null, null, null]
+        );
+      });
+      [env.PPGDSP, env.ECGDSP].forEach(function (D, i) {
+        var src = (env.sources || {})[['ppgdex-dsp.js', 'ecgdex-dsp.js'][i]] || '';
+        T.ok(
+          ['PpgDex', 'ECGDex'][i] + ' · an absent identity names the caller, never a headless run',
+          !!D && /'no bundle identity: the caller passed no opts\.code/.test(src) && !/headless source-module run\) —/.test(src)
+        );
+      });
       var STAMPERS = ['emitRRNodeExport', 'emitSpO2NodeExport', 'emitSummaryNodeExport', 'emitPpgNodeExport', 'emitEcgNodeExport', 'emitCgmNodeExport', 'emitAccNodeExport'];
       STAMPERS.forEach(function (name) {
         var o = emitOpts(name, GP);

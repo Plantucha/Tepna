@@ -11917,8 +11917,8 @@
   //  the O2Ring .dat session_id — so `envelopeRef` is null WITH that reason, never a fabricated ref.
   //  code identity: `opts.code` ONLY. This DSP is BORN-CLEAN (the purity gate holds it DOM-free, unlike
   //  OxyDex's allow-listed file), so it never reads the bundle's <html data-manifest-hash> stamp itself —
-  //  the APP layer (ecgdex-app.js exportGanglior) and the regen tool read the stamp and pass it in; a
-  //  headless source-module run passes nothing and gets `code: null` + reason, loudly.
+  //  `hostCode` in signal-orchestrate.js (Data Unifier, OverDex) and the regen tool pass it in. ECGDex.html
+  //  passes nothing: it drops these blocks. A caller that passes nothing gets `code: null` + the reason.
   // ═══════════════════════════════════════════════════════════════════════════
   function ecgBuildMeasurementBlocks(r, opts) {
     opts = opts || {};
@@ -11975,8 +11975,7 @@
         uncertaintyReason: 'not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)'
       };
       if (code == null)
-        b.codeReason =
-          'no bundle identity passed (headless source-module run) — the app reads <html data-manifest-hash/data-compute-hash> and passes opts.code; the regen tool passes the shipped bundle\u2019s';
+        b.codeReason = 'no bundle identity: the caller passed no opts.code — a built page gives its data-manifest-hash and data-compute-hash, and the regen tool gives those of the shipped bundle';
       return b;
     };
     /* ∅ THE ECTOPY FIGURES REACH A GOLDEN. They were computed, rendered, and selected into NOTHING
