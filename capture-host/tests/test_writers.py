@@ -174,16 +174,16 @@ def test_every_emitted_header_matches_a_real_polar_sensor_logger_export():
     assert writers.StreamWriter.HEADERS["ppg1"] == "Phone timestamp;sensor timestamp [ns];channel 0"
     # `ppg2w` is ours BY DESIGN too — PSL never talked to an O2Ring, so there is no vendor export for a
     # two-wavelength ring stream to be byte-compatible WITH. It reuses PSL's `channel N` column idiom so
-    # one parser still reads it, and it is deliberately NOT `ir;red`: which u32 is which wavelength is
-    # unverified (oxyii.RT_PPG_REC, "WHICH-IS-WHICH"), and a header is a bad place to publish a guess
-    # that downstream SpO2 math would silently trust.
+    # one parser still reads it, and it is deliberately NOT `ir;red`: the columns are the device
+    # order, and stored files must not change their header when a wavelength reading is corrected (it was,
+    # on 2026-12-21: oxyii, "WHICH IS WHICH").
     assert writers.StreamWriter.HEADERS["ppg2w"] == "Phone timestamp;sensor timestamp [ns];channel 0;channel 1;motion"
     # `accraw` is ours BY DESIGN, and the UNIT is the whole reason it is not `acc`. PSL never talked to
     # an O2Ring, and more importantly Polar publishes a scale factor while Wellue does not: `acc` can
     # honestly say `mg`, these are counts with no calibrated scale. Writing ring rows under the `acc`
     # header would publish a FABRICATED UNIT that a reader would multiply as milli-g. The column stays
     # `raw` until a six-orientation calibration measures the factor — the same discipline `ppg2w` uses
-    # in refusing `ir;red` for a wavelength assignment it has not verified.
+    # in keeping its columns neutral.
     assert writers.StreamWriter.HEADERS["accraw"] == "Phone timestamp;sensor timestamp [ns];X [raw];Y [raw];Z [raw]"
     assert "[mg]" not in writers.StreamWriter.HEADERS["accraw"], (
         "the ring's ACC has no measured scale — a mg column here would be a fabricated unit"
