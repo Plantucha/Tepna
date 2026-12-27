@@ -3072,12 +3072,6 @@
     },
     {
       "class": "no-distinguishing-input",
-      "key": "- columns: tuple = () | + columns: tuple = None",
-      "probe": "tests/test_nightqc.py::test_class_b_quality_is_empty_when_the_night_holds_nothing_it_reads — the 0-byte capture is the only path on which the initial binding survives (any file with a header line reassigns it); asserts no block and no warning.",
-      "why": "On that path `width` is still 0, so `if width and not columns` short-circuits before reading `columns`, `records` is empty and the too-few-rows arm skips the file — `columns` is never read. Not a missing test: no night can separate () from None here."
-    },
-    {
-      "class": "no-distinguishing-input",
       "key": "- width = 0 | + width = None",
       "probe": "tests/test_nightqc.py::test_class_b_quality_is_empty_when_the_night_holds_nothing_it_reads — the 0-byte capture is the only path on which the initial binding survives; asserts no block and no warning.",
       "why": "The initial value is read exactly once, as the truthiness guard `if width and not columns`, and 0 and None are both falsy; the second loop never runs on a headerless file so `len(parts) != width` is never evaluated against it. Every output is identical."
