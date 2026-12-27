@@ -1555,6 +1555,9 @@
         alignedText: function () {
           return 'shared time';
         },
+        gridText: function () {
+          return '';
+        },
         cadText: function () {
           return 'cadence not measured';
         },
@@ -217994,6 +217997,94 @@
         }
       }
     );
+
+    /* What the file declares: the header row under a title, the unit, and the rows that are no sensor reading.
+       Made-up exports only; the true mean of each one is 121 mg/dL. */
+    group('GlucoDex reads what the file declares · header row, unit, calibration rows', 'glucodex-dsp · parser · known-answer', function (T) {
+      var G = env.GLUDSP;
+      if (!(G && G.parseCSV && G.analyze)) {
+        T.skip('env.GLUDSP parseCSV and analyze wired', 'the realm carries no GlucoDex DSP');
+        return;
+      }
+      var at = function (i) {
+        return new Date(Date.UTC(2026, 2, 2) + i * 300000).toISOString().slice(0, 19).replace('T', ' ');
+      };
+      var N = 576;
+      var val = function (i) {
+        return 111 + (i % 21);
+      };
+      var file = function (heads, row, sep) {
+        var L = heads.slice();
+        for (var i = 0; i < N; i++) L.push(row(i).join(sep || ','));
+        return L.join('\n');
+      };
+      var meanOf = function (text) {
+        try {
+          return G.analyze(G.parseCSV(text)).mean;
+        } catch (e) {
+          return String(e.message);
+        }
+      };
+      var ins = function (i) {
+        return [at(i), 4 + (i % 3) * 2.5, val(i)];
+      };
+      T.eq('control · a header in the first row names the glucose column', meanOf(file(['Time,Insulin (u),Glucose (mg/dL)'], ins)), 121);
+      T.eq('a title above the header does not hide it', meanOf(file(['CGM export of a made-up person', 'Time,Insulin (u),Glucose (mg/dL)'], ins)), 121);
+      T.eq('a title that names glucose is not the header', meanOf(file(['Glucose Data,Generated on,2026-03-05 10:00', 'Time,Insulin (u),Glucose (mg/dL)'], ins)), 121);
+      T.eq('a title with no separator does not set the separator', meanOf(file(['Export', 'Time;Insulin (u);Glucose (mg/dL)'], ins, ';')), 121);
+      T.eq('a column with a glucose unit and no glucose word is the glucose column', meanOf(file(['Time,Insulin (u),Measurement(mg/dL)'], ins)), 121);
+      T.ok(
+        'a file that declares insulin only is refused',
+        /glucose-column-not-found/.test(
+          meanOf(
+            file(['Time,Insulin (u)'], function (i) {
+              return [at(i), 4 + (i % 3) * 2.5];
+            })
+          )
+        ),
+        'an insulin column was read as glucose'
+      );
+
+      /* calibration rows of a finger-stick meter, in the glucose column */
+      var calib = function (word) {
+        var L = ['Index,Timestamp,Event Type,Glucose Value (mg/dL)'];
+        for (var i = 0; i < N; i++) {
+          L.push([i + 1, at(i), 'EGV', val(i)].join(','));
+          if (i % 12 === 0) L.push([i + 1, at(i), word, 250].join(','));
+        }
+        return G.parseCSV(L.join('\n'));
+      };
+      var C = calib('Calibration');
+      T.eq('a calibration row is not a sensor reading', G.analyze(C).max, 131);
+      T.eq('the parser counts the calibration rows', C.rowsDropped.calibration, 48);
+      T.eq('and it keeps each sensor reading', C.tMs.length, N);
+      T.ok(
+        'control · a file with no such row has no such count',
+        !(
+          'calibration' in
+          G.parseCSV(
+            file(['Time,Glucose (mg/dL)'], function (i) {
+              return [at(i), val(i)];
+            })
+          ).rowsDropped
+        ),
+        'a count of nothing'
+      );
+
+      /* the declared unit */
+      var u = function (head, v) {
+        return G.parseCSV(
+          file([head], function (i) {
+            return [at(i), v + (i % 3) * 0.5];
+          })
+        );
+      };
+      T.eq('a file that declares mmol/L with a median of 32 is in mmol/L', u('Time,Glucose (mmol/L)', 31.5).unit, 'mmol/L');
+      T.ok('and its values are converted', Math.abs(u('Time,Glucose (mmol/L)', 31.5).vMgdl[0] - 31.5 * 18.018) < 0.2, 'not converted');
+      T.eq('control · a median of 32 with no declared unit stays in mg/dL', u('Time,Glucose', 31.5).unit, 'mg/dL');
+      T.eq('control · a declared mmol/L that no glucose can reach does not win', u('Time,Glucose (mmol/L)', 120).unit, 'mg/dL');
+      T.eq('control · values of 6 under a mg/dL header are mmol/L', u('Time,Glucose (mg/dL)', 6).unit, 'mmol/L');
+    });
 
     /* The weight of a reading is the time it stands for. Made-up series only: a stretch with a slower step,
        and the autumn night whose clock repeats an hour. */

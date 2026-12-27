@@ -354,13 +354,37 @@
   /* A vendor event row that states a new sensor went on (Dexcom Clarity `Sensor Change`, `Sensor Start`). */
   const _SENSOR_CHANGE_RE = /sensor[\s_-]*(change|start|insert|replac)/i;
 
+  /* The row that names the columns: the last row above the first reading with a time word and a glucose word or
+     a glucose unit in two different cells. A title row stood above it in some exports, and the parser read the
+     title as the header, so no column had a name. With no such row the first row keeps that part. */
+  const _HEAD_TIME_RE = /time|date|stamp/i;
+  const _HEAD_GLUCOSE_RE = /gluco|mg\s*\/\s*dl|mmol\s*\/\s*l/i;
+  // a column that the file names as another quantity is never glucose, however well its numbers fit
+  const _HEAD_OTHER_RE = /insulin|carb|ketone|\brate\b|\btrend\b|duration/i;
+  const _headGlucose = (cell) => _HEAD_GLUCOSE_RE.test(cell) && !_HEAD_OTHER_RE.test(cell);
+  function headerCells(rows, delim) {
+    let found = null;
+    for (const line of rows) {
+      const cells = line.split(delim).map((x) => x.trim().replace(/^["']|["']$/g, ''));
+      if (cells.some((x) => isFinite(_gNumCell(x)) || _gCensorSide(x)) && cells.some((x) => isFinite(parseTimestamp(x)))) break;
+      const t = cells.findIndex((x) => _HEAD_TIME_RE.test(x));
+      if (t >= 0 && cells.some((x, c) => c !== t && _headGlucose(x))) found = cells;
+    }
+    return found || (rows[0] || '').split(delim).map((x) => x.trim().replace(/^["']|["']$/g, ''));
+  }
+
+  /* A finger-stick value that a person typed in to calibrate the sensor. Dexcom Clarity writes it in the
+     glucose column with the event type `Calibration`. */
+  const _CALIBRATION_RE = /^(calibration|finger[\s-]?stick)$/i;
+  const _isCalibrationRow = (cells) => cells.some((x) => _CALIBRATION_RE.test(x.trim().replace(/^["']|["']$/g, '')));
+
   // Find which column is the glucose value & which is the timestamp.
   function locateColumns(rows, delim) {
     // Scan up to ~40 rows; a glucose column is mostly numeric in a physiologic band,
     // a timestamp column parses as a date.
     const sample = rows.slice(0, Math.min(rows.length, 60));
     const ncol = Math.max(...sample.map((r) => r.split(delim).length));
-    const headCells = (sample[0] || '').split(delim);
+    const headCells = headerCells(sample, delim);
     let tsCol = -1,
       gCol = -1,
       gScore = -1;
@@ -415,7 +439,8 @@
          DECLARED the column, and the declaration cannot be outvoted by a lucky integer column —
          but only a column that is still mostly numeric may claim the bonus, so a text column
          with a glucose-ish header cannot win. */
-      const gHead = /gluco/i.test((headCells[c] || '').trim());
+      if (_HEAD_OTHER_RE.test(headCells[c] || '')) continue;
+      const gHead = _headGlucose(headCells[c] || '');
       /* A `Low` or `High` cell is a reading (`_gCensorSide`), so it counts toward the share that makes
          a column the glucose column: a file that opens on two hours of `Low` is still a CGM file, and
          the 60 % bar over numbers alone refused it whole. Three numbers stay a floor, so a column of
@@ -443,9 +468,10 @@
        or this parser cannot read the file. Name the absence and let the caller refuse.
        `sample.length < 3` is its own reason, because 'no glucose column' over two rows is a verdict
        about a population too small to decide - an examined-nothing answer wearing a finding's words. */
-    if (sample.length < 3) return { tsCol, gCol, reason: 'too-few-rows-to-locate-columns' };
+    const gName = gCol < 0 ? '' : headCells[gCol] || '';
+    if (sample.length < 3) return { tsCol, gCol, gName, reason: 'too-few-rows-to-locate-columns' };
     const miss = (tsCol < 0 ? ['timestamp'] : []).concat(gCol < 0 ? ['glucose'] : []);
-    return { tsCol, gCol, reason: miss.length ? miss.join('-and-') + '-column-not-found' : null };
+    return { tsCol, gCol, gName, reason: miss.length ? miss.join('-and-') + '-column-not-found' : null };
   }
 
   function parseCSV(text) {
@@ -453,8 +479,9 @@
     // drop fully blank lines
     const nonEmpty = lines.filter((l) => l.trim().length);
     if (nonEmpty.length < 2) throw new Error('File has too few rows to be a CGM export.');
-    const delim = detectDelimiter(nonEmpty[0]);
-    const { tsCol, gCol, reason: colReason } = locateColumns(nonEmpty, delim);
+    // a title with no separator in it says nothing about the separator
+    const delim = detectDelimiter(nonEmpty.find((l) => /[,;\t]/.test(l)) || nonEmpty[0]);
+    const { tsCol, gCol, gName, reason: colReason } = locateColumns(nonEmpty, delim);
     /* A named refusal, never a borrowed column (CLAUDE.md §∅ - a discontinuity refuses). The reason
        travels on the Error, so a caller reads it without parsing prose; the message is what the reader
        sees, and it names the pair this parser needs. */
@@ -510,7 +537,7 @@
        in `stamp`, because the stamp is well formed and the file is what failed. `change` counts a
        sensor-change row whose stamp did not parse, for either cause (F3): that row declared a wear
        boundary, and the wear pass never hears of it. */
-    const rowsDropped = { value: 0, stamp: 0, dayOrder: 0, change: 0 };
+    const rowsDropped = /** @type {{ value: number, stamp: number, dayOrder: number, change: number, calibration?: number }} */ ({ value: 0, stamp: 0, dayOrder: 0, change: 0 });
     /* GS-1 · a sensor-change row has an empty glucose cell, like a meal row, so it used to vanish with them.
        The file DECLARES that wear boundary, so the parser keeps its stamp and `detectSessions` splits there. */
     const declaredChanges = [];
@@ -537,6 +564,11 @@
           else rowsDropped.change++;
         }
         continue; // header / non-numeric / a cell that is not a number at all
+      }
+      // the field is there only in a file that holds such a row
+      if (_isCalibrationRow(cells)) {
+        rowsDropped.calibration = (rowsDropped.calibration || 0) + 1;
+        continue;
       }
       const tRaw = (cells[tsCol] || '').trim();
       const tParsed = _ckParse(tRaw, tsOpts); // file-locked order (not the per-row parseTimestamp default)
@@ -613,7 +645,9 @@
     const med = median(Vs);
     let unit = 'mg/dL',
       vals = Vs;
-    if (med < 30) {
+    /* The unit that the file declares for the column decides where the values allow both. A median of 32 is a
+       very high glucose in mmol/L; as mg/dL it is under the range of each CGM, which starts at 40. */
+    if (med < 30 || (med < 40 && /mmol/i.test(gName))) {
       unit = 'mmol/L';
       vals = Vs.map((v) => v * MGDL_PER_MMOL);
     } // normalise everything to mg/dL internally
