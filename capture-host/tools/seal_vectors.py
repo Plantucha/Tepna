@@ -2,7 +2,11 @@
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 """(Re)generate the committed `tepna-seal/1` test vectors — CAPTURE-NIGHT-SEAL §6.
 
-    python3 tools/seal_vectors.py            # rewrite tests/vectors/tepna-seal-1/ from the inputs
+    python3 tools/seal_vectors.py --write      # rewrite tests/vectors/tepna-seal-1/ from the inputs
+    python3 tools/seal_vectors.py --selftest   # rebuild in a scratch folder and compare; write nothing here
+
+A call with neither flag writes nothing. EXIT CODES: 0 written, or each self-test leg is green; 1 a red leg;
+2 a refused command line or an input that is absent.
 
 The night is the existing synthetic corpus (three tracked `uploads/synthetic_*` files, one per device
 kind), sealed under the committed TEST key pair and TEST card key with deterministic nonces derived
@@ -16,6 +20,10 @@ for anything but these vectors. A box generates its own at first boot (phase B).
 
 from __future__ import annotations
 
+import argparse
+import contextlib
+import filecmp
+import io
 import json
 import os
 import shutil
@@ -39,6 +47,7 @@ BAGGING = datetime(2026, 9, 21, 7, 0, 0)
 # The TEST card key: fixed, printable, obviously not random. Its Crockford code is committed beside it.
 TEST_CARD_KEY = bytes.fromhex("000102030405060708090a0b0c0d0e0f")
 SEAL_NAME = "%s-%s.tepna" % (BOX_ID, NIGHT)
+NOT_OURS = {"verdict-sample.json"}  # committed beside the vectors for `tools/verify-seals.mjs`; no rebuild makes it
 
 
 def stage_night(into: str) -> str:
@@ -247,7 +256,8 @@ def write_plants(key, into: str) -> dict:
     return index
 
 
-def main() -> int:
+def generate() -> None:
+    """Write the vectors into VECTOR_DIR. A key pair that is absent there is made new."""
     from cryptography.hazmat.primitives import serialization
 
     os.makedirs(VECTOR_DIR, exist_ok=True)
@@ -301,7 +311,99 @@ def main() -> int:
         fh.write("\n")
     write_plants(key, os.path.join(VECTOR_DIR, "plants"))
     print("wrote", VECTOR_DIR)
-    return 0
+
+
+def different(made: str, committed: str) -> list[str]:
+    """Each file that only one of the two folders has, or that holds other bytes in the other one."""
+    names = {
+        os.path.relpath(os.path.join(d, n), top) for top in (made, committed) for d, _, f in os.walk(top) for n in f
+    }
+    return sorted(n for n in names if not _same(os.path.join(made, n), os.path.join(committed, n)))
+
+
+def _same(a: str, b: str) -> bool:
+    return os.path.exists(a) and os.path.exists(b) and filecmp.cmp(a, b, shallow=False)
+
+
+def absent(paths: list[str]) -> list[str]:
+    return [p for p in paths if not os.path.isfile(p)]
+
+
+def inputs(write: bool) -> list[str]:
+    """The files that this call reads. With --write a key that is absent is made new, so it is no input."""
+    keys = [] if write else [os.path.join(VECTOR_DIR, n) for n in ("test-signing-key.pem", OTHER_KEY_PEM)]
+    return [os.path.join(UPLOADS, n) for n in NIGHT_INPUTS] + keys
+
+
+def legs() -> list[tuple[str, bool]]:
+    """A rebuild in a scratch folder against the committed vectors, with planted faults."""
+    global VECTOR_DIR
+    committed = VECTOR_DIR
+    with tempfile.TemporaryDirectory() as made:
+        for pem in ("test-signing-key.pem", OTHER_KEY_PEM):
+            shutil.copy(os.path.join(committed, pem), made)
+        VECTOR_DIR = made
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                generate()
+        finally:
+            VECTOR_DIR = committed
+        plants = sum(bool(s.get("sealed")) for s in PLANTS.values())
+        built = sum(len(files) for _, _, files in os.walk(made))
+        clean = [n for n in different(made, committed) if n not in NOT_OURS]
+        with open(os.path.join(made, SEAL_NAME), "r+b") as fh:
+            fh.write(b"x")
+        with open(os.path.join(made, "extra"), "w"):
+            pass
+        faults = [n for n in different(made, committed) if n not in NOT_OURS]
+        stale = different(os.path.join(made, "plants"), made)
+    return [
+        ("the rebuild makes the seal, its keys, its index and each plant", built == 6 + plants),
+        ("the rebuild gives the committed bytes", clean == []),
+        ("one changed byte and one extra file are seen", faults == sorted([SEAL_NAME, "extra"])),
+        ("a file that only the committed folder has is seen", "extra" in stale),
+        ("an absent input is named", absent([__file__, __file__ + ".none"]) == [__file__ + ".none"]),
+        ("a call with no flag is refused", _refused([])),
+        ("an unknown flag is refused", _refused(["--writ"])),
+        ("the write flag alone is taken", not _refused(["--write"])),
+        ("two flags together are refused", _refused(["--write", "--selftest"])),
+    ]
+
+
+def _refused(argv: list[str]) -> bool:
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            arguments(argv)
+        except SystemExit as e:
+            return e.code == 2
+    return False
+
+
+def arguments(argv: list[str] | None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="The tepna-seal/1 test vectors", allow_abbrev=False)
+    one = ap.add_mutually_exclusive_group(required=True)
+    one.add_argument("--write", action="store_true", help=f"write over the vectors in {VECTOR_DIR}")
+    one.add_argument("--selftest", action="store_true", help="rebuild in a scratch folder and compare")
+    return ap.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    write = arguments(argv).write
+    files = inputs(write)
+    lost = absent(files)
+    print(f"input: {UPLOADS}, {len(files) - len(lost)} of {len(files)} files; vectors: {VECTOR_DIR}")
+    if lost:
+        print(f"could not look: absent: {', '.join(lost)}", file=sys.stderr)
+        return 2
+    if write:
+        generate()
+        return 0
+    checked = legs()
+    red = [name for name, ok in checked if not ok]
+    for name in red:
+        print(f"RED: {name}")
+    print(f"selftest: {len(checked)} legs, {len(red)} red")
+    return 1 if red else 0
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -24,6 +24,7 @@ import probe_two_radios as p3
 import pytest
 import verdict as VD
 from _srcscan import module_source
+from tools import probe_legs
 
 H10, VERITY, RING = "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"
 RADIO, SPARE = "AA:BB:CC:DD:E0:10", "AA:BB:CC:DD:E0:11"
@@ -269,6 +270,9 @@ class _Radio:
         return C()
 
 
+P3_ARGS = ["--a", "H10", "--a-radio", "hci1", "--b", "Verity", "--b-radio", "hci2"]
+
+
 def _p3(monkeypatch, tmp_path, status_file, radio, *more):
     async def yield_only(_s, real=asyncio.tasks.sleep):
         await real(0)
@@ -277,8 +281,8 @@ def _p3(monkeypatch, tmp_path, status_file, radio, *more):
     monkeypatch.setattr(p3, "BleakScanner", radio)
     monkeypatch.setattr(p3, "BleakClient", radio.client)
     out = tmp_path / "p3.json"
-    base = ["--a", "H10", "--a-radio", "hci1", "--b", "Verity", "--b-radio", "hci2"]
-    rc = p3.main([*base, "--status", status_file, "--out", str(out), *more])
+    out.unlink(missing_ok=True)  # a second run of one test starts with no result file
+    rc = p3.main([*P3_ARGS, "--status", status_file, "--out", str(out), *more])
     return rc, json.loads(out.read_text()) if out.exists() else None
 
 
@@ -316,6 +320,7 @@ def test_p3_refuses_one_radio_one_sensor_or_a_radio_that_is_down(free, monkeypat
     for more, said in [
         (["--b-radio", "hci1"], "two different radios"),
         (["--b", "H10"], "two different sensors"),
+        (["--b", "Muse"], "fits 0 sensors"),
         (["--b-radio", "hci3"], "the radios that are up: hci1, hci2"),
     ]:
         assert p3.main(
@@ -566,8 +571,9 @@ def test_record_and_report_from_the_command_line(tmp_path, monkeypatch, status_f
         monkeypatch.setattr(calls.sys, "stdin", pipe)
         args = ["record", "--out", str(rows), "--status", status_file]
         assert calls.main(args) == 0
-        with pytest.raises(FileExistsError):
-            calls.main(args)
+        old = rows.read_text()
+        assert calls.main(args) == 2 and rows.read_text() == old  # never over a record
+        assert "refused: FileExistsError" in capsys.readouterr().err
     with open(rows, "a", encoding="utf-8") as f:
         f.write('{"k": "ca')
     line = f"1766600000.000 vigil python[1]: Polar {H10}: offline-recording op\n"
@@ -985,7 +991,7 @@ def test_p3_the_command_line_and_its_defaults(free, monkeypatch, tmp_path, statu
     assert asked == [(a, b, 30, 1600.0)]
     monkeypatch.setattr(box.link_guard, "daemon_holds_link", lambda: True)
     capsys.readouterr()
-    assert p3.main(argv) == 2 and len(asked) == 1  # the daemon holds the radio: no round starts
+    assert p3.main([*argv, "--replace"]) == 2 and len(asked) == 1  # the daemon holds the radio: no round starts
     assert "not provably stopped" in capsys.readouterr().err
     missing = "the following arguments are required: "
     assert _refused_words(capsys, p3.main, []) == missing + "--a, --a-radio, --b, --b-radio, --out"
@@ -1252,7 +1258,7 @@ def test_presence_after_a_refused_stop(spec, want):
 
 def test_the_report_holds_the_refused_stops():
     rows = _rows((10, "StartDiscovery", None, 0.1, None), (16, "StopDiscovery", None, 0.1, NOT_READY))
-    assert calls.report(rows, [], {})["P5_scan_against_connect"]["scan_stops_refused"] == {"NotReady": 1}
+    assert calls.report(rows, ["x"], {})["P5_scan_against_connect"]["scan_stops_refused"] == {"NotReady": 1}
 
 
 def test_the_whole_report():
@@ -1340,20 +1346,22 @@ def test_the_record_command_line_and_its_defaults(tmp_path, monkeypatch, status_
     assert "timeout 259200 busctl" in capsys.readouterr().out  # 72 h
     monkeypatch.setattr(box, "STATUS_PATH", status_file)
     rows, asked = tmp_path / "calls.jsonl", []
+    kept = _rows((10, "Connect", "Polar H10", 1, None))
 
     def fake_record(_fd, path, out):
         asked.append(path)
-        out.write('{"k": "stop", "t": 1000}\n')
+        out.write("".join(json.dumps(r) + "\n" for r in kept))
+        return 1
 
     monkeypatch.setattr(calls, "record", fake_record)
-    monkeypatch.setattr(calls.sys, "stdin", types.SimpleNamespace(fileno=lambda: -1, buffer=io.BytesIO(b"")))
+    monkeypatch.setattr(calls.sys, "stdin", types.SimpleNamespace(fileno=lambda: -1, buffer=io.BytesIO(b"x\n")))
     encodings.clear()
     assert calls.main(["record", "--out", str(rows)]) == 0
     assert asked == [status_file] and encodings == {"calls.jsonl": "utf-8"}
     encodings.clear()
     assert calls.main(["report", "--rows", str(rows)]) == 0
     assert encodings == {"calls.jsonl": "utf-8", "status.json": "utf-8"}
-    want = calls.report([{"k": "stop", "t": 1000}], [], {})
+    want = calls.report(kept, ["x"], {})
     assert capsys.readouterr().out == json.dumps(want, indent=2) + "\n"
 
 
@@ -1370,3 +1378,166 @@ def test_the_record_command_line_names_what_is_missing(capsys):
         "read `busctl monitor` from stdin",
     ):
         assert words in said
+
+
+# the list for each tool: flags, output files, exit codes, self-test
+
+PROBES = [(p1, 48), (p3, 48), (calls, 69)]
+
+
+@pytest.mark.parametrize("probe, n", PROBES)
+def test_the_self_test_prints_its_count_and_touches_no_radio(monkeypatch, capsys, probe, n):
+    monkeypatch.setattr(asyncio, "run", None)
+    monkeypatch.setattr(sys, "argv", ["probe", "--selftest"])
+    assert probe.main() == 0
+    assert capsys.readouterr().out == f"selftest: {n} legs, 0 red\n"
+
+
+def test_a_red_leg_or_no_leg_fails_the_self_test(capsys):
+    assert box.selftest([("good", True), ("bad", False)]) == 1
+    assert capsys.readouterr().out == "RED: bad\nselftest: 2 legs, 1 red\n"
+    assert box.selftest([]) == 1
+
+
+@pytest.mark.parametrize("probe", [p1, p3])
+def test_an_output_that_exists_stays_and_no_radio_starts(free, monkeypatch, tmp_path, status_file, capsys, probe):
+    monkeypatch.setattr(probe, "run", None)
+    out = tmp_path / "old.json"
+    out.write_text("old")
+    args = ["--sensor", "H10"] if probe is p1 else P3_ARGS
+    args = [*args, "--status", status_file, "--out"]
+    assert probe.main([*args, str(out)]) == 2
+    assert out.read_text() == "old" and "exists. Give another name, or --replace" in capsys.readouterr().err
+    assert probe.main([*args, str(tmp_path / "gone" / "x.json")]) == 2
+    assert "does not exist" in capsys.readouterr().err
+
+
+def test_replace_writes_over_the_old_result_and_the_input_is_named(free, monkeypatch, tmp_path, status_file, capsys):
+    (tmp_path / "p1.json").write_text("old")
+    rc, v = _p1(monkeypatch, tmp_path, status_file, {"Polar H10": [1.0] * 4}, "--replace")
+    assert rc == 0 and v["status"] == "PASS"
+    assert capsys.readouterr().out.startswith(f"input: {status_file}, 1 of its 3 sensors\n")
+    rc, v = _p3(monkeypatch, tmp_path, status_file, _Radio(), "--max-rounds", "1")
+    assert rc == 2 and v["status"] == "UNDERPOWERED"  # a run that did not finish is no pass and no fail
+    assert capsys.readouterr().out.startswith(f"input: {status_file}, 2 of its 3 sensors\n")
+
+
+def test_an_abbreviated_flag_and_a_value_out_of_range_are_refused(capsys):
+    for bad in (["--max", "3"], ["--max-min", "nan"], ["--max-min", "-1"], ["--scans", "0"]):
+        with pytest.raises(SystemExit) as e:
+            p1.main(["--sensor", "H10", "--out", "x", *bad])
+        assert e.value.code == 2
+    assert box.amount("0") == 0 and box.count("1") == 1
+    assert "Exit codes: 0 pass, 1 fail" in _help(capsys, p1.main)
+
+
+def test_refuses_and_raises_tell_a_refusal_from_each_other_end(capsys):
+    def refuse():
+        raise ValueError("a")
+
+    assert probe_legs.refuses(lambda _a: sys.exit(2), []) is True
+    assert probe_legs.refuses(lambda _a: sys.exit(1), []) is False
+    assert probe_legs.refuses(lambda _a: None, []) is False
+    assert probe_legs.raises(lambda: None) is False
+    assert probe_legs.raises(refuse, "a") is True
+    assert probe_legs.raises(refuse, "b") is False  # another reason is no pass
+    assert probe_legs.refuses(p1.arguments, []) and capsys.readouterr().err == ""  # the self-test prints legs only
+
+
+def test_a_record_with_no_message_and_a_report_with_no_input_are_no_pass(tmp_path, monkeypatch, status_file, capsys):
+    monkeypatch.setattr(calls, "record", lambda *_a: 0)
+    monkeypatch.setattr(calls.sys, "stdin", types.SimpleNamespace(fileno=lambda: -1, buffer=io.BytesIO(b"")))
+    rows = tmp_path / "calls.jsonl"
+    assert calls.main(["record", "--out", str(rows), "--status", status_file]) == 2
+    assert capsys.readouterr().err == "input: the bus monitor on stdin, 0 messages\n"
+    report = ["report", "--rows", str(rows), "--status", status_file]
+    assert calls.main(report) == 2
+    assert "the record is empty" in capsys.readouterr().err
+    one = _rows((10, "Connect", "Polar H10", 1, None))
+    rows.write_text("".join(json.dumps(r) + "\n" for r in one) + '{"k": "ca')
+    assert calls.main(report) == 2
+    said = capsys.readouterr()
+    assert said.out == "" and "the journal on stdin is empty" in said.err
+    assert f"input: {rows}, 3 rows, 1 torn; journal, 0 lines" in said.err
+    with pytest.raises(ValueError, match="no scan and no connect"):
+        calls.report([{"k": "begin", "t": BASE}], ["x"], {})
+
+
+@pytest.mark.parametrize("text", ["null", "[]", '{"devices": {"Polar H10": null}}', '{"adapter_hci": []}'])
+def test_a_status_of_another_shape_is_a_refusal_in_each_reader(tmp_path, monkeypatch, free, capsys, text):
+    bad = tmp_path / "status.json"
+    bad.write_text(text)
+    out = str(tmp_path / "o.json")
+    pair = ["--a", "H10", "--a-radio", "hci0", "--b", "Sense", "--b-radio", "hci1"]
+    assert p1.main(["--sensor", "H10", "--status", str(bad), "--out", out]) == 2
+    assert p3.main([*pair, "--status", str(bad), "--out", out]) == 2
+    rows = tmp_path / "calls.jsonl"
+    rows.write_text("")
+    monkeypatch.setattr(calls.sys, "stdin", types.SimpleNamespace(buffer=io.BytesIO(b"x")))
+    assert calls.main(["report", "--rows", str(rows), "--status", str(bad)]) == 2
+    assert capsys.readouterr().err.count("cannot use the status file") == 3
+
+
+def test_a_status_of_another_shape_does_not_end_the_recorder(tmp_path, few_looks):
+    bad = tmp_path / "status.json"
+    bad.write_text('{"devices": {"Polar H10": {"retry": {"why": "x"}}}}')
+    r, w = os.pipe()
+    os.close(w)
+    out = io.StringIO()
+    assert calls.record(r, str(bad), out) == 0
+    os.close(r)
+    assert [json.loads(x)["k"] for x in out.getvalue().splitlines()] == ["begin", "no-status", "stop"]
+
+
+def test_one_sensor_with_two_names_and_an_output_that_cannot_be_written_are_refused(
+    tmp_path, monkeypatch, free, status_file, capsys
+):
+    monkeypatch.setattr(p1, "run", None)  # a run would stop the test with an error
+    base = ["--status", status_file, "--sensor", "H10"]
+    assert p1.main([*base, "--sensor", "Polar H", "--out", str(tmp_path / "o")]) == 2
+    assert "two names fit one sensor: Polar H10" in capsys.readouterr().err
+    assert p1.main([*base, "--out", str(tmp_path), "--replace"]) == 2
+    assert "is not a file" in capsys.readouterr().err
+    monkeypatch.setattr(box.os, "access", lambda *_a: False)
+    assert (
+        box.taken(str(tmp_path / "o"), False, box.os.access)
+        == f"the folder of {tmp_path / 'o'} has no write permission"
+    )
+
+
+def test_a_record_of_no_time_is_refused(capsys):
+    with pytest.raises(SystemExit) as e:
+        calls.main(["commands", "--hours", "0", "--dir", "/tmp/a"])
+    assert e.value.code == 2 and "timeout" not in capsys.readouterr().out
+
+
+def test_a_time_limit_starts_at_one_whole_second():
+    assert calls.hours("0.0003") == 0.0003  # 1.08 s
+    assert probe_legs.raises(lambda: calls.hours("0.00027774"))  # 0.99986 s
+
+
+def test_the_recorder_counts_the_messages_that_it_could_read(tmp_path, few_looks):
+    r, w = os.pipe()
+    text = [bus_call(1000, 4, "Connect", _dev(H10), calls.DEVICE), bus_reply(1200, 4), "no message"]
+    os.write(w, ("\n".join(text) + "\n").encode())
+    os.close(w)
+    assert calls.record(r, str(tmp_path / "gone"), io.StringIO()) == 2
+    os.close(r)
+
+
+def test_the_folder_must_permit_a_write_and_an_entry(tmp_path):
+    asked = []
+    assert box.taken(str(tmp_path / "o"), False, lambda *a: asked.append(a) or True) is None
+    assert asked == [(str(tmp_path), os.W_OK | os.X_OK)]
+
+
+def test_refuses_hands_over_the_arguments():
+    def parse(argv):
+        sys.exit(2 if argv == ["x"] else 0)
+
+    assert probe_legs.refuses(parse, ["x"]) and not probe_legs.refuses(parse, [])
+
+
+@pytest.mark.parametrize("probe", [p1, p3])
+def test_the_help_names_replace(capsys, probe):
+    assert "write over an existing result file" in _help(capsys, probe.main)

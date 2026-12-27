@@ -126,7 +126,7 @@ not a verdict, and a consumer must never read an exception as green or as red.
 `capture-host/tests/vectors/tepna-seal-1/` holds a TEST P-256 key pair, the TEST card key
 (`000102…0f`, code `000G-40R4-0M30-E209-185G-R38E-1W`), the sealed synthetic night
 `TESTBOX0-2026-09-20.tepna` (three tracked `uploads/synthetic_*` files) and `expected.json`.
-`tools/seal_vectors.py` regenerates them; `tests/test_seal.py` asserts the regeneration is byte-identical
+`tools/seal_vectors.py --write` regenerates them; `tests/test_seal.py` asserts the regeneration is byte-identical
 and judges **both** readers on the vector and on the seven plants; `tools/verify-seals.mjs --vectors` is
 the Node self-check in `npm run check`.
 
