@@ -145,8 +145,10 @@ export function declaresSelftest(src) {
    print nothing. The tools were not wrong; the reader was.
 
    ORDER MATTERS: the canonical form is tried first so a tool printing both is read the intended way.
+   `PASS N of N legs` is the summary of three tools whose bytes a stamped pre-statement names, so the
+   reader learns the form and the tools stay as they are. The two numbers must be equal.
    `all green` stays LAST and captures no digits — readable, but no count, which is the honest result. */
-export const SUMMARY_FORMATS = [/all (\d+) selftests passed/, /(\d+) assertions passed/, /\bPASS \((\d+)\/\d+\)/, /(\d+) passed,\s*\d+ failed/, /all green/];
+export const SUMMARY_FORMATS = [/all (\d+) selftests passed/, /(\d+) assertions passed/, /\bPASS \((\d+)\/\d+\)/, /(\d+) passed,\s*\d+ failed/, /\bPASS (\d+) of \1 legs\b/, /all green/];
 
 export function declaresNearMissSelftest(src) {
   const s = String(src || '');
@@ -689,6 +691,13 @@ async function main() {
        RESULT ratio is not an assertion count, and a reader matching `n/m` anywhere would say it is. */
       eq(literalCountLines("console.log('GATE PASS (12/12)');").length === 0, 'spelling DECOY · a PASS ratio with no selftest marker is a RESULT, never an assertion count');
       eq(literalCountLines("console.log('coupling PASS (31/52) nights');").length === 0, 'spelling DECOY · a measured ratio in a tool report is not a summary');
+
+      /* The `PASS N of N legs` form, read through the same list that the sweep uses. */
+      const countOf = (text) => (SUMMARY_FORMATS.map((re) => text.match(re)).find(Boolean) || [])[1];
+      eq(countOf('ok   one leg\nPASS 53 of 53 legs\n') === '53', 'spelling · `PASS 53 of 53 legs` gives 53');
+      eq(countOf('PASS 52 of 53 legs') === undefined, 'spelling DECOY · two numbers that differ are no summary');
+      eq(literalCountLines("if (argv.includes('--selftest')) {\n  console.log('PASS 53 of 53 legs');\n}").length === 1, 'spelling · a typed `PASS 53 of 53 legs` in a selftest block is a typed count');
+      eq(literalCountLines("if (argv.includes('--selftest')) {\n  console.log(`PASS ${n - bad} of ${n} legs`);\n}").length === 0, 'spelling · a computed one is NOT flagged');
 
       /* ── THE HOP HALF ── residue `2026-10-19-selftest-count-static-check-misses-a-one-hop-literal`. */
       eq(typedNumericConsts('const N = 83;\nconst NAME = 4;\n').get('N') === '83', 'hop · a numeric const is collected');

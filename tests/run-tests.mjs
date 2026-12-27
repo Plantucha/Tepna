@@ -3811,6 +3811,16 @@ async function main() {
   } catch (e) {
     console.error(paint('  ! pat-matchrate-strict failed to load: ' + e.message, C.yellow));
   }
+  /* The parsers of two tools that build a flag name from the token. The usage-line group runs them, because a
+     scan of the text cannot decide such a read. The import is inert: each tool runs under `isCliEntry` only. */
+  const flagParsers = {};
+  for (const name of ['oxydex-psga-control', 'oxydex-solo-nights-read']) {
+    try {
+      flagParsers[`tools/${name}.mjs`] = (await import(new URL(`../tools/${name}.mjs`, import.meta.url).href)).parseArgs;
+    } catch (e) {
+      console.error(paint(`  ! ${name} failed to load: ` + e.message, C.yellow));
+    }
+  }
   try {
     PatHostOffset = await import(new URL('../tools/pat-host-offset.mjs', import.meta.url).href);
   } catch (e) {
@@ -3917,6 +3927,7 @@ async function main() {
        and the citation, never a config value. */
     archivePullScript: _readOpt('capture-host/deploy/archive-pull.sh'),
     PatStrict: PatStrict,
+    flagParsers: flagParsers,
     PatFiducial: PatFiducial,
     StageLab: StageLab,
     get CohortWorker() {
