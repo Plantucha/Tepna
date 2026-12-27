@@ -19104,6 +19104,22 @@ async def _cpap_ble_connect(
     return write, recv_frame, disconnect
 
 
+def web_address(wcfg: dict) -> tuple[str, int]:
+    """The host and the port of the monitor page. A config that names no `web.host` gets every
+    interface, as before, and the journal says so: nobody chose that address."""
+    port = int(wcfg.get("port", 8760))
+    host = wcfg.get("host")
+    if not host:
+        host = "0.0.0.0"
+        log.warning(
+            "the config has no web.host: the monitor page listens on every interface (%s:%d). "
+            "Write web.host in the config to choose the address.",
+            host,
+            port,
+        )
+    return host, port
+
+
 async def main():
     global ADAPTER
     ap = argparse.ArgumentParser()
@@ -19347,7 +19363,7 @@ async def main():
     if wcfg.get("enabled", True):
         import webmon
 
-        host, port = wcfg.get("host", "0.0.0.0"), int(wcfg.get("port", 8760))
+        host, port = web_address(wcfg)
         # CPAP live waveform over BLE: opt-in from the monitor's button. The controller does nothing
         # until op("start"), which gates against wearable capture and needs stored credentials, then
         # pushes flow+pressure onto the SAME bus the wearables use so the existing Live-streams grid
