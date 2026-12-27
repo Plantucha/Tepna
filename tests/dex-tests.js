@@ -82147,11 +82147,21 @@
       T.eq('END · a state that is not in the list reads as unknown', [says({ state: 'done', basis: 'device-header' }), says({}), says({ state: 'unknown' })].join(), 'unknown,unknown,unknown');
       T.eq('END · a block that is no object reads as no block', [says('complete'), says(null), says(1)].join(), 'not stated,not stated,not stated');
       T.eq('END · an interruption gives its reason', says({ state: 'interrupted', reason: 'link-lost', basis: 'capture-host' }), 'stopped early: the connection was lost');
+      /* Tern #29600: the words speak of the FILE. A bad copy of a whole recording gives the same block, so no
+         surface says that the device or the recording stopped. The second basis has no length in its header. */
+      var cutHead = { state: 'interrupted', reason: 'file-cut-short', basis: 'device-header' };
+      var cutSize = { state: 'interrupted', reason: 'file-cut-short', basis: 'file-size' };
       T.eq(
-        'END · a CPAP file that is cut short says it in plain words, for each basis',
-        [says({ state: 'interrupted', reason: 'file-cut-short', basis: 'device-header' }), says({ state: 'interrupted', reason: 'file-cut-short', basis: 'file-size' })].join(' | '),
-        'stopped early: the file ends before its recording does | stopped early: the file ends before its recording does'
+        'END · a file that is cut short speaks of the file, and names the header only when the header has a length',
+        [says(cutHead), says(cutSize), says({ state: 'interrupted', reason: 'file-cut-short' })].join(' | '),
+        'the file ends before the length that its header states | the file ends inside a record | the file ends early'
       );
+      T.eq(
+        'END · …and no surface then says "stopped"',
+        [R.endText(recOf(cutHead)), R.endNotes([recOf(cutHead)]), R.chipDrops(recOf(cutSize)), R.deviceAhiStop({ nights: [{ ending: cutHead }] })].filter((x) => !x || /stopped/.test(x)).length,
+        0
+      );
+      T.eq('END · …beside the device AHI too', R.deviceAhiStop({ nights: [{ ending: cutHead }] }), 'CPAP recording: the file ends before the length that its header states');
       T.eq('END · …a new reason word prints as it is', says({ state: 'interrupted', reason: 'power-cut', basis: 'device-header' }), 'stopped early: power cut');
       T.eq(
         'END · …and no reason, or one that is no plain word, says so',

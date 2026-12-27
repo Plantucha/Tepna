@@ -369,11 +369,17 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     error: 'an error of the capture program',
     'adapter-recover': 'the Bluetooth adapter started again',
     paused: 'the capture was paused',
-    'link-lost': 'the connection was lost',
-    'file-cut-short': 'the file ends before its recording does'
+    'link-lost': 'the connection was lost'
   };
+  /* A file that is cut short. A bad copy of a whole recording gives the same block, so the words speak of the
+     file and never say that the device stopped (Tern #29600). Only `device-header` has a length to compare. */
+  function _endCut(e) {
+    if (e.reason !== 'file-cut-short') return null;
+    return e.basis === 'device-header' ? 'the file ends before the length that its header states' : e.basis === 'file-size' ? 'the file ends inside a record' : 'the file ends early';
+  }
   function _endStop(e) {
     if (!e || e.state !== 'interrupted') return null;
+    if (_endCut(e)) return _endCut(e);
     return 'stopped early: ' + (e.reason == null ? 'the file gives no reason' : Object.prototype.hasOwnProperty.call(END_WHY, e.reason) ? END_WHY[e.reason] : e.reason.replace(/-/g, ' '));
   }
   function _endText(r) {
@@ -675,8 +681,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
   /* The stop of the one CPAP night that gives the AHI. With more nights, the list above names each stop. */
   function _deviceAhiStop(aa) {
-    var stop = aa.nights && aa.nights.length === 1 ? _endStop(aa.nights[0].ending) : null;
-    return stop ? 'The CPAP recording ' + stop : '';
+    var e = aa.nights && aa.nights.length === 1 ? aa.nights[0].ending : null;
+    var stop = _endStop(e);
+    return !stop ? '' : _endCut(e) ? 'CPAP recording: ' + stop : 'The CPAP recording ' + stop;
   }
   function _apneaGapText(aa) {
     var g = aa.residualGap;
