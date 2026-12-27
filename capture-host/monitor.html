@@ -4526,7 +4526,7 @@ async function pullRec(address, btn){
   const t0 = btn.textContent; btn.disabled = true; btn.textContent = 'reading…';
   panel.innerHTML = '<span class="hint">reading device flash (pause live capture first — one BLE link)…</span>';
   try{
-    const r = await api('/api/polar/recordings?address='+encodeURIComponent(address));
+    const r = await api('/api/polar/recordings?address='+encodeURIComponent(address),{method:'POST'});
     if(!r.ok){ panel.innerHTML = r.busy
       ? '<span class="hint">⏳ '+esc(r.busy)+' is downloading — one device at a time, try again when it finishes.</span>'
       : '<span class="hint">error: '+esc(r.error||'failed')+'</span>'; return; }

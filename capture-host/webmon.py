@@ -378,6 +378,23 @@ def _warn_comment_loss(path: str) -> None:
     )
 
 
+def from_another_site(headers) -> bool:
+    """True when a browser says that a page of another site sent this request.
+
+    A page cannot write `Sec-Fetch-Site` or `Origin`: the browser does. `Sec-Fetch-Site` answers first, and
+    a browser sends it only to https and to localhost. On plain http, `Origin` must name the host that the
+    request is for. The scheme is not compared, because a proxy can end TLS before this process. A request
+    with neither header comes from a program, such as curl, and not from a page."""
+    site = headers.get("Sec-Fetch-Site")
+    if site is not None:
+        return site not in ("same-origin", "none")
+    origin = headers.get("Origin")
+    if origin is None:
+        return False
+    host = headers.get("Host")
+    return host is None or origin.partition("://")[2].lower() != host.lower()
+
+
 def make_app(
     bus,
     cfg: dict,
@@ -411,7 +428,7 @@ def make_app(
     # Optional shared-secret gate on the CONTROL surface. When web.token is set, every POST (bond / forget
     # / remember / pull / settings / clock — all the state-changing verbs) needs the token; GET reads stay
     # open so the monitor can still display without it. Default OFF (no token → current wide-open behaviour;
-    # fine on a trusted home LAN). Accepts `Authorization: Bearer <t>` or `X-Tepna-Token: <t>`; compared in
+    # fine while the port is open to this machine only). Accepts `Authorization: Bearer <t>` or `X-Tepna-Token: <t>`; compared in
     # constant time so the check leaks no timing signal about the secret.
     _token = (cfg.get("web") or {}).get("token")
     # ONE GET IS ON THE CONTROL SURFACE (Shrike report 861 S2): the card page renders the card key,
@@ -419,6 +436,14 @@ def make_app(
     # already refuses to echo the webhook URL to the LAN for the same reason. With a token set the page
     # needs it, exactly as rotating the card does. With no token nothing changes.
     _gated_gets = frozenset({"/api/seal/card"})
+
+    @web.middleware
+    async def _own_pages(request, handler):
+        # Every request that changes something or uses a device is a POST. The token does not replace this
+        # check: it is off by default, and a proxy password travels with the request of any page.
+        if request.method == "POST" and from_another_site(request.headers):
+            return web.json_response({"ok": False, "error": "a page of another site sent this request"}, status=403)
+        return await handler(request)
 
     @web.middleware
     async def _auth(request, handler):
@@ -431,7 +456,7 @@ def make_app(
                 return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
         return await handler(request)
 
-    app = web.Application(middlewares=[_auth])
+    app = web.Application(middlewares=[_own_pages, _auth])
 
     # SSE MUST NOT OUTLIVE THE DAEMON. The live-view stream below is a `while True` that ends only when
     # the CLIENT goes away — so `AppRunner.cleanup()`, which waits for in-flight requests, waits on a
@@ -2715,7 +2740,7 @@ def make_app(
             web.post("/api/storage/test", storage_test),
             web.post("/api/timesync", timesync),
             web.post("/api/timesync/all", timesync_all),
-            web.get("/api/polar/recordings", polar_recordings),
+            web.post("/api/polar/recordings", polar_recordings),  # it uses the device link, so it is a control
             web.post("/api/polar/pull", polar_pull),
             web.post("/api/polar/recording", polar_recording),
             web.get("/api/stream/{key}", stream),
