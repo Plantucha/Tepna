@@ -43237,7 +43237,15 @@
         'out.siteUncited = { examined: siteUncited.siteKeysExamined, drift: siteUncited.siteDrift.length, stale: siteUncited.stale.length };',
         'process.stdout.write("__OUT__" + JSON.stringify(out) + "\\n");'
       ].join('\n');
-      var o = env.nodeSpawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8', timeout: 90000 });
+      /* The child reads each source file, so a busy disk decides its time and not the CPU. Measured
+         2026-12-27: the scan takes 8 s on an idle disk and 11 s of CPU at most. On a rotating disk that
+         other jobs kept busy it took 131 s to 201 s alone, and this group took 604 s. No limit holds for
+         each load, so a child that the limit stops says UNEXAMINED: it gives no verdict on a citation. */
+      var o = env.nodeSpawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8', timeout: 600000 });
+      if (dexUnexamined(o)) {
+        dexExitWas(T, 'the citation scan ran to its end', o, 'tools/residue-citations.mjs');
+        return;
+      }
       var line = String(o.stdout || '')
         .split('\n')
         .filter(function (l) {
@@ -183743,6 +183751,11 @@
       T.ok('CONTROL · a repeated valued flag passes', checkArgv(['--night', 'a', '--night', 'b'], SPEC).ok === true, '--night is repeatable');
       T.ok('CONTROL · booleans need no value', checkArgv(['--dry-run', '--force'], SPEC).ok === true, 'a boolean must not demand a value');
       T.ok('CONTROL · an empty argv passes', checkArgv([], SPEC).ok === true, 'nothing to refuse');
+
+      /* ── a call that leaves out `argv` gives the spec as the first argument ─────────────────── */
+      var noList = checkArgv({ valued: ['--dir'], boolean: ['--json'] });
+      T.ok('a call that gives no list REFUSES', noList.ok === false, 'the guard accepted a spec in the place of argv');
+      T.ok('…and the reason says that no flag was checked', /no list of arguments/.test(noList.reason || ''), String(noList.reason));
 
       /* ── a valued flag with NOTHING after it is itself a mistake worth catching ─────────────── */
       var bare = checkArgv(['--src', '/x', '--night'], SPEC);
