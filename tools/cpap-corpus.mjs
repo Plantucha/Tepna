@@ -16,18 +16,25 @@
  * EDF set, not a {text}/CSV)" is FALSE — binary multi-file EDF runs headless in
  * Node just fine.
  *
- *   node tools/cpap-corpus.mjs --root <sd-card-dir> [--out exports.json] [--stats]
+ *   node tools/cpap-corpus.mjs --root <sd-card-dir> [--out exports.json [--replace]] [--stats]
+ *   node tools/cpap-corpus.mjs --selftest     runs of this file on made-up cards in the temp folder
+ *
+ * An `--out` file that exists is a refusal before the first night opens. `--replace` allows it.
  *
  * The tree is the stock ResMed layout: <root>/YYYYMMDD/YYYYMMDD_HHMMSS_{BRP,PLD,SA2,EVE,CSL}.edf
  *
  * WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-17). The run
  * writes only to the path that the caller gives to `--out`. No default lands in a checkout.
+ * `--selftest` writes made-up cards under `os.tmpdir()` and removes them.
  * ════════════════════════════════════════════════════════════════════════════ */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,6 +43,9 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DexBuild = createRequire(import.meta.url)('./build-core.js');
 
 /* ── args ─────────────────────────────────────────────────────────────────── */
+const ARGV_SPEC = { valued: ['--root', '--out'], boolean: ['--replace', '--stats', '--selftest', '--verdict-sample'] };
+const IS_CLI = isCliEntry(import.meta.url);
+if (IS_CLI) refuseUnknownArgvOrExit(process.argv.slice(2), ARGV_SPEC, { tool: 'cpap-corpus' });
 const arg = (k, d) => {
   const i = process.argv.indexOf(k);
   return i !== -1 && process.argv[i + 1] ? process.argv[i + 1] : d;
@@ -43,6 +53,7 @@ const arg = (k, d) => {
 const ROOT = arg('--root', null);
 const OUT = arg('--out', null);
 const STATS = process.argv.includes('--stats');
+const REPLACE = process.argv.includes('--replace');
 // EDF names whose stamp field the owner refused — folded into `problems` below, never dropped silently.
 const stampRefusals = [];
 /* ── THE POPULATION THIS HARNESS REPORTS OVER ────────────────────────────────────────────────
@@ -87,9 +98,98 @@ if (process.argv.includes('--verdict-sample')) {
 function exitCodeFor(population, scored) {
   return population.status === 'NOT_RUN' || scored === 0 ? 2 : 0;
 }
+/* THE SELF-TEST STARTS THIS FILE on made-up cards in the temp folder. A leg over a helper stays green
+   when nobody calls the helper, so each leg reads the exit code, the words and the export of a child.
+   The EDF set is the closed-form one of `tools/make-synthetic-edf.mjs`, and it holds no person. */
+function selftest() {
+  let ran = 0;
+  let bad = 0;
+  const is = (label, got, want) => {
+    ran++;
+    if (got !== want) bad++;
+    console.log(`${got === want ? 'ok  ' : 'FAIL'} ${label}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+  };
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), 'cpap-corpus-selftest-'));
+  const at = (...p) => path.join(box, ...p);
+  const run = (...args) => {
+    const got = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', timeout: 60000 });
+    return { code: got.status, err: got.stderr, out: got.stdout };
+  };
+  const edf = (type) => fs.readFileSync(path.join(REPO, 'uploads', `20260613_231433_${type}.edf`));
+  const putDay = (card, day, files) => {
+    fs.mkdirSync(at(card, day), { recursive: true });
+    for (const [type, bytes] of Object.entries(files)) fs.writeFileSync(at(card, day, `${day}_231433_${type}.edf`), bytes);
+  };
+  try {
+    const night = Object.fromEntries(['BRP', 'CSL', 'EVE', 'PLD', 'SA2'].map((t) => [t, edf(t)]));
+    /* One of the ten scored events becomes an arousal, which is not in the AHI. The length is the same. */
+    const apnea = 'Obstructive Apnea';
+    const nine = Buffer.from(night.EVE.toString('latin1').replace(apnea, 'Arousal'.padEnd(apnea.length)), 'latin1');
+    const { EVE: _eve, ...unscored } = night;
+    putDay('card', '20200101', night);
+    putDay('card', '20200102', { ...night, EVE: nine });
+    putDay('card', '20200103', unscored);
+    putDay('card', '20200104', { ...night, SA2: night.SA2.subarray(0, 300) });
+    putDay('card', '20200105', {});
+    putDay('card', '20200106', {});
+    fs.writeFileSync(at('card', '20200106', 'notes.txt'), 'x');
+    putDay('card', 'not-a-day', night);
+    putDay('small', '20200101', night);
+    putDay('none', '20200105', {});
+    fs.mkdirSync(at('empty'));
+
+    const no = (label, r, words) => is(label, `${r.code} ${`${r.err}${r.out}`.includes(words)} ${/^nights:/m.test(r.out)}`, '2 true false');
+    no('an unknown flag with a correct root refuses before a read', run('--root', at('small'), '--out', at('a.json'), '--stat'), 'unknown flag --stat');
+    no('--out with no value refuses', run('--root', at('small'), '--out'), '--out needs a value');
+    no('no root refuses', run('--out', at('a.json')), 'usage:');
+    no('a root that does not exist refuses', run('--root', at('nowhere'), '--out', at('a.json')), 'refused:');
+    no('a folder for --out that does not exist refuses before a read', run('--root', at('small'), '--out', at('gone', 'a.json')), 'does not exist');
+    is('no refusal wrote a file', fs.existsSync(at('a.json')), false);
+    is('an empty root is no pass', run('--root', at('empty')).code, 2);
+    is('a card with no computed night is no pass', run('--root', at('none')).code, 2);
+
+    fs.writeFileSync(at('old.json'), 'old');
+    no('an --out file that exists refuses before a read', run('--root', at('small'), '--out', at('old.json')), 'exists, and --replace is absent');
+    is('and its bytes stay', fs.readFileSync(at('old.json'), 'utf8'), 'old');
+    is('--replace writes over it', `${run('--root', at('small'), '--out', at('old.json'), '--replace').code} ${fs.readFileSync(at('old.json'), 'utf8').startsWith('{"exports":[{')}`, '0 true');
+
+    const good = run('--root', at('card'), '--out', at('new.json'));
+    is('a card with computed nights exits 0', good.code, 0);
+    is('the run names its root and the count of day folders', good.err.includes(`input: ${at('card')} — 6 day folder(s) offered`), true);
+    const doc = good.code === 0 ? JSON.parse(fs.readFileSync(at('new.json'), 'utf8')) : { exports: [], problems: [] };
+    /* TEN EVENTS IN 2.483 h ARE 4.03 AN HOUR, NINE ARE 3.62, and a night with no event file has no score. */
+    is(
+      'each day carries its own hours and its own residual AHI',
+      doc.exports.map((e) => `${e._day} ${e.metrics.usageHours} ${e.metrics.residualAHI}`).join('|'),
+      '20200101 2.483 4.03|20200102 2.483 3.62|20200103 2.483 null|20200104 2.483 4.03'
+    );
+    is(
+      'each dropped file and each dropped day is a row',
+      doc.problems.map((x) => `${x.day} ${x.why.split(':')[0]}`).join('|'),
+      '20200104 EDF read|20200105 empty folder|20200106 no session set|20200106 unrecognised filename (not YYYYMMDD_HHMMSS_TYPE.edf)'
+    );
+    is('a day with a file that failed is reduced coverage', good.out.includes('1 computed day folder(s) are REDUCED COVERAGE — an EDF file failed to read: 20200104'), true);
+    is('a day with no export is named', good.out.includes('2 offered day folder(s) produced no export, by name: 20200105 · 20200106'), true);
+  } finally {
+    fs.rmSync(box, { recursive: true, force: true });
+  }
+  console.log(bad ? `\n${bad} FAILED of ${ran}` : `\nall ${ran} selftests passed`);
+  return bad ? 1 : 0;
+}
+if (IS_CLI && process.argv.includes('--selftest')) process.exit(selftest());
 if (!ROOT) {
-  console.error('usage: node tools/cpap-corpus.mjs --root <sd-card-dir> [--out exports.json] [--stats]');
+  console.error('usage: node tools/cpap-corpus.mjs --root <sd-card-dir> [--out exports.json [--replace]] [--stats]');
   process.exit(2);
+}
+/* THE OUTPUT IS JUDGED BEFORE THE FIRST NIGHT OPENS. An export is an input of a later result, so a
+   second run must not change it without a word. */
+if (OUT) {
+  const parent = path.dirname(path.resolve(OUT));
+  const why = !fs.existsSync(parent) ? `the folder ${parent} does not exist` : fs.existsSync(OUT) && !REPLACE ? `${OUT} exists, and --replace is absent` : null;
+  if (why) {
+    console.error(`refused: --out: ${why}`);
+    process.exit(2);
+  }
 }
 
 /* ── realm: the CPAPDex.src.html script order (headless subset — no render/app) ── */
@@ -215,6 +315,7 @@ if (!snapBefore.ok) {
   console.log('POPULATION ' + JSON.stringify(populationVerdict(snapBefore, snapBefore, { tool: POP_TOOL, evidence: POP_EV })));
   process.exit(2);
 }
+console.error(`input: ${ROOT} — ${snapBefore.n} day folder(s) offered`);
 const commitOf = gitCommitOf();
 
 /* ── THE CLOCK COMPANIONS, read before any night (Muse #13991 finding B, unit CQC-1) ──────────
@@ -322,7 +423,9 @@ if (STATS) {
 if (OUT) {
   fs.writeFileSync(
     OUT,
-    JSON.stringify({ exports: exports_, problems }, (k, v) => (ArrayBuffer.isView(v) ? undefined : v))
+    JSON.stringify({ exports: exports_, problems }, (k, v) => (ArrayBuffer.isView(v) ? undefined : v)),
+    /* `wx` fails on a file that arrived while this ran. */
+    { flag: REPLACE ? 'w' : 'wx' }
   );
   console.log(`\nwrote ${OUT}`);
 }
