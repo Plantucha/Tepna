@@ -31379,6 +31379,59 @@
         T.eq('#2 control: gap < 0.20 → disagreement FALSE', sSm.disagreement, false);
       }
 
+      /* D3 (Tern #28985) — THE STAGING BLOCK REFUSES WHAT THE HRV BLOCK REFUSES. Records at 0-4 h, 3-7 h
+         and 6-10 h form one group with no moment in all three, and the block said that they agree. */
+      var spanned = function (spans, rem) {
+        var f = RF(
+          spans.map(function (sp, k) {
+            return {
+              node: ['ECGDex', 'HRVDex', 'PulseDex'][k],
+              t0Ms: t0 + sp[0] * 60000,
+              endMs: t0 + sp[1] * 60000,
+              dateUnknown: false,
+              offsetMin: null,
+              events: [],
+              nEvents: 0,
+              summary: { remFraction: rem[k], remFractionBasis: 'sleep' },
+              series: {}
+            };
+          }),
+          {}
+        );
+        return { b: f.staging.blocks[0], n: f.staging.blocks.length, found: f.findings.some((x) => x.type === 'staging_disagreement') };
+      };
+      var brief = function (r) {
+        return JSON.stringify([r.n, r.b.nodes.length, r.b.remGapPct, r.b.disagreement, r.b.unfusableReason, r.b.sharedWindowMin, r.found]);
+      };
+      var CHAIN = [
+        [0, 240],
+        [180, 420],
+        [360, 600]
+      ];
+      var chainNear = spanned(CHAIN, [0.2, 0.21, 0.22]);
+      T.eq('D3 · three staged records with no common time give no gap and no agreement', brief(chainNear), '[1,3,null,null,"no-shared-window",null,false]');
+      T.ok('D3 · …the note says why, and claims no agreement', /share no common time/.test(chainNear.b.note) && !/agree within/.test(chainNear.b.note), chainNear.b.note);
+      T.eq('D3 · …the REM of each node stays, with its name', JSON.stringify(chainNear.b.remByNode.map((v) => v.node + ':' + v.remPct)), '["ECGDex:20","HRVDex:21","PulseDex:22"]');
+      T.eq('D3 · …and a wide gap over that chain is no disagreement', brief(spanned(CHAIN, [0.05, 0.2, 0.4])), '[1,3,null,null,"no-shared-window",null,false]');
+      var short = [
+        [0, 480],
+        [460, 940]
+      ];
+      var shortStage = spanned(short, [0.05, 0.4]);
+      T.eq('D3 · two 8 h records that share 20 min give no gap', brief(shortStage), '[1,2,null,null,"shared-window-too-short",20,false]');
+      T.ok('D3 · …and the note states the 20 min and the share', /overlap for only 20 min, which is 4% of the shortest record/.test(shortStage.b.note), shortStage.b.note);
+      var half = function (startMin) {
+        var r = spanned(
+          [
+            [0, 480],
+            [startMin, startMin + 480]
+          ],
+          [0.05, 0.4]
+        );
+        return [r.b.remGapPct, r.found];
+      };
+      T.eq('CONTROL · exactly half of the shortest record is enough, and one minute less is not', JSON.stringify([half(240), half(241)]), '[[35,true],[null,false]]');
+
       /* (c) SWREC (residue 2026-11-11-sleep-wake-vs-efficiency-unreconciled) — the SLEEP/WAKE pair.
          It is the sibling of case (a) on a different quantity, under the same fail-closed contract,
          so it extends this group rather than opening a new one. ECGDex publishes WAKE MINUTES inside

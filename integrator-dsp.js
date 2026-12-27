@@ -6650,6 +6650,31 @@ function fuseStagingConsensus(recs, remGapThresh) {
       var vals = g.map(function (s) {
         return { node: s.node, remPct: +(s.summary.remFraction * 100).toFixed(1), method: s.summary.stagingMethod || null };
       });
+      /* D3 (Tern #28985) — ONE GAP NEEDS ONE STRETCH OF NIGHT. The group chains on any overlap, so three
+         records with no common moment, and two 8 h records that share 20 min, both read as an agreement
+         here. The test, the floor and the two reasons are those of the HRV block. */
+      var _stShared = _hrvSharedShare(g);
+      var _stReason = _stShared.share == null ? _stShared.reason : _stShared.share < HRV_SHARED_SHARE_MIN ? 'shared-window-too-short' : null;
+      if (_stReason) {
+        var _stMin = _stShared.sharedMs == null ? null : Math.round(_stShared.sharedMs / 60000);
+        var _stWhy =
+          _stShared.share == null || _stMin == null
+            ? 'These sleep-stage sources share no common time: each one overlaps another, and no moment lies in all of them.'
+            : 'These sleep-stage sources overlap for only ' + _stMin + ' min, which is ' + Math.round(_stShared.share * 100) + '% of the shortest record here.';
+        return {
+          window: fmtDayShort(g[0].t0Ms),
+          nodes: g.map(function (s) {
+            return s.node;
+          }),
+          remByNode: vals,
+          remGapPct: null, // two parts of a night, not two readings of one part
+          disagreement: null,
+          unfusable: _stWhy,
+          unfusableReason: _stReason,
+          sharedWindowMin: _stMin,
+          note: _stWhy + ' They describe DIFFERENT periods, so no REM gap is computed and agreement is neither confirmed nor denied.'
+        };
+      }
       var fr = g.map(function (s) {
         return s.summary.remFraction;
       });
