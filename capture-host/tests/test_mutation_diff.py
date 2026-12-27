@@ -4848,7 +4848,8 @@ def test_survivor_location_prints_a_line_or_nothing():
 
 def test_mutate_diff_records_and_prints_the_line():
     """Wiring, on the AST: the survivor record carries `file_line` from `mutant_file_line`, and the
-    printer prints it through `survivor_location` — a pure function nobody calls reports nothing."""
+    printer prints it through `survivor_report`, which calls `survivor_location` — a pure function nobody
+    calls reports nothing."""
     import ast as _ast
     import pathlib as _pl
 
@@ -4859,7 +4860,7 @@ def test_mutate_diff_records_and_prints_the_line():
     }
     assert "file_line" in keys
     called = {n.func.id for n in _ast.walk(tree) if isinstance(n, _ast.Call) and isinstance(n.func, _ast.Name)}
-    assert {"mutant_file_line", "survivor_location"} <= called
+    assert {"mutant_file_line", "survivor_report"} <= called
 
 
 def test_mutant_file_line_agrees_with_the_real_mutmut_show(tmp_path):
