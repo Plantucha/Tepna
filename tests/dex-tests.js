@@ -41256,13 +41256,15 @@
         T.skip('the twelve app sources are readable', 'absent from env.srcHtml in this lane: ' + gone.join(', '));
         return;
       }
+      /* It stops at the end of the drop zone, so a button after the zone does not count. */
+      var zoneButton = /<div id="drop">(?:\s*<div [^>]*>[^\n]*<\/div>)*\s*<button /;
       /* A button that a script wires by its id, or that sits in a drop zone whose click opens the input. */
       var byId = {
         'CPAPDex compareInput': /<button id="compareBtn"/,
-        'Data Unifier file': /<div id="drop">(?:(?!<\/div>\s*\n\s*\n)[\s\S])*<button /,
+        'Data Unifier file': zoneButton,
         'EEGDex egInput': /id="egZone" data-act="clickEl" data-target="egInput">[\s\S]{0,200}?<button /,
         'MotionDex mxInput': /id="mxZone" data-act="clickEl" data-target="mxInput">[\s\S]{0,250}?<button /,
-        'OverDex dir': /<div id="drop">(?:(?!<\/div>\s*\n\s*\n)[\s\S])*<button /,
+        'OverDex dir': zoneButton,
         'PpgDex fileInput': /<button [^>]*id="loadBtn"/
       };
       var noButton = function (page, html) {
@@ -41286,6 +41288,10 @@
         T.ok(p + ' · no label stands for a button', !/<label [^>]*for="\w*(Input|file)"[^>]*class="[^"]*btn/.test(src[p + '.src.html']));
       });
       T.ok('each app page has a file input', total >= pages.length, String(total));
+      var od = src['OverDex.src.html'];
+      var odCut = od.replace(/<button [^>]*>Choose a folder<\/button>/, '');
+      T.ok('PLANT · the OverDex plant removes one button', odCut.length < od.length);
+      T.eq('PLANT · a drop zone with no button is found, with a button after the zone', noButton('OverDex', odCut).bad.join(','), 'dir');
       T.eq('PLANT · an input that only a label opens is found', noButton('X', '<label for="aInput">x</label><input type="file" id="aInput">').bad.join(), 'aInput');
       var h = src['HRVDex.src.html'];
       T.eq('HRVDex · the 22 tabs are buttons', (h.match(/<button type="button" class="(tab|sb-item)( active)?" data-act="switchTab"/g) || []).length, 22);
