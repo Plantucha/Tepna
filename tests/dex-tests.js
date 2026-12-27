@@ -41480,7 +41480,30 @@
       };
       var candidates = [],
         excluded = [],
+        ranParser = [],
         agreeing = 0;
+      /* A TOOL THAT EXPORTS ITS PARSER IS JUDGED BY RUNNING IT. Two readers of open sets build the flag name
+         from the token, and a stamped text names their bytes, so they cannot take a literal name for this scan.
+         Each documented command line must parse, and the same line with one unknown flag must not. */
+      var PARSERS = env.flagParsers || {};
+      var parserFaults = function (parse, usages) {
+        var faults = [];
+        usages.forEach(function (u) {
+          var words = u
+            .replace(/<[^>]*>/g, 'x')
+            .replace(/[[\]]/g, ' ')
+            .trim()
+            .split(/\s+/);
+          var good = parse(words);
+          if (!good || good.error) faults.push(words.join(' ') + ' → ' + (good ? good.error : 'no answer'));
+          words.forEach(function (w, at) {
+            if (!/^--/.test(w)) return;
+            var bad = parse(words.slice(0, at).concat('--no-such-flag', words.slice(at + 1)));
+            if (!bad || !bad.error) faults.push('an unknown flag in the place of ' + w + ' is taken');
+          });
+        });
+        return faults;
+      };
       Object.keys(TT)
         .sort()
         .forEach(function (k) {
@@ -41495,6 +41518,7 @@
           var INVOKED = new RegExp('\\bnode\\s+(?:\\S*\\/)?' + esc + '\\b|^(?:\\s*(?:\\*|\\/\\/|#)?\\s*)(?:\\.\\/)?(?:tools\\/)?' + esc + '\\b');
           var doc = {},
             docN = 0,
+            usages = [],
             codeLines = [];
           for (var i = 0; i < rawLines.length; i++) {
             var m = INVOKED.exec(rawLines[i]);
@@ -41508,6 +41532,7 @@
               .replace(/<[^>]*>/g, blankOut)
               .split(/\s#/)[0];
             var hits = after.match(FLAG) || [];
+            if (hits.length) usages.push(rawLines[i].slice(m.index + m[0].length).split(/\s#/)[0]);
             for (var j = 0; j < hits.length; j++)
               if (!doc[hits[j]]) {
                 doc[hits[j]] = 1;
@@ -41516,6 +41541,13 @@
             codeLines.push(''); // a usage line is never also a read site
           }
           if (docN === 0) return;
+          if (typeof PARSERS[k] === 'function') {
+            ranParser.push(k);
+            var faults = parserFaults(PARSERS[k], usages);
+            if (faults.length) candidates.push(k + ': ' + faults.join(' | '));
+            else agreeing++;
+            return;
+          }
           if (firstInCode(DYNAMIC, stripped, codeChars)) {
             excluded.push(k + ' [dynamic-flag-name]');
             return;
@@ -41541,6 +41573,22 @@
         'CONTROL · the judged set is the bulk of the documented tools',
         agreeing >= 200,
         'agreeing=' + agreeing + ' — 224 measured 2026-10-21, 223 before the enclosure test; a collapse here means the usage line or the read stopped being visible to the scan'
+      );
+      T.eq('both tools that export their parser were judged by it', ranParser.join(' '), 'tools/oxydex-psga-control.mjs tools/oxydex-solo-nights-read.mjs');
+      var toy = function (w) {
+        return w[0] === '--in' && w[1] === 'x' && w.length === 2 ? {} : { error: 'unread argument: ' + w[0] };
+      };
+      T.eq('CONTROL · a parser that reads its usage line has no fault', parserFaults(toy, [' --in <dir>']).length, 0);
+      T.eq('PLANT · a documented flag that the parser refuses is a fault', parserFaults(toy, [' --out <dir>']).join(), '--out x → unread argument: --out');
+      T.eq(
+        'PLANT · a parser that takes every flag is a fault',
+        parserFaults(
+          function () {
+            return {};
+          },
+          [' --in <dir>']
+        ).join(),
+        'an unknown flag in the place of --in is taken'
       );
       T.ok(
         'the undecidable set has not grown',
