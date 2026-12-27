@@ -173477,6 +173477,192 @@
       T.ok('NORMS cite BP=ACC/AHA', DP.NORMS && /ACC\/AHA/.test(DP.NORMS.sbp.source));
     });
 
+    /* ════ 21b2 · THE LIMITS TABLE (Tern #29280, section 2) ══════════════════════════════════════
+     A beta blocker, atrial fibrillation or an age below 18 changes what a number can say. One table
+     in `dex-profile.js` holds the answer for each number. `WANT` is a second copy of Tern's table, typed
+     from the post, so a changed cell in the module reds the leg that names it. */
+    group('Dex-Profile limits — medicine, rhythm and an age below 18 (#29280)', 'dex-profile · absence · limits', function (T) {
+      var DP = env.DexProfile;
+      if (!DP || typeof DP.limits !== 'function') {
+        T.ok('DexProfile.limits present', false);
+        return;
+      }
+      function mem(seed) {
+        var m = seed || {};
+        return {
+          getItem: function (k) {
+            return k in m ? m[k] : null;
+          },
+          setItem: function (k, v) {
+            m[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete m[k];
+          }
+        };
+      }
+      function fresh(set, seed) {
+        DP._setStore(mem(seed));
+        Object.keys(set || {}).forEach(function (k) {
+          DP.setManual(k, set[k]);
+        });
+        return DP.get();
+      }
+      // number: [beta blocker, atrial fibrillation, below 18]; `K` keep, `N` keep with words, `R` refuse.
+      var WANT = {
+        hrMax: 'RNR',
+        vo2: 'RRR',
+        zones: 'RRR',
+        heartRate: 'NNN',
+        hrv: 'NRN',
+        hrvScore: 'NRR',
+        hrApnea: 'NRR',
+        oximetry: 'KKN',
+        lapat: 'KKR',
+        deviceAhi: 'KKN',
+        glucose: 'NKN',
+        body: 'KKN'
+      };
+      var LET = { keep: 'K', note: 'N', refuse: 'R' };
+      var who = { bb: { age: 40, betablk: 'yes' }, af: { age: 40, afib: 'yes' }, kid: { age: 15 } };
+      var L = {};
+      Object.keys(who).forEach(function (w) {
+        L[w] = DP.limits(fresh(who[w]));
+      });
+      var none = DP.limits(fresh({ age: 40 }));
+      T.eq('the module and the table hold the same numbers', JSON.stringify(Object.keys(none).sort()), JSON.stringify(Object.keys(WANT).sort()));
+      Object.keys(WANT).forEach(function (k) {
+        T.eq(k + ' · beta blocker, AF, below 18', LET[L.bb[k].action] + LET[L.af[k].action] + LET[L.kid[k].action], WANT[k]);
+        T.ok(
+          k + ' · each changed cell has words, and a kept one has none',
+          ['bb', 'af', 'kid'].every(function (w) {
+            return !!L[w][k].text === (L[w][k].action !== 'keep');
+          })
+        );
+        T.ok(k + ' · no class below 18', L.kid[k].classOk === false);
+        T.ok(k + ' · no limit without a reason', none[k].action === 'keep' && none[k].classOk === true && none[k].reasons.length === 0);
+      });
+
+      // ── "no" is not "no answer" ────────────────────────────────────────────────────────────────
+      var p0 = fresh({ age: 40 });
+      T.ok('no answer reads as absent, not as "no"', p0.betablk === null && p0.afib === null, JSON.stringify([p0.betablk, p0.afib]));
+      T.eq('and its origin is none', DP.resolve('afib').origin, 'none');
+      fresh({ age: 40, afib: 'no', betablk: 'no' });
+      T.ok('a stated "no" is a value of the person', DP.resolve('afib').v === 'no' && DP.resolve('afib').origin === 'you' && DP.resolve('betablk').origin === 'you');
+
+      // ── the AF column reads the ECG screen first ───────────────────────────────────────────────
+      var told = fresh({ age: 40, afib: 'yes' });
+      T.ok('told AF, no ECG → the HRV refuses and says that the person told it', DP.limits(told, {}).hrv.action === 'refuse' && /^You told us/.test(DP.limits(told, {}).hrv.text));
+      T.eq('told AF, the ECG of this night does not say so → the HRV stays', DP.limits(told, { afScreen: 'not-detected' }).hrv.action, 'keep');
+      var quiet = fresh({ age: 40 });
+      T.ok(
+        'nothing told, the ECG says possible → the HRV refuses and names the ECG',
+        DP.limits(quiet, { afScreen: 'possible' }).hrv.action === 'refuse' && /ECG of this night/.test(DP.limits(quiet, { afScreen: 'possible' }).hrv.text)
+      );
+
+      // ── a measured highest rate ────────────────────────────────────────────────────────────────
+      var bbM = DP.limits(fresh({ age: 40, betablk: 'yes', hrMax: 150 }));
+      T.eq('beta blocker with an entered highest rate → rate, VO₂ and zones stay', [bbM.hrMax.action, bbM.vo2.action, bbM.zones.action].join(), 'keep,keep,keep');
+      T.eq('the entered rate is the one derive() gives', DP.derive(DP.get()).hrMax, 150);
+      var kidM = DP.limits(fresh({ age: 15, hrMax: 200 }));
+      T.eq('below 18 an entered rate stays, and VO₂ and zones still refuse', [kidM.hrMax.action, kidM.vo2.action, kidM.zones.action].join(), 'keep,refuse,refuse');
+
+      // ── an age below 18 stays as entered ───────────────────────────────────────────────────────
+      var kid = fresh({ age: 15 });
+      T.eq('the entered age is kept', kid.ageUnder18, 15);
+      T.ok('an app that reads only `age` gets the placeholder, marked as not entered', kid.age === 42 && kid._origins.age === 'pop', JSON.stringify([kid.age, kid._origins.age]));
+      var kept = {};
+      DP._setStore(mem(kept));
+      DP.setManual('age', 15);
+      DP._setStore(mem(kept));
+      T.eq('it survives a reload', DP.get().ageUnder18, 15);
+      DP.setManual('age', 45);
+      T.ok('an adult age replaces it', DP.get().ageUnder18 === null && DP.get().age === 45);
+      DP.setManual('age', 15);
+      DP.setManual('age', '');
+      T.ok('an empty field removes it', DP.get().ageUnder18 === null);
+      DP._setStore(mem({ tepna_profile: JSON.stringify({ schema: 1, age: 16, sex: 'M', manual: {} }) }));
+      T.eq('a stored record with such an age keeps it', DP.get().ageUnder18, 16);
+      [17, 18, 0, -3, 101].forEach(function (a) {
+        T.eq('age ' + a + ' → ' + (a === 17 ? 'kept as below 18' : 'not below 18'), fresh({ age: a }).ageUnder18, a === 17 ? 17 : null);
+      });
+
+      // ── what derive() then holds back ──────────────────────────────────────────────────────────
+      var dk = DP.derive(fresh({ age: 15, weight: 55, height: 165, waist: 90 }));
+      T.eq(
+        'below 18 · no highest rate, VO₂, classes or energy',
+        JSON.stringify([dk.hrMax, dk.vo2, dk.vo2Cat, dk.vo2Pct, dk.bmiCat, dk.whtrRisk, dk.rmr]),
+        JSON.stringify([null, null, null, null, null, null, null])
+      );
+      T.approx('below 18 · the BMI of the entered weight and height stays', dk.bmi, 20.2, 0.001);
+      T.eq('below 18 · an adult average gives no BMI', DP.derive(fresh({ age: 15 })).bmi, null);
+      var db = DP.derive(fresh({ age: 40, betablk: 'yes' }));
+      T.eq('beta blocker · no highest rate from the age and no VO₂ from it', JSON.stringify([db.hrMax, db.vo2, db.vo2Cat]), JSON.stringify([null, null, null]));
+      var dv = DP.derive(fresh({ age: 40, betablk: 'yes', vo2: 38 }));
+      T.eq('beta blocker · an entered VO₂ stays', dv.vo2, 38);
+      T.ok(
+        'beta blocker · no check against the age formula',
+        !DP.derive(fresh({ age: 40, betablk: 'yes', hrMax: 150 })).groundTruthChecks.some(function (c) {
+          return c.field === 'hrMax';
+        })
+      );
+
+      // ── the panel says it ──────────────────────────────────────────────────────────────────────
+      function panel(set) {
+        fresh(set);
+        var mount = {
+          innerHTML: '',
+          querySelectorAll: function () {
+            return [];
+          },
+          querySelector: function () {
+            return null;
+          }
+        };
+        DP.renderPanel({ node: 'oxydex', mount: mount });
+        return mount.innerHTML;
+      }
+      function sel(html, k) {
+        var m = html.match(new RegExp('<select class="prof-input" data-k="' + k + '">([\\s\\S]*?)</select>'));
+        return m ? (m[1].match(/<option value="([^"]*)" selected/) || [])[1] : undefined;
+      }
+      function box(html, k) {
+        return (html.match(new RegExp('data-k="' + k + '" value="([^"]*)"')) || [])[1];
+      }
+      var h0 = panel({ age: 40 });
+      T.eq(
+        'no answer · the three lists stand on "Not answered"',
+        ['betablk', 'afib', 'cpap']
+          .map(function (k) {
+            return sel(h0, k);
+          })
+          .join('|'),
+        '||'
+      );
+      T.ok('no answer · the page claims no regular rhythm', !/regular rhythm ·/.test(h0) && /not answered · the HRV numbers assume a regular rhythm/.test(h0));
+      T.eq('a stated "no" · the lists stand on "No"', sel(panel({ age: 40, afib: 'no' }), 'afib'), 'no');
+      var hk = panel({ age: 15 });
+      T.eq('below 18 · the age box shows the entry', box(hk, 'age'), '15');
+      T.eq(
+        'below 18 · no adult number stands in the boxes',
+        ['weight', 'height', 'hrMax', 'vo2']
+          .map(function (k) {
+            return box(hk, k);
+          })
+          .join('|'),
+        '|||'
+      );
+      T.ok('below 18 · the words stand on the page', hk.indexOf('This app uses adult limits. It gives no class for a person below 18.') >= 0);
+      T.ok('beta blocker · the page asks for a measured highest rate', panel({ age: 40, betablk: 'yes' }).indexOf('Enter a highest rate that a test measured.') >= 0);
+      T.ok(
+        'no page prints null, NaN or undefined',
+        [h0, hk, panel({ age: 40, betablk: 'yes', afib: 'yes' })].every(function (h) {
+          return !/>[^<]*\b(null|NaN|undefined)\b/.test(h);
+        })
+      );
+      DP._setStore(null);
+    });
+
     /* ════ 21c · PPGDEX — THE AGE PRIOR IS NOT AN AGE (task 07) ══════════════════════════════════
      `ppgdex-profile.js` clamps an absent age to 42, so `expectedRmssd()` always answers 39 ms and
      `expectedRHR()` always answers 61 bpm. Every surface then presented that prior as the reader's
@@ -173775,6 +173961,17 @@
       var rEff = env.ECGProfile.personalize({ hr: 55, longRec: false, dispRm: 40, ambulatory: false });
       T.eq('ECG · a MANUAL resting HR wins over the auto value (rhrEff divides VO₂max)', rEff.rhrEff, 50);
       T.approx('ECG · …and VO₂max base moves with it (15.3·180/50)', rEff.vo2base, 55.1, 0.05);
+
+      /* ── vo2gt · only an ENTRY is a ground truth (#29280) ──
+         The detected tier holds an estimate that another app made from the heart rate. ECGDex read it
+         back and called it the entered one. */
+      P._setStore(mk());
+      P.setManual('age', 40);
+      P.prefillFrom({ vo2: 44 });
+      T.eq('ANTI-VACUITY · the estimate of another app stands in the detected tier', [P.resolve('vo2').origin, P.resolve('vo2').v], ['detected', 44]);
+      T.eq('🔴 ECG · an estimate of another app is no entered ground truth', env.ECGProfile.getProfile().vo2gt, 0);
+      P.setManual('vo2', 47);
+      T.eq('CONTROL · an entry is the ground truth', env.ECGProfile.getProfile().vo2gt, 47);
 
       /* ── hrmaxRejected · an implausible manual HRmax must be rejected VISIBLY ──
          The guard is `hrmax >= 140 && hrmax > rhr + 45`. A rejected value silently falls back to
@@ -199941,6 +200138,11 @@
             /bsa == null \? '— needs weight & height' : bsa\.toFixed\(2\)/.test(ecg) &&
             /rmr == null \? '— needs weight & height' : rmr \+ ' kcal'/.test(ecg),
           'a tile would throw on the refused null'
+        );
+        T.ok(
+          'ECGDex panel · below 18 the energy tile does not ask for a weight that is there (#29280)',
+          /di\('BMR', under18 \? '— not shown' : rmr == null/.test(ecg) && /under18 = !!dv\.limits && !dv\.limits\.body\.classOk;/.test(ecg),
+          'the tile lost the case below 18'
         );
         T.ok(
           'PpgDex panel · all four body tiles refuse before calling toFixed on null',

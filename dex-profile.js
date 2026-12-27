@@ -71,6 +71,14 @@
     // applied adult norms to a child; the floor is 18 (null → falls back to the population default).
     return isFinite(n) && n >= 18 && n <= 100 ? n : null;
   }
+  /* AN AGE BELOW 18 STAYS AS ENTERED (Tern #29280). `_clampAge` refuses it, because each norm here is
+     an adult norm, and the record then went back to the placeholder 42 with no word. The entry now has
+     its own field, `ageUnder18`. The field `age` stays on the placeholder with `ageSet` false: an app
+     that does not read `limits()` yet must not put the age of a child into an adult formula. */
+  function _minorAge(v) {
+    var n = parseInt(v, 10);
+    return isFinite(n) && n >= 1 && n < 18 ? n : null;
+  }
 
   // Storage seam — defaults to localStorage in the browser; falls back to an
   // in-memory shim under Node CI (no localStorage) and is swappable for tests via
@@ -217,8 +225,10 @@
          elevation or nothing; this is that null surviving the profile layer. */
       elevation: null,
       activity: 'light',
-      betablk: 'no',
-      afib: 'no',
+      /* §∅ — NO ANSWER IS NOT THE ANSWER "NO" (Tern #29280). Both read 'no' here, so the panel told a
+         person who answered nothing that the rhythm is regular and the HRV numbers are valid. */
+      betablk: null,
+      afib: null,
       cpap: 'no'
     };
   }
@@ -260,6 +270,11 @@
         _chg = true;
       }
       if (_a == null) {
+        var _um = _minorAge(_rec.age);
+        if (_um != null) {
+          _rec.ageUnder18 = _um;
+          _chg = true;
+        }
         if (_rec.age !== DEFAULT_AGE) {
           _rec.age = DEFAULT_AGE;
           _chg = true;
@@ -342,10 +357,15 @@
       m = rec.manual,
       touched = false;
     function setId(v) {
-      var a = _clampAge(v);
+      var a = _clampAge(v),
+        u = _minorAge(v);
       if (a != null) {
         rec.age = a;
         rec.ageSet = true;
+        delete rec.ageUnder18;
+        touched = true;
+      } else if (u != null && !rec.ageSet) {
+        rec.ageUnder18 = u;
         touched = true;
       }
     }
@@ -536,6 +556,8 @@
     Object.keys(p).forEach(function (k) {
       if (k.charAt(0) !== '_') p._origins[k] = resolve(k).origin;
     });
+    // The entered age of a minor, or null. `age` beside it is then the adult placeholder, origin 'pop'.
+    p.ageUnder18 = rec.ageUnder18 != null ? rec.ageUnder18 : null;
     return p;
   }
 
@@ -544,7 +566,10 @@
     load();
     delete _rec._pristine; // any explicit set means the record now holds real identity data
     if (field === 'age') {
-      var _sa = _clampAge(vMetric);
+      var _sa = _clampAge(vMetric),
+        _su = _minorAge(vMetric);
+      if (_su != null) _rec.ageUnder18 = _su;
+      else delete _rec.ageUnder18;
       if (_sa != null) {
         _rec.age = _sa;
         _rec.ageSet = true;
@@ -568,6 +593,115 @@
     else _rec.manual[field] = vMetric;
     save();
     return _rec;
+  }
+
+  // ════════════════════════════════════════════════════════════════════════════
+  //  LIMITS — what a beta blocker, atrial fibrillation or an age below 18 does to each number
+  //  One table for the suite (Tern #29280, section 2). The choice to keep or to refuse in each cell
+  //  is a choice of Tepna, and no source gives it. Each app asks for its rows and shows the words.
+  //    limits(profile?, { afScreen? }) → { <key>: { action, classOk, reasons:[{why, action, text}], text } }
+  //  action: 'keep' (show it) · 'note' (show it with the words) · 'refuse' (no number, only the words).
+  //  classOk: false ⇒ the value may stay, and it gets no class, no band and no goal text.
+  //  afScreen: the answer of the ECG screen for THIS night — 'possible', another string when the screen
+  //  ran and did not say so, and null when the night has no ECG. A stored "yes" does not say that this
+  //  night was in AF, so it refuses only when no ECG can answer, and its words say that.
+  // ════════════════════════════════════════════════════════════════════════════
+  var LIMIT_WORDS = {
+    minor: 'This app uses adult limits. It gives no class for a person below 18.',
+    afTold: 'You told us that you have atrial fibrillation. In a night with it, this number means nothing.',
+    afScreen: 'The ECG of this night shows a possible atrial fibrillation. In that rhythm, this number means nothing.',
+    beat: 'In atrial fibrillation this number varies from beat to beat.',
+    hrMaxAf: 'The age formula was made for a regular rhythm. In atrial fibrillation the true highest rate can differ more.',
+    bbHrMax: 'A beta blocker lowers the highest heart rate, so the age formula reads too high. Enter a highest rate that a test measured.',
+    bbRate: 'The medicine lowers this.',
+    bbHrv: 'You take a beta blocker. Compare this only with your own nights on the same dose.',
+    bbLow: 'With a beta blocker this can read low.',
+    bbGlucose: 'The medicine can hide the signs of a low.'
+  };
+  // Per number: [beta blocker, atrial fibrillation, below 18]. A cell is null (no change) or
+  // [action, word key]; the word key 'af' takes the sentence of the source, told or screen.
+  var LIMIT_TABLE = {
+    hrMax: [
+      ['refuse', 'bbHrMax'],
+      ['note', 'hrMaxAf'],
+      ['refuse', 'minor']
+    ],
+    vo2: [
+      ['refuse', 'bbHrMax'],
+      ['refuse', 'af'],
+      ['refuse', 'minor']
+    ],
+    zones: [
+      ['refuse', 'bbHrMax'],
+      ['refuse', 'af'],
+      ['refuse', 'minor']
+    ],
+    heartRate: [
+      ['note', 'bbRate'],
+      ['note', 'beat'],
+      ['class', 'minor']
+    ],
+    hrv: [
+      ['note', 'bbHrv'],
+      ['refuse', 'af'],
+      ['class', 'minor']
+    ],
+    hrvScore: [
+      ['note', 'bbHrv'],
+      ['refuse', 'af'],
+      ['refuse', 'minor']
+    ],
+    hrApnea: [
+      ['note', 'bbLow'],
+      ['refuse', 'af'],
+      ['refuse', 'minor']
+    ],
+    oximetry: [null, null, ['class', 'minor']],
+    lapat: [null, null, ['refuse', 'minor']],
+    deviceAhi: [null, null, ['class', 'minor']],
+    glucose: [['note', 'bbGlucose'], null, ['class', 'minor']],
+    body: [null, null, ['class', 'minor']]
+  };
+  function limits(profile, ctx) {
+    var p = profile || get();
+    var screen = ctx && ctx.afScreen != null ? String(ctx.afScreen) : null;
+    var bb = p.betablk === 'yes';
+    var af = screen === 'possible' ? 'afScreen' : p.afib === 'yes' && screen == null ? 'afTold' : null;
+    var minor = p.ageUnder18 != null;
+    // A highest rate the person typed did not come from the age formula. The age and the medicine do
+    // not spoil it, so it also carries the VO₂ estimate and the zones of a person on a beta blocker.
+    var maxEntered = !!(p._origins && p._origins.hrMax === 'you' && +p.hrMax > 0);
+    var out = {};
+    Object.keys(LIMIT_TABLE).forEach(function (k) {
+      var row = LIMIT_TABLE[k],
+        reasons = [];
+      function add(why, cell) {
+        if (cell) reasons.push({ why: why, action: cell[0], text: LIMIT_WORDS[cell[1] === 'af' ? af : cell[1]] });
+      }
+      if (bb && !(maxEntered && row[0] && row[0][1] === 'bbHrMax')) add('beta-blocker', row[0]);
+      if (af && !(maxEntered && k === 'hrMax')) add('atrial-fibrillation', row[1]);
+      if (minor && !(maxEntered && k === 'hrMax')) add('below-18', row[2]);
+      var refused = reasons.some(function (r) {
+        return r.action === 'refuse';
+      });
+      // A refused number shows why it is absent; a note about a number that is not there says nothing.
+      var said = refused
+        ? reasons.filter(function (r) {
+            return r.action === 'refuse';
+          })
+        : reasons;
+      out[k] = {
+        action: refused ? 'refuse' : reasons.length ? 'note' : 'keep',
+        classOk: !refused && !minor,
+        reasons: reasons,
+        text: said
+          .map(function (r) {
+            return r.text;
+          })
+          .join(' ')
+      };
+    });
+    return out;
   }
 
   // ════════════════════════════════════════════════════════════════════════════
@@ -607,6 +741,8 @@
       dbp = +p.dbp;
     var bb = p.betablk === 'yes',
       af = p.afib === 'yes';
+    var lim = limits(p, signalCtx),
+      minor = p.ageUnder18 != null;
     var hM = H / 100;
     /* §∅ — A NON-POSITIVE BODY MEASURE IS NOT A MEASUREMENT. resolve() accepts a manual 0 (its manual
        tier tests only `!= null && !== ''`), so a height of 0 produced BMI 0.0 — which bmiLabel read
@@ -615,8 +751,12 @@
        single derivation choke point as null, and every tile below prints an absent value. This is the
        shape PulseDex's pxProfile adopted (`hasWH`), and it deliberately does NOT touch the pop tier: an
        UNENTERED field still resolves to its cited norm, which is labelled `pop default`. */
-    var _wOk = isFinite(W) && W > 0,
-      _hOk = isFinite(H) && H > 0;
+    /* Below 18 the population weight and height are those of an adult, so only an entered one counts. */
+    function _own(f) {
+      return !minor || ((p._origins && p._origins[f]) || resolve(f).origin) !== 'pop';
+    }
+    var _wOk = isFinite(W) && W > 0 && _own('weight'),
+      _hOk = isFinite(H) && H > 0 && _own('height');
     var bmi = _wOk && _hOk ? +(W / (hM * hM)).toFixed(1) : null;
     var bsa = _wOk && _hOk ? +(0.007184 * Math.pow(W, 0.425) * Math.pow(H, 0.725)).toFixed(2) : null; // DuBois (OxyDex canonical)
     var ibw = _hOk ? +((sex === 'M' ? 50 : 45.5) + 2.3 * Math.max(0, H / 2.54 - 60)).toFixed(1) : null;
@@ -627,7 +767,11 @@
     var bf = +p.bodyfat;
     // §∅ — Katch needs a mass, Mifflin needs a mass and a height. With either at 0 the old arms
     // answered 370 (an all-lean 0 kg body) or `10·0 + 6.25·0 − 5·age + 5` (−240 kcal at age 49).
-    if (bf > 3 && bf < 60 && _wOk) {
+    if (minor) {
+      // Both formulas are adult formulas, and Mifflin takes the age: here that is the placeholder.
+      rmr = null;
+      rmrFormula = LIMIT_WORDS.minor;
+    } else if (bf > 3 && bf < 60 && _wOk) {
       var lean = W * (1 - bf / 100);
       rmr = Math.round(370 + 21.6 * lean);
       rmrFormula = 'Katch-McArdle 370 + 21.6·LBM (' + lean.toFixed(1) + ' kg)';
@@ -639,11 +783,16 @@
       rmrFormula = 'needs weight & height';
     }
     // HRmax — Tanaka, gated by β-blocker
-    var hrMax = +p.hrMax || Math.round(208 - 0.7 * age);
+    var hrMax = lim.hrMax.action === 'refuse' ? null : +p.hrMax || Math.round(208 - 0.7 * age);
     // VO₂ — resolved value or age/sex norm
-    var vo2 = +p.vo2 || vo2Norm(age, sex);
-    var vo2Cat = vo2Category(vo2, age, sex);
-    var vo2Pct = vo2Percentile(vo2, age, sex);
+    /* An entered VO₂ is a measured one and stays. The estimate from the heart rate, the norm and the
+       class go where the table refuses them. */
+    var _vo2Own = !!(p._origins && p._origins.vo2 === 'you' && +p.vo2 > 0);
+    var _vo2No = lim.vo2.action === 'refuse';
+    var vo2 = _vo2No && !_vo2Own ? null : +p.vo2 || vo2Norm(age, sex);
+    var vo2Class = vo2 != null && !minor;
+    var vo2Cat = vo2Class ? vo2Category(vo2, age, sex) : null;
+    var vo2Pct = vo2Class ? vo2Percentile(vo2, age, sex) : null;
     // WHtR — when waist known (Ashwell 2005)
     var whtr = null,
       whtrRisk = null;
@@ -658,7 +807,7 @@
        height: the ratio keeps computing and carries the `pop default` chip. */
     if (_hOk && waist > 40 && waist < 200) {
       whtr = +(waist / H).toFixed(2);
-      whtrRisk = whtr >= 0.5 ? 'elevated' : 'ok';
+      whtrRisk = !lim.body.classOk ? null : whtr >= 0.5 ? 'elevated' : 'ok';
     }
 
     // ── validity flags (gates) ──────────────────────────────────────────────
@@ -700,9 +849,11 @@
     }
     var pd = popDefaults({ age: age, sex: sex });
     gt('hrRest', 'Resting HR', _runtimeDetected.hrRest != null ? _runtimeDetected.hrRest : pd.hrRest, _runtimeDetected.hrRest != null ? 'detected' : NORMS.hrRest.source);
-    gt('vo2', 'VO₂max', _runtimeDetected.vo2 != null ? _runtimeDetected.vo2 : pd.vo2, _runtimeDetected.vo2 != null ? 'detected' : NORMS.vo2.source);
-    gt('hrMax', 'HRmax', Math.round(208 - 0.7 * age), NORMS.hrMax.source);
-    gt('weight', 'Weight', pd.weight, NORMS.weight.source);
+    // `gt` returns on a null reference: a refused estimate or an adult norm is no reference to check against.
+    var _vo2Det = _runtimeDetected.vo2 != null;
+    gt('vo2', 'VO₂max', _vo2Det ? (_vo2No ? null : _runtimeDetected.vo2) : minor ? null : pd.vo2, _vo2Det ? 'detected' : NORMS.vo2.source);
+    gt('hrMax', 'HRmax', bb || minor ? null : Math.round(208 - 0.7 * age), NORMS.hrMax.source);
+    gt('weight', 'Weight', minor ? null : pd.weight, NORMS.weight.source);
 
     // ── PROVENANCE OF THE INPUTS (DEEP-AUDIT §19) ─────────────────────────────
     // A derived value is PERSONAL only if every input it rests on was entered ('you') or detected
@@ -740,10 +891,10 @@
       map: basisOf(['sbp', 'dbp']),
       pp: basisOf(['sbp', 'dbp']),
       rmr: rmr == null ? null : usedBodyFat ? basisOf(['weight', 'bodyfat']) : basisOf(['weight', 'height', 'age', 'sex']),
-      hrMax: +p.hrMax ? basisOf(['hrMax']) : basisOf(['age']),
-      vo2: +p.vo2 ? basisOf(['vo2']) : basisOf(['age', 'sex']),
-      vo2Cat: basisOf(+p.vo2 ? ['vo2', 'age', 'sex'] : ['age', 'sex']),
-      vo2Pct: basisOf(+p.vo2 ? ['vo2', 'age', 'sex'] : ['age', 'sex']),
+      hrMax: hrMax == null ? null : +p.hrMax ? basisOf(['hrMax']) : basisOf(['age']),
+      vo2: vo2 == null ? null : +p.vo2 ? basisOf(['vo2']) : basisOf(['age', 'sex']),
+      vo2Cat: vo2Cat == null ? null : basisOf(+p.vo2 ? ['vo2', 'age', 'sex'] : ['age', 'sex']),
+      vo2Pct: vo2Pct == null ? null : basisOf(+p.vo2 ? ['vo2', 'age', 'sex'] : ['age', 'sex']),
       whtr: whtr != null ? basisOf(['waist', 'height']) : null
     };
     var origins = {},
@@ -764,7 +915,7 @@
 
     return {
       bmi: bmi,
-      bmiCat: bmiLabel(bmi),
+      bmiCat: lim.body.classOk ? bmiLabel(bmi) : null,
       bsa: bsa,
       ibw: ibw,
       map: map,
@@ -779,6 +930,7 @@
       whtr: whtr,
       whtrRisk: whtrRisk,
       flags: flags,
+      limits: lim, // the rows of `limits()` for this profile, so a card shows the words of its own refusal
       groundTruthChecks: gtc,
       // provenance — see above. `basis[k] === 'pop'` ⇒ k is a POPULATION estimate, not your value.
       origins: origins,
@@ -831,6 +983,7 @@
         {
           k: 'betablk',
           label: 'Beta-blocker / HR meds',
+          unsetOption: 'Not answered',
           select: [
             ['no', 'No'],
             ['yes', 'Yes']
@@ -840,6 +993,7 @@
         {
           k: 'afib',
           label: 'Irregular rhythm / AF',
+          unsetOption: 'Not answered',
           select: [
             ['no', 'No'],
             ['yes', 'Yes']
@@ -880,6 +1034,7 @@
         {
           k: 'cpap',
           label: 'CPAP / BiPAP therapy',
+          unsetOption: 'Not answered',
           select: [
             ['no', 'No'],
             ['yes', 'Yes']
@@ -908,6 +1063,7 @@
         {
           k: 'cpap',
           label: 'CPAP / BiPAP therapy',
+          unsetOption: 'Not answered',
           select: [
             ['no', 'No'],
             ['yes', 'Yes']
@@ -1028,9 +1184,11 @@
   }
 
   function _sub(f, r) {
-    var pd = popDefaults(load());
+    var pd = popDefaults(load()),
+      lim = limits();
     switch (f.k) {
       case 'age':
+        if (load().ageUnder18 != null) return ['est', LIMIT_WORDS.minor];
         return r.origin === 'you' ? ['ok', '✓ your value — drives every age norm below'] : ['est', 'default ' + DEFAULT_AGE + ' · set your age — drives every age norm below'];
       case 'sex':
         return r.origin === 'you' ? ['ok', '✓ your value — drives BMR · IBW · VO₂ & body norms'] : ['est', 'not set · the Male default drives BMR · IBW · VO₂ & body norms'];
@@ -1038,9 +1196,11 @@
         // §∅ — a stored 0 (or below) is echoed in the input so it can be corrected, but it is never
         // affirmed as "your value": no derived tile rests on it (derive() refuses the term).
         if (r.origin === 'you' && !(+r.v > 0)) return ['est', '— 0 or below is not a measurement · derived values wait for a real weight'];
+        if (r.origin === 'pop' && load().ageUnder18 != null) return ['est', 'not set · the average of an adult does not apply'];
         return [r.origin === 'you' ? 'ok' : 'est', r.origin === 'you' ? '✓ your value' : '~ pop avg ' + toDisp('weight', pd.weight) + ' ' + unitLabel('weight')];
       case 'height':
         if (r.origin === 'you' && !(+r.v > 0)) return ['est', '— 0 or below is not a measurement · derived values wait for a real height'];
+        if (r.origin === 'pop' && load().ageUnder18 != null) return ['est', 'not set · the average of an adult does not apply'];
         return [r.origin === 'you' ? 'ok' : 'est', r.origin === 'you' ? '✓ your value' : '~ pop avg ' + toDisp('height', pd.height) + ' ' + unitLabel('height') + ' (age ' + load().age + ')'];
       case 'hrRest':
         if (r.origin === 'you') return ['ok', '✓ your value (awake)'];
@@ -1050,12 +1210,15 @@
         }
         return ['est', '~ typical ' + pd.hrRest + ' bpm · wide spread — load a recording or type yours'];
       case 'hrMax':
+        if (r.origin !== 'you' && lim.hrMax.action === 'refuse') return ['est', lim.hrMax.text];
         return r.origin === 'you' ? ['ok', '✓ your value'] : ['est', '~ Tanaka 208 − 0.7×' + load().age + ' = ' + pd.hrMax];
       case 'sbp':
         return [r.origin === 'you' ? 'ok' : '', r.origin === 'you' ? '✓ your value' : 'default 120 · type a cuff reading'];
       case 'dbp':
         return [r.origin === 'you' ? 'ok' : '', r.origin === 'you' ? '✓ your value' : 'default 80 · age/sex-independent'];
       case 'vo2':
+        if (r.origin === 'you' && load().ageUnder18 != null) return ['ok', '✓ your value · ' + LIMIT_WORDS.minor];
+        if (r.origin !== 'you' && lim.vo2.action === 'refuse') return ['est', lim.vo2.text];
         if (r.origin === 'you') return ['ok', '✓ your value · ' + vo2Category(r.v, load().age, load().sex)];
         if (r.origin === 'detected') return ['est', '~ detected ' + r.v + ' (Uth–Sørensen) · ' + vo2Category(r.v, load().age, load().sex)];
         return ['est', '~ age/sex norm ' + pd.vo2 + ' · ' + vo2Category(pd.vo2, load().age, load().sex)];
@@ -1085,15 +1248,20 @@
            caption still says so and names what the ratio is missing. */
         if (r.origin !== 'you') return ['', 'optional · waist÷height (visceral / OSA risk)'];
         if (!(h > 0)) return ['est', '✓ waist set · WHtR needs a height (visceral / OSA risk)'];
+        if (!lim.body.classOk && resolve('height').origin === 'pop') return ['est', '✓ waist set · WHtR needs your height'];
+        if (!lim.body.classOk) return ['ok', '✓ WHtR ' + (r.v / h).toFixed(2)];
         return ['ok', '✓ WHtR ' + (r.v / h).toFixed(2) + ' · visceral / OSA risk'];
       }
       case 'betablk':
-        return r.v === 'yes' ? ['est', '⚠ blunts HRmax & resting HR — HR-based VO₂ / zones flagged'] : ['', '— none · HR-based calcs valid'];
+        if (r.v == null) return ['', 'not answered · the numbers from the heart rate assume no such medicine'];
+        return r.v === 'yes' ? ['est', '⚠ lowers the highest and the resting heart rate · no VO₂ estimate and no zones without a measured highest rate'] : ['', 'you answered: none'];
       case 'afib':
-        return r.v === 'yes' ? ['est', '⚠ irregular rhythm — HRV (rMSSD / SDNN) unreliable'] : ['', '— regular rhythm · HRV metrics valid'];
+        if (r.v == null) return ['', 'not answered · the HRV numbers assume a regular rhythm'];
+        return r.v === 'yes' ? ['est', '⚠ in a night with atrial fibrillation, the HRV numbers mean nothing'] : ['', 'you answered: none'];
       case 'activity':
         return ['', '— activity level · energy-budget input'];
       case 'cpap':
+        if (r.origin !== 'you') return ['', 'not answered · the page reads the night as one without therapy'];
         return ['', 'reframes apnea read as residual on therapy'];
       case 'diabetes':
         return ['', r.v && r.v !== 'none' ? '— shifts which thresholds matter & how hypo reads' : '— general-population ranges'];
@@ -1192,6 +1360,7 @@
       var _fk = _ae && _ae.getAttribute && mount.contains && mount.contains(_ae) ? _ae.getAttribute('data-k') : null;
       var _caret = _fk && _ae.selectionStart != null ? _ae.selectionStart : null;
       var _live = _fk ? _ae.value : null;
+      var _limNow = limits();
       var html = '<div class="dxp-wrap"><div class="dxp-main">';
       groups.forEach(function (gk) {
         var g = GROUP_DEFS[gk];
@@ -1223,8 +1392,16 @@
         html += '<div class="dxp-grp">' + g.label + right + '</div><div class="prof-grid">';
         g.fields.forEach(function (f) {
           var r = resolve(f.k);
+          /* What the box shows. An age below 18 shows as entered; a number that the table refuses, or an
+             adult average beside such an age, leaves the box empty, and the line above it says why. */
+          var u18 = load().ageUnder18 != null;
+          if (f.k === 'age' && u18) r = { v: load().ageUnder18, origin: 'you' };
+          else if (r.origin !== 'you') {
+            var lk = _limNow[f.k];
+            if ((lk && lk.action === 'refuse') || (u18 && r.origin === 'pop' && (f.k === 'weight' || f.k === 'height'))) r = { v: null, origin: r.origin, hidden: true };
+          }
           var sub = _sub(f, r);
-          var orgTxt = r.origin === 'you' ? 'your value' : r.origin === 'detected' ? 'detected' : r.origin === 'pop' ? f.popLabel || 'pop avg' : '';
+          var orgTxt = r.hidden ? '' : r.origin === 'you' ? 'your value' : r.origin === 'detected' ? 'detected' : r.origin === 'pop' ? f.popLabel || 'pop avg' : '';
           var orgCls = r.origin === 'you' ? 'org-you' : r.origin === 'detected' ? 'org-detected' : 'org-pop';
           var u = unitLabel(f.k);
           var labelTxt = f.label + (u ? ' (' + u + ')' : '') + (f.opt ? ' · optional' : '');
@@ -1332,24 +1509,23 @@
       }
       var items = '';
       if (hasBody) {
-        items += di('BMI', d.bmi == null ? '— needs weight & height' : d.bmi + ' (' + d.bmiCat + ')', 'kg ÷ m²', 'validated', 'bmi');
+        items += di('BMI', d.bmi == null ? '— needs weight & height' : d.bmi + (d.bmiCat ? ' (' + d.bmiCat + ')' : ''), 'kg ÷ m²', 'validated', 'bmi');
         items += di('BSA', d.bsa == null ? '— needs weight & height' : d.bsa + ' m²', 'DuBois', 'validated', 'bsa');
       }
-      if (hasFit) items += di('VO₂ category', d.vo2Cat, 'ratio vs 50th-pct norm' + (d.vo2AgedOut ? ' · norm held at 65+' : ''), 'heuristic', 'vo2Cat');
-      if (hasBody && d.whtr != null) items += di('WHtR', d.whtr + (d.whtrRisk === 'elevated' ? ' (↑ risk)' : ' (ok)'), 'waist ÷ height', 'validated', 'whtr');
-      if (hasBody) items += di('RMR', d.rmr == null ? '— needs weight & height' : d.rmr + ' kcal', d.rmrFormula, 'validated', 'rmr');
-      if (hasFit) items += di('VO₂ percentile', '~' + d.vo2Pct + 'th', 'linear proxy vs 50th-pct norm' + (d.vo2AgedOut ? ' · norm held at 65+' : ''), 'heuristic', 'vo2Pct');
-      if (hasCardio)
-        items += di(
-          'HRmax',
-          d.hrMax + ' bpm' + (d.flags.betaBlocker ? ' ⚠' : ''),
-          d.flags.betaBlocker ? 'β-blocker: Tanaka unreliable' : 'Tanaka 208−0.7·age',
-          d.flags.betaBlocker ? 'experimental' : 'validated',
-          'hrMax'
-        );
+      var no = '— not shown'; // the formula line under it carries the words of the table
+      if (hasFit && d.vo2Cat == null) items += di('VO₂ category', no, d.limits.vo2.text, 'heuristic', 'vo2Cat');
+      else if (hasFit) items += di('VO₂ category', d.vo2Cat, 'ratio vs 50th-pct norm' + (d.vo2AgedOut ? ' · norm held at 65+' : ''), 'heuristic', 'vo2Cat');
+      if (hasBody && d.whtr != null) items += di('WHtR', d.whtr + (d.whtrRisk == null ? '' : d.whtrRisk === 'elevated' ? ' (↑ risk)' : ' (ok)'), 'waist ÷ height', 'validated', 'whtr');
+      if (hasBody) items += di('RMR', !d.limits.body.classOk ? no : d.rmr == null ? '— needs weight & height' : d.rmr + ' kcal', d.rmrFormula, 'validated', 'rmr');
+      if (hasFit && d.vo2Pct != null) items += di('VO₂ percentile', '~' + d.vo2Pct + 'th', 'linear proxy vs 50th-pct norm' + (d.vo2AgedOut ? ' · norm held at 65+' : ''), 'heuristic', 'vo2Pct');
+      if (hasCardio) {
+        // An entered highest rate printed "Tanaka 208−0.7·age" under it; the line now names its source.
+        var _hmF = d.basis.hrMax === 'you' && p._origins.hrMax === 'you' ? 'your entry' : 'Tanaka 208−0.7·age';
+        items += di('HRmax', d.hrMax == null ? no : d.hrMax + ' bpm', d.hrMax == null ? d.limits.hrMax.text : _hmF + (d.limits.hrMax.text ? ' · ' + d.limits.hrMax.text : ''), 'validated', 'hrMax');
+      }
       if (hasHemo) {
         items += di('MAP', d.map + ' mmHg', 'DBP + ⅓(SBP−DBP)', 'measured', 'map');
-        items += di('Pulse pressure', d.pp + ' mmHg', d.pp < 50 ? 'optimal' : 'elevated', 'measured', 'pp');
+        items += di('Pulse pressure', d.pp + ' mmHg', !d.limits.body.classOk ? 'SBP − DBP · ' + LIMIT_WORDS.minor : d.pp < 50 ? 'optimal' : 'elevated', 'measured', 'pp');
       }
       if (!items) return '';
       var note = d.personalized ? '' : '<span class="pd-group-note">· values marked <b>pop default</b> rest on population norms, not on data you entered</span>';
@@ -1378,6 +1554,7 @@
     resolve: resolve,
     setManual: setManual,
     derive: derive,
+    limits: limits,
     _setStore: _setStore,
     isPristine: isPristine,
     setDetected: setDetected,
