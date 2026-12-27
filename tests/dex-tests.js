@@ -123022,6 +123022,13 @@
         1
       );
 
+      // The slot after a hole holds the length of the hole, which is no beat interval.
+      var ys = (p) => p.filter((q) => q.y != null).map((q) => q.y);
+      T.eq('the length of a hole is not drawn as a beat', ys(U.tachoPoints([800, 810, 20000, 820], [0, 0.8, 20.8, 21.6], 60)), [800, 810, 820]);
+      T.eq('a marked slot under the limit is not drawn either', ys(U.tachoPoints([800, 810, 3000, 820], [0, 0.8, 3.8, 4.6], 60, [0, 0, 1, 0])), [800, 810, 820]);
+      T.eq('the next beat takes the place of a slot that is not drawn', ys(U.tachoPoints([1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5], 3, [0, 0, 1, 0, 0, 0])), [1, 4, 6]);
+      T.eq('CONTROL · with no mark the long slot under the limit is drawn', ys(U.tachoPoints([800, 810, 3000, 820], [0, 0.8, 3.8, 4.6], 60)), [800, 810, 3000, 820]);
+
       var grid = [0, 5, 10, 15, 30, 35, 40].map((x) => ({ x: x, y: 1 }));
       T.eq(
         'an epoch grid breaks where its epochs are missing',
@@ -123047,7 +123054,7 @@
       var app = String((env.sources || {})['ecgdex-app.js'] || '');
       T.ok(
         'the page draws the tachogram, the coupling line and the breathing line through these helpers',
-        /UI\.tachoPoints\(r\.nn, r\.tt/.test(app) && /UI\.breakAtGaps\(c\.epochCRC/.test(app) && /UI\.breakAtGaps\(rows\.map/.test(app)
+        /UI\.tachoPoints\(r\.nn, r\.tt, 1600, r\.nnSpansGap\)/.test(app) && /UI\.breakAtGaps\(c\.epochCRC/.test(app) && /UI\.breakAtGaps\(rows\.map/.test(app)
       );
       T.ok('the rMSSD chart asks for the off-scale marker', /UI\.lineChart\(rmPts,[^;]*offScale: true/.test(app));
     });

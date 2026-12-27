@@ -1049,7 +1049,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 
   function renderCharts(r) {
     // tachogram (downsample NN for display)
-    const tach = UI.tachoPoints(r.nn, r.tt, 1600);
+    const tach = UI.tachoPoints(r.nn, r.tt, 1600, r.nnSpansGap);
     $('tachoBody').innerHTML = UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 262, med: r.medianRR, xfmt: (x) => x.toFixed(0) + 'm', yfmt: (y) => y.toFixed(0) + ' ms' });
     // poincaré — plot the exact array SD1/SD2 were computed from (ellipse matches cloud)
     /* ∅ — THE SAME LINE AS PpgDex's, WITH A HARDER FAILURE: `r.ellArea.toLocaleString()` THROWS.

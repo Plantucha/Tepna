@@ -1211,15 +1211,20 @@ window.evBadge = evBadge;
     return out;
   }
   /* The tachogram draws one beat in many. The hole is measured on EVERY beat, so a dropout between two
-     drawn beats breaks the line and the plain spacing of the drawn beats does not. `x` is in minutes. */
+     drawn beats breaks the line and the plain spacing of the drawn beats does not. `x` is in minutes.
+     ∅ The slot after a hole holds the length of the hole and no beat interval. It is not drawn: one hole
+     of 20 s took the axis to 21 s. `spansGap` marks a hole that is shorter than the limit. */
   const TACHO_GAP_SEC = 5;
-  function tachoPoints(nn, tt, maxPts) {
+  function tachoPoints(nn, tt, maxPts, spansGap) {
     const step = Math.max(1, Math.floor(nn.length / maxPts));
     const out = [];
-    let hole = null;
+    let hole = null,
+      next = 0;
     for (let i = 0; i < nn.length; i++) {
-      if (i && tt[i] - tt[i - 1] > TACHO_GAP_SEC) hole = { x: (tt[i] + tt[i - 1]) / 120, y: null };
-      if (i % step) continue;
+      const far = i > 0 && tt[i] - tt[i - 1] > TACHO_GAP_SEC;
+      if (far) hole = { x: (tt[i] + tt[i - 1]) / 120, y: null };
+      if (i < next || far || (spansGap && spansGap[i])) continue;
+      next = i + step;
       if (hole) out.push(hole);
       hole = null;
       out.push({ x: tt[i] / 60, y: nn[i] });
