@@ -79,6 +79,14 @@
     showError: function (_msg) {},
     upVO2category: function (_vo2) {
       return null;
+    },
+    /* The limits of the shared profile (DexProfile.limits) and "did the user enter the age". Null headless:
+       no profile, so no limit and no claim about who gave the age. */
+    profileLimits: function () {
+      return null;
+    },
+    ageGiven: function () {
+      return null;
     }
   });
   function setHooks(h) {
@@ -4759,9 +4767,9 @@
     var rmssdArc = _heldStepMs ? null : computeRMSSDarc(rows); // a sample-to-sample measure
     var spk50Rec = computeSpike50PctRecovery(rows, spikes);
     var stageProxy = computeSleepStageProxy(rows);
-    var vo2est = computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, UP.age);
+    var vo2est = computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, UP.age, _ui.ageGiven());
     var bpProj = null; // BP projection REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from oximetry is indefensible
-    var karv = computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, UP.age);
+    var karv = computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, UP.age, null, _ui.ageGiven());
     /* §4.3 — the floor shortens what a metric reads, never what the device recorded. Every rate above
        divided by the settled span, and these facts describe the recording. `n` goes with
        `durationMin`: a consumer reads the sample interval as the one over the other. */
@@ -10215,15 +10223,68 @@
   //         dfa (DFA α1), rmssd, age (optional, defaults 45)
   // Formula: Uth-Sørensen (2004): VO2max = 15.3 × (HRmax/HRrest)
   // Confidence: high if HRfloor plausible (40-65), low if maxHr noisy
-  function computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, age) {
+  /* THE LIMITS OF THE PERSON (board #29280, section 2). A beta blocker, atrial fibrillation or an age below 18
+     takes the meaning from the VO₂ estimate, the zones or the readiness score. The number is then null, and the
+     record carries the words, so each surface and the export say why it is absent (§∅). */
+  function _oxyRefusal(key) {
+    var L = _ui.profileLimits(),
+      r = L && L[key];
+    return r && r.action === 'refuse' ? r : null;
+  }
+  function oxyLimitVo2(v) {
+    var no = v ? _oxyRefusal('vo2') : null;
+    return no ? { vo2est: null, vo2Low: null, vo2High: null, hrRest: v.hrRest != null ? v.hrRest : null, hrMax: null, refusedText: no.text } : v;
+  }
+  function oxyLimitKarv(k) {
+    if (!k) return k;
+    var z = _oxyRefusal('zones'),
+      s = _oxyRefusal('hrvScore'),
+      L = _ui.profileLimits();
+    if (z) k = Object.assign({}, k, { hrMax: null, hrr: null, zones: null, allZones: [], recZones: [], mafHR: null, mafAdj: null, lthr: null, lthrNote: null, zonesRefusedText: z.text });
+    // The MAF rate comes from the age alone, so an entered highest rate does not repair it for a beta blocker.
+    var bb =
+      L &&
+      L.heartRate &&
+      L.heartRate.reasons.some(function (r) {
+        return r.why === 'beta-blocker';
+      });
+    if (bb && k.mafHR != null) k = Object.assign({}, k, { mafHR: null, mafAdj: null });
+    if (s)
+      k = Object.assign({}, k, {
+        readiness: null,
+        readinessBasis: null,
+        readinessDriver: null,
+        readinessTier: null,
+        readinessColor: 'neutral',
+        scores: null,
+        trainingNote: s.text,
+        readinessRefusedText: s.text
+      });
+    else if (L && L.hrvScore && L.hrvScore.action === 'note') k = Object.assign({}, k, { readinessNote: L.hrvScore.text });
+    return k;
+  }
+  /* ONE HIGHEST RATE. A rate that the user entered (above 100) comes first, and the age formula is second. The
+     load of a night and the zones used the age formula also when a measured rate stood in the profile. */
+  function oxyHrMaxOf(age, ageAssumed) {
+    var e = UP && UP.hrmaxOverride > 100 ? UP.hrmaxOverride : null;
+    return e != null
+      ? { v: e, source: 'your entry', entered: true }
+      : { v: Math.round(208 - 0.7 * age), source: 'Age formula (Tanaka 2001)' + (ageAssumed ? ' · age ' + age + ' assumed' : ''), entered: false };
+  }
+  function oxyVo2Label(vo2, age, ageAssumed) {
+    return vo2 >= 42 ? 'Top-25% for age ' + age + (ageAssumed ? ' (assumed)' : '') : vo2 >= 35 ? 'Above average' : vo2 >= 30 ? 'Average' : 'Below average';
+  }
+
+  // `ageGiven` === false: the caller passes a default age that nobody entered.
+  function computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, age, ageGiven) {
     if (!hrv) return null;
     var n = rows.length;
     if (n < 1800) return null; // need ≥1hr recording
 
     // ∅ ABSENCE-SURVEY d465645b6edd: an unentered age is an ASSUMPTION, not a measurement. The estimate is kept
     // (reduced coverage annotates) but names the assumed age, carries `ageAssumed`, and loses confidence.
-    var ageAssumed = !(age > 0);
-    if (ageAssumed) age = 49; // default to space profile age
+    var ageAssumed = !(age > 0) || ageGiven === false;
+    if (!(age > 0)) age = 49; // default to space profile age
 
     // ── Step 1: HRrest proxy = nocturnal HR floor ──────────────────
     // Use 5th percentile of motion-free HR as proxy (more robust than absolute min)
@@ -10252,12 +10313,10 @@
 
     // ── Step 2: HRmax estimate ─────────────────────────────────────
     // Tanaka 2001: HRmax = 208 - 0.7 × age  (SD ≈ 7 bpm)
-    var hrMaxAge = Math.round(208 - 0.7 * age);
-
-    // Nocturnal max is NOT exercise HRmax; use age formula as primary
-    // but use nocturnal max as a floor check
-    var hrMax = hrMaxAge; // age formula is more reliable
-    var hrMaxSource = 'Age formula (Tanaka 2001)';
+    // The highest rate of a night is NOT an exercise HRmax, so it is not used here.
+    var _hm = oxyHrMaxOf(age, ageAssumed),
+      hrMax = _hm.v,
+      hrMaxSource = _hm.source;
 
     // ── Step 3: VO2max — Uth-Sørensen formula ─────────────────────
     // VO2max (ml/kg/min) = 15.3 × (HRmax / HRrest)
@@ -10318,7 +10377,7 @@
     var vo2Low = +(vo2est - see).toFixed(1);
     var vo2High = +(vo2est + see).toFixed(1);
 
-    return {
+    return oxyLimitVo2({
       vo2est: vo2est,
       vo2Low: vo2Low,
       vo2High: vo2High,
@@ -10334,10 +10393,10 @@
       rmssdAdj: rmssdAdj,
       rmssdNote: rmssdNote,
       formula: 'Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)',
-      label: vo2est >= 42 ? 'Top-25% for age ' + age + (ageAssumed ? ' (assumed)' : '') : vo2est >= 35 ? 'Above average' : vo2est >= 30 ? 'Average' : 'Below average',
+      label: oxyVo2Label(vo2est, age, ageAssumed),
       ageAssumed: ageAssumed,
       disclaimer: 'Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only.'
-    };
+    });
   }
 
   // computeBPProjection REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from
@@ -10358,7 +10417,7 @@
   //   Z5 VO2max    90–100% HRR
   // Next-Day Readiness: composite of SpO2 quality, HRV, sleep duration,
   //   hypoxic load, RMSSD, and HR floor — scaled 0–100
-  function computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, age, durationMinHint) {
+  function computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, age, durationMinHint, ageGiven) {
     if (!hrv) return null;
     var n = rows ? rows.length : 0;
     // Only require rows if we can't get hrRest from profile override or stored vo2est
@@ -10370,8 +10429,8 @@
        at all, so no surface could say the number rested on one. This mirrors `computeVO2maxEstimate`
        above: the estimate is KEPT (reduced coverage annotates), it names the age it used and it
        carries `ageAssumed`. */
-    var ageAssumed = !(age > 0);
-    if (ageAssumed) age = 49; // default to space profile age
+    var ageAssumed = !(age > 0) || ageGiven === false;
+    if (!(age > 0)) age = 49; // default to space profile age
 
     // ── HRrest: prefer manual entry, then vo2est, then recompute ──
     var hrRest;
@@ -10398,8 +10457,9 @@
     }
     if (hrRest < 30 || hrRest > 80) return null;
 
-    // ── HRmax via Tanaka ──────────────────────────────────────────
-    var hrMax = Math.round(208 - 0.7 * age);
+    // ── HRmax: the entry of the user, else Tanaka ─────────────────
+    var _hm = oxyHrMaxOf(age, ageAssumed),
+      hrMax = _hm.v;
     var hrr = hrMax - hrRest; // Heart Rate Reserve
 
     // ── Zone boundaries (Karvonen) ────────────────────────────────
@@ -10654,7 +10714,7 @@
     var lthr = Math.round(hrMax * 0.88);
     var lthrNote = 'Zone 4 top ≈ LTHR. Confirm with field test (30-min max effort, avg last 20 min).';
 
-    return {
+    return oxyLimitKarv({
       hrRest: hrRest,
       hrMax: hrMax,
       hrr: hrr,
@@ -10674,8 +10734,8 @@
       lthrNote: lthrNote,
       ageUsed: age,
       ageAssumed: ageAssumed,
-      method: 'Karvonen HRR (ACSM 2022) · Tanaka HRmax · MAF 180-formula' + (ageAssumed ? ' · age 49 ASSUMED (not entered)' : '')
-    };
+      method: 'Karvonen HRR (ACSM 2022) · ' + (_hm.entered ? 'HRmax you entered' : 'Tanaka HRmax') + ' · MAF 180-formula' + (ageAssumed ? ' · age ' + age + ' ASSUMED (not entered)' : '')
+    });
   }
 
   // ═══════════════════════════════════════════
@@ -11343,10 +11403,10 @@
               var corrected = +(base + (v.dfaAdj || 0) + v.rmssdAdj).toFixed(1);
               if (corrected !== v.vo2est) v = Object.assign({}, v, { vo2est: corrected });
             }
-            return v;
+            return oxyLimitVo2(v); // the profile of today also limits a night from an older export
           })(),
           bpProj: (obj.newMetrics || {}).bpProj || null,
-          karv: (obj.newMetrics || {}).karv || null,
+          karv: oxyLimitKarv((obj.newMetrics || {}).karv || null),
           // fields not yet exported (computed from raw rows only)
           ct94: null,
           extras: null,
@@ -13547,6 +13607,10 @@
     computeSleepStageProxy,
     computeSleepWake,
     computeVO2maxEstimate,
+    oxyLimitVo2,
+    oxyLimitKarv,
+    oxyHrMaxOf,
+    oxyVo2Label,
     computeKarvonenZones,
     computeSBII,
     computePRED3p,

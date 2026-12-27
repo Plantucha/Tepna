@@ -1373,6 +1373,9 @@ function renderAll() {
       }
 
       html += '<div class="readiness-lower" data-tier="secondary">';
+      if (last.karv && last.karv.readinessNote) html += '<div class="proj-range">' + escHTML(last.karv.readinessNote) + '</div>';
+      if (last.karv && last.karv.zonesRefusedText && last.karv.zonesRefusedText !== last.karv.readinessRefusedText)
+        html += '<div class="proj-range">Training zones: ' + escHTML(last.karv.zonesRefusedText) + '</div>';
       html +=
         '<div class="readiness-lower-score">' +
         evBadge(last.karv || !last.stab ? 'Recovery Readiness' : 'Sleep Stability') +
@@ -2534,8 +2537,8 @@ function renderSmartSummary(n) {
   if (n.karv && n.karv.zones && n.karv.zones.z2) {
     html += ssKPI('Readiness', cv(n.karv.readiness, '%'), escHTML(n.karv.readinessColor || 'neutral'), '', 'secondary');
     html += ssKPI('Z2 Window', '<span class="text-blue">' + escHTML(n.karv.zones.z2.low || '?') + '–' + escHTML(n.karv.zones.z2.high || '?') + ' bpm</span>', 'neutral');
-    html += ssKPI('MAF HR', '<span class="text-yellow">' + escHTML(n.karv.mafHR || '?') + ' bpm</span>', 'neutral');
-  }
+    if (n.karv.mafHR != null) html += ssKPI('MAF HR', '<span class="text-yellow">' + escHTML(n.karv.mafHR) + ' bpm</span>', 'neutral');
+  } else if (n.karv && n.karv.readiness != null) html += ssKPI('Readiness', cv(n.karv.readiness, '%'), escHTML(n.karv.readinessColor || 'neutral'), '', 'secondary');
   html += '</div>';
   html += '<p class="hrv-proxy-note">* = summary-mode proxy derived from 1Hz HR data, not raw RR intervals. Use for trend tracking only, not clinical HRV comparison.</p>';
   html += ssIssuesBars(s.top5, 'hr');
@@ -2602,7 +2605,8 @@ function renderSmartSummary(n) {
   html += '</div>'; // /.proj-card sleep
 
   // ── CARD: VO₂MAX ESTIMATE — sits beside Sleep in the same grid ──
-  if (n.vo2est) {
+  if (n.vo2est && n.vo2est.refusedText) html += _vo2RefusedCard(n.vo2est);
+  else if (n.vo2est) {
     var _v = n.vo2est;
     var _vc = _v.vo2est >= 42 ? 'good' : _v.vo2est >= 35 ? 'warn' : 'bad';
     html += '<div class="proj-card proj-' + _vc + '">';
@@ -2640,6 +2644,15 @@ function renderSmartSummary(n) {
    `vo2High`, and never wrote `see`. The SEE clause now appears only for a finite `see`, and names the
    absence otherwise. A measured SEE of 0 still prints, because the test is finiteness, not truthiness.
    ONE body for both cards, local and pure: `tests/dex-tests.js` slices it out of this source and runs it. */
+function _vo2RefusedCard(v) {
+  return (
+    '<div class="proj-card proj-neutral"><div class="proj-header"><span class="cat-tag cat-vo2">VO₂</span><span class="proj-title">' +
+    evBadge('vo2est') +
+    'VO₂max Estimate</span><span class="proj-badge proj-neutral">Not shown</span></div><div class="proj-disclaimer">' +
+    escHTML(v.refusedText) +
+    '</div></div>'
+  );
+}
 function _vo2RangeHtml(v) {
   if (!v || v.vo2Low == null || v.vo2High == null) return '';
   var see = typeof v.see === 'number' && isFinite(v.see) ? '(±' + escHTML(v.see) + ' SEE)' : '(SEE not reported)';
@@ -3035,7 +3048,8 @@ function renderProjectionCards(n) {
     );
   }
   html += '<div class="proj-grid">';
-  if (n.vo2est) {
+  if (n.vo2est.refusedText) html += _vo2RefusedCard(n.vo2est);
+  else {
     var v = n.vo2est;
     var vc = v.vo2est >= 42 ? 'good' : v.vo2est >= 35 ? 'warn' : 'bad';
     html += '<div class="proj-card proj-' + vc + '">';
@@ -3815,45 +3829,58 @@ function nightDetail(n, idx) {
       '<span class="proj-badge proj-' +
       rColor +
       '">' +
-      escHTML(k.readinessTier) +
+      escHTML(k.readinessTier || 'Not scored') +
       '</span>' +
       '</div>';
-    html += '<div class="proj-main">' + '<div class="proj-value proj-val-' + rColor + '">' + escHTML(k.readiness) + '</div>' + '<div class="proj-unit">/100</div>' + '</div>';
+    html +=
+      '<div class="proj-main">' + '<div class="proj-value proj-val-' + rColor + '">' + escHTML(k.readiness != null ? k.readiness : '—') + '</div>' + '<div class="proj-unit">/100</div>' + '</div>';
     html += '<div class="proj-range">' + 'Composite of HRV, SpO₂, sleep architecture, HR floor &amp; nocturnal dip' + '</div>';
+    if (k.readinessNote || k.readinessRefusedText) html += '<div class="proj-disclaimer">' + escHTML(k.readinessRefusedText || k.readinessNote) + '</div>';
     html += '<div class="proj-waterfall">';
-    var _kRows = [
-      { label: 'HRV (RMSSD)', v: k.scores.rmssd, max: 30 },
-      { label: 'SpO₂ / Hypoxia', v: k.scores.spo2, max: 25 },
-      { label: 'Sleep Arch.', v: k.scores.sleep, max: k.scores.sleepMax != null ? k.scores.sleepMax : 20 },
-      { label: 'HR Floor', v: k.scores.hrFloor, max: 15 },
-      { label: 'Nocturnal Dip', v: k.scores.hrSlope, max: 10 }
-    ];
-    _kRows.forEach(function (r) {
-      // ∅ an unmeasured component is shown as such — never a 0 % "bad" bar labelled "null / 30"
-      if (r.v == null || !r.max) {
-        html += '<div class="proj-factor pf-prog"><span>' + r.label + '</span><span class="pf-val">not measured</span></div>';
-        return;
-      }
-      var pct = Math.min(100, Math.max(0, (r.v / r.max) * 100));
-      var cls = pct >= 70 ? 'ok' : pct >= 40 ? 'warn' : 'bad';
-      html +=
-        '<div class="proj-factor pf-prog">' +
-        '<div class="pf-bg ' +
-        cls +
-        '" style="width:' +
-        pct.toFixed(0) +
-        '%"></div>' +
-        '<span>' +
-        r.label +
-        '</span>' +
-        '<span class="pf-val">' +
-        escHTML(r.v) +
-        ' / ' +
-        escHTML(r.max) +
-        '</span>' +
-        '</div>';
-    });
-    html += '<div class="proj-factor proj-total">' + '<span>Total Readiness</span>' + '<span class="pf-val proj-val-' + rColor + '">' + escHTML(k.readiness) + ' / 100</span>' + '</div>';
+    // The profile refused the score, so its parts are not shown. "Not measured" would be false here.
+    if (k.scores) {
+      var _kRows = [
+        { label: 'HRV (RMSSD)', v: k.scores.rmssd, max: 30 },
+        { label: 'SpO₂ / Hypoxia', v: k.scores.spo2, max: 25 },
+        { label: 'Sleep Arch.', v: k.scores.sleep, max: k.scores.sleepMax != null ? k.scores.sleepMax : 20 },
+        { label: 'HR Floor', v: k.scores.hrFloor, max: 15 },
+        { label: 'Nocturnal Dip', v: k.scores.hrSlope, max: 10 }
+      ];
+      _kRows.forEach(function (r) {
+        // ∅ an unmeasured component is shown as such — never a 0 % "bad" bar labelled "null / 30"
+        if (r.v == null || !r.max) {
+          html += '<div class="proj-factor pf-prog"><span>' + r.label + '</span><span class="pf-val">not measured</span></div>';
+          return;
+        }
+        var pct = Math.min(100, Math.max(0, (r.v / r.max) * 100));
+        var cls = pct >= 70 ? 'ok' : pct >= 40 ? 'warn' : 'bad';
+        html +=
+          '<div class="proj-factor pf-prog">' +
+          '<div class="pf-bg ' +
+          cls +
+          '" style="width:' +
+          pct.toFixed(0) +
+          '%"></div>' +
+          '<span>' +
+          r.label +
+          '</span>' +
+          '<span class="pf-val">' +
+          escHTML(r.v) +
+          ' / ' +
+          escHTML(r.max) +
+          '</span>' +
+          '</div>';
+      });
+    }
+    html +=
+      '<div class="proj-factor proj-total">' +
+      '<span>Total Readiness</span>' +
+      '<span class="pf-val proj-val-' +
+      rColor +
+      '">' +
+      (k.readiness != null ? escHTML(k.readiness) + ' / 100' : '—') +
+      '</span>' +
+      '</div>';
     html += '</div>'; // /.proj-waterfall
     html += '<div class="proj-cite">Method: ' + escHTML(k.method) + '</div>';
     html += '</div>'; // /.proj-card
@@ -3872,7 +3899,7 @@ function nightDetail(n, idx) {
       '<span class="proj-badge proj-' +
       _recColor +
       '">' +
-      (_recZ ? escHTML(_recZ.name) + ' ★' : 'Recommended') +
+      (_recZ ? escHTML(_recZ.name) + ' ★' : k.zones ? 'Recommended' : 'Not shown') +
       '</span>' +
       '</div>';
     html +=
@@ -3884,64 +3911,65 @@ function nightDetail(n, idx) {
       '</div>' +
       '<div class="proj-unit">bpm · recommended zone</div>' +
       '</div>';
-    html +=
-      '<div class="proj-range">' +
-      _oxyBadgeById('hrRest') +
-      'HRrest ' +
-      escHTML(k.hrRest) +
-      ' · ' +
-      _oxyBadgeById('hrMaxKpi') +
-      'HRmax ' +
-      escHTML(k.hrMax) +
-      ' · HRR ' +
-      escHTML(k.hrr) +
-      ' · ' +
-      _oxyBadgeById('mafHr') +
-      'MAF ' +
-      escHTML(k.mafHR) +
-      ' · LTHR~ ' +
-      escHTML(k.lthr) +
-      ' bpm' +
-      '</div>';
-    html += '<div class="proj-waterfall">';
-    k.allZones.forEach(function (z) {
-      var isRec = k.recZones.some(function (r) {
-        return r.name === z.name;
-      });
-      // Position the colored bar to span this zone's slice of 0–100% HRmax
-      var barStart = Math.round((z.low / k.hrMax) * 100);
-      var barWidth = Math.round(((z.high - z.low) / k.hrMax) * 100);
+    if (!k.zones) html += '<div class="proj-disclaimer">' + escHTML(k.zonesRefusedText || 'No training zones for this night.') + '</div></div></div></div>';
+    else {
       html +=
-        '<div class="proj-factor pf-prog">' +
-        '<div class="pf-bg" style="background:' +
-        escHTML(z.color) +
-        ';opacity:0.32;left:' +
-        barStart +
-        '%;width:' +
-        barWidth +
-        '%"></div>' +
-        '<span><strong style="color:' +
-        escHTML(z.color) +
-        '">' +
-        escHTML(z.name) +
-        (isRec ? ' ★' : '') +
-        '</strong>' +
-        ' <span style="color:var(--text3);font-size:10px">· ' +
-        escHTML(z.purpose) +
-        '</span></span>' +
-        '<span class="pf-val">' +
-        escHTML(z.low) +
-        ' – ' +
-        escHTML(z.high) +
-        ' bpm</span>' +
+        '<div class="proj-range">' +
+        _oxyBadgeById('hrRest') +
+        'HRrest ' +
+        escHTML(k.hrRest) +
+        ' · ' +
+        _oxyBadgeById('hrMaxKpi') +
+        'HRmax ' +
+        escHTML(k.hrMax) +
+        ' · HRR ' +
+        escHTML(k.hrr) +
+        ' · ' +
+        (k.mafHR != null ? _oxyBadgeById('mafHr') + 'MAF ' + escHTML(k.mafHR) + ' · ' : '') +
+        'LTHR~ ' +
+        escHTML(k.lthr) +
+        ' bpm' +
         '</div>';
-    });
-    html += '</div>'; // /.proj-waterfall
-    html += '<div class="proj-cite">' + escHTML(k.lthrNote) + '<br>Method: ' + escHTML(k.method) + '</div>';
-    html += '</div>'; // /.proj-card
+      html += '<div class="proj-waterfall">';
+      k.allZones.forEach(function (z) {
+        var isRec = k.recZones.some(function (r) {
+          return r.name === z.name;
+        });
+        // Position the colored bar to span this zone's slice of 0–100% HRmax
+        var barStart = Math.round((z.low / k.hrMax) * 100);
+        var barWidth = Math.round(((z.high - z.low) / k.hrMax) * 100);
+        html +=
+          '<div class="proj-factor pf-prog">' +
+          '<div class="pf-bg" style="background:' +
+          escHTML(z.color) +
+          ';opacity:0.32;left:' +
+          barStart +
+          '%;width:' +
+          barWidth +
+          '%"></div>' +
+          '<span><strong style="color:' +
+          escHTML(z.color) +
+          '">' +
+          escHTML(z.name) +
+          (isRec ? ' ★' : '') +
+          '</strong>' +
+          ' <span style="color:var(--text3);font-size:10px">· ' +
+          escHTML(z.purpose) +
+          '</span></span>' +
+          '<span class="pf-val">' +
+          escHTML(z.low) +
+          ' – ' +
+          escHTML(z.high) +
+          ' bpm</span>' +
+          '</div>';
+      });
+      html += '</div>'; // /.proj-waterfall
+      html += '<div class="proj-cite">' + escHTML(k.lthrNote) + '<br>Method: ' + escHTML(k.method) + '</div>';
+      html += '</div>'; // /.proj-card
 
-    html += '</div>'; // /.proj-grid
-    html += '</div>'; // /.sec-section
+      html += '</div>'; // /.proj-grid
+      html += '</div>'; // /.sec-section
+    }
   }
 
   try {

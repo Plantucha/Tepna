@@ -968,4 +968,4 @@ window.oxyRenderSpo2w = function (res, stem) {
 };
 
 // FOLLOWUPS-II item 3: inject app's UI hooks into the DSP (it no longer reaches them as bare globals).
-if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ setStatus, setProgress, showError });
+if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(Object.assign({ setStatus, setProgress, showError }, window.oxyProfileHooks || {}));

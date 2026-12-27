@@ -173481,6 +173481,154 @@
      A beta blocker, atrial fibrillation or an age below 18 changes what a number can say. One table
      in `dex-profile.js` holds the answer for each number. `WANT` is a second copy of Tern's table, typed
      from the post, so a changed cell in the module reds the leg that names it. */
+    group('OxyDex and the limits of the profile — VO₂, zones and readiness (#29280)', 'oxydex-dsp · oxydex-profile · oxydex-render · dex-profile · absence', function (T) {
+      var O = env.OxyDex,
+        B = O && O._bare;
+      T.ok('ANTI-VACUITY · the DSP carries the limit helpers', !!B && typeof B.oxyLimitVo2 === 'function' && typeof B.oxyLimitKarv === 'function');
+      if (!B || typeof B.oxyLimitVo2 !== 'function' || !env.DexProfile) return;
+      var P = env.DexProfile;
+      var rows = [];
+      for (var i = 0; i < 4000; i++) rows.push({ hr: 60, motion: 0, spo2: 96 });
+      var HRV = { rmssd: 2, hrFloor: 60, hrSlope: -0.6 };
+      var hooks0 = O.getHooks();
+      var prof = function (o) {
+        return Object.assign({ age: 40, sex: 'M', betablk: 'no', afib: 'no', ageUnder18: null, _origins: {} }, o);
+      };
+      var withLimits = function (p, given, fn) {
+        O.setHooks({
+          profileLimits: function () {
+            return P.limits(p);
+          },
+          ageGiven: function () {
+            return given;
+          },
+          upVO2category: function () {
+            return null;
+          }
+        });
+        try {
+          return fn();
+        } finally {
+          O.setHooks(hooks0);
+        }
+      };
+      var run = function (p) {
+        return withLimits(p, true, function () {
+          var v = B.computeVO2maxEstimate(rows, HRV, null, null, 40, true);
+          return { v: v, k: B.computeKarvonenZones(rows, HRV, v, null, null, null, null, 40, null, true) };
+        });
+      };
+      var ok = run(prof({}));
+      T.eq('CONTROL · no limit → the estimate and the zones stand', [ok.v.vo2est > 0, ok.k.hrMax, !!ok.k.zones, ok.k.readiness != null, ok.v.refusedText], [true, 180, true, true, undefined]);
+      var bb = run(prof({ betablk: 'yes' }));
+      T.eq(
+        '🔴 beta blocker, no entered highest rate → no VO₂ and no zones',
+        [bb.v.vo2est, bb.v.vo2Low, bb.v.hrMax, bb.k.hrMax, bb.k.zones, bb.k.mafHR, bb.k.lthr, bb.k.allZones.length],
+        [null, null, null, null, null, null, null, 0]
+      );
+      T.ok('…and the record says why', /beta blocker/i.test(bb.v.refusedText || '') && /beta blocker/i.test(bb.k.zonesRefusedText || ''), bb.v.refusedText);
+      T.ok('…the resting rate stays, so a later profile edit can make the estimate again', bb.v.hrRest === 60, bb.v.hrRest);
+      T.ok('…the readiness score stays, with a note', bb.k.readiness != null && /same dose/.test(bb.k.readinessNote || ''), bb.k.readinessNote);
+      var af = run(prof({ afib: 'yes' }));
+      T.eq(
+        '🔴 told AF → no VO₂, no zones, no readiness and no tier',
+        [af.v.vo2est, af.k.zones, af.k.readiness, af.k.readinessTier, af.k.readinessDriver, af.k.scores],
+        [null, null, null, null, null, null]
+      );
+      T.ok('…the advice is the sentence of the refusal, not "could not be measured"', /atrial fibrillation/.test(af.k.trainingNote || ''), af.k.trainingNote);
+      var kid = run(prof({ ageUnder18: 14, age: 42 }));
+      T.eq('🔴 below 18 → no VO₂, no zones, no readiness', [kid.v.vo2est, kid.k.zones, kid.k.readiness], [null, null, null]);
+      T.ok('…with the words of the age', /below 18/.test(kid.v.refusedText || '') && /below 18/.test(kid.k.trainingNote || ''));
+
+      // one highest rate: an entered one is used by the load of a night and by the zones
+      var U = B && env.oxyProfileRealm ? env.oxyProfileRealm.get('UP') : null;
+      if (U) {
+        var h0 = U.hrmaxOverride;
+        try {
+          U.hrmaxOverride = 150;
+          var em = run(prof({ betablk: 'yes', hrMax: 150, _origins: { hrMax: 'you' } }));
+          T.eq('🔴 an entered highest rate lifts the refusal AND is the rate in use', [em.v.hrMax, em.k.hrMax, em.v.hrMaxSource], [150, 150, 'your entry']);
+          T.eq('…the MAF rate comes from the age alone, so it stays absent', [em.k.mafHR, !!em.k.zones], [null, true]);
+          T.approx('…the estimate is 15.3 × 150 / 60 and the HRV term', em.v.vo2est, 38.25 + 0.6, 0.11);
+          U.hrmaxOverride = 100;
+          T.eq('an entry of 100 is no highest rate → the age formula', run(prof({})).k.hrMax, 180);
+        } finally {
+          U.hrmaxOverride = h0;
+        }
+      } else if (env.nodeFs) T.ok('ANTI-VACUITY · the profile realm is wired (Node lane)', false);
+
+      // an age that nobody entered is called assumed, also when the caller passes a number
+      var as = B.computeVO2maxEstimate(rows, HRV, null, null, 49, false),
+        ka = B.computeKarvonenZones(rows, HRV, as, null, null, null, null, 49, null, false);
+      T.ok(
+        '🔴 the default age 49 is called assumed',
+        as.ageAssumed === true && /age 49 assumed/.test(as.hrMaxSource) && ka.ageAssumed === true && /age 49 ASSUMED/.test(ka.method),
+        as.hrMaxSource + ' | ' + ka.method
+      );
+      var ke = B.computeKarvonenZones(rows, HRV, as, null, null, null, null, 42, null, false);
+      T.ok('…with the age that was used, not a fixed 49', /age 42 ASSUMED/.test(ke.method) && ke.hrMax === 179, ke.method);
+      T.eq('CONTROL · an entered 49 is not assumed', B.computeVO2maxEstimate(rows, HRV, null, null, 49, true).ageAssumed, false);
+
+      // the recompute path (a profile edit): the refusal comes, and it goes again
+      if (env.oxyProfileRealm && env.OxyRecomputeFromProfile) {
+        var R = env.oxyProfileRealm,
+          s0 = { UP: R.get('UP'), n: R.get('allNights') };
+        var mem = {};
+        var st = {
+          getItem: function (k) {
+            return k in mem ? mem[k] : null;
+          },
+          setItem: function (k, v) {
+            mem[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete mem[k];
+          }
+        };
+        try {
+          P._setStore(st);
+          P.setManual('age', 40);
+          R.set('UP', { age: 40 });
+          var nt = { hrv: { hrFloor: 60, rmssd: 1.4 }, stats: { durationMin: 480 } };
+          R.set('allNights', { a: nt });
+          env.OxyRecomputeFromProfile();
+          T.eq('CONTROL · the edit path makes the estimate', [nt.vo2est.vo2est, nt.vo2est.ageAssumed, !!nt.karv.zones], [45.9, false, true]);
+          O.setHooks({
+            profileLimits: function () {
+              return P.limits(prof({ afib: 'yes' }));
+            }
+          });
+          env.OxyRecomputeFromProfile();
+          T.eq('🔴 the edit path refuses', [nt.vo2est.vo2est, nt.karv.zones, nt.karv.readiness, /atrial/.test(nt.vo2est.refusedText)], [null, null, null, true]);
+          O.setHooks({
+            profileLimits: function () {
+              return P.limits(prof({}));
+            }
+          });
+          env.OxyRecomputeFromProfile();
+          T.eq('…and the estimate comes back with no word of the refusal', [nt.vo2est.vo2est, nt.vo2est.refusedText, !!nt.karv.zones], [45.9, undefined, true]);
+        } finally {
+          O.setHooks(hooks0);
+          R.set('UP', s0.UP);
+          R.set('allNights', s0.n);
+          P._setStore(null);
+        }
+      }
+
+      // the page installs the hooks, and each surface has the refusal
+      var src = env.sources || {},
+        app = src['oxydex-app.js'] || '',
+        ren = src['oxydex-render.js'] || '';
+      if (app && ren) {
+        T.ok(
+          '🔴 oxydex-app.js, the last script of the page, installs the profile hooks',
+          /setHooks\(Object\.assign\(\{ setStatus, setProgress, showError \}, window\.oxyProfileHooks \|\| \{\}\)\)/.test(app)
+        );
+        T.ok('both VO₂ cards show the refusal', (ren.match(/refusedText\) html \+= _vo2RefusedCard\(n\.vo2est\)/g) || []).length === 2);
+        T.ok('the zones card shows the refusal', /if \(!k\.zones\)[\s\S]{0,120}zonesRefusedText/.test(ren));
+      }
+    });
+
     group('Dex-Profile limits — medicine, rhythm and an age below 18 (#29280)', 'dex-profile · absence · limits', function (T) {
       var DP = env.DexProfile;
       if (!DP || typeof DP.limits !== 'function') {

@@ -1176,9 +1176,9 @@ function buildFullMetricsTable(n) {
         '≥70',
         // §∅ F3 — an unscored night has the colour `neutral`: no status, as `_oxySev` gives for an absent value (it read FLAG)
         n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : n.karv.readinessColor === 'bad' ? 'bad' : '',
-        (n.karv.readinessTier || 'Not scored') + (n.karv.readinessDriver ? ' · ' + n.karv.readinessDriver : '')
+        (n.karv.readinessTier || n.karv.readinessRefusedText || 'Not scored') + (n.karv.readinessDriver ? ' · ' + n.karv.readinessDriver : '')
       );
-    if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '≥35', _oxySev(42, 35, n.vo2est.vo2est), n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
+    if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '≥35', _oxySev(42, 35, n.vo2est.vo2est), n.vo2est.refusedText || n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
   }
 
   // ── ECG-paired (real) ──
