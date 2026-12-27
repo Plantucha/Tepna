@@ -119,13 +119,46 @@
   //   lean `iccpg` kind runs PulseDex+GlucoDex (which coexist) off the main thread. True multicore.
   var oxyPool = [],
     iccPool = [];
+  /* A worker that fails. The page showed "worker boot failed" and no cause. A worker whose script
+     throws (or does not load) posts no `ready`, so its boot waited for the full limit and its error
+     went nowhere. Each worker now has an `onerror`: the error ends the boot of that worker at once
+     and stays on its record as the reason. `bootCause` gives the reason of a pool with no ready
+     worker: the first error that a worker gave, else the fact that no worker answered in time.
+     AFTER the boot the same handler ends the open job of that worker at once, with the error as the
+     reason of the job (before, the job waited for its 120 s limit and ended as `timeout`). It leaves
+     `ready` alone there: an uncaught error does not end a worker, and a pool that boots one time
+     only would lose the worker until a reload. */
+  var BOOT_LIMIT_MS = 15000;
+  function workerErr(e) {
+    var where = e && e.filename ? ' (' + e.filename + (e.lineno ? ':' + e.lineno : '') + ')' : '';
+    return 'worker error: ' + ((e && e.message) || 'no message') + where;
+  }
+  function workerFailed(rec, e) {
+    if (rec._res) {
+      rec.ready = false;
+      rec.err = workerErr(e);
+      rec._res();
+      rec._res = null;
+      return;
+    }
+    var p = rec.job != null ? pend.get(rec.job) : null;
+    if (p) {
+      pend.delete(rec.job);
+      rec.job = null;
+      p({ error: workerErr(e) });
+    }
+  }
+  function bootCause(recs) {
+    for (var i = 0; i < recs.length; i++) if (recs[i].err) return String(recs[i].err);
+    return recs.length ? 'no worker answered in ' + BOOT_LIMIT_MS / 1000 + ' s' : 'no worker started';
+  }
   function bootKind(arr, kind, K) {
     arr.length = 0;
     var readies = [];
     for (var i = 0; i < K; i++) {
       (function () {
         var w = new Worker('cohort-worker.js');
-        var rec = { w: w, ready: false, _res: null };
+        var rec = { w: w, ready: false, err: null, job: null, _res: null };
         arr.push(rec);
         readies.push(
           new Promise(function (r) {
@@ -136,6 +169,7 @@
           var m = ev.data || {};
           if (m.type === 'ready') {
             rec.ready = !m.err;
+            rec.err = m.err || null;
             if (rec._res) {
               rec._res();
               rec._res = null;
@@ -150,13 +184,16 @@
             }
           }
         };
+        w.onerror = function (e) {
+          workerFailed(rec, e);
+        };
         w.postMessage({ type: 'init', kind: kind });
       })();
     }
     return Promise.race([
       Promise.all(readies),
       new Promise(function (r) {
-        setTimeout(r, 15000);
+        setTimeout(r, BOOT_LIMIT_MS);
       })
     ]);
   }
@@ -173,6 +210,22 @@
       arr.length = 0;
     });
   }
+  // the reason of each pool that has no ready worker, with the name of its realm
+  function bootCauses() {
+    return [
+      ['OxyDex', oxyPool],
+      ['PulseDex+GlucoDex', iccPool]
+    ]
+      .filter(function (p) {
+        return !p[1].some(function (r) {
+          return r.ready;
+        });
+      })
+      .map(function (p) {
+        return p[0] + ': ' + bootCause(p[1]);
+      })
+      .join(' · ');
+  }
   function bootPools(K) {
     return Promise.all([bootKind(oxyPool, 'oxy', K), bootKind(iccPool, 'iccpg', K)]);
   }
@@ -180,6 +233,7 @@
     return new Promise(function (resolve) {
       var id = seq++;
       pend.set(id, resolve);
+      rec.job = id; // the open job of this worker: `workerFailed` ends it when the worker gives an error
       rec.w.postMessage({ type: 'job', reqId: id, seed: seed });
       setTimeout(function () {
         if (pend.has(id)) {
@@ -492,8 +546,10 @@
         return r.ready;
       });
     if (!oxyRdy.length || !iccRdy.length) {
+      // the reason comes first: `dropPools` empties the records that hold it
+      var why = bootCauses();
       dropPools();
-      setStatus('worker boot failed', 'idle');
+      setStatus('worker boot failed — ' + why, 'idle');
       return;
     }
 

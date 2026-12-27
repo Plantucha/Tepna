@@ -286,9 +286,17 @@ function dispatchWorker(kind, seed){
 
 /* ══════════════ IndexedDB append-only result store (resume-safe) ══════════════ */
 const DB_NAME='ganglior_cohort_pilot', STORE='results';
+/* A database with no result store (Grebe O2, board #23221, Tern #23229 text 2). The odi-bias page
+   before its repair opened this name with no version, and the browser then made the database empty
+   at version 1. The open below asks for version 1, so no upgrade runs on it and each transaction
+   threw NotFoundError. The page names that state and says how to repair it. */
+const DB_NO_STORE='Database ganglior_cohort_pilot has no result store. Delete it in the site data of the browser, then load this page again.';
+let DB_FAULT=null;
+function cohortDbState(db){ return db.objectStoreNames.contains(STORE) ? 'ok' : 'no-store'; } // end cohortDbState
+function dbFault(e){ if(e && e.message===DB_NO_STORE){ DB_FAULT=DB_NO_STORE; setPill(DB_NO_STORE,'idle'); } }
 function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open(DB_NAME,1);
   r.onupgradeneeded=()=>{ const db=r.result; if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE,{keyPath:'seed'}); };
-  r.onsuccess=()=>{ r.result.onversionchange=()=>r.result.close(); /* an erase waits for each open connection */ res(r.result); }; r.onerror=()=>rej(r.error); }); }
+  r.onsuccess=()=>{ const db=r.result; if(cohortDbState(db)!=='ok'){ db.close(); rej(new Error(DB_NO_STORE)); return; } db.onversionchange=()=>db.close(); /* an erase waits for each open connection */ res(db); }; r.onerror=()=>rej(r.error); }); }
 async function dbPut(rec){ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).put(rec); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
 async function dbAll(){ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readonly'); const rq=tx.objectStore(STORE).getAll(); rq.onsuccess=()=>res(rq.result||[]); rq.onerror=()=>rej(rq.error); }); }
 async function dbCount(){ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readonly'); const rq=tx.objectStore(STORE).count(); rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); }); }
@@ -605,6 +613,7 @@ function setPill(t,cls){ const e=document.getElementById('statusPill'); e.textCo
 
 async function startRun(){
   if(running) return;
+  if(DB_FAULT){ setPill(DB_FAULT,'idle'); return; }
   N=Math.max(1,parseInt(document.getElementById('nIn').value,10)||1000);
   const engine=document.getElementById('engineIn').value;
   MODE=document.getElementById('modeIn').value;
@@ -945,7 +954,7 @@ document.getElementById('resetBtn').onclick=async()=>{ if(running){ paused=true;
   setPill('idle','idle'); render(); };
 
 // initial paint from any resumable state
-(async function(){ try{ RESULTS=await dbAll(); }catch(e){} N=parseInt(document.getElementById('nIn').value,10)||1000;
+(async function(){ try{ RESULTS=await dbAll(); }catch(e){ dbFault(e); } N=parseInt(document.getElementById('nIn').value,10)||1000;
   document.getElementById('dexTag').textContent = window.DexKernel? ('dex '+DexKernel.VERSION):'dex —';
   if(RESULTS.length){ setPill('resumable ('+RESULTS.length+' on disk)','idle'); document.getElementById('dlSummary').disabled=false; document.getElementById('dlSample').disabled=false; document.getElementById('dlFull').disabled=false; document.getElementById('dlManifest').disabled=false; }
   render(); })();

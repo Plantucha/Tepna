@@ -1726,6 +1726,90 @@
       T.ok('a withheld summary value is a blank cell, not the token `null`', sum.indexOf('null') < 0, 'csv=' + JSON.stringify(sum.slice(0, 120)));
       T.ok('…and the row is still there with its unit', sum.indexOf('Mean glucose,,mg/dL') >= 0, 'csv=' + JSON.stringify(sum.slice(0, 120)));
 
+      /* 3b · THE RANGE TILES. A record with no analysed cell carries `null` in each share, and
+         `null + null` is 0, so the tile printed `0%` below range and graded the absence. */
+      var tileOf = function (label) {
+        var cut = String(els.kpiGrid.innerHTML).split(label)[1] || '';
+        return cut.slice(0, 260).replace(/<[^>]*>/g, ' ');
+      };
+      var rK = fixture();
+      rK.tir = { tbr2: null, tbr1: null, tir: null, tar1: null, tar2: null };
+      rK.titr = null;
+      rK.cv = null;
+      ['mean', 'sd', 'gmi', 'ea1c', 'lbgi', 'hbgi', 'jIndex', 'gvp', 'max'].forEach(function (k) {
+        rK[k] = null;
+      });
+      box.__fixture = rK;
+      cap.runPipeline({});
+      var kpiHtml = els.kpiGrid.innerHTML;
+      ['Time in Range', 'Tight Range', 'Time Below', 'Time Above'].forEach(function (l) {
+        T.ok('an absent share prints a dash in the tile ' + l, tileOf(l).indexOf('\u2014') >= 0 && !/\b0(\.0)?%/.test(tileOf(l)), JSON.stringify(tileOf(l)));
+      });
+      T.ok('…and no tile prints the token `null`', !/\bnull\b/.test(kpiHtml.replace(/<[^>]*>/g, ' ')), JSON.stringify(kpiHtml.replace(/<[^>]*>/g, ' ').match(/.{0,40}\bnull\b/g)));
+      /* The grade of an absent share is neutral, in the tile and in the row of the table. */
+      var gradeOfTile = function (label) {
+        var before = String(els.kpiGrid.innerHTML).split(label)[0];
+        return before.slice(before.lastIndexOf('<div class="kpi ') + 16).split('"')[0];
+      };
+      var gradeOfRow = function (label) {
+        var row = (box.__summaryRows || []).filter(function (x) {
+          return x[0] === label;
+        })[0];
+        return row ? row[4] : 'no row';
+      };
+      T.eq('an absent Time in Range and an absent Tight Range grade neutral in their tiles', gradeOfTile('Time in Range') + ' ' + gradeOfTile('Tight Range'), 'neutral neutral');
+      T.eq('…and in their rows of the results table', gradeOfRow('TIR 70–180') + ' ' + gradeOfRow('TITR 70–140'), 'neutral neutral');
+      T.ok(
+        '…and no cell of the table prints the token `null`',
+        !/\bnull\b/.test(els.tblBody.innerHTML.replace(/<[^>]*>/g, ' ')),
+        JSON.stringify(els.tblBody.innerHTML.replace(/<[^>]*>/g, ' ').match(/.{0,40}\bnull\b/g))
+      );
+      ['tbr1', 'tbr2', 'tar1', 'tar2'].forEach(function (k) {
+        var one = fixture();
+        one.tir[k] = null;
+        box.__fixture = one;
+        cap.runPipeline({});
+        T.ok(
+          'one absent part of a sum gives a dash, not the other part (' + k + ')',
+          tileOf(k.indexOf('tbr') === 0 ? 'Time Below' : 'Time Above').indexOf('\u2014') >= 0,
+          tileOf(k.indexOf('tbr') === 0 ? 'Time Below' : 'Time Above')
+        );
+      });
+      box.__fixture = fixture();
+      cap.runPipeline({});
+      T.ok('CONTROL · measured shares print their sums', /2\.6%/.test(tileOf('Time Below')) && /19\.0%/.test(tileOf('Time Above')), JSON.stringify([tileOf('Time Below'), tileOf('Time Above')]));
+      T.eq('CONTROL · measured shares keep their grades', gradeOfTile('Time in Range') + ' ' + gradeOfTile('Tight Range') + ' ' + gradeOfRow('TITR 70–140'), 'ok ok ok');
+
+      /* 3c · THE LAB A1c SHIFT. With no mean there is no bias, so the trace is not analysed again. */
+      var realAnalyze = box.GLUDSP.analyze,
+        realProfile = box.GLUProfile;
+      var shifts = function (mean) {
+        var seen = [];
+        var f = fixture();
+        f.mean = mean;
+        box.GLUDSP.analyze = function (_p, _g, o) {
+          seen.push(o && o.biasOffset != null ? o.biasOffset : 'none');
+          return f;
+        };
+        box.GLUProfile = {
+          getProfile: function () {
+            return { calib: true, a1c: 7 };
+          },
+          render: function () {}
+        };
+        try {
+          cap.runPipeline({});
+        } finally {
+          box.GLUDSP.analyze = realAnalyze;
+          box.GLUProfile = realProfile;
+        }
+        return seen.join();
+      };
+      T.eq('an absent mean asks for no shift of the trace', shifts(null), 'none');
+      T.eq('CONTROL · a measured mean asks for the shift to the lab value', shifts(132), 'none,22');
+      box.__fixture = fixture();
+      cap.runPipeline({});
+
       /* 4 · THE QUALITY CARD (glucodex-app.js:696). A MEASURED 0 active minutes is not a refusal: the
          sub-line must describe the span, not claim the rate was never measured. */
       var rQ = fixture();
@@ -1978,6 +2062,26 @@
       var fNoStart = cap.computeFusion(fusionFixture(), { morphology: { intervals: { qtcBazett: 500 } } });
       T.eq('an ECG export with no start yields none either', fNoStart.nightOverlap, null);
       T.eq('…and names its own reason', fNoStart.alignReason, 'ecg-start-absent');
+
+      /* S6 · ONE NIGHT HAS NO CORRELATION. The field held one of three constants plus a term of the
+         autonomic risk. It is null for each concordance word, with a reason; the event keeps the word. */
+      var lowJson = ecgJson(CGM0, { durSec: 3600 }),
+        highJson = ecgJson(CGM0, { durSec: 3600 });
+      lowJson.hrvStability = { sigma_lnRMSSD_slope: -5 };
+      highJson.hrvStability = { sigma_lnRMSSD_slope: 5 };
+      var words = [lowJson, highJson, ecgJson(CGM0, { durSec: 3600 })].map(function (j) {
+        var fw = cap.computeFusion(fusionFixture(), j);
+        var evw = fw.events.filter(function (x) {
+          return x.impulse === 'glucose_autonomic_correlation';
+        })[0];
+        T.eq('no correlation from one ECG night: ' + fw.concordance, JSON.stringify([fw.glucoseAutonomicCorrelation, fw.glucoseAutonomicCorrelationReason]), '[null,"one-ecg-night"]');
+        T.eq('…and the event carries the word: ' + fw.concordance, evw && evw.meta.concordance, fw.concordance);
+        return fw.concordance;
+      });
+      T.eq('CONTROL · the three inputs give three words', new Set(words).size, 3);
+      var dspText = (env.sources || {})['glucodex-dsp.js'] || '';
+      if (!dspText) T.skip('glucodex-dsp.js readable for the export field', 'env.sources entry missing in this lane');
+      else T.ok('the export carries the reason beside the null', dspText.indexOf('glucoseAutonomicCorrelationReason: f.glucoseAutonomicCorrelationReason') > 0);
 
       /* 10f · F2 · THE SCOPE. One episode is on the ECG night and one is 34 hours away. */
       var hs = cap.ecgNightHypos(fusionFixture().nocturnalHypo, Date.UTC(2026, 5, 10, 1, 0, 0), Date.UTC(2026, 5, 10, 6, 0, 0));
@@ -94764,6 +94868,134 @@
       T.eq('CONTROL · and respConfident reads TRUE', real.respConfident, true);
     });
 
+    /* ════ AN ABSENT METRIC GIVES NO SCORE, NO VERDICT AND NO ZERO (rows
+       `2026-12-25-glucodex-profile-turns-absent-metrics-into-numbers` and
+       `2026-12-24-glucodex-refused-day-block-trusts-a-count-over-its-list`). Made-up records only. ════ */
+    group('GlucoDex profile and refused days: an absent metric gives no number, and the list is the count (§∅)', 'glucodex-profile · glucodex-render · absence · known-answer', function (T) {
+      var P = env.DexProfile,
+        GP = env.GLUProfile;
+      if (!(GP && P && typeof P._setStore === 'function')) {
+        T.ok('GLUProfile + DexProfile store are wired into env', false, 'GLUProfile or DexProfile missing');
+        return;
+      }
+      var mk = function () {
+        var m = {};
+        return {
+          getItem: function (q) {
+            return q in m ? m[q] : null;
+          },
+          setItem: function (q, v) {
+            m[q] = String(v);
+          },
+          removeItem: function (q) {
+            delete m[q];
+          }
+        };
+      };
+      var rec = function (over) {
+        return Object.assign({ tir: { tir: 70, tbr1: 2, tbr2: 1 }, cv: 36, mean: 170, biasOffset: null, gmi: 6.8, activeMin: 1000, compMin: 50, pctActive: 95 }, over || {});
+      };
+      var saved = P._store ? P._store() : null;
+      var run = function (over) {
+        P._setStore(mk());
+        P.setManual('a1c', 7);
+        return GP.personalize(rec(over));
+      };
+      try {
+        var full = run();
+        T.eq('CONTROL · a record with each metric scores', full.stabilityScore, 54);
+        T.eq('CONTROL · …and its GMI check answers', full.gmiCheck.delta + '|' + full.gmiCheckReason, '-0.2|null');
+        T.eq('CONTROL · …and its bias answers', full.calib.bias + '|' + full.calibReason, '-16|null');
+
+        var noCv = run({ cv: null });
+        T.eq('(1) a null CV gives no score', noCv.stabilityScore, null);
+        T.eq('(1) …and the tier names the CV', JSON.stringify(GP.stabilityTier(noCv)), '{"color":"neutral","tier":"No score · not measured: CV"}');
+        var none = run({ cv: null, tir: { tir: null, tbr1: null, tbr2: null } });
+        T.eq('(2) with no metric there is no score', none.stabilityScore, null);
+        T.eq('(2) …and the tier names each absent term', GP.stabilityTier(none).tier, 'No score · not measured: time in range, time below range, CV');
+        T.eq('(2) one absent half of time below range is enough', run({ tir: { tir: 70, tbr1: 2, tbr2: null } }).stabilityScore, null);
+        var noGmi = run({ gmi: null });
+        T.eq('(3) a lab A1c and a null GMI give no check, with a reason', noGmi.gmiCheck + '|' + noGmi.gmiCheckReason, 'null|no-gmi');
+        var noMean = run({ mean: null });
+        T.eq('(4) a null mean gives no sensor mean and no bias, with a reason', noMean.calib + '|' + noMean.calibReason, 'null|no-mean');
+        T.eq('a null sensor coverage gives no confidence', run({ pctActive: null }).dataQualityConf + '|' + run({ pctActive: null }).dqLabel, 'null|unknown');
+        T.eq('CONTROL · a measured coverage of 0 keeps the floor', run({ pctActive: 0 }).dataQualityConf, 0.4);
+        P._setStore(mk());
+        var noLab = GP.personalize(rec());
+        T.eq('with no lab A1c the two reasons say so', noLab.gmiCheckReason + '|' + noLab.calibReason, 'no-lab-a1c|no-lab-a1c');
+      } finally {
+        P._setStore(saved || mk());
+      }
+
+      var UI = env.GLUUI;
+      if (!(UI && typeof UI.refusedDays === 'function')) T.skip('GLUUI.refusedDays is available', 'Node-lane only (run-tests.mjs executes *-render.js headless)');
+      else {
+        T.ok('(6) a null activeMin under one day prints no hours', !/\d/.test(UI.activeText({ durDays: 0.5, activeMin: null })), UI.activeText({ durDays: 0.5, activeMin: null }));
+        var two = [
+          { day: '2026-5-11', n: 3, reason: 'under-6-readings' },
+          { day: '2026-5-12', n: 0 }
+        ];
+        var more = UI.refusedDays({ count: 3, days: two }, 4);
+        T.ok('a count of 3 over a list of two prints two of six days', /<b>4<\/b> of <b>6<\/b> days/.test(more) && /<b>2<\/b> days took no row/.test(more), more);
+        T.ok('…and states the difference', /states <b>3<\/b> refused days, and its list names <b>2<\/b>/.test(more), more);
+        var zero = UI.refusedDays({ count: 0, days: two }, 4);
+        T.ok('a count of 0 over a list of two still prints the two rows', (zero.match(/<tr><td/g) || []).length === 2 && !/Every day/.test(zero), zero);
+        var empty = UI.refusedDays({ count: 3, days: [] }, 4);
+        T.ok('a count of 3 over an empty list does not say that every day took a row', !/Every day/.test(empty) && /its list names <b>0<\/b>/.test(empty), empty);
+        var agree = UI.refusedDays({ count: 2, days: two }, 4);
+        T.ok('CONTROL · an equal count states no difference', !/The record states/.test(agree), agree);
+        T.ok('CONTROL · no refused day keeps its sentence', /Every day of this record took a row/.test(UI.refusedDays({ count: 0, days: [] }, 4)), 'no sentence');
+        T.ok('a day with no reason says that the node gave none', /gave no reason/.test(agree) && !/undefined/.test(agree), agree);
+        var day = function (k) {
+          return /font-weight:600">([^<]*)</.exec(UI.refusedDays({ count: 1, days: [{ day: k, n: 1, reason: 'no-tir' }] }, 1))[1];
+        };
+        T.eq('a key that is no calendar day prints as it is', [day('2026-13-45'), day('2026-2-30'), day('2026-13-5')].join(' '), '2026-13-45 2026-2-30 2026-13-5');
+        T.ok('CONTROL · a real key prints as a date', day('2026-2-28') !== '2026-2-28' && /28/.test(day('2026-2-28')), day('2026-2-28'));
+      }
+
+      /* The printed hero, in a realm with a stand-in for the page. */
+      var fs = null,
+        vm = null;
+      try {
+        fs = require('fs');
+        vm = require('vm');
+      } catch (_) {}
+      if (!fs || !vm) return T.skip('the hero of a record with absent metrics', 'Node-lane only');
+      var els = {};
+      var el = function () {
+        return { innerHTML: '', textContent: '', style: { setProperty: function () {} }, classList: { add: function () {} } };
+      };
+      var sb = {
+        document: {
+          getElementById: function (id) {
+            return els[id] || (els[id] = el());
+          }
+        },
+        GluDisp: { val: String, delta: String, label: String },
+        GLUUI: { durText: String, activeText: String }
+      };
+      sb.window = sb;
+      vm.createContext(sb);
+      vm.runInContext(fs.readFileSync(require('path').resolve('glucodex-profile.js'), 'utf8'), sb, { filename: 'glucodex-profile.js' });
+      var hero = function (over) {
+        var r = Object.assign(rec(over), { profile: { diab: null, therapy: null }, dawn: {}, tierLabel: 'made up', durDays: 3, hypoGoalInForce: 1, dqLabel: 'high', dataQualityConf: 1 });
+        r.stabilityScore = sb.GLUProfile.stabilityScore(r);
+        var threw = '';
+        try {
+          sb.GLUProfile.renderHero(r);
+        } catch (e) {
+          threw = 'threw ' + e.message;
+        }
+        return threw || els.heroWrap.innerHTML;
+      };
+      T.ok('(5) the hero of a null GMI prints a dash for it', /rs-val ">\u2014<\/div><div class="rs-label">GMI/.test(hero({ gmi: null })), hero({ gmi: null }));
+      var bare = hero({ gmi: null, cv: null, pctActive: null, tir: { tir: null, tbr1: null, tbr2: null } });
+      T.ok('the hero of a record with no metric prints no null and no NaN', !/null|NaN|undefined|threw/.test(bare), bare);
+      T.ok('…and a dash for the score', /readiness-score"[^>]*>\u2014</.test(bare) && els.srbScore.textContent === '\u2014', bare);
+      T.ok('…and says what was not measured', /Time-in-range was not measured; CV was not measured\. Time-below-range was not measured/.test(bare), bare);
+      T.ok('CONTROL · a full record prints its score', /readiness-score"[^>]*>54</.test(hero()), hero());
+    });
+
     /* ════ TASK 32 · AN UNENTERED THERAPY OR DIABETES STATUS IS ABSENT, NOT A VOCABULARY MEMBER ════
        `glucodex-profile.js` substituted `|| 'none'` for both fields. Neither has a population norm
        behind it (the NHANES priors carry no diabetes-status or therapy column), so 'none' there was
@@ -146724,6 +146956,25 @@
       var farM = G.analyze({ tMs: tMs, vMgdl: vMgdl, unit: 'mg/dL', t0Ms: tMs[0], source: 'synthetic' }, null, { mealMarkers: [{ label: 'Dinner', category: 'large', minOfDay: 1200 }] });
       var ef = ((farM && farM.excursions) || [])[0] || {};
       T.eq('a marker outside the ±window does not annotate', ef.annotated, false);
+
+      /* S1 · THE CLOCK IS A CIRCLE. The match subtracted two minutes of the day, so a meal at 23:30 and a
+         rise at 00:10 read as -1400 min apart. Two days, one step; the onset is the last cell at the base. */
+      var stepAt = function (onsetMin, minOfDay) {
+        var ts = [],
+          vs = [];
+        for (var j = 0; j < 576; j++) {
+          ts.push(t0 + j * 5 * 60000);
+          vs.push(j * 5 > onsetMin && j * 5 <= onsetMin + 60 ? 200 : 100);
+        }
+        var r = G.analyze({ tMs: ts, vMgdl: vs, unit: 'mg/dL', t0Ms: ts[0], source: 'synthetic' }, null, { mealMarkers: [{ label: 'Snack', category: 'light', minOfDay: minOfDay }] });
+        return ((r && r.excursions) || []).map(function (x) {
+          return [(x.startMs - t0) / 60000, x.meal];
+        });
+      };
+      T.eq('a 23:30 meal owns the rise at 00:10 of the next day', JSON.stringify(stepAt(1450, 1410)), '[[1450,"Snack"]]');
+      T.eq('a 00:05 meal owns the rise at 23:50 before it', JSON.stringify(stepAt(1430, 5)), '[[1430,"Snack"]]');
+      T.eq('the window holds across midnight: 80 min after the meal is no match', JSON.stringify(stepAt(1450, 1370)), '[[1450,null]]');
+      T.eq('…and 25 min before the meal is no match', JSON.stringify(stepAt(1430, 15)), '[[1430,null]]');
     });
 
     /* ════ GlucoDex excursions — the onset is the step, not the earliest qualifying trough ═══════
@@ -161791,6 +162042,57 @@
           }).length > 0,
         'the crash case read as clean — the crashers assertion above cannot fire'
       );
+    });
+
+    group('Withings blocks: a block that is exported again with more samples counts once', 'signal-adapters · withings · overlap', function (T) {
+      var W = env.WithingsBlocks,
+        SA = env.SignalAdapters;
+      if (!(W && typeof W.parseBlocks === 'function' && SA)) return T.ok('WithingsBlocks and SignalAdapters are in the realm', false, 'missing');
+      var row = function (stamp, dur, val) {
+        return stamp + ',"' + JSON.stringify(dur) + '","' + JSON.stringify(val) + '"';
+      };
+      var parse = function (rows) {
+        return W.parseBlocks(['start,duration,value'].concat(rows).join('\n') + '\n');
+      };
+      var said = function (b) {
+        return [b.overlapRows, b.overlapSamples, b.conflictRows, b.duplicates].join('|');
+      };
+      var S = '2026-03-28T23:00:00+01:00';
+      var short = row(S, [60, 60], [50, 51]),
+        long = row(S, [60, 60, 60], [50, 51, 52]),
+        other = row(S, [60, 60, 60], [50, 99, 52]);
+      [
+        [short, long],
+        [long, short]
+      ].forEach(function (rows, k) {
+        var b = parse(rows);
+        T.eq('order ' + k + ' · the longer copy stays alone', b.vals.join(), '50,51,52');
+        T.eq('order ' + k + ' · …and the shorter one is counted with its samples', said(b), '1|2|0|0');
+      });
+      T.eq('CONTROL · two exact copies stay a duplicate, not an overlap', said(parse([short, short])), '0|0|0|1');
+      var three = parse([short, long, row(S, [60, 60, 60, 60], [50, 51, 52, 53])]);
+      T.eq('three lengths of one block leave the longest', three.vals.join() + ' ' + said(three), '50,51,52,53 2|5|0|0');
+      var bad = parse([short, other]);
+      T.eq('copies that differ in a shared value both stay, and are counted', bad.vals.length + ' ' + said(bad), '5 0|0|1|0');
+      T.eq('…and copies that differ in a shared duration', said(parse([short, row(S, [60, 30, 60], [50, 51, 52])])), '0|0|1|0');
+      T.eq('an absent sample in a dropped copy is counted once', parse([row(S, [60, 60], [50, null]), row(S, [60, 60, 60], [50, null, 52])]).samplesAbsent, 1);
+      var third = parse([long, other, row(S, [60, 60, 60, 60], [50, 99, 52, 53])]);
+      T.eq('a third copy joins the one of two different copies that it agrees with', third.vals.join() + ' ' + said(third), '50,50,51,99,52,52,53 1|3|1|0');
+      var zones = parse([short, row('2026-03-28T23:00:00+02:00', [60, 60, 60], [50, 51, 52])]);
+      T.eq('CONTROL · one wall time in two zones is two blocks', zones.vals.length + ' ' + said(zones), '5 0|0|0|0');
+      T.eq('CONTROL · a file with no overlap has no sentence', W.overlapNote(parse([long])), null);
+      T.eq('the sentence names the copies and the shared samples', W.overlapNote(parse([short, long])), 'dropped 1 shorter copy of a block that the file also holds at full length (2 shared samples)');
+      T.ok(
+        'the sentence of a conflict says that the minutes count twice',
+        /1 block starts at the time of another block and holds different samples.*count twice/.test(W.overlapNote(bad)),
+        W.overlapNote(bad)
+      );
+      ['withings-bed-sleep', 'withings-bed-hr', 'withings-watch-sleep', 'withings-watch-spo2'].forEach(function (id) {
+        var ad = SA.byId(id);
+        var fr = ad.parse(['start,duration,value', row(S, [60, 60], [1, 1]), row(S, [60, 60, 60], [1, 1, 1]), row(S, [60], [2])].join('\n') + '\n', {});
+        T.eq(id + ' · the frame carries both counts', fr.rowsDropped.overlapped + '|' + fr.rowsDropped.conflicting, '1|1');
+        T.ok(id + ' · …and one warning says so', /shorter copy of a block.*count twice/.test(JSON.stringify(fr)), JSON.stringify(fr).slice(0, 300));
+      });
     });
 
     /* ════ WITHINGS HEALTH MATE ADAPTERS (WITHINGS-ADAPTERS, 2026-11-29) ════════════════════════
@@ -179060,7 +179362,8 @@
       var osrc = read('odi-bias-analysis.js');
       if (osrc) {
         var out = null;
-        var names = ['POINTS', 'REFUSED', 'COVERAGE_FLOOR', 'ols', 'mean', 'sd', 'median', 'looRMSE', 'powerFit', 'download'];
+        // `exportStats` downloads what `buildStats` returns (Grebe O4 O5), so the group reads `buildStats`
+        var names = ['POINTS', 'REFUSED', 'COVERAGE_FLOOR', 'ols', 'mean', 'sd', 'median', 'looRMSE', 'powerFit', 'ahiZeroCount', 'SYNTH_LOAD'];
         var nul = function () {
           return null;
         };
@@ -179073,9 +179376,21 @@
         ].map(function (p) {
           return { ahi: p[0], odi4: p[1], src: 'planted', sev: 'mild', cov: 1 };
         });
-        new Function(names.join(','), cut(osrc, 'function exportStats() {') + 'exportStats();')(pts, [], 0.5, S.ols, S.mean, S.sd, S.median, nul, nul, function (n, body) {
-          out = JSON.parse(body);
-        });
+        out = new Function(names.join(','), cut(osrc, 'function buildStats() {') + 'return buildStats();')(
+          pts,
+          [],
+          0.5,
+          S.ols,
+          S.mean,
+          S.sd,
+          S.median,
+          nul,
+          nul,
+          function () {
+            return 0;
+          },
+          null
+        );
         var ahi = pts.map(function (p) {
             return p.ahi;
           }),
@@ -179203,7 +179518,17 @@
             result: {
               meta: { profile: prof },
               pulse: vals.map(function (v, k) {
-                return { n: k, score: { rmssd: v } };
+                return { n: k + 1, score: { rmssd: v } };
+              })
+            }
+          };
+        }
+        function pulseAt(ns) {
+          return {
+            result: {
+              meta: { profile: prof },
+              pulse: ns.map(function (n, k) {
+                return { score: { n: n, rmssd: 30 + k } };
               })
             }
           };
@@ -179218,6 +179543,14 @@
         T.eq('the unscored night that removed the patient names it', measure(7, oxy([{ odi: 1 }, { empty: true }]), pulse([30, 31])).skip, 'spo2-night-unscored');
         T.eq('a scored night with no ODI is a different reason', measure(7, oxy([{ odi: 1 }, { odi: null }]), pulse([30, 31])).skip, 'odi-absent');
         T.eq('a night with no rMSSD names it', measure(7, oxy(good), pulse([30, null])).skip, 'rmssd-night-absent');
+        /* Grebe T6 · the nights pair by their numbers, not by their count */
+        T.eq('control · nights 2 and 1 in the reverse order pair by number', JSON.stringify(measure(7, oxy(good), pulseAt([2, 1])).rmssd), '[31,30]');
+        T.eq('two scores of night 2 and none of night 1 are refused by name', measure(7, oxy(good), pulseAt([2, 2])).skip, 'rmssd-night-repeated');
+        T.eq('three scores for two nights name the repeat, not an absence', measure(7, oxy(good), pulseAt([1, 2, 2])).skip, 'rmssd-night-repeated');
+        T.eq('a night number above the count is refused by name', measure(7, oxy(good), pulseAt([1, 3])).skip, 'rmssd-night-misnumbered');
+        T.eq('a night number of 0 is refused by name', measure(7, oxy(good), pulseAt([0, 1])).skip, 'rmssd-night-misnumbered');
+        T.eq('a score with no night number is refused by name', measure(7, oxy(good), pulseAt([1, undefined])).skip, 'rmssd-night-misnumbered');
+        T.eq('one score for two nights is still an absent night', measure(7, oxy(good), pulseAt([2])).skip, 'rmssd-night-absent');
         T.eq('the worker still marks that night as the page reads it', wsrc ? wsrc.split('score.nights.push({ empty: true });').length - 1 : 1, 1);
 
         var note = new Function('SKIPPED', cut(tsrc, '  function skipTotal(arm) {', '\n  }\n') + cut(tsrc, '  function skipNote() {', '\n  }\n') + 'return skipNote;');
@@ -179846,8 +180179,8 @@
           T.eq('327 · …and an absent duration is unmeasured too', span(null, 27600), null);
           T.eq('327 · control · a zero span cannot divide', span(460, 0), null);
         }
-        T.eq('327 · a short recording is refused by its own name', ob.split("reason: 'recording-shorter-than-reference'").length - 1, 1);
-        T.eq('327 · the SubjectA arm reads the reference span from the ground truth', ob.split('spanShareOf(durMin, gt.durSec)').length - 1, 1);
+        T.eq('327 · a short recording is refused by its own name', ob.split("refuse(bag, id, 'recording-shorter-than-reference', span)").length - 1, 1);
+        T.eq('327 · the SubjectA arm reads the reference span from the ground truth', ob.split('spanShareOf(durMin, it.gt.durSec)').length - 1, 1);
         T.eq('327 · the span refuses below the same floor as the row share', ob.split('if (span != null && span < COVERAGE_FLOOR) {').length - 1, 1);
       }
 
@@ -212485,7 +212818,7 @@
        IndexedDB and Worker stubbed (nothing boots a worker), appends a test hook INSIDE the page IIFE
        (the page keeps its closure; the hook only reads and writes it), and hands back that hook.
        Both lanes: it needs `env.sources` only, never `fs` or `vm`. Start: Shrike's work/an37/probe.mjs. */
-    function _poolPage(file, hook) {
+    function _poolPage(file, hook, opt, WorkerCtor) {
       var srcs = env.sources || {};
       var page = srcs[file];
       var stats = srcs['analysis-stats.js'];
@@ -212570,12 +212903,25 @@
       var live = {},
         nextIv = 1;
       var win = { AnalysisStats: box.AnalysisStats, __T: null };
+      // a page that needs more of the window names it in `opt.win`; `opt.idb` stands in for IndexedDB
+      if (opt && opt.win)
+        Object.keys(opt.win).forEach(function (k) {
+          win[k] = opt.win[k];
+        });
       win.window = win;
       win.self = win;
       var tail = page.lastIndexOf('})();');
       if (tail < 0) return null;
       var code = page.slice(0, tail) + '\n' + hook + '\n' + page.slice(tail);
-      new Function('setInterval', 'clearInterval', 'window', 'self', 'document', 'AnalysisStats', 'navigator', 'performance', 'localStorage', 'indexedDB', 'Worker', 'Blob', 'URL', code)(
+      new Function('setTimeout', 'setInterval', 'clearInterval', 'window', 'self', 'document', 'AnalysisStats', 'navigator', 'performance', 'localStorage', 'indexedDB', 'Worker', 'Blob', 'URL', code)(
+        /* With a made-up Worker the page starts its boot limit and its job limit. A real timer of
+           120 s would hold the Node lane open after the last group, so that realm gets a timer that
+           never fires. Each other group keeps the real one. */
+        WorkerCtor
+          ? function () {
+              return 0;
+            }
+          : setTimeout,
         function () {
           live[nextIv] = true;
           return nextIv++;
@@ -212604,14 +212950,16 @@
             delete store[k];
           }
         },
-        {
+        (opt && opt.idb) || {
           open: function () {
             throw new Error('pool-realm: no idb');
           }
         },
-        function () {
-          throw new Error('pool-realm: no worker');
-        },
+        // a group that tests the boot gives its own made-up Worker; each other group gets none
+        WorkerCtor ||
+          function () {
+            throw new Error('pool-realm: no worker');
+          },
         function () {},
         {
           createObjectURL: function () {
@@ -212633,6 +212981,8 @@
       return win.__T;
     }
     var _POOL_HOOK = {
+      // the odi-bias page: each new name goes through `typeof`, so the hook also runs on a page without the repair
+      ob: "try { window.__T = { points: function () { return POINTS; }, refused: function () { return REFUSED; }, loadSynthetic: loadSynthetic, bootstrap: function () { return window.__bootstrap; }, setBootstrap: function (v) { window.__bootstrap = v; }, minOf: typeof minOf === 'function' ? minOf : null, takeSubjectA: typeof takeSubjectA === 'function' ? takeSubjectA : null, takeNsrr: typeof nsrrOne === 'function' ? function (items) { var bag = newBag('nsrr'); items.forEach(function (it) { nsrrOne(bag, it); }); nsrrEnd(bag); } : null, statsOf: typeof buildStats === 'function' ? buildStats : null, csvOf: typeof buildCsv === 'function' ? buildCsv : null, bootBegin: typeof bootBegin === 'function' ? bootBegin : null, bootEnd: typeof bootEnd === 'function' ? bootEnd : null }; } catch (e) { window.__T = { err: String(e) }; }",
       hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.HRV_CONFOUND; }, maxOf: maxOf, drawVsAhi: drawVsAhi, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
       ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.CGM_HRV_COUPLING; }, spanOf: spanOf, resumable: resumable, drawScatter: drawScatter, drawDrivers: drawDrivers, driverLeft: driverLeft, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
       // each new name goes through `typeof`, so the hook also runs on a page without the repair
@@ -212736,6 +213086,217 @@
         return true;
       }
     }
+
+    /* Residue row 2026-12-24-five-small-limits-of-the-two-confound-pages. The two hooks below add to
+       `_POOL_HOOK.hf` and `.ch`; a name the page does not have is null, so each leg fails by itself. */
+    var _POOL_HOOK_LIMITS = {
+      hf:
+        'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, showRun: showRun, result: function () { return RESULT; },' +
+        " sevOf: sevOf, setRun: typeof setRun === 'function' ? setRun : null, buildCsv: typeof buildCsv === 'function' ? buildCsv : null }; }" +
+        ' catch (e) { window.__T = { err: String(e) }; }',
+      ch:
+        'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; },' +
+        " setRun: typeof setRun === 'function' ? setRun : null, driverRight: typeof driverRight === 'function' ? driverRight : null, driverLeft: driverLeft }; }" +
+        ' catch (e) { window.__T = { err: String(e) }; }'
+    };
+
+    group(
+      'hrv-confound-analysis page · a night with no AHI, the two AUCs, the patient column, the mark of a cancelled run (Grebe K4 K7 K8)',
+      'hrv-confound-analysis · pool-realm · absence · §∅',
+      function (T) {
+        var P = _poolPage('hrv-confound-analysis.js', _POOL_HOOK_LIMITS.hf);
+        if (!P) {
+          T.skip('hrv-confound-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+          return;
+        }
+        T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+        if (P.err) return;
+        function cohort(n) {
+          var pts = [];
+          for (var i = 0; i < n; i++) {
+            var age = 22 + ((i * 7) % 62);
+            var ahi = (i * 3) % 40;
+            pts.push({
+              id: i,
+              age: age,
+              ahi: ahi,
+              rmssd: 58 - age * 0.32 - ahi * 0.28 + ((i % 5) - 2) * 2.5,
+              sev: ahi < 5 ? 'none' : ahi < 15 ? 'mild' : ahi < 30 ? 'mod' : 'severe',
+              cpap: i % 3 === 0
+            });
+          }
+          return pts;
+        }
+        function run(pts) {
+          P.setPts(pts);
+          P.showRun();
+          return P.result();
+        }
+        var base = run(cohort(40));
+        T.ok(
+          'CONTROL · 40 nights with an age and an AHI give a model and two AUCs',
+          !!(base && base.model && base.aucRaw != null && base.aucAdj != null),
+          JSON.stringify(base && { raw: base.aucRaw, adj: base.aucAdj })
+        );
+        if (!base || !base.model) return;
+
+        /* Point 1 — a night with no ground-truth AHI. `null < 5` is true and `null - mean` is a number,
+         so the night stood in the healthy reference, the model and the ROC as an AHI of 0. */
+        T.eq('🔴 P1 · the severity of no AHI is null, not "none"', P.sevOf(null), null);
+        T.eq('🔴 P1 · ...and so is the severity of an absent field', P.sevOf(undefined), null);
+        T.eq('P1 · CONTROL · an AHI of 0 is a measured value with a severity', P.sevOf(0), 'none');
+        T.eq('P1 · CONTROL · the four bands keep their limits', [P.sevOf(4.9), P.sevOf(5), P.sevOf(15), P.sevOf(30)].join('|'), 'none|mild|mod|severe');
+        var noAhi = [];
+        for (var i = 0; i < 6; i++) noAhi.push({ id: 900 + i, age: 30 + i, ahi: null, rmssd: 6 + i, sev: null, cpap: false });
+        var withNull = run(cohort(40).concat(noAhi));
+        T.ok('P1 · the 46 nights give a result', !!withNull);
+        if (withNull) {
+          T.eq('🔴 P1 · six nights with no AHI leave the analysis: it counts the same 40 nights', withNull.n, 40);
+          T.eq('🔴 P1 · ...the result names how many it left out', withNull.ahiAbsentN, 6);
+          T.eq('🔴 P1 · ...the model is the model of the 40 nights, not one with six AHIs of 0', JSON.stringify(withNull.model && withNull.model.beta), JSON.stringify(base.model.beta));
+          T.eq('🔴 P1 · ...the healthy reference is the same line', JSON.stringify(withNull.ref), JSON.stringify(base.ref));
+          T.eq('🔴 P1 · ...and the raw AUC is the same', withNull.aucRaw, base.aucRaw);
+          T.ok('🔴 P1 · ...the count tile names the six nights', /6 night\(s\) without an AHI/.test(P.el('hN').textContent), P.el('hN').textContent);
+        }
+        T.eq('P1 · CONTROL · a cohort with an AHI on each night leaves none out', base.ahiAbsentN, 0);
+        var few = run(cohort(7).concat(noAhi));
+        T.eq('🔴 P1 · 7 nights with an AHI and 6 with none are a short run: no result', few, null);
+
+        /* Point 2 — the raw AUC took all nights and the adjusted AUC the nights with an age, and the
+         page put the two side by side. The comparison takes the same nights on both sides. */
+        var noAge = [];
+        for (var j = 0; j < 12; j++) noAge.push({ id: 700 + j, age: null, ahi: j % 2 ? 35 : 1, rmssd: j % 2 ? 70 + j : 5 + j, sev: j % 2 ? 'severe' : 'none', cpap: false });
+        var mixed = run(cohort(40).concat(noAge));
+        T.ok('P2 · the 52 nights give a result', !!mixed);
+        if (mixed) {
+          T.ok(
+            'P2 · anti-vacuity · the 12 nights with no age move the raw AUC of all nights',
+            mixed.aucRaw != null && Math.abs(mixed.aucRaw - base.aucRaw) > 0.05,
+            JSON.stringify({ all: mixed.aucRaw, aged: base.aucRaw })
+          );
+          T.eq('🔴 P2 · the result has the raw AUC of the nights with an age', mixed.aucRawAged, base.aucRaw);
+          T.eq('P2 · ...and the adjusted AUC of the same nights', mixed.aucAdj, base.aucAdj);
+          T.eq('🔴 P2 · the tile compares the two AUCs of the same nights', P.el('hAuc').textContent, base.aucRaw.toFixed(2) + ' → ' + base.aucAdj.toFixed(2));
+          T.ok('🔴 P2 · ...and the legend of the figure gives the count of those nights', /40 nights with an age/.test(P.el('rocLegend').textContent), P.el('rocLegend').textContent);
+        }
+        T.eq('🔴 P2 · CONTROL · with an age on each night the two raw AUCs are one number', base.aucRawAged, base.aucRaw);
+
+        /* Point 3 — the CSV had no patient column, so its rows could not be grouped by patient. */
+        T.ok('🔴 P3 · the page builds its CSV in one function', typeof P.buildCsv === 'function');
+        if (typeof P.buildCsv === 'function') {
+          P.setPts([
+            { id: 11, age: 40, ahi: 12.5, rmssd: 33, sev: 'mild', cpap: true },
+            { id: 12, age: null, ahi: null, rmssd: 21, sev: null, cpap: false }
+          ]);
+          var lines = P.buildCsv().split('\n');
+          T.eq('🔴 P3 · the header keeps its five columns and adds the patient LAST', lines[0], 'age,ahi,rmssd_measured,severity,cpap,patient');
+          T.eq('🔴 P3 · a row gives the patient id', lines[1], '40,12.5,33,mild,1,11');
+          T.eq('P3 · an absent age, AHI and severity are empty cells, never a 0', lines[2], ',,21,,0,12');
+        }
+
+        /* Point 4 — the result of a cancelled run had no mark. */
+        T.ok('🔴 P4 · the page keeps how the last run ended', typeof P.setRun === 'function');
+        if (typeof P.setRun === 'function') {
+          P.setRun(null);
+          var none = run(cohort(40));
+          T.eq('P4 · before a run ends the three fields are null, never false or 0', JSON.stringify([none.cancelled, none.total, none.finished]), '[null,null,null]');
+          P.setRun({ cancelled: true, total: 250, finished: 97 });
+          var part = run(cohort(40));
+          T.eq('🔴 P4 · the result of a cancelled run carries the mark and the two counts', JSON.stringify([part.cancelled, part.total, part.finished]), '[true,250,97]');
+          P.setRun({ cancelled: false, total: 250, finished: 250 });
+          var full = run(cohort(40));
+          T.eq('P4 · CONTROL · a complete run says so', JSON.stringify([full.cancelled, full.total, full.finished]), '[false,250,250]');
+        }
+      }
+    );
+
+    group('cgm-hrv-coupling-analysis page · a patient with no AHI, the mark of a cancelled run (Grebe C4 C7)', 'cgm-hrv-coupling-analysis · pool-realm · absence · §∅', function (T) {
+      var P = _poolPage('cgm-hrv-coupling-analysis.js', _POOL_HOOK_LIMITS.ch);
+      if (!P) {
+        T.skip('cgm-hrv-coupling-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      function patient(seed, withAhi) {
+        var nights = [];
+        for (var k = 0; k < 5; k++) {
+          var ahi = 4 + seed * 6 + ((k * 5 + seed) % 7);
+          var r = {
+            seed: seed,
+            age: 40 + seed,
+            glyc: 'normal',
+            arc: 'fast',
+            night: k,
+            gluc: 'flat',
+            cpap: false,
+            rmssd: 52 - ahi * 0.5 + ((k * 3 + seed) % 4),
+            gMean: 95 + ahi * 0.6 + ((k + seed * 2) % 5),
+            gCV: 12 + k,
+            nHypo: 0,
+            nHypoWin: 0,
+            dawn: null
+          };
+          if (withAhi) r.ahi = ahi;
+          nights.push(r);
+        }
+        return { seed: seed, glyc: 'normal', age: 40 + seed, nights: nights };
+      }
+      function analyse(subj) {
+        var rows = [];
+        subj.forEach(function (s) {
+          rows = rows.concat(s.nights);
+        });
+        P.el('gvar').value = 'gMean';
+        P.setState(rows, subj, 3);
+        P.analyze();
+        return P.result();
+      }
+      var four = [patient(0, true), patient(1, true), patient(2, true), patient(3, true)];
+      var base = analyse(four);
+      T.ok(
+        'CONTROL · four patients with an AHI on each night give the three AHI legs',
+        !!(base && base.coupling.glucose_vs_AHI && base.coupling.glucose_vs_AHI.r != null && base.coupling.rmssd_vs_AHI.r != null && base.coupling.within_partial_AHI != null),
+        JSON.stringify(base && base.coupling)
+      );
+      if (!base) return;
+
+      /* Point 5 — one patient with no ground truth. An absent AHI made the two pooled AHI legs refuse
+         for all patients, and the page gave no reason. */
+      var mixed = analyse(four.concat([patient(4, false)]));
+      T.eq('P5 · the glucose leg does not read the AHI: it keeps the 25 nights', mixed.coupling.pooled && mixed.coupling.pooled.n, 25);
+      T.eq('🔴 P5 · the glucose and AHI leg is the leg of the four patients with an AHI', JSON.stringify(mixed.coupling.glucose_vs_AHI), JSON.stringify(base.coupling.glucose_vs_AHI));
+      T.eq('🔴 P5 · ...and so is the rMSSD and AHI leg', JSON.stringify(mixed.coupling.rmssd_vs_AHI), JSON.stringify(base.coupling.rmssd_vs_AHI));
+      T.eq('🔴 P5 · ...and the within-patient partial r', mixed.coupling.within_partial_AHI, base.coupling.within_partial_AHI);
+      T.eq('🔴 P5 · the result counts the nights with no AHI', mixed.coupling.ahiNightsExcluded, 5);
+      T.eq('🔴 P5 · ...and gives the reason', mixed.coupling.ahiExcludedReason, 'the night has no ground-truth AHI');
+      T.ok('🔴 P5 · the page names the nights it left out', /5 night\(s\) with no AHI left out/.test(P.el('headline').innerHTML), P.el('headline').innerHTML.slice(-260));
+      T.eq('🔴 P5 · CONTROL · an AHI on each night leaves none out', base.coupling.ahiNightsExcluded, 0);
+      T.ok('🔴 P5 · the right driver panel has its own list', typeof P.driverRight === 'function');
+      if (typeof P.driverRight === 'function') {
+        T.eq('🔴 P5 · ...of the 20 nights with an AHI: a night with none has no place on the AHI axis', P.driverRight().length, 20);
+        T.eq('🔴 P5 · ...and the left panel has the same 20', P.driverLeft('gMean').length, 20);
+      }
+      /* a patient with one night with an AHI has no within-patient AHI contrast */
+      var one = patient(4, false);
+      one.nights[0].ahi = 20;
+      var oneNight = analyse(four.concat([one]));
+      T.eq('P5 · one night with an AHI gives the patient no place in the partial r', oneNight.coupling.within_partial_AHI, base.coupling.within_partial_AHI);
+      T.eq('P5 · ...and the count is of the four nights with none', oneNight.coupling.ahiNightsExcluded, 4);
+
+      /* Point 4 — the result of a cancelled run had no mark. */
+      T.ok('🔴 P4 · the page keeps how the last run ended', typeof P.setRun === 'function');
+      if (typeof P.setRun === 'function') {
+        P.setRun(null);
+        var none = analyse(four);
+        T.eq('P4 · before a run ends the three fields are null, never false or 0', JSON.stringify([none.cancelled, none.total, none.finished]), '[null,null,null]');
+        P.setRun({ cancelled: true, total: 40, finished: 13 });
+        var part = analyse(four);
+        T.eq('🔴 P4 · the result of a cancelled run carries the mark and the two counts', JSON.stringify([part.cancelled, part.total, part.finished]), '[true,40,13]');
+        P.setRun({ cancelled: false, total: 40, finished: 40 });
+        T.eq('P4 · CONTROL · a complete run says so', analyse(four).cancelled, false);
+      }
+    });
 
     group('hrv-confound-analysis page · CPAP is a term of the model and never part of the reference (audit 17)', 'hrv-confound-analysis · pool-realm · confounder', function (T) {
       var P = _poolPage('hrv-confound-analysis.js', _POOL_HOOK.hf);
@@ -213303,9 +213864,325 @@
         P.dropPools();
         T.eq('🔴 N10 · after a failed boot the two pools are empty, so `run` boots them again', [pools[0].length, pools[1].length], [0, 0]);
         T.eq('N10 · ...and each worker got its stop (an error in one stop does not keep the others)', ended, 3);
-        var arm = src.indexOf("setStatus('worker boot failed'");
+        var arm = src.indexOf("setStatus('worker boot failed");
         T.ok('N10 · the boot stop of `run` calls it', arm > 0 && src.lastIndexOf('dropPools();', arm) > src.lastIndexOf('if (!oxyRdy.length || !iccRdy.length)', arm), String(arm));
       }
+    });
+
+    /* ── THE ODI-BIAS PAGE · THE LOADERS, THE DROPS, THE EXPORT (Grebe O1 to O7, board #23221, Tern #23229) ──
+       The page has three loaders and no group ran one. This group runs the shipped loaders in the page
+       realm. The database is a made-up one that fires its handlers at `flush()`. All values are made up.
+       NOT pinned here: `runBootstrap` calls `bootEnd` in a `finally`. It is an `async` function and a
+       group is synchronous, so the group measures `bootBegin` and `bootEnd` and reads the text for the
+       `finally`. A browser probe measured the real database (board #23221). */
+    function _odiFakeIdb(records) {
+      // records: null = no database; an array = a database with a `results` store that holds them
+      var S = { exists: records != null, hasStore: records != null, created: false, aborted: false, pending: [] };
+      function dbOf() {
+        return {
+          objectStoreNames: {
+            contains: function () {
+              return S.hasStore;
+            }
+          },
+          close: function () {},
+          transaction: function () {
+            return {
+              objectStore: function () {
+                return {
+                  openCursor: function () {
+                    var c = {};
+                    Object.defineProperty(c, 'onsuccess', {
+                      set: function (fn) {
+                        var i = 0,
+                          go = true;
+                        function next() {
+                          go = true;
+                        }
+                        while (go) {
+                          go = false;
+                          if (i < records.length) fn({ target: { result: { value: records[i++], continue: next } } });
+                          else fn({ target: { result: null } });
+                        }
+                      }
+                    });
+                    return c;
+                  }
+                };
+              }
+            };
+          }
+        };
+      }
+      return {
+        state: S,
+        open: function () {
+          var rq = {};
+          S.pending.push(rq);
+          return rq;
+        },
+        flush: function () {
+          var q = S.pending;
+          S.pending = [];
+          q.forEach(function (rq) {
+            if (!S.exists) {
+              var aborted = false;
+              rq.result = dbOf();
+              rq.transaction = {
+                abort: function () {
+                  aborted = true;
+                }
+              };
+              if (typeof rq.onupgradeneeded === 'function') rq.onupgradeneeded({ target: rq });
+              if (aborted) {
+                S.aborted = true;
+                rq.result = undefined;
+                rq.error = { name: 'AbortError' };
+                if (typeof rq.onerror === 'function') rq.onerror({ target: rq, preventDefault: function () {} });
+                return;
+              }
+              S.exists = true; // the browser makes the database, with no store
+              S.created = true;
+            }
+            rq.result = dbOf();
+            if (typeof rq.onsuccess === 'function') rq.onsuccess({ target: rq });
+          });
+        }
+      };
+    }
+    function _odiPage(idb) {
+      var N = env.NSRR;
+      return _poolPage('odi-bias-analysis.js', _POOL_HOOK.ob, {
+        idb: idb,
+        win: {
+          OxyDex: {
+            _bare: {
+              // the made-up night travels as JSON in the place of the CSV text
+              parseCSV: function (csv) {
+                return JSON.parse(csv);
+              },
+              processNight: function (rows) {
+                return rows;
+              }
+            }
+          },
+          NSRR: {
+            severityOf: N && N.severityOf,
+            analyzeRecord: function (o) {
+              return o.made;
+            }
+          }
+        }
+      });
+    }
+
+    group('odi-bias-analysis page · the loaders, the drops, the minimum, the export (Grebe O1 O2 O3 O4 O5 O6 O7)', 'odi-bias-analysis · pool-realm · absence · §∅', function (T) {
+      if (!(env.sources || {})['odi-bias-analysis.js'] || !env.NSRR) {
+        T.skip('odi-bias-analysis.js and the NSRR adapter are readable in this lane', 'not in env.sources, or env.NSRR is absent');
+        return;
+      }
+      function calib(n, zeros) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push({ odi: 5 + (i % 40), truthAHI: i < (zeros || 0) ? 0 : 6 + (i % 50) * 1.1, sev: 'mod' });
+        return a;
+      }
+      function pageWith(records) {
+        var idb = _odiFakeIdb(records);
+        var P = _odiPage(idb);
+        return { P: P, idb: idb };
+      }
+      function loadSynth(R) {
+        R.P.loadSynthetic();
+        R.idb.flush();
+      }
+      function nightJson(odi, n, nSpo2) {
+        return JSON.stringify({ odi4: { rate: odi }, stats: { minSpo2: 88, durationMin: 480, n: n, nSpo2: nSpo2 } });
+      }
+      function subjA() {
+        return [
+          { cfg: { n: 1, oxy: 'a.csv' }, gt: { ahiTarget: 12, durSec: 28800 }, csv: nightJson(9, 1000, 1000) },
+          { cfg: { n: 2, oxy: 'b.csv' }, gt: { ahiTarget: 30, durSec: 28800 }, csv: nightJson(21, 1000, 990) },
+          { cfg: { n: 3, oxy: 'c.csv' }, err: 'c.csv → 404' }
+        ];
+      }
+      function nsrr() {
+        return [
+          { id: 'rec-1', opts: { made: { odi4: 8, scoredAHI: 11, minSpo2: 90, durMin: 400, ahiSource: 'xml', spo2CoveragePct: 99 } } },
+          { id: 'rec,2 "b"', opts: { made: { odi4: 18, scoredAHI: 25, minSpo2: 85, durMin: 410, ahiSource: 'xml', spo2CoveragePct: 98 } } },
+          { id: 'rec-3', opts: { made: { err: 'no SpO2 signal' } } },
+          { id: 'rec-4', opts: { made: { odi4: 7, scoredAHI: null, spo2CoveragePct: 99 } } },
+          { id: 'rec-5', err: 'file read failed' }
+        ];
+      }
+      function reasons(P) {
+        var by = {};
+        P.refused().forEach(function (r) {
+          by[r.src + ':' + r.reason] = (by[r.src + ':' + r.reason] || 0) + 1;
+        });
+        return by;
+      }
+
+      // the page writes one console line for each drop; the group reads the counted rows in their place
+      var warn = console.warn;
+      console.warn = function () {};
+      try {
+        legs();
+      } finally {
+        console.warn = warn;
+      }
+      function legs() {
+        var R0 = pageWith(null);
+        T.ok('the page executes in the realm and hands its hook back', !!R0.P && !R0.P.err, (R0.P && R0.P.err) || 'no page');
+        if (!R0.P || R0.P.err) return;
+
+        // ── O2 · the page makes no database ──
+        loadSynth(R0);
+        T.eq('🔴 O2 · with no cohort database, the load makes none', R0.idb.state.created, false);
+        T.eq('O2 · ...and the status names the absence', R0.P.el('status').textContent, 'no cohort DB found');
+        var R1 = pageWith([{ seed: 1, pid: 'p1', oxy: { calib: calib(4) } }]);
+        loadSynth(R1);
+        T.eq('O2 · CONTROL · with a database the load reads its pairs', R1.P.points().length, 4);
+        T.eq('O2 · CONTROL · ...and it stops no upgrade, because no upgrade starts', R1.idb.state.aborted, false);
+
+        // ── O3 · a load replaces the pairs of its own source ──
+        loadSynth(R1);
+        T.eq('🔴 O3 · a second synthetic load gives the same n', R1.P.points().length, 4);
+        var hasTake = typeof R1.P.takeSubjectA === 'function' && typeof R1.P.takeNsrr === 'function';
+        T.ok('O3 · the SubjectA and NSRR loaders have a step that a group can call', hasTake);
+        if (hasTake) {
+          R1.P.takeSubjectA(subjA());
+          T.eq('O3 · CONTROL · SubjectA adds its 2 nights and keeps the 4 synthetic pairs', R1.P.points().length, 6);
+          R1.P.takeSubjectA(subjA());
+          T.eq('🔴 O3 · a second SubjectA load gives the same n', R1.P.points().length, 6);
+          R1.P.takeNsrr(nsrr());
+          T.eq('O3 · CONTROL · NSRR adds its 2 records', R1.P.points().length, 8);
+          R1.P.takeNsrr(nsrr());
+          T.eq('🔴 O3 · a second NSRR load gives the same n', R1.P.points().length, 8);
+          loadSynth(R1);
+          T.eq('O3 · a third synthetic load keeps the pairs of the other two sources', R1.P.points().length, 8);
+
+          // ── O4 · each drop has a reason and a count ──
+          var by = reasons(R1.P);
+          T.eq('🔴 O4 · a SubjectA night that did not load is a counted drop', by['subjectA:read-failed'], 1);
+          T.eq('🔴 O4 · an NSRR record that the adapter refused is a counted drop', by['nsrr:analysis-failed'], 1);
+          T.eq('🔴 O4 · an NSRR record with no reference AHI is a counted drop', by['nsrr:no-reference-ahi'], 1);
+          T.eq('🔴 O4 · an NSRR file that did not read is a counted drop', by['nsrr:read-failed'], 1);
+          T.eq('O4 · a second load does not count a drop two times', R1.P.refused().length, 4);
+        }
+        var R2 = pageWith([{ seed: 2, pid: 'p2', oxy: { calib: [{ odi: null, truthAHI: 9 }, { odi: 6, truthAHI: null }, null, { odi: 6, truthAHI: 9 }] } }]);
+        loadSynth(R2);
+        var by2 = reasons(R2.P);
+        T.eq('O4 · CONTROL · the complete synthetic pair is kept', R2.P.points().length, 1);
+        T.eq('🔴 O4 · a synthetic pair with no ODI is a counted drop (an empty entry is one too)', by2['synthetic:no-odi'], 2);
+        T.eq('🔴 O4 · a synthetic pair with no truth AHI is a counted drop', by2['synthetic:no-reference-ahi'], 1);
+        var hasStats = typeof R2.P.statsOf === 'function';
+        T.ok('O4 O5 · the export object comes from a function that a group can call', hasStats);
+        if (hasStats) {
+          var s2 = R2.P.statsOf();
+          T.eq('O4 · the export counts the three drops', s2.refused.n, 3);
+          T.eq('O4 · ...by reason', JSON.stringify(s2.refused.byReason), JSON.stringify({ 'no-odi': 2, 'no-reference-ahi': 1 }));
+          T.eq('O4 · the export says that the cap did not stop this load', JSON.stringify(s2.syntheticCap), JSON.stringify({ limit: 200000, reached: false }));
+          T.eq('O4 · a page with no synthetic load gives no cap verdict', R0.P.statsOf().syntheticCap, null);
+        }
+
+        // ── O5 · the pairs that a per-source fit drops ──
+        var R3 = pageWith([{ seed: 3, pid: 'p3', oxy: { calib: calib(12, 3) } }]);
+        loadSynth(R3);
+        if (hasStats) {
+          var s3 = R3.P.statsOf();
+          T.eq('O5 · CONTROL · the source holds 12 pairs', s3.sources.synthetic, 12);
+          T.eq('O5 · CONTROL · the per-source fit reads the 9 with an AHI above 0', s3.perSource.synthetic.n, 9);
+          T.eq('🔴 O5 · ...and the row counts the 3 that it drops', s3.perSource.synthetic.ahiZeroDropped, 3);
+          T.eq('🔴 O5 · the severity row counts them too', s3.bySeverity.none.ahiZeroDropped, 3);
+          T.eq('O5 · a severity with no such pair counts 0, because the page looked', s3.bySeverity.severe.ahiZeroDropped, 0);
+        }
+
+        // ── O7 · the CSV keeps its columns ──
+        var hasCsv = typeof R1.P.csvOf === 'function';
+        T.ok('O7 · the CSV text comes from a function that a group can call', hasCsv);
+        if (hasCsv && hasTake) {
+          var lines = R1.P.csvOf().split('\n');
+          var bad = lines.filter(function (ln) {
+            return ln.indexOf('rec,2') >= 0;
+          });
+          T.eq('O7 · CONTROL · the record with a comma and a quote in its name is in the file', bad.length, 1);
+          T.ok('🔴 O7 · ...and its name is one quoted field', bad.length === 1 && bad[0].indexOf('nsrr,"rec,2 ""b""",18,25,') === 0, bad[0] || '');
+          T.ok(
+            'O7 · a plain name stays without quotes',
+            lines.some(function (ln) {
+              return ln.indexOf('nsrr,rec-1,8,11,') === 0;
+            })
+          );
+        }
+
+        // ── O1 · the minimum of a large load ──
+        T.ok('🔴 O1 · the page has a minimum that loops', typeof R0.P.minOf === 'function');
+        if (typeof R0.P.minOf === 'function') {
+          T.eq('O1 · the minimum of made-up values', R0.P.minOf([3, -2.5, 7]), -2.5);
+          T.eq('O1 · no value gives no minimum', R0.P.minOf([]), null);
+        }
+        if (!_poolArgLimit()) T.skip('O1 · this engine refuses 300,000 arguments', 'the engine accepts them, so the old line would not throw here');
+        else {
+          var big = pageWith([{ seed: 4, pid: 'p4', oxy: { calib: calib(200001) } }]);
+          big.P.el('dlCsv').disabled = true; // the shipped page starts with the downloads shut
+          var threw = null;
+          try {
+            loadSynth(big);
+          } catch (e) {
+            threw = String(e);
+          }
+          T.eq('🔴 O1 · a load at the cap draws with no error', threw, null);
+          T.eq('O1 · ...it keeps 200,000 pairs', big.P.points().length, 200000);
+          T.ok('O1 · ...the status says that the cap stopped it', /capped/.test(big.P.el('status').textContent), big.P.el('status').textContent);
+          T.eq('O1 · ...and the downloads are open', big.P.el('dlCsv').disabled, false);
+          if (hasStats) T.eq('🔴 O4 · the export says that the cap stopped the load', JSON.stringify(big.P.statsOf().syntheticCap), JSON.stringify({ limit: 200000, reached: true }));
+        }
+
+        // ── O6 · the end of a bootstrap ──
+        var hasBoot = typeof R0.P.bootBegin === 'function' && typeof R0.P.bootEnd === 'function';
+        T.ok('🔴 O6 · the bootstrap has one start and one end', hasBoot);
+        if (hasBoot) {
+          R0.P.setBootstrap({ knee: { N: 20 } });
+          R0.P.bootBegin();
+          T.eq('O6 · the start shuts the button', R0.P.el('runPow').disabled, true);
+          T.eq('O6 · ...and removes the result of the earlier run', R0.P.bootstrap(), null);
+          R0.P.bootEnd();
+          T.eq('O6 · the end frees the button', R0.P.el('runPow').disabled, false);
+        }
+        var src = env.sources['odi-bias-analysis.js'];
+        var a = src.indexOf('async function runBootstrap()'),
+          b = src.indexOf('// ── wire up ──');
+        T.ok('🔴 O6 · `runBootstrap` calls the end in a `finally`', a >= 0 && b > a && /finally \{\s*bootEnd\(\);/.test(src.slice(a, b)));
+      }
+    });
+
+    group('cohort-runner page · a database with no result store has a name and a repair (Grebe O2, Tern #23229 text 2)', 'cohort-runner · odi-bias-analysis · absence', function (T) {
+      var SRC = (env.sources || {})['cohort-runner.html'];
+      if (!SRC) {
+        T.skip('cohort-runner.html is readable in this lane', 'not in env.sources');
+        return;
+      }
+      var a = SRC.indexOf('function cohortDbState('),
+        b = SRC.indexOf('} // end cohortDbState');
+      T.ok('🔴 the page has a verdict for the database it opened', a >= 0 && b > a);
+      if (!(a >= 0 && b > a)) return;
+      var state = new Function('STORE', SRC.slice(a, b + 1) + '; return cohortDbState;')('results');
+      function db(has) {
+        return {
+          objectStoreNames: {
+            contains: function (n) {
+              return has && n === 'results';
+            }
+          }
+        };
+      }
+      T.eq('a database with the store is ok', state(db(true)), 'ok');
+      T.eq('🔴 a database with no store has a named state', state(db(false)), 'no-store');
+      T.ok('the open refuses that state', /cohortDbState\(db\)\s*!==\s*'ok'\)\s*\{\s*db\.close\(\);\s*rej\(new Error\(DB_NO_STORE\)\)/.test(SRC));
+      var m = /const DB_NO_STORE\s*=\s*'([^']+)'/.exec(SRC);
+      T.ok('the message names the database and the repair', !!m && /ganglior_cohort_pilot/.test(m[1]) && /[Dd]elete/.test(m[1]) && /load this page again/.test(m[1]), m ? m[1] : 'no message');
+      T.ok('the first paint shows the message', /catch\(e\)\{\s*dbFault\(e\);\s*\}/.test(SRC));
+      T.ok('a run does not start on that database', /async function startRun\(\)\{\s*if\(running\) return;\s*if\(DB_FAULT\)\{/.test(SRC));
     });
 
     group('cgm-hrv-coupling-analysis page · the resume test, a null CV, the end of a run (Grebe C1 C2 C3 C5)', 'cgm-hrv-coupling-analysis · pool-realm · absence · §∅', function (T) {
@@ -213601,7 +214478,8 @@
         if (fn('bootFailed')) {
           good();
           P.bootFailed();
-          T.eq('🔴 T2 · a failed boot says so', P.el('status').textContent, 'worker boot failed');
+          // the cause after the dash is unit H (Tern #23507): no worker started in this realm, so each pool says that
+          T.eq('🔴 T2 · a failed boot says so, and names the cause of each pool', P.el('status').textContent, 'worker boot failed — OxyDex: no worker started · PulseDex: no worker started');
           T.eq('🔴 T2 · ...and leaves no result of the run before it', [P.result(), P.published(), P.el('headline').innerHTML, downloads()].join('#'), [null, null, '', 'true|true|true'].join('#'));
         }
 
@@ -213783,6 +214661,167 @@
 
       var src = (env.sources || {})['cgm-hrv-coupling-analysis.js'] || '';
       T.ok('the end of a run still analyses its own rows', /if \(ROWS\.length\) analyze\(\);/.test(src));
+    });
+
+    /* Tern #23507 part 3, the four cohort pages. A worker whose script throws posts no `ready`, and the
+       page said "worker boot failed" with no cause after the full limit. The Worker here is made up:
+       it keeps each message and the group calls its handlers. A name the page does not have is null in
+       the hook, so each leg fails by itself on the old page. */
+    var _POOL_HOOK_BOOT =
+      'try { var __f = function (n) { try { return eval(n); } catch (e) { return null; } };' +
+      " window.__T = { workerErr: __f('workerErr'), bootCause: __f('bootCause'), bootCauses: __f('bootCauses'), bootPool: __f('bootPool'), bootKind: __f('bootKind')," +
+      " runLocked: __f('runLocked'), run: __f('run'), bootFailed: __f('bootFailed'), runSeed: __f('runSeed'), pend: __f('pend')," +
+      " pools: function () { return { pool: __f('pool'), oxyPool: __f('oxyPool'), iccPool: __f('iccPool'), pulsePool: __f('pulsePool') }; } }; }" +
+      ' catch (e) { window.__T = { err: String(e) }; }';
+    [
+      { file: 'hrv-confound-analysis.js', pools: [['', 'pool', 'pulse']], stop: 'runLocked' },
+      { file: 'cgm-hrv-coupling-analysis.js', pools: [['', 'pool', 'cgmcouple']], stop: 'runLocked' },
+      {
+        file: 'nights-icc-analysis.js',
+        pools: [
+          ['OxyDex', 'oxyPool', 'oxy'],
+          ['PulseDex+GlucoDex', 'iccPool', 'iccpg']
+        ],
+        stop: 'run'
+      },
+      {
+        file: 'treatment-response-analysis.js',
+        pools: [
+          ['OxyDex', 'oxyPool', 'oxy'],
+          ['PulseDex', 'pulsePool', 'pulse']
+        ],
+        stop: 'bootFailed'
+      }
+    ].forEach(function (C) {
+      group(C.file.replace(/\.js$/, '') + ' page · a worker that fails names its cause (Grebe H, Tern #23507)', C.file.replace(/\.js$/, '') + ' · pool-realm · absence · §∅', function (T) {
+        var made = [];
+        function FakeWorker(src) {
+          this.src = src;
+          this.sent = [];
+          made.push(this);
+        }
+        FakeWorker.prototype.postMessage = function (m) {
+          this.sent.push(m);
+        };
+        FakeWorker.prototype.terminate = function () {};
+        var P = _poolPage(C.file, _POOL_HOOK_BOOT, null, FakeWorker);
+        if (!P) {
+          T.skip(C.file + ' is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+          return;
+        }
+        T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+        if (P.err) return;
+        var two = C.pools.length === 2;
+        T.ok(
+          '🔴 the page has workerErr and bootCause' + (two ? ' and bootCauses' : ''),
+          typeof P.workerErr === 'function' && typeof P.bootCause === 'function' && (!two || typeof P.bootCauses === 'function')
+        );
+        if (typeof P.workerErr !== 'function' || typeof P.bootCause !== 'function' || (two && typeof P.bootCauses !== 'function')) return;
+        var recs = C.pools.map(function (p) {
+          return P.pools()[p[1]];
+        });
+        function boot(n) {
+          made.length = 0;
+          if (two)
+            C.pools.forEach(function (p, i) {
+              P.bootKind(recs[i], p[2], n);
+            });
+          else P.bootPool(n);
+          recs = C.pools.map(function (p) {
+            return P.pools()[p[1]];
+          });
+        }
+        function status() {
+          return P.el('status').textContent;
+        }
+        function stop() {
+          P[C.stop]();
+          return status();
+        }
+        var pre = two ? C.pools[0][0] + ': ' : '';
+
+        T.eq('no worker started · the reason of an empty pool', P.bootCause([]), 'no worker started');
+        boot(2);
+        T.eq(
+          'CONTROL · the made-up Worker got ' + 2 * C.pools.length + ' workers, each with an init of its kind',
+          made
+            .map(function (w) {
+              return w.sent.length === 1 && w.sent[0].type === 'init' ? w.sent[0].kind : '?';
+            })
+            .join(','),
+          C.pools
+            .map(function (p) {
+              return p[2] + ',' + p[2];
+            })
+            .join(',')
+        );
+        T.ok(
+          '🔴 each worker has an onerror',
+          made.every(function (w) {
+            return typeof w.onerror === 'function';
+          })
+        );
+        T.eq('no answer yet · the reason is the limit, with its number', P.bootCause(recs[0]), 'no worker answered in 15 s');
+
+        /* the first worker throws while its script loads */
+        made[0].onerror({ message: 'ReferenceError: escapeHTML is not defined', filename: 'cohort-worker.js', lineno: 41 });
+        var r0 = recs[0][0];
+        T.eq('🔴 the error is the reason on the record of that worker, with file and line', r0.err, 'worker error: ReferenceError: escapeHTML is not defined (cohort-worker.js:41)');
+        T.ok('🔴 the error ends the boot of that worker at once (the wait was the full limit)', r0._res === null && r0.ready === false, JSON.stringify({ res: r0._res === null, ready: r0.ready }));
+        T.ok('CONTROL · the second worker still waits', typeof recs[0][1]._res === 'function' && recs[0][1].err === null);
+        made[1].onerror({});
+        T.eq('an error event with no message says so (a script that did not load gives none)', recs[0][1].err, 'worker error: no message');
+        T.eq('an error with a file and no line gives the file only', P.workerErr({ message: 'x', filename: 'a.js' }), 'worker error: x (a.js)');
+        T.eq('the pool reason is the FIRST error of the pool', P.bootCause(recs[0]), 'worker error: ReferenceError: escapeHTML is not defined (cohort-worker.js:41)');
+        var want =
+          'worker boot failed — ' + pre + 'worker error: ReferenceError: escapeHTML is not defined (cohort-worker.js:41)' + (two ? ' · ' + C.pools[1][0] + ': no worker answered in 15 s' : '');
+        T.eq('🔴 the status of the stopped run names the cause' + (two ? ' of each pool, with its realm' : ''), stop(), want);
+
+        /* the worker answers `ready` with an error of its own boot */
+        boot(1);
+        made[0].onmessage({ data: { type: 'ready', kind: C.pools[0][2], err: 'importScripts failed: pulsedex-dsp.js' } });
+        T.eq('🔴 a `ready` that carries an error is the reason too', P.bootCause(recs[0]), 'importScripts failed: pulsedex-dsp.js');
+        T.ok('...and that worker is not ready', recs[0][0].ready === false && recs[0][0]._res === null);
+
+        /* anti-vacuity: a good boot has no reason, and a late error takes the worker out */
+        boot(1);
+        made[0].onmessage({ data: { type: 'ready', kind: C.pools[0][2] } });
+        T.ok('CONTROL · a clean `ready` makes the worker ready and leaves no reason', recs[0][0].ready === true && recs[0][0].err === null);
+        if (two) T.eq('CONTROL · the status names only the pool with no ready worker', P.bootCauses(), C.pools[1][0] + ': no worker answered in 15 s');
+        /* after the boot (Tern #23948): the error ends the open job of that worker, and the worker stays */
+        made[0].onerror({ message: 'no job is open' });
+        T.ok('CONTROL · an error after the boot with no open job changes nothing', recs[0][0].ready === true && recs[0][0].err === null && P.pend.size === 0);
+        P.runSeed(recs[0][0], 7);
+        var job = made[0].sent[made[0].sent.length - 1];
+        T.ok('CONTROL · the job went to the worker and waits', job.type === 'job' && job.seed === 7 && P.pend.has(job.reqId), JSON.stringify(job));
+        var got = null;
+        P.pend.set(job.reqId, function (m) {
+          got = m;
+        });
+        made[0].onerror({ message: 'out of memory', filename: 'pulsedex-dsp.js', lineno: 9 });
+        T.eq(
+          '🔴 an error after the boot ends the open job at once, with the error as its reason (it was `timeout` after 120 s)',
+          JSON.stringify(got),
+          JSON.stringify({ error: 'worker error: out of memory (pulsedex-dsp.js:9)' })
+        );
+        T.ok('...and the job waits no more', !P.pend.has(job.reqId) && P.pend.size === 0);
+        T.ok(
+          '🔴 the worker stays ready, with no boot reason: an uncaught error does not end a worker',
+          recs[0][0].ready === true && recs[0][0].err === null,
+          JSON.stringify({ ready: recs[0][0].ready, err: recs[0][0].err })
+        );
+        got = null;
+        made[0].onerror({ message: 'a second error' });
+        T.eq('a second error with no open job ends nothing', got, null);
+        P.runSeed(recs[0][0], 8);
+        var job2 = made[0].sent[made[0].sent.length - 1];
+        var got2 = null;
+        P.pend.set(job2.reqId, function (m) {
+          got2 = m;
+        });
+        made[0].onmessage({ data: { type: 'done', reqId: job2.reqId, result: { ok: 1 } } });
+        T.ok('CONTROL · the same worker does its next job', got2 && got2.result && got2.result.ok === 1 && P.pend.size === 0);
+      });
     });
 
     group('resp-acc-analysis app · mutation-kill · 7 real survivors of the least-exercised file of the sweep', 'resp-acc-analysis-app · mutation-kill · absence · §∅', function (T) {

@@ -85,6 +85,8 @@
       if (b.noStamp) prov.warnings.push(b.noStamp + ' row' + (b.noStamp === 1 ? '' : 's') + ' carried no readable stamp and were dropped, never anchored to a neighbour');
       if (unknownCodes) prov.warnings.push(unknownCodes + ' sample' + (unknownCodes === 1 ? '' : 's') + ' carried no stage this code table names and read null, never a neighbour');
       if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var twice = W.overlapNote(b);
+      if (twice) prov.warnings.push(twice);
       var lost = W.lossNote(b);
       if (lost) prov.warnings.push(lost);
       // ∅ stamps with no value are not a recording: one sample must hold something to read
@@ -105,7 +107,7 @@
         prov
       );
       frame.stageSet = STAGE_SET;
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
+      frame.rowsDropped = { duplicates: b.duplicates, overlapped: b.overlapRows, conflicting: b.conflictRows, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
       frame.samplesLost = b.samplesLost;
