@@ -2525,6 +2525,39 @@
         "FUSION-REPORTS-2026-10-11-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "5.0.0",
+      "date": "2026-12-27",
+      "bump": "major",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "2d9f189beac2",
+        "OxyDex": "a028fb2998a9",
+        "PulseDex": "078ce151b57f",
+        "GlucoDex": "c657280ab523",
+        "PpgDex": "fa5628cc55de",
+        "HRVDex": "c7de602ef069",
+        "CPAPDex": "11a42e334ff9",
+        "Integrator": "81b80e826d0b",
+        "MotionDex": "95256881aa35",
+        "EEGDex": "3ece601b1223"
+      },
+      "briefs": [
+        "INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md",
+        "PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md",
+        "CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md",
+        "PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF.md",
+        "DEX-EVIDENCE-STUDIES-2026-12-17-BRIEF.md",
+        "KLIMBAT-STAGERS-2026-12-05-BRIEF.md",
+        "CAPTURE-DEVICE-CONTRACT-2026-12-24-BRIEF.md",
+        "DEX-STUDY-SERIES-2026-12-22-BRIEF.md",
+        "EXTERNAL-METHODS-SURVEY-2026-08-20-BRIEF.md",
+        "VIGIL-GPS-STRATUM1-2026-10-10-BRIEF.md",
+        "SOLID-NIGHT-COWEAR-AND-PROBE-2026-10-13-BRIEF.md",
+        "VIGIL-AUTO-UPDATE-2026-08-04-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
