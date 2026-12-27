@@ -5774,7 +5774,7 @@
          `offMaskGaps` models the gaps BETWEEN sessions only, so a four-hour session with one hour of
          mask-off time printed nothing at all about it. */
         var rowHtml = CR.sessionsCard({ t0Ms: T0, sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, durMin: 240, maskOffMin: 62.5, metrics: {} }], offMaskGaps: [] });
-        T.ok('189 A2 · the session row names the mask-off minutes inside its own span', /⟂ mask off 62\.5 min inside this session/.test(rowHtml));
+        T.ok('189 A2 · the session row names the mask-off minutes inside its own span', /⟂ mask off 62\.5 min inside this session/.test(rowHtml.replace(/<[^>]*>/g, '')));
         var quietHtml = CR.sessionsCard({ t0Ms: T0, sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, durMin: 240, maskOffMin: null, metrics: {} }], offMaskGaps: [] });
         T.ok('189 A2 · …and a session with no measured mask-off time draws no such line', !/mask off/.test(quietHtml));
 
@@ -9086,9 +9086,11 @@
 
       var rndSrc = (env.sources || {})['cpapdex-render.js'];
       if (rndSrc) {
-        ['pressure-lane-no-finite-sample', 'pressure-out-of-range', 'leak-lane-no-finite-sample', 'leak-cadence-unpaired', 'too-few-pressure-samples'].forEach(function (tok) {
-          T.ok('the reader has words for `' + tok + '`', new RegExp("'" + tok + "': '").test(rndSrc), 'the token prints bare');
-        });
+        ['pressure-lane-no-finite-sample', 'pressure-out-of-range', 'leak-lane-no-finite-sample', 'leak-cadence-unpaired', 'leak-mask-gap-unpaired', 'too-few-pressure-samples'].forEach(
+          function (tok) {
+            T.ok('the reader has words for `' + tok + '`', new RegExp("'" + tok + "': '").test(rndSrc), 'the token prints bare');
+          }
+        );
         T.ok('the pressure tile draws the refused spread with its reason', /metricTile\('pressureRange',[\s\S]{0,160}?pressureRangeReason/.test(rndSrc), 'the tile drops the reason');
       } else {
         T.skip('the render legs', 'cpapdex-render.js source not in this lane');
@@ -94942,18 +94944,23 @@
           { t0Ms: T0 + 1.5 * H, endMs: T0 + 3.5 * H, durMin: 120, usageHours: 2, nEvents: 0 }
         ]
       };
-      var over = CR.sessionsCard(overNight);
-      T.ok('the row states the overlap in minutes', /overlaps the next session by 30.0 min/.test(over), over);
+      // The legs read the words of the row. A badge stands between the words and the number.
+      var words = function (n) {
+        return CR.sessionsCard(n).replace(/<[^>]*>/g, '');
+      };
+      var over = CR.sessionsCard(overNight),
+        overWords = words(overNight);
+      T.ok('the row states the overlap in minutes', /overlaps the next session by 30.0 min/.test(overWords), overWords);
       T.ok('…and names the seam token', over.indexOf('sessions-overlap') > 0, 'the overlap printed no token');
       // The card HEAD says "off-mask gaps preserved", so the leg reads the ROW's own line: a gap line always states minutes.
-      T.ok('…and draws NO off-mask gap for a pair that has none', /off-mask gap \d/.test(over) === false, 'a null gap printed as an em-dash gap');
+      T.ok('…and draws NO off-mask gap for a pair that has none', /off-mask gap \d/.test(overWords) === false, 'a null gap printed as an em-dash gap');
       var gapNight = JSON.parse(JSON.stringify(overNight));
       gapNight.offMaskGaps = [{ afterIdx: 0, afterSession: 0, gapMin: 45, overlapMin: null }];
-      var gapped = CR.sessionsCard(gapNight);
+      var gapped = words(gapNight);
       T.ok('CONTROL · a real gap still prints as a gap', /off-mask gap 45.0 min/.test(gapped), gapped);
       var unjudged = JSON.parse(JSON.stringify(overNight));
       unjudged.offMaskGaps = [{ afterIdx: 0, afterSession: 0, gapMin: null, overlapMin: null }];
-      T.ok('…and a pair the node could not judge draws neither line', /off-mask gap \d|overlaps the next session/.test(CR.sessionsCard(unjudged)) === false, 'an unjudged pair drew a line');
+      T.ok('…and a pair the node could not judge draws neither line', /off-mask gap \d|overlaps the next session/.test(words(unjudged)) === false, 'an unjudged pair drew a line');
 
       /* 5 · 266 S1 to S4 — EVERY GRADED NUMBER CARRIES A DISC. */
       T.ok('266 S3 · the sessions card badges the mask-on hours it prints', discs(over) >= 3, 'discs: ' + discs(over));
@@ -95782,6 +95789,155 @@
           .join(' ');
         T.ok('the plant is not vacuous — the former key led the page with that same event', byOldKey.indexOf('conf 0.11') === 0, byOldKey);
       }
+    });
+    /* #23217 finding 1, ruling #23229 text 1 — the `large_leak` event stood at the session start, so a
+       leak from 04:00 read as one at the start of therapy. The DSP now gives the runs of mask-on leak
+       cells above 24 L/min, and the writer stamps ONE event per session at the onset of the longest. */
+    group('#23229 text 1 — a large leak stands at the onset of its longest run, one event per session', 'cpapdex-dsp · cpapdex-fusion · absence · clock', function (T) {
+      var D = env.CpapDsp,
+        F = env.CpapFusion;
+      T.ok('CpapDsp.prepare, buildSession and CpapFusion.cpapEvents are loaded', !!(D && F && typeof D.prepare === 'function' && typeof F.cpapEvents === 'function'), 'a module is absent');
+      if (!D || !F || typeof D.prepare !== 'function' || typeof F.cpapEvents !== 'function') return;
+      var T0 = Date.UTC(2026, 5, 13, 23, 0, 0);
+      var n = 6 * 3600;
+      var pressure = new Float32Array(n).fill(10);
+      var leak = new Float32Array(n).fill(8);
+      var k;
+      for (k = 100; k < 160; k++) leak[k] = 30; // 23:01:40, 60 s
+      for (k = 18000; k < 21600; k++) leak[k] = 30; // 04:00 -> 05:00, the longest
+      for (k = 5000; k < 5050; k++) leak[k] = 30; // 50 s, cut by a mask-off cell and a cell with no value
+      pressure[5010] = 0;
+      leak[5030] = NaN;
+      var s = D.buildSession(D.prepare({ t0Ms: T0, fs: 1, pressure: pressure, leak: leak, events: [] }));
+      T.eq(
+        'the runs end at a mask-off cell and at a cell with no value',
+        JSON.stringify(s.leakRuns),
+        JSON.stringify([
+          { onsetSec: 100, durSec: 60 },
+          { onsetSec: 5000, durSec: 10 },
+          { onsetSec: 5011, durSec: 19 },
+          { onsetSec: 5031, durSec: 19 },
+          { onsetSec: 18000, durSec: 3600 }
+        ])
+      );
+      T.eq('a session with a stated cadence gives no runs reason', s.leakRunsReason, null);
+      var night = function (sessions) {
+        return { t0Ms: sessions[0].t0Ms, dateAnchorMs: null, nSessions: sessions.length, sessions: sessions, metrics: {} };
+      };
+      var ll = F.cpapEvents(night([s])).filter(function (e) {
+        return e.impulse === 'large_leak';
+      });
+      T.eq('one event for the session, not one for each run', ll.length, 1);
+      T.eq('the event stands at 04:00, the onset of the longest run', [ll[0].t, ll[0].tMs].join(' '), ['04:00:00', T0 + 18000 * 1000].join(' '));
+      T.ok('the plant is not vacuous: the former stamp was the session start', ll[0].tMs !== T0, String(ll[0].tMs));
+      T.eq(
+        'the meta holds the runs and the share of the session',
+        JSON.stringify([ll[0].meta.pctSession, ll[0].meta.nRuns, ll[0].meta.runSec, ll[0].meta.longestSec, 'pctNight' in ll[0].meta]),
+        JSON.stringify([s.metrics.largeLeakPct, 5, 3708, 3600, false])
+      );
+      var noRate = D.buildSession(D.prepare({ t0Ms: T0, pressure: pressure, leak: leak, events: [] }));
+      T.eq('a lane with no stated cadence gives no runs and names it', JSON.stringify([noRate.leakRuns, noRate.leakRunsReason]), '[null,"leak-cadence-unstated"]');
+      var noLane = D.buildSession(D.prepare({ t0Ms: T0, fs: 1, pressure: pressure, events: [] }));
+      T.eq('a session with no leak lane gives no runs and names it', JSON.stringify([noLane.leakRuns, noLane.leakRunsReason]), '[null,"no-leak-lane"]');
+      var hand = function (extra) {
+        var h = { t0Ms: T0, durMin: 60, usageHours: 1, mode: 'CPAP', sqi: 0.9, events: [], metrics: { largeLeakPct: 12, p95Leak: 30, maxLeak: 40 } };
+        for (var key in extra) h[key] = extra[key];
+        var ev = F.cpapEvents(night([h])).filter(function (e) {
+          return e.impulse === 'large_leak';
+        });
+        return [ev.length, ev[0].tMs, ev[0].tMsReason, ev[0].meta.nRuns].join(' ');
+      };
+      T.eq('a session whose runs are unknown keeps its event, with no stamp and the DSP reason', hand({ leakRuns: null, leakRunsReason: 'no-leak-lane' }), '1  no-leak-lane ');
+      T.eq('a session built before the runs existed names that', hand({}), '1  no-leak-runs ');
+      T.eq('a share with an empty run list names that', hand({ leakRuns: [] }), '1  no-leak-run 0');
+      T.eq('a session under the 1 % rule gives no event', F.cpapEvents(night([{ t0Ms: T0, events: [], metrics: { largeLeakPct: 1 }, leakRuns: [{ onsetSec: 0, durSec: 1 }] }])).length, 0);
+      /* Tern #27211 — an EDF+D file lets time pass between two records. A run went across the gap, and
+         every onset after it was early by the length of the gap. */
+      var ch = function (label, dim, data) {
+        return { label: label, dim: dim, fs: 1, data: data, calibrated: true };
+      };
+      var edf = function (onsets, chans, more) {
+        return Object.assign(
+          {
+            clock: { t0Ms: T0 },
+            recDurSec: 60,
+            recordsRead: onsets ? onsets.length : 4,
+            continuity: 'D',
+            recordOnsets: onsets,
+            signals: Object.fromEntries(chans.map((c) => [c.label, c])),
+            annotations: []
+          },
+          more || {}
+        );
+      };
+      var lk = new Float32Array(240).fill(8);
+      for (k = 100; k < 150; k++) lk[k] = 30; // cells 100-119 are before the gap, 120-149 after it
+      for (k = 200; k < 210; k++) lk[k] = 30;
+      var lc = ch('Leak.2s', 'L/min', lk),
+        pc = ch('Press.2s', 'cmH2O', new Float32Array(240).fill(10));
+      var ran = function (set) {
+        var x = D.buildSessionFromEdf(set);
+        return JSON.stringify([x.leakRuns && x.leakRuns.map((q) => [q.onsetSec, q.durSec]), x.leakRunsReason]);
+      };
+      var GAP = [0, 60, 3720, 3780];
+      T.eq('a file with no gap times each run from its cells', ran({ PLD: edf(null, [lc, pc], { continuity: 'C' }) }), '[[[100,50],[200,10]],null]');
+      T.eq('an EDF+D file whose records touch gives the same runs', ran({ PLD: edf([0, 60, 120, 180], [lc, pc]) }), '[[[100,50],[200,10]],null]');
+      T.eq('a time gap ends the run, and the runs after it stand at their own time', ran({ PLD: edf(GAP, [lc, pc]) }), '[[[100,20],[3720,30],[3800,10]],null]');
+      T.eq('a first record that starts late moves each run', ran({ PLD: edf([5, 65, 125, 185], [lc, pc]) }), '[[[105,50],[205,10]],null]');
+      T.eq(
+        'record times that are absent, short in number or go back give no runs and name it',
+        [
+          ran({ PLD: edf([0, 60, null, 3780], [lc, pc]) }),
+          ran({ PLD: edf([null, 60, 120, 180], [lc, pc]) }),
+          ran({ PLD: edf(null, [lc, pc]) }),
+          ran({ PLD: edf([0, 60, 120], [lc, pc]) }),
+          ran({ PLD: edf([0, 60, 30, 180], [lc, pc]) })
+        ].join(),
+        Array(5).fill('[null,"record-time-unreadable"]').join()
+      );
+      T.eq(
+        'a mask from the BRP file does not pair with the leak when one of the two files has gaps',
+        [
+          ran({ PLD: edf(GAP, [lc]), BRP: edf(null, [pc], { continuity: 'C' }) }),
+          ran({ PLD: edf(null, [lc], { continuity: 'C' }), BRP: edf(GAP, [pc]) }),
+          ran({ PLD: edf(null, [lc], { continuity: 'C' }), BRP: edf(null, [pc], { continuity: 'C' }) })
+        ].join(),
+        '[null,"leak-mask-gap-unpaired"],[null,"leak-mask-gap-unpaired"],[[[100,50],[200,10]],null]'
+      );
+      // Tern #27447 — the times decide, not the flag, and the share takes the same guard as the runs.
+      var C = { continuity: 'C' },
+        TOUCH = [0, 60, 120, 180];
+      var share = function (pldOn, brpOn) {
+        var set = { PLD: edf(pldOn, [lc], pldOn ? {} : C), BRP: edf(brpOn, [pc], brpOn ? {} : C) };
+        var m = D.buildSessionFromEdf(set).metrics;
+        return ran(set) + ' ' + JSON.stringify([m.largeLeakPct, m.medianLeak, m.p95Leak, m.maxLeak, m.leakReason]);
+      };
+      var kept = ' [25,8,30,30,null]',
+        lost = '[null,"leak-mask-gap-unpaired"] [null,null,null,null,"leak-mask-gap-unpaired"]';
+      T.eq('two files with no gap keep the runs and the share', share(null, null), '[[[100,50],[200,10]],null]' + kept);
+      T.eq(
+        'records that touch in an EDF+D file keep them too',
+        [share(TOUCH, null), share(null, TOUCH), share(TOUCH, TOUCH)].join(),
+        Array(3)
+          .fill('[[[100,50],[200,10]],null]' + kept)
+          .join()
+      );
+      T.eq('the same gap in the two files keeps the pairs', share(GAP, GAP), '[[[100,20],[3720,30],[3800,10]],null]' + kept);
+      T.eq('a gap in one file gives no share and no runs, with one reason', [share(GAP, null), share(null, GAP)].join(), [lost, lost].join());
+      T.eq(
+        'gaps at other records or of another length do not pair',
+        [share(GAP, [0, 3660, 3720, 3780]), share(GAP, [0, 60, 7320, 7380]), share(GAP, [0, 3720, 3780, 3840]), share([5, 65, 125, 185], null)].join(),
+        [lost, lost, lost, lost].join()
+      );
+      T.eq(
+        'record times that are not readable in the mask file, or in the two files, do not pair',
+        [share(null, [0, 60, null, 180]), share([0, 60, null, 180], [0, 60, null, 180])].join(),
+        [lost, lost].join()
+      );
+      var own = D.buildSessionFromEdf({ PLD: edf(GAP, [lc, pc]) }).metrics;
+      T.eq('a mask of the same file keeps the share across a gap', JSON.stringify([own.largeLeakPct, own.leakReason]), '[25,null]');
+      var gapped = F.cpapEvents(night([D.buildSessionFromEdf({ PLD: edf(GAP, [lc, pc]) })])).filter((e) => e.impulse === 'large_leak');
+      T.eq('the event stands at the true time of the longest run', gapped.map((e) => (e.tMs - T0) / 1000 + ' ' + e.meta.nRuns + ' ' + e.meta.longestSec).join(), '3720 3 30');
     });
     /* Tern batch 238 F1 · CEX-1 — `cpapdex-fusion.js` summed a `null` session anchor with an event
        offset, so a scored apnea left the export stamped 1970-01-01. The writer now writes
@@ -96960,6 +97116,38 @@
         var good = run([c[0]], c[1]);
         T.eq('CONTROL · ' + c[0] + ' lands on its own time', [good.matched, good.corroboratedPct, 'surgesUntimed' in good], [1, 100, false]);
       });
+      // The time is the whole text, or it follows a year-first date. The seconds are the place of the time a search finds.
+      [
+        ['window 01:00 to 02:30', 10800],
+        ['22:05-23:40', 300],
+        ['11:05 PM', 47100],
+        ['at 23:00', 3600],
+        ['23:00 approx', 3600],
+        ['11/01/2026 01:05:00', 11100],
+        ['23:00:00Z', 3600],
+        ['2026-02-30 01:05:00', 11100],
+        ['2026-13-01T01:05:00', 11100],
+        ['2026-01/11 01:05:00', 11100],
+        ['2026-01-10T24:00:00.5', 7200],
+        ['0026-01-11 01:05', 11100]
+      ].forEach(function (c) {
+        var bad = run([c[0]], c[1]);
+        T.eq('text · ' + c[0] + ' is no time, and the surge is counted as untimed', [bad.surges, bad.matched, bad.surgesUntimed], [null, null, 1]);
+      });
+      [
+        [' 23:00:00 ', 3600],
+        ['23:00:00.750', 3600],
+        ['2026-01-11 01:05:00', 11100],
+        ['2026-01-11T01:05:00+02:00', 11100],
+        ['2026/01/11 01:05', 11100],
+        ['2026-01-11T01:05:00.250Z', 11100],
+        ['2026-01-10T24:00:00', 7200]
+      ].forEach(function (c) {
+        var good = run([c[0]], c[1]);
+        T.eq('CONTROL · text · ' + c[0] + ' lands on its own time', [good.matched, 'surgesUntimed' in good], [1, false]);
+      });
+      var otherDay = run(['2026-01-13 01:05:00'], 11100);
+      T.eq('a stated date stands, so a surge of another night does not move onto this one', [otherDay.matched === 1, 'surgesUntimed' in otherDay], [false, false]);
       var mixed = run(['23:00:00', '25:00:00'], 3600);
       T.eq('mixed · the readable surge counts, and the other is stated beside it', [mixed.surges, mixed.corroboratedPct, mixed.surgesUntimed], [1, 100, 1]);
       var none = run([], 3600);
@@ -97388,6 +97576,42 @@
         T.ok('F2 · the tile prints the count', /30 calendar nights · 1 night dated in the future left out/.test(CR.renderHistory(bad36, NOW)));
         T.ok('F2 · CONTROL · no count when no night left', !/dated in the future/.test(CR.renderHistory(halfNights, NOW)));
       }
+      /* Tern #22507 · the cross-night export leaves out the same nights as the tiles, and counts them. */
+      var expOf = function (days, now) {
+        var l = nights(
+          days.map(function (d) {
+            return [d, 6];
+          })
+        );
+        l.forEach(function (n, i) {
+          n.metrics.residualAHI = days[i] > 1000 ? 90 : 2 + i;
+        });
+        return F.cpapBuildMultiNightExport(l, now);
+      };
+      var ahiOf = function (x) {
+        var a = x.crossNight.metrics.residualAHI;
+        return [a.n, a.central.mean, a.trend.slopePerDay];
+      };
+      var noStamps = function (x) {
+        return JSON.stringify(x, function (k, v) {
+          return k === 'generated' ? undefined : v;
+        });
+      };
+      var e4 = expOf([0, 1, 2, 3], NOW),
+        e36 = expOf([0, 1, 2, 3, 3650], NOW);
+      T.eq('export · a night of 2036 leaves the mean and the slope', ahiOf(e36), ahiOf(e4));
+      T.ok('export · …and that slope is the slope of the true nights', Math.abs(ahiOf(e36)[2] - 1) < 1e-6, ahiOf(e36)[2]);
+      T.eq('export · …it is counted, and it stays in the list of nights', [e36.crossNight.futureNights, e36.nightCount, e36.nights.length], [1, 5, 5]);
+      T.eq('export · …the window counts the nights it read', [e36.crossNight.window.count, e36.crossNight.window.spanDays], [4, 3]);
+      T.ok('export · CONTROL · no key where no night left', !('futureNights' in e4.crossNight));
+      T.eq('export · CONTROL · with no time given the file is as before', noStamps(expOf([0, 1, 2, 3], undefined)), noStamps(e4));
+      T.eq('export · with no time given a night of 2036 stays in the mean', [ahiOf(expOf([0, 1, 2, 3, 3650]))[0], 'futureNights' in expOf([0, 1, 2, 3, 3650]).crossNight], [5, false]);
+      var e0 = expOf([3650, 3651, 3652], NOW).crossNight;
+      T.eq('export · where each night is in the future there is no mean, and the count says why', [e0.metrics.residualAHI.central.mean, e0.window.count, e0.futureNights], [null, 0, 3]);
+      T.ok(
+        'export · the app gives the floating computer time',
+        /cpapBuildMultiNightExport\(chrono, Date\.now\(\) - new Date\(\)\.getTimezoneOffset\(\) \* 60000\)/.test((env.sources || {})['cpapdex-app.js'] || '')
+      );
       T.eq(
         'L2 · a start before midnight and one after it are two nights, not three',
         D.complianceWindow([{ t0Ms: Date.UTC(2026, 5, 12, 23, 50) }, { t0Ms: Date.UTC(2026, 5, 14, 0, 10) }]).calendarNights,
@@ -159301,6 +159525,75 @@
      widened cut paints a badly-controlled night green. Wherever two metrics differ only by their band,
      they are asserted on the SAME input, so a copy-paste between them cannot survive. */
     /* #26465 and #26517. Each leg reads the HTML that the page gets, and not the source text. */
+    group('CPAPDex cards — the coverage, the session minutes and the band share carry a badge', 'cpapdex-render · cpapdex-registry · badges · absence', function (T) {
+      var CR = env.CpapRender,
+        REG = env.CpapRegistry;
+      if (!CR || !REG || typeof CR.comparatorPanel !== 'function' || typeof REG.evBadge !== 'function') {
+        T.skip('CpapRender and CpapRegistry wired', 'Node-lane only: the browser lane runs render in iframe rigs');
+        return;
+      }
+      var B = REG.evBadge,
+        T0 = Date.UTC(2026, 0, 10, 22, 0),
+        H = 3600000;
+      var has = function (html, part) {
+        return String(html).indexOf(part) >= 0;
+      };
+      ['oxiCoverage', 'maskOffMin', 'offMaskGapMin', 'sessionOverlapMin', 'cmpExcursion'].forEach(function (id) {
+        T.eq('the registry grades ' + id + ' as measured', [(REG.REGISTRY[id] || {}).evidence, /class="ev/.test(B(id))], ['measured', true]);
+      });
+
+      var lane = function (cov) {
+        return { oximetry: { available: true, coverage: cov, odi: 1, t90Pct: 0, spo2Nadir: 90, spo2Mean: 95, pulseMedian: 60, artifactCount: 0, levelChangeCount: 0, events: [] } };
+      };
+      var oxi = function (covs) {
+        return CR.oximetryCard({ nSessions: covs.length, metrics: {}, offMaskGaps: [], sessions: covs.map(lane) });
+      };
+      T.ok('coverage · one session', has(oxi([0.98]), 'SA2 · ' + B('oxiCoverage') + '98% coverage · self-gated</span>'));
+      T.ok('coverage · one badge grades the list of the sessions', has(oxi([0.98, 0.72]), 'SA2 · ' + B('oxiCoverage') + '98% / 72% coverage by session'));
+      T.eq('coverage · an absent share prints a dash with no badge, never 0%', [has(oxi([null]), 'SA2 · — coverage'), has(oxi([null]), B('oxiCoverage'))], [true, false]);
+      T.eq('coverage · one absent share of two keeps the badge', [has(oxi([null, 0.72]), '— / 72% coverage by session'), has(oxi([null, 0.72]), B('oxiCoverage'))], [true, true]);
+
+      var strip = function (off, gap) {
+        return CR.sessionsCard({
+          nSessions: 2,
+          offMaskGaps: [Object.assign({ afterIdx: 0, afterSession: 0, gapMin: null, overlapMin: null }, gap)],
+          sessions: [
+            { t0Ms: T0, endMs: T0 + H, durMin: 60, usageHours: 1, nEvents: 0, maskOffMin: off },
+            { t0Ms: T0 + 2 * H, endMs: T0 + 3 * H, durMin: 60, usageHours: 1, nEvents: 0 }
+          ]
+        });
+      };
+      T.ok('session · the mask-off minutes', has(strip(12.5, {}), '⟂ mask off ' + B('maskOffMin') + '12.5 min inside'));
+      T.ok('session · the gap minutes', has(strip(null, { gapMin: 45 }), '⟂ off-mask gap ' + B('offMaskGapMin') + '45.0 min before'));
+      T.ok('session · the overlap minutes', has(strip(null, { overlapMin: 30 }), '⟂ overlaps the next session by ' + B('sessionOverlapMin') + '30.0 min'));
+      var none = strip(null, {});
+      T.eq(
+        'session · an absent number prints no line and no badge',
+        ['maskOffMin', 'offMaskGapMin', 'sessionOverlapMin'].map(function (id) {
+          return has(none, B(id));
+        }),
+        [false, false, false]
+      );
+
+      var X = env.CPAPCross;
+      if (!X || typeof X.compareChannel !== 'function') {
+        T.skip('env.CPAPCross.compareChannel available', 'cpapdex-cross not wired in this lane');
+        return;
+      }
+      var live = [],
+        sd = [];
+      for (var i = 0; i < 10000; i++) {
+        var v = 0.5 * Math.sin(2 * Math.PI * (i / 100 + 3 * Math.sin(i / 925)));
+        live.push(v);
+        sd.push(v + (i % 10 === 0 ? 0.1 : 0));
+      }
+      var res = X.compareChannel({ t0Ms: 1e6, fs: 25, values: live }, { t0Ms: 1e6, fs: 25, values: sd });
+      T.ok('PRECONDITION · one sample of ten is outside the band', Math.abs(res.divergence.excursionFrac - 0.1) < 1e-3, String(res.divergence.excursionFrac));
+      T.ok('band · the share of the samples outside it', has(CR.comparatorPanel({ ok: true, channels: { 'Flow.40ms': res } }), 'divergence: ' + B('cmpExcursion') + '10.0% of paired samples'));
+      res.divergence.excursionFrac = null;
+      T.ok('band · an absent share prints no badge', !has(CR.comparatorPanel({ ok: true, channels: { 'Flow.40ms': res } }), B('cmpExcursion')));
+    });
+
     group('CPAPDex cards — a second number carries its own badge, and an untimed surge is stated', 'cpapdex-render · cpapdex-coimport · badges · absence', function (T) {
       var CR = env.CpapRender,
         CN = env.CpapCoimport,
@@ -160638,7 +160931,7 @@
         ],
         offMaskGaps: [{ afterIdx: 0, gapMin: 60 }]
       });
-      T.ok('sessionsCard · the off-mask gap is rendered between the sessions it separates', /off-mask gap 60\.0 min before next session/.test(sess));
+      T.ok('sessionsCard · the off-mask gap is rendered between the sessions it separates', /off-mask gap 60\.0 min before next session/.test(sess.replace(/<[^>]*>/g, '')));
       T.ok('sessionsCard · a truncated session is flagged with how much was read', /partial 5\/9/.test(sess));
       T.ok('sessionsCard · a complete session carries no partial pill', (sess.match(/partial /g) || []).length === 1);
       T.ok('sessionsCard · per-session SpO₂ presence is stated either way', /SpO₂ ✓/.test(sess) && /no SpO₂/.test(sess));
@@ -160675,8 +160968,12 @@
         /−4% · nadir 88% · 20s/.test(CR.cpapEventTimeline([ev(1, 'desat_event', { depthPct: 4, nadir: 88, durSec: 20 })], false))
       );
       T.ok(
-        'cpapEventTimeline · a large leak renders its night-percentage and p95, not a depth',
-        /12% night · p95 40 L\/min/.test(CR.cpapEventTimeline([ev(1, 'large_leak', { pctNight: 12, p95Lpm: 40 })], false))
+        'cpapEventTimeline · a large leak renders its session share, p95 and longest run, not a depth',
+        /12% of session · p95 40 L\/min · longest 60s/.test(CR.cpapEventTimeline([ev(1, 'large_leak', { pctSession: 12, p95Lpm: 40, longestSec: 60 })], false))
+      );
+      T.ok(
+        'cpapEventTimeline · an export written before #23229 still renders its share, under the session name',
+        /12% of session · p95 40 L\/min/.test(CR.cpapEventTimeline([ev(1, 'large_leak', { pctNight: 12, p95Lpm: 40 })], false))
       );
       T.ok('cpapEventTimeline · periodic breathing renders total seconds and percent', /300s total · 7%/.test(CR.cpapEventTimeline([ev(1, 'periodic_breathing', { totalSec: 300, pct: 7 })], false)));
       // the 40-row cap must state what it hid, and count the apnea/hypopnea subset correctly

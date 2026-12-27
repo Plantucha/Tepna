@@ -168,6 +168,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'pressure-out-of-range': 'the pressure lane holds values that no therapy reaches, so its scale is wrong and nothing was read from it',
     'leak-lane-no-finite-sample': 'the leak channel holds cells and no number, so no leak was measured',
     'leak-cadence-unpaired': 'the leak channel runs at an unstated cadence, so no sample pairs with the mask',
+    'leak-mask-gap-unpaired': 'the leak and the mask come from two files with different time gaps, so no sample pairs with the mask',
     'too-few-pressure-samples': 'one mask-on sample, so the spread is not estimable',
     /* The nine tokens the flow-limitation lane, the snore lane and the event partition can write
        (Tern batch 191 S2 and S3). A lane's absence, its emptiness, a lane of only non-finite cells
@@ -764,8 +765,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
   /* ════════════════════════════════════════════════════════════════════════
    SECTION CARDS  (return HTML; charts hydrate after insert via hydrate())
    ════════════════════════════════════════════════════════════════════════ */
-  function cardHead(title, note, id) {
-    return '<div class="card-h">' + (id ? evBadge(id) : '') + esc(title) + (note ? ' <span class="card-sub">' + esc(note) + '</span>' : '') + '</div>';
+  /* `tail` ends the note and holds a second number, and `tailId` is the registry id of that number. */
+  function cardHead(title, note, id, tail, tailId) {
+    var sub = (note ? esc(note) : '') + (tail ? (tailId ? evBadge(tailId) : '') + esc(tail) : '');
+    return '<div class="card-h">' + (id ? evBadge(id) : '') + esc(title) + (sub ? ' <span class="card-sub">' + sub + '</span>' : '') + '</div>';
   }
 
   /* JAY-CPAP-1 — the texts that the event classifier does not know, so a reader can see that the
@@ -1036,16 +1039,19 @@ import { CpapDsp } from './cpapdex-dsp.js';
       return metricTile(key, t.val, t.sev, t.sub);
     };
     // A mean of percentages hides the poor session, so more than one session prints each coverage.
-    var cov = many
-      ? oxiLanes
-          .map(function (o) {
-            return o.coverage == null ? '—' : Math.round(o.coverage * 100) + '%';
-          })
-          .join(' / ') + ' coverage by session'
-      : Math.round(oxiS.coverage * 100) + '% coverage';
+    var covOf = function (o) {
+      return o.coverage == null ? '—' : Math.round(o.coverage * 100) + '%';
+    };
+    var cov = many ? oxiLanes.map(covOf).join(' / ') + ' coverage by session' : covOf(oxiS) + ' coverage';
+    // One badge grades the list. A list of dashes only has no number to grade.
+    var covId = (many ? oxiLanes : [oxiS]).some(function (o) {
+      return o.coverage != null;
+    })
+      ? 'oxiCoverage'
+      : null;
     return (
       '<div class="card">' +
-      cardHead('Oximetry QC Lane', 'SA2 · ' + cov + (allNoPulse ? ' · no pulse check' : ' · self-gated'), 'odi') +
+      cardHead('Oximetry QC Lane', 'SA2 · ', 'odi', cov + (allNoPulse ? ' · no pulse check' : ' · self-gated'), covId) +
       '<div class="metric-grid">' +
       tile('odi', 2, cross && cross.odi) +
       tile('t90Pct', 2, cross && cross.t90) +
@@ -1170,13 +1176,14 @@ import { CpapDsp } from './cpapdex-dsp.js';
            four covered hours with a smaller number beside it, and no line named the stretch. The
            figure is the session's own, and the row stays silent when the session states none or
            when it measured nothing off. */
-        if (s.maskOffMin) line += '<div class="sess-gap">⟂ mask off ' + fnum(s.maskOffMin, 1) + ' min inside this session</div>';
+        if (s.maskOffMin) line += '<div class="sess-gap">⟂ mask off ' + evBadge('maskOffMin') + fnum(s.maskOffMin, 1) + ' min inside this session</div>';
         /* ∅ Tern batch 200 (256 F3) — AN OVERLAPPING PAIR HAS NO GAP. The DSP now nulls `gapMin`
            for a pair whose second session starts before the first one ends and states `overlapMin`
            beside it, so this line drew "off-mask gap — min" over a stretch that was double-counted.
            The two facts take two sentences, and a pair the DSP could not judge draws neither. */
-        if (gap && gap.overlapMin != null) line += '<div class="sess-gap">⟂ overlaps the next session by ' + fnum(gap.overlapMin, 1) + ' min · ' + _cpReason('sessions-overlap') + '</div>';
-        else if (gap && gap.gapMin != null) line += '<div class="sess-gap">⟂ off-mask gap ' + fnum(gap.gapMin, 1) + ' min before next session</div>';
+        if (gap && gap.overlapMin != null)
+          line += '<div class="sess-gap">⟂ overlaps the next session by ' + evBadge('sessionOverlapMin') + fnum(gap.overlapMin, 1) + ' min · ' + _cpReason('sessions-overlap') + '</div>';
+        else if (gap && gap.gapMin != null) line += '<div class="sess-gap">⟂ off-mask gap ' + evBadge('offMaskGapMin') + fnum(gap.gapMin, 1) + ' min before next session</div>';
         return line;
       })
       .join('');
@@ -1199,7 +1206,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
           // print nothing, because neither names a length this row can show.
           if (e.meta.durSec != null && e.meta.durSec > 0) metaBits.push(e.meta.durSec + 's');
           if (e.meta.depthPct) metaBits.push('−' + e.meta.depthPct + '%');
-          if (e.meta.pctNight != null) metaBits.push(e.meta.pctNight + '% night');
+          // #23229 — the share is of the SESSION; an export written before it names it `pctNight`
+          var llPct = e.meta.pctSession != null ? e.meta.pctSession : e.meta.pctNight;
+          if (llPct != null) metaBits.push(llPct + '% of session');
         }
         return (
           '<div class="evt-row">' +
@@ -2125,8 +2134,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
       if (m.nadir != null) bits.push('nadir ' + m.nadir + '%');
       if (m.durSec != null) bits.push(m.durSec + 's');
     } else if (e.impulse === 'large_leak') {
-      if (m.pctNight != null) bits.push(m.pctNight + '% night');
+      var llShare = m.pctSession != null ? m.pctSession : m.pctNight; // `pctNight`: an export before #23229
+      if (llShare != null) bits.push(llShare + '% of session');
       if (m.p95Lpm != null) bits.push('p95 ' + m.p95Lpm + ' L/min');
+      if (m.longestSec != null) bits.push('longest ' + m.longestSec + 's');
     } else {
       if (m.class) bits.push(m.class);
       // ∅ Same read as the event row above: only a stated, non-zero span names a length.
@@ -2644,7 +2655,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '"></canvas></div>';
       }
       if (c.divergence && c.divergence.excursionFrac != null) {
-        h += '<div class="qc-note">Streamed-vs-logged divergence: ' + fnum(c.divergence.excursionFrac * 100, 1) + '% of paired samples fall outside the agreement band.</div>';
+        h +=
+          '<div class="qc-note">Streamed-vs-logged divergence: ' + evBadge('cmpExcursion') + fnum(c.divergence.excursionFrac * 100, 1) + '% of paired samples fall outside the agreement band.</div>';
       }
       h += '</div>';
     });

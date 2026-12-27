@@ -516,6 +516,48 @@
       depth: 'advanced',
       evidence: 'measured',
       cite: 'Minutes of device-clock overlap between the live and SD recordings — the n behind every agreement number above. Every quoted figure carries this n.'
+    },
+    cmpExcursion: {
+      label: 'Samples outside the band',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Share of the paired samples whose difference falls outside the agreement band. The default band is the bias ±1.96·SD of the same differences, so about 5 % is the expected share and not a fault.'
+    },
+    /* The minutes that the session rows and the oximetry heading print. Each is arithmetic on the
+       stamps or the samples of the file. */
+    oxiCoverage: {
+      label: 'Oximetry coverage',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Share of the SA2 oximetry samples of a session that hold a usable SpO₂ value. Each session states its own share.'
+    },
+    maskOffMin: {
+      label: 'Mask-off time in a session',
+      unit: 'min',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Minutes inside the span of one session with the mask off. The gap between two sessions is not in it.'
+    },
+    offMaskGapMin: {
+      label: 'Off-mask gap',
+      unit: 'min',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Minutes from the end of one session to the start of the next session of the night.'
+    },
+    sessionOverlapMin: {
+      label: 'Session overlap',
+      unit: 'min',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Minutes that two sessions of one night share on the clock. Two sessions of one device cannot run at the same time, so an overlap is a fault of the stamps.'
     }
   };
 

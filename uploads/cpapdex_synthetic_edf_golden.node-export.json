@@ -2002,21 +2002,6 @@
   },
   "ganglior_events": [
     {
-      "t": "23:14:33",
-      "tMs": 1781392473000,
-      "impulse": "large_leak",
-      "node": "CPAPDex",
-      "conf": 0.36,
-      "sqi": 0.94,
-      "meta": {
-        "pctNight": 6.38,
-        "p95Lpm": 25.27,
-        "maxLpm": 27.5,
-        "thresholdLpm": 24,
-        "source": "leak-channel"
-      }
-    },
-    {
       "t": "23:21:33",
       "tMs": 1781392893000,
       "impulse": "apnea",
@@ -2122,6 +2107,24 @@
         "class": "obstructive",
         "durSec": 21,
         "source": "device-scored"
+      }
+    },
+    {
+      "t": "00:19:05",
+      "tMs": 1781396345000,
+      "impulse": "large_leak",
+      "node": "CPAPDex",
+      "conf": 0.36,
+      "sqi": 0.94,
+      "meta": {
+        "pctSession": 6.38,
+        "nRuns": 1,
+        "runSec": 570,
+        "longestSec": 570,
+        "p95Lpm": 25.27,
+        "maxLpm": 27.5,
+        "thresholdLpm": 24,
+        "source": "leak-channel"
       }
     },
     {
