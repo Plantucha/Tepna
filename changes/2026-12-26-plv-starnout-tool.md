@@ -9,6 +9,7 @@ brief: DEX-STUDY-SERIES-2026-12-22-BRIEF.md
 
 - `tools/starnout.mjs` is the read tool of the study Starnout. It compares the formula of ECGDex and
   PpgDex, and a published table by age, with the same persons.
-- The tool holds no stamped digest yet, so `--run` refuses. Nobody has opened a set with it.
+- The text of the study has its time stamps. The tool holds the digest of that text and of eight code files.
+  `--run` refuses when one of them differs. Nobody has opened a set with it.
 - Its self-test uses made-up signals and made-up persons only.
 - No page and no number of an app changes.

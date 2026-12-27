@@ -45,11 +45,20 @@ const TOOL = 'tools/starnout.mjs';
 
 /* ── the stamped values ──────────────────────────────────────────────────────────────────────── */
 /** Null until the stamp exists. With null, `--run` refuses, so no set can open before the stamp. */
-export const PRE_SHA256 = null;
+export const PRE_SHA256 = 'caf32a9a00f9f8008f7b55f236814b8891d3b48338d4dc053204715102706acb';
 export const PRE_PATH = 'pre-statements/2026-12-26-starnout-expected-rmssd.md';
 export const NOTE_PATH = 'pre-statements/2026-12-26-starnout-expected-rmssd.note-1.md';
 /** The code under test. The stamp replaces the values with those of its own commit. */
-export const CODE_SHA256 = null;
+export const CODE_SHA256 = {
+  'clock.js': '14cfe2fde372afd0cd717e082f90392bb4189ca7615ad0ec42afbf6d1e9be511',
+  'kernel-constants.js': 'a76d3b2e939794c74cb371ed46c6570c79e742862ed907ea5c41cf748804d492',
+  'ecgdex-dsp.js': '8d2d06fdbb1e7c58688ebb01dce83175e17dd1f7999f49e516fc9b1b716ab4d4',
+  'ecgdex-profile.js': '9c44a85f0a0d914f033147101e2fcc546948c410af881f72bb26414575ee82f9',
+  'ppgdex-profile.js': '6faa4a44575ffa7596357c2cb13c2416f05b9ce757b7e1c28b0a6984758a4a2e',
+  'tools/ecg-physionet-differential.mjs': '12e075953c56f82931d7e06dd31b8a3f071333c6b99698014476caebe4e7f512',
+  'tools/prist-score.mjs': '0d0ff71351b6ccf7eb5d158fa4a963de0224e927d68b21372b294d06b463aaec',
+  'tools/build-core.js': '9637af0e5607780106437e060852ac79aa8ca53e1a05d4810b9cb2b080940c4f'
+};
 /** Each file whose code makes a figure. A stamp that does not name all of them refuses. */
 export const CODE_FILES = [
   'clock.js',

@@ -251089,10 +251089,12 @@
       for (var i = 0; i < NAMES.length; i++) {
         T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
       }
-      /* The tool holds no stamped digest, so a run opens nothing and says so with exit 2. */
+      /* The stamp holds one commit of the code, and these folders do not exist. A run here opens nothing on
+         any commit: it refuses for the absent note, for changed code, or for the absent folder. */
       var run = probe('tools/starnout.mjs', ['--run', '--json', '--fantasia', 'no-such-folder', '--aging', 'no-such-folder'], { timeoutMs: 180000 });
-      T.eq('a run before the stamp exits 2', run.status, 2);
-      T.ok('a run before the stamp names the reason', run.out.indexOf('no stamp: the tool holds no stamped digest') >= 0);
+      T.eq('a run with no set exits 2', run.status, 2);
+      T.ok('a run with no set is NOT_RUN and scores nobody', /"status": "NOT_RUN"/.test(run.out) && /"checked": 0/.test(run.out));
+      T.ok('a run with no set names its reason', /"reason": "[^"]*(no stamp|the code under test differs|no SHA256SUMS\.txt in the folder)/.test(run.out));
     });
 
     /* Ibis · Prist 2 — the scoring tool of the second spindle study. Its --selftest writes a made-up set
