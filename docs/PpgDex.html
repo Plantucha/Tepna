@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="fa5628cc55de" data-compute-hash="5b41bde3c0d6">
+<html lang="en" data-manifest-hash="8b71ddee3aeb" data-compute-hash="132399a496c7">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0S/HcD+Hprr96xG74EbBl+dyHTkDR3K/0V/RLoi2w3s=' 'sha256-1Z73dQfPt81OU0Er/U1IEBPsd1U9ztLRoOBvqZQk8k8=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LA6bYlI5Xsp+NcjjtsuYWDoHF3Om2k6K907CV4/n89M=' 'sha256-VSIl8tr2ut4C+wBBZnqzHrCcwxpJm4D9ZxR99sPq7xg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f03b3qOlCilYOjA1iDGiEqGo421GuS9weY/LNGLNkEQ=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-h6e3astm3nzqXyEhrFN/5k8MqFpp6UYftPpSC8uUuec=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4o7KUg5ugJANHWVquxKhzqPsrrZ+Gp8WtFS1AVhLBk=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nXzyHQ/eqcfaIMEGJOfuE64idaNcBCztbTlgDWG0UGc=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CL8nD0KWaYHDvZ8W0j68zEJXjwPtbw5VZq09d03qSOE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-SdYwbyTBukD+asjr0vr9YgtvrZQGWetffvbEOkGnp+U=' 'sha256-V1ZAxV4dKfN3tan4FiObm2SIvR1Oeh+RkONQWNfWnXQ=' 'sha256-b6pKRFdf+nWWNXwssTwkFvBbnOdXt+HCiwpphHWKSi4=' 'sha256-bGA9Hd8JZvVas2pCtWfcXq4yHSLz4jWmZ3GekAkGzh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f03b3qOlCilYOjA1iDGiEqGo421GuS9weY/LNGLNkEQ=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z/mEysno0enAn/feOCpgSIHZLGahnxF8NVRRUBNVr4Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v5.0.0</title>
@@ -10498,6 +10498,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     this.repeats = 0;
     this.refusedRows = {};
     this.unparsable = {};
+    this.firstDevNs = undefined; // the device time of the first packet that has one
+    this.leadNs = null;
     this.ns = null;
     this.tickNs = null;
     this.index = null;
@@ -10551,6 +10553,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       this.refusedRows[r.reason] = (this.refusedRows[r.reason] || 0) + 1; // absence-ok: a count of refused lines starts at zero
       return;
     }
+    var dev = typeof r.row.devNs === 'number' && isFinite(r.row.devNs) ? r.row.devNs : null;
+    /* THE LEAD is the device time from the first packet of the file to the first optical sample. The seam
+       file of this stream counts `at_rel_ms` from that packet. A refused row before it can be that packet,
+       so then the lead is not known. */
+    if (this.firstDevNs === undefined && dev !== null) this.firstDevNs = Object.keys(this.refusedRows).length ? null : dev;
     var pkt = tokenise(r.row.bytes);
     if (pkt.packet === null) {
       this.unparsable[pkt.reason] = (this.unparsable[pkt.reason] || 0) + 1; // absence-ok: a count of refused lines starts at zero
@@ -10572,6 +10579,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       }
       if (!seen && this.hostMs !== null) host = this.hostMs(r.row.hostRaw);
       seen = true;
+      if (this.ns === null && dev !== null && this.firstDevNs !== null)
+        this.leadNs = dev - this.firstDevNs + foldDiff(signedTick(rec.tick) * NS_PER_TICK, signedTick(pkt.packet.records[0].tick) * NS_PER_TICK);
       this.step(rec, host);
       this.records++;
       for (s = 0; s < smp.length; s++) this.buf.push(r.row.hostRaw + ';' + Math.round(this.ns + (s / OPTICS4_HZ) * 1e9) + ';' + smp[s][0] + ';' + smp[s][1] + ';' + smp[s][2] + ';' + smp[s][3]);
@@ -10592,7 +10601,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       reanchors: this.reanchors,
       repeats: this.repeats,
       refusedRows: this.refusedRows,
-      unparsable: this.unparsable
+      unparsable: this.unparsable,
+      leadNs: this.leadNs
     };
     if (this.rows === 0) return { text: null, reason: 'no-row', info: info };
     if (this.records === 0) return { text: null, reason: 'no-optical-record', info: info };
@@ -12102,7 +12112,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       let x = parseInt(s, 10);
       if (x < 1e11) x *= 1000;
       if (x < 1e11 || x > 4e12) return null;
-      return { tMs: x - tzOffset(x), offsetMin: -tzOffset(x) / 60000 };
+      /* Clock Contract §1 (Tern #26398, C1) — `offsetMin` is for an input that STATES a zone, and a
+         numeric epoch states none. This line read the offset of the parsing computer, so one host stamp
+         gave -240 in New York and 840 in Kiritimati, and `parsePPG` and `analyze` carried that number.
+         `clock.js` `_ckNumEpoch` answers null for the same input. The floating `tMs` half stays (§2.1). */
+      return { tMs: x - tzOffset(x), offsetMin: null };
     }
     // 2/3 — ISO-8601 (zone authoritative if present, else components verbatim)
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?\s*(Z|[+-]\d{2}:?\d{2})?$/);
@@ -12606,7 +12620,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       const first = +c[3];
       const n = +c[4];
       const ch = (c[1] || '').trim();
-      const row = { stream: ch, value: +c[2], first: first, n: n };
+      /* ∅ An empty value field is a run whose value nobody recorded, not a run held at 0. The span comes
+         from the start and the count, so the row stays good. */
+      const value = c[2].trim() === '' || !Number.isFinite(+c[2]) ? null : +c[2];
+      const row = { stream: ch, value: value, first: first, n: n };
       out.rows.push(row);
       if (!out.byChannel[ch]) out.byChannel[ch] = [];
       out.byChannel[ch].push(row);
@@ -12615,6 +12632,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* A sidecar with no rule line cannot be compared against anything; an EMPTY one that DOES carry
        its rule is a real observation at that rule — the writer looked and emitted nothing. Those are
        different facts and the flag keeps them apart. */
+    /* ∅ TEXT THAT IS NOT A RUNS FILE IS NOT A RUNS FILE WITH NO RUNS (Tern #26958). With no rule line,
+       no column header, no final line and no data row, nothing in the text came from the writer: a web
+       page or a damaged file says nothing about the signal. It gets its own reason, because "empty" is
+       false for it. One of the four is enough to read the file, so a bad row beside a header keeps
+       the good rows. The twin in `oxydex-dsp.js` has the same rule. */
+    if (!out.params && !out.sawHeader && out.runsDetected == null && out.examined == null && !out.rows.length) return { err: 'sidecar-unreadable' };
+    /* ∅ A BAD ROW IS A RUN THAT NOBODY CAN READ (Tern #27024). When each data row is bad, "zero runs" has
+       no support, so the answer is a refusal under the name ECGDex gives this state. The key exists on
+       this road only. One good row is enough to keep the file, with the flag. */
+    if (out.malformed && !out.rows.length) out.err = 'runs-rows-unplaced';
     out.comparable = out.minRun != null;
     return out;
   }
@@ -12841,6 +12868,29 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* `held` stays beside `spans` and never joins it: the spans are the RAIL census, and the sidecar
        cross-check and the export both count them as that. */
     return { spans, held: heldRuns(x, railHi), lo, hi, railLo, railHi, loQualifies, hiQualifies, eightBit, annotations: ann };
+  }
+
+  /* THE RUNS WHERE EVERY CHANNEL HOLDS ITS VALUE TOGETHER, longer than `minRun` samples. The caller
+     gives the limit in TIME (`PI_ABSENT_MIN_SEC` × the rate of the record), so the limit is the same
+     2 s at 55 Hz and at 125 Hz. `heldRuns` has a limit in samples (`PIN_HELD_RUN`), which is 3.6 s
+     at 55 Hz, so a lost run of 2.6 s was in no census and stayed in the perfusion index (board
+     #20164, ruling #20183). A sample that is not finite on a channel ends the run on that channel.
+     Returns inclusive [first, last] pairs, as `envelopeAbsent` does. */
+  function heldTogether(chs, minRun) {
+    /** @type {Array<[number, number]>} */
+    const out = [];
+    if (!Array.isArray(chs) || !chs.length || !(minRun >= 1)) return out;
+    const n = chs[0].length;
+    for (const c of chs) if (!c || c.length !== n) return out;
+    let first = 0;
+    for (let i = 1; i <= n; i++) {
+      let same = i < n;
+      for (let c = 0; same && c < chs.length; c++) if (chs[c][i] !== chs[c][i - 1]) same = false;
+      if (same) continue;
+      if (i - first > minRun) out.push([first, i - 1]);
+      first = i;
+    }
+    return out;
   }
 
   /* The runs of one value that are too long for a pulse, wherever the value sits. `ceiling` is the
@@ -13358,6 +13408,94 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return out;
   }
 
+  /* The host stamps go back by 287 ms at most with no step of the clock, so 1 s back is a step.
+     LIMIT: steps back that are each smaller are not counted, and their sum stays in the axis. */
+  const PPG_HOST_BACK_MS = 1000;
+
+  /* HOW FAR THE HOST IS BEHIND THE AXIS AT A DEVICE STEP, in ms, 0 or less. The axis goes on at the host stamp
+     less this value. The host gives the place, because the counter before the step is another clock state.
+     But a host clock that was set back reads less than the axis already holds, and the axis would run back
+     over its own samples. Two values can show that, and the one nearer to 0 is right:
+       · the stamp less the axis. A small forward step of the counter also makes it negative;
+       · `hostBackMs`, the sum of the steps back of the host stamps. A later forward step does not end it.
+     So a small forward device step alone gives 0, and the axis goes back to the host. */
+  function _seamShiftMs(curMs, prevMs, prevRelMs, hostBackMs) {
+    return Math.min(0, Math.max(prevMs - prevRelMs + Math.min(0, curMs - prevMs), hostBackMs));
+  }
+
+  /* One mark for one row: a counter step in the row of a host step takes the mark over. */
+  function _markClock(marks, idx, tMs, dev, stepMs) {
+    if (marks.length && marks[marks.length - 1].idx === idx) marks.pop();
+    marks.push({ idx: idx, tMs: tMs, dev: dev, stepMs: stepMs });
+  }
+
+  /* THE PLACE OF EACH CLOCK MARK ON THE FINISHED AXIS. A mark is a row where the counter or the host stamp
+     stepped. The box writes a row only for a step over 60 s, so a smaller host step is known here alone. */
+  function _clockPlaces(marks, t0Ms, relMsAt) {
+    const out = [];
+    for (const m of marks) {
+      const rel = relMsAt(m.idx);
+      if (t0Ms != null && rel != null && isFinite(rel)) out.push({ idx: m.idx, tMs: m.tMs, axisMs: t0Ms + rel, dev: m.dev, stepMs: m.stepMs });
+    }
+    return out;
+  }
+
+  /* THE SEAM READER USES THE SHIFT OF THE AXIS. A sidecar row whose stamp and kind are those of a mark sits where
+     the axis put that mark. Before a row with no mark, each small host step that came first gives its shift. */
+  function _placeOnAxis(row, places, st) {
+    const dev = row.deviceStepMs,
+      pd = row.phoneDeltaMs;
+    if (!places || typeof dev !== 'number' || typeof pd !== 'number') return null;
+    const isDev = dev < -PPG_RESYNC_BOUND_MS || dev - Math.max(0, pd) > PPG_RESYNC_BOUND_MS;
+    for (let j = st.next; j < places.length; j++) {
+      const p = places[j];
+      if (p.dev !== isDev || Math.abs(p.tMs - row.tMs) > 1) continue;
+      st.next = j + 1;
+      st.shift = row.tMs - p.axisMs;
+      return p;
+    }
+    const before = row.tMs - Math.max(0, pd);
+    while (st.next < places.length && places[st.next].tMs <= before && (places[st.next].dev || places[st.next].stepMs >= -PPG_RESYNC_BOUND_MS)) {
+      st.shift = places[st.next].tMs - places[st.next].axisMs;
+      st.next++;
+    }
+    return null;
+  }
+
+  /* A HOST STEP MOVES THE STAMP AND NOT THE AXIS. `relSec` follows the device counter through a backward
+     step, and it follows the host through a forward step when both sides hold enough anchors. `row` holds both steps
+     of its interval. When the device step is sane and the host step is not, the host clock was set, and
+     the stamp of this row and of each later row is off the axis by the same amount. `shift` is that
+     amount, summed in file order; the position is the stamp less the shift.
+     A row whose stamp is before the record can also belong to an earlier stretch of the stream, and
+     the stamps cannot tell the two apart. Then the row is moved only when `at_rel_ms`, its device time
+     from the start of the stream, agrees. A row with a step missing keeps its stamp.
+     At a device step the parser puts the axis back on the host, so the shift ends there. After a backward
+     host step it does not: the axis goes on, and the shift stays (`_seamShiftMs`).
+     This is the rule for a row that `_placeOnAxis` cannot place. */
+  function _ppgSeamPos(row, shift, startMs, t0Ms, relSec, N) {
+    const pos = row.tMs - shift,
+      dev = row.deviceStepMs,
+      pd = row.phoneDeltaMs;
+    if (typeof dev !== 'number' || typeof pd !== 'number') return { pos: pos, shift: shift };
+    if (dev < -PPG_RESYNC_BOUND_MS || dev - Math.max(0, pd) > PPG_RESYNC_BOUND_MS) {
+      // as `_seamShiftMs` does: after a backward host step the axis did not go back to the host
+      const after = shift < -PPG_RESYNC_BOUND_MS || pd < -PPG_RESYNC_BOUND_MS ? shift + Math.min(0, pd) : 0;
+      return { pos: row.tMs - after, shift: after };
+    }
+    const step = pd - dev,
+      moved = pos - step;
+    if (Math.abs(step) <= PPG_RESYNC_BOUND_MS || startMs == null || !isFinite(startMs) || moved < startMs) return { pos: pos, shift: shift };
+    if (step > 0) {
+      // a forward host step that the axis took leaves a hole as long as the step, and the hole ends at this stamp
+      let k = 0;
+      while (k < N && t0Ms + relSec[k] * 1000 < pos) k++;
+      if (k > 0 && k < N && t0Ms + relSec[k] * 1000 - pos <= PPG_RESYNC_BOUND_MS && (relSec[k] - relSec[k - 1]) * 1000 > step / 2) return { pos: pos, shift: shift };
+    }
+    if (pos < startMs && !(typeof row.atRelMs === 'number' && Math.abs(row.atRelMs - (moved - startMs)) <= PPG_RESYNC_BOUND_MS)) return { pos: pos, shift: shift };
+    return { pos: moved, shift: shift + step };
+  }
+
   /* PLACES THE SEAMS THE BOX RECORDED ON THIS NODE'S OWN SAMPLE AXIS. Pure and exported, so the
      placement is testable without a synthetic overnight recording: `t0Ms` + `relSec[i]` is the one
      axis a seam does not break (the host anchored it), and a seam lands on the FIRST SAMPLE AT OR
@@ -13377,13 +13515,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      non-monotone axis would place a seam LATE, never on the wrong side of the recording. */
   /* `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
      cut is LOCATED, so it counts as placed, and it contributes no index: no scored beat spans it. */
-  function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n, edgeMs) {
+  function placeRecordedPpgSeams(recordedSeams, t0Ms, relSec, n, edgeMs, places) {
     const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = n > 0 && relSec && relSec.length ? Math.min(n, relSec.length) : 0;
     const stamps = [];
+    const st = { shift: 0, next: 0 };
     for (let i = 0; i < recordedSeams.length; i++) {
-      const tMs = recordedSeams[i] && recordedSeams[i].tMs;
+      let tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (t0Ms == null || !isFinite(t0Ms) || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
         continue;
@@ -13395,6 +13534,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          it, so the record is one stretch. `startMs` is the first sample of the WHOLE record; an
          edge object of an older build has none and keeps its former reading. */
       const startMs = edgeMs ? (isFinite(edgeMs.startMs) ? edgeMs.startMs : null) : t0Ms + relSec[0] * 1000;
+      const onAxis = _placeOnAxis(recordedSeams[i], places, st);
+      if (onAxis) tMs = onAxis.axisMs;
+      else {
+        const at = _ppgSeamPos(recordedSeams[i], st.shift, startMs, t0Ms, relSec, N);
+        tMs = at.pos;
+        st.shift = at.shift;
+      }
       if (startMs != null && tMs < startMs) {
         out.unplaced++;
         out.beforeStart++;
@@ -13405,6 +13551,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         continue;
       }
       if (!edgeMs && tMs === startMs) {
+        out.placed++;
+        continue;
+      }
+      /* The row itself, when it is known. After a small forward counter step the axis goes back at the next
+         device step, and the first sample at or after that place is then too early. */
+      if (onAxis && onAxis.idx > 0 && onAxis.idx < N) {
+        out.seamIdx.push(onAxis.idx);
         out.placed++;
         continue;
       }
@@ -13423,6 +13576,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       out.seamIdx.push(k);
       out.placed++;
     }
+    out.seamIdx.sort(function (a, b) {
+      return a - b;
+    });
     return out;
   }
 
@@ -13525,6 +13681,41 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          a consumer that reads the count and not the pair is the whole failure mode here. */
       reason: unplaced > 0 ? 'seams-unplaced-on-axis' : null
     };
+  }
+
+  /* THE SEAM FILE OF A HEADBAND, FOR ITS OPTICAL SAMPLES. The headband has one frame file, and the seam
+     file beside it says `stream=muse`. `parsePpgSeams` refuses that name as another stream, which is
+     correct for a file that a nearest-stamp pick hands over. The caller here paired the file with the
+     frames that hold the optical samples. PpgDex and the PAT worker both load this file, so the change of
+     name is in this one place.
+     The name alone is not sufficient. `at_rel_ms` counts from the first PACKET, and the record starts at
+     the first OPTICAL sample. `leadMs` is the device time between the two (`info.leadNs` of
+     `MuseFrame.OpticsPpg`). `idx` counts packets, so it names no optical sample. A value that cannot be
+     put on the optical axis is written `nan`, which the reader takes as absent: with no `leadMs`, and in
+     a later session of the recorder, which counts from its own first packet. A `# final` line ends a
+     session. The writer puts `rows=appended-at-resume` in the file when a session opens it again, so that
+     line starts a later session also. Where it is absent, an `idx` that does not increase shows one. */
+  function museSeamsText(text, leadMs) {
+    if (text == null) return null;
+    let known = typeof leadMs === 'number' && isFinite(leadMs),
+      lastIdx = -Infinity;
+    return String(text)
+      .split(/\r?\n/)
+      .map(function (line) {
+        if (/^\s*#/.test(line)) {
+          if (/^\s*#\s*final\b/.test(line) || /\brows=appended-at-resume\b/.test(line)) known = false;
+          return line.replace(/\bstream=muse\b/i, 'stream=ppg');
+        }
+        const c = line.split(';');
+        if (c.length < 7 || /^\s*phone_ts\s*$/.test(c[0])) return line;
+        const at = c[6].trim() === '' ? NaN : +c[6];
+        if (+c[1] <= lastIdx) known = false;
+        lastIdx = +c[1];
+        c[1] = 'nan';
+        c[6] = known && isFinite(at) ? (at - /** @type {number} */ (leadMs)).toFixed(3) : 'nan';
+        return c.join(';');
+      })
+      .join('\n');
   }
 
   /* Attaches the parsed seam sidecar to a record and returns the SAME record. One body, so the
@@ -13730,7 +13921,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       segNs0 = null,
       segBaseNs = 0,
       prevRelNs = NaN,
-      preResyncAnchorsDropped = 0;
+      preResyncAnchorsDropped = 0,
+      hostBackMs = 0; // how far the host stamps went back, see `_seamShiftMs`
+    const clockMarks = [];
     const resyncs = [];
     let pcols = null;
     /* The headerless layout, locked ONCE by the vote above. `tailVoted` records that the ballot already
@@ -13749,6 +13942,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        what separates them, and they cost one increment per line — no parse, nothing on the hot path.
        `rowsSeen` counts BEFORE the field floor on purpose: a two-column junk file has rows, and counting
        after that floor would report it as an absence, which is the very confusion this fixes. */
+    let headerRepeats = 0;
     let rowsSeen = 0,
       rowsShaped = 0;
     // Minimum data-row field count. 6 for the Verity layout; a single-optical-column file
@@ -13771,9 +13965,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          comment that did would silently become the header. */
       if (line.charCodeAt(0) === 35) continue;
       const p = line.split(';');
-      if (/timestamp/i.test(line) && !pcols) {
+      if (/timestamp/i.test(line)) {
         const hc = ppgColsFromHeader(line);
-        if (hc) {
+        /* ∅ A REPEATED HEADER IS NOT A BAD ROW. It has no sample, so it is no row that the sensor lost.
+           The columns must be the same: a header with other columns still counts as a dropped row. */
+        if (pcols && hc && JSON.stringify(hc) === JSON.stringify(pcols)) {
+          headerRepeats++;
+          continue;
+        }
+        if (hc && !pcols) {
           pcols = hc;
           if (hc.chIdx.length === 1) minFields = 3;
           // The dual-wavelength row is FIVE fields (phone;ns;ch0;ch1;motion). The default of 6 is the
@@ -13908,6 +14108,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       }
       // sensor ns → relative seconds (BigInt: values exceed Number safe range)
       let relNs = 0;
+      /* A HOST CLOCK THAT WAS SET BACK. The text compare costs no parse, and it is right for ISO stamps; in another
+         layout it can only miss a step or ask for one parse too many. */
+      if (prevPhoneRaw != null && p[0] < prevPhoneRaw) {
+        const a = parseTimestamp(prevPhoneRaw),
+          b = parseTimestamp(p[0]);
+        const back = a && b && a.tMs != null && b.tMs != null ? b.tMs - a.tMs : 0;
+        if (b && back < -PPG_HOST_BACK_MS) {
+          hostBackMs += back;
+          _markClock(clockMarks, nsArr.length, b.tMs, false, back);
+        }
+      }
       try {
         /* ── F3 · A LAYOUT THAT NAMES NO COUNTER COLUMN HAS NO COUNTER ───────────────────────────
            This line read `pcols && pcols.ns >= 0 ? pcols.ns : 1`, so a header that matched no
@@ -13988,7 +14199,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
                  removed. The honest anchor is then the PREVIOUS row's position — an unmeasured gap
                  contributes nothing rather than a fabricated duration (§∅ / Clock Contract §2.6) —
                  and the seam is recorded with `phoneDeltaMs: null` so the absence stays visible. */
-              segBaseNs = t0Ms != null && curTs && curTs.tMs != null ? (curTs.tMs - t0Ms) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
+              if (t0Ms != null && curTs && curTs.tMs != null) {
+                if (prvTs && prvTs.tMs != null && isFinite(prevRelNs)) hostBackMs = _seamShiftMs(curTs.tMs - t0Ms, prvTs.tMs - t0Ms, prevRelNs / 1e6, hostBackMs);
+                _markClock(clockMarks, nsArr.length, curTs.tMs, true, devDeltaMs);
+              }
+              segBaseNs = t0Ms != null && curTs && curTs.tMs != null ? (curTs.tMs - t0Ms - hostBackMs) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
               segNs0 = b;
               /* ONE DEVICE CLOCK PER AXIS (Clock Contract §7). Re-anchoring `relNs` makes the axis
                  CONTINUOUS; it does not make the pre-seam samples the same CLOCK. `hostAxis` measures
@@ -14629,7 +14844,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         _prev = i;
       }
     } else {
-      for (let i = 0; i < n; i++) relSec[i] = i / fs;
+      /* ∅ This road places EVERY row by its index, and a row with no counter has no other place. It is
+         an estimate here as it is above, so the count says so (row `rows-placed-by-index-…`, 2026-12-25). */
+      for (let i = 0; i < n; i++) {
+        relSec[i] = i / fs;
+        if (!Number.isFinite(nsArr[i])) relSecFilledRows++;
+      }
     }
     const chArr = nCh === 1 ? [Float32Array.from(ch0)] : nCh === 2 ? [Float32Array.from(ch0), Float32Array.from(ch1)] : [Float32Array.from(ch0), Float32Array.from(ch1), Float32Array.from(ch2)];
     /* §∅ P5 clause 2 — the `_PPGRUNS.txt` companion, when the ingest attached one. Parsed ONCE
@@ -14637,7 +14857,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        which is the same label `_PPG.txt`'s header uses — so the two sides are joined on a name
        both files actually carry, not on an index one of them merely implies. */
     const _runsParsed = parsePinnedRuns(opts && opts.runsText);
-    /* ∅ A PRESENT, EMPTY sidecar takes the NO-SIDECAR road below, because that road publishes the
+    /* ∅ A PRESENT sidecar that is empty, unreadable or without one good row takes the NO-SIDECAR road below, because that road publishes the
        absence (`pinnedCrossCheck: null`) rather than a zero. The reason travels on the record. */
     const _runsEmptyReason = _runsParsed && _runsParsed.err ? _runsParsed.err : null;
     const _runs = _runsEmptyReason ? null : _runsParsed;
@@ -14846,6 +15066,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          that wants to refuse a duration spanning a seam has the seam; one that ignores the field gets
          an axis that no longer silently spans it, which is the half that cannot be opted out of. */
       clockResyncs: resyncs.length ? resyncs : undefined,
+      // for `placeRecordedPpgSeams`
+      clockPlaces: clockMarks.length ? _clockPlaces(clockMarks, t0Ms, (i) => relSec[i] * 1000) : undefined,
       /* THE OFFSET SEGMENTS, and they are published whether or not any rate could be measured —
          a reader who cannot see the segmentation cannot tell a corrected night from an uncorrected
          one. Present only when the stream produced more than one, so a clean single-segment night's
@@ -14922,6 +15144,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          dropped row leaves no hole in them. Published per cause and per column; a column this layout
          does not carry reads `null`, never `0`, because a `0` would claim the column was checked. */
       rowsSeen,
+      headerRepeats, // header lines after the first, with the same columns: they are not rows
       rowsShaped,
       rowsDropped: drop.short + drop.layout + drop.ch0 + drop.ch1 + drop.ch2 + drop.ambient,
       rowsDroppedBy: {
@@ -15286,13 +15509,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* `opts.seamsText` is the `…_PPGSEAMS.txt` companion's bytes when the caller paired one. LAST and
        OPTIONAL per §🧪: a call without it leaves `_rec` byte-identical, so no existing fixture moves. */
     /* ∅ `pinnedCrossCheck` is null on both roads, and a reader cannot tell "no sidecar was paired"
-       from "the paired sidecar was empty". This key names the second, and it exists on no other
+       from "the paired sidecar was empty or unreadable". This key names the second, and it exists on no other
        road, so no record that carries a sidecar or none moves. */
     if (_runsEmptyReason)
       /** @type {any} */ (_rec).pinnedSidecarReason =
-        'pinned-runs sidecar present and empty (' +
-        _runsEmptyReason +
-        ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
+        _runsEmptyReason === 'sidecar-unreadable'
+          ? 'pinned-runs sidecar present, and it could not be read (sidecar-unreadable) — no rule line, no column header, no final line and no data row: validity ABSENT, never zero runs'
+          : _runsEmptyReason === 'runs-rows-unplaced'
+            ? 'pinned-runs sidecar present, and none of its rows could be read (runs-rows-unplaced) — each data row is malformed, and a bad row is a run that nobody can read: validity ABSENT, never zero runs'
+            : 'pinned-runs sidecar present and empty (' +
+              _runsEmptyReason +
+              ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero runs';
     return attachPpgSeams(_rec, { seamsText: opts && opts.seamsText });
   }
 
@@ -15681,21 +15908,74 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      record/gap plumbing and lets a test assert that EXACTLY the dissenters are re-detected, with the
      majority sign, and that a unanimous set is touched not at all.
      → the number of channels replaced (0 whenever there is no strict majority to adopt). */
-  function applyConsensusPolarity(perChannel, redetect) {
+  function applyConsensusPolarity(perChannel, redetect, fs) {
     if (!perChannel || !perChannel.length) return 0;
-    const signs = perChannel.map((pc) => (pc ? pc.sign : null));
-    const maj = consensusSign(signs);
+    const maj = polarityVote(perChannel, fs).maj;
     if (maj === 0) return 0;
     let changed = 0;
     for (let i = 0; i < perChannel.length; i++) {
-      if (signs[i] !== maj) {
+      const sign = perChannel[i] ? perChannel[i].sign : null;
+      if (sign !== maj) {
         perChannel[i] = redetect(i, maj);
         changed++;
       }
     }
     return changed;
   }
-
+  /* THE SHARE OF BEATS TWO CHANNELS HAVE IN COMMON. Each beat of `a` takes the nearest beat of `b`. The
+     median of those lags is the lag of the pair, and the share is the part of the beats that is within
+     `POL_LAG_TOL_SEC` of it. The answer is the smaller share of the two directions.
+     Two channels of one polarity mark the same beats, so their lag is small and constant. Noise marks its
+     own places. Made-up signals at 55 and 176 Hz: noise against a pulse, or against noise, gives 0.22 or
+     less. LIMIT: for two channels of OPPOSITE polarity the lag can be near half a beat, and then the
+     share can fall below the limit. No majority depends on that: it has two voters of one sign. */
+  const POL_LAG_TOL_SEC = 0.06;
+  const POL_SHARE_MIN = 0.5;
+  const POL_MIN_BEATS = 5; // a few beats always agree with their own median lag
+  function _sharedBeats(a, b, fs) {
+    if (!a || !b || !(fs > 0) || a.length < POL_MIN_BEATS || b.length < POL_MIN_BEATS) return 0;
+    const oneWay = (x, y) => {
+      const lags = [];
+      let j = 0;
+      for (const at of x) {
+        while (j + 1 < y.length && Math.abs(y[j + 1] - at) <= Math.abs(y[j] - at)) j++;
+        lags.push(y[j] - at);
+      }
+      const mid = median(lags);
+      return lags.filter((l) => Math.abs(l - mid) <= POL_LAG_TOL_SEC * fs).length / lags.length;
+    };
+    return Math.min(oneWay(a, b), oneWay(b, a));
+  }
+  /* WHO VOTES ON THE POLARITY. A channel that passes the voter test of the beat consensus
+     (`_consVoterOk`) and that shares its beats with another such channel. A channel with no pulse still
+     gets a sign from `orient`, and that sign says nothing. Two such channels were a strict majority
+     against one good channel, and the pass then inverted the only channel that carried the pulse. The
+     voter test reads the rate only, and filtered noise has a plausible rate, so the beats decide.
+       · fewer than two voters with a sign, or a tie between them: `maj` is 0, and nothing moves;
+       · a strict majority of the voters: `maj` is its sign when any channel disagrees, voter or not.
+         A channel that was detected upside down can fail the test for that reason, so the
+         re-detection must still reach it.
+     `signs` is what a dissent stamp reads. A channel with no vote is `null` there, unless the pass
+     re-detects it. Read it BEFORE the pass.
+     Without `fs` no beat can be judged, and each channel votes. */
+  function polarityVote(perChannel, fs) {
+    const all = Array.from(perChannel || [], (pc) => (pc && pc.sign != null ? pc.sign : null));
+    if (!(fs > 0)) return { signs: all, maj: consensusSign(all) };
+    const able = all.map((sign, i) => sign != null && _consVoterOk(perChannel[i].peaks, fs));
+    const votes = all.map(() => null);
+    for (let i = 0; i < all.length; i++)
+      for (let k = i + 1; k < all.length; k++)
+        if (able[i] && able[k] && _sharedBeats(perChannel[i].peaks, perChannel[k].peaks, fs) >= POL_SHARE_MIN) {
+          votes[i] = all[i];
+          votes[k] = all[k];
+        }
+    const neg = votes.filter((v) => v === -1).length;
+    const pos = votes.filter((v) => v === 1).length;
+    if (neg + pos < 2 || neg === pos) return { signs: votes, maj: 0 };
+    const sign = neg > pos ? -1 : 1;
+    const signs = votes.map((v, i) => (v == null && all[i] === -sign ? all[i] : v));
+    return { signs, maj: signs.includes(-sign) ? sign : 0 };
+  }
   function consensusSign(signs) {
     if (!signs || signs.length < 2) return 0;
     let neg = 0,
@@ -17115,6 +17395,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     if (!tt) return { events: [], index: null, reason: 'no beat-time series — tt absent' };
     if (tt.length !== N) return { events: [], index: null, reason: 'tt/nn length mismatch ' + tt.length + ' ≠ ' + N };
     if (N < 60) return { events: [], index: null, reason: 'beats ' + N + ' < 60' };
+    /* ∅ An interval that is not a number spreads through each average below and removes events with no
+       trace. `correctRR` drops such an interval first, so this is for a direct caller. */
+    if (!nn.every(Number.isFinite)) return { events: [], index: null, reason: 'non-finite-interval' };
     const tEnd = tt[N - 1];
     // F10 — refuse an implausible SPAN before `M` sizes six arrays from it (see PPG_MAX_SPAN_S).
     if (!isFinite(tEnd) || tEnd > PPG_MAX_SPAN_S) return { events: [], index: null, reason: 'implausible-span' };
@@ -17333,7 +17616,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        straddles a time discontinuity, which is the DISCONTINUITY case of the owner's 2026-09-17
        ruling — a discontinuity refuses, and only reduced coverage annotates. The refusal is PER ARM:
        the beat-to-beat arm below holds its own population and its own reason. (Muse N1-21.) */
-    const dispersionReason = keep.length >= 2 ? null : 'omit-leaves-under-2-intervals';
+    const dispersionReason = keep.length < 2 ? 'omit-leaves-under-2-intervals' : keep.every(Number.isFinite) ? null : 'non-finite-interval';
     const base = keep;
     const meanRR = dispersionReason ? null : mean(base),
       sdnn = dispersionReason ? null : std(base); // dispersion: over ALL accepted NN, minus non-measurements
@@ -17345,6 +17628,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     let sumSq = 0,
       cnt = 0,
       nn50 = 0,
+      badPairs = 0,
       omittedPairs = 0;
     for (let i = 1; i < nn.length; i++) {
       if (cleanMask && !(cleanMask[i - 1] && cleanMask[i])) continue;
@@ -17361,6 +17645,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         continue;
       }
       const d = nn[i] - nn[i - 1];
+      if (!Number.isFinite(d)) {
+        badPairs++;
+        continue;
+      }
       sumSq += d * d;
       cnt++;
       if (Math.abs(d) > 50) nn50++;
@@ -17370,7 +17658,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        `cleanMask` and `adj` had excluded: the published number was the one the caller refused. The
        caller cannot tell that from the numbers, because the old return carried no population and no
        reason. `nBeatPairs` now travels beside them. (Muse N1-21.) */
-    const beatPairReason = cnt >= 1 ? null : 'no-clean-adjacent-pair';
+    const beatPairReason = badPairs ? 'non-finite-interval' : cnt >= 1 ? null : 'no-clean-adjacent-pair';
     const rmssd = beatPairReason ? null : Math.sqrt(sumSq / cnt),
       pnn50 = beatPairReason ? null : (100 * nn50) / cnt;
     const hr = meanRR == null ? null : 60000 / meanRR;
@@ -17580,10 +17868,24 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      ln(M / alpha) times the variance that stays without it, and M counts the independent frequencies.
      The search goes to 0.4 Hz, or to the mean Nyquist when that is higher: a wave above HF must be found,
      or its leakage reads as HF. Returns the power of each band after its noise part, its share of the
-     variance about the trend, and the reason that a band has no value. `null` when the series has no variance or span. */
+     variance about the trend, and the reason that a band has no value. `null` when the series has no variance
+     or span, or when `pavAxisReason` refuses its time axis. */
+  /* The search goes to half the median beat rate, so its cost grows without a limit as the median step goes
+     to 0. The step must thus increase, and its median must be an interval that a heart can have: 300 ms is
+     the lower limit that `correctRR` uses. */
+  const PAV_MIN_STEP_SEC = 0.3;
+  function pavAxisReason(t) {
+    const steps = [];
+    for (let i = 1; i < t.length; i++) {
+      const d = t[i] - t[i - 1];
+      if (!(d > 0) || !Number.isFinite(d)) return 'time-axis-not-increasing';
+      steps.push(d);
+    }
+    return steps.length && median(steps) < PAV_MIN_STEP_SEC ? 'beat-step-under-300-ms' : null;
+  }
   function pavWaves(t, y) {
     const N = y.length;
-    if (N < 3) return null;
+    if (N < 3 || pavAxisReason(t)) return null;
     const span = t[N - 1] - t[0];
     if (!(span > 0)) return null;
     const steps = [];
@@ -17768,6 +18070,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (seams.some((s) => s >= w0 && s < w1)) why = 'clock-seam';
       else if (gaps.some((g) => g[0] < w1 && g[1] > w0)) why = 'time-gap';
       else if (n < PAV_MIN_BEATS) why = 'underpowered';
+      else why = pavAxisReason(wt);
       let sp = null;
       if (!why) {
         const y = new Array(n);
@@ -17819,10 +18122,32 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     out.lfhf = r2(median(valid.map((w) => w.lfhf)));
     return out;
   }
+  /* A band below 100 ms² keeps three significant figures, as in PulseDex and ECGDex. The limit was 1 ms²
+     once, and a band of 1.5 ms² then moved by a third
+     (row 2026-12-26-ecgdex-and-ppgdex-round-a-small-band-power-to-a-whole-number). */
   function ppgBandMs2(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
     if (v === 0) return 0;
-    return Math.abs(v) >= 1 ? Math.round(v) : Number(v.toPrecision(3));
+    return Math.abs(v) >= 100 ? Math.round(v) : Number(v.toPrecision(3));
+  }
+  /* The bands of an epoch, and their medians over the epochs, print one decimal. Below 10 ms² they keep
+     three significant figures, because one decimal gave a true 0.034 ms² as 0 (Tern #28471). */
+  function ppgEpochBandMs2(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    return Math.abs(v) < 10 ? Number(v.toPrecision(3)) : r1(v);
+  }
+  /* The median of one band over at least three epochs that hold it, or null. */
+  function ppgEpochBandMedian(rows, band) {
+    const vals = rows.map((e) => e[band]).filter((v) => v != null && isFinite(v));
+    return vals.length >= 3 ? ppgEpochBandMs2(median(vals)) : null;
+  }
+  /* The three robust bands and their total. DEEP-AUDIT §10: the total is DEFINED as the sum of the
+     reported bands. Twelve figures drop only the floating-point dust of that sum. */
+  function ppgRobustBands(rows) {
+    const vlf = ppgEpochBandMedian(rows, 'vlf'),
+      lf = ppgEpochBandMedian(rows, 'lf'),
+      hf = ppgEpochBandMedian(rows, 'hf');
+    return { vlf, lf, hf, tp: vlf != null && lf != null && hf != null ? Number((vlf + lf + hf).toPrecision(12)) : null };
   }
   function lombScargle(tt, nn) {
     if (nn.length < 8) return null;
@@ -17860,7 +18185,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const spanSec = t.length > 1 ? t[t.length - 1] - t[0] : 0;
     const resFloorHz = spanSec > 0 ? 1 / spanSec : Infinity;
     const bandRefused = (b) => resFloorHz >= bands[b][1];
-    const spanReason = 'span-below-band-resolution';
+    // ∅ An input that is not a number makes each band NaN, and the span is then not the cause.
+    const spanReason = !nn.every(Number.isFinite) ? 'non-finite-interval' : !t.every(Number.isFinite) ? 'non-finite-beat-time' : 'span-below-band-resolution';
     const fmin = 0.003,
       fmax = 0.4,
       df = 0.002;
@@ -18200,7 +18526,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       A += p.A;
       B += p.B;
     }
-    if (!used || !B || !A) return null;
+    /* ∅ Three causes give no value, and each has its name. `-log(A / B)` needs a pair at each length. */
+    const reason = !used ? 'no-run-over-floor' : !B ? 'no-template-pair' : !A ? 'no-longer-template-pair' : null;
+    if (reason) return { value: null, reason, segments: used, covered };
     return { value: r2(-Math.log(A / B)), segments: used, covered };
   }
   function sampEn(nn, m, r) {
@@ -18316,7 +18644,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   /* §3.2 — the `…_ACCRUNS.txt` validity sidecar as wall-clock spans, one per recorded blanking run.
      A node-local copy of ECGDex's `parseAccRunsTimed`: nodes never import each other (ARCHITECTURE
      -PRINCIPLES §2). Column 0 is the run's first-sample stamp, column 5 its duration in ms. A row that
-     does not parse adds no span, so a damaged sidecar can only blank LESS, never invent a run. */
+     does not parse adds no span, so a damaged sidecar can only blank LESS, never invent a run. `malformed`
+     counts each such row: the gap that it stood for stays in the signal, so a reader must be told. */
   function parseAccRunsTimed(text) {
     /* ∅ A PRESENT, EMPTY SIDECAR IS NOT AN ABSENT ONE (owner-deputy ruling 2026-11-26, board
        #9027; the full reading sits on `parsePinnedRuns` in `ppgdex-dsp.js`). The writer stamps its
@@ -18328,7 +18657,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        validity is absent here, and it is never zero runs. */
     if (typeof text !== 'string') return null;
     if (!text.trim()) return { err: 'sidecar-empty' };
-    const out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, noDuration: 0, comparable: false });
+    const out = /** @type {any} */ ({ minRun: null, spans: [], emitted: 0, malformed: 0, noDuration: 0, comparable: false });
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim();
       if (!line) continue;
@@ -18339,17 +18668,24 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       }
       if (/^Phone timestamp;/.test(line)) continue;
       const c = line.split(';');
-      if (c.length < 8) continue;
+      if (c.length < 8) {
+        out.malformed++;
+        continue;
+      }
       const st = parseTimestamp((c[0] || '').trim());
       /* ∅ An empty duration field is absent (Tern #24935 D8). `+''` is 0, so the row gave a span of
-         0 ms and counted as an emitted run. The row adds no span; `noDuration` counts it. */
+         0 ms and counted as an emitted run. The row adds no span; `malformed` counts it, and `noDuration` names it. */
       const durRaw = (c[5] || '').trim();
       if (!durRaw) {
+        out.malformed++;
         out.noDuration++;
         continue;
       }
       const dur = +durRaw;
-      if (!st || !isFinite(dur) || dur < 0) continue;
+      if (!st || !isFinite(dur) || dur < 0) {
+        out.malformed++;
+        continue;
+      }
       out.spans.push({ t0Ms: st.tMs, t1Ms: st.tMs + dur });
       out.emitted++;
     }
@@ -18379,6 +18715,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       firstRowTMs = null,
       segNs0 = null,
       segBaseNs = 0,
+      hostBackMs = 0,
       prevRelNs = NaN;
     const resyncs = [];
     let nNonFinite = 0;
@@ -18428,6 +18765,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       }
       let relNs = NaN;
       const ts = parseTimestamp(p[c.phone >= 0 ? c.phone : 0]);
+      if (ts && ts.tMs != null && prevRowTMs != null && ts.tMs - prevRowTMs < -PPG_HOST_BACK_MS) hostBackMs += ts.tMs - prevRowTMs;
       try {
         const b = BigInt(p[c.ns >= 0 ? c.ns : 1].trim());
         if (ns0 === null) ns0 = b;
@@ -18444,7 +18782,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           if (backward || devDeltaMs > PPG_RESYNC_BOUND_MS) {
             const phoneDeltaMs = ts && ts.tMs != null && prevRowTMs != null ? Math.max(0, ts.tMs - prevRowTMs) : null;
             if (backward || (phoneDeltaMs != null ? devDeltaMs - phoneDeltaMs > PPG_RESYNC_BOUND_MS : devDeltaMs > PPG_GAP_CEIL_MS)) {
-              segBaseNs = firstRowTMs != null && ts && ts.tMs != null ? (ts.tMs - firstRowTMs) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
+              if (firstRowTMs != null && ts && ts.tMs != null && prevRowTMs != null && isFinite(prevRelNs))
+                hostBackMs = _seamShiftMs(ts.tMs - firstRowTMs, prevRowTMs - firstRowTMs, prevRelNs / 1e6, hostBackMs);
+              segBaseNs = firstRowTMs != null && ts && ts.tMs != null ? (ts.tMs - firstRowTMs - hostBackMs) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
               segNs0 = b;
               resyncs.push({
                 idx: out.length,
@@ -18486,6 +18826,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     } else if (_accRuns) {
       /** @type {any} */ (out)._runsSidecar = _accRuns;
       if (_accRuns.spans.length) /** @type {any} */ (out)._blankSpans = _accRuns.spans;
+      else if (_accRuns.malformed) /** @type {any} */ (out)._runsSidecarReason = 'the reader ran and placed no row: ' + _accRuns.malformed + ' malformed row(s)';
     }
     return out;
   }
@@ -18527,12 +18868,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        Coverage stays OPTIONAL and LAST, so the twin in the other node and the parity gate keep their
        contract. An uncovered CANDIDATE needs no test of its own, because a structural 0 never reaches
        a positive threshold. A coverage array of the wrong length reads as UNKNOWN coverage, and the
-       null diagnostics below say so. */
+       null diagnostics below say so.
+       A cell that is not a finite number is not known either. One NaN made the threshold NaN, and each
+       cell then passed it, one onset for each 30 s. Such a cell stays out of the statistics and refuses
+       a candidate beside it. With no coverage array, the refusal count shows only when one occurred. */
     const cov = opts.covered && opts.covered.length === n ? opts.covered : null;
+    const known = (i) => (!cov || !!cov[i]) && Number.isFinite(grid[i]);
     let m = 0;
     let nStat = 0;
     for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
+      if (!known(i)) continue;
       m += grid[i];
       nStat++;
     }
@@ -18543,7 +18888,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        threshold that ignores it is not robust, it is blind. */
     let v = 0;
     for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
+      if (!known(i)) continue;
       const d = grid[i] - m;
       v += d * d;
     }
@@ -18553,15 +18898,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     let last = -Infinity;
     let nRefused = 0;
     for (let c = 0; c < n; c++) {
-      if (grid[c] < thr) continue;
+      if (!(grid[c] >= thr) || !Number.isFinite(grid[c])) continue;
       let isMax = true;
       let windowKnown = true;
       for (let k = c - localBins; k <= c + localBins; k++) {
-        if (k >= 0 && k < n && grid[k] > grid[c]) {
+        if (k >= 0 && k < n && known(k) && grid[k] > grid[c]) {
           isMax = false;
           break;
         }
-        if (cov && k >= 0 && k < n && !cov[k]) windowKnown = false;
+        if (k >= 0 && k < n && !known(k)) windowKnown = false;
       }
       if (!isMax) continue;
       /* A refusal must never SUPPRESS, so it runs before the 30 s gap test and leaves `last` alone.
@@ -18578,7 +18923,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* Unconditional, and `null` when nobody looked — the same rule and the same reason as
        `_nonFiniteDropped` in this file. A reader must tell "no candidate was refused" from "this call
        carried no coverage", and a key that appears only when non-zero cannot. */
-    /** @type {any} */ (out)._refusedUncovered = cov ? nRefused : null;
+    /** @type {any} */ (out)._refusedUncovered = cov || nRefused ? nRefused : null;
     /** @type {any} */ (out)._coveredCells = cov ? nStat : null;
     return out;
   }
@@ -18759,7 +19104,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     let gyroBias = 0;
     if (gyroRows && gyroRows.length > 5) {
       const rawGy = gyroRows.map((r) => Math.sqrt(r.x * r.x + r.y * r.y + r.z * r.z));
-      const sortedGy = Array.from(rawGy).sort((a, b) => a - b);
+      const sortedGy = rawGy.filter(Number.isFinite).sort((a, b) => a - b);
       const p10 = sortedGy[Math.floor(sortedGy.length * 0.1)];
       gyroBias = Math.min(isFinite(p10) && p10 > 0 ? p10 : 0, GY_FULL / 4);
       gyroMag = gyroRows.map((r, i) => ({ s: relSecOf(r, _gyroBaseMs), v: rawGy[i] - gyroBias }));
@@ -18777,15 +19122,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        reproduced here. Coverage is tracked separately so absence can be reported AS absence. */
     const covCell = new Uint8Array(nG);
     for (const a of accMag) {
-      if (a.s == null) continue;
+      if (a.s == null || !Number.isFinite(a.v)) continue;
       const g = Math.floor(a.s / dt);
       if (g >= 0 && g < nG) {
         accCell[g] = Math.max(accCell[g], a.v);
-        covCell[g] = 1;
+        covCell[g] = 1; // ∅ only a finite value reaches a cell, so a NaN gives no cover
       }
     }
     for (const a of gyroMag) {
-      if (a.s == null) continue;
+      if (a.s == null || !Number.isFinite(a.v)) continue;
       const g = Math.floor(a.s / dt);
       if (g >= 0 && g < nG) {
         gyCell[g] = Math.max(gyCell[g], a.v);
@@ -19702,8 +20047,21 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   /* Pairs two beat-time series (SECONDS, on the same axis) and returns the stability of their
      disagreement. `maxPairSec` rejects a beat with no counterpart rather than pairing it across a
      dropout — a fabricated pair injects a step the curve would read as wander. */
-  function detectorStability(selfSec, fwSec, maxPairSec) {
-    if (!selfSec || !fwSec || selfSec.length < ALLAN_MIN_PAIRS || fwSec.length < 3) return null;
+  /* A REFUSAL HAS A NAME. Six causes gave one bare null, so a reader could not tell a short record from
+     a device that wrote no usable marker. The return value stays null, because each caller tests it.
+     The optional `diag` object takes the cause and its counts: `too-few-feet`, `too-few-markers`,
+     `too-few-pairs`, `no-time-span`, `short-curve` or `no-slope`. On success `diag.reason` is null.
+     With finite times, 64 pairs always give a time span and a curve, so `no-time-span` and
+     `short-curve` are guards that no made-up input has reached. */
+  function detectorStability(selfSec, fwSec, maxPairSec, diag) {
+    const nSelf = selfSec ? selfSec.length : 0,
+      nDevice = fwSec ? fwSec.length : 0;
+    const refuse = (reason, matched) => {
+      if (diag) Object.assign(diag, { reason, nSelf, nDevice, matched: matched == null ? null : matched, minPairs: ALLAN_MIN_PAIRS });
+      return null;
+    };
+    if (!selfSec || nSelf < ALLAN_MIN_PAIRS) return refuse('too-few-feet');
+    if (!fwSec || nDevice < 3) return refuse('too-few-markers');
     const tol = maxPairSec || 0.3;
     /* ONE MARKER PAIRS WITH ONE FOOT (Tern `v349`, D14). The search below had no such guard, so a
        false foot inside the tolerance took the marker of its true neighbour a second time: 660 feet
@@ -19761,14 +20119,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       ph.push((t - fw[pairs[q][1]]) * 1000);
       bt.push(t);
     }
-    if (ph.length < ALLAN_MIN_PAIRS) return null;
+    if (ph.length < ALLAN_MIN_PAIRS) return refuse('too-few-pairs', ph.length);
     const tau0 = (bt[bt.length - 1] - bt[0]) / (bt.length - 1);
-    if (!(tau0 > 0)) return null;
+    if (!(tau0 > 0)) return refuse('no-time-span', ph.length);
     const curve = allanFromPhase(ph, tau0);
-    if (curve.length < 3) return null;
+    if (curve.length < 3) return refuse('short-curve', ph.length);
     const fit = allanSlopeFit(curve);
     const cls = classifyAllan(fit && fit.slope, fit && fit.se, fit && fit.nTau);
-    if (!cls) return null;
+    if (!cls) return refuse('no-slope', ph.length);
+    if (diag) diag.reason = null;
     let best = curve[0];
     for (const p of curve) if (p.adev < best.adev) best = p;
     return {
@@ -20345,6 +20704,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           )
         : rec.spans,
       clockResyncs: Array.isArray(rec.clockResyncs) ? rec.clockResyncs.filter((c) => c && c.idx > a && c.idx < b).map((c) => Object.assign({}, c, { idx: c.idx - a })) : rec.clockResyncs,
+      clockPlaces: rec.clockPlaces ? rec.clockPlaces.map((c) => Object.assign({}, c, { idx: c.idx - a })) : rec.clockPlaces,
       _preChannels: undefined,
       settleEdgeMs:
         rec.t0Ms != null ? { startMs: rec.t0Ms + rec.relSec[0] * 1000, fromMs: rec.t0Ms + rec.relSec[a] * 1000, toMs: rec.t0Ms + rec.relSec[b - 1] * 1000, endMs: rec.t0Ms + endSec * 1000 } : null,
@@ -20439,7 +20799,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        post-consensus unanimity check is therefore vacuous; this count is not. It travels into the
        detector-agreement result below, where it is the one field that can hint at the failure that
        tool is structurally blind to. */
-    const polarityFlipped = applyConsensusPolarity(perChannel, (i, sgn) => detectChannel(chIn[keepIdx[i]], rec.fs, sgn));
+    const polarityFlipped = applyConsensusPolarity(perChannel, (i, sgn) => detectChannel(chIn[keepIdx[i]], rec.fs, sgn), rec.fs);
     // remap the reference channel onto the deduped set; if the best-SNR channel was itself a
     // duplicate, its first occurrence carries the identical waveform, so the reference is preserved.
     const refIdx = Math.max(
@@ -20761,7 +21121,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        computed across a discontinuity and report nothing wrong, which is the §∅ failure the whole
        seam channel exists to prevent. Row
        2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar, PpgDex leg. */
-    const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n, rec.settleEdgeMs);
+    const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n, rec.settleEdgeMs, rec.clockPlaces);
     const _seamState = _ppgSeamState(rec, _rsPlaced.placed, _rsPlaced.unplaced, _rsPlaced.beforeStart);
     const _clockSeam = !!(rec.clockResyncs && rec.clockResyncs.length) || _rsPlaced.seamIdx.length > 0;
     /* PPGV — the per-beat amplitude of the beats the node already accepts: the consensus spine after
@@ -21159,20 +21519,24 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        transient, and that is the margin here. No sidecar is needed; the census is of the samples. */
     const _envPI = raw.length === rec.n ? envelopeAbsent(rec.spans, rec.n) : null;
     let _piSkip = null;
-    if (_envPI && _envPI.spans && _envPI.spans.length) {
+    {
       const edge = Math.round((PI_EDGE_PERIODS * rec.fs) / PI_EDGE_CORNER_HZ);
-      _piSkip = new Uint8Array(raw.length);
       /* Only a run longer than the longest interval this node accepts as a pulse (`correctRR` keeps
          300 to 2000 ms) is a run with no pulse in it. A shorter run at the floor is the low part of
          one pulse wave, and it stays in the sums. */
       const minRun = Math.round(PI_ABSENT_MIN_SEC * rec.fs);
-      let any = false;
-      for (const sp of _envPI.spans) {
-        if (sp[1] - sp[0] + 1 <= minRun) continue;
-        _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
-        any = true;
+      /** @type {Array<[number, number]>} */
+      const lost = [];
+      if (_envPI && _envPI.spans) for (const sp of _envPI.spans) if (sp[1] - sp[0] + 1 > minRun) lost.push(sp);
+      /* THE WINDOW ALSO FINDS ITS OWN LOST RUNS. The census above takes a held run at 200 samples,
+         and the coverage of the export reads that census, so it stays as it is. Here the limit is
+         2 s in time, on all channels together: where no channel moved for longer than one pulse
+         interval can last, no pulse amplitude was measured. */
+      if (Array.isArray(rec.ch) && rec.ch.length && rec.ch[0].length === raw.length && minRun >= 1) for (const sp of heldTogether(rec.ch, minRun)) lost.push(sp);
+      if (lost.length) {
+        _piSkip = new Uint8Array(raw.length);
+        for (const sp of lost) _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
       }
-      if (!any) _piSkip = null;
     }
     const perfWindow = (t0Sec, t1Sec) => {
       const nSpan = Math.min(raw.length, bp.length);
@@ -21209,6 +21573,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       const dc = dcSum / dcN;
       return dc > 0 ? r2((100 * Math.sqrt(v / acN)) / dc) : null;
     };
+
+    /* THE COVERED SPAN OF THE INDEX (board #20346, Tern #20370). The index leaves out each lost run
+       and the filter edge beside it, and no other field showed that loss: with 300 of 600 s lost,
+       `analyzablePct` read 100. `spanSec` is the length the window read, and `coveredSec` is the
+       part that stayed in the sums. Reduced coverage annotates: the value stays, and the two
+       numbers are beside it, also beside a null. */
+    const perfCover = () => {
+      const nSpan = Math.min(raw.length, bp.length);
+      if (!(rec.fs > 0) || nSpan < 2) return { spanSec: null, coveredSec: null };
+      let n = 0;
+      for (let i = 0; i < nSpan; i++) if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) n++;
+      return { spanSec: Math.round((10 * nSpan) / rec.fs) / 10, coveredSec: Math.round((10 * n) / rec.fs) / 10 };
+    };
+    const _piCover = perfCover();
 
     P(80, 'Epochs…');
     const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit, rec.epochGrid);
@@ -21427,16 +21805,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         const sd1 = poin ? poin.sd1 : null;
         if (sd1 != null && sdnnRobust != null) sd2Robust = r1(Math.sqrt(Math.max(0, 2 * sdnnRobust * sdnnRobust - sd1 * sd1)));
         // robust frequency = gated-median of per-epoch bands (per-epoch spectrum drops the SDANN/VLF drift)
-        const lfA = usable.map((e) => e.lf).filter((v) => v != null && isFinite(v));
-        const hfA = usable.map((e) => e.hf).filter((v) => v != null && isFinite(v));
         const lhA = usable.map((e) => e.lfhf).filter((v) => v != null && isFinite(v));
-        const vlA = usable.map((e) => e.vlf).filter((v) => v != null && isFinite(v));
-        if (lfA.length >= 3) lfRobust = r1(median(lfA));
-        if (hfA.length >= 3) hfRobust = r1(median(hfA));
         if (lhA.length >= 3) lfhfRobust = r2(median(lhA));
-        if (vlA.length >= 3) vlfRobust = r1(median(vlA));
-        // DEEP-AUDIT §10: totalPower is DEFINED as the sum of the reported bands, so vlf+lf+hf == tp exactly.
-        if (vlfRobust != null && lfRobust != null && hfRobust != null) tpRobust = r1(vlfRobust + lfRobust + hfRobust);
+        ({ vlf: vlfRobust, lf: lfRobust, hf: hfRobust, tp: tpRobust } = ppgRobustBands(usable));
       }
       // (a) MOTION-GATED HF — HF excess is motion-driven, so a low-motion-only median approaches the
       // clean floor (~+12% vs ECG) rather than the mixed +17%. Stricter gate than the shared 0.5.
@@ -21449,8 +21820,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          motion term contributing a phantom 1.0. Unmeasured epochs now leave the pool AND the count.  */
       const motKnown = epochs.filter((e) => e.motionIndex != null);
       const lowMot = motKnown.filter((e) => e.motionIndex <= MOT_STRICT);
-      const hfLM = lowMot.map((e) => e.hf).filter((v) => v != null && isFinite(v));
-      if (hfLM.length >= 3) hfRobustLowMotion = r1(median(hfLM));
+      hfRobustLowMotion = ppgEpochBandMedian(lowMot, 'hf');
       // (b) GRADED per-metric confidence (0..1) from measured drivers — replaces the binary flag.
       // Each metric family is scored by the cause that predicts ITS error (validated on paired night):
       // motion→hf, posture/baseline drift→vlf/sdnn, coverage+correction→beat-to-beat.
@@ -21769,8 +22139,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        measure BLE transport jitter on top of detector jitter and report the sum as detector noise —
        a worse answer than none. Null there, and the card says why rather than showing a number that
        does not mean what it appears to. */
-    if (validation && validation.usable && ppiSource === 'o2ring-marker' && rec.beatMarkerSec) {
-      validation.stability = detectorStability(footSec, Array.from(rec.beatMarkerSec));
+    if (validation && validation.usable) {
+      if (ppiSource === 'o2ring-marker' && rec.beatMarkerSec) {
+        const diag = { reason: null };
+        validation.stability = detectorStability(footSec, Array.from(rec.beatMarkerSec), undefined, diag);
+        validation.stabilityReason = diag.reason;
+        validation.stabilityCounts = diag.reason ? { nSelf: diag.nSelf, nDevice: diag.nDevice, matched: diag.matched, minPairs: diag.minPairs } : null;
+      } else {
+        validation.stability = null;
+        validation.stabilityReason = 'no-shared-time-axis';
+        validation.stabilityCounts = null;
+      }
     }
     /* ── THE DEVICE-BEAT REFEREE, published whenever BOTH trains exist ───────────────────────────────
        Deliberately NOT gated on `ppiSource === 'o2ring-marker'` the way the stability leg above is, and
@@ -21991,7 +22370,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          derive the other, and the ledger row needs both to tell "no companion" from "no sidecar". */
       accSidecar: {
         loaded: !!(rec.acc && rec.acc.length),
-        runsRead: !!(rec.acc && rec.acc._runsSidecar)
+        runsRead: !!(rec.acc && rec.acc._runsSidecar),
+        runsReason: (rec.acc && rec.acc._runsSidecarReason) || null,
+        runsMalformed: rec.acc && rec.acc._runsSidecar ? rec.acc._runsSidecar.malformed : null
       },
       /* The device-beat referee, carried HERE because this is the object the emitter reads as `r`.
          ⚠️ My first attempt put it beside `sentinelRejected` in the quality object below, which is
@@ -22201,6 +22582,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       morph,
       morphReason,
       perfusionIndex: perfWindow(),
+      perfusionIndexSpanSec: _piCover.spanSec,
+      perfusionIndexCoveredSec: _piCover.coveredSec,
       // MET-10a · the per-epoch perfusion-index percentiles, their population and the null's cause
       piP5Pct: piPercentileReason ? null : _piQ(0.05),
       piP50Pct: piPercentileReason ? null : _piQ(0.5),
@@ -22597,6 +22980,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
   global.PPGDSP = {
     settleRecord,
+    heldTogether,
     parsePPG,
     /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
        one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */
@@ -22609,6 +22993,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* The seam channel, exported so the reader and the PLACEMENT are testable without a synthetic
        overnight recording — the reason `parsePinnedRuns`'s neighbours are exported too. */
     parsePpgSeams,
+    museSeamsText,
     ringRawAxis, // exported for its own legs (Tern #25122)
     placeRecordedPpgSeams,
     attachPpgSeams,
@@ -22645,6 +23030,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     orientByRise,
     riseFraction,
     applyConsensusPolarity,
+    polarityVote,
     distinctChannelIdx,
     intervalsSpanningTimeGap,
     hrvShapeViolates,
@@ -22691,6 +23077,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        "a 0.498 ms² band is not 0" without reconstructing a whole recording around them. */
     ppgSpanSupport,
     ppgBandMs2,
+    ppgEpochBandMs2,
+    ppgRobustBands,
     poincare,
     lombScargle,
     pavWaves,
@@ -22904,6 +23292,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           state: 'not-applicable',
           reason: 'this recording carries no motion companion, so no motion sidecar can apply to it'
         };
+      if (acc.runsReason) return { state: 'not-read', reason: acc.runsReason };
       if (acc.runsRead) return { state: 'read', reason: null };
       if (h.vendor) return { state: 'not-applicable', reason: h.naWhy('_ACCRUNS.txt') };
       return {
@@ -23328,7 +23717,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         }
       },
       sidecars: _PPG_SIDECAR_LEDGER.map(function (row) {
-        return _sqLedgerRow(row, rr, _PPG_LANES);
+        const led = _sqLedgerRow(row, rr, _PPG_LANES);
+        /* A `read` row carries no reason, and the page draws its label. So the count of the rows that
+           named no span goes in the label. */
+        const bad = row.lane === 'accRuns' && led.state === 'read' ? rr.accSidecar.runsMalformed : null;
+        if (bad) led.label += ' (' + bad + ' malformed row(s) skipped, so their gaps are not removed)';
+        return led;
       })
     };
   }
@@ -24550,8 +24944,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       rmssd: _round(e.rmssd, 2),
       sdnn: _round(e.sdnn, 2),
       pnn50: _round(e.pnn50, 1),
-      lf: _round(e.lf, 1),
-      hf: _round(e.hf, 1),
+      lf: ppgEpochBandMs2(e.lf),
+      hf: ppgEpochBandMs2(e.hf),
       lfhf: _round(e.lfhf, 3),
       respRate: _round(e.respRate, 1),
       pi: _round(e.pi, 1),
@@ -24693,7 +25087,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           lfhfRobust: r.lfhfRobust != null ? r.lfhfRobust : null,
           hfRobustLowMotion: r.hfRobustLowMotion != null ? r.hfRobustLowMotion : null
         },
-        nonlinear: { dfaAlpha1: r.dfa1, sampEn: r.sampen },
+        nonlinear: { dfaAlpha1: r.dfa1, sampEn: r.sampen, ...(r.sampen == null && r.sampenReason ? { sampEnReason: r.sampenReason } : {}) },
         confidence: r.hrvConfidence || null
       },
       /* PPGV (Kiselev 2024, doi:10.3390/biomedicines12092088) — the three dimensionless figures only.
@@ -24764,6 +25158,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            no external source. The key is absent, not null, so no reader takes a default from it. */
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); null for node-export back-compat. */,
         restingHR: r.rhrEff,
+        /* The source of `restingHR`: 'profile' (entered), 'record', 'detected' (an earlier record) or
+           'session-mean' (not a resting rate). `restingHRHoldReason` says why this record gave none. */
+        restingHRBasis: r.rhrBasis ?? null,
+        restingHRHoldReason: r.rhrHoldReason ?? null,
         vo2maxEst: r.vo2adj,
         expectedRmssd: r.expRmssd
       },
@@ -24878,6 +25276,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
                     knownLimitation: 'noise/meaning are unreliable when slope sits on a category boundary (±0.75, ±0.25); branch on slope, not on the label'
                   }
                 : null,
+              stabilityReason: r.validation.stabilityReason || null,
               note: 'self-PPI vs firmware PPI; both sides artifact-corrected. Validation lane only — PPI not handed to PulseDex'
             }
           : { note: 'no usable firmware PPI' },
@@ -25099,7 +25498,7 @@ __exports.PpgDex = window.PpgDex;
   function medianPulse(bp, det, fs, sqi, out) {
     const { peaks, feet } = det;
     const n = peaks.length;
-    if (n < 4) return null;
+    // Under four beats no template is possible, and the loop still counts what there was.
     // window: from a little before the foot to ~80% of a beat after the peak
     /* PPGDEX-ALGORITHM-DEEP-DIVE §4 item 8 (owner-approved 2026-09-06: PpgDex's exported values may
        move). `pre` was 0.15 s — SHORTER than the foot-to-peak rise it has to contain (~296 ms on this
@@ -25197,15 +25596,18 @@ __exports.PpgDex = window.PpgDex;
     }
     if (used < 4) {
       if (out) {
-        out.reason = !nEligible
-          ? nLowQuality > nOutside
-            ? 'no-beat-of-enough-quality'
-            : 'no-beat-fits-the-template-window'
-          : nAbsent >= nEligible
-            ? 'every-eligible-beat-holds-an-absent-sample'
-            : nFlat >= nEligible
-              ? 'every-eligible-beat-is-flat'
-              : 'under-four-clean-pulses';
+        out.reason =
+          n < 4
+            ? 'under-four-beats'
+            : !nEligible
+              ? nLowQuality > nOutside
+                ? 'no-beat-of-enough-quality'
+                : 'no-beat-fits-the-template-window'
+              : nAbsent >= nEligible
+                ? 'every-eligible-beat-holds-an-absent-sample'
+                : nFlat >= nEligible
+                  ? 'every-eligible-beat-is-flat'
+                  : 'under-four-clean-pulses';
       }
       return null;
     }
@@ -25491,8 +25893,10 @@ __exports.PpgDex = window.PpgDex;
       }
       const sub = { peaks: idx.map((k) => peaks[k]), feet: idx.map((k) => det.feet[k]) };
       const subSqi = idx.map((k) => (sqi ? sqi[k] : 1));
-      const mp = medianPulse(bp, sub, fs, subSqi);
+      const mpPop = /** @type {any} */ ({});
+      const mp = medianPulse(bp, sub, fs, subSqi, mpPop);
       const d = mp ? delineate(mp) : null;
+      const why = (d && d.reason) || mpPop.reason || 'no-median-template'; // read only when no pulse is valid
       const pi = _windowPI(bp, raw, amb, fs, Math.min(nSpan, s0), Math.min(nSpan, s1));
       const valid = !!(d && d.valid);
       out.push({
@@ -25503,9 +25907,10 @@ __exports.PpgDex = window.PpgDex;
         ri: valid ? d.reflectionIndex : null,
         pi,
         notch: valid ? d.dicroticNotchPresent : null,
-        notchReason: valid ? null : (d && d.reason) || 'no-median-template',
+        notchReason: valid ? null : why,
         coveredSec,
-        reason: valid || pi != null ? null : (d && d.reason) || 'no-median-template'
+        // A perfusion index needs no template, so a row can have that value and this reason.
+        reason: valid ? null : why
       });
     }
     return out;
@@ -25515,7 +25920,10 @@ __exports.PpgDex = window.PpgDex;
   function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
     winSec = winSec || 60;
     const { peaks } = det;
-    if (peaks.length < 8) return [];
+    if (peaks.length < 8) {
+      if (pop) pop.reason = 'under-eight-beats';
+      return [];
+    }
     /* THE WINDOWS RIDE THE CLOCK, NOT THE SAMPLE COUNT (Tern #22992, Lark #22987). The loop below
        cuts each window at `w0 += winSec * fs` and stamps `tMin` from that count. That holds only while
        `relSec[i]` equals `i / fs`. A BLE loss adds no samples, so after a 120 s hole every later
@@ -25537,8 +25945,10 @@ __exports.PpgDex = window.PpgDex;
       if (idx.length < 4) continue;
       const sub = { peaks: idx.map((k) => det.peaks[k]), feet: idx.map((k) => det.feet[k]) };
       const subSqi = idx.map((k) => (sqi ? sqi[k] : 1));
-      const mp = medianPulse(bp, sub, fs, subSqi);
+      const mpPop = /** @type {any} */ ({});
+      const mp = medianPulse(bp, sub, fs, subSqi, mpPop);
       const d = mp ? delineate(mp) : null;
+      const why = (d && d.reason) || mpPop.reason || 'no-median-template'; // read only when no pulse is valid
       // PI within this window: AC (std of bp) ÷ DC (|mean raw|)
       // s0/s1 MUST be integers: winSamp = winSec*fs and fs is the median sensor-ns delta, so on a real
       // Polar capture it is never integral (176.26 → winSamp 10575.6). Indexing a Float32Array at a
@@ -25560,7 +25970,7 @@ __exports.PpgDex = window.PpgDex;
            dicrotic notch", which is a finding, and `delineate` had refused to look. The tri-state
            carries the refusal as null, and the reason travels beside it. */
         notch: d && d.valid ? d.dicroticNotchPresent : null,
-        notchReason: d && d.valid ? null : (d && d.reason) || 'no-median-template'
+        notchReason: d && d.valid ? null : why
       });
     }
     return out;
@@ -25684,7 +26094,7 @@ __exports.PpgDex = window.PpgDex;
       perfusionIndexCoveredDc: piPop.nCoveredDc,
       perfusionIndexReason: piPop.reason,
       perWindow,
-      // Why `perWindow` is empty when the windows were refused (`implausible-span`); null otherwise.
+      // Why `perWindow` is empty: `implausible-span` or `under-eight-beats`; null otherwise.
       perWindowReason: pwPop.reason || null
     };
   }
@@ -26791,13 +27201,18 @@ __exports.PpgDex = window.PpgDex;
     if (!it || typeof it !== 'object') return { source: null, refused: null, reason: null };
     var ha = it.hostAxis || (it.recording && it.recording.hostAxis) || null;
     var tm = (it.recording && it.recording.timing) || null;
-    var src = (ha && ha.timingSource) || (tm && tm.timingSource) || it.timingSource || null;
-    if (src == null) return { source: null, refused: null, reason: null };
-    var okFlag = ha && ha.ok != null ? ha.ok === true : tm && tm.ok != null ? tm.ok === true : null;
+    /* The source, the verdict and the reason come from ONE object: the first that names a source. A
+       refusal of an axis that names no source says nothing about the source of another object. A source
+       that is not a string names nothing, so it is passed over. */
+    var own = [ha, tm, it].find(function (o) {
+      return o && typeof o.timingSource === 'string' && o.timingSource !== '';
+    });
+    if (!own) return { source: null, refused: null, reason: null };
+    var okFlag = own.ok != null ? own.ok === true : null;
     return {
-      source: src,
+      source: own.timingSource,
       refused: okFlag == null ? null : okFlag !== true,
-      reason: okFlag === false ? (ha && ha.reason) || (tm && tm.reason) || 'the host axis refused and named no reason' : null
+      reason: okFlag === false ? own.reason || 'the host axis refused and named no reason' : null
     };
   }
   /* The item's own date, through `getUTC*` per the Clock Contract §5. One reader for both
@@ -27742,8 +28157,26 @@ window.evBadge = evBadge;
   var sqTable = _SQ_UI.sqTable,
     sqDriftPanels = _SQ_UI.sqDriftPanels;
 
+  /* ∅ THE SHARES OF THE LIMB POSITION ADD UP TO THE WHOLE NIGHT. Each share divides by all epochs, so
+     the epochs with no position (`unknown`, or no value) need a share with a name: "not determined".
+     It is last, and it is not a position. */
+  function limbShares(epochs) {
+    const list = epochs || [];
+    const count = new Map();
+    let none = 0;
+    for (const e of list) {
+      if (!e.position || e.position === 'unknown') none++;
+      else count.set(e.position, count.has(e.position) ? count.get(e.position) + 1 : 1);
+    }
+    const share = (n) => Math.round((n / list.length) * 100);
+    const out = [...count].sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, pct: share(n), determined: true }));
+    if (none) out.push({ label: 'not determined', pct: share(none), determined: false });
+    return out;
+  }
+
   global.PPGUI = {
     PPGScope,
+    limbShares,
     scopeHoles,
     lineChart,
     tachoPoints,
@@ -27827,15 +28260,13 @@ __exports.PPGUI = window.PPGUI;
         const n = parseFloat(v);
         return isFinite(n) ? n : 0;
       };
-      // Detected handoff into COMPUTE (PROFILE-HANDOFF-BRIEF §1): manual override wins;
-      // else a value DETECTED from a loaded recording (cascade origin==='detected'); else
-      // 0 ⇒ node auto. Adopt ONLY origin==='detected' — never the flat pop default.
-      const detOr0 = (field) => {
-        const mv = num(man[field]);
-        if (mv > 0) return mv;
-        const r = DP().resolve(field);
-        return r.origin === 'detected' && r.v > 0 ? r.v : 0;
-      };
+      /* THE ENTRY AND THE DETECTED RATE ARE TWO FIELDS (Tern #25755 section 2, as ecgdex-profile.js).
+         One field held both, so the rate of the record before stood in for an entry. It then came
+         before the rate of the open record, and the export called it entered. `rhr` and `vo2gt` hold
+         the manual entry only. `rhrDetected` holds a rate from another record, and `personalize`
+         reads it last. Only origin 'detected' counts, so the population default never gets in. */
+      const manOr0 = (field) => (num(man[field]) > 0 ? num(man[field]) : 0);
+      const _rd = DP().resolve('hrRest');
       // DEEP-AUDIT §19 — carry the cascade ORIGIN of every field (see ecgdex-profile.js). Additive.
       const org = (f) => {
         try {
@@ -27850,8 +28281,9 @@ __exports.PPGUI = window.PPGUI;
         weight: clamp(num(p.weight) || 80, 30, 250),
         height: clamp(num(p.height) || 178, 120, 230),
         hrmax: num(man.hrMax) > 0 ? num(man.hrMax) : 0,
-        rhr: detOr0('hrRest'),
-        vo2gt: detOr0('vo2'),
+        rhr: manOr0('hrRest'),
+        rhrDetected: _rd.origin === 'detected' && _rd.v > 0 ? _rd.v : 0,
+        vo2gt: manOr0('vo2'),
         elev: p.elevation != null && isFinite(num(p.elevation)) ? clamp(num(p.elevation), 0, 6000) : null, // §∅ — absent ≠ sea level
         cpap: man.cpap === 'yes' ? true : man.cpap === 'no' ? false : null,
         _origins: { age: org('age'), sex: org('sex'), weight: org('weight'), height: org('height'), elevation: org('elevation'), cpap: org('cpap') }
@@ -27883,6 +28315,7 @@ __exports.PPGUI = window.PPGUI;
       height: clamp(v('ppgHeight', 178), 120, 230),
       hrmax: v('ppgHRmax', 0),
       rhr: v('ppgRHR', 0),
+      rhrDetected: 0,
       vo2gt: v('ppgVO2', 0),
       elev: elevOrNull(), // §∅ — absent ≠ sea level, the same rule the shared path above holds
       cpap: cpapVal === 'yes' ? true : cpapVal === 'no' ? false : null,
@@ -27984,6 +28417,15 @@ __exports.PPGUI = window.PPGUI;
   function ageEntered(p) {
     return !!(p && p._origins && (p._origins.age === 'you' || p._origins.age === 'detected'));
   }
+  /* The covered span of the perfusion index, for the tile. The index leaves out each lost run and
+     the filter edge beside it. Where a second or more left the sums, the tile says how much of the
+     record the index read. A record with no loss gets no text. */
+  function perfCoverText(r) {
+    const c = r ? r.perfusionIndexCoveredSec : null;
+    const sp = r ? r.perfusionIndexSpanSec : null;
+    if (!Number.isFinite(c) || !Number.isFinite(sp) || sp - c < 1) return '';
+    return ' · ' + Math.round(c) + ' of ' + Math.round(sp) + ' s';
+  }
   /* ONE band table for the hero chip, the KPI tile and the morphology row: the one that
      `PpgDex Reference.html` publishes for this metric (2 strong, 0.5-2 weak, under 0.5 very weak).
      The chip read 4 / 1 / 0.4 here, which no source gives, so one index graded two ways on one page.
@@ -28015,8 +28457,10 @@ __exports.PPGUI = window.PPGUI;
      record at 180 bpm, a record with the low-confidence flag. The other apps then read it as the
      resting rate. A record may stand in for a resting rate only when it has 5 minutes or more, no
      low-confidence flag, and a rate that `rateBad` does not refuse. In each other case this answers
-     the reason, the record publishes nothing, and the surfaces say "session mean". */
+     the reason, the record publishes nothing, and the surfaces say "session mean".
+     A record with no pulse rate also names its reason (Tern #26005): it gave no rate at all. */
   function restingHold(r) {
+    if (!Number.isFinite(r.dispHr)) return 'no pulse rate';
     if (!(r.durSec >= 300)) return 'record under 5 min';
     if (r.hrvLowConfidence) return 'low-confidence record';
     if (rateBad(r.dispHr)) return 'rate outside 40 to 100 bpm';
@@ -28030,6 +28474,38 @@ __exports.PPGUI = window.PPGUI;
      its own rule for the rate as a resting rate. */
   function gradeHold(r) {
     return r && r.tier === 'ultra-short' ? 'needs ≥5 min' : null;
+  }
+  /* THE LABEL OF THE RATE NAMES ITS SOURCE (Tern #26204 P1). `rhrEff` is the entry of the user when
+     one exists, and the hero printed that entry as "Pulse HR", also on a record with no pulse
+     contact. A rate that this record gave keeps "Pulse HR". */
+  function rateLabel(r) {
+    return r.rhrBasis === 'profile' ? 'Rest HR · your entry' : r.rhrBasis === 'detected' ? 'Rest HR · earlier recording' : 'Pulse HR';
+  }
+  /* ∅ pNN50 TAKES NO GRADE WITH NO VALUE (Tern #26204 P2). `null >= 3` is false, so an absent value
+     read `bad` in red beside its own dash. A refused record, a short record and a low-confidence
+     record keep the value and take no grade, as each other cell of the bench card does. */
+  function pnn50Sev(r) {
+    const pn = r.dispPn;
+    if (!Number.isFinite(pn) || r.hrvRefusal || r.hrvLowConfidence || gradeHold(r)) return 'neutral';
+    return pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
+  }
+  /* THE SUB-LINE OF THE PULSE-RATE TILE (Tern #26204 A1). A record with no rate printed a dash above
+     "mean". The line now names the cause: the one the DSP gives, then the refusal, then the bare
+     fact. A record WITH a rate keeps its line, also under low confidence: its rate keeps its grade. */
+  function rateSub(r) {
+    if (!Number.isFinite(r.dispHr)) return r.nBeatsReason || (r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : 'no pulse rate');
+    return r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'mean';
+  }
+  /* THE SUB-LINE OF THE VO₂max TILE (Tern #26204 A2). With no estimate the line names the input
+     that is absent. "Enter your age or HRmax" stays only where that entry gives an estimate: a
+     record with no rate, or with no rMSSD, gets none from it. */
+  function vo2Sub(r) {
+    if (!(r.rhrEff > 0)) return 'no pulse rate in this record';
+    if (r.vo2adj == null) return 'no rMSSD in this record';
+    if (!r.vo2Personal) return 'enter your age or HRmax';
+    if (r.rhrBasis === 'session-mean') return 'from the session mean · ' + r.rhrHoldReason;
+    if (r.rhrBasis === 'detected') return 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason;
+    return 'ml/kg/min · HR-ratio';
   }
   /* ONE LIMIT PAIR FOR SDNN, from the band table of the registry. The hero, the bench card, the KPI
      tile and the table row call this. An absent value or an absent table gives 'neutral': no grade
@@ -28126,8 +28602,11 @@ __exports.PPGUI = window.PPGUI;
     const hrOk = Number.isFinite(r.dispHr),
       rmOk = Number.isFinite(r.dispRm);
     let autoRHR = hrOk ? Math.round(r.dispHr) : null;
-    const rhrHold = autoRHR == null ? null : restingHold(r);
-    const rhrEff = p.rhr > 0 ? p.rhr : autoRHR;
+    const rhrHold = restingHold(r);
+    /* THE ORDER OF THE RATE: the entry, then this record, then a detected rate, then the mean of this
+       record. The last one is a session mean, and `rhrBasis` says so to each surface. */
+    const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : autoRHR != null ? 'session-mean' : null;
+    const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
     const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && p.hrmax > rhrEff + 45;
     const hrmaxEff = hrmaxValid ? Math.round(p.hrmax) : tanaka;
     const altF = altVO2Factor(p.elev);
@@ -28138,10 +28617,11 @@ __exports.PPGUI = window.PPGUI;
       profile: p,
       tanaka,
       autoRHR,
-      // 'profile' = the user's entry; 'record' = this record stands in for a resting rate; 'session-mean'
-      // = it may not (`rhrHoldReason` says why), so no surface calls the number a resting rate.
-      rhrBasis: p.rhr > 0 ? 'profile' : autoRHR == null ? null : rhrHold ? 'session-mean' : 'record',
-      rhrHoldReason: p.rhr > 0 ? null : rhrHold,
+      // 'profile' = the user's entry; 'record' = this record stands in for a resting rate; 'detected' =
+      // the rate of an earlier record, because this one gave none; 'session-mean' = this record may not
+      // stand in (`rhrHoldReason` says why), so no surface calls the number a resting rate.
+      rhrBasis,
+      rhrHoldReason: rhrBasis === 'profile' ? null : rhrHold,
       rhrEff,
       hrmaxEff,
       hrmaxRejected: p.hrmax > 0 && !hrmaxValid,
@@ -28226,7 +28706,9 @@ __exports.PPGUI = window.PPGUI;
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
-        label: 'Pulse HR',
+        badge: 'Pulse HR',
+        // A rate that this record did not give names its source (Tern #25755 section 2, #26204 P1).
+        label: rateLabel(r),
         /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app
            with no source, so it grades nothing. The value stays on the result as `expRHR`. The node export has no field for it. */
         cls: () => 'neutral'
@@ -28236,7 +28718,7 @@ __exports.PPGUI = window.PPGUI;
     let subsHtml = '';
     subs.forEach((s) => {
       if (s.v == null || (typeof s.v === 'number' && isNaN(s.v))) return;
-      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
+      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.badge || s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
     });
     let chips = '';
     if (r.epochs && r.epochs.length >= 4) {
@@ -28251,7 +28733,7 @@ __exports.PPGUI = window.PPGUI;
         chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'}</div>`;
       }
     }
-    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' && !pb.why ? 'warn' : pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
+    chips += `<div class="readiness-zone-chip ${pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
     chips += r.hrvRefusal
       ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
@@ -28328,7 +28810,8 @@ __exports.PPGUI = window.PPGUI;
     const st = (lbl, val, unit, cls, note) =>
       `<div class="proj-stat ps-${cls}"><span class="ps-label">${lbl}${eb(lbl)}${note ? ` <span style="opacity:.55">${note}</span>` : ''}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
     const piBand = perfusionBand(pi, r.site);
-    const piSev = piBand.why ? 'neutral' : piBand.sev === 'ok' ? 'good' : piBand.sev === 'neutral' ? 'warn' : piBand.sev;
+    /* ∅ AN ABSENT INDEX TAKES NO COLOUR (Tern #26204 P3). It read amber here and on the hero chip. */
+    const piSev = piBand.sev === 'ok' ? 'good' : piBand.sev;
     host.innerHTML =
       `<div class="proj-card ${sevShown}">` +
       `<div class="proj-header"><span class="proj-icon">🩸</span><span class="proj-title">HRV Bench · PPI Time-Domain</span>` +
@@ -28347,7 +28830,7 @@ __exports.PPGUI = window.PPGUI;
       f('SD2', 'Poincaré long-axis' + (sdG.basis ? ' · whole record' : ''), sd2 != null ? sd2.toFixed(1) : null, 'ms', 'neutral') +
       `</div>` +
       `<div class="proj-extra">` +
-      st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
+      st('pNN50', pn, '%', pnn50Sev(r)) +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). The reference-grade autonomic summary.</div>` +
@@ -28496,6 +28979,11 @@ __exports.PPGUI = window.PPGUI;
     renderHero,
     renderHrvBench,
     perfusionBand,
+    perfCoverText,
+    rateLabel,
+    pnn50Sev,
+    rateSub,
+    vo2Sub,
     rateBad,
     restingHold,
     gradeHold,
@@ -30644,6 +31132,16 @@ const { PPGUI } = __require('ppgdex-render.js');
     n('unverifiedSteps', 'record step with no host stamp to check a loss of 256');
     return bits.length ? name + ': ' + bits.join(', ') : null;
   }
+  /* The clock-seam file of a headband recording, ready for `parsePPG`, or null. The primary has the name
+     `…_PPG.txt` that the loader gave to the optical samples of `…_RAW.txt`. Only the seam file of the
+     same recording is taken: the name of a headband has no device key, so a nearest stamp could take the
+     file of another stream. PURE, so the suite reads it with no DOM. */
+  function museSeamsOf(primaryName, items, leadMs, toText) {
+    if (!/_PPG\.txt$/i.test(primaryName)) return null;
+    const want = primaryName.replace(/_PPG\.txt$/i, '_RAWSEAMS.txt').toUpperCase();
+    const hit = (items || []).find((p) => String(p.name).toUpperCase() === want);
+    return hit && typeof hit.text === 'string' ? { name: hit.name, text: toText(hit.text, leadMs) } : null;
+  }
   async function readMuseOptics(f) {
     const reader = f.stream().pipeThrough(new TextDecoderStream()).getReader();
     const ppg = new window.MuseFrame.OpticsPpg({
@@ -30697,6 +31195,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     const seq = ++SEQ;
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
+    const museLeadMs = {}; // per optical primary, the device time from the first packet to the first optical sample
     const museLoss = []; // EVX-1 · a Muse recording's link loss, named in the result line
     const refused = []; // PS-2 A5: each file this drop refused, named on the refusal line
     const readPlain = (f) => f.text().then((text) => ({ name: f.name, text, kind: classify(f.name), stampMs: fnameStampMs(f.name) }));
@@ -30710,6 +31209,7 @@ const { PPGUI } = __require('ppgdex-render.js');
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
           const lossNote = museLossNote(f.name, got.info);
           if (got.text && lossNote) museLoss.push(lossNote);
+          if (got.info && got.info.leadNs != null) museLeadMs[name] = got.info.leadNs / 1e6;
           if (got.text) parsed.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
@@ -30789,7 +31289,7 @@ const { PPGUI } = __require('ppgdex-render.js');
             // SEAM-SIDECAR-CONSUMPTION §4 — the `…_PPGSEAMS.txt` clock-seam sidecar is picked the same way and
             // for the same reason: parsePPG itself reads it, so the pick cannot wait for the parsed rec.t0Ms.
             // Absent → `_ppgSeamState` reads seams UNKNOWN (never zero), per the owner's 2026-11-05 ruling.
-            const seams = isMuse(pf.name) ? null : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
+            const seams = isMuse(pf.name) ? museSeamsOf(pf.name, parsed, museLeadMs[pf.name], DSP.museSeamsText) : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
             // Both sidecars ride in ONE options object, as the two adapters pass them: a `null` member is
             // what the parser already reads as "the drop carried none", and the single-argument call is kept
             // for a drop with neither, so a no-sidecar parse stays byte-identical.
@@ -30852,6 +31352,8 @@ const { PPGUI } = __require('ppgdex-render.js');
           rec.companions.runs = runsF ? runsF.name : null; // §3.2 — which validity sidecar fed parsePPG, or none
           rec.companions.accruns = accRunsF ? accRunsF.name : null; // and which one fed the ACC parse
           rec.companions.seams = seamsF ? seamsF.name : null; // §4 — which clock-seam sidecar fed parsePPG, or none
+          // the planner sets a `_RAWSEAMS` file aside by its name; one that fed a parse was not set aside
+          if (seamsF && isMuse(pf.name)) skipped = skipped.filter((x) => x.name !== seamsF.name);
           if (markF) {
             const rows = markF.text.split(/\r?\n/);
             const mk = [];
@@ -31254,6 +31756,7 @@ const { PPGUI } = __require('ppgdex-render.js');
        bands moving onto the number, and no new cut point is invented here. The table itself is
        `PPGProfile.perfusionBand`, which the hero chip and the morphology row read too. */
     const pb = window.PPGProfile.perfusionBand(r.perfusionIndex, r.site);
+    const piCover = window.PPGProfile.perfCoverText(r);
     /* ONE RULE PER GRADE, held in `ppgdex-profile.js` and read here and on the hero: a record under
        5 min takes no grade (`gradeHold`), an SDNN over beats the page refused takes none (`sdnnGrade`),
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
@@ -31269,15 +31772,18 @@ const { PPGUI } = __require('ppgdex-render.js');
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
-        /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash. */
-        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'mean',
+        /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash.
+           A refused record names the refusal (Tern #26204 A1). The rule is `PPGProfile.rateSub`. */
+        sub: window.PPGProfile.rateSub(r),
         s: Number.isFinite(r.dispHr) ? hrStat(r.dispHr) : 'neutral'
       },
       {
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
-        sub: !r.vo2Personal ? 'enter your age or HRmax' : r.rhrBasis === 'session-mean' ? 'from the session mean · ' + r.rhrHoldReason : 'ml/kg/min · HR-ratio',
-        s: !r.vo2Personal || r.vo2adj == null || r.rhrBasis === 'session-mean' ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
+        /* With no estimate the line names the absent input (Tern #26204 A2): `PPGProfile.vo2Sub`. */
+        sub: window.PPGProfile.vo2Sub(r),
+        /* NO COLOUR (Tern #26005): the limits 45 and 38 have no source and read no age and no sex. */
+        s: 'neutral'
       },
       {
         l: 'rMSSD',
@@ -31294,7 +31800,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
-      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact', s: pb.sev },
+      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: (pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact') + piCover, s: pb.sev },
       {
         l: 'Motion-rejected',
         v: pctTxt(r.motionRejectedPct),
@@ -31589,19 +32095,11 @@ const { PPGUI } = __require('ppgdex-render.js');
     <div class="q-note">Purple bands on the waveform scope above mark these high-motion spans. Pulses inside them are down-weighted in HRV and drop the Ganglior <b>conf</b>; sustained bursts emit a <code>motion_artifact_segment</code> impulse.</div>
     ${(() => {
       if (!m.postureAtSec && !m.hasMag && !(r.epochs && r.epochs.some((e) => e.position && e.position !== 'unknown'))) return '';
-      const pc = {};
-      (r.epochs || []).forEach((e) => {
-        if (e.position) {
-          pc[e.position] = (pc[e.position] || 0) + 1;
-        }
-      });
-      const tot = (r.epochs || []).length || 1;
       const chip = (p, pct, interf) =>
         `<span style="display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border:1px solid var(--line,#22303a);border-radius:999px;font-size:12px;margin:4px 6px 0 0;${interf ? 'opacity:.6' : ''}">${p}<b style="color:var(--teal,#3DE0D0)">${pct}%</b></span>`;
       const rows =
-        Object.entries(pc)
-          .sort((a, b) => b[1] - a[1])
-          .map(([p, n]) => chip(p, Math.round((n / tot) * 100)))
+        UI.limbShares(r.epochs)
+          .map((x) => chip(x.label, x.pct, !x.determined))
           .join('') || '<span class="dim">insufficient coverage (&lt;30 s/epoch)</span>';
       /* ∅ THE THREE COUNTS AND THE BASELINE REPORT THEIR OWN ABSENCE. `ppgdex-dsp.js` published
          `nAcc`, `nGyro` and `nMag` as 0 for a stream the session never carried, and a 0 G baseline
@@ -31663,13 +32161,27 @@ const { PPGUI } = __require('ppgdex-render.js');
       </div>
       <span class="dim">Lag spread across deciles ${b.latencySpreadMs == null ? '—' : b.latencySpreadMs + ' ms'} — published rather than averaged away, because a pairing that decays with beat index leaves the whole-night median looking healthy. SAME sensor, SAME stream: a second estimator, not a second sensor, so this validates our detector's timing and is not evidence of device independence.</span></div>`;
   }
+  /* Each cause that `detectorStability` can name has its own sentence. A cause with no sentence here
+     prints its name, so a new cause is never an empty block. */
+  function stabilityRefusalText(v) {
+    const c = v.stabilityCounts || {};
+    const texts = {
+      'too-few-feet': `The app found ${c.nSelf} beats, and this measurement needs ${c.minPairs}.`,
+      'too-few-markers': `The device wrote ${c.nDevice} beat markers, and this measurement needs 3 or more.`,
+      'too-few-pairs': `Only ${c.matched} beats of the app have a device marker near them, and this measurement needs ${c.minPairs}.`,
+      'no-time-span': 'The paired beats cover no time.',
+      'short-curve': 'The record gives fewer than 3 averaging times.',
+      'no-slope': 'The differences between the two detectors give no slope.'
+    };
+    return texts[v.stabilityReason] || `Reason: ${v.stabilityReason || 'not given'}.`;
+  }
   function stabilityBlock(v) {
     if (!v || !v.usable) return '';
     if (!v.stability) {
       // Absent for a REASON, and the reason is the interesting part — say it rather than hide the row.
       return v.source === 'device-ppi'
         ? `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available for a <code>*_PPI.txt</code> source. This measurement needs both detectors' beat TIMES on one axis; the companion file carries intervals plus the host's arrival stamps, so differencing against it would measure BLE transport jitter on top of detector jitter and report the sum as detector noise. A worse answer than none.</span></div>`
-        : '';
+        : `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available. ${stabilityRefusalText(v)}</span></div>`;
     }
     const s = v.stability;
     const good = s.slope < -0.75;
@@ -31919,7 +32431,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     }
     html += sec('Nonlinear', [
       ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null || hold || r.hrvLowConfidence ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
-      ['SampEn', r.sampen, '', 'complexity']
+      ['SampEn', r.sampen, '', r.sampen == null && r.sampenReason ? 'no value: ' + r.sampenReason : 'complexity']
     ]);
     const morphPb = window.PPGProfile.perfusionBand(r.morph ? r.morph.perfusionIndexPct : null, r.site);
     if (r.morph)
@@ -32470,8 +32982,8 @@ const { PPGUI } = __require('ppgdex-render.js');
         _round(e.rmssd, 2),
         _round(e.sdnn, 2),
         _round(e.pnn50, 1),
-        _round(e.lf, 1),
-        _round(e.hf, 1),
+        DSP.ppgEpochBandMs2(e.lf),
+        DSP.ppgEpochBandMs2(e.hf),
         _round(e.lfhf, 3),
         _round(e.pi, 1),
         _round(e.motionIndex, 3)
