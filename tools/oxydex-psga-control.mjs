@@ -36,8 +36,8 @@ import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = 'tools/oxydex-psga-control.mjs';
-/* The stamp gives the file its date. Until then this name matches no file, and each read refuses. */
-const PRE = 'pre-statements/oxydex-psga-control.md';
+/* The stamped text. While it is absent, each run refuses. */
+const PRE = 'pre-statements/2026-12-27-oxydex-psga-control.md';
 export const NAMED = [
   TOOL,
   'tools/oxydex-psga-read.mjs',
@@ -633,6 +633,10 @@ function selftest() {
       thrown.arms === null &&
         thrown.wrong[0] === '1 nights have a file that the tool cannot read (ENOENT)' &&
         verdictObject(thrown, { commit: null, commitReason: 'selftest', at: '2026-12-27T00:00:00Z' }).status === 'UNKNOWN'
+    );
+    ok(
+      'a run that a file fault stops shows no set, no curve and no figure',
+      Object.keys(thrown).sort().join() === 'arms,found,sets,wrong' && thrown.found === 0 && !Object.keys(thrown.sets).length && !/curve|bestShift|admitted/.test(JSON.stringify(thrown))
     );
     const whole = readFileSync(join(ucd, 'ucddb000.rec'));
     const cut = (to) => {
