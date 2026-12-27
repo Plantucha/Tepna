@@ -3845,6 +3845,7 @@
             'skewPairLines',
             'skewRefusedLines',
             'rateSearchLines',
+            'untestedClockLines',
             'clockAlignmentLines',
             'readbackLine',
             'heldByReadbackLine',
@@ -16477,6 +16478,50 @@
         ds.push(desat(t0 + i * 600000));
         sg.push(surge(t0 + i * 600000 + 3000));
       }
+      /* ── D4 · THE INDEX COUNTS ONLY THE HOURS THAT IT DIVIDES BY. The oximeter runs 2 h and the ECG
+         1 h. Six events lie 10 s to 110 s after the shared hour, inside the old 120 s slack. */
+      var lateRun = function (offsetsSec, surgeLag) {
+        var o = rec(
+            'OxyDex',
+            offsetsSec.map(function (x) {
+              return desat(t0 + H + x * 1000);
+            })
+          ),
+          g = rec(
+            'ECGDex',
+            [surge(t0 + 600000)].concat(
+              offsetsSec.map(function (x) {
+                return surge(t0 + H + x * 1000 + surgeLag);
+              })
+            )
+          );
+        o.endMs = t0 + 2 * H;
+        g.endMs = t0 + H;
+        return RF([o, g], {}).apnea;
+      };
+      var pastEnd = lateRun([10, 30, 50, 70, 90, 110], 3000);
+      T.eq('D4 · six events after the shared hour add nothing to its index', JSON.stringify([pastEnd.confirmedAHI, pastEnd.total.desat, pastEnd.overlapHours]), '[0,0,1]');
+      T.eq('D4 · …and a surge after that hour is not counted as unmatched in it', JSON.stringify([pastEnd.total.surge, pastEnd.unmatched.surge.length, pastEnd.nullModel.surgeRatePerHr]), '[1,1,1]');
+      var edge = lateRun([-5], 20000);
+      T.eq('D4 · a desaturation inside the hour keeps the surge that answers it 15 s after the end', JSON.stringify([edge.confirmedAHI, edge.total.desat, edge.total.surge]), '[1,1,2]');
+      T.eq('D4 · …and the surge rate reads the hour alone', edge.nullModel.surgeRatePerHr, 1);
+      T.eq('CONTROL · an event at the last instant of the hour is inside it', lateRun([0], 0).total.desat, 1);
+      /* A date-less event stamp holds whole seconds, so an event of the first second can sit up to 1 s
+         before a start that holds milliseconds. */
+      var early = function (ms) {
+        var o = rec('OxyDex', [desat(t0 - ms)]),
+          g = rec('ECGDex', [surge(t0 + 3000)]);
+        return RF([o, g], {}).apnea.total.desat;
+      };
+      T.eq('D4 · an event less than 1 s before the start is the cut of its stamp, and 1 s is outside', JSON.stringify([early(999), early(1000)]), '[1,0]');
+      var strayOnly = (function () {
+        var o = rec('OxyDex', [desat(t0 + 600000)]),
+          g = rec('ECGDex', [surge(t0 + H + 90000)]);
+        o.endMs = t0 + 2 * H;
+        g.endMs = t0 + H;
+        return RF([o, g], {}).apnea;
+      })();
+      T.eq('D4 · a surge outside the hour alone is no surge population', JSON.stringify([strayOnly.confirmedAHI, strayOnly.confirmedAHIReason]), '[null,"no-surge-population"]');
       // An ECGDex record that watched the SAME night and found no surge at all.
       var noSurge = RF([rec('OxyDex', ds), rec('ECGDex', [])], {}).apnea;
       T.eq('A1 · 12 desats beside 0 surges refuse the index — null, never 0/h', noSurge.confirmedAHI, null);
@@ -25235,6 +25280,12 @@
       }
       T.eq('not separable · no culprit', eq.culprit, null);
       T.eq('…with its reason', eq.culpritReason, 'sigmas-not-separable');
+      /* RESIDUE 2026-12-25-the-hat-says-not-separable-when-the-separation-test-did-not-run. */
+      var few = K.threeCorneredHat([1, 5, 2], [2, 3, 4], [6, 1, 3], { labels: L, minN: 3 });
+      T.eq('three pairs · the hat is solved, and the separation test did not run', [few.ok, few.n, few.separation, few.culprit, few.weightsBasis], [true, 3, null, null, 'equal']);
+      T.eq('…so the reason states no test result', few.culpritReason, 'separation-not-testable');
+      var four = K.threeCorneredHat([1, 5, 2, 4], [2, 3, 4, 1], [6, 1, 3, 2], { labels: L, minN: 4 });
+      T.eq('CONTROL · four pairs · the test ran, and the reason states its result', [four.ok, four.separation != null, four.culpritReason], [true, true, 'sigmas-not-separable']);
       T.ok('…the largest σ² is still readable as `loudest`', L.indexOf(eq.loudest) >= 0 && eq.sigma2[eq.loudest] === Math.max(eq.sigma2.A, eq.sigma2.B, eq.sigma2.C), eq.loudest);
       T.ok('…and the three weights are equal', Math.abs(eq.weights.A - 1 / 3) < 1e-9 && Math.abs(eq.weights.B - 1 / 3) < 1e-9, JSON.stringify(eq.weights));
       var sL = night(gen(6), 288, [1, 1, 4], 0),
@@ -25289,6 +25340,7 @@
           /not separable at n = 48/.test(R.tchNote({ tch: eq })) && !/carries the largest|null|NaN/.test(R.tchNote({ tch: eq })),
           R.tchNote({ tch: eq })
         );
+        T.eq('note · a test that did not run is not told as a result', R.tchNote({ tch: few }).split(',')[0], 'The data cannot test if the three sensors are separable at n = 3');
         T.ok('note · names the culprit when there is one', /^C carries the largest error variance/.test(R.tchNote({ tch: loud })), R.tchNote({ tch: loud }));
         var card = R.tchBars({ tch: eq, rmssd: { weightedMean: 40 } });
         T.ok('card · marks no row', card.indexOf('tch-culprit') < 0 && card.indexOf('\u25B2') < 0);
@@ -26469,12 +26521,13 @@
       var sharedN = normals(99, NE),
         sharedM = normals(77, NE); // common HR-noise + common motion drivers
       // per-node HR noise std `s`, planted pairwise correlation RHO; motion (when moSeed!=null) carries the SAME RHO
-      function mk(node, s, hrSeed, moSeed) {
+      function mk(node, s, hrSeed, moSeed, withRmssd) {
         var iH = normals(hrSeed, NE),
           iM = moSeed != null ? normals(moSeed, NE) : null,
           eps = [];
         for (var i = 0; i < NE; i++) {
           var e = { tMin: i * 5, hr: +(truthHR[i] + s * (wI * iH[i] + wC * sharedN[i])).toFixed(2) };
+          if (withRmssd) e.rmssd = e.hr;
           if (iM) e.motionIndex = +(wI * iM[i] + wC * sharedM[i]).toFixed(3);
           eps.push(e);
         }
@@ -26508,6 +26561,26 @@
         T.ok('HR-hat recovers σ²(OxyDex)≈16 (planted)', Math.abs(blk.tchHR.sigma2.OxyDex - 16) < 9, '' + blk.tchHR.sigma2.OxyDex.toFixed(1));
         T.ok('reconciled HR present + near truth', blk.hrReconciled != null && Math.abs(blk.hrReconciled - truthMean) < 4, 'hr=' + blk.hrReconciled + ' truth=' + truthMean);
         T.ok('note calls out the HR-hat culprit', /HR-hat/.test(blk.note) && /OxyDex/.test(blk.note));
+        /* The page asks for 12 pairs, so no night reaches the reason `separation-not-testable`. A hat that
+           gives it is put in here, and the two sentences of the note are read. */
+        var KT = env.IntegratorTCH,
+          hat0 = KT.threeCorneredHat;
+        var noteFor = function (why) {
+          KT.threeCorneredHat = function () {
+            return Object.assign(hat0.apply(KT, arguments), { culprit: null, culpritReason: why });
+          };
+          try {
+            var recs = [mk('ECGDex', 1, 11, 111, true), mk('PpgDex', 2, 22, 222, true), mk('PulseDex', 4, 33, 333, true)];
+            return FC(recs, 1000).blocks[0].note;
+          } finally {
+            KT.threeCorneredHat = hat0;
+          }
+        };
+        var nRan = noteFor('sigmas-not-separable'),
+          nNot = noteFor('separation-not-testable');
+        T.eq('note · the test ran · both hats say not separable', (nRan.match(/are not separable at n = \d+/g) || []).length, 2);
+        T.eq('note · the test did not run · neither hat says it', (nNot.match(/not separable/g) || []).length, 0);
+        T.eq('…and both say that the data cannot test it', (nNot.match(/the data cannot test if the three (sensors|HR estimators) are separable at n = \d+/g) || []).length, 2);
         // §1 — ρ DERIVED from cross-node motion (3 correlated motion series) and PASSED to the estimator
         T.ok(
           'ρ estimated from cross-node motion (3 nodes)',
@@ -27225,6 +27298,32 @@
         var c = FC([mkWin('ECGDex', 40, 58, t0, 480), mkWin('HRVDex', 80, 60, t0 + offsetMin * MIN, 480)], 1000);
         return c && c.blocks && c.blocks[0];
       };
+      /* ── D3 · THREE RECORDS IN A CHAIN SHARE NO TIME. 0-4 h, 3-7 h and 6-10 h: each neighbour pair
+         overlaps by an hour, so the group forms, and no instant lies in all three. The share was then
+         null, a null did not refuse, and equal values read as a reliable agreement. */
+      var chain = function (starts, zones) {
+        var rs = starts.map(function (h, k) {
+          var r = mkWin(['ECGDex', 'PulseDex', 'PpgDex'][k], 40, 50, t0 + h * 60 * MIN, 240);
+          if (zones && zones[k] != null) r.offsetMin = zones[k];
+          return r;
+        });
+        var c = FC(rs, 120000);
+        return c && c.blocks && c.blocks[0];
+      };
+      var chained = chain([0, 3, 6]);
+      T.ok('D3 · the chain forms one block of three sources', !!chained && chained.rmssd.values.length === 3, JSON.stringify(chained && chained.rmssd));
+      if (chained) {
+        T.eq('D3 · no divergence is published over records with no common time', chained.divergencePct, null);
+        T.eq('D3 · the verdict is incomparable', chained.qc, 'incomparable');
+        T.eq('D3 · the reason names the missing window', chained.divergenceReason, 'no-shared-window');
+        T.ok('D3 · the note says that no time is common, and claims no reliable state', /share no common time/.test(chained.note) && !/reliable/.test(chained.note), chained.note);
+      }
+      var common = chain([0, 1, 2]);
+      T.eq('CONTROL · three records with two common hours still agree', common && JSON.stringify([common.qc, common.divergencePct, common.sharedWindowMin]), '["agreement",0,120]');
+      /* The pair test aligns two declared zones on the real instant. The group test has to use the same
+         frame, or two records of one real night read as records with no common time. */
+      var zoned = chain([0, 5], [0, 300]);
+      T.eq('D3 · one night in two declared zones shares its four hours', zoned && JSON.stringify([zoned.qc, zoned.sharedWindowMin]), '["agreement",240]');
       // ── A2 · the defect: 480 min apiece, offset 460 min, so they share 20 min ──────────────
       var shortB = blockOf(460);
       T.ok('A2 · the 20 min pair still forms a block (they DO overlap)', !!shortB);
@@ -27340,6 +27439,13 @@
           'card · CONTROL · a fully weighted mean names only its population',
           sub({ weightedMean: 48.2, weightedMeanN: 3, weightedMeanOf: 3, weightedMeanExcluded: null }),
           'inverse-variance weighted, over 3 of 3 sources'
+        );
+        T.eq(
+          'card · equal weights name the reason that the hat gave',
+          ['sigmas-not-separable', 'separation-not-testable'].map(function (why) {
+            return sub({ weightedMean: 48.2 }, { weightsBasis: 'equal', culpritReason: why });
+          }),
+          ['equal weights, the sensors are not separable', 'equal weights, the data cannot test if the sensors are separable']
         );
         T.eq('card · an UNREPORTED count draws no phrase, never "over N of N"', sub({ weightedMean: 48.2 }), 'inverse-variance weighted');
         var rsrc2 = (env.sources || {})['integrator-render.js'] || '';
@@ -31619,6 +31725,59 @@
         T.eq('#2 control: gap < 0.20 → disagreement FALSE', sSm.disagreement, false);
       }
 
+      /* D3 (Tern #28985) — THE STAGING BLOCK REFUSES WHAT THE HRV BLOCK REFUSES. Records at 0-4 h, 3-7 h
+         and 6-10 h form one group with no moment in all three, and the block said that they agree. */
+      var spanned = function (spans, rem) {
+        var f = RF(
+          spans.map(function (sp, k) {
+            return {
+              node: ['ECGDex', 'HRVDex', 'PulseDex'][k],
+              t0Ms: t0 + sp[0] * 60000,
+              endMs: t0 + sp[1] * 60000,
+              dateUnknown: false,
+              offsetMin: null,
+              events: [],
+              nEvents: 0,
+              summary: { remFraction: rem[k], remFractionBasis: 'sleep' },
+              series: {}
+            };
+          }),
+          {}
+        );
+        return { b: f.staging.blocks[0], n: f.staging.blocks.length, found: f.findings.some((x) => x.type === 'staging_disagreement') };
+      };
+      var brief = function (r) {
+        return JSON.stringify([r.n, r.b.nodes.length, r.b.remGapPct, r.b.disagreement, r.b.unfusableReason, r.b.sharedWindowMin, r.found]);
+      };
+      var CHAIN = [
+        [0, 240],
+        [180, 420],
+        [360, 600]
+      ];
+      var chainNear = spanned(CHAIN, [0.2, 0.21, 0.22]);
+      T.eq('D3 · three staged records with no common time give no gap and no agreement', brief(chainNear), '[1,3,null,null,"no-shared-window",null,false]');
+      T.ok('D3 · …the note says why, and claims no agreement', /share no common time/.test(chainNear.b.note) && !/agree within/.test(chainNear.b.note), chainNear.b.note);
+      T.eq('D3 · …the REM of each node stays, with its name', JSON.stringify(chainNear.b.remByNode.map((v) => v.node + ':' + v.remPct)), '["ECGDex:20","HRVDex:21","PulseDex:22"]');
+      T.eq('D3 · …and a wide gap over that chain is no disagreement', brief(spanned(CHAIN, [0.05, 0.2, 0.4])), '[1,3,null,null,"no-shared-window",null,false]');
+      var short = [
+        [0, 480],
+        [460, 940]
+      ];
+      var shortStage = spanned(short, [0.05, 0.4]);
+      T.eq('D3 · two 8 h records that share 20 min give no gap', brief(shortStage), '[1,2,null,null,"shared-window-too-short",20,false]');
+      T.ok('D3 · …and the note states the 20 min and the share', /overlap for only 20 min, which is 4% of the shortest record/.test(shortStage.b.note), shortStage.b.note);
+      var half = function (startMin) {
+        var r = spanned(
+          [
+            [0, 480],
+            [startMin, startMin + 480]
+          ],
+          [0.05, 0.4]
+        );
+        return [r.b.remGapPct, r.found];
+      };
+      T.eq('CONTROL · exactly half of the shortest record is enough, and one minute less is not', JSON.stringify([half(240), half(241)]), '[[35,true],[null,false]]');
+
       /* (c) SWREC (residue 2026-11-11-sleep-wake-vs-efficiency-unreconciled) — the SLEEP/WAKE pair.
          It is the sibling of case (a) on a different quantity, under the same fail-closed contract,
          so it extends this group rather than opening a new one. ECGDex publishes WAKE MINUTES inside
@@ -33583,7 +33742,11 @@
           T.eq(tag + '…and the peak of that pair', u[0].peakOverFloor, f.clockSkew.pairs[0].peakOverFloor);
         });
       });
-      var same = fuse([oxy(0), ecg(20)]);
+      /* D4 — the index counts only inside the shared hours, so the ECG has to run from the start of the
+         night. Without a declared start it begins at its first surge, 20 s after the first desaturation. */
+      var ecgFromStart = ecg(20);
+      ecgFromStart.t0Ms = t0;
+      var same = fuse([oxy(0), ecgFromStart]);
       T.eq('control · two nodes with no delay fuse all 40 events', same.findings.length, 40);
       T.eq('control · …and state no pair', same.clockSkew.unattributed.length, 0);
 
@@ -108735,8 +108898,10 @@
               T.eq('clock-shift veto · ' + pair[0] + ' · nothing refused says nothing', _rfFn({ refused: [] }).length + _rfFn(null).length, 0);
             }
             var _rsSrc = pair[1] ? _liftFn(pair[1], 'rateSearchLines') : null,
-              _rsFn = _rsSrc ? new Function('return (' + _rsSrc + ');')() : null;
-            T.ok('clock search · ' + pair[0] + ' has the report line', typeof _rsFn === 'function');
+              _rsFn = _rsSrc ? new Function('return (' + _rsSrc + ');')() : null,
+              _utSrc = pair[1] ? _liftFn(pair[1], 'untestedClockLines') : null,
+              _utFn = _utSrc ? new Function('return (' + _utSrc + ');')() : null;
+            T.ok('clock search · ' + pair[0] + ' has the report line', typeof _rsFn === 'function' && typeof _utFn === 'function');
             if (typeof _rsFn === 'function') {
               var _sl = _rsFn({
                 rateSearch: {
@@ -108757,7 +108922,57 @@
                   /10 min\. The fusion/.test(_sl[1]),
                 _sl.join(' | ')
               );
-              T.eq('clock search · ' + pair[0] + ' · no finding says nothing', _rsFn({ rateSearch: { findings: [] } }).length + _rsFn(null).length, 0);
+              /* RESIDUE 2026-12-26-the-clock-shift-search-reads-no-breathing-rate. */
+              var _cpap = function (cs, nodes, aligned) {
+                var base = { findings: [], refused: [], rateSearch: { findings: [], pairs: [{ nodes: ['ECGDex', 'OxyDex'] }] } };
+                for (var _k in cs || {}) base[_k] = cs[_k];
+                return _utFn(
+                  base,
+                  (nodes || ['ECGDex', 'OxyDex', 'CPAPDex']).map(function (n) {
+                    return { node: n };
+                  }),
+                  aligned || null
+                );
+              };
+              T.ok(
+                'clock search · ' + pair[0] + ' · a CPAP that no heart rate could test gets one line',
+                _cpap().length === 1 && /clock of CPAPDex/.test(_cpap()[0]) && /reads no breathing rate/.test(_cpap()[0]),
+                _cpap().join(' | ')
+              );
+              T.eq(
+                'clock search · ' + pair[0] + ' · no such line without a CPAP, for a CPAP alone, or when a line or a measurement covers its clock',
+                [
+                  _cpap(null, ['ECGDex', 'OxyDex']),
+                  _cpap(null, ['CPAPDex']),
+                  _cpap({ rateSearch: { findings: [], pairs: [{ nodes: ['CPAPDex', 'ECGDex'] }] } }),
+                  _cpap({ findings: [{ node: 'CPAPDex' }] }),
+                  _cpap({ refused: [{ node: 'CPAPDex' }] }),
+                  _cpap(null, null, { applied: [{ node: 'CPAPDex' }] }),
+                  _cpap({ rateSearch: null })
+                ].map(function (x) {
+                  return x.length;
+                }),
+                [0, 0, 0, 0, 0, 0, 0]
+              );
+              var _row = function (reason) {
+                return { nodes: ['CPAPDex', 'ECGDex'], reason: reason };
+              };
+              ['overlap-too-short-to-search', 'a-heart-rate-is-flat'].forEach(function (why) {
+                var _un = _cpap({ rateSearch: { findings: [], pairs: [_row(why)] } });
+                T.ok(
+                  'clock search · ' + pair[0] + ' · a pair that was not searched (' + why + ') keeps the line, and the line does not blame the breathing rate',
+                  _un.length === 1 && /It has a heart rate/.test(_un[0]) && !/breathing rate/.test(_un[0]),
+                  _un.join(' | ')
+                );
+              });
+              T.eq('clock search · ' + pair[0] + ' · one searched pair is sufficient', _cpap({ rateSearch: { findings: [], pairs: [_row('a-heart-rate-is-flat'), _row(null)] } }).length, 0);
+              T.eq('clock search · ' + pair[0] + ' · a refused measurement of the clock does not hide the line', _cpap(null, null, { applied: [], refused: [{ node: 'CPAPDex' }] }).length, 1);
+              T.eq('clock search · ' + pair[0] + ' · a clock that was measured for another node does not hide the line', _cpap(null, null, { applied: [{ node: 'OxyDex' }] }).length, 1);
+              T.ok(
+                'clock search · ' + pair[0] + ' · the page gives the nodes and the measured clocks to the function',
+                /untestedClockLines\(_?cs, (FUSION|fusion)\.nodes, (FUSION|fusion)\.clockAlignment/.test(pair[1])
+              );
+              T.eq('clock search · ' + pair[0] + ' · no finding says nothing', _rsFn({ rateSearch: { findings: [] } }).length + _rsFn(null).length + _utFn(null).length, 0);
             }
             if (typeof _apFn !== 'function') return;
             var _pooled = {
@@ -177530,6 +177745,30 @@
           '[5,8,7,9,11]'
         );
         T.eq('a fitted shift names each axis that it kept', JSON.stringify(ft.clockAxisKept), '["beats","cells","hr","hrvEpochs","spo2"]');
+        /* D4 · the summary holds three series with instants. They stayed on the old axis. */
+        var sm = {
+          t0Ms: t0,
+          events: [],
+          summary: {
+            rmssd: 40,
+            posture: [{ tMs: t0 + 1, pos: 'supine' }],
+            effortSeries: [
+              { tMs: t0 + 2, amp: 1 },
+              { tMs: null, amp: 2 }
+            ],
+            activitySeries: [{ tMs: t0 + 3, moving: true }]
+          }
+        };
+        var smBefore = JSON.stringify(sm);
+        var smAt = function (r) {
+          var q = r.summary;
+          return JSON.stringify([q.posture[0].tMs - t0, q.effortSeries[0].tMs - t0, q.effortSeries[1].tMs, q.activitySeries[0].tMs - t0, q.rmssd]);
+        };
+        T.eq('D4 · a measured shift moves the series of the summary, and an absent stamp stays absent', smAt(ID._shiftRec(sm, 1000)), '[1001,1002,null,1003,40]');
+        var smFit = ID._shiftRec(sm, 1000, true);
+        T.eq('D4 · a fit alone leaves them, as it leaves the same series beside them', smAt(smFit), '[1,2,null,3,40]');
+        T.eq('D4 · …and the record names each one', JSON.stringify(smFit.clockAxisKept), '["summary.activitySeries","summary.effortSeries","summary.posture"]');
+        T.eq('D4 · the record of the caller keeps its summary', JSON.stringify(sm), smBefore);
         T.eq('CONTROL · a record with no heart rate keeps nothing back', JSON.stringify(ID._shiftRec({ events: [], t0Ms: 5 }, 10, true).clockAxisKept), '[]');
         /* COMPARATOR SERIES: a series left behind pairs the wrong windows, and no value shows it. */
         ['beatDiff', 'motionVote', 'posture', 'stage'].forEach(function (key) {
@@ -189559,6 +189798,164 @@
           return o && Array.isArray(o.events) && o.events.length === 0;
         })
       );
+    });
+
+    group('event-coupling · short pieces, an absent bound and an empty shift list each reach the reader (EC-1 EC-2 EC-3)', 'event-coupling · absence', function (T) {
+      var EC = env.EventCoupling;
+      var MIN = 60000,
+        T0 = Date.UTC(2026, 5, 13, 23, 0, 0),
+        WIN = [-15000, 60000],
+        SH = EC.shiftsForAlpha(0.05);
+      // Made-up events at uneven places, one B event 20 s after each A event.
+      function night(pieceMin, pieces) {
+        var o = { A: [], B: [], cov: [] };
+        for (var p = 0; p < pieces; p++) {
+          var t0 = T0 + p * (pieceMin + 30) * MIN;
+          o.cov.push([t0, t0 + pieceMin * MIN]);
+          for (var t = 60 + ((p * 37) % 90); t < pieceMin * 60 - 90; t += 300 + ((t * 7 + p * 13) % 90)) {
+            o.A.push({ tMs: t0 + t * 1000 });
+            o.B.push({ tMs: t0 + t * 1000 + 20000 });
+          }
+        }
+        return o;
+      }
+      function run(o, extra) {
+        return EC.coupling(o.A, o.B, Object.assign({ window: WIN, coverage: o.cov, nullShifts: SH }, extra || {}));
+      }
+
+      // EC-1 · the count of shifts that wrap back to the real order
+      var long = run(night(480, 1)),
+        short = run(night(12, 40));
+      T.eq('one piece of 8 h: no shift wraps back to the real order', long.nullRealigned, 0);
+      T.ok('pieces of 12 min: the shifts near 645 s wrap back, and the count tells it', short.nullRealigned >= 4 && short.nullRealigned < SH.length, short.nullRealigned);
+      // 12 min less the 75 s window is a wrap domain of 645 s, so a shift within 75 s of 645 s comes back.
+      T.eq(
+        'pieces of 12 min: the count is the shifts from 570 s to 720 s',
+        short.nullRealigned,
+        SH.filter(function (s) {
+          return Math.abs(Math.abs(s) - 645000) <= 75000;
+        }).length
+      );
+      var mixed = night(480, 1),
+        bit = night(12, 1);
+      mixed.cov.push([bit.cov[0][0] + 1000 * MIN, bit.cov[0][1] + 1000 * MIN]);
+      bit.A.forEach(function (e, i) {
+        mixed.A.push({ tMs: e.tMs + 1000 * MIN });
+        mixed.B.push({ tMs: bit.B[i].tMs + 1000 * MIN });
+      });
+      T.eq('one short piece beside 8 h does not count, because most events stay away', run(mixed).nullRealigned, 0);
+      // The rule is MORE THAN HALF of the events. One piece of 8 h, and beside it so many pieces of 12 min.
+      var share = function (pieces) {
+        var a = night(480, 1),
+          b = night(12, pieces),
+          far = 1000 * MIN;
+        var move = function (e) {
+          return { tMs: e.tMs + far };
+        };
+        var all = {
+          A: a.A.concat(b.A.map(move)),
+          B: a.B.concat(b.B.map(move)),
+          cov: a.cov.concat(
+            b.cov.map(function (c) {
+              return [c[0] + far, c[1] + far];
+            })
+          )
+        };
+        return { inShort: b.A.length / all.A.length, back: run(all).nullRealigned };
+      };
+      var under = share(30),
+        over = share(70);
+      T.ok('about 40 % of the events in short pieces: no shift counts', under.inShort > 0.35 && under.inShort < 0.45 && under.back === 0, JSON.stringify(under));
+      T.ok('CONTROL · more than half of them in short pieces: the same shifts count', over.inShort > 0.55 && over.inShort < 0.7 && over.back >= 4, JSON.stringify(over));
+      T.ok(
+        'each window of the sweep carries its own count',
+        short.windowSweep.every(function (w) {
+          return typeof w.nullRealigned === 'number' && w.nullRealigned > 0;
+        }),
+        JSON.stringify(short.windowSweep)
+      );
+
+      // EC-2 · a bound that nobody gave is not the year 1970
+      var o = night(480, 1),
+        good = o.cov[0];
+      var nul = run(o, { coverage: [good, [null, good[1]]] });
+      T.eq('a null start bound adds no coverage', nul.coverageMs, good[1] - good[0]);
+      T.eq('… and the refused span is counted', nul.coverageRefused, 1);
+      T.eq('… and the lift is the lift of the good span', nul.lift, long.lift);
+      T.eq('a clean list refuses nothing', long.coverageRefused, 0);
+      var none = run(o, { coverage: [[null, good[1]]] });
+      T.ok(
+        'only a refused span: no event was observed, and the coverage is not assumed',
+        none.n === 0 && none.coverageMs === 0 && none.coverageAssumed === false && none.underpowered === true,
+        JSON.stringify(none)
+      );
+      var sp = run(o, { coverage: null, span: [null, good[1]] });
+      T.ok('a null bound of `span` falls back to the extent of the events', sp.coverageAssumed === true && sp.coverageMs === o.B[o.B.length - 1].tMs - o.A[0].tMs, sp.coverageMs);
+
+      // EC-3 · no surrogate, no chance rate, no power
+      var empty = run(o, { nullShifts: [] });
+      T.ok('an empty shift list is underpowered', empty.underpowered === true && isNaN(empty.lift), JSON.stringify({ u: empty.underpowered, l: empty.lift }));
+      T.ok('… and has no upper limit of the lift, not an infinite one', isNaN(empty.maxLift), empty.maxLift);
+      T.eq('a shift that is not a number makes no surrogate', run(o, { nullShifts: [null, NaN, 307000] }).nullPcts.length, 1);
+      T.ok('the full set stays powered', long.underpowered === false && long.saturated === false, JSON.stringify(long.expectedHits));
+    });
+
+    group('Integrator coupling · short pieces of overlap that can hide a link are not a usable negative (EC-1)', 'integrator-dsp · event-coupling · absence', function (T) {
+      var EC = env.EventCoupling,
+        real = EC.coupling;
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+        desats = [],
+        surges = [];
+      for (var i = 0; i < 80; i++) {
+        desats.push({ tMs: T0 + 600000 + i * 220000, t: 'x', impulse: 'spo2_desaturation', node: 'OxyDex', conf: 0.7, meta: { depth: 5, durSec: 20 } });
+        surges.push({ tMs: T0 + 630000 + i * 220000, t: 'x', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.7 });
+      }
+      function rec(node, ev) {
+        return { node: node, t0Ms: T0, endMs: T0 + 8 * 3600000, dateUnknown: false, offsetMin: null, events: ev, nEvents: ev.length, summary: {}, series: {} };
+      }
+      // The verdict rule is under test, so the primitive answers with fixed numbers.
+      function block(p, realigned, m) {
+        EC.coupling = function () {
+          return {
+            lift: 1.4,
+            observedPct: 60,
+            chancePct: 43,
+            expectedHits: 30,
+            underpowered: false,
+            saturated: false,
+            maxLift: 2.3,
+            n: 70,
+            hits: 42,
+            excluded: 0,
+            coverageAssumed: false,
+            window: [-15000, 60000],
+            nullPcts: new Array(m).fill(43),
+            nullRealigned: realigned,
+            pPerm: p,
+            pFloor: 1 / (m + 1)
+          };
+        };
+        try {
+          return (env.runFusion([rec('OxyDex', desats), rec('ECGDex', surges)], {}).apnea || {}).coupling;
+        } finally {
+          EC.coupling = real;
+        }
+      }
+      var hid = block(0.2, 18, 80);
+      T.ok(
+        '18 of 80 shifts came back and p is 0.2 → not usable, and the block names it',
+        hid.usable === false && hid.nullHidesLink === true && hid.real === false && hid.nullRealigned === 18,
+        JSON.stringify(hid)
+      );
+      var sig = block(0.01, 18, 80);
+      T.ok('the same shifts with p 0.01 → the link stands', sig.usable === true && sig.real === true && sig.nullHidesLink === false, JSON.stringify(sig));
+      var few = block(0.2, 3, 80);
+      T.ok('3 of 80 cannot hold p at 0.05 → a usable negative', few.usable === true && few.real === false && few.nullHidesLink === false, JSON.stringify(few));
+      var edge = block(0.2, 4, 80);
+      /* Ten shifts cannot give a p below 0.05 at all. That is a limit of the count, not of the pieces. */
+      var tenShifts = block(0.2, 0, 10);
+      T.ok('no shift came back in a set of 10 → the pieces hide nothing', tenShifts.usable === true && tenShifts.nullHidesLink === false, JSON.stringify(tenShifts));
+      T.ok('4 of 80 can hold p above 0.05 → not usable', edge.usable === false && edge.nullHidesLink === true, JSON.stringify(edge));
     });
 
     group('Integrator consumes EventCoupling for desat⟷surge (coverage-aware) — §P7', 'integrator-dsp · event-coupling · spine', function (T) {
