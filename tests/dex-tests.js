@@ -40540,7 +40540,7 @@
       }
       /* A REAL KILL, never a synthetic object: a 1 ms cap cannot outlast node's own startup, so
          `spawnSync` kills the child and reports a signal with no exit code. */
-      var killed = probe('tools/corpus-census.mjs', ['--selftest'], { timeoutMs: 1 });
+      var killed = probe('tools/corpus-census.mjs', ['--selftest'], { timeoutMs: 1, mayDie: true });
       T.eq('ANTI-VACUITY · a 1 ms cap really does kill the child, which reports no exit code', killed.status, null);
       T.ok('…and spawnSync names the signal that killed it', typeof killed.signal === 'string' && killed.signal.length > 0, String(killed.signal));
       T.ok('the discriminator calls that result UNEXAMINED', /never reported an exit code/.test(String(dexUnexamined(killed))), String(dexUnexamined(killed)));
@@ -40578,6 +40578,33 @@
       T.ok('an absent result object is UNEXAMINED too', /no result object/.test(String(dexUnexamined(null))), String(dexUnexamined(null)));
       T.ok('a null code with no signal is UNEXAMINED and says which', /no exit code and no signal/.test(String(dexUnexamined({ status: null }))), String(dexUnexamined({ status: null })));
       T.eq('a NON-ZERO exit code is a real verdict and stays one', dexUnexamined({ status: 2 }), null);
+      /* Without `mayDie`, both helpers refuse a stopped child, so no leg can read its absent exit code. */
+      [
+        [
+          'probeToolArgv',
+          function () {
+            return probe('tools/corpus-census.mjs', ['--selftest'], { timeoutMs: 1 });
+          }
+        ],
+        [
+          'importToolInChild',
+          function () {
+            return env.importToolInChild('tools/argv-survey.mjs', ['TOKEN'], { timeoutMs: 1 });
+          }
+        ]
+      ].forEach(function (c) {
+        var said = null;
+        try {
+          c[1]();
+        } catch (e) {
+          said = e.message;
+        }
+        T.ok(
+          c[0] + ' says "could not look" for a child that its limit stopped',
+          /^⏱ UNEXAMINED tools\/[a-z-]+\.mjs — could not look: the limit of 0\.001 s stopped the child/.test(String(said)),
+          String(said)
+        );
+      });
     });
     group('the four tch corpus readers publish their population without a corpus', 'tools · corpus-reads · verdict-sample', function (T) {
       var TT = env.toolTexts;

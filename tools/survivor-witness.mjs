@@ -213,12 +213,21 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   const state = mkdtempSync(join(tmpdir(), 'survivor-witness-'));
   try {
     writeFileSync(join(state, 'a.json'), JSON.stringify({ file: 'f.js', survivors: [{ line: 1, op: 'o', before: 'if (a > 1) return;', after: 'if (a >= 1) return;' }] }));
-    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--state-dir', state], {
-      encoding: 'utf8',
-      timeout: 60000,
-      env: { ...process.env, DEX_OLLAMA: 'http://127.0.0.1:9' }
-    });
+    const run = (...more) =>
+      spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--state-dir', state, ...more], {
+        encoding: 'utf8',
+        timeout: 60000,
+        env: { ...process.env, DEX_OLLAMA: 'http://127.0.0.1:9' }
+      });
+    const r = run();
     ok('a run with no answer from the model could not look, and exits 2', r.status === 2 && /could not look: 0 of 1/.test(r.stderr), `exit ${r.status} ${String(r.stderr).slice(-300)}`);
+    /* CONTROL: an earlier run answered each probe, so there is nothing left to ask. */
+    const probes = probesFrom([JSON.parse(readFileSync(join(state, 'a.json'), 'utf8'))]);
+    const led = new ResumeLedger(statePaths(ROOT, state).ledger, resumeKey(probes)).load();
+    led.begin();
+    for (const p of probes) led.record(p.key, { verdict: 'NONE' });
+    const done = run('--resume');
+    ok('a resumed run with no probe left is no failure to look, and exits 0', done.status === 0 && /0 to go/.test(done.stderr), `exit ${done.status} ${String(done.stderr).slice(-300)}`);
   } finally {
     rmSync(state, { recursive: true, force: true });
   }

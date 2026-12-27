@@ -769,12 +769,22 @@ function selftest() {
   /* THE EXIT CODE, THROUGH THE REAL CLI: a run that examined nothing exits 2 and says so. */
   const cli = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { encoding: 'utf8', timeout: 60000 });
   ok('no directory could not look, and exits 2', cli.status === 2 && /could not look/.test(cli.stderr), { code: cli.status });
-  const none = Object.values(scoreAll([]).whole).map((s) => sourceVerdict(s, 0, { commitReason: 'selftest' }));
-  ok(
-    'a score over no night earns exit 2',
-    none.length > 0 && exitForAll(none, { couldNotLook: true }) === 2,
-    none.map((x) => x.status)
-  );
+  /* THE EXIT CODE OF A SCORE, through the function that `main` returns: no night, and nights with no flow. */
+  const noFlow = madeUpNights(14, { [CHEST]: (r) => r }, { windows: 0 });
+  for (const [name, set] of [
+    ['no night', []],
+    ['14 nights with no flow', noFlow]
+  ]) {
+    const vs = Object.values(scoreAll(set).whole).map((s) => sourceVerdict(s, set.length, { commitReason: 'selftest' })),
+      said = [],
+      code = endOfScore(vs, (line) => said.push(line));
+    ok(
+      'a score over ' + name + ' could not look, and exits 2',
+      vs.length > 0 && vs.every((x) => x.status === 'NOT_RUN') && code === 2 && said.length === vs.length && said.every((x) => /could not look/.test(x)),
+      { code, statuses: vs.map((x) => x.status), said }
+    );
+  }
+  ok('CONTROL: a score that passes exits 0 and says nothing', endOfScore([verdictSample()], () => ok('no line for a pass', false)) === 0);
 
   console.log(bad ? '✗ breathing-source-score selftest — ' + bad + ' of ' + n + ' assertions failed' : '✓ breathing-source-score selftest — all ' + n + ' assertions passed');
   return bad ? 1 : 0;
@@ -866,8 +876,14 @@ function main(argv) {
     printScore(r);
     for (const v of verdicts) console.log(JSON.stringify(v));
   }
-  if (!nights.length) console.error(TOOL + ': could not look: no night of the plan is open to the score');
-  return exitForAll(verdicts, { couldNotLook: !nights.length });
+  return endOfScore(verdicts);
+}
+
+/* The exit code of a score. Each NOT_RUN of this tool means that the run scored no window of that source:
+   no night was open, or no window had a flow. So each one is a run that could not look. */
+export function endOfScore(verdicts, say = console.error) {
+  for (const v of verdicts) if (v.status === 'NOT_RUN') say(TOOL + ': could not look: ' + v.gate + ': ' + (v.reason || 'no window was scored'));
+  return exitForAll(verdicts, { couldNotLook: true });
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));

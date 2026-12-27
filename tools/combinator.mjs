@@ -1469,7 +1469,8 @@ function selftest() {
     for (const [name, a] of [
       ['no directory', []],
       ['a night of an empty directory', ['--night', empty]],
-      ['a pool of an empty directory', ['--pool', empty]]
+      ['a pool of an empty directory', ['--pool', empty]],
+      ['a study of an empty directory', ['--study', empty, '--cpap', empty, '--tuning', '20000101']]
     ]) {
       const r = cli(...a);
       ok(name + ' could not look, and exits 2', r.status === 2 && /could not look/.test(r.stderr), { code: r.status, err: String(r.stderr).slice(0, 200) });
