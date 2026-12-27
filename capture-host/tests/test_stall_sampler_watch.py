@@ -32,9 +32,10 @@ def _run(coro):
     return asyncio.run(coro)
 
 
-def _row(lag=16000.0, samples=3):
+def _row(lag=16000.0, samples=3, night=None):
     return {
         "schema": "tepna.stall/1",
+        "night": night,
         "at": "2026-10-12T23:41:07",
         "lag_ms": lag,
         "samples": samples,
@@ -86,7 +87,7 @@ def test_ENABLED_it_runs_a_NAMED_thread_beats_the_loop_and_STOPS_with_the_daemon
     assert named, "the watchdog thread must exist and carry its own name"
     assert "stall_sampler" not in {th.name for th in threading.enumerate()}, "and must be joined on stop"
     msgs = " ".join(r.getMessage() for r in caplog.records)
-    assert "stall sampler: ON" in msgs and "250 ms" in msgs and "cap 7 rows" in msgs, msgs
+    assert "stall sampler: ON" in msgs and "250 ms" in msgs and "cap 7 rows a night" in msgs, msgs
     # THE CADENCE GOES IN THE JOURNAL. Each row grades its own stack against the period that produced
     # it, so an operator reading one daemon run needs that run's period beside the bar.
     assert "tick 25 ms" in msgs, msgs
@@ -136,6 +137,11 @@ def test_STOP_ALREADY_SET_still_arms_and_joins_rather_than_leaving_a_thread_behi
     assert "stopped after 0 episode(s) — 0 row(s)" in " ".join(r.getMessage() for r in caplog.records)
 
 
+def _file(captures, settle_s, row):
+    """One row the way the daemon files it: the sampler asks for the night, and the sink files by it."""
+    return capture._stall_sink(str(captures))({**row, "night": capture._stall_night(str(captures), settle_s)()})
+
+
 def _capturing(captures, name, *, age_s=0.0):
     """A night folder a DEVICE is writing: one capture file, `age_s` old. The sink asks for a capturing
     night, and `nightqc.newest_data_mtime` counts capture files only, so a sidecar will not do."""
@@ -153,9 +159,8 @@ def test_the_sink_files_ONE_JSON_LINE_in_the_nights_own_STALLS_jsonl(tmp_path, c
     captures = tmp_path / "captures"
     _capturing(captures, "2026-10-12")
     with caplog.at_level("WARNING"):
-        sink = capture._stall_sink(str(captures), 600.0)
-        sink(_row())
-        sink(_row(lag=900.0, samples=1))
+        _file(captures, 600.0, _row())
+        _file(captures, 600.0, _row(lag=900.0, samples=1))
     lines = (captures / "2026-10-12" / "STALLS.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2, lines
     assert json.loads(lines[0])["lag_ms"] == 16000.0
@@ -170,10 +175,11 @@ def test_the_night_is_resolved_PER_ROW_because_the_watch_OUTLIVES_the_night_boun
     at arm time would file every later stall into the night that has already ended."""
     captures = tmp_path / "captures"
     _capturing(captures, "2026-10-12", age_s=30.0)
-    sink = capture._stall_sink(str(captures), 600.0)
-    sink(_row())
+    night = capture._stall_night(str(captures), 600.0)
+    sink = capture._stall_sink(str(captures))
+    sink(_row(night=night()))
     _capturing(captures, "2026-10-13")  # the next night's first capture file: newer data, same settle window
-    sink(_row(lag=700.0))
+    sink(_row(lag=700.0, night=night()))
     assert len((captures / "2026-10-12" / "STALLS.jsonl").read_text().splitlines()) == 1
     assert len((captures / "2026-10-13" / "STALLS.jsonl").read_text().splitlines()) == 1
 
@@ -185,7 +191,7 @@ def test_a_stall_with_NO_NIGHT_DIR_still_reaches_the_JOURNAL_and_writes_nothing(
     captures = tmp_path / "captures"
     captures.mkdir()
     with caplog.at_level("WARNING"):
-        capture._stall_sink(str(captures), 600.0)(_row())
+        _file(captures, 600.0, _row())
     msgs = " ".join(r.getMessage() for r in caplog.records)
     assert "NO night dir is CAPTURING" in msgs and "16000 ms" in msgs, msgs
     assert "loss_poller" in msgs, "and it still names the thread it sampled"
@@ -196,10 +202,43 @@ def test_the_sink_answers_FALSE_for_a_journal_only_row_and_TRUE_for_a_filed_one(
     """The sampler counts a journal-only row apart (API sweep, 2026-12-14), so the sink must say which."""
     captures = tmp_path / "captures"
     captures.mkdir()
-    sink = capture._stall_sink(str(captures), 600.0)
-    assert sink(_row()) is False
+    assert _file(captures, 600.0, _row()) is False
     _capturing(captures, "2026-10-12", age_s=30.0)
-    assert sink(_row()) is True
+    assert _file(captures, 600.0, _row()) is True
+
+
+def test_a_CLOSING_row_goes_to_the_night_that_LOST_the_rows_and_not_to_the_current_one(tmp_path):
+    """Tern #23630, S1. The row names its night. The night is over, and the next one is capturing."""
+    captures = tmp_path / "captures"
+    _capturing(captures, "2026-10-12", age_s=4 * 3600.0)
+    _capturing(captures, "2026-10-13")
+    assert capture._stall_sink(str(captures))(_row(night="2026-10-12")) is True
+    assert json.loads((captures / "2026-10-12" / "STALLS.jsonl").read_text())["night"] == "2026-10-12"
+    assert not (captures / "2026-10-13" / "STALLS.jsonl").exists()
+
+
+@pytest.mark.sets_capture_events
+@pytest.mark.parametrize("storage, night", [({"settle_sec": 60}, None), ({}, "2026-10-12"), (None, "2026-10-12")])
+def test_the_daemon_hands_the_sampler_the_CAPTURING_night_under_its_own_settle_time(
+    tmp_path, monkeypatch, storage, night
+):
+    """The cap counts by this answer. The capture file is 5 min old: over a 60 s settle time the night is
+    finished, and under the default of 20 min it is the current one."""
+    _capturing(tmp_path / "captures", "2026-10-12", age_s=300.0)
+    asked = []
+
+    class _Asks(ss.StallSampler):
+        def run(self, *a, **k):
+            asked.append(self._night())
+
+    monkeypatch.setattr(ss, "StallSampler", _Asks)
+
+    async def body():
+        capture._STOP.set()
+        await capture.stall_sampler_watch({"stall_sampler": {"enabled": True}, "storage": storage}, str(tmp_path))
+
+    _run(body())
+    assert asked == [night]
 
 
 def test_a_stall_on_an_IDLE_BOX_goes_to_the_JOURNAL_and_NEVER_into_a_FINISHED_night(tmp_path, caplog):
@@ -212,7 +251,7 @@ def test_a_stall_on_an_IDLE_BOX_goes_to_the_JOURNAL_and_NEVER_into_a_FINISHED_ni
     captures = tmp_path / "captures"
     _capturing(captures, "2026-10-12", age_s=4 * 3600.0)  # settled hours ago: the box records nothing now
     with caplog.at_level("WARNING"):
-        capture._stall_sink(str(captures), 600.0)(_row())
+        _file(captures, 600.0, _row())
     msgs = " ".join(r.getMessage() for r in caplog.records)
     assert "NO night dir is CAPTURING" in msgs and "16000 ms" in msgs, msgs
     assert not (captures / "2026-10-12" / "STALLS.jsonl").exists(), "a finished night takes no row"
@@ -226,7 +265,7 @@ def test_the_sink_survives_a_row_whose_STACKS_ARE_NULL(tmp_path, caplog):
     row = _row()
     row["stacks"], row["stacks_reason"] = None, "only-the-sampler-thread-was-running"
     with caplog.at_level("WARNING"):
-        capture._stall_sink(str(captures), 0.0)(row)
+        _file(captures, 0.0, row)
     assert "only-the-sampler-thread-was-running" in " ".join(r.getMessage() for r in caplog.records)
 
 
@@ -288,7 +327,7 @@ def test_the_JOURNAL_LINE_names_what_the_BLIND_INTERVAL_cost(tmp_path, caplog):
         }
     )
     with caplog.at_level("WARNING"):
-        capture._stall_sink(str(captures), 600.0)(row)
+        _file(captures, 600.0, row)
     msgs = " ".join(r.getMessage() for r in caplog.records)
     assert "3328 major fault(s) over the blind interval" in msgs, msgs
     assert "VmSwap 27368 kB at the sample" in msgs, msgs
@@ -303,7 +342,7 @@ def test_a_row_with_NO_FAULT_COUNTERS_says_so_on_the_journal_line_rather_than_a_
     captures = tmp_path / "captures"
     captures.mkdir()
     with caplog.at_level("WARNING"):
-        capture._stall_sink(str(captures), 600.0)(_row())
+        _file(captures, 600.0, _row())
     msgs = " ".join(r.getMessage() for r in caplog.records)
     assert "faults unknown: no reason recorded" in msgs, msgs
     assert "major fault(s)" not in msgs, "and it offers no count at all"
