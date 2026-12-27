@@ -1059,6 +1059,28 @@ def device_ids(dev: dict) -> tuple[str, ...]:
 IDENTITY_FIELDS = ("name", "vendor", "model", "device_id")
 
 
+_ADDRESS_RE = _re.compile(r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}")
+
+
+def canonical_address(a):
+    """A device address in the one form this box compares, which is upper case like the answers of BlueZ.
+    Each other value comes back as it is: the caller refuses it, and this function hides no bad one."""
+    return a.upper() if isinstance(a, str) and _ADDRESS_RE.fullmatch(a) else a
+
+
+def canonical_devices(cfg: dict) -> list[str]:
+    """Put the address of each configured device in that one form, in place. A device has one runner, found
+    by its address, so two spellings of one address gave two runners on one link.
+
+    Returns the addresses that more than one entry names. Only the last of those entries records."""
+    seen: _collections.Counter[str] = _collections.Counter()
+    for dev in cfg.get("devices") or []:
+        if isinstance(dev, dict) and isinstance(dev.get("address"), str) and dev["address"]:
+            dev["address"] = canonical_address(dev["address"])
+            seen[dev["address"]] += 1
+    return [a for a, n in seen.items() if n > 1]
+
+
 def missing_identity(dev: dict) -> list[str]:
     """Which IDENTITY_FIELDS are absent or blank on `dev`. Empty == safe to open a writer for."""
     return [k for k in IDENTITY_FIELDS if not str(dev.get(k) or "").strip()]
