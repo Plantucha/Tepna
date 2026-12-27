@@ -62,7 +62,10 @@ _NIGHT = re.compile(r"\d{8}")
 
 # The footer every listing page ends with, an empty directory included. A page with no row and no footer
 # is some other page: a captive portal, or a router's catch-all answer.
-_FOOTER = re.compile(r"Total\s+Entries:\s*\d+", re.I)
+_FOOTER = re.compile(r"Total\s+Entries:\s*(\d+)", re.I)
+
+# The name of the first listing in the walk. A failure there is the card that does not answer.
+CARD_ROOT = "card root"
 
 
 # ── pure ────────────────────────────────────────────────────────────────────────────────────────────
@@ -90,6 +93,28 @@ def is_listing_page(text: str) -> bool:
     for an empty directory AND for a page that is no listing at all, so a 200 from a captive portal read
     as an empty card. A listing has a row or the `Total Entries:` footer; any other page has neither."""
     return bool(_ROW.search(text or "") or _FOOTER.search(text or ""))
+
+
+def unread_rows(text: str) -> "int | None":
+    """How many entries the footer counts that no row was read for. PURE. None when the page has no
+    footer, because then nothing states how many rows there were.
+
+    THE FOOTER COUNTS EACH ROW OF THE PAGE, the `.` and `..` rows included: the stored page of night
+    20260725 says `Total Entries: 7` over 5 files and those 2 rows. `_ROW` needs a size token, so a
+    row with no size, or with a size such as `1,024KB`, matched nothing and left no record: the walk
+    read `ok` over a file it never fetched. Only a footer ABOVE the row count is reported. One stored
+    page is the evidence for what the footer counts, so a footer below the count convicts nothing."""
+    m = _FOOTER.search(text or "")
+    if not m:
+        return None
+    return max(0, int(m.group(1)) - len(_ROW.findall(text or "")))
+
+
+def href_leaves(base: str, href: str) -> bool:
+    """Does this address from the listing point away from the card? PURE. `urljoin` accepts a full
+    address, so a row can name any host. The real card writes full addresses of its own host."""
+    b, u = urllib.parse.urlsplit(base), urllib.parse.urlsplit(urllib.parse.urljoin(base + "/", href))
+    return (u.scheme.lower(), u.netloc.lower()) != (b.scheme.lower(), b.netloc.lower())
 
 
 def outcome(res: dict) -> str:
@@ -375,7 +400,11 @@ def is_night_dir(entry: dict) -> bool:
     return bool(entry.get("isdir")) and bool(_NIGHT.fullmatch(entry.get("name", "")))
 
 
-def blocking_devices(status_devices: dict) -> list[str]:
+# What `blocking_devices` names when no device table was read. It is no device name.
+DEVICE_TABLE_UNREAD = "device table (not read)"
+
+
+def blocking_devices(status_devices: "dict | None") -> list[str]:
     """Devices actually STREAMING, which must stop the harvest. Returns names so a skip can say WHICH.
 
     `connected` alone is NOT streaming, and blocking on it was wrong. A sensor on its charger reports
@@ -389,7 +418,11 @@ def blocking_devices(status_devices: dict) -> list[str]:
     body, not merely when a link exists. A charging device cannot be on a body."""
     # Single-sourced on `telemetry.on_body` so the rule cannot drift from its other caller. Blocks on
     # UNKNOWN as well as on-body: refusing a harvest costs a retry, and this side can afford that.
-    out = [name for name, st in (status_devices or {}).items() if telemetry.on_body(st) is not False]
+    # NO TABLE IS UNKNOWN, AND UNKNOWN BLOCKS. `None` read as `{}` before, so an absent table permitted
+    # the pull, against the line above. An empty table is a true "no device" and permits it.
+    if status_devices is None:
+        return [DEVICE_TABLE_UNREAD]
+    out = [name for name, st in status_devices.items() if telemetry.on_body(st) is not False]
     return sorted(out)
 
 
@@ -464,9 +497,15 @@ class EzShare:
 
     def listing_page(self, href: str = "dir?dir=A:") -> "list[dict] | None":
         """The rows of one listing, or None when the page that answered is no listing (F2)."""
+        return self.listing_checked(href)[0]
+
+    def listing_checked(self, href: str = "dir?dir=A:") -> "tuple[list[dict] | None, int | None]":
+        """`listing_page`, with the count of footer entries that no row was read for (`unread_rows`)."""
         url = urllib.parse.urljoin(self.base + "/", href)
         text = self._get(url).decode("utf-8", "replace")
-        return parse_listing(text, self.ignore) if is_listing_page(text) else None
+        if not is_listing_page(text):
+            return None, None
+        return parse_listing(text, self.ignore), unread_rows(text)
 
     def fetch(self, entry: dict, dest_dir: str) -> tuple[str, int]:
         """Download one entry. Returns (path, bytes). Writes via a .part temp then renames, so
@@ -518,16 +557,33 @@ class EzShare:
         return dest, len(data)
 
 
-def default_route_dev() -> str | None:
-    """The interface currently carrying the default route, or None. This is the box's lifeline: SSH, the
-    served monitor, NTP and the NAS pull all ride it, and the ez Share card is a dead end with no route
-    anywhere. Read it BEFORE associating and again after, and treat any change as a fault."""
+class _RouteUnread:
+    """The answer of a route probe that failed. Its own type, so it is never an interface name and
+    never the `None` of a box that has no default route."""
+
+    def __repr__(self) -> str:
+        return "<default route not read>"
+
+
+ROUTE_UNREAD = _RouteUnread()
+
+
+def default_route_dev() -> "str | None | _RouteUnread":
+    """The interface currently carrying the default route, None when the box has no default route, or
+    `ROUTE_UNREAD` when the probe failed. This is the box's lifeline: SSH, the served monitor, NTP and
+    the NAS pull all ride it, and the ez Share card is a dead end with no route anywhere. Read it
+    BEFORE associating and again after, and treat any change as a fault.
+
+    A FAILED PROBE IS NOT "NO ROUTE". Both gave None before, and `wifi_up` reads None as "no guard",
+    so a probe that timed out switched the guard off."""
     try:
         p = subprocess.run(["ip", "route", "show", "default"], capture_output=True, text=True, timeout=10)
-        m = re.search(r"\bdev\s+(\S+)", p.stdout or "")
-        return m.group(1) if m else None
     except Exception:  # noqa: BLE001 — never let a probe kill the task
-        return None
+        return ROUTE_UNREAD
+    if p.returncode != 0:
+        return ROUTE_UNREAD
+    m = re.search(r"\bdev\s+(\S+)", p.stdout or "")
+    return m.group(1) if m else None
 
 
 # Exit codes this daemon's privileged helpers actually produce. `sudo` reserves 1 for its own refusal
@@ -875,7 +931,7 @@ def harden_profile(profile: str) -> bool:
 def wifi_up(
     profile: str,
     timeout: float = 45.0,
-    guard_dev: str | None = None,
+    guard_dev: "str | None | _RouteUnread" = None,
     ssid: str = "ez Share",
     psk: str = "88888888",
     iface: str | None = None,
@@ -889,11 +945,25 @@ def wifi_up(
     CPAP files than strand the box on a network with no route out. The guard runs for BOTH backends:
     the wpa path cannot install a route by construction, but verifying beats reasoning about it.
 
+    `ROUTE_UNREAD` refuses before any association: a lifeline that was not read cannot be proved to
+    have survived. `None` is a box with no default route, and the route is read after the association
+    all the same: the card interface must not hold it, and that read must succeed.
+
+    A `guard_dev` that IS the card interface refuses before any association also. The box uses that
+    interface as its uplink, so the comparison after the join would compare it with itself and pass,
+    and the teardown would then take the only link of the box down (CW1, Tern #27060).
+
     `iface` defaults to the box's first `wl*` rather than a literal (§E5); pass `cpap.wifi_iface` to
     override. It FAILS FAST with a reason naming the interface, because the previous behaviour was to
     fail deep inside `ip link` and be reported as a `wifi_profile` problem — a setting the wpa branch
     never reads."""
     iface = iface or default_wifi_iface()
+    if guard_dev is ROUTE_UNREAD:
+        log.error("cpap: the default route could not be read before associating — not associating")
+        return False
+    if guard_dev == iface:
+        log.error("cpap: this box uses the card interface %r as its uplink — not associating", iface)
+        return False
     if backend() == "nmcli":
         harden_profile(profile)
         if not _nmcli(["connection", "up", profile], timeout):
@@ -908,17 +978,20 @@ def wifi_up(
             return False
         if not _wpa_up(iface, ssid, psk, addr, timeout):
             return False
-    if guard_dev is None:
-        return True
     now = default_route_dev()
-    if now != guard_dev:
+    # With no default route before, only two answers are a fault: the card interface holds the
+    # default route, or the route could not be read.
+    moved = (now is ROUTE_UNREAD or now == iface) if guard_dev is None else now != guard_dev
+    if moved:
         log.error(
             "cpap: default route moved %r -> %r after associating — tearing down, the card must "
             "never carry the default route",
             guard_dev,
             now,
         )
-        wifi_down(profile, iface=iface)
+        # `root` goes to the teardown also. Without it the teardown reads a different control
+        # directory from the one `_wpa_up` used, and its `terminate` reaches no supplicant.
+        wifi_down(profile, iface=iface, root=root)
         return False
     return True
 
@@ -929,6 +1002,25 @@ def wifi_down(profile: str, timeout: float = 30.0, iface: str | None = None, roo
     if backend() == "nmcli":
         return _nmcli(["connection", "down", profile], timeout)
     return _wpa_down(iface or default_wifi_iface())
+
+
+def wifi_release(profile: str, timeout: float = 30.0, iface: str | None = None, root: str | None = None) -> bool:
+    """The teardown at the start and at the end of the CPAP task: `wifi_down`, but never on the uplink.
+
+    Those two calls do not know who made the association. An interface that holds the default route is
+    the link of the box and not a card that a killed run left, so it stays as it is. So does an
+    interface whose role could not be read (CW3, Tern #27060). True when the teardown ran and passed.
+
+    This check is NOT in `wifi_down`: the guard in `wifi_up` must take down a card that took the route."""
+    iface = iface or default_wifi_iface()
+    route = default_route_dev()
+    if route is ROUTE_UNREAD:
+        log.warning("cpap: the default route could not be read — leaving %r as it is", iface)
+        return False
+    if route == iface:
+        log.info("cpap: this box uses %r as its uplink — leaving it as it is", iface)
+        return False
+    return wifi_down(profile, timeout, iface, root)
 
 
 def _nmcli(args: list[str], timeout: float) -> bool:
@@ -1011,6 +1103,9 @@ def harvest(
         # F3 (Tern batch 42): None until a DATALOG listing is read. 0 is an EMPTY DATALOG; a card with
         # no DATALOG, or a walk that never reached it, counted no nights and says so.
         "nights_on_card": None,
+        # The nights of the request that the card does not hold, as a sorted list. None when the
+        # request named no night, or when no DATALOG listing was read.
+        "nights_absent": None,
         "reaped": 0,
         # F2: what answered at the card root. "listing", or "not-a-listing" for a 200 page that is no
         # directory listing. Before this key, that page read as an empty card.
@@ -1046,6 +1141,8 @@ def harvest(
                 continue
             # BEFORE `should_fetch`, which already reads the joined path: no bad name reaches the disk.
             why = name_refusal(e["name"])
+            if why is None and href_leaves(base, e["href"]):
+                why = f"{e['name']!r}: refused, its address leaves the card"
             if why is not None:
                 st["errors"].append(why)
                 continue
@@ -1070,12 +1167,27 @@ def harvest(
 
     def ls(href: str, where: str) -> "list[dict] | None":
         # A page that is no listing is an error, so the job stays owed. It is never an empty directory.
-        rows = ez.listing_page(href)
+        if href_leaves(base, href):
+            st["errors"].append(f"{where}: refused, the address of the listing leaves the card")
+            return None
+        try:
+            rows, unread = ez.listing_checked(href)
+        except Exception as ex:  # noqa: BLE001 — one listing must not end the run
+            # F1. A card that gives no ROOT listing did not answer: that error leaves the walk as it
+            # did, and the caller alerts. A LATER listing that fails is one directory lost. Before
+            # this arm it ended the walk, and the counts of the files already fetched went with it.
+            if where == CARD_ROOT:
+                raise
+            st["errors"].append(f"{where}: {ex}")
+            return None
         if rows is None:
             st["errors"].append(f"{where}: the card answered with a page that is not a directory listing")
+        elif unread:
+            # F2. The rows that were read are still walked; the job stays owed for the others.
+            st["errors"].append(f"{where}: the footer counts {unread} more entries than the rows that were read")
         return rows
 
-    root = ls("dir?dir=A:", "card root")
+    root = ls("dir?dir=A:", CARD_ROOT)
     if root is None:
         st["answered"] = "not-a-listing"
         return st
@@ -1094,6 +1206,8 @@ def harvest(
             continue
         found = [n for n in listed if is_night_dir(n)]
         st["nights_on_card"] = len(found)
+        if nights is not None:
+            st["nights_absent"] = sorted(nights - {n["name"] for n in found})
         # F5: `nights=set()` asks for no night. Only None means every night.
         todo = sorted((n for n in found if nights is None or n["name"] in nights), key=lambda x: x["name"])
         for n in todo:
