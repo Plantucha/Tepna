@@ -130,8 +130,8 @@
     "node": ">=18"
   },
   "devDependencies": {
-    "@ast-grep/cli": "0.50.0",
-    "@biomejs/biome": "2.5.3",
-    "acorn": "8.18.0"
+    "@ast-grep/cli": "0.51.4",
+    "@biomejs/biome": "2.6.12",
+    "acorn": "8.19.2"
   }
 }
