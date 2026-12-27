@@ -632,14 +632,14 @@ import './glucodex-profile.js';
       });
     const items = personalized.concat([
       { l: 'Mean glucose', v: window.GluDisp.val(r.mean), sub: window.GluDisp.label(), s: bandOf('mean', r.mean) },
-      { l: 'Time in Range', v: UI.pctText(r.tir.tir), sub: window.GluDisp.range(70, 180) + ' · goal >70', s: sevTIR(r.tir.tir) },
-      { l: 'Tight Range', v: UI.pctText(r.titr), sub: window.GluDisp.range(70, 140) + ' · 2023 target', s: UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')) },
+      { l: 'Time in Range', v: UI.pctText(r.tir.tir), sub: window.GluDisp.range(70, 180) + ' · standard adult goal >70', s: sevTIR(r.tir.tir) },
+      { l: 'Tight Range', v: UI.pctText(r.titr), sub: window.GluDisp.range(70, 140) + ' · colour steps are ours', s: UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')) },
       {
         l: 'Time Below',
         v: UI.pctText(below == null ? null : +below.toFixed(1)),
         /* §∅ (task 32) — the goal of the STATED therapy, or the stricter bound with "therapy not set"
            beside it. Never a therapy goal presented as one this user stated. */
-        sub: window.GluDisp.cmp('<', 70) + ' · goal <' + r.hypoGoalInForce + (r.hypoGoalBasis === 'unstated' ? ' (therapy not set)' : ''),
+        sub: window.GluDisp.cmp('<', 70) + ' · standard adult goal <' + r.hypoGoalInForce + (r.hypoGoalBasis === 'unstated' ? ' (therapy not set)' : ''),
         s: window.GlucoRegistry.belowBand(r.tir.tbr1, r.tir.tbr2, r.hypoGoalInForce)
       },
       {
@@ -856,7 +856,8 @@ import './glucodex-profile.js';
   function renderAGP(r) {
     $('tirBody').innerHTML =
       UI.tirBar(r.tir, r.nTir, r.nBridged) +
-      `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
+      `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr == null ? 'inherit' : r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${UI.pctText(r.titr)}</b> — a narrower range than the standard 70–180 (${UI.pctText(r.tir.tir)} there). This page cites no goal for it: the colour steps at 50 and 30 are from this page.</div>` +
+      `<div class="q-note" style="margin-top:10px">The goals on this page are the <b>standard adult goals</b> for type 1 and type 2 diabetes (Battelino 2019). Pregnancy, and older or high-risk adults, have other goals.</div>`;
     $('agpBody').innerHTML =
       `<div class="mini-h">Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter(UI.agpColumnDrawn).length + ' of ' + r.hourly.length + ' half-hour columns hold ' + UI.AGP_MIN_COLUMN_N + '+ readings' : ''}</span></div>` +
       UI.agpChart(r.hourly, { W: 720, H: 230 }) +
@@ -1760,8 +1761,8 @@ import './glucodex-profile.js';
       ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI'],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
-      ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range'],
-      ['TITR 70–140', r.titr, '%', '—', UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')), 'Time in tight range (2023 consensus)'],
+      ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range · standard adult goal'],
+      ['TITR 70–140', r.titr, '%', '—', UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')), 'Time in tight range · the colour steps are from this page'],
       /* the goal is for all time below 70, so this row takes the band of the sum, as the Time Below card does */
       [
         'TBR 54–69',

@@ -1762,6 +1762,28 @@
       };
       T.eq('an absent Time in Range and an absent Tight Range grade neutral in their tiles', gradeOfTile('Time in Range') + ' ' + gradeOfTile('Tight Range'), 'neutral neutral');
       T.eq('…and in their rows of the results table', gradeOfRow('TIR 70–180') + ' ' + gradeOfRow('TITR 70–140'), 'neutral neutral');
+      /* The goals of the page are those of the 2019 consensus for most adults with diabetes. Pregnancy and older or
+         high-risk adults have other goals there. The tight range has no goal that this page can cite. */
+      var noteOfRow = function (label) {
+        var row = (box.__summaryRows || []).filter(function (x) {
+          return x[0] === label;
+        })[0];
+        return row ? String(row[5]) : 'no row';
+      };
+      var tirText = String(els.tirBody.innerHTML).replace(/<[^>]*>/g, ' ');
+      T.ok('the Time in Range tile says whose goal it shows', /standard adult goal/.test(tileOf('Time in Range')), JSON.stringify(tileOf('Time in Range')));
+      var belowRaw = kpiHtml.split('Time Below')[1].split('Time Above')[0]; // raw: the sub text starts with a bare "<"
+      T.ok('the Time Below tile says whose goal it shows', /standard adult goal/.test(belowRaw), JSON.stringify(belowRaw));
+      T.ok('the row of the results table says it too', /standard adult goal/.test(noteOfRow('TIR 70–180')), noteOfRow('TIR 70–180'));
+      T.ok('the text under the bar names the groups with other goals', /[Pp]regnancy/.test(tirText) && /older or high-risk adults/.test(tirText), JSON.stringify(tirText));
+      T.ok('the Tight Range tile claims no target of 2023', !/target/.test(tileOf('Tight Range')), JSON.stringify(tileOf('Tight Range')));
+      T.ok(
+        '…and the text under the bar says that the colour steps are of this page',
+        !/consensus target/.test(tirText) && /colour steps at 50 and 30 are from this page/.test(tirText),
+        JSON.stringify(tirText)
+      );
+      T.ok('…and the registry calls it a range, not a target', !/target/.test(env.GLU_REGISTRY.titr.cite), env.GLU_REGISTRY.titr.cite);
+      T.ok('an absent share prints no `null` under the bar', !/null/.test(tirText) && /\u2014/.test(tirText), JSON.stringify(tirText));
       T.ok(
         '…and no cell of the table prints the token `null`',
         !/\bnull\b/.test(els.tblBody.innerHTML.replace(/<[^>]*>/g, ' ')),
@@ -218160,9 +218182,6 @@
       T.ok('E2 · control · readings 2 h apart stay single readings', spot.slowStepMin === 0 && spot.n < 576 + 24 + 2, spot.slowStepMin + ' min, n ' + spot.n);
 
       /* three days at 100 on zoned stamps; the first pass of the repeated hour 02:00-03:00 is at 250 */
-      var two2 = function (x) {
-        return (x < 10 ? '0' : '') + x;
-      };
       var csv = function (first, second) {
         var rows = ['Time,Glucose mg/dL'];
         var u0 = Date.UTC(2026, 9, 23, 22), // 2026-10-24 00:00 +02:00
