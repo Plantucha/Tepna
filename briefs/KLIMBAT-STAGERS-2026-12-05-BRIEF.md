@@ -95,8 +95,16 @@ two are that night with one block blanked, and the rest come from a seeded gener
 - [ ] The hypnogram export of OxyDex left with the control net in KL-4a, because it exported that net
       only. An export of the built-in network is open, and it needs a ruling first: a file with one
       stage per epoch lets a reader count deep minutes, and decision 2 publishes none.
-- [ ] The agreement of nights scored alone is not measured in the release. A measurement there would
-      let the grade move.
+- [x] The agreement of nights scored alone is measured for the five networks of the page, on
+      2026-12-26. On 994 nights of Challenge 2018 the pooled four-class kappa is 0.4719 alone and
+      0.4746 in batches. The difference is −0.0027 (−0.0036 to −0.0017). This is not a blind test,
+      the pulse comes from ECG beats, and the read starts from stored feature tables. The grade stays
+      `experimental`. Result: `pre-statements/2026-12-26-oxydex-solo-nights.result.md`.
+- [x] The same networks ran on PSG-Audio on 2026-12-27, from an oximeter pulse and through the road of
+      the page. The pooled kappa is 0.3024 (0.2792 to 0.3244) over 284 nights. No fit of a released
+      network used this set, and a search found no earlier stage score on it. But earlier work read its
+      labels, so it is not the first read of the set. The grade stays `experimental`. Result:
+      `pre-statements/2026-12-27-oxydex-psga-read.result.md`.
 
 ## KL-2 — ECGDex
 
