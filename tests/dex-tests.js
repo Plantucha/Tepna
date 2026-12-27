@@ -98470,6 +98470,30 @@
         var scr = DX.scrubExport(FU.cpapBuildExport(C.buildNight([cut])));
         T.eq('the scrub of a shared export keeps the block', scr.recording.ending, CUT);
       } else T.skip('env.DexExport.scrubExport wired', 'the realm carries no DexExport');
+      /* Tern #29660: a file that states no end gives no "complete", also beside a file that is whole. */
+      var noEnd = E.readEDF(E._buildSyntheticEDF({ records: 60 }));
+      var wholeRec = E.readEDF(E._buildSyntheticEDF({ records: 60 }));
+      noEnd.clock = Object.assign({}, noEnd.clock, { t0Ms: T0 });
+      wholeRec.clock = Object.assign({}, wholeRec.clock, { t0Ms: T0 });
+      delete noEnd.ending;
+      T.eq('ANTI-VACUITY · the pressure file of this pair is whole', wholeRec.ending, WHOLE);
+      T.eq('a flow file with no stated end, beside a whole pressure file, has no known end', C.buildSessionFromEdf({ PLD: wholeRec, BRP: noEnd }, {}).ending, NONE);
+      /* Tern #29660: the name of the field is one contract in four files. This leg reads the two ends of it. */
+      var NF = env.normalizeFile,
+        IR = env.IntegratorRender;
+      if (!(DX && DX.scrubExport && typeof NF === 'function' && IR && typeof IR.endText === 'function')) {
+        T.ok('the scrub, normalizeFile and the end text are present for the joint leg', false, 'not loaded');
+        return;
+      }
+      var shown = function (opts, scrub) {
+        var out = FU.cpapBuildExport(C.buildNight([sess(opts)]));
+        var recs = NF(JSON.parse(JSON.stringify(scrub ? DX.scrubExport(out) : out)), 'made-up.json').recs;
+        return recs.length + ' ' + IR.endText(recs[0]);
+      };
+      var CUT_TEXT = '1 End of recording: the file is cut short';
+      T.eq('JOINT · a CPAP file that is cut short says so in the Integrator', shown({ truncateBytes: 200 }, false), CUT_TEXT);
+      T.eq('JOINT · …and also after the scrub of a shared export', shown({ truncateBytes: 200 }, true), CUT_TEXT);
+      T.eq('JOINT CONTROL · a whole CPAP file reads as complete', shown({}, true), '1 End of recording: complete');
     });
 
     group('CPAPDex EDF geometry — ∅ an unreadable header field REFUSES, it never becomes a number', 'cpapdex-edf · absence', function (T) {
