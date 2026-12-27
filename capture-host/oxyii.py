@@ -258,7 +258,7 @@ OP_GET_CONFIG, OP_GET_INFO, OP_GET_BATTERY = 0x00, 0xE1, 0xE4  # read-only devic
 # Ref: nglessner/o2ring-s-protocol (this device's OxyII family; frame codec byte-verified against ours,
 # CRC fixture A5 E1 1E 00 02 00 00 -> BF matches encode(0xE1, seq=2)).
 OP_SET_CONFIG = 0x01
-OP_RT_PPG = 0x05  # raw TWO-CHANNEL optical buffer (see parse_rt_ppg + WHICH-IS-WHICH)
+OP_RT_PPG = 0x05  # raw TWO-CHANNEL optical buffer (see parse_rt_ppg + WHICH IS WHICH)
 
 
 def file_list_frame(seq: int = 0) -> bytes:
@@ -910,32 +910,24 @@ def ppg_stream_offset(payload: bytes) -> int | None:
 # one 922 bytes with 102 records. The argument neither unlocks nor changes the reply. Keep it for
 # fidelity to the vendor flow; do not describe it as the thing that revealed the stream, and do not
 # assume a future opcode's argument matters just because an SDK passes one.
-# ⚠️ THIS IS NOT A PLETHYSMOGRAM. Proven 2026-08-05 with a POSITIVE CONTROL: cmd 0x03 (LIVE_SAMPLES_A,
-# an 8-bit pleth, 6-byte header + up to 250 samples) run in the SAME session through the SAME peak
-# detector reproduces the ring's own pulse rate to 0.1 bpm (72.9 detected vs 73 reported). The identical
-# detector on this stream finds 146 peaks on chA and 131 on chB over one 21615-record lossless chain --
-# 58.5 and 52.5 bpm, disagreeing with the device AND WITH EACH OTHER. Two plethysmograms of one finger
-# must find the same beats. These do not, so what varies here is drift, not a pulse.
-# Rates differ too: 0x03 = 112.9 Hz (lossless), this = >=153.3 Hz. Different sources.
-# WHAT THIS STREAM IS remains unknown -- two distinct 32-bit optical channels, r=0.9991, slowly varying,
-# no cardiac content. AGC/ambient telemetry, a long-integration DC channel and a decimated envelope are
-# all untested candidates. The `ppg2w` name predates this and is kept as a compatibility surface.
+# WHAT THIS STREAM IS — corrected 2026-12-21, `O2RING-RAW-DUAL-WAVELENGTH-2026-08-05-BRIEF` §1.3 and §3.
+# This block said "THIS IS NOT A PLETHYSMOGRAM" from 2026-08-05. That was wrong. The host polled about once
+# a second in August and kept about half of the samples, with a gap after each reply. The peak detector and
+# the autocorrelation of that day read those files, so they found no beat. In later files each channel has
+# a cardiac peak at the pulse rate of the 0x03 pleth, in most clean windows.
+#   - Rate: about 200 Hz. It comes from the arrival of the replies, because the ring stamps no sample.
+#   - A reply holds at most 102 records, about 0.5 s. A poll that is slower than that loses samples.
 #
-# WHICH IS WHICH — NOT ESTABLISHED. DO NOT COMPUTE SpO2 FROM THESE COLUMNS.
-# A ratio-of-ratios over 3060 samples gave R = 0.4885 -> SpO2 ~97.8% against the ring's reported 97%
-# (the swap gives 59%), and that was briefly recorded as proof that chA is RED. It is NOT proof: R is
-# defined on the CARDIAC AC, and nothing shows the measured AC is cardiac. An AC/DC of 12-24% is ~10x a
-# finger perfusion index, and autocorrelation finds NO periodicity at any lag from 20 to 2200 -- which
-# covers every sample rate from 1 Hz to ~2400 Hz at the measured 66 bpm -- nor within seam-free single
-# buffers. A pulsatile signal must peak at its beat period; this one never does. So the 97.8% agreement
-# may be coincidence. See O2RING-RAW-DUAL-WAVELENGTH-2026-08-05-BRIEF §1.2 (4) for the full reasoning.
+# WHICH IS WHICH: channel 0 (chA) is the infrared light and channel 1 (chB) is the red light, as the SDK
+# names them. So R = (AC/DC)_red / (AC/DC)_ir = (AC/DC)_chB / (AC/DC)_chA, and R falls as SpO2 rises. The
+# note of 2026-08-05 had them the other way round, from one R at one saturation.
 #
-# WHAT IS ESTABLISHED: the two columns are genuinely different optical channels, not one photodiode at
-# two gains -- fitting chB = k*chA gives k drifting 0.7139 -> 0.5320 with residual RMS 0.049% -> 7.06%,
-# where a fixed gain would hold k constant at ~zero residual by construction.
+# ⚠️ NO SpO2 IS COMPUTED HERE. This module only decodes. A swapped pair gives a confident wrong number, so
+# a reader that computes one owes its own check against the SpO2 of the ring.
 #
-# The columns are therefore recorded in DEVICE ORDER and named neutrally. That decision is what kept a
-# wrong wavelength assignment from reaching a saturation number when the identification collapsed.
+# The two columns are different optical channels, not one photodiode at two gains: a fit of chB = k*chA
+# lets k drift from 0.7139 to 0.5320. They stay in DEVICE ORDER with neutral names, in each file and on the
+# monitor card, so no stored column depends on this block.
 
 RT_PPG_ARG = bytes([0x07, 0x01])
 RT_PPG_REC = 9  # i32 LE chA | i32 LE chB | u8 motion  (SIGNED — see below)
@@ -1002,8 +994,7 @@ def parse_samples_a(payload: bytes) -> list[tuple[int, int]]:
 
 
 def rt_ppg_frame(seq: int = 0) -> bytes:
-    """cmd=0x05 — ask for the raw two-channel optical buffer (see WHICH-IS-WHICH: not proven to be
-    two wavelengths, and not proven to be a plethysmogram)."""
+    """cmd=0x05 — ask for the raw two-channel optical buffer, infrared then red (see WHICH IS WHICH)."""
     return encode(OP_RT_PPG, RT_PPG_ARG, seq)
 
 
@@ -1012,7 +1003,7 @@ def parse_rt_ppg(payload: bytes) -> list[tuple[int, int, int]]:
 
     Layout, measured on device `S8AW2100` and matching the vendor SDK's `RtPpg`:
         [0:2]        u16 LE record count
-        [2 : 2+9N]   N records of {i32 LE chA, i32 LE chB, u8 motion}  (SIGNED; chA/chB per WHICH-IS-WHICH)
+        [2 : 2+9N]   N records of {i32 LE chA, i32 LE chB, u8 motion}  (SIGNED; chA/chB per WHICH IS WHICH)
     The observed reply is 922 B with a declared count of 102, i.e. 2 + 9*102 = 920 and TWO BYTES OVER.
     Those two are not decoded here and are not assumed to be padding — the record count is taken from
     the device's own field and the slice is bounded by the buffer, so a trailer of any size is ignored
