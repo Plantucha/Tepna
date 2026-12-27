@@ -313,7 +313,7 @@ function _eventsFromEnvelope(json, node) {
         return v != null;
       });
     if (abs.length) {
-      t0Ms = Math.min.apply(null, abs);
+      t0Ms = _minOf(abs);
       anchorDerived = true;
     }
   }
@@ -2102,6 +2102,18 @@ var SUMMARY_RANGE = (function () {
   add(0, Infinity, 'glucoseCV lfhf hypoxicBurden movementIndex cvhrEvents wakeMin stagedSleepMin unstagedMin');
   return t;
 })();
+/* The smallest and the largest number of a list of any length. `Math.min.apply` throws a RangeError at
+   about 130,000 values, and a list of one item per event or per window can be longer (#29270). */
+function _minOf(list) {
+  var m = Infinity;
+  for (var i = 0; i < list.length; i++) m = Math.min(m, list[i]);
+  return m;
+}
+function _maxOf(list) {
+  var m = -Infinity;
+  for (var i = 0; i < list.length; i++) m = Math.max(m, list[i]);
+  return m;
+}
 /* Why a value is not accepted, or null when it is. An absent value (null) is not a refusal. */
 function _numRefusal(v, lo, hi) {
   if (v == null) return null;
@@ -5750,7 +5762,7 @@ function compareBeatIntervals(recs) {
         refused: refused,
         medianDiffMs: diff.length ? +median(diff).toFixed(2) : null,
         medianAbsMs: abs.length ? +median(abs).toFixed(2) : null,
-        worstAbsMs: abs.length ? Math.max.apply(null, abs) : null,
+        worstAbsMs: abs.length ? _maxOf(abs) : null,
         // the same fit against other beats, with the count of windows that could give it
         wrongAbsMs: wrong.length ? +median(wrong).toFixed(2) : null,
         nWrong: wrong.length,
@@ -6063,7 +6075,7 @@ function searchClockShifts(recs, skip) {
     return (
       list.every(function (w) {
         return w.out.shifted;
-      }) && Math.max.apply(null, off) - Math.min.apply(null, off) <= SHIFT_STEP_SEC
+      }) && _maxOf(off) - _minOf(off) <= SHIFT_STEP_SEC
     );
   };
   // The rows that name `u` as the wrong clock, or null.
@@ -11735,6 +11747,8 @@ function hrStatMixed(stats) {
 
 /* expose to other page scripts (plain global scope, but be explicit) */
 window.IntegratorDSP = {
+  minOf: _minOf,
+  maxOf: _maxOf,
   /* The order-statistic selector the clock fit reads its median and quartiles with — exported so the
      suite can assert the property the speed-up rests on: that it returns `sorted[k]` for every k,
      INCLUDING on heavy ties, where a selection that is merely "a median" would diverge. Without the

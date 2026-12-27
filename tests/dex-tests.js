@@ -80564,6 +80564,36 @@
       T.eq('TX-1 CONTROL · a divergence stays a divergence on one device', far && far.qc, 'divergent');
     });
 
+    group('Integrator — a list of 200,000 values gives a result and no error (#29270)', 'integrator-dsp · integrator-render · long record', function (T) {
+      var NF = env.normalizeFile,
+        D = env.IntegratorDSP;
+      if (typeof NF !== 'function') {
+        T.ok('normalizeFile present', false, 'not loaded');
+        return;
+      }
+      var t0 = Date.UTC(2026, 1, 3, 22, 0, 0),
+        evs = [];
+      for (var i = 0; i < 200000; i++) evs.push({ tMs: t0 + ((i * 7919) % 200000) * 100, t: '22:00:00', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.5 });
+      var got = null;
+      try {
+        var r = NF({ schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: {}, ganglior_events: evs }, 'made-up.json');
+        got = r.recs[0].t0Ms - t0 + ' ' + r.recs[0].events.length;
+      } catch (e) {
+        got = e.name;
+      }
+      T.eq('LONG · a file of 200,000 events with no start takes the earliest event as its start', got, '0 200000');
+      if (!D || !D.minOf) {
+        T.ok('minOf and maxOf present', false, 'not loaded');
+        return;
+      }
+      var list = evs.map(function (e) {
+        return e.tMs - t0;
+      });
+      T.eq('LONG · the two ends of 200,000 values', D.minOf(list) + ' ' + D.maxOf(list), '0 19999900');
+      T.eq('LONG CONTROL · an empty list gives the same ends as Math', D.minOf([]) + ' ' + D.maxOf([]), Math.min() + ' ' + Math.max());
+      T.ok('LONG CONTROL · one value that is no number gives no number', isNaN(D.minOf([1, NaN, 0])) && isNaN(D.maxOf([1, NaN, 0])));
+    });
+
     group('Integrator — the falls that OxyDex left out stand beside each count of falls (TX-2)', 'integrator-dsp · integrator-render · tx2', function (T) {
       var NF = env.normalizeFile,
         FA = env.fuseApneaEvents,

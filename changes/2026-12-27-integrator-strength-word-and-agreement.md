@@ -12,3 +12,4 @@ apps: [Integrator]
   the confirmed index over 5 per hour, the index gets no green band.
 - **A night counted again keeps its earlier value.** The trend card says "1 night counted again" and gives both values.
 - **"Conf" is not a probability,** and the event table, its tip and the legend now say so.
+- **A file with more than about 130,000 events and no start time loads.** It gave no record before.

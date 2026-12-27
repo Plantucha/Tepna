@@ -2069,8 +2069,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* One axis scale over a list of values, padded, in whole breaths. Null when there is no value. */
   function _respScale(vals, low) {
     if (!vals.length) return null;
-    var lo = low != null ? low : Math.floor(Math.min.apply(null, vals)) - 1,
-      hi = Math.ceil(Math.max.apply(null, vals)) + 1;
+    var lo = low != null ? low : Math.floor(D.minOf(vals)) - 1,
+      hi = Math.ceil(D.maxOf(vals)) + 1;
     return { lo: lo, hi: hi, step: Math.max(1, Math.ceil((hi - lo) / 5)) };
   }
   function _respYAxis(sc, yAt, x0, x1) {
