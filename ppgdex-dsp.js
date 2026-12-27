@@ -4339,19 +4339,22 @@
     if (last + 2 >= x.length) return true;
     return Math.abs(x[last + 2] - x[last]) > Math.max(FLAT_JUMP_MIN, REF_FLAT_FRAC * pulse);
   }
-  function flatGapSummary(spans, beats, intervals, fs) {
+  /* `jumps` counts the stretches after which the wave was SEEN to come back with a jump, as it does after
+     a stop. It parts nothing for sure: a stop can also end without one. */
+  function flatGapSummary(spans, beats, intervals, fs, jumps) {
     const samples = spans.reduce((m, [a, b]) => m + b - a + 1, 0);
     return {
       count: spans.length,
       seconds: fs > 0 ? r2(samples / fs) : null,
       beatsRemoved: beats,
       intervalsExcluded: intervals,
+      endInJump: jumps,
       reason:
-        'the ring wave stopped (it moved by no more than ' +
+        'the ring wave was flat for one beat or longer (it moved by no more than ' +
         FLAT_RANGE +
-        ' counts for one beat or longer) in ' +
+        ' counts) in ' +
         spans.length +
-        ' place(s); no beat and no interval is read there, and nothing is filled in'
+        ' place(s); no beat and no interval is read there, and nothing is filled in. A stop of the wave and a true pause of the heart look alike here. The interval over a true pause leaves too, and rMSSD then reads too low'
     };
   }
   /* PF-1 — THE TRANSIENT A SPAN INJECTS, BY LINEARITY. `bandpass` is linear, so the band-passed
@@ -8970,9 +8973,10 @@
        amplitude, so a dim LED is not a flat one, and one low beat is not a dropout. */
     const REF_FLAT_MIN_RUN = 3; // consecutive beats — one low beat is a beat
     const refFlatSet = new Set();
-    const flatSet = new Set(); // beats in a stretch of the ring wave that stopped (`flatStretches`)
+    const flatSet = new Set(); // beats in a stretch where the ring wave was flat (`flatStretches`)
     /** @type {Array<[number, number]>} */
     let flatSpans = [];
+    let nFlatJumps = 0;
     const refSettleSet = new Set(); // PF-1: beats whose foot search window carries the edge ringing
     let refFlatReason = null;
     {
@@ -9059,7 +9063,10 @@
           for (const sp of flatSpans) {
             /* With no jump the last 0.1 s belongs to the beat that starts there, and nothing rings. */
             if (!flatEndsInJump(raw, sp[1], median(rr))) sp[1] = Math.max(sp[0], sp[1] - Math.round(FLAT_FOOT_SEC * rec.fs));
-            else markRinging(sp[0], sp[1]);
+            else {
+              markRinging(sp[0], sp[1]);
+              if (sp[1] + 2 < raw.length) nFlatJumps++; // the end of the record shows no jump
+            }
             mask.fill(1, sp[0], sp[1] + 1);
           }
           for (const k of stepAbsentBeats(cons.peaks, cons.feet, mask)) if (!refFlatSet.has(k)) flatSet.add(k);
@@ -9418,7 +9425,7 @@
 
     const spansGapIn = new Array(nIn);
     const cleanIn = new Array(nIn);
-    /* An interval that touches a stopped stretch of the ring wave is no measurement, also when both of
+    /* An interval that touches a flat stretch of the ring wave is no measurement, also when both of
        its beats stay. It joins the gap term, so both statistics channels and the chart leave it out. */
     let nFlatSpanIntervals = 0;
     const touchesFlat = (i) => {
@@ -9780,7 +9787,7 @@
     if (nGapBeats > 0) _removalParts.push(nGapBeats + ' at a rejected sample of the stream (gap test)');
     if (nStepBeats > 0) _removalParts.push(nStepBeats + ' at a clock step where no row carries a time (step test)');
     if (refFlatBeats > 0) _removalParts.push(refFlatBeats + ' where the reference channel lost its pulse (flat test)');
-    if (nFlatBeats > 0) _removalParts.push(nFlatBeats + ' in a stretch where the ring wave stopped (stop test)');
+    if (nFlatBeats > 0) _removalParts.push(nFlatBeats + ' in a stretch where the ring wave was flat for a beat or longer (stop test)');
     if (refSettleBeats > 0) _removalParts.push(refSettleBeats + ' at the edge of such a run (settle test)');
     const noBeatCause = sqi.length
       ? null
@@ -10563,8 +10570,8 @@
       refFlatPct: refFlatPct == null ? null : Math.round(refFlatPct * 10) / 10,
       refFlatReason,
       refSettleBeats,
-      // The stretches of the ring wave that stopped for one beat or more. Present only when there is one.
-      ...(flatSpans.length ? { flatGaps: flatGapSummary(flatSpans, nFlatBeats, nFlatSpanIntervals, rec.fs) } : {}),
+      // The stretches where the ring wave was flat for one beat or more. Present only when there is one.
+      ...(flatSpans.length ? { flatGaps: flatGapSummary(flatSpans, nFlatBeats, nFlatSpanIntervals, rec.fs, nFlatJumps) } : {}),
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
       cadenceDoubtPct,
       cadenceDoubtWindows,
@@ -11126,6 +11133,7 @@
     settleRecord,
     heldTogether,
     flatStretches,
+    flatEndsInJump,
     parsePPG,
     /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
        one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */

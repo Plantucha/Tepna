@@ -148116,10 +148116,10 @@
       else T.ok('ppgdex-app.js source available (env.sources)', false, 'add it to both runners');
     });
 
-    /* ════ PpgDex RING STOP — a stretch where the finished ring wave stopped is a gap (Kestrel #29492).
+    /* ════ PpgDex RING STOP — a flat stretch of the finished ring wave is a gap (Kestrel #29492).
      After a gain switch the 8-bit wave can hold a level for one to three beats. The detector placed
      beats there, and the intervals beside it were read as true. Made-up waves only. ════ */
-    group('PpgDex ring stop — no beat and no interval in a stretch where the wave stopped', 'ppgdex-dsp · flatStretches · absence', function (T) {
+    group('PpgDex ring stop — no beat and no interval in a stretch where the wave was flat', 'ppgdex-dsp · flatStretches · absence', function (T) {
       var P = env.PPGDSP;
       if (!P || typeof P.flatStretches !== 'function') {
         T.ok('PPGDSP.flatStretches available', false, 'not exported');
@@ -148199,7 +148199,7 @@
         T.eq('🔴 a stop of ' + c[0] + ' holds no beat and no accepted interval', inside(r, c[1], c[1] + c[2]), '0/0');
         T.ok(
           '…it is one gap with its length, its counts and its reason',
-          g.count === 1 && Math.abs(g.seconds - c[2]) < 0.4 && g.intervalsExcluded >= 1 && /^the ring wave stopped .* in 1 place\(s\); no beat/.test(g.reason),
+          g.count === 1 && Math.abs(g.seconds - c[2]) < 0.4 && g.intervalsExcluded >= 1 && /^the ring wave was flat for one beat or longer .* in 1 place\(s\); no beat/.test(g.reason),
           JSON.stringify(g)
         );
         T.ok(
@@ -148236,6 +148236,51 @@
         [lost(ru, pause, -9, -9), ru.flatGaps && ru.flatGaps.count >= 3 && ru.refSettleBeats === 0].join(),
         '0,true'
       );
+      T.ok(
+        '🔴 the reason says that a stop and a true pause look alike, and what the pause does to rMSSD',
+        /A stop of the wave and a true pause of the heart look alike here\. .*rMSSD then reads too low$/.test(ru.flatGaps.reason) && !/stopped/.test(ru.flatGaps.reason),
+        ru.flatGaps.reason
+      );
+      var j1 = run(stop(waveOf(even, 60), 60.1, 1.5, true));
+      T.eq('a stop that ends in a jump is counted as such, and a true pause is not', [j1.flatGaps.endInJump, ru.flatGaps.endInJump].join(), '1,0');
+      var j0 = run(stop(waveOf(even, 60), 148, 2, true)).flatGaps || {};
+      T.eq('…nor is a stop that lasts to the end of the record: no jump is seen there', [j0.count, j0.endInJump].join(), '1,0');
+      T.eq('…and the export carries the whole count', JSON.stringify(P.buildNodeExport(j1, { rich: true }).quality.flatGaps), JSON.stringify(j1.flatGaps));
+      T.eq('CONTROL · the export of a clean record has no such field', 'flatGaps' in JSON.parse(JSON.stringify(P.buildNodeExport(clean, { rich: true }).quality)), false);
+      /* The band-pass rings after the jump, and the ringing moves the foot of the next beat. */
+      var j2 = run(stop(waveOf(even, 60), 60.6, 1.5, true)),
+        moved = Math.max.apply(
+          null,
+          Array.from(j2.beatTimes).map(function (z) {
+            return Math.min.apply(
+              null,
+              Array.from(clean.beatTimes).map(function (q) {
+                return Math.abs(q - z);
+              })
+            );
+          })
+        );
+      T.ok('🔴 a beat that the ringing after the jump moved does not stay', j2.refSettleBeats === 1 && moved < 0.004, j2.refSettleBeats + ' out, ' + moved);
+      /* One beat, one count: [flat test, settle test, stop test]. */
+      var parts = function (at, len) {
+        var q = run(stop(waveOf(even, 60), at, len, true));
+        return [q.refFlatBeats, q.refSettleBeats, q.flatGaps.beatsRemoved].join();
+      };
+      T.eq('🔴 a beat of the flat test is not counted again by the stop test', parts(60.1, 3.5), '2,0,0');
+      T.eq('🔴 a beat of the stop test is not counted again by the settle test', parts(60.35, 1.5), '0,1,2');
+      var all = waveOf(even, 60).slice(0, 20 * FS);
+      for (var at = 0.5; at + 2.4 < 19.95; at += 3.4) all = stop(all, at, 2.4, true);
+      T.ok(
+        'a record with no beat left names the stop test as a cause',
+        /every detected beat left the list .*\d+ in a stretch where the ring wave was flat for a beat or longer \(stop test\)/.test(run(all).nBeatsReason),
+        run(all).nBeatsReason
+      );
+      var step = [];
+      for (var q = 0; q < 100; q++) step.push(100);
+      T.eq('the jump: 20 counts are one', P.flatEndsInJump(step.concat([110, 120]), 99, 60), true);
+      T.eq('…5 counts are none at a pulse of 60, because a strong true beat starts so', P.flatEndsInJump(step.concat([102, 105]), 99, 60), false);
+      T.eq('…and are one at a pulse of 14', P.flatEndsInJump(step.concat([102, 105]), 99, 14), true);
+      T.eq('…and the end of the record is one: no beat starts there', P.flatEndsInJump(step.concat([100]), 99, 60), true);
       var wide = stop(waveOf(even, 60), 60.1, 1.5, false).map(function (v) {
         return v * 100;
       });
@@ -148269,6 +148314,34 @@
         return 100 + Math.round((v - 100) / 16);
       });
       T.eq('a pulse of three counts has no stretch in its true beats, but one in the stop', JSON.stringify(P.flatStretches(low, null, pk, 100, 3)), JSON.stringify([[993, 1119]]));
+      var held = function (from, to, level) {
+        return saw.map(function (_v, i) {
+          return i >= from && i < to ? level(i) : 100 + (i % 100 < 50 ? i % 100 : 100 - (i % 100));
+        });
+      };
+      var one = function () {
+        return 101;
+      };
+      T.eq('a stop at the end of the record is a stretch', JSON.stringify(P.flatStretches(held(3850, 4000, one), null, pk, 100, 50)), '[[3850,3999]]');
+      T.eq(
+        'two stretches that overlap are one: the level moves by two counts each 120 samples',
+        JSON.stringify(
+          P.flatStretches(
+            held(1000, 1360, function (i) {
+              return 101 + 2 * Math.floor((i - 1000) / 120);
+            }),
+            null,
+            pk,
+            100,
+            50
+          )
+        ),
+        '[[997,1359]]'
+      );
+      var tail = new Uint8Array(4000).fill(1, 1120, 1125),
+        head = new Uint8Array(4000).fill(1, 980, 985);
+      T.eq('rows that are no sample at the end of a stretch are not a part of it', JSON.stringify(P.flatStretches(held(1000, 1125, one), tail, pk, 100, 50)), '[[997,1119]]');
+      T.eq('…and such rows before it take nothing from its length', JSON.stringify(P.flatStretches(held(1000, 1098, one), head, pk, 100, 50)), '[[997,1102]]');
       T.eq('no median beat gives no stretch', P.flatStretches(saw, null, pk, 0, 50).length, 0);
     });
 
