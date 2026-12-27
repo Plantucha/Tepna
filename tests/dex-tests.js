@@ -178806,7 +178806,9 @@
           T.eq('PRF-1 · control · a measured age of 0 stays (only absence is left out)', agedOf([{ age: 0 }]).ageAbsentN, 0);
         }
         T.eq('PRF-1 · the design matrix reads the aged set, never PTS', hf.split('var X = AGED.map(function (p) {').length - 1, 1);
-        T.eq('PRF-1 · the healthy reference reads the aged set', hf.split('var healthy = AGED.filter(function (p) {').length - 1, 1);
+        // the reference narrows in two steps: a low AHI from the aged set, then persons with no CPAP night
+        T.eq('PRF-1 · the low-AHI nights come from the aged set', hf.split('var lowAhi = AGED.filter(function (p) {').length - 1, 1);
+        T.eq('PRF-1 · the healthy reference reads those nights only', hf.split('var healthy = lowAhi.filter(function (p) {').length - 1, 1);
         T.eq('PRF-1 · the adjusted ROC scores the aged set against its own labels', hf.split('roc(adjScore, adjPos)').length - 1, 1);
         T.eq('PRF-1 · the result names the left-out count', hf.split('ageAbsentN: ageAbsentN,').length - 1, 1);
       }
@@ -211442,7 +211444,13 @@
         for (var i = 0; i < 40; i++) {
           var age = 22 + ((i * 7) % 62);
           var ahi = i === 0 ? ahiOfFirst : (i * 3) % 40;
-          pts.push({ age: age, ahi: ahi, rmssd: 58 - age * 0.32 - ahi * 0.28 + ((i % 5) - 2) * 2.5, sev: ahi < 5 ? 'none' : ahi < 15 ? 'mild' : ahi < 30 ? 'mod' : 'severe', cpap: i % 3 === 0 });
+          pts.push({
+            age: age,
+            ahi: ahi,
+            rmssd: 58 - age * 0.32 - ahi * 0.28 + ((i % 5) - 2) * 2.5,
+            sev: ahi < 5 ? 'none' : ahi < 15 ? 'mild' : ahi < 30 ? 'mod' : 'severe',
+            cpap: i % 3 === 0 && ahi > 5
+          });
         }
         return pts;
       }
@@ -211517,6 +211525,67 @@
         return true;
       }
     }
+
+    group('hrv-confound-analysis page · CPAP is a term of the model and never part of the reference (audit 17)', 'hrv-confound-analysis · pool-realm · confounder', function (T) {
+      var P = _poolPage('hrv-confound-analysis.js', _POOL_HOOK.hf);
+      if (!P) {
+        T.skip('hrv-confound-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      /* 60 persons, 4 nights each. The planted truth: -0.4 ms per year, -0.2 ms per event, +6 ms on a
+         night with CPAP. A treated person has one night before therapy and three on it. */
+      function cohort(share) {
+        var pts = [];
+        for (var i = 0; i < 60; i++) {
+          var age = 22 + ((i * 7) % 62),
+            treated = i % 10 < share * 10;
+          for (var k = 0; k < 4; k++) {
+            var on = treated && k > 0,
+              ahi = on ? (i + k) % 8 : treated ? 20 + (i % 15) : (i * 3 + k) % 30;
+            pts.push({ id: i + 1, age: age, ahi: ahi, rmssd: 60 - 0.4 * age - 0.2 * ahi + (on ? 6 : 0) + (((i * 5 + k * 3) % 7) - 3) * 0.3, sev: 'none', cpap: on });
+          }
+        }
+        return pts;
+      }
+      function run(pts) {
+        P.setPts(pts);
+        P.analyze();
+        return P.result();
+      }
+      var pts = cohort(0.4),
+        r = run(pts);
+      T.eq('the model names the CPAP term last, so the first four keep their places', r.model.terms.join(','), 'intercept,age,ahi,age_x_ahi,cpap');
+      T.ok('the CPAP term gives back the planted 6 ms', Math.abs(r.cpapMs - 6) < 0.3, String(r.cpapMs));
+      T.ok('the AHI slope gives back the planted -2 ms per 10 events, not the gain of the therapy', Math.abs(r.per10AHI + 2) < 0.15, String(r.per10AHI));
+      T.eq('the result counts the nights on CPAP', r.cpapNights, 72);
+      var low = pts.filter(function (p) {
+        return p.ahi < 5;
+      });
+      var clean = low.filter(function (p) {
+        return (p.id - 1) % 10 >= 4;
+      });
+      T.ok('anti-vacuity · treated persons have nights with AHI below 5', low.length - clean.length > 10, String(low.length - clean.length));
+      T.eq('the age reference holds persons with no CPAP night only', r.ref.n, clean.length);
+      T.eq('...and the result counts the nights it left out', r.refTreatedExcludedN, low.length - clean.length);
+      T.ok('...so the reference at age 50 is the untreated value', Math.abs(r.ref.slope * 50 + r.ref.intercept - 39.6) < 0.6, String(r.ref.slope * 50 + r.ref.intercept));
+      // the rule is by PERSON: an untreated night of a treated person stays out too
+      var before = cohort(0.4);
+      before[0].ahi = 2; // person 1, the night before therapy
+      T.eq('a night before therapy, of a person treated later, stays out of the reference', run(before).ref.n, clean.length);
+      var none = run(cohort(0));
+      T.eq('a run with no CPAP night leaves the term out and says why', none.cpapOmittedReason, 'no-night-on-cpap');
+      T.eq('...the term has no value, not 0', none.cpapMs, null);
+      T.ok('...and the other four terms still fit', !!none.model && none.model.terms.length === 4 && none.model.beta.length === 4, none.model ? none.model.terms.join(',') : 'no model');
+      var all = cohort(1).filter(function (p) {
+        return p.cpap;
+      });
+      var rAll = run(all);
+      T.eq('a run with each night on CPAP leaves the term out by its own name', rAll.cpapOmittedReason, 'every-night-on-cpap');
+      T.eq('...and it has no untreated person, so there is no reference', rAll.ref, null);
+      T.eq('...and no adjusted AUC', rAll.aucAdj, null);
+    });
 
     group('hrv-confound-analysis page · the end of a run, a short run, the AHI maximum (Grebe K1 K2 K5 K6)', 'hrv-confound-analysis · pool-realm · absence · §∅', function (T) {
       var P = _poolPage('hrv-confound-analysis.js', _POOL_HOOK.hf);
