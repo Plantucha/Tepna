@@ -210,8 +210,21 @@
     }
     // ── large-leak excursion (context for other nodes; not an apnea) ──
     var m = s.metrics || {};
+    /* ∅ #23217 finding 1, ruling #23229 text 1 — ONE EVENT PER SESSION, AT THE LONGEST RUN. The event
+       stood at the session start, so a leak from 04:00 read as one at the start of therapy. A leak near
+       the limit makes very many short runs, so the count of events stays one per session over 1 %,
+       and the runs travel in `meta`. A session whose runs are unknown keeps its event, with `tMs: null`
+       and the DSP's reason. `meta.pctSession` is the share of THE SESSION; `pctNight` named it wrongly. */
     if (m.largeLeakPct != null && m.largeLeakPct > 1) {
-      var stL = _stampAt(s.t0Ms, 0);
+      var lr = Array.isArray(s.leakRuns) ? s.leakRuns : null;
+      var longest = null,
+        runSec = 0;
+      for (var li = 0; lr && li < lr.length; li++) {
+        runSec += lr[li].durSec;
+        if (!longest || lr[li].durSec > longest.durSec) longest = lr[li];
+      }
+      var stL = _stampAt(s.t0Ms, longest ? longest.onsetSec : null);
+      if (stL.reason === 'no-event-offset') stL = { tMs: null, reason: lr ? 'no-leak-run' : s.leakRunsReason || 'no-leak-runs' };
       out.push(
         _stamped(
           {
@@ -221,7 +234,16 @@
             node: 'CPAPDex',
             conf: +Math.min(0.95, m.largeLeakPct / 100 + 0.3).toFixed(2),
             sqi: sqi2,
-            meta: { pctNight: m.largeLeakPct, p95Lpm: m.p95Leak, maxLpm: m.maxLeak, thresholdLpm: LARGE_LEAK_LPM, source: 'leak-channel' }
+            meta: {
+              pctSession: m.largeLeakPct,
+              nRuns: lr ? lr.length : null,
+              runSec: lr ? +runSec.toFixed(3) : null,
+              longestSec: longest ? longest.durSec : null,
+              p95Lpm: m.p95Leak,
+              maxLpm: m.maxLeak,
+              thresholdLpm: LARGE_LEAK_LPM,
+              source: 'leak-channel'
+            }
           },
           stL
         )
@@ -584,8 +606,15 @@
    GangliorProvenance / CPAPCross) read at CALL time, as exportNight did; the
    app guard (chrono.length>=3 && CPAPCross && CrossNightEnvelope) still fronts it.
    ════════════════════════════════════════════════════════════════════════ */
-  function cpapBuildMultiNightExport(chrono) {
+  /* The app gives `nowMs`, the floating computer time. A night dated after it stays in `nights` and leaves
+     the cross-night means, as it leaves the 30-day tiles; `crossNight.futureNights` counts those nights.
+     The key is there only where a night left, and a call with no `nowMs` compares nothing. */
+  function cpapBuildMultiNightExport(chrono, nowMs) {
     if (!chrono || !chrono.length) return null;
+    var D = global.CpapDsp,
+      dated = D && D.withoutFutureNights ? D.withoutFutureNights(chrono, nowMs) : chrono,
+      crossNight = global.CPAPCross.crossNightBlock(dated);
+    if (crossNight && dated.length < chrono.length) crossNight.futureNights = chrono.length - dated.length;
     return {
       kernel: global.DexKernel ? { version: global.DexKernel.VERSION, hash: global.DexKernel.HASH } : null,
       schema: {
@@ -600,7 +629,7 @@
       },
       generated: new Date().toISOString(),
       nightCount: chrono.length,
-      crossNight: global.CPAPCross.crossNightBlock(chrono),
+      crossNight: crossNight,
       nights: chrono.map(function (n) {
         return cpapBuildExport(n);
       })
@@ -833,8 +862,14 @@
     // CF-1 — these rows read the pool of the night, as the pressure, leak and SpO₂ rows do.
     sec('Ventilation & Flow');
     r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', nm.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', nm.respRateMedian), 'Device P50 respiratory rate');
-    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
-    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
+    // The sign of the flow: an `opposite` session left the ratio and stayed in the rate.
+    var _sg = nm.flowSignSessions || { expected: 0, opposite: 0, unknown: 0 },
+      _sgN = _sg.opposite + ' of ' + (_sg.expected + _sg.opposite + _sg.unknown) + ' sessions',
+      _sgWhy = 'the flow looks upside down, or the machine breaths are short',
+      _sgRate = _sg.opposite ? '; in ' + _sgN + ' ' + _sgWhy : '',
+      _sgRatio = _sg.opposite ? '; no ratio from ' + _sgN + ', ' + _sgWhy : '';
+    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR' + _sgRate);
+    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio' + _sgRatio);
     r('tidVolMedian', 'Tidal Volume', _fmt(nm.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
     r('minVentMedian', 'Minute Ventilation', _fmt(nm.minVentMedian, 1), 'L/min', '4–8', '', 'Device P50 minute ventilation');
     /* Tern batch 191 S2 — the two lanes refuse a share they had no finite cell for, so the note

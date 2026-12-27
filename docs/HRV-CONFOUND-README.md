@@ -19,11 +19,17 @@ recovers much of the lost discrimination.
 For N synthetic patients, each night's rendered RR is run through the **real PulseDex DSP** to get a
 **measured** rMSSD (not the latent target). We pair that measured value with the patient's known
 **age** and the night's known **AHI**, then analyzed:
-- **Multiple regression** rMSSD ~ age + AHI (2-predictor OLS) — shows both carry independent weight.
+- **Multiple regression** rMSSD ~ age × AHI + CPAP — age and AHI both carry independent weight. The CPAP
+  term holds the gain of a night on therapy, so the AHI slope does not take it.
+- **The age reference** uses nights with an AHI below 5 from persons with no CPAP night.
 - **The ambiguity, two views** — rMSSD vs age (coloured by AHI) and vs AHI (coloured by age).
 - **ROC** for detecting moderate+ OSA (AHI ≥ 15) from raw rMSSD vs the age-adjusted residual.
 - **Misattribution** — of the lowest-rMSSD quartile ("high-risk" under a naive screen), what fraction
   are actually non-apneic (AHI < 5), i.e. flagged for being old, not sick.
+
+> The figures below are from a small run before the CPAP term. The run of 2026-12-27 has the term and
+> 112,200 nights. It reads −3.8 ms per decade of age, −1.4 ms per 10 AHI and +5.6 ms on a night on CPAP.
+> The paper (`papers/hrv-age-confound.html`) holds the current numbers.
 
 ## Pilot result (120 patients → 626 real-PulseDex nights, ~90 s)
 - **rMSSD = 64.6 − 0.38·age − 0.29·AHI** (R² 0.56) — the real detector recovers the planted couplings
@@ -35,7 +41,7 @@ For N synthetic patients, each night's rendered RR is run through the **real Pul
 - Scales up cleanly (slider to 800 patients → ~5k nights) to tighten the estimates for the paper.
 
 ## Outputs
-- `hrv-confound-results.csv` — per-night `age, ahi, rmssd_measured, severity, cpap`.
+- `hrv-confound-results.csv` — per-night `age, ahi, rmssd_measured, severity, cpap, patient`.
 - `hrv-confound-stats.json` — regression, age reference, AUCs, misattribution + the framing note.
 - `hrv-confound-figures.png` — the 3-panel figure (two ambiguity scatters + ROC).
 

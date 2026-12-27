@@ -250,6 +250,9 @@ jobs:
       - name: test:trio-fold-export
         if: ${{ !cancelled() }}
         run: npm run -s test:trio-fold-export
+      - name: test:glucodex-battery
+        if: ${{ !cancelled() }}
+        run: npm run -s test:glucodex-battery
       - name: test:cpap-oxy-couple
         if: ${{ !cancelled() }}
         run: npm run -s test:cpap-oxy-couple

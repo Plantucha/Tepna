@@ -245,6 +245,7 @@ def test_the_folder_name_gives_the_night_with_or_without_the_last_slash(tmp_path
     assert pn.night_band(night + "/") == pn.night_band(night) is not None
     assert pn.night_band(night + "X") is None, "a name that is not a date has no band"
     assert pn.night_band("2026-02-30") is None, "a day that the calendar does not have has no band"
+    assert pn.night_band("2026-10-13-") is None, "a date with more after it is not a date"
     assert pn.night_band("2026-1-3") is None, "the writer pads each folder name"
     first = dt.datetime(999, 1, 1) - dt.datetime(1970, 1, 1)
     band = pn.night_band("0999-01-01")

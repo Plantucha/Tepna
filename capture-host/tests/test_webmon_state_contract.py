@@ -139,7 +139,7 @@ DEVICE_KEYS = {
     "last_error",
     "clock_uncorrectable",
     "rate_unmet",
-    # How many of this device's flushes to disk have FAILED. Declared here rather than by relaxing
+    # How many of this device's writes and disk syncs have FAILED. Declared here rather than by relaxing
     # the assertion, per the note below: a write-failing device looks healthy on every other field —
     # link up, rows climbing, rate nominal — so this is the only one that can say the night is being
     # lost. Zero on a healthy device; absent (None) before the daemon has reported.

@@ -24,9 +24,9 @@
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
-      "oxydex-util.js": "9b2280a2b304",
+      "oxydex-util.js": "967d9729d68e",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "105408dd236d"
+      "oxydex-dsp.js": "f32d4970083b"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1151,11 +1151,53 @@
       "old": "a8b1570805c4",
       "new": "105408dd236d",
       "reason": "Asleep / Awake refuses a night with no usable motion column and gives a named reason, and an epoch with no motion value is unscored. The paper-scale rerun of 2026-12-26 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-26",
+      "file": "oxydex-dsp.js",
+      "old": "105408dd236d",
+      "new": "266affe04573",
+      "reason": "A CS score with no readable indicator is null and the export counts the read indicators, compute names each refusal, and a file keeps the zone offset of its stamps. The paper-scale rerun of 2026-12-26 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-dsp.js",
+      "old": "266affe04573",
+      "new": "b87f7e078be9",
+      "reason": "The hours of a desaturation rate are the hours looked at, an exported event names its gap, and the fall-rate test divides a fall by its time. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-dsp.js",
+      "old": "b87f7e078be9",
+      "new": "6583da302b50",
+      "reason": "One helper answers whether the stamps give a row step, and the event gap puts no zero in for a null. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-dsp.js",
+      "old": "6583da302b50",
+      "new": "d671e2668817",
+      "reason": "A runs file with no text of the writer, or with each row malformed, is refused by name and is not a file with zero runs. The 60 s waveform trend gives no event frame. The paper-scale rerun of 2026-12-27 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-util.js",
+      "old": "9b2280a2b304",
+      "new": "967d9729d68e",
+      "reason": "The CSV cell guard gained its line reader. It serves the CSV export only. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-dsp.js",
+      "old": "d671e2668817",
+      "new": "f32d4970083b",
+      "reason": "The module no longer takes a copy of the live page when it loads. No detector changed. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-26T10:02:50.873Z",
+  "measuredAt": "2026-12-27T13:24:07.128Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "75d533333f"
+    "commit": "0751b230ad"
   }
 }

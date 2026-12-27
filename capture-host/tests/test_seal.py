@@ -653,7 +653,7 @@ def test_the_generator_REPRODUCES_the_committed_vectors_byte_for_byte(tmp_path, 
         os.path.join(V.VECTOR_DIR, V.OTHER_KEY_PEM), out / V.OTHER_KEY_PEM
     )  # both committed keys ⇒ plants reproduce too
     monkeypatch.setattr(V, "VECTOR_DIR", str(out))
-    assert V.main() == 0
+    assert V.main(["--write"]) == 0
     committed = os.path.join(
         HERE, "tests", "vectors", "tepna-seal-1", EXPECTED["seal"]
     )  # not V.VECTOR_DIR: that is patched
@@ -672,7 +672,7 @@ def test_the_generator_REPRODUCES_the_committed_vectors_byte_for_byte(tmp_path, 
 def test_the_generator_mints_a_key_pair_when_none_is_committed(tmp_path, monkeypatch):
     out = tmp_path / "fresh"
     monkeypatch.setattr(V, "VECTOR_DIR", str(out))
-    assert V.main() == 0
+    assert V.main(["--write"]) == 0
     assert (out / "test-signing-key.pem").exists() and (out / EXPECTED["seal"]).exists()
     exp = json.load(open(out / "expected.json"))
     assert exp["boxKeyFingerprint"] != PIN, "a fresh key pair is a different box"
@@ -1236,3 +1236,47 @@ def test_a_file_that_ends_after_the_version_byte_is_a_header_refusal():
     with pytest.raises(unseal.SealRefused) as e:
         unseal._split(F.MAGIC + _V)
     assert e.value.kind == "header"
+
+
+def _bytes_under(folder):
+    return {os.path.relpath(os.path.join(d, n), folder): open(os.path.join(d, n), "rb").read()
+            for d, _, files in os.walk(folder) for n in files}  # fmt: skip
+
+
+@pytest.mark.parametrize("argv", [[], ["--writ"], ["--write", "--selftest"]])
+def test_the_generator_WRITES_NOTHING_without_its_flag(tmp_path, monkeypatch, capsys, argv):
+    monkeypatch.setattr(V, "VECTOR_DIR", str(tmp_path / "vec"))
+    with pytest.raises(SystemExit) as e:
+        V.main(argv)
+    assert e.value.code == 2 and not (tmp_path / "vec").exists()
+
+
+def test_the_generators_self_test_rebuilds_in_a_scratch_folder_and_goes_red_on_a_changed_vector(
+    tmp_path, monkeypatch, capsys
+):
+    committed = V.VECTOR_DIR
+    before = _bytes_under(committed)
+    assert V.main(["--selftest"]) == 0
+    said = capsys.readouterr().out.splitlines()
+    assert said == [f"input: {V.UPLOADS}, 5 of 5 files; vectors: {committed}", "selftest: 9 legs, 0 red"]
+    assert _bytes_under(committed) == before and V.VECTOR_DIR == committed
+    copy = tmp_path / "vec"
+    shutil.copytree(committed, copy)
+    monkeypatch.setattr(V, "VECTOR_DIR", str(copy))
+    (copy / "plants" / "old.tepna").write_text("a plant that no rebuild makes")
+    assert V.main(["--selftest"]) == 1
+    assert "RED: the rebuild gives the committed bytes" in capsys.readouterr().out
+    (copy / "plants" / "old.tepna").unlink()
+    (copy / "test-card-key.txt").write_text("other")
+    assert V.main(["--selftest"]) == 1
+    assert "RED: the rebuild gives the committed bytes" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("flag", ["--write", "--selftest"])
+def test_the_generator_could_not_look_when_an_input_is_absent(tmp_path, monkeypatch, capsys, flag):
+    monkeypatch.setattr(V, "UPLOADS", str(tmp_path))
+    monkeypatch.setattr(V, "VECTOR_DIR", str(tmp_path / "vec"))
+    assert V.main([flag]) == 2 and not (tmp_path / "vec").exists()
+    said = capsys.readouterr()
+    n = 3 if flag == "--write" else 5
+    assert f"0 of {n} files" in said.out and "could not look: absent: " in said.err

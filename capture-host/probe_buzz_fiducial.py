@@ -19,12 +19,19 @@ SAFE BY CONSTRUCTION: the ONLY device-state write is 0x83, hard-coded. Never the
 Read/stream opcodes otherwise. Runs with the capture daemon stopped (link_guard).
 
 Usage (on the box, daemon stopped):
-    .venv/bin/python probe_buzz_fiducial.py --address <MAC> [--pre 5] [--post 10] [--out buzz.txt]
+    .venv/bin/python probe_buzz_fiducial.py --address <MAC> [--pre 5] [--post 10] --out buzz.txt
+
+`--adapter hciN` names the radio. Without it BlueZ takes its default radio, which can differ from the radio
+that the daemon uses for the ring.
+
+EXIT CODES: 0 each stream that was polled shows the buzz. 1 one of them does not. 2 a refusal, a lost link, or
+a stream that could not tell. `--selftest` as the only argument runs the rules on made-up input, with no radio.
+It writes over no file without `--replace`.
 """
 
 from __future__ import annotations
-import argparse
 import asyncio
+import os
 import sys
 from time import monotonic
 from time import time as wall
@@ -33,6 +40,8 @@ import time as _timemod
 sys.path.insert(0, ".")
 from link_guard import require_free_link  # noqa: E402
 import oxyii  # noqa: E402
+import probe_box as box  # noqa: E402
+from tools import probe_legs  # noqa: E402
 from bleak import BleakClient  # noqa: E402
 
 VIBRATE = 0x83  # the ONLY device-state write this tool ever issues
@@ -183,7 +192,8 @@ def write_pleth_file(path, rows):
         fh.write("Phone timestamp;sensor timestamp [ns];pleth;beat marker\n")
         for host_s, v, m in rows:
             stamp = _timemod.strftime("%Y-%m-%dT%H:%M:%S", _timemod.gmtime(host_s)) + f".{int((host_s % 1) * 1000):03d}"
-            fh.write(f"{stamp};0;{v};{m}\n")
+            # Blank, never 0, for the same reason as in `write_ppg2w_file`: this reply carries no time.
+            fh.write(f"{stamp};;{v};{m}\n")
 
 
 def pleth_out_path(out: str) -> str:
@@ -200,10 +210,14 @@ async def main(
     sync: bool = False,
     stream: str = "raw",
     out_pleth: str | None = None,
+    adapter: str | None = None,
+    found: dict | None = None,  # takes the finding of each polled stream, for the exit code
 ) -> int:
     import datetime as _dt
 
-    async with BleakClient(address, timeout=25.0) as c:
+    found = {} if found is None else found
+    radio: dict = {"bluez": {"adapter": adapter}} if adapter else {}
+    async with BleakClient(address, timeout=25.0, **radio) as c:
         ch = Chan(c)
         await ch.start()
         await ch.write(oxyii.auth_frame())
@@ -257,7 +271,7 @@ async def main(
             ppath = out_pleth or pleth_out_path(out)
             write_pleth_file(ppath, pleth)
             print(f"  captured {len(pleth)} pleth samples over {pre + post:.0f}s → {ppath}")
-            prep = locate_pleth_artifact(pleth, buzz_s)
+            prep = found["pleth"] = locate_pleth_artifact(pleth, buzz_s)
             if prep["detected"] is None:
                 print(f"  pleth artifact: inconclusive — {prep['reason']}")
             elif prep["detected"]:
@@ -274,7 +288,7 @@ async def main(
             return 0
         write_ppg2w_file(out, samples)
         print(f"  captured {len(samples)} raw samples over {pre + post:.0f}s → {out}")
-        rep = locate_artifact(samples, buzz_s)
+        rep = found["raw"] = locate_artifact(samples, buzz_s)
         if rep["detected"] is None:
             print(f"  artifact: inconclusive — {rep['reason']}")
         elif rep["detected"]:
@@ -290,15 +304,65 @@ async def main(
         return 0
 
 
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
+def result_code(found: dict) -> int:
+    """0: each polled stream shows the buzz. 1: one does not. 2: one could not tell, or none was polled."""
+    told = [r["detected"] for r in found.values()]
+    if not told or None in told:
+        return 2
+    return 0 if all(told) else 1
+
+
+def arguments(argv: list[str]):
+    ap = box.parser("One buzz of the ring, in its own optical stream")
     ap.add_argument("--address", required=True)
-    ap.add_argument("--pre", type=float, default=5.0)
-    ap.add_argument("--post", type=float, default=10.0)
-    ap.add_argument("--out", default="buzz_fiducial.txt")
+    ap.add_argument("--pre", type=box.amount, default=5.0)
+    ap.add_argument("--post", type=box.amount, default=10.0)
+    ap.add_argument("--out", required=True, help="the 0x05 file")
     ap.add_argument("--sync", action="store_true", help="push 0xC0 SET_UTC_TIME (host→ring RTC) before capture")
     ap.add_argument("--stream", choices=STREAMS, default="raw", help="which optical buffer to poll")
-    ap.add_argument("--out-pleth", default=None, help="the 0x03 file; derived from --out when absent")
-    a = ap.parse_args()
-    require_free_link()
-    sys.exit(asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync, a.stream, a.out_pleth)))
+    ap.add_argument("--out-pleth", help="the 0x03 file; derived from --out when absent")
+    ap.add_argument("--adapter", help="hciN, the radio to use; the BlueZ default when absent")
+    ap.add_argument("--replace", action="store_true", help="write over an existing output file")
+    return ap.parse_args(argv)
+
+
+def outputs(a) -> list[str]:
+    """The files that this run writes."""
+    raw = [a.out] if a.stream in ("raw", "both") else []
+    return raw + ([a.out_pleth or pleth_out_path(a.out)] if a.stream in ("pleth", "both") else [])
+
+
+def blocked(a) -> str | None:
+    """Why the output files of this run cannot be written, or None."""
+    files = outputs(a)
+    if len({os.path.abspath(p) for p in files}) < len(files):
+        return "the two streams have one file name"
+    return next(filter(None, (box.taken(p, a.replace) for p in files)), None)
+
+
+def free_link(guard=None) -> None:
+    """Exit 2 while the daemon holds the link, as each other refusal here does. `guard` is for the self-test."""
+    (guard or require_free_link)(exit_code=2)
+
+
+def cli(argv: list[str]) -> int:
+    if argv == ["--selftest"]:
+        return box.selftest(probe_legs.shared(box) + probe_legs.buzz_fiducial(sys.modules[__name__]))
+    a = arguments(argv)
+    why = blocked(a)
+    if why:
+        print(f"refused: {why}", file=sys.stderr)
+        return 2
+    free_link()
+    print(f"input: the ring, stream {a.stream}")
+    found: dict = {}
+    try:
+        asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync, a.stream, a.out_pleth, a.adapter, found))
+    except Exception as e:  # noqa: BLE001 — the class only: the text of a radio error can hold the address
+        print(f"no result: {type(e).__name__}. A line above says if the buzz fired.", file=sys.stderr)
+        return 2
+    return result_code(found)
+
+
+if __name__ == "__main__":
+    sys.exit(cli(sys.argv[1:]))

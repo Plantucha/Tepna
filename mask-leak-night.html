@@ -5986,6 +5986,70 @@ body.fn-page .kpis.wide {
     }
     return { values: o, reason: null };
   }
+  /* ∅ #23217 finding 1, ruling #23229 text 1 — WHERE THE LARGE LEAK WAS. `largeLeakPct` is a share,
+     and the event writer stamped it at the session start, so every consumer that compares stamps
+     read a leak at the start of therapy. This finds each run of mask-on leak cells above
+     CP_LARGE_LEAK_LPM, with the pairing `_maskByTime` uses. A cell with no finite value ends a run,
+     and so does a mask-off cell. A cell is timed by the lane's OWN cadence; a lane that states none
+     gives no runs under a named reason, never runs timed by the mask's rate.
+     `placed` is the answer of `_laneParts`: a time gap in the file ends a run too, and each part is
+     timed from its own record onset. Without it the lane is one part that starts at 0. */
+  var CP_LARGE_LEAK_LPM = 24;
+  function _leakRuns(lane, laneFs, mask, maskFs, placed) {
+    if (!lane || !lane.length || !mask) return { runs: null, reason: 'no-leak-lane' };
+    var same = lane.length === mask.length;
+    if (!(laneFs > 0 && isFinite(laneFs))) return { runs: null, reason: 'leak-cadence-unstated' };
+    if (!same && !(maskFs > 0 && isFinite(maskFs))) return { runs: null, reason: 'leak-cadence-unpaired' };
+    if (placed && placed.reason) return { runs: null, reason: placed.reason };
+    var parts = placed ? placed.parts : [{ at: 0, sec: 0 }];
+    var runs = [],
+      p = 0,
+      start = -1;
+    var close = function (end) {
+      if (start < 0) return;
+      runs.push({ onsetSec: +(parts[p].sec + (start - parts[p].at) / laneFs).toFixed(3), durSec: +((end - start) / laneFs).toFixed(3) });
+      start = -1;
+    };
+    for (var i = 0; i <= lane.length; i++) {
+      if (p + 1 < parts.length && i === parts[p + 1].at) {
+        close(i);
+        p++;
+      }
+      var mi = same ? i : Math.floor((i * maskFs) / laneFs);
+      var on = i < lane.length && mi < mask.length && !!mask[mi] && isFinite(lane[i]) && lane[i] > CP_LARGE_LEAK_LPM;
+      if (!on) close(i);
+      else if (start < 0) start = i;
+    }
+    return { runs: runs, reason: null };
+  }
+  /* The parts of one lane of `rec` with no time gap inside → `{ parts: [{ at, sec }], reason }`. `at`
+     is the first cell of the part and `sec` its time after the header stamp. An `EDF+D` file lets
+     time pass between two records, so the cell index is not a time there: each record states its own
+     onset. Onsets that are absent, that go back or that do not agree with the cell count place
+     nothing, and the caller gets the reason. A step of less than half a cell is not a gap. */
+  function _laneParts(rec, fs, nCells) {
+    if (!rec || rec.continuity !== 'D') return { parts: [{ at: 0, sec: 0 }], reason: null };
+    var refused = { parts: [], reason: 'record-time-unreadable' };
+    var on = rec.recordOnsets,
+      per = fs * rec.recDurSec;
+    if (!Array.isArray(on) || !on.length || !(per > 0) || !on.every(Number.isFinite) || Math.round(per * on.length) !== nCells) return refused;
+    var parts = [{ at: 0, sec: on[0] }];
+    for (var r = 1; r < on.length; r++) {
+      var step = on[r] - on[r - 1] - rec.recDurSec;
+      if (step < -0.5 / fs) return refused;
+      if (step > 0.5 / fs) parts.push({ at: Math.round(r * per), sec: on[r] });
+    }
+    return { parts: parts, reason: null };
+  }
+  /* Do the parts of two lanes stand at the same times, to half a cell of the first lane? A lane that
+     `_laneParts` could not place has no part, so it agrees with none. */
+  function _samePlaces(a, aFs, b, bFs) {
+    if (a.reason || a.parts.length !== b.parts.length) return false;
+    return a.parts.every(function (q, i) {
+      var w = b.parts[i];
+      return !(Math.abs(q.sec - w.sec) > 0.5 / aFs) && !(Math.abs(q.at / aFs - w.at / bFs) > 0.5 / aFs);
+    });
+  }
   /* F8 — block-mean decimation of a high-rate channel down to `targetFs`. Used to stand the BRP
      `Press.40ms` lane (25 Hz) in for a missing PLD `Press` (0.5 Hz): the fallback must arrive at
      the PLD cadence, because nightMetrics CONCATENATES `pressureMaskOn` across sessions and a
@@ -6361,8 +6425,9 @@ body.fn-page .kpis.wide {
   /* sqi from leak quality (§4.3): high large-leak fraction corrupts AHI → lowers sqi */
   function leakSqi(metrics) {
     var ll = metrics.largeLeakPct;
-    /* ∅ AN UNASSESSABLE MASK SEAL IS NOT A PERFECT ONE. `largeLeakPct` is NaN when there is no
-       leak channel or the mask was never on, and returning 1 for that case published the BEST
+    /* ∅ AN UNASSESSABLE MASK SEAL IS NOT A PERFECT ONE. `largeLeakPct` is null when there is no
+       leak channel or the mask was never on (all three producers give null; the `isNaN` guard
+       stays for a hand-built caller that still passes NaN), and returning 1 for that case published the BEST
        POSSIBLE quality for a session whose quality was never measured — the one direction that
        suppresses the warning this index exists to raise. A measured zero-leak session still
        returns 1, which is the clean case the selftest pins; only the UNMEASURED one is now null. */
@@ -6602,7 +6667,10 @@ body.fn-page .kpis.wide {
       fname: meta.fname || null,
       metrics: m,
       sqi: leakSqi(m),
-      nEvents: prepared.events.length
+      nEvents: prepared.events.length,
+      ...(function (lr) {
+        return { leakRuns: lr.runs, leakRunsReason: lr.reason };
+      })(_leakRuns(prepared.leak, prepared.leakFs, prepared.maskOn, prepared.fs))
     };
   }
 
@@ -7505,6 +7573,125 @@ body.fn-page .kpis.wide {
   }
 
   /* ════════════════════════════════════════════════════════════════════════
+   THE SIGN OF THE FLOW — read from the shape of the breaths, never corrected
+   Zero-crossing counting takes a rise as the start of inspiration. A flow of the opposite sign
+   swaps the two halves of each breath, and noise can then double the count while I:E reads normal,
+   so neither figure can show the fault. Two tests of the shape must agree:
+     A · the PAUSE at the end of expiration. The flow rests, then RISES. Turned over, it then falls.
+     B · the DECAY. Expiration peaks early and falls slowly, so the slow fall is in the negative lobe.
+   A pressure-support breath whose flow ends before the machine cycles, with a round expiration, has the
+   same shape as a turned flow. It reads `opposite` with a correct sign (Tern #28771), so `opposite`
+   names two causes and is no proof. All else is `unknown` with one reason. `spans` holds [onset, next onset] of each uncut breath, `ps`
+   and `pc` are the sums and the counts of the finite cells. Nothing here turns the signal over.
+   ════════════════════════════════════════════════════════════════════════ */
+  var CP_SIGN = { minFs: 10, minBreaths: 30, minPauseShare: 0.5, voteShare: 0.9, minLobeDiff: 0.1 };
+  function flowSign(ps, pc, fs, spans) {
+    var out = function (sign, reason) {
+      return { sign: sign, reason: reason };
+    };
+    if (!(fs >= CP_SIGN.minFs)) return out('unknown', 'flow-sign-slow-samples');
+    if (spans.length < CP_SIGN.minBreaths) return out('unknown', 'flow-sign-few-breaths');
+    var N = ps.length - 1,
+      h = Math.round(fs * 0.08), // half width of the 0.2 s mean
+      gap = Math.round(fs * 0.2), // how far beside the pause its two sides are read
+      rises = 0,
+      falls = 0,
+      diffs = [];
+    function at(i) {
+      var lo = Math.max(0, i - h),
+        hi = Math.min(N, i + h + 1);
+      return (ps[hi] - ps[lo]) / (pc[hi] - pc[lo]); // 0/0 is NaN when the window has no finite cell
+    }
+    // The share of a lobe's time over 20 % of its peak that comes after the peak.
+    function lobe(v, from, to, zero, dir) {
+      var pk = from;
+      for (var i = from; i < to; i++) if (dir * v[i] > dir * v[pk]) pk = i;
+      var cut = 0.2 * dir * (v[pk] - zero);
+      if (!(cut > 0)) return null;
+      var l = pk,
+        r = pk;
+      while (l > 0 && dir * (v[l - 1] - zero) > cut) l--;
+      while (r + 1 < v.length && dir * (v[r + 1] - zero) > cut) r++;
+      return r > l ? (r - pk) / (r - l) : null;
+    }
+    spans.forEach(function (sp) {
+      var len = sp[1] - sp[0],
+        v = [],
+        lo = Infinity,
+        hi = -Infinity,
+        head = sp[0],
+        i;
+      /* A quarter of a breath on each side, so both sides of a pause are in view: a long pause can sit
+         above the running mean, and the onset is then the start of the pause and not its end. */
+      while (head > 0 && sp[0] - head < len >> 2 && pc[head] > pc[head - 1]) head--;
+      var a = sp[0] - head,
+        b = a + len;
+      for (i = head; i < Math.min(N, sp[1] + (len >> 2)); i++) {
+        if (pc[i + 1] === pc[i]) break; // a NaN fails no comparison below, so an empty cell would read as a pause
+        v.push(at(i));
+      }
+      if (v.length < b) return;
+      for (i = a; i < b; i++) {
+        lo = Math.min(lo, v[i]);
+        hi = Math.max(hi, v[i]);
+      }
+      var range = hi - lo;
+      if (!(range > 0)) return;
+      /* The level where the breath rests, looked for in the middle half of its range: a plateau at the
+         top is a flow limit, not a pause. The level comes from the breath, so an offset moves nothing. */
+      var level = null,
+        most = 0;
+      for (var q = 0; q <= 40; q++) {
+        var lv = lo + range * (0.25 + q / 80),
+          c = 0;
+        for (i = a; i < b; i++) if (Math.abs(v[i] - lv) <= 0.05 * range) c++;
+        if (c > most) {
+          most = c;
+          level = lv;
+        }
+      }
+      var from = -1,
+        best = 0,
+        bestAt = 0;
+      v.forEach(function (x, j) {
+        if (level == null || Math.abs(x - level) > 0.06 * range) {
+          from = -1;
+          return;
+        }
+        if (from < 0) from = j;
+        if (j - from + 1 > best) {
+          best = j - from + 1;
+          bestAt = from;
+        }
+      });
+      var zero = (ps[sp[1]] - ps[sp[0]]) / len,
+        before = v[bestAt - gap],
+        after = v[bestAt + best - 1 + gap];
+      if (level != null && best >= 0.12 * len && best >= 0.4 * fs) {
+        // A side that is out of view is `undefined`, and each comparison with it is false: no vote.
+        if (before < level && after > level) {
+          rises++;
+          zero = level;
+        } else if (before > level && after < level) {
+          falls++;
+          zero = level;
+        }
+      }
+      var up = lobe(v, a, b, zero, 1),
+        down = lobe(v, a, b, zero, -1);
+      if (up != null && down != null) diffs.push(down - up);
+    });
+    var votes = rises + falls;
+    if (votes < CP_SIGN.minPauseShare * spans.length) return out('unknown', 'flow-sign-no-pause');
+    var pause = rises >= CP_SIGN.voteShare * votes ? 'expected' : falls >= CP_SIGN.voteShare * votes ? 'opposite' : null;
+    if (!pause) return out('unknown', 'flow-sign-mixed-pauses');
+    var d = diffs.length ? _p(diffs, 50) : 0;
+    if (Math.abs(d) < CP_SIGN.minLobeDiff) return out('unknown', 'flow-sign-lobes-alike');
+    if ((d > 0 ? 'expected' : 'opposite') !== pause) return out('unknown', 'flow-sign-tests-disagree');
+    return out(pause, pause === 'opposite' ? 'flow-sign-opposite' : null);
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
    FLOW-DERIVED BREATH DETECTION  (§3 — 25 Hz BRP Flow)
    Detrend (subtract a ~4 s running mean) then count negative→positive zero
    crossings of the detrended flow as inspiratory onsets (hysteresis on a noise
@@ -7530,6 +7717,7 @@ body.fn-page .kpis.wide {
     var breaths = 0,
       lastSign = 0,
       prevOnset = -1, // the last onset with no mask-off or non-finite sample since
+      spans = [], // [onset, next onset] of each uncut breath, for the sign
       ieRatios = [];
     /* CPAP-L4 — I:E IS TIMED PER BREATH. The former ratio counted samples above +noise over samples
        below −noise, so the slow end of an expiration sat inside the band and in NEITHER count: a true
@@ -7618,7 +7806,10 @@ body.fn-page .kpis.wide {
       if (d > noise) {
         if (lastSign <= 0 && (lastCrossIdx < 0 || i - lastCrossIdx >= minBreathSamp)) {
           breaths++;
-          if (prevOnset >= 0) timeBreath(prevOnset, i);
+          if (prevOnset >= 0) {
+            timeBreath(prevOnset, i);
+            spans.push([prevOnset, i]);
+          }
           prevOnset = i;
           lastCrossIdx = i;
         }
@@ -7652,6 +7843,12 @@ body.fn-page .kpis.wide {
             ? 'no flow sample while the mask was on — no measured time to divide by'
             : 'mask never on — no measured time to divide by';
     var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
+    /* A flow that looks turned over gives no ratio, because its two halves can be swapped. The count
+       and the rate stay, and the page puts a note on them. The flow is not turned back. */
+    var sign = flowSign(ps, pc, fs, spans);
+    if (sign.sign === 'opposite') {
+      ieRatio = null;
+    }
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
        beside it. A fully finite lane carries no share, so its export does not move. */
@@ -7660,6 +7857,8 @@ body.fn-page .kpis.wide {
       breathRate: breathRate,
       ieRatio: ieRatio,
       breathMaskOnSec: onSec,
+      flowSign: sign.sign,
+      flowSignReason: sign.reason,
       ...(breathRateReason ? { breathRateReason: breathRateReason } : {}),
       ...(nFinite < n ? { breathFiniteShare: +(nFinite / n).toFixed(3) } : {})
     };
@@ -7994,7 +8193,19 @@ body.fn-page .kpis.wide {
        keeps the FINITE cells only, so a lane with no finite cell reaches every reader as empty and
        takes its own reason. A lane with some finite cells keeps its values, and the covered share
        travels beside them. */
+    var leakPlaced = leakCh ? _laneParts(set.PLD, leakCh.fs, leakCh.data.length) : null;
+    /* ∅ Tern #27447 — A MASK FROM THE BRP FILE PAIRS WITH THE LEAK BY CELL INDEX, so the pairing holds
+       only while the parts of the two files stand at the same times. A gap in one file alone moves
+       each later cell onto the wrong mask cell, and the share, the percentiles and the runs then all
+       count the wrong cells. The test reads the parts, not the `EDF+D` flag: records that touch
+       have no gap, and the same gap in the two files keeps the pairs. */
+    var leakGap = leakPlaced && pressureSource === 'BRP' && !_samePlaces(leakPlaced, leakCh.fs, _laneParts(set.BRP, brpPress.fs, brpPress.data.length), brpPress.fs);
     var leakPair = _maskByTime(leak, leakCh ? leakCh.fs : null, maskOn, fs);
+    if (leakGap) {
+      leakPlaced = { parts: [], reason: 'leak-mask-gap-unpaired' };
+      leakPair = { values: [], reason: leakPlaced.reason };
+    }
+    var leakRuns = _leakRuns(leak, leakCh ? leakCh.fs : null, maskOn, fs, leakPlaced);
     var leakMaskOnAll = leakPair.values;
     var leakMaskOn = leakMaskOnAll.filter(function (v) {
       return isFinite(v);
@@ -8409,6 +8620,11 @@ body.fn-page .kpis.wide {
     if (breath && breath.breathRateReason) metrics.breathRateReason = breath.breathRateReason;
     // ∅ 256 F2 — the detector's own reason wins, and the lane reason covers the call it refused to take.
     else if (flowLaneReason) metrics.breathRateReason = flowLaneReason;
+    /* The sign travels in each session, `expected` included, so an export without the key is an older
+       export and not a session that passed. A session the detector refused has no sign to state. */
+    var signed = breath && 'flowSign' in breath ? breath : null; // an early return of the detector carries no sign
+    metrics.flowSign = signed ? signed.flowSign : null;
+    metrics.flowSignReason = signed ? signed.flowSignReason : metrics.breathRateReason || 'flow-sign-no-breaths';
     if (breath && breath.breathFiniteShare != null) metrics.breathFiniteShare = breath.breathFiniteShare;
     // F8 — say WHERE the pressure lane came from only when it is not the usual one, and WHY usage is
     // unknown only when it is: a PLD-backed session's export is byte-identical to before.
@@ -8460,6 +8676,9 @@ body.fn-page .kpis.wide {
       }),
       pbClockReason: pbClockReason,
       pbSecUnplaced: pbParts.secUnplaced,
+      // #23229 text 1 — WHERE each large-leak run sits, so the event writer stamps the leak.
+      leakRuns: leakRuns.runs,
+      leakRunsReason: leakRuns.reason,
       sqi: sqi,
       /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
          reads [] there, and the row printed "0 events" for a night nobody scored. An EVE file
@@ -8534,6 +8753,8 @@ body.fn-page .kpis.wide {
            to `_pool` is what made the mask-off twin report null with maskOnSec 0. */
         breathMaskOnSec: breath ? breath.breathMaskOnSec : null,
         ieRatio: breath ? breath.ieRatio : null,
+        flowSign: metrics.flowSign,
+        flowSignReason: metrics.flowSignReason,
         eprDelta: eprDelta,
         maskOnLatency: metrics.maskOnLatency,
         mode: mode,
@@ -8908,6 +9129,8 @@ body.fn-page .kpis.wide {
       snTokens = {};
     // ∅ Tern batch 214 (256 F2) — the same token pool for the flow lane the breath detector reads.
     var breathTokens = {};
+    var signs = { expected: 0, opposite: 0, unknown: 0 },
+      signTokens = {};
     /* Tern batch 191 S3 — the night sums what the sessions dropped, and only over the sessions that
        could answer. No session with a known set of runs leaves the sum `null`, never 0. */
     var annUnknown = 0,
@@ -9041,6 +9264,10 @@ body.fn-page .kpis.wide {
         breathsRated += p.breathCount;
         breathPaired++;
       } else if (_bc) breathUnpaired++;
+      if (p.flowSign && signs[p.flowSign] != null) {
+        signs[p.flowSign]++;
+        if (p.flowSign === 'unknown') signTokens[p.flowSignReason || 'unstated'] = 1;
+      }
       // I:E is a ratio, so it pools as a usage-weighted mean, not a sum
       if (p.ieRatio != null && isFinite(p.ieRatio) && p.usageHours != null) {
         ieWsum += p.ieRatio * p.usageHours;
@@ -9270,7 +9497,11 @@ body.fn-page .kpis.wide {
          from a detector that looked and refused. */
       breathRateReason: haveBreaths ? (breathPaired ? null : 'no session carried a breath count beside its mask-on seconds') : _cpTokenPick(Object.keys(breathTokens)),
       breathRateReasonSet: haveBreaths ? null : Object.keys(breathTokens).sort(),
-      ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null
+      ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null,
+      /* How many sessions gave each answer on the sign of the flow. An `opposite` session is not
+         in the I:E ratio above, and this count is where the night says so. */
+      flowSignSessions: signs,
+      flowSignUnknownReasons: Object.keys(signTokens).sort()
     };
     if (usageUnknown) {
       /* One token when every unmeasured session gave the same one, `mixed-absences` when they gave
@@ -10595,6 +10826,7 @@ body.fn-page .kpis.wide {
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
+    CP_SIGN: CP_SIGN,
     complianceWindow: complianceWindow,
     withoutFutureNights: withoutFutureNights,
     eveEvents: eveEvents,

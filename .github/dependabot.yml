@@ -2,12 +2,15 @@
 #
 # Dependency updates. MONTHLY on purpose: §👥.5b measured a runner-pool saturation at 11 open PRs
 # (187 required-check jobs before anyone touched anything), and the WIP cap is 8 ready PRs repo-wide (owner, 2026-12-02).
-# A weekly cadence across two ecosystems would spend that cap on bumps and starve the work units.
+# A weekly cadence across three ecosystems would spend that cap on bumps and starve the work units.
 #
 # ⚠️ THE RUNTIME TREE HAS NO DEPENDENCIES TO BUMP. The 11 bundles are 100 % local by construction —
 # no CDN, no fetch, no `@font-face` — and `node_modules` is dev-only tooling that CI installs from a
-# lockfile. So the surfaces that can actually carry a supply-chain change are exactly two: the Python
-# capture host, and the Actions themselves.
+# lockfile. So the surfaces that can carry a supply-chain change are three: the Python capture host,
+# the Actions themselves, and the npm development tools of `package-lock.json`.
+#
+# ⚠️ NPM HERE DOES NOT SEE PLAYWRIGHT. The two browser workflows install it by version with `--no-save`, so it
+# is in no manifest. Raise it by hand in `browser-gates.yml` and `no-network.yml`, with their cache keys.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -23,3 +26,11 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 2
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      dev-tools:                  # one PR for the development tools, not one for each
+        patterns: ["*"]

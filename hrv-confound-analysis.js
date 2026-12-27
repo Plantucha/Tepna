@@ -44,13 +44,46 @@
   //   order-invariant (regression / ROC over the full set) → identical to serial; only PTS
   //   push order differs. Worker 'done' messages route by reqId through the shared pend map.
   var pool = [];
+  /* A worker that fails. The page showed "worker boot failed" and no cause. A worker whose script
+     throws (or does not load) posts no `ready`, so its boot waited for the full limit and its error
+     went nowhere. Each worker now has an `onerror`: the error ends the boot of that worker at once
+     and stays on its record as the reason. `bootCause` gives the reason of a pool with no ready
+     worker: the first error that a worker gave, else the fact that no worker answered in time.
+     AFTER the boot the same handler ends the open job of that worker at once, with the error as the
+     reason of the job (before, the job waited for its 120 s limit and ended as `timeout`). It leaves
+     `ready` alone there: an uncaught error does not end a worker, and a pool that boots one time
+     only would lose the worker until a reload. */
+  var BOOT_LIMIT_MS = 15000;
+  function workerErr(e) {
+    var where = e && e.filename ? ' (' + e.filename + (e.lineno ? ':' + e.lineno : '') + ')' : '';
+    return 'worker error: ' + ((e && e.message) || 'no message') + where;
+  }
+  function workerFailed(rec, e) {
+    if (rec._res) {
+      rec.ready = false;
+      rec.err = workerErr(e);
+      rec._res();
+      rec._res = null;
+      return;
+    }
+    var p = rec.job != null ? pend.get(rec.job) : null;
+    if (p) {
+      pend.delete(rec.job);
+      rec.job = null;
+      p({ error: workerErr(e) });
+    }
+  }
+  function bootCause(recs) {
+    for (var i = 0; i < recs.length; i++) if (recs[i].err) return String(recs[i].err);
+    return recs.length ? 'no worker answered in ' + BOOT_LIMIT_MS / 1000 + ' s' : 'no worker started';
+  }
   function bootPool(K) {
     pool = [];
     var readies = [];
     for (var i = 0; i < K; i++) {
       (function () {
         var w = new Worker('cohort-worker.js');
-        var rec = { w: w, ready: false, err: null, _res: null };
+        var rec = { w: w, ready: false, err: null, job: null, _res: null };
         pool.push(rec);
         readies.push(
           new Promise(function (res) {
@@ -76,13 +109,16 @@
             }
           }
         };
+        w.onerror = function (e) {
+          workerFailed(rec, e);
+        };
         w.postMessage({ type: 'init', kind: 'pulse' });
       })();
     }
     return Promise.race([
       Promise.all(readies),
       new Promise(function (r) {
-        setTimeout(r, 15000);
+        setTimeout(r, BOOT_LIMIT_MS);
       })
     ]);
   }
@@ -90,6 +126,7 @@
     return new Promise(function (resolve) {
       var id = seq++;
       pend.set(id, resolve);
+      rec.job = id; // the open job of this worker: `workerFailed` ends it when the worker gives an error
       rec.w.postMessage({ type: 'job', reqId: id, seed: seed });
       setTimeout(function () {
         if (pend.has(id)) {
@@ -287,8 +324,16 @@
     $('run').disabled = false;
     if ($('cancel')) $('cancel').style.display = 'none';
   }
+  /* How the last run ended: `{ cancelled, total, finished }`. `total` is the count of patients the
+     run asked for, and `finished` the count with an answer. null until a run ends. The same three
+     names as `nights-icc-analysis.js`. */
+  var RUN = null;
+  function setRun(r) {
+    RUN = r;
+  }
   async function runLocked(resumeCk) {
     CANCEL = false;
+    setRun(null);
     if ($('cancel')) {
       $('cancel').style.display = '';
       $('cancel').disabled = false;
@@ -301,7 +346,7 @@
       return r.ready;
     });
     if (!rdy.length) {
-      setStatus('worker boot failed', 'idle');
+      setStatus('worker boot failed — ' + bootCause(pool), 'idle');
       return;
     }
     var ver = genVer();
@@ -351,7 +396,10 @@
             if (!ps || ps.rmssd == null || !isFinite(ps.rmssd)) return;
             var gn = gtN[ps.n];
             if (!gn) return;
-            PTS.push({ id: seed, age: age, ahi: gn.ahiTruth, rmssd: ps.rmssd, sev: sevOf(gn.ahiTruth), cpap: !!gn.cpap });
+            /* ∅ A night with no ground-truth AHI keeps a null. It stays in the list, so the CSV shows
+               it, and `knownOf` keeps it out of every figure and number. */
+            var ahi = has(gn.ahiTruth) ? gn.ahiTruth : null;
+            PTS.push({ id: seed, age: age, ahi: ahi, rmssd: ps.rmssd, sev: sevOf(ahi), cpap: !!gn.cpap });
           });
         }
         var totalDone = work.nDone();
@@ -404,13 +452,14 @@
     try {
       updEta();
     } catch {}
+    setRun({ cancelled: CANCEL, total: N, finished: work.nDone() });
     showRun();
   }
   /* The end of a run shows THIS run. A run with fewer than 8 nights has no analysis, so it removes
      the result of the run before it: the tiles, the tables, the figures and the published object.
      Before, the page kept the last result under the status line of the new run. */
   function showRun() {
-    var enough = PTS.length >= 8;
+    var enough = knownOf(PTS).known.length >= 8;
     if (enough) analyze();
     else clearResult();
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
@@ -464,7 +513,13 @@
     for (var i = 0; i < pts.length; i++) if (!pts[i] || AnalysisStats.clusterIdAbsent(pts[i].id)) return false;
     return true;
   }
+  function has(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+  /* The severity band of an AHI; null when there is no AHI. `null < 5` is true, so an absent AHI was
+     the band "none", and an absent field was "severe". */
   function sevOf(a) {
+    if (!has(a)) return null;
     return a < 5 ? 'none' : a < 15 ? 'mild' : a < 30 ? 'mod' : 'severe';
   }
 
@@ -493,12 +548,37 @@
     });
     return { aged: aged, ageAbsentN: pts.length - aged.length };
   }
+  /* ∅ A night with no ground-truth AHI has no place in a model of the AHI, in the healthy reference
+     or in a ROC of the AHI. JavaScript reads a null AHI as 0, so such a night was a healthy night.
+     Every number and figure takes the nights WITH an AHI, and the page and the result count the others. */
+  function knownOf(pts) {
+    var known = pts.filter(function (p) {
+      return has(p.ahi);
+    });
+    return { known: known, ahiAbsentN: pts.length - known.length };
+  }
+  /* THERAPY IS A THIRD CAUSE (audit 17, board #29270). The generator gives CPAP to a part of the
+     persons, and a night on CPAP gets a higher rMSSD beside its lower AHI. Without a term for it, the
+     AHI slope took that gain as its own, and the healthy reference held treated persons.
+     The rule is by person: one night on CPAP makes the person treated. A row with no id stands for itself. */
+  function treatedPersons(pts) {
+    var ids = new Set();
+    pts.forEach(function (p) {
+      if (p.cpap && !AnalysisStats.clusterIdAbsent(p.id)) ids.add(p.id);
+    });
+    return function (p) {
+      return !!p.cpap || ids.has(p.id);
+    };
+  }
   function analyze() {
-    var n = PTS.length;
-    var AG = agedOf(PTS),
+    var KN = knownOf(PTS),
+      ALL = KN.known,
+      ahiAbsentN = KN.ahiAbsentN;
+    var n = ALL.length;
+    var AG = agedOf(ALL),
       AGED = AG.aged,
       ageAbsentN = AG.ageAbsentN;
-    $('hN').textContent = n + (ageAbsentN ? ' (' + ageAbsentN + ' without an age)' : '');
+    $('hN').textContent = n + (ageAbsentN ? ' (' + ageAbsentN + ' without an age)' : '') + (ahiAbsentN ? ' · ' + ahiAbsentN + ' night(s) without an AHI left out' : '');
     if (!n) return;
     var ages = AGED.map(function (p) {
         return p.age;
@@ -512,14 +592,21 @@
     var mAge = mean(ages),
       mAhi = mean(ahis);
 
-    // FULL-COHORT interaction model: rMSSD ~ b0 + b1·age + b2·AHI + b3·(age×AHI).
+    // FULL-COHORT interaction model: rMSSD ~ b0 + b1·age + b2·AHI + b3·(age×AHI) + b4·CPAP.
     // Predictors mean-centred so the interaction is low-collinearity and the main
-    // effects read at the cohort mean. This keeps all N — the effect-modification
+    // effects read at the cohort mean. CPAP is a 0/1 column (1 = a night on therapy).
+    // This keeps all N — the effect-modification
     // question is answered by ONE coefficient (b3), not fragile age-stratified subgroups.
+    /* A cohort with no night on CPAP, or with each night on CPAP, cannot separate the term from the
+       intercept: the design is singular. The term is then left out, and the result says why. */
+    var nCpap = AGED.filter(function (p) {
+      return p.cpap;
+    }).length;
+    var cpapOmitted = nCpap === 0 ? 'no-night-on-cpap' : nCpap === AGED.length ? 'every-night-on-cpap' : null;
     var X = AGED.map(function (p) {
       var a = p.age - mAge,
         b = p.ahi - mAhi;
-      return [1, a, b, a * b];
+      return cpapOmitted ? [1, a, b, a * b] : [1, a, b, a * b, p.cpap ? 1 : 0];
     });
     /* The rows are nights and the unit is the patient: the standard error, t, p and interval count
        patients (STAT-L1, board #19410). A row with no patient id refuses the inference by name. */
@@ -534,6 +621,7 @@
     var per10 = fit ? fit.beta[2] * 10 : null; // ms / 10 AHI
     var interScale = fit ? fit.beta[3] * 100 : null; // Δ(per-10-AHI apnea slope) per decade
     var interP = fit ? fit.p[3] : null;
+    var cpapMs = fit && !cpapOmitted ? fit.beta[4] : null; // ms on a night with CPAP, at the same age and AHI
 
     $('hAge').textContent = perDecade != null ? perDecade.toFixed(1) + ' ms' : '—';
     $('hAhi').textContent = per10 != null ? per10.toFixed(1) + ' ms' : '—';
@@ -543,14 +631,20 @@
     hI.style.color = interP == null ? '' : interP < 0.05 ? 'var(--amber)' : 'var(--green)';
 
     if (fit) {
-      var labels4 = ['Intercept — rMSSD at mean age & AHI', 'age — per year (at mean AHI)', 'AHI — per event/h (at mean age)', 'age × AHI — effect modification'];
+      var labels = [
+        cpapOmitted ? 'Intercept — rMSSD at mean age & AHI' : 'Intercept — rMSSD at mean age & AHI, no CPAP',
+        'age — per year (at mean AHI)',
+        'AHI — per event/h (at mean age)',
+        'age × AHI — effect modification',
+        'CPAP — a night on therapy (same age & AHI)'
+      ];
       var html = '<table><thead><tr><th>Term</th><th class="num">β</th><th class="num">95% CI</th><th class="num">t</th><th class="num">p</th></tr></thead><tbody>';
-      for (var j = 0; j < 4; j++) {
+      for (var j = 0; j < fit.beta.length; j++) {
         html +=
           '<tr' +
           (j === 3 ? ' style="color:var(--amber)"' : '') +
           '><td>' +
-          labels4[j] +
+          labels[j] +
           '</td>' +
           '<td class="num">' +
           fit.beta[j].toFixed(3) +
@@ -607,14 +701,22 @@
         ' ms / (decade × 10 AHI), p = ' +
         fmtP(interP) +
         '</span>.<br>' +
+        (cpapOmitted
+          ? 'CPAP is <b>not in the model</b>: ' + (nCpap ? 'each night' : 'no night') + ' of this run is on therapy.<br>'
+          : 'CPAP term from ' + nCpap + ' nights on therapy. The age reference uses only persons with no CPAP night.<br>') +
         verdict +
         '</div>';
       $('regOut').innerHTML = html;
     } else $('regOut').textContent = 'insufficient data';
 
-    // healthy (AHI<5) age reference for the age-adjusted screen
-    var healthy = AGED.filter(function (p) {
+    // healthy (AHI<5) age reference for the age-adjusted screen, from persons with no night on CPAP:
+    // an AHI under 5 on therapy is a treated person, and the therapy itself moves rMSSD
+    var isTreated = treatedPersons(PTS);
+    var lowAhi = AGED.filter(function (p) {
       return p.ahi < 5;
+    });
+    var healthy = lowAhi.filter(function (p) {
+      return !isTreated(p);
     });
     var ref = ols(
       healthy.map(function (p) {
@@ -633,10 +735,10 @@
     };
 
     // ROC — full-N threshold sweep (NOT subgroups): raw rMSSD vs age-adjusted residual
-    var pos = PTS.map(function (p) {
+    var pos = ALL.map(function (p) {
       return p.ahi >= 15;
     });
-    var rawScore = PTS.map(function (p) {
+    var rawScore = ALL.map(function (p) {
       return -p.rmssd;
     });
     var adjRefused = !ref;
@@ -650,11 +752,24 @@
     });
     var rRaw = roc(rawScore, pos),
       rAdj = adjRefused ? { auc: null, pts: [] } : roc(adjScore, adjPos);
-    $('hAuc').textContent = (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + ' → ' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
-    $('rocTag').textContent = 'AUC ' + (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + '→' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
+    /* A comparison takes the same nights on both sides. The raw AUC of all nights stood beside the
+       adjusted AUC of the nights with an age, so a part of the difference was the other nights.
+       `rRawAged` is the raw screen on the nights of the adjusted arm; with an age on each night it
+       is `rRaw`. The tile, the tag and the figure compare `rCmp` with the adjusted arm. */
+    var rRawAged = ageAbsentN
+      ? roc(
+          AGED.map(function (p) {
+            return -p.rmssd;
+          }),
+          adjPos
+        )
+      : rRaw;
+    var rCmp = adjRefused ? rRaw : rRawAged;
+    $('hAuc').textContent = (rCmp.auc != null ? rCmp.auc.toFixed(2) : '—') + ' → ' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
+    $('rocTag').textContent = 'AUC ' + (rCmp.auc != null ? rCmp.auc.toFixed(2) : '—') + '→' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
 
     // secondary (export only): raw-screen quartile misattribution — a full-sample quantity
-    var sorted = PTS.slice().sort(function (a, b) {
+    var sorted = ALL.slice().sort(function (a, b) {
       return a.rmssd - b.rmssd;
     });
     var flagged = sorted.slice(0, Math.round(n * 0.25));
@@ -667,11 +782,15 @@
       n: n,
       nAged: AGED.length,
       ageAbsentN: ageAbsentN,
+      ahiAbsentN: ahiAbsentN,
+      cancelled: RUN ? RUN.cancelled : null,
+      total: RUN ? RUN.total : null,
+      finished: RUN ? RUN.finished : null,
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       model: fit
         ? {
-            terms: ['intercept', 'age', 'ahi', 'age_x_ahi'],
+            terms: ['intercept', 'age', 'ahi', 'age_x_ahi'].concat(cpapOmitted ? [] : ['cpap']),
             beta: fit.beta,
             se: fit.se,
             t: fit.t,
@@ -690,10 +809,15 @@
       corr_age_ahi: rAA,
       perDecadeAge: perDecade,
       per10AHI: per10,
+      cpapMs: cpapMs,
+      cpapNights: nCpap,
+      cpapOmittedReason: cpapOmitted,
       interaction_ms_per_decade_per10AHI: interScale,
       interaction_p: interP,
       ref: ref,
+      refTreatedExcludedN: lowAhi.length - healthy.length,
       aucRaw: rRaw.auc,
+      aucRawAged: rRawAged.auc,
       aucAdj: rAdj.auc,
       misattrFrac: misattr,
       flaggedN: flagged.length,
@@ -711,7 +835,7 @@
 
     drawVsAge(ref);
     drawVsAhi();
-    drawRoc(rRaw, rAdj);
+    drawRoc(rCmp, rAdj, !adjRefused && ageAbsentN ? AGED.length : null);
   }
 
   // ── figures ──
@@ -812,6 +936,7 @@
     ctx.globalAlpha = st.a;
     PTS.forEach(function (p) {
       if (p.age == null || !isFinite(p.age)) return; // no age: no place on the age axis
+      if (!has(p.ahi)) return; // no AHI: no severity colour
       ctx.fillStyle = SEV_COLOR[p.sev];
       dot(ctx, X(p.age), Y(p.rmssd), st);
     });
@@ -827,7 +952,7 @@
       ctx.setLineDash([]);
     }
     $('ageLegend').innerHTML =
-      'Dashed = healthy (AHI&lt;5) age reference. <span class="chip" style="background:#39D98A"></span>none <span class="chip" style="background:#3DE0D0"></span>mild <span class="chip" style="background:#FFB84D"></span>mod <span class="chip" style="background:#FF6B7A"></span>severe. Apneic dots sit below the healthy age line at every age.';
+      'Dashed = healthy age reference (AHI&lt;5, persons with no CPAP night). <span class="chip" style="background:#39D98A"></span>none <span class="chip" style="background:#3DE0D0"></span>mild <span class="chip" style="background:#FFB84D"></span>mod <span class="chip" style="background:#FF6B7A"></span>severe. Apneic dots sit below the healthy age line at every age.';
   }
   function drawVsAhi() {
     var cv = $('vsAhi'),
@@ -848,13 +973,14 @@
     var st = ptStyle();
     ctx.globalAlpha = st.a;
     PTS.forEach(function (p) {
+      if (!has(p.ahi)) return; // no AHI: no place on the AHI axis
       ctx.fillStyle = ageColor(p.age);
       dot(ctx, X(p.ahi), Y(p.rmssd), st);
     });
     ctx.globalAlpha = 1;
     $('ahiLegend').innerHTML = 'Colour = age (blue young → red old). At any AHI the age spread is wide — a young severe-OSA patient can out-score an old healthy one.';
   }
-  function drawRoc(rRaw, rAdj) {
+  function drawRoc(rRaw, rAdj, nCmp) {
     var cv = $('roc'),
       ctx = cv.getContext('2d'),
       w = cv.width,
@@ -893,7 +1019,9 @@
     ctx.fillText('raw rMSSD  AUC ' + (rRaw.auc != null ? rRaw.auc.toFixed(3) : '—'), X(0.42), Y(0.18));
     ctx.fillStyle = '#3DE0D0';
     ctx.fillText('age-adjusted  AUC ' + (rAdj.auc != null ? rAdj.auc.toFixed(3) : '—'), X(0.42), Y(0.1));
-    $('rocLegend').innerHTML = 'Detecting moderate+ OSA (AHI≥15). Age-adjustment (residual vs expected-for-age) lifts the curve — the same sensor, de-confounded.';
+    $('rocLegend').textContent =
+      'Detecting moderate+ OSA (AHI≥15). Age-adjustment (residual vs expected-for-age) lifts the curve — the same sensor, de-confounded.' +
+      (nCmp != null ? ' Both curves use the ' + nCmp + ' nights with an age.' : '');
   }
 
   // ── exports ──
@@ -907,20 +1035,22 @@
       URL.revokeObjectURL(a.href);
     }, 1500);
   }
-  $('dlCsv').onclick = function () {
-    var rows = [['age', 'ahi', 'rmssd_measured', 'severity', 'cpap']];
+  /* One row for each night. `patient` is the last column, so the five older columns keep their
+     places; it lets a reader group the nights by patient. An absent age, AHI or severity is an
+     empty cell (`join` writes a null as nothing). */
+  function buildCsv() {
+    var rows = [['age', 'ahi', 'rmssd_measured', 'severity', 'cpap', 'patient']];
     PTS.forEach(function (p) {
-      rows.push([p.age, p.ahi, p.rmssd, p.sev, p.cpap ? 1 : 0]);
+      rows.push([p.age, p.ahi, p.rmssd, p.sev, p.cpap ? 1 : 0, p.id]);
     });
-    dl(
-      'hrv-confound-results.csv',
-      rows
-        .map(function (r) {
-          return r.join(',');
-        })
-        .join('\n'),
-      'text/csv'
-    );
+    return rows
+      .map(function (r) {
+        return r.join(',');
+      })
+      .join('\n');
+  }
+  $('dlCsv').onclick = function () {
+    dl('hrv-confound-results.csv', buildCsv(), 'text/csv');
   };
   $('dlStats').onclick = function () {
     dl(
@@ -930,7 +1060,7 @@
           {
             generated: new Date().toISOString(),
             framing:
-              'SIMULATION. age→HRV and apnea→HRV couplings are generator inputs (literature-anchored, planted ADDITIVELY → interaction≈0), editable. Full-cohort model rMSSD~age×AHI fitted with SE/t/p/95%CI; the interaction term tests effect modification on the FULL N (no age-stratified subgroups). rMSSD measured by real PulseDex. Quantifies screening error + single age-adjustment recovery; NOT clinical validation.'
+              'SIMULATION. age→HRV and apnea→HRV couplings are generator inputs (literature-anchored, planted ADDITIVELY → interaction≈0), editable. Full-cohort model rMSSD~age×AHI+CPAP fitted with SE/t/p/95%CI; the interaction term tests effect modification on the FULL N (no age-stratified subgroups). The age reference uses persons with AHI<5 and no CPAP night. rMSSD measured by real PulseDex. Quantifies screening error + single age-adjustment recovery; NOT clinical validation.'
           },
           RESULT
         ),

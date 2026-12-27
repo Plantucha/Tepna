@@ -79,10 +79,59 @@
     var clause = n + (n === 1 ? ' window' : ' windows') + ' passed, but in no run, so the rate leaves them out';
     return words ? words + '; ' + clause : clause;
   }
+  /* THE RATE NAMES THE SHARE IT STANDS ON (Tern #26425 R1). `rateCoverage` is the share of the recorded
+     windows that gave a rate. A rate from a fifth of them drew the same tile as a rate from all of
+     them. Less coverage annotates, so the rate stays and the share is printed beside it. */
+  function respShareWords(eff) {
+    var c = eff ? eff.rateCoverage : null;
+    if (typeof c !== 'number' || !isFinite(c)) return 'share of recorded windows ' + ((eff && eff.rateCoverageReason) || 'not stated');
+    var p = Math.round(c * 100);
+    // a share below 1 never prints as 100 %, and a share above 0 never prints as 0 %
+    return 'from ' + (c < 1 && p === 100 ? '>99' : c > 0 && p === 0 ? '<1' : p) + '% of the recorded windows';
+  }
+  /* The words beside a kept rate. The breath count is a count over the whole chest recording, so it
+     stands beside the rate only when each recorded window gave one. */
+  function respKeptNote(eff, lead) {
+    var words = respShareWords(eff);
+    if (lead) words = lead + ' · ' + words;
+    if (eff && eff.rateCoverage === 1 && typeof eff.nBreaths === 'number') words += ' · ' + eff.nBreaths + ' breaths';
+    return respKeptWithheld(eff, words);
+  }
+  /* The stream a posture or a quality figure stands on (Tern #26425 R6). The ACC slot takes an armband
+     or a wrist device, and the file does not say which, so the words name both. */
+  var STREAM_WORDS = { acc: 'arm or wrist ACC', chestAcc: 'chest ACC' };
+  function streamWords(name) {
+    return Object.prototype.hasOwnProperty.call(STREAM_WORDS, name) ? STREAM_WORDS[name] : 'stream not stated';
+  }
+  // the caption of a measured posture share; the position of an arm is not the position of the chest
+  function supineCaption(stream) {
+    return 'share of recorded epochs' + (stream === 'acc' ? ' · from the arm or wrist ACC, not the chest' : '');
+  }
+  // An absent value whose producer gave no reason says so. It never borrows the caption of a measured value.
+  var NO_REASON = 'no reason stated';
+  var ABSENT_WHY = {
+    'no-known-posture': 'no epoch has a known posture',
+    'no-covered-epoch': 'no epoch holds a recorded sample',
+    'unit-unknown': 'ACC unit unknown',
+    'no-acc-rows': 'too few ACC rows'
+  };
+  // The words of one posture or actigraphy reason. A token without words prints itself.
+  function absentWhyWords(token) {
+    return Object.prototype.hasOwnProperty.call(ABSENT_WHY, token) ? ABSENT_WHY[token] : token;
+  }
+  /* A block that did not run carries `reason` and not a reason for each field. With fewer than 10 ACC
+     rows the DSP gives no reason token, and the words say that. */
+  function blockWhy(blk, fieldReason) {
+    if (fieldReason) return absentWhyWords(fieldReason);
+    if (blk && blk.hasData === false) return blk.reason ? absentWhyWords(blk.reason) : 'too few ACC rows';
+    return '';
+  }
   function respAbsenceWhy(eff) {
     if (!eff) return 'no chest ACC';
     var token = eff.respRateReason || eff.reason;
-    return token ? respWhyWithheld(eff, respWhyWords(token)) : 'no chest ACC';
+    /* Tern #26073 · a record WITH chest data and no token has a chest stream, so "no chest ACC" is
+       false for it. Only an older or a changed export reaches this branch. */
+    return token ? respWhyWithheld(eff, respWhyWords(token)) : eff.hasData ? NO_REASON : 'no chest ACC';
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -142,15 +191,27 @@
     return typeof n === 'number' && isFinite(n) && n > 0 ? ', ' + n + ' refused for low coverage' : '';
   }
 
-  /* ∅ the epochs the sensor-off rule refused (Tern ruling #19565), beside the low-coverage count. */
+  /* ∅ the epochs that the sensor-off rule (Tern ruling #19565) and the constant-magnitude rule
+     (Tern #26425 R3) refused, beside the low-coverage count. */
   function actRefused(act) {
-    var n = act && act.sensorOffEpochs;
-    return refusedPop(act && act.lowCoverageEpochs) + (typeof n === 'number' && isFinite(n) && n > 0 ? ', ' + n + ' refused as sensor off' : '');
+    var n = act && act.sensorOffEpochs,
+      c = act && act.constantMagnitudeEpochs;
+    return (
+      refusedPop(act && act.lowCoverageEpochs) +
+      (typeof n === 'number' && isFinite(n) && n > 0 ? ', ' + n + ' refused as sensor off' : '') +
+      (typeof c === 'number' && isFinite(c) && c > 0 ? ', ' + c + ' refused as constant magnitude' : '')
+    );
   }
 
   // the caption of an actigraphy tile: the refusal reason when the value is absent, else the plain text
+  /* Tern #26073 M2 · an absent value with no reason printed the caption of a measured value:
+     "Movement index — per-epoch activity". It now prints the reason, or says that none is stated. */
   function actNote(act, value, reason, text) {
-    return value == null && reason ? reason : text + (act.sensorOffEpochs > 0 ? ' · ' + act.sensorOffEpochs + ' epochs refused as sensor off' : '');
+    var n = act ? act.sensorOffEpochs : null;
+    var off = typeof n === 'number' && isFinite(n) && n > 0 ? ' · ' + n + (n === 1 ? ' epoch' : ' epochs') + ' refused as sensor off' : '';
+    if (value != null) return text + off;
+    var why = blockWhy(act, reason);
+    return why ? why : NO_REASON + off;
   }
 
   /* ∅ — THE STATED POPULATION IS THE DENOMINATOR THAT WAS USED, NEVER THE TRACK LENGTH.
@@ -199,12 +260,12 @@
     return typeof n === 'number' && isFinite(n) ? String(n) : '—';
   }
 
-  /* A6 (Tern batch 62) — an epoch with no `moving` verdict read "not recording" whatever the cause.
-     The node names the cause on the epoch itself (`reason: 'blanking-run'`, motiondex-dsp.js:1486),
-     so the tooltip carries it and the reader can tell a blanked span from a stream that stopped. */
+  /* An epoch with no `moving` verdict names its cause. "Not recording" is a claim about the sensor, so
+     it belongs to an epoch with no reason alone. An epoch with a reason was refused, and a
+     constant-magnitude epoch holds recorded rows (Tern #26425 R3). */
   function absentEpochWhy(e) {
     var r = e && e.reason;
-    return r ? 'not recording · ' + r : 'not recording';
+    return r ? 'refused · ' + r : 'not recording';
   }
 
   // fraction of RECORDED (present!=null) epochs in which effort was present — coverage-honest:
@@ -272,7 +333,9 @@
     for (i = 0; i < series.length; i++) {
       var e = series[i];
       var cls = e.present == null ? 'mx-sp mx-sp-nul' : e.present ? 'mx-sp' : 'mx-sp mx-sp-off';
-      var h = e.amp != null && maxAmp > 0 ? Math.max(8, Math.round((e.amp / maxAmp) * 100)) : 100;
+      /* A measured 0 takes the 8 % floor whatever the maximum is, as in `activitySpark`. The full bar
+         belongs to an absent amplitude alone (Tern #26425 R2). */
+      var h = e.amp == null ? 100 : maxAmp > 0 ? Math.max(8, Math.round((e.amp / maxAmp) * 100)) : 8;
       var ttl = e.present == null ? 'no chest ACC' : (e.present ? 'effort present' : 'effort absent') + ' · ' + num(e.amp, 4) + ' g';
       bars += '<span class="' + cls + '" style="height:' + h + '%" title="' + esc(ttl) + '"></span>';
     }
@@ -365,6 +428,16 @@
     // ── reduced COVERAGE annotates (owner ruling 2026-09-17), so the epoch counts above read honestly ──
     if (typeof act.blankedEpochs === 'number' && act.blankedEpochs > 0)
       out += mxNote('📄 Blanked epochs · ' + act.blankedEpochs, null, 'The box called these epochs absent. The recorded-epoch counts above cover less of the night than its span.');
+    // The engine writes no `blankedEpochs` key when a usable gap file blanked nothing, so the file state gives the 0.
+    var hasBlankCount = typeof act.blankedEpochs === 'number' || (act.hasData !== false && !!(summary.runsSidecar && summary.runsSidecar.usable));
+    if (act.unreadableGapRows > 0)
+      out += mxNote(
+        '📄 Unreadable gap rows · ' + act.unreadableGapRows,
+        null,
+        'The gap file of the box has rows that name no time span. Their gaps stay in the signal, ' +
+          (hasBlankCount ? 'so the number of blanked epochs is a minimum.' : 'and this page has no count of blanked epochs.'),
+        'Unreadable gap rows'
+      );
 
     return out;
   }
@@ -401,9 +474,31 @@
      hold no known posture. `rest` follows, so a measured night prints it alone. */
   function supineNote(pos, rest) {
     var u = pos.unknownFrac,
-      why = pos.supineFracReason === 'no-known-posture' ? 'no epoch has a known posture' : pos.supineFracReason || '';
+      why = blockWhy(pos, pos.supineFracReason);
     if (!why && typeof u === 'number' && u > 0) why = pct(u) + ' of epochs have no known posture';
+    /* Tern #26073 M1 · `rest` is the caption of a measured share, so an absent share does not print
+       it: "no-covered-epoch · positional-OSA target ↓" read as a target over no epoch. The row form
+       passes no caption, and its population text follows the " · ". */
+    if (rest && pos.supineFrac == null) return why || NO_REASON;
     return why ? why + ' · ' + rest : rest;
+  }
+  /* ONE QUALITY FIGURE FOR EACH STREAM, AND EACH ONE NAMES ITS STREAM (Tern #26425 R6). `sqi` grades the
+     posture stream and `sqiActivity` grades the stream of the movement figures. When the two blocks
+     read two sensors, a clean chest stood alone on the page above the movement of a flat wrist. */
+  // more than 10 ACC rows is the rule that `compute` uses to give the movement figures to the ACC slot
+  function qualityLines(v, note) {
+    var one = function (q, stream) {
+      return { val: q.conf == null ? '—' : num(q.conf, 2) + '×', sub: streamWords(stream) + ' · ' + note(q), measured: q.conf != null };
+    };
+    var out = [one(v.sqi || {}, v.positionStream)];
+    if (v.positionStream === 'chestAcc' && v.streams && v.streams.acc > 10) out.push(one(v.sqiActivity || {}, 'acc'));
+    return out;
+  }
+  function liveQualityNote(q) {
+    return q.flags && q.flags.length ? q.flags.join(', ') : q.conf == null ? NO_REASON : 'clean';
+  }
+  function storedQualityNote(q) {
+    return q.conf == null ? q.reason || 'no quality answer in this export' : 'flag list ' + NOT_STORED;
   }
   function effortPresentRow(series) {
     var presentPct = effortPresentPct(series);
@@ -517,17 +612,20 @@
     var pos = v.position || {},
       act = v.activity || {},
       eff = v.effort || {},
-      sqi = v.sqi || {},
+      // the block's own reason left the node as `accelStatsReason` (Tern #26425 R4)
+      noAct = act.accelStatsReason ? absentWhyWords(act.accelStatsReason) : 'no actigraphy answer in this export',
       k = '';
-    k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || supineNote(pos, 'stored posture share') : 'no posture answer in this export');
-    k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold') : 'no actigraphy answer in this export');
-    k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity') : 'no actigraphy answer in this export');
+    k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || supineNote(pos, supineCaption(v.positionStream)) : 'no posture answer in this export');
+    k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold') : noAct);
+    k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity') : noAct);
     k += kpi(
       'Respiratory rate',
       eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
-      eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || 'no rate in this export' : respKeptWithheld(eff, eff.respRateMethod || 'method ' + NOT_STORED)
+      eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || 'no rate in this export' : respKeptNote(eff, eff.respRateMethod || 'method ' + NOT_STORED)
     );
-    k += kpi('Signal quality', sqi.conf == null ? '—' : num(sqi.conf, 2) + '×', sqi.conf == null ? sqi.reason || 'no quality answer in this export' : 'flag list ' + NOT_STORED);
+    qualityLines(v, storedQualityNote).forEach(function (l) {
+      k += kpi('Signal quality', l.val, l.sub);
+    });
     return k;
   }
 
@@ -537,7 +635,6 @@
     var pos = v.position || {},
       act = v.activity || {},
       eff = v.effort || {},
-      sqi = v.sqi || {},
       st = v.streams || {},
       out = { position: null, effort: null, activity: null, quality: null };
     if (pos.hasData) {
@@ -552,7 +649,7 @@
         row(
           'Respiratory rate',
           eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
-          eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || '' : respKeptWithheld(eff, eff.respRateMethod || '')
+          eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || '' : respKeptNote(eff, eff.respRateMethod || '')
         ) +
         mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) +
         effortPresentRow(eff.series);
@@ -565,7 +662,9 @@
         row('Immobile time', pct(act.immobileFrac), reviewActPop(act));
     }
     var q = _mxProvenanceNote(v);
-    q += row('Signal quality', sqi.conf == null ? '—' : num(sqi.conf, 2) + '×', sqi.conf == null ? sqi.reason || '' : 'flag list ' + NOT_STORED);
+    qualityLines(v, storedQualityNote).forEach(function (l) {
+      q += row('Signal quality', l.val, l.sub);
+    });
     q += row('Streams', 'ACC ' + mxRows(st.acc) + ' · GYRO ' + mxRows(st.gyro) + ' · MAGN ' + mxRows(st.mag) + ' · chest ' + mxRows(st.chestAcc), 'rows the parser kept, per stream');
     q += row('Recording span', mxSpan(v.durSec), 'first to last kept sample');
     out.quality = q;
@@ -651,20 +750,21 @@
     }
     var pos = summary.position || {},
       act = summary.activity || {},
-      eff = summary.effort || {},
-      sqi = summary.sqi || {};
+      eff = summary.effort || {};
 
     // The sensor facts stand before every result of the session (owner, 2026-11-14).
     fillSensor(summary);
 
     // ── KPI grid ──
     var k = '';
-    k += kpi('Supine time', pos.hasData ? pct(pos.supineFrac) : '—', supineNote(pos, 'positional-OSA target ↓'));
+    k += kpi('Supine time', pos.hasData ? pct(pos.supineFrac) : '—', supineNote(pos, supineCaption(summary.positionStream)));
     k += kpi('Immobile time', act.hasData ? pct(act.immobileFrac) : '—', actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold'));
     k += kpi('Movement index', act.hasData ? num(act.movementIndex, 2) : '—', actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity'));
     var rrKept = eff.hasData && eff.rateBrpm != null;
-    k += kpi('Respiratory rate', rrKept ? num(eff.rateBrpm, 1) + ' br/min' : '—', rrKept ? respKeptWithheld(eff, eff.nBreaths + ' breaths') : respAbsenceWhy(eff));
-    k += kpi('Signal quality', sqi.conf != null ? num(sqi.conf, 2) + '×' : '—', sqi.flags && sqi.flags.length ? sqi.flags.join(', ') : 'clean');
+    k += kpi('Respiratory rate', rrKept ? num(eff.rateBrpm, 1) + ' br/min' : '—', rrKept ? respKeptNote(eff, '') : respAbsenceWhy(eff));
+    qualityLines(summary, liveQualityNote).forEach(function (l) {
+      k += kpi('Signal quality', l.val, l.sub);
+    });
     if (grid) grid.innerHTML = k;
     var kt = $('mxKPI');
     if (kt) kt.style.display = '';
@@ -686,7 +786,7 @@
     // ── effort (incl. the per-epoch presence series — standalone read + the fusion's input) ──
     if (eff.hasData) {
       var e = effortSpark(eff.series);
-      e += eff.rateBrpm == null ? row('Respiratory rate', '—', respAbsenceWhy(eff)) : row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', respKeptWithheld(eff, eff.nBreaths + ' breaths'));
+      e += eff.rateBrpm == null ? row('Respiratory rate', '—', respAbsenceWhy(eff)) : row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', respKeptNote(eff, ''));
       e += row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
       // Was a SECOND row labelled 'Effort amplitude' — a coverage percentage under an amplitude
       // label and its 'RMS, 0.1–0.6 Hz band' unit context. Distinct quantity, so it gets its own
@@ -705,14 +805,26 @@
     }
 
     // ── quality ──
-    /* The node's refusals LEAD this card, because they qualify every figure above them. A card that
-       opened only on `sqi.conf` would hide a refusal on the very night that earned it, so the note
-       alone is enough to reveal the section. */
-    var prov = _mxProvenanceNote(summary);
-    if (sqi.conf != null || prov) {
+    var qCard = liveQualityCard(summary);
+    if (qCard) fill('mxQualityCard', 'mxQuality', qCard);
+  }
+
+  /* The node's refusals LEAD this card, because they qualify every figure above them. A card that
+     opened only on a quality figure would hide a refusal on the very night that earned it, so the note
+     alone is enough to reveal the section. The figures open when EITHER stream has one (Tern #26553
+     MT-1): a chest file with no unit hid the measured wrist, the stream rows and the span. */
+  function liveQualityCard(summary) {
+    var prov = _mxProvenanceNote(summary),
+      lines = qualityLines(summary, liveQualityNote),
+      graded = lines.some(function (l) {
+        return l.measured;
+      });
+    if (graded || prov) {
       var q = prov;
-      if (sqi.conf != null) {
-        q += row('Signal quality', num(sqi.conf, 2) + '×', sqi.flags && sqi.flags.length ? sqi.flags.join(', ') : 'clean');
+      if (graded) {
+        lines.forEach(function (l) {
+          q += row('Signal quality', l.val, l.sub);
+        });
         /* A5 (Tern batch 62) — these two rows were hand-built `.mx-row` markup, so they carried no
            evidence badge at all, on labels no registry could resolve. `row()` is the badged path,
            and `motiondex-registry.js` now declares both labels. §🎫: an unbadged number is a bug
@@ -724,8 +836,9 @@
         );
         q += row('Recording span', mxSpan(summary.durSec), 'first to last kept sample');
       }
-      fill('mxQualityCard', 'mxQuality', q);
+      return q;
     }
+    return '';
   }
 
   /* The helpers A1, A5, A6 and A7 added are EXPORTED, for the reason `positionPop` is: the node
@@ -744,8 +857,15 @@
     mxRows: mxRows,
     absentEpochWhy: absentEpochWhy,
     respAbsenceWhy: respAbsenceWhy,
+    supineNote: supineNote,
+    actNote: actNote,
     respWhyWithheld: respWhyWithheld,
     respKeptWithheld: respKeptWithheld,
+    respShareWords: respShareWords,
+    respKeptNote: respKeptNote,
+    supineCaption: supineCaption,
+    qualityLines: qualityLines,
+    liveQualityCard: liveQualityCard,
     renderReview: renderReview,
     reviewBannerText: reviewBannerText,
     reviewKpiHtml: reviewKpiHtml,

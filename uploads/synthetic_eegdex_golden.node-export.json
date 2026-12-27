@@ -465,6 +465,12 @@
     "scoredEpochs": 0,
     "stageCounts": null,
     "stageCountsReason": "no-scored-epoch",
+    "stageSign": {
+      "changed": null,
+      "compared": null,
+      "oneSignOnly": null,
+      "reason": "no-stage-answer"
+    },
     "tstHours": null,
     "sleepEfficiencyPct": null,
     "lightPct": null,

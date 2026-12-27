@@ -1,0 +1,180 @@
+{
+ "schema": "tepna.published-number-record/1",
+ "producer": "tools/analysis-rerun.mjs driving hrv-confound-analysis.html",
+ "producerCommit": "4ad85685be",
+ "invocation": "node tools/analysis-rerun.mjs --only hrv-confound-analysis.html --paper-scale --figures --fig-dir <scratch>/fig --timeout-min 240 --out <scratch>/result.json",
+ "generated": "2026-12-27",
+ "runtimeSeconds": 2403,
+ "inputs": {
+  "path": null,
+  "committed": false,
+  "note": "the cohort is SYNTHETIC and no capture file enters this run: the page builds it in-browser from cohort-gen.js and synth-gen.js, so the generator versions below are the inputs. The page was built from the source of the producer commit before the run (node tools/build-analysis.mjs --tool hrv-confound-analysis.html)",
+  "cohortGenVersion": "cohort-gen/2.0",
+  "synthGenVersion": "synth-gen/2.1"
+ },
+ "deterministic": "the page seeds its own cohort. This record is one run of the model with the CPAP term, and no second run of it was made",
+ "publishedIn": "papers/hrv-age-confound.html §revision note 2026-12-27, Abstract, §3 Results and Table 1",
+ "supersedes": "analysis/published-numbers/hrv-age-confound-2026-11-29.json",
+ "population": {
+  "nPatientsRequested": 20000,
+  "nPersonsScored": 18065,
+  "nights": 112200,
+  "cpapNights": 51676,
+  "residualDf": 112195,
+  "healthyReferenceNights": 10320,
+  "referenceTreatedExcludedNights": 38378,
+  "perLegNote": "20000 persons are generated; the generator gives some of them no RR source, so 18065 persons have a scored night. The full-cohort model keeps every scored night. The age reference keeps nights with AHI < 5 from persons with no CPAP night. The two screens read every scored night, with and without CPAP"
+ },
+ "claims": {
+  "note": "values EXACTLY as the paper states them, so CLAIM … FROM … #claims/<key> compares equal; full precision sits under result",
+  "nPatients": 20000,
+  "nPersonsScored": 18065,
+  "nights": 112200,
+  "cpapNights": 51676,
+  "residualDf": 112195,
+  "perDecadeAge": -3.815,
+  "perDecadeAgeCiLo": -3.865,
+  "perDecadeAgeCiHi": -3.766,
+  "per10Ahi": -1.362,
+  "per10AhiCiLo": -1.43,
+  "per10AhiCiHi": -1.295,
+  "cpapMs": 5.61,
+  "cpapCiLo": 5.42,
+  "cpapCiHi": 5.8,
+  "centredIntercept": 38.78,
+  "centreAge": 52.5,
+  "centreAhi": 12.5,
+  "tAge": -151,
+  "tAhi": -39.6,
+  "tCpap": 56.8,
+  "interactionMsPerYearPerAhi": 0.00049,
+  "interactionP": 0.0011,
+  "r2": 0.654,
+  "corrAgeAhi": -0.009,
+  "referenceNights": 10320,
+  "referenceTreatedExcluded": 38378,
+  "ahiPointsPerDecade": 28,
+  "aucRaw": 0.694,
+  "aucAdj": 0.777,
+  "misattrPct": 27.1,
+  "perDecadeAgeTable": -3.8,
+  "per10AhiTable": -1.4,
+  "cpapMsTable": 5.6,
+  "misattrPctTable": 27
+ },
+ "result": {
+  "n": 112200,
+  "nAged": 112200,
+  "ageAbsentN": 0,
+  "jobErrors": 0,
+  "jobErrorFirst": null,
+  "model": {
+   "terms": [
+    "intercept",
+    "age",
+    "ahi",
+    "age_x_ahi",
+    "cpap"
+   ],
+   "beta": [
+    38.77796903818958,
+    -0.3815223732528315,
+    -0.1362032276862848,
+    0.0004937234891027384,
+    5.6101829353085435
+   ],
+   "se": [
+    0.06568371871862401,
+    0.0025263440410438582,
+    0.0034422541964209846,
+    0.00015118881637535804,
+    0.09885606347009314
+   ],
+   "t": [
+    590.3741413348822,
+    -151.01758392938063,
+    -39.56803301391844,
+    3.265608534674721,
+    56.75102505984156
+   ],
+   "p": [
+    0,
+    0,
+    2.022535981188834e-267,
+    0.001119632121695027,
+    0
+   ],
+   "ci": [
+    [
+     38.649208553854294,
+     38.90672952252487
+    ],
+    [
+     -0.38647468501871224,
+     -0.37657006148695077
+    ],
+    [
+     -0.14295312372019478,
+     -0.1294533316523748
+    ],
+    [
+     0.00019713358077296634,
+     0.0007903133974325105
+    ],
+    [
+     5.416406309821686,
+     5.803959560795401
+    ]
+   ],
+   "inferenceReason": null,
+   "r2": 0.654338284069371,
+   "adjR2": 0.6543259604643643,
+   "df": 112195,
+   "seBasis": "cluster",
+   "nPatients": 18065,
+   "dfTerm": [
+    6847.009630854331,
+    7800.404836139285,
+    2551.63103368343,
+    1353.2320775926962,
+    10516.810267343888
+   ],
+   "centered": {
+    "age": 52.49612290552788,
+    "ahi": 12.518000891265567
+   }
+  },
+  "corr_age_ahi": -0.008577492747359016,
+  "perDecadeAge": -3.815223732528315,
+  "per10AHI": -1.362032276862848,
+  "cpapMs": 5.6101829353085435,
+  "cpapNights": 51676,
+  "cpapOmittedReason": null,
+  "interaction_ms_per_decade_per10AHI": 0.04937234891027384,
+  "interaction_p": 0.001119632121695027,
+  "ref": {
+   "slope": -0.38886494239292885,
+   "intercept": 60.763365380492374,
+   "r2": 0.5790398244740261,
+   "n": 10320
+  },
+  "refTreatedExcludedN": 38378,
+  "aucRaw": 0.6937154738092003,
+  "aucAdj": 0.7769278422234545,
+  "misattrFrac": 0.27133689839572195,
+  "flaggedN": 28050,
+  "falseOldN": 7611
+ },
+ "refusals": {
+  "note": "numbers that the paper states and that no CLAIM marker binds",
+  "slopePValues": {
+   "paper": "p < 0.001",
+   "run": [
+    0,
+    2.022535981188834e-267,
+    0
+   ],
+   "reason": "the CLAIM grammar reads a plain decimal, not an inequality"
+  }
+ }
+}

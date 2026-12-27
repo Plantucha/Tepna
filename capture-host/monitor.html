@@ -1380,12 +1380,12 @@ function writeFailChip(dev){
   // says the disk is unhappy; `rows_lost` says how much of the night is already gone. Either alone
   // lights the chip; the lost count, when present, is named so the loss is never a silent number.
   const lost = dev ? dev.rows_lost : null;
-  // A SLOW fsync is the third face of the same disk: nothing failed, but every live stream's host
-  // stamps waited behind it on the event loop. 250 ms is the daemon's own log threshold.
+  // A SLOW fsync is the third face of the same disk: nothing failed. It runs in a worker beside the event
+  // loop, so no host stamp waited for it. 250 ms is the daemon's own log threshold.
   const fs = dev ? dev.fsync_max_ms : null;
   if(!n && !lost && !(fs >= 250)) return '';
-  if(!n && !lost) return `<span class="clk idle" title="Slowest fsync for this stream so far: ${Math.round(fs)} ms, paid on the daemon's event loop — every live stream's host stamps waited that long behind it. Not a loss; a card getting slow is how ENOSPC and EIO announce themselves early.">⏳ fsync ${Math.round(fs)} ms</span>`;
-  const what = lost ? `${lost} row(s) LOST — refused by the write and not in the file` : `${n} flush(es) to disk have FAILED`;
+  if(!n && !lost) return `<span class="clk idle" title="Slowest fsync for this stream so far: ${Math.round(fs)} ms. It ran in a worker, so no host stamp waited for it. Not a loss; a card getting slow is how ENOSPC and EIO announce themselves early.">⏳ fsync ${Math.round(fs)} ms</span>`;
+  const what = lost ? `${lost} row(s) LOST — refused by the write and not in the file` : `${n} write(s) or disk sync(s) have FAILED`;
   return `<span class="clk bad" title="${what} for this device. Samples are arriving and may not be reaching the file — check the daemon log for the symbolic errno: ENOSPC means free space, EIO means the drive is failing and the data should be copied off now, EROFS means the filesystem went read-only.${fs ? ' Slowest fsync so far ' + Math.round(fs) + ' ms.' : ''}">⚠ ${lost ? lost + ' rows lost' : 'write failing'}</span>`;
 }
 
@@ -3848,7 +3848,7 @@ function renderRemembered(devs, settingsList){
     <div class="dev">
       <div class="meta">
         <div class="name">${esc(d.name)} ${d.connected?'<span class="dbadge on">live</span>':'<span class="dbadge warn">idle</span>'} ${chargeChip(d)} ${wornChip(d)} ${rateChip(d)} ${battChip(d.battery, d.battery_mv)} ${d.connected?(dh=>rssiChip(d.rssi,dh.health,dh.title))(deviceHealth(d)):''} ${clkChip(d)} ${oxyLifeChip(d)} ${oxyRecChip(d)} ${oxyStormChip(d)} ${presenceChip(d)} ${witnessChip(d)} ${radioChip(d)}</div>
-        <div class="sub">${esc(d.address||'')}${(d.rssi!=null&&isFinite(d.rssi))?(' · '+d.rssi+' dBm'):''} · ${(d.streams||[]).join(', ')}${lastSampleText(d)}${d.clock_synced?(' · clock '+esc(String(d.clock_synced).slice(11,19))):''}${(d.link_epoch>1)?(' · '+d.link_epoch+' reconnects'):''}${(d.last_error && !d.charging)?(' · '+esc(d.last_error)):''}</div>
+        <div class="sub">${esc(d.address||'')}${(d.rssi!=null&&isFinite(d.rssi))?(' · '+d.rssi+' dBm'):''} · ${esc((d.streams||[]).join(', '))}${lastSampleText(d)}${d.clock_synced?(' · clock '+esc(String(d.clock_synced).slice(11,19))):''}${(d.link_epoch>1)?(' · '+d.link_epoch+' reconnects'):''}${(d.last_error && !d.charging)?(' · '+esc(d.last_error)):''}</div>
       </div>
       <button class="btn" onclick='syncTime(${esc(JSON.stringify(d.address))}, this)' title="Set this device's INTERNAL clock from the host (it stamps every sample with device time). Pauses that device's capture for a few seconds.">🕐 Sync time</button>
       ${(d.vendor==='Wellue'||d.vendor==='Viatom')?`<button class="btn" onclick='pullStored(this)' title="Download the ring&#39;s onboard-recorded night off flash (pauses live SpO₂ for ~1 min)">Pull stored session</button>`:''}
@@ -4546,7 +4546,7 @@ async function pullRec(address, btn){
   const t0 = btn.textContent; btn.disabled = true; btn.textContent = 'reading…';
   panel.innerHTML = '<span class="hint">reading device flash (pause live capture first — one BLE link)…</span>';
   try{
-    const r = await api('/api/polar/recordings?address='+encodeURIComponent(address));
+    const r = await api('/api/polar/recordings?address='+encodeURIComponent(address),{method:'POST'});
     if(!r.ok){ panel.innerHTML = r.busy
       ? '<span class="hint">⏳ '+esc(r.busy)+' is downloading — one device at a time, try again when it finishes.</span>'
       : '<span class="hint">error: '+esc(r.error||'failed')+'</span>'; return; }

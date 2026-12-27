@@ -158,7 +158,15 @@
     "breathRateUnpairedSessions": 0,
     "breathRateReason": null,
     "breathRateReasonSet": null,
-    "ieRatio": 0.99
+    "ieRatio": 0.99,
+    "flowSignSessions": {
+      "expected": 0,
+      "opposite": 0,
+      "unknown": 1
+    },
+    "flowSignUnknownReasons": [
+      "flow-sign-no-pause"
+    ]
   },
   "timeseries": {
     "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",
@@ -2002,21 +2010,6 @@
   },
   "ganglior_events": [
     {
-      "t": "23:14:33",
-      "tMs": 1781392473000,
-      "impulse": "large_leak",
-      "node": "CPAPDex",
-      "conf": 0.36,
-      "sqi": 0.94,
-      "meta": {
-        "pctNight": 6.38,
-        "p95Lpm": 25.27,
-        "maxLpm": 27.5,
-        "thresholdLpm": 24,
-        "source": "leak-channel"
-      }
-    },
-    {
       "t": "23:21:33",
       "tMs": 1781392893000,
       "impulse": "apnea",
@@ -2122,6 +2115,24 @@
         "class": "obstructive",
         "durSec": 21,
         "source": "device-scored"
+      }
+    },
+    {
+      "t": "00:19:05",
+      "tMs": 1781396345000,
+      "impulse": "large_leak",
+      "node": "CPAPDex",
+      "conf": 0.36,
+      "sqi": 0.94,
+      "meta": {
+        "pctSession": 6.38,
+        "nRuns": 1,
+        "runSec": 570,
+        "longestSec": 570,
+        "p95Lpm": 25.27,
+        "maxLpm": 27.5,
+        "thresholdLpm": 24,
+        "source": "leak-channel"
       }
     },
     {

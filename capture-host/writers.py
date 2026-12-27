@@ -413,18 +413,24 @@ _FSYNC_LOCK = _threading.Lock()
 
 def _do_fsync(dup: int, health) -> None:
     """One barrier, on the worker. Owns `dup` and ALWAYS closes it — a leaked descriptor per flush
-    would exhaust the daemon's fd budget over a night far faster than any capture bug."""
+    would exhaust the daemon's fd budget over a night far faster than any capture bug.
+
+    A barrier that raised did not run. It is counted as a failure and never as a completed barrier."""
     t0 = _time.monotonic()
+    failure = None
     try:
         os.fsync(dup)
-    except OSError:
-        pass  # the description went away under us; the rows are still in the kernel
+    except OSError as e:
+        failure = e
     finally:
         try:
             os.close(dup)
         except OSError:
-            pass  # already closed (a drain raced us): the barrier still ran, nothing owed
-        health.note_fsync((_time.monotonic() - t0) * 1000.0)
+            pass  # already closed (a drain raced us): the barrier has its answer, nothing owed
+        if failure is None:
+            health.note_fsync((_time.monotonic() - t0) * 1000.0)
+        else:
+            health.fsync_failed(failure)
 
 
 def _fsync_worker() -> None:
@@ -480,7 +486,8 @@ class _FlushHealth:
 
     def __init__(self, path: str) -> None:
         self.path = path
-        self.failures = 0
+        self.flushes_failed = 0
+        self.syncs_failed = 0
         self.rows_lost = 0
         # ⚠️ None, NOT 0.0 — an untimed barrier must not report the fastest possible one. 0.0 ms means
         # "a barrier was timed, and it cost nothing"; None means no barrier has completed on this file
@@ -490,11 +497,17 @@ class _FlushHealth:
         self.fsync_max_ms: float | None = None
         self.fsync_last_ms: float | None = None
         self._failing = False
+        self._sync_failing = False
         self._slow_said = False
         self._fsync_pending = False
 
+    @property
+    def failures(self) -> int:
+        """Failed flushes and failed barriers. Both leave rows that may not be on the disk."""
+        return self.flushes_failed + self.syncs_failed
+
     def failed(self, exc: BaseException) -> None:
-        self.failures += 1
+        self.flushes_failed += 1
         self._enter(exc, "WRITE FAILED")
 
     def _enter(self, exc: BaseException, what: str) -> None:
@@ -557,14 +570,36 @@ class _FlushHealth:
             return  # coalesce: one outstanding barrier per file is enough
         try:
             dup = os.dup(fh.fileno())
-        except (OSError, ValueError):
+        except ValueError:
             return  # handle already gone: nothing to sync, and not an error
+        except OSError as e:
+            self.fsync_failed(e)  # the file is open, but no descriptor was free: this barrier did not run
+            return
         self._fsync_pending = True
         _submit_fsync(dup, self)
+
+    def fsync_failed(self, exc: BaseException) -> None:
+        """Record one barrier that did not complete. It has no time, because nothing was confirmed.
+
+        The state is apart from `_failing`: the next flush copies rows to the kernel and succeeds, and
+        that says nothing about the disk. Only a completed barrier ends it."""
+        self._fsync_pending = False
+        self.syncs_failed += 1
+        if not self._sync_failing:
+            self._sync_failing = True
+            _log.warning("%s: SYNC FAILED (%s) — written rows may NOT be on disk", self.path, _write_error_name(exc))
 
     def note_fsync(self, ms: float) -> None:
         """Record one completed barrier. Called FROM THE WORKER THREAD — assignments only, no I/O."""
         self._fsync_pending = False
+        if self._sync_failing:
+            self._sync_failing = False
+            # The kernel reports a failed write-back once, and the next barrier can pass without those rows.
+            _log.info(
+                "%s: the disk confirms rows again, after %d failed sync(s) — the rows before stay unconfirmed",
+                self.path,
+                self.syncs_failed,
+            )
         self.fsync_last_ms = ms
         self.fsync_max_ms = ms if self.fsync_max_ms is None else max(self.fsync_max_ms, ms)
         if ms >= self.SLOW_FSYNC_MS and not self._slow_said:
@@ -591,7 +626,10 @@ class _FlushHealth:
             return  # the ordinary case: nothing to report about a live file
         self._failing = False
         _log.info(
-            "%s: writing again, after %d failed flush(es) and %d lost row(s)", self.path, self.failures, self.rows_lost
+            "%s: writing again, after %d failed flush(es) and %d lost row(s)",
+            self.path,
+            self.flushes_failed,
+            self.rows_lost,
         )
 
 
@@ -1019,6 +1057,28 @@ def device_ids(dev: dict) -> tuple[str, ...]:
 # config.yaml, reported "remembered ✓", and then silently never captured, for the rest of the box's
 # life. One list, imported by both, is what stops that reappearing.
 IDENTITY_FIELDS = ("name", "vendor", "model", "device_id")
+
+
+_ADDRESS_RE = _re.compile(r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}")
+
+
+def canonical_address(a):
+    """A device address in the one form this box compares, which is upper case like the answers of BlueZ.
+    Each other value comes back as it is: the caller refuses it, and this function hides no bad one."""
+    return a.upper() if isinstance(a, str) and _ADDRESS_RE.fullmatch(a) else a
+
+
+def canonical_devices(cfg: dict) -> list[str]:
+    """Put the address of each configured device in that one form, in place. A device has one runner, found
+    by its address, so two spellings of one address gave two runners on one link.
+
+    Returns the addresses that more than one entry names. Only the last of those entries records."""
+    seen: _collections.Counter[str] = _collections.Counter()
+    for dev in cfg.get("devices") or []:
+        if isinstance(dev, dict) and isinstance(dev.get("address"), str) and dev["address"]:
+            dev["address"] = canonical_address(dev["address"])
+            seen[dev["address"]] += 1
+    return [a for a, n in seen.items() if n > 1]
 
 
 def missing_identity(dev: dict) -> list[str]:
@@ -2774,7 +2834,7 @@ class StreamWriter:
 
     @property
     def flush_failures(self) -> int:
-        """How many flushes have failed on this file. Surfaced beside `rows` in STATUS: `rows`
+        """How many flushes and disk syncs have failed on this file. Surfaced beside `rows` in STATUS: `rows`
         counts what we were HANDED, this counts what may never have reached the disk."""
         return self._health.failures
 
@@ -2970,7 +3030,7 @@ class OxyFrameLogWriter:
 
     @property
     def flush_failures(self) -> int:
-        """How many flushes have failed on this file. Surfaced beside `rows` in STATUS: `rows`
+        """How many flushes and disk syncs have failed on this file. Surfaced beside `rows` in STATUS: `rows`
         counts what we were HANDED, this counts what may never have reached the disk."""
         return self._health.failures
 
@@ -3115,7 +3175,7 @@ class HostClockLogWriter:
 
     @property
     def flush_failures(self) -> int:
-        """How many flushes have failed on this file. Surfaced beside `rows` in STATUS: `rows`
+        """How many flushes and disk syncs have failed on this file. Surfaced beside `rows` in STATUS: `rows`
         counts what we were HANDED, this counts what may never have reached the disk."""
         return self._health.failures
 
@@ -3558,6 +3618,10 @@ def append_pmd_negotiation(
 # daemon death in that window loses the row. At this rate a flush per row costs nothing.
 RTCLOG_FLUSH_INTERVAL_S = 0.0
 
+# The event word of a suspected RTC reset in that log. One name for the daemon that writes it and for the
+# two readers. The night judge waited for the word `reset`, which no code wrote (read 27, 2026-12-24).
+RTC_RESET_EVENT = "reset-suspect"
+
 
 class RingClockLogWriter:
     """Per-session RING CLOCK sidecar — the O2Ring's RTC watched against the host, on disk.
@@ -3651,7 +3715,7 @@ class RingClockLogWriter:
 
     @property
     def flush_failures(self) -> int:
-        """How many flushes have failed on this file. Surfaced beside `rows` in STATUS: `rows`
+        """How many flushes and disk syncs have failed on this file. Surfaced beside `rows` in STATUS: `rows`
         counts what we were HANDED, this counts what may never have reached the disk."""
         return self._health.failures
 
@@ -3932,7 +3996,7 @@ class LinkLogWriter:
 
     @property
     def flush_failures(self) -> int:
-        """How many flushes have failed on this file. Surfaced beside `rows` in STATUS: `rows`
+        """How many flushes and disk syncs have failed on this file. Surfaced beside `rows` in STATUS: `rows`
         counts what we were HANDED, this counts what may never have reached the disk."""
         return self._health.failures
 
@@ -4028,7 +4092,7 @@ class OxyLifeLogWriter:
 
     @property
     def flush_failures(self) -> int:
-        """How many flushes have failed on this file. Surfaced beside `rows` in STATUS: `rows`
+        """How many flushes and disk syncs have failed on this file. Surfaced beside `rows` in STATUS: `rows`
         counts what we were HANDED, this counts what may never have reached the disk."""
         return self._health.failures
 
@@ -4184,7 +4248,7 @@ class PmdArrivalLogWriter:
 
     @property
     def flush_failures(self) -> int:
-        """How many flushes have failed on this file. Surfaced beside `rows` in STATUS: `rows`
+        """How many flushes and disk syncs have failed on this file. Surfaced beside `rows` in STATUS: `rows`
         counts what we were HANDED, this counts what may never have reached the disk."""
         return self._health.failures
 
@@ -4351,7 +4415,7 @@ class Spo2CsvWriter:
 
     @property
     def flush_failures(self) -> int:
-        """How many flushes have failed on this file. Surfaced beside `rows` in STATUS: `rows`
+        """How many flushes and disk syncs have failed on this file. Surfaced beside `rows` in STATUS: `rows`
         counts what we were HANDED, this counts what may never have reached the disk."""
         return self._health.failures
 

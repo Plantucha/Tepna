@@ -84,7 +84,7 @@ import { coverageIdentity, dedupeByIdentity, gitCommitOf, notCovered, population
    tools applying it cannot drift apart; this spelling stays because callers already import it here. */
 export { dedupeByIdentity };
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
-import { dissentStampOf, dissentTallyLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampOf, dissentTallyLine } from './consensus-dissent-core.mjs';
 import { median, quantile, sd } from './ppi-match.mjs';
 import { exitFor } from './verdict-exit.mjs';
 
@@ -818,9 +818,10 @@ for (const f of files) {
      tie as agreement (row 2026-11-05-two-consensus-legs-record-a-count-with-no-shape). The signs are
      read BEFORE the pass: after it the dissenter carries the majority sign and every file reads
      unanimous. */
-  const polaritySigns = signsOf(perChannel);
-  const polarityActed = P.applyConsensusPolarity(perChannel, (i, sgn) => P.detectChannel(rec.ch[keepIdx[i]], rec.fs, sgn));
-  const polarity = dissentStampOf(polaritySigns, polarityActed);
+  const vote = P.polarityVote(perChannel, rec.fs);
+  const polaritySigns = vote.signs;
+  const polarityActed = P.applyConsensusPolarity(perChannel, (i, sgn) => P.detectChannel(rec.ch[keepIdx[i]], rec.fs, sgn), rec.fs);
+  const polarity = dissentStampOf(polaritySigns, polarityActed, vote.maj);
   const bps = perChannel.map((pc) => pc.bp);
   const plan = blockPlan(rec.n, rec.fs);
   planned += plan.length;

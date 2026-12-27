@@ -40,13 +40,61 @@
  * the tracked `docs/` deploy tree and the stamped root twins, and CI re-checks that tree with
  * `--check`. A run launched from another worktree would rebuild the shared root's `docs/` and leave
  * this checkout stale, so the writing form resolves the write tree through `writeRootOrDie`.
- * `--check` and `--list-owned` write nothing, so they keep their own reach, and so does every read of
+ * `--check`, `--list-owned` and `--selftest` write nothing, so they keep their own reach, and so does every read of
  * a root twin.
  */
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync, unlinkSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync, mkdirSync, unlinkSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { writeRootOrDie } from './write-root.mjs';
+
+/** The arguments of this tool. A token outside it stops the run before any read (board #29353). */
+const ARGV = { boolean: ['--check', '--list-owned', '--force-delink', '--selftest'] };
+const IS_CLI = isCliEntry(import.meta.url);
+if (IS_CLI) refuseUnknownArgvOrExit(process.argv.slice(2), ARGV, { tool: 'build-docs' });
+
+/* A SCRIPT IS NOT PAGE TEXT. An app page allows each inline script by its hash, so one changed byte in
+   a script makes the browser refuse it, and the app does not start. A link that a script prints is
+   therefore left as it is: `pageText` applies a function to the text outside the scripts only. */
+const SCRIPT_RE = /(<script\b[\s\S]*?<\/script>)/i;
+function pageText(html, fn) {
+  return html
+    .split(SCRIPT_RE)
+    .map((part, i) => (i % 2 ? part : fn(part)))
+    .join('');
+}
+/** How many inline scripts the page's own policy refuses. A page with no hash in its policy gives 0. */
+function refusedScripts(html) {
+  const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/i);
+  if (!policy || !policy[1].includes("'sha256-")) return 0;
+  let refused = 0;
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    // `data-inline-src=` names an inlined module, which the policy does judge. Only a real `src` is a file.
+    if (/(^|\s)src=/.test(m[1]) || /\btype="application\/(ld\+)?json"/.test(m[1])) continue;
+    if (!policy[1].includes(`'sha256-${createHash('sha256').update(m[2]).digest('base64')}'`)) refused++;
+  }
+  return refused;
+}
+/** Replaces each link that `drop` names with a plain span of the class `cls`, outside the scripts. */
+function delinkText(html, drop, cls) {
+  return pageText(html, (t) => t.replace(/<a\b[^>]*?\bhref="([^"]+)"[^>]*?>([\s\S]*?)<\/a>/gi, (m, href, inner) => (drop(href) ? `<span class="${cls}">${inner}</span>` : m)));
+}
+
+/** A link as a file name: `ECGDex%20Reference.html` names the file `ECGDex Reference.html`. A broken escape stays as written. */
+function decodedHref(href) {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+}
+/** The demo files that the CPAPDex source names. An empty list means that the source names none. */
+function demoFilesOf(src) {
+  const m = src.match(/var DEMO_FILES = \[([^\]]+)\]/);
+  return m ? [...m[1].matchAll(/'([\w.-]+\.edf)'/g)].map((x) => x[1]) : [];
+}
 
 /* Every read keeps its own reach, so this starts at the tool's own checkout. A WRITING run reassigns
    it to the agreed write tree below, or `writeRootOrDie` refuses two checkouts that disagree. */
@@ -108,10 +156,12 @@ const LIST_OWNED = process.argv.includes('--list-owned');
    reported as ✓, i.e. the tool doing the exact thing it exists to prevent. The doctrine says the
    generated set is ASKED FOR, NEVER GUESSED; `docs/` was the one place it guessed. Now it can ask. */
 const OWNED = new Set();
-const CHECK = process.argv.includes('--check') || LIST_OWNED;
+const SELFTEST = IS_CLI && process.argv.includes('--selftest');
+const CHECK = process.argv.includes('--check') || LIST_OWNED || SELFTEST;
 const FORCE_DELINK = process.argv.includes('--force-delink');
+
 /* The write tree (header, THE WRITE READING). A writing run must agree with the caller's checkout.
-   A `--check` or `--list-owned` run writes nothing, so it keeps its own reach. */
+   A `--check`, `--list-owned` or `--selftest` run writes nothing, so it keeps its own reach. */
 if (!CHECK) ROOT = writeRootOrDie(import.meta.url);
 const DEPLOY = join(ROOT, DEPLOY_REL);
 
@@ -145,11 +195,11 @@ function isNonPublic(dir, href) {
   if (!c) return false; // pure anchor
   if (/^(https?:)?\/\//i.test(c) || /^mailto:/i.test(c)) return false; // external
   if (/\.md$/i.test(c)) return true; // raw markdown is never a public link
-  if (/\.html$/i.test(c)) return !htmlSet.has(resolveRel(dir, c));
+  if (/\.html$/i.test(c)) return !htmlSet.has(resolveRel(dir, decodedHref(c)));
   return false; // css/js/img asset — keep
 }
 function mechanicalDelink(html, dir) {
-  return html.replace(/<a\b[^>]*?\bhref="([^"]+)"[^>]*?>([\s\S]*?)<\/a>/gi, (m, href, inner) => (isNonPublic(dir, href) ? `<span class="${DELINK_CLASS}">${inner}</span>` : m));
+  return delinkText(html, (href) => isNonPublic(dir, href), DELINK_CLASS);
 }
 function hasNonPublic(html, dir) {
   return [...html.matchAll(/<a\b[^>]*?\bhref="([^"]+)"[^>]*?>/gi)].some((m) => isNonPublic(dir, m[1]));
@@ -498,6 +548,8 @@ function syncPage(rel) {
     return;
   }
   desired = withAppLd(rel, withFooter(hasNonPublic(root, dir) ? mechanicalDelink(root, dir) : root));
+  const refused = refusedScripts(desired);
+  if (refused) throw new Error(`build-docs: the policy of ${DEPLOY_REL}/${rel} refuses ${refused} of its own inline scripts, so that page would not start`);
   if (handTypedVersions(desired).length) log.handVer.push(rel);
   for (const d of countDrift(desired)) log.countDrift.push(`${rel}: ${d}`);
   const cur = existsSync(docsAbs) ? readFileSync(docsAbs, 'utf8') : null;
@@ -537,6 +589,19 @@ function syncAsset(rel) {
   }
 }
 for (const rel of assetFiles) syncAsset(rel);
+/* The CPAPDex demo fetches its made-up EDF files from `uploads/`, and the site serves `docs/` only, so
+   the demo on the site found no file. The list is READ from the app, so the two cannot differ, and a
+   list that cannot be read stops the build. */
+const DEMO_ASSETS = (() => {
+  const names = demoFilesOf(readFileSync(join(ROOT, 'cpapdex-app.js'), 'utf8'));
+  if (!names.length) throw new Error('build-docs: cpapdex-app.js names no DEMO_FILES — the demo of the site would have no data');
+  return names.map((n) => 'uploads/' + n);
+})();
+for (const rel of DEMO_ASSETS) {
+  if (!existsSync(join(ROOT, rel))) throw new Error(`build-docs: ${rel} is missing, and the CPAPDex demo needs it`);
+  if (!CHECK) mkdirSync(join(DEPLOY, 'uploads'), { recursive: true });
+  if (!assetFiles.includes(rel)) syncAsset(rel);
+}
 
 // ── VERSION STAMP RULES — declared HERE, above Phase 2, because Phase 2 CONSUMES them ───────
 //   The rules are APPLIED by Phase 3 below (writing README + both index.html twins); they are declared
@@ -747,6 +812,38 @@ for (const [rel] of stampRules) {
 }
 
 // ── report ──────────────────────────────────────────────────────────────────
+/* The self-test judges made-up text. It runs as `--check` does up to here, so it writes nothing, and a
+   tool that cannot load its inputs or read the pages has no green self-test. The drift rules have their
+   own legs in the probe `buildDocsDriftProbe` (tests/run-tests.mjs), which plants one fault at a time. */
+if (SELFTEST) {
+  const code = `x('<a href="gone.html">G</a>')`;
+  const hash = createHash('sha256').update(code).digest('base64');
+  const page = (js) => `<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-${hash}'"><a href="gone.html">G</a><script>${js}</script><a href="kept.html">K</a>`;
+  const out = delinkText(page(code), (h) => h === 'gone.html', 'off');
+  const legs = [
+    ['a dropped link in the page text becomes a span', out.includes('"><span class="off">G</span><script>')],
+    ['a kept link stays a link', out.endsWith('<a href="kept.html">K</a>')],
+    ['a link inside a script stays as it is', out.includes(`<script>${code}</script>`)],
+    ['the policy accepts the script after the change of the page', refusedScripts(out) === 0],
+    ['a changed script is counted as refused', refusedScripts(page(code + ';')) === 1],
+    ['a changed inlined module is counted as refused', refusedScripts(page(code) + '<script data-inline-src="x.js">1</script>') === 1],
+    ['a script from a file is not counted', refusedScripts(page(code) + '<script src="x.js"></script>') === 0],
+    ['a data block is not a script that runs', refusedScripts(page(code) + '<script type="application/ld+json">{}</script>') === 0],
+    ['a page with no hash in its policy gives 0', refusedScripts('<script>1</script>') === 0],
+    ['an escaped space in a link is a space in the file name', decodedHref('A%20B.html') === 'A B.html'],
+    ['a broken escape stays as written', decodedHref('A%2.html') === 'A%2.html'],
+    ['two demo files are read from the source', demoFilesOf("var DEMO_FILES = ['a_PLD.edf', 'a_EVE.edf'];").join() === 'a_PLD.edf,a_EVE.edf'],
+    ['a source with no list gives no file', demoFilesOf('var OTHER = 1;').length === 0],
+    ['a list with no EDF name gives no file', demoFilesOf("var DEMO_FILES = ['a.csv'];").length === 0],
+    ['a path outside the folder is not a file name', demoFilesOf("var DEMO_FILES = ['../a.edf'];").length === 0],
+    ['an unknown flag is refused', !checkArgv(['--chek'], ARGV).ok],
+    ['CONTROL: the call of package.json is accepted', checkArgv(['--check'], ARGV).ok]
+  ];
+  const bad = legs.filter((l) => !l[1]);
+  for (const [name] of bad) console.error(`✗ ${name}`);
+  console.log(bad.length ? `build-docs: ${bad.length} of ${legs.length} selftests failed` : `all ${legs.length} selftests passed`);
+  process.exit(bad.length ? 1 : 0);
+}
 if (LIST_OWNED) {
   for (const rel of Array.from(OWNED).sort()) console.log(rel.startsWith('docs/') ? rel : DEPLOY_REL + '/' + rel);
   process.exit(0);

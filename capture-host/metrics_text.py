@@ -22,7 +22,7 @@ FAMILIES = {
     "tepna_device_connected": ("gauge", "1 when the device has a live link."),
     "tepna_device_battery_percent": ("gauge", "Battery level the device last reported, percent."),
     "tepna_device_rows_lost": ("gauge", "Rows the writer lost on the current link."),
-    "tepna_device_fsync_max_ms": ("gauge", "Slowest fsync paid on the event loop for this device, ms."),
+    "tepna_device_fsync_max_ms": ("gauge", "Slowest fsync for this device, in a worker beside the event loop, ms."),
     "tepna_device_retry_attempt": ("gauge", "Reconnect attempt number while the runner waits."),
     "tepna_device_retry_wait_seconds": ("gauge", "Length of the current reconnect wait, seconds."),
     "tepna_stream_active": ("gauge", "1 when the stream is carrying samples."),

@@ -131,13 +131,46 @@
   //   true multicore. Results are order-invariant here (pooled / within / between correlations
   //   over the full set), so parallel collection equals the serial run.
   var pool = [];
+  /* A worker that fails. The page showed "worker boot failed" and no cause. A worker whose script
+     throws (or does not load) posts no `ready`, so its boot waited for the full limit and its error
+     went nowhere. Each worker now has an `onerror`: the error ends the boot of that worker at once
+     and stays on its record as the reason. `bootCause` gives the reason of a pool with no ready
+     worker: the first error that a worker gave, else the fact that no worker answered in time.
+     AFTER the boot the same handler ends the open job of that worker at once, with the error as the
+     reason of the job (before, the job waited for its 120 s limit and ended as `timeout`). It leaves
+     `ready` alone there: an uncaught error does not end a worker, and a pool that boots one time
+     only would lose the worker until a reload. */
+  var BOOT_LIMIT_MS = 15000;
+  function workerErr(e) {
+    var where = e && e.filename ? ' (' + e.filename + (e.lineno ? ':' + e.lineno : '') + ')' : '';
+    return 'worker error: ' + ((e && e.message) || 'no message') + where;
+  }
+  function workerFailed(rec, e) {
+    if (rec._res) {
+      rec.ready = false;
+      rec.err = workerErr(e);
+      rec._res();
+      rec._res = null;
+      return;
+    }
+    var p = rec.job != null ? pend.get(rec.job) : null;
+    if (p) {
+      pend.delete(rec.job);
+      rec.job = null;
+      p({ error: workerErr(e) });
+    }
+  }
+  function bootCause(recs) {
+    for (var i = 0; i < recs.length; i++) if (recs[i].err) return String(recs[i].err);
+    return recs.length ? 'no worker answered in ' + BOOT_LIMIT_MS / 1000 + ' s' : 'no worker started';
+  }
   function bootPool(K) {
     pool = [];
     var readies = [];
     for (var i = 0; i < K; i++) {
       (function () {
         var w = new Worker('cohort-worker.js');
-        var rec = { w: w, ready: false, err: null, _res: null };
+        var rec = { w: w, ready: false, err: null, job: null, _res: null };
         pool.push(rec);
         readies.push(
           new Promise(function (res) {
@@ -163,13 +196,16 @@
             }
           }
         };
+        w.onerror = function (e) {
+          workerFailed(rec, e);
+        };
         w.postMessage({ type: 'init', kind: 'cgmcouple' });
       })();
     }
     return Promise.race([
       Promise.all(readies),
       new Promise(function (r) {
-        setTimeout(r, 15000);
+        setTimeout(r, BOOT_LIMIT_MS);
       })
     ]);
   }
@@ -177,6 +213,7 @@
     return new Promise(function (resolve) {
       var id = seq++;
       pend.set(id, resolve);
+      rec.job = id; // the open job of this worker: `workerFailed` ends it when the worker gives an error
       rec.w.postMessage({ type: 'job', reqId: id, seed: seed });
       setTimeout(function () {
         if (pend.has(id)) {
@@ -396,8 +433,16 @@
       typeof resumeCk.cgmUnread === 'object'
     );
   }
+  /* How the last run ended: `{ cancelled, total, finished }`. `total` is the count of patients in
+     the seed list, and `finished` the count with an answer. null until a run ends. The same three
+     names as `nights-icc-analysis.js`. */
+  var RUN = null;
+  function setRun(r) {
+    RUN = r;
+  }
   async function runLocked(resumeCk) {
     CANCEL = false;
+    setRun(null);
     if ($('cancel')) {
       $('cancel').style.display = '';
       $('cancel').disabled = false;
@@ -414,7 +459,7 @@
       return r.ready;
     });
     if (!rdy.length) {
-      setStatus('worker boot failed', 'idle');
+      setStatus('worker boot failed — ' + bootCause(pool), 'idle');
       return;
     }
 
@@ -597,6 +642,7 @@
     try {
       updEta();
     } catch {}
+    setRun({ cancelled: CANCEL, total: total, finished: work.nDone() });
     showRun();
   }
   /* The end of a run shows THIS run. A run with no row has no analysis, so it removes the result of
@@ -635,22 +681,49 @@
     var gAll = ROWS.map(function (r) {
       return r[yvar];
     });
-    var aAll = ROWS.map(function (r) {
-      return r.ahi;
-    });
     /* The rows are nights and the unit is the patient. The pooled legs take a patient bootstrap
        with a fixed seed, so their interval counts patients (STAT-L2 a, board #19411). */
     var idAll = ROWS.map(function (r) {
       return r.seed;
     });
     var pooled = AnalysisStats.pearsonClusterCI(gAll, rmAll, idAll, { seed: 1 });
-    var rgA = AnalysisStats.pearsonClusterCI(aAll, gAll, idAll, { seed: 1 }),
-      rmA = AnalysisStats.pearsonClusterCI(aAll, rmAll, idAll, { seed: 1 });
+    /* ∅ A night with no ground-truth AHI has no place in a leg that reads the AHI. One such night
+       made the two pooled AHI legs refuse for ALL patients (`value-absent`), and the page gave no
+       reason. The AHI legs take the nights WITH an AHI, and `ahiAbsent` counts the others. The
+       glucose legs do not read the AHI, so they keep all nights. */
+    var ahiRows = ROWS.filter(function (r) {
+      return has(r.ahi);
+    });
+    var ahiAbsent = ROWS.length - ahiRows.length;
+    var aKnown = ahiRows.map(function (r) {
+        return r.ahi;
+      }),
+      idKnown = ahiRows.map(function (r) {
+        return r.seed;
+      });
+    var rgA = AnalysisStats.pearsonClusterCI(
+        aKnown,
+        ahiRows.map(function (r) {
+          return r[yvar];
+        }),
+        idKnown,
+        { seed: 1 }
+      ),
+      rmA = AnalysisStats.pearsonClusterCI(
+        aKnown,
+        ahiRows.map(function (r) {
+          return r.rmssd;
+        }),
+        idKnown,
+        { seed: 1 }
+      );
 
     // within-patient residuals (center each var by patient mean) & between-patient (patient means)
     var winG = [],
       winM = [],
-      winA = [],
+      parG = [],
+      parM = [],
+      parA = [],
       btwG = [],
       btwM = [],
       winPatients = 0,
@@ -682,17 +755,38 @@
           return r.rmssd;
         })
       );
-      var ma = mean(
-        ns.map(function (r) {
-          return r.ahi;
-        })
-      );
       btwG.push(mg);
       btwM.push(mm);
       ns.forEach(function (r) {
         winG.push(r[yvar] - mg);
         winM.push(r.rmssd - mm);
-        winA.push(r.ahi - ma);
+      });
+      /* The partial r needs the three residuals of ONE set of nights: the nights of this patient
+         with a glucose value AND an AHI, centred on their own means. With an AHI on each night
+         they are the nights of the arm above. Fewer than 2 give the patient no AHI contrast. */
+      var na = ns.filter(function (r) {
+        return has(r.ahi);
+      });
+      if (na.length < 2) return;
+      var pg = mean(
+          na.map(function (r) {
+            return r[yvar];
+          })
+        ),
+        pm = mean(
+          na.map(function (r) {
+            return r.rmssd;
+          })
+        ),
+        pa = mean(
+          na.map(function (r) {
+            return r.ahi;
+          })
+        );
+      na.forEach(function (r) {
+        parG.push(r[yvar] - pg);
+        parM.push(r.rmssd - pm);
+        parA.push(r.ahi - pa);
       });
     });
     /* Centring on each patient's mean spends one degree of freedom for each patient, so the within
@@ -700,9 +794,10 @@
     var within = pearson(winG, winM, { groups: winPatients }),
       between = pearson(btwG, btwM);
     // partial within-patient r(gluc, rmssd | AHI), all on within residuals
-    var rwGA = pearson(winG, winA),
-      rwMA = pearson(winG.length ? winM : [], winA);
-    var partWin = within && rwGA && rwMA ? partial(within.r, rwGA.r, rwMA.r) : null;
+    var rwGM = pearson(parG, parM),
+      rwGA = pearson(parG, parA),
+      rwMA = pearson(parM, parA);
+    var partWin = within && rwGM && rwGA && rwMA ? partial(rwGM.r, rwGA.r, rwMA.r) : null;
 
     // discrete hypo coupling — paired within-patient (hypo vs flat nights)
     // recall: window-LOCAL hypo (nHypoWin, the fixed slice-safe detector); hypoFlagHit
@@ -771,6 +866,7 @@
 
     // ── headline ──
     var winNote = winAbsent ? ' · ' + winAbsent + ' night(s) with no value left out' : '';
+    var ahiNote = ahiAbsent ? ' · ' + ahiAbsent + ' night(s) with no AHI left out' : '';
     var cards = '';
     cards += hcard(
       '#3DE0D0',
@@ -787,7 +883,7 @@
       '#FFB84D',
       rgA && rmA ? fmtR(rgA.r) + ' / ' + fmtR(rmA.r) : '—',
       'apnea burden drives both: glucose ↑ / rMSSD ↓',
-      'the shared latent (AHI), ' + (rgA ? rgA.n + ' nights of ' + (rgA.nClusters != null ? rgA.nClusters : '—') + ' patients' : '— nights')
+      'the shared latent (AHI), ' + (rgA ? rgA.n + ' nights of ' + (rgA.nClusters != null ? rgA.nClusters : '—') + ' patients' : '— nights') + ahiNote
     );
     $('headline').innerHTML = cards;
 
@@ -796,7 +892,7 @@
     tb += crow('rMSSD ↔ ' + (yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose'), 'pooled (all nights)', pooled);
     tb += crow('rMSSD ↔ ' + (yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose'), 'within-patient', within, true);
     tb += crow('rMSSD ↔ ' + (yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose'), 'between-patient', between);
-    tb += crow('rMSSD ↔ ' + (yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose'), 'within · partial | AHI', partWin != null ? { r: partWin, n: within ? within.n : 0 } : null);
+    tb += crow('rMSSD ↔ ' + (yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose'), 'within · partial | AHI', partWin != null ? { r: partWin, n: parG.length } : null);
     tb += crow((yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose') + ' ↔ apnea burden (AHI)', 'pooled', rgA);
     tb += crow('rMSSD ↔ apnea burden (AHI)', 'pooled', rmA);
     $('tblBody').innerHTML = tb;
@@ -812,6 +908,9 @@
       noctSkipped: NOCT_SKIPPED,
       cgmUnread: CGM_UNREAD,
       nNights: ROWS.length,
+      cancelled: RUN ? RUN.cancelled : null,
+      total: RUN ? RUN.total : null,
+      finished: RUN ? RUN.finished : null,
       framing:
         'Cross-node coupling on co-generated synthetic patients (FAST cohort). rMSSD (REAL pulsedex-dsp) and nocturnal glucose (REAL glucodex-dsp on the [t0,t0+dur] sleep-window slice) measured per night by two INDEPENDENT detectors on their own file formats. Coupling decomposed POOLED / WITHIN-patient / BETWEEN-patient; partial correlation controls for the planted apnea burden (AHI, the shared latent driver). Discrete nocturnal-hypo coupling scored as a paired within-patient hypo-vs-flat contrast + GlucoDex hypo-flag recall. Synthetic ground truth — certifies harness cross-node coherence + two-detector recovery, not a real-world CGM↔HRV effect size.',
       coupling: {
@@ -823,6 +922,9 @@
         withinSingleReason: 'the patient has fewer than 2 nights with a value, so the night has no within-patient contrast',
         between: r2obj(between),
         within_partial_AHI: partWin != null ? +partWin.toFixed(3) : null,
+        within_partial_AHI_nights: parG.length,
+        ahiNightsExcluded: ahiAbsent,
+        ahiExcludedReason: 'the night has no ground-truth AHI',
         glucose_vs_AHI: r2obj(rgA),
         rmssd_vs_AHI: r2obj(rmA)
       },
@@ -1116,9 +1218,17 @@
      0 and pulled the fitted line. It leaves the panel, and the caption gives the panel its count. */
   function driverLeft(yvar) {
     return ROWS.filter(function (r) {
-      return has(r[yvar]);
+      return has(r[yvar]) && has(r.ahi);
     }).map(function (r) {
       return { x: r.ahi, y: r[yvar], c: GCOL[r.glyc] || '#9fb0c4' };
+    });
+  }
+  /* The right panel: rMSSD against the AHI. A night with no AHI has no place on the AHI axis. */
+  function driverRight() {
+    return ROWS.filter(function (r) {
+      return has(r.ahi);
+    }).map(function (r) {
+      return { x: r.ahi, y: r.rmssd, c: GCOL[r.glyc] || '#9fb0c4' };
     });
   }
   function drawDrivers(yvar) {
@@ -1132,18 +1242,7 @@
     var glab = yvar === 'gCV' ? 'nocturnal CGM-CV (%)' : 'nocturnal mean glucose (mg/dL)';
     var left = driverLeft(yvar);
     panel(ctx, 0, pw, h, left, 'apnea burden (AHI, events/h) →', glab, '#FFB84D');
-    panel(
-      ctx,
-      pw + gap,
-      pw,
-      h,
-      ROWS.map(function (r) {
-        return { x: r.ahi, y: r.rmssd, c: GCOL[r.glyc] || '#9fb0c4' };
-      }),
-      'apnea burden (AHI, events/h) →',
-      'rMSSD (ms)',
-      '#B98AFF'
-    );
+    panel(ctx, pw + gap, pw, h, driverRight(), 'apnea burden (AHI, events/h) →', 'rMSSD (ms)', '#B98AFF');
     $('hypoLeg').innerHTML =
       'The two legs of the shared driver, each a real-detector readout: the left over the ' +
       left.length +

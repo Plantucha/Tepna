@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3ece601b1223" data-compute-hash="328880ef5d34">
+<html lang="en" data-manifest-hash="7094ac1aa218" data-compute-hash="74938338207f">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-RNlipSuCP8gbdYWftgWNpPCoc52/D+lFpPoI3H/3kP4=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dyj42AOCUSLY2+4MXPV6jUL1rj707aWvVirB8Q6XuKw=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4o7KUg5ugJANHWVquxKhzqPsrrZ+Gp8WtFS1AVhLBk=' 'sha256-llD8rZ/DNLNGt1SB44RjZGZLILSvTXEdBQywmSwUxcM=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D+jI9caQun6lqGAtTqigdxWi6zuQXjuii1TzceqhK9A=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dyj42AOCUSLY2+4MXPV6jUL1rj707aWvVirB8Q6XuKw=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-vusWEq5QD/KWd1sS5aSxT39q79fLCBqzkAcZQIPSZs8=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v5.0.0</title>
@@ -8790,6 +8790,8 @@ global.EegRegistry = {
     this.repeats = 0;
     this.refusedRows = {};
     this.unparsable = {};
+    this.firstDevNs = undefined; // the device time of the first packet that has one
+    this.leadNs = null;
     this.ns = null;
     this.tickNs = null;
     this.index = null;
@@ -8843,6 +8845,11 @@ global.EegRegistry = {
       this.refusedRows[r.reason] = (this.refusedRows[r.reason] || 0) + 1; // absence-ok: a count of refused lines starts at zero
       return;
     }
+    var dev = typeof r.row.devNs === 'number' && isFinite(r.row.devNs) ? r.row.devNs : null;
+    /* THE LEAD is the device time from the first packet of the file to the first optical sample. The seam
+       file of this stream counts `at_rel_ms` from that packet. A refused row before it can be that packet,
+       so then the lead is not known. */
+    if (this.firstDevNs === undefined && dev !== null) this.firstDevNs = Object.keys(this.refusedRows).length ? null : dev;
     var pkt = tokenise(r.row.bytes);
     if (pkt.packet === null) {
       this.unparsable[pkt.reason] = (this.unparsable[pkt.reason] || 0) + 1; // absence-ok: a count of refused lines starts at zero
@@ -8864,6 +8871,8 @@ global.EegRegistry = {
       }
       if (!seen && this.hostMs !== null) host = this.hostMs(r.row.hostRaw);
       seen = true;
+      if (this.ns === null && dev !== null && this.firstDevNs !== null)
+        this.leadNs = dev - this.firstDevNs + foldDiff(signedTick(rec.tick) * NS_PER_TICK, signedTick(pkt.packet.records[0].tick) * NS_PER_TICK);
       this.step(rec, host);
       this.records++;
       for (s = 0; s < smp.length; s++) this.buf.push(r.row.hostRaw + ';' + Math.round(this.ns + (s / OPTICS4_HZ) * 1e9) + ';' + smp[s][0] + ';' + smp[s][1] + ';' + smp[s][2] + ';' + smp[s][3]);
@@ -8884,7 +8893,8 @@ global.EegRegistry = {
       reanchors: this.reanchors,
       repeats: this.repeats,
       refusedRows: this.refusedRows,
-      unparsable: this.unparsable
+      unparsable: this.unparsable,
+      leadNs: this.leadNs
     };
     if (this.rows === 0) return { text: null, reason: 'no-row', info: info };
     if (this.records === 0) return { text: null, reason: 'no-optical-record', info: info };
@@ -9458,6 +9468,35 @@ global.EegRegistry = {
     return out;
   }
 
+  /* Events per 30 s epoch, by the time of each event. */
+  function countPerEpoch(times, nE) {
+    const c = new Int32Array(nE);
+    for (const t of times) {
+      const ep = Math.floor(t / 30);
+      if (ep >= 0 && ep < nE) c[ep]++;
+    }
+    return c;
+  }
+
+  /* THE TWO QUANTITIES THAT DEPEND ON THE SIGN OF THE SIGNAL: the slow-wave share of each epoch and the times of the
+     isolated K-complexes. Both stand on `detectSlowWaves`, which bounds the length of the NEGATIVE half-wave alone. Every
+     other column of the block reads a power, a magnitude or a count that is equal for x and for -x. One body serves the
+     stage path and `eegSignColumns`, so the two readings cannot drift apart. `eyes` = the eye movements of a SEPARATE eye
+     derivation, or null. */
+  function slowWaveEvidence(x, fs, nE, crit, C, eyes) {
+    const sw = detectSlowWaves(x, fs, crit),
+      kcT = [];
+    for (let i = 0; i < sw.length; i++) {
+      const e = sw[i];
+      if (e.t1 - e.t0 < C.kcMinS) continue;
+      if (i > 0 && sw[i - 1].t1 > e.t0 - C.kcIsolS) continue;
+      if (i + 1 < sw.length && sw[i + 1].t0 < e.t1 + C.kcIsolS) continue;
+      if (eyes && eyes.some((m) => m.t >= e.t0 - C.kcEyeS && m.t <= e.t1 + C.kcEyeS)) continue;
+      kcT.push(e.t0);
+    }
+    return { swShare: slowWaveFraction(sw, nE), kcT };
+  }
+
   /* The evidence records of a night, one per 30 s epoch, in the form `stageNight` reads.
      x     the staging derivation (µV when `crit` is an absolute criterion), NaN = not measured
      eye   the frontal bipolar derivation for eye movements, or null (then rem = null); it may be x itself
@@ -9525,27 +9564,10 @@ global.EegRegistry = {
       if (stable) arousal[ep] = 1;
       else if (untested) arousalUntested[ep] = 1;
     }
-    const sw = detectSlowWaves(x, fs, crit),
-      swShare = slowWaveFraction(sw, nE),
-      eyes = eye ? detectEyeMovements(eye, fs, C.eye) : null,
+    const eyes = eye ? detectEyeMovements(eye, fs, C.eye) : null,
       separateEye = eye && eye !== x,
-      count = (times) => {
-        const c = new Int32Array(nE);
-        for (const t of times) {
-          const ep = Math.floor(t / 30);
-          if (ep >= 0 && ep < nE) c[ep]++;
-        }
-        return c;
-      },
-      kcT = [];
-    for (let i = 0; i < sw.length; i++) {
-      const e = sw[i];
-      if (e.t1 - e.t0 < C.kcMinS) continue;
-      if (i > 0 && sw[i - 1].t1 > e.t0 - C.kcIsolS) continue;
-      if (i + 1 < sw.length && sw[i + 1].t0 < e.t1 + C.kcIsolS) continue;
-      if (separateEye && eyes.some((m) => m.t >= e.t0 - C.kcEyeS && m.t <= e.t1 + C.kcEyeS)) continue;
-      kcT.push(e.t0);
-    }
+      count = (times) => countPerEpoch(times, nE),
+      { swShare, kcT } = slowWaveEvidence(x, fs, nE, crit, C, separateEye ? eyes : null);
     const nSp = count(spind.map((e) => (e.t0 + e.t1) / 2)),
       nKc = count(kcT),
       nEye = eyes ? count(eyes.map((m) => m.t)) : null,
@@ -9837,6 +9859,31 @@ global.EegRegistry = {
     return { names: EEG_NAMES, cols, coverage: _blockCoverage(n, ev) };
   }
 
+  /* The two sign-dependent columns of the block for the INVERTED signal, on the same amplitude scale and with the same
+     measured floor. `cols` is the block of the recorded signal; its `eeg.meas` column gives the floor. The answer is
+     `{ sw, kc }`, or null when the night has no positive amplitude: that block carries no evidence column either. */
+  function eegSignColumns(night, cols) {
+    const n = night.nEpochs,
+      g = night.signals && night.signals.eeg;
+    if (!g || !g.data) return null;
+    const amp = nightAmplitude(g.data, g.fs);
+    if (!(amp > 0)) return null;
+    const k = -AMP72.refUv / amp,
+      xs = Float64Array.from(g.data, (v) => v * k),
+      nE = Math.floor(xs.length / Math.round(30 * g.fs)),
+      { swShare, kcT } = slowWaveEvidence(xs, g.fs, nE, SLOW.aasm, EVID72, null),
+      nKc = countPerEpoch(kcT, nE),
+      meas = cols[EEG_NAMES.indexOf('eeg.meas')],
+      sw = new Float64Array(n).fill(NaN),
+      kc = new Float64Array(n).fill(NaN);
+    for (let e = 0; e < n && e < nE; e++) {
+      if (!(meas[e] >= EEGBLOCK.minMeasured)) continue;
+      sw[e] = swShare[e];
+      kc[e] = nKc[e];
+    }
+    return { sw, kc };
+  }
+
   /* THE CENSUS THAT NAMES THE POPULATION BEHIND THE TWO FLAGS (Shrike report 338). It changes no
      column: `eeg.ev.alpha` keeps its fixed denominator and `eeg.ev.arousal` keeps its 0, because
      a fit this repository does not hold read both. What a consumer gains is the means to tell a
@@ -9900,7 +9947,8 @@ global.EegRegistry = {
     secondBins: secondBins,
     secondBinsRateOk: secondBinsRateOk,
     epochSpectral: epochSpectral,
-    eegBlockExtract: eegBlockExtract
+    eegBlockExtract: eegBlockExtract,
+    eegSignColumns: eegSignColumns
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -13098,6 +13146,13 @@ global.EegRegistry = {
       /* THE CENSUS OF THE FEATURE BLOCK, beside the series its rows fed (reviewer item 921). It is
          null when no model read the rows: a given series, no model, or a refused import. */
       stageFeatureCoverage: (fs2 && !fs2.err && fs2.featureCoverage) || null,
+      /* The channel's sign is not known; this says how many stages hang on it (`stageSignCount`). */
+      stageSign: stageSignCount(
+        hypnogram,
+        fs2 && !fs2.err ? fs2.inverted : null,
+        postFloor,
+        floorBad ? 'bad-posterior-floor' : opts.stages ? 'given-stage-series' : opts.model ? 'no-stage-answer' : 'no-stage-model'
+      ),
       architecture: arch,
       /* ∅ · one entry per architecture key that is null, each naming its own reason. */
       architectureAbsence: archPair.absence,
@@ -15168,6 +15223,8 @@ global.EegRegistry = {
         scoredEpochs: summary.quality && summary.quality.scoredEpochs != null ? summary.quality.scoredEpochs : null,
         stageCounts: summary.stageCounts || null,
         stageCountsReason: summary.stageCountsReason || null,
+        /* The count only. The stages of the reversed signal are not a result and do not travel. */
+        stageSign: summary.stageSign || { changed: null, compared: null, oneSignOnly: null, reason: 'not-computed' },
         tstHours: arch.TST == null ? null : arch.TST,
         sleepEfficiencyPct: arch.SE == null ? null : arch.SE,
         /* THE NREM SHARES ARE TWO, and they carry the fit's own names. `n1Pct`, `n2Pct` and
@@ -15294,6 +15351,7 @@ global.EegRegistry = {
       absentReasons: sl.absentReasons || {},
       stageCounts: eegKeep(sl.stageCounts),
       stageCountsReason: eegKeep(sl.stageCountsReason),
+      stageSign: sl.stageSign || null,
       stageSource: eegKeep(sl.stageSource),
       architecture: {
         TST: eegKeep(sl.tstHours),
@@ -15467,7 +15525,67 @@ global.EegRegistry = {
        outside this repository read both numbers. The feature block counts those two populations
        per night, and this road carries the count to whichever model reads the rows, so no reader
        of a stage re-derives it. Neither model changes its answer for it. */
-    return { rows: rows, nEp: nEp, coverage: got.coverage };
+    return { rows: rows, nEp: nEp, coverage: got.coverage, cols: got.cols, fs: fs, sig: sig };
+  }
+
+  /* THE STAGES OF THE SAME NIGHT WITH THE SIGN OF THE CHANNEL REVERSED (board #28720). No reader states
+     which way the channel points, and two of the 35 inputs depend on it (`EEGFEAT.eegSignColumns`), so
+     only those two are computed again. `{ epochs }` is the second answer in the shape of the first, and
+     `{ epochs: null, reason }` says why there is none. It feeds a COUNT and never a stage. */
+  function invertedStages(F, N, model, pre) {
+    if (typeof F.eegSignColumns !== 'function') return { epochs: null, reason: 'sign-pass-not-loaded' };
+    var kSw = F.EEG_NAMES.indexOf('eeg.ev.sw'),
+      kKc = F.EEG_NAMES.indexOf('eeg.ev.kc');
+    if (kSw < 0 || kKc < 0) return { epochs: null, reason: 'sign-columns-not-named' };
+    try {
+      var c = F.eegSignColumns({ nEpochs: pre.nEp, signals: { eeg: { fs: pre.fs, data: pre.sig } } }, pre.cols);
+      if (!c) return { epochs: null, reason: 'no-signal-amplitude' };
+      var rows = pre.rows.map(function (row, i) {
+        var q = row.slice();
+        q[kSw] = c.sw[i];
+        q[kKc] = c.kc[i];
+        return q;
+      });
+      return { epochs: N.stages(model, rows).epochs, reason: null };
+    } catch (_e) {
+      /* The recorded night has its stages already, so a second pass that throws costs the count alone. */
+      return { epochs: null, reason: 'sign-pass-refused' };
+    }
+  }
+
+  /* HOW MANY STAGES CHANGE WHEN THE SIGN DOES. `compared` counts the epochs that hold a stage under both
+     signs, `changed` those of them whose stage differs, and `oneSignOnly` the epochs that hold a stage
+     under one sign and none under the other. Each is null with a reason when there was no second pass:
+     a 0 would say that the night was compared and that nothing moved. The posterior floor of the caller
+     applies to both answers. */
+  function stageSignCount(hypnogram, inv, floor, why) {
+    var out = { changed: null, compared: null, oneSignOnly: null, reason: null };
+    if (!inv || !inv.epochs) {
+      out.reason = (inv && inv.reason) || why || 'no-stage-model';
+      return out;
+    }
+    var changed = 0,
+      compared = 0,
+      one = 0;
+    for (var i = 0; i < hypnogram.length; i++) {
+      var h = hypnogram[i],
+        q = inv.epochs[i] || null,
+        b = q ? q.stage : null;
+      if (b != null && floor != null && q.posterior && Math.max.apply(null, q.posterior) < floor) b = null;
+      /* A refusal of the epoch itself (a hole, a flat line, mains) holds for both signs. */
+      if (h.stage == null && h.absentReason !== 'ambiguous-posterior') continue;
+      if (h.stage == null && b == null) continue;
+      if (h.stage == null || b == null) one++;
+      else {
+        compared++;
+        if (b !== h.stage) changed++;
+      }
+    }
+    out.oneSignOnly = one;
+    out.compared = compared;
+    if (compared) out.changed = changed;
+    else out.reason = 'no-compared-epoch';
+    return out;
   }
 
   /* ── THE NET'S PATH, THE ONE STAGE PATH ─────────────────────────────────────────────────────────
@@ -15530,6 +15648,7 @@ global.EegRegistry = {
       /* The census of the feature block travels with the answer (reviewer item 921). The evaluator
          takes the rows alone, so the answer is the one road the count has to a reader. */
       featureCoverage: pre.coverage || null,
+      inverted: invertedStages(F, N, model, pre),
       modelSha16: (model.source && model.source.sha256_16) || null
     };
   }
@@ -15572,6 +15691,7 @@ global.EegRegistry = {
        the fitted formula (KLIMBAT-STAGERS KL-4b). `netStages` stays on the table so that a test can
        hold it against a file of another schema. */
     netStages: netStages,
+    stageSignCount: stageSignCount,
     stageSeries: stageSeries,
     /* the app-facing surface: the adapter entry point, the EDF ingest, the night band summary,
        the node export and the deterministic demo frame */
@@ -16084,6 +16204,47 @@ __exports.EEGDSP = window.EEGDSP;
     return 'The model also reads the place of each epoch in the night, and it takes that place from this recording alone, from its first epoch to its last. The fit read whole nights. A recording of a part of a night is thus read as a whole night, and some of its epochs can get a different class than the whole night gives them.';
   }
 
+  /* THE SIGN OF THE CHANNEL (board #28720). No reader of this node learns it: an EDF label can name the order
+     of two electrodes and the node does not judge that text, and the raw frame reader states no sign. A
+     count of 0 is not a proof that the sign is right, and the sentence says so. An export from before this
+     field carries no count, and the text then says that. */
+  var SIGN_WHY = {
+    'sign-pass-not-loaded': 'the second computation is not in this build',
+    'sign-columns-not-named': 'the inputs of this model do not name the slow-wave columns',
+    'no-signal-amplitude': 'the signal has no amplitude to scale',
+    'sign-pass-refused': 'the model refused the second computation',
+    'no-stage-answer': 'the model gave no stages',
+    'no-compared-epoch': 'no epoch has a stage under both signs'
+  };
+  function signNote(summary) {
+    var src = summary && summary.stageSource,
+      g = summary && summary.stageSign,
+      t = 'The sign of the EEG channel is not known: the file does not say which way the signal points, and the slow-wave inputs of the model depend on it. ';
+    if (!src || src.kind !== 'model') return '';
+    if (!g || g.changed == null) {
+      return (
+        '<p class="chart-note">' +
+        esc(t + 'How many stages change with the opposite sign was not counted: ' + (g ? SIGN_WHY[g.reason] || g.reason || 'no reason given' : 'this summary holds no such count') + '.') +
+        '</p>'
+      );
+    }
+    return (
+      '<p class="chart-note">' +
+      evBadge('Hypnogram') +
+      esc(
+        t +
+          'With the opposite sign, ' +
+          g.changed +
+          ' of ' +
+          g.compared +
+          ' compared epochs get a different stage.' +
+          (g.oneSignOnly ? ' A further ' + g.oneSignOnly + ' have a stage with one sign only.' : '') +
+          ' The stages here use the signal as recorded. A small count, or 0, does not show that the sign is correct.'
+      ) +
+      '</p>'
+    );
+  }
+
   /* A STAGE NAME THAT THE STRIP CANNOT DRAW. An export of this node from before 2026-11-26 holds `W`, `N1`,
      `N2` and `N3`. Its epochs are scored, but no colour and no legend entry fits them, so they looked
      unscored. The card names the stored names and maps none of them: `light` here is not N1 and not N2. */
@@ -16199,6 +16360,7 @@ __exports.EEGDSP = window.EEGDSP;
       '</div><div class="eg-legend">' +
       legend +
       '</div>' +
+      signNote(summary) +
       otherStagesNote(hyp) +
       '<p class="chart-note">' +
       esc(
@@ -17620,6 +17782,7 @@ __exports.EEGDSP = window.EEGDSP;
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
     positionNote: positionNote,
+    signNote: signNote,
     RELEASED: RELEASED,
     hypPer: hypPer,
     hypModal: hypModal,

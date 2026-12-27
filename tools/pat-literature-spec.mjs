@@ -69,7 +69,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine } from './consensus-dissent-core.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
@@ -271,7 +271,7 @@ if (!ECGDSP) {
   console.error('ECGDSP unavailable (ecgdex-dsp.js did not load into the realm) — no R-peak can be found');
   process.exit(1);
 }
-for (const fn of ['parseECG', 'bandpass', 'detectPeaks'])
+for (const fn of ['parseECG', 'detectOriented'])
   if (typeof ECGDSP[fn] !== 'function') {
     console.error(`ECGDSP.${fn} unavailable — cannot find the R-peaks`);
     process.exit(1);
@@ -353,7 +353,10 @@ const iqr = (a) => {
 
 /* ── the sanctioned extractors, each declaring its own port below ── */
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ─────────────────────────
-   @port-sha c9c38a5f9683
+   @port-sha b44c24b85cb0
+   RECONCILED 2026-12-27 against that source text, for the inverted lead. The worker takes its first
+   beats from `ECGDSP.detectOriented`, and this copy does the same. NOT PORTED: the field `mainWave`
+   of the result, which no caller of this copy reads.
    RECONCILED 2026-12-02 against that source text, for Tern batch 12 row P-1. The worker's leg asked
    `ecgAxisAvailable` before it timed a beat: a record with no `tMsAt` or no `devMsAt` falls to the
    mean rate, and the leg now publishes the axis it USED, the axis the caller asked for, a named
@@ -393,8 +396,10 @@ const iqr = (a) => {
 function ecgRpeakTimes(text, runsText) {
   const rec = runsText ? ECGDSP.parseECG(text, { runsText }) : ECGDSP.parseECG(text);
   if (!rec || rec.t0Ms == null) return null;
-  const bp = ECGDSP.bandpass(rec.int16, rec.fs);
-  const detected = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
+  /* The one road to the first beats, as in the worker: on a lead whose main wave points down, the places come from a
+     copy with the opposite sign. */
+  const oriented = ECGDSP.detectOriented(rec.int16, rec.fs);
+  const detected = oriented.peaks;
   const sawSidecar = !!rec.runsSidecar;
   const unplacedWhy = typeof rec.blankingSpansReason === 'string' && rec.blankingSpansReason ? rec.blankingSpansReason : null;
   const blankRanges = PATGate.runRanges(rec.blankingSpans);
@@ -417,7 +422,10 @@ function ecgRpeakTimes(text, runsText) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
-   @port-sha 3918d1e1739b
+   @port-sha 498d9e117e66
+   RECONCILED 2026-12-27 against that source text. The worker now reads the beat quality at whole
+   samples, and with one voting channel it reads it on the voter. This copy reads no beat quality,
+   so no line of it changes.
    RECONCILED 2026-12-25 against that source text, for PG-1. The parse marks the rows that it could
    not place at a clock step in `rec.stepAbsent`. The worker drops each foot that touches one, on the
    held leg and on the raw leg. This copy drops the same feet, through `dropGapFeet`.
@@ -521,10 +529,12 @@ function ppgFootTimes(text, runsText, opts) {
      after it the dissenter carries the majority sign and every stream reads unanimous. The spec holds
      its residuals against the literature, so a reader has to see which streams the shipped pass
      corrected first (row 2026-11-04-pat-figures-were-published-under-the-overruled-polarity). */
-  const polaritySigns = signsOf(per);
+  const vote = PPGDSP.polarityVote(per, rec.fs);
+  const polaritySigns = vote.signs;
   const polarity = dissentStampOf(
     polaritySigns,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn))
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs),
+    vote.maj
   );
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */

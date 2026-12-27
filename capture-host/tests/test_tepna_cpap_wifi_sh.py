@@ -96,7 +96,7 @@ def test_a_key_that_stays_on_the_disk_is_announced_with_its_path(box):
     """The harvest logs the last line of each code that is not 0."""
     box.stub("rm", rc=1)
     r = box.run("start", "wlan0", stdin=GOOD)
-    assert r.returncode == 8
+    assert r.returncode == 8, (r.stderr, box.calls)
     assert r.stderr.splitlines()[-1] == f"{box.state}/card.conf still holds the Wi-Fi key; delete it by hand"
 
 

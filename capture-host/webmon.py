@@ -52,7 +52,7 @@ import sealfmt
 import settings_schema
 import wifi_join
 import wifi_uplink
-from writers import missing_identity, StreamWriter
+from writers import canonical_address, missing_identity, StreamWriter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _log = logging.getLogger("tepna.webmon")
@@ -294,7 +294,11 @@ async def _body(req):
         d = await req.json()
     except Exception:
         return BAD_BODY
-    return d if isinstance(d, dict) else BAD_BODY
+    if not isinstance(d, dict):
+        return BAD_BODY
+    if "address" in d:  # one form for each handler, so a request finds the device that the config names
+        d["address"] = canonical_address(d["address"])
+    return d
 
 
 def _bad_body_response():
@@ -379,6 +383,55 @@ def _warn_comment_loss(path: str) -> None:
     )
 
 
+def from_another_site(headers) -> bool:
+    """True when a browser says that a page of another site sent this request.
+
+    A page cannot write `Sec-Fetch-Site` or `Origin`: the browser does. `Sec-Fetch-Site` answers first, and
+    a browser sends it only to https and to localhost. On plain http, `Origin` must name the host that the
+    request is for. The scheme is not compared, because a proxy can end TLS before this process. A request
+    with neither header comes from a program, such as curl, and not from a page.
+
+    LIMIT: this trusts the host name in the request. It holds no list of the names of the box."""
+    site = headers.get("Sec-Fetch-Site")
+    if site is not None:
+        return site not in ("same-origin", "none")
+    origin = headers.get("Origin")
+    if origin is None:
+        return False
+    host = headers.get("Host")
+    return host is None or origin.partition("://")[2].lower() != host.lower()
+
+
+# The characters of vendor, model and device ID. All three go into the name of each capture file, where `_`
+# separates the fields (`writers.capture_filename`), so `_` is not one of them and neither is a separator
+# of a path. The first character is a letter or a digit, so no value is `..` and no file is hidden.
+_FILE_NAME_TEXT = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .-]{0,63}")
+
+
+def refused_device_text(dev: dict) -> str:
+    """Why a pairing request may not be stored: its file-name text or its streams. Empty when it may."""
+    fields = [(k, dev[k]) for k in ("vendor", "model", "device_id") if k in dev]
+    aliases = dev.get("device_id_aliases")
+    if aliases is not None:
+        if not isinstance(aliases, list):
+            return "device_id_aliases must be a list"
+        fields += [("device_id_aliases", a) for a in aliases]
+    for key, value in fields:
+        # An unquoted ID of digits in config.yaml is a number, and the page sends it back as one.
+        text = str(value) if type(value) is int else value
+        if not isinstance(text, str) or not _FILE_NAME_TEXT.fullmatch(text):
+            return f"{key} can hold letters, digits, spaces, dots and hyphens, 64 at most"
+    # The page sends a remembered device back whole, with null for a key that config.yaml does not hold.
+    streams = dev.get("streams")
+    if streams is not None:
+        if not isinstance(streams, list) or not all(isinstance(x, str) for x in streams):
+            return "streams must be a list of names"
+        unknown = sorted(set(streams) - KNOWN_STREAMS)
+        if unknown:
+            return f"unknown stream(s): {', '.join(unknown)} (known: {', '.join(sorted(KNOWN_STREAMS))})"
+    return ""
+
+
 def make_app(
     bus,
     cfg: dict,
@@ -412,7 +465,7 @@ def make_app(
     # Optional shared-secret gate on the CONTROL surface. When web.token is set, every POST (bond / forget
     # / remember / pull / settings / clock — all the state-changing verbs) needs the token; GET reads stay
     # open so the monitor can still display without it. Default OFF (no token → current wide-open behaviour;
-    # fine on a trusted home LAN). Accepts `Authorization: Bearer <t>` or `X-Tepna-Token: <t>`; compared in
+    # fine while the port is open to this machine only). Accepts `Authorization: Bearer <t>` or `X-Tepna-Token: <t>`; compared in
     # constant time so the check leaks no timing signal about the secret.
     _token = (cfg.get("web") or {}).get("token")
     # ONE GET IS ON THE CONTROL SURFACE (Shrike report 861 S2): the card page renders the card key,
@@ -420,6 +473,14 @@ def make_app(
     # already refuses to echo the webhook URL to the LAN for the same reason. With a token set the page
     # needs it, exactly as rotating the card does. With no token nothing changes.
     _gated_gets = frozenset({"/api/seal/card"})
+
+    @web.middleware
+    async def _own_pages(request, handler):
+        # Every request that changes something or uses a device is a POST. The token does not replace this
+        # check: it is off by default, and a proxy password travels with the request of any page.
+        if request.method == "POST" and from_another_site(request.headers):
+            return web.json_response({"ok": False, "error": "a page of another site sent this request"}, status=403)
+        return await handler(request)
 
     @web.middleware
     async def _auth(request, handler):
@@ -432,7 +493,7 @@ def make_app(
                 return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
         return await handler(request)
 
-    app = web.Application(middlewares=[_auth])
+    app = web.Application(middlewares=[_own_pages, _auth])
 
     # SSE MUST NOT OUTLIVE THE DAEMON. The live-view stream below is a `while True` that ends only when
     # the CLIENT goes away — so `AppRunner.cleanup()`, which waits for in-flight requests, waits on a
@@ -620,7 +681,7 @@ def make_app(
                     # is no claim, and `charging_why == "flat-at-full"` is the only field that says
                     # which silence it is. In STATUS but not forwarded here is NOT published.
                     "charging_why": st.get("charging_why"),
-                    # How many of this device's flushes have FAILED. Distinct from `last_error`,
+                    # How many of this device's writes and disk syncs have FAILED. Distinct from `last_error`,
                     # which is about the LINK: a write failure means the samples arrived and may
                     # not have reached the disk, so the card can read perfectly live while the
                     # night is being lost. Zero on every healthy device.
@@ -628,8 +689,8 @@ def make_app(
                     # Two sibling counters (RESOURCE-ORCHESTRATION-AUDIT S1/S2). `rows_lost` is
                     # the number of ROWS a write refused (ENOSPC, EIO, closed handle) — the raw
                     # data that did not land, counted per row, never folded into `rows`.
-                    # `fsync_max_ms` is the slowest fsync this stream has paid ON THE EVENT LOOP;
-                    # every live stream's host stamps waited behind it. Absent until reported.
+                    # `fsync_max_ms` is the slowest fsync of this stream. A worker runs it, so no host
+                    # stamp waits for it. Absent until reported.
                     "rows_lost": st.get("rows_lost"),
                     "fsync_max_ms": st.get("fsync_max_ms"),
                     # The runner's CURRENT wait, while it waits: {attempt, why, wait_s, next_at_ms}.
@@ -1205,6 +1266,9 @@ def make_app(
                 {"ok": False, "missing": missing, "error": "unidentified device — missing " + ", ".join(missing)},
                 status=400,
             )
+        refused = refused_device_text(dev)
+        if refused:
+            return web.json_response({"ok": False, "error": refused}, status=400)
         # MERGE ONTO THE EXISTING ENTRY — never "last write wins" (2026-07-26).
         #
         # This used to drop the stored device and rebuild it from the 6-key allowlist below, so
@@ -2724,7 +2788,7 @@ def make_app(
             web.post("/api/storage/test", storage_test),
             web.post("/api/timesync", timesync),
             web.post("/api/timesync/all", timesync_all),
-            web.get("/api/polar/recordings", polar_recordings),
+            web.post("/api/polar/recordings", polar_recordings),  # it uses the device link, so it is a control
             web.post("/api/polar/pull", polar_pull),
             web.post("/api/polar/recording", polar_recording),
             web.get("/api/stream/{key}", stream),

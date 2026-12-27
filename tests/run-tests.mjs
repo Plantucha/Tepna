@@ -980,6 +980,7 @@ function readSources() {
     'cpapdex-dsp.js',
     'cpapdex-edf.js',
     'cpapdex-app.js',
+    'index.html', // the start page: its demo links are held against the apps
     'cpapdex-fusion.js',
     'ecgdex-morph.js',
     'ppgdex-morph.js',
@@ -1293,6 +1294,21 @@ function readDetectorRealmDigests(realms) {
    keeps a tag regex out of prose — `cohort-harness.html:39` writes `<script src>` inside an HTML
    comment, and scanning every tag reported that sentence as unparseable JavaScript.
    Measured: 481 blocks · 33.6 MB · ~200 ms · ~150 MB RSS, so it runs every time. */
+/* A CHILD THAT DIED BEFORE IT GAVE AN EXIT CODE EXAMINED NOTHING. Both child helpers of `env` refuse it
+   here, so a leg that reads `status` cannot report the stop as a fault of the tool. The group goes red
+   and names the cause. Measured 2026-12-27 (Rook, board #29512): one tool needed 1.5 s of CPU and
+   took 19 s on a busy rotating disk, so a short limit judged the disk. `mayDie` is for the group
+   that kills a child on purpose. */
+function refuseDeadChild(rel, r, timeoutMs) {
+  if (r.status !== null && r.status !== undefined) return;
+  const timedOut = r.error && r.error.code === 'ETIMEDOUT';
+  const why = timedOut
+    ? `the limit of ${timeoutMs / 1000} s stopped the child`
+    : r.signal
+      ? `the child died on ${r.signal}`
+      : `the child did not start (${(r.error && r.error.code) || 'no reason given'})`;
+  throw new Error(`⏱ UNEXAMINED ${rel} — could not look: ${why}. This is no verdict on the tool.`);
+}
 function readInlineParseCensus() {
   const vm = require('node:vm');
   const out = { artifacts: 0, blocks: 0, bytes: 0, skipped: 0, bad: [], files: [] };
@@ -3811,6 +3827,16 @@ async function main() {
   } catch (e) {
     console.error(paint('  ! pat-matchrate-strict failed to load: ' + e.message, C.yellow));
   }
+  /* The parsers of two tools that build a flag name from the token. The usage-line group runs them, because a
+     scan of the text cannot decide such a read. The import is inert: each tool runs under `isCliEntry` only. */
+  const flagParsers = {};
+  for (const name of ['oxydex-psga-control', 'oxydex-solo-nights-read']) {
+    try {
+      flagParsers[`tools/${name}.mjs`] = (await import(new URL(`../tools/${name}.mjs`, import.meta.url).href)).parseArgs;
+    } catch (e) {
+      console.error(paint(`  ! ${name} failed to load: ` + e.message, C.yellow));
+    }
+  }
   try {
     PatHostOffset = await import(new URL('../tools/pat-host-offset.mjs', import.meta.url).href);
   } catch (e) {
@@ -3917,6 +3943,7 @@ async function main() {
        and the citation, never a config value. */
     archivePullScript: _readOpt('capture-host/deploy/archive-pull.sh'),
     PatStrict: PatStrict,
+    flagParsers: flagParsers,
     PatFiducial: PatFiducial,
     StageLab: StageLab,
     get CohortWorker() {
@@ -4604,7 +4631,7 @@ async function main() {
        under `tmpdir()`, so a probe of `--status` without it reads THIS MACHINE's real release run, and
        reports exit 2 whenever one is in progress — which is always true inside release-land's own gate
        step. So the release cut red on its own state at every gate run. */
-    probeToolArgv: (rel, args, { timeoutMs = 25000, viaSymlink = false, isolateTmp = false, seedTmp = null } = {}) => {
+    probeToolArgv: (rel, args, { timeoutMs = 90000, viaSymlink = false, isolateTmp = false, seedTmp = null, mayDie = false } = {}) => {
       const cwd = mkdtempSync(join(tmpdir(), 'argv-probe-'));
       const tmp = isolateTmp || seedTmp ? mkdtempSync(join(tmpdir(), 'argv-probe-tmp-')) : null;
       if (seedTmp) seedTmp(tmp);
@@ -4617,6 +4644,7 @@ async function main() {
           symlinkSync(join(ROOT, rel), entry);
         }
         const r = spawnSync(process.execPath, [entry, ...args], { cwd, env, encoding: 'utf8', timeout: timeoutMs });
+        if (!mayDie) refuseDeadChild(rel, r, timeoutMs);
         return {
           status: r.status,
           signal: r.signal,
@@ -4661,6 +4689,9 @@ async function main() {
           if (existsSync(join(ROOT, rel))) put(rel, readFileSync(join(ROOT, rel)));
         }
         for (const f of readdirSync(ROOT)) if (/\.(json|md)$/.test(f) && statSync(join(ROOT, f)).isFile()) put(f, readFileSync(join(ROOT, f)));
+        // The demo files of CPAPDex: the builder reads their list from the app and copies them to docs/.
+        put('cpapdex-app.js', readFileSync(join(ROOT, 'cpapdex-app.js')));
+        for (const f of readdirSync(join(ROOT, 'uploads'))) if (/^20260613_231433_\w+\.edf$/.test(f)) put(join('uploads', f), readFileSync(join(ROOT, 'uploads', f)));
         const settle = run([]);
         const control = run(['--check']);
         const results = plants.map((pl) => {
@@ -4684,11 +4715,12 @@ async function main() {
        `import` of it TERMINATED the importer; asserting its guard from inside the suite would therefore
        kill the shard with no verdict (§4c) the moment the guard regressed. In a child, the same
        regression is a timeout or a non-zero exit — an assertion that names the file. */
-    importToolInChild: (rel, names, { timeoutMs = 10000 } = {}) => {
+    importToolInChild: (rel, names, { timeoutMs = 90000, mayDie = false } = {}) => {
       const url = pathToFileURL(join(ROOT, rel)).href;
       const src = `import * as m from ${JSON.stringify(url)};\nconsole.log('__READ__' + JSON.stringify(Object.fromEntries(${JSON.stringify(names)}.map((k) => [k, m[k] === undefined ? null : m[k]]))));`;
       const t0 = Date.now();
       const r = spawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8', timeout: timeoutMs });
+      if (!mayDie) refuseDeadChild(rel, r, timeoutMs);
       const out = `${r.stdout || ''}${r.stderr || ''}`;
       const line = out.split('\n').find((l) => l.startsWith('__READ__'));
       let read = null;

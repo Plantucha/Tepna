@@ -1472,7 +1472,7 @@
     /* §∅ A5 — every member of `meas` is a positive concentration, so `m > 0` holds by construction
        and the old `m > 0 ? … : 0` fallback is gone with the zero readings that reached it. */
     const cv = sd == null ? null : (sd / m) * 100;
-    const gmi = 3.31 + 0.02392 * m; // GMI % (lab-A1c proxy, NOT A1c)
+    const gmi = 3.31 + 0.02392 * m; // GMI % (an estimate, NOT a lab A1c)
     const ea1c = (m + 46.7) / 28.7; // ADAG eHbA1c %
     let tbr2 = 0,
       tbr1 = 0,
@@ -2293,6 +2293,9 @@
         bd = 1e9;
       for (const m of meals) {
         let diff = mod - m.minOfDay;
+        // the clock is a circle: a 23:30 meal and a 00:10 rise are 40 min apart, not -1400
+        if (diff > 720) diff -= 1440;
+        else if (diff < -720) diff += 1440;
         if (diff < -20 || diff > 75) continue;
         if (Math.abs(diff) < bd) {
           bd = Math.abs(diff);
@@ -3730,9 +3733,7 @@
         stabilityScoreFormula:
           'clamp(0.55·TIR + 0.45·cvScore − min(28, hypoTBR·5)); cvScore=clamp(100−(CV−25)·3); hypoTBR excludes flagged compression artifacts. Read alongside dataQualityConfidence.',
         metabolicAge: null /* Metabolic Age REMOVED 2026-06-21 (external-review WP-A); key kept null for node-export back-compat. */,
-        gmiVsLabA1c: r.gmiCheck
-          ? { gmi: r.gmiCheck.gmi, labA1c: r.gmiCheck.lab, deltaPct: r.gmiCheck.delta, agree: r.gmiCheck.agree, note: 'validates the GMI proxy against the user lab value' }
-          : null,
+        gmiVsLabA1c: r.gmiCheck ? { gmi: r.gmiCheck.gmi, labA1c: r.gmiCheck.lab, deltaPct: r.gmiCheck.delta, agree: r.gmiCheck.agree, note: 'compares the GMI with the user lab value' } : null,
         sensorBiasCalibration: r.calib
           ? {
               labImpliedEAG: r.calib.labEAG,
@@ -3811,7 +3812,8 @@
             producerSide: {
               nocturnalGlucoseRisk: f.nocturnalGlucoseRisk,
               glucoseAutonomicCorrelation: f.glucoseAutonomicCorrelation,
-              note: 'GlucoDex feeds these back to the bus — a future Integrator drops glucoseAutonomicCorrelation into ECGDex reserved.glucoseCorrelation (the §5 handshake).'
+              glucoseAutonomicCorrelationReason: f.glucoseAutonomicCorrelationReason,
+              note: 'GlucoDex states a risk and a concordance word for one ECG night. A correlation needs several nights, so that field is null and its reason stands beside it.'
             },
             refs: { dynamicHRVglucose: 'Li & Kiyono 2026 Sensors 26(4):1118 [CC BY 4.0]' }
           }

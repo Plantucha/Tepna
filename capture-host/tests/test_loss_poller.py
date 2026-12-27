@@ -832,17 +832,17 @@ def _offload_args(monkeypatch, tmp_path, cfg_extra):
 def test_the_stitch_DIRECTORY_comes_from_the_CONFIG_and_this_process_resolves_it(tmp_path, monkeypatch):
     """🔴 THE CONFIG READ STAYS IN THE DAEMON. `qc.stitch_dir` lets a box put 35 GB of derived output on
     another volume than its captures (row 2026-12-10-no-policy-covers-the-derived-stitched-tree), and
-    the value reaches the stitcher as the LAST argument of the batch. Resolving it in the child instead
+    the value reaches the stitcher as the sixth argument of the batch. Resolving it in the child instead
     would make a spawned child read a config file, which `qc_child` promises it never does."""
     args = _offload_args(monkeypatch, tmp_path, {"qc": {"stitch_dir": "/mnt/derived/31d"}})
-    assert args[-1] == "/mnt/derived/31d"
+    assert args[-2] == "/mnt/derived/31d"
 
 
 def test_a_box_that_NAMES_NO_stitch_dir_still_stitches_under_its_own_root(tmp_path, monkeypatch):
     """Every box ran `<root>/stitched` before the key existed, and a key the owner has not set must not
     move a tree. The root here is the poller's own argument, never `/srv/tepna`."""
     args = _offload_args(monkeypatch, tmp_path, {})
-    assert args[-1] == os.path.join(str(tmp_path), "stitched")
+    assert args[-2] == os.path.join(str(tmp_path), "stitched")
 
 
 # ---- the settle test reads real time, never the capture axis (API sweep, 2026-12-13 · capture.loss_poller) ----
@@ -874,3 +874,59 @@ def test_the_settle_test_is_not_moved_by_an_absorbed_shift_on_the_capture_axis(t
     _run(capture.loss_poller(cfg, str(tmp_path)))
     capture._STOP.clear()
     assert calls == ["2026-09-18"]
+
+
+# ---- the 31-day stitch: a failure is seen and tried again (Tern #23726, read 29 P1) ----
+
+
+def _stitch_poll(monkeypatch, tmp_path, due, rows):
+    """One poll with no night on disk: what `stitch_due` was asked, and the batches it started."""
+    asked, batches = [], []
+
+    def stitch_due(*a):
+        asked.append(a)
+        return due
+
+    async def offload(fn, *args, **_kw):
+        batches.append(args)
+        return rows
+
+    monkeypatch.setattr(capture.stitch_31d, "stitch_due", stitch_due)
+    monkeypatch.setattr(capture, "_qc_offload", offload)
+    monkeypatch.setattr(capture, "STATUS", {})
+    (tmp_path / "captures").mkdir()
+    capture._STOP = asyncio.Event()
+    _stop_after(monkeypatch, 1)
+    _run(capture.loss_poller({"loss_audit": {"poll_sec": 1}, "devices": []}, str(tmp_path)))
+    capture._STOP.clear()
+    return asked, batches
+
+
+def test_a_poll_with_no_night_to_judge_still_tries_a_stitch_that_is_due(monkeypatch, tmp_path, caplog):
+    row = {"stitch": {"ok": False, "error": "OSError: disk full"}}
+    with caplog.at_level("INFO"):
+        asked, batches = _stitch_poll(monkeypatch, tmp_path, True, [row])
+    captures, stitched = str(tmp_path / "captures"), str(tmp_path / "stitched")
+    assert [a[:2] for a in asked] == [(captures, stitched)] and isinstance(asked[0][2], float), asked
+    assert len(batches) == 1 and batches[0][0] == [] and batches[0][-2:] == (stitched, captures), batches
+    s = capture.STATUS["stitch"]
+    assert (s["ok"], s["error"]) == (False, "OSError: disk full") and len(s["at"]) == 19, s
+    lines = [(r.levelname, r.getMessage()) for r in caplog.records if "stitch" in r.getMessage()]
+    assert lines == [
+        (
+            "WARNING",
+            "stitch: failed, so the stitched outputs are not current — OSError: disk full; the next try is in 6 h",
+        )
+    ]
+
+
+def test_a_poll_with_no_night_and_no_stitch_due_starts_no_child(monkeypatch, tmp_path):
+    asked, batches = _stitch_poll(monkeypatch, tmp_path, False, [])
+    assert len(asked) == 1 and batches == [] and "stitch" not in capture.STATUS
+
+
+def test_a_stitch_that_worked_is_a_status_and_one_info_line(monkeypatch, tmp_path, caplog):
+    with caplog.at_level("INFO"):
+        _stitch_poll(monkeypatch, tmp_path, True, [{"stitch": {"ok": True, "tools": ["a", "b"]}}])
+    assert capture.STATUS["stitch"]["tools"] == ["a", "b"]
+    assert [r.levelname for r in caplog.records if "stitched for 2 tool(s)" in r.getMessage()] == ["INFO"]

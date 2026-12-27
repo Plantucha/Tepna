@@ -68,12 +68,13 @@
  *   node tools/pat-window-oracle.mjs --selftest
  *   node tools/pat-window-oracle.mjs --dir <captures root> [--half-width 100] [--fiducial foot|cfd|half] [--ecg-axis linear|counter|piecewise] [--no-ecg-refine]
  * ══════════════════════════════════════════════════════════════════════════════════════════════ */
-import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { execSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isCliEntry } from './argv-guard.mjs';
+import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, producedByOf, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
@@ -534,6 +535,26 @@ export function oracleVerdict(res) {
     halves,
     admissibility
   };
+}
+
+/* A width in ms from the command line. Text and 0 give a band that no beat can be in, and the night then
+   reads as bad data. So the run refuses. */
+const widthOk = (v) => Number.isFinite(v) && v > 0;
+
+/* START THE TOOL ITSELF. A leg over a helper stays green when nobody calls the helper, so these legs read
+   the exit code AND the words of a child: exit 2 alone can come from another refusal. The folder holds one
+   made-up night with no signal file, so a lost guard never reaches a real night. */
+function withOwnRuns(use) {
+  const root = mkdtempSync(join(tmpdir(), 'pat-selftest-'));
+  mkdirSync(join(root, '2020-01-01'));
+  try {
+    use((...args) => {
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', root, ...args], { encoding: 'utf8', timeout: 60000 });
+      return { code: r.status, err: r.stderr, out: r.stdout };
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 }
 
 function selftest() {
@@ -1098,6 +1119,25 @@ function selftest() {
      admissibility assertions below left it printing 45/45, and `selftest-all.mjs`'s static half
      cannot see it because the print line carries no digit — the literal sits one hop away in a
      variable. Residue `2026-10-19-selftest-count-static-check-misses-a-one-hop-literal`. */
+  ok(
+    ['--nope', 'word', '--dir'].every((a) => !checkArgv([a], ARGV_SPEC).ok),
+    'an unknown flag, a stray word and a flag with no value stop the run'
+  );
+  ok(checkArgv(['--dir', 'x', '--half-width', '9', '--fiducial', 'foot', '--ecg-axis', 'linear', '--search-max', '9', '--json', '--no-ecg-refine'], ARGV_SPEC).ok, 'each flag of the tool is accepted');
+  ok(widthOk(100) && widthOk(0.5) && ![0, -1, Number.NaN, Number.POSITIVE_INFINITY].some(widthOk), 'a width is a number above 0');
+  withOwnRuns((run) => {
+    const nope = run('--nope');
+    ok(nope.code === 2 && /unknown flag --nope/.test(nope.err), 'the tool itself refuses an unknown flag');
+    for (const flag of ['--half-width', '--search-max']) {
+      for (const bad of ['abc', '0']) {
+        const r = run(flag, bad);
+        ok(r.code === 2 && r.err.includes(`${flag} must be`), `the tool itself refuses ${flag} ${bad}`);
+      }
+    }
+    const none = run('--search-max', '900');
+    ok(none.code === 2 && /1 night\(s\) offered/.test(none.err + none.out), 'a run that scores no night exits 2');
+    ok(none.out.includes('mode search 0–900 ms'), 'the header prints the search limit of this run');
+  });
   console.log(fails.length ? `SELFTEST FAIL (${fails.length}/${ran})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${ran}/${ran})`);
   return fails.length === 0;
 }
@@ -1434,7 +1474,7 @@ export function pickPair(dir, files) {
 
    ADDITIVE: every field the row already carried keeps its name and its value, and `run` supplies
    the knobs rather than this function restating a default. */
-export function jsonRow(label, isSession, res, v, run, coh) {
+export function jsonRow(label, isSession, res, v, run, coh, leg) {
   const r = run || {};
   const c = coh || {};
   return {
@@ -1445,6 +1485,9 @@ export function jsonRow(label, isSession, res, v, run, coh) {
     halfWidth: r.halfWidth ?? null,
     fiducial: r.fiducial ?? null,
     refine: r.refine ?? null,
+    /* The optical leg's reference: `false` says that it placed no plausible cadence, `null` unread. */
+    refVoted: leg?.refVoted ?? null,
+    nVoters: leg?.nVoters ?? null,
     mode: res.mode ?? null,
     modeB: res.modeB ?? null,
     modeBInPhys: res.modeBInPhys ?? null,
@@ -1494,8 +1537,14 @@ export function jsonRow(label, isSession, res, v, run, coh) {
 /** PURE. A run that scored no unit, whether none was offered or each one was refused, examined nothing. */
 export const runExit = (v) => (v.population.checked ? exitFor(v.status) : exitFor('NOT_RUN', { couldNotLook: true }));
 
+const ARGV_SPEC = {
+  valued: ['--dir', '--half-width', '--fiducial', '--ecg-axis', '--search-max'],
+  boolean: ['--json', '--no-ecg-refine', '--selftest', '--verdict-sample']
+};
+
 async function main() {
   const argv = process.argv.slice(2);
+  refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'pat-window-oracle' });
   if (argv.includes('--selftest')) process.exit(selftest() ? 0 : 1);
   const DIR = argv[argv.indexOf('--dir') + 1];
   const HW = Number(argv.includes('--half-width') ? argv[argv.indexOf('--half-width') + 1] : 100);
@@ -1528,6 +1577,14 @@ async function main() {
     console.log(JSON.stringify(runVerdict(sampleTally(), { commit: gitCommitShort(), evidence: ['<sample>'] }), null, 2));
     return;
   }
+  for (const [flag, v] of [
+    ['--half-width', HW],
+    ['--search-max', SMAX]
+  ]) {
+    if (widthOk(v)) continue;
+    console.error(`pat-window-oracle: ${flag} must be a number of ms above 0, not "${argv[argv.indexOf(flag) + 1]}".`);
+    process.exit(2);
+  }
   const JSON_OUT = argv.includes('--json');
   /* ONE record of the knobs, so every row states the run that produced it. */
   const RUN = { searchMax: SMAX, halfWidth: HW, fiducial: FID, ecgAxis: AXIS, refine: REFINE };
@@ -1554,6 +1611,7 @@ async function main() {
   const popBefore = snapshotNights(DIR, { re: NIGHT_RE });
   const nights = popBefore.nights.slice().sort();
   const scoredNights = [];
+  console.error(`input: ${DIR} \u2014 ${nights.length} night folder(s) offered`);
   /* Refuse a root whose recordings sit outside night directories — see rootLayoutVerdict. */
   const loose = entries.filter((e) => /_(ECG|PPG)\.txt$/i.test(e) && statSync(join(DIR, e)).isFile());
   const layout = rootLayoutVerdict(nights, loose, popBefore.rejectedNightShaped);
@@ -1562,7 +1620,7 @@ async function main() {
     process.exit(3);
   }
   console.log(
-    `half-width ±${HW} ms · fiducial ${FID} · ecg-axis ${AXIS}${REFINE ? '+refine' : ' (whole-sample R)'} · mode search 0–${MODE_SEARCH_MAX} ms · bands: <=${BAND_RECOVERED} RECOVERED, <${BAND_PARTIAL} PARTIAL, else NO RECOVERY; null must be beaten\n`
+    `half-width ±${HW} ms · fiducial ${FID} · ecg-axis ${AXIS}${REFINE ? '+refine' : ' (whole-sample R)'} · mode search 0–${SMAX} ms · bands: <=${BAND_RECOVERED} RECOVERED, <${BAND_PARTIAL} PARTIAL, else NO RECOVERY; null must be beaten\n`
   );
   /* A SESSION IS NOT A NIGHT, and the output must not let a reader spend it as one: the banner
      says so, the column is headed `session`, and the JSON row carries `session` instead of
@@ -1598,6 +1656,7 @@ async function main() {
   const adm = { bothIn: 0, aInBOut: 0, aOutBIn: 0, bothOut: 0, bModeAbsent: 0 };
   const ADM_KEY = { 'both-in': 'bothIn', 'A-in-B-out': 'aInBOut', 'A-out-B-in': 'aOutBIn', 'both-out': 'bothOut' };
   const admFlipped = [];
+  const refVote = { scored: 0, notVoted: 0 };
   for (const u of units) {
     const n = u.label;
     const dir = u.dir;
@@ -1650,7 +1709,7 @@ async function main() {
        back off the result so the two agree by construction rather than by a recomputation that the
        next fix here would desynchronise (the lesson `oracleNight` records above its own split). */
     const coh = coherenceCensus(Array.from(E.times), fTimes, { mid: res.mid });
-    if (JSON_OUT) jsonRows.push(jsonRow(n, SESSIONS, res, v, RUN, coh));
+    if (JSON_OUT) jsonRows.push(jsonRow(n, SESSIONS, res, v, RUN, coh, P));
     /* maxStepMs beside every piecewise row (frozen condition c): a mid-file step smears across one
        anchor gap under piecewise and can itself move a half-mode — discovered here, not post-hoc. */
     const axisNote = AXIS === 'piecewise' ? `  [maxStep ${E.maxStepMs == null ? 'n/a' : E.maxStepMs.toFixed(0) + ' ms'}]` : '';
@@ -1658,6 +1717,11 @@ async function main() {
       `${n}  ${res.mode.toFixed(0).padStart(5)}  ${String(res.narrowN).padStart(5)}  ${String(res.nLagsB ?? '—').padStart(6)}  ${String(res.nBSharedFoot ?? '—').padStart(6)}  ${res.narrowSd.toFixed(1).padStart(8)}  ${res.fullSd.toFixed(1).padStart(8)}  ${res.nullSd.toFixed(1).padStart(8)}   ${v.label}${axisNote}`
     );
     console.log('    ' + cohLine(coh));
+    refVote.scored++;
+    if (P.refVoted === false) {
+      refVote.notVoted++;
+      console.log(`    reference channel ${P.refpick.idx} placed no plausible cadence (${P.nVoters} channel(s) voted)`);
+    }
   }
   /* THE POPULATION THIS RUN COVERED, printed beside the tally it qualifies. `status` labels MOVEMENT
      of the night population under the run, never coverage; the rule line names what the rule refused.
@@ -1681,6 +1745,7 @@ async function main() {
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
   console.log('\nTALLY:', JSON.stringify(tally));
+  console.log(`REFERENCE VOTE: ${refVote.notVoted} of ${refVote.scored} scored ${SESSIONS ? 'session' : 'night'}(s) read a reference that did not vote`);
   console.log('HALVES-ADMISSIBILITY:', JSON.stringify(adm));
   for (const line of admFlipped) console.log('  half-dependent: ' + line);
   /* One object beside the prose — the reader above is a human, this one is a machine. */

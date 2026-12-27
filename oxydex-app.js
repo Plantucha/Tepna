@@ -15,7 +15,7 @@ import './oxydex-fusion.js';
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { APP_VERSION, _parserSource, handleFiles, oxyBuildNightElement, oxyBuildGangliorEvents } = window.OxyDex._bare;
+const { APP_VERSION, handleFiles, oxyBuildNightElement, oxyBuildGangliorEvents } = window.OxyDex._bare;
 // mutable page state: bridge bare window.allNights ↔ the DSP-owned OxyDex.allNights (the DSP's own
 // window proxy is spray-guarded and no longer installs here; sibling modules read it bare).
 Object.defineProperty(window, 'allNights', {
@@ -205,7 +205,7 @@ function exportJSON() {
       rtcOffsetS: _aRTC,
       rtcVerifiedAtMs: _aRTCAt,
       rtcResetSuspect: _aRTCReset,
-      hostAxis: nights.length === 1 ? OxyDex.attachHostAxis({ recording: {} }, nights[0]).recording.hostAxis : undefined
+      hostAxis: OxyDex.hostAxisBlock(nights)
     },
     ganglior_events: _events,
     // INTEGRATOR-THREE-CORNERED-HAT §2 — top-level per-epoch HR+motion feed (single-night only,
@@ -274,7 +274,7 @@ function exportCSV() {
         _covRows.push('Recorded Segments,' + csvNum(_cov.segments.length));
       }
     }
-    lines = lines.concat(['OxyDex Night Summary', 'Source,' + csvSafe(n.fname), 'Date,' + n.date, '', 'RECORDING', 'Duration (min),' + s.durationMin, 'Start,' + s.start, 'End,' + s.end], _covRows, [
+    lines = lines.concat(['OxyDex Night Summary', 'Source,' + n.fname, 'Date,' + n.date, '', 'RECORDING', 'Duration (min),' + s.durationMin, 'Start,' + s.start, 'End,' + s.end], _covRows, [
       '',
       'SPO2',
       'Mean SpO2 (%),' + s.meanSpo2,
@@ -284,9 +284,9 @@ function exportCSV() {
       'T95 (%),' + s.t95pct,
       'T90 (%),' + s.t90pct,
       '',
-      'T-INDEX',
-      'Threshold,% Time,Seconds'
+      'T-INDEX'
     ]);
+    lines.push(['Threshold', '% Time', 'Seconds']);
     [95, 94, 93, 92, 91, 90, 89, 88, 85, 80].forEach(function (t) {
       var _td = n.tIdx && (n.tIdx[t] || n.tIdx['t' + t]);
       if (_td) {
@@ -297,7 +297,7 @@ function exportCSV() {
            `secs: null` beside a real percentage, so the seconds are blanked WITH the percentage and
            never defaulted to 0. `csvNum` blanks an absent cell and prints a real 0 unchanged. */
         var _tMeas = _td.pct != null;
-        lines.push('T' + t + ',' + csvNum(_td.pct) + ',' + csvNum(_tMeas ? (_td.secs != null ? _td.secs : _td.sec) : null));
+        lines.push(['T' + t, csvNum(_td.pct), csvNum(_tMeas ? (_td.secs != null ? _td.secs : _td.sec) : null)]);
       }
     });
     lines = lines.concat([
@@ -318,7 +318,7 @@ function exportCSV() {
       ''
     ]);
     lines.push('', 'DEEP ANALYSIS', 'HR Spikes,' + (n.spikes ? n.spikes.length : ''));
-    if (n.spikes && n.spikes.length) lines.push('Spike #,Time,Baseline (bpm),Peak (bpm),Rise (bpm),Duration (s),SpO2 (%)');
+    if (n.spikes && n.spikes.length) lines.push(['Spike #', 'Time', 'Baseline (bpm)', 'Peak (bpm)', 'Rise (bpm)', 'Duration (s)', 'SpO2 (%)']);
     (Array.isArray(n.spikes) ? n.spikes : []).forEach(function (sp, i) {
       /* 🔴 §∅ — `null - null === 0` IN JS, so a detail-less spike published a 0 bpm RISE that reads
          exactly like a measured one: baseline and peak were already honest nulls (#3332, an imported
@@ -326,7 +326,7 @@ function exportCSV() {
          is now computed ONLY when both operands are present, and every numeric cell goes through
          `csvNum`, so an absent value is an empty field instead of the literal text `null`. */
       var _rise = typeof sp.peak === 'number' && isFinite(sp.peak) && typeof sp.baseline === 'number' && isFinite(sp.baseline) ? sp.peak - sp.baseline : null;
-      lines.push('Spike ' + (i + 1) + ',' + csvSafe(sp.time) + ',' + csvNum(sp.baseline) + ',' + csvNum(sp.peak) + ',' + csvNum(_rise) + ',' + csvNum(sp.duration) + ',' + csvNum(sp.spo2));
+      lines.push(['Spike ' + (i + 1), sp.time, csvNum(sp.baseline), csvNum(sp.peak), csvNum(_rise), csvNum(sp.duration), csvNum(sp.spo2)]);
     });
     if (n.period) lines.push('HR Periodicity,' + n.period.pattern + ' avg ' + n.period.avg + 'min');
     /* §∅ — `csvNum` blanks an absent count and prints a measured 0 unchanged; `|| 0` could not tell
@@ -504,14 +504,14 @@ function exportCSV() {
       lines.push('', 'ODI-1', '  ODI-1 (events/hr),' + n.odi1.odi1Rate, '  ODI-1 total events,' + n.odi1.odi1Total);
     }
     if (n.mos) {
-      lines.push('', 'OXIMETRY GRADE (ODI-4 and CT<90)', '  Grade (1-4),' + n.mos.mos, '  Grade limits,' + n.mos.mosLabel);
+      lines.push('', 'OXIMETRY GRADE (ODI-4 and CT<90)', '  Grade (1-4),' + csvNum(n.mos.mos), '  Grade limits,' + (n.mos.mosLabel || (n.mos.reason ? 'refused: ' + n.mos.reason : '')));
     }
     if (n.ahiEst) {
       lines.push(
         '',
         'AHI ESTIMATES (Derived)',
         '  AHI est. Lapat A2a (3 % dip rate),' + (n.ahiEst.ahiLapatA2a != null ? n.ahiEst.ahiLapatA2a.toFixed(1) : 'refused: ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')),
-        '  AHI est. internal linear model,' + n.ahiEst.ahiKulkas
+        '  AHI est. internal linear model,' + csvNum(n.ahiEst.ahiKulkas)
       );
     }
     if (n.extras) {
@@ -560,7 +560,7 @@ function exportCSV() {
     }
     if (n.patScore) {
       var ps = n.patScore;
-      lines.push('', 'PATTERN SCORES', '  Cheyne-Stokes Score (0-3),' + ps.csScore, '  Cheyne-Stokes Label,' + ps.csLabel);
+      lines.push('', 'PATTERN SCORES', '  Cheyne-Stokes Score (0-3),' + csvNum(ps.csScore), '  Cheyne-Stokes Label,' + ps.csLabel);
     }
     var _hasSP = n.dfa || n.fft || n.hrEnt || n.spo2Ent || n.ssi;
     if (_hasSP) {
@@ -697,7 +697,7 @@ function exportCSV() {
         // §∅ (Tern #23957) — the covered count is the denominator, as on the card; oxydex-fusion.js owns the text.
         ...oxyConfirmedApneaCsv(_F),
         '  Desat→Arousal Latency (s),' + (_F.medLat != null ? _F.medLat : ''),
-        '  Apnea Type,' + (_F.apneaType || ''),
+        '  Apnea Type,' + (_F.apneaType || (_F.apneaTypeReason ? 'not given (' + _F.apneaTypeReason + ')' : '')),
         '  Hypoxic Dose / Event (%-min),' + (_F.dosePerEv != null ? _F.dosePerEv : ''),
         '  Pulse vs ECG HR Δ (bpm),' + (_F.hrDelta != null ? _F.hrDelta : ''),
         '  Real rMSSD (ms),' + (_F.t.rmssd != null ? _F.t.rmssd : ''),
@@ -706,14 +706,14 @@ function exportCSV() {
         '  CRC-PLV During Surges,' + (_F.plvS != null ? _F.plvS : '')
       );
       Object.keys(_F.stageAgg).forEach(function (k) {
-        lines.push('  Nadir@' + k + ' (deepest% / mean% / n),' + _stageDepthCell(_F.stageAgg[k]));
+        lines.push(['  Nadir@' + k + ' (deepest% / mean% / n)', _stageDepthCell(_F.stageAgg[k])]);
       });
     }
     lines.push('', '---', '');
   });
-  // BOM + CRLF (RFC 4180 / Excel-safe); final pass blanks any stray missing token so
-  // an un-computed value is empty, never the literal "null"/"undefined"/"NaN" (≠ a real 0).
-  var _csv = ('\uFEFF' + lines.join('\r\n')).replace(/(^|,)(?:null|undefined|NaN)(?=,|\r|\n|$)/g, '$1');
+  // BOM + CRLF (RFC 4180). `csvLine` guards every cell: an absent value is empty, a number keeps its
+  // text (a real 0 stays 0), and text of a file cannot start a formula or open a second cell.
+  var _csv = '\uFEFF' + lines.map(csvLine).join('\r\n');
   download(_csv, exportName({ node: 'OxyDex', t0Ms: _aT0, kind: 'summary', ext: 'csv', spanDays: _aSpan }), 'text/csv');
 }
 
@@ -721,7 +721,13 @@ function downloadParser() {
   // Parser SOURCE download — a tool/utility snapshot, NOT a recording export, so it stays OFF the
   // <Node>_<date>_<kind> scheme (EXPORT-HYGIENE-FOLLOWUPS §4 interop precedent). Version-stamped, not
   // clock-stamped — the old _exportTs() here was a pure export-click wall-clock (the bug), now dropped.
-  download(_parserSource, 'OxyDex_' + APP_VERSION + '_parser.html', 'text/html');
+  // The copy is taken in OxyDex.src.html before the stored profile is drawn, so it holds no value of the person.
+  var page = typeof window.oxyPageCopy === 'function' ? window.oxyPageCopy() : null;
+  if (!page) {
+    setStatus('⚠ The page copy is not ready. Load the page again, then download it.');
+    return;
+  }
+  download(page, 'OxyDex_' + APP_VERSION + '_parser.html', 'text/html');
 }
 
 // ── Synthetic patient generator (shared coherence engine · dex-patient-gen.js) ──
@@ -748,9 +754,20 @@ function genSyntheticPatient() {
     setStatus && setStatus('⚠ ' + e.message, true);
   }
 }
+/* The demo link of the start page: the same generator, and a line that names the data as made up. */
+function openDemo() {
+  const h = document.querySelector('.topbar-title');
+  const mark = document.createElement('p');
+  mark.className = 'demo-mark';
+  mark.style.cssText = 'margin:8px 0;font-size:13px;font-weight:600;color:var(--amber,#ffb84d)';
+  mark.textContent = 'This page opened a demo with made-up data. It is no recording of a person.';
+  if (h) h.after(mark);
+  genSyntheticPatient();
+}
 (function () {
   var b = document.getElementById('genBtn');
   if (b) b.addEventListener('click', genSyntheticPatient);
+  if (b && location.hash === '#demo') window.addEventListener('load', () => setTimeout(openDemo, 200));
 })();
 
 // ═══════════════════════════════════════════

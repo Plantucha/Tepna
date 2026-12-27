@@ -313,7 +313,7 @@ function _eventsFromEnvelope(json, node) {
         return v != null;
       });
     if (abs.length) {
-      t0Ms = Math.min.apply(null, abs);
+      t0Ms = _minOf(abs);
       anchorDerived = true;
     }
   }
@@ -464,6 +464,8 @@ function _hatEpochs(json, t0Ms) {
 }
 
 function adaptEnvelopeNode(json, node, filename) {
+  /* The reads that held no number. `_gateRecord` moves them to `refusedValues` of this one record. */
+  var refused = /** @type {any[]} */ ([]);
   var r = _eventsFromEnvelope(json, node);
   var t0Ms = r.t0Ms,
     events = r.events;
@@ -637,25 +639,35 @@ function adaptEnvelopeNode(json, node, filename) {
        only knew the RICH summary's `glycemic{}`, so glucoseCV resolved to null on EVERY ganglior export,
        and fuseAutonomicGlycemic then published a glucose⟷autonomic coupling computed from the ECG slope
        ALONE — 0.44 with n=0 and no glucose value in it, surfaced as the "Autonomic⟷glycemic" KPI. */
-    summary.glucoseCV = _digNum(json, [
-      ['glucose', 'cv'],
-      ['glycemic', 'cv'],
-      ['variability', 'cv'],
-      ['glycemia', 'cv'],
-      ['summary', 'cv']
-    ]);
+    summary.glucoseCV = _digNum(
+      json,
+      [
+        ['glucose', 'cv'],
+        ['glycemic', 'cv'],
+        ['variability', 'cv'],
+        ['glycemia', 'cv'],
+        ['summary', 'cv']
+      ],
+      'glucoseCV',
+      refused
+    );
     summary.dawnSurge =
       // GlucoDex's light export writes glucose.dawn.medianDelta (present ⇒ ≥20 mg/dL, dawnPhenomenon);
       // the older read chain pointed only at pre-enrichment keys (riseMgdl is per-EVENT meta, not the
       // summary) and so resolved null for EVERY GlucoDex export — the un-fixed sibling of the §13
       // glucose.cv read-drift. medianDelta first, then the legacy shapes.
-      _digNum(json, [
-        ['glucose', 'dawn', 'medianDelta'],
-        ['glucose', 'dawn', 'riseMgdl'],
-        ['fusion', 'dawnSurge'],
-        ['dawn', 'surge'],
-        ['patterns', 'dawnPhenomenon', 'medianRiseMgdl']
-      ]);
+      _digNum(
+        json,
+        [
+          ['glucose', 'dawn', 'medianDelta'],
+          ['glucose', 'dawn', 'riseMgdl'],
+          ['fusion', 'dawnSurge'],
+          ['dawn', 'surge'],
+          ['patterns', 'dawnPhenomenon', 'medianRiseMgdl']
+        ],
+        'dawnSurge',
+        refused
+      );
     summary.glucoseAutonomicCorrelation = json.reserved && json.reserved.glucoseAutonomicCorrelation != null ? json.reserved.glucoseAutonomicCorrelation : f.r != null ? f.r : null;
     summary.autonomicInstabilitySlope = json.reserved && json.reserved.autonomicInstabilitySlope != null ? json.reserved.autonomicInstabilitySlope : null;
     // CLAMP-SATURATION (GLUCODEX-FOLLOWUPS §2): a clipped CGM (Abbott Lingo 55–200, etc.) under-counts
@@ -719,9 +731,9 @@ function adaptEnvelopeNode(json, node, filename) {
   if (node === 'PulseDex' || node === 'HRVDex' || node === 'PpgDex') {
     // These nodes' bare hrv.time.{sdnn,rmssd} ARE whole-record (single-window or
     // short readings), so they're directly comparable to ECGDex's wholeRecord axis.
-    summary.rmssd = _digNum(json, [['hrv', 'time', 'rmssd'], ['hrv', 'rmssd'], ['metrics', 'rmssd'], ['rmssd']]);
-    summary.sdnn = _digNum(json, [['hrv', 'time', 'sdnn'], ['hrv', 'sdnn'], ['metrics', 'sdnn'], ['sdnn']]);
-    summary.lfhf = _digNum(json, [['hrv', 'frequency', 'lfhf'], ['hrv', 'lfhf'], ['lfhf']]);
+    summary.rmssd = _digNum(json, [['hrv', 'time', 'rmssd'], ['hrv', 'rmssd'], ['metrics', 'rmssd'], ['rmssd']], 'rmssd', refused);
+    summary.sdnn = _digNum(json, [['hrv', 'time', 'sdnn'], ['hrv', 'sdnn'], ['metrics', 'sdnn'], ['sdnn']], 'sdnn', refused);
+    summary.lfhf = _digNum(json, [['hrv', 'frequency', 'lfhf'], ['hrv', 'lfhf'], ['lfhf']], 'lfhf', refused);
     summary.hrvWindow = 'wholeRecord';
     /* ── RESPIRATION FROM THE OPTICAL NODE (Heron's cross-family trace, verified 2026-09-02) ──
        PpgDex computes an RSA respiration rate and EXPORTS it at `hrv.frequency.respRate` with its
@@ -757,20 +769,20 @@ function adaptEnvelopeNode(json, node, filename) {
        'measurementMedian' instead, which the guard then reports as a REASONED, VISIBLE exclusion
        (crossWindowExcluded) rather than the silent null it used to be. */
     if (summary.rmssd == null && Array.isArray(json.measurements) && json.measurements.length) {
-      var _msd = json.measurements
-        .filter(function (m) {
-          return m && m.sdnn != null;
-        })
-        .map(function (m) {
-          return m.sdnn;
-        });
-      var _mrm = json.measurements
-        .filter(function (m) {
-          return m && m.rmssd != null;
-        })
-        .map(function (m) {
-          return m.rmssd;
-        });
+      // a reading that the number check refuses must not enter the median
+      var _spot = function (f) {
+        return json.measurements
+          .map(function (m) {
+            return m ? m[f] : null;
+          })
+          .filter(function (v) {
+            var why = _numRefusal(v, SUMMARY_RANGE[f][0], SUMMARY_RANGE[f][1]);
+            if (why) refused.push({ field: f, reason: why, v: v });
+            return v != null && !why;
+          });
+      };
+      var _msd = _spot('sdnn');
+      var _mrm = _spot('rmssd');
       var _med = function (a) {
         if (!a.length) return null;
         var b = a.slice().sort(function (x, y) {
@@ -999,6 +1011,7 @@ function adaptEnvelopeNode(json, node, filename) {
       : null;
   var _tchMod = _span ? null : _tchEngine();
   var _spanLost = !!(_tchMod && _tchMod.windowLostInScrub(json));
+  if (refused.length) summary.refusedReads = refused;
   var _envRecs = [
     {
       computeSpan: _span,
@@ -1058,6 +1071,8 @@ function adaptEnvelopeNode(json, node, filename) {
       // EXPORT-IDENTITY-FOLLOWUPS-II §1: carry the identity-free recording.contentId so dedupeRecs can
       // dedup on exact content identity (strongest signal) when the emitter stamped one; null = legacy export.
       contentId: (json.recording && json.recording.contentId) || null,
+      // E5 — the instrument the export names (PpgDex writes it; null: the export names none)
+      recDevice: (json.recording && typeof json.recording.device === 'string' && json.recording.device) || null,
       /* §6.2 — SPARSE coverage travels so overlap can be judged on RECORDED time (recSegments /
          segmentsOverlap). Null for every node that records continuously, which is all of them today
          except HRVDex — the envelope path is unchanged for those. */
@@ -1448,12 +1463,16 @@ function _dig(o, path) {
    constant RR series has rmssd 0. `_digNum` walks the same paths in the same order and stops at
    the first one holding a FINITE NUMBER, so a measured zero wins over every later alternative.
    A path holding a string, a boolean or NaN is NOT a number this adapter can publish, so the walk
-   skips it and the field ends null — the §∅ answer, because nothing there was readable. */
-function _digNum(o, paths) {
+   skips it and the field ends null — the §∅ answer, because nothing there was readable. When no path
+   holds a number, `refused` gets the value that was there, so the null has a reason. */
+function _digNum(o, paths, field, refused) {
+  var bad;
   for (var i = 0; i < paths.length; i++) {
     var v = _dig(o, paths[i]);
     if (typeof v === 'number' && isFinite(v)) return v;
+    if (v != null && bad === undefined) bad = v;
   }
+  if (bad !== undefined) refused.push({ field: field, reason: 'not-a-number', v: bad });
   return null;
 }
 
@@ -1873,6 +1892,10 @@ function adaptOxyDex(json, filename) {
         return e.impulse === 'spo2_desaturation' || e.impulse === 'desat_event';
       }).length
     };
+    /* The falls that the self-gate of OxyDex took out of ODI-4 and out of the events. Every count of falls
+       here is without them, so the number travels (Tern #29221). The key is there only above 0. */
+    var _leftOut = n.odi4 ? n.odi4.artifactExcluded : null;
+    if (typeof _leftOut === 'number' && isFinite(_leftOut) && _leftOut > 0) summary.desatsLeftOut = _leftOut;
     // Additive and conditional: a night that placed every event adds no key (byte-identical exports).
     if (_undated) {
       summary.undatedEvents = _undated;
@@ -2054,7 +2077,109 @@ function _dropWarnings(recs, filename) {
 }
 
 /* ── Top-level normalize: returns { recs:[NodeRec], warnings:[] } ──────────── */
+/* ── THE NUMBER CHECK AT THE FILE INTAKE (Tern #29186) ─────────────────────────────────────────────
+   An RMSSD of "40" as text beside 42 gave a median of 2021 and a divergence of 0 %, and the note said
+   "reliable". An AHI of -5 and a confidence of 2.5 or `true` went in with no warning. Each number that a
+   record carries now has a type and a range. A value outside them is null, `refusedValues` keeps the
+   field with the reason, a warning names it, and the rest of the file stays. The limits are wide: they
+   refuse what no body and no device gives, and they do not judge an unusual night. */
+var SUMMARY_RANGE = (function () {
+  var t = {};
+  var add = function (lo, hi, names) {
+    names.split(' ').forEach(function (n) {
+      t[n] = [lo, hi];
+    });
+  };
+  add(0, 200, 'residualAHI estAHI centralIndex obstructiveIndex hypopneaIndex cvhrIndex cvhrIndexWave odi4'); // events/h
+  add(0, 100, 'hrvQualityPct ledAgreementPct largeLeakPct periodicBreathingPct sleepEffPct wasoPct minSpo2 meanSpo2'); // %
+  add(0, 1, 'deepFraction remFraction supineFrac immobileFrac');
+  add(0, 2000, 'rmssd sdnn rmssdMs sdnnMs sdnnRobustMs sdnnIndex rmssdEpochMedian sdnnEpochMedian'); // ms
+  add(0, 300, 'pulseHr pulseHr1Hz rmssd1Hz hrVarSd1Hz'); // bpm
+  add(0, 100, 'respRateBrpm medianPressure'); // breaths/min, cmH2O
+  add(0, 48, 'therapyHours');
+  add(-1, 1, 'glucoseAutonomicCorrelation');
+  add(-Infinity, Infinity, 'dawnSurge autonomicInstabilitySlope');
+  add(0, Infinity, 'glucoseCV lfhf hypoxicBurden movementIndex cvhrEvents wakeMin stagedSleepMin unstagedMin');
+  return t;
+})();
+/* The smallest and the largest number of a list of any length. `Math.min.apply` throws a RangeError at
+   about 130,000 values, and a list of one item per event or per window can be longer (#29270). */
+function _minOf(list) {
+  var m = Infinity;
+  for (var i = 0; i < list.length; i++) m = Math.min(m, list[i]);
+  return m;
+}
+function _maxOf(list) {
+  var m = -Infinity;
+  for (var i = 0; i < list.length; i++) m = Math.max(m, list[i]);
+  return m;
+}
+/* Why a value is not accepted, or null when it is. An absent value (null) is not a refusal. */
+function _numRefusal(v, lo, hi) {
+  if (v == null) return null;
+  if (typeof v !== 'number' || !isFinite(v)) return 'not-a-number';
+  return v < lo || v > hi ? 'out-of-range' : null;
+}
+function _gateRecord(r) {
+  var out = {};
+  var note = function (field, reason, v) {
+    var k = field + '|' + reason;
+    out[k] = out[k] || { field: field, reason: reason, n: 0, first: v };
+    out[k].n++;
+  };
+  var s = r.summary || {};
+  (s.refusedReads || []).forEach(function (x) {
+    note(x.field, x.reason, x.v);
+  });
+  delete s.refusedReads;
+  Object.keys(SUMMARY_RANGE).forEach(function (f) {
+    var why = _numRefusal(s[f], SUMMARY_RANGE[f][0], SUMMARY_RANGE[f][1]);
+    if (!why) return;
+    note(f, why, s[f]);
+    s[f] = null;
+  });
+  (r.events || []).forEach(function (e) {
+    var c = _numRefusal(e.conf, 0, 1),
+      q = _numRefusal(e.sqi, 0, 1);
+    if (c) note('conf', c, e.conf);
+    if (q) note('sqi', q, e.sqi);
+    /* An absent quality reads as full quality (`effConf`), so an event whose quality is refused
+       loses its confidence too. */
+    if (c || q) e.conf = null;
+    if (q) e.sqi = null;
+  });
+  var list = Object.keys(out).map(function (k) {
+    return out[k];
+  });
+  if (list.length)
+    r.refusedValues = list.map(function (x) {
+      return { field: x.field, reason: x.reason, n: x.n };
+    });
+  return list;
+}
 function normalizeFile(json, filename) {
+  var res = _normalizeFile(json, filename);
+  res.recs.forEach(function (r) {
+    _gateRecord(r).forEach(function (x) {
+      var shown = typeof x.first === 'string' ? 'the text "' + x.first.slice(0, 20) + '"' : typeof x.first === 'object' ? 'an object' : String(x.first);
+      res.warnings.push(
+        '"' +
+          (filename || 'file') +
+          '" — ' +
+          r.node +
+          ' ' +
+          x.field +
+          ' ' +
+          shown +
+          (x.reason === 'not-a-number' ? ' is not a number' : ' is outside its range') +
+          (x.n > 1 ? ' (' + x.n + ' values)' : '') +
+          ', so it reads as absent. The rest of the file is used.'
+      );
+    });
+  });
+  return res;
+}
+function _normalizeFile(json, filename) {
   var warnings = [];
   if (json == null) {
     return { recs: [], warnings: ['Empty or unreadable JSON — skipped'] };
@@ -2265,7 +2390,8 @@ function _recSig(r) {
 }
 function dedupeRecs(existing, incoming) {
   var kept = [],
-    warns = [];
+    warns = [],
+    replaced = [];
   incoming.forEach(function (nr) {
     var nsig = nr.t0Ms == null ? _recSig(nr) : null;
     var dup = existing.concat(kept).find(function (e) {
@@ -2285,9 +2411,59 @@ function dedupeRecs(existing, incoming) {
     });
     if (dup) {
       warns.push(nr.label + ' looks like a duplicate of an already-loaded recording — skipped');
-    } else kept.push(nr);
+      return;
+    }
+    /* E5 (Tern #29119) — TWO EXPORTS OF ONE RECORDING ARE ONE VOTE. The id is a digest of the content,
+       so an export from another version of the app has another id, and each of the two then voted for
+       the same night. The start, the site and the device say that it is one recording. */
+    var twins = existing.concat(kept).filter(function (e) {
+      return replaced.indexOf(e) < 0 && _sameRecordingOtherContent(e, nr);
+    });
+    var better = twins.filter(function (e) {
+      return !_exportWins(nr, e);
+    })[0];
+    if (better) {
+      warns.push(_twinText(better, nr));
+      return;
+    }
+    twins.forEach(function (e) {
+      warns.push(_twinText(nr, e));
+      var at = kept.indexOf(e);
+      if (at >= 0) kept.splice(at, 1);
+      else replaced.push(e);
+    });
+    kept.push(nr);
   });
-  return { kept: kept, warns: warns };
+  // `replaced` names records of `existing` that a better export of the same recording takes the place of.
+  return { kept: kept, warns: warns, replaced: replaced };
+}
+function _recDevice(r) {
+  return (r && r.recDevice) || null;
+}
+function _sameRecordingOtherContent(a, b) {
+  if (a.node !== b.node || !_sameSite(a, b)) return false;
+  if (!a.contentId || !b.contentId || a.contentId === b.contentId) return false;
+  if (a.t0Ms == null || b.t0Ms == null || Math.abs(a.t0Ms - b.t0Ms) > 30000) return false;
+  // two devices that each state a name are two recordings: one host can start both in one second
+  var da = _recDevice(a),
+    db = _recDevice(b);
+  return da == null || db == null || da === db;
+}
+/* The longer export votes. An export with no known end loses to one with an end. The id decides a tie,
+   so the order in which the files load decides nothing. */
+function _exportWins(a, b) {
+  var wa = recWindow(a),
+    wb = recWindow(b);
+  var la = wa ? wa.endMs - wa.startMs : -1,
+    lb = wb ? wb.endMs - wb.startMs : -1;
+  return la !== lb ? la > lb : String(a.contentId) < String(b.contentId);
+}
+function _twinText(used, out) {
+  // two exports of one night have one label and can have one file name, so the id is there too
+  var nm = function (r) {
+    return '"' + (r._src || r.label) + '" (id ' + String(r.contentId).slice(0, 8) + ')';
+  };
+  return nm(out) + ' and ' + nm(used) + ' are two exports of one ' + used.node + ' recording with different content — ' + nm(used) + ' is used, ' + nm(out) + ' is left out';
 }
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -2956,7 +3132,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
       // recorded union with a NON-zero envelope is exactly the case worth seeing: the recordings
       // bracketed each other but never ran at the same time.
       overlapCoverage: _overlapCoverage(oxy, cardiac, _u, 0),
-      apneaAuthority: _deviceScoredAuthority(recs, null),
+      apneaAuthority: _deviceScoredAuthority(recs, null, oxy),
       desatObserver: desatObserver,
       matched: { desat: 0, surge: 0 },
       total: { desat: 0, surge: 0 },
@@ -2977,22 +3153,32 @@ function fuseApneaEvents(recs, dtMs, gate) {
     };
   var merged = _u.merged,
     totHrs = _u.hours;
-  function inUnion(tMs) {
+  function inUnion(tMs, beforeMs, afterMs) {
     for (var i = 0; i < merged.length; i++) {
-      if (tMs >= merged[i][0] - dtMs && tMs <= merged[i][1] + dtMs) return true;
+      if (tMs > merged[i][0] - beforeMs && tMs <= merged[i][1] + afterMs) return true;
     }
     return false;
+  }
+  /* D4 — THE INDEX COUNTS ONLY INSIDE THE HOURS THAT IT DIVIDES BY. Both pools took `dtMs` (120 s) of
+     slack on each side of the union, so six desaturations after a shared hour gave that hour an index
+     of 6. A desaturation now has to lie in the union. A surge keeps the slack for one purpose: it can
+     answer a desaturation that lies just inside the edge. A surge out there that answers none is in no
+     count and in no rate. `EVENT_STAMP_MS` is the cut of a date-less `HH:MM:SS` stamp: an event of the
+     first second can read up to 1 s before a start that holds milliseconds. */
+  var EVENT_STAMP_MS = 1000;
+  function inHours(e) {
+    return inUnion(e.tMs, EVENT_STAMP_MS, 0);
   }
 
   // ── Gather ALL desats / surges inside the union, then DEDUPE identical events
   //    (same impulse + tMs within 1 s) so the same night seen via two ECG
   //    recordings can't enter the pool twice. ────────────────────────────────
-  function gather(recList, types) {
+  function gather(recList, types, slackMs) {
     var pool = [],
       seen = {};
     recList.forEach(function (r) {
       _eventsOfType(r, types).forEach(function (e) {
-        if (!inUnion(e.tMs)) return;
+        if (slackMs > 0 ? !inUnion(e.tMs, slackMs, slackMs) : !inHours(e)) return;
         var key = e.impulse + '@' + Math.round(e.tMs / 1000);
         if (seen[key]) return;
         seen[key] = 1;
@@ -3004,11 +3190,11 @@ function fuseApneaEvents(recs, dtMs, gate) {
     });
     return pool;
   }
-  var desats = gather(oxy, DESAT_TYPES);
+  var desats = gather(oxy, DESAT_TYPES, 0);
   // EVENT-LEXICON §4 (OXYDEX-NODE-EXPORT-ENVELOPE-FOLLOWUPS-II §3): cvhr_surge DROPPED — no node
   // emits it (ECGDex + PpgDex emit autonomic_surge for CVHR surges); autonomic_arousal stays for the
   // legacy OxyDex bare-array synthesis fallback. Canonical surge name is autonomic_surge.
-  var surges = gather(cardiac, ['autonomic_surge', 'autonomic_arousal']);
+  var surges = gather(cardiac, ['autonomic_surge', 'autonomic_arousal'], dtMs);
 
   // ── Single global matching pass: each desat → nearest UNUSED surge whose
   //    latency passes the DIRECTIONALITY GATE (−lead ≤ lat ≤ +trail). A surge
@@ -3061,8 +3247,9 @@ function fuseApneaEvents(recs, dtMs, gate) {
   // surges rejected purely on direction (a surge that LEADS a desat too far) are
   // still surfaced as unmatched, same as surges with no nearby desat.
   var unmatchedSurge = surges.filter(function (s, si) {
-    return !usedSurge.has(si);
+    return !usedSurge.has(si) && inHours(s);
   });
+  var nSurges = usedSurge.size + unmatchedSurge.length; // D4 — the surges of the hours, and the edge ones that answered
   findings.sort(function (a, b) {
     return a.tMs - b.tMs;
   });
@@ -3122,8 +3309,9 @@ function fuseApneaEvents(recs, dtMs, gate) {
      is the RATE: one body has one autonomic surge rate however many devices watch it. So the null model
      takes its rate from a SINGLE observer, chosen by the HR_AUTHORITY ladder that already exists for
      exactly this judgement, while every observer remains eligible to confirm. */
-  var _surgeByNode = {};
-  surges.forEach(function (sv) {
+  var _surgeByNode = {},
+    _surgesInHours = surges.filter(inHours); // D4 — the rate divides by the union, so it counts in the union
+  _surgesInHours.forEach(function (sv) {
     var n = sv.node || 'ECGDex';
     _surgeByNode[n] = (_surgeByNode[n] || 0) + 1;
   });
@@ -3135,7 +3323,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
     return a < b ? -1 : 1;
   });
   var _rateNode = _surgeNodes.length ? _surgeNodes[0] : null;
-  var _rateCount = _rateNode ? _surgeByNode[_rateNode] : surges.length;
+  var _rateCount = _rateNode ? _surgeByNode[_rateNode] : _surgesInHours.length;
   var surgeRate = unionSec > 0 ? _rateCount / unionSec : 0; // surges per second, from ONE observer
   var winSec = leadMaxSec + trailMaxSec;
   /* §4.2 — EXACT per-desat probability. `min(1, rate*win)` is the linear approximation and
@@ -3199,7 +3387,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
   // desat that fell outside the cardiac window is EXCLUDED, never counted as a miss (the ×0.72
   // anti-coupling artifact). Additive + guarded: the headline (findings/AHI/belowChance above) is
   // UNCHANGED; `coupling.real`/`.lift` are the rigorous verdict, and MUST be read only where
-  // `usable` (neither underpowered nor saturated). On a single night few desats ⇒ usually
+  // `usable` (not underpowered, not saturated, and no short pieces that can hide a link). On a single night few desats ⇒ usually
   // underpowered, and the block honestly says so instead of over-claiming. */
   var _EC = (typeof EventCoupling !== 'undefined' && EventCoupling) || (typeof window !== 'undefined' && window.EventCoupling) || null;
   var coupling = null;
@@ -3227,7 +3415,12 @@ function fuseApneaEvents(recs, dtMs, gate) {
     var _opts = { window: [-leadMaxSec * 1000, trailMaxSec * 1000], coverage: merged };
     if (_ecShifts) _opts.nullShifts = _ecShifts;
     var ec = _EC.coupling(desats, surges, _opts);
-    var usable = !ec.underpowered && !ec.saturated;
+    /* In short pieces of coverage many shifts wrap back to near the real order, so a true link can get a
+       high p (event-coupling.js, SHORT-PIECE CAVEAT). `nullHidesLink` is TRUE when these shifts alone can
+       keep p at or above alpha. A p below alpha stays good there, because they can only make p larger. */
+    var _ecSig = isFinite(ec.pPerm) && ec.pPerm < COUPLING_ALPHA;
+    var nullHidesLink = !_ecSig && ec.nullPcts.length > 0 && (1 + ec.nullRealigned) / (1 + ec.nullPcts.length) >= COUPLING_ALPHA && ec.nullRealigned > 0;
+    var usable = !ec.underpowered && !ec.saturated && !nullHidesLink;
     coupling = {
       lift: ec.lift,
       observedPct: ec.observedPct,
@@ -3236,6 +3429,8 @@ function fuseApneaEvents(recs, dtMs, gate) {
       underpowered: ec.underpowered,
       saturated: ec.saturated,
       maxLift: ec.maxLift,
+      nullRealigned: ec.nullRealigned,
+      nullHidesLink: nullHidesLink,
       n: ec.n,
       hits: ec.hits,
       excluded: ec.excluded,
@@ -3251,7 +3446,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
          trials (162 fired, every one of them `usable`). It is now the exact one-sided permutation
          p-value against this window's own surrogates. `usable` still gates it, because a p-value on
          an underpowered or saturated window answers a question nobody should be asking. */
-      real: usable && isFinite(ec.pPerm) && ec.pPerm < COUPLING_ALPHA
+      real: usable && _ecSig
     };
   }
 
@@ -3261,7 +3456,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
      `null` with the reason. A 0 over a REAL pool stays a measured zero: the pairs existed and none
      held. The desat side is deliberately NOT a refusal reason here, because a night with surges and
      no desat measured an index of 0 against a real population. */
-  var _ahiReason = !(totHrs > 0) ? 'no-overlap' : surges.length === 0 ? 'no-surge-population' : null;
+  var _ahiReason = !(totHrs > 0) ? 'no-overlap' : nSurges === 0 ? 'no-surge-population' : null;
   var ahi = _ahiReason == null ? +(nConf / totHrs).toFixed(2) : null;
   /* ∅ A1 — one reportability answer, read by the return field below AND by the device
      reconciliation. An index that does not clear the chance null is not a figure to reconcile
@@ -3272,7 +3467,16 @@ function fuseApneaEvents(recs, dtMs, gate) {
      `_noAttribution` is set only by the reduced runs below; it suppresses the recursion and nothing
      the figure is computed from. */
   var contributions = gate._noAttribution ? null : apneaIndexContributions(recs, dtMs, gate, ahi);
+  var leftOut = oxy.reduce(function (s, o) {
+    var meets = cardiac.some(function (c) {
+      var w = recWindow(o),
+        x = recWindow(c);
+      return !!w && !!x && x.startMs < w.endMs && w.startMs < x.endMs;
+    });
+    return meets && o.summary && o.summary.desatsLeftOut ? s + o.summary.desatsLeftOut : s;
+  }, 0);
   return {
+    ...(leftOut > 0 ? { desatsLeftOut: leftOut } : {}),
     findings: findings,
     confirmedAHI: ahi,
     confirmedAHIReason: _ahiReason,
@@ -3286,10 +3490,10 @@ function fuseApneaEvents(recs, dtMs, gate) {
        moved it, and count the segments. `basis:'envelope'` means no node declared coverage — the two
        hours figures are then equal by construction, which is itself the honest statement. */
     overlapCoverage: _overlapCoverage(oxy, cardiac, _u, totHrs),
-    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null),
+    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null, oxy),
     desatObserver: desatObserver,
     matched: { desat: nConf, surge: nConf },
-    total: { desat: desats.length, surge: surges.length },
+    total: { desat: desats.length, surge: nSurges },
     unmatched: { desat: unmatchedDesat, surge: unmatchedSurge },
     consequence: consequence,
     nullModel: {
@@ -3420,29 +3624,55 @@ function apneaIndexContributions(recs, dtMs, gate, confirmedIndex) {
    apneas, which produce no desat→surge signature — so the confirmed index is ≤
    device AHI by construction; the gap ≈ central / non-desaturating events. A
    confirmed index ABOVE device AHI flags a scoring conflict. */
-function _deviceScoredAuthority(recs, confirmedIndex) {
-  var cpap = _byNode(recs, 'CPAPDex');
-  for (var ci = 0; ci < cpap.length; ci++) {
-    var cs = cpap[ci].summary || {};
-    if (cs.residualAHI != null) {
-      var dev = cs.residualAHI;
-      return {
-        source: 'device-scored',
-        node: 'CPAPDex',
-        ahi: dev,
-        components: {
-          central: cs.centralIndex != null ? cs.centralIndex : null,
-          obstructive: cs.obstructiveIndex != null ? cs.obstructiveIndex : null,
-          hypopnea: cs.hypopneaIndex != null ? cs.hypopneaIndex : null
-        },
-        therapyHours: cs.therapyHours != null ? cs.therapyHours : null,
-        confirmedIndex: confirmedIndex != null ? confirmedIndex : null,
-        residualGap: confirmedIndex != null ? +(dev - confirmedIndex).toFixed(2) : null,
-        agreement: confirmedIndex != null ? (confirmedIndex <= dev * 1.2 ? 'consistent' : 'confirmed-exceeds-device') : null
-      };
-    }
-  }
-  return null;
+/* THE TIME SELECTS THE CPAP NIGHT (Tern #29186). The card took the first CPAP file and tested no time, so
+   a CPAP night one week later gave its AHI to the ring night, with the word "consistent". Only a CPAP night
+   with recorded time in common with the ring night counts now. When none has, `ahi` is null and `reason`
+   says why. When more than one has, `nights` names each, `ahi` is the one with the most common time, and no
+   gap is given: the confirmed index then covers more than that one night. */
+function _deviceScoredAuthority(recs, confirmedIndex, ringRecs) {
+  var cpap = _byNode(recs, 'CPAPDex').filter(function (r) {
+    return r.summary && r.summary.residualAHI != null;
+  });
+  if (!cpap.length) return null;
+  var unknown = 0;
+  var nights = cpap
+    .map(function (r) {
+      var ms = 0;
+      (ringRecs || []).forEach(function (o) {
+        overlapIntervals(o, r).forEach(function (iv) {
+          ms += iv[1] - iv[0];
+        });
+      });
+      if (!ms && !recWindow(r)) unknown++;
+      return { rec: r, startMs: r.t0Ms, ahi: r.summary.residualAHI, overlapMin: +(ms / 60000).toFixed(1), ms: ms };
+    })
+    .filter(function (n) {
+      return n.ms > 0;
+    })
+    .sort(function (a, b) {
+      return b.ms - a.ms || a.startMs - b.startMs || a.ahi - b.ahi;
+    });
+  var cs = nights.length ? nights[0].rec.summary : {};
+  var dev = nights.length ? nights[0].ahi : null;
+  var ci = nights.length === 1 && confirmedIndex != null ? confirmedIndex : null;
+  return {
+    source: 'device-scored',
+    node: 'CPAPDex',
+    ahi: dev,
+    reason: nights.length ? null : unknown ? 'cpap-window-unknown' : 'no-cpap-night-overlap',
+    nights: nights.map(function (n) {
+      return { startMs: n.startMs, ahi: n.ahi, overlapMin: n.overlapMin };
+    }),
+    components: {
+      central: cs.centralIndex != null ? cs.centralIndex : null,
+      obstructive: cs.obstructiveIndex != null ? cs.obstructiveIndex : null,
+      hypopnea: cs.hypopneaIndex != null ? cs.hypopneaIndex : null
+    },
+    therapyHours: cs.therapyHours != null ? cs.therapyHours : null,
+    confirmedIndex: ci,
+    residualGap: ci != null ? +(dev - ci).toFixed(2) : null,
+    agreement: ci != null ? (ci <= dev * 1.2 ? 'consistent' : 'confirmed-exceeds-device') : null
+  };
 }
 
 /* Poisson survival P(X ≥ k) for mean `lam` — small λ, small k; pure + stable. */
@@ -4489,15 +4719,21 @@ function _hrvSharedShare(srcs) {
   return { share: sharedMs / minSpanMs, sharedMs: sharedMs, minSpanMs: minSpanMs, reason: null };
 }
 
+/* D3 — the frame is the one of `overlapInterval`: real instants when every source declares an offset,
+   the wall clock when one does not. The window goes back in the frame of the first source. */
 function _hrvSharedWindow(srcs) {
   var lo = -Infinity,
     hi = Infinity,
     n = 0;
+  var zoned = srcs.every(function (s) {
+    return s.offsetMin != null;
+  });
   for (var i = 0; i < srcs.length; i++) {
     var w = recWindow(srcs[i]);
     if (!w) return null;
-    lo = Math.max(lo, w.startMs);
-    hi = Math.min(hi, w.endMs);
+    var toFirst = zoned ? (srcs[0].offsetMin - srcs[i].offsetMin) * 60000 : 0;
+    lo = Math.max(lo, w.startMs + toFirst);
+    hi = Math.min(hi, w.endMs + toFirst);
     n++;
   }
   return n && isFinite(lo) && isFinite(hi) && hi > lo ? [lo, hi] : null;
@@ -5526,7 +5762,7 @@ function compareBeatIntervals(recs) {
         refused: refused,
         medianDiffMs: diff.length ? +median(diff).toFixed(2) : null,
         medianAbsMs: abs.length ? +median(abs).toFixed(2) : null,
-        worstAbsMs: abs.length ? Math.max.apply(null, abs) : null,
+        worstAbsMs: abs.length ? _maxOf(abs) : null,
         // the same fit against other beats, with the count of windows that could give it
         wrongAbsMs: wrong.length ? +median(wrong).toFixed(2) : null,
         nWrong: wrong.length,
@@ -5839,7 +6075,7 @@ function searchClockShifts(recs, skip) {
     return (
       list.every(function (w) {
         return w.out.shifted;
-      }) && Math.max.apply(null, off) - Math.min.apply(null, off) <= SHIFT_STEP_SEC
+      }) && _maxOf(off) - _minOf(off) <= SHIFT_STEP_SEC
     );
   };
   // The rows that name `u` as the wrong clock, or null.
@@ -5975,27 +6211,51 @@ function searchClockShifts(recs, skip) {
   return { findings: findings, pairs: pairs, reason: null };
 }
 function fuseHeartRate(recs) {
-  var cand = recs.filter(function (r) {
-    return !r.dateUnknown && r.series && r.series.hr;
-  });
+  /* THE FILE ORDER DECIDES NOTHING (Tern #29186). Two files of one node gave a bias of -1 or -30 bpm by
+     load order. The order below comes from the records, one file of each node is compared, and
+     `leftOut` names each other file. */
+  var cand = recs
+    .filter(function (r) {
+      return !r.dateUnknown && r.series && r.series.hr;
+    })
+    .map(function (r) {
+      return { rec: r, night: _rateNight(r.node, r, r.series.hr, HR_SPEC), key: [r.node, _recSite(r) || '', r.contentId || '', JSON.stringify(r.series.hr)].join('|') };
+    })
+    .sort(function (a, b) {
+      return a.rec.t0Ms - b.rec.t0Ms || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    });
   if (cand.length < 2) return null;
   var best = /** @type {any[]} */ ([]);
   cand.forEach(function (seed) {
     var grp = cand.filter(function (r) {
-      return r === seed || _mayOverlap(seed, r);
+      return r === seed || _mayOverlap(seed.rec, r.rec);
     });
     if (grp.length > best.length) best = grp;
   });
   var src = HR_NODE_ORDER.map(function (node) {
-    return best.filter(function (r) {
-      return r.node === node;
-    })[0];
+    // of two files of one node, the one with more windows is compared; the order above decides a tie
+    return best
+      .filter(function (r) {
+        return r.rec.node === node;
+      })
+      .sort(function (a, b) {
+        return b.night.n - a.night.n;
+      })[0];
   })
     .filter(Boolean)
     .map(function (r) {
-      return { node: r.node, rec: r, ser: r.series.hr, night: _rateNight(r.node, r, r.series.hr, HR_SPEC) };
+      return { node: r.rec.node, rec: r.rec, ser: r.rec.series.hr, night: r.night, from: r };
     });
   if (src.length < 2) return null;
+  var leftOut = cand
+    .filter(function (c) {
+      return !src.some(function (s) {
+        return s.from === c;
+      });
+    })
+    .map(function (c) {
+      return { node: c.rec.node, site: _recSite(c.rec), startMs: c.rec.t0Ms, reason: best.indexOf(c) >= 0 ? 'another-file-of-this-node' : 'another-night' };
+    });
   // ∅ A node that is on this night and gives no series is named, with its reason.
   var absent = /** @type {any[]} */ ([]);
   recs.forEach(function (r) {
@@ -6041,6 +6301,7 @@ function fuseHeartRate(recs) {
       return { node: s.node, stat: s.ser.stat, bpm: v.length ? +_meanOf(v).toFixed(1) : null };
     }),
     absentSources: absent,
+    ...(leftOut.length ? { leftOut: leftOut } : {}),
     cellSec: RESP_CELL_SEC,
     pairMin: RESP_PAIR_MIN,
     series: src.map(function (s) {
@@ -6116,6 +6377,23 @@ function _overlapComponents(items, ov) {
     });
 }
 
+function _hrvWindowOf(s) {
+  return (s.summary && s.summary.hrvWindow) || 'wholeRecord';
+}
+/* The window that most sources of the group share. On a tie the whole record wins, then the name, so
+   the order of the sources decides nothing. */
+function _majorityWindow(g) {
+  var n = {};
+  g.forEach(function (s) {
+    var w = _hrvWindowOf(s);
+    n[w] = (n[w] || 0) + 1; // absence-ok: a tally of sources per window
+  });
+  return Object.keys(n).sort(function (a, b) {
+    if (n[a] !== n[b]) return n[b] - n[a];
+    if ((a === 'wholeRecord') !== (b === 'wholeRecord')) return a === 'wholeRecord' ? -1 : 1;
+    return a < b ? -1 : 1;
+  })[0];
+}
 function fuseHRVConsensus(recs, dtMs) {
   var sources = recs.filter(function (r) {
     return ['ECGDex', 'PulseDex', 'HRVDex', 'PpgDex'].indexOf(r.node) >= 0 && !r.dateUnknown && r.summary && (r.summary.rmssd != null || r.summary.sdnn != null);
@@ -6131,11 +6409,20 @@ function fuseHRVConsensus(recs, dtMs) {
     })
     .map(function (g) {
       // R8: compare only sources sharing the same HRV window (all wholeRecord today).
-      var win = (g[0].summary && g[0].summary.hrvWindow) || 'wholeRecord';
+      /* E4 (Tern #29119) — THE LARGEST GROUP OF EQUAL WINDOWS WINS. The first source set the window, so
+         one source with another window, sorted first, left two that agree with nothing to compare. */
+      var win = _majorityWindow(g);
       var likeWin = g.filter(function (s) {
-        return ((s.summary && s.summary.hrvWindow) || 'wholeRecord') === win;
+        return _hrvWindowOf(s) === win;
       });
       var crossWindow = likeWin.length < g.length;
+      var crossWindowSources = g
+        .filter(function (s) {
+          return _hrvWindowOf(s) !== win;
+        })
+        .map(function (s) {
+          return s.node + ' (' + _hrvWindowOf(s) + ')';
+        });
       // R-quality: a grossly motion/coverage-compromised source (e.g. a trashed wrist-PPG
       // night) otherwise fabricates a false cross-device 'divergence'. Prune sources below
       // a quality floor — but only while ≥2 trustworthy sources remain.
@@ -6156,7 +6443,25 @@ function fuseHRVConsensus(recs, dtMs) {
       });
       var lowQ = likeWin.map(_hrvUntrusted).filter(Boolean);
       var like = usable.length >= 2 ? usable : likeWin;
+      /* TWO NODES CAN READ ONE STRAP (Tern #29177). Their agreement then compares two calculations and
+         not two measurements. A file can state its device, so the block says what the files state. */
+      var _devs = like.map(_recDevice);
+      var _devStated = _devs.every(Boolean);
+      // one name at two sites is two devices of one model
+      var _oneDevice =
+        _devStated &&
+        like.every(function (s, i) {
+          return _devs[i] === _devs[0] && _sameSite(s, like[0]);
+        });
+      var _deviceText = _oneDevice
+        ? ' All sources state one device (' + _devs[0] + '), so this compares the calculations and is no second measurement.'
+        : _devStated
+          ? ''
+          : ' Not each file states its device, so one device can stand behind more than one source.';
       var lowQExcluded = usable.length >= 2 && lowQ.length ? lowQ : null;
+      /* E4 — THE FLOOR APPLIES ONLY WHILE TWO GOOD SOURCES REMAIN, so a source below it can stay in the
+         comparison. Its value is shown, and an agreement with it does not make the state reliable. */
+      var lowQKept = usable.length < 2 && lowQ.length ? lowQ : null;
       /* DEEP-AUDIT 2026-07-22 finding A: PpgDex's bare hrv.time.sdnn (summary.sdnn) is a
          WHOLE-RECORD optical SDNN that runs baseline-wander-inflated (~+26% vs chest ECG per
          its own sdnnNote); summary.sdnnRobustMs (hrv.time.sdnnRobust, the quality-gated per-5-min
@@ -6255,6 +6560,10 @@ function fuseHRVConsensus(recs, dtMs) {
          see how little the two recordings had in common. */
       var _shared = _hrvSharedShare(like);
       var _shortShared = _shared.share != null && _shared.share < HRV_SHARED_SHARE_MIN;
+      /* D3 — NO COMMON TIME IS THE STRONGEST FORM OF THAT REFUSAL. `_overlapComponents` chains, so
+         records at 0-4 h, 3-7 h and 6-10 h form one group while no instant lies in all three. The share
+         is null there, a null did not refuse, and the block said that they agree. */
+      var _noShared = _shared.share == null;
       /* Narrowed once, here, so the sentence below reads two numbers rather than two maybe-nulls.
          Both stay 0 unless the refusal fired, and only the refusal arm reads them. */
       var _sharedMinutes = 0,
@@ -6263,7 +6572,7 @@ function fuseHRVConsensus(recs, dtMs) {
         _sharedMinutes = Math.round(_shared.sharedMs / 60000);
         _sharedPct = Math.round(_shared.share * 100);
       }
-      var comparable = worst != null && !_shortShared;
+      var comparable = worst != null && !_shortShared && !_noShared;
       /* 2026-11-12 · residue `2026-11-11-hrv-divergence-note-names-no-metric`. The note quoted
          `worst` beside the literal "RMSSD/SDNN", so a reader could not tell WHICH metric diverged.
          On the 2026-11-04 night it read 60 % while RMSSD agreed (29.2 vs 30.5 ms) and SDNN carried
@@ -6404,35 +6713,63 @@ function fuseHRVConsensus(recs, dtMs) {
         });
         if (_hw > 0) hrReconciled = +(_ha / _hw).toFixed(1);
       }
+      var _names = like
+        .map(function (s) {
+          return s.node;
+        })
+        .join(', ');
       var note =
-        (_shortShared
-          ? 'These sources overlap for only ' +
-            _sharedMinutes +
-            ' min, which is ' +
-            _sharedPct +
-            '% of the shortest record here — they describe DIFFERENT periods, so no divergence is published and agreement is neither confirmed nor denied. Sources: ' +
-            like
-              .map(function (s) {
-                return s.node;
-              })
-              .join(', ') +
+        (_noShared
+          ? 'These sources share no common time: each one overlaps another, and no moment lies in all of them. They describe DIFFERENT periods, so no divergence is published and agreement is neither confirmed nor denied. Sources: ' +
+            _names +
             '.'
-          : !comparable && _zeroMedian
-            ? 'A shared HRV metric has a median of 0, so its divergence has no denominator (zero-median) and no percentage is published — the values are compared, and the ratio is not. Per metric: ' +
-              _perMetric +
+          : _shortShared
+            ? 'These sources overlap for only ' +
+              _sharedMinutes +
+              ' min, which is ' +
+              _sharedPct +
+              '% of the shortest record here — they describe DIFFERENT periods, so no divergence is published and agreement is neither confirmed nor denied. Sources: ' +
+              like
+                .map(function (s) {
+                  return s.node;
+                })
+                .join(', ') +
               '.'
-            : !comparable
-              ? 'No HRV metric is carried by ≥2 of these sources (' +
-                like
-                  .map(function (s) {
-                    return s.node;
-                  })
-                  .join(', ') +
-                ') — nothing could be compared, so agreement is UNKNOWN, not confirmed.'
-              : worst > 30
-                ? 'Cross-device divergence ' + worst + '% on ' + _worstMetric + ' (' + win + ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' + _perMetric + '.'
-                : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
-        (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '');
+            : !comparable && _zeroMedian
+              ? 'A shared HRV metric has a median of 0, so its divergence has no denominator (zero-median) and no percentage is published — the values are compared, and the ratio is not. Per metric: ' +
+                _perMetric +
+                '.'
+              : !comparable
+                ? 'No HRV metric is carried by ≥2 of these sources (' +
+                  like
+                    .map(function (s) {
+                      return s.node;
+                    })
+                    .join(', ') +
+                  ') — nothing could be compared, so agreement is UNKNOWN, not confirmed.'
+                : worst > 30
+                  ? 'Cross-device divergence ' +
+                    worst +
+                    '% on ' +
+                    _worstMetric +
+                    ' (' +
+                    win +
+                    ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' +
+                    _perMetric +
+                    '.'
+                  : lowQKept
+                    ? 'Sources agree within ' +
+                      worst +
+                      '% on ' +
+                      win +
+                      ' HRV, but fewer than two of them pass the quality floor, so this agreement does not make the autonomic state reliable. Per metric: ' +
+                      _perMetric +
+                      '.'
+                    : 'Sources agree within ' + worst + '% on ' + win + ' HRV. The values match, and this does not show that they are correct. Per metric: ' + _perMetric + '.') +
+        (comparable && worst <= 30 ? _deviceText : '') +
+        (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '') +
+        (lowQKept ? ' Low-quality source(s) still in the comparison: ' + lowQKept.join(', ') + '.' : '') +
+        (crossWindow ? ' Left out, because the HRV window is not ' + win + ': ' + crossWindowSources.join(', ') + '.' : '');
       if (axisCaveats)
         note +=
           ' \u26a0 ' +
@@ -6456,12 +6793,18 @@ function fuseHRVConsensus(recs, dtMs) {
               ' ms², ' +
               tch.method +
               ') — down-weight it in the reconciled value.'
-            : ' TCH: the three sensors are not separable at n = ' + tch.n + ', so it names no noisiest one.';
+            : (tch.culpritReason === 'separation-not-testable'
+                ? ' TCH: the data cannot test if the three sensors are separable at n = ' + tch.n
+                : ' TCH: the three sensors are not separable at n = ' + tch.n) + ', so it names no noisiest one.';
       if (tchHR && tchHR.ok)
         note +=
           ' HR-hat: ' +
           // one shared opening bracket: the surface gate counts the brackets inside strings and comments too
-          (tchHR.culprit != null ? tchHR.culprit + ' is the noisiest HR estimator' : 'the three HR estimators are not separable at n = ' + tchHR.n) +
+          (tchHR.culprit != null
+            ? tchHR.culprit + ' is the noisiest HR estimator'
+            : tchHR.culpritReason === 'separation-not-testable'
+              ? 'the data cannot test if the three HR estimators are separable at n = ' + tchHR.n
+              : 'the three HR estimators are not separable at n = ' + tchHR.n) +
           ' (' +
           (tchHR.culprit != null ? 'σ≈' + (tchHR.sigma[tchHR.culprit] != null ? tchHR.sigma[tchHR.culprit].toFixed(1) : '?') + ' bpm, ' : '') +
           tchHR.method +
@@ -6497,7 +6840,7 @@ function fuseHRVConsensus(recs, dtMs) {
         rmssd: rm,
         sdnn: sd,
         lfhf: lf,
-        divergencePct: _shortShared ? null : worst,
+        divergencePct: _shortShared || _noShared ? null : worst,
         /* ∅ A2 — the population behind the comparison: how long the sources actually overlapped, and
            that length as a share of the shortest record. Null with a reason when no window resolved. */
         sharedWindowMin: _shared.sharedMs == null ? null : Math.round(_shared.sharedMs / 60000),
@@ -6507,6 +6850,12 @@ function fuseHRVConsensus(recs, dtMs) {
            per-metric blocks. A new field, so an older consumer reads the export unchanged. */
         divergenceMetric: _worstMetric,
         lowQualityExcluded: lowQExcluded,
+        /* E4 — present only when they name a source: the sources with another HRV window, and the
+           sources below the quality floor that stayed in the comparison. */
+        ...(crossWindow ? { crossWindowSources: crossWindowSources } : {}),
+        ...(lowQKept ? { lowQualityKept: lowQKept } : {}),
+        /* Present only when each source states one and the same device. */
+        ...(_oneDevice ? { oneDevice: _devs[0] } : {}),
         /* The machine-readable sibling of the \u26a0 above, and the selector the renderer reads to
            drop the card one tier. Additive: null on every block that compares one site. */
         axisCaveats: axisCaveats,
@@ -6517,10 +6866,10 @@ function fuseHRVConsensus(recs, dtMs) {
         /* The record that the one-corner rule of the ring held out, with its reason. Null when it held out none. */
         tchHRHeldOut: _hrBarred.length ? _hrBarred : null,
         hrReconciled: hrReconciled,
-        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : 'agreement',
+        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : lowQKept ? 'low-quality' : _oneDevice ? 'one-device' : 'agreement',
         /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
            two sources; a null reason beside an `incomparable` qc says no metric was shared. */
-        divergenceReason: _shortShared ? 'shared-window-too-short' : _zeroMedian ? 'zero-median' : null,
+        divergenceReason: _noShared ? _shared.reason : _shortShared ? 'shared-window-too-short' : _zeroMedian ? 'zero-median' : null,
         note: note
       };
     });
@@ -6598,6 +6947,31 @@ function fuseStagingConsensus(recs, remGapThresh) {
       var vals = g.map(function (s) {
         return { node: s.node, remPct: +(s.summary.remFraction * 100).toFixed(1), method: s.summary.stagingMethod || null };
       });
+      /* D3 (Tern #28985) — ONE GAP NEEDS ONE STRETCH OF NIGHT. The group chains on any overlap, so three
+         records with no common moment, and two 8 h records that share 20 min, both read as an agreement
+         here. The test, the floor and the two reasons are those of the HRV block. */
+      var _stShared = _hrvSharedShare(g);
+      var _stReason = _stShared.share == null ? _stShared.reason : _stShared.share < HRV_SHARED_SHARE_MIN ? 'shared-window-too-short' : null;
+      if (_stReason) {
+        var _stMin = _stShared.sharedMs == null ? null : Math.round(_stShared.sharedMs / 60000);
+        var _stWhy =
+          _stShared.share == null || _stMin == null
+            ? 'These sleep-stage sources share no common time: each one overlaps another, and no moment lies in all of them.'
+            : 'These sleep-stage sources overlap for only ' + _stMin + ' min, which is ' + Math.round(_stShared.share * 100) + '% of the shortest record here.';
+        return {
+          window: fmtDayShort(g[0].t0Ms),
+          nodes: g.map(function (s) {
+            return s.node;
+          }),
+          remByNode: vals,
+          remGapPct: null, // two parts of a night, not two readings of one part
+          disagreement: null,
+          unfusable: _stWhy,
+          unfusableReason: _stReason,
+          sharedWindowMin: _stMin,
+          note: _stWhy + ' They describe DIFFERENT periods, so no REM gap is computed and agreement is neither confirmed nor denied.'
+        };
+      }
       var fr = g.map(function (s) {
         return s.summary.remFraction;
       });
@@ -10147,13 +10521,28 @@ function _shiftRec(r, shift, keepHeartRate) {
   /* INTEGRATOR-COMPARATORS A3, A4 — these series ride the clock of the beats. A measured shift moves
      them. A fitted shift does not, by the rule for the heart rate. */
   var _comparatorSeries = ['beatDiff', 'motionVote', 'posture', 'stage'];
+  var _summarySeries = ['activitySeries', 'effortSeries', 'posture'].filter(function (k5) {
+    return copy.summary && Array.isArray(copy.summary[k5]) && copy.summary[k5].length;
+  });
   if (keepHeartRate) {
     var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].concat(_comparatorSeries).filter(function (k4) {
       return copy.series && copy.series[k4] != null;
     });
     if (copy.beats && copy.beats.tMs) kept.unshift('beats');
-    copy.clockAxisKept = kept;
+    copy.clockAxisKept = kept.concat(
+      _summarySeries.map(function (k6) {
+        return 'summary.' + k6;
+      })
+    );
     return copy;
+  }
+  /* D4 — THE SUMMARY HOLDS INSTANTS TOO. #8472 moved `series` and left these, so the motion gate and the
+     position split read the old axis beside moved events. */
+  if (_summarySeries.length) {
+    copy.summary = Object.assign({}, copy.summary);
+    _summarySeries.forEach(function (k7) {
+      copy.summary[k7] = _movedRows(copy.summary[k7], 'tMs');
+    });
   }
   if (copy.beats && copy.beats.tMs && typeof copy.beats.tMs.map === 'function') {
     copy.beats = Object.assign({}, copy.beats, {
@@ -11127,7 +11516,7 @@ function buildFusionExport(recs, fusion) {
         nullModel:
           'confirmedApneaIndex is published (reportable=true) only when the confirmed count exceeds a per-night Poisson chance expectation; otherwise findings carry belowChance=true + pSpurious and the index is withheld (R5).',
         apneaCoupling:
-          'apneaCoupling is the EventCoupling shuffled-null verdict for desat⟷surge: circular time-shift surrogates vs a coverage-aware baseline (coverage = the recording overlap, so a desat outside the cardiac window is excluded, not a miss). Read real/lift ONLY when usable (neither underpowered=expectedHits<3 nor saturated=maxLift<1.5). Additive to the Poisson nullModel; does not change reportability (§P7). ⚠️ SCALE STATEMENT (docs/COUPLING-BOUT-FPR-2026-09-20.md, 400 SHHS1 records): the circular-shift null cannot see SHARED MODULATION — two independent streams whose rates are both driven by one process FINER than the ±5–17 min shifts read as coupled, at 30 % of nights at the 5-min bout scale (87.6 % at 90 s, 13 % at 10 min, 4.4 % with none), and real OSA streams are bouted (median Fano 3.73). For desat⟷surge this is mostly moot — both are driven by the same apneas — but a significant lift on a pair whose only link is a shared bout process is the inherited kind about a third of the time. No per-record flag ships: the diagnostic was measured and rejected (AUC ≤ 0.76 vs a pre-registered 0.8).',
+          'apneaCoupling is the EventCoupling shuffled-null verdict for desat⟷surge: circular time-shift surrogates vs a coverage-aware baseline (coverage = the recording overlap, so a desat outside the cardiac window is excluded, not a miss). Read real/lift ONLY when usable (not underpowered=expectedHits<3, not saturated=maxLift<1.5, and not nullHidesLink=short coverage pieces put enough shifted copies back at the real order to hide a true link). Additive to the Poisson nullModel; does not change reportability (§P7). ⚠️ SCALE STATEMENT (docs/COUPLING-BOUT-FPR-2026-09-20.md, 400 SHHS1 records): the circular-shift null cannot see SHARED MODULATION — two independent streams whose rates are both driven by one process FINER than the ±5–17 min shifts read as coupled, at 30 % of nights at the 5-min bout scale (87.6 % at 90 s, 13 % at 10 min, 4.4 % with none), and real OSA streams are bouted (median Fano 3.73). For desat⟷surge this is mostly moot — both are driven by the same apneas — but a significant lift on a pair whose only link is a shared bout process is the inherited kind about a third of the time. No per-record flag ships: the diagnostic was measured and rejected (AUC ≤ 0.76 vs a pre-registered 0.8).',
         window:
           'window.overlapMin / overlapUnionMin = merged-union minutes where ≥2 nodes coincide (NOT a sum of pairwise overlaps); intersectionMin = minutes every dated NODE covers, over intersectionSegments separate stretches; pairwiseSumMin retained for transparency; nodesExcluded = dated nodes overlapping no OTHER node; every figure counts NODES, so samePairsExcluded pairs of one node\u2019s own files are left out (R3).',
         hrvConsensus: 'HRV consensus compares whole-record SDNN/RMSSD/LF-HF across nodes (window-normalized; epoch-scoped variants kept separately); same-window only (R8).',
@@ -11358,6 +11747,8 @@ function hrStatMixed(stats) {
 
 /* expose to other page scripts (plain global scope, but be explicit) */
 window.IntegratorDSP = {
+  minOf: _minOf,
+  maxOf: _maxOf,
   /* The order-statistic selector the clock fit reads its median and quartiles with — exported so the
      suite can assert the property the speed-up rests on: that it returns `sorted[k]` for every k,
      INCLUDING on heavy ties, where a selection that is merely "a median" would diverge. Without the
@@ -11395,6 +11786,7 @@ window.IntegratorDSP = {
   normalizeFile,
   consumeMeasurements,
   dedupeRecs,
+  SUMMARY_RANGE,
   recWindow,
   overlapInterval,
   runFusion,

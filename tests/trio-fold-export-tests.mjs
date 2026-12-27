@@ -189,6 +189,36 @@ same(
   );
 }
 
+/* ── TWO RING FILES OF ONE NIGHT ── In order they are one night. Where the second starts five minutes before
+   the first ends, OxyDex builds none, and the line of the fold says why and counts the files. */
+{
+  const p2 = (n) => String(n).padStart(2, '0');
+  const ringFile = (startSec, n) => {
+    const rows = ['Time,Oxygen Level,Pulse Rate,Motion'];
+    for (let i = 0; i < n; i++) {
+      const d = new Date(T0 + (startSec + i) * 1000);
+      rows.push(`${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()},${96 + (i % 2)},${58 + (i % 5)},0`);
+    }
+    return rows.join('\n') + '\n';
+  };
+  const run = (second) => {
+    const text = X.joinRingText([ringFile(0, 7200), ringFile(second, 7200)]);
+    const input = { text, fileMeta: { name: 'night.csv' } };
+    return { text, ex: ctx.OxyDex.compute(input, { ...opts, source: 'o2ring-csv' }), why: ctx.OxyDex.computeRefusal(input) };
+  };
+  const inOrder = run(7260);
+  same(inOrder.text.split('\n').filter((l) => l.startsWith('Time,')).length, 1, 'two ring files: the header is kept one time');
+  same(inOrder.text.trimEnd().split('\n').length, 14401, 'two ring files: every row is kept');
+  same([inOrder.ex !== null, inOrder.why], [true, null], 'two ring files in order build one night');
+  const overlap = run(6900);
+  same([overlap.ex, overlap.why && overlap.why.reason], [null, 'multiple-sessions'], 'two ring files that overlap build no night');
+  const line = X.ringRefusalText(overlap.why, 2);
+  same(line.includes('(multiple-sessions): ' + overlap.why?.detail) && line.endsWith('a join of 2 ring file(s)'), true, 'the line gives the reason, the detail and the count of the files');
+  same(X.ringRefusalText(null, 1), 'no night, and OxyDex names no reason; the input was a join of 1 ring file(s)', 'an unnamed refusal says that it has no name');
+}
+same(/if \(!ex\) throw new Error\(ringRefusalText\(OxyDex\.computeRefusal\(oxyIn\), parts\.length\)\);/.test(tb), true, 'trio-batch.mjs prints why the ring night was not built');
+same(/const text = joinRingText\(parts\);/.test(tb), true, 'trio-batch.mjs joins the ring files with the tested join');
+
 /* ── THE FOLD CALLS BOTH ── */
 for (const k of ['ecg', 'ppg', 'oxy']) same(tb.includes(`stateUncutSettle('${k}', ex`), true, `trio-batch.mjs measures the ${k} leg before the scrub`);
 same(/const lost = unreviewedDrops\(scrubbed\);/.test(tb), true, 'writeExport names a drop that nobody decided');
