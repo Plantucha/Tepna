@@ -2628,11 +2628,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // a null one through the Unifier. A shared function makes that class of drift impossible rather
   // than merely fixed once. Kept as a local alias so both call sites below read unchanged.
   // Units: mode = modal RR in ms, amo50 = amplitude of the mode in %, mxDMn = range in SECONDS.
-  function _baevskyGeom(nn) {
-    return window.ECGDSP.baevskyGeom(nn);
+  // It takes the RESULT: `baevskySeries` leaves out the interval across a hole, a clock seam or a blanked span.
+  function _baevskyGeom(r) {
+    return window.ECGDSP.baevskyGeom(window.ECGDSP.baevskySeries(r));
   }
   function _welltoryRowFor(r) {
-    const g = r.hrvAbsentReason ? _baevskyGeom([]) : _baevskyGeom(r.nn); // ∅ a zero-span series holds no interval
+    const g = _baevskyGeom(r);
     const mode = g.mode == null ? '' : g.mode,
       amo50 = g.amo50 == null ? '' : g.amo50,
       mxdmn = g.mxDMn == null ? '' : g.mxDMn;

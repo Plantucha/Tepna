@@ -432,6 +432,18 @@
   function surgeConf(ampBpm) {
     return ampBpm == null || !isFinite(ampBpm) ? null : +Math.max(0.45, Math.min(0.95, 0.45 + Math.min(ampBpm, 24) / 48)).toFixed(2);
   }
+  /* ∅ D7 (board #28977) — THE INTERVALS THAT THE GEOMETRY READS. `r.nn` keeps the interval ACROSS a
+     hole, and a range takes the longest value, so one hole of 40 s gave a variation range of 40 s and a
+     Stress Index near zero. The set is the one `meanRR` and `sdnn` read: no interval across a hole, a
+     clock seam or a blanked span. A result that carries only the hole mask uses that mask. A refused
+     family holds no interval at all. */
+  /** @param {any} r @returns {number[]} */
+  function baevskySeries(r) {
+    if (!r || r.hrvAbsentReason || !Array.isArray(r.nn)) return [];
+    if (Array.isArray(r.nnMeasured)) return r.nnMeasured;
+    const gap = r.nnSpansGap;
+    return Array.isArray(gap) ? r.nn.filter((_, i) => !gap[i]) : r.nn;
+  }
   function baevskyGeom(nn) {
     nn = nn || [];
     if (!nn.length) return { mode: null, amo50: null, mxDMn: null };
@@ -6122,6 +6134,7 @@
       timesSec: timesArr,
       ttSec: tt,
       nnMs: nn,
+      nnMeasured: noInterval ? [] : _rrMeasured, // the intervals of `meanRR` and `sdnn`, read by `baevskySeries`
       peaksIdx: peaks,
       refIdxFrac: refIdx,
       corrected: Array.from(nnRes.corrected),
@@ -8357,7 +8370,7 @@
     const accEx = r._accEx || (r.deviceACC && r.deviceACC.length && accExtras ? accExtras(r.deviceACC, r.accFs, r.t0Ms, axisEndSec(r), r.epochs, r.stages) : null);
     // per-5-min RRacc (median of high-confidence 30-s epochs) for timeseries alignment
     const accRespAt = ecgAccRespAt(accEx, r.epochs);
-    const _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP P4)
+    const _geom = baevskyGeom(baevskySeries(r)); // ∅ only the measured intervals · Baevsky-SI inputs for the envelope (FOLLOWUP P4)
     const out = {
       kernel: opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null,
       schema: {
@@ -13150,7 +13163,7 @@
       };
       var amb = !!r.ambulatory,
         lng = !!r.longRec;
-      var _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP-FINDINGS P4)
+      var _geom = baevskyGeom(baevskySeries(r)); // ∅ only the measured intervals · Baevsky-SI inputs for the envelope (FOLLOWUP-FINDINGS P4)
       /* ∅ F1 — `flatRuns` and `flatSec` are null when no scan ran, never 0: a consumer must be able
          to separate a record whose amplifier never stopped moving from one nobody scanned. */
       out.quality = {
@@ -13611,6 +13624,7 @@
      ECGDex: the first attempt put it on ECGDex, and the three legs that depend on it SKIPPED silently
      while the group still read 10/10 green. A leg that cannot run is not a gate. */
   global.ECGDSP.epochEngine = epochEngine;
+  global.ECGDSP.baevskySeries = baevskySeries; // ∅ D7 — the one interval set of the three callers
   global.ECGDSP.baevskyGeom = baevskyGeom; // FOLLOWUP-FINDINGS P4 — ONE source for both node-export builders (app buildV2 + orchestrate); pure, so the two are gateable against each other
   global.ECGDSP.compute = compute;
   global.ECGDSP.axisEndSec = axisEndSec;

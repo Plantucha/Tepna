@@ -82625,6 +82625,68 @@
       });
     });
 
+    /* ∅ D7 (board #28977) — THE BAEVSKY GEOMETRY READS THE INTERVALS THAT meanRR AND SDNN READ. Three
+       callers gave it `r.nn`, which keeps the interval ACROSS a hole. That one value is as long as the
+       hole, so the range MxDMn became the hole, and the Stress Index of HRVDex fell to near zero. */
+    group('ECGDex ∅ — the Baevsky range leaves out the interval across a hole', 'ecgdex-dsp · ecgdex-app · §∅ · absence', function (T) {
+      var E = env.ECGDSP,
+        eq = env.equiv && env.equiv.ecgdex_gapped;
+      if (!(E && typeof E.computeResult === 'function' && eq && eq.input)) {
+        T.skip('committed gapped ECG twin present', 'synthetic_ecgdex_h10_gapped.txt is COMMITTED, so this must run everywhere including CI');
+        return;
+      }
+      var res = E.computeResult(E.parseECG(eq.input), { rich: true });
+      var finite = res.nn.filter(function (v) {
+        return isFinite(v);
+      });
+      var rawMax = Math.max.apply(null, finite);
+      var held = res.nn.filter(function (v, i) {
+        return i > 0 && isFinite(v) && !(res.nnSpansGap && res.nnSpansGap[i]);
+      });
+      // Slot 0 is a copy: the first beat has no interval before it, and meanRR leaves it out also.
+      // Each interval of the twin outside its holes, so the expected range comes from the mask and not from the code under test.
+      var want = +((Math.max.apply(null, held) - Math.min.apply(null, held)) / 1000).toFixed(3);
+      T.ok('ANTI-VACUITY · the twin holds an interval across a hole, longer than 2 s', rawMax > 2000, rawMax);
+      T.ok('ANTI-VACUITY · the range of the other intervals is under 1 s', want > 0 && want < 1, want);
+      var rich = E.buildNodeExport(res, { rich: true }).hrv.time,
+        summary = E.buildSummaryExport(res, {}).hrv.time;
+      T.eq('the rich export gives the range of the measured intervals', rich.mxDMn, want);
+      T.eq('the summary export gives the same range', summary.mxDMn, want);
+      T.eq('both exports agree on the mode and its share', rich.mode + '/' + rich.amo50, summary.mode + '/' + summary.amo50);
+      // The share divides by the intervals that were measured, and not by the holes also.
+      var bin = held.filter(function (v) {
+        return Math.round(v / 50) * 50 === rich.mode;
+      }).length;
+      T.eq('AMo50 is the share of the measured intervals', rich.amo50, +((bin / held.length) * 100).toFixed(1));
+      // The Welltory row of the app, cut from the source.
+      var src = String((env.sources || {})['ecgdex-app.js'] || ''),
+        m = src.match(/\n {2}function _welltoryRowFor\([^]*?\n {2}}\n/),
+        h = src.match(/\n {2}function _baevskyGeom\([^]*?\n {2}}\n/);
+      T.ok('ANTI-VACUITY · the row and its helper were cut from ecgdex-app.js', !!(m && h));
+      if (m && h) {
+        var row = new Function('window', h[0] + m[0] + 'return _welltoryRowFor;')({ ECGDSP: E })(res);
+        T.ok('the Welltory row holds the range of the measured intervals', row.indexOf(want) >= 0, JSON.stringify(row));
+        T.ok(
+          '…and not the length of the hole',
+          !row.some(function (c) {
+            return typeof c === 'number' && c === +((rawMax - Math.min.apply(null, finite)) / 1000).toFixed(3);
+          })
+        );
+      }
+      // A clock seam and a refused family, on a result that a caller built.
+      var S = E.baevskySeries;
+      T.ok('the interval set has one source', typeof S === 'function');
+      if (typeof S !== 'function') return;
+      T.eq(
+        'the measured set of the result is the set, so a seam or a blanked interval is out too',
+        JSON.stringify(S({ nn: [800, 40000, 820, 9000], nnSpansGap: [0, 1, 0, 0], nnMeasured: [800, 820] })),
+        '[800,820]'
+      );
+      T.eq('a result without that set still leaves out the intervals across a hole', JSON.stringify(S({ nn: [800, 40000, 820], nnSpansGap: [0, 1, 0] })), '[800,820]');
+      T.eq('CONTROL · a result with no mask keeps each interval', JSON.stringify(S({ nn: [800, 810, 820] })), '[800,810,820]');
+      T.eq('a refused family has no interval, and each figure is null', JSON.stringify(E.baevskyGeom(S({ nn: [800, 810], hrvAbsentReason: 'clock-seam' }))), '{"mode":null,"amo50":null,"mxDMn":null}');
+    });
+
     /* ════ FOLLOWUP-FINDINGS P4 — ECGDex has TWO node-export builders, and only one carried Baevsky ════
      `ecgdex-app.js buildV2` (the app's ⬇ Export) emitted `hrv.time.{amo50,mode,mxDMn}`; `ecgdex-dsp.js
      ecgBuildNodeExport` (the ORCHESTRATE path behind Data Unifier / OverDex) emitted none of them. Since
@@ -166269,7 +166331,7 @@
         return;
       }
       T.ok('ECGDex shares one _baevskyGeom source of truth', /function _baevskyGeom/.test(e));
-      T.ok('ECGDex Welltory CSV row uses _baevskyGeom(r.nn)', /_baevskyGeom\(r\.nn\)/.test(e));
+      T.ok('ECGDex Welltory CSV row gives the whole result to _baevskyGeom, never the raw r.nn', /const g = _baevskyGeom\(r\);/.test(e) && !/_baevskyGeom\(r\.nn\)/.test(e));
       /* The JSON envelope moved into `ecgdex-dsp.js ecgBuildSummaryExport`; the CSV row above
          stayed in the app. The parity question needs BOTH sides, so it reads both sources. */
       var eDsp = (env.sources || {})['ecgdex-dsp.js'] || '';
