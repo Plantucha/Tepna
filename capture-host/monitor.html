@@ -1863,9 +1863,11 @@ async function nLoadSolid(nights){
   want.forEach(d=>{ NIGHT_SOLID[d] = {state:'loading'}; });
   /* `null` = the probe had no file to ask for, which is neither a reachable tree nor an unreachable
      one. Those nights go back to un-probed, so the next render asks again instead of printing a
-     reachability claim this page never measured. */
+     reachability claim this page never measured. IT DOES NOT DRAW HERE: a draw calls this function again,
+     and with no file in any row the two called each other without end and the tab froze (2026-12-26). */
   const reach = await nProbeCaptures(NIGHTS||[]);
-  if(reach !== true){ want.forEach(d=>{ if(reach===null) delete NIGHT_SOLID[d]; else NIGHT_SOLID[d] = {state:'unreachable'}; }); renderNights(); return; }
+  if(reach === null){ want.forEach(d=>{ delete NIGHT_SOLID[d]; }); return; }
+  if(reach !== true){ want.forEach(d=>{ NIGHT_SOLID[d] = {state:'unreachable'}; }); renderNights(); return; }
   await Promise.all(want.map(async d=>{
     try{
       const r = await fetch('/captures/'+encodeURIComponent(d)+'/SOLID-VERDICT.json', {cache:'no-store'});

@@ -2208,7 +2208,9 @@ def test_no_file_to_probe_with_is_not_an_unreachable_tree():
     got = _n18_probe(body)
     assert got["reach"] is None and got["calls"] == 0, got
     assert got["states"] == [], got  # un-probed, not 'unreachable': the next render asks again
-    assert got["renders"] == 1, got
+    # A draw calls `nLoadSolid` again. With no file in any row, as after a deploy, a draw here made a loop
+    # without end and froze the tab (found in a browser on 2026-12-26).
+    assert got["renders"] == 0, got
 
 
 def test_a_reachable_tree_still_reads_every_nights_verdict():
