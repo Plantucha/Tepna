@@ -12,3 +12,4 @@ The queue doctor names a conflicted PR when its checks never started. Before, th
 - A head with no checks is now an empty list and not a read error. A draft no longer stops the update of another PR.
 - A green PR that GitHub blocks has its own line. A merge bot with no merge in 24 hours reads as not known.
 - The queued pool is read over all its pages. `--dry-run` and `--report` no longer write the red log.
+- `--selftest` runs the rules on made-up input. The first line of a report always has the count of open PRs.

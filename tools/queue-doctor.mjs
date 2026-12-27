@@ -37,16 +37,18 @@
  *   node tools/queue-doctor.mjs              # report, then update at most one PR
  *   node tools/queue-doctor.mjs --dry-run    # report only, change nothing — the red log included
  *   node tools/queue-doctor.mjs --report     # report only, change nothing, exit 1 if a PR needs attention
+ *   node tools/queue-doctor.mjs --selftest   # made-up snapshots only: no gh, no git, no network
  *
- * Exit: 0 acted or nothing to do · 1 --report found a PR that needs attention (see `attention()`) ·
- * 2 REFUSED: the state did not read, or an argument is not one of the two above. The default run ACTS,
- * so an unknown argument must refuse and never fall through to it.
+ * Exit: 0 acted or nothing to do · 1 --report found a PR that needs attention (see `attention()`), or a
+ * self-test leg failed · 2 REFUSED: the state did not read, or an argument is not one of the three
+ * above. The default run ACTS, so an unknown argument must refuse and never fall through to it.
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { requiredChecks } from './required-contexts.mjs';
 
@@ -201,7 +203,6 @@ export function staleRequiredRuns(required, runs) {
   }
   const out = [];
   for (const [name, list] of byName) {
-    if (list.length < 2) continue;
     if (!list.some((r) => RUN_OK.has(r.conclusion))) continue;
     for (const r of list) {
       if (r.conclusion != null && !RUN_OK.has(r.conclusion)) out.push({ name, conclusion: r.conclusion, runId: r.runId || null });
@@ -459,7 +460,7 @@ export function attention(classified) {
     wedged: classified.filter((c) => c.k === 'wedged'),
     dirty: classified.filter((c) => c.k === 'dirty' || c.k === 'dirty-display'),
     unexpanded: classified.filter((c) => c.k === 'unexpanded'),
-    awaiting: classified.filter((c) => c.k === 'awaiting' && c.idleMin != null && c.idleMin >= AWAITING_MIN)
+    awaiting: classified.filter((c) => c.k === 'awaiting' && c.idleMin >= AWAITING_MIN)
   };
 }
 
@@ -723,10 +724,10 @@ export function requiredContexts(rules = liveRules) {
    merge bot says about the same head. `gh pr checks` collapses the runs sharing a name; this does
    not. Returns null when the payload could not be read WHOLE — a truncated page under-reports the
    duplicates, and an under-report here reads exactly like a clean head. */
-function headCheckRuns(repo, sha) {
+function headCheckRuns(repo, sha, run = gh) {
   if (!repo || !sha) return null;
   try {
-    const j = JSON.parse(gh(['api', `repos/${repo}/commits/${sha}/check-runs?per_page=100`]));
+    const j = JSON.parse(run(['api', `repos/${repo}/commits/${sha}/check-runs?per_page=100`]));
     const arr = Array.isArray(j.check_runs) ? j.check_runs : null;
     if (!arr) return null;
     if (typeof j.total_count === 'number' && j.total_count > arr.length) return null;
@@ -771,9 +772,9 @@ export function readQueuedPages(fetchPage) {
    healthy queue of up to 100 runs therefore costs exactly one API call, and only a run past UNEXPANDED_MIN costs a
    second. Returns null when the pool could not be read — an unread pool must read as "not
    examined", never as "nothing unclaimable". */
-function queuedRuns(repo, nowMs) {
+function queuedRuns(repo, nowMs, run = gh) {
   if (!repo) return null;
-  const arr = readQueuedPages((page) => JSON.parse(gh(['api', `repos/${repo}/actions/runs?status=queued&per_page=100&page=${page}`])));
+  const arr = readQueuedPages((page) => JSON.parse(run(['api', `repos/${repo}/actions/runs?status=queued&per_page=100&page=${page}`])));
   if (!arr) return null;
   const out = arr.map((r) => ({
     runId: String(r.id),
@@ -787,7 +788,7 @@ function queuedRuns(repo, nowMs) {
   for (const r of out) {
     if (!Number.isFinite(r.createdAtMs) || (nowMs - r.createdAtMs) / 60000 < UNEXPANDED_MIN) continue;
     try {
-      const n = JSON.parse(gh(['api', `repos/${repo}/actions/runs/${r.runId}/jobs`])).total_count;
+      const n = JSON.parse(run(['api', `repos/${repo}/actions/runs/${r.runId}/jobs`])).total_count;
       r.jobs = typeof n === 'number' ? n : null;
     } catch {
       r.jobs = null;
@@ -885,9 +886,336 @@ function writeRedLedger(failing, required, now, prs, write) {
   return lines;
 }
 
+/* ── SELF-TEST ───────────────────────────────────────────────────────────────────────────────────
+   Made-up snapshots only: no `gh`, no `git`, no network and no clock. Each rule above has a leg here
+   that goes red when the rule is taken out (board #29353, point 3). The suite keeps its own groups in
+   `tests/dex-tests.js`; this one runs where the tool runs, also from the copy that the timer uses. */
+const T0 = Date.UTC(2026, 0, 2, 12, 0, 0);
+const minAgo = (m) => T0 - m * 60000;
+const REQ = ['biome', 'test'];
+const green = () => REQ.map((name) => ({ name, bucket: 'pass' }));
+const withTest = (bucket) => [
+  { name: 'biome', bucket: 'pass' },
+  { name: 'test', bucket }
+];
+const fakePr = (over = {}) => ({
+  number: 1,
+  title: 'made-up',
+  state: 'OPEN',
+  isDraft: false,
+  mergeState: 'CLEAN',
+  autoMerge: true,
+  updatedAtMs: minAgo(40),
+  checks: green(),
+  readable: true,
+  checkRuns: [],
+  runsReadable: true,
+  headRuns: [],
+  ...over
+});
+const deadRun = { runId: 7, name: 'tests', status: 'queued', jobs: 0, createdAtMs: minAgo(UNEXPANDED_MIN) };
+const throwing = (props) => () => {
+  throw Object.assign(new Error('made-up failure'), props);
+};
+
+function selftest() {
+  let pass = 0;
+  let fail = 0;
+  const eq = (name, got, want) => {
+    const g = JSON.stringify(got);
+    const w = JSON.stringify(want);
+    if (g === w) pass++;
+    else {
+      fail++;
+      console.log(`  ✗ ${name}: got ${g}, want ${w}`);
+    }
+  };
+
+  /* The merge probe. */
+  const oid = 'a'.repeat(40);
+  eq('merge-tree: exit 0 is a clean merge', parseMergeTree(`${oid}\n`, 0), { exit: 0, paths: [] });
+  eq('merge-tree: the paths stop at the blank line', parseMergeTree(`${oid}\na.js\nb.js\n\nCONFLICT text\n`, 1), { exit: 1, paths: ['a.js', 'b.js'] });
+  eq('merge-tree: output without a tree is unread', parseMergeTree('fatal: made-up\n', 0), null);
+  eq('merge-tree: another exit is unread', parseMergeTree(`${oid}\na.js\n`, 128), null);
+  eq('merge-tree: a conflict without a path is unread', parseMergeTree(`${oid}\n\n`, 1), null);
+  eq('dirty: a clean local merge is the display case', dirtyVerdict({ exit: 0, paths: [] }).k, 'dirty-display');
+  eq('dirty: a conflict names its paths', /conflict in a\.js, b\.js/.test(dirtyVerdict({ exit: 1, paths: ['a.js', 'b.js'] }).why), true);
+  eq('dirty: an unread probe is no clean merge', dirtyVerdict(null).k, 'dirty');
+
+  const gitSays = (reply) => (a) => {
+    if (a[0] === 'merge-tree') return reply();
+    return a[0] === 'rev-parse' ? `${oid}\n` : '';
+  };
+  eq(
+    'probe: exit 0 is read',
+    probeMerge(
+      1,
+      oid,
+      'main',
+      gitSays(() => `${oid}\n`)
+    ),
+    { exit: 0, paths: [] }
+  );
+  eq('probe: a conflict arrives as a throw, and is read', probeMerge(1, oid, 'main', gitSays(throwing({ status: 1, stdout: `${oid}\na.js\n` }))), { exit: 1, paths: ['a.js'] });
+  eq('probe: a failed fetch is unread', probeMerge(1, oid, 'main', throwing({ status: 128 })), null);
+  const noHead = (a) => (a[0] === 'cat-file' ? throwing({ status: 1 })() : gitSays(() => `${oid}\n`)(a));
+  eq('probe: an absent head is unread', probeMerge(1, oid, 'main', noHead), null);
+
+  /* Two runs under one required name. */
+  eq('run id: read from a job URL', runIdFromUrl('https://example.test/o/r/actions/runs/123/job/9'), '123');
+  eq('run id: null for another URL', runIdFromUrl('https://example.test/runs/123'), null);
+  const two = (a, b, name = 'test') => [
+    { name, conclusion: a, runId: '1' },
+    { name, conclusion: b, runId: '2' }
+  ];
+  eq('stale run: a red beside a pass is named', staleRequiredRuns(REQ, two('failure', 'success')), [{ name: 'test', conclusion: 'failure', runId: '1' }]);
+  eq('stale run: two reds are not hidden', staleRequiredRuns(REQ, two('failure', 'cancelled')), []);
+  eq('stale run: an advisory name is not judged', staleRequiredRuns(REQ, two('failure', 'success', 'lint')), []);
+  eq('stale run: a run in flight is not stale', staleRequiredRuns(REQ, two(null, 'success')), []);
+  eq('stale run: skipped and neutral satisfy', staleRequiredRuns(REQ, [...two('skipped', 'success'), ...two('neutral', 'success', 'biome')]), []);
+  eq('stale run: one run alone is no disagreement', staleRequiredRuns(REQ, [{ name: 'test', conclusion: 'failure', runId: '1' }]), []);
+
+  /* Runs that cannot start. */
+  const ids = (list) => list.map((r) => r.runId);
+  eq('jobless run: named at the bound', ids(unexpandedRuns([deadRun], T0)), ['7']);
+  eq('jobless run: not named below the bound', unexpandedRuns([{ ...deadRun, createdAtMs: minAgo(UNEXPANDED_MIN - 1) }], T0), []);
+  eq('jobless run: an unread job count is not zero', unexpandedRuns([{ ...deadRun, jobs: null }], T0), []);
+  eq('jobless run: a run with a job is not named', unexpandedRuns([{ ...deadRun, jobs: 1 }], T0), []);
+  eq('jobless run: a run that started is not named', unexpandedRuns([{ ...deadRun, status: 'in_progress' }], T0), []);
+  eq('jobless run: an unread stamp is not named', unexpandedRuns([{ ...deadRun, createdAtMs: Number.NaN }], T0), []);
+  const old = { runId: 8, name: 'codeql', status: 'queued', jobs: 3, createdAtMs: minAgo(STALE_QUEUED_H * 60) };
+  const young = { runId: 9, name: 'codeql', status: 'queued', jobs: 3, createdAtMs: minAgo(STALE_QUEUED_H * 60 - 1) };
+  const oldDead = { ...deadRun, runId: 6, createdAtMs: minAgo(STALE_QUEUED_H * 60 + 5) };
+  const pool = [deadRun, young, old, oldDead];
+  eq(
+    'pool: each dead run once, with its reason, oldest first',
+    unclaimableRuns(pool, T0).map((r) => `${r.runId} ${r.reason}`),
+    ['6 no-jobs', '8 past-queue-limit', '7 no-jobs']
+  );
+  eq('pool: an old run that started is not dead', unclaimableRuns([{ ...old, status: 'in_progress' }], T0), []);
+  const pp = poolPend([...pool, { ...young, runId: 10, status: 'completed' }], T0);
+  eq('pool: pend counts only the runs that can start', [pp.queued, pp.pend, pp.unexpanded.length], [4, 1, 3]);
+
+  /* The class of one PR. The order of the rungs is part of the rule, so most rows hold two causes. */
+  const bot = { botOwnsDrain: true };
+  const K = [
+    ['a closed PR is gone', { state: 'MERGED' }, {}, 'gone'],
+    ['a draft is skipped before its red', { isDraft: true, checks: withTest('fail') }, {}, 'skip'],
+    ['a red required check wins over a conflict', { checks: withTest('fail'), mergeState: 'DIRTY' }, {}, 'failing'],
+    ['a red advisory check is not a red', { checks: [...green(), { name: 'lint', bucket: 'fail' }] }, {}, 'ready'],
+    ['a cancelled required check wins over a conflict', { checks: withTest('cancel'), mergeState: 'DIRTY' }, {}, 'cancelled'],
+    [
+      'a red wins over a cancelled one',
+      {
+        checks: [
+          { name: 'biome', bucket: 'cancel' },
+          { name: 'test', bucket: 'fail' }
+        ]
+      },
+      {},
+      'failing'
+    ],
+    ['a conflict wins over an absent check', { checks: [], mergeState: 'DIRTY' }, {}, 'dirty'],
+    ['a display conflict is told apart', { mergeState: 'DIRTY', mergeProbe: { exit: 0, paths: [] } }, {}, 'dirty-display'],
+    ['a dead run wins over a pending check', { checks: withTest('pending'), headRuns: [deadRun] }, {}, 'unexpanded'],
+    ['a dead run wins over an absent check', { checks: [], headRuns: [deadRun] }, {}, 'unexpanded'],
+    ['a dead run on a green head holds nothing', { headRuns: [deadRun] }, {}, 'ready'],
+    ['a pending armed PR runs', { checks: withTest('pending') }, {}, 'running'],
+    ['a pending unarmed PR blocks nobody', { checks: withTest('pending'), autoMerge: false }, {}, 'running-unarmed'],
+    ['a pending advisory check is not a wait', { checks: [...green(), { name: 'lint', bucket: 'pending' }] }, {}, 'ready'],
+    ['an absent required check is not green', { checks: [{ name: 'biome', bucket: 'pass' }] }, {}, 'awaiting'],
+    ['a hidden stale run wins over ready', { checkRuns: two('failure', 'success') }, {}, 'wedged'],
+    ['green, behind and armed is stuck', { mergeState: 'BEHIND' }, {}, 'stuck-behind'],
+    ['green, behind and unarmed needs a person', { mergeState: 'BEHIND', autoMerge: false }, {}, 'stuck-unarmed'],
+    ['the same PR under a live bot serialises', { mergeState: 'BEHIND', autoMerge: false }, bot, 'serialising'],
+    ['an unread bot probe reclassifies nothing', { mergeState: 'BEHIND', autoMerge: false }, { botOwnsDrain: null }, 'stuck-unarmed'],
+    ['UNKNOWN waits for GitHub', { mergeState: 'UNKNOWN' }, {}, 'computing'],
+    ['BLOCKED and armed is named', { mergeState: 'BLOCKED' }, {}, 'blocked'],
+    ['BLOCKED under a live bot is named', { mergeState: 'BLOCKED', autoMerge: false }, bot, 'blocked'],
+    ['BLOCKED, unarmed and no bot needs a person', { mergeState: 'BLOCKED', autoMerge: false }, {}, 'stuck-unarmed'],
+    ['current and unarmed under a live bot serialises', { autoMerge: false }, bot, 'serialising'],
+    ['current and unarmed with no bot needs a person', { autoMerge: false }, {}, 'stuck-unarmed'],
+    ['green, current and armed is ready', {}, {}, 'ready']
+  ];
+  for (const [name, over, opts, want] of K) eq(`class: ${name}`, classify(fakePr(over), REQ, T0, opts).k, want);
+  eq('class: an unread required set refuses', classify(fakePr(), null, T0).k, 'unknown');
+  const aw = classify(fakePr({ checks: [], mergeState: 'BEHIND' }), REQ, T0);
+  eq('class: awaiting carries what the picker needs', [aw.behind, aw.armed, aw.idleMin], [true, true, 40]);
+  const dr = classify(fakePr({ checks: [], mergeState: 'BEHIND', headRuns: [deadRun] }), REQ, T0);
+  eq('class: a dead run carries what the picker needs', [dr.behind, dr.armed, dr.idleMin], [true, true, 40]);
+  eq('class: an unread stamp gives no idle time', classify(fakePr({ mergeState: 'BEHIND', updatedAtMs: Number.NaN }), REQ, T0).idleMin, null);
+
+  /* The attention set and the exit of --report. */
+  const setsOf = (c) =>
+    Object.entries(attention([c]))
+      .filter(([, v]) => v.length)
+      .map(([k]) => k)
+      .join();
+  for (const [k, want] of [
+    ['stuck-behind', 'stuck'],
+    ['stuck-unarmed', 'stuck'],
+    ['failing', 'failing'],
+    ['cancelled', 'cancelled'],
+    ['wedged', 'wedged'],
+    ['dirty', 'dirty'],
+    ['dirty-display', 'dirty'],
+    ['unexpanded', 'unexpanded'],
+    ['serialising', ''],
+    ['blocked', '']
+  ])
+    eq(`attention: ${k}`, setsOf({ k }), want);
+  eq('attention: awaiting counts at the bound', setsOf({ k: 'awaiting', idleMin: AWAITING_MIN }), 'awaiting');
+  eq('attention: awaiting is quiet below it', setsOf({ k: 'awaiting', idleMin: AWAITING_MIN - 1 }), '');
+  eq('attention: an unread idle time does not count', setsOf({ k: 'awaiting', idleMin: null }), '');
+  const calm = attention([]);
+  eq('exit: 0 when all was read and nothing waits', reportExit(calm, 0), 0);
+  eq('exit: 1 wins over an unread PR', reportExit(attention([{ k: 'failing' }]), 1), 1);
+  eq('exit: 2 for an unread PR', reportExit(calm, 1), 2);
+  eq('exit: 2 for an unread pool', reportExit(calm, 0, { pool: true }), 2);
+  eq('exit: 2 for unread check runs', reportExit(calm, 0, { runs: 1 }), 2);
+  eq(
+    'exit: which PR has unread runs',
+    [{ runsReadable: false }, {}, { runsReadable: false, isDraft: true }, { runsReadable: false, readable: false }, { runsReadable: false, state: 'CLOSED' }].map((o) => runsUnread(fakePr(o))),
+    [true, false, false, false, false]
+  );
+  const judged = classifyAll([fakePr({ readable: false }), fakePr({ readable: false, isDraft: true })], (p) => classify(p, REQ, T0));
+  eq(
+    'unread: the PR stays in the set, and a draft is judged first',
+    judged.map((c) => c.k),
+    ['unknown', 'skip']
+  );
+
+  /* Who merges here. */
+  const by = (login, h) => ({ mergedBy: { login }, mergedAt: new Date(T0 - h * 3600000).toISOString() });
+  eq('merger: no row is not known', drainOwnerFrom([], T0), null);
+  eq('merger: a recent bot', drainOwnerFrom([by('person', 1), by('app/mergify', 2)], T0), true);
+  eq('merger: a bot at the bound is recent', drainOwnerFrom([by('app/mergify', DRAIN_EVIDENCE_H)], T0), true);
+  eq('merger: an old bot is not known', drainOwnerFrom([by('app/mergify', DRAIN_EVIDENCE_H + 1)], T0), null);
+  eq('merger: an old bot beside a recent person is not known', drainOwnerFrom([by('person', 1), by('x[bot]', DRAIN_EVIDENCE_H + 1)], T0), null);
+  eq('merger: a recent person and no bot', drainOwnerFrom([by('person', 1)], T0), false);
+  eq('merger: an old person is not known', drainOwnerFrom([by('person', DRAIN_EVIDENCE_H + 1)], T0), null);
+  eq('config: the line declares the queue', kodiakConfigSaysUnarmed('a = 1\nrequire_automerge_label = false\n'), true);
+  eq('config: a comment declares nothing', kodiakConfigSaysUnarmed('# require_automerge_label = false\n'), false);
+  eq('config: true declares nothing', kodiakConfigSaysUnarmed('require_automerge_label = true\n'), false);
+
+  /* The red log. */
+  const at = '2026-01-02T12:00:00.000Z';
+  const was = { red: [{ number: 1, title: 'made-up', checks: ['test'], link: null, firstSeen: 'before' }] };
+  const log = (prev, checks, opts) => {
+    const pr = checks && fakePr({ checks });
+    const red = pr && checks.some((c) => c.bucket === 'fail') ? [{ pr }] : [];
+    const { ledger, lines } = redLedger(prev, red, at, REQ, { prs: pr ? [pr] : [], ...opts });
+    return [lines.map((l) => l.slice(26).split(/\s+/).slice(0, 2).join(' ')), ledger.red.map((r) => `${r.checks} ${r.firstSeen}`)];
+  };
+  eq('red log: a new red writes one line', log(null, withTest('fail')), [['RED #1'], [`test ${at}`]]);
+  eq('red log: the same red writes none and keeps its start', log(was, withTest('fail')), [[], ['test before']]);
+  eq('red log: a pass clears', log(was, green()), [['CLEAR #1'], []]);
+  eq('red log: a re-run in flight clears nothing', log(was, withTest('pending')), [[], ['test before']]);
+  eq('red log: an unread PR clears nothing', log(was, []), [[], ['test before']]);
+  const both = REQ.map((name) => ({ name, bucket: 'fail' }));
+  eq('red log: a second red check is a new event with the old start', log(was, both), [['RED #1'], ['biome,test before']]);
+  eq('red log: a PR that left a whole list clears', log(was, null), [['CLEAR #1'], []]);
+  const cut = Array.from({ length: LIST_CAP }, (_, i) => fakePr({ number: 1000 + i }));
+  eq('red log: a PR absent from a cut list stays', log(was, null, { prs: cut }), [[], ['test before']]);
+  eq('red log: a check that is no longer required clears', log({ red: [{ ...was.red[0], checks: ['retired'] }] }, green()), [['CLEAR #1'], []]);
+
+  /* The one PR to update. */
+  const c = (number, k, idleMin, more = {}) => ({ pr: { number }, k, why: 'made-up', idleMin, ...more });
+  const chosen = (list) => {
+    const d = pick(list);
+    return d.action === 'update' ? `update #${d.pr.number}` : d.action;
+  };
+  const live = { behind: true, armed: true };
+  for (const [name, list, want] of [
+    ['an unread PR stops the update', [c(1, 'unknown'), c(2, 'stuck-behind', 99)], 'wait'],
+    ['a running PR is waited for', [c(1, 'running'), c(2, 'stuck-behind', STARVED_MIN - 1)], 'wait'],
+    ['a starved PR ends that wait', [c(1, 'running'), c(2, 'stuck-behind', STARVED_MIN)], 'update #2'],
+    ['an unarmed running PR is not waited for', [c(1, 'running-unarmed'), c(2, 'stuck-behind', IDLE_MIN)], 'update #2'],
+    ['a young PR is left to its owner', [c(1, 'stuck-behind', IDLE_MIN - 1)], 'none'],
+    ['the oldest goes first', [c(1, 'stuck-behind', 25), c(2, 'stuck-behind', 50), c(3, 'stuck-behind', 30)], 'update #2'],
+    ['awaiting, behind and armed is updated', [c(1, 'awaiting', IDLE_MIN, live)], 'update #1'],
+    ['awaiting on a current head is not', [c(1, 'awaiting', 99, { ...live, behind: false })], 'none'],
+    ['awaiting and unarmed is not', [c(1, 'awaiting', 99, { ...live, armed: false })], 'none'],
+    ['awaiting and young is not', [c(1, 'awaiting', IDLE_MIN - 1, live)], 'none'],
+    ['a dead run, behind and armed is updated', [c(1, 'unexpanded', IDLE_MIN, live)], 'update #1'],
+    ['a dead run on a current head is not', [c(1, 'unexpanded', 99, { ...live, behind: false })], 'none'],
+    ['a dead run and unarmed is not', [c(1, 'unexpanded', 99, { ...live, armed: false })], 'none'],
+    ['a dead run and young is not', [c(1, 'unexpanded', IDLE_MIN - 1, live)], 'none'],
+    ['an unarmed stuck PR is not updated', [c(1, 'stuck-unarmed', 99)], 'none']
+  ])
+    eq(`pick: ${name}`, chosen(list), want);
+
+  /* The reads. Each `run` below is a made-up reply of `gh`. */
+  const rules = (contexts) => () => [{ type: 'required_status_checks', parameters: { required_status_checks: contexts.map((context) => ({ context })) } }];
+  eq('read: the required set', requiredContexts(rules(['test'])), ['test']);
+  eq('read: an empty required set is unread', requiredContexts(rules([])), null);
+  eq('read: a failed rules call is unread', requiredContexts(throwing({})), null);
+  const one = JSON.stringify([{ name: 'test', bucket: 'fail' }]);
+  const row = JSON.parse(one);
+  eq(
+    'read: checks of a green PR',
+    readChecks(1, () => one),
+    { checks: row, readable: true }
+  );
+  eq('read: a red PR exits 1 with its checks', readChecks(1, throwing({ stdout: one })), { checks: row, readable: true });
+  eq('read: a PR with no check is read', readChecks(1, throwing({ stderr: "no checks reported on the 'x' branch\n" })), { checks: [], readable: true });
+  eq('read: a dead network is unread', readChecks(1, throwing({ stderr: 'made-up timeout' })), { checks: [], readable: false });
+  eq('read: a cut payload is unread', readChecks(1, throwing({ stdout: one.slice(0, 9) })), { checks: [], readable: false });
+  const pages =
+    (total, ...sizes) =>
+    (page) => ({ total_count: total, workflow_runs: Array.from({ length: sizes[page - 1] || 0 }, (_, i) => ({ id: page * 100 + i })) });
+  const count = (f) => (readQueuedPages(f) || { length: null }).length;
+  eq('read: the pool over two pages', count(pages(3, 2, 1)), 3);
+  eq('read: a pool that ends early is unread', count(pages(4, 2, 1)), null);
+  eq(
+    'read: a pool with no list is unread',
+    readQueuedPages(() => ({})),
+    null
+  );
+  eq('read: a pool call that failed is unread', readQueuedPages(throwing({})), null);
+  const runsReply = (total) => () =>
+    JSON.stringify({
+      total_count: total,
+      check_runs: [
+        { name: 'test', conclusion: 'success', html_url: 'https://example.test/actions/runs/5/job/6' },
+        { name: 'kodiakhq: status', conclusion: null, output: { title: 'made-up title' } }
+      ]
+    });
+  const head = headCheckRuns('o/r', oid, runsReply(2));
+  eq('read: the check runs of a head, with the words of the bot', [head && head.runs[0], head && head.botSays], [{ name: 'test', conclusion: 'success', runId: '5' }, 'made-up title']);
+  eq('read: a cut list of check runs is unread', headCheckRuns('o/r', oid, runsReply(3)), null);
+  eq('read: check runs with no repo are unread', headCheckRuns(null, oid, runsReply(2)), null);
+  const queued = (jobs) => (a) => {
+    if (a[1].endsWith('/jobs')) return jobs();
+    const run = (id, m) => ({ id, created_at: new Date(minAgo(m)).toISOString(), head_sha: oid });
+    return JSON.stringify({ total_count: 2, workflow_runs: [run(1, UNEXPANDED_MIN), run(2, UNEXPANDED_MIN - 1)] });
+  };
+  const jobsOf = (jobs) => (queuedRuns('o/r', T0, queued(jobs)) || []).map((r) => r.jobs);
+  eq(
+    'read: only an old run is asked for its jobs',
+    jobsOf(() => '{"total_count":0}'),
+    [0, null]
+  );
+  eq('read: a job count that failed is null', jobsOf(throwing({})), [null, null]);
+  eq(
+    'read: a job count that is no number is null',
+    jobsOf(() => '{}'),
+    [null, null]
+  );
+
+  /* The program itself: an unknown argument refuses before any read, so `gh` is not on this path. */
+  const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--no-such-flag'], { encoding: 'utf8', env: { PATH: '' }, timeout: 60000 });
+  eq('program: an unknown flag exits 2', child.status, 2);
+  eq('program: and it names the flag', /unknown flag --no-such-flag/.test(child.stderr), true);
+
+  console.log(fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`);
+  return fail ? 1 : 0;
+}
+
 function main() {
   const argv = process.argv.slice(2);
-  refuseUnknownArgvOrExit(argv, { boolean: ['--dry-run', '--report'] }, { tool: 'queue-doctor' });
+  refuseUnknownArgvOrExit(argv, { boolean: ['--dry-run', '--report', '--selftest'] }, { tool: 'queue-doctor' });
+  if (argv.includes('--selftest')) process.exit(selftest());
   const DRY = argv.includes('--dry-run');
   const REPORT = argv.includes('--report');
 
@@ -918,11 +1246,12 @@ function main() {
 
   /* SAY THE THING NO VIEW SAYS. This line is the whole point of the tool: a PR that is green, armed
      and permanently unmergeable appears healthy in every GitHub summary. */
+  const looked = `${classified.length} open${unreadable.length ? `, ${unreadable.length} unreadable and not judged` : ''}`;
   if (stuck.length) {
-    console.log(`${stamp}  ⚠ GREEN AND STUCK: ${stuck.length} PR(s) — green, no blocking failures, and cannot merge without help`);
+    console.log(`${stamp}  ⚠ GREEN AND STUCK: ${stuck.length} PR(s) — green, no blocking failures, and cannot merge without help (${looked})`);
     for (const c of stuck) console.log(`    #${c.pr.number}  ${c.why}  — ${c.pr.title.slice(0, 52)}`);
   } else {
-    console.log(`${stamp}  no PR is green-and-stuck (${classified.length} open${unreadable.length ? `, ${unreadable.length} unreadable and not judged` : ''})`);
+    console.log(`${stamp}  no PR is green-and-stuck (${looked})`);
   }
 
   /* SERIALISING IS INFORMATION, NOT ATTENTION. It prints so the queue's shape stays visible, and it

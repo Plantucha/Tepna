@@ -137727,10 +137727,13 @@
         var stuck = pr(2, { mergeStateStatus: 'BEHIND', autoMergeRequest: {} });
         var control = run([], { prs: [stuck], checks: { 2: OK } });
         T.ok('CONTROL: the default run updates the stuck PR', /pr update-branch 2/.test(control.calls), control.out);
-        ['--help', '--dryrun', '--selftest', 'report'].forEach(function (f) {
+        ['--help', '--dryrun', '--self-test', 'report'].forEach(function (f) {
           var r = run([f], { prs: [stuck], checks: { 2: OK } });
           T.eq(f + ' is refused with exit 2 before the first call of gh', [r.exit, r.calls], [2, '']);
         });
+        var self = run(['--selftest'], { prs: [stuck], checks: { 2: OK } });
+        T.eq('--selftest runs its legs and calls gh not once', [self.exit, self.calls, /✓ all [1-9]\d* selftests passed/.test(self.out)], [0, '', true]);
+        T.ok('the line of a stuck PR has the count of open PRs', /GREEN AND STUCK: 1 PR.*\(1 open\)/.test(control.out), control.out);
         var beside = run([], { prs: [pr(1, { isDraft: true }), stuck], checks: { 2: OK } });
         T.ok('a draft with no checks does not stop the update of another PR', /pr update-branch 2/.test(beside.calls), beside.out);
 
