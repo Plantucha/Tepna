@@ -281,8 +281,11 @@ for (const day of snapBefore.members) {
     problems.push({ day, why: 'compute returned null' });
     continue;
   }
-  exp._day = day;
-  exports_.push(exp);
+  // A folder with sessions of two nights gives one export for each night.
+  for (const one of exp.nights || [exp]) {
+    one._day = day;
+    exports_.push(one);
+  }
 }
 
 problems.push(...stampRefusals);

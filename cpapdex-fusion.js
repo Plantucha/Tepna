@@ -386,6 +386,17 @@
     }).length;
   }
 
+  /* THE SESSIONS OF A NIGHT ARE ITS RECORDED STRETCHES. `durationMin` runs from the first start to the
+     last end, so two hours between two sessions read as recorded, and the Integrator counted them as
+     time that two records share. The block is there only when a night has a hole between sessions. A
+     session with no end goes in as a start with no length, and one with no start as `nRefused`. */
+  function _sessionCoverage(night) {
+    if (typeof DexExport === 'undefined' || !DexExport || !DexExport.coverageFromSegments) return null;
+    var segs = (night.sessions || []).map(function (s) {
+      return { startMs: s.t0Ms, endMs: s.endMs };
+    });
+    return segs.length > 1 ? DexExport.coverageFromSegments(segs, { source: 'therapy-sessions' }) : null;
+  }
   function cpapBuildExport(night, opts) {
     if (!night) return null;
     // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
@@ -481,6 +492,9 @@
             oximeter: s.oximetry && s.oximetry.available ? 'connected' : s.oximetry ? s.oximetry.reason : 'absent'
           };
         }),
+        ...(function (cov) {
+          return cov ? { coverage: cov } : {};
+        })(_sessionCoverage(night)),
         offMaskGaps: (night.offMaskGaps || []).map(function (g) {
           return { afterSession: g.afterIdx, gapMin: g.gapMin };
         }),
@@ -609,11 +623,14 @@
   /* The app gives `nowMs`, the floating computer time. A night dated after it stays in `nights` and leaves
      the cross-night means, as it leaves the 30-day tiles; `crossNight.futureNights` counts those nights.
      The key is there only where a night left, and a call with no `nowMs` compares nothing. */
-  function cpapBuildMultiNightExport(chrono, nowMs) {
+  /* A realm with no `cpapdex-cross.js`, or fewer than 3 nights, gives `crossNight: null`. Where nights
+     from the future leave fewer than 3, the block stays for its `futureNights` count, over no night, so
+     each mean in it is null. `opts` goes to the export of each night. */
+  function cpapBuildMultiNightExport(chrono, nowMs, opts) {
     if (!chrono || !chrono.length) return null;
     var D = global.CpapDsp,
       dated = D && D.withoutFutureNights ? D.withoutFutureNights(chrono, nowMs) : chrono,
-      crossNight = global.CPAPCross.crossNightBlock(dated);
+      crossNight = global.CPAPCross && chrono.length >= 3 ? global.CPAPCross.crossNightBlock(dated.length >= 3 ? dated : []) : null;
     if (crossNight && dated.length < chrono.length) crossNight.futureNights = chrono.length - dated.length;
     return {
       kernel: global.DexKernel ? { version: global.DexKernel.VERSION, hash: global.DexKernel.HASH } : null,
@@ -631,7 +648,7 @@
       nightCount: chrono.length,
       crossNight: crossNight,
       nights: chrono.map(function (n) {
-        return cpapBuildExport(n);
+        return cpapBuildExport(n, opts);
       })
     };
   }
