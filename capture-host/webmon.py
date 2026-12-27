@@ -2171,9 +2171,9 @@ def make_app(
     async def nights_get(req):
         """The Ledger / Capture pages: every night on the box, per analyzer — bytes, hours covered, the
         files a click would load. The rows are the ones that the background job stored: this request computes
-        no figure and opens no stream (`nights_rows.listing`). `pending` counts the closed nights that still
-        wait for the job, and `rows_age_s` says how long ago it last wrote. `n` caps how many nights, newest, are listed. `lists=0` leaves the file lists out
-        and puts `kinds` in their place (`nights_index.lean_row`). A page from before that parameter does not
+        no figure (`nights_rows.listing`). `pending` counts the closed nights that still wait for the job, and
+        `rows_age_s` says how long ago it last wrote. `n` caps how many nights, newest, are listed. `lists=0`
+        leaves the file lists out and puts `kinds` in their place (`nights_index.lean_row`). A page from before that parameter does not
         send it, so a tab that stays open over a deploy keeps the reply it can read."""
         try:
             n = max(1, min(400, int(req.query.get("n", 60))))

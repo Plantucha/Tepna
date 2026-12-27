@@ -592,6 +592,32 @@ def test_an_open_night_shows_its_files_and_no_figure(quiet, recording, waits):
     assert (row["recording_start"], row["daytime"]) == (whole["recording_start"], whole["daytime"])
 
 
+def test_an_open_night_reads_the_end_of_some_streams_and_nothing_more(quiet, monkeypatch):
+    """The derived tools must know that an input holds a stamp. No pass over a stream, and no write."""
+    R.fill(quiet, NOON)
+    tail, read = N._tail_stamp, []
+    _shut_streams(monkeypatch)
+    monkeypatch.setattr(N, "_tail_stamp", lambda p, *a, **k: read.append(p) or tail(p, *a, **k))
+    assert "waits" not in str(R.listing(quiet, 60, NOON)["rows"]) and read == [], "no night is open"
+    ecg = os.path.join(_night(quiet, "2026-09-20"), "Polar_H10_00000001_20260920230000_ECG.txt")
+    os.utime(ecg, (NOON - 60, NOON - 60))
+    assert _by_night(R.listing(quiet, 60, NOON))["2026-09-20"]["waits"] == "open"
+    assert ecg in read
+    assert {os.path.basename(os.path.dirname(p)) for p in read} <= {"2026-09-20", "2026-09-21"}, "that night alone"
+
+
+def test_an_old_night_that_holds_card_files_alone_waits_for_the_job(quiet):
+    """No night folder holds this date or the date before it, so only the card names it."""
+    R.fill(quiet, NOON)
+    f = _path(quiet) / "captures" / "cpap" / "DATALOG" / "20260805" / "20260805_230000_BRP.edf"
+    f.parent.mkdir(parents=True)
+    f.write_bytes(b"0" * 300)
+    os.utime(f, (1, 1))
+    said = R.listing(quiet, 60, NOON)
+    assert said["rows"][0] == {"night": "2026-08-05", "error": "not computed yet", "waits": "due"}
+    assert [r["night"] for r in said["rows"]] == ["2026-08-05", *NIGHTS] and said["due"] == 1
+
+
 def test_a_closed_night_whose_files_changed_waits_for_the_job(quiet):
     R.fill(quiet, NOON)
     ecg = os.path.join(_night(quiet, "2026-09-22"), "Polar_H10_00000001_20260922230000_ECG.txt")
@@ -713,6 +739,60 @@ def test_the_page_says_why_a_night_has_no_figures(quiet):
         assert "recording now" not in rows["2026-09-19"] and "not computed" not in rows["2026-09-19"]
         assert why.endswith(" 1 night is not computed yet; the background job last wrote a row 5m ago."), tab
         assert strip.count('class="nsq unk" data-go="2026-09-22"') == strip.count('data-go="2026-09-22"') > 3
+
+
+def _night_parts(rows, night):
+    """`(row, drawer)` of one night as the page draws it, in the device tab and in the fused tab."""
+    out = []
+    for table, _why, _strip in _drawn(rows, 0, 300):
+        out.append([table[table.index(f'id="{k}-{night}') :].split('<tr class="')[0] for k in ("nrow", "ndr")])
+    return out
+
+
+def test_a_fusion_with_no_input_yet_does_not_say_that_the_night_had_none(quiet):
+    """The ring's PPG is the one file of the night, and the Integrator does not read it."""
+    for name in os.listdir(_night(quiet, "2026-09-23")):
+        os.remove(os.path.join(_night(quiet, "2026-09-23"), name))
+    ring = _path(_night(quiet, "2026-09-23")) / "Wellue_O2Ring-S_0003_20260923003500_PPG.txt"
+    _stream(ring, "2026-09-23T00:35")
+    for wrote, says, not_says in (
+        (NOON - 60, "no file yet", "no inputs this night"),
+        (NOON - 90000, "no inputs this night", "no file yet"),
+    ):
+        os.utime(ring, (wrote, wrote))
+        R.fill(quiet, NOON)
+        _dev, fused = _night_parts(R.listing(quiet, 60, NOON)["rows"], "2026-09-22")
+        for text in fused:
+            assert says in text and not_says not in text
+        assert f'title="{says}"' in fused[0] and f">{says}</span>" in fused[0]
+
+
+@pytest.mark.parametrize("recording, says", [(True, "recording now"), (False, "not closed yet")])
+def test_a_device_without_a_file_can_still_start_while_the_night_is_open(quiet, recording, says):
+    """09-22 holds one H10 stream. Open, its other devices have no file yet. Closed, they recorded nothing."""
+    R.fill(quiet, NOON)
+    for name in os.listdir(_night(quiet, "2026-09-23")):
+        os.utime(os.path.join(_night(quiet, "2026-09-23"), name), (NOON - 60, NOON - 60))
+    ring = _path(_night(quiet, "2026-09-23")) / "Wellue_O2Ring-S_0003_20260923003500_PPG.txt"
+    _stream(ring, "2026-09-23T00:35")
+    os.utime(ring, (NOON - 60, NOON - 60))
+    _status(quiet, NOON, {"recording": recording})
+    said = R.listing(quiet, 60, NOON)
+
+    (row, drawer), (fused, fused_drawer) = _night_parts(said["rows"], "2026-09-22")
+    for text in (row, drawer, fused, fused_drawer):
+        assert "not recorded" not in text and "recorded nothing" not in text and "no inputs this night" not in text
+    assert "no file yet" in drawer
+    assert "has no file yet" in row and "the Verity has no file yet — open PPGDex" in row
+    assert re.search(rf'<span class="sub ">{says}</span>', row), "the H10 cell itself says why it has no figure"
+    for name in ("2026-09-23/" + n for n in os.listdir(_night(quiet, "2026-09-23"))):
+        os.utime(os.path.join(quiet, "captures", name), (NOON - 90000, NOON - 90000))
+    R.fill(quiet, NOON)
+    (row, drawer), (fused, fused_drawer) = _night_parts(R.listing(quiet, 60, NOON)["rows"], "2026-09-22")
+    for text in (row, drawer, fused, fused_drawer):
+        assert "no file yet" not in text
+    assert "not recorded" in row and "not recorded this night" in drawer
+    assert "the Verity recorded nothing this night — open PPGDex" in row
 
 
 def test_the_page_says_that_the_job_never_wrote_and_is_silent_when_no_night_waits(quiet):

@@ -279,10 +279,12 @@ def _with_next(days: set[str]) -> set[str]:
 def listing(root: str, limit: int, now: float) -> dict:
     """`{"rows", "due", "age_s"}`: the newest `limit` nights, oldest first, as the job stored them.
 
-    IT OPENS NO STREAM AND WRITES NOTHING. A night without a figure says so in `waits`:
+    IT WRITES NOTHING, AND IT OPENS NO STREAM OF A CLOSED NIGHT. For an open night it reads the last 4 kB of
+    some streams, because a derived tool is ready only when its inputs hold a stamp. A night without a figure
+    says so in `waits`:
       · `recording` — the night is open and a device records.
       · `open` — the night is open and no device records, or the daemon does not say. Like `recording`, its row
-        comes from names (`nights_index.names_row`), so its files are there and its figures are null.
+        comes from `nights_index.names_row`, so its files are there and its figures are null.
       · `due` — the night is closed and the job has not reached it. The row also holds an `error`, so a page
         that does not know `waits` draws it as a night without an index and not as an empty night.
 

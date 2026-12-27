@@ -9,7 +9,9 @@
 # files are read-only to it by the kernel's rule and not by a promise of the code.
 #
 # This unit does nothing until its timer is enabled: `systemctl enable --now tepna-nights.timer`.
-# The way back: `systemctl disable --now tepna-nights.timer`. The web server then computes as before.
+# To stop it: `systemctl disable --now tepna-nights.timer`. The web server only reads the stored rows, so the
+# Nights page then keeps the rows it has, and each night after them says "not computed yet". The way back to a
+# web server that computes the rows is a revert of the change that made it a reader (migration step 3).
 [Unit]
 Description=Tepna — compute the rows of the Nights list
 Documentation=file:/opt/tepna/capture-host/nights_rows.py

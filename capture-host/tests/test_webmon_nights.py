@@ -1409,6 +1409,7 @@ def test_every_drawer_chip_carries_the_device_it_sits_under():
             "const nSolidBlock = () => '';",
             "const nMB = b => b + ' B', nHrs = h => String(h), nLost = () => 'none lost';",
             "const nRowKey = n => n.night, nBase = f => f.split('/').pop();",
+            _extract_fn(html, "nNone", "\nfunction nCls"),
             _extract_fn(html, "nDevFiles", "\nfunction nHas"),
             _extract_fn(html, "nHas", "\n/* The device's state"),
             _NDEV,

@@ -1148,7 +1148,8 @@ def night_entry(
     passes it, because one band can carry two rows when a doff gap splits it (owner ruling 2026-10-10:
     row identity is `(night band, recording start)`).
 
-    `names_only` opens no stream. Each cell then holds its files and bytes, no figure, and `pending: True`."""
+    `names_only` passes over no stream. Each cell then holds its files and bytes, no figure, and
+    `pending: True`. The derived tools still read the tail of some streams (`_stamped`)."""
     import solid_night_inputs as _si  # the cycle is named in `_expand`
 
     out: dict = {"night": os.path.basename(night_dir)}
@@ -1483,7 +1484,7 @@ def night_lists(root: str, night: str) -> dict:
 
 
 def names_row(root: str, night: str) -> dict:
-    """The row of a night that has no figures yet, from names and sizes alone."""
+    """The row of a night that has no figures yet: names, sizes, and `_stamped` for the derived tools."""
     captures = os.path.join(root, "captures")
     night_dir = os.path.join(captures, night)
     try:
