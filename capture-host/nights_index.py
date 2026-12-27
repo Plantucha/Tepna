@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import calendar as _cal
 import collections
+import collections.abc
 import datetime as _dt
 import fnmatch
 import hashlib
@@ -492,6 +493,9 @@ _STATS_KEYS = frozenset({"fragments", "coverage", "gaps_s", "span_s", "gap_s", "
 _STATS_SHAPE = hashlib.sha256("\0".join(sorted(_STATS_KEYS)).encode()).hexdigest()[:8]
 _cache: dict[str, dict] = {}
 _cache_loaded_from: str | None = None
+#: `(inode, size, mtime)` of the cache file that `_cache` last read or wrote. The filler (`nights_rows.py`)
+#: and the web server are two processes with one file, so each reads what the other wrote before it answers.
+_cache_seen: tuple[int, int, int] | None = None
 #: Each request for the nights list runs in its own worker thread, and all of them share `_cache` and one
 #: temporary file. A load or a save holds this lock for its whole length.
 _cache_lock = threading.Lock()
@@ -504,34 +508,51 @@ def _cache_path(captures: str) -> str:
     return os.path.join(os.path.dirname(captures.rstrip("/")), "run", _CACHE_NAME)
 
 
-def _cache_load(captures: str) -> None:
-    global _cache_loaded_from
-    path = _cache_path(captures)
-    with _cache_lock:
-        if _cache_loaded_from == path:
+def _cache_merge(path: str) -> None:
+    """Take the entries of the cache file into `_cache` when another process wrote it. The caller holds the
+    lock. An entry that is only in memory stays, and an entry whose file moved on is a miss at its key.
+
+    Two processes that save at the same moment can lose an entry of one of them. A lost entry costs one new
+    compute and gives no incorrect figure."""
+    global _cache_loaded_from, _cache_seen
+    if _cache_loaded_from != path:
+        _cache.clear()
+        _cache_loaded_from, _cache_seen = path, None
+    try:
+        st = os.stat(path)  # before the read: a write between the two shows as a change at the next call
+        seen = (st.st_ino, st.st_size, st.st_mtime_ns)
+        if seen == _cache_seen:
             return
-        try:
-            with open(path, encoding="utf-8") as fh:
-                data = json.load(fh)
-            _cache.clear()
-            _cache.update(data if isinstance(data, dict) else {})
-        except (OSError, ValueError):
-            _cache.clear()
-        _cache_loaded_from = path
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return
+    _cache_seen = seen
+    if isinstance(data, dict):
+        _cache.update(data)
+
+
+def _cache_load(captures: str) -> None:
+    with _cache_lock:
+        _cache_merge(_cache_path(captures))
 
 
 def _cache_save(captures: str) -> None:
+    global _cache_seen
     path = _cache_path(captures)
     with _cache_lock:
+        _cache_merge(path)  # or this save would drop each entry that the other process added
         # A reader adds its entry with no lock, and the encoder walks the dictionary in Python. So the
         # encoder gets a copy: `dict.copy()` is one step that another thread cannot interrupt.
         snapshot = _cache.copy()
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            tmp = path + ".tmp"
+            tmp = f"{path}.{os.getpid()}.tmp"  # a name for each process: two of them can save at one time
             with open(tmp, "w", encoding="utf-8") as fh:
                 json.dump(snapshot, fh)
+            st = os.stat(tmp)
             os.replace(tmp, path)
+            _cache_seen = (st.st_ino, st.st_size, st.st_mtime_ns)
         except OSError:
             pass  # a cache that cannot be written is recomputed next time, not an error
 
@@ -1721,20 +1742,39 @@ def index_nights(root: str, limit: int = 60, budget_s: float | None = 15.0) -> l
     unread: set[float] = set()
     ends: dict[float, float] = {}
     nights = _nights(_recordings(root, deadline, unread, ends))[: max(1, limit)]
-    rows = [
-        _night_row(captures, os.path.join(captures, band), deadline, frozenset().union(*chains))
-        for band, chains in nights
-    ]
-    for row, (_band, chains) in zip(rows, nights):
-        stamps = frozenset().union(*chains)
-        if stamps:
-            row["sessions"] = [_session_of(chain, ends) for chain in sorted(chains, key=min)]
-        # A recording whose chain rests on a session the budget left without an end is not settled: its
-        # recordings may split or merge on the next call. `span` is a node-shaped `pending`, so
-        # `pending_count` counts it and the page asks again instead of keeping a cold pass's chain.
-        if stamps & unread:
-            row["span"] = {"pending": True}
+    rows = [_indexed(captures, band, chains, deadline, ends, unread) for band, chains in nights]
     return list(reversed(rows))
+
+
+def _indexed(
+    captures: str,
+    band: str,
+    chains: list[frozenset[float]],
+    deadline: float | None,
+    ends: dict[float, float],
+    unread: set[float],
+) -> dict:
+    """One night's whole row: its cells, its recordings with their ends, and the mark of an unread end."""
+    stamps: frozenset[float] = frozenset().union(*chains)
+    row = _night_row(captures, os.path.join(captures, band), deadline, stamps)
+    if stamps:
+        row["sessions"] = [_session_of(chain, ends) for chain in sorted(chains, key=min)]
+    # A recording whose chain rests on a session the budget left without an end is not settled: its
+    # recordings may split or merge on the next call. `span` is a node-shaped `pending`, so
+    # `pending_count` counts it and the page asks again instead of keeping a cold pass's chain.
+    if stamps & unread:
+        row["span"] = {"pending": True}
+    return row
+
+
+def whole_rows(root: str, wanted: collections.abc.Collection[str]) -> collections.abc.Iterator[tuple[str, dict]]:
+    """`(night, row)` for each wanted night, newest first, with no time budget, so no figure is `pending`. The
+    span pass runs one time for all of them. A caller can keep each row before the next one is computed."""
+    captures = os.path.join(root, "captures")
+    ends: dict[float, float] = {}
+    for band, chains in _nights(_recordings(root, None, None, ends)):
+        if band in wanted:
+            yield band, _indexed(captures, band, chains, None, ends, set())
 
 
 def _nights(recs: list[tuple[str, frozenset[float]]]) -> list[tuple[str, list[frozenset[float]]]]:
