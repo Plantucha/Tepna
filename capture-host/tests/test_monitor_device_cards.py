@@ -174,6 +174,15 @@ def test_the_panel_is_matched_by_ADDRESS_not_by_position():
     assert sdk_at > verity_at, "the Verity's SDK switch landed on the wrong card"
 
 
+def test_a_card_prints_a_stream_name_as_text_and_never_as_a_tag():
+    """config.yaml can hold any name, so the page does not trust it."""
+    name = "<img src=x onerror=alert(1)>"
+    ring = {"streams": ["spo2", name], "supported": ["spo2", name]}
+    html = _render([{**SETTINGS_DEVS[1], **ring}], [{**STATE_DEVS[0], **ring}])
+    assert " · spo2, &lt;img src=x onerror=alert(1)&gt;" in html
+    assert "<img" not in html
+
+
 def test_a_device_with_NO_settings_record_renders_no_panel():
     """Not an empty control set — an empty set of checkboxes reads as 'this sensor offers no
     streams', which is a claim we have not earned."""
