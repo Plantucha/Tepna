@@ -168110,6 +168110,40 @@
        calls that loss a defect: a reader could not tell one clock from nobody looked. After the five
        declarations, 27 of the 28 drop nothing, and the one that still drops names only the three
        identifier routes the scrub exists to remove. This group pins both halves. */
+    group('A scrubbed export keeps the mark of a made-up recording, and a second scrub keeps the drop list', 'dex-export · export-schema · scrub · known-answer', function (T) {
+      var DX = env.DexExport;
+      if (!DX || typeof DX.scrubExport !== 'function') {
+        T.ok('DexExport.scrubExport available', false);
+        return;
+      }
+      var mk = function (mark) {
+        return {
+          schema: { name: 'ganglior.node-export', node: 'PulseDex' },
+          recording: { source: 'rr', contentId: 'c', serial: 'S-1', synthetic: mark },
+          recordings: [{ recording: { source: 'rr', synthetic: mark, serial: 'S-1' } }]
+        };
+      };
+      var one = DX.scrubExport(mk(true));
+      T.eq('the mark stays on the recording and on each element', [one.recording.synthetic, one.recordings[0].recording.synthetic], [true, true]);
+      T.eq('CONTROL · the serial still leaves both, and both paths are named', one.schema.scrubDropped, ['recording.serial', 'recordings[].recording.serial']);
+      var text = DX.scrubExport(mk('Jane Smith'));
+      T.ok('a text in the place of the mark leaves the file', JSON.stringify(text).indexOf('Jane') < 0, JSON.stringify(text));
+      T.eq('…and the drop is named', text.schema.scrubDropped.indexOf('recording.synthetic') >= 0, true);
+      T.eq('a recording with no mark gets none', Object.prototype.hasOwnProperty.call(DX.scrubExport({ schema: {}, recording: { source: 'rr' } }).recording, 'synthetic'), false);
+
+      var two = DX.scrubExport(JSON.parse(JSON.stringify(one)));
+      T.eq('a second scrub gives the same file as the first', two, one);
+      var more = JSON.parse(JSON.stringify(one));
+      more.recording.device = 'H10';
+      T.eq('a key that came in between joins the list', DX.scrubExport(more).schema.scrubDropped, ['recording.device', 'recording.serial', 'recordings[].recording.serial']);
+      var bad = JSON.parse(JSON.stringify(one));
+      bad.schema.scrubDropped = ['recording.serial', 'signalQuality.channels.*', 'Jane Smith 1980-01-02', 7, null, 'jane@example.org'];
+      T.eq('an entry that is no path does not pass through the list', DX.scrubExport(bad).schema.scrubDropped, ['recording.serial', 'signalQuality.channels.*']);
+      var raw = mk(true);
+      raw.schema.scrubDropped = ['hrv.rmssd'];
+      T.eq('a file that no scrub marked brings no list', DX.scrubExport(raw).schema.scrubDropped, ['recording.serial', 'recordings[].recording.serial']);
+    });
+
     group('EXPORT-SCRUB-ALLOWLIST — a scrubbed export keeps its timebase, its seam verdict and its measurement blocks', 'dex-export · export-schema · scrub · timebase · GATE-C', function (T) {
       var DX = env.DexExport;
       if (!(DX && typeof DX.scrubExport === 'function')) {

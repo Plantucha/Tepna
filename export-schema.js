@@ -189,6 +189,8 @@
       'longBeats',
       'clockAlignment',
       'source',
+      /* The mark of a made-up recording (PulseDex). A file that lost it read as a real night. */
+      'synthetic',
       'startEpochMs',
       'endEpochMs',
       'offsetMin',
@@ -451,6 +453,7 @@
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
       'source',
+      'synthetic',
       'startEpochMs',
       'offsetMin',
       'contentId',
@@ -614,7 +617,7 @@
           'rtcVerifiedAtMs'
         ]
       ],
-      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect']],
+      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect', 'synthetic']],
       [_tokenOrNull, ['spanReason', 'hrvReason', 'durSecReason', 't0Source', 'coverageBasis', 'sampleRateSource']],
       [_sentenceOrNull, ['deviceReason', 'activityScoreReason']]
     ];

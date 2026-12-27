@@ -358,6 +358,15 @@
      CLAUDE.md §👥.3 is the precedent — an unguarded delegate throws, and guarding it converts the
      crash into silent disablement. Load `export-schema.js` before this file (every bundle that
      carries `dex-export.js` does; `dex-coload.js shared:` and the vm loaders in tools/ list both). */
+  /* The drop list that an earlier scrub wrote. A file can hold anything under that name, so an entry
+     stays only when it is a dotted path of plain key names. */
+  function _priorDrops(schema) {
+    var list = schema && schema.scrubbed === true ? schema.scrubDropped : null;
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (p) {
+      return typeof p === 'string' && p.length <= 160 && /^[A-Za-z_$][\w$]*(\[\])?(\.([A-Za-z_$][\w$]*(\[\])?|\*))*$/.test(p);
+    });
+  }
   /* Takes the allow-list as an ARGUMENT so the refusal below is reachable from a test without
      deleting a global out from under a live realm. `scrubExport` is the one-line production path. */
   /* SPN-1B · report 356 A1 — THE TYPE GATE EXAMINES WHAT AN ANNOTATION NAMES. `dex-contracts.js`
@@ -403,7 +412,9 @@
     /* §∅ — the absence is REPORTED, never silent. Every key the allow-list removed is named here as
        a dotted block path, so a node author who adds a field reads it off the export instead of
        discovering months later that fusion never received it. */
-    sc.scrubDropped = _uniqSorted(dropped);
+    /* A second scrub finds nothing more to drop, and an empty list then said that nothing was ever
+       dropped. So the paths of the first scrub stay. `_priorDrops` keeps the shape of a path only. */
+    sc.scrubDropped = _uniqSorted(_priorDrops(envelope.schema).concat(dropped));
     _markProv(sc);
     for (var a = 0; a < S.ELEMENT_ARRAYS.length; a++) {
       var arr = out[S.ELEMENT_ARRAYS[a]];
