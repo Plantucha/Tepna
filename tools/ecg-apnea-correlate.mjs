@@ -484,7 +484,11 @@ if (SELFTEST) {
     no('--count on 37 is no pass', run('--count', '--nights', f.short), 'a run would refuse: 37 night(s)');
     is('a short list refuses before the CPAP export is read', run('--nights', f.short, '--cpap', f.scores).err.includes('CPAP night(s) offered'), false);
     const count = run('--count', '--nights', f.all);
-    is('--count on 39 passes and prints the folder counts', `${count.code} ${/39 night folder\(s\) offered, 39 listed, 39 of those with an ECGDex export · smallest count that can answer: 38/.test(count.err)} ${count.out === ''}`, '0 true true');
+    is(
+      '--count on 39 passes and prints the folder counts',
+      `${count.code} ${/39 night folder\(s\) offered, 39 listed, 39 of those with an ECGDex export · smallest count that can answer: 38/.test(count.err)} ${count.out === ''}`,
+      '0 true true'
+    );
     const good = run('--nights', f.all, '--cpap', f.scores, '--json');
     is('39 nights run, and stdout is one JSON object', `${good.code} ${good.code === 0 ? JSON.parse(good.out).rows.find((x) => x.key === 'cvhrIndex').n : null}`, '0 39');
     /* THE LOST SCORE IS FOUND BEFORE THE FIRST FOLD OPENS: the bad fold is there and nobody met it. */
