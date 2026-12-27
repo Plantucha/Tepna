@@ -39,7 +39,7 @@ For N synthetic patients, each night's rendered RR is run through the **real Pul
 - Scales up cleanly (slider to 800 patients → ~5k nights) to tighten the estimates for the paper.
 
 ## Outputs
-- `hrv-confound-results.csv` — per-night `age, ahi, rmssd_measured, severity, cpap`.
+- `hrv-confound-results.csv` — per-night `age, ahi, rmssd_measured, severity, cpap, patient`.
 - `hrv-confound-stats.json` — regression, age reference, AUCs, misattribution + the framing note.
 - `hrv-confound-figures.png` — the 3-panel figure (two ambiguity scatters + ROC).
 

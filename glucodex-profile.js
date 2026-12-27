@@ -174,7 +174,19 @@
   }
 
   // ─── Glycemic Stability score (TIR + CV + hypo) ────────────────────────────────
+  /* §∅ — THE SCORE NEEDS ALL OF ITS TERMS. In arithmetic a null reads as 0, so an absent CV scored as
+     the best CV. The names of the absent terms go to the tier text, and a missing term gives no score. */
+  const absent = (v) => typeof v !== 'number' || !isFinite(v);
+  function stabilityMissing(r) {
+    const t = r.tir || {},
+      out = [];
+    if (absent(t.tir)) out.push('time in range');
+    if (absent(t.tbr1) || absent(t.tbr2)) out.push('time below range');
+    if (absent(r.cv)) out.push('CV');
+    return out;
+  }
   function stabilityScore(r) {
+    if (stabilityMissing(r).length) return null;
     const tir = r.tir.tir;
     const cvScore = clamp(100 - (r.cv - 25) * 3, 0, 100); // CV 25→100 · 36→67 · 45→40
     const hypo = r.tir.tbr1 + r.tir.tbr2;
@@ -188,6 +200,8 @@
      so a constant 300 mg/dL read "high variability / hypo burden" at CV 0 % and 0 % below range. Below
      the top tier the label names the term that took the most points. */
   function stabilityTier(r) {
+    const missing = stabilityMissing(r);
+    if (missing.length) return { color: 'neutral', tier: `No score · not measured: ${missing.join(', ')}` };
     const score = r.stabilityScore,
       low = r.tir.tbr1 + r.tir.tbr2,
       lost = [
@@ -229,16 +243,20 @@
     const hypoGoalInForce = hypoGoal != null ? hypoGoal : 1; // unstated → the stricter non-insulin bound
     const hypoGoalBasis = hypoGoal == null ? 'unstated' : onInsulin ? 'insulin' : 'non-insulin';
     // GMI vs lab A1c validation (the family self-vs-device check)
-    let gmiCheck = null;
-    if (p.a1c > 0) {
+    let gmiCheck = null,
+      gmiCheckReason = p.a1c > 0 ? null : 'no-lab-a1c';
+    if (p.a1c > 0 && absent(r.gmi)) gmiCheckReason = 'no-gmi';
+    else if (p.a1c > 0) {
       const d = +(r.gmi - p.a1c).toFixed(1);
       gmiCheck = { lab: p.a1c, gmi: r.gmi, delta: d, agree: Math.abs(d) <= 0.5 };
     }
     // sensor-bias calibration vs lab A1c: compare sensor mean against the average glucose
     // the lab A1c implies (ADAG eAG = 28.7·A1c − 46.7). Robust to whether an offset is
     // already applied (r.mean is post-shift; back it out with r.biasOffset).
-    let calib = null;
-    if (p.a1c > 0) {
+    let calib = null,
+      calibReason = p.a1c > 0 ? null : 'no-lab-a1c';
+    if (p.a1c > 0 && absent(r.mean)) calibReason = 'no-mean';
+    else if (p.a1c > 0) {
       const labEAG = 28.7 * p.a1c - 46.7;
       /* ∅ a null offset means NO shift was applied, so backing out 0 is the arithmetic truth here.
          The reported field below stays null, because 0 mg/dL applied and nothing applied are not the
@@ -259,8 +277,8 @@
     // with low coverage / heavy compression flagging shouldn't read as confidently as a
     // clean one. Artifact TBR is already excluded from the math; this surfaces the caveat.
     const compFrac = r.activeMin > 0 ? r.compMin / (r.activeMin + r.compMin) : 0;
-    const dataQualityConf = +Math.max(0.4, Math.min(1, r.pctActive / 100 - compFrac * 1.5 + 0.08)).toFixed(2);
-    const dqLabel = dataQualityConf >= 0.85 ? 'high' : dataQualityConf >= 0.65 ? 'moderate' : 'low';
+    const dataQualityConf = absent(r.pctActive) ? null : +Math.max(0.4, Math.min(1, r.pctActive / 100 - compFrac * 1.5 + 0.08)).toFixed(2);
+    const dqLabel = dataQualityConf == null ? 'unknown' : dataQualityConf >= 0.85 ? 'high' : dataQualityConf >= 0.65 ? 'moderate' : 'low';
     Object.assign(r, {
       profile: p,
       tgtLo,
@@ -271,10 +289,12 @@
       hypoGoalBasis,
       stabilityScore: stabilityScore(r),
       gmiCheck,
+      gmiCheckReason,
       expGMI: expectedGMI(p.diab),
       dataQualityConf,
       dqLabel,
-      calib
+      calib,
+      calibReason
     });
     return r;
   }
@@ -288,24 +308,28 @@
     const score = r.stabilityScore,
       p = r.profile;
     const { color, tier } = stabilityTier(r);
-    const css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
+    const css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text3)' : 'var(--status-concern)';
 
     // status/therapy-relative note — the personalization payoff
-    const hypo = +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
+    const hypo = absent(r.tir.tbr1) || absent(r.tir.tbr2) ? null : +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
     let note;
     /* PFN-1 (Shrike 347 B1) · ONE THRESHOLD, NOT A BRANCH THAT CANNOT BRANCH. This read
        `p.diab === 'none' ? 70 : 70`, which looks like a therapy-aware goal and is one number. The
        consensus >70% target does not depend on diabetes status here, so the code says so. */
     const tirGoal = 70;
-    if (r.tir.tir >= tirGoal) note = `Time-in-range <b>${r.tir.tir}%</b> meets the consensus &gt;70% target`;
+    if (absent(r.tir.tir)) note = 'Time-in-range was not measured';
+    else if (r.tir.tir >= tirGoal) note = `Time-in-range <b>${r.tir.tir}%</b> meets the consensus &gt;70% target`;
     else note = `Time-in-range <b>${r.tir.tir}%</b> is below the &gt;70% consensus target`;
-    note += `; CV <b>${r.cv}%</b> is ${r.cv < 36 ? 'within' : 'above'} the &lt;36% stability threshold`;
-    if (r.onInsulin)
+    if (absent(r.cv)) note += '; CV was not measured';
+    else note += `; CV <b>${r.cv}%</b> is ${r.cv < 36 ? 'within' : 'above'} the &lt;36% stability threshold`;
+    if (hypo == null) note += '. Time-below-range was not measured.';
+    else if (r.onInsulin)
       note += `. On ${{ basal: 'basal insulin', mdi: 'MDI', pump: 'a pump' }[p.therapy]} — time-below-range <b>${hypo}%</b> ${hypo <= r.hypoGoal ? `is within the &lt;${r.hypoGoal}% goal` : `<b style="color:var(--status-concern)">exceeds the &lt;${r.hypoGoal}% goal — review hypo timing with your clinician</b>`}`;
     else if (hypo > 1) note += `. Time-below-range <b>${hypo}%</b> ${hypo > 4 ? '<b style="color:var(--status-concern)">is elevated</b>' : 'is present'} — note any symptoms`;
     else note += '.';
     if (r.compMin > 0) note += ` ${r.compMin} min of nocturnal compression-low artifact was flagged &amp; held out of these figures, so they aren't inflated by positional dips.`;
-    if (r.dqLabel !== 'high')
+    if (r.dqLabel === 'unknown') note += ' <b>Score confidence unknown</b>: the sensor coverage was not measured.';
+    else if (r.dqLabel !== 'high')
       note += ` <b>Score confidence ${r.dqLabel}</b> (×${r.dataQualityConf}) given ${r.pctActive}% coverage${r.compMin > 0 ? ' + compression flagging' : ''} — read it as indicative.`;
     if (p.diab === 'predm') note += ` Targets shown are general-population; pre-diabetes interpretation applies.`;
     if ((p.diab == null || p.diab === 'none') && (p.therapy == null || p.therapy === 'none')) note += ` <span style="opacity:.7">No diabetes status set — general-population ranges.</span>`;
@@ -319,7 +343,7 @@
     let subsHtml = subs
       .map(
         (s) =>
-          `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`
+          `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${absent(s.v) ? '' : s.cls(s.v)}">${absent(s.v) ? '—' : s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`
       )
       .join('');
 
@@ -327,8 +351,10 @@
     let chips = '';
     if (r.dawn.present) chips += `<div class="readiness-zone-chip warn">↗ Dawn phenomenon · +${window.GluDisp.val(r.dawn.medianDelta)} ${window.GluDisp.label()}</div>`;
     if (r.nocturnalHypo && r.nocturnalHypo.length) chips += `<div class="readiness-zone-chip bad">🌙 ${r.nocturnalHypo.length} nocturnal hypo${r.nocturnalHypo.length > 1 ? 's' : ''}</div>`;
-    chips += `<div class="readiness-zone-chip ${r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad'}">${r.pctActive}% sensor active</div>`;
-    chips += `<div class="readiness-zone-chip ${r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad'}" title="score confidence from coverage & compression flagging">data confidence ${r.dqLabel} · ×${r.dataQualityConf}</div>`;
+    if (absent(r.pctActive)) chips += '<div class="readiness-zone-chip">sensor coverage not measured</div>';
+    else chips += `<div class="readiness-zone-chip ${r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad'}">${r.pctActive}% sensor active</div>`;
+    if (r.dqLabel !== 'unknown')
+      chips += `<div class="readiness-zone-chip ${r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad'}" title="score confidence from coverage & compression flagging">data confidence ${r.dqLabel} · ×${r.dataQualityConf}</div>`;
     if (r.gmiCheck) chips += `<div class="readiness-zone-chip ${r.gmiCheck.agree ? 'ok' : 'warn'}">GMI vs lab A1c ${r.gmiCheck.delta > 0 ? '+' : ''}${r.gmiCheck.delta}%</div>`;
     if (r.calib && r.calib.applied)
       chips += `<div class="readiness-zone-chip ok" title="trace shifted to match lab-A1c-implied average glucose">🧪 calibrated ${r.calib.appliedOffset > 0 ? '+' : ''}${window.GluDisp.delta(r.calib.appliedOffset)} ${window.GluDisp.label()}</div>`;
@@ -342,7 +368,7 @@
       // §∅ — the same fabricated `0 h` the hero line printed: `durDays >= 1` is false for a null
       // and the else-branch divided one. `GLUUI.durText` names the node's own token instead.
       `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durDays != null && r.durDays < 1 ? global.GLUUI.activeText(r) : global.GLUUI.durText(r)} · ${r.tierLabel}</div>` +
-      `<div class="readiness-score" style="color:${css}">${score}</div>` +
+      `<div class="readiness-score" style="color:${css}">${score == null ? '—' : score}</div>` +
       `<div class="readiness-tier">${tier}</div>` +
       `<div class="readiness-scores-grid">${subsHtml}</div>` +
       `<div class="readiness-note">${note}</div>` +
@@ -353,7 +379,7 @@
       srbNote = $('srbNote'),
       srb = $('sidebarReadinessBadge');
     if (srbScore) {
-      srbScore.textContent = score;
+      srbScore.textContent = score == null ? '—' : score;
       srbScore.style.setProperty('--srb-color', css);
     }
     if (srbNote) srbNote.textContent = tier.split(' · ')[0];
@@ -380,7 +406,7 @@
           cs.textContent = r.calib.applied
             ? `· applied ${r.calib.appliedOffset > 0 ? '+' : ''}${window.GluDisp.delta(r.calib.appliedOffset)} ${window.GluDisp.label()} (sensor read ${r.calib.bias > 0 ? 'low' : 'high'})`
             : `· detected ${r.calib.bias > 0 ? '+' : ''}${window.GluDisp.delta(r.calib.bias)} ${window.GluDisp.label()} (mean ${window.GluDisp.val(r.calib.sensorMean)} vs lab-implied ${window.GluDisp.val(r.calib.labEAG)})`;
-        } else cs.textContent = '';
+        } else cs.textContent = r && r.calibReason === 'no-mean' ? '· not compared: this record has no mean glucose' : '';
       }
     }
   }
