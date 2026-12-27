@@ -513,6 +513,35 @@
     return out;
   }
 
+  /* Events per 30 s epoch, by the time of each event. */
+  function countPerEpoch(times, nE) {
+    const c = new Int32Array(nE);
+    for (const t of times) {
+      const ep = Math.floor(t / 30);
+      if (ep >= 0 && ep < nE) c[ep]++;
+    }
+    return c;
+  }
+
+  /* THE TWO QUANTITIES THAT DEPEND ON THE SIGN OF THE SIGNAL: the slow-wave share of each epoch and the times of the
+     isolated K-complexes. Both stand on `detectSlowWaves`, which bounds the length of the NEGATIVE half-wave alone. Every
+     other column of the block reads a power, a magnitude or a count that is equal for x and for -x. One body serves the
+     stage path and `eegSignColumns`, so the two readings cannot drift apart. `eyes` = the eye movements of a SEPARATE eye
+     derivation, or null. */
+  function slowWaveEvidence(x, fs, nE, crit, C, eyes) {
+    const sw = detectSlowWaves(x, fs, crit),
+      kcT = [];
+    for (let i = 0; i < sw.length; i++) {
+      const e = sw[i];
+      if (e.t1 - e.t0 < C.kcMinS) continue;
+      if (i > 0 && sw[i - 1].t1 > e.t0 - C.kcIsolS) continue;
+      if (i + 1 < sw.length && sw[i + 1].t0 < e.t1 + C.kcIsolS) continue;
+      if (eyes && eyes.some((m) => m.t >= e.t0 - C.kcEyeS && m.t <= e.t1 + C.kcEyeS)) continue;
+      kcT.push(e.t0);
+    }
+    return { swShare: slowWaveFraction(sw, nE), kcT };
+  }
+
   /* The evidence records of a night, one per 30 s epoch, in the form `stageNight` reads.
      x     the staging derivation (µV when `crit` is an absolute criterion), NaN = not measured
      eye   the frontal bipolar derivation for eye movements, or null (then rem = null); it may be x itself
@@ -580,27 +609,10 @@
       if (stable) arousal[ep] = 1;
       else if (untested) arousalUntested[ep] = 1;
     }
-    const sw = detectSlowWaves(x, fs, crit),
-      swShare = slowWaveFraction(sw, nE),
-      eyes = eye ? detectEyeMovements(eye, fs, C.eye) : null,
+    const eyes = eye ? detectEyeMovements(eye, fs, C.eye) : null,
       separateEye = eye && eye !== x,
-      count = (times) => {
-        const c = new Int32Array(nE);
-        for (const t of times) {
-          const ep = Math.floor(t / 30);
-          if (ep >= 0 && ep < nE) c[ep]++;
-        }
-        return c;
-      },
-      kcT = [];
-    for (let i = 0; i < sw.length; i++) {
-      const e = sw[i];
-      if (e.t1 - e.t0 < C.kcMinS) continue;
-      if (i > 0 && sw[i - 1].t1 > e.t0 - C.kcIsolS) continue;
-      if (i + 1 < sw.length && sw[i + 1].t0 < e.t1 + C.kcIsolS) continue;
-      if (separateEye && eyes.some((m) => m.t >= e.t0 - C.kcEyeS && m.t <= e.t1 + C.kcEyeS)) continue;
-      kcT.push(e.t0);
-    }
+      count = (times) => countPerEpoch(times, nE),
+      { swShare, kcT } = slowWaveEvidence(x, fs, nE, crit, C, separateEye ? eyes : null);
     const nSp = count(spind.map((e) => (e.t0 + e.t1) / 2)),
       nKc = count(kcT),
       nEye = eyes ? count(eyes.map((m) => m.t)) : null,
@@ -892,6 +904,31 @@
     return { names: EEG_NAMES, cols, coverage: _blockCoverage(n, ev) };
   }
 
+  /* The two sign-dependent columns of the block for the INVERTED signal, on the same amplitude scale and with the same
+     measured floor. `cols` is the block of the recorded signal; its `eeg.meas` column gives the floor. The answer is
+     `{ sw, kc }`, or null when the night has no positive amplitude: that block carries no evidence column either. */
+  function eegSignColumns(night, cols) {
+    const n = night.nEpochs,
+      g = night.signals && night.signals.eeg;
+    if (!g || !g.data) return null;
+    const amp = nightAmplitude(g.data, g.fs);
+    if (!(amp > 0)) return null;
+    const k = -AMP72.refUv / amp,
+      xs = Float64Array.from(g.data, (v) => v * k),
+      nE = Math.floor(xs.length / Math.round(30 * g.fs)),
+      { swShare, kcT } = slowWaveEvidence(xs, g.fs, nE, SLOW.aasm, EVID72, null),
+      nKc = countPerEpoch(kcT, nE),
+      meas = cols[EEG_NAMES.indexOf('eeg.meas')],
+      sw = new Float64Array(n).fill(NaN),
+      kc = new Float64Array(n).fill(NaN);
+    for (let e = 0; e < n && e < nE; e++) {
+      if (!(meas[e] >= EEGBLOCK.minMeasured)) continue;
+      sw[e] = swShare[e];
+      kc[e] = nKc[e];
+    }
+    return { sw, kc };
+  }
+
   /* THE CENSUS THAT NAMES THE POPULATION BEHIND THE TWO FLAGS (Shrike report 338). It changes no
      column: `eeg.ev.alpha` keeps its fixed denominator and `eeg.ev.arousal` keeps its 0, because
      a fit this repository does not hold read both. What a consumer gains is the means to tell a
@@ -955,6 +992,7 @@
     secondBins: secondBins,
     secondBinsRateOk: secondBinsRateOk,
     epochSpectral: epochSpectral,
-    eegBlockExtract: eegBlockExtract
+    eegBlockExtract: eegBlockExtract,
+    eegSignColumns: eegSignColumns
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
