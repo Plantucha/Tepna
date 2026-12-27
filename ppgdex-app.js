@@ -956,7 +956,7 @@ import { PPGUI } from './ppgdex-render.js';
       const rmPts = UI.epochPoints(r.epochs, 'rmssd', r.epochSec),
         hrPts = UI.epochPoints(r.epochs, 'hr', r.epochSec);
       $('trendBody').innerHTML =
-        `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${r.rmssd} ms</span></div>` +
+        `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${numTxt(r.rmssd)} ms</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.rmssd, xfmt: (x) => (x / 60).toFixed(1) + 'h' }) +
         `<div class="mini-h" style="margin-top:10px">${evBadge('Pulse HR')}Pulse rate per epoch <span class="mini-sub">median ${numTxt(r.dispHr)} bpm</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.blue, { W: 680, H: 140, med: r.dispHr, xfmt: (x) => (x / 60).toFixed(1) + 'h' });

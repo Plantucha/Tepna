@@ -288,6 +288,33 @@
     if (!Number.isFinite(pn) || r.hrvRefusal || r.hrvLowConfidence || gradeHold(r)) return 'neutral';
     return pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
   }
+  /* ∅ THE HRV TREND COMPARES MEASURED EPOCHS ONLY (Ibis #29073, the twin of ECGDex `hrvTrend`, #7294).
+     A null rMSSD sorted as 0, so a flat record with lost epochs in the last third read "declining".
+     Lost epochs are coverage: the ratio stands and the chip names both counts. With fewer than two
+     measured epochs in a third there is no comparison, and the refusal names its cause. */
+  const TREND_MIN_EPOCHS = 2;
+  function hrvTrend(epochs) {
+    const w = epochs || [];
+    if (w.length < 6) return { ratio: null, reason: 'too-few-epochs', nEarly: 0, nLate: 0 };
+    const t = Math.floor(w.length / 3);
+    const measured = (xs) => xs.map((x) => (x ? x.rmssd : null)).filter((v) => Number.isFinite(v));
+    const early = measured(w.slice(0, t)),
+      late = measured(w.slice(-t));
+    const n = { nEarly: early.length, nLate: late.length };
+    if (n.nEarly < TREND_MIN_EPOCHS || n.nLate < TREND_MIN_EPOCHS) return { ratio: null, reason: 'too-few-measured-epochs', ...n };
+    const eMed = median(early);
+    if (!(eMed > 0)) return { ratio: null, reason: 'early-median-not-positive', ...n };
+    return { ratio: median(late) / eMed, reason: null, ...n };
+  }
+  // the chip of the hero, or no text when the trend refuses
+  function trendChip(epochs) {
+    const tr = hrvTrend(epochs);
+    if (tr.ratio == null) return '';
+    const mom = tr.ratio;
+    const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
+    const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
+    return `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} <span class="rs-label">(n ${tr.nEarly}→${tr.nLate} epochs)</span></div>`;
+  }
   /* THE SUB-LINE OF THE PULSE-RATE TILE (Tern #26204 A1). A record with no rate printed a dash above
      "mean". The line now names the cause: the one the DSP gives, then the refusal, then the bare
      fact. A record WITH a rate keeps its line, also under low confidence: its rate keeps its grade. */
@@ -522,19 +549,7 @@
       if (s.v == null || (typeof s.v === 'number' && isNaN(s.v))) return;
       subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.badge || s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
     });
-    let chips = '';
-    if (r.epochs && r.epochs.length >= 4) {
-      const w = r.epochs,
-        t = Math.floor(w.length / 3);
-      const early = median(w.slice(0, t).map((x) => x.rmssd)),
-        late = median(w.slice(-t).map((x) => x.rmssd));
-      if (early > 0) {
-        const mom = late / early;
-        const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
-        const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
-        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'}</div>`;
-      }
-    }
+    let chips = trendChip(r.epochs);
     chips += `<div class="readiness-zone-chip ${pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
     chips += r.hrvRefusal
@@ -785,6 +800,8 @@
     rateLabel,
     pnn50Sev,
     rateSub,
+    hrvTrend,
+    trendChip,
     vo2Sub,
     rateBad,
     restingHold,

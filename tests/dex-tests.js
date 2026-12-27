@@ -145915,7 +145915,7 @@
         for (var i = 0; i < F * dur; i++) {
           var t = i / F,
             held = t < dur * clip,
-            v = 200000 + (held ? 3000 : 1200) * Math.sin(2 * Math.PI * t) + 40 * Math.sin(2 * Math.PI * 0.25 * t);
+            v = 200000 + (held ? 3000 : 1200) * Math.sin(2 * Math.PI * (t < 4800 ? t : 1.25 * (t - 4800))) + 40 * Math.sin(2 * Math.PI * 0.25 * t);
           v = Math.round(held ? Math.min(v, 201500) : v);
           L.push(new Date(E0 + Math.round(t * 1000)).toISOString().replace('Z', '') + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + ';' + v + ';' + v + ';650');
         }
@@ -145926,6 +145926,17 @@
           return e.hr == null;
         }).length;
       T.eq('anti-vacuity · 10 of 20 epochs of a long record have no rate', [half.longRec, noRate, half.epochs.length].join(), 'true,10,20');
+      T.ok(
+        'anti-vacuity · the last epochs run at 75 bpm, so a mean of the rated epochs is not their median',
+        half.epochs.filter(function (e) {
+          return e.hr != null && Math.abs(e.hr - 75) < 1;
+        }).length === 4,
+        JSON.stringify(
+          half.epochs.map(function (e) {
+            return e.hr;
+          })
+        )
+      );
       T.eq('🔴 D6 · the shown rate is the median of the epochs with a rate', half.dispHr, 60);
       T.eq('D6 · …and it agrees with the count beside it', [half.dispHrEpochs, half.dispHrWindow, half.dispHrBasis].join(), '10,epochMedian5min,median-of-epoch-rates');
       T.eq('🔴 D6 · the export gives the same rate and its count', [P.buildNodeExport(half, { rich: true }).hrv.time.hr, P.buildNodeExport(half, { rich: true }).hrv.time.hrEpochs].join(), '60,10');
@@ -145954,6 +145965,55 @@
       var app = env.sources && env.sources['ppgdex-app.js'];
       if (app) T.ok('D6 · the caption of the epoch chart prints a dash for an absent rate', app.indexOf('median ${numTxt(r.dispHr)} bpm') > 0 && app.indexOf('median ${r.dispHr} bpm') < 0);
       else T.ok('ppgdex-app.js source available (env.sources)', false, 'add it to both runners');
+    });
+
+    /* ════ PpgDex HRV TREND CHIP — an epoch with no rMSSD is not an rMSSD of 0 (Ibis #29073).
+     The chip compares the median rMSSD of the first and the last third of the epochs. It kept the null
+     epochs, and a null sorts as 0, so a flat record with lost signal read as a fall or a rise. ════ */
+    group('PpgDex HRV trend chip — an epoch with no rMSSD stays out of the thirds', 'ppgdex-profile · ppgdex-app · absence', function (T) {
+      var P = env.PPGProfile;
+      if (!P || typeof P.hrvTrend !== 'function' || typeof P.trendChip !== 'function') {
+        T.ok('PPGProfile.hrvTrend and trendChip available', false, 'not exported');
+        return;
+      }
+      var eps = function (vals) {
+        return vals.map(function (v) {
+          return { rmssd: v };
+        });
+      };
+      var flat = function (over) {
+        var v = [40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40];
+        over.forEach(function (i) {
+          v[i] = null;
+        });
+        return eps(v);
+      };
+      var word = function (e) {
+        var m = /HRV (\w+)/.exec(P.trendChip(e));
+        return m ? m[1] : 'no chip';
+      };
+      T.eq('CONTROL · a flat record is steady', word(flat([])), 'steady');
+      T.eq('🔴 two of four null epochs in the last third are no fall', word(flat([8, 9])), 'steady');
+      T.eq('🔴 two of four null epochs in the first third are no rise', word(flat([0, 1])), 'steady');
+      T.eq('🔴 a last third with no measured epoch gives no chip', word(flat([8, 9, 10, 11])), 'no chip');
+      T.eq(
+        '…and the refusal names its cause and the two counts',
+        JSON.stringify(P.hrvTrend(flat([8, 9, 10, 11]))),
+        JSON.stringify({ ratio: null, reason: 'too-few-measured-epochs', nEarly: 4, nLate: 0 })
+      );
+      T.eq('one measured epoch in the first third is too few', P.hrvTrend(flat([0, 1, 2])).reason, 'too-few-measured-epochs');
+      T.ok('the chip names the measured epochs that it compared', P.trendChip(flat([8, 9])).indexOf('(n 4→2 epochs)') > 0, P.trendChip(flat([8, 9])));
+      T.eq('fewer than six epochs give no chip', [word(eps([40, 40, 40, 20, 20])), P.hrvTrend(eps([40, 40, 40, 20, 20])).reason].join(), 'no chip,too-few-epochs');
+      T.eq('a first third of 0 ms cannot be the divisor', P.hrvTrend(eps([0, 0, 40, 40, 40, 40])).reason, 'early-median-not-positive');
+      T.eq('no epoch list gives no chip', word(null), 'no chip');
+      T.eq('CONTROL · a true fall still reads as one, in the bad colour', [word(eps([40, 40, 40, 40, 30, 30])), /chip bad"/.test(P.trendChip(eps([40, 40, 40, 40, 30, 30])))].join(), 'declining,true');
+      T.eq('CONTROL · a true rise still reads as one', word(eps([40, 40, 40, 40, 60, 60])), 'recovering');
+      var prof = env.sources && env.sources['ppgdex-profile.js'],
+        app = env.sources && env.sources['ppgdex-app.js'];
+      if (prof && app) {
+        T.eq('the hero draws the chip of this function', (prof.match(/chips = trendChip\(r\.epochs\)/g) || []).length, 1);
+        T.ok('the caption of the rMSSD chart prints a dash for an absent value', app.indexOf('median ${numTxt(r.rmssd)} ms') > 0 && app.indexOf('median ${r.rmssd} ms') < 0);
+      } else T.ok('ppgdex-profile.js and ppgdex-app.js sources available (env.sources)', false, 'add them to both runners');
     });
 
     /* ════ ECGDex RECORDING BOUNDS — durSec (DATA) and endEpochMs (CLOCK) are two different questions.
