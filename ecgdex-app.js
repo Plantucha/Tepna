@@ -3603,6 +3603,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       if (fs && fs.length) loadFiles(fs);
     });
     $('genBtn').addEventListener('click', genSynthetic);
+    // The demo link of the start page: made-up data only.
+    if (location.hash === '#demo') setTimeout(genSynthetic, 200);
     // §3 step 2 — the shared patient axis. Guarded: the control only exists on the bundled page.
     var _gp = $('genPatientBtn');
     if (_gp) _gp.addEventListener('click', genSyntheticPatient);
