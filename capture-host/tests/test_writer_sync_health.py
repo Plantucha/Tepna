@@ -78,8 +78,16 @@ def test_a_flush_failure_and_a_barrier_failure_are_two_states(tmp_path, said):
     assert (h.flushes_failed, h.syncs_failed, h.failures) == (1, 1, 2)
     h.ok()
     assert said()[2:] == [("INFO", "f.txt: writing again, after 1 failed flush(es) and 0 lost row(s)")]
+    assert (h._failing, h._sync_failing) == (False, True)
     h.note_fsync(1.0)
     assert len(said()) == 4, "the flush did not end the state of the barrier"
+    assert h._sync_failing is False
+
+
+def test_a_new_file_has_no_failed_barrier():
+    h = writers._FlushHealth("f.txt")
+    assert (h._sync_failing, h.flushes_failed, h.syncs_failed, h.failures) == (False, 0, 0, 0)
+    assert h._sync_failing is False
 
 
 def test_no_free_descriptor_is_a_failed_barrier(tmp_path, monkeypatch, disk, said):
