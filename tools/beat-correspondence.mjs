@@ -44,7 +44,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { dissentStampLine, dissentStampOf, refpickOf, refpickStampLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampLine, dissentStampOf, refpickOf, refpickStampLine } from './consensus-dissent-core.mjs';
 import { gitShort } from './verdict-emit.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -639,7 +639,7 @@ function ecgRpeakTimes(text, runsText, opts) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────
-   @port-sha 3918d1e1739b
+   @port-sha ba2c30d2cb47
    RECONCILED 2026-12-25 against that source text, for PG-1. The parse marks the rows that it could
    not place at a clock step in `rec.stepAbsent`. The worker drops each foot that touches one, on the
    held leg and on the raw leg. This copy drops the same feet, through `dropGapFeet`.
@@ -725,10 +725,12 @@ function ppgFootTimes(text, runsText, opts) {
      because after it the dissenter carries the majority sign and every stream reads unanimous — row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity. The stamp leaves with the
      times, which is also the shape the shared extractor ships (an object, never a bare array). */
-  const signsBefore = signsOf(per);
+  const vote = PPGDSP.polarityVote(per, rec.fs);
+  const signsBefore = vote.signs;
   const polarity = dissentStampOf(
     signsBefore,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn))
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs),
+    vote.maj
   );
   /* THE SHIPPED PICK, NOT A PORTED ARGMAX. `ppgdex-dsp.js#analyze` ranks the RAW channels by
      `channelSNR` and then lets `harmonicOutlierRefIdx` move the reference onto a coherent majority.

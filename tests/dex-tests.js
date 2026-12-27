@@ -21110,6 +21110,20 @@
       T.approx('…and p95 is the linear order statistic at rank 3.8', r.piP95Pct, q(pis, 0.95), 1e-12);
       T.ok('p5 sits strictly between the two lowest epochs, so it interpolates', r.piP5Pct > pis[0] && r.piP5Pct < pis[1], JSON.stringify([pis[0], r.piP5Pct, pis[1]]));
       T.ok('p95 sits strictly between the two highest epochs', r.piP95Pct > pis[3] && r.piP95Pct < pis[4], JSON.stringify([pis[3], r.piP95Pct, pis[4]]));
+      /* Tern #28471 · small bands reach the record and the file as numbers. Each epoch of this night is still. */
+      T.eq(
+        'the record takes its robust bands from the epochs that have an SDNN',
+        JSON.stringify([r.vlfRobust, r.lfRobust, r.hfRobust, r.tpRobust]),
+        JSON.stringify(Object.values(P.ppgRobustBands(ep.filter((e) => e.sdnn != null))))
+      );
+      var small = Object.assign({}, r, {
+          epochs: ep.map(function (e) {
+            return Object.assign({}, e, { lf: 0.034, hf: 1.24 });
+          })
+        }),
+        smallE = P.buildSummaryExport(small, {});
+      var rowsE = smallE.epochs || (smallE.timeseries && smallE.timeseries.epochs) || [];
+      T.eq('the summary file keeps a 0.034 ms² band of an epoch', JSON.stringify([rowsE.length, rowsE[0] && rowsE[0].lf, rowsE[0] && rowsE[0].hf]), '[5,0.034,1.24]');
       if (typeof P.buildNodeExport === 'function') {
         var ex = P.buildNodeExport(r, { rich: true }),
           qu = (ex && ex.quality) || {};
@@ -21192,7 +21206,11 @@
         ]),
         null
       );
-      T.eq('§∅ · a 59-interval run is under the SampEn floor and reports null, never a number over nothing', P.sampEnSegmented(nn, [[0, 59]], 2, tol), null);
+      T.eq(
+        '§∅ · a 59-interval run is under the SampEn floor and reports null by name, never a number over nothing',
+        JSON.stringify(P.sampEnSegmented(nn, [[0, 59]], 2, tol)),
+        '{"value":null,"reason":"no-run-over-floor","segments":0,"covered":0}'
+      );
 
       /* POOLING IS IN THE COUNTS, NOT OVER THE OUTPUTS — the sharpest statement of that is an exact
          identity. Duplicate a run and score the two copies as two runs: cross-run pairs are excluded,
@@ -22060,6 +22078,57 @@
         };
         var iso = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
         T.eq('…and a no-zone local stamp for the same wall time agrees', (C.parseTimestamp(iso, {}) || {}).tMs, want);
+      } finally {
+        if (saved === undefined) delete process.env.TZ;
+        else process.env.TZ = saved;
+      }
+    });
+
+    /* Clock Contract §1 — THE PPGDEX COPY (Tern #26398, C1). `ppgdex-dsp.js` keeps a node-local
+       `parseTimestamp`, and its epoch arm wrote the offset of the parsing computer into `offsetMin`.
+       The group forces TWO zones, because under UTC the old line answers 0 and under one zone alone a
+       constant would pass. It reads the parser, `parsePPG` and `analyze`: the record carries the value
+       from the first to the third. Made-up record: 60 s at 55 Hz with epoch-ms host stamps. */
+    group('Clock Contract §1 — a PpgDex epoch host stamp states no zone, in two zones', 'ppgdex · clock · known-answer', function (T) {
+      var D = env.PPGDSP;
+      if (!D || typeof D.parseTimestamp !== 'function' || typeof D.parsePPG !== 'function' || typeof D.analyze !== 'function') {
+        T.skip('PPGDSP parser, parsePPG and analyze available', 'ppgdex-dsp.js not loaded');
+        return;
+      }
+      if (typeof process === 'undefined' || !process || !process.env) {
+        T.skip('TZ can be forced', 'no process.env (browser lane)');
+        return;
+      }
+      var E0 = Date.UTC(2026, 5, 12, 22, 28, 30); // a real instant
+      var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var i = 0; i < 55 * 60; i++) {
+        var t = i / 55;
+        var v = Math.round(200000 + 3000 * Math.sin(2 * Math.PI * 1.1 * t));
+        L.push(String(E0 + Math.round(t * 1000)) + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + ';' + (v + 3) + ';' + (v - 2) + ';650500');
+      }
+      var text = L.join('\n');
+      var saved = process.env.TZ;
+      try {
+        ['Asia/Kolkata', 'America/New_York'].forEach(function (zone) {
+          process.env.TZ = zone;
+          var d = new Date(E0);
+          if (d.getTimezoneOffset() === 0) {
+            T.skip(zone + ' · forced zone took effect', 'TZ change had no effect on this runtime');
+            return;
+          }
+          var want = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+          var p = D.parseTimestamp(String(E0), {});
+          T.eq(zone + ' · the parser keeps the floating tMs', p && p.tMs, want);
+          T.eq(zone + ' · the parser gives offsetMin null', !!p && p.offsetMin === null, true);
+          var rec = D.parsePPG(text, {});
+          T.eq(zone + ' · parsePPG keeps the floating t0Ms', rec && rec.t0Ms, want);
+          T.eq(zone + ' · parsePPG gives offsetMin null', !!rec && rec.offsetMin === null, true);
+          var r = D.analyze(rec);
+          T.eq(zone + ' · analyze gives offsetMin null', !!r && r.offsetMin === null, true);
+        });
+        // The control: a stamp that STATES a zone keeps it, so the null above is not a blanket answer.
+        var z = D.parseTimestamp('2026-06-12T22:28:30+02:00', {});
+        T.eq('control · a +02:00 stamp still reports 120', z && z.offsetMin, 120);
       } finally {
         if (saved === undefined) delete process.env.TZ;
         else process.env.TZ = saved;
@@ -30609,7 +30678,53 @@
       T.eq('🔴 a 0.498 ms² band keeps three significant figures', P.ppgBandMs2(0.498), 0.498);
       T.eq('CONTROL · the retired rounding published that band as 0, which reads as absence', Math.round(0.498), 0);
       T.eq('a band three orders below the integer keeps three figures too', P.ppgBandMs2(0.000123456), 0.000123);
-      T.eq('at or above 1 ms² the published integer holds the value', P.ppgBandMs2(12.6), 13);
+      /* Row 2026-12-26 · the whole number started at 1 ms², so 1.5 became 2 and 1.4 became 1. */
+      T.eq('a band from 1 to 100 ms² keeps three figures', JSON.stringify([1, 1.4, 1.5, 12.64, 99.44].map(P.ppgBandMs2)), JSON.stringify([1, 1.4, 1.5, 12.6, 99.4]));
+      T.eq('… and from 100 ms² it is a whole number, with no step at the limit', JSON.stringify([99.96, 100, 100.4, 1234.5].map(P.ppgBandMs2)), JSON.stringify([100, 100, 100, 1235]));
+      /* Three bands with decimals can add up to 0.6000000000000001. Such a sum must occur in the walk, or the leg shows nothing. */
+      var dusty = 0,
+        clean12 = 0;
+      for (var amp = 1; amp <= 12; amp++) {
+        var wT = [],
+          wN = [];
+        for (var wi = 0, wAcc = 0; wi < 300; wi++) {
+          var wv = 900 + amp * Math.sin(2 * Math.PI * 0.25 * wAcc) + 0.7 * amp * Math.sin(2 * Math.PI * 0.1 * wAcc) + 0.4 * amp * Math.sin(2 * Math.PI * 0.02 * wAcc);
+          wT.push(wAcc);
+          wN.push(wv);
+          wAcc += wv / 1000;
+        }
+        var wF = P.lombScargle(wT, wN),
+          wSum = wF.vlf + wF.lf + wF.hf;
+        if (wSum !== Number(wSum.toPrecision(12))) dusty++;
+        if (wF.totalPower === Number(wSum.toPrecision(12))) clean12++;
+      }
+      T.ok('ANTI-VACUITY · a plain sum of the three bands carries floating-point dust', dusty > 0, String(dusty));
+      T.eq('the total power is that sum with no dust, at each of 12 amplitudes', clean12, 12);
+      /* Tern #28471 · the bands of an epoch and their medians print one decimal, which gave 0.034 ms² as 0. */
+      T.eq(
+        'an epoch band below 10 ms² keeps three figures, and one from 10 ms² keeps one decimal',
+        JSON.stringify([0.034, 0.06, 1.24, 9.876, 12.34, 456.78, 1234.56].map(P.ppgEpochBandMs2)),
+        '[0.034,0.06,1.24,9.88,12.3,456.8,1234.6]'
+      );
+      T.eq('∅ an absent epoch band stays absent, and an exact 0 stays 0', JSON.stringify([null, undefined, NaN, Infinity, 0].map(P.ppgEpochBandMs2)), '[null,null,null,null,0]');
+      var bandRow = function (v, l, h) {
+        return { vlf: v, lf: l, hf: h };
+      };
+      T.eq(
+        'the robust total is the sum of the three bands it stands beside, with no floating-point dust',
+        JSON.stringify(P.ppgRobustBands([bandRow(0.1, 0.2, 0.01), bandRow(40.3, 0.2, 0.034), bandRow(90, 0.2, 0.05)])),
+        '{"vlf":40.3,"lf":0.2,"hf":0.034,"tp":40.534}'
+      );
+      T.eq('… and 0.1 + 0.2 + 0.3 is 0.6', P.ppgRobustBands([1, 2, 3].map(() => bandRow(0.1, 0.2, 0.3))).tp, 0.6);
+      T.eq(
+        '∅ a band that two epochs hold is absent, and so is the total',
+        JSON.stringify(P.ppgRobustBands([bandRow(1, 2, 3), bandRow(1, 2, 3), bandRow(1, 2, null)])),
+        '{"vlf":1,"lf":2,"hf":null,"tp":null}'
+      );
+      T.ok(
+        'the epoch CSV of the page prints LF and then HF, each by that rule',
+        /DSP\.ppgEpochBandMs2\(e\.lf\),\s*DSP\.ppgEpochBandMs2\(e\.hf\),\s*_round\(e\.lfhf/.test((env.sources || {})['ppgdex-app.js'] || '')
+      );
       T.eq('an EXACT 0 stays 0 — the variance floor sets the three bands to zero deliberately', P.ppgBandMs2(0), 0);
       T.eq('∅ a non-finite input refuses', JSON.stringify([P.ppgBandMs2(NaN), P.ppgBandMs2(Infinity), P.ppgBandMs2(null)]), JSON.stringify([null, null, null]));
       var dsT = [],
@@ -49871,6 +49986,75 @@
       );
       T.ok('∅ …and a night with NO sidecar carries no such key', P.parsePPG2W(mkText(900, 300, 360)).runsAbsentReason === undefined);
 
+      /* ∅ TEXT THAT IS NOT A RUNS FILE (Tern #26958). It parsed as "read, a bad row, zero runs". Each
+         line the writer can stamp is a control on its own: one of them is enough to read the file. */
+      var _hdr = 'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule',
+        _good = iso(T0) + ';channel 0;100;' + 300 * HZ + ';' + 60 * HZ + ';1;1;stuck';
+      var _un = JSON.stringify({ err: 'sidecar-unreadable' });
+      var _texts = [
+        ['junk', 'junk', true],
+        ['a web page', '<!DOCTYPE html>\n<html><body>404</body></html>\n', true],
+        ['a comment that is not the rule line', '# hello\n', true],
+        ['the rule line alone', '# stream=ppg2w rule=stuck min_run=200', false],
+        ['the column header alone', _hdr, false],
+        ['the final line alone', '# total_runs=0 examined=99', false],
+        ['a final line with the examined count only', '# examined=99', false],
+        ['a final line with the run count only', '# total_runs=0', false],
+        ['a data row alone', _good, false],
+        ['a header, a good row and a bad row', _hdr + '\n' + _good + '\njunk\n', false]
+      ];
+      _texts.forEach(function (c) {
+        var got = JSON.stringify(P._parsePinnedRuns(c[1]));
+        T.ok('∅ ' + c[0] + (c[2] ? ' is not readable' : ' is enough to read the file'), (got === _un) === c[2], got);
+        if (env.PPGDSP && typeof env.PPGDSP.parsePinnedRuns === 'function') T.eq('∅ …and the two copies agree on ' + c[0], got, JSON.stringify(env.PPGDSP.parsePinnedRuns(c[1])));
+      });
+      var _junk = P.parsePPG2W(mkText(900, 300, 360), { runsText: 'junk' });
+      T.ok(
+        '∅ a ring night with an UNREADABLE runs file names it, and does not call it empty',
+        _junk.runs === null && /could not be read \(sidecar-unreadable\)/.test(_junk.runsAbsentReason) && !/empty/.test(_junk.runsAbsentReason),
+        String(_junk.runsAbsentReason)
+      );
+      var _oneBad = P.parsePPG2W(mkText(900, 300, 360), { runsText: _hdr + '\n' + _good + '\njunk\n' });
+      T.eq('a runs file with one bad row keeps its good row, and carries the flag', JSON.stringify([_oneBad.blankSpans.length, _oneBad.runs.malformed]), JSON.stringify([1, true]));
+
+      /* ∅ EACH ROW BAD (Tern #27024): "zero runs" has no support. The two kinds of bad row, a short one
+         and one with an empty start, answer the same; a header with no row at all stays "zero runs". */
+      var _rule = '# stream=ppg2w rule=stuck min_run=200\n' + _hdr + '\n';
+      [
+        ['a short row', _rule + 'junk\n'],
+        ['a row with no start', _rule + iso(T0) + ';channel 0;100;;60;1;1;stuck\n']
+      ].forEach(function (c) {
+        var q = P.parsePPG2W(mkText(900, 300, 360), { runsText: c[1] });
+        T.ok(
+          '∅ a header with only ' + c[0] + ' gives no runs object, under its own reason',
+          q.runs === null && q.blankSpans.length === 0 && /\(runs-rows-unplaced\)/.test(String(q.runsAbsentReason)) && !/empty/.test(String(q.runsAbsentReason)),
+          String(q.runsAbsentReason)
+        );
+        if (env.PPGDSP && typeof env.PPGDSP.parsePinnedRuns === 'function')
+          T.eq('∅ …and the two copies agree on ' + c[0], JSON.stringify(P._parsePinnedRuns(c[1])), JSON.stringify(env.PPGDSP.parsePinnedRuns(c[1])));
+      });
+      var _none = P.parsePPG2W(mkText(900, 300, 360), { runsText: _rule });
+      T.ok('CONTROL · a rule and a header with no row stay a read file with zero runs', !!_none.runs && _none.runs.rows.length === 0 && _none.runsAbsentReason === undefined);
+      T.ok('CONTROL · …and the good file with one bad row carries no refusal', _oneBad.runs.err === undefined && _oneBad.runsAbsentReason === undefined);
+
+      /* ∅ AN EMPTY CHANNEL CELL IS NO SAMPLE; A WRITTEN 0 IS ONE. */
+      var _cells = function (a, b) {
+        return P.parsePPG2W(['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;motion', iso(T0) + ';0;' + a + ';' + b + ';0', iso(T0 + 50) + ';1;7;8;0'].join('\n')).rows.map(function (q) {
+          return [q.ch0, q.ch1, q.src];
+        });
+      };
+      T.eq('∅ an empty channel 0 gives no sample, and the next row keeps its source index', JSON.stringify(_cells('', '5')), JSON.stringify([[7, 8, 1]]));
+      T.eq('∅ …an empty channel 1 gives none', JSON.stringify(_cells('5', '')), JSON.stringify([[7, 8, 1]]));
+      T.eq('∅ …and a cell of spaces gives none', JSON.stringify(_cells('5', '  ')), JSON.stringify([[7, 8, 1]]));
+      T.eq(
+        'CONTROL · a written 0 stays a sample, on the two channels',
+        JSON.stringify([_cells('0', '5')[0], _cells('5', '0')[0]]),
+        JSON.stringify([
+          [0, 5, 0],
+          [5, 0, 0]
+        ])
+      );
+
       // ── 2 · THE SPAN LANDS ON THE RIGHT WALL TIME ─────────────────────────────────────────────
       var r = P.parsePPG2W(mkText(900, 300, 360), { runsText: RUNS });
       T.eq('the sidecar span is mapped to time', r.blankSpans.length, 1);
@@ -64213,6 +64397,38 @@
       T.eq('EVX-1 · with no host stamp, each of the 59 record steps is unverified', blind.finish().info.unverifiedSteps, 59);
       T.eq('an optical record of the other size answers no sample', M.optics4({ tag: M.TAG_OPTICS, data: new Uint8Array(40) }), null);
 
+      /* THE LEAD · the device time from the first packet of the file to the first optical sample. `file`
+         writes a device time of 1 ns in each row, so `at` puts another one in its place. */
+      var at = (text, ns) => text.replace(/;1;0;/g, ';' + ns + ';0;');
+      var bare = (ns) => '2026-11-18T21:55:00.000;' + ns + ';0;1;00\n';
+      var lead = (text) => convert(text).info.leadNs;
+      T.eq('a file that starts with an optical packet has a lead of 0', lead(at(file(3), 5000)), 0);
+      T.eq('an earlier packet with no optical sample gives the lead', lead(bare(1000) + at(file(3), 300000001000)), 300000000000);
+      T.eq('a packet with no device time does not start the count', lead(bare('') + bare(1000) + at(file(3), 6000)), 5000);
+      T.eq('an optical packet with no device time leaves the lead unknown', lead(bare(1000) + at(file(3), '')), null);
+      T.eq('a refused row before the first packet leaves the lead unknown', lead('torn\n' + bare(1000) + at(file(3), 6000)), null);
+      var late = file(3).split(';1;0;'); // each row of the three has its own device time
+      T.eq('the lead is that of the first optical packet, not of a later one', lead(bare(1000) + late.map((t, i) => (i ? ';' + (5000 + i * 1000) + ';0;' : '') + t).join('')), 5000);
+      /* The device time of a row is that of its FIRST record. The optical record here is the second one,
+         1000 ticks later, and once it is 1000 ticks later across the fold of the tick. */
+      var second = (tick) => {
+        var eeg = new Uint8Array(M.RECORD_SIZE[M.TAG_EEG]),
+          opt = record(0, (tick + 1000) * M.NS_PER_TICK, false, (j) => 100000 + j),
+          both = new Uint8Array(eeg.length + opt.length);
+        eeg[0] = M.TAG_EEG;
+        eeg[2] = tick & 0xff;
+        eeg[3] = (tick >> 8) & 0xff;
+        eeg[4] = (tick >> 16) & 0xff;
+        both.set(eeg);
+        both.set(opt, eeg.length);
+        return row(both, Date.UTC(2026, 10, 18, 22, 0, 0));
+      };
+      T.eq('an optical record that is not the first of its packet adds its own distance', lead(bare(1000) + at(second(0), 6000)), 5000 + 1000 * M.NS_PER_TICK);
+      /* A fold is 2684354.56 ticks and a record holds whole ticks, so this distance is right to one tick. */
+      var folded = lead(bare(1000) + at(second(Math.floor(M.WRAP_NS / M.NS_PER_TICK) - 500), 6000));
+      T.ok('…and the distance is right to one tick across a fold', Math.abs(folded - (5000 + 1000 * M.NS_PER_TICK)) < M.NS_PER_TICK, 'got ' + folded);
+      T.eq('a file with no optical sample has no lead', lead(bare(1000)), null);
+
       /* The device writes a record that starts just before a fold as a NEGATIVE time. Read unsigned, the
          step into it is 67.1 ms too long and the next one 67.1 ms too short. */
       var signed = convert(file(60, (i) => ({ neg: i % 7 === 3 })));
@@ -73719,6 +73935,124 @@
       T.eq('all of them leaves no run', JSON.stringify(P.sequenceRuns(2, null, [true, true])), '[]');
     });
 
+    /* Tern #25755 section 2 (from the probe of Avocet). A second record, opened after a first one, showed
+       the rate and the VO₂max of the first, and the export called that rate entered. */
+    group('PpgDex — the rate of a record is its own, and only an entry reads as entered (#25755)', 'ppgdex-profile · personalize · rest-basis', (T) => {
+      const P = env.PPGProfile,
+        DPr = env.DexProfile;
+      if (!P || !DPr) {
+        T.skip('PPGProfile and DexProfile are loaded', 'not co-loaded in this runner');
+        return;
+      }
+      const rec = DPr.getRecord(),
+        keep = JSON.stringify({ manual: rec.manual, detected: rec.detected, age: rec.age, ageSet: rec.ageSet }),
+        keepRt = DPr.getDetected();
+      const run = (hr, over) => P.personalize(Object.assign({ durSec: 600, durMin: 10, dispHr: hr, dispRm: 32, dispSd: 45, hrvLowConfidence: false, tier: 'short' }, over));
+      const clean = () => {
+        rec.manual = {};
+        rec.detected = {};
+        rec.age = 40;
+        rec.ageSet = true;
+        DPr.setDetected({});
+      };
+      try {
+        clean();
+        const alone = run(72);
+        clean();
+        const a = run(52),
+          b = run(72),
+          again = run(72);
+        T.eq('CONTROL · record A gives its own rate', [a.rhrEff, a.rhrBasis], [52, 'record']);
+        T.ok('CONTROL · record A has a VO₂max', Number.isFinite(a.vo2adj), String(a.vo2adj));
+        T.eq('🔴 1 · record B, opened after record A, has its own rate', [b.rhrEff, b.rhrBasis], [72, 'record']);
+        T.eq('🔴 1 · its VO₂max is the one of record B alone', [b.vo2adj, again.vo2adj], [alone.vo2adj, alone.vo2adj]);
+        T.ok('CONTROL · the two records differ in VO₂max', a.vo2adj !== b.vo2adj, a.vo2adj + ' ' + b.vo2adj);
+        T.eq('🔴 2 · an estimate of the app is no entered ground truth, also on a second draw', [b.vo2gt, again.vo2gt], [null, null]);
+        T.eq('🔴 2 · a detected rate is no entered rate', [again.profile.rhr, again.profile.rhrDetected], [0, 72]);
+
+        rec.manual = { hrRest: 52, vo2: 47 };
+        const ent = run(72);
+        T.eq('CONTROL · an entry comes first, and it is the ground truth', [ent.rhrEff, ent.rhrBasis, ent.vo2gt, ent.rhrHoldReason], [52, 'profile', 47, null]);
+
+        clean();
+        const ex = run(150);
+        T.eq('3 · a record at 150 bpm is a session mean with a reason', [ex.rhrEff, ex.rhrBasis, ex.rhrHoldReason], [150, 'session-mean', 'rate outside 40 to 100 bpm']);
+        T.eq('3 · it hands on no rate and no VO₂max', JSON.stringify(rec.detected), '{}');
+        T.eq('3 · the next record has its own rate', run(52).rhrEff, 52);
+        const after = run(150);
+        T.eq('🔴 3 · a held record after a clean one uses the rate of that one, and says so', [after.rhrEff, after.rhrBasis, after.autoRHR], [52, 'detected', 150]);
+        T.eq('3 · it keeps the reason of its own refusal', after.rhrHoldReason, 'rate outside 40 to 100 bpm');
+        T.eq('3 · the held record leaves the saved rate as it was', rec.detected.hrRest, 52);
+        const none = run(undefined);
+        T.eq('🔴 3 · a record with no rate and an earlier rate says where its rate is from', [none.rhrEff, none.rhrBasis, none.rhrHoldReason], [52, 'detected', 'no pulse rate']);
+        clean();
+        const bare = run(undefined);
+        T.eq('no rate at all has no basis', [bare.rhrEff, bare.rhrBasis, bare.vo2adj], [null, null, null]);
+        T.eq('🔴 ...and it names the reason (Tern #26005)', bare.rhrHoldReason, 'no pulse rate');
+        T.eq('🔴 the rule itself names it, before the length', P.restingHold({ durSec: 3 }), 'no pulse rate');
+        rec.manual = { hrRest: 52 };
+        T.eq('CONTROL · an entry needs no reason, also with no rate', run(undefined).rhrHoldReason, null);
+        /* Tern #26204, six points of the delta reads #26173 and #26179. Each rule is one function of
+           `ppgdex-profile.js`, and the hero, the bench card and the two tiles call it. */
+        const entNone = run(undefined, { hrvRefusal: 'no-pulse-contact' });
+        T.eq('🔴 P1 · an entry prints as an entry, also on a refused record', [entNone.rhrEff, P.rateLabel(entNone)], [52, 'Rest HR · your entry']);
+        T.eq('P1 · a rate of an earlier record keeps its label', P.rateLabel(none), 'Rest HR · earlier recording');
+        T.eq('CONTROL · P1 · a rate of this record is the pulse rate', [P.rateLabel(a), P.rateLabel(ex)], ['Pulse HR', 'Pulse HR']);
+        T.eq('🔴 P2 · an absent pNN50 takes no grade', [P.pnn50Sev({ dispPn: null }), P.pnn50Sev({}), P.pnn50Sev({ dispPn: NaN })], ['neutral', 'neutral', 'neutral']);
+        T.eq(
+          '🔴 P2 · a refused, a low-confidence and a short record take no grade',
+          [P.pnn50Sev({ dispPn: 20, hrvRefusal: 'no-pulse-contact' }), P.pnn50Sev({ dispPn: 20, hrvLowConfidence: true }), P.pnn50Sev({ dispPn: 20, tier: 'ultra-short' })],
+          ['neutral', 'neutral', 'neutral']
+        );
+        T.eq('CONTROL · P2 · a measured value keeps its grade, and 0 is a measured value', [P.pnn50Sev({ dispPn: 20 }), P.pnn50Sev({ dispPn: 3 }), P.pnn50Sev({ dispPn: 0 })], ['good', 'warn', 'bad']);
+        T.eq('🔴 A1 · a refused record with no rate names the refusal', P.rateSub(entNone), 'refused · no pulse contact');
+        T.eq('A1 · the cause of the DSP comes first', P.rateSub({ nBeatsReason: 'no beat found', hrvRefusal: 'no-pulse-contact' }), 'no beat found');
+        T.eq('🔴 A1 · no rate and no named cause is no "mean"', P.rateSub({}), 'no pulse rate');
+        T.eq(
+          'CONTROL · A1 · a record with a rate keeps its line, also under low confidence',
+          [P.rateSub({ dispHr: 60, hrvLowConfidence: true }), P.rateSub({ dispHr: 60, ageEntered: true, expRHR: 62 })],
+          ['mean', 'app estimate ~62 bpm']
+        );
+        clean();
+        T.eq('🔴 A2 · no rate: the line names the rate, not an entry that cannot help', P.vo2Sub(run(undefined)), 'no pulse rate in this record');
+        T.eq('🔴 A2 · no rMSSD: the line names it', P.vo2Sub({ rhrEff: 60, vo2adj: null, vo2Personal: false }), 'no rMSSD in this record');
+        T.eq('CONTROL · A2 · the entry is the remedy where it gives an estimate', P.vo2Sub({ rhrEff: 60, vo2adj: 41.2, vo2Personal: false }), 'enter your age or HRmax');
+        T.eq(
+          'CONTROL · A2 · an estimate keeps the line of its basis',
+          [P.vo2Sub(a), P.vo2Sub(ex), P.vo2Sub(after)],
+          ['ml/kg/min · HR-ratio', 'from the session mean · rate outside 40 to 100 bpm', 'from the rate of an earlier recording · this one: rate outside 40 to 100 bpm']
+        );
+        const pfSrc = (env.sources && env.sources['ppgdex-profile.js']) || '';
+        T.ok('the profile source is readable', pfSrc.length > 2000, String(pfSrc.length));
+        T.eq('🔴 P3 · an absent perfusion index takes no amber, on the chip and on the bench cell', (pfSrc.match(/=== 'neutral' (&& !pb\.why )?\? 'warn'/g) || []).length, 0);
+        T.eq('P3 · the table itself gives no grade to an absent index', P.perfusionBand(null, 'finger').sev, 'neutral');
+      } finally {
+        const k = JSON.parse(keep);
+        rec.manual = k.manual;
+        rec.detected = k.detected;
+        rec.age = k.age;
+        rec.ageSet = k.ageSet;
+        /* `personalize` saved the age of 40 to the store, and a later group that resets the store
+           read it back as an age that somebody entered. So the store takes the first record back. */
+        DPr.save(rec);
+        DPr.setDetected(keepRt);
+      }
+      const dsp = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      T.ok(
+        '🔴 the export states the basis of the rate and the reason of a refusal',
+        /restingHRBasis: r\.rhrBasis \?\? null/.test(dsp) && /restingHRHoldReason: r\.rhrHoldReason \?\? null/.test(dsp),
+        String(dsp.length)
+      );
+      const prof = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      T.ok('🔴 the hero names a rate that this record did not give', /r\.rhrBasis === 'detected' \? 'Rest HR · earlier recording' : 'Pulse HR'/.test(prof), String(prof.length));
+      const app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok(
+        '🔴 the VO₂max tile names a rate from an earlier recording',
+        /sub: window\.PPGProfile\.vo2Sub\(r\),/.test(app) &&
+          env.PPGProfile.vo2Sub({ rhrEff: 60, vo2adj: 41, vo2Personal: true, rhrBasis: 'detected', rhrHoldReason: 'short' }) === 'from the rate of an earlier recording · this one: short',
+        String(app.length)
+      );
+    });
     group(
       'PpgDex — a short record, a session mean and refused beats take no grade, and a lost run leaves the perfusion index (Jay PPG-1 to PPG-5)',
       'ppgdex-profile · gradeHold · restingHold · sdnnGrade · durText; ppgdex-dsp · perfWindow',
@@ -73971,7 +74305,9 @@
         pin('bench card · SD1 takes no colour', pSrc, /f\('SD1', 'Poincaré short-axis', sd1 != null \? sd1\.toFixed\(1\) : null, 'ms', 'neutral'\)/g);
         pin('bench card · SD2 takes no colour', pSrc, /sd2 != null \? sd2\.toFixed\(1\) : null, 'ms', 'neutral'\)/g);
         pin('tiles · the rMSSD tile is neutral on each arm of the one rule', aSrc, /sub: hrvVerdictSub \|\| rmG\.text,\n\s*s: 'neutral'\n/g);
-        pin('tile · a VO₂max from a session mean takes no grade', aSrc, /s: !r\.vo2Personal \|\| r\.vo2adj == null \|\| r\.rhrBasis === 'session-mean' \? 'neutral' :/g);
+        /* DELIBERATE UPDATE (Tern #26005): the VO₂max tile takes no colour on any arm. */
+        pin('tile · the VO₂max tile takes no grade', aSrc, /sub: window\.PPGProfile\.vo2Sub\(r\),\n[^\n]*\n\s*s: 'neutral'\n/g);
+        T.eq('tile · no VO₂max limit is left in the app file', (aSrc.match(/vo2adj >= \d+/g) || []).length, 0);
         pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
         /* DELIBERATE UPDATE (Tern #25157 section 3): the row takes no pill at all. */
         pin('table · the rMSSD row takes no pill, and its note is the text of the one rule', aSrc, /\['rMSSD', r\.rmssd, 'ms', 'parasympathetic · ' \+ rmG\.text, ''\],/g);
@@ -74000,8 +74336,14 @@
       const hr = app.indexOf("l: 'Pulse HR',");
       const card = app.slice(hr, hr + 500);
       T.ok('CONTROL · the pulse-rate card is in the app', hr > 0);
-      T.ok('L3 · with no rate, the card prints the cause that the DSP names', /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason :/.test(card), card);
-      T.ok("CONTROL · with a rate, the sub-line is 'mean' or the app estimate (Tern #25230)", /r\.ageEntered && r\.expRHR \? 'app estimate ~' \+ r\.expRHR \+ ' bpm' : 'mean'/.test(card));
+      const rateSub = env.PPGProfile.rateSub;
+      T.ok('the card reads the one rule for its sub-line', /sub: window\.PPGProfile\.rateSub\(r\),/.test(card), card);
+      T.eq('L3 · with no rate, the card prints the cause that the DSP names', rateSub({ dispHr: null, nBeatsReason: 'no beat found' }), 'no beat found');
+      T.eq(
+        "CONTROL · with a rate, the sub-line is 'mean' or the app estimate (Tern #25230)",
+        rateSub({ dispHr: 60 }) + '|' + rateSub({ dispHr: 60, ageEntered: true, expRHR: 62 }),
+        'mean|app estimate ~62 bpm'
+      );
       // #19488 item 3 · one band table: each card literal equals the registry table.
       const B = env.PpgRegistry && env.PpgRegistry.BANDS;
       T.ok('item 3 · the registry publishes the band table', !!(B && B.hr && B.analyzablePct && B.correctionRate && B.rmssd && B.dfa1));
@@ -86866,6 +87208,96 @@
       }
     });
 
+    /* Board #20164, ruling #20183 · THE PERFUSION INDEX FINDS ITS OWN LOST RUNS, WITH A LIMIT IN TIME.
+       The census of `envelopeAbsent` takes a held run at 200 samples, which is 3.6 s at 55 Hz. A lost
+       run of 2.6 s was in no census, so the step into it and out of it stayed in the index. Each
+       record here is made up. */
+    group('PpgDex — the perfusion index leaves out a lost run longer than 2 s at each sample rate (#20183)', 'ppgdex-dsp · absence · known-answer · §∅', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.heldTogether !== 'function') {
+        T.ok('PPGDSP.heldTogether is exported', false);
+        return;
+      }
+      var H = function (chs, minRun) {
+        return JSON.stringify(P.heldTogether(chs, minRun));
+      };
+      var a = [1, 2, 5, 5, 5, 5, 5, 7, 8, 8];
+      T.eq('a run longer than the limit is one inclusive pair', H([a], 4), '[[2,6]]');
+      T.eq('a run of exactly the limit stays', H([a], 5), '[]');
+      T.eq('two channels: the run is only where both hold', H([a, [1, 1, 1, 1, 1, 9, 9, 9, 9, 9]], 2), '[[2,4]]');
+      T.eq('a channel that moves each sample gives no run', H([a, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]], 1), '[]');
+      T.eq('a run that reaches the end of the record is reported', H([[3, 4, 9, 9, 9, 9]], 2), '[[2,5]]');
+      T.eq('a sample that is not finite ends the run', H([[5, 5, 5, NaN, NaN, NaN, NaN, 5]], 2), '[[0,2]]');
+      T.eq('channels of two lengths give no run, not a throw', H([a, [1, 2]], 2), '[]');
+      T.eq('no channel gives no run', H([], 2) + H(null, 2), '[][]');
+      T.eq('a limit that is absent gives no run', H([a], null) + H([a], 0), '[][]');
+
+      /* One file at `fs` with a moving baseline, so a pulse interval is not pinned. `lost` is
+         [fromSec, toSec]: each channel holds one value at 2 times its level there, as a sensor that
+         left the skin in room light does. A run of zeros is at the low rail, and the census of
+         `envelopeAbsent` already takes it at 2 s. A run above the range was in no census. */
+      var file = function (fs, secs, lost) {
+        var out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < Math.round(secs * fs); i++) {
+          var t = i / fs;
+          var ms = Math.round((i * 1000) / fs);
+          var ts = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + ms).toISOString().replace('T', ' ').slice(0, 23);
+          var ph = t % 1;
+          var w = Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2));
+          var v = Math.round(300000 - 3000 * w + 400 * Math.sin((2 * Math.PI * t) / 37) + ((i * 7919) % 13));
+          var gone = !!lost && t >= lost[0] && t < lost[1];
+          out.push(ts + ';' + ms * 1000000 + ';' + (gone ? '600000;612000;624000;1000' : v + ';' + Math.round(v * 1.02) + ';' + Math.round(v * 1.04) + ';' + (1000 + (i % 3))));
+        }
+        return out.join('\n');
+      };
+      var pi = function (fs, lost) {
+        var r = P.analyze(P.parsePPG(file(fs, 600, lost), undefined), null);
+        return r && r.perfusionIndex;
+      };
+      var cover = function (fs, lost) {
+        var r = P.analyze(P.parsePPG(file(fs, 600, lost), undefined), null);
+        return [r.perfusionIndexSpanSec, r.perfusionIndexCoveredSec];
+      };
+      /* THE COVERED SPAN (#20346, #20370). A lost run of 2.6 s leaves the sums with 6 s of filter
+         edge on each side: 14.6 s. A run of 300 s leaves 312 s. The value stays and the span says so.
+         The rates are 50 and 125 Hz, because the stamps of this file are whole ms: 20 ms and 8 ms
+         are exact, and 18.18 ms is not, so the node reads the 55 Hz file as 55.56 Hz. */
+      [50, 125].forEach(function (fs) {
+        var w = cover(fs, null);
+        var c26 = cover(fs, [300, 302.6]);
+        var c300 = cover(fs, [150, 450]);
+        T.ok(fs + ' Hz · a record with no loss is covered in full', Number.isFinite(w[0]) && Math.abs(w[0] - 600) <= 0.1 && w[1] === w[0], JSON.stringify(w));
+        T.ok(fs + ' Hz · a lost run of 2.6 s leaves 14.6 s out of the covered span', Math.abs(c26[0] - 600) <= 0.1 && Math.abs(c26[0] - c26[1] - 14.6) <= 0.1, JSON.stringify(c26));
+        T.ok(fs + ' Hz · a lost run of 300 s leaves 312 s out of the covered span', Math.abs(c300[0] - c300[1] - 312) <= 0.1, JSON.stringify(c300));
+      });
+      var CT = env.PPGProfile && env.PPGProfile.perfCoverText;
+      if (typeof CT !== 'function') T.skip('the tile text of the covered span', 'PPGProfile.perfCoverText not loaded');
+      else {
+        T.eq('tile · a record with a loss names the covered part', CT({ perfusionIndexSpanSec: 600, perfusionIndexCoveredSec: 585.4 }), ' · 585 of 600 s');
+        T.eq('tile · a record with no loss gets no text', CT({ perfusionIndexSpanSec: 600, perfusionIndexCoveredSec: 600 }), '');
+        T.eq('tile · an absent span gets no text, not a zero', CT({ perfusionIndexSpanSec: null, perfusionIndexCoveredSec: null }) + CT({}) + CT(null), '');
+      }
+      T.ok('the tile reads the covered span', /const piCover = window\.PPGProfile\.perfCoverText\(r\);/.test((env.sources && env.sources['ppgdex-app.js']) || ''), 'the call is gone');
+      [55, 125].forEach(function (fs) {
+        var whole = pi(fs, null);
+        var run26 = pi(fs, [300, 302.6]);
+        var run19 = pi(fs, [300, 301.9]);
+        T.ok('ANTI-VACUITY · ' + fs + ' Hz · the whole record has an index above 0', Number.isFinite(whole) && whole > 0, String(whole));
+        T.ok(fs + ' Hz · a lost run of 2.6 s gives the index of the whole record', Number.isFinite(run26) && Math.abs(run26 - whole) <= 0.02, 'whole ' + whole + ' · with the run ' + run26);
+        /* THE LIMIT, STATED. A run of 1.9 s is under 2 s, so it stays in the sums and the index is
+           higher than that of the whole record. This leg holds the limit where it is. */
+        T.ok(fs + ' Hz · a held run of 1.9 s is under the limit and stays in the index', Number.isFinite(run19) && run19 > whole + 0.02, 'whole ' + whole + ' · with the run ' + run19);
+      });
+      var src = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      T.ok(
+        'the limit of the window is in time: 2 s times the rate of the record',
+        /const minRun = Math\.round\(PI_ABSENT_MIN_SEC \* rec\.fs\);/.test(src) && /const PI_ABSENT_MIN_SEC = 2;/.test(src),
+        'the limit moved'
+      );
+      T.ok('the census limit in samples stays as it is', /const PIN_HELD_RUN = 200;/.test(src), 'PIN_HELD_RUN moved');
+      T.ok('the window reads every channel of the record', /heldTogether\(rec\.ch, minRun\)/.test(src), 'the call is gone');
+    });
+
     group('PpgDex — the removed HRV Score leaves an absent key, and the rMSSD headline has a colour limit (#19919)', 'ppgdex-profile · ppgdex-dsp · hrvdex-dsp · absence · removal', function (T) {
       var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
       if (!B || typeof B._envToSeed !== 'function') T.skip('HRVDex reads the absent key as null', 'HRVDex._envToSeed not loaded');
@@ -87299,6 +87731,39 @@
         seen[row.key] = 1;
       }
       T.eq('and no key appears twice', dup.join(','), '');
+
+      /* 3b · THE MOTION GAP FILE. A row that names no span leaves its gap in the signal, so the label that the
+         page draws gives the count. A file with no readable row, or with no bytes, is not a read one. */
+      var PD = env.PPGDSP;
+      var accLines = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]';
+      for (var ai = 0; ai < 200; ai++) accLines += '\n2026-06-10T22:00:0' + Math.floor(ai / 25) + '.' + String((ai % 25) * 40).padStart(3, '0') + ';' + ai * 40000000 + ';' + (ai % 7) + ';20;1000';
+      var GOOD = '2026-06-10T22:00:01.000;X [mg];held;0;0;400;0;0',
+        BAD = ['2026-06-10T22:00:02.000;X [mg]', 'no stamp;X [mg];held;0;0;1000;0;0', '2026-06-10T22:00:04.000;X [mg];held;0;0;-5;0;0', '2026-06-10T22:00:05.000;X [mg];held;0;0;;0;0'];
+      var gapRow = function (runs) {
+        var rec = PD.parsePPG(eq.input);
+        rec.acc = PD.parseSensorXYZ(accLines, runs == null ? {} : { runsText: runs });
+        return P.buildNodeExport(PD.computeResult(rec), { rich: true }).signalQuality.sidecars.filter(function (x) {
+          return x.key === 'ACCRUNS';
+        })[0];
+      };
+      var fileOf = function (rows2) {
+        return ['# stream=ACC rule=held min_run=3'].concat(rows2).join('\n') + '\n';
+      };
+      var gSome = gapRow(fileOf([GOOD].concat(BAD))),
+        gBad = gapRow(fileOf(BAD)),
+        gClean = gapRow(fileOf([GOOD])),
+        gNone = gapRow(fileOf([])),
+        gEmpty = gapRow('');
+      T.eq(
+        'gap file · one good row and four bad ones reads read, with the count in the label',
+        gSome.state + '|' + gSome.label,
+        'read|Signal gaps — motion (4 malformed row(s) skipped, so their gaps are not removed)'
+      );
+      T.eq('gap file · bad rows only reads not-read, with the count', gBad.state + '|' + gBad.reason, 'not-read|the reader ran and placed no row: 4 malformed row(s)');
+      T.ok('gap file · a file of no bytes reads not-read, with its reason', gEmpty.state === 'not-read' && /present and empty/.test(gEmpty.reason), JSON.stringify(gEmpty));
+      T.eq('gap file · CONTROL · a clean file keeps the plain label', gClean.state + '|' + gClean.label, 'read|Signal gaps — motion');
+      T.eq('gap file · CONTROL · a rule and no row is a true zero', gNone.state + '|' + gNone.label, 'read|Signal gaps — motion');
+      T.eq('gap file · CONTROL · no file reads absent', gapRow(null).state, 'absent');
 
       // 4 · THE LANE CONTRACT — the spine refuses a ledger the caller half-wired.
       var S = env.SQTable;
@@ -92998,15 +93463,56 @@
             ';0'
         );
       }
-      var accText = textRows.join('\n');
+      // `bareText` names no unit, so its activity block refuses. `accText` names it, and each axis moves.
+      var bareText = textRows.join('\n');
+      var accText =
+        'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n' +
+        textRows
+          .map(function (l, li) {
+            return l.replace(/;0$/, ';' + (200 + Math.round(25 * Math.sin(li / 7))));
+          })
+          .join('\n');
       var HDR = 'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule';
-      var bk = function (runs) {
-        var m = M.buildNodeExport(runs == null ? M.compute({ acc: accText }) : M.compute({ acc: accText, accRuns: runs }), {}).motion;
+      var gx = function (runs, text) {
+        var acc = text || accText;
+        return M.buildNodeExport(runs == null ? M.compute({ acc: acc }) : M.compute({ acc: acc, accRuns: runs }), {}).motion;
+      };
+      var bk = function (runs, text) {
+        var m = gx(runs, text);
         return [m.blankedEpochs, m.blankedEpochsReason];
       };
       T.eq('MX-3 F1 · no sidecar at all: null, named', bk(null), [null, 'no-runs-sidecar']);
       T.eq('MX-3 F1 · a header-only sidecar with no rule line: null, named', bk(HDR), [null, 'sidecar-empty']);
       T.eq('MX-3 F1 · a 0-byte sidecar: null, named', bk(''), [null, 'sidecar-empty']);
+      var RULE = '# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR,
+        BAD = '\nno stamp;X [mg];900;750;750;1000;1;stuck',
+        GOOD = '\n' + new Date(t0S + 30000).toISOString().replace('Z', '') + ';X [mg];900;750;750;30000;1;stuck';
+      T.eq('MX-3 F1 · a sidecar whose every row is bad: null, named, and not a measured 0', bk(RULE + BAD), [null, 'sidecar-rows-unreadable']);
+      var LONG = GOOD.replace(';30000;', ';60000;');
+      T.eq('MX-3 · one bad row beside a good one: the count and a 1', [gx(RULE + LONG + BAD).blankedEpochs > 0, gx(RULE + LONG + BAD).unreadableGapRows], [true, 1]);
+      // A gap file whose good rows all lie outside the recording says nothing about it (M2, Tern #25802).
+      var AFTER = GOOD.replace(new Date(t0S + 30000).toISOString().replace('Z', ''), new Date(t0S + 300000).toISOString().replace('Z', ''));
+      var few = gx(RULE + AFTER + BAD);
+      T.eq(
+        'MX-3 · a good gap after the end of the recording, and one bad row: no count, the reason, and a 1',
+        [few.blankedEpochs, few.blankedEpochsReason, few.unreadableGapRows],
+        [null, 'sidecar-outside-record', 1]
+      );
+      T.eq('MX-3 · a clean gap file: the same count and a 0', [gx(RULE + LONG).blankedEpochs, gx(RULE + LONG).unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 0]);
+      var refused = gx(RULE + LONG + BAD, bareText);
+      T.eq('MX-3 · a refused activity block examined no epoch: null and its own reason, and not a 0', [refused.blankedEpochs, refused.blankedEpochsReason], [null, 'unit-unknown']);
+      T.eq('MX-3 · the reason of the refused block comes before the reason of the gap file', bk(null, bareText), [null, 'unit-unknown']);
+      T.eq('MX-3 · a stream too short for the block: null, named', bk(RULE + LONG, bareText.split('\n').slice(0, 5).join('\n')), [null, 'no-acc-rows']);
+      T.eq(
+        'MX-3 · a refused block states its other epoch counts as null, and does not drop the keys',
+        [refused.lowCoverageEpochs, refused.constantMagnitudeEpochs, refused.activityCadenceSec],
+        [null, null, null]
+      );
+      T.eq('MX-3 control · the parser counted the unreadable gap row, also when the block refuses', refused.unreadableGapRows, 1);
+      var back = M.reviewSummary({ recording: {}, motion: gx(RULE + LONG + BAD) }).activity;
+      T.eq('MX-3 · a stored export gives the page the same two numbers', [back.blankedEpochs, back.unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 1]);
+      T.ok('MX-3 control · a stream with no gap file has no such key', !('unreadableGapRows' in gx(null)));
+      T.eq('MX-3 F1 control · one bad row beside a good one keeps the count', bk(RULE + GOOD + BAD), bk(RULE + GOOD));
       T.eq('MX-3 F1 control · a sidecar that states its rule and found no run: a measured 0', bk('# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR), [0, null]);
       T.eq(
         'MX-3 F1 control · a sidecar with one blanked span keeps its count and no reason',
@@ -105471,6 +105977,77 @@
       ['data-unifier-app.js', 'overdex-app.js'].forEach(function (h) {
         if (src[h]) T.ok(h + ' shows the adapter warnings, escaped', /esc\((?:f|it\.frame)\.provenance\.warnings\.join\(/.test(src[h]), 'a warning no surface prints is not a report');
       });
+    });
+
+    /* THE TWO PPG ADAPTERS — Tern #26544, A1 to A3 (finding #26542). Made-up input only.
+       A1: the vendor test of `polar-sense-ppg` now comes before its 0.97 line.
+       A2: a record with no readable host stamp keeps `t0Ms` null and says so in a warning.
+       A3: a sidecar that nobody can read warns; a sidecar with its parameter line does not. */
+    group('PPG adapters ∅ — the vendor test comes first, an absent start time warns, an unreadable sidecar warns', 'polar-sense-ppg · o2ring-ppg · absence · ∅', function (T) {
+      var SA = env.SignalAdapters;
+      if (!SA || typeof SA.byId !== 'function' || !env.SignalFrame || !env.PPGDSP) {
+        T.skip('SignalAdapters, SignalFrame and PPGDSP available', 'not loaded');
+        return;
+      }
+      var pol = SA.byId('polar-sense-ppg'),
+        ring = SA.byId('o2ring-ppg');
+      var H3 = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient',
+        H1 = 'Phone timestamp;sensor timestamp [ns];channel 0';
+      // A1
+      T.eq('A1 · a ring name with the word "sense" gets 0 from polar-sense-ppg', pol.detect({ name: 'Wellue_O2Ring_sense_PPG.txt' }, H1), 0);
+      T.eq('A1 · …and 0.97 from o2ring-ppg', ring.detect({ name: 'Wellue_O2Ring_sense_PPG.txt' }, H1), 0.97);
+      T.eq('A1 · a ring name with "polar" in the first line gets 0 too', pol.detect({ name: 'Wellue_O2Ring-S_1234_20260612222830_PPG.txt' }, '# polar\n' + H1), 0);
+      T.eq('A1 control · a Polar name keeps 0.97', pol.detect({ name: 'Polar_Sense_ABC_20260612_222830_PPG.txt' }, H3), 0.97);
+      T.eq('A1 control · a bare _PPG name keeps 0.85', pol.detect({ name: 'x_PPG.txt' }, H3), 0.85);
+      // A2 and A3
+      var T0 = Date.UTC(2026, 5, 12, 22, 28, 30);
+      var text = function (one, stamp) {
+        var L = [one ? H1 : H3];
+        for (var i = 0; i < 55 * 60; i++) {
+          var t = i / 55;
+          var v = Math.round(200000 + 3000 * Math.sin(2 * Math.PI * 1.1 * t));
+          L.push(
+            (stamp ? new Date(T0 + Math.round(t * 1000)).toISOString().replace('Z', '') : 'junk') + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + (one ? '' : ';' + (v + 3) + ';' + (v - 2) + ';650500')
+          );
+        }
+        return L.join('\n');
+      };
+      var warn = function (f) {
+        return ((f && f.provenance && f.provenance.warnings) || []).join(' | ');
+      };
+      [
+        [pol, false, 'polar-sense-ppg'],
+        [ring, true, 'o2ring-ppg']
+      ].forEach(function (row) {
+        var ad = row[0],
+          id = row[2];
+        var bad = SA.runAdapter(ad, text(row[1], false), {});
+        T.eq(id + ' A2 · no readable host stamp: t0Ms stays null', bad.t0Ms, null);
+        T.eq(id + ' A2 · …the frame stays usable', bad.usable, true);
+        T.ok(id + ' A2 · …and one warning names the absent start time', /no readable host stamp/.test(warn(bad)), warn(bad));
+        var good = SA.runAdapter(ad, text(row[1], true), {});
+        T.eq(id + ' A2 control · a record with stamps has no warning', warn(good), '');
+        var junk = SA.runAdapter(ad, text(row[1], true), { companions: { runs: 'junk', seams: 'junk' } });
+        T.ok(id + ' A3 · an unreadable RUNS text warns', /RUNS companion present[^|]*unreadable/.test(warn(junk)), warn(junk));
+        T.ok(id + ' A3 · an unreadable SEAMS text warns', /SEAMS companion present[^|]*unreadable/.test(warn(junk)), warn(junk));
+        var par = SA.runAdapter(ad, text(row[1], true), { companions: { runs: '# stream=PPG rule=run-length min_run=5\n' } });
+        T.ok(id + ' A3 control · a RUNS text with its parameter line does not warn as unreadable', !/unreadable/.test(warn(par)), warn(par));
+      });
+      var accL = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var k = 0; k < 400; k++) accL.push(new Date(T0 + k * 20).toISOString().replace('Z', '') + ';' + (5e12 + k * 2e7) + ';10;20;1000');
+      var accJunk = SA.runAdapter(pol, text(false, true), { companions: { acc: accL.join('\n'), accruns: 'junk' } });
+      T.ok('polar-sense-ppg A3 · an unreadable ACCRUNS text warns', /ACCRUNS companion present[^|]*unreadable/.test(warn(accJunk)), warn(accJunk));
+      T.ok('polar-sense-ppg A3 · …and the ACC rows still reach the frame', !!(accJunk.acc && accJunk.acc.length), 'acc ' + (accJunk.acc && accJunk.acc.length));
+      var accPar = SA.runAdapter(pol, text(false, true), { companions: { acc: accL.join('\n'), accruns: '# stream=ACC rule=run-length min_run=5\n' } });
+      [
+        [pol, false, 'polar-sense-ppg'],
+        [ring, true, 'o2ring-ppg']
+      ].forEach(function (row) {
+        var hdr = '# stream=PPG rule=stuck min_run=5\nstart_sample;end_sample;value;first_phone;last_phone\n';
+        var allBad = SA.runAdapter(row[0], text(row[1], true), { companions: { runs: hdr + 'x;y;z\n' } });
+        T.ok(row[2] + ' A3 · a RUNS text whose data rows are all bad warns too', /RUNS companion present, and it gave no usable data/.test(warn(allBad)), warn(allBad));
+      });
+      T.ok('polar-sense-ppg A3 control · an ACCRUNS text with its parameter line does not warn', !/ACCRUNS/.test(warn(accPar)), warn(accPar));
     });
 
     group('Companion adapters ∅ — a present companion that gives nothing warns; an absent one does not', 'polar-h10-ecg · polar-acc · polar-sense-ppg · absence', function (T) {
@@ -118443,6 +119020,87 @@
       T.eq('export · carries the count and the epoch reason', [mo.sensorOffEpochs, mo.activitySeries[5].reason], [5, 'sensor-off']);
       if (env.MOTIONUI && env.MOTIONUI.actigraphyPop) T.ok('screen · the population line names the refused epochs', /5 refused as sensor off/.test(env.MOTIONUI.actigraphyPop(sum.activity)));
     });
+
+    group('The seam file of a headband reaches PpgDex on the axis of its optical samples', 'ppgdex-dsp · ppgdex-app · muse-frame · clock-contract · absence', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.museSeamsText !== 'function') {
+        T.ok('PPGDSP.museSeamsText is in this lane', false, 'missing');
+        return;
+      }
+      /* The box starts the frame file 300 s before the first optical sample. At 1800 s of the optical
+         record the host clock goes back by 2 h, so the stamp of the seam is before the record, and only
+         `at_rel_ms` can place it. */
+      var T0 = Date.UTC(2026, 5, 17, 1, 0, 0),
+        LEAD = 300000,
+        stamp = new Date(T0 + 1800000 - 7200000).toISOString().replace('Z', ''),
+        line = function (idx, rel) {
+          return stamp + ';' + idx + ';50.000;-7199950.000;7200000.000;0.000;' + rel;
+        },
+        HEAD = '# stream=muse rule=clock-seam bound_ms=250 unit=ms basis=device-minus-host device_axis=device-clock\nphone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n',
+        FINAL = '# final stream=muse seams=1 examined=50000 failures=0\n',
+        one = HEAD + line(900, '2100000.000') + '\n' + FINAL,
+        rel = [],
+        i;
+      for (i = 0; i <= 3600; i++) rel.push(i);
+      var rels = function (text, lead) {
+        return P.parsePpgSeams(P.museSeamsText(text, lead)).rows.map(function (r) {
+          return r.atRelMs;
+        });
+      };
+      var place = function (text) {
+        var p = P.placeRecordedPpgSeams(P.parsePpgSeams(text).rows, T0, rel, rel.length);
+        return [p.seamIdx.join(), p.placed, p.beforeStart];
+      };
+      var raw = P.parsePpgSeams(one),
+        got = P.parsePpgSeams(P.museSeamsText(one, LEAD));
+      T.eq('control: the file as it is reads as another stream', [raw.streamKnown, raw.rows.length, raw.rejected], [false, 0, 1]);
+      T.eq('the file for the optical samples reads as the stream of this node', [got.streamKnown, got.rows.length, got.rejected], [true, 1, 0]);
+      T.eq('…and keeps its bound, its axis and its count', [got.boundMs, got.deviceAxis, got.seamsReported, got.examined], [250, 'device-clock', 1, 50000]);
+      T.eq('the time of the seam counts from the first optical sample', got.rows[0].atRelMs, 1800000);
+      T.eq('a packet number names no optical sample, so it is absent', got.rows[0].idx, null);
+      T.eq('the stamp and the two steps do not change', [got.rows[0].tMs, got.rows[0].deviceStepMs, got.rows[0].phoneDeltaMs], [T0 + 1800000 - 7200000, 50, -7199950]);
+      T.eq('the seam lands at its place in the optical record', place(P.museSeamsText(one, LEAD)), ['1800', 1, 0]);
+      T.eq('control: a change of the name only does not place it', place(one.replace(/stream=muse/g, 'stream=ppg')), ['', 0, 1]);
+      T.eq('∅ with no lead the time is absent, and the row stays', [rels(one), rels(one, null), rels(one, NaN)], [[null], [null], [null]]);
+      T.eq('∅ an empty time stays absent and does not become 0', rels(HEAD + line(900, '') + '\n', 0), [null]);
+      T.eq('a lead of 0 is a lead', rels(one, 0), [2100000]);
+      T.eq('a session after a final line counts from its own first packet, so its time is absent', rels(one + line(950, '5000.000') + '\n' + FINAL, LEAD), [1800000, null]);
+      T.eq('a session that stopped with no final line shows by its packet number', rels(HEAD + line(900, '2100000.000') + '\n' + line(12, '5000.000') + '\n', LEAD), [1800000, null]);
+      T.eq(
+        'a session that stopped with no final line and no seam shows by the resume line of the writer',
+        rels(HEAD + '# host_axis=floating rows=appended-at-resume\n' + line(1, '5000.000') + '\n', LEAD),
+        [null]
+      );
+      T.eq('two seams of one session both move', rels(HEAD + line(900, '2100000.000') + '\n' + line(901, '2100050.000') + '\n', LEAD), [1800000, 1800050]);
+      T.eq('a CRLF file reads the same', rels(one.replace(/\n/g, '\r\n'), LEAD), [1800000]);
+      T.eq('another stream keeps its name, so the reader refuses it', P.parsePpgSeams(P.museSeamsText(one.replace(/stream=muse/g, 'stream=acc'), LEAD)).rejectedReasons, ['stream=acc']);
+      T.eq('∅ no file is no text', P.museSeamsText(null, LEAD), null);
+
+      var app = (env.sources && env.sources['ppgdex-app.js']) || ''; // both lanes load it
+      if (!app) {
+        T.skip('the page pairs the file', 'ppgdex-app.js is not readable in this runner');
+        return;
+      }
+      var a = app.indexOf('  function museSeamsOf('),
+        b = a >= 0 ? app.indexOf('\n  }\n', a) : -1;
+      T.ok('ppgdex-app declares museSeamsOf', a >= 0 && b > a);
+      if (!(a >= 0 && b > a)) return;
+      var of = new Function(app.slice(a, b + 4) + '\nreturn museSeamsOf;')();
+      var items = [
+        { name: 'Muse_S_AAAA_20260617_020000_RAWSEAMS.txt', text: 'other night' },
+        { name: 'Polar_VeritySense_A_20260617_010000_PPGSEAMS.txt', text: 'arm sensor' },
+        { name: 'Muse_S_AAAA_20260617_010000_RAWRUNS.txt', text: 'gaps' },
+        { name: 'Muse_S_AAAA_20260617_010000_RAWSEAMS.txt', text: 'own' }
+      ];
+      var tag = function (text, lead) {
+        return text + '@' + lead;
+      };
+      T.eq('the page takes the seam file of the same recording', of('Muse_S_AAAA_20260617_010000_PPG.txt', items, 7, tag), { name: 'Muse_S_AAAA_20260617_010000_RAWSEAMS.txt', text: 'own@7' });
+      T.eq('…and none when that recording has none', of('Muse_S_AAAA_20260617_030000_PPG.txt', items, 7, tag), null);
+      T.eq('the page gives it the lead and the shared reader', app.split('museSeamsOf(pf.name, parsed, museLeadMs[pf.name], DSP.museSeamsText)').length - 1, 1);
+      T.eq('the lead of the frame file is kept in ms', app.split('museLeadMs[name] = got.info.leadNs / 1e6').length - 1, 1);
+    });
+
     /* ════ SEAM-SIDECAR-CONSUMPTION §4 · THE PPG LEG (2026-11-06, residue row
        `2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar`) ════════════════════════
        The groups above wired ECGDex. `capture-host/writers.py` constructs a `_SeamSidecar` for EVERY
@@ -123681,6 +124339,59 @@
         T.ok(row[0] + ': the `crossNight` engine body names no census key', eng >= 0 && body.indexOf('droppedItems') < 0 && body.indexOf('orderBasis') < 0);
       });
     });
+    group('∅ PpgDex timing census — the source, the verdict and the reason come from one object', 'ppgdex-cross · crossnight · timing · absence', function (T) {
+      var MC = env.PPGCross;
+      if (!(MC && MC.timingCensus)) {
+        T.ok('the timing census is in this lane', false, 'PPGCross.timingCensus missing');
+        return;
+      }
+      var one = function (axis, timing, top) {
+        var it = { recording: { startEpochMs: Date.UTC(2026, 5, 10) }, ppg: {} };
+        if (axis) it.recording.hostAxis = axis;
+        if (timing) it.recording.timing = timing;
+        if (top !== undefined) it.timingSource = top;
+        var c = MC.timingCensus([it]);
+        return [c.bySource, c.unknownSource, c.axisRefused, c.refusedReasons, c.basis];
+      };
+      var QUAL = 'host-stamps-axis-qualified',
+        UNQUAL = 'host-stamps-axis-unqualified',
+        UNREAD = 'host-stamps-verdict-partly-unread';
+      T.eq('a refusal of an axis with no source does not count against the source of the timing record', one({ ok: false, reason: 'rate-spread' }, { timingSource: 'host', ok: true }), [
+        { host: 1 },
+        0,
+        0,
+        [],
+        QUAL
+      ]);
+      T.eq('the axis keeps its own verdict when it names a source', one({ ok: false, reason: 'rate-spread', timingSource: 'device' }, { timingSource: 'host', ok: true }), [
+        { device: 1 },
+        0,
+        1,
+        ['rate-spread'],
+        UNQUAL
+      ]);
+      T.eq('an axis that names a source and no verdict takes none from the timing record', one({ timingSource: 'device' }, { timingSource: 'host', ok: false, reason: 'other' }), [
+        { device: 1 },
+        0,
+        0,
+        [],
+        QUAL
+      ]);
+      T.eq('a refused timing record gives its own reason', one({ ok: true, reason: 'axis-text' }, { timingSource: 'host', ok: false, reason: 'timing-text' }), [
+        { host: 1 },
+        0,
+        1,
+        ['timing-text'],
+        UNQUAL
+      ]);
+      T.eq('a refusal with no reason says so', one(null, { timingSource: 'host', ok: false })[3], ['the host axis refused and named no reason']);
+      [true, 7, {}, ''].forEach(function (bad) {
+        T.eq('a source of ' + JSON.stringify(bad) + ' names nothing, so the item is unread', one({ timingSource: bad, ok: true }), [{}, 1, 0, [], UNREAD]);
+      });
+      T.eq('…and the next object that names a source is read', one({ timingSource: true, ok: false }, { timingSource: 'host', ok: true }), [{ host: 1 }, 0, 0, [], QUAL]);
+      T.eq('control: a source on the item itself is still read', one(null, null, 'none'), [{ none: 1 }, 0, 0, [], UNQUAL]);
+    });
+
     /* PPX-1 (Shrike reports 311 and 319) · four surfaces of PpgDex and MotionDex that published a
        figure and named neither its population nor its instrument. The two reports asked for more than
        this unit ships, and the PR body carries the two refutations with their line numbers. These
@@ -128307,6 +129018,18 @@
         var runsEmpty = P.parsePPG(text, { runsText: '' });
         T.ok('∅ · an EMPTY runs sidecar leaves pinnedCrossCheck null, never a zero cross-check', runsEmpty.pinnedCrossCheck == null);
         T.ok('∅ · …and the record names the file as present and empty', /present and empty \(sidecar-empty\)/.test(String(runsEmpty.pinnedSidecarReason)), String(runsEmpty.pinnedSidecarReason));
+        var runsJunk = P.parsePPG(text, { runsText: 'junk' });
+        T.ok(
+          '∅ · an UNREADABLE runs file leaves pinnedCrossCheck null under its own reason, and is not called empty',
+          runsJunk.pinnedCrossCheck == null && /could not be read \(sidecar-unreadable\)/.test(String(runsJunk.pinnedSidecarReason)) && !/empty/.test(String(runsJunk.pinnedSidecarReason)),
+          String(runsJunk.pinnedSidecarReason)
+        );
+        var runsBad = P.parsePPG(text, { runsText: '# stream=ppg rule=stuck min_run=200\nPhone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule\njunk\n' });
+        T.ok(
+          '∅ · a runs file with bad rows only leaves pinnedCrossCheck null under its own reason',
+          runsBad.pinnedCrossCheck == null && /\(runs-rows-unplaced\)/.test(String(runsBad.pinnedSidecarReason)) && !/empty/.test(String(runsBad.pinnedSidecarReason)),
+          String(runsBad.pinnedSidecarReason)
+        );
         T.ok('∅ · CONTROL · the no-sidecar record carries no such key, so neither road reads as the other', without.pinnedSidecarReason === undefined && withRuns.pinnedSidecarReason === undefined);
       } else T.skip('PpgDex.parsePPG unavailable');
       // (5) SOURCE-MIRRORS — the three production callers pass the text (no multi-file drop runs headless).
@@ -129734,9 +130457,48 @@
       );
       T.ok(
         '…and hands the bytes to parseSensorXYZ',
-        /runsTxt \? M\.parseSensorXYZ\(txt, \{ runsText: runsTxt \}\) : M\.parseSensorXYZ\(txt\)/.test(appSrc),
+        /runsTxt != null \? M\.parseSensorXYZ\(txt, \{ runsText: runsTxt \}\) : M\.parseSensorXYZ\(txt\)/.test(appSrc),
         'parse call: ' + (/runsText: runsTxt/.test(appSrc) ? 'carries runsText' : 'BARE')
       );
+      T.ok('…and gives the page the count of the rows that it could not read', /badRows: rows\._runsSidecar\.malformedRows/.test(appSrc));
+      var vnAt = appSrc.indexOf('function validityNote('),
+        vnEnd = appSrc.indexOf('\n    }\n', vnAt);
+      var note = vnAt >= 0 && vnEnd > vnAt ? new Function('return (' + appSrc.slice(vnAt, vnEnd + 6) + ');')() : null;
+      T.ok('the note of the page is lifted from the shipped source', typeof note === 'function');
+      if (note) {
+        var RUNS_HEAD = '# stream=ACC rule=held min_run=3\n',
+          goodRow = '2026-06-10T22:00:00.000;X [mg];held;0;40;1500;0;0\n',
+          badRows = [
+            '2026-06-10T22:00:02.000;X [mg]\n',
+            'no stamp;X [mg];held;0;40;1000;0;0\n',
+            '2026-06-10T22:00:04.000;X [mg];held;0;40;-5;0;0\n',
+            '2026-06-10T22:00:05.000;X [mg];held;0;40;;0;0\n',
+            '2026-06-10T22:00:06.000;X [mg];held;0;0;1000;0;0\n'
+          ];
+        var scOf = function (rowsText) {
+          return MD.parseSensorXYZ(txt, { runsText: RUNS_HEAD + rowsText })._runsSidecar;
+        };
+        var noteOf = function (sc2) {
+          return note({ comparable: sc2.comparable, spans: sc2.spans.length, blankedSec: 2, badRows: sc2.malformedRows });
+        };
+        var sc5 = scOf(goodRow + badRows.join('')),
+          sc1 = scOf(goodRow + badRows[0]),
+          sc0 = scOf(goodRow);
+        T.eq('MotionDex counts a short row, a bad stamp, a bad, an empty duration and a count of 0', [sc5.malformedRows, sc5.malformed, sc5.spans.length, sc5.emitted], [5, true, 1, 1]);
+        T.eq('CONTROL · a clean sidecar counts none', [sc0.malformedRows, sc0.malformed, sc0.spans.length], [0, false, 1]);
+        T.ok('the page gives the count of the rows, and what it means', / · 5 rows not readable, so their gaps are not removed/.test(noteOf(sc5)), noteOf(sc5));
+        T.ok('…and one row reads as one', / · 1 row not readable, so its gap is not removed/.test(noteOf(sc1)), noteOf(sc1));
+        var none = MD.parseSensorXYZ(txt, { runsText: '' });
+        T.eq('a companion of 0 bytes gives the page a reason and no sidecar', [!!none._runsSidecar, /sidecar-empty/.test(none._runsSidecarReason)], [false, true]);
+        T.ok('…and the page sends that reason to the note', /: rows\._runsSidecarReason\s*\? \{ source: '_ACCRUNS\.txt', empty: true \}\s*: null,/.test(appSrc));
+        T.eq(
+          '…and the note names the state, with no count',
+          note({ source: '_ACCRUNS.txt', empty: true }),
+          ' <small>[_ACCRUNS.txt: present and empty, so the gaps of this night are not known]</small>'
+        );
+        T.eq('CONTROL · a night with no companion has no note', note(null), '');
+        T.eq('CONTROL · a clean sidecar keeps the old note', noteOf(sc0), ' <small>[_ACCRUNS.txt: 1 recorded span · 2 s blanked]</small>');
+      }
       T.ok(
         '…and publishes the validity beside the night it describes',
         /validity: rows\._runsSidecar/.test(appSrc) && /validityNote\(src && src\.validity\)/.test(appSrc),
@@ -139018,6 +139780,220 @@
       }
     });
 
+    group('PpgDex consensus polarity: only a channel that passes the voter test has a vote', 'ppgdex-dsp · consensus · regression', function (T) {
+      var D = env.PPGDSP;
+      T.ok('PPGDSP.polarityVote is exported', !!(D && typeof D.polarityVote === 'function'));
+      if (!D || typeof D.polarityVote !== 'function') return;
+      var fs = 55;
+      // Peaks at one steady rate. 66 bpm passes the voter test, 18 bpm and "no peak" do not.
+      function ch(sign, bpm) {
+        var pk = [];
+        if (bpm) for (var k = 0; k < 20; k++) pk.push(Math.round((k * 60 * fs) / bpm));
+        return { sign: sign, peaks: pk };
+      }
+      function pass(set, rate) {
+        var calls = [];
+        var v = D.polarityVote(set, rate);
+        var n = D.applyConsensusPolarity(
+          set,
+          function (i, sgn) {
+            calls.push(i + ':' + sgn);
+            return { sign: sgn, peaks: [] };
+          },
+          rate
+        );
+        return JSON.stringify(v.signs) + ' maj ' + v.maj + ' n ' + n + ' ' + calls.join();
+      }
+      T.eq('two channels with no pulse do not outvote the one with a pulse', pass([ch(1, 66), ch(-1, 18), ch(-1, 0)], fs), '[null,null,null] maj 0 n 0 ');
+      T.eq('CONTROL · without a rate no cadence can be judged, and each channel votes', pass([ch(1, 66), ch(-1, 18), ch(-1, 0)]), '[1,-1,-1] maj -1 n 1 0:-1');
+      T.eq('CONTROL · three voters, 2-1: the dissenter is detected again', pass([ch(1, 66), ch(-1, 66), ch(1, 66)], fs), '[1,-1,1] maj 1 n 1 1:1');
+      T.eq('two voters agree, and a channel that fails the test disagrees: it is detected again', pass([ch(-1, 66), ch(1, 18), ch(-1, 66)], fs), '[-1,1,-1] maj -1 n 1 1:-1');
+      T.eq('two voters agree, and the third channel agrees with no vote: nothing moves', pass([ch(1, 66), ch(1, 18), ch(1, 66)], fs), '[1,null,1] maj 0 n 0 ');
+      T.eq('two voters disagree, and a channel with no pulse does not decide', pass([ch(1, 66), ch(-1, 66), ch(-1, 18)], fs), '[1,-1,null] maj 0 n 0 ');
+      T.eq('no channel passes the test: nothing moves', pass([ch(1, 18), ch(-1, 18), ch(-1, 0)], fs), '[null,null,null] maj 0 n 0 ');
+      T.eq('an absent channel and an absent set give no vote', pass([null, ch(1, 66)], fs) + '|' + JSON.stringify(D.polarityVote(null, fs)), '[null,null] maj 0 n 0 |{"signs":[],"maj":0}');
+
+      var CD = env.ConsensusDissent;
+      if (CD && typeof CD.stampOf === 'function') {
+        var v1 = D.polarityVote([ch(1, 66), ch(-1, 18), ch(-1, 0)], fs);
+        var s1 = CD.stampOf(v1.signs, v1.maj, 0).shape;
+        T.ok('the stamp of a set with no vote reads neither a majority nor a tie', s1 !== 'majority' && s1 !== 'tie', s1);
+      } else T.skip('consensus-dissent.js is not in this lane', 'env.ConsensusDissent');
+      // Four channels: the pass corrects two, so neither lane may call the set a tie.
+      var v4 = D.polarityVote([ch(1, 66), ch(1, 66), ch(-1, 18), ch(-1, 18)], fs);
+      T.eq('four channels: two voters against two with no vote', JSON.stringify(v4), '{"signs":[1,1,-1,-1],"maj":1}');
+      if (CD && env.coreDissent) {
+        T.eq('the browser stamp names the majority and both dissenters', CD.stampOf(v4.signs, v4.maj, 2).shape + ':' + CD.stampOf(v4.signs, v4.maj, 2).dissenters.join(), 'majority:2,3');
+        var core4 = env.coreDissent.dissentOf(v4.signs, v4.maj);
+        T.eq('...and the node core gives the same', core4.shape + ':' + core4.dissenters.join(), 'majority:2,3');
+      } else T.skip('the two dissent lanes are not both here', 'env.coreDissent unavailable in this lane');
+
+      // Through analyze, on made-up signals: one pulse, a slow tone and a flat channel.
+      var n = fs * 300,
+        rel = new Float64Array(n),
+        flat = new Float32Array(n).fill(50000),
+        tone = new Float32Array(n);
+      for (var q = 0; q < n; q++) {
+        rel[q] = q / fs;
+        tone[q] = 50000 + 1000 * Math.sin((2 * Math.PI * 0.3 * q) / fs);
+      }
+      function pulse(gain) {
+        var a = new Float32Array(n);
+        for (var i = 0; i < n; i++) {
+          var ph = ((i / fs) * 1.1) % 1;
+          a[i] = 50000 + gain * (ph < 0.18 ? ph / 0.18 : Math.exp(-(ph - 0.18) / 0.28));
+        }
+        return a;
+      }
+      function feet(chs, signs) {
+        var r = { ch: chs, fs: fs, n: n, durSec: 300, relSec: rel, t0Ms: Date.UTC(2026, 0, 1), site: 'forehead', int16: new Int16Array(n), acc: null, gyro: null };
+        r._preChannels = chs.map(function (c, i) {
+          return D.detectChannel(c, fs, signs[i]);
+        });
+        return D.analyze(r, null);
+      }
+      var good = pulse(1000);
+      var ref = feet([good, tone, flat], [1, 1, 1]);
+      var bad = feet([good, tone, flat], [1, -1, -1]);
+      T.ok('analyze finds the beats of the made-up pulse', ref && ref.footSamp && ref.footSamp.length > 300, ref && ref.footSamp && ref.footSamp.length);
+      T.eq('two channels with no pulse do not move the feet', JSON.stringify(Array.from(bad.footSamp)), JSON.stringify(Array.from(ref.footSamp)));
+      var three = feet([good, pulse(900), pulse(1100)], [1, -1, 1]);
+      T.eq('CONTROL · analyze still corrects a pulse channel that two others outvote', three.channelStability && three.channelStability.polarityFlipped, 1);
+
+      // Noise passes the rate test, so only the beats can refuse it. Seeded, made-up signals.
+      function rng(seed) {
+        return function () {
+          seed = (seed + 0x6d2b79f5) | 0;
+          var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function gauss(r) {
+        return Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+      }
+      var m = fs * 120;
+      function noise(r, walk) {
+        var a = new Float32Array(m),
+          w = 0;
+        for (var i = 0; i < m; i++) a[i] = 50000 + (walk ? (w += 5 * gauss(r)) : 50 * gauss(r));
+        return a;
+      }
+      function beats(r, sign, times) {
+        var a = new Float32Array(m);
+        for (var i = 0; i < m; i++) a[i] = 50000 + 20 * gauss(r);
+        times.forEach(function (at) {
+          for (var i = Math.max(0, Math.floor((at - 0.5) * fs)); i < Math.min(m, (at + 1) * fs); i++) {
+            var u = i / fs - at;
+            a[i] += sign * 1000 * (Math.exp(-Math.pow(u / 0.1, 2)) + 0.4 * Math.exp(-Math.pow((u - 0.3) / 0.12, 2)));
+          }
+        });
+        return a;
+      }
+      function steady() {
+        var t = [];
+        for (var at = 0.6; at < 119; at += 0.9) t.push(at);
+        return t;
+      }
+      [false, true].forEach(function (walk) {
+        var rated = 0,
+          moved = 0;
+        for (var sd = 1; sd <= 12; sd++) {
+          var r = rng(sd * 977);
+          var g0 = D.detectChannel(beats(r, 1, steady()), fs, 1);
+          var n1 = D.detectChannel(noise(r, walk), fs, -1);
+          var n2 = D.detectChannel(noise(r, walk), fs, -1);
+          [n1, n2].forEach(function (c) {
+            var bpm = c.peaks.length / 2;
+            if (bpm >= 30 && bpm <= 220) rated++;
+          });
+          if (D.polarityVote([g0, n1, n2], fs).maj !== 0) moved++;
+        }
+        var nm = walk ? 'a slow random walk' : 'white noise';
+        T.eq(nm + ': each noise channel has a plausible rate (the rate test cannot refuse it)', rated, 24);
+        T.eq(nm + ': two such channels never outvote the pulse, 12 seeds', moved, 0);
+      });
+      // An irregular rhythm. Two channels upright and one upside down, in each of the three places.
+      var ir = rng(41),
+        uneven = [];
+      for (var at = 0.6; at < 119; at += 0.45 + 0.7 * ir()) uneven.push(at);
+      var got = [0, 1, 2].map(function (down) {
+        var set = [0, 1, 2].map(function (i) {
+          return D.detectChannel(beats(ir, 1, uneven), fs, i === down ? -1 : 1);
+        });
+        var v = D.polarityVote(set, fs);
+        return v.maj + ':' + v.signs.join();
+      });
+      T.eq('an irregular rhythm: the two upright channels outvote the one upside down', got.join(' '), '1:-1,1,1 1:1,-1,1 1:1,1,-1');
+      // Beats in common, straight from peak lists.
+      function at66(shift, count) {
+        var pk = [];
+        for (var k = 0; k < count; k++) pk.push(50 * k + shift + 100);
+        return pk;
+      }
+      function maj3(a, b) {
+        return D.polarityVote(
+          [
+            { sign: -1, peaks: a },
+            { sign: -1, peaks: b },
+            { sign: 1, peaks: at66(0, 40) }
+          ],
+          fs
+        ).maj;
+      }
+      T.eq('four beats are not sufficient for a vote, five are', maj3(at66(0, 4), at66(0, 4)) + ',' + maj3(at66(0, 5), at66(0, 5)), '0,-1');
+      // 3 samples at 55 Hz are 55 ms, and 4 samples are 73 ms.
+      function moved4(steps) {
+        return at66(0, 40).map(function (x, k) {
+          return x + steps[k % 4];
+        });
+      }
+      var two = function (b) {
+        return D.polarityVote(
+          [
+            { sign: 1, peaks: at66(0, 40) },
+            { sign: 1, peaks: b },
+            { sign: -1, peaks: [] }
+          ],
+          fs
+        ).maj;
+      };
+      T.eq(
+        'a beat 3 samples (55 ms) from the lag is in common',
+        two(
+          at66(0, 40).map(function (x, k) {
+            return x + [0, 3, -3][k % 3];
+          })
+        ),
+        1
+      );
+      T.eq(
+        '...and a beat 4 samples (73 ms) from it is not',
+        two(
+          at66(0, 40).map(function (x, k) {
+            return x + [0, 4, -4][k % 3];
+          })
+        ),
+        0
+      );
+      var half = moved4([0, 10, 0, -10]);
+      T.eq('one half of the beats in common is sufficient', two(half), 1);
+      half[0] += 10;
+      T.eq('...and one beat fewer is not', two(half), 0);
+      var few = function (a, b) {
+        return D.polarityVote(
+          [
+            { sign: 1, peaks: at66(0, a) },
+            { sign: 1, peaks: at66(0, b) },
+            { sign: -1, peaks: [] }
+          ],
+          fs
+        ).maj;
+      };
+      T.eq('a channel with one third of the beats of the other has too few in common, in either order', few(60, 20) + ',' + few(20, 60), '0,0');
+      T.eq('a constant lag of 10 samples keeps the beats in common', two(at66(10, 40)), 1);
+    });
+
     /* ════ THE TWO LANES MUST NAME THE SAME ABSTENTION ════
        `applyConsensusPolarity` returns a count, and a 0 from it is FIVE different facts: a unanimous
        set, a 1-1 tie, channels carrying no sign, and a single channel. Only the first means the
@@ -139103,13 +140079,14 @@
       if (!wsrc) {
         T.skip('pat-feasibility-worker.js source unavailable — wiring check skipped');
       } else {
-        var iSigns = wsrc.indexOf('ConsensusDissent.signsOf(per)');
-        var iPass = wsrc.search(/applyConsensusPolarity\(per,\s*function/);
+        var iSigns = wsrc.indexOf('PPGDSP.polarityVote(per, rec.fs)');
+        var iPass = wsrc.search(/applyConsensusPolarity\(\s*per,\s*function/);
         var iStamp = wsrc.indexOf('ConsensusDissent.stampOf(polSigns');
-        T.ok('the worker reads the signs through ConsensusDissent.signsOf', iSigns > 0);
+        T.ok('the worker reads the signs through PPGDSP.polarityVote, with the rate', iSigns > 0);
         T.ok('the worker still CALLS the pass (deleting the call must not pass)', iPass > 0);
         T.ok('the signs are read BEFORE the pass runs', iSigns > 0 && iPass > 0 && iSigns < iPass);
         T.ok('...and the stamp is built after it, from those pre-pass signs', iStamp > iPass);
+        T.ok('the pass gets the rate, so a channel with no pulse has no vote', /return PPGDSP\.detectChannel\([^;]*;\s*\},\s*rec\.fs\s*\);/.test(wsrc));
         T.ok('the pass return is ASSIGNED, not discarded (the whole row)', /var polCorrected = PPGDSP\.applyConsensusPolarity\(/.test(wsrc));
         T.ok('the stamp reaches the payload the page reads', /polarity: ppg\.polarity/.test(wsrc));
       }
@@ -139131,14 +140108,15 @@
       if (!tsrc) {
         T.skip('sensor-trio-worker.js source unavailable — trio wiring check skipped');
       } else {
-        var tSigns = tsrc.indexOf('ConsensusDissent.signsOf(perCh)');
-        var tPass = tsrc.search(/applyConsensusPolarity\(perCh,\s*function/);
+        var tSigns = tsrc.indexOf('PPGDSP.polarityVote(perCh, rec.fs)');
+        var tPass = tsrc.search(/applyConsensusPolarity\(\s*perCh,\s*function/);
         var tStamp = tsrc.indexOf('ConsensusDissent.stampOf(polSigns');
-        T.ok('the trio worker reads the signs through ConsensusDissent.signsOf', tSigns > 0);
+        T.ok('the trio worker reads the signs through PPGDSP.polarityVote, with the rate', tSigns > 0);
         T.ok('it still CALLS the pass (deleting the call must not pass)', tPass > 0);
         T.ok('the signs are read BEFORE the pass runs', tSigns > 0 && tPass > 0 && tSigns < tPass);
         T.ok('...and the stamp is built after it, from those pre-pass signs', tStamp > tPass);
-        T.ok('the pass return is ASSIGNED, not discarded (the whole row)', /var polCorrected = PPGDSP\.applyConsensusPolarity\(perCh/.test(tsrc));
+        T.ok('the pass gets the rate, so a channel with no pulse has no vote', /return PPGDSP\.detectChannel\([^;]*;\s*\},\s*rec\.fs\s*\);/.test(tsrc));
+        T.ok('the pass return is ASSIGNED, not discarded (the whole row)', /var polCorrected = PPGDSP\.applyConsensusPolarity\(\s*perCh/.test(tsrc));
         /* The dep the labelling needs. A worker whose module never loads reports "not read" on the
            surface, which is honest; a worker that never lists it reports that on EVERY night. */
         T.ok("the dep list carries 'consensus-dissent.js'", /'ecgdex-dsp\.js', 'consensus-dissent\.js'/.test(tsrc));
@@ -145969,6 +146947,12 @@
         T.eq('D8 · two rows have a duration, so two spans', sc.spans.length, 2);
         T.eq('D8 · …and two emitted runs', sc.emitted, 2);
         T.eq('D8 · the two rows with an empty duration are counted', sc.noDuration, 2);
+        /* A row that names no span leaves its gap in the signal, so each one is counted: a short row, a bad
+           stamp and a bad duration too, not the empty duration alone. */
+        T.eq('…and they are two malformed rows', sc.malformed, 2);
+        var more = SC + '\n2026-01-01T00:04:00.000;1;2\nno stamp;1;2;3;4;500;6;7\n2026-01-01T00:05:00.000;1;2;3;4;-5;6;7\n2026-01-01T00:06:00.000;1;2;3;4;x;6;7';
+        var mo = P.parseSensorXYZ(txt, { runsText: more })._runsSidecar;
+        T.eq('a short row, a bad stamp and two bad durations add to the count, and no span', [mo.malformed, mo.noDuration, mo.spans.length], [6, 2, 2]);
         T.eq(
           'D8 CONTROL · a written duration of 0 is a value and keeps its span of 0 ms',
           JSON.stringify(
@@ -146254,6 +147238,119 @@
       T.eq('the caller keeps its marker list: the sort is on a copy', swapped[100] > swapped[101], true);
     });
 
+    /* Residue 2026-12-25-ppgdex-detector-stability-refuses-with-no-reason. Six causes gave one bare
+       null, and the card of a marker file then drew no block. Each beat time here is made up. */
+    group('PpgDex — the detector stability names the cause of each refusal, and the card prints it', 'ppgdex-dsp · ppgdex-app · absence · known-answer · §∅', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.detectorStability !== 'function') {
+        T.ok('PPGDSP.detectorStability present', false, 'not exported');
+        return;
+      }
+      var run = function (feet, marks) {
+        var d = {};
+        var r = P.detectorStability(feet, marks, undefined, d);
+        return { r: r, d: d };
+      };
+      var train = function (n, off) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push(i + off + 0.004 * Math.sin(i * i));
+        return out;
+      };
+      var why = function (label, feet, marks, reason, counts) {
+        var x = run(feet, marks);
+        T.eq(label + ' · the value stays null', x.r, null);
+        T.eq(label + ' · the reason and the counts', JSON.stringify([x.d.reason, x.d.nSelf, x.d.nDevice, x.d.matched]), JSON.stringify([reason].concat(counts)));
+      };
+      var feet = train(600, 0);
+      why('3 feet', train(3, 0), train(600, 0.19), 'too-few-feet', [3, 600, null]);
+      why('no feet at all', null, train(600, 0.19), 'too-few-feet', [0, 600, null]);
+      why('63 feet, one under the limit', train(63, 0), train(63, 0.19), 'too-few-feet', [63, 63, null]);
+      why('2 markers', feet, [0.19, 1.19], 'too-few-markers', [600, 2, null]);
+      why('no marker series', feet, null, 'too-few-markers', [600, 0, null]);
+      why('no marker within 0.3 s of a foot', feet, train(600, 0.5), 'too-few-pairs', [600, 600, 0]);
+      why('600 equal times pair once', new Array(600).fill(5), new Array(600).fill(5), 'too-few-pairs', [600, 600, 1]);
+      var whole = [];
+      for (var i = 0; i < 600; i++) whole.push(i);
+      why('two equal trains have no slope', whole, whole.slice(), 'no-slope', [600, 600, 600]);
+      var good = run(
+        feet,
+        train(600, 0.19).map(function (t, k) {
+          return t + 0.003 * Math.sin(7 * k);
+        })
+      );
+      T.eq('CONTROL · a clean pair of trains gives a value and a null reason', JSON.stringify([!!good.r, good.d.reason]), '[true,null]');
+      T.eq('CONTROL · a call with no diag object still gives a bare null', P.detectorStability([1, 2, 3], feet), null);
+
+      var src = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      var body = src.slice(src.indexOf('function detectorStability('), src.indexOf('pairedPct: r1((100 * ph.length)'));
+      var tokens = (body.match(/refuse\('[a-z-]+'/g) || []).map(function (s) {
+        return s.slice(8, -1);
+      });
+      T.eq('the function names six causes and has no bare null of its own', JSON.stringify([tokens.length, (body.match(/return null;/g) || []).length]), '[6,1]');
+
+      var app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      var a = app.indexOf('function stabilityRefusalText('),
+        z = app.indexOf('function stabilityBlock(');
+      T.ok('the text function is in the app', a > 0 && z > a, a + ' ' + z);
+      var text = new Function(app.slice(a, z) + '; return stabilityRefusalText;')();
+      var counts = { nSelf: 10, nDevice: 2, matched: 7, minPairs: 64 };
+      var bad = tokens.filter(function (k) {
+        var s = text({ stabilityReason: k, stabilityCounts: counts });
+        return /^Reason: /.test(s) || /undefined|null/.test(s);
+      });
+      T.eq('each cause has a sentence of its own with its counts', JSON.stringify([tokens.length, bad]), '[6,[]]');
+      T.eq('a cause with no sentence prints its name', text({ stabilityReason: 'new-cause' }), 'Reason: new-cause.');
+      var blockSrc = app.slice(z, app.indexOf('const s = v.stability;', z)) + '}';
+      var block = new Function(app.slice(a, z) + blockSrc + '; return stabilityBlock;')();
+      var html = block({ usable: true, source: 'o2ring-marker', stability: null, stabilityReason: 'too-few-pairs', stabilityCounts: counts });
+      T.ok('the card of a marker file prints the refusal, where it was empty', /Detector stability/.test(html) && /Only 7 beats/.test(html), html);
+      T.ok('CONTROL · the card of a companion file keeps its own text', /BLE transport jitter/.test(block({ usable: true, source: 'device-ppi', stability: null })), 'text gone');
+      T.eq('CONTROL · a comparison that is not usable prints no block', block({ usable: false }), '');
+      T.ok('the export carries the reason beside the null', /stabilityReason: r\.validation\.stabilityReason \|\| null/.test(src), 'the key is gone');
+    });
+
+    /* Tern #27721, section 4. A companion interval file has no time axis in common with the feet, so the
+       result must name that cause. Made-up pulse and made-up intervals, from the file text to the export. */
+    group('PpgDex — a companion interval file refuses the detector stability by name', 'ppgdex-dsp · validation · export · absence', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.buildSummaryExport !== 'function' || typeof P.parseDevicePPI !== 'function') {
+        T.ok('PPGDSP.buildSummaryExport and parseDevicePPI present', false, 'not exported');
+        return;
+      }
+      var stamp = function (ms) {
+        return new Date(Date.UTC(2026, 0, 1) + ms).toISOString().slice(0, 23);
+      };
+      var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var i = 0; i < 180 * 55; i++) {
+        var ms = (i * 1000) / 55;
+        var v = Math.round(20000 + 3000 * Math.sin((2 * Math.PI * ms) / 1000) + 600 * Math.sin((4 * Math.PI * ms) / 1000));
+        rows.push([stamp(ms), Math.round(ms * 1e6), v, v + 50, v - 50, 400].join(';'));
+      }
+      var ppi = ['Phone timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact supported;hr [bpm]'];
+      for (var k = 0; k < 178; k++) ppi.push([stamp(k * 1000), 1000 + (k % 3), 10, 0, 1, 1, 60].join(';'));
+      var dev = P.parseDevicePPI(ppi.join('\n'));
+      T.eq('the companion file gives its 178 intervals', Array.isArray(dev) ? dev.length : JSON.stringify(dev), 178);
+      var text = rows.join('\n');
+      var find = function (o) {
+        if (!o || typeof o !== 'object') return null;
+        if ('stabilityReason' in o) return o;
+        for (var key in o) {
+          var hit = find(o[key]);
+          if (hit) return hit;
+        }
+        return null;
+      };
+      var rec = P.parsePPG(text);
+      rec.devicePPI = dev;
+      var res = P.analyze(rec, null);
+      var val = res.validation;
+      T.ok('CONTROL · the comparison with the companion file is usable', !!val && val.usable === true, JSON.stringify(val));
+      T.eq('the result names the cause beside its null', JSON.stringify([val.stability, val.stabilityReason, val.stabilityCounts]), '[null,"no-shared-time-axis",null]');
+      var out = find(P.buildSummaryExport(res, {}));
+      T.eq('the export names the same cause', out && out.stabilityReason, 'no-shared-time-axis');
+      T.eq('CONTROL · with no companion file, the export has no comparison and no cause', (find(P.buildSummaryExport(P.analyze(P.parsePPG(text), null), {})) || {}).stabilityReason || null, null);
+    });
+
     /* Tern #25122, section 5. The expected rMSSD by age is a formula of the app, and no study has
        confirmed it as a median. The page thus says "app estimate". */
     group('PpgDex — the expected rMSSD by age reads as an app estimate, not as a median', 'ppgdex-profile · text · evidence', function (T) {
@@ -146529,6 +147626,11 @@
 
       // THE SIBLING AGREEMENT — hfRobust and hfRobustLowMotion are the SAME quantity computed by the
       // gate that was fixed and the gate that was not. Pre-fix they differed 8x on this input.
+      T.eq(
+        'the low-motion HF is the median of the still epochs, by the rule of an epoch band',
+        res.hfRobustLowMotion,
+        P.ppgRobustBands(eps.filter((e) => e.motionIndex != null && e.motionIndex <= 0.15)).hf
+      );
       if (res.hfRobust != null && res.hfRobustLowMotion != null) {
         T.ok(
           'hfRobust no longer disagrees with its motion-gated twin',
@@ -159324,6 +160426,28 @@
             T.ok('D17 §MX · …and says the movement index still stands', /Movement index still stands/.test(_mxSeam), _mxSeam.slice(0, 400));
             // ── reduced COVERAGE annotates, so the epoch counts beside the figures read honestly ──
             T.ok('D17 §MX · blanked epochs annotate with their count', _mxSeam.indexOf('Blanked epochs · 7') >= 0, _mxSeam.slice(0, 600));
+            var _mxBad = function (n) {
+              return _mxProv({ position: { hasData: true }, activity: { hasData: true, immobileFrac: 0.4, unreadableGapRows: n }, clockResyncs: 0 });
+            };
+            T.ok('D17 §MX · gap rows that name no span give their count, also with no blanked epoch', _mxBad(3).indexOf('Unreadable gap rows · 3') >= 0, _mxBad(3).slice(0, 300));
+            var _mxGap = function (act, side) {
+              return _mxProv({ position: { hasData: true }, activity: Object.assign({ hasData: true, immobileFrac: 0.4, unreadableGapRows: 3 }, act), runsSidecar: side, clockResyncs: 0 });
+            };
+            var _mxSays = function (html) {
+              return [html.indexOf('is a minimum') >= 0, html.indexOf('no count of blanked epochs') >= 0];
+            };
+            T.eq('D17 §MX · no readable gap row: the note says that the page has no count', _mxSays(_mxGap({ blankedEpochs: null }, { usable: false, reason: 'sidecar-rows-unreadable' })), [
+              false,
+              true
+            ]);
+            T.eq('D17 §MX · a refused activity block has no count, also with a usable gap file', _mxSays(_mxGap({ hasData: false, reason: 'unit-unknown' }, { usable: true, reason: null })), [
+              false,
+              true
+            ]);
+            T.eq('D17 §MX · a count above 0 is a minimum', _mxSays(_mxGap({ blankedEpochs: 2 }, null)), [true, false]);
+            T.eq('D17 §MX · a stored count of 0 is a minimum', _mxSays(_mxGap({ blankedEpochs: 0 }, null)), [true, false]);
+            T.eq('D17 §MX · a usable gap file that blanked nothing has a count, and it is a minimum', _mxSays(_mxGap({}, { usable: true, reason: null })), [true, false]);
+            T.ok('D17 §MX · a count of 0 unreadable gap rows draws no note', _mxBad(0).indexOf('Unreadable gap rows') < 0, _mxBad(0).slice(0, 300));
             T.ok('D17 §MX · a device-clock step annotates with its count', _mxSeam.indexOf('Device-clock steps · 1') >= 0, _mxSeam.slice(0, 600));
             T.ok('D17 §MX · a recorded seam count annotates with its placement', /Recorded seams · 2/.test(_mxSeam) && /2 of them land on this axis/.test(_mxSeam), _mxSeam.slice(0, 600));
             /* A DISCONTINUITY REFUSES, REDUCED COVERAGE ANNOTATES — so the refusal must lead the
@@ -166556,7 +167680,7 @@
          rMSSD now. DELIBERATE UPDATE (Tern #25157 section 3): the headline takes no colour on any arm. */
       /* DELIBERATE UPDATE (Tern #25230 section 2): the pulse HR subscore takes no class from the age value. */
       T.eq('no subscore takes a class from the age estimate', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length + (profSrc.match(/v <= r\.expRHR/g) || []).length, 0);
-      T.ok('the pulse HR subscore takes no class', /label: 'Pulse HR',[\s\S]{0,400}?cls: \(\) => 'neutral'/.test(profSrc), 'the pulse HR subscore has a class again');
+      T.ok('the pulse HR subscore takes no class', /badge: 'Pulse HR',[\s\S]{0,700}?cls: \(\) => 'neutral'/.test(profSrc), 'the pulse HR subscore has a class again');
       T.ok(
         'the rMSSD headline takes no colour on any arm',
         /const css = 'var\(--text2\)';/.test(profSrc) && /else tier = 'ms · not graded · ' \+ rg\.text;/.test(profSrc) && !/color = rg\.grade/.test(profSrc),
@@ -166583,7 +167707,7 @@
       // #19528 L3 — the cause of a record with no beat sits in front of the same guard.
       T.ok(
         'the app Pulse-HR tile guards its age-norm label',
-        /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason : r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(appSrc) && !/'age norm ~' \+ r\.expRHR/.test(appSrc),
+        /sub: window\.PPGProfile\.rateSub\(r\),/.test(appSrc) && /return r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(profSrc) && !/'age norm ~' \+ r\.expRHR/.test(appSrc + profSrc),
         'Pulse HR tile unguarded, or it names an age norm again'
       );
       T.ok('no card label still reads the age norm unguarded', !/sub: r\.expRHR \?|sub: r\.expRmssd \?/.test(appSrc), 'an unguarded age-norm label remains');
@@ -179253,7 +180377,7 @@
        ⚠️ The fixture is 270,000 waveform rows, because the 40-bin gate is real and a smaller one
        proves nothing about a USABLE night (measured: 54,000 rows yields 9 bins and both paths agree on
        `null`, which is an equality between two absences). It costs ~1.7 s. */
-    group('the spo2 companion lane — a paired _PPG2W drop yields the SAME trend in either host', 'adapters · signal-orchestrate · companions · o2ring-ppg2w', function (T) {
+    group('the spo2 companion lane — a paired _PPG2W drop gives the trend in OxyDex and a named refusal in the Unifier', 'adapters · signal-orchestrate · companions · o2ring-ppg2w', function (T) {
       var SA = env.SignalAdapters,
         SO = env.SignalOrchestrate,
         O = (env.OxyDex && env.OxyDex._bare && env.OxyDex._bare.parsePPG2W ? env.OxyDex._bare : null) || env.OxyDex;
@@ -179340,23 +180464,33 @@
         A.usable === true && A.trend.length > 0,
         A.reason || 'trend n=' + (A.trend ? A.trend.length : 0)
       );
-      T.ok('the Unifier path produces one too', !!(B && B.usable === true && B.samples && B.samples.length > 0), (B && B.reason) || 'samples=' + (B && B.samples ? B.samples.length : 'null'));
-      if (A.usable && B && B.usable) {
-        T.eq(
-          '…and the two are the SAME SERIES — the trend does not depend on which host ingested it',
-          JSON.stringify(
-            B.samples.map(function (x) {
-              return [x.tMs, x.spo2];
-            })
-          ),
-          JSON.stringify(
-            A.trend.map(function (x) {
-              return [x.tMs, x.spo2w];
-            })
-          )
-        );
-        T.ok('…over a real number of bins, stated so a future shrink is visible', A.trend.length >= 40, 'n=' + A.trend.length);
-      }
+      /* 🔴 THE FRAME REFUSES, DELIBERATELY (Tern #26958). This leg used to assert a usable frame with the
+         same series. The host then ran the event analysis over one value each 60 s, and published event
+         counts that no sample supports. The trend stays on OxyDex's own road, asserted just above. */
+      T.ok('the Unifier path gives NO usable frame for a good trend', !!(B && B.usable === false && !(B.samples && B.samples.length)), JSON.stringify(B && B.usable));
+      T.ok(
+        '…the reason names the 60 s step and the finer record that the event analysis needs, and says what was read',
+        /one value each 60 s/.test((B && B.reason) || '') && /event analysis needs a finer record/.test((B && B.reason) || '') && /read 270000 samples over [\d.]+ s/.test((B && B.reason) || ''),
+        (B && B.reason) || '(none)'
+      );
+      var warn = function (f) {
+        return ((f && f.provenance && f.provenance.warnings) || []).join(' | ');
+      };
+      T.eq('CONTROL · a clean pair carries no warning', warn(B), '');
+      /* The warnings of the parse reach the frame. The old return built a second provenance with none. */
+      var RH = '# stream=ppg2w rule=stuck min_run=200\nPhone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule\n';
+      var withRuns = function (txt) {
+        return SA.runAdapter(r.best.adapter || r.best, WAVE, { files: [W2], parseCSV: O.parseCSV, companions: { spo2: CSVT, ppg2wruns: txt } });
+      };
+      var wR = warn(withRuns(RH + 'x;channel 0;1;60000;300;1;1;stuck\nx;channel 0;1;99999999;300;1;1;stuck\nbad row\n'));
+      T.ok('the refused bins are in the warnings as a count', /(^|\| )[1-9]\d* bin\(s\) of the trend refused \(blanking-run\)/.test(wR), wR);
+      T.ok('…and the run that has no place in time', /(^|\| )1 recorded blanking run\(s\) could not be placed in time/.test(wR), wR);
+      T.ok('…and the bad row, while the good rows still refuse their bins', /one or more rows could not be read/.test(wR), wR);
+      var wJ = warn(withRuns('junk'));
+      T.ok('∅ an unreadable runs file is in the warnings under its own reason', /sidecar-unreadable/.test(wJ) && !/empty/.test(wJ), wJ);
+      var wB = warn(withRuns(RH + 'bad row\n'));
+      T.ok('∅ …a file with bad rows only under that reason', /runs-rows-unplaced/.test(wB) && !/empty/.test(wB), wB);
+      T.ok('∅ …and an empty one under the empty reason', /present and empty \(sidecar-empty\)/.test(warn(withRuns(''))), warn(withRuns('')));
       /* ── CONTROL: the waveform ALONE still refuses, with the reason the adapter was given. ── */
       var solo = SA.runAdapter(r.best.adapter || r.best, WAVE, { files: [W2], parseCSV: O.parseCSV });
       T.ok('control · the waveform dropped ALONE still refuses — the lane did not make it guess', solo && solo.usable === false, JSON.stringify(solo && solo.usable));
@@ -206353,6 +207487,242 @@
       );
     });
 
+    group('PpgDex · a repeated header line is not a bad row', 'ppgdex-dsp · parse · absence-is-null', function (T) {
+      var P = env.PPGDSP;
+      var H = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient',
+        OTHER = 'row;Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient';
+      var make = function (mid) {
+        var L = [H];
+        for (var i = 0; i < 1100; i++) {
+          if (i === 600 && mid) L.push(mid);
+          var v = Math.round(200000 + 3000 * Math.sin((2 * Math.PI * 1.1 * i) / 55));
+          L.push(
+            new Date(Date.UTC(2026, 5, 12, 22, 0, 0) + Math.round((i * 1000) / 55)).toISOString().replace('Z', '') + ';' + Math.round((i * 1e9) / 55 + 5e12) + ';' + v + ';' + v + ';' + v + ';650500'
+          );
+        }
+        return L.join('\n');
+      };
+      var read = function (mid) {
+        var r = P.parsePPG(make(mid), {});
+        return JSON.stringify([r.n, r.rowsSeen, r.rowsDropped, r.rowsDroppedBy.ch0, r.headerRepeats]);
+      };
+      T.eq('a clean file has no repeat, and says 0', read(null), '[1100,1100,0,0,0]');
+      T.eq('one more header line counts apart, and no row is lost', read(H), '[1100,1100,0,0,1]');
+      T.eq('a line that is no header still counts as a bad row', read('a;b;c;d;e;f'), '[1100,1101,1,1,0]');
+      T.eq('a header with other columns is no repeat', read(OTHER), '[1100,1101,1,1,0]');
+      var why = null;
+      try {
+        P.parsePPG(H + '\n' + H + '\n', {});
+      } catch (e) {
+        why = e.reason;
+      }
+      T.eq('a file of two header lines is an empty stream, not a file of bad values', why, 'empty-stream');
+    });
+
+    group('PpgDex · an interval that is not a number refuses by name', 'ppgdex-dsp · absence-is-null · intervals', function (T) {
+      var P = env.PPGDSP;
+      var nn = [],
+        tt = [],
+        t = 0;
+      for (var i = 0; i < 400; i++) {
+        nn.push(900 + Math.round(120 * Math.sin((2 * Math.PI * t) / 40)));
+        t += nn[i] / 1000;
+        tt.push(t);
+      }
+      var bad = nn.slice();
+      bad[200] = NaN;
+      var none = nn.map(function () {
+        return NaN;
+      });
+      var cv = function (x) {
+        var r = P.cvhrFromNN(x, tt);
+        return JSON.stringify([r.index, r.events.length, r.reason]);
+      };
+      var clean = P.cvhrFromNN(nn, tt);
+      T.ok('ANTI-VACUITY · the clean series has events and an index', clean.events.length > 0 && clean.index > 0 && clean.reason === null, cv(nn));
+      T.eq('cvhrFromNN · one NaN interval refuses', cv(bad), '[null,0,"non-finite-interval"]');
+      T.eq('cvhrFromNN · a series of only NaN has no index of 0', cv(none), '[null,0,"non-finite-interval"]');
+
+      var td = P.timeDomain(bad);
+      T.eq('timeDomain · each number is null', JSON.stringify([td.meanRR, td.sdnn, td.rmssd, td.pnn50, td.hr, td.lnRMSSD, td.triIdx, td.hrBasis]), '[null,null,null,null,null,null,null,null]');
+      T.ok('timeDomain · …and it is null, not NaN', td.meanRR === null && td.hr === null && td.pnn50 === null, String([td.meanRR, td.hr, td.pnn50]));
+      T.eq('timeDomain · both arms name the cause', td.dispersionReason + ' ' + td.beatPairReason, 'non-finite-interval non-finite-interval');
+      var omit = nn.map(function (_, k) {
+        return k === 200;
+      });
+      var tdOmit = P.timeDomain(bad, null, omit);
+      T.ok('timeDomain · a NaN that the caller omits does not refuse', tdOmit.dispersionReason === null && tdOmit.beatPairReason === null && tdOmit.meanRR > 0, JSON.stringify(tdOmit));
+
+      var ok = P.lombScargle(tt, nn),
+        ls = P.lombScargle(tt, bad),
+        badT = tt.slice();
+      badT[200] = NaN;
+      var lt = P.lombScargle(badT, nn);
+      T.ok('lombScargle control · the clean series has each band', ok.lf > 0 && ok.bandReason === undefined, JSON.stringify(ok));
+      T.eq('lombScargle · a NaN interval gives its own reason, not a short span', JSON.stringify([ls.lf, ls.bandReason, ls.respRateReason]), '[null,"non-finite-interval","non-finite-interval"]');
+      T.eq('lombScargle · a NaN beat time gives its own reason', JSON.stringify([lt.lf, lt.bandReason]), '[null,"non-finite-beat-time"]');
+      T.eq('lombScargle control · a short span keeps its reason', P.lombScargle(tt.slice(0, 9), nn.slice(0, 9)).bandReason, 'span-below-band-resolution');
+    });
+
+    group('PpgDex · a time step of 0 and a grid cell that is not a number', 'ppgdex-dsp · ecgdex-dsp · absence-is-null · ppgv · movement-onset-parity', function (T) {
+      var P = env.PPGDSP,
+        E = env.ECGDSP;
+      // 1 · the amplitude waves. The doubled record did not return before the repair, so it is short here.
+      var pav = function (step, twice, n) {
+        var t = [],
+          a = [];
+        for (var i = 0; i < n; i++) {
+          var s = step * i;
+          for (var q = 0; q < (twice ? 2 : 1); q++) {
+            t.push(s);
+            a.push(1000 + 100 * Math.sin(2 * Math.PI * 0.1 * s) + 60 * Math.sin(2 * Math.PI * 0.27 * s));
+          }
+        }
+        return P.pulseAmpVariability(
+          t,
+          a,
+          t.map(function () {
+            return true;
+          }),
+          { t0Sec: 0, t1Sec: 420 }
+        );
+      };
+      var clean = pav(0.8, false, 525),
+        dbl = pav(0.8, true, 525),
+        fast = pav(0.2, false, 2100);
+      T.ok('ANTI-VACUITY · the clean record has valid windows', clean.nWindowsValid > 0, JSON.stringify(clean.refusals));
+      T.eq('each beat time given twice refuses each window by name', JSON.stringify([dbl.nWindowsValid, dbl.refusals]), JSON.stringify([0, { 'time-axis-not-increasing': dbl.nWindows }]));
+      T.eq('a median step under 300 ms refuses by name', JSON.stringify(fast.refusals), JSON.stringify({ 'beat-step-under-300-ms': fast.nWindows }));
+      T.eq('pavWaves refuses the same axis for a direct caller', P.pavWaves([0, 1, 1, 2, 3], [1, 2, 1, 2, 1]), null);
+
+      // 2 · the onsets, in both nodes.
+      var dt = 0.25,
+        n = 2400,
+        grid = new Float64Array(n);
+      [200, 600, 1000, 1400, 1800].forEach(function (c) {
+        grid[c] = 5;
+      });
+      var ones = new Uint8Array(n).fill(1);
+      [
+        ['PpgDex', P.movementOnsets],
+        ['ECGDex', E.movementOnsets]
+      ].forEach(function (row) {
+        var f = row[1],
+          id = row[0];
+        var base = f(grid, dt, {});
+        var far = Float64Array.from(grid);
+        far[2100] = NaN;
+        T.eq(id + ' · a NaN far from each movement changes no onset', JSON.stringify(f(far, dt, {})), JSON.stringify(base));
+        T.eq(id + ' · …and it leaves the cell count', f(far, dt, { covered: ones })._coveredCells, n - 1);
+        var near = Float64Array.from(grid);
+        near[1003] = NaN;
+        var r = f(near, dt, {});
+        T.eq(id + ' · a NaN beside a movement refuses that one', JSON.stringify(Array.from(r)), JSON.stringify([50, 150, 350, 450]));
+        T.eq(id + ' · …and the refusal has its count, with no coverage array too', r._refusedUncovered, 1);
+        var peak = Float64Array.from(grid);
+        peak[1000] = Infinity;
+        T.eq(id + ' · an infinite cell is no onset', JSON.stringify(Array.from(f(peak, dt, {}))), JSON.stringify([50, 150, 350, 450]));
+        T.eq(id + ' · a grid of only NaN has no onset', f(new Float64Array(n).fill(NaN), dt, {}).length, 0);
+      });
+
+      // 3 · the motion grid: a NaN gives no cover.
+      var rows = function (badAt, z) {
+        var out = [];
+        for (var i = 0; i < 400; i++) out.push({ tMs: null, relNs: i * 2e7, x: i === badAt ? NaN : (i * 7) % 5, y: 0, z: z });
+        return out;
+      };
+      var cover = function (acc, gyro) {
+        var m = P.analyzeMotion(acc, gyro, null, 8),
+          k = 0;
+        for (var s = 0.1; s < 8; s += 0.25) if (m.motionCoveredAtSec(s)) k++;
+        return [k, m.motionCoveredAtSec(4.1), Number.isFinite(m.meanMotionIndex)];
+      };
+      T.eq('the clean accelerometer covers each cell', JSON.stringify(cover(rows(-1, 1000), null)), '[32,true,true]');
+      var c1 = cover(rows(200, 1000), null);
+      T.ok('one NaN row takes the cover of the cells that it reaches, and the mean stays a number', c1[0] < 32 && c1[0] >= 24 && c1[1] === false && c1[2], JSON.stringify(c1));
+      var c2 = cover(null, rows(200, 3));
+      T.ok('one NaN gyro row leaves the mean a number', c2[2] && c2[0] >= 31, JSON.stringify(c2));
+    });
+
+    group('PpgDex · an absent sample entropy names its cause', 'ppgdex-dsp · absence-is-null · sampen', function (T) {
+      var P = env.PPGDSP;
+      var ramp = [],
+        pair = [],
+        flat = [];
+      for (var i = 0; i < 60; i++) {
+        ramp.push(600 + 20 * i); // no two templates are near each other
+        flat.push(800);
+      }
+      // One pair of templates agrees at length 2 and not at length 3.
+      pair = ramp.slice();
+      pair[40] = pair[10];
+      pair[41] = pair[11];
+      var get = function (x, runs) {
+        var r = P.sampEnSegmented(x, runs || [[0, x.length]], 2, 5);
+        return JSON.stringify([r.value, r.reason === undefined ? null : r.reason, r.segments, r.covered]);
+      };
+      T.eq('no run is long enough', get(ramp, [[0, 40]]), '[null,"no-run-over-floor",0,0]');
+      T.eq('a long run with no template pair', get(ramp), '[null,"no-template-pair",1,60]');
+      T.eq('a template pair with no longer pair', get(pair), '[null,"no-longer-template-pair",1,60]');
+      T.eq('a flat series has the value 0 and no reason', get(flat), '[0,null,1,60]');
+      T.eq('the whole-record form still gives a bare null', P.sampEn(ramp.slice(0, 59)), null);
+    });
+
+    group('PpgDex · the pulse template of a short input names its cause', 'ppgdex-morph · absence-is-null', function (T) {
+      var PM = env.PPGMorph,
+        fs = 100;
+      var rec = function (nBeats, tailSec) {
+        var n = Math.round((nBeats + 1 + (tailSec || 0)) * fs),
+          bp = new Float64Array(n),
+          raw = new Float64Array(n),
+          rel = new Float64Array(n),
+          peaks = [],
+          feet = [];
+        for (var b = 0; b < nBeats; b++) {
+          var f = Math.round((b + 0.75) * fs);
+          feet.push(f);
+          peaks.push(f + 25);
+          for (var j = -20; j < 80; j++) if (f + j >= 0 && f + j < n) bp[f + j] = j < 0 ? 0 : j <= 25 ? j / 25 : Math.max(0, 1 - (j - 25) / 50);
+        }
+        for (var i = 0; i < n; i++) {
+          rel[i] = i / fs;
+          raw[i] = 1000 + bp[i];
+        }
+        return {
+          bp: bp,
+          raw: raw,
+          rel: rel,
+          det: { peaks: peaks, feet: feet },
+          sqi: peaks.map(function () {
+            return 1;
+          })
+        };
+      };
+      var an = function (r) {
+        return PM.analyze(r.bp, r.raw, r.det, fs, r.sqi, null, r.rel);
+      };
+      var a3 = an(rec(3));
+      T.eq('three beats: the template names the floor and counts the one beat between', JSON.stringify([a3.medianBeatReason, a3.medianBeatEligible]), '["under-four-beats",1]');
+      var a7 = an(rec(7));
+      T.eq('seven beats: a template, and the empty window list has a reason', JSON.stringify([!!a7.medianBeat, a7.perWindow.length, a7.perWindowReason]), '[true,0,"under-eight-beats"]');
+      // 65 beats at one second: the first window is full and the last one is short.
+      var last = function (nBeats, floor) {
+        var r = rec(nBeats),
+          w = PM.perWindowMorph(r.bp, r.raw, r.det, fs, r.sqi, 60, null, floor ? null : r.rel);
+        return w[w.length - 1];
+      };
+      var five = last(64),
+        six = last(65);
+      T.eq(
+        'a window of five beats has no template, and its row says why beside its perfusion index',
+        JSON.stringify([five.beats, five.riseTimeMs, five.reason, five.notchReason]),
+        '[5,null,"under-four-clean-pulses","under-four-clean-pulses"]'
+      );
+      T.ok('…and it keeps the perfusion index', five.pi > 0, String(five.pi));
+      T.eq('a window of six beats has a value and no reason', JSON.stringify([six.beats, six.riseTimeMs, six.reason]), '[6,250,null]');
+      T.eq('the sample-count loop names the same cause', last(64, true).notchReason, 'under-four-clean-pulses');
+    });
+
     group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (!app) {
@@ -206389,7 +207759,7 @@
         /* `morphPb` is built one line above the table, so the row is held in two halves: the call that
            builds the band, and the class expression that reads it. */
         var a5k = site('A5 · KPI tile', /const pb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
-        var a5t = site('A5 · KPI tile fields', /l: 'Perfusion Idx', v: [^\n]*?, sub: (pb\.why [^\n]*?), s: pb\.sev \},/, 'pb');
+        var a5t = site('A5 · KPI tile fields', /l: 'Perfusion Idx', v: [^\n]*?, sub: (\(pb\.why [^\n]*?\) \+ piCover), s: pb\.sev \},/, 'pb,piCover');
         var a5b = site('A5 · morphology band', /const morphPb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
         var a5m = site('A5 · morphology row', /(r\.morph\.perfusionIndexPct == null \|\| morphPb\.why \? '' : morphPb\.sev)/, 'r,morphPb');
         var kpi = function (v, where) {
@@ -206442,7 +207812,11 @@
         T.eq('A5w · an absent wrist index stays a dash, with no reason about a band', JSON.stringify(bandOf(null, 'wrist')), JSON.stringify({ sev: 'neutral', txt: '—', why: null }));
         T.eq('🔴 A5w · the KPI tile passes the site of the record', kpi(0.3, 'wrist').sev + '|' + kpi(0.3, 'finger').sev, 'neutral|bad');
         T.eq('🔴 A5w · the morphology row passes the site of the record', morph(0.3, 'wrist') + '|' + morph(0.3, 'finger'), '|bad');
-        T.eq('A5w · the KPI tile names the reason', a5t.one(bandOf(0.3, 'wrist')) + ' | ' + a5t.one(band(0.3)), 'AC/DC · no published wrist band | AC/DC · contact');
+        T.eq(
+          'A5w · the KPI tile names the reason',
+          a5t.one(bandOf(0.3, 'wrist'), '') + ' | ' + a5t.one(band(0.3), ' · 585 of 600 s'),
+          'AC/DC · no published wrist band | AC/DC · contact · 585 of 600 s'
+        );
         T.eq(
           '🔴 A5w · the hero chip keeps the wrist value and names the reason, in the neutral class',
           chip.one({}, bandOf(0.3, 'wrist')),
@@ -206451,7 +207825,7 @@
         var profSite = _appSiteBinder(T, (env.sources || {})['ppgdex-profile.js'] || '');
         var hero = profSite('A5w · hero band', /const pb = (perfusionBand\([^;]*\));/, 'r,perfusionBand');
         var bench = profSite('A5w · bench band', /const piBand = (perfusionBand\([^;]*\));/, 'r,perfusionBand,pi');
-        var benchSev = profSite('A5w · bench class', /const piSev = (piBand\.why [^;]*);/, 'piBand');
+        var benchSev = profSite('A5w · bench class', /const piSev = (piBand\.sev [^;]*);/, 'piBand');
         T.eq(
           '🔴 A5w · the hero passes the site of the record',
           hero.one({ perfusionIndex: 0.3, site: 'wrist' }, bandOf).sev + '|' + hero.one({ perfusionIndex: 0.3, site: 'finger' }, bandOf).sev,
@@ -211010,6 +212384,348 @@
       T.eq('F035 · CONTROL · a written device step reads as written', [r2.deviceStepMs, r2.residualMs, r2.decidable], [240000, 0, true]);
     });
 
+    group('PpgDex ∅ — a seam row lands at its place on the axis that the parser made', 'ppgdex-dsp · seam-sidecar · clock-contract', function (T) {
+      var D = env.PPGDSP;
+      var FS = 55,
+        T0 = Date.UTC(2026, 5, 10, 21, 0, 0);
+      /* One event: [true second, host step in s, device step in s]. The text is a file that a box could
+         write, and `rows` holds the seam rows beside it. */
+      var text = function (ev, len) {
+        var L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < (len || 420) * FS; i++) {
+          var s = i / FS,
+            h = s,
+            dv = s;
+          ev.forEach(function (e) {
+            if (s >= e[0]) {
+              h += e[1];
+              dv += e[2];
+            }
+          });
+          var v = Math.round(1000 * Math.exp(-Math.pow((((s * 0.93) % 1) - 0.5) / 0.02, 2)));
+          L.push(new Date(T0 + Math.round(h * 1000)).toISOString().slice(0, 23) + ';' + Math.round((1000 + dv) * 1e6) + '000;' + (300000 + v) + ';' + (300100 + v) + ';' + (300200 + v) + ';100');
+        }
+        return L.join('\n') + '\n';
+      };
+      var rows = function (ev) {
+        var h = 0,
+          dv = 0;
+        return ev.map(function (e) {
+          h += e[1];
+          dv += e[2];
+          return { tMs: T0 + (e[0] + h) * 1e3, deviceStepMs: 8 + e[2] * 1e3, phoneDeltaMs: 8 + e[1] * 1e3, atRelMs: (e[0] + dv) * 1e3 };
+        });
+      };
+      var at = function (ev, keep) {
+        var r = D.parsePPG(text(ev), {});
+        return D.placeRecordedPpgSeams(
+          rows(ev).filter(function (_, i) {
+            return !keep || keep(ev[i]);
+          }),
+          r.t0Ms,
+          r.relSec,
+          r.relSec.length,
+          null,
+          r.clockPlaces
+        ).seamIdx.map(function (x) {
+          return x / FS;
+        });
+      };
+      var lands = function (name, ev) {
+        var got = at(ev);
+        T.eq(name + ': each seam has a place', got.length, ev.length);
+        ev.forEach(function (e, i) {
+          T.approx(name + ': the seam at ' + e[0] + ' s', got[i], e[0], 0.6);
+        });
+      };
+      lands('a backward host step', [[180, -90, 0]]);
+      lands('a forward host step', [[180, 90, 0]]);
+      lands('a backward device step', [[180, 0, -90]]);
+      lands('a backward host step, then a device step', [
+        [120, -90, 0],
+        [240, 0, 100]
+      ]);
+      lands('a backward host step, then a counter that jumps back', [
+        [120, -90, 0],
+        [240, 0, -200]
+      ]);
+      lands('a forward host step, then a device step', [
+        [120, 90, 0],
+        [240, 0, -200]
+      ]);
+      lands('a device step, then a backward host step', [
+        [120, 0, -200],
+        [240, -90, 0]
+      ]);
+      // The device step takes away the hole of the forward step, and the first seam keeps its place.
+      lands('a forward host step, then a counter that jumps back', [
+        [170, 90, 0],
+        [240, 0, -200]
+      ]);
+      lands('a row where the two clocks step back', [[240, -90, -200]]);
+      lands('a device step between two backward host steps', [
+        [100, -70, 0],
+        [200, 0, -100],
+        [300, -80, 0]
+      ]);
+      var axis = function (ev) {
+        var q = D.parsePPG(text(ev), {});
+        return Array.from(q.relSec);
+      };
+      var back = function (a) {
+        for (var i = 1; i < a.length; i++) if (a[i] < a[i - 1] - 0.5) return i / FS;
+        return null;
+      };
+      T.eq(
+        'the axis does not run back at a device step after a backward host step',
+        back(
+          axis([
+            [60, -90, 0],
+            [240, 0, 100]
+          ])
+        ),
+        null
+      );
+      T.eq('…or at a row where the two clocks step back', back(axis([[240, -90, -200]])), null);
+      T.approx(
+        '…and the row after the step is one sample later',
+        axis([
+          [60, -90, 0],
+          [240, 0, 100]
+        ])[240 * FS],
+        240,
+        0.1
+      );
+      /* A real hole before the device step stays in the axis. The rows of 40 s are not in the file, so
+         the first row after the hole is row 200 * FS, and its place is 240 s. */
+      var holed = text([
+        [60, -90, 0],
+        [240, 0, 100]
+      ])
+        .split('\n')
+        .filter(function (l, i) {
+          return i <= 200 * FS || i > 240 * FS;
+        })
+        .join('\n');
+      T.approx('a hole of 40 s before the device step stays in the axis', D.parsePPG(holed, {}).relSec[200 * FS], 240, 0.1);
+      T.approx(
+        'a forward host step stays in the axis at the next device step',
+        axis([
+          [60, 90, 0],
+          [240, 0, 100]
+        ])[240 * FS],
+        330,
+        0.1
+      );
+      var acc = function (ev) {
+        var h = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]';
+        var q = D.parseSensorXYZ(
+          text(ev)
+            .split('\n')
+            .map(function (l, i) {
+              return i ? l.split(';').slice(0, 2).concat(['1', '2', '1000']).join(';') : h;
+            })
+            .join('\n')
+        );
+        return (q.rows || q).map(function (r) {
+          return r.relNs / 1e9;
+        });
+      };
+      T.approx(
+        'the accelerometer beside it keeps the same axis',
+        acc([
+          [60, -90, 0],
+          [240, 0, 100]
+        ])[240 * FS],
+        240,
+        0.1
+      );
+      T.eq(
+        '…and that axis does not run back',
+        back(
+          acc([
+            [60, -90, 0],
+            [240, 0, 100]
+          ])
+        ),
+        null
+      );
+      /* A HOST STEP UNDER 60 S HAS NO SIDECAR ROW, because the box writes a row for a larger step alone. The
+         parser sees the step, so the axis and the seam reader use the same shift. */
+      var box = function (name, ev) {
+        var big = function (e) {
+            return Math.abs(e[1] - e[2]) > 60;
+          },
+          want = ev.filter(big);
+        var got = at(ev, big);
+        T.eq('small host step, ' + name + ': each row of the box has a place', got.length, want.length);
+        want.forEach(function (e, i) {
+          T.approx('small host step, ' + name + ': the seam at ' + e[0] + ' s', got[i], e[0], 0.6);
+        });
+        // After the last device step the axis is at the true time, and after a host step it does not run back.
+        var a = axis(ev),
+          fwd = ev.some(function (e) {
+            return e[2] > 0 && e[2] < 60;
+          });
+        if (ev[ev.length - 1][2]) T.approx('small host step, ' + name + ': the end of the axis is right', a[410 * FS], 410, 0.1);
+        if (!fwd) T.eq('small host step, ' + name + ': the axis does not run back', back(a), null);
+      };
+      [-90, 100].forEach(function (d) {
+        var n = ', then a device step of ' + d + ' s';
+        box('host 50 s back' + n, [
+          [100, -50, 0],
+          [300, 0, d]
+        ]);
+        box('device 30 s forward' + n, [
+          [100, 0, 30],
+          [300, 0, d]
+        ]);
+        box('host 50 s back, device 30 s forward' + n, [
+          [100, -50, 0],
+          [200, 0, 30],
+          [300, 0, d]
+        ]);
+        box('device 30 s forward, host 50 s back' + n, [
+          [100, 0, 30],
+          [200, -50, 0],
+          [300, 0, d]
+        ]);
+        box('host 40 s back two times' + n, [
+          [100, -40, 0],
+          [200, -40, 0],
+          [300, 0, d]
+        ]);
+        box('host 50 s back and 50 s forward' + n, [
+          [100, -50, 0],
+          [200, 50, 0],
+          [300, 0, d]
+        ]);
+      });
+      box('host 50 s back, then 90 s back', [
+        [100, -50, 0],
+        [200, -90, 0],
+        [300, 0, -100]
+      ]);
+      box('host 50 s back, then 90 s forward', [
+        [100, -50, 0],
+        [200, 90, 0]
+      ]);
+      box('host 55 s back two times, then 90 s forward', [
+        [100, -55, 0],
+        [200, -55, 0],
+        [300, 90, 0],
+        [380, 0, -100]
+      ]);
+      box('host 50 s back before each of two device steps', [
+        [80, -50, 0],
+        [160, 0, -100],
+        [240, -50, 0],
+        [320, 0, -100]
+      ]);
+      // The whole road, with the cut at the edges of the record. The old reader put the row at 1010 s.
+      var ev = [
+          [600, -50, 0],
+          [1060, 0, -300]
+        ],
+        rec = D.parsePPG(text(ev, 2100), {});
+      rec.recordedSeams = rows(ev).slice(1);
+      var cut = D.settleRecord(rec),
+        first = rec.relSec.indexOf(cut.relSec[0]);
+      T.ok('small host step, whole record: the edge is cut', first > 0, String(first));
+      T.eq('small host step, whole record: the seam is at its row', JSON.stringify(D.analyze(cut).recordedSeamSamples), JSON.stringify([1060 * FS - first]));
+      /* The motion parser of this node uses the same rule. */
+      var motion = function (ev) {
+        var L = text(ev)
+          .split('\n')
+          .map(function (l, i) {
+            var p = l.split(';');
+            return !i ? 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]' : l ? p[0] + ';' + p[1] + ';1;2;1000' : '';
+          });
+        return D.parseSensorXYZ(L.join('\n')).map(function (r) {
+          return r.relNs / 1e9;
+        });
+      };
+      [
+        ['host 50 s back', [[100, -50, 0]]],
+        ['device 30 s forward', [[100, 0, 30]]],
+        [
+          'host 50 s back, device 30 s forward',
+          [
+            [100, -50, 0],
+            [200, 0, 30]
+          ]
+        ],
+        [
+          'device 30 s forward, host 50 s back',
+          [
+            [100, 0, 30],
+            [200, -50, 0]
+          ]
+        ]
+      ].forEach(function (c) {
+        T.approx('motion file, ' + c[0] + ', then a device step: the end of the axis is right', motion(c[1].concat([[300, 0, -90]]))[410 * FS], 410, 0.1);
+      });
+      T.approx(
+        'motion file, a host step before each of two device steps',
+        motion([
+          [80, -50, 0],
+          [160, 0, -100],
+          [240, -50, 0],
+          [320, 0, -100]
+        ])[410 * FS],
+        410,
+        0.1
+      );
+    });
+
+    group('PpgDex ∅ — a seam row of a host clock step lands on the device axis', 'ppgdex-dsp · seam-sidecar · clock-contract', function (T) {
+      var P = env.PPGDSP;
+      if (!(P && P.placeRecordedPpgSeams)) {
+        T.eq('PPGDSP.placeRecordedPpgSeams is there', 'absent', 'present');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      /* One seam row: the axis second where it lies, the host shift before it, its device step and its
+         host step in seconds. The stamp is what a box writes: the host clock after the step. */
+      var row = function (sec, before, dev, host) {
+        return { tMs: T0 + (sec + before + host - dev) * 1000, deviceStepMs: dev * 1000, phoneDeltaMs: host * 1000, atRelMs: sec * 1000 };
+      };
+      var back = row(600, 0, 0, -300),
+        fwd = row(600, 0, 0, 300),
+        far = row(600, 0, 0, -900);
+      var rel = [],
+        holed = [];
+      for (var i = 0; i < 1500; i++) {
+        rel.push(i);
+        holed.push(i < 600 ? i : i + 300);
+      }
+      var out = function (r, ax) {
+        return P.placeRecordedPpgSeams(r, T0, ax || rel, 1500);
+      };
+      var at = function (r, ax) {
+        return out(r, ax).seamIdx;
+      };
+      T.eq('a backward host step lands where the device counter holds it, not on the earlier row with that stamp', at([back]), [600]);
+      T.eq('…without the two steps the row keeps the first place at or after its stamp', at([{ tMs: back.tMs }]), [300]);
+      T.eq('…a row after the step loses the same shift', at([back, row(900, -300, 0, -100)]), [600, 900]);
+      T.eq('…a host step at the bound of 60 s is no step', at([row(600, 0, 0, -60)]), [540]);
+      T.eq('a step to a time before the record is in the record when at_rel_ms agrees', at([far]), [600]);
+      T.eq('a forward host step that the axis did not take does not land late', at([fwd]), [600]);
+      T.eq('…and one that the axis took keeps its stamp', at([fwd], holed), [600]);
+      T.eq('…so a row after it has no shift', at([fwd, row(900, 300, 0, -200)], holed), [600, 900]);
+      var early = out([Object.assign({}, far, { atRelMs: 9e6 })]);
+      T.eq('…and when at_rel_ms names another stretch the row is before the start', [early.seamIdx, early.beforeStart], [[], 1]);
+      T.eq('a device step after a backward host step keeps the shift, because the axis goes on', at([back, { tMs: T0 + 400e3, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }]), [600, 700]);
+      T.eq('…a counter that jumped back is a device step too', at([{ tMs: T0 + 700e3, deviceStepMs: -100e3, phoneDeltaMs: 1000, atRelMs: 0 }]), [700]);
+      T.eq('a move to a time before the record is no move', at([row(-200, 0, 0, 300)]), [100]);
+      T.eq('an at_rel_ms that is null agrees with nothing', at([Object.assign({}, row(30, 0, 0, -300), { atRelMs: null })]), []);
+      T.eq(
+        'after a forward host step the axis goes back to the host, and a later row has no shift',
+        at([fwd, { tMs: T0 + 950e3, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }, { tMs: T0 + 1100e3, deviceStepMs: 0, phoneDeltaMs: 0, atRelMs: 1e9 }]),
+        [600, 950, 1100]
+      );
+    });
+
     group('ECGDex ∅ — a sort, a fill, a placement, a correlation and a median read only what exists (API sweep B7)', 'ecgdex-dsp · absence · api-sweep', function (T) {
       var D = env.ECGDSP;
       if (
@@ -211570,6 +213286,63 @@
         'F021 · the guard falls back to the file order',
         /typeof DexClock !== 'undefined' && DexClock\.sortEventsByClock \? DexClock\.sortEventsByClock\(list, anchor\) : list\.slice\(\)/.test(src)
       );
+    });
+
+    group('PPGDex ∅ — a limb position, a runs value and an index place each name what is absent', 'ppgdex-dsp · ppgdex-render · known-answer · RESIDUE 2026-12-24/25', function (T) {
+      var P = env.PPGDSP,
+        U = env.PPGUI;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.parsePinnedRuns !== 'function' || !U || typeof U.limbShares !== 'function') {
+        T.ok('PPGDSP.parsePPG, parsePinnedRuns and PPGUI.limbShares are present', false, 'a function is not exported');
+        return;
+      }
+      /* 1 · THE LIMB POSITION. Ten epochs: 5 supine, 2 lateral, 2 unknown and 1 with no value. */
+      var ep = ['unknown', 'lateral', 'supine', 'supine', null, 'supine', 'unknown', 'supine', 'lateral', 'supine'].map(function (p) {
+        return { position: p };
+      });
+      T.eq(
+        'the epochs with no position have one named share, after the positions',
+        JSON.stringify(U.limbShares(ep)),
+        JSON.stringify([
+          { label: 'supine', pct: 50, determined: true },
+          { label: 'lateral', pct: 20, determined: true },
+          { label: 'not determined', pct: 30, determined: false }
+        ])
+      );
+      T.eq('CONTROL · a night with each position known has no such share', JSON.stringify(U.limbShares([{ position: 'supine' }])), JSON.stringify([{ label: 'supine', pct: 100, determined: true }]));
+      T.eq('no epoch gives no share', U.limbShares([]).length + U.limbShares(null).length, 0);
+      var app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('the page draws the shares of this function, and dims the one that is not a position', /UI\.limbShares\(r\.epochs\)\s*\.map\(\(x\) => chip\(x\.label, x\.pct, !x\.determined\)\)/.test(app));
+
+      /* 2 · THE VALUE OF A RUNS ROW. */
+      var runs = P.parsePinnedRuns('# stream=PA min_run=5\nPA;ch0;;1000;20;;;\nPA;ch0; ;2000;20;;;\nPA;ch0;0;3000;20;;;\nPA;ch0;156;4000;20;;;\nPA;ch0;x;5000;20;;;');
+      T.eq(
+        'an empty value is null, and a recorded 0 stays 0',
+        JSON.stringify(
+          runs.rows.map(function (r) {
+            return r.value;
+          })
+        ),
+        JSON.stringify([null, null, 0, 156, null])
+      );
+      T.eq('…and each row keeps its span, so no blanked sample changes', JSON.stringify([runs.malformed, runs.emitted, runs.rows[0].first, runs.rows[0].n]), JSON.stringify([false, 5, 1000, 20]));
+
+      /* 3 · THE INDEX ROAD. 400 rows at 100 Hz, with a device counter in the first `k` rows only. */
+      var parse = function (k) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];channel 0'];
+        for (var i = 0; i < 400; i++)
+          rows.push(
+            new Date(Date.UTC(2026, 10, 17, 3, 0, 0) + i * 10).toISOString().replace('Z', '') +
+              ';' +
+              (i < k ? String((i + 1) * 1e7) : '') +
+              ';' +
+              String(Math.round(1000 + 500 * Math.sin((2 * Math.PI * i) / 100)))
+          );
+        var r = P.parsePPG(rows.join('\n'), {});
+        return JSON.stringify([r.relSecFilledRows, r.counterAbsentRows]);
+      };
+      T.eq('a counter in 21 rows: the index road counts each row with no counter', parse(21), '[379,379]');
+      T.eq('a counter in 22 rows: the counter road gives the same kind of count', parse(22), '[378,378]');
+      T.eq('CONTROL · a counter in each row places no row by estimate', parse(400), '[0,0]');
     });
 
     group('PPGDex ∅ — a missing counter, a sidecar span and an epoch bound stay on the device axis (API sweep B10)', 'ppgdex-dsp · known-answer · API sweep B10', function (T) {

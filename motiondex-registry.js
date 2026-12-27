@@ -419,6 +419,14 @@
       evidence: 'experimental',
       cite: 'RMS of the 0.1–0.6 Hz chest-ACC effort waveform (Ryser 2022) — surrogate'
     },
+    unreadableGapRows: {
+      label: 'Unreadable gap rows',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Rows of the gap file of the box that name no time span — a direct count'
+    },
     effortPresent: {
       label: 'Effort present',
       unit: '%',

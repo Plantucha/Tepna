@@ -733,7 +733,7 @@ for (const f of ppgs) {
      resolves — which is exactly how it read after E-5 landed, until this line was added. `signs`/`pkOff`
      above are captured BEFORE the pass on purpose: they are the diagnosis, and `polarityCorrected`
      records whether the shipped code fixed it. */
-  const polarityCorrected = typeof P.applyConsensusPolarity === 'function' ? P.applyConsensusPolarity(perChannel, (i, sgn) => P.detectChannel(rec0.ch[keepIdx[i]], rec0.fs, sgn)) : 0;
+  const polarityCorrected = typeof P.applyConsensusPolarity === 'function' ? P.applyConsensusPolarity(perChannel, (i, sgn) => P.detectChannel(rec0.ch[keepIdx[i]], rec0.fs, sgn), rec0.fs) : 0;
   const pkOffAfter = peakOffsetsMs(perChannel, rec0.fs);
   const consA = P.consensusBeats(perChannel, refIdx, rec0.fs);
   /* The operative defect is a peak DISPLACEMENT, not a sign difference per se: one night in this

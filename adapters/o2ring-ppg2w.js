@@ -43,9 +43,11 @@
  *
  * THE UNIFIER SUPPLIES THAT SERIES SINCE THE `spo2` COMPANION LANE LANDED. `_COMPANION_KINDS.spo2`
  * pairs the ring's `_SPO2.csv` and its `_PPG2WRUNS` sidecar to this waveform, and the host hands in
- * `parseCSV`, so a paired drop produces the SAME trend OxyDex's own drop handler produces — the trend
- * does not depend on which host ingested the files. A waveform dropped ALONE still refuses honestly,
- * with the reason below; that is the CONTROL, not a regression.
+ * `parseCSV`, so a paired drop computes the SAME trend OxyDex's own drop handler computes.
+ *
+ * NO ROAD OF THIS ADAPTER GIVES A USABLE FRAME (2026-12-26). The trend has one value each 60 s, and the
+ * host runs the OxyDex event analysis on a usable `spo2` frame. So a good trend refuses with that
+ * reason, and a waveform dropped ALONE refuses with the trend's own reason. OxyDex draws the trend.
  * ──────────────────────────────────────────────────────────────────────── */
 (function (root) {
   'use strict';
@@ -98,11 +100,13 @@
       /* `ppg2wruns`, not `runs` — this ring's waveform sidecar has its OWN companion kind, because a
          kind IS the slot name in `pairCompanions` and one device's two sidecars must not share one
          (#3077's ACC ruling, applied here rather than re-derived). */
-      /* ∅ A zero-byte sidecar is present, not absent. The pairing keeps an empty text, so this
-         reports it; `parsePinnedRuns` reads an empty text as null, so the parse input is unchanged. */
+      /* ∅ A sidecar that is present and gives nothing is not an absent one. The parser names the cause
+         (`runsAbsentReason`: empty, or not readable), and the warning carries it. A readable file with a
+         bad row keeps its good rows, and the warning says that a row was refused. */
       var ppg2wruns = ctx.companions && typeof ctx.companions.ppg2wruns === 'string' ? ctx.companions.ppg2wruns : null;
-      if (ppg2wruns === '') prov.warnings.push('PPG2WRUNS companion present, and it gave no usable data');
-      var rec = parseFn(text, { runsText: ppg2wruns || null });
+      var rec = parseFn(text, { runsText: ppg2wruns });
+      if (rec && rec.runsAbsentReason) prov.warnings.push('PPG2WRUNS companion present, and it gave no usable data: ' + rec.runsAbsentReason);
+      if (rec && rec.runs && rec.runs.malformed) prov.warnings.push('PPG2WRUNS companion: one or more rows could not be read, and their runs are not applied');
       if (!rec || !rec.rows.length)
         return root.SignalFrame.toSignalFrame(
           'spo2',
@@ -129,6 +133,9 @@
         else prov.warnings.push('SPO2 companion present, and it gave no usable data');
       }
       var res = trendFn(rec, spo2Rows || []);
+      /* The denominator travels on every road, usable trend or not. */
+      if (res.refusedBins && res.refusedBins.length) prov.warnings.push(res.refusedBins.length + ' bin(s) of the trend refused (blanking-run)');
+      if (rec.spansUnmapped) prov.warnings.push(rec.spansUnmapped + ' recorded blanking run(s) could not be placed in time');
       var spanS = (rec.rows[rec.rows.length - 1].tMs - rec.rows[0].tMs) / 1000;
       /* WHAT WAS READ travels ON THE REASON, even on a refusal. "the waveform was read and cannot be
          calibrated" and "nothing was read" are different states, and a refusal carrying neither count
@@ -145,21 +152,17 @@
         (rec.blankSpans.length ? ', ' + rec.blankSpans.length + ' recorded blanking run(s)' : '') +
         (rec.spansUnmapped ? ', ' + rec.spansUnmapped + ' unmapped span(s)' : '');
       if (!res.usable) return root.SignalFrame.toSignalFrame('spo2', { usable: false, reason: 'o2ring-ppg2w: ' + (res.reason || 'the waveform trend is not usable') + ' [read ' + read + ']' }, prov);
-      var samples = res.trend.map(function (t) {
-        return { tMs: t.tMs, spo2: t.spo2w };
-      });
+      /* 🔴 A GOOD TREND IS STILL NOT AN OXIMETRY SERIES (Tern #26958). The host runs the OxyDex event
+         analysis on a usable `spo2` frame. That analysis counts seconds and falls, and this trend has
+         one value each 60 s, so a night would get event counts that no sample supports. The trend stays
+         where it is right: OxyDex's own drop handler draws it beside the device series. */
       return root.SignalFrame.toSignalFrame(
         'spo2',
         {
-          samples: samples,
-          t0Ms: samples.length ? samples[0].tMs : null,
-          tsMs: samples.map(function (s) {
-            return s.tMs;
-          }),
-          usable: samples.length >= 10,
-          reason: samples.length >= 10 ? null : 'only ' + samples.length + ' calibrated bin' + (samples.length === 1 ? '' : 's') + ' (need ≥10) [read ' + read + ']'
+          usable: false,
+          reason: 'o2ring-ppg2w: the waveform trend has one value each 60 s, and the event analysis needs a finer record (drop the files into OxyDex to see the trend) [read ' + read + ']'
         },
-        { adapter: 'o2ring-ppg2w', vendor: VENDOR, device: DEVICE, files: ctx.files || null, warnings: [] }
+        prov
       );
     }
   });

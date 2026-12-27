@@ -821,8 +821,26 @@ window.evBadge = evBadge;
   var sqTable = _SQ_UI.sqTable,
     sqDriftPanels = _SQ_UI.sqDriftPanels;
 
+  /* ∅ THE SHARES OF THE LIMB POSITION ADD UP TO THE WHOLE NIGHT. Each share divides by all epochs, so
+     the epochs with no position (`unknown`, or no value) need a share with a name: "not determined".
+     It is last, and it is not a position. */
+  function limbShares(epochs) {
+    const list = epochs || [];
+    const count = new Map();
+    let none = 0;
+    for (const e of list) {
+      if (!e.position || e.position === 'unknown') none++;
+      else count.set(e.position, count.has(e.position) ? count.get(e.position) + 1 : 1);
+    }
+    const share = (n) => Math.round((n / list.length) * 100);
+    const out = [...count].sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, pct: share(n), determined: true }));
+    if (none) out.push({ label: 'not determined', pct: share(none), determined: false });
+    return out;
+  }
+
   global.PPGUI = {
     PPGScope,
+    limbShares,
     scopeHoles,
     lineChart,
     tachoPoints,

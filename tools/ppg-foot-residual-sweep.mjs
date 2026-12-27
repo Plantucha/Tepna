@@ -50,7 +50,7 @@ import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { dissentStampOf, dissentTallyLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampOf, dissentTallyLine } from './consensus-dissent-core.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, producedByOf, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
@@ -711,10 +711,12 @@ async function main() {
        after it the dissenter carries the majority sign and every night reads unanimous (row
        2026-11-04-pat-figures-were-published-under-the-overruled-polarity). The stamp rides the night
        row, so `--json` carries it too. */
-    const signsBefore = signsOf(per);
+    const vote = P.polarityVote(per, rec.fs);
+    const signsBefore = vote.signs;
     const pol = dissentStampOf(
       signsBefore,
-      P.applyConsensusPolarity(per, (i, sgn) => P.detectChannel(rec.ch[i], rec.fs, sgn))
+      P.applyConsensusPolarity(per, (i, sgn) => P.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs),
+      vote.maj
     );
     let unstamped = 0;
     const chans = per.map((p) => {

@@ -59,15 +59,13 @@
         const n = parseFloat(v);
         return isFinite(n) ? n : 0;
       };
-      // Detected handoff into COMPUTE (PROFILE-HANDOFF-BRIEF §1): manual override wins;
-      // else a value DETECTED from a loaded recording (cascade origin==='detected'); else
-      // 0 ⇒ node auto. Adopt ONLY origin==='detected' — never the flat pop default.
-      const detOr0 = (field) => {
-        const mv = num(man[field]);
-        if (mv > 0) return mv;
-        const r = DP().resolve(field);
-        return r.origin === 'detected' && r.v > 0 ? r.v : 0;
-      };
+      /* THE ENTRY AND THE DETECTED RATE ARE TWO FIELDS (Tern #25755 section 2, as ecgdex-profile.js).
+         One field held both, so the rate of the record before stood in for an entry. It then came
+         before the rate of the open record, and the export called it entered. `rhr` and `vo2gt` hold
+         the manual entry only. `rhrDetected` holds a rate from another record, and `personalize`
+         reads it last. Only origin 'detected' counts, so the population default never gets in. */
+      const manOr0 = (field) => (num(man[field]) > 0 ? num(man[field]) : 0);
+      const _rd = DP().resolve('hrRest');
       // DEEP-AUDIT §19 — carry the cascade ORIGIN of every field (see ecgdex-profile.js). Additive.
       const org = (f) => {
         try {
@@ -82,8 +80,9 @@
         weight: clamp(num(p.weight) || 80, 30, 250),
         height: clamp(num(p.height) || 178, 120, 230),
         hrmax: num(man.hrMax) > 0 ? num(man.hrMax) : 0,
-        rhr: detOr0('hrRest'),
-        vo2gt: detOr0('vo2'),
+        rhr: manOr0('hrRest'),
+        rhrDetected: _rd.origin === 'detected' && _rd.v > 0 ? _rd.v : 0,
+        vo2gt: manOr0('vo2'),
         elev: p.elevation != null && isFinite(num(p.elevation)) ? clamp(num(p.elevation), 0, 6000) : null, // §∅ — absent ≠ sea level
         cpap: man.cpap === 'yes' ? true : man.cpap === 'no' ? false : null,
         _origins: { age: org('age'), sex: org('sex'), weight: org('weight'), height: org('height'), elevation: org('elevation'), cpap: org('cpap') }
@@ -115,6 +114,7 @@
       height: clamp(v('ppgHeight', 178), 120, 230),
       hrmax: v('ppgHRmax', 0),
       rhr: v('ppgRHR', 0),
+      rhrDetected: 0,
       vo2gt: v('ppgVO2', 0),
       elev: elevOrNull(), // §∅ — absent ≠ sea level, the same rule the shared path above holds
       cpap: cpapVal === 'yes' ? true : cpapVal === 'no' ? false : null,
@@ -216,6 +216,15 @@
   function ageEntered(p) {
     return !!(p && p._origins && (p._origins.age === 'you' || p._origins.age === 'detected'));
   }
+  /* The covered span of the perfusion index, for the tile. The index leaves out each lost run and
+     the filter edge beside it. Where a second or more left the sums, the tile says how much of the
+     record the index read. A record with no loss gets no text. */
+  function perfCoverText(r) {
+    const c = r ? r.perfusionIndexCoveredSec : null;
+    const sp = r ? r.perfusionIndexSpanSec : null;
+    if (!Number.isFinite(c) || !Number.isFinite(sp) || sp - c < 1) return '';
+    return ' · ' + Math.round(c) + ' of ' + Math.round(sp) + ' s';
+  }
   /* ONE band table for the hero chip, the KPI tile and the morphology row: the one that
      `PpgDex Reference.html` publishes for this metric (2 strong, 0.5-2 weak, under 0.5 very weak).
      The chip read 4 / 1 / 0.4 here, which no source gives, so one index graded two ways on one page.
@@ -247,8 +256,10 @@
      record at 180 bpm, a record with the low-confidence flag. The other apps then read it as the
      resting rate. A record may stand in for a resting rate only when it has 5 minutes or more, no
      low-confidence flag, and a rate that `rateBad` does not refuse. In each other case this answers
-     the reason, the record publishes nothing, and the surfaces say "session mean". */
+     the reason, the record publishes nothing, and the surfaces say "session mean".
+     A record with no pulse rate also names its reason (Tern #26005): it gave no rate at all. */
   function restingHold(r) {
+    if (!Number.isFinite(r.dispHr)) return 'no pulse rate';
     if (!(r.durSec >= 300)) return 'record under 5 min';
     if (r.hrvLowConfidence) return 'low-confidence record';
     if (rateBad(r.dispHr)) return 'rate outside 40 to 100 bpm';
@@ -262,6 +273,38 @@
      its own rule for the rate as a resting rate. */
   function gradeHold(r) {
     return r && r.tier === 'ultra-short' ? 'needs ≥5 min' : null;
+  }
+  /* THE LABEL OF THE RATE NAMES ITS SOURCE (Tern #26204 P1). `rhrEff` is the entry of the user when
+     one exists, and the hero printed that entry as "Pulse HR", also on a record with no pulse
+     contact. A rate that this record gave keeps "Pulse HR". */
+  function rateLabel(r) {
+    return r.rhrBasis === 'profile' ? 'Rest HR · your entry' : r.rhrBasis === 'detected' ? 'Rest HR · earlier recording' : 'Pulse HR';
+  }
+  /* ∅ pNN50 TAKES NO GRADE WITH NO VALUE (Tern #26204 P2). `null >= 3` is false, so an absent value
+     read `bad` in red beside its own dash. A refused record, a short record and a low-confidence
+     record keep the value and take no grade, as each other cell of the bench card does. */
+  function pnn50Sev(r) {
+    const pn = r.dispPn;
+    if (!Number.isFinite(pn) || r.hrvRefusal || r.hrvLowConfidence || gradeHold(r)) return 'neutral';
+    return pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
+  }
+  /* THE SUB-LINE OF THE PULSE-RATE TILE (Tern #26204 A1). A record with no rate printed a dash above
+     "mean". The line now names the cause: the one the DSP gives, then the refusal, then the bare
+     fact. A record WITH a rate keeps its line, also under low confidence: its rate keeps its grade. */
+  function rateSub(r) {
+    if (!Number.isFinite(r.dispHr)) return r.nBeatsReason || (r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : 'no pulse rate');
+    return r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'mean';
+  }
+  /* THE SUB-LINE OF THE VO₂max TILE (Tern #26204 A2). With no estimate the line names the input
+     that is absent. "Enter your age or HRmax" stays only where that entry gives an estimate: a
+     record with no rate, or with no rMSSD, gets none from it. */
+  function vo2Sub(r) {
+    if (!(r.rhrEff > 0)) return 'no pulse rate in this record';
+    if (r.vo2adj == null) return 'no rMSSD in this record';
+    if (!r.vo2Personal) return 'enter your age or HRmax';
+    if (r.rhrBasis === 'session-mean') return 'from the session mean · ' + r.rhrHoldReason;
+    if (r.rhrBasis === 'detected') return 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason;
+    return 'ml/kg/min · HR-ratio';
   }
   /* ONE LIMIT PAIR FOR SDNN, from the band table of the registry. The hero, the bench card, the KPI
      tile and the table row call this. An absent value or an absent table gives 'neutral': no grade
@@ -358,8 +401,11 @@
     const hrOk = Number.isFinite(r.dispHr),
       rmOk = Number.isFinite(r.dispRm);
     let autoRHR = hrOk ? Math.round(r.dispHr) : null;
-    const rhrHold = autoRHR == null ? null : restingHold(r);
-    const rhrEff = p.rhr > 0 ? p.rhr : autoRHR;
+    const rhrHold = restingHold(r);
+    /* THE ORDER OF THE RATE: the entry, then this record, then a detected rate, then the mean of this
+       record. The last one is a session mean, and `rhrBasis` says so to each surface. */
+    const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : autoRHR != null ? 'session-mean' : null;
+    const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
     const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && p.hrmax > rhrEff + 45;
     const hrmaxEff = hrmaxValid ? Math.round(p.hrmax) : tanaka;
     const altF = altVO2Factor(p.elev);
@@ -370,10 +416,11 @@
       profile: p,
       tanaka,
       autoRHR,
-      // 'profile' = the user's entry; 'record' = this record stands in for a resting rate; 'session-mean'
-      // = it may not (`rhrHoldReason` says why), so no surface calls the number a resting rate.
-      rhrBasis: p.rhr > 0 ? 'profile' : autoRHR == null ? null : rhrHold ? 'session-mean' : 'record',
-      rhrHoldReason: p.rhr > 0 ? null : rhrHold,
+      // 'profile' = the user's entry; 'record' = this record stands in for a resting rate; 'detected' =
+      // the rate of an earlier record, because this one gave none; 'session-mean' = this record may not
+      // stand in (`rhrHoldReason` says why), so no surface calls the number a resting rate.
+      rhrBasis,
+      rhrHoldReason: rhrBasis === 'profile' ? null : rhrHold,
       rhrEff,
       hrmaxEff,
       hrmaxRejected: p.hrmax > 0 && !hrmaxValid,
@@ -458,7 +505,9 @@
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
-        label: 'Pulse HR',
+        badge: 'Pulse HR',
+        // A rate that this record did not give names its source (Tern #25755 section 2, #26204 P1).
+        label: rateLabel(r),
         /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app
            with no source, so it grades nothing. The value stays on the result as `expRHR`. The node export has no field for it. */
         cls: () => 'neutral'
@@ -468,7 +517,7 @@
     let subsHtml = '';
     subs.forEach((s) => {
       if (s.v == null || (typeof s.v === 'number' && isNaN(s.v))) return;
-      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
+      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.badge || s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
     });
     let chips = '';
     if (r.epochs && r.epochs.length >= 4) {
@@ -483,7 +532,7 @@
         chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'}</div>`;
       }
     }
-    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' && !pb.why ? 'warn' : pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
+    chips += `<div class="readiness-zone-chip ${pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
     chips += r.hrvRefusal
       ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
@@ -560,7 +609,8 @@
     const st = (lbl, val, unit, cls, note) =>
       `<div class="proj-stat ps-${cls}"><span class="ps-label">${lbl}${eb(lbl)}${note ? ` <span style="opacity:.55">${note}</span>` : ''}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
     const piBand = perfusionBand(pi, r.site);
-    const piSev = piBand.why ? 'neutral' : piBand.sev === 'ok' ? 'good' : piBand.sev === 'neutral' ? 'warn' : piBand.sev;
+    /* ∅ AN ABSENT INDEX TAKES NO COLOUR (Tern #26204 P3). It read amber here and on the hero chip. */
+    const piSev = piBand.sev === 'ok' ? 'good' : piBand.sev;
     host.innerHTML =
       `<div class="proj-card ${sevShown}">` +
       `<div class="proj-header"><span class="proj-icon">🩸</span><span class="proj-title">HRV Bench · PPI Time-Domain</span>` +
@@ -579,7 +629,7 @@
       f('SD2', 'Poincaré long-axis' + (sdG.basis ? ' · whole record' : ''), sd2 != null ? sd2.toFixed(1) : null, 'ms', 'neutral') +
       `</div>` +
       `<div class="proj-extra">` +
-      st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
+      st('pNN50', pn, '%', pnn50Sev(r)) +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). The reference-grade autonomic summary.</div>` +
@@ -728,6 +778,11 @@
     renderHero,
     renderHrvBench,
     perfusionBand,
+    perfCoverText,
+    rateLabel,
+    pnn50Sev,
+    rateSub,
+    vo2Sub,
     rateBad,
     restingHold,
     gradeHold,
