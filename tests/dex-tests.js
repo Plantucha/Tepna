@@ -127933,7 +127933,11 @@
         }),
         dh.slice(0, 0)
       );
-      T.eq('each of the three series carries its own disc', (dh.match(/class="ev ev-measured/g) || []).length, 3);
+      /* The figure tiles above the charts carry discs of their own where the registry is loaded, which is
+         the browser lane only. The leg counts the discs of the three chart panels, so both lanes agree. */
+      var tilesH = typeof UI.clockTiles === 'function' ? UI.clockTiles(dp, ax) : '';
+      T.ok('ANTI-VACUITY · the card starts with its figure tiles', tilesH.length > 0 && dh.indexOf(tilesH) === 0);
+      T.eq('each of the three series carries its own disc', (dh.slice(tilesH.length).match(/class="ev ev-measured/g) || []).length, 3);
       T.eq('…and three charts are drawn, one per series', (dh.match(/<svg/g) || []).length, 3);
 
       // 4b · THE REFUSALS. Each one prints the axis's OWN reason, never a borrowed one (§∅).

@@ -452,7 +452,9 @@ svg [fill="#6F8096"] { fill: var(--dim); }
    block, which loads after this file. Only `!important` reaches those. */
 #dexProfilePanel :is(.dxp-grp, .ut, .org, .src, .pd-group-label, .pd-group-note, .pdi-formula, .lg-t, .lg-n, .n, .h4n, th, .s, b, span),
 #kpiQuality span[style*="9.5px"], #qualitySection span[style*="9.5px"], #profileSaveNote, .side-foot .privacy-card, .side-foot .privacy-card *, .proj-badge, .ps-label, .sq-ba-k, .sq-ba-r, table td,
-.dxl .dxl-colophon, .dxl .dxl-disclaimer, .mobile-nav-item { font-size: 11px !important; }
+.dxl .dxl-colophon, .dxl .dxl-disclaimer, .mobile-nav-item { font-size: var(--ws-small, 11px) !important; }
+/* A touch screen takes the text floor of ans-design.css §31, which this rule would beat. */
+@media (pointer: coarse) { :root { --ws-small: var(--dex-text-floor, 12px); } }
 
 #dexProfilePanel .org-pop, #dexProfilePanel .n1 { color: var(--text2) !important; }
 
