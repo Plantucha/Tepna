@@ -3,7 +3,7 @@
 
 **Status:** REFERENCE (a dated census, not a living page) — last-verified 2026-12-27
 
-This page compares each tool in `tools/` and `capture-host/tools/` with three of the eight tool requirements. It repairs nothing. The tree is `origin/main` at `ed9d0f8d1b`.
+This page compares each tool in `tools/` and `capture-host/tools/` with three of the eight tool requirements. The tree is `origin/main` at `ed9d0f8d1b`.
 
 ## The eight requirements
 
@@ -32,8 +32,8 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 
 | point | result | tools |
 |---|---|---|
-| 1 | refuses the unknown flag | 201 |
-| 1 | does not refuse it | 187 |
+| 1 | refuses the unknown flag | 204 |
+| 1 | does not refuse it | 184 |
 | 1 | open | 45 |
 | 2 | self-test is green and prints a count | 294 |
 | 2 | self-test is green, but no count was read | 51 |
@@ -41,13 +41,14 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | 2 | other (test file beside it, red, or open) | 5 |
 | 4 | stops with exit 2 on a run with no argument | 246 |
 | 4 | exits 1 where it could not look | 20 |
-| 4 | exits 0 with nothing examined, or with a printed FAIL | 36 |
+| 4 | exits 0 with nothing examined: a fault | 14 |
+| 4 | exits 0 with nothing examined, or with a printed FAIL: on purpose | 22 |
 | 4 | exits 0 on its default input | 81 |
 | 4 | exits 1 with a finding of its own | 5 |
 | 4 | a different exit code | 3 |
 | 4 | open | 42 |
 
-86 tools have the good result in all three columns: `yes`, a count, and `2`.
+89 tools have the good result in all three columns: `yes`, a count, and `2`.
 
 ## How to read a cell
 
@@ -68,13 +69,58 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 
 - `2`: the tool stopped and said that it could not look.
 - `1, FAULT`: the tool could not look, but its exit code says that it found a failure.
-- `0, CHECK`: the tool examined nothing, or printed a FAIL, and exited 0. For some tools this is on purpose, for example a skip in CI. The owner of the tool decides that.
+- `0, FAULT` and `0, on purpose`: the tool examined nothing, or printed a FAIL, and exited 0. The next section gives the reason for each.
 - `0 (has a default input)`: the tool has a subject without an argument. This cell is not a fault.
 - `open (sandbox)`: the read-only tree, the absent browser or an absent package stopped the tool. This cell is not a fault.
 
-## Three guards that never refuse
+## The tools that exit 0 with nothing examined
 
-`tools/seam-sidecar-yield.mjs`, `tools/tch-four-corner-census.mjs` and `tools/wild-anchor-census.mjs` import the guard and call it. But each call gives the list of flags as the first argument and leaves out `argv`. So the guard accepts each command line. With an empty input folder and the unknown flag, each of the three ran on. A text search for the guard counts these three as good.
+The reading comes from the source of each tool. On purpose means that the header, a comment, a leg or a stricter flag of the tool states the exit code. Such a tool runs in a gate or a timer, or gives a report. Each other tool is a fault.
+
+| tool | reading | reason |
+|---|---|---|
+| `tools/af-screen-rhythm-study.mjs` | fault | A study tool with no input prints `NOT RUN` and exits 0. A chain reads that as a pass. |
+| `tools/ble-jitter-probe.py` | fault | It reads an empty input and exits 0. |
+| `tools/breathing-rate-round2.mjs` | fault | A study tool with no input prints `NOT RUN` and exits 0. A chain reads that as a pass. |
+| `tools/breathing-rate-study.mjs` | fault | A study tool with no input prints `NOT RUN` and exits 0. A chain reads that as a pass. |
+| `tools/breathing-source-score.mjs` | fault | A study tool with no input prints `NOT RUN` and exits 0. A chain reads that as a pass. |
+| `tools/combinator.mjs` | fault | A study tool with no input prints `NOT RUN` and exits 0. A chain reads that as a pass. |
+| `tools/ecg-physionet-differential.mjs` | fault | It finds no record, prints `SKIP` and exits 0. |
+| `tools/eeg-night-summary-study.mjs` | fault | A study tool with no input prints `NOT RUN` and exits 0. A chain reads that as a pass. |
+| `tools/mask-foot-paired-bar.mjs` | fault | It walks zero paired nights, prints `NOT_RUN` and exits 0. |
+| `tools/mask-h10-offset-bar.mjs` | fault | It walks zero paired nights, prints `NOT_RUN` and exits 0. |
+| `tools/oxydex-event-study.mjs` | fault | A study tool with no input prints `NOT RUN` and exits 0. A chain reads that as a pass. |
+| `tools/survivor-witness.mjs` | fault | The model call failed, no probe ran, and the exit code is 0. |
+| `tools/trio-cache-audit.mjs` | fault | It finds no stamped night, prints `NOT_RUN` and exits 0. `npm run verify:trio-cache` calls it, and the source gives no reason for the 0. |
+| `tools/usage-guard.mjs` | fault | It finds no session, prints `NOT_RUN` and exits 0. The source gives no reason for the 0. |
+| `capture-host/tools/covscope.py` | on purpose | A report. With `--check` the same state exits 2. |
+| `capture-host/tools/mutate_diff.py` | on purpose | No Python file changed, so the gate has no subject. The header says so. |
+| `capture-host/tools/mutate_lines.py` | on purpose | No line changed. The tool is advisory, and it exits 2 when it could not look. |
+| `tools/absence-regression.mjs` | on purpose | The commit range is empty. A range that git refused exits 2. Two legs hold this. |
+| `tools/assertion-strength.mjs` | on purpose | It lists candidates, and the model step is off by default. A model call that failed exits 2. |
+| `tools/board-corpus.mjs` | on purpose | For the primary machine only. The header gives exit 0 for a machine with no board. |
+| `tools/board-nudge.sh` | on purpose | A timer script. A machine with no board has nothing to do. |
+| `tools/ci-tree-reuse.mjs` | on purpose | When it cannot decide, the full workflow runs. The header says so. |
+| `tools/live-surface-audit.mjs` | on purpose | It reads the live host only with `--fetch`. With that flag `NOT_RUN` exits 2. Two legs hold this. |
+| `tools/mutation-equiv-source.mjs` | on purpose | The ledger has no open entry in scope. A reader that could not look exits 2. |
+| `tools/mutation-excused-rate.mjs` | on purpose | A report. With `--strict` each result that is no pass exits 1. The header says so. |
+| `tools/pr-compliance.mjs` | on purpose | The local form judges one check of ten and prints `UNDERPOWERED`. The header gives exit 0 for a run with no PR. |
+| `tools/regen-eegdex-goldens.mjs` | on purpose | A regenerator in write mode. The source says that a worktree holds no corpus, and the summary names each absent input. |
+| `tools/regen-glucodex-goldens.mjs` | on purpose | A regenerator in write mode. The source says that a worktree holds no corpus, and the summary names each absent input. |
+| `tools/regen-hrvdex-goldens.mjs` | on purpose | A regenerator in write mode. The source says that a worktree holds no corpus, and the summary names each absent input. |
+| `tools/regen-integrator-goldens.mjs` | on purpose | A regenerator in write mode. The source says that a worktree holds no corpus, and the summary names each absent input. |
+| `tools/regen-motiondex-goldens.mjs` | on purpose | A regenerator in write mode. The source says that a worktree holds no corpus, and the summary names each absent input. |
+| `tools/regen-oxydex-goldens.mjs` | on purpose | A regenerator in write mode. The source says that a worktree holds no corpus, and the summary names each absent input. |
+| `tools/regen-ppgdex-goldens.mjs` | on purpose | A regenerator in write mode. The source says that a worktree holds no corpus, and the summary names each absent input. |
+| `tools/regen-pulsedex-goldens.mjs` | on purpose | A regenerator in write mode. The source says that a worktree holds no corpus, and the summary names each absent input. |
+| `tools/verify-draft-kills.mjs` | on purpose | A report. With `--strict` a run that decided nothing exits 2. |
+| `tools/xss-sink-gate.mjs` | on purpose | The change adds no sink. A comment gives the reason. |
+
+## Three guards that never refused
+
+At `ed9d0f8d1b`, `tools/seam-sidecar-yield.mjs`, `tools/tch-four-corner-census.mjs` and `tools/wild-anchor-census.mjs` called the guard, but left out `argv`. So the guard accepted each command line. A text search for the guard counted these three as good.
+
+The change that adds this page repairs the three calls. Each of the three has a new leg that starts the tool with an unknown flag. The guard now also refuses a call that gives no list of arguments. The table shows these three after the repair, and each other tool at `ed9d0f8d1b`.
 
 ## Limits
 
@@ -89,13 +135,13 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | tool | 1: refuses an unknown flag | 2: self-test | 4: exit code with no argument |
 |---|---|---|---|
 | `capture-host/tools/backfill_arrival.py` | open | none | 2 |
-| `capture-host/tools/covscope.py` | yes | none | 0, CHECK (nothing examined) |
+| `capture-host/tools/covscope.py` | yes | none | 0, on purpose |
 | `capture-host/tools/derive_edf_dict.py` | open | none | 2 |
 | `capture-host/tools/find_blindspots.py` | yes | none | 0 (has a default input) |
 | `capture-host/tools/find_unwired.py` | NO | none | 0 (has a default input) |
 | `capture-host/tools/mutate.py` | yes | none | 1, FAULT (could not look) |
-| `capture-host/tools/mutate_diff.py` | yes | green, no count | 0, CHECK (nothing examined) |
-| `capture-host/tools/mutate_lines.py` | yes | none | 0, CHECK (nothing examined) |
+| `capture-host/tools/mutate_diff.py` | yes | green, no count | 0, on purpose |
+| `capture-host/tools/mutate_lines.py` | yes | none | 0, on purpose |
 | `capture-host/tools/mutate_pure.py` | open | none | 2 |
 | `capture-host/tools/mutate_set.py` | yes | 9 | 2 |
 | `capture-host/tools/mutate_swallow.py` | yes | 22 | 2 |
@@ -113,12 +159,12 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `capture-host/tools/seq_suite.py` | yes | none | open (no end in 25 s) |
 | `capture-host/tools/verity_sdk_trial.py` | yes | none | 1, FAULT (could not look) |
 | `tools/absence-ledger.mjs` | yes | 71 | 0 (has a default input) |
-| `tools/absence-regression.mjs` | NO | 106 | 0, CHECK (nothing examined) |
+| `tools/absence-regression.mjs` | NO | 106 | 0, on purpose |
 | `tools/acc-acc-control.mjs` | yes | 22 | 2 |
 | `tools/acc-select-compare.mjs` | NO | green, no count | 2 |
 | `tools/acc-shared-movement.mjs` | yes | green, no count | 2 |
 | `tools/adev-curve.mjs` | yes | 29 | 2 |
-| `tools/af-screen-rhythm-study.mjs` | yes | 49 | 0, CHECK (nothing examined) |
+| `tools/af-screen-rhythm-study.mjs` | yes | 49 | 0, FAULT |
 | `tools/ai-probe-overnight.sh` | open | none | 2 |
 | `tools/analysis-rerun.mjs` | yes | 100 | open (sandbox) |
 | `tools/aperiodic-method-compare.mjs` | NO | green, no count | 2 |
@@ -127,7 +173,7 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/argv-probe-reach.mjs` | yes | 19 | 0 (has a default input) |
 | `tools/argv-reads.mjs` | yes | 81 | 0 (has a default input) |
 | `tools/argv-survey.mjs` | yes | 23 | 0 (has a default input) |
-| `tools/assertion-strength.mjs` | NO | 29 | 0, CHECK (nothing examined) |
+| `tools/assertion-strength.mjs` | NO | 29 | 0, on purpose |
 | `tools/astgrep-gate.mjs` | NO | 13 | 0 (has a default input) |
 | `tools/auto-rescue.sh` | NO (data) | test file beside it | 2 |
 | `tools/battery-quality-study.mjs` | yes | 43 | 2 |
@@ -137,16 +183,16 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/beat-error-recovery.mjs` | NO | green, no count | 2 |
 | `tools/beat-injection-recovery.mjs` | NO | green, no count | 2 |
 | `tools/beat-leg-closure.mjs` | NO | 39 | 2 |
-| `tools/ble-jitter-probe.py` | NO | green, no count | 0, CHECK (nothing examined) |
-| `tools/board-corpus.mjs` | NO | 27 | 0, CHECK (nothing examined) |
+| `tools/ble-jitter-probe.py` | NO | green, no count | 0, FAULT |
+| `tools/board-corpus.mjs` | NO | 27 | 0, on purpose |
 | `tools/board-note.mjs` | yes | 14 | 2 |
-| `tools/board-nudge.sh` | NO | none | 0, CHECK (nothing examined) |
+| `tools/board-nudge.sh` | NO | none | 0, on purpose |
 | `tools/board-share.mjs` | yes | 51 | 0 (has a default input) |
 | `tools/board.mjs` | NO | 169 | 0 (has a default input) |
 | `tools/box-sample.mjs` | NO | 62 | open (sandbox) |
-| `tools/breathing-rate-round2.mjs` | yes | 45 | 0, CHECK (nothing examined) |
-| `tools/breathing-rate-study.mjs` | yes | 47 | 0, CHECK (nothing examined) |
-| `tools/breathing-source-score.mjs` | yes | 51 | 0, CHECK (nothing examined) |
+| `tools/breathing-rate-round2.mjs` | yes | 45 | 0, FAULT |
+| `tools/breathing-rate-study.mjs` | yes | 47 | 0, FAULT |
+| `tools/breathing-source-score.mjs` | yes | 51 | 0, FAULT |
 | `tools/brief-gaps.mjs` | NO | 30 | open (no end in 25 s) |
 | `tools/brief-header-claims.mjs` | NO | 46 | 0 (has a default input) |
 | `tools/brief-verified-by.mjs` | NO | 18 | 0 (has a default input) |
@@ -164,12 +210,12 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/ci-flake-census.mjs` | yes | 38 | 2 |
 | `tools/ci-step-parity.mjs` | NO | 46 | 0 (has a default input) |
 | `tools/ci-timing.mjs` | NO | 54 | 2 |
-| `tools/ci-tree-reuse.mjs` | NO | 45 | 0, CHECK (nothing examined) |
+| `tools/ci-tree-reuse.mjs` | NO | 45 | 0, on purpose |
 | `tools/closure-tol-hac.mjs` | NO | none | 2 |
 | `tools/codex-export.mjs` | yes | 22 | 0 (has a default input) |
 | `tools/cohort-fit.mjs` | NO | 50 | 2 |
 | `tools/cohort-runner-headless.mjs` | NO | none | 2 |
-| `tools/combinator.mjs` | yes | 82 | 0, CHECK (nothing examined) |
+| `tools/combinator.mjs` | yes | 82 | 0, FAULT |
 | `tools/commit-shape.mjs` | NO | 39 | open (no end in 25 s) |
 | `tools/common-mode-blind-trial.mjs` | NO | 39 | 2 |
 | `tools/compute-feeder.mjs` | yes | 33 | 2 |
@@ -205,11 +251,11 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/dsp-review-qwen.mjs` | open | 42 | open (sandbox) |
 | `tools/dual-clock-rate.mjs` | yes | none | 2 |
 | `tools/ecg-apnea-correlate.mjs` | NO | 38 | 2 |
-| `tools/ecg-physionet-differential.mjs` | NO | 43 | 0, CHECK (nothing examined) |
+| `tools/ecg-physionet-differential.mjs` | NO | 43 | 0, FAULT |
 | `tools/ecg-rate-transfer.mjs` | NO | 24 | 2 |
 | `tools/ecg-template-xcorr-residual.mjs` | NO | 70 | 2 |
 | `tools/edge-settle.mjs` | NO | 37 | 2 |
-| `tools/eeg-night-summary-study.mjs` | yes | 43 | 0, CHECK (nothing examined) |
+| `tools/eeg-night-summary-study.mjs` | yes | 43 | 0, FAULT |
 | `tools/eegdex-selftest.mjs` | open | none | open (no end in 25 s) |
 | `tools/effort-event-window.mjs` | yes | 64 | 2 |
 | `tools/effort-typing-census.mjs` | yes | 36 | 2 |
@@ -260,15 +306,15 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/known-clock-recovery.mjs` | yes | green, no count | 2 |
 | `tools/known-clock-substrate.mjs` | yes | 9 | 2 |
 | `tools/land-pr.mjs` | yes | 44 | 2 |
-| `tools/live-surface-audit.mjs` | yes | 30 | 0, CHECK (nothing examined) |
+| `tools/live-surface-audit.mjs` | yes | 30 | 0, on purpose |
 | `tools/lomb-share-profile.mjs` | yes | 60 | 1, FAULT (could not look) |
 | `tools/make-eeg-stage-net.mjs` | yes | none | 2 |
 | `tools/make-synthetic-edf.mjs` | yes | none | 0 (has a default input) |
 | `tools/make-synthetic-eeg-edf.mjs` | yes | none | 0 (has a default input) |
 | `tools/make-synthetic-inputs.mjs` | yes | none | 0 (has a default input) |
 | `tools/make-synthetic-raw-frames.mjs` | yes | none | 0 (has a default input) |
-| `tools/mask-foot-paired-bar.mjs` | yes | 39 | 0, CHECK (nothing examined) |
-| `tools/mask-h10-offset-bar.mjs` | NO | 99 | 0, CHECK (nothing examined) |
+| `tools/mask-foot-paired-bar.mjs` | yes | 39 | 0, FAULT |
+| `tools/mask-h10-offset-bar.mjs` | NO | 99 | 0, FAULT |
 | `tools/measurement-emitter-perf-oxydex.mjs` | NO | 29 | 2 |
 | `tools/measurement-walk.mjs` | open | 58 | 2 |
 | `tools/memory-program.mjs` | yes | none | 2 |
@@ -282,8 +328,8 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/mutation-ai-probe.mjs` | NO | 170 | 64, CHECK |
 | `tools/mutation-crawl.mjs` | open | green, no count | open (sandbox) |
 | `tools/mutation-draft-py.mjs` | yes | 115 | 2 |
-| `tools/mutation-equiv-source.mjs` | yes | 128 | 0, CHECK (nothing examined) |
-| `tools/mutation-excused-rate.mjs` | yes | 40 | 0, CHECK (prints FAIL) |
+| `tools/mutation-equiv-source.mjs` | yes | 128 | 0, on purpose |
+| `tools/mutation-excused-rate.mjs` | yes | 40 | 0, on purpose |
 | `tools/mutation-reach.mjs` | yes | 19 | 2 |
 | `tools/mutation-suite.mjs` | yes | 219 | 1 (its own finding) |
 | `tools/mutation-summary.mjs` | yes | 30 | 2 |
@@ -323,7 +369,7 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/oracle-ecg-model.mjs` | yes | 32 | open (no end in 25 s) |
 | `tools/oracle-ppg-device-beats.mjs` | NO | 57 | 2 |
 | `tools/oxy-hr-bias.mjs` | NO | 31 | 2 |
-| `tools/oxydex-event-study.mjs` | yes | 139 | 0, CHECK (nothing examined) |
+| `tools/oxydex-event-study.mjs` | yes | 139 | 0, FAULT |
 | `tools/oxydex-export-staleness.mjs` | yes | green, no count | 2 |
 | `tools/paper-claim-markers.mjs` | NO | 120 | 0 (has a default input) |
 | `tools/paper-reference-use.mjs` | NO | 34 | 0 (has a default input) |
@@ -377,7 +423,7 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/ppgv-checks.mjs` | yes | 21 | 2 |
 | `tools/ppi-jitter-vs-ecg.mjs` | NO | 203 | 2 |
 | `tools/pr-caps.mjs` | NO | 10 | 0 (has a default input) |
-| `tools/pr-compliance.mjs` | NO | 183 | 0, CHECK (nothing examined) |
+| `tools/pr-compliance.mjs` | NO | 183 | 0, on purpose |
 | `tools/pr-open.mjs` | yes | 59 | 2 |
 | `tools/pr-preflight.mjs` | yes | 36 | 2 |
 | `tools/pr-walker.mjs` | yes | 451 | open (sandbox) |
@@ -406,15 +452,15 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/refpick-figure-census.mjs` | yes | 23 | 0 (has a default input) |
 | `tools/regen-cpap-goldens.mjs` | NO | none | open (sandbox) |
 | `tools/regen-ecgdex-goldens.mjs` | NO | none | 0 (has a default input) |
-| `tools/regen-eegdex-goldens.mjs` | NO | none | 0, CHECK (nothing examined) |
-| `tools/regen-glucodex-goldens.mjs` | NO | none | 0, CHECK (nothing examined) |
+| `tools/regen-eegdex-goldens.mjs` | NO | none | 0, on purpose |
+| `tools/regen-glucodex-goldens.mjs` | NO | none | 0, on purpose |
 | `tools/regen-goldens.mjs` | open | 66 | 2 |
-| `tools/regen-hrvdex-goldens.mjs` | NO | none | 0, CHECK (nothing examined) |
-| `tools/regen-integrator-goldens.mjs` | NO | none | 0, CHECK (nothing examined) |
-| `tools/regen-motiondex-goldens.mjs` | NO | none | 0, CHECK (nothing examined) |
-| `tools/regen-oxydex-goldens.mjs` | NO | none | 0, CHECK (nothing examined) |
-| `tools/regen-ppgdex-goldens.mjs` | NO | none | 0, CHECK (nothing examined) |
-| `tools/regen-pulsedex-goldens.mjs` | NO | none | 0, CHECK (nothing examined) |
+| `tools/regen-hrvdex-goldens.mjs` | NO | none | 0, on purpose |
+| `tools/regen-integrator-goldens.mjs` | NO | none | 0, on purpose |
+| `tools/regen-motiondex-goldens.mjs` | NO | none | 0, on purpose |
+| `tools/regen-oxydex-goldens.mjs` | NO | none | 0, on purpose |
+| `tools/regen-ppgdex-goldens.mjs` | NO | none | 0, on purpose |
+| `tools/regen-pulsedex-goldens.mjs` | NO | none | 0, on purpose |
 | `tools/release-due.mjs` | NO | 45 | 2 |
 | `tools/release-land.mjs` | yes | green, no count | open (sandbox) |
 | `tools/release.mjs` | yes | none | open (no end in 25 s) |
@@ -441,7 +487,7 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/run-step.mjs` | yes | 31 | 2 |
 | `tools/run-tests-verdict.mjs` | NO | 57 | 2 |
 | `tools/screen-draft-inputs.mjs` | yes | 19 | 2 |
-| `tools/seam-sidecar-yield.mjs` | NO | 101 | 2 |
+| `tools/seam-sidecar-yield.mjs` | yes | 102 | 2 |
 | `tools/secret-scan.mjs` | yes | 79 | 2 |
 | `tools/selftest-all.mjs` | NO | 84 | open (no end in 25 s) |
 | `tools/seqnet-eval.mjs` | open | 21 | 2 |
@@ -462,7 +508,7 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/stmt-delete.mjs` | NO | 88 | 2 |
 | `tools/stuck-run-lengths.mjs` | NO | 18 | 2 |
 | `tools/suite-determinism.mjs` | open | 70 | 2 |
-| `tools/survivor-witness.mjs` | yes | 14 | 0, CHECK (nothing examined) |
+| `tools/survivor-witness.mjs` | yes | 14 | 0, FAULT |
 | `tools/sync-docs-index.mjs` | NO | none | 0 (has a default input) |
 | `tools/sync-main.sh` | yes | test file beside it | 2 |
 | `tools/synth-desat-kinetics.mjs` | yes | green, no count | 2 |
@@ -472,7 +518,7 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/tch-degeneracy-stats.mjs` | yes | green, no count | 2 |
 | `tools/tch-estimator-bakeoff.mjs` | NO | 12 | 0 (has a default input) |
 | `tools/tch-firmware-reference.mjs` | open | 99 | 2 |
-| `tools/tch-four-corner-census.mjs` | NO | 137 | 2 |
+| `tools/tch-four-corner-census.mjs` | yes | 138 | 2 |
 | `tools/tch-fused-corpus.mjs` | NO | 5 | 2 |
 | `tools/tch-minrho-corpus.mjs` | NO | none | 2 |
 | `tools/tch-multinight.mjs` | NO | 92 | 0 (has a default input) |
@@ -488,7 +534,7 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/treatment-response-recut.mjs` | NO | 13 | 2 |
 | `tools/treatment-response-yield-pin.mjs` | NO | 108 | 2 |
 | `tools/trio-batch.mjs` | yes | green, no count | 2 |
-| `tools/trio-cache-audit.mjs` | NO | 18 | 0, CHECK (nothing examined) |
+| `tools/trio-cache-audit.mjs` | NO | 18 | 0, FAULT |
 | `tools/trio-dir.mjs` | yes | 12 | 0 (has a default input) |
 | `tools/trio-eligible-nights.mjs` | NO | 42 | open (sandbox) |
 | `tools/trio-power-headless.mjs` | yes | 22 | open (sandbox) |
@@ -497,17 +543,17 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/unit-launch.sh` | yes | none | 2 |
 | `tools/unit-start.mjs` | yes | 10 | 2 |
 | `tools/update-watch.mjs` | NO | 87 | open (no end in 25 s) |
-| `tools/usage-guard.mjs` | NO | 58 | 0, CHECK (nothing examined) |
+| `tools/usage-guard.mjs` | NO | 58 | 0, FAULT |
 | `tools/validate-exports.mjs` | NO | 15 | 2 |
 | `tools/verdict-adoption.mjs` | NO | 222 | open (no end in 25 s) |
 | `tools/verdict-undeclared.mjs` | NO | 17 | 2 |
-| `tools/verify-draft-kills.mjs` | yes | 19 | 0, CHECK (nothing examined) |
+| `tools/verify-draft-kills.mjs` | yes | 19 | 0, on purpose |
 | `tools/verify-drafts.mjs` | NO | 14 | open (sandbox) |
 | `tools/verify-fixtures.mjs` | yes | green, no count | 2 |
 | `tools/verify-seals.mjs` | yes | none | 1, FAULT (could not look) |
 | `tools/vrtet-score.mjs` | NO | 157 | 2 |
 | `tools/wearable-sync.mjs` | NO | 44 | 2 |
-| `tools/wild-anchor-census.mjs` | NO | 63 | 2 |
+| `tools/wild-anchor-census.mjs` | yes | 64 | 2 |
 | `tools/withdraw-fragment-verdict.mjs` | yes | 22 | 2 |
 | `tools/witness-baseline.mjs` | yes | 20 | open (no end in 25 s) |
 | `tools/workflow-timeout-guard.mjs` | NO | 18 | 0 (has a default input) |
@@ -519,7 +565,7 @@ The census read 496 files. 43 are silent modules, 16 are libraries and 4 are tes
 | `tools/xerj-load.mjs` | NO | 85 | 2 |
 | `tools/xerj-query.mjs` | yes | 139 | 2 |
 | `tools/xmt-ground-truth.mjs` | NO | 32 | 2 |
-| `tools/xss-sink-gate.mjs` | NO | 85 | 0, CHECK (nothing examined) |
+| `tools/xss-sink-gate.mjs` | NO | 85 | 0, on purpose |
 | `tools/zotero-fill.mjs` | NO | 11 | 2 |
 
 ## Libraries

@@ -79,6 +79,9 @@ export function nearestFlag(tok, known) {
  * caller decides the exit. `refuseUnknownArgvOrExit` is the two-line adoption for a tool's main path.
  */
 export function checkArgv(argv, { valued = [], boolean: bools = [], positional = false, stdin = false, stdinValues = [] } = {}) {
+  /* A CALL THAT LEAVES OUT `argv` puts the spec in its place. A spec has no `length`, so the loop ran
+     zero times and the guard accepted every command line. Three tools called it that way. */
+  if (!Array.isArray(argv)) return { ok: false, reason: 'the call to the guard gives no list of arguments, so no flag was checked' };
   const known = [...valued, ...bools];
   for (let i = 0; i < argv.length; i++) {
     const tok = argv[i];
