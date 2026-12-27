@@ -415,7 +415,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`trio-dir.mjs`](../tools/trio-dir.mjs) | ONE ANSWER TO "WHERE ARE THE TRIO FOLDS" (TRIO-OUT-OF-GIT §9, option C). |
 | [`trio-eligible-nights.mjs`](../tools/trio-eligible-nights.mjs) | THE TRIO-ELIGIBLE NIGHT POPULATION, PRODUCED FROM THE COMMITTED TREE. |
 | [`trio-fold-clock.mjs`](../tools/trio-fold-clock.mjs) | A FOLDED NIGHT KEEPS THE CLOCK ANNOTATIONS OF ITS FRAGMENTS `mergePpg` in `tools/trio-batch.mjs` builds a fresh record, and it carried neither `offsetSegments` nor `clockResyncs`. |
-| [`trio-fold-export.mjs`](../tools/trio-fold-export.mjs) | two things the fold states about an export before it writes the file. |
+| [`trio-fold-export.mjs`](../tools/trio-fold-export.mjs) | what the fold states about an export before it writes the file, and why a ring night has none. |
 | [`trio-fold-merge.mjs`](../tools/trio-fold-merge.mjs) | A NIGHT'S FRAGMENTS MERGE ON PARSED RECORDS, AND EVERY TOOL OWES THE SAME MERGE |
 | [`trio-fold-validity.mjs`](../tools/trio-fold-validity.mjs) | A FOLDED NIGHT KEEPS THE VALIDITY OF ITS FRAGMENTS The box writes a `…RUNS.txt` validity sidecar beside each raw stream: `_ECGRUNS.txt` beside the H10 `_ECG.txt`, `_PPGRUNS.txt` beside the… |
 | [`trio-power-headless.mjs`](../tools/trio-power-headless.mjs) | run the sensor-trio power sweep headlessly, ON THE GPU. WHY. |
