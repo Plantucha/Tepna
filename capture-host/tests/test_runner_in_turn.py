@@ -179,10 +179,9 @@ def test_a_runner_with_nothing_before_it_leaves_the_card_alone():
     asyncio.run(go())
 
 
-@pytest.mark.sets_capture_events
-@pytest.mark.parametrize("forget_first", [False, True], ids=["remember twice", "forget, then remember"])
-def test_the_daemon_never_has_two_runners_of_one_device_open(tmp_path, monkeypatch, forget_first):
-    """The same through `main()`: its Remember and Forget hand the ending runner on."""
+def _daemon(tmp_path, monkeypatch, ring, during):
+    """Run `main()` with one ring. `ring` is its runner, and `during(spawn, forget, dev)` acts on the page.
+    The stop comes when `during` returns."""
     import sys
 
     import webmon
@@ -209,18 +208,6 @@ def test_the_daemon_never_has_two_runners_of_one_device_open(tmp_path, monkeypat
         return "hci2"
 
     monkeypatch.setattr(capture.link_rssi, "resolve_hci", hci)
-    opened, most = set(), []
-
-    async def ring(_dev, _root):
-        me = object()
-        opened.add(me)
-        most.append(len(opened))
-        try:
-            await asyncio.sleep(3600)
-        finally:
-            await asyncio.sleep(0.02)
-            opened.discard(me)
-
     monkeypatch.setattr(capture, "run_oxyii", ring)
     calls = {}
 
@@ -234,10 +221,7 @@ def test_the_daemon_never_has_two_runners_of_one_device_open(tmp_path, monkeypat
 
     async def start(_app, _host, _port):
         await asyncio.sleep(0.02)
-        if forget_first:
-            calls["forget"](A)
-        calls["spawn"](dev)
-        await asyncio.sleep(0.2)
+        await during(calls["spawn"], calls["forget"], dev)
         capture._STOP.set()
         return Web()
 
@@ -246,4 +230,70 @@ def test_the_daemon_never_has_two_runners_of_one_device_open(tmp_path, monkeypat
     monkeypatch.setattr(sys, "argv", ["capture.py", "--config", str(cfgp)])
     capture._STOP.clear()
     asyncio.run(capture.main())
+
+
+@pytest.mark.sets_capture_events
+@pytest.mark.parametrize("forget_first", [False, True], ids=["remember twice", "forget, then remember"])
+def test_the_daemon_never_has_two_runners_of_one_device_open(tmp_path, monkeypatch, forget_first):
+    """The same through `main()`: its Remember and Forget hand the ending runner on."""
+    opened, most = set(), []
+
+    async def ring(_dev, _root):
+        me = object()
+        opened.add(me)
+        most.append(len(opened))
+        try:
+            await asyncio.sleep(3600)
+        finally:
+            await asyncio.sleep(0.02)
+            opened.discard(me)
+
+    async def during(spawn, forget, dev):
+        if forget_first:
+            forget(A)
+        spawn(dev)
+        await asyncio.sleep(0.2)
+
+    _daemon(tmp_path, monkeypatch, ring, during)
     assert most == [1, 1]
+
+
+@pytest.mark.sets_capture_events
+def test_a_stop_lets_a_forgotten_runner_finish_its_close(tmp_path, monkeypatch):
+    """The stop came while the runner of a forgotten device still closed. No list of the stop held that
+    runner, so the end of the loop cancelled it a second time, in the middle of its close."""
+    said = []
+
+    async def ring(_dev, _root):
+        try:
+            await asyncio.sleep(3600)
+        finally:
+            said.append("closes")
+            await asyncio.sleep(1)
+            said.append("closed")
+
+    async def during(_spawn, forget, _dev):
+        forget(A)
+
+    _daemon(tmp_path, monkeypatch, ring, during)
+    assert said == ["closes", "closed"]
+
+
+@pytest.mark.sets_capture_events
+def test_a_stop_names_a_forgotten_runner_that_never_closes(tmp_path, monkeypatch, caplog):
+    """The wait has the limit of every other task, and the journal names the runner that passed it."""
+
+    async def ring(_dev, _root):
+        try:
+            await asyncio.sleep(3600)
+        finally:
+            await asyncio.sleep(3600)
+
+    async def during(_spawn, forget, _dev):
+        forget(A)
+
+    monkeypatch.setattr(capture, "_SHUTDOWN_PHASE_S", 0.05)
+    with caplog.at_level(logging.ERROR, logger=capture.log.name):
+        _daemon(tmp_path, monkeypatch, ring, during)
+    said = [x.getMessage() for x in caplog.records if "ignored cancellation" in x.getMessage()]
+    assert len(said) == 1 and said[0].startswith("shutdown: 1 task(s)") and said[0].endswith(": Ring runner"), said

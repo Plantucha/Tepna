@@ -19498,10 +19498,13 @@ async def main():
     log.info("shutdown: stopping %d task(s)", len(tasks))
     for t in tasks:
         t.cancel()
+    # A runner that a Remember or a Forget cancelled is no longer in `tasks`. It is not cancelled again: a
+    # second cancel lands in its close, and the end of the loop would do just that.
+    closing = [t for old in runners_ending.values() for t in old if not t.done()]
     # asyncio.wait, NOT wait_for(gather): on timeout `wait` REPORTS what is still pending, where
     # wait_for CANCELS the gather — which cancels the children a second time, so by the time the handler
     # looked, the stuck tasks had finished and it named nothing. The naming is the entire point.
-    done, pending = await asyncio.wait(tasks, timeout=_SHUTDOWN_PHASE_S)
+    done, pending = await asyncio.wait([*tasks, *closing], timeout=_SHUTDOWN_PHASE_S)
     for t in done:
         with contextlib.suppress(BaseException):
             t.exception()  # retrieve it, so asyncio does not warn about it at GC
