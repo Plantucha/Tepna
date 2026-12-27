@@ -1052,7 +1052,7 @@ def sdk_mode_witnessed(night_dirs) -> set[str]:
     return {dev for dev, hz in rates.items() if min(hz) > VERITY_NORMAL_PPG_MAX_HZ}
 
 
-def rate_reality(night_dir: str, devices: list[dict], *, only: frozenset[str] | None = None) -> list[dict]:
+def rate_reality(night_dir: str, devices: list[dict]) -> list[dict]:
     """Per stream: the rate ASKED FOR against the rate the file actually carries.
 
     Exists because "ready for any Hz" is a property nothing else in this reporter checks. Coverage does
@@ -1079,14 +1079,10 @@ def rate_reality(night_dir: str, devices: list[dict], *, only: frozenset[str] | 
     unknown: an unmeasurable rate is not a pass, and a stream with no `sensor timestamp` column is not
     judged at all rather than judged wrong. A device with no configured rate is likewise unjudged,
     which is the correct answer for a sensor this suite has never seen.
-
-    `only` limits the read to those file names. `summarize` gives it for a pooled neighbour folder, whose
-    other files belong to another night. Each row names its `folder`, because two folders of one night
-    can hold two rates.
     """
     out: list = []
     try:
-        names = [n for n in sorted(os.listdir(night_dir)) if only is None or n in only]
+        names = sorted(os.listdir(night_dir))
     except OSError:
         return out
     negotiated = pmd_negotiations(night_dir)
@@ -1109,7 +1105,6 @@ def rate_reality(night_dir: str, devices: list[dict], *, only: frozenset[str] | 
                 {
                     "device": _rate_key(dev),
                     "stream": stream,
-                    "folder": os.path.basename(night_dir.rstrip("/")),
                     "requested_hz": want,
                     "measured_hz": None if got is None else round(got, 2),
                     "matches_config": ok,
@@ -2021,8 +2016,6 @@ def scan_night(night_dir: str) -> list[dict]:
         out.append(
             {
                 "file": n,
-                # The folder this file was read from. A night that pools its neighbour holds files of two.
-                "dir": night_dir,
                 "stream": tag,
                 "rows": count_rows(path),
                 "bytes": st.st_size,
@@ -2656,7 +2649,7 @@ def device_stamp_constant(stamps, min_n: int = 200):
     return all(v == first for v in xs)
 
 
-def arrival_quality(night_dir: str, *, only: frozenset[str] | None = None) -> list[dict]:
+def arrival_quality(night_dir: str) -> list[dict]:
     """Per-device floor quality from the `*_PMDARRIVAL.csv` sidecars.
 
     `min(arrival - device)` is the offset estimator only where the distribution has a genuine lower
@@ -2700,16 +2693,12 @@ def arrival_quality(night_dir: str, *, only: frozenset[str] | None = None) -> li
     ~923 ms — the per-connection inter-device offset `PAT-PACKET-ARRIVAL` §1 called unmeasurable.
 
     The ring is unaffected: its writer passes the same `_dur_ns` as both first and last.
-
-    `only` limits the read to those file names, as in `ppg2w_contact_quality`.
     """
     import csv as _csv
 
     out: list = []
     try:
-        names = [
-            n for n in sorted(os.listdir(night_dir)) if n.endswith("_PMDARRIVAL.csv") and (only is None or n in only)
-        ]
+        names = [n for n in sorted(os.listdir(night_dir)) if n.endswith("_PMDARRIVAL.csv")]
     except OSError:
         return out
     # ONE READ FOR THE WHOLE NIGHT, BEFORE THE FILES. The night can state two things, and the
@@ -4437,28 +4426,10 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
     optional_absent: list[str] = []
     not_served: list[str] = []
     _sdk_devices = sdk_mode_witnessed(searched)
-    # EVERY READER BELOW COVERS EVERY FOLDER THE JUDGED NIGHT SPANS. The streams pool the previous
-    # folder, but the rates, the arrival floors and the ring contact came from `night_dir` alone. On a
-    # night that began before midnight that is the folder with the morning's last files, or with none.
-    # This folder gives each of its files (`only=None`, as before). A pooled neighbour gives only the
-    # files that share a device and a start stamp with a judged file: its other files are another night's.
-    _judged_keys = {(writers.file_device_id(f["file"]), writers.file_stamp(f["file"])) for f in current}
-    _scopes: list[tuple[str, frozenset[str] | None]] = [(night_dir, None)]
-    for _dir in searched[1:]:
-        _names = os.listdir(_dir) if os.path.isdir(_dir) else []
-        _judged_names = (n for n in _names if (writers.file_device_id(n), writers.file_stamp(n)) in _judged_keys)
-        _scopes.append((_dir, frozenset(_judged_names)))
     # Read every stream's ACTUAL rate once, up front: the coverage loop below divides by it, and the
     # same rows are reported as `rates` so a mismatch against the config is visible on its own terms.
-    # KEYED BY FOLDER TOO. A device can agree to one rate before midnight and another after it, and one
-    # rate for the pair would divide half of the rows by a rate no sample of them was taken at.
-    _rate_rows: list[dict] = []
-    _measured_hz_of: dict[tuple[str, str, str], float] = {}
-    for _dir, _only in _scopes:
-        for _row in rate_reality(_dir, devices, only=_only):
-            _rate_rows.append(_row)
-            if _row["measured_hz"]:
-                _measured_hz_of[(_dir, _row["device"], _row["stream"])] = _row["measured_hz"]
+    _rate_rows = rate_reality(night_dir, devices)
+    _measured_hz_of = {(r["device"], r["stream"]): r["measured_hz"] for r in _rate_rows if r.get("measured_hz")}
     for d in devices:
         did = d.get("device_id")
         # Every id this device's files may carry — the current one plus any corrected-away
@@ -4604,18 +4575,10 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # §∅ requires that an unmeasured quantity not masquerade as a measured one, not that it be
             # thrown away. So the number stays and `coverage_basis` says where its rate came from.
             # `or` is still gone — it swallowed a genuine 0.0 — and `measured` wins whenever it exists.
-            # EACH FILE'S ROWS AGAINST THE RATE OF ITS OWN FOLDER, summed as seconds of signal. The basis
-            # is "measured" only when each folder that gave rows has a measured rate.
+            hz = _measured_hz_of.get((_rate_key(d), s))
             basis = "measured"
-            _signal_s: float | None = 0.0
-            for _f in (f for f in _mine if f["rows"]):
-                hz = _measured_hz_of.get((_f["dir"], _rate_key(d), s))
-                if hz is None:
-                    hz, basis = _expected_hz(d, s), "expected"
-                if hz is None:
-                    _signal_s = None
-                    break
-                _signal_s += _f["rows"] / hz
+            if hz is None:
+                hz, basis = _expected_hz(d, s), "expected"
             # 🔴 ROWS AND NO RATE IS NOT A SILENT OMISSION. `_expected_hz` answers None for a stream
             # whose device configures no rate when `_recognised_model` finds no marker, so this arm
             # covers every UNRECOGNISED model and not one device. Both writes below sat under
@@ -4630,7 +4593,7 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # The reason names BOTH halves, because either one alone sends the reader to the wrong
             # repair: a rate measured off the file settles it, and so does a reference rate for this
             # device. The arm sits AFTER `_EVENT_STREAMS`, which has its own reason and its own cause.
-            if _signal_s is None:
+            if hz is None:
                 # The DEVICE is structured beside this string in both consumers — the per-device entry
                 # carries `name` and the verdict object keys `<name>:<stream>` — so the reason names the
                 # defect alone. Interpolating the name here would also put an unnamed device's SERIAL
@@ -4641,15 +4604,15 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
                 continue
             _span, _sbasis = (dev_span, "device") if dev_span else (span, "session")
             if _span:
-                cov = round(_signal_s / _span, 2)
+                cov = round(rows / (hz * _span), 2)
                 coverage[s] = cov
                 coverage_basis[s] = basis
                 span_basis[s] = _sbasis
             # The session-span ratio is computed whenever the session span exists, INDEPENDENTLY of
             # whether the device's own span could be bounded — so the alert does not quietly depend on a
             # file carrying a device clock. `degraded` keys on this one, unchanged.
-            if span:
-                scov = round(_signal_s / span, 2)
+            if hz and span:
+                scov = round(rows / (hz * span), 2)
                 session_coverage[s] = scov
                 if scov < _DEGRADED_BELOW:
                     degraded.append(
@@ -4861,10 +4824,10 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # Reported, never folded into `ok`: a smeared floor is a defect of the OFFSET measurement, not of
             # the night's physiology, and conflating the two would make a perfectly good recording read as a
             # capture failure.
-            "arrival": [r for _dir, _only in _scopes for r in arrival_quality(_dir, only=_only)],
+            "arrival": arrival_quality(night_dir),
             # RING CONTACT from the raw 0x05 pair — the independent coupling vote (constants + validation
             # documented at ppg2w_contact). A session list, not a verdict; empty when never captured.
-            "ppg2w_contact": [r for _dir, _only in _scopes for r in ppg2w_contact_quality(_dir, only=_only)],
+            "ppg2w_contact": ppg2w_contact_quality(night_dir),
             # CLASS-B QUALITY — `clip` spans pinned at each stream's own observed rails, and a computed
             # `held` mark. Whole-night because the rail is not knowable until the night is complete.
             # Reported, never folded into `ok`: a clipped stretch is a defect of the SIGNAL, not of the

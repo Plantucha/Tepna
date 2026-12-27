@@ -4,10 +4,8 @@ type: fixed
 brief: none
 ---
 
-**capture-host: the night check reads both folders of one night, and a dead channel fails it**
+**capture-host: a dead channel fails the night check**
 
-- A night that starts before midnight has files in two folders. The rates, the arrival floors and the ring contact now come from both.
-- Coverage divides the rows of each file by the rate of its own folder. Each row of `rates` names its folder.
 - A channel with one value from end to end passed the back-check. It now has the mark `constant`, the check is FAIL, and the reason names the channel.
 - One PPG start at 55 Hz is enough to remove the device from the set that serves no PPI.
 - The radio check is UNKNOWN, with a reason, when the night has no writer offset. It read the wrong hours before.

@@ -1,9 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Michal Planicka
-"""The night that spans two folders, the channel that holds one value, and the small refusals beside them.
-
-Every file here is made up. The two-folder nights are written to disk and read through `summarize`, because
-the fault was in which folder each reader was given and not in any reader."""
+"""The channel that holds one value, and the small refusals beside it. Every file here is made up."""
 
 import calendar
 import json
@@ -23,8 +20,6 @@ SENSE = {
     "rates": {"ppg": 176},
 }
 H10 = {"name": "H10", "model": "H10", "device_id": "AABBCC02", "streams": ["ecg"]}
-RING = {"name": "Ring", "model": "O2Ring-S", "device_id": "TEST", "streams": ["ppg2w"]}
-ARRIVAL_HEAD = "Phone timestamp;device;meas;first_sensor_ns;last_sensor_ns;n_samples"
 
 
 def _at(stamp):
@@ -65,88 +60,6 @@ def two(tmp_path):
 
 def _summary(night, devices):
     return nightqc.summarize(night, devices, writer_offset=nightqc.declared_offset(0.0))
-
-
-# ── one night in two folders ──────────────────────────────────────────────────────────────────────
-def test_each_folder_of_the_night_divides_by_its_own_rate(two):
-    """The Sense agreed to 55 Hz before midnight and to 176 Hz after it. 900 s and 300 s of signal lie in an
-    extent of 1,560 s. One rate for both folders gives 0.37 or 1.52."""
-    evening, morning = two
-    _strap(evening, "20260718234000", 1190)
-    _sense(evening, "20260718234000", 55, 900)
-    _sense(evening, "20260718120500", 55, 60)  # noon of the same folder: another night's file
-    _strap(morning, "20260719000000", 400)
-    _sense(morning, "20260719000100", 176, 300)
-    s = _summary(morning, [SENSE, H10])
-    assert s["searched_dirs"] == ["2026-07-19", "2026-07-18"], "the fixture must pool, or it tests nothing"
-    sense = s["devices"][0]
-    assert sense["coverage"] == {"ppg": 0.77} and sense["coverage_basis"] == {"ppg": "measured"}
-    assert sense["streams"] == {"ppg": 900 * 55 + 300 * 176}
-    rates = {(r["device"], r["folder"]): r["measured_hz"] for r in s["rates"]}
-    assert rates[("Sense", "2026-07-18")] == 55.0 and rates[("Sense", "2026-07-19")] == 176.0
-
-
-def test_a_device_with_files_in_the_evening_folder_alone_still_has_a_measured_rate(two):
-    evening, morning = two
-    _sense(evening, "20260718234000", 55, 1500)
-    _strap(morning, "20260719000000", 400)
-    s = _summary(morning, [SENSE, H10])
-    assert s["searched_dirs"] == ["2026-07-19", "2026-07-18"]
-    assert s["devices"][0]["coverage"] == {"ppg": 1.0}, "the configured 176 Hz would give 0.31"
-    assert s["devices"][0]["coverage_basis"] == {"ppg": "measured"}
-    assert not [x for x in s["degraded"] if x.startswith("Sense")]
-
-
-def _arrival(folder, stem, stamp):
-    wobble = (0.31, -0.17, 0.23, -0.29, 0.11, -0.37, 0.19, -0.13)
-    t = _at(stamp)
-    rows = [ARRIVAL_HEAD]
-    for i in range(400):
-        ns = int(i * 0.5e9 + wobble[i % 8] * 1e6)
-        rows.append(f"{_text(t + i * 0.5 + (3, -3)[i % 2] / 1000)};{stem};ecg;{ns};{ns};73")
-    with open(os.path.join(folder, f"Polar_H10_AABBCC02_{stamp}_PMDARRIVAL.csv"), "w", encoding="utf-8") as fh:
-        fh.write("\n".join(rows) + "\n")
-
-
-def test_the_arrival_floor_and_the_ring_contact_cover_both_folders_and_no_other_night(two):
-    evening, morning = two
-    for folder, stamp in ((evening, "20260718234000"), (morning, "20260719000000")):
-        _strap(folder, stamp, 1200)
-        _arrival(folder, f"night {stamp}", stamp)
-    _strap(evening, "20260718120500", 300)
-    _arrival(evening, "noon", "20260718120500")
-    head = "Phone timestamp;sensor timestamp [ns];channel 0;channel 1;motion\n"
-    for folder, stamp in ((evening, "20260718120700"), (evening, "20260718234100"), (morning, "20260719000100")):
-        path = os.path.join(folder, f"Wellue_O2Ring-S_TEST_{stamp}_PPG2W.txt")
-        t = _at(stamp)
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(head)
-            for i in range(700 * 4):
-                c1 = 1_500_000 + (i % 7) * 100
-                fh.write(f"{_text(t + i / 4)};{int(i * 25e7)};{int(c1 * 1.1)};{c1};0\n")
-        os.utime(path, (t + 700, t + 700))
-    s = _summary(morning, [H10, RING])
-    assert s["searched_dirs"] == ["2026-07-19", "2026-07-18"]
-    assert {r["device"] for r in s["arrival"]} == {"night 20260718234000", "night 20260719000000"}
-    assert [r["file"] for r in s["ppg2w_contact"]] == [
-        "Wellue_O2Ring-S_TEST_20260719000100_PPG2W.txt",
-        "Wellue_O2Ring-S_TEST_20260718234100_PPG2W.txt",
-    ]
-
-
-def test_a_neighbour_folder_that_went_away_gives_no_scope_and_no_crash(two, monkeypatch):
-    evening, morning = two
-    _strap(evening, "20260718234000", 1190)
-    _strap(morning, "20260719000000", 400)
-    seen = nightqc.sdk_mode_witnessed
-
-    def then_gone(dirs):
-        os.rename(evening, evening + "-moved")
-        return seen(dirs)
-
-    monkeypatch.setattr(nightqc, "sdk_mode_witnessed", then_gone)
-    s = _summary(morning, [H10])
-    assert s["devices"][0]["streams"] == {"ecg": 1590 * 130}
 
 
 def _pmdneg(folder, *hz):
@@ -323,16 +236,6 @@ def test_a_config_of_optional_devices_alone_is_not_an_empty_config(tmp_path):
 
 
 # ── the parts of the same readers that no test held to a value ────────────────────────────────────
-def test_the_noon_file_of_the_evening_folder_gives_the_night_no_rate(two):
-    """The largest Sense file of the evening folder is of another night, and it ran at 176 Hz."""
-    evening, morning = two
-    _strap(evening, "20260718234000", 1190)
-    _sense(evening, "20260718234000", 55, 600)
-    _sense(evening, "20260718120500", 176, 400)
-    _strap(morning, "20260719000000", 400)
-    s = _summary(morning, [SENSE, H10])
-    rates = {(r["device"], r["folder"]): r["measured_hz"] for r in s["rates"]}
-    assert rates[("Sense", "2026-07-18")] == 55.0
 
 
 def test_the_seconds_of_signal_start_at_zero(tmp_path):
@@ -342,19 +245,6 @@ def test_the_seconds_of_signal_start_at_zero(tmp_path):
     _sense(night, "20260719010000", 55, 604.5)
     sense = _summary(night, [SENSE, H10])["devices"][0]
     assert sense["session_coverage"] == {"ppg": 0.6}
-
-
-def test_a_ring_acc_names_its_two_rates_and_a_folder_keeps_its_whole_name(tmp_path):
-    night = str(tmp_path / "nightX")
-    ring = dict(RING, streams=["acc"])
-    _cap(night, "Wellue_O2Ring-S_TEST", "20260719010000", "ACC", 10, 60)
-    (row,) = nightqc.rate_reality(night + "/", [ring])
-    assert row["folder"] == "nightX"
-    want = nightqc._expected_hz(ring, "acc")
-    assert row["measurement_hz"] == 1.5625 and row["requested_hz"] == want
-    assert row["held_ratio"] == 6.387 and want == pytest.approx(6.387 * 1.5625, abs=0.001)
-    (h10,) = nightqc.rate_reality(night, [dict(H10, model="Unknown", streams=["acc"], device_id="TEST")])
-    assert h10["measurement_hz"] is None and h10["held_ratio"] is None
 
 
 def test_a_floating_window_names_the_probe_file_it_did_not_read(tmp_path):
