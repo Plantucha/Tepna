@@ -207,12 +207,12 @@ function oxyHeroBenchCard(n, ecg) {
     headVal = od4.rate;
     headUnit = '/hr';
     headLbl = 'ODI-4';
-    sev = od4.rate < 5 ? 'proj-good' : od4.rate < 15 ? 'proj-warn' : 'proj-bad';
+    sev = 'proj-' + (_oxyOdiShownBand(od4) || 'none');
   } else {
     headVal = od3.rate;
     headUnit = '/hr';
     headLbl = 'ODI-3';
-    sev = od3.rate < 5 ? 'proj-good' : od3.rate < 15 ? 'proj-warn' : 'proj-bad';
+    sev = 'proj-' + (_oxyOdiShownBand(od3) || 'none');
   }
   var vc = sev === 'proj-good' ? 'var(--green)' : sev === 'proj-warn' ? 'var(--amber)' : sev === 'proj-bad' ? 'var(--red)' : 'var(--text)';
   var _ev = function (l) {
@@ -235,8 +235,15 @@ function oxyHeroBenchCard(n, ecg) {
   };
   var rows = '';
   if (hb && hb.rate != null) rows += row('Hypoxic burden', 'internal fixed-94% AUC · not Azarbarzin 2019', hb.rate, '%·min/h');
-  if (od4 && od4.rate != null) rows += row('ODI-4', 'AASM 4% desat index', od4.rate, '/hr');
-  if (od3 && od3.rate != null) rows += row('ODI-3', 'AASM 3% desat index', od3.rate, '/hr');
+  var left = function (odi) {
+    return oxyFallsLeftOut(odi)
+      .map(function (t) {
+        return ' · ' + t;
+      })
+      .join('');
+  };
+  if (od4 && od4.rate != null) rows += row('ODI-4', 'AASM 4% desat index' + left(od4), od4.rate, '/hr');
+  if (od3 && od3.rate != null) rows += row('ODI-3', 'AASM 3% desat index' + left(od3), od3.rate, '/hr');
   // ── Measured oximetry KPIs — fill out the card with the raw severity
   // descriptors that sit alongside the indices on any apnea bench. All are
   // direct sensor statistics (measured tier), so they share the card's badge.
@@ -1102,10 +1109,17 @@ function buildFullMetricsTable(n) {
   // ── Desaturation index ──
   sec('Desaturation Index (ODI)');
   if (n.odi4) {
-    r('ODI-4', _oxyFmt(n.odi4.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi4.rate, true), n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop');
+    r(
+      'ODI-4',
+      _oxyFmt(n.odi4.rate, 1),
+      '/h',
+      '<5',
+      _oxyOdiShownBand(n.odi4) == null ? '' : _oxySev(5, 15, n.odi4.rate, true),
+      [n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop'].concat(oxyFallsLeftOut(n.odi4)).join(' · ')
+    );
   }
   if (n.odi3) {
-    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '—', '', n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop');
+    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '—', '', [n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop'].concat(oxyFallsLeftOut(n.odi3)).join(' · '));
   }
   if (n.hb) {
     /* A NOTE IS NOT A THRESHOLD (residue 2026-11-11). `n.hb` is the area under SpO₂ 94 %, which is

@@ -274,17 +274,20 @@ function oxyRecordedNote(s) {
   return oxyFmtHm(s.recordedMin) + ' recorded';
 }
 
-/* OX-6 S1 — the desaturations the perfusion self-gate struck from ODI-4, named beside the rate
-   they were subtracted from. Empty when the gate struck none, so a clean night prints nothing new. */
 function oxyStruckNote(odi4) {
-  var k = odi4 ? odi4.artifactExcluded : null;
   /* DESAT-SIDES — the events the two-sides rule removed as a change of level (oxydex-dsp.js
      desatHasTwoSides). A reader must see that the rule removed events; 0 prints nothing. */
   var lc = odi4 ? odi4.levelChangeCount : null;
-  var parts = [];
-  if (k != null && isFinite(k) && k > 0) parts.push(k + ' struck as artifact');
+  var parts = oxyFallsLeftOut(odi4);
   if (lc != null && isFinite(lc) && lc > 0) parts.push(lc + ' removed as a change of level');
   return parts.join(' · ');
+}
+
+/* Both indices in one line, for a place that holds more than one of them. */
+function oxyOdiNotes(n) {
+  var a = n && n.odi4 ? oxyStruckNote(n.odi4) : '',
+    b = n && n.odi3 ? oxyFallsLeftOut(n.odi3).join(' · ') : '';
+  return [a && 'ODI-4: ' + a, b && 'ODI-3: ' + b].filter(Boolean).join(' · ');
 }
 
 /* The trend twin: one legend line that names each night whose point sits below its raw count. */
@@ -414,9 +417,7 @@ function oxyClinicalSummary(review, nights) {
       'ODI-4',
       (recent.odi4.rate != null ? recent.odi4.rate : '—') + '/hr',
       (recent.odi4.count != null ? recent.odi4.count + ' events' : '') + (oxyStruckNote(recent.odi4) ? ' · ' + oxyStruckNote(recent.odi4) : ''),
-      sev(recent.odi4.rate, function (v) {
-        return v < 5 ? 'ok' : v < 15 ? 'warn' : 'bad';
-      })
+      _oxyOdiSev(recent.odi4, 'ok')
     );
   if (st.meanSpo2 != null) h += kpi('Mean SpO₂', st.meanSpo2 + '%', 'min ' + (st.minSpo2 != null ? st.minSpo2 + '%' : '—'), st.meanSpo2 >= 95 ? 'ok' : st.meanSpo2 >= 92 ? 'warn' : 'bad');
   if (st.minSpo2 != null) h += kpi('Min SpO₂', st.minSpo2 + '%', 'lowest reading', st.minSpo2 >= 90 ? 'ok' : st.minSpo2 >= 85 ? 'warn' : 'bad');
@@ -1308,9 +1309,19 @@ function renderAll() {
       var rName = last.karv || !last.stab ? 'Recovery Readiness' : 'Stability Score · no readiness block';
       var oRate = _oxyHeadOdi(last);
       // ∅ a refused index has no band, so the hero keeps the neutral ink and says so.
-      var oBand = _oxyOdiBand(oRate);
+      var oBand = _oxyOdiShownBand(last.odi4);
       var oCls = oBand === 'good' ? 'var(--status-ok)' : oBand === 'warn' ? 'var(--status-caution)' : oBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
-      var oText = oBand === 'good' ? 'under 5 events an hour' : oBand === 'warn' ? '5 to 15 events an hour' : oBand === 'bad' ? '15 events an hour or more' : 'not scored on this night';
+      var oNote = oxyFallsLeftOut(last.odi4).join(' · ');
+      var oText =
+        oBand == null && oRate != null
+          ? 'under 5 events an hour without the falls left out'
+          : oBand === 'good'
+            ? 'under 5 events an hour'
+            : oBand === 'warn'
+              ? '5 to 15 events an hour'
+              : oBand === 'bad'
+                ? '15 events an hour or more'
+                : 'not scored on this night';
       var s0 = last.stats || {};
 
       var _ecg = typeof oxyEcgForNight === 'function' ? oxyEcgForNight(last) : null;
@@ -1320,6 +1331,7 @@ function renderAll() {
       html += '<div class="readiness-date-badge">' + escHTML(last.date) + '</div>';
       html += '<div class="readiness-score">' + (oRate != null ? escHTML(oRate) + '<span class="rs-unit">/h</span>' : '—') + '</div>';
       html += '<div class="readiness-tier">' + oText + '</div>';
+      if (oNote) html += '<div class="readiness-date-badge">' + escHTML(oNote) + '</div>';
 
       // Mini-metrics row
       html += '<div class="readiness-scores-grid">';
@@ -2444,14 +2456,7 @@ function renderSmartSummary(n) {
     );
     html += ssKPI('T90% Time', cv(st.t90pct, '%'), 'neutral');
   }
-  if (n.odi4)
-    html += ssKPI(
-      'ODI-4 Rate',
-      cv(n.odi4.rate, '/hr'),
-      sev(n.odi4.rate, function (v) {
-        return v < 5 ? 'good' : v < 15 ? 'warn' : 'bad';
-      })
-    );
+  if (n.odi4) html += ssKPI('ODI-4 Rate', cv(n.odi4.rate, '/hr'), _oxyOdiSev(n.odi4, 'good'));
   // ODI-3 IS NOT GRADED — there is no published ODI-3 severity band to grade it against
   // (REFERENCE-GUIDE-AUDIT dim 3). The guide publishes an ODI-**4** table (AASM <5/5-14.9/15-29.9/>=30)
   // and says of ODI-3 only that it is "more sensitive for mild hypoxemia"; `oxydex-registry.js` carries a
@@ -2467,6 +2472,7 @@ function renderSmartSummary(n) {
   if (n.odri) html += ssKPI('ODRI', cv(n.odri.odri, ''), 'neutral');
   if (n.spo2Shape) html += ssKPI('SpO₂ Skew', cv(n.spo2Shape.spo2Skew, ''), n.spo2Shape.spo2Skew > -0.5 ? 'good' : n.spo2Shape.spo2Skew > -1 ? 'warn' : 'bad');
   html += '</div>';
+  if (oxyOdiNotes(n)) html += '<div class="legend-item">' + escHTML(oxyOdiNotes(n)) + '</div>';
   html += typeof spo2ElevNote === 'function' ? spo2ElevNote() : ''; // #43: disclose the altitude norm-shift where it grades SpO₂
   html += ssIssuesBars(s.top5, 'spo2');
   html += '</div>'; // /.proj-card oxygen
@@ -2822,14 +2828,7 @@ function nightRowInner(n) {
   if (s.meanSpo2 != null) centerHtml += nrKpi('SpO₂', s.meanSpo2 + '%', s.meanSpo2 >= 95 - _sAdj ? 'g' : s.meanSpo2 >= 92 - _sAdj ? 'w' : 'r');
   if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', s.minSpo2 >= 90 - _sAdj ? 'g' : s.minSpo2 >= 85 - _sAdj ? 'w' : 'r');
   if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%', '', oxyMeasuredNote(s));
-  if (n.odi4)
-    centerHtml += nrKpi(
-      'ODI-4',
-      nzv(n.odi4.rate, '/h'),
-      sev(n.odi4.rate, function (v) {
-        return v < 5 ? 'g' : v < 15 ? 'w' : 'r';
-      })
-    );
+  if (n.odi4) centerHtml += nrKpi('ODI-4', nzv(n.odi4.rate, '/h'), { good: 'g', warn: 'w', bad: 'r' }[_oxyOdiShownBand(n.odi4)] || '', oxyStruckNote(n.odi4));
   if (n.karv && n.karv.zones && n.karv.zones.z2) centerHtml += nrKpi('Z2', n.karv.zones.z2.low + '–' + n.karv.zones.z2.high, 'g');
   else if (n.hrv) centerHtml += nrKpi('HR⌊', nzv(n.hrv.hrFloor, ' bpm'), '');
   centerHtml += '</div>';
@@ -2847,7 +2846,7 @@ function nightRowInner(n) {
     chipsArr.push(nrChip('pNN3', nzv(h.pnn3, '%'), ''));
     chipsArr.push(nrChip('HRsl', nzv(h.hrSlope == null ? null : (h.hrSlope > 0 ? '+' : '') + h.hrSlope), ''));
   }
-  if (n.odi3) chipsArr.push(nrChip('ODI-3', nzv(n.odi3.rate, '/h'), ''));
+  if (n.odi3) chipsArr.push(nrChip('ODI-3', [nzv(n.odi3.rate, '/h')].concat(oxyFallsLeftOut(n.odi3)).join(' · '), ''));
   /* §∅ — `null < 30` is TRUE, so an NSI nobody could compute would have rendered GREEN. */
   if (n.comp && n.comp.nsi != null) chipsArr.push(nrChip('NSI', n.comp.nsi, ''));
   if (n.comp && n.comp.sfi != null) chipsArr.push(nrChip('SFI', n.comp.sfi, ''));
@@ -4370,19 +4369,10 @@ function nightDetail(n, idx) {
   html += '<div class="sec-label">Desaturation · Pulse</div>';
   html +=
     '<div class="grid">' +
-    (n.odi4
-      ? metric(
-          'ODI-4',
-          nzv(n.odi4.rate),
-          'evt/hr · ' + nzv(n.odi4.count) + ' total' + (oxyStruckNote(n.odi4) ? ' · ' + oxyStruckNote(n.odi4) : ''),
-          sev(n.odi4.rate, function (v) {
-            return v < 5 ? 'good' : v < 15 ? 'warn' : 'bad';
-          })
-        )
-      : '') +
+    (n.odi4 ? metric('ODI-4', nzv(n.odi4.rate), 'evt/hr · ' + nzv(n.odi4.count) + ' total' + (oxyStruckNote(n.odi4) ? ' · ' + oxyStruckNote(n.odi4) : ''), _oxyOdiSev(n.odi4, 'good')) : '') +
     // ODI-3 ungraded — no published band; see renderSmartSummary for the evidence. This site had shifted
     // ODI-4's ladder one notch; the other borrowed it unchanged. Neither was citable.
-    (n.odi3 ? metric('ODI-3', nzv(n.odi3.rate), 'evt/hr · ' + nzv(n.odi3.count) + ' total (ranges not established)', '') : '') +
+    (n.odi3 ? metric('ODI-3', nzv(n.odi3.rate), ['evt/hr', nzv(n.odi3.count) + ' total (ranges not established)'].concat(oxyFallsLeftOut(n.odi3)).join(' · '), '') : '') +
     metric('Mean HR', nzv(s.meanHr), 'bpm', '') +
     metric(
       'HR Range',
@@ -4763,10 +4753,9 @@ function _oxyHeadOdi(night) {
   var r = night && night.odi4 ? night.odi4.rate : null;
   return typeof r === 'number' && isFinite(r) ? r : null;
 }
-/* The one ODI-4 band of the hero, the sidebar badge and the phone header: under 5, 5 to 15, and 15
-   events an hour or more. An absent index has no band. */
-function _oxyOdiBand(rate) {
-  return rate == null ? null : rate < 5 ? 'good' : rate < 15 ? 'warn' : 'bad';
+function _oxyOdiSev(odi, good) {
+  var b = _oxyOdiShownBand(odi);
+  return b === 'good' ? good : b || '';
 }
 function sev(v, fn) {
   return v == null ? '' : fn(v); // '' → ssKPI/metric fall back to their neutral class

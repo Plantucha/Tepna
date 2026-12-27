@@ -4441,6 +4441,7 @@
     var _looked = _oxyLookedSec(rows);
     // Written only when the rate hours hold seconds with no reading, so an unbroken night does not change.
     if (_looked.bridgedSec > 0) stats.odiBridgedSec = _looked.bridgedSec;
+    /** @type {any} */
     var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr, null, _looked.sec);
     var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries, _looked.sec, _oxyFallSec(rows));
     /* The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate. It keeps
@@ -4495,6 +4496,9 @@
          subtracted anything. It is written only inside this branch, which fires only when the gate
          excluded at least one event, so a night with no artifact exports neither key. */
       odi4.countUngated = _odi4CountUngated;
+      odi4.artifactFastFall = leftOutCounts(desat.eventsAll).fast;
+      // The rate with the events that the gate left out. A surface shows no green when its band is higher.
+      odi4.rateUngated = _odi4CountUngated != null ? +(_odi4CountUngated / Math.max(_looked.sec / 3600, 0.01)).toFixed(1) : null;
     }
     // OXYDEX-NADIR-HONESTY (RUNAWAY-FIX-FOLLOWUPS §1/§2): route the HEADLINE nadir through the artifact
     // gate. computeStats' raw Math.min can be a single-second dropout or the opening settling ramp;
@@ -5004,6 +5008,19 @@
     st.recordedMin = +(cov.recordedSec / 60).toFixed(1);
   }
 
+  /* The lowest and the highest value of a list with the length of a whole recording. `Math.min.apply`
+     puts each value on the call stack and throws a RangeError near 130,000 of them. */
+  function minOf(a) {
+    var m = Infinity;
+    for (var i = 0; i < a.length; i++) m = Math.min(m, a[i]);
+    return m;
+  }
+  function maxOf(a) {
+    var m = -Infinity;
+    for (var i = 0; i < a.length; i++) m = Math.max(m, a[i]);
+    return m;
+  }
+
   function computeStats(rows) {
     /* §∅ — STATISTICS ARE COMPUTED OVER MEASURED SAMPLES, NEVER OVER ABSENT ONES. These arrays used to
        carry every row's value including `null`, and three things happened to a null downstream: `avg`
@@ -5096,8 +5113,8 @@
          consumer already guards `!= null` (render since #2538; integrator carries `durationMin` null the
          same way; oxydex-cross, nsrr-adapter and signal-orchestrate read through `? … : null`). */
       meanSpo2: isFinite(mSpo2) ? +mSpo2.toFixed(1) : null,
-      minSpo2: spo2.length ? Math.min.apply(null, spo2) : null,
-      maxSpo2: spo2.length ? Math.max.apply(null, spo2) : null,
+      minSpo2: spo2.length ? minOf(spo2) : null,
+      maxSpo2: spo2.length ? maxOf(spo2) : null,
       spo2Std: spo2.length > 1 ? +stdDev(spo2).toFixed(2) : null, // §∅: a spread needs two measured samples
       /* T95/T90 over MEASURED seconds: numerator and denominator are both the measured set, so a
          dropout is neither a desaturated second (the old `null < 95`) nor a normal one. */
@@ -5126,8 +5143,8 @@
          that carry an SpO2, at the ring's one row per second; a night with none reports 0. */
       spo2MeasuredSec: spo2.length,
       meanHr: isFinite(mHr) ? +mHr.toFixed(1) : null,
-      minHr: hr.length ? Math.min.apply(null, hr) : null,
-      maxHr: hr.length ? Math.max.apply(null, hr) : null,
+      minHr: hr.length ? minOf(hr) : null,
+      maxHr: hr.length ? maxOf(hr) : null,
       // §4 Phase 1: mean perfusion index (%), or null when the input carried no PI (ViHealth CSV).
       // A NULL metric is honest absence — never coerced to 0, which would read as zero perfusion.
       meanPi: meanPi,
@@ -5354,7 +5371,7 @@
     var sdsd = _sdVar == null ? null : +Math.sqrt(Math.max(0, _sdVar)).toFixed(2);
     var sdsdReason = sdsd != null ? null : rows.heldStepMs ? 'cadence-not-1hz' : _ss.pairs === 1 ? 'one-successive-pair' : 'no-successive-pair';
     // maxHr: highest clean still HR (used by VO2max as floor check)
-    var maxHr = hrs.length ? Math.max.apply(null, hrs) : 0;
+    var maxHr = hrs.length ? maxOf(hrs) : 0;
     // `hrPairs` is the population of pnn3 and rmssd; `n` is the population of every other field here
     return {
       hrSdnnProxy: hrSdnn,
@@ -5892,7 +5909,10 @@
        signal. Published beside the count so the unjudged span is a number, not a silence. */
     var unjudged = 0;
     for (var ui = 0; ui < spo2.length; ui++) if (blArr && blArr[ui] == null && spo2[ui] != null) unjudged++;
+    // Written only when the gate left an event out, so a night with none keeps its bytes.
+    var left = /** @type {any} */ (events).leftOut;
     return {
+      ...(left && left.n ? { artifactExcluded: left.n, artifactFastFall: left.fast, rateUngated: +((events.length + left.n) / Math.max(hrs, 0.01)).toFixed(1) } : {}),
       count: events.length,
       rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1),
       // DESAT-SIDES — the events that the two-sides rule removed as a change of level.
@@ -6049,7 +6069,7 @@
         return x + y;
       }, 0) / kept.length
     );
-    var spread = Math.max.apply(null, kept) - Math.min.apply(null, kept);
+    var spread = maxOf(kept) - minOf(kept);
     var regularity = intervals.length ? kept.length / intervals.length : 0;
     var pattern = null;
     if (regularity >= 0.8 && avgInterval >= 50 && avgInterval <= 75 && spread <= 6) pattern = 'REGULAR';
@@ -7113,12 +7133,24 @@
     delete out.endIdx;
     return out;
   }
+  /* How many events the self-gate left out, and how many of them for the speed of the fall. The gate
+     assumes that a fast fall is not real, so each surface names the count and the reason. */
+  function leftOutCounts(events) {
+    var out = { n: 0, fast: 0 };
+    events.forEach(function (e) {
+      if (!e.artifact) return;
+      out.n++;
+      if (e.reason === 'nonphysiologic-kinetics') out.fast++;
+    });
+    return out;
+  }
   function detectDesatEventsGated(spo2, opts, pulseSeries, fallSec) {
     var events = detectDesatEvents(spo2, opts);
     var gated = events.filter(function (e) {
       Object.assign(e, gateStretches(e, pulseSeries, spo2, fallSec));
       return !(/** @type {any} */ (e).artifact);
     });
+    /** @type {any} */ (gated).leftOut = leftOutCounts(events);
     /** @type {any} */ (gated).levelChangeCount = /** @type {any} */ (events).levelChangeCount;
     return gated;
   }
@@ -7460,7 +7492,7 @@
     }
     var decCapacity = rollingMeans.length > 1 ? 0 : null;
     if (rollingMeans.length > 1) {
-      var peakMean = Math.max.apply(null, rollingMeans);
+      var peakMean = maxOf(rollingMeans);
       var minAfterPeak = peakMean;
       var pastPeak = false;
       for (var i = 0; i < rollingMeans.length; i++) {
@@ -11923,6 +11955,11 @@
   // Per-night node-export ELEMENT — the single source of the export shape, shared
   // by oxydex-app.js exportJSON AND OxyDex.compute. opts: { provenance, kernel,
   // ecgFusion, ansAge, code }. compute() passes ecgFusion/ansAge = null (no paired ECG).
+  // The keys of the falls that the self-gate left out of one index. A night with none carries no key.
+  function odiLeftOutKeys(odi) {
+    if (!(odi.artifactExcluded > 0)) return {};
+    return { artifactExcluded: odi.artifactExcluded, ...(odi.artifactFastFall != null ? { artifactFastFall: odi.artifactFastFall } : {}) };
+  }
   function oxyBuildNightElement(n, opts) {
     opts = opts || {};
     var _prov = opts.provenance !== undefined ? opts.provenance : null;
@@ -11968,8 +12005,8 @@
          desaturations that survived the perfusion self-gate; a reader of `{ rate, count }` alone
          cannot tell 36 events from 48 events with 12 struck. The key is written only when the gate
          struck one, which is the same condition under which the night object carries it. */
-      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count, ...(n.odi4.artifactExcluded > 0 ? { artifactExcluded: n.odi4.artifactExcluded } : {}) } : null,
-      odi3: n.odi3 ? { rate: n.odi3.rate, count: n.odi3.count } : null,
+      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count, ...odiLeftOutKeys(n.odi4) } : null,
+      odi3: n.odi3 ? { rate: n.odi3.rate, count: n.odi3.count, ...odiLeftOutKeys(n.odi3) } : null,
       hrv: n.hrv,
       hypoxicBurden: n.hb,
       // roadmap §3 — per-instance lineage for the four headline metrics (keyed by registry id)

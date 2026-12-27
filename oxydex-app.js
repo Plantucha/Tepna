@@ -305,8 +305,14 @@ function exportCSV() {
       'DESATURATION INDEX',
       'ODI-4 (events/hr),' + (n.odi4 ? n.odi4.rate : ''),
       'ODI-4 total events,' + (n.odi4 ? n.odi4.count : ''),
+      ...oxyFallsLeftOut(n.odi4).map(function (t) {
+        return 'ODI-4 note,' + t;
+      }),
       'ODI-3 (events/hr),' + (n.odi3 ? n.odi3.rate : ''),
       'ODI-3 total events,' + (n.odi3 ? n.odi3.count : ''),
+      ...oxyFallsLeftOut(n.odi3).map(function (t) {
+        return 'ODI-3 note,' + t;
+      }),
       '',
       'PULSE',
       'Mean HR (bpm),' + s.meanHr,

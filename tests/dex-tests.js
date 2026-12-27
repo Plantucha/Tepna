@@ -116448,7 +116448,8 @@
           _fab.push(_li + ': UNWRAPPED display sink over ' + _ref);
         }
       }
-      T.ok('ANTI-VACUITY · the census still reaches the whole population', refSeen >= 50, refSeen + ' reference(s) examined');
+      // 48 since the ODI-4 tiles take their class from `_oxyOdiSev`, which names no `.rate` at the site.
+      T.ok('ANTI-VACUITY · the census still reaches the whole population', refSeen >= 48, refSeen + ' reference(s) examined');
       T.eq('no ABSENT night-row or card field is ordered against a threshold or reaches a sink raw', _fab, []);
       /* ── THE TWO HELPERS THE 17 SITES ROUTE THROUGH, EXTRACTED AND RUN ───────────────────────────
          A source match proves the call shape. It cannot prove the helper still answers absence, and
@@ -116623,6 +116624,8 @@
       var src = String((env.sources || {})['oxydex-render.js'] || '');
       T.ok('ANTI-VACUITY · oxydex-render.js reaches this lane as text', src.length > 100000, src.length + ' chars');
       if (!src) return;
+      // the ODI helpers of the util file, which the page carries as globals
+      src = (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand)\([\s\S]*?^\}\n/gm) || []).join('') + src;
       var el = function () {
         return { appendChild: function () {}, setAttribute: function () {}, addEventListener: function () {}, classList: { add: function () {}, remove: function () {} }, style: {} };
       };
@@ -116859,6 +116862,7 @@
           'sanitizeFname',
           // oxydex-profile.js owns the altitude shift; 0 is its sea-level answer
           'function upSpo2Adj() { return 0; }\nvar UP = {};\n' +
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
             src +
             '\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
         )(
@@ -116921,25 +116925,38 @@
       T.ok('L330 · no flags and no impression still says so', /No flags raised/.test(M.oxyClinicalSummary({ events: [] }, [NA])));
       /* OX-6 S1 — the struck count is printed beside the ODI figure it was subtracted from. */
       T.eq('OX-6 · a night with no struck desaturation gets no note', M.oxyStruckNote({ rate: 4.5, count: 36 }) + M.oxyStruckNote(null) + M.oxyStruckNote({ artifactExcluded: 0 }), '');
-      T.eq('OX-6 · twelve struck desaturations are named', M.oxyStruckNote({ rate: 4.5, count: 36, artifactExcluded: 12 }), '12 struck as artifact');
+      T.eq('OX-6 · twelve struck desaturations are named', M.oxyStruckNote({ rate: 4.5, count: 36, artifactExcluded: 12 }), '12 falls left out: the signal check did not pass');
+      T.eq(
+        'ODI NOTE · each fall left out has its own reason, and one fall is singular',
+        [
+          { artifactExcluded: 160, artifactFastFall: 160 },
+          { artifactExcluded: 3, artifactFastFall: 1 },
+          { artifactExcluded: 1, artifactFastFall: 0 }
+        ].map(M.oxyStruckNote),
+        [
+          '160 falls left out: faster than 1.5 % per second',
+          '1 fall left out: faster than 1.5 % per second · 2 falls left out: weak or lost pulse signal',
+          '1 fall left out: weak or lost pulse signal'
+        ]
+      );
       T.eq(
         'DESAT-SIDES · the events removed as a change of level are named, and 0 prints nothing',
         [M.oxyStruckNote({ count: 1, levelChangeCount: 11 }), M.oxyStruckNote({ artifactExcluded: 2, levelChangeCount: 3 }), M.oxyStruckNote({ levelChangeCount: 0 })],
-        ['11 removed as a change of level', '2 struck as artifact · 3 removed as a change of level', '']
+        ['11 removed as a change of level', '2 falls left out: the signal check did not pass · 3 removed as a change of level', '']
       );
       var NS = { date: '2026-11-03', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36, artifactExcluded: 12 }, flags: [] };
       var NC = { date: '2026-11-04', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36 }, flags: [] };
-      T.ok(
-        'OX-6 · the clinical ODI tile prints the struck count beside the events',
-        /36 events · 12 struck as artifact/.test(M.oxyClinicalSummary({ events: [] }, [NS])),
-        'no struck count on the tile'
-      );
+      T.ok('OX-6 · the clinical ODI tile prints the struck count beside the events', /36 events · 12 falls left out/.test(M.oxyClinicalSummary({ events: [] }, [NS])), 'no struck count on the tile');
       T.ok(
         'CONTROL · a night with none struck prints the events alone',
-        /36 events/.test(M.oxyClinicalSummary({ events: [] }, [NC])) && !/struck/.test(M.oxyClinicalSummary({ events: [] }, [NC])),
+        /36 events/.test(M.oxyClinicalSummary({ events: [] }, [NC])) && !/left out/.test(M.oxyClinicalSummary({ events: [] }, [NC])),
         'a struck note on a clean night'
       );
-      T.eq('OX-6 · the trend legend names the night whose point sits below its raw count', M.oxyStruckLegend([NC, NS]), '<div class="legend-item">2026-11-03: 12 struck as artifact</div>');
+      T.eq(
+        'OX-6 · the trend legend names the night whose point sits below its raw count',
+        M.oxyStruckLegend([NC, NS]),
+        '<div class="legend-item">2026-11-03: 12 falls left out: the signal check did not pass</div>'
+      );
       T.eq('CONTROL · a trend with no struck night adds no legend line', M.oxyStruckLegend([NC, NC]), '');
       T.ok(
         'OX-6 · the trend chart and the night-detail tile call the same helpers',
@@ -117331,7 +117348,8 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            src +
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
+              src +
               '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
           )(
             win,
@@ -125330,7 +125348,9 @@
           var code = String((env.sources || {})[f] || '');
           if (!code) throw new Error('no source: ' + f);
           var tail = '';
-          if (f === 'oxydex-util.js') tail = '\nObject.assign(window, { escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname });';
+          if (f === 'oxydex-util.js')
+            tail =
+              '\nObject.assign(window, { escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname, oxyFallsLeftOut: oxyFallsLeftOut, _oxyOdiBand: _oxyOdiBand, _oxyOdiShownBand: _oxyOdiShownBand });';
           if (f === 'oxydex-render.js')
             tail = '\nreturn { renderAll: renderAll, lineChart: lineChart, spikeTimeline: spikeTimeline, pb: oxyPbTrendCard, sol: oxySolTrendCard, odi4: oxyOdi4DeltaCard };';
           var out = new Function('__scope', 'with (__scope) { return (function () {' + code.replace(/^import[\s\S]*?;\s*$/gm, '').replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '') + tail + '\n})(); }')(
@@ -208321,7 +208341,7 @@
         }
         // The value and the band are in the render file, because the hero reads them too. The duration helper is in the shell.
         function slice(name) {
-          var src = name !== '_oxyFmtDurMin' ? (env.sources || {})['oxydex-render.js'] || '' : shell;
+          var src = name === '_oxyFmtDurMin' ? shell : (env.sources || {})[name === '_oxyHeadOdi' ? 'oxydex-render.js' : 'oxydex-util.js'] || '';
           var head = '\nfunction ' + name + '(';
           var i = src.indexOf(head);
           var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
@@ -208367,7 +208387,15 @@
             }
           };
           var store = {};
-          new Function('renderAll', 'allNights', 'document', 'window', 'evBadge', 'escHTML', ['_oxyHeadOdi', '_oxyOdiBand', '_oxyFmtDurMin'].map(slice).join('\n') + shell.slice(pa, pb))(
+          new Function(
+            'renderAll',
+            'allNights',
+            'document',
+            'window',
+            'evBadge',
+            'escHTML',
+            ['_oxyHeadOdi', '_oxyOdiBand', '_oxyOdiShownBand', 'oxyFallsLeftOut', '_oxyFmtDurMin'].map(slice).join('\n') + shell.slice(pa, pb)
+          )(
             function () {},
             store,
             pdoc,
@@ -208391,6 +208419,23 @@
               return pels.srbScore.style.color.replace(/.*--status-(\w+).*/, '$1') + '/' + pels.mshScore.style.color.replace(/.*--status-(\w+).*/, '$1');
             });
             T.eq('the badge and the phone header change their band at 5 and at 15', inks.join(' '), 'ok/ok caution/caution caution/caution concern/concern');
+            /* The falls that the self-gate left out: no green when the rate with them has a higher band. */
+            var leftOut = function (odi) {
+              store.a.odi4 = odi;
+              hooked();
+              return pels.srbScore.style.color.replace(/.*--(\w+).*/, '$1') + ' | ' + pels.srbNote.textContent + ' | ' + pels.mshNote.textContent;
+            };
+            T.eq(
+              'ODI NOTE · the sidebar and the phone header name 160 falls left out, and show no green',
+              leftOut({ rate: 0, count: 0, artifactExcluded: 160, artifactFastFall: 160, rateUngated: 40 }),
+              'text3 | 2026-11-01 · 160 falls left out: faster than 1.5 % per second | 160 falls left out: faster than 1.5 % per second'
+            );
+            T.eq(
+              'ODI NOTE · CONTROL · one fall left out of a night that stays under 5 keeps the green',
+              leftOut({ rate: 1, count: 4, artifactExcluded: 1, artifactFastFall: 1, rateUngated: 1.3 }),
+              'status | 2026-11-01 · 1 fall left out: faster than 1.5 % per second | 1 fall left out: faster than 1.5 % per second'
+            );
+            T.eq('ODI NOTE · CONTROL · a night with none left out has no note', leftOut({ rate: 1, count: 4 }), 'status | 2026-11-01 | ');
             store.b = { date: '2026-11-02', odi4: { rate: null }, stats: { meanSpo2: null, durationMin: null } };
             hooked();
             T.eq(
@@ -208456,9 +208501,9 @@
       T.ok('the hero block of OxyDex sliced', a >= 0 && b > a);
       if (a >= 0 && b > a) {
         var bandAt = OX.indexOf('\nfunction _oxyHeadOdi('),
-          bandEnd = OX.indexOf('\nfunction _oxyOdiBand(', bandAt),
-          band = bandAt < 0 || bandEnd < 0 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandEnd) + 3);
-        T.ok('the value and band functions of the hero sliced', band.length > 60 && band.length < 1200);
+          fns = String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand)\([\s\S]*?^\}\n/gm) || [],
+          band = bandAt < 0 || fns.length !== 3 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandAt) + 3) + fns.join('');
+        T.ok('the value and band functions of the hero sliced', band.length > 60 && band.length < 2400);
         // The hero reads the class of the Stability Score through the one helper of the render file.
         var gradeAt = OX.indexOf('\nfunction stabGradeClass('),
           grade = gradeAt < 0 ? '' : OX.slice(gradeAt, OX.indexOf('\n}\n', gradeAt) + 3);
@@ -213122,6 +213167,38 @@
       T.eq('S2 · …and no share', none.t90pct, null);
     });
 
+    group('OxyDex long recording — 200,000 samples give a result and no error', 'oxydex-dsp · whole-recording lists', function (T) {
+      /* `Math.min.apply(null, list)` gives each value to the call stack, and a list of about 125,000 values
+         ends in a RangeError. A recording of two days at 1 Hz is longer than that. */
+      var _odL = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_odL && _odL._bare) || _odL;
+      var N = 200000,
+        t0 = Date.UTC(2026, 10, 2, 22, 0, 0),
+        rows = [];
+      for (var i = 0; i < N; i++) {
+        /* Slow slopes, so no artifact rule takes a sample out: a fall to 90 in each 20 minutes, one
+           climb of the heart rate to 101 and one descent to 41, both far into the record. */
+        var m = i % 1200;
+        rows.push({
+          tMs: t0 + i * 1000,
+          t: new Date(t0 + i * 1000),
+          spo2: 97 - Math.max(0, 7 - Math.floor(Math.abs(m - 600) / 10)),
+          hr: 60 + Math.max(0, 41 - Math.floor(Math.abs(i - 150000) / 10)) - Math.max(0, 19 - Math.floor(Math.abs(i - 190000) / 10)),
+          motion: 0
+        });
+      }
+      var night = null,
+        err = '';
+      try {
+        night = OD.processNight(rows, 'long.csv');
+      } catch (e) {
+        err = String(e);
+      }
+      T.eq('a made-up record of 200,000 rows gives no error', err, '');
+      var s = (night && night.stats) || {};
+      T.eq('…and the lowest and the highest value come from the whole record', [s.minSpo2, s.maxSpo2, s.minHr, s.maxHr], [90, 97, 41, 101]);
+    });
+
     group('OxyDex OX-6 — an impossible reading is absent on the rows path, and a hole in the night is named', 'oxydex-dsp · absence · §∅ · coverage · clock', function (T) {
       var _od6 = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OD = (_od6 && _od6._bare) || _od6;
@@ -213171,6 +213248,34 @@
       T.eq('S1 · six square-edged drops are struck on the night object', mixed.odi4.artifactExcluded, 6);
       T.eq('S1 · …and the struck count reaches the exported odi4 object', elM.odi4.artifactExcluded, 6);
       T.eq('S1 · …beside the count that survived', elM.odi4.count, 6);
+      T.eq(
+        'ODI NOTE · both indices carry the count of the fast falls and the rate with them',
+        [mixed.odi4.artifactFastFall, mixed.odi4.rateUngated, mixed.odi3.artifactExcluded, mixed.odi3.artifactFastFall, mixed.odi3.rateUngated],
+        [6, 6, 6, 6, 6]
+      );
+      T.eq('ODI NOTE · …and so does the export', [elM.odi4.artifactFastFall, elM.odi3.artifactExcluded, elM.odi3.artifactFastFall], [6, 6, 6]);
+      T.ok('ODI NOTE · CONTROL · the sloped night has no such key on ODI-3', !('artifactExcluded' in sloped.odi3) && !('artifactExcluded' in elS.odi3), JSON.stringify(elS.odi3));
+      /* The file rows, cut from exportCSV and run with the real helper. */
+      var _csvSrc = String((env.sources || {})['oxydex-app.js'] || ''),
+        _utSrc = String((env.sources || {})['oxydex-util.js'] || '');
+      var _csvA = _csvSrc.indexOf("'ODI-4 (events/hr),'"),
+        _csvB = _csvSrc.indexOf("'PULSE',", _csvA);
+      T.ok('CONTROL · the ODI rows are cut from exportCSV', _csvA > 0 && _csvB > _csvA, _csvA + ' ' + _csvB);
+      var _odiRows = new Function('n', _utSrc.slice(_utSrc.indexOf('function oxyFallsLeftOut(')) + '\nreturn [' + _csvSrc.slice(_csvA, _csvB) + '];');
+      T.eq(
+        'ODI NOTE · the file has a row for the falls left out of each index',
+        _odiRows(mixed).filter(function (r) {
+          return / note,/.test(r);
+        }),
+        ['ODI-4 note,6 falls left out: faster than 1.5 % per second', 'ODI-3 note,6 falls left out: faster than 1.5 % per second']
+      );
+      T.eq(
+        'ODI NOTE · CONTROL · a night with none left out has no such row',
+        _odiRows(sloped).filter(function (r) {
+          return / note,/.test(r);
+        }),
+        []
+      );
       T.eq('S1 · …and the rate is unchanged by the new key', elM.odi4.rate, mixed.odi4.rate);
 
       var clean = st([[0, 1800]]).stats;
