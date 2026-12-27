@@ -46,6 +46,13 @@ def test_the_config_gets_one_form_and_a_doubled_address_is_named():
     assert "address" not in cfg["devices"][3]
 
 
+@pytest.mark.parametrize("bad", ["", 7, ["AA"]])
+def test_two_entries_with_no_usable_address_are_not_a_doubled_device(bad):
+    cfg = {"devices": [{"address": bad}, {"address": bad}]}
+    assert writers.canonical_devices(cfg) == []
+    assert cfg == {"devices": [{"address": bad}, {"address": bad}]}
+
+
 @pytest.mark.parametrize("cfg", [{}, {"devices": None}, {"devices": []}])
 def test_a_config_with_no_device_is_fine(cfg):
     assert writers.canonical_devices(cfg) == []

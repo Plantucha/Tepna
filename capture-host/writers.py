@@ -1035,11 +1035,11 @@ def canonical_devices(cfg: dict) -> list[str]:
     by its address, so two spellings of one address gave two runners on one link.
 
     Returns the addresses that more than one entry names. Only the last of those entries records."""
-    seen: dict = {}
+    seen: _collections.Counter[str] = _collections.Counter()
     for dev in cfg.get("devices") or []:
-        if isinstance(dev, dict) and dev.get("address"):
+        if isinstance(dev, dict) and isinstance(dev.get("address"), str) and dev["address"]:
             dev["address"] = canonical_address(dev["address"])
-            seen[dev["address"]] = seen.get(dev["address"], 0) + 1
+            seen[dev["address"]] += 1
     return [a for a, n in seen.items() if n > 1]
 
 
