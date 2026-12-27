@@ -110,6 +110,12 @@ CONTRACTS: dict[str, dict[int, tuple[str, str]]] = {
         1: ("FAIL", "a producer in this lane is unbinned, ungated, or de-adopted"),
         2: ("UNKNOWN", "the lane filter matched nothing, or an adopted producer could not be read"),
     },
+    # OURS, and here for the reason `adoption` is: its source gives 1 to a finding or a failed control,
+    # and 2 to a run that examined nothing.
+    "astgrep": {
+        1: ("FAIL", "a site with no allow-list entry, a stale entry, or a failed control"),
+        2: ("UNKNOWN", "the tool examined nothing"),
+    },
 }
 # Children of OURS that have not adopted the contract: read by PROVENANCE, never by an exit code they do
 # not publish — any code but 127 is UNKNOWN. Emptied one name at a time as each adopts (`unwired` was the
