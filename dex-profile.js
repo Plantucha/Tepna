@@ -111,6 +111,7 @@
   function _setStore(obj) {
     _storeRef = obj || _memStore;
     _rec = null;
+    _base = null;
     _runtimeDetected = {};
   }
 
@@ -304,6 +305,7 @@
     }
     if (!_rec.detected) _rec.detected = {};
     if (_rec.sex !== 'M' && _rec.sex !== 'F') _rec.sex = String(_rec.sex).toLowerCase().charAt(0) === 'f' ? 'F' : 'M';
+    _base = _copy(_rec);
     return _rec;
   }
   function getRecord() {
@@ -312,12 +314,57 @@
   function isPristine() {
     return !!load()._pristine;
   }
+  /* TWO OPEN PAGES SHARE ONE RECORD (Tern #29209). Page A stored a weight. Page B, opened before that,
+     then stored a height from its own old copy, and the weight was gone. So a save writes only what THIS
+     page changed: it compares the live record with `_base`, the record as this page last read or wrote
+     it, and puts the differences on the record that is in the store now.
+     Read-then-set-one-field is not enough: the PulseDex form sends every field at each save, and its old
+     fields would go back over the new ones. A field that equals `_base` is no change of this page.
+     The page keeps its own view until it loads again. Its form still shows the old values, and a view
+     that moved under the form would turn each old field into a change.
+     An age or a sex travels with its flag, so no page can join its flag to the value of the other. */
+  var _base = null; // a deep copy of the record as this page last read or stored it
+  var _GROUPS = [
+    ['age', 'ageSet', 'ageUnder18'],
+    ['sex', 'sexSet']
+  ];
+  function _copy(o) {
+    return JSON.parse(JSON.stringify(o));
+  }
+  function _isMap(o) {
+    return !!o && typeof o === 'object' && !Array.isArray(o);
+  }
+  /** Put the changes from `base` to `mine` on `theirs`. A key that `mine` dropped is dropped. */
+  function _mergeKeys(base, mine, theirs, groups) {
+    var out = _copy(theirs),
+      keys = Object.keys(Object.assign({}, base, mine)),
+      same = function (k) {
+        return JSON.stringify(base[k]) === JSON.stringify(mine[k]);
+      };
+    keys.forEach(function (k) {
+      var g = (groups || []).filter(function (x) {
+        return x.indexOf(k) >= 0;
+      })[0] || [k];
+      if (g.every(same)) return;
+      if (_isMap(base[k]) && _isMap(mine[k])) {
+        out[k] = _mergeKeys(base[k], mine[k], _isMap(theirs[k]) ? theirs[k] : {}, null);
+      } else if (mine[k] === undefined) delete out[k];
+      else out[k] = _copy(mine[k]);
+    });
+    return out;
+  }
   function save(rec) {
+    load(); // sets `_base` when this page has read nothing yet
     if (rec) _rec = rec;
-    load();
     try {
-      _store().setItem(STORAGE_KEY, JSON.stringify(_rec));
-    } catch {}
+      var theirs = _readJSON(STORAGE_KEY);
+      // An empty store is a first save, or an erase in another page. Both start from a blank record, so
+      // the erased values do not come back from the memory of this page.
+      var out = _mergeKeys(_base, _rec, _isMap(theirs) ? theirs : _blank(), _GROUPS);
+      if (!_rec._pristine) delete out._pristine; // an erased store starts blank, and this page has entries
+      _store().setItem(STORAGE_KEY, JSON.stringify(out));
+      _base = _copy(_rec);
+    } catch {} // a failed write keeps `_base`, so the next save tries the same changes again
     return _rec;
   }
 

@@ -210821,6 +210821,97 @@
       T.ok('no real declaration is overruled today, so the rule is a tripwire', sweep.warns === 0, sweep.warns + ' report(s) over ' + sweep.ids + ' entr(ies) in ' + sweep.regs + ' registries');
     });
 
+    /* ════ TWO OPEN PAGES, ONE PROFILE (Tern #29209). Two copies of the module share one store. Page A
+     stores a weight, then page B, opened before that, stores a height. The weight was gone. ════ */
+    group('profile store — a save of one page keeps what another page stored', 'dex-profile · storage · two pages', function (T) {
+      var src = (env.sources && env.sources['dex-profile.js']) || '';
+      if (!src) {
+        T.ok('dex-profile.js source available (env.sources)', false, 'add it to both runners');
+        return;
+      }
+      var world = function (seed) {
+        var mem = {},
+          full = { on: false };
+        if (seed) mem.tepna_profile = JSON.stringify(seed);
+        var ls = {
+          getItem: function (k) {
+            return k in mem ? mem[k] : null;
+          },
+          setItem: function (k, v) {
+            if (full.on) throw new Error('QuotaExceededError');
+            mem[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete mem[k];
+          }
+        };
+        return {
+          mem: mem,
+          full: full,
+          page: function () {
+            var w = { localStorage: ls };
+            new Function('window', src).call(w, w);
+            w.DexProfile.load();
+            return w.DexProfile;
+          },
+          stored: function () {
+            return JSON.parse(mem.tepna_profile || 'null');
+          }
+        };
+      };
+      var w = world(),
+        A = w.page(),
+        B = w.page();
+      A.setManual('weight', 81);
+      B.setManual('height', 180);
+      T.eq('🔴 the weight of page A and the height of page B both stay', JSON.stringify(w.stored().manual), '{"weight":81,"height":180}');
+      T.eq('a page opened after that reads both', JSON.stringify(w.page().getRecord().manual), '{"weight":81,"height":180}');
+      T.eq('…and the record is not pristine', '_pristine' in w.stored(), false);
+
+      w = world({ schema: 1, units: 'metric', age: 50, ageSet: true, sex: 'F', sexSet: true, manual: { weight: 80, height: 170 }, detected: {} });
+      A = w.page();
+      B = w.page();
+      A.setManual('weight', 82);
+      B.setManual('weight', 80);
+      B.setManual('height', 171);
+      T.eq('🔴 a form that sends its old fields again puts none of them back', JSON.stringify(w.stored().manual), '{"weight":82,"height":171}');
+      B.setManual('weight', 79);
+      T.eq('CONTROL · a true change of the same field wins, because it is the last one', w.stored().manual.weight, 79);
+      A.setManual('height', null);
+      T.eq('a field that one page clears is cleared', JSON.stringify(w.stored().manual), '{"weight":79}');
+      B.setManual('sbp', 120);
+      T.eq('…and the other page does not bring it back', JSON.stringify(w.stored().manual), '{"weight":79,"sbp":120}');
+
+      w = world();
+      A = w.page();
+      B = w.page();
+      A.setManual('age', 50);
+      A.setManual('sex', 'F');
+      B.setManual('units', 'imperial');
+      var r = w.stored();
+      T.eq('🔴 an age and a sex keep their flags beside a save of the units', [r.age, r.ageSet, r.sex, r.sexSet, r.units].join(), '50,true,F,true,imperial');
+      T.eq('ANTI-VACUITY · page B shows the placeholder age, not set', [B.getRecord().age, B.getRecord().ageSet].join(), '42,false');
+      B.setManual('age', 42);
+      r = w.stored();
+      T.eq('🔴 an entered age equal to the placeholder travels with its flag', [r.age, r.ageSet].join(), '42,true');
+
+      w = world({ schema: 1, units: 'metric', age: 50, ageSet: true, sex: 'F', sexSet: true, manual: { weight: 80 }, detected: {} });
+      B = w.page();
+      delete w.mem.tepna_profile;
+      B.setManual('height', 180);
+      r = w.stored();
+      T.eq('🔴 an erase in another page stays: only the new entry is stored', [JSON.stringify(r.manual), r.ageSet, r.sexSet, '_pristine' in r].join(), '{"height":180},false,false,false');
+
+      w = world();
+      B = w.page();
+      w.full.on = true;
+      B.setManual('weight', 81);
+      T.eq('a failed write stores nothing', w.stored(), null);
+      w.full.on = false;
+      B.setManual('height', 180);
+      T.eq('🔴 …and the next save writes the change that failed', JSON.stringify(w.stored().manual), '{"weight":81,"height":180}');
+    });
+
     /* ─── ∅ THE PANEL PRESELECTED "MALE" FOR A PERSON WHO NEVER ANSWERED ────────────────────────────
        `resolve('sex')` reports origin `pop` while nobody chose. The panel threw that origin away: no
        chip, an origin-blind caption, and a list whose first option rendered selected. The placeholder
