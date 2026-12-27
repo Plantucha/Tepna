@@ -249,6 +249,31 @@ adoption_gate() {
 }
 run_gate "adoption"   adoption_gate
 
+# THE HOUSE RULES OVER THE AST. `tools/astgrep-gate.mjs` reads every authored module here, and CI holds a
+# merge on it (`local-steps.yml`). This script did not run it, so a counter with no entry in
+# `tools/astgrep-allow.json` passed here and failed there. It reads the whole tree in about 8 s (measured
+# 2026-12-26), so a finding outside this lane can also stop this gate, as it stops the merge.
+# The absences are those of the leg above. A tree with no such tool has no rule to read, and that is a 0.
+# An absent node or an absent `ast-grep` leaves the rules UNREAD: 127, the shape of an absent shellcheck.
+astgrep_gate() {
+  local tool="$ADOPTION_ROOT/tools/astgrep-gate.mjs"
+  if [ ! -f "$tool" ]; then
+    printf '  not convicting: %s carries no astgrep gate, so it has no house rule to read.\n' "$ADOPTION_ROOT"
+    return 0
+  fi
+  if ! command -v "$NODE" > /dev/null 2>&1; then
+    printf '  \033[33mNOT RUN: %s is absent, so the house rules went unread\033[0m\n' "$NODE"
+    return 127
+  fi
+  if [ ! -x "$ADOPTION_ROOT/node_modules/.bin/ast-grep" ]; then
+    printf '  \033[33mNOT RUN: ast-grep is not installed, so the house rules went unread\033[0m\n'
+    printf '    run "npm ci", or link node_modules of the primary checkout into this worktree\n'
+    return 127
+  fi
+  "$NODE" "$tool"
+}
+run_gate "astgrep"    astgrep_gate
+
 # ── ADVISORY GATES (PYTHON-TYPES-AND-FORMAT-2026-08-27) ─────────────────────────────────────────
 # These RUN and REPORT but cannot fail the run. Advisory here is not the ignorable kind: the counts
 # print in the summary, and the flip conditions are pre-stated in the brief, not per-PR. 🔴 mypy's
