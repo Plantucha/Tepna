@@ -41634,7 +41634,7 @@
       var pathM = env.nodePath;
       if (!probe || !fsM || !pathM) {
         if (nodeLane) T.ok('env.probeToolArgv and node:fs are wired in the node lane', false, 'absent — the PAT command line legs examined nothing');
-        else T.skip('the PAT command line legs', 'each leg starts a tool; the node lane carries them');
+        else T.skip('the PAT command line legs', 'each leg spawns the tool; the node lane carries them');
         return;
       }
       var ask = function (rel, extra) {
