@@ -560,3 +560,34 @@ def test_a_summary_round_with_bytes_outside_the_schema_is_not_consulted(tmp_path
     root = _spool(tmp_path, [("r0.bin", _day(NOON) + _f(99, 1))])
     assert ad.decoded_spool_days(root) is None
     assert ad.spool_nights(root) == ([], False)
+
+
+@pytest.mark.parametrize("step", ["dump", "replace"])
+def test_a_write_that_fails_leaves_the_summary_of_the_night_whole(tmp_path, monkeypatch, step):
+    """The summary holds the whole night, so a full disk must cost this field only."""
+    qc = tmp_path / "QC-SUMMARY.json"
+    qc.write_text('{"night": "2026-12-10"}')
+
+    def full(value, fh=None, **kw):
+        if step == "dump":
+            fh.write('{"nig')
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(*((ad.json, "dump") if step == "dump" else (ad.os, "replace")), full)
+    ad.write_reports({"ok": False, "reason": "no-spool"}, qc_path=str(qc), journal_path=str(tmp_path / "j.jsonl"))
+    assert qc.read_text() == '{"night": "2026-12-10"}'
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["QC-SUMMARY.json", "j.jsonl"]
+
+
+def test_a_summary_that_cannot_get_its_new_file_stays_and_raises_nothing(tmp_path):
+    qc = tmp_path / "QC-SUMMARY.json"
+    qc.write_text('{"night": "2026-12-10"}')
+    (tmp_path / "QC-SUMMARY.json.cpap-inventory.part").mkdir()
+    ad.write_reports({"ok": False, "reason": "no-spool"}, qc_path=str(qc), journal_path=str(tmp_path / "j.jsonl"))
+    assert qc.read_text() == '{"night": "2026-12-10"}'
+
+
+def test_a_replacement_that_works_raises_nothing(tmp_path):
+    ad._replace_json(str(tmp_path / "q.json"), {"a": 1})
+    assert json.loads((tmp_path / "q.json").read_text()) == {"a": 1}
+    assert [p.name for p in tmp_path.iterdir()] == ["q.json"]
