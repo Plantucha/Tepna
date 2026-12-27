@@ -51,7 +51,7 @@
 // writes only to the path that the caller gives to `--out`, and `--selftest` writes under
 // `os.tmpdir()`. No default lands in a checkout. The row stays pending, as the brief asks.
 import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { StringDecoder } from 'node:string_decoder';
 import { createRequire } from 'node:module';
@@ -782,6 +782,10 @@ function selftest() {
   eq('F2 · --limit 2.5 refuses', parseLimit('2.5').ok, false);
   eq('CONTROL · --limit 3 binds 3, and no flag binds nothing', [parseLimit('3').value, parseLimit(null).value], [3, null]);
 
+  /* THE GUARD, THROUGH THE REAL CLI. A run with no input folder exits 2 as well, so the leg reads the
+     message and not the code alone. */
+  const odd = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--no-such-flag'], { encoding: 'utf8', timeout: 60000 });
+  eq('wiring · the real CLI refuses an unknown flag by name', [odd.status, /unknown flag --no-such-flag/.test(odd.stderr || '')], [2, true]);
   console.log(`\n  ${fail ? `${fail} FAILED` : `SELFTEST=PASS (${pass}/${pass})`}`);
   return fail ? 1 : 0;
 }
@@ -817,10 +821,14 @@ export function censusExitCode(status) {
 }
 
 if (isCliEntry(import.meta.url)) {
-  refuseUnknownArgvOrExit({
-    boolean: ['--json', '--selftest', '--verdict-sample'],
-    valued: ['--root', '--night', '--limit', '--step', '--out']
-  });
+  refuseUnknownArgvOrExit(
+    process.argv.slice(2),
+    {
+      boolean: ['--json', '--selftest', '--verdict-sample'],
+      valued: ['--root', '--night', '--limit', '--step', '--out']
+    },
+    { tool: 'wild-anchor-census' }
+  );
   if (flag('--selftest')) process.exit(selftest());
   const spine = loadSpine();
   const commit = gitCommitOf(ROOT);

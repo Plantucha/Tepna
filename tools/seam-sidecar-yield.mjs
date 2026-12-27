@@ -1176,6 +1176,10 @@ function selftest() {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+  /* THE GUARD, THROUGH THE REAL CLI. A run with no input folder exits 2 as well, so the leg reads the
+     message and not the code alone. */
+  const odd = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--no-such-flag'], { encoding: 'utf8', timeout: 60000 });
+  eq('wiring · the real CLI refuses an unknown flag by name', [odd.status, /unknown flag --no-such-flag/.test(odd.stderr || '')], [2, true]);
   console.log(fail === 0 ? `  all ${pass} selftests passed` : `  ${pass} passed, ${fail} failed`);
   return fail === 0 ? 0 : 1;
 }
@@ -1195,10 +1199,14 @@ function verdictSample() {
 }
 
 if (isCliEntry(import.meta.url)) {
-  refuseUnknownArgvOrExit({
-    boolean: ['--json', '--selftest', '--verdict-sample'],
-    valued: ['--dir']
-  });
+  refuseUnknownArgvOrExit(
+    process.argv.slice(2),
+    {
+      boolean: ['--json', '--selftest', '--verdict-sample'],
+      valued: ['--dir']
+    },
+    { tool: 'seam-sidecar-yield' }
+  );
   const argv = process.argv.slice(2);
   const flag = (n) => argv.includes(n);
   if (flag('--selftest')) process.exit(selftest());
