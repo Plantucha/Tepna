@@ -76,6 +76,12 @@ def test_the_guard_still_takes_down_a_card_that_took_the_route(box):
     assert ("stop", CARD) in box["calls"]
 
 
+def test_a_route_that_was_not_read_refuses_the_join_and_says_so(box, caplog):
+    with caplog.at_level(logging.ERROR):
+        assert ch.wifi_up("card", 5.0, ch.ROUTE_UNREAD, iface=CARD) is False
+    assert box["calls"] == [] and "the default route could not be read before associating" in caplog.text
+
+
 # ── CW3: the release at the start and at the end of the task ────────────────────────────────────────
 def test_a_release_with_the_route_on_the_card_interface_sends_no_command(box, caplog):
     box["route"] = CARD
@@ -89,7 +95,8 @@ def test_a_release_with_a_route_that_was_not_read_sends_no_command_and_warns(box
     with caplog.at_level(logging.WARNING):
         assert ch.wifi_release("card", iface=CARD) is False
     assert box["calls"] == []
-    assert [r.levelname for r in caplog.records] == ["WARNING"] and CARD in caplog.text
+    assert [r.levelname for r in caplog.records] == ["WARNING"]
+    assert f"the default route could not be read — leaving '{CARD}' as it is" in caplog.text
 
 
 @pytest.mark.parametrize("route", [WIRE, None])
@@ -98,7 +105,8 @@ def test_a_release_with_the_route_elsewhere_gives_each_argument_to_the_teardown(
     monkeypatch.setattr(ch, "wifi_down", lambda *a: seen.append(a) or True)
     box["route"] = route
     assert ch.wifi_release("card", 12.0, CARD, "/made-up") is True
-    assert seen == [("card", 12.0, CARD, "/made-up")]
+    assert ch.wifi_release("card", iface=CARD) is True
+    assert seen == [("card", 12.0, CARD, "/made-up"), ("card", 30.0, CARD, None)]
 
 
 def test_a_release_with_no_interface_finds_it_and_judges_that_one(box, monkeypatch):
