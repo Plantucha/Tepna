@@ -12609,6 +12609,138 @@
       T.ok('card · 0 removed prints nothing', card({ levelChangeCount: 0 }).indexOf('change of level') < 0 && card({}).indexOf('change of level') < 0, '');
     });
 
+    group('CPAPDex · a fall closes on the level, as in OxyDex, and each length is in seconds', 'cpapdex-dsp · oxydex-dsp · desaturation · absence', function (T) {
+      var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OL = (_ol && _ol._bare) || _ol;
+      var C = env.CpapDsp || env.CPAPDSP || env.CPAPDex;
+      if (!OL || typeof OL.detectDesatEventsGated !== 'function' || !C || typeof C.detectDesats !== 'function' || typeof C.oximetryLane !== 'function') {
+        T.ok('OxyDex detectDesatEventsGated and CPAPDex detectDesats are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var flat = function (v, k) {
+        var a = [];
+        for (var i = 0; i < k; i++) a.push(v);
+        return a;
+      };
+      /* 96, a fall of 1 point in 2 s, the floor, a rise of 1 point in 2 s, 96. The floor starts at 612 s. */
+      var dip = function (floor) {
+        var a = flat(96, 600);
+        for (var v = 95; v > 89; v--) a.push(v, v);
+        a = a.concat(floor);
+        for (v = 91; v < 96; v++) a.push(v, v);
+        return a.concat(flat(96, 600));
+      };
+      var brief = function (e) {
+        return e.map(function (x) {
+          return [x.duration, x.missingSec || 0, x.nadir];
+        });
+      };
+      var floor = flat(90, 40);
+      T.eq('CONTROL · a clean fall is one event', brief(C.detectDesats(dip(floor), 3)), [[54, 0, 90]]);
+      var one = floor.slice();
+      one[20] = 94;
+      T.eq('one second above the limit does not split a fall', brief(C.detectDesats(dip(one), 3)), [[54, 0, 90]]);
+      var gone = floor.slice();
+      gone[20] = -1;
+      T.eq('one absent second does not split a fall, and it is not in the duration', brief(C.detectDesats(dip(gone), 3)), [[53, 1, 90]]);
+      var ninth = flat(92, 90).map(function (v, i) {
+        return i % 9 === 8 ? 94 : v;
+      });
+      T.eq('a second above the limit in each nine does not remove a fall of 90 s', C.detectDesats(flat(96, 600).concat(ninth, flat(96, 600)), 3).length, 1);
+      T.eq('a plateau of 900 s keeps its length', C.detectDesats(flat(96, 600).concat(flat(88, 900), flat(96, 600)), 3)[0].duration, 900);
+
+      /* THE COPY DECIDES AS THE ORIGINAL. Made-up nights: a random walk with noise, gaps and dead pulses. */
+      var rs = 20261227;
+      var rnd = function () {
+        rs = (rs * 1103515245 + 12345) & 0x7fffffff;
+        return rs / 0x7fffffff;
+      };
+      var facts = function (e) {
+        return e.map(function (x) {
+          return [x.startIdx, x.nadirIdx, x.endIdx, x.duration == null ? x.durationSec : x.duration, x.missingSec || 0, x.depth, x.nadir, x.fallRate, x.pulseValid].join();
+        });
+      };
+      var tally = { nights: 0, events: 0, gated: 0, differ: 0, gatedDiffer: 0, moved: 0 };
+      for (var r = 0; r < 60; r++) {
+        var v = 95,
+          sp = [],
+          pu = [];
+        for (var i = 0; i < 3000; i++) {
+          var step = rnd();
+          if (step < 0.2) v += step < 0.1 ? 1 : -1;
+          else if (step < 0.206) v -= 5;
+          v = Math.max(80, Math.min(98, v));
+          sp.push(rnd() < 0.02 ? null : v);
+          pu.push(r % 3 === 0 && rnd() < 0.45 ? 0 : 60);
+        }
+        for (var q = 0; q < 3; q++) for (var k = Math.floor(rnd() * 2900), j = 0; j < 60; j++) sp[k + j] = null;
+        var oxy = OL.detectDesatEvents(sp, { dropPct: 3, exitPct: 3 });
+        var cp = C.detectDesats(sp, 3);
+        var plain = facts(cp);
+        tally.nights++;
+        tally.events += oxy.length;
+        if (JSON.stringify(facts(oxy)) !== JSON.stringify(plain) || oxy.levelChangeCount !== cp.levelChangeCount) tally.differ++;
+        var g = OL.detectDesatEventsGated(sp, { dropPct: 3, exitPct: 3 }, pu);
+        var starts = cp.map(function (e) {
+          return e.startIdx + ':' + e.endIdx;
+        });
+        var cg = cp
+          .map(function (e) {
+            return C.gateStretches ? C.gateStretches(e, pu, sp) : e;
+          })
+          .filter(function (e, at) {
+            if (!e.artifact && e.startIdx + ':' + e.endIdx !== starts[at]) tally.moved++;
+            return !e.artifact;
+          });
+        tally.gated += g.length;
+        if (JSON.stringify(facts(g)) !== JSON.stringify(facts(cg))) tally.gatedDiffer++;
+      }
+      T.eq('each event of 60 made-up nights is the event of OxyDex', [tally.nights, tally.differ], [60, 0]);
+      T.eq('…and after the self-gate too', tally.gatedDiffer, 0);
+      T.ok('the nights hold events, the gate removes some, and it moves the start or the end of some', tally.events > 300 && tally.gated < tally.events && tally.moved > 0, JSON.stringify(tally));
+
+      /* THE GATE IN THE LANE: a fast fall, a rest of 12 s that stays low by one point, then a slow fall. */
+      var lane = function (sp2, fs, pulse, pfs) {
+        var sig = { 'SpO2.1s': { data: sp2, fs: fs } };
+        if (pulse) sig['Pulse.1s'] = { data: pulse, fs: pfs };
+        return C.oximetryLane({ signals: sig }, sp2.length / fs);
+      };
+      var two = flat(96, 600).concat(flat(91, 15), flat(94, 12), [93, 93], flat(92, 24), flat(96, 600));
+      var L2 = lane(two, 1);
+      T.eq('a fast fall does not remove the slow fall behind it', [L2.desatCount, L2.artifactCount], [1, 0]);
+      T.eq('…and the event starts at the slow fall', L2.events[0].startIdx, 627);
+
+      /* SECONDS. The same 20 falls of 14 s, written at 1 Hz, at 0.5 Hz and at 2 Hz. */
+      var hz1 = flat(96, 600);
+      for (var f = 0; f < 20; f++) hz1 = hz1.concat([94, 94], flat(92, 14), [94, 94], flat(96, 102));
+      var half = hz1.filter(function (_v, at) {
+          return at % 2 === 0;
+        }),
+        twice = [];
+      hz1.forEach(function (x) {
+        twice.push(x, x);
+      });
+      var read = function (o) {
+        return [o.desatCount, o.odi, o.events[0] && o.events[0].duration, o.events[0] && o.events[0].nadirSec];
+      };
+      var at1 = read(lane(hz1, 1));
+      T.eq('CONTROL · 20 falls at 1 Hz', at1.slice(0, 3), [20, +((20 * 3600) / hz1.length).toFixed(2), 14]);
+      T.eq('the same falls at 0.5 Hz give the same count, rate, duration and time', read(lane(half, 0.5)), at1);
+      T.eq('…and at 2 Hz', read(lane(twice, 2)), at1);
+      T.eq(
+        'a pulse channel at another rate stays beside its own SpO2 seconds',
+        lane(
+          hz1,
+          1,
+          half.map(function () {
+            return 60;
+          }),
+          0.5
+        ).events[19].pulseValid,
+        1
+      );
+    });
+
     group('OXY-L3 to L6 · a long desaturation keeps its length, and no uncited band paints a value', 'oxydex-dsp · oxydex-render · desaturation · absence', function (T) {
       var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OL = (_ol && _ol._bare) || _ol;
