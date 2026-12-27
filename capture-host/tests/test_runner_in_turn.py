@@ -30,7 +30,7 @@ class Runners:
             self.log.append(f"{tag} closed")
 
     def remember(self, tag, addr=A):
-        t = asyncio.create_task(capture.run_in_turn(self.ending, addr, "Ring", lambda: self._run(tag)))
+        t = asyncio.create_task(capture.start_in_turn(self.ending, addr, "Ring", lambda: self._run(tag)))
         capture.register_runner(self.device_tasks, self.tasks, addr, t, self.ending)
         return t
 
@@ -173,7 +173,7 @@ def test_a_runner_with_nothing_before_it_leaves_the_card_alone():
         async def run():
             ran.append(1)
 
-        await capture.run_in_turn({}, A, "Quiet", run)
+        await capture.start_in_turn({}, A, "Quiet", run)
         assert ran == [1] and "Quiet" not in capture.STATUS["devices"]
 
     asyncio.run(go())

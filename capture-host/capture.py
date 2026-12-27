@@ -16492,7 +16492,7 @@ def _note_ending(ending: "dict | None", addr, task) -> None:
         ending[addr] = {t for t in ending.get(addr, ()) if not t.done()} | {task}
 
 
-async def run_in_turn(ending: dict, addr, name: str, run) -> None:
+async def start_in_turn(ending: dict, addr, name: str, run) -> None:
     """Start `run()` after each cancelled runner of this address is done. Two runners on one address use
     the same file names, and the close of the old one removes a file with no row in it: that file could
     be the one that the new runner writes, and its writer counted no lost row."""
@@ -16509,7 +16509,7 @@ def register_runner(device_tasks: dict, tasks: list, addr, new_task, ending: "di
     A device has one BLE link, so it must have one runner: a re-Remember of a running address replaces its
     runner rather than spawning a second that races it. A device with no address is tracked only in `tasks`
     (it cannot dedupe by key, but such a device is refused upstream anyway). `ending` keeps the incumbent
-    until it is done, and `run_in_turn` waits on it."""
+    until it is done, and `start_in_turn` waits on it."""
     old = device_tasks.get(addr) if addr else None
     if old is not None and old is not new_task and not old.done():
         old.cancel()  # its finally closes writers + discards header-only files
@@ -19307,7 +19307,7 @@ async def main():
         # Supervised: a runner that raises must not take the device down for the night (see supervise()).
         addr = dev.get("address")
         _t = asyncio.create_task(
-            run_in_turn(runners_ending, addr, dev.get("name") or addr, lambda: supervise(runner, dev, root, notifier))
+            start_in_turn(runners_ending, addr, dev.get("name") or addr, lambda: supervise(runner, dev, root, notifier))
         )
         TASK_LABELS[id(_t)] = f"{dev.get('name')} runner"
         register_runner(device_tasks, tasks, addr, _t, runners_ending)  # dedupe a re-Remember by address
