@@ -29,7 +29,20 @@ window.evBadge = evBadge;
 (function (global) {
   'use strict';
 
-  const C = { teal: '#3DE0D0', blue: '#58A6FF', green: '#39D98A', amber: '#FFB84D', red: '#FF6B7A', purple: '#a78bfa', grid: 'rgba(255,255,255,.07)', axis: 'rgba(255,255,255,.14)', dim: '#6F8096' };
+  /* THE CHART COLOURS ARE THE PAGE'S TOKENS, so one drawing serves both themes: an SVG attribute takes
+     `var()` as any style does, and the browser resolves it again when the theme changes. The literal
+     after each comma is the dark value, for a document that does not carry the stylesheet. */
+  const C = {
+    teal: 'var(--teal,#3DE0D0)',
+    blue: 'var(--blue,#58A6FF)',
+    green: 'var(--green,#39D98A)',
+    amber: '#FFB84D',
+    red: 'var(--red,#FF6B7A)',
+    purple: 'var(--purple,#a78bfa)',
+    grid: 'var(--chart-grid,rgba(255,255,255,.07))',
+    axis: 'var(--chart-axis,rgba(255,255,255,.14))',
+    dim: 'var(--dim,#6F8096)'
+  };
 
   // ─── envelope pyramid ─────────────────────────────────────────────────────────
   function buildEnvelope(int16, factor) {
@@ -75,6 +88,51 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   //  ECGScope — interactive canvas
   // ════════════════════════════════════════════════════════════════════════
+  /* A canvas does not resolve `var()`, so its inks are read from the tokens at draw time. With no page
+     (the headless harness) each ink takes its dark value. */
+  function canvasInks() {
+    const cs = typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.body ? getComputedStyle(document.body) : null;
+    const v = (name, dark) => (cs && typeof cs.getPropertyValue === 'function' ? String(cs.getPropertyValue(name) || '').trim() : '') || dark;
+    return {
+      teal: v('--teal', '#3DE0D0'),
+      blue: v('--blue', '#58A6FF'),
+      amber: v('--amber', '#FFB84D'),
+      red: v('--red', '#FF6B7A'),
+      purple: v('--purple', '#a78bfa'),
+      text: v('--text2', '#a9bacb'),
+      clsN: v('--cls-n', '#199e60'),
+      clsV: v('--cls-v', '#d65db1'),
+      clsS: v('--cls-s', '#4b93f0'),
+      clsU: v('--cls-u', '#5d7186'),
+      band: v('--scope-band', 'rgba(88,166,255,.16)'),
+      dim: v('--dim', '#6F8096'),
+      grid: v('--scope-grid', 'rgba(255,255,255,.05)'),
+      gridMajor: v('--scope-grid-major', 'rgba(255,255,255,.12)'),
+      low: v('--scope-low', 'rgba(255,107,122,.10)'),
+      hole: v('--scope-hole', 'rgba(148,163,184,.22)'),
+      mini: v('--scope-mini', 'rgba(61,224,208,.45)'),
+      view: v('--scope-view', 'rgba(88,166,255,.18)')
+    };
+  }
+  /* The finest pair of steps whose fine rule leaves 6 px or more. Time in seconds, voltage in µV. A
+     null fine step means that only the heavy rule fits; two nulls mean that no rule fits. */
+  function scopeGridSteps(pxPerSec, pxPerUv) {
+    const pick = (steps, px) => {
+      for (let i = 0; i < steps.length; i++) {
+        if (steps[i] * px >= 6) return i + 1 < steps.length ? [steps[i], steps[i + 1]] : [null, steps[i]];
+      }
+      return [null, null];
+    };
+    const t = pick([0.04, 0.2, 1, 5, 30, 300, 1800], pxPerSec);
+    const v = pick([100, 500, 2500, 10000], pxPerUv);
+    return { tFine: t[0], tHeavy: t[1], vFine: v[0], vHeavy: v[1] };
+  }
+  function scopeGridNote(st) {
+    const time = (s) => (s < 1 ? s * 1000 + ' ms' : s < 60 ? s + ' s' : s / 60 + ' min');
+    const pair = (fine, heavy, fmt) => (heavy == null ? null : fine == null ? fmt(heavy) : fmt(fine) + ' / ' + fmt(heavy));
+    return [pair(st.tFine, st.tHeavy, time), pair(st.vFine, st.vHeavy, (u) => u / 1000 + ' mV')].filter(Boolean).join(' · ');
+  }
+
   class ECGScope {
     constructor(canvas, mini) {
       this.canvas = canvas;
@@ -83,6 +141,11 @@ window.evBadge = evBadge;
       this.mctx = mini ? mini.getContext('2d') : null;
       this.data = null;
       this.view = { start: 0, span: 0 }; // sample-domain viewport
+      this.sel = null; // index of the selected beat
+      /* The lanes share the plot's gutter and its view, so one instant has one x on both canvases. */
+      const lanes = typeof document !== 'undefined' && document.getElementById ? document.getElementById('ecgLanes') : null;
+      this.lanes = lanes && typeof lanes.getContext === 'function' ? lanes : null;
+      this.lctx = this.lanes ? this.lanes.getContext('2d') : null;
       this._bindEvents();
     }
 
@@ -129,17 +192,64 @@ window.evBadge = evBadge;
       const pad = (hi - lo) * 0.08 || 100;
       this.yLo = lo - pad;
       this.yHi = hi + pad;
-      // default view: first ~10 s (or whole if short)
+      /* Default view: ~10 s from the first scored beat (or the whole record if short). The settling floor
+         leaves the first minutes unscored, so a view from sample 0 showed a trace with no beat mark. */
       const tenS = Math.min(this.N, 10 * this.fs);
-      this.view = { start: 0, span: tenS };
+      const p0 = this.peakSamp.length ? this.peakSamp[0] - 0.6 * this.fs : 0;
+      this.view = { start: Math.max(0, Math.min(this.N - tenS, p0)), span: tenS };
+      this.sel = this.nearestBeat(this.view.start + tenS / 2);
       this.resize();
       this.draw();
       this.drawMini();
+      renderOverview(this);
+    }
+
+    /* The left gutter holds the voltage labels and the lane names. Values in CSS px. */
+    gutter(cssW) {
+      return cssW < 560 ? 46 : 92;
+    }
+    /* The index of the beat nearest to a sample position, or null for a record with no beat. */
+    nearestBeat(samp) {
+      let best = null,
+        d = Infinity;
+      for (let k = 0; k < this.peakSamp.length; k++) {
+        const e = Math.abs(this.peakSamp[k] - samp);
+        if (e < d) {
+          d = e;
+          best = k;
+        }
+      }
+      return best;
+    }
+    selectBeat(k) {
+      if (!this.data || !(k >= 0 && k < this.peakSamp.length)) return;
+      this.sel = k;
+      const ps = this.peakSamp[k],
+        { start, span } = this.view;
+      if (ps < start + span * 0.04 || ps > start + span * 0.96) this.goToSec(ps / this.fs);
+      else this.draw();
+      renderBeatPanel(this);
+    }
+    /* The events with their place in the samples, in order. */
+    eventSamples() {
+      return ((this.data && this.data.events) || [])
+        .filter((e) => Number.isFinite(e._sec))
+        .map((e) => ({ e, samp: secToSample(e._sec, this.times, this.peakSamp, this.fs) }))
+        .sort((a, b) => a.samp - b.samp);
+    }
+    /* Moves the window to the first event after its centre, and returns to the first one at the end. */
+    nextEvent() {
+      const ev = this.eventSamples();
+      if (!ev.length) return;
+      const c = this.view.start + this.view.span / 2;
+      const { samp } = ev.find((x) => x.samp > c + 0.5 * this.fs) || ev[0];
+      this.goToSec(samp / this.fs);
+      this.selectBeat(this.nearestBeat(samp));
     }
 
     resize() {
       const dpr = window.devicePixelRatio || 1;
-      for (const cv of [this.canvas, this.mini]) {
+      for (const cv of [this.canvas, this.lanes, this.mini]) {
         if (!cv) continue;
         const r = cv.getBoundingClientRect();
         cv.width = Math.max(2, Math.round(r.width * dpr));
@@ -224,10 +334,11 @@ window.evBadge = evBadge;
         H = this.canvas.height;
       const dpr = window.devicePixelRatio || 1;
       ctx.clearRect(0, 0, W, H);
-      const padL = 4 * dpr,
-        padR = 4 * dpr,
-        padT = 6 * dpr,
-        padB = 18 * dpr;
+      const K = canvasInks();
+      const padL = this.gutter(W / dpr) * dpr,
+        padR = 10 * dpr,
+        padT = 12 * dpr,
+        padB = 22 * dpr;
       const plotW = W - padL - padR,
         plotH = H - padT - padB;
       const { start, span } = this.view;
@@ -236,36 +347,81 @@ window.evBadge = evBadge;
       const vs = this._viewScale(start, span, f);
       const sy = (v) => padT + ((vs.hi - v) / (vs.hi - vs.lo)) * plotH;
 
-      // baseline grid (major every 0.2 s on the time axis at this zoom)
-      ctx.strokeStyle = C.grid;
-      ctx.lineWidth = 1;
       const secStart = start / this.fs,
         secSpan = span / this.fs;
+      const sx = (t) => padL + ((t - secStart) / secSpan) * plotW;
+
+      /* ── THE GRID IS A SCALE ── the rules sit on whole multiples of a named time and a named
+         voltage, so they move and stretch with the trace. The heavy rules are the ECG paper's own,
+         200 ms and 0.5 mV, with 40 ms and 0.1 mV between them. A zoom that would put the rules closer
+         than 6 px takes the next step up. The legend under the plot names the steps in use. */
+      const step = scopeGridSteps(plotW / secSpan / dpr, plotH / (vs.hi - vs.lo) / dpr);
+      const rules = (at, n0, n1, vertical, col) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let k = n0; k <= n1; k++) {
+          const p = Math.round(at(k)) + 0.5;
+          ctx.moveTo(vertical ? p : padL, vertical ? padT : p);
+          ctx.lineTo(vertical ? p : padL + plotW, vertical ? padT + plotH : p);
+        }
+        ctx.stroke();
+      };
+      const ruleT = (st, col) => st && rules((k) => sx(k * st), Math.ceil(secStart / st - 1e-9), Math.floor((secStart + secSpan) / st + 1e-9), true, col);
+      const ruleV = (st, col) => st && rules((k) => sy(k * st), Math.ceil(vs.lo / st), Math.floor(vs.hi / st), false, col);
+      ruleT(step.tFine, K.grid);
+      ruleV(step.vFine, K.grid);
+      ruleT(step.tHeavy, K.gridMajor);
+      ruleV(step.vHeavy, K.gridMajor);
+      this.gridNote = scopeGridNote(step);
+      const noteEl = typeof document !== 'undefined' && document.getElementById ? document.getElementById('scopeGridNote') : null;
+      if (noteEl) noteEl.textContent = this.gridNote;
+
+      // ── the selected beat's window ──
+      const selP = this.sel != null ? this.peakSamp[this.sel] : null;
+      if (selP != null) {
+        const b0 = Math.max(padL, sx((selP - BEAT_PRE_S * this.fs) / this.fs)),
+          b1 = Math.min(padL + plotW, sx((selP + BEAT_POST_S * this.fs) / this.fs));
+        if (b1 > b0) {
+          ctx.fillStyle = K.band;
+          ctx.fillRect(b0, padT, Math.max(b1 - b0, 2 * dpr), plotH);
+        }
+      }
+
+      // ── voltage axis, on the grid's own heavy rules ──
+      ctx.fillStyle = K.dim;
+      ctx.font = 11 * dpr + 'px IBM Plex Mono, monospace';
+      ctx.textAlign = 'right';
+      const vStep = step.vHeavy;
+      if (vStep) {
+        const every = Math.max(1, Math.ceil((22 * dpr) / ((vStep / (vs.hi - vs.lo)) * plotH)));
+        for (let k = Math.ceil(vs.lo / vStep); k <= Math.floor(vs.hi / vStep); k++) {
+          if (k % every) continue;
+          const y = sy(k * vStep);
+          if (y > padT + 4 * dpr && y < padT + plotH - 2 * dpr) ctx.fillText(((k * vStep) / 1000).toFixed(1) + (padL > 60 * dpr ? ' mV' : ''), padL - 8 * dpr, y + 4 * dpr);
+        }
+      }
+
+      // time axis
       const tick = scopeAxisTick(secSpan);
-      ctx.fillStyle = C.dim;
-      ctx.font = 10 * dpr + 'px IBM Plex Mono, monospace';
       ctx.textAlign = 'center';
       for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick) {
         const x = padL + ((t - secStart) / secSpan) * plotW;
-        ctx.beginPath();
-        ctx.moveTo(x, padT);
-        ctx.lineTo(x, padT + plotH);
-        ctx.stroke();
-        ctx.fillText(scopeAxisLabel(t, secSpan), x, H - 5 * dpr);
+        if (x < W - 24 * dpr) ctx.fillText(scopeAxisLabel(t, secSpan), x, H - 7 * dpr); // a label at the edge would be cut
       }
       /* …and the axis names an assumed rate once, at its right edge. One marker, not one per tick:
          the statement is about the whole axis. */
       if (this.fsSource === 'assumed') {
         ctx.textAlign = 'right';
-        ctx.fillStyle = C.amber;
+        ctx.fillStyle = K.amber;
         ctx.fillText('⚠ seconds from an assumed ' + this.fs + ' Hz', padL + plotW, H - 5 * dpr);
         ctx.textAlign = 'center';
-        ctx.fillStyle = C.dim;
+        ctx.fillStyle = K.dim;
       }
 
       // ── greyed SQI-excluded spans ──
       if (this.sqi.length && this.times.length) {
-        ctx.fillStyle = 'rgba(255,107,122,.10)';
+        ctx.fillStyle = K.low;
         let runS = null;
         for (let k = 0; k < this.sqi.length; k++) {
           const bad = this.sqi[k] < 0.3;
@@ -290,14 +446,14 @@ window.evBadge = evBadge;
           const x0 = Math.max(padL, padL + ((sp.t0 - secStart) / secSpan) * plotW);
           const x1 = Math.min(padL + plotW, padL + ((sp.t1 - secStart) / secSpan) * plotW);
           if (!(x1 > x0)) continue;
-          ctx.fillStyle = 'rgba(148,163,184,.22)';
+          ctx.fillStyle = K.hole;
           ctx.fillRect(x0, padT, x1 - x0, plotH);
           /* The label is the point of the span, not decoration: the shading alone reads as a
              quality tint, and this strip's other tint means low beat quality — a different
              sentence. Drawn only where the span is wide enough to hold the words. */
           if (x1 - x0 > 96 * dpr) {
             ctx.save();
-            ctx.fillStyle = C.dim;
+            ctx.fillStyle = K.dim;
             ctx.textAlign = 'center';
             ctx.fillText('flat trace — not measured', (x0 + x1) / 2, padT + 12 * dpr);
             ctx.restore();
@@ -313,8 +469,9 @@ window.evBadge = evBadge;
       ctx.beginPath();
       ctx.rect(padL, padT, plotW, plotH);
       ctx.clip();
-      ctx.strokeStyle = C.teal;
-      ctx.lineWidth = 1 * dpr;
+      ctx.strokeStyle = K.teal;
+      ctx.lineWidth = (f === 1 ? 1.6 : 1) * dpr;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       if (f === 1) {
         // direct polyline
@@ -350,14 +507,18 @@ window.evBadge = evBadge;
           const x = padL + ((ps - start) / span) * plotW;
           const good = !this.sqi.length || this.sqi[k] >= 0.3;
           const typ = this.types ? this.types[k] : 'N';
-          let col = good ? C.amber : C.red;
+          let col = good ? K.amber : K.red;
           if (typ === 'V')
-            col = C.purple; // PVC
-          else if (typ === 'S') col = C.blue; // PAC
-          const yTop = sy(this.data.int16[Math.round(ps)] || 0) - 6 * dpr;
+            col = K.clsV; // PVC
+          else if (typ === 'S') col = K.clsS; // PAC
+          /* The window scale can put the top of a QRS past the plot box, and the clip then hid the
+             marker with it. The marker stays inside the box. */
+          const uv = this.data.int16[Math.round(ps)];
+          if (uv === undefined) continue; // ∅ no sample at this place, so there is no height to mark
+          const yTop = Math.max(padT + (typ === 'N' ? 5 : 17) * dpr, sy(uv) - 6 * dpr);
           ctx.fillStyle = col;
           ctx.beginPath();
-          ctx.arc(x, yTop, (typ === 'N' ? 2.4 : 3.2) * dpr, 0, 2 * Math.PI);
+          ctx.arc(x, yTop, (typ === 'N' ? 3.4 : 4) * dpr, 0, 2 * Math.PI);
           ctx.fill();
           /* ∅ S3 (Tern batch 156) — "NOT NORMAL" IS NOT A DIAGNOSIS. The classifier owns four
              labels, and 'U' is the one it writes for a beat it could not assess at all — low SQI, no
@@ -369,11 +530,131 @@ window.evBadge = evBadge;
           const _mark = beatMarkLabel(typ);
           if (_mark) {
             ctx.fillStyle = col;
-            ctx.font = 9 * dpr + 'px IBM Plex Mono, monospace';
+            ctx.font = 11 * dpr + 'px IBM Plex Mono, monospace';
             ctx.textAlign = 'center';
             ctx.fillText(_mark, x, yTop - 5 * dpr);
           }
         }
+      }
+      ctx.restore();
+      this.drawLanes(K);
+    }
+
+    /* ── THE LANES ── R peaks, beat class, signal quality and events, on the plot's view and gutter.
+       A lane states only what the analysis holds: a beat the classifier could not read is grey, a flat
+       span is hatched as not measured, and a window with no event says so in words. */
+    drawLanes(K) {
+      if (!this.lctx || !this.data) return;
+      const ctx = this.lctx,
+        W = this.lanes.width,
+        H = this.lanes.height,
+        dpr = window.devicePixelRatio || 1;
+      ctx.clearRect(0, 0, W, H);
+      const padL = this.gutter(W / dpr) * dpr,
+        plotW = W - padL - 10 * dpr,
+        rowH = H / 4;
+      const { start, span } = this.view;
+      const x = (samp) => padL + ((samp - start) / span) * plotW;
+      const end = start + span;
+      const narrow = padL < 60 * dpr;
+      const names = narrow ? ['R', 'Class', 'SQI', 'Event'] : ['R peaks', 'Beat class', 'Signal quality', 'Events'];
+      ctx.font = 11 * dpr + 'px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = K.text;
+        ctx.fillText(names[i], 2 * dpr, rowH * i + rowH / 2 + 4 * dpr);
+        if (i) {
+          ctx.fillStyle = K.grid;
+          ctx.fillRect(0, Math.round(rowH * i), W, dpr);
+        }
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, 0, plotW, H);
+      ctx.clip();
+      const P = this.peakSamp;
+      if (this.sel != null) {
+        const b0 = x(P[this.sel] - BEAT_PRE_S * this.fs),
+          b1 = x(P[this.sel] + BEAT_POST_S * this.fs);
+        ctx.fillStyle = K.band;
+        ctx.fillRect(b0, 0, Math.max(b1 - b0, 2 * dpr), H);
+      }
+      /* A beat's segment runs to the middle of each neighbour interval. Past 0.8 s it stops, so a
+         dropout stays open and does not take the class of the beat beside it. */
+      const cap = 0.8 * this.fs;
+      const vis = [];
+      for (let k = 0; k < P.length; k++) if (P[k] > start - cap && P[k] < end + cap) vis.push(k);
+      const seg = (k) => [x(P[k] - Math.min(cap, k > 0 ? (P[k] - P[k - 1]) / 2 : cap)), x(P[k] + Math.min(cap, k + 1 < P.length ? (P[k + 1] - P[k]) / 2 : cap))];
+      const gap = vis.length && plotW / vis.length > 8 * dpr ? 1.5 * dpr : 0;
+      const col = { N: K.clsN, V: K.clsV, S: K.clsS, U: K.clsU };
+      const low = (k) => this.sqi.length && this.sqi[k] < 0.3;
+      for (const k of vis) {
+        ctx.fillStyle = low(k) ? K.red : K.amber;
+        ctx.fillRect(x(P[k]) - dpr, rowH * 0.22, 2 * dpr, rowH * 0.56);
+      }
+      // rare classes last, and never under 2 px, so a wide window does not paint over them
+      if (this.types)
+        for (const cls of ['N', 'U', 'S', 'V'])
+          for (const k of vis) {
+            if (this.types[k] !== cls) continue;
+            const [a, b] = seg(k);
+            ctx.fillStyle = col[cls];
+            ctx.fillRect(a, rowH * 1.24, Math.max(b - a - gap, (cls === 'N' ? 0.5 : 2) * dpr), rowH * 0.52);
+          }
+      if (this.sqi.length)
+        for (const pass of [false, true])
+          for (const k of vis) {
+            if (!!low(k) !== pass || !Number.isFinite(this.sqi[k])) continue;
+            const [a, b] = seg(k),
+              h = Math.max(0.06, Math.min(1, this.sqi[k])) * rowH * 0.66;
+            ctx.fillStyle = pass ? K.red : K.mini;
+            ctx.fillRect(a, rowH * 2.85 - h, Math.max(b - a, dpr), h);
+          }
+      /* The settling floor: the trace is there and no beat of it was scored. */
+      const st = this.data.settle;
+      if (st && st.applied && Number.isFinite(st.a) && Number.isFinite(st.b))
+        for (const [s0, s1] of [
+          [0, st.a],
+          [st.b, this.N]
+        ]) {
+          const a = Math.max(padL, x(s0)),
+            b = Math.min(padL + plotW, x(s1));
+          if (!(b > a)) continue;
+          ctx.fillStyle = K.hole;
+          ctx.fillRect(a, 0, b - a, rowH * 3);
+          if (b - a > 190 * dpr) {
+            ctx.fillStyle = K.text;
+            ctx.fillText('settling time · not analysed', a + 8 * dpr, rowH * 1.5 + 4 * dpr);
+          }
+        }
+      for (const sp of this.flatSpans) {
+        if (!sp || !(sp.t1 > sp.t0)) continue;
+        ctx.fillStyle = K.hole;
+        ctx.fillRect(x(sp.t0 * this.fs), 0, x(sp.t1 * this.fs) - x(sp.t0 * this.fs), rowH * 3);
+      }
+      const ev = this.eventSamples().filter((o) => o.samp >= start && o.samp <= end);
+      const yE = rowH * 3.5;
+      let lastText = -Infinity;
+      ctx.font = 11 * dpr + 'px IBM Plex Mono, monospace';
+      for (const { e, samp } of ev) {
+        const ex = x(samp);
+        ctx.fillStyle = K.purple;
+        ctx.beginPath();
+        ctx.moveTo(ex, yE - 5 * dpr);
+        ctx.lineTo(ex + 5 * dpr, yE + 5 * dpr);
+        ctx.lineTo(ex - 5 * dpr, yE + 5 * dpr);
+        ctx.fill();
+        const name = String(e.impulse).replace(/_/g, ' '),
+          w = ctx.measureText(name).width;
+        if (ev.length <= 6 && ex > lastText && ex + 10 * dpr + w < padL + plotW) {
+          ctx.fillStyle = K.text;
+          ctx.fillText(name, ex + 9 * dpr, yE + 4 * dpr);
+          lastText = ex + 18 * dpr + w;
+        }
+      }
+      if (!ev.length) {
+        ctx.fillStyle = K.dim;
+        ctx.fillText('no event in this window', padL + 4 * dpr, yE + 4 * dpr);
       }
       ctx.restore();
     }
@@ -384,10 +665,11 @@ window.evBadge = evBadge;
         W = this.mini.width,
         H = this.mini.height;
       ctx.clearRect(0, 0, W, H);
+      const K = canvasInks();
       const env = this.pyr[4096] || this.pyr[512];
       if (!env) return;
       const sy = (v) => 2 + ((this.yHi - v) / (this.yHi - this.yLo)) * (H - 4);
-      ctx.strokeStyle = 'rgba(61,224,208,.45)';
+      ctx.strokeStyle = K.mini;
       ctx.lineWidth = 1;
       ctx.beginPath();
       const nB = env.mins.length;
@@ -400,9 +682,9 @@ window.evBadge = evBadge;
       // viewport rect
       const x0 = (this.view.start / this.N) * W,
         x1 = ((this.view.start + this.view.span) / this.N) * W;
-      ctx.fillStyle = 'rgba(88,166,255,.18)';
+      ctx.fillStyle = K.view;
       ctx.fillRect(x0, 0, Math.max(2, x1 - x0), H);
-      ctx.strokeStyle = C.blue;
+      ctx.strokeStyle = K.blue;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(x0, 0.5, Math.max(2, x1 - x0), H - 1);
     }
@@ -461,7 +743,8 @@ window.evBadge = evBadge;
           if (!this.data) return;
           e.preventDefault();
           const r = cv.getBoundingClientRect();
-          const frac = (e.clientX - r.left) / r.width;
+          const g = this.gutter(r.width);
+          const frac = Math.max(0, Math.min(1, (e.clientX - r.left - g) / (r.width - g - 10)));
           this.zoom(e.deltaY > 0 ? 1.25 : 0.8, frac);
         },
         { passive: false }
@@ -476,17 +759,40 @@ window.evBadge = evBadge;
         if (!drag || !this.data) return;
         const r = cv.getBoundingClientRect();
         const dPx = e.clientX - drag.x;
-        const dSamp = (-dPx / r.width) * this.view.span;
+        const dSamp = (-dPx / (r.width - this.gutter(r.width) - 10)) * this.view.span;
         let start = Math.max(0, Math.min(this.N - this.view.span, drag.start + dSamp));
         this.view.start = start;
         this.draw();
         this.drawMini();
         this._emit();
       });
-      const end = (e) => {
-        drag = null;
-        cv.style.cursor = 'grab';
+      const pick = (el, e) => {
+        const r = el.getBoundingClientRect(),
+          g = this.gutter(r.width);
+        const k = this.nearestBeat(this.view.start + ((e.clientX - r.left - g) / (r.width - g - 10)) * this.view.span);
+        if (k != null) this.selectBeat(k);
       };
+      const end = (e) => {
+        // a press that did not move is a click: it selects the nearest beat
+        if (drag && this.data && e.type === 'pointerup' && Math.abs(e.clientX - drag.x) < 4) pick(cv, e);
+        drag = null;
+        cv.style.cursor = '';
+      };
+      if (this.lanes) this.lanes.addEventListener('click', (e) => this.data && pick(this.lanes, e));
+      const nx = typeof document !== 'undefined' && document.getElementById ? document.getElementById('evNext') : null;
+      if (nx && nx.addEventListener) nx.addEventListener('click', () => this.nextEvent());
+      /* The page can change width with no window resize: the scroll bar appears with the results. */
+      if (typeof ResizeObserver === 'function') {
+        let w0 = 0;
+        new ResizeObserver(() => {
+          const w = Math.round(cv.getBoundingClientRect().width);
+          if (!this.data || !w || w === w0) return;
+          w0 = w;
+          this.resize();
+          this.draw();
+          this.drawMini();
+        }).observe(cv);
+      }
       cv.addEventListener('pointerup', end);
       cv.addEventListener('pointercancel', end);
       // click on minimap to jump
@@ -518,6 +824,314 @@ window.evBadge = evBadge;
         }
       });
     }
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  //  THE FIRST SCREEN — tiles, selected beat, three panels
+  // ════════════════════════════════════════════════════════════════════════
+  /* Every figure here is read from the finished result. This block derives no metric: an absent value
+     prints an em dash, and each figure carries its own registry badge. */
+  const BEAT_PRE_S = 0.3,
+    BEAT_POST_S = 0.5;
+  const CLS_NAME = { N: 'Normal', V: 'PVC', S: 'PAC', U: 'Not assessed' };
+  const CLS_VAR = { N: 'var(--cls-n)', V: 'var(--cls-v)', S: 'var(--cls-s)', U: 'var(--cls-u)' };
+  const ovNum = (v, d) => (v == null || !Number.isFinite(v) ? '—' : d == null ? String(v) : v.toFixed(d));
+  const ovIcon = (n) => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  const ovBadge = (label) => (typeof window.evBadge === 'function' ? window.evBadge(label) : '');
+  const ovEl = (id) => (typeof document !== 'undefined' && document.getElementById ? document.getElementById(id) : null);
+
+  /* `_sec` runs on the recorder's clock, and the plot runs on samples. After a dropout the two differ
+     by its length, so an instant is placed from the beat nearest to it in time. An instant inside a
+     dropout holds no sample: it goes to the edge, never past the next beat. */
+  function secToSample(sec, times, peaks, fs) {
+    const n = Math.min(times.length, peaks.length);
+    let lo = 0,
+      hi = n;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (times[m] <= sec) lo = m + 1;
+      else hi = m;
+    }
+    const at = (k) => peaks[k] + (sec - times[k]) * fs;
+    const a = lo - 1; // the last beat at or before the instant
+    if (!n || !Number.isFinite(times[a < 0 ? 0 : a])) return sec * fs;
+    if (a < 0) return at(0);
+    if (lo >= n || !Number.isFinite(times[lo])) return at(a);
+    return sec - times[a] <= times[lo] - sec ? Math.min(at(a), peaks[lo]) : Math.max(at(lo), peaks[a]);
+  }
+
+  /* The interval that ends at beat k, or the reason that nobody measured it. The recorder's clock and
+     the sample count disagree across a dropout, and an amplifier at rest hides beats. */
+  const BEAT_HOLE_S = 0.1;
+  function beatInterval(scope, k) {
+    if (!(k > 0)) return { ms: null, why: 'first beat of the recording' };
+    const p = scope.peakSamp[k],
+      q = scope.peakSamp[k - 1],
+      fs = scope.fs,
+      dSamp = (p - q) / fs,
+      dClock = scope.times[k] - scope.times[k - 1];
+    if (Number.isFinite(dClock) && Math.abs(dClock - dSamp) > BEAT_HOLE_S) return { ms: null, why: 'a dropout lies between the two beats' };
+    if (scope.flatSpans.some((s) => s && s.t0 * fs < p && s.t1 * fs > q)) return { ms: null, why: 'a flat signal lies between the two beats' };
+    return { ms: Math.round((Number.isFinite(dClock) ? dClock : dSamp) * 1000), why: null };
+  }
+
+  /* A small trend with no axis. It breaks at a null, as `lineChart` does. */
+  function sparkline(pts) {
+    const fin = pts.filter((p) => Number.isFinite(p.y));
+    if (fin.length < 2) return '';
+    const xs = pts.map((p) => p.x),
+      ys = fin.map((p) => p.y);
+    const x0 = arrMinL(xs),
+      x1 = arrMaxL(xs),
+      y0 = arrMinL(ys),
+      top = outlierTop(ys),
+      y1 = top != null ? top : arrMaxL(ys);
+    let d = '',
+      up = true;
+    for (const p of pts) {
+      if (!Number.isFinite(p.y)) {
+        up = true;
+        continue;
+      }
+      d += (up ? 'M' : 'L') + (((p.x - x0) / (x1 - x0 || 1)) * 84 + 1).toFixed(1) + ' ' + (25 - ((Math.min(p.y, y1) - y0) / (y1 - y0 || 1)) * 22).toFixed(1);
+      up = false;
+    }
+    return `<svg class="ov-spark" viewBox="0 0 86 28" aria-hidden="true"><path d="${d}"/></svg>`;
+  }
+
+  function overviewTiles(r) {
+    const refused = r.epochsRefused || [];
+    const ser = (key) =>
+      (r.epochs || [])
+        .map((e) => ({ x: e.tMin, y: e[key] }))
+        .concat(refused.map((e) => ({ x: e.tMin, y: null })))
+        .sort((a, b) => a.x - b.x);
+    const basis = r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording';
+    const absent = (reason) => 'unmeasured · ' + (reason || r.hrvAbsentReason || 'the analysis stated no reason');
+    const tile = (icon, name, label, v, unit, sub, extra) =>
+      `<div class="ov-tile"><div class="ov-ti">${ovIcon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
+    /* Without an epoch median the figure is the whole recording, and the label says so. */
+    const hr = Number.isFinite(r.dispHr) ? r.dispHr : r.hr,
+      hrBasis = Number.isFinite(r.dispHr) ? basis : 'whole recording';
+    const an = r.analyzablePct;
+    const disc = (t) => `<span class="ov-disc"><span class="ev ev-${t}"></span>${t}</span>`;
+    return (
+      tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(), sparkline(ser('hr'))) +
+      tile('pulse', 'rMSSD', 'rMSSD', ovNum(r.dispRm), 'ms', Number.isFinite(r.dispRm) ? basis : absent(), sparkline(ser('rmssd'))) +
+      tile('pulse', 'SDNN', 'SDNN', ovNum(r.dispSd), 'ms', Number.isFinite(r.dispSd) ? basis : absent(), sparkline(ser('sdnn'))) +
+      tile(
+        'check',
+        'Signal quality',
+        '% Analyzable',
+        ovNum(an),
+        '%',
+        Number.isFinite(an) ? 'of the recording is analyzable' : absent(r.analyzablePctReason),
+        Number.isFinite(an) ? `<div class="ov-meter" aria-hidden="true"><i style="height:${Math.max(0, Math.min(100, an))}%"></i></div>` : ''
+      ) +
+      `<div class="ov-tile"><div class="ov-ti">${ovIcon('shield')}</div><div class="ov-tb"><div class="ov-tl">Evidence, per figure</div><div class="ov-discs">${disc('measured')}${disc('validated')}${disc('emerging')}</div></div></div>`
+    );
+  }
+
+  /* Three figures over the drift charts, read from the same two objects as the charts. No second clock,
+     no tiles: the charts below then state the reason. */
+  function clockTiles(dp, ax) {
+    const st = ax && ax.ok !== false && ax.stability;
+    const night = dp && dp.night;
+    if (!st || !night) return '';
+    const S = SQ_DRIFT_SERIES;
+    const div = (dp.windows || []).map((w) => w.residFirstMs).filter(Number.isFinite);
+    /* A rate that the engine measured and declined to use is no result (Clock Contract §7). */
+    const refused = ax.applied === false ? ax.reason || 'the clock engine did not use this rate' : null;
+    const curve = (refused ? [] : st.curve || []).filter((c) => c && c.tauSec > 0 && c.adevPpm > 0);
+    const end = curve[curve.length - 1];
+    const tile = (name, id, v, unit, sub) =>
+      `<div class="ov-tile"><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(id)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div></div>`;
+    const span = Number.isFinite(night.spanMs) ? (night.spanMs / 3600000).toFixed(1) + ' h' : 'an unstated span';
+    const unc = Number.isFinite(night.ppmUncertainty) ? '± ' + night.ppmUncertainty.toFixed(1) + ' ppm · ' : '';
+    return (
+      '<div class="ov-tiles clk-tiles">' +
+      tile('Sensor clock rate', S.rate, refused ? '—' : ovNum(night.ppm, 1), 'ppm', refused ? 'refused · ' + refused : `${unc}${night.anchors} anchors over ${span}`) +
+      tile('Divergence, low to high', S.divergence, div.length ? (arrMaxL(div) - arrMinL(div)).toFixed(0) : '—', 'ms', 'sensor clock against the recorder') +
+      tile(
+        'Allan deviation',
+        S.allan,
+        end ? (end.adevPpm >= 1 ? end.adevPpm.toFixed(1) : end.adevPpm.toPrecision(2)) : '—',
+        'ppm',
+        end ? `averaged over ${(end.tauSec / 60).toFixed(0)} min` : refused ? 'the clock rate was refused' : 'no curve for this recording'
+      ) +
+      '</div>'
+    );
+  }
+
+  function renderBeatPanel(scope) {
+    const el = ovEl('ovBeat');
+    if (!el || !scope.data) return;
+    const r = scope.data,
+      k = scope.sel,
+      n = scope.peakSamp.length;
+    const head = `<div class="card-h">${ovIcon('pulse')}Selected beat</div>`;
+    if (k == null || !n) {
+      el.innerHTML = head + '<div class="ov-none">No beat was detected in this recording.</div>';
+      return;
+    }
+    const p = scope.peakSamp[k],
+      fs = scope.fs;
+    const i0 = Math.max(0, Math.ceil(p - BEAT_PRE_S * fs)),
+      i1 = Math.min(scope.N - 1, Math.floor(p + BEAT_POST_S * fs));
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = i0; i <= i1; i++) {
+      const v = r.int16[i];
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    const pad = (hi - lo) * 0.1 || 100;
+    lo -= pad;
+    hi += pad;
+    const W = 220,
+      H = 185;
+    const X = (i) => ((i - p) / fs + BEAT_PRE_S) * (W / (BEAT_PRE_S + BEAT_POST_S)),
+      Y = (v) => ((hi - v) / (hi - lo)) * H;
+    let d = '',
+      grid = '';
+    for (let i = i0; i <= i1; i++) d += (i === i0 ? 'M' : 'L') + X(i).toFixed(1) + ' ' + Y(r.int16[i]).toFixed(1);
+    for (let t = -0.2; t < BEAT_POST_S; t += 0.2) grid += `M${X(p + t * fs).toFixed(1)} 0V${H}`;
+    for (let u = Math.ceil(lo / 500); u <= Math.floor(hi / 500); u++) grid += `M0 ${Y(u * 500).toFixed(1)}H${W}`;
+    const typ = scope.types ? scope.types[k] : null;
+    const m = r.morph || {};
+    const sq = scope.sqi.length ? scope.sqi[k] : null;
+    // `times` is the beat axis on the recorder's clock; a sample count alone would lose a dropout
+    const sec = Number.isFinite(scope.times[k]) ? scope.times[k] : p / fs;
+    const at = r.t0Ms != null ? new Date(r.t0Ms + sec * 1000).toISOString().slice(11, 19) : '+' + sec.toFixed(1) + ' s';
+    const prev = beatInterval(scope, k);
+    const factRow = (l, v) => `<div class="ov-row"><span>${l}</span><b>${v}</b></div>`;
+    const peakV = r.int16[Math.round(p)];
+    const beatHtml =
+      head +
+      `<div class="ov-step"><button type="button" class="sb-btn" data-step="-1" aria-label="Previous beat"${k === 0 ? ' disabled' : ''}>‹</button><span>${(k + 1).toLocaleString('en-US')} / ${n.toLocaleString('en-US')}</span><button type="button" class="sb-btn" data-step="1" aria-label="Next beat"${k === n - 1 ? ' disabled' : ''}>›</button></div>` +
+      `<svg class="ov-beat-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="ECG of the selected beat"><path class="g" d="${grid}"/><path class="w" d="${d}"/>${Number.isFinite(peakV) ? `<circle cx="${X(p).toFixed(1)}" cy="${Y(peakV).toFixed(1)}" r="4"/>` : ''}</svg><div class="ov-cap">grid 200 ms · 0.5 mV</div>` +
+      `<div class="ov-cls"><i style="background:${typ ? CLS_VAR[typ] : 'var(--cls-u)'}"></i>${typ ? CLS_NAME[typ] : 'No class computed'}${ovBadge('Ectopy')}</div>` +
+      factRow('Time', at) +
+      factRow('Signal quality' + ovBadge('Mean SQI'), ovNum(sq, 2)) +
+      factRow('From previous R' + ovBadge('Mean RR'), prev.ms == null ? '—' : prev.ms + ' ms') +
+      (prev.why ? `<div class="ov-note">No interval · ${prev.why}</div>` : '') +
+      factRow('Match to typical beat' + ovBadge('Ectopy'), m.corr && Number.isFinite(m.corr[k]) ? m.corr[k].toFixed(2) : '—');
+    el.innerHTML = beatHtml;
+    if (el.querySelectorAll) for (const b of el.querySelectorAll('[data-step]')) b.addEventListener('click', () => scope.selectBeat(scope.sel + Number(b.dataset.step)));
+  }
+
+  /* The ring of the assessed beats. A share under 0.4 % still draws a visible arc. */
+  function beatRing(parts, big, small) {
+    const R = 52,
+      C2 = 2 * Math.PI * R;
+    let at = 0,
+      arcs = '';
+    for (const p of parts) {
+      if (!(p.pct > 0)) continue;
+      const len = (Math.max(0.4, p.pct) / 100) * C2;
+      arcs += `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${p.col}" stroke-width="17" stroke-dasharray="${Math.max(1, len - 2).toFixed(2)} ${C2.toFixed(2)}" stroke-dashoffset="${(-at).toFixed(2)}" transform="rotate(-90 70 70)"/>`;
+      at += len;
+    }
+    return `<svg class="ov-ring" viewBox="0 0 140 140" role="img" aria-label="${big} ${small}">${arcs}<text x="70" y="72" class="b">${big}</text><text x="70" y="89" class="s">${small}</text></svg>`;
+  }
+
+  function overviewPanels(r) {
+    const factRow = (l, v, label) => `<div class="ov-row"><span>${l}${label ? ovBadge(label) : ''}</span><b>${v}</b></div>`;
+    const more = (id, t) => `<a class="ov-more" href="#${id}">${t}${ovIcon('arrow')}</a>`;
+    const nn = r.poincareNN || r.nn || [];
+    const cloud = nn.length > 2 ? poincare(nn, r.sd1, r.sd2, r.poincareSplice) : '';
+    const ms = (v) => (Number.isFinite(v) ? v + ' ms' : '—');
+    /* Each absent figure names its own reason, and figures that share one reason share one line. */
+    const why = new Map();
+    for (const [l, v, reason] of [
+      ['SD1', r.sd1, r.hrvAbsentReason],
+      ['SD2', r.sd2, r.hrvAbsentReason],
+      ['SD1/SD2', r.sd1sd2, r.hrvAbsentReason],
+      ['LF/HF', r.lfhf, r.bandsAbsentReason || r.hrvAbsentReason]
+    ])
+      if (!Number.isFinite(v)) {
+        const t = reason || 'the analysis stated no reason';
+        why.set(t, [...(why.get(t) || []), l]);
+      }
+    const gaps = [...why].map(([t, ls]) => `<div class="ov-note">${ls.join(', ')} unmeasured · ${t}</div>`).join('');
+    const hrv =
+      `<div class="card ov-panel"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
+      factRow('SD1', ms(r.sd1), 'SD1') +
+      factRow('SD2', ms(r.sd2), 'SD2') +
+      factRow('SD1/SD2', ovNum(r.sd1sd2), 'SD1/SD2') +
+      factRow('LF/HF', ovNum(r.lfhf), 'LF/HF') +
+      gaps +
+      (r.hrvLowConfidence ? '<div class="ov-note">Low confidence: the recording doubts its own beats.</div>' : '') +
+      '</div></div></div>';
+
+    const m = r.morph;
+    /* Beats that exist and carry no class are a different finding from no beats at all. */
+    let beats = `<div class="ov-none">${m && m.beatsUnassessed > 0 ? 'None of the ' + m.beatsUnassessed.toLocaleString('en-US') + ' beats could be assessed.' : 'No beat class was computed for this recording.'}</div>`;
+    if (m && m.beatsAssessed > 0) {
+      const nN = m.beatsAssessed - m.nPVC - m.nPAC;
+      const pc = (c) => (c / m.beatsAssessed) * 100;
+      /* 99.97 % must not read "100.0 %" beside a PVC count that is not zero. */
+      const fmt = (c) => (c > 0 && c < m.beatsAssessed ? Math.min(99.9, Math.max(0.1, pc(c))) : pc(c)).toFixed(1) + '%';
+      const li = (t, c) => `<div class="ov-row"><span><i style="background:${CLS_VAR[t]}"></i>${CLS_NAME[t]}</span><em>${c.toLocaleString('en-US')}</em><b>${fmt(c)}</b></div>`;
+      beats =
+        `<div class="ov-two"><div>${beatRing(
+          [
+            { pct: pc(nN), col: CLS_VAR.N },
+            { pct: pc(m.nPVC), col: CLS_VAR.V },
+            { pct: pc(m.nPAC), col: CLS_VAR.S }
+          ],
+          fmt(nN),
+          'Normal'
+        )}</div><div>` +
+        li('N', nN) +
+        li('V', m.nPVC) +
+        li('S', m.nPAC) +
+        `<div class="ov-note">of ${m.beatsAssessed.toLocaleString('en-US')} assessed beats · ${m.beatsUnassessed.toLocaleString('en-US')} not assessed</div></div></div>` +
+        '<div class="ov-warn">The classifier misses most PVCs against expert labels. The normal share can be too high.</div>';
+    }
+    const stats = `<div class="card ov-panel"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
+
+    const verEl = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.version-badge') : null;
+    const dur = Number.isFinite(r.durSec) ? (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : Math.round(r.durSec / 60) + ' min') : 'duration unmeasured';
+    const rate = Math.round(r.fs * 100) / 100 + ' Hz' + (r.fsSource === 'assumed' ? ' (assumed)' : '');
+    const prov =
+      `<div class="card ov-panel"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('slTbl', 'Full metrics')}</div>` +
+      factRow('Method', 'ECGDex ' + ((verEl && verEl.textContent) || '')) +
+      factRow('Data', (r.source === 'synthetic' ? 'Synthetic ECG' : 'ECG file') + ', ' + rate) +
+      factRow('Analysed', dur) +
+      factRow('Beats used for HRV', r.nBeats != null ? r.nBeats.toLocaleString('en-US') : '—', 'Beats (NN)') +
+      factRow('References', '<a href="ECGDex%20Reference.html">ECGDex Reference</a>') +
+      `<div class="ov-local">${ovIcon('info')}<span>Computed on this device. No sample leaves it.</span></div></div>`;
+    return hrv + stats + prov;
+  }
+
+  /* The recorded length in seconds, on the beat axis where there is one: a dropout lengthens a night
+     and adds no sample. */
+  function recordedSec(scope) {
+    const n = scope.peakSamp.length;
+    const tail = n && Number.isFinite(scope.times[n - 1]) ? scope.times[n - 1] + (scope.N - scope.peakSamp[n - 1]) / scope.fs : null;
+    return tail != null ? tail : scope.N / scope.fs;
+  }
+  function renderOverview(scope) {
+    const r = scope.data,
+      tiles = ovEl('ovTiles'),
+      panels = ovEl('ovPanels');
+    if (!r || !tiles || !panels) return;
+    tiles.innerHTML = overviewTiles(r);
+    panels.innerHTML = overviewPanels(r);
+    renderBeatPanel(scope);
+    const night = ovEl('ovNight'),
+      range = ovEl('ovRange');
+    if (!night || !range) return;
+    if (r.t0Ms == null) {
+      night.textContent = 'No date in the file';
+      range.textContent = (recordedSec(scope) / 3600).toFixed(1) + ' h';
+      return;
+    }
+    const hm = (t) => new Date(t).toISOString().slice(11, 16);
+    night.textContent = new Date(r.t0Ms).toISOString().slice(0, 10);
+    const len = recordedSec(scope);
+    range.textContent = hm(r.t0Ms) + ' – ' + hm(r.t0Ms + len * 1000) + ' (' + (len / 3600).toFixed(1) + ' h)';
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -577,9 +1191,63 @@ window.evBadge = evBadge;
     return pts;
   }
 
+  /* A chart is drawn at a fixed width and scaled to its card. A phone card is half as wide as a desktop
+     card, so there the same chart is drawn on fewer units: it keeps its height and its label size. */
+  function chartW(w) {
+    return typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches ? 460 : w;
+  }
+  /* §∅ — A MISSING STRETCH IS A GAP. A series that leaves out its refused epochs, or a beat series
+     across a dropout, holds no null at the hole, so a chart rules one straight line over it. This
+     puts one empty point into each step wider than `maxStep`. With no `maxStep` the limit is 1.5 times
+     the median step, so an epoch grid finds its own missing epochs. The input is not changed. */
+  function breakAtGaps(pts, maxStep) {
+    const steps = [];
+    for (let i = 1; i < pts.length; i++) steps.push(pts[i].x - pts[i - 1].x);
+    if (!steps.length) return pts.slice();
+    const lim = maxStep > 0 ? maxStep : 1.5 * steps.slice().sort((a, b) => a - b)[steps.length >> 1];
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      if (steps[i - 1] > lim) out.push({ x: (pts[i - 1].x + pts[i].x) / 2, y: null });
+      out.push(pts[i]);
+    }
+    return out;
+  }
+  /* The tachogram draws one beat in many. The hole is measured on EVERY beat, so a dropout between two
+     drawn beats breaks the line and the plain spacing of the drawn beats does not. `x` is in minutes.
+     ∅ The slot after a hole holds the length of the hole and no beat interval. It is not drawn: one hole
+     of 20 s took the axis to 21 s. `spansGap` marks a hole that is shorter than the limit. */
+  const TACHO_GAP_SEC = 5;
+  function tachoPoints(nn, tt, maxPts, spansGap) {
+    const step = Math.max(1, Math.floor(nn.length / maxPts));
+    const out = [];
+    let hole = null,
+      next = 0;
+    for (let i = 0; i < nn.length; i++) {
+      const far = i > 0 && tt[i] - tt[i - 1] > TACHO_GAP_SEC;
+      if (far) hole = { x: (tt[i] + tt[i - 1]) / 120, y: null };
+      if (i < next || far || (spansGap && spansGap[i])) continue;
+      next = i + step;
+      if (hole) out.push(hole);
+      hole = null;
+      out.push({ x: tt[i] / 60, y: nn[i] });
+    }
+    return out;
+  }
+  /* The top of an axis when one or two values stand far above all others: the largest value inside
+     P90 + 2 x (P90 - P10). Null when nothing stands out, or when more than a tenth of the values do. */
+  function outlierTop(ys) {
+    const v = ys.filter(Number.isFinite).sort((a, b) => a - b);
+    if (v.length < 12) return null;
+    const p10 = v[Math.floor(0.1 * (v.length - 1))],
+      p90 = v[Math.floor(0.9 * (v.length - 1))];
+    if (!(p90 > p10)) return null;
+    const lim = p90 + 2 * (p90 - p10);
+    const inside = v.filter((y) => y <= lim);
+    return inside.length === v.length || v.length - inside.length > v.length / 10 ? null : inside[inside.length - 1];
+  }
   function lineChart(pts, color, opts) {
     opts = opts || {};
-    const W = opts.W || 680,
+    const W = chartW(opts.W || 680),
       H = opts.H || 150,
       P = { l: opts.yfmt ? 62 : 46, r: 14, t: 14, b: 24 },
       n = pts.length;
@@ -605,10 +1273,26 @@ window.evBadge = evBadge;
       if (p.x > xmx) xmx = p.x;
     }
     if (!anyY) return '';
+    /* `opts.offScale`: one epoch far above the rest flattens the line of the whole night. The axis then
+       ends at the rest, and each value above it stays on the chart as a marker with its number. */
+    const top = opts.offScale ? outlierTop(pts.map((p) => p.y)) : null;
+    if (top != null) ymx = top;
     if (ymx === ymn) ymx = ymn + 1;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
-    const sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
+    const sy = (y) => H - P.b - ((Math.min(y, top != null ? top : y) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
+    const over = top == null ? [] : pts.filter((p) => Number.isFinite(p.y) && p.y > top);
+    const overMarks = over
+      .map((p) => {
+        const x = sx(p.x),
+          left = x > W - 110;
+        const val = opts.yfmt ? opts.yfmt(p.y) : p.y.toFixed(0);
+        return (
+          `<path class="lc-over" d="M${x.toFixed(1)} ${P.t - 9}l5 8h-10z" fill="${C.amber}"/>` +
+          `<text x="${(x + (left ? -8 : 8)).toFixed(1)}" y="${P.t - 2}" fill="${C.amber}" font-size="9" text-anchor="${left ? 'end' : 'start'}" font-family="IBM Plex Mono,monospace">${val}, off scale</text>`
+        );
+      })
+      .join('');
     /* One subpath per CONTIGUOUS run of finite samples — the line lifts across a gap and the area
        fill closes at the gap's edges instead of spanning it. */
     const runs = [];
@@ -632,9 +1316,10 @@ window.evBadge = evBadge;
     const area = runs
       .map((r) => `M${sx(r[0].x).toFixed(1)} ${H - P.b} ` + r.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(r[r.length - 1].x).toFixed(1)} ${H - P.b} Z`)
       .join(' ');
-    const xt = [];
+    /* `opts.xt` names the ticks of an axis with natural stops (degrees); a stop past the data is left out. */
+    const xt = opts.xt ? opts.xt.filter((x) => x >= xmn && x <= xmx) : [];
     const xstep = (xmx - xmn) / 5;
-    for (let i = 0; i <= 5; i++) xt.push(xmn + i * xstep);
+    if (!opts.xt) for (let i = 0; i <= 5; i++) xt.push(xmn + i * xstep);
     const med = opts.med;
     const marks = (opts.marks || []).map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="${C.red}" stroke-width="1" opacity=".5"/>`).join('');
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
@@ -651,7 +1336,7 @@ window.evBadge = evBadge;
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>
-    ${dots}
+    ${dots}${overMarks}
   </svg>`;
   }
 
@@ -730,9 +1415,9 @@ window.evBadge = evBadge;
 
   // hypnogram — stepped sleep stages. `epochMin` is the real epoch width in minutes; omit it to derive one.
   function hypnogram(stages, epochMin) {
-    const W = 680,
-      H = 160,
-      P = { l: 54, r: 14, t: 14, b: 24 };
+    const W = chartW(680),
+      H = 220,
+      P = { l: 54, r: 14, t: 14, b: 32 };
     const n = stages.length;
     if (!n) return '';
     const lvls = ['Deep', 'Light', 'REM', 'Wake'];
@@ -769,7 +1454,7 @@ window.evBadge = evBadge;
     }
     return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto">
     ${lvls.map((l, i) => `<text x="${P.l - 8}" y="${(sy(i) + 3).toFixed(1)}" fill="${C.dim}" font-size="9.5" text-anchor="end" font-family="IBM Plex Mono,monospace">${l}</text><line x1="${P.l}" y1="${sy(i).toFixed(1)}" x2="${W - P.r}" y2="${sy(i).toFixed(1)}" stroke="${C.grid}"/>`).join('')}
-    <path d="${path}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+    <path d="${path}" fill="none" stroke="${C.dim}" stroke-opacity=".45" stroke-width="1"/>
     ${segs}
     ${[0, 0.25, 0.5, 0.75, 1]
       .map((f) => {
@@ -799,9 +1484,9 @@ window.evBadge = evBadge;
 
   // median-beat with delineation markers (P-QRS-T intervals)
   function medianBeatChart(mb, del) {
-    const W = 680,
-      H = 260,
-      P = { l: 48, r: 16, t: 18, b: 30 };
+    const W = chartW(680),
+      H = 316,
+      P = { l: 48, r: 16, t: 22, b: 72 };
     const beat = mb.beat,
       L = beat.length;
     let ymn = Infinity,
@@ -841,9 +1526,9 @@ window.evBadge = evBadge;
     ${del.qt != null ? vline(m.Tend, C.amber, 'Tend', true) : ''}
     ${dot(m.R, C.teal)}${del.tPresent ? dot(m.Tpk, C.amber) : ''}
     <path d="${path}" fill="none" stroke="${C.teal}" stroke-width="1.8" stroke-linejoin="round"/>
-    ${del.pr != null ? span(m.Pon, m.Qon, C.purple, 'PR ' + del.pr + 'ms', 14) : ''}
-    ${span(m.Qon, m.Joff, C.blue, 'QRS ' + del.qrsDur + 'ms' + (del.qrsSaturated ? ' (saturated)' : ''), 26)}
-    ${del.qt != null ? span(m.Qon, m.Tend, C.amber, 'QT ' + del.qt + 'ms', 38) : ''}
+    ${del.pr != null ? span(m.Pon, m.Qon, C.purple, 'PR ' + del.pr + ' ms', 20) : ''}
+    ${span(m.Qon, m.Joff, C.blue, 'QRS ' + del.qrsDur + ' ms' + (del.qrsSaturated ? ' (saturated)' : ''), 41)}
+    ${del.qt != null ? span(m.Qon, m.Tend, C.amber, 'QT ' + del.qt + ' ms', 62) : ''}
   </svg><div class="mb-key" style="display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--text2);margin-top:4px">${del.pr != null ? `<span>${evBadge('PR interval')}PR interval</span>` : ''}<span>${evBadge('QRS duration')}QRS duration</span>${del.qt != null ? `<span>${evBadge('QT')}QT</span>` : ''}</div>`;
   }
 
@@ -854,9 +1539,11 @@ window.evBadge = evBadge;
      those parts to the spine, so two nodes read one declaration. The three hooks below are the
      node facts the table cannot know: the badge resolver, the chart and the palette. The names
      stay on `ECGUI`, because the suite legs and the app read them there. */
+  /* The chart text prints the night rate too, so a refused rate leaves that line with its reason. */
+  const refusedNight = (dp, ax) => (dp && ax && ax.applied === false ? { ...dp, night: null, nightReason: ax.reason || 'the clock engine did not use this rate' } : dp);
   var _SQ_UI = SQTable.makeTable({ badge: evBadge, lineChart: lineChart, colors: C });
   var sqTable = _SQ_UI.sqTable,
-    sqDriftPanels = _SQ_UI.sqDriftPanels;
+    sqDriftPanels = (dp, ax) => clockTiles(dp, ax) + _SQ_UI.sqDriftPanels(refusedNight(dp, ax), ax);
   var SQ_ROWS = SQTable.SQ_ROWS,
     SQ_DRIFT_SERIES = SQTable.SQ_DRIFT_SERIES,
     SQ_LEDGER_ID = SQTable.SQ_LEDGER_ID;
@@ -891,11 +1578,53 @@ window.evBadge = evBadge;
     return 'Cause: ' + jump + ' sudden jumps · ' + pair + ' long-short pairs · ' + rest + ' weak signal or outside 300–2000 ms';
   }
 
+  /* A NOTE LONGER THAN 180 CHARACTERS SHOWS ITS FIRST CLAUSE, and the rest opens on a click. The notes
+     of the signal-quality panels come from the shared `sq-table.js` and from the DSP, whose words are
+     also export strings, so they are folded here and no word of them changes. */
+  const FOLD_AT = 180;
+  function foldLong(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    for (const p of Array.from(root.querySelectorAll('.sq-scope-p, .sq-why, .sq-ba-r, .q-note'))) {
+      const text = p.textContent;
+      if (text.length < FOLD_AT || p.querySelector('details')) continue;
+      const m = /^.{15,150}?( — |[.:;] )/.exec(text);
+      const d = document.createElement('details');
+      d.className = 'how';
+      const s = document.createElement('summary');
+      s.textContent = 'Details';
+      if (m) {
+        let left = m[0].length - m[1].length;
+        const walk = document.createTreeWalker(p, 4);
+        let node = walk.nextNode();
+        while (node && node.data.length < left) {
+          left -= node.data.length;
+          node = walk.nextNode();
+        }
+        const r = document.createRange();
+        r.setStart(node, left);
+        r.setEnd(p, p.childNodes.length);
+        const rest = r.extractContents();
+        const first = document.createTreeWalker(rest, 4).nextNode();
+        first.data = first.data.replace(/^\s*[—.:;]\s*/, '');
+        d.append(s, rest);
+        p.append('. ', d);
+      } else {
+        d.append(s, ...Array.from(p.childNodes));
+        p.append(d);
+      }
+    }
+  }
   /* THE PAGE NAMES NO LEFT AND NO RIGHT (ruling #25187, F3). For the same gravity on +x ECGDex says
      left and MotionDex says right, and no record gives the sign. So the page says "Side" for both,
      and their shares add up. The export keeps its own values. */
+
   function postureName(label) {
     return label === 'Left side' || label === 'Right side' ? 'Side' : label;
+  }
+  /* the headline of the position card: one position by name, several by the largest share */
+  function postureHeadline(label, shares) {
+    if (!shares || !shares.length) return postureName(label);
+    return shares.length > 1 ? 'Mostly ' + shares[0].label.toLowerCase() : shares[0].label;
   }
   function postureShares(breakdown) {
     const out = [];
@@ -908,15 +1637,152 @@ window.evBadge = evBadge;
     return out.sort((a, b) => b.pct - a.pct);
   }
 
+  // ════════════════════════════════════════════════════════════════════════
+  //  THE LOAD PANEL — page outline, ring, time left
+  // ════════════════════════════════════════════════════════════════════════
+  /* The analysis holds the main thread for seconds, and a page that cannot run cannot redraw a counter.
+     So the whole countdown is set up before that: the ring and the digits are CSS transform animations,
+     which the compositor moves on its own. The time is an ESTIMATE from the file sizes. Each finished
+     run corrects the pace of the next one in this page. */
+  const LOAD_S = { base: 0.6, ecgMB: 0.05, accMB: 0.024, synthHour: 1.2 };
+  function loadEstimate(msg, accMB) {
+    const mb = /([\d.]+) MB/.exec(msg),
+      h = /([\d.]+) h of/.exec(msg);
+    return LOAD_S.base + (mb ? Number(mb[1]) * LOAD_S.ecgMB : h ? Number(h[1]) * LOAD_S.synthHour : 0) + (accMB > 0 ? accMB * LOAD_S.accMB : 0);
+  }
+  function loadRing(sec) {
+    const n = Math.max(1, Math.ceil(sec));
+    let cells = '';
+    for (let i = n; i > 0; i--) cells += `<span>${i}<small>s</small></span>`;
+    return (
+      `<div class="ld-ring" style="--ld-t:${sec.toFixed(2)}s;--ld-n:${n}" aria-hidden="true"><div class="ld-half ld-a"><i></i></div><div class="ld-half ld-b"><i></i></div><div class="ld-spin"></div>` +
+      `<div class="ld-num"><div class="ld-strip">${cells}<span class="ld-soon">soon</span></div></div></div>`
+    );
+  }
+  function loadPanel() {
+    const el = ovEl('ovLoad'),
+      prog = ovEl('prog'),
+      proc = ovEl('proc'),
+      err = ovEl('aErr'),
+      errMsg = ovEl('aErrmsg'),
+      acc = ovEl('accStatus');
+    if (!el || !prog || !proc || !err || !errMsg || !acc || typeof MutationObserver === 'undefined') return;
+    let mode = null,
+      t0 = 0,
+      est = 0,
+      pace = 1,
+      accMB = 0,
+      was = '',
+      timer = 0;
+    const errNow = () => (err.classList.contains('show') ? errMsg.textContent : '');
+    const start = (kind, sec, title) => {
+      mode = kind;
+      est = sec;
+      t0 = performance.now();
+      was = kind === 'acc' ? acc.textContent : errNow();
+      const s = est * pace;
+      const wait = '<div class="ld-wait"></div>';
+      const loadHtml =
+        `<div class="ov-tiles ld-sk">${'<div class="ov-tile"><u></u><u></u><u></u></div>'.repeat(5)}</div>` +
+        `<div class="ov-main"><div class="scope-card ld-main">${loadRing(s)}<div class="ld-t">${title}</div><div class="ld-s">About ${Math.ceil(s)} s, estimated from the file size. All of it runs on this device.</div></div><div class="card ld-sk ld-c">${wait}</div></div>` +
+        `<div class="ov-panels ld-sk">${`<div class="card ld-c">${wait}</div>`.repeat(3)}</div>`;
+      el.innerHTML = loadHtml;
+      el.hidden = false;
+      document.body.classList.add('is-loading');
+      if (!document.body.classList.contains('has-data')) scrollTo(0, 0);
+    };
+    const stop = (done) => {
+      clearTimeout(timer);
+      timer = 0;
+      // a failed run says nothing about the pace, and a short one is mostly page overhead
+      if (done && est > 2) pace = Math.min(6, Math.max(0.3, (performance.now() - t0) / 1000 / est));
+      mode = null;
+      el.hidden = true;
+      el.innerHTML = '';
+      document.body.classList.remove('is-loading');
+    };
+    const sync = () => {
+      const msg = proc.textContent,
+        on = prog.classList.contains('show') && msg !== '' && msg !== 'Done';
+      if (mode === 'acc' && !on) {
+        if (acc.textContent !== was) stop(true);
+        else if (errNow()) stop(false);
+      } else if (on && mode !== 'file') {
+        start('file', loadEstimate(msg, accMB), /^Synth/.test(msg) ? 'Making a synthetic recording, then its analysis' : 'Reading the recording, then its beats, HRV and sleep stages');
+        accMB = 0;
+      } else if (mode === 'file') {
+        if (msg === 'Done') stop(true);
+        else if (errNow() && errNow() !== was) stop(false);
+        else if (on) {
+          clearTimeout(timer);
+          timer = 0;
+        } else if (!timer) timer = setTimeout(() => stop(false), 1500); // the bar of a finished file closes while the next one loads
+      }
+    };
+    const seen = new MutationObserver(sync);
+    for (const n of [prog, err]) seen.observe(n, { attributes: true, attributeFilter: ['class'] });
+    for (const n of [proc, acc]) seen.observe(n, { childList: true, characterData: true, subtree: true });
+    const files = (list) => {
+      const f = Array.from(list || []);
+      const mb = f.filter((x) => /_ACC(_part\d+of\d+)?\./i.test(x.name)).reduce((a, x) => a + x.size / 1e6, 0);
+      const ecg = f.some((x) => /_ECG[_.]/i.test(x.name));
+      accMB = mb;
+      if (mb > 5 && !ecg && !mode) start('acc', loadEstimate('', mb), 'Reading the movement sensor file');
+    };
+    document.addEventListener('change', (e) => (e.target.id === 'ecgInput' || e.target.id === 'accInput') && files(e.target.files), true);
+    document.addEventListener('drop', (e) => e.dataTransfer && files(e.dataTransfer.files), true);
+  }
+  /* One line icon per detail card, by the id of the card body. The page source keeps each heading as its name alone. */
+  const CARD_ICON = {
+    tachoBody: 'wave',
+    poincareBody: 'grid',
+    trendBody: 'moon',
+    medianBeatBody: 'pulse',
+    ectopyBody: 'heart',
+    morphIntervals: 'bars',
+    cvhrBody: 'wave',
+    crcBody: 'link',
+    hypnoBody: 'bed',
+    stabilityBody: 'bars',
+    valBody: 'check',
+    hrBody: 'heart',
+    accBody: 'person'
+  };
+  function cardIcons() {
+    for (const id in CARD_ICON) {
+      const body = ovEl(id);
+      const head = body && body.closest && body.closest('.card') && body.closest('.card').querySelector('.card-h');
+      if (head && !head.querySelector('.ic')) head.insertAdjacentHTML('beforeend', ovIcon(CARD_ICON[id]));
+    }
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    cardIcons();
+    loadPanel();
+  }
+
   global.ECGUI = {
     ECGScope,
+    clockTiles,
+    secToSample,
+    beatInterval,
+    loadEstimate,
+    scopeGridSteps,
+    scopeGridNote,
+    overviewTiles,
+    overviewPanels,
+    foldLong,
+    chartW,
     postureName,
+    postureHeadline,
     postureShares,
     qtcSev,
     qtcShortNote,
     correctionCause,
     beatMarkLabel,
     epochSeries,
+    breakAtGaps,
+    tachoPoints,
+    outlierTop,
     lineChart,
     qtcTrendPoints,
     poincare,

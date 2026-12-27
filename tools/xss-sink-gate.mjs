@@ -34,12 +34,13 @@
  * Usage: node tools/xss-sink-gate.mjs --base <sha>
  */
 
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkArgv, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { blankComments, classify, CLS_CODE } from './js-lex.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -219,6 +220,34 @@ function escaperSets(escapers) {
    stops this table from rotting into blanket approval: an entry that matches no sink in the tree
    FAILS the gate rather than sitting there. */
 export const ALLOW = [
+  {
+    file: 'ecgdex-render.js',
+    match: 'el.innerHTML = head + \'<div class="ov-none">No beat was detected in this recording.</div>\'',
+    reason: 'the beat panel of the first screen with no beat. `head` is the literal two lines above: an icon of the page sprite and two words.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'el.innerHTML = beatHtml',
+    reason:
+      'the beat panel of the first screen. renderBeatPanel builds beatHtml on the line above from sample values, beat counts and toFixed numbers, an ISO clock slice, the class names of CLS_NAME, literal reasons of beatInterval and badge markup. No file name and no text of a file reaches it.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'tiles.innerHTML = overviewTiles(r)',
+    reason:
+      'the four figure tiles of the first screen. overviewTiles prints numbers of the finished result, literal labels, badge markup and the absence reasons, which are literals of ecgdex-dsp.js. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'panels.innerHTML = overviewPanels(r)',
+    reason:
+      'the three panels of the first screen. overviewPanels prints counts, percentages, literal labels, the absence reasons of ecgdex-dsp.js, the poincare chart and the version badge of this page. It names the source as one of two literals, never by its file name.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'el.innerHTML = loadHtml',
+    reason: 'the load panel. loadHtml holds literal markup, one estimate in whole seconds and one of three literal titles. The load message is only tested against a pattern, never printed.'
+  },
   {
     file: 'hrvdex-render.js',
     match: "el.innerHTML = evBadge('SDNN') + ' ' + escapeHTML(text)",
@@ -590,6 +619,9 @@ export function staleAllow(allowed, table) {
   return t.filter((a) => !allowed.some((x) => x.file === a.file && x.match === a.match));
 }
 
+/** The arguments of this tool. A token outside it stops the run before any read (board #29353). */
+const ARGV = { valued: ['--base'], boolean: ['--selftest', '--json', '--full-tree'] };
+
 export function selftest() {
   const fail = [];
   let ran = 0;
@@ -840,6 +872,13 @@ export function selftest() {
     rmSync(repo, { recursive: true, force: true });
   }
 
+  ok(!checkArgv(['--bse', 'origin/main'], ARGV).ok, 'an unknown flag is refused');
+  ok(!checkArgv(['--base'], ARGV).ok, 'a --base with no value is refused');
+  ok(checkArgv(['--base', 'origin/main', '--json'], ARGV).ok, 'CONTROL: the call of package.json is accepted');
+  /* The call site in main(), not only the shared check: the tool itself must stop with exit 2. */
+  const bogus = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--bogus'], { encoding: 'utf8' });
+  ok(bogus.status === 2, 'the tool itself exits 2 on an unknown flag');
+
   const line = fail.length ? `xss-sink-gate selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -957,6 +996,7 @@ export function ratchet(count, baseline) {
 
 function main() {
   const argv = process.argv.slice(2);
+  refuseUnknownArgvOrExit(argv, ARGV, { tool: 'xss-sink-gate' });
   if (argv.includes('--selftest')) {
     const r = selftest();
     process.stdout.write(`${r.line}\n`);
