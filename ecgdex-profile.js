@@ -468,7 +468,7 @@
         const mom = tr.ratio;
         const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
         const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
-        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight <span class="rs-label">(n ${tr.nEarly}→${tr.nLate} epochs)</span></div>`;
+        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight <span class="rs-label">(first ${tr.nEarly} against last ${tr.nLate} epochs)</span></div>`;
       }
     }
     /* The "Apnea risk · <category>" chip was the most directive surface of all — it put a severity
@@ -477,7 +477,7 @@
     // Signal quality describes the DATA, not the HRV, so it stands in the hero's top-right corner
     // and not between the chips.
     const qCls = r.analyzablePct >= 90 ? 'ok' : r.analyzablePct >= 75 ? 'warn' : 'bad';
-    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">📡 ${r.analyzablePct}% analyzable</div>`;
+    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">${r.analyzablePct}% analyzable</div>`;
 
     wrap.classList.add('show');
     wrap.innerHTML =
@@ -543,7 +543,7 @@
       `<div class="proj-stat ps-${cls}"><span class="ps-label">${eb(lbl)}${lbl}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
     host.innerHTML =
       `<div class="proj-card ${sev}">` +
-      `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span>` +
+      `<div class="proj-header"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span class="proj-title">HRV Bench · Time-Domain</span>` +
       `<span class="proj-badge proj-good">validated</span></div>` +
       `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone) · ${grade.tier}</div></div>` +
       `<div class="proj-waterfall">` +
@@ -555,7 +555,7 @@
       st('pNN50', pn, '%', r.hrvLowConfidence ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
       st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, 450, 470).replace('ok', 'good')) +
       `</div>` +
-      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996). QTc (Bazett) stands beside it as an experimental value: no test holds its QT against expert marks yet.</div>` +
+      `<div class="proj-subline">Standard HRV measures (Task Force 1996). QTc is experimental: its QT has not been checked against expert marks.</div>` +
       `</div>`;
   }
 

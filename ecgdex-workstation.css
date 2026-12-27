@@ -529,3 +529,133 @@ body.light #exportBar .eb-extra { color: #5b34b3; }
 @media (prefers-reduced-motion: reduce) {
   .ld-sk .ov-tile::after, .ld-c::after, .ld-spin, .ld-wait { animation: none; }
 }
+
+/* ── Finish: one gap between cards, equal heights in a row, one place for the detail ── */
+.how { margin-top: 6px; }
+.how > summary { width: max-content; color: var(--teal); font-size: 11px; font-weight: 600; cursor: pointer; list-style: none; }
+.how > summary::-webkit-details-marker { display: none; }
+.how > summary::after { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 0 2px 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.how[open] > summary { margin-bottom: 5px; }
+.how[open] > summary::after { margin-bottom: -1px; transform: rotate(225deg); }
+.cite { color: var(--text3); }
+main .q-note, main .how { max-width: 92ch; }
+main .q-note { font-size: 12px !important; line-height: 1.55; }
+main .how { font-size: 11.5px; }
+
+.side-foot { display: grid; gap: 10px; }
+.side-foot > * { margin: 0 !important; }
+.srb-score { font-family: inherit !important; font-variant-numeric: tabular-nums; }
+.srb-label { text-transform: none; letter-spacing: 0; }
+
+.pair-grid, .ch-grid { align-items: stretch; }
+.pair-grid > .card, .ch-grid > .card { display: flex; flex-direction: column; }
+.pair-grid > .card[style*="none"] { display: none !important; }
+.pair-grid > .card > [id$="Body"], .ch-grid > .card > [id$="Body"] { flex: 1; display: flex; flex-direction: column; }
+.pair-grid > .card > [id$="Body"] > .q-note, .ch-grid > .card > [id$="Body"] > .q-note { margin-top: auto !important; padding-top: 12px; }
+.card-h > .ic { margin-right: 2px; }
+.poincare-stats { white-space: nowrap; font-size: 11px; }
+
+.kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.kpi { position: relative; padding: 13px 14px 14px; }
+.kpi-sub { line-height: 1.4; padding-right: 20px; }
+.q-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+#ectopyBody .q-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+main .q-stat { position: relative; }
+main .q-stat > .ev { position: absolute; right: 12px; top: 14px; margin: 0; }
+.gang-summary { gap: 8px; }
+main .gang-pill { display: inline-flex; align-items: center; gap: 5px; }
+main .gang-pill > .ev { margin-right: 2px; }
+
+main .readiness-hero-label { display: flex; align-items: center; justify-content: center; gap: 7px; text-transform: none; letter-spacing: 0; }
+#heroTop { gap: 12px !important; margin: 0 0 12px !important; }
+#heroTop .readiness-hero, #heroTop .proj-card { border-radius: 13px; }
+#heroTop .proj-card { justify-content: space-between; }
+#heroTop .proj-header .ic { color: var(--teal); }
+#heroTop .proj-subline { color: var(--text3); font-size: 12px; font-weight: 400; }
+.ctx-banner { margin: 0 0 12px !important; }
+.chip { display: none; margin: 0 0 12px; }
+.chip .ic { width: 14px; height: 14px; }
+.xcheck { margin: 0 0 12px; border-radius: 13px; }
+.xcheck-h .ic, .xload-icon .ic, .upload-zone .icon .ic { color: var(--teal); }
+.xload-icon { display: inline-flex; }
+.upload-zone .icon .ic { width: 30px; height: 30px; }
+.action-row { margin: 0 0 12px; gap: 12px; }
+
+#dexProfilePanel .dxp-lead { display: none; }
+#dexProfilePanel .pd-group-note { display: block; margin: 2px 0 10px !important; }
+#dexProfilePanel .pd-group-grid { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 12px 18px !important; }
+#dexProfilePanel .pd-group-grid .ev { margin-right: 6px; }
+#profileSaveNote { text-align: left !important; font-style: normal !important; }
+
+.acc-posture-icon { width: 28px; height: 28px; color: var(--teal); }
+main .acc-posture-label { display: flex; align-items: center; gap: 8px; }
+main .acc-posture-label > .ev { margin: 0; }
+.acc-stat-row { gap: 12px; }
+
+main tr.tbl-grp td { padding: 18px 14px 7px; color: var(--text) !important; font-size: 12px !important; font-weight: 650; border-bottom: 1px solid var(--border2); }
+main tr.tbl-grp td span { margin-left: 10px; color: var(--text3); font-size: 11px; font-weight: 400; }
+
+.ov-panel .ov-two { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+.ov-row em + b { min-width: 44px; }
+.ov-row { gap: 8px; }
+
+/* The licence notes stand under the main column and end above the export bar. */
+@media (min-width: 1081px) {
+  body > .chart-note, body > .dxl { max-width: none !important; margin: 0 clamp(20px, 2.2vw, 38px) 16px calc(232px + clamp(20px, 2.2vw, 38px)) !important; }
+  body > .dxl:last-of-type { margin-bottom: 78px !important; }
+}
+body > .chart-note { color: var(--text3); font-size: 11px; line-height: 1.6; }
+@media (max-width: 1240px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .kpi-grid, .q-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .poincare-stats { white-space: normal; }
+  #heroTop { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* A link to a section that this recording does not draw is not offered. */
+body:has(#crossNightSection[style*="none"]) a[href="#crossNightSection"] { display: none; }
+.pc-basis { display: block; margin-top: 3px; color: var(--text3); }
+.kpi-grid { grid-auto-rows: 1fr; }
+.acc-two { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 7fr); gap: 12px; align-items: start; }
+.acc-two svg { display: block; padding: 6px 4px 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--well); }
+.ov-panel { display: flex; flex-direction: column; }
+.ov-panel > .ov-two { flex: 1; }
+.hx-info-h .ev { margin-right: 6px; }
+#tblBody td:first-child { white-space: nowrap; }
+#gangBody .q-note { max-width: none; }
+main .card svg polyline, main .card svg path { vector-effect: non-scaling-stroke; }
+@media (max-width: 900px) { .acc-two { grid-template-columns: minmax(0, 1fr); } }
+main .acc-two svg[viewBox] text { font-size: 10px !important; }
+.pair-grid > .card[style*="block"] { display: flex !important; }
+body.has-data .main-content { padding-bottom: 28px !important; }
+main .card svg[viewBox^="0 0 460"] { display: block; padding: 6px 4px 4px; background: var(--well); border: 1px solid var(--border); border-radius: 9px; }
+@media (max-width: 720px) {
+  main .card svg[viewBox^="0 0 460"] text, main .acc-two svg[viewBox] text { font-size: 13px !important; }
+  .kpi-grid { grid-auto-rows: auto; }
+  .kpi { min-height: 0; }
+  .acc-stat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .section-title { row-gap: 1px; }
+  .section-title::after { display: none; }
+  main .card-h { flex-wrap: wrap; row-gap: 3px; }
+  main .card-h > span[style*="margin-left"] { flex-basis: 100%; margin-left: 0 !important; }
+  main .gang-pill { display: inline-block; line-height: 1.7; }
+  main .gang-pill > .ev { margin-right: 6px; }
+  .readiness-scores-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .readiness-subscore { min-width: 0; padding-left: 6px; padding-right: 6px; }
+  main .card td, main .card th { padding-left: 6px; padding-right: 6px; }
+  main .card td:first-child { white-space: nowrap; padding-left: 0; }
+  main .card td .pill { white-space: nowrap; padding-left: 7px; padding-right: 7px; }
+  /* the wide table keeps one line per row and scrolls sideways under a name that stays */
+  #tblWrap td, #tblWrap th { white-space: nowrap; }
+  #tblWrap :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+  #tblWrap td:nth-child(2) { white-space: normal; max-width: 130px; }
+  #tblWrap td:last-child { min-width: 440px; white-space: normal; }
+  #tblWrap tr.tbl-grp td { position: static; }
+}
+
+/* The light values sit on `body`, so the page root takes its colour from there. */
+html:has(body.light) { background: #edf2f7; }
+main span[style*="background:#FFB84D"] { background: var(--amber) !important; }
+main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: var(--amber) !important; }
+/* The export bar and the section bar cover the foot of a narrow page. */
+@media (max-width: 1080px) { body > .dxl:last-of-type { margin: 0 12px 140px !important; } }

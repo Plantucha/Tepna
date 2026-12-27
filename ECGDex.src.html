@@ -441,7 +441,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <div class="status-pill"><span class="sdot"></span>&nbsp;Data Loaded</div>
         <div style="margin-top:8px;font-size:11px;color:var(--text3);line-height:1.6" id="sidebarDataInfo">—</div>
       </div>
-      <div class="privacy-card"><strong>🔒 100% local.</strong> Raw ECG is parsed &amp; analyzed in your browser — no samples leave your device.</div>
+      <div class="privacy-card"><strong>100% local.</strong> Your ECG is analyzed in this browser. No sample leaves the device.</div>
       <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
         <strong style="color:var(--blue)">Research basis</strong><br>
         Dynamic HRV–glucose: Li &amp; Kiyono 2026, <i>Sensors</i> 26(4):1118 [CC BY 4.0]<br>
@@ -507,13 +507,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <span class="ov-pill ov-only"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span id="ovNight">—</span></span>
         <span class="ov-pill ov-only"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span id="ovRange">—</span></span>
         <span class="ov-pill ov-done ov-only"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Processed</span>
-        <button id="themeBtn" class="theme-toggle" type="button">☀️ Light</button>
+        <button id="themeBtn" class="theme-toggle" type="button">Light</button>
       </div>
     </div>
 
     <!-- ALERTS -->
     <div class="alert alert-info show" id="aInfo"><span class="alert-icon">ℹ️</span><div class="alert-body">Load a raw ECG export (<code>Phone timestamp;…;ecg [uV]</code>, Polar-H10-style) — or generate a synthetic overnight recording to explore the full pipeline. RR, HRV, CVHR &amp; sleep staging are all computed from the ECG.</div></div>
-    <div class="alert alert-green" id="aOK"><span class="alert-icon">✅</span><div class="alert-body" id="aOKmsg"></div></div>
+    <div class="alert alert-green" id="aOK"><span class="alert-icon">✓</span><div class="alert-body" id="aOKmsg"></div></div>
     <div class="alert alert-red"  id="aErr"><span class="alert-icon">⚠️</span><div class="alert-body" id="aErrmsg"></div></div>
 
     <!-- THE FIRST SCREEN: five tiles, the plot with its lanes and the selected beat, three panels.
@@ -575,9 +575,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <div class="section-title" id="sec-input">Raw ECG Input <span class="st-note">one file in · streamed &amp; analyzed locally</span></div>
     <div class="input-row">
       <div class="upload-zone" id="ecgZone" style="flex:1;min-width:100%">
-        <div class="icon">🫀</div>
+        <div class="icon"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg></div>
         <h3>Drop your ECG session — or click to choose</h3>
-        <p><code>.txt / .csv</code> · <code>Phone timestamp;sensor ns;ms;ecg [uV]</code> @ 130 Hz · Polar-H10-style<br>Drop the whole session together — <b>ECG + companion <code>_RR</code> / <code>_HR</code> / <code>_ACC</code></b> files are sorted automatically. Big overnight files stream in a worker → Int16Array (no melt)</p>
+        <p><code>.txt / .csv</code> · <code>Phone timestamp;sensor ns;ms;ecg [uV]</code> @ 130 Hz · Polar-H10-style<br>Drop the whole session together — <b>ECG with its <code>_RR</code> / <code>_HR</code> / <code>_ACC</code></b> files are sorted automatically.</p>
         <button class="upload-btn" type="button" data-act="clickEl" data-target="ecgInput" style="margin-top:12px">Choose File(s)</button>
       </div>
     </div>
@@ -615,29 +615,29 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       </select>
     </div>
     <input type="file" id="ecgInput" accept=".txt,.csv" multiple style="display:none">
-    <div class="chip" id="ecgChip">🫀 <span id="ecgChipName"></span></div>
+    <div class="chip" id="ecgChip"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg> <span id="ecgChipName"></span></div>
 
     <!-- DEVICE CROSS-CHECK (optional · tie & compare with the ECG) -->
     <div class="xcheck">
-      <div class="xcheck-h">🔗 Device cross-check <span class="tag">optional · auto-detected when dropped with the ECG — or load individually here</span></div>
+      <div class="xcheck-h"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>Device cross-check <span class="tag">optional</span></div>
       <div class="xcheck-grid">
         <div class="xload primary" id="rrLoad">
-          <div class="xload-top"><span class="xload-icon">💓</span><span class="xload-name">RR intervals</span></div>
-          <div class="xload-sub">Firmware beat-to-beat RR → validates self-computed <b>HRV</b> (RMSSD · SDNN · mean RR).</div>
+          <div class="xload-top"><span class="xload-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span><span class="xload-name">RR intervals</span></div>
+          <div class="xload-sub">Beat-to-beat RR of the device, to check the <b>HRV</b>.</div>
           <label for="rrInput" class="xload-btn">+ Load RR file</label>
           <input type="file" id="rrInput" accept=".txt,.csv" style="display:none">
           <span class="xload-status" id="rrStatus">No RR file</span>
         </div>
         <div class="xload" id="hrLoad">
-          <div class="xload-top"><span class="xload-icon">🫀</span><span class="xload-name">Heart rate</span></div>
-          <div class="xload-sub">Device <b>HR</b> (bpm) stream → overlaid &amp; correlated against ECG-derived HR.</div>
+          <div class="xload-top"><span class="xload-icon"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg></span><span class="xload-name">Heart rate</span></div>
+          <div class="xload-sub">Heart rate of the device, to check the <b>heart rate</b>.</div>
           <label for="hrInput" class="xload-btn">+ Load HR file</label>
           <input type="file" id="hrInput" accept=".txt,.csv" style="display:none">
           <span class="xload-status" id="hrStatus">No HR file</span>
         </div>
         <div class="xload" id="accLoad">
-          <div class="xload-top"><span class="xload-icon">📈</span><span class="xload-name">Accelerometer</span></div>
-          <div class="xload-sub">Tri-axial <b>ACC</b> → derived <b>breathing</b> (vs EDR) + <b>motion</b> (vs sleep stages).</div>
+          <div class="xload-top"><span class="xload-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span><span class="xload-name">Accelerometer</span></div>
+          <div class="xload-sub">Movement of the chest: <b>breathing</b>, <b>posture</b> and <b>motion</b>.</div>
           <label for="accInput" class="xload-btn">+ Load ACC file</label>
           <input type="file" id="accInput" accept=".txt,.csv" multiple style="display:none">
           <span class="xload-status" id="accStatus">No ACC file</span>
@@ -655,22 +655,22 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <div class="proc-status" id="proc"></div>
 
     <!-- PROFILE PANEL -->
-    <div class="section-title" id="sec-profile" style="display:none">Your Profile <span class="st-note">personalises HRV · HR · VO₂ norms — they change with age &amp; sex</span></div>
+    <div class="section-title" id="sec-profile" style="display:none">Your Profile <span class="st-note">sets the norms for your age and sex</span></div>
     <div id="profilePanel" style="display:none">
       <div id="profileHeader">
-        <h3>👤 Profile &amp; personalisation</h3>
+        <h3>Profile &amp; personalisation</h3>
         <button type="button" id="profileToggleBtn" data-act="ecgProfileToggle">▲ collapse</button>
       </div>
-      <div id="profileAutoDetect"><span id="profileAutoText">Auto-estimated fields show a ~ hint (rest HR from your nocturnal floor, HRmax from age) · override any with your real values. No BP/vascular fields — single-lead ECG has no pulse wave to estimate them from.</span></div>
+      <div id="profileAutoDetect"><span id="profileAutoText">A <b>~</b> marks an estimate. Type your own value to replace it.</span></div>
       <div id="profileBody">
         <div id="dexProfilePanel"></div>
         <div id="profileDerived" style="display:none"></div>
-        <div id="profileSaveNote">💾 Values auto-saved to this browser</div>
+        <div id="profileSaveNote">Saved in this browser</div>
       </div>
     </div>
 
     <!-- KPI -->
-    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">computed from the ECG · long records show per-epoch medians</span></div>
+    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">long recordings show the median of 5-min epochs</span></div>
     <div class="kpi-grid" id="kpiGrid"></div>
     <!-- THE TRUST LINE. Signal Quality now sits BELOW the results, which is the right reading order and
          the wrong place to find out that a night was barely measured. This one line carries the three
@@ -690,7 +690,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     <!-- MORPHOLOGY · ECTOPY · RHYTHM -->
     <div id="morphSection" style="display:none">
-      <div class="section-title">Morphology · Ectopy · Rhythm <span class="st-note">beyond RR — the rest of what one ECG lead carries</span></div>
+      <div class="section-title">Morphology · Ectopy · Rhythm <span class="st-note">beat shape, extra beats and rhythm</span></div>
       <div class="ch-grid">
         <div class="card">
           <div class="card-h">Median Beat &amp; Delineation</div>
@@ -708,7 +708,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- SLEEP &amp; AUTONOMIC DYNAMICS — the four cards below carried no heading of their own, so they
          read as loose cards after the morphology grid. The heading is shown by `_syncBandTitles`
          only when one of its four cards is visible, so an absent band leaves no empty title. -->
-    <div class="section-title" id="slDyn" style="display:none">Sleep &amp; Autonomic Dynamics <span class="st-note">cyclic variation · cardiorespiratory coupling · staging · ln(RMSSD) trend</span></div>
+    <div class="section-title" id="slDyn" style="display:none">Sleep &amp; Autonomic Dynamics <span class="st-note">heart-rate cycles, breathing, stages and HRV through the night</span></div>
     <!-- SLEEP + CVHR -->
     <div class="pair-grid">
     <div class="card" id="cvhrCard" style="display:none"><div class="card-h">CVHR — Cyclic Variation of Heart Rate</div><div id="cvhrBody"></div></div>
@@ -731,7 +731,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     <!-- CROSS-NIGHT TRENDS (≥2 recordings only) -->
     <div id="crossNightSection" style="display:none">
-      <div class="section-title">Cross-Night Trends <span class="st-note">shared crossNight() engine · OLS · Mann–Kendall · z-scores · coverage-weighted</span></div>
+      <div class="section-title">Cross-Night Trends <span class="st-note">trends over your nights, weighted by coverage</span></div>
       <div class="cn-headline" id="crossNightHeadline"></div>
       <div class="card"><div id="crossNightTable" style="overflow-x:auto"></div><div class="q-note" id="crossNightNote" style="margin-top:12px"></div></div>
     </div>
@@ -739,7 +739,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- DEVICE CROSS-CHECKS — agreement between this node’s own derivation and what the strap
          firmware reported. It is a trust band, not a result band: §🎙️ forbids reading a firmware
          summary as ground truth, so the heading says agreement. Shown by `_syncBandTitles`. -->
-    <div class="section-title" id="slXchk" style="display:none">Device Cross-Checks <span class="st-note">this node’s own derivation against the firmware’s — agreement, never ground truth</span></div>
+    <div class="section-title" id="slXchk" style="display:none">Device Cross-Checks <span class="st-note">this analysis against the device’s own values. Agreement is not proof.</span></div>
     <!-- VALIDATION -->
     <div class="card val-card" id="valCard" style="display:none">
       <div class="card-h">Device RR — HRV Validation <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">self-computed vs firmware RR</span></div>
@@ -760,7 +760,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     <!-- GANGLIOR -->
     <div id="gangSection" style="display:none">
-      <div class="section-title">Ganglior Events <span class="st-note">emitted onto the shared bus · <span id="gangCount">0</span> events</span></div>
+      <div class="section-title">Ganglior Events <span class="st-note">for the Integrator · <span id="gangCount">0</span> events</span></div>
       <div class="card" id="gangCard"><div id="gangBody"></div></div>
     </div>
 
@@ -774,7 +774,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     <!-- QUALITY -->
     <div id="qualitySection" style="display:none">
-      <div class="section-title">Signal Quality <span class="st-note">per-beat SQI → Ganglior conf</span></div>
+      <div class="section-title">Signal Quality <span class="st-note">how much of the recording is usable</span></div>
       <!-- SIGNAL-QUALITY-TABLE-2026-11-14 §6: the per-channel table sits ABOVE the first result card
            of this section, which is where the owner's direction put it (agent board entry 6514). -->
       <div class="card" id="sqTableCard"></div>

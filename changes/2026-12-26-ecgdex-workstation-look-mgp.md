@@ -14,3 +14,6 @@ ECGDex has a new first screen.
 - Signal Quality is now the last section. Its clock card shows the sensor clock rate, the divergence and the Allan deviation above the charts. The menu has a "Sensor Clock" link.
 - While a recording is read, the page shows its outline and a ring with the estimated time left.
 - No calculation changes.
+- Notes are short, and the rest opens on "Details". A headline position is the one with the largest share of the night.
+- A beat interval across a dropout shows no number and says why. An absent figure and a refused clock rate say why too.
+- The page is checked at phone width in light and in dark mode.
