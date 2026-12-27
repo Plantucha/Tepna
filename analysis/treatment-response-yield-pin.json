@@ -24,9 +24,9 @@
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
-      "oxydex-util.js": "9b2280a2b304",
+      "oxydex-util.js": "967d9729d68e",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "d671e2668817"
+      "oxydex-dsp.js": "f32d4970083b"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1179,11 +1179,25 @@
       "old": "6583da302b50",
       "new": "d671e2668817",
       "reason": "A runs file with no text of the writer, or with each row malformed, is refused by name and is not a file with zero runs. The 60 s waveform trend gives no event frame. The paper-scale rerun of 2026-12-27 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-util.js",
+      "old": "9b2280a2b304",
+      "new": "967d9729d68e",
+      "reason": "The CSV cell guard gained its line reader. It serves the CSV export only. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-dsp.js",
+      "old": "d671e2668817",
+      "new": "f32d4970083b",
+      "reason": "The module no longer takes a copy of the live page when it loads. No detector changed. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-27T10:11:10.721Z",
+  "measuredAt": "2026-12-27T13:24:07.128Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "90c77c72eb"
+    "commit": "0751b230ad"
   }
 }

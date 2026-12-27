@@ -169,9 +169,7 @@
     NADIR_RAMP_MAX_SEC: 120 // …within this many SECONDS of the first sample, measured on rows[].tMs (else it is real low SpO2, not sensor settling)
   };
 
-  // Capture clean parser source for self-download (runs before any results are rendered)
   var APP_VERSION = 'v1.0.0';
-  var _parserSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 
   var allNights = {};
 
@@ -13170,7 +13168,6 @@
     desatHasTwoSides,
     CFG,
     APP_VERSION,
-    _parserSource,
     _fi,
     ua,
     isO2RingBin,
