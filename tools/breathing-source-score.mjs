@@ -28,9 +28,11 @@
  *
  * WRITES: with `--cache DIR` one file for each night, in the directory that the caller names. Nothing else.
  */
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkArgv, isCliEntry } from './argv-guard.mjs';
 import { mean, median } from './breathing-rate-study.mjs';
 import { seeded } from './combinator-core.mjs';
@@ -764,6 +766,16 @@ function selftest() {
   ok('the verdict sample passes with closed counts', v.status === 'PASS' && v.population.checked + v.population.excluded === v.population.eligible, v);
   ok('no window with a flow gives NOT_RUN', sourceVerdict({ source: CHEST, nights: 0, ...judge(few, { refShare: null }) }, 3, { commitReason: 'selftest' }).status === 'NOT_RUN');
 
+  /* THE EXIT CODE, THROUGH THE REAL CLI: a run that examined nothing exits 2 and says so. */
+  const cli = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { encoding: 'utf8', timeout: 60000 });
+  ok('no directory could not look, and exits 2', cli.status === 2 && /could not look/.test(cli.stderr), { code: cli.status });
+  const none = Object.values(scoreAll([]).whole).map((s) => sourceVerdict(s, 0, { commitReason: 'selftest' }));
+  ok(
+    'a score over no night earns exit 2',
+    none.length > 0 && exitForAll(none, { couldNotLook: true }) === 2,
+    none.map((x) => x.status)
+  );
+
   console.log(bad ? '✗ breathing-source-score selftest — ' + bad + ' of ' + n + ' assertions failed' : '✓ breathing-source-score selftest — all ' + n + ' assertions passed');
   return bad ? 1 : 0;
 }
@@ -788,7 +800,7 @@ function main(argv) {
   const dir = val('--score') || val('--tune');
   if (!dir) {
     console.log('⊘ NOT RUN: no directory named. Give --score DIR --plan FILE. A skip is not a pass.');
-    return 0;
+    return refuse('could not look: no directory named');
   }
   const plan = val('--plan');
   if (!plan || !existsSync(plan)) return refuse('--plan must name the text of the plan');
@@ -854,7 +866,8 @@ function main(argv) {
     printScore(r);
     for (const v of verdicts) console.log(JSON.stringify(v));
   }
-  return exitForAll(verdicts);
+  if (!nights.length) console.error(TOOL + ': could not look: no night of the plan is open to the score');
+  return exitForAll(verdicts, { couldNotLook: !nights.length });
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));

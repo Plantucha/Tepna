@@ -40,7 +40,9 @@
  * and the resume ledger go to the mutation state folder, which the worktrees of one clone share, or to
  * `--state-dir`. Git tracks neither. The row stays pending, as the brief asks.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { resolveStatePath, stateDirs, stateJsonFiles } from './mutation-map.mjs';
 import { fileURLToPath } from 'node:url';
@@ -207,6 +209,20 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   const scanned = stateJsonFiles(ROOT, { dirs: ['/sw-selftest-dir'], existsFn: () => true, readdirFn: () => ['a.json', 'b.txt'] });
   ok('a dirs override scans only the named directory', scanned.length === 1 && scanned[0].path === '/sw-selftest-dir/a.json', JSON.stringify(scanned));
 
+  /* THE EXIT CODE, THROUGH THE REAL CLI: no model answers at this address, so no probe ran. */
+  const state = mkdtempSync(join(tmpdir(), 'survivor-witness-'));
+  try {
+    writeFileSync(join(state, 'a.json'), JSON.stringify({ file: 'f.js', survivors: [{ line: 1, op: 'o', before: 'if (a > 1) return;', after: 'if (a >= 1) return;' }] }));
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--state-dir', state], {
+      encoding: 'utf8',
+      timeout: 60000,
+      env: { ...process.env, DEX_OLLAMA: 'http://127.0.0.1:9' }
+    });
+    ok('a run with no answer from the model could not look, and exits 2', r.status === 2 && /could not look: 0 of 1/.test(r.stderr), `exit ${r.status} ${String(r.stderr).slice(-300)}`);
+  } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
+
   console.log(fail ? '\n✗ ' + fail + ' failed, ' + pass + ' passed' : '\n✓ all ' + pass + ' selftests passed');
   process.exit(fail ? 1 : 0);
 }
@@ -306,6 +322,11 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
       const eta = etaFromThroughput(n, todo.length, el);
       process.stderr.write(`    ${led.size}/${probes.length} · ${hit} witnesses · ${fmtDuration(Math.min(eta ?? 0, (deadline - Date.now()) / 1000))} left of budget\n`);
     }
+  }
+  /* The model answered no probe, so this run examined nothing. With no probe left to do, there was nothing to ask. */
+  if (todo.length && n === 0) {
+    console.error(`survivor-witness: could not look: 0 of ${todo.length} probe(s) got an answer from the model`);
+    process.exitCode = 2;
   }
   console.log(`\n▸ ${n} probed this run · ${led.size}/${probes.length} total`);
   console.log(`  WITNESS found      : ${hit}`);

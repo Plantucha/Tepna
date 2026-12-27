@@ -40,7 +40,9 @@
  * night, into the directory that the caller names with `--cache`. No run writes a tracked file, and no
  * run writes under a checkout by default. So it keeps its reach and calls no wrapper.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -992,6 +994,12 @@ export function placeCpap(A, nights) {
   return { why, line };
 }
 
+/** A run that examined nothing says so, and its exit code is 2. A caller that reads the code alone sees no pass. */
+function couldNotLook(why) {
+  console.error(TOOL + ': could not look: ' + why);
+  return 2;
+}
+
 function runNight(R, o) {
   const { groups, close } = corpus(o.dir),
     size = (d) =>
@@ -1001,7 +1009,8 @@ function runNight(R, o) {
     night = o.date || Object.keys(groups).sort((x, y) => size(y) - size(x))[0];
   if (!night || !groups[night]) {
     console.log('⊘ NOT RUN: no H10, Verity or ring recording' + (o.date ? ' of that date' : '') + ' in the directory. A skip is not a pass.');
-    return 0;
+    close();
+    return couldNotLook('no recording to read');
   }
   const n = readNight(R, groups[night], { cpapDir: o.cpap, night });
   if (o.cpap && finite(o.offset)) for (const s of n.cpap) for (const [w, x] of cpapWindows(s.rate, s.fs, s.startMs, o.offset)) put(n.table, 'cpap', w, x.value, x.cover);
@@ -1040,6 +1049,10 @@ function runPool(R, o) {
       .sort()
       .filter((d) => (!o.from || d >= o.from) && (!o.to || d <= o.to) && ['ecg', 'acc', 'verity', 'ring'].every((k) => groups[d][k].length)),
     nights = readMany(R, groups, todo, o);
+  if (!todo.length) {
+    close();
+    return couldNotLook('no night has the ECG, the chest acceleration, the Verity and the ring');
+  }
   for (const key of Object.keys(QUANTITIES)) {
     if (QUANTITIES[key].corner) {
       printPoolLimits(
@@ -1188,7 +1201,8 @@ function runStudy(R, o) {
   const v = studyVerdict(rows, judged.length, { commit: headCommit() });
   close();
   console.log(JSON.stringify(v));
-  return v.status === 'PASS' || v.status === 'NOT_RUN' ? 0 : v.status === 'SHORTFALL' ? 1 : 2;
+  if (v.status === 'NOT_RUN') return couldNotLook('no night of the study gives a score');
+  return v.status === 'PASS' ? 0 : v.status === 'SHORTFALL' ? 1 : 2;
 }
 
 /* ── planted cases ─────────────────────────────────────────────────────────────────────────────── */
@@ -1448,6 +1462,22 @@ function selftest() {
   ok('11 of 11 nights are too few', studyVerdict(many(11, 0), 14).status === 'UNDERPOWERED');
   ok('no night is not a pass', studyVerdict([], 3).status === 'NOT_RUN');
 
+  /* THE EXIT CODE, THROUGH THE REAL CLI: a run that examined nothing exits 2 and says so. */
+  const empty = mkdtempSync(join(tmpdir(), 'combinator-empty-'));
+  try {
+    const cli = (...a) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...a], { encoding: 'utf8', timeout: 60000 });
+    for (const [name, a] of [
+      ['no directory', []],
+      ['a night of an empty directory', ['--night', empty]],
+      ['a pool of an empty directory', ['--pool', empty]]
+    ]) {
+      const r = cli(...a);
+      ok(name + ' could not look, and exits 2', r.status === 2 && /could not look/.test(r.stderr), { code: r.status, err: String(r.stderr).slice(0, 200) });
+    }
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+
   console.log(bad ? '✗ combinator selftest — ' + bad + ' of ' + n + ' assertions failed' : '✓ combinator selftest — all ' + n + ' assertions passed');
   return bad ? 1 : 0;
 }
@@ -1477,7 +1507,7 @@ export function main(argv) {
   const dir = a['--night'] || a['--pool'] || a['--study'] || a['--pat'];
   if (!dir) {
     console.log('⊘ NOT RUN: no directory named. Give --night DIR, --pool DIR, --pat DIR, or --study DIR with --cpap DIR. A skip is not a pass.');
-    return 0;
+    return couldNotLook('no directory named');
   }
   for (const d of [dir, a['--cpap']])
     if (d && !existsSync(d)) {
