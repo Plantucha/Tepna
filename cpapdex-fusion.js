@@ -623,13 +623,14 @@
   /* The app gives `nowMs`, the floating computer time. A night dated after it stays in `nights` and leaves
      the cross-night means, as it leaves the 30-day tiles; `crossNight.futureNights` counts those nights.
      The key is there only where a night left, and a call with no `nowMs` compares nothing. */
-  /* A realm with no `cpapdex-cross.js`, or fewer than 3 nights, gives `crossNight: null`: the nights
-     stand, and no mean across them is stated. `opts` goes to the export of each night. */
+  /* A realm with no `cpapdex-cross.js`, or fewer than 3 nights, gives `crossNight: null`. Where nights
+     from the future leave fewer than 3, the block stays for its `futureNights` count, over no night, so
+     each mean in it is null. `opts` goes to the export of each night. */
   function cpapBuildMultiNightExport(chrono, nowMs, opts) {
     if (!chrono || !chrono.length) return null;
     var D = global.CpapDsp,
       dated = D && D.withoutFutureNights ? D.withoutFutureNights(chrono, nowMs) : chrono,
-      crossNight = global.CPAPCross && chrono.length >= 3 ? global.CPAPCross.crossNightBlock(dated) : null;
+      crossNight = global.CPAPCross && chrono.length >= 3 ? global.CPAPCross.crossNightBlock(dated.length >= 3 ? dated : []) : null;
     if (crossNight && dated.length < chrono.length) crossNight.futureNights = chrono.length - dated.length;
     return {
       kernel: global.DexKernel ? { version: global.DexKernel.VERSION, hash: global.DexKernel.HASH } : null,

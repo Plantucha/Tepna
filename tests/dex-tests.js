@@ -9039,6 +9039,8 @@
           sig[k] = o.lanes[k];
         });
         var set = { PLD: { clock: { t0Ms: T0 + (o.shift || 0) }, recordsRead: 20, recDurSec: 60, numRecords: 20, truncated: false, signals: sig } };
+        if (o.pressFs === null) sig['Press.2s'].fs = null;
+        if (o.sa2) set.SA2 = o.sa2;
         if (o.csl) set.CSL = o.csl;
         if (o.eve) set.EVE = o.eve;
         return C.buildSessionFromEdf(set, { fname: 'd2d10' });
@@ -9190,6 +9192,65 @@
       T.eq('D10.4 · control: a second session one hour later stays', both.nSessions + ':' + both.repeatedSessions, '2:undefined');
       var longer = mk({});
       longer.durMin = 30;
+      // A copy leaves only when the other one holds each lane, each file and the hours that it holds.
+      var full = {
+        'Leak.2s': lane(600, 0.5, 'L/s', function () {
+          return 0.1;
+        }),
+        'RespRate.2s': lane(600, 0.5, 'bpm', function () {
+          return 14;
+        })
+      };
+      var oxi = {
+        clock: { t0Ms: T0 },
+        recordsRead: 20,
+        recDurSec: 60,
+        numRecords: 20,
+        truncated: false,
+        signals: {
+          'SpO2.1s': lane(1200, 1, '%', function () {
+            return 95;
+          })
+        }
+      };
+      var whole = mk({ eve: ev, csl: file(1, []), lanes: full, sa2: oxi });
+      var kept = function (x, y) {
+        return [C.buildNight([x, y]), C.buildNight([y, x])]
+          .map(function (n) {
+            return n.nSessions;
+          })
+          .join('/');
+      };
+      T.eq('D10.4 · control: two whole copies are one session', kept(whole, mk({ eve: ev, csl: file(1, []), lanes: full, sa2: oxi })), '1/1');
+      var noLeak = mk({ eve: ev, csl: file(1, []), lanes: { 'RespRate.2s': full['RespRate.2s'] }, sa2: oxi });
+      T.eq(
+        'D10.4 · a copy with no leak lane never replaces the whole one',
+        [C.buildNight([noLeak, whole]), C.buildNight([whole, noLeak])]
+          .map(function (n) {
+            return n.nSessions + ':' + n.metrics.maxLeak;
+          })
+          .join(' '),
+        '1:6 1:6'
+      );
+      var noOxi = mk({ eve: ev, csl: file(1, []), lanes: full });
+      T.eq(
+        'D10.4 · …and one with no oximetry does not, in each order',
+        [C.buildNight([noOxi, whole]), C.buildNight([whole, noOxi])]
+          .map(function (n) {
+            return n.nSessions + ':' + n.sessions[0].oximetry.available;
+          })
+          .join(' '),
+        '1:true 1:true'
+      );
+      noLeak.durMin = 30;
+      T.eq('D10.4 · a longer copy with no leak lane stays beside the whole one', kept(noLeak, whole), '2/2');
+      var noCsl = mk({ eve: ev, lanes: full, sa2: oxi });
+      noCsl.durMin = 30;
+      T.eq('D10.4 · a longer copy with no breathing-pattern file stays beside it too', kept(noCsl, whole), '2/2');
+      var noHours = mk({ eve: ev, csl: file(1, []), lanes: full, sa2: oxi, pressFs: null });
+      noHours.durMin = 30;
+      T.eq('ANTI-VACUITY · a pressure lane with no rate gives no hours', noHours.usageHours, null);
+      T.eq('D10.4 · a longer copy with no hours stays beside it too', kept(noHours, whole), '2/2');
       // A lane of 200,000 cells: the largest leak is found and nothing throws.
       var many = 200000;
       var big = C.buildSessionFromEdf(
@@ -9255,6 +9316,36 @@
           })
           .join(',');
       };
+
+      // Three nights, one after the given computer time: two nights are left, and they state no mean.
+      var plain = function (k) {
+        return D.buildNight([D.buildSessionFromEdf(set(T0 + k * 24 * H, 2, 5), {})]);
+      };
+      var trio = [plain(0), plain(1), plain(2)];
+      if (env.CPAPCross) {
+        var meanOf = function (now) {
+          var c = F.cpapBuildMultiNightExport(trio, now).crossNight;
+          return c.metrics.residualAHI.central.mean + '/' + c.window.count + '/' + (c.futureNights || 0);
+        };
+        T.eq('control: three nights that count state their mean', meanOf(T0 + 100 * H), '2.5/3/0');
+        T.eq('three nights with one in the future state no mean, and the count says why', meanOf(T0 + 10 * H), 'null/0/1');
+      } else T.skip('the future night', 'CPAPCross not co-loaded in this runner');
+
+      // Two nights with two clock shifts: each night reads the shift of its own companion.
+      var comp = function (t0, offsetSec) {
+        return { windowDeviceEpochS: [t0 / 1000 - 3600, t0 / 1000 + 36000], deviceZoneMin: 0, hostZoneMin: 0, offsetSec: offsetSec, hostSync: { held: true } };
+      };
+      var shifted = X.compute({ edfSets: [set(T0, 2, 5), set(T0 + 24 * H, 2, 5)], clockCompanions: [comp(T0, 60), comp(T0 + 24 * H, 120)] });
+      T.eq(
+        'each night exports the clock shift of its own sessions',
+        (shifted.nights || [])
+          .map(function (n) {
+            var c = n.recording.clockAlignment || {};
+            return c.shiftMs + ':' + (c.mixed || false);
+          })
+          .join(' '),
+        '-60000:false -120000:false'
+      );
 
       // S1 · two evenings
       var n1 = set(T0, 2, 5),

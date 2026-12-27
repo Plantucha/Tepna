@@ -971,6 +971,22 @@
   /* ONE DEVICE STARTS ONE SESSION AT ONE MOMENT. Two sessions with one start are two copies of one
      recording, and a copy taken before the end is only shorter. The longest stays. A copy that holds a
      fact the longest does not have stays too, and the overlap beside it is named as before. */
+  /* The lanes of a decoded set that hold at least one finite value, as `PLD:Leak`. */
+  function _cpLanesHeld(set) {
+    var out = [];
+    ['PLD', 'BRP', 'SA2'].forEach(function (f) {
+      var sigs = (set[f] && set[f].signals) || {};
+      Object.keys(sigs).forEach(function (k) {
+        var d = sigs[k] && sigs[k].data;
+        for (var i = 0; d && i < d.length; i++)
+          if (isFinite(d[i])) {
+            out.push(f + ':' + k.split('.')[0]);
+            return;
+          }
+      });
+    });
+    return out;
+  }
   function _cpNoRepeats(sessions) {
     var has = function (x, k) {
       return !!(x._pool && x._pool[k]);
@@ -985,6 +1001,9 @@
         a.durMin >= b.durMin &&
         ['eveObserved', 'pbObserved', 'usageHours'].every(function (k) {
           return has(a, k) || !has(b, k);
+        }) &&
+        ((b._pool && b._pool.lanesHeld) || []).every(function (l) {
+          return ((a._pool && a._pool.lanesHeld) || []).indexOf(l) >= 0;
         })
       );
     };
@@ -3102,6 +3121,7 @@
       // computed per session and then DROPPED, so no ventilation variable ever reached
       // the ganglior bus (CPAP-REAL-CORPUS-2026-07-11-BRIEF §F1).
       _pool: {
+        lanesHeld: _cpLanesHeld(set),
         pressureMaskOn: pressureMaskOn,
         epapMaskOn: epapMaskOn,
         leakMaskOn: leakMaskOn,
