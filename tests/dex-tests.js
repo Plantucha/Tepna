@@ -29821,6 +29821,47 @@
         'beats ' + seam.nBeats + ' against ' + base.nBeats
       );
 
+      /* D7 · THE BAEVSKY SET COMES FROM THE ANALYSIS (Magpie #29072). The legs of `baevskySeries` give it a
+         result built by hand, so a set that kept the interval across a seam stayed green. */
+      var spliced = function (r, out) {
+        return JSON.stringify(
+          r.nn.filter(function (_, i) {
+            return i > 0 && !out(i);
+          })
+        );
+      };
+      T.eq('D7 · one seam takes slot 0 and the seam interval from the measured set', seam.nn.length - seam.nnMeasured.length, 2);
+      T.eq(
+        'D7 · …and the set is each other interval, in order',
+        JSON.stringify(E.baevskySeries(seam)),
+        spliced(seam, function (i) {
+          return i === 150;
+        })
+      );
+      var blankRec = E.genSynthetic({ durSec: 300, seed: 20261206 }),
+        B0 = 100,
+        B1 = 104;
+      blankRec.blankingSpans = [{ first: Math.round(B0 * blankRec.fs), n: Math.round((B1 - B0) * blankRec.fs) }];
+      var blk = E.analyze(blankRec);
+      var inSpan = function (sec) {
+        return sec >= B0 && sec < B1;
+      };
+      // Interval i runs from `tt[i] - nn[i] / 1000` to `tt[i]`; either end in the span takes it out.
+      var touches = function (i) {
+        return inSpan(blk.tt[i]) || inSpan(blk.tt[i] - blk.nn[i] / 1000);
+      };
+      var nTouch = blk.nn.filter(function (_, i) {
+        return i > 0 && !blk.nnSpansGap[i] && touches(i);
+      }).length;
+      T.ok('ANTI-VACUITY · the blanked span touches intervals that the dropout mask keeps', nTouch > 0, nTouch);
+      T.eq(
+        'D7 · a blanked span leaves the measured set too',
+        JSON.stringify(E.baevskySeries(blk)),
+        spliced(blk, function (i) {
+          return blk.nnSpansGap[i] || touches(i);
+        })
+      );
+
       /* F2 · A SEAM ON EVERY BEAT empties the measured set, and the refusal must name the seam and
          not borrow the dropout's name. 120 s keeps the record over the 12-beat floor. */
       var allRec = E.genSynthetic({ durSec: 120, seed: 20261206 }),
