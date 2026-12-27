@@ -710,24 +710,36 @@ export function refusalMessage(kind, other, held, heldState) {
   return `${first}; ${held.length} generated path(s) stay dirty and ${heldState}: ${list(held)}`;
 }
 
+/* A NEW BUILD FILE IS REMOVED, NOT RESTORED (board #29729, 2026-12-27). The regeneration wrote the first
+   five files of `docs/uploads/`. A plain `git status` gives a folder with no tracked file as ONE row,
+   `?? docs/uploads/`, and no builder names a folder, so the step refused until a person moved the files.
+   So the status names each file, and an untracked file goes when `build-docs` names that exact path: the
+   next build writes it again. Each other untracked path is still refused, one under `provenance/` too,
+   because the prefix rule is no proof that a builder made the file. */
+const EACH_FILE = ['status', '--porcelain', '--untracked-files=all'];
+const isNewBuildDoc = (r, generated) => r.code === '??' && r.path.startsWith('docs/') && generated.has(r.path);
 export function cleanWorktree(g, generated) {
-  const rows = String(g('status', '--porcelain') || '')
+  const rows = String(g(...EACH_FILE) || '')
     .split('\n')
     .filter((l) => l.trim());
   if (!rows.length) return 'clean';
   if (!generated) return 'refused: the generated set is unreadable, so every dirty path reads as source';
   const unquote = (p) => (/^".*"$/.test(p) ? p.slice(1, -1) : p);
   const parsed = rows.map((l) => ({ code: l.slice(0, 2), path: unquote(l.slice(3).split(' -> ').pop().trim()) }));
-  // An untracked or renamed path is not restorable by `git checkout --`, so it never counts as generated.
+  // A renamed path is not restorable by `git checkout --`, and an untracked one goes by the rule above only.
   const restorable = (r) => !r.code.includes('?') && !r.code.includes('R') && classifyPath(r.path, generated) === 'generated';
-  const other = parsed.filter((r) => !restorable(r));
-  if (other.length) return refusalMessage('dirty', other, parsed.filter(restorable), 'unrestored');
-  g('checkout', '--', ...parsed.map((r) => r.path));
-  const left = String(g('status', '--porcelain') || '')
+  const fresh = parsed.filter((r) => isNewBuildDoc(r, generated));
+  const tracked = parsed.filter(restorable);
+  const held = parsed.filter((r) => tracked.includes(r) || fresh.includes(r));
+  const other = parsed.filter((r) => !held.includes(r));
+  if (other.length) return refusalMessage('dirty', other, held, 'unrestored');
+  if (tracked.length) g('checkout', '--', ...tracked.map((r) => r.path));
+  if (fresh.length) g('clean', '-f', '-q', '--', ...fresh.map((r) => r.path));
+  const left = String(g(...EACH_FILE) || '')
     .split('\n')
     .filter((l) => l.trim());
   if (left.length) return `still-dirty: ${left.length} path(s) survived the restore`;
-  return `restored: ${parsed.length} generated path(s)`;
+  return `restored: ${tracked.length} generated path(s)${fresh.length ? `; removed: ${fresh.length} new build file(s) under docs/` : ''}`;
 }
 
 /* The message is the bird's own PR history, so it says what moved and why. */
@@ -762,7 +774,7 @@ export const rebuildMayPush = (r) => /^(nothing-to-commit|committed|restored)/.t
 export function commitRebuild(g, generated, branch = '', msg = REBUILD_COMMIT_MSG) {
   const carryOutputs = String(branch).startsWith(REGEN_BRANCH_PREFIX);
   const dirty = () =>
-    String(g('status', '--porcelain') || '')
+    String(g(...EACH_FILE) || '')
       .split('\n')
       .filter((l) => l.trim());
   const rows = dirty();
@@ -2387,6 +2399,54 @@ function selftest() {
   eq(GEN.has('provenance/Integrator.json'), false, 'and no builder list holds that path, so membership alone refuses it');
   const g11 = fakeGit([' M provenance/../oxydex-dsp.js']);
   eq(/^refused: /.test(cleanWorktree(g11, GEN)), true, 'a path that traverses out of provenance/ is source, so it is still refused');
+  /* ── A new file of the build, in a real git tree: the fake one cannot fold a folder into one row ── */
+  {
+    const tmp = mkdtempSync(path.join(tmpdir(), 'walker-new-doc-'));
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    const own = ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'];
+    const rg = (...a) => execFileSync('git', [...own, ...a], { cwd: tmp, encoding: 'utf8', env });
+    const put = (p, t) => {
+      mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true });
+      writeFileSync(path.join(tmp, p), t);
+    };
+    const has = (p) => existsSync(path.join(tmp, p));
+    try {
+      rg('init', '-q');
+      put('OxyDex.html', 'v1');
+      put('docs/a.md', 'a');
+      rg('add', '.');
+      rg('commit', '-q', '-m', 'base');
+      const NEW = new Set([...GEN, 'docs/uploads/a.edf', 'docs/uploads/b.edf', 'uploads/golden.json']);
+      const fill = () => {
+        put('OxyDex.html', 'v2');
+        put('docs/uploads/a.edf', 'a');
+        put('docs/uploads/b.edf', 'b');
+      };
+      fill();
+      eq(rg('status', '--porcelain').includes('?? docs/uploads/\n'), true, 'CONTROL: a plain status folds the new folder into one row');
+      eq(cleanWorktree(rg, NEW), 'restored: 1 generated path(s); removed: 2 new build file(s) under docs/', 'the new build files of a new folder go');
+      eq(rg('status', '--porcelain'), '', 'and the tree is clean for the detach');
+      fill();
+      put('docs/uploads/note.txt', 'the only copy');
+      eq(
+        cleanWorktree(rg, NEW),
+        'refused: 1 dirty path(s) outside the generated set: docs/uploads/note.txt; 3 generated path(s) stay dirty and unrestored: OxyDex.html, docs/uploads/a.edf, docs/uploads/b.edf',
+        'an unknown file beside them refuses the whole set by its own name'
+      );
+      eq(['docs/uploads/note.txt', 'docs/uploads/a.edf', 'docs/uploads/b.edf'].every(has), true, 'and the refusal removes nothing');
+      rmSync(path.join(tmp, 'docs/uploads/note.txt'));
+      eq(commitRebuild(rg, NEW), 'restored: 3 build output(s) left to the regeneration PR', 'the rebuild of an author branch drops the same new files');
+      eq(rg('status', '--porcelain'), '', 'and it leaves none behind');
+      for (const p of ['uploads/golden.json', 'provenance/New.json', 'docs/NEW-AUTHORED.md', 'new-tool.mjs']) {
+        put(p, 'x');
+        eq(cleanWorktree(rg, NEW), `refused: 1 dirty path(s) outside the generated set: ${p}`, `an untracked ${p} is still refused`);
+        eq(has(p), true, `and ${p} stays`);
+        rmSync(path.join(tmp, p));
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
   /* ── commitRebuild: the rebuild rides the push, or nothing is pushed ── */
   const c1 = fakeGit([]);
   eq(commitRebuild(c1, GEN), 'nothing-to-commit', 'a rebase that moved no artifact commits nothing');
