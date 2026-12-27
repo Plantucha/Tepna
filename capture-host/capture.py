@@ -13169,23 +13169,36 @@ async def seal_poller(cfg: dict, root: str):
             nights = [n for n in await asyncio.to_thread(diskguard.list_nights, captures) if n not in active]
             for night in nights[-int(scfg.get("max_nights", 60)) :]:
                 night_dir = os.path.join(captures, night)
-                sig = await asyncio.to_thread(sealbox.night_signature, night_dir)
+                # ONE NIGHT'S ERROR IS THAT NIGHT'S. An error here used to leave the loop, so each later night
+                # stayed without a seal at every poll, and the status named none. It is an UNKNOWN attempt now:
+                # the night is held like the others, with the error as its reason. `sig` is None when the
+                # folder itself could not be read, and a None is held as well.
+                sig, obj = None, None
+                try:
+                    sig = await asyncio.to_thread(sealbox.night_signature, night_dir)
+                except OSError as e:
+                    obj = sealbox.attempt_raised(e)
                 h = held.get(night)
                 if h is not None and h[0] == sig and _time.monotonic() - h[1] < retry_sec:
                     continue  # held: same bytes, window not elapsed
-                # IN A CHILD, never in this process: a 916 MB night measured +1 971 MB peak RSS in the
-                # sealer (sealbox.seal_in_subprocess); the daemon holding every BLE link must not carry it
-                obj = await asyncio.to_thread(
-                    sealbox.seal_in_subprocess,
-                    night_dir,
-                    outbox=outbox,
-                    box_id=box_id,
-                    night=night,
-                    key_dir=key_dir,
-                    cfg=cfg,
-                    version=version,
-                    commit=commit,
-                )
+                if obj is None:
+                    try:
+                        # IN A CHILD, never in this process: a 916 MB night measured +1 971 MB peak RSS in the
+                        # sealer (sealbox.seal_in_subprocess); the daemon holding every BLE link must not carry it
+                        obj = await asyncio.to_thread(
+                            sealbox.seal_in_subprocess,
+                            night_dir,
+                            outbox=outbox,
+                            box_id=box_id,
+                            night=night,
+                            key_dir=key_dir,
+                            cfg=cfg,
+                            version=version,
+                            commit=commit,
+                        )
+                    except Exception as e:  # noqa: BLE001 — named in the entry of the night
+                        log.warning("seal: the attempt for %s raised", night, exc_info=True)
+                        obj = sealbox.attempt_raised(e)
                 entry = {
                     "status": obj["status"],
                     "at": obj["at"],
@@ -13205,7 +13218,7 @@ async def seal_poller(cfg: dict, root: str):
                 else:
                     held.pop(night, None)
                 STATUS["seal"]["nights"][night] = entry
-        except Exception:  # noqa: BLE001 — one bad night must not stop the poller
+        except Exception:  # noqa: BLE001 — a bad poll must not stop the poller
             log.warning("seal: poll failed", exc_info=True)
 
 
