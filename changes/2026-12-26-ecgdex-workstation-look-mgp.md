@@ -1,0 +1,16 @@
+---
+bump: minor
+type: changed
+brief: none
+---
+ECGDex has a new first screen.
+
+- Five tiles, the ECG on a true time and millivolt grid, and four lanes on the same time axis: R peaks, beat class, signal quality and events.
+- Click a beat, or step to the next one, to see its shape, its class and its quality.
+- Three panels show the HRV figures, the share of each beat class, and the source of the numbers. The panel says that the classifier misses most PVCs.
+- All the earlier cards stay on the page, below "All details".
+- Light mode, the 400 px page and the small labels are easier to read.
+- The detail cards use the same look as the first screen.
+- Signal Quality is now the last section. Its clock card shows the sensor clock rate, the divergence and the Allan deviation above the charts. The menu has a "Sensor Clock" link.
+- While a recording is read, the page shows its outline and a ring with the estimated time left.
+- No calculation changes.
