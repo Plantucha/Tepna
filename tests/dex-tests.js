@@ -210848,10 +210848,10 @@
         return {
           mem: mem,
           full: full,
-          page: function () {
+          page: function (read) {
             var w = { localStorage: ls };
             new Function('window', src).call(w, w);
-            w.DexProfile.load();
+            if (read !== false) w.DexProfile.load();
             return w.DexProfile;
           },
           stored: function () {
@@ -210894,6 +210894,23 @@
       B.setManual('age', 42);
       r = w.stored();
       T.eq('🔴 an entered age equal to the placeholder travels with its flag', [r.age, r.ageSet].join(), '42,true');
+
+      w = world();
+      A = w.page();
+      B = w.page();
+      A.setManual('age', 14);
+      A.setManual('sex', 'F');
+      T.eq('ANTI-VACUITY · page A stores the mark for below 18', w.stored().ageUnder18, 14);
+      B.setManual('age', 50);
+      B.setManual('sex', 'M');
+      r = w.stored();
+      T.eq('🔴 an adult age of page B removes the mark for below 18 of page A', [r.age, r.ageSet, 'ageUnder18' in r].join(), '50,true,false');
+      T.eq('🔴 an entered M, the placeholder of page B, replaces the F of page A', [r.sex, r.sexSet].join(), 'M,true');
+
+      w = world();
+      A = w.page(false);
+      A.save({ schema: 1, units: 'metric', age: 50, ageSet: true, sex: 'F', sexSet: true, manual: { weight: 80 }, detected: {} });
+      T.eq('🔴 a save of a whole record before any read is stored', w.stored() && JSON.stringify([w.stored().age, w.stored().manual]), '[50,{"weight":80}]');
 
       w = world({ schema: 1, units: 'metric', age: 50, ageSet: true, sex: 'F', sexSet: true, manual: { weight: 80 }, detected: {} });
       B = w.page();

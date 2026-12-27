@@ -337,7 +337,8 @@
   /** Put the changes from `base` to `mine` on `theirs`. A key that `mine` dropped is dropped. */
   function _mergeKeys(base, mine, theirs, groups) {
     var out = _copy(theirs),
-      keys = Object.keys(Object.assign({}, base, mine)),
+      // The keys of the store count too: a page can change an age whose old mark stands only in the store.
+      keys = Object.keys(Object.assign({}, theirs, base, mine)),
       same = function (k) {
         return JSON.stringify(base[k]) === JSON.stringify(mine[k]);
       };
