@@ -155,6 +155,15 @@ window.evBadge = evBadge;
     // front of it ('cadence cadence-unmeasurable') stutters on every surface that uses it.
     return cadToken(r) || 'cadence ' + CAD_UNKNOWN;
   }
+  /* What the grid did that no count on the banner shows: two passes in one hour, and a slower step. */
+  function gridText(r) {
+    const rep = r && r.repeatedHour,
+      slow = r && r.slowStepMin;
+    return (
+      (rep ? ` \u00b7 the clock repeats an hour: ${rep.readings} of its readings count in the mean and the time in range, and not in the day curve or the variability` : '') +
+      (slow > 0 ? ` \u00b7 the sensor used a slower step for a part of the record: ${(slow / 60).toFixed(1)} h between its readings are filled` : '')
+    );
+  }
   function durText(r) {
     if (r && r.durDays != null) return r.durDays.toFixed(1) + ' days active';
     return 'active days withheld \u2014 ' + (cadToken(r) || CAD_UNKNOWN);
@@ -1129,6 +1138,7 @@ window.evBadge = evBadge;
     REFUSED_WHY,
     cadState,
     cadText,
+    gridText,
     durText,
     activeText,
     signedText,

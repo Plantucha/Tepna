@@ -217995,6 +217995,122 @@
       }
     );
 
+    /* The weight of a reading is the time it stands for. Made-up series only: a stretch with a slower step,
+       and the autumn night whose clock repeats an hour. */
+    group('GlucoDex reading weight · a slower stretch and a repeated hour count by their time', 'glucodex-dsp · clean · known-answer · clock', function (T) {
+      var G = env.GLUDSP;
+      if (!(G && G.analyze && G.parseCSV)) {
+        T.skip('env.GLUDSP analyze and parseCSV wired', 'the realm carries no GlucoDex DSP');
+        return;
+      }
+      var near = function (name, got, want, tol) {
+        T.ok(name, Number.isFinite(got) && Math.abs(got - want) <= tol, 'got ' + got + ', want ' + want + ' within ' + tol);
+      };
+      var MIN = 60000,
+        T0 = Date.UTC(2026, 2, 2);
+      var ser = function (parts) {
+        var t = [],
+          v = [],
+          at = T0;
+        parts.forEach(function (p) {
+          for (var k = 0; k < p[1]; k++) {
+            t.push(at);
+            v.push(p[2] + (k % 2));
+            at += p[0] * MIN;
+          }
+        });
+        return { tMs: t, vMgdl: v, unit: 'mg/dL', t0Ms: T0, source: 'made-up' };
+      };
+      /* two days at 200 on a 5-min step, then two days at 100 on a 15-min step */
+      var two = G.analyze(
+        ser([
+          [5, 576, 200],
+          [15, 192, 100]
+        ])
+      );
+      T.eq('E2 · control · the grid keeps the 5-min step', two.cadence, 5);
+      near('E2 · two days at 200 and two at 100 have a mean of 150', two.mean, 150, 1);
+      near('E2 · half of the time is in range', two.tir.tir, 50, 0.6);
+      near('E2 · half of the time is above range', two.tir.tar1, 50, 0.6);
+      T.ok('E2 · a slower step is not a gap', two.nGaps === 0 && two.gapMin === 0 && two.pctActive === 100, two.nGaps + ' gaps, ' + two.gapMin + ' min, ' + two.pctActive + ' %');
+      T.ok('E2 · the record says how long the slower step ran', two.slowStepMin > 1800 && two.slowStepMin < 2000, String(two.slowStepMin));
+      T.ok('E2 · the cells between two readings are not counted as readings', two.nMeasured < 576 + 192 + 2, String(two.nMeasured));
+      var back = G.analyze(
+        ser([
+          [15, 192, 100],
+          [5, 576, 200]
+        ])
+      );
+      near('E2 · the order of the two stretches changes nothing', back.mean, 150, 1);
+      /* the slower stretch loses one reading: that hole is a short gap at its own step */
+      var hole = ser([
+        [5, 576, 200],
+        [15, 192, 100]
+      ]);
+      hole.tMs.splice(650, 1);
+      hole.vMgdl.splice(650, 1);
+      var h1 = G.analyze(hole);
+      T.eq('E2 · one lost reading in the slower stretch is one gap', h1.nGaps, 1);
+      near('E2 · and the mean holds', h1.mean, 150, 1);
+      /* controls: a lone 15-min hole and a lone 6-h hole at a 5-min step stay out of every figure */
+      var lone = ser([[5, 576, 100]]);
+      lone.tMs.splice(100, 2);
+      lone.vMgdl.splice(100, 2);
+      var l1 = G.analyze(lone);
+      T.eq('E2 · control · two lost readings at a 5-min step stay out of the count', l1.n, 574);
+      T.eq('E2 · control · that record has no slower step', l1.slowStepMin, 0);
+      /* spot checks every 2 h are not a slower CGM step: nothing is drawn between them */
+      var spot = G.analyze(
+        ser([
+          [5, 576, 200],
+          [120, 24, 100]
+        ])
+      );
+      T.ok('E2 · control · readings 2 h apart stay single readings', spot.slowStepMin === 0 && spot.n < 576 + 24 + 2, spot.slowStepMin + ' min, n ' + spot.n);
+
+      /* three days at 100 on zoned stamps; the first pass of the repeated hour 02:00-03:00 is at 250 */
+      var two2 = function (x) {
+        return (x < 10 ? '0' : '') + x;
+      };
+      var csv = function (first, second) {
+        var rows = ['Time,Glucose mg/dL'];
+        var u0 = Date.UTC(2026, 9, 23, 22), // 2026-10-24 00:00 +02:00
+          seam = Date.UTC(2026, 9, 25, 1);
+        for (var q = 0; q < 73 * 12; q++) {
+          var u = u0 + q * 5 * MIN,
+            off = u < seam ? 2 : 1,
+            d = new Date(u + off * 60 * MIN);
+          var g = u >= seam - 60 * MIN && u < seam ? first : u >= seam && u < seam + 60 * MIN ? second : 100 + (q % 2);
+          rows.push(d.toISOString().slice(0, 19) + '+0' + off + ':00,' + g);
+        }
+        return rows.join('\n');
+      };
+      var A = G.analyze(G.parseCSV(csv(250, 100)));
+      T.eq('DST · control · the parser saw one repeated hour', A.clockSeams.length === 1 && A.clockSeams[0].stepMin, -60);
+      near('DST · 12 of 876 readings are above range', A.tir.tar1, 1.4, 0.05);
+      T.eq('DST · the highest reading is the one of the first pass', A.max, 250);
+      T.eq('DST · every reading counts', A.n, 876);
+      T.eq('DST · the record states the readings that share a cell', A.repeatedHour && A.repeatedHour.readings, 12);
+      var B = G.analyze(G.parseCSV(csv(100, 250)));
+      T.ok('DST · the pass that holds the high hour changes no figure', B.mean === A.mean && B.tir.tar1 === A.tir.tar1 && B.sd === A.sd, B.mean + ' / ' + A.mean);
+      var L1 = G.analyze(G.parseCSV(csv('Low', 'Low')));
+      near('DST · two Low hours are two hours of time below range', L1.tir.tbr2, 2.7, 0.06);
+      T.eq('DST · the census holds both', L1.outOfRange.below, 24);
+      var M1 = G.analyze(G.parseCSV(csv(250, 'Low')));
+      T.ok('DST · one hour at 250 and one hour Low both count', Math.abs(M1.tir.tbr2 - 1.4) < 0.06 && Math.abs(M1.tir.tar1 - 1.4) < 0.06, JSON.stringify(M1.tir));
+      var S1 = G.analyze(G.parseCSV(csv(250, 100)), null, { biasOffset: 10 });
+      T.eq('DST · an offset moves the first pass too', S1.max, 260);
+      var ex = G.glucoBuildSummaryExport ? G.glucoBuildSummaryExport(A, {}) : null;
+      T.ok('DST · the export carries the count', ex && ex.quality && ex.quality.repeatedHour && ex.quality.repeatedHour.readings === 12, 'absent');
+      var GU = env.GLUUI;
+      if (GU && GU.gridText) {
+        T.eq('page · the repeated hour', GU.gridText(A), ' · the clock repeats an hour: 12 of its readings count in the mean and the time in range, and not in the day curve or the variability');
+        T.eq('page · the slower step', GU.gridText({ slowStepMin: 1910 }), ' · the sensor used a slower step for a part of the record: 31.8 h between its readings are filled');
+        T.eq('page · a plain record gets no words', GU.gridText({ slowStepMin: 0, repeatedHour: null }) + GU.gridText(null), '');
+      } else T.skip('env.GLUUI gridText wired', 'Node-lane only (run-tests.mjs executes *-render.js headless)');
+      T.ok('DST · control · a record with no repeated hour has no such field', two.repeatedHour === null, JSON.stringify(two.repeatedHour));
+    });
+
     /* Tern batch 71 · GR-1 — a hole in the record is drawn as a hole (A1, A2, A3, A8). The AGP breaks its
        paths at an absent column and states each column's n; the scope draws a bridged cell thin, dashed
        and faint; the minimap shades each GAP_LONG run; the overlay lifts its pen at a gap and counts the
