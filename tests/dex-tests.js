@@ -4124,7 +4124,9 @@
         return _appSlice(T, src, n);
       };
       var body =
-        'var RESULT = null, SESSIONS = {}, _mxSeq = 0;\n' +
+        'var RESULT = null, SESSIONS = {}, _mxSeq = 0, SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, KEPT_SEQ = {}, location = { hash: "" };\n' +
+        (/var STREAM_SLOTS = [^\n]*/.exec(src) || [''])[0] +
+        '\n' +
         [
           '_mdByStamp',
           'keepSession',
@@ -4132,20 +4134,25 @@
           'slotFor',
           'asideReason',
           'asideList',
+          'setAsideReason',
+          'readOwnExport',
           'ingestFiles',
+          'takeDrop',
           'hasRows',
           'runDemo',
           'setExportReady',
           'buildEnv',
           'dlJSON',
           'sessionNote',
+          'lateNote',
           'heldNote',
           'exportJSON',
-          'setStatus'
+          'setStatus',
+          'wire'
         ]
           .map(sl)
           .join('\n') +
-        '\nreturn {ingest:ingestFiles,ready:setExportReady,demo:runDemo,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
+        '\nreturn {wire:wire,ingest:ingestFiles,ready:setExportReady,demo:runDemo,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
       /* `Promise` is shadowed by a synchronous thenable so the async ingest runs inside a sync group. */
       function SP(v) {
         return {
@@ -4156,7 +4163,7 @@
         };
       }
       function mk(reads, stamps) {
-        var st = { status: '', downloads: [], named: [], inputs: [], btn: { disabled: null }, bar: { on: null }, series: null };
+        var st = { painted: [], hold: false, pending: [], status: '', downloads: [], named: [], inputs: [], btn: { disabled: null }, bar: { on: null }, series: null };
         var els = {
           mxExport: st.btn,
           exportBar: {
@@ -4183,7 +4190,12 @@
             compute: function (input) {
               st.inputs.push(input);
               var stamp = stamps[n++];
+              if (stamp && stamp.fail) throw new Error(stamp.fail);
+              if (stamp && stamp.streams) return stamp;
               return stamp === 'EMPTY' ? { t0Ms: null, streams: { acc: 0, gyro: 0 } } : { t0Ms: stamp, streams: { acc: 9, gyro: 0 } };
+            },
+            loadOwnExport: function (o) {
+              return o.id ? { ok: true, elements: [1], id: o.id } : { ok: false, message: 'not an export of this node' };
             },
             genSynthetic: function () {
               return 'synthetic';
@@ -4196,7 +4208,17 @@
               return { series: envs.length };
             }
           },
-          { renderSummary: function () {} },
+          {
+            renderSummary: function (r) {
+              st.painted.push(r ? r.t0Ms : null);
+            },
+            renderReview: function (r) {
+              st.painted.push('review ' + r.id);
+            },
+            clearReviewChrome: function () {
+              st.painted.push('cleared');
+            }
+          },
           function (f) {
             return SP(reads[f.name]);
           },
@@ -4224,11 +4246,17 @@
           },
           {
             all: function (arr) {
-              return SP(
-                arr.map(function (x) {
-                  return x.v;
-                })
-              );
+              var v = arr.map(function (x) {
+                return x.v;
+              });
+              if (!st.hold) return SP(v);
+              return {
+                then: function (fn) {
+                  st.pending.push(function () {
+                    fn(v);
+                  });
+                }
+              };
             }
           }
         );
@@ -4305,6 +4333,134 @@
       s7.F.ingest([{ name: 'a_ACC.csv' }]);
       s7.F.exportJSON();
       T.eq('A7 · two NaN-stamped sessions export an UNMEASURED span (null)', s7.named[0] && s7.named[0].spanDays, null);
+
+      /* M1 (Tern #25744) — the newest act owns the page. A night that ends late is kept, and it does not
+         paint. A night from before Clear all is not kept. */
+      var NI = 86400000,
+        two = { 'n1_ACC.csv': 'x', 'n2_ACC.csv': 'y', 'own.json': '{"id":7}', 'bad.json': '{', 'other.json': '{}', 'n1_ACCSEAMS.csv': 's', 'n1_ACCRUNS.csv': 'r', 'notes.txt': 'x' };
+      var drop = function (st) {
+        st.F.ingest(
+          Array.prototype.slice.call(arguments, 1).map(function (n) {
+            return { name: n };
+          })
+        );
+      };
+      var m1 = mk(two, [U0 + NI, U0]);
+      m1.hold = true;
+      drop(m1, 'n1_ACC.csv');
+      T.ok('M6 · a line says that the read runs', /^Reading 1 file\(s\)/.test(status(m1)), status(m1));
+      drop(m1, 'n2_ACC.csv');
+      m1.pending[1]();
+      var line = status(m1);
+      m1.pending[0]();
+      T.eq(
+        'M1 · the late night is kept, and the newer one stays on the page',
+        [m1.F.count(), m1.painted, status(m1).indexOf(line) === 0 && / · from an older drop: n1_ACC\.csv held, not shown/.test(status(m1)), m1.btn.disabled],
+        [2, [U0 + NI], true, false]
+      );
+      var clickable = function (st, id) {
+        var l = {};
+        st.els[id] = Object.assign(st.els[id] || {}, {
+          addEventListener: function (t, f) {
+            l[t] = f;
+          },
+          fire: function (t, e) {
+            l[t](e);
+          }
+        });
+        return st.els[id];
+      };
+      var m1c = mk(two, [U0]),
+        clr = clickable(m1c, 'mxClear');
+      clickable(m1c, 'mxExport');
+      m1c.F.wire();
+      m1c.hold = true;
+      drop(m1c, 'n1_ACC.csv');
+      clr.fire('click');
+      m1c.pending[0]();
+      T.eq('M1 · Clear all during a read brings no night back', [m1c.F.count(), m1c.painted, status(m1c), m1c.btn.disabled], [0, ['cleared'], 'Cleared.', true]);
+      var m1d = mk(two, [U0 + 5, U0]);
+      m1d.hold = true;
+      drop(m1d, 'n1_ACC.csv');
+      m1d.F.demo();
+      m1d.pending[0]();
+      T.eq('M1 · Demo during a read stays on the page, and the night is kept', [m1d.F.count(), m1d.painted, /^Demo/.test(status(m1d))], [1, [U0 + 5], true]);
+      var m1r = mk(two, [U0]);
+      m1r.hold = true;
+      drop(m1r, 'n1_ACC.csv');
+      drop(m1r, 'bad.json');
+      m1r.pending[1]();
+      m1r.pending[0]();
+      T.eq('M1 · CONTROL · a refused export does not take the page from a night in its read', [m1r.F.count(), m1r.painted], [1, [U0]]);
+      var m1o = mk(two, [U0]);
+      m1o.hold = true;
+      drop(m1o, 'own.json');
+      drop(m1o, 'n1_ACC.csv');
+      m1o.pending[1]();
+      m1o.pending[0]();
+      T.eq('M1 · a stored export that ends late does not paint over a newer night', m1o.painted, [U0]);
+
+      /* M2 — a file that `compute` set aside is named with the reason, and is not counted as read. */
+      var m2 = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y' }, [{ t0Ms: U0, streams: { acc: 9 }, setAside: [{ slot: 'gyro', reason: 'no-shared-time' }] }]);
+      drop(m2, 'V_ACC.csv', 'V_GYRO.csv');
+      T.ok(
+        'M2 · the set-aside file is named, and the count is 1 of 2',
+        /^1 of 2 file\(s\): V_ACC\.csv · set aside 1: V_GYRO\.csv \(it shares no time with the first recording/.test(status(m2)),
+        status(m2)
+      );
+      var m2s = mk(two, [{ t0Ms: U0, streams: { acc: 9 }, setAside: [{ slot: 'accRuns', reason: 'sidecar-outside-record' }] }]);
+      drop(m2s, 'n1_ACC.csv', 'n1_ACCRUNS.csv');
+      T.ok('M2 · a runs sidecar with no row inside is named with its reason', /n1_ACCRUNS\.csv \(sidecar-outside-record: each row lies outside its ACC file/.test(status(m2s)), status(m2s));
+      var m2u = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y' }, [{ t0Ms: U0, streams: { acc: 9, gyro: 9 }, timeUnknown: ['gyro'] }]);
+      drop(m2u, 'V_ACC.csv', 'V_GYRO.csv');
+      T.ok('M2 · a file with no stamp is read, and the line says that its time is unknown', /^2 of 2 file/.test(status(m2u)) && /time unknown[^:]*: V_GYRO\.csv/.test(status(m2u)), status(m2u));
+      var m2o = mk({ 'V_ACC.csv': 'x', 'V_GYRO.csv': 'y', 'n2_ACC.csv': 'z' }, [{ t0Ms: U0 + NI }, { t0Ms: U0, streams: { acc: 9, gyro: 9 }, timeUnknown: ['gyro'] }]);
+      m2o.hold = true;
+      drop(m2o, 'V_ACC.csv', 'V_GYRO.csv');
+      drop(m2o, 'n2_ACC.csv');
+      m2o.pending[1]();
+      m2o.pending[0]();
+      T.ok('  …and the line of an older drop keeps that note', / · from an older drop: .*held, not shown.*time unknown[^:]*: V_GYRO\.csv/.test(status(m2o)), status(m2o));
+
+      /* M3 · M4 · M5 — stored exports, a sidecar alone, and the held night. */
+      var m3 = mk(two, []);
+      drop(m3, 'bad.json', 'other.json', 'own.json');
+      T.eq('M3 · the first stored export that reads is shown', m3.painted, ['review 7']);
+      T.ok('M3 · and each refused one has its own reason', /set aside 2: bad\.json \(not readable JSON[^)]*.*other\.json \(not an export of this node\)/.test(status(m3)), status(m3));
+      var m4 = mk(two, []);
+      drop(m4, 'n1_ACCSEAMS.csv', 'own.json');
+      T.eq('M4 · a sidecar alone is not a recording, so the stored export is shown', [m4.painted, m4.inputs.length], [['review 7'], 0]);
+      T.ok('M4 · and the sidecar is named', /n1_ACCSEAMS\.csv \(a sidecar, and its ACC file is not in the drop\)/.test(status(m4)), status(m4));
+      var m5 = mk(two, [U0]);
+      drop(m5, 'n1_ACC.csv');
+      drop(m5, 'own.json');
+      T.ok('M5 · Export stays on beside a stored export, and the line says what it writes', m5.btn.disabled === false && /writes the 1 held session$/.test(status(m5)), status(m5));
+      drop(m5, 'notes.txt');
+      T.ok('M5 · and after a drop with no stream', m5.btn.disabled === false && /writes the 1 held session$/.test(status(m5)), status(m5));
+      var m5n = mk(two, []);
+      drop(m5n, 'own.json');
+      T.eq('M5 · CONTROL · with no held night Export is off', m5n.btn.disabled, true);
+
+      /* M6 — a failure is named, and only the current read names it. */
+      var m6 = mk(two, [{ fail: 'made-up failure' }]);
+      drop(m6, 'n1_ACC.csv');
+      T.ok('M6 · a failed read says so', /stopped: made-up failure$/.test(status(m6)) && m6.btn.disabled === true, status(m6));
+      var m6l = mk(two, [U0, { fail: 'made-up failure' }]);
+      m6l.hold = true;
+      drop(m6l, 'n1_ACC.csv');
+      drop(m6l, 'n2_ACC.csv');
+      m6l.pending[1]();
+      m6l.pending[0]();
+      T.eq('M6 · a late failure writes nothing', [m6l.painted, /^1 of 1/.test(status(m6l))], [[U0], true]);
+
+      /* The file input: the list is copied, then the value is empty, so the same file can be chosen again. */
+      var fi = mk(two, [U0]),
+        inp = clickable(fi, 'mxInput');
+      clickable(fi, 'mxExport');
+      fi.F.wire();
+      var target = { files: [{ name: 'n1_ACC.csv' }], value: 'C:\\n1_ACC.csv' };
+      inp.fire('change', { target: target });
+      T.eq('file input · the drop is read, and the value is empty', [fi.F.count(), target.value], [1, '']);
     });
     group('EEGDex app mutation-kill — A2 A3 A4 A6 A8 of the 2026-12-01 app sweep (A1 A7 pinned equivalent)', 'eegdex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['eegdex-app.js'] || '';
@@ -8192,9 +8348,10 @@
       T.eq('a first stamp of 0 is a measured t0, not an absence', M.compute({ acc: zero0 }).t0Ms, 0);
 
       /* 11b · SO-1 (Tern batch 157 S2) — a merged recording starts at its EARLIEST stream, in either slot. */
+      // 100 s each, so the two starts that are 60 s apart share time (M2 sets a stream aside that does not)
       var lateRows = function (startMs) {
         return unit(
-          mk(10, function (i) {
+          mk(100, function (i) {
             return acc(startMs + i * 1000, 1000, 0, 0);
           }),
           'mg'
@@ -66203,6 +66360,189 @@
       T.ok('CONTROL · a road with no frame file names no companion file', !/_RAWRUNS/.test(other), other);
     });
 
+    group('MotionDex app — the newest drop keeps the view, and an older one is held', 'motiondex-app · drop-order · clear-all · demo', function (T) {
+      var src = (env.sources || {})['motiondex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('motiondex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var mk = function () {
+        var rig = _dropRig(),
+          st = { shown: null, rig: rig, wrote: null };
+        new Function('MOTIONDSP', 'MOTIONUI', 'document', 'window', 'location', 'FileReader', 'Promise', 'Blob', 'URL', 'setTimeout', src.replace(/^import .*$/gm, ''))(
+          {
+            streamKindFromName: function (n) {
+              return /_ACC/.test(n) ? 'acc' : null;
+            },
+            genSynthetic: function () {
+              return 'demo';
+            },
+            compute: function (i) {
+              var p = i.acc.split(':');
+              if (p[1] === 'stop') throw new Error('engine stopped');
+              return { t0Ms: p[0] === 'demo' ? null : +p[0], id: p[1] || 'demo', streams: { acc: p[1] === 'empty' ? 0 : 5 } };
+            },
+            loadOwnExport: function () {
+              return { ok: true, elements: [1] };
+            },
+            buildNodeExport: function (s) {
+              return { id: s.id };
+            },
+            buildSeriesExport: function (e) {
+              return e;
+            }
+          },
+          {
+            renderSummary: function (r) {
+              st.shown = r ? r.id : null;
+            },
+            renderReview: function () {
+              st.shown = 'review';
+            },
+            clearReviewChrome: function () {
+              st.shown = null;
+            }
+          },
+          {
+            readyState: 'complete',
+            getElementById: rig.el,
+            body: rig.el('body'),
+            addEventListener: function () {},
+            createElement: function () {
+              return { click: function () {} };
+            }
+          },
+          {},
+          { hash: '' },
+          rig.Reader,
+          rig.SP,
+          function (p) {
+            st.wrote = JSON.parse(p[0]);
+          },
+          { createObjectURL: function () {}, revokeObjectURL: function () {} },
+          rig.timer
+        );
+        st.drop = function () {
+          rig.el('mxInput').on.change({ target: { files: Array.prototype.slice.call(arguments) } });
+        };
+        st.line = function () {
+          return rig.el('mxStatus').textContent;
+        };
+        st.held = function () {
+          st.wrote = null;
+          rig.el('mxExport').on.click();
+          return st.wrote == null
+            ? ''
+            : []
+                .concat(st.wrote)
+                .map((e) => e.id)
+                .join(',');
+        };
+        return st;
+      };
+      var s = mk(),
+        r = s.rig;
+      s.drop(r.file('a_ACC.txt', '1:a'));
+      r.end('a_ACC.txt');
+      s.drop(r.file('b_ACC.txt', '2:b'));
+      r.end('b_ACC.txt');
+      T.eq('CONTROL · two drops in order show the second', s.shown, 'b');
+      T.eq('CONTROL · the export writes both sessions', s.held(), 'a,b');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('a_ACC.txt', '1:a'));
+      r.end('a_ACC.txt');
+      s.drop(r.file('b_ACC.txt', '1:b'));
+      r.end('b_ACC.txt');
+      T.eq('two drops of one night in order: the export writes the second copy', s.held(), 'b');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'), r.file('note.pdf', 'x'));
+      s.drop(r.file('fast_ACC.txt', '2:fast'));
+      r.end('fast_ACC.txt');
+      r.end('slow_ACC.txt');
+      r.end('note.pdf');
+      T.eq('a slow older drop does not take the view', s.shown, 'fast');
+      T.eq('…and its session is held for the export', s.held(), 'slow,fast');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'), r.file('note.pdf', 'x'));
+      s.drop(r.file('fast_ACC.txt', '2:fast'));
+      r.end('fast_ACC.txt');
+      r.end('slow_ACC.txt');
+      r.end('note.pdf');
+      var line = s.line();
+      T.ok('the status line keeps the newer drop', /^1 of 1 file\(s\): fast_ACC\.txt/.test(line), line);
+      T.ok('…and names the older one, with the file that it set aside', /from an older drop: slow_ACC\.txt held, not shown · set aside 1: note\.pdf/.test(line), line);
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'));
+      s.drop(r.file('fast_ACC.txt', '1:fast'));
+      r.end('fast_ACC.txt');
+      r.end('slow_ACC.txt');
+      T.eq('an older copy of one night does not replace the newer copy', s.held(), 'fast');
+      T.ok('…and the status line says that it is not held', /from an older drop: slow_ACC\.txt not held, because a newer copy of this night is/.test(s.line()), s.line());
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:empty'));
+      s.drop(r.file('own.json', '{}'));
+      r.end('own.json');
+      r.end('slow_ACC.txt');
+      T.eq('a stored export stays on the page', s.shown, 'review');
+      T.eq('…and an older drop with no row is not held', s.held(), '');
+      T.ok('…and the status line says so', /from an older drop: no recording held/.test(s.line()), s.line());
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'));
+      r.el('mxDemo').on.click();
+      r.end('slow_ACC.txt');
+      T.eq('Demo keeps the view when an older drop ends', s.shown, 'demo');
+      T.eq('…and Export writes the older recording and never the demo', s.held(), 'slow');
+      T.eq('…and Export is on', r.el('mxExport').disabled, false);
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('one_ACC.txt', '1:one'));
+      r.end('one_ACC.txt');
+      s.drop(r.file('slow_ACC.txt', '2:slow'));
+      s.drop(r.file('own.json', '{}'));
+      r.end('own.json');
+      T.ok('CONTROL · a stored export names what Export writes', / · Export writes the 1 held session$/.test(s.line()), s.line());
+      r.end('slow_ACC.txt');
+      T.ok(
+        '…and after a late drop the line gives the new count, once',
+        /held, not shown · Export writes the 2 held sessions$/.test(s.line()) && s.line().split('Export writes').length === 2,
+        s.line()
+      );
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('note.pdf', 'x'));
+      s.drop(r.file('stop_ACC.txt', '1:stop'));
+      s.drop(r.file('fast_ACC.txt', '2:fast'));
+      r.end('fast_ACC.txt');
+      r.end('note.pdf');
+      T.ok('an older drop with no recording says so', /from an older drop: no recording held · set aside 1: note\.pdf/.test(s.line()), s.line());
+      r.end('stop_ACC.txt');
+      T.ok('…and one whose read stops says that', /from an older drop: the read of 1 file\(s\) stopped: engine stopped/.test(s.line()), s.line());
+      T.eq('…and neither takes the page', s.shown, 'fast');
+
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('slow_ACC.txt', '1:slow'));
+      r.el('mxClear').on.click();
+      r.end('slow_ACC.txt');
+      T.eq('after Clear all an older read shows nothing', s.shown, null);
+      T.eq('…and holds nothing', s.held(), '');
+      T.eq('…and leaves the status line', s.line(), 'Cleared.');
+    });
+
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
        multi-file drop is overwritten by `showFrame`'s own last write, and a dropped model's reason is
        overwritten by the render `rescore` runs after it. */
@@ -115715,6 +116055,108 @@
       T.eq('S3 CONTROL · the top-level adapter key stays', exp2 && exp2.schema.ingest.adapter, 'polar-acc');
     });
 
+    /* PA-1 (Tern #26677) — the span of an ACC file reads the device counter first. One leg for each row of
+       the reviewed table, on made-up files: the host stamps change and the counter does not. */
+    group(
+      'PA-1 — the ACC span reads the device counter, so a host clock step neither refuses nor admits a file (Tern #26677)',
+      'polar-acc · signal-adapters · signal-spec · motiondex-dsp',
+      function (T) {
+        var SA = env.SignalAdapters,
+          MD = env.MotionDex;
+        if (!(SA && MD && env.SignalSpec && typeof SA.byId === 'function')) {
+          T.ok('SignalAdapters + SignalSpec + MotionDex co-loaded', false, 'load signal-spec.js, adapters/polar-acc.js and motiondex-dsp.js into both runners');
+          return;
+        }
+        var ad = SA.byId('polar-acc'),
+          T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+          HZ = 26;
+        // stampMs(i, n, ms) → the host stamp of row i, or null for a blank cell. `counter: false` leaves every counter cell blank.
+        var file = function (n, stampMs, counter) {
+          var out = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+          for (var i = 0; i < n; i++) {
+            var ms = stampMs(i, n, T0 + Math.round((i * 1000) / HZ));
+            var stamp = ms == null ? '' : new Date(ms).toISOString().slice(0, 23);
+            out.push(stamp + ';' + (counter === false ? '' : '599628' + String(Math.round((i * 1e9) / HZ)).padStart(13, '0')) + ';' + (30 + (i % 5)) + ';40;1000');
+          }
+          return out.join('\n');
+        };
+        var run = function (text) {
+          return SA.runAdapter(ad, text, { files: ['Polar_H10_AAAA_20260610_220000_ACC.txt'], parseSensorXYZ: MD.parseSensorXYZ });
+        };
+        var H = 3600000,
+          N40 = 40 * 60 * HZ + 1,
+          near = function (f, sec) {
+            return !!f && typeof f.spanSec === 'number' && Math.abs(f.spanSec - sec) < 0.1;
+          };
+        var usable = [
+          ['40 min, no step', (i, n, ms) => ms],
+          ['the host steps back 1 h', (i, n, ms) => (i > n / 2 ? ms - H : ms)],
+          ['only the first row is stamped', (i, n, ms) => (i === 0 ? ms : null)],
+          ['the stamps stop at 20 min', (i, n, ms) => (i <= n / 2 ? ms : null)]
+        ];
+        usable.forEach(function (c) {
+          var f = run(file(N40, c[1]));
+          T.eq(c[0] + ' · usable', f && f.usable, true);
+          T.ok(c[0] + ' · the span is 2400 s', near(f, 2400), f && f.spanSec);
+          T.eq(c[0] + ' · no reason', f && f.reason, null);
+        });
+        var none = run(
+          file(N40, function () {
+            return null;
+          })
+        );
+        T.eq('no row is stamped · refused', none && none.usable, false);
+        T.ok('no row is stamped · the reason names the absent host stamp', none && /no ACC row carries a host stamp/.test(none.reason || ''), none && none.reason);
+        T.ok('no row is stamped · the reason does not blame the rate', none && none.fs != null && !/unmeasurable/.test(none.reason || ''), none && none.reason);
+        var fwd = run(
+          file(12, function (i, n, ms) {
+            return i > 5 ? ms + H : ms;
+          })
+        );
+        T.eq('12 rows, the host steps forward 1 h · refused (SO-1)', fwd && fwd.usable, false);
+        T.ok('12 rows, the host steps forward 1 h · the reason names the epoch', fwd && /span 0\.4 s is shorter than one 30 s epoch/.test(fwd.reason || ''), fwd && fwd.reason);
+        // No counter value: the stamps are the only clock, and a step back is named as one.
+        var back = run(
+          file(
+            N40,
+            function (i, n, ms) {
+              return i > n / 2 ? ms - H : ms;
+            },
+            false
+          )
+        );
+        T.eq('no counter, the host steps back 1 h · refused', back && back.usable, false);
+        T.ok(
+          'no counter, the host steps back 1 h · the reason names the step',
+          back && /host clock steps back/.test(back.reason || '') && !/shorter than/.test(back.reason || ''),
+          back && back.reason
+        );
+        var plain = run(
+          file(
+            N40,
+            function (i, n, ms) {
+              return ms;
+            },
+            false
+          )
+        );
+        T.eq('CONTROL · no counter and no step · usable on the stamps', plain && plain.usable, true);
+        T.ok('CONTROL · no counter and no step · the span is 2400 s', near(plain, 2400), plain && plain.spanSec);
+        // No counter value and one stamp: a start time and no rate. The file keeps the older reason.
+        var one = run(
+          file(
+            N40,
+            function (i, n, ms) {
+              return i === 0 ? ms : null;
+            },
+            false
+          )
+        );
+        T.eq('no counter, only the first row is stamped · refused', one && one.usable, false);
+        T.ok('no counter, only the first row is stamped · the reason names the rate', one && one.t0Ms != null && /no stamped span \(rate unmeasurable\)/.test(one.reason || ''), one && one.reason);
+      }
+    );
+
     group(
       'Companion-bundle ingest — ECG/PPG sidecars reach compute() via ctx.companions (HANDOFF §2(b))',
       'polar-h10-ecg · polar-sense-ppg · signal-orchestrate · pat-gate · signal-adapters',
@@ -118010,22 +118452,22 @@
           T.eq(
             'placeRecordedAccSeams · a seam lands on the FIRST ROW AT OR AFTER its host stamp',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(400) }], rows, t0, t0)),
-            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 0 })
+            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 0, beforeStart: 0 })
           );
           T.eq(
             'CONTROL · a seam after the last row is UNPLACED, never clamped onto `n - 1`',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(N - 1) + 1000 }], rows, t0, t0)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           T.eq(
             '∅ · a stampless recording has no axis to place on, and the row is COUNTED rather than guessed',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(400) }], rows, null, null)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           T.eq(
             '∅ · a non-finite stamp is unplaced too — never `0`, which is a legal instant',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: Number.NaN }], rows, t0, t0)),
-            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1 })
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 0 })
           );
           /* ONE MERGED PASS, not a scan per row — a real night's `_ECGSEAMS.txt` carried 178 rows and
              an ACC night runs to millions of samples. Out-of-order rows are sorted first, so the
@@ -118033,7 +118475,29 @@
           T.eq(
             'placeRecordedAccSeams · several seams place in ONE pass, in axis order whatever the row order',
             JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(900) }, { tMs: at(400) }], rows, t0, t0)),
-            JSON.stringify({ seamIdx: [400, 900], placed: 2, unplaced: 0 })
+            JSON.stringify({ seamIdx: [400, 900], placed: 2, unplaced: 0, beforeStart: 0 })
+          );
+          /* D18 (Tern #25744) — a stamp from before the record is no seam of the record, and a stamp on the
+             first row leaves one stretch. */
+          T.eq(
+            'D18 · a stamp from 3 h before the record is unplaced, and it has its own count',
+            JSON.stringify(M.placeRecordedAccSeams([{ tMs: t0 - 3 * 3600000 }], rows, t0, t0)),
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 })
+          );
+          T.eq(
+            'D18 · …and so is a stamp from 1 ms before',
+            JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(0) - 1 }], rows, t0, t0)),
+            JSON.stringify({ seamIdx: [], placed: 0, unplaced: 1, beforeStart: 1 })
+          );
+          T.eq(
+            'D18 · a stamp equal to the first row is placed, and gives no index',
+            JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(0) }], rows, t0, t0)),
+            JSON.stringify({ seamIdx: [], placed: 1, unplaced: 0, beforeStart: 0 })
+          );
+          T.eq(
+            'D18 · CONTROL · an early stamp does not hide a seam inside the record',
+            JSON.stringify(M.placeRecordedAccSeams([{ tMs: at(400) }, { tMs: t0 - 5000 }], rows, t0, t0)),
+            JSON.stringify({ seamIdx: [400], placed: 1, unplaced: 1, beforeStart: 1 })
           );
         } else T.skip('MOTIONDSP.placeRecordedAccSeams unavailable');
         // ── THE ANNOTATION AND THE REFUSAL, on a real computed recording ──────────────────────────
@@ -118058,6 +118522,18 @@
             M.buildNodeExport(sNone).recording.validity.seams + '/' + M.buildNodeExport(sNone).recording.validity.seamsReason,
             'null/no-seam-sidecar'
           );
+          var sEq = M.compute({ acc: text, accSeams: seamAt(0) });
+          T.eq(
+            'D18 · a seam on the first row refuses nothing, and it is counted as placed',
+            [sEq.activity.immobileFrac === sNone.activity.immobileFrac, sEq.activity.immobileFracReason, sEq.seams.placed, sEq.activity.recordedSeamSamples],
+            [true, undefined, 1, undefined]
+          );
+          var sTwo = M.compute({ acc: text, accSeams: seamAt(0).replace('# final', new Date(T0 - 3600000).toISOString().replace('Z', '') + ';9;240000.0;7.7;239992.3;-12.0;1.0\n# final') });
+          T.eq(
+            'D18 · a seam from 1 h before refuses nothing, and the state names it',
+            [sTwo.activity.immobileFrac === sNone.activity.immobileFrac, sTwo.seams.seams, sTwo.seams.placed, sTwo.seams.unplaced, sTwo.seams.unplacedBeforeStart, sTwo.seams.reason],
+            [true, 2, 1, 1, 1, 'seams-unplaced-on-axis']
+          );
           var sMid = M.compute({ acc: text, accSeams: seamAt(150000) });
           T.eq('a seam the box recorded INSIDE the recording is placed on a sample', sMid.seams.seams + '/' + sMid.seams.placed + '/' + sMid.seams.reason, '1/1/null');
           T.ok('…and it drives the node’s OWN seam verdict, so the refusal a resync fires now fires for it', sMid.activity.immobileFrac === null && sMid.activity.immobileFracReason === 'clock-seam');
@@ -118078,6 +118554,84 @@
             sPast.seams.seams + '/' + sPast.seams.placed + '/' + sPast.seams.reason,
             '1/0/seams-unplaced-on-axis'
           );
+          T.eq('M2 · a seam file is never judged by its rows, because an early seam is an ordinary row', sPast.setAside, undefined);
+          var sEarly = M.compute({ acc: text, accSeams: seamAt(-1) });
+          T.eq(
+            'D18 · one seam 1 ms before the record keeps the D18 state with its counts',
+            [sEarly.seams.seams, sEarly.seams.placed, sEarly.seams.unplacedBeforeStart, sEarly.seams.reason, sEarly.setAside],
+            [1, 0, 1, 'seams-unplaced-on-axis', undefined]
+          );
+          var sWrong = M.compute({ acc: text, accSeams: seamAt(150000).replace(/stream=acc/g, 'stream=ppg') });
+          var sForeign = M.compute({
+            acc: text,
+            accSeams: seamAt(150000)
+              .split('\n')
+              .filter(function (l) {
+                return !/^\d/.test(l);
+              })
+              .join('\n')
+              .replace(/stream=acc/g, 'stream=ppg')
+          });
+          T.eq(
+            'D18 · a state that counted no early seam says null and not 0',
+            [sNone, sWrong, sForeign].map(function (x) {
+              return [x.seams.reason, x.seams.unplacedBeforeStart];
+            }),
+            [
+              ['no-seam-sidecar', null],
+              ['seam-rows-unplaced', null],
+              ['seam-foreign-stream', null]
+            ]
+          );
+          T.eq('D18 · CONTROL · a seam after the last sample is unplaced and is not an early one', [sPast.seams.placed, sPast.seams.unplacedBeforeStart], [0, 0]);
+          var sJust = M.compute({ acc: text, accSeams: seamAt(1) });
+          T.eq('D18 · CONTROL · a seam 1 ms after the first sample is placed', [sJust.seams.placed, sJust.seams.unplacedBeforeStart, sJust.seams.reason], [1, 0, null]);
+          var runsAt = function (ms) {
+            return '# stream=acc rule=hold min_run=5\nPhone timestamp;channel;value;first_index;n_samples;dur_ms;a;b\n' + new Date(T0 + ms).toISOString().replace('Z', '') + ';X;0;1;20;500;0;0\n';
+          };
+          var rOther = M.compute({ acc: text, accRuns: runsAt(86400000) }),
+            rOwn = M.compute({ acc: text, accRuns: runsAt(1000) });
+          T.eq(
+            'M2 · a runs sidecar of the next day is set aside',
+            [rOther.runsSidecar, rOther.setAside],
+            [{ usable: false, reason: 'sidecar-outside-record' }, [{ slot: 'accRuns', reason: 'sidecar-outside-record' }]]
+          );
+          T.eq('M2 · CONTROL · a runs sidecar of the record is used', [rOwn.runsSidecar.usable, rOwn.setAside], [true, undefined]);
+          /* Two streams that share no time are not one session, whichever slot each one takes. */
+          var later = function (ms) {
+            return text.replace(/^(2026[^;]*)/gm, function (t) {
+              return new Date(Date.parse(t + 'Z') + ms).toISOString().replace('Z', '');
+            });
+          };
+          var two = M.compute({ acc: text, chestAcc: later(86400000), chestAccSeams: seamAt(86400000) }),
+            twoR = M.compute({ chestAcc: later(86400000), acc: text }),
+            gap = M.compute({ acc: text, chestAcc: later(DUR * 1000 + 60000) }),
+            lap = M.compute({ acc: text, chestAcc: later(60000) }),
+            bare0 = M.compute({ acc: text, gyro: text.replace(/^2026[^;]*/gm, '') });
+          T.eq(
+            'M2 · the chest file of the next day gives no result',
+            [two.durSec, two.t0Ms === T0, two.streams.chestAcc, two.setAside],
+            [
+              sNone.durSec,
+              true,
+              null,
+              [
+                { slot: 'chestAcc', reason: 'no-shared-time' },
+                { slot: 'chestAccSeams', reason: 'no-shared-time' }
+              ]
+            ]
+          );
+          T.eq('M2 · the FIRST stream of the input is the reference', [twoR.t0Ms === T0 + 86400000, twoR.setAside], [true, [{ slot: 'acc', reason: 'no-shared-time' }]]);
+          T.eq('M2 · the rule also holds for a gap in one night', gap.setAside, [{ slot: 'chestAcc', reason: 'no-shared-time' }]);
+          T.eq('M2 · CONTROL · two streams that share time stay together', [lap.durSec, lap.streams.chestAcc > 0, lap.setAside], [DUR + 60, true, undefined]);
+          T.eq('M2 · a stream with no stamp stays, and is named', [bare0.streams.gyro > 0, bare0.setAside, bare0.timeUnknown], [true, undefined, ['gyro']]);
+          var recOf2 = function (s) {
+            var x = M.buildNodeExport(s).recording;
+            return [x.setAside, x.timeUnknown];
+          };
+          T.eq('M2 · the export names the slot and the reason of a file that gave no result', recOf2(gap), [[{ slot: 'chestAcc', reason: 'no-shared-time' }], undefined]);
+          T.eq('M2 · and the slot with an unknown time', recOf2(bare0), [undefined, ['gyro']]);
+          T.eq('M2 · CONTROL · an export with neither has neither key', recOf2(lap), [undefined, undefined]);
           T.ok('CONTROL · …and it refuses nothing, because an over-refusal reads exactly like a correct one', typeof sPast.activity.immobileFrac === 'number');
           /* THE CHEST STRAP IS A SECOND DEVICE WITH A SECOND CRYSTAL, so its sidecar rides its own
              slot. Pinned because one shared slot is how the ACC's seams would reach the chest's
@@ -158319,7 +158873,7 @@
           }
           /* The call site is the other half: a perfect note nobody renders is this very defect. And
              the card has to OPEN on the note alone, or a refusal hides on the night that earned it. */
-          var _mxCall = /var prov = _mxProvenanceNote\(summary\)/.test(_mxSrc) && /if \(sqi\.conf != null \|\| prov\) \{/.test(_mxSrc) && /var q = prov;/.test(_mxSrc);
+          var _mxCall = /var prov = _mxProvenanceNote\(summary\)/.test(_mxSrc) && /if \(graded \|\| prov\) \{/.test(_mxSrc) && /var q = prov;/.test(_mxSrc);
           T.ok(
             'D17 §MX · the quality card renders the note and opens on the note alone',
             _mxCall,
@@ -188343,6 +188897,208 @@
       T.ok('CONTROL · and its effort epochs still clear the floor', (effR2.series || []).length > 0 && effR2.amplitudeG > effR2.floorG, 'amp=' + effR2.amplitudeG + ' floor=' + effR2.floorG);
     });
 
+    /* Tern #26073 on the read #26057 of motiondex-render.js. An absent share printed the caption of a
+       measured value behind a raw token, an absent value with no reason kept that caption alone, and a
+       record with chest data and no reason token said that it had no chest ACC. */
+    group('MotionDex — an absent value takes no caption of a measured value (#26073)', 'motiondex-render · kpi · ∅', function (T) {
+      var MU = env.MOTIONUI;
+      if (!(MU && typeof MU.supineNote === 'function' && typeof MU.actNote === 'function' && typeof MU.respAbsenceWhy === 'function')) {
+        T.ok('env.MOTIONUI supineNote, actNote and respAbsenceWhy', false, 'not exported in this runner');
+        return;
+      }
+      var target = 'positional-OSA target ↓';
+      T.eq('control · a measured share with all postures known prints its caption alone', MU.supineNote({ hasData: true, supineFrac: 0.4, unknownFrac: 0 }, target), target);
+      T.eq(
+        'control · a measured share keeps the unknown share before its caption',
+        MU.supineNote({ hasData: true, supineFrac: 0.4, unknownFrac: 0.25 }, target),
+        '25% of epochs have no known posture · ' + target
+      );
+      T.eq(
+        'M1 · no-covered-epoch has words, and no caption follows',
+        MU.supineNote({ hasData: true, supineFrac: null, supineFracReason: 'no-covered-epoch' }, target),
+        'no epoch holds a recorded sample'
+      );
+      T.eq(
+        'M1 · no-known-posture prints its words alone',
+        MU.supineNote({ hasData: true, supineFrac: null, supineFracReason: 'no-known-posture', unknownFrac: 1 }, 'stored posture share'),
+        'no epoch has a known posture'
+      );
+      T.eq('M1 · a new token prints itself, with no caption', MU.supineNote({ hasData: true, supineFrac: null, supineFracReason: 'made-up-token' }, target), 'made-up-token');
+      T.eq('M1 · an absent share with no reason says so', MU.supineNote({ hasData: true, supineFrac: null }, target), 'no reason stated');
+      T.eq('M1 · a block that did not run gives its own reason', MU.supineNote({ hasData: false, reason: 'unit-unknown' }, target), 'ACC unit unknown');
+      T.eq('M1 · a block with too few rows says that', MU.supineNote({ hasData: false }, target), 'too few ACC rows');
+      var rowForm = MU.supineNote({ hasData: true, supineFrac: null, supineFracReason: 'no-covered-epoch' }, '');
+      T.eq('M1 · the row form ends with the separator, and the population text follows it', rowForm, 'no epoch holds a recorded sample · ');
+      T.eq('M1 · the row form of a measured share adds nothing', MU.supineNote({ hasData: true, supineFrac: 0.4, unknownFrac: 0 }, ''), '');
+      var cap = 'per-epoch activity';
+      T.eq('control · a measured value prints its caption', MU.actNote({ hasData: true }, 0.12, null, cap), cap);
+      T.eq('control · a measured 0 is a value', MU.actNote({ hasData: true }, 0, null, cap), cap);
+      T.eq('M2 · an absent value with no reason says so', MU.actNote({ hasData: true }, null, null, cap), 'no reason stated');
+      T.eq('M2 · …and keeps the count of refused epochs', MU.actNote({ hasData: true, sensorOffEpochs: 4 }, null, null, cap), 'no reason stated · 4 epochs refused as sensor off');
+      T.eq('M2 · an absent value with a reason prints the reason', MU.actNote({ hasData: true, sensorOffEpochs: 4 }, null, 'sensor-off', cap), 'sensor-off');
+      T.eq('M2 · no-covered-epoch has words here also', MU.actNote({ hasData: true }, null, 'no-covered-epoch', cap), 'no epoch holds a recorded sample');
+      T.eq('M2 · one epoch is "1 epoch"', MU.actNote({ hasData: true, sensorOffEpochs: 1 }, 0.12, null, cap), cap + ' · 1 epoch refused as sensor off');
+      T.eq('M2 · four epochs are "4 epochs"', MU.actNote({ hasData: true, sensorOffEpochs: 4 }, 0.12, null, cap), cap + ' · 4 epochs refused as sensor off');
+      T.eq('M2 · a count that is no number prints nothing', MU.actNote({ hasData: true, sensorOffEpochs: '3' }, 0.12, null, cap), cap);
+      T.eq('M2 · a block that did not run gives its own reason', MU.actNote({ hasData: false, reason: 'counter-lost-time' }, undefined, undefined, cap), 'counter-lost-time');
+      T.eq('chest data, a null rate and no token: no reason stated', MU.respAbsenceWhy({ hasData: true, rateBrpm: null }), 'no reason stated');
+      T.eq('…and no effort block still says that there is no chest stream', JSON.stringify([MU.respAbsenceWhy(null), MU.respAbsenceWhy({ hasData: false })]), '["no chest ACC","no chest ACC"]');
+      T.eq('…and a token keeps its words', MU.respAbsenceWhy({ hasData: true, rateBrpm: null, respRateReason: 'no-periodicity' }), 'no periodic breathing in the measured band');
+      if (typeof MU.reviewKpiHtml === 'function') {
+        var html = MU.reviewKpiHtml({
+          position: { hasData: true, supineFrac: null, supineFracReason: 'no-covered-epoch' },
+          activity: { hasData: true, immobileFrac: null, movementIndex: null, sensorOffEpochs: 1 },
+          effort: { hasData: true, rateBrpm: null }
+        });
+        // The badge tooltip of a tile can hold the same words, so the leg reads the caption cells alone.
+        var subs = (html.match(/<div class="kpi-sub">[^<]*/g) || []).join(' | ');
+        T.ok(
+          'the stored KPI row prints no caption of a measured value',
+          subs.length > 0 && subs.indexOf('share of recorded epochs') === -1 && subs.indexOf('per-epoch activity') === -1 && subs.indexOf('below movement threshold') === -1,
+          subs
+        );
+        T.ok(
+          '…and it prints the words and the stated absence',
+          html.indexOf('no epoch holds a recorded sample') >= 0 && html.indexOf('no reason stated · 1 epoch refused as sensor off') >= 0,
+          'words absent'
+        );
+      } else T.skip('the stored KPI row', 'reviewKpiHtml not exported in this runner');
+    });
+
+    /* Tern #26425 on the read #26409 of motiondex-render.js: R1 to R4, R6, the source of the posture and
+       the caption that named a treatment target. All inputs are made up. */
+    group('MotionDex — each tile names the share and the stream it stands on (#26425)', 'motiondex-render · motiondex-dsp · kpi · review · ∅', function (T) {
+      var MU = env.MOTIONUI,
+        D = env.MOTIONDSP;
+      if (!(MU && typeof MU.respShareWords === 'function' && typeof MU.qualityLines === 'function')) {
+        T.ok('env.MOTIONUI respShareWords and qualityLines', false, 'not exported in this runner');
+        return;
+      }
+      // R1 · the words
+      var part = { hasData: true, rateBrpm: 15.1, nBreaths: 2737, rateCoverage: 0.197 },
+        whole = { hasData: true, rateBrpm: 15, nBreaths: 359, rateCoverage: 1 };
+      T.eq('R1 · a partial rate prints its share and no breath count', MU.respKeptNote(part, ''), 'from 20% of the recorded windows');
+      T.eq('R1 · CONTROL · a whole rate prints its share and the count', MU.respKeptNote(whole, ''), 'from 100% of the recorded windows · 359 breaths');
+      T.eq('R1 · a share under 1 never reads 100%', MU.respShareWords({ rateCoverage: 0.998 }), 'from >99% of the recorded windows');
+      T.eq('R1 · a share over 0 never reads 0%', MU.respShareWords({ rateCoverage: 0.002 }), 'from <1% of the recorded windows');
+      T.eq('R1 · a measured 0 is a share', MU.respShareWords({ rateCoverage: 0 }), 'from 0% of the recorded windows');
+      T.eq('R1 · an absent share is named', MU.respShareWords({ rateCoverage: null }), 'share of recorded windows not stated');
+      T.eq('R1 · an absent share gives its reason', MU.respShareWords({ rateCoverage: null, rateCoverageReason: 'no-recorded-window' }), 'share of recorded windows no-recorded-window');
+      T.eq('R1 · an absent share prints no breath count', MU.respKeptNote({ nBreaths: 40 }, ''), 'share of recorded windows not stated');
+      T.eq('R1 · the review keeps the method first', MU.respKeptNote({ rateCoverage: 0.5, nBreaths: null }, 'a-method'), 'a-method · from 50% of the recorded windows');
+      // R2 · the bars
+      var heights = function (html) {
+        return (html.match(/height:\d+%/g) || []).join(' ');
+      };
+      T.eq(
+        'R2 · a flat chest draws the lowest bars',
+        heights(
+          MU.effortSpark([
+            { amp: 0, present: false },
+            { amp: 0, present: false }
+          ])
+        ),
+        'height:8% height:8%'
+      );
+      T.eq(
+        'R2 · an absent epoch keeps the full striped bar',
+        heights(
+          MU.effortSpark([
+            { amp: null, present: null },
+            { amp: 0, present: false }
+          ])
+        ),
+        'height:100% height:8%'
+      );
+      T.eq(
+        'R2 · CONTROL · a measured amplitude scales',
+        heights(
+          MU.effortSpark([
+            { amp: 0.02, present: true },
+            { amp: 0.01, present: true }
+          ])
+        ),
+        'height:100% height:50%'
+      );
+      // R3 · the refused epochs
+      T.eq('R3 · an epoch with a reason was refused', MU.absentEpochWhy({ reason: 'constant-magnitude' }), 'refused · constant-magnitude');
+      T.eq('R3 · CONTROL · an epoch with no reason was not recording', MU.absentEpochWhy({ reason: null }), 'not recording');
+      T.eq(
+        'R3 · the card counts the constant epochs',
+        MU.actigraphyPop({ coveredEpochs: 10, constantMagnitudeEpochs: 30, epochs: new Array(40) }),
+        '10 recorded epochs of 40 in the span, 30 refused as constant magnitude'
+      );
+      T.eq('R3 · CONTROL · a count of 0 prints nothing', MU.actigraphyPop({ coveredEpochs: 40, constantMagnitudeEpochs: 0, epochs: new Array(40) }), '40 recorded epochs');
+      // R6 · the stream of each quality figure
+      var flags = function (q) {
+        return q.flags && q.flags.length ? q.flags.join(', ') : 'clean';
+      };
+      var lines = function (v) {
+        return MU.qualityLines(v, flags)
+          .map(function (l) {
+            return l.val + ' ' + l.sub;
+          })
+          .join(' | ');
+      };
+      var two = { positionStream: 'chestAcc', streams: { acc: 500, chestAcc: 500 }, sqi: { conf: 0.98 }, sqiActivity: { conf: 0, flags: ['flatline'] } };
+      T.eq('R6 · a flat wrist stands beside a clean chest', lines(two), '0.98× chest ACC · clean | 0.00× arm or wrist ACC · flatline');
+      T.eq('R6 · one stream gives one figure', lines({ positionStream: 'acc', streams: { acc: 500 }, sqi: { conf: 0.9 }, sqiActivity: { conf: 0.9 } }), '0.90× arm or wrist ACC · clean');
+      T.eq(
+        'R6 · an ACC slot of 10 rows gives no second figure',
+        lines({ positionStream: 'chestAcc', streams: { acc: 10 }, sqi: { conf: 0.9 }, sqiActivity: { conf: 0.9 } }),
+        '0.90× chest ACC · clean'
+      );
+      T.eq('R6 · an unnamed stream says so', lines({ sqi: { conf: 0.9 } }), '0.90× stream not stated · clean');
+      // the posture source and the caption
+      T.eq('the caption names the measurement', MU.supineCaption('chestAcc'), 'share of recorded epochs');
+      T.eq('the caption names an arm source', MU.supineCaption('acc'), 'share of recorded epochs · from the arm or wrist ACC, not the chest');
+      // R1, R4, R6 · the export and the review over the real engine
+      if (!(D && typeof D.compute === 'function' && typeof D.buildNodeExport === 'function' && typeof D.reviewSummary === 'function' && typeof D.genSynthetic === 'function')) {
+        T.skip('the export legs', 'the MotionDex engine is absent in this lane');
+        return;
+      }
+      var res = D.compute({ acc: D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 }), chestAcc: D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 }) }),
+        ex = D.buildNodeExport(res, { kernel: null }),
+        view = D.reviewSummary(JSON.parse(JSON.stringify(ex)));
+      T.ok('R1 · the live block holds a share', typeof res.effort.rateCoverage === 'number', String(res.effort.rateCoverage));
+      T.eq('R1 · the export holds it', JSON.stringify([ex.motion.respRateCoverage, ex.motion.respRateCoverageReason]), JSON.stringify([res.effort.rateCoverage, null]));
+      T.ok(
+        'R1 · the stored tile prints the words of the live tile',
+        MU.reviewKpiHtml(view).indexOf(
+          MU.respShareWords(res.effort).replace(/[<>]/g, function (c) {
+            return c === '<' ? '&lt;' : '&gt;';
+          })
+        ) >= 0,
+        MU.respShareWords(res.effort)
+      );
+      T.ok('R6 · the stored tiles name both streams', /chest ACC · flag list/.test(MU.reviewKpiHtml(view)) && /arm or wrist ACC · flag list/.test(MU.reviewKpiHtml(view)), 'a stream is not named');
+      // no unit in the header, and a magnitude near 100 that no unit explains
+      var noUnit = D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 })
+        .replace(/ \[mg\]/g, '')
+        .replace(/;(-?\d+);(-?\d+);(-?\d+)(?=\r?\n|$)/g, function (_all, x, y, z) {
+          return ';' + x / 10 + ';' + y / 10 + ';' + z / 10;
+        });
+      var nu = D.compute({ acc: noUnit, chestAcc: noUnit });
+      T.eq('R4 · PRECONDITION · the live blocks refuse the unit', JSON.stringify([nu.effort.reason, nu.activity.reason]), '["unit-unknown","unit-unknown"]');
+      var nx = D.buildNodeExport(nu, { kernel: null }),
+        nk = MU.reviewKpiHtml(D.reviewSummary(JSON.parse(JSON.stringify(nx))));
+      T.eq(
+        'R4 · the export holds the reason of the refused chest block',
+        JSON.stringify([nx.motion.respRateBrpm, nx.motion.respRateReason, nx.motion.respRateCoverage, nx.motion.respRateCoverageReason]),
+        '[null,"unit-unknown",null,"unit-unknown"]'
+      );
+      T.eq('R4 · the rate tile and both movement tiles give it in the review', nk.split('<div class="kpi-sub">ACC unit unknown</div>').length - 1, 3);
+      // MT-1 (Tern #26553) · the live card opens when one of the two streams has a figure
+      var wrist = D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 }),
+        half = D.compute({ acc: wrist, chestAcc: noUnit }),
+        card = MU.liveQualityCard(half);
+      T.eq('MT-1 · PRECONDITION · the chest has no figure and the wrist has one', JSON.stringify([half.sqi.conf == null, half.sqiActivity.conf != null]), '[true,true]');
+      T.ok('MT-1 · the card prints the measured wrist', /× *<\/b> <span class="kpi-sub">arm or wrist ACC · /.test(card), card.slice(-600));
+      T.ok('MT-1 · …the refusal of the chest beside it', /—<\/b> <span class="kpi-sub">chest ACC · unit-unknown/.test(card), card.slice(-600));
+      T.ok('MT-1 · …and the stream rows and the span', /rows the parser kept, per stream/.test(card) && /first to last kept sample/.test(card), 'a row is absent');
+      T.ok('MT-1 · CONTROL · two refused streams open no figure row', !/first to last kept sample/.test(MU.liveQualityCard(nu)), 'a figure row over no figure');
+    });
+
     /* ════ MotionDex · no covered epoch publishes NO posture distribution (§∅) ════
      Row `2026-11-15-motiondex-bodyposition-zero-distribution-over-no-epoch`. `covered` counts only the
      epochs that HELD samples (DEEP-AUDIT-II §7.4), and the denominator guard then published 0 for every
@@ -188688,14 +189444,14 @@
         }
 
         /* ── A6 · a not-recording epoch names the cause the node gave it ───────────────────────── */
-        T.eq('A6 · 🔴 a stated cause reaches the tooltip', MXU.absentEpochWhy({ reason: 'blanking-run' }), 'not recording · blanking-run');
+        T.eq('A6 · 🔴 a stated cause reaches the tooltip', MXU.absentEpochWhy({ reason: 'blanking-run' }), 'refused · blanking-run');
         T.eq('A6 · an epoch with no stated cause still reads "not recording" alone', MXU.absentEpochWhy({}), 'not recording');
         T.eq('A6 · an absent epoch object reads "not recording", not a crash', MXU.absentEpochWhy(null), 'not recording');
         var mxWhy = MXU.activitySpark([
           { count: null, moving: null, reason: 'blanking-run' },
           { count: null, moving: null }
         ]);
-        T.ok('A6 · 🔴 the spark carries the cause into the bar title', /title="not recording · blanking-run"/.test(mxWhy), mxWhy.slice(0, 180));
+        T.ok('A6 · 🔴 the spark carries the cause into the bar title', /title="refused · blanking-run"/.test(mxWhy), mxWhy.slice(0, 180));
         T.eq('A6 · …and exactly one bar reads the bare wording — the epoch with no cause', (mxWhy.match(/title="not recording"/g) || []).length, 1);
 
         /* ── A2 · a still night draws floor bars, never full ones ──────────────────────────────── */
@@ -189218,8 +189974,8 @@
       } else T.skip('motiondex-dsp.js source available', 'source text not wired in this lane');
       var rsrc = (env.sources || {})['motiondex-render.js'] || '';
       if (rsrc) {
-        T.ok('the KPI draws an em-dash for an absent quality, not 0.00x', /kpi\('Signal quality', sqi\.conf != null \? num\(sqi\.conf, 2\)/.test(rsrc), 'no null arm on the Signal quality KPI');
-        T.ok('…and the quality card opens on the same null arm', /if \(sqi\.conf != null \|\| prov\)/.test(rsrc), 'no null arm on the quality card');
+        T.ok('the KPI draws an em-dash for an absent quality, not 0.00x', /val: q\.conf == null \? '—' : num\(q\.conf, 2\)/.test(rsrc), 'no null arm on the Signal quality KPI');
+        T.ok('…and the quality card opens on the same null arm', /if \(graded \|\| prov\)/.test(rsrc), 'no null arm on the quality card');
         T.ok(
           'a refused position/actigraphy block states the node own reason',
           /pos\.hasData === false && pos\.reason/.test(rsrc) && /act\.hasData === false && act\.reason/.test(rsrc),
