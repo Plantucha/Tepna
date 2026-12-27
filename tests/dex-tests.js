@@ -114176,7 +114176,7 @@
         /* ODI-K (Kestrel #18203) — `est.py` carries the one-second kinetics gate, which drops a
            whole-percent glide as a cliff. OxyDex now reads the fall over two seconds, so it drops a
            SUBSET of what `est.py` drops: the gated rate sits between `est.py`'s and the ungated term.
-           The estimate reads only the ungated term, so it still equals fit.py bit for bit below. */
+           The estimate reads only the ungated term, so it still equals fit.py below. */
         var gR = night.odi3.rate,
           eG = c.expected.odi3_rate_gated,
           eU = c.expected.odi3u_rate;
@@ -114186,7 +114186,16 @@
           String(gR) + ' vs est.py ' + eG + ' and term ' + eU
         );
         if (c.name === 'artifact') T.ok('artifact · CONTROL · the two-second gate still drops the made-up cliffs (gated < term)', gR < eU, gR + ' vs ' + eU);
-        T.eq(c.name + ' · the estimate equals fit.py, bit for bit', night.ahiEst.ahiLapatA2a, c.expected.ahiLapatA2a);
+        /* The estimate is `expm1(a + b * log1p(rate))`. ECMAScript does not fix the last bit of these two
+           functions, and Chromium 159 gives a neighbour double on `flat` where Node 22 gives the double of
+           Python. So the leg allows four units in the last place and no more. */
+        var got = night.ahiEst.ahiLapatA2a;
+        var want = c.expected.ahiLapatA2a;
+        T.ok(
+          c.name + ' · the estimate equals fit.py, to four units in the last place',
+          typeof got === 'number' && typeof want === 'number' ? Math.abs(got - want) <= 4 * Math.pow(2, -52) * Math.abs(want) : got === want,
+          'got ' + got + ' · want ' + want
+        );
       });
     });
 
