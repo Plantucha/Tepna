@@ -11,10 +11,13 @@ It connects and disconnects. It makes no bond, writes nothing to a sensor and re
 
 THE OWNER RUNS THIS, between 10:00 and 17:30, with both sensors worn and a spare radio free:
 
-    sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 30
+    sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 25
     cd /opt/tepna/capture-host
-    .venv/bin/python probe_two_radios.py --a H10 --a-radio hci1 --b Verity --b-radio hci2 --out ~/p3.json
+    .venv/bin/python probe_two_radios.py --a H10 --a-radio hci1 --b Sense --b-radio hci2 --max-min 20 --out ~/p3.json
     sudo -n /usr/local/lib/tepna/tepna-restart.sh restart
+
+Give the stop between minute 01 and 03 of a half hour. The watchdog runs at minutes 00 and 30, and it starts
+a stopped daemon again. The daemon comes back by itself after 25 minutes, and the probe then ends.
 
 READING IT. A round counts only when BOTH single connects worked, because only then does a failed pair say
 something about the pair. PASS is at most 1 failed pair in 20 counted rounds. That still allows a true failure
@@ -25,7 +28,6 @@ connect on the other.
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import bisect
 import json
@@ -36,6 +38,7 @@ import time
 
 import probe_box as box
 import verdict as VD
+from tools import probe_legs
 
 try:
     from bleak import BleakClient, BleakScanner
@@ -189,41 +192,55 @@ def verdict_sample() -> dict:
     return verdict_object([{"a": [ok], "b": [ok], "pair": [ok, ok]}] * ROUNDS_WANTED, None)
 
 
-def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    if argv == ["--verdict-sample"]:  # what the adoption gate reads: made-up numbers, no radio
-        print(json.dumps(verdict_sample()))
-        return 0
-    ap = argparse.ArgumentParser(description="P3: two connects at one time on two radios")
+def arguments(argv: list[str]):
+    ap = box.parser("P3: two connects at one time on two radios")
     ap.add_argument("--a", required=True, help="a part of the name of sensor A")
     ap.add_argument("--a-radio", required=True, help="hciN for sensor A")
     ap.add_argument("--b", required=True, help="a part of the name of sensor B")
     ap.add_argument("--b-radio", required=True, help="hciN for sensor B")
-    ap.add_argument("--max-rounds", type=int, default=30)
-    ap.add_argument("--max-min", type=float, default=25.0)
+    ap.add_argument("--max-rounds", type=box.count, default=30)
+    ap.add_argument("--max-min", type=box.amount, default=25.0)
     ap.add_argument("--status", default=box.STATUS_PATH)
     ap.add_argument("--out", required=True, help="the result file")
-    o = ap.parse_args(argv)
-    why = box.refusal(box.local_now(), o.max_min)
+    ap.add_argument("--replace", action="store_true", help="write over an existing result file")
+    return ap.parse_args(argv)
+
+
+def no_pair(same_sensor: bool, a_radio: str, b_radio: str, up: set[str]) -> str | None:
+    """Why these are not two sensors on two radios that are up, or None."""
+    if same_sensor or a_radio == b_radio:
+        return "the probe needs two different sensors and two different radios"
+    if not {a_radio, b_radio} <= up:
+        return f"the radios that are up: {', '.join(sorted(up))}"
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--selftest"]:
+        return box.selftest(probe_legs.shared(box) + probe_legs.two_radios(sys.modules[__name__]))
+    if argv == ["--verdict-sample"]:  # what the adoption gate reads: made-up numbers, no radio
+        print(json.dumps(verdict_sample()))
+        return 0
+    o = arguments(argv)
+    why = box.taken(o.out, o.replace) or box.refusal(box.local_now(), o.max_min)
     try:
         status = box.read_status(o.status, time.time())
         known, up = box.sensors(status), set(box.radios(status).values())
         a, b = box.pick(known, o.a), box.pick(known, o.b)
-        if a == b or o.a_radio == o.b_radio:
-            raise ValueError("the probe needs two different sensors and two different radios")
-        if not {o.a_radio, o.b_radio} <= up:
-            raise ValueError(f"the radios that are up: {', '.join(sorted(up))}")
+        why = why or no_pair(a == b, o.a_radio, o.b_radio, up)
     except ValueError as e:
         why = why or str(e)
     if why:
         print(f"refused: {why}", file=sys.stderr)
         return 2
+    print(f"input: {o.status}, 2 of its {len(known)} sensors")
     a, b = box.Sensor(a.label, a.address, o.a_radio), box.Sensor(b.label, b.address, o.b_radio)
     rounds, early = asyncio.run(run(a, b, o.max_rounds, time.monotonic() + o.max_min * 60))
     obj = verdict_object(rounds, early)
     VD.write(o.out, obj)
     print(prose(obj))
-    return 0
+    return box.exit_code(obj["status"])
 
 
 if __name__ == "__main__":
