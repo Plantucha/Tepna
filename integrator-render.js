@@ -369,7 +369,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     error: 'an error of the capture program',
     'adapter-recover': 'the Bluetooth adapter started again',
     paused: 'the capture was paused',
-    'link-lost': 'the connection was lost'
+    'link-lost': 'the connection was lost',
+    'file-cut-short': 'the file ends before its recording does'
   };
   function _endStop(e) {
     if (!e || e.state !== 'interrupted') return null;

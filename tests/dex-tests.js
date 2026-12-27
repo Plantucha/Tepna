@@ -82147,6 +82147,11 @@
       T.eq('END · a state that is not in the list reads as unknown', [says({ state: 'done', basis: 'device-header' }), says({}), says({ state: 'unknown' })].join(), 'unknown,unknown,unknown');
       T.eq('END · a block that is no object reads as no block', [says('complete'), says(null), says(1)].join(), 'not stated,not stated,not stated');
       T.eq('END · an interruption gives its reason', says({ state: 'interrupted', reason: 'link-lost', basis: 'capture-host' }), 'stopped early: the connection was lost');
+      T.eq(
+        'END · a CPAP file that is cut short says it in plain words, for each basis',
+        [says({ state: 'interrupted', reason: 'file-cut-short', basis: 'device-header' }), says({ state: 'interrupted', reason: 'file-cut-short', basis: 'file-size' })].join(' | '),
+        'stopped early: the file ends before its recording does | stopped early: the file ends before its recording does'
+      );
       T.eq('END · …a new reason word prints as it is', says({ state: 'interrupted', reason: 'power-cut', basis: 'device-header' }), 'stopped early: power cut');
       T.eq(
         'END · …and no reason, or one that is no plain word, says so',
