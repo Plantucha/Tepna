@@ -617,7 +617,7 @@
   const lnR = (r) => (typeof r === 'number' && isFinite(r) && r > 0 ? Math.log(r) : null);
   /* Why `lnrmssd` is null when no other field says it. `src` is the rMSSD that `lnR` read, and
      `whole` is the published rMSSD. */
-  const lnRReason = (src, whole) => (src === 0 && whole > 0 ? 'median-rmssd-zero' : null);
+  const lnRReason = (src, whole) => (!(whole > 0) ? null : src === 0 ? 'median-rmssd-zero' : src == null ? 'no-window-rmssd' : null);
   /* ∅ N1-35: a quotient with no denominator is not 0, it is no quotient — the line `lfhf` and
      `ansBalance` already draw. `nu` reports a band in normalized units, and `hf + lf === 0` says NO
      power was measured in either band, never 0 nu of it. Both are a published surface
@@ -3283,6 +3283,29 @@
   </svg>`;
   }
 
+  /* D5 — THE NIGHT MEDIANS READ THE WINDOWS THAT HOLD AN rMSSD, AND NO OTHER. A window where a
+     premature beat stands beside every difference has `rmssd: null` and keeps its SDNN. Both roads
+     gave the whole column to `medianOf`, whose sort ranks null as 0. Measured on a made-up night with
+     21 such windows of 36: coherence 61 became 0, and ln rMSSD became null under the reason of a
+     median that is 0. rMSSD, SDNN and pNN50 share one population, because the coherence and the
+     other ratios divide one by another. `pick` is the window nearest to the median rMSSD, and 0 when
+     no window holds one. `read` of `of` is the share, and it travels with the medians. */
+  function pdWindowMedians(wins) {
+    const held = [];
+    for (let i = 0; i < wins.length; i++) if (_estOk(wins[i].rmssd) && _estOk(wins[i].sdnn)) held.push(i);
+    const med = (key, dp) => _pdOrNull(medianOf(held.map((i) => wins[i][key]).filter(_estOk)), dp);
+    const rmssd = med('rmssd', 2);
+    const far = (i) => Math.abs(wins[i].rmssd - /** @type {number} */ (rmssd));
+    let pick = held.length ? held[0] : 0;
+    for (const i of held) if (far(i) < far(pick)) pick = i;
+    return { rmssd, sdnn: med('sdnn', 2), pnn: med('pnn', 1), pick, read: held.length, of: wins.length };
+  }
+  /* The share in words, for each reader of a night median. A full population needs no words. */
+  function pdMedianShare(r) {
+    const n = r && r.rmssdWindows;
+    return n && n.read < n.of ? ' · median of the ' + n.read + ' of ' + n.of + ' windows that hold an rMSSD' : '';
+  }
+
   /* THE NIGHT TREND, WITH ITS REFUSED WINDOWS IN PLACE (Tern batch 69, A4). The window pass lists a
      refused window on one of three lists — `clockSeamWindows`, `shortWindows`, `ectopicRunWindows` —
      and `windows` holds the published rows only. A chart drawn from `windows` alone joins the two
@@ -3306,7 +3329,7 @@
       }
     }
     rows.sort((a, b) => a.tMin - b.tMin);
-    return { rows, published: r.windows.length, refused, total: r.windows.length + refused, byReason };
+    return { rows, published: r.windows.length, refused, total: r.windows.length + refused, byReason, noRmssd: r.windows.filter((w) => w.rmssd == null).length };
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -3825,6 +3848,7 @@
       repSeg = _hv,
       repBrk = _hb,
       repTMin = null,
+      rmssdWindows = null,
       winSpec = null;
     /* THE TRIPWIRE RUNS ON THE STAMPS THE FRAME CARRIES, every input path included. A bare interval
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
@@ -3832,8 +3856,7 @@
     if (longRec) {
       win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags, brk: _brk, brkD: _brkP });
       if (win.wins.length >= 3) {
-        const rmA = win.wins.map((w) => w.rmssd),
-          sdA = win.wins.map((w) => w.sdnn);
+        const _wm = pdWindowMedians(win.wins);
         /* 142 F1 — THE WINDOW MEDIANS CANNOT REPAIR THIS ONE. The other three refusals drop the
            windows they describe, so a median over the windows that remain is a real measurement
            and §2e below is right to let it stand. A flat record has no such window: every window
@@ -3851,21 +3874,14 @@
            `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
         /* The representative window is a PICK over the window population, never a published
            figure, so it reads the median even where the record refuses to publish one. A null here
-           made `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
-        const _rmMedian = +medianOf(rmA).toFixed(2);
+           made the distance to `dispRm` pick the window nearest 0 ms instead. */
         const _pdDiscont = _drop.discontinuous === true;
         const _pdNoMedian = _pdZeroVar || _pdDiscont;
+        const _rmMedian = _wm.rmssd;
+        rmssdWindows = _pdNoMedian ? null : { read: _wm.read, of: _wm.of };
         dispRm = _pdNoMedian ? null : _rmMedian;
-        dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
-        let bi = 0,
-          bd = Infinity;
-        for (let i = 0; i < rmA.length; i++) {
-          const d = Math.abs(rmA[i] - _rmMedian);
-          if (d < bd) {
-            bd = d;
-            bi = i;
-          }
-        }
+        dispSd = _pdNoMedian ? null : _wm.sdnn;
+        const bi = _wm.pick;
         repSeg = win.segs[bi];
         repBrk = win.segBrks[bi];
         repTMin = win.wins[bi].tMin;
@@ -4203,6 +4219,7 @@
       vhfReason: _specRefuses ? _specReason : _pk.vhf != null ? null : _pk.vhfReason || null,
       lnrmssd: lnrm,
       lnrmssdReason: lnrmReason,
+      rmssdWindows, // D5 — the windows the night medians read, of all published ones
       lfhf: lfhfv
     };
   }
@@ -4495,7 +4512,8 @@
           epochs: Array.isArray(r.windows) ? r.windows.length : null,
           units: 'ms',
           windowNote:
-            'rmssd/sdnn/pnn50/pnn20/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
+            'rmssd/sdnn/pnn50/pnn20/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)' +
+            pdMedianShare(r)
         },
         /* 198 S2 — the block carries the SAME reason the time-domain family carries, so an absent
            band is explained where it sits. `null` on a published record means the spectrum ran. */
@@ -4722,6 +4740,8 @@
     ulfPower,
     nn50c,
     sdsd,
+    pdWindowMedians,
+    pdMedianShare,
     _pdPairs,
     _pdBreakMask,
     pdPrematureBreak,

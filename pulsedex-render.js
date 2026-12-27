@@ -12,7 +12,7 @@
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, triIdxGrade, pdCutNote } = window.PulseDex._bare;
+const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, pdMedianShare, triIdxGrade, pdCutNote } = window.PulseDex._bare;
 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via PulseRegistry (pulsedex-registry.js). Zero-touch; safe no-op if the
@@ -252,11 +252,12 @@ function pdRefusalWhy(reason) {
    text it always had. With one it reads "34 of 36 × 5-min windows · 2 refused (1 clock-seam,
    1 ectopic-run)", so a reader sees that the line has gaps and why. */
 function pdTrendCaption(tr) {
-  if (!tr.refused) return tr.published + ' × 5-min windows';
+  const bare = tr.noRmssd ? ' · ' + tr.noRmssd + ' with no rMSSD' : '';
+  if (!tr.refused) return tr.published + ' × 5-min windows' + bare;
   const why = Object.keys(tr.byReason)
     .map((k) => tr.byReason[k] + ' ' + escapeHTML(k))
     .join(', ');
-  return tr.published + ' of ' + tr.total + ' × 5-min windows · ' + tr.refused + ' refused (' + why + ')';
+  return tr.published + ' of ' + tr.total + ' × 5-min windows · ' + tr.refused + ' refused (' + why + ')' + bare;
 }
 
 function renderGraphs(r) {
@@ -558,7 +559,11 @@ function renderTable(r) {
       '—',
       '≥3.5',
       r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad',
-      r.lnrmssdReason === 'median-rmssd-zero' ? 'Log-RMSSD readiness · no value: the median rMSSD of the windows is 0' : 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')
+      r.lnrmssdReason === 'median-rmssd-zero'
+        ? 'Log-RMSSD readiness · no value: the median rMSSD of the windows is 0'
+        : r.lnrmssdReason === 'no-window-rmssd'
+          ? 'Log-RMSSD readiness · no value: no window holds an rMSSD'
+          : 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '') + pdMedianShare(r)
     ],
     [
       'Baevsky SI',
@@ -573,7 +578,7 @@ function renderTable(r) {
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate'],
+    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate' + pdMedianShare(r)],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
       'ANS PSNS',
