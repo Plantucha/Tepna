@@ -991,6 +991,9 @@
     out.sort(function (a, b) {
       return Math.abs(b.r) - Math.abs(a.r);
     });
+    out.forEach(function (c) {
+      c.nCompared = out.length;
+    });
     out.pairs = pairs; // beside the list, so every reader of the array is unchanged
     return out;
   }
@@ -1554,10 +1557,33 @@
     return out;
   }
 
+  /* WHY A COUPLING GETS NO STRENGTH WORD, or null when it gets one (Tern #29177, #19114). With four
+     random days 40 % of the pairs reach |r| 0.6, and the card then said "Strong". The card shows the
+     strongest of all pairs, so the test is on the largest of them:
+       · fewer than COUPLING_WORD_DAYS shared days: no word. The number is a choice of this file.
+       · "Strong" and "Moderate" also need an r that chance does not reach in any of the `nCompared`
+         pairs: the two-sided Fisher z of r, times that count, is under 0.05. */
+  var COUPLING_WORD_DAYS = 10;
+  function _tail2(z) {
+    // two-sided normal tail, Abramowitz and Stegun 26.2.17 (error under 1e-7)
+    var t = 1 / (1 + 0.2316419 * z);
+    return 2 * 0.3989422804014327 * Math.exp((-z * z) / 2) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  }
+  function _noStrengthWord(c) {
+    if (c.n == null) return 'the number of shared days is not known';
+    if (c.n < COUPLING_WORD_DAYS) return c.n + ' shared days are too few for one (' + COUPLING_WORD_DAYS + ' or more)';
+    var a = Math.abs(c.r);
+    if (a < 0.4) return null;
+    var tested = c.nCompared || 1;
+    // r is rounded to two places, so 1.00 stands for 0.995 or more
+    if (_tail2(Math.atanh(Math.min(a, 0.995)) * Math.sqrt(c.n - 3)) * tested < 0.05) return null;
+    return 'chance alone can give an r of this size in ' + (tested === 1 ? 'one pair' : 'the largest of ' + tested + ' pairs') + ' over ' + c.n + ' days';
+  }
   function _corCard(c) {
+    var noWord = _noStrengthWord(c);
     var strong = Math.abs(c.r) >= 0.6,
       mod = Math.abs(c.r) >= 0.4;
-    var accent = !mod ? '#8C9DB3' : c.r < 0 ? '#FF6B7A' : '#3DE0D0';
+    var accent = !mod || noWord ? '#8C9DB3' : c.r < 0 ? '#FF6B7A' : '#3DE0D0';
     var arrow = c.r > 0 ? 'co-vary together' : 'move oppositely';
     // physiological reading against good-direction
     var reading;
@@ -1614,19 +1640,18 @@
       _corPairFacts(c) +
       '</div>' +
       '<div class="cor-note">' +
-      (strong ? 'Strong' : mod ? 'Moderate' : 'Weak') +
-      ' — metrics ' +
-      arrow +
-      '. ' +
-      reading +
+      (noWord ? 'No strength word: ' + _esc(noWord) : (strong ? 'Strong' : mod ? 'Moderate' : 'Weak') + ' — metrics ' + arrow + '. ' + reading) +
       '.</div>' +
       '<span class="ev-corner">' +
-      (global.MetricRegistry ? global.MetricRegistry.badge('experimental', 'Exploratory cross-night Pearson r — ranked by strength, not multiple-comparison corrected.') : '') +
+      (global.MetricRegistry
+        ? global.MetricRegistry.badge('experimental', 'Exploratory cross-night Pearson r — ranked by strength. The word takes the number of pairs into account, and r does not.')
+        : '') +
       '</span></div>'
     );
   }
 
   global.IntegratorLong = {
+    _noStrengthWord: _noStrengthWord,
     _corCard: _corCard, // ∅ pure, exposed so the undeclared-direction reading is gateable
     _defOf: defOf,
     _unitOf: _unitOf, // ∅ pure, exposed so an undeclared unit is told from a dimensionless one

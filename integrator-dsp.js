@@ -6418,6 +6418,21 @@ function fuseHRVConsensus(recs, dtMs) {
       });
       var lowQ = likeWin.map(_hrvUntrusted).filter(Boolean);
       var like = usable.length >= 2 ? usable : likeWin;
+      /* TWO NODES CAN READ ONE STRAP (Tern #29177). Their agreement then compares two calculations and
+         not two measurements. A file can state its device, so the block says what the files state. */
+      var _devs = like.map(_recDevice);
+      var _devStated = _devs.every(Boolean);
+      // one name at two sites is two devices of one model
+      var _oneDevice =
+        _devStated &&
+        like.every(function (s, i) {
+          return _devs[i] === _devs[0] && _sameSite(s, like[0]);
+        });
+      var _deviceText = _oneDevice
+        ? ' All sources state one device (' + _devs[0] + '), so this compares the calculations and is no second measurement.'
+        : _devStated
+          ? ''
+          : ' Not each file states its device, so one device can stand behind more than one source.';
       var lowQExcluded = usable.length >= 2 && lowQ.length ? lowQ : null;
       /* E4 — THE FLOOR APPLIES ONLY WHILE TWO GOOD SOURCES REMAIN, so a source below it can stay in the
          comparison. Its value is shown, and an agreement with it does not make the state reliable. */
@@ -6725,7 +6740,8 @@ function fuseHRVConsensus(recs, dtMs) {
                       ' HRV, but fewer than two of them pass the quality floor, so this agreement does not make the autonomic state reliable. Per metric: ' +
                       _perMetric +
                       '.'
-                    : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
+                    : 'Sources agree within ' + worst + '% on ' + win + ' HRV. The values match, and this does not show that they are correct. Per metric: ' + _perMetric + '.') +
+        (comparable && worst <= 30 ? _deviceText : '') +
         (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '') +
         (lowQKept ? ' Low-quality source(s) still in the comparison: ' + lowQKept.join(', ') + '.' : '') +
         (crossWindow ? ' Left out, because the HRV window is not ' + win + ': ' + crossWindowSources.join(', ') + '.' : '');
@@ -6813,6 +6829,8 @@ function fuseHRVConsensus(recs, dtMs) {
            sources below the quality floor that stayed in the comparison. */
         ...(crossWindow ? { crossWindowSources: crossWindowSources } : {}),
         ...(lowQKept ? { lowQualityKept: lowQKept } : {}),
+        /* Present only when each source states one and the same device. */
+        ...(_oneDevice ? { oneDevice: _devs[0] } : {}),
         /* The machine-readable sibling of the \u26a0 above, and the selector the renderer reads to
            drop the card one tier. Additive: null on every block that compares one site. */
         axisCaveats: axisCaveats,
@@ -6823,7 +6841,7 @@ function fuseHRVConsensus(recs, dtMs) {
         /* The record that the one-corner rule of the ring held out, with its reason. Null when it held out none. */
         tchHRHeldOut: _hrBarred.length ? _hrBarred : null,
         hrReconciled: hrReconciled,
-        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : lowQKept ? 'low-quality' : 'agreement',
+        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : lowQKept ? 'low-quality' : _oneDevice ? 'one-device' : 'agreement',
         /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
            two sources; a null reason beside an `incomparable` qc says no metric was shared. */
         divergenceReason: _noShared ? _shared.reason : _shortShared ? 'shared-window-too-short' : _zeroMedian ? 'zero-median' : null,

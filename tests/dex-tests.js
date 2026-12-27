@@ -23906,10 +23906,10 @@
       // L1/L2 (Tern batch 2): an undeclared good direction is null, and the card says so, never a direction sentence.
       if (IL && typeof IL._corCard === 'function' && typeof IL._defOf === 'function') {
         T.eq('L2 · an unknown metric has goodDirection null, not "up"', IL._defOf('Nope', 'x').goodDirection, null);
-        var undeclared = IL._corCard({ r: 0.7, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: null, bGood: null });
+        var undeclared = IL._corCard({ r: 0.7, n: 30, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: null, bGood: null });
         T.ok('L1 · an undeclared direction card says it is not declared', /not declared/.test(undeclared), undeclared.slice(0, 80));
         T.ok('L1 · …and writes no "consistent direction" sentence', !/consistent direction/.test(undeclared));
-        T.ok('declared directions still read as before', /consistent direction/.test(IL._corCard({ r: 0.7, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: 'up', bGood: 'up' })));
+        T.ok('declared directions still read as before', /consistent direction/.test(IL._corCard({ r: 0.7, n: 30, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: 'up', bGood: 'up' })));
       }
       /* ∅ An undeclared unit is null and the trend cell says so; '' stays a declared dimensionless unit. */
       T.ok('IntegratorLong exposes _unitOf and _unitText', !!(IL && typeof IL._unitOf === 'function' && typeof IL._unitText === 'function'), 'the unit legs below are unread');
@@ -80465,6 +80465,96 @@
     });
 
     /* ════ E4 (Tern #29119) — THE WINDOW MOST SOURCES SHARE, AND A FLOOR THAT IS NOT MET ═════════ */
+    group('Integrator texts — a strength word needs days, and an agreement is no proof (TX-1)', 'integrator-dsp · integrator-longitudinal · tx1', function (T) {
+      var L = env.IntegratorLongitudinal || env.IntegratorLong;
+      if (!L || typeof L._corCard !== 'function' || typeof env.fuseHRVConsensus !== 'function') {
+        T.ok('the coupling card and the consensus are present', false, 'not loaded');
+        return;
+      }
+      var word = function (r, n, compared) {
+        var m = />(Strong|Moderate|Weak|No strength word)\b/.exec(
+          L._corCard({ r: r, n: n, nCompared: compared, spanDays: n, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: 'up', bGood: 'up' })
+        );
+        return m && m[1];
+      };
+      T.eq(
+        'TX-1 · four shared days get no strength word, at any r',
+        [0.2, 0.5, 0.7, 0.99, 1]
+          .map(function (r) {
+            return word(r, 4, 1);
+          })
+          .join(),
+        Array(5).fill('No strength word').join()
+      );
+      T.eq('TX-1 · nine days get none, ten can', word(0.9, 9, 1) + ' / ' + word(0.9, 10, 1), 'No strength word / Strong');
+      T.eq('TX-1 · an r of -0.9 reads as 0.9 does', word(-0.9, 10, 1), 'Strong');
+      T.eq('TX-1 · the largest of 640 pairs over 14 days needs more than 0.7', word(0.7, 14, 640) + ' / ' + word(0.7, 14, 1), 'No strength word / Strong');
+      T.eq('TX-1 · an r of 0.45 over 14 days is not "Moderate"', word(0.45, 14, 1), 'No strength word');
+      T.eq('TX-1 CONTROL · 0.45 over 60 days is Moderate, and 0.2 is Weak', word(0.45, 60, 1) + ' / ' + word(0.2, 60, 1), 'Moderate / Weak');
+      T.eq('TX-1 · an unknown number of days gets no word', word(0.9, undefined, 1), 'No strength word');
+      T.ok('TX-1 · the card gives the reason', /4 shared days are too few for one \(10 or more\)/.test(L._corCard({ r: 0.9, n: 4, nCompared: 1, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b' })));
+      /* random days: the share of the pairs that get "Strong" */
+      var seed = 777;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return (seed + 1) / 0x80000000;
+      };
+      var gauss = function () {
+        return Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+      };
+      var noiseWords = function (n) {
+        var hit = 0;
+        for (var t = 0; t < 400; t++) {
+          var xs = [],
+            ys = [],
+            sx = 0,
+            sy = 0,
+            sxx = 0,
+            syy = 0,
+            sxy = 0;
+          for (var i = 0; i < n; i++) {
+            xs.push(gauss());
+            ys.push(gauss());
+            sx += xs[i];
+            sy += ys[i];
+          }
+          for (i = 0; i < n; i++) {
+            sxx += (xs[i] - sx / n) * (xs[i] - sx / n);
+            syy += (ys[i] - sy / n) * (ys[i] - sy / n);
+            sxy += (xs[i] - sx / n) * (ys[i] - sy / n);
+          }
+          if (word(+(sxy / Math.sqrt(sxx * syy)).toFixed(2), n, 1) === 'Strong') hit++;
+        }
+        return hit / 400;
+      };
+      T.eq('TX-1 · random days: none of 400 pairs of four days reads "Strong"', noiseWords(4), 0);
+      var ten = noiseWords(10);
+      T.ok('TX-1 · random days: at ten days, about one in twenty or fewer', ten > 0 && ten <= 0.08, String(ten));
+
+      var at = Date.UTC(2026, 1, 3, 22, 0, 0);
+      var src = function (node, rm, dev, site) {
+        return { node: node, recDevice: dev, t0Ms: at, endMs: at + 288e5, durationMin: 480, events: [], summary: { rmssd: rm, sdnn: 50, hrvWindow: 'wholeRecord', site: site || null } };
+      };
+      var block = function (a, b) {
+        var c = env.fuseHRVConsensus([a, b], 1000);
+        return c && c.blocks[0];
+      };
+      var one = block(src('ECGDex', 40, 'Strap 1'), src('PulseDex', 41, 'Strap 1')),
+        two = block(src('ECGDex', 40, 'Strap 1'), src('PulseDex', 41, 'Band 2')),
+        sites = block(src('PpgDex', 40, 'Band', 'arm'), src('ECGDex', 41, 'Band', 'chest')),
+        none = block(src('ECGDex', 40, 'Strap 1'), src('PulseDex', 41, null));
+      T.ok('ANTI-VACUITY · TX-1 · each pair gives a block', !!(one && two && sites && none));
+      if (!(one && two && sites && none)) return;
+      T.ok('TX-1 · an agreement does not say that the state is reliable', !/is reliable/.test(two.note + one.note + none.note) && /does not show that they are correct/.test(two.note), two.note);
+      T.eq('TX-1 · two nodes that read one strap get their own state', one.qc + ' ' + one.oneDevice, 'one-device Strap 1');
+      T.ok('TX-1 · …and the note says that this is no second measurement', /one device \(Strap 1\).*no second measurement/.test(one.note), one.note);
+      T.eq('TX-1 CONTROL · two devices keep the agreement', two.qc + ' ' + ('oneDevice' in two), 'agreement false');
+      T.eq('TX-1 CONTROL · one model name at two sites is two devices', sites.qc, 'agreement');
+      T.ok('TX-1 · a file that states no device is named as a limit', none.qc === 'agreement' && /Not each file states its device/.test(none.note), none.note);
+      var far = block(src('ECGDex', 40, 'Strap 1'), src('PulseDex', 90, 'Strap 1'));
+      T.eq('TX-1 CONTROL · a divergence stays a divergence on one device', far && far.qc, 'divergent');
+    });
+
     group('Integrator HRV consensus — the largest window group wins, and a source below the floor is named (E4)', 'integrator-dsp · consensus · e4', function (T) {
       var FC = env.fuseHRVConsensus;
       if (typeof FC !== 'function') {
@@ -80508,8 +80598,8 @@
       T.eq('E4 CONTROL · low quality does not hide a divergence', run([src('ECGDex', 40, 'wholeRecord', 10), src('PulseDex', 90, 'wholeRecord', 10)]).qc, 'divergent');
       var good = run([ecg, pul]);
       T.ok(
-        'E4 CONTROL · two good sources agree, are called reliable and carry neither list',
-        good.qc === 'agreement' && /state is reliable/.test(good.note) && !('lowQualityKept' in good) && !('crossWindowSources' in good),
+        'E4 CONTROL · two good sources agree, and carry neither list',
+        good.qc === 'agreement' && /The values match/.test(good.note) && !('lowQualityKept' in good) && !('crossWindowSources' in good),
         JSON.stringify(good.note)
       );
       var three = run([ecg, pul, src('PpgDex', 90, 'wholeRecord', 10)]);
