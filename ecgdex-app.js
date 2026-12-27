@@ -2188,6 +2188,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return stat;
   }
   function renderTable(r) {
+    // the stability grade says 'good' where the rows of this table say 'ok'
+    const _stabS = r.hrvStab && r.hrvStab.severity === 'good' ? 'ok' : r.hrvStab && r.hrvStab.severity;
     const D = r.morph ? r.morph.delin : null;
     /* The rMSSD row grades the whole record. `lnrmssd` is the log of the displayed rMSSD, so its row
        takes the class of that one. Both show the age reference, or a dash when there is none. */
@@ -2221,7 +2223,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Analyzable', r.analyzablePct == null ? '—' : r.analyzablePct, '%', '≥90', sc(r.analyzablePct, 90, 75), '% night above SQI threshold'],
       ['Correction', r.correctionRate == null ? '—' : r.correctionRate, '%', '<3', scLo(r.correctionRate, 3, 8), 'Beats interpolated' + (UI.correctionCause(r) ? ' · ' + UI.correctionCause(r) : '')],
       ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), '→ Ganglior conf'],
-      ['— Personalised —', '', '', '', 'neutral', 'derived against your profile (age ' + (r.profile ? r.profile.age : '—') + ')'],
+      ['— Personalised —', '', '', '', 'neutral', r.ageEntered && r.profile ? 'derived against your profile (age ' + r.profile.age + ')' : 'no age entered, so no row here is graded by age'],
       /* ANS Age table row REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, WP-A) — see renderKPI note. */
       [
         'Resting HR',
@@ -2267,9 +2269,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               'beats',
               '—',
               scLo(r.morph.pvcBurden, 0.5, 3),
-              pv(r.morph.pvcBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · wide/early + compensatory pause'
+              pv(r.morph.pvcBurden, '% burden') + ' over ' + pvN(r.morph.beatsAssessed) + ' assessed beats · wide/early + compensatory pause'
             ],
-            ['PACs (S)', r.morph.nPAC, 'beats', '—', scLo(r.morph.pacBurden, 0.5, 3), pv(r.morph.pacBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · narrow/early'],
+            ['PACs (S)', r.morph.nPAC, 'beats', '—', scLo(r.morph.pacBurden, 0.5, 3), pv(r.morph.pacBurden, '% burden') + ' over ' + pvN(r.morph.beatsAssessed) + ' assessed beats · narrow/early'],
             ['Couplets', r.morph.couplets, 'count', '0', r.morph.couplets > 0 ? 'warn' : 'ok', 'Consecutive PVC pairs'],
             ['Ventr. runs ≥3', r.morph.runsGE3, 'count', '0', r.morph.runsGE3 > 0 ? 'bad' : 'ok', 'NSVT flag — review if >0'],
             ['Bigeminy', r.morph.bigeminyCycles, 'cycles', '—', 'neutral', 'N-V alternation'],
@@ -2414,9 +2416,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ...(r.hrvStab
         ? [
             ['— Dynamic HRV (Li/Kiyono) —', '', '', '', 'neutral', 'trend of ln(RMSSD) through the night'],
-            ['bσ(ln RMSSD)', r.hrvStab.sigma_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window instability trend (key metric, |d|>1.1)'],
-            ['bs²(ln RMSSD)', r.hrvStab.var_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window variance trend (same finding)'],
-            ['HRV stability', stabilityWords(r).text, '—', 'stabilizing', r.hrvStab.severity, 'Decreasing=favourable · increasing=risk'],
+            ['bσ(ln RMSSD)', r.hrvStab.sigma_lnRMSSD_slope, '/h', '≤0', _stabS, 'Within-window instability trend (key metric, |d|>1.1)'],
+            ['bs²(ln RMSSD)', r.hrvStab.var_lnRMSSD_slope, '/h', '≤0', _stabS, 'Within-window variance trend (same finding)'],
+            ['HRV stability', stabilityWords(r).text, '—', 'stabilizing', _stabS, 'Decreasing=favourable · increasing=risk'],
             ...(r.surgeEsc
               ? [
                   [

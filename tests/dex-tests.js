@@ -123263,6 +123263,21 @@
             [(String(el('ectopyBody').innerHTML).match(/· 19,075 of 20,775 beats assessed/g) || []).length, /median of <b>1,234<\/b> normal beats/.test(String(el('medianBeatStats').innerHTML))],
             [2, true]
           );
+          var tblOf = function (over) {
+            reset();
+            cap.renderTable(Object.assign({}, ctrl, over));
+            return String(el('tblBody').innerHTML);
+          };
+          var AGED = { profile: Object.assign({}, ctrl.profile, { age: 42 }) };
+          T.eq(
+            'the table names an age only when one was entered',
+            [
+              /your profile \(age 42\)/.test(tblOf(Object.assign({ ageEntered: false }, AGED))),
+              /no age entered/.test(tblOf(Object.assign({ ageEntered: false }, AGED))),
+              /your profile \(age 42\)/.test(tblOf(Object.assign({ ageEntered: true }, AGED)))
+            ],
+            [false, true, true]
+          );
           var tblNote = function (r) {
             reset();
             cap.renderTable(r);

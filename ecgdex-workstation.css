@@ -383,6 +383,7 @@ main .section-card-title::before { display: none; }
 @media (max-width: 1080px) {
   .pair-grid, .ch-grid, .ch-grid-wide { grid-template-columns: minmax(0, 1fr); }
   #trendBody { display: block; }
+  #trendBody > svg + .mini-h { margin-top: 14px !important; }
 }
 @media (max-width: 720px) { .clk-tiles { grid-template-columns: minmax(0, 1fr); } }
 
