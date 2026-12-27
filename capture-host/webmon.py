@@ -51,7 +51,7 @@ import sealfmt
 import settings_schema
 import wifi_join
 import wifi_uplink
-from writers import missing_identity, StreamWriter
+from writers import canonical_address, missing_identity, StreamWriter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _log = logging.getLogger("tepna.webmon")
@@ -293,7 +293,11 @@ async def _body(req):
         d = await req.json()
     except Exception:
         return BAD_BODY
-    return d if isinstance(d, dict) else BAD_BODY
+    if not isinstance(d, dict):
+        return BAD_BODY
+    if "address" in d:  # one form for each handler, so a request finds the device that the config names
+        d["address"] = canonical_address(d["address"])
+    return d
 
 
 def _bad_body_response():

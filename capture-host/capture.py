@@ -37,6 +37,7 @@ from writers import (
     append_pmd_negotiation,
     capture_filename,
     writer_health,
+    canonical_devices,
     missing_identity,
     night_dir,
     open_sample_writers,
@@ -19104,6 +19105,8 @@ async def main():
             f"{type(cfg).__name__}) — refusing to start with no devices. Restore it from a "
             f"backup; a truncated file here means the box would record nothing all night."
         )
+    for _a in canonical_devices(cfg):  # before anything reads an address
+        log.warning("config: more than one device entry names %s; only the last one records", _a)
     root = cfg["root"]
     # BLE-TRANSPORT-REDESIGN §1.3: load the per-unit capability record and write through from here.
     # Beside status.json by the same convention, because it is the same class of thing — box state
