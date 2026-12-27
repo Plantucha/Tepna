@@ -3042,7 +3042,11 @@ function renderRadioDistress(rd, adapterV, switches){
                   : `Radio ok · ${names.length} link${names.length === 1 ? '' : 's'}`;
   // The NUMBERS, not just the verdict: a band without the observation it judged is unreadable.
   const sw = switches || [];
+  // One sensor that is off outranks each healthy link, so the card states the share of the healthy ones.
+  const okN = names.filter(n => (rd[n] || {}).state === 'ok').length;
+  const share = st !== 'ok' && names.length > 1 ? ` · ${okN} of ${names.length} links ok` : '';
   det.textContent = (av && av.state === 'distressed' ? av.detail : worst.v.detail || '')
+                  + share
                   + (sw.length ? ` · ${sw.length} radio switch${sw.length === 1 ? '' : 'es'} this run` : '');
   det.title = names.map(n => `${n}: ${(rd[n] || {}).detail || '—'}`)
     .concat(av ? [`adapter: ${av.detail || '—'}`] : [])
@@ -3259,7 +3263,7 @@ function renderSolidNight(sn){
 //
 // ∅ TWO NULLS SAY DIFFERENT THINGS AND BOTH ARE DRAWN. `marker_on: null` is "nobody has pressed the
 // button for this night", not "off"; `journal_armed: null` is "no audit has read the journal yet", not
-// "no probe armed". A chip that painted either as a false would tell an operator the box had been
+// "no probe ran". A chip that painted either as a false would tell an operator the box had been
 // checked when nothing had looked.
 function renderProbeNight(pn){
   const det = $('#pnDetail'), btn = $('#pnBtn');
@@ -3271,11 +3275,11 @@ function renderProbeNight(pn){
   // declaration, which the journal can hold on by itself.
   btn.textContent = pn.marker_on === true ? 'Clear probe night' : 'Mark probe night';
   btn.disabled = false;
-  const where = pn.source === 'journal' ? 'the daemon armed the heap probe'
+  const where = pn.source === 'journal' ? 'the journal shows the heap probe'
               : pn.source === 'monitor' ? 'marked on the monitor' : null;
   const bits = [`${pn.night || '—'}: ${pn.on ? 'probe night' : 'judged as a night'}`];
   if(where) bits.push(`${where}${pn.at ? ' at ' + pn.at : ''}`);
-  if(journal && pn.marker_on === false) bits.push('the button is off, and the armed probe still declares it');
+  if(journal && pn.marker_on === false) bits.push('the button is off, and the journal still declares it');
   if(pn.marker_on === null) bits.push('no button press for this night');
   if(pn.journal_armed === null) bits.push('no audit has read the journal yet');
   det.textContent = bits.join(' · ');
@@ -5115,6 +5119,7 @@ const TL_STATE = {
   degraded: {c:'#eab308', h:0.62, t:'below rate — weak link'},
   nosignal: {c:'#f97316', h:0.38, t:'this device disconnected'},
   wedged:   {c:'#ef4444', h:1.00, t:'ADAPTER down — every device stopped'},
+  gap:      {c:'#a855f7', h:0.30, t:'file open, no rows came'},
   idle:     {c:'#334155', h:0.22, t:'not recording'},
 };
 
@@ -5214,15 +5219,22 @@ function rowShareText(st){
   if(st.row_share_reason) return ' · row share not measurable';
   const hz = st.row_rate_hz, set = st.row_rate_expected_hz;
   const off = set && Math.abs(hz-set) > 0.10*set;   // the tolerance of nightqc._RATE_MISMATCH_TOL
+  // The ring adds one row for each beat to its optical file, so its share can pass 100 (Tern TL-1, #27610).
   return ' · '+st.row_share_pct.toFixed(1)+'% of rows'
+    + (st.row_share_pct > 100 ? ' (more rows than the rate gives)' : '')
     + (st.row_rate_basis === 'expected' ? ' (rate assumed)' : off ? ' at '+Math.round(hz)+' Hz, expected '+Math.round(set) : '');
+}
+// A file whose rows state no holes keeps its whole bar on the strip, so the line says that nobody read them.
+function holesText(st){
+  const why = Object.keys(st.holes_unread || {});
+  return why.length ? ' · holes unknown ('+why.join(', ')+')' : '';
 }
 function coverageText(st){
   const p = st.coverage_pct, un = st.coverage_unmeasured|0;
   if(p === null || p === undefined)
     return (st.coverage_reason === 'no-duration-basis'
-      ? 'no rate to measure against' : 'coverage not measurable') + (st.row_share_pct == null ? '' : rowShareText(st));
-  return 'spans '+p.toFixed(1)+'%'+(un ? ' ('+un+' file'+(un>1?'s':'')+' unmeasured)' : '') + rowShareText(st);
+      ? 'no rate to measure against' : 'coverage not measurable') + (st.row_share_pct == null ? '' : rowShareText(st)) + holesText(st);
+  return 'spans '+p.toFixed(1)+'%'+(un ? ' ('+un+' file'+(un>1?'s':'')+' unmeasured)' : '') + rowShareText(st) + holesText(st);
 }
 
 function drawTimelines(){

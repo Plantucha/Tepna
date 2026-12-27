@@ -425,6 +425,18 @@
       "anchored": null,
       "readBy": "Heron",
       "note": "READ 2026-12-25 (Heron), with the change that brought the read into the file. `storedRingStamp` accepts the name that `capture-host` gives a stored ring file, with or without a device id, and returns its 14-digit run as text; any other name gives null. The regex is anchored at both ends. The file computes no instant: `tools/trio-batch.mjs` hands the run to its own `parse14`, which asks `DexClock.fileStamp`, and its entry carries that time read."
+    },
+    "capture-host/probe_night.py": {
+      "reads": ["time"],
+      "anchored": true,
+      "readBy": "Heron",
+      "note": "READ 2026-12-26 (Heron), with the change that brought the two reads into the file. Neither reads a filename stamp. `night_band` makes `YYYYMMDD` + `230000` from the folder date, and `strptime` refuses an impossible date first. `_floating` turns a stored ISO stamp of a trace into the same field, and `fromisoformat` refuses a bad component. Both go through `nightqc.floating_stamp_s`, so the two edges and the band share one floating frame. A refused stamp is `None`, and an unknown edge does not limit the trace."
+    },
+    "capture-host/webmon.py": {
+      "reads": ["time"],
+      "anchored": true,
+      "readBy": "Heron",
+      "note": "READ 2026-12-26 (Heron), with the change that brought the read into the file. `written_night` makes the folder date + `120000` and hands it to `nightqc.floating_stamp_s`, which refuses an impossible date, and then the answer is an empty name. The start of a file comes from `nightqc._session_of`, which is anchored in its own entry. A file with no stamp keeps the night of its folder."
     }
   }
 }

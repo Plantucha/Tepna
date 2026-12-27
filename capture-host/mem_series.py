@@ -21,7 +21,8 @@ A REFUSED RESET IS NOT A WINDOW. `hwm_since_last_kb` resets the kernel's peak af
 kernel refuses the reset, or accepts the write and does not act on it, the writer keeps the figure and
 appends the reason, because the figure is then the peak since the process started. Such a figure under
 the key of a window is a value that nobody measured, so `hwm_kb` is `None` on that line and
-`hwm_reason` carries the writer's own words. The figure itself stays in the journal line.
+`hwm_reason` carries the writer's own words. The figure itself stays in the journal line. The line after
+such a line holds the same old peak, because each read comes before its reset, so it carries a reason too.
 
 §∅: a figure the line printed as `null`, or a segment an older line does not carry (`VmSwap`, the
 windowed VmHWM, the pymalloc figures), is `None` — never 0. `read_mem_series` returns `None`, never an empty series, when the
@@ -68,7 +69,7 @@ _FIELD = {label: re.compile(r"(?:^|[ ·])" + re.escape(label) + r" (null|\d+)(?:
 _HEAPS = re.compile(r"all arenas heaps (null|\d+)")
 _COLLECTIONS = re.compile(r"collections ((?:null|\d+)(?:,(?:null|\d+))*)")
 _PYMALLOC = re.compile(r"pymalloc arenas (null|\d+) held (null|\d+) kB live (null|\d+) kB")
-#: Both refusals of `hwm_since_last_kb` open with these words. The reason ends at the next separator
+#: Each reason of `hwm_since_last_kb` opens with these words. The reason ends at the next separator
 #: or at the end of the line, because the writer appends each reason as its own ` · ` segment.
 _HWM_RESET = re.compile(r"VmHWM reset .*?(?= · |$)")
 MEM_NEEDLE = "INFO mem: VmRSS "

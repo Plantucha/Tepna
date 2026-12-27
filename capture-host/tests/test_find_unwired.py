@@ -1036,7 +1036,7 @@ def test_a_spent_ALLOW_MODULES_entry_is_JUDGED_like_every_other_list(tmp_path, m
     an entry here could stop excusing anything and the gate stayed green AND silent — the one list whose
     entries are modules, which live longest.
 
-    Measured on the real tree the day the row was logged: `unseal` and `ble_visibility` had each grown
+    Measured on the real tree the day the row was logged: `unseal` and one more module had each grown
     `if __name__ == "__main__"`, which exempts a module from scan 6 altogether, so neither entry could
     ever match again. Both are deleted now; the population here is the TREE, not scan 6's candidate set,
     precisely so an entry-point module's entry still gets judged.

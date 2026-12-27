@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**437 tools** · 436 with a purpose line · **1 without**
+**438 tools** · 437 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -361,6 +361,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`robustness-rerun-ab.mjs`](../tools/robustness-rerun-ab.mjs) | judge the robustness-benchmark A/B against ONE pre-stated prediction: `cohort-gen/2.0` moves the severe stratum and nothing else. |
 | [`run-check.mjs`](../tools/run-check.mjs) | `npm run check` used to be a 16-step `&&` chain. That is fine when a step fails on its merits and useless when one fails for an unrelated reason: the shell stops, npm prints the failure,… |
 | [`run-progress.mjs`](../tools/run-progress.mjs) | SHARED PROGRESS, ETA AND RESUME FOR THE MULTI-HOUR TOOLS Every long-runner here had the same two holes, and both cost real time: |
+| [`run-step.mjs`](../tools/run-step.mjs) | runs ONE step of `tools/run-check.mjs` in its own process group, and stops that group when the step ends or when the runner ends. |
 | [`run-tests-verdict.mjs`](../tools/run-tests-verdict.mjs) | THE TEST RUNNER'S tepna.verdict/1 OBJECT — VERDICT-CONTRACT §3d, the third and largest runner adopter, through the same `aggregateChildren` as run-check (#2827) and selftest-all (#2828). |
 | [`screen-draft-inputs.mjs`](../tools/screen-draft-inputs.mjs) | ADVISORY screen over drafted assertion INPUTS. WHY THIS EXISTS. |
 | [`seam-sidecar-yield.mjs`](../tools/seam-sidecar-yield.mjs) | WHAT THE BOX'S SEAM SIDECAR FOUND, AND ON WHAT POPULATION IT LOOKED. |

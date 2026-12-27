@@ -115,11 +115,13 @@ import { EEGUI } from './eegdex-render.js';
     });
   }
 
+  /* ONLY A FAILED READ IS NULL. A file of zero bytes gives an empty text, and that is an answer: it was
+     null here once, so an empty part refused a whole night as a file that nobody could read. */
   function readText(file) {
     return new Promise(function (resolve) {
       var fr = new FileReader();
       fr.onload = function () {
-        resolve(fr.result || null);
+        resolve(typeof fr.result === 'string' ? fr.result : null);
       };
       fr.onerror = function () {
         resolve(null);
@@ -128,11 +130,71 @@ import { EEGUI } from './eegdex-render.js';
     });
   }
 
+  /* A NET IS TRIED BEFORE THE PAGE SAYS THAT IT SCORES. The schema names the format and says nothing
+     about the weights, so a file with no tensor was announced as the model of the night and then gave
+     no epoch a class. One epoch of zeros goes through the evaluator, so its own checks answer and this
+     file holds no second list of them. Returns the reason, or null for a net that runs.
+
+     §∅ · THE RUN ALONE DOES NOT SEE AN ABSENT WEIGHT: `null` multiplies as 0, so a net with holes gives
+     four finite probabilities. So each number that the evaluator reads must be a finite number, by type.
+     The evaluator reads a tensor by its key, and `used` records those keys, so a tensor that the
+     evaluator never reads refuses no file. The last test is the posterior: finite weights can overflow. */
+  function netFault(m) {
+    var N = window.EEGNET;
+    if (!(N && typeof N.runPrepared === 'function')) return 'this build publishes no EEGNET.runPrepared';
+    var used = [];
+    var post;
+    try {
+      var tried = Object.assign({}, m);
+      if (Array.isArray(m.nets)) {
+        tried.nets = m.nets.map(function (net, i) {
+          used[i] = {};
+          if (!net || typeof net !== 'object') return net;
+          return new Proxy(net, {
+            get: function (t, k) {
+              used[i][k] = true;
+              return t[k];
+            }
+          });
+        });
+      }
+      post = N.runPrepared(tried, { n: 1, m: N.NIN, d: new Float64Array(N.NIN) });
+    } catch (e) {
+      return (e && e.message) || String(e);
+    }
+    var bad = notFinite('mu', m.mu) || notFinite('sd', m.sd);
+    used.forEach(function (keys, i) {
+      Object.keys(keys).forEach(function (k) {
+        if (!bad) bad = notFinite('tensor ' + k + ' of net ' + (i + 1), m.nets[i][k].data);
+      });
+    });
+    if (bad) return bad;
+    return post.posterior[0].every(Number.isFinite) ? null : 'its weights give a probability that is not a finite number';
+  }
+
+  /* The first value of a list that is not a finite number, by its place, or null. */
+  function notFinite(what, list) {
+    for (var i = 0; i < list.length; i++) {
+      if (!Number.isFinite(list[i])) return what + ' holds ' + JSON.stringify(list[i]) + ' at place ' + (i + 1) + ', and that is not a finite number';
+    }
+    return null;
+  }
+
+  /* A REFUSED NET LEAVES THE MODEL OF THE PAGE IN PLACE, so the line names that model (Tern #24493). */
+  function modelInPlace() {
+    var a = activeModel();
+    if (!a) return ' · the page has no model: ' + (activeWhy() || 'no reason given');
+    return ' · the ' + (MODEL ? 'model file loaded before' : 'built-in net') + ' stays in place: ' + (a.id || 'unnamed');
+  }
+
   /* THE MODEL IS RECOGNISED BY ITS OWN SCHEMA, never by its name. A filename is a claim about the
      writer, so `.json` only makes a file a CANDIDATE here; the `schema` field inside it decides. A
      JSON that is not a stage formula is reported and dropped, and it never reaches the EDF reader. */
   function takeModel(file) {
     return readText(file).then(function (txt) {
+      /* A read that failed and a file with no text hold no schema to name, so each has its own reason. */
+      if (txt == null) return { ok: false, why: file.name + ' — the browser could not read the file' };
+      if (txt === '') return { ok: false, why: file.name + ' — the file is empty' };
       var m = null;
       try {
         m = JSON.parse(txt);
@@ -163,8 +225,10 @@ import { EEGUI } from './eegdex-render.js';
             (m && m.schema === 'tepna.stage-formula/1' ? '. The fitted formula left this page on 2026-12-10' : '')
         };
       }
+      var bad = netFault(m);
+      if (bad) return { ok: false, refusedNet: true, why: file.name + ' — the net cannot score a night: ' + bad };
       /* The caller loads it: only the caller knows whether the drop is still the newest one. */
-      return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
+      return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded' };
     });
   }
 
@@ -184,13 +248,21 @@ import { EEGUI } from './eegdex-render.js';
      status line: the later write erased the earlier one. So a refused model file beside a night left
      no sentence, or the model's sentence erased the night's channel line. `NIGHT_NOTE` holds the
      night's own line and `MODEL_NOTE` the model file's answer of the same drop; `nightStatus` is the
-     one writer of the night's line and it prints both, whichever read ends first. A new drop empties
-     both, and so does Clear all. */
-  var MODEL_NOTE = '',
+     one writer of the night's line and it prints both, whichever read ends first. A drop with a recording
+     empties both, and so does Clear all. A drop of a model file alone keeps the line of the night on screen.
+
+     `MODEL_NOTE` is a function that gives the text, or nothing. The text says if the model scores a night,
+     and the page can take or lose its night between the read of the model and the last write of the line. */
+  var MODEL_NOTE = null,
     NIGHT_NOTE = '';
+  function modelScores() {
+    /* A refused night stays on the page with its reason, and no model scores it (Avocet #28178). */
+    if (FRAME && RESULT && RESULT.err) return '. The page refused this night, so it scores the next one in place of the built-in model';
+    return FRAME ? ', and it scores this night in place of the built-in model' : '. The page holds no recording to score, so it scores the next one in place of the built-in model';
+  }
   function nightStatus(msg) {
     NIGHT_NOTE = msg;
-    setStatus(msg + (MODEL_NOTE ? ' · model file: ' + MODEL_NOTE : ''));
+    setStatus(msg + (MODEL_NOTE ? ' · model file: ' + MODEL_NOTE() : ''));
   }
 
   function fileNames(list) {
@@ -221,8 +293,8 @@ import { EEGUI } from './eegdex-render.js';
     var withRecording = files.length > 0;
     var seq = ++SEQ;
     if (withRecording) NIGHT_SEQ = seq;
-    MODEL_NOTE = '';
-    NIGHT_NOTE = '';
+    MODEL_NOTE = null;
+    if (withRecording || !FRAME) NIGHT_NOTE = '';
     /* ONE MODEL FILE PER DROP. A second `.json` is named, as a second recording is. */
     var moreModels = models.length > 1 ? ' · ' + (models.length - 1) + ' other .json file(s) ignored: ' + fileNames(models.slice(1)) : '';
     if (models.length) {
@@ -233,6 +305,7 @@ import { EEGUI } from './eegdex-render.js';
           MODEL = r.model;
           MODEL_SEQ = seq;
         }
+        if (r.refusedNet) r.why += modelInPlace();
         /* SELF-INGEST: an own export REPLACES the night on screen with the stored one. The held
            frame and result are dropped, and the export button is disarmed, because a review holds
            no live result to write and a second export of a view would re-stamp a past computation. */
@@ -244,13 +317,16 @@ import { EEGUI } from './eegdex-render.js';
           if (withRecording) {
             /* …and the export that lost is NAMED on that line: a file the page read and did not
                show is a refusal, and the reader dropped it to see it. */
-            MODEL_NOTE = models[0].name + ' — an EEGDex export, not shown: the recording of the same drop is the night on screen' + moreModels;
+            MODEL_NOTE = function () {
+              return models[0].name + ' — an EEGDex export, not shown: the recording of the same drop is the night on screen' + moreModels;
+            };
             if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
             return;
           }
           NIGHT_SEQ = seq;
           FRAME = null;
           RESULT = null;
+          NIGHT_NOTE = '';
           setExportReady(false);
           EEGUI.renderReview(r.review);
           return;
@@ -258,15 +334,13 @@ import { EEGUI } from './eegdex-render.js';
         /* `rescore` paints the summary, and a refused summary writes the status line, so the model's own
            reason goes AFTER it or the reader never sees why the file was not taken (Tern batch 65, A5). */
         rescore();
-        if (!withRecording) {
-          setStatus(r.why + moreModels);
-          return;
-        }
-        /* With a recording in the drop the answer joins the night's line. A night line that is
-           already written is written again with it; one still to come takes it in `showFrame`. */
-        MODEL_NOTE = r.why + moreModels;
+        /* The answer joins the night's line. A night line that is already written is written again with
+           it, also when the model file came alone; one still to come takes it in `showFrame`. */
+        MODEL_NOTE = function () {
+          return r.why + (r.model ? modelScores() : '') + moreModels;
+        };
         if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
-        else setStatus(MODEL_NOTE);
+        else setStatus(MODEL_NOTE());
       });
       if (!files.length) return;
     }
@@ -377,7 +451,13 @@ import { EEGUI } from './eegdex-render.js';
       label +
         ' · channel ' +
         (frame.channel || 'label absent') +
-        (others.length ? ' (' + (frame.channelRule === 'named' ? 'named' : 'the first EEG label') + '; also in the file: ' + others.join(', ') + ')' : '') +
+        (others.length
+          ? ' (' +
+            (frame.channelRule === 'named' ? 'named' : frame.channelRule === 'eeg-word-before-electrode-name' ? 'the first label with the word EEG' : 'the first EEG label') +
+            '; also in the file: ' +
+            others.join(', ') +
+            ')'
+          : '') +
         note +
         (ignored || '')
     );
@@ -390,22 +470,34 @@ import { EEGUI } from './eegdex-render.js';
 
      A PART WITH THE SAME TEXT AS AN EARLIER PART LEAVES, and the line names it (E4). A clock correction
      can step the host stamps backward, but it cannot write two equal parts, so the second one is a copy
-     and not more signal. Two parts that overlap in part both stay: the line then counts the clock seams. */
+     and not more signal. Two parts that overlap in part both stay: the line then counts the clock seams.
+
+     A PART OF ZERO BYTES LEAVES TOO, and the line names it. It was read and it holds no signal, so it is
+     neither a failed read nor a copy of another empty part. */
   function ingestMuseFiles(raws, seq, ignored) {
     var label = raws.length === 1 ? raws[0].name : raws[0].name + ' + ' + (raws.length - 1) + ' more';
     setStatus('Reading ' + label + '…');
     var texts = [],
       copies = [],
+      empties = [],
       k = 0;
     function next() {
       if (k === raws.length) {
         var frame = EEGDSP.ingestMuseRaw(texts);
         texts = null;
         var fr = frame && frame.frames,
-          seams = fr && fr.clockSeams ? fr.clockSeams.length : 0,
-          note = fr && fr.gapCount ? ' · ' + fr.gapCount + ' gap(s), ' + fr.lostRecords + ' records absent' + (fr.restarts ? ', ' + fr.restarts + ' reconnect(s)' : '') : '';
-        if (seams) note += ' · ' + seams + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
-        showFrame(frame, label, 'muse-unreadable', note, (copies.length ? ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies) : '') + ignored);
+          seams = (fr && fr.clockSeams) || [],
+          holes = seams.filter(function (s) {
+            return s.cause === 'hole-over-12h';
+          }).length,
+          /* X2: a refused row and an unreadable packet are named too, not only a counted gap. */
+          lossText = EEGUI.streamLossText(fr),
+          note = lossText ? ' · ' + lossText : '';
+        if (seams.length > holes) note += ' · ' + (seams.length - holes) + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
+        if (holes) note += ' · ' + holes + ' clock seam(s): a hole of more than 12 h, which is not filled';
+        var left = empties.length ? ' · ' + empties.length + ' part(s) left out, zero bytes: ' + fileNames(empties) : '';
+        if (copies.length) left += ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies);
+        showFrame(frame, label, 'muse-unreadable', note, left + ignored);
         return;
       }
       var file = raws[k++];
@@ -415,7 +507,8 @@ import { EEGUI } from './eegdex-render.js';
           showFrame({ ok: false, reason: 'file-unreadable: ' + file.name }, label, 'muse-unreadable', '', ignored);
           return;
         }
-        if (texts.indexOf(txt) >= 0) copies.push(file);
+        if (txt === '') empties.push(file);
+        else if (texts.indexOf(txt) >= 0) copies.push(file);
         else texts.push(txt);
         next();
       });
@@ -449,10 +542,13 @@ import { EEGUI } from './eegdex-render.js';
     FRAME = frame;
     EEGUI.renderSummary(RESULT, frame.truth);
     renderSqTable(RESULT);
-    setStatus(
-      'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.' +
-        (activeModel() ? '' : ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.')
-    );
+    /* X4: THE DEMO OWNS THE STATUS LINE. A model that arrives later writes `NIGHT_NOTE` again, so the
+       note holds the demo's line and never that of the night before it. The sentence about an absent
+       model stays out of the note, because that model can still arrive. */
+    var demoLine = 'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.';
+    MODEL_NOTE = null;
+    nightStatus(demoLine);
+    if (!activeModel()) setStatus(demoLine + ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
     setExportReady(true);
   }
 
@@ -580,7 +676,7 @@ import { EEGUI } from './eegdex-render.js';
         if ($('egInput')) $('egInput').value = '';
         /* The READER's model is dropped by a clear, and the page's own model is not: it is part of
            the page rather than part of the night. */
-        MODEL_NOTE = '';
+        MODEL_NOTE = null;
         NIGHT_NOTE = '';
         setStatus('Cleared.');
       });

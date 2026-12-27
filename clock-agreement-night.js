@@ -616,17 +616,45 @@
     return out;
   }
 
+  /* How long a stream recorded. The host stamps cannot say it: a step of the host clock is in their
+     difference, so 4 hours with a step of one hour read as 5 h or as 3 h. The device counter did not take
+     that step. A column that this page refuses as a clock cannot give a length, so the host span stands
+     for it. The one refusal that keeps the counter is a move that the levels did not confirm: the stream is
+     a clock on the two sides of it.
+     The counter can also be the one that moved. Then the host did not run back, the counter went ahead of
+     it in one interval, and the offset falls below every level of the ten minutes before. The last
+     condition is for a link that held its packets and lost some of them: there the offset only comes back
+     from the delay, and the time is real. Each packet interval is looked at once.
+     LIMIT: a link that holds its packets for longer than ten minutes and then loses the last of them reads
+     short by about that loss. */
+  var MOVED_BACK_MS = 600000;
+  function recordedMs(seg, s) {
+    if (s.deviceDrawn === true || (s.reason && s.reason !== 'step-not-confirmed')) return s.t1Ms - s.t0Ms;
+    var host = seg.host,
+      dev = seg.dev,
+      ms = dev[dev.length - 1] - dev[0];
+    for (var i = 1; i < host.length; i++) {
+      var ahead = dev[i] - dev[i - 1] - (host[i] - host[i - 1]);
+      if (host[i] < host[i - 1] || ahead <= JUMP_MS) continue;
+      var level = Infinity;
+      for (var j = i - 1; j >= 0 && dev[i - 1] - dev[j] <= MOVED_BACK_MS; j--) level = Math.min(level, host[j] - dev[j]);
+      var fell = level - (host[i] - dev[i]);
+      if (fell > JUMP_MS) ms -= fell;
+    }
+    return ms;
+  }
+
   // the stream that speaks for a device: the steadiest of those that cover most of its longest one
   function speaker(list) {
     var top = Math.max.apply(
       null,
       list.map(function (s) {
-        return s.t1Ms - s.t0Ms;
+        return s.recordedMs;
       })
     );
     return list
       .filter(function (s) {
-        return s.t1Ms - s.t0Ms >= 0.9 * top;
+        return s.recordedMs >= 0.9 * top;
       })
       .sort(function (x, y) {
         return x.jitterMs - y.jitterMs;
@@ -637,7 +665,9 @@
     var out = [];
     parsed.meas.forEach(function (m) {
       m.segs.forEach(function (g, i) {
-        out.push(stream(file, m.meas, g, i + 1, m.segs.length));
+        var s = stream(file, m.meas, g, i + 1, m.segs.length);
+        s.recordedMs = recordedMs(g, s);
+        out.push(s);
       });
     });
     return out;
@@ -873,7 +903,7 @@
               ' ms: ' +
               short
                 .map(function (s) {
-                  return s.name + ' ' + streamName(s.meas) + ' at ' + clock(s.t0Ms) + ' (' + len(s.t1Ms - s.t0Ms) + ')';
+                  return s.name + ' ' + streamName(s.meas) + ' at ' + clock(s.t0Ms) + ' (' + len(s.recordedMs) + ')';
                 })
                 .join(' · ') +
               '. The search needs ' +
@@ -938,7 +968,7 @@
         order.push(refused[k]);
       }
       refused[k].n++;
-      refused[k].ms += s.t1Ms - s.t0Ms;
+      refused[k].ms += s.recordedMs;
     });
     good.sort(function (a, b) {
       return a.name < b.name ? -1 : a.name > b.name ? 1 : a.t0Ms - b.t0Ms;

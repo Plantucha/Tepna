@@ -135,6 +135,7 @@ export const STEPS = [
   'verify:shellcheck',
   'verify:shellcheck-logic',
   'verify:pre-statement-stamp-logic',
+  'verify:copied-bodies-logic',
   'test:par',
   'verify:shard-union',
   'verify:shard-union-logic',
