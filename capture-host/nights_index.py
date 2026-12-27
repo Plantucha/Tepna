@@ -1132,7 +1132,11 @@ def _side_lists(root: str, night_dir: str, scope: dict | None, stamps: frozenset
 
 
 def night_entry(
-    root: str, night_dir: str, deadline: float | None = None, stamps: frozenset[float] | None = None
+    root: str,
+    night_dir: str,
+    deadline: float | None = None,
+    stamps: frozenset[float] | None = None,
+    names_only: bool = False,
 ) -> dict:
     """One night, every column. A node with no input is `None`; a derived tool is True/False. A node's
     `fragments`/`coverage` come from its primary stream (None for EDF primaries, which have no row
@@ -1142,7 +1146,10 @@ def night_entry(
     last, so every existing caller keeps the old meaning: without it the row is the band's FULL
     membership, which is what a caller asking "what is in this night folder's band" wants. `index_nights`
     passes it, because one band can carry two rows when a doff gap splits it (owner ruling 2026-10-10:
-    row identity is `(night band, recording start)`)."""
+    row identity is `(night band, recording start)`).
+
+    `names_only` passes over no stream. Each cell then holds its files and bytes, no figure, and
+    `pending: True`. The derived tools still read the tail of some streams (`_stamped`)."""
     import solid_night_inputs as _si  # the cycle is named in `_expand`
 
     out: dict = {"night": os.path.basename(night_dir)}
@@ -1220,7 +1227,7 @@ def night_entry(
             continue
         hours = None
         stats: dict | None = None
-        pending = False
+        pending = names_only and primary is not None
         # 🔴 THE PRIMARY IS ENUMERATED BY THE SAME RULE AS THE FILES — scope AND chain — or a cell lists
         # bytes it never measures. Without the scope this re-read saw the evening folder alone, so a
         # recording whose Polar sets start after midnight (their bytes under the next date) carried its
@@ -1231,7 +1238,7 @@ def night_entry(
         # A tuple primary on a tree-keyed node names the SAME tree as the files (CPAP). On each other node it
         # is a list of alternatives, and the first one that gives hours is the primary. An alternative with
         # files and no span measures nothing, so it is no primary and the next one is read.
-        if primary is None:
+        if primary is None or names_only:
             alts: tuple[Pattern, ...] = ()
         elif isinstance(primary, tuple) and tree is None:
             alts = primary
@@ -1474,6 +1481,16 @@ def night_lists(root: str, night: str) -> dict:
     lists = split_lists(entry)[1]
     assert lists is not None  # `recordings` was written two lines above
     return lists
+
+
+def names_row(root: str, night: str) -> dict:
+    """The row of a night that has no figures yet: names, sizes, and `_stamped` for the derived tools."""
+    captures = os.path.join(root, "captures")
+    night_dir = os.path.join(captures, night)
+    try:
+        return night_entry(captures, night_dir, stamps=_night_starts(night_dir), names_only=True)
+    except OSError as exc:  # a file that goes away between two reads must not hide the other nights
+        return {"night": night, "error": f"{type(exc).__name__}: {exc}"}
 
 
 def list_nights(root: str) -> list[str]:

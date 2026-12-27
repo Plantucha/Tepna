@@ -39,6 +39,7 @@ import alerts
 import battery_history
 import timeline as _timeline
 import nights_index as _nights
+import nights_rows as _nights_rows
 import nightqc as _nightqc
 import ble_series as _ble
 import mem_series as _mem
@@ -2238,9 +2239,10 @@ def make_app(
 
     async def nights_get(req):
         """The Ledger / Capture pages: every night on the box, per analyzer — bytes, hours covered, the
-        files a click would load (nights_index). Read-only; off the loop (it stats and head/tails a few
-        files per night); `n` caps how many nights, newest, are indexed. `lists=0` leaves the file lists out
-        and puts `kinds` in their place (`nights_index.lean_row`). A page from before that parameter does not
+        files a click would load. The rows are the ones that the background job stored: this request computes
+        no figure (`nights_rows.listing`). `pending` counts the closed nights that still wait for the job, and
+        `rows_age_s` says how long ago it last wrote. `n` caps how many nights, newest, are listed. `lists=0`
+        leaves the file lists out and puts `kinds` in their place (`nights_index.lean_row`). A page from before that parameter does not
         send it, so a tab that stays open over a deploy keeps the reply it can read."""
         try:
             n = max(1, min(400, int(req.query.get("n", 60))))
@@ -2248,13 +2250,20 @@ def make_app(
             n = 60
         root = cfg.get("root", "/srv/tepna")
         try:
-            rows = await asyncio.to_thread(_nights.index_nights, root, n)
+            said = await asyncio.to_thread(_nights_rows.listing, root, n, _time.time())
         except Exception as e:  # noqa: BLE001 — a listing that fails must say so, not 500 the page
             return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
+        rows = said["rows"]
         if req.query.get("lists") == "0":
             rows = [_nights.lean_row(r) for r in rows]
         return web.json_response(
-            {"nights": rows, "columns": list(_nights.COLUMNS), "root": root, "pending": _nights.pending_count(rows)}
+            {
+                "nights": rows,
+                "columns": list(_nights.COLUMNS),
+                "root": root,
+                "pending": said["due"],
+                "rows_age_s": said["age_s"],
+            }
         )
 
     async def night_files_get(req):

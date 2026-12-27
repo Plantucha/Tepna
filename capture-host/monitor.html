@@ -1093,7 +1093,7 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
         <div class="section-title" id="nightsTitle">Every night</div>
         <p class="nwhy" id="nightsWhy"></p>
         <div class="nights-wrap"><table class="nights" id="nightsTable"></table></div>
-        <div class="hint" id="nightsHint">Each device cell is that device's main stream on disk for the night: the hours it spans, how many contiguous <b>fragments</b> it holds, and the share of the span lost to holes (a link that drops and reconnects keeps its span and loses coverage). The bar is the coverage. Every share is of that FILE'S own first→last span, never of the night; a night that holds more than one primary file says which one the figure describes. Click a cell to open its analyzer with every file that analyzer reads for the night, loaded and processed (PPGDex gets the Verity, the O2Ring and the Muse PPG together); click the date for each device's solid-night result and every analyzer that reads it. "…" = still counting fragments for that stream (the page keeps asking). Integrator opens OverDex with the night's raw files: OverDex runs each analyzer and fuses the results with the Integrator's engine.</div>
+        <div class="hint" id="nightsHint">Each device cell is that device's main stream on disk for the night: the hours it spans, how many contiguous <b>fragments</b> it holds, and the share of the span lost to holes (a link that drops and reconnects keeps its span and loses coverage). The bar is the coverage. Every share is of that FILE'S own first→last span, never of the night; a night that holds more than one primary file says which one the figure describes. Click a cell to open its analyzer with every file that analyzer reads for the night, loaded and processed (PPGDex gets the Verity, the O2Ring and the Muse PPG together); click the date for each device's solid-night result and every analyzer that reads it. A background job computes these figures after a night closes, and this page only reads them: "not computed yet" = the job has not reached that night, "recording now" and "not closed yet" = the night is still open, so it has files and no coverage. Integrator opens OverDex with the night's raw files: OverDex runs each analyzer and fuses the results with the Integrator's engine.</div>
       </div>
     </section>
 
@@ -1633,7 +1633,7 @@ const NIGHT_RUN_LATE = {Integrator: 'OverDex did not finish reading them in 3 mi
 // Figure-only columns: the raw input on disk that reaches the app through another node, never a click.
 const NIGHT_WHY_NOT = {HRVDex:"HRVDex reads Welltory CSV or an ECGDex export — this raw Polar input reaches it through ECGDex"};
 const NIGHT_GROUP = {ECGDex:"polar",HRVDex:"polar",PulseDex:"polar",PPGDex:"polar",MotionDex:"polar",OxyDex:"wellue",CPAPDex:"resmed",GlucoDex:"fused",EEGDex:"fused",Integrator:"fused"};
-let NIGHTS = null, NIGHTS_PENDING = 0, NIGHTS_ERR = null, NIGHTS_REASK = false;
+let NIGHTS = null, NIGHTS_PENDING = 0, NIGHTS_AGE_S = null, NIGHTS_ERR = null, NIGHTS_REASK = false;
 const nMB = b => b>=1e9 ? (b/1e9).toFixed(2)+' GB' : b>=1e6 ? Math.round(b/1e6)+' MB' : (b/1e3).toFixed(0)+' kB';
 const nHrs = h => h==null ? '?' : (h<1 ? Math.round(h*60)+' min' : h.toFixed(1)+' h');
 const nBase = f => f.split('/').pop();
@@ -1699,12 +1699,20 @@ function nHas(n, k){
 }
 /* The device's state, from its main analyzer record. `v.coverage` is the share of the span the stream
    recorded (nights_index.stream_stats); a stream with no row stamps (the CPAP's EDF) has none, and it
-   reads RECORDED — never a coverage it was not measured to have. `v.pending` = still counting. */
+   reads RECORDED — never a coverage it was not measured to have. `v.pending` = no figure is stored yet. */
 /* AN UNINDEXED NIGHT IS NOT AN EMPTY ONE (Tern batch 18, N-1). `nights_index._night_row` keeps a
    night that raised and writes `error` instead of node keys, exactly so the page can show it as
    unindexed. The page read none of it, so every cell of that row drew `none` — "recorded nothing this
    night" about a night nobody could read. `unk` is the honest grade, and `row` prints the error text. */
+/* A NIGHT WITHOUT A STORED ROW SAYS WHICH KIND IT IS (migration step 3, `nights_rows.listing`). `due` = the
+   job has not reached this closed night; that row holds an `error` too, so each guard on `nIsErr` holds for it.
+   An open night has its files and no figure. '' = the row has its figures. */
+const N_WAITS = {due:'not computed yet', open:'not closed yet', recording:'recording now'};
+function nWaits(n){ return N_WAITS[n && n.waits] || ''; }
 function nIsErr(n){ return !!(n && typeof n.error === 'string' && n.error); }
+/* ON AN OPEN NIGHT A DEVICE WITHOUT A FILE CAN STILL START (Tern #28887). So the page says "no file yet" there,
+   and it says that a device recorded nothing only about a night that is closed. */
+function nNone(n, closed){ return n && (n.waits==='open' || n.waits==='recording') ? 'no file yet' : closed; }
 function nCls(n, d){
   const v = n[d.node];
   if(nIsErr(n)) return 'unk';
@@ -1776,20 +1784,20 @@ function nSessions(n){
 function nRingPpgCell(n){
   const v = n.PPGDex;
   if(!v || !v.loadable || !nHas(n, 'ringppg')) return null;
-  return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="PPGDex" title="the Verity recorded nothing this night — open PPGDex with the O2Ring PPG loaded"><span class="top"><i class="ng rec">●</i>O2Ring PPG</span><span class="sub">no Verity · ring PPG</span><span class="nbar"></span></button></td>`;
+  return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="PPGDex" title="the Verity ${nNone(n,'')?'has no file yet':'recorded nothing this night'} — open PPGDex with the O2Ring PPG loaded"><span class="top"><i class="ng rec">●</i>O2Ring PPG</span><span class="sub">no Verity · ring PPG</span><span class="nbar"></span></button></td>`;
 }
 function nDevCell(n, d){
   /* An unindexed night has no node record at all, so every figure below would read a field of
      `undefined`. `row` draws such a night as one error cell and never calls this, and the guard keeps
      the function TOTAL rather than leaving that an invariant of its caller (Tern batch 18, N-1). */
-  if(nIsErr(n)) return `<td><div class="ncell off" title="${esc('this night was not indexed: '+n.error)}"><span class="top"><i class="ng unk">?</i>—</span><span class="sub">not indexed</span><span class="nbar"></span></div></td>`;
+  if(nIsErr(n)) return `<td><div class="ncell off" title="${esc('this night was not indexed: '+n.error)}"><span class="top"><i class="ng unk">?</i>—</span><span class="sub">${esc(nWaits(n)||'not indexed')}</span><span class="nbar"></span></div></td>`;
   const c = nCls(n, d), v = n[d.node];
   if(c==='none' && d.k==='verity'){ const ring = nRingPpgCell(n); if(ring) return ring; }
-  if(c==='none') return `<td><div class="ncell none off" title="${esc(d.name)} recorded nothing this night"><div class="top"><i class="ng none">–</i>—</div><div class="sub">not recorded</div><div class="nbar"></div></div></td>`;
+  if(c==='none') return `<td><div class="ncell none off" title="${esc(d.name)}${nNone(n,'')?' has no file yet':' recorded nothing this night'}"><div class="top"><i class="ng none">–</i>—</div><div class="sub">${nNone(n,'not recorded')}</div><div class="nbar"></div></div></td>`;
   const w = v.coverage!=null ? Math.round(100*v.coverage) : Math.round(100*Math.min(1,(v.hours||0)/nSpan(n)));
   /* A clock that went back inside the stream leaves no hours and no coverage, with a named reason. "not
      measured yet" would say that a later count gives them (Tern NI-2, #27555). */
-  const sub = v.pending ? 'counting…' : c==='unworn' ? `not worn · ${Math.round(v.wear.unworn_s/60)} min` : v.fragments!=null ? `${v.fragments} frag · ${nLost(v)}${nOneOf(v)}` : v.reason==='clock-seam' ? `clock seam${nOneOf(v)}` : (c==='rec' ? 'recorded' : 'not measured yet');
+  const sub = v.pending ? (nWaits(n)||N_WAITS.due) : c==='unworn' ? `not worn · ${Math.round(v.wear.unworn_s/60)} min` : v.fragments!=null ? `${v.fragments} frag · ${nLost(v)}${nOneOf(v)}` : v.reason==='clock-seam' ? `clock seam${nOneOf(v)}` : (c==='rec' ? 'recorded' : 'not measured yet');
   const tag = v.loadable ? `data-night="${esc(nRowKey(n))}" data-node="${esc(d.node)}" title="open ${esc(d.node)} with this night loaded"` : `title="${esc(NIGHT_WHY_NOT[d.node]||'shown, not offered')}"`;
   return `<td><button type="button" class="ncell${v.loadable?'':' off'}" ${tag}><span class="top"><i class="ng ${c}">${NIGHT_GLYPH[c]}</i>${esc(nHrs(v.hours))}</span><span class="sub ${c==='part'||c==='low'?c:''}">${esc(sub)}</span><span class="nbar"><i class="${c}" style="width:${w}%"></i></span></button></td>`;
 }
@@ -1804,8 +1812,8 @@ function nFusCell(n, f){
   if(f.rec && v && v.loadable && Array.isArray(v.files) && v.files.length)
     return `<td><button type="button" class="ncell" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}" title="open OverDex with this night's raw files, run each analyzer and fuse"><span class="top"><i class="ng rec">●</i>open</span><span class="sub">${esc(`${v.files.length} files · ${nMB(v.bytes||0)}`)}</span><span class="nbar"></span></button></td>`;
   if(f.rec || f.off){
-    const sub = v && v.bytes ? `${(v.files||[]).length} files · ${nMB(v.bytes)}` : 'no inputs this night';
-    return `<td><div class="ncell off" title="${esc(f.off || 'no inputs this night')}"><span class="top"><i class="ng ${v?'rec':'none'}">${v?'●':'–'}</i>${v?'inputs on disk':'—'}</span><span class="sub">${esc(sub)}</span><span class="nbar"></span></div></td>`;
+    const sub = v && v.bytes ? `${(v.files||[]).length} files · ${nMB(v.bytes)}` : nNone(n, 'no inputs this night');
+    return `<td><div class="ncell off" title="${esc(f.off || nNone(n, 'no inputs this night'))}"><span class="top"><i class="ng ${v?'rec':'none'}">${v?'●':'–'}</i>${v?'inputs on disk':'—'}</span><span class="sub">${esc(sub)}</span><span class="nbar"></span></div></td>`;
   }
   /* THE CELL NAMES THE CORNERS IT WILL SOLVE, from `nFusSiteList` over the arm's own file set. A
      static `3` here is what the owner read on a four-corner night, and a count that names the night
@@ -1858,9 +1866,11 @@ async function nLoadSolid(nights){
   want.forEach(d=>{ NIGHT_SOLID[d] = {state:'loading'}; });
   /* `null` = the probe had no file to ask for, which is neither a reachable tree nor an unreachable
      one. Those nights go back to un-probed, so the next render asks again instead of printing a
-     reachability claim this page never measured. */
+     reachability claim this page never measured. IT DOES NOT DRAW HERE: a draw calls this function again,
+     and with no file in any row the two called each other without end and the tab froze (2026-12-26). */
   const reach = await nProbeCaptures(NIGHTS||[]);
-  if(reach !== true){ want.forEach(d=>{ if(reach===null) delete NIGHT_SOLID[d]; else NIGHT_SOLID[d] = {state:'unreachable'}; }); renderNights(); return; }
+  if(reach === null){ want.forEach(d=>{ delete NIGHT_SOLID[d]; }); return; }
+  if(reach !== true){ want.forEach(d=>{ NIGHT_SOLID[d] = {state:'unreachable'}; }); renderNights(); return; }
   await Promise.all(want.map(async d=>{
     try{
       const r = await fetch('/captures/'+encodeURIComponent(d)+'/SOLID-VERDICT.json', {cache:'no-store'});
@@ -1910,21 +1920,21 @@ function nDrawer(n){
     const v = n[f.node];
     if(f.dev){
       const d = nFusDev(f);
-      if(!nHas(n, d.k)) return `<div><b>${esc(f.name)}</b><br>not recorded this night</div>`;
+      if(!nHas(n, d.k)) return `<div><b>${esc(f.name)}</b><br>${nNone(n,'not recorded this night')}</div>`;
       return v && v.loadable
         ? `<div><b>${esc(f.name)}</b><div class="nchips"><button type="button" class="nchip" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}" data-dev="${esc(d.k)}">Open ${esc(f.node)}</button></div></div>`
         : `<div><b>${esc(f.name)}</b><br>recorded, not offered</div>`;
     }
     if(f.rec) return v && v.loadable && Array.isArray(v.files) && v.files.length
       ? `<div><b>${esc(f.name)}</b><br>${v.files.length} input files on disk<div class="nchips"><button type="button" class="nchip" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}">Open ${esc(f.name)} (OverDex)</button></div></div>`
-      : `<div><b>${esc(f.name)}</b><br>no inputs this night</div>`;
+      : `<div><b>${esc(f.name)}</b><br>${nNone(n,'no inputs this night')}</div>`;
     if(v!==true) return `<div><b>${esc(f.name)}</b><br>an input is missing this night</div>`;
     return `<div><b>${esc(f.name)}</b><div class="nchips"><button type="button" class="nchip" data-night="${esc(nRowKey(n))}" data-node="${esc(f.node)}" data-view="${esc(f.view||'')}">Open ${esc(f.name)}</button></div></div>`;
   }).join('');
   return nSolidBlock(n) + NIGHT_DEVICES.map(d=>{
     const files = nDevFiles(n, d), v = n[d.node];
-    if(!files.length) return `<div><b>${esc(d.name)}</b><br>not recorded this night</div>`;
-    const facts = v && nHas(n, d.k) ? `${nMB(v.bytes||0)} · ${v.coverage!=null?Math.round(100*v.coverage)+' % of its span':v.reason==='clock-seam'?'the clock went back: no hours, no coverage':'coverage not measured'}`
+    if(!files.length) return `<div><b>${esc(d.name)}</b><br>${nNone(n,'not recorded this night')}</div>`;
+    const facts = v && nHas(n, d.k) ? `${nMB(v.bytes||0)} · ${v.coverage!=null?Math.round(100*v.coverage)+' % of its span':v.reason==='clock-seam'?'the clock went back: no hours, no coverage':v.pending?esc(nWaits(n)):'coverage not measured'}`
       + (v.fragments!=null ? `<br>${v.fragments} fragment${v.fragments===1?'':'s'}${v.gaps_s!=null?' · '+esc(nLost(v)):''}${esc(nOneOf(v))}` : '') : '';
     const chips = NIGHT_COLS.filter(c=>c!=='Integrator' && n[c] && Array.isArray(n[c].files) && n[c].files.some(f=>typeof f==='string' && d.match.test(f))).map(c=>{
       const suf = [...new Set(n[c].files.filter(f=>typeof f==='string' && d.match.test(f)).map(f=>(nBase(f).match(/_([A-Z0-9]+)\.(txt|csv)$/)||[,'EDF'])[1]))].join(' ');
@@ -2059,6 +2069,11 @@ function nTabs(){
   $('#nightsTrends').hidden=!trd;
   $('#nightsTiming').hidden=!trd;
 }
+/* A job that does not run looks like a job that is slow, unless the page says when it last wrote. */
+function nJobSays(){
+  if(!(NIGHTS_PENDING>0)) return '';
+  return ` ${NIGHTS_PENDING} night${NIGHTS_PENDING===1?' is':'s are'} not computed yet; the background job ${NIGHTS_AGE_S==null?'has not written a row yet':'last wrote a row '+agoSecs(NIGHTS_AGE_S)}.`;
+}
 function renderNights(){
   // "no nights on disk" is a claim about the disk, so only an index that was READ may make it. An index the
   // page could not read says so, and keeps saying so: the toast that carried it fades after 9 s.
@@ -2080,21 +2095,25 @@ function renderNights(){
     ? 'One square per device per night, coloured by how much of its OWN recorded span that device covered, which is not the night; the first row is the box\'s solid-night verdict. Click a square to jump to its row.'
     : 'One square per tool per night: green when every input it needs was recorded. Click a square to jump to its row.';
   $('#nightsLegend').innerHTML = '<span><b>Solid night:</b></span><span><i class="ng ok">✓</i>solid</span><span><i class="ng low">✕</i>not solid</span><span><i class="ng unk">?</i>unknown</span><span><i class="ng probe">◔</i>probe night</span><span><i class="ng none">–</i>not judged</span><span style="flex-basis:100%;height:0"></span>'
-    + (dev ? '<span><i class="ng ok">✓</i>≥ 95 % of its span</span><span><i class="ng part">◐</i>60–95 %</span><span><i class="ng low">✕</i>&lt; 60 %</span><span><i class="ng rec">●</i>recorded, coverage not measured</span><span><i class="ng unworn">○</i>not worn</span><span><i class="ng unk">?</i>not measured yet</span><span><i class="ng none">–</i>not recorded</span>'
+    + (dev ? '<span><i class="ng ok">✓</i>≥ 95 % of its span</span><span><i class="ng part">◐</i>60–95 %</span><span><i class="ng low">✕</i>&lt; 60 %</span><span><i class="ng rec">●</i>recorded, coverage not measured</span><span><i class="ng unworn">○</i>not worn</span><span><i class="ng unk">?</i>no figure yet</span><span><i class="ng none">–</i>not recorded, or no file yet</span>'
            : '<span><i class="ng ok">✓</i>every input on disk</span><span><i class="ng rec">●</i>inputs on disk, opens on rig</span><span><i class="ng none">–</i>an input is missing</span><span><i class="ng none">–</i>Muse: not recorded</span>');
   $('#nightsTitle').textContent = dev ? 'Every night, by device' : 'Every night, fused and derived';
   $('#nightsWhy').textContent = dev
     ? 'Solid is the box\'s own verdict; click it or the date for each device\'s result and reason. Each device cell opens its analyzer with the night loaded.'
     : 'The tools that need more than one device. ✓ opens the tool with the night\'s inputs loaded and run; a dash names what was missing.';
+  $('#nightsWhy').textContent += nJobSays();
   const open = new Set([...document.querySelectorAll('tr.ndrawer:not([hidden])')].map(e=>e.id));
   const span = cols.length + 2;
   const row = (n, i) => { const k = nRowKey(n);
     /* The error row carries the night's DATE and no node key at all, so it gets one cell that names the
        failure rather than a line of cells claiming absence (Tern batch 18, N-1). No drawer: there is no
        file list to open, and a click would fetch a night the box could not read. */
-    if(nIsErr(n)) return `<tr class="${i%2?'nz':''}" id="nrow-${esc(k)}"><td><span class="ndate">${esc(n.night)}<small>${esc(nWd(n.night))} · not indexed</small></span></td><td class="nwhy" colspan="${span-1}" title="the box could not index this night, so no cell of it is a measurement">not indexed — ${esc(n.error)}</td></tr>`;
+    if(nIsErr(n)){
+      const w = nWaits(n), why = w ? esc(w)+' — the background job fills this row' : 'not indexed — '+esc(n.error);
+      return `<tr class="${i%2?'nz':''}" id="nrow-${esc(k)}"><td><span class="ndate">${esc(n.night)}<small>${esc(nWd(n.night))} · ${esc(w||'not indexed')}</small></span></td><td class="nwhy" colspan="${span-1}" title="no cell of this night is a measurement">${why}</td></tr>`;
+    }
     const sub = nWd(n.night) + nSessions(n) + (n.daytime ? ' · daytime, outside the band' : '')
-              + (dev ? ' · longest '+nHrs(nSpan(n)) : '');
+              + (nWaits(n) ? ' · '+nWaits(n) : dev ? ' · longest '+nHrs(nSpan(n)) : '');
     return `<tr class="${i%2?'nz':''}" id="nrow-${esc(k)}"><td><button type="button" class="ndate" data-drawer="${esc(k)}" aria-expanded="${open.has('ndr-'+k)}">${esc(n.night)}<small>${esc(sub)}</small></button></td>${nSolidCell(n)}${cols.map(c=>dev?nDevCell(n,c):nFusCell(n,c)).join('')}</tr>`
       + `<tr class="ndrawer" id="ndr-${esc(k)}"${open.has('ndr-'+k)?'':' hidden'}><td colspan="${span}"><div class="ndr">${nDrawer(n)}</div></td></tr>`; };
   let h = `<thead><tr><th>Night</th><th>Solid<small>the box's verdict</small></th>${cols.map(c=>`<th>${esc(c.name)}<small>${esc(c.sub)}</small>${(!dev&&c.stitch)?`<br><button type="button" class="s31" data-stitch="${esc(c.stitch)}">31-day</button>`:''}</th>`).join('')}</tr></thead><tbody>${recent.map(row).join('')}</tbody>`;
@@ -2104,8 +2123,9 @@ function renderNights(){
     const isOpen = NIGHTS_OPEN_MONTHS.has(m);
     const solid = ns.filter(n=>{const s=NIGHT_SOLID[n.night]; return s&&s.state==='ok'&&s.v.status==='PASS';}).length;
     const notSolid = ns.filter(n=>{const s=NIGHT_SOLID[n.night]; return s&&s.state==='ok'&&s.v.status==='FAIL';}).length;
-    const extra = dev ? `${ns.filter(n=>NIGHT_DEVICES.some(d=>['part','low'].includes(nCls(n,d)))).length} with a short device`
-                      : `${ns.filter(n=>n['3 corner hat']===true).length} 3-hat · ${ns.filter(n=>n.PAT===true).length} PAT`;
+    const due = ns.filter(n=>n.waits==='due').length;
+    const extra = (due ? `${due} not computed yet · ` : '') + (dev ? `${ns.filter(n=>NIGHT_DEVICES.some(d=>['part','low'].includes(nCls(n,d)))).length} with a short device`
+                      : `${ns.filter(n=>n['3 corner hat']===true).length} 3-hat · ${ns.filter(n=>n.PAT===true).length} PAT`);
     h += `<tbody><tr><td colspan="${span}" style="padding:0"><button type="button" class="nmg" data-nmg="${esc(m)}" aria-expanded="${isOpen}"><b><i>▸</i>${esc(nMonth(m))}</b><span>${ns.length} nights · ${extra}${(solid||notSolid)?` · ${solid} solid · ${notSolid} not solid`:''}</span></button></td></tr></tbody>`
        + `<tbody${isOpen?'':' hidden'}>${isOpen?ns.map(row).join(''):''}</tbody>`;
   }
@@ -2148,14 +2168,14 @@ function nightsReask(){ NIGHTS_REASK = true; return loadNights(); }
 async function loadNights(){
   if(!NIGHTS || NIGHTS_REASK){
     NIGHTS_REASK = false;
-    try{ const r=await fetch('/api/nights?n=120&lists=0'); const j=await r.json(); if(j.error) throw new Error(j.error); NIGHTS=j.nights.map(nUnfoldRow); NIGHTS_PENDING=j.pending|0; NIGHTS_ERR=null; }
+    try{ const r=await fetch('/api/nights?n=120&lists=0'); const j=await r.json(); if(j.error) throw new Error(j.error); NIGHTS=j.nights.map(nUnfoldRow); NIGHTS_PENDING=j.pending|0; NIGHTS_AGE_S=j.rows_age_s; NIGHTS_ERR=null; }
     catch(e){ if(NIGHTS_ERR==null) nToast('nights index failed: '+e.message, true); NIGHTS_ERR=String(e.message||e); }   // NIGHTS keeps what was read before, or stays null
   }
   renderNights();
-  // fragments/coverage are counted server-side within a time budget per request and cached per file;
-  // while any stream is still pending, ask again (the cache fills, the "…" cells resolve, nothing re-counts)
+  // A background job stores the rows. While a closed night waits for it, ask again each minute. An open night
+  // gets its figures after it closes, so it is no reason to ask.
   clearTimeout(nightsPoll);
-  if(NIGHTS_PENDING>0 && VIEW==='nights'){ nightsPoll=setTimeout(nightsReask, 4000); }
+  if(NIGHTS_PENDING>0 && VIEW==='nights'){ nightsPoll=setTimeout(nightsReask, 60000); }
   else if(NIGHTS_ERR!=null && VIEW==='nights'){ nightsPoll=setTimeout(nightsReask, 10000); }
 }
 // THE LOAD. The apps and the monitor share one origin behind Caddy (vigil.local: apps at /, nights at
