@@ -376,7 +376,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'A second PVC caller: ten small networks read the beat and its neighbours at 130 samples per second, and five more join their answers with the shape and the timing of the beat. It met its limits only on the records it was built with, no blind test ran, and a later form made many false calls on new people. Not a finding.'
+      cite: 'A second PVC caller: ten small networks read the beat and its neighbours at 130 samples per second, and five more join their answers with the shape and the timing of the beat. It met its limits only on the records it was built with, no blind test ran, and it failed a second line about beats inside noise. Later work did not pass its own limits. Not a finding.'
     },
     /* The two statistics that the AF screen votes on, and the alternans figure, each print on the
        morphology card. Both statistics carry the tier of the screen that they feed. */

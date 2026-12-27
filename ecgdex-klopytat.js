@@ -9,8 +9,12 @@
  * the beat → five merges → one score. Above 0 is a PVC call. A beat with too much time around it that no
  * normal stretch explains is refused, and it gets no answer.
  *
- * It is EXPERIMENTAL. The limits were met on development records only, and on new people the method gives
- * many false calls. No blind test ran. The reader-facing text is in `LIMITS`, so no surface words its own.
+ * It is EXPERIMENTAL. The limits were met on development records only, and no blind test ran. A second
+ * line, about the PVCs inside noise that it does not refuse, failed. Later work did not pass its own
+ * limits. The reader-facing text is in `LIMITS`, so no surface words its own.
+ *
+ * The release is Klopytat v0.1.0, https://github.com/Plantucha/klopytat. The code is Apache-2.0, and the
+ * numbers of the nets are CC BY 4.0 (`THIRD-PARTY.md`).
  *
  * The caller costs seconds to minutes on a night, so `ECGDSP.analyze` does not run it: the page does, in
  * slices (`start` → `step` → `finish`), after the first paint.
@@ -691,7 +695,7 @@
 
     /* ── one recording ─────────────────────────────────────────────────────────────────────────── */
     const LIMITS =
-      'Experimental, a candidate and not a diagnosis. Klopytat met its limits only on the records it was built with, and no blind test ran. On new people a later form of it made many false calls. Read a count as a reason to look at the strips, never as a finding.';
+      'Experimental, a candidate and not a diagnosis. Klopytat met its limits only on the records it was built with, and no blind test ran. It failed a second line, about PVCs inside noise that it does not refuse. Later work did not pass its own limits. Read a count as a reason to look at the strips, never as a finding.';
     /** Why the caller cannot read this recording, or null when it can. */
     function refusal(int16, fs, beats) {
       if (Math.abs(fs - FS) > 0.5) return 'rate-not-130-hz';

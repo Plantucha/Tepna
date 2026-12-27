@@ -91683,6 +91683,50 @@
       T.eq('the shortcut gives the same calls', fast.called, all.called);
       T.ok('and it skips the nets on the beats that cannot be a PVC', fast.beatsByNets < 20 && all.beatsByNets === 150, fast.beatsByNets + ' of 150');
 
+      /* NOISE, ODD BEATS AND BLOCK EDGES (Osprey #28995). The signal above has no beat that the program
+         refuses, so the refusal could go away unseen. This one is 436 s long, with five bursts of noise,
+         long intervals and odd beats. The wanted lists are the output of `tools/run3.py` of the public
+         repository (Klopytat v0.1.0, the frozen program) for these samples, computed 2026-12-27. */
+      var pvc = function (i) {
+        return i > 10 && i % 23 === 9;
+      };
+      var hard = madeUpEcg(
+        rrList(500, function (i) {
+          return (pvc(i + 1) ? 0.56 : pvc(i) ? 1.12 : 0.84 + 0.01 * (i % 5)) * (i % 37 === 36 ? 1.4 : 1);
+        }),
+        pvc
+      );
+      var seed = 77;
+      var draw = function () {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+      var bursts = [
+        [60, 72, 900],
+        [150, 158, 500],
+        [196, 204, 700],
+        [292, 308, 700],
+        [380, 392, 1500]
+      ];
+      for (var k = 0; k < hard.x.length; k++) {
+        var u = draw() + draw() + draw() - 1.5;
+        for (var b = 0; b < bursts.length; b++) if (k / 130 >= bursts[b][0] && k / 130 < bursts[b][1]) hard.x[k] += bursts[b][2] * u;
+      }
+      hard.P.forEach(function (p, i) {
+        if (i % 29 !== 3 || pvc(i)) return;
+        for (var j = -30; j < 60; j++) if (p + j >= 0 && p + j < hard.x.length) hard.x[p + j] -= 500 * Math.exp(-0.5 * Math.pow((j / 130 - 0.07) / 0.025, 2));
+      });
+      var h = K.call(hard.x, 130, hard.P);
+      T.eq(
+        'it refuses the same 41 beats as the original program, in and near the noise',
+        where(h.called, null),
+        [68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450]
+      );
+      T.eq('and it calls the same 21 beats', where(h.called, true), [32, 55, 101, 124, 147, 170, 193, 216, 239, 262, 285, 308, 331, 351, 353, 354, 377, 400, 423, 469, 492]);
+      T.approx('score of an odd beat (3)', h.score[3], -0.4179, 0.02);
+      T.approx('score of a beat near the edge of a block of 300 s (344)', h.score[344], -2.5339, 0.02);
+      T.approx('score of a beat whose template comes from its block (469)', h.score[469], 10.4255, 0.02);
+
       var masked = rrList(150, function (i) {
         return i === 26 ? 1 : 0;
       });
