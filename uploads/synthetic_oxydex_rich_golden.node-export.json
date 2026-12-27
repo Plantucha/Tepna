@@ -601,6 +601,15 @@
         "cat": null
       },
       {
+        "key": "oxyCrash",
+        "label": "OxyCrash/hr",
+        "value": 3.4,
+        "displayVal": "3.4/hr",
+        "score": 6,
+        "sev": "r",
+        "cat": null
+      },
+      {
         "key": "minSpo2",
         "label": "Min SpO₂",
         "value": 88,
@@ -617,15 +626,6 @@
         "score": 5,
         "sev": "w",
         "cat": "hr"
-      },
-      {
-        "key": "oxyCrash",
-        "label": "OxyCrash/hr",
-        "value": 2.5,
-        "displayVal": "2.5/hr",
-        "score": 3,
-        "sev": "w",
-        "cat": null
       },
       {
         "key": "ahiLapatA2a",
@@ -819,13 +819,13 @@
         "cat": null
       },
       {
-        "key": "minSpo2",
-        "label": "Min SpO₂",
-        "value": 88,
-        "displayVal": "88%",
-        "score": 5,
-        "sev": "w",
-        "cat": "spo2"
+        "key": "oxyCrash",
+        "label": "OxyCrash/hr",
+        "value": 3.4,
+        "displayVal": "3.4/hr",
+        "score": 6,
+        "sev": "r",
+        "cat": null
       }
     ],
     "impression": "Moderate burden: HB rate 14.5 %-min/hr, SBII 65.296 %²·min/hr.",
@@ -833,7 +833,7 @@
       "Hypoxic Burden",
       "SBII"
     ],
-    "overallScore": 8
+    "overallScore": 9
   },
   "odi4": {
     "rate": 2,
@@ -877,8 +877,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "17afcc416498",
-        "computeHash": "fbf8802128fa"
+        "manifestHash": "5c474503ed99",
+        "computeHash": "e185294b1d67"
       },
       "evidence": {
         "envelopeRef": null,
@@ -906,8 +906,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "17afcc416498",
-        "computeHash": "fbf8802128fa"
+        "manifestHash": "5c474503ed99",
+        "computeHash": "e185294b1d67"
       },
       "evidence": {
         "envelopeRef": null,
@@ -935,8 +935,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "17afcc416498",
-        "computeHash": "fbf8802128fa"
+        "manifestHash": "5c474503ed99",
+        "computeHash": "e185294b1d67"
       },
       "evidence": {
         "envelopeRef": null,
@@ -964,8 +964,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "17afcc416498",
-        "computeHash": "fbf8802128fa"
+        "manifestHash": "5c474503ed99",
+        "computeHash": "e185294b1d67"
       },
       "evidence": {
         "envelopeRef": null,
@@ -1040,6 +1040,8 @@
         "nadirIdx": 1517,
         "endIdx": 1541,
         "nadir": 88,
+        "hasGap": false,
+        "missingSec": 0,
         "recoverySlope": 3,
         "onset": 1505,
         "artifact": false,
@@ -1057,6 +1059,8 @@
         "nadirIdx": 3216,
         "endIdx": 3239,
         "nadir": 89,
+        "hasGap": false,
+        "missingSec": 0,
         "recoverySlope": 2,
         "onset": 3207,
         "artifact": false,
@@ -1074,6 +1078,8 @@
         "nadirIdx": 6321,
         "endIdx": 6340,
         "nadir": 88,
+        "hasGap": false,
+        "missingSec": 0,
         "recoverySlope": 3,
         "onset": 6306,
         "artifact": false,
@@ -1093,6 +1099,8 @@
         "nadirIdx": 1210,
         "endIdx": 1240,
         "nadir": 64,
+        "hasGap": false,
+        "missingSec": 0,
         "recoverySlope": null,
         "onset": 1201,
         "artifact": true,
@@ -1112,6 +1120,8 @@
         "nadirIdx": 1517,
         "endIdx": 1541,
         "nadir": 88,
+        "hasGap": false,
+        "missingSec": 0,
         "recoverySlope": 3,
         "onset": 1505,
         "artifact": false,
@@ -1129,6 +1139,8 @@
         "nadirIdx": 3216,
         "endIdx": 3239,
         "nadir": 89,
+        "hasGap": false,
+        "missingSec": 0,
         "recoverySlope": 2,
         "onset": 3207,
         "artifact": false,
@@ -1146,6 +1158,8 @@
         "nadirIdx": 6321,
         "endIdx": 6340,
         "nadir": 88,
+        "hasGap": false,
+        "missingSec": 0,
         "recoverySlope": 3,
         "onset": 6306,
         "artifact": false,
@@ -1288,7 +1302,7 @@
     },
     "odi2": {
       "odi2Count": 4,
-      "odi2Rate": 2.03
+      "odi2Rate": 2.72
     },
     "odiMeanBaseline": {
       "criterion": "trailing mean of the measured SpO2 in the last 120 s, frozen at onset; a run at or below baseline - drop lasting 10 to 120 s",
@@ -1780,7 +1794,7 @@
       "meanHrLate": 58.1,
       "motionBursts": 0,
       "longestCleanRun": 27.6,
-      "nadirDensity": 1.52,
+      "nadirDensity": 2.04,
       "t95BurdenScore": 12.92,
       "odi41ratio": 0.588
     },
@@ -1859,7 +1873,7 @@
     },
     "oxyCrash": {
       "oxyCrashCount": 5,
-      "oxyCrashRate": 2.5
+      "oxyCrashRate": 3.4
     },
     "hrnDip": {
       "hrnDip": 12.2,

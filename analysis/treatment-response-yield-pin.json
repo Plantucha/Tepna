@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "266affe04573"
+      "oxydex-dsp.js": "b87f7e078be9"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1158,11 +1158,18 @@
       "old": "105408dd236d",
       "new": "266affe04573",
       "reason": "A CS score with no readable indicator is null and the export counts the read indicators, compute names each refusal, and a file keeps the zone offset of its stamps. The paper-scale rerun of 2026-12-26 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-dsp.js",
+      "old": "266affe04573",
+      "new": "b87f7e078be9",
+      "reason": "The hours of a desaturation rate are the hours looked at, an exported event names its gap, and the fall-rate test divides a fall by its time. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-26T13:52:28.405Z",
+  "measuredAt": "2026-12-27T07:23:54.807Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "ba7cee9c86"
+    "commit": "bca4334b27"
   }
 }

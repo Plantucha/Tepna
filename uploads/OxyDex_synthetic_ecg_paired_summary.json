@@ -389,8 +389,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "17afcc416498",
-          "computeHash": "fbf8802128fa"
+          "manifestHash": "5c474503ed99",
+          "computeHash": "e185294b1d67"
         },
         "evidence": {
           "envelopeRef": null,
@@ -418,8 +418,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "17afcc416498",
-          "computeHash": "fbf8802128fa"
+          "manifestHash": "5c474503ed99",
+          "computeHash": "e185294b1d67"
         },
         "evidence": {
           "envelopeRef": null,
@@ -447,8 +447,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "17afcc416498",
-          "computeHash": "fbf8802128fa"
+          "manifestHash": "5c474503ed99",
+          "computeHash": "e185294b1d67"
         },
         "evidence": {
           "envelopeRef": null,
@@ -476,8 +476,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "17afcc416498",
-          "computeHash": "fbf8802128fa"
+          "manifestHash": "5c474503ed99",
+          "computeHash": "e185294b1d67"
         },
         "evidence": {
           "envelopeRef": null,
@@ -552,6 +552,8 @@
           "nadirIdx": 1517,
           "endIdx": 1541,
           "nadir": 88,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 3,
           "onset": 1505,
           "artifact": false,
@@ -569,6 +571,8 @@
           "nadirIdx": 3216,
           "endIdx": 3239,
           "nadir": 89,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 2,
           "onset": 3207,
           "artifact": false,
@@ -586,6 +590,8 @@
           "nadirIdx": 4817,
           "endIdx": 4839,
           "nadir": 88,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 2,
           "onset": 4807,
           "artifact": false,
@@ -603,6 +609,8 @@
           "nadirIdx": 6321,
           "endIdx": 6340,
           "nadir": 88,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 3,
           "onset": 6306,
           "artifact": false,
@@ -622,6 +630,8 @@
           "nadirIdx": 1517,
           "endIdx": 1541,
           "nadir": 88,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 3,
           "onset": 1505,
           "artifact": false,
@@ -639,6 +649,8 @@
           "nadirIdx": 3216,
           "endIdx": 3239,
           "nadir": 89,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 2,
           "onset": 3207,
           "artifact": false,
@@ -656,6 +668,8 @@
           "nadirIdx": 4817,
           "endIdx": 4839,
           "nadir": 88,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 2,
           "onset": 4807,
           "artifact": false,
@@ -673,6 +687,8 @@
           "nadirIdx": 6321,
           "endIdx": 6340,
           "nadir": 88,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 3,
           "onset": 6306,
           "artifact": false,
