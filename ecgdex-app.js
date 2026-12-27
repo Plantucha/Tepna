@@ -955,7 +955,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               s: rsaSev(r.crc.rsaEfficiencyRatio)
             },
             /* ∅ a null PLV printed the word `null` in `bad`; the card and the table answer "no estimate" */
-            { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · RR↔resp', s: 'neutral' }
+            { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · ' + (r.crc.crcLink ? 'link ' + r.crc.crcLink : 'no chance level'), s: 'neutral' }
           ]
         : []),
       { l: 'LF/HF', v: pv(r.lfhf), hv: r.lfhf, sub: 'usual 0.5–2.0', s: 'neutral' },
@@ -1180,7 +1180,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 
   /* One text for the card and the table. 0.2 is the level of made-up beats with no link (0.14 to 0.22
      over 30 records of 60 min), not a limit: a value above it is not proof of a link. */
-  const CRC_CHANCE_NOTE = 'A PLV near 0.2 can come from chance, so these values have no target and no grade.';
+  /* What the PLV can say on this record. "Not shown" is never "no link": the rule is strict on a record with many
+     corrected beats and under paced breathing. */
+  const CRC_CHANCE_NOTE = 'Heart rate and breath with no link also give a value, so it has no target and no grade.';
+  const CRC_ONE_NIGHT = 'Chance alone shows a link in 1 of 20 nights, so one night proves nothing.';
+  const crcLinkNote = (c) =>
+    c.crcLink == null
+      ? 'No chance level: ' + (c.crcLinkReason || 'the file gives none') + '.'
+      : c.crcLink === 'shown'
+        ? 'The PLV is above all ' + c.crcShifts + ' copies with the breath moved in time. ' + CRC_ONE_NIGHT
+        : 'The PLV is not above all ' + c.crcShifts + ' copies with the breath moved in time. This does not mean that there is no link.';
+  const CRC_SHARE_NOTE = 'Share of the 60 s windows above the chance level. Chance gives about 5 %.';
 
   function renderCRC(r) {
     const c = r.crc;
@@ -1231,11 +1241,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          <div class="gang-pill" style="border-color:${ratioCol};color:${ratioCol}">${evBadge('RSA efficiency')}${c.rsaEfficiencyRatio != null ? `<b>RSA efficiency ${c.rsaEfficiencyRatio}</b> insp:exp HR · higher = stronger` : 'RSA efficiency — <b>no estimate</b>'}</div>
          <div class="gang-pill">${evBadge('RSA amplitude')}${c.rsaAmplitudeBpm != null ? `RSA swing <b>${c.rsaAmplitudeBpm}</b> bpm${c.gridGapFrac > 0 ? ` · ${(100 * c.gridGapFrac).toFixed(1)} % of the record has no beats and is left out` : ''}` : 'RSA swing — <b>no estimate</b>'}</div>
          <div class="gang-pill" style="border-color:${plvCol};color:${plvCol}">${evBadge('CRC PLV')}${c.crcPLV != null ? `<b>CRC PLV ${c.crcPLV}</b> · phase-lock` : 'CRC PLV — <b>no estimate</b>'}</div>
-         <div class="gang-pill">${evBadge('Coupling strength')}${c.couplingStrength != null ? `coupling strength <b>${c.couplingStrength}</b>/1` : 'coupling strength — <b>no estimate</b>'}</div>
+         <div class="gang-pill">${evBadge('Coupling link')}${c.crcLink != null ? `<b>link ${c.crcLink}</b> · highest chance value ${c.crcPLVChance}` : 'link — <b>no chance level</b>'}</div>
+         <div class="gang-pill">${evBadge('Windows above chance')}${c.crcShareAbove != null ? `<b>${(100 * c.crcShareAbove).toFixed(0)} %</b> of windows above chance · about 5 % expected` : 'windows above chance — <b>no estimate</b>'}</div>
          <div class="gang-pill">${evBadge('EDR resp rate')}${c.respFromEDR != null ? `EDR resp <b>${c.respFromEDR}</b> br/min` : 'EDR resp — <b>no estimate</b>'}</div>
        </div>` +
       epochChart +
-      `<div class="q-note" style="margin-top:8px">How closely heart rate follows breathing. Both come from the ECG alone, with no airflow sensor. ${CRC_CHANCE_NOTE} ${surgeNote} <details class="how"><summary>Details</summary>Respiration (EDR) is read from the R-peak amplitude. <b>RSA efficiency</b> is the heart rate on inspiration ÷ the rate on expiration (Border et al. 2025). <b>PLV</b> is the phase lock of heart rate and respiration: one phase of each, compared in windows of 60 s. arXiv:2508.00773 uses a different formula: n:m phases at each heartbeat, in windows of 50 beats. It gives no limit of 0.5. <b>Coupling strength</b> is our own mix, 65 % PLV and 35 % RSA swing, and no source validates it.</details></div>`;
+      `<div class="q-note" style="margin-top:8px">How closely heart rate follows breathing. Both come from the ECG alone, with no airflow sensor. ${CRC_CHANCE_NOTE} ${crcLinkNote(c)} ${surgeNote} <details class="how"><summary>Details</summary>Respiration (EDR) is read from the R-peak amplitude. <b>RSA efficiency</b> is the heart rate on inspiration ÷ the rate on expiration (Border et al. 2025). <b>PLV</b> is the phase lock of heart rate and respiration: one phase of each, in a band of ± 0.05 Hz around the breath rate, compared in windows of 60 s. arXiv:2508.00773 uses a different formula: n:m phases at each heartbeat, in windows of 50 beats. It gives no limit of 0.5. <b>Link</b>: the breath moves in time by 1/20 to 19/20 of the record, and the record must have a PLV above all 19 copies. The width of the band is our own choice. Corrected beats have no vote. With very regular breathing, such as paced breathing, a real link can read “not shown”.</details></div>`;
     $('crcCard').style.display = 'block';
     _chartCardBadge('crcBody', 'CRC PLV');
   }
@@ -2543,12 +2554,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               r.crc.crcPLVReason || 'Phase lock of heart rate and respiration in windows of 60 s. ' + CRC_CHANCE_NOTE
             ],
             [
-              'Coupling strength',
-              r.crc.couplingStrength != null ? r.crc.couplingStrength : 'no estimate',
-              '0–1',
+              'Coupling link',
+              r.crc.crcLink != null ? r.crc.crcLink : 'no estimate',
+              '',
               '—',
               'neutral',
-              r.crc.crcPLVReason || 'Our own mix: 65 % PLV and 35 % RSA swing. ' + CRC_CHANCE_NOTE
+              crcLinkNote(r.crc) + (r.crc.crcPLVChance != null ? ' Highest value of the copies: ' + r.crc.crcPLVChance + '.' : '')
+            ],
+            [
+              'Windows above chance',
+              r.crc.crcShareAbove != null ? +(100 * r.crc.crcShareAbove).toFixed(1) : 'no estimate',
+              '%',
+              '—',
+              'neutral',
+              r.crc.crcShareAbove != null ? CRC_SHARE_NOTE : r.crc.crcLinkReason || CRC_SHARE_NOTE
             ],
             // §1.10 — a null EDR rate renders as an explicit refusal, never as a blank that reads
             // like a missing field or as the constant 15 it used to substitute.

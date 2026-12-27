@@ -635,15 +635,23 @@
       goodDirection: 'neutral',
       depth: 'research',
       evidence: 'emerging',
-      cite: 'RR↔respiration phase-locking value in 60 s windows — a value near 0.2 can come from chance'
+      cite: 'RR↔respiration phase-locking value in 60 s windows, band ± 0.05 Hz around the breath rate — a record with no link also gives a value'
     },
-    couplingStrength: {
-      label: 'Coupling strength',
+    crcLink: {
+      label: 'Coupling link',
       unit: '',
       goodDirection: 'neutral',
       depth: 'research',
-      evidence: 'emerging',
-      cite: 'In-house mix of 65 % PLV and 35 % RSA swing — no published source'
+      evidence: 'experimental',
+      cite: 'PLV of the record above the PLV of all 19 copies with the breath moved in time — in-house; chance alone shows a link in 1 of 20 nights'
+    },
+    crcShareAbove: {
+      label: 'Windows above chance',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Share of 60 s windows above the 95th percentile of the 19 moved copies — in-house; chance gives about 0.05'
     },
     /* ADJUDICATED emerging → experimental, 2026-09-02 (DEEP-AUDIT-VI-FOLLOWUPS §1.5, the sibling of
        #1455's `rraccRate` re-tier). Measured against the CPAP device's own mask-on `RespRate.2s`
@@ -923,7 +931,8 @@
        its own consumer graded correctly. Aliased to crcPLV (:173), NOT crCoupling — verified against
        the value the render site actually passes. */
     'plv surge vs base': 'crcPLV',
-    'coupling strength': 'couplingStrength',
+    'coupling link': 'crcLink',
+    'windows above chance': 'crcShareAbove',
     'edr resp rate': 'edrResp',
     /* THE ACC CROSS-CHECK CARD'S OWN STRINGS (DEEP-AUDIT-VI F4). The card renders prose labels, not
        registry labels — 'ACC breathing', 'ECG/EDR breathing', 'Δ br/min' — so every one of them

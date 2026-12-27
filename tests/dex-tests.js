@@ -2068,6 +2068,13 @@
       // cv 40 → 0.6 · mage 80 → 0.5 · dawn 30 → 0.5
       T.eq('an unmeasured dawn drops its term and the weights renormalise over 0.8', termsOf(noDawn, 80).glyVar, 0.556);
       T.eq('with no MAGE and no dawn, the score is the CV term alone', termsOf(noDawn, null).glyVar, 0.6);
+      var withCoupling = function (v) {
+        var j = ecgJson(CGM0, { durSec: 3600 });
+        j.apnea = { surgeEscalationPct: 30 };
+        if (v != null) j.cardiorespiratory = { couplingStrength: v };
+        return termsOf(flatDawn, 80, j).autoRisk;
+      };
+      T.eq('an old export with a coupling strength gives the risk of its surges alone', [withCoupling(0.1), withCoupling(0.9), withCoupling(null)], [0.5, 0.5, 0.5]);
       T.eq('CONTROL · a MEASURED absence of a rise still scores 0 at full weight', termsOf(flatDawn, 80).glyVar, 0.445);
       T.eq('CONTROL · a measured rise keeps the original weights', termsOf(riseDawn, 80).glyVar, 0.545);
       T.eq('CONTROL · a measured dawn with no MAGE still divides by 0.65', termsOf(riseDawn, null).glyVar, 0.569);
@@ -33632,7 +33639,7 @@
       var whole = run(4, []),
         holed = run(4, [[1 * H, 3 * H]]);
       T.eq('ANTI-VACUITY · 2 h of the 4 h grid are drawn', Math.round(holed.gridGapFrac * 100), 50);
-      T.eq('with no hole each window votes', [whole.cpc.windows, whole.cpc.windowsLeftOut, whole.crcWindowsLeftOut].join(' '), '55 0 0');
+      T.eq('with no hole each window votes, but for the one at the filter edge', [whole.cpc.windows, whole.cpc.windowsLeftOut, whole.crcWindowsLeftOut].join(' '), '55 0 1');
       T.ok('a hole of 2 h leaves the high band share as it was', holed.cpc.hfcPct >= whole.cpc.hfcPct - 1, holed.cpc.hfcPct + ' against ' + whole.cpc.hfcPct);
       T.ok('…and puts nothing in the very low band', holed.cpc.vlfcPct <= 1, holed.cpc.vlfcPct);
       T.eq('…and the windows add up to the windows of the whole night', holed.cpc.windows + holed.cpc.windowsLeftOut, 55);
@@ -33660,7 +33667,7 @@
       T.eq('…and the reason names the limit', dense.reason, 'each 512 s window is more than 10 % drawn across holes in the beat series');
       T.ok('the swing of the rate reads measured cells only', Math.abs(holed.rsaAmplitudeBpm - whole.rsaAmplitudeBpm) <= 0.1, holed.rsaAmplitudeBpm + ' against ' + whole.rsaAmplitudeBpm);
       T.ok('the phase lock is that of the measured windows', Math.abs(holed.crcPLV - whole.crcPLV) <= 0.01, holed.crcPLV + ' against ' + whole.crcPLV);
-      T.eq('its windows add up also', holed.crcWindows + holed.crcWindowsLeftOut, whole.crcWindows);
+      T.eq('its windows add up also', holed.crcWindows + holed.crcWindowsLeftOut, whole.crcWindows + whole.crcWindowsLeftOut);
       T.eq('an epoch inside the hole has no value, the other 24 have one', holed.epochCRC.length, 24);
       T.ok(
         'no epoch reads low because of the hole',
@@ -33681,7 +33688,7 @@
       T.eq('no window left: the shares are null', JSON.stringify([none.cpc.windows, none.cpc.hfcPct, none.cpc.lfcPct, none.cpc.vlfcPct]), '[0,null,null,null]');
       T.eq('…and the reason names the hole', none.cpc.reason, 'each 512 s window is more than 10 % drawn across holes in the beat series');
       T.eq('the phase lock and the coupling strength are null', none.crcPLV + ' ' + none.couplingStrength, 'null null');
-      T.eq('…and the reason names the hole', none.crcPLVReason, 'each 60 s coupling window touches a hole in the beat series — phase locking not computable');
+      T.eq('…and the reason names the hole', none.crcPLVReason, 'each 60 s coupling window touches a hole, a corrected beat or an end of the record — phase locking not computable');
       T.eq(
         'no curve comes from a window that has no vote',
         none.phaseCurve.filter(function (v) {
@@ -78808,10 +78815,10 @@
         var kv = tiles(rv);
         var kvAt = kv.slice(0, kv.indexOf('CR Coupling<'));
         T.ok('COUPLING · the tile has no grade at ' + v, /^<div class="kpi neutral"/.test(kvAt.slice(kvAt.lastIndexOf('<div class="kpi '))), kvAt.slice(-160));
-        ['CRC PLV', 'Coupling strength'].forEach(function (l) {
+        ['CRC PLV'].forEach(function (l) {
           var row = rowOf({ crc: rv.crc }, l) || [];
           T.eq('COUPLING · the row ' + l + ' has its value, no target and no grade at ' + v, [row[1], row[3], row[4]], [v, '—', 'neutral']);
-          T.ok('COUPLING · …and says that 0.2 can come from chance', /near 0\.2 can come from chance/.test(String(row[5])), String(row[5]));
+          T.ok('COUPLING · …and says that no link also gives a value', /with no link also give a value/.test(String(row[5])), String(row[5]));
         });
         cap.renderCRC(rv);
         var cv = String(el('crcBody').innerHTML);
@@ -78820,7 +78827,7 @@
           /border-color:#6F8096;color:#6F8096">(?:<span class="ev[^>]*>[^<]*<\/span>)?<b>CRC PLV/.test(cv),
           (cv.match(/border-color:[^"]+">(?:<span[^>]*>[^<]*<\/span>)?<b>CRC PLV/) || ['(none)'])[0]
         );
-        T.ok('COUPLING · the card says that 0.2 can come from chance', /near 0\.2 can come from chance/.test(cv));
+        T.ok('COUPLING · the card says that no link also gives a value', /with no link also give a value/.test(cv));
         T.ok('COUPLING · the card draws no conclusion on the surges and names no withdrawn source', !/raises confidence|explains them less|2605\.18802/.test(cv));
       });
       T.eq('COUPLING · the surge row has no target', (rowOf({ crc: rBoth.crc }, 'PLV surge vs base') || []).slice(3, 5), ['—', 'neutral']);
@@ -98982,6 +98989,115 @@
        indistinguishable from one backed by beats, and `cardiorespCoupling` published seven metrics
        with `nGrid` (the denominator) and no count of what was drawn. That is the reference implementation's short-gap
        hold, one layer in. The contract here is GlucoDex's, not a new one. */
+    group('ECGDex coupling chance level — the record is held against 19 copies of itself', 'ecgdex-dsp · cardiorespCoupling · crcChance · #29537 step 2', function (T) {
+      var D = env.ECGDSP;
+      if (!D || !D.crcChance || !D.plvWindows) return T.ok('the chance level is exported', false);
+      /* Made-up beats. `link` moves the rate with the breath of the same record, else with a second breath of its own.
+         `slow` adds one shared rhythm of 0.08 Hz to the height and the rate: a rhythm outside the band of the breath. */
+      var make = function (o) {
+        var seed = o.seed || 11;
+        var rnd = function () {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        var gauss = function () {
+          return Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+        };
+        var fs = 130,
+          secs = o.min * 60,
+          out = { nn: [], tt: [], ref: [], x: new Int16Array(secs * fs + 400) },
+          t = 1,
+          own = 0,
+          other = 2,
+          fa = 0.25,
+          fb = 0.25;
+        while (t < secs) {
+          var slow = o.slow ? o.slow * Math.sin(2 * Math.PI * 0.08 * t) : 0;
+          var rr = 60 / (60 + 1.5 * Math.sin(o.link ? own : other) + 2 * slow + gauss());
+          t += rr;
+          fa += 0.02 * (0.25 - fa) + 0.0025 * gauss();
+          fb += 0.02 * (0.25 - fb) + 0.0025 * gauss();
+          own += 2 * Math.PI * fa * rr;
+          other += 2 * Math.PI * fb * rr;
+          out.nn.push(rr * 1000);
+          out.tt.push(t);
+          out.ref.push(Math.round(t * fs));
+          out.x[Math.round(t * fs)] = 1000 + (o.flat ? 0 : 80 * Math.sin(own)) + 80 * slow + 20 * gauss();
+        }
+        return out;
+      };
+      var run = function (o, corrected) {
+        var r = make(o);
+        return D.cardiorespCoupling(r.nn, r.tt, r.x, r.ref, 130, null, [], corrected ? r.nn.map(corrected) : null);
+      };
+      var linked = run({ min: 60, link: true });
+      T.eq('a record with a link shows it, against 19 copies', [linked.crcLink, linked.crcLinkReason, linked.crcShifts], ['shown', null, 19]);
+      T.ok('…its PLV is above the highest copy', linked.crcPLV > linked.crcPLVChance && linked.crcShareAbove > 0.2, linked.crcPLV + ' · ' + linked.crcPLVChance + ' · ' + linked.crcShareAbove);
+      T.eq('the same record gives the same answer', JSON.stringify(run({ min: 60, link: true })), JSON.stringify(linked));
+      var loose = run({ min: 60, link: false });
+      T.eq('a record with no link does not', loose.crcLink, 'not shown');
+      T.ok('…and its chance level is a number, not 0', loose.crcPLVChance > 0.1 && loose.crcPLVChance < 0.9, String(loose.crcPLVChance));
+      var shared = run({ min: 60, link: false, slow: 1 });
+      T.eq('a slow rhythm that both signals share is outside the band of the breath', shared.crcLink, 'not shown');
+      T.ok('…so it lifts the PLV to no near-perfect lock', shared.crcPLV < 0.7, String(shared.crcPLV));
+
+      var short = run({ min: 39, link: true });
+      T.eq('a record under 40 min keeps its PLV and has no verdict', [short.crcPLV > 0.5, short.crcLink, short.crcPLVChance, short.crcShareAbove, short.crcShifts], [true, null, null, null, null]);
+      T.ok('…with its own reason', /under 40 min/.test(short.crcLinkReason), short.crcLinkReason);
+      var many = run({ min: 60, link: true }, function (_v, k) {
+        return k % 90 === 0 ? 1 : 0;
+      });
+      T.eq('corrected beats leave too few whole windows', [many.crcLink, /^too few windows/.test(many.crcLinkReason)], [null, true]);
+      var one = run({ min: 60, link: true }, function (_v, k) {
+        return k === 1200 || k === 2400 ? 1 : 0;
+      });
+      T.ok(
+        'a copy loses windows at the mark of both signals',
+        one.crcWindowsMinShift < one.crcWindows && one.crcWindows < linked.crcWindows,
+        one.crcWindowsMinShift + ' < ' + one.crcWindows + ' < ' + linked.crcWindows
+      );
+      var none = run({ min: 60, link: true, flat: true });
+      if (none.respFromEDR == null) {
+        T.eq('no breath rate: no phase lock and no verdict', [none.crcPLV, none.crcLink, none.crcWindows], [null, null, 0]);
+        T.ok('…and both say so', /^no breath rate/.test(none.crcPLVReason) && none.crcLinkReason === none.crcPLVReason, none.crcPLVReason);
+      } else T.ok('the flat record has no breath rate', false, String(none.respFromEDR));
+      T.eq('the coupling strength is retired, with its reason', [linked.couplingStrength, linked.couplingStrengthReason], [null, 'retired: its weights have no source']);
+
+      /* The two functions themselves, on phases that this test writes. */
+      var N = 3600 * 4,
+        still = { c: new Float64Array(N).fill(1), s: new Float64Array(N) },
+        mute = new Uint8Array(N),
+        real = D.plvWindows(still, still, mute, 0, 240, 120, 0, N);
+      T.eq('two fixed phases lock fully in each window', [real.win.length, real.leftOut, real.win[5].plv], [119, 0, 1]);
+      var tie = D.crcChance(still, still, mute, real.win, 240, 120, 4);
+      T.eq('a record EQUAL to its copies shows no link', [tie.crcLink, tie.crcPLVChance, tie.crcShareAbove], ['not shown', 1, 0]);
+      T.eq('a window across the seam has no vote', D.plvWindows(still, still, mute, 1300, 240, 120, 0, N).leftOut, 2);
+      mute[5000] = 1;
+      T.eq('a mark takes its two windows from the record', D.plvWindows(still, still, mute, 0, 240, 120, 0, N).leftOut, 2);
+      T.eq('…and moves with the breath, so a copy loses it twice, and the seam', D.plvWindows(still, still, mute, 2410, 240, 120, 0, N).leftOut, 6);
+    });
+
+    group('Coupling readers — no other app draws a conclusion from the ECGDex phase lock', 'glucodex-app · oxydex-fusion · cpapdex-coimport · #29537', function (T) {
+      var CO = env.CpapCoimport;
+      if (!CO) T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+      else {
+        var ecg = function (link) {
+          var cr = { crcPLV: 0.6, plvBaseline: 0.6, plvDuringSurges: 0.5 };
+          if (link) cr.crcLink = link;
+          return CO.normalizeEcg({ schema: { name: 'ganglior.node-export' }, node: 'ECGDex', recording: { startEpochMs: Date.UTC(2026, 5, 10, 23), durSec: 3600 }, cardiorespiratory: cr })[0];
+        };
+        T.eq('CPAPDex reads the verdict of the ECG night', [ecg('shown').crcLink, ecg('not shown').crcLink, ecg().crcLink], ['shown', 'not shown', null]);
+        var src = (env.sources || {})['cpapdex-coimport.js'] || '';
+        T.ok('…and gives a drop only on a night with a link', /var plvDrop = ecg\.crcLink === 'shown' &&/.test(src));
+      }
+      var g = (env.sources || {})['glucodex-app.js'] || '';
+      T.ok('control: the GlucoDex source is here', g.indexOf('function computeFusion(') > 0);
+      T.ok('GlucoDex reads the coupling strength from no export', !/\.couplingStrength|couplingRisk/.test(g));
+      var o = (env.sources || {})['oxydex-fusion.js'] || '';
+      T.ok('control: the OxyDex source is here', o.indexOf('CRC-PLV') > 0);
+      T.ok('OxyDex says nothing on the cause of the surges', !/consistent with arousal-driven|surges look non-respiratory|plvOk/.test(o) && /says nothing about the cause of the surges/.test(o));
+    });
+
     group('ECGDex coupling grid — a cell drawn across a gap is counted, and a clean night counts zero', 'ecgdex-dsp · absence-is-null · gap-coverage', function (T) {
       var E = env.ECGDSP || env.EcgDsp;
       if (!E || typeof E.cardiorespCoupling !== 'function') {
@@ -99107,7 +99223,8 @@
           })
           .join(' · ')
       );
-      T.ok('∅ · …and the measured epochs still ship, so the series is not emptied', holed.epochCRC.length >= 1, holed.epochCRC.length + ' epoch(s)');
+      // The band filter reads the whole record at once, so one such interval leaves no measured cell. A partial series would be made up.
+      T.eq('∅ · …and the series is empty, as no cell of the record has a phase', holed.epochCRC.length, 0);
       // The OTHER arm of the helper's guard: a null must stay null, never a rounded 0.
       var wide = (function () {
         var nn = [],
@@ -150522,13 +150639,11 @@
       T.eq('respFromEDR is NULL — no dominant EDR period, so no number is invented', c.respFromEDR, null);
       T.ok('…and the refusal NAMES its reason', typeof c.respFromEDRReason === 'string' && /no dominant EDR period/.test(c.respFromEDRReason), String(c.respFromEDRReason));
       T.ok('the value is not the old constant, and not the Lomb hint either', c.respFromEDR !== 15 && c.respFromEDR !== 11.1);
-      /* The coupling path must not INHERIT the rate refusal — f0 falls back to an analysis centre by
-         design. This committed twin holds under one 60 s coupling window, so the PLV refuses for its
-         OWN named reason (§∅, 2026-11-15); until then it published a fabricated 0 here, and this leg
-         read that 0 as proof the f0 fallback had run. The positive control for a measured PLV sits
-         in the §∅ refusal group, on a 240 s record. */
-      T.eq('crcPLV refuses for its OWN reason, never the rate refusal', c.crcPLV, null);
-      T.ok('…and the reason names the window, not the EDR period', typeof c.crcPLVReason === 'string' && /60 s/.test(c.crcPLVReason) && !/EDR/.test(c.crcPLVReason), String(c.crcPLVReason));
+      /* The phase lock compares the heart rate with the breath AT the breath rate. With no measured rate there is no
+         such band, so the PLV refuses and gives the rate as its cause. Until 2026-12-27 a 0.25 Hz centre stood in here. */
+      T.eq('crcPLV refuses with the rate: no band to compare in', c.crcPLV, null);
+      T.ok('…and the reason names the absent breath rate', /^no breath rate: no dominant EDR period/.test(String(c.crcPLVReason)), String(c.crcPLVReason));
+      T.eq('…and the link is null, never "not shown"', c.crcLink, null);
       /* ── THE EXPORT PATH, BOTH DIRECTIONS ────────────────────────────────────────────────────
          The assertions above read the `crc` object. The EXPORT emits `respFromEDRReason` only when
          there IS one — deliberately, so a measuring night is not churned with a null field — and a
@@ -156795,7 +156910,14 @@
         T.eq('crcPLV is null when no 60 s window completed, never 0', crcS ? crcS.crcPLV : 'NO-SHAPE', null);
         T.ok('…and names the absent window', !!(crcS && typeof crcS.crcPLVReason === 'string' && /window/.test(crcS.crcPLVReason)), crcS ? String(crcS.crcPLVReason) : '');
         T.eq('couplingStrength refuses with it, rather than reading 0.35·RSA', crcS ? crcS.couplingStrength : 'NO-SHAPE', null);
-        var lng = mk(300); // 240 s — four windows
+        var flatHr = mk(300); // each interval is 800 ms: the heart rate has no swing, so it has no phase
+        var crcF = D.cardiorespCoupling(flatHr.nn, flatHr.tt, flatHr.i16, flatHr.ref, 130, null, []);
+        T.eq('a heart rate with no swing has no PLV', crcF ? crcF.crcPLV : 'NO-SHAPE', null);
+        T.ok('…and the reason names the absent swing, never a bad interval', /no swing/.test(String(crcF && crcF.crcPLVReason)), String(crcF && crcF.crcPLVReason));
+        var lng = mk(300); // 240 s, with a heart rate that swings
+        lng.nn = lng.nn.map(function (v, k) {
+          return v + 20 * Math.sin((2 * Math.PI * k) / 5);
+        });
         var crcL = D.cardiorespCoupling(lng.nn, lng.tt, lng.i16, lng.ref, 130, null, []);
         T.ok('control: a 240 s record measures a PLV and carries no reason', !!(crcL && crcL.crcPLV != null && crcL.crcPLVReason == null), crcL ? 'plv=' + crcL.crcPLV : 'NULL');
       }
@@ -221864,8 +221986,8 @@
       var pick = function (c) {
         return c ? [c.rsaAmplitudeBpm, c.rsaEfficiencyRatio, c.crcPLV, c.couplingStrength, c.respFromEDR] : null;
       };
-      var want = E.cardiorespCoupling(r.nn, r.tt, r.int16, kept, rec.fs, null, r.epochs);
-      var raw = E.cardiorespCoupling(r.nn, r.tt, r.int16, r.refIdx, rec.fs, null, r.epochs);
+      var want = E.cardiorespCoupling(r.nn, r.tt, r.int16, kept, rec.fs, null, r.epochs, r.nnCorrected);
+      var raw = E.cardiorespCoupling(r.nn, r.tt, r.int16, r.refIdx, rec.fs, null, r.epochs, r.nnCorrected);
       T.ok('ANTI-VACUITY · the raw-frame and kept-frame couplings differ on this night', JSON.stringify(pick(want)) !== JSON.stringify(pick(raw)), JSON.stringify(pick(want)));
       T.eq('the published crc is the coupling over the KEPT-frame sample indices', pick(r.crc), pick(want));
     });

@@ -824,24 +824,14 @@ function oxyEcgFusionSection(n, ecg) {
   html += '<div class="ecg-fusion">';
   // chip 8 — CRC-PLV drop during surges (Cardiorespiratory coupling breakdown)
   if (plvB != null && plvS != null) {
-    var plvDrop = +(plvB - plvS).toFixed(3),
-      plvOk = plvS < plvB;
+    /* A fall of any size gave a green chip here, and no fall "looked non-respiratory". Two values with no link differ by
+       chance, so the chip shows both and draws no conclusion on the surges (#29537). */
     html +=
-      '<div class="efz-chiprow"><span class="efz-chip ' +
-      (plvOk ? 'ok' : '') +
-      '">' +
-      (plvOk ? '✓' : '•') +
-      ' CRC-PLV ' +
-      (plvOk ? 'drops' : 'holds') +
-      ' during surges &nbsp;' +
-      '<b>' +
+      '<div class="efz-chiprow"><span class="efz-chip">CRC-PLV outside → in surges &nbsp;<b>' +
       plvB.toFixed(3) +
       ' → ' +
       plvS.toFixed(3) +
-      '</b>' +
-      (plvOk ? ' (−' + plvDrop.toFixed(3) + ')' : '') +
-      '</span><span class="efz-chip-note">' +
-      (plvOk ? 'cardiorespiratory coupling weakens during autonomic surges — consistent with arousal-driven events' : 'coupling held through surges — surges look non-respiratory') +
+      '</b></span><span class="efz-chip-note">the two can differ by chance, so this says nothing about the cause of the surges' +
       (crPlv != null ? ' · whole-night CRC-PLV ' + crPlv : '') +
       '</span></div>';
   }
