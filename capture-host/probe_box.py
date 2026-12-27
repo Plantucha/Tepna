@@ -12,8 +12,12 @@ A probe prints a sensor by its label and never by its address.
 
 from __future__ import annotations
 
+import argparse
+import contextlib
 import datetime as _dt
+import io
 import json
+import math
 import os
 import re
 import time
@@ -60,13 +64,21 @@ def read_status(path: str, now_s: float) -> dict:
             status = json.load(f)
     except (OSError, ValueError) as e:
         raise ValueError(f"cannot read the status file {path}: {type(e).__name__}") from e
-    if age < -FUTURE_SLACK_S:
-        raise ValueError("the status file has a time in the future, so its age is not known")
-    if age > STATUS_MAX_AGE_S:
-        raise ValueError(f"the status file is {age / 60:.0f} min old, so its radio numbers can be wrong")
-    if age > up_s():
-        raise ValueError("the box started after the last write of the status file, so its radio numbers can be wrong")
+    why = wrong_age(age, up_s())
+    if why:
+        raise ValueError(why)
     return status
+
+
+def wrong_age(age: float, up: float) -> str | None:
+    """Why a status file of this age proves nothing on a box that started `up` seconds ago, or None."""
+    if age < -FUTURE_SLACK_S:
+        return "the status file has a time in the future, so its age is not known"
+    if age > STATUS_MAX_AGE_S:
+        return f"the status file is {age / 60:.0f} min old, so its radio numbers can be wrong"
+    if age > up:
+        return "the box started after the last write of the status file, so its radio numbers can be wrong"
+    return None
 
 
 def radios(status: dict) -> dict[str, str]:
@@ -94,20 +106,133 @@ def pick(all_sensors: list[Sensor], want: str) -> Sensor:
     return hit[0]
 
 
-def refusal(now: _dt.datetime, max_min: float) -> str | None:
-    """Why a radio probe must not start, or None. The daemon must be PROVABLY off, so None there refuses."""
+def refusal(now: _dt.datetime, max_min: float, ask=None) -> str | None:
+    """Why a radio probe must not start, or None. The daemon must be PROVABLY off, so None there refuses.
+    `ask` stands in for the look at the daemon in the self-test."""
     ends = now + _dt.timedelta(minutes=max_min)
     if now.hour < DAY_START_H or ends > now.replace(hour=DAY_END_H, minute=0, second=0, microsecond=0):
         return f"run this between {DAY_START_H}:00 and {DAY_END_H}:00, and end before {DAY_END_H}:00"
-    if link_guard.daemon_holds_link() is not False:
+    if (ask or link_guard.daemon_holds_link)() is not False:
         return f"the capture daemon is not provably stopped. Stop it first:  {link_guard.STOP_CMD}"
     return None
 
 
-def stop_reason(clock_s: float, deadline_s: float) -> str | None:
+def stop_reason(clock_s: float, deadline_s: float, ask=None) -> str | None:
     """Why a running probe must end now, or None. The daemon can come back by its own timer."""
     if clock_s >= deadline_s:
         return "the time limit of the probe is reached"
-    if link_guard.daemon_holds_link() is not False:
+    if (ask or link_guard.daemon_holds_link)() is not False:
         return "the capture daemon came back"
     return None
+
+
+# ── what each owner probe does the same way: flags, output files, exit codes, self-test ────────────
+
+EXIT = {"PASS": 0, "FAIL": 1}  # each other status is a run that could not look or could not finish: 2
+
+
+def exit_code(status: str) -> int:
+    return EXIT.get(status, 2)
+
+
+def parser(description: str) -> argparse.ArgumentParser:
+    """No short form of a flag: `--max` for `--max-min` is refused, as each other unknown flag is."""
+    return argparse.ArgumentParser(
+        description=description,
+        allow_abbrev=False,
+        epilog="--selftest as the only argument runs the rules on made-up input. "
+        "Exit codes: 0 pass, 1 fail, 2 refused or could not look.",
+    )
+
+
+def amount(text: str) -> float:
+    """A flag value: a finite number that is not negative."""
+    v = float(text)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError
+    return v
+
+
+def count(text: str) -> int:
+    """A flag value: a whole number from 1."""
+    v = int(text)
+    if v < 1:
+        raise ValueError
+    return v
+
+
+def taken(path: str, replace: bool) -> str | None:
+    """Why this output file cannot be written, or None. Asked before the radio, so no result is lost."""
+    if not os.path.isdir(os.path.dirname(os.path.abspath(path))):
+        return f"the folder of {path} does not exist"
+    if os.path.exists(path) and not replace:
+        return f"{path} exists. Give another name, or --replace"
+    return None
+
+
+def refuses(parse, argv: list[str]) -> bool:
+    """Does the command line refuse these arguments with exit 2?"""
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            parse(argv)
+        except SystemExit as e:
+            return e.code == 2
+    return False
+
+
+def raises(call, word: str = "") -> bool:
+    """Does the call refuse its input with a ValueError whose text holds `word`?"""
+    try:
+        call()
+    except ValueError as e:
+        return word in str(e)
+    return False
+
+
+def shared_legs() -> list[tuple[str, bool]]:
+    """The rules of this module, on made-up input. No clock, no radio and no file of the box."""
+    two = [Sensor("Polar H10", "02:00:00:00:00:01", "hci0"), Sensor("Polar Sense", "02:00:00:00:00:02", None)]
+    day = _dt.datetime(2026, 1, 1)
+    noon = day.replace(hour=12)
+    here = os.path.abspath(__file__)
+    table = {"r1": {"hci": "hci0", "up": True}, "r2": {"hci": "hci1", "up": False}}
+    parts = {"A": {"address": "x", "adapter_effective": "r1"}, "B": {"address": "y", "adapter_effective": "r2"}}
+    found = sensors({"adapter_hci": table, "devices": {**parts, "C": {}}})
+
+    def daemon(state: bool | None) -> tuple[bool, bool]:
+        """Do the start and the running probe refuse this answer about the daemon?"""
+        return refusal(noon, 1, lambda: state) is not None, stop_reason(1, 2, lambda: state) is not None
+
+    return [
+        ("a daemon that is off is no refusal", daemon(False) == (False, False)),
+        ("a daemon that runs is refused", daemon(True) == (True, True)),
+        ("a daemon state that is not known is refused", daemon(None) == (True, True)),
+        ("the time limit ends a run", stop_reason(2, 2, lambda: False) is not None),
+        ("a fresh status file is read", wrong_age(60, 9000) is None),
+        ("an old status file is refused", wrong_age(STATUS_MAX_AGE_S + 1, 9000) is not None),
+        ("a status file from the future is refused", wrong_age(-60, 9000) is not None),
+        ("a status file from before the start of the box is refused", wrong_age(60, 59) is not None),
+        ("a radio that is down is null", [s.hci for s in found] == ["hci0", None]),
+        ("a start before 10:00 is refused", "between" in (refusal(day.replace(hour=9, minute=59), 1) or "")),
+        ("an end after 18:00 is refused", "between" in (refusal(day.replace(hour=17, minute=50), 20) or "")),
+        ("one fit is picked", pick(two, "sense") is two[1]),
+        ("two fits are refused", raises(lambda: pick(two, "Polar"), "fits 2")),
+        ("no fit is refused", raises(lambda: pick(two, "Muse"), "fits 0")),
+        ("a label holds no serial number", label("Polar H10 0123ABCD") == "Polar H10"),
+        ("an existing output is refused", taken(here, False) is not None),
+        ("--replace takes an existing output", taken(here, True) is None),
+        ("an output folder that is absent is refused", taken(os.path.join(here, "x", "y"), True) is not None),
+        ("a limit that is no number is refused", raises(lambda: amount("nan"))),
+        ("a negative limit is refused", raises(lambda: amount("-1"))),
+        ("a count of zero is refused", raises(lambda: count("0"))),
+        ("only a pass exits 0", [exit_code(x) for x in ("PASS", "FAIL", "SHORTFALL", "NOT_RUN")] == [0, 1, 2, 2]),
+    ]
+
+
+def selftest(legs: list[tuple[str, bool]]) -> int:
+    """Print the count of the legs and the name of each red one. No leg at all is a failure."""
+    red = [name for name, ok in legs if not ok]
+    for name in red:
+        print(f"RED: {name}")
+    print(f"selftest: {len(legs)} legs, {len(red)} red")
+    return 1 if red or not legs else 0

@@ -232,6 +232,11 @@
    },
    "note": "wave 2: consistency_verdict() over self_consistency()'s two pre-stated bands (|mean SpO2 - trailer avg| <= 1, |n - total_seconds| <= max(2, 2 %)) \u2014 criterion = bands violated <= 0 with each band and value in result \u00b7 PASS \u00b7 FAIL (the notes are the reason) \u00b7 NOT_RUN no valid trailer; population = samples, None SpO2 excluded; the sample is the synthetic .dat"
   },
+  "capture-host/probe_box.py": {
+   "bin": "word-only",
+   "status": "exempt",
+   "reason": "the shared checks of the owner probes: it maps the status words to exit codes and decides nothing; the emitting producers are capture-host/probe_find_time.py and capture-host/probe_two_radios.py (both adopted)"
+  },
   "capture-host/probe_find_time.py": {
    "bin": "decides",
    "status": "adopted",

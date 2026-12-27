@@ -19,15 +19,19 @@ SAFE BY CONSTRUCTION: the ONLY device-state write is 0x83, hard-coded. Never the
 Read/stream opcodes otherwise. Runs with the capture daemon stopped (link_guard).
 
 Usage (on the box, daemon stopped):
-    .venv/bin/python probe_buzz_fiducial.py --address <MAC> [--pre 5] [--post 10] [--out buzz.txt]
+    .venv/bin/python probe_buzz_fiducial.py --address <MAC> [--pre 5] [--post 10] --out buzz.txt
 
 `--adapter hciN` names the radio. Without it BlueZ takes its default radio, which can differ from the radio
 that the daemon uses for the ring.
+
+EXIT CODES: 0 each stream that was polled shows the buzz. 1 one of them does not. 2 a refusal, a lost link, or
+a stream that could not tell. `--selftest` as the only argument runs the rules on made-up input, with no radio.
+It writes over no file without `--replace`.
 """
 
 from __future__ import annotations
-import argparse
 import asyncio
+import os
 import sys
 from time import monotonic
 from time import time as wall
@@ -36,6 +40,7 @@ import time as _timemod
 sys.path.insert(0, ".")
 from link_guard import require_free_link  # noqa: E402
 import oxyii  # noqa: E402
+import probe_box as box  # noqa: E402
 from bleak import BleakClient  # noqa: E402
 
 VIBRATE = 0x83  # the ONLY device-state write this tool ever issues
@@ -204,10 +209,12 @@ async def main(
     stream: str = "raw",
     out_pleth: str | None = None,
     adapter: str | None = None,
+    found: dict | None = None,  # takes the finding of each polled stream, for the exit code
 ) -> int:
     import datetime as _dt
 
-    radio = {"bluez": {"adapter": adapter}} if adapter else {}
+    found = {} if found is None else found
+    radio: dict = {"bluez": {"adapter": adapter}} if adapter else {}
     async with BleakClient(address, timeout=25.0, **radio) as c:
         ch = Chan(c)
         await ch.start()
@@ -262,7 +269,7 @@ async def main(
             ppath = out_pleth or pleth_out_path(out)
             write_pleth_file(ppath, pleth)
             print(f"  captured {len(pleth)} pleth samples over {pre + post:.0f}s → {ppath}")
-            prep = locate_pleth_artifact(pleth, buzz_s)
+            prep = found["pleth"] = locate_pleth_artifact(pleth, buzz_s)
             if prep["detected"] is None:
                 print(f"  pleth artifact: inconclusive — {prep['reason']}")
             elif prep["detected"]:
@@ -279,7 +286,7 @@ async def main(
             return 0
         write_ppg2w_file(out, samples)
         print(f"  captured {len(samples)} raw samples over {pre + post:.0f}s → {out}")
-        rep = locate_artifact(samples, buzz_s)
+        rep = found["raw"] = locate_artifact(samples, buzz_s)
         if rep["detected"] is None:
             print(f"  artifact: inconclusive — {rep['reason']}")
         elif rep["detected"]:
@@ -295,16 +302,95 @@ async def main(
         return 0
 
 
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
+def result_code(found: dict) -> int:
+    """0: each polled stream shows the buzz. 1: one does not. 2: one could not tell, or none was polled."""
+    told = [r["detected"] for r in found.values()]
+    if not told or None in told:
+        return 2
+    return 0 if all(told) else 1
+
+
+def arguments(argv: list[str]):
+    ap = box.parser("One buzz of the ring, in its own optical stream")
     ap.add_argument("--address", required=True)
-    ap.add_argument("--pre", type=float, default=5.0)
-    ap.add_argument("--post", type=float, default=10.0)
-    ap.add_argument("--out", default="buzz_fiducial.txt")
+    ap.add_argument("--pre", type=box.amount, default=5.0)
+    ap.add_argument("--post", type=box.amount, default=10.0)
+    ap.add_argument("--out", required=True, help="the 0x05 file")
     ap.add_argument("--sync", action="store_true", help="push 0xC0 SET_UTC_TIME (host→ring RTC) before capture")
     ap.add_argument("--stream", choices=STREAMS, default="raw", help="which optical buffer to poll")
     ap.add_argument("--out-pleth", default=None, help="the 0x03 file; derived from --out when absent")
     ap.add_argument("--adapter", default=None, help="hciN, the radio to use; the BlueZ default when absent")
-    a = ap.parse_args()
+    ap.add_argument("--replace", action="store_true", help="write over an existing output file")
+    return ap.parse_args(argv)
+
+
+def outputs(a) -> list[str]:
+    """The files that this run writes."""
+    raw = [a.out] if a.stream in ("raw", "both") else []
+    return raw + ([a.out_pleth or pleth_out_path(a.out)] if a.stream in ("pleth", "both") else [])
+
+
+def blocked(a) -> str | None:
+    """Why the output files of this run cannot be written, or None."""
+    files = outputs(a)
+    if len({os.path.abspath(p) for p in files}) < len(files):
+        return "the two streams have one file name"
+    return next(filter(None, (box.taken(p, a.replace) for p in files)), None)
+
+
+def legs() -> list[tuple[str, bool]]:
+    def motion(before: float, after: float) -> bool | None:
+        return locate_artifact([(9.5, 1, 1, before), (10.5, 1, 1, after)], 10.0)["detected"]
+
+    def pleth(before: float, after: float, marker: int = 0) -> bool | None:
+        rows = [(t + 0.1 * i, 100 + s * (-1) ** i, 0) for t, s in ((9.0, before), (10.0, after)) for i in range(4)]
+        return locate_pleth_artifact([*rows, (10.9, 156, marker)] if marker else rows, 10.0)["detected"]
+
+    need = ["--address", "x", "--out", "o"]
+    one_name = [*need, "--stream", "both", "--out-pleth", "o"]
+    yes, no, unknown = {"detected": True}, {"detected": False}, {"detected": None}
+    return [
+        ("the one write that changes the ring is the buzz", VIBRATE == 0x83),
+        ("motion that doubles is a buzz", motion(2, 5) is True),
+        ("motion that rises less than twice is none", motion(4, 7) is False),
+        ("motion that rises by one count is none", motion(0.5, 1.5) is False),
+        ("an empty window is null", locate_artifact([(9.5, 1, 1, 1)], 10.0)["detected"] is None),
+        ("no buzz is null", locate_artifact([(9.5, 1, 1, 1)], None)["detected"] is None),
+        ("a pleth spread that doubles is a buzz", pleth(2, 5) is True),
+        ("a pleth spread that rises less than twice is none", pleth(4, 7) is False),
+        ("a pleth spread that rises by one count is none", pleth(0.5, 1.5) is False),
+        ("a beat marker is no spread", pleth(1, 1, marker=1) is False),
+        ("a pleth stream with no row is null", locate_pleth_artifact([], 10.0)["detected"] is None),
+        ("the last record takes the arrival", back_time([(1, 2, 3)] * 2, 5.0, 4.0)[-1][0] == 5.0),
+        ("both streams with a buzz exit 0", result_code({"raw": yes, "pleth": yes}) == 0),
+        ("one stream with no buzz exits 1", result_code({"raw": no, "pleth": yes}) == 1),
+        ("one stream that cannot tell exits 2", result_code({"raw": unknown, "pleth": no}) == 2),
+        ("no stream exits 2", result_code({}) == 2),
+        ("each stream has its own file", len(set(outputs(arguments([*need, "--stream", "both"])))) == 2),
+        ("one name for two streams is refused", "one file name" in (blocked(arguments(one_name)) or "")),
+        ("an unknown flag is refused", box.refuses(arguments, [*need, "--syn"])),
+        ("no output name is refused", box.refuses(arguments, need[:2])),
+    ]
+
+
+def cli(argv: list[str]) -> int:
+    if argv == ["--selftest"]:
+        return box.selftest(box.shared_legs() + legs())
+    a = arguments(argv)
+    why = blocked(a)
+    if why:
+        print(f"refused: {why}", file=sys.stderr)
+        return 2
     require_free_link()
-    sys.exit(asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync, a.stream, a.out_pleth, a.adapter)))
+    print(f"input: the ring, stream {a.stream}")
+    found: dict = {}
+    try:
+        asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync, a.stream, a.out_pleth, a.adapter, found))
+    except Exception as e:  # noqa: BLE001 — the class only: the text of a radio error can hold the address
+        print(f"no result: {type(e).__name__}. A line above says if the buzz fired.", file=sys.stderr)
+        return 2
+    return result_code(found)
+
+
+if __name__ == "__main__":
+    sys.exit(cli(sys.argv[1:]))

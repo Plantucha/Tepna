@@ -881,7 +881,7 @@ def test_a_named_radio_reaches_the_client_and_no_name_pins_nothing(tmp_path, mon
 
 
 @pytest.mark.parametrize("more, want", [(["--adapter", "hci2"], {"adapter": "hci2"}), ([], None)])
-def test_the_command_line_hands_the_radio_to_the_client(monkeypatch, more, want):
+def test_the_command_line_hands_the_radio_to_the_client(monkeypatch, tmp_path, capsys, more, want):
     """The whole script runs up to its connect, so a flag that `main` never receives fails here."""
     seen = []
 
@@ -890,11 +890,65 @@ def test_the_command_line_hands_the_radio_to_the_client(monkeypatch, more, want)
 
     def _client(addr, **kw):
         seen.append((addr, kw.get("bluez")))
-        raise _Stop
+        raise _Stop(addr)
 
     monkeypatch.setattr("bleak.BleakClient", _client)
     monkeypatch.setattr("link_guard.require_free_link", lambda: None)
-    monkeypatch.setattr("sys.argv", ["probe_buzz_fiducial.py", "--address", "MAC", *more])
-    with pytest.raises(_Stop):
+    monkeypatch.setattr("sys.argv", ["probe_buzz_fiducial.py", "--address", "MAC", "--out", str(tmp_path / "o"), *more])
+    with pytest.raises(SystemExit) as e:
         runpy.run_path(probe.__file__, run_name="__main__")
-    assert seen == [("MAC", want)]
+    assert e.value.code == 2 and seen == [("MAC", want)]
+    said = capsys.readouterr()
+    assert "no result: _Stop." in said.err and "MAC" not in said.out + said.err  # no address in a refusal
+
+
+# the list for each tool: flags, output files, exit codes, self-test
+
+
+def test_the_self_test_prints_its_count_and_opens_no_link(monkeypatch, capsys):
+    monkeypatch.setattr(probe, "require_free_link", None)
+    assert probe.cli(["--selftest"]) == 0
+    assert capsys.readouterr().out == "selftest: 42 legs, 0 red\n"
+
+
+def _cli(monkeypatch, tmp_path, found, *more):
+    """The command with a made-up session that finds `found`; `asked` holds what `main` received."""
+    asked = []
+
+    async def session(*a):
+        asked.append(a[:-1])
+        a[-1].update({k: {"detected": v} for k, v in found.items()})
+        return 0
+
+    monkeypatch.setattr(probe, "main", session)
+    monkeypatch.setattr(probe, "require_free_link", lambda: None)
+    return probe.cli(["--address", "MAC", "--out", str(tmp_path / "o.txt"), *more]), asked
+
+
+@pytest.mark.parametrize("found, rc", [({"raw": True}, 0), ({"raw": False}, 1), ({"raw": None}, 2), ({}, 2)])
+def test_the_exit_code_is_the_finding(monkeypatch, tmp_path, capsys, found, rc):
+    got, asked = _cli(monkeypatch, tmp_path, found)
+    assert got == rc
+    assert asked == [("MAC", 5.0, 10.0, str(tmp_path / "o.txt"), False, "raw", None, None)]
+    assert capsys.readouterr().out == "input: the ring, stream raw\n"
+
+
+def test_an_output_that_exists_is_refused_before_the_link(monkeypatch, tmp_path, capsys):
+    old = tmp_path / "o_PLETH.txt"
+    old.write_text("old")
+    assert _cli(monkeypatch, tmp_path, {"raw": True}) == (0, [_ANY])  # the raw stream writes no pleth file
+    assert _cli(monkeypatch, tmp_path, {"raw": True}, "--stream", "both") == (2, [])
+    assert "o_PLETH.txt exists. Give another name, or --replace" in capsys.readouterr().err
+    assert old.read_text() == "old"
+    assert _cli(monkeypatch, tmp_path, {"pleth": True}, "--stream", "pleth", "--replace")[0] == 0
+    same = ["--stream", "both", "--out-pleth", str(tmp_path / "o.txt")]
+    assert _cli(monkeypatch, tmp_path, {}, *same, "--replace") == (2, [])
+    assert "the two streams have one file name" in capsys.readouterr().err
+
+
+class _Any:
+    def __eq__(self, _other):
+        return True
+
+
+_ANY = _Any()

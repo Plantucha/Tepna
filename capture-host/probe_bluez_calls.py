@@ -27,11 +27,14 @@ IT CANNOT SEE THE LOCK. P2 is the delay from the planned retry to the connect ca
 the lock, and also each other pause of the runner. So it is an upper limit. The report gives the part of the
 delay in which a connect of ANOTHER sensor was open, because that part is the lock.
 The O2Ring is not in P2: it scans first, and a scan does not say which sensor it is for.
+
+EXIT CODES: 0 for a record or a report with data in it. 2 for a refusal, and when the bus, the journal or the
+record gave nothing to read. There is no 1: these three are measurements and have no pass limit.
+`--selftest` as the only argument runs the rules on made-up input, with no bus; there, 1 is a red leg.
 """
 
 from __future__ import annotations
 
-import argparse
 import collections
 import json
 import math
@@ -114,8 +117,10 @@ def retry_rows(status: dict, last: dict[str, int], now_ms: int) -> list[dict]:
     return out
 
 
-def record(fd: int, status_path: str, out) -> None:
-    """Read the bus monitor from `fd` until it ends, and look at the status file each few seconds."""
+def record(fd: int, status_path: str, out) -> int:
+    """Read the bus monitor from `fd` until it ends, and look at the status file each few seconds.
+    Returns the count of the bus messages that it could read."""
+    heard = 0
     fold = Fold({})
     last: dict = {}
     sel = selectors.DefaultSelector()
@@ -148,10 +153,12 @@ def record(fd: int, status_path: str, out) -> None:
         *lines, tail = (tail + chunk).split(b"\n")
         for line in lines:
             seen = fold.feed(line.decode("utf-8", "replace"))
+            heard += seen != {"k": "unread"}
             if seen:
                 put(seen)
     sel.close()
     put({"k": "stop", "t": int(time.time() * 1000)})
+    return heard
 
 
 def commands(hours: float, out_dir: str, user: str, here: str, python: str) -> str:
@@ -370,8 +377,12 @@ def report(rows: list[dict], log: list[str], names: dict[str, str]) -> dict:
     times = [r["t"] for r in rows if "t" in r]
     if not times:
         raise ValueError("the record is empty")
+    if not log:
+        raise ValueError("the journal on stdin is empty, so the daemon starts and the operations are not known")
     begin, stop = min(times), max(times)
     scans, connects, stops_refused = spans(rows)
+    if not scans and not connects:
+        raise ValueError("the record holds no scan and no connect, so there is nothing to report")
     ops, restarts = journal(log, names)
     return {
         "hours": round((stop - begin) / 3_600_000, 1),
@@ -387,34 +398,124 @@ def report(rows: list[dict], log: list[str], names: dict[str, str]) -> dict:
     }
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="P2, P4, P5: a passive record of the BlueZ calls")
+def arguments(argv: list[str]):
+    ap = box.parser("P2, P4, P5: a passive record of the BlueZ calls")
     sub = ap.add_subparsers(dest="verb", required=True)
-    c = sub.add_parser("commands", help="print the commands for the owner; run nothing")
-    c.add_argument("--hours", type=float, default=72.0)
+    c = sub.add_parser("commands", allow_abbrev=False, help="print the commands for the owner; run nothing")
+    c.add_argument("--hours", type=box.amount, default=72.0)
     c.add_argument("--dir", required=True)
     c.add_argument("--user", default="vigil")
-    r = sub.add_parser("record", help="read `busctl monitor` from stdin")
+    r = sub.add_parser("record", allow_abbrev=False, help="read `busctl monitor` from stdin")
     r.add_argument("--out", required=True)
     r.add_argument("--status", default=box.STATUS_PATH)
-    p = sub.add_parser("report")
+    p = sub.add_parser("report", allow_abbrev=False)
     p.add_argument("--rows", required=True)
     p.add_argument("--status", default=box.STATUS_PATH)
-    a = ap.parse_args(argv)
+    return ap.parse_args(argv)
+
+
+def legs() -> list[tuple[str, bool]]:
+    mac = "02:00:00:00:00:01"
+    path = "/org/bluez/hci0/dev_" + mac.replace(":", "_")
+
+    def call(member: str, iface: str = DEVICE, cookie: int = 1) -> str:
+        m = {"type": "method_call", "timestamp-realtime": 5_000_000, "path": path, "interface": iface}
+        return json.dumps({**m, "member": member, "sender": ":1.2", "cookie": cookie})
+
+    def answer(cookie: int) -> str:
+        m = {"type": "error", "timestamp-realtime": 6_000_000, "destination": ":1.2", "error_name": IN_PROGRESS}
+        return json.dumps({**m, "reply_cookie": cookie, "payload": "signal"})
+
+    fold = Fold({mac: "H10"})
+    kept, dropped = fold.feed(call("Connect")), fold.feed(call("ReadValue", "org.bluez.GattCharacteristic1", 2))
+    end, other_end = fold.feed(answer(1)), fold.feed(answer(2))
+    stranger = Fold({}).feed(call("Connect")) or {}
+    scan = {"hci": "hci0", "t": 1000, "end": 4000, "passive": False, "err": None}
+    clash = {"who": "H10", "hci": "hci0", "t": 2000, "end": 2100, "err": IN_PROGRESS}
+
+    def with_scan(s: dict) -> tuple[int, int]:
+        got = p5([s], [clash], [])
+        return got["in_progress_with_scan"], got["in_progress_scan_not_known"]
+
+    plan = [{"k": "retry", "who": "H10", "next": 1000}]
+    own = {"who": "H10", "t": 0, "end": 3000}  # a connect of the sensor itself, before its plan
+    held = [{"who": "Muse", "t": 0, "end": 2000}, own, {"who": "H10", "t": 4000, "end": 5000}]
+    delay = p2(plan, held, [])["H10"]
+    op = {"who": "H10", "t": 5000, "end": 9000}
+    status = {"devices": {"H10": {"retry": {"next_at_ms": 7, "why": "x"}}}}
+    last: dict[str, int] = {}
+    said = f"x[1]: Polar {mac}: "
+    cut = [f"1.000 {said}{OP_START}", f"2.000 {UNIT_START}", f"3.000 {said}{OP_END}"]
+    return [
+        ("a connect is kept with its label", (kept or {}).get("who") == "H10"),
+        ("no address is stored", mac not in json.dumps(kept)),
+        ("a device that is not ours is `other`", stranger.get("who") == "other"),
+        ("a signal read is dropped", dropped is None and other_end is None),
+        ("a reply keeps its error name only", end == {"k": "end", "t": 6000, "id": ":1.2#1", "err": IN_PROGRESS}),
+        ("a line that is no message is counted", fold.feed("x") == {"k": "unread"}),
+        ("a new plan gives one row", len(retry_rows(status, last, 1)) == 1),
+        ("the same plan gives no second row", retry_rows(status, last, 2) == []),
+        ("P2: the delay is from the plan to the connect", delay["delay_median_s"] == 3.0),
+        ("P2: the part that another connect held", delay["of_that_another_connect_open_s"] == 1.0),
+        ("P2: no connect gives null", p2(plan, [], [])["H10"]["delay_median_s"] is None),
+        ("P2: a daemon start leaves the plan out", p2(plan, held, [2000])["H10"]["counted"] == 0),
+        ("P2: an overlap counts once", covered(0, 10, [(0, 6), (4, 8)]) == 8),
+        ("P4: a scan that ended early is a yes", presence([scan], op) == "yes"),
+        ("P4: a refused scan is no answer", presence([{**scan, "err": IN_PROGRESS}], op).startswith("no answer")),
+        ("P4: no scan before is not asked", presence([], op) == "not asked"),
+        ("P4: a scan past its limit is no answer", presence([{**scan, "t": -3000}], op).startswith("no answer")),
+        ("P4: a scan with no end is no answer", presence([{**scan, "end": None}], op).startswith("no answer")),
+        ("P4: an operation that the record cuts is left out", p4([], [], [op], 0, 8999) == {}),
+        ("P4: an operation from before the record is left out", p4([], [], [op], 5001, 9000) == {}),
+        ("P4: an operation inside the record counts", p4([], [], [op], 0, 9000) != {}),
+        ("P4: a daemon start ends no operation", journal(cut, {})[0][0]["end"] is None),
+        ("P5: a scan on the same radio counts", with_scan(scan) == (1, 0)),
+        ("P5: a scan on the other radio does not", with_scan({**scan, "hci": "hci1"}) == (0, 0)),
+        ("P5: a scan with no end is not known", with_scan({**scan, "end": None}) == (0, 1)),
+        ("an empty record is refused", box.raises(lambda: report([], ["x"], {}), "record is empty")),
+        ("an empty journal is refused", box.raises(lambda: report([{"k": "begin", "t": 1}], [], {}), "journal")),
+        (
+            "a record with no call is refused",
+            box.raises(lambda: report([{"k": "begin", "t": 1}], ["x"], {}), "no scan"),
+        ),
+        ("an unknown flag is refused", box.refuses(arguments, ["report", "--rows", "a", "--stat", "b"])),
+        ("record: an unknown flag is refused", box.refuses(arguments, ["record", "--out", "a", "--stat", "b"])),
+        ("commands: an unknown flag is refused", box.refuses(arguments, ["commands", "--dir", "a", "--hour", "1"])),
+        ("no verb is refused", box.refuses(arguments, [])),
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--selftest"]:
+        return box.selftest(box.shared_legs() + legs())
+    a = arguments(argv)
+    try:
+        return act(a)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"refused: {type(e).__name__}: {e}", file=sys.stderr)
+        return 2
+
+
+def act(a) -> int:
     if a.verb == "commands":
         here = os.path.dirname(os.path.abspath(__file__))
         print(commands(a.hours, os.path.abspath(os.path.expanduser(a.dir)), a.user, here, sys.executable))
         return 0
     if a.verb == "record":
         with open(a.out, "x", encoding="utf-8") as out:  # "x": never write over a record
-            record(sys.stdin.fileno(), a.status, out)
-        return 0
+            heard = record(sys.stdin.fileno(), a.status, out)
+        print(f"input: the bus monitor on stdin, {heard} messages", file=sys.stderr)
+        return 0 if heard else 2
     with open(a.rows, encoding="utf-8") as f:
-        # A killed recorder can leave one torn line at the end.
-        rows = [json.loads(x) for x in f if x.endswith("}\n")]
+        lines = f.readlines()
+    # A killed recorder can leave one torn line at the end.
+    rows = [json.loads(x) for x in lines if x.endswith("}\n")]
     log = sys.stdin.buffer.read().decode("utf-8", "replace").splitlines()  # a pipe: the lines hold addresses
     with open(a.status, encoding="utf-8") as f:
         names = {s.address: s.label for s in box.sensors(json.load(f))}
+    torn = len(lines) - len(rows)
+    print(f"input: {a.rows}, {len(rows)} rows, {torn} torn; journal, {len(log)} lines", file=sys.stderr)
     print(json.dumps(report(rows, log, names), indent=2))
     return 0
 

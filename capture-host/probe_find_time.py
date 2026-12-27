@@ -22,11 +22,13 @@ Name only the sensors that you wear. `Sense` is the Verity: its name on a box ca
 READING IT. A sensor that never answers was not worn, was linked to a phone, or was out of range. The probe
 cannot tell which, so it leaves that sensor out of the count. One missed scan of a sensor that did answer
 another time is a FAIL.
+
+EXIT CODES: 0 PASS, 1 FAIL, 2 for a refusal and for a run that could not look or did not finish.
+`--selftest` as the only argument runs the rules on made-up input, with no radio.
 """
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import json
 import statistics
@@ -161,36 +163,78 @@ def verdict_sample() -> dict:
     return verdict_object([row], 3, None)
 
 
+def arguments(argv: list[str]):
+    ap = box.parser("P1: the time to the first answer of a worn sensor")
+    ap.add_argument("--sensor", action="append", required=True, help="a part of the sensor name; repeat it")
+    ap.add_argument("--scans", type=box.count, default=20)
+    ap.add_argument("--max-min", type=box.amount, default=25.0)
+    ap.add_argument("--status", default=box.STATUS_PATH)
+    ap.add_argument("--out", required=True, help="the result file")
+    ap.add_argument("--replace", action="store_true", help="write over an existing result file")
+    return ap.parse_args(argv)
+
+
+def unplaced(sensors: list[box.Sensor]) -> list[str]:
+    """The sensors for which the status file names no radio."""
+    return [s.label for s in sensors if s.hci is None]
+
+
+def legs() -> list[tuple[str, bool]]:
+    def row(answers: list[float], silent: int = 0, errors: int = 0) -> dict:
+        return {"sensor": "s", "radio": "hci0", "answers_s": answers, "no_answer": silent, "errors": ["E"] * errors}
+
+    def status(*rows: dict) -> str:
+        return verdict_object(list(rows), 3, None)["status"]
+
+    silent = verdict_object([row([1.0, 1.0, 1.0]), row([], 3)], 3, None)
+    return [
+        ("each answer in the window passes", status(row([1.0, 2.0, FIND_WINDOW_S])) == "PASS"),
+        ("the window is the 6 s of the FIND step", status(row([1.0, 2.0, 6.01])) == "FAIL"),
+        ("one slow answer fails", status(row([1.0, 2.0, FIND_WINDOW_S + 0.01])) == "FAIL"),
+        ("one missed scan fails", status(row([1.0, 2.0], silent=1)) == "FAIL"),
+        ("a refused scan is no pass", status(row([1.0, 2.0], errors=1)) == "SHORTFALL"),
+        ("a sensor that never answers is no pass", silent["status"] == "SHORTFALL"),
+        ("its slowest answer is null", silent["result"]["sensors"][1]["slowest_answer_s"] is None),
+        ("no answer at all is NOT_RUN", status(row([], 3)) == "NOT_RUN"),
+        ("three silent scans end the asking", absent(row([], 3)) and not absent(row([], 2))),
+        ("one answer keeps the asking", not absent(row([1.0], 3))),
+        (
+            "a sensor with no radio is named",
+            unplaced([box.Sensor("a", "x", None), box.Sensor("b", "y", "hci0")]) == ["a"],
+        ),
+        ("an unknown flag is refused", box.refuses(arguments, ["--sensor", "a", "--out", "b", "--scan", "2"])),
+        ("no output name is refused", box.refuses(arguments, ["--sensor", "a"])),
+        ("no sensor is refused", box.refuses(arguments, ["--out", "b"])),
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--selftest"]:
+        return box.selftest(box.shared_legs() + legs())
     if argv == ["--verdict-sample"]:  # what the adoption gate reads: made-up numbers, no radio
         print(json.dumps(verdict_sample()))
         return 0
-    ap = argparse.ArgumentParser(description="P1: the time to the first answer of a worn sensor")
-    ap.add_argument("--sensor", action="append", required=True, help="a part of the sensor name; repeat it")
-    ap.add_argument("--scans", type=int, default=20)
-    ap.add_argument("--max-min", type=float, default=25.0)
-    ap.add_argument("--status", default=box.STATUS_PATH)
-    ap.add_argument("--out", required=True, help="the result file")
-    a = ap.parse_args(argv)
-    why = box.refusal(box.local_now(), a.max_min)
+    a = arguments(argv)
+    why = box.taken(a.out, a.replace) or box.refusal(box.local_now(), a.max_min)
     try:
         known = box.sensors(box.read_status(a.status, time.time()))
         chosen = [box.pick(known, w) for w in a.sensor]
     except ValueError as e:
         why = why or str(e)
         chosen = []
-    lost = [s.label for s in chosen if s.hci is None]
+    lost = unplaced(chosen)
     if lost:
         why = why or f"the status file names no radio for: {', '.join(lost)}"
     if why:
         print(f"refused: {why}", file=sys.stderr)
         return 2
+    print(f"input: {a.status}, {len(chosen)} of its {len(known)} sensors")
     rows, early = asyncio.run(run(chosen, a.scans, time.monotonic() + a.max_min * 60))
     obj = verdict_object(rows, a.scans, early)
     VD.write(a.out, obj)
     print(prose(obj))
-    return 0
+    return box.exit_code(obj["status"])
 
 
 if __name__ == "__main__":
