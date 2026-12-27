@@ -1616,7 +1616,8 @@ window.evBadge = evBadge;
   }
   /* the headline of the position card: one position by name, several by the largest share */
   function postureHeadline(label, shares) {
-    return shares && shares.length > 1 ? 'Mostly ' + shares[0].label.toLowerCase() : postureName(label);
+    if (!shares || !shares.length) return postureName(label);
+    return shares.length > 1 ? 'Mostly ' + shares[0].label.toLowerCase() : shares[0].label;
   }
   function postureShares(breakdown) {
     const out = [];

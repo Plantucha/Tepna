@@ -18,3 +18,5 @@ ECGDex has a new first screen.
 - A beat interval across a dropout shows no number and says why. An absent figure and a refused clock rate say why too.
 - The page is checked at phone width in light and in dark mode.
 - A dropout or a refused epoch breaks the line of the RR, coupling and breathing charts. One epoch far above the rest shows as a marker with its value, so the line of the night stays readable.
+- The cyclic-variation card and the device heart-rate card state the gaps of the ECG line in the visible note. The Mean HR tile says why it has no value.
+- The position card gives a tilt angle only when one position was held.

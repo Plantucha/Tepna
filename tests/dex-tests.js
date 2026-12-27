@@ -121690,7 +121690,12 @@
         bare.morph = ctrl.morph ? Object.assign({}, ctrl.morph, { ectopyBurden: null }) : null;
         var kB = kpi(bare);
         T.eq('KPI · a null rMSSD with no family reason keeps its own sub-line', JSON.stringify(tile(kB, 'rMSSD')), '["neutral","—","No value for rMSSD"]');
-        T.eq('KPI · a null Mean HR grades neutral', JSON.stringify(tile(kB, 'Mean HR')), '["neutral","—","whole record"]');
+        T.eq('KPI · a null Mean HR grades neutral', JSON.stringify(tile(kB, 'Mean HR')), '["neutral","—","unmeasured · the analysis stated no reason"]');
+        T.eq(
+          'KPI · a null Mean HR gives the reason of the analysis, not the basis',
+          (tile(kpi(Object.assign({}, bare, { hrvAbsentReason: 'too few beats' })), 'Mean HR') || [])[2],
+          'unmeasured · too few beats'
+        );
         T.eq('KPI · a null Mean SQI is a neutral em dash (was `null` in `bad`)', JSON.stringify(tile(kB, 'Mean SQI')), '["neutral","—","scale 0 to 1"]');
         T.eq('KPI · a null RSA ratio is an em dash', (tile(kB, 'RSA Efficiency') || [])[1], '—');
         if (bare.morph)
@@ -122737,7 +122742,9 @@
         );
         T.ok(
           'HR card · C5 · the note prints the seconds that the ECG line leaves out, for each cause',
-          /has a gap of 12 s in total for dropouts, and of 34 s where most of the rate came from replaced or removed beats/.test(hrCardOf(hrEcg, hrDev, { dropout: 12, 'untrusted-beats': 34 }))
+          /has a gap of 12 s in total for dropouts, and of 34 s where most of the rate came from replaced or removed beats/.test(
+            hrCardOf(hrEcg, hrDev, { dropout: 12, 'untrusted-beats': 34 }).replace(/<details[\s\S]*?<\/details>/g, '')
+          )
         );
         T.ok('HR card · C5 · …and prints nothing when the line leaves out no second', !/has a gap of/.test(hrCardOf(hrEcg, hrDev, { dropout: 0, 'untrusted-beats': 0 })));
         T.ok('HR card · C3 · the note names the two averages of the device value', /The device value has two averages/.test(hrHtml));
@@ -122897,16 +122904,79 @@
         T.eq('an event inside the dropout stays between its two beats', [at(6), at(12)], [400, 300]);
         T.eq('with no beat the instant is a plain sample count', U.secToSample(2, [], [], 100), 200);
 
+        /* THE CALL SITES (Lark #28980). The legs above hold the helpers. A caller that stops using its
+           helper leaves every one of them green, so each leg below goes through the caller. */
+        // the document of the realm that the render module runs in; the runner loads it in a vm context
+        var doc = env.ECGScope ? env.ECGScope.constructor("return typeof document === 'undefined' ? null : document")() : null;
+        if (doc) {
+          var sc = Object.create(env.ECGScope.prototype);
+          var went = [];
+          Object.assign(sc, scope, {
+            data: { int16: new Int16Array(700), events: [{ _sec: 14.5 }, { _sec: 2.5 }, { _sec: null }], t0Ms: null, morph: null },
+            N: 700,
+            sqi: [],
+            types: null,
+            sel: null,
+            view: { start: 250, span: 100 },
+            draw: function () {},
+            goToSec: function (s) {
+              went.push(s);
+            }
+          });
+          T.eq(
+            'the strip and the lanes put an event after a dropout at its sample, in order',
+            sc.eventSamples().map(function (x) {
+              return x.samp;
+            }),
+            [250, 450]
+          );
+          var panel = { innerHTML: '' };
+          var realGet = doc.getElementById;
+          var panelAt = function (k) {
+            panel.innerHTML = '';
+            sc.selectBeat(k);
+            return panel.innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+          };
+          var whole, holed, flat;
+          doc.getElementById = function (id) {
+            return id === 'ovBeat' ? panel : null;
+          };
+          try {
+            sc.nextEvent();
+            whole = panelAt(1);
+            holed = panelAt(3);
+            sc.flatSpans = [{ t0: 1.2, t1: 1.6 }];
+            flat = panelAt(1);
+          } finally {
+            doc.getElementById = realGet;
+          }
+          T.eq('the next-event button goes to the sample of the event', went[0], 4.5);
+          T.ok('CONTROL · the beat panel prints an interval over whole signal and no reason', /From previous R 1000 ms/.test(whole) && !/No interval/.test(whole), whole);
+          T.ok('the beat panel prints no interval across a dropout', /From previous R —/.test(holed) && !/\d ms Match/.test(holed), holed);
+          T.ok('…and it names the dropout', /No interval · a dropout lies between the two beats/.test(holed), holed);
+          T.ok('the beat panel prints no interval across a flat signal, and names it', /From previous R —/.test(flat) && /No interval · a flat signal lies between the two beats/.test(flat), flat);
+        } else T.skip('ECGScope and a document available', 'not loaded');
+
+        var drift = function (over) {
+          return U.sqDriftPanels(dp, Object.assign({}, ax, over)).replace(/<[^>]*>/g, ' ');
+        };
+        var refusedDrift = drift({ applied: false, reason: 'rate above the limit' });
+        T.ok('CONTROL · the drift charts print the night rate of an accepted clock', /night -12\.1 ± 0\.7 ppm/.test(drift({})), drift({}).slice(0, 600));
+        T.ok('the drift charts print no night rate that the engine refused', !/12\.1/.test(refusedDrift), refusedDrift.slice(0, 600));
+        T.ok('…and they give the reason of the refusal', /no night rate[^·]*rate above the limit/.test(refusedDrift), refusedDrift.slice(0, 600));
+
         T.eq(
           'one position is named, several are named by the largest share',
           [
             U.postureHeadline('Left side', [{ label: 'Side', pct: 100 }]),
+            U.postureHeadline('Supine', [{ label: 'Side', pct: 100 }]),
+            U.postureHeadline('Supine', []),
             U.postureHeadline('Supine', [
               { label: 'Side', pct: 43 },
               { label: 'Supine', pct: 37 }
             ])
           ],
-          ['Side', 'Mostly side']
+          ['Side', 'Side', 'Supine', 'Mostly side']
         );
       }
     );
@@ -123000,7 +123070,8 @@
         if (body.indexOf(MARK) < 0) return;
         body = body.replace(
           MARK,
-          '  __cap._accRRChart = _accRRChart; __cap.renderGanglior = renderGanglior; __cap.renderMorph = renderMorph; __cap.renderTable = renderTable; __cap.ecgReviewView = ecgReviewView;\n' + MARK
+          '  __cap._accRRChart = _accRRChart; __cap.renderGanglior = renderGanglior; __cap.renderMorph = renderMorph; __cap.renderACCComparison = renderACCComparison; __cap.renderTable = renderTable; __cap.ecgReviewView = ecgReviewView;\n' +
+            MARK
         );
         var noop = function () {};
         var els = {};
@@ -123262,6 +123333,38 @@
             'counts above 999 print on the ectopy and median-beat cards',
             [(String(el('ectopyBody').innerHTML).match(/· 19,075 of 20,775 beats assessed/g) || []).length, /median of <b>1,234<\/b> normal beats/.test(String(el('medianBeatStats').innerHTML))],
             [2, true]
+          );
+          T.ok('the ectopy note names the colour that the strip draws', /PVCs are pink and PACs are blue/.test(String(el('ectopyBody').innerHTML)));
+          var accOf = function (breakdown) {
+            reset();
+            var real = EP.accAnalyze;
+            EP.accAnalyze = function () {
+              return { posture: 'Right side', tiltDeg: 90, postureBreakdown: breakdown, respConfident: false };
+            };
+            try {
+              cap.renderACCComparison(ctrl);
+            } finally {
+              EP.accAnalyze = real;
+            }
+            return String(el('accBody').innerHTML).replace(/<[^>]*>/g, ' ');
+          };
+          T.eq(
+            'the position card gives a tilt only when one position was held',
+            [
+              [{ label: 'Right side', pct: 100 }],
+              [
+                { label: 'Supine', pct: 40 },
+                { label: 'Left side', pct: 30 },
+                { label: 'Right side', pct: 30 }
+              ],
+              [
+                { label: 'Left side', pct: 50 },
+                { label: 'Right side', pct: 50 }
+              ]
+            ].map(function (b) {
+              return (accOf(b).match(/tilt 90°/g) || []).length;
+            }),
+            [2, 0, 0]
           );
           var tblOf = function (over) {
             reset();
@@ -125025,6 +125128,15 @@
           return st.display === undefined ? 'not reached' : st.display;
         };
         T.eq('XN-8 · CONTROL a long record with a CVHR block draws the card', cvhrCard({ hrSeries: hrs, events: [], index: 0 }), 'block');
+        var cvhrSeen = function (absentSec) {
+          cvhrCard({ hrSeries: hrs, events: [], index: 0, hrAbsentSec: absentSec });
+          return String((els.cvhrBody || {}).innerHTML || '').replace(/<details[\s\S]*?<\/details>/g, '');
+        };
+        T.ok('the CVHR card states its line gaps outside the closed Details', /has a gap of 12 s in total for dropouts, and of 34 s/.test(cvhrSeen({ dropout: 12, 'untrusted-beats': 34 })));
+        T.ok(
+          'CONTROL · a CVHR line with no gap states none',
+          /This index is/.test(cvhrSeen({ dropout: 0, 'untrusted-beats': 0 })) && !/has a gap of/.test(cvhrSeen({ dropout: 0, 'untrusted-beats': 0 }))
+        );
         T.eq('XN-8 · a long record with no CVHR block hides the card (the render stopped there)', cvhrCard(undefined), 'none');
         /* Batch 156 S1 moved the word: this `ctrl` is a 60 s record, so `dispRm` and `dispHr` ARE the
            whole-record values and the caption now says so. Each leg below still reads the UNIT beside a

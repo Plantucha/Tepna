@@ -833,7 +833,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
          arm graded it `bad`. A tile of the HRV family carries its raw value in `hv`, and the grid prints the refusal's
          name as that tile's sub-line when `analyze` named one. */
-      { l: 'Mean HR', v: pv(r.dispHr, ' bpm'), hv: r.dispHr, sub: _hrSub, s: hrStat(r.dispHr) },
+      { l: 'Mean HR', v: pv(r.dispHr, ' bpm'), hv: r.dispHr, sub: Number.isFinite(r.dispHr) ? _hrSub : 'unmeasured · the analysis stated no reason', s: hrStat(r.dispHr) },
       {
         l: 'rMSSD' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispRm, ' ms'),
@@ -1106,7 +1106,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         `<div class="gang-summary" style="margin-top:10px">
          <div class="gang-pill">from ECG alone · no SpO₂</div>
        </div>` +
-        `<div class="q-note" style="margin-top:8px">Red ticks mark <b>cyclic variation of heart rate</b>: the rate drops, then rebounds. This index is <b>not</b> an apnea–hypopnea index. <details class="how"><summary>Details</summary>${hrAbsentNote(r.cvhr)}Over 39 paired nights the index did not follow the residual AHI that a CPAP scored (r = −0.151, p = 0.36). The band share <code>cpcHfc</code> did (r = −0.408). Each tick is an <code>autonomic_surge</code> event in the export. To confirm apnea, use polysomnography or a device that scores it.</details></div>`;
+        `<div class="q-note" style="margin-top:8px">Red ticks mark <b>cyclic variation of heart rate</b>: the rate drops, then rebounds. This index is <b>not</b> an apnea–hypopnea index. ${hrAbsentNote(r.cvhr)}<details class="how"><summary>Details</summary>Over 39 paired nights the index did not follow the residual AHI that a CPAP scored (r = −0.151, p = 0.36). The band share <code>cpcHfc</code> did (r = −0.408). Each tick is an <code>autonomic_surge</code> event in the export. To confirm apnea, use polysomnography or a device that scores it.</details></div>`;
       $('cvhrCard').style.display = 'block';
     } else $('cvhrCard').style.display = 'none';
     $('chartsSection').style.display = 'block';
@@ -1222,7 +1222,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ${eb('Couplets', m.couplets, m.runsGE3 + ' run(s) ≥3', m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
       ${eb('Bigeminy', m.bigeminyCycles, 'N-V cycles', m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
-    <div class="q-note">PVCs are purple and PACs are blue on the waveform. A beat marked <b>?</b> could not be assessed. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'} <details class="how"><summary>Details</summary>The class comes from three things: how early the beat is, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) and its match with the median beat.</details></div>`;
+    <div class="q-note">PVCs are pink and PACs are blue on the waveform. A beat marked <b>?</b> could not be assessed. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'} <details class="how"><summary>Details</summary>The class comes from three things: how early the beat is, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) and its match with the median beat.</details></div>`;
 
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
@@ -1657,7 +1657,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     </tbody></table></div>
     <div class="mini-h" style="margin-top:12px">HR across the recording <span class="mini-sub"><span style="color:${UI.COLORS.teal}">●</span> ECG-derived&nbsp;&nbsp;<span style="color:${UI.COLORS.amber}">●</span> device</span></div>
     ${dualLineSVG(overlay, { ca: UI.COLORS.teal, cb: UI.COLORS.amber, xfmt })}
-    <div class="q-note" style="margin-top:8px">A smoothed trend. The beat-to-beat test is <a href="#valCard" style="color:${UI.COLORS.teal}">Device RR validation</a>. ${r.source === 'synthetic' ? '<b>Device HR here is the synthetic ground truth.</b> ' : ''}${!v.rMeaningful ? 'HR stayed near-constant over this window (spread ' + v.spreadE + '/' + v.spreadD + ' bpm), so the correlation has no meaning. Read the mean Δ and the RR card.' : v.r >= 0.9 && v.mae < 3 ? '<b style="color:var(--green)">✓ Beat detection tracks the device firmware.</b>' : 'A low r with a small mean Δ usually means a flat heart rate, not missed beats. Confirm it on the RR card.'} <details class="how"><summary>Details</summary>${hrAbsentNote(r.cvhr)}${basis}${averages}</details></div>`;
+    <div class="q-note" style="margin-top:8px">A smoothed trend. The beat-to-beat test is <a href="#valCard" style="color:${UI.COLORS.teal}">Device RR validation</a>. ${r.source === 'synthetic' ? '<b>Device HR here is the synthetic ground truth.</b> ' : ''}${!v.rMeaningful ? 'HR stayed near-constant over this window (spread ' + v.spreadE + '/' + v.spreadD + ' bpm), so the correlation has no meaning. Read the mean Δ and the RR card.' : v.r >= 0.9 && v.mae < 3 ? '<b style="color:var(--green)">✓ Beat detection tracks the device firmware.</b>' : 'A low r with a small mean Δ usually means a flat heart rate, not missed beats. Confirm it on the RR card.'} ${hrAbsentNote(r.cvhr)}<details class="how"><summary>Details</summary>${basis}${averages}</details></div>`;
     /* 🎫 — the card had no disc and no row badge, while the seven sibling chart cards above all
        call `_chartCardBadge` (`:935-1084`). Four of this table's five row labels resolve in
        `ECG_REGISTRY`; `Mean RR` carries the card. The remaining labels stay BARE on purpose:
@@ -1688,6 +1688,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // posture
     const shares = UI.postureShares(a.postureBreakdown);
     const longPosture = shares.length > 1;
+    // left and right share one name here, but not one tilt
+    const oneTilt = (a.postureBreakdown || []).length <= 1;
     /* A mean gravity direction over several positions is the position of nobody, so a night with more
        than one position is named by its largest share, and the tilt stands only where one holds. */
     const posture = UI.postureHeadline(a.posture, shares);
@@ -1740,7 +1742,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         <svg class="ic acc-posture-icon" aria-hidden="true"><use href="#i-person"/></svg>
         <div>
           <div class="acc-posture-label">${evBadge('Body position')}${posture}</div>
-          <div class="acc-posture-sub">body position${longPosture ? '' : ` · tilt ${a.tiltDeg}° from horizontal`}${a.postureTransitions ? ` · ${a.postureTransitions} position change${a.postureTransitions > 1 ? 's' : ''}` : ''}</div>
+          <div class="acc-posture-sub">body position${oneTilt ? ` · tilt ${a.tiltDeg}° from horizontal` : ''}${a.postureTransitions ? ` · ${a.postureTransitions} position change${a.postureTransitions > 1 ? 's' : ''}` : ''}</div>
         </div>
       </div>
       ${longPosture ? `<div class="gang-summary" style="margin:0">${posturePills}</div>` : ''}
@@ -1752,7 +1754,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     </div>
     ${motionChart}
     <div class="q-note" style="margin-top:8px">${r.source === 'synthetic' ? '<b>ACC here is synthetic ground truth.</b> ' : ''}${motionTie}
-      <details class="how"><summary>Details</summary><b>Posture</b> comes from the direction of gravity (tilt ${a.tiltDeg}° → ${posture}). The name depends on how the sensor sits; the tilt angle does not.
+      <details class="how"><summary>Details</summary><b>Posture</b> comes from the direction of gravity${oneTilt ? ` (tilt ${a.tiltDeg}° → ${posture}). The name depends on how the sensor sits; the tilt angle does not.` : ', one name per epoch, and the card names the largest share. The name depends on how the sensor sits.'}
       <b>${evBadge('RRacc–EDR Agreement')}Breathing</b> compares chest movement with the ECG-derived rate (EDR). ${
         ag
           ? `Across <b>${ag.n}</b> paired 5-min epochs the 95% limits of agreement are <b>${ag.loa[0]} … ${ag.loa[1] >= 0 ? '+' : ''}${ag.loa[1]}</b> br/min (bias ${ag.meanDelta > 0 ? '+' : ''}${ag.meanDelta}), and <b>${ag.disagreeRate}%</b> of epochs differ by more than 3 br/min. Over 45 real nights this comparison does not establish agreement (median r 0.07, limits −4 … +7.5 br/min), so neither rate confirms the other.`
