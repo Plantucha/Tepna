@@ -35,12 +35,12 @@
   var SHAPES = ['majority', 'unanimous', 'tie', 'unsigned', 'alone'];
 
   /* The class of one channel set. `signs` are the PRE-pass signs in channel order, a channel the
-     detector could not orient carrying `null`; `maj` is `PPGDSP.consensusSign(signs)` over the same
+     detector could not orient carrying `null`; `maj` is `PPGDSP.polarityVote(set, fs).maj` over the same
      set. A caller that cannot supply `maj` must not guess one — pass the pass's own value. */
   /* ── @port-from tools/consensus-dissent-core.mjs#dissentOf
-     @port-sha de290206e42c
+     @port-sha 75b14a9f70f6
      The core takes the signs and derives the majority itself; this takes `maj` from the caller,
-     who got it from `PPGDSP.consensusSign` — the same rule, read from the pass that applies it.
+     who got it from `PPGDSP.polarityVote` — the same rule, read from the pass that applies it.
      The core's dissenter rule (signed channels only, Shrike 2090) lives in `stampOf` below. */
   function shapeOf(signs, maj) {
     if (!signs || signs.length < 2) return 'alone';
@@ -80,7 +80,7 @@
      ∅ A `corrected` that is not a finite number is `null`, never 0 — an absent return is not a
      measured abstention. */
   /* ── @port-from tools/consensus-dissent-core.mjs#dissentStampOf
-     @port-sha ab2c6bc85b09
+     @port-sha f8d7d1e726e8
      Same four fields in the same order. `corrected` is `null` when the pass reported no number,
      which is not the same fact as a reported 0 (§∅). */
   function stampOf(signs, maj, corrected) {

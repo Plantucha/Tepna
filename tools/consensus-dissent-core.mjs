@@ -33,8 +33,12 @@ export const DISSENT_SHAPES = ['majority', 'unanimous', 'tie', 'unsigned', 'alon
    ∅ UNANIMOUS AND TIED ARE NOT ONE CLASS. Both leave `maj: 0` and no dissenter, and only one of
    them means the observers agreed: a 1–1 split is a record with NO majority to dissent from, where
    `applyConsensusPolarity` also abstains. `shape` keeps them apart so a tally cannot report a tie as
-   agreement. */
-export function dissentOf(signs) {
+   agreement.
+
+   `givenMaj` is the majority that the pass itself took (`PPGDSP.polarityVote`). A channel that fails
+   the voter test can disagree and still have no vote, so a count of the signs can read a tie, or the
+   wrong side, where the pass corrected. Only +1 or -1 counts; without it the signs give the majority. */
+export function dissentOf(signs, givenMaj) {
   if (!signs || signs.length < 2) return { maj: 0, dissenters: [], shape: 'alone' };
   let neg = 0,
     pos = 0;
@@ -42,11 +46,12 @@ export function dissentOf(signs) {
     if (s === -1) neg++;
     else if (s === 1) pos++;
   }
-  if (neg === pos) return { maj: 0, dissenters: [], shape: neg === 0 ? 'unsigned' : 'tie' };
+  const given = givenMaj === 1 || givenMaj === -1;
+  if (!given && neg === pos) return { maj: 0, dissenters: [], shape: neg === 0 ? 'unsigned' : 'tie' };
   // EVX-1 (Shrike 355 A1) · one signed channel has nobody to agree with, whatever the set's length.
-  if (neg + pos < 2) return { maj: 0, dissenters: [], shape: 'alone' };
-  if (neg === 0 || pos === 0) return { maj: 0, dissenters: [], shape: 'unanimous' };
-  const maj = neg > pos ? -1 : 1;
+  if (!given && neg + pos < 2) return { maj: 0, dissenters: [], shape: 'alone' };
+  if (!given && (neg === 0 || pos === 0)) return { maj: 0, dissenters: [], shape: 'unanimous' };
+  const maj = given ? givenMaj : neg > pos ? -1 : 1;
   const dissenters = [];
   // Shrike 2090 · a channel that never oriented carries no sign to dissent with, so it is not a dissenter.
   for (let i = 0; i < signs.length; i++) if ((signs[i] === 1 || signs[i] === -1) && signs[i] !== maj) dissenters.push(i);
@@ -64,8 +69,8 @@ export function signsOf(perChannel) {
    is what `applyConsensusPolarity` returned over the same set, so the pair states both the condition
    and what the shipped code did about it. Call it with the signs captured BEFORE the pass: after it
    the dissenter carries the majority sign and the record reads unanimous. */
-export function dissentStampOf(signs, corrected) {
-  const d = dissentOf(signs);
+export function dissentStampOf(signs, corrected, givenMaj) {
+  const d = dissentOf(signs, givenMaj);
   // EVX-1 (Shrike 355 A1) · `signed` counts the channels that carried a sign, beside the set's length.
   const signed = signs ? signs.filter((x) => x === 1 || x === -1).length : 0;
   return { shape: d.shape, corrected: Number.isFinite(corrected) ? corrected : null, dissenters: d.dissenters, channels: signs ? signs.length : 0, signed };

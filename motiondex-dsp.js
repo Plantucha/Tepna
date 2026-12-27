@@ -282,7 +282,7 @@
        validity is absent here, and it is never zero runs. */
     if (typeof text !== 'string') return null;
     if (!text.trim()) return { err: 'sidecar-empty' };
-    var out = /** @type {any} */ ({ params: null, minRun: null, spans: [], rows: [], malformed: false, emitted: 0, examined: null, sawHeader: false, comparable: false });
+    var out = /** @type {any} */ ({ params: null, minRun: null, spans: [], rows: [], malformed: false, malformedRows: 0, emitted: 0, examined: null, sawHeader: false, comparable: false });
     var lines = String(text).split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
@@ -304,13 +304,16 @@
       var c = line.split(';');
       if (c.length < 8) {
         out.malformed = true;
+        out.malformedRows++;
         continue;
       }
       var stamp = parseTimestamp((c[0] || '').trim());
-      var dur = +c[5];
+      // an empty duration is no duration: `+''` is 0, and the row then gave a span of 0 ms
+      var dur = c[5].trim() ? +c[5] : NaN;
       var n = +c[4];
       if (!stamp || !isFinite(dur) || dur < 0 || !isFinite(n) || n <= 0) {
         out.malformed = true;
+        out.malformedRows++;
         continue;
       }
       out.rows.push({ channel: (c[1] || '').trim(), value: +c[2], n: n });
@@ -3484,10 +3487,12 @@
      night that never met an ACCRUNS sidecar published "no epoch blanked" as a measurement. Three
      inputs, kept apart: no sidecar (`no-runs-sidecar`), an empty or rule-less one (`sidecar-empty`),
      and a sidecar that states its rule, where zero blanks IS a count. `usable` is true only for the
-     last. */
+     last. A sidecar whose every row is bad (`sidecar-rows-unreadable`) recorded gaps that nobody can
+     place, so its zero is not a count. */
   function _mdRunsSidecarState(rows) {
     var rs = rows && rows._runsSidecar;
     if (rs && rows._runsOutside) return { usable: false, reason: 'sidecar-outside-record' };
+    if (rs && rs.malformedRows && !rs.spans.length) return { usable: false, reason: 'sidecar-rows-unreadable' };
     if (rs && rs.comparable) return { usable: true, reason: null };
     if (rs || (rows && rows._runsSidecarReason)) return { usable: false, reason: 'sidecar-empty' };
     return { usable: false, reason: 'no-runs-sidecar' };
@@ -3621,6 +3626,11 @@
 
     var position = bodyPosition(posSrc, t0Ms, durSec, posUnit);
     var activity = actigraphy(actiSrc, t0Ms, durSec, actiUnit);
+    /* The rows of the gap file that name no span. Their gaps stay in the signal, so `blankedEpochs` is a
+       minimum. Present only with a gap file, and 0 is then a measured 0. The parser counted these rows,
+       so the count stays when the activity block refuses. */
+    var _actiGaps = actiSrc && actiSrc._runsSidecar;
+    if (_actiGaps && _actiGaps.malformedRows != null) activity.unreadableGapRows = _actiGaps.malformedRows;
     var effort = respiratoryEffort(chest, t0Ms, durSec, chestUnit);
     // DEEP-AUDIT-II §7.5 — PER-STREAM SQI. `sqi` qualifies the posture/chest source (and the posture_change
     // event conf). A single SQI on the chest would leave the WRIST-derived movement metrics (immobileFrac,
@@ -4440,16 +4450,31 @@
                 return { tMs: e.tStartMs, count: e.count, moving: e.moving, reason: e.reason || null };
               })
             : null,
-        activityCadenceSec: summary.activity ? summary.activity.epochSec : null,
+        activityCadenceSec: summary.activity && summary.activity.hasData ? summary.activity.epochSec : null,
         /* The two refusal counts beside the series. `lowCoverageEpochs` was built at the engine and no
            reader read it. The blanking count is a measured zero when activity ran and the sidecar
-           blanked nothing, and `null` when no activity ran. */
-        lowCoverageEpochs: summary.activity ? summary.activity.lowCoverageEpochs : null,
-        blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : summary.runsSidecar && summary.runsSidecar.usable ? 0 : null) : null,
-        /* MX-3 (Tern batch 187 F1) — why `blankedEpochs` is null: no usable sidecar arrived. Null on a
-           night that has a count, and on a night with no activity block. */
-        blankedEpochsReason: summary.activity && summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable ? summary.runsSidecar.reason : null,
-        constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
+           blanked nothing, and `null` when no activity ran or the activity block refused: it examined no epoch. */
+        lowCoverageEpochs: summary.activity && summary.activity.hasData ? summary.activity.lowCoverageEpochs : null,
+        blankedEpochs:
+          summary.activity && summary.activity.hasData
+            ? summary.activity.blankedEpochs != null
+              ? summary.activity.blankedEpochs
+              : summary.runsSidecar && summary.runsSidecar.usable
+                ? 0
+                : null
+            : null,
+        /* MX-3 (Tern batch 187 F1) — why `blankedEpochs` is null: the activity block refused, and its
+           reason comes first, or no usable sidecar arrived. Null on a night that has a count, and on a
+           night with no activity block. */
+        blankedEpochsReason: !summary.activity
+          ? null
+          : !summary.activity.hasData
+            ? summary.activity.reason || 'no-acc-rows'
+            : summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable
+              ? summary.runsSidecar.reason
+              : null,
+        ...(summary.activity && summary.activity.unreadableGapRows != null ? { unreadableGapRows: summary.activity.unreadableGapRows } : {}),
+        constantMagnitudeEpochs: summary.activity && summary.activity.hasData ? summary.activity.constantMagnitudeEpochs : null,
         ...(summary.activity && summary.activity.sensorOffEpochs ? { sensorOffEpochs: summary.activity.sensorOffEpochs } : {}),
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
@@ -4668,6 +4693,7 @@
         lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
         blankedEpochs: motionKeep(m.blankedEpochs),
         blankedEpochsReason: motionKeep(m.blankedEpochsReason),
+        ...(m.unreadableGapRows != null ? { unreadableGapRows: motionKeep(m.unreadableGapRows) } : {}),
         constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs),
         ...(m.sensorOffEpochs != null ? { sensorOffEpochs: motionKeep(m.sensorOffEpochs) } : {})
       },
