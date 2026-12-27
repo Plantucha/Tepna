@@ -42,6 +42,9 @@
  * Exit: 0 acted or nothing to do · 1 --report found a PR that needs attention (see `attention()`), or a
  * self-test leg failed · 2 REFUSED: the state did not read, or an argument is not one of the three
  * above. The default run ACTS, so an unknown argument must refuse and never fall through to it.
+ *
+ * Writes: only the default run writes, and only `red-prs.json` and `red-prs.log` in `$TEPNA_STATE_DIR`,
+ * or in `~/.local/state/tepna/queue-doctor` when that is not set. The timer needs them there.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -661,25 +664,29 @@ export function pick(classified) {
 const gh = (a) => execFileSync('gh', a, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 const git = (a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] });
 
+const kodiakConfig = () => readFileSync(join(git(['rev-parse', '--show-toplevel']).trim(), '.kodiak.toml'), 'utf8');
+
 /**
  * Does a merge bot drain this repo — measured, not assumed? The decision reads the MERGER of the
  * recent merges, so it survives a bot swap. A Kodiak config is a weaker second signal, and it speaks
  * only when the merger did not read: the config is INERT until the owner installs the App.
  * ∅: a probe that did not read returns `null`, never `false`.
+ * @param {number} nowMs
+ * @param {Function} [run]         reads the merges; the self-test gives its own
+ * @param {Function} [readConfig]  reads the text of the Kodiak config
  * @returns {boolean|null}
  */
-function botOwnsDrain(nowMs) {
+function botOwnsDrain(nowMs, run = gh, readConfig = kodiakConfig) {
   try {
     /* Twenty rows and not five: `gh` orders them by creation, so an old PR that merged today is not
        at the top. Once a merger read, an old date is the answer and the config is not asked. */
-    const rows = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', '20', '--json', 'mergedBy,mergedAt']));
+    const rows = JSON.parse(run(['pr', 'list', '--state', 'merged', '--limit', '20', '--json', 'mergedBy,mergedAt']));
     if (mergersOf(rows).length) return drainOwnerFrom(rows, nowMs);
   } catch {
     /* fall through to the weaker signal */
   }
   try {
-    const cfg = readFileSync(join(git(['rev-parse', '--show-toplevel']).trim(), '.kodiak.toml'), 'utf8');
-    return kodiakConfigSaysUnarmed(cfg) ? true : null;
+    return kodiakConfigSaysUnarmed(readConfig()) ? true : null;
   } catch {
     return null;
   }
@@ -1097,6 +1104,22 @@ function selftest() {
   eq('config: the line declares the queue', kodiakConfigSaysUnarmed('a = 1\nrequire_automerge_label = false\n'), true);
   eq('config: a comment declares nothing', kodiakConfigSaysUnarmed('# require_automerge_label = false\n'), false);
   eq('config: true declares nothing', kodiakConfigSaysUnarmed('require_automerge_label = true\n'), false);
+  const merges =
+    (...rows) =>
+    () =>
+      JSON.stringify(rows);
+  const declares = () => 'require_automerge_label = false\n';
+  const oldBot = merges(by('app/mergify', DRAIN_EVIDENCE_H + 1));
+  eq('drain: an old merger is the answer, and the config is not asked', botOwnsDrain(T0, oldBot, declares), null);
+  eq('drain: a recent bot needs no config', botOwnsDrain(T0, merges(by('app/mergify', 1)), throwing({})), true);
+  eq('drain: with no merger the config speaks', botOwnsDrain(T0, merges(), declares), true);
+  eq('drain: a merge read that failed falls to the config', botOwnsDrain(T0, throwing({}), declares), true);
+  eq(
+    'drain: a config that declares nothing is not known, never false',
+    botOwnsDrain(T0, throwing({}), () => ''),
+    null
+  );
+  eq('drain: two reads that failed are not known', botOwnsDrain(T0, throwing({}), throwing({})), null);
 
   /* The red log. */
   const at = '2026-01-02T12:00:00.000Z';
