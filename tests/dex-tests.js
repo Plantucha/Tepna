@@ -506,6 +506,81 @@
     })();
     var _gi = -1;
 
+    /* ── QUEUE PROBE 3 — THIS GROUP NEVER MERGES (Tern #27024, Kestrel #27038) ───────────────────
+       A probe PR carries this group to test the Mergify queue. The live leg reds in each run whose
+       head ref starts with `mergify/merge-queue/`. When the group runs there, the probe code is in
+       the tree of that batch, so each batch that holds the probe reds. The group reads no title.
+       The first probe (#8964) read the title, passed in a batch that was only "stacked on" it, and
+       merged on the green run of that batch (board #26715).
+       Every other run passes the live leg:
+       - a push to main: the event holds no `pull_request`;
+       - the PR of a bird: its head ref does not start with `mergify/merge-queue/`;
+       - the browser lane and a local run: there is no event file.
+       THE RESULT RULE, written before the run:
+       The probe must be up to date with main when Mergify queues it. If it is not, there is no result.
+       - FAIL: the report says that Mergify skipped the checks, or the probe PR merges.
+       - PASS: Mergify makes a draft batch, the live leg reds there, and the probe PR does not merge.
+       - Each other end is "no result".
+       The legs before the live leg test the match on made-up events. */
+    group('Queue probe 3 — each Mergify batch that holds the probe reds, and no other run does', 'queue-probe · mergify · known-answer', function (T) {
+      var PREFIX = 'mergify/merge-queue/';
+      var probeHit = function (ev) {
+        if (!ev || typeof ev !== 'object') return false;
+        var pr = ev.pull_request;
+        if (!pr || typeof pr !== 'object') return false;
+        var ref = pr.head && pr.head.ref;
+        return typeof ref === 'string' && ref.indexOf(PREFIX) === 0;
+      };
+      var Q = PREFIX + 'brisk-tatin-0a1b2c-0123456789';
+      var ev = function (ref, title) {
+        return { action: 'synchronize', pull_request: { number: 9999, title: title, head: { ref: ref } } };
+      };
+      var cases = [
+        ['a batch that checks one PR', ev(Q, 'merge queue: batch brisk-tatin-0a1b2c checking #8827 on main (4841792)'), true],
+        ['a "together" batch', ev(Q, 'merge queue: batch brisk-tatin-0a1b2c checking #8827 + #8828 + #8831 together on main (4841792)'), true],
+        ['a batch with a "stacked on" title', ev(Q, 'merge queue: batch brisk-tatin-0a1b2c checking #8831 on main (4841792), stacked on #8827 and #8828'), true],
+        ['a batch with a "merged" title', ev(Q, 'merge queue: merged #8827, #8828: fix(tools): a title (+1 more)'), true],
+        ['a batch with no title', { action: 'opened', pull_request: { number: 9999, head: { ref: Q } } }, true],
+        ['the PR of a bird', ev('claude/queue-probe3-rok', 'test(queue): probe P3'), false],
+        ['the PR of a bird with a batch-shaped title', ev('claude/queue-probe3-rok', 'merge queue: batch x checking #8827 on main (4841792)'), false],
+        ['a head ref that holds the prefix but does not start with it', ev('claude/' + Q, 'merge queue: batch x checking #8827 on main (4841792)'), false],
+        ['a pull request with no head', { action: 'opened', pull_request: { number: 9999, title: 'merge queue: batch x checking #8827 on main' } }, false],
+        ['a head ref that is not a string', { action: 'opened', pull_request: { number: 9999, head: { ref: 7 } } }, false],
+        ['a push to main', { ref: 'refs/heads/main', after: '4841792', commits: [{ message: 'merge queue: batch x checking #8827 on main' }] }, false],
+        ['a push to a batch branch', { ref: 'refs/heads/' + Q, after: '4841792', commits: [] }, false]
+      ];
+      for (var i = 0; i < cases.length; i++) T.eq('match · ' + cases[i][0], probeHit(cases[i][1]), cases[i][2]);
+      T.eq('match · no event hits nothing', probeHit(null), false);
+
+      var fs = env.nodeFs;
+      var readEvent = function (path) {
+        try {
+          return JSON.parse(String(fs.readFileSync(path, 'utf8')));
+        } catch (_e) {
+          return null;
+        }
+      };
+      if (fs && env.nodeOs && env.nodePath) {
+        var dir = fs.mkdtempSync(env.nodePath.join(env.nodeOs.tmpdir(), 'queue-probe3-'));
+        try {
+          for (var j = 0; j < cases.length; j++) {
+            var f = env.nodePath.join(dir, 'event-' + j + '.json');
+            fs.writeFileSync(f, JSON.stringify(cases[j][1]));
+            T.eq('event file · ' + cases[j][0], probeHit(readEvent(f)), cases[j][2]);
+          }
+          T.eq('event file · an absent file reads as no event', readEvent(env.nodePath.join(dir, 'absent.json')), null);
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      }
+
+      var path = typeof process !== 'undefined' && process && process.env ? process.env.GITHUB_EVENT_PATH : undefined;
+      var live = path && fs ? readEvent(path) : null;
+      if (path && fs) T.ok('the event file of this CI step is readable', live !== null, path);
+      var seen = live && live.pull_request ? (live.pull_request.head && live.pull_request.head.ref) + ' · ' + live.pull_request.title : 'no pull_request in this run';
+      T.ok('PROBE · this run is not a Mergify batch', !probeHit(live), seen);
+    });
+
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
        Three hand-plant-and-run sweeps (glucodex-app.js · hrvdex-dsp.js · pulsedex-dsp.js) left 27
        survivors the corpus could not see, each a guard whose removal still ran green. These three
