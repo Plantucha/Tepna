@@ -5922,6 +5922,7 @@ def test_AN_RTC_READ_WITH_NO_OFFSET_MEASURED_NOTHING(tmp_path):
         "Phone timestamp;event;rtc_offset_s\n"
         "2026-09-20T23:00:01;read;\n"
         "2026-09-20T23:00:02;read;not-a-number\n"
+        "2026-09-20T23:00:02;read;0.9X\n"  # a damaged number is not the number in front of the damage
         "2026-09-20T23:00:03;read;0.7\n"
         "2026-09-20T23:00:04;push;\n"
     )
