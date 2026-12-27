@@ -368,7 +368,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   function _ahiGrade(a) {
     if (_ahiText(a).why != null) return 'neutral';
     if (a.confirmedAHI > 5) return 'warn';
-    var left = a.desatsLeftOut || 0;
+    var left = a.desatsLeftOut || 0; // absence-ok: the adapter writes the field only above 0
     return left > 0 && !((a.matched.desat + left) / a.overlapHours <= 5) ? 'neutral' : 'good';
   }
 

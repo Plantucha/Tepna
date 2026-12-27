@@ -257,7 +257,7 @@
     _allRows(includeSynthetic).forEach(function (r) {
       if (r.node !== node || !r.values || typeof r.values[mid] !== 'number' || !isFinite(r.values[mid]) || _cellOf(r, mid) !== null) return;
       var u = r.units[mid] === null ? 'no unit declared' : r.units[mid] === '' ? 'no dimension' : r.units[mid];
-      by[u] = (by[u] || 0) + 1;
+      by[u] = (by[u] || 0) + 1; // absence-ok: a tally of cells per unit
     });
     return by;
   }
@@ -268,7 +268,7 @@
     Object.keys(_rows).forEach(function (id) {
       var r = _rows[id];
       var u = r.node === node && r.units && r.values && r.values[mid] != null ? r.units[mid] : null;
-      if (typeof u === 'string') n[u] = (n[u] || 0) + 1;
+      if (typeof u === 'string') n[u] = (n[u] || 0) + 1; // absence-ok: a tally of rows per unit
     });
     var best = Object.keys(n).sort(function (a, b) {
       return n[b] - n[a] || (a < b ? -1 : 1);

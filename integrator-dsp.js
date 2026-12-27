@@ -6386,7 +6386,7 @@ function _majorityWindow(g) {
   var n = {};
   g.forEach(function (s) {
     var w = _hrvWindowOf(s);
-    n[w] = (n[w] || 0) + 1;
+    n[w] = (n[w] || 0) + 1; // absence-ok: a tally of sources per window
   });
   return Object.keys(n).sort(function (a, b) {
     if (n[a] !== n[b]) return n[b] - n[a];
