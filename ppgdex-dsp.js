@@ -6087,6 +6087,35 @@
       hf = ppgEpochBandMedian(rows, 'hf');
     return { vlf, lf, hf, tp: vlf != null && lf != null && hf != null ? Number((vlf + lf + hf).toPrecision(12)) : null };
   }
+  /* THE LARGEST BIN OF THE HF BAND IS NOT YET A BREATH (audit 4 point 5, Tern #29119 E7). A rhythm at
+     0.10 Hz with no breath in it leaves power above 0.15 Hz, and the page read that as a breath rate
+     of 9.9 to 12.1. The rule, its margin and its text are those of ECGDex and PulseDex: a slope test at
+     the band edge, and a test against the leakage of a stronger rhythm outside the band. The three
+     copies must stay equal, and a leg compares them. The band power itself does not change.
+     NOT COVERED: the second harmonic of a strong rhythm. A 40 ms rhythm at 0.10 Hz over 300 s still gives
+     12, from its harmonic at 0.20 Hz, here and in ECGDex. */
+  const LEAK_MARGIN = 4;
+  /** @param {number[]} P power per bin @param {number} fLo first bin, Hz @param {number} df bin step, Hz
+      @param {number} lo band start @param {number} hi band end @param {number} spanS record span, s
+      @returns {string|null} why the band holds no peak, or null when it holds one */
+  function _bandPeakRefusal(P, fLo, df, lo, hi, spanS) {
+    let j = -1,
+      o = -1;
+    for (let k = 0; k < P.length; k++) {
+      const f = fLo + k * df;
+      if (f >= lo && f < hi) {
+        if (j < 0 || P[k] > P[j]) j = k;
+      } else if (o < 0 || P[k] > P[o]) o = k;
+    }
+    if (j < 0 || o < 0) return null;
+    const name = 'the ' + lo + '–' + hi + ' Hz band';
+    const below = j > 0 && fLo + (j - 1) * df < lo && P[j - 1] > P[j];
+    const above = j + 1 < P.length && fLo + (j + 1) * df >= hi && P[j + 1] > P[j];
+    if (below || above) return 'the power in ' + name + ' only rises toward a rhythm outside it, so the band holds no peak';
+    const cycles = Math.abs(j - o) * df * spanS;
+    if (cycles >= 1 && P[j] <= (LEAK_MARGIN * P[o]) / Math.pow(Math.PI * cycles, 2)) return 'the power in ' + name + ' is no more than a stronger rhythm outside it leaks, so the band holds no peak';
+    return null;
+  }
   function lombScargle(tt, nn) {
     if (nn.length < 8) return null;
     const t = tt.map((x) => x);
@@ -6150,6 +6179,7 @@
       lf = 0,
       hf = 0,
       totalFull = 0; // full-support total — the Parseval denominator
+    const _pw = []; // the power of every bin, for the peak test
     for (let f = fmin; f <= fCal; f += df) {
       const w = 2 * Math.PI * f;
       /* ONE PASS PER BIN. `sin(2wt)` and `cos(2wt)` come from the double-angle identities on the
@@ -6187,6 +6217,7 @@
         s2 = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
       const P = 0.5 * ((c1 * c1) / (c2 || 1e-9) + (s1 * s1) / (s2 || 1e-9));
       const pw = P * df;
+      _pw.push(P);
       totalFull += pw; // every evaluated bin — the Parseval denominator
       // The band arms are explicit ranges, so they stay bounded without further guarding.
       if (f >= bands.vlf[0] && f < bands.vlf[1]) vlf += pw;
@@ -6219,6 +6250,8 @@
       vlf = lf = hf = 0; // residue is not power
       hfPeakF = null;
     }
+    const hfPeakNo = hfPeakF != null ? _bandPeakRefusal(_pw, fmin, df, bands.hf[0], bands.hf[1], spanSec) : null;
+    if (hfPeakNo != null) hfPeakF = null;
     const scF = totalFull > 0 ? variance / totalFull : 1; // §3.1 — full support, not the band
     vlf *= scF;
     lf *= scF;
@@ -6271,7 +6304,7 @@
       /* MET-2 · AN ABSENT RATE NAMES ITS CAUSE (§∅). Three arms reach a null here: the HF band refused
          on span, the series held no power above the variance floor, or no HF bin held any power. The
          key rides only beside a null, so every export with a rate keeps its bytes. */
-      ...(_hfOK && hfPeakF != null ? {} : { respRateReason: !_hfOK ? spanReason : variance < RR_VAR_MIN_MS2 ? 'variance-below-floor' : 'no-hf-peak' })
+      ...(_hfOK && hfPeakF != null ? {} : { respRateReason: !_hfOK ? spanReason : variance < RR_VAR_MIN_MS2 ? 'variance-below-floor' : hfPeakNo || 'no-hf-peak' })
     };
   }
   /* The contiguous runs of n kept intervals, as [start, end). A run ends where `adj[j] === false` says an
@@ -9950,7 +9983,9 @@
     /* #18394 — the refusal outranks the chain below, as the shape arm does there. It sits in its
        own declaration so the chain stays the one block its suite drives from source. */
     const hrvVerdictReason = hrvRefusal
-      ? 'no pulse contact — the finger perfusion index sits under the poor-contact band (' + PPG_NO_CONTACT_PI + ' %), so the detected beats are noise → whole-record HRV and rate refused (null)'
+      ? 'no pulse contact — the finger perfusion index sits under the poor-contact band (' +
+        PPG_NO_CONTACT_PI +
+        ' %). The pulse signal is too weak to trust. The sensor can be off the finger, or the finger can be cold. → whole-record HRV and rate refused (null)'
       : null;
     const hrvLowConfidenceReason = hrvShapeViolation
       ? 'interval-shape violation — rMSSD ' +

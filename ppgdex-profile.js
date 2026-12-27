@@ -306,9 +306,12 @@
     if (!(eMed > 0)) return { ratio: null, reason: 'early-median-not-positive', ...n };
     return { ratio: median(late) / eMed, reason: null, ...n };
   }
-  // the chip of the hero, or no text when the trend refuses
-  function trendChip(epochs) {
-    const tr = hrvTrend(epochs);
+  /* The chip of the hero, or no text when the trend refuses. A record with a refused or a
+     low-confidence HRV gets none, as in ECGDex: the page trusts no rMSSD of it, so it names no trend
+     (Ibis #29090). */
+  function trendChip(r) {
+    if (r.hrvRefusal || r.hrvLowConfidence) return '';
+    const tr = hrvTrend(r.epochs);
     if (tr.ratio == null) return '';
     const mom = tr.ratio;
     const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
@@ -549,7 +552,7 @@
       if (s.v == null || (typeof s.v === 'number' && isNaN(s.v))) return;
       subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.badge || s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
     });
-    let chips = trendChip(r.epochs);
+    let chips = trendChip(r);
     chips += `<div class="readiness-zone-chip ${pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
     chips += r.hrvRefusal

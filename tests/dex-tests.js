@@ -103541,6 +103541,11 @@
         off.analyzablePct + ' · ' + off.analyzablePctReason
       );
       T.ok('…and the confidence verdict says the same', off.hrvLowConfidence === true && /^no pulse contact/.test(off.hrvLowConfidenceReason || ''), off.hrvLowConfidenceReason);
+      T.ok(
+        '🔴 …with the two possible causes, and no claim that the beats are noise',
+        /can be off the finger, or the finger can be cold/.test(off.hrvLowConfidenceReason || '') && !/noise/.test(off.hrvLowConfidenceReason || ''),
+        off.hrvLowConfidenceReason
+      );
       T.ok('the contact twins name no refusal', alt.hrvRefusal === null && phys.hrvRefusal === null);
       /* WRIST KEEPS ITS ANNOTATION (#18403): a worn wrist record can read under 0.4 % with real beats,
          because the wrist index has another scale. Three LEDs over a -650000 ambient pedestal put
@@ -148133,7 +148138,7 @@
         return eps(v);
       };
       var word = function (e) {
-        var m = /HRV (\w+)/.exec(P.trendChip(e));
+        var m = /HRV (\w+)/.exec(P.trendChip({ epochs: e }));
         return m ? m[1] : 'no chip';
       };
       T.eq('CONTROL · a flat record is steady', word(flat([])), 'steady');
@@ -148146,18 +148151,79 @@
         JSON.stringify({ ratio: null, reason: 'too-few-measured-epochs', nEarly: 4, nLate: 0 })
       );
       T.eq('one measured epoch in the first third is too few', P.hrvTrend(flat([0, 1, 2])).reason, 'too-few-measured-epochs');
-      T.ok('the chip names the measured epochs that it compared', P.trendChip(flat([8, 9])).indexOf('(n 4→2 epochs)') > 0, P.trendChip(flat([8, 9])));
+      T.ok('the chip names the measured epochs that it compared', P.trendChip({ epochs: flat([8, 9]) }).indexOf('(n 4→2 epochs)') > 0, P.trendChip({ epochs: flat([8, 9]) }));
       T.eq('fewer than six epochs give no chip', [word(eps([40, 40, 40, 20, 20])), P.hrvTrend(eps([40, 40, 40, 20, 20])).reason].join(), 'no chip,too-few-epochs');
       T.eq('a first third of 0 ms cannot be the divisor', P.hrvTrend(eps([0, 0, 40, 40, 40, 40])).reason, 'early-median-not-positive');
       T.eq('no epoch list gives no chip', word(null), 'no chip');
-      T.eq('CONTROL · a true fall still reads as one, in the bad colour', [word(eps([40, 40, 40, 40, 30, 30])), /chip bad"/.test(P.trendChip(eps([40, 40, 40, 40, 30, 30])))].join(), 'declining,true');
+      T.eq(
+        'CONTROL · a true fall still reads as one, in the bad colour',
+        [word(eps([40, 40, 40, 40, 30, 30])), /chip bad"/.test(P.trendChip({ epochs: eps([40, 40, 40, 40, 30, 30]) }))].join(),
+        'declining,true'
+      );
+      T.eq('🔴 one outlier epoch in the last third is no rise: the thirds compare medians', word(eps([40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 90])), 'steady');
+      T.eq(
+        '🔴 no chip at low confidence, and none after a refusal',
+        [{ hrvLowConfidence: true }, { hrvRefusal: 'x' }, {}]
+          .map(function (o) {
+            o.epochs = eps([40, 40, 40, 40, 30, 30]);
+            return P.trendChip(o) === '' ? 'none' : 'chip';
+          })
+          .join(),
+        'none,none,chip'
+      );
       T.eq('CONTROL · a true rise still reads as one', word(eps([40, 40, 40, 40, 60, 60])), 'recovering');
       var prof = env.sources && env.sources['ppgdex-profile.js'],
         app = env.sources && env.sources['ppgdex-app.js'];
       if (prof && app) {
-        T.eq('the hero draws the chip of this function', (prof.match(/chips = trendChip\(r\.epochs\)/g) || []).length, 1);
+        T.eq('the hero draws the chip of this function', (prof.match(/chips = trendChip\(r\)/g) || []).length, 1);
         T.ok('the caption of the rMSSD chart prints a dash for an absent value', app.indexOf('median ${numTxt(r.rmssd)} ms') > 0 && app.indexOf('median ${r.rmssd} ms') < 0);
       } else T.ok('ppgdex-profile.js and ppgdex-app.js sources available (env.sources)', false, 'add them to both runners');
+    });
+
+    /* ════ PpgDex BREATH RATE — the largest bin of the HF band is not yet a breath (Tern #29119 E7).
+     Made-up beats of 900 ms with a rhythm of 10 ms. The peak rule is a copy of the rule in ECGDex and PulseDex. ════ */
+    group('PpgDex breath rate — a 0.10 Hz rhythm with no breath gives no rate', 'ppgdex-dsp · respRate · refusal', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.lombScargle !== 'function') {
+        T.ok('PPGDSP.lombScargle available', false, 'not exported');
+        return;
+      }
+      var run = function (span, tones) {
+        var t = [],
+          nn = [],
+          c = 0;
+        while (c < span) {
+          var v = 900;
+          for (var k = 0; k < tones.length; k++) v += tones[k][1] * Math.sin(2 * Math.PI * tones[k][0] * c);
+          c += v / 1000;
+          nn.push(v);
+          t.push(c);
+        }
+        return P.lombScargle(t, nn);
+      };
+      [120, 300].forEach(function (span) {
+        var no = run(span, [[0.1, 10]]);
+        T.ok('🔴 ' + span + ' s of 0.10 Hz alone gives no rate, and says why', no.respRate === null && /so the band holds no peak$/.test(no.respRateReason), no.respRate + ' · ' + no.respRateReason);
+        T.ok('…and the band powers stay', no.hf > 0 && no.lf > no.hf, no.lf + ' / ' + no.hf);
+        var yes = run(span, [
+          [0.1, 10],
+          [0.25, 8]
+        ]);
+        T.ok(
+          'CONTROL · ' + span + ' s with a true 0.25 Hz breath keeps its rate, beside the same 0.10 Hz rhythm',
+          Math.abs(yes.respRate - 15) < 0.5 && yes.respRateReason == null,
+          yes.respRate + ' · ' + yes.respRateReason
+        );
+      });
+      var S = env.sources || {};
+      var rule = function (f) {
+        var m = /const LEAK_MARGIN = [^;]+;/.exec(S[f] || ''),
+          b = /\n {2}function _bandPeakRefusal\([\s\S]*?\n {2}\}\n/.exec(S[f] || '');
+        return m && b ? m[0] + b[0] : f + ' has no rule';
+      };
+      T.ok('the rule was found in PpgDex', rule('ppgdex-dsp.js').length > 500, rule('ppgdex-dsp.js').slice(0, 60));
+      T.eq('ECGDex holds the same rule', rule('ecgdex-dsp.js'), rule('ppgdex-dsp.js'));
+      T.eq('PulseDex holds the same rule', rule('pulsedex-dsp.js'), rule('ppgdex-dsp.js'));
     });
 
     /* ════ ECGDex RECORDING BOUNDS — durSec (DATA) and endEpochMs (CLOCK) are two different questions.
