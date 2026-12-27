@@ -676,7 +676,7 @@ def make_app(
                     # is no claim, and `charging_why == "flat-at-full"` is the only field that says
                     # which silence it is. In STATUS but not forwarded here is NOT published.
                     "charging_why": st.get("charging_why"),
-                    # How many of this device's flushes have FAILED. Distinct from `last_error`,
+                    # How many of this device's writes and disk syncs have FAILED. Distinct from `last_error`,
                     # which is about the LINK: a write failure means the samples arrived and may
                     # not have reached the disk, so the card can read perfectly live while the
                     # night is being lost. Zero on every healthy device.
@@ -684,8 +684,8 @@ def make_app(
                     # Two sibling counters (RESOURCE-ORCHESTRATION-AUDIT S1/S2). `rows_lost` is
                     # the number of ROWS a write refused (ENOSPC, EIO, closed handle) — the raw
                     # data that did not land, counted per row, never folded into `rows`.
-                    # `fsync_max_ms` is the slowest fsync this stream has paid ON THE EVENT LOOP;
-                    # every live stream's host stamps waited behind it. Absent until reported.
+                    # `fsync_max_ms` is the slowest fsync of this stream. A worker runs it, so no host
+                    # stamp waits for it. Absent until reported.
                     "rows_lost": st.get("rows_lost"),
                     "fsync_max_ms": st.get("fsync_max_ms"),
                     # The runner's CURRENT wait, while it waits: {attempt, why, wait_s, next_at_ms}.
