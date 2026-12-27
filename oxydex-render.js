@@ -50,9 +50,9 @@ function makeSVG(w, h, content) {
    guide against each other, so a fourth copy cannot return silently. */
 function stabGradeClass(stab) {
   if (!stab || stab.score == null) return '';
-  if (stab.gradeClass) return stab.gradeClass;
+  if (stab.gradeClass) return _oxyAdult(stab.gradeClass, 'neutral');
   if (stab.grade === null) return 'neutral'; // too little was measured for a word (`wMeasured` under 0.5)
-  return stab.score >= 80 ? 'good' : stab.score >= 60 ? 'warn' : 'bad';
+  return _oxyAdult(stab.score >= 80 ? 'good' : stab.score >= 60 ? 'warn' : 'bad', 'neutral');
 }
 
 /* The KPI strip spells the same three states `ok` / `warn` / `bad`, so the engine's `good` is
@@ -403,7 +403,7 @@ function oxyClinicalSummary(review, nights) {
       escHTML(label) +
       '</div>' +
       '<div class="k-val ' +
-      (cls || '') +
+      (_oxyAdult(cls) || '') +
       '">' +
       escHTML(val) +
       '</div>' +
@@ -1249,9 +1249,12 @@ function renderAll() {
       var _mw = document.querySelector('.main-wrap');
       if (_mw) _mw.appendChild(_ppDetach);
     }
-    var nights = Object.values(allNights).sort(function (a, b) {
-      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
-    });
+    // Each part of the page reads the shown view of a night (oxydex-fusion.js, `oxyShownNight`).
+    var nights = Object.values(allNights)
+      .map(window.oxyShownNight || Object)
+      .sort(function (a, b) {
+        return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+      });
     // Apply global View Window (affects trend charts + night list)
     // nights are DESC-sorted (newest first); slice(0, N) keeps the N newest.
     if (_gcWin && _gcWin < 999 && nights.length > _gcWin) nights = nights.slice(0, _gcWin);
@@ -1299,6 +1302,7 @@ function renderAll() {
        composite of this suite, so its score, its driver and its training advice sit in one block at
        the Advanced depth (owner ruling 2026-12-23). The block shows the Stability Score when no
        readiness block answered. */
+    if (nights[0] && !_oxyAdult(true)) html += '<div class="proj-range" id="oxyAgeLimit">' + escHTML(nights[0].shownLimits.oximetry.text) + '</div>';
     // nights sorted DESC at line ~10275; [0] = most recent
     var last = nights[0];
     if (last) {
@@ -1309,19 +1313,21 @@ function renderAll() {
       var rName = last.karv || !last.stab ? 'Recovery Readiness' : 'Stability Score · no readiness block';
       var oRate = _oxyHeadOdi(last);
       // ∅ a refused index has no band, so the hero keeps the neutral ink and says so.
-      var oBand = _oxyOdiShownBand(last.odi4);
+      var oBand = _oxyAdult(_oxyOdiShownBand(last.odi4), null);
       var oCls = oBand === 'good' ? 'var(--status-ok)' : oBand === 'warn' ? 'var(--status-caution)' : oBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
       var oNote = oxyFallsLeftOut(last.odi4).join(' · ');
       var oText =
-        oBand == null && oRate != null
-          ? 'under 5 events an hour, and more with the falls left out'
-          : oBand === 'good'
-            ? 'under 5 events an hour'
-            : oBand === 'warn'
-              ? '5 to 15 events an hour'
-              : oBand === 'bad'
-                ? '15 events an hour or more'
-                : 'not scored on this night';
+        oRate != null && !_oxyAdult(true)
+          ? last.shownLimits.oximetry.text
+          : oBand == null && oRate != null
+            ? 'under 5 events an hour, and more with the falls left out'
+            : oBand === 'good'
+              ? 'under 5 events an hour'
+              : oBand === 'warn'
+                ? '5 to 15 events an hour'
+                : oBand === 'bad'
+                  ? '15 events an hour or more'
+                  : 'not scored on this night';
       var s0 = last.stats || {};
 
       var _ecg = typeof oxyEcgForNight === 'function' ? oxyEcgForNight(last) : null;
@@ -2540,6 +2546,8 @@ function renderSmartSummary(n) {
     if (n.karv.mafHR != null) html += ssKPI('MAF HR', '<span class="text-yellow">' + escHTML(n.karv.mafHR) + ' bpm</span>', 'neutral');
   } else if (n.karv && n.karv.readiness != null) html += ssKPI('Readiness', cv(n.karv.readiness, '%'), escHTML(n.karv.readinessColor || 'neutral'), '', 'secondary');
   html += '</div>';
+  var limNote = oxyLimitNote(n, ['heartRate', 'hrv']);
+  if (limNote) html += '<p class="hrv-proxy-note">' + escHTML(limNote) + '</p>';
   html += '<p class="hrv-proxy-note">* = summary-mode proxy derived from 1Hz HR data, not raw RR intervals. Use for trend tracking only, not clinical HRV comparison.</p>';
   html += ssIssuesBars(s.top5, 'hr');
   html += '</div>'; // /.proj-card cardio
@@ -2671,7 +2679,7 @@ function _vo2RestIsEntry(up) {
 function ssKPI(label, valHtml, cls, sublabel, tier) {
   return (
     '<div class="ss-kpi ' +
-    (cls || 'neutral') +
+    (_oxyAdult(cls) || 'neutral') +
     '"' +
     (tier ? ' data-tier="' + tier + '"' : '') +
     '>' +
@@ -2868,7 +2876,7 @@ function nightRowInner(n) {
   /* §∅ — `null >= 2` is FALSE and `null >= 1` is FALSE, so a proxy nobody could compute would have
      rendered RED, with the word "null" as its value. The chip states the refusal and its reason. */
   if (n.hrAdv && n.hrAdv.rmssd != null) chipsArr.push(nrChip('RMSSD', n.hrAdv.rmssd, ''));
-  else if (n.hrAdv) chipsArr.push(nrChip('RMSSD', nzv(null), '', 'no two still, artifact-free heart-rate samples sit one cadence apart in this night'));
+  else if (n.hrAdv) chipsArr.push(nrChip('RMSSD', nzv(null), '', n.hrAdv.refusedText || 'no two still, artifact-free heart-rate samples sit one cadence apart in this night'));
   if (n.sbii)
     chipsArr.push(
       nrChip(
@@ -4041,7 +4049,7 @@ function nightDetail(n, idx) {
     html += '<div class="sec-section" data-tier="secondary"><div class="sec-label">Desaturation Profile</div>';
     html +=
       '<div class="grid">' +
-      metric('Δ-Index', _dv(d.deltaIndex), '≤1.0 normal', _dc(d.deltaIndex, 1, 2)) +
+      metric('Δ-Index', _dv(d.deltaIndex), _oxyAdult('≤1.0 normal'), _dc(d.deltaIndex, 1, 2)) +
       metric('SpO₂ CoV', _dv(d.spo2CoV, '%'), 'SD/mean×100', _dc(d.spo2CoV, 1.5, 2.5)) +
       metric('AUC-90 Rate', _dv(d.auc90Rate), '%-min/hr <90%', d.auc90Rate != null ? (d.auc90Rate === 0 ? 'good' : d.auc90Rate < 0.5 ? 'warn' : 'bad') : '') +
       metric('Dip-3/hr', _dv(d.dip3Rate), 'events/hr', _dc(d.dip3Rate, 2, 5)) +
@@ -4372,7 +4380,7 @@ function nightDetail(n, idx) {
         html += '<div class="proj-factor"><span>' + r.label + '</span><span class="pf-val pf-neutral">—</span></div>';
         return;
       }
-      var rcls = r.v >= 80 ? 'ok' : r.v >= 60 ? 'warn' : 'bad';
+      var rcls = _oxyAdult(r.v >= 80 ? 'ok' : r.v >= 60 ? 'warn' : 'bad');
       html +=
         '<div class="proj-factor pf-prog">' +
         '<div class="pf-bg ' +
@@ -4417,6 +4425,9 @@ function nightDetail(n, idx) {
     ) +
     '</div>';
 
+  var hrNote = oxyLimitNote(n, ['heartRate', 'hrv']);
+  if (hrNote) html += '<p class="hrv-proxy-note">' + escHTML(hrNote) + '</p>';
+
   // HRV proxies — secondary tier (advanced mode)
   if (n.hrv) {
     var h = n.hrv;
@@ -4448,7 +4459,7 @@ function nightDetail(n, idx) {
     html += '<div class="sec-label">Respiratory Rate <span class="cite-note">(RSA spectral proxy)</span></div>';
     html +=
       '<div class="grid">' +
-      metric('Breaths/min', _rb, rr.respRateLabel || '12–20 normal', _rc) +
+      metric('Breaths/min', _rb, _oxyAdult(rr.respRateLabel || '12–20 normal', 'RSA spectral proxy'), _rc) +
       metric('RSA Peak Freq', rr.rsaPeakFreq != null ? rr.rsaPeakFreq : '—', 'Hz · HF band', '') +
       metric('RSA Power', rr.rsaPeakPow != null ? rr.rsaPeakPow : '—', 'spectral peak', '') +
       '</div>';
@@ -4528,9 +4539,13 @@ function nightDetail(n, idx) {
     html += '<div class="metric"><div class="m-label">' + evBadge('SpO₂ oscillation index') + 'SpO₂ oscillation index</div><div class="m-val">—</div><div class="m-unit">not measured</div></div>';
   } else if (!n.osc.episodeCount) {
     html +=
-      '<div class="metric good"><div class="m-label">' +
+      '<div class="metric ' +
+      _oxyAdult('good') +
+      '"><div class="m-label">' +
       evBadge('SpO₂ oscillation index') +
-      'SpO₂ oscillation index</div><div class="m-val">Clear</div><div class="m-unit">No periodic breathing windows detected</div></div>';
+      'SpO₂ oscillation index</div><div class="m-val">' +
+      _oxyAdult('Clear', 'None') +
+      '</div><div class="m-unit">No periodic breathing windows detected</div></div>';
   } else {
     html +=
       '<div class="grid">' +
@@ -4782,11 +4797,11 @@ function _oxyHeadOdi(night) {
   return typeof r === 'number' && isFinite(r) ? r : null;
 }
 function _oxyOdiSev(odi, good) {
-  var b = _oxyOdiShownBand(odi);
+  var b = _oxyAdult(_oxyOdiShownBand(odi));
   return b === 'good' ? good : b || '';
 }
 function sev(v, fn) {
-  return v == null ? '' : fn(v); // '' → ssKPI/metric fall back to their neutral class
+  return v == null ? '' : _oxyAdult(fn(v)); // '' → ssKPI/metric fall back to their neutral class
 }
 function metric(label, value, unit, cls, tier, extraAttr, badgeLabel) {
   /* ∅ RG-1: a refused value prints the em-dash and the coverage word, never `null min` under a disc. */
@@ -4794,6 +4809,7 @@ function metric(label, value, unit, cls, tier, extraAttr, badgeLabel) {
     value = '—';
     unit = 'not measured';
   }
+  cls = _oxyAdult(cls);
   var tc = tier || 'primary';
   var wc = tc === 'hero' ? 'metric-hero' : tc === 'secondary' ? 'metric-secondary' : tc === 'research' ? 'metric-research' : 'metric-primary';
   return (
@@ -4823,6 +4839,7 @@ function metric(label, value, unit, cls, tier, extraAttr, badgeLabel) {
 }
 // Three-color status helper
 function stsCls(sev) {
+  if (!_oxyAdult(true)) return 'neu';
   if (sev === 'g' || sev === 'good' || sev === 'ok') return 'ok';
   if (sev === 'w' || sev === 'warn') return 'warn';
   if (sev === 'r' || sev === 'bad') return 'bad';

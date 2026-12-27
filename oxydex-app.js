@@ -243,9 +243,12 @@ function _stageDepthCell(a) {
   return a.deepest.toFixed(1) + ' / ' + (a.sum / a.measured).toFixed(1) + ' / ' + a.count + (a.measured < a.count ? ' (depth on ' + a.measured + ')' : '');
 }
 function exportCSV() {
-  var nights = Object.values(allNights).sort(function (a, b) {
-    return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
-  });
+  // The CSV follows the page, so it reads the same view of a night.
+  var nights = Object.values(allNights)
+    .map(window.oxyShownNight || Object)
+    .sort(function (a, b) {
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+    });
   var _asc = nights.slice().reverse(),
     _aF = _asc[0],
     _aL = _asc[_asc.length - 1]; // ascending; anchor = earliest night

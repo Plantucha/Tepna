@@ -116472,7 +116472,9 @@
       var _H = null;
       if (_hp.every(Boolean)) {
         try {
-          _H = new Function(_hp.join('\n') + '\nreturn { nzv: nzv, sev: sev, stsCls: stsCls };')();
+          _H = new Function(
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] + _hp.join('\n') + '\nreturn { nzv: nzv, sev: sev, stsCls: stsCls };'
+          )();
         } catch {
           _H = null;
         }
@@ -116625,7 +116627,7 @@
       T.ok('ANTI-VACUITY · oxydex-render.js reaches this lane as text', src.length > 100000, src.length + ' chars');
       if (!src) return;
       // the ODI helpers of the util file, which the page carries as globals
-      src = (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand)\([\s\S]*?^\}\n/gm) || []).join('') + src;
+      src = (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + src;
       var el = function () {
         return { appendChild: function () {}, setAttribute: function () {}, addEventListener: function () {}, classList: { add: function () {}, remove: function () {} }, style: {} };
       };
@@ -116645,6 +116647,12 @@
         window: { OxyDex: { _bare: { linReg: none, fmtDate: str, fmtTime: str, shortDate: str }, setHooks: function () {} } },
         document: doc,
         escHTML: str,
+        _oxyAdult: function (cls) {
+          return cls; // an adult, so each class stands
+        },
+        oxyLimitNote: function () {
+          return ''; // no limit, so no words
+        },
         sanitizeFname: str,
         smoothVals: function (v) {
           return v.slice();
@@ -116862,9 +116870,9 @@
           'sanitizeFname',
           // oxydex-profile.js owns the altitude shift; 0 is its sea-level answer
           'function upSpo2Adj() { return 0; }\nvar UP = {};\n' +
-            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
             src +
-            '\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+            '\nfunction oxyLimitNote() { return ""; }\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
         )(
           win,
           docStub,
@@ -117348,7 +117356,7 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
               src +
               '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
           )(
@@ -125350,7 +125358,7 @@
           var tail = '';
           if (f === 'oxydex-util.js')
             tail =
-              '\nObject.assign(window, { escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname, oxyFallsLeftOut: oxyFallsLeftOut, _oxyOdiBand: _oxyOdiBand, _oxyOdiShownBand: _oxyOdiShownBand });';
+              '\nObject.assign(window, { escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname, oxyFallsLeftOut: oxyFallsLeftOut, _oxyOdiBand: _oxyOdiBand, _oxyOdiShownBand: _oxyOdiShownBand, _oxyAdult: _oxyAdult });';
           if (f === 'oxydex-render.js')
             tail = '\nreturn { renderAll: renderAll, lineChart: lineChart, spikeTimeline: spikeTimeline, pb: oxyPbTrendCard, sol: oxySolTrendCard, odi4: oxyOdi4DeltaCard };';
           var out = new Function('__scope', 'with (__scope) { return (function () {' + code.replace(/^import[\s\S]*?;\s*$/gm, '').replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '') + tail + '\n})(); }')(
@@ -125705,8 +125713,9 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            src +
-              '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] +
+              src +
+              '\nfunction oxyLimitNote() { return ""; }\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
           )(
             { OxyDex: { _bare: bare, setHooks: function () {} }, OxyRegistry: OR },
             docStub,
@@ -173629,6 +173638,177 @@
       }
     });
 
+    group('OxyDex, the night as shown under a limit of the profile (#29280)', 'oxydex-fusion · oxydex-util · oxydex-render · dex-profile · absence · limits', function (T) {
+      var P = env.DexProfile,
+        shown = env.oxyShownNight,
+        note = env.oxyLimitNote,
+        table = env.buildFullMetricsTable;
+      T.ok('ANTI-VACUITY · the seam is wired', !!P && [shown, note, table, env.setEcgByDate, env.swapUpClassOk].every(Boolean));
+      if (!P || !shown || !note || !table || !env.setEcgByDate || !env.swapUpClassOk) return;
+      var t0 = Date.UTC(2026, 0, 1, 22);
+      var night = function () {
+        return {
+          date: '2026-01-01',
+          t0Ms: t0,
+          stats: { durationMin: 420, meanSpo2: 96, minSpo2: 85, meanHr: 58, minHr: 50, maxHr: 80 },
+          odi4: { rate: 7.9, count: 55 },
+          hrv: { hrSdnn: 3.8, pnn3: 11, rmssd: 1.4, rsaProxy: 0.5, hrFloor: 52 },
+          hrAdv: { rmssd: 1.4, p5: 51 },
+          hrProf: { decCapacity: 2.2, apEn: 0.6, hrSkew: 0.1 },
+          poincare: { sd1: 1.1 },
+          respRate: { rate: 14 },
+          hrFreq: { hrLfHf: 2.5 },
+          rmssdArc: { rmssdArcSlope: 0.1 },
+          hrCV: { hrCV: 6.5 },
+          hrEnt: { sampEn: 0.7 },
+          hrAsym: { hrAsym: 0.2 },
+          ahiEst: { ahiLapatA2a: 11.9, ahiODI4: 9.1, ahiKulkas: 8.8 },
+          stab: { score: 61, grade: 'C', gradeClass: 'warn' },
+          sbii: { sbii: 600, sbiiQ: 5 },
+          pred3p: { pred3p: 7.6, pred3pQ: 4 },
+          recovCV: { recovSlopeCV: 0.4, recovSlopeCVlabel: 'Consistent arousal' },
+          spo2Shape: { spo2Skew: -2, spo2SkewLabel: 'Severe hypoxemia' },
+          stageProxy: { remProxyLabel: 'Implausible — estimator unreliable, not a high-REM night' },
+          cross: { state: 'stable' }, // a graded word in a field that is no label
+          summary: { ranked: [1], top5: [1], overallScore: 4, impression: 'Significant burden', impressionCites: ['x'] },
+          flags: [
+            { code: 'HRV_LOW(1.4)', sev: 'warn' },
+            { code: 'ODI4_ABNORMAL', sev: 'bad' },
+            { code: 'SHORT_RECORD', sev: 'info' },
+            { code: 'HRV_FLOOR_HIGH(80)', sev: 'info' }
+          ]
+        };
+      };
+      var ecg = function (v) {
+        return {
+          recording: { startEpochMs: t0, durationMin: 420 },
+          hrv: { time: { hr: 58, rmssd: 41.7, sdnn: 77.3, pnn50: 12.1 } },
+          apnea: { cvhrIndex: 7.3, cvhrEvents: 51 },
+          morphology: { afScreen: { verdict: v } }
+        };
+      };
+      var under = function (set, verdict, fn) {
+        var m = {};
+        P._setStore({
+          getItem: function (k) {
+            return k in m ? m[k] : null;
+          },
+          setItem: function (k, v) {
+            m[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete m[k];
+          }
+        });
+        Object.keys(set).forEach(function (k) {
+          P.setManual(k, set[k]);
+        });
+        env.setEcgByDate(verdict ? { '2026-01-01': ecg(verdict) } : {});
+        var old = env.swapUpClassOk(function () {
+          return P.limits(null).oximetry.classOk;
+        });
+        try {
+          var raw = night(),
+            before = JSON.stringify(raw),
+            v = shown(raw);
+          return fn(v, table(v), JSON.stringify(raw) === before);
+        } finally {
+          env.swapUpClassOk(old);
+          env.setEcgByDate({});
+          P._setStore(null);
+        }
+      };
+      var beat = function (v) {
+        return [v.hrv.hrSdnn, v.hrv.pnn3, v.hrv.rmssd, v.hrv.rsaProxy, v.hrAdv.rmssd, v.hrProf.decCapacity, v.hrProf.apEn].concat(
+          ['poincare', 'respRate', 'hrFreq', 'rmssdArc', 'hrCV', 'hrEnt', 'hrAsym'].map(function (k) {
+            return v[k];
+          })
+        );
+      };
+      var gone = function (v) {
+        return beat(v).filter(function (x) {
+          return x === null;
+        }).length;
+      };
+      var codes = function (v) {
+        return v.flags
+          .map(function (f) {
+            return f.code.replace(/\(.*/, '');
+          })
+          .join(' ');
+      };
+      // [value cell, note cell] of one row of the full table
+      var row = function (html, name) {
+        var hit = (html.match(/<tr>[\s\S]*?<\/tr>/g) || [])
+          .map(function (r) {
+            return (r.match(/<td[\s\S]*?<\/td>/g) || []).map(function (c) {
+              return c.replace(/<[^>]*>/g, '').trim();
+            });
+          })
+          .filter(function (c) {
+            return c[0] && c[0].slice(-name.length) === name;
+          })[0];
+        return hit ? [hit[1], hit[5]] : null;
+      };
+      var pills = function (html) {
+        return (html.match(/class="pill pill-/g) || []).length;
+      };
+
+      under({ age: 40 }, 'no-af', function (v, html, same) {
+        T.eq('CONTROL · age 40 and no limit → each beat number, class and flag stands', [gone(v), v.ahiEst.ahiLapatA2a, v.stab.grade, v.sbii.sbiiQ, v.flags.length, same], [0, 11.9, 'C', 5, 4, true]);
+        T.eq('CONTROL · the table has the ECG rows and grades', [row(html, 'rMSSD')[0], row(html, 'CVHR index')[0], pills(html) > 2, /Severe hypoxemia/.test(html)], ['41.7', '7.3', true, true]);
+      });
+      under({ age: 40, afib: 'yes' }, null, function (v, html, same) {
+        T.eq('🔴 told AF, no ECG → all 14 beat numbers are absent', gone(v), 14);
+        T.eq('…the pulse, the floor and the oxygen numbers stay', [v.stats.meanHr, v.hrv.hrFloor, v.hrAdv.p5, v.odi4.rate, v.ahiEst.ahiLapatA2a, v.stab.grade], [58, 52, 51, 7.9, 11.9, 'C']);
+        T.eq('…the low-HRV flag goes and the others stay', codes(v), 'ODI4_ABNORMAL SHORT_RECORD HRV_FLOOR_HIGH');
+        T.ok('…the stored night does not change', same);
+        var r = row(html, 'HR-Var proxy');
+        T.ok('…the row shows no number and says why', !!r && r[0] === '—' && /atrial fibrillation/.test(r[1]), r);
+        T.ok('…and the mean rate has its words', /atrial fibrillation/.test(row(html, 'Mean HR')[1]), row(html, 'Mean HR'));
+      });
+      under({ age: 40, afib: 'yes' }, 'no-af', function (v, html) {
+        T.eq('🔴 the ECG of the night goes before the profile: no AF → the beat numbers stay', [gone(v), row(html, 'rMSSD')[0]], [0, '41.7']);
+      });
+      under({ age: 40, afib: 'no' }, 'possible-af', function (v, html) {
+        T.eq('🔴 a possible AF on the ECG refuses against a "no"', [gone(v), row(html, 'rMSSD')[0], row(html, 'SDNN')[0], row(html, 'pNN50')[0], row(html, 'CVHR index')[0]], [14, '—', '—', '—', '—']);
+        T.ok('…with the words of the ECG', /ECG of this night/.test(row(html, 'rMSSD')[1]), row(html, 'rMSSD'));
+      });
+      under({ age: 40, afib: 'yes' }, 'insufficient', function (v) {
+        T.eq('🔴 an ECG screen that could not decide counts as no screen', gone(v), 14);
+      });
+      under({ age: 40, betablk: 'yes' }, 'no-af', function (v, html) {
+        T.eq('🔴 beta blocker → the numbers stay', [gone(v), row(html, 'rMSSD')[0], row(html, 'CVHR index')[0]], [0, '41.7', '7.3']);
+        T.ok('…each with its words', /same dose/.test(row(html, 'rMSSD')[1]) && /read low/.test(row(html, 'CVHR index')[1]) && /medicine lowers/.test(row(html, 'Mean HR')[1]), [
+          row(html, 'rMSSD'),
+          row(html, 'CVHR index'),
+          row(html, 'Mean HR')
+        ]);
+      });
+      under({ age: 14 }, 'no-af', function (v, html, same) {
+        T.eq(
+          '🔴 below 18 → no estimate of the AHI, no grade and no risk group',
+          [v.ahiEst.ahiLapatA2a, v.ahiEst.ahiODI4, v.ahiEst.ahiKulkas, v.stab.grade, v.sbii.sbiiQ, v.pred3p.pred3pQ],
+          [null, null, null, 'no class', null, null]
+        );
+        T.eq('…the measured numbers stay', [gone(v), v.odi4.rate, v.stab.score, v.sbii.sbii, v.pred3p.pred3p, same], [0, 7.9, 61, 600, 7.6, true]);
+        T.eq('…only a flag that states a fact of the record stays', codes(v), 'SHORT_RECORD');
+        T.ok('…the summary says why and gives what was measured', /below 18/.test(v.summary.impression) && /lowest SpO₂ 85%, ODI-4 7\.9\/hr/.test(v.summary.impression), v.summary.impression);
+        T.eq('…with no ranked finding', [v.summary.ranked.length, v.summary.top5.length, v.summary.overallScore], [0, 0, null]);
+        T.eq('🔴 the table has no grade and no adult limit', [pills(html), /≥94|&lt;5<|≥88/.test(html)], [0, false]);
+        T.ok('🔴 …and no class word, but a word about the reliability stays', !/Severe hypoxemia|Consistent arousal/.test(html) && /estimator unreliable/.test(html));
+      });
+      T.eq('a night with no note of a limit gives no words', [note({}, ['hrv']), note(null, ['hrv'])], ['', '']);
+
+      var src = env.sources || {},
+        ren = src['oxydex-render.js'] || '',
+        app = src['oxydex-app.js'] || '';
+      if (ren && app) {
+        T.ok('🔴 the page draws the shown view of each night', /Object\.values\(allNights\)\s*\.map\(window\.oxyShownNight \|\| Object\)/.test(ren));
+        T.ok('🔴 the CSV export reads the shown view', /oxyShownNight/.test(app.slice(app.indexOf('function exportCSV'))));
+      }
+    });
+
     group('Dex-Profile limits — medicine, rhythm and an age below 18 (#29280)', 'dex-profile · absence · limits', function (T) {
       var DP = env.DexProfile;
       if (!DP || typeof DP.limits !== 'function') {
@@ -199902,7 +200082,13 @@
       var oscSrc = oi >= 0 && oe > oi ? R.slice(oi, R.lastIndexOf('} else {', oe)) + '}' : null;
       T.ok('R · the periodic-breathing verdict extracted', !!oscSrc);
       if (oscSrc) {
-        var osc = new Function('n', 'var escHTML = String; var evBadge = function () { return ""; }; var html = ""; ' + oscSrc + ' return html;');
+        var osc = new Function(
+          'n',
+          'var escHTML = String; var evBadge = function () { return ""; }; var html = ""; ' +
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] +
+            oscSrc +
+            ' return html;'
+        );
         T.ok('R · no oscillation computed ⇒ not measured, never "Clear"', osc({}).indexOf('Clear') < 0 && osc({}).indexOf('not measured') >= 0, osc({}));
         T.ok('R · CONTROL · a computed search with 0 flagged windows ⇒ Clear', osc({ osc: { episodeCount: 0 } }).indexOf('Clear') >= 0);
       }
@@ -208865,8 +209051,8 @@
       T.ok('the hero block of OxyDex sliced', a >= 0 && b > a);
       if (a >= 0 && b > a) {
         var bandAt = OX.indexOf('\nfunction _oxyHeadOdi('),
-          fns = String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand)\([\s\S]*?^\}\n/gm) || [],
-          band = bandAt < 0 || fns.length !== 3 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandAt) + 3) + fns.join('');
+          fns = String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || [],
+          band = bandAt < 0 || fns.length !== 4 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandAt) + 3) + fns.join('');
         T.ok('the value and band functions of the hero sliced', band.length > 60 && band.length < 2400);
         // The hero reads the class of the Stability Score through the one helper of the render file.
         var gradeAt = OX.indexOf('\nfunction stabGradeClass('),

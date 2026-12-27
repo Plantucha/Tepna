@@ -10226,20 +10226,21 @@
   /* THE LIMITS OF THE PERSON (board #29280, section 2). A beta blocker, atrial fibrillation or an age below 18
      takes the meaning from the VO₂ estimate, the zones or the readiness score. The number is then null, and the
      record carries the words, so each surface and the export say why it is absent (§∅). */
-  function _oxyRefusal(key) {
-    var L = _ui.profileLimits(),
+  // `lim` is optional: the limits of one night, where an ECG screen of that night counts too.
+  function _oxyRefusal(key, lim) {
+    var L = lim || _ui.profileLimits(),
       r = L && L[key];
     return r && r.action === 'refuse' ? r : null;
   }
-  function oxyLimitVo2(v) {
-    var no = v ? _oxyRefusal('vo2') : null;
+  function oxyLimitVo2(v, lim) {
+    var no = v ? _oxyRefusal('vo2', lim) : null;
     return no ? { vo2est: null, vo2Low: null, vo2High: null, hrRest: v.hrRest != null ? v.hrRest : null, hrMax: null, refusedText: no.text } : v;
   }
-  function oxyLimitKarv(k) {
+  function oxyLimitKarv(k, lim) {
     if (!k) return k;
-    var z = _oxyRefusal('zones'),
-      s = _oxyRefusal('hrvScore'),
-      L = _ui.profileLimits();
+    var z = _oxyRefusal('zones', lim),
+      s = _oxyRefusal('hrvScore', lim),
+      L = lim || _ui.profileLimits();
     if (z) k = Object.assign({}, k, { hrMax: null, hrr: null, zones: null, allZones: [], recZones: [], mafHR: null, mafAdj: null, lthr: null, lthrNote: null, zonesRefusedText: z.text });
     // The MAF rate comes from the age alone, so an entered highest rate does not repair it for a beta blocker.
     var bb =

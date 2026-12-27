@@ -664,9 +664,11 @@
   };
   function limits(profile, ctx) {
     var p = profile || get();
-    var screen = ctx && ctx.afScreen != null ? String(ctx.afScreen) : null;
+    // ECGDex writes `possible-af`, `occasional-irregular`, `no-af` or `insufficient`. A screen that read
+    // nothing is no screen, so the answer of the person counts then.
+    var screen = ctx && ctx.afScreen != null && ctx.afScreen !== 'insufficient' ? String(ctx.afScreen) : null;
     var bb = p.betablk === 'yes';
-    var af = screen === 'possible' ? 'afScreen' : p.afib === 'yes' && screen == null ? 'afTold' : null;
+    var af = screen === 'possible' || screen === 'possible-af' ? 'afScreen' : p.afib === 'yes' && screen == null ? 'afTold' : null;
     var minor = p.ageUnder18 != null;
     // A highest rate the person typed did not come from the age formula. The age and the medicine do
     // not spoil it, so it also carries the VO₂ estimate and the zones of a person on a beta blocker.

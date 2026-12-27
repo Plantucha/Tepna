@@ -64,6 +64,7 @@ function upGivenBy(field) {
 }
 
 function upLoad() {
+  _upClassOk = null;
   _upGiven = { age: false, sex: false };
   // Persistence delegated to the shared DexProfile engine (key `tepna_profile`,
   // PROFILE-UNIFY-BRIEF). UP stays the runtime source of truth so EVERY OxyDex
@@ -196,6 +197,17 @@ function upLimits() {
   } catch {
     return null;
   }
+}
+
+/* False when the profile says that the person is below 18. The answer is kept until the profile is read again,
+   because each tile of each night asks for it. */
+var _upClassOk = null;
+function upClassOk() {
+  if (_upClassOk == null) {
+    var L = upLimits();
+    _upClassOk = !(L && L.oximetry && !L.oximetry.classOk);
+  }
+  return _upClassOk;
 }
 
 function upVO2category(vo2rel) {
@@ -651,6 +663,7 @@ function openProfile() {
 // ESM-MIGRATION deep-3: publish the cross-file surface (dsp's upVO2category reach-in,
 // render's upSpo2Adj/profileAutoDetectUpdate calls, the app/data-act profile controls).
 Object.assign(window, {
+  upClassOk,
   oxyPoolPhrase,
   oxyAutoDetect,
   upSpo2Adj,

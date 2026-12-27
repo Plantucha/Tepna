@@ -257,6 +257,11 @@ function oxyFallsLeftOut(odi) {
   return one(fast, 'faster than 1.5 % per second').concat(one(k - fast, 'weak or lost pulse signal'));
 }
 
+/* THE ONE GATE OF AN ADULT CLASS (#29280). Below 18 the page shows the number and no class, so each helper that
+   writes a grade sends it through here. `none` is what the helper writes for "no class". */
+function _oxyAdult(cls, none) {
+  return typeof window !== 'undefined' && typeof window.upClassOk === 'function' && !window.upClassOk() ? none || '' : cls;
+}
 /* The one ODI-4 band of the hero, the sidebar badge and the phone header: under 5, 5 to 15, and 15
    events an hour or more. An absent index has no band. */
 function _oxyOdiBand(rate) {
