@@ -258,6 +258,7 @@
         respRateReason: _absenceReason(json.hrv, !!(rrStats && rrStats.sd != null)),
         respRateMedian: rrStats && rrStats.median != null ? rrStats.median : freq.respRate != null ? freq.respRate : null,
         crcLink: cr.crcLink != null ? cr.crcLink : null,
+        crcLinkReason: cr.crcLinkReason != null ? cr.crcLinkReason : null,
         plvBaseline: cr.plvBaseline != null ? cr.plvBaseline : null,
         plvDuringSurges: cr.plvDuringSurges != null ? cr.plvDuringSurges : null,
         plvReason: _absenceReason(json.cardiorespiratory, cr.plvBaseline != null && cr.plvDuringSurges != null),
@@ -698,7 +699,9 @@
               ? null
               : ecg.crcLink === 'not shown'
                 ? 'the ECG shows no link between breath and heart rate above chance'
-                : 'the ECG export has no chance level for the phase lock'
+                : ecg.crcLinkReason != null
+                  ? 'the ECG gives no chance level for the phase lock: ' + ecg.crcLinkReason
+                  : 'the ECG export has no chance level for the phase lock'
     };
     /* Present only when an apnea had no time, as `tMsReason` is in the fusion writer, so the bytes of
        a fully timed night do not move. */

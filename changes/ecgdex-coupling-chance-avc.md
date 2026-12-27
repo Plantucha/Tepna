@@ -13,4 +13,4 @@ nodes: [ecgdex, glucodex, oxydex, cpapdex]
 - `couplingStrength` is `null` with the reason "retired". No source gave its weights.
 - GlucoDex no longer reads the coupling strength, also not from old exports. Its autonomic risk uses the slope and the surges, so the number can change. Its export has no `couplingStrength` and no `couplingRisk`.
 - OxyDex shows the two PLV values and draws no conclusion on the surges.
-- CPAPDex shows "Coupling drop" only on a night with a link.
+- CPAPDex shows "Coupling drop" only on a night with a link. With no chance level it gives the reason of the ECG.

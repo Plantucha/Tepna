@@ -78830,6 +78830,34 @@
         T.ok('COUPLING · the card says that no link also gives a value', /with no link also give a value/.test(cv));
         T.ok('COUPLING · the card draws no conclusion on the surges and names no withdrawn source', !/raises confidence|explains them less|2605\.18802/.test(cv));
       });
+      /* The words of the verdict, from the note, the tile and the pills (Tern #29628). */
+      var verdict = function (over) {
+        var rv = Object.assign(baseR(), { crc: Object.assign({}, rBoth.crc, { crcPLV: 0.6, crcShifts: 19, crcPLVChance: 0.52, crcShareAbove: 0.21 }, over) });
+        cap.renderCRC(rv);
+        return {
+          card: String(el('crcBody').innerHTML),
+          tile: tileOf(tiles(rv), 'CR Coupling'),
+          link: rowOf({ crc: rv.crc }, 'Coupling link') || [],
+          share: rowOf({ crc: rv.crc }, 'Windows above chance') || []
+        };
+      };
+      var yes = verdict({ crcLink: 'shown', crcLinkReason: null }),
+        no = verdict({ crcLink: 'not shown', crcLinkReason: null }),
+        un = verdict({ crcLink: null, crcLinkReason: 'record under 40 min', crcPLVChance: null, crcShareAbove: null });
+      var ABOVE = /The PLV is above all 19 copies/,
+        BELOW = /The PLV is not above all 19 copies/;
+      T.eq('LINK · the card gives the sentence of its verdict', [ABOVE.test(yes.card), BELOW.test(yes.card), ABOVE.test(no.card), BELOW.test(no.card)], [true, false, false, true]);
+      T.eq('LINK · …and the row does', [ABOVE.test(yes.link[5]), BELOW.test(yes.link[5]), ABOVE.test(no.link[5]), BELOW.test(no.link[5])], [true, false, false, true]);
+      T.ok('LINK · a refused verdict gives its reason, and neither sentence', /No chance level: record under 40 min/.test(un.card) && !ABOVE.test(un.card) && !BELOW.test(un.card));
+      T.eq(
+        'LINK · the tile gives the verdict of the record',
+        [yes, no, un].map(function (v) {
+          return (/PLV · ([^<]*)</.exec(v.tile) || [])[1];
+        }),
+        ['link shown', 'link not shown', 'no chance level']
+      );
+      T.ok('LINK · the share of windows is in percent on the card', /<b>21 %<\/b> of windows above chance/.test(yes.card), yes.card.slice(0, 400));
+      T.eq('LINK · …and in the row', [yes.share[1], un.share[1]], [21, 'no estimate']);
       T.eq('COUPLING · the surge row has no target', (rowOf({ crc: rBoth.crc }, 'PLV surge vs base') || []).slice(3, 5), ['—', 'neutral']);
       var trendColour = function (over) {
         cap.renderSleep(Object.assign({}, graded, over, { longRec: false }));
@@ -99012,8 +99040,9 @@
           fa = 0.25,
           fb = 0.25;
         while (t < secs) {
+          if (o.hole && t >= o.hole && t < o.hole + 300) t = o.hole + 300;
           var slow = o.slow ? o.slow * Math.sin(2 * Math.PI * 0.08 * t) : 0;
-          var rr = 60 / (60 + 1.5 * Math.sin(o.link ? own : other) + 2 * slow + gauss());
+          var rr = 60 / (60 + 1.5 * Math.sin(o.link ? own : other) + 2 * slow + (o.near ? o.near * Math.sin(2 * Math.PI * 0.14 * t) : 0) + gauss());
           t += rr;
           fa += 0.02 * (0.25 - fa) + 0.0025 * gauss();
           fb += 0.02 * (0.25 - fb) + 0.0025 * gauss();
@@ -99075,6 +99104,192 @@
       mute[5000] = 1;
       T.eq('a mark takes its two windows from the record', D.plvWindows(still, still, mute, 0, 240, 120, 0, N).leftOut, 2);
       T.eq('…and moves with the breath, so a copy loses it twice, and the seam', D.plvWindows(still, still, mute, 2410, 240, 120, 0, N).leftOut, 6);
+
+      /* The rule of the chance level, one leg for each part of it (Tern #29628). The phases wander at random and hold no
+         link. The windows of "the record" are written here, so each limit is met from both sides. */
+      var free = new Uint8Array(N),
+        walk = function (seed) {
+          var c = new Float64Array(N),
+            s = new Float64Array(N),
+            a = 0;
+          for (var i = 0; i < N; i++) {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            a += 0.4 * (seed / 4294967296 - 0.5);
+            c[i] = Math.cos(a);
+            s[i] = Math.sin(a);
+          }
+          return { c: c, s: s };
+        },
+        wa = walk(3),
+        wb = walk(4),
+        windows = function (n, v) {
+          return Array.from({ length: n }, function () {
+            return { at: 0, plv: v };
+          });
+        },
+        chance = function (rows, marks) {
+          return D.crcChance(wa, wb, marks || free, rows, 240, 120, 4);
+        };
+      var copies = [];
+      for (var k = 1; k <= 19; k++) copies.push(D.plvWindows(wa, wb, free, Math.round((k * N) / 20), 240, 120, 0, N).win);
+      var avg = copies.map(function (w) {
+        return (
+          w.reduce(function (p, q) {
+            return p + q.plv;
+          }, 0) / w.length
+        );
+      });
+      var top = Math.max.apply(null, avg),
+        second = avg.slice().sort(function (p, q) {
+          return q - p;
+        })[1];
+      T.ok('control: the highest copy stands apart from the next one', top - second > 0.001, top + ' · ' + second);
+      T.eq(
+        'the limit is the HIGHEST copy: just over it is a link, between it and the next one is none',
+        [chance(windows(30, top + 0.0005)).crcLink, chance(windows(30, (top + second) / 2)).crcLink],
+        ['shown', 'not shown']
+      );
+      var pool = [].concat.apply([], copies);
+      var share = chance(pool).crcShareAbove;
+      T.ok('about 5 % of the windows of the copies are above the chance level of a window', share > 0.04 && share < 0.06, String(share));
+      T.eq(
+        'the record needs 20 windows',
+        [19, 20].map(function (n) {
+          var c = chance(windows(n, 1));
+          return [c.crcLink, c.crcLinkReason];
+        }),
+        [
+          [null, 'too few windows: the record keeps 19 whole windows of 60 s, and the chance level needs 20'],
+          ['shown', null]
+        ]
+      );
+      // the first half has no vote: the copy moved by one half keeps nothing, and the first and the last copy keep many
+      var half = new Uint8Array(N).fill(1, 0, N / 2),
+        starved = chance(windows(30, 1), half);
+      T.ok('control: the last copy keeps enough windows', D.plvWindows(wa, wb, half, Math.round((19 * N) / 20), 240, 120, 0, N).win.length >= 20);
+      T.eq(
+        'the copy with the FEWEST windows decides',
+        [starved.crcLink, starved.crcWindowsMinShift, starved.crcLinkReason],
+        [null, 0, 'too few windows: a shifted copy keeps 0 whole windows of 60 s, and the chance level needs 20']
+      );
+
+      /* The cells with no vote, by arithmetic: a window of 240 cells starts at each 120 cells. */
+      var left = function (M, spans) {
+        var n = 0;
+        for (var a = 0; a + 240 <= M; a += 120)
+          if (
+            spans.some(function (s) {
+              return a < s[1] && a + 240 > s[0];
+            })
+          )
+            n++;
+        return n;
+      };
+      var minutes = Array.from({ length: 12 }, function (_v, i) {
+        return { tMin: 5 * i };
+      });
+      var couple = function (r, cor) {
+        return D.cardiorespCoupling(r.nn, r.tt, r.x, r.ref, 130, null, minutes, cor || null);
+      };
+      var ends = function (M) {
+        return [
+          [0, 80],
+          [M - 80, M]
+        ];
+      };
+      var tail = make({ min: 45, link: true });
+      var seen = [0, 10, 20].map(function (cut) {
+        var n = tail.nn.length - cut;
+        var c = couple({ nn: tail.nn.slice(0, n), tt: tail.tt.slice(0, n), ref: tail.ref.slice(0, n), x: tail.x });
+        return [c.crcWindowsLeftOut, left(c.nGrid, ends(c.nGrid)), left(c.nGrid, [[0, 80]])];
+      });
+      T.eq(
+        'the first and the last 20 s have no vote',
+        seen.map(function (v) {
+          return v[0];
+        }),
+        seen.map(function (v) {
+          return v[1];
+        })
+      );
+      T.ok(
+        'control: the end of a record takes a window of its own',
+        seen.some(function (v) {
+          return v[1] > v[2];
+        }),
+        JSON.stringify(seen)
+      );
+      var holes = [1500, 1510, 1520].map(function (s) {
+        var hr = make({ min: 60, link: true, hole: s }),
+          hc = couple(hr),
+          at = hr.tt.findIndex(function (v) {
+            return v > s + 290;
+          }),
+          from = Math.floor((hr.tt[at - 1] - hr.tt[0]) * 4) + 1,
+          to = Math.floor((hr.tt[at] - hr.tt[0]) * 4) + 1,
+          want = function (a, b) {
+            return left(hc.nGrid, ends(hc.nGrid).concat([[from - a, to + b]]));
+          };
+        return { got: hc.crcWindowsLeftOut, both: want(80, 80), after: want(0, 80), before: want(80, 0) };
+      });
+      var each = function (f) {
+        return holes.map(function (h) {
+          return h[f];
+        });
+      };
+      T.eq('a hole and the 20 s on each side have no vote', each('got'), each('both'));
+      T.ok('control: 20 s on one side only gives another count', String(each('both')) !== String(each('after')) && String(each('both')) !== String(each('before')), JSON.stringify(holes));
+
+      /* A corrected beat: its span reaches from the beat before it to the beat behind it, and its value reaches nothing. */
+      var plain = make({ min: 60, link: true }),
+        cell = function (i) {
+          return (plain.tt[i] - plain.tt[0]) * 4;
+        },
+        only = function (i) {
+          return plain.nn.map(function (_v, q) {
+            return q === i ? 1 : 0;
+          });
+        },
+        before = couple(plain).crcWindowsLeftOut,
+        across = function (lo, hi) {
+          for (var i = 600; i < 3000; i++) {
+            var B = 120 * Math.ceil((cell(i + lo) + 2) / 120); // the edge lies well between the two beats, on both sides
+            if (cell(i + hi) > B + 1) return i;
+          }
+          return -1;
+        };
+      // a window edge between two beats: the mark then takes three windows, and two when its span is cut on that side
+      var early = across(-1, 0),
+        late = across(0, 1);
+      T.ok('control: both cases are in the record', early > 0 && late > 0 && early !== late, early + ' · ' + late);
+      T.eq('the span of a corrected beat starts at the beat before it', couple(plain, only(early)).crcWindowsLeftOut - before, 3);
+      T.eq('…and ends at the beat behind it', couple(plain, only(late)).crcWindowsLeftOut - before, 3);
+      var wild = Object.assign({}, plain, { nn: plain.nn.slice(), x: plain.x.slice() }),
+        marks = only(-1);
+      [500, 800, 1100, 1400, 1700, 2000, 2300, 2600, 2900, 3200].forEach(function (i) {
+        marks[i] = 1;
+        wild.nn[i] = 1200;
+        wild.x[plain.ref[i]] = 1400;
+      });
+      var tame = couple(plain, marks),
+        odd = couple(wild, marks);
+      T.eq('control: the breath rate is the same', odd.respFromEDR, tame.respFromEDR);
+      T.eq('the value of a corrected beat does not reach the windows beside it', [odd.crcPLV, odd.crcPLVChance, odd.epochCRC], [tame.crcPLV, tame.crcPLVChance, tame.epochCRC]);
+      T.ok('control: the 5 min series has its points', tame.epochCRC.length >= 10, String(tame.epochCRC.length));
+
+      var near = run({ min: 60, link: true, near: 6 });
+      T.ok('a rhythm 0.11 Hz from the breath rate stays out of the band', near.crcPLV > 0.8, String(near.crcPLV));
+      var steady = Object.assign({}, plain, {
+        nn: plain.nn.map(function () {
+          return 777.7;
+        })
+      });
+      T.eq('the rounding error of a constant rate is no phase', [couple(steady).crcPLV, /no swing/.test(String(couple(steady).crcPLVReason))], [null, true]);
+      /* The rate of this record follows the height by one beat, a quarter of a breath. So the peak of the curve on the page
+         is in the second quarter of the breath, and it is in the last one when the curve runs backward. */
+      var pc = linked.phaseCurve,
+        peak = pc.indexOf(Math.max.apply(null, pc));
+      T.ok('the curve on the page runs forward in time', peak >= 2 && peak <= 6, peak + ' of ' + pc.join(' '));
     });
 
     group('Coupling readers — no other app draws a conclusion from the ECGDex phase lock', 'glucodex-app · oxydex-fusion · cpapdex-coimport · #29537', function (T) {
@@ -99089,6 +99304,33 @@
         T.eq('CPAPDex reads the verdict of the ECG night', [ecg('shown').crcLink, ecg('not shown').crcLink, ecg().crcLink], ['shown', 'not shown', null]);
         var src = (env.sources || {})['cpapdex-coimport.js'] || '';
         T.ok('…and gives a drop only on a night with a link', /var plvDrop = ecg\.crcLink === 'shown' &&/.test(src));
+      }
+      if (CO && typeof CO.autonomicCorroboration === 'function') {
+        var T0 = Date.UTC(2026, 5, 10, 23);
+        var why = function (cr) {
+          CO.reset();
+          CO.ingest(
+            {
+              schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+              recording: { startEpochMs: T0, durationMin: 480 },
+              hrv: { time: { rmssd: 42, sdnn: 76, hr: 58 } },
+              apnea: {},
+              cardiorespiratory: Object.assign({ crcPLV: 0.6, plvBaseline: 0.6, plvDuringSurges: 0.5 }, cr),
+              ganglior_events: [{ t: '23:30:00', tMs: T0 + 1800000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 }]
+            },
+            'ecg.json'
+          );
+          var o = CO.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 28800000, therapyHours: 8, sessions: [{ t0Ms: T0, endMs: T0 + 28800000, events: [{ type: 'OA', tMs: T0 + 1800000 }] }] });
+          CO.reset();
+          return o ? [o.plvDrop, o.plvReason] : null;
+        };
+        T.eq('a night with a link has its drop', why({ crcLink: 'shown' }), [0.1, null]);
+        T.eq('a night with no link says so', why({ crcLink: 'not shown' }), [null, 'the ECG shows no link between breath and heart rate above chance']);
+        T.eq('a refused chance level gives the reason of the ECG', why({ crcLink: null, crcLinkReason: 'record under 40 min' }), [
+          null,
+          'the ECG gives no chance level for the phase lock: record under 40 min'
+        ]);
+        T.eq('an old export has no such key, and only then the export is the cause', why({}), [null, 'the ECG export has no chance level for the phase lock']);
       }
       var g = (env.sources || {})['glucodex-app.js'] || '';
       T.ok('control: the GlucoDex source is here', g.indexOf('function computeFusion(') > 0);
@@ -221990,6 +222232,21 @@
       var raw = E.cardiorespCoupling(r.nn, r.tt, r.int16, r.refIdx, rec.fs, null, r.epochs, r.nnCorrected);
       T.ok('ANTI-VACUITY · the raw-frame and kept-frame couplings differ on this night', JSON.stringify(pick(want)) !== JSON.stringify(pick(raw)), JSON.stringify(pick(want)));
       T.eq('the published crc is the coupling over the KEPT-frame sample indices', pick(r.crc), pick(want));
+      /* The export copies each field of the chance level. The values are written here, so no two of them are equal. */
+      var EXP = env.ECGDex;
+      if (EXP && typeof EXP.buildSummaryExport === 'function') {
+        var said = { crcLink: 'shown', crcLinkReason: 'why', crcPLVChance: 0.51, crcShareAbove: 0.23, crcShifts: 19, crcWindowsMinShift: 77 };
+        var cr = EXP.buildSummaryExport(Object.assign({}, r, { crc: Object.assign({}, r.crc, said) }), { kernel: null, provenance: null, generated: null }).cardiorespiratory;
+        T.eq(
+          'the export carries each field of the chance level',
+          Object.keys(said).map(function (f) {
+            return [f, cr[f]];
+          }),
+          Object.keys(said).map(function (f) {
+            return [f, said[f]];
+          })
+        );
+      } else T.ok('ECGDex.buildSummaryExport is reachable', false);
     });
 
     /* §∅ API-sweep triage row oxydex-cdi-mean-over-nulls — THE CDI THRESHOLDS READ A DROPOUT AS A
