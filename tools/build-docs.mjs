@@ -43,10 +43,67 @@
  * `--check` and `--list-owned` write nothing, so they keep their own reach, and so does every read of
  * a root twin.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync, unlinkSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { writeRootOrDie } from './write-root.mjs';
+
+/** The arguments of this tool. A token outside it stops the run before any read (board #29353). */
+const ARGV = { boolean: ['--check', '--list-owned', '--force-delink', '--selftest'] };
+const IS_CLI = isCliEntry(import.meta.url);
+if (IS_CLI) refuseUnknownArgvOrExit(process.argv.slice(2), ARGV, { tool: 'build-docs' });
+
+/* A SCRIPT IS NOT PAGE TEXT. An app page allows each inline script by its hash, so one changed byte in
+   a script makes the browser refuse it, and the app does not start. A link that a script prints is
+   therefore left as it is: `pageText` applies a function to the text outside the scripts only. */
+const SCRIPT_RE = /(<script\b[\s\S]*?<\/script>)/i;
+function pageText(html, fn) {
+  return html
+    .split(SCRIPT_RE)
+    .map((part, i) => (i % 2 ? part : fn(part)))
+    .join('');
+}
+/** How many inline scripts the page's own policy refuses. A page with no hash in its policy gives 0. */
+function refusedScripts(html) {
+  const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/i);
+  if (!policy || !policy[1].includes("'sha256-")) return 0;
+  let refused = 0;
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (/\bsrc=/.test(m[1]) || /\btype="application\/(ld\+)?json"/.test(m[1])) continue;
+    if (!policy[1].includes(`'sha256-${createHash('sha256').update(m[2]).digest('base64')}'`)) refused++;
+  }
+  return refused;
+}
+/** Replaces each link that `drop` names with a plain span of the class `cls`, outside the scripts. */
+function delinkText(html, drop, cls) {
+  return pageText(html, (t) => t.replace(/<a\b[^>]*?\bhref="([^"]+)"[^>]*?>([\s\S]*?)<\/a>/gi, (m, href, inner) => (drop(href) ? `<span class="${cls}">${inner}</span>` : m)));
+}
+
+/* The self-test uses made-up text, reads no page and writes nothing. The drift rules have their own
+   legs in the probe `buildDocsDriftProbe` (tests/run-tests.mjs), which plants one fault at a time. */
+if (IS_CLI && process.argv.includes('--selftest')) {
+  const code = `x('<a href="gone.html">G</a>')`;
+  const hash = createHash('sha256').update(code).digest('base64');
+  const page = (js) => `<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-${hash}'"><a href="gone.html">G</a><script>${js}</script><a href="kept.html">K</a>`;
+  const out = delinkText(page(code), (h) => h === 'gone.html', 'off');
+  const legs = [
+    ['a dropped link in the page text becomes a span', out.includes('"><span class="off">G</span><script>')],
+    ['a kept link stays a link', out.endsWith('<a href="kept.html">K</a>')],
+    ['a link inside a script stays as it is', out.includes(`<script>${code}</script>`)],
+    ['the policy accepts the script after the change of the page', refusedScripts(out) === 0],
+    ['a changed script is counted as refused', refusedScripts(page(code + ';')) === 1],
+    ['a data block is not a script that runs', refusedScripts(page(code) + '<script type="application/ld+json">{}</script>') === 0],
+    ['a page with no hash in its policy gives 0', refusedScripts('<script>1</script>') === 0],
+    ['an unknown flag is refused', !checkArgv(['--chek'], ARGV).ok],
+    ['CONTROL: the call of package.json is accepted', checkArgv(['--check'], ARGV).ok]
+  ];
+  const bad = legs.filter((l) => !l[1]);
+  for (const [name] of bad) console.error(`✗ ${name}`);
+  console.log(bad.length ? `build-docs selftest: ${bad.length} of ${legs.length} legs failed` : `build-docs selftest: all ${legs.length} legs passed`);
+  process.exit(bad.length ? 1 : 0);
+}
 
 /* Every read keeps its own reach, so this starts at the tool's own checkout. A WRITING run reassigns
    it to the agreed write tree below, or `writeRootOrDie` refuses two checkouts that disagree. */
@@ -149,7 +206,7 @@ function isNonPublic(dir, href) {
   return false; // css/js/img asset — keep
 }
 function mechanicalDelink(html, dir) {
-  return html.replace(/<a\b[^>]*?\bhref="([^"]+)"[^>]*?>([\s\S]*?)<\/a>/gi, (m, href, inner) => (isNonPublic(dir, href) ? `<span class="${DELINK_CLASS}">${inner}</span>` : m));
+  return delinkText(html, (href) => isNonPublic(dir, href), DELINK_CLASS);
 }
 function hasNonPublic(html, dir) {
   return [...html.matchAll(/<a\b[^>]*?\bhref="([^"]+)"[^>]*?>/gi)].some((m) => isNonPublic(dir, m[1]));
@@ -498,6 +555,8 @@ function syncPage(rel) {
     return;
   }
   desired = withAppLd(rel, withFooter(hasNonPublic(root, dir) ? mechanicalDelink(root, dir) : root));
+  const refused = refusedScripts(desired);
+  if (refused) throw new Error(`build-docs: the policy of ${DEPLOY_REL}/${rel} refuses ${refused} of its own inline scripts, so that page would not start`);
   if (handTypedVersions(desired).length) log.handVer.push(rel);
   for (const d of countDrift(desired)) log.countDrift.push(`${rel}: ${d}`);
   const cur = existsSync(docsAbs) ? readFileSync(docsAbs, 'utf8') : null;
