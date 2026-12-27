@@ -99052,6 +99052,40 @@
       T.eq('CONTROL · a duration of "0.00" stays legal, with no rate', duration('0.00'), 'fs null');
     });
 
+    group('CPAPDex EDF header — the header size and a negative count refuse the file', 'cpapdex-edf', function (T) {
+      var E = env.CpapEdf;
+      if (!E || typeof E._buildSyntheticEDF !== 'function' || typeof E.readEDF !== 'function') {
+        T.skip('CpapEdf._buildSyntheticEDF + readEDF exposed', 'CpapEdf not co-loaded in this runner');
+        return;
+      }
+      // The builder writes two signals: a pressure lane and the annotations. Their header is 768 bytes.
+      var SIZE = 184,
+        SPR = 256 + 216 * 2;
+      var answer = function (at, text, cutTo) {
+        var b = E._buildSyntheticEDF({ records: 5 });
+        var u8 = new Uint8Array(b);
+        if (at != null) for (var i = 0; i < 8; i++) u8[at + i] = i < text.length ? text.charCodeAt(i) : 0x20;
+        try {
+          var f = E.readEDF(cutTo == null ? b : b.slice(0, cutTo));
+          return f.recordsRead + ' records ' + Array.from(f.signals['Press.40ms'].data).join(' ');
+        } catch (e) {
+          return e.message;
+        }
+      };
+      var whole = answer(null);
+      T.ok('CONTROL · the file as built reads its five records', /^5 records /.test(whole), whole.slice(0, 80));
+      ['768', '768.0', '', '0'].forEach(function (size) {
+        T.eq('a header size of "' + size + '" gives the same samples', answer(SIZE, size), whole);
+      });
+      ['256', '512', '767', '770', '1024', '100000', '-768'].forEach(function (size) {
+        T.eq('a header size of ' + size + ' refuses the file', answer(SIZE, size), 'EDF: the header states ' + size + ' bytes, and 2 signals need 768 — the start of the samples is unknown');
+      });
+      T.eq('a file that ends inside its signal headers refuses', answer(null, '', 767), 'EDF too short: 767 bytes (the header of 2 signals needs 768)');
+      T.eq('CONTROL · a file that ends at its header reads no record', answer(null, '', 768), '0 records ');
+      T.ok('a negative samples-per-record refuses the file', /^EDF: negative samples-per-record \(-2\) for signal 0 /.test(answer(SPR, '-2')), answer(SPR, '-2').slice(0, 90));
+      T.ok('… and so does one in the annotation lane', /^EDF: negative samples-per-record \(-1\) for signal 1 /.test(answer(SPR + 8, '-1')), answer(SPR + 8, '-1').slice(0, 90));
+    });
+
     group('CPAPDex EDF geometry — ∅ a record of zero bytes, an undeclared count and a flat physical range (Tern batch 126 A1/A2/A3, batch 118 L3)', 'cpapdex-edf · absence', function (T) {
       var E = env.CpapEdf;
       if (!E || typeof E._buildSyntheticEDF !== 'function' || typeof E.readEDF !== 'function') {

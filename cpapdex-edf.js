@@ -260,7 +260,14 @@
     var continuity = edfPlus ? (/EDF\+D/.test(reserved) ? 'D' : /EDF\+C/.test(reserved) ? 'C' : null) : null;
 
     if (!ns || ns < 1) throw new Error('EDF: bad signal count ns=' + ns);
-    if (!headerBytes) headerBytes = 256 + ns * 256;
+    /* THE HEADER SIZE HAS ONE LEGAL VALUE: 256 bytes, and 256 more for each signal. The field was taken
+       as written, so a size of 256 gave the text of the signal headers as samples, and a large size gave
+       a negative count of records. An absent or zero field takes the legal value. Another value refuses,
+       because the file then does not say where its samples start. */
+    var headerSpec = 256 + ns * 256;
+    if (!headerBytes) headerBytes = headerSpec;
+    if (headerBytes !== headerSpec) throw new Error('EDF: the header states ' + headerBytes + ' bytes, and ' + ns + ' signals need ' + headerSpec + ' — the start of the samples is unknown');
+    if (total < headerSpec) throw new Error('EDF too short: ' + total + ' bytes (the header of ' + ns + ' signals needs ' + headerSpec + ')');
 
     // ── per-signal headers (ns × 256 bytes, field-major) ──
     var o = 256;
@@ -312,6 +319,8 @@
        This is the refusal the file already makes for `ns` and for a short header, one field later. */
     for (var g = 0; g < ns; g++) {
       if (sampPerRec[g] == null) throw new Error('EDF: unreadable samples-per-record for signal ' + g + ' ("' + (labels[g] || '') + '") — record geometry unknown');
+      // A negative count moves the start of every later signal back, so it is no geometry either.
+      if (sampPerRec[g] < 0) throw new Error('EDF: negative samples-per-record (' + sampPerRec[g] + ') for signal ' + g + ' ("' + (labels[g] || '') + '") — record geometry unknown');
     }
     /* ⚠ A ZERO record duration is NOT the same absence, and measuring the corpus is what said so.
        `20260612_222819_EVE.edf` writes `0.00` with labels ["EDF Annotations","Crc16"] — ResMed's
