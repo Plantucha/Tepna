@@ -1600,7 +1600,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
      "over N of N"; an empty exclusion list draws none either. */
   function reconciledSub(rm, t) {
     // the hat gives equal weights when it cannot tell the sensors apart
-    var out = t && t.weightsBasis === 'equal' ? 'equal weights, the sensors are not separable' : 'inverse-variance weighted';
+    var untested = t && t.culpritReason === 'separation-not-testable';
+    var out =
+      t && t.weightsBasis === 'equal' ? (untested ? 'equal weights, the data cannot test if the sensors are separable' : 'equal weights, the sensors are not separable') : 'inverse-variance weighted';
     if (!rm) return out;
     if (rm.weightedMeanN != null && rm.weightedMeanOf != null) out += ', over ' + rm.weightedMeanN + ' of ' + rm.weightedMeanOf + ' sources';
     if (rm.weightedMeanExcluded && rm.weightedMeanExcluded.length)
@@ -1789,7 +1791,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return (
       (t.culprit != null
         ? t.culprit + ' carries the largest error variance (\u03C3\u00B2\u2248' + _sig2(t.sigma2[t.culprit]) + ' ' + u + '\u00B2)'
-        : 'The three sensors are not separable at n = ' + t.n + ': the sensor with the largest error variance is not separate from both others, so no sensor is named') +
+        : t.culpritReason === 'separation-not-testable'
+          ? 'The data cannot test if the three sensors are separable at n = ' + t.n + ', so no sensor is named'
+          : 'The three sensors are not separable at n = ' + t.n + ': the sensor with the largest error variance is not separate from both others, so no sensor is named') +
       ' across ' +
       nn +
       ' co-recorded sites over ' +

@@ -590,7 +590,9 @@
       weights: weights,
       /* null when the largest σ² is not separate from both others; `loudest` always holds the argmax. */
       culprit: culprit,
-      culpritReason: culprit == null ? 'sigmas-not-separable' : null,
+      /* `separation` is null when a test had too few pairs or no spread. That is no test result, so it has
+         its own reason. */
+      culpritReason: culprit != null ? null : separation ? 'sigmas-not-separable' : 'separation-not-testable',
       loudest: loudest,
       separation: separation,
       weightsBasis: weighted ? 'inverse-variance' : 'equal',
