@@ -10120,14 +10120,18 @@
        `hrWindow` beside them because its own hrv.time block carries a `window: 'wholeRecord'` label that
        the rate does not obey. The vocabulary is the repo's: 'epochMedian5min' and 'wholeRecord'. */
     const hrIsEpochMedian = longRec && epochs.length > 0;
-    const dispHr = hrIsEpochMedian ? median(epochs.map((e) => e.hr)) : td.hr;
+    /* ∅ AN EPOCH WITH NO RATE HAS NO VOTE (metric audit D6). A null sorts as 0 in `median`, so a record
+       of 60 bpm with half of its epochs null read 30 bpm, and one with no epoch rate read 0 bpm. The
+       median takes the epochs that `hrEpochs` counts. With none of them the rate is null. */
+    const _rated = epochs.filter((e) => Number.isFinite(e.hr));
+    const dispHr = hrIsEpochMedian ? median(_rated.map((e) => e.hr)) || null : td.hr;
     const dispHrWindow = hrIsEpochMedian ? 'epochMedian5min' : 'wholeRecord';
     /* S3 · THE POPULATION BEHIND THE DISPLAY RATE. Every epoch already discloses `acceptedBeats` and
        `hrBasis` (F4), and the record dropped both, so a whole-record `dispHr` over an accepted
        population of 0 read exactly like a rate over every beat of the night. The two arms hold two
        populations: the epoch-median arm rests on the epochs that carried a rate, and the count is
        the accepted beats those epochs summed. `null` where nothing scored, never 0 (§∅). */
-    const _hrEpochs = hrIsEpochMedian ? epochs.filter((e) => e.hr != null) : null;
+    const _hrEpochs = hrIsEpochMedian ? _rated : null;
     const dispHrEpochs = _hrEpochs ? _hrEpochs.length : null;
     const dispHrAcceptedBeats = _hrEpochs
       ? _hrEpochs.some((e) => e.acceptedBeats != null)
