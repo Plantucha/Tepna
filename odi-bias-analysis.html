@@ -22709,6 +22709,13 @@ const OxyDex = window.OxyDex;
   // One beginPath/arc/fill PER POINT costs a full path submission per dot: fine at 2.5k,
   // seconds at 1e5. Group the dots by their draw state (colour × alpha × radius) and submit
   // ONE path per group — same pixels, ~2 orders of magnitude fewer path submissions.
+  // The minimum by a loop, for the same reason as `maxOf`: `Math.min.apply` over 126,000 values
+  // throws (O1, Grebe, board #23221). No value gives null.
+  function minOf(arr) {
+    var m = null;
+    for (var i = 0; i < arr.length; i++) if (m == null || arr[i] < m) m = arr[i];
+    return m;
+  }
   function dotsBatched(ctx, pts, xf, yf, colOf, alphaOf, radOf) {
     var groups = Object.create(null),
       i,
@@ -22843,18 +22850,35 @@ const OxyDex = window.OxyDex;
     return m ? Math.sqrt(se / m) : null;
   }
 
+  /* O3 (Grebe, board #23221, Tern #23229 text 3). A loader fills a bag for ITS source, and
+     `replaceSource` puts the bag in the place of the pairs and the refused rows of that source. A
+     second load of one source then gives the same n, and two loads at one time cannot mix. */
+  function newBag(src) {
+    return { src: src, points: [], refused: [] };
+  }
+  function refuse(bag, id, reason, cov) {
+    bag.refused.push({ src: bag.src, id: id, reason: reason, cov: cov == null ? null : cov });
+  }
+  function replaceSource(bag) {
+    POINTS = POINTS.filter(function (p) {
+      return p.src !== bag.src;
+    }).concat(bag.points);
+    REFUSED = REFUSED.filter(function (r) {
+      return r.src !== bag.src;
+    }).concat(bag.refused);
+  }
   // `cov` is the measured SpO2 share of the night, 0..1, or null when the source publishes none.
-  function addPoint(src, id, odi4, ahi, minSpo2, durMin, ahiSrc, cov) {
+  function addPoint(bag, id, odi4, ahi, minSpo2, durMin, ahiSrc, cov) {
     if (odi4 == null || ahi == null || !isFinite(odi4) || !isFinite(ahi)) {
-      REFUSED.push({ src: src, id: id, reason: odi4 == null || !isFinite(odi4) ? 'no-odi' : 'no-reference-ahi', cov: cov == null ? null : cov });
+      refuse(bag, id, odi4 == null || !isFinite(odi4) ? 'no-odi' : 'no-reference-ahi', cov);
       return false;
     }
     var v = pairCoverageVerdict(cov == null ? null : cov, COVERAGE_FLOOR);
     if (!v.admit) {
-      REFUSED.push({ src: src, id: id, reason: v.reason, cov: cov });
+      refuse(bag, id, v.reason, cov);
       return false;
     }
-    POINTS.push({ src: src, id: id, odi4: +odi4, ahi: +ahi, sev: window.NSRR.severityOf(ahi), minSpo2: minSpo2, durMin: durMin, ahiSrc: ahiSrc || src, cov: cov == null ? null : cov });
+    bag.points.push({ src: bag.src, id: id, odi4: +odi4, ahi: +ahi, sev: window.NSRR.severityOf(ahi), minSpo2: minSpo2, durMin: durMin, ahiSrc: ahiSrc || bag.src, cov: cov == null ? null : cov });
     return true;
   }
 
@@ -22866,13 +22890,33 @@ const OxyDex = window.OxyDex;
   }
   async function runSubjectA() {
     setStatus('SubjectA: parsing…', 'run');
-    var added = 0;
+    var loaded = [];
     for (var i = 0; i < NIGHTS.length; i++) {
       var cfg = NIGHTS[i];
       try {
         var gt = JSON.parse(await fetchText(DIR + cfg.gt));
         var csv = await fetchText(DIR + cfg.oxy);
-        var rows = parseCSV(csv, { name: cfg.oxy }); // parseCSV returns the rows array directly
+        loaded.push({ cfg: cfg, gt: gt, csv: csv });
+      } catch (e) {
+        console.warn('SubjectA night', cfg.n, e);
+        loaded.push({ cfg: cfg, err: String((e && e.message) || e) });
+      }
+    }
+    takeSubjectA(loaded);
+  }
+  /* The SubjectA load over nights that are already read. It replaces the SubjectA pairs (O3), and a
+     night that did not read or did not analyse is a refused row with its reason (O4). */
+  function takeSubjectA(loaded) {
+    var bag = newBag('subjectA');
+    loaded.forEach(function (it) {
+      var cfg = it.cfg,
+        id = 'night ' + cfg.n;
+      if (it.err != null) {
+        refuse(bag, id, 'read-failed', null);
+        return;
+      }
+      try {
+        var rows = parseCSV(it.csv, { name: cfg.oxy }); // parseCSV returns the rows array directly
         var night = processNight(rows, cfg.oxy);
         var odi4 = night.odi4 ? night.odi4.rate : null;
         var minSpo2 = night.stats ? night.stats.minSpo2 : null;
@@ -22880,32 +22924,40 @@ const OxyDex = window.OxyDex;
         // `stats.n` is the row count and `stats.nSpo2` the measured count (oxydex-dsp.js stats block).
         var cov = night.stats && night.stats.n > 0 && typeof night.stats.nSpo2 === 'number' ? night.stats.nSpo2 / night.stats.n : null;
         // a recording shorter than the span the reference AHI covers is refused by name, before the row share
-        var span = spanShareOf(durMin, gt.durSec);
+        var span = spanShareOf(durMin, it.gt.durSec);
         if (span != null && span < COVERAGE_FLOOR) {
-          REFUSED.push({ src: 'subjectA', id: 'night ' + cfg.n, reason: 'recording-shorter-than-reference', cov: span });
-          continue;
+          refuse(bag, id, 'recording-shorter-than-reference', span);
+          return;
         }
-        if (addPoint('subjectA', 'night ' + cfg.n, odi4, gt.ahiTarget, minSpo2, durMin, 'planted', cov)) added++;
+        addPoint(bag, id, odi4, it.gt.ahiTarget, minSpo2, durMin, 'planted', cov);
       } catch (e) {
         console.warn('SubjectA night', cfg.n, e);
+        refuse(bag, id, 'analysis-failed', null);
       }
-    }
-    setStatus('SubjectA: ' + added + ' nights', 'done');
+    });
+    replaceSource(bag);
+    setStatus('SubjectA: ' + bag.points.length + ' nights', 'done');
     render();
   }
 
   // ── source 2: synthetic cohort from IndexedDB ──
+  // The ceiling is a memory and draw guard: POINTS is held in RAM and drawn on three canvases.
+  // The leave-one-out residual comes from the PRESS closed form in O(n) (see looRMSE above).
+  var SYNTH_CAP = 200000;
+  var SYNTH_LOAD = null; // { limit, reached } of the last synthetic load; null before one
   function loadSynthetic() {
     setStatus('synthetic: reading IndexedDB…', 'run');
-    // The old cap was 2,500 nights, and it existed ONLY because looRMSE refit the model once
-    // per held-out point: O(n²). That refit is gone — the leave-one-out residual now comes
-    // from the PRESS closed form in O(n) (see looRMSE above; identical to 4.7e-14, measured
-    // 2,387× at n=20,000). The full 20k-subject cohort (~115k nights) is therefore in reach
-    // here rather than deferred to the robustness paper. The remaining ceiling is a memory /
-    // draw guard, not a compute one — POINTS is held in RAM and drawn on three canvases.
-    var SYNTH_CAP = 200000;
+    var bag = newBag('synthetic');
+    /* O2 (Grebe, board #23221). An open with no version MAKES an absent database, at version 1 with
+       no store. `cohort-runner.html` opens version 1, so its upgrade never ran after that and each of
+       its transactions threw NotFoundError. An upgrade here means the database was absent: the abort
+       stops the browser from making it, and the open ends in `onerror`. */
     var rq = indexedDB.open('ganglior_cohort_pilot');
-    rq.onerror = function () {
+    rq.onupgradeneeded = function () {
+      rq.transaction.abort();
+    };
+    rq.onerror = function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
       setStatus('no cohort DB found', 'idle');
     };
     rq.onsuccess = function () {
@@ -22915,9 +22967,15 @@ const OxyDex = window.OxyDex;
         db.close();
         return;
       }
+      function done(capped) {
+        SYNTH_LOAD = { limit: SYNTH_CAP, reached: capped };
+        replaceSource(bag);
+        setStatus('synthetic: ' + bag.points.length + ' nights' + (capped ? ' (capped)' : ''), 'done');
+        db.close();
+        render();
+      }
       var tx = db.transaction('results', 'readonly'),
-        st = tx.objectStore('results'),
-        added = 0;
+        st = tx.objectStore('results');
       st.openCursor().onsuccess = function (ev) {
         var cur = ev.target.result;
         if (cur) {
@@ -22925,34 +22983,28 @@ const OxyDex = window.OxyDex;
           // each cohort-runner result carries OxyDex per-night ODI↔truth-AHI pairs.
           // Current shape (cohort-runner): r.oxy.calib = [{odi, estAHI, truthAHI, sev}].
           // Legacy shape: r.oxy.nights = [{odi, minSpo2, durationMin}] + r.groundTruth.nights[idx].ahiTruth.
+          // A pair with an absent side goes to `addPoint` too, which counts it with its reason (O4).
           if (r && r.oxy && Array.isArray(r.oxy.calib)) {
             r.oxy.calib.forEach(function (c, idx) {
-              if (added >= SYNTH_CAP) return;
-              if (c && c.odi != null && c.truthAHI != null) {
-                if (addPoint('synthetic', (r.pid || 'seed' + r.seed) + '·n' + (idx + 1), c.odi, c.truthAHI, c.minSpo2 != null ? c.minSpo2 : null, null, 'synthetic')) added++;
-              }
+              if (bag.points.length >= SYNTH_CAP) return;
+              var id = (r.pid || 'seed' + r.seed) + '·n' + (idx + 1);
+              if (!c) refuse(bag, id, 'no-odi', null);
+              else addPoint(bag, id, c.odi, c.truthAHI, c.minSpo2 != null ? c.minSpo2 : null, null, 'synthetic');
             });
           } else if (r && r.oxy && r.oxy.nights && r.profile) {
             r.oxy.nights.forEach(function (nt, idx) {
-              if (added >= SYNTH_CAP) return;
+              if (bag.points.length >= SYNTH_CAP) return;
               var truth = r.groundTruth && r.groundTruth.nights && r.groundTruth.nights[idx] ? r.groundTruth.nights[idx].ahiTruth : null;
-              if (nt && nt.odi != null && truth != null) {
-                if (addPoint('synthetic', r.pid + '·n' + (idx + 1), nt.odi, truth, nt.minSpo2, nt.durationMin, 'synthetic')) added++;
-              }
+              if (!nt) refuse(bag, r.pid + '·n' + (idx + 1), 'no-odi', null);
+              else addPoint(bag, r.pid + '·n' + (idx + 1), nt.odi, truth, nt.minSpo2, nt.durationMin, 'synthetic');
             });
           }
-          if (added >= SYNTH_CAP) {
-            setStatus('synthetic: ' + added + ' nights (capped)', 'done');
-            db.close();
-            render();
+          if (bag.points.length >= SYNTH_CAP) {
+            done(true);
             return;
           }
           cur.continue();
-        } else {
-          setStatus('synthetic: ' + added + ' nights', 'done');
-          db.close();
-          render();
-        }
+        } else done(false);
       };
     };
   }
@@ -22997,9 +23049,12 @@ const OxyDex = window.OxyDex;
       return NSRR_FILES[k].edf;
     });
     setStatus('NSRR: analyzing ' + keys.length + ' record(s)…', 'run');
-    var added = 0;
+    // Each selection analyses every record the page holds, so the bag replaces the NSRR pairs (O3).
+    // One record at a time: the page holds one EDF buffer, never all of them.
+    var bag = newBag('nsrr');
     for (var k = 0; k < keys.length; k++) {
       var rec = NSRR_FILES[keys[k]];
+      var item;
       try {
         var buf = await readBuf(rec.edf);
         var opts = { id: keys[k], edfBuffer: buf };
@@ -23012,22 +23067,40 @@ const OxyDex = window.OxyDex;
             opts.ahiVia = csvAhi.via;
           }
         }
-        var res = window.NSRR.analyzeRecord(opts);
-        if (res.err) {
-          console.warn('NSRR', keys[k], res.err);
-          continue;
-        }
-        if (res.scoredAHI == null) {
-          console.warn('NSRR', keys[k], 'no reference AHI (need XML or CSV)');
-          continue;
-        }
-        var nCov = typeof res.spo2CoveragePct === 'number' && isFinite(res.spo2CoveragePct) ? res.spo2CoveragePct / 100 : null;
-        if (addPoint('nsrr', keys[k], res.odi4, res.scoredAHI, res.minSpo2, res.durMin, res.ahiSource, nCov)) added++;
+        item = { id: keys[k], opts: opts };
       } catch (e) {
         console.warn('NSRR', keys[k], e);
+        item = { id: keys[k], err: String((e && e.message) || e) };
       }
+      nsrrOne(bag, item);
     }
-    setStatus('NSRR: +' + added + ' record(s)', 'done');
+    nsrrEnd(bag);
+  }
+  /* One record into the bag. Each record that gives no pair is a refused row with its reason (O4):
+     `read-failed`, `analysis-failed`, or the `no-odi` and `no-reference-ahi` of `addPoint`. */
+  function nsrrOne(bag, item) {
+    if (item.err != null) {
+      refuse(bag, item.id, 'read-failed', null);
+      return;
+    }
+    try {
+      var res = window.NSRR.analyzeRecord(item.opts);
+      if (res.err) {
+        console.warn('NSRR', item.id, res.err);
+        refuse(bag, item.id, 'analysis-failed', null);
+        return;
+      }
+      if (res.scoredAHI == null) console.warn('NSRR', item.id, 'no reference AHI (need XML or CSV)');
+      var nCov = typeof res.spo2CoveragePct === 'number' && isFinite(res.spo2CoveragePct) ? res.spo2CoveragePct / 100 : null;
+      addPoint(bag, item.id, res.odi4, res.scoredAHI, res.minSpo2, res.durMin, res.ahiSource, nCov);
+    } catch (e) {
+      console.warn('NSRR', item.id, e);
+      refuse(bag, item.id, 'analysis-failed', null);
+    }
+  }
+  function nsrrEnd(bag) {
+    replaceSource(bag);
+    setStatus('NSRR: ' + bag.points.length + ' record(s)', 'done');
     render();
   }
 
@@ -23121,11 +23194,30 @@ const OxyDex = window.OxyDex;
     ctx.restore();
   }
 
+  function clearResult() {
+    ['hN', 'hSlope', 'hR2', 'hBias', 'hSevere'].forEach(function (id) {
+      $(id).textContent = id === 'hN' ? '0' : '—';
+    });
+    $('fitTag').textContent = 'fit —';
+    ['scatter', 'bland', 'bysev', 'corr'].forEach(function (id) {
+      var cv = $(id);
+      clearCanvas(cv.getContext('2d'), cv.width, cv.height);
+    });
+    drawTable();
+    drawSources();
+    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+      $(id).disabled = true;
+    });
+  }
   function render() {
     var n = POINTS.length;
     $('rowsTag').textContent = n + ' rows';
     renderRefused();
-    if (!n) return;
+    if (!n) {
+      // a load can replace the pairs of its source with none: then no figure of the earlier pairs stays
+      clearResult();
+      return;
+    }
     var xs = POINTS.map(function (p) {
         return p.odi4;
       }),
@@ -23315,7 +23407,7 @@ const OxyDex = window.OxyDex;
       return p.odi4 - p.ahi;
     });
     var xmax = Math.max(10, Math.ceil(maxOf(means) / 10) * 10);
-    var dmin = Math.min.apply(null, diffs.concat([meanBias - 2 * (sdBias || 1)]));
+    var dmin = Math.min(minOf(diffs), meanBias - 2 * (sdBias || 1));
     var dmax = Math.max(maxOf(diffs), meanBias + 2 * (sdBias || 1), 2);
     var pad = (dmax - dmin) * 0.1 || 2;
     dmin -= pad;
@@ -23647,22 +23739,35 @@ const OxyDex = window.OxyDex;
       URL.revokeObjectURL(a.href);
     }, 1500);
   }
-  function exportCsv() {
+  /* O7 (Grebe, board #23221). An NSRR record name comes from a file name. A field with a comma, a
+     quote or a line break goes in quotes, so each row keeps its ten columns. */
+  function csvCell(v) {
+    if (v == null) return '';
+    var s = String(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function buildCsv() {
     var rows = [['source', 'record', 'odi4', 'ahi_ref', 'diff', 'ratio', 'severity', 'min_spo2', 'dur_min', 'ahi_source']];
     POINTS.forEach(function (p) {
       rows.push([p.src, p.id, p.odi4, p.ahi, (p.odi4 - p.ahi).toFixed(2), p.ahi > 0 ? (p.odi4 / p.ahi).toFixed(3) : '', p.sev, p.minSpo2, p.durMin, p.ahiSrc]);
     });
-    download(
-      'odi-bias-results.csv',
-      rows
-        .map(function (r) {
-          return r.join(',');
-        })
-        .join('\n'),
-      'text/csv'
-    );
+    return rows
+      .map(function (r) {
+        return r.map(csvCell).join(',');
+      })
+      .join('\n');
   }
-  function exportStats() {
+  function exportCsv() {
+    download('odi-bias-results.csv', buildCsv(), 'text/csv');
+  }
+  /* O5 (Grebe, board #23221). The per-source fit and the severity ratio read only pairs with an AHI
+     above 0. This is the count of the pairs of one group that they drop for that reason. */
+  function ahiZeroCount(inGroup) {
+    return POINTS.filter(function (p) {
+      return inGroup(p) && !(p.ahi > 0);
+    }).length;
+  }
+  function buildStats() {
     var xs = POINTS.map(function (p) {
         return p.odi4;
       }),
@@ -23680,6 +23785,9 @@ const OxyDex = window.OxyDex;
       });
       bySev[s] = {
         n: g.length,
+        ahiZeroDropped: ahiZeroCount(function (p) {
+          return p.sev === s;
+        }),
         medRatio: median(
           g.map(function (p) {
             return p.odi4 / p.ahi;
@@ -23704,6 +23812,9 @@ const OxyDex = window.OxyDex;
       });
       perSource[s] = {
         n: g.length,
+        ahiZeroDropped: ahiZeroCount(function (p) {
+          return p.src === s;
+        }),
         ols: ols(
           g.map(function (p) {
             return p.ahi;
@@ -23735,6 +23846,7 @@ const OxyDex = window.OxyDex;
       generated: new Date().toISOString(),
       n: POINTS.length,
       coverageFloor: COVERAGE_FLOOR,
+      syntheticCap: SYNTH_LOAD,
       refused: (function () {
         var by = {};
         REFUSED.forEach(function (r) {
@@ -23756,7 +23868,10 @@ const OxyDex = window.OxyDex;
       correction: { naiveRMSE: looRMSE(xs, ys, 'naive'), linearRMSE: looRMSE(xs, ys, 'linear'), powerRMSE: looRMSE(xs, ys, 'power'), linear: ols(xs, ys), power: powerFit(xs, ys) },
       note: 'ODI-4 from real OxyDex processNight. Reference AHI sources: subjectA=planted, synthetic=cohort ground truth, nsrr=PSG-scored. Synthetic/SubjectA are NOT clinical validation; only nsrr points support a real-world claim.'
     };
-    download('odi-bias-stats.json', JSON.stringify(out, null, 2), 'application/json');
+    return out;
+  }
+  function exportStats() {
+    download('odi-bias-stats.json', JSON.stringify(buildStats(), null, 2), 'application/json');
   }
   function exportFig() {
     var ids = ['scatter', 'bland', 'bysev', 'corr'],
@@ -24009,13 +24124,30 @@ const OxyDex = window.OxyDex;
   }
   var BOOT_SEED = 1;
 
-  async function runBootstrap() {
+  /* O6 (Grebe, board #23221). The bootstrap has one start and one end. The end runs in a `finally`,
+     so a throw does not leave the button shut. The start removes the result of the earlier run. */
+  function bootBegin() {
     $('runPow').disabled = true;
+    window.__bootstrap = null;
+  }
+  function bootEnd() {
+    $('runPow').disabled = false;
+  }
+  async function runBootstrap() {
+    bootBegin();
+    try {
+      await bootstrapLocked();
+    } catch (e) {
+      $('powStat').textContent = 'bootstrap failed: ' + ((e && e.message) || e);
+    } finally {
+      bootEnd();
+    }
+  }
+  async function bootstrapLocked() {
     $('powStat').textContent = 'building pool…';
     var ok = await buildPool(130);
     if (!ok) {
       $('powStat').textContent = 'pool too small';
-      $('runPow').disabled = false;
       return;
     }
     var fullSlope = slopeOf(
@@ -24078,7 +24210,6 @@ const OxyDex = window.OxyDex;
     ctx.font = '11px ui-monospace';
     ctx.fillText('● bootstrap (real OxyDex, n=' + POOL.length + ')', X(55), Y(0.27));
     $('powStat').textContent = 'bootstrap knee≈' + (knee ? knee.N : '>' + maxN) + ' (vs R²0.93 analytic ' + nForRel(0.93, 0.1) + ')';
-    $('runPow').disabled = false;
     window.__bootstrap = { out: out, knee: knee, fullSlope: fullSlope, n: POOL.length, draw: 'with-replacement', seed: BOOT_SEED, B: B };
   }
 

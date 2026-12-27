@@ -56,21 +56,22 @@
   <h1 class="title">Age confounds apnea-driven heart-rate-variability suppression: why single-metric consumer HRV screening misattributes sleep-apnea risk, and an age-adjustment that recovers it</h1>
   <p class="byline">Michal Planicka &nbsp;·&nbsp; <span style="color:#888">corresponding author — Tepna Project</span></p>
   <p class="affil">PulseDex RR/HRV node, Tepna physiological-signal suite</p>
-  <p class="meta">Draft v1 · updated July 2026 · Analysis tool: <code>hrv-confound-analysis.html</code> · HRV measured by real <code>pulsedex-dsp.js</code> · generator <code>synth-gen 2.1 / cohort-gen 2.0</code> · simulation study, 100% local</p>
+  <p class="meta">Draft v1 · updated December 2026 · Analysis tool: <code>hrv-confound-analysis.html</code> · HRV measured by real <code>pulsedex-dsp.js</code> · generator <code>synth-gen 2.1 / cohort-gen 2.0</code> · simulation study, 100% local</p>
 
-  <p class="meta" style="color:#b8860b"><b>Revision note (2026-10-27, re-cut on current code):</b> re-run on commit <code>39cfafdc4</code>, after <b>86 commits to the <code>*-dsp.js</code> detectors since the 2026-09-22 re-cut, 71 of them fixes</b> (driver <code>tools/analysis-rerun.mjs --paper-scale</code>). <b>Every headline quantity reproduces</b> at 20,000 patients and 112,200 nights: <b>&minus;3.833</b>&nbsp;ms per decade of age (95% CI &minus;3.853, &minus;3.813), <b>&minus;2.325</b>&nbsp;ms per 10&nbsp;events&middot;h&#8315;&sup1; (&minus;2.351, &minus;2.299), R&sup2; <b>0.599</b>, ROC AUC <b>0.694&nbsp;&rarr;&nbsp;0.777</b>, misattributed-flag share <b>27.1&nbsp;%</b>. <b>Two body numbers are replaced rather than annotated</b>, both moving onto the values the 2026-09-16 note already carried: the apnea slope <b>&minus;0.239&nbsp;&rarr;&nbsp;&minus;0.2325</b>&nbsp;ms per event&middot;h&#8315;&sup1; and the age&times;AHI interaction <b>+7&times;10&#8315;&#8308;&nbsp;&rarr;&nbsp;+4.8&times;10&#8315;&#8308;</b>&nbsp;ms&middot;year&#8315;&sup1;&middot;AHI&#8315;&sup1; (p&nbsp;8&times;10&#8315;&sup1;&sup2;). The interaction stays significant-and-negligible, so the confound is still additive for practical purposes. Figures were not regenerated and reproduce as drawn (AUC &asymp;0.69 and &asymp;0.77).</p>
+  <p class="meta" style="color:#b8860b"><b>Revision note (2026-12-27, a CPAP term in the model):</b> the generator gives CPAP to some persons, and a night on CPAP has a lower AHI and a higher rMSSD. The earlier model had no term for this, so the gain of therapy went into the apnea slope. The model now has a CPAP term, and the healthy age reference uses only persons with no CPAP night. The standard errors now group the nights by person. The run has the same 20,000 generated persons and the same 112,200 nights. <b>The apnea slope moves from &minus;2.32 to &minus;1.36&nbsp;ms per 10&nbsp;events&middot;h&#8315;&sup1;</b> (95% CI &minus;1.43 to &minus;1.29), and a night on CPAP reads +5.61&nbsp;ms higher at the same age and AHI. The age slope stays near &minus;3.8&nbsp;ms per decade, and R&sup2; goes from 0.599 to 0.654. The screening result does not move: AUC 0.694 raw and 0.777 age-adjusted, with 27.1% misattributed flags. This revision also corrects three statements. The second AUC was given as 0.77, and it rounds to 0.78. The nights come from 18,065 of the 20,000 persons, because the generator gives the others no RR source. The confidence intervals of the earlier notes treated the nights of one person as independent, so they were too narrow. The notes below keep the figures of their own runs.</p>
+  <p class="meta" style="margin-top:.4em"><b>Revision note (2026-10-27, re-cut on current code):</b> re-run on commit <code>39cfafdc4</code>, after <b>86 commits to the <code>*-dsp.js</code> detectors since the 2026-09-22 re-cut, 71 of them fixes</b> (driver <code>tools/analysis-rerun.mjs --paper-scale</code>). <b>Every headline quantity reproduces</b> at 20,000 patients and 112,200 nights: <b>&minus;3.833</b>&nbsp;ms per decade of age (95% CI &minus;3.853, &minus;3.813), <b>&minus;2.325</b>&nbsp;ms per 10&nbsp;events&middot;h&#8315;&sup1; (&minus;2.351, &minus;2.299), R&sup2; <b>0.599</b>, ROC AUC <b>0.694&nbsp;&rarr;&nbsp;0.777</b>, misattributed-flag share <b>27.1&nbsp;%</b>. <b>Two body numbers are replaced rather than annotated</b>, both moving onto the values the 2026-09-16 note already carried: the apnea slope <b>&minus;0.239&nbsp;&rarr;&nbsp;&minus;0.2325</b>&nbsp;ms per event&middot;h&#8315;&sup1; and the age&times;AHI interaction <b>+7&times;10&#8315;&#8308;&nbsp;&rarr;&nbsp;+4.8&times;10&#8315;&#8308;</b>&nbsp;ms&middot;year&#8315;&sup1;&middot;AHI&#8315;&sup1; (p&nbsp;8&times;10&#8315;&sup1;&sup2;). The interaction stays significant-and-negligible, so the confound is still additive for practical purposes. Figures were not regenerated and reproduce as drawn (AUC &asymp;0.69 and &asymp;0.77).</p>
   <p class="meta" style="margin-top:.4em"><b>Revision note (2026-09-16, cohort-gen 2.0):</b> re-run at 20,000 patients on <code>cohort-gen 2.0</code>, which fits the severe stratum's AHI to real SHHS polysomnography (Quan et al., 1997). <b>Every headline quantity is unchanged</b>: 112,200 nights (identical), &minus;3.83&nbsp;ms per decade of age, &minus;2.32&nbsp;ms per 10&nbsp;events&middot;h&#8315;&sup1;, ROC AUC 0.694&nbsp;&rarr;&nbsp;0.777. The one number that moved is the misattributed-flag share, <b>29%&nbsp;&rarr;&nbsp;27%</b>. That stability is the expected shape and is worth stating explicitly: these are full-cohort regression slopes and AUCs, which 2.0's severe-stratum refit does not disturb &mdash; unlike a variance ratio such as the ICC in the companion nights-icc paper, whose ODI-4 value moved 0.75&nbsp;&rarr;&nbsp;0.92 because between-subject apnea spread lives in exactly the tail 2.0 changed. Both sets of values are stated rather than silently replaced. Figures regenerated from the same run (<code>tools/analysis-rerun.mjs --paper-scale --figures</code>); two independent runs agree to ~15 significant figures, differing only in the last two units in the last place of a double from parallel reduction order.</p>
 
   <div class="abstract">
     <h2>Abstract</h2>
-    <p style="text-align:left;margin-bottom:0"><b>Background.</b> Consumer wearables increasingly screen for cardiovascular and sleep-apnea risk from a single nocturnal heart-rate-variability (HRV) metric, typically the root-mean-square of successive RR differences (rMSSD; Task Force of the ESC and NASPE, 1996). Because HRV declines with both <em>age</em> and <em>apnea burden</em>, a low rMSSD is structurally ambiguous. <b>Methods.</b> We generated a deterministic synthetic cohort spanning age (20–85 y) and obstructive-sleep-apnea severity, with literature-anchored age→HRV and apnea→HRV couplings, rendered each night's inter-beat-interval series, and measured rMSSD with the unmodified production PulseDex detector (112,200 nights from 20,000 patients). A full-cohort age×AHI regression quantified the confound; a one-parameter age-adjustment was evaluated against the raw screen by receiver-operating-characteristic (ROC) analysis. <b>Results.</b> Measured rMSSD declined by 3.8 ms per decade of age (95% CI 3.79–3.85) and 2.35 ms per 10 events·h⁻¹ of apnea (95% CI 2.31–2.39; model R² = 0.60). The age×AHI interaction, though significant at this sample size (p &lt; 0.001), was negligible in magnitude (+0.07 ms·decade⁻¹·[10 AHI]⁻¹), indicating an effectively additive confound. A single-metric rMSSD screen for moderate-or-worse OSA (AHI ≥ 15) achieved ROC AUC 0.69, with 27% of its high-risk flags arising from non-apneic older individuals (29% at cohort-gen&#8239;1.9); age-adjustment (the residual versus a healthy age reference) raised AUC to 0.77. <b>Conclusion.</b> Under literature-plausible coupling magnitudes, single-metric nocturnal HRV screening materially misattributes apnea risk to age, and a one-parameter age-adjustment recovers discrimination. As the coupling magnitudes are model inputs rather than discovered effects, the result is a quantified bound on screening error, not a clinical validation.</p>
+    <p style="text-align:left;margin-bottom:0"><b>Background.</b> Consumer wearables increasingly screen for cardiovascular and sleep-apnea risk from a single nocturnal heart-rate-variability (HRV) metric, typically the root-mean-square of successive RR differences (rMSSD; Task Force of the ESC and NASPE, 1996). Because HRV declines with both <em>age</em> and <em>apnea burden</em>, a low rMSSD is structurally ambiguous. <b>Methods.</b> We generated a deterministic synthetic cohort spanning age (20–85 y) and obstructive-sleep-apnea severity, with literature-anchored age→HRV and apnea→HRV couplings, rendered each night's inter-beat-interval series, and measured rMSSD with the unmodified production PulseDex detector (112,200 nights from 18,065 persons with an RR source, of 20,000 generated). A full-cohort age×AHI regression with a term for nights on CPAP quantified the confound; a one-parameter age-adjustment was evaluated against the raw screen by receiver-operating-characteristic (ROC) analysis. <b>Results.</b> Measured rMSSD declined by 3.82 ms per decade of age (95% CI 3.77–3.86) and 1.36 ms per 10 events·h⁻¹ of apnea (95% CI 1.29–1.43; model R² = 0.65). A night on CPAP read 5.6 ms higher at the same age and AHI. The age×AHI interaction, though significant at this sample size (p = 0.001), was negligible in magnitude (+0.05 ms·decade⁻¹·[10 AHI]⁻¹), indicating an effectively additive confound. A single-metric rMSSD screen for moderate-or-worse OSA (AHI ≥ 15) achieved ROC AUC 0.69, and 27% of its high-risk flags were non-apneic nights (AHI &lt; 5); age-adjustment (the residual versus a healthy age reference) raised AUC to 0.78. <b>Conclusion.</b> Under literature-plausible coupling magnitudes, single-metric nocturnal HRV screening materially misattributes apnea risk to age, and a one-parameter age-adjustment recovers discrimination. As the coupling magnitudes are model inputs rather than discovered effects, the result is a quantified bound on screening error, not a clinical validation.</p>
   </div>
   <p class="kw"><b>Keywords:</b> heart-rate variability · rMSSD · aging · obstructive sleep apnea · screening · confounding · wearables · simulation</p>
 
   <div class="callout" style="border:1px dashed #b8860b;background:#fffdf5">
     <h2 class="sec" style="margin-top:0">0. Layman overview <span style="font-weight:400;color:#b8860b;font-size:13px">(delete before submission)</span></h2>
     <p>Fitness watches and rings often score your health from a single overnight heart-rhythm number (HRV, specifically “rMSSD”). The catch: that number naturally <b>goes down as you get older</b>, and it <b>also goes down if you have sleep apnea</b>. So a low reading is ambiguous — it could just mean “older,” or it could mean “apnea.” A device that reacts to the number alone can't tell which.</p>
-    <p>To measure how often this goes wrong, we built a large <b>simulated</b> population of people for whom we know the true age and true apnea level, generated a realistic night of heartbeats for each, and ran it through the <b>same detector the real app uses</b>. Result: a one-number screen blames apnea on age in <b>nearly 1 of every 3</b> people it flags. A simple fix — compare each person's HRV to what's normal <b>for their age</b>, rather than to a single cutoff — recovers most of the lost accuracy, using the same watch and no extra data. Because it's a simulation, this is a quantified <b>warning about the screening method</b>, not a clinical finding about real patients.</p>
+    <p>To measure how often this goes wrong, we built a large <b>simulated</b> population of people for whom we know the true age and true apnea level, generated a realistic night of heartbeats for each, and ran it through the <b>same detector the real app uses</b>. Result: <b>more than 1 of every 4</b> flags of a one-number screen fall on a night with no apnea. A simple fix — compare each person's HRV to what's normal <b>for their age</b>, rather than to a single cutoff — recovers most of the lost accuracy, using the same watch and no extra data. Because it's a simulation, this is a quantified <b>warning about the screening method</b>, not a clinical finding about real patients.</p>
   </div>
 
   <h2 class="sec">1. Introduction</h2>
@@ -82,86 +83,85 @@
   <h3 class="sub">2.2 Measured HRV (non-circular at the detector)</h3>
   <p>Crucially, rMSSD is not read back from the latent target. Each night's RR series is rendered and passed through the unmodified production detector (<code>pulsedex-dsp.js</code> in a Web-Worker realm): artifact cleaning then time-domain HRV. The analyzed value therefore carries real detector and artifact effects, and recovering the planted couplings from it is a non-trivial check, not a tautology.</p>
   <h3 class="sub">2.3 Analysis</h3>
-  <p>We fit a full-cohort interaction OLS, rMSSD ~ age × AHI (mean-centred predictors); built a healthy age reference from non-apneic nights (AHI &lt; 5); and compared two screens for moderate-or-worse OSA (AHI ≥ 15): a raw low-rMSSD rule and an age-adjusted rule using the residual (measured − expected-for-age), by ROC AUC. The age×AHI term tests on the full N whether apnea's HRV cost changes with age (effect modification) rather than slicing into fragile age-stratified subgroups. Misattribution was defined as the fraction of the lowest-rMSSD quartile (“high-risk”) that was in fact non-apneic (AHI &lt; 5).</p>
+  <p>We fit a full-cohort interaction OLS, rMSSD ~ age × AHI + CPAP (age and AHI mean-centred; CPAP = 1 on a night on therapy, 0 otherwise). The CPAP term is necessary because therapy both lowers the AHI and raises rMSSD in the generator; without it, the AHI slope takes a part of the therapy gain. Standard errors are cluster-robust by person, because one person gives several nights. We built a healthy age reference from non-apneic nights (AHI &lt; 5) of persons with no CPAP night, and compared two screens for moderate-or-worse OSA (AHI ≥ 15): a raw low-rMSSD rule and an age-adjusted rule using the residual (measured − expected-for-age), by ROC AUC. The age×AHI term tests on the full N whether apnea's HRV cost changes with age (effect modification) rather than slicing into fragile age-stratified subgroups. Misattribution was defined as the fraction of the lowest-rMSSD quartile (“high-risk”) that was in fact non-apneic (AHI &lt; 5).</p>
 
   <h2 class="sec">3. Results</h2>
-  <p>The run measured rMSSD on <b>112,200 nights</b> from 20,000 patients (~19 min on a Web-Worker pool) on the <b>v2.1/2.0</b> generator &#x2014; re-cut 2026-09-16; it was previously run on v2.1/1.9. <b>The 1.9</b> revision re-textures the RR gain→render transfer so both HRV tails render distinctly — the low-HRV tail spreads downward instead of stacking on a ~17.6 ms floor line, and high-HRV nights render up to their true rMSSD instead of a flat ceiling line — while preserving the broadband RR texture (DFA-α1 ≈ 0.76); the earlier AHI=15/AHI=90 pileups were already removed in v1.5.</p>
-  <div class="eqn">rMSSD = 64.2 − 0.383·age − 0.239·AHI &nbsp;&nbsp; (R² = 0.599, n = 112,200 nights)</div>
-  <p>The fitted model (mean-centred predictors, residual df = 112,196) gave an age slope of −0.383 ms·year⁻¹ (95% CI −0.386 to −0.381; <i>t</i> = −371, p &lt; 0.001) and an apnea slope of −0.2325 ms per event·h⁻¹ (95% CI −0.235 to −0.230; <i>t</i> = −176, p &lt; 0.001), approximately recovering the planted couplings (−0.42 ms·year⁻¹; low-AHI apnea slope −0.22 ms·AHI⁻¹) to within ~10% — the measured slopes deviate slightly because the detector reads rMSSD through the realistic RR texture rather than the latent target — and confirming that age and apnea carry comparable, independent weight (predictor correlation r = −0.02). The age×AHI interaction reached significance (β = +4.8×10⁻⁴ ms·year⁻¹·AHI⁻¹, p &lt; 0.001) but is negligible in magnitude: at 112,200 nights the test resolves even a trivial departure from additivity, so the confound is for practical purposes additive and a single age-adjustment de-confounds the entire cohort. Expressed per clinically intuitive unit:</p>
+  <p>The run measured rMSSD on <b>112,200 nights</b> from 18,065 persons, in about 40 min on a Web-Worker pool, on the <b>v2.1/2.0</b> generator (re-cut 2026-12-27). The run generated 20,000 persons, and the generator gives the other 1,935 no RR source. Of the nights, 51,676 are on CPAP. The 1.9 revision re-textures the RR gain→render transfer so both HRV tails render distinctly — the low-HRV tail spreads downward instead of stacking on a ~17.6 ms floor line, and high-HRV nights render up to their true rMSSD instead of a flat ceiling line — while preserving the broadband RR texture (DFA-α1 ≈ 0.76); the earlier AHI=15/AHI=90 pileups were already removed in v1.5.</p>
+  <div class="eqn">rMSSD = 38.78 − 0.382·(age − 52.5) − 0.136·(AHI − 12.5) + 0.00049·(age − 52.5)·(AHI − 12.5) + 5.61·CPAP &nbsp;&nbsp; (R² = 0.654, n = 112,200 nights)</div>
+  <p>The fitted model (residual df = 112,195, standard errors clustered on 18,065 persons) gave an age slope of −0.382 ms·year⁻¹ (95% CI −0.386 to −0.377; <i>t</i> = −151, p &lt; 0.001), an apnea slope of −0.136 ms per event·h⁻¹ (95% CI −0.143 to −0.129; <i>t</i> = −39.6, p &lt; 0.001) and a CPAP term of +5.61 ms (95% CI 5.42 to 5.80; <i>t</i> = 56.8, p &lt; 0.001). The age slope is within ~10% of the planted −0.42 ms·year⁻¹, and the CPAP term is within ~7% of the planted +6 ms. The measured values deviate slightly because the detector reads rMSSD through the realistic RR texture rather than the latent target. The apnea slope is flatter than the planted −0.22 ms·AHI⁻¹, and the two are not the same quantity: the planted value holds at low AHI only and then saturates, and the model fits one straight line over the full AHI range. Age and AHI are almost uncorrelated in the cohort (r = −0.009). The age×AHI interaction reached significance (β = +4.9×10⁻⁴ ms·year⁻¹·AHI⁻¹, p = 0.001) but is negligible in magnitude: at 112,200 nights the test resolves even a small departure from additivity, so the confound is for practical purposes additive and a single age-adjustment serves the entire cohort. Expressed per clinically intuitive unit:</p>
   <table class="data">
     <caption class="tbl-cap"><b>Table 1.</b> Independent contributions to measured rMSSD, and screening performance for moderate+ OSA (AHI ≥ 15).</caption>
     <thead><tr><th>Quantity</th><th>Value</th></tr></thead>
     <tbody>
       <tr><td>rMSSD lost per decade of age</td><td>−3.8 ms</td></tr>
-      <tr><td>rMSSD lost per 10 events/h AHI</td><td>−2.3 ms</td></tr>
+      <tr><td>rMSSD lost per 10 events/h AHI</td><td>−1.4 ms</td></tr>
+      <tr><td>rMSSD gained on a night on CPAP (same age and AHI)</td><td>+5.6 ms</td></tr>
       <tr><td>ROC AUC — raw single-metric rMSSD</td><td>0.69</td></tr>
-      <tr class="hi"><td>ROC AUC — age-adjusted residual</td><td>0.77</td></tr>
-      <tr><td>“High-risk” flags that are non-apneic (old &amp; healthy)</td><td><b>27%</b> <span style="opacity:.6">(29% at cohort-gen&#8239;1.9)</span></td></tr>
+      <tr class="hi"><td>ROC AUC — age-adjusted residual</td><td>0.78</td></tr>
+      <tr><td>“High-risk” flags that are non-apneic nights (AHI &lt; 5)</td><td><b>27%</b></td></tr>
     </tbody>
   </table>
-  <p>An aging effect of the same order as a ≈16-point AHI swing is hidden inside one rMSSD number. The raw screen is weak <em>and</em> confounded; the age-adjustment lifts discrimination using the same sensor and no new data.</p>
+  <p>One decade of age lowers rMSSD as much as a ≈28-point AHI swing, and one rMSSD number hides which of the two it was. The raw screen is weak <em>and</em> confounded; the age-adjustment lifts discrimination using the same sensor and no new data.</p>
 
   <div class="callout" style="border:2px solid #2b6cb0;background:#f5f9ff">
-    <b>Re-measured 2026-11-29 at paper scale, under cohort-gen&#8239;2.0.</b>
-    <p style="margin:.6em 0 0">The markers live in this block rather than in the body, because the body
-    states each quantity at more than one precision: the 2026-10-27 revision note carries three decimals,
-    Table&nbsp;1 rounds to one, and the Abstract still carries two cohort-gen&#8239;1.9 pins that the same
-    note already discloses as moved. A marker binds one number, so this block names the precision beside
-    every value it binds. The run is
-    <code>node tools/analysis-rerun.mjs --only hrv-confound-analysis.html --paper-scale --timeout-min 120</code>,
-    19&#8239;min&#8239;27&#8239;s, record <code>analysis/published-numbers/hrv-age-confound-2026-11-29.json</code>.</p>
+    <b>Measured 2026-12-27 at paper scale, with the CPAP term.</b>
+    <p style="margin:.6em 0 0">The markers live in this block, because the body states some
+    quantities at more than one precision and a marker binds one number. The run is
+    <code>node tools/analysis-rerun.mjs --only hrv-confound-analysis.html --paper-scale --figures</code>,
+    40&#8239;min&#8239;3&#8239;s, record <code>analysis/published-numbers/hrv-age-confound-2026-12-27.json</code>. The figures are from the same run.</p>
 
-    <p style="margin:.6em 0 0"><b>The cohort reproduces exactly.</b> The run asks for
-    CLAIM hrvAgePatients = 20000 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/nPatients patients and scores
-    CLAIM hrvAgeNights = 112200 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/nights nights, at a residual
-    CLAIM hrvAgeResidualDf = 112196 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/residualDf degrees of freedom.</p>
+    <p style="margin:.6em 0 0"><b>The cohort.</b> The run generates
+    CLAIM hrvAgeNPatients = 20000 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/nPatients persons. Of them,
+    CLAIM hrvAgeNPersonsScored = 18065 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/nPersonsScored have an RR source, and they give
+    CLAIM hrvAgeNights = 112200 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/nights nights, with
+    CLAIM hrvAgeCpapNights = 51676 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/cpapNights of them on CPAP. The residual has
+    CLAIM hrvAgeResidualDf = 112195 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/residualDf degrees of freedom.</p>
 
-    <p style="margin:.6em 0 0"><b>The headline slopes reproduce at every stated digit.</b> Age costs
-    CLAIM hrvAgePerDecade = -3.833 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/perDecadeAge ms per decade
-    (95&nbsp;% CI CLAIM hrvAgePerDecadeCiLo = -3.853 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/perDecadeAgeCiLo to
-    CLAIM hrvAgePerDecadeCiHi = -3.813 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/perDecadeAgeCiHi), and apnea costs
-    CLAIM hrvAgePer10Ahi = -2.325 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/per10Ahi ms per 10&nbsp;events&middot;h&#8315;&sup1;
-    (95&nbsp;% CI CLAIM hrvAgePer10AhiCiLo = -2.351 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/per10AhiCiLo to
-    CLAIM hrvAgePer10AhiCiHi = -2.299 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/per10AhiCiHi). Per unit, the age slope reads
-    CLAIM hrvAgeSlopePerYear = -0.383 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ageSlopePerYear ms&middot;year&#8315;&sup1;, whose
-    CI reaches CLAIM hrvAgeSlopeCiHi = -0.381 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ageSlopeCiHi at its upper bound, and the apnea slope
-    CLAIM hrvAgeAhiSlope = -0.2325 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ahiSlopePerEvent ms per event&middot;h&#8315;&sup1;, whose own CI runs
-    CLAIM hrvAgeAhiSlopeCiLo = -0.235 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ahiSlopeCiLo to
-    CLAIM hrvAgeAhiSlopeCiHi = -0.23 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/ahiSlopeCiHi at
-    <i>t</i>&nbsp;CLAIM hrvAgeAhiT = -176 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/tAhi for that leg. The model keeps R&sup2;
-    CLAIM hrvAgeR2 = 0.599 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/r2 and the interaction
-    CLAIM hrvAgeInteraction = 0.00048 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/interactionMsPerYearPerAhi ms&middot;year&#8315;&sup1;&middot;AHI&#8315;&sup1;,
-    which is the +4.8&times;10&#8315;&#8308; the note carries.</p>
+    <p style="margin:.6em 0 0"><b>The model.</b> Age costs
+    CLAIM hrvAgePerDecadeAge = -3.815 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/perDecadeAge ms per decade
+    (95&nbsp;% CI CLAIM hrvAgePerDecadeAgeCiLo = -3.865 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/perDecadeAgeCiLo to
+    CLAIM hrvAgePerDecadeAgeCiHi = -3.766 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/perDecadeAgeCiHi), at <i>t</i>
+    CLAIM hrvAgeTAge = -151 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/tAge&#8202;. Apnea costs
+    CLAIM hrvAgePer10Ahi = -1.362 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/per10Ahi ms per 10&nbsp;events&middot;h&#8315;&sup1;
+    (95&nbsp;% CI CLAIM hrvAgePer10AhiCiLo = -1.43 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/per10AhiCiLo to
+    CLAIM hrvAgePer10AhiCiHi = -1.295 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/per10AhiCiHi), at <i>t</i>
+    CLAIM hrvAgeTAhi = -39.6 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/tAhi&#8202;. A night on CPAP reads
+    CLAIM hrvAgeCpapMs = 5.61 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/cpapMs ms higher
+    (95&nbsp;% CI CLAIM hrvAgeCpapCiLo = 5.42 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/cpapCiLo to
+    CLAIM hrvAgeCpapCiHi = 5.8 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/cpapCiHi), at <i>t</i>
+    CLAIM hrvAgeTCpap = 56.8 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/tCpap&#8202;. The intercept is
+    CLAIM hrvAgeCentredIntercept = 38.78 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/centredIntercept ms at age
+    CLAIM hrvAgeCentreAge = 52.5 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/centreAge and AHI
+    CLAIM hrvAgeCentreAhi = 12.5 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/centreAhi with no CPAP. The interaction is
+    CLAIM hrvAgeInteractionMsPerYearPerAhi = 0.00049 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/interactionMsPerYearPerAhi ms&middot;year&#8315;&sup1;&middot;AHI&#8315;&sup1; at <i>p</i>
+    CLAIM hrvAgeInteractionP = 0.0011 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/interactionP, and R&sup2; is
+    CLAIM hrvAgeR2 = 0.654 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/r2&#8202;. Age and AHI correlate at
+    CLAIM hrvAgeCorrAgeAhi = -0.009 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/corrAgeAhi&#8202;. One decade of age equals
+    CLAIM hrvAgeAhiPointsPerDecade = 28 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/ahiPointsPerDecade AHI points.</p>
 
-    <p style="margin:.6em 0 0"><b>The screening figures reproduce, and Table&nbsp;1's rounding binds too.</b>
-    The raw screen reads CLAIM hrvAgeAucRaw = 0.694 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/aucRaw against
-    CLAIM hrvAgeAucAdj = 0.777 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/aucAdj age-adjusted, which Table&nbsp;1 shows as
-    CLAIM hrvAgeAucRawTable = 0.69 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/aucRawTable and
-    CLAIM hrvAgeAucAdjTable = 0.77 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/aucAdjTable at two decimals. The misattributed-flag share reads
-    CLAIM hrvAgeMisattrPct = 27.1 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/misattrPct&nbsp;%, which the table shows as
-    CLAIM hrvAgeMisattrPctTable = 27 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/misattrPctTable&nbsp;%. Table&nbsp;1's two slope rows,
-    CLAIM hrvAgePerDecadeTable = -3.8 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/perDecadeAgeTable ms and
-    CLAIM hrvAgePer10AhiTable = -2.3 FROM analysis/published-numbers/hrv-age-confound-2026-11-29.json#claims/per10AhiTable ms, carry the same run at one decimal.</p>
+    <p style="margin:.6em 0 0"><b>The two screens.</b> The age reference has
+    CLAIM hrvAgeReferenceNights = 10320 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/referenceNights nights with an AHI below 5, and it leaves out
+    CLAIM hrvAgeReferenceTreatedExcluded = 38378 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/referenceTreatedExcluded such nights of persons with a CPAP night. The raw screen reads AUC
+    CLAIM hrvAgeAucRaw = 0.694 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/aucRaw and the age-adjusted screen
+    CLAIM hrvAgeAucAdj = 0.777 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/aucAdj&#8202;. The misattributed-flag share is
+    CLAIM hrvAgeMisattrPct = 27.1 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/misattrPct&nbsp;%.</p>
 
-    <p style="margin:.6em 0 0">&#8709; <b>Five stated numbers carry no marker, and the record says why for
-    each.</b> Two are the cohort-gen&#8239;1.9 pins the 2026-10-27 note already discloses, and they sit in
-    the Abstract and in the &sect;3 equation: the apnea slope &minus;0.239 and the interaction
-    +0.07. The equation's intercept 64.2 restates the model uncentred, and the run publishes the
-    mean-centred intercept 41.348 with its centring means, so nothing re-resolves 64.2. The interaction
-    <i>p</i> needs an exponent, which the marker grammar does not read, so it sits under
-    <code>result/interactionP</code>.</p>
+    <p style="margin:.6em 0 0"><b>Table&nbsp;1 at its own precision.</b>
+    CLAIM hrvAgePerDecadeAgeTable = -3.8 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/perDecadeAgeTable ms,
+    CLAIM hrvAgePer10AhiTable = -1.4 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/per10AhiTable ms,
+    CLAIM hrvAgeCpapMsTable = 5.6 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/cpapMsTable ms and
+    CLAIM hrvAgeMisattrPctTable = 27 FROM analysis/published-numbers/hrv-age-confound-2026-12-27.json#claims/misattrPctTable&nbsp;%.</p>
 
-    <p style="margin:.6em 0 0">&#9888; <b>And two digits in &sect;3 do not reproduce under the current
-    code.</b> The age-slope CI reads &minus;0.385314 here, which rounds to &minus;0.385 rather than the
-    stated &minus;0.386, and the age-slope <i>t</i> reads &minus;370.46 rather than &minus;371. Both sit
-    under <code>refusals</code> with their measured values. The upper CI bound, the apnea CI and the
-    apnea <i>t</i> all reproduce, so the two are a last-digit drift in one leg rather than a moved
-    result.</p>
+    <p style="margin:.6em 0 0"><b>What moved, and why.</b> The record of 2026-11-29
+    (<code>analysis/published-numbers/hrv-age-confound-2026-11-29.json</code>) holds the same cohort under the
+    model with no CPAP term. That model, run again on the present detectors, gives the same apnea slope of
+    &minus;2.32&nbsp;ms per 10&nbsp;events&middot;h&#8315;&sup1;, so the move to &minus;1.36 comes from the
+    CPAP term and not from the detectors.</p>
   </div>
 
   <figure>
     <img src="figures/hrv-vs-age.png" alt="measured rMSSD vs age, coloured by AHI severity, with healthy age reference">
-    <figcaption><b>Figure 1.</b> Measured rMSSD versus age (live output of <code>hrv-confound-analysis.html</code>), coloured by AHI severity, with the healthy (AHI&lt;5) age reference dashed. rMSSD declines with age along the reference, and apneic nights sit below it at every age. Age is modelled continuously (whole years plus fractional months). Dark theme is the tool's native rendering.</figcaption>
+    <figcaption><b>Figure 1.</b> Measured rMSSD versus age (live output of <code>hrv-confound-analysis.html</code>), coloured by AHI severity, with the healthy age reference dashed (AHI&lt;5, persons with no CPAP night). rMSSD declines with age along the reference, and apneic nights sit below it at every age. Age is modelled continuously (whole years plus fractional months). Dark theme is the tool's native rendering.</figcaption>
   </figure>
 
   <figure>
@@ -171,12 +171,12 @@
 
   <figure>
     <img src="figures/hrv-roc.png" alt="ROC curves: raw rMSSD screen vs age-adjusted residual screen for moderate-or-worse OSA">
-    <figcaption><b>Figure 3.</b> Screening performance for moderate-or-worse OSA (AHI ≥ 15): receiver-operating-characteristic curves for the raw single-metric rMSSD rule (orange, AUC ≈0.69) and the age-adjusted residual rule (teal, AUC ≈0.77), against the chance diagonal (representative run; headline figures from the 20k cohort). Age-adjustment lifts discrimination across the operating range using the same sensor and no new data. Dark theme is the tool's native rendering.</figcaption>
+    <figcaption><b>Figure 3.</b> Screening performance for moderate-or-worse OSA (AHI ≥ 15): receiver-operating-characteristic curves for the raw single-metric rMSSD rule (orange, AUC ≈0.69) and the age-adjusted residual rule (teal, AUC ≈0.78), against the chance diagonal (the 2026-12-27 run). Age-adjustment lifts discrimination across the operating range using the same sensor and no new data. Dark theme is the tool's native rendering.</figcaption>
   </figure>
 
   <h2 class="sec">4. Discussion</h2>
-  <p>When two causes lower the same readout by comparable amounts, thresholding that readout cannot separate them, and the screen inherits whichever cause is more prevalent in the tested population — here, age. The age-adjustment is the minimal correct response: score each individual against the HRV expected for their age, not against a population constant. The recipe is a drop-in for any rMSSD-based screening rule and needs only the user's age. The residual framing also generalizes to other age-sensitive single-metric screens.</p>
-  <div class="callout"><b>Limitations.</b> This is a simulation study. The age→HRV and apnea→HRV coupling magnitudes are generator inputs anchored to the literature, not discovered effects; the contribution is therefore the screening error those plausible magnitudes imply and the adjustment that recovers it, not an estimate of the couplings themselves. Because rMSSD is measured by the unmodified production detector, the result is robust to detector behaviour, but a clinical claim requires replication on a labelled human cohort (age, PSG-scored AHI, and concurrent overnight HRV). At n = 112,200 nights, sampling error is negligible and reported confidence intervals are correspondingly narrow; the dominant uncertainty is the external validity of the planted coupling magnitudes, not statistical precision.</p>
+  <p>When two causes lower the same readout, thresholding that readout cannot separate them, and the screen inherits whichever cause is more prevalent in the tested population — here, age. The age-adjustment is the minimal correct response: score each individual against the HRV expected for their age, not against a population constant. The recipe is a drop-in for any rMSSD-based screening rule and needs only the user's age. The residual framing also generalizes to other age-sensitive single-metric screens.</p>
+  <div class="callout"><b>Limitations.</b> This is a simulation study. The age→HRV and apnea→HRV coupling magnitudes are generator inputs anchored to the literature, not discovered effects; the contribution is therefore the screening error those plausible magnitudes imply and the adjustment that recovers it, not an estimate of the couplings themselves. The model accounts for CPAP, but the two screens do not: each reads all nights, with and without therapy, and a night on CPAP has a higher rMSSD at the same AHI. Because rMSSD is measured by the unmodified production detector, the result is robust to detector behaviour, but a clinical claim requires replication on a labelled human cohort (age, PSG-scored AHI, and concurrent overnight HRV). At n = 112,200 nights, sampling error is negligible and reported confidence intervals are correspondingly narrow; the dominant uncertainty is the external validity of the planted coupling magnitudes, not statistical precision.</p>
 
   <h2 class="sec">5. Reproducibility</h2>
   <ul>
@@ -184,18 +184,18 @@
     <li><b>Determinism:</b> patient <code>k</code> = <code>CohortGen.patient(k)</code>; runs are byte-reproducible from the cohort-gen + kernel versions.</li>
     <li><b>Detector:</b> real <code>pulsedex-dsp.js</code> run in a Web-Worker realm (lean <code>pulse</code> kind, <code>cohort-worker.js</code>); rMSSD = harness <code>score.rmssd</code>.</li>
     <li><b>Coupling inputs:</b> age/apnea slopes in <code>cohort-gen.js</code> (<code>rmssdBaseline</code>; the per-night saturating <code>−0.22·AHI</code> suppression); the analysis panel echoes them for sensitivity sweeps.</li>
-    <li><b>Scale:</b> the tool runs a real Web-Worker pool (one patient generated + scored per worker, off the main thread → true multicore) and streams results with an IndexedDB checkpoint that auto-resumes after an accidental reload, so memory stays flat and long runs survive a refresh; this draft used 20,000 patients (112,200 nights, ~17 min on 6 cores), with a live per-machine ETA and a calibrated pre-run estimate. The cap reaches 100,000.</li>
+    <li><b>Scale:</b> the tool runs a real Web-Worker pool (one patient generated + scored per worker, off the main thread → true multicore) and streams results with an IndexedDB checkpoint that auto-resumes after an accidental reload, so memory stays flat and long runs survive a refresh; this draft used 20,000 patients (112,200 nights, about 40 min for the 2026-12-27 run), with a live per-machine ETA and a calibrated pre-run estimate. The cap reaches 100,000.</li>
   </ul>
 
   <h2 class="sec">6. Sample size &amp; statistical power</h2>
-  <p>Because patients are independent and deterministic, the cohort can be grown to any size; precision on every estimate improves as 1/√n (n = nights), so each 10× increase in N roughly <b>thirds</b> the confidence interval. The conclusions here do not depend on a large N — they stabilize early — but a large N makes the confidence intervals submission-grade and the figures dense.</p>
+  <p>Because patients are independent and deterministic, the cohort can be grown to any size; precision on every estimate improves as 1/√n (n = persons, because the nights of one person are not independent), so each 10× increase in N roughly <b>thirds</b> the confidence interval. The conclusions here do not depend on a large N — they stabilize early — but a large N makes the confidence intervals submission-grade and the figures dense.</p>
   <table class="data">
     <caption class="tbl-cap"><b>Table 2.</b> Sample-size guidance for this pilot (patients → ~5.6 nights each).</caption>
     <thead><tr><th>Tier</th><th class="num">Patients</th><th>What it buys</th></tr></thead>
     <tbody>
       <tr><td>Minimum (acceptable)</td><td class="num">~1,000</td><td>Slope CIs already ±0.03 ms; AUC stable to ±0.01; every qualitative conclusion (additive confound, 0.69→0.78 recovery) is present. Below ~300 the AUC and misattribution % get noisy.</td></tr>
       <tr class="hi"><td>Recommended</td><td class="num">~20,000</td><td>Slope CIs ≈±0.01 ms, AUC stable to the third decimal, smooth figures. The practical sweet spot.</td></tr>
-      <tr><td>This run</td><td class="num">20,000</td><td>The recommended scale (112,200 nights) — slope CIs ≈±0.003 ms, AUC stable to the third decimal, dense figures. Running 100k tightens CIs ~2.3× further but changes <em>no</em> conclusion.</td></tr>
+      <tr><td>This run</td><td class="num">20,000</td><td>The recommended scale (112,200 nights) — slope CIs ≈±0.005 ms (age) and ≈±0.007 ms (AHI), AUC stable to the third decimal, dense figures. Running 100k tightens CIs ~2.3× further but changes <em>no</em> conclusion.</td></tr>
       <tr><td>Diminishing returns</td><td class="num">&gt; ~20,000</td><td>Past here, extra patients only shrink already-negligible CIs; the dominant uncertainty is the plausibility of the planted couplings (external validity), which more synthetic patients cannot reduce.</td></tr>
     </tbody>
   </table>
