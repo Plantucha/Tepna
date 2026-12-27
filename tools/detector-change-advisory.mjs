@@ -94,6 +94,7 @@ export const PROTOCOL = [
    The `why` is load-bearing — it is what a later reader checks the classification against. */
 export const DETECTORS = [
   { file: 'ecgdex-dsp.js', name: 'detectPeaks', why: 'Pan–Tompkins R-peak detection over raw ECG int16' },
+  { file: 'ecgdex-dsp.js', name: 'detectOriented', why: 'the first R-peak pass, on a sign-turned copy when the main wave points down' },
   { file: 'ecgdex-dsp.js', name: 'detectPeaksB', why: 'the bandpassed R-peak variant the live comparison uses' },
   { file: 'ecgdex-dsp.js', name: 'detectCVHR', why: 'cyclic-variation-of-heart-rate event detection over an NN series' },
   { file: 'ppgdex-dsp.js', name: 'detectBeats', why: 'PPG beat detection over one bandpassed channel' },

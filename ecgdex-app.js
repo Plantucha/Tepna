@@ -28,10 +28,17 @@ import { ECGUI } from './ecgdex-render.js';
   let allRecordings = {}; // key (floating t0Ms string) → result object
   let activeKey = null,
     _recSeq = 0,
+    /* One entry for each ECG of each drop, in drop order: `{ parts, drop, started }`. The head is the
+       one that loads. `drop` holds the sidecar lists of its own drop and says when they are read. */
     _loadQueue = [],
+    _dropTurn = Promise.resolve(), // settles when the newest drop has joined the queue
+    _queueFails = [], // one sentence for each file of the queue that gave no result
     /* SAMPLE-VALIDITY-ENVELOPE §3.2 — `_ECGRUNS.txt` texts from this drop, keyed by the file's own
        FILENAME stamp. Filename, not a parsed t0Ms: the text has to reach parseECGText BEFORE a rec
-       exists to pair on. Empty on every drop without a sidecar, which is every existing fixture. */
+       exists to pair on. Empty on every drop without a sidecar, which is every existing fixture.
+       This list and the next one hold the texts of the drop whose ECG loads now: `_processQueue`
+       sets both from the entry it starts. A drop that wrote them itself gave its texts to the ECG
+       of an earlier drop, or came too late for its own. */
     _runsFiles = [],
     /* SEAM-SIDECAR-CONSUMPTION §4 — `_ECGSEAMS.txt` texts from the same drop, keyed the same way and
        for the same reason. A SEPARATE list, not a field on the runs entries: the two sidecars are
@@ -180,7 +187,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return { runsText: _pickSidecarFor(_runsFiles, primaryName), seamsText: _pickSidecarFor(_seamsFiles, primaryName), name: primaryName || '' };
   }
 
-  function loadECGFile(files) {
+  function loadECGFile(files, job) {
     files = Array.isArray(files) ? files : [files];
     const pk0 = DSP.partKey ? DSP.partKey(files[0].name) : null;
     const baseName = pk0 ? pk0.base + ' · ' + files.length + ' parts' : files[0].name;
@@ -191,17 +198,27 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     /* A FILE THAT COULD NOT BE READ NAMES ITSELF (Shrike report 2311 A1, A2). Neither lane had an
        error handler, so a failed read left the progress bar standing and no message at all. */
     const failRead = (what, m) => {
+      if (job && !_jobLive(job)) return;
       $('prog').classList.remove('show');
-      showErr('Could not read ' + what + (m ? ': ' + m : '') + '.');
+      const msg = 'Could not read ' + what + (m ? ': ' + m : '') + '.';
+      showErr(msg);
+      if (job) _finishJob(job, msg);
     };
     if (big) {
       const w = getWorker();
+      if (job) job.worker = w;
       w.onerror = (ev) => {
         w.terminate();
         failRead(baseName, ev && ev.message);
       };
       w.onmessage = (ev) => {
-        const d = ev.data;
+        try {
+          onWorker(ev.data);
+        } catch (err) {
+          failRead(baseName, err.message || String(err)); // the clock step threw: this file ends, the queue does not
+        }
+      };
+      const onWorker = (d) => {
         if (d.type === 'error') {
           w.terminate();
           failRead(baseName, d.message);
@@ -229,6 +246,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             tMsAt: t.tMsAt,
             tMsCorrected: t.tMsCorrected,
             clockResyncs: t.clockResyncs,
+            clockPlaces: t.clockPlaces,
             firstRelMs: t.firstRelMs,
             lastRelMs: t.lastRelMs,
             deviceEpoch: t.deviceEpoch,
@@ -249,7 +267,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           // R1 provenance: the streamed primary ECG bypasses the FileReader hook —
           // attest each part explicitly (name/bytes/mtime) so the export records its true inputs.
           if (window.GangliorProvenance) files.forEach((f) => GangliorProvenance.noteInput(f));
-          runPipeline(rec, files[0] && files[0].name);
+          runPipeline(rec, files[0] && files[0].name, job);
         }
       };
       w.postMessage({ files });
@@ -265,6 +283,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const file = files[0];
       const fr = new FileReader();
       fr.onload = (e) => {
+        if (job && !_jobLive(job)) return;
         /* §3.2 + SEAM-SIDECAR-CONSUMPTION §4 — the nearest `_ECGRUNS.txt` and `_ECGSEAMS.txt` by
            FILENAME stamp (the same rule planIngest pairs on). The 1-arg call is kept for a drop with
            neither, so every existing fixture takes the byte-identical road it always took. */
@@ -272,10 +291,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         /* The opts are SPELLED OUT here rather than handed over as `_sc`, because done-when 4's
            ratchet reads the guarded ternary's own argument list: an opts object built elsewhere
            reads to it as a parser called with no sidecar at all, which is the defect it counts. */
-        runPipeline(
-          _sc.runsText || _sc.seamsText ? DSP.parseECG(e.target.result, { runsText: _sc.runsText, seamsText: _sc.seamsText, name: file.name }) : DSP.parseECG(e.target.result, { name: file.name }),
-          file.name
-        );
+        try {
+          runPipeline(
+            _sc.runsText || _sc.seamsText ? DSP.parseECG(e.target.result, { runsText: _sc.runsText, seamsText: _sc.seamsText, name: file.name }) : DSP.parseECG(e.target.result, { name: file.name }),
+            file.name,
+            job
+          );
+        } catch (err) {
+          failRead(file.name, err.message || String(err)); // the parser threw: this file ends, the queue does not
+        }
       };
       fr.onerror = () => failRead(file.name, fr.error && fr.error.message);
       fr.readAsText(file);
@@ -521,7 +545,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // ════════════════════════════════════════════════════════════════════════
   //  PIPELINE
   // ════════════════════════════════════════════════════════════════════════
-  function runPipeline(rec, primaryName) {
+  /* `job` is the queue entry this recording came from; a synthetic recording has none. A file that
+     gives no result names itself here, because in a drop of several files the parser's own sentence
+     does not say which one it means. */
+  function runPipeline(rec, primaryName, job) {
+    const failRun = (err) => {
+      const m = err.message || String(err);
+      showErr(job && primaryName ? primaryName + ': ' + m : m);
+      if (job) _finishJob(job, (primaryName ? primaryName + ': ' : '') + m);
+    };
     try {
       /* DEEP-AUDIT-II §10.4 — a parked companion belongs to ONE recording and is CONSUMED by it.
          These slots were cleared only by resetAll(), and the multi-file queue drain never cleared
@@ -551,13 +583,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ACC_FS = _cg.remaining.accFs;
       clearAlerts();
       setTimeout(() => {
+        if (job && !_jobLive(job)) return;
         let r;
         try {
           r = DSP.analyzeSettled(rec, progress);
         } catch (err) {
-          showErr(err.message || String(err));
           progress(0, '');
           $('prog').classList.remove('show');
+          failRun(err);
           return;
         }
         RESULT = r;
@@ -569,6 +602,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         // §4 (ECG-INGEST-FOLLOWUPS): stash the recording's device key so a later companions-ONLY drop
         // can tell whether an incoming `_RR/_HR/_ACC` belongs to THIS recording (cross-drop awareness).
         r.deviceKey = primaryName ? ecgDeviceKey(primaryName) : rec.deviceKey || null;
+        // the queue moves on before the page draws: a card that throws must not hold the next recording
+        if (job) _finishJob(job);
         renderAll(r);
         renderRecSwitcher();
         renderCrossNight();
@@ -579,14 +614,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           $('prog').classList.remove('show');
           $('proc').textContent = '';
         }, 700);
-        // advance the multi-file load queue (if any)
-        if (_loadQueue.length) {
-          _loadQueue.shift();
-          if (_loadQueue.length) setTimeout(_processQueue, 40);
-        }
       }, 20);
     } catch (err) {
-      showErr(err.message || String(err));
+      failRun(err);
     }
   }
 
@@ -658,6 +688,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      when the beat series spans no time, so every surface that printed them by concatenation read
      `null%` and graded the absence against a threshold. */
   const pv = (v, u) => (v == null || !isFinite(v) ? '—' : v + (u || ''));
+  // the share of the AF screen is over the scored windows, so both counts stand beside it
+  const afCover = (af) => (af && af.windowsTotal != null ? ' · ' + pv(af.windowsScored) + ' of ' + af.windowsTotal + ' windows scored' : '');
+  // a scored window can still give no figure, when no two sinus intervals stand side by side in it
+  const afNoShare = (af) => (af && af.windowsScored > 0 ? 'no window gave a readable interval change' : 'no window gave enough readable beats to screen');
   /* §∅ — `analyze` returns `durSec: null` when the beat series spans no time. `null >= 3600` is
      false and `(null / 60).toFixed(0)` is "0", so the bare ternary printed "0 min" over it. */
   const durTxt = (sec) => (sec == null || !isFinite(sec) ? 'an unmeasured duration' : sec >= 3600 ? (sec / 3600).toFixed(1) + ' h' : (sec / 60).toFixed(0) + ' min');
@@ -670,10 +704,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      spans no time, and it names the cause in `hrvAbsentReason`. A tile or a table row that prints an
      em dash for one of those figures prints that name beside it, in place of its normal sub-line. */
   /* ∅ 239 S2 (unit EZ-1), and F2 (Tern batch 255) — THREE REASONS REFUSE THE INTERVAL FAMILY AND
-     NOT THE SPECTRUM. The night intervals drop the beats of a blanking run and the interval that
-     crosses a clock seam; the transform reads its own windows and names its own refusal
-     (`bandsAbsentReason`). So a spectral row takes the family reason for every cause except those
-     three. `zero-span` and `no-interval-series` still cover the bands too. */
+     NOT THE SPECTRUM. The night intervals drop the beats of a blanking run; the transform reads
+     its own windows and names its own refusal, a clock seam included (`bandsAbsentReason`).
+     So a spectral row takes the family reason for every cause except those three. `zero-span` and `no-interval-series` still cover the bands too. */
   const SPEC_ROWS = new Set('Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu'.split('|'));
   const FAMILY_ONLY = new Set(['blanking-span', 'clock-seam', 'blanking-span-and-clock-seam']);
   const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(FAMILY_ONLY.has(r.hrvAbsentReason) && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
@@ -761,7 +794,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
         sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' : 'enter your age or HRmax',
-        s: !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
+        // No colour: a limit for VO₂max depends on age and sex, and the old limits 45 and 38 had no source.
+        s: 'neutral'
       }
     ];
     /* 'Apnea Risk' + 'Est. AHI' KPIs RETIRED 2026-07-31 (ECGDEX-CARDIOPULMONARY-COUPLING §10) — both
@@ -794,6 +828,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            screen through the dropouts" are not the same sentence. */
         sub:
           (r.morph.af.suspiciousPct != null ? r.morph.af.suspiciousPct + '% irregular' : 'not screened') +
+          afCover(r.morph.af) +
           (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' window(s) over a dropout' : '') +
           ({
             'no-af': ' · does not exclude AF',
@@ -1175,7 +1210,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         : `<div class="q-note" style="padding:18px 8px;text-align:center">RSA phase curve unavailable — too few clean respiratory cycles.</div>`) +
       `<div class="gang-summary" style="margin-top:10px">
          <div class="gang-pill" style="border-color:${ratioCol};color:${ratioCol}">${evBadge('RSA efficiency')}${c.rsaEfficiencyRatio != null ? `<b>RSA efficiency ${c.rsaEfficiencyRatio}</b> insp:exp HR · higher = stronger` : 'RSA efficiency — <b>no estimate</b>'}</div>
-         <div class="gang-pill">${evBadge('RSA amplitude')}${c.rsaAmplitudeBpm != null ? `RSA swing <b>${c.rsaAmplitudeBpm}</b> bpm` : 'RSA swing — <b>no estimate</b>'}</div>
+         <div class="gang-pill">${evBadge('RSA amplitude')}${c.rsaAmplitudeBpm != null ? `RSA swing <b>${c.rsaAmplitudeBpm}</b> bpm${c.gridGapFrac > 0 ? ` · ${(100 * c.gridGapFrac).toFixed(1)} % of the record has no beats and is left out` : ''}` : 'RSA swing — <b>no estimate</b>'}</div>
          <div class="gang-pill" style="border-color:${plvCol};color:${plvCol}">${evBadge('CRC PLV')}${c.crcPLV != null ? `<b>CRC PLV ${c.crcPLV}</b> · phase-lock` : 'CRC PLV — <b>no estimate</b>'}</div>
          <div class="gang-pill">${evBadge('Coupling strength')}${c.couplingStrength != null ? `coupling strength <b>${c.couplingStrength}</b>/1` : 'coupling strength — <b>no estimate</b>'}</div>
          <div class="gang-pill">${evBadge('EDR resp rate')}${c.respFromEDR != null ? `EDR resp <b>${c.respFromEDR}</b> br/min` : 'EDR resp — <b>no estimate</b>'}</div>
@@ -1199,8 +1234,27 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     'qrs-implausible': 'the QRS width was implausible, so the T window went unsearched',
     'no-median-beat': 'no median beat was built'
   };
+  /* The reasons of the QTc windows with no value, each with its count. */
+  const QTC_WINDOW_WHY = { 'blanking-run': 'a blanking run', 'too-few-beats': 'under 40 beats' };
+  const qtcRefusedNote = (list) => {
+    const by = {};
+    for (const w of list || []) by[w.reason] = (by[w.reason] || 0) + 1; // absence-ok: a counter starts at 0
+    const parts = Object.keys(by).map((k) => by[k] + ' × ' + (QTC_WINDOW_WHY[k] || QT_WHY[k] || k));
+    return parts.length ? ' · no value in ' + list.length + ': ' + parts.join(', ') : '';
+  };
   const qtWhy = (d) => (d && d.qtReason ? QT_WHY[d.qtReason] || d.qtReason : '');
   const qtWhyNote = (d) => (qtWhy(d) ? ' · withheld: ' + qtWhy(d) : '');
+  /* The amplitudes keep the sign of the recording, so the direction stands beside them. It is a fact about the shape
+     and says nothing about an electrode: an upright lead with a very deep S wave reads the same. */
+  const MAIN_WAVE_WHY = {
+    'main-wave-direction-changes': 'the main wave changes its direction in this recording, so beat times can shift by about 30 ms',
+    'main-wave-direction-not-clear': 'the direction of the main wave is not clear'
+  };
+  const mainWaveNote = (r) => {
+    const w = r && r.mainWave;
+    if (!w) return '';
+    return w.turnedOver ? ' · the main wave points down' : MAIN_WAVE_WHY[w.reason] ? ' · ' + MAIN_WAVE_WHY[w.reason] : '';
+  };
   function renderMorph(r) {
     const m = r.morph;
     if (!m) {
@@ -1214,7 +1268,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (delinOK && m.medianBeat && m.medianBeat.valid) {
       $('medianBeatBody').innerHTML = UI.medianBeatChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> normal beats · R <b>${d.Ramp}</b>µV${d.tPresent ? ` · T <b>${d.Tamp}</b>µV` : ' · T not resolved'}${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}`;
+        `median of <b>${m.medianBeat.nUsed}</b> normal beats · R <b>${d.Ramp}</b>µV${d.tPresent ? ` · T <b>${d.Tamp}</b>µV` : ' · T not resolved'}${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}${mainWaveNote(r)}`;
     } else {
       $('medianBeatBody').innerHTML =
         `<div class="q-note" style="padding:24px 8px;text-align:center">⚠ Median beat could not be built — too few clean, well-aligned normal beats in this recording. Interval delineation (QRS/QT/QTc/PR/ST) is withheld rather than reported as unreliable values.</div>`;
@@ -1230,10 +1284,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('ectopyBody').innerHTML = `<div class="q-grid">
       ${eb('PVCs (V)', pv(m.nPVC), pv(m.pvcBurden, '% burden') + assessedSub, pvcSev)}
       ${eb('PACs (S)', pv(m.nPAC), pv(m.pacBurden, '% burden') + assessedSub, pacSev)}
-      ${eb('Couplets', m.couplets, m.runsGE3 + ' run(s) ≥3', m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
-      ${eb('Bigeminy', m.bigeminyCycles, 'N-V cycles', m.bigeminyCycles > 3 ? 'warn' : 'ok')}
+      ${eb('Couplets', pv(m.couplets), pv(m.runsGE3) + ' run(s) ≥3', m.couplets == null ? 'neutral' : m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
+      ${eb('Bigeminy', pv(m.bigeminyCycles), 'N-V cycles', m.bigeminyCycles == null ? 'neutral' : m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
-    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) &amp; template correlation; ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'}</div>`;
+    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) &amp; template correlation. The template comes from the first 400 good beats of the record. Ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : m.runsGE3 == null ? 'No beat was assessed, so no run was looked for.' : 'No ventricular runs ≥3.'}</div>`;
 
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
@@ -1259,11 +1313,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ${(() => {
       const qt = m.qtcTrend,
         tw = m.twa;
-      /* The figure alone, with no colour and no verdict (ruling #25187, F2). It is the largest
-         difference of two averages, so noise only raises it: 50 µV of noise with no alternans
-         passed the 47 µV limit in 16 of 200 made-up records. */
-      const TWA_WHY = { 'too-few-beats': 'under 40 normal beats', 'no-stretch-with-a-known-turn': 'no run of 40 normal beats without a long gap' };
-      const twaPill = tw ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV`}</div>` : '';
+      /* The figure and its noise control, with no colour, no limit and no verdict (rulings #25187, #25780).
+         The time is minutes of signal: the samples that a strap lost are not in it. */
+      const TWA_WHY = {
+        'too-few-beats': 'under 40 normal beats',
+        'no-stretch-with-a-known-turn': 'no run of 40 normal beats without a long gap',
+        'beats-of-one-turn-only': 'each second beat is out, so there is nothing to compare'
+      };
+      const twaPill = tw
+        ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV, noise control ${tw.controlUv} µV · median of ${tw.nWindows} window${tw.nWindows === 1 ? '' : 's'} of ${tw.nBeats} beats · largest ${tw.max.uv} µV at ${tw.max.tMin} min of signal, noise control ${tw.controlMaxUv} µV`}</div>`
+        : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
         /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js). */
@@ -1275,15 +1334,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''} · the GlucoDex cross-node feed</span></div>` +
           UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       }
-      if (!qt && !tw) return '';
-      return `<div class="gang-summary" style="margin-top:12px">${twaPill}${qt ? `<div class="gang-pill">QTc trend: <b>${qt.length}</b> windows → export</div>` : `<div class="gang-pill" style="opacity:.7">QTc trend: too short for windows</div>`}</div>${chart}
-      <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is an experimental figure of one lead. Noise alone raises it, so the page gives no limit and no verdict. Both single-lead, directional.</div>`;
+      if (!qt && !tw && !(m.qtcTrendRefused || []).length) return '';
+      return `<div class="gang-summary" style="margin-top:12px">${twaPill}${qt ? `<div class="gang-pill">${evBadge('QTc (Bazett)')}QTc trend: <b>${qt.length}</b> windows → export${qtcRefusedNote(m.qtcTrendRefused)}</div>` : `<div class="gang-pill" style="opacity:.7">${evBadge('QTc (Bazett)')}QTc trend: ${(m.qtcTrendRefused || []).length ? 'fewer than two windows gave a value' + qtcRefusedNote(m.qtcTrendRefused) : 'too short for windows'}</div>`}</div>${chart}
+      <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is an experimental figure of one lead. Noise alone raises it. The noise control reads the same beats in the order A, A, B, B, which cannot hold an alternans, so the two figures are read side by side. The page gives no limit and no verdict. Both single-lead, directional.</div>`;
     })()}
     <div class="gang-summary" style="margin-top:12px">
       <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>
       <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${af.irregIndex != null ? af.irregIndex : '—'}</div>
       <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
-      <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}${af.windowsNoFeature ? ' · ' + af.windowsNoFeature + ' with no readable interval change' : ''}</div>
+      <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${afCover(af)}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}${af.windowsNoFeature ? ' · ' + af.windowsNoFeature + ' with no readable interval change' : ''}</div>
     </div>
     <div class="q-note" style="margin-top:10px"><b>Directional, not diagnostic.</b> A single lead at 130 Hz resolves QRS/QT/PR/ST as <b>within-subject overnight trends</b>, not 12-lead clinical measurements. AF screen is RR-irregularity-based — P-wave morphology is weak at this rate, so it screens only and never diagnoses. <b>Two limits of the AF screen.</b> It gives many false alarms: in short recordings at rest, it read Flag for 6.07 % of 1121 people of 18 to 92 years without known AF (95 % interval 4.74 to 7.63 %), and its plan permitted an upper limit of 2 %. Nobody has measured that share over a whole night. Where AF is rare, most flags are false. It finds records with much fibrillation and does not name most records with little, so a clear screen does not exclude AF.</div>`;
     $('morphSection').style.display = 'block';
@@ -1490,7 +1549,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}">${evBadge('HRV stability')}<b>${stabilityWords(r).text}</b></div>
            <div class="gang-pill">${evBadge('bσ(ln RMSSD)')}bσ slope <b>${hs.sigma_lnRMSSD_slope}</b>/h</div>
            <div class="gang-pill">${evBadge('bs²(ln RMSSD)')}bs² slope <b>${hs.var_lnRMSSD_slope}</b>/h</div>
-           ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct == null ? `${esc.perHourThirds.join(' → ')} /h by thirds` : `${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night`}</div>` : ''}
+           ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct == null ? `${esc.perHourThirds.map((v) => v ?? '—').join(' → ')} /h by thirds` : `${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night`}</div>` : ''}
          </div>
          <div class="q-note" style="margin-top:8px">The within-night <b>trend</b> of ln(RMSSD) instability — not its mean — tracks glucose metabolism (Cohen's |d| &gt; 1.1). <b>Decreasing</b> overnight = progressive autonomic stabilization (favourable); <b>increasing</b> = persistent instability, a glycemic-risk signal. ${esc ? (r.hrvLowConfidence ? 'Surge density: ' : '') + stabilityWords(r).surge + '.' : ''} Informational — feeds the future GlucoDex node, not a diagnosis. <span style="opacity:.7">Li &amp; Kiyono 2026, Sensors 26(4):1118 [CC BY 4.0]</span></div>`;
       $('stabilityCard').style.display = 'block';
@@ -1819,7 +1878,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return `<section class="section-card" data-tier="secondary" id="accRRCard">
     <div class="section-card-title">${evBadge('ACC Respiratory Rate (RRacc)')}ACC Respiratory Rate (RRacc)</div>
     ${chart}${summary}
-    <div class="q-note" style="margin-top:8px">Independent breathing rate from chest-axis accelerometer magnitude — detrended, the dominant FFT frequency in 0.15–0.45 Hz per 30-s epoch. Low-confidence epochs (resp-band SNR &lt; 3 dB, usually motion) are greyed and excluded from the line &amp; summary.</div>
+    <div class="q-note" style="margin-top:8px">Independent breathing rate from chest-axis accelerometer magnitude — detrended, the dominant FFT frequency in 0.15–0.45 Hz per 30-s epoch. Low-confidence epochs (resp-band SNR &lt; ${DSP.rraccSnrDb} dB, the level that 5% of noise epochs reach) are greyed and excluded from the line &amp; summary.</div>
   </section>`;
   }
   function _accRRChart(ex) {
@@ -1872,18 +1931,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!ag) {
       body = `<div class="q-note"><span class="pill pill-gray">No EDR available</span> Needs both ECG-derived respiration (EDR) epochs and confident RRacc epochs to compare.</div>`;
     } else {
-      /* ∅ A refused r grades on the Bland–Altman half alone. `null >= 0.85` and `null >= 0.65` are
-         both false and `null < 0.65` is TRUE, so the old expressions read a measured low correlation:
-         the card printed "Poor — check sensor contact" and the note below explained a low r that
-         does not exist. The mean Δ and the limits are measured, so they still grade. */
+      /* ∅ A refused r is not a low one: `null < 0.65` is TRUE, so the note below explained a low r that
+         does not exist. The verdict reads the mean absolute error, the one rule of the export. */
       const _rKnown = ag.r != null && isFinite(ag.r);
-      const strong = (_rKnown && ag.r >= 0.85) || (ag.mae <= 1.5 && Math.abs(ag.meanDelta) <= 1.5);
-      const moderate = !strong && ((_rKnown && ag.r >= 0.65) || ag.mae <= 3.0);
-      const pill = strong
-        ? '<span class="pill pill-green">Strong agreement</span>'
-        : moderate
-          ? '<span class="pill pill-yellow">Moderate</span>'
-          : '<span class="pill pill-red">Poor — check sensor contact</span>';
+      const verdict = DSP.edrAgreementVerdict(ag);
+      const pill =
+        verdict === 'strong'
+          ? '<span class="pill pill-green">Strong agreement</span>'
+          : verdict === 'moderate'
+            ? '<span class="pill pill-yellow">Moderate</span>'
+            : '<span class="pill pill-red">Poor — check sensor contact</span>';
       /* THE SPAN IS THE QUANTITY, NOT THE MAE (residue 2026-11-11). This note called the limits
          "tight" and said the two methods "agree closely" behind an `ag.mae <= 2.0` gate — the mean
          absolute error, never the width of the interval printed beside the claim. A night with
@@ -2078,17 +2135,19 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       .filter((z) => z.pct > 0)
       .map((z) => `<div class="acc-zone-seg" style="width:${z.pct}%;background:${_zoneColor(z.col)}" title="${z.zone} ${z.pct}%">${z.pct >= 10 ? z.pct + '%' : ''}</div>`)
       .join('')}</div>
-    <div class="acc-zone-legend">${g.zonePct.map((z) => `<span><i style="background:${_zoneColor(z.col)}"></i>${z.zone} ${z.pct}%</span>`).join('')}</div>`;
+    <div class="acc-zone-legend">${g.zonePct.length ? evBadge('Total steps') : ''}${g.zonePct.map((z) => `<span><i style="background:${_zoneColor(z.col)}"></i>${z.zone} ${z.pct == null ? '—' : z.pct + '%'}</span>`).join('')}</div>${
+      g.zoneMinutesCovered < g.zoneMinutes ? `<div class="q-note">Shares of the ${g.zoneMinutesCovered} minutes with a full signal, of ${g.zoneMinutes}. The other minutes have a hole.</div>` : ''
+    }`;
     const cad =
       g.cadEpochs.length >= 3
-        ? `<div class="mini-h" style="margin-top:14px">Cadence <span class="mini-sub">steps / min · per 60-s epoch</span></div>${UI.lineChart(
+        ? `<div class="mini-h" style="margin-top:14px">${evBadge('Total steps')}Cadence <span class="mini-sub">steps / min · per 60-s epoch</span></div>${UI.lineChart(
             g.cadEpochs.map((c) => ({ x: c.tMin, y: c.cadence })),
             UI.COLORS.amber,
             { W: 600, H: 120, ymn: 0, xfmt: (x) => (ex.durMin > 90 ? (x / 60).toFixed(1) + 'h' : x.toFixed(0) + 'm') }
           )}`
         : '';
     const bouts = g.bouts.length
-      ? `<details class="acc-details"><summary>${g.bouts.length} walking bout${g.bouts.length > 1 ? 's' : ''} — show table</summary>
+      ? `<details class="acc-details"><summary>${evBadge('Total steps')}${g.bouts.length} walking bout${g.bouts.length > 1 ? 's' : ''} — show table</summary>
         <div class="tbl-scroll"><table class="acc-bout-tbl"><thead><tr><th>Start</th><th>Duration</th><th>Steps</th><th>Mean cadence</th><th>Cadence CV%</th></tr></thead>
         <tbody>${g.bouts.map((b) => `<tr><td>${_fmtEpochClock(r, b.startMin)}</td><td>${b.durSec}s</td><td>${b.steps}</td><td>${b.cadence}/min</td><td>${b.cadenceCV}%</td></tr>`).join('')}</tbody></table></div></details>`
       : '';
@@ -2098,7 +2157,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ${zoneBar}
     ${cad}
     ${bouts}
-    <div class="q-note" style="margin-top:8px">Steps from the de-gravitated vertical magnitude band-passed 0.5–3.5 Hz with an adaptive-threshold peak detector (≥ 250 ms between steps). A single chest sensor cannot distinguish left/right, so no asymmetry index is reported. Cadence CV% is a gait-regularity proxy.</div>
+    <div class="q-note" style="margin-top:8px">Steps from the de-gravitated vertical magnitude band-passed 0.5–3.5 Hz with an adaptive-threshold peak detector (≥ 250 ms between steps). A single chest sensor cannot distinguish left/right, so no asymmetry index is reported. Cadence CV% is a gait-regularity proxy. Two inputs also count as steps when nobody walks: a strong pulse of the heart on the chest, and a vibration of about 2 Hz, as in a vehicle.</div>
   </section>`;
   }
 
@@ -2249,8 +2308,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'VO₂max adj',
         !r.vo2Personal || r.vo2adj == null ? '—' : r.vo2adj,
         'ml/kg/min',
-        '≥40',
-        !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad',
+        '—', // the old target ≥40 and the colour limits 45 and 38 had no source, so the row states neither
+        'neutral',
         r.vo2Personal ? 'HRV-adjusted estimate' : 'enter your age or HRmax'
       ],
       ...(r.vo2gt ? [['VO₂max GT', r.vo2gt, 'ml/kg/min', 'lab', 'neutral', 'Your entered ground truth']] : []),
@@ -2271,9 +2330,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               pv(r.morph.pvcBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · wide/early + compensatory pause'
             ],
             ['PACs (S)', r.morph.nPAC, 'beats', '—', scLo(r.morph.pacBurden, 0.5, 3), pv(r.morph.pacBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · narrow/early'],
-            ['Couplets', r.morph.couplets, 'count', '0', r.morph.couplets > 0 ? 'warn' : 'ok', 'Consecutive PVC pairs'],
-            ['Ventr. runs ≥3', r.morph.runsGE3, 'count', '0', r.morph.runsGE3 > 0 ? 'bad' : 'ok', 'NSVT flag — review if >0'],
-            ['Bigeminy', r.morph.bigeminyCycles, 'cycles', '—', 'neutral', 'N-V alternation'],
+            ['Couplets', pv(r.morph.couplets), 'count', '0', r.morph.couplets == null ? 'neutral' : r.morph.couplets > 0 ? 'warn' : 'ok', 'Runs of exactly two PVCs'],
+            ['Ventr. runs ≥3', pv(r.morph.runsGE3), 'count', '0', r.morph.runsGE3 == null ? 'neutral' : r.morph.runsGE3 > 0 ? 'bad' : 'ok', 'NSVT flag — review if >0'],
+            ['Bigeminy', pv(r.morph.bigeminyCycles), 'cycles', '—', 'neutral', 'N-V alternation'],
             ...(D.valid
               ? [
                   ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width' + qrsSatNote(D)],
@@ -2296,7 +2355,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'
                   ],
                   ['ST level', D.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline'],
-                  ['R amplitude', D.Ramp, 'µV', '—', 'neutral', 'Median-beat R height'],
+                  ['R amplitude', D.Ramp, 'µV', '—', 'neutral', 'Median-beat R height' + mainWaveNote(r)],
                   ['T amplitude', D.Tamp, 'µV', '—', 'neutral', 'Median-beat T height']
                 ]
               : [['Intervals (QRS/QT/PR)', 'withheld', '—', '—', 'neutral', 'No valid median beat — insufficient clean aligned beats']]),
@@ -2308,10 +2367,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[r.morph.af.verdict],
               r.morph.af.suspiciousPct != null
                 ? r.morph.af.suspiciousPct +
-                  '% windows irregular · ΔRR entropy ' +
+                  '% windows irregular' +
+                  afCover(r.morph.af) +
+                  ' · ΔRR entropy ' +
                   r.morph.af.shannon +
                   ' · screen only, a clear result does not exclude AF, and about 6 of 100 people without known AF read Flag in a short recording at rest'
-                : 'no window gave enough readable beats to screen'
+                : afNoShare(r.morph.af) + afCover(r.morph.af)
             ]
           ]
         : []),
@@ -2356,7 +2417,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       /* ∅ S2 — the band rows read `bandsAbsentReason` the way the resp-rate row above reads its own.
          A refused band kept a static note that described the band it had not measured. The family
          refusal still wins over this cell, inside `renderTable`'s own mapper below. */
-      ['Total power', r.tp, 'ms²', '—', 'neutral', _specNote(r, r.tp, 'Lomb–Scargle ∫PSD')],
+      // the total is the exact sum of three bands, so it can carry floating-point dust; seven figures drop it
+      ['Total power', r.tp == null ? r.tp : +r.tp.toPrecision(7), 'ms²', '—', 'neutral', _specNote(r, r.tp, 'Lomb–Scargle ∫PSD')],
       ['HF power', r.hf, 'ms²', '≥100', r.tier === 'ultra-short' ? 'neutral' : sc(r.hf, 100, 50), _specNote(r, r.hf, 'Parasympathetic band')],
       [
         'LF power',
@@ -2566,11 +2628,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // a null one through the Unifier. A shared function makes that class of drift impossible rather
   // than merely fixed once. Kept as a local alias so both call sites below read unchanged.
   // Units: mode = modal RR in ms, amo50 = amplitude of the mode in %, mxDMn = range in SECONDS.
-  function _baevskyGeom(nn) {
-    return window.ECGDSP.baevskyGeom(nn);
+  // It takes the RESULT: `baevskySeries` leaves out the interval across a hole, a clock seam or a blanked span.
+  function _baevskyGeom(r) {
+    return window.ECGDSP.baevskyGeom(window.ECGDSP.baevskySeries(r));
   }
   function _welltoryRowFor(r) {
-    const g = r.hrvAbsentReason ? _baevskyGeom([]) : _baevskyGeom(r.nn); // ∅ a zero-span series holds no interval
+    const g = _baevskyGeom(r);
     const mode = g.mode == null ? '' : g.mode,
       amo50 = g.amo50 == null ? '' : g.amo50,
       mxdmn = g.mxDMn == null ? '' : g.mxDMn;
@@ -2594,7 +2657,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           })()
         : '';
     const num = (v) => (v == null || v === '' || !isFinite(v) ? '' : v);
-    return [ts, num(r.hr), num(r.meanRR), num(r.sdnn), num(r.rmssd), num(r.pnn50), num(amo50), num(mode), num(r.tp), num(r.hf), num(r.lf), num(r.vlf), num(mxdmn)];
+    return [
+      ts,
+      num(r.hr),
+      num(r.meanRR),
+      num(r.sdnn),
+      num(r.rmssd),
+      num(r.pnn50),
+      num(amo50),
+      num(mode),
+      num(r.tp == null ? null : +r.tp.toPrecision(7)),
+      num(r.hf),
+      num(r.lf),
+      num(r.vlf),
+      num(mxdmn)
+    ];
   }
   function exportWelltoryCSV() {
     const list = recordingsSorted();
@@ -2698,8 +2775,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (/OH1|VERITY/.test(key)) return 'OH1';
     return key.replace(/^POLAR_/, '').replace(/_/g, ' ');
   }
-  async function loadFiles(fileList) {
+  /* DROPS LOAD IN THE ORDER OF THE DROPS. A drop reads file headers before it joins the load queue, so
+     a slow older drop could join after a newer one and take the screen. Each drop now waits for the
+     one before it. The list is copied at once, because the file input empties it after the event. */
+  function loadFiles(fileList) {
     const files = Array.from(fileList || []);
+    const turn = _dropTurn.then(() => _loadDrop(files));
+    const next = () => {};
+    _dropTurn = turn.then(next, next); // a drop that fails does not hold the next one
+    return turn;
+  }
+  async function _loadDrop(files) {
     if (!files.length) return;
     // SELF-INGEST: a dropped ECGDex ganglior.node-export → review mode (a faithful VIEW of the stored
     // hrv/quality summary, no recompute); a foreign export shows the redirect message.
@@ -2763,8 +2849,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       activeKey = null;
       _replaceMode = false;
     }
-    const wasDraining = _loadQueue.length > 0;
-    _loadQueue = _loadQueue.concat(ecgGroups);
+    if (!_loadQueue.length) _queueFails = [];
+    const drop = { runs: [], seams: [], ready: false };
+    _loadQueue = _loadQueue.concat(ecgGroups.map((parts) => ({ parts, drop, started: false })));
     /* The runs and seams lanes are resolved BEFORE the queue drains, unlike RR/HR/ACC which are
        applied to an already-parsed rec. A validity span or a recorded seam has to be known at parse
        time or the refusal cannot be applied at all, so the ECG start waits on these reads — and only
@@ -2773,9 +2860,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const _runsGroups = (plan.companionLanes && plan.companionLanes.runs) || [];
     const _seamsGroups = (plan.companionLanes && plan.companionLanes.seams) || [];
     if (!_runsGroups.length && !_seamsGroups.length) {
-      if (!wasDraining) _processQueue();
+      drop.ready = true;
+      _processQueue();
       return;
     }
+    /* A sidecar that will not read is NOT a reason to lose the night, so the ECG still loads. It is a
+       reason to say so: the gap rows it held are not in the result. */
+    const sidecarLost = (name) => {
+      // a reset takes the drop off the queue, and its late failure belongs to no recording on the page
+      if (_loadQueue.some((j) => j.drop === drop)) _queueFails.push('Could not read ' + name + '. The recording is analyzed without it.');
+      return null;
+    };
     const _readLane = (groups) =>
       Promise.all(
         groups.map((parts) => {
@@ -2793,16 +2888,18 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     text: String(e.target.result || ''),
                     stampMs: typeof DexIngest !== 'undefined' && typeof DexIngest.stampMs === 'function' ? DexIngest.stampMs(file.name) : null
                   });
-                fr.onerror = () => res(null); // a sidecar that will not read is NOT a reason to lose the night
+                fr.onerror = () => res(sidecarLost(file.name));
                 fr.readAsText(file);
-              })
+              }),
+            () => sidecarLost(parts[0].name)
           );
         })
       ).then((loaded) => loaded.filter(Boolean));
     Promise.all([_readLane(_runsGroups), _readLane(_seamsGroups)]).then((lanes) => {
-      _runsFiles = lanes[0];
-      _seamsFiles = lanes[1];
-      if (!wasDraining) _processQueue();
+      drop.runs = lanes[0];
+      drop.seams = lanes[1];
+      drop.ready = true;
+      _processQueue();
     });
   }
   // Tell the user what was set aside and why. A strong (red) error when the drop held
@@ -3113,8 +3210,30 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return new File([text], pk ? pk.base : parts[0].name, { type: 'text/plain' });
     });
   }
+  /* THE QUEUE MOVES ON AFTER EACH END OF A LOAD (Shrike EQ-1). Only a good analysis removed the head,
+     so one file that could not be read, or held no ECG, blocked every later file and every later drop,
+     and the page said nothing. Each end of a load now calls `_finishJob`: a result, a refusal of the
+     parser, a failed read, a worker that died. An entry starts once, and only when the sidecars of its
+     own drop are read. */
   function _processQueue() {
-    if (_loadQueue.length) loadECGFile(_loadQueue[0]);
+    const job = _loadQueue[0];
+    if (!job || job.started || !job.drop.ready) return;
+    job.started = true;
+    _runsFiles = job.drop.runs;
+    _seamsFiles = job.drop.seams;
+    loadECGFile(job.parts, job);
+  }
+  /* false for a load whose entry a reset took away: its late answer is not shown on the cleared page. */
+  function _jobLive(job) {
+    return _loadQueue[0] === job;
+  }
+  function _finishJob(job, failMsg) {
+    if (!_jobLive(job)) return;
+    if (failMsg) _queueFails.push(failMsg);
+    // each good recording clears the alerts when it starts, so the files that failed are named again
+    if (_queueFails.length) showErr(_queueFails.join(' '));
+    _loadQueue.shift();
+    if (_loadQueue.length) setTimeout(_processQueue, 40);
   }
   function recordingsSorted() {
     return Object.values(allRecordings).sort(_byStamp('t0Ms'));
@@ -3348,7 +3467,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ACC_FS = null;
     allRecordings = {};
     activeKey = null;
+    if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
     _loadQueue = [];
+    _queueFails = [];
     _replaceMode = false;
     {
       const w = $('recSwitcher');
