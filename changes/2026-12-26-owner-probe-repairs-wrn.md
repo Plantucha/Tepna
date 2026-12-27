@@ -12,9 +12,12 @@ examples now stop the daemon for 25 minutes, so it is back before the next pass 
 
 **The four probe scripts now refuse what they cannot use, before they touch a radio.** An unknown or shortened
 option, a value out of range, an absent output folder and an existing output file each end the run with exit
-code 2. `--replace` lets a run write over an old file. `probe_buzz_fiducial.py` now needs `--out`. Each script
+code 2. `--replace` lets a run write over an old file. `probe_buzz_fiducial.py` now needs `--out`.
+
+Each script
 names its input, and its exit code follows its result: 0 pass, 1 fail, 2 could not look. A bus record with no
 message, an empty journal and a record with no call are no longer a normal end. `--selftest` runs the rules of
 each script on made-up input and prints the count of its checks.
-They also refuse an output that cannot be written, a status file of the wrong shape, two names for one sensor
+
+They also refuse an output that they cannot write, a status file of the wrong shape, two names for one sensor
 and a time limit below one second. The pleth file leaves the sensor time blank; it wrote 0 before.
