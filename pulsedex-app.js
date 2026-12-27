@@ -787,9 +787,20 @@ function genSyntheticPatient() {
   });
   loadRawFiles(files);
 }
+/* The demo link of the start page: the same generator, and a line that names the data as made up. */
+function openDemo() {
+  const h = document.querySelector('.topbar-title');
+  const mark = document.createElement('p');
+  mark.className = 'demo-mark';
+  mark.style.cssText = 'margin:8px 0;font-size:13px;font-weight:600;color:var(--amber,#ffb84d)';
+  mark.textContent = 'This page opened a demo with made-up data. It is no recording of a person.';
+  if (h) h.after(mark);
+  genSyntheticPatient();
+}
 (function () {
   var b = document.getElementById('genBtn');
   if (b) b.addEventListener('click', genSyntheticPatient);
+  if (b && location.hash === '#demo') window.addEventListener('load', () => setTimeout(openDemo, 200));
 })();
 
 // restore saved profile (manual entries persist across reloads)

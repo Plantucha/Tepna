@@ -40553,6 +40553,86 @@
       T.eq('SM-1 control · the escaped value still parses to the planted text', JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(out)[1]).a, '</script><!-- x');
     });
 
+    group('The start page links one demo for each app, and each app opens it', 'index.html · #demo · build-docs', function (T) {
+      var src = env.sources || {};
+      var ix = src['index.html'];
+      if (!ix) {
+        T.skip('index.html provided to the runner', 'index.html not in env.sources');
+        return;
+      }
+      var cards = (ix.match(/<a class="dev" href="\w+\.html"/g) || [])
+        .map(function (m) {
+          return m.match(/href="(\w+)\.html/)[1];
+        })
+        // The findings page of the Integrator does not say yet that its data are made up, so it has no link.
+        .filter(function (app) {
+          return app !== 'Integrator';
+        })
+        .sort();
+      var demos = (ix.match(/href="\w+\.html#demo"/g) || [])
+        .map(function (m) {
+          return m.match(/href="(\w+)\.html/)[1];
+        })
+        .sort();
+      T.ok('the start page has nine app cards', cards.length === 9, cards.join(','));
+      T.eq('each app with a card has one demo link', demos.join(','), cards.join(','));
+      demos.forEach(function (app) {
+        var code = (src[app.toLowerCase() + '-app.js'] || '') + ((env.srcHtml || {})[app + '.src.html'] || '');
+        T.ok(app + ' starts its demo on #demo', /location\.hash\s*===\s*'#demo'/.test(code), code.length + ' characters read');
+      });
+      ['oxydex', 'pulsedex', 'ppgdex', 'hrvdex'].forEach(function (n) {
+        var code = src[n + '-app.js'] || '';
+        var k = code.search(/\n *function openDemo\(/);
+        T.ok(n + ' · the demo names its data as made up', k > 0 && /made-up data/.test(code.slice(k, k + 900)), 'openDemo at ' + k);
+      });
+      ['OxyDex', 'PulseDex', 'PpgDex'].forEach(function (n) {
+        T.ok(
+          n + ' · the page has the title that the demo line follows',
+          /class="topbar-title"/.test((env.srcHtml || {})[n + '.src.html'] || '') && /querySelector\('\.topbar-title'\)/.test(src[n.toLowerCase() + '-app.js']),
+          ''
+        );
+      });
+      /* The HRVDex generator replaces the saved history, so its demo opens only where none is saved. */
+      var at = src['hrvdex-app.js'].indexOf('\nfunction openDemo(');
+      T.ok('the slice marker is present · openDemo', at > 0, 'moved');
+      var openDemo = function (store) {
+        var log = [];
+        var ls = {
+          getItem: function (k) {
+            return k in store ? store[k] : null;
+          },
+          removeItem: function (k) {
+            delete store[k];
+          }
+        };
+        var gen = function () {
+          log.push('generated');
+          store.K = 'demo rows';
+        };
+        var ret = new Function(
+          'localStorage',
+          'HRV_STORE_KEY',
+          'genSyntheticPatient',
+          'setStatus',
+          src['hrvdex-app.js'].slice(at, src['hrvdex-app.js'].indexOf('\n}\n', at) + 3) + '\nreturn openDemo;'
+        )(ls, 'K', gen, function (m) {
+          log.push(m);
+        })();
+        return { ret: ret, log: log.join(' | '), store: JSON.stringify(store) };
+      };
+      var held = openDemo({ K: 'my rows' });
+      T.eq('HRVDex · the demo leaves saved measurements alone', held.ret + ' ' + held.store, 'false {"K":"my rows"}');
+      T.ok('…and the page says why it did not open', /did not open/.test(held.log) && !/generated/.test(held.log), held.log);
+      var fresh = openDemo({});
+      T.eq('HRVDex · the demo opens where nothing is saved, and it saves nothing', fresh.ret + ' ' + fresh.store, 'true {}');
+      T.ok('…and the page says that the data are made up', /generated \| .*made-up data/.test(fresh.log), fresh.log);
+      var line = ix.indexOf('<b>Not a medical device.</b>');
+      T.ok('the line "Not a medical device" stands above the app cards', line > 0 && line < ix.indexOf('id="devices"'), String(line));
+      var od = (env.srcHtml || {})['OverDex.src.html'];
+      if (od) T.ok('the head of OverDex has the same line', od.indexOf('Not a medical device') > 0 && od.indexOf('Not a medical device') < od.indexOf('</header>'), '');
+      else T.skip('OverDex.src.html provided to the runner', 'not in env.sources');
+    });
+
     /* BUILD-DOCS --check SEES EACH DRIFT CLASS — Shrike MUT build-docs (2026-12-01): five detectors
        could be deleted with every gate green, because `--check` only ever ran on a tree expected to pass.
        Each leg plants ONE drift in a settled temp tree and asserts exit 1 AND the planted path BY NAME, so
@@ -40572,6 +40652,14 @@
         { name: 'page', rel: 'docs/Glossary.html', edit: app('\n<!-- drift -->\n') },
         { name: 'asset', rel: 'docs/assets/icons/tepna-512.png', edit: app('x') },
         { name: 'artifact', rel: 'docs/sitemap.xml', edit: app('\n<!-- drift -->\n') },
+        { name: 'demo-file', rel: 'docs/uploads/20260613_231433_BRP.edf', edit: app('x') },
+        {
+          name: 'demo-list',
+          rel: 'cpapdex-app.js',
+          edit: function (buf) {
+            return Buffer.from(String(buf).replace('var DEMO_FILES', 'var DEMO_LIST'));
+          }
+        },
         {
           name: 'release-date',
           rel: 'RELEASE-MANIFEST.json',
@@ -40608,6 +40696,10 @@
         by['refused-script'].out.slice(-400)
       );
       dexExitWas(T, 'the self-test of build-docs passes (a link inside a script stays as it is)', env.probeToolArgv('tools/build-docs.mjs', ['--selftest']), 'tools/build-docs.mjs');
+      T.eq('a drifted demo file of CPAPDex reds --check', by['demo-file'].status, 1, by['demo-file'].out.slice(-300));
+      T.ok('…and STALE names that demo file', /STALE \(1\): uploads\/20260613_231433_BRP\.edf/.test(by['demo-file'].out), by['demo-file'].out.slice(-300));
+      T.eq('a demo list that the builder cannot read stops the build', by['demo-list'].status, 1, by['demo-list'].out.slice(-300));
+      T.ok('…and the stop names the list', /names no DEMO_FILES/.test(by['demo-list'].out), by['demo-list'].out.slice(-300));
       T.eq('an undated newest release REFUSES rather than stamping a wall-clock date', by['release-date'].status, 1, by['release-date'].out.slice(-300));
       T.ok('…and the refusal names the reason', /carries no dated release record/.test(by['release-date'].out), by['release-date'].out.slice(-300));
       T.eq('CONTROL · the tree reads current again after every plant is restored', r.after.status, 0, r.after.out.slice(-300));

@@ -44,7 +44,7 @@
  * a root twin.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync, mkdirSync, unlinkSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -575,6 +575,20 @@ function syncAsset(rel) {
   }
 }
 for (const rel of assetFiles) syncAsset(rel);
+/* The CPAPDex demo fetches its made-up EDF files from `uploads/`, and the site serves `docs/` only, so
+   the demo on the site found no file. The list is READ from the app, so the two cannot differ, and a
+   list that cannot be read stops the build. */
+const DEMO_ASSETS = (() => {
+  const m = readFileSync(join(ROOT, 'cpapdex-app.js'), 'utf8').match(/var DEMO_FILES = \[([^\]]+)\]/);
+  const names = m ? [...m[1].matchAll(/'([\w.-]+\.edf)'/g)].map((x) => x[1]) : [];
+  if (!names.length) throw new Error('build-docs: cpapdex-app.js names no DEMO_FILES — the demo of the site would have no data');
+  return names.map((n) => 'uploads/' + n);
+})();
+for (const rel of DEMO_ASSETS) {
+  if (!existsSync(join(ROOT, rel))) throw new Error(`build-docs: ${rel} is missing, and the CPAPDex demo needs it`);
+  if (!CHECK) mkdirSync(join(DEPLOY, 'uploads'), { recursive: true });
+  if (!assetFiles.includes(rel)) syncAsset(rel);
+}
 
 // ── VERSION STAMP RULES — declared HERE, above Phase 2, because Phase 2 CONSUMES them ───────
 //   The rules are APPLIED by Phase 3 below (writing README + both index.html twins); they are declared
