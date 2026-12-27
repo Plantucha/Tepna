@@ -181,7 +181,11 @@ function exportJSON() {
   // rebuild from the reconstructed nights would drop periodic_breathing onsets (oscEpisodes is a
   // processNight-internal field, not carried in the export), so prefer the stored event stream.
   if (_reviewCtx && Array.isArray(_reviewCtx.events)) _events = _reviewCtx.events;
-  var _crossNight = _reviewCtx ? _reviewCtx.crossNight || null : nights.length >= 3 && window.OXYCross && window.CrossNightEnvelope ? window.OXYCross.crossNightBlock(_asc) : null;
+  var _crossNight = _reviewCtx
+    ? _reviewCtx.crossNight || null
+    : nights.length >= 3 && window.OXYCross && window.CrossNightEnvelope
+      ? window.OXYCross.crossNightBlock(_asc.map(window.oxySeriesNight || Object))
+      : null;
   var _envelope = {
     kernel: _kernel,
     schema: {

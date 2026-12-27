@@ -4189,6 +4189,7 @@ async function main() {
     oxyEcgFusionSection: ctx.oxyEcgFusionSection,
     oxyEcgForNight: ctx.oxyEcgForNight,
     oxyLimitsFor: ctx.oxyLimitsFor,
+    oxySeriesNight: ctx.oxySeriesNight,
     oxyShownNight: ctx.oxyShownNight, // the night as the page may show it under a limit of the profile (#29280)
     oxyLimitNote: ctx.oxyLimitNote,
     // Sets the one question that each adult class asks, and gives back the former answer.

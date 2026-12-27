@@ -2605,6 +2605,10 @@ function renderSmartSummary(n) {
       html += '<div class="ss-note" style="grid-column:1/-1;opacity:.85;font-size:.82em;line-height:1.35">⚠ ' + escapeHTML(n.stageProxy.plausibilityNote) + '</div>';
     }
   }
+  if (n.stageProxyReason) {
+    html += ssKPI('REM ~est', cv(null, 'min'), 'neutral') + ssKPI('Deep ~est', cv(null, 'min'), 'neutral');
+    html += '<div class="ss-note" style="grid-column:1/-1;opacity:.85;font-size:.82em;line-height:1.35">' + escHTML(n.shownLimits.hrv.text) + '</div>';
+  }
   /* §∅ — `null < 2` is TRUE, so an unexamined channel would have taken the GOOD class. */
   if (n.osc) html += ssKPI('Osc Windows', cv(n.osc.episodeCount, ''), n.osc.episodeCount == null ? 'neutral' : n.osc.episodeCount < 2 ? 'good' : n.osc.episodeCount < 5 ? 'warn' : 'bad');
   if (n.spo2NadirT) html += ssKPI('SpO₂ Nadir', cv(n.spo2NadirT.spo2NadirValue, '%'), 'neutral');
@@ -4146,7 +4150,7 @@ function nightDetail(n, idx) {
       _spikeNote(n);
   }
   // ── Advanced Signal Metrics — research accordion ────────────
-  var hasAdvanced = (n.spo2Adv && n.spo2Adv.nadirBins) || (n.hrAdv && n.hrAdv.hrIQR != null) || n.comp;
+  var hasAdvanced = (n.spo2Adv && n.spo2Adv.nadirBins) || (n.hrAdv && (n.hrAdv.hrIQR != null || n.hrAdv.refusedText)) || n.comp;
   if (hasAdvanced) {
     html += '<div class="research-accordion sec-section" data-tier="secondary">';
     html += '<div class="research-accordion-header" data-act="toggleResearchAccordion">';
@@ -4189,17 +4193,18 @@ function nightDetail(n, idx) {
         metric('Nadir <88%', sa.nadirBins.b85_87 + sa.nadirBins.below85, 'nadir below 88%', sa.nadirBins.b85_87 + sa.nadirBins.below85 === 0 ? 'good' : 'bad', 'secondary') +
         '</div>';
     }
-    if (n.hrAdv && n.hrAdv.hrIQR != null) {
+    if (n.hrAdv && (n.hrAdv.hrIQR != null || n.hrAdv.refusedText)) {
       var ha = n.hrAdv;
       html += '<div class="sec-label">HR Advanced (HRV)</div>';
       html +=
         '<div class="grid">' +
-        metric('RMSSD proxy', ha.rmssd, 'bpm (1Hz)', '', 'secondary') +
-        metric('HR IQR', ha.hrIQR, 'bpm spread', ha.hrIQR <= 8 ? 'good' : ha.hrIQR <= 15 ? 'warn' : 'bad', 'secondary') +
+        metric('RMSSD proxy', ha.rmssd != null ? ha.rmssd : '—', 'bpm (1Hz)', '', 'secondary') +
+        metric('HR IQR', ha.hrIQR != null ? ha.hrIQR : '—', 'bpm spread', ha.hrIQR == null ? '' : ha.hrIQR <= 8 ? 'good' : ha.hrIQR <= 15 ? 'warn' : 'bad', 'secondary') +
         (ha.hrPbContrast !== null ? metric('PB HR Δ', ha.hrPbContrast, 'bpm vs non-PB', Math.abs(ha.hrPbContrast) > 4 ? 'warn' : 'good', 'secondary') : '') +
         (ha.meanHRpb ? metric('Mean HR PB', ha.meanHRpb, 'bpm in PB wins', '', 'secondary') : '') +
         (ha.meanHRnonPb ? metric('Mean HR Rest', ha.meanHRnonPb, 'bpm non-PB', '', 'secondary') : '') +
-        '</div>';
+        '</div>' +
+        _spikeNote(n);
     }
     html += '</div></div>'; // .research-accordion-body + .research-accordion
   }

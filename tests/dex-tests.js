@@ -173658,8 +173658,11 @@
           t0Ms: t0,
           stats: { durationMin: 420, meanSpo2: 96, minSpo2: 85, meanHr: 58, minHr: 50, maxHr: 80 },
           odi4: { rate: 7.9, count: 55 },
-          hrv: { hrSdnn: 3.8, pnn3: 11, rmssd: 1.4, rsaProxy: 0.5, hrFloor: 52 },
-          hrAdv: { rmssd: 1.4, p5: 51 },
+          hrv: { hrSdnn: 3.8, hrSdnnProxy: 3.8, sdsd: 1.3, pnn3: 11, rmssd: 1.4, rsaProxy: 0.5, hrFloor: 52 },
+          hrAdv: { rmssd: 1.4, hrIQR: 11, p5: 51 },
+          hrnDip: { hrnDip: 16.7, hrnDipLabel: 'Good' },
+          o2hrEff: { o2hrEff: 0.28 },
+          rolling: { cdi: 4, intraNightNSI: [20, 20, 20] },
           hrProf: { decCapacity: 2.2, apEn: 0.6, hrSkew: 0.1 },
           poincare: { sd1: 1.1 },
           respRate: { rate: 14 },
@@ -173674,7 +173677,7 @@
           pred3p: { pred3p: 7.6, pred3pQ: 4 },
           recovCV: { recovSlopeCV: 0.4, recovSlopeCVlabel: 'Consistent arousal' },
           spo2Shape: { spo2Skew: -2, spo2SkewLabel: 'Severe hypoxemia' },
-          stageProxy: { remProxyLabel: 'Implausible — estimator unreliable, not a high-REM night' },
+          stageProxy: { remProxyMin: 0, remProxyLabel: 'Implausible — estimator unreliable, not a high-REM night' },
           cross: { state: 'stable', autoArousalIdx: 9.1, crcIdx: 0.3, divergeCount: 7, divergePct: 78 }, // `state`: a graded word in a field that is no label
           comp: { nsi: 85, nsiComponents: 4, sfi: 6.1, couplingScore: 40 },
           ssi: { ssi: 0.9 },
@@ -173689,6 +173692,7 @@
             ranked: [
               { key: 'nsi', label: 'NSI', displayVal: 85, score: 10 },
               { key: 'aai', label: 'AAI', displayVal: 9.1, score: 8 },
+              { key: 'hrnDip', label: 'Noct HR Dip', displayVal: '16.7%', score: 7 },
               { key: 'odi4', label: 'ODI-4', displayVal: '7.9/hr', score: 6 },
               { key: 'ssi', label: 'Symp Surge', displayVal: 0.9, score: 5 },
               { key: 'minSpo2', label: 'Min SpO₂', displayVal: '85%', score: 4 }
@@ -173770,6 +173774,12 @@
             return x === null;
           }).length;
       };
+      // how many of the 7 other numbers that follow the rhythm are absent (Tern #29508)
+      var follow = function (v) {
+        return [v.stageProxy, v.hrnDip, v.o2hrEff, v.rolling.intraNightNSI, v.hrAdv.hrIQR, v.hrv.sdsd, v.hrv.hrSdnnProxy].filter(function (x) {
+          return x === null;
+        }).length;
+      };
       var codes = function (v) {
         return v.flags
           .map(function (f) {
@@ -173840,7 +173850,10 @@
         T.eq('🔴 told AF and an ECG with some irregular beats → only `no-af` lets the numbers stay', [gone(v), spiky(v)], [14, 14]);
       });
       under({ age: 40, afib: 'no' }, 'occasional-irregular', function (v) {
-        T.eq('CONTROL · the same ECG with a "no" → the numbers stay', [gone(v), spiky(v)], [0, 0]);
+        T.eq('CONTROL · the same ECG with a "no" → the numbers stay', [gone(v), spiky(v), follow(v), v.stageProxyReason], [0, 0, 0, undefined]);
+      });
+      under({ age: 40, afib: 'yes' }, null, function (v) {
+        T.eq('🔴 told AF → the stage estimates, the dip, the spread and the stress of each part are absent', [follow(v), v.stageProxyReason, v.rolling.cdi, v.hrAdv.p5], [7, 'profile-limit', 4, 51]);
       });
       // `OK` says that each test ran. A night with a refused test does not say it.
       var okNight = null;
@@ -173936,6 +173949,43 @@
       });
       var afFile = file({ age: 40, afib: 'yes' }, null).el;
       T.eq('…the raw beat numbers stay in the file', [afFile.hrv.rmssd, afFile.hr_spikes.count, afFile.composite.nsi], [1.4, 1, 85]);
+      // THE BLOCK FOR MANY NIGHTS goes to the Integrator, which does not read the list.
+      var X = env.OXYCross,
+        series = env.oxySeriesNight;
+      T.ok('ANTI-VACUITY · the seam of the block for many nights is wired', !!X && !!X.crossNightBlock && !!series);
+      // four nights; `listed` of them come from a file that has the list
+      var many = function (set, listed) {
+        var out = null;
+        under(set, null, function () {
+          var ns = [0, 1, 2, 3].map(function (d) {
+            var q = night();
+            q.t0Ms = t0 + d * 86400000;
+            q.date = '2026-01-0' + (d + 1);
+            q.comp.nsi = 80 + d;
+            if (d < listed) q.profileLimit = { reason: 'profile-limit', refused: ['composite.nsi'] };
+            return q;
+          });
+          out = X.crossNightBlock(ns.map(series));
+        });
+        return out;
+      };
+      var seen = function (b) {
+        return [b.metrics.nsi.n, b.metrics.nsi.droppedItems.byReason['profile-limit'], b.metrics.odi4.n];
+      };
+      var afMany = many({ age: 40, afib: 'yes' }, 0);
+      T.eq('🔴 told AF → the block for many nights has no stress score and names the neutral reason', seen(afMany), [0, 4, 4]);
+      T.ok('🔴 …and no value of it stands in the block', !/\b8[0-3]\b/.test(JSON.stringify(afMany.metrics.nsi)) && !WORDS.test(JSON.stringify(afMany)), JSON.stringify(afMany.metrics.nsi));
+      T.eq('🔴 a night from a file that lists the score does not go in, and `n` counts the others', seen(many({ age: 40 }, 1)), [3, 1, 4]);
+      T.eq('CONTROL · no limit → each night counts', seen(many({ age: 40 }, 0)), [4, undefined, 4]);
+      // A file with a list, opened with a profile that has no limit, keeps the list in the next file.
+      under({ age: 40 }, 'no-af', function () {
+        var again = B.parseJSONL(JSON.stringify(afFile))[0];
+        T.eq(
+          '🔴 …and the next file of a person with no limit still has it',
+          JSON.stringify(B.oxyBuildNightElement(again, { provenance: null, kernel: null, limits: lf(again) }).profileLimit),
+          JSON.stringify(afFile.profileLimit)
+        );
+      });
       // A file that OxyDex opens again has no profile beside it, so the list of the file must come back.
       T.eq('🔴 a file that is opened again keeps its list', JSON.stringify((B.parseJSONL(JSON.stringify(afFile))[0] || {}).profileLimit), JSON.stringify(afFile.profileLimit));
       T.eq('CONTROL · a file with no list gets none', 'profileLimit' in (B.parseJSONL(JSON.stringify(none.el))[0] || { profileLimit: 1 }), false);
@@ -173968,6 +174018,12 @@
         app = src['oxydex-app.js'] || '';
       if (ren && app) {
         T.ok('🔴 the page draws the shown view of each night', /Object\.values\(allNights\)\s*\.map\(window\.oxyShownNight \|\| Object\)/.test(ren));
+        T.ok('🔴 the block for many nights reads the nights without the refused numbers', /crossNightBlock\(_asc\.map\(window\.oxySeriesNight \|\| Object\)\)/.test(app));
+        T.ok(
+          '🔴 the page shows a dash and the reason for a refused stage estimate',
+          /if \(n\.stageProxyReason\) \{\s*html \+= ssKPI\('REM ~est', cv\(null, 'min'\), 'neutral'\)[\s\S]{0,300}shownLimits\.hrv\.text/.test(ren)
+        );
+        T.ok('🔴 …and a refused spread has no class', /ha\.hrIQR == null \? '' :/.test(ren));
         T.ok('🔴 the CSV export reads the shown view', /oxyShownNight/.test(app.slice(app.indexOf('function exportCSV'))));
         T.ok(
           '🔴 the JSON export gives the limits of each night',

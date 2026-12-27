@@ -206,9 +206,10 @@ function oxyShownNight(n) {
     v = B.oxyWithout(v, 'hrv');
     if (v.hrAdv) v.hrAdv.refusedText = L.hrv.text;
     if (v.comp) v.comp.sfiReason = 'profile-limit';
+    if (n.stageProxy) v.stageProxyReason = 'profile-limit';
     if (v.cross) v.cross.divergePctReason = 'profile-limit';
     v.absentReasons = Object.assign({}, n.absentReasons, { nsi: 'profile-limit' });
-    v.summary = B.oxySummaryWithout(v, ['nsi', 'ssi', 'aai']);
+    v.summary = B.oxySummaryWithout(v, ['nsi', 'ssi', 'aai', 'hrnDip']);
     // `OK` says that each test ran and found nothing. The tests of the beats did not run here.
     v.flags = (n.flags || []).filter(function (f) {
       return f && !/^(HRV_LOW|HR_SPIKES|HIGH_AROUSAL_IDX|NOCTURNAL_STRESS|BLUNTED_AROUSAL|OK$)|~\d+min$/.test(f.code);
@@ -246,6 +247,15 @@ function oxyShownNight(n) {
     });
   }
   return v;
+}
+/* THE NIGHT AS THE BLOCK FOR MANY NIGHTS READS IT. The Integrator takes that block from the file and does not
+   read `profileLimit`, so a refused number must not go in: `n` then counts the nights that stay. A night from a
+   file has no live limit, and its own list says what was refused. */
+function oxySeriesNight(n) {
+  var v = oxyShownNight(n),
+    was = (n && n.profileLimit && n.profileLimit.refused) || [];
+  if (was.indexOf('composite.nsi') < 0 || !v.comp || v.comp.nsi == null) return v;
+  return Object.assign({}, v, { comp: Object.assign({}, v.comp, { nsi: null }), absentReasons: Object.assign({}, v.absentReasons, { nsi: 'profile-limit' }) });
 }
 /* The notes of the profile on the numbers of one card, each sentence one time. The sentence for an age below
    18 stands one time at the top of the page, so it is not repeated here. */
@@ -1652,6 +1662,7 @@ Object.assign(window, {
   _oxyEcgDate,
   oxyEcgForNight,
   oxyLimitsFor,
+  oxySeriesNight,
   oxyShownNight,
   oxyLimitNote,
   oxyHeroBenchCard,
