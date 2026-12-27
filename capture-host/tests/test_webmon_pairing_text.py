@@ -60,6 +60,14 @@ def test_text_that_does_not_belong_in_a_file_name_is_refused(key, value):
     assert webmon.refused_device_text({**H10, key: sent}) == f"{key} {ALLOWED}"
 
 
+def test_good_aliases_do_not_hide_a_bad_model():
+    assert webmon.refused_device_text({**H10, "model": "a/b", "device_id_aliases": ["OK1"]}) == f"model {ALLOWED}"
+
+
+def test_a_number_is_judged_by_its_own_digits():
+    assert webmon.refused_device_text({**H10, "device_id": -5}) == f"device_id {ALLOWED}"
+
+
 @pytest.mark.parametrize("value", ["AC0C301E", {"a": 1}, 5, ""])
 def test_the_aliases_are_a_list(value):
     assert webmon.refused_device_text({**H10, "device_id_aliases": value}) == "device_id_aliases must be a list"

@@ -28,6 +28,7 @@ REFUSED = {"ok": False, "error": "a page of another site sent this request"}
         ({"Host": "box.example", "Origin": "http://box.example.other.example"}, True),
         ({"Host": "box.example", "Origin": "null"}, True),  # a sandboxed frame or a local file
         ({"Host": "box.example", "Origin": ""}, True),
+        ({"Host": "null", "Origin": "null"}, True),  # the text "null" names no host
         ({"Origin": "null"}, True),  # with no Host there is nothing to compare with
         ({"Sec-Fetch-Site": "same-origin", "Host": "inner", "Origin": "https://box.example"}, False),
         ({"Sec-Fetch-Site": "none"}, False),  # the user typed the address

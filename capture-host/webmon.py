@@ -384,7 +384,9 @@ def from_another_site(headers) -> bool:
     A page cannot write `Sec-Fetch-Site` or `Origin`: the browser does. `Sec-Fetch-Site` answers first, and
     a browser sends it only to https and to localhost. On plain http, `Origin` must name the host that the
     request is for. The scheme is not compared, because a proxy can end TLS before this process. A request
-    with neither header comes from a program, such as curl, and not from a page."""
+    with neither header comes from a program, such as curl, and not from a page.
+
+    LIMIT: this trusts the host name in the request. It holds no list of the names of the box."""
     site = headers.get("Sec-Fetch-Site")
     if site is not None:
         return site not in ("same-origin", "none")
