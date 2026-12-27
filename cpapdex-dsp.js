@@ -258,6 +258,70 @@
     }
     return { values: o, reason: null };
   }
+  /* ∅ #23217 finding 1, ruling #23229 text 1 — WHERE THE LARGE LEAK WAS. `largeLeakPct` is a share,
+     and the event writer stamped it at the session start, so every consumer that compares stamps
+     read a leak at the start of therapy. This finds each run of mask-on leak cells above
+     CP_LARGE_LEAK_LPM, with the pairing `_maskByTime` uses. A cell with no finite value ends a run,
+     and so does a mask-off cell. A cell is timed by the lane's OWN cadence; a lane that states none
+     gives no runs under a named reason, never runs timed by the mask's rate.
+     `placed` is the answer of `_laneParts`: a time gap in the file ends a run too, and each part is
+     timed from its own record onset. Without it the lane is one part that starts at 0. */
+  var CP_LARGE_LEAK_LPM = 24;
+  function _leakRuns(lane, laneFs, mask, maskFs, placed) {
+    if (!lane || !lane.length || !mask) return { runs: null, reason: 'no-leak-lane' };
+    var same = lane.length === mask.length;
+    if (!(laneFs > 0 && isFinite(laneFs))) return { runs: null, reason: 'leak-cadence-unstated' };
+    if (!same && !(maskFs > 0 && isFinite(maskFs))) return { runs: null, reason: 'leak-cadence-unpaired' };
+    if (placed && placed.reason) return { runs: null, reason: placed.reason };
+    var parts = placed ? placed.parts : [{ at: 0, sec: 0 }];
+    var runs = [],
+      p = 0,
+      start = -1;
+    var close = function (end) {
+      if (start < 0) return;
+      runs.push({ onsetSec: +(parts[p].sec + (start - parts[p].at) / laneFs).toFixed(3), durSec: +((end - start) / laneFs).toFixed(3) });
+      start = -1;
+    };
+    for (var i = 0; i <= lane.length; i++) {
+      if (p + 1 < parts.length && i === parts[p + 1].at) {
+        close(i);
+        p++;
+      }
+      var mi = same ? i : Math.floor((i * maskFs) / laneFs);
+      var on = i < lane.length && mi < mask.length && !!mask[mi] && isFinite(lane[i]) && lane[i] > CP_LARGE_LEAK_LPM;
+      if (!on) close(i);
+      else if (start < 0) start = i;
+    }
+    return { runs: runs, reason: null };
+  }
+  /* The parts of one lane of `rec` with no time gap inside → `{ parts: [{ at, sec }], reason }`. `at`
+     is the first cell of the part and `sec` its time after the header stamp. An `EDF+D` file lets
+     time pass between two records, so the cell index is not a time there: each record states its own
+     onset. Onsets that are absent, that go back or that do not agree with the cell count place
+     nothing, and the caller gets the reason. A step of less than half a cell is not a gap. */
+  function _laneParts(rec, fs, nCells) {
+    if (!rec || rec.continuity !== 'D') return { parts: [{ at: 0, sec: 0 }], reason: null };
+    var refused = { parts: [], reason: 'record-time-unreadable' };
+    var on = rec.recordOnsets,
+      per = fs * rec.recDurSec;
+    if (!Array.isArray(on) || !on.length || !(per > 0) || !on.every(Number.isFinite) || Math.round(per * on.length) !== nCells) return refused;
+    var parts = [{ at: 0, sec: on[0] }];
+    for (var r = 1; r < on.length; r++) {
+      var step = on[r] - on[r - 1] - rec.recDurSec;
+      if (step < -0.5 / fs) return refused;
+      if (step > 0.5 / fs) parts.push({ at: Math.round(r * per), sec: on[r] });
+    }
+    return { parts: parts, reason: null };
+  }
+  /* Do the parts of two lanes stand at the same times, to half a cell of the first lane? A lane that
+     `_laneParts` could not place has no part, so it agrees with none. */
+  function _samePlaces(a, aFs, b, bFs) {
+    if (a.reason || a.parts.length !== b.parts.length) return false;
+    return a.parts.every(function (q, i) {
+      var w = b.parts[i];
+      return !(Math.abs(q.sec - w.sec) > 0.5 / aFs) && !(Math.abs(q.at / aFs - w.at / bFs) > 0.5 / aFs);
+    });
+  }
   /* F8 — block-mean decimation of a high-rate channel down to `targetFs`. Used to stand the BRP
      `Press.40ms` lane (25 Hz) in for a missing PLD `Press` (0.5 Hz): the fallback must arrive at
      the PLD cadence, because nightMetrics CONCATENATES `pressureMaskOn` across sessions and a
@@ -633,8 +697,9 @@
   /* sqi from leak quality (§4.3): high large-leak fraction corrupts AHI → lowers sqi */
   function leakSqi(metrics) {
     var ll = metrics.largeLeakPct;
-    /* ∅ AN UNASSESSABLE MASK SEAL IS NOT A PERFECT ONE. `largeLeakPct` is NaN when there is no
-       leak channel or the mask was never on, and returning 1 for that case published the BEST
+    /* ∅ AN UNASSESSABLE MASK SEAL IS NOT A PERFECT ONE. `largeLeakPct` is null when there is no
+       leak channel or the mask was never on (all three producers give null; the `isNaN` guard
+       stays for a hand-built caller that still passes NaN), and returning 1 for that case published the BEST
        POSSIBLE quality for a session whose quality was never measured — the one direction that
        suppresses the warning this index exists to raise. A measured zero-leak session still
        returns 1, which is the clean case the selftest pins; only the UNMEASURED one is now null. */
@@ -874,7 +939,10 @@
       fname: meta.fname || null,
       metrics: m,
       sqi: leakSqi(m),
-      nEvents: prepared.events.length
+      nEvents: prepared.events.length,
+      ...(function (lr) {
+        return { leakRuns: lr.runs, leakRunsReason: lr.reason };
+      })(_leakRuns(prepared.leak, prepared.leakFs, prepared.maskOn, prepared.fs))
     };
   }
 
@@ -2266,7 +2334,19 @@
        keeps the FINITE cells only, so a lane with no finite cell reaches every reader as empty and
        takes its own reason. A lane with some finite cells keeps its values, and the covered share
        travels beside them. */
+    var leakPlaced = leakCh ? _laneParts(set.PLD, leakCh.fs, leakCh.data.length) : null;
+    /* ∅ Tern #27447 — A MASK FROM THE BRP FILE PAIRS WITH THE LEAK BY CELL INDEX, so the pairing holds
+       only while the parts of the two files stand at the same times. A gap in one file alone moves
+       each later cell onto the wrong mask cell, and the share, the percentiles and the runs then all
+       count the wrong cells. The test reads the parts, not the `EDF+D` flag: records that touch
+       have no gap, and the same gap in the two files keeps the pairs. */
+    var leakGap = leakPlaced && pressureSource === 'BRP' && !_samePlaces(leakPlaced, leakCh.fs, _laneParts(set.BRP, brpPress.fs, brpPress.data.length), brpPress.fs);
     var leakPair = _maskByTime(leak, leakCh ? leakCh.fs : null, maskOn, fs);
+    if (leakGap) {
+      leakPlaced = { parts: [], reason: 'leak-mask-gap-unpaired' };
+      leakPair = { values: [], reason: leakPlaced.reason };
+    }
+    var leakRuns = _leakRuns(leak, leakCh ? leakCh.fs : null, maskOn, fs, leakPlaced);
     var leakMaskOnAll = leakPair.values;
     var leakMaskOn = leakMaskOnAll.filter(function (v) {
       return isFinite(v);
@@ -2732,6 +2812,9 @@
       }),
       pbClockReason: pbClockReason,
       pbSecUnplaced: pbParts.secUnplaced,
+      // #23229 text 1 — WHERE each large-leak run sits, so the event writer stamps the leak.
+      leakRuns: leakRuns.runs,
+      leakRunsReason: leakRuns.reason,
       sqi: sqi,
       /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
          reads [] there, and the row printed "0 events" for a night nobody scored. An EVE file

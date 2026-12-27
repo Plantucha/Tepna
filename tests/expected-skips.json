@@ -35,6 +35,7 @@
       "CX-1..3 CPAPDex compare card — sign of the bias, unit of the channel, score of the lag :: CpapRender.comparatorPanel wired",
       "CX-3 CPAPDex compare card — a wide search refuses a flow pair whose offset is outside the fine search :: CpapRender.comparatorPanel wired",
       "CPAPDex cards — a second number carries its own badge, and an untimed surge is stated :: CpapRender, CpapCoimport and CpapRegistry wired",
+      "CPAPDex cards — the coverage, the session minutes and the band share carry a badge :: CpapRender and CpapRegistry wired",
       "CPAPDex display — bars, adherence, clock chip, timeline and spark line (CRR-1 to CRR-6, CRR-8) :: CpapRender wired",
       "CPAPDex — the breath rate and the events read the mask-on cells (board #26395) :: CpapRender.ventCard wired",
       "Build-first checkout — each job that runs it can read the base of the change :: env.nodeFs + env.repoRoot provided to the runner",
