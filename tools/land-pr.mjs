@@ -37,6 +37,7 @@
  * work-unit, run the full gate ONCE, and push before writing the prose so CI runs underneath it.
  * This tool removes the busywork of the race; it does not make entering five of them a good idea.
  */
+import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { isCliEntry } from './argv-guard.mjs';
 import { requiredChecks } from './required-contexts.mjs';
@@ -184,6 +185,13 @@ export function decide(snap) {
      deadline ends this wait with exit 3. */
   if (snap.mergeState === 'BLOCKED') return { action: 'wait', why: 'GitHub blocks the merge with green checks (a review, a rule or the queue)' };
 
+  /* THE DEFERRED GREENS ARE NOT A FULL RUN. A draft defers its heavy legs, an undraft starts no run,
+     and the ruleset does not name `full-run`. So GitHub shows a CLEAN head whose suite never ran. The
+     merge-queue batch runs it, and this tool must not merge ahead of that. `false` only: a snapshot
+     always writes the flag, from the checks of the head. */
+  if (snap.fullRun === false)
+    return { action: 'wait', why: 'no green `full-run` on this head: its heavy legs were deferred, and the merge-queue batch runs them (a push to the open PR runs them on the head)' };
+
   return { action: 'merge', why: 'green and up to date' + advisoryNote };
 }
 
@@ -271,6 +279,8 @@ export function snapshot(pr, { run = gh, required = requiredContexts } = {}) {
     readable,
     reported: checks.map((c) => c.name),
     unconcluded: unconcludedNames(checks),
+    /* A pass of the job `full-run` (tests.yml), which a deferred run SKIPS. Absent reads as false. */
+    fullRun: checks.some((c) => c.name === 'full-run' && c.bucket === 'pass') && !checks.some((c) => c.name === 'full-run' && (c.bucket === 'fail' || c.bucket === 'pending')),
     requiredReadable: rq.readable,
     /* WHICH checks failed, not just how many. `buckets` is a count, and a count cannot answer
        "is this failure blocking?" — the question the fail branch has to ask. */
@@ -464,10 +474,10 @@ if (isCliEntry(import.meta.url) && process.argv.includes('--selftest')) {
   ok('decide: a draft that GitHub calls CLEAN waits', decide(S({ pass: 2 }, { isDraft: true })).action === 'wait');
   ok('decide: isDraft false does not hold a green PR', decide(S({ pass: 2 }, { isDraft: false })).action === 'merge');
   /* The made-up `gh` answers only the fields that the query names, as the real one does. */
-  const viewed = (view) =>
+  const viewed = (view, checks = [C('test', 'pass'), C('full-run', 'pass')]) =>
     snapshot(1, {
       run: (args) => {
-        if (args[1] === 'checks') return JSON.stringify([{ name: 'test', bucket: 'pass' }]);
+        if (args[1] === 'checks') return JSON.stringify(checks);
         return JSON.stringify(Object.fromEntries(args[args.indexOf('--json') + 1].split(',').map((k) => [k, view[k]])));
       },
       required: () => ({ list: ['test'], readable: true })
@@ -476,6 +486,30 @@ if (isCliEntry(import.meta.url) && process.argv.includes('--selftest')) {
   const draftSnap = viewed({ ...cleanView, isDraft: true });
   ok('snapshot: the draft flag of GitHub reaches decide, and the draft waits', draftSnap.isDraft === true && decide(draftSnap).action === 'wait');
   ok('snapshot: CONTROL a PR that is not a draft merges from the same replies', decide(viewed(cleanView)).action === 'merge');
+  /* PR W: an undraft starts no run, so the deferred greens of the draft stay on an open head. */
+  const fr = (...buckets) => viewed(cleanView, [C('test', 'pass'), ...buckets.map((b) => C('full-run', b))]);
+  ok('full-run: a SKIPPED one waits, and the reason names it', decide(fr('skipping')).action === 'wait' && /full-run/.test(decide(fr('skipping')).why));
+  ok('full-run: an ABSENT one waits', fr().fullRun === false && decide(fr()).action === 'wait');
+  ok('full-run: a failed or a pending run beside an older pass is no pass', fr('pass', 'fail').fullRun === false && fr('pass', 'pending').fullRun === false);
+  ok('full-run: a pass beside an older skip merges', decide(fr('skipping', 'pass')).action === 'merge');
+  ok('full-run: a merged PR is done with no full-run on its head', decide(viewed({ ...cleanView, state: 'MERGED' }, [C('test', 'pass')])).action === 'done');
+  /* THE THREE HALVES HOLD TOGETHER OR NOT AT ALL. An undraft run with no queue line wastes a run; a
+     queue line with no undraft run holds each PR out of the queue; a batch with no line merges a
+     deferral. So one place reads the workflows and the queue file. */
+  const at = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const code = (t) => t.replace(/^\s*#.*$/gm, '');
+  const wfs = ['browser-gates', 'capture-host-ci', 'codeql', 'tests'].map((n) => code(at(`.github/workflows/${n}.yml`)));
+  ok(
+    'wiring: no workflow that defers on a draft starts on the undraft, and each still starts on a push',
+    wfs.every((t) => /types: \[opened, synchronize, reopened\]/.test(t) && !/ready_for_review/.test(t))
+  );
+  const q = code(at('.mergify.yml'));
+  const cut = q.indexOf('merge_conditions:');
+  ok(
+    'wiring: the queue does not ask the PR head for full-run',
+    q.includes('queue_conditions:') && cut > q.indexOf('queue_conditions:') && !q.slice(q.indexOf('queue_conditions:'), cut).includes('full-run')
+  );
+  ok('wiring: the batch must hold a green full-run', /^merge_conditions:\s+- check-success=full-run\s/.test(q.slice(cut)));
   const mixed = decide(S({ pass: 1, fail: 2 }, { reported: ['test', 'typecheck', 'mutation (diff-scoped)'], requiredFailed: 1, requiredPending: 0, failedNames: ['test', 'mutation (diff-scoped)'] }));
   ok('decide: the failure text names the required check alone as required', mixed.action === 'fail' && /^required check\(s\) failed: test( |$)/.test(mixed.why));
   ok('decide: the failure text gives the advisory check apart', /\(advisory, not blocking: mutation \(diff-scoped\)\)$/.test(mixed.why));
