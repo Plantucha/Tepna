@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="838d0dac6434" data-compute-hash="60896ca52653"><head>
+<html lang="en" data-manifest-hash="49a2482fd690" data-compute-hash="69924bfdfbec"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+zUaw3gftvqaNMmWN51JGzowGDZiQej8UR6hr5ORn5c=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1kEarH1fEDsImssGlsQnwa7FOms4Qgi+nHMYKIhf5Oo=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-eachXRAFIiolZf4A9g9+AGr49zZOWULHd0zp1/H/w3U=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r0tr3N/OxVhdhkB5GWo0bSEfDdczNKsu43cE3brkdnU='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AId+tT1OZWRr6FLqnFyA0KIL6Oyj4FAoToF+d0dLIGY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FjqrJgbWgBkjRtHYBHbZUG18VocHagOhjH2Kf7rN3KY=' 'sha256-Fu3hbSN+POYJ6NtooVoVPTXqaqhwZQNFNQe+PpBwab8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v5.0.0</title>
@@ -8699,7 +8699,7 @@ function _eventsFromEnvelope(json, node) {
         return v != null;
       });
     if (abs.length) {
-      t0Ms = Math.min.apply(null, abs);
+      t0Ms = _minOf(abs);
       anchorDerived = true;
     }
   }
@@ -8850,6 +8850,8 @@ function _hatEpochs(json, t0Ms) {
 }
 
 function adaptEnvelopeNode(json, node, filename) {
+  /* The reads that held no number. `_gateRecord` moves them to `refusedValues` of this one record. */
+  var refused = /** @type {any[]} */ ([]);
   var r = _eventsFromEnvelope(json, node);
   var t0Ms = r.t0Ms,
     events = r.events;
@@ -9023,25 +9025,35 @@ function adaptEnvelopeNode(json, node, filename) {
        only knew the RICH summary's `glycemic{}`, so glucoseCV resolved to null on EVERY ganglior export,
        and fuseAutonomicGlycemic then published a glucose⟷autonomic coupling computed from the ECG slope
        ALONE — 0.44 with n=0 and no glucose value in it, surfaced as the "Autonomic⟷glycemic" KPI. */
-    summary.glucoseCV = _digNum(json, [
-      ['glucose', 'cv'],
-      ['glycemic', 'cv'],
-      ['variability', 'cv'],
-      ['glycemia', 'cv'],
-      ['summary', 'cv']
-    ]);
+    summary.glucoseCV = _digNum(
+      json,
+      [
+        ['glucose', 'cv'],
+        ['glycemic', 'cv'],
+        ['variability', 'cv'],
+        ['glycemia', 'cv'],
+        ['summary', 'cv']
+      ],
+      'glucoseCV',
+      refused
+    );
     summary.dawnSurge =
       // GlucoDex's light export writes glucose.dawn.medianDelta (present ⇒ ≥20 mg/dL, dawnPhenomenon);
       // the older read chain pointed only at pre-enrichment keys (riseMgdl is per-EVENT meta, not the
       // summary) and so resolved null for EVERY GlucoDex export — the un-fixed sibling of the §13
       // glucose.cv read-drift. medianDelta first, then the legacy shapes.
-      _digNum(json, [
-        ['glucose', 'dawn', 'medianDelta'],
-        ['glucose', 'dawn', 'riseMgdl'],
-        ['fusion', 'dawnSurge'],
-        ['dawn', 'surge'],
-        ['patterns', 'dawnPhenomenon', 'medianRiseMgdl']
-      ]);
+      _digNum(
+        json,
+        [
+          ['glucose', 'dawn', 'medianDelta'],
+          ['glucose', 'dawn', 'riseMgdl'],
+          ['fusion', 'dawnSurge'],
+          ['dawn', 'surge'],
+          ['patterns', 'dawnPhenomenon', 'medianRiseMgdl']
+        ],
+        'dawnSurge',
+        refused
+      );
     summary.glucoseAutonomicCorrelation = json.reserved && json.reserved.glucoseAutonomicCorrelation != null ? json.reserved.glucoseAutonomicCorrelation : f.r != null ? f.r : null;
     summary.autonomicInstabilitySlope = json.reserved && json.reserved.autonomicInstabilitySlope != null ? json.reserved.autonomicInstabilitySlope : null;
     // CLAMP-SATURATION (GLUCODEX-FOLLOWUPS §2): a clipped CGM (Abbott Lingo 55–200, etc.) under-counts
@@ -9105,9 +9117,9 @@ function adaptEnvelopeNode(json, node, filename) {
   if (node === 'PulseDex' || node === 'HRVDex' || node === 'PpgDex') {
     // These nodes' bare hrv.time.{sdnn,rmssd} ARE whole-record (single-window or
     // short readings), so they're directly comparable to ECGDex's wholeRecord axis.
-    summary.rmssd = _digNum(json, [['hrv', 'time', 'rmssd'], ['hrv', 'rmssd'], ['metrics', 'rmssd'], ['rmssd']]);
-    summary.sdnn = _digNum(json, [['hrv', 'time', 'sdnn'], ['hrv', 'sdnn'], ['metrics', 'sdnn'], ['sdnn']]);
-    summary.lfhf = _digNum(json, [['hrv', 'frequency', 'lfhf'], ['hrv', 'lfhf'], ['lfhf']]);
+    summary.rmssd = _digNum(json, [['hrv', 'time', 'rmssd'], ['hrv', 'rmssd'], ['metrics', 'rmssd'], ['rmssd']], 'rmssd', refused);
+    summary.sdnn = _digNum(json, [['hrv', 'time', 'sdnn'], ['hrv', 'sdnn'], ['metrics', 'sdnn'], ['sdnn']], 'sdnn', refused);
+    summary.lfhf = _digNum(json, [['hrv', 'frequency', 'lfhf'], ['hrv', 'lfhf'], ['lfhf']], 'lfhf', refused);
     summary.hrvWindow = 'wholeRecord';
     /* ── RESPIRATION FROM THE OPTICAL NODE (Heron's cross-family trace, verified 2026-09-02) ──
        PpgDex computes an RSA respiration rate and EXPORTS it at `hrv.frequency.respRate` with its
@@ -9143,20 +9155,20 @@ function adaptEnvelopeNode(json, node, filename) {
        'measurementMedian' instead, which the guard then reports as a REASONED, VISIBLE exclusion
        (crossWindowExcluded) rather than the silent null it used to be. */
     if (summary.rmssd == null && Array.isArray(json.measurements) && json.measurements.length) {
-      var _msd = json.measurements
-        .filter(function (m) {
-          return m && m.sdnn != null;
-        })
-        .map(function (m) {
-          return m.sdnn;
-        });
-      var _mrm = json.measurements
-        .filter(function (m) {
-          return m && m.rmssd != null;
-        })
-        .map(function (m) {
-          return m.rmssd;
-        });
+      // a reading that the number check refuses must not enter the median
+      var _spot = function (f) {
+        return json.measurements
+          .map(function (m) {
+            return m ? m[f] : null;
+          })
+          .filter(function (v) {
+            var why = _numRefusal(v, SUMMARY_RANGE[f][0], SUMMARY_RANGE[f][1]);
+            if (why) refused.push({ field: f, reason: why, v: v });
+            return v != null && !why;
+          });
+      };
+      var _msd = _spot('sdnn');
+      var _mrm = _spot('rmssd');
       var _med = function (a) {
         if (!a.length) return null;
         var b = a.slice().sort(function (x, y) {
@@ -9385,6 +9397,7 @@ function adaptEnvelopeNode(json, node, filename) {
       : null;
   var _tchMod = _span ? null : _tchEngine();
   var _spanLost = !!(_tchMod && _tchMod.windowLostInScrub(json));
+  if (refused.length) summary.refusedReads = refused;
   var _envRecs = [
     {
       computeSpan: _span,
@@ -9444,6 +9457,8 @@ function adaptEnvelopeNode(json, node, filename) {
       // EXPORT-IDENTITY-FOLLOWUPS-II §1: carry the identity-free recording.contentId so dedupeRecs can
       // dedup on exact content identity (strongest signal) when the emitter stamped one; null = legacy export.
       contentId: (json.recording && json.recording.contentId) || null,
+      // E5 — the instrument the export names (PpgDex writes it; null: the export names none)
+      recDevice: (json.recording && typeof json.recording.device === 'string' && json.recording.device) || null,
       /* §6.2 — SPARSE coverage travels so overlap can be judged on RECORDED time (recSegments /
          segmentsOverlap). Null for every node that records continuously, which is all of them today
          except HRVDex — the envelope path is unchanged for those. */
@@ -9834,12 +9849,16 @@ function _dig(o, path) {
    constant RR series has rmssd 0. `_digNum` walks the same paths in the same order and stops at
    the first one holding a FINITE NUMBER, so a measured zero wins over every later alternative.
    A path holding a string, a boolean or NaN is NOT a number this adapter can publish, so the walk
-   skips it and the field ends null — the §∅ answer, because nothing there was readable. */
-function _digNum(o, paths) {
+   skips it and the field ends null — the §∅ answer, because nothing there was readable. When no path
+   holds a number, `refused` gets the value that was there, so the null has a reason. */
+function _digNum(o, paths, field, refused) {
+  var bad;
   for (var i = 0; i < paths.length; i++) {
     var v = _dig(o, paths[i]);
     if (typeof v === 'number' && isFinite(v)) return v;
+    if (v != null && bad === undefined) bad = v;
   }
+  if (bad !== undefined) refused.push({ field: field, reason: 'not-a-number', v: bad });
   return null;
 }
 
@@ -10259,6 +10278,10 @@ function adaptOxyDex(json, filename) {
         return e.impulse === 'spo2_desaturation' || e.impulse === 'desat_event';
       }).length
     };
+    /* The falls that the self-gate of OxyDex took out of ODI-4 and out of the events. Every count of falls
+       here is without them, so the number travels (Tern #29221). The key is there only above 0. */
+    var _leftOut = n.odi4 ? n.odi4.artifactExcluded : null;
+    if (typeof _leftOut === 'number' && isFinite(_leftOut) && _leftOut > 0) summary.desatsLeftOut = _leftOut;
     // Additive and conditional: a night that placed every event adds no key (byte-identical exports).
     if (_undated) {
       summary.undatedEvents = _undated;
@@ -10440,7 +10463,109 @@ function _dropWarnings(recs, filename) {
 }
 
 /* ── Top-level normalize: returns { recs:[NodeRec], warnings:[] } ──────────── */
+/* ── THE NUMBER CHECK AT THE FILE INTAKE (Tern #29186) ─────────────────────────────────────────────
+   An RMSSD of "40" as text beside 42 gave a median of 2021 and a divergence of 0 %, and the note said
+   "reliable". An AHI of -5 and a confidence of 2.5 or `true` went in with no warning. Each number that a
+   record carries now has a type and a range. A value outside them is null, `refusedValues` keeps the
+   field with the reason, a warning names it, and the rest of the file stays. The limits are wide: they
+   refuse what no body and no device gives, and they do not judge an unusual night. */
+var SUMMARY_RANGE = (function () {
+  var t = {};
+  var add = function (lo, hi, names) {
+    names.split(' ').forEach(function (n) {
+      t[n] = [lo, hi];
+    });
+  };
+  add(0, 200, 'residualAHI estAHI centralIndex obstructiveIndex hypopneaIndex cvhrIndex cvhrIndexWave odi4'); // events/h
+  add(0, 100, 'hrvQualityPct ledAgreementPct largeLeakPct periodicBreathingPct sleepEffPct wasoPct minSpo2 meanSpo2'); // %
+  add(0, 1, 'deepFraction remFraction supineFrac immobileFrac');
+  add(0, 2000, 'rmssd sdnn rmssdMs sdnnMs sdnnRobustMs sdnnIndex rmssdEpochMedian sdnnEpochMedian'); // ms
+  add(0, 300, 'pulseHr pulseHr1Hz rmssd1Hz hrVarSd1Hz'); // bpm
+  add(0, 100, 'respRateBrpm medianPressure'); // breaths/min, cmH2O
+  add(0, 48, 'therapyHours');
+  add(-1, 1, 'glucoseAutonomicCorrelation');
+  add(-Infinity, Infinity, 'dawnSurge autonomicInstabilitySlope');
+  add(0, Infinity, 'glucoseCV lfhf hypoxicBurden movementIndex cvhrEvents wakeMin stagedSleepMin unstagedMin');
+  return t;
+})();
+/* The smallest and the largest number of a list of any length. `Math.min.apply` throws a RangeError at
+   about 130,000 values, and a list of one item per event or per window can be longer (#29270). */
+function _minOf(list) {
+  var m = Infinity;
+  for (var i = 0; i < list.length; i++) m = Math.min(m, list[i]);
+  return m;
+}
+function _maxOf(list) {
+  var m = -Infinity;
+  for (var i = 0; i < list.length; i++) m = Math.max(m, list[i]);
+  return m;
+}
+/* Why a value is not accepted, or null when it is. An absent value (null) is not a refusal. */
+function _numRefusal(v, lo, hi) {
+  if (v == null) return null;
+  if (typeof v !== 'number' || !isFinite(v)) return 'not-a-number';
+  return v < lo || v > hi ? 'out-of-range' : null;
+}
+function _gateRecord(r) {
+  var out = {};
+  var note = function (field, reason, v) {
+    var k = field + '|' + reason;
+    out[k] = out[k] || { field: field, reason: reason, n: 0, first: v };
+    out[k].n++;
+  };
+  var s = r.summary || {};
+  (s.refusedReads || []).forEach(function (x) {
+    note(x.field, x.reason, x.v);
+  });
+  delete s.refusedReads;
+  Object.keys(SUMMARY_RANGE).forEach(function (f) {
+    var why = _numRefusal(s[f], SUMMARY_RANGE[f][0], SUMMARY_RANGE[f][1]);
+    if (!why) return;
+    note(f, why, s[f]);
+    s[f] = null;
+  });
+  (r.events || []).forEach(function (e) {
+    var c = _numRefusal(e.conf, 0, 1),
+      q = _numRefusal(e.sqi, 0, 1);
+    if (c) note('conf', c, e.conf);
+    if (q) note('sqi', q, e.sqi);
+    /* An absent quality reads as full quality (`effConf`), so an event whose quality is refused
+       loses its confidence too. */
+    if (c || q) e.conf = null;
+    if (q) e.sqi = null;
+  });
+  var list = Object.keys(out).map(function (k) {
+    return out[k];
+  });
+  if (list.length)
+    r.refusedValues = list.map(function (x) {
+      return { field: x.field, reason: x.reason, n: x.n };
+    });
+  return list;
+}
 function normalizeFile(json, filename) {
+  var res = _normalizeFile(json, filename);
+  res.recs.forEach(function (r) {
+    _gateRecord(r).forEach(function (x) {
+      var shown = typeof x.first === 'string' ? 'the text "' + x.first.slice(0, 20) + '"' : typeof x.first === 'object' ? 'an object' : String(x.first);
+      res.warnings.push(
+        '"' +
+          (filename || 'file') +
+          '" — ' +
+          r.node +
+          ' ' +
+          x.field +
+          ' ' +
+          shown +
+          (x.reason === 'not-a-number' ? ' is not a number' : ' is outside its range') +
+          (x.n > 1 ? ' (' + x.n + ' values)' : '') +
+          ', so it reads as absent. The rest of the file is used.'
+      );
+    });
+  });
+  return res;
+}
+function _normalizeFile(json, filename) {
   var warnings = [];
   if (json == null) {
     return { recs: [], warnings: ['Empty or unreadable JSON — skipped'] };
@@ -10651,7 +10776,8 @@ function _recSig(r) {
 }
 function dedupeRecs(existing, incoming) {
   var kept = [],
-    warns = [];
+    warns = [],
+    replaced = [];
   incoming.forEach(function (nr) {
     var nsig = nr.t0Ms == null ? _recSig(nr) : null;
     var dup = existing.concat(kept).find(function (e) {
@@ -10671,9 +10797,59 @@ function dedupeRecs(existing, incoming) {
     });
     if (dup) {
       warns.push(nr.label + ' looks like a duplicate of an already-loaded recording — skipped');
-    } else kept.push(nr);
+      return;
+    }
+    /* E5 (Tern #29119) — TWO EXPORTS OF ONE RECORDING ARE ONE VOTE. The id is a digest of the content,
+       so an export from another version of the app has another id, and each of the two then voted for
+       the same night. The start, the site and the device say that it is one recording. */
+    var twins = existing.concat(kept).filter(function (e) {
+      return replaced.indexOf(e) < 0 && _sameRecordingOtherContent(e, nr);
+    });
+    var better = twins.filter(function (e) {
+      return !_exportWins(nr, e);
+    })[0];
+    if (better) {
+      warns.push(_twinText(better, nr));
+      return;
+    }
+    twins.forEach(function (e) {
+      warns.push(_twinText(nr, e));
+      var at = kept.indexOf(e);
+      if (at >= 0) kept.splice(at, 1);
+      else replaced.push(e);
+    });
+    kept.push(nr);
   });
-  return { kept: kept, warns: warns };
+  // `replaced` names records of `existing` that a better export of the same recording takes the place of.
+  return { kept: kept, warns: warns, replaced: replaced };
+}
+function _recDevice(r) {
+  return (r && r.recDevice) || null;
+}
+function _sameRecordingOtherContent(a, b) {
+  if (a.node !== b.node || !_sameSite(a, b)) return false;
+  if (!a.contentId || !b.contentId || a.contentId === b.contentId) return false;
+  if (a.t0Ms == null || b.t0Ms == null || Math.abs(a.t0Ms - b.t0Ms) > 30000) return false;
+  // two devices that each state a name are two recordings: one host can start both in one second
+  var da = _recDevice(a),
+    db = _recDevice(b);
+  return da == null || db == null || da === db;
+}
+/* The longer export votes. An export with no known end loses to one with an end. The id decides a tie,
+   so the order in which the files load decides nothing. */
+function _exportWins(a, b) {
+  var wa = recWindow(a),
+    wb = recWindow(b);
+  var la = wa ? wa.endMs - wa.startMs : -1,
+    lb = wb ? wb.endMs - wb.startMs : -1;
+  return la !== lb ? la > lb : String(a.contentId) < String(b.contentId);
+}
+function _twinText(used, out) {
+  // two exports of one night have one label and can have one file name, so the id is there too
+  var nm = function (r) {
+    return '"' + (r._src || r.label) + '" (id ' + String(r.contentId).slice(0, 8) + ')';
+  };
+  return nm(out) + ' and ' + nm(used) + ' are two exports of one ' + used.node + ' recording with different content — ' + nm(used) + ' is used, ' + nm(out) + ' is left out';
 }
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -11342,7 +11518,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
       // recorded union with a NON-zero envelope is exactly the case worth seeing: the recordings
       // bracketed each other but never ran at the same time.
       overlapCoverage: _overlapCoverage(oxy, cardiac, _u, 0),
-      apneaAuthority: _deviceScoredAuthority(recs, null),
+      apneaAuthority: _deviceScoredAuthority(recs, null, oxy),
       desatObserver: desatObserver,
       matched: { desat: 0, surge: 0 },
       total: { desat: 0, surge: 0 },
@@ -11677,7 +11853,16 @@ function fuseApneaEvents(recs, dtMs, gate) {
      `_noAttribution` is set only by the reduced runs below; it suppresses the recursion and nothing
      the figure is computed from. */
   var contributions = gate._noAttribution ? null : apneaIndexContributions(recs, dtMs, gate, ahi);
+  var leftOut = oxy.reduce(function (s, o) {
+    var meets = cardiac.some(function (c) {
+      var w = recWindow(o),
+        x = recWindow(c);
+      return !!w && !!x && x.startMs < w.endMs && w.startMs < x.endMs;
+    });
+    return meets && o.summary && o.summary.desatsLeftOut ? s + o.summary.desatsLeftOut : s;
+  }, 0);
   return {
+    ...(leftOut > 0 ? { desatsLeftOut: leftOut } : {}),
     findings: findings,
     confirmedAHI: ahi,
     confirmedAHIReason: _ahiReason,
@@ -11691,7 +11876,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
        moved it, and count the segments. `basis:'envelope'` means no node declared coverage — the two
        hours figures are then equal by construction, which is itself the honest statement. */
     overlapCoverage: _overlapCoverage(oxy, cardiac, _u, totHrs),
-    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null),
+    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null, oxy),
     desatObserver: desatObserver,
     matched: { desat: nConf, surge: nConf },
     total: { desat: desats.length, surge: nSurges },
@@ -11825,29 +12010,55 @@ function apneaIndexContributions(recs, dtMs, gate, confirmedIndex) {
    apneas, which produce no desat→surge signature — so the confirmed index is ≤
    device AHI by construction; the gap ≈ central / non-desaturating events. A
    confirmed index ABOVE device AHI flags a scoring conflict. */
-function _deviceScoredAuthority(recs, confirmedIndex) {
-  var cpap = _byNode(recs, 'CPAPDex');
-  for (var ci = 0; ci < cpap.length; ci++) {
-    var cs = cpap[ci].summary || {};
-    if (cs.residualAHI != null) {
-      var dev = cs.residualAHI;
-      return {
-        source: 'device-scored',
-        node: 'CPAPDex',
-        ahi: dev,
-        components: {
-          central: cs.centralIndex != null ? cs.centralIndex : null,
-          obstructive: cs.obstructiveIndex != null ? cs.obstructiveIndex : null,
-          hypopnea: cs.hypopneaIndex != null ? cs.hypopneaIndex : null
-        },
-        therapyHours: cs.therapyHours != null ? cs.therapyHours : null,
-        confirmedIndex: confirmedIndex != null ? confirmedIndex : null,
-        residualGap: confirmedIndex != null ? +(dev - confirmedIndex).toFixed(2) : null,
-        agreement: confirmedIndex != null ? (confirmedIndex <= dev * 1.2 ? 'consistent' : 'confirmed-exceeds-device') : null
-      };
-    }
-  }
-  return null;
+/* THE TIME SELECTS THE CPAP NIGHT (Tern #29186). The card took the first CPAP file and tested no time, so
+   a CPAP night one week later gave its AHI to the ring night, with the word "consistent". Only a CPAP night
+   with recorded time in common with the ring night counts now. When none has, `ahi` is null and `reason`
+   says why. When more than one has, `nights` names each, `ahi` is the one with the most common time, and no
+   gap is given: the confirmed index then covers more than that one night. */
+function _deviceScoredAuthority(recs, confirmedIndex, ringRecs) {
+  var cpap = _byNode(recs, 'CPAPDex').filter(function (r) {
+    return r.summary && r.summary.residualAHI != null;
+  });
+  if (!cpap.length) return null;
+  var unknown = 0;
+  var nights = cpap
+    .map(function (r) {
+      var ms = 0;
+      (ringRecs || []).forEach(function (o) {
+        overlapIntervals(o, r).forEach(function (iv) {
+          ms += iv[1] - iv[0];
+        });
+      });
+      if (!ms && !recWindow(r)) unknown++;
+      return { rec: r, startMs: r.t0Ms, ahi: r.summary.residualAHI, overlapMin: +(ms / 60000).toFixed(1), ms: ms };
+    })
+    .filter(function (n) {
+      return n.ms > 0;
+    })
+    .sort(function (a, b) {
+      return b.ms - a.ms || a.startMs - b.startMs || a.ahi - b.ahi;
+    });
+  var cs = nights.length ? nights[0].rec.summary : {};
+  var dev = nights.length ? nights[0].ahi : null;
+  var ci = nights.length === 1 && confirmedIndex != null ? confirmedIndex : null;
+  return {
+    source: 'device-scored',
+    node: 'CPAPDex',
+    ahi: dev,
+    reason: nights.length ? null : unknown ? 'cpap-window-unknown' : 'no-cpap-night-overlap',
+    nights: nights.map(function (n) {
+      return { startMs: n.startMs, ahi: n.ahi, overlapMin: n.overlapMin };
+    }),
+    components: {
+      central: cs.centralIndex != null ? cs.centralIndex : null,
+      obstructive: cs.obstructiveIndex != null ? cs.obstructiveIndex : null,
+      hypopnea: cs.hypopneaIndex != null ? cs.hypopneaIndex : null
+    },
+    therapyHours: cs.therapyHours != null ? cs.therapyHours : null,
+    confirmedIndex: ci,
+    residualGap: ci != null ? +(dev - ci).toFixed(2) : null,
+    agreement: ci != null ? (ci <= dev * 1.2 ? 'consistent' : 'confirmed-exceeds-device') : null
+  };
 }
 
 /* Poisson survival P(X ≥ k) for mean `lam` — small λ, small k; pure + stable. */
@@ -13937,7 +14148,7 @@ function compareBeatIntervals(recs) {
         refused: refused,
         medianDiffMs: diff.length ? +median(diff).toFixed(2) : null,
         medianAbsMs: abs.length ? +median(abs).toFixed(2) : null,
-        worstAbsMs: abs.length ? Math.max.apply(null, abs) : null,
+        worstAbsMs: abs.length ? _maxOf(abs) : null,
         // the same fit against other beats, with the count of windows that could give it
         wrongAbsMs: wrong.length ? +median(wrong).toFixed(2) : null,
         nWrong: wrong.length,
@@ -14250,7 +14461,7 @@ function searchClockShifts(recs, skip) {
     return (
       list.every(function (w) {
         return w.out.shifted;
-      }) && Math.max.apply(null, off) - Math.min.apply(null, off) <= SHIFT_STEP_SEC
+      }) && _maxOf(off) - _minOf(off) <= SHIFT_STEP_SEC
     );
   };
   // The rows that name `u` as the wrong clock, or null.
@@ -14386,27 +14597,51 @@ function searchClockShifts(recs, skip) {
   return { findings: findings, pairs: pairs, reason: null };
 }
 function fuseHeartRate(recs) {
-  var cand = recs.filter(function (r) {
-    return !r.dateUnknown && r.series && r.series.hr;
-  });
+  /* THE FILE ORDER DECIDES NOTHING (Tern #29186). Two files of one node gave a bias of -1 or -30 bpm by
+     load order. The order below comes from the records, one file of each node is compared, and
+     `leftOut` names each other file. */
+  var cand = recs
+    .filter(function (r) {
+      return !r.dateUnknown && r.series && r.series.hr;
+    })
+    .map(function (r) {
+      return { rec: r, night: _rateNight(r.node, r, r.series.hr, HR_SPEC), key: [r.node, _recSite(r) || '', r.contentId || '', JSON.stringify(r.series.hr)].join('|') };
+    })
+    .sort(function (a, b) {
+      return a.rec.t0Ms - b.rec.t0Ms || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    });
   if (cand.length < 2) return null;
   var best = /** @type {any[]} */ ([]);
   cand.forEach(function (seed) {
     var grp = cand.filter(function (r) {
-      return r === seed || _mayOverlap(seed, r);
+      return r === seed || _mayOverlap(seed.rec, r.rec);
     });
     if (grp.length > best.length) best = grp;
   });
   var src = HR_NODE_ORDER.map(function (node) {
-    return best.filter(function (r) {
-      return r.node === node;
-    })[0];
+    // of two files of one node, the one with more windows is compared; the order above decides a tie
+    return best
+      .filter(function (r) {
+        return r.rec.node === node;
+      })
+      .sort(function (a, b) {
+        return b.night.n - a.night.n;
+      })[0];
   })
     .filter(Boolean)
     .map(function (r) {
-      return { node: r.node, rec: r, ser: r.series.hr, night: _rateNight(r.node, r, r.series.hr, HR_SPEC) };
+      return { node: r.rec.node, rec: r.rec, ser: r.rec.series.hr, night: r.night, from: r };
     });
   if (src.length < 2) return null;
+  var leftOut = cand
+    .filter(function (c) {
+      return !src.some(function (s) {
+        return s.from === c;
+      });
+    })
+    .map(function (c) {
+      return { node: c.rec.node, site: _recSite(c.rec), startMs: c.rec.t0Ms, reason: best.indexOf(c) >= 0 ? 'another-file-of-this-node' : 'another-night' };
+    });
   // ∅ A node that is on this night and gives no series is named, with its reason.
   var absent = /** @type {any[]} */ ([]);
   recs.forEach(function (r) {
@@ -14452,6 +14687,7 @@ function fuseHeartRate(recs) {
       return { node: s.node, stat: s.ser.stat, bpm: v.length ? +_meanOf(v).toFixed(1) : null };
     }),
     absentSources: absent,
+    ...(leftOut.length ? { leftOut: leftOut } : {}),
     cellSec: RESP_CELL_SEC,
     pairMin: RESP_PAIR_MIN,
     series: src.map(function (s) {
@@ -14527,6 +14763,23 @@ function _overlapComponents(items, ov) {
     });
 }
 
+function _hrvWindowOf(s) {
+  return (s.summary && s.summary.hrvWindow) || 'wholeRecord';
+}
+/* The window that most sources of the group share. On a tie the whole record wins, then the name, so
+   the order of the sources decides nothing. */
+function _majorityWindow(g) {
+  var n = {};
+  g.forEach(function (s) {
+    var w = _hrvWindowOf(s);
+    n[w] = (n[w] || 0) + 1; // absence-ok: a tally of sources per window
+  });
+  return Object.keys(n).sort(function (a, b) {
+    if (n[a] !== n[b]) return n[b] - n[a];
+    if ((a === 'wholeRecord') !== (b === 'wholeRecord')) return a === 'wholeRecord' ? -1 : 1;
+    return a < b ? -1 : 1;
+  })[0];
+}
 function fuseHRVConsensus(recs, dtMs) {
   var sources = recs.filter(function (r) {
     return ['ECGDex', 'PulseDex', 'HRVDex', 'PpgDex'].indexOf(r.node) >= 0 && !r.dateUnknown && r.summary && (r.summary.rmssd != null || r.summary.sdnn != null);
@@ -14542,11 +14795,20 @@ function fuseHRVConsensus(recs, dtMs) {
     })
     .map(function (g) {
       // R8: compare only sources sharing the same HRV window (all wholeRecord today).
-      var win = (g[0].summary && g[0].summary.hrvWindow) || 'wholeRecord';
+      /* E4 (Tern #29119) — THE LARGEST GROUP OF EQUAL WINDOWS WINS. The first source set the window, so
+         one source with another window, sorted first, left two that agree with nothing to compare. */
+      var win = _majorityWindow(g);
       var likeWin = g.filter(function (s) {
-        return ((s.summary && s.summary.hrvWindow) || 'wholeRecord') === win;
+        return _hrvWindowOf(s) === win;
       });
       var crossWindow = likeWin.length < g.length;
+      var crossWindowSources = g
+        .filter(function (s) {
+          return _hrvWindowOf(s) !== win;
+        })
+        .map(function (s) {
+          return s.node + ' (' + _hrvWindowOf(s) + ')';
+        });
       // R-quality: a grossly motion/coverage-compromised source (e.g. a trashed wrist-PPG
       // night) otherwise fabricates a false cross-device 'divergence'. Prune sources below
       // a quality floor — but only while ≥2 trustworthy sources remain.
@@ -14567,7 +14829,25 @@ function fuseHRVConsensus(recs, dtMs) {
       });
       var lowQ = likeWin.map(_hrvUntrusted).filter(Boolean);
       var like = usable.length >= 2 ? usable : likeWin;
+      /* TWO NODES CAN READ ONE STRAP (Tern #29177). Their agreement then compares two calculations and
+         not two measurements. A file can state its device, so the block says what the files state. */
+      var _devs = like.map(_recDevice);
+      var _devStated = _devs.every(Boolean);
+      // one name at two sites is two devices of one model
+      var _oneDevice =
+        _devStated &&
+        like.every(function (s, i) {
+          return _devs[i] === _devs[0] && _sameSite(s, like[0]);
+        });
+      var _deviceText = _oneDevice
+        ? ' All sources state one device (' + _devs[0] + '), so this compares the calculations and is no second measurement.'
+        : _devStated
+          ? ''
+          : ' Not each file states its device, so one device can stand behind more than one source.';
       var lowQExcluded = usable.length >= 2 && lowQ.length ? lowQ : null;
+      /* E4 — THE FLOOR APPLIES ONLY WHILE TWO GOOD SOURCES REMAIN, so a source below it can stay in the
+         comparison. Its value is shown, and an agreement with it does not make the state reliable. */
+      var lowQKept = usable.length < 2 && lowQ.length ? lowQ : null;
       /* DEEP-AUDIT 2026-07-22 finding A: PpgDex's bare hrv.time.sdnn (summary.sdnn) is a
          WHOLE-RECORD optical SDNN that runs baseline-wander-inflated (~+26% vs chest ECG per
          its own sdnnNote); summary.sdnnRobustMs (hrv.time.sdnnRobust, the quality-gated per-5-min
@@ -14863,8 +15143,19 @@ function fuseHRVConsensus(recs, dtMs) {
                     ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' +
                     _perMetric +
                     '.'
-                  : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
-        (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '');
+                  : lowQKept
+                    ? 'Sources agree within ' +
+                      worst +
+                      '% on ' +
+                      win +
+                      ' HRV, but fewer than two of them pass the quality floor, so this agreement does not make the autonomic state reliable. Per metric: ' +
+                      _perMetric +
+                      '.'
+                    : 'Sources agree within ' + worst + '% on ' + win + ' HRV. The values match, and this does not show that they are correct. Per metric: ' + _perMetric + '.') +
+        (comparable && worst <= 30 ? _deviceText : '') +
+        (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '') +
+        (lowQKept ? ' Low-quality source(s) still in the comparison: ' + lowQKept.join(', ') + '.' : '') +
+        (crossWindow ? ' Left out, because the HRV window is not ' + win + ': ' + crossWindowSources.join(', ') + '.' : '');
       if (axisCaveats)
         note +=
           ' \u26a0 ' +
@@ -14945,6 +15236,12 @@ function fuseHRVConsensus(recs, dtMs) {
            per-metric blocks. A new field, so an older consumer reads the export unchanged. */
         divergenceMetric: _worstMetric,
         lowQualityExcluded: lowQExcluded,
+        /* E4 — present only when they name a source: the sources with another HRV window, and the
+           sources below the quality floor that stayed in the comparison. */
+        ...(crossWindow ? { crossWindowSources: crossWindowSources } : {}),
+        ...(lowQKept ? { lowQualityKept: lowQKept } : {}),
+        /* Present only when each source states one and the same device. */
+        ...(_oneDevice ? { oneDevice: _devs[0] } : {}),
         /* The machine-readable sibling of the \u26a0 above, and the selector the renderer reads to
            drop the card one tier. Additive: null on every block that compares one site. */
         axisCaveats: axisCaveats,
@@ -14955,7 +15252,7 @@ function fuseHRVConsensus(recs, dtMs) {
         /* The record that the one-corner rule of the ring held out, with its reason. Null when it held out none. */
         tchHRHeldOut: _hrBarred.length ? _hrBarred : null,
         hrReconciled: hrReconciled,
-        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : 'agreement',
+        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : lowQKept ? 'low-quality' : _oneDevice ? 'one-device' : 'agreement',
         /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
            two sources; a null reason beside an `incomparable` qc says no metric was shared. */
         divergenceReason: _noShared ? _shared.reason : _shortShared ? 'shared-window-too-short' : _zeroMedian ? 'zero-median' : null,
@@ -19836,6 +20133,8 @@ function hrStatMixed(stats) {
 
 /* expose to other page scripts (plain global scope, but be explicit) */
 window.IntegratorDSP = {
+  minOf: _minOf,
+  maxOf: _maxOf,
   /* The order-statistic selector the clock fit reads its median and quartiles with — exported so the
      suite can assert the property the speed-up rests on: that it returns `sorted[k]` for every k,
      INCLUDING on heavy ties, where a selection that is merely "a median" would diverge. Without the
@@ -19873,6 +20172,7 @@ window.IntegratorDSP = {
   normalizeFile,
   consumeMeasurements,
   dedupeRecs,
+  SUMMARY_RANGE,
   recWindow,
   overlapInterval,
   runFusion,
@@ -21921,6 +22221,10 @@ window.IntegratorDSP = {
       tx.onerror = function () {
         rej(tx.error);
       };
+      // a full disk ends the write with an abort and no error event
+      tx.onabort = function () {
+        rej(tx.error);
+      };
     });
   }
   function _clearStore(store) {
@@ -21968,6 +22272,20 @@ window.IntegratorDSP = {
       }); // degrade gracefully (private mode etc.)
   }
 
+  /* One message line for one import. It says "being saved" until the write ends, and then what the store
+     answered. `lines` returns the live message list, because the page replaces that list. */
+  function sayStored(lines, head, saved, done) {
+    var wait = head + ' (being saved).';
+    lines().push(wait);
+    return saved.then(function (r) {
+      var list = lines();
+      var at = list.indexOf(wait);
+      if (at < 0) return; // the page cleared its messages
+      list[at] = r.ok ? head + ' (persisted).' : head.replace(/^✓/, '⚠') + '. NOT saved, because ' + r.reason + '. The rows are in this page only, and a reload loses them.';
+      done();
+    });
+  }
+
   // ── detect + ingest a ganglior.crossnight envelope from any loaded JSON ──────
   // Returns { count, nodes:[], rows:n } describing what was absorbed.
   function _findEnvelopes(json) {
@@ -21990,6 +22308,56 @@ window.IntegratorDSP = {
      dimensionless. The card now prints that the unit is not declared. */
   function _unitOf(m) {
     return typeof (m && m.unit) === 'string' ? m.unit : null;
+  }
+  /* E3 (Tern #29119) — A NUMBER GOES INTO A SERIES IN THE UNIT OF THE SERIES. One def held the unit for
+     every row, so 100 mg/dL and 5.6 mmol/L stood in one trend under the last unit. The factor is for
+     glucose alone, so it converts the values of GlucoDex and of no other node (glucodex-dsp.js
+     MGDL_PER_MMOL). */
+  var GLU_MGDL_PER_MMOL = 18.018;
+  function _toUnit(node, v, from, to) {
+    if (from === to) return v;
+    if (node !== 'GlucoDex') return null;
+    if (from === 'mg/dL' && to === 'mmol/L') return v / GLU_MGDL_PER_MMOL;
+    if (from === 'mmol/L' && to === 'mg/dL') return v * GLU_MGDL_PER_MMOL;
+    return null;
+  }
+  /* The value of one cell in the unit of its series, or null when its unit does not convert. A row
+     stored before `units` states no unit of its own, and it reads as the series unit. `undefined` is
+     that case; null is an envelope that declared no unit. */
+  function _cellOf(r, mid) {
+    var v = r.values && r.values[mid];
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    var u = r.units ? r.units[mid] : undefined;
+    var def = _defs[r.node + '|' + mid];
+    if (u === undefined || !def || def.unit == null) return v;
+    return u === null ? null : _toUnit(r.node, v, u, def.unit);
+  }
+  /* How many cells of one metric stay out of its series, for each unit. */
+  function unitsLeftOut(node, mid, includeSynthetic) {
+    var by = {};
+    _allRows(includeSynthetic).forEach(function (r) {
+      if (r.node !== node || !r.values || typeof r.values[mid] !== 'number' || !isFinite(r.values[mid]) || _cellOf(r, mid) !== null) return;
+      var u = r.units[mid] === null ? 'no unit declared' : r.units[mid] === '' ? 'no dimension' : r.units[mid];
+      by[u] = (by[u] || 0) + 1; // absence-ok: a tally of cells per unit
+    });
+    return by;
+  }
+  /* The unit that most rows of the metric state. The name decides a tie, so the order in which the
+     files load decides nothing. */
+  function _settleUnit(node, mid) {
+    var n = {};
+    Object.keys(_rows).forEach(function (id) {
+      var r = _rows[id];
+      var u = r.node === node && r.units && r.values && r.values[mid] != null ? r.units[mid] : null;
+      if (typeof u === 'string') n[u] = (n[u] || 0) + 1; // absence-ok: a tally of rows per unit
+    });
+    var best = Object.keys(n).sort(function (a, b) {
+      return n[b] - n[a] || (a < b ? -1 : 1);
+    });
+    if (best.length) _defs[node + '|' + mid].unit = best[0];
+  }
+  function _isDate(d) {
+    return typeof d === 'string' && _sortKey({ date: d }) != null;
   }
   function _unitText(def) {
     if (!def || def.unit == null) return ' (unit not declared)';
@@ -22015,6 +22383,38 @@ window.IntegratorDSP = {
     return at;
   }
   /* "1 other recording", "3 other nights". The unit is the word of the block, or "reading". */
+  function _unitIn(r, mid) {
+    return r.units ? r.units[mid] : undefined;
+  }
+  function _keepEarlier(was, now) {
+    var out = {};
+    Object.keys(was.earlier || {}).forEach(function (m) {
+      out[m] = was.earlier[m];
+    });
+    Object.keys(was.values || {}).forEach(function (m) {
+      var v = was.values[m],
+        next = now.values[m],
+        u = _unitIn(was, m),
+        nu = _unitIn(now, m);
+      if (typeof v !== 'number' || !isFinite(v)) return;
+      if (v === next && u === nu) return;
+      if (typeof u === 'string' && typeof nu === 'string' && u !== nu) {
+        // one value in two units differs by the rounding of each file
+        var inNew = _toUnit(was.node, v, u, nu);
+        if (inNew != null && Math.abs(inNew - next) <= 0.01 * Math.abs(next)) return;
+      } else if (v === next) return;
+      out[m] = { v: v, unit: u === undefined ? null : u, engineVersion: was.engineVersion || null };
+    });
+    if (Object.keys(out).length) now.earlier = out;
+  }
+  /* The value that a later count of the same night replaced, in the unit of the series, or null. */
+  function _earlierOf(r, mid) {
+    var e = r.earlier && r.earlier[mid];
+    if (!e || typeof e.v !== 'number' || !isFinite(e.v)) return null;
+    var def = _defs[r.node + '|' + mid];
+    if (e.unit == null || !def || def.unit == null) return e.v;
+    return _toUnit(r.node, e.v, e.unit, def.unit);
+  }
   function _otherText(n, unit) {
     return n + ' other ' + (unit || 'reading') + (n === 1 ? '' : 's');
   }
@@ -22023,8 +22423,11 @@ window.IntegratorDSP = {
     if (!envs.length) return { count: 0 };
     var rowRecs = [],
       collisions = [],
+      rewritten = [], // rows of earlier imports that got their unit written into them
       defRecs = [],
       undated = 0,
+      badDates = 0, // E3 — items whose date is not a calendar date
+      clash = {}, // metrics that arrived with another unit than the store holds
       mine = [], // the rows of this import, kept or left out
       units = {},
       nodes = {};
@@ -22040,12 +22443,25 @@ window.IntegratorDSP = {
       Object.keys(env.metrics || {}).forEach(function (mid) {
         var m = env.metrics[mid];
         var id = node + '|' + mid;
+        var held = _defs[id] ? _defs[id].unit : null;
+        var said = _unitOf(m);
+        if (held != null && held !== said && !clash[id]) {
+          clash[id] = { node: node, mid: mid };
+          // the rows from before the `units` field were read in the unit held until now, so they keep it
+          Object.keys(_rows).forEach(function (rid) {
+            var r = _rows[rid];
+            if (r.node !== node || !r.values || r.values[mid] == null || (r.units && r.units[mid] !== undefined)) return;
+            r.units = r.units || {};
+            r.units[mid] = held;
+            rewritten.push(r);
+          });
+        }
         _defs[id] = {
           id: id,
           node: node,
           metric: mid,
           label: m.label || mid,
-          unit: _unitOf(m),
+          unit: said == null ? held : said, // an envelope that states no unit does not erase one
           goodDirection: m.goodDirection === 'up' || m.goodDirection === 'down' ? m.goodDirection : null, // ∅ undeclared stays null
           /* IC-1 (Tern batch 229 F1) — a later envelope that STATES the tier fills a def that has
              none, and an envelope that omits it never erases a tier an earlier one gave. */
@@ -22054,6 +22470,10 @@ window.IntegratorDSP = {
           engineVersion: eng
         };
         defRecs.push(_defs[id]);
+      });
+      var rowUnits = {};
+      Object.keys(env.metrics || {}).forEach(function (mid) {
+        rowUnits[mid] = _unitOf(env.metrics[mid]);
       });
       // per-item rows → one persisted row per (node, date)
       (env.series || []).forEach(function (it) {
@@ -22070,6 +22490,10 @@ window.IntegratorDSP = {
            cannot disagree. A row left with no placeable stamp and no date is dropped below, which
            is what the line above already decided for an undated item. */
         var t0Ms = typeof it.t0Ms === 'number' && isFinite(it.t0Ms) ? it.t0Ms : null;
+        if (it.date && !_isDate(it.date)) {
+          badDates++;
+          return;
+        }
         var date = it.date || (t0Ms != null ? fmtDate(t0Ms) : null);
         if (!date) {
           undated++;
@@ -22082,6 +22506,7 @@ window.IntegratorDSP = {
           date: date,
           t0Ms: t0Ms,
           values: it.values || {},
+          units: rowUnits, // E3 — the unit each value came in; null: the envelope declared none
           /* §∅ — an item whose coverage nobody measured arrives with the floor COEFFICIENT its
              node's fits applied and `weightAbsent:true` beside it, so the flag is what travels
              here; `seriesFor` hands `weight` on as `w`, and the node engines read a number. A
@@ -22148,6 +22573,10 @@ window.IntegratorDSP = {
         if (lost && (!same || isNew || (lost.t0Ms == null) !== (keep.t0Ms == null))) {
           collisions.push({ id: id, node: node, date: date, unit: unit, keptT0Ms: keep.t0Ms, lostT0Ms: lost.t0Ms, lostSrc: lost.src || null, src: keep.src || null });
         }
+        /* A NIGHT COUNTED AGAIN KEEPS ITS EARLIER VALUE (Tern #29243 part f). The store holds one row for a
+           night, and a new count of the same reading replaced the first one with no notice. Two rows with no
+           start are the same reading only when this envelope states one of them. */
+        if (!stays && same && (again || (t0Ms == null && same.t0Ms == null && here.noStart === 1))) _keepEarlier(same, rec);
         if (same || !stays) {
           keep.starts = starts;
           /* An old row with no count joins a new one: a known count above 0 stays, else it stays null. */
@@ -22161,11 +22590,20 @@ window.IntegratorDSP = {
         rowRecs.push(keep);
       });
     });
-    // write-through to IndexedDB (best-effort; in-memory mirror already updated)
-    if (_db) {
-      _put(STORE, rowRecs);
-      _put(DEFS, defRecs);
-    }
+    Object.keys(clash).forEach(function (id) {
+      _settleUnit(clash[id].node, clash[id].mid);
+    });
+    // write-through to IndexedDB; `saved` tells the caller how the write ended (the mirror already holds it)
+    var saved = _db
+      ? Promise.all([_put(STORE, rowRecs.concat(rewritten)), _put(DEFS, defRecs)]).then(
+          function () {
+            return { ok: true, reason: null };
+          },
+          function (e) {
+            return { ok: false, reason: 'the browser store refused the write' + (e && e.name ? ' (' + e.name + ')' : '') };
+          }
+        )
+      : Promise.resolve({ ok: false, reason: 'no browser store is open' });
     // `rows` counts the rows of this import that hold their date now, not what was handed in: a
     // reading that was left out is not absorbed. `supplied` keeps the number handed in, so a caller
     // can show both, and `collisions` names every new reading left out.
@@ -22178,7 +22616,17 @@ window.IntegratorDSP = {
     collisions.forEach(function (c) {
       _replaced.push(c);
     });
-    return { count: envs.length, nodes: Object.keys(nodes), rows: nStayed, supplied: rowRecs.length, undated: undated, units: Object.keys(units), collisions: collisions };
+    return {
+      count: envs.length,
+      nodes: Object.keys(nodes),
+      rows: nStayed,
+      supplied: rowRecs.length,
+      undated: undated,
+      badDates: badDates,
+      saved: saved,
+      units: Object.keys(units),
+      collisions: collisions
+    };
   }
 
   function clear() {
@@ -22341,7 +22789,7 @@ window.IntegratorDSP = {
            `ganglior.crossnight` carries whatever `values` it holds, and a string cell reached the
            trend arithmetic: the min/max read it, the spark drew NaN coordinates and the delta
            printed NaN. The cell is ABSENT here, and the count under the grid states it. */
-        return r.node === node && r.values && typeof r.values[mid] === 'number' && isFinite(r.values[mid]);
+        return r.node === node && _cellOf(r, mid) !== null;
       })
       .map(function (r) {
         /* §∅ — `weightAbsent` RIDES ALONG for the reason §9.3 gives one screen down: this
@@ -22353,10 +22801,11 @@ window.IntegratorDSP = {
         return {
           date: r.date,
           t0Ms: r.t0Ms,
-          v: r.values[mid],
+          v: _cellOf(r, mid),
           w: own ? r.metricWeights[mid] : r.weight,
           weightAbsent: own ? ownAbsent : _coverageUnknown(r),
           dropped: _droppedOf(r),
+          earlier: _earlierOf(r, mid),
           unit: r.unit || null,
           lowQuality: r.lowQuality,
           synthetic: !!r.synthetic,
@@ -22393,6 +22842,50 @@ window.IntegratorDSP = {
       unstated: unstated,
       n: (ser || []).length
     };
+  }
+  function _againChip(ser) {
+    var again = ser.filter(function (p) {
+      return p.earlier != null;
+    });
+    if (!again.length) return '';
+    return (
+      '<span class="ltc-offaxis" title="' +
+      _esc(
+        'A later file gave another value for the same recording. The line draws the later value. ' +
+          again
+            .map(function (p) {
+              return p.date + ': ' + +p.earlier.toFixed(2) + ' before, ' + +p.v.toFixed(2) + ' now';
+            })
+            .join(' · ')
+      ) +
+      '">' +
+      again.length +
+      (again.length === 1 ? ' night' : ' nights') +
+      ' counted again</span>'
+    );
+  }
+  function _unitChip(by, def) {
+    var us = Object.keys(by).sort();
+    if (!us.length) return '';
+    var n = us.reduce(function (s, u) {
+      return s + by[u];
+    }, 0);
+    return (
+      '<span class="ltc-offaxis ltc-unit" title="' +
+      _esc(
+        'The series is in ' +
+          (def.unit || 'no unit') +
+          '. These readings came in a unit that does not convert to it: ' +
+          us
+            .map(function (u) {
+              return by[u] + ' in ' + u;
+            })
+            .join(', ')
+      ) +
+      '">' +
+      n +
+      ' in another unit left out</span>'
+    );
   }
   /* The foot chip for those counts. One stated version over every reading draws nothing, because the
      cell then compares like with like. */
@@ -22637,6 +23130,9 @@ window.IntegratorDSP = {
     out.sort(function (a, b) {
       return Math.abs(b.r) - Math.abs(a.r);
     });
+    out.forEach(function (c) {
+      c.nCompared = out.length;
+    });
     out.pairs = pairs; // beside the list, so every reader of the array is unchanged
     return out;
   }
@@ -22875,24 +23371,26 @@ window.IntegratorDSP = {
     // ── 1 · cross-node coverage strip (which nodes have data on which dates) ──
     html +=
       '<div class="section-block"><h3>Cross-node coverage</h3>' +
-      '<p class="long-sub">Each node\'s recordings placed on one shared date axis. Where columns line up, the same day is seen by multiple signals — that\'s where cross-signal coupling becomes readable.</p>' +
+      '<p class="long-sub">Each node\'s recordings placed on one shared date axis. Where columns line up, the same day is seen by multiple signals</p>' +
       _coverageGrid(st, inc) +
       '</div>';
 
     // ── 2 · cross-node correlations (the payoff) ──
     var cors = crossCorrelations(4, inc);
     html += '<div class="section-block"><h3>Cross-signal couplings <span class="long-count">' + cors.length + '</span></h3>';
+    html += _pairsLine(cors.pairs); // the pairs in the test stand above the grid: the largest of many r values is large by chance
     if (!cors.length) {
-      html += '<div class="long-empty">No cross-node metric pair yet shares ≥4 dates. Load more overlapping days (or more nodes) — couplings appear once two signals have enough common dates.</div>';
+      html += '<div class="long-empty">Too few shared nights to compare two signals. Load ' + COUPLING_WORD_DAYS + ' or more nights that two nodes both recorded.</div>';
     } else {
       html +=
-        '<p class="long-sub">Pearson <i>r</i> between metrics from <b>different nodes</b>, joined on shared dates. Exploratory — ranked by strength, not multiple-comparison corrected. Direction noted against each metric\'s healthy direction.</p>';
+        '<p class="long-sub">Pearson <i>r</i> between metrics from <b>different nodes</b>, joined on shared dates. Exploratory, with the largest <i>r</i> first. A strength word needs ' +
+        COUPLING_WORD_DAYS +
+        " or more shared nights, and an <i>r</i> that chance does not reach in this number of pairs. Direction noted against each metric's healthy direction.</p>";
       /* IC-1 F3 — the count beside the heading is every coupling found, and the grid draws the 8
          strongest. Say so when the cap applies. */
       if (cors.length > 8) html += '<p class="long-sub">Showing the 8 strongest of ' + cors.length + ' couplings.</p>';
       html += '<div class="cor-grid">' + cors.slice(0, 8).map(_corCard).join('') + '</div>';
     }
-    html += _pairsLine(cors.pairs);
     html += '</div>';
 
     // ── 3 · per-node metric trends (sparklines) ──
@@ -23023,6 +23521,7 @@ window.IntegratorDSP = {
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
             : '') +
+          _unitChip(unitsLeftOut(node, mid, inc), def) +
           (nDropped
             ? '<span class="ltc-offaxis" title="' +
               _esc(
@@ -23040,6 +23539,7 @@ window.IntegratorDSP = {
               (nDropUnknown === 1 ? ' date' : ' dates') +
               ': readings left out not known</span>'
             : '') +
+          _againChip(placed) +
           _engineChip(placed) +
           '</div></div>';
       });
@@ -23156,6 +23656,7 @@ window.IntegratorDSP = {
                   (r.lowQuality ? ' · low quality' : '') +
                   (_coverageUnknown(r) ? ' · coverage unknown' : '') +
                   (_droppedOf(r) === null ? ' · readings left out: not known' : _droppedOf(r) ? ' · ' + _otherText(_droppedOf(r), r.unit) + ' left out' : '') +
+                  (r.earlier ? ' · counted again' : '') +
                   (r.synthetic ? ' · synthetic' : '')
               ) +
               '"></td>'
@@ -23199,10 +23700,33 @@ window.IntegratorDSP = {
     return out;
   }
 
+  /* WHY A COUPLING GETS NO STRENGTH WORD, or null when it gets one (Tern #29177, #19114). With four
+     random days 40 % of the pairs reach |r| 0.6, and the card then said "Strong". The card shows the
+     strongest of all pairs, so the test is on the largest of them:
+       · fewer than COUPLING_WORD_DAYS shared days: no word. The number is a choice of this file.
+       · "Strong" and "Moderate" also need an r that chance does not reach in any of the `nCompared`
+         pairs: the two-sided Fisher z of r, times that count, is under 0.05. */
+  var COUPLING_WORD_DAYS = 14; // Tern #29243 part e
+  function _tail2(z) {
+    // two-sided normal tail, Abramowitz and Stegun 26.2.17 (error under 1e-7)
+    var t = 1 / (1 + 0.2316419 * z);
+    return 2 * 0.3989422804014327 * Math.exp((-z * z) / 2) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  }
+  function _noStrengthWord(c) {
+    if (c.n == null) return 'the number of shared days is not known';
+    if (c.n < COUPLING_WORD_DAYS) return c.n + ' shared nights are too few to compare (' + COUPLING_WORD_DAYS + ' or more)';
+    var a = Math.abs(c.r);
+    if (a < 0.4) return null;
+    var tested = c.nCompared || 1;
+    // r is rounded to two places, so 1.00 stands for 0.995 or more
+    if (_tail2(Math.atanh(Math.min(a, 0.995)) * Math.sqrt(c.n - 3)) * tested < 0.05) return null;
+    return 'chance alone can give an r of this size in ' + (tested === 1 ? 'one pair' : 'the largest of ' + tested + ' pairs') + ' over ' + c.n + ' days';
+  }
   function _corCard(c) {
+    var noWord = _noStrengthWord(c);
     var strong = Math.abs(c.r) >= 0.6,
       mod = Math.abs(c.r) >= 0.4;
-    var accent = !mod ? '#8C9DB3' : c.r < 0 ? '#FF6B7A' : '#3DE0D0';
+    var accent = !mod || noWord ? '#8C9DB3' : c.r < 0 ? '#FF6B7A' : '#3DE0D0';
     var arrow = c.r > 0 ? 'co-vary together' : 'move oppositely';
     // physiological reading against good-direction
     var reading;
@@ -23259,19 +23783,18 @@ window.IntegratorDSP = {
       _corPairFacts(c) +
       '</div>' +
       '<div class="cor-note">' +
-      (strong ? 'Strong' : mod ? 'Moderate' : 'Weak') +
-      ' — metrics ' +
-      arrow +
-      '. ' +
-      reading +
+      (noWord ? 'No strength word: ' + _esc(noWord) : (strong ? 'Strong' : mod ? 'Moderate' : 'Weak') + ' — metrics ' + arrow + '. ' + reading) +
       '.</div>' +
       '<span class="ev-corner">' +
-      (global.MetricRegistry ? global.MetricRegistry.badge('experimental', 'Exploratory cross-night Pearson r — ranked by strength, not multiple-comparison corrected.') : '') +
+      (global.MetricRegistry
+        ? global.MetricRegistry.badge('experimental', 'Exploratory cross-night Pearson r — ranked by strength. The word takes the number of pairs into account, and r does not.')
+        : '') +
       '</span></div>'
     );
   }
 
   global.IntegratorLong = {
+    _noStrengthWord: _noStrengthWord,
     _corCard: _corCard, // ∅ pure, exposed so the undeclared-direction reading is gateable
     _defOf: defOf,
     _unitOf: _unitOf, // ∅ pure, exposed so an undeclared unit is told from a dimensionless one
@@ -23289,6 +23812,8 @@ window.IntegratorDSP = {
     _dateSpanDays: _dateSpanDays, // IL-3 F2 — pure, exposed so the unstated span is gateable
     _spark: _spark, // IL-2 F3 — pure, exposed so the hollow-point mark is gateable
     _trendSupLine: _trendSupLine, // ∅ pure, exposed so each stated absence is gateable
+    _unitChip: _unitChip, // E3 — pure, exposed so the left-out unit is gateable
+    unitsLeftOut: unitsLeftOut,
     _loadRows: _loadRows, // AL-1 — the load step of open(), exposed so an older stored row is gateable
     open: open,
     ingest: ingest,
@@ -23301,6 +23826,7 @@ window.IntegratorDSP = {
     filterSynthetic: filterSynthetic,
     state: state,
     crossCorrelations: crossCorrelations,
+    sayStored: sayStored,
     seriesFor: seriesFor
   };
 })(window);
@@ -23666,6 +24192,19 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return { value: '—', why: why };
   }
 
+  /* OxyDex takes a fall out of its rates and its events when its self-gate reads it as an artifact. A true
+     deep fall can be one of them, so each surface that counts falls names the number (Tern #29221). */
+  function _leftOutText(n) {
+    return n + (n === 1 ? ' fall' : ' falls') + ' left out by OxyDex: faster than 1.5 % per second, or with no valid pulse';
+  }
+  /* The grade of the confirmed index. It is not "good" when the falls left out can move it over the limit. */
+  function _ahiGrade(a) {
+    if (_ahiText(a).why != null) return 'neutral';
+    if (a.confirmedAHI > 5) return 'warn';
+    var left = a.desatsLeftOut || 0; // absence-ok: the adapter writes the field only above 0
+    return left > 0 && !((a.matched.desat + left) / a.overlapHours <= 5) ? 'neutral' : 'good';
+  }
+
   /* ∅ A3 — the chip carries the event count, so it carries what the count LEFT OUT. A positive
      drop count prints beside it. A `null` count means no adapter counted on that path, and branch 2
      of the OxyDex adapter publishes its own `summary.undatedEvents`, which prints here too. */
@@ -23684,6 +24223,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (nn && typeof nn.total === 'number' && isFinite(nn.total) && nn.total > 0) {
       out += ' <span class="chip-warn">· ' + nn.total + ' in no night' + (nn.perFile ? ' in this file' : '') + '</span>';
     }
+    var left = r && r.summary && r.summary.desatsLeftOut;
+    if (typeof left === 'number' && left > 0) out += ' <span class="chip-warn" title="' + esc(_leftOutText(left)) + '">· ' + left + (left === 1 ? ' fall' : ' falls') + ' left out</span>';
     var u = r && r.summary && r.summary.undatedEvents;
     if (typeof u === 'number' && isFinite(u) && u > 0) {
       out += ' <span class="chip-warn">· ' + u + ' undated</span>';
@@ -23913,6 +24454,20 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* ── KPI strip ───────────────────────────────────────────────────────── */
   /* The gap is device minus confirmed, so it carries a sign. Central and non-desaturating events can only
      make the device figure the LARGER one, so that reason belongs to a positive gap alone (Swift F17). */
+  /* Why the page gives no device AHI, or null when it gives one. */
+  function _deviceAhiWhy(aa) {
+    if (aa.ahi != null) return null;
+    return aa.reason === 'cpap-window-unknown' ? 'the CPAP file does not say when it ends' : 'no CPAP night shares recorded time with this oximetry night';
+  }
+  /* Each CPAP night that shares time with the oximetry night, when there is more than one. */
+  function _deviceAhiNights(aa) {
+    if (!aa.nights || aa.nights.length < 2) return '';
+    return aa.nights
+      .map(function (n) {
+        return D.fmtDateTime(n.startMs) + ': ' + n.ahi + '/h, ' + n.overlapMin + ' min in common';
+      })
+      .join(' \u00B7 ');
+  }
   function _apneaGapText(aa) {
     var g = aa.residualGap;
     if (g == null) return { kpi: '', sentence: 'has no gap to the device AHI: the difference was not computed.' };
@@ -23967,11 +24522,19 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var ahiShown = _at.value;
       var ahiSub =
         _at.why == null ? 'events/h · desat⟷surge' : _at.why === 'below the chance null' ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : _at.why;
-      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, _at.why != null ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
+      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub + (a.desatsLeftOut ? ' · ' + _leftOutText(a.desatsLeftOut) : ''), _ahiGrade(a), 'confirmed_apnea'));
       if (a.apneaAuthority) {
         var aa = a.apneaAuthority;
-        var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi : aa.node + ' firmware-scored';
-        k.push(kpi('Device-scored AHI', aa.ahi, aaSub, aa.ahi > 15 ? 'warn' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
+        var aaNights = _deviceAhiNights(aa);
+        var aaSub =
+          aa.ahi == null
+            ? _deviceAhiWhy(aa)
+            : aaNights
+              ? aa.nights.length + ' CPAP nights overlap · ' + aaNights
+              : aa.confirmedIndex != null
+                ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi
+                : aa.node + ' firmware-scored';
+        k.push(kpi('Device-scored AHI', aa.ahi != null ? aa.ahi : '—', aaSub, aa.ahi == null ? 'neutral' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
       }
       /* ∅ A4 (Tern batch 73) — THE CHANCE FIGURE BELONGS TO THE NULL MODEL, not to the first
          finding. An empty findings list printed "p(spurious)=?", and a question mark is neither a
@@ -24349,7 +24912,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           (hasConf ? '' : ' stroke="' + col + '" stroke-opacity=".8" stroke-width=".9" stroke-dasharray="2 1.6"') +
           ' class="tl-tick" ' +
           'data-tip="' +
-          esc(D.fmtClock(e.tMs) + ' · ' + e.impulse + ' · conf ' + (hasConf ? e.conf.toFixed(2) : '—') + ' · ' + r.node) +
+          esc(D.fmtClock(e.tMs) + ' · ' + e.impulse + ' · conf ' + (hasConf ? e.conf.toFixed(2) + ' (not a probability)' : '—') + ' · ' + r.node) +
           '"/>';
       });
     });
@@ -24372,7 +24935,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       TL_EV_MEASURED() +
       '<span class="tl-leg-win"></span>recording window</span>' +
       /* ∅ A7 — the entry rides `drewTick`, so a night that drew no tick states no height rule. */
-      (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf</span>' : '');
+      (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf, which is not a probability</span>' : '');
     /* ∅ A7 — THESE TWO NOTES STAY WITHOUT A DISC BY DECISION (Tern batch 73). Each one counts
        input files this view did not draw: the lanes it capped for legibility, and the nodes with no
        date. A tally of files is not a measurement, so the evidence ladder holds no tier for it. */
@@ -24518,7 +25081,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       '<span class="tld-meta">' +
       esc(D.fmtDateTime(f.tMs)) +
       ' · conf ' +
-      (f.conf != null ? f.conf.toFixed(2) : '\u2014') +
+      (f.conf != null ? f.conf.toFixed(2) + ' (not a probability)' : '\u2014') +
       '</span>' +
       '<button class="tld-x" type="button" aria-label="Close">\u2715</button></div>' +
       '<div class="tld-tags">' +
@@ -24578,7 +25141,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             a.unmatched.desat.length +
             ') may be central / low-arousal; unmatched surges (' +
             a.unmatched.surge.length +
-            ') may be non-respiratory arousals.',
+            ') may be non-respiratory arousals.' +
+            (a.desatsLeftOut ? ' ' + _leftOutText(a.desatsLeftOut) + '. They are in no count of this card.' : ''),
           /* ∅ N1 (Tern batch 87) — A TAG NAMES THE NODE THAT ANSWERED. The literal pair read
              "OxyDex + ECGDex" on every night, and `integrator-dsp.js` builds each finding's own
              pair as `[d.node, s.node]`. A night whose surge came from PpgDex therefore carried a
@@ -24596,26 +25160,38 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (comp.central != null) compBits.push('central ' + comp.central);
         if (comp.obstructive != null) compBits.push('obstructive ' + comp.obstructive);
         if (comp.hypopnea != null) compBits.push('hypopnea ' + comp.hypopnea);
+        var several = _deviceAhiNights(aa);
         var recon =
-          aa.confirmedIndex != null
-            ? 'The confirmed index (' + aa.confirmedIndex + '/h, desaturating obstructive events) ' + _apneaGapText(aa).sentence
-            : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
+          aa.ahi == null
+            ? ''
+            : several
+              ? aa.nights.length +
+                ' CPAP nights share time with this oximetry night: ' +
+                several +
+                '. The figure is the night with the most common time, and it is not reconciled with the confirmed index.'
+              : aa.confirmedIndex != null
+                ? 'The confirmed index (' + aa.confirmedIndex + '/h, desaturating obstructive events) ' + _apneaGapText(aa).sentence
+                : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
                  three things, and the reader is told which: nothing overlapped, nothing could confirm,
                  or the figure did not clear the chance null and is withheld from the reconciliation. */
-              a.confirmedAHIReason === 'no-surge-population'
-              ? 'The overlap held no autonomic surge, so no desaturation could be confirmed and there is nothing to reconcile; the device figure stands alone.'
-              : a.confirmedAHI != null
-                ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
-                : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
+                  a.confirmedAHIReason === 'no-surge-population'
+                  ? 'The overlap held no autonomic surge, so no desaturation could be confirmed and there is nothing to reconcile; the device figure stands alone.'
+                  : a.confirmedAHI != null
+                    ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
+                    : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
         cards.push(
           findingCard(
             'Device-scored AHI (reference)',
             '#14B8A6',
-            '<div class="fc-big">' + aa.ahi + '<span class="fc-unit">/h · ' + aa.node + (aa.therapyHours != null ? ' · ' + aa.therapyHours + ' h' : '') + '</span></div>',
-            'Firmware-scored on the PAP device itself — the strongest single apnea truth on the bus, used here as the clinical reference.' +
-              (compBits.length ? ' Components: ' + compBits.join(' · ') + '/h.' : '') +
-              ' ' +
-              recon,
+            aa.ahi == null
+              ? '<div class="fc-big fc-na">N/A</div>'
+              : '<div class="fc-big">' + aa.ahi + '<span class="fc-unit">/h · ' + aa.node + (aa.therapyHours != null ? ' · ' + aa.therapyHours + ' h' : '') + '</span></div>',
+            aa.ahi == null
+              ? 'No device AHI for this night: ' + _deviceAhiWhy(aa) + '.'
+              : 'Firmware-scored on the PAP device itself — the strongest single apnea truth on the bus, used here as the clinical reference.' +
+                  (compBits.length ? ' Components: ' + compBits.join(' · ') + '/h.' : '') +
+                  ' ' +
+                  recon,
             [aa.node],
             'device_ahi'
           )
@@ -24787,7 +25363,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
      divergence on this axis; a block that compared nothing is not. Both halves are pure, so both
      test lanes pin them with no DOM. */
   function hrvConsensusTone(qc) {
-    return qc === 'incomparable' ? '#9AA4B2' : qc === 'divergent' ? '#FF6B7A' : '#39D98A';
+    return qc === 'incomparable' || qc === 'low-quality' || qc === 'one-device' ? '#9AA4B2' : qc === 'divergent' ? '#FF6B7A' : '#39D98A';
   }
   function hrvConsensusBig(pct) {
     return '<div class="fc-big">' + (pct != null ? pct + '%' : '\u2014') + '<span class="fc-unit"> max divergence</span></div>';
@@ -25150,7 +25726,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         );
       })
       .join('');
-    box.innerHTML = '<table class="data-table"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf</th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>';
+    box.innerHTML =
+      '<table class="data-table"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf <small>(not a probability)</small></th><th>Nodes</th><th>Note</th></tr></thead><tbody>' +
+      body +
+      '</tbody></table>';
   }
 
   /* ── per-pair overlap report ─────────────────────────────────────────── */
@@ -25323,8 +25902,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* One axis scale over a list of values, padded, in whole breaths. Null when there is no value. */
   function _respScale(vals, low) {
     if (!vals.length) return null;
-    var lo = low != null ? low : Math.floor(Math.min.apply(null, vals)) - 1,
-      hi = Math.ceil(Math.max.apply(null, vals)) + 1;
+    var lo = low != null ? low : Math.floor(D.minOf(vals)) - 1,
+      hi = Math.ceil(D.maxOf(vals)) + 1;
     return { lo: lo, hi: hi, step: Math.max(1, Math.ceil((hi - lo) / 5)) };
   }
   function _respYAxis(sc, yAt, x0, x1) {
@@ -25550,7 +26129,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'hr-series-slower-than-one-cell': 'the heart rate series has less than one sample in two minutes',
     'no-dated-hr-window': 'no dated window has a heart rate',
     'too-few-pairs': 'too few common windows for a bias',
-    'no-common-window': 'no common window'
+    'no-common-window': 'no common window',
+    'another-file-of-this-node': 'not compared: another file of this node has more windows, or the same number',
+    'another-night': 'not compared: from another night'
   };
   var HR_STAT = { 'rate-of-mean': 'rate of the mean interval', 'mean-rate': 'mean of the rates' };
   function _hrWhy(k) {
@@ -25580,6 +26161,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     rows += (h.absentSources || [])
       .map(function (a) {
         return '<tr><td>' + esc(a.node) + '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">absent: ' + esc(_hrWhy(a.reason)) + '</td></tr>';
+      })
+      .join('');
+    rows += (h.leftOut || [])
+      .map(function (a) {
+        var who = a.node + (a.site ? ' (' + a.site + ')' : '') + ', start ' + D.fmtDateTime(a.startMs);
+        return '<tr><td>' + esc(who) + '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">' + esc(_hrWhy(a.reason)) + '</td></tr>';
       })
       .join('');
     return '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th><th>Mean rate, bpm</th><th>Covered</th><th>Statistic</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
@@ -26063,6 +26650,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     tchBars,
     tchNote,
     apneaGapText: _apneaGapText,
+    ahiGrade: _ahiGrade,
+    leftOutText: _leftOutText,
+    chipDrops: _chipDrops,
+    deviceAhiWhy: _deviceAhiWhy,
+    deviceAhiNights: _deviceAhiNights,
     recordingCount: _recordingCount,
     confirmedEventsTile: _confirmedEventsTile,
     tchGridNote,
@@ -26682,6 +27274,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       dd.warns.forEach(function (w) {
         WARN.push(w);
       });
+      // a better export of one recording takes the place of the one loaded before it
+      RECS = RECS.filter(function (r) {
+        return dd.replaced.indexOf(r) < 0;
+      });
       dd.kept.forEach(function (r) {
         RECS.push(r);
       });
@@ -26693,7 +27289,27 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       try {
         var li = L.ingest(json, filename);
         if (li && li.count) {
-          WARN.push('✓ Longitudinal: absorbed ' + li.rows + ' day-summary row' + (li.rows === 1 ? '' : 's') + ' from ' + li.nodes.join(', ') + ' (persisted).');
+          /* E3 — THE TEXT WAITS FOR THE WRITE. It said "(persisted)" before the write ended, and also
+             with no database open. */
+          L.sayStored(
+            function () {
+              return WARN;
+            },
+            '✓ Longitudinal: absorbed ' + li.rows + ' day-summary row' + (li.rows === 1 ? '' : 's') + ' from ' + li.nodes.join(', '),
+            li.saved,
+            function () {
+              recompute();
+            }
+          );
+          if (li.badDates)
+            WARN.push(
+              '⚠ Longitudinal: ' +
+                li.badDates +
+                ' reading' +
+                (li.badDates === 1 ? ' has' : 's have') +
+                ' a date that is not a calendar date, so the view does not hold ' +
+                (li.badDates === 1 ? 'it.' : 'them.')
+            );
           /* An earlier reading also absorbs no row, but it raises the left-out count, so the view changed. */
           if (!li.rows && li.supplied && !(li.collisions && li.collisions.length)) WARN.push('⚠ Longitudinal: the view already holds a reading for each date of this file, so nothing changed.');
           /* XL-2 — an item with no date has no place on the axis, so its count stands beside the absorbed one. */
