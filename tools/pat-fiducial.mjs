@@ -24,7 +24,7 @@
  * quantisation floor on the very quantity the experiment measures.
  * ════════════════════════════════════════════════════════════════════════════ */
 
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 /* 🔴 THE FOOT INDEX IS FRACTIONAL. `refineFeet` — the producer in `ppgdex-dsp.js` — already
    returns sub-sample foot positions (93.3275…, not 93), so `bp[footI]` on a typed array is
@@ -107,8 +107,10 @@ export function fiducialTimes(bp, peaks, feet, fs) {
 }
 
 function selftest() {
-  let fail = 0;
+  let fail = 0,
+    ran = 0;
   const ok = (name, cond, detail) => {
+    ran++;
     console.log(`  ${cond ? 'ok  ' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
     if (!cond) fail++;
   };
@@ -187,11 +189,12 @@ function selftest() {
     `max=${Math.max(...leads).toFixed(4)}s`
   );
 
-  console.log(`\n${fail === 0 ? 'PASS — crossing, sub-sample resolution, refusals and ordering all hold' : `FAIL — ${fail} problem(s)`}`);
+  console.log(`\n${fail === 0 ? `PASS — ${ran}/${ran}: crossing, sub-sample resolution, refusals and ordering all hold` : `FAIL — ${fail} of ${ran}`}`);
   return fail > 0 ? 1 : 0;
 }
 
 const IS_MAIN = isCliEntry(import.meta.url);
+if (IS_MAIN) refuseUnknownArgvOrExit(process.argv.slice(2), { valued: [], boolean: ['--selftest'] }, { tool: 'pat-fiducial' });
 if (IS_MAIN && process.argv.includes('--selftest')) process.exit(selftest());
 if (IS_MAIN) {
   console.error('usage: node tools/pat-fiducial.mjs --selftest   (library; the §1 comparison drives it)');

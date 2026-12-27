@@ -73,7 +73,7 @@ import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isCliEntry } from './argv-guard.mjs';
+import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, producedByOf, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
@@ -1098,6 +1098,11 @@ function selftest() {
      admissibility assertions below left it printing 45/45, and `selftest-all.mjs`'s static half
      cannot see it because the print line carries no digit — the literal sits one hop away in a
      variable. Residue `2026-10-19-selftest-count-static-check-misses-a-one-hop-literal`. */
+  ok(
+    ['--nope', 'word', '--dir'].every((a) => !checkArgv([a], ARGV_SPEC).ok),
+    'an unknown flag, a stray word and a flag with no value stop the run'
+  );
+  ok(checkArgv(['--dir', 'x', '--half-width', '9', '--fiducial', 'foot', '--ecg-axis', 'linear', '--search-max', '9', '--json', '--no-ecg-refine'], ARGV_SPEC).ok, 'each flag of the tool is accepted');
   console.log(fails.length ? `SELFTEST FAIL (${fails.length}/${ran})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${ran}/${ran})`);
   return fails.length === 0;
 }
@@ -1497,8 +1502,14 @@ export function jsonRow(label, isSession, res, v, run, coh, leg) {
 /** PURE. A run that scored no unit, whether none was offered or each one was refused, examined nothing. */
 export const runExit = (v) => (v.population.checked ? exitFor(v.status) : exitFor('NOT_RUN', { couldNotLook: true }));
 
+const ARGV_SPEC = {
+  valued: ['--dir', '--half-width', '--fiducial', '--ecg-axis', '--search-max'],
+  boolean: ['--json', '--no-ecg-refine', '--selftest', '--verdict-sample']
+};
+
 async function main() {
   const argv = process.argv.slice(2);
+  refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'pat-window-oracle' });
   if (argv.includes('--selftest')) process.exit(selftest() ? 0 : 1);
   const DIR = argv[argv.indexOf('--dir') + 1];
   const HW = Number(argv.includes('--half-width') ? argv[argv.indexOf('--half-width') + 1] : 100);
@@ -1557,6 +1568,7 @@ async function main() {
   const popBefore = snapshotNights(DIR, { re: NIGHT_RE });
   const nights = popBefore.nights.slice().sort();
   const scoredNights = [];
+  console.error(`input: ${DIR} \u2014 ${nights.length} night folder(s) offered`);
   /* Refuse a root whose recordings sit outside night directories — see rootLayoutVerdict. */
   const loose = entries.filter((e) => /_(ECG|PPG)\.txt$/i.test(e) && statSync(join(DIR, e)).isFile());
   const layout = rootLayoutVerdict(nights, loose, popBefore.rejectedNightShaped);
