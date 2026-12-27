@@ -507,6 +507,8 @@
       var rm = exp.hrv && exp.hrv.time && exp.hrv.time.rmssd != null ? exp.hrv.time.rmssd : '—';
       return nEv + ' events · rmssd ' + rm;
     }
+    // Before the case below, which reads each list of nights as OxyDex and would show an ODI here.
+    if (node === 'CPAPDex' && Array.isArray(exp.nights) && exp.nights[0]) return 'night 1 of ' + exp.nights.length + ' · ' + nodeExportSummary(exp.nights[0]);
     if (node === 'OxyDex' || (Array.isArray(exp.nights) && exp.nights[0])) {
       var nn = (exp.nights && exp.nights[0]) || {};
       var odi = nn.odi4 && nn.odi4.rate != null ? nn.odi4.rate : '—';
