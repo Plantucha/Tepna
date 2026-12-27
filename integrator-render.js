@@ -1514,7 +1514,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
      divergence on this axis; a block that compared nothing is not. Both halves are pure, so both
      test lanes pin them with no DOM. */
   function hrvConsensusTone(qc) {
-    return qc === 'incomparable' ? '#9AA4B2' : qc === 'divergent' ? '#FF6B7A' : '#39D98A';
+    return qc === 'incomparable' || qc === 'low-quality' ? '#9AA4B2' : qc === 'divergent' ? '#FF6B7A' : '#39D98A';
   }
   function hrvConsensusBig(pct) {
     return '<div class="fc-big">' + (pct != null ? pct + '%' : '\u2014') + '<span class="fc-unit"> max divergence</span></div>';

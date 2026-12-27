@@ -23923,7 +23923,7 @@
         T.eq('_unitText · a dimensionless metric prints a bare number', IL._unitText({ unit: '' }), '');
         T.eq('_unitText · a unit follows its number, escaped', IL._unitText({ unit: '<h' }), ' &lt;h');
         var ilSrc = (env.sources || {})['integrator-longitudinal.js'] || '';
-        T.ok('ingest and the trend cell both use the helpers', /unit: _unitOf\(m\)/.test(ilSrc) && /toFixed\(2\) \+\s*_unitText\(def\)/.test(ilSrc), 'a site still holds the empty default');
+        T.ok('ingest and the trend cell both use the helpers', /var said = _unitOf\(m\);/.test(ilSrc) && /toFixed\(2\) \+\s*_unitText\(def\)/.test(ilSrc), 'a site still holds the empty default');
       }
       /* §∅ A CAPPED AXIS SAYS SO. The coverage strip kept the last 60 dates and dropped the rest with
          no word, while the store bar above it counted every stored date, so 90 stored dates drew 60
@@ -80403,11 +80403,11 @@
       // same node + same contentId as a duplicate REGARDLESS of stamp (catches a re-load / cross-stamp
       // dup the ±30 s and stampless-sig heuristics miss), with full back-compat fallback when absent
       // (the dated/stampless cases above carry NO contentId → they exercise the fallback unchanged).
-      var mkCid = function (cid, off, f) {
+      var mkCid = function (cid, off, f, dur, rec) {
         return A(
           {
             schema: { node: 'ECGDex' },
-            recording: { startEpochMs: t0 + off, durationMin: 60, contentId: cid },
+            recording: Object.assign({ startEpochMs: t0 + off, durationMin: dur || 60, contentId: cid }, rec),
             hrv: { time: { rmssd: 40, sdnn: 58 } },
             ganglior_events: [{ t: '08:00:10', tMs: t0 + off + 10000, impulse: 's', node: 'ECGDex', conf: 0.8 }]
           },
@@ -80417,7 +80417,347 @@
       };
       T.ok('adaptEnvelopeNode carries recording.contentId onto the record', mkCid('abc123abc123', 0, 'c.json').contentId === 'abc123abc123');
       T.eq('same contentId dedups across a >30 s stamp gap (cross-stamp re-load)', DD([mkCid('abc123abc123', 0, 'c.json')], [mkCid('abc123abc123', 60000, 'c (1).json')]).kept.length, 0);
-      T.eq('different contentId at the same stamp is KEPT (not merged by the ±30 s rule)', DD([mkCid('abc123abc123', 0, 'c.json')], [mkCid('dddddddddddd', 0, 'd.json')]).kept.length, 1);
+      /* E5 (Tern #29119) — TWO EXPORTS OF ONE NIGHT GAVE THE NIGHT TWO VOTES. This leg said "KEPT" before:
+         the same node, site and start with another content digest is another export of one recording. */
+      var labels = function (rs) {
+        return rs
+          .map(function (r) {
+            return r.contentId;
+          })
+          .join();
+      };
+      var one = mkCid('abc123abc123', 0, 'c.json'),
+        two = mkCid('dddddddddddd', 0, 'd.json');
+      var ab = DD([one], [two]),
+        ba = DD([two], [one]),
+        both = DD([], [two, one]);
+      T.eq('E5 · another contentId at the same start and site does not vote', ab.kept.length, 0);
+      T.eq('E5 · …and the record that votes stays loaded', (ab.replaced || []).length, 0);
+      T.eq('E5 · in the other order the same export votes', labels(ba.kept), one.contentId);
+      T.eq('E5 · …and the caller removes the one loaded before it', labels(ba.replaced || []), two.contentId);
+      T.eq('E5 · one drop of both files gives one vote, the same one', labels(both.kept), one.contentId);
+      T.ok(
+        'E5 · each order warns, and the warning names both files and the one in use',
+        [ab, ba, both].every(function (r) {
+          return r.warns.length === 1 && r.warns[0].indexOf('"c.json" (id abc123ab) is used') >= 0 && r.warns[0].indexOf('"d.json" (id dddddddd) is left out') >= 0;
+        }),
+        JSON.stringify([ab.warns, ba.warns, both.warns])
+      );
+      var long = mkCid('ffffffffffff', 0, 'long.json', 90);
+      T.eq('E5 · the longer export votes, whatever its id', labels(DD([one], [long]).kept), long.contentId);
+      T.eq('E5 · …also when it was loaded first', DD([long], [one]).kept.length, 0);
+      T.eq('E5 · three exports leave one vote', labels(DD([], [two, long, one]).kept), long.contentId);
+      T.eq('E5 CONTROL · another start is another recording', DD([one], [mkCid('dddddddddddd', 60000, 'd.json')]).kept.length, 1);
+      var ppg = function (cid, rec) {
+        return A(
+          { schema: { node: 'PpgDex' }, recording: Object.assign({ startEpochMs: t0, durationMin: 60, contentId: cid }, rec), hrv: { time: { rmssd: 40, sdnn: 58 } } },
+          'PpgDex',
+          cid + '.json'
+        )[0];
+      };
+      T.eq('E5 · two PpgDex exports of one site and one device are one vote', DD([ppg('aaa', { site: 'wrist', device: 'A' })], [ppg('bbb', { site: 'wrist', device: 'A' })]).kept.length, 0);
+      T.eq('E5 CONTROL · another site is another recording', DD([ppg('aaa', { site: 'finger' })], [ppg('bbb', { site: 'wrist' })]).kept.length, 1);
+      T.eq('E5 CONTROL · two stated devices are two recordings', DD([ppg('aaa', { site: 'wrist', device: 'A' })], [ppg('bbb', { site: 'wrist', device: 'B' })]).kept.length, 1);
+      ['integrator-app.js', 'overdex-app.js'].forEach(function (f) {
+        var src = env.sources && env.sources[f];
+        T.ok('E5 · ' + f + ' removes the record that lost its vote', !!src && src.indexOf('dd.replaced.indexOf(r) < 0') >= 0, src ? '' : f + ' is not readable in this lane');
+      });
+    });
+
+    /* ════ E4 (Tern #29119) — THE WINDOW MOST SOURCES SHARE, AND A FLOOR THAT IS NOT MET ═════════ */
+    group('Integrator HRV consensus — the largest window group wins, and a source below the floor is named (E4)', 'integrator-dsp · consensus · e4', function (T) {
+      var FC = env.fuseHRVConsensus;
+      if (typeof FC !== 'function') {
+        T.ok('fuseHRVConsensus present', false, 'not loaded');
+        return;
+      }
+      var at = Date.UTC(2026, 1, 3, 22, 0, 0);
+      var src = function (node, rmssd, win, q) {
+        return { node: node, label: node, t0Ms: at, endMs: at + 8 * 3600000, durMin: 480, raw: {}, events: [], summary: { rmssd: rmssd, sdnn: 50, hrvWindow: win, hrvQualityPct: q } };
+      };
+      var run = function (rs) {
+        var r = FC(rs, 1000);
+        return (r && r.blocks && r.blocks[0]) || {};
+      };
+      var odd = src('HRVDex', 80, 'morning', 95),
+        ecg = src('ECGDex', 40, 'wholeRecord', 95),
+        pul = src('PulseDex', 40.5, 'wholeRecord', 95);
+      [
+        [odd, ecg, pul],
+        [ecg, odd, pul],
+        [ecg, pul, odd]
+      ].forEach(function (rs, i) {
+        var b = run(rs);
+        T.eq('E4 · the two sources that agree are compared, order ' + i, b.qc, 'agreement');
+        T.eq('E4 · …on their own window, order ' + i, b.hrvWindow, 'wholeRecord');
+        T.eq('E4 · …and the block names the source that is out, order ' + i, JSON.stringify(b.crossWindowSources), '["HRVDex (morning)"]');
+        T.ok('E4 · …and the note names it, order ' + i, /Left out, because the HRV window is not wholeRecord: HRVDex \(morning\)/.test(b.note || ''), b.note);
+      });
+      var m1 = src('HRVDex', 80, 'morning', 95),
+        m2 = src('PpgDex', 81, 'morning', 95);
+      T.eq('E4 · two sources on another window win over one on the whole record', run([ecg, m1, m2]).hrvWindow, 'morning');
+      T.eq('E4 · a tie goes to the whole record in one order', run([odd, ecg]).hrvWindow, 'wholeRecord');
+      T.eq('E4 · …and in the other', run([ecg, odd]).hrvWindow, 'wholeRecord');
+
+      var low = run([src('ECGDex', 40, 'wholeRecord', 10), src('PulseDex', 40.5, 'wholeRecord', 10)]);
+      T.eq('E4 · two sources at 10 % quality that agree do not read as agreement', low.qc, 'low-quality');
+      T.ok('E4 · …and the note does not call the state reliable', !/state is reliable/.test(low.note || 'state is reliable'), low.note);
+      T.eq('E4 · …and the block names both', JSON.stringify(low.lowQualityKept), '["ECGDex (10%)","PulseDex (10%)"]');
+      var half = run([ecg, src('PulseDex', 40.5, 'wholeRecord', 10)]);
+      T.eq('E4 · one good source and one below the floor are the same case', half.qc + ' ' + JSON.stringify(half.lowQualityKept), 'low-quality ["PulseDex (10%)"]');
+      T.eq('E4 CONTROL · low quality does not hide a divergence', run([src('ECGDex', 40, 'wholeRecord', 10), src('PulseDex', 90, 'wholeRecord', 10)]).qc, 'divergent');
+      var good = run([ecg, pul]);
+      T.ok(
+        'E4 CONTROL · two good sources agree, are called reliable and carry neither list',
+        good.qc === 'agreement' && /state is reliable/.test(good.note) && !('lowQualityKept' in good) && !('crossWindowSources' in good),
+        JSON.stringify(good.note)
+      );
+      var three = run([ecg, pul, src('PpgDex', 90, 'wholeRecord', 10)]);
+      T.ok(
+        'E4 CONTROL · with two good ones the third is excluded, as before',
+        three.qc === 'agreement' && JSON.stringify(three.lowQualityExcluded) === '["PpgDex (10%)"]' && !three.lowQualityKept,
+        JSON.stringify(three.lowQualityExcluded)
+      );
+    });
+
+    /* ════ E3 (Tern #29119) — ONE SERIES, ONE UNIT, CALENDAR DATES, AND A WRITE THAT ENDED ═══════ */
+    group('Integrator longitudinal — a series has one unit, a date is a date, and "persisted" waits (E3)', 'integrator-longitudinal · e3', function (T) {
+      var code = env.sources && env.sources['integrator-longitudinal.js'];
+      if (!env.IntegratorLong || !code) {
+        T.ok('integrator-longitudinal.js present', false, 'not loaded');
+        return;
+      }
+      /* A promise that settles in the same turn, so that each leg reads the state after the write. */
+      var Now = function (run) {
+        var st = 0,
+          val,
+          cbs = [];
+        var end = function (s) {
+          return function (v) {
+            if (st) return;
+            if (s === 1 && v && typeof v.then === 'function') return v.then(end(1), end(2));
+            st = s;
+            val = v;
+            cbs.forEach(function (f) {
+              f();
+            });
+          };
+        };
+        this.then = function (ok, bad) {
+          return new Now(function (res, rej) {
+            var go = function () {
+              var f = st === 1 ? ok : bad;
+              if (!f) return (st === 1 ? res : rej)(val);
+              try {
+                res(f(val));
+              } catch (e) {
+                rej(e);
+              }
+            };
+            if (st) go();
+            else cbs.push(go);
+          });
+        };
+        this.catch = function (bad) {
+          return this.then(null, bad);
+        };
+        run(end(1), end(2));
+      };
+      Now.resolve = function (v) {
+        return new Now(function (r) {
+          r(v);
+        });
+      };
+      Now.all = function (ps) {
+        return new Now(function (res, rej) {
+          var out = [],
+            n = 0;
+          ps.forEach(function (p, i) {
+            p.then(function (v) {
+              out[i] = v;
+              if (++n === ps.length) res(out);
+            }, rej);
+          });
+        });
+      };
+      /* A store of the browser. A write stays open until the leg ends it. */
+      var fakeDb = function () {
+        var db = { data: { summaries: {}, metricDefs: {} }, open: [] };
+        db.transaction = function (name, mode) {
+          var tx = {
+            error: { name: 'QuotaExceededError' },
+            objectStore: function () {
+              return {
+                put: function (r) {
+                  db.data[name][r.id] = JSON.parse(JSON.stringify(r));
+                },
+                openCursor: function () {
+                  var q = {},
+                    keys = Object.keys(db.data[name]);
+                  Object.defineProperty(q, 'onsuccess', {
+                    set: function (f) {
+                      var at = 0;
+                      var step = function () {
+                        var k = keys[at++];
+                        f({ target: { result: k === undefined ? null : { value: JSON.parse(JSON.stringify(db.data[name][k])), continue: step } } });
+                      };
+                      step();
+                    }
+                  });
+                  return q;
+                }
+              };
+            }
+          };
+          if (mode === 'readwrite') db.open.push(tx);
+          return tx;
+        };
+        db.end = function (how) {
+          db.open.splice(0).forEach(function (tx) {
+            if (tx[how]) tx[how]();
+          });
+        };
+        return db;
+      };
+      var boot = function (db) {
+        var w = { IntegratorDSP: env.IntegratorDSP, DexClock: env.DexClock, MetricRegistry: env.MetricRegistry };
+        if (db)
+          w.indexedDB = {
+            open: function () {
+              var q = { result: db };
+              Object.defineProperty(q, 'onsuccess', {
+                set: function (f) {
+                  f();
+                }
+              });
+              return q;
+            }
+          };
+        new Function('window', 'Promise', code)(w, Now);
+        if (db) w.IntegratorLong.open();
+        return w.IntegratorLong;
+      };
+      var night = function (date, v, unit, node) {
+        var m = { mean: { label: 'Mean' } };
+        if (unit !== undefined) m.mean.unit = unit;
+        return { schema: { name: 'ganglior.crossnight', node: node || 'GlucoDex' }, metrics: m, series: [{ date: date, values: { mean: v }, weight: 1 }] };
+      };
+      var read = function (L, node) {
+        return L.seriesFor(node || 'GlucoDex', 'mean', true)
+          .map(function (p) {
+            return p.v == null ? 'null' : p.v.toFixed(2);
+          })
+          .join(' ');
+      };
+      var unitOf = function (L, node) {
+        return (L._defOf || env.IntegratorLong.seriesFor)(node || 'GlucoDex', 'mean').unit;
+      };
+      var fill = function (L, list) {
+        return list.map(function (e) {
+          return L.ingest(e, 'made-up.json');
+        });
+      };
+      var A1 = night('2026-02-01', 100, 'mg/dL'),
+        B1 = night('2026-02-02', 5.6, 'mmol/L'),
+        C1 = night('2026-02-03', 5.5, 'mmol/L');
+
+      var L = boot();
+      fill(L, [A1, B1]);
+      T.eq('E3 · a night in mg/dL and a night in mmol/L stand in one unit', read(L) + ' ' + unitOf(L), '100.00 100.90 mg/dL');
+      var R = boot();
+      fill(R, [B1, A1]);
+      T.eq('E3 · …and the other order gives the same series', read(R) + ' ' + unitOf(R), '100.00 100.90 mg/dL');
+      fill(L, [C1]);
+      T.eq('E3 · the unit most nights state is the unit of the series', read(L) + ' ' + unitOf(L), '5.55 5.60 5.50 mmol/L');
+      fill(L, [night('2026-02-04', 5.4, undefined)]);
+      T.eq('E3 · an envelope that states no unit does not erase one, and its reading stays out', read(L) + ' ' + unitOf(L), '5.55 5.60 5.50 mmol/L');
+      T.eq('E3 · …with its reason counted', JSON.stringify(L.unitsLeftOut && L.unitsLeftOut('GlucoDex', 'mean', true)), '{"no unit declared":1}');
+
+      var X = boot();
+      fill(X, [night('2026-02-01', 40, 'ms', 'HRVDex'), night('2026-02-02', 41, 'ms', 'HRVDex'), night('2026-02-03', 0.04, 's', 'HRVDex')]);
+      T.eq('E3 · a unit with no known factor stays out of the series', read(X, 'HRVDex') + ' ' + unitOf(X, 'HRVDex'), '40.00 41.00 ms');
+      T.eq('E3 · …and is counted by its unit', JSON.stringify(X.unitsLeftOut && X.unitsLeftOut('HRVDex', 'mean', true)), '{"s":1}');
+      var chip = X._unitChip ? X._unitChip(X.unitsLeftOut('HRVDex', 'mean', true), { unit: 'ms' }) : '';
+      T.ok('E3 · …and the card says so', /1 in another unit left out/.test(chip) && /1 in s/.test(chip), chip);
+      T.eq('E3 CONTROL · one unit prints no such chip', X._unitChip ? X._unitChip({}, { unit: 'ms' }) : 'absent', '');
+      var G2 = boot();
+      fill(G2, [night('2026-02-01', 100, 'mg/dL', 'OxyDex'), night('2026-02-02', 5.6, 'mmol/L', 'OxyDex')]);
+      T.eq('E3 · the glucose factor is for glucose only', read(G2, 'OxyDex'), '100.00');
+
+      var old = boot();
+      old._loadRows(
+        [{ id: 'GlucoDex|2026-02-01', node: 'GlucoDex', date: '2026-02-01', values: { mean: 5.6 }, weight: 1 }],
+        [{ id: 'GlucoDex|mean', node: 'GlucoDex', mid: 'mean', label: 'Mean', unit: 'mmol/L' }]
+      );
+      T.eq('E3 · a row stored before the unit field reads in the unit of the store', read(old), '5.60');
+      fill(old, [night('2026-02-02', 100, 'mg/dL')]);
+      T.eq('E3 · …and keeps that unit when another one arrives', read(old) + ' ' + unitOf(old), '100.90 100.00 mg/dL');
+
+      var D1 = boot();
+      var bad = fill(D1, [night('banana', 1, 'mg/dL'), night('2026-13-45', 2, 'mg/dL'), night('2026-02-30', 3, 'mg/dL'), night('2026-02-28', 4, 'mg/dL')]);
+      T.eq(
+        'E3 · a date that is not a calendar date is refused and counted',
+        bad
+          .map(function (r) {
+            return r.rows + '/' + r.badDates;
+          })
+          .join(' '),
+        '0/1 0/1 0/1 1/0'
+      );
+      T.eq('E3 · …and does not enter the series', read(D1), '4.00');
+
+      var say = function (L2, r, head) {
+        var w = [];
+        if (typeof L2.sayStored !== 'function' || !r.saved) return { now: 'absent', later: 'absent', lines: w };
+        var out = { n: 0, lines: w };
+        L2.sayStored(
+          function () {
+            return w;
+          },
+          head || '✓ made up',
+          r.saved,
+          function () {
+            out.n++;
+          }
+        );
+        return out;
+      };
+      var none = boot();
+      var s0 = say(none, none.ingest(A1, 'a.json'));
+      T.ok(
+        'E3 · with no store open the page does not say "persisted"',
+        s0.lines.length === 1 && /^⚠ made up\. NOT saved, because no browser store is open/.test(s0.lines[0]),
+        JSON.stringify(s0.lines)
+      );
+      var db = fakeDb(),
+        P = boot(db);
+      var s1 = say(P, P.ingest(A1, 'a.json'));
+      T.eq('E3 · before the write ends the page says that it is being saved', s1.lines[0], '✓ made up (being saved).');
+      db.end('oncomplete');
+      T.eq('E3 · after the write it says "persisted", and draws again once', s1.lines[0] + ' ' + s1.n, '✓ made up (persisted). 1');
+      ['onabort', 'onerror'].forEach(function (how) {
+        var d2 = fakeDb(),
+          Q = boot(d2);
+        var s2 = say(Q, Q.ingest(A1, 'a.json'));
+        d2.end(how);
+        T.ok(
+          'E3 · a write that ends in ' + how + ' is not "persisted"',
+          /NOT saved, because the browser store refused the write \(QuotaExceededError\)/.test(s2.lines[0] || ''),
+          JSON.stringify(s2.lines)
+        );
+      });
+      /* The unit is in the store too, and an earlier row gets its own when a second unit arrives. */
+      db.data.summaries['GlucoDex|2026-01-31'] = { id: 'GlucoDex|2026-01-31', node: 'GlucoDex', date: '2026-01-31', values: { mean: 90 }, weight: 1 };
+      var P2 = boot(db);
+      fill(P2, [B1, C1]);
+      db.end('oncomplete');
+      T.eq('E3 · after a reload the series is the same', read(boot(db)), read(P2));
+      T.eq('E3 · …and it holds each night in the unit of the series', read(P2) + ' ' + unitOf(P2), '90.00 100.00 100.90 99.10 mg/dL');
+      var app = env.sources['integrator-app.js'];
+      T.ok(
+        'E3 · the app takes its line from the store and names a refused date',
+        !!app && app.indexOf('L.sayStored(') >= 0 && app.indexOf('if (li.badDates)') >= 0 && app.indexOf("' (persisted).'") < 0
+      );
     });
 
     /* ════ ID-2 (Tern batch 113, rows A1, A2, A3) — THE FUSION'S INPUTS SAY WHAT THEY MEASURED ═════
@@ -168492,7 +168832,15 @@
         };
         var importLines = function (json) {
           var w = [];
-          new Function('WARN', 'D', 'L', 'RECS', 'window', 'CrossNightEnvelope', 'var _longDirty = false;\n' + body + '\nreturn ingestJSON;')(w, stubD, L, [], {}, undefined)(json, 'day.json');
+          new Function('WARN', 'D', 'L', 'RECS', 'window', 'CrossNightEnvelope', 'recompute', 'var _longDirty = false;\n' + body + '\nreturn ingestJSON;')(
+            w,
+            stubD,
+            L,
+            [],
+            {},
+            undefined,
+            function () {}
+          )(json, 'day.json');
           return w.join('\n');
         };
         L.clear();
@@ -169025,6 +169373,20 @@
       L.ingest(envOf('HRVDex', { rmssd: { label: 'RMSSD', unit: 'ms' }, txt: { label: 'Note', unit: '' } }, [{ date: '2026-05-02', values: { rmssd: 50, txt: 'fine' }, weight: 1 }]), 'hrv.json');
       // PpgDex: one row, and February 30 never happened, so this node reaches no axis at all.
       L.ingest(envOf('PpgDex', { hr: { label: 'HR', unit: 'bpm' } }, [{ date: '2026-02-30', values: { hr: 60 }, weight: 1 }]), 'ppg.json');
+
+      /* E3 (Tern #29119): an import refuses both of those dates now. A store that an older version wrote
+         can still hold them, so the rows below reach the view the way `open()` loads a store. */
+      var stored = function (node, date, values) {
+        return { id: node + '|' + date, node: node, date: date, t0Ms: null, values: values, weight: 1, src: 'old.json' };
+      };
+      L._loadRows([
+        stored('OxyDex', '2026-05-01', { odi: 1 }),
+        stored('OxyDex', '2026-05-02', { odi: 2 }),
+        stored('OxyDex', '2026-05-03', { odi: 3 }),
+        stored('OxyDex', '2026-13-45', { odi: 99 }),
+        stored('HRVDex', '2026-05-02', { rmssd: 50, txt: 'fine' }),
+        stored('PpgDex', '2026-02-30', { hr: 60 })
+      ]);
 
       var st = L.state(true);
       T.eq('∅ an unplaceable date keeps its column, and both of them sort LAST', JSON.stringify(st.dates), JSON.stringify(['2026-05-01', '2026-05-02', '2026-05-03', '2026-13-45', '2026-02-30']));

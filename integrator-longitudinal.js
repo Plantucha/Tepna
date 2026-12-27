@@ -140,6 +140,10 @@
       tx.onerror = function () {
         rej(tx.error);
       };
+      // a full disk ends the write with an abort and no error event
+      tx.onabort = function () {
+        rej(tx.error);
+      };
     });
   }
   function _clearStore(store) {
@@ -187,6 +191,20 @@
       }); // degrade gracefully (private mode etc.)
   }
 
+  /* One message line for one import. It says "being saved" until the write ends, and then what the store
+     answered. `lines` returns the live message list, because the page replaces that list. */
+  function sayStored(lines, head, saved, done) {
+    var wait = head + ' (being saved).';
+    lines().push(wait);
+    return saved.then(function (r) {
+      var list = lines();
+      var at = list.indexOf(wait);
+      if (at < 0) return; // the page cleared its messages
+      list[at] = r.ok ? head + ' (persisted).' : head.replace(/^✓/, '⚠') + '. NOT saved, because ' + r.reason + '. The rows are in this page only, and a reload loses them.';
+      done();
+    });
+  }
+
   // ── detect + ingest a ganglior.crossnight envelope from any loaded JSON ──────
   // Returns { count, nodes:[], rows:n } describing what was absorbed.
   function _findEnvelopes(json) {
@@ -209,6 +227,56 @@
      dimensionless. The card now prints that the unit is not declared. */
   function _unitOf(m) {
     return typeof (m && m.unit) === 'string' ? m.unit : null;
+  }
+  /* E3 (Tern #29119) — A NUMBER GOES INTO A SERIES IN THE UNIT OF THE SERIES. One def held the unit for
+     every row, so 100 mg/dL and 5.6 mmol/L stood in one trend under the last unit. The factor is for
+     glucose alone, so it converts the values of GlucoDex and of no other node (glucodex-dsp.js
+     MGDL_PER_MMOL). */
+  var GLU_MGDL_PER_MMOL = 18.018;
+  function _toUnit(node, v, from, to) {
+    if (from === to) return v;
+    if (node !== 'GlucoDex') return null;
+    if (from === 'mg/dL' && to === 'mmol/L') return v / GLU_MGDL_PER_MMOL;
+    if (from === 'mmol/L' && to === 'mg/dL') return v * GLU_MGDL_PER_MMOL;
+    return null;
+  }
+  /* The value of one cell in the unit of its series, or null when its unit does not convert. A row
+     stored before `units` states no unit of its own, and it reads as the series unit. `undefined` is
+     that case; null is an envelope that declared no unit. */
+  function _cellOf(r, mid) {
+    var v = r.values && r.values[mid];
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    var u = r.units ? r.units[mid] : undefined;
+    var def = _defs[r.node + '|' + mid];
+    if (u === undefined || !def || def.unit == null) return v;
+    return u === null ? null : _toUnit(r.node, v, u, def.unit);
+  }
+  /* How many cells of one metric stay out of its series, for each unit. */
+  function unitsLeftOut(node, mid, includeSynthetic) {
+    var by = {};
+    _allRows(includeSynthetic).forEach(function (r) {
+      if (r.node !== node || !r.values || typeof r.values[mid] !== 'number' || !isFinite(r.values[mid]) || _cellOf(r, mid) !== null) return;
+      var u = r.units[mid] === null ? 'no unit declared' : r.units[mid] === '' ? 'no dimension' : r.units[mid];
+      by[u] = (by[u] || 0) + 1;
+    });
+    return by;
+  }
+  /* The unit that most rows of the metric state. The name decides a tie, so the order in which the
+     files load decides nothing. */
+  function _settleUnit(node, mid) {
+    var n = {};
+    Object.keys(_rows).forEach(function (id) {
+      var r = _rows[id];
+      var u = r.node === node && r.units && r.values && r.values[mid] != null ? r.units[mid] : null;
+      if (typeof u === 'string') n[u] = (n[u] || 0) + 1;
+    });
+    var best = Object.keys(n).sort(function (a, b) {
+      return n[b] - n[a] || (a < b ? -1 : 1);
+    });
+    if (best.length) _defs[node + '|' + mid].unit = best[0];
+  }
+  function _isDate(d) {
+    return typeof d === 'string' && _sortKey({ date: d }) != null;
   }
   function _unitText(def) {
     if (!def || def.unit == null) return ' (unit not declared)';
@@ -242,8 +310,11 @@
     if (!envs.length) return { count: 0 };
     var rowRecs = [],
       collisions = [],
+      rewritten = [], // rows of earlier imports that got their unit written into them
       defRecs = [],
       undated = 0,
+      badDates = 0, // E3 — items whose date is not a calendar date
+      clash = {}, // metrics that arrived with another unit than the store holds
       mine = [], // the rows of this import, kept or left out
       units = {},
       nodes = {};
@@ -259,12 +330,25 @@
       Object.keys(env.metrics || {}).forEach(function (mid) {
         var m = env.metrics[mid];
         var id = node + '|' + mid;
+        var held = _defs[id] ? _defs[id].unit : null;
+        var said = _unitOf(m);
+        if (held != null && held !== said && !clash[id]) {
+          clash[id] = { node: node, mid: mid };
+          // the rows from before the `units` field were read in the unit held until now, so they keep it
+          Object.keys(_rows).forEach(function (rid) {
+            var r = _rows[rid];
+            if (r.node !== node || !r.values || r.values[mid] == null || (r.units && r.units[mid] !== undefined)) return;
+            r.units = r.units || {};
+            r.units[mid] = held;
+            rewritten.push(r);
+          });
+        }
         _defs[id] = {
           id: id,
           node: node,
           metric: mid,
           label: m.label || mid,
-          unit: _unitOf(m),
+          unit: said == null ? held : said, // an envelope that states no unit does not erase one
           goodDirection: m.goodDirection === 'up' || m.goodDirection === 'down' ? m.goodDirection : null, // ∅ undeclared stays null
           /* IC-1 (Tern batch 229 F1) — a later envelope that STATES the tier fills a def that has
              none, and an envelope that omits it never erases a tier an earlier one gave. */
@@ -273,6 +357,10 @@
           engineVersion: eng
         };
         defRecs.push(_defs[id]);
+      });
+      var rowUnits = {};
+      Object.keys(env.metrics || {}).forEach(function (mid) {
+        rowUnits[mid] = _unitOf(env.metrics[mid]);
       });
       // per-item rows → one persisted row per (node, date)
       (env.series || []).forEach(function (it) {
@@ -289,6 +377,10 @@
            cannot disagree. A row left with no placeable stamp and no date is dropped below, which
            is what the line above already decided for an undated item. */
         var t0Ms = typeof it.t0Ms === 'number' && isFinite(it.t0Ms) ? it.t0Ms : null;
+        if (it.date && !_isDate(it.date)) {
+          badDates++;
+          return;
+        }
         var date = it.date || (t0Ms != null ? fmtDate(t0Ms) : null);
         if (!date) {
           undated++;
@@ -301,6 +393,7 @@
           date: date,
           t0Ms: t0Ms,
           values: it.values || {},
+          units: rowUnits, // E3 — the unit each value came in; null: the envelope declared none
           /* §∅ — an item whose coverage nobody measured arrives with the floor COEFFICIENT its
              node's fits applied and `weightAbsent:true` beside it, so the flag is what travels
              here; `seriesFor` hands `weight` on as `w`, and the node engines read a number. A
@@ -380,11 +473,20 @@
         rowRecs.push(keep);
       });
     });
-    // write-through to IndexedDB (best-effort; in-memory mirror already updated)
-    if (_db) {
-      _put(STORE, rowRecs);
-      _put(DEFS, defRecs);
-    }
+    Object.keys(clash).forEach(function (id) {
+      _settleUnit(clash[id].node, clash[id].mid);
+    });
+    // write-through to IndexedDB; `saved` tells the caller how the write ended (the mirror already holds it)
+    var saved = _db
+      ? Promise.all([_put(STORE, rowRecs.concat(rewritten)), _put(DEFS, defRecs)]).then(
+          function () {
+            return { ok: true, reason: null };
+          },
+          function (e) {
+            return { ok: false, reason: 'the browser store refused the write' + (e && e.name ? ' (' + e.name + ')' : '') };
+          }
+        )
+      : Promise.resolve({ ok: false, reason: 'no browser store is open' });
     // `rows` counts the rows of this import that hold their date now, not what was handed in: a
     // reading that was left out is not absorbed. `supplied` keeps the number handed in, so a caller
     // can show both, and `collisions` names every new reading left out.
@@ -397,7 +499,17 @@
     collisions.forEach(function (c) {
       _replaced.push(c);
     });
-    return { count: envs.length, nodes: Object.keys(nodes), rows: nStayed, supplied: rowRecs.length, undated: undated, units: Object.keys(units), collisions: collisions };
+    return {
+      count: envs.length,
+      nodes: Object.keys(nodes),
+      rows: nStayed,
+      supplied: rowRecs.length,
+      undated: undated,
+      badDates: badDates,
+      saved: saved,
+      units: Object.keys(units),
+      collisions: collisions
+    };
   }
 
   function clear() {
@@ -560,7 +672,7 @@
            `ganglior.crossnight` carries whatever `values` it holds, and a string cell reached the
            trend arithmetic: the min/max read it, the spark drew NaN coordinates and the delta
            printed NaN. The cell is ABSENT here, and the count under the grid states it. */
-        return r.node === node && r.values && typeof r.values[mid] === 'number' && isFinite(r.values[mid]);
+        return r.node === node && _cellOf(r, mid) !== null;
       })
       .map(function (r) {
         /* §∅ — `weightAbsent` RIDES ALONG for the reason §9.3 gives one screen down: this
@@ -572,7 +684,7 @@
         return {
           date: r.date,
           t0Ms: r.t0Ms,
-          v: r.values[mid],
+          v: _cellOf(r, mid),
           w: own ? r.metricWeights[mid] : r.weight,
           weightAbsent: own ? ownAbsent : _coverageUnknown(r),
           dropped: _droppedOf(r),
@@ -612,6 +724,29 @@
       unstated: unstated,
       n: (ser || []).length
     };
+  }
+  function _unitChip(by, def) {
+    var us = Object.keys(by).sort();
+    if (!us.length) return '';
+    var n = us.reduce(function (s, u) {
+      return s + by[u];
+    }, 0);
+    return (
+      '<span class="ltc-offaxis ltc-unit" title="' +
+      _esc(
+        'The series is in ' +
+          (def.unit || 'no unit') +
+          '. These readings came in a unit that does not convert to it: ' +
+          us
+            .map(function (u) {
+              return by[u] + ' in ' + u;
+            })
+            .join(', ')
+      ) +
+      '">' +
+      n +
+      ' in another unit left out</span>'
+    );
   }
   /* The foot chip for those counts. One stated version over every reading draws nothing, because the
      cell then compares like with like. */
@@ -1242,6 +1377,7 @@
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
             : '') +
+          _unitChip(unitsLeftOut(node, mid, inc), def) +
           (nDropped
             ? '<span class="ltc-offaxis" title="' +
               _esc(
@@ -1508,6 +1644,8 @@
     _dateSpanDays: _dateSpanDays, // IL-3 F2 — pure, exposed so the unstated span is gateable
     _spark: _spark, // IL-2 F3 — pure, exposed so the hollow-point mark is gateable
     _trendSupLine: _trendSupLine, // ∅ pure, exposed so each stated absence is gateable
+    _unitChip: _unitChip, // E3 — pure, exposed so the left-out unit is gateable
+    unitsLeftOut: unitsLeftOut,
     _loadRows: _loadRows, // AL-1 — the load step of open(), exposed so an older stored row is gateable
     open: open,
     ingest: ingest,
@@ -1520,6 +1658,7 @@
     filterSynthetic: filterSynthetic,
     state: state,
     crossCorrelations: crossCorrelations,
+    sayStored: sayStored,
     seriesFor: seriesFor
   };
 })(window);

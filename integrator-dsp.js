@@ -1058,6 +1058,8 @@ function adaptEnvelopeNode(json, node, filename) {
       // EXPORT-IDENTITY-FOLLOWUPS-II §1: carry the identity-free recording.contentId so dedupeRecs can
       // dedup on exact content identity (strongest signal) when the emitter stamped one; null = legacy export.
       contentId: (json.recording && json.recording.contentId) || null,
+      // E5 — the instrument the export names (PpgDex writes it; null: the export names none)
+      recDevice: (json.recording && typeof json.recording.device === 'string' && json.recording.device) || null,
       /* §6.2 — SPARSE coverage travels so overlap can be judged on RECORDED time (recSegments /
          segmentsOverlap). Null for every node that records continuously, which is all of them today
          except HRVDex — the envelope path is unchanged for those. */
@@ -2265,7 +2267,8 @@ function _recSig(r) {
 }
 function dedupeRecs(existing, incoming) {
   var kept = [],
-    warns = [];
+    warns = [],
+    replaced = [];
   incoming.forEach(function (nr) {
     var nsig = nr.t0Ms == null ? _recSig(nr) : null;
     var dup = existing.concat(kept).find(function (e) {
@@ -2285,9 +2288,59 @@ function dedupeRecs(existing, incoming) {
     });
     if (dup) {
       warns.push(nr.label + ' looks like a duplicate of an already-loaded recording — skipped');
-    } else kept.push(nr);
+      return;
+    }
+    /* E5 (Tern #29119) — TWO EXPORTS OF ONE RECORDING ARE ONE VOTE. The id is a digest of the content,
+       so an export from another version of the app has another id, and each of the two then voted for
+       the same night. The start, the site and the device say that it is one recording. */
+    var twins = existing.concat(kept).filter(function (e) {
+      return replaced.indexOf(e) < 0 && _sameRecordingOtherContent(e, nr);
+    });
+    var better = twins.filter(function (e) {
+      return !_exportWins(nr, e);
+    })[0];
+    if (better) {
+      warns.push(_twinText(better, nr));
+      return;
+    }
+    twins.forEach(function (e) {
+      warns.push(_twinText(nr, e));
+      var at = kept.indexOf(e);
+      if (at >= 0) kept.splice(at, 1);
+      else replaced.push(e);
+    });
+    kept.push(nr);
   });
-  return { kept: kept, warns: warns };
+  // `replaced` names records of `existing` that a better export of the same recording takes the place of.
+  return { kept: kept, warns: warns, replaced: replaced };
+}
+function _recDevice(r) {
+  return (r && r.recDevice) || null;
+}
+function _sameRecordingOtherContent(a, b) {
+  if (a.node !== b.node || !_sameSite(a, b)) return false;
+  if (!a.contentId || !b.contentId || a.contentId === b.contentId) return false;
+  if (a.t0Ms == null || b.t0Ms == null || Math.abs(a.t0Ms - b.t0Ms) > 30000) return false;
+  // two devices that each state a name are two recordings: one host can start both in one second
+  var da = _recDevice(a),
+    db = _recDevice(b);
+  return da == null || db == null || da === db;
+}
+/* The longer export votes. An export with no known end loses to one with an end. The id decides a tie,
+   so the order in which the files load decides nothing. */
+function _exportWins(a, b) {
+  var wa = recWindow(a),
+    wb = recWindow(b);
+  var la = wa ? wa.endMs - wa.startMs : -1,
+    lb = wb ? wb.endMs - wb.startMs : -1;
+  return la !== lb ? la > lb : String(a.contentId) < String(b.contentId);
+}
+function _twinText(used, out) {
+  // two exports of one night have one label and can have one file name, so the id is there too
+  var nm = function (r) {
+    return '"' + (r._src || r.label) + '" (id ' + String(r.contentId).slice(0, 8) + ')';
+  };
+  return nm(out) + ' and ' + nm(used) + ' are two exports of one ' + used.node + ' recording with different content — ' + nm(used) + ' is used, ' + nm(out) + ' is left out';
 }
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -6192,6 +6245,23 @@ function _overlapComponents(items, ov) {
     });
 }
 
+function _hrvWindowOf(s) {
+  return (s.summary && s.summary.hrvWindow) || 'wholeRecord';
+}
+/* The window that most sources of the group share. On a tie the whole record wins, then the name, so
+   the order of the sources decides nothing. */
+function _majorityWindow(g) {
+  var n = {};
+  g.forEach(function (s) {
+    var w = _hrvWindowOf(s);
+    n[w] = (n[w] || 0) + 1;
+  });
+  return Object.keys(n).sort(function (a, b) {
+    if (n[a] !== n[b]) return n[b] - n[a];
+    if ((a === 'wholeRecord') !== (b === 'wholeRecord')) return a === 'wholeRecord' ? -1 : 1;
+    return a < b ? -1 : 1;
+  })[0];
+}
 function fuseHRVConsensus(recs, dtMs) {
   var sources = recs.filter(function (r) {
     return ['ECGDex', 'PulseDex', 'HRVDex', 'PpgDex'].indexOf(r.node) >= 0 && !r.dateUnknown && r.summary && (r.summary.rmssd != null || r.summary.sdnn != null);
@@ -6207,11 +6277,20 @@ function fuseHRVConsensus(recs, dtMs) {
     })
     .map(function (g) {
       // R8: compare only sources sharing the same HRV window (all wholeRecord today).
-      var win = (g[0].summary && g[0].summary.hrvWindow) || 'wholeRecord';
+      /* E4 (Tern #29119) — THE LARGEST GROUP OF EQUAL WINDOWS WINS. The first source set the window, so
+         one source with another window, sorted first, left two that agree with nothing to compare. */
+      var win = _majorityWindow(g);
       var likeWin = g.filter(function (s) {
-        return ((s.summary && s.summary.hrvWindow) || 'wholeRecord') === win;
+        return _hrvWindowOf(s) === win;
       });
       var crossWindow = likeWin.length < g.length;
+      var crossWindowSources = g
+        .filter(function (s) {
+          return _hrvWindowOf(s) !== win;
+        })
+        .map(function (s) {
+          return s.node + ' (' + _hrvWindowOf(s) + ')';
+        });
       // R-quality: a grossly motion/coverage-compromised source (e.g. a trashed wrist-PPG
       // night) otherwise fabricates a false cross-device 'divergence'. Prune sources below
       // a quality floor — but only while ≥2 trustworthy sources remain.
@@ -6233,6 +6312,9 @@ function fuseHRVConsensus(recs, dtMs) {
       var lowQ = likeWin.map(_hrvUntrusted).filter(Boolean);
       var like = usable.length >= 2 ? usable : likeWin;
       var lowQExcluded = usable.length >= 2 && lowQ.length ? lowQ : null;
+      /* E4 — THE FLOOR APPLIES ONLY WHILE TWO GOOD SOURCES REMAIN, so a source below it can stay in the
+         comparison. Its value is shown, and an agreement with it does not make the state reliable. */
+      var lowQKept = usable.length < 2 && lowQ.length ? lowQ : null;
       /* DEEP-AUDIT 2026-07-22 finding A: PpgDex's bare hrv.time.sdnn (summary.sdnn) is a
          WHOLE-RECORD optical SDNN that runs baseline-wander-inflated (~+26% vs chest ECG per
          its own sdnnNote); summary.sdnnRobustMs (hrv.time.sdnnRobust, the quality-gated per-5-min
@@ -6528,8 +6610,18 @@ function fuseHRVConsensus(recs, dtMs) {
                     ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' +
                     _perMetric +
                     '.'
-                  : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
-        (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '');
+                  : lowQKept
+                    ? 'Sources agree within ' +
+                      worst +
+                      '% on ' +
+                      win +
+                      ' HRV, but fewer than two of them pass the quality floor, so this agreement does not make the autonomic state reliable. Per metric: ' +
+                      _perMetric +
+                      '.'
+                    : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
+        (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '') +
+        (lowQKept ? ' Low-quality source(s) still in the comparison: ' + lowQKept.join(', ') + '.' : '') +
+        (crossWindow ? ' Left out, because the HRV window is not ' + win + ': ' + crossWindowSources.join(', ') + '.' : '');
       if (axisCaveats)
         note +=
           ' \u26a0 ' +
@@ -6610,6 +6702,10 @@ function fuseHRVConsensus(recs, dtMs) {
            per-metric blocks. A new field, so an older consumer reads the export unchanged. */
         divergenceMetric: _worstMetric,
         lowQualityExcluded: lowQExcluded,
+        /* E4 — present only when they name a source: the sources with another HRV window, and the
+           sources below the quality floor that stayed in the comparison. */
+        ...(crossWindow ? { crossWindowSources: crossWindowSources } : {}),
+        ...(lowQKept ? { lowQualityKept: lowQKept } : {}),
         /* The machine-readable sibling of the \u26a0 above, and the selector the renderer reads to
            drop the card one tier. Additive: null on every block that compares one site. */
         axisCaveats: axisCaveats,
@@ -6620,7 +6716,7 @@ function fuseHRVConsensus(recs, dtMs) {
         /* The record that the one-corner rule of the ring held out, with its reason. Null when it held out none. */
         tchHRHeldOut: _hrBarred.length ? _hrBarred : null,
         hrReconciled: hrReconciled,
-        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : 'agreement',
+        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : lowQKept ? 'low-quality' : 'agreement',
         /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
            two sources; a null reason beside an `incomparable` qc says no metric was shared. */
         divergenceReason: _noShared ? _shared.reason : _shortShared ? 'shared-window-too-short' : _zeroMedian ? 'zero-median' : null,
