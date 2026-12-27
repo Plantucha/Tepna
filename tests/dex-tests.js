@@ -93488,10 +93488,14 @@
       T.eq('MX-3 F1 · a sidecar whose every row is bad: null, named, and not a measured 0', bk(RULE + BAD), [null, 'sidecar-rows-unreadable']);
       var LONG = GOOD.replace(';30000;', ';60000;');
       T.eq('MX-3 · one bad row beside a good one: the count and a 1', [gx(RULE + LONG + BAD).blankedEpochs > 0, gx(RULE + LONG + BAD).unreadableGapRows], [true, 1]);
-      // Each gap blanks the epoch that it touches, so a good gap blanks none only outside the recording.
+      // A gap file whose good rows all lie outside the recording says nothing about it (M2, Tern #25802).
       var AFTER = GOOD.replace(new Date(t0S + 30000).toISOString().replace('Z', ''), new Date(t0S + 300000).toISOString().replace('Z', ''));
       var few = gx(RULE + AFTER + BAD);
-      T.eq('MX-3 · a good gap after the end of the recording, and one bad row: a measured 0, no reason, and a 1', [few.blankedEpochs, few.blankedEpochsReason, few.unreadableGapRows], [0, null, 1]);
+      T.eq(
+        'MX-3 · a good gap after the end of the recording, and one bad row: no count, the reason, and a 1',
+        [few.blankedEpochs, few.blankedEpochsReason, few.unreadableGapRows],
+        [null, 'sidecar-outside-record', 1]
+      );
       T.eq('MX-3 · a clean gap file: the same count and a 0', [gx(RULE + LONG).blankedEpochs, gx(RULE + LONG).unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 0]);
       var refused = gx(RULE + LONG + BAD, bareText);
       T.eq('MX-3 · a refused activity block examined no epoch: null and its own reason, and not a 0', [refused.blankedEpochs, refused.blankedEpochsReason], [null, 'unit-unknown']);
