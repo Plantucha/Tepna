@@ -6474,7 +6474,12 @@
       T.ok('the export says when it is not weighted', plain.sqi === 0.5 && /not weighted/.test(plain.sqiBasis), JSON.stringify(plain.sqiBasis));
 
       if (env.CPAPDex && typeof env.CPAPDex.buildNightFromSets === 'function') {
-        var built = env.CPAPDex.buildNightFromSets({ edfSets: [D._synthEdfSet({}), D._synthEdfSet({})] });
+        var second = D._synthEdfSet({});
+        // one hour later: two sets with one start are copies of one recording
+        Object.keys(second).forEach(function (k) {
+          if (second[k] && second[k].clock) second[k].clock = Object.assign({}, second[k].clock, { t0Ms: second[k].clock.t0Ms + 3600000 });
+        });
+        var built = env.CPAPDex.buildNightFromSets({ edfSets: [D._synthEdfSet({}), second] });
         T.ok('a night that the DSP built carries the sample counts', built.sessions.length === 2 && D.nightSealScore(built).weighted === true, JSON.stringify(D.nightSealScore(built)));
       } else T.skip('CPAPDex.buildNightFromSets', 'not co-loaded in this runner');
 
@@ -8997,6 +9002,221 @@
            mutant still answers 0/0;
          · `t90Pct`'s empty-array arm is unreachable — a lane with no valid sample is refused above it.
        ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    /* ══ D2 and D10 of the metric audit (board #28977) — one second counts once, a lane pairs with the
+       mask by time, the header states the unit, and an empty file is no scorer. Made-up sessions. ══ */
+    group('CPAPDex counts one second and one session once, pairs each lane by time, and reads the unit of the volume lanes', 'cpapdex-dsp · cpapdex-render · §∅ · known-answer', function (T) {
+      var C = env.CpapDsp || env.CPAPDex;
+      if (!C || typeof C.buildSessionFromEdf !== 'function') {
+        T.skip('the CPAPDex DSP executes in this lane', 'env.CpapDsp absent');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+      var CS = 'Cheyne-Stokes';
+      var lane = function (n, fs, dim, f) {
+        return {
+          data: Float32Array.from({ length: n }, function (_, i) {
+            return f(i / fs);
+          }),
+          fs: fs,
+          dim: dim,
+          calibrated: true,
+          _scale: 1,
+          physMin: null,
+          physMax: null,
+          _spr: Math.round(fs * 60)
+        };
+      };
+      /* 1200 s of record at 0.5 Hz. The mask is on for the first `on` seconds. */
+      var mk = function (o) {
+        o = o || {};
+        var on = o.on || 600;
+        var sig = {
+          'Press.2s': lane(600, 0.5, 'cmH2O', function (t) {
+            return t < on ? (o.press ? o.press(t) : 10) : 0;
+          })
+        };
+        Object.keys(o.lanes || {}).forEach(function (k) {
+          sig[k] = o.lanes[k];
+        });
+        var set = { PLD: { clock: { t0Ms: T0 + (o.shift || 0) }, recordsRead: 20, recDurSec: 60, numRecords: 20, truncated: false, signals: sig } };
+        if (o.csl) set.CSL = o.csl;
+        if (o.eve) set.EVE = o.eve;
+        return C.buildSessionFromEdf(set, { fname: 'd2d10' });
+      };
+      var span = function (a, dur) {
+        return { class: CS, durSec: dur, onsetSec: a, tMs: T0 + a * 1000 };
+      };
+      var csl = function (list) {
+        return { clock: { t0Ms: T0 }, recordsRead: 1, annotations: list };
+      };
+
+      // D2 · one second counts once
+      var one = C.periodicBreathingSpans([span(0, 600)], 1200, T0);
+      var two = C.periodicBreathingSpans([span(0, 600), span(0, 600)], 1200, T0);
+      T.eq('D2 · one span of 600 s is 600 s', one.sec, 600);
+      T.eq('D2 · the same span listed two times is 600 s too', two.sec, 600);
+      T.eq('D2 · …and one span', two.spans, 1);
+      T.eq('D2 · spans at 0-600 and 300-900 cover 900 s', C.periodicBreathingSpans([span(0, 600), span(300, 600)], 1200, T0).sec, 900);
+      T.eq('D2 · a span inside another adds nothing', C.periodicBreathingSpans([span(0, 600), span(100, 50)], 1200, T0).sec, 600);
+      var touch = C.periodicBreathingSpans([span(0, 300), span(300, 300)], 1200, T0);
+      T.eq('D2 · control: two spans that only touch stay two', touch.sec + '/' + touch.spans, '600/2');
+      T.eq('D2 · control: two spans apart add', C.periodicBreathingSpans([span(0, 100), span(500, 100)], 1200, T0).sec, 200);
+      T.eq('D2 · the share of the mask-on time is 100 % and not 200 %', mk({ csl: csl([span(0, 600), span(0, 600)]) }).metrics.periodicBreathingPct, 100);
+      T.eq('D2 · the seconds off the mask count once too', mk({ csl: csl([span(600, 300), span(600, 300)]) }).metrics.pbSecOffMaskOn, 300);
+
+      // D10.1 · each lane pairs with the mask by time. The lane is 0.5 on the mask and 0 off it.
+      var share = function (fs, name, key) {
+        var l = {};
+        l[name] = lane(1200 * fs, fs, '', function (t) {
+          return t < 300 ? 0.5 : 0;
+        });
+        return mk({ lanes: l }).metrics[key];
+      };
+      [0.25, 0.5, 1, 2].forEach(function (fs) {
+        T.eq('D10.1 · a flow limit in half of the mask-on time is 50 % at ' + fs + ' Hz', share(fs, 'FlowLim.2s', 'flowLimitedPct'), 50);
+        T.eq('D10.1 · a snore in half of the mask-on time is 50 % at ' + fs + ' Hz', share(fs, 'Snore.2s', 'snorePct'), 50);
+      });
+      var steady = function (name, dim, key) {
+        var l = {};
+        l[name] = lane(1200, 1, dim, function (t) {
+          return t < 300 ? 10 : t < 600 ? 20 : 90;
+        });
+        return mk({ lanes: l }).metrics[key];
+      };
+      T.eq('D10.1 · the breathing rate at 1 Hz reads both halves of the mask-on time', steady('RespRate.2s', 'bpm', 'respRateMedian'), 15);
+      T.eq('D10.1 · the ventilation at 1 Hz too', steady('MinVent.2s', 'L/min', 'minVentMedian'), 15);
+      T.eq('D10.1 · the tidal volume at 1 Hz too', steady('TidVol.2s', 'L', 'tidVolMedian'), 15);
+      T.eq('D10.1 · the expiratory pressure at 1 Hz reads no cell off the mask', steady('EPAP.2s', 'cmH2O', 'epap95'), 20);
+      var ramp = function (t) {
+        return 5 + t / 100;
+      };
+      T.eq(
+        'D10.1 · the drop on expiration at 1 Hz pairs by time',
+        mk({
+          press: ramp,
+          lanes: {
+            'EprPress.2s': lane(1200, 1, 'cmH2O', function (t) {
+              return 3 + (Math.floor(t / 2) * 2) / 100;
+            })
+          }
+        }).metrics.eprDelta,
+        2
+      );
+      var snAt = function (fs, hole) {
+        return mk({
+          press: ramp,
+          lanes: {
+            'Snore.2s': lane(1200 * fs, fs, '', function (t) {
+              return hole && t >= 100 && t < 200 ? NaN : t / 1000;
+            })
+          }
+        }).metrics.snorePressureCorr;
+      };
+      T.eq('D10.1 · a snore that rises with the pressure correlates at 1 Hz', snAt(1, false), 1);
+      T.eq('D10.1 · …and with absent cells in the snore lane', snAt(0.5, true), 1);
+      var wave = function (t) {
+        return 10 + (Math.floor(t / 50) % 2);
+      };
+      T.eq(
+        'D10.1 · absent snore cells move no pair',
+        mk({
+          press: wave,
+          lanes: {
+            'Snore.2s': lane(600, 0.5, '', function (t) {
+              return t < 30 ? NaN : (Math.floor(t / 50) % 2) / 2;
+            })
+          }
+        }).metrics.snorePressureCorr,
+        1
+      );
+      var noRate = lane(1200, 1, '', function () {
+        return 0.5;
+      });
+      noRate.fs = null;
+      var nr = mk({ lanes: { 'FlowLim.2s': noRate, 'Snore.2s': noRate } }).metrics;
+      T.eq('D10.1 · a lane with no rate gives no share', nr.flowLimitedPct + '/' + nr.snorePct, 'null/null');
+      T.eq('D10.1 · …and says why', nr.flowLimReason + '/' + nr.snoreReason, 'flow-limitation-cadence-unpaired/snore-cadence-unpaired');
+
+      // D10.2 · the header states the unit
+      var vol = function (name, dim, v) {
+        var l = {};
+        l[name] = lane(600, 0.5, dim, function () {
+          return v;
+        });
+        return mk({ lanes: l }).metrics;
+      };
+      T.eq('D10.2 · a tidal volume of 500 mL is 0.5 L', vol('TidVol.2s', 'mL', 500).tidVolMedian, 0.5);
+      T.eq('D10.2 · control: 0.5 L stays 0.5 L', vol('TidVol.2s', 'L', 0.5).tidVolMedian, 0.5);
+      T.eq('D10.2 · a ventilation of 7000 mL/min is 7 L/min', vol('MinVent.2s', 'mL/min', 7000).minVentMedian, 7);
+      var blank = vol('TidVol.2s', '', 500);
+      T.eq('D10.2 · no unit gives no volume, and the reason', blank.tidVolMedian + '/' + blank.tidVolReason, 'null/tidal-volume-unit-unstated');
+      T.eq('D10.2 · an unknown unit names itself', vol('TidVol.2s', 'furlong', 500).tidVolReason, 'tidal-volume-unit-unrecognised');
+      T.eq('D10.2 · the ventilation lane has its own reason', vol('MinVent.2s', '', 7).minVentReason, 'minute-vent-unit-unstated');
+
+      // D10.3 · a file that stopped before its first record is no scorer
+      var file = function (n, list) {
+        return { clock: { t0Ms: T0 }, recordsRead: n, annotations: list };
+      };
+      var cut = mk({ eve: file(0, []), csl: file(0, []) });
+      T.eq('D10.3 · an event file with no record gives no AHI', cut.metrics.residualAHI, null);
+      T.eq('D10.3 · …and names the file', cut.metrics.residualAHIReason, 'event-file-no-record');
+      T.eq('D10.3 · …and no count of events', cut.nEvents, null);
+      T.eq('D10.3 · the night says the same', C.buildNight([cut]).metrics.residualAHIReason, 'event-file-no-record');
+      T.eq('D10.3 · a breathing file with no record gives no share, and names the file', cut.metrics.periodicBreathingPct + '/' + cut.metrics.periodicBreathingPctReason, 'null/csl-file-no-record');
+      var quiet = mk({ eve: file(1, []), csl: file(1, []) });
+      T.eq('D10.3 · control: a file with a record that scored nothing keeps its 0', quiet.metrics.residualAHI + '/' + quiet.metrics.periodicBreathingPct, '0/0');
+      T.eq('D10.3 · control: no event file keeps its own reason', mk({}).metrics.residualAHIReason, 'no-eve-lane');
+
+      // D10.4 · the same session two times is one session
+      var ev = file(1, [{ class: 'Hypopnea', durSec: 20, onsetSec: 100, tMs: T0 + 100000 }]);
+      var a = mk({ eve: ev }),
+        again = mk({ eve: ev }),
+        short = mk({ eve: ev, on: 300 });
+      short.durMin = 10; // a copy taken before the end
+      var night = C.buildNight([a, again]);
+      T.eq('D10.4 · 600 s of mask-on time given two times is 0.167 h', night.metrics.usageHours, 0.167);
+      T.eq('D10.4 · …in one session', night.nSessions, 1);
+      T.eq('D10.4 · …and the night states the copy', night.repeatedSessions, 1);
+      T.eq(
+        'D10.4 · a shorter copy goes out, in each order',
+        [C.buildNight([short, a]), C.buildNight([a, short])]
+          .map(function (n) {
+            return n.nSessions + ':' + n.metrics.usageHours;
+          })
+          .join(' '),
+        '1:0.167 1:0.167'
+      );
+      var both = C.buildNight([a, mk({ eve: ev, shift: 3600000 })]);
+      T.eq('D10.4 · control: a second session one hour later stays', both.nSessions + ':' + both.repeatedSessions, '2:undefined');
+      var longer = mk({});
+      longer.durMin = 30;
+      // A lane of 200,000 cells: the largest leak is found and nothing throws.
+      var many = 200000;
+      var big = C.buildSessionFromEdf(
+        {
+          PLD: {
+            clock: { t0Ms: T0 },
+            recordsRead: many / 30,
+            recDurSec: 60,
+            numRecords: many / 30,
+            truncated: false,
+            signals: {
+              'Press.2s': lane(many, 0.5, 'cmH2O', function () {
+                return 10;
+              }),
+              'Leak.2s': lane(many, 0.5, 'L/s', function (t) {
+                return t === 2000 ? 0.5 : 0.1;
+              })
+            }
+          }
+        },
+        { fname: 'long' }
+      );
+      T.eq('a leak lane of 200,000 cells gives its largest value', big.metrics.maxLeak, 30);
+      T.eq('…and the night gives it too', C.buildNight([big]).metrics.maxLeak, 30);
+      T.eq('D10.4 · a copy with the event file stays beside a longer copy with none', C.buildNight([longer, a]).nSessions, 2);
+    });
+
     /* ══ Tern batch 118 L1-L2 and batch 137 F1-F2 — the mask is a time window, a spread needs two
        samples, and a degenerate EDF header fills a lane with NaN ══════════════════════════════ */
     group('CPAPDex absence — the unpaired cadence, the one-sample spread and the NaN-filled lane', 'cpapdex-dsp · cpapdex-render · §∅ · known-answer', function (T) {
@@ -98345,7 +98565,13 @@
       T.eq('a bare decoded EDF set becomes a one-session night', (N(set) || {}).sessions.length, 1);
       T.eq('…the same set under `edfSets`', (N({ edfSets: [set] }) || {}).sessions.length, 1);
       T.eq('…and under `sets`', (N({ sets: [set] }) || {}).sessions.length, 1);
-      T.eq('two sets become a two-session night', (N({ sets: [set, set] }) || {}).sessions.length, 2);
+      var second = D._synthEdfSet({ oxi: true });
+      // one hour later: two sets with one start are copies of one recording
+      Object.keys(second).forEach(function (k) {
+        if (second[k] && second[k].clock) second[k].clock = Object.assign({}, second[k].clock, { t0Ms: second[k].clock.t0Ms + 3600000 });
+      });
+      T.eq('two sets become a two-session night', (N({ sets: [set, second] }) || {}).sessions.length, 2);
+      T.eq('…and the same set two times is one session', (N({ sets: [set, set] }) || {}).sessions.length, 1);
 
       /* IDEMPOTENCE: a night handed back in must come out unchanged rather than being rebuilt or
          refused — that is the `sessions[0].metrics` short-circuit, and only a REAL night reaches it. */
@@ -120498,14 +120724,18 @@
       T.eq('…and the session-level twin agrees', sNone.usageHours, null);
 
       // NIGHT pooling: one unknown session makes the night's total a LOWER BOUND, so the night is null too.
-      var nMixed = D.buildNight([sFull, sNone]).metrics || {};
+      // Each second session starts one hour later: two sessions with one start are copies of one recording.
+      var later = function (x) {
+        return Object.assign({}, x, { t0Ms: x.t0Ms + 3600000, endMs: x.endMs == null ? null : x.endMs + 3600000 });
+      };
+      var nMixed = D.buildNight([sFull, later(sNone)]).metrics || {};
       T.eq('night with one unknown session → usageHours null (a lower bound is not a usage)', nMixed.usageHours, null);
       T.eq('…and publishes how many sessions were unknown', nMixed.usageUnknownSessions, 1);
       T.eq('…with the reason', nMixed.usageReason, 'no-pressure-channel');
       // The unknown session's EVENTS leave the indices with its hours — counting them over the other
       // session's 0.167 h read 48/h against the single session's 24/h before this was guarded.
       T.eq('…while the event indices are the rate over the sessions that WERE measured (24, not 48)', nMixed.residualAHI, mFull.residualAHI);
-      var nBrp = D.buildNight([sFull, sBrp]).metrics || {};
+      var nBrp = D.buildNight([sFull, later(sBrp)]).metrics || {};
       T.ok('night of PLD + BRP-fallback sessions sums to ≈ 0.333 h', near(nBrp.usageHours, 1200 / 3600, 1e-3), 'usageHours=' + nBrp.usageHours);
       T.eq('…with no usageReason', nBrp.usageReason, undefined);
       T.ok("…and its medianPressure is PLD's 10, undiluted by the BRP session", near(nBrp.medianPressure, 10, 0.2), 'medianPressure=' + nBrp.medianPressure);
@@ -120559,10 +120789,10 @@
       /* THE NIGHT LAYER READ ONE CAUSE FOR EVERY ABSENCE. It wrote a literal `no-pressure-channel`,
          so a night holding the zero-record session above published a sentence about a lane the file
          carries. The token now travels in `_pool`, and a night that met several says so. */
-      var nZeroRec = D.buildNight([sFull, sZeroRec]).metrics || {};
+      var nZeroRec = D.buildNight([sFull, later(sZeroRec)]).metrics || {};
       T.eq('∅ night with a zero-record session names THAT, not the absent lane', nZeroRec.usageReason, 'no-records');
       T.eq('∅ …and publishes the set it met', JSON.stringify(nZeroRec.usageReasonSet), '["no-records"]');
-      var nMixedTok = D.buildNight([sNone, sZeroRec]).metrics || {};
+      var nMixedTok = D.buildNight([sNone, later(sZeroRec)]).metrics || {};
       T.eq('∅ a night meeting two different absences borrows neither', nMixedTok.usageReason, 'mixed-absences');
       T.eq('∅ …and names both', JSON.stringify(nMixedTok.usageReasonSet), '["no-pressure-channel","no-records"]');
       T.eq('control — a night of one absence still reports that one token', nMixed.usageReason, 'no-pressure-channel');
@@ -217805,7 +218035,7 @@
         });
       };
       var mk = function (rr, tv, mv) {
-        var signals = { 'Press.2s': sig(fill(10), 'cmH2O'), 'RespRate.2s': sig(rr), 'TidVol.2s': sig(tv), 'MinVent.2s': sig(mv) };
+        var signals = { 'Press.2s': sig(fill(10), 'cmH2O'), 'RespRate.2s': sig(rr, 'bpm'), 'TidVol.2s': sig(tv, 'L'), 'MinVent.2s': sig(mv, 'L/min') };
         return C.buildSessionFromEdf({ PLD: { clock: { t0Ms: T0 }, recordsRead: 10, recDurSec: 60, numRecords: 10, truncated: false, signals: signals } }, { fname: 'V1' });
       };
       var s = mk(fill(NaN), fill(NaN), fill(NaN));
