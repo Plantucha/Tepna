@@ -4694,11 +4694,21 @@
   //   · a single already-decoded EDF set ({BRP|PLD|SA2…});
   //   · an array of decoded sets;
   //   · an already-built night (has sessions[].metrics) or { night }.
+  /* The one night of an input. Sets of several nights make no one night, so this refuses them and
+     names the reader that takes them. */
   function _nightFromInput(input) {
+    var nights = _nightsFromInput(input);
+    if (!nights) return null;
+    if (nights.length > 1) throw new Error('CPAPDex: these sets hold ' + nights.length + ' nights, and one night was asked for. CPAPDex.compute gives each night its own export');
+    return nights[0];
+  }
+  /* The nights of an input, in time order. The sessions go into nights by `groupByNight`, as on the
+     page, so two evenings never pool into one AHI. */
+  function _nightsFromInput(input) {
     if (!input || typeof input !== 'object') return null;
     // already a night (a session carries a computed metric surface)?
-    if (Array.isArray(input.sessions) && input.sessions.length && input.sessions[0] && input.sessions[0].metrics) return input;
-    if (input.night && Array.isArray(input.night.sessions)) return input.night;
+    if (Array.isArray(input.sessions) && input.sessions.length && input.sessions[0] && input.sessions[0].metrics) return [input];
+    if (input.night && Array.isArray(input.night.sessions)) return [input.night];
     // canonical cpap frame sidecar, or an explicit decoded-set array
     var sets = input.edfSets || input.sets || null;
     // a single decoded EDF set handed straight in
@@ -4724,22 +4734,27 @@
       }
     }
     if (!sessions.length) return null;
-    var night = buildNight(sessions);
-    attachEventOnlySets([night], sets);
-    if (comps) night.clockAlignment = nightClockAlignment(sessions);
-    return night;
+    var nights = groupByNight(sessions).map(buildNight).sort(_cdByStamp('t0Ms'));
+    attachEventOnlySets(nights, sets);
+    if (comps)
+      nights.forEach(function (n) {
+        n.clockAlignment = nightClockAlignment(n.sessions);
+      });
+    return nights;
   }
   // Headless public surface — decoded EDF → night → shared node-export builder.
   // Accepts the canonical cpap SignalFrame (edfSets sidecar), a decoded set, or a night.
   function compute(input, opts) {
     opts = opts || {};
-    var night = _nightFromInput(input);
-    if (!night) throw new Error('CPAPDex.compute: need a cpap SignalFrame (with edfSets), a decoded EDF set {BRP,PLD,SA2,EVE,CSL}, or a night object');
+    var nights = _nightsFromInput(input);
+    if (!nights) throw new Error('CPAPDex.compute: need a cpap SignalFrame (with edfSets), a decoded EDF set {BRP,PLD,SA2,EVE,CSL}, or a night object');
     // ONE event source: the SAME builder cpapdex-app.js exportNight uses → the
     // Unifier/OverDex export is byte-identical to the app's (brief §1B parity).
-    var build = root && root.CpapFusion && root.CpapFusion.cpapBuildExport;
+    var fusion = root && root.CpapFusion,
+      build = fusion && fusion.cpapBuildExport;
     if (typeof build !== 'function') throw new Error('CPAPDex.compute: CpapFusion.cpapBuildExport unavailable — co-load cpapdex-fusion.js in this realm (it carries the shared node-export builder)');
-    return build(night, opts);
+    if (nights.length > 1) return fusion.cpapBuildMultiNightExport(nights, null, opts);
+    return build(nights[0], opts);
   }
 
   /* ── STR.edf DAILY SUMMARY (CPAPDEX-STR-SUMMARY-INGEST-2026-08-21) ───────────────────────────────

@@ -9217,6 +9217,106 @@
       T.eq('D10.4 · a copy with the event file stays beside a longer copy with none', C.buildNight([longer, a]).nSessions, 2);
     });
 
+    /* ══ Audit 10 S1 and audit 11 — sets of two evenings are two nights, and the sessions of one night
+       are its recorded stretches. Made-up sessions only. ══ */
+    group('CPAPDex gives each night its own export, and states the hole between two sessions', 'cpapdex-dsp · cpapdex-fusion · integrator-dsp · known-answer', function (T) {
+      var D = env.CpapDsp,
+        X = env.CPAPDex,
+        F = env.CpapFusion,
+        I = env.IntegratorDSP;
+      if (!D || !X || !F || typeof X.compute !== 'function') {
+        T.skip('CPAPDex.compute available', 'CPAPDex not co-loaded in this runner');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 12, 22, 0, 0),
+        H = 3600000;
+      /* `hours` of mask-on time at 10 cmH2O, with `nEv` hypopneas. */
+      var set = function (t0, hours, nEv) {
+        var n = hours * 1800;
+        var ann = Array.from({ length: nEv }, function (_, i) {
+          return { class: 'Hypopnea', durSec: 20, onsetSec: 60 + i * 60, tMs: t0 + (60 + i * 60) * 1000 };
+        });
+        return {
+          PLD: {
+            clock: { t0Ms: t0 },
+            recordsRead: hours * 60,
+            recDurSec: 60,
+            numRecords: hours * 60,
+            truncated: false,
+            signals: { 'Press.2s': { data: new Float32Array(n).fill(10), fs: 0.5, dim: 'cmH2O', calibrated: true, _scale: 1, physMin: null, physMax: null, _spr: 30 } }
+          },
+          EVE: { clock: { t0Ms: t0 }, recordsRead: 1, annotations: ann }
+        };
+      };
+      var ahis = function (e) {
+        return (e.nights || [e])
+          .map(function (n) {
+            return n.metrics.residualAHI;
+          })
+          .join(',');
+      };
+
+      // S1 · two evenings
+      var n1 = set(T0, 2, 5),
+        n2 = set(T0 + 24 * H, 2, 50);
+      var two = X.compute({ edfSets: [n1, n2] });
+      T.eq('S1 · AHI 2.5 and 25 on two evenings stay 2.5 and 25', ahis(two), '2.5,25');
+      T.eq('S1 · …in an export that says it holds nights', two.schema.multiNight + '/' + two.nightCount, 'true/2');
+      T.eq('S1 · the order of the files changes nothing', ahis(X.compute({ edfSets: [n2, n1] })), '2.5,25');
+      T.eq('S1 · fewer than 3 nights state no mean across nights', two.crossNight, null);
+      T.eq('S1 · each night has its own start', two.nights[1].recording.startEpochMs - two.nights[0].recording.startEpochMs, 24 * H);
+      var threw = '';
+      try {
+        X.buildNightFromSets({ sets: [n1, n2] });
+      } catch (e) {
+        threw = String(e.message);
+      }
+      T.ok('S1 · a caller that asks for one night gets a refusal and no pooled night', threw.indexOf('hold 2 nights') > 0, threw);
+      T.eq('S1 · control: a session after midnight stays in the night of its evening', ahis(X.compute({ edfSets: [n1, set(T0 + 4 * H, 2, 50)] })), '13.75');
+      T.eq('S1 · control: one night keeps its plain export', X.compute({ edfSets: [n1] }).schema.multiNight, undefined);
+
+      var SO = env.SignalOrchestrate;
+      if (SO && typeof SO.nodeExportSummary === 'function')
+        T.eq('S1 · the one-line note names the night and its AHI, and no ODI', SO.nodeExportSummary(two), 'night 1 of 2 · 5 events · AHI 2.5 · 1 session');
+      else T.skip('the one-line note', 'SignalOrchestrate not co-loaded in this runner');
+
+      // Audit 11 · 22:00-00:00 and 02:00-06:00
+      var cut = X.compute({ edfSets: [set(T0, 2, 0), set(T0 + 4 * H, 4, 0)] });
+      var cov = cut.recording.coverage;
+      T.eq(
+        'the two sessions are two segments',
+        cov &&
+          cov.segments
+            .map(function (s) {
+              return (s.startMs - T0) / H + '+' + s.durSec / 3600;
+            })
+            .join(' '),
+        '0+2 4+4'
+      );
+      T.eq('…with 6 h recorded in a span of 8 h', cov && cov.recordedSec / 3600 + '/' + cov.spanSec / 3600, '6/8');
+      T.eq('control: one session makes no coverage claim', 'coverage' in X.compute({ edfSets: [set(T0, 8, 0)] }).recording, false);
+      T.eq('control: two sessions that touch make none', 'coverage' in X.compute({ edfSets: [set(T0, 2, 0), set(T0 + 2 * H, 2, 0)] }).recording, false);
+      var open = F.cpapBuildExport({
+        t0Ms: T0,
+        sessions: [
+          { t0Ms: T0, endMs: T0 + H, metrics: {} },
+          { t0Ms: T0 + 3 * H, endMs: null, metrics: {} }
+        ],
+        metrics: {}
+      }).recording.coverage;
+      T.eq('a session with no end is a start with no length', open && open.segments[1].durSec, null);
+      if (!I || typeof I.normalizeFile !== 'function' || typeof I.segmentsOverlap !== 'function') {
+        T.skip('the Integrator reads the segments', 'IntegratorDSP not co-loaded in this runner');
+        return;
+      }
+      var rec = function (e) {
+        return I.normalizeFile(JSON.parse(JSON.stringify(e)), 'c.json').recs;
+      };
+      var ring = { node: 'OxyDex', t0Ms: T0, endMs: T0 + 8 * H, offsetMin: null, events: [], coverage: { kind: 'sparse', segments: [{ startMs: T0, durSec: 8 * 3600 }] } };
+      T.eq('the Integrator counts 360 shared minutes and not 480', (I.segmentsOverlap(rec(cut)[0], ring) || {}).overlapMin, 360);
+      T.eq('the Integrator reads the two nights as two records', rec(two).length, 2);
+    });
+
     /* ══ Tern batch 118 L1-L2 and batch 137 F1-F2 — the mask is a time window, a spread needs two
        samples, and a degenerate EDF header fills a lane with NaN ══════════════════════════════ */
     group('CPAPDex absence — the unpaired cadence, the one-sample spread and the NaN-filled lane', 'cpapdex-dsp · cpapdex-render · §∅ · known-answer', function (T) {
