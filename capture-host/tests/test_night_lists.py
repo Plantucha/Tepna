@@ -50,6 +50,9 @@ def _tree(tmp_path):
     polar("2026-09-20", "H10_00000001", "20260920230000", ["ECG.txt", "ACC.txt"])
     _stream(cap / "2026-09-20" / "Muse_0004_20260920231000_RAW.txt", "2026-09-20T23:10")
     (cap / "2026-09-20" / "Polar_H10_00000001_20260920233000_ECG.txt").write_text("")  # 0 bytes: in no cell
+    # The sidecar and the arrival log of that empty session hold bytes, and they open no session.
+    for kind in ("ECGRUNS.txt", "PMDARRIVAL.csv"):
+        (cap / "2026-09-20" / f"Polar_H10_00000001_20260920233000_{kind}").write_text("a\n1\n")
     polar("2026-09-23", "H10_00000001", "20260923003000", ["ECG.txt"])
     for tree, day in (("cpap", "20260919"), ("cpap", "20260924")):
         for kind in ("BRP", "EVE", "PLD"):
@@ -87,7 +90,7 @@ def test_the_made_up_nights_hold_what_the_equality_is_about(tmp_path):
     assert len([f for f in first["nodes"]["ECGDex"] if f.endswith("_ECG.txt")]) == 2
     assert first["arrival"] and first["sidecars"] and first["host_clock"] and first["recordings_unassigned"]
     second = N.night_lists(root, "2026-09-20")
-    assert not any("233000" in f for f in second["nodes"]["ECGDex"]), "a file of 0 bytes is in no cell"
+    assert "20260920233000" not in json.dumps(second), "a session with an empty stream is in no list"
     assert any("20260921093000" in f for f in second["nodes"]["ECGDex"])
     assert not any("20260920011500" in f for f in json.dumps(second).split('"')), "that one is the night before"
     assert [r["recording"] for r in N.night_lists(root, "2026-09-22")["recordings"]] == ["2026-09-22"]
@@ -301,5 +304,22 @@ def test_a_click_whose_lists_do_not_arrive_loads_nothing_and_says_why(tmp_path, 
     assert says in got["TOASTS"][-1][0] and got["TOASTS"][-1][1] is True
 
 
-def test_the_page_asks_for_the_lean_rows():
-    assert "fetch('/api/nights?n=120&lists=0')" in _html()
+def test_the_page_asks_for_the_lean_rows_and_unfolds_each_one(tmp_path):
+    """The shipped `loadNights` gets the lean reply. A row that it keeps folded has no list to draw from."""
+    old, lean, _lists = _replies(tmp_path)
+    html = _html()
+    got = _node(
+        "let NIGHTS=null, NIGHTS_PENDING=0, NIGHTS_ERR=null, NIGHTS_REASK=false; const VIEW='nights', ASKED=[];"
+        + "const renderNights=()=>{}, nToast=m=>{ throw new Error(m); };"
+        + f"globalThis.fetch=async u=>{{ ASKED.push(u); return {{json:async()=>({json.dumps(lean)})}}; }};"
+        + _join_src(html)
+        + _cut(html, "let nightsPoll=null;", "// THE LOAD.")
+        + "loadNights().then(()=>console.log(JSON.stringify({ASKED, NIGHTS})));"
+    )
+    assert got["ASKED"] == ["/api/nights?n=120&lists=0"]
+    assert [set(n) - {"kinds"} for n in got["NIGHTS"]] == [set(n) for n in old["nights"]]
+    for drawn, whole in zip(got["NIGHTS"], old["nights"], strict=True):
+        assert len(drawn["arrival"]) == len(whole["arrival"])
+        for node in N.NODES:
+            assert (drawn[node] is None) == (whole[node] is None)
+            assert whole[node] is None or len(drawn[node]["files"]) == len(whole[node]["files"])
