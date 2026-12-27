@@ -33,7 +33,7 @@ def test_the_config_gets_one_form_and_a_doubled_address_is_named():
         "devices": [
             {"name": "one", "address": LOW},
             {"name": "two", "address": UP},
-            {"name": "three", "address": "aa:bb:cc:dd:e0:20"},
+            {"name": "three", "address": "aa:bb:cc:dd:e0:24"},
             {"name": "none"},
             {"name": "null", "address": None},
             "not a device",
@@ -42,7 +42,7 @@ def test_the_config_gets_one_form_and_a_doubled_address_is_named():
     }
     assert writers.canonical_devices(cfg) == [UP]
     got = [d.get("address") for d in cfg["devices"] if isinstance(d, dict)]
-    assert got == [UP, UP, "AA:BB:CC:DD:E0:20", None, None, UP]
+    assert got == [UP, UP, "AA:BB:CC:DD:E0:24", None, None, UP]
     assert "address" not in cfg["devices"][3]
 
 
