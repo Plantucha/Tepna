@@ -28,7 +28,7 @@ function csvSafe(v) {
   if (v === null || v === undefined) return '';
   var s = String(v);
   // Prefix a formula start with a tab, also behind blanks and in the full-width forms a sheet accepts
-  if (/^(?:\s*[=+\-@＝＋－＠]|[\t\r])/.test(s)) s = '\t' + s;
+  if (/^(?:\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|[\t\r])/.test(s)) s = '\t' + s;
   // Wrap in quotes if it holds a comma, a line end or a quote
   if (/[,\n\r"]/.test(s)) {
     s = '"' + s.replace(/"/g, '""') + '"';
