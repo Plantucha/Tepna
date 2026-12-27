@@ -16480,14 +16480,40 @@ async def supervise(runner, dev: dict, root: str, notifier: "alerts.Notifier | N
     )
 
 
-def register_runner(device_tasks: dict, tasks: list, addr, new_task) -> None:
+# How long a new runner waits for the runner before it, until it says so. It then keeps waiting: the old
+# runner still holds the one BLE link and the open files of the device, so a start gains nothing.
+_RUNNER_END_SAY_S = 30.0
+
+
+def _note_ending(ending: "dict | None", addr, task) -> None:
+    """Keep a cancelled runner in sight until it is done. `cancel()` only asks: the runner still has to
+    close its files and its link, and `device_tasks` knows it no longer."""
+    if ending is not None and not task.done():
+        ending[addr] = {t for t in ending.get(addr, ()) if not t.done()} | {task}
+
+
+async def start_in_turn(ending: dict, addr, name: str, run) -> None:
+    """Start `run()` after each cancelled runner of this address is done. Two runners on one address use
+    the same file names, and the close of the old one removes a file with no row in it: that file could
+    be the one that the new runner writes, and its writer counted no lost row."""
+    while old := {t for t in ending.get(addr, ()) if not t.done()}:
+        _done, pending = await asyncio.wait(old, timeout=_RUNNER_END_SAY_S)
+        _set(name, last_error="waits for the end of the runner before" if pending else None)
+        if pending:
+            log.warning("%s: the runner before this one has not ended; the new one waits for it", name)
+    await run()
+
+
+def register_runner(device_tasks: dict, tasks: list, addr, new_task, ending: "dict | None" = None) -> None:
     """Record a device's runner by address, cancelling+dropping any incumbent on the SAME address first.
     A device has one BLE link, so it must have one runner: a re-Remember of a running address replaces its
     runner rather than spawning a second that races it. A device with no address is tracked only in `tasks`
-    (it cannot dedupe by key, but such a device is refused upstream anyway)."""
+    (it cannot dedupe by key, but such a device is refused upstream anyway). `ending` keeps the incumbent
+    until it is done, and `start_in_turn` waits on it."""
     old = device_tasks.get(addr) if addr else None
     if old is not None and old is not new_task and not old.done():
         old.cancel()  # its finally closes writers + discards header-only files
+        _note_ending(ending, addr, old)
         if old in tasks:
             tasks.remove(old)
     tasks.append(new_task)
@@ -16495,13 +16521,17 @@ def register_runner(device_tasks: dict, tasks: list, addr, new_task) -> None:
         device_tasks[addr] = new_task
 
 
-def unregister_runner(device_tasks: dict, tasks: list, status_devices: dict, addr) -> None:
+def unregister_runner(
+    device_tasks: dict, tasks: list, status_devices: dict, addr, ending: "dict | None" = None
+) -> None:
     """Stop and drop a device's runner (Forget): cancel the task, remove it from the task list, and clear
     the device's status card — otherwise the orphaned runner keeps reconnecting a device the operator just
-    dropped, re-creating its card every backoff."""
+    dropped, re-creating its card every backoff. `ending` keeps the runner until it is done: a Remember
+    straight after a Forget waits for it."""
     t = device_tasks.pop(addr, None)
     if t is not None:
         t.cancel()
+        _note_ending(ending, addr, t)
         if t in tasks:
             tasks.remove(t)
     for n in [n for n, s in status_devices.items() if s.get("address") == addr]:
@@ -19251,6 +19281,7 @@ async def main():
     # re-Remember (e.g. changing a stream list) REPLACE the
     # runner instead of spawning a second that fights it for
     # the link, and lets Forget actually stop the runner.
+    runners_ending: dict[str, set[asyncio.Task]] = {}  # address -> cancelled runners that still close
 
     def _spawn(dev: dict):
         # Refuse to capture a device missing identity fields — otherwise capture_filename() emits
@@ -19274,12 +19305,17 @@ async def main():
         else:
             runner = run_polar
         # Supervised: a runner that raises must not take the device down for the night (see supervise()).
-        _t = asyncio.create_task(supervise(runner, dev, root, notifier))
+        addr = dev.get("address")
+        _t = asyncio.create_task(
+            start_in_turn(
+                runners_ending, addr, str(dev.get("name") or addr), lambda: supervise(runner, dev, root, notifier)
+            )
+        )
         TASK_LABELS[id(_t)] = f"{dev.get('name')} runner"
-        register_runner(device_tasks, tasks, dev.get("address"), _t)  # dedupe a re-Remember by address
+        register_runner(device_tasks, tasks, addr, _t, runners_ending)  # dedupe a re-Remember by address
 
     def _forget(address: str):
-        unregister_runner(device_tasks, tasks, STATUS.get("devices", {}), address)
+        unregister_runner(device_tasks, tasks, STATUS.get("devices", {}), address, runners_ending)
 
     publish_device_adapters(cfg)  # which radio each device asks for, and which one it is on (§3.5)
     # BEFORE THE FIRST RUNNER, because a runner opens files. The STARTS row is written about 1 s later,
