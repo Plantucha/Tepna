@@ -171844,6 +171844,34 @@
         }
       };
       T.ok('no usable counter ⇒ the index form, never a fabricated 0', PS.ecgCounterTimeMs(noCounter, 130) === 1005, String(PS.ecgCounterTimeMs(noCounter, 130)));
+      /* THE COPIES TAKE THE ROAD OF THE WORKER ON AN INVERTED LEAD. Each copy of `ecgRpeakTimes` called
+         `detectPeaks` on the raw samples, so an inverted record gave each beat about 31 ms off. */
+      if (env.ECGDSP && typeof env.ECGDSP.genSynthetic === 'function' && typeof PS.ecgRpeakTimes === 'function') {
+        PS.loadDsps();
+        var gen = env.ECGDSP.genSynthetic({ durSec: 60, fs: 130, seed: 3 }),
+          asText = function (sign) {
+            var t0 = Date.UTC(2026, 0, 2, 1, 0, 0),
+              lines = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+            for (var i = 0; i < gen.int16.length; i++) {
+              var ms = (i * 1000) / 130;
+              lines.push(new Date(t0 + ms).toISOString().slice(0, 23) + ';' + String(599630059061536896n + BigInt(Math.round(ms * 1e6))) + ';' + ms.toFixed(6) + ';' + sign * gen.int16[i]);
+            }
+            return lines.join('\n');
+          },
+          upT = PS.ecgRpeakTimes(asText(1), null, { axis: 'linear' }).times,
+          dnT = PS.ecgRpeakTimes(asText(-1), null, { axis: 'linear' }).times,
+          far = 0;
+        for (var q = 0; q < Math.min(upT.length, dnT.length); q++) far = Math.max(far, Math.abs(upT[q] - dnT[q]));
+        T.ok('the made-up record holds beats (' + upT.length + ')', upT.length > 40);
+        T.eq('an inverted lead gives the same count of beats', dnT.length, upT.length);
+        T.ok('…and each beat at the same time (largest difference ' + far.toFixed(1) + ' ms)', far < 0.001);
+      } else T.skip('the R-peak copy on an inverted lead', 'ECGDSP.genSynthetic or PatStrict.ecgRpeakTimes is absent');
+      if (env.toolTexts) {
+        ['beat-correspondence', 'pat-literature-spec', 'pat-matchrate-strict'].forEach(function (n) {
+          var body = env.toolTexts['tools/' + n + '.mjs'] || '';
+          T.ok(n + ' takes its first beats from `detectOriented`', /ECGDSP\.detectOriented\(rec\.int16, rec\.fs\)/.test(body) && !/ECGDSP\.detectPeaks\(/.test(body));
+        });
+      } else T.skip('the three copies call the one road', 'env.toolTexts is absent in this runner');
     });
 
     group('PAT ECG axis — how many tools still time R peaks on a private whole-file fs (2026-09-26)', 'pat · ecg-axis · census', function (T) {

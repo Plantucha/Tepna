@@ -26,3 +26,5 @@ The workers of PAT Feasibility and of the sensor trio call the same function, so
 The code also turns over an upright lead with an S wave of more than three times R. All its beats then move by one constant time. An inverted lead with a ratio from 1 to 3 stays as it was, and the export says that the direction is not clear.
 
 The test input is made up, at 130 Hz.
+
+Three offline tools hold a copy of the R-peak function of the PAT worker: `beat-correspondence`, `pat-literature-spec` and `pat-matchrate-strict`. They now find the first beats in the same way. On a made-up inverted record, the old copies put a beat up to 31 ms off.
