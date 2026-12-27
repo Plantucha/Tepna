@@ -40580,6 +40580,13 @@
             j.releases[j.releases.length - 1].date = 'not-a-date';
             return Buffer.from(JSON.stringify(j, null, 2));
           }
+        },
+        {
+          name: 'refused-script',
+          rel: 'Glossary.html',
+          edit: function (buf) {
+            return Buffer.from(String(buf).replace('</head>', '<meta http-equiv="Content-Security-Policy" content="script-src \'sha256-none\'"><script>1</script></head>'));
+          }
         }
       ]);
       var by = {};
@@ -40594,6 +40601,13 @@
       T.ok('…and STALE names that asset', /STALE \(1\): assets\/icons\/tepna-512\.png/.test(by.asset.out), by.asset.out.slice(-300));
       T.eq('a drifted generated ARTIFACT reds --check', by.artifact.status, 1, by.artifact.out.slice(-300));
       T.ok('…and STALE names that artifact', /STALE \(1\): sitemap\.xml/.test(by.artifact.out), by.artifact.out.slice(-300));
+      T.eq('a served page whose own policy refuses a script stops the build', by['refused-script'].status, 1, by['refused-script'].out.slice(-300));
+      T.ok(
+        '…and the stop names the page and says that it would not start',
+        /Glossary\.html refuses \d+ of its own inline scripts/.test(by['refused-script'].out),
+        by['refused-script'].out.slice(-400)
+      );
+      dexExitWas(T, 'the self-test of build-docs passes (a link inside a script stays as it is)', env.probeToolArgv('tools/build-docs.mjs', ['--selftest']), 'tools/build-docs.mjs');
       T.eq('an undated newest release REFUSES rather than stamping a wall-clock date', by['release-date'].status, 1, by['release-date'].out.slice(-300));
       T.ok('…and the refusal names the reason', /carries no dated release record/.test(by['release-date'].out), by['release-date'].out.slice(-300));
       T.eq('CONTROL · the tree reads current again after every plant is restored', r.after.status, 0, r.after.out.slice(-300));
