@@ -1103,8 +1103,10 @@ function ecgHrMap(text, onPhase, runsText) {
       return null;
     }
     if (onPhase) onPhase('QRS (Pan–Tompkins)');
-    var bp = ECGDSP.bandpass(rec.int16, rec.fs);
-    var peaks = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
+    // on a lead whose main wave points down, the places come from a copy with the opposite sign, as in `analyze`
+    var oriented = ECGDSP.detectOriented(rec.int16, rec.fs),
+      bp = oriented.bp,
+      peaks = oriented.peaks;
     if (!peaks || peaks.length < 20) {
       self.__ecgErr = 'QRS <20 peaks';
       return null;
@@ -1179,7 +1181,7 @@ function ecgHrMap(text, onPhase, runsText) {
     var beatMs = new Float64Array(peaks.length);
     for (var _bk = 0; _bk < peaks.length; _bk++) beatMs[_bk] = beatTMs(_bk);
     var conf = ECGDSP.hrConfidence ? ECGDSP.hrConfidence(rec.int16, bp, peaks, fs, t0, beatMs) : null;
-    return { hr: out, conf: conf, blanking: { spans: spans ? spans.length : null, intervalsDropped: dropped }, rec: rec };
+    return { hr: out, conf: conf, mainWave: oriented.wave, blanking: { spans: spans ? spans.length : null, intervalsDropped: dropped }, rec: rec };
   } catch (e) {
     self.__ecgErr = (e && e.message) || '' + e;
     return null;
