@@ -350,7 +350,8 @@ jobs:
           # new `tools/ci-draft-mutation.mjs`, and main held 352 before it.
           # Lowered from 353 to 352 on 2026-12-26 (PR W, board #28690). `tools/ci-draft-mutation.mjs` is
           # deleted: it acted on the undraft event only, and no workflow starts on that event now.
-          EXPECTED=353
+          # Raised from 353 to 358 on 2026-12-27: main gained five self-tests after the last count.
+          EXPECTED=358
           if [ "$found" -lt "$EXPECTED" ]; then
             echo "selftest count DROPPED: found $found, expected at least $EXPECTED"
             echo "a tool lost its --selftest, was deleted, or became undiscoverable to the lister"
