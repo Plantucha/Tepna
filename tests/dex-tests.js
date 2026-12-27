@@ -122907,9 +122907,10 @@
         /* THE CALL SITES (Lark #28980). The legs above hold the helpers. A caller that stops using its
            helper leaves every one of them green, so each leg below goes through the caller. */
         // the document of the realm that the render module runs in; the runner loads it in a vm context
-        var doc = env.ECGScope ? env.ECGScope.constructor("return typeof document === 'undefined' ? null : document")() : null;
+        var Scope = env.ECGUI && env.ECGUI.ECGScope;
+        var doc = Scope ? Scope.constructor("return typeof document === 'undefined' ? null : document")() : null;
         if (doc) {
-          var sc = Object.create(env.ECGScope.prototype);
+          var sc = Object.create(Scope.prototype);
           var went = [];
           Object.assign(sc, scope, {
             data: { int16: new Int16Array(700), events: [{ _sec: 14.5 }, { _sec: 2.5 }, { _sec: null }], t0Ms: null, morph: null },
