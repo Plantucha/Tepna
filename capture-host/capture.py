@@ -19307,7 +19307,9 @@ async def main():
         # Supervised: a runner that raises must not take the device down for the night (see supervise()).
         addr = dev.get("address")
         _t = asyncio.create_task(
-            start_in_turn(runners_ending, addr, dev.get("name") or addr, lambda: supervise(runner, dev, root, notifier))
+            start_in_turn(
+                runners_ending, addr, str(dev.get("name") or addr), lambda: supervise(runner, dev, root, notifier)
+            )
         )
         TASK_LABELS[id(_t)] = f"{dev.get('name')} runner"
         register_runner(device_tasks, tasks, addr, _t, runners_ending)  # dedupe a re-Remember by address
