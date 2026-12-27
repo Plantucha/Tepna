@@ -26,6 +26,10 @@
  * / `oximetryLane` had NEVER run on any gated input. This set ships a working SpO2
  * channel with real desaturations, so that lane is finally covered.
  *
+ * LABELS ONLY. The flow stays a clean sine through each apnea and hypopnea: the events are in the EVE
+ * annotations and not in the waveform. The set tests how CPAPDex reads labels. It cannot test a detector
+ * that finds an event in the flow.
+ *
  * FULLY DETERMINISTIC: no RNG, no Date.now(), fixed t0. Re-running reproduces the
  * files byte-for-byte — which is what lets them be content-addressed in GATE B.
  *
