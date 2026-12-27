@@ -599,7 +599,7 @@ def test_a_polar_listing_for_an_unknown_address_is_refused(tmp_path):
     app, *_ = _mk(tmp_path)
 
     async def go(c):
-        r = await c.get("/api/polar/recordings?address=99:99:99:99:99:99")
+        r = await c.post("/api/polar/recordings?address=99:99:99:99:99:99")
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -628,7 +628,7 @@ def test_a_polar_listing_that_raises_reports_the_exception_as_a_bad_gateway(tmp_
     app, *_ = _mk(tmp_path, devices=[polar])
 
     async def go(c):
-        r = await c.get("/api/polar/recordings?address=AA:BB:CC:DD:E0:15")
+        r = await c.post("/api/polar/recordings?address=AA:BB:CC:DD:E0:15")
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -651,7 +651,7 @@ def test_a_polar_listing_that_is_busy_reports_the_holder_of_the_lock(tmp_path, m
     app, *_ = _mk(tmp_path, devices=[polar])
 
     async def go(c):
-        r = await c.get("/api/polar/recordings?address=AA:BB:CC:DD:E0:15")
+        r = await c.post("/api/polar/recordings?address=AA:BB:CC:DD:E0:15")
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -891,7 +891,7 @@ def test_every_route_the_monitor_calls_survives_a_bare_config(tmp_path, monkeypa
         out["settings_post"] = (await c.post("/api/settings", json={"settings": {}})).status
         out["timesync_all"] = (await c.post("/api/timesync/all", json={})).status
         out["timesync"] = (await c.post("/api/timesync", json={"address": "AA:BB"})).status
-        out["polar_recs"] = (await c.get("/api/polar/recordings?address=AA:BB")).status
+        out["polar_recs"] = (await c.post("/api/polar/recordings?address=AA:BB")).status
         out["polar_pull"] = (await c.post("/api/polar/pull", json={"address": "AA:BB", "session": "/U/0/"})).status
         return out
 
@@ -1009,8 +1009,8 @@ def test_the_pre_pull_bond_check_uses_the_PINNED_radio(tmp_path, monkeypatch):
     monkeypatch.setattr(webmon.bonding, "ensure_bonded", fake_ensure)
     monkeypatch.setattr(webmon.polar_psftp, "list_recordings_ex", fake_list)
     app, *_ = _mk(tmp_path)
-    # GET /api/polar/recordings — it routes through `_polar_run`, which is where ensure_bonded lives.
-    _serve(app, lambda c: c.get("/api/polar/recordings", params={"address": H10["address"]}))
+    # POST /api/polar/recordings — it routes through `_polar_run`, which is where ensure_bonded lives.
+    _serve(app, lambda c: c.post("/api/polar/recordings", params={"address": H10["address"]}))
     assert seen.get("args") == (H10["address"], "AA:AA:AA:AA:AA:AA"), (
         f"ensure_bonded got {seen.get('args')!r} — the address AND the radio are both load-bearing"
     )
