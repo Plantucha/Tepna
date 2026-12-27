@@ -1939,7 +1939,7 @@
       var zero = (ps[sp[1]] - ps[sp[0]]) / len,
         before = v[bestAt - gap],
         after = v[bestAt + best - 1 + gap];
-      if (best >= 0.12 * len && best >= 0.4 * fs) {
+      if (level != null && best >= 0.12 * len && best >= 0.4 * fs) {
         // A side that is out of view is `undefined`, and each comparison with it is false: no vote.
         if (before < level && after > level) {
           rises++;
@@ -2894,8 +2894,9 @@
     else if (flowLaneReason) metrics.breathRateReason = flowLaneReason;
     /* The sign travels in each session, `expected` included, so an export without the key is an older
        export and not a session that passed. A session the detector refused has no sign to state. */
-    metrics.flowSign = (breath && breath.flowSign) || null;
-    metrics.flowSignReason = metrics.flowSign ? breath.flowSignReason : metrics.breathRateReason || 'flow-sign-no-breaths';
+    var signed = breath && 'flowSign' in breath ? breath : null; // an early return of the detector carries no sign
+    metrics.flowSign = signed ? signed.flowSign : null;
+    metrics.flowSignReason = signed ? signed.flowSignReason : metrics.breathRateReason || 'flow-sign-no-breaths';
     if (breath && breath.breathFiniteShare != null) metrics.breathFiniteShare = breath.breathFiniteShare;
     // F8 — say WHERE the pressure lane came from only when it is not the usual one, and WHY usage is
     // unknown only when it is: a PLD-backed session's export is byte-identical to before.
