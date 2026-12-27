@@ -168,7 +168,7 @@ def test_polar_recordings_lists_via_the_offline_path(tmp_path, monkeypatch):
     app, *_ = _mk(tmp_path, polar_pause=pause)
 
     async def go(c):
-        r = await c.get("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -189,7 +189,7 @@ def test_polar_recordings_says_so_when_the_walk_came_back_CUT(tmp_path, monkeypa
     app, *_ = _mk(tmp_path, polar_pause=None)
 
     async def go(c):
-        r = await c.get("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -277,7 +277,7 @@ def test_polar_run_without_a_pause_hook_runs_directly(tmp_path, monkeypatch):
     app, *_ = _mk(tmp_path, polar_pause=None)
 
     async def go(c):
-        r = await c.get("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
         return r.status
 
     assert _serve(app, go) == 200
@@ -329,7 +329,7 @@ def test_polar_recordings_surfaces_a_generic_error_as_502(tmp_path, monkeypatch)
     app, *_ = _mk(tmp_path, polar_pause=None)  # direct path, no pause wrapper
 
     async def go(c):
-        r = await c.get("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -419,7 +419,7 @@ def test_polar_recordings_surfaces_a_busy_slot_as_409(tmp_path, monkeypatch):
     app, *_ = _mk(tmp_path, polar_pause=None)
 
     async def go(c):
-        r = await c.get("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
         return r.status, await r.json()
 
     status, body = _serve(app, go)
