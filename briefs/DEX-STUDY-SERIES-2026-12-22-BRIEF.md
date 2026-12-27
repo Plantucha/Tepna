@@ -109,6 +109,10 @@ A variant of a closed idea is a new idea with new lines.
 7. Prist: done 2026-12-24. One read, status FAIL: L1, L3 and L5 do not pass. No third run.
    Prist 2 is a new study with its own pre-statement and another set. It is read, 2026-12-25 (#8993).
    Status `FAIL`: L1, L2 and L5 do not pass, and L3 passes.
+8. Starnout: the expected rMSSD for an age, a name that the owner added later. One run, 2026-12-27.
+   Status `NOT_RUN`: gate 2 failed, with 32 of 40 persons in agreement and 36 necessary. The study ended
+   there, so the expected rMSSD had no test and no grade changes. Autonomic Aging stayed shut.
+   The result is `pre-statements/2026-12-26-starnout-expected-rmssd.result.md`.
 
 ## Acceptance
 

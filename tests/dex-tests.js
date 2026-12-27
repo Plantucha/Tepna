@@ -251094,7 +251094,7 @@
       var run = probe('tools/starnout.mjs', ['--run', '--json', '--fantasia', 'no-such-folder', '--aging', 'no-such-folder'], { timeoutMs: 180000 });
       T.eq('a run with no set exits 2', run.status, 2);
       T.ok('a run with no set is NOT_RUN and scores nobody', /"status": "NOT_RUN"/.test(run.out) && /"checked": 0/.test(run.out));
-      T.ok('a run with no set names its reason', /"reason": "[^"]*(no stamp|the code under test differs|no SHA256SUMS\.txt in the folder)/.test(run.out));
+      T.ok('a run with no set names its reason', /"reason": "[^"]*(no stamp|the code under test differs|no SHA256SUMS\.txt in the folder|the stamped note does not name the digest of this tool)/.test(run.out));
     });
 
     /* Ibis · Prist 2 — the scoring tool of the second spindle study. Its --selftest writes a made-up set
