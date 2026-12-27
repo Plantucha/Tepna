@@ -1556,7 +1556,7 @@
           return 'shared time';
         },
         gridText: function () {
-          return '';
+          return ' · grid words';
         },
         cadText: function () {
           return 'cadence not measured';
@@ -1783,6 +1783,8 @@
         JSON.stringify(tirText)
       );
       T.ok('…and the registry calls it a range, not a target', !/target/.test(env.GLU_REGISTRY.titr.cite), env.GLU_REGISTRY.titr.cite);
+      T.ok('an absent Tight Range gets no colour of a grade under the bar', /color:inherit">\u2014</.test(String(els.tirBody.innerHTML)), String(els.tirBody.innerHTML).slice(0, 400));
+      T.ok('the banner prints what the grid did', String(els.ctxBanner.innerHTML).indexOf('grid words') >= 0, String(els.ctxBanner.innerHTML).slice(0, 400));
       T.ok('an absent share prints no `null` under the bar', !/null/.test(tirText) && /\u2014/.test(tirText), JSON.stringify(tirText));
       T.ok(
         '…and no cell of the table prints the token `null`',
@@ -218067,6 +218069,36 @@
         'an insulin column was read as glucose'
       );
 
+      /* the search ends at the first reading, and a header needs two cells */
+      T.eq(
+        'a row of words between two readings is not the header',
+        meanOf(
+          file(['Time,Insulin (u),Glucose (mg/dL)'], function (i) {
+            return i === 10 ? ['Date', 'Glucose goal (mg/dL)', 'x'] : ins(i);
+          })
+        ),
+        meanOf(
+          file(['Time,Insulin (u),Glucose (mg/dL)'], function (i) {
+            return i === 10 ? ['x', 'x', 'x'] : ins(i);
+          })
+        )
+      );
+      T.eq('one cell with a time word and a glucose word is not the header', meanOf(file(['Time,Insulin (u),Glucose (mg/dL)', 'Glucose at each time,,'], ins)), 121);
+
+      /* a column that the file names as another quantity is not glucose, also when a glucose word or unit is in it */
+      ['Glucose Rate of Change (mg/dL/min)', 'Glucose Trend', 'Ketone (mmol/L)'].forEach(function (h) {
+        T.eq('the column ' + h + ' is not the glucose column', meanOf(file(['Time,' + h + ',Glucose (mg/dL)'], ins)), 121);
+      });
+      T.eq(
+        'a column that holds the glucose and the trend is the glucose column',
+        meanOf(
+          file(['Time,Sensor Glucose and Trend (mg/dL)'], function (i) {
+            return [at(i), val(i)];
+          })
+        ),
+        121
+      );
+
       /* calibration rows of a finger-stick meter, in the glucose column */
       var calib = function (word) {
         var L = ['Index,Timestamp,Event Type,Glucose Value (mg/dL)'];
@@ -218091,6 +218123,32 @@
           ).rowsDropped
         ),
         'a count of nothing'
+      );
+
+      T.eq('a row of the type Finger stick is not a sensor reading', G.analyze(calib('Finger stick')).max, 131);
+      T.eq('a longer type that only starts with the word is a reading', calib('Calibration not needed').rowsDropped.calibration, undefined);
+      /* a note is a word of the person: it says nothing about the value in its row */
+      var noted = G.parseCSV(
+        file(['Timestamp,Event Type,Notes,Glucose Value (mg/dL)'], function (i) {
+          return [at(i), 'EGV', i % 10 ? '' : 'finger stick', val(i)];
+        })
+      );
+      T.eq('a note removes no sensor reading', noted.tMs.length, N);
+      T.eq('and the parser counts no calibration row', noted.rowsDropped.calibration, undefined);
+      var sticks = null;
+      try {
+        G.parseCSV(
+          file(['Timestamp,Event Type,Glucose Value (mg/dL)'], function (i) {
+            return [at(i), 'Finger stick', val(i)];
+          })
+        );
+      } catch (e) {
+        sticks = e;
+      }
+      T.ok(
+        'a file of finger-stick values only is refused, and the text names the cause',
+        !!sticks && sticks.reason === 'finger-stick-only' && /576 finger-stick/.test(sticks.message),
+        sticks && sticks.message
       );
 
       /* the declared unit */
@@ -218181,6 +218239,29 @@
       );
       T.ok('E2 · control · readings 2 h apart stay single readings', spot.slowStepMin === 0 && spot.n < 576 + 24 + 2, spot.slowStepMin + ' min, n ' + spot.n);
 
+      /* the limits of the slower step: 15 min and six steps are in, 30 min and four steps are out */
+      var part = function (step, k) {
+        return G.analyze(
+          ser([
+            [5, 576, 200],
+            [step, k, 100],
+            [5, 288, 200]
+          ])
+        ).slowStepMin;
+      };
+      T.ok('E2 · eight steps of 15 min are a slower step', part(15, 8) > 0, String(part(15, 8)));
+      T.eq('E2 · four steps of 15 min are lost readings', part(15, 4), 0);
+      T.eq('E2 · a step of 30 min is a set of spot checks', part(30, 48), 0);
+      var wide = ser([
+        [5, 576, 200],
+        [15, 192, 100]
+      ]);
+      wide.tMs.splice(650, 3);
+      wide.vMgdl.splice(650, 3);
+      T.eq('E2 · a hole of 60 min in the slower stretch is not filled', G.analyze(wide).n, two.n - 11);
+      var rare = G.analyze(ser([[300, 20, 100]]));
+      T.ok('E2 · with no measured rate the length of the slower step is absent, not 0', rare.cadence === null && rare.slowStepMin === null, rare.cadence + ' / ' + rare.slowStepMin);
+
       /* three days at 100 on zoned stamps; the first pass of the repeated hour 02:00-03:00 is at 250 */
       var csv = function (first, second) {
         var rows = ['Time,Glucose mg/dL'];
@@ -218194,6 +218275,20 @@
           rows.push(d.toISOString().slice(0, 19) + '+0' + off + ':00,' + g);
         }
         return rows.join('\n');
+      };
+      /* the same clock change with a value for each instant; `more` holds rows of its own */
+      var SEAM = Date.UTC(2026, 9, 25, 1);
+      var zoned = function (fromMs, hours, valueAt, more) {
+        var rows = ['Time,Glucose mg/dL'];
+        var row = function (u, g) {
+          var off = u < SEAM ? 2 : 1;
+          rows.push(new Date(u + off * 60 * MIN).toISOString().slice(0, 19) + '+0' + off + ':00,' + g);
+        };
+        for (var q = 0; q < hours * 12; q++) row(fromMs + q * 5 * MIN, valueAt(fromMs + q * 5 * MIN));
+        (more || []).forEach(function (m) {
+          row(m[0], m[1]);
+        });
+        return G.parseCSV(rows.join('\n'));
       };
       var A = G.analyze(G.parseCSV(csv(250, 100)));
       T.eq('DST · control · the parser saw one repeated hour', A.clockSeams.length === 1 && A.clockSeams[0].stepMin, -60);
@@ -218210,11 +218305,69 @@
       T.ok('DST · one hour at 250 and one hour Low both count', Math.abs(M1.tir.tbr2 - 1.4) < 0.06 && Math.abs(M1.tir.tar1 - 1.4) < 0.06, JSON.stringify(M1.tir));
       var S1 = G.analyze(G.parseCSV(csv(250, 100)), null, { biasOffset: 10 });
       T.eq('DST · an offset moves the first pass too', S1.max, 260);
+      /* a sensor artefact of 40 min in the repeated hour, in both passes: the page holds it out of each share */
+      var D0 = SEAM - 49 * 60 * MIN;
+      var dip = function (both) {
+        return function (u) {
+          var m = (u - (SEAM - 60 * MIN)) / MIN; // minutes from the start of the first pass
+          return (m >= 10 && m < 50) || (both && m >= 70 && m < 110) ? 52 : 110;
+        };
+      };
+      var K = G.analyze(zoned(D0, 97, dip(true)));
+      T.ok('DST · control · the detector flags the artefact', K.compMin >= 35, String(K.compMin));
+      T.ok('DST · an artefact in both passes adds no time below 54', K.tir.tbr2 === 0 && K.min > 100, JSON.stringify(K.tir) + ' min ' + K.min);
+      T.ok(
+        'DST · the record counts the readings that it left out',
+        K.repeatedHour && K.repeatedHour.leftOut >= 7 && K.repeatedHour.readings + K.repeatedHour.leftOut === 12,
+        JSON.stringify(K.repeatedHour)
+      );
+      T.ok('DST · the record says that the detector reads one pass', K.repeatedHour && /one pass/.test(K.repeatedHour.note), JSON.stringify(K.repeatedHour));
+      /* a declared warm-up over the repeated hour leaves out both passes */
+      var W = G.analyze(
+        zoned(SEAM - 90 * MIN, 49, function (u) {
+          return u < SEAM + 60 * MIN ? 250 : 110;
+        }),
+        null,
+        { warmupMin: 120 }
+      );
+      T.ok(
+        'DST · a warm-up over the hour holds both passes out',
+        W.max < 120 && W.repeatedHour && W.repeatedHour.readings === 0 && W.repeatedHour.leftOut === 12,
+        W.max + ' / ' + JSON.stringify(W.repeatedHour)
+      );
+      /* a second row on one cell outside the repeated hour is the same time, before it and after it */
+      var flat = function () {
+        return 110;
+      };
+      var X = G.analyze(
+        zoned(D0, 97, flat, [
+          [SEAM - 20 * 60 * MIN + MIN, 111],
+          [SEAM + 20 * 60 * MIN + MIN, 111]
+        ])
+      );
+      T.eq('DST · an extra row before or after the repeated hour is no second pass', X.repeatedHour && X.repeatedHour.readings, 12);
+      var lowAt = SEAM + 20 * 60 * MIN;
+      var Y = G.analyze(
+        zoned(
+          D0,
+          97,
+          function (u) {
+            return u === lowAt ? 'Low' : 110;
+          },
+          [[lowAt + MIN, 'Low']]
+        )
+      );
+      T.eq('DST · two Low rows on one cell outside the repeated hour count one time', Y.outOfRange.below, 1);
       var ex = G.glucoBuildSummaryExport ? G.glucoBuildSummaryExport(A, {}) : null;
       T.ok('DST · the export carries the count', ex && ex.quality && ex.quality.repeatedHour && ex.quality.repeatedHour.readings === 12, 'absent');
       var GU = env.GLUUI;
       if (GU && GU.gridText) {
         T.eq('page · the repeated hour', GU.gridText(A), ' · the clock repeats an hour: 12 of its readings count in the mean and the time in range, and not in the day curve or the variability');
+        T.ok(
+          'page · the readings that it left out',
+          / · 8 more are left out with a warm-up or a sensor artefact/.test(GU.gridText({ repeatedHour: { readings: 4, leftOut: 8 } })),
+          GU.gridText({ repeatedHour: { readings: 4, leftOut: 8 } })
+        );
         T.eq('page · the slower step', GU.gridText({ slowStepMin: 1910 }), ' · the sensor used a slower step for a part of the record: 31.8 h between its readings are filled');
         T.eq('page · a plain record gets no words', GU.gridText({ slowStepMin: 0, repeatedHour: null }) + GU.gridText(null), '');
       } else T.skip('env.GLUUI gridText wired', 'Node-lane only (run-tests.mjs executes *-render.js headless)');
@@ -218268,6 +218421,11 @@
       T.ok('D11 · the column names the edge it does not have', /01:00 · median 110 mg\/dL · n=40 · no p90/.test(cenAgp), 'the title names no missing edge');
       T.ok('D11 · the page says the band stops, and on how many columns', /The band stops at 1 of 6 half-hours/.test(cenAgp), 'no line under the chart');
       T.ok('D11 · a chart with all its edges prints no such line', !/The band stops/.test(GU.agpChart([hr(0, 100), hr(0.5, 105), hr(1, 110), hr(1.5, 110)])), 'a line with nothing to say');
+      var lowCol = Object.assign(hr(1, 110), { p10: null, p25: null });
+      var lowAgp = GU.agpChart([hr(0, 100), hr(0.5, 105), lowCol, hr(1.5, 110), hr(2, 115), hr(2.5, 120)], { H: 230 });
+      T.eq('D11 · a column with no p10 breaks the outer band', count(/M/g, pathOf(lowAgp, '\\.12')), 2);
+      T.eq('D11 · a column with no p25 breaks the inner band', count(/M/g, pathOf(lowAgp, '\\.22')), 2);
+      T.ok('D11 · that column names both edges', /n=40 · no p10, p25/.test(lowAgp), 'the title names no lower edge');
       var noTop = [0, 0.5, 1, 1.5].map(function (h) {
         return Object.assign(hr(h, 200), { p75: 330, p90: null });
       });

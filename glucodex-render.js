@@ -160,8 +160,9 @@ window.evBadge = evBadge;
     const rep = r && r.repeatedHour,
       slow = r && r.slowStepMin;
     return (
-      (rep ? ` \u00b7 the clock repeats an hour: ${rep.readings} of its readings count in the mean and the time in range, and not in the day curve or the variability` : '') +
-      (slow > 0 ? ` \u00b7 the sensor used a slower step for a part of the record: ${(slow / 60).toFixed(1)} h between its readings are filled` : '')
+      (rep
+        ? ` \u00b7 the clock repeats an hour: ${rep.readings} of its readings count in the mean and the time in range, and not in the day curve or the variability${rep.leftOut ? ` \u00b7 ${rep.leftOut} more are left out with a warm-up or a sensor artefact` : ''}`
+        : '') + (slow > 0 ? ` \u00b7 the sensor used a slower step for a part of the record: ${(slow / 60).toFixed(1)} h between its readings are filled` : '')
     );
   }
   function durText(r) {

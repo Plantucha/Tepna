@@ -361,7 +361,10 @@
   const _HEAD_GLUCOSE_RE = /gluco|mg\s*\/\s*dl|mmol\s*\/\s*l/i;
   // a column that the file names as another quantity is never glucose, however well its numbers fit
   const _HEAD_OTHER_RE = /insulin|carb|ketone|\brate\b|\btrend\b|duration/i;
-  const _headGlucose = (cell) => _HEAD_GLUCOSE_RE.test(cell) && !_HEAD_OTHER_RE.test(cell);
+  // "Glucose and Trend" holds both, and the number in it is the glucose
+  const _HEAD_WITH_TREND_RE = /(\band\b|[&+])\s*trend\b|\btrend\s*(\band\b|[&+])/i;
+  const _headOther = (cell) => _HEAD_OTHER_RE.test(cell.replace(_HEAD_WITH_TREND_RE, ' '));
+  const _headGlucose = (cell) => _HEAD_GLUCOSE_RE.test(cell) && !_headOther(cell);
   function headerCells(rows, delim) {
     let found = null;
     for (const line of rows) {
@@ -374,9 +377,11 @@
   }
 
   /* A finger-stick value that a person typed in to calibrate the sensor. Dexcom Clarity writes it in the
-     glucose column with the event type `Calibration`. */
+     glucose column with the event type `Calibration`. Only a column whose header names a type or an event says
+     what a row is: a note with the words "finger stick" stands beside a true sensor reading. */
   const _CALIBRATION_RE = /^(calibration|finger[\s-]?stick)$/i;
-  const _isCalibrationRow = (cells) => cells.some((x) => _CALIBRATION_RE.test(x.trim().replace(/^["']|["']$/g, '')));
+  const _typeColumns = (head) => head.map((x, c) => (/type|event/i.test(x) && !/note|comment/i.test(x) ? c : -1)).filter((c) => c >= 0);
+  const _isCalibrationRow = (cells, typeCols) => typeCols.some((c) => _CALIBRATION_RE.test((cells[c] || '').trim().replace(/^["']|["']$/g, '')));
 
   // Find which column is the glucose value & which is the timestamp.
   function locateColumns(rows, delim) {
@@ -439,7 +444,7 @@
          DECLARED the column, and the declaration cannot be outvoted by a lucky integer column —
          but only a column that is still mostly numeric may claim the bonus, so a text column
          with a glucose-ish header cannot win. */
-      if (_HEAD_OTHER_RE.test(headCells[c] || '')) continue;
+      if (_headOther(headCells[c] || '')) continue;
       const gHead = _headGlucose(headCells[c] || '');
       /* A `Low` or `High` cell is a reading (`_gCensorSide`), so it counts toward the share that makes
          a column the glucose column: a file that opens on two hours of `Low` is still a CGM file, and
@@ -469,9 +474,10 @@
        `sample.length < 3` is its own reason, because 'no glucose column' over two rows is a verdict
        about a population too small to decide - an examined-nothing answer wearing a finding's words. */
     const gName = gCol < 0 ? '' : headCells[gCol] || '';
-    if (sample.length < 3) return { tsCol, gCol, gName, reason: 'too-few-rows-to-locate-columns' };
+    const typeCols = _typeColumns(headCells);
+    if (sample.length < 3) return { tsCol, gCol, gName, typeCols, reason: 'too-few-rows-to-locate-columns' };
     const miss = (tsCol < 0 ? ['timestamp'] : []).concat(gCol < 0 ? ['glucose'] : []);
-    return { tsCol, gCol, gName, reason: miss.length ? miss.join('-and-') + '-column-not-found' : null };
+    return { tsCol, gCol, gName, typeCols, reason: miss.length ? miss.join('-and-') + '-column-not-found' : null };
   }
 
   function parseCSV(text) {
@@ -481,7 +487,7 @@
     if (nonEmpty.length < 2) throw new Error('File has too few rows to be a CGM export.');
     // a title with no separator in it says nothing about the separator
     const delim = detectDelimiter(nonEmpty.find((l) => /[,;\t]/.test(l)) || nonEmpty[0]);
-    const { tsCol, gCol, gName, reason: colReason } = locateColumns(nonEmpty, delim);
+    const { tsCol, gCol, gName, typeCols, reason: colReason } = locateColumns(nonEmpty, delim);
     /* A named refusal, never a borrowed column (CLAUDE.md §∅ - a discontinuity refuses). The reason
        travels on the Error, so a caller reads it without parsing prose; the message is what the reader
        sees, and it names the pair this parser needs. */
@@ -566,7 +572,7 @@
         continue; // header / non-numeric / a cell that is not a number at all
       }
       // the field is there only in a file that holds such a row
-      if (_isCalibrationRow(cells)) {
+      if (_isCalibrationRow(cells, typeCols)) {
         rowsDropped.calibration = (rowsDropped.calibration || 0) + 1;
         continue;
       }
@@ -605,6 +611,20 @@
       errOrder.reason = DAY_ORDER_CONTRADICTORY;
       errOrder.rowsDropped = rowsDropped;
       throw errOrder;
+    }
+    if (T.length < 10 && rowsDropped.calibration) {
+      const errStick = /** @type {Error & { reason?: string, rowsDropped?: object }} */ (
+        new Error(
+          'This export holds ' +
+            rowsDropped.calibration +
+            ' finger-stick or calibration values, and GlucoDex does not read those as sensor readings. ' +
+            T.length +
+            ' sensor readings remain, which is under the 10 it needs (reason: finger-stick-only).'
+        )
+      );
+      errStick.reason = 'finger-stick-only';
+      errStick.rowsDropped = rowsDropped;
+      throw errStick;
     }
     if (T.length < 10) throw new Error('Parsed only ' + T.length + ' valid readings — is this a CGM CSV with a timestamp + glucose column?');
 
@@ -1052,7 +1072,8 @@
     /* THE HOUR THAT THE CLOCK REPEATS HOLDS TWO PASSES IN ONE SET OF CELLS. The grid has one cell for each
        civil time, so one pass owned the cells and the other left every figure with no word. `second` keeps the
        readings that own no cell there, at most one for each cell. The mean, the spread, the percentiles and the
-       time in range count them. The figures that read the order of the cells cannot. */
+       time in range count them. The figures that read the order of the cells cannot. A cell that the warm-up
+       or the compression pass takes out takes its second reading out too: `secondIn` below, after both. */
     const second = /** @type {{ i: number, v: number }[]} */ ([]);
     if (repeats.length) {
       const owns = new Uint8Array(n);
@@ -1062,7 +1083,7 @@
       for (let i = 0, p = 0; i < N && p < free.length; i++) {
         while (p < free.length && tMs[free[p]] < gT[i] - step * 0.75 * 60000) p++;
         if (p < free.length && Math.abs(tMs[free[p]] - gT[i]) <= step * 0.75 * 60000) {
-          if (gF[i] !== FLAG.WARMUP) second.push({ i, v: vMgdl[free[p]] });
+          second.push({ i, v: vMgdl[free[p]] });
           p++;
         }
       }
@@ -1157,6 +1178,8 @@
       }
     }
 
+    const secondIn = second.filter((x) => gF[x.i] !== FLAG.WARMUP && gF[x.i] !== FLAG.COMPRESSION);
+
     /* count gaps — BOTH gap classes count as gap/inactive time, so pctActive / gapMin keep their
        previous meaning exactly (only analyzability changes below).
        G3 (GX-1): a run of ONE cell used to count in `gapMin` and not in `gaps`, so a record of
@@ -1213,7 +1236,8 @@
       gV,
       gF,
       N,
-      second,
+      second: secondIn,
+      secondOut: second.length - secondIn.length,
       // minutes filled between the readings of a stretch with a slower step; 0 = no such stretch
       slowStepMin: cadence == null ? null : Math.round(heldCells * cadence),
       // §5.1 — null when the record fitted; an object naming what was dropped when it did not.
@@ -2943,9 +2967,16 @@
       clockSeams: Array.isArray(frame.clockSeams) ? frame.clockSeams : null,
       duplicateStamps: frame.duplicateStamps || null,
       // null when no hour repeats; else the readings that share a cell with the other pass
-      repeatedHour: c.second.length
-        ? { readings: c.second.length, countedIn: 'mean, SD, CV, GMI, percentiles and time in range', leftOutOf: 'variability, risk indices, events, day parts and the 24-h profile' }
-        : null,
+      repeatedHour:
+        c.second.length || c.secondOut
+          ? {
+              readings: c.second.length,
+              leftOut: c.secondOut,
+              note: 'leftOut = readings on a cell that is a warm-up or a compression low. The compression detector reads one pass of the hour, so a compression low that is only in the other pass still counts.',
+              countedIn: 'mean, SD, CV, GMI, percentiles and time in range',
+              leftOutOf: 'variability, risk indices, events, day parts and the 24-h profile'
+            }
+          : null,
       slowStepMin: c.slowStepMin,
       outOfRange:
         c.belowCells == null || c.aboveCells == null
