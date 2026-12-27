@@ -50,10 +50,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-chromium-1.48.0-${{ runner.os }}
+          key: ms-playwright-chromium-1.65.2-${{ runner.os }}
       - name: Install Playwright (chromium only)
         run: |
-          npm install --no-save playwright@1.48.0
+          npm install --no-save playwright@1.65.2
           # --with-deps installs OS packages too, and those are NOT in the cached path, so it runs
           # either way. On a cache hit the browser download is skipped and only the apt work remains.
           # THE apt HALF IS NOT THE GATE, SO IT MUST NOT BE ABLE TO RED ONE. Measured 2026-11-11: the
