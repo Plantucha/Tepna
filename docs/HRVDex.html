@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9758c4a8320c" data-compute-hash="588ef5ca652a">
+<html lang="en" data-manifest-hash="2db130e791c1" data-compute-hash="588ef5ca652a">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JaKmF2By9kuumJ4FEqrwo7OTpUEYrYRPy8WAto+b83M=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvWbIJtQFkZc0mm0lGQSsSWACtgMzAsMa92Li4CZI2k=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vk7HA/Tc4RWk3dACzuoERNKgXtK6pcke+KBRGsqgLwg=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-Wz3du4JxlKZzKRHkn4N5+V0TvXWIbZl6eyNSzyL0aXo=' 'sha256-cUvmyc41j2MPoJ+GMm8E6iMPb1LjrC9t25nYzGnKnZw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-Ct5Re8kDJWx07OlZMvQ5h5EMZMxEznTiXgkyuo0swcg=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JaKmF2By9kuumJ4FEqrwo7OTpUEYrYRPy8WAto+b83M=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvWbIJtQFkZc0mm0lGQSsSWACtgMzAsMa92Li4CZI2k=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vk7HA/Tc4RWk3dACzuoERNKgXtK6pcke+KBRGsqgLwg=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-cUvmyc41j2MPoJ+GMm8E6iMPb1LjrC9t25nYzGnKnZw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v5.0.0</title>
@@ -3406,7 +3406,7 @@ body.light .topbar::after{ opacity:.25; }
   <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#0b0f14;background:#fff">
     <h1>HRVDex — Multi-day HRV Ledger</h1>
     <p>An additive, multi-day heart-rate-variability ledger built from HRV summary exports. 100% in your browser: no upload, no account.</p>
-    <p><strong>HRVDex is an interactive analyzer that requires JavaScript.</strong> For the full method &amp; metric reference, read <span class="tool-off">the HRVDex Reference guide</span>, or see the <a href="index.html">Tepna suite overview</a>.</p>
+    <p><strong>HRVDex is an interactive analyzer that requires JavaScript.</strong> For the full method &amp; metric reference, read <a href="HRVDex%20Reference.html">the HRVDex Reference guide</a>, or see the <a href="index.html">Tepna suite overview</a>.</p>
     <p>Part of <strong>Tepna — the Dex Suite</strong> · Apache-2.0 · Personal self-quantification, not a medical device.</p>
   </div>
 </noscript>
@@ -20648,10 +20648,30 @@ function genSyntheticPatient() {
   // Generating a fresh synthetic patient REPLACES the table (a new subject, not more data).
   parseCSV(document.getElementById('pasteArea').value, { replace: true });
 }
+/* The demo link of the start page. The generator REPLACES the table and the saved history, so the link
+   of a person with saved measurements opens nothing. The demo itself is not saved. */
+function openDemo() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(HRV_STORE_KEY);
+  } catch {}
+  if (saved) {
+    setStatus('The demo did not open: it would replace the measurements saved in this browser.');
+    return false;
+  }
+  genSyntheticPatient();
+  try {
+    localStorage.removeItem(HRV_STORE_KEY);
+  } catch {}
+  setStatus('Demo with made-up data. It is no recording of a person, and this browser does not save it.');
+  return true;
+}
 // Wire the generate button (markup sits above this script, so it already exists).
 (function () {
   const b = document.getElementById('genBtn');
   if (b) b.addEventListener('click', genSyntheticPatient);
+  // The demo link of the start page: made-up data only.
+  if (b && location.hash === '#demo') window.addEventListener('load', () => setTimeout(openDemo, 200));
 })();
 
 // Imports are additive and accept BOTH a Welltory-style CSV and an ECGDex / Ganglior
