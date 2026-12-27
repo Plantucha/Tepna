@@ -91,7 +91,14 @@
         if (!db.objectStoreNames.contains(DEFS)) db.createObjectStore(DEFS, { keyPath: 'id' });
       };
       req.onsuccess = function () {
-        res(req.result);
+        var db = req.result;
+        /* An erase waits until each open connection closes, and this page holds one until it unloads.
+           So the page lets go when an erase asks, in this tab or in another. Later rows stay in memory. */
+        db.onversionchange = function () {
+          db.close();
+          if (_db === db) _db = null;
+        };
+        res(db);
       };
       req.onerror = function () {
         rej(req.error);

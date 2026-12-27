@@ -288,7 +288,7 @@ function dispatchWorker(kind, seed){
 const DB_NAME='ganglior_cohort_pilot', STORE='results';
 function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open(DB_NAME,1);
   r.onupgradeneeded=()=>{ const db=r.result; if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE,{keyPath:'seed'}); };
-  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+  r.onsuccess=()=>{ r.result.onversionchange=()=>r.result.close(); /* an erase waits for each open connection */ res(r.result); }; r.onerror=()=>rej(r.error); }); }
 async function dbPut(rec){ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).put(rec); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
 async function dbAll(){ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readonly'); const rq=tx.objectStore(STORE).getAll(); rq.onsuccess=()=>res(rq.result||[]); rq.onerror=()=>rej(rq.error); }); }
 async function dbCount(){ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readonly'); const rq=tx.objectStore(STORE).count(); rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); }); }
