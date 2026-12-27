@@ -168207,6 +168207,35 @@
       });
     });
 
+    group('The text beside the scrub box names the profile values that stay in the file', 'oxydex · cpapdex · scrub · privacy text · known-answer', function (T) {
+      /* Owner 2026-12-27: age, sex and weight stay in a scrubbed file, and the page says so. The leg pins
+         the export AND the words, so a later scrub that drops the age cannot leave a false sentence. */
+      var src = env.sources || {};
+      var label = function (file, re) {
+        var m = re.exec(src[file] || '');
+        return m ? m[1] : null;
+      };
+      var out = env.DexExport.scrubExport({
+        schema: { name: 'ganglior.node-export' },
+        recording: {},
+        nights: [{ date: '2030-01-01', newMetrics: { karv: { ageUsed: 30, ageAssumed: false } } }]
+      });
+      T.eq('OxyDex · the scrub keeps the age behind the zones', out.nights[0].newMetrics.karv.ageUsed, 30);
+      T.eq('OxyDex · the box says so', label('oxydex-render.js', /oxySetScrub"> ([^<]*)<\/label>/), 'Scrub for sharing (your age stays in the file)');
+      var ex = env.CpapFusion.cpapBuildExport(env.CPAPDex.compute({ edfSets: [env.CpapDsp._synthEdfSet({ oxi: true, cs: true })] }));
+      var hits = [];
+      (function walk(x, at) {
+        if (!x || typeof x !== 'object') return;
+        Object.keys(x).forEach(function (k) {
+          if (/^(age|sex|gender|weight|weightKg|height|heightCm|ageUsed)$/i.test(k)) hits.push(at + k);
+          walk(x[k], at + k + '.');
+        });
+      })(ex, '');
+      T.ok('CPAPDex · the made-up night gave an export', ex && ex.schema && ex.schema.name === 'ganglior.node-export');
+      T.eq('CPAPDex · the export holds no profile value', hits, []);
+      T.ok('CPAPDex · the box says so', /lbl\.title = '[^']*holds no age, sex or weight\.'/.test(src['cpapdex-app.js'] || ''));
+    });
+
     group('EXPORT-SCRUB-ALLOWLIST — a scrubbed export keeps its timebase, its seam verdict and its measurement blocks', 'dex-export · export-schema · scrub · timebase · GATE-C', function (T) {
       var DX = env.DexExport;
       if (!(DX && typeof DX.scrubExport === 'function')) {

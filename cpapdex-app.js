@@ -1353,6 +1353,7 @@ import { CpapRender } from './cpapdex-render.js';
       if (!bar || bar.querySelector('.eb-scrub')) return;
       var lbl = document.createElement('label');
       lbl.className = 'eb-scrub';
+      lbl.title = 'Removes the device serial, the file names and the input hash. A CPAPDex export holds no age, sex or weight.';
       var cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = !!window._cpapScrub; // the box states the live default, it does not set one
