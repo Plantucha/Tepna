@@ -13,10 +13,11 @@
  *   node tools/oxydex-psga-control.mjs --selftest
  *   node tools/oxydex-psga-control.mjs --verdict-sample
  *
- * Gate B1 has two arms here: the labels as they are, and the same labels 3 epochs late. The first must
- * pass and the second must fail. No network runs. The method is in the pre-statement (PRE below), and the
- * tool opens no file of a set until that text has stamps that verify and names the deciding files by
- * SHA-256. It prints totals only: no name of a night and no figure of one night.
+ * Gate B1 has five arms here: the labels as they are, and the same labels 5 and 3 epochs late and early.
+ * The labels as they are must pass, and the two arms of 5 epochs must fail. The two arms of 3 epochs decide
+ * no pass: they say how small an error of the labels B1 can claim to see. No network runs. The method is in
+ * the pre-statement (PRE below), and the tool opens no file of a set until that text has stamps that verify
+ * and names the deciding files by SHA-256. It prints totals only: no name of a night and no figure of one night.
  */
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -48,7 +49,8 @@ export const NAMED = [
 ];
 
 export const CONTROL = Object.freeze({
-  LATE: 3, // epochs, the arm that must fail
+  MUST_FAIL: 5, // epochs late and early: B1 must fail both
+  CLAIM: 3, // epochs late and early: what B1 can claim to see
   PULSE_LO: 30,
   PULSE_HI: 200,
   LENGTH_SLACK: 2, // epochs between the label list and the pulse of a night
@@ -89,6 +91,8 @@ function edfPulse(path) {
   try {
     const h = Buffer.alloc(65536);
     const head = h.subarray(0, readSync(fd, h, 0, h.length, 0));
+    /* A header that ends early is a fault of the copy, so it stops the run. */
+    if (head.length < 256 || head.length < 256 * (1 + Number.parseInt(head.toString('latin1', 252, 256), 10))) throw new Error('short file');
     const hd = edfHeader(head);
     if (!hd) return { why: 'an EDF header that the tool cannot read' };
     const s = firstSignal(hd.signals, LABELS.pulse);
@@ -113,8 +117,7 @@ export function ucdLabels(text) {
 export function ucdNight(dir, id) {
   const p = edfPulse(join(dir, `${id}.rec`));
   if (p.why) return p;
-  const s = join(dir, `${id}_stage.txt`);
-  return existsSync(s) ? { labels: ucdLabels(readFileSync(s, 'latin1')), pulse: p.pulse } : { why: 'no scoring file' };
+  return { labels: ucdLabels(readFileSync(join(dir, `${id}_stage.txt`), 'latin1')), pulse: p.pulse };
 }
 
 const CAP_CODE = { W: 0, S1: 1, S2: 1, S3: 2, S4: 2, R: 3, REM: 3 };
@@ -156,9 +159,7 @@ export function capNight(dir, id) {
   const p = edfPulse(join(dir, `${id}.edf`));
   if (p.why) return p;
   if (p.startSec === null) return { why: 'no clock time in the header' };
-  const t = join(dir, `${id}.txt`);
-  if (!existsSync(t)) return { why: 'no scoring file' };
-  const l = capLabels(readFileSync(t, 'latin1'), p.startSec, p.pulse.length);
+  const l = capLabels(readFileSync(join(dir, `${id}.txt`), 'latin1'), p.startSec, p.pulse.length);
   return l.why ? l : { labels: l.labels, pulse: p.pulse.slice(l.gridSec) };
 }
 
@@ -176,8 +177,8 @@ export function admitNight(n) {
 
 const READERS = {
   prepared: { re: /\.json$/, load: preparedNight },
-  ucddb: { re: /^ucddb\d+\.rec$/, load: ucdNight },
-  capslpdb: { re: /\.edf$/, load: capNight }
+  ucddb: { re: /^ucddb\d+\.rec$/, load: ucdNight, scoring: (id) => `${id}_stage.txt` },
+  capslpdb: { re: /\.edf$/, load: capNight, scoring: (id) => `${id}.txt` }
 };
 
 /**
@@ -185,12 +186,22 @@ const READERS = {
  * the very files of the fit: each label file and pulse file has the SHA-256 of the list, and no other is there.
  */
 export function openSet(set, dir, listFile) {
-  const { re, load } = READERS[set.kind];
+  try {
+    return checkSet(set, dir, listFile);
+  } catch (e) {
+    return { why: `a folder or a file that the tool cannot read (${e.code || e.name})` };
+  }
+}
+
+function checkSet(set, dir, listFile) {
+  const { re, load, scoring } = READERS[set.kind];
   const names = readdirSync(dir)
     .filter((f) => re.test(f))
     .sort();
   const nights = names.map((f) => f.replace(/\.[^.]+$/, ''));
   if (nights.length !== set.nights) return { why: `the folder holds ${nights.length} nights, and the text says ${set.nights}` };
+  const unscored = scoring ? nights.filter((id) => !existsSync(join(dir, scoring(id)))).length : 0;
+  if (unscored) return { why: `${unscored} recordings have no scoring file` };
   if (set.kind === 'prepared') {
     const list = readFileSync(listFile);
     if (sha256(list) !== set.list) return { why: 'the hash list is not the one that the text names' };
@@ -222,17 +233,59 @@ export function sameNight(a, b) {
   return false;
 }
 
-/* ── the two arms ────────────────────────────────────────────────────────────────────────── */
+/* ── the arms ────────────────────────────────────────────────────────────────────────────── */
 
-/** The same labels, `by` epochs late. The first `by` epochs have no label. */
-export const lateLabels = (labels, by = CONTROL.LATE) => Int8Array.from(labels, (_, t) => (t >= by ? labels[t - by] : -1));
+/** The same labels, `by` epochs late, or early when `by` is below zero. An epoch with no source has no label. */
+export const moveLabels = (labels, by) => Int8Array.from(labels, (_, t) => (t - by >= 0 && t - by < labels.length ? labels[t - by] : -1));
 
-/** The rule of the control over the two arms of gate B1. */
-export function decideControl(right, late) {
-  if (right.status !== 'PASS') return { status: right.status, missed: right.missed.map((m) => `labels as they are: ${m}`), short: right.short };
-  if (!late.parts.all.enough) return { status: 'UNDERPOWERED', missed: [], short: [`the late arm: ${late.parts.all.nights} nights, and the floor is ${RULE.MIN_NIGHTS}`] };
-  if (late.parts.all.near) return { status: 'FAIL', missed: [`labels ${CONTROL.LATE} epochs late also have their best shift near zero, so the control shows nothing`], short: [] };
-  return { status: 'PASS', missed: [], short: [] };
+const MOVED = Object.freeze({
+  mustFailLate: CONTROL.MUST_FAIL,
+  mustFailEarly: -CONTROL.MUST_FAIL,
+  claimLate: CONTROL.CLAIM,
+  claimEarly: -CONTROL.CLAIM
+});
+
+/** Gate B1 on the labels as they are, and on each moved copy. */
+export function runArms(nights, opt) {
+  const arm = (by) =>
+    gateB1(
+      nights.map((n) => ({ labels: by ? moveLabels(n.labels, by) : n.labels, pulse: n.pulse })),
+      opt
+    );
+  const arms = { asTheyAre: arm(0), ...Object.fromEntries(Object.entries(MOVED).map(([k, by]) => [k, arm(by)])) };
+  return { arms, ...decideControl(arms) };
+}
+
+/**
+ * The rule of the control. A moved arm fails here only by its shift: over all epochs, the best shift is not
+ * near zero. `claim` is null unless the control passes. `cannotSee` names each direction in which labels
+ * 3 epochs away still pass, or in which the arm has too few nights to say.
+ */
+export function decideControl(arms) {
+  const { asTheyAre } = arms;
+  const end = (status, missed = [], short = [], claim = null) => ({ status, missed, short, claim });
+  if (asTheyAre.status !== 'PASS')
+    return end(
+      asTheyAre.status,
+      asTheyAre.missed.map((m) => `labels as they are: ${m}`),
+      asTheyAre.short
+    );
+  const must = [
+    ['late', arms.mustFailLate.parts.all],
+    ['early', arms.mustFailEarly.parts.all]
+  ];
+  const missed = must.filter(([, g]) => g.enough && g.near).map(([d]) => `labels ${CONTROL.MUST_FAIL} epochs ${d} also have their best shift near zero`);
+  const short = must.filter(([, g]) => !g.enough).map(([d, g]) => `labels ${CONTROL.MUST_FAIL} epochs ${d}: ${g.nights} nights, and the floor is ${RULE.MIN_NIGHTS}`);
+  if (missed.length) return end('FAIL', missed, short);
+  if (short.length) return end('UNDERPOWERED', [], short);
+  const sees = (g) => g.enough && !g.near;
+  const cannotSee = [
+    ['late', arms.claimLate.parts.all],
+    ['early', arms.claimEarly.parts.all]
+  ]
+    .filter(([, g]) => !sees(g))
+    .map(([d]) => d);
+  return end('PASS', [], [], { seconds: (cannotSee.length ? CONTROL.MUST_FAIL : CONTROL.CLAIM) * OXY_STAGE_EPOCH_S, cannotSee });
 }
 
 function setSummary(nights) {
@@ -242,13 +295,17 @@ function setSummary(nights) {
   return { withCurve: curves.length, curve, bestShift: bestShift(curve) };
 }
 
-/** `opened` = { <set>: { loads } or { why } }. One folder that is not as the text says stops the run before a night. */
+/**
+ * `opened` = { <set>: { loads } or { why } }. A folder that is not as the text says stops the run before a
+ * night, and a file that the tool cannot read stops it before gate B1.
+ */
 export function readControl(opened, { draws = RULE.DRAWS } = {}) {
   const wrong = Object.entries(opened)
     .filter(([, o]) => o.why)
     .map(([k, o]) => `${k}: ${o.why}`);
-  if (wrong.length) return { found: 0, wrong, sets: {}, right: null, late: null };
+  if (wrong.length) return { found: 0, wrong, sets: {}, arms: null };
   const pool = [];
+  const faults = [];
   const sets = {};
   for (const [name, { loads }] of Object.entries(opened)) {
     const out = {};
@@ -261,8 +318,9 @@ export function readControl(opened, { draws = RULE.DRAWS } = {}) {
       try {
         n = admitNight(load());
       } catch (e) {
-        /* A system error message can hold a path, and a path holds the name of a night. */
-        n = { why: `a file that the tool cannot read (${e.code || e.name})` };
+        /* A fault of the disk or of a copy must not make the pool smaller. The message can hold a path, so only the code shows. */
+        faults.push(e.code || e.name);
+        continue;
       }
       if (!n.why && pool.some((p) => sameNight(p.pulse, n.pulse))) n = { why: 'a night that is already in the pool' };
       if (n.why) drop(n.why);
@@ -273,27 +331,23 @@ export function readControl(opened, { draws = RULE.DRAWS } = {}) {
     }
     sets[name] = { found: loads.length, admitted: mine.length, out, ...setSummary(mine) };
   }
-  const right = gateB1(pool, { draws });
-  const late = gateB1(
-    pool.map((n) => ({ labels: lateLabels(n.labels), pulse: n.pulse })),
-    { draws }
-  );
+  if (faults.length) return { found: 0, wrong: [`${faults.length} nights have a file that the tool cannot read (${[...new Set(faults)].sort().join(', ')})`], sets: {}, arms: null };
   const awayFromZero = Object.entries(sets)
     .filter(([, s]) => s.bestShift !== null && s.bestShift !== 0)
     .map(([k, s]) => `${k}: best shift ${s.bestShift}`);
-  return { found: Object.values(sets).reduce((a, s) => a + s.found, 0), wrong, sets, awayFromZero, right, late, ...decideControl(right, late) };
+  return { found: Object.values(sets).reduce((a, s) => a + s.found, 0), wrong, draws, sets, awayFromZero, ...runArms(pool, { draws }) };
 }
 
 export function verdictObject(r, { commit, commitReason, at } = {}) {
   const whole = !r.wrong.length;
-  const checked = whole ? r.right.parts.all.nights : 0;
+  const checked = whole ? r.arms.asTheyAre.parts.all.nights : 0;
   return makeVerdict({
     gate: 'oxydex-psga-control',
     status: whole ? r.status : 'UNKNOWN',
     scope: 'internal',
     population: { checked, eligible: r.found, excluded: r.found - checked },
-    criterion: { name: 'conditions of the control that the two arms of gate B1 miss', threshold: 0, unit: 'conditions', direction: 'lte' },
-    result: { missed: whole ? r.missed.length : null },
+    criterion: { name: 'conditions of the control that the arms of gate B1 miss', threshold: 0, unit: 'conditions', direction: 'lte' },
+    result: { missed: whole ? r.missed.length : null, claimSeconds: whole && r.claim ? r.claim.seconds : null },
     evidence: [TOOL, PRE],
     reason: (whole ? [...r.missed, ...r.short] : r.wrong).join('; ') || null,
     tool: TOOL,
@@ -320,30 +374,30 @@ const madeUpPool = (seed, n, opt) => {
   const rnd = mulberry32(seed);
   return Array.from({ length: n }, () => madeUpNight(rnd, opt));
 };
-const twoArms = (nights, opt) => {
-  const right = gateB1(nights, opt);
-  const late = gateB1(
-    nights.map((n) => ({ labels: lateLabels(n.labels), pulse: n.pulse })),
-    opt
-  );
-  return { right, late, ...decideControl(right, late) };
-};
 
 /**
  * How often the control passes when the labels sit right. `slowFall` = the time constant, in epochs, of a
- * pulse that falls slowly after wake. `after` = the pulse follows the stage by so many epochs.
+ * pulse that falls slowly after wake. `after` = the pulse follows the stage by so many epochs, and below zero it leads.
  */
-export function measureControl({ sizes = [141, 201], rises = [1, 0.5, 0.25], shapes = [{}, { slowFall: 2 }, { slowFall: 5 }, { after: 1 }], reps = 40, draws = 400 } = {}) {
+export function measureControl({
+  sizes = [141, 201],
+  rises = [1, 0.5, 0.25],
+  shapes = [{}, { slowFall: 2 }, { slowFall: 5 }, { after: 1 }, { after: 2 }, { after: -1 }],
+  reps = 40,
+  draws = 400
+} = {}) {
   const table = [];
   for (const nights of sizes)
     for (const rise of rises)
       for (const shape of shapes) {
-        const c = { pass: 0, rightArmFails: 0, lateArmPasses: 0 };
+        const c = { pass: 0, rightArmFails: 0, claims90: 0, cannotSeeLate: 0, cannotSeeEarly: 0 };
         for (let i = 0; i < reps; i++) {
-          const r = twoArms(madeUpPool(1000 * nights + i, nights, { rise, tail: shape.slowFall || 0, late: -(shape.after || 0) }), { draws, seed: i + 1 }); // absence-ok: a shape that is not named has no such effect
+          const r = runArms(madeUpPool(1000 * nights + i, nights, { rise, tail: shape.slowFall || 0, late: -(shape.after || 0) }), { draws, seed: i + 1 }); // absence-ok: a shape that is not named has no such effect
           if (r.status === 'PASS') c.pass++;
-          if (r.right.status !== 'PASS') c.rightArmFails++;
-          if (r.late.parts.all.near) c.lateArmPasses++;
+          if (r.arms.asTheyAre.status !== 'PASS') c.rightArmFails++;
+          if (r.claim && !r.claim.cannotSee.length) c.claims90++;
+          if (r.claim && r.claim.cannotSee.includes('late')) c.cannotSeeLate++;
+          if (r.claim && r.claim.cannotSee.includes('early')) c.cannotSeeEarly++;
         }
         table.push({ nights, rise, ...shape, sets: reps, ...c });
       }
@@ -396,15 +450,58 @@ function selftest() {
   const seconds = (pulse) => Array.from(pulse).flatMap((v) => Array.from({ length: E }, () => v));
 
   /* the rule */
-  const good = twoArms(madeUpPool(1, 120, {}), fast);
-  ok('labels that sit right pass, and the late arm fails with its best shift at 3', good.status === 'PASS' && good.right.parts.all.bestShift === 0 && good.late.parts.all.bestShift === CONTROL.LATE);
-  ok('labels that sit 5 epochs late fail the control', twoArms(madeUpPool(2, 120, { late: 5 }), fast).status === 'FAIL');
-  const early = twoArms(madeUpPool(3, 120, { late: -1 }), fast);
-  ok('a control whose two arms pass is a fail, and it says why', early.right.status === 'PASS' && early.status === 'FAIL' && /shows nothing/.test(early.missed[0]));
-  ok('99 nights are UNDERPOWERED', twoArms(madeUpPool(4, 99, {}), fast).status === 'UNDERPOWERED');
-  ok('a late arm with too few nights is UNDERPOWERED', decideControl(good.right, { parts: { all: { enough: false, nights: 99, near: false } } }).status === 'UNDERPOWERED');
-  const moved = lateLabels([0, 1, 2, 3, 0]);
-  ok('late labels move to later epochs, and the first 3 have no label', String(moved) === '-1,-1,-1,0,1');
+  const right = runArms(madeUpPool(1, 120, {}), fast);
+  const best = (r) => Object.values(r.arms).map((g) => g.parts.all.bestShift);
+  ok('labels that sit right pass, and each moved arm has its best shift where it was moved', right.status === 'PASS' && String(best(right)) === '0,5,-5,3,-3');
+  ok(
+    'each of the four moved arms fails gate B1, and the claim is 90 seconds',
+    Object.keys(MOVED).every((k) => right.arms[k].status === 'FAIL') && right.claim.seconds === 90 && !right.claim.cannotSee.length
+  );
+  const isAt = (late) => runArms(madeUpPool(2, 120, { late }), fast);
+  ok(
+    'labels that sit 5 epochs late or early fail the control, with no claim',
+    [5, -5].every((d) => isAt(d).status === 'FAIL' && isAt(d).claim === null)
+  );
+  const follows = isAt(-1);
+  ok(
+    'a pulse one epoch after the stage passes, and the claim is 150 seconds with the late direction named',
+    follows.status === 'PASS' && follows.claim.seconds === 150 && String(follows.claim.cannotSee) === 'late'
+  );
+  const leads = isAt(1);
+  ok('a pulse one epoch before the stage passes, and the claim names the early direction', leads.status === 'PASS' && leads.claim.seconds === 150 && String(leads.claim.cannotSee) === 'early');
+  ok('99 nights are UNDERPOWERED', runArms(madeUpPool(4, 99, {}), fast).status === 'UNDERPOWERED');
+  ok(
+    'the counts of the five sets are those of the text',
+    Object.values(SETS)
+      .map((x) => x.nights)
+      .join() === '89,38,60,25,108'
+  );
+  const arm = (g) => ({ parts: { all: { enough: true, near: false, nights: 120, ...g } } });
+  const decide = (o) => decideControl({ ...right.arms, ...o });
+  const off = decide({ asTheyAre: { status: 'FAIL', missed: ['a condition'], short: [], parts: right.arms.asTheyAre.parts } });
+  ok('labels as they are that fail B1 fail the control, whatever the other arms do', off.status === 'FAIL' && off.missed.length === 1 && off.claim === null);
+  const half = decide({ asTheyAre: { status: 'UNDERPOWERED', missed: [], short: ['second: 99 nights'], parts: right.arms.asTheyAre.parts } });
+  ok('labels as they are with 99 nights in one half are UNDERPOWERED', half.status === 'UNDERPOWERED' && half.claim === null);
+  for (const [k, d] of [
+    ['mustFailLate', 'late'],
+    ['mustFailEarly', 'early']
+  ]) {
+    const near = decide({ [k]: arm({ near: true }) });
+    ok(
+      `labels 5 epochs ${d} that pass the shift condition fail the control, and it names the direction`,
+      near.status === 'FAIL' && near.missed.length === 1 && near.missed[0].includes(`5 epochs ${d}`) && near.claim === null
+    );
+    ok(`an arm 5 epochs ${d} with too few nights is UNDERPOWERED`, decide({ [k]: arm({ enough: false, nights: 99 }) }).status === 'UNDERPOWERED');
+  }
+  for (const [k, d] of [
+    ['claimLate', 'late'],
+    ['claimEarly', 'early']
+  ]) {
+    const near = decide({ [k]: arm({ near: true }) });
+    ok(`labels 3 epochs ${d} that pass change the claim and not the status`, near.status === 'PASS' && near.claim.seconds === 150 && String(near.claim.cannotSee) === d);
+    ok(`an arm 3 epochs ${d} with too few nights makes no claim of 90 seconds`, decide({ [k]: arm({ enough: false, nights: 99 }) }).claim.seconds === 150);
+  }
+  ok('labels move late and early, and an epoch with no source has no label', String(moveLabels([0, 1, 2, 3, 0], 3)) === '-1,-1,-1,0,1' && String(moveLabels([0, 1, 2, 3, 0], -3)) === '3,0,-1,-1,-1');
 
   /* the readers */
   ok('the UCD codes give the four classes, and 6 and 7 have no label', String(ucdLabels('0\r\n1\n2\n3\n4\n5\n6\n7\n')) === '0,3,1,1,2,2,-1,-1');
@@ -528,17 +625,44 @@ function selftest() {
     ok('the result holds no name of a night', !/secretname|ucddb00|"n\d"/.test(JSON.stringify(r)));
     const small = readControl({ x: { loads: pool.slice(0, 4).map((x) => () => ({ labels: x.labels, pulse: seconds(x.pulse) })) } }, fast);
     ok('a set with fewer than 5 nights gives a count and no curve', small.sets.x.withCurve === 4 && small.sets.x.curve === null);
-    const late2 = readControl({ x: { loads: pool.slice(0, 40).map((x) => () => ({ labels: lateLabels(x.labels, 2), pulse: seconds(x.pulse) })) } }, fast);
+    const late2 = readControl({ x: { loads: pool.slice(0, 40).map((x) => () => ({ labels: moveLabels(x.labels, 2), pulse: seconds(x.pulse) })) } }, fast);
     ok('a set with its best shift away from zero is named', late2.awayFromZero.length === 1 && late2.awayFromZero[0] === 'x: best shift 2');
-    const thrown = readControl({ x: { loads: [() => readFileSync(join(root, 'secretname'))] } }, fast);
-    ok('a file that is not there is counted, and its path does not show', thrown.sets.x.out['a file that the tool cannot read (ENOENT)'] === 1);
+    const thrown = readControl({ ...all(), x: { loads: [() => readFileSync(join(root, 'secretname'))] } }, fast);
+    ok(
+      'a file that the tool cannot read stops the run before gate B1, and its path does not show',
+      thrown.arms === null &&
+        thrown.wrong[0] === '1 nights have a file that the tool cannot read (ENOENT)' &&
+        verdictObject(thrown, { commit: null, commitReason: 'selftest', at: '2026-12-27T00:00:00Z' }).status === 'UNKNOWN'
+    );
+    const whole = readFileSync(join(ucd, 'ucddb000.rec'));
+    const cut = (to) => {
+      writeFileSync(join(odd, 'cut.rec'), whole.subarray(0, to));
+      return readControl({ x: { loads: [() => ucdNight(odd, 'cut')] } }, fast);
+    };
+    ok(
+      'a recording that ends early, in its data or in its header, stops the run',
+      [whole.length - 1, 500, 100].every((to) => /^1 nights/.test(cut(to).wrong[0]))
+    );
+    const threeLate = readControl({ x: { loads: madeUpPool(8, 110, {}).map((x) => () => ({ labels: moveLabels(x.labels, 3), pulse: seconds(x.pulse) })) } });
+    ok('labels 3 epochs late fail through the whole run, with the draws of the rule', threeLate.status === 'FAIL' && threeLate.draws === RULE.DRAWS && threeLate.arms.asTheyAre.parts.all.enough);
+    writeEdf(join(odd, 'q.edf'), [{ label: 'Pulse', data: seconds(pool[0].pulse) }], 'unknown');
+    writeFileSync(join(odd, 'q.txt'), capText([['W', 'x', '22:00:00', 'SLEEP-S0', '30', 'a']]));
+    ok('a CAP header with no clock time puts the night out', /no clock time/.test(capNight(odd, 'q').why));
+    ok('a folder that is not there is refused, and its path does not show', openSet(one.set, join(root, 'secretname'), one.list).why === 'a folder or a file that the tool cannot read (ENOENT)');
+    const noScore = at('noscore');
+    for (const f of ['ucddb001.rec', 'ucddb002.rec', 'ucddb002_stage.txt']) writeFileSync(join(noScore, f), '');
+    for (const f of ['n1.edf', 'n2.edf', 'n2.txt']) writeFileSync(join(noScore, f), '');
+    ok(
+      'a recording with no scoring file refuses the folder, with the count',
+      ['ucddb', 'capslpdb'].every((kind) => openSet({ kind, nights: 2 }, noScore).why === '1 recordings have no scoring file')
+    );
 
     /* folders that are not as the text says */
     const stop = { ...all(), ucddb: openSet({ ...U, nights: 9 }, ucd) };
     let opened = 0;
     stop.isleeps.loads = [() => opened++];
     const s = readControl(stop, fast);
-    ok('a wrong count of nights stops the run before a night is read', /^ucddb: the folder holds 8/.test(s.wrong[0]) && opened === 0 && s.right === null);
+    ok('a wrong count of nights stops the run before a night is read', /^ucddb: the folder holds 8/.test(s.wrong[0]) && opened === 0 && s.arms === null);
     ok('another hash list is refused', /hash list/.test(openSet({ ...one.set, list: 'x' }, one.dir, one.list).why));
     writeFileSync(join(two.dir, 'extra.pulse.f64'), '');
     ok('a pulse file that the list does not name is refused', /files of the list/.test(openSet(two.set, two.dir, two.list).why));
@@ -568,7 +692,7 @@ function selftest() {
     const v = verdictObject(r, stamp);
     ok(
       'the verdict counts the nights with a curve, and the others are excluded',
-      v.status === 'PASS' && v.population.checked === r.right.parts.all.nights && v.population.checked + v.population.excluded === 127
+      v.status === 'PASS' && v.result.claimSeconds === 90 && v.population.checked === r.arms.asTheyAre.parts.all.nights && v.population.checked + v.population.excluded === 127
     );
     ok('a folder that is not as the text says gives UNKNOWN, and no condition was examined', verdictObject(s, stamp).status === 'UNKNOWN' && verdictObject(s, stamp).result.missed === null);
   } finally {
@@ -584,7 +708,7 @@ function selftest() {
 export function verdictSample() {
   const nights = madeUpPool(1, 120, {});
   return verdictObject(
-    { found: 120, wrong: [], ...twoArms(nights, { draws: 50 }) },
+    { found: 120, wrong: [], ...runArms(nights, { draws: 50 }) },
     { commit: null, commitReason: '--verdict-sample: made-up nights, no code identity claimed', at: '2026-12-27T00:00:00Z' }
   );
 }

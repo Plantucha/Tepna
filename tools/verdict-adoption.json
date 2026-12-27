@@ -2271,7 +2271,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "The control of gate B1 of tools/oxydex-psga-read.mjs, on sets whose stage labels are known to sit right. The labels as they are must pass the gate, and the same labels 3 epochs late must miss its shift condition. PASS when no condition is missed, FAIL when one is, UNDERPOWERED below 100 nights, and UNKNOWN when a folder is not as the text says. The sample reads made-up nights. The tool opens no file of a set until the stamped text names its bytes."
+   "note": "The control of gate B1 of tools/oxydex-psga-read.mjs, on sets whose stage labels are known to sit right. The labels as they are must pass the gate, and the same labels 5 epochs late and 5 epochs early must miss its shift condition. Two arms of 3 epochs decide no pass: they set how small an error of the labels the gate can claim to see. PASS when no condition is missed, FAIL when one is, UNDERPOWERED below 100 nights, and UNKNOWN when a folder is not as the text says. The sample reads made-up nights. The tool opens no file of a set until the stamped text names its bytes."
   },
   "tools/oxydex-psga-read.mjs": {
    "bin": "decides",
