@@ -924,12 +924,27 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return got < of ? 'over ' + got + ' of ' + of + ' min mask-on' : null;
   }
 
+  /* Only an `opposite` session gives a note, on the ratio it left and on the rate it stayed in. The
+     count of `unknown` sessions is in the export and not here: it would stand on most nights and say
+     nothing about them. An export from before the check has no counts, and nothing is said for it. */
+  function _cpFlowSignNote(m, ratio) {
+    var c = m.flowSignSessions;
+    if (!c || !c.opposite) return null;
+    var n = c.opposite + ' of ' + (c.expected + c.opposite + c.unknown) + ' sessions',
+      cause = 'the flow looks upside down, or the machine gives short breaths with an even expiration';
+    return ratio ? 'No ratio from ' + n + ': ' + cause + '. CPAPDex did not turn the flow over' : 'In ' + n + ' ' + cause + '. If it is upside down, this rate can be too high';
+  }
+
   function ventCard(night) {
     var m = night.metrics || {};
     /* The lane reasons are prose in the detector's own words, and the pooled tokens
        (`mixed-absences`, `unstated`) are keys. `_cpReason` prints a key's sentence and leaves prose
        as written, so one call states both. */
-    var brReason = m.breathRate == null ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null : _cpBreathSpan(m);
+    var brReason =
+      m.breathRate == null
+        ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null
+        : [_cpBreathSpan(m), _cpFlowSignNote(m, false)].filter(Boolean).join(' \u00b7 ') || null;
+    var ieReason = _cpFlowSignNote(m, true);
     /* Tern batch 191 S2 — the two lanes now null a share they had no finite cell for and name the
        lane beside it. Without these the tiles drew the same em-dash a recording with no PLD file
        draws, and before the DSP fix they drew a measured-looking `0.0`. A measured share carries no
@@ -945,7 +960,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
          `breathRateReason` beside the null. Without it the tile drew the em-dash a session
          with no flow channel draws. A measured rate carries no reason and stays silent. */
       metricTile('breathRate', fnum(m.breathRate, 1), null, brReason) +
-      metricTile('ieRatio', fnum(m.ieRatio, 2)) +
+      metricTile('ieRatio', fnum(m.ieRatio, 2), null, ieReason) +
       metricTile('tidVolMedian', fnum(m.tidVolMedian, 2)) +
       metricTile('minVentMedian', fnum(m.minVentMedian, 1)) +
       metricTile('flowLimitedPct', fnum(m.flowLimitedPct, 1), 'neutral', flReason) +

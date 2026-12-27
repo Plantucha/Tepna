@@ -862,8 +862,14 @@
     // CF-1 — these rows read the pool of the night, as the pressure, leak and SpO₂ rows do.
     sec('Ventilation & Flow');
     r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', nm.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', nm.respRateMedian), 'Device P50 respiratory rate');
-    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
-    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
+    // The sign of the flow: an `opposite` session left the ratio and stayed in the rate.
+    var _sg = nm.flowSignSessions || { expected: 0, opposite: 0, unknown: 0 },
+      _sgN = _sg.opposite + ' of ' + (_sg.expected + _sg.opposite + _sg.unknown) + ' sessions',
+      _sgWhy = 'the flow looks upside down, or the machine breaths are short',
+      _sgRate = _sg.opposite ? '; in ' + _sgN + ' ' + _sgWhy : '',
+      _sgRatio = _sg.opposite ? '; no ratio from ' + _sgN + ', ' + _sgWhy : '';
+    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR' + _sgRate);
+    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio' + _sgRatio);
     r('tidVolMedian', 'Tidal Volume', _fmt(nm.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
     r('minVentMedian', 'Minute Ventilation', _fmt(nm.minVentMedian, 1), 'L/min', '4–8', '', 'Device P50 minute ventilation');
     /* Tern batch 191 S2 — the two lanes refuse a share they had no finite cell for, so the note

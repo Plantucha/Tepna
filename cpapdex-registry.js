@@ -262,7 +262,7 @@
       goodDirection: 'down',
       depth: 'basic',
       evidence: 'measured',
-      cite: 'CA/usage h — device-scored. Elevated on CPAP may signal treatment-emergent central apnea (TECA); >5 warrants review / ASV eval'
+      cite: 'CA/usage h — device-scored. Elevated on CPAP may signal treatment-emergent central apnea (TECA); >5 warrants clinical review. This index does not select a therapy. Adaptive servo-ventilation (ASV) increased mortality in heart failure with LVEF ≤45 % and mostly central events in SERVE-HF (Cowie et al. 2015, N Engl J Med, doi:10.1056/NEJMoa1506459)'
     },
     obstructiveIndex: { label: 'Obstructive Index', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'OA/usage h — device-scored EVE' },
     hypopneaIndex: { label: 'Hypopnea Index', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'H/usage h — device-scored EVE' },
