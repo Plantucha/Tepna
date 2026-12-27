@@ -20,6 +20,8 @@
   let reRenderFn = null;
   let _dexPanel = null; // handle to the shared DexProfile.renderPanel() instance
 
+  const escTxt = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
   // ─── stats ────────────────────────────────────────────────────────────────────
   const median = (a) => {
     if (!a.length) return null;
@@ -449,14 +451,18 @@
          apneas at AHI's thresholds. Now 'CVHR/h', the quantity actually computed, and `neutral`:
          colouring it would need a validated cut-point, which is exactly what §9 could not find. */
       r.longRec && !r.ambulatory
-        ? { v: r.cvhr.index, fmt: (v) => v.toFixed(0), label: 'CVHR/h', cls: () => 'neutral' }
-        : { v: r.dfa1, fmt: (v) => (v == null ? '—' : v.toFixed(2)), label: 'DFA α1', cls: (v) => (v == null ? 'neutral' : v >= 0.9 && v <= 1.2 ? 'ok' : 'warn') }
+        ? { v: r.cvhr.index, why: r.cvhr.reason, fmt: (v) => v.toFixed(0), label: 'CVHR/h', cls: () => 'neutral' }
+        : { v: r.dfa1, why: r.dfa1Reason, fmt: (v) => v.toFixed(2), label: 'DFA α1', cls: (v) => (v >= 0.9 && v <= 1.2 ? 'ok' : 'warn') }
     ];
     if (r.hrvLowConfidence) for (const s of subs) s.cls = () => 'neutral';
     let subsHtml = '';
     subs.forEach((s) => {
-      if (s.v == null || (typeof s.v === 'number' && isNaN(s.v))) return;
-      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
+      const absent = s.v == null || (typeof s.v === 'number' && isNaN(s.v));
+      /* Owner ruling 2026-11-27: a measurement that FAILED draws its chip with a dash and the reason.
+         A value that does not exist has no reason, and it draws no chip. */
+      if (absent && !s.why) return;
+      const why = absent ? `<div class="rs-label">${escTxt(s.why)}</div>` : '';
+      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${absent ? 'neutral' : s.cls(s.v)}">${absent ? '—' : s.fmt(s.v)}</div><div class="rs-label">${s.label}</div>${why}</div>`;
     });
 
     // trend chip from epoch rMSSD (within-night)

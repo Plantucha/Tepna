@@ -44,8 +44,10 @@ and never on a line number.
 | `pulsedex-dsp.js#stress_peak` clamp over a window | `0.4` to `0.92` | `176ea8c3e` 2026-07-01 (initial import) | `briefs/DEEP-AUDIT-2026-07-11-BRIEF.md` examined 36 events at 0.92 | `examined` |
 | `pulsedex-dsp.js#stress_peak` clamp over a record | `0.4` to `0.92` | `176ea8c3e` 2026-07-01 (initial import) | the same audit covers both emitters | `examined` |
 | `pulsedex-dsp.js#hrv_drop` | `0.55` | `176ea8c3e` 2026-07-01 (initial import) | none | `no stated basis` |
+| `ecgdex-dsp.js#la` label cut, from 2026-12-25 | `snrDb >= 8.6` | the branch of Tern's order #25222, point 6 | the comment at `EC_RRACC_SNR_DB`: at most 5 % of white-noise epochs pass at 4 to 25 Hz | `examined` |
 
-Totals over the eleven: `declared` 1 · `examined` 5 · `no stated basis` 5.
+Totals over the eleven of 2026-11-12: `declared` 1 · `examined` 5 · `no stated basis` 5. The last row
+replaces the value of the label cut.
 
 ## What the archaeology settles, and what it leaves open
 

@@ -168,8 +168,11 @@ function ecgRpeakTimes(text, runsText, opts) {
   if (ECG_AXES.indexOf(axis) < 0) throw new Error('ecgRpeakTimes: axis is piecewise, counter or linear, never ' + axis);
   var rec = runsText ? ECGDSP.parseECG(text, { runsText: runsText }) : ECGDSP.parseECG(text);
   if (rec.t0Ms == null) throw new Error('ECG file carried no phone timestamp.');
-  var bp = ECGDSP.bandpass(rec.int16, rec.fs);
-  var raw = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
+  /* The one road to the first beats: on a lead whose main wave points down, `bp` and the places come from a copy with
+     the opposite sign, as in `ECGDSP.analyze`. Its beats are 33 ms late otherwise. */
+  var oriented = ECGDSP.detectOriented(rec.int16, rec.fs);
+  var bp = oriented.bp;
+  var raw = oriented.peaks;
   var nDetected = raw.length;
   /* ── §∅ THE RAIL GOES OUT BEFORE THE CONFIDENCE JUDGEMENT ────────────────────────────────────────
      `parseECG` ATTACHES the sidecar (`rec.blankingSpans`) and nulls nothing — the spans travel out of
@@ -280,6 +283,7 @@ function ecgRpeakTimes(text, runsText, opts) {
       return posAt(k);
     }),
     nSamples: rec.int16.length,
+    mainWave: { downOverUp: oriented.wave.ratio, turnedOver: oriented.wave.turnedOver, reason: oriented.wave.reason },
     /* ⚠️ LAST IN THE OBJECT DELIBERATELY. The PAT-slip group derives its population with
        `/return \{[^}]*\btimes:[^}]*\}/`, which stops at the FIRST brace — a nested object placed
        ahead of `hostAxis` cuts the axis out of the scanned chunk and reds a forward that is there.
