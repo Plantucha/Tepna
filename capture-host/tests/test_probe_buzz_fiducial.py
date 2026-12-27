@@ -276,7 +276,7 @@ def test_the_only_device_state_writes_are_whitelisted(tmp_path, monkeypatch):
 def test_module_has_a_cli_guard():
     src = module_source("probe_buzz_fiducial.py")
     assert 'if __name__ == "__main__":' in src
-    assert "require_free_link()" in src
+    assert "    free_link()\n" in src
 
 
 def test_a_decoy_frame_is_filtered_not_collected(tmp_path, monkeypatch, capsys):
@@ -581,8 +581,8 @@ def test_write_pleth_file_keeps_the_marker_in_its_own_column(tmp_path):
     write_pleth_file(path, [(1_700_000_000.25, 80, 0), (1_700_000_000.26, 156, 1)])
     lines = open(path).read().splitlines()
     assert lines[0] == "Phone timestamp;sensor timestamp [ns];pleth;beat marker"
-    assert lines[1].endswith(";0;80;0")
-    assert lines[2].endswith(";0;156;1")
+    assert lines[1].endswith(";;80;0")
+    assert lines[2].endswith(";;156;1")
     assert re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3};", lines[1])
 
 
@@ -743,7 +743,7 @@ def test_the_pleth_stamp_reads_the_rows_own_host_second(tmp_path):
     instead of one each move these characters."""
     path = str(tmp_path / "p.txt")
     write_pleth_file(path, [(1_700_000_001.9991, 80, 0)])
-    assert open(path).read().splitlines()[1] == "2023-11-14T22:13:21.999;0;80;0"
+    assert open(path).read().splitlines()[1] == "2023-11-14T22:13:21.999;;80;0"
 
 
 # ── the session's own cadence, boundaries and order ────────────────────────────────────────────────
@@ -893,7 +893,7 @@ def test_the_command_line_hands_the_radio_to_the_client(monkeypatch, tmp_path, c
         raise _Stop(addr)
 
     monkeypatch.setattr("bleak.BleakClient", _client)
-    monkeypatch.setattr("link_guard.require_free_link", lambda: None)
+    monkeypatch.setattr("link_guard.require_free_link", lambda exit_code: None)
     monkeypatch.setattr("sys.argv", ["probe_buzz_fiducial.py", "--address", "MAC", "--out", str(tmp_path / "o"), *more])
     with pytest.raises(SystemExit) as e:
         runpy.run_path(probe.__file__, run_name="__main__")
@@ -908,7 +908,7 @@ def test_the_command_line_hands_the_radio_to_the_client(monkeypatch, tmp_path, c
 def test_the_self_test_prints_its_count_and_opens_no_link(monkeypatch, capsys):
     monkeypatch.setattr(probe, "require_free_link", None)
     assert probe.cli(["--selftest"]) == 0
-    assert capsys.readouterr().out == "selftest: 42 legs, 0 red\n"
+    assert capsys.readouterr().out == "selftest: 55 legs, 0 red\n"
 
 
 def _cli(monkeypatch, tmp_path, found, *more):
@@ -921,7 +921,7 @@ def _cli(monkeypatch, tmp_path, found, *more):
         return 0
 
     monkeypatch.setattr(probe, "main", session)
-    monkeypatch.setattr(probe, "require_free_link", lambda: None)
+    monkeypatch.setattr(probe, "require_free_link", lambda exit_code: None)
     return probe.cli(["--address", "MAC", "--out", str(tmp_path / "o.txt"), *more]), asked
 
 
@@ -952,3 +952,10 @@ class _Any:
 
 
 _ANY = _Any()
+
+
+def test_a_held_link_exits_2_before_the_session(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr("link_guard.daemon_holds_link", lambda *_a: True)
+    with pytest.raises(SystemExit) as e:
+        probe.cli(["--address", "MAC", "--out", str(tmp_path / "o.txt")])
+    assert e.value.code == 2

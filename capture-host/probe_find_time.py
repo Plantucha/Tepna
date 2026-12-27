@@ -219,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     why = box.taken(a.out, a.replace) or box.refusal(box.local_now(), a.max_min)
     try:
         known = box.sensors(box.read_status(a.status, time.time()))
-        chosen = [box.pick(known, w) for w in a.sensor]
+        chosen = box.pick_each(known, a.sensor)
     except ValueError as e:
         why = why or str(e)
         chosen = []

@@ -137,9 +137,8 @@ def record(fd: int, status_path: str, out) -> int:
         if now >= due:
             due = now + STATUS_EVERY_S
             try:
-                with open(status_path, encoding="utf-8") as f:
-                    status = json.load(f)
-            except (OSError, ValueError):
+                status = box.load_status(status_path)
+            except ValueError:
                 put({"k": "no-status", "t": int(time.time() * 1000)})
             else:
                 fold.names = {s.address: s.label for s in box.sensors(status)}
@@ -398,11 +397,19 @@ def report(rows: list[dict], log: list[str], names: dict[str, str]) -> dict:
     }
 
 
+def hours(text: str) -> float:
+    """A flag value: at least one second. `timeout 0` in the printed command would be no time limit at all."""
+    v = box.amount(text)
+    if int(v * 3600) < 1:
+        raise ValueError
+    return v
+
+
 def arguments(argv: list[str]):
     ap = box.parser("P2, P4, P5: a passive record of the BlueZ calls")
     sub = ap.add_subparsers(dest="verb", required=True)
     c = sub.add_parser("commands", allow_abbrev=False, help="print the commands for the owner; run nothing")
-    c.add_argument("--hours", type=box.amount, default=72.0)
+    c.add_argument("--hours", type=hours, default=72.0)
     c.add_argument("--dir", required=True)
     c.add_argument("--user", default="vigil")
     r = sub.add_parser("record", allow_abbrev=False, help="read `busctl monitor` from stdin")
@@ -481,6 +488,9 @@ def legs() -> list[tuple[str, bool]]:
         ("an unknown flag is refused", box.refuses(arguments, ["report", "--rows", "a", "--stat", "b"])),
         ("record: an unknown flag is refused", box.refuses(arguments, ["record", "--out", "a", "--stat", "b"])),
         ("commands: an unknown flag is refused", box.refuses(arguments, ["commands", "--dir", "a", "--hour", "1"])),
+        ("a time of zero is refused", box.raises(lambda: hours("0"))),
+        ("a time below one second is refused", box.raises(lambda: hours("0.0002"))),
+        ("a time of one hour is taken", hours("1") == 1.0),
         ("no verb is refused", box.refuses(arguments, [])),
     ]
 
@@ -512,8 +522,7 @@ def act(a) -> int:
     # A killed recorder can leave one torn line at the end.
     rows = [json.loads(x) for x in lines if x.endswith("}\n")]
     log = sys.stdin.buffer.read().decode("utf-8", "replace").splitlines()  # a pipe: the lines hold addresses
-    with open(a.status, encoding="utf-8") as f:
-        names = {s.address: s.label for s in box.sensors(json.load(f))}
+    names = {s.address: s.label for s in box.sensors(box.load_status(a.status))}
     torn = len(lines) - len(rows)
     print(f"input: {a.rows}, {len(rows)} rows, {torn} torn; journal, {len(log)} lines", file=sys.stderr)
     print(json.dumps(report(rows, log, names), indent=2))

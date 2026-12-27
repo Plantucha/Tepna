@@ -16,3 +16,5 @@ code 2. `--replace` lets a run write over an old file. `probe_buzz_fiducial.py` 
 names its input, and its exit code follows its result: 0 pass, 1 fail, 2 could not look. A bus record with no
 message, an empty journal and a record with no call are no longer a normal end. `--selftest` runs the rules of
 each script on made-up input and prints the count of its checks.
+They also refuse an output that cannot be written, a status file of the wrong shape, two names for one sensor
+and a time limit below one second. The pleth file leaves the sensor time blank; it wrote 0 before.

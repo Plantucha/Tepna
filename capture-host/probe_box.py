@@ -56,14 +56,41 @@ def label(name: str) -> str:
     return re.sub(r"\s+[0-9A-F]{6,}$", "", name.strip())
 
 
-def read_status(path: str, now_s: float) -> dict:
-    """The daemon's status. Raises ValueError with a plain reason when it cannot be used."""
+def load_status(path: str) -> dict:
+    """The daemon's status of any age. Raises ValueError when it cannot be read or has another shape."""
     try:
-        age = now_s - os.stat(path).st_mtime
         with open(path, encoding="utf-8") as f:
             status = json.load(f)
     except (OSError, ValueError) as e:
         raise ValueError(f"cannot read the status file {path}: {type(e).__name__}") from e
+    why = wrong_shape(status)
+    if why:
+        raise ValueError(f"cannot use the status file {path}: {why}")
+    return status
+
+
+def wrong_shape(status) -> str | None:
+    """Why this is not a status of the daemon, or None. An absent table or field is allowed."""
+    if not isinstance(status, dict):
+        return "it holds no object"
+    for table, texts in (("adapter_hci", ("hci",)), ("devices", ("address", "adapter_effective"))):
+        rows = status.get(table)
+        if rows is None:
+            continue
+        if not isinstance(rows, dict) or not all(isinstance(r, dict) for r in rows.values()):
+            return f"`{table}` is not a table of objects"
+        if not all(isinstance(r.get(k), str | None) for r in rows.values() for k in texts):
+            return f"a field of `{table}` is not a text"
+    plans = [d.get("retry") for d in (status.get("devices") or {}).values()]
+    if not all(p is None or isinstance(p, dict) and (not p or {"next_at_ms", "why"} <= p.keys()) for p in plans):
+        return "a planned retry has no time or no reason"
+    return None
+
+
+def read_status(path: str, now_s: float) -> dict:
+    """The daemon's status. Raises ValueError with a plain reason when it cannot be used."""
+    status = load_status(path)
+    age = now_s - os.stat(path).st_mtime
     why = wrong_age(age, up_s())
     if why:
         raise ValueError(why)
@@ -104,6 +131,15 @@ def pick(all_sensors: list[Sensor], want: str) -> Sensor:
         names = ", ".join(s.label for s in all_sensors)
         raise ValueError(f"{want!r} fits {len(hit)} sensors; the box has: {names}")
     return hit[0]
+
+
+def pick_each(all_sensors: list[Sensor], wants: list[str]) -> list[Sensor]:
+    """One sensor for each word. Raises ValueError when two words fit one sensor: it would count two times."""
+    chosen = [pick(all_sensors, w) for w in wants]
+    twice = sorted({s.label for s in chosen if chosen.count(s) > 1})
+    if twice:
+        raise ValueError(f"two names fit one sensor: {', '.join(twice)}")
+    return chosen
 
 
 def refusal(now: _dt.datetime, max_min: float, ask=None) -> str | None:
@@ -161,12 +197,21 @@ def count(text: str) -> int:
     return v
 
 
-def taken(path: str, replace: bool) -> str | None:
-    """Why this output file cannot be written, or None. Asked before the radio, so no result is lost."""
-    if not os.path.isdir(os.path.dirname(os.path.abspath(path))):
+def taken(path: str, replace: bool, access=os.access) -> str | None:
+    """Why this output file cannot be written, or None. Asked before the radio, so no result is lost.
+    `access` stands in for the look at the permissions in the self-test."""
+    folder = os.path.dirname(os.path.abspath(path))
+    if not os.path.isdir(folder):
         return f"the folder of {path} does not exist"
-    if os.path.exists(path) and not replace:
-        return f"{path} exists. Give another name, or --replace"
+    if os.path.exists(path):
+        if not os.path.isfile(path):
+            return f"{path} is not a file"
+        if not replace:
+            return f"{path} exists. Give another name, or --replace"
+        if not access(path, os.W_OK):
+            return f"{path} has no write permission"
+    if not access(folder, os.W_OK | os.X_OK):
+        return f"the folder of {path} has no write permission"
     return None
 
 
@@ -203,6 +248,15 @@ def shared_legs() -> list[tuple[str, bool]]:
         """Do the start and the running probe refuse this answer about the daemon?"""
         return refusal(noon, 1, lambda: state) is not None, stop_reason(1, 2, lambda: state) is not None
 
+    def may(*yes: str):
+        """Permissions that allow a write to these paths only."""
+        return lambda path, _mode: path in yes
+
+    def shape(devices) -> bool:
+        return wrong_shape({"adapter_hci": table, "devices": devices}) is None
+
+    folder = os.path.dirname(here)
+    new = os.path.join(folder, "no-such-file")
     return [
         ("a daemon that is off is no refusal", daemon(False) == (False, False)),
         ("a daemon that runs is refused", daemon(True) == (True, True)),
@@ -212,16 +266,28 @@ def shared_legs() -> list[tuple[str, bool]]:
         ("an old status file is refused", wrong_age(STATUS_MAX_AGE_S + 1, 9000) is not None),
         ("a status file from the future is refused", wrong_age(-60, 9000) is not None),
         ("a status file from before the start of the box is refused", wrong_age(60, 59) is not None),
+        ("a status that is no object is refused", wrong_shape(None) is not None and wrong_shape([]) is not None),
+        ("an empty status has the right shape", wrong_shape({}) is None and shape(parts)),
+        ("a device that is no object is refused", not shape({"A": None})),
+        ("a device table that is a list is refused", not shape([1])),
+        ("an address that is no text is refused", not shape({"A": {"address": 1}})),
+        ("a retry with no time is refused", not shape({"A": {"retry": {"why": "x"}}})),
         ("a radio that is down is null", [s.hci for s in found] == ["hci0", None]),
         ("a start before 10:00 is refused", "between" in (refusal(day.replace(hour=9, minute=59), 1) or "")),
         ("an end after 18:00 is refused", "between" in (refusal(day.replace(hour=17, minute=50), 20) or "")),
         ("one fit is picked", pick(two, "sense") is two[1]),
         ("two fits are refused", raises(lambda: pick(two, "Polar"), "fits 2")),
         ("no fit is refused", raises(lambda: pick(two, "Muse"), "fits 0")),
+        ("two names for one sensor are refused", raises(lambda: pick_each(two, ["H10", "10"]), "one sensor")),
+        ("two names for two sensors are taken", pick_each(two, ["H10", "Sense"]) == two),
         ("a label holds no serial number", label("Polar H10 0123ABCD") == "Polar H10"),
         ("an existing output is refused", taken(here, False) is not None),
-        ("--replace takes an existing output", taken(here, True) is None),
+        ("--replace takes an existing output", taken(here, True, may(here, folder)) is None),
         ("an output folder that is absent is refused", taken(os.path.join(here, "x", "y"), True) is not None),
+        ("a folder as the output is refused", "not a file" in (taken(folder, True) or "")),
+        ("an output with no write permission is refused", taken(here, True, may(folder)) is not None),
+        ("a new output in a folder that can be written is taken", taken(new, False, may(folder)) is None),
+        ("a folder with no write permission is refused", taken(new, False, may()) is not None),
         ("a limit that is no number is refused", raises(lambda: amount("nan"))),
         ("a negative limit is refused", raises(lambda: amount("-1"))),
         ("a count of zero is refused", raises(lambda: count("0"))),

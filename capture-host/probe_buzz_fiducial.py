@@ -191,7 +191,8 @@ def write_pleth_file(path, rows):
         fh.write("Phone timestamp;sensor timestamp [ns];pleth;beat marker\n")
         for host_s, v, m in rows:
             stamp = _timemod.strftime("%Y-%m-%dT%H:%M:%S", _timemod.gmtime(host_s)) + f".{int((host_s % 1) * 1000):03d}"
-            fh.write(f"{stamp};0;{v};{m}\n")
+            # Blank, never 0, for the same reason as in `write_ppg2w_file`: this reply carries no time.
+            fh.write(f"{stamp};;{v};{m}\n")
 
 
 def pleth_out_path(out: str) -> str:
@@ -338,6 +339,11 @@ def blocked(a) -> str | None:
     return next(filter(None, (box.taken(p, a.replace) for p in files)), None)
 
 
+def free_link(guard=None) -> None:
+    """Exit 2 while the daemon holds the link, as each other refusal here does. `guard` is for the self-test."""
+    (guard or require_free_link)(exit_code=2)
+
+
 def legs() -> list[tuple[str, bool]]:
     def motion(before: float, after: float) -> bool | None:
         return locate_artifact([(9.5, 1, 1, before), (10.5, 1, 1, after)], 10.0)["detected"]
@@ -368,6 +374,7 @@ def legs() -> list[tuple[str, bool]]:
         ("no stream exits 2", result_code({}) == 2),
         ("each stream has its own file", len(set(outputs(arguments([*need, "--stream", "both"])))) == 2),
         ("one name for two streams is refused", "one file name" in (blocked(arguments(one_name)) or "")),
+        ("a held link exits 2", box.refuses(lambda _: free_link(lambda exit_code: sys.exit(exit_code)), [])),
         ("an unknown flag is refused", box.refuses(arguments, [*need, "--syn"])),
         ("no output name is refused", box.refuses(arguments, need[:2])),
     ]
@@ -381,7 +388,7 @@ def cli(argv: list[str]) -> int:
     if why:
         print(f"refused: {why}", file=sys.stderr)
         return 2
-    require_free_link()
+    free_link()
     print(f"input: the ring, stream {a.stream}")
     found: dict = {}
     try:

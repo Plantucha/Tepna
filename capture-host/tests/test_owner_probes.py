@@ -1381,7 +1381,7 @@ def test_the_record_command_line_names_what_is_missing(capsys):
 
 # the list for each tool: flags, output files, exit codes, self-test
 
-PROBES = [(p1, 36), (p3, 36), (calls, 54)]
+PROBES = [(p1, 48), (p3, 48), (calls, 69)]
 
 
 @pytest.mark.parametrize("probe, n", PROBES)
@@ -1455,3 +1455,51 @@ def test_a_record_with_no_message_and_a_report_with_no_input_are_no_pass(tmp_pat
     assert f"input: {rows}, 3 rows, 1 torn; journal, 0 lines" in said.err
     with pytest.raises(ValueError, match="no scan and no connect"):
         calls.report([{"k": "begin", "t": BASE}], ["x"], {})
+
+
+@pytest.mark.parametrize("text", ["null", "[]", '{"devices": {"Polar H10": null}}', '{"adapter_hci": []}'])
+def test_a_status_of_another_shape_is_a_refusal_in_each_reader(tmp_path, monkeypatch, free, capsys, text):
+    bad = tmp_path / "status.json"
+    bad.write_text(text)
+    out = str(tmp_path / "o.json")
+    pair = ["--a", "H10", "--a-radio", "hci0", "--b", "Sense", "--b-radio", "hci1"]
+    assert p1.main(["--sensor", "H10", "--status", str(bad), "--out", out]) == 2
+    assert p3.main([*pair, "--status", str(bad), "--out", out]) == 2
+    rows = tmp_path / "calls.jsonl"
+    rows.write_text("")
+    monkeypatch.setattr(calls.sys, "stdin", types.SimpleNamespace(buffer=io.BytesIO(b"x")))
+    assert calls.main(["report", "--rows", str(rows), "--status", str(bad)]) == 2
+    assert capsys.readouterr().err.count("cannot use the status file") == 3
+
+
+def test_a_status_of_another_shape_does_not_end_the_recorder(tmp_path):
+    bad = tmp_path / "status.json"
+    bad.write_text('{"devices": {"Polar H10": {"retry": {"why": "x"}}}}')
+    r, w = os.pipe()
+    os.close(w)
+    out = io.StringIO()
+    assert calls.record(r, str(bad), out) == 0
+    os.close(r)
+    assert [json.loads(x)["k"] for x in out.getvalue().splitlines()] == ["begin", "no-status", "stop"]
+
+
+def test_one_sensor_with_two_names_and_an_output_that_cannot_be_written_are_refused(
+    tmp_path, monkeypatch, free, status_file, capsys
+):
+    monkeypatch.setattr(p1, "run", None)  # a run would stop the test with an error
+    base = ["--status", status_file, "--sensor", "H10"]
+    assert p1.main([*base, "--sensor", "Polar H", "--out", str(tmp_path / "o")]) == 2
+    assert "two names fit one sensor: Polar H10" in capsys.readouterr().err
+    assert p1.main([*base, "--out", str(tmp_path), "--replace"]) == 2
+    assert "is not a file" in capsys.readouterr().err
+    monkeypatch.setattr(box.os, "access", lambda *_a: False)
+    assert (
+        box.taken(str(tmp_path / "o"), False, box.os.access)
+        == f"the folder of {tmp_path / 'o'} has no write permission"
+    )
+
+
+def test_a_record_of_no_time_is_refused(capsys):
+    with pytest.raises(SystemExit) as e:
+        calls.main(["commands", "--hours", "0", "--dir", "/tmp/a"])
+    assert e.value.code == 2 and "timeout" not in capsys.readouterr().out
