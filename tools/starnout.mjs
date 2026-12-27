@@ -954,6 +954,36 @@ export function selftest(say = console.log) {
   ok('conclude: the verdict is about the formula', byTable.verdict.status === 'FAIL' && byOld.verdict.status === 'PASS');
   ok('conclude: the proposal takes the formula first', byTable.proposal.startsWith('the table replaces') && byOld.proposal.startsWith('the formula stays'), [byTable.proposal, byOld.proposal]);
 
+  /* The printed object. Each figure has a different value, so a figure under a wrong name goes red. */
+  const made = { gate2: { agree: 37 }, rows: [], ...byTable, noAge: 25, noSignalFile: 1, description: ['made-up'] };
+  const out = report(() => made);
+  ok(
+    'report: each figure stands under its own name, and none is absent',
+    Object.keys(out).join(' ') === 'gate2 old table proposal noAge noSignalFile description verdict' &&
+      out.gate2.agree === 37 &&
+      out.old.result === 'fail' &&
+      out.old.pooled.median === round3(byTable.results.old.pooled.median) &&
+      out.table.result === 'pass' &&
+      out.table.pooled.median === 1 &&
+      out.old.pooled.median !== 1 &&
+      out.proposal === byTable.proposal &&
+      out.noAge === 25 &&
+      out.noSignalFile === 1 &&
+      out.description[0] === 'made-up' &&
+      out.verdict === byTable.verdict,
+    out
+  );
+  const shut = report(() => ({ gate2: { agree: 35 }, reason: 'gate 2 failed: made-up' }));
+  ok(
+    'report: a failed gate 2 prints its counts and the reason, and no figure of the second set',
+    Object.keys(shut).join(' ') === 'gate2 verdict' && shut.gate2.agree === 35 && shut.verdict.status === 'NOT_RUN' && shut.verdict.reason === 'gate 2 failed: made-up',
+    shut
+  );
+  ok(
+    'stamp: the list names these eight code files',
+    [...CODE_FILES].sort().join(' ') === 'clock.js ecgdex-dsp.js ecgdex-profile.js kernel-constants.js ppgdex-profile.js tools/build-core.js tools/ecg-physionet-differential.mjs tools/prist-score.mjs'
+  );
+
   /* a crash and a refusal */
   const boom = report((q) => {
     q.stage = 'a made-up stage';
