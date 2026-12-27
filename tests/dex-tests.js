@@ -1898,6 +1898,73 @@
       cap.renderGanglior(rG);
       T.ok('the footer counts only the rows the stream hides', els.gangBody.innerHTML.indexOf('+ 40 more') >= 0, 'html=' + JSON.stringify(els.gangBody.innerHTML.slice(-160)));
 
+      /* 9b · FOUR ROWS OF BOARD #29542. With readings 5 h apart no rate exists, so each figure in minutes is
+         null. The page printed `nullm` with the grade `ok`, and `23 gaps · null min`. */
+      var plain = function (h) {
+        return String(h)
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/\s+/g, ' ');
+      };
+      var statOf = function (label) {
+        var cell = String(els.qualityCard.innerHTML)
+          .split('<div class="q-stat">')
+          .filter(function (c) {
+            return c.indexOf(label) >= 0;
+          })[0];
+        return cell ? [/class="q-val ([a-z]+)"/.exec(cell)[1], plain(/class="q-val [a-z]+">([^<]*)</.exec(cell)[1]), plain(cell.split('q-sub">')[1] || '')] : ['no tile', '', ''];
+      };
+      var rN = fixture();
+      rN.nGaps = 23;
+      rN.gapMin = rN.warmupMin = rN.compMin = null;
+      cap.renderQuality(rN);
+      ['Warm-up suppressed', 'Compression lows'].forEach(function (l) {
+        var st = statOf(l);
+        T.eq('row 1 · with no rate the tile ' + l + ' prints a dash with no grade', st.slice(0, 2), ['neutral', '\u2014']);
+        T.ok('row 1 · …and the tile gives the reason', st[2].indexOf('cadence not measured') >= 0, st[2]);
+      });
+      box.__fixture = rN;
+      cap.runPipeline({});
+      T.ok(
+        'row 1 · the gap line of the tile Sensor active names no `null min`',
+        tileOf('Sensor active').indexOf('null') < 0 && tileOf('Sensor active').indexOf('23 gaps') >= 0,
+        tileOf('Sensor active')
+      );
+      T.ok('row 1 · …and it gives the reason', tileOf('Sensor active').indexOf('cadence not measured') >= 0, tileOf('Sensor active'));
+      T.eq('row 1 · the row Compression flagged has no grade', gradeOfRow('Compression flagged'), 'neutral');
+      var rM = fixture();
+      rM.nGaps = 1;
+      rM.gapMin = 15;
+      rM.warmupMin = 60;
+      cap.renderQuality(rM);
+      T.eq(
+        'CONTROL · measured minutes keep the number and the grade',
+        [statOf('Warm-up suppressed').slice(0, 2), statOf('Compression lows').slice(0, 2)],
+        [
+          ['warn', '60m'],
+          ['ok', '0m']
+        ]
+      );
+      box.__fixture = rM;
+      cap.runPipeline({});
+      T.ok('CONTROL · a measured gap keeps its minutes', tileOf('Sensor active').indexOf('1 gap · 15 min') >= 0, tileOf('Sensor active'));
+      T.eq('CONTROL · a measured 0 of compression keeps its grade', gradeOfRow('Compression flagged'), 'ok');
+      box.__fixture = fixture();
+      cap.runPipeline({});
+
+      /* Row 3 · with no event the sample line showed a time and a confidence that nothing measured. */
+      var rE = fixture();
+      cap.renderGanglior(rE);
+      var shape = plain(els.gangBody.innerHTML);
+      T.ok(
+        'row 3 · with no event the sample line holds no time and no confidence',
+        shape.indexOf('Canonical bus shape') >= 0 && !/\d\d:\d\d:\d\d/.test(shape) && !/"conf":\s*[\d.]/.test(shape),
+        shape.slice(0, 300)
+      );
+      rE.events = [{ t: '04:10:00', impulse: 'dawn_surge', node: 'GlucoDex', conf: 0.7, meta: {} }];
+      cap.renderGanglior(rE);
+      shape = plain(els.gangBody.innerHTML);
+      T.ok('row 3 · with an event the sample line is that event, with its own name', shape.indexOf('"t":"04:10:00", "impulse":"dawn_surge", "node":"GlucoDex", "conf":0.7') >= 0, shape.slice(0, 400));
+
       /* ── 10 · THE NIGHT-ALIGNMENT VERDICT AND THE HYPO SCOPE (Tern batch 134 F1–F3) ──────────
          Three defects of one mechanism, so they share this harness: the page held no ECG SPAN, only an
          ECG START, and every same-night claim was built on it.
@@ -1929,6 +1996,24 @@
         for (var k in extra || {}) rec[k] = extra[k];
         return { recording: rec, morphology: { intervals: { qtcBazett: 500, pr: 160, qrsDur: 90, stLevel: 20, pWaveResolved: true } } };
       }
+
+      /* Row 2 of board #29542 · two night readings give no night risk, and the page printed `null`. */
+      var rR = fusionFixture();
+      rR.cv = 40;
+      rR.fusion = cap.computeFusion(rR, ecgJson(CGM0, { durSec: 3600 }));
+      T.eq('row 2 · the fixture withholds the night risk', rR.fusion.nocturnalGlucoseRisk, null);
+      cap.renderFusion(rR);
+      var riskPill = plain((/<b>→ nocturnal_glucose_risk<\/b>[^]*?<\/div>/.exec(els.fusionBody ? els.fusionBody.innerHTML : els.fusionCard.innerHTML) || [''])[0]);
+      T.ok('row 2 · the pill prints a dash and the reason', riskPill.indexOf('\u2014') >= 0 && riskPill.indexOf('null') < 0 && /10 or fewer readings from 00:00 to 06:00/.test(riskPill), riskPill);
+      cap.renderTable(rR);
+      var riskRow =
+        (box.__summaryRows || []).filter(function (x) {
+          return x[0] === '→ nocturnal_glucose_risk';
+        })[0] || [];
+      T.ok('row 2 · the row of the table gives the same reason', riskRow[1] !== 'null' && /10 or fewer readings from 00:00 to 06:00/.test(String(riskRow[5])), JSON.stringify(riskRow));
+      rR.fusion.nocturnalGlucoseRisk = 0.41;
+      cap.renderFusion(rR);
+      T.ok('CONTROL · a measured night risk prints its number', /nocturnal_glucose_risk<\/b> 0\.41/.test(els.fusionBody ? els.fusionBody.innerHTML : els.fusionCard.innerHTML));
 
       /* 10a · THE SPAN ITSELF. An end read from the file and an end derived from the declared length
          are different facts, so the basis travels with the number, and neither is invented. */
