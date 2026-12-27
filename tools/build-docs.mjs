@@ -40,7 +40,7 @@
  * the tracked `docs/` deploy tree and the stamped root twins, and CI re-checks that tree with
  * `--check`. A run launched from another worktree would rebuild the shared root's `docs/` and leave
  * this checkout stale, so the writing form resolves the write tree through `writeRootOrDie`.
- * `--check` and `--list-owned` write nothing, so they keep their own reach, and so does every read of
+ * `--check`, `--list-owned` and `--selftest` write nothing, so they keep their own reach, and so does every read of
  * a root twin.
  */
 import { createHash } from 'node:crypto';
@@ -80,32 +80,6 @@ function refusedScripts(html) {
 /** Replaces each link that `drop` names with a plain span of the class `cls`, outside the scripts. */
 function delinkText(html, drop, cls) {
   return pageText(html, (t) => t.replace(/<a\b[^>]*?\bhref="([^"]+)"[^>]*?>([\s\S]*?)<\/a>/gi, (m, href, inner) => (drop(href) ? `<span class="${cls}">${inner}</span>` : m)));
-}
-
-/* The self-test uses made-up text, reads no page and writes nothing. The drift rules have their own
-   legs in the probe `buildDocsDriftProbe` (tests/run-tests.mjs), which plants one fault at a time. */
-if (IS_CLI && process.argv.includes('--selftest')) {
-  const code = `x('<a href="gone.html">G</a>')`;
-  const hash = createHash('sha256').update(code).digest('base64');
-  const page = (js) => `<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-${hash}'"><a href="gone.html">G</a><script>${js}</script><a href="kept.html">K</a>`;
-  const out = delinkText(page(code), (h) => h === 'gone.html', 'off');
-  const legs = [
-    ['a dropped link in the page text becomes a span', out.includes('"><span class="off">G</span><script>')],
-    ['a kept link stays a link', out.endsWith('<a href="kept.html">K</a>')],
-    ['a link inside a script stays as it is', out.includes(`<script>${code}</script>`)],
-    ['the policy accepts the script after the change of the page', refusedScripts(out) === 0],
-    ['a changed script is counted as refused', refusedScripts(page(code + ';')) === 1],
-    ['a changed inlined module is counted as refused', refusedScripts(page(code) + '<script data-inline-src="x.js">1</script>') === 1],
-    ['a script from a file is not counted', refusedScripts(page(code) + '<script src="x.js"></script>') === 0],
-    ['a data block is not a script that runs', refusedScripts(page(code) + '<script type="application/ld+json">{}</script>') === 0],
-    ['a page with no hash in its policy gives 0', refusedScripts('<script>1</script>') === 0],
-    ['an unknown flag is refused', !checkArgv(['--chek'], ARGV).ok],
-    ['CONTROL: the call of package.json is accepted', checkArgv(['--check'], ARGV).ok]
-  ];
-  const bad = legs.filter((l) => !l[1]);
-  for (const [name] of bad) console.error(`✗ ${name}`);
-  console.log(bad.length ? `build-docs: ${bad.length} of ${legs.length} selftests failed` : `all ${legs.length} selftests passed`);
-  process.exit(bad.length ? 1 : 0);
 }
 
 /* Every read keeps its own reach, so this starts at the tool's own checkout. A WRITING run reassigns
@@ -168,10 +142,12 @@ const LIST_OWNED = process.argv.includes('--list-owned');
    reported as ✓, i.e. the tool doing the exact thing it exists to prevent. The doctrine says the
    generated set is ASKED FOR, NEVER GUESSED; `docs/` was the one place it guessed. Now it can ask. */
 const OWNED = new Set();
-const CHECK = process.argv.includes('--check') || LIST_OWNED;
+const SELFTEST = IS_CLI && process.argv.includes('--selftest');
+const CHECK = process.argv.includes('--check') || LIST_OWNED || SELFTEST;
 const FORCE_DELINK = process.argv.includes('--force-delink');
+
 /* The write tree (header, THE WRITE READING). A writing run must agree with the caller's checkout.
-   A `--check` or `--list-owned` run writes nothing, so it keeps its own reach. */
+   A `--check`, `--list-owned` or `--selftest` run writes nothing, so it keeps its own reach. */
 if (!CHECK) ROOT = writeRootOrDie(import.meta.url);
 const DEPLOY = join(ROOT, DEPLOY_REL);
 
@@ -809,6 +785,32 @@ for (const [rel] of stampRules) {
 }
 
 // ── report ──────────────────────────────────────────────────────────────────
+/* The self-test judges made-up text. It runs as `--check` does up to here, so it writes nothing, and a
+   tool that cannot load its inputs or read the pages has no green self-test. The drift rules have their
+   own legs in the probe `buildDocsDriftProbe` (tests/run-tests.mjs), which plants one fault at a time. */
+if (SELFTEST) {
+  const code = `x('<a href="gone.html">G</a>')`;
+  const hash = createHash('sha256').update(code).digest('base64');
+  const page = (js) => `<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-${hash}'"><a href="gone.html">G</a><script>${js}</script><a href="kept.html">K</a>`;
+  const out = delinkText(page(code), (h) => h === 'gone.html', 'off');
+  const legs = [
+    ['a dropped link in the page text becomes a span', out.includes('"><span class="off">G</span><script>')],
+    ['a kept link stays a link', out.endsWith('<a href="kept.html">K</a>')],
+    ['a link inside a script stays as it is', out.includes(`<script>${code}</script>`)],
+    ['the policy accepts the script after the change of the page', refusedScripts(out) === 0],
+    ['a changed script is counted as refused', refusedScripts(page(code + ';')) === 1],
+    ['a changed inlined module is counted as refused', refusedScripts(page(code) + '<script data-inline-src="x.js">1</script>') === 1],
+    ['a script from a file is not counted', refusedScripts(page(code) + '<script src="x.js"></script>') === 0],
+    ['a data block is not a script that runs', refusedScripts(page(code) + '<script type="application/ld+json">{}</script>') === 0],
+    ['a page with no hash in its policy gives 0', refusedScripts('<script>1</script>') === 0],
+    ['an unknown flag is refused', !checkArgv(['--chek'], ARGV).ok],
+    ['CONTROL: the call of package.json is accepted', checkArgv(['--check'], ARGV).ok]
+  ];
+  const bad = legs.filter((l) => !l[1]);
+  for (const [name] of bad) console.error(`✗ ${name}`);
+  console.log(bad.length ? `build-docs: ${bad.length} of ${legs.length} selftests failed` : `all ${legs.length} selftests passed`);
+  process.exit(bad.length ? 1 : 0);
+}
 if (LIST_OWNED) {
   for (const rel of Array.from(OWNED).sort()) console.log(rel.startsWith('docs/') ? rel : DEPLOY_REL + '/' + rel);
   process.exit(0);
