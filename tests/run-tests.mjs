@@ -980,6 +980,7 @@ function readSources() {
     'cpapdex-dsp.js',
     'cpapdex-edf.js',
     'cpapdex-app.js',
+    'index.html', // the start page: its demo links are held against the apps
     'cpapdex-fusion.js',
     'ecgdex-morph.js',
     'ppgdex-morph.js',
@@ -4688,6 +4689,9 @@ async function main() {
           if (existsSync(join(ROOT, rel))) put(rel, readFileSync(join(ROOT, rel)));
         }
         for (const f of readdirSync(ROOT)) if (/\.(json|md)$/.test(f) && statSync(join(ROOT, f)).isFile()) put(f, readFileSync(join(ROOT, f)));
+        // The demo files of CPAPDex: the builder reads their list from the app and copies them to docs/.
+        put('cpapdex-app.js', readFileSync(join(ROOT, 'cpapdex-app.js')));
+        for (const f of readdirSync(join(ROOT, 'uploads'))) if (/^20260613_231433_\w+\.edf$/.test(f)) put(join('uploads', f), readFileSync(join(ROOT, 'uploads', f)));
         const settle = run([]);
         const control = run(['--check']);
         const results = plants.map((pl) => {
