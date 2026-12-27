@@ -51885,7 +51885,7 @@
       };
       /* The shim IS the realm the orchestrator was handed. `gp === null` states "this page ships no
          provenance module", and `gp === undefined` leaves the shim silent about it. */
-      function emitOpts(name, gp, doc) {
+      function emitOpts(name, gp, doc, so) {
         var opts = null;
         function cap(_input, o) {
           opts = o || {};
@@ -51908,17 +51908,26 @@
             },
             buildNodeExport: cap
           };
-        SO[name](FRAME, sh);
+        (so || SO)[name](FRAME, sh);
         return opts;
       }
       /* E8 of Tern #29119 · the two nodes with no `document` get the hashes of the page that computes. */
       var page = function (m, c) {
         return { documentElement: { dataset: { manifestHash: m, computeHash: c } } };
       };
+      /* Data Unifier and OverDex hand over a shim with no `document`, so the module reads the page it runs in
+         (Swift #29667). This second copy of the module runs in a made-up page. */
+      var host = { document: page('0123456789ab', 'ba9876543210') };
+      new Function('globalThis', 'module', (env.sources || {})['signal-orchestrate.js'])(host, undefined);
       ['emitPpgNodeExport', 'emitEcgNodeExport'].forEach(function (name) {
         var code = function (doc) {
           return emitOpts(name, GP, doc).code;
         };
+        T.eq(name + ' · a shim silent about the page gives the hashes of the page it runs in', emitOpts(name, GP, undefined, host.SignalOrchestrate).code, {
+          manifestHash: '0123456789ab',
+          computeHash: 'ba9876543210'
+        });
+        T.eq(name + ' · a shim that states "no document" gives null on that same page', emitOpts(name, GP, null, host.SignalOrchestrate).code, null);
         T.eq(name + ' · the page gives its two hashes', code(page('0123456789ab', 'ba9876543210')), { manifestHash: '0123456789ab', computeHash: 'ba9876543210' });
         T.eq(
           name + ' · no stamp, half a stamp or a stamp that is no hash gives null',
@@ -186464,6 +186473,17 @@
       // headless without a bundle identity — honest, and loud
       var res0 = OD.compute({ text: input });
       var b0 = res0 && res0.nights && res0.nights[0] && res0.nights[0].measurement && res0.nights[0].measurement.odi4;
+      var withCode = Object.keys(res.nights[0].measurement).map(function (k) {
+        return res.nights[0].measurement[k];
+      });
+      T.ok(
+        'an identity → every block gives it and no block gives a reason',
+        withCode.length > 0 &&
+          withCode.every(function (b) {
+            return b.code && b.code.manifestHash === CODE.manifestHash && b.code.computeHash === CODE.computeHash && !('codeReason' in b);
+          }),
+        withCode.length + ' blocks'
+      );
       T.ok('no bundle identity → code:null WITH a reason', !!b0 && b0.code === null && typeof b0.codeReason === 'string', b0 ? b0.codeReason : 'no block');
       var v0 = b0 ? MB.validateMeasurement(b0, { resolveMetric: resolve }) : { ok: true, errors: [] };
       T.ok(
@@ -186717,6 +186737,17 @@
       // headless without a bundle identity — honest, and loud
       var res0 = ED.compute({ text: input });
       var b0 = res0 && res0.measurement && res0.measurement.rmssd;
+      var withCode = Object.keys((res && res.measurement) || {}).map(function (k) {
+        return res.measurement[k];
+      });
+      T.ok(
+        'an identity → every block gives it and no block gives a reason',
+        withCode.length > 0 &&
+          withCode.every(function (b) {
+            return b.code && b.code.manifestHash === CODE.manifestHash && b.code.computeHash === CODE.computeHash && !('codeReason' in b);
+          }),
+        withCode.length + ' blocks'
+      );
       T.ok('no bundle identity → code:null WITH a reason', !!b0 && b0.code === null && typeof b0.codeReason === 'string', b0 ? b0.codeReason : 'no block');
       var v0 = b0 ? MB.validateMeasurement(b0, { resolveMetric: resolve }) : { ok: true, errors: [] };
       T.ok(
@@ -186958,6 +186989,17 @@
         T.ok('…and the light export still has NO hrv block (the block adds lineage, not a rich payload)', !('hrv' in light));
         var res0 = PD.compute({ text: input });
         var b0 = res0 && res0.measurement && res0.measurement.rmssd;
+        var withCode = Object.keys((res && res.measurement) || {}).map(function (k) {
+          return res.measurement[k];
+        });
+        T.ok(
+          'an identity → every block gives it and no block gives a reason',
+          withCode.length > 0 &&
+            withCode.every(function (b) {
+              return b.code && b.code.manifestHash === CODE.manifestHash && b.code.computeHash === CODE.computeHash && !('codeReason' in b);
+            }),
+          withCode.length + ' blocks'
+        );
         T.ok('no bundle identity → code:null WITH a reason', !!b0 && b0.code === null && typeof b0.codeReason === 'string', b0 ? b0.codeReason : 'no block');
         var v0 = b0 ? MB.validateMeasurement(b0, { resolveMetric: resolve }) : { ok: true, errors: [] };
         T.ok(
