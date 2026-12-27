@@ -449,13 +449,18 @@ function ppgFootTimes(text, runsText, opts) {
      agreed. This lane threw the count away, so a surface fed by it could not say whether the
      stream behind a row was corrected. The signs and the majority are read BEFORE the pass:
      after it the dissenter carries the majority sign and the night reads unanimous. */
-  var polSigns = ConsensusDissent.signsOf(per);
-  var polMaj = PPGDSP.consensusSign(polSigns);
+  var polVote = PPGDSP.polarityVote(per, rec.fs);
+  var polSigns = polVote.signs;
+  var polMaj = polVote.maj;
   /* The re-detection reads `chIn`, not `rec.ch`: a dissenter re-detected over the raw channel while
      its peers were detected over the held one would carry two different inputs in one consensus. */
-  var polCorrected = PPGDSP.applyConsensusPolarity(per, function (i, sgn) {
-    return PPGDSP.detectChannel(chIn[i], rec.fs, sgn);
-  });
+  var polCorrected = PPGDSP.applyConsensusPolarity(
+    per,
+    function (i, sgn) {
+      return PPGDSP.detectChannel(chIn[i], rec.fs, sgn);
+    },
+    rec.fs
+  );
   var polStamp = ConsensusDissent.stampOf(polSigns, polMaj, polCorrected);
   var refIdx = 0,
     best = -1;
