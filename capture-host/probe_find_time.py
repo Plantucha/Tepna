@@ -8,22 +8,27 @@ sensor 20 times and reports the SLOWEST answer, not the mean. It scans only: no 
 
 THE OWNER RUNS THIS, between 10:00 and 17:30, with the sensors worn:
 
-    sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 30
+    sudo -n /usr/local/lib/tepna/tepna-restart.sh stop 25
     cd /opt/tepna/capture-host
-    .venv/bin/python probe_find_time.py --sensor H10 --sensor Verity --sensor Muse --out ~/p1.json
+    .venv/bin/python probe_find_time.py --sensor H10 --sensor Sense --sensor Muse --max-min 20 --out ~/p1.json
     sudo -n /usr/local/lib/tepna/tepna-restart.sh restart
 
-Name only the sensors that you wear. The daemon comes back by itself after 30 minutes. The probe ends after
-25 minutes at the latest, and it ends at once when the daemon is back.
+Give the stop between minute 01 and 03 of a half hour. The watchdog runs at minutes 00 and 30, and it starts
+a stopped daemon again. The daemon comes back by itself after 25 minutes. With `--max-min 20` the probe ends
+after 20 minutes at the latest, and it ends at once when the daemon is back.
+
+Name only the sensors that you wear. `Sense` is the Verity: its name on a box can be `Polar Sense`.
 
 READING IT. A sensor that never answers was not worn, was linked to a phone, or was out of range. The probe
 cannot tell which, so it leaves that sensor out of the count. One missed scan of a sensor that did answer
 another time is a FAIL.
+
+EXIT CODES: 0 PASS, 1 FAIL, 2 for a refusal and for a run that could not look or did not finish.
+`--selftest` as the only argument runs the rules on made-up input, with no radio.
 """
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import json
 import statistics
@@ -32,6 +37,7 @@ import time
 
 import probe_box as box
 import verdict as VD
+from tools import probe_legs
 
 try:
     from bleak import BleakScanner
@@ -158,36 +164,49 @@ def verdict_sample() -> dict:
     return verdict_object([row], 3, None)
 
 
+def arguments(argv: list[str]):
+    ap = box.parser("P1: the time to the first answer of a worn sensor")
+    ap.add_argument("--sensor", action="append", required=True, help="a part of the sensor name; repeat it")
+    ap.add_argument("--scans", type=box.count, default=20)
+    ap.add_argument("--max-min", type=box.amount, default=25.0)
+    ap.add_argument("--status", default=box.STATUS_PATH)
+    ap.add_argument("--out", required=True, help="the result file")
+    ap.add_argument("--replace", action="store_true", help="write over an existing result file")
+    return ap.parse_args(argv)
+
+
+def unplaced(sensors: list[box.Sensor]) -> list[str]:
+    """The sensors for which the status file names no radio."""
+    return [s.label for s in sensors if s.hci is None]
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--selftest"]:
+        return box.selftest(probe_legs.shared(box) + probe_legs.find_time(sys.modules[__name__]))
     if argv == ["--verdict-sample"]:  # what the adoption gate reads: made-up numbers, no radio
         print(json.dumps(verdict_sample()))
         return 0
-    ap = argparse.ArgumentParser(description="P1: the time to the first answer of a worn sensor")
-    ap.add_argument("--sensor", action="append", required=True, help="a part of the sensor name; repeat it")
-    ap.add_argument("--scans", type=int, default=20)
-    ap.add_argument("--max-min", type=float, default=25.0)
-    ap.add_argument("--status", default=box.STATUS_PATH)
-    ap.add_argument("--out", required=True, help="the result file")
-    a = ap.parse_args(argv)
-    why = box.refusal(box.local_now(), a.max_min)
+    a = arguments(argv)
+    why = box.taken(a.out, a.replace) or box.refusal(box.local_now(), a.max_min)
     try:
         known = box.sensors(box.read_status(a.status, time.time()))
-        chosen = [box.pick(known, w) for w in a.sensor]
+        chosen = box.pick_each(known, a.sensor)
     except ValueError as e:
         why = why or str(e)
         chosen = []
-    lost = [s.label for s in chosen if s.hci is None]
+    lost = unplaced(chosen)
     if lost:
         why = why or f"the status file names no radio for: {', '.join(lost)}"
     if why:
         print(f"refused: {why}", file=sys.stderr)
         return 2
+    print(f"input: {a.status}, {len(chosen)} of its {len(known)} sensors")
     rows, early = asyncio.run(run(chosen, a.scans, time.monotonic() + a.max_min * 60))
     obj = verdict_object(rows, a.scans, early)
     VD.write(a.out, obj)
     print(prose(obj))
-    return 0
+    return box.exit_code(obj["status"])
 
 
 if __name__ == "__main__":

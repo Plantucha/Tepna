@@ -13,6 +13,7 @@
 import asyncio
 import calendar
 import re
+import runpy
 import time as _time
 
 import pytest
@@ -275,7 +276,7 @@ def test_the_only_device_state_writes_are_whitelisted(tmp_path, monkeypatch):
 def test_module_has_a_cli_guard():
     src = module_source("probe_buzz_fiducial.py")
     assert 'if __name__ == "__main__":' in src
-    assert "require_free_link()" in src
+    assert "    free_link()\n" in src
 
 
 def test_a_decoy_frame_is_filtered_not_collected(tmp_path, monkeypatch, capsys):
@@ -580,8 +581,8 @@ def test_write_pleth_file_keeps_the_marker_in_its_own_column(tmp_path):
     write_pleth_file(path, [(1_700_000_000.25, 80, 0), (1_700_000_000.26, 156, 1)])
     lines = open(path).read().splitlines()
     assert lines[0] == "Phone timestamp;sensor timestamp [ns];pleth;beat marker"
-    assert lines[1].endswith(";0;80;0")
-    assert lines[2].endswith(";0;156;1")
+    assert lines[1].endswith(";;80;0")
+    assert lines[2].endswith(";;156;1")
     assert re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3};", lines[1])
 
 
@@ -606,7 +607,9 @@ def test_both_mode_polls_both_opcodes_and_writes_two_files(tmp_path, monkeypatch
     ring = _Ring()
     _install(monkeypatch, ring)
     out = str(tmp_path / "b.txt")
-    assert _run(probe.main("MAC", 1.0, 2.0, out, False, "both")) == 0
+    found: dict = {}
+    assert _run(probe.main("MAC", 1.0, 2.0, out, False, "both", None, None, found)) == 0
+    assert sorted(found) == ["pleth", "raw"]  # the exit code reads these
     txt = capsys.readouterr().out
     assert oxyii.OP_SAMPLES_A in ring.writes and oxyii.OP_RT_PPG in ring.writes
     assert "streams: raw=80 pleth=80" in txt
@@ -742,7 +745,7 @@ def test_the_pleth_stamp_reads_the_rows_own_host_second(tmp_path):
     instead of one each move these characters."""
     path = str(tmp_path / "p.txt")
     write_pleth_file(path, [(1_700_000_001.9991, 80, 0)])
-    assert open(path).read().splitlines()[1] == "2023-11-14T22:13:21.999;0;80;0"
+    assert open(path).read().splitlines()[1] == "2023-11-14T22:13:21.999;;80;0"
 
 
 # ── the session's own cadence, boundaries and order ────────────────────────────────────────────────
@@ -863,3 +866,148 @@ def test_the_session_spreads_each_later_raw_reply_over_the_gap_since_the_previou
         assert len(set(cur)) == 20, cur
         assert cur == sorted(cur)
         assert min(cur) > max(prev), (prev[-1], cur[0])
+
+
+# ── the radio option ──────────────────────────────────────────────────────────────────────────────
+
+
+def test_a_named_radio_reaches_the_client_and_no_name_pins_nothing(tmp_path, monkeypatch):
+    for adapter, want in (
+        ("hci2", {"timeout": 25.0, "bluez": {"adapter": "hci2"}}),
+        (None, {"timeout": 25.0}),
+    ):
+        ring = _Ring()
+        _install(monkeypatch, ring)
+        assert _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"), adapter=adapter)) == 0
+        assert ring.ctor == ("MAC", want)
+
+
+@pytest.mark.parametrize("more, want", [(["--adapter", "hci2"], {"adapter": "hci2"}), ([], None)])
+def test_the_command_line_hands_the_radio_to_the_client(monkeypatch, tmp_path, capsys, more, want):
+    """The whole script runs up to its connect, so a flag that `main` never receives fails here."""
+    seen = []
+
+    class _Stop(Exception):
+        pass
+
+    def _client(addr, **kw):
+        seen.append((addr, kw.get("bluez")))
+        raise _Stop(addr)
+
+    monkeypatch.setattr("bleak.BleakClient", _client)
+    monkeypatch.setattr("link_guard.require_free_link", lambda exit_code: None)
+    monkeypatch.setattr("sys.argv", ["probe_buzz_fiducial.py", "--address", "MAC", "--out", str(tmp_path / "o"), *more])
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(probe.__file__, run_name="__main__")
+    assert e.value.code == 2 and seen == [("MAC", want)]
+    said = capsys.readouterr()
+    assert "no result: _Stop." in said.err and "MAC" not in said.out + said.err  # no address in a refusal
+
+
+# the list for each tool: flags, output files, exit codes, self-test
+
+
+def test_the_self_test_prints_its_count_and_opens_no_link(monkeypatch, capsys):
+    monkeypatch.setattr(probe, "require_free_link", None)
+    assert probe.cli(["--selftest"]) == 0
+    assert capsys.readouterr().out == "selftest: 55 legs, 0 red\n"
+
+
+def _cli(monkeypatch, tmp_path, found, *more):
+    """The command with a made-up session that finds `found`; `asked` holds what `main` received."""
+    asked = []
+
+    async def session(*a):
+        asked.append(a[:-1])
+        a[-1].update({k: {"detected": v} for k, v in found.items()})
+        return 0
+
+    monkeypatch.setattr(probe, "main", session)
+    monkeypatch.setattr(probe, "require_free_link", lambda exit_code: None)
+    return probe.cli(["--address", "MAC", "--out", str(tmp_path / "o.txt"), *more]), asked
+
+
+@pytest.mark.parametrize("found, rc", [({"raw": True}, 0), ({"raw": False}, 1), ({"raw": None}, 2), ({}, 2)])
+def test_the_exit_code_is_the_finding(monkeypatch, tmp_path, capsys, found, rc):
+    got, asked = _cli(monkeypatch, tmp_path, found)
+    assert got == rc
+    assert asked == [("MAC", 5.0, 10.0, str(tmp_path / "o.txt"), False, "raw", None, None)]
+    assert capsys.readouterr().out == "input: the ring, stream raw\n"
+
+
+def test_an_output_that_exists_is_refused_before_the_link(monkeypatch, tmp_path, capsys):
+    old = tmp_path / "o_PLETH.txt"
+    old.write_text("old")
+    assert _cli(monkeypatch, tmp_path, {"raw": True}) == (0, [_ANY])  # the raw stream writes no pleth file
+    assert _cli(monkeypatch, tmp_path, {"raw": True}, "--stream", "both") == (2, [])
+    assert "o_PLETH.txt exists. Give another name, or --replace" in capsys.readouterr().err
+    assert old.read_text() == "old"
+    assert _cli(monkeypatch, tmp_path, {"pleth": True}, "--stream", "pleth", "--replace")[0] == 0
+    same = ["--stream", "both", "--out-pleth", str(tmp_path / "o.txt")]
+    assert _cli(monkeypatch, tmp_path, {}, *same, "--replace") == (2, [])
+    assert "the two streams have one file name" in capsys.readouterr().err
+
+
+class _Any:
+    def __eq__(self, _other):
+        return True
+
+
+_ANY = _Any()
+
+
+def test_a_held_link_exits_2_before_the_session(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr("link_guard.daemon_holds_link", lambda *_a: True)
+    with pytest.raises(SystemExit) as e:
+        probe.cli(["--address", "MAC", "--out", str(tmp_path / "o.txt")])
+    assert e.value.code == 2
+
+
+def test_the_help_names_each_flag(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    monkeypatch.setenv("NO_COLOR", "1")
+    with pytest.raises(SystemExit) as e:
+        probe.arguments(["--help"])
+    said = " ".join(capsys.readouterr().out.split())
+    assert e.value.code == 0
+    for words in (
+        "One buzz of the ring, in its own optical stream",
+        "the 0x05 file",
+        "push 0xC0 SET_UTC_TIME (host→ring RTC) before capture",
+        "which optical buffer to poll",
+        "the 0x03 file; derived from --out when absent",
+        "hciN, the radio to use; the BlueZ default when absent",
+        "write over an existing output file",
+    ):
+        assert words in said
+
+
+def test_the_command_line_refuses_what_it_cannot_use(capsys):
+    need = ["--address", "x", "--out", "o"]
+    a = probe.arguments([*need, "--pre", "2", "--post", "3"])
+    assert (a.pre, a.post) == (2.0, 3.0)
+    for argv in (need[2:], [*need, "--pre", "nan"], [*need, "--post", "nan"], [*need, "--stream", "x"]):
+        with pytest.raises(SystemExit) as e:
+            probe.arguments(argv)
+        assert e.value.code == 2
+
+
+@pytest.mark.parametrize("stream, want", [("raw", ["o.t"]), ("pleth", ["o_PLETH.t"]), ("both", ["o.t", "o_PLETH.t"])])
+def test_the_files_of_each_stream(stream, want):
+    assert probe.outputs(probe.arguments(["--address", "x", "--out", "o.t", "--stream", stream])) == want
+
+
+def test_the_session_gets_the_pleth_file_and_the_radio(monkeypatch, tmp_path):
+    other = str(tmp_path / "p.txt")
+    rc, asked = _cli(monkeypatch, tmp_path, {"raw": True}, "--out-pleth", other, "--adapter", "hci1")
+    assert rc == 0 and asked[0][-2:] == (other, "hci1")
+
+
+def test_a_lost_link_is_exit_2_with_the_class_of_the_error_only(monkeypatch, tmp_path, capsys):
+    async def lost(*_a):
+        raise ConnectionError("MAC")
+
+    monkeypatch.setattr(probe, "main", lost)
+    monkeypatch.setattr(probe, "require_free_link", lambda exit_code: None)
+    assert probe.cli(["--address", "MAC", "--out", str(tmp_path / "o")]) == 2
+    assert capsys.readouterr().err == "no result: ConnectionError. A line above says if the buzz fired.\n"

@@ -182,7 +182,7 @@
             { "max": 1,   "label": "Normal",                        "class": "ok" },
             { "max": 5,   "label": "Borderline",                    "class": "warn" },
             { "max": 10,  "label": "Elevated — possible TECA",      "class": "bad" },
-            { "max": null, "label": "High — ASV evaluation",        "class": "bad" }
+            { "max": null, "label": "High — clinical review",        "class": "bad" }
           ]
         },
         {

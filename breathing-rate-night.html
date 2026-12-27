@@ -8680,6 +8680,125 @@ body.fn-page .kpis.wide {
   }
 
   /* ════════════════════════════════════════════════════════════════════════
+   THE SIGN OF THE FLOW — read from the shape of the breaths, never corrected
+   Zero-crossing counting takes a rise as the start of inspiration. A flow of the opposite sign
+   swaps the two halves of each breath, and noise can then double the count while I:E reads normal,
+   so neither figure can show the fault. Two tests of the shape must agree:
+     A · the PAUSE at the end of expiration. The flow rests, then RISES. Turned over, it then falls.
+     B · the DECAY. Expiration peaks early and falls slowly, so the slow fall is in the negative lobe.
+   A pressure-support breath whose flow ends before the machine cycles, with a round expiration, has the
+   same shape as a turned flow. It reads `opposite` with a correct sign (Tern #28771), so `opposite`
+   names two causes and is no proof. All else is `unknown` with one reason. `spans` holds [onset, next onset] of each uncut breath, `ps`
+   and `pc` are the sums and the counts of the finite cells. Nothing here turns the signal over.
+   ════════════════════════════════════════════════════════════════════════ */
+  var CP_SIGN = { minFs: 10, minBreaths: 30, minPauseShare: 0.5, voteShare: 0.9, minLobeDiff: 0.1 };
+  function flowSign(ps, pc, fs, spans) {
+    var out = function (sign, reason) {
+      return { sign: sign, reason: reason };
+    };
+    if (!(fs >= CP_SIGN.minFs)) return out('unknown', 'flow-sign-slow-samples');
+    if (spans.length < CP_SIGN.minBreaths) return out('unknown', 'flow-sign-few-breaths');
+    var N = ps.length - 1,
+      h = Math.round(fs * 0.08), // half width of the 0.2 s mean
+      gap = Math.round(fs * 0.2), // how far beside the pause its two sides are read
+      rises = 0,
+      falls = 0,
+      diffs = [];
+    function at(i) {
+      var lo = Math.max(0, i - h),
+        hi = Math.min(N, i + h + 1);
+      return (ps[hi] - ps[lo]) / (pc[hi] - pc[lo]); // 0/0 is NaN when the window has no finite cell
+    }
+    // The share of a lobe's time over 20 % of its peak that comes after the peak.
+    function lobe(v, from, to, zero, dir) {
+      var pk = from;
+      for (var i = from; i < to; i++) if (dir * v[i] > dir * v[pk]) pk = i;
+      var cut = 0.2 * dir * (v[pk] - zero);
+      if (!(cut > 0)) return null;
+      var l = pk,
+        r = pk;
+      while (l > 0 && dir * (v[l - 1] - zero) > cut) l--;
+      while (r + 1 < v.length && dir * (v[r + 1] - zero) > cut) r++;
+      return r > l ? (r - pk) / (r - l) : null;
+    }
+    spans.forEach(function (sp) {
+      var len = sp[1] - sp[0],
+        v = [],
+        lo = Infinity,
+        hi = -Infinity,
+        head = sp[0],
+        i;
+      /* A quarter of a breath on each side, so both sides of a pause are in view: a long pause can sit
+         above the running mean, and the onset is then the start of the pause and not its end. */
+      while (head > 0 && sp[0] - head < len >> 2 && pc[head] > pc[head - 1]) head--;
+      var a = sp[0] - head,
+        b = a + len;
+      for (i = head; i < Math.min(N, sp[1] + (len >> 2)); i++) {
+        if (pc[i + 1] === pc[i]) break; // a NaN fails no comparison below, so an empty cell would read as a pause
+        v.push(at(i));
+      }
+      if (v.length < b) return;
+      for (i = a; i < b; i++) {
+        lo = Math.min(lo, v[i]);
+        hi = Math.max(hi, v[i]);
+      }
+      var range = hi - lo;
+      if (!(range > 0)) return;
+      /* The level where the breath rests, looked for in the middle half of its range: a plateau at the
+         top is a flow limit, not a pause. The level comes from the breath, so an offset moves nothing. */
+      var level = null,
+        most = 0;
+      for (var q = 0; q <= 40; q++) {
+        var lv = lo + range * (0.25 + q / 80),
+          c = 0;
+        for (i = a; i < b; i++) if (Math.abs(v[i] - lv) <= 0.05 * range) c++;
+        if (c > most) {
+          most = c;
+          level = lv;
+        }
+      }
+      var from = -1,
+        best = 0,
+        bestAt = 0;
+      v.forEach(function (x, j) {
+        if (level == null || Math.abs(x - level) > 0.06 * range) {
+          from = -1;
+          return;
+        }
+        if (from < 0) from = j;
+        if (j - from + 1 > best) {
+          best = j - from + 1;
+          bestAt = from;
+        }
+      });
+      var zero = (ps[sp[1]] - ps[sp[0]]) / len,
+        before = v[bestAt - gap],
+        after = v[bestAt + best - 1 + gap];
+      if (level != null && best >= 0.12 * len && best >= 0.4 * fs) {
+        // A side that is out of view is `undefined`, and each comparison with it is false: no vote.
+        if (before < level && after > level) {
+          rises++;
+          zero = level;
+        } else if (before > level && after < level) {
+          falls++;
+          zero = level;
+        }
+      }
+      var up = lobe(v, a, b, zero, 1),
+        down = lobe(v, a, b, zero, -1);
+      if (up != null && down != null) diffs.push(down - up);
+    });
+    var votes = rises + falls;
+    if (votes < CP_SIGN.minPauseShare * spans.length) return out('unknown', 'flow-sign-no-pause');
+    var pause = rises >= CP_SIGN.voteShare * votes ? 'expected' : falls >= CP_SIGN.voteShare * votes ? 'opposite' : null;
+    if (!pause) return out('unknown', 'flow-sign-mixed-pauses');
+    var d = diffs.length ? _p(diffs, 50) : 0;
+    if (Math.abs(d) < CP_SIGN.minLobeDiff) return out('unknown', 'flow-sign-lobes-alike');
+    if ((d > 0 ? 'expected' : 'opposite') !== pause) return out('unknown', 'flow-sign-tests-disagree');
+    return out(pause, pause === 'opposite' ? 'flow-sign-opposite' : null);
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
    FLOW-DERIVED BREATH DETECTION  (§3 — 25 Hz BRP Flow)
    Detrend (subtract a ~4 s running mean) then count negative→positive zero
    crossings of the detrended flow as inspiratory onsets (hysteresis on a noise
@@ -8705,6 +8824,7 @@ body.fn-page .kpis.wide {
     var breaths = 0,
       lastSign = 0,
       prevOnset = -1, // the last onset with no mask-off or non-finite sample since
+      spans = [], // [onset, next onset] of each uncut breath, for the sign
       ieRatios = [];
     /* CPAP-L4 — I:E IS TIMED PER BREATH. The former ratio counted samples above +noise over samples
        below −noise, so the slow end of an expiration sat inside the band and in NEITHER count: a true
@@ -8793,7 +8913,10 @@ body.fn-page .kpis.wide {
       if (d > noise) {
         if (lastSign <= 0 && (lastCrossIdx < 0 || i - lastCrossIdx >= minBreathSamp)) {
           breaths++;
-          if (prevOnset >= 0) timeBreath(prevOnset, i);
+          if (prevOnset >= 0) {
+            timeBreath(prevOnset, i);
+            spans.push([prevOnset, i]);
+          }
           prevOnset = i;
           lastCrossIdx = i;
         }
@@ -8827,6 +8950,12 @@ body.fn-page .kpis.wide {
             ? 'no flow sample while the mask was on — no measured time to divide by'
             : 'mask never on — no measured time to divide by';
     var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
+    /* A flow that looks turned over gives no ratio, because its two halves can be swapped. The count
+       and the rate stay, and the page puts a note on them. The flow is not turned back. */
+    var sign = flowSign(ps, pc, fs, spans);
+    if (sign.sign === 'opposite') {
+      ieRatio = null;
+    }
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
        beside it. A fully finite lane carries no share, so its export does not move. */
@@ -8835,6 +8964,8 @@ body.fn-page .kpis.wide {
       breathRate: breathRate,
       ieRatio: ieRatio,
       breathMaskOnSec: onSec,
+      flowSign: sign.sign,
+      flowSignReason: sign.reason,
       ...(breathRateReason ? { breathRateReason: breathRateReason } : {}),
       ...(nFinite < n ? { breathFiniteShare: +(nFinite / n).toFixed(3) } : {})
     };
@@ -9596,6 +9727,11 @@ body.fn-page .kpis.wide {
     if (breath && breath.breathRateReason) metrics.breathRateReason = breath.breathRateReason;
     // ∅ 256 F2 — the detector's own reason wins, and the lane reason covers the call it refused to take.
     else if (flowLaneReason) metrics.breathRateReason = flowLaneReason;
+    /* The sign travels in each session, `expected` included, so an export without the key is an older
+       export and not a session that passed. A session the detector refused has no sign to state. */
+    var signed = breath && 'flowSign' in breath ? breath : null; // an early return of the detector carries no sign
+    metrics.flowSign = signed ? signed.flowSign : null;
+    metrics.flowSignReason = signed ? signed.flowSignReason : metrics.breathRateReason || 'flow-sign-no-breaths';
     if (breath && breath.breathFiniteShare != null) metrics.breathFiniteShare = breath.breathFiniteShare;
     // F8 — say WHERE the pressure lane came from only when it is not the usual one, and WHY usage is
     // unknown only when it is: a PLD-backed session's export is byte-identical to before.
@@ -9724,6 +9860,8 @@ body.fn-page .kpis.wide {
            to `_pool` is what made the mask-off twin report null with maskOnSec 0. */
         breathMaskOnSec: breath ? breath.breathMaskOnSec : null,
         ieRatio: breath ? breath.ieRatio : null,
+        flowSign: metrics.flowSign,
+        flowSignReason: metrics.flowSignReason,
         eprDelta: eprDelta,
         maskOnLatency: metrics.maskOnLatency,
         mode: mode,
@@ -10098,6 +10236,8 @@ body.fn-page .kpis.wide {
       snTokens = {};
     // ∅ Tern batch 214 (256 F2) — the same token pool for the flow lane the breath detector reads.
     var breathTokens = {};
+    var signs = { expected: 0, opposite: 0, unknown: 0 },
+      signTokens = {};
     /* Tern batch 191 S3 — the night sums what the sessions dropped, and only over the sessions that
        could answer. No session with a known set of runs leaves the sum `null`, never 0. */
     var annUnknown = 0,
@@ -10231,6 +10371,10 @@ body.fn-page .kpis.wide {
         breathsRated += p.breathCount;
         breathPaired++;
       } else if (_bc) breathUnpaired++;
+      if (p.flowSign && signs[p.flowSign] != null) {
+        signs[p.flowSign]++;
+        if (p.flowSign === 'unknown') signTokens[p.flowSignReason || 'unstated'] = 1;
+      }
       // I:E is a ratio, so it pools as a usage-weighted mean, not a sum
       if (p.ieRatio != null && isFinite(p.ieRatio) && p.usageHours != null) {
         ieWsum += p.ieRatio * p.usageHours;
@@ -10460,7 +10604,11 @@ body.fn-page .kpis.wide {
          from a detector that looked and refused. */
       breathRateReason: haveBreaths ? (breathPaired ? null : 'no session carried a breath count beside its mask-on seconds') : _cpTokenPick(Object.keys(breathTokens)),
       breathRateReasonSet: haveBreaths ? null : Object.keys(breathTokens).sort(),
-      ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null
+      ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null,
+      /* How many sessions gave each answer on the sign of the flow. An `opposite` session is not
+         in the I:E ratio above, and this count is where the night says so. */
+      flowSignSessions: signs,
+      flowSignUnknownReasons: Object.keys(signTokens).sort()
     };
     if (usageUnknown) {
       /* One token when every unmeasured session gave the same one, `mixed-absences` when they gave
@@ -11785,6 +11933,7 @@ body.fn-page .kpis.wide {
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
+    CP_SIGN: CP_SIGN,
     complianceWindow: complianceWindow,
     withoutFutureNights: withoutFutureNights,
     eveEvents: eveEvents,

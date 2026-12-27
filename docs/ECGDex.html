@@ -30478,7 +30478,7 @@ window.evBadge = evBadge;
       factRow('Data', (r.source === 'synthetic' ? 'Synthetic ECG' : 'ECG file') + ', ' + rate) +
       factRow('Analysed', dur) +
       factRow('Beats used for HRV', r.nBeats != null ? r.nBeats.toLocaleString('en-US') : '—', 'Beats (NN)') +
-      factRow('References', '<span class="tool-off">ECGDex Reference</span>') +
+      factRow('References', '<a href="ECGDex%20Reference.html">ECGDex Reference</a>') +
       `<div class="ov-local">${ovIcon('info')}<span>Computed on this device. No sample leaves it.</span></div></div>`;
     return hrv + stats + prov;
   }
