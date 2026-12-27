@@ -5892,6 +5892,21 @@ def _spans_in(zone, night):
 # A mutation survivor on any of them would mean a night could recover a zone it has no evidence for.
 
 
+def test_a_night_with_no_vote_gives_each_field_with_its_absence(tmp_path):
+    got = nightqc.recover_writer_offset(str(tmp_path), [])
+    assert got.pop("reason")
+    assert got == {
+        "voters": 0,
+        "voters_by_basis": {"last-row": 0, "extent": 0},
+        "bucket_sec": nightqc._OFFSET_BUCKET_SEC,
+        "offset_sec": None,
+        "basis": None,
+        "modal_share": None,
+        "outliers": [],
+        "unanimous": False,
+    }
+
+
 def _vote_file(night, name, *, d, rows=3, ns_step=None, last=None):
     """A capture file whose `last-row` vote is EXACTLY `d` seconds.
 
