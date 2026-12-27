@@ -6,9 +6,13 @@ stream figures = a direct `stream_stats` of the same file, field by field. The r
 job: an open night has no row, capture comes first, one failure loses one night, and nothing is written
 outside `<root>/run/`."""
 
+import builtins
+import hashlib
 import json
 import os
+import re
 import time
+import types
 
 import pytest
 
@@ -88,6 +92,51 @@ def test_the_names_alone_give_the_same_nights_as_the_index(root):
     with open(os.path.join(cap, "2026-09-28", "Tepna_HOST_20260928120000_CLOCK.csv"), "w") as fh:
         fh.write("a\n1\n")
     assert sorted(R.scan(root)) == sorted(r["night"] for r in N.index_nights(root)) == NIGHTS
+
+
+def test_the_key_and_the_last_write_of_each_night_exactly(tmp_path):
+    """A key that moved with no change of a file would compute each night again, so its recipe is held here."""
+    cap = tmp_path / "captures"
+    for name, size, wrote in (
+        ("2026-09-19/Polar_H10_00000001_20260919220000_ECG.txt", 1, 100),
+        ("2026-09-19/Polar_H10_00000001_20260919220000_ECGRUNS.txt", 0, 300),
+        ("2026-09-19/Polar_H10_00000001_20260919230000_ECG.txt", 0, 900),
+        ("2026-09-19/Tepna_HOST_20260919120000_CLOCK.csv", 5, 900),
+        ("2026-09-20/Polar_H10_00000001_20260920010000_RR.txt", 7, 200),
+        ("2026-09-21/WORN.csv", 3, 900),
+        ("2026-09-22/ring_ECGRUNS.txt", 3, 900),
+        ("cpap/DATALOG/20260926/20260926_013000_BRP.edf", 4, 400),
+        ("cpap-ble/DATALOG/20260925/no-stamp.edf", 6, 500),
+    ):
+        path = cap / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x" * size)
+        os.utime(path, (wrote, wrote))
+
+    def key(*parts):
+        return hashlib.sha256("\n".join(parts).replace("|", "\0").encode()).hexdigest()[:16]
+
+    first = key(
+        "2026-09-19/Polar_H10_00000001_20260919220000_ECG.txt|1|100000000000",
+        "2026-09-19/Polar_H10_00000001_20260919220000_ECGRUNS.txt|0|300000000000",
+        "2026-09-20/Polar_H10_00000001_20260920010000_RR.txt|7|200000000000",
+        "Tepna_HOST_20260919120000_CLOCK.csv",
+    )
+    card = key(
+        "cpap-ble/DATALOG/20260925/no-stamp.edf|6|500000000000",
+        "cpap/DATALOG/20260926/20260926_013000_BRP.edf|4|400000000000",
+    )
+    assert R.scan(str(tmp_path)) == {
+        "2026-09-19": {"key": first, "newest": 300.0, "error": None},
+        "2026-09-25": {"key": card, "newest": 500.0, "error": None},
+    }
+
+
+def test_one_pattern_answers_for_each_glob_and_for_nothing_between_them():
+    """The module makes its patterns at the import, so this call is the one that a test can see."""
+    any_of = R._any_of(("*_ECG.txt", "*RUNS.?sv"))
+    names = ("a_ECG.txt", "aRUNS.csv", "a_ECG.txtx", "aRUNS.txt", "ECG.txt", "")
+    assert [bool(any_of.match(n)) for n in names] == [True, True, False, False, False, False]
 
 
 # ── what makes a night due ──────────────────────────────────────────────────────────────────────
@@ -191,13 +240,13 @@ def test_a_new_file_of_the_morning_belongs_to_the_night_before(root):
 
 
 def test_a_file_that_goes_away_during_the_scan_and_a_folder_are_no_files(root, monkeypatch):
+    want = R.scan(root)
     os.makedirs(os.path.join(_night(root, "2026-09-19"), "Polar_H10_00000001_20260919223300_ECG.txt"))
     os.makedirs(os.path.join(root, "captures", "cpap", "DATALOG", "20260925", "20260925_230000_BRP.edf"))
-    want = R.scan(root)
     real = os.listdir
     ghost = "Polar_H10_00000001_20260919224400_ECG.txt"
-    monkeypatch.setattr(R.os, "listdir", lambda p: [*real(p), ghost] if p.endswith("2026-09-19") else real(p))
-    assert R.scan(root) == want and sorted(want) == NIGHTS
+    monkeypatch.setattr(R.os, "listdir", lambda p: [ghost, *real(p)] if p.endswith("2026-09-19") else real(p))
+    assert R.scan(root) == want and sorted(want) == NIGHTS, "the ghost comes first, and each file after it counts"
 
 
 # ── an open night, and capture first ────────────────────────────────────────────────────────────
@@ -222,7 +271,13 @@ def test_a_night_closes_after_a_quiet_time_that_depends_on_what_the_daemon_says(
 def test_only_a_fresh_claim_of_the_daemon_counts(root):
     now = time.time()
     assert R.records(root, now) is None, "no status file"
-    for body, want in (({"recording": True}, True), ({"recording": False}, False), ({}, None), ("[1]", None)):
+    for body, want in (
+        ({"recording": True}, True),
+        ({"recording": False}, False),
+        ({}, None),
+        ("[1]", None),
+        ({"recording": 1}, None),
+    ):
         _status(root, now, body)
         assert R.records(root, now) is want, body
     _status(root, now, '{"recording": tr')
@@ -241,6 +296,14 @@ def test_an_open_night_gets_no_row(root):
     said = R.fill(root, now)
     assert sorted(R.load(root)) == [n for n in NIGHTS if n != "2026-09-22"]
     assert (said["open"], said["computed"]) == (1, 3)
+
+
+def test_the_claim_that_nothing_records_closes_the_nights_early(root):
+    now = max(s["newest"] for s in R.scan(root).values()) + R.QUIET_S
+    _status(root, now, {"recording": False})
+    said = R.fill(root, now)
+    assert (said["recording"], said["open"], said["computed"]) == (False, 0, 4)
+    assert R.records(root, now + R.STATUS_FRESH_S + 1) is None
 
 
 def _path(p):
@@ -295,7 +358,8 @@ def test_a_night_that_fails_keeps_its_error_and_is_due_again(root, monkeypatch):
 
 
 def test_a_folder_that_cannot_be_listed_is_named_and_gets_no_row(root, monkeypatch):
-    real = os.listdir
+    # The Verity file after midnight belongs to the night that is lost, so it is no part of this claim.
+    whole, real = R.scan(root), os.listdir
 
     def shut(p):
         if p.endswith("2026-09-19"):
@@ -303,8 +367,10 @@ def test_a_folder_that_cannot_be_listed_is_named_and_gets_no_row(root, monkeypat
         return real(p)
 
     monkeypatch.setattr(R.os, "listdir", shut)
-    got = R.scan(root)["2026-09-19"]
-    assert got["key"] is None and got["error"].startswith("PermissionError")
+    got = R.scan(root)
+    lost = got.pop("2026-09-19")
+    assert lost["key"] is None and lost["error"].startswith("PermissionError")
+    assert got == {n: s for n, s in whole.items() if n != "2026-09-19"}, "the folders after it are still read"
     said = R.fill(root, _later())
     assert (said["unreadable"], said["open"], said["computed"]) == (["2026-09-19"], 0, 3)
     assert "2026-09-19" not in R.load(root)
@@ -327,6 +393,40 @@ def test_it_writes_two_files_under_run_and_changes_no_other(root):
     R.fill(root, _later())
     assert _files(root) - set(before) == {f"run/{N._CACHE_NAME}", f"run/nights-rows-{R.CODE}.json"}
     assert {f: os.stat(os.path.join(root, f)).st_mtime_ns for f in before} == before
+
+
+def test_a_kept_row_says_which_key_it_has_and_when_it_was_computed(root, monkeypatch):
+    now = _later()
+    monkeypatch.setattr(R.time, "time", lambda: now)
+    R.fill(root, now)
+    keys = {n: s["key"] for n, s in R.scan(root).items()}
+    kept = R.load(root)
+    assert all(set(k) == {"key", "computed_s", "row"} for k in kept.values())
+    assert {n: (k["key"], k["computed_s"]) for n, k in kept.items()} == {n: (keys[n], round(now)) for n in NIGHTS}
+
+
+def test_each_text_file_of_the_job_names_its_encoding(root, monkeypatch):
+    now = _later()
+    _status(root, now, {"recording": False})
+    seen, real = set(), builtins.open
+
+    def spy(path, mode="r", *a, **k):
+        name = os.path.basename(str(path))
+        if name == "status.json" or name.startswith(("nights-rows-", N._CACHE_NAME)):
+            seen.add((re.sub(r"\.\d+\.tmp$", ".tmp", name), mode, k.get("encoding")))
+        return real(path, mode, *a, **k)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    R.fill(root, now)
+    R.load(root)
+    rows = os.path.basename(R.rows_path(root))
+    assert seen >= {
+        ("status.json", "r", "utf-8"),
+        (rows, "r", "utf-8"),
+        (f"{rows}.tmp", "w", "utf-8"),
+        (f"{N._CACHE_NAME}.tmp", "w", "utf-8"),
+    }
+    assert {encoding for _, _, encoding in seen} == {"utf-8"}
 
 
 def test_the_code_names_the_file_and_each_source_moves_it(tmp_path, monkeypatch):
@@ -355,12 +455,12 @@ def test_a_file_that_is_absent_broken_or_of_another_shape_holds_no_row(root):
 def test_the_files_of_old_code_go_and_the_newest_two_stay(root):
     run = os.path.join(root, "run")
     os.makedirs(run)
-    for i, code in enumerate(("aa", "bb", "cc", "dd")):
+    for i, code in enumerate(("cc", "bb", "dd", "aa")):  # the age decides, not the name
         open(R.rows_path(root, code), "w").close()
         os.utime(R.rows_path(root, code), (i, i))
     R.fill(root, _later())
     left = {f for f in os.listdir(run) if f.startswith("nights-rows-")}
-    assert left == {f"nights-rows-{c}.json" for c in ("cc", "dd", R.CODE)}
+    assert left == {f"nights-rows-{c}.json" for c in ("dd", "aa", R.CODE)}
 
 
 # ── the command and its unit ────────────────────────────────────────────────────────────────────
@@ -374,6 +474,19 @@ def test_the_command_says_what_it_computed_and_is_silent_when_nothing_was_due(ro
     assert out.startswith(f"nights-rows {R.CODE} ") and '"computed": 4' in out
     assert R.main(["--root", root]) == 0
     assert capsys.readouterr().out == ""
+
+
+def test_the_line_of_the_command_exactly(root, capsys, monkeypatch):
+    said = {"computed": 1, "unreadable": []}
+    monkeypatch.setattr(R, "fill", lambda *a: said if a == (root, 5.0) else pytest.fail(f"called with {a}"))
+    monkeypatch.setattr(R, "time", types.SimpleNamespace(time=lambda: 5.0, monotonic=iter([100.0, 102.5]).__next__))
+    assert R.main(["--root", root]) == 0
+    assert capsys.readouterr().out == f"nights-rows {R.CODE} {json.dumps(said)} in 2.5 s\n"
+
+
+def test_a_folder_that_holds_no_captures_is_a_wrong_command_line(tmp_path, capsys):
+    assert R.main(["--root", str(tmp_path)]) == 2
+    assert capsys.readouterr().err.startswith("usage:") and os.listdir(tmp_path) == []
 
 
 @pytest.mark.parametrize("argv", [[], ["--root"], ["--rot", "."], ["--root", "/nonexistent"], ["--root", ".", "x"]])
