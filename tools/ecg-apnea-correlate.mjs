@@ -23,7 +23,7 @@
  * 2026-10-22-the-apnea-controls-are-compared-across-two-populations).
  *
  * WHY NOT A DSP CHANGE. Reads two already-emitted export sets and computes no new signal — no bundle,
- * no manifestHash. Read-only: writes nothing.
+ * no manifestHash. It writes no file, and only the self-test makes a temp folder.
  *
  * INPUTS
  *   --dir <trio>    `uploads/trio/<night>/ECGDex_<night>.node-export.json` (tools/trio-batch.mjs output)
@@ -35,15 +35,25 @@
  * that comparison as a `tepna.verdict/1` under the gate `corpus-population`, and names the offered
  * nights the read could not pair (row 2026-10-21-forty-one-corpus-enumerators-report-no-population).
  *
+ * WHICH NIGHTS A RUN READS. Only the nights of the `--nights` file, one YYYY-MM-DD on each line. A
+ * run without that file refuses, because the root grows and "all nights" is another set each week.
+ *
+ * THE SMALLEST COUNT IS 39 (`CONTROL_N`). The question is if the §9 figures come back, and §9 has 39
+ * nights. Below 39 no control can be judged. The run refuses there, before it prints a coefficient.
+ * Each listed night must pair. One that does not is a refusal with its name, not a smaller n.
+ *
  * USAGE
- *   node tools/ecg-apnea-correlate.mjs --cpap /tmp/cpap-exports.json [--dir uploads/trio] [--json]
- *     --selftest         known-answer checks for the correlation math (no corpus, no I/O)
+ *   node tools/ecg-apnea-correlate.mjs --nights <list.txt> --cpap /tmp/cpap-exports.json [--dir uploads/trio] [--json]
+ *     --count            opens no night and no CPAP export: prints the folder and the counts of names
+ *     --selftest         known-answer checks, and runs of this file on a made-up root in the temp folder
  *     --verdict-sample   the population verdict alone, for `verify:verdict-adoption`
  */
-import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { eraCoverage, eraCoverageLine, eraOfNights } from './fold-generation.mjs';
 import { trioFoldDir } from './trio-dir.mjs';
@@ -51,14 +61,20 @@ import { trioFoldDir } from './trio-dir.mjs';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 const argv = process.argv.slice(2);
+const ARGV_SPEC = { valued: ['--dir', '--cpap', '--nights'], boolean: ['--count', '--json', '--selftest', '--verdict-sample'] };
+const IS_CLI = isCliEntry(import.meta.url);
+if (IS_CLI) refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'ecg-apnea-correlate' });
 const opt = (f, d) => {
   const i = argv.indexOf(f);
   return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d;
 };
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
-const DIR = opt('--dir', trioFoldDir(ROOT, { flag: '--dir' }));
+/* The self-test reads no folder, so a wrong variable in the shell must not stop it. */
+const DIR = SELFTEST ? null : opt('--dir', trioFoldDir(ROOT, { flag: '--dir' }));
 const CPAP = opt('--cpap', null);
+const NIGHTS = opt('--nights', null);
+const COUNT_ONLY = argv.includes('--count');
 
 /* ── stats ────────────────────────────────────────────────────────────────── */
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
@@ -158,6 +174,151 @@ function controlCompare(r, n, control, controlN, tol = CONTROL_TOL) {
   return { verdict: delta <= tol ? 'reproduces' : 'drifted', delta, n, controlN: cn };
 }
 
+/* ── which nights, and is that enough ─────────────────────────────────────────────── */
+/* A real calendar day. `Date.UTC` rolls 2026-02-30 into March, so the round trip is the test. */
+const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).getTime() > 0 && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+
+/* The list a run is about. A line that is no date, or a date given twice, refuses the whole list: a
+   dropped line would change the population without a word. `#` starts a comment. */
+function parseNightList(text) {
+  const nights = [];
+  for (const [i, line] of String(text).split(/\r?\n/).entries()) {
+    const t = line.replace(/#.*$/, '').trim();
+    if (!t) continue;
+    if (!isDay(t)) return { nights: null, reason: `line ${i + 1} is not a date YYYY-MM-DD` };
+    if (nights.includes(t)) return { nights: null, reason: `line ${i + 1} gives ${t} a second time` };
+    nights.push(t);
+  }
+  return nights.length ? { nights, reason: null } : { nights: null, reason: 'the list names no night' };
+}
+
+/* From names alone: which listed nights have a fold. `hasFold` asks if the file exists. */
+function planNights(offered, list, hasFold) {
+  const here = new Set(offered);
+  const ready = list.filter((n) => here.has(n) && hasFold(n));
+  return { ready, missing: list.filter((n) => !ready.includes(n)) };
+}
+
+/* The refusal, or null when the run may go on. A lost night is named before the count is judged. */
+function refusalOf(have, lost, min = CONTROL_N) {
+  if (lost.length) return `${lost.length} listed night(s) cannot be used: ${lost.join(' · ')}`;
+  if (have < min) return `${have} night(s), and the smallest count that can answer is ${min}`;
+  return null;
+}
+
+/* Device-scored residual AHI by date. Two different scores for one date give no score: neither one is
+   known to be the right one. The same score twice is one score. */
+function scoresByDate(cpapNights) {
+  const byDate = new Map();
+  const conflicts = new Set();
+  let undated = 0;
+  let unscored = 0;
+  for (const n of cpapNights) {
+    const day = n._day || (n.recording && n.recording._day);
+    const m = n.metrics || {};
+    const ahi = m.residualAHI != null ? m.residualAHI : n.residualAHI;
+    const date = dayOf(day);
+    if (date === null) undated++;
+    else if (typeof ahi !== 'number' || !Number.isFinite(ahi)) unscored++;
+    else if (byDate.has(date) && byDate.get(date) !== ahi) conflicts.add(date);
+    else byDate.set(date, ahi);
+  }
+  for (const d of conflicts) byDate.delete(d);
+  return { byDate, undated, unscored, conflicts: [...conflicts].sort() };
+}
+
+/* `readFold(night)` gives the parsed export or throws. Every listed night ends in one of two lists. */
+function pairNights(nights, byDate, readFold) {
+  const paired = [];
+  const skipped = [];
+  for (const night of nights) {
+    if (!byDate.has(night)) {
+      skipped.push(`${night}: no paired CPAP night`);
+      continue;
+    }
+    let j;
+    try {
+      j = readFold(night);
+    } catch (e) {
+      skipped.push(`${night}: unparseable (${e.message})`);
+      continue;
+    }
+    if (!j || !j.apnea) {
+      skipped.push(`${night}: no apnea block (short/ambulatory, or folded before the rich export)`);
+      continue;
+    }
+    paired.push({ night, ahi: byDate.get(night), apnea: j.apnea });
+  }
+  return { paired, skipped };
+}
+
+/* One candidate over the paired nights. A value that is absent leaves the row, and n says so. */
+function rowOf(c, paired) {
+  const xs = [],
+    ys = [];
+  for (const p of paired) {
+    const v = c.of(p.apnea);
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    xs.push(v);
+    ys.push(p.ahi);
+  }
+  const r = pearson(xs, ys);
+  return {
+    key: c.key,
+    n: xs.length,
+    r,
+    ci: fisherCI(r, xs.length),
+    p: pValue(r, xs.length),
+    rho: spearman(xs, ys),
+    /* ∅ ABSENCE IS NULL, on BOTH halves of the control: a candidate with no published figure reads
+       `null` for the figure and `null` for its population, never an absent key. */
+    control: c.control == null ? null : c.control,
+    controlN: c.controlN == null ? null : c.controlN,
+    controlCheck: controlCompare(r, xs.length, c.control, c.controlN)
+  };
+}
+
+/* A RUN THAT COMPUTED NOTHING IS NOT A SUCCESSFUL RUN, and the exit code is the only thing an
+   unattended caller reads. 2 keeps a refusal distinct from a computed row. Nights can pair and still
+   give no coefficient: a column that never varies, or one that is absent on each night. */
+const exitOfRows = (rows) => (rows.some((r) => r.r != null) ? 0 : 2);
+
+/* START THE TOOL ITSELF on a made-up root in the temp folder. A leg over a helper stays green when nobody
+   calls the helper, so these legs read the exit code AND the words of a child. `--dir` is always the
+   made-up root, so a lost guard never reaches a real night. */
+function withOwnRuns(use) {
+  const root = mkdtempSync(join(tmpdir(), 'apnea-correlate-selftest-'));
+  const put = (name, text) => {
+    writeFileSync(join(root, name), text);
+    return join(root, name);
+  };
+  try {
+    const nights = Array.from({ length: CONTROL_N }, (_, i) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10));
+    const trio = join(root, 'trio');
+    for (const [i, n] of nights.entries()) {
+      mkdirSync(join(trio, n), { recursive: true });
+      put(join('trio', n, `ECGDex_${n}.node-export.json`), JSON.stringify({ apnea: { cvhrIndex: i % 7, surgeEscalationPct: 5 } }));
+    }
+    const scores = nights.map((n, i) => ({ _day: n.replace(/-/g, ''), metrics: { residualAHI: i / 10 } }));
+    const flat = scores.map((x) => ({ ...x, metrics: { residualAHI: 1 } }));
+    use(
+      (...args) => {
+        const got = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', trio, ...args], { encoding: 'utf8', timeout: 60000 });
+        return { code: got.status, err: got.stderr, out: got.stdout };
+      },
+      {
+        all: put('all.txt', nights.join('\n')),
+        short: put('short.txt', nights.slice(1).join('\n')),
+        scores: put('scores.json', JSON.stringify(scores)),
+        oneLost: put('lost.json', JSON.stringify(scores.slice(1))),
+        flat: put('flat.json', JSON.stringify(flat))
+      }
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 /* ── selftest ─────────────────────────────────────────────────────────────── */
 if (SELFTEST) {
   let bad = 0,
@@ -231,6 +392,81 @@ if (SELFTEST) {
   is('a day folder is a date', dayOf('20260610'), '2026-06-10');
   is('a numeric day is not read', dayOf(20260610), null);
   is('a dashed day is not read', dayOf('2026-06-10'), null);
+
+  /* THE LIST */
+  const L = (t) => parseNightList(t);
+  is('a list with a comment and a blank line', JSON.stringify(L('2026-06-10 # first\n\n2026-06-11\r\n').nights), '["2026-06-10","2026-06-11"]');
+  is('a line that is no date refuses the list', L('2026-06-10\n20260611').reason, 'line 2 is not a date YYYY-MM-DD');
+  is('a day that does not exist refuses the list', L('2026-02-30').reason, 'line 1 is not a date YYYY-MM-DD');
+  is('a date given twice refuses the list', L('2026-06-10\n2026-06-10').reason, 'line 2 gives 2026-06-10 a second time');
+  is('an empty list is a refusal', L('# none\n').reason, 'the list names no night');
+  /* THE PLAN: a night is ready only when the root offers it AND its fold exists. */
+  const plan = planNights(['2026-06-10', '2026-06-11', '2026-06-13'], ['2026-06-10', '2026-06-11', '2026-06-12'], (n) => n !== '2026-06-11');
+  is('ready nights: offered, listed and folded', plan.ready.join(), '2026-06-10');
+  is('each other listed night is missing by name', plan.missing.join(), '2026-06-11,2026-06-12');
+  /* THE FLOOR */
+  is('39 nights may run', refusalOf(39, []), null);
+  is('38 nights may not', refusalOf(38, []), '38 night(s), and the smallest count that can answer is 39');
+  is('a lost night refuses at any count', refusalOf(60, ['2026-06-12']), '1 listed night(s) cannot be used: 2026-06-12');
+  /* THE SCORES */
+  const sc = scoresByDate([
+    { _day: '20260610', metrics: { residualAHI: 0 } },
+    { recording: { _day: '20260611' }, residualAHI: 2 },
+    { _day: '20260612', metrics: { residualAHI: null } },
+    { _day: null, metrics: { residualAHI: 3 } },
+    { _day: '20260613', metrics: { residualAHI: 1 } },
+    { _day: '20260613', metrics: { residualAHI: 4 } },
+    { _day: '20260614', metrics: { residualAHI: 5 } },
+    { _day: '20260614', metrics: { residualAHI: 5 } }
+  ]);
+  is('a score of 0 is a score', sc.byDate.get('2026-06-10'), 0);
+  is('the older place of the day and the score is read', sc.byDate.get('2026-06-11'), 2);
+  is('an absent score is counted and gives no entry', `${sc.unscored} ${sc.byDate.has('2026-06-12')}`, '1 false');
+  is('a night with no day is counted', sc.undated, 1);
+  is('two different scores for one date give no score', `${sc.conflicts.join()} ${sc.byDate.has('2026-06-13')}`, '2026-06-13 false');
+  is('the same score twice is one score', sc.byDate.get('2026-06-14'), 5);
+  /* THE PAIRING */
+  const folds = { '2026-06-10': { apnea: { cvhrIndex: 1 } }, '2026-06-11': {}, '2026-06-14': null };
+  const pr = pairNights(['2026-06-10', '2026-06-11', '2026-06-12', '2026-06-14'], sc.byDate, (n) => {
+    if (folds[n] === null) throw new Error('bad text');
+    return folds[n];
+  });
+  is('a night pairs with the score of its own date', JSON.stringify(pr.paired), '[{"night":"2026-06-10","ahi":0,"apnea":{"cvhrIndex":1}}]');
+  is('each other night goes out with its reason', pr.skipped.map((t) => t.replace(/ \(.*/, '')).join('|'), '2026-06-11: no apnea block|2026-06-12: no paired CPAP night|2026-06-14: unparseable');
+  /* THE ROW: 39 made-up nights on a line, and one more with an absent value. */
+  const made = Array.from({ length: 39 }, (_, i) => ({ ahi: i, apnea: { v: 100 - i, w: 7 } }));
+  const cand = (k, extra) => ({ key: k, of: (a) => a[k], ...extra });
+  const full = rowOf(cand('v', { control: -1, controlN: 39 }), made);
+  near('a falling line gives r = −1', full.r, -1, 1e-12);
+  is('and its control is judged at the same n', full.controlCheck.verdict, 'reproduces');
+  const gap = rowOf(cand('v', { control: -1, controlN: 39 }), [...made.slice(1), { ahi: 0, apnea: { v: null } }]);
+  is('an absent value leaves the row, and it is not a 0', `${gap.n} ${gap.r.toFixed(3)} ${gap.controlCheck.verdict}`, '38 -1.000 population-differs');
+  is('text is not a value', rowOf(cand('v'), [{ ahi: 1, apnea: { v: '5' } }]).n, 0);
+  const flat = rowOf(cand('w'), made);
+  is('a column that never varies has no r', flat.r, null);
+  is('no published figure reads null, twice', `${flat.control} ${flat.controlN}`, 'null null');
+  is('one coefficient is a run', exitOfRows([flat, full]), 0);
+  is('no coefficient exits 2', exitOfRows([flat]), 2);
+  is('no row exits 2', exitOfRows([]), 2);
+  /* THE CALL SITES. Each refusal must also print no coefficient. */
+  withOwnRuns((run, f) => {
+    const no = (label, r, words) => is(label, `${r.code} ${r.err.includes(words)} ${r.out === ''}`, '2 true true');
+    no('the tool itself refuses an unknown flag', run('--nope'), 'unknown flag --nope');
+    no('a run with no list refuses', run('--cpap', f.scores), '--nights <list.txt> is required');
+    no('a run with no CPAP export refuses', run('--nights', f.all), '--cpap <exports.json> is required');
+    no('a list of 38 refuses', run('--nights', f.short, '--cpap', f.scores), 'smallest count that can answer is 39');
+    no('a listed night with no score refuses by name', run('--nights', f.all, '--cpap', f.oneLost), '2020-01-01: no paired CPAP night');
+    no('--count with no list is no pass', run('--count'), 'a run would refuse: --nights is required');
+    no('--count on 38 is no pass', run('--count', '--nights', f.short), 'a run would refuse: 38 night(s)');
+    is('a short list refuses before the CPAP export is read', run('--nights', f.short, '--cpap', f.scores).err.includes('CPAP night(s) offered'), false);
+    const count = run('--count', '--nights', f.all);
+    is('--count on 39 passes and prints the folder counts', `${count.code} ${/39 night folder\(s\) offered, 39 listed, 39 of those/.test(count.err)} ${count.out === ''}`, '0 true true');
+    const good = run('--nights', f.all, '--cpap', f.scores, '--json');
+    is('39 nights run, and stdout is one JSON object', `${good.code} ${good.code === 0 ? JSON.parse(good.out).rows.find((x) => x.key === 'cvhrIndex').n : null}`, '0 39');
+    is('a table run exits 0', run('--nights', f.all, '--cpap', f.scores).code, 0);
+    is('no coefficient exits 2, as a table', run('--nights', f.all, '--cpap', f.flat).code, 2);
+    is('no coefficient exits 2, as JSON', run('--nights', f.all, '--cpap', f.flat, '--json').code, 2);
+  });
   console.log(bad ? `\n${bad} FAILED of ${ran}` : `\nall ${ran} selftests passed`);
   process.exit(bad ? 1 : 0);
 }
@@ -279,30 +515,50 @@ function gitCommit() {
 }
 
 /* ── corpus ───────────────────────────────────────────────────────────────── */
+const refuse = (why) => {
+  console.error(`ecg-apnea-correlate: REFUSED — ${why}`);
+  process.exit(2);
+};
+if (!existsSync(DIR)) refuse(`${DIR} does not exist (run tools/trio-batch.mjs first)`);
+const foldOf = (night) => join(DIR, night, `ECGDex_${night}.node-export.json`);
+
+/* THE OFFER, UNDER THE DEFAULT NIGHT RULE. `trio-batch.mjs` writes `YYYY-MM-DD` folders, so the
+   default rule is the one this tool wants and it declares none of its own. This walk reads names. */
+const snap = snapshotNights(DIR);
+let list = null;
+if (NIGHTS) {
+  if (!existsSync(NIGHTS)) refuse(`--nights ${NIGHTS} does not exist`);
+  const got = parseNightList(readFileSync(NIGHTS, 'utf8'));
+  if (!got.nights) refuse(`--nights ${NIGHTS}: ${got.reason}`);
+  list = got.nights;
+}
+const plan = planNights(snap.nights, list || snap.nights, (n) => existsSync(foldOf(n)));
+/* On stderr, so `--json` keeps one object on stdout. */
+console.error(
+  `input: ${DIR} — ${snap.n} night folder(s) offered${snap.ok ? '' : ` (${snap.reason})`}, ${list ? `${list.length} listed, ${plan.ready.length} of those` : `no list, ${plan.ready.length}`} with an ECGDex export · smallest count that can answer: ${CONTROL_N}`
+);
+if (COUNT_ONLY) {
+  const no = refusalOf(plan.ready.length, list ? plan.missing : []);
+  console.error(list ? (no ? `a run would refuse: ${no}` : 'the names allow a run; the CPAP side is not examined') : 'a run would refuse: --nights is required');
+  process.exit(list && !no ? 0 : 2);
+}
+if (!list) refuse('--nights <list.txt> is required: a run names its nights');
 if (!CPAP || !existsSync(CPAP)) {
-  console.error(`ecg-apnea-correlate: --cpap <exports.json> is required and must exist.\n  Generate it with:\n    node tools/cpap-corpus.mjs --root <SD-card>/DATALOG --out /tmp/cpap-exports.json\n`);
-  process.exit(2);
+  refuse(`--cpap <exports.json> is required and must exist.\n  Generate it with:\n    node tools/cpap-corpus.mjs --root <SD-card>/DATALOG --out /tmp/cpap-exports.json`);
 }
-if (!existsSync(DIR)) {
-  console.error(`ecg-apnea-correlate: ${DIR} does not exist (run tools/trio-batch.mjs first).\n`);
-  process.exit(2);
-}
+const early = refusalOf(plan.ready.length, plan.missing);
+if (early) refuse(early);
 
 // device-scored residual AHI per night. cpap-corpus stamps the source day folder as `_day` (YYYYMMDD).
-const cpapRaw = JSON.parse(readFileSync(CPAP, 'utf8'));
-const cpapNights = Array.isArray(cpapRaw) ? cpapRaw : cpapRaw.nights || cpapRaw.exports || [];
-const ahiByDate = new Map();
-let cpapUndated = 0;
-let cpapUnscored = 0;
-for (const n of cpapNights) {
-  const day = n._day || (n.recording && n.recording._day);
-  const m = n.metrics || {};
-  const ahi = m.residualAHI != null ? m.residualAHI : n.residualAHI;
-  const date = dayOf(day);
-  if (date === null) cpapUndated++;
-  else if (typeof ahi !== 'number' || !Number.isFinite(ahi)) cpapUnscored++;
-  else ahiByDate.set(date, ahi);
+let cpapRaw = null;
+try {
+  cpapRaw = JSON.parse(readFileSync(CPAP, 'utf8'));
+} catch (e) {
+  refuse(`--cpap ${CPAP} cannot be read as JSON (${e.message})`);
 }
+const cpapNights = Array.isArray(cpapRaw) ? cpapRaw : (cpapRaw && (cpapRaw.nights || cpapRaw.exports)) || [];
+const { byDate: ahiByDate, undated: cpapUndated, unscored: cpapUnscored, conflicts: cpapConflicts } = scoresByDate(cpapNights);
+console.error(`input: ${CPAP} — ${cpapNights.length} CPAP night(s) offered, ${ahiByDate.size} scored date(s)`);
 
 /* Candidates. `hfcPct` and `cvhrIndex` are CONTROLS with published values (§9); the rest are the
    open questions. Everything in the apnea block that carries a number is included on purpose —
@@ -316,65 +572,16 @@ const CANDIDATES = [
   { key: 'surgeEscalationPct', of: (a) => a.surgeEscalationPct }
 ];
 
-/* THE OFFER, UNDER THE DEFAULT NIGHT RULE. `trio-batch.mjs` writes `YYYY-MM-DD` folders, so the
-   default rule is the one this tool wants and it declares none of its own. A directory the rule
-   refuses could only have been dropped one line below by the ECGDex-export test anyway, so the
-   scored set does not move — measured on the real root, where the rule and the hand walk offered
-   the same nights. */
-const snap = snapshotNights(DIR);
 /* 🔴 STAMP THE CODE THAT RAN, NOT THE CODE AT THE END OF THE RUN. Reading 147 exports takes long
    enough for a commit to land in this worktree, and Node loaded this module at the start. */
 const commit = gitCommit();
-const paired = [];
-const skipped = [];
-for (const night of snap.nights) {
-  const f = join(DIR, night, `ECGDex_${night}.node-export.json`);
-  if (!existsSync(f)) {
-    skipped.push(`${night}: no ECGDex export`);
-    continue;
-  }
-  if (!ahiByDate.has(night)) {
-    skipped.push(`${night}: no paired CPAP night`);
-    continue;
-  }
-  let j;
-  try {
-    j = JSON.parse(readFileSync(f, 'utf8'));
-  } catch (e) {
-    skipped.push(`${night}: unparseable (${e.message})`);
-    continue;
-  }
-  if (!j.apnea) {
-    skipped.push(`${night}: no apnea block (short/ambulatory, or folded before the rich export)`);
-    continue;
-  }
-  paired.push({ night, ahi: ahiByDate.get(night), apnea: j.apnea });
-}
+const { paired, skipped } = pairNights(plan.ready, ahiByDate, (n) => JSON.parse(readFileSync(foldOf(n), 'utf8')));
+/* The second reading of the floor. The names were enough, and a score or an apnea block can still be
+   absent. No coefficient exists yet, so a refusal here shows no result. */
+const late = refusalOf(paired.length, skipped);
+if (late) refuse(late);
 
-const rows = CANDIDATES.map((c) => {
-  const xs = [],
-    ys = [];
-  for (const p of paired) {
-    const v = c.of(p.apnea);
-    if (v == null || !isFinite(v)) continue;
-    xs.push(v);
-    ys.push(p.ahi);
-  }
-  const r = pearson(xs, ys);
-  return {
-    key: c.key,
-    n: xs.length,
-    r,
-    ci: fisherCI(r, xs.length),
-    p: pValue(r, xs.length),
-    rho: spearman(xs, ys),
-    /* ∅ ABSENCE IS NULL, on BOTH halves of the control: a candidate with no published figure reads
-       `null` for the figure and `null` for its population, never an absent key. */
-    control: c.control == null ? null : c.control,
-    controlN: c.controlN == null ? null : c.controlN,
-    controlCheck: controlCompare(r, xs.length, c.control, c.controlN)
-  };
-});
+const rows = CANDIDATES.map((c) => rowOf(c, paired));
 
 /* THE SET MAY HAVE MOVED WHILE THIS RAN, and the closing walk is what says so. Without it a
    correlation that moved because the corpus gained a night is indistinguishable from one that moved
@@ -397,9 +604,7 @@ const ERA = eraCoverage(
 );
 
 /* THE OTHER HALF OF THE POPULATION. The verdict above is about MOVEMENT — what arrived or left
-   while the run read. It says nothing about the offered nights this run could not pair, and a count
-   of them names nothing to chase, so the removals go out by name with the reason each one carries.
-   The cap keeps a 147-night root readable; the `--json` form carries every one. */
+   while the run read. A listed night that did not pair has refused the run by name before this. */
 function printPopulation() {
   console.log(
     `\n  population: ${population.status} — ${population.population.checked} offered night(s) the run can report over, of ${population.population.eligible} it saw${population.reason ? ` · ${population.reason}` : ''}`
@@ -407,9 +612,10 @@ function printPopulation() {
   const rl = ruleLine(population);
   if (rl) console.log(rl);
   console.log(`  the read paired ${paired.length} of the ${snap.n} offered under ${DIR}${snap.ok ? '' : ` · ${snap.reason}`}`);
-  console.log(`  the CPAP export offered ${cpapNights.length} night(s): ${ahiByDate.size} scored date(s), ${cpapUndated} with no readable day, ${cpapUnscored} with no residual AHI`);
+  console.log(
+    `  the CPAP export offered ${cpapNights.length} night(s): ${ahiByDate.size} scored date(s), ${cpapUndated} with no readable day, ${cpapUnscored} with no residual AHI, ${cpapConflicts.length} with two different scores`
+  );
   console.log(`  ${eraCoverageLine(ERA)}`);
-  if (skipped.length) console.log(`  it removed ${skipped.length}, by name: ${skipped.slice(0, 8).join(' · ')}${skipped.length > 8 ? ` · … (+${skipped.length - 8})` : ''}`);
 }
 
 const computed = rows.filter((r) => r.r != null).length;
@@ -422,8 +628,8 @@ if (AS_JSON) {
         dir: DIR,
         cpap: CPAP,
         nights: paired.length,
-        cpapNights: { offered: cpapNights.length, used: ahiByDate.size, undated: cpapUndated, unscored: cpapUnscored },
-        skipped,
+        cpapNights: { offered: cpapNights.length, used: ahiByDate.size, undated: cpapUndated, unscored: cpapUnscored, conflicts: cpapConflicts },
+        listed: list.length,
         rows,
         corpusPopulation: population,
         era: ERA
@@ -432,22 +638,10 @@ if (AS_JSON) {
       2
     )
   );
-  /* A RUN THAT COMPUTED NOTHING IS NOT A SUCCESSFUL RUN, and the exit code is the only thing an
-     unattended caller reads. 2 keeps a refusal distinct from a computed row. Nights can pair and
-     still give no coefficient: fewer than three, or a column that never varies. */
-  process.exit(computed ? 0 : 2);
+  process.exit(exitOfRows(rows));
 }
 
 const f3 = (v) => (v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(3));
-if (!paired.length) {
-  /* `Math.min(...[])` is `Infinity`, so the heading below used to publish `AHI Infinity–-Infinity`
-     over an empty set and exit 0 — a range printed about nothing examined
-     (row 2026-10-22-the-apnea-correlate-empty-run-publishes-an-infinite-ahi-range). */
-  printPopulation();
-  console.error(`\necg-apnea-correlate: not one of the ${snap.n} offered night(s) paired with a device-scored CPAP night, so no correlation was computed.`);
-  console.log(JSON.stringify(population, null, 2));
-  process.exit(2);
-}
 console.log(`\necg-apnea-correlate — ${paired.length} paired night(s), AHI ${Math.min(...paired.map((p) => p.ahi)).toFixed(1)}–${Math.max(...paired.map((p) => p.ahi)).toFixed(1)}`);
 printPopulation();
 console.log('\n  predictor'.padEnd(24) + 'n'.padEnd(5) + 'Pearson r'.padEnd(12) + '95% CI'.padEnd(22) + 'p'.padEnd(9) + 'Spearman'.padEnd(11) + 'vs §9');
@@ -477,7 +671,7 @@ console.log(
 /* Bonferroni over the candidates actually tested — stated, not left for the reader to apply, because
    an unadjusted p on the best of six rows is exactly how a null result gets published as a finding. */
 const k = computed;
-if (!k) {
+if (exitOfRows(rows) !== 0) {
   console.error(`\necg-apnea-correlate: ${paired.length} night(s) paired and no predictor gave a coefficient (fewer than three values, or a column that never varies).`);
   console.log(JSON.stringify(population, null, 2));
   process.exit(2);

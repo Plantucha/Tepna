@@ -1,0 +1,7 @@
+---
+bump: patch
+type: changed
+brief: none
+---
+
+The study tool `ecg-apnea-correlate` reads only the nights that a `--nights` file names. It refuses a run without that file, a run below 39 nights, and a run where one listed night cannot pair. It prints no coefficient before a refusal. `--count` opens no night and prints the folder and the counts. The tool also refuses an unknown flag, and two different CPAP scores for one date give no score.
