@@ -71,7 +71,8 @@ function refusedScripts(html) {
   if (!policy || !policy[1].includes("'sha256-")) return 0;
   let refused = 0;
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    if (/\bsrc=/.test(m[1]) || /\btype="application\/(ld\+)?json"/.test(m[1])) continue;
+    // `data-inline-src=` names an inlined module, which the policy does judge. Only a real `src` is a file.
+    if (/(^|\s)src=/.test(m[1]) || /\btype="application\/(ld\+)?json"/.test(m[1])) continue;
     if (!policy[1].includes(`'sha256-${createHash('sha256').update(m[2]).digest('base64')}'`)) refused++;
   }
   return refused;
@@ -94,6 +95,8 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     ['a link inside a script stays as it is', out.includes(`<script>${code}</script>`)],
     ['the policy accepts the script after the change of the page', refusedScripts(out) === 0],
     ['a changed script is counted as refused', refusedScripts(page(code + ';')) === 1],
+    ['a changed inlined module is counted as refused', refusedScripts(page(code) + '<script data-inline-src="x.js">1</script>') === 1],
+    ['a script from a file is not counted', refusedScripts(page(code) + '<script src="x.js"></script>') === 0],
     ['a data block is not a script that runs', refusedScripts(page(code) + '<script type="application/ld+json">{}</script>') === 0],
     ['a page with no hash in its policy gives 0', refusedScripts('<script>1</script>') === 0],
     ['an unknown flag is refused', !checkArgv(['--chek'], ARGV).ok],
