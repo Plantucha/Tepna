@@ -797,7 +797,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # that the sampler counts by. +1, which is the whole delta.
     # 401 → 403 on 2026-12-27 (a new runner waits for the old one, board #29211): `start_in_turn` and
     # `_note_ending`. Their tests are in test_runner_in_turn.py, with faults planted by hand. +2, the whole delta.
-    assert n == 403, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 403 → 404 on 2026-12-27 (a config with no `web.host`, board #29204): `web_address`, which says so at the
+    # start. Its tests are in test_web_address.py, and the call in `main()` has its own. +1, the whole delta.
+    assert n == 404, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():
