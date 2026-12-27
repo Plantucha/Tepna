@@ -1180,6 +1180,14 @@ function selftest() {
      message and not the code alone. */
   const odd = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--no-such-flag'], { encoding: 'utf8', timeout: 60000 });
   eq('wiring · the real CLI refuses an unknown flag by name', [odd.status, /unknown flag --no-such-flag/.test(odd.stderr || '')], [2, true]);
+  /* `--dir` is read in a loop, and the source scan does not see that form. So this leg gives it. */
+  const bare = mkdtempSync(join(tmpdir(), 'seam-sidecar-yield-empty-'));
+  try {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', bare], { encoding: 'utf8', timeout: 60000 });
+    eq('wiring · the real CLI accepts --dir and reads the folder', [/unknown flag/.test(r.stderr || ''), /"schema":\s*"tepna\.verdict\/1"/.test(r.stdout || '')], [false, true]);
+  } finally {
+    rmSync(bare, { recursive: true, force: true });
+  }
   console.log(fail === 0 ? `  all ${pass} selftests passed` : `  ${pass} passed, ${fail} failed`);
   return fail === 0 ? 0 : 1;
 }

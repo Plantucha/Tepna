@@ -40,10 +40,11 @@ import { coverageIdentity, notANight, populationVerdict, snapshotNights } from '
 import { join } from 'node:path';
 import { halfAmplitudeIndex } from './pat-fiducial.mjs';
 import { MIN_OVERLAP_MIN, alignFeet, bestPair, circShift, loadDsps, median, quantile, rawLags, strictMatchRate } from './pat-matchrate-strict.mjs';
-import { isCliEntry } from './argv-guard.mjs';
+import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { badRowTotal, pairSeams, seamsInside, sharedSpan } from './pat-seams.mjs';
 
 const argv = process.argv.slice(2);
+const ARGV_SPEC = { valued: ['--dir', '--only', '--surrogates'], boolean: ['--selftest', '--verdict-sample'] };
 const av = (k, d) => {
   const i = argv.indexOf(k);
   return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d;
@@ -131,6 +132,9 @@ export function compareNight(night, dir, nSur) {
     seamsPartial: seams.partial,
     seamBadRows: seams.nBad,
     nHalfUnusable: ppg.nHalfUnusable,
+    /* `false`: the reference channel placed no plausible cadence, so the foot train can be wrong. */
+    refVoted: ppg.refVoted,
+    nVoters: ppg.nVoters,
     medHalfMinusFootMs: +medOff.toFixed(1),
     base: armStats(R, aBase.times, nSur),
     halfFixed: armStats(R, aHalf.times, nSur),
@@ -138,9 +142,14 @@ export function compareNight(night, dir, nSur) {
   };
 }
 
+/** PURE. A run that scored no night examined nothing, so it is no pass. */
+const exitOfRows = (rows) => (rows.some((r) => !r.skipped) ? 0 : 2);
+
 function selftest() {
-  let fail = 0;
+  let fail = 0,
+    ran = 0;
   const ok = (n, c, d) => {
+    ran++;
     console.log(`  ${c ? 'ok  ' : 'FAIL'}  ${n}${d ? '  — ' + d : ''}`);
     if (!c) fail++;
   };
@@ -183,12 +192,20 @@ function selftest() {
      centre is the robust statement and it is the one that says the null is calibrated. */
   ok('an unrelated train scores AT its own null', Math.abs(rnd.matchRate - rnd.nullMedian) < 0.05, `rate=${rnd.matchRate?.toFixed(3)} nullMed=${rnd.nullMedian?.toFixed(3)}`);
 
-  console.log(`\n${fail ? `FAIL — ${fail}` : 'PASS — fiducial, window sensitivity and null all bite'}`);
+  ok(
+    'an unknown flag, a stray word and a flag with no value stop the run',
+    ['--nope', 'word', '--only'].every((a) => !checkArgv([a], ARGV_SPEC).ok)
+  );
+  ok('each flag of the tool is accepted', checkArgv(['--dir', 'x', '--only', 'y', '--surrogates', '9'], ARGV_SPEC).ok);
+  ok('no night, or skipped nights only, is no pass', exitOfRows([]) === 2 && exitOfRows([{ skipped: 'x' }]) === 2 && exitOfRows([{ skipped: 'x' }, {}]) === 0);
+
+  console.log(`\n${fail ? `FAIL — ${fail} of ${ran}` : `PASS — ${ran}/${ran}: fiducial, window sensitivity, null and command line all bite`}`);
   return fail ? 1 : 0;
 }
 
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI) {
+  refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'pat-fiducial-compare' });
   if (argv.includes('--selftest')) process.exit(selftest());
   /* The sample runs where the corpus is absent, so it must answer above the `--dir` refusal below. */
   if (argv.includes('--verdict-sample')) {
@@ -212,6 +229,7 @@ if (IS_CLI) {
      offer it came from. */
   const popBefore = snapshotNights(DIR);
   const nights = popBefore.nights.filter((n) => !ONLY || n === ONLY);
+  console.error(`  input: ${DIR} — ${popBefore.n} night(s) offered, ${nights.length} selected`);
   const rows = [];
   for (const n of nights) {
     let r;
@@ -224,7 +242,7 @@ if (IS_CLI) {
     console.error(
       r.skipped
         ? `  ${n}  SKIP  ${r.skipped}`
-        : `  ${n}  base ${r.base.matchRate.toFixed(3)}${r.base.beatsNull ? '*' : ' '}  halfFixed ${r.halfFixed.matchRate.toFixed(3)}${r.halfFixed.beatsNull ? '*' : ' '}  halfCentred ${r.halfCentred.matchRate.toFixed(3)}${r.halfCentred.beatsNull ? '*' : ' '}  Δ(half−foot) ${r.medHalfMinusFootMs} ms`
+        : `  ${n}  base ${r.base.matchRate.toFixed(3)}${r.base.beatsNull ? '*' : ' '}  halfFixed ${r.halfFixed.matchRate.toFixed(3)}${r.halfFixed.beatsNull ? '*' : ' '}  halfCentred ${r.halfCentred.matchRate.toFixed(3)}${r.halfCentred.beatsNull ? '*' : ' '}  Δ(half−foot) ${r.medHalfMinusFootMs} ms${r.refVoted === false ? '  reference did not vote' : ''}`
     );
   }
   const used = rows.filter((r) => !r.skipped);
@@ -261,6 +279,7 @@ if (IS_CLI) {
         population,
         skipped: rows.filter((r) => r.skipped).length,
         of: rows.length,
+        refNotVoted: used.filter((r) => r.refVoted === false).length,
         seamListUnread: used.filter((r) => r.seamsUnknown.length).length,
         seamListPartial: used.filter((r) => r.seamsPartial?.length).length,
         seamBadRows: badRowTotal(rows.map((r) => r.seamBadRows)),
@@ -275,6 +294,7 @@ if (IS_CLI) {
       2
     )
   );
+  process.exitCode = exitOfRows(rows);
 }
 
 /* THE SAMPLE IS SYNTHETIC AND SITS ABOVE THE `--dir` REFUSAL. `verify:verdict-adoption` parses this

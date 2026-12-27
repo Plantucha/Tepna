@@ -17053,6 +17053,71 @@
       T.eq('A1 · the device figure still stands on its own', aa && aa.ahi, 4.2);
       T.eq('A1 · …but a refused index leaves the gap null', aa && aa.residualGap, null);
       T.eq('A1 · …and the agreement verdict null, never "consistent"', aa && aa.agreement, null);
+      /* AD-1 (Tern #29186) — THE FIRST CPAP FILE GAVE ITS AHI TO ANY RING NIGHT. */
+      var pap = function (days, ahi, endMs) {
+        var r = rec('CPAPDex', [], { residualAHI: ahi, centralIndex: 1, therapyHours: 8 });
+        var len = r.endMs - r.t0Ms;
+        r.t0Ms = t0 + days * 24 * H;
+        r.endMs = endMs === null ? null : r.t0Ms + (endMs || len);
+        return r;
+      };
+      var night2 = function (paps, surges) {
+        return RF([rec('OxyDex', ds), rec('ECGDex', surges || sg)].concat(paps), {}).apnea;
+      };
+      var week = night2([pap(7, 30)]);
+      var wk = week.apneaAuthority || {};
+      T.ok('ANTI-VACUITY · AD-1 · the ring night itself has a confirmed index', week.confirmedAHI != null, week.confirmedAHIReason);
+      T.eq('AD-1 · a CPAP night one week later gives no device AHI', wk.ahi, null);
+      T.eq('AD-1 · …and the reason is named', wk.reason, 'no-cpap-night-overlap');
+      T.eq(
+        'AD-1 · …and no gap, no verdict, no component and no hours come from it',
+        JSON.stringify([wk.residualGap, wk.agreement, wk.components && wk.components.central, wk.therapyHours]),
+        '[null,null,null,null]'
+      );
+      T.eq(
+        'AD-1 · the time selects the CPAP night, whatever the file order',
+        [
+          [pap(0, 3), pap(7, 30)],
+          [pap(7, 30), pap(0, 3)]
+        ]
+          .map(function (p) {
+            var x = night2(p).apneaAuthority;
+            return x.ahi + '/' + (x.nights || []).length;
+          })
+          .join(' '),
+        '3/1 3/1'
+      );
+      var two = [
+        [pap(0, 3), pap(0, 12, H)],
+        [pap(0, 12, H), pap(0, 3)]
+      ].map(function (p) {
+        return night2(p).apneaAuthority;
+      });
+      T.eq('AD-1 · two CPAP nights that overlap: the most common time wins in each order', two[0].ahi + ' ' + two[1].ahi, '3 3');
+      T.eq(
+        'AD-1 · …and both are named',
+        JSON.stringify(
+          (two[1].nights || []).map(function (n) {
+            return n.ahi;
+          })
+        ),
+        '[3,12]'
+      );
+      T.eq('AD-1 · …and no gap is given against one of the two', two[0].residualGap, null);
+      T.eq('AD-1 · a CPAP file with no end is refused under its own reason', (night2([pap(0, 3, null)]).apneaAuthority || {}).reason, 'cpap-window-unknown');
+      T.eq('AD-1 CONTROL · with no CPAP file there is no block', night2([]).apneaAuthority, null);
+      var same = night2([pap(0, 3)]).apneaAuthority;
+      T.ok(
+        'AD-1 CONTROL · one CPAP night on the ring night keeps its AHI, gap and verdict',
+        same.ahi === 3 && same.reason === null && same.residualGap != null && same.agreement != null,
+        JSON.stringify(same)
+      );
+      var IR = env.IntegratorRender;
+      T.ok('AD-1 · the page has a sentence for each reason', !!IR && typeof IR.deviceAhiWhy === 'function' && /shares recorded time/.test(IR.deviceAhiWhy(wk)) && IR.deviceAhiWhy(same) === null);
+      T.ok(
+        'AD-1 · …and names each night by its start',
+        !!IR && typeof IR.deviceAhiNights === 'function' && (IR.deviceAhiNights(two[0]).match(/min in common/g) || []).length === 2 && IR.deviceAhiNights(same) === ''
+      );
       // THE CONTROL — a real population still publishes a number, so this is a fix and not a mute.
       var fused = RF([rec('OxyDex', ds), rec('ECGDex', sg)], {}).apnea;
       T.ok(
@@ -23945,10 +24010,10 @@
       // L1/L2 (Tern batch 2): an undeclared good direction is null, and the card says so, never a direction sentence.
       if (IL && typeof IL._corCard === 'function' && typeof IL._defOf === 'function') {
         T.eq('L2 · an unknown metric has goodDirection null, not "up"', IL._defOf('Nope', 'x').goodDirection, null);
-        var undeclared = IL._corCard({ r: 0.7, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: null, bGood: null });
+        var undeclared = IL._corCard({ r: 0.7, n: 30, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: null, bGood: null });
         T.ok('L1 · an undeclared direction card says it is not declared', /not declared/.test(undeclared), undeclared.slice(0, 80));
         T.ok('L1 · …and writes no "consistent direction" sentence', !/consistent direction/.test(undeclared));
-        T.ok('declared directions still read as before', /consistent direction/.test(IL._corCard({ r: 0.7, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: 'up', bGood: 'up' })));
+        T.ok('declared directions still read as before', /consistent direction/.test(IL._corCard({ r: 0.7, n: 30, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: 'up', bGood: 'up' })));
       }
       /* ∅ An undeclared unit is null and the trend cell says so; '' stays a declared dimensionless unit. */
       T.ok('IntegratorLong exposes _unitOf and _unitText', !!(IL && typeof IL._unitOf === 'function' && typeof IL._unitText === 'function'), 'the unit legs below are unread');
@@ -23962,7 +24027,7 @@
         T.eq('_unitText · a dimensionless metric prints a bare number', IL._unitText({ unit: '' }), '');
         T.eq('_unitText · a unit follows its number, escaped', IL._unitText({ unit: '<h' }), ' &lt;h');
         var ilSrc = (env.sources || {})['integrator-longitudinal.js'] || '';
-        T.ok('ingest and the trend cell both use the helpers', /unit: _unitOf\(m\)/.test(ilSrc) && /toFixed\(2\) \+\s*_unitText\(def\)/.test(ilSrc), 'a site still holds the empty default');
+        T.ok('ingest and the trend cell both use the helpers', /var said = _unitOf\(m\);/.test(ilSrc) && /toFixed\(2\) \+\s*_unitText\(def\)/.test(ilSrc), 'a site still holds the empty default');
       }
       /* §∅ A CAPPED AXIS SAYS SO. The coverage strip kept the last 60 dates and dropped the rest with
          no word, while the store bar above it counted every stored date, so 90 stored dates drew 60
@@ -34775,8 +34840,8 @@
 
        ⚠️ THE LAST ASSERTION IS ALSO THE ROUTE-PROOF, and it is deliberately built on the one place
        the two paths genuinely differ: adaptOxyDex guards `isFinite(stats.meanHr)` (line ~1032), the
-       fallback `_dig`s it raw (line ~587). A payload with `meanHr: Infinity` therefore surfaces
-       Infinity ONLY through the fallback. If a future edit widens the intercept predicate so this
+       fallback `_dig`s it raw (line ~587). The number check of `normalizeFile` then refuses it, so a
+       payload with `meanHr: Infinity` has a refused value ONLY through the fallback. If a future edit widens the intercept predicate so this
        payload reaches adaptOxyDex instead, that assertion reds — which is exactly the moment §4's
        decision must be re-made deliberately rather than inherited. Without this, the reconcile
        assertions would silently start comparing adaptOxyDex to itself and pass vacuously. */
@@ -34813,12 +34878,18 @@
       var ad0 = sum(mk(null, null, { hr_spikes: [] }));
       T.ok('missing stats/hrv → null on BOTH routes, never 0', fb0 && ad0 && fb0.pulseHr1Hz == null && ad0.pulseHr1Hz == null && fb0.rmssd1Hz == null && ad0.rmssd1Hz == null);
       // ROUTE-PROOF via the known finite-guard asymmetry (see the header comment).
-      var fbInf = sum(mk({ meanHr: Infinity }, null));
-      var adInf = sum(mk({ meanHr: Infinity }, null, { hr_spikes: [] }));
-      T.ok('adapter NULLS a non-finite meanHr (its isFinite guard)', adInf && adInf.pulseHr1Hz == null);
-      T.ok(
-        'fallback surfaces it raw — proving the bare payload really took the FALLBACK route; if this reds, the intercept predicate moved and §4 must be re-decided',
-        fbInf && fbInf.pulseHr1Hz === Infinity
+      var recOf = function (json) {
+        var r = NF(json, 'oxy.json');
+        return (r && r.recs && r.recs[0]) || {};
+      };
+      var fbInf = recOf(mk({ meanHr: Infinity }, null));
+      var adInf = recOf(mk({ meanHr: Infinity }, null, { hr_spikes: [] }));
+      T.ok('a non-finite meanHr is null on both routes', !!fbInf.summary && !!adInf.summary && fbInf.summary.pulseHr1Hz === null && adInf.summary.pulseHr1Hz === null);
+      T.eq('the adapter nulls it before the number check, so nothing is refused', adInf.refusedValues, undefined);
+      T.eq(
+        'the fallback hands it to the number check raw — proving the bare payload really took the FALLBACK route; if this reds, the intercept predicate moved and §4 must be re-decided',
+        JSON.stringify(fbInf.refusedValues),
+        '[{"field":"pulseHr1Hz","reason":"not-a-number","n":1}]'
       );
     });
 
@@ -40644,7 +40715,7 @@
       }
       /* A REAL KILL, never a synthetic object: a 1 ms cap cannot outlast node's own startup, so
          `spawnSync` kills the child and reports a signal with no exit code. */
-      var killed = probe('tools/corpus-census.mjs', ['--selftest'], { timeoutMs: 1 });
+      var killed = probe('tools/corpus-census.mjs', ['--selftest'], { timeoutMs: 1, mayDie: true });
       T.eq('ANTI-VACUITY · a 1 ms cap really does kill the child, which reports no exit code', killed.status, null);
       T.ok('…and spawnSync names the signal that killed it', typeof killed.signal === 'string' && killed.signal.length > 0, String(killed.signal));
       T.ok('the discriminator calls that result UNEXAMINED', /never reported an exit code/.test(String(dexUnexamined(killed))), String(dexUnexamined(killed)));
@@ -40682,6 +40753,33 @@
       T.ok('an absent result object is UNEXAMINED too', /no result object/.test(String(dexUnexamined(null))), String(dexUnexamined(null)));
       T.ok('a null code with no signal is UNEXAMINED and says which', /no exit code and no signal/.test(String(dexUnexamined({ status: null }))), String(dexUnexamined({ status: null })));
       T.eq('a NON-ZERO exit code is a real verdict and stays one', dexUnexamined({ status: 2 }), null);
+      /* Without `mayDie`, both helpers refuse a stopped child, so no leg can read its absent exit code. */
+      [
+        [
+          'probeToolArgv',
+          function () {
+            return probe('tools/corpus-census.mjs', ['--selftest'], { timeoutMs: 1 });
+          }
+        ],
+        [
+          'importToolInChild',
+          function () {
+            return env.importToolInChild('tools/argv-survey.mjs', ['TOKEN'], { timeoutMs: 1 });
+          }
+        ]
+      ].forEach(function (c) {
+        var said = null;
+        try {
+          c[1]();
+        } catch (e) {
+          said = e.message;
+        }
+        T.ok(
+          c[0] + ' says "could not look" for a child that its limit stopped',
+          /^⏱ UNEXAMINED tools\/[a-z-]+\.mjs — could not look: the limit of 0\.001 s stopped the child/.test(String(said)),
+          String(said)
+        );
+      });
     });
     group('the four tch corpus readers publish their population without a corpus', 'tools · corpus-reads · verdict-sample', function (T) {
       var TT = env.toolTexts;
@@ -41724,6 +41822,44 @@
         return;
       }
       T.eq('trio-dir passes its own selftest', probe('tools/trio-dir.mjs', ['--selftest']).status, 0);
+    });
+    /* ════ THE CALL SITES OF THREE PAT TOOLS (board #29371) ════════════════════════════════════════
+       Their self-tests hold the rules, and a rule stays green when nobody calls it. These legs start
+       the tool and read the exit code AND its words, because exit 2 alone can come from another
+       refusal. They live here and not in the tools: `argv-survey` imports each of these tools, so none
+       of them may start a process or write. The root holds one made-up night with no signal file, so
+       a lost guard never reaches a real night. ════ */
+    group('the PAT study tools refuse what their rules refuse, asked from the command line', 'tools · PAT · argv · exit code', function (T) {
+      var probe = env.probeToolArgv;
+      var nodeLane = typeof process !== 'undefined' && process && process.env != null;
+      var fsM = typeof require === 'function' ? require('node:fs') : null;
+      var pathM = env.nodePath;
+      if (!probe || !fsM || !pathM) {
+        if (nodeLane) T.ok('env.probeToolArgv and node:fs are wired in the node lane', false, 'absent — the PAT command line legs examined nothing');
+        else T.skip('the PAT command line legs', 'each leg spawns the tool; the node lane carries them');
+        return;
+      }
+      var ask = function (rel, extra) {
+        var args = [];
+        return probe(rel, args, {
+          timeoutMs: 60000,
+          seedTmp: function (dir) {
+            fsM.mkdirSync(pathM.join(dir, 'root', '2020-01-01'), { recursive: true });
+            args.push('--dir', pathM.join(dir, 'root'));
+            args.push.apply(args, extra);
+          }
+        });
+      };
+      var bare = probe('tools/pat-fiducial.mjs', ['--nope']);
+      T.ok('pat-fiducial refuses an unknown flag', bare.status === 2 && /unknown flag --nope/.test(bare.out), 'exit=' + bare.status);
+      ['tools/pat-matchrate-strict.mjs', 'tools/pat-fiducial-compare.mjs'].forEach(function (rel) {
+        var nope = ask(rel, ['--nope']);
+        T.ok(rel + ' refuses an unknown flag', nope.status === 2 && /unknown flag --nope/.test(nope.out), 'exit=' + nope.status);
+        var zero = ask(rel, ['--surrogates', '0']);
+        T.ok(rel + ' refuses 0 surrogates', zero.status === 2 && /--surrogates must be/.test(zero.out), 'exit=' + zero.status);
+        var none = ask(rel, ['--surrogates', '1']);
+        T.ok(rel + ' reads the one night, scores none and exits 2', none.status === 2 && /1 night\(s\) offered, 1 selected/.test(none.out), 'exit=' + none.status);
+      });
     });
     group('the four trio-night readers publish the tree they walked, and exit on it', 'tools · corpus-reads · verdict-sample', function (T) {
       var TT = env.toolTexts;
@@ -71469,6 +71605,138 @@
         function () {}
       );
 
+      /* 0 · THE OPTICAL QUALITY INDEX REACHES THE WEIGHT, IN BOTH WORKERS (board #27312, #27317). The feet
+         are fractional and `beatSQI` reads whole samples, so each quality value was NaN and each second
+         got the weight 1. With one voting channel the quality must also be read on the voter. */
+      var trioSrc = (env.sources && env.sources['sensor-trio-worker.js']) || '';
+      T.ok('the trio worker source is in this lane', !!trioSrc);
+      if (trioSrc) {
+        var tShim = { postMessage: function () {} };
+        tShim.self = tShim;
+        var calls = [],
+          rawSeen = [],
+          chOf = new Map();
+        /* The spy keeps the quality of each read, and the column number of each detected channel. Each
+           answer is the real one. */
+        var SpyDSP = Object.assign({}, env.PPGDSP, {
+          detectChannel: function (raw) {
+            var det = env.PPGDSP.detectChannel.apply(env.PPGDSP, arguments);
+            if (rawSeen.indexOf(raw) < 0) rawSeen.push(raw);
+            chOf.set(det.bp, rawSeen.indexOf(raw));
+            return det;
+          },
+          beatSQI: function (bp) {
+            var out = env.PPGDSP.beatSQI.apply(env.PPGDSP, arguments);
+            calls.push({ ch: chOf.get(bp), sqi: out });
+            return out;
+          }
+        });
+        var mk = function (src, tail) {
+          return new Function(
+            'ECGDSP',
+            'PPGDSP',
+            'PATGate',
+            'PATAlign',
+            'ConsensusDissent',
+            'DexClock',
+            'AnalysisStats',
+            'self',
+            'importScripts',
+            'XMLHttpRequest',
+            src.replace(/self\.onmessage[\s\S]*$/, '') + tail
+          )(
+            env.ECGDSP,
+            SpyDSP,
+            env.PATGate,
+            env.PATAlign,
+            env.ConsensusDissent,
+            env.DexClock,
+            env.AnalysisStats,
+            tShim,
+            function () {},
+            function () {}
+          );
+        };
+        var ROADS = {
+          'PAT worker': mk(wsrc, '\nreturn ppgFootTimes;'),
+          'trio worker': mk(trioSrc, '\nreturn ppgHrMapReal;')
+        };
+        var qFS = 55,
+          qN = qFS * 300,
+          qSeed = 1;
+        var qRnd = function () {
+          qSeed = (qSeed * 1103515245 + 12345) % 2147483648;
+          return qSeed / 2147483648 - 0.5;
+        };
+        var qPulse = function (amp, share) {
+          var x = new Float64Array(qN);
+          for (var b = 1; b < 299; b += 0.95 + 0.06 * Math.sin(b / 7))
+            for (var i = Math.max(0, Math.ceil((b - 0.6) * qFS)); i < Math.min(qN * share, (b + 0.9) * qFS); i++) {
+              var d = i / qFS - b;
+              x[i] += amp * (Math.exp((-d * d) / (d < 0 ? 0.0162 : 0.0356)) + 0.3 * Math.exp(-((d - 0.32) * (d - 0.32)) / 0.0098));
+            }
+          for (var j = 0; j < qN * share; j++) x[j] += 300 * qRnd();
+          return x;
+        };
+        var qTone = new Float64Array(qN);
+        for (var qt = 0; qt < qN; qt++) qTone[qt] = 4000 * Math.sin((2 * Math.PI * 0.45 * qt) / qFS) + 20 * qRnd();
+        var qFile = function (chs) {
+          var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+          for (var i = 0; i < qN; i++)
+            rows.push(
+              new Date(Date.UTC(2026, 0, 2, 1) + (i * 1000) / qFS).toISOString().slice(0, 23) +
+                ';' +
+                (8e17 + Math.round((i * 1e9) / qFS)) +
+                ';' +
+                chs
+                  .map(function (c) {
+                    return Math.round(300000 + c[i]);
+                  })
+                  .join(';') +
+                ';1000'
+            );
+          return rows.join('\n');
+        };
+        var qMedian = function (a) {
+          var b = Array.prototype.slice.call(a).sort(function (x, y) {
+            return x - y;
+          });
+          return b[b.length >> 1];
+        };
+        var threeText = qFile([qPulse(3000, 1), qPulse(1500, 1), qPulse(1400, 1)]),
+          toneText = qFile([qTone, qPulse(1500, 0.4), new Float64Array(qN)]),
+          twoText = qFile([qTone, qPulse(1500, 0.4), qPulse(1400, 0.4)]);
+        Object.keys(ROADS).forEach(function (name) {
+          var run = function (text) {
+            calls.length = 0;
+            rawSeen.length = 0;
+            var r = ROADS[name](text);
+            return { conf: r && r.conf, call: calls[calls.length - 1] };
+          };
+          var tri = run(threeText),
+            lone = run(toneText);
+          [
+            ['three pulses', tri],
+            ['one voter', lone]
+          ].forEach(function (c) {
+            var m = c[1].conf;
+            T.ok(name + ', ' + c[0] + ': each beat has a quality value', !!m && m.nBeats > 100 && m.nSqi === m.nBeats, m ? m.nSqi + ' of ' + m.nBeats : 'no confidence map');
+            T.eq(name + ', ' + c[0] + ': the source of the weight is the beat', m ? m.sqiSource : null, 'per-beat');
+          });
+          T.ok(
+            name + ', one voter: the quality is read on the channel that gave the feet',
+            !!lone.call && qMedian(lone.call.sqi) > 0.9,
+            'median quality ' + (lone.call ? qMedian(lone.call.sqi) : 'none')
+          );
+          T.eq(name + ', one voter: that channel is column 1', lone.call ? lone.call.ch : null, 1);
+          /* CONTROLS. With two or more voters the read stays on the reference of the worker. In the
+             two-voter signal the slow tone is the reference of both workers, and it does not vote. */
+          T.eq(name + ', three pulses: the read stays on the reference, column 0', tri.call ? tri.call.ch : null, 0);
+          var two = run(twoText);
+          T.eq(name + ', two voters: the read stays on the reference, column 0', two.call ? two.call.ch : null, 0);
+        });
+      }
+
       /* 1 · the all-marker ring. 156 is the marker value of the ring. */
       var T0 = Date.UTC(2026, 8, 1, 22, 0, 0);
       function ring(markers) {
@@ -80811,11 +81079,11 @@
       // same node + same contentId as a duplicate REGARDLESS of stamp (catches a re-load / cross-stamp
       // dup the ±30 s and stampless-sig heuristics miss), with full back-compat fallback when absent
       // (the dated/stampless cases above carry NO contentId → they exercise the fallback unchanged).
-      var mkCid = function (cid, off, f) {
+      var mkCid = function (cid, off, f, dur, rec) {
         return A(
           {
             schema: { node: 'ECGDex' },
-            recording: { startEpochMs: t0 + off, durationMin: 60, contentId: cid },
+            recording: Object.assign({ startEpochMs: t0 + off, durationMin: dur || 60, contentId: cid }, rec),
             hrv: { time: { rmssd: 40, sdnn: 58 } },
             ganglior_events: [{ t: '08:00:10', tMs: t0 + off + 10000, impulse: 's', node: 'ECGDex', conf: 0.8 }]
           },
@@ -80825,7 +81093,647 @@
       };
       T.ok('adaptEnvelopeNode carries recording.contentId onto the record', mkCid('abc123abc123', 0, 'c.json').contentId === 'abc123abc123');
       T.eq('same contentId dedups across a >30 s stamp gap (cross-stamp re-load)', DD([mkCid('abc123abc123', 0, 'c.json')], [mkCid('abc123abc123', 60000, 'c (1).json')]).kept.length, 0);
-      T.eq('different contentId at the same stamp is KEPT (not merged by the ±30 s rule)', DD([mkCid('abc123abc123', 0, 'c.json')], [mkCid('dddddddddddd', 0, 'd.json')]).kept.length, 1);
+      /* E5 (Tern #29119) — TWO EXPORTS OF ONE NIGHT GAVE THE NIGHT TWO VOTES. This leg said "KEPT" before:
+         the same node, site and start with another content digest is another export of one recording. */
+      var labels = function (rs) {
+        return rs
+          .map(function (r) {
+            return r.contentId;
+          })
+          .join();
+      };
+      var one = mkCid('abc123abc123', 0, 'c.json'),
+        two = mkCid('dddddddddddd', 0, 'd.json');
+      var ab = DD([one], [two]),
+        ba = DD([two], [one]),
+        both = DD([], [two, one]);
+      T.eq('E5 · another contentId at the same start and site does not vote', ab.kept.length, 0);
+      T.eq('E5 · …and the record that votes stays loaded', (ab.replaced || []).length, 0);
+      T.eq('E5 · in the other order the same export votes', labels(ba.kept), one.contentId);
+      T.eq('E5 · …and the caller removes the one loaded before it', labels(ba.replaced || []), two.contentId);
+      T.eq('E5 · one drop of both files gives one vote, the same one', labels(both.kept), one.contentId);
+      T.ok(
+        'E5 · each order warns, and the warning names both files and the one in use',
+        [ab, ba, both].every(function (r) {
+          return r.warns.length === 1 && r.warns[0].indexOf('"c.json" (id abc123ab) is used') >= 0 && r.warns[0].indexOf('"d.json" (id dddddddd) is left out') >= 0;
+        }),
+        JSON.stringify([ab.warns, ba.warns, both.warns])
+      );
+      var long = mkCid('ffffffffffff', 0, 'long.json', 90);
+      T.eq('E5 · the longer export votes, whatever its id', labels(DD([one], [long]).kept), long.contentId);
+      T.eq('E5 · …also when it was loaded first', DD([long], [one]).kept.length, 0);
+      T.eq('E5 · three exports leave one vote', labels(DD([], [two, long, one]).kept), long.contentId);
+      T.eq('E5 CONTROL · another start is another recording', DD([one], [mkCid('dddddddddddd', 60000, 'd.json')]).kept.length, 1);
+      var ppg = function (cid, rec) {
+        return A(
+          { schema: { node: 'PpgDex' }, recording: Object.assign({ startEpochMs: t0, durationMin: 60, contentId: cid }, rec), hrv: { time: { rmssd: 40, sdnn: 58 } } },
+          'PpgDex',
+          cid + '.json'
+        )[0];
+      };
+      T.eq('E5 · two PpgDex exports of one site and one device are one vote', DD([ppg('aaa', { site: 'wrist', device: 'A' })], [ppg('bbb', { site: 'wrist', device: 'A' })]).kept.length, 0);
+      T.eq('E5 CONTROL · another site is another recording', DD([ppg('aaa', { site: 'finger' })], [ppg('bbb', { site: 'wrist' })]).kept.length, 1);
+      T.eq('E5 CONTROL · two stated devices are two recordings', DD([ppg('aaa', { site: 'wrist', device: 'A' })], [ppg('bbb', { site: 'wrist', device: 'B' })]).kept.length, 1);
+      ['integrator-app.js', 'overdex-app.js'].forEach(function (f) {
+        var src = env.sources && env.sources[f];
+        T.ok('E5 · ' + f + ' removes the record that lost its vote', !!src && src.indexOf('dd.replaced.indexOf(r) < 0') >= 0, src ? '' : f + ' is not readable in this lane');
+      });
+    });
+
+    /* ════ E4 (Tern #29119) — THE WINDOW MOST SOURCES SHARE, AND A FLOOR THAT IS NOT MET ═════════ */
+    group('Integrator texts — a strength word needs days, and an agreement is no proof (TX-1)', 'integrator-dsp · integrator-longitudinal · tx1', function (T) {
+      var L = env.IntegratorLongitudinal || env.IntegratorLong;
+      if (!L || typeof L._corCard !== 'function' || typeof env.fuseHRVConsensus !== 'function') {
+        T.ok('the coupling card and the consensus are present', false, 'not loaded');
+        return;
+      }
+      var word = function (r, n, compared) {
+        var m = />(Strong|Moderate|Weak|No strength word)\b/.exec(
+          L._corCard({ r: r, n: n, nCompared: compared, spanDays: n, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: 'up', bGood: 'up' })
+        );
+        return m && m[1];
+      };
+      T.eq(
+        'TX-1 · four shared days get no strength word, at any r',
+        [0.2, 0.5, 0.7, 0.99, 1]
+          .map(function (r) {
+            return word(r, 4, 1);
+          })
+          .join(),
+        Array(5).fill('No strength word').join()
+      );
+      T.eq('TX-1 · 13 nights get none, 14 can', word(0.9, 13, 1) + ' / ' + word(0.9, 14, 1), 'No strength word / Strong');
+      T.eq('TX-1 · an r of -0.9 reads as 0.9 does', word(-0.9, 14, 1), 'Strong');
+      T.eq('TX-1 · the largest of 640 pairs over 14 days needs more than 0.7', word(0.7, 14, 640) + ' / ' + word(0.7, 14, 1), 'No strength word / Strong');
+      T.eq('TX-1 · an r of 0.45 over 14 days is not "Moderate"', word(0.45, 14, 1), 'No strength word');
+      T.eq('TX-1 CONTROL · 0.45 over 60 days is Moderate, and 0.2 is Weak', word(0.45, 60, 1) + ' / ' + word(0.2, 60, 1), 'Moderate / Weak');
+      T.eq('TX-1 · an unknown number of days gets no word', word(0.9, undefined, 1), 'No strength word');
+      T.ok(
+        'TX-1 · the card gives the reason',
+        /4 shared nights are too few to compare \(14 or more\)/.test(L._corCard({ r: 0.9, n: 4, nCompared: 1, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b' }))
+      );
+      /* random days: the share of the pairs that get "Strong" */
+      var seed = 777;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return (seed + 1) / 0x80000000;
+      };
+      var gauss = function () {
+        return Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+      };
+      var noiseWords = function (n) {
+        var hit = 0;
+        for (var t = 0; t < 400; t++) {
+          var xs = [],
+            ys = [],
+            sx = 0,
+            sy = 0,
+            sxx = 0,
+            syy = 0,
+            sxy = 0;
+          for (var i = 0; i < n; i++) {
+            xs.push(gauss());
+            ys.push(gauss());
+            sx += xs[i];
+            sy += ys[i];
+          }
+          for (i = 0; i < n; i++) {
+            sxx += (xs[i] - sx / n) * (xs[i] - sx / n);
+            syy += (ys[i] - sy / n) * (ys[i] - sy / n);
+            sxy += (xs[i] - sx / n) * (ys[i] - sy / n);
+          }
+          if (word(+(sxy / Math.sqrt(sxx * syy)).toFixed(2), n, 1) === 'Strong') hit++;
+        }
+        return hit / 400;
+      };
+      T.eq('TX-1 · random days: none of 400 pairs of four days reads "Strong"', noiseWords(4), 0);
+      var many = noiseWords(14);
+      T.ok('TX-1 · random days: at 14 nights, about one in twenty or fewer', many > 0 && many <= 0.08, String(many));
+
+      var at = Date.UTC(2026, 1, 3, 22, 0, 0);
+      var src = function (node, rm, dev, site) {
+        return { node: node, recDevice: dev, t0Ms: at, endMs: at + 288e5, durationMin: 480, events: [], summary: { rmssd: rm, sdnn: 50, hrvWindow: 'wholeRecord', site: site || null } };
+      };
+      var block = function (a, b) {
+        var c = env.fuseHRVConsensus([a, b], 1000);
+        return c && c.blocks[0];
+      };
+      var one = block(src('ECGDex', 40, 'Strap 1'), src('PulseDex', 41, 'Strap 1')),
+        two = block(src('ECGDex', 40, 'Strap 1'), src('PulseDex', 41, 'Band 2')),
+        sites = block(src('PpgDex', 40, 'Band', 'arm'), src('ECGDex', 41, 'Band', 'chest')),
+        none = block(src('ECGDex', 40, 'Strap 1'), src('PulseDex', 41, null));
+      T.ok('ANTI-VACUITY · TX-1 · each pair gives a block', !!(one && two && sites && none));
+      if (!(one && two && sites && none)) return;
+      T.ok('TX-1 · an agreement does not say that the state is reliable', !/is reliable/.test(two.note + one.note + none.note) && /does not show that they are correct/.test(two.note), two.note);
+      T.eq('TX-1 · two nodes that read one strap get their own state', one.qc + ' ' + one.oneDevice, 'one-device Strap 1');
+      T.ok('TX-1 · …and the note says that this is no second measurement', /one device \(Strap 1\).*no second measurement/.test(one.note), one.note);
+      T.eq('TX-1 CONTROL · two devices keep the agreement', two.qc + ' ' + ('oneDevice' in two), 'agreement false');
+      T.eq('TX-1 CONTROL · one model name at two sites is two devices', sites.qc, 'agreement');
+      T.ok('TX-1 · a file that states no device is named as a limit', none.qc === 'agreement' && /Not each file states its device/.test(none.note), none.note);
+      var far = block(src('ECGDex', 40, 'Strap 1'), src('PulseDex', 90, 'Strap 1'));
+      T.eq('TX-1 CONTROL · a divergence stays a divergence on one device', far && far.qc, 'divergent');
+    });
+
+    group('Integrator — a list of 200,000 values gives a result and no error (#29270)', 'integrator-dsp · integrator-render · long record', function (T) {
+      var NF = env.normalizeFile,
+        D = env.IntegratorDSP;
+      if (typeof NF !== 'function') {
+        T.ok('normalizeFile present', false, 'not loaded');
+        return;
+      }
+      var t0 = Date.UTC(2026, 1, 3, 22, 0, 0),
+        evs = [];
+      for (var i = 0; i < 200000; i++) evs.push({ tMs: t0 + ((i * 7919) % 200000) * 100, t: '22:00:00', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.5 });
+      var got = null;
+      try {
+        var r = NF({ schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: {}, ganglior_events: evs }, 'made-up.json');
+        got = r.recs[0].t0Ms - t0 + ' ' + r.recs[0].events.length;
+      } catch (e) {
+        got = e.name;
+      }
+      T.eq('LONG · a file of 200,000 events with no start takes the earliest event as its start', got, '0 200000');
+      if (!D || !D.minOf) {
+        T.ok('minOf and maxOf present', false, 'not loaded');
+        return;
+      }
+      var list = evs.map(function (e) {
+        return e.tMs - t0;
+      });
+      T.eq('LONG · the two ends of 200,000 values', D.minOf(list) + ' ' + D.maxOf(list), '0 19999900');
+      T.eq('LONG CONTROL · an empty list gives the same ends as Math', D.minOf([]) + ' ' + D.maxOf([]), Math.min() + ' ' + Math.max());
+      T.ok('LONG CONTROL · one value that is no number gives no number', isNaN(D.minOf([1, NaN, 0])) && isNaN(D.maxOf([1, NaN, 0])));
+    });
+
+    group('Integrator — the falls that OxyDex left out stand beside each count of falls (TX-2)', 'integrator-dsp · integrator-render · tx2', function (T) {
+      var NF = env.normalizeFile,
+        FA = env.fuseApneaEvents,
+        R = env.IntegratorRender;
+      if (typeof NF !== 'function' || typeof FA !== 'function' || !R || typeof R.ahiGrade !== 'function') {
+        T.ok('normalizeFile, fuseApneaEvents and the grade are present', false, 'not loaded');
+        return;
+      }
+      var H = 3600000,
+        t0 = Date.UTC(2026, 1, 3, 22, 0, 0);
+      var sumOf = function (odi4) {
+        var r = NF({ schema: { node: 'OxyDex' }, recording: { startEpochMs: t0, durationMin: 480 }, nights: [{ date: '2026-02-03', stats: { durationMin: 480 }, odi4: odi4 }] }, 'oxy.json');
+        return (r && r.recs && r.recs[0] && r.recs[0].summary) || {};
+      };
+      T.eq('TX-2 · the count travels from the night to the record', sumOf({ rate: 1, count: 8, artifactExcluded: 160 }).desatsLeftOut, 160);
+      T.eq(
+        'TX-2 CONTROL · none left out, or no count, adds no key',
+        [{ rate: 1, count: 8, artifactExcluded: 0 }, { rate: 1, count: 8 }, null]
+          .map(function (o) {
+            return 'desatsLeftOut' in sumOf(o);
+          })
+          .join(),
+        'false,false,false'
+      );
+      var rec = function (node, start, sum) {
+        var ev = { tMs: start + H, t: '23:00:00', impulse: node === 'OxyDex' ? 'spo2_desaturation' : 'autonomic_surge', node: node, conf: 0.8, meta: { depth: 5, durSec: 20 } };
+        return { node: node, t0Ms: start, endMs: start + 2 * H, dateUnknown: false, offsetMin: null, events: [ev], nEvents: 1, summary: sum || {}, series: {} };
+      };
+      var far = t0 + 24 * H;
+      var both = FA([rec('OxyDex', t0, { desatsLeftOut: 12 }), rec('OxyDex', far, { desatsLeftOut: 5 }), rec('ECGDex', t0)], 0, {});
+      T.eq('TX-2 · the fusion counts the oximeter that meets a cardiac recording, and no other', both && both.desatsLeftOut, 12);
+      T.eq('TX-2 CONTROL · with none left out the fusion has no key', 'desatsLeftOut' in (FA([rec('OxyDex', t0), rec('ECGDex', t0)], 0, {}) || { desatsLeftOut: 1 }), false);
+      var grade = function (left, hours) {
+        var a = { confirmedAHI: 1, confirmedAHIReportable: true, matched: { desat: 8 }, total: { desat: 8, surge: 20 }, overlapHours: hours };
+        if (left) a.desatsLeftOut = left;
+        return R.ahiGrade(a);
+      };
+      T.eq('TX-2 CONTROL · a low index with no fall left out is good', grade(0, 8), 'good');
+      T.eq('TX-2 · 160 falls left out in 8 h can move it over 5, so it is not good', grade(160, 8), 'neutral');
+      T.eq('TX-2 · 8 matched and 32 left out in 8 h are on the limit, and one more is over it', grade(32, 8) + ' ' + grade(33, 8), 'good neutral');
+      T.eq('TX-2 · with no stated overlap the sum has no rate, so it is not good', grade(1, null), 'neutral');
+      T.eq('TX-2 · the text names both reasons of the self-gate', R.leftOutText(160), '160 falls left out by OxyDex: faster than 1.5 % per second, or with no valid pulse');
+      T.eq('TX-2 · one fall reads in the singular', R.leftOutText(1).slice(0, 15), '1 fall left out');
+      T.ok('TX-2 · the chip of the file carries the count', /160 falls left out</.test(R.chipDrops({ summary: { desatsLeftOut: 160 } })));
+      T.eq('TX-2 CONTROL · a file with none has no chip', R.chipDrops({ summary: {} }), '');
+    });
+
+    group('Integrator HRV consensus — the largest window group wins, and a source below the floor is named (E4)', 'integrator-dsp · consensus · e4', function (T) {
+      var FC = env.fuseHRVConsensus;
+      if (typeof FC !== 'function') {
+        T.ok('fuseHRVConsensus present', false, 'not loaded');
+        return;
+      }
+      var at = Date.UTC(2026, 1, 3, 22, 0, 0);
+      var src = function (node, rmssd, win, q) {
+        return { node: node, label: node, t0Ms: at, endMs: at + 8 * 3600000, durMin: 480, raw: {}, events: [], summary: { rmssd: rmssd, sdnn: 50, hrvWindow: win, hrvQualityPct: q } };
+      };
+      var run = function (rs) {
+        var r = FC(rs, 1000);
+        return (r && r.blocks && r.blocks[0]) || {};
+      };
+      var odd = src('HRVDex', 80, 'morning', 95),
+        ecg = src('ECGDex', 40, 'wholeRecord', 95),
+        pul = src('PulseDex', 40.5, 'wholeRecord', 95);
+      [
+        [odd, ecg, pul],
+        [ecg, odd, pul],
+        [ecg, pul, odd]
+      ].forEach(function (rs, i) {
+        var b = run(rs);
+        T.eq('E4 · the two sources that agree are compared, order ' + i, b.qc, 'agreement');
+        T.eq('E4 · …on their own window, order ' + i, b.hrvWindow, 'wholeRecord');
+        T.eq('E4 · …and the block names the source that is out, order ' + i, JSON.stringify(b.crossWindowSources), '["HRVDex (morning)"]');
+        T.ok('E4 · …and the note names it, order ' + i, /Left out, because the HRV window is not wholeRecord: HRVDex \(morning\)/.test(b.note || ''), b.note);
+      });
+      var m1 = src('HRVDex', 80, 'morning', 95),
+        m2 = src('PpgDex', 81, 'morning', 95);
+      T.eq('E4 · two sources on another window win over one on the whole record', run([ecg, m1, m2]).hrvWindow, 'morning');
+      T.eq('E4 · a tie goes to the whole record in one order', run([odd, ecg]).hrvWindow, 'wholeRecord');
+      T.eq('E4 · …and in the other', run([ecg, odd]).hrvWindow, 'wholeRecord');
+
+      var low = run([src('ECGDex', 40, 'wholeRecord', 10), src('PulseDex', 40.5, 'wholeRecord', 10)]);
+      T.eq('E4 · two sources at 10 % quality that agree do not read as agreement', low.qc, 'low-quality');
+      T.ok('E4 · …and the note does not call the state reliable', !/state is reliable/.test(low.note || 'state is reliable'), low.note);
+      T.eq('E4 · …and the block names both', JSON.stringify(low.lowQualityKept), '["ECGDex (10%)","PulseDex (10%)"]');
+      var half = run([ecg, src('PulseDex', 40.5, 'wholeRecord', 10)]);
+      T.eq('E4 · one good source and one below the floor are the same case', half.qc + ' ' + JSON.stringify(half.lowQualityKept), 'low-quality ["PulseDex (10%)"]');
+      T.eq('E4 CONTROL · low quality does not hide a divergence', run([src('ECGDex', 40, 'wholeRecord', 10), src('PulseDex', 90, 'wholeRecord', 10)]).qc, 'divergent');
+      var good = run([ecg, pul]);
+      T.ok(
+        'E4 CONTROL · two good sources agree, and carry neither list',
+        good.qc === 'agreement' && /The values match/.test(good.note) && !('lowQualityKept' in good) && !('crossWindowSources' in good),
+        JSON.stringify(good.note)
+      );
+      var three = run([ecg, pul, src('PpgDex', 90, 'wholeRecord', 10)]);
+      T.ok(
+        'E4 CONTROL · with two good ones the third is excluded, as before',
+        three.qc === 'agreement' && JSON.stringify(three.lowQualityExcluded) === '["PpgDex (10%)"]' && !three.lowQualityKept,
+        JSON.stringify(three.lowQualityExcluded)
+      );
+    });
+
+    /* ════ NC-1 (Tern #29186) — THE NUMBER CHECK AT THE FILE INTAKE ══════════════════════════════ */
+    group('Integrator intake — a value that is not a number, or is outside its range, is null with a reason (NC-1)', 'integrator-dsp · intake · nc1', function (T) {
+      var D = env.IntegratorDSP;
+      var NF = D && D.normalizeFile;
+      if (typeof NF !== 'function') {
+        T.ok('normalizeFile present', false, 'not loaded');
+        return;
+      }
+      var at = Date.UTC(2026, 1, 3, 22, 0, 0);
+      var file = function (node, body) {
+        return Object.assign({ schema: { name: 'ganglior.node-export', node: node }, recording: { startEpochMs: at, durationMin: 480 }, ganglior_events: [] }, body);
+      };
+      var one = function (node, body) {
+        var r = NF(file(node, body), 'made-up.json');
+        return { rec: r.recs[0], warn: r.warnings.join('\n') };
+      };
+      var hrv = function (rm) {
+        return { hrv: { time: { rmssd: rm, sdnn: 50 } }, quality: { analyzablePct: 95 } };
+      };
+      var why = function (x) {
+        return JSON.stringify(
+          (x.rec.refusedValues || []).map(function (v) {
+            return v.field + ':' + v.reason + ':' + v.n;
+          })
+        );
+      };
+      var txt = one('PulseDex', hrv('40'));
+      T.eq('NC-1 · an RMSSD that is text is null', txt.rec.summary.rmssd, null);
+      T.eq('NC-1 · …with its reason on the record', why(txt), '["rmssd:not-a-number:1"]');
+      T.ok('NC-1 · …and a warning that names the file, the field and the value', /"made-up\.json" — PulseDex rmssd the text "40" is not a number/.test(txt.warn), txt.warn);
+      T.eq('NC-1 · …and the rest of the file stays', txt.rec.summary.sdnn, 50);
+      var ecg = function (rm) {
+        return one('ECGDex', { hrv: { time: { wholeRecordRMSSD: rm } } });
+      };
+      T.eq('NC-1 · the ECGDex read refuses text also', JSON.stringify([ecg('40').rec.summary.rmssd, why(ecg('40'))]), JSON.stringify([null, '["rmssd:not-a-number:1"]']));
+      var pair = env.fuseHRVConsensus([ecg('40').rec, one('PulseDex', hrv(42)).rec], 1000);
+      T.ok('NC-1 · …so text beside a real 42 does not make a median of 2021', !/2021/.test(JSON.stringify(pair)), JSON.stringify(pair).slice(0, 200));
+      var nights = {
+        schema: { name: 'ganglior.node-export', node: 'PulseDex', multiRecording: true, multiNight: true },
+        recordings: [file('PulseDex', hrv(41)), file('PulseDex', hrv('40'))],
+        nights: [file('PulseDex', hrv(41)), file('PulseDex', hrv('40'))]
+      };
+      var two = NF(nights, 'two.json').recs;
+      T.eq(
+        'NC-1 · in a file of two nights, the reason goes to the night that has the text',
+        two
+          .map(function (r) {
+            return r.refusedValues ? 1 : 0;
+          })
+          .join(' '),
+        '0 1'
+      );
+
+      var pap = function (v) {
+        return one('CPAPDex', { metrics: { residualAHI: v, centralIndex: 1 } });
+      };
+      T.eq('NC-1 · an AHI of -5 is null', pap(-5).rec.summary.residualAHI, null);
+      T.ok('NC-1 · …under the reason out-of-range', /residualAHI:out-of-range:1/.test(why(pap(-5))), why(pap(-5)));
+      T.eq('NC-1 · …and the central index of the same file stays', pap(-5).rec.summary.centralIndex, 1);
+      T.eq('NC-1 CONTROL · an AHI of 0 is a measurement', pap(0).rec.summary.residualAHI, 0);
+      T.eq('NC-1 CONTROL · an absent AHI is no refusal', why(pap(null)), '[]');
+      T.eq('NC-1 · an endless number is not a number', pap(Infinity).rec.summary.residualAHI, null);
+
+      var ev = function (conf, sqi) {
+        var e = { tMs: at + 60000, t: '22:01:00', impulse: 'autonomic_surge', node: 'ECGDex', conf: conf };
+        if (sqi !== undefined) e.sqi = sqi;
+        return one('ECGDex', { ganglior_events: [e, Object.assign({}, e, { tMs: at + 120000, t: '22:02:00', conf: 0.8, sqi: 0.9 })] });
+      };
+      T.eq('NC-1 · a confidence of 2.5 is null', ev(2.5).rec.events[0].conf, null);
+      T.eq('NC-1 · a confidence of true is null', ev(true).rec.events[0].conf, null);
+      T.eq('NC-1 · …and names its type', why(ev(true)), '["conf:not-a-number:1"]');
+      T.eq('NC-1 · the event stays, and so does the next one', ev(2.5).rec.events.length + ' ' + ev(2.5).rec.events[1].conf, '2 0.8');
+      T.eq('NC-1 · a refused quality does not become full quality: the confidence goes too', JSON.stringify([ev(0.8, -1).rec.events[0].sqi, ev(0.8, -1).rec.events[0].conf]), '[null,null]');
+      T.eq('NC-1 CONTROL · an absent quality keeps the confidence', ev(0.8).rec.events[0].conf, 0.8);
+
+      var spots = one('HRVDex', {
+        measurements: [
+          { rmssd: '40', sdnn: 50 },
+          { rmssd: 42, sdnn: 52 },
+          { rmssd: 44, sdnn: 54 }
+        ]
+      });
+      T.eq('NC-1 · a text reading does not enter the median of the readings', spots.rec.summary.rmssd, 43);
+      T.eq('NC-1 · …and it is counted', why(spots), '["rmssd:not-a-number:1"]');
+      T.ok('NC-1 · …and the work list of the check does not stay on the record', !('spotRefused' in spots.rec.summary));
+
+      var good = one('ECGDex', hrv(40));
+      T.ok('NC-1 CONTROL · a file of real numbers has no list and no such warning', !('refusedValues' in good.rec) && !/reads as absent/.test(good.warn), good.warn);
+
+      /* A new rate, share or index that no row of the table names would pass unchecked. */
+      var src = (env.sources || {})['integrator-dsp.js'] || '';
+      var names = {};
+      (src.match(/summary\.[A-Za-z0-9]+(?= = )/g) || []).forEach(function (m) {
+        names[m.slice(8)] = 1;
+      });
+      var open = Object.keys(names).filter(function (n) {
+        return /(Index|AHI|Pct|Fraction|Frac|Brpm|Hours|Hr|Hr1Hz|Ms)$/.test(n) && n !== 'dwellFrac' && !(D.SUMMARY_RANGE || {})[n];
+      });
+      T.eq('NC-1 · each rate, share and index that the intake writes has a range', JSON.stringify(open), '[]');
+      T.ok('ANTI-VACUITY · NC-1 · the scan saw the fields', Object.keys(names).length > 40, String(Object.keys(names).length));
+    });
+
+    /* ════ E3 (Tern #29119) — ONE SERIES, ONE UNIT, CALENDAR DATES, AND A WRITE THAT ENDED ═══════ */
+    group('Integrator longitudinal — a series has one unit, a date is a date, and "persisted" waits (E3)', 'integrator-longitudinal · e3', function (T) {
+      var code = env.sources && env.sources['integrator-longitudinal.js'];
+      if (!env.IntegratorLong || !code) {
+        T.ok('integrator-longitudinal.js present', false, 'not loaded');
+        return;
+      }
+      /* A promise that settles in the same turn, so that each leg reads the state after the write. */
+      var Now = function (run) {
+        var st = 0,
+          val,
+          cbs = [];
+        var end = function (s) {
+          return function (v) {
+            if (st) return;
+            if (s === 1 && v && typeof v.then === 'function') return v.then(end(1), end(2));
+            st = s;
+            val = v;
+            cbs.forEach(function (f) {
+              f();
+            });
+          };
+        };
+        this.then = function (ok, bad) {
+          return new Now(function (res, rej) {
+            var go = function () {
+              var f = st === 1 ? ok : bad;
+              if (!f) return (st === 1 ? res : rej)(val);
+              try {
+                res(f(val));
+              } catch (e) {
+                rej(e);
+              }
+            };
+            if (st) go();
+            else cbs.push(go);
+          });
+        };
+        this.catch = function (bad) {
+          return this.then(null, bad);
+        };
+        run(end(1), end(2));
+      };
+      Now.resolve = function (v) {
+        return new Now(function (r) {
+          r(v);
+        });
+      };
+      Now.all = function (ps) {
+        return new Now(function (res, rej) {
+          var out = [],
+            n = 0;
+          ps.forEach(function (p, i) {
+            p.then(function (v) {
+              out[i] = v;
+              if (++n === ps.length) res(out);
+            }, rej);
+          });
+        });
+      };
+      /* A store of the browser. A write stays open until the leg ends it. */
+      var fakeDb = function () {
+        var db = { data: { summaries: {}, metricDefs: {} }, open: [] };
+        db.transaction = function (name, mode) {
+          var tx = {
+            error: { name: 'QuotaExceededError' },
+            objectStore: function () {
+              return {
+                put: function (r) {
+                  db.data[name][r.id] = JSON.parse(JSON.stringify(r));
+                },
+                openCursor: function () {
+                  var q = {},
+                    keys = Object.keys(db.data[name]);
+                  Object.defineProperty(q, 'onsuccess', {
+                    set: function (f) {
+                      var at = 0;
+                      var step = function () {
+                        var k = keys[at++];
+                        f({ target: { result: k === undefined ? null : { value: JSON.parse(JSON.stringify(db.data[name][k])), continue: step } } });
+                      };
+                      step();
+                    }
+                  });
+                  return q;
+                }
+              };
+            }
+          };
+          if (mode === 'readwrite') db.open.push(tx);
+          return tx;
+        };
+        db.end = function (how) {
+          db.open.splice(0).forEach(function (tx) {
+            if (tx[how]) tx[how]();
+          });
+        };
+        return db;
+      };
+      var boot = function (db) {
+        var w = { IntegratorDSP: env.IntegratorDSP, DexClock: env.DexClock, MetricRegistry: env.MetricRegistry };
+        if (db)
+          w.indexedDB = {
+            open: function () {
+              var q = { result: db };
+              Object.defineProperty(q, 'onsuccess', {
+                set: function (f) {
+                  f();
+                }
+              });
+              return q;
+            }
+          };
+        new Function('window', 'Promise', code)(w, Now);
+        if (db) w.IntegratorLong.open();
+        return w.IntegratorLong;
+      };
+      var night = function (date, v, unit, node) {
+        var m = { mean: { label: 'Mean' } };
+        if (unit !== undefined) m.mean.unit = unit;
+        return { schema: { name: 'ganglior.crossnight', node: node || 'GlucoDex' }, metrics: m, series: [{ date: date, values: { mean: v }, weight: 1 }] };
+      };
+      var read = function (L, node) {
+        return L.seriesFor(node || 'GlucoDex', 'mean', true)
+          .map(function (p) {
+            return p.v == null ? 'null' : p.v.toFixed(2);
+          })
+          .join(' ');
+      };
+      var unitOf = function (L, node) {
+        return (L._defOf || env.IntegratorLong.seriesFor)(node || 'GlucoDex', 'mean').unit;
+      };
+      var fill = function (L, list) {
+        return list.map(function (e) {
+          return L.ingest(e, 'made-up.json');
+        });
+      };
+      var A1 = night('2026-02-01', 100, 'mg/dL'),
+        B1 = night('2026-02-02', 5.6, 'mmol/L'),
+        C1 = night('2026-02-03', 5.5, 'mmol/L');
+
+      var L = boot();
+      fill(L, [A1, B1]);
+      T.eq('E3 · a night in mg/dL and a night in mmol/L stand in one unit', read(L) + ' ' + unitOf(L), '100.00 100.90 mg/dL');
+      var R = boot();
+      fill(R, [B1, A1]);
+      T.eq('E3 · …and the other order gives the same series', read(R) + ' ' + unitOf(R), '100.00 100.90 mg/dL');
+      fill(L, [C1]);
+      T.eq('E3 · the unit most nights state is the unit of the series', read(L) + ' ' + unitOf(L), '5.55 5.60 5.50 mmol/L');
+      fill(L, [night('2026-02-04', 5.4, undefined)]);
+      T.eq('E3 · an envelope that states no unit does not erase one, and its reading stays out', read(L) + ' ' + unitOf(L), '5.55 5.60 5.50 mmol/L');
+      T.eq('E3 · …with its reason counted', JSON.stringify(L.unitsLeftOut && L.unitsLeftOut('GlucoDex', 'mean', true)), '{"no unit declared":1}');
+
+      var X = boot();
+      fill(X, [night('2026-02-01', 40, 'ms', 'HRVDex'), night('2026-02-02', 41, 'ms', 'HRVDex'), night('2026-02-03', 0.04, 's', 'HRVDex')]);
+      T.eq('E3 · a unit with no known factor stays out of the series', read(X, 'HRVDex') + ' ' + unitOf(X, 'HRVDex'), '40.00 41.00 ms');
+      T.eq('E3 · …and is counted by its unit', JSON.stringify(X.unitsLeftOut && X.unitsLeftOut('HRVDex', 'mean', true)), '{"s":1}');
+      var chip = X._unitChip ? X._unitChip(X.unitsLeftOut('HRVDex', 'mean', true), { unit: 'ms' }) : '';
+      T.ok('E3 · …and the card says so', /1 in another unit left out/.test(chip) && /1 in s/.test(chip), chip);
+      T.eq('E3 CONTROL · one unit prints no such chip', X._unitChip ? X._unitChip({}, { unit: 'ms' }) : 'absent', '');
+      var G2 = boot();
+      fill(G2, [night('2026-02-01', 100, 'mg/dL', 'OxyDex'), night('2026-02-02', 5.6, 'mmol/L', 'OxyDex')]);
+      T.eq('E3 · the glucose factor is for glucose only', read(G2, 'OxyDex'), '100.00');
+
+      var old = boot();
+      old._loadRows(
+        [{ id: 'GlucoDex|2026-02-01', node: 'GlucoDex', date: '2026-02-01', values: { mean: 5.6 }, weight: 1 }],
+        [{ id: 'GlucoDex|mean', node: 'GlucoDex', mid: 'mean', label: 'Mean', unit: 'mmol/L' }]
+      );
+      T.eq('E3 · a row stored before the unit field reads in the unit of the store', read(old), '5.60');
+      fill(old, [night('2026-02-02', 100, 'mg/dL')]);
+      T.eq('E3 · …and keeps that unit when another one arrives', read(old) + ' ' + unitOf(old), '100.90 100.00 mg/dL');
+
+      var D1 = boot();
+      var bad = fill(D1, [night('banana', 1, 'mg/dL'), night('2026-13-45', 2, 'mg/dL'), night('2026-02-30', 3, 'mg/dL'), night('2026-02-28', 4, 'mg/dL')]);
+      T.eq(
+        'E3 · a date that is not a calendar date is refused and counted',
+        bad
+          .map(function (r) {
+            return r.rows + '/' + r.badDates;
+          })
+          .join(' '),
+        '0/1 0/1 0/1 1/0'
+      );
+      T.eq('E3 · …and does not enter the series', read(D1), '4.00');
+
+      /* A night counted again keeps its earlier value (Tern #29243 part f). */
+      var at0 = Date.UTC(2026, 1, 1, 22, 0, 0);
+      var begun = function (v, t0, eng, unit) {
+        var e = night('2026-02-01', v, unit || 'mg/dL');
+        e.schema.engineVersion = eng;
+        if (t0 != null) e.series[0].t0Ms = t0;
+        return e;
+      };
+      var was = function (L3) {
+        return L3.seriesFor('GlucoDex', 'mean', true)
+          .map(function (p) {
+            return p.v.toFixed(2) + '<' + (p.earlier == null ? 'none' : p.earlier.toFixed(2));
+          })
+          .join(' ');
+      };
+      var again = function (list) {
+        var L3 = boot();
+        fill(L3, list);
+        return was(L3);
+      };
+      T.eq('TX-1 · a night counted again keeps its earlier value', again([begun(100, at0, '1'), begun(104, at0, '2')]), '104.00<100.00');
+      T.eq('TX-1 · …also when the file states no start', again([begun(100, null, '1'), begun(104, null, '2')]), '104.00<100.00');
+      T.eq('TX-1 · the same file again does not remove the earlier value', again([begun(100, at0, '1'), begun(104, at0, '2'), begun(104, at0, '2')]), '104.00<100.00');
+      T.eq('TX-1 CONTROL · the same value again keeps no earlier one', again([begun(100, at0, '1'), begun(100, at0, '2')]), '100.00<none');
+      T.eq('TX-1 CONTROL · another recording of that date is not a new count', again([begun(100, at0, '1'), begun(104, at0 + 4 * 36e5, '1')]), '104.00<none');
+      T.eq('TX-1 CONTROL · one value in two units is no change', again([begun(100.9, at0, '1'), begun(5.6, at0, '2', 'mmol/L')]).split('<')[1], 'none');
+      T.eq('TX-1 · an earlier value reads in the unit of the series', again([begun(100.9, at0, '1'), begun(7, at0, '2', 'mmol/L')]), '7.00<5.60');
+
+      var say = function (L2, r, head) {
+        var w = [];
+        if (typeof L2.sayStored !== 'function' || !r.saved) return { now: 'absent', later: 'absent', lines: w };
+        var out = { n: 0, lines: w };
+        L2.sayStored(
+          function () {
+            return w;
+          },
+          head || '✓ made up',
+          r.saved,
+          function () {
+            out.n++;
+          }
+        );
+        return out;
+      };
+      var none = boot();
+      var s0 = say(none, none.ingest(A1, 'a.json'));
+      T.ok(
+        'E3 · with no store open the page does not say "persisted"',
+        s0.lines.length === 1 && /^⚠ made up\. NOT saved, because no browser store is open/.test(s0.lines[0]),
+        JSON.stringify(s0.lines)
+      );
+      var db = fakeDb(),
+        P = boot(db);
+      var s1 = say(P, P.ingest(A1, 'a.json'));
+      T.eq('E3 · before the write ends the page says that it is being saved', s1.lines[0], '✓ made up (being saved).');
+      db.end('oncomplete');
+      T.eq('E3 · after the write it says "persisted", and draws again once', s1.lines[0] + ' ' + s1.n, '✓ made up (persisted). 1');
+      ['onabort', 'onerror'].forEach(function (how) {
+        var d2 = fakeDb(),
+          Q = boot(d2);
+        var s2 = say(Q, Q.ingest(A1, 'a.json'));
+        d2.end(how);
+        T.ok(
+          'E3 · a write that ends in ' + how + ' is not "persisted"',
+          /NOT saved, because the browser store refused the write \(QuotaExceededError\)/.test(s2.lines[0] || ''),
+          JSON.stringify(s2.lines)
+        );
+      });
+      /* The unit is in the store too, and an earlier row gets its own when a second unit arrives. */
+      db.data.summaries['GlucoDex|2026-01-31'] = { id: 'GlucoDex|2026-01-31', node: 'GlucoDex', date: '2026-01-31', values: { mean: 90 }, weight: 1 };
+      var P2 = boot(db);
+      fill(P2, [B1, C1]);
+      db.end('oncomplete');
+      T.eq('E3 · after a reload the series is the same', read(boot(db)), read(P2));
+      T.eq('E3 · …and it holds each night in the unit of the series', read(P2) + ' ' + unitOf(P2), '90.00 100.00 100.90 99.10 mg/dL');
+      var app = env.sources['integrator-app.js'];
+      T.ok(
+        'E3 · the app takes its line from the store and names a refused date',
+        !!app && app.indexOf('L.sayStored(') >= 0 && app.indexOf('if (li.badDates)') >= 0 && app.indexOf("' (persisted).'") < 0
+      );
     });
 
     /* ════ ID-2 (Tern batch 113, rows A1, A2, A3) — THE FUSION'S INPUTS SAY WHAT THEY MEASURED ═════
@@ -169589,7 +170497,15 @@
         };
         var importLines = function (json) {
           var w = [];
-          new Function('WARN', 'D', 'L', 'RECS', 'window', 'CrossNightEnvelope', 'var _longDirty = false;\n' + body + '\nreturn ingestJSON;')(w, stubD, L, [], {}, undefined)(json, 'day.json');
+          new Function('WARN', 'D', 'L', 'RECS', 'window', 'CrossNightEnvelope', 'recompute', 'var _longDirty = false;\n' + body + '\nreturn ingestJSON;')(
+            w,
+            stubD,
+            L,
+            [],
+            {},
+            undefined,
+            function () {}
+          )(json, 'day.json');
           return w.join('\n');
         };
         L.clear();
@@ -169962,14 +170878,24 @@
         T.eq('CONTROL · two nodes on two versions, each cell on ONE, draw no cell chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 0);
         T.ok('CONTROL · …while the store bar already says mixed, so the bar cannot mark a cell', bar.innerHTML.indexOf('mixed engineVersion') >= 0, bar.innerHTML);
         T.ok('the one pair shares 3 dates, and the page says why it is not a coupling (F2)', body.innerHTML.indexOf('1 cross-node metric pair tested · 1 share fewer than 4 dates') >= 0);
+        T.ok('TX-1 · with no coupling the page asks for 14 nights', /Too few shared nights to compare two signals\. Load 14 or more nights/.test(body.innerHTML));
+        T.ok('TX-1 · no text says that a pair "becomes readable"', !/becomes readable/.test(body.innerHTML));
         L.ingest(envOf('OxyDex', '3.2.0', 'odi', ['2026-05-04'], [9]), 'o2.json');
         L.render();
         T.eq('a cell whose code changed mid-series carries one chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 1);
         T.ok('…with the count of each version', body.innerHTML.indexOf('Readings per engine version, of 4: 3.1.0: 3 · 3.2.0: 1.') >= 0);
         var p = L.crossCorrelations(4, true).pairs;
+        T.ok(
+          'TX-1 · the count of the pairs in the test stands above the grid of the couplings',
+          body.innerHTML.indexOf('1 cross-node metric pair tested') >= 0 && body.innerHTML.indexOf('1 cross-node metric pair tested') < body.innerHTML.indexOf('class="cor-grid"')
+        );
         T.eq('a coupling that survives leaves both counts at 0', JSON.stringify(p), '{"tested":1,"tooFew":0,"flat":0,"minShared":4}');
         L.ingest(envOf('CPAPDex', '3.2.0', 'leak', ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04'], [7, 7, 7, 7]), 'c.json');
         var q = L.crossCorrelations(4, true).pairs;
+        T.ok('TX-1 CONTROL · no night counted again, no chip', !/counted again/.test(body.innerHTML));
+        L.ingest(envOf('OxyDex', '3.3.0', 'odi', ['2026-05-04'], [6]), 'o3.json');
+        L.render();
+        T.ok('TX-1 · the trend card names the night counted again, with both values', /2026-05-04: 9 before, 6 now[^>]*>1 night counted again</.test(body.innerHTML));
         T.eq('a side that does not vary is counted apart from a short pair', JSON.stringify(q), '{"tested":3,"tooFew":0,"flat":2,"minShared":4}');
       } finally {
         if (hadOwn) doc.getElementById = origGet;
@@ -170122,6 +171048,20 @@
       L.ingest(envOf('HRVDex', { rmssd: { label: 'RMSSD', unit: 'ms' }, txt: { label: 'Note', unit: '' } }, [{ date: '2026-05-02', values: { rmssd: 50, txt: 'fine' }, weight: 1 }]), 'hrv.json');
       // PpgDex: one row, and February 30 never happened, so this node reaches no axis at all.
       L.ingest(envOf('PpgDex', { hr: { label: 'HR', unit: 'bpm' } }, [{ date: '2026-02-30', values: { hr: 60 }, weight: 1 }]), 'ppg.json');
+
+      /* E3 (Tern #29119): an import refuses both of those dates now. A store that an older version wrote
+         can still hold them, so the rows below reach the view the way `open()` loads a store. */
+      var stored = function (node, date, values) {
+        return { id: node + '|' + date, node: node, date: date, t0Ms: null, values: values, weight: 1, src: 'old.json' };
+      };
+      L._loadRows([
+        stored('OxyDex', '2026-05-01', { odi: 1 }),
+        stored('OxyDex', '2026-05-02', { odi: 2 }),
+        stored('OxyDex', '2026-05-03', { odi: 3 }),
+        stored('OxyDex', '2026-13-45', { odi: 99 }),
+        stored('HRVDex', '2026-05-02', { rmssd: 50, txt: 'fine' }),
+        stored('PpgDex', '2026-02-30', { hr: 60 })
+      ]);
 
       var st = L.state(true);
       T.eq('∅ an unplaceable date keeps its column, and both of them sort LAST', JSON.stringify(st.dates), JSON.stringify(['2026-05-01', '2026-05-02', '2026-05-03', '2026-13-45', '2026-02-30']));
@@ -173017,6 +173957,63 @@
       T.ok('falling edge ⇒ null', h(Float64Array.from([90, 40, 0]), 0, 2) === null);
       T.ok('peak before foot ⇒ null', h(ramp, 8, 3) === null);
       T.ok('a fractional foot on a FALLING edge still refuses', h(Float64Array.from([90, 40, 0]), 0.5, 2) === null);
+      T.ok('an absent sample before the crossing ⇒ null, never NaN', h(Float64Array.from([0, NaN, 100, 100]), 0, 3) === null, String(h(Float64Array.from([0, NaN, 100, 100]), 0, 3)));
+      T.ok('an absent sample AFTER the crossing changes nothing', h(Float64Array.from([0, 100, NaN, 100]), 0, 3) === 0.5, String(h(Float64Array.from([0, 100, NaN, 100]), 0, 3)));
+
+      /* THE EDGE CHANNEL (board #27297). One channel carries the pulse and the reference pick names a
+         slow tone. The feet come from the voter, so the crossing must be read on the voter too. */
+      var PS = env.PatStrict;
+      if (!PS || typeof PS.ppgFootTimes !== 'function') {
+        T.skip('PatStrict not in env (browser lane — .mjs tool)');
+        return;
+      }
+      PS.loadDsps();
+      var FS = 55,
+        N = FS * 150,
+        T0 = Date.UTC(2026, 0, 2, 1, 0, 0);
+      var seed = 1;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648 - 0.5;
+      };
+      var pulse = function (amp, noise) {
+        var x = new Float64Array(N);
+        for (var b = 1; b < N / FS - 1; b += 0.96) {
+          for (var i = 0; i < N; i++) {
+            var d = i / FS - b;
+            if (d < -0.6 || d > 0.9) continue;
+            x[i] += amp * (Math.exp((-d * d) / (d < 0 ? 0.0162 : 0.0356)) + 0.3 * Math.exp(-((d - 0.32) * (d - 0.32)) / 0.0098));
+          }
+        }
+        for (var j = 0; j < N; j++) x[j] += noise * rnd();
+        return x;
+      };
+      var tone = new Float64Array(N);
+      for (var q = 0; q < N; q++) tone[q] = 4000 * Math.sin((2 * Math.PI * 0.45 * q) / FS) + 20 * rnd();
+      var file = function (chs) {
+        var s = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient\n';
+        for (var i = 0; i < N; i++) {
+          s += new Date(T0 + (i * 1000) / FS).toISOString().slice(0, 23) + ';' + (8e17 + Math.round((i * 1e9) / FS)) + ';';
+          for (var c = 0; c < 3; c++) s += Math.round(300000 + chs[c][i]) + ';';
+          s += '1000\n';
+        }
+        return s;
+      };
+      var lone = PS.ppgFootTimes(file([tone, pulse(1500, 300), new Float64Array(N)]));
+      T.eq('the plant holds: the pick names the tone, and one channel votes', JSON.stringify([lone.refpick.idx, lone.nVoters, lone.singleChannel]), '[0,1,true]');
+      T.eq('the record says that the reference did not vote, and names the edge channel', JSON.stringify([lone.refVoted, lone.edgeIdx]), '[false,1]');
+      T.ok('the plant yields a beat train', lone.n > 100, String(lone.n));
+      T.eq('no foot of the voter loses its half point', lone.nHalfUnusable, 0);
+      T.eq('…nor its CFD point', lone.nCfdUnusable, 0);
+      var late = 0;
+      for (var k = 0; k < lone.n; k++) if (!(lone.halfTimes[k] > lone.cfdTimes[k] && lone.cfdTimes[k] > lone.times[k] && lone.halfTimes[k] - lone.times[k] < 200)) late++;
+      T.eq('each beat reads foot < CFD < half, inside one rising edge', late, 0);
+      var three = PS.ppgFootTimes(file([pulse(3000, 200), pulse(1500, 300), pulse(1400, 300)]));
+      T.eq(
+        'control: with three voters the edge stays on the reference',
+        JSON.stringify([three.refVoted, three.nVoters, three.singleChannel, three.edgeIdx === three.refpick.idx]),
+        '[true,3,false,true]'
+      );
     });
 
     group('PAT ECG counter axis — a whole-file fs is not the H10 sample clock (2026-09-26)', 'pat · ecg-axis · counter', function (T) {
@@ -178912,7 +179909,9 @@
           T.eq('PRF-1 · control · a measured age of 0 stays (only absence is left out)', agedOf([{ age: 0 }]).ageAbsentN, 0);
         }
         T.eq('PRF-1 · the design matrix reads the aged set, never PTS', hf.split('var X = AGED.map(function (p) {').length - 1, 1);
-        T.eq('PRF-1 · the healthy reference reads the aged set', hf.split('var healthy = AGED.filter(function (p) {').length - 1, 1);
+        // the reference narrows in two steps: a low AHI from the aged set, then persons with no CPAP night
+        T.eq('PRF-1 · the low-AHI nights come from the aged set', hf.split('var lowAhi = AGED.filter(function (p) {').length - 1, 1);
+        T.eq('PRF-1 · the healthy reference reads those nights only', hf.split('var healthy = lowAhi.filter(function (p) {').length - 1, 1);
         T.eq('PRF-1 · the adjusted ROC scores the aged set against its own labels', hf.split('roc(adjScore, adjPos)').length - 1, 1);
         T.eq('PRF-1 · the result names the left-out count', hf.split('ageAbsentN: ageAbsentN,').length - 1, 1);
       }
@@ -187777,6 +188776,25 @@
       T.ok('the absent source keeps a row with its reason', html.indexOf('absent: no oximeter on the PAP machine gave a pulse') >= 0);
       T.ok('the two statistics carry a note', html.indexOf('summarise a window in different ways') >= 0);
       T.ok('no figure prints as null, NaN or undefined', !/null|NaN|undefined/.test(html));
+      /* HR-1 (Tern #29186) — the first file of a node won. */
+      var far = mk('PpgDex', { timeseries: { epochs: epochs(30).slice(0, N - 12) } });
+      var o1 = FH([ecg, ppg, far]),
+        o2 = FH([far, ppg, ecg]);
+      T.eq('HR-1 · two PpgDex files: the bias does not follow the file order', say(pairOf(o1, 'ECGDex', 'PpgDex')), say(pairOf(o2, 'ECGDex', 'PpgDex')));
+      T.eq('HR-1 · …and the file with more windows is compared', pairOf(o2, 'ECGDex', 'PpgDex').biasBpm, pairOf(FH([ecg, ppg]), 'ECGDex', 'PpgDex').biasBpm);
+      T.eq(
+        'HR-1 · …and the other file is named with its reason',
+        JSON.stringify(
+          (o2.leftOut || []).map(function (x) {
+            return [x.node, x.startMs, x.reason];
+          })
+        ),
+        JSON.stringify([['PpgDex', t0, 'another-file-of-this-node']])
+      );
+      var eq1 = mk('PpgDex', { timeseries: { epochs: epochs(5) } });
+      T.eq('HR-1 · equal files: the answer still does not follow the order', say(pairOf(FH([ecg, ppg, eq1]), 'ECGDex', 'PpgDex')), say(pairOf(FH([eq1, ppg, ecg]), 'ECGDex', 'PpgDex')));
+      T.ok('HR-1 · the page names the file that is out', /PpgDex[^<]*, start 2/.test(R.hrCompareHtml(o1)) && /another file of this node/.test(R.hrCompareHtml(o1)));
+      T.ok('HR-1 CONTROL · one file of each node leaves no list', !('leftOut' in FH([ecg, ppg])));
       T.ok('no source loaded: an empty state and no graph', R.hrCompareHtml(null).indexOf('<svg') < 0);
       var src = env.sources || {},
         regs = { CPAPDex: ['cpapdex-registry.js', 'pulseMedian'], ECGDex: ['ecgdex-registry.js', 'hr'], OxyDex: ['oxydex-registry.js', 'meanHr'], PpgDex: ['ppgdex-registry.js', 'hr'] };
@@ -209567,10 +210585,14 @@
             /No timeline yet/.test(tlNoEnd) && tlNoEnd.indexOf('tl-leg') < 0,
             tlNoEnd.replace(/<[^>]+>/g, '|').slice(0, 240)
           );
-          T.ok('integrator A7 · the legend names the height rule once a tick is drawn', /tick height and opacity = event conf/.test(tlTick), tlTick.replace(/<[^>]+>/g, '|').slice(0, 240));
+          T.ok(
+            'integrator A7 · the legend names the height rule once a tick is drawn',
+            /tick height and opacity = event conf, which is not a probability/.test(tlTick),
+            tlTick.replace(/<[^>]+>/g, '|').slice(0, 240)
+          );
           T.ok(
             'integrator A7 · …and that entry LEADS with the measured disc, never a bare caption',
-            /<span class="tl-leg"><span class="ev ev-measured"[^>]*><\/span>tick height and opacity = event conf<\/span>/.test(tlTick),
+            /<span class="tl-leg"><span class="ev ev-measured"[^>]*><\/span>tick height and opacity = event conf, which is not a probability<\/span>/.test(tlTick),
             'measured disc(s) in the legend: ' + (tlTick.match(/ev-measured/g) || []).length
           );
           var tlEmpty = tlHTML(rec0);
@@ -211565,7 +212587,13 @@
         for (var i = 0; i < 40; i++) {
           var age = 22 + ((i * 7) % 62);
           var ahi = i === 0 ? ahiOfFirst : (i * 3) % 40;
-          pts.push({ age: age, ahi: ahi, rmssd: 58 - age * 0.32 - ahi * 0.28 + ((i % 5) - 2) * 2.5, sev: ahi < 5 ? 'none' : ahi < 15 ? 'mild' : ahi < 30 ? 'mod' : 'severe', cpap: i % 3 === 0 });
+          pts.push({
+            age: age,
+            ahi: ahi,
+            rmssd: 58 - age * 0.32 - ahi * 0.28 + ((i % 5) - 2) * 2.5,
+            sev: ahi < 5 ? 'none' : ahi < 15 ? 'mild' : ahi < 30 ? 'mod' : 'severe',
+            cpap: i % 3 === 0 && ahi > 5
+          });
         }
         return pts;
       }
@@ -211850,6 +212878,67 @@
         P.setRun({ cancelled: false, total: 40, finished: 40 });
         T.eq('P4 · CONTROL · a complete run says so', analyse(four).cancelled, false);
       }
+    });
+
+    group('hrv-confound-analysis page · CPAP is a term of the model and never part of the reference (audit 17)', 'hrv-confound-analysis · pool-realm · confounder', function (T) {
+      var P = _poolPage('hrv-confound-analysis.js', _POOL_HOOK.hf);
+      if (!P) {
+        T.skip('hrv-confound-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      /* 60 persons, 4 nights each. The planted truth: -0.4 ms per year, -0.2 ms per event, +6 ms on a
+         night with CPAP. A treated person has one night before therapy and three on it. */
+      function cohort(share) {
+        var pts = [];
+        for (var i = 0; i < 60; i++) {
+          var age = 22 + ((i * 7) % 62),
+            treated = i % 10 < share * 10;
+          for (var k = 0; k < 4; k++) {
+            var on = treated && k > 0,
+              ahi = on ? (i + k) % 8 : treated ? 20 + (i % 15) : (i * 3 + k) % 30;
+            pts.push({ id: i + 1, age: age, ahi: ahi, rmssd: 60 - 0.4 * age - 0.2 * ahi + (on ? 6 : 0) + (((i * 5 + k * 3) % 7) - 3) * 0.3, sev: 'none', cpap: on });
+          }
+        }
+        return pts;
+      }
+      function run(pts) {
+        P.setPts(pts);
+        P.analyze();
+        return P.result();
+      }
+      var pts = cohort(0.4),
+        r = run(pts);
+      T.eq('the model names the CPAP term last, so the first four keep their places', r.model.terms.join(','), 'intercept,age,ahi,age_x_ahi,cpap');
+      T.ok('the CPAP term gives back the planted 6 ms', Math.abs(r.cpapMs - 6) < 0.3, String(r.cpapMs));
+      T.ok('the AHI slope gives back the planted -2 ms per 10 events, not the gain of the therapy', Math.abs(r.per10AHI + 2) < 0.15, String(r.per10AHI));
+      T.eq('the result counts the nights on CPAP', r.cpapNights, 72);
+      var low = pts.filter(function (p) {
+        return p.ahi < 5;
+      });
+      var clean = low.filter(function (p) {
+        return (p.id - 1) % 10 >= 4;
+      });
+      T.ok('anti-vacuity · treated persons have nights with AHI below 5', low.length - clean.length > 10, String(low.length - clean.length));
+      T.eq('the age reference holds persons with no CPAP night only', r.ref.n, clean.length);
+      T.eq('...and the result counts the nights it left out', r.refTreatedExcludedN, low.length - clean.length);
+      T.ok('...so the reference at age 50 is the untreated value', Math.abs(r.ref.slope * 50 + r.ref.intercept - 39.6) < 0.6, String(r.ref.slope * 50 + r.ref.intercept));
+      // the rule is by PERSON: an untreated night of a treated person stays out too
+      var before = cohort(0.4);
+      before[0].ahi = 2; // person 1, the night before therapy
+      T.eq('a night before therapy, of a person treated later, stays out of the reference', run(before).ref.n, clean.length);
+      var none = run(cohort(0));
+      T.eq('a run with no CPAP night leaves the term out and says why', none.cpapOmittedReason, 'no-night-on-cpap');
+      T.eq('...the term has no value, not 0', none.cpapMs, null);
+      T.ok('...and the other four terms still fit', !!none.model && none.model.terms.length === 4 && none.model.beta.length === 4, none.model ? none.model.terms.join(',') : 'no model');
+      var all = cohort(1).filter(function (p) {
+        return p.cpap;
+      });
+      var rAll = run(all);
+      T.eq('a run with each night on CPAP leaves the term out by its own name', rAll.cpapOmittedReason, 'every-night-on-cpap');
+      T.eq('...and it has no untreated person, so there is no reference', rAll.ref, null);
+      T.eq('...and no adjusted AUC', rAll.aucAdj, null);
     });
 
     group('hrv-confound-analysis page · the end of a run, a short run, the AHI maximum (Grebe K1 K2 K5 K6)', 'hrv-confound-analysis · pool-realm · absence · §∅', function (T) {

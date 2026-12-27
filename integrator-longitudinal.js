@@ -140,6 +140,10 @@
       tx.onerror = function () {
         rej(tx.error);
       };
+      // a full disk ends the write with an abort and no error event
+      tx.onabort = function () {
+        rej(tx.error);
+      };
     });
   }
   function _clearStore(store) {
@@ -187,6 +191,20 @@
       }); // degrade gracefully (private mode etc.)
   }
 
+  /* One message line for one import. It says "being saved" until the write ends, and then what the store
+     answered. `lines` returns the live message list, because the page replaces that list. */
+  function sayStored(lines, head, saved, done) {
+    var wait = head + ' (being saved).';
+    lines().push(wait);
+    return saved.then(function (r) {
+      var list = lines();
+      var at = list.indexOf(wait);
+      if (at < 0) return; // the page cleared its messages
+      list[at] = r.ok ? head + ' (persisted).' : head.replace(/^✓/, '⚠') + '. NOT saved, because ' + r.reason + '. The rows are in this page only, and a reload loses them.';
+      done();
+    });
+  }
+
   // ── detect + ingest a ganglior.crossnight envelope from any loaded JSON ──────
   // Returns { count, nodes:[], rows:n } describing what was absorbed.
   function _findEnvelopes(json) {
@@ -209,6 +227,56 @@
      dimensionless. The card now prints that the unit is not declared. */
   function _unitOf(m) {
     return typeof (m && m.unit) === 'string' ? m.unit : null;
+  }
+  /* E3 (Tern #29119) — A NUMBER GOES INTO A SERIES IN THE UNIT OF THE SERIES. One def held the unit for
+     every row, so 100 mg/dL and 5.6 mmol/L stood in one trend under the last unit. The factor is for
+     glucose alone, so it converts the values of GlucoDex and of no other node (glucodex-dsp.js
+     MGDL_PER_MMOL). */
+  var GLU_MGDL_PER_MMOL = 18.018;
+  function _toUnit(node, v, from, to) {
+    if (from === to) return v;
+    if (node !== 'GlucoDex') return null;
+    if (from === 'mg/dL' && to === 'mmol/L') return v / GLU_MGDL_PER_MMOL;
+    if (from === 'mmol/L' && to === 'mg/dL') return v * GLU_MGDL_PER_MMOL;
+    return null;
+  }
+  /* The value of one cell in the unit of its series, or null when its unit does not convert. A row
+     stored before `units` states no unit of its own, and it reads as the series unit. `undefined` is
+     that case; null is an envelope that declared no unit. */
+  function _cellOf(r, mid) {
+    var v = r.values && r.values[mid];
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    var u = r.units ? r.units[mid] : undefined;
+    var def = _defs[r.node + '|' + mid];
+    if (u === undefined || !def || def.unit == null) return v;
+    return u === null ? null : _toUnit(r.node, v, u, def.unit);
+  }
+  /* How many cells of one metric stay out of its series, for each unit. */
+  function unitsLeftOut(node, mid, includeSynthetic) {
+    var by = {};
+    _allRows(includeSynthetic).forEach(function (r) {
+      if (r.node !== node || !r.values || typeof r.values[mid] !== 'number' || !isFinite(r.values[mid]) || _cellOf(r, mid) !== null) return;
+      var u = r.units[mid] === null ? 'no unit declared' : r.units[mid] === '' ? 'no dimension' : r.units[mid];
+      by[u] = (by[u] || 0) + 1; // absence-ok: a tally of cells per unit
+    });
+    return by;
+  }
+  /* The unit that most rows of the metric state. The name decides a tie, so the order in which the
+     files load decides nothing. */
+  function _settleUnit(node, mid) {
+    var n = {};
+    Object.keys(_rows).forEach(function (id) {
+      var r = _rows[id];
+      var u = r.node === node && r.units && r.values && r.values[mid] != null ? r.units[mid] : null;
+      if (typeof u === 'string') n[u] = (n[u] || 0) + 1; // absence-ok: a tally of rows per unit
+    });
+    var best = Object.keys(n).sort(function (a, b) {
+      return n[b] - n[a] || (a < b ? -1 : 1);
+    });
+    if (best.length) _defs[node + '|' + mid].unit = best[0];
+  }
+  function _isDate(d) {
+    return typeof d === 'string' && _sortKey({ date: d }) != null;
   }
   function _unitText(def) {
     if (!def || def.unit == null) return ' (unit not declared)';
@@ -234,6 +302,38 @@
     return at;
   }
   /* "1 other recording", "3 other nights". The unit is the word of the block, or "reading". */
+  function _unitIn(r, mid) {
+    return r.units ? r.units[mid] : undefined;
+  }
+  function _keepEarlier(was, now) {
+    var out = {};
+    Object.keys(was.earlier || {}).forEach(function (m) {
+      out[m] = was.earlier[m];
+    });
+    Object.keys(was.values || {}).forEach(function (m) {
+      var v = was.values[m],
+        next = now.values[m],
+        u = _unitIn(was, m),
+        nu = _unitIn(now, m);
+      if (typeof v !== 'number' || !isFinite(v)) return;
+      if (v === next && u === nu) return;
+      if (typeof u === 'string' && typeof nu === 'string' && u !== nu) {
+        // one value in two units differs by the rounding of each file
+        var inNew = _toUnit(was.node, v, u, nu);
+        if (inNew != null && Math.abs(inNew - next) <= 0.01 * Math.abs(next)) return;
+      } else if (v === next) return;
+      out[m] = { v: v, unit: u === undefined ? null : u, engineVersion: was.engineVersion || null };
+    });
+    if (Object.keys(out).length) now.earlier = out;
+  }
+  /* The value that a later count of the same night replaced, in the unit of the series, or null. */
+  function _earlierOf(r, mid) {
+    var e = r.earlier && r.earlier[mid];
+    if (!e || typeof e.v !== 'number' || !isFinite(e.v)) return null;
+    var def = _defs[r.node + '|' + mid];
+    if (e.unit == null || !def || def.unit == null) return e.v;
+    return _toUnit(r.node, e.v, e.unit, def.unit);
+  }
   function _otherText(n, unit) {
     return n + ' other ' + (unit || 'reading') + (n === 1 ? '' : 's');
   }
@@ -242,8 +342,11 @@
     if (!envs.length) return { count: 0 };
     var rowRecs = [],
       collisions = [],
+      rewritten = [], // rows of earlier imports that got their unit written into them
       defRecs = [],
       undated = 0,
+      badDates = 0, // E3 — items whose date is not a calendar date
+      clash = {}, // metrics that arrived with another unit than the store holds
       mine = [], // the rows of this import, kept or left out
       units = {},
       nodes = {};
@@ -259,12 +362,25 @@
       Object.keys(env.metrics || {}).forEach(function (mid) {
         var m = env.metrics[mid];
         var id = node + '|' + mid;
+        var held = _defs[id] ? _defs[id].unit : null;
+        var said = _unitOf(m);
+        if (held != null && held !== said && !clash[id]) {
+          clash[id] = { node: node, mid: mid };
+          // the rows from before the `units` field were read in the unit held until now, so they keep it
+          Object.keys(_rows).forEach(function (rid) {
+            var r = _rows[rid];
+            if (r.node !== node || !r.values || r.values[mid] == null || (r.units && r.units[mid] !== undefined)) return;
+            r.units = r.units || {};
+            r.units[mid] = held;
+            rewritten.push(r);
+          });
+        }
         _defs[id] = {
           id: id,
           node: node,
           metric: mid,
           label: m.label || mid,
-          unit: _unitOf(m),
+          unit: said == null ? held : said, // an envelope that states no unit does not erase one
           goodDirection: m.goodDirection === 'up' || m.goodDirection === 'down' ? m.goodDirection : null, // ∅ undeclared stays null
           /* IC-1 (Tern batch 229 F1) — a later envelope that STATES the tier fills a def that has
              none, and an envelope that omits it never erases a tier an earlier one gave. */
@@ -273,6 +389,10 @@
           engineVersion: eng
         };
         defRecs.push(_defs[id]);
+      });
+      var rowUnits = {};
+      Object.keys(env.metrics || {}).forEach(function (mid) {
+        rowUnits[mid] = _unitOf(env.metrics[mid]);
       });
       // per-item rows → one persisted row per (node, date)
       (env.series || []).forEach(function (it) {
@@ -289,6 +409,10 @@
            cannot disagree. A row left with no placeable stamp and no date is dropped below, which
            is what the line above already decided for an undated item. */
         var t0Ms = typeof it.t0Ms === 'number' && isFinite(it.t0Ms) ? it.t0Ms : null;
+        if (it.date && !_isDate(it.date)) {
+          badDates++;
+          return;
+        }
         var date = it.date || (t0Ms != null ? fmtDate(t0Ms) : null);
         if (!date) {
           undated++;
@@ -301,6 +425,7 @@
           date: date,
           t0Ms: t0Ms,
           values: it.values || {},
+          units: rowUnits, // E3 — the unit each value came in; null: the envelope declared none
           /* §∅ — an item whose coverage nobody measured arrives with the floor COEFFICIENT its
              node's fits applied and `weightAbsent:true` beside it, so the flag is what travels
              here; `seriesFor` hands `weight` on as `w`, and the node engines read a number. A
@@ -367,6 +492,10 @@
         if (lost && (!same || isNew || (lost.t0Ms == null) !== (keep.t0Ms == null))) {
           collisions.push({ id: id, node: node, date: date, unit: unit, keptT0Ms: keep.t0Ms, lostT0Ms: lost.t0Ms, lostSrc: lost.src || null, src: keep.src || null });
         }
+        /* A NIGHT COUNTED AGAIN KEEPS ITS EARLIER VALUE (Tern #29243 part f). The store holds one row for a
+           night, and a new count of the same reading replaced the first one with no notice. Two rows with no
+           start are the same reading only when this envelope states one of them. */
+        if (!stays && same && (again || (t0Ms == null && same.t0Ms == null && here.noStart === 1))) _keepEarlier(same, rec);
         if (same || !stays) {
           keep.starts = starts;
           /* An old row with no count joins a new one: a known count above 0 stays, else it stays null. */
@@ -380,11 +509,20 @@
         rowRecs.push(keep);
       });
     });
-    // write-through to IndexedDB (best-effort; in-memory mirror already updated)
-    if (_db) {
-      _put(STORE, rowRecs);
-      _put(DEFS, defRecs);
-    }
+    Object.keys(clash).forEach(function (id) {
+      _settleUnit(clash[id].node, clash[id].mid);
+    });
+    // write-through to IndexedDB; `saved` tells the caller how the write ended (the mirror already holds it)
+    var saved = _db
+      ? Promise.all([_put(STORE, rowRecs.concat(rewritten)), _put(DEFS, defRecs)]).then(
+          function () {
+            return { ok: true, reason: null };
+          },
+          function (e) {
+            return { ok: false, reason: 'the browser store refused the write' + (e && e.name ? ' (' + e.name + ')' : '') };
+          }
+        )
+      : Promise.resolve({ ok: false, reason: 'no browser store is open' });
     // `rows` counts the rows of this import that hold their date now, not what was handed in: a
     // reading that was left out is not absorbed. `supplied` keeps the number handed in, so a caller
     // can show both, and `collisions` names every new reading left out.
@@ -397,7 +535,17 @@
     collisions.forEach(function (c) {
       _replaced.push(c);
     });
-    return { count: envs.length, nodes: Object.keys(nodes), rows: nStayed, supplied: rowRecs.length, undated: undated, units: Object.keys(units), collisions: collisions };
+    return {
+      count: envs.length,
+      nodes: Object.keys(nodes),
+      rows: nStayed,
+      supplied: rowRecs.length,
+      undated: undated,
+      badDates: badDates,
+      saved: saved,
+      units: Object.keys(units),
+      collisions: collisions
+    };
   }
 
   function clear() {
@@ -560,7 +708,7 @@
            `ganglior.crossnight` carries whatever `values` it holds, and a string cell reached the
            trend arithmetic: the min/max read it, the spark drew NaN coordinates and the delta
            printed NaN. The cell is ABSENT here, and the count under the grid states it. */
-        return r.node === node && r.values && typeof r.values[mid] === 'number' && isFinite(r.values[mid]);
+        return r.node === node && _cellOf(r, mid) !== null;
       })
       .map(function (r) {
         /* §∅ — `weightAbsent` RIDES ALONG for the reason §9.3 gives one screen down: this
@@ -572,10 +720,11 @@
         return {
           date: r.date,
           t0Ms: r.t0Ms,
-          v: r.values[mid],
+          v: _cellOf(r, mid),
           w: own ? r.metricWeights[mid] : r.weight,
           weightAbsent: own ? ownAbsent : _coverageUnknown(r),
           dropped: _droppedOf(r),
+          earlier: _earlierOf(r, mid),
           unit: r.unit || null,
           lowQuality: r.lowQuality,
           synthetic: !!r.synthetic,
@@ -612,6 +761,50 @@
       unstated: unstated,
       n: (ser || []).length
     };
+  }
+  function _againChip(ser) {
+    var again = ser.filter(function (p) {
+      return p.earlier != null;
+    });
+    if (!again.length) return '';
+    return (
+      '<span class="ltc-offaxis" title="' +
+      _esc(
+        'A later file gave another value for the same recording. The line draws the later value. ' +
+          again
+            .map(function (p) {
+              return p.date + ': ' + +p.earlier.toFixed(2) + ' before, ' + +p.v.toFixed(2) + ' now';
+            })
+            .join(' · ')
+      ) +
+      '">' +
+      again.length +
+      (again.length === 1 ? ' night' : ' nights') +
+      ' counted again</span>'
+    );
+  }
+  function _unitChip(by, def) {
+    var us = Object.keys(by).sort();
+    if (!us.length) return '';
+    var n = us.reduce(function (s, u) {
+      return s + by[u];
+    }, 0);
+    return (
+      '<span class="ltc-offaxis ltc-unit" title="' +
+      _esc(
+        'The series is in ' +
+          (def.unit || 'no unit') +
+          '. These readings came in a unit that does not convert to it: ' +
+          us
+            .map(function (u) {
+              return by[u] + ' in ' + u;
+            })
+            .join(', ')
+      ) +
+      '">' +
+      n +
+      ' in another unit left out</span>'
+    );
   }
   /* The foot chip for those counts. One stated version over every reading draws nothing, because the
      cell then compares like with like. */
@@ -856,6 +1049,9 @@
     out.sort(function (a, b) {
       return Math.abs(b.r) - Math.abs(a.r);
     });
+    out.forEach(function (c) {
+      c.nCompared = out.length;
+    });
     out.pairs = pairs; // beside the list, so every reader of the array is unchanged
     return out;
   }
@@ -1094,24 +1290,26 @@
     // ── 1 · cross-node coverage strip (which nodes have data on which dates) ──
     html +=
       '<div class="section-block"><h3>Cross-node coverage</h3>' +
-      '<p class="long-sub">Each node\'s recordings placed on one shared date axis. Where columns line up, the same day is seen by multiple signals — that\'s where cross-signal coupling becomes readable.</p>' +
+      '<p class="long-sub">Each node\'s recordings placed on one shared date axis. Where columns line up, the same day is seen by multiple signals</p>' +
       _coverageGrid(st, inc) +
       '</div>';
 
     // ── 2 · cross-node correlations (the payoff) ──
     var cors = crossCorrelations(4, inc);
     html += '<div class="section-block"><h3>Cross-signal couplings <span class="long-count">' + cors.length + '</span></h3>';
+    html += _pairsLine(cors.pairs); // the pairs in the test stand above the grid: the largest of many r values is large by chance
     if (!cors.length) {
-      html += '<div class="long-empty">No cross-node metric pair yet shares ≥4 dates. Load more overlapping days (or more nodes) — couplings appear once two signals have enough common dates.</div>';
+      html += '<div class="long-empty">Too few shared nights to compare two signals. Load ' + COUPLING_WORD_DAYS + ' or more nights that two nodes both recorded.</div>';
     } else {
       html +=
-        '<p class="long-sub">Pearson <i>r</i> between metrics from <b>different nodes</b>, joined on shared dates. Exploratory — ranked by strength, not multiple-comparison corrected. Direction noted against each metric\'s healthy direction.</p>';
+        '<p class="long-sub">Pearson <i>r</i> between metrics from <b>different nodes</b>, joined on shared dates. Exploratory, with the largest <i>r</i> first. A strength word needs ' +
+        COUPLING_WORD_DAYS +
+        " or more shared nights, and an <i>r</i> that chance does not reach in this number of pairs. Direction noted against each metric's healthy direction.</p>";
       /* IC-1 F3 — the count beside the heading is every coupling found, and the grid draws the 8
          strongest. Say so when the cap applies. */
       if (cors.length > 8) html += '<p class="long-sub">Showing the 8 strongest of ' + cors.length + ' couplings.</p>';
       html += '<div class="cor-grid">' + cors.slice(0, 8).map(_corCard).join('') + '</div>';
     }
-    html += _pairsLine(cors.pairs);
     html += '</div>';
 
     // ── 3 · per-node metric trends (sparklines) ──
@@ -1242,6 +1440,7 @@
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
             : '') +
+          _unitChip(unitsLeftOut(node, mid, inc), def) +
           (nDropped
             ? '<span class="ltc-offaxis" title="' +
               _esc(
@@ -1259,6 +1458,7 @@
               (nDropUnknown === 1 ? ' date' : ' dates') +
               ': readings left out not known</span>'
             : '') +
+          _againChip(placed) +
           _engineChip(placed) +
           '</div></div>';
       });
@@ -1375,6 +1575,7 @@
                   (r.lowQuality ? ' · low quality' : '') +
                   (_coverageUnknown(r) ? ' · coverage unknown' : '') +
                   (_droppedOf(r) === null ? ' · readings left out: not known' : _droppedOf(r) ? ' · ' + _otherText(_droppedOf(r), r.unit) + ' left out' : '') +
+                  (r.earlier ? ' · counted again' : '') +
                   (r.synthetic ? ' · synthetic' : '')
               ) +
               '"></td>'
@@ -1418,10 +1619,33 @@
     return out;
   }
 
+  /* WHY A COUPLING GETS NO STRENGTH WORD, or null when it gets one (Tern #29177, #19114). With four
+     random days 40 % of the pairs reach |r| 0.6, and the card then said "Strong". The card shows the
+     strongest of all pairs, so the test is on the largest of them:
+       · fewer than COUPLING_WORD_DAYS shared days: no word. The number is a choice of this file.
+       · "Strong" and "Moderate" also need an r that chance does not reach in any of the `nCompared`
+         pairs: the two-sided Fisher z of r, times that count, is under 0.05. */
+  var COUPLING_WORD_DAYS = 14; // Tern #29243 part e
+  function _tail2(z) {
+    // two-sided normal tail, Abramowitz and Stegun 26.2.17 (error under 1e-7)
+    var t = 1 / (1 + 0.2316419 * z);
+    return 2 * 0.3989422804014327 * Math.exp((-z * z) / 2) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  }
+  function _noStrengthWord(c) {
+    if (c.n == null) return 'the number of shared days is not known';
+    if (c.n < COUPLING_WORD_DAYS) return c.n + ' shared nights are too few to compare (' + COUPLING_WORD_DAYS + ' or more)';
+    var a = Math.abs(c.r);
+    if (a < 0.4) return null;
+    var tested = c.nCompared || 1;
+    // r is rounded to two places, so 1.00 stands for 0.995 or more
+    if (_tail2(Math.atanh(Math.min(a, 0.995)) * Math.sqrt(c.n - 3)) * tested < 0.05) return null;
+    return 'chance alone can give an r of this size in ' + (tested === 1 ? 'one pair' : 'the largest of ' + tested + ' pairs') + ' over ' + c.n + ' days';
+  }
   function _corCard(c) {
+    var noWord = _noStrengthWord(c);
     var strong = Math.abs(c.r) >= 0.6,
       mod = Math.abs(c.r) >= 0.4;
-    var accent = !mod ? '#8C9DB3' : c.r < 0 ? '#FF6B7A' : '#3DE0D0';
+    var accent = !mod || noWord ? '#8C9DB3' : c.r < 0 ? '#FF6B7A' : '#3DE0D0';
     var arrow = c.r > 0 ? 'co-vary together' : 'move oppositely';
     // physiological reading against good-direction
     var reading;
@@ -1478,19 +1702,18 @@
       _corPairFacts(c) +
       '</div>' +
       '<div class="cor-note">' +
-      (strong ? 'Strong' : mod ? 'Moderate' : 'Weak') +
-      ' — metrics ' +
-      arrow +
-      '. ' +
-      reading +
+      (noWord ? 'No strength word: ' + _esc(noWord) : (strong ? 'Strong' : mod ? 'Moderate' : 'Weak') + ' — metrics ' + arrow + '. ' + reading) +
       '.</div>' +
       '<span class="ev-corner">' +
-      (global.MetricRegistry ? global.MetricRegistry.badge('experimental', 'Exploratory cross-night Pearson r — ranked by strength, not multiple-comparison corrected.') : '') +
+      (global.MetricRegistry
+        ? global.MetricRegistry.badge('experimental', 'Exploratory cross-night Pearson r — ranked by strength. The word takes the number of pairs into account, and r does not.')
+        : '') +
       '</span></div>'
     );
   }
 
   global.IntegratorLong = {
+    _noStrengthWord: _noStrengthWord,
     _corCard: _corCard, // ∅ pure, exposed so the undeclared-direction reading is gateable
     _defOf: defOf,
     _unitOf: _unitOf, // ∅ pure, exposed so an undeclared unit is told from a dimensionless one
@@ -1508,6 +1731,8 @@
     _dateSpanDays: _dateSpanDays, // IL-3 F2 — pure, exposed so the unstated span is gateable
     _spark: _spark, // IL-2 F3 — pure, exposed so the hollow-point mark is gateable
     _trendSupLine: _trendSupLine, // ∅ pure, exposed so each stated absence is gateable
+    _unitChip: _unitChip, // E3 — pure, exposed so the left-out unit is gateable
+    unitsLeftOut: unitsLeftOut,
     _loadRows: _loadRows, // AL-1 — the load step of open(), exposed so an older stored row is gateable
     open: open,
     ingest: ingest,
@@ -1520,6 +1745,7 @@
     filterSynthetic: filterSynthetic,
     state: state,
     crossCorrelations: crossCorrelations,
+    sayStored: sayStored,
     seriesFor: seriesFor
   };
 })(window);

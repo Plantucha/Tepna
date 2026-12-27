@@ -23,7 +23,9 @@ SCOPE (honest): these are HOST-side HCI timestamps — they include host schedul
 exactly the quantity the future controller-side-timestamp firmware (§Task 1) will let us subtract;
 until then this measures the current stack, which is itself the thing `hostAxis` runs against today.
 """
+import contextlib
 import datetime
+import io
 import re
 import statistics
 import sys
@@ -283,6 +285,11 @@ def _selftest():
     # 769 F2: the column names the statistic the code computes.
     txt = render(rows, floor, med)
     assert "jitter_ms(hIQR)" in txt and "(MAD)" not in txt, txt
+    # An empty input could not look: exit 2 and a line that says so. A real input keeps exit 0.
+    err = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+        codes = (report([]), report(dup))
+    assert codes == (2, 0) and "could not look" in err.getvalue(), (codes, err.getvalue())
     print("selftest OK — floor %.2f ms (tight), median %.2f ms; sloppy device correctly separated" % (floor["jitter_ms"], med))
 
 
@@ -293,9 +300,17 @@ def main(argv):
     if "--help" in argv or "-h" in argv:
         print(__doc__)
         return 0
-    dev = parse(sys.stdin)
+    return report(sys.stdin)
+
+
+def report(lines):
+    dev = parse(lines)
     rows, floor, med = analyse(dev)
     print(render(rows, floor, med, unstamped_total(dev)))
+    if not dev:
+        # No advertising report was read, so a caller that reads the code alone sees no pass.
+        print("ble-jitter-probe: could not look: the input holds no advertising report", file=sys.stderr)
+        return 2
     return 0
 
 
