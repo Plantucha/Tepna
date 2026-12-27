@@ -11150,6 +11150,52 @@
         cl3 = run(mk(1, cliff(blank)));
       // The absent rows stay clear of the cliff: the fall-rate test of the self-gate needs the samples at its edge.
       T.eq('an artifact is removed, and the rate after it has the hours looked at', [cl1.odi4.artifactExcluded, cl1.odi4.rate, cl3.odi4.artifactExcluded, cl3.odi4.rate], [1, 10, 1, 10]);
+      /* Tern #29014 · rows that are GONE put more than 2 s between neighbours. The fall-rate test read that
+         as a steeper fall and dropped real dips. The seed makes the same third absent on each run. */
+      var third = function (mode) {
+        var seed = 7;
+        return function (row, k, s) {
+          // A fall of 1 %/s, which is a true one: 96 to 90 in 6 s, a floor of 30 s, 20 s back.
+          var p = s % 360;
+          if (p >= 100 && p < 130) row.spo2 = Math.max(90, 96 - (p - 100));
+          if (!mode) return row;
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          if (seed / 2147483648 >= 1 / 3) return row;
+          return mode === 'gone' ? null : Object.assign(row, { spo2: null, hr: null });
+        };
+      };
+      var facts = function (n) {
+        return [n.odi4.count, n.odi4.artifactExcluded || 0, n.odi4.rate, n.odi3.rate, n.desat.dip3Rate];
+      };
+      T.eq('CONTROL · the same night with each row', facts(run(mk(1, third(null)))), [40, 0, 10, 10, 10]);
+      T.eq('a random third of the rows EMPTY · 40 dips, no artifact', facts(run(mk(1, third('empty')))), [40, 0, 10, 10, 10]);
+      var whole = run(mk(1, third(null))),
+        gone = run(mk(1, third('gone')));
+      T.eq('a random third of the rows GONE · 40 dips, no artifact', facts(gone), [40, 0, 10, 10, 10]);
+      T.eq('… and the hypoxic load reads the same 40 dips', [whole.hypLoad.hl_nadirCount, gone.hypLoad.hl_nadirCount], [40, 40]);
+      T.ok(
+        '… and the share of the night in a 3 % dip stays within a tenth',
+        whole.pred3p.pred3p > 0 && Math.abs(gone.pred3p.pred3p / whole.pred3p.pred3p - 1) < 0.1,
+        gone.pred3p.pred3p + ' against ' + whole.pred3p.pred3p
+      );
+      /* Minute stamps cannot say that two rows stand apart. A cliff at the turn of a minute stays an artifact. */
+      var clMin = run(
+        mk(1, function (row, k, s) {
+          if (s >= 7440 && s < 7470) row.spo2 = 60;
+          return stampTo(60000)(row);
+        })
+      );
+      T.eq('minute stamps · a cliff at the turn of a minute is still an artifact', [clMin.odi4.artifactExcluded, clMin.odi4.rate], [1, 10]);
+      /* The other side: a cliff whose own rows are there stays an artifact when rows are gone elsewhere. */
+      var goneFar = (function (t) {
+        return function (row, k, s) {
+          var out = t(row, k, s);
+          if (s >= 7450 && s < 7480) row.spo2 = 60;
+          return s >= 7400 && s < 7540 ? row : out;
+        };
+      })(third('gone'));
+      var clGone = run(mk(1, goneFar));
+      T.eq('a cliff with its own rows is still an artifact when other rows are gone', [clGone.odi4.artifactExcluded, clGone.odi4.rate], [1, 10]);
       /* A held row makes a duration a count of seconds: at 1.25 s the rows alone are 20 % short. */
       var h125 = run(mk(1.25));
       T.ok(
@@ -146771,7 +146817,7 @@
       var src = (env.sources || {})['oxydex-dsp.js'];
       // ── 1 · selfGate-kinetics (Part A, source mirror) ──
       if (src) {
-        T.ok('selfGateDesat(desat, pulseSeries, spo2Series) present', /function\s+selfGateDesat\s*\(\s*desat\s*,\s*pulseSeries\s*,\s*spo2Series\s*\)/.test(src));
+        T.ok('selfGateDesat(desat, pulseSeries, spo2Series, rowTimes) present', /function\s+selfGateDesat\s*\(\s*desat\s*,\s*pulseSeries\s*,\s*spo2Series\s*,\s*rowTimes\s*\)/.test(src));
         T.ok('near-instant cliff → nonphysiologic-kinetics (fallRate > FALL_RATE_MAX)', /fallRate\s*>\s*SELFGATE\.FALL_RATE_MAX/.test(src) && /'nonphysiologic-kinetics'/.test(src));
         T.ok('kinetics threshold is ~1.5 %/s', /FALL_RATE_MAX:\s*1\.5/.test(src));
         T.ok('artifact desats carry a low sqi (≈0.2, for effConf = conf×sqi)', /sqi\s*=\s*0\.2/.test(src));
