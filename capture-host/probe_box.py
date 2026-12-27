@@ -13,9 +13,7 @@ A probe prints a sensor by its label and never by its address.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import datetime as _dt
-import io
 import json
 import math
 import os
@@ -171,11 +169,15 @@ def exit_code(status: str) -> int:
     return EXIT.get(status, 2)
 
 
+#: No short form of a flag: `--max` for `--max-min` is refused, as each other unknown flag is.
+NO_SHORT: dict = {"allow_abbrev": False}
+
+
 def parser(description: str) -> argparse.ArgumentParser:
-    """No short form of a flag: `--max` for `--max-min` is refused, as each other unknown flag is."""
+    """The command line of an owner probe."""
     return argparse.ArgumentParser(
         description=description,
-        allow_abbrev=False,
+        **NO_SHORT,
         epilog="--selftest as the only argument runs the rules on made-up input. "
         "Exit codes: 0 pass, 1 fail, 2 refused or could not look.",
     )
@@ -213,86 +215,6 @@ def taken(path: str, replace: bool, access=os.access) -> str | None:
     if not access(folder, os.W_OK | os.X_OK):
         return f"the folder of {path} has no write permission"
     return None
-
-
-def refuses(parse, argv: list[str]) -> bool:
-    """Does the command line refuse these arguments with exit 2?"""
-    with contextlib.redirect_stderr(io.StringIO()):
-        try:
-            parse(argv)
-        except SystemExit as e:
-            return e.code == 2
-    return False
-
-
-def raises(call, word: str = "") -> bool:
-    """Does the call refuse its input with a ValueError whose text holds `word`?"""
-    try:
-        call()
-    except ValueError as e:
-        return word in str(e)
-    return False
-
-
-def shared_legs() -> list[tuple[str, bool]]:
-    """The rules of this module, on made-up input. No clock, no radio and no file of the box."""
-    two = [Sensor("Polar H10", "02:00:00:00:00:01", "hci0"), Sensor("Polar Sense", "02:00:00:00:00:02", None)]
-    day = _dt.datetime(2026, 1, 1)
-    noon = day.replace(hour=12)
-    here = os.path.abspath(__file__)
-    table = {"r1": {"hci": "hci0", "up": True}, "r2": {"hci": "hci1", "up": False}}
-    parts = {"A": {"address": "x", "adapter_effective": "r1"}, "B": {"address": "y", "adapter_effective": "r2"}}
-    found = sensors({"adapter_hci": table, "devices": {**parts, "C": {}}})
-
-    def daemon(state: bool | None) -> tuple[bool, bool]:
-        """Do the start and the running probe refuse this answer about the daemon?"""
-        return refusal(noon, 1, lambda: state) is not None, stop_reason(1, 2, lambda: state) is not None
-
-    def may(*yes: str):
-        """Permissions that allow a write to these paths only."""
-        return lambda path, _mode: path in yes
-
-    def shape(devices) -> bool:
-        return wrong_shape({"adapter_hci": table, "devices": devices}) is None
-
-    folder = os.path.dirname(here)
-    new = os.path.join(folder, "no-such-file")
-    return [
-        ("a daemon that is off is no refusal", daemon(False) == (False, False)),
-        ("a daemon that runs is refused", daemon(True) == (True, True)),
-        ("a daemon state that is not known is refused", daemon(None) == (True, True)),
-        ("the time limit ends a run", stop_reason(2, 2, lambda: False) is not None),
-        ("a fresh status file is read", wrong_age(60, 9000) is None),
-        ("an old status file is refused", wrong_age(STATUS_MAX_AGE_S + 1, 9000) is not None),
-        ("a status file from the future is refused", wrong_age(-60, 9000) is not None),
-        ("a status file from before the start of the box is refused", wrong_age(60, 59) is not None),
-        ("a status that is no object is refused", wrong_shape(None) is not None and wrong_shape([]) is not None),
-        ("an empty status has the right shape", wrong_shape({}) is None and shape(parts)),
-        ("a device that is no object is refused", not shape({"A": None})),
-        ("a device table that is a list is refused", not shape([1])),
-        ("an address that is no text is refused", not shape({"A": {"address": 1}})),
-        ("a retry with no time is refused", not shape({"A": {"retry": {"why": "x"}}})),
-        ("a radio that is down is null", [s.hci for s in found] == ["hci0", None]),
-        ("a start before 10:00 is refused", "between" in (refusal(day.replace(hour=9, minute=59), 1) or "")),
-        ("an end after 18:00 is refused", "between" in (refusal(day.replace(hour=17, minute=50), 20) or "")),
-        ("one fit is picked", pick(two, "sense") is two[1]),
-        ("two fits are refused", raises(lambda: pick(two, "Polar"), "fits 2")),
-        ("no fit is refused", raises(lambda: pick(two, "Muse"), "fits 0")),
-        ("two names for one sensor are refused", raises(lambda: pick_each(two, ["H10", "10"]), "one sensor")),
-        ("two names for two sensors are taken", pick_each(two, ["H10", "Sense"]) == two),
-        ("a label holds no serial number", label("Polar H10 0123ABCD") == "Polar H10"),
-        ("an existing output is refused", taken(here, False) is not None),
-        ("--replace takes an existing output", taken(here, True, may(here, folder)) is None),
-        ("an output folder that is absent is refused", taken(os.path.join(here, "x", "y"), True) is not None),
-        ("a folder as the output is refused", "not a file" in (taken(folder, True) or "")),
-        ("an output with no write permission is refused", taken(here, True, may(folder)) is not None),
-        ("a new output in a folder that can be written is taken", taken(new, False, may(folder)) is None),
-        ("a folder with no write permission is refused", taken(new, False, may()) is not None),
-        ("a limit that is no number is refused", raises(lambda: amount("nan"))),
-        ("a negative limit is refused", raises(lambda: amount("-1"))),
-        ("a count of zero is refused", raises(lambda: count("0"))),
-        ("only a pass exits 0", [exit_code(x) for x in ("PASS", "FAIL", "SHORTFALL", "NOT_RUN")] == [0, 1, 2, 2]),
-    ]
 
 
 def selftest(legs: list[tuple[str, bool]]) -> int:

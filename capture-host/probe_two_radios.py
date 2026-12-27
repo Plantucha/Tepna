@@ -38,6 +38,7 @@ import time
 
 import probe_box as box
 import verdict as VD
+from tools import probe_legs
 
 try:
     from bleak import BleakClient, BleakScanner
@@ -214,37 +215,10 @@ def no_pair(same_sensor: bool, a_radio: str, b_radio: str, up: set[str]) -> str 
     return None
 
 
-def legs() -> list[tuple[str, bool]]:
-    ok, bad = {"s": 1.0, "error": None}, {"s": None, "error": "E"}
-    good, broken = {"a": [ok], "b": [ok], "pair": [ok, ok]}, {"a": [ok], "b": [ok], "pair": [ok, bad]}
-
-    def status(rounds: list[dict]) -> str:
-        return verdict_object(rounds, None)["status"]
-
-    n = ROUNDS_WANTED
-    full = ["--a", "x", "--a-radio", "hci0", "--b", "y", "--b-radio", "hci1", "--out", "o"]
-    return [
-        ("all pairs that worked pass", status([good] * n) == "PASS"),
-        ("one failed pair passes", status([good] * (n - 1) + [broken]) == "PASS"),
-        ("two failed pairs fail", status([good] * (n - 2) + [broken] * 2) == "FAIL"),
-        ("one round too few is no pass", status([good] * (n - 1)) == "UNDERPOWERED"),
-        ("no round is NOT_RUN", status([]) == "NOT_RUN"),
-        ("a failed single does not count", not counted({**good, "a": [bad]})),
-        ("a sensor that was not found does not count", not counted({**good, "b": None})),
-        ("no failure in 20 still allows 13.9 %", rate_limit_pct(0, 20) == 13.9),
-        ("two sensors on two radios are a pair", no_pair(False, "hci0", "hci1", {"hci0", "hci1"}) is None),
-        ("one sensor is no pair", no_pair(True, "hci0", "hci1", {"hci0", "hci1"}) is not None),
-        ("one radio is no pair", no_pair(False, "hci0", "hci0", {"hci0"}) is not None),
-        ("a radio that is down is no pair", no_pair(False, "hci0", "hci1", {"hci0"}) is not None),
-        ("an unknown flag is refused", box.refuses(arguments, [*full, "--max-r", "2"])),
-        ("no output name is refused", box.refuses(arguments, full[:-2])),
-    ]
-
-
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv == ["--selftest"]:
-        return box.selftest(box.shared_legs() + legs())
+        return box.selftest(probe_legs.shared(box) + probe_legs.two_radios(sys.modules[__name__]))
     if argv == ["--verdict-sample"]:  # what the adoption gate reads: made-up numbers, no radio
         print(json.dumps(verdict_sample()))
         return 0

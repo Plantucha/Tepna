@@ -37,6 +37,7 @@ import time
 
 import probe_box as box
 import verdict as VD
+from tools import probe_legs
 
 try:
     from bleak import BleakScanner
@@ -179,39 +180,10 @@ def unplaced(sensors: list[box.Sensor]) -> list[str]:
     return [s.label for s in sensors if s.hci is None]
 
 
-def legs() -> list[tuple[str, bool]]:
-    def row(answers: list[float], silent: int = 0, errors: int = 0) -> dict:
-        return {"sensor": "s", "radio": "hci0", "answers_s": answers, "no_answer": silent, "errors": ["E"] * errors}
-
-    def status(*rows: dict) -> str:
-        return verdict_object(list(rows), 3, None)["status"]
-
-    silent = verdict_object([row([1.0, 1.0, 1.0]), row([], 3)], 3, None)
-    return [
-        ("each answer in the window passes", status(row([1.0, 2.0, FIND_WINDOW_S])) == "PASS"),
-        ("the window is the 6 s of the FIND step", status(row([1.0, 2.0, 6.01])) == "FAIL"),
-        ("one slow answer fails", status(row([1.0, 2.0, FIND_WINDOW_S + 0.01])) == "FAIL"),
-        ("one missed scan fails", status(row([1.0, 2.0], silent=1)) == "FAIL"),
-        ("a refused scan is no pass", status(row([1.0, 2.0], errors=1)) == "SHORTFALL"),
-        ("a sensor that never answers is no pass", silent["status"] == "SHORTFALL"),
-        ("its slowest answer is null", silent["result"]["sensors"][1]["slowest_answer_s"] is None),
-        ("no answer at all is NOT_RUN", status(row([], 3)) == "NOT_RUN"),
-        ("three silent scans end the asking", absent(row([], 3)) and not absent(row([], 2))),
-        ("one answer keeps the asking", not absent(row([1.0], 3))),
-        (
-            "a sensor with no radio is named",
-            unplaced([box.Sensor("a", "x", None), box.Sensor("b", "y", "hci0")]) == ["a"],
-        ),
-        ("an unknown flag is refused", box.refuses(arguments, ["--sensor", "a", "--out", "b", "--scan", "2"])),
-        ("no output name is refused", box.refuses(arguments, ["--sensor", "a"])),
-        ("no sensor is refused", box.refuses(arguments, ["--out", "b"])),
-    ]
-
-
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv == ["--selftest"]:
-        return box.selftest(box.shared_legs() + legs())
+        return box.selftest(probe_legs.shared(box) + probe_legs.find_time(sys.modules[__name__]))
     if argv == ["--verdict-sample"]:  # what the adoption gate reads: made-up numbers, no radio
         print(json.dumps(verdict_sample()))
         return 0

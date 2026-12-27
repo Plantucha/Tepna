@@ -47,6 +47,7 @@ import sys
 import time
 
 import probe_box as box
+from tools import probe_legs
 
 ADAPTER, DEVICE = "org.bluez.Adapter1", "org.bluez.Device1"
 MONITOR = "org.bluez.AdvertisementMonitorManager1"
@@ -408,97 +409,23 @@ def hours(text: str) -> float:
 def arguments(argv: list[str]):
     ap = box.parser("P2, P4, P5: a passive record of the BlueZ calls")
     sub = ap.add_subparsers(dest="verb", required=True)
-    c = sub.add_parser("commands", allow_abbrev=False, help="print the commands for the owner; run nothing")
+    c = sub.add_parser("commands", **box.NO_SHORT, help="print the commands for the owner; run nothing")
     c.add_argument("--hours", type=hours, default=72.0)
     c.add_argument("--dir", required=True)
     c.add_argument("--user", default="vigil")
-    r = sub.add_parser("record", allow_abbrev=False, help="read `busctl monitor` from stdin")
+    r = sub.add_parser("record", **box.NO_SHORT, help="read `busctl monitor` from stdin")
     r.add_argument("--out", required=True)
     r.add_argument("--status", default=box.STATUS_PATH)
-    p = sub.add_parser("report", allow_abbrev=False)
+    p = sub.add_parser("report", **box.NO_SHORT)
     p.add_argument("--rows", required=True)
     p.add_argument("--status", default=box.STATUS_PATH)
     return ap.parse_args(argv)
 
 
-def legs() -> list[tuple[str, bool]]:
-    mac = "02:00:00:00:00:01"
-    path = "/org/bluez/hci0/dev_" + mac.replace(":", "_")
-
-    def call(member: str, iface: str = DEVICE, cookie: int = 1) -> str:
-        m = {"type": "method_call", "timestamp-realtime": 5_000_000, "path": path, "interface": iface}
-        return json.dumps({**m, "member": member, "sender": ":1.2", "cookie": cookie})
-
-    def answer(cookie: int) -> str:
-        m = {"type": "error", "timestamp-realtime": 6_000_000, "destination": ":1.2", "error_name": IN_PROGRESS}
-        return json.dumps({**m, "reply_cookie": cookie, "payload": "signal"})
-
-    fold = Fold({mac: "H10"})
-    kept, dropped = fold.feed(call("Connect")), fold.feed(call("ReadValue", "org.bluez.GattCharacteristic1", 2))
-    end, other_end = fold.feed(answer(1)), fold.feed(answer(2))
-    stranger = Fold({}).feed(call("Connect")) or {}
-    scan = {"hci": "hci0", "t": 1000, "end": 4000, "passive": False, "err": None}
-    clash = {"who": "H10", "hci": "hci0", "t": 2000, "end": 2100, "err": IN_PROGRESS}
-
-    def with_scan(s: dict) -> tuple[int, int]:
-        got = p5([s], [clash], [])
-        return got["in_progress_with_scan"], got["in_progress_scan_not_known"]
-
-    plan = [{"k": "retry", "who": "H10", "next": 1000}]
-    own = {"who": "H10", "t": 0, "end": 3000}  # a connect of the sensor itself, before its plan
-    held = [{"who": "Muse", "t": 0, "end": 2000}, own, {"who": "H10", "t": 4000, "end": 5000}]
-    delay = p2(plan, held, [])["H10"]
-    op = {"who": "H10", "t": 5000, "end": 9000}
-    status = {"devices": {"H10": {"retry": {"next_at_ms": 7, "why": "x"}}}}
-    last: dict[str, int] = {}
-    said = f"x[1]: Polar {mac}: "
-    cut = [f"1.000 {said}{OP_START}", f"2.000 {UNIT_START}", f"3.000 {said}{OP_END}"]
-    return [
-        ("a connect is kept with its label", (kept or {}).get("who") == "H10"),
-        ("no address is stored", mac not in json.dumps(kept)),
-        ("a device that is not ours is `other`", stranger.get("who") == "other"),
-        ("a signal read is dropped", dropped is None and other_end is None),
-        ("a reply keeps its error name only", end == {"k": "end", "t": 6000, "id": ":1.2#1", "err": IN_PROGRESS}),
-        ("a line that is no message is counted", fold.feed("x") == {"k": "unread"}),
-        ("a new plan gives one row", len(retry_rows(status, last, 1)) == 1),
-        ("the same plan gives no second row", retry_rows(status, last, 2) == []),
-        ("P2: the delay is from the plan to the connect", delay["delay_median_s"] == 3.0),
-        ("P2: the part that another connect held", delay["of_that_another_connect_open_s"] == 1.0),
-        ("P2: no connect gives null", p2(plan, [], [])["H10"]["delay_median_s"] is None),
-        ("P2: a daemon start leaves the plan out", p2(plan, held, [2000])["H10"]["counted"] == 0),
-        ("P2: an overlap counts once", covered(0, 10, [(0, 6), (4, 8)]) == 8),
-        ("P4: a scan that ended early is a yes", presence([scan], op) == "yes"),
-        ("P4: a refused scan is no answer", presence([{**scan, "err": IN_PROGRESS}], op).startswith("no answer")),
-        ("P4: no scan before is not asked", presence([], op) == "not asked"),
-        ("P4: a scan past its limit is no answer", presence([{**scan, "t": -3000}], op).startswith("no answer")),
-        ("P4: a scan with no end is no answer", presence([{**scan, "end": None}], op).startswith("no answer")),
-        ("P4: an operation that the record cuts is left out", p4([], [], [op], 0, 8999) == {}),
-        ("P4: an operation from before the record is left out", p4([], [], [op], 5001, 9000) == {}),
-        ("P4: an operation inside the record counts", p4([], [], [op], 0, 9000) != {}),
-        ("P4: a daemon start ends no operation", journal(cut, {})[0][0]["end"] is None),
-        ("P5: a scan on the same radio counts", with_scan(scan) == (1, 0)),
-        ("P5: a scan on the other radio does not", with_scan({**scan, "hci": "hci1"}) == (0, 0)),
-        ("P5: a scan with no end is not known", with_scan({**scan, "end": None}) == (0, 1)),
-        ("an empty record is refused", box.raises(lambda: report([], ["x"], {}), "record is empty")),
-        ("an empty journal is refused", box.raises(lambda: report([{"k": "begin", "t": 1}], [], {}), "journal")),
-        (
-            "a record with no call is refused",
-            box.raises(lambda: report([{"k": "begin", "t": 1}], ["x"], {}), "no scan"),
-        ),
-        ("an unknown flag is refused", box.refuses(arguments, ["report", "--rows", "a", "--stat", "b"])),
-        ("record: an unknown flag is refused", box.refuses(arguments, ["record", "--out", "a", "--stat", "b"])),
-        ("commands: an unknown flag is refused", box.refuses(arguments, ["commands", "--dir", "a", "--hour", "1"])),
-        ("a time of zero is refused", box.raises(lambda: hours("0"))),
-        ("a time below one second is refused", box.raises(lambda: hours("0.0002"))),
-        ("a time of one hour is taken", hours("1") == 1.0),
-        ("no verb is refused", box.refuses(arguments, [])),
-    ]
-
-
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv == ["--selftest"]:
-        return box.selftest(box.shared_legs() + legs())
+        return box.selftest(probe_legs.shared(box) + probe_legs.bluez_calls(sys.modules[__name__]))
     a = arguments(argv)
     try:
         return act(a)

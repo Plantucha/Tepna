@@ -607,7 +607,9 @@ def test_both_mode_polls_both_opcodes_and_writes_two_files(tmp_path, monkeypatch
     ring = _Ring()
     _install(monkeypatch, ring)
     out = str(tmp_path / "b.txt")
-    assert _run(probe.main("MAC", 1.0, 2.0, out, False, "both")) == 0
+    found: dict = {}
+    assert _run(probe.main("MAC", 1.0, 2.0, out, False, "both", None, None, found)) == 0
+    assert sorted(found) == ["pleth", "raw"]  # the exit code reads these
     txt = capsys.readouterr().out
     assert oxyii.OP_SAMPLES_A in ring.writes and oxyii.OP_RT_PPG in ring.writes
     assert "streams: raw=80 pleth=80" in txt
@@ -959,3 +961,53 @@ def test_a_held_link_exits_2_before_the_session(monkeypatch, tmp_path, capsys):
     with pytest.raises(SystemExit) as e:
         probe.cli(["--address", "MAC", "--out", str(tmp_path / "o.txt")])
     assert e.value.code == 2
+
+
+def test_the_help_names_each_flag(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    monkeypatch.setenv("NO_COLOR", "1")
+    with pytest.raises(SystemExit) as e:
+        probe.arguments(["--help"])
+    said = " ".join(capsys.readouterr().out.split())
+    assert e.value.code == 0
+    for words in (
+        "One buzz of the ring, in its own optical stream",
+        "the 0x05 file",
+        "push 0xC0 SET_UTC_TIME (host→ring RTC) before capture",
+        "which optical buffer to poll",
+        "the 0x03 file; derived from --out when absent",
+        "hciN, the radio to use; the BlueZ default when absent",
+        "write over an existing output file",
+    ):
+        assert words in said
+
+
+def test_the_command_line_refuses_what_it_cannot_use(capsys):
+    need = ["--address", "x", "--out", "o"]
+    a = probe.arguments([*need, "--pre", "2", "--post", "3"])
+    assert (a.pre, a.post) == (2.0, 3.0)
+    for argv in (need[2:], [*need, "--pre", "nan"], [*need, "--post", "nan"], [*need, "--stream", "x"]):
+        with pytest.raises(SystemExit) as e:
+            probe.arguments(argv)
+        assert e.value.code == 2
+
+
+@pytest.mark.parametrize("stream, want", [("raw", ["o.t"]), ("pleth", ["o_PLETH.t"]), ("both", ["o.t", "o_PLETH.t"])])
+def test_the_files_of_each_stream(stream, want):
+    assert probe.outputs(probe.arguments(["--address", "x", "--out", "o.t", "--stream", stream])) == want
+
+
+def test_the_session_gets_the_pleth_file_and_the_radio(monkeypatch, tmp_path):
+    other = str(tmp_path / "p.txt")
+    rc, asked = _cli(monkeypatch, tmp_path, {"raw": True}, "--out-pleth", other, "--adapter", "hci1")
+    assert rc == 0 and asked[0][-2:] == (other, "hci1")
+
+
+def test_a_lost_link_is_exit_2_with_the_class_of_the_error_only(monkeypatch, tmp_path, capsys):
+    async def lost(*_a):
+        raise ConnectionError("MAC")
+
+    monkeypatch.setattr(probe, "main", lost)
+    monkeypatch.setattr(probe, "require_free_link", lambda exit_code: None)
+    assert probe.cli(["--address", "MAC", "--out", str(tmp_path / "o")]) == 2
+    assert capsys.readouterr().err == "no result: ConnectionError. A line above says if the buzz fired.\n"

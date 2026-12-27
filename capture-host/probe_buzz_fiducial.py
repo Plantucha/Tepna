@@ -41,6 +41,7 @@ sys.path.insert(0, ".")
 from link_guard import require_free_link  # noqa: E402
 import oxyii  # noqa: E402
 import probe_box as box  # noqa: E402
+from tools import probe_legs  # noqa: E402
 from bleak import BleakClient  # noqa: E402
 
 VIBRATE = 0x83  # the ONLY device-state write this tool ever issues
@@ -319,8 +320,8 @@ def arguments(argv: list[str]):
     ap.add_argument("--out", required=True, help="the 0x05 file")
     ap.add_argument("--sync", action="store_true", help="push 0xC0 SET_UTC_TIME (host→ring RTC) before capture")
     ap.add_argument("--stream", choices=STREAMS, default="raw", help="which optical buffer to poll")
-    ap.add_argument("--out-pleth", default=None, help="the 0x03 file; derived from --out when absent")
-    ap.add_argument("--adapter", default=None, help="hciN, the radio to use; the BlueZ default when absent")
+    ap.add_argument("--out-pleth", help="the 0x03 file; derived from --out when absent")
+    ap.add_argument("--adapter", help="hciN, the radio to use; the BlueZ default when absent")
     ap.add_argument("--replace", action="store_true", help="write over an existing output file")
     return ap.parse_args(argv)
 
@@ -344,45 +345,9 @@ def free_link(guard=None) -> None:
     (guard or require_free_link)(exit_code=2)
 
 
-def legs() -> list[tuple[str, bool]]:
-    def motion(before: float, after: float) -> bool | None:
-        return locate_artifact([(9.5, 1, 1, before), (10.5, 1, 1, after)], 10.0)["detected"]
-
-    def pleth(before: float, after: float, marker: int = 0) -> bool | None:
-        rows = [(t + 0.1 * i, 100 + s * (-1) ** i, 0) for t, s in ((9.0, before), (10.0, after)) for i in range(4)]
-        return locate_pleth_artifact([*rows, (10.9, 156, marker)] if marker else rows, 10.0)["detected"]
-
-    need = ["--address", "x", "--out", "o"]
-    one_name = [*need, "--stream", "both", "--out-pleth", "o"]
-    yes, no, unknown = {"detected": True}, {"detected": False}, {"detected": None}
-    return [
-        ("the one write that changes the ring is the buzz", VIBRATE == 0x83),
-        ("motion that doubles is a buzz", motion(2, 5) is True),
-        ("motion that rises less than twice is none", motion(4, 7) is False),
-        ("motion that rises by one count is none", motion(0.5, 1.5) is False),
-        ("an empty window is null", locate_artifact([(9.5, 1, 1, 1)], 10.0)["detected"] is None),
-        ("no buzz is null", locate_artifact([(9.5, 1, 1, 1)], None)["detected"] is None),
-        ("a pleth spread that doubles is a buzz", pleth(2, 5) is True),
-        ("a pleth spread that rises less than twice is none", pleth(4, 7) is False),
-        ("a pleth spread that rises by one count is none", pleth(0.5, 1.5) is False),
-        ("a beat marker is no spread", pleth(1, 1, marker=1) is False),
-        ("a pleth stream with no row is null", locate_pleth_artifact([], 10.0)["detected"] is None),
-        ("the last record takes the arrival", back_time([(1, 2, 3)] * 2, 5.0, 4.0)[-1][0] == 5.0),
-        ("both streams with a buzz exit 0", result_code({"raw": yes, "pleth": yes}) == 0),
-        ("one stream with no buzz exits 1", result_code({"raw": no, "pleth": yes}) == 1),
-        ("one stream that cannot tell exits 2", result_code({"raw": unknown, "pleth": no}) == 2),
-        ("no stream exits 2", result_code({}) == 2),
-        ("each stream has its own file", len(set(outputs(arguments([*need, "--stream", "both"])))) == 2),
-        ("one name for two streams is refused", "one file name" in (blocked(arguments(one_name)) or "")),
-        ("a held link exits 2", box.refuses(lambda _: free_link(lambda exit_code: sys.exit(exit_code)), [])),
-        ("an unknown flag is refused", box.refuses(arguments, [*need, "--syn"])),
-        ("no output name is refused", box.refuses(arguments, need[:2])),
-    ]
-
-
 def cli(argv: list[str]) -> int:
     if argv == ["--selftest"]:
-        return box.selftest(box.shared_legs() + legs())
+        return box.selftest(probe_legs.shared(box) + probe_legs.buzz_fiducial(sys.modules[__name__]))
     a = arguments(argv)
     why = blocked(a)
     if why:

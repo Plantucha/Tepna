@@ -24,6 +24,7 @@ import probe_two_radios as p3
 import pytest
 import verdict as VD
 from _srcscan import module_source
+from tools import probe_legs
 
 H10, VERITY, RING = "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"
 RADIO, SPARE = "AA:BB:CC:DD:E0:10", "AA:BB:CC:DD:E0:11"
@@ -1431,11 +1432,11 @@ def test_an_abbreviated_flag_and_a_value_out_of_range_are_refused(capsys):
 
 
 def test_refuses_and_raises_tell_a_refusal_from_each_other_end(capsys):
-    assert box.refuses(lambda _a: sys.exit(2), []) is True
-    assert box.refuses(lambda _a: sys.exit(1), []) is False
-    assert box.refuses(lambda _a: None, []) is False
-    assert box.raises(lambda: None) is False
-    assert box.refuses(p1.arguments, []) and capsys.readouterr().err == ""  # the self-test prints legs only
+    assert probe_legs.refuses(lambda _a: sys.exit(2), []) is True
+    assert probe_legs.refuses(lambda _a: sys.exit(1), []) is False
+    assert probe_legs.refuses(lambda _a: None, []) is False
+    assert probe_legs.raises(lambda: None) is False
+    assert probe_legs.refuses(p1.arguments, []) and capsys.readouterr().err == ""  # the self-test prints legs only
 
 
 def test_a_record_with_no_message_and_a_report_with_no_input_are_no_pass(tmp_path, monkeypatch, status_file, capsys):
@@ -1472,7 +1473,7 @@ def test_a_status_of_another_shape_is_a_refusal_in_each_reader(tmp_path, monkeyp
     assert capsys.readouterr().err.count("cannot use the status file") == 3
 
 
-def test_a_status_of_another_shape_does_not_end_the_recorder(tmp_path):
+def test_a_status_of_another_shape_does_not_end_the_recorder(tmp_path, few_looks):
     bad = tmp_path / "status.json"
     bad.write_text('{"devices": {"Polar H10": {"retry": {"why": "x"}}}}')
     r, w = os.pipe()
@@ -1503,3 +1504,35 @@ def test_a_record_of_no_time_is_refused(capsys):
     with pytest.raises(SystemExit) as e:
         calls.main(["commands", "--hours", "0", "--dir", "/tmp/a"])
     assert e.value.code == 2 and "timeout" not in capsys.readouterr().out
+
+
+def test_a_time_limit_starts_at_one_whole_second():
+    assert calls.hours("0.0003") == 0.0003  # 1.08 s
+    assert probe_legs.raises(lambda: calls.hours("0.00027774"))  # 0.99986 s
+
+
+def test_the_recorder_counts_the_messages_that_it_could_read(tmp_path, few_looks):
+    r, w = os.pipe()
+    text = [bus_call(1000, 4, "Connect", _dev(H10), calls.DEVICE), bus_reply(1200, 4), "no message"]
+    os.write(w, ("\n".join(text) + "\n").encode())
+    os.close(w)
+    assert calls.record(r, str(tmp_path / "gone"), io.StringIO()) == 2
+    os.close(r)
+
+
+def test_the_folder_must_permit_a_write_and_an_entry(tmp_path):
+    asked = []
+    assert box.taken(str(tmp_path / "o"), False, lambda *a: asked.append(a) or True) is None
+    assert asked == [(str(tmp_path), os.W_OK | os.X_OK)]
+
+
+def test_refuses_hands_over_the_arguments():
+    def parse(argv):
+        sys.exit(2 if argv == ["x"] else 0)
+
+    assert probe_legs.refuses(parse, ["x"]) and not probe_legs.refuses(parse, [])
+
+
+@pytest.mark.parametrize("probe", [p1, p3])
+def test_the_help_names_replace(capsys, probe):
+    assert "write over an existing result file" in _help(capsys, probe.main)
