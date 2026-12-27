@@ -222,7 +222,7 @@ verified** rather than quoting a licence.
 | **ast-grep** (`@ast-grep/cli`) | 0.50.0, a `devDependency` | MIT (read from the installed package metadata) | `npm run verify:astgrep`, the four house rules over the syntax tree | dev box · CI |
 | **Acorn** (`acorn`) | 8.18.0, a `devDependency` | MIT (read from the installed copy's own licence file) | parses a staged JS file in the write-time syntax guard | dev box |
 | **TypeScript** (`tsc`) | 5.5.4, pinned inside `npm run typecheck` | Apache-2.0 | `tsc --noEmit` over the JS surface | dev box · CI |
-| **Playwright** | 1.55.1, installed `--no-save` by the browser workflow | Apache-2.0 | drives the browser render-coverage gate | CI |
+| **Playwright** | 1.65.2, installed `--no-save` by the browser workflow | Apache-2.0 | drives the browser render-coverage gate | CI |
 | **pytest** | `>=9.1.1` | MIT | the capture-host suite | capture box · dev box · CI |
 | **pytest-cov** (with **coverage**) | `>=7.1.0` (coverage 7.15.2) | MIT (coverage: Apache-2.0) | the 100 % statement and branch floor | capture box · dev box · CI |
 | **pytest-xdist** | `>=3.8.0` | MIT | runs that suite in parallel | capture box · dev box · CI |
