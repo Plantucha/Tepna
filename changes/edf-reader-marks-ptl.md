@@ -19,4 +19,4 @@ decimal part of zero, a sign and NUL padding still read.
 The header of an EDF file has one legal size, 256 bytes and 256 more for each signal. The reader took
 another size as written, and it could read header text as samples. The reader now refuses such a file, with the
 two sizes in the message. It also refuses a file that ends inside its header, and a negative number of
-samples per record. An absent or zero size still reads.
+samples per record. An absent, unreadable or zero size still reads.
