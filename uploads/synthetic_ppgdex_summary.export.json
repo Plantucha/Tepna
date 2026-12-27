@@ -114,11 +114,11 @@
     "frequency": {
       "vlf": 320,
       "lf": 95,
-      "hf": 26,
+      "hf": 25.8,
       "lfhf": 3.69,
       "lfnu": 79,
       "hfnu": 21,
-      "totalPower": 441,
+      "totalPower": 440.8,
       "method": "Lomb-Scargle",
       "spanSec": 37.35,
       "coveredSpanSec": 37.35,
@@ -131,7 +131,8 @@
     },
     "nonlinear": {
       "dfaAlpha1": null,
-      "sampEn": null
+      "sampEn": null,
+      "sampEnReason": "no-run-over-floor"
     },
     "confidence": {
       "beatToBeat": 1,
@@ -177,7 +178,9 @@
   "personalization": {
     "profile": null,
     "assumedDefaults": null,
-    "ansAge": null
+    "ansAge": null,
+    "restingHRBasis": null,
+    "restingHRHoldReason": null
   },
   "apnea": null,
   "morphology": {
@@ -388,7 +391,7 @@
         "sdnn": 21.7,
         "pnn50": 0,
         "lf": 95,
-        "hf": 26,
+        "hf": 25.8,
         "lfhf": 3.69,
         "respRate": 10.1,
         "pi": 1.2,

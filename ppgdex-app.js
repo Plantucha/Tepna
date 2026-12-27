@@ -115,6 +115,16 @@ import { PPGUI } from './ppgdex-render.js';
     n('unverifiedSteps', 'record step with no host stamp to check a loss of 256');
     return bits.length ? name + ': ' + bits.join(', ') : null;
   }
+  /* The clock-seam file of a headband recording, ready for `parsePPG`, or null. The primary has the name
+     `…_PPG.txt` that the loader gave to the optical samples of `…_RAW.txt`. Only the seam file of the
+     same recording is taken: the name of a headband has no device key, so a nearest stamp could take the
+     file of another stream. PURE, so the suite reads it with no DOM. */
+  function museSeamsOf(primaryName, items, leadMs, toText) {
+    if (!/_PPG\.txt$/i.test(primaryName)) return null;
+    const want = primaryName.replace(/_PPG\.txt$/i, '_RAWSEAMS.txt').toUpperCase();
+    const hit = (items || []).find((p) => String(p.name).toUpperCase() === want);
+    return hit && typeof hit.text === 'string' ? { name: hit.name, text: toText(hit.text, leadMs) } : null;
+  }
   async function readMuseOptics(f) {
     const reader = f.stream().pipeThrough(new TextDecoderStream()).getReader();
     const ppg = new window.MuseFrame.OpticsPpg({
@@ -168,6 +178,7 @@ import { PPGUI } from './ppgdex-render.js';
     const seq = ++SEQ;
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
+    const museLeadMs = {}; // per optical primary, the device time from the first packet to the first optical sample
     const museLoss = []; // EVX-1 · a Muse recording's link loss, named in the result line
     const refused = []; // PS-2 A5: each file this drop refused, named on the refusal line
     const readPlain = (f) => f.text().then((text) => ({ name: f.name, text, kind: classify(f.name), stampMs: fnameStampMs(f.name) }));
@@ -181,6 +192,7 @@ import { PPGUI } from './ppgdex-render.js';
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
           const lossNote = museLossNote(f.name, got.info);
           if (got.text && lossNote) museLoss.push(lossNote);
+          if (got.info && got.info.leadNs != null) museLeadMs[name] = got.info.leadNs / 1e6;
           if (got.text) parsed.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
@@ -260,7 +272,7 @@ import { PPGUI } from './ppgdex-render.js';
             // SEAM-SIDECAR-CONSUMPTION §4 — the `…_PPGSEAMS.txt` clock-seam sidecar is picked the same way and
             // for the same reason: parsePPG itself reads it, so the pick cannot wait for the parsed rec.t0Ms.
             // Absent → `_ppgSeamState` reads seams UNKNOWN (never zero), per the owner's 2026-11-05 ruling.
-            const seams = isMuse(pf.name) ? null : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
+            const seams = isMuse(pf.name) ? museSeamsOf(pf.name, parsed, museLeadMs[pf.name], DSP.museSeamsText) : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
             // Both sidecars ride in ONE options object, as the two adapters pass them: a `null` member is
             // what the parser already reads as "the drop carried none", and the single-argument call is kept
             // for a drop with neither, so a no-sidecar parse stays byte-identical.
@@ -323,6 +335,8 @@ import { PPGUI } from './ppgdex-render.js';
           rec.companions.runs = runsF ? runsF.name : null; // §3.2 — which validity sidecar fed parsePPG, or none
           rec.companions.accruns = accRunsF ? accRunsF.name : null; // and which one fed the ACC parse
           rec.companions.seams = seamsF ? seamsF.name : null; // §4 — which clock-seam sidecar fed parsePPG, or none
+          // the planner sets a `_RAWSEAMS` file aside by its name; one that fed a parse was not set aside
+          if (seamsF && isMuse(pf.name)) skipped = skipped.filter((x) => x.name !== seamsF.name);
           if (markF) {
             const rows = markF.text.split(/\r?\n/);
             const mk = [];
@@ -725,6 +739,7 @@ import { PPGUI } from './ppgdex-render.js';
        bands moving onto the number, and no new cut point is invented here. The table itself is
        `PPGProfile.perfusionBand`, which the hero chip and the morphology row read too. */
     const pb = window.PPGProfile.perfusionBand(r.perfusionIndex, r.site);
+    const piCover = window.PPGProfile.perfCoverText(r);
     /* ONE RULE PER GRADE, held in `ppgdex-profile.js` and read here and on the hero: a record under
        5 min takes no grade (`gradeHold`), an SDNN over beats the page refused takes none (`sdnnGrade`),
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
@@ -740,15 +755,18 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
-        /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash. */
-        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'mean',
+        /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash.
+           A refused record names the refusal (Tern #26204 A1). The rule is `PPGProfile.rateSub`. */
+        sub: window.PPGProfile.rateSub(r),
         s: Number.isFinite(r.dispHr) ? hrStat(r.dispHr) : 'neutral'
       },
       {
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
-        sub: !r.vo2Personal ? 'enter your age or HRmax' : r.rhrBasis === 'session-mean' ? 'from the session mean · ' + r.rhrHoldReason : 'ml/kg/min · HR-ratio',
-        s: !r.vo2Personal || r.vo2adj == null || r.rhrBasis === 'session-mean' ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
+        /* With no estimate the line names the absent input (Tern #26204 A2): `PPGProfile.vo2Sub`. */
+        sub: window.PPGProfile.vo2Sub(r),
+        /* NO COLOUR (Tern #26005): the limits 45 and 38 have no source and read no age and no sex. */
+        s: 'neutral'
       },
       {
         l: 'rMSSD',
@@ -765,7 +783,7 @@ import { PPGUI } from './ppgdex-render.js';
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
-      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact', s: pb.sev },
+      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: (pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact') + piCover, s: pb.sev },
       {
         l: 'Motion-rejected',
         v: pctTxt(r.motionRejectedPct),
@@ -1060,19 +1078,11 @@ import { PPGUI } from './ppgdex-render.js';
     <div class="q-note">Purple bands on the waveform scope above mark these high-motion spans. Pulses inside them are down-weighted in HRV and drop the Ganglior <b>conf</b>; sustained bursts emit a <code>motion_artifact_segment</code> impulse.</div>
     ${(() => {
       if (!m.postureAtSec && !m.hasMag && !(r.epochs && r.epochs.some((e) => e.position && e.position !== 'unknown'))) return '';
-      const pc = {};
-      (r.epochs || []).forEach((e) => {
-        if (e.position) {
-          pc[e.position] = (pc[e.position] || 0) + 1;
-        }
-      });
-      const tot = (r.epochs || []).length || 1;
       const chip = (p, pct, interf) =>
         `<span style="display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border:1px solid var(--line,#22303a);border-radius:999px;font-size:12px;margin:4px 6px 0 0;${interf ? 'opacity:.6' : ''}">${p}<b style="color:var(--teal,#3DE0D0)">${pct}%</b></span>`;
       const rows =
-        Object.entries(pc)
-          .sort((a, b) => b[1] - a[1])
-          .map(([p, n]) => chip(p, Math.round((n / tot) * 100)))
+        UI.limbShares(r.epochs)
+          .map((x) => chip(x.label, x.pct, !x.determined))
           .join('') || '<span class="dim">insufficient coverage (&lt;30 s/epoch)</span>';
       /* ∅ THE THREE COUNTS AND THE BASELINE REPORT THEIR OWN ABSENCE. `ppgdex-dsp.js` published
          `nAcc`, `nGyro` and `nMag` as 0 for a stream the session never carried, and a 0 G baseline
@@ -1134,13 +1144,27 @@ import { PPGUI } from './ppgdex-render.js';
       </div>
       <span class="dim">Lag spread across deciles ${b.latencySpreadMs == null ? '—' : b.latencySpreadMs + ' ms'} — published rather than averaged away, because a pairing that decays with beat index leaves the whole-night median looking healthy. SAME sensor, SAME stream: a second estimator, not a second sensor, so this validates our detector's timing and is not evidence of device independence.</span></div>`;
   }
+  /* Each cause that `detectorStability` can name has its own sentence. A cause with no sentence here
+     prints its name, so a new cause is never an empty block. */
+  function stabilityRefusalText(v) {
+    const c = v.stabilityCounts || {};
+    const texts = {
+      'too-few-feet': `The app found ${c.nSelf} beats, and this measurement needs ${c.minPairs}.`,
+      'too-few-markers': `The device wrote ${c.nDevice} beat markers, and this measurement needs 3 or more.`,
+      'too-few-pairs': `Only ${c.matched} beats of the app have a device marker near them, and this measurement needs ${c.minPairs}.`,
+      'no-time-span': 'The paired beats cover no time.',
+      'short-curve': 'The record gives fewer than 3 averaging times.',
+      'no-slope': 'The differences between the two detectors give no slope.'
+    };
+    return texts[v.stabilityReason] || `Reason: ${v.stabilityReason || 'not given'}.`;
+  }
   function stabilityBlock(v) {
     if (!v || !v.usable) return '';
     if (!v.stability) {
       // Absent for a REASON, and the reason is the interesting part — say it rather than hide the row.
       return v.source === 'device-ppi'
         ? `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available for a <code>*_PPI.txt</code> source. This measurement needs both detectors' beat TIMES on one axis; the companion file carries intervals plus the host's arrival stamps, so differencing against it would measure BLE transport jitter on top of detector jitter and report the sum as detector noise. A worse answer than none.</span></div>`
-        : '';
+        : `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available. ${stabilityRefusalText(v)}</span></div>`;
     }
     const s = v.stability;
     const good = s.slope < -0.75;
@@ -1390,7 +1414,7 @@ import { PPGUI } from './ppgdex-render.js';
     }
     html += sec('Nonlinear', [
       ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null || hold || r.hrvLowConfidence ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
-      ['SampEn', r.sampen, '', 'complexity']
+      ['SampEn', r.sampen, '', r.sampen == null && r.sampenReason ? 'no value: ' + r.sampenReason : 'complexity']
     ]);
     const morphPb = window.PPGProfile.perfusionBand(r.morph ? r.morph.perfusionIndexPct : null, r.site);
     if (r.morph)
@@ -1941,8 +1965,8 @@ import { PPGUI } from './ppgdex-render.js';
         _round(e.rmssd, 2),
         _round(e.sdnn, 2),
         _round(e.pnn50, 1),
-        _round(e.lf, 1),
-        _round(e.hf, 1),
+        DSP.ppgEpochBandMs2(e.lf),
+        DSP.ppgEpochBandMs2(e.hf),
         _round(e.lfhf, 3),
         _round(e.pi, 1),
         _round(e.motionIndex, 3)

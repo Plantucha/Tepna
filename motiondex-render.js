@@ -428,6 +428,16 @@
     // ── reduced COVERAGE annotates (owner ruling 2026-09-17), so the epoch counts above read honestly ──
     if (typeof act.blankedEpochs === 'number' && act.blankedEpochs > 0)
       out += mxNote('📄 Blanked epochs · ' + act.blankedEpochs, null, 'The box called these epochs absent. The recorded-epoch counts above cover less of the night than its span.');
+    // The engine writes no `blankedEpochs` key when a usable gap file blanked nothing, so the file state gives the 0.
+    var hasBlankCount = typeof act.blankedEpochs === 'number' || (act.hasData !== false && !!(summary.runsSidecar && summary.runsSidecar.usable));
+    if (act.unreadableGapRows > 0)
+      out += mxNote(
+        '📄 Unreadable gap rows · ' + act.unreadableGapRows,
+        null,
+        'The gap file of the box has rows that name no time span. Their gaps stay in the signal, ' +
+          (hasBlankCount ? 'so the number of blanked epochs is a minimum.' : 'and this page has no count of blanked epochs.'),
+        'Unreadable gap rows'
+      );
 
     return out;
   }

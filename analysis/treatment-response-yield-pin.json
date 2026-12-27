@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "6583da302b50"
+      "oxydex-dsp.js": "d671e2668817"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1172,11 +1172,18 @@
       "old": "b87f7e078be9",
       "new": "6583da302b50",
       "reason": "One helper answers whether the stamps give a row step, and the event gap puts no zero in for a null. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-dsp.js",
+      "old": "6583da302b50",
+      "new": "d671e2668817",
+      "reason": "A runs file with no text of the writer, or with each row malformed, is refused by name and is not a file with zero runs. The 60 s waveform trend gives no event frame. The paper-scale rerun of 2026-12-27 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-27T08:21:12.684Z",
+  "measuredAt": "2026-12-27T10:11:10.721Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "3e06d6aafd"
+    "commit": "90c77c72eb"
   }
 }
