@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "b87f7e078be9"
+      "oxydex-dsp.js": "6583da302b50"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1165,11 +1165,18 @@
       "old": "266affe04573",
       "new": "b87f7e078be9",
       "reason": "The hours of a desaturation rate are the hours looked at, an exported event names its gap, and the fall-rate test divides a fall by its time. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-dsp.js",
+      "old": "b87f7e078be9",
+      "new": "6583da302b50",
+      "reason": "One helper answers whether the stamps give a row step, and the event gap puts no zero in for a null. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-27T07:23:54.807Z",
+  "measuredAt": "2026-12-27T08:21:12.684Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "bca4334b27"
+    "commit": "3e06d6aafd"
   }
 }
