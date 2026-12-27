@@ -324,9 +324,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       DEVICE_HR = rec.deviceHR;
       DEVICE_ACC = rec.deviceACC;
       ACC_FS = rec.accFs;
-      setLoad('rr', '✅ ground-truth RR (' + rec.deviceRR.length + ' beats)');
-      setLoad('hr', '✅ ground-truth HR (' + rec.deviceHR.length + ' s)');
-      setLoad('acc', '✅ ground-truth ACC (' + rec.deviceACC.length + ' samples @ ' + rec.accFs + ' Hz)');
+      setLoad('rr', '✓ ground-truth RR (' + rec.deviceRR.length + ' beats)');
+      setLoad('hr', '✓ ground-truth HR (' + rec.deviceHR.length + ' s)');
+      setLoad('acc', '✓ ground-truth ACC (' + rec.deviceACC.length + ' samples @ ' + rec.accFs + ' Hz)');
       runPipeline(rec);
     }, 30);
   }
@@ -387,7 +387,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           DEVICE_HR = null;
           DEVICE_ACC = null;
           ACC_FS = null;
-          setLoad('rr', '✅ ground-truth RR (' + rec.deviceRR.length + ' beats)');
+          setLoad('rr', '✓ ground-truth RR (' + rec.deviceRR.length + ' beats)');
           runPipeline(rec, 'synthetic_' + r.profile + '_night' + n);
         } catch (e) {
           showErr('Night ' + n + ': ' + ((e && e.message) || e));
@@ -431,7 +431,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         return;
       }
       DEVICE_RR = out;
-      setLoad('rr', '✅ ' + out.length.toLocaleString() + ' RR beats loaded' + _dropNote(out));
+      setLoad('rr', '✓ ' + out.length.toLocaleString() + ' RR beats loaded' + _dropNote(out));
       if (RESULT) {
         RESULT.deviceRR = DEVICE_RR;
         renderValidation(RESULT);
@@ -450,7 +450,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         return;
       }
       DEVICE_HR = out;
-      setLoad('hr', '✅ ' + out.length.toLocaleString() + ' HR samples loaded' + _dropNote(out));
+      setLoad('hr', '✓ ' + out.length.toLocaleString() + ' HR samples loaded' + _dropNote(out));
       if (RESULT) {
         RESULT.deviceHR = DEVICE_HR;
         renderHRValidation(RESULT);
@@ -495,10 +495,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
-      setLoad(
-        'acc',
-        '✅ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded'
-      );
+      setLoad('acc', '✓ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded');
       if (RESULT) {
         RESULT.deviceACC = DEVICE_ACC;
         RESULT.accFs = ACC_FS;
@@ -609,7 +606,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         renderCrossNight();
         document.body.classList.add('has-data');
         $('exportBar').classList.add('show');
-        showOK('Analyzed ' + r.nBeats + ' beats from ' + durTxt(r.durSec) + ' of ECG · ' + pv(r.analyzablePct, '%') + ' analyzable');
+        showOK('Analyzed ' + r.nBeats.toLocaleString('en-US') + ' beats from ' + durTxt(r.durSec) + ' of ECG · ' + pv(r.analyzablePct, '%') + ' analyzable');
         setTimeout(() => {
           $('prog').classList.remove('show');
           $('proc').textContent = '';
@@ -692,6 +689,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   const afCover = (af) => (af && af.windowsTotal != null ? ' · ' + pv(af.windowsScored) + ' of ' + af.windowsTotal + ' windows scored' : '');
   // a scored window can still give no figure, when no two sinus intervals stand side by side in it
   const afNoShare = (af) => (af && af.windowsScored > 0 ? 'no window gave a readable interval change' : 'no window gave enough readable beats to screen');
+  /* The same for a count of beats, with a thousands separator. */
+  const pvN = (v) => (Number.isFinite(v) ? v.toLocaleString('en-US') : '—');
   /* §∅ — `analyze` returns `durSec: null` when the beat series spans no time. `null >= 3600` is
      false and `(null / 60).toFixed(0)` is "0", so the bare ternary printed "0 min" over it. */
   const durTxt = (sec) => (sec == null || !isFinite(sec) ? 'an unmeasured duration' : sec >= 3600 ? (sec / 3600).toFixed(1) + ' h' : (sec / 60).toFixed(0) + ' min');
@@ -727,18 +726,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     let notes = '';
     if (r.ambulatory)
       notes =
-        '<div class="ctx-note">🚶 <b>Ambulatory / awake-active</b> — ' +
+        '<div class="ctx-note"><b>Ambulatory / awake-active</b> — ' +
         r.modeWhy.replace('ambulatory: ', '').replace(' — overnight veto', '') +
-        '. The duration heuristic is overridden by activity: <b>sleep staging and the CVHR apnea screen are suppressed</b> (invalid under exercise). Heart-rate, HRV-under-activity and gait still compute.</div>';
+        '. <b>Sleep staging and the CVHR screen are off</b>, because movement makes them invalid. Heart rate, HRV and gait still compute.</div>';
     else if (r.tier === 'ultra-short')
-      notes = '<div class="ctx-note">⚠ Ultra-short recording — SDNN, LF, VLF and LF:HF need ≥5 min and are withheld/flagged. rMSSD, pNN50, SD1 and HF remain valid.</div>';
-    else if (r.tier === 'overnight')
-      notes = '<div class="ctx-note">Per-epoch medians are the representative value; whole-night spread feeds SDANN / SDNN-index. CVHR & sleep staging unlocked at this length.</div>';
-    else if (r.tier === 'short')
-      notes = '<div class="ctx-note">5-min standard window — full short-term suite valid (Task Force 1996). Overnight metrics (VLF, DFA α1, CVHR, staging) need ≥90 min.</div>';
+      notes = '<div class="ctx-note">⚠ Ultra-short recording: SDNN, LF, VLF and LF:HF need ≥5 min and are withheld or flagged. rMSSD, pNN50, SD1 and HF stay valid.</div>';
+    else if (r.tier === 'overnight') notes = '<div class="ctx-note">The values are medians of 5-min epochs. CVHR and sleep staging need this length and are on.</div>';
+    else if (r.tier === 'short') notes = '<div class="ctx-note">A standard 5-min window: all short-term HRV is valid (Task Force 1996). VLF, DFA α1, CVHR and staging need ≥90 min.</div>';
     const modeName = r.modeLabel || { insufficient: 'Insufficient', ['ultra-short']: 'Ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier];
     $('ctxBanner').innerHTML = `<div class="ctx-main">
-      <div><div class="ctx-mode">${modeName}</div>
+      <div><div class="ctx-mode">${modeName.replace(/^[^A-Za-z0-9]+/, '')}</div>
       <div class="ctx-why">${r.durMin != null ? r.durMin + ' min' : 'duration unmeasured'}${_fileSpanWhy(r)} · ${r.nBeats.toLocaleString()} beats · ${_fsReadable(r.fs)} Hz${_rateSrcWhy(r)} · ${r.epochs.length} × 5-min epochs</div></div>
       <div class="ctx-conf ${r.ambulatory ? 'warn' : tierColor}">${r.ambulatory ? 'Ambulatory — sleep/apnea suppressed' : r.tierMsg}</div>
     </div>${notes}`;
@@ -768,9 +765,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function stabilityWords(r) {
     const hs = r.hrvStab || {},
       none = 'Not graded · low confidence';
-    if (r.hrvLowConfidence) return { tile: '/h · low confidence', text: none, surge: none };
+    if (r.hrvLowConfidence) return { tile: 'per hour · low confidence', text: none, surge: none };
     return {
-      tile: hs.severity === 'good' ? 'stabilizing/h' : hs.severity === 'bad' ? 'rising/h' : 'flat/h',
+      tile: hs.severity === 'good' ? 'per hour · stabilizing' : hs.severity === 'bad' ? 'per hour · rising' : 'per hour · flat',
       text: hs.classification,
       surge: r.surgeEsc ? r.surgeEsc.label : null
     };
@@ -783,7 +780,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const personalized = [
       {
         l: 'Rest HR',
-        v: r.rhrEff ? r.rhrEff + 'bpm' : '—',
+        v: r.rhrEff ? r.rhrEff + ' bpm' : '—',
         /* Over an age nobody entered the prior is a default, not this person's norm (§∅, residue
            2026-11-16-the-profile-card-grades-against-a-prior-only-the-export-discloses). `ageEntered`
            comes from `ECGProfile.personalize` and is the export's own `_ent` predicate. */
@@ -798,25 +795,23 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         s: 'neutral'
       }
     ];
-    /* 'Apnea Risk' + 'Est. AHI' KPIs RETIRED 2026-07-31 (ECGDEX-CARDIOPULMONARY-COUPLING §10) — both
-       were `cvhrIndex` under AHI's name, units and cut-points, and §9 measured that index against
-       device-scored residual AHI at r = −0.151 (p = 0.36). Replaced by the index itself, under its
-       own name and with a neutral severity: there is no validated cut-point to colour it by. */
-    if (r.longRec && !r.ambulatory && r.cvhr) personalized.push({ l: 'CVHR index', v: pv(r.cvhr.index), sub: '/h · cyclic HR variation — not an apnea count', s: 'neutral' });
+    /* 'Apnea Risk' + 'Est. AHI' KPIs RETIRED 2026-07-31 (ECGDEX-CARDIOPULMONARY-COUPLING §10): both
+       were the CVHR index under AHI's name (r = −0.151 against device AHI). The index has ONE tile,
+       'CVHR Index' below, neutral, because no validated cut-point exists. */
     if (r.morph) {
       personalized.push({
         l: 'Ectopy',
         /* ∅ a null burden printed `null%` and graded `ok`, because `null < 0.5` is true. Each count
            is null over zero assessed beats, and `null + null` reads 0, so the sum asks first. */
         v: r.morph.nPVC == null || r.morph.nPAC == null ? '—' : r.morph.nPVC + r.morph.nPAC,
-        sub: pv(r.morph.ectopyBurden, '%') + ' · ' + pv(r.morph.nPVC) + 'V/' + pv(r.morph.nPAC) + 'S · ' + pv(r.morph.beatsAssessed) + ' assessed',
+        sub: pv(r.morph.ectopyBurden, '%') + ' · ' + pv(r.morph.nPVC) + ' PVC, ' + pv(r.morph.nPAC) + ' PAC',
         s: scLo(r.morph.ectopyBurden, 0.5, 3)
       });
       const qtc = r.morph.delin.valid ? r.morph.delin.qtcBazett : null;
       personalized.push({
         l: 'QTc',
-        v: qtc == null ? '—' : qtc,
-        sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'ms · Bazett' + (UI.qtcShortNote(qtc) ? ' · short' : ''),
+        v: qtc == null ? '—' : qtc + ' ms',
+        sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'Bazett' + (UI.qtcShortNote(qtc) ? ' · short' : ''),
         s: UI.qtcSev(qtc, 450, 470)
       });
       const af = r.morph.af.verdict;
@@ -829,7 +824,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         sub:
           (r.morph.af.suspiciousPct != null ? r.morph.af.suspiciousPct + '% irregular' : 'not screened') +
           afCover(r.morph.af) +
-          (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' window(s) over a dropout' : '') +
+          (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' over a dropout' : '') +
           ({
             'no-af': ' · does not exclude AF',
             'occasional-irregular': ' · about 4 of 100 people without known AF also read Watch',
@@ -866,28 +861,24 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        value still rests on windows that were measured. A result that carries no refusal list states
        that, rather than letting a missing array read as a complete census. */
     const _nEpRefused = Array.isArray(r.epochsRefused) ? r.epochsRefused.length : null;
-    const _hrSub = !_epMed
-      ? 'bpm'
-      : _nEpScored == null || _nEpRefused == null
-        ? 'bpm · median · windows not counted'
-        : 'bpm · median of ' + _nEpScored + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
+    const _hrSub = !_epMed ? 'whole record' : _nEpScored == null || _nEpRefused == null ? 'median · windows not counted' : 'median of ' + _nEpScored + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
     const _rmTile = rmGrade(r, r.dispRm);
     const items = personalized.concat([
       /* ∅ EVERY VALUE BELOW GOES THROUGH `pv` (Tern batch 68, rows A2 and A5). The tiles concatenated
          the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
          arm graded it `bad`. A tile of the HRV family carries its raw value in `hv`, and the grid prints the refusal's
          name as that tile's sub-line when `analyze` named one. */
-      { l: 'Mean HR', v: pv(r.dispHr), hv: r.dispHr, sub: _hrSub, s: hrStat(r.dispHr) },
+      { l: 'Mean HR', v: pv(r.dispHr, ' bpm'), hv: r.dispHr, sub: Number.isFinite(r.dispHr) ? _hrSub : 'unmeasured · the analysis stated no reason', s: hrStat(r.dispHr) },
       {
         l: 'rMSSD' + (_epMed ? ' (med)' : ''),
-        v: pv(r.dispRm, 'ms'),
+        v: pv(r.dispRm, ' ms'),
         hv: r.dispRm,
         sub: _basisSub + _rmTile.tier,
         s: _rmTile.cls
       },
       {
         l: 'SDNN' + (_epMed ? ' (med)' : ''),
-        v: pv(r.dispSd, 'ms'),
+        v: pv(r.dispSd, ' ms'),
         hv: r.dispSd,
         sub: r.tier === 'ultra-short' ? 'needs ≥5min' : _basisSub + '≥50 good',
         s: sdGrade(r, r.dispSd)
@@ -925,8 +916,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         sub: r.ambulatory ? 'suppressed · ambulatory' : r.longRec && r.profile && r.profile.cpap ? 'surges/h · on CPAP' : 'surges/h · not an apnea count',
         s: 'neutral'
       },
-      { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: '0.9–1.2', s: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
-      { l: 'Resp Rate', v: r.respRate || '—', sub: 'br/min · EDR', s: 'neutral' },
+      { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: 'usual 0.9–1.2', s: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
+      { l: 'Resp Rate', v: r.respRate || '—', sub: 'per minute · from the ECG', s: 'neutral' },
       ...(r.crc
         ? [
             {
@@ -939,8 +930,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · RR↔resp', s: sc(r.crc.crcPLV, 0.5, 0.3) }
           ]
         : []),
-      { l: 'LF/HF', v: pv(r.lfhf), hv: r.lfhf, sub: '0.5–2.0', s: 'neutral' },
-      { l: 'Mean SQI', v: pv(r.meanSQI), sub: '0–1 · conf', s: sc(r.meanSQI, 0.7, 0.5) }
+      { l: 'LF/HF', v: pv(r.lfhf), hv: r.lfhf, sub: 'usual 0.5–2.0', s: 'neutral' },
+      { l: 'Mean SQI', v: pv(r.meanSQI), sub: 'scale 0 to 1', s: sc(r.meanSQI, 0.7, 0.5) }
     ]);
     $('kpiGrid').innerHTML = items
       .map((k) => (r.hrvLowConfidence && HRV_TILE.test(k.l) ? { ...k, s: 'neutral' } : k))
@@ -977,7 +968,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
     </div>
     ${r.lowCoverage ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Low coverage:</b> ${_covShortfall(r)} All metrics describe the usable signal only; duration and tier use active time, not the raw span.</div>` : ''}
-    <div class="q-note">Per-beat SQI = kurtosis (kSQI) · two-detector agreement (bSQI ±50 ms) · RR plausibility (300–2000 ms) · flatline/rail · amplitude range. Coverage = active (beat-covered) time ÷ raw span — stray beats in noise after the strap comes off no longer inflate duration. Excluded spans are greyed on the waveform; SQI feeds the <b>conf</b> of every Ganglior event. <span style="opacity:.7">ACC motion-gating deferred to the Integrator (v1 is ECG-only).</span></div>`;
+    <div class="q-note">Each beat gets a quality score (SQI) from 0 to 1. Greyed spans on the waveform are excluded. <details class="how"><summary>Details</summary>The score reads five things: kurtosis (kSQI), the agreement of two detectors within ±50 ms (bSQI), RR plausibility (300–2000 ms), flat or railed signal, and the amplitude range. Coverage is the time with beats ÷ the raw span. The score is the <b>conf</b> of every Ganglior event. Motion does not enter it.</details></div>`;
     /* SIGNAL-QUALITY-TABLE-2026-11-14 §6 (boxes 6, 7, 8) — the per-channel table and the three
        drift series, ABOVE this section's first result card. The owner's direction put the table in
        this existing section rather than above the first result card of the page (agent board entry
@@ -985,6 +976,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     var _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
     _sqSet('sqDriftCard', UI.sqDriftPanels(r.driftProfile || null, r.hostAxis || null));
+    UI.foldLong($('sqTableCard'));
+    UI.foldLong($('sqDriftCard'));
     $('qualitySection').style.display = 'block';
     _renderTrustLine(r);
   }
@@ -1091,10 +1084,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 
   function renderCharts(r) {
     // tachogram (downsample NN for display)
-    const stepT = Math.max(1, Math.floor(r.nn.length / 1600));
-    const tach = [];
-    for (let i = 0; i < r.nn.length; i += stepT) tach.push({ x: r.tt[i] / 60, y: r.nn[i] });
-    $('tachoBody').innerHTML = UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 170, med: r.medianRR, xfmt: (x) => x.toFixed(0) + 'm', yfmt: (y) => y.toFixed(0) + ' ms' });
+    const tach = UI.tachoPoints(r.nn, r.tt, 1600, r.nnSpansGap);
+    $('tachoBody').innerHTML = UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 262, med: r.medianRR, xfmt: (x) => x.toFixed(0) + 'm', yfmt: (y) => y.toFixed(0) + ' ms' });
     // poincaré — plot the exact array SD1/SD2 were computed from (ellipse matches cloud)
     /* ∅ — THE SAME LINE AS PpgDex's, WITH A HARDER FAILURE: `r.ellArea.toLocaleString()` THROWS.
        ecgdex-dsp.js nulls sd1sd2 and ellArea together whenever either axis is absent (its own comment
@@ -1111,7 +1102,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('poincareStats').innerHTML =
       `SD1 ${pcv(r.sd1)} ms · SD2 ${pcv(r.sd2)} ms · SD1/SD2 ${pcv(r.sd1sd2)} · area ${pcArea} ms²` +
       (pcOk(r.sd1) && pcOk(r.sd2) ? '' : ` <span class="dim">· no Poincaré pair${pcNN.length < 3 ? ` — ${pcNN.length} RR interval${pcNN.length === 1 ? '' : 's'}` : ''}</span>`) +
-      (r.poincareRep ? ` <span style="opacity:.6">· representative 5-min window</span>` : '');
+      (r.poincareRep ? ` <span class="pc-basis">representative 5-min window</span>` : '');
     // rMSSD trend (epochs)
     if (r.epochs.length >= 3) {
       /* ∅ S4 (Tern batch 156) — the series comes from `ECGUI.epochSeries`, which merges the refused
@@ -1130,7 +1121,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const _medWord = r.dispBasis === 'epoch-median' ? 'median' : 'whole record';
       $('trendBody').innerHTML =
         `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">${_medWord} ${pv(r.dispRm, ' ms')}${_refNote}</span></div>` +
-        UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.dispRm, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' ms' }) +
+        UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, offScale: true, med: r.dispRm, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' ms' }) +
         `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}${_refNote}</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.blue, { W: 680, H: 140, med: r.dispHr, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' bpm' });
       $('trendCard').style.display = 'block';
@@ -1143,15 +1134,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       for (let i = 0; i < hs.length; i += stepC) pts.push({ x: i / 60, y: hs[i] });
       const marks = r.cvhr.events.map((e) => e.sec / 60);
       $('cvhrBody').innerHTML =
-        `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${r.cvhr.index}/h · axis spans this 1 Hz smoothed series' own minimum and maximum, so it can reach past the per-epoch mean HR range</span></div>` +
-        UI.lineChart(pts, UI.COLORS.amber, { W: 680, H: 150, marks, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' bpm' }) +
+        `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${r.cvhr.index}/h · 1 Hz, smoothed</span></div>` +
+        UI.lineChart(pts, UI.COLORS.amber, { W: 680, H: 420, marks, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' bpm' }) +
         /* The "Est. AHI ≈ N /h · Moderate" pill that stood here is retired (§10). The two pills that
            remain state provenance rather than a clinical grade. */
         `<div class="gang-summary" style="margin-top:10px">
          <div class="gang-pill">from ECG alone · no SpO₂</div>
-         <div class="gang-pill">osaLabel <b>null</b> · transformer Phase 2</div>
        </div>` +
-        `<div class="q-note" style="margin-top:8px">${hrAbsentNote(r.cvhr)}Red ticks mark detected <b>cyclic variation of heart rate</b> — the bradycardia→rebound autonomic signature of sleep-disordered breathing. Each becomes an <code>autonomic_surge</code> event on the Ganglior bus. This card reports the <b>CVHR index</b> itself; it is <b>not</b> an apnea–hypopnea index and is no longer mapped onto one. Measured against the CPAP's own scored residual AHI over 39 paired nights, the CVHR index did not track it (r = −0.151, p = 0.36) — so the former "Estimated AHI" reading was retired rather than re-tiered (ECGDEX-CARDIOPULMONARY-COUPLING §9/§10). The band share that <i>did</i> validate is <code>cpcHfc</code> (r = −0.408). Confirm apnea with PSG or a device that scores it. Per-second transformer OSA labels (Almarshad 2026) are the Phase-2 upgrade; the bus <code>osaLabel</code>/<code>osaConf</code> fields are reserved and currently null.</div>`;
+        `<div class="q-note" style="margin-top:8px">Red ticks mark <b>cyclic variation of heart rate</b>: the rate drops, then rebounds. This index is <b>not</b> an apnea–hypopnea index. ${hrAbsentNote(r.cvhr)}<details class="how"><summary>Details</summary>Over 39 paired nights the index did not follow the residual AHI that a CPAP scored (r = −0.151, p = 0.36). The band share <code>cpcHfc</code> did (r = −0.408). Each tick is an <code>autonomic_surge</code> event in the export. To confirm apnea, use polysomnography or a device that scores it.</details></div>`;
       $('cvhrCard').style.display = 'block';
     } else $('cvhrCard').style.display = 'none';
     $('chartsSection').style.display = 'block';
@@ -1186,7 +1176,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // per-epoch PLV trend (overnight)
     let epochChart = '';
     if (c.epochCRC && c.epochCRC.length >= 4) {
-      const ep = c.epochCRC.map((e) => ({ x: e.tMin, y: e.plv }));
+      const ep = UI.breakAtGaps(c.epochCRC.map((e) => ({ x: e.tMin, y: e.plv })));
       const surgeMarks = r.longRec && r.cvhr && r.cvhr.events ? r.cvhr.events.map((e) => e.sec / 60) : [];
       epochChart =
         `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Coupling strength (PLV) across the night <span class="mini-sub">red ticks = CVHR surges</span></div>` +
@@ -1199,14 +1189,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const drop = c.plvBaseline > 0 ? Math.round((1 - c.plvDuringSurges / c.plvBaseline) * 100) : 0;
       confNote =
         drop > 8
-          ? `Coupling falls <b>${drop}%</b> during CVHR clusters (PLV ${c.plvDuringSurges} vs ${c.plvBaseline} baseline) — the expected autonomic–respiratory de-coupling of sleep-disordered breathing, which <b>raises confidence</b> in those surge calls.`
-          : `Coupling is roughly stable across surge vs baseline windows (PLV ${c.plvDuringSurges} vs ${c.plvBaseline}) — surges here are less clearly breathing-driven.`;
+          ? `Coupling falls <b>${drop}%</b> during CVHR surges (PLV ${c.plvDuringSurges} vs ${c.plvBaseline}). That fits disturbed breathing and <b>raises confidence</b> in the surges.`
+          : `Coupling stays about the same during CVHR surges (PLV ${c.plvDuringSurges} vs ${c.plvBaseline}), so breathing explains them less clearly.`;
     }
 
     $('crcBody').innerHTML =
-      `<div class="mini-h">${evBadge('RSA amplitude')}Phase-averaged HR over the respiratory cycle <span class="mini-sub">RSA — inspiratory rise vs expiratory fall · one 0–360° cycle drawn twice so the seam is visible</span></div>` +
+      `<div class="mini-h">${evBadge('RSA amplitude')}Phase-averaged HR over the respiratory cycle <span class="mini-sub">one breath, drawn twice</span></div>` +
       (pts.length > 4
-        ? UI.lineChart(pts, ratioCol, { W: 680, H: 150, xfmt: (x) => (x % 360).toFixed(0) + '°', yfmt: (y) => y.toFixed(0) + ' bpm' })
+        ? UI.lineChart(pts, ratioCol, { W: 680, H: 150, xt: [0, 90, 180, 270, 360, 450, 540, 630, 720], xfmt: (x) => (x % 360).toFixed(0) + '°', yfmt: (y) => y.toFixed(0) + ' bpm' })
         : `<div class="q-note" style="padding:18px 8px;text-align:center">RSA phase curve unavailable — too few clean respiratory cycles.</div>`) +
       `<div class="gang-summary" style="margin-top:10px">
          <div class="gang-pill" style="border-color:${ratioCol};color:${ratioCol}">${evBadge('RSA efficiency')}${c.rsaEfficiencyRatio != null ? `<b>RSA efficiency ${c.rsaEfficiencyRatio}</b> insp:exp HR · higher = stronger` : 'RSA efficiency — <b>no estimate</b>'}</div>
@@ -1216,7 +1206,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          <div class="gang-pill">${evBadge('EDR resp rate')}${c.respFromEDR != null ? `EDR resp <b>${c.respFromEDR}</b> br/min` : 'EDR resp — <b>no estimate</b>'}</div>
        </div>` +
       epochChart +
-      `<div class="q-note" style="margin-top:8px"><b>All three from the ECG alone — no airflow, no PPG.</b> EDR (R-peak amplitude modulation) gives respiration; locking it to the RR oscillation yields cardiorespiratory coupling. <b>RSA efficiency</b> is the inspiratory:expiratory HR ratio — efficient hearts raise HR on inspiration to minimise cardiac power (Border et al. 2025). <b>PLV</b> is the model-free RR↔respiration phase-lock (arXiv:2508.00773); <b>coupling strength</b> is a CSI-style single-number sync index (arXiv:2605.18802). ${confNote} <span style="opacity:.7">Informational — zero new sensors, computed from existing pipeline outputs.</span></div>`;
+      `<div class="q-note" style="margin-top:8px">How closely heart rate follows breathing. Both come from the ECG alone, with no airflow sensor. ${confNote} <details class="how"><summary>Details</summary>Respiration (EDR) is read from the R-peak amplitude. <b>RSA efficiency</b> is the heart rate on inspiration ÷ the rate on expiration (Border et al. 2025). <b>PLV</b> is the phase lock of RR and respiration (arXiv:2508.00773). <b>Coupling strength</b> is one index of their synchrony (arXiv:2605.18802).</details></div>`;
     $('crcCard').style.display = 'block';
     _chartCardBadge('crcBody', 'CRC PLV');
   }
@@ -1268,10 +1258,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (delinOK && m.medianBeat && m.medianBeat.valid) {
       $('medianBeatBody').innerHTML = UI.medianBeatChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> normal beats · R <b>${d.Ramp}</b>µV${d.tPresent ? ` · T <b>${d.Tamp}</b>µV` : ' · T not resolved'}${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}${mainWaveNote(r)}`;
+        `median of <b>${pvN(m.medianBeat.nUsed)}</b> normal beats · R <b>${d.Ramp}</b>µV${d.tPresent ? ` · T <b>${d.Tamp}</b>µV` : ' · T not resolved'}${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}${mainWaveNote(r)}`;
     } else {
-      $('medianBeatBody').innerHTML =
-        `<div class="q-note" style="padding:24px 8px;text-align:center">⚠ Median beat could not be built — too few clean, well-aligned normal beats in this recording. Interval delineation (QRS/QT/QTc/PR/ST) is withheld rather than reported as unreliable values.</div>`;
+      $('medianBeatBody').innerHTML = `<div class="q-note" style="padding:24px 8px;text-align:center">⚠ No median beat: too few clean, well-aligned normal beats. The intervals are withheld.</div>`;
       $('medianBeatStats').innerHTML = '';
     }
 
@@ -1280,14 +1269,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       `<div class="q-stat">${typeof evBadge === 'function' ? evBadge(label) : ''}<div class="q-val ${sev}">${val}</div><div class="q-lbl">${label}</div><div class="q-sub">${sub}</div></div>`;
     const pvcSev = scLo(m.pvcBurden, 0.5, 3);
     const pacSev = scLo(m.pacBurden, 0.5, 3);
-    const assessedSub = ' · ' + pv(m.beatsAssessed) + ' of ' + pv(m.beatsAssessed + m.beatsUnassessed) + ' beats assessed';
+    const assessedSub = ' · ' + pvN(m.beatsAssessed) + ' of ' + pvN(m.beatsAssessed + m.beatsUnassessed) + ' beats assessed';
     $('ectopyBody').innerHTML = `<div class="q-grid">
       ${eb('PVCs (V)', pv(m.nPVC), pv(m.pvcBurden, '% burden') + assessedSub, pvcSev)}
       ${eb('PACs (S)', pv(m.nPAC), pv(m.pacBurden, '% burden') + assessedSub, pacSev)}
       ${eb('Couplets', pv(m.couplets), pv(m.runsGE3) + ' run(s) ≥3', m.couplets == null ? 'neutral' : m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
       ${eb('Bigeminy', pv(m.bigeminyCycles), 'N-V cycles', m.bigeminyCycles == null ? 'neutral' : m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
-    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) &amp; template correlation. The template comes from the first 400 good beats of the record. Ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : m.runsGE3 == null ? 'No beat was assessed, so no run was looked for.' : 'No ventricular runs ≥3.'}</div>`;
+    <div class="q-note">PVCs are pink and PACs are blue on the waveform. A beat marked <b>?</b> could not be assessed. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : m.runsGE3 == null ? 'No beat was assessed, so no run was looked for.' : 'No ventricular runs ≥3.'} <details class="how"><summary>Details</summary>The class comes from three things: how early the beat is, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) and its match with a template from the first 400 good beats.</details></div>`;
 
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
@@ -1331,12 +1320,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         const lo = Math.min(...qt.map((p) => p.qtc)),
           hi = Math.max(...qt.map((p) => p.qtc));
         chart =
-          `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''} · the GlucoDex cross-node feed</span></div>` +
+          `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''}</span></div>` +
           UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       }
       if (!qt && !tw && !(m.qtcTrendRefused || []).length) return '';
       return `<div class="gang-summary" style="margin-top:12px">${twaPill}${qt ? `<div class="gang-pill">${evBadge('QTc (Bazett)')}QTc trend: <b>${qt.length}</b> windows → export${qtcRefusedNote(m.qtcTrendRefused)}</div>` : `<div class="gang-pill" style="opacity:.7">${evBadge('QTc (Bazett)')}QTc trend: ${(m.qtcTrendRefused || []).length ? 'fewer than two windows gave a value' + qtcRefusedNote(m.qtcTrendRefused) : 'too short for windows'}</div>`}</div>${chart}
-      <div class="q-note" style="margin-top:8px"><b>New in 1.2 — exported to the bus.</b> The <b>QTc trend</b> is per-15-min windowed median-beat QTc; GlucoDex lines it up against overnight glucose so a QTc that rises as glucose falls surfaces the beat-level hypoglycemia⟷repolarisation link. <b>T-wave alternans</b> (MMA, ST-T) is an experimental figure of one lead. Noise alone raises it. The noise control reads the same beats in the order A, A, B, B, which cannot hold an alternans, so the two figures are read side by side. The page gives no limit and no verdict. Both single-lead, directional.</div>`;
+      <div class="q-note" style="margin-top:8px">Read the QTc trend against overnight glucose in GlucoDex. T-wave alternans is experimental: noise alone raises it, so it has no limit and no verdict.</div>`;
     })()}
     <div class="gang-summary" style="margin-top:12px">
       <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>
@@ -1344,7 +1333,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
       <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${afCover(af)}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}${af.windowsNoFeature ? ' · ' + af.windowsNoFeature + ' with no readable interval change' : ''}</div>
     </div>
-    <div class="q-note" style="margin-top:10px"><b>Directional, not diagnostic.</b> A single lead at 130 Hz resolves QRS/QT/PR/ST as <b>within-subject overnight trends</b>, not 12-lead clinical measurements. AF screen is RR-irregularity-based — P-wave morphology is weak at this rate, so it screens only and never diagnoses. <b>Two limits of the AF screen.</b> It gives many false alarms: in short recordings at rest, it read Flag for 6.07 % of 1121 people of 18 to 92 years without known AF (95 % interval 4.74 to 7.63 %), and its plan permitted an upper limit of 2 %. Nobody has measured that share over a whole night. Where AF is rare, most flags are false. It finds records with much fibrillation and does not name most records with little, so a clear screen does not exclude AF.</div>`;
+    <div class="q-note" style="margin-top:10px"><b>Not a diagnosis.</b> One lead at 130 Hz shows trends within one person. The AF screen gives many false alarms, and a clear screen does not exclude AF. <details class="how"><summary>Details</summary>The screen reads RR irregularity only, because the P wave is weak at this rate. In short recordings at rest it read Flag for 6.07 % of 1121 people of 18 to 92 years without known AF (95 % interval 4.74 to 7.63 %); its plan permitted at most 2 %. Nobody has measured that share over a whole night. Where AF is rare, most flags are false. The screen finds records with much fibrillation and misses most records with little.</details></div>`;
     $('morphSection').style.display = 'block';
     _chartCardBadge('medianBeatBody', 'QRS duration');
     _chartCardBadge('ectopyBody', 'PVC burden');
@@ -1551,7 +1540,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            <div class="gang-pill">${evBadge('bs²(ln RMSSD)')}bs² slope <b>${hs.var_lnRMSSD_slope}</b>/h</div>
            ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct == null ? `${esc.perHourThirds.map((v) => v ?? '—').join(' → ')} /h by thirds` : `${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night`}</div>` : ''}
          </div>
-         <div class="q-note" style="margin-top:8px">The within-night <b>trend</b> of ln(RMSSD) instability — not its mean — tracks glucose metabolism (Cohen's |d| &gt; 1.1). <b>Decreasing</b> overnight = progressive autonomic stabilization (favourable); <b>increasing</b> = persistent instability, a glycemic-risk signal. ${esc ? (r.hrvLowConfidence ? 'Surge density: ' : '') + stabilityWords(r).surge + '.' : ''} Informational — feeds the future GlucoDex node, not a diagnosis. <span style="opacity:.7">Li &amp; Kiyono 2026, Sensors 26(4):1118 [CC BY 4.0]</span></div>`;
+         <div class="q-note" style="margin-top:8px">The <b>trend</b> through the night matters here, not the mean. Falling instability is favourable; rising instability is linked to glycemic risk. ${esc ? (r.hrvLowConfidence ? 'Surge density: ' : '') + stabilityWords(r).surge + '.' : ''} Not a diagnosis. <span class="cite">Li &amp; Kiyono 2026, Sensors 26(4):1118 [CC BY 4.0]</span></div>`;
       $('stabilityCard').style.display = 'block';
     } else $('stabilityCard').style.display = 'none';
   }
@@ -1605,12 +1594,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const bothMeasured = v.dRMSSD != null && v.dSDNN != null;
     $('valBody').innerHTML = `
     <div class="tbl-scroll"><table><thead><tr><th>Metric</th><th>Self (ECG)</th><th>Device RR</th><th>Δ</th><th>Verdict</th></tr></thead><tbody>
-    <tr><td>${evBadge('Beats')}Beats</td><td class="mono">${v.nSelf.toLocaleString()}</td><td class="mono">${v.nDev.toLocaleString()}</td><td class="mono">${Math.abs(v.nSelf - v.nDev)}</td><td>${Math.abs(v.nSelf - v.nDev) / v.nDev < 0.03 ? '<span class="pill pill-green">match</span>' : '<span class="pill pill-yellow">check</span>'}</td></tr>
+    <tr><td>${evBadge('Beats')}Beats</td><td class="mono">${v.nSelf.toLocaleString()}</td><td class="mono">${v.nDev.toLocaleString()}</td><td class="mono">${Math.abs(v.nSelf - v.nDev).toLocaleString()}${v.nDev > 0 ? ` · ${((100 * Math.abs(v.nSelf - v.nDev)) / v.nDev).toFixed(1)}%` : ''}</td><td>${Math.abs(v.nSelf - v.nDev) / v.nDev < 0.03 ? '<span class="pill pill-green">match</span>' : '<span class="pill pill-yellow">check</span>'}</td></tr>
     <tr><td>${evBadge('Mean RR')}Mean RR</td>${cell(v.selfMean, v.devMean, v.dMean)}<td>${v.dMean == null ? NOPILL : v.dMean < 2 ? '<span class="pill pill-green">match</span>' : '<span class="pill pill-yellow">drift</span>'}</td></tr>
     <tr><td>${evBadge('RMSSD')}RMSSD</td>${cell(v.selfRMSSD, v.devRMSSD, v.dRMSSD)}<td>${pct(v.dRMSSD)}</td></tr>
     <tr><td>${evBadge('SDNN')}SDNN</td>${cell(v.selfSDNN, v.devSDNN, v.dSDNN)}<td>${pct(v.dSDNN)}</td></tr>
     </tbody></table></div>
-    <div class="q-note">One-time offline check (§3a): self-computed RR (sub-sample-refined Pan-Tompkins R-peaks) vs the device's firmware RR — <b>both Malik-corrected</b> so the comparison is artifact-free on each side. Clean signal should agree within a few %. ${r.source === 'synthetic' ? '<b>Device RR here is the synthetic ground truth.</b>' : ''} ${!bothMeasured ? '<b>A comparison is unmeasured, so this card validates nothing.</b>' : v.dRMSSD < 5 && v.dSDNN < 8 ? '<b style="color:var(--green)">✓ Self-RR validated — Plan A (full HRV from ECG) is sound.</b>' : 'Larger gaps would trigger the Plan-B fallback: export computed RR for PulseDex.'}${v.devEctopyCorrected ? ` <span style="opacity:.8">· ${v.devEctopyCorrected} ectopic/artifact beat${v.devEctopyCorrected > 1 ? 's' : ''} corrected in the device RR (raw device rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms; ectopy, or a strap-missed beat, inflates the uncorrected value).</span>` : ''}</div>`;
+    <div class="q-note">RR intervals from the raw ECG against the RR intervals of the device, both cleaned the same way (Malik). ${r.source === 'synthetic' ? '<b>Device RR here is the synthetic ground truth.</b>' : ''} ${!bothMeasured ? '<b>A comparison is unmeasured, so this card validates nothing.</b>' : v.dRMSSD < 5 && v.dSDNN < 8 ? '<b style="color:var(--green)">✓ Self-RR validated: this ECG supports full HRV.</b>' : 'The two series differ more than expected, so read the HRV figures with care.'}${v.devEctopyCorrected ? ` <details class="how"><summary>Details</summary>${v.devEctopyCorrected} beat${v.devEctopyCorrected > 1 ? 's' : ''} corrected in the device RR: ectopic beats, or beats that the strap missed. Its rMSSD went from ${v.devRawRMSSD} to ${v.devRMSSD} ms.</details>` : ''}</div>`;
     _chartCardBadge('valBody', 'Mean RR');
     $('valCard').style.display = 'block';
   }
@@ -1618,7 +1607,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // dual-line overlay (two series on a shared y-scale) — for HR/breathing cross-checks
   function dualLineSVG(pts, opts) {
     opts = opts || {};
-    const W = opts.W || 680,
+    const W = UI.chartW(opts.W || 680),
       H = opts.H || 160,
       P = { l: 46, r: 14, t: 14, b: 24 };
     const ca = opts.ca || UI.COLORS.teal,
@@ -1705,7 +1694,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           ? '<span class="pill pill-yellow">good</span>'
           : '<span class="pill pill-red">weak</span>';
     /* The seconds that each side lost to its own limit, in the Range row (Tern #21737, C2). */
-    const lost = v.ecgLostSec == null || v.devLostSec == null ? '—' : `left out: ECG ${v.ecgLostSec} s (outside ${v.ecgLimit.join('–')}) · device ${v.devLostSec} s (outside ${v.devLimit.join('–')})`;
+    const lost =
+      v.ecgLostSec == null || v.devLostSec == null
+        ? '—'
+        : v.ecgLostSec === 0 && v.devLostSec === 0
+          ? 'nothing left out'
+          : `left out: ECG ${v.ecgLostSec} s (outside ${v.ecgLimit.join('–')}) · device ${v.devLostSec} s (outside ${v.devLimit.join('–')})`;
     /* What one drawn point rests on (C1), and the averages behind the two lines (C3). */
     const least = (key) => v.overlay.reduce((m, o) => (o[key] > 0 && o[key] < m ? o[key] : m), v.overlayStepSec);
     const basis =
@@ -1717,12 +1711,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     <div class="tbl-scroll"><table><thead><tr><th>Metric</th><th>ECG-derived</th><th>Device HR</th><th>Δ / verdict</th></tr></thead><tbody>
     <tr><td>${evBadge('Mean HR')}Mean HR</td><td class="mono">${v.ecgMean}</td><td class="mono">${v.devMean}</td><td class="mono ${v.dMean < 2 ? 'ok' : v.dMean < 5 ? 'warn' : 'bad'}">Δ ${v.dMean} bpm</td></tr>
     <tr><td>Range (bpm)</td><td class="mono">${v.ecgMin}–${v.ecgMax}</td><td class="mono">${v.devMin}–${v.devMax}</td><td>${lost}</td></tr>
-    <tr data-metric-id="${HR_CMP_ID['Mean abs error']}"><td>${evBadge('Mean abs error')}Mean abs error</td><td class="mono" colspan="2" style="text-align:center">${v.mae} bpm <span style="color:var(--text3)">(max ${v.maxErr}${v.coverage != null ? ` · over ${v.n} of ${v.comparableSec}s` : ''})</span></td><td>${v.mae < 2 ? '<span class="pill pill-green">tight</span>' : v.mae < 5 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
-    <tr data-metric-id="${HR_CMP_ID['Correlation r']}"><td>${evBadge('Correlation r')}Correlation r</td><td class="mono" colspan="2" style="text-align:center">${v.rMeaningful ? v.r : '—'}</td><td>${rPill}</td></tr>
+    <tr data-metric-id="${HR_CMP_ID['Mean abs error']}"><td>${evBadge('Mean abs error')}Mean abs error</td><td class="mono" colspan="2">${v.mae} bpm <span style="color:var(--text3)">(max ${v.maxErr}${v.coverage != null ? ` · over ${v.n.toLocaleString('en-US')} of ${v.comparableSec.toLocaleString('en-US')} s` : ''})</span></td><td>${v.mae < 2 ? '<span class="pill pill-green">tight</span>' : v.mae < 5 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">off</span>'}</td></tr>
+    <tr data-metric-id="${HR_CMP_ID['Correlation r']}"><td>${evBadge('Correlation r')}Correlation r</td><td class="mono" colspan="2">${v.rMeaningful ? v.r : '—'}</td><td>${rPill}</td></tr>
     </tbody></table></div>
     <div class="mini-h" style="margin-top:12px">HR across the recording <span class="mini-sub"><span style="color:${UI.COLORS.teal}">●</span> ECG-derived&nbsp;&nbsp;<span style="color:${UI.COLORS.amber}">●</span> device</span></div>
     ${dualLineSVG(overlay, { ca: UI.COLORS.teal, cb: UI.COLORS.amber, xfmt })}
-    <div class="q-note" style="margin-top:8px"><b>Secondary check.</b> The <a href="#valCard" style="color:${UI.COLORS.teal}">Device RR validation</a> above — beat-to-beat paired intervals — is the authoritative agreement test; this is a smoothed-HR trend overlay. Device HR (bpm) over HR from sub-sample-refined R-peaks on the shared timeline. ${hrAbsentNote(r.cvhr)}${basis}${averages}${r.source === 'synthetic' ? '<b>Device HR here is the synthetic ground truth.</b> ' : ''}${!v.rMeaningful ? 'HR stayed near-constant over this window (spread ' + v.spreadE + '/' + v.spreadD + " bpm), so the correlation isn't meaningful — judge agreement by the mean Δ and the RR card." : v.r >= 0.9 && v.mae < 3 ? '<b style="color:var(--green)">✓ Beat detection tracks the device firmware.</b>' : 'A low r alongside a tight mean Δ usually means a flat HR stretch, not a detection miss — confirm against the RR card.'}</div>`;
+    <div class="q-note" style="margin-top:8px">A smoothed trend. The beat-to-beat test is <a href="#valCard" style="color:${UI.COLORS.teal}">Device RR validation</a>. ${r.source === 'synthetic' ? '<b>Device HR here is the synthetic ground truth.</b> ' : ''}${!v.rMeaningful ? 'HR stayed near-constant over this window (spread ' + v.spreadE + '/' + v.spreadD + ' bpm), so the correlation has no meaning. Read the mean Δ and the RR card.' : v.r >= 0.9 && v.mae < 3 ? '<b style="color:var(--green)">✓ Beat detection tracks the device firmware.</b>' : 'A low r with a small mean Δ usually means a flat heart rate, not missed beats. Confirm it on the RR card.'} ${hrAbsentNote(r.cvhr)}<details class="how"><summary>Details</summary>${basis}${averages}</details></div>`;
     /* 🎫 — the card had no disc and no row badge, while the seven sibling chart cards above all
        call `_chartCardBadge` (`:935-1084`). Four of this table's five row labels resolve in
        `ECG_REGISTRY`; `Mean RR` carries the card. The remaining labels stay BARE on purpose:
@@ -1751,10 +1745,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const respPill =
       dResp == null ? '' : dResp < 2 ? '<span class="pill pill-green">agree</span>' : dResp < 4 ? '<span class="pill pill-yellow">close</span>' : '<span class="pill pill-red">diverge</span>';
     // posture
-    const posture = UI.postureName(a.posture);
-    const postureIcon = { Supine: '🛏️', Prone: '🛌', Upright: '🧍', Inverted: '🙃', Side: '🛌', 'Head-down': '🙃' }[posture] || '🧭';
     const shares = UI.postureShares(a.postureBreakdown);
     const longPosture = shares.length > 1;
+    // left and right share one name here, but not one tilt
+    const oneTilt = (a.postureBreakdown || []).length <= 1;
+    /* A mean gravity direction over several positions is the position of nobody, so a night with more
+       than one position is named by its largest share, and the tilt stands only where one holds. */
+    const posture = UI.postureHeadline(a.posture, shares);
     const posturePills = longPosture ? shares.map((p) => `<div class="gang-pill">${evBadge('Body position')}${p.label} <b>${p.pct}%</b></div>`).join('') : '';
     // motion tie: how many high-motion epochs fall in Wake/REM (vs deep/light)
     const stageAt = {};
@@ -1792,7 +1789,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ? `<b>Motion:</b> this motion stream has no measured placement against the ECG (${a.alignReason}), so no epoch tie is stated.`
       : quiet
         ? '<b>Motion:</b> little movement in this recording — consistent with a still, ' + posture.toLowerCase() + ' measurement.'
-        : `<b>Motion:</b> ${hi.length} high-motion epoch${hi.length > 1 ? 's' : ''} — <b>${stagePct}%</b> in Wake/REM (where movement is expected, corroborating the ECG-only sleep staging)${nearSurge ? `, ${nearSurge} coinciding with CVHR clusters` : ''}.`;
+        : `<b>Motion:</b> ${hi.length} high-motion epoch${hi.length > 1 ? 's' : ''} — <b>${stagePct}%</b> in Wake/REM (where movement is expected)${nearSurge ? `, ${nearSurge} coinciding with CVHR clusters` : ''}.`;
     /* Built FIRST because it computes (and caches on `r._accEx`) the paired-epoch agreement the note
        below must quote — the alternative was a second heavy pass over the whole ACC record. */
     const extraCards = accExtraCards(r);
@@ -1801,10 +1798,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       `
     <div class="acc-posture">
       <div class="acc-posture-main">
-        <span class="acc-posture-icon">${postureIcon}</span>
+        <svg class="ic acc-posture-icon" aria-hidden="true"><use href="#i-person"/></svg>
         <div>
           <div class="acc-posture-label">${evBadge('Body position')}${posture}</div>
-          <div class="acc-posture-sub">body position · tilt ${a.tiltDeg}° from horizontal${a.postureTransitions ? ` · ${a.postureTransitions} position change${a.postureTransitions > 1 ? 's' : ''}` : ''}</div>
+          <div class="acc-posture-sub">body position${oneTilt ? ` · tilt ${a.tiltDeg}° from horizontal` : ''}${a.postureTransitions ? ` · ${a.postureTransitions} position change${a.postureTransitions > 1 ? 's' : ''}` : ''}</div>
         </div>
       </div>
       ${longPosture ? `<div class="gang-summary" style="margin:0">${posturePills}</div>` : ''}
@@ -1815,16 +1812,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ${dResp != null ? `<div class="gang-pill" style="border-color:${dResp < 2 ? UI.COLORS.green : dResp < 4 ? UI.COLORS.amber : UI.COLORS.red}">${evBadge('Δ br/min')}Δ ${dResp} br/min ${respPill}</div>` : ''}
     </div>
     ${motionChart}
-    <div class="q-note" style="margin-top:8px"><b>Three ties to the ECG, no extra interpretation needed.</b>
-      <b>Posture:</b> body position from the accelerometer gravity vector (tilt ${a.tiltDeg}° → ${posture}) — context the ECG can't give on its own (e.g. orthostatic vs supine HRV).
-      <b>${evBadge('RRacc–EDR Agreement')}Breathing:</b> respiration from chest-axis ACC movement vs the ECG-derived (EDR) respiration. In the 5-min epochs, EDR is the breathing peak of the heart-rate spectrum. ${
+    <div class="q-note" style="margin-top:8px">${r.source === 'synthetic' ? '<b>ACC here is synthetic ground truth.</b> ' : ''}${motionTie}
+      <details class="how"><summary>Details</summary><b>Posture</b> comes from the direction of gravity${oneTilt ? ` (tilt ${a.tiltDeg}° → ${posture}). The name depends on how the sensor sits; the tilt angle does not.` : ', one name per epoch, and the card names the largest share. The name depends on how the sensor sits.'}
+      <b>${evBadge('RRacc–EDR Agreement')}Breathing</b> compares chest movement with the ECG-derived rate (EDR). ${
         ag
-          ? `Across <b>${ag.n}</b> paired 5-min epochs the 95% limits of agreement are <b>${ag.loa[0]} … +${ag.loa[1]}</b> br/min (bias ${ag.meanDelta > 0 ? '+' : ''}${ag.meanDelta}), and <b>${ag.disagreeRate}%</b> of epochs differ by more than 3 br/min — so the two are a cross-CHECK, not a cross-validation of each other. Over 45 real nights this comparison does not establish agreement (median r 0.07, limits −4 … +7.5 br/min); read each rate on its own evidence badge.`
+          ? `Across <b>${ag.n}</b> paired 5-min epochs the 95% limits of agreement are <b>${ag.loa[0]} … ${ag.loa[1] >= 0 ? '+' : ''}${ag.loa[1]}</b> br/min (bias ${ag.meanDelta > 0 ? '+' : ''}${ag.meanDelta}), and <b>${ag.disagreeRate}%</b> of epochs differ by more than 3 br/min. Over 45 real nights this comparison does not establish agreement (median r 0.07, limits −4 … +7.5 br/min), so neither rate confirms the other.`
           : 'Too few paired epochs to state agreement — no agreement claim is made.'
-      }${dResp != null ? ` The whole-night means differ by ${dResp} br/min, which compares two averages and is not an agreement statistic. That ECG mean comes from the ${edrSource}.` : ''}
-      ${motionTie}
-      <span style="opacity:.7">${r.source === 'synthetic' ? 'ACC here is synthetic ground truth. ' : ''}Posture labelling depends on sensor mounting; tilt angle is mount-independent. Informational.</span></div>` +
-      extraCards;
+      }${dResp != null ? ` The whole-night means differ by ${dResp} br/min. That compares two averages, not agreement; the ECG mean comes from the ${edrSource}.` : ''}</details></div>` + extraCards;
     $('accCard').style.display = 'block';
   }
 
@@ -1878,12 +1872,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return `<section class="section-card" data-tier="secondary" id="accRRCard">
     <div class="section-card-title">${evBadge('ACC Respiratory Rate (RRacc)')}ACC Respiratory Rate (RRacc)</div>
     ${chart}${summary}
-    <div class="q-note" style="margin-top:8px">Independent breathing rate from chest-axis accelerometer magnitude — detrended, the dominant FFT frequency in 0.15–0.45 Hz per 30-s epoch. Low-confidence epochs (resp-band SNR &lt; ${DSP.rraccSnrDb} dB, the level that 5% of noise epochs reach) are greyed and excluded from the line &amp; summary.</div>
+    <div class="q-note" style="margin-top:8px">Breathing rate from chest movement, per 30 s. Grey epochs have a weak breathing signal (SNR &lt; ${DSP.rraccSnrDb} dB, the level that 5% of noise epochs reach) and count in neither the line nor the summary.</div>
   </section>`;
   }
   function _accRRChart(ex) {
     const C = UI.COLORS,
-      W = 600,
+      W = UI.chartW(600),
       H = 120,
       P = { l: 42, r: 12, t: 12, b: 22 },
       pts = ex.rracc;
@@ -1952,8 +1946,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const narrowNote = !(_rKnown && ag.r < 0.65 && loaSpan != null)
         ? ''
         : loaSpan <= 6
-          ? `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking — MAE ${ag.mae.toFixed(1)} br/min, and the 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … ${loaHi}), no wider than the 6 br/min that this card's own ±3 br/min disagreement threshold spans (Bland–Altman governs over correlation when the spread is small).</div>`
-          : `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking. The 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … ${loaHi}), wider than the 6 br/min that this card's own ±3 br/min disagreement threshold spans, so this card makes no close-agreement claim (Bland–Altman governs over correlation when the spread is small).</div>`;
+          ? `<div class="q-note" style="margin-top:6px;color:var(--text2)">The correlation is low, which a <b>narrow EDR range</b> can cause. The 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … ${loaHi}), within the 6 br/min that ±3 br/min allows.</div>`
+          : `<div class="q-note" style="margin-top:6px;color:var(--text2)">The correlation is low, which a <b>narrow EDR range</b> can cause. The 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … ${loaHi}), wider than the 6 br/min that ±3 br/min allows, so this card claims no close agreement.</div>`;
       const rAbsentNote = _rKnown
         ? ''
         : `<div class="q-note" style="margin-top:6px;color:var(--text2)">No Pearson r for this night: ${ag.rReason || 'the correlation was not computable from these pairs'}. Judge agreement by the mean Δ and the limits of agreement.</div>`;
@@ -1969,20 +1963,19 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       </div>
       <div style="margin:8px 0 2px">${pill} <span class="acc-pill-note">${ag.n} paired 5-min epochs · |Δ| &gt; 3 br/min flagged as disagreement</span></div>
       ${narrowNote}${rAbsentNote}
-      ${_rrNightChart(ex, r)}
-      ${_blandAltman(ag)}`;
+      <div class="acc-two"><div>${_rrNightChart(ex, r)}</div><div>${_blandAltman(ag)}</div></div>`;
     }
     return `<section class="section-card" data-tier="secondary" id="accAgreementCard">
     <div class="section-card-title">${evBadge('RRacc vs EDR Agreement')}RRacc vs EDR Agreement</div>
-    <div class="q-note" style="margin-bottom:8px"><b>Source of EDR on this card:</b> the breathing peak of the heart-rate spectrum in each 5-min epoch (respiratory sinus arrhythmia). It is not the “EDR resp rate” of ECGDex, which comes from the R-peak amplitude.</div>
+    <div class="q-note" style="margin-bottom:8px"><b>Source of EDR on this card:</b> the breathing peak of the heart-rate spectrum in each 5-min epoch (respiratory sinus arrhythmia). The EDR resp rate elsewhere on this page comes from the R-peak amplitude.</div>
     ${body}
-    <div class="q-note" style="margin-top:8px">Disagreement may reflect body-movement artifact in the ACC or ECG motion noise — cross-reference with the motion trace above. Bland–Altman: x = mean of the pair, y = RRacc − EDR; dashed lines = bias (blue) and ± 1.96 SD limits of agreement (grey). x = (RRacc + EDR)/2 and y = RRacc − EDR share EDR, so epochs with one RRacc value a sit on the line y = 2a − 2x. RRacc is the 30-s FFT peak refined between bins, so it is not held to the 1.875 br/min bin grid (8 Hz ÷ 256) and the cloud does not form those lines. Parallel lines of slope −2 here mean a quantised RRacc, not a physiological coupling. Across the night: the per-5-min RRacc (median of high-confidence 30-s epochs) and EDR; a gap is an epoch with no value, never bridged.</div>
+    <div class="q-note" style="margin-top:8px">Movement in either signal can cause disagreement; compare the motion trace above. <details class="how"><summary>Details</summary>Bland–Altman: x is the mean of the pair, y = RRacc − EDR. The dashed lines are the bias (blue) and the limits of agreement, ±1.96 SD (grey). Both axes contain EDR, so epochs with one RRacc value lie on a line of slope −2; such lines mean a quantised RRacc, not physiology. RRacc is the median of the confident 30-s epochs in each 5 min. A gap is an epoch with no value.</details></div>
   </section>`;
   }
   function _rrNightChart(ex, r) {
     const C = UI.COLORS,
-      W = 600,
-      H = 140,
+      W = UI.chartW(600),
+      H = 181,
       P = { l: 42, r: 12, t: 12, b: 22 };
     const eps = (r && r.epochs) || [];
     const accAt = _accRespAt(ex, eps);
@@ -1999,12 +1992,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ymx = Math.ceil(Math.max.apply(null, vals)) + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn || 1)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn || 1)) * (H - P.t - P.b);
-    // an absent epoch breaks the line: a gap is drawn as a gap
+    // an absent epoch breaks the line: a gap is drawn as a gap, also when a refused epoch has no row
+    const line = UI.breakAtGaps(rows.map((p) => ({ x: p.t, p })));
     const path = (k) => {
       let d = '',
         pen = false;
-      for (const p of rows) {
-        if (p[k] == null) {
+      for (const { p } of line) {
+        if (!p || p[k] == null) {
           pen = false;
           continue;
         }
@@ -2040,7 +2034,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!ag || !Array.isArray(ag.loa) || !Array.isArray(ag.ba) || !ag.ba.length) return '';
     const C = UI.COLORS,
       W = 420,
-      H = 190,
+      H = 178,
       P = { l: 44, r: 14, t: 14, b: 28 };
     const ms = ag.ba.map((p) => p.mean),
       ds = ag.ba.map((p) => p.diff);
@@ -2058,7 +2052,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           `<line x1="${P.l}" y1="${sy(l).toFixed(1)}" x2="${W - P.r}" y2="${sy(l).toFixed(1)}" stroke="${C.dim}" stroke-dasharray="3 4" opacity=".6"/><text x="${W - P.r}" y="${(sy(l) - 3).toFixed(1)}" fill="${C.dim}" font-size="8" text-anchor="end" font-family="IBM Plex Mono,monospace">${l > 0 ? '+' : ''}${l}</text>`
       )
       .join('');
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;max-width:440px;height:auto;margin-top:6px">
+    return `<div class="acc-pill-note" style="margin:10px 0 2px"><b>Difference against the mean</b> · dashed lines are the limits of agreement</div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Difference of RRacc and EDR against their mean" style="width:100%;height:auto">
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${sy(0).toFixed(1)}" x2="${W - P.r}" y2="${sy(0).toFixed(1)}" stroke="${C.axis}"/>
     ${loaL}
@@ -2109,7 +2104,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return `<section class="section-card" data-tier="secondary" id="accStagingCard">
     <div class="section-card-title">${evBadge('Sleep-Stage Consensus (ACC Motion Vote)')}Sleep-Stage Consensus (ACC Motion Vote)</div>
     ${body}
-    <div class="q-note" style="margin-top:8px">Per-epoch ACC motion (vector-magnitude SD, normalised 0–100) votes Wake (&gt; 20) / Ambiguous (5–20) / Sleep (&lt; 5) and is cross-checked against the HRV + EDR stage. A night with too small a movement range gets no vote. Conflicts may indicate PLMS, brief arousals without a sustained HR change, or sensor shift.</div>
+    <div class="q-note" style="margin-top:8px">Motion votes Wake (&gt; 20), Ambiguous (5–20) or Sleep (&lt; 5) on a 0–100 scale, and each vote is checked against the sleep stage. A conflict can be a leg movement, a brief arousal or a moved sensor.</div>
   </section>`;
   }
   // Feature 4 card
@@ -2157,7 +2152,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ${zoneBar}
     ${cad}
     ${bouts}
-    <div class="q-note" style="margin-top:8px">Steps from the de-gravitated vertical magnitude band-passed 0.5–3.5 Hz with an adaptive-threshold peak detector (≥ 250 ms between steps). A single chest sensor cannot distinguish left/right, so no asymmetry index is reported. Cadence CV% is a gait-regularity proxy. Two inputs also count as steps when nobody walks: a strong pulse of the heart on the chest, and a vibration of about 2 Hz, as in a vehicle.</div>
+    <div class="q-note" style="margin-top:8px">Steps come from vertical acceleration (0.5–3.5 Hz, ≥ 250 ms apart). One chest sensor cannot tell left from right. Cadence CV% shows how regular the gait is. A strong pulse of the heart on the chest, or a vibration of about 2 Hz, as in a vehicle, can also count as steps.</div>
   </section>`;
   }
 
@@ -2197,7 +2192,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${evTime(e)}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
       })
       .join('')}${ev.length > 160 ? `<div class="gang-more">+ ${ev.length - 160} more in JSON export</div>` : ''}</div>
-    <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":${sample.t == null ? 'null' : `"${sample.t}"`}, "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''}${noClock ? ' The file has no start time, so each time above counts from the first sample.' : ''} The fusion layer (Ganglior) correlates these against OxyDex desaturation events on the shared timeline to confirm sleep-apnea — neither node can claim it alone.</div>`;
+    <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":${sample.t == null ? 'null' : `"${sample.t}"`}, "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''}${noClock ? ' The file has no start time, so each time above counts from the first sample.' : ''} The Integrator compares these events with oxygen desaturations from OxyDex. Neither shows sleep apnea alone.</div>`;
     $('gangSection').style.display = 'block';
   }
 
@@ -2248,6 +2243,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return stat;
   }
   function renderTable(r) {
+    // the stability grade says 'good' where the rows of this table say 'ok'
+    const _stabS = r.hrvStab && r.hrvStab.severity === 'good' ? 'ok' : r.hrvStab && r.hrvStab.severity;
     const D = r.morph ? r.morph.delin : null;
     /* The rMSSD row grades the whole record. `lnrmssd` is the log of the displayed rMSSD, so its row
        takes the class of that one. Both show the age reference, or a dash when there is none. */
@@ -2281,7 +2278,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Analyzable', r.analyzablePct == null ? '—' : r.analyzablePct, '%', '≥90', sc(r.analyzablePct, 90, 75), '% night above SQI threshold'],
       ['Correction', r.correctionRate == null ? '—' : r.correctionRate, '%', '<3', scLo(r.correctionRate, 3, 8), 'Beats interpolated' + (UI.correctionCause(r) ? ' · ' + UI.correctionCause(r) : '')],
       ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), '→ Ganglior conf'],
-      ['— Personalised —', '', '', '', 'neutral', 'derived against your profile (age ' + (r.profile ? r.profile.age : '—') + ')'],
+      ['— Personalised —', '', '', '', 'neutral', r.ageEntered && r.profile ? 'derived against your profile (age ' + r.profile.age + ')' : 'no age entered, so no row here is graded by age'],
       /* ANS Age table row REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, WP-A) — see renderKPI note. */
       [
         'Resting HR',
@@ -2327,9 +2324,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               'beats',
               '—',
               scLo(r.morph.pvcBurden, 0.5, 3),
-              pv(r.morph.pvcBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · wide/early + compensatory pause'
+              pv(r.morph.pvcBurden, '% burden') + ' over ' + pvN(r.morph.beatsAssessed) + ' assessed beats · wide/early + compensatory pause'
             ],
-            ['PACs (S)', r.morph.nPAC, 'beats', '—', scLo(r.morph.pacBurden, 0.5, 3), pv(r.morph.pacBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · narrow/early'],
+            ['PACs (S)', r.morph.nPAC, 'beats', '—', scLo(r.morph.pacBurden, 0.5, 3), pv(r.morph.pacBurden, '% burden') + ' over ' + pvN(r.morph.beatsAssessed) + ' assessed beats · narrow/early'],
             ['Couplets', pv(r.morph.couplets), 'count', '0', r.morph.couplets == null ? 'neutral' : r.morph.couplets > 0 ? 'warn' : 'ok', 'Runs of exactly two PVCs'],
             ['Ventr. runs ≥3', pv(r.morph.runsGE3), 'count', '0', r.morph.runsGE3 == null ? 'neutral' : r.morph.runsGE3 > 0 ? 'bad' : 'ok', 'NSVT flag — review if >0'],
             ['Bigeminy', pv(r.morph.bigeminyCycles), 'cycles', '—', 'neutral', 'N-V alternation'],
@@ -2476,10 +2473,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         : []),
       ...(r.hrvStab
         ? [
-            ['— Dynamic HRV (Li/Kiyono) —', '', '', '', 'neutral', 'nocturnal ln(RMSSD) trend → glycemic-risk signal'],
-            ['bσ(ln RMSSD)', r.hrvStab.sigma_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window instability trend (key metric, |d|>1.1)'],
-            ['bs²(ln RMSSD)', r.hrvStab.var_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window variance trend (same finding)'],
-            ['HRV stability', stabilityWords(r).text, '—', 'stabilizing', r.hrvStab.severity, 'Decreasing=favourable · increasing=risk'],
+            ['— Dynamic HRV (Li/Kiyono) —', '', '', '', 'neutral', 'trend of ln(RMSSD) through the night'],
+            ['bσ(ln RMSSD)', r.hrvStab.sigma_lnRMSSD_slope, '/h', '≤0', _stabS, 'Within-window instability trend (key metric, |d|>1.1)'],
+            ['bs²(ln RMSSD)', r.hrvStab.var_lnRMSSD_slope, '/h', '≤0', _stabS, 'Within-window variance trend (same finding)'],
+            ['HRV stability', stabilityWords(r).text, '—', 'stabilizing', _stabS, 'Decreasing=favourable · increasing=risk'],
             ...(r.surgeEsc
               ? [
                   [
@@ -2496,7 +2493,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         : []),
       ...(r.crc
         ? [
-            ['— Cardiorespiratory coupling —', '', '', '', 'neutral', 'EDR ⟷ RR · zero new sensors · from raw ECG'],
+            ['— Cardiorespiratory coupling —', '', '', '', 'neutral', 'breathing against heart rate, from the ECG alone'],
             ['RSA efficiency', r.crc.rsaEfficiencyRatio, 'ratio', '≥1.05', rsaSev(r.crc.rsaEfficiencyRatio), 'Insp:exp HR ratio — higher = stronger RSA (Border 2025; 1.5 = theoretical optimum)'],
             ['RSA amplitude', r.crc.rsaAmplitudeBpm, 'bpm', '—', 'neutral', 'Peak-to-trough HR swing across the respiratory cycle'],
             [
@@ -2532,10 +2529,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         ([m, v, u, nr, g, n]) => [m, v == null ? '—' : v, u, nr, v == null ? 'neutral' : g, hrvRowNote(r, m, v, n)]
       )
       .map(
-        ([m, v, u, nr, s, n]) => `<tr>
+        /* A row named `— Group —` is a heading of the table, so it spans it and shows no value or status. */
+        ([m, v, u, nr, s, n]) =>
+          /^— .+ —$/.test(m)
+            ? `<tr class="tbl-grp"><td colspan="6">${m.slice(2, -2)}<span>${n}</span></td></tr>`
+            : `<tr>
     <td class="ecg-tbl-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(m)}${m}</td>
     <td class="${s}">${v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
-    <td class="${s}">${{ ok: '✅ Good', warn: '⚠️ Watch', bad: '❌ Concern', neutral: '—' }[s] || s}</td>
+    <td class="${s}">${{ ok: 'Good', warn: 'Watch', bad: 'Concern', neutral: '—' }[s] || s}</td>
     <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${n}</td></tr>`
       )
       .join('');
@@ -3569,7 +3570,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const tb = $('themeBtn');
     tb.addEventListener('click', () => {
       document.body.classList.toggle('light');
-      tb.textContent = document.body.classList.contains('light') ? '🌙 Dark' : '☀️ Light';
+      tb.textContent = document.body.classList.contains('light') ? 'Dark' : 'Light';
       if (SCOPE && RESULT) {
         SCOPE.draw();
         SCOPE.drawMini();
