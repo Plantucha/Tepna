@@ -1186,7 +1186,7 @@ function selftest() {
   eq('read: a cut payload is unread', readChecks(1, throwing({ stdout: one.slice(0, 9) })), { checks: [], readable: false });
   const pages =
     (total, ...sizes) =>
-    (page) => ({ total_count: total, workflow_runs: Array.from({ length: sizes[page - 1] || 0 }, (_, i) => ({ id: page * 100 + i })) });
+    (page) => ({ total_count: total, workflow_runs: Array.from({ length: sizes[page - 1] || 0 }, (_, i) => ({ id: page * 100 + i })) }); // absence-ok: a page past the end of the made-up list holds no run, so its length is a true zero
   const count = (f) => (readQueuedPages(f) || { length: null }).length;
   eq('read: the pool over two pages', count(pages(3, 2, 1)), 3);
   eq('read: a pool that ends early is unread', count(pages(4, 2, 1)), null);
