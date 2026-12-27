@@ -513,7 +513,9 @@ window.evBadge = evBadge;
           else if (typ === 'S') col = K.clsS; // PAC
           /* The window scale can put the top of a QRS past the plot box, and the clip then hid the
              marker with it. The marker stays inside the box. */
-          const yTop = Math.max(padT + (typ === 'N' ? 5 : 17) * dpr, sy(this.data.int16[Math.round(ps)] || 0) - 6 * dpr);
+          const uv = this.data.int16[Math.round(ps)];
+          if (uv === undefined) continue; // ∅ no sample at this place, so there is no height to mark
+          const yTop = Math.max(padT + (typ === 'N' ? 5 : 17) * dpr, sy(uv) - 6 * dpr);
           ctx.fillStyle = col;
           ctx.beginPath();
           ctx.arc(x, yTop, (typ === 'N' ? 3.4 : 4) * dpr, 0, 2 * Math.PI);
@@ -1035,7 +1037,7 @@ window.evBadge = evBadge;
 
   function overviewPanels(r) {
     const factRow = (l, v, label) => `<div class="ov-row"><span>${l}${label ? ovBadge(label) : ''}</span><b>${v}</b></div>`;
-    const more = (href, t) => `<a class="ov-more" href="${href}">${t}${ovIcon('arrow')}</a>`;
+    const more = (id, t) => `<a class="ov-more" href="#${id}">${t}${ovIcon('arrow')}</a>`;
     const nn = r.poincareNN || r.nn || [];
     const cloud = nn.length > 2 ? poincare(nn, r.sd1, r.sd2, r.poincareSplice) : '';
     const ms = (v) => (Number.isFinite(v) ? v + ' ms' : '—');
@@ -1053,7 +1055,7 @@ window.evBadge = evBadge;
       }
     const gaps = [...why].map(([t, ls]) => `<div class="ov-note">${ls.join(', ')} unmeasured · ${t}</div>`).join('');
     const hrv =
-      `<div class="card ov-panel"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('#chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
+      `<div class="card ov-panel"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
       factRow('SD1', ms(r.sd1), 'SD1') +
       factRow('SD2', ms(r.sd2), 'SD2') +
       factRow('SD1/SD2', ovNum(r.sd1sd2), 'SD1/SD2') +
@@ -1087,13 +1089,13 @@ window.evBadge = evBadge;
         `<div class="ov-note">of ${m.beatsAssessed.toLocaleString('en-US')} assessed beats · ${m.beatsUnassessed.toLocaleString('en-US')} not assessed</div></div></div>` +
         '<div class="ov-warn">The classifier misses most PVCs against expert labels. The normal share can be too high.</div>';
     }
-    const stats = `<div class="card ov-panel"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('#morphSection', 'Details')}</div>${beats}</div>`;
+    const stats = `<div class="card ov-panel"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
 
     const verEl = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.version-badge') : null;
     const dur = Number.isFinite(r.durSec) ? (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : Math.round(r.durSec / 60) + ' min') : 'duration unmeasured';
     const rate = Math.round(r.fs * 100) / 100 + ' Hz' + (r.fsSource === 'assumed' ? ' (assumed)' : '');
     const prov =
-      `<div class="card ov-panel"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('#slTbl', 'Full metrics')}</div>` +
+      `<div class="card ov-panel"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('slTbl', 'Full metrics')}</div>` +
       factRow('Method', 'ECGDex ' + ((verEl && verEl.textContent) || '')) +
       factRow('Data', (r.source === 'synthetic' ? 'Synthetic ECG' : 'ECG file') + ', ' + rate) +
       factRow('Analysed', dur) +
