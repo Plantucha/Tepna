@@ -63,7 +63,7 @@ tepna_device_battery_percent{name="Polar H10 TEST0001",model="H10"} 80
 # HELP tepna_device_rows_lost Rows the writer lost on the current link.
 # TYPE tepna_device_rows_lost gauge
 tepna_device_rows_lost{name="Polar H10 TEST0001",model="H10"} 0
-# HELP tepna_device_fsync_max_ms Slowest fsync paid on the event loop for this device, ms.
+# HELP tepna_device_fsync_max_ms Slowest fsync for this device, in a worker beside the event loop, ms.
 # TYPE tepna_device_fsync_max_ms gauge
 tepna_device_fsync_max_ms{name="Polar H10 TEST0001",model="H10"} 12.5
 # HELP tepna_device_retry_attempt Reconnect attempt number while the runner waits.
