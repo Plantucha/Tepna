@@ -6,6 +6,7 @@ tests' idiom — because the load runs in a browser against a same-origin app wi
 
 import os
 import re
+import time
 
 import webmon
 from tests._srcscan import split_segment, until_anchor
@@ -29,36 +30,38 @@ def _night(tmp_path, night="2026-09-19"):
     return d
 
 
-def test_api_nights_reports_how_many_streams_are_still_pending(tmp_path, monkeypatch):
-    """The response carries `pending` — the count of primary streams whose fragments/coverage did not fit
-    the request's time budget — so the page knows whether to ask again; a later call serves them from
-    the per-file cache."""
-    import nights_index as ni
+def _fill(tmp_path):
+    """The background job, two hours after the last write."""
+    webmon._nights_rows.fill(str(tmp_path), time.time() + 7200)
 
-    _night(tmp_path)
-    app, *_ = _mk(tmp_path)
-    real = ni.index_nights
-    monkeypatch.setattr(ni, "index_nights", lambda root, limit=60, budget_s=15.0: real(root, limit, 0.0))
-    ni._cache.clear()
-    ni._cache_loaded_from = None
+
+def test_api_nights_reports_how_many_nights_wait_for_the_job(tmp_path):
+    """The route computes nothing. Before the job ran, a closed night has no figure and `pending` counts it.
+    After the job, the same request gives the stored figures."""
+    d = _night(tmp_path)
+    for f in d.iterdir():
+        os.utime(f, (time.time() - 7200, time.time() - 7200))
 
     async def go(c):
         r = await c.get("/api/nights?n=5")
         return r.status, await r.json()
 
+    app, *_ = _mk(tmp_path)
     status, j = _serve(app, go)
-    n = [x for x in j["nights"] if x["night"] == "2026-09-19"][0]
-    assert status == 200 and j["pending"] >= 1 and n["ECGDex"]["pending"] is True and n["ECGDex"]["fragments"] is None
-    monkeypatch.setattr(ni, "index_nights", real)
+    assert status == 200 and (j["pending"], j["rows_age_s"]) == (1, None)
+    assert j["nights"] == [{"night": "2026-09-19", "error": "not computed yet", "waits": "due"}]
+    _fill(tmp_path)
     app, *_ = _mk(tmp_path)  # a fresh app: one aiohttp app serves on one loop
     status, j = _serve(app, go)
-    n = [x for x in j["nights"] if x["night"] == "2026-09-19"][0]
-    assert j["pending"] == 0 and n["ECGDex"]["pending"] is False and n["ECGDex"]["fragments"] == 2
+    (n,) = j["nights"]
+    assert j["pending"] == 0 and 0 <= j["rows_age_s"] < 60
+    assert n["ECGDex"]["pending"] is False and n["ECGDex"]["fragments"] == 2
     assert n["ECGDex"]["coverage"] == 0.0  # two rows an hour apart: one hole, the whole span
 
 
 def test_api_nights_indexes_the_box_root_and_names_its_columns(tmp_path):
     _night(tmp_path)
+    _fill(tmp_path)
     app, *_ = _mk(tmp_path)
 
     async def go(c):
@@ -92,10 +95,10 @@ def test_api_nights_clamps_n_and_survives_a_bad_value(tmp_path):
 def test_api_nights_reports_an_indexing_failure_instead_of_a_bare_500(tmp_path, monkeypatch):
     app, *_ = _mk(tmp_path)
 
-    def boom(root, n):
+    def boom(root, n, now):
         raise RuntimeError("disk gone")
 
-    monkeypatch.setattr(webmon._nights, "index_nights", boom)
+    monkeypatch.setattr(webmon._nights_rows, "listing", boom)
 
     async def go(c):
         r = await c.get("/api/nights")

@@ -200,6 +200,10 @@ ALLOW_FUNCS = {
     "worn-precedence test renders it and diffs the brief's §2a against the output, so a "
     "vote added in code without a brief line reds by name. A production caller would be "
     "the wrong wiring — this renders documentation, not a decision",
+    "index_nights": "nights_index — the direct read of each night, under a time budget. `/api/nights` stopped calling "
+    "it on 2026-12-26, because the server reads the rows that nights_rows.py stored. The tests compare the stored "
+    "rows with it. Retire it together with the time budget (`deadline`, `unread`, `_floating_mtime`)",
+    "pending_count": "nights_index — counts the figures that the time budget of index_nights left out. Same retirement",
     "card_code_decode": "sealfmt — the read half of the card code pair whose write half (card_code_encode) "
     "tools/seal_vectors.py uses to print the test card. Its consumer is the Dex's code entry "
     "(phase C, browser) and the box's card re-display (phase B); the seal tests exercise both "
