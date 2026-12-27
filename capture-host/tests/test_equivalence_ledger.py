@@ -271,6 +271,9 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # probe_pmd_opcodes.py goes 6 -> 3 on 2026-12-26 (Tern #27333): two entries excused the default of the
 # `left_running` name and one excused `dev = None`. Those lines are gone; the name now has a reachable default,
 # and a scan that raises each time reads the start value of `dev`.
+# solid_night_inputs.py goes 34 -> 40 on 2026-12-27: the file held 37, and `rtc_resets` adds three. Two change
+# the filter of the push rows and one changes `<` to `<=` for a push at the time of the reset. The push rule
+# above them gives the same answer on each time-sorted log. The other 14 survivors of #9179 have tests.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -377,7 +380,7 @@ RATCHET = {
     "seal_audit.py": 1,
     "adapter_hci.py": 3,
     "solid_night.py": 2,
-    "solid_night_inputs.py": 34,
+    "solid_night_inputs.py": 40,
     "telemetry.py": 1,
     "timeline.py": 1,
     "verity_sdk_config.py": 5,

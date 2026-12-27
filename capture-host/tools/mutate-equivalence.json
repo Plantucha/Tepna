@@ -5325,6 +5325,27 @@
       "op": "type-argument substitution inside `typing.cast`, which is the identity at runtime",
       "probe": "Same construct as the `in_band` entry above. Measured 2026-11-03 on the gate's interpreter: `cast(None, o) is o` is True, so `t` is the same object either side of the mutation and every comparison against the band edges is identical.",
       "why": "`typing.cast` returns its second argument unchanged; the first argument reaches only the type checker. No input to `band_phase` can distinguish the mutant, so no test can observe it. mypy in the same `check.sh` owns this mutation. FALSIFY THIS by finding any first argument to `cast` that changes its return value."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- reads = [(t, k, v) for t, k, v in ev if k != \"push\"] | + reads = [(t, k, v) for t, k, v in ev if k != \"XXpushXX\"]",
+      "function": "rtc_resets",
+      "probe": "planted 2026-12-27: the mutant and the original gave the same list for each of 112,152 time-sorted logs (0 to 5 rows, 5 times, the 3 kinds, 3 worn intervals)",
+      "why": "`rtc_events` sorts the rows by time. When the row before a reset is a push, that push is between the last read and the reset, so the push rule below drops the reset. With the push kept in `reads`, `prev` is the push itself and the same rule drops it. FALSIFY THIS with a time-sorted log on which the two lists differ."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- reads = [(t, k, v) for t, k, v in ev if k != \"push\"] | + reads = [(t, k, v) for t, k, v in ev if k != \"PUSH\"]",
+      "function": "rtc_resets",
+      "probe": "planted 2026-12-27: the mutant and the original gave the same list for each of 112,152 time-sorted logs (0 to 5 rows, 5 times, the 3 kinds, 3 worn intervals)",
+      "why": "`rtc_events` sorts the rows by time. When the row before a reset is a push, that push is between the last read and the reset, so the push rule below drops the reset. With the push kept in `reads`, `prev` is the push itself and the same rule drops it. FALSIFY THIS with a time-sorted log on which the two lists differ."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- if any(at < p <= start for p in pushes): | + if any(at <= p <= start for p in pushes):",
+      "function": "rtc_resets",
+      "probe": "planted 2026-12-27: the mutant and the original gave the same list for each of 112,152 time-sorted logs (0 to 5 rows, 5 times, the 3 kinds, 3 worn intervals)",
+      "why": "the two spellings differ only for a push AT the time of the reset row. The test above this line already dropped that row, because `prev <= at` in a time-sorted log. FALSIFY THIS with a time-sorted log on which the two lists differ."
     }
   ],
   "telemetry.py": [

@@ -73,6 +73,13 @@ def test_the_captures_dir_of_the_parent_wins_over_the_one_of_the_first_job(tmp_p
     m.assert_called_once_with("/box/captures", str(tmp_path / "s"))
 
 
+def test_the_stitch_question_says_if_this_batch_composed_a_PASS(tmp_path):
+    with mock.patch("qc_child.stitch_31d.stitch_due", return_value=False) as due:
+        _run([], captures_dir=str(tmp_path))
+        _run([_job(tmp_path)])
+    assert [c.args[3] for c in due.call_args_list] == [False, True]
+
+
 def test_no_PASS_and_nothing_stitched_before_is_no_row(tmp_path):
     for i, status in enumerate(("FAIL", "UNKNOWN", "NOT_APPLICABLE")):
         out = _run([_job(tmp_path / str(i))], status)

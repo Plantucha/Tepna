@@ -7935,6 +7935,21 @@ def test_a_second_reset_reads_the_first_one_as_the_read_before_it():
     assert _resets((100, RESET), (300, RESET)) == [100.0, 300.0]
 
 
+def test_a_reset_that_a_push_explains_does_not_hide_the_NEXT_one():
+    """Each row gets its own judgement. The search does not stop at the first row that is no reset."""
+    assert _resets((100, "read"), (200, "push"), (300, RESET), (900, RESET)) == [900.0], "a push in the first span"
+    assert _resets((-900, "read"), (-800, RESET), (-700, "push"), (-600, "read"), (300, RESET)) == [300.0], (
+        "a push before the worn start repaired the first one"
+    )
+
+
+def test_the_BAND_gives_the_worn_START_to_the_reset_rule(tmp_path):
+    """The push before the worn start set the clock again, so the band does not fail for the reset before it."""
+    rows = [(-900.0, "read", -0.5), (-600.0, RESET, -95.0), (-300.0, "push", None), (600.0, "read", -0.4)]
+    out = _rtc(tmp_path, rows)
+    assert "RESET" not in out["reason"] and out["status"] != "FAIL", out
+
+
 # ── the shift search goes on after a recorded step (Tern #23726, read 27 J2) ────────────────────────────
 
 
@@ -7982,6 +7997,55 @@ def test_a_CONCEDED_step_does_not_hide_one_that_nobody_recorded():
     assert out["status"] == "UNKNOWN" and "+5 s persistent shift" in out["reason"], out
 
 
+def _two_segments(first, second):
+    """Two stretches with a re-anchor of 100 s between them, on one origin. Each is `(levels, span_s)`."""
+    a, b = _scan(first[0], span_s=first[1]), _scan([(0.0, 0.0), *second[0]], span_s=second[1])
+    shift = (first[1] + 100.0) * 1000.0
+    tail = [(h + shift, d + shift) for h, d in b["anchors"]]
+    b0, b1 = int((A5_T0_MS - 200_000) // si.A5_BIN_MS), int((tail[-1][0] + 200_000) // si.A5_BIN_MS)
+    bins = {k: int(2.0 * si.A5_BIN_S) for k in range(b0, b1 + 1)}
+    return dict(a, anchors=a["anchors"] + tail, row_bins=bins, last_row_ms=tail[-1][0] + 200_000)
+
+
+def test_a_shift_of_an_EARLIER_segment_stays_when_a_later_one_is_quiet():
+    """Each segment adds its findings and its vantages. The last segment does not replace them."""
+    step, quiet = ([(0.0, 0.0), (200.0, 4_000.0)], 400.0), ([], 400.0)
+    out = si.unrecorded_shift(_two_segments(step, quiet), [], 2.0)
+    assert out is not None and f"+4 s persistent shift at {_at(200.0)}" in out["reason"], out
+    alone = [
+        si.unrecorded_shift(_scan(*step[:1], span_s=400.0), [], 2.0)["vantages"],
+        si._a5_search([(h, 0.0) for h, _d in _scan([(0.0, 0.0)], span_s=400.0)["anchors"]], None)[1],
+    ]
+    assert out["vantages"] == sum(alone) and min(alone) > 0, (out["vantages"], alone)
+
+
+def test_of_two_segments_with_EQUAL_shifts_the_EARLIER_one_is_named():
+    step = ([(0.0, 0.0), (200.0, 4_000.0)], 400.0)
+    out = si.unrecorded_shift(_two_segments(step, ([(200.0, 4_000.0)], 400.0)), [], 2.0)
+    assert f"+4 s persistent shift at {_at(200.0)}" in out["reason"], out["reason"]
+
+
+def test_the_vantage_bins_are_as_wide_BEFORE_the_epoch_as_after_it():
+    """A made-up axis that crosses 0 ms. A division that rounds to 0 puts the two sides of 0 into one bin."""
+    seg = [(-405_000.0 + i * si.A5_BIN_MS, 0.0) for i in range(81)]
+    assert si._a5_strongest(seg) == (None, 81 - 9 - 12), "90 s before each vantage and 120 s after it"
+
+
+def test_two_conceded_steps_are_in_TIME_order_when_the_LARGER_one_is_first():
+    scan = _scan([(0.0, 0.0), (400.0, 30_000.0), (1000.0, 35_000.0)], span_s=1500.0)
+    out = si.unrecorded_shift(scan, [_ms(400), _ms(400) + 1000.0, _ms(1000), _ms(1000) + 1000.0], 2.0)
+    assert out["status"] == "PASS", out
+    tail = "2 records inside the window collapse to one, so the segment after the set decides"
+    assert out["reason"] == (
+        f"one recorded clock event at +30 s persistent shift at {_at(400.0)} — {tail}; "
+        f"one recorded clock event at +5 s persistent shift at {_at(1000.0)} — {tail}"
+    )
+    assert out["coverage"] == (
+        "400 s before the recorded clock-set carry no usable absolute time; "
+        "600 s before the recorded clock-set carry no usable absolute time"
+    )
+
+
 def test_TWO_conceded_steps_are_both_named_in_time_order():
     """The larger one is found first and it is the later one, so the order comes from the time."""
     scan = _scan([(0.0, 0.0), (400.0, 5_000.0), (1000.0, 35_000.0)], span_s=1500.0)
@@ -8019,6 +8083,10 @@ def test_a_BOUNDARY_WITH_NO_JUDGEMENT_inside_the_wear_is_UNKNOWN_and_not_a_pass(
         "1 file boundary(ies) inside the worn interval have no judgement — clock-log-unreadable, "
         f"first after `{BASE}_ECG.txt`"
     ), out["reason"]
+
+
+def test_a_boundary_whose_last_row_is_AT_the_worn_start_is_inside_the_wear(tmp_path):
+    assert _unplaced(tmp_path, "2026-09-20T23:00:00")["status"] == "UNKNOWN"
 
 
 def test_a_boundary_with_no_judgement_OUTSIDE_the_wear_or_with_no_row_on_a_side_is_no_question(tmp_path):
