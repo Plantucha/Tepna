@@ -9,15 +9,16 @@ root: /srv/tepna
 adapter: "XX:XX:XX:XX:XX:XX"            # BLE adapter MAC for bonding (bluetoothctl select). Omit = default
                                         # controller. On a multi-radio host, pin the bedside dongle here.
 
-web:                                    # monitor + control page (HEALTH-BOX-VISION §4 live-view). Bind LAN only.
+web:                                    # monitor + control page (HEALTH-BOX-VISION §4 live-view).
   enabled: true
-  host: 0.0.0.0                         # the box serves the LAN; use 127.0.0.1 for a localhost-only test
+  host: 127.0.0.1                       # this machine only. The proxy of deploy/expose-monitor.sh serves the
+                                        #   LAN and can ask for a password. 0.0.0.0 opens this port to the LAN.
   port: 8760
   # token: ""                          # optional shared secret: when set, every CONTROL action (POST —
                                         #   bond/forget/remember/pull/settings/clock) needs it; GET reads
                                         #   stay open so the monitor still displays. Send it as
                                         #   `Authorization: Bearer <token>` or `X-Tepna-Token: <token>`.
-                                        #   Default absent = wide open (fine on a trusted home LAN).
+                                        #   Default absent = wide open (fine while `host` is 127.0.0.1).
 
 watchdog:                               # auto-recover a WEDGED BLE controller (frozen-monitor failure).
   enabled: true                         #   Acts ONLY on unambiguous wedge signs (InProgress / phantom
