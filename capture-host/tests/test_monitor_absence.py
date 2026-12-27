@@ -176,7 +176,7 @@ NIGHTS = (
     + "\n"
     + _one(r"^function renderNights\(\)\{.*?(?=^  const rows=)")
     + "  DRAWN++; }\n"
-    + _one(r"^let nightsPoll.*?^\}$(?=\n// THE LOAD)")
+    + _one(r"^const nRepeat.*?^\}$(?=\n// THE LOAD)")
 )
 _NIGHT_STUBS = """
 let VIEW = 'nights', DRAWN = 0, toasts = 0, timer = null, reply;
