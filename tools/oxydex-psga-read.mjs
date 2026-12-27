@@ -9,7 +9,7 @@
  * THE OXYDEX STAGE NETWORK ON PSG-AUDIO — gate B1, then one read, in one command.
  *
  *   node tools/oxydex-psga-read.mjs --set <dir>
- *   node tools/oxydex-psga-read.mjs --measure           # what gate B1 can miss, on made-up nights
+ *   node tools/oxydex-psga-read.mjs --measure           # what gate B1 misses and how often it fails right labels, on made-up nights
  *   node tools/oxydex-psga-read.mjs --selftest
  *   node tools/oxydex-psga-read.mjs --verdict-sample
  *
@@ -46,7 +46,7 @@ export const RULE = Object.freeze({
   MIN_LABELLED: 240, // epochs with a human stage: 2 h
   SECOND_VIEW_SLEEP: 480, // epochs of scored sleep: 4 h
   MAX_SHIFT: 20, // epochs, to each side
-  NEAR: 4, // epochs, the band around zero
+  NEAR: 2, // epochs, the band around zero
   MIN_EACH: 10, // epochs of wake and of sleep, at each shift
   MIN_NIGHTS: 100,
   MIN_SECONDS: 15, // measured pulse seconds of an epoch
@@ -153,7 +153,7 @@ function meanCurve(curves, pick) {
 }
 
 /** The gate on one group of curves: where the mean curve is largest, over nights drawn again. */
-export function judgeCurves(curves, { draws = RULE.DRAWS, seed = RULE.SEED } = {}) {
+export function judgeCurves(curves, { draws = RULE.DRAWS, seed = RULE.SEED, near: band = RULE.NEAR } = {}) {
   const n = curves.length;
   if (n < RULE.MIN_NIGHTS) return { nights: n, enough: false, near: false, rises: false };
   const rnd = mulberry32(seed);
@@ -165,7 +165,7 @@ export function judgeCurves(curves, { draws = RULE.DRAWS, seed = RULE.SEED } = {
       curves,
       Array.from({ length: n }, () => Math.floor(rnd() * n))
     );
-    if (Math.abs(bestShift(m)) <= RULE.NEAR) near++;
+    if (Math.abs(bestShift(m)) <= band) near++;
     atZero.push(m[RULE.MAX_SHIFT]);
   }
   const zero95 = [quantile(atZero, 0.025), quantile(atZero, 0.975)];
@@ -178,7 +178,7 @@ export function judgeCurves(curves, { draws = RULE.DRAWS, seed = RULE.SEED } = {
     atZero: all[RULE.MAX_SHIFT],
     zero95,
     rises: zero95[0] > 0,
-    ownNear: curves.filter((c) => Math.abs(bestShift(c)) <= RULE.NEAR).length / n
+    ownNear: curves.filter((c) => Math.abs(bestShift(c)) <= band).length / n
   };
 }
 
@@ -364,9 +364,10 @@ export function lockRefusal(root = ROOT, check = verify) {
 /**
  * One made-up night. `rise` = how much higher the pulse is in wake, in standard deviations of the other
  * pulse change. `late` = how many epochs the labels sit late. `run` = extra epochs late at the end of the
- * night, for a clock that runs away. The other change is a slow walk (AR 0.95) plus a trend.
+ * night, for a clock that runs away. `tail` = the time constant, in epochs, of a pulse that falls slowly
+ * after wake ends. The other change is a slow walk (AR 0.95) plus a trend.
  */
-export function madeUpNight(rnd, { rise = 1, late = 0, run = 0, T = 900 } = {}) {
+export function madeUpNight(rnd, { rise = 1, late = 0, run = 0, tail = 0, T = 900 } = {}) {
   const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
   const truth = new Int8Array(T);
   const onset = 20 + Math.floor(rnd() * 40);
@@ -379,10 +380,12 @@ export function madeUpNight(rnd, { rise = 1, late = 0, run = 0, T = 900 } = {}) 
   }
   const trend = gauss() * 0.5;
   let ar = gauss();
+  let up = 0;
   const pulse = new Float64Array(T);
   for (let i = 0; i < T; i++) {
     ar = 0.95 * ar + Math.sqrt(1 - 0.95 ** 2) * gauss();
-    pulse[i] = 60 + 4 * (ar + trend * (i / T - 0.5) + (truth[i] === 0 ? rise : 0));
+    up = truth[i] === 0 ? 1 : tail ? up * Math.exp(-1 / tail) : 0;
+    pulse[i] = 60 + 4 * (ar + trend * (i / T - 0.5) + rise * up);
   }
   const labels = Int8Array.from({ length: T }, (_, i) => {
     const from = i - late - Math.round((run * i) / T);
@@ -426,6 +429,45 @@ export function measureMisses({ n = 285, reps = 10, step = 10, draws = 400, rise
       table.push({ rise, late: kind, missedInAllSets: all, missedInAnySet: any, ownNearWithNoLateNight: atLimit[0], ownNearAtLimit: atLimit[any] ?? null });
     }
   return { nights: n, sets: reps, step, table };
+}
+
+/**
+ * How often labels that sit right fail gate B1. Each cell gives the share of `reps` made-up sets that do
+ * not pass, for the band of the text and for a band of 4 epochs. Both bands read the same sets.
+ */
+export function measureFalseFails({ reps = 100, draws = 400, sizes = [285, 150], rises = [1, 0.5, 0.25, 0.1], tails = [0, 4, 10] } = {}) {
+  const table = [];
+  for (const n of sizes)
+    for (const tail of tails)
+      for (const rise of rises) {
+        const row = { nights: n, tail, rise, failBand2: 0, failBand4: 0, noRise: 0, bestShifts: {} };
+        for (let r = 0; r < reps; r++) {
+          const set = madeUpSet(1000 * r + 13, n, { rise, tail });
+          const g = gateB1(set, { draws, near: 2 });
+          if (g.status !== 'PASS') row.failBand2++;
+          if (gateB1(set, { draws, near: 4 }).status !== 'PASS') row.failBand4++;
+          if (g.parts.all.enough && !g.parts.all.rises) row.noRise++;
+          tally(row.bestShifts, g.parts.all.bestShift);
+        }
+        table.push(row);
+      }
+  return { sets: reps, table };
+}
+
+/** Every night late by the same delay: the count of `reps` made-up sets that pass, for a band of 2 and of 4. */
+export function measureAllLate({ n = 285, reps = 20, draws = 400, rises = [1, 0.5, 0.25], delays = [1, 2, 3, 4, 5] } = {}) {
+  const table = [];
+  for (const rise of rises)
+    for (const late of delays) {
+      const row = { nights: n, rise, late, passBand2: 0, passBand4: 0 };
+      for (let r = 0; r < reps; r++) {
+        const set = madeUpSet(1000 * r + 29, n, { rise, late });
+        if (gateB1(set, { draws, near: 2 }).status === 'PASS') row.passBand2++;
+        if (gateB1(set, { draws, near: 4 }).status === 'PASS') row.passBand4++;
+      }
+      table.push(row);
+    }
+  return { sets: reps, table };
 }
 
 /* ── selftest ────────────────────────────────────────────────────────────────────────────── */
@@ -480,10 +522,10 @@ function selftest() {
   for (let late = 1; late <= RULE.MAX_SHIFT; late++) {
     const g = gateB1(madeUpSet(2, N, { late }), fast);
     if (Math.abs(g.parts.all.bestShift - late) > 1) wrong.push(`${late}: found ${g.parts.all.bestShift}`);
-    if (late <= 3 && g.status !== 'PASS') wrong.push(`${late}: ${g.status}`);
-    if (late >= 6 && g.status !== 'FAIL') wrong.push(`${late}: ${g.status}`);
+    if (late <= 1 && g.status !== 'PASS') wrong.push(`${late}: ${g.status}`);
+    if (late >= 4 && g.status !== 'FAIL') wrong.push(`${late}: ${g.status}`);
   }
-  ok(`labels 1 to 20 epochs late: the curve finds each shift, 1 to 3 pass and 6 to 20 fail ${wrong.join(', ')}`, !wrong.length);
+  ok(`labels 1 to 20 epochs late: the curve finds each shift, 1 passes and 4 to 20 fail ${wrong.join(', ')}`, !wrong.length);
   ok('labels 10 epochs early fail, with the other sign', ((g) => g.status === 'FAIL' && g.parts.all.bestShift < -8)(gateB1(madeUpSet(3, N, { late: -10 }), fast)));
   const flat = gateB1(madeUpSet(4, N, { rise: 0 }), fast);
   ok('a pulse with no rise in wake fails', flat.status === 'FAIL');
@@ -686,7 +728,7 @@ function main(argv) {
     return 0;
   }
   if (o.measure) {
-    console.log(JSON.stringify(measureMisses(), null, 1));
+    console.log(JSON.stringify({ misses: measureMisses(), falseFails: measureFalseFails(), allLate: measureAllLate() }, null, 1));
     return 0;
   }
   if (!o.set) {
