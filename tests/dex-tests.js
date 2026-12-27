@@ -106012,7 +106012,14 @@
             return { style: {}, textContent: '', classList: { add: function () {}, remove: function () {} } };
           },
           document: { body: { classList: { add: function () {} } } },
-          window: {},
+          window: {
+            ECGDex: {
+              loadOwnExport: function () {
+                w.shown.push('review');
+                return { ok: false };
+              }
+            }
+          },
           showChip: function () {},
           progress: function () {},
           showOK: function () {},
@@ -106131,6 +106138,86 @@
       held.drop(N(3));
       held.read(N(3), 'next');
       T.eq('CONTROL · a drop after Clear loads as usual', [held.shown, held.api.left()], [['next'], 0]);
+      /* The read of a dropped export is a second wait: a view that Clear ended does not come back. */
+      [true, false].forEach(function (clears) {
+        var settleJson,
+          pj = page();
+        pj.drop({
+          name: 'night.json',
+          size: 10,
+          text: function () {
+            return new P(function (res) {
+              settleJson = res;
+            });
+          }
+        });
+        if (clears) pj.api.reset();
+        settleJson('{"schema":{"name":"ganglior.node-export"}}');
+        T.eq(clears ? 'CLEAR · an export read that ends after Clear opens no view' : 'CONTROL · …and opens its view with no Clear', pj.shown, clears ? [] : ['review']);
+      });
+      /* The two generators wait for one timer turn before they make a recording. */
+      ['genSynthetic', 'genSyntheticPatient'].forEach(function (fn) {
+        var from = app.indexOf('  function ' + fn + '('),
+          body = app.slice(from, app.indexOf('\n  }\n', from) + 5);
+        T.ok('control · the source of ' + fn + ' is found', from > 0 && body.length > 200);
+        [true, false].forEach(function (clears) {
+          var timers = [],
+            ran = [],
+            rec = { deviceRR: [1], deviceHR: [1], deviceACC: [1], accFs: 50, ecg: [1], fs: 130 };
+          var no = function () {};
+          var SY = {
+            renderECGInt16: function () {
+              return rec;
+            }
+          };
+          var GEN = {
+            fromControls: function () {
+              return { profile: 'p', tls: [{ durSec: 60 }] };
+            }
+          };
+          var api = new Function(
+            'setTimeout,DSP,SYNTH,DexPatientGen,window,document,$,progress,showChip,showErr,showOK,clearAlerts,setLoad,runPipeline',
+            'var _clearGen = 0, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, RESULT = null;\n' +
+              body +
+              '\nreturn { go: ' +
+              fn +
+              ', clear: function () { _clearGen++; }, held: function () { return DEVICE_RR; } };'
+          )(
+            function (f) {
+              timers.push(f);
+            },
+            {
+              genSynthetic: function () {
+                return rec;
+              }
+            },
+            SY,
+            GEN,
+            { DexPatientGen: GEN, SYNTH: SY },
+            {
+              getElementById: function () {
+                return null;
+              }
+            },
+            function () {
+              return { value: 'overnight' };
+            },
+            no,
+            no,
+            no,
+            no,
+            no,
+            no,
+            function (r) {
+              ran.push(r === rec);
+            }
+          );
+          api.go();
+          if (clears) api.clear();
+          while (timers.length) timers.shift()();
+          T.eq(clears ? 'CLEAR · ' + fn + ' makes no recording after Clear' : 'CONTROL · ' + fn + ' makes its recording with no Clear', [ran.length, api.held()], clears ? [0, null] : [1, [1]]);
+        });
+      });
       var bare = page();
       bare.api.run({ text: 'synthetic' });
       bare.api.reset();
