@@ -116,6 +116,14 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
 
   const empty = couplingPerNight([], [0, 30e3]);
   ok(empty.n === 0 && Number.isNaN(empty.lift), 'no events: n 0 and lift NaN, never 0');
+  // no event that the ring observed → no chance rate: no bound on the lift, and no power
+  const unseen = couplingPerNight([{ tMs: T0 - H, durSec: 15, _d: d1, _cov: cov }], [0, 30e3]);
+  ok(unseen.n === 0 && unseen.excluded === 1, `an event before the ring started is excluded (n ${unseen.n}, excluded ${unseen.excluded})`);
+  for (const [name, x] of [
+    ['no events', empty],
+    ['no observed event', unseen]
+  ])
+    ok(Number.isNaN(x.maxLift) && x.underpowered === true, `${name}: maxLift is absent, never Infinity, and the flag for no power is set (maxLift ${x.maxLift}, ${x.underpowered})`);
 
   if (fail) {
     console.log(`cpap-oxy-couple selftest: ${pass} passed, ${fail} failed`);
@@ -317,6 +325,10 @@ for (const { label } of DURATION_ROWS) {
   const g = CLASSES.central.filter((e) => durationRow(e.durSec) === label);
   if (!g.length) continue;
   const r = couplingPerNight(g, [0, 90e3]);
+  if (!r.n) {
+    console.log(`  ${label.padEnd(8)} n=   0 (${String(r.excluded).padStart(3)} unobserved)   — no event was observed`);
+    continue;
+  }
   const note = r.underpowered
     ? `   ⚠ UNDERPOWERED — chance alone gives only ${r.expectedHits.toFixed(1)} hits; a low lift here is NOT evidence of absence`
     : r.saturated
