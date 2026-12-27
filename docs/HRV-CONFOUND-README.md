@@ -27,7 +27,9 @@ For N synthetic patients, each night's rendered RR is run through the **real Pul
 - **Misattribution** — of the lowest-rMSSD quartile ("high-risk" under a naive screen), what fraction
   are actually non-apneic (AHI < 5), i.e. flagged for being old, not sick.
 
-> The figures below are from a run before the CPAP term. A new run gives a smaller AHI slope.
+> The figures below are from a small run before the CPAP term. The run of 2026-12-27 has the term and
+> 112,200 nights. It reads −3.8 ms per decade of age, −1.4 ms per 10 AHI and +5.6 ms on a night on CPAP.
+> The paper (`papers/hrv-age-confound.html`) holds the current numbers.
 
 ## Pilot result (120 patients → 626 real-PulseDex nights, ~90 s)
 - **rMSSD = 64.6 − 0.38·age − 0.29·AHI** (R² 0.56) — the real detector recovers the planted couplings
