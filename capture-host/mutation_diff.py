@@ -1263,7 +1263,7 @@ def witness_has_no_mutant(work: pathlib.Path, module: str, mutant: str) -> str:
         text = path.read_text(encoding="utf-8")
     except (OSError, ValueError):
         return f"the mutated copy of {path.name} could not be read, so the second run had no mutant to run"
-    name = mutant.rsplit(".", 1)[-1]
+    name = mutant.rpartition(".")[2]
     if re.search(rf"^\s*(?:async\s+)?def {re.escape(name)}\(", text, re.MULTILINE):
         return ""
     return f"the copy of {path.name} in the folder of the second run does not define {name}, so it had no mutant to run"

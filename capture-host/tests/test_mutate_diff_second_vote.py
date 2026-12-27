@@ -124,6 +124,28 @@ def test_a_copy_that_does_not_decode_is_an_absence_and_not_a_crash(tmp_path):
     assert "could not be read" in M.witness_has_no_mutant(tmp_path, "mod.py", "mod.x_grade__mutmut_1")
 
 
+@pytest.mark.parametrize("name", ["x_grade__mutmut_1", "mod.x_grade__mutmut_1", "pkg.mod.x_grade__mutmut_1"])
+def test_the_function_is_the_part_after_the_last_dot_of_the_mutant_name(tmp_path, name):
+    (tmp_path / "mutants").mkdir()
+    (tmp_path / "mutants" / "mod.py").write_text("def x_grade__mutmut_1(n):\n    return n\n", encoding="utf-8")
+    assert M.witness_has_no_mutant(tmp_path, "mod.py", name) == ""
+
+
+def test_the_copy_is_read_as_utf_8_and_not_in_the_locale_of_the_host(tmp_path, monkeypatch):
+    """A UTF-8 host gives the same text without the keyword, so the test reads the call."""
+    asked = []
+
+    def read_text(path, *args, **kwargs):
+        asked.append((path, args, kwargs))
+        return "def x_grade__mutmut_1(n):\n    return n\n"
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", read_text)
+        answer = M.witness_has_no_mutant(tmp_path, "mod.py", "mod.x_grade__mutmut_1")
+    assert answer == ""
+    assert asked == [(tmp_path / "mutants" / "mod.py", (), {"encoding": "utf-8"})]
+
+
 KEY = "- continue | + break"
 IN_BUILD = "timeline.x_build__mutmut_4"
 IN_LINKS = "timeline.x_apply_link_states__mutmut_9"
@@ -142,6 +164,14 @@ def test_a_claim_with_no_function_speaks_for_its_whole_module_and_for_no_other()
     claim = {"module": "timeline.py", "key": KEY}
     assert _split([claim], IN_LINKS, IN_BUILD) == ([(KEY, IN_LINKS), (KEY, IN_BUILD)], set())
     assert _split([claim], IN_BUILD, module="nightqc.py") == ([], {(KEY, "build")})
+
+
+def test_each_kill_is_placed_in_the_module_of_its_own_mutant():
+    claim = {"module": "timeline.py", "key": KEY, "function": "build"}
+    twin = "nightqc.x_build__mutmut_4"
+    placed = {IN_BUILD: "timeline.py", twin: "nightqc.py"}
+    answer = M.claims_to_corroborate({(KEY, IN_BUILD), (KEY, twin)}, placed.get, [claim])
+    assert answer == ([(KEY, IN_BUILD)], {(KEY, "build")})
 
 
 def test_a_mutant_that_cannot_be_placed_keeps_the_claim_in_scope():
