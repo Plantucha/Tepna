@@ -30,6 +30,390 @@ changesets.)
 
 ---
 
+## [5.0.0] — 2026-12-27
+
+### Added
+- The Integrator now compares the heart rates of the devices to find a wrong clock. Before, only the events proposed a shift, and most clock errors gave no proposal and no warning. (`INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md`)
+- The Integrator compares four sources on asleep or awake: the ECG stage network, the EEG stage network, the ring and the chest motion vote. It shows the share of equal answers and the agreement beyond chance. It also compares awake, REM and non-REM between the two networks. A graph shows one lane for each source. (`INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md`)
+- The beat interval card now shows what the same fit gives against other beats. ECGDex repeats the fit against the firmware intervals from 5 minutes before and after. A typical difference near that value shows no agreement, and the card says so. A recording with no such intervals has no value there, and the card gives the reason. The axis of the graph starts at 0. (`INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md`)
+- The badge test group prints, for each Reference guide, the graded registry entries that have no card. Before, the group read the cards only, so an entry that no card names was in no report.
+- CPAPDex shows the hours behind the CVHR index of an ECGDex export.
+- The Integrator, OxyDex and CPAPDex show how many CVHR events rest mainly on corrected beats.
+- Each measurement of the HRVDex export has a new key, `scoreReason`. It says why the row holds no HRV score. A score that did not come from the vendor gives `score-source-not-vendor`. A row with a score, or a row whose file held none, gives null.
+- **The capture-host has four new scripts for the probes P1 to P5 of the device study. The owner starts them.** (`CAPTURE-DEVICE-CONTRACT-2026-12-24-BRIEF.md`)
+- The scoring tool of the study Prist 2. It compares the spindle events of the detector A7 with the marks of an expert, in N2, on a prefrontal headband. It uses the match rule and the lines of round one. The tool refuses to read the set until its method text has a stamp. No page and no figure changes. (`DEX-STUDY-SERIES-2026-12-22-BRIEF.md`)
+- `tools/verify-fixtures.mjs` accepts `--jobs=N` or `--jobs=auto` and runs the full suite in that many shards. With no flag, nothing changes.
+- The USB probe result keeps the bytes before the body.
+- feat(tools): the effort study can stop at a date, and can count its nights before it opens one
+- **The papers index compares ODI-4 on synthetic patients with ODI-4 on real sleep studies.** The table has two rows: the slope against the AHI, and the bias in the severe stratum. Each number names its record and has the evidence grade of ODI-4.
+- **A new tool compares each GlucoDex card with the R package iglu on one open CGM set.**
+
+### Changed
+- Remove the HRV Score of PpgDex. The export has no `ansReadinessScore` key, and the hero shows the measured rMSSD in ms. The tile, the registry entry and the guide card are gone.
+- The two stagers share one copy of the model-file parse and of the input tensor. `parseStageNet` and `tensoriseByNames` now live in `tools/seqnet-infer.mjs`, which both stagers already import. Each stager keeps `parseNet` with its own epoch width. No stage changes: the stager tests and the network parity test pass unchanged. One OxyDex message now says "the model file expects", as ECGDex says.
+- The Correlation Matrix of HRVDex now names the metrics that share an input. CVI and CSI come from rMSSD and SDNN, ANS Load comes from Stress and Energy, and the HRV-adjusted VO₂max comes from resting HR and rMSSD. A correlation inside one of these sets is partly arithmetic. The Correlation Explorer says that rMSSD, ln(rMSSD) and SD1 are one number in three forms. It also says that LF/HF and HFnu are almost one number, with an inverse relation. No number changes.
+- The citation of the AF screen in ECGDex now also says: "A clear result does not exclude atrial fibrillation." Most records with little fibrillation are not named, so a clear result is no proof of a normal rhythm. No figure and no grade changes. (`DEX-EVIDENCE-STUDIES-2026-12-17-BRIEF.md`)
+- **The EEGDex page now says that its twelve sleep summaries are estimates.** On a pool of 497 laboratory nights, (`DEX-EVIDENCE-STUDIES-2026-12-17-BRIEF.md`)
+- GlucoDex Stability Score: the registry depth goes from `basic` to `advanced`.
+- **The ANS Load of HRVDex has no colour verdict now.** The score had limits at 1 and 2, and no source gives them. The tile and the table column are neutral, and the chart has one colour.
+- **The 7-day Stress value of HRVDex is a mean now, and not a sum.** A sum over a different number of days does not compare. Four days at 50 gave 200, and seven days at 30 gave 210, so the calmer week read higher. The mean gives 50 and 30.
+- Five OxyDex cards get a name that says what they compute (#25122, cards 1, 3, 4, 10 and 22). They lose a verdict colour that had no source. Each number and each export field stays.
+- OxyDex guide: the formula-source row of the oximetry grade now reads "Oximetry grade (MOS)" (#25275 §1).
+- OxyDex: the text of the oximetry grade says "at or over" (#25275 §1).
+- OxyDex: the verdict label of the longest still period leaves (#25275 §1).
+- The first screen of OxyDex no longer leads with a derived score of this suite. The hero, the sidebar badge and the phone header show ODI-4. Recovery Readiness and its advice show at the Advanced depth, and its grade stays experimental. A night with no ODI-4 shows an em dash and "Not scored", never 0. The exports do not change.
+- OxyDex: the Sleep Pressure Index leaves (#25122, card 6).
+- OxyDex: the SpO₂–HR decoupling share leaves (#25122, card 24).
+- **Six OxyDex burden and breathing indices now carry the `heuristic` badge.** Hypoxic burden (`hypoxicBurden`), the PB index (`pbIndex`) and the CS score (`csScore`) were `experimental`. The burden rate, the total burden and the dose per event are built on the same sum as the hypoxic burden, and they follow it. The Modrat read of 2026-12-25 found that none of them met its gates, and each gave no gain over ODI-4.
+- OxyDex: the UARS score leaves (#25122, card 8).
+- OxyDex: the Vagal Index leaves (#25122, card 7).
+- OxyDex: the VO₂ estimate card no longer shows a confidence number or its bar (#25122, card 2).
+- OxyDex: the weighted T-AUC leaves (#25122, card 23).
+- The stamp tool now reads a new pre-statement with the writing rules before it sends a hash. A text with a finding gets no stamp and exit 2. Before, a bird could stamp such a text, and then no edit could repair it.
+- Check 7 of the PR gate now lets a new text in `pre-statements/` keep its findings in one case. The stamps of two pinned authorities must verify over the bytes that the PR adds. Each stamp must also show a time before 2026-12-26 00:00 UTC. The gate prints the name of each such text and its finding count. A text with one stamp, a changed text and a file in another folder fail as before.
+- Remove `capture-host/ble_visibility.py`, its tests and each link to it.
+- The Nights view asks the box for the list of nights without the file names. Before, each reply held each file name of each night two times. The page asks for the names of one night when you click a cell of that night.
+- This change removes the queue probe group, with no user change. The probe PR merged at 23:54Z on 25 December, after a batch with a red `full-run` (board #26691). The probe was a test of the queue and must not stay in the suite.
+- **The recorded backlog of unescaped markup sinks is now 190, not 192.**
+- ci(capture-host): the mutation jobs do not run a second time at the undraft
+- The diff-scoped mutation gate of `capture-host` ends before the merge queue stops its batch. The tool has a new limit of 55 minutes for the full step, with the clean test runs in it. The mutation limit `GATE_BUDGET_SEC` goes from 7200 s to 3300 s, and the limit of the CI job goes from 180 to 65 minutes. The queue limit stays at 90 minutes.
+- PPGDex: the pulse HR takes no colour from the age estimate of the app.
+- PPGDex: the rMSSD takes no colour from the age estimate of the app.
+- The merge queue asks each batch for a green `full-run` of its own.
+- The repo tracks six more unit files of the primary development machine. Two are the service and the timer of the daily repack, with its script `tools/repack-daily.sh`. Two are the service and the timer of the Shrike queue feeder. The other two are drop-ins. One moves the search index to `/srv/data`, and one limits the nightly fold to 6 GB of memory. The setup page of the hybrid search names the index drop-in.
+- ci: an undraft starts no CI run, and the merge-queue batch is the only full run
+
+### Removed
+- GlucoDex no longer has the IR-risk band.
+
+### Fixed
+- The Integrator no longer moves the events of a device on the word of the event fit alone. A clock shift that the fit proposes now needs a heart rate that confirms it. A pooled shift of a PAP machine applies until a breathing rate contradicts it. When no breathing rate confirms it, the page and the export say that it is not confirmed. (`INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md`)
+- EEGDex states the band power in the square of the amplitude unit. The total power read 14 % to 18 % of the true value, and the share changed with the sample rate. The relative shares, the spectral edge and the slow-wave decay do not change. Do not compare the total power with an export from an earlier version.
+- EEGDex says what it did not read. With no stage model, "% Analyzable" is empty with the reason `no-stage-model`, and not 0 %. The rows for sleep onset, wake after sleep onset, awakenings and stage shifts give the number of epochs with no stage inside their own span. The Duration row names the seconds at the end that fill no whole epoch. The slow-wave note now gives the definition that the engine uses: a REM period ends a stretch, and wake does not.
+- The area under 12 HRVDex trend lines shows the colour of each reading. The canvas ignored the list of colours and painted the axis colour.
+- HRVDex names the rows that it could not use on the import line, and it says when that count is unknown. The HRV trend in HRVDex and PulseDex now needs a slope that passes the two-sided 5 % test, so independent noise rarely shows a trend. When one day resembles the next, noise shows a trend more often. The SDNN Z-score has a colour and an alert only with 5 or more earlier days. HRVDex reads a negative SDNN, rMSSD or HRV Score as absent.
+- HRVDex grades each metric with one set of limits. The hero, the tiles, the bench card, the table, the chart fills and the captions read them. One value no longer shows two colours on one page. The tile limits apply, and the hero limits apply to the HRV Score.
+- HRVDex computes the Toichi CVI and CSI from the Poincaré ellipse, as the guide states: CVI = log10(16 × SD1 × SD2) and CSI = SD2 ÷ SD1. The old CVI used rMSSD and the mean RR, and the old CSI used MxDMn and the mean RR. Thus a change of heart rate alone changed both numbers. **The values on this version do not compare with the values of an older version.**
+- The cross-night trend test corrects its variance for equal values, in each of the eight nodes. A metric with few different values, such as resting heart rate in whole beats, no longer reads as stable after a clear step. Three nights at 58 bpm and then three at 64 bpm give p 0.081 by the normal approximation, not 0.133. The exact value is 0.100.
+- A wrong `qc.digest_hour` or `qc.baseline_hour` in the capture config now sends one alert for each run of the daemon. The alert goes to the board topic, or to the page topic when the box has no board topic. It names each refused key. Before, the job stopped and only a log line said so.
+- Baevsky: Mode now settles the unit of an MxDMn from 0.5 to below 3.
+- The capture-host trusts its own clock rate only while the last reference update is at most 6144 s old. The clock log of each night has a new last column, `last_sync_utc`, with the time of that update.
+- Print the date beside the start time on the EEGDex page.
+- The Integrator longitudinal view keeps one reading for each node and date. When a day has several readings, the one with the latest start now stays, whatever the order of the files.
+- Name no sensor vendor for a JSON export or a summary table that a Tepna node wrote. Data Unifier printed "Abbott / Dexcom" above a GlucoDex summary. It now says what the file is, and OverDex does the same.
+- **A readback of the ring's own clock now moves the ring before any fit runs.** The Integrator fitted the clocks on the unmoved events. A ring that was 30 minutes late then moved by its readback. The pooled fit also moved the correct CPAP by 30 minutes, the other way. No event fused. Now the ring moves first, and the fits read the moved events.
+- **Clocks that all disagree now get a line on the page.** The Integrator names a wrong clock only when two or more partner nodes agree about it. When three clocks all disagreed, or a third node took no side, it named no node. It also said nothing about the pairs that disagreed.
+- The trio night page gives the reason for each corner that has no σ̂. Before, the worker gave an empty value with no reason, and the page wrote "negative variance" for each one.
+- Hold an ambiguous file in the Data Unifier until the reader picks its adapter. The card shows each claim with its confidence, and no adapter reads the file before the pick. The router rounds the difference of two confidences before it compares the difference with 0.15, so 0.95 against 0.80 is not ambiguous. The download name starts with the name of the source file. The count row prints the count alone, and the unit has its own row. The status line says "usable and valid".
+- The Python verdict check on the capture box now has the rules of `verdict.js`.
+- **The decoder reads a Polar data frame with the reader of its own type, or refuses the frame by name.**
+- ---
+- ---
+- capture-host: a radio that the kernel has and BlueZ does not list is now a fault with a repair.
+- Three repairs in the capture-host:
+- Two tests of the USB reset scripts no longer fail by chance.
+- Two study tools read on when one record has a header with an unreadable gain. `tools/oracle-beat-statistics.mjs` and `tools/af-screen-rhythm-study.mjs` now refuse that record by name and give the cause. Before, one such header stopped the read of the whole folder, and the message named no record. The oracle gives `UNKNOWN` and not `PASS` when it refuses a record. (`PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md`)
+- An Unpair of the CPAP now also removes the key that the running daemon holds. Before, it removed the file only, and the therapy detector and the stored-spool pull used the key until a restart. The two loops now open no link while the box has no key. They start again after the next pairing, with no restart. A credentials file whose JSON is not an object now reads as "not paired" and does not stop the start of the daemon.
+- The CPAP Bluetooth reader refuses a damaged spool fragment and a stream answer that leaves out a requested channel. It counts a live frame that names one channel two times as malformed.
+- Seven repairs of the Bluetooth helper and of the nightly radio verdict.
+- On the breathing rate page, a hole in the ECG rows no longer counts as covered. The interval after a hole is the hole itself, and it added its full length to the cover of the window. Now the ECG leg reads the mask of the engine that marks such an interval, so that interval covers nothing. A window that a hole empties is then off.
+- The breathing page now compares the host time with the device time of the strap, ECG and pulse files. Two small steps back of the host clock add up, so a file whose clock lost more than 5 seconds gets a refusal. The page saw only one step at a time before.
+- The last recovery step for a Bluetooth radio now accepts a Zephyr board that carries HCI over a serial port. Before, `tepna-btreset.sh` accepted USB class `e0:01:01` only, so it refused both recording radios of the capture box. The new rule wants the id `2fe3:0004` and the word `HCI` in the product name. All other devices of class `ef` stay refused.
+- The CGM and HRV coupling page does nothing when the glucose list changes during a run.
+- HRVDex shows each Advanced and Research chart in full. A shared layout rule drew these cards as a row, so the card edge cut off five of eight charts on the Overview tab. The shared sheet now draws a chart card as a block at each depth.
+- The clock record of a host with systemd-timesyncd now converts the root dispersion and the jitter by their units. The unit comes from the size of the value. Thus 213 µs read as 213 ms, and 2.5 s read as 2.5 ms.
+- A poll of the CPAP machine that gives no therapy state now counts as "not observed". Before, the box published "no therapy" for it. The therapy minutes of a night then lost these minutes, and the journal could show an end or a second start in one therapy.
+- A CPAP card read that fails now waits before the next try: 5 minutes, then 15 minutes, then 60 minutes. Before, the box read the card again on each minute, and with a webhook it sent a message on each try. The daily window and a new therapy end do not wait. The box sends one failure message for each job and day. The job row now keeps the reason of the failure, for the card and for the Wi-Fi. When the job record is unreadable at a start, the log no longer says that the job is in the queue again.
+- The CPAP spool pull handles eight unusual inputs.
+- The CPAP stream check compares the therapy of a night with the live recording of the same night. It read three days before. A good recording of the night before then gave the result `ok` to a night with 470 minutes of therapy and no recording. Now the check reads from noon to the next noon and cuts each EDF file at these times.
+- A copy can move the files of one date by an offset that no zone has. The vote of the file times for the CPAP nights is now off in that case. Before, a copy that was 8 h or more late did not count, and a night could get a false zone. A night with a witness at one end only is read again when a later witness comes. A new write keeps the reason of a refused night, and it keeps a zone when only the folder of a witness is gone. (`CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md`)
+- A CPAPDex value that cannot exist gets no colour. Each row of the band table now states the range of its value by its definition. An event index has 0 to 360 events in each hour. A share has 0 to 100 % and a night 0 to 24 h; a leak or a breathing rate has no upper end. Outside the range, `bandOf` gives no band. Thus an AHI of -1 and an SpO2 nadir of 101 % no longer read ok.
+- CPAPDex: the co-import of an ECGDex export refuses a surge time that does not exist, for example `25:00:00`. Before, it moved the surge to a later time. The time `24:00:00` stays valid and means the next midnight. When no surge has a readable time, the page shows no corroboration share and states the reason.
+- CPAPDex no longer counts the usual level after a rise of SpO2 as a desaturation.
+- **A cross-recording metric with no value no longer names an order.** All eight nodes gave `orderBasis: "date"` for a metric that no recording holds. No value was there to put in order.
+- The merge of a night's ECG or PPG fragments leaves out a fragment that has no valid start time. A warning gives the number of its samples. Before, a start of NaN passed the test, and the silences on its two sides went out of the record.
+- **ECGDex no longer refuses a PVC because of the rhythm it makes.** `computeSQI` scores each beat with a term that compares its interval with the two beside it. A PVC makes a short interval and then a pause. These intervals pulled the score of the PVC and of the next beat down to the type floor of 0.55. The second pass of `classifyBeats` then typed the PVC `U`. On a made-up ECG at 130 Hz with noise of ±225 counts, 9 of 16 PVCs read `U`.
+- EEGDex gives the fall of slow-wave activity over the stretches of the night, and no longer over the stretches that it could measure. A stretch with no usable epoch left the list, and the next one took its number. A night that falls by 20 % per period then read 30 %. An excluded stretch now keeps its number, and its place in the chart is empty. Wake alone between two REM periods is not a stretch.
+- EEGDex reads a raw headband file correctly when the clock of the recorder steps inside a dropout. A step of one hour in a dropout of 2 s became a hole of one hour. A step back left the later samples too early. The node now asks the packet counter which clock is right. It uses the number of EEG records per packet that the file showed before the dropout.
+- EEGDex no longer shows a clock rate that it did not measure. The timing cell of the signal-quality table showed a rate as measured when the file held one real clock only. The cell now gives no rate there, and it names the reason. The cell and the export now state one timing source, and both carry the span of the rate.
+- EEGDex no longer stages a channel that is not an EEG. It took the first label with an electrode name, so a channel `O2 Sat` at the start of the header became a night of sleep stages. The node now reads the unit of the channel. A label with a stated unit that is not a voltage is not a candidate. A label that names an ECG, EMG, EOG or leg signal needs the word `EEG` to be a candidate. A label with the word `EEG` goes before a bare electrode name.
+- **EEGDex names the true cause when it cannot use a file.** Three messages named a wrong one.
+- EEGDex shows the file that the reader dropped last. A slower, earlier file no longer replaces it, and a file that is still in its read writes nothing after Clear all or Demo. The status line names each file left out beside a Muse night. A Muse part with the same text as an earlier part leaves, and the line counts the clock seams between parts that overlap.
+- EEGDex names what its charts draw. The hypnogram note gives the rule for a tie of two classes. The band chart draws a dot for a measured group between two absent ones. Each absence reason has a colour and a sentence of its own. A record under 2 minutes shows its length in seconds, and the review of a stored export says when the export cut the night short.
+- The text of the EEGDex spindle metric now gives the result of its first read against an expert. The rule failed that read, on 8 excerpts with the marks of one expert. It counts too many spindles. The text said before that no expert had judged the rule. The count, the grade and the rule do not change in this item. The text names the DREAMS Sleep Spindles Database, its authors and its licence.
+- The OxyDex event study tool keeps the time of each stage line and refuses a record with no technologist stages.
+- The three night exports (EDF, XDF and BIDS) refuse a stream kind that they do not know, and they name it. Before, the option `--streams` dropped a wrong kind with no word, so an absent stream looked like a stream that the night did not record. A space beside a kind no longer drops it.
+- Close four small gaps in PpgDex and in the cross-night engine of eight nodes.
+- **The GlucoDex scope keeps a short low in a wide view.** A read of `glucodex-render.js` found two faults, and each one has a test.
+- HRVDex computes the Baevsky adaptation potential from the published formula. Before, the systolic and the diastolic pressure had each other's weight, and body weight had the wrong sign. So the value was too low, about 1.6 at 120/78 and 75 kg, and most people read a good grade.
+- HRVDex marks each generated row as synthetic. The mark stays in the browser store, and the table, the CSV, the JSONL and the node-export show it. The CSV and the JSONL also give the time of each reading.
+- HRVDex charts draw what their cards describe, and they show no value on an absent day.
+- The HRVDex trend block uses one kind of reading. Before, a change from 5-minute readings to all-night records gave an "improving" SDNN with no change in the person.
+- HRVDex gives no Toichi CVI for a row whose rMSSD and SDNN are both under 0.5 beside a mean RR in milliseconds. Such a row can be in either unit, and the CVI read 6 too high when it was in milliseconds. The CSI is a ratio, so it stays. The CV% is absent for the same cause when the SDNN is under 0.5. An alert line gives the reason.
+- The HRVDex exports separate an absent value from a value of 0.
+- OverDex and Data Unifier count a repeated row of an HRV summary file one time. Before, each repeat added a measurement and its events, and it moved the cross-night mean. The export states the count of the removed rows in `recording.rowsRepeated`. Both pages also show that count as a warning.
+- HRVDex reads the length that a PulseDex row of the measurement log states.
+- HRVDex: a recovery debt under 3 days has a neutral colour. Before, it was green. The baseline follows a slow fall, so a low count does not show that you recovered. The hero chip, the tile, the chart and the table change together. Amber from 3 days and red from 7 days do not change.
+- **HRVDex settles the unit of MxDMn from Mean RR when a row has no usable Mode.** MxDMn is the largest RR interval minus the smallest. From 0.5 to below 3, it can be milliseconds or seconds. Before, an MxDMn of 1.2 s with no Mode read as 1.2 ms. The MxDMn/MeanRR ratio then came out 1000 times too low, with no flag.
+- HRVDex now reads a negative value as an absent value in eight more fields: pNN50, MxDMn, AMo50, Mode, total power, LF, HF and VLF. Before this, a damaged file with a pNN50 of -20 gave a negative count of NN50 intervals. A negative VLF gave a negative VLF share, and it made HF n.u. and LF n.u. too small. A 0 stays a 0.
+- HRVDex reads the profile in six new ways:
+- HRVDex: the recovery debt counts a day only when its Recovery Index is below the usual day-to-day spread of the person. This is the rule of the low alert. Before, each day with an index under 0.9 counted, and most stable people got an amber chip.
+- SD1/SD2 carries the "emerging" grade in HRVDex and PulseDex, as it does in ECGDex and PpgDex. The guides agree. Both axes, CVI and CSI keep their grades.
+- HRVDex draws no VO₂ ground-truth line when you entered no ground truth. Before, it drew the line at 0. The LF/HF band is for morning readings, so the table and the charts no longer apply it to an all-night record.
+- The 7-day Stress chart of HRVDex shows how many days its value covers.
+- Name no sensor vendor for the summary table that HRVDex writes. Data Unifier and OverDex gave it the vendor Welltory, because its columns are those of an HRV summary. Both now say that a Tepna node wrote it. A Welltory file keeps its vendor.
+- HRVDex needs three equal measured values before it reads a PulseDex row and a vendor row as one measurement. Before, a vendor row with only its minute and its rMSSD lost its score to the PulseDex row. A pair with no rMSSD but three other equal values is now one row. The order of the two rows no longer changes the result. A second import of the same file still adds nothing.
+- The mutation hygiene gate now sees a test that reads a module's source through its loader.
+- The Verity survey keeps the frames that follow a long gap when payload bytes look like a much later stamp. Before, one such stamp hid each true frame behind it, and the count could read 1.
+- Seven capture-host modules lose lines that had no effect. They are the shadow runner, the spool caller, the therapy watch, the link guard, the night archive, the mirror and the Wi-Fi join. No result changes. New tests hold the exact edges of these rules.
+- The radio check measures how long a reconnect storm held, from the first sample above the limit to the last reconnect. Before, it used the length of the history. Nine reconnects in four minutes then gave the state `distressed` for a link that was calm for the rest of the hour.
+- A slow breath whose third harmonic leads no longer reads at three times its rate in MotionDex: the tracker now abstains with the reason `slower-period`.
+- **MotionDex names the share rule when the rule withholds the breathing windows.** The rule has no reason token of its own, so the reason reads `no-periodicity` or `slower-period` by the larger count.
+- The EDF export of a night (`night_edf.py`) has four repairs (board #23206, ruling #23220).
+- A kill or a power loss can cut the last row of a stream file through its value. The night exports then read the part as a full value: an R-R interval of 812 ms became 8 ms. Now a last row with no line end is no row, and the count of absent or unreadable rows includes it. This holds for the EDF+, XDF, BIDS, Open mHealth and FHIR exports.
+- The cohort page `nights-icc-analysis` gets the repairs that the two sibling pages got, and seven of its own.
+- The OxyDex CSV and JSON exports count the confirmed apnea over the desaturations that the paired ECG covered.
+- OxyDex no longer counts the usual level after a rise of SpO2 as a desaturation.
+- OxyDex no longer raises the SpO₂ norm for an elevation below sea level.
+- The two cohort pages `hrv-confound-analysis` and `cgm-hrv-coupling-analysis` end each run in one place. A run can stop at a failed worker boot, at an error in a lane or at an error in a figure. Each stop now ends the heartbeat, gives the lock back and frees the run button. The status line names the error. Before, such a stop left the button disabled, and the lock got a new time stamp every 2 s.
+- PpgDex shows the amplitude LF %, HF % and LF/HF only when the pulse height holds a wave above the noise in both bands. Before this, a steady pulse height read an LF/HF near 0.35, which was the noise of the detector. A weak true ratio of 4 read 0.80. (`PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF.md`)
+- PpgDex reads a clean pulse at 120–180 bpm at its true rate. The cadence divided one time only, so a lag of four or five beats stayed a multiple, and 140 bpm read 70. The division now repeats, also by five. A pass after the first needs a stronger match, so a diastolic wave at 60 bpm does not double the rate. The repeat has a known fault: 4 of 1,467 made-up cases now read double. All 4 have one shape, 70 or 80 bpm with a diastolic wave of 0.5 and width 0.2, and the cadence doubt counts their windows.
+- PpgDex counts the cadence windows that can read a doubled rate. A diastolic wave at 40–48 bpm can double the heart rate while each quality row reads 100 %. A window counts when a division by two, on any pass, scored 0.95 of the peak or less. The export now carries `cadenceDoubtPct` and `cadenceDoubtWindows`, and both are null when no window ran. Over half, the page says that the rate can be two times the true one. The heart rate keeps its value.
+- PpgDex: the tachogram and the epoch trend now break their lines at a hole in the record.
+- PpgDex keeps the beats of slow, deep breathing. `correctRR` compared each interval with the median of the last 7 kept intervals. That median follows a breath late. Beats on the steep part of a deep breath fell outside the 30 % band, and the rule dropped them. On made-up beats at 6 breaths per minute with a swing of 300 ms, the old rule kept 329 of 600 intervals at worst.
+- PpgDex: the drift windows of the pulse shape now ride the clock, not the sample count.
+- The PpgDex motion gate now sees a shake across gravity. It read the size of the acceleration vector, so 300 mg on X with gravity on Z rejected no beat. Each axis now has its own slow baseline, and the gate reads the size of the difference from it. On each of three still nights, the share of rejected beats stayed inside the line that the test set before the read.
+- The neutral chips of the PpgDex overview now have a background and a border. They are the two CPAP chips, and the perfusion chip when the perfusion has no grade.
+- PpgDex shows one SDNN on the page. The hero and the bench card printed the SDNN of the whole record. The tile and the table row printed the median of the 5-minute values. One page could then show two values in two colours.
+- When a root helper that the daemon starts through `proc_util.py` runs past its time limit, the daemon now stops the helper too. Before, it stopped `sudo` only, and the helper went on as root after the daemon reported the timeout. The daemon now sends SIGTERM first, waits 1 second and then sends SIGKILL. When SIGKILL was necessary, the log says so.
+- PulseDex, OverDex and the Data Unifier now read a comma-separated RR file by its columns. Before, only a semicolon or a tab made a column. A row such as `2026-01-10 22:00:00,800` gave the intervals 2026, 22 and 800, with no warning. A made-up recording of 10 minutes at 75 bpm read as 96 minutes at 30.5 bpm. Our guides for the Wahoo and COOSPO straps ask for a file of this kind.
+- The PulseDex cross-recording trend reads recordings of one length. SDNN grows with the record length, so short readings beside whole nights gave a false trend. The block uses the length class with more recordings, and the longer class on a tie. A recording with no length counts as a spot reading.
+- The radio clock (`radioclock.py`) has two repairs (board #23203, ruling #23220).
+- A crash of the morning report no longer looks like a night with nothing to report. The report unit now fails with code 6, and the operator gets a message that the report failed. A bad byte in the air audit, or a device name with one word and a space, no longer stops the report.
+- A stop signal no longer leaves the Bluetooth radio or the Polar dock detached in the middle of a USB reset. The Bluetooth reset now also repairs a radio that already has no driver. Both scripts are root-owned copies on the box, so each needs a new install.
+- The power axis of the O2Ring now shows the radio state that the ring has, and it gives a pause its real reason.
+- **Each live runner now does the same duties, and a test reads the list of runners from the dispatch.**
+- **The sidecar note in each night folder gives the real name of each file.**
+- The reader of the sniffer captures has four repairs. It now reads the checksum flag of protocol version 3, so a good data packet counts and a bad one does not. A record that holds a header and no radio packet is no longer a witness for a connection. The advertising address counts only at its fixed place, so the same four bytes in a data payload are payload.
+- The nightly air audit said `OK` when no record of the capture could be read. The length of a capture counts every record, also a record that failed its checksum. Thus a full window of noise passed, with "0 foreign connects". Now the audit fails with the reason, and the line of the foreign connects says "not examined". The verdict object and the audit take the reason from one function. A capture with one readable record gives the same result as before.
+- The stale-file check also sees a brief whose name has a letter outside ASCII, a quote mark, a tab or a space.
+- The night archive now goes on after a bad night. Before, one night that failed stopped all later nights and the `stored/` and `cpap/` trees. The round now ends only when the link or the disk goes away. The status names each night that did not go, and the monitor shows the names.
+- `polar_mirror.py --redact` now refuses a folder where an earlier run left a personal file in full. It names each file, reads nothing from the device and changes nothing. Before, it kept those files and reported them as "already local".
+- **The treatment-response page ends each run correctly, and it shows only the result of that run.** An error in a run kept the lock, the heartbeat and the disabled Run button. Each run now ends through one function, and an error clears the result and names itself in the status line. A run with no scored patient, and a failed worker boot, left the result of the run before it on the page. Each now clears the cards, the table, the figures and the downloads.
+- **The sensor trio power page no longer loses a block of trials without a note.** A block that failed late was put back in the list, but no worker read it again. The run then said "done" on fewer trials. A block that failed each time held the run with no end.
+- Age a sample in real time in the box watchdog, and report a backward step of the CPAP device clock as a break. The daemon now publishes `last_sample_ms`, so a summer-time change restarts no live stream and hides no dead one. A CPAP frame with no stamp moves the owed time by its own samples.
+- The Wi-Fi join of the monitor now works for a network whose name holds a letter outside ASCII, a quote or a backslash. The join refuses a name that it cannot write safely. If the monitor saved such a network before this version, type its password one more time. The old saved key could never join.
+- Withings files: a file whose stamps hold no value is no longer a usable recording. The four adapters now name the reason. Before, they gave a usable recording with only empty samples.
+- **The Integrator gives no p-value for an apnea index that it refused, and the tile of confirmed events prints the reason.**
+- **capture-host:** after a restart, the CPAP auto-start waits for one live Therapy reading. Before, a Therapy row in the
+- An absent pulse no longer removes a true desaturation from the ODI.
+- CPAPDex now shows the difference between the live recording and the SD card with the sign that its label states. A value above 0 means that the live recording reads higher. Before, the sign was the opposite.
+- CPAPDex builds the same nights from one drop and from many drops, and a borrowed value must belong to the night.
+- The comparison of a live flow with the card flow now refuses a pair whose clock offset is outside its reach of 5 s. Before, it compared different breaths and still gave a scale, a bias and two limits.
+- Eight displays of CPAPDex now say only what the recording measured.
+- CPAPDex grades each second number on its cards and states the autonomic surges that have no time.
+- The SpO₂ rows of the full table use each session of the night.
+- The Data Unifier shows the list of the drop that the reader made last. A slower, earlier drop no longer replaces that list or its status line.
+- **A wrong clock on one night no longer moves another night.** The Integrator fitted one shift for each device, on the last file of that device, and moved each of its records. With two nights, a correct night then moved by the delay of the other one, or a late night stayed. The order of the files decided which. Each record now has its own fit and its own shift.
+- The ECGDex page prints the T-wave alternans figure with no red, no green and no "normal" or "abnormal". The figure is the largest difference between two averages, so noise can only raise it. On made-up beats with no alternans and 50 µV of noise, 16 of 200 records passed the 47 µV limit. The grade of the figure stays `experimental`.
+- The T-wave alternans figure of ECGDex keeps its size when a beat leaves the train. Two running averages take alternate beats. The turn went to the next used beat, so a beat that was left out could swap the two averages, and a true alternans cancelled. On made-up beats with a true 60 µV, one ectopic beat in 21 gave 13 µV.
+- EEGDex no longer names a `Calm` score. The node never computed it: its text gave a blend of band ratios with no weights defined. Each night showed a dash with a reason, and the guide showed a card.
+- This change repairs two faults in the charts of the EEGDex page. The dashed line of the slow-wave card now stops at zero, because power is never negative. The note below the chart says so when it occurs. The last time label of each chart over the night is now the end of the last epoch. It was the start of that epoch, 30 s early. No export changes.
+- **One rule now decides a flat run and a rail run that cross an epoch edge.** The full run must reach the limit. An epoch counts its own part when that part reaches the limit, and also when the part outside does not. One last sample of a flat epoch thus refuses no other epoch. A rail run of 30 samples, 15 on each side of an edge, now refuses the two epochs.
+- The band shares of a sleep stage in the EEGDex export now tell two cases apart. A stage that has epochs, none of them with a spectrum, gives the reason `no-spectrum-in-stage`. It gave `no-epoch-of-stage`, as if the night had none. Each stage also has a new field, `stageEpochs`, with the count of all its epochs. The field `epochs` keeps its meaning: the epochs behind the shares.
+- **The EEGDex texts now describe the one stage model that the page carries.** The registry, the guide and the (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- The CPAP card harvest accepts a file that is truly empty. The card must declare a length of 0, and the listing must print a zero size. Before, each run fetched such a file again and reported an error.
+- Make the OxyDex event study tool end its run with a verdict for each family of each set.
+- The fall-rate check of a desaturation now runs when there is no pulse.
+- **GlucoDex chart labels follow the display unit.** A read of `glucodex-render.js` found two faults, and each one has a test.
+- GlucoDex cross-night block: the GMI wear list follows the series, and its counts say what they count.
+- GlucoDex fusion card: two figures no longer have a colour from a limit of the app.
+- **The GlucoDex fusion card computes the slope that it names, and seven texts match their values.** A read of `glucodex-app.js` found them, and each one has a test.
+- bump: patch
+- GlucoDex shows the recording that the reader asked for last. A slower, earlier file writes nothing over it, and writes nothing after a synthetic run or Clear all. The file name shows when the figures of that file are on the page. The message about a refused file names that file.
+- **Four small repairs to the GlucoDex page.** A read of `glucodex-render.js` found them, and each one has a test.
+- The CPAP card harvest refuses a file name that is not one path segment. It names the refused file in its errors and fetches the other files.
+- **HRVDex shows no band share above 100 %.** An HF of 2500 in a total of 3000 with a VLF of 1000 gave an HF share of 125 %. When one of the three shares is above 100 %, all three are now absent. The page gives the reason in an alert.
+- HRVDex: the body-surface card names the formula that it uses.
+- HRVDex: four cards have names that say what the numbers are. The numbers do not change.
+- **The all-night charts of HRVDex draw one kind of SDNN.** A median of short windows and the SDNN of a whole recording are different statistics. One line through both showed a step with no change in the person.
+- **The HRVDex export states an envelope that holds every recording.** `coverage.spanSec` ended at the start of the last row. One night of 8 h thus had an envelope of 0 s beside 28,800 recorded seconds. It now ends at the latest end of all rows.
+- **HRVDex adds no measurement for an export that holds no HRV.** An export with a start and a length but no HRV values became an all-night row with no values and no reason. HRVDex now adds no row and names the cause. An export that gives the reason for its absent values keeps its row and that reason.
+- **HRVDex refuses a cell that holds more than one number.** A total power of `3 245` read as 3, because the reader stopped at the space. A cell such as `60-70` read as 60. Each one is now an absent value. A unit after the number, such as `60 ms`, still passes.
+- **The SDNN and rMSSD tiles compare two recordings of one kind only.** The change `vs prev` could compare a whole recording with a median of short windows, or a night with a spot reading. The change then came from the method.
+- The Integrator keeps an undecided ambulatory state as undecided.
+- The LINK sidecar now has one row at each connect and at each disconnect, with the time of that change. Before, the
+- **The longitudinal view does not count 0 readings left out for a date that it stored before it counted them.**
+- **A complete Muse night no longer reads as cut.** The recorder writes a header as the first line of each raw Muse file. The reader counted that line as a damaged row, so EEGDex marked each complete night as truncated in the export and in the stored review.
+- The result object of the cohort page `nights-icc-analysis` keeps the key of each arm. An arm with no estimate has `icc1: null`, its count of subjects and a reason in `iccReason`. This applies to `metrics` and to `latent`. Before, the key was absent, and a reader could not tell "no estimate" from "no such arm". The reason is `too-few-subjects` when fewer than two subjects have two occasions. The other numbers of such an arm are null.
+- The OxyDex accuracy harness no longer counts a difference that it did not measure. Only the tests use this module, so no bundle moves.
+- OxyDex no longer reads a night with no usable motion column as asleep from end to end. Wake needs a motion value, so such a night had no wake test. The Asleep / Awake strip of that night is now absent, and the export names the reason: `motion-column-absent` or `motion-column-stuck`. The night view says the same where the chart would be. An epoch with a pulse but no motion value is now unscored, never Asleep, and the view gives the unscored minutes. A night where each epoch has at least 15 motion readings exports the same bytes as before.
+- The clock chip of the acquisition panel is green only for `device+host`. A recording with one clock, or with no clock, also showed a green chip.
+- The ECGDex and MotionDex pages say "Side" for a lateral body position, and no longer left or right. For the same gravity direction ECGDex said left and MotionDex said right, and no record gives the correct sign. The two shares add up to one. Each export keeps its keys and its values.
+- Draw no trace point for a PpgDex scope sample that is no number. Draw no line for such a chart mark and no Poincaré pair for such an interval.
+- Send the parsed record of a PpgDex adapter across the frame, so the orchestrated road keeps the counter-step scan.
+- Give the PpgDex pulse width as null with a reason when the pulse has no half-amplitude crossing after the peak. Name the quality limit when it removes each beat of the template. Draw no mark for an absent index on the pulse chart. Give a flat template a null width with the reason `no-pulse-amplitude`.
+- PpgDex shows the session of the drop that the reader made last. A slower, earlier drop adds its sessions to the list and leaves the view alone, and the message says so. After Clear all, a file that is still in its read adds nothing. An older copy of one night no longer replaces the newer copy.
+- Take the zone off a PpgDex host stamp before the fraction is read. A file with zoned stamps then keeps the gap check of its row stamps.
+- **The report of the BlueZ probe read a refused stop as the end of a scan.** (`CAPTURE-DEVICE-CONTRACT-2026-12-24-BRIEF.md`)
+- **The PulseDex comparison card takes its signs from the kinds of the two files, and one unreadable stamp no longer stops the match.**
+- PulseDex shows the recording of the drop that the reader made last. A slower, earlier drop adds its recordings to the list and leaves the view alone, and a message names it. The file name shows when the figures of that file are on the page, so it no longer stands above the figures of another file. After Clear all, a file that is still in its read adds nothing.
+- PulseDex: the row "OTR" is now "SNS/PSNS over pNN50", and it gives no verdict. The numbers do not change.
+- **`tools/run-check.mjs` refuses a flag that it does not know.** It ignored such a flag and started the full gate, so `--help` and `--step=lint` ran all 86 steps. It now exits with 2 and lists the known flags before a step starts. It also refuses `--steps` with a space, an empty list and a second `--steps=`. The form `--steps=lint` does not change.
+- Give the seam count as unknown when PpgDex or PulseDex cannot read the seam sidecar. The reason is `seam-sidecar-unreadable`. Such a file has no parameter line, no column header, no final line and no data row. Before, PpgDex gave 0 seams, and PulseDex gave a reason about a device clock. A sidecar with a header and no row keeps its 0.
+- The signal-quality table and the clock-drift panels print the reason when they have no number. On an ECG recording with no time reference, two drift panels showed only a title. The code counted absent windows as points of a line. Each empty panel now states its reason, and a recording with one window has a reason of its own.
+- A test of the Verity survey probe waited 20 ms for a reply inside a limit of 50 ms, and a loaded computer missed that
+- **The sensor trio power page can finish a run in the worker lane again.** The worker did not send four counts that the page adds, so the run stopped with an error. The worker now sends its full answer. An error in the page also ends the run and frees the Run button.
+- fix(tools): a resumed mutation run refuses the verdicts of an older test suite
+- `tools/acc-shared-movement.mjs` counts movements, and no longer peaks. The old share divided the matched anchors by the chest peaks. An exact copy of a movement with more than one peak thus gave less than 1. The new `movementShare` divides the confirmed movements by the measured movements. It replaces `corroborated`. (`EXTERNAL-METHODS-SURVEY-2026-08-20-BRIEF.md`)
+- Offer a night to the archive again when a file changes, also after the box clock went back.
+- Close three small gaps in the clock checks of the capture box.
+- This change repairs five small faults of the CPAP state.
+- Read the exit code of the address step when the capture box joins the CPAP card.
+- The CGM variability tool counts `LOW` cells, names the side of a tail, reads the unit and prints a verdict.
+- **The clock page of the capture box now says "ok" only when chrony uses the NTP servers.** (`VIGIL-GPS-STRATUM1-2026-10-10-BRIEF.md`)
+- **The clock recovery tool names a night link that it cannot open.**
+- Keep a night that still records active after a step of the box clock ahead, until its true settle time.
+- `tools/cpap-oxy-couple.mjs` moves the CPAP stamps by the measured shift of the night. A night with no measured shift is not in the score. Before, the tool compared the clock of the device with the clock of the ring, and a wrong device clock hides a real coupling. Each night that it does not score has a count and a reason.
+- The tool that compares the CPAP oximeter with the ring gave numbers for nights that did not match, and lost desaturations after one high sample. This repairs nine faults. No app changes.
+- CPAPDex no longer gives a RERA index of 0 for a night on which the device counted RERA events.
+- Some nights showed an AHI of 0, or an AHI that was too low, although the machine had scored events. This happened when two sessions started inside one minute. The waveforms of the second session went to the first one, and the scored events of the second session left the night.
+- The cross-night blocks of ECGDex, MotionDex, OxyDex and GlucoDex treat absent or impossible input correctly.
+- This change repairs the same absence faults in four cross-night blocks.
+- The cross-night slope basis names the fit that gave a value.
+- fix(tools): a hole of unknown length in the ECG takes out only the samples that it moves
+- The median-beat chart of ECGDex marks the T peak only when the beat has a T wave. Before, the chart put the amber dot on a deviation of noise, and the line below the chart said "T not resolved". The P dot had this condition already.
+- EEGDex puts each epoch at its own time, counts a hole as a hole, and says which night a model file scores.
+- The EEGDex reference guide has a card for each of its 37 metrics. Before, it had 25, and it said that its cards came from the manifest. The new cards are the six facts of the signal-quality table, the sample rate and the recording span. The others are awakenings, stage transitions, the band shares by stage and the NREM delta power.
+- EEGDex refused a night, and a model file that came after it still said "it scores this night". The line now says that the page refused this night and that the model scores the next one.
+- EEGDex shows each field of a re-loaded export as text. Thirteen fields of the hypnogram legend and of the band card had no escape. A changed export file could put markup in the page through them. A band share that is not a number from 0 to 100 draws no segment.
+- The EEGDex review names an old stage name, and it counts the stretches behind the slow-wave decay.
+- EEGDex reads four more common channel labels, and its page says why a result is absent.
+- The export of a night now names each ECG or PPG fragment that the merge left out because it has no valid start time. `recording.timing.noStartLeftOut` gives the reason, the number of samples, and the rate and length of each fragment. Before, only a warning on the console gave the number. A night whose fragments all have a start gets no new field.
+- **The GlucoDex dawn chart shows a fall.** The per-day dawn chart had a floor fixed at 0. A day on
+- GlucoDex guide: the limits on the page are the limits that the app uses.
+- GlucoDex wiring page and the Libre guide: the text agrees with the code.
+- fix(glucodex): the Libre adapter carries each field of the parser, and a low mean is not ok
+- Name an old memory peak on the line after a failed reset, too.
+- Make the two memory readers of the capture box report four absences that they showed as figures.
+- The MotionDex timing census reads the source, the verdict and the reason from one object. Before, the refusal of one object could count against the source of another. A source that is not a string now counts as unknown.
+- **The night pages keep the time of a CPAP file that has gaps, and they name what they left out.**
+- Make the Nights index refuse the hours and the coverage of a stream whose clock went back (reason `clock-seam`).
+- The OxyDex sleep stager states the measured seconds of each epoch.
+- **The three-sensor hat with one correlation for each pair now gives the same answer in each unit.**
+- fix(tools): the PAT tools read a seam file of unreadable rows as unknown, and they print the rows they could not read
+- The PMD opcode sweep counts only a reply that names the opcode that it sent. It reads the state after each opcode, and it stops at a change or at a read with no answer. It refuses to start while a measurement runs, and it never stops a recording that it did not start. A lost link keeps the map in the report. The exit code is 1 for a change or an unread state, and 2 when the tool could not look.
+- A Polar frame shows a small loss before it as a gap.
+- **The radio probes refuse a status file from before the last start of the box.** (`CAPTURE-DEVICE-CONTRACT-2026-12-24-BRIEF.md`)
+- Judge a night again when its probe declaration changes after the verdict, for a new mark and for a mark that somebody took back. Before, the stored verdict stayed until the data or the judge code moved. (`SOLID-NIGHT-COWEAR-AND-PROBE-2026-10-13-BRIEF.md`)
+- Declare a probe night when the trace of the heap probe meets the band of the night, 18:00 to 10:00. Before, a line `heap probe: ARMED` declared the night, although the trace had ended before the evening or no trace ran. A trace after 06:00 declared nothing, because the window of the audit ended there. (`SOLID-NIGHT-COWEAR-AND-PROBE-2026-10-13-BRIEF.md`)
+- Show the number of healthy links on the radio card of the monitor when one link is not healthy.
+- **The tools say when the committed bundles are older than their source.**
+- The regeneration tools now build from the input files of the checkout that they run in.
+- The ResMed adapter of the Data Unifier and OverDex now takes the first session with a readable flow. Before, it read the first session only. It thus refused a night that opened with an event file alone, although a later session had a flow. The start time comes from the same session as the flow.
+- `npm run check` no longer leaves the programs of a step behind. A stopped runner could not stop its step, because the call that waits for a step blocks every signal handler. A new small program, `tools/run-step.mjs`, now runs each step in a separate process group. It stops that group when the step ends, and also when the runner ends for any reason. A program that ignores the first signal gets SIGKILL after 3 seconds.
+- The recording guard of the three setup scripts sees a live CPAP stream. It asks the two folders that the config names for a file in progress. Before, it answered quiet when only that stream recorded, and the restart cut it.
+- Keep the complete seal of a night that lost a file, also when a new file hides the loss. Hold that refusal on each later pass.
+- The script that switches the night seal on no longer removes the automatic start of the daemon before its restart.
+- Stage engine: the two functions that scored a night from an unchecked model file are gone.
+- **The `stale-file` check no longer fails a branch that holds the text of main.** A Mergify batch keeps its base after the PRs before it merge. The check then named a guarded file as stale, although the batch held the same content as main. On 2026-12-26, 6 of the 49 newest queue batches failed for this reason, and each one cost a PR its place in the queue.
+- Accept a stored target on its second validation, ask for the mount before each cycle, and refuse the captures folder as a destination.
+- fix(tools): the copied-body finder and the probe coverage report say what they did not read
+- fix(tools): the copied-body finder reads the whole repository in seconds, and compares names by scope
+- Publish the share of the expected rows beside the span of each stream on the capture timeline (`row_share_pct`).
+- Draw the time inside a capture file with no row as `gap` on the timeline strip, and not as `captured`.
+- **The random generator of the sensor trio pages loses no bit now.** The generator of the page and of its worker used a shift that keeps the sign. It reached half of the states that it can hold, and one seed made it stop at 0. Now it is the generator of the WebGPU lane.
+- fix(trio): the matrix panel of the night page gives its refusals in words
+- **The sensor trio power page now tells when a run draws more random numbers than its generator holds.** The page permits 10,000,000 trials for each cell on the GPU. Such a run uses each number of the generator many times, so its windows share numbers. The line below the table of minimum windows now gives the ratio for the largest cell. The file `stats.json` holds the counts.
+- fix(trio): the night page has words for each refusal of the corner solver
+- The update watch keeps a list of the releases that the fleet refused.
+- **The updater of the capture box now lets git finish the clean-up of its store.** (`VIGIL-AUTO-UPDATE-2026-08-04-BRIEF.md`)
+- **The updater of the capture box now reads a run that systemd stops as a failure. The 2-minute tick no longer restarts onto a checkout that the hourly run refuses.** (`VIGIL-AUTO-UPDATE-2026-08-04-BRIEF.md`)
+- **The full-tree check of the markup sinks no longer stops on an old exemption for HRVDex.**
+- The Wi-Fi list of the monitor page now marks a network that takes only a company login with a user name. Before,
+- `ADAPTERHCI.csv` has a new last column, `bluez_lists`: what BlueZ says of each radio at each poll. The column is empty when BlueZ gives no answer. An old file keeps its bytes, and the new header goes in one time below the old rows.
+- fix(tools): the adoption delta keeps a measured verdict, counts an INVALID result, and refuses a torn block before it writes
+- A device `night_need_pct` that is not a number from 1 to 100 no longer stops the alert poller. The box uses the figure of the model and names the value in one warning. The box refuses a boolean.
+- An alert email address must hold no space, control or format character of Unicode. Four such characters passed before.
+- capture-host: `allan.stability` now cuts the series at each hole for every key of the record. Before,
+- Five absence faults of `capture-host/allan.py`. `segments_by_gap` cuts a series also where a sample
+- The daily pull from the box keeps the old copy of a file that changed.
+- **The AS11 pull reader stops a spool round on each device error and on each frame of the wrong shape.** Before, only `ERROR_DATA_UNAVAILABLE` ended a round. A round with another error status waited for the timeout of the caller. A frame of the wrong shape raised a plain Python error. In both cases the ledger called the stop `transport`. Now each `ERROR_` status and each frame of the wrong shape raise `As11Error`, so the ledger records a protocol stop.
+- fix(capture-host): a restart in therapy keeps the manual stop and the count of failed starts
+- The check of battery ageing now keeps its list of read nights for each device. A sensor that you add later
+- fix(tools): the block precision study compares its arms on the nights that both arms pool
+- fix(tools): the bus confidence check counts its sites, and reads a value that the formatter wrapped
+- **The clock page of a night finds the large clock steps, and it says what it did not examine.**
+- fix(analysis): the clock page gives the recorded time without a step of the host clock
+- **The CPAP continuity check reads an interval only when it is a finite real number.** The check took the interval of a device frame through `float()`. An interval of infinity before a drop made a hole of one hour read `verified-continuous` with a gap of 0. NaN or infinity inside a session made a hole of two hours count 0 stalls, and NaN before a drop raised an error. `True` read as an interval of 1 ms.
+- A click on Start no longer deletes the CPAP recording of the session before it.
+- Correct the CPAPDex time of periodic breathing and the 30-day compliance.
+- **Five setup scripts of `capture-host` check the result of each step, and one duplicate script is gone.**
+- fix(eegdex): a continuous EDF+ file keeps the fraction of a second in its start
+- fix(tools): the effort study leaves a gap out of its figures, and counts each apnea that it cannot place
+- The password of `expose-monitor.sh` covers each site, and the last check proves it on each one.
+- **The CPAP card harvest needs no broad root right.** The new helper `tepna-cpap-wifi.sh` has four fixed verbs, writes the config itself, and takes the network name and the key on standard input. The harvest refuses a copy of the helper that the service user can write.
+- Three `capture-host` setup scripts now check first and report a failed step. The old dongle flasher names the current brief first, and a flash needs `--old-image`. It writes to the one Nordic bootloader and fails when no new radio comes back.
+- The daily timing table of the capture box now gets its data. The fold script passes the journal on standard
+- **A self test that runs `git init` now drops the git variables of its caller.** Before, a caller that exported `GIT_DIR` gave the self test its own repository. The test then wrote its commits, refs and settings there. In a made-up repository, 24 of 28 self tests did this, and five of them ended with exit 0.
+- The equivalence ledger loses sixteen GlucoDex entries of `detectClampSaturation` that were not equivalent. It also loses one entry whose line left the source. New tests hold the two vendor bands of the clip check at each edge: 53 to 57 and 195 to 205 mg/dL. They also hold the two vendor names, a hard rail of exactly 10 times, and the three limits of a pile-up at their exact value. Each of the sixteen mutants now fails a test.
+- HRVDex: the two Recovery Index alerts ("Rest day indicated" and "Recovery above baseline") read the day-to-day spread of the person. Before, a fixed line of 0.85 or 1.1 against the mean of the 7 days before decided the alert. Now an alert also needs a second test. The ln rMSSD of the day must be beyond a one-sided Student t prediction line (alpha 0.05). That line comes from the ln rMSSD of the baseline days.
+- fix(capture-host): the memory curve and the backoff curve keep their order in a repeated hour
+- `tools/land-pr.mjs` reads its PR number correctly, and it waits when GitHub blocks a merge.
+- **The merge driver of the mutation ledgers keeps a deleted module deleted.** When one side deleted the last entry of
+- fix(tools): the equivalence ledger loses six entries that the source no longer supports, and three tests kill the mutants they excused
+- **The Muse device clock keeps its length across a silence, and one lost control fragment no longer hides the later replies.** The tick of the headband folds at 0.268 s. Before, a silence with lost packets of more than 0.134 s lost whole folds, and the clock could step back. The motion file holds no packet header, so no reader could repair it.
+- fix(tools): the mutation triage writes the full mutated line, keeps its backup, and reports what it did not read
+- capture-host: three small repairs from two module reads.
+- The night check `nightcheck-coverage-census` now counts devices, not files. Each device of the config must have a stream file that holds bytes. A device with none gives SHORTFALL, and the reason names it. Before, one file of the ring gave PASS for a night with no chest strap file. A device with `optional: true` in the config is not asked for a file.
+- The Nights list no longer shows a derived tool as ready on a file that holds no row. A file of 0 bytes is in no cell. A required file must hold one stamped row, so a header alone makes no tool ready.
+- **The OverDex seal reader refuses bytes after the payload.** The signature holds the header and the payload only, so nothing checks a byte after them. The page now refuses such a seal as `payload`, and names the count of bytes.
+- **The O2Ring opcode sweep counts only a reply with the right opcode. It checks the effect on a live frame of the right length, and exits 2 when it could not look.**
+- The count of pages that the daily page cap held now counts each alert one time. It counted each attempt before. An alert that the board refuses is in the count of failed board posts. It goes in the held count when the board takes it.
+- The PAT tools read the final line of a seam file. When that line is absent, or when it shows a failure, the tool names the leg as not fully examined. Before, such a file looked the same as a clean one. The tools refuse no night for it, and no figure changes.
+- PulseDex: the two-signal compare card draws again, and a loaded reference no longer stops the next recording.
+- fix(capture-host): two Polar probes name what the device did not say
+- PPGDex: a value that is no number is no beat, and a dropped inertial row has a count.
+- PPGDex: the device beat check pairs each marker with the true foot, and a record with no beat names the test that removed its beats.
+- PpgDex keeps the size of a clock step between two offset segments. The device counter of the ring or
+- PpgDex, OxyDex and ECGDex refuse a row of a runs sidecar that has an empty start field. Before, the empty field read as sample 0 and the row became a run from the start of the record. The start is a whole number, 0 or more. The count is a whole number, 1 or more.
+- `tools/pr-open.mjs` stops before the push when its branch has an open PR already. It counts the open PRs of one bird over each suffix that the bird owns. It refuses a branch whose suffix the roster does not hold, and it refuses an `--as` name that is not the bird of the suffix. The new flag `--relay` lets one bird push for another, and the note names the two birds.
+- The morning report, the sniffer script, the RSSI helper and two sensor probes now show a failure as a failure.
+- The probe batteries now tell small numbers apart. Before, each number kept six decimals only, so 3e-7 and 4e-7 gave one answer. A mutant that changed such a value then read as equivalent. Below 1 the batteries now keep nine significant digits. No app changes.
+- fix(tools): the probe batteries repeat their own answers, and their digest reads each member of a long list
+- capture-host: the USB probe of the Polar dock marks a reply that did not end.
+- capture-host: the USB probe of the Polar dock gets four small checks.
+- fix(capture-host): a second cancel no longer stops the end of a child before the SIGKILL
+- fix(capture-host): a cancel of a command that runs also ends its child
+- **The O2Ring pull refuses a START reply with no size, and a recovered commit no longer writes the disk size as the reported size.**
+- The status of each radio now says whether BlueZ lists it (`bluez_lists`). A radio can be up and answer the kernel while BlueZ does not list it, and then no sensor can connect on it. The value is empty when BlueZ gives no answer.
+- `release-land` now stops a release when `main` moved below the stamp. The second run of release 5.0.0 failed after `main` moved, and the tool gave no warning. The tool reads `main` again before the gate, before the commit and at a resume between the commit and the merge. It stops with the reason `main-moved` and the list of files. A file stops the run when the release tree changed it also, or when a build reads it.
+- fix(capture-host): the ring evidence envelope reads PARTIAL for a short body, UNKNOWN for no trailer, and no end across a clock seam
+- `capture-host/deploy/seal_config.py` refuses a config that is not UTF-8 with exit 3 and a sentence. Before, it ended with a traceback and exit 1. It also refuses a config that is a symbolic link when a write is due, and it names the target. Before, it put a plain file in the place of the link, and the target kept the old text.
+- **The seal audit, the two seal readers and the sealer close four gaps.**
+- `run-tests --jobs=auto` counts 1.6 GB for each shard, and no longer 1 GB. The kernel stopped two full gates in the test step on 2026-12-24. One had 3 shards under a cap of 5 GB, and one had 5 shards under 7 GB. Those caps now give 2 and 3 shards. The same tests run, in fewer processes.
+- **A clock rate is quotable only where the points cover the span.** `clock_offset.estimate` read the span from the first point to the last point. One far point gave a recording of 17 minutes a baseline of 8 h. With that point 300 ms early, `certified` and `skew_quotable` were both true at -10.4 ppm for a true rate of 0.
+- The CPAP spool decoder reads the ledger with the rule of the writer for a committed round. A torn or foreign ledger line no longer stops the inventory, the archive step and the decoder. A round file name must be a plain base name. A record start or zone that names no day gives no day, and the decoder counts it as a problem. The decoder now reports a field given two times inside a metric or a session, as it does for a record field.
+- The CPAP spool ledger keeps each row after a torn last line. A line that is no text or too deep no longer stops a restart. The same holds for a row with a key that is no text. A next address must have the shape of a whole device stamp, so no round goes to a file outside the store. A pass ends when the device points at an address that the pass asked before.
+- When a root step of the CPAP link or of the daemon control passes its time limit, `sudo` now gets a stop
+- **The mutation suite removes its own record on each exit, and no other record.** Before, only a clean end of a sweep removed `suite.pid`. A sweep that gave up or crashed left the record behind. A suite that ended first also removed the record of a second suite, and `--kill` could then not find the second one.
+- fix(capture-host): the swallow report keeps two survivors apart and compares the owner of a call
+- fix(capture-host): the swallowed-argument count sees an argument removed at the end of a call, and reads the def of a fake in its own scope
+- The `capture-host` app sync, the deploy script and the watchdog report what they did not do.
+- `tepna-sysfiles.sh` reports success only when the check compared at least one file. Before, an empty check script exited 0, and the helper reported success. An exit code of the check itself does not change.
+- The check of the installed system files compares more, and its exit code says more.
+- **The check of the installed system files no longer reads "in sync" after a reload that failed.** When systemd or udev does not reload, a mark stays on the disk. Each later check then reports the owed reload, and each later install tries it again until it works. The updater writes one warning line for each check script that is absent.
+- The tool for the BLE coexistence matrix now writes each window to its file when that window ends. Before, it
+- - **The trio batch reads the stored ring file of `capture-host`.** The name of that file holds no device id, and the batch wanted one. The id is now optional.
+- **The updater can now send its phone alert, and a late unit install restarts the daemon.** The box runs a short tick every 2 minutes between the hourly updates. That tick exits 0 and cleared the failure count, so the count never reached 2 and no alert was sent. Now only a full run clears the count. A run that finds the lock busy, or that holds its pull for a fold, changes nothing.
+- A withdrawal record keeps its earlier lines when a write fails. `verdict.withdraw` writes a temporary file and then puts it in place. Before, a full disk emptied the record, and the caller reported the loss of the new line only.
+- This change repairs four faults of the Verity SDK trial script and one fault of `check.sh`.
+- **The Wi-Fi uplink helper keeps its files in a folder of root, and it checks each byte of its input.**
+- `wt-done` no longer removes the worktree of an open PR when GitHub does not answer, or when the shell stands outside a repository. A failed read of the PR now refuses under each flag.
+- fix(tools): the adoption check reads a sample of `xerj-load`, and the row holds no cap
+
+---
+
 ## [4.0.0] — 2026-12-24
 
 ### Added
@@ -6368,7 +6752,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v5.0.0...HEAD
+[5.0.0]: https://github.com/Plantucha/Tepna/compare/v4.0.0...v5.0.0
 [4.0.0]: https://github.com/Plantucha/Tepna/compare/v3.14.0...v4.0.0
 [3.14.0]: https://github.com/Plantucha/Tepna/compare/v3.13.0...v3.14.0
 [3.13.0]: https://github.com/Plantucha/Tepna/compare/v3.12.0...v3.13.0
