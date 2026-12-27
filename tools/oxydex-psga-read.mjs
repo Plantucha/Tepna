@@ -18,9 +18,11 @@
  * the road of the page (`oxyNetStages`) on each night, and it runs only when B1 passes. The method is in
  * the pre-statement (PRE below). The tool opens no record until that text has stamps that verify and
  * names the deciding files by SHA-256. It prints totals only: no record name and no figure of one night.
+ * A file that the disk refuses, or that ends early, stops the run before gate B1 with exit 2. Then the
+ * tool prints no figure, and it names each such file with its error code on the error stream.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,8 +38,8 @@ import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = 'tools/oxydex-psga-read.mjs';
-/* The stamp gives the file its date. Until then this name matches no file, and each read refuses. */
-const PRE = 'pre-statements/oxydex-psga-read.md';
+/* The stamped text. While it is absent, each read refuses. */
+const PRE = 'pre-statements/2026-12-27-oxydex-psga-read.md';
 const MODEL = 'oxy-klimbat-feature-net-v0.4.0-f16.json';
 export const NAMED = [
   TOOL,
@@ -291,24 +293,30 @@ export function readB2(nights, parsed, score = oxyNetStages) {
   return { errors, refusedNights, refusedEpochs, main: viewOf(rows), longSleep: viewOf(rows.filter((r) => r.sleep >= RULE.SECOND_VIEW_SLEEP)) };
 }
 
-/** `records` = an iterable of functions that load one record. A wrong count of them opens no file. */
+/**
+ * `records` = an iterable of functions that load one record. A wrong count of them opens no file. A file
+ * that the tool cannot read must not make the set smaller, so after the last record it stops the run
+ * before gate B1. `faults` = [{ file, code }].
+ */
 export function read(records, model, { score = oxyNetStages, draws = RULE.DRAWS, expect = RULE.RECORDS } = {}) {
   const loads = [...records];
   if (loads.length !== expect) return { found: loads.length, admitted: 0, out: {}, b1: null, b2: null };
   const parsed = parseNet(model);
   const out = {};
   const nights = [];
-  for (const load of loads) {
+  const faults = [];
+  for (const [i, load] of loads.entries()) {
     let n;
     try {
       n = admit(load());
     } catch (e) {
-      /* A system error message can hold a path, and a path holds a record name. */
-      n = { why: `a file that the tool cannot read (${e.code || e.name})` };
+      faults.push({ file: e.file || `record ${i + 1}`, code: faultCode(e) });
+      continue;
     }
     if (n.why) tally(out, n.why);
     else nights.push(n);
   }
+  if (faults.length) return { found: loads.length, faults, b1: null, b2: null };
   const sum = (k) => nights.reduce((a, n) => a + n[k], 0);
   const base = { found: loads.length, admitted: nights.length, out, otherMarks: sum('otherMarks'), epochsAfterLastMark: sum('afterLast'), nightsWithNoHeaderClock: sum('noClock') };
   const b1 = gateB1(nights, { draws });
@@ -316,6 +324,17 @@ export function read(records, model, { score = oxyNetStages, draws = RULE.DRAWS,
 }
 
 /* ── the files of the set ────────────────────────────────────────────────────────────────── */
+
+const faultCode = (e) => e.code || (e.message === 'short file' ? 'short file' : e.name);
+
+/** Do `fn(path)`, and give an error the name of its file. An error of `readSync` holds no path. */
+function onFile(path, fn) {
+  try {
+    return fn(path);
+  } catch (e) {
+    throw Object.assign(e, { file: basename(path) });
+  }
+}
 
 /** The start in an EDF header, `hh.mm.ss`, as a second of the day. Null when it is no clock time. */
 export function headerStart(text) {
@@ -351,6 +370,8 @@ function edfSeries(path) {
   try {
     const h = Buffer.alloc(65536);
     const head = h.subarray(0, readSync(fd, h, 0, h.length, 0));
+    /* A header that ends early is a fault of the copy, so it stops the run. */
+    if (head.length < 256 || head.length < 256 * (1 + Number.parseInt(head.toString('latin1', 252, 256), 10))) throw new Error('short file');
     const hd = edfHeader(head);
     if (!hd) return { why: 'an EDF header that the tool cannot read' };
     const one = (labels, lo, hi) => {
@@ -373,10 +394,11 @@ export function* setRecords(dir) {
       if (!isFirstHour(r.files[0])) return { why: 'the first hour file is absent' };
       if (!r.complete) return { why: 'an hour file is absent' };
       const rml = join(base, 'APNEA_RML', `${basename(r.key)}.rml`);
-      if (!existsSync(rml)) return { why: 'no scoring file' };
-      const m = stageMarks(readFileSync(rml, 'utf8'));
+      /* `existsSync` calls a file absent when the disk refuses it. This call throws then. */
+      if (!onFile(rml, (f) => statSync(f, { throwIfNoEntry: false }))) return { why: 'no scoring file' };
+      const m = stageMarks(onFile(rml, (f) => readFileSync(f, 'utf8')));
       if (m.why) return m;
-      const parts = r.files.map(edfSeries);
+      const parts = r.files.map((f) => onFile(f, edfSeries));
       const bad = parts.find((p) => p.why);
       if (bad) return bad;
       const joined = hourJoin(parts);
@@ -386,13 +408,24 @@ export function* setRecords(dir) {
     };
 }
 
+/** `read` on the folder of a set. A folder that the tool cannot list is a fault too, and no record opens. */
+export function readSet(dir, model, opts) {
+  let records;
+  try {
+    records = [...setRecords(dir)];
+  } catch (e) {
+    return { found: 0, faults: [{ file: basename(e.path || 'the folder of the set'), code: faultCode(e) }], b1: null, b2: null };
+  }
+  return read(records, model, opts);
+}
+
 /* ── verdict and lock ────────────────────────────────────────────────────────────────────── */
 
 /** The verdict is that of gate B1. Read B2 has no pass line, so it has no verdict. */
 export function verdictObject(r, { commit, commitReason, at } = {}) {
   const { b1 } = r;
   const whole = r.found === RULE.RECORDS;
-  const status = whole ? b1.status : 'UNKNOWN';
+  const status = whole && b1 ? b1.status : 'UNKNOWN';
   const checked = b1 ? b1.parts.all.nights : 0;
   return makeVerdict({
     gate: 'oxydex-psga-read-b1',
@@ -402,12 +435,28 @@ export function verdictObject(r, { commit, commitReason, at } = {}) {
     criterion: { name: 'conditions of gate B1 that the stages and the pulse miss', threshold: 0, unit: 'conditions', direction: 'lte' },
     result: { missed: b1 ? b1.missed.length : null, b2Ran: r.b2 !== null },
     evidence: [TOOL, PRE],
-    reason: whole ? [...b1.missed, ...b1.short].join('; ') || null : `the folder holds ${r.found} records, and the text says ${RULE.RECORDS}`,
+    reason: r.faults
+      ? `the tool cannot read ${r.faults.length} files or folders, so gate B1 did not run`
+      : whole
+        ? [...b1.missed, ...b1.short].join('; ') || null
+        : `the folder holds ${r.found} records, and the text says ${RULE.RECORDS}`,
     tool: TOOL,
     commit,
     commitReason,
     at
   });
+}
+
+/** What the run prints, and its exit code. A run that a file stopped has no figure and exit 2. */
+export function report(r, stamp) {
+  const verdict = verdictObject(r, stamp);
+  if (r.faults)
+    return {
+      out: JSON.stringify({ verdict }, null, 1),
+      err: ['STOPPED: the tool cannot read these files or folders, and gate B1 did not run.', ...r.faults.map((f) => `${f.file} (${f.code})`)].join('\n'),
+      code: 2
+    };
+  return { out: JSON.stringify({ ...r, verdict }, null, 1), err: '', code: exitFor(verdict.status) };
 }
 
 export function lockRefusal(root = ROOT, check = verify) {
@@ -760,7 +809,38 @@ function selftest() {
         r.out['no scoring file'] === 1
     );
     ok('B2 does not run when B1 does not pass', r.b1.status === 'UNDERPOWERED' && r.b2 === null && ran === 0);
-    ok('a file that breaks is out with no name of the record', ((q) => !/rec-/.test(JSON.stringify(q)))(read([() => readFileSync(join(root, 'rec-zz'))], model, { draws: 5, expect: 1 })));
+    /* A link to itself and a link to the memory of a process are files that the system refuses to read. */
+    const broken = (name, plant) => {
+      const at = join(root, name);
+      const id = 'rec-x';
+      mkdirSync(join(at, 'V3', 'APNEA_EDF', id), { recursive: true });
+      mkdirSync(join(at, 'V3', 'APNEA_RML'), { recursive: true });
+      const file = { one: join(at, 'V3', 'APNEA_EDF', id, `${id}[001].edf`), two: join(at, 'V3', 'APNEA_EDF', id, `${id}[002].edf`), rml: join(at, 'V3', 'APNEA_RML', `${id}.rml`) };
+      const from = { one: join(root, 'V3', 'APNEA_EDF', 'rec-a', 'rec-a[001].edf'), two: join(root, 'V3', 'APNEA_EDF', 'rec-a', 'rec-a[002].edf'), rml: join(root, 'V3', 'APNEA_RML', 'rec-a.rml') };
+      for (const k of Object.keys(file)) if (!plant[k]) writeFileSync(file[k], readFileSync(from[k]));
+      for (const [k, f] of Object.entries(plant)) f(file[k], readFileSync(from[k]));
+      return [...setRecords(at)];
+    };
+    const loop = (f) => symlinkSync(f, f);
+    const memory = (f) => symlinkSync('/proc/self/mem', f);
+    const cutTo = (n) => (f, whole) => writeFileSync(f, whole.subarray(0, n < 0 ? whole.length + n : n));
+    const faultOf = (name, plant) => read(broken(name, plant), model, { score: count, draws: 5, expect: 1 });
+    const faultLegs = [
+      ['a second hour file that the disk refuses', { two: memory }, 'rec-x[002].edf', /^E[A-Z]+$/],
+      ['a first hour file that does not open', { one: loop }, 'rec-x[001].edf', /^ELOOP$/],
+      ['a scoring file that the disk refuses', { rml: memory }, 'rec-x.rml', /^E[A-Z]+$/],
+      ['a scoring file that does not open', { rml: loop }, 'rec-x.rml', /^ELOOP$/],
+      ['a recording that ends early in its data', { two: cutTo(-1) }, 'rec-x[002].edf', /^short file$/],
+      ['a recording that ends early in its header', { two: cutTo(500) }, 'rec-x[002].edf', /^short file$/],
+      ['a recording with less than 256 bytes', { two: cutTo(100) }, 'rec-x[002].edf', /^short file$/]
+    ];
+    for (const [k, [what, plant, file, code]] of faultLegs.entries()) {
+      const f = faultOf(`broken-${k}`, plant);
+      ok(`${what} stops the run, with its name and its code`, f.b1 === null && f.b2 === null && f.faults?.length === 1 && f.faults[0].file === file && code.test(f.faults[0].code));
+    }
+    const noList = report(readSet(join(root, 'not-there'), model), { commit: null, commitReason: 'selftest', at: '2026-12-26T00:00:00Z' });
+    ok('a folder that does not list stops the run, with its name and its code', noList.code === 2 && /\nAPNEA_EDF \(ENOENT\)$/.test(noList.err) && JSON.parse(noList.out).verdict.status === 'UNKNOWN');
+    ok('the same folder with no fault is in', faultOf('whole', {}).admitted === 1);
 
     /* B1 passes on many nights: B2 runs once for each night, and the class of the page is what counts */
     const M = 600;
@@ -777,6 +857,27 @@ function selftest() {
     };
     const q = read(many, model, { score: oracle, draws: 100, expect: 160 });
     ok('B2 runs after a pass, and a stager that knows the stages has a kappa of 1', q.b1.status === 'PASS' && k === 160 && q.b2.main.kappa === 1);
+    let looked = 0;
+    const seen = many.map((f) => () => {
+      looked++;
+      return f();
+    });
+    const twoBad = [() => broken('late-1', { two: loop })[0](), () => broken('late-2', { rml: loop })[0]()];
+    const blank = (_, spo2) => ({ epochs: Array.from({ length: spo2.length / 30 }, () => ({ stage: null, reason: 'x' })) });
+    const stopped = read([twoBad[0], ...seen, twoBad[1]], model, { score: blank, draws: 100, expect: 162 });
+    const said = report({ ...stopped, found: RULE.RECORDS }, { commit: null, commitReason: 'selftest', at: '2026-12-26T00:00:00Z' });
+    ok('a run with two files that it cannot read looks at each record, and names both', looked === 160 && stopped.faults?.map((f) => f.file).join() === 'rec-x[002].edf,rec-x.rml');
+    ok(
+      'a stopped run prints its verdict and no figure, and ends with exit 2',
+      said.code === 2 &&
+        Object.keys(JSON.parse(said.out)).join() === 'verdict' &&
+        JSON.parse(said.out).verdict.status === 'UNKNOWN' &&
+        JSON.parse(said.out).verdict.result.missed === null &&
+        !/rec-/.test(said.out)
+    );
+    ok('a stopped run names each file with its code on the error stream', /rec-x\[002\]\.edf \(ELOOP\)\nrec-x\.rml \(ELOOP\)$/.test(said.err));
+    const fine = report({ ...q, found: RULE.RECORDS }, { commit: null, commitReason: 'selftest', at: '2026-12-26T00:00:00Z' });
+    ok('a run with no fault prints its figures and ends with exit 0', fine.code === 0 && fine.err === '' && JSON.parse(fine.out).b1.status === 'PASS' && JSON.parse(fine.out).b2.main.kappa === 1);
     ok('a hidden epoch leaves the figures and is counted', q.b2.main.epochs === 160 * (M - 11) && q.b2.refusedEpochs['spo2-unmeasured'] === 1600);
     ok(
       'the second view holds only nights with 4 h of sleep',
@@ -877,10 +978,11 @@ function main(argv) {
     console.error(`REFUSED: ${locked}. The tool opened no record.`);
     return 2;
   }
-  const r = read(setRecords(o.set), JSON.parse(readFileSync(join(ROOT, MODEL), 'utf8')));
-  const verdict = verdictObject(r);
-  console.log(JSON.stringify({ ...r, verdict }, null, 1));
-  return exitFor(verdict.status);
+  const model = JSON.parse(readFileSync(join(ROOT, MODEL), 'utf8'));
+  const { out, err, code } = report(readSet(o.set, model));
+  if (err) console.error(err);
+  console.log(out);
+  return code;
 }
 
 if (isCliEntry(import.meta.url)) process.exitCode = main(process.argv.slice(2));
