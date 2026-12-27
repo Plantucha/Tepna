@@ -493,6 +493,19 @@
     });
     return { aged: aged, ageAbsentN: pts.length - aged.length };
   }
+  /* THERAPY IS A THIRD CAUSE (audit 17, board #29270). The generator gives CPAP to a part of the
+     persons, and a night on CPAP gets a higher rMSSD beside its lower AHI. Without a term for it, the
+     AHI slope took that gain as its own, and the healthy reference held treated persons.
+     The rule is by person: one night on CPAP makes the person treated. A row with no id stands for itself. */
+  function treatedPersons(pts) {
+    var ids = new Set();
+    pts.forEach(function (p) {
+      if (p.cpap && !AnalysisStats.clusterIdAbsent(p.id)) ids.add(p.id);
+    });
+    return function (p) {
+      return !!p.cpap || ids.has(p.id);
+    };
+  }
   function analyze() {
     var n = PTS.length;
     var AG = agedOf(PTS),
@@ -512,14 +525,21 @@
     var mAge = mean(ages),
       mAhi = mean(ahis);
 
-    // FULL-COHORT interaction model: rMSSD ~ b0 + b1·age + b2·AHI + b3·(age×AHI).
+    // FULL-COHORT interaction model: rMSSD ~ b0 + b1·age + b2·AHI + b3·(age×AHI) + b4·CPAP.
     // Predictors mean-centred so the interaction is low-collinearity and the main
-    // effects read at the cohort mean. This keeps all N — the effect-modification
+    // effects read at the cohort mean. CPAP is a 0/1 column (1 = a night on therapy).
+    // This keeps all N — the effect-modification
     // question is answered by ONE coefficient (b3), not fragile age-stratified subgroups.
+    /* A cohort with no night on CPAP, or with each night on CPAP, cannot separate the term from the
+       intercept: the design is singular. The term is then left out, and the result says why. */
+    var nCpap = AGED.filter(function (p) {
+      return p.cpap;
+    }).length;
+    var cpapOmitted = nCpap === 0 ? 'no-night-on-cpap' : nCpap === AGED.length ? 'every-night-on-cpap' : null;
     var X = AGED.map(function (p) {
       var a = p.age - mAge,
         b = p.ahi - mAhi;
-      return [1, a, b, a * b];
+      return cpapOmitted ? [1, a, b, a * b] : [1, a, b, a * b, p.cpap ? 1 : 0];
     });
     /* The rows are nights and the unit is the patient: the standard error, t, p and interval count
        patients (STAT-L1, board #19410). A row with no patient id refuses the inference by name. */
@@ -534,6 +554,7 @@
     var per10 = fit ? fit.beta[2] * 10 : null; // ms / 10 AHI
     var interScale = fit ? fit.beta[3] * 100 : null; // Δ(per-10-AHI apnea slope) per decade
     var interP = fit ? fit.p[3] : null;
+    var cpapMs = fit && !cpapOmitted ? fit.beta[4] : null; // ms on a night with CPAP, at the same age and AHI
 
     $('hAge').textContent = perDecade != null ? perDecade.toFixed(1) + ' ms' : '—';
     $('hAhi').textContent = per10 != null ? per10.toFixed(1) + ' ms' : '—';
@@ -543,14 +564,20 @@
     hI.style.color = interP == null ? '' : interP < 0.05 ? 'var(--amber)' : 'var(--green)';
 
     if (fit) {
-      var labels4 = ['Intercept — rMSSD at mean age & AHI', 'age — per year (at mean AHI)', 'AHI — per event/h (at mean age)', 'age × AHI — effect modification'];
+      var labels = [
+        cpapOmitted ? 'Intercept — rMSSD at mean age & AHI' : 'Intercept — rMSSD at mean age & AHI, no CPAP',
+        'age — per year (at mean AHI)',
+        'AHI — per event/h (at mean age)',
+        'age × AHI — effect modification',
+        'CPAP — a night on therapy (same age & AHI)'
+      ];
       var html = '<table><thead><tr><th>Term</th><th class="num">β</th><th class="num">95% CI</th><th class="num">t</th><th class="num">p</th></tr></thead><tbody>';
-      for (var j = 0; j < 4; j++) {
+      for (var j = 0; j < fit.beta.length; j++) {
         html +=
           '<tr' +
           (j === 3 ? ' style="color:var(--amber)"' : '') +
           '><td>' +
-          labels4[j] +
+          labels[j] +
           '</td>' +
           '<td class="num">' +
           fit.beta[j].toFixed(3) +
@@ -607,14 +634,22 @@
         ' ms / (decade × 10 AHI), p = ' +
         fmtP(interP) +
         '</span>.<br>' +
+        (cpapOmitted
+          ? 'CPAP is <b>not in the model</b>: ' + (nCpap ? 'each night' : 'no night') + ' of this run is on therapy.<br>'
+          : 'CPAP term from ' + nCpap + ' nights on therapy. The age reference uses only persons with no CPAP night.<br>') +
         verdict +
         '</div>';
       $('regOut').innerHTML = html;
     } else $('regOut').textContent = 'insufficient data';
 
-    // healthy (AHI<5) age reference for the age-adjusted screen
-    var healthy = AGED.filter(function (p) {
+    // healthy (AHI<5) age reference for the age-adjusted screen, from persons with no night on CPAP:
+    // an AHI under 5 on therapy is a treated person, and the therapy itself moves rMSSD
+    var isTreated = treatedPersons(PTS);
+    var lowAhi = AGED.filter(function (p) {
       return p.ahi < 5;
+    });
+    var healthy = lowAhi.filter(function (p) {
+      return !isTreated(p);
     });
     var ref = ols(
       healthy.map(function (p) {
@@ -671,7 +706,7 @@
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       model: fit
         ? {
-            terms: ['intercept', 'age', 'ahi', 'age_x_ahi'],
+            terms: ['intercept', 'age', 'ahi', 'age_x_ahi'].concat(cpapOmitted ? [] : ['cpap']),
             beta: fit.beta,
             se: fit.se,
             t: fit.t,
@@ -690,9 +725,13 @@
       corr_age_ahi: rAA,
       perDecadeAge: perDecade,
       per10AHI: per10,
+      cpapMs: cpapMs,
+      cpapNights: nCpap,
+      cpapOmittedReason: cpapOmitted,
       interaction_ms_per_decade_per10AHI: interScale,
       interaction_p: interP,
       ref: ref,
+      refTreatedExcludedN: lowAhi.length - healthy.length,
       aucRaw: rRaw.auc,
       aucAdj: rAdj.auc,
       misattrFrac: misattr,
@@ -827,7 +866,7 @@
       ctx.setLineDash([]);
     }
     $('ageLegend').innerHTML =
-      'Dashed = healthy (AHI&lt;5) age reference. <span class="chip" style="background:#39D98A"></span>none <span class="chip" style="background:#3DE0D0"></span>mild <span class="chip" style="background:#FFB84D"></span>mod <span class="chip" style="background:#FF6B7A"></span>severe. Apneic dots sit below the healthy age line at every age.';
+      'Dashed = healthy age reference (AHI&lt;5, persons with no CPAP night). <span class="chip" style="background:#39D98A"></span>none <span class="chip" style="background:#3DE0D0"></span>mild <span class="chip" style="background:#FFB84D"></span>mod <span class="chip" style="background:#FF6B7A"></span>severe. Apneic dots sit below the healthy age line at every age.';
   }
   function drawVsAhi() {
     var cv = $('vsAhi'),
@@ -930,7 +969,7 @@
           {
             generated: new Date().toISOString(),
             framing:
-              'SIMULATION. age→HRV and apnea→HRV couplings are generator inputs (literature-anchored, planted ADDITIVELY → interaction≈0), editable. Full-cohort model rMSSD~age×AHI fitted with SE/t/p/95%CI; the interaction term tests effect modification on the FULL N (no age-stratified subgroups). rMSSD measured by real PulseDex. Quantifies screening error + single age-adjustment recovery; NOT clinical validation.'
+              'SIMULATION. age→HRV and apnea→HRV couplings are generator inputs (literature-anchored, planted ADDITIVELY → interaction≈0), editable. Full-cohort model rMSSD~age×AHI+CPAP fitted with SE/t/p/95%CI; the interaction term tests effect modification on the FULL N (no age-stratified subgroups). The age reference uses persons with AHI<5 and no CPAP night. rMSSD measured by real PulseDex. Quantifies screening error + single age-adjustment recovery; NOT clinical validation.'
           },
           RESULT
         ),
