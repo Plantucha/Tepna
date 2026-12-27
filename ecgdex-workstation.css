@@ -1,0 +1,313 @@
+/*
+ * ECGDex Workstation skin
+ * Presentation-only overrides for ECGDex.src.html.
+ * Keeps the existing DOM, DSP, event wiring, canvas renderer and export paths intact.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ── Workstation palette ─────────────────────────────────────────────── */
+:root {
+  --bg: #07131f;
+  --surface: #0d1d2c;
+  --surface2: #12283a;
+  --surface3: #183347;
+  --border: #1b3a50;
+  --border2: #24516a;
+  --text: #eaf4fb;
+  --text2: #b4c9d9;
+  --text3: #8ca8bc;
+  --text4: #66849a;
+  --teal: #3de0d0;
+  --blue: #58a6ff;
+  --green: #20c997;
+  --amber: #ffb84d;
+  --red: #ff6b7a;
+  --purple: #a78bfa;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --s: 0 14px 38px rgba(0, 0, 0, .24);
+  --b: 1px solid rgba(109, 169, 198, .15);
+  --b2: 1px solid rgba(61, 224, 208, .22);
+}
+
+html { background: var(--bg); scroll-behavior: smooth; }
+body {
+  background:
+    radial-gradient(ellipse at 78% -18%, rgba(26, 111, 145, .18), transparent 42%),
+    linear-gradient(180deg, #07131f 0%, #091725 58%, #07131f 100%);
+  color: var(--text);
+  letter-spacing: -.01em;
+}
+button, input, select, textarea { font: inherit; }
+button, a, select, label { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+
+/* ── Shell and navigation ────────────────────────────────────────────── */
+.app-shell { grid-template-columns: 232px minmax(0, 1fr); }
+.sidebar {
+  background: linear-gradient(180deg, rgba(7, 21, 34, .99), rgba(8, 24, 38, .99));
+  border-right: 1px solid rgba(83, 151, 184, .18);
+  padding: 22px 14px 18px;
+  box-shadow: 8px 0 32px rgba(0, 0, 0, .12);
+}
+.sidebar::before {
+  height: 230px;
+  background: radial-gradient(ellipse at 18% 0%, rgba(61, 224, 208, .11), transparent 68%);
+}
+.logo { padding: 2px 8px 14px; margin-bottom: 10px; gap: 12px; }
+.logo-badge {
+  width: 42px; height: 42px; border-radius: 13px;
+  background: linear-gradient(145deg, #3de0d0, #278dbb);
+  box-shadow: 0 0 28px rgba(61, 224, 208, .18);
+}
+.logo-title { font-size: 16px; letter-spacing: -.035em; }
+.logo-sub { color: #7795aa; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.sidebar-logo-rule { border-top-color: rgba(112, 171, 198, .16); margin-bottom: 18px; }
+.sec-label {
+  color: #66869c; font-size: 9px; letter-spacing: .16em;
+  margin: 18px 0 7px; padding: 0 10px;
+}
+.sb-nav { gap: 4px; }
+.sb-item {
+  min-height: 38px; padding: 9px 11px; border-radius: 9px;
+  color: #a9c0d1; font-size: 12px; font-weight: 500;
+  border: 1px solid transparent; gap: 10px;
+}
+.sb-item:hover {
+  background: rgba(61, 224, 208, .07);
+  color: #e9fbff; border-color: rgba(61, 224, 208, .10);
+  box-shadow: none;
+}
+.sb-item.active, .sb-item.nav-active {
+  color: var(--teal); font-weight: 650;
+  background: linear-gradient(90deg, rgba(61, 224, 208, .15), rgba(61, 224, 208, .035));
+  border-color: rgba(61, 224, 208, .18);
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+.side-foot { padding-top: 18px; }
+.privacy-card, .loaded-card, .sidebar-readiness-badge {
+  background: rgba(14, 39, 56, .82);
+  border: 1px solid rgba(83, 151, 184, .18);
+  border-radius: 11px;
+}
+.privacy-card { color: #91adbf; padding: 12px; line-height: 1.55; }
+.privacy-card strong { color: #d6e9f4; }
+
+/* ── Main header ─────────────────────────────────────────────────────── */
+.main-content {
+  max-width: none;
+  padding: 24px clamp(20px, 2.2vw, 38px) 100px;
+}
+.topbar {
+  min-height: 58px; margin-bottom: 20px; padding-bottom: 17px;
+  align-items: center;
+}
+.topbar-title { font-size: 23px; font-weight: 700; letter-spacing: -.045em; }
+.page-sub { color: #88a6ba; font-size: 11px; margin-top: 5px; }
+.topbar::after {
+  background: linear-gradient(90deg, rgba(61, 224, 208, .32), rgba(88, 166, 255, .18), transparent 76%);
+}
+.version-badge, .top-badge {
+  background: rgba(61, 224, 208, .075);
+  border-color: rgba(61, 224, 208, .19);
+  color: #67e7dc;
+}
+.theme-toggle {
+  position: static; z-index: auto; margin-left: 4px;
+  background: rgba(15, 39, 57, .9);
+  border: 1px solid rgba(104, 164, 193, .22);
+  color: #a9c3d4; border-radius: 9px; padding: 7px 10px;
+}
+.theme-toggle:hover { background: #17364c; border-color: rgba(61, 224, 208, .35); color: white; }
+
+/* ── Section hierarchy and input ──────────────────────────────────────── */
+.section-title {
+  color: #d7e8f2; font-size: 13px; font-weight: 650;
+  margin: 25px 0 12px; gap: 9px;
+}
+.section-title::before {
+  width: 5px; height: 15px; border-radius: 3px;
+  background: linear-gradient(180deg, var(--teal), var(--blue));
+}
+.section-title::after { background: rgba(100, 157, 185, .16); }
+.section-title-lg { font-size: 18px; letter-spacing: -.025em; }
+.st-note { color: #6f8da2; font-size: 10px; }
+.alert {
+  border-radius: 11px; background: rgba(16, 43, 61, .82);
+  border-color: rgba(88, 166, 255, .18); color: #b7cfdf;
+}
+.upload-zone {
+  min-height: 148px; padding: 27px 24px;
+  border: 1px dashed rgba(61, 224, 208, .32);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(13, 34, 50, .95), rgba(15, 43, 61, .72));
+  box-shadow: inset 0 1px rgba(255,255,255,.025);
+}
+.upload-zone::before {
+  background: radial-gradient(circle, rgba(61, 224, 208, .10), transparent 68%);
+}
+.upload-zone:hover, .upload-zone.drag {
+  border-color: var(--teal); background: #102d40;
+  box-shadow: 0 0 0 3px rgba(61, 224, 208, .06);
+}
+.upload-zone .icon { font-size: 27px; margin-bottom: 10px; }
+.upload-zone h3 { color: #e7f5fb; font-size: 15px; }
+.upload-zone p { color: #91adbf; font-size: 11px; }
+.upload-btn, .btn {
+  border-radius: 8px; font-weight: 650;
+  transition: transform .15s, background .15s, border-color .15s;
+}
+.upload-btn { background: linear-gradient(135deg, #22bfae, #258bb8); color: #041820; }
+.upload-btn:hover, .btn:hover { transform: translateY(-1px); }
+.synth-line { color: #7795aa; font-size: 10.5px; }
+.synth-line select, .scope-tools select {
+  background: #0b2030; color: #c7dce8;
+  border: 1px solid rgba(100, 157, 185, .24);
+  border-radius: 7px; padding: 5px 8px;
+}
+.synth-link { color: #67c8f3; }
+.xcheck {
+  background: rgba(12, 31, 46, .86); border: 1px solid rgba(93, 151, 179, .17);
+  border-radius: 13px; padding: 14px 16px;
+}
+.xcheck-h { color: #c9dce8; font-size: 12px; }
+.xload {
+  background: rgba(17, 43, 61, .72); border-color: rgba(93, 151, 179, .18);
+  border-radius: 10px;
+}
+.xload.primary { border-color: rgba(61, 224, 208, .34); }
+.xload-name { color: #dcebf3; font-size: 12px; }
+.xload-sub { color: #8aa8bb; }
+.xload-btn {
+  background: #17364b; border-color: rgba(100, 157, 185, .22);
+  color: #b9d2e0; border-radius: 7px;
+}
+
+/* ── ECG scope: the primary instrument ────────────────────────────────── */
+.scope-card {
+  padding: 14px 16px 13px; margin-bottom: 20px;
+  background: linear-gradient(180deg, rgba(10, 29, 44, .98), rgba(8, 25, 39, .98));
+  border: 1px solid rgba(61, 224, 208, .26);
+  border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .25), inset 0 1px rgba(255,255,255,.025);
+}
+.scope-head { margin-bottom: 10px; }
+.scope-title { color: #dcecf5; font-size: 13px; letter-spacing: -.015em; }
+.scope-title .dot { width: 7px; height: 7px; }
+.scope-tools { gap: 6px; }
+.scope-tools .sb-btn {
+  width: 31px; height: 29px; border-radius: 7px;
+  background: #122d42; border: 1px solid rgba(100, 157, 185, .20);
+  color: #b9d2e0;
+}
+.scope-tools .sb-btn:hover { background: #17415a; color: var(--teal); border-color: rgba(61,224,208,.4); }
+#ecgCanvas {
+  height: clamp(250px, 31vw, 390px);
+  background:
+    linear-gradient(rgba(49, 109, 139, .12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(49, 109, 139, .12) 1px, transparent 1px),
+    linear-gradient(180deg, #071a29, #081d2b);
+  background-size: 25px 25px, 25px 25px, auto;
+  border: 1px solid rgba(83, 151, 184, .18);
+  border-radius: 9px; cursor: crosshair;
+}
+#ecgMini {
+  background: rgba(5, 19, 30, .75);
+  border: 1px solid rgba(83, 151, 184, .16); border-radius: 7px;
+}
+.scope-readout { color: #83a2b6; font-size: 10px; }
+.scope-readout b { color: #55e3d5; }
+.scope-legend { color: #7897aa; font-size: 10px; gap: 13px; }
+
+/* ── Result cards and metric surfaces ────────────────────────────────── */
+.card, .demo-card, .cn-headline, .rec-item {
+  background: linear-gradient(155deg, rgba(14, 35, 52, .98), rgba(11, 29, 44, .98));
+  border: 1px solid rgba(91, 151, 180, .17);
+  border-radius: 13px; box-shadow: 0 7px 22px rgba(0,0,0,.12);
+}
+.card { padding: 17px 18px; margin-bottom: 13px; }
+.card-h { color: #d9eaf3; font-size: 13px; margin-bottom: 13px; }
+.card-h::before { width: 3px; height: 13px; }
+.kpi-grid { gap: 9px; }
+.kpi {
+  background: linear-gradient(145deg, #10283b, #0d2031);
+  border: 1px solid rgba(91, 151, 180, .19);
+  border-left: 2px solid rgba(61, 224, 208, .48);
+  border-radius: 11px; padding: 14px 15px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.13);
+}
+.kpi:hover { transform: translateY(-2px); border-color: rgba(61,224,208,.32); }
+.kpi-label { color: #8eacbf; font-size: 10px; letter-spacing: .075em; }
+.kpi-val { color: #f0f7fb; font-size: 24px; font-weight: 700; }
+.kpi-sub { color: #7998ac; font-size: 10px; }
+.q-stat, .xload, .acc-posture {
+  background-color: rgba(17, 43, 61, .68);
+  border-color: rgba(91, 151, 180, .17);
+}
+.q-lbl { color: #91adbf; }
+.q-sub, .q-note { color: #7f9db0; }
+.tbl-wrap {
+  background: rgba(12, 31, 46, .94); border: 1px solid rgba(91, 151, 180, .18);
+  border-radius: 12px; overflow: auto;
+}
+table th { color: #8eacbf; background: #102a3e; }
+table td { border-color: rgba(91, 151, 180, .13); color: #c2d6e2; }
+
+/* ── Context and status language ──────────────────────────────────────── */
+.ctx-banner {
+  background: linear-gradient(110deg, rgba(14, 42, 60, .95), rgba(13, 33, 50, .9));
+  border-color: rgba(91, 151, 180, .20); border-left-color: var(--blue);
+  border-radius: 11px;
+}
+.ctx-mode { color: #e2f0f7; }
+.ctx-why, .ctx-note { color: #8ba9bc; }
+.chip { background: rgba(88,166,255,.08); border-color: rgba(88,166,255,.18); }
+.progress { background: #102a3c; border-radius: 99px; overflow: hidden; }
+.progress-bar { background: linear-gradient(90deg, var(--teal), var(--blue)); }
+
+/* ── Focus, motion and responsive behavior ────────────────────────────── */
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid rgba(61, 224, 208, .9); outline-offset: 2px;
+}
+@media (max-width: 1080px) {
+  .app-shell { grid-template-columns: 1fr; }
+  .main-content { padding: 20px 18px 100px; }
+}
+@media (max-width: 720px) {
+  .main-content { padding: 15px 12px 96px; }
+  .topbar-title { font-size: 20px; }
+  .topbar-actions { justify-content: flex-start; }
+  .scope-card { padding: 11px; }
+  #ecgCanvas { height: 235px; }
+  .xcheck-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpi, .btn, .upload-btn { transition: none !important; }
+}
+
+/* The existing theme toggle remains functional; keep its light mode legible. */
+body.light {
+  --bg: #edf3f7; --surface: #fff; --surface2: #f4f8fb; --surface3: #e9f1f6;
+  --border: #d7e3eb; --border2: #c3d5e1;
+  --text: #142b3a; --text2: #456174; --text3: #607d90; --text4: #7e96a5;
+  background: #edf3f7; color: #142b3a;
+}
+body.light .sidebar { background: linear-gradient(180deg, #f9fcfe, #edf4f8); }
+body.light .sb-item { color: #496779; }
+body.light .sb-item.active { color: #087d75; }
+body.light .scope-card, body.light .card, body.light .xcheck,
+body.light .demo-card, body.light .cn-headline {
+  background: #fff; border-color: #d5e3eb; color: #173447;
+}
+body.light #ecgCanvas {
+  background:
+    linear-gradient(rgba(32, 111, 143, .09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(32, 111, 143, .09) 1px, transparent 1px),
+    linear-gradient(180deg, #fbfdff, #f1f6fa);
+  background-size: 25px 25px, 25px 25px, auto;
+}
+body.light .card-h, body.light .scope-title, body.light .topbar-title { color: #173447; }
+body.light .kpi { background: #fff; border-color: #d5e3eb; }
+body.light .kpi-val { color: #173447; }
+body.light .upload-zone { background: #fff; }
