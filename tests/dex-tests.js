@@ -11196,6 +11196,37 @@
       })(third('gone'));
       var clGone = run(mk(1, goneFar));
       T.eq('a cliff with its own rows is still an artifact when other rows are gone', [clGone.odi4.artifactExcluded, clGone.odi4.rate], [1, 10]);
+      /* Tern #29020 · a pair with a gone row must still judge. 40 cliffs of 10 % replace the 40 dips: no one of
+         them is a desaturation, whichever rows are gone. `fall` is the shape. */
+      var shaped = function (stepS, fall, gone) {
+        var t = third(gone ? 'gone' : null);
+        return run(
+          mk(stepS, function (row, k, s) {
+            var out = t(row, k, s),
+              p = s % 360;
+            row.spo2 = p >= 100 && p < 130 ? fall(p - 100) : p >= 130 && p < 150 ? 90 + Math.round((6 * (p - 130)) / 20) : 96;
+            return out;
+          })
+        );
+      };
+      var slope = function (d) {
+          return Math.max(90, 96 - d);
+        },
+        cliff10 = function () {
+          return 86;
+        };
+      var kept = function (n) {
+        return [n.odi4.count, n.odi4.artifactExcluded || 0];
+      };
+      T.eq('a third of the rows gone · 40 true falls of 1 %/s are kept', kept(shaped(1, slope, true)), [40, 0]);
+      T.eq('a third of the rows gone · 40 cliffs of 10 % are all artifacts', kept(shaped(1, cliff10, true)), [0, 40]);
+      T.eq('one row each 4 s · 40 true falls of 1 %/s are kept', kept(shaped(4, slope, false)), [40, 0]);
+      T.eq('one row each 4 s · 40 cliffs of 10 % are all artifacts', kept(shaped(4, cliff10, false)), [0, 40]);
+      /* The least divisor is 2 s. Whole percents over 1.9 s read a true 1.5 %/s as 1.58. */
+      var limit = function (d) {
+        return Math.max(90, Math.round(96 - 1.5 * d));
+      };
+      T.eq('one row each 0.95 s · 40 true falls at the limit of 1.5 %/s are kept', kept(shaped(0.95, limit, false)), [40, 0]);
       /* A held row makes a duration a count of seconds: at 1.25 s the rows alone are 20 % short. */
       var h125 = run(mk(1.25));
       T.ok(
@@ -146817,7 +146848,7 @@
       var src = (env.sources || {})['oxydex-dsp.js'];
       // ── 1 · selfGate-kinetics (Part A, source mirror) ──
       if (src) {
-        T.ok('selfGateDesat(desat, pulseSeries, spo2Series, rowTimes) present', /function\s+selfGateDesat\s*\(\s*desat\s*,\s*pulseSeries\s*,\s*spo2Series\s*,\s*rowTimes\s*\)/.test(src));
+        T.ok('selfGateDesat(desat, pulseSeries, spo2Series, fallSec) present', /function\s+selfGateDesat\s*\(\s*desat\s*,\s*pulseSeries\s*,\s*spo2Series\s*,\s*fallSec\s*\)/.test(src));
         T.ok('near-instant cliff → nonphysiologic-kinetics (fallRate > FALL_RATE_MAX)', /fallRate\s*>\s*SELFGATE\.FALL_RATE_MAX/.test(src) && /'nonphysiologic-kinetics'/.test(src));
         T.ok('kinetics threshold is ~1.5 %/s', /FALL_RATE_MAX:\s*1\.5/.test(src));
         T.ok('artifact desats carry a low sqi (≈0.2, for effConf = conf×sqi)', /sqi\s*=\s*0\.2/.test(src));

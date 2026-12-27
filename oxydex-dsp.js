@@ -3485,7 +3485,7 @@
       var pulseSeries = rows.map(function (r) {
         return r.hr;
       });
-      nadirEvents = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, blArr: blArr }, pulseSeries, _oxyRowTimes(rows))
+      nadirEvents = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, blArr: blArr }, pulseSeries, _oxyFallSec(rows))
         .map(function (e) {
           return { depth: e.depth, duration: e.durationSec };
         })
@@ -4234,8 +4234,6 @@
      Time comes from the stamps. A file whose stamps cannot give it (minutes only, or none) uses the row
      distance. `bridgedSec` is the part that no reading covers, published beside the rate. */
   var OX_BRIDGE_MAX_MS = 10000;
-  // Two steps of the 1 s grid, with half a step for jitter: the longest pair that can state a fall in %/s.
-  var OX_FALL_PAIR_MAX_MS = 2500;
   /** @param {any[]} rows @returns {{ sec: number, bridgedSec: number }} */
   function _oxyLookedSec(rows) {
     var stamped = (_oxyRowStepMs(rows) || 0) > 0,
@@ -4257,10 +4255,16 @@
     return { sec: sec, bridgedSec: Math.max(0, sec - measured) };
   }
 
-  /** The time of each row, for a test that reads across rows. Null when the stamps cannot tell (minutes only,
-      or none): then the row distance is the only step there is. */
-  function _oxyRowTimes(rows) {
-    return (_oxyRowStepMs(rows) || 0) > 0 ? rows.map(_rowTMs) : null;
+  /** The seconds over which each row fell from the second row before it: the time between the two by their
+      stamps, and at least the step of a held file, because all of one step falls between two held rows. Never
+      under 2. Null when the stamps cannot tell (minutes only, or none): then two rows are 2 s. */
+  function _oxyFallSec(rows) {
+    if (!((_oxyRowStepMs(rows) || 0) > 0)) return null;
+    var least = Math.max(2000, /** @type {any} */ (rows).heldStepMs || 0);
+    return rows.map(function (r, i) {
+      var dt = i < 2 ? NaN : _rowTMs(r) - _rowTMs(rows[i - 2]);
+      return (dt > least ? dt : least) / 1000;
+    });
   }
 
   /** The seconds of (from, to] that the FILE has no row for. Null when the stamps cannot tell. */
@@ -4435,7 +4439,7 @@
     // Written only when the rate hours hold seconds with no reading, so an unbroken night does not change.
     if (_looked.bridgedSec > 0) stats.odiBridgedSec = _looked.bridgedSec;
     var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr, null, _looked.sec);
-    var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries, _looked.sec, _oxyRowTimes(rows));
+    var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries, _looked.sec, _oxyFallSec(rows));
     // The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate.
     var odi3u = detectODI(spo2s, 3, _measuredN, blArr, null, _looked.sec);
     var hb = computeHypoxicBurden(rows);
@@ -5653,7 +5657,7 @@
     return kept;
   }
 
-  function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, rowTimes) {
+  function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, fallSec) {
     // ODI = ceiling-baseline desaturations ≥ drop% lasting ≥10s, per hour. Routed through the
     // ONE primitive with a SIMPLE re-rise close (exitPct === drop) so the count is event-for-
     // event identical to the v22.36 reference detector — ODI-4/ODI-3 are UNCHANGED by the
@@ -5663,7 +5667,7 @@
     // so gating here too would double-subtract. Back-compat: param is LAST + optional (absent ⇒
     // ungated, byte-identical to the old signature for every existing caller/test).
     var events = pulseSeries
-      ? detectDesatEventsGated(spo2, { dropPct: drop, exitPct: drop, blArr: blArr }, pulseSeries, rowTimes)
+      ? detectDesatEventsGated(spo2, { dropPct: drop, exitPct: drop, blArr: blArr }, pulseSeries, fallSec)
       : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr });
     /* §∅ N1-03 — `Math.max(hrs, 0.01)` TURNED "NO MEASURED HOURS" INTO A DENOMINATOR (residue
        2026-11-15-oxydex-detectodi-publishes-zero-over-all-null). `n` is the MEASURED sample count
@@ -6763,7 +6767,7 @@
     FALL_RATE_MAX: 1.5, // %/s — a real systemic desat falls over tens of s
     EDGE_PULSE_DROP: 40 // bpm step at the SpO2 edge that mirrors it (occlusion)
   };
-  function selfGateDesat(desat, pulseSeries, spo2Series, rowTimes) {
+  function selfGateDesat(desat, pulseSeries, spo2Series, fallSec) {
     if (!desat) return desat;
     var onset = desat.onset != null ? desat.onset : desat.startIdx;
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
@@ -6833,10 +6837,10 @@
         var s0 = spo2Series[k - 2],
           s1 = spo2Series[k];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
-        /* A row that the file does NOT HAVE puts more time between two neighbours. The halved difference
-           then read a fall of three or more seconds as one of two, and dropped a real dip (Tern #29014). */
-        if (rowTimes && rowTimes[k] - rowTimes[k - 2] > OX_FALL_PAIR_MAX_MS) continue;
-        var d = (s0 - s1) / 2;
+        /* A row that the file does NOT HAVE puts more time between two neighbours, and a held row hides the
+           time of its step. The fall is divided by the time that it took. To leave such a pair out let a
+           sensor cliff through whenever a row at its edge was gone (Tern #29014, #29020). */
+        var d = (s0 - s1) / (fallSec ? fallSec[k] : 2);
         fallRate = fallRate === null ? Math.max(0, d) : Math.max(fallRate, d);
       }
     } else if (desat.depth != null && desat.duration) {
@@ -6886,11 +6890,11 @@
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
      drop:4 set. Returns the SURVIVING (non-artifact) events. With no pulse series the fall-rate
      test alone judges them, because it reads SpO2 only (Tern #24884). */
-  function detectDesatEventsGated(spo2, opts, pulseSeries, rowTimes) {
+  function detectDesatEventsGated(spo2, opts, pulseSeries, fallSec) {
     var events = detectDesatEvents(spo2, opts);
     var gated = events.filter(function (e) {
       /** @type {any} */ (e).onset = e.startIdx;
-      selfGateDesat(e, pulseSeries, spo2, rowTimes);
+      selfGateDesat(e, pulseSeries, spo2, fallSec);
       return !(/** @type {any} */ (e).artifact);
     });
     /** @type {any} */ (gated).levelChangeCount = /** @type {any} */ (events).levelChangeCount;
@@ -7009,13 +7013,13 @@
     //    downstream consumer (O2HR efficiency, nadir trend, IEI, recovery-CV, the
     //    Integrator's event synthesis) inherits the exclusion automatically;
     //    `eventsAll` retains the flagged set for the UI (shown struck-through). ──
-    var rowTimes = _oxyRowTimes(rows);
+    var fallSec = _oxyFallSec(rows);
     var pulseSeries = rows.map(function (r) {
       return r.hr;
     });
     nadirEvents.forEach(function (ev) {
       /** @type {any} */ (ev).onset = ev.startIdx;
-      selfGateDesat(ev, pulseSeries, spo2, rowTimes);
+      selfGateDesat(ev, pulseSeries, spo2, fallSec);
     });
     var artifactCount = nadirEvents.filter(function (e) {
       return /** @type {any} */ (e).artifact;
@@ -7069,7 +7073,7 @@
     // FINDING 1: gate the ≥3% dip count on the artifact self-gate (pulseSeries built above at the
     // profile's self-gate step) so dip3Rate inherits the same exclusion as ODI-4 — an artifact
     // desat is a ≥3% dip too, and was surviving here at the drop:3 threshold.
-    var dip3Count = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr, twoSides: false }, pulseSeries, rowTimes).length;
+    var dip3Count = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr, twoSides: false }, pulseSeries, fallSec).length;
     var lookedHr = _oxyLookedSec(rows).sec / 3600;
     var dip3Rate = lookedHr > 0 ? +(dip3Count / lookedHr).toFixed(1) : 0;
 
@@ -10502,7 +10506,7 @@
       return v != null && isFinite(v);
     }).length;
     if (!nMeasured) return { pred3p: null, pred3pQ: null, pred3pReason: 'no measured SpO2 second' };
-    var totalDuration = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr }, pulseSeries, _oxyRowTimes(rows)).reduce(function (s, e) {
+    var totalDuration = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr }, pulseSeries, _oxyFallSec(rows)).reduce(function (s, e) {
       return s + e.durationSec;
     }, 0);
     var pred3p = +((totalDuration / nMeasured) * 100).toFixed(2);
