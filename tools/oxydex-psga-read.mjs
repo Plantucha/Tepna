@@ -538,7 +538,7 @@ export function measureAllLate({ n = 285, reps = 20, draws = 400, rises = [1, 0.
 
 /* ── selftest ────────────────────────────────────────────────────────────────────────────── */
 
-function writeEdf(path, signals, seconds, clock = '22.00.00') {
+function writeEdf(path, signals, seconds, clock = '22.00.00', blockSec = 1) {
   const pad = (v, w) => String(v).padEnd(w).slice(0, w);
   const col = (w, f) => signals.map((s) => pad(f(s), w)).join('');
   const head =
@@ -549,8 +549,8 @@ function writeEdf(path, signals, seconds, clock = '22.00.00') {
     pad(clock, 8) +
     pad(256 * (signals.length + 1), 8) +
     pad('', 44) +
-    pad(seconds, 8) +
-    pad(1, 8) +
+    pad(seconds / blockSec, 8) +
+    pad(blockSec, 8) +
     pad(signals.length, 4) +
     col(16, (s) => s.label) +
     col(80, () => '') +
@@ -560,10 +560,16 @@ function writeEdf(path, signals, seconds, clock = '22.00.00') {
     col(8, () => 0) +
     col(8, () => 25000) +
     col(80, () => '') +
-    col(8, () => 1) +
+    col(8, () => blockSec) +
     col(32, () => '');
   const b = Buffer.alloc(seconds * signals.length * 2);
-  for (let t = 0; t < seconds; t++) signals.forEach((s, j) => b.writeInt16LE(Math.round(s.data[t] * 100), 2 * (t * signals.length + j)));
+  let at = 0;
+  for (let t = 0; t < seconds; t += blockSec)
+    for (const s of signals)
+      for (let i = 0; i < blockSec; i++) {
+        b.writeInt16LE(Math.round(s.data[t + i] * 100), at);
+        at += 2;
+      }
   writeFileSync(path, Buffer.concat([Buffer.from(head, 'latin1'), b]));
 }
 
@@ -653,6 +659,7 @@ function selftest() {
     at(hour(0), hour(3615)) === 'ok' && at(hour(0), hour(3585)) === 'ok' && at(hour(0), hour(3616)) === 'gap' && at(hour(0), hour(3584)) === 'gap'
   );
   ok('a gap in a later file shows', at(hour(0), hour(3600), hour(7300)) === 'gap');
+  ok('many gaps of 10 s add up to a gap', at(hour(0), hour(3610), hour(7220), hour(10830)) === 'gap');
   ok('an absent start, or one start for all files, is no clock', at(hour(0), hour(null)) === 'no clock' && at(hour(9), hour(9)) === 'no clock');
   ok('a header start is a clock time or null', headerStart('22.00.05') === 79205 && headerStart('24.00.00') === null && headerStart('xx.00.00') === null);
   const m = stageMarks(
@@ -681,7 +688,7 @@ function selftest() {
     const T = 300;
     const names = ['Wake', 'NonREM2', 'NonREM3', 'REM'];
     const clockOf = (sec) => [sec / 3600, (sec / 60) % 60, sec % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join('.');
-    const put = (id, { hours = [1, 2], epochs = T, pulse = true, rml = true, late = 0, second = 0 } = {}) => {
+    const put = (id, { hours = [1, 2], epochs = T, pulse = true, rml = true, late = 0, second = 0, blockSec = 1 } = {}) => {
       const night = madeUpNight(rnd, { T, rise: 2, late });
       const dir = join(root, 'V3', 'APNEA_EDF', id);
       mkdirSync(dir, { recursive: true });
@@ -695,14 +702,15 @@ function selftest() {
         [cut, sec]
       ].forEach(([a, b], h) => {
         const sig = [{ label: 'SpO2', data: ox.slice(a, b) }, ...(pulse ? [{ label: 'PulseRate', data: pu.slice(a, b) }] : [])];
-        writeEdf(join(dir, `${id}[00${hours[h]}].edf`), sig, b - a, clockOf(h ? 79200 + (second === null ? 0 : cut + second) : 79200));
+        writeEdf(join(dir, `${id}[00${hours[h]}].edf`), sig, b - a, clockOf(h ? 79200 + (second === null ? 0 : cut + second) : 79200), blockSec);
       });
       const marks = [];
       for (let t = 0; t < epochs; t++) if (night.labels[t] >= 0 && (!t || night.labels[t] !== night.labels[t - 1])) marks.push([names[night.labels[t]], t * 30]);
       if (rml) writeFileSync(join(root, 'V3', 'APNEA_RML', `${id}.rml`), rmlOf(marks));
       return night;
     };
-    const nights = ['rec-a', 'rec-b'].map((id) => put(id));
+    /* rec-b has blocks of 2 s. */
+    const nights = [1, 2].map((blockSec, i) => put(['rec-a', 'rec-b'][i], { blockSec }));
     put('rec-c', { epochs: 200 });
     put('rec-d', { pulse: false });
     put('rec-e', { rml: false });
@@ -720,6 +728,8 @@ function selftest() {
         back.afterLast < T / 2 &&
         back.pulse.every((v, t) => Math.abs(v - nights[0].pulse[t] - 0.5) < 0.4)
     );
+    const two = admit(loads[1]());
+    ok('a file with blocks of 2 s gives back the made-up night', !two.why && two.pulse.length === T && two.pulse.every((v, t) => Math.abs(v - nights[1].pulse[t] - 0.5) < 0.4));
     let ran = 0;
     const count = (...a) => {
       ran++;
@@ -813,7 +823,8 @@ function selftest() {
     const stamp = { commit: null, commitReason: 'selftest', at: '2026-12-26T00:00:00Z' };
     const v = (o) => verdictObject({ found: RULE.RECORDS, b1: good, b2: {}, ...o }, stamp);
     ok('the verdict is that of B1', v({}).status === 'PASS' && v({ b1: flat, b2: null }).status === 'FAIL' && v({ b1: few, b2: null }).status === 'UNDERPOWERED');
-    ok('a folder with another count of records is UNKNOWN', v({ found: 286, b1: null, b2: null }).status === 'UNKNOWN');
+    const off = v({ found: 286, b1: null, b2: null });
+    ok('a folder with another count of records is UNKNOWN, and no condition was examined', off.status === 'UNKNOWN' && off.result.missed === null);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
