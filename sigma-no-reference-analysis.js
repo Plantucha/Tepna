@@ -115,13 +115,15 @@
     return AnalysisStats.tchBlockBootstrapCI(hh, vv, oo, { cH, cV, cO, B: B_WITHIN, blockS: BLOCK_S });
   }
 
-  // Across-window percentile bootstrap of the median σ (used when N≥3 windows).
+  // Across-window percentile bootstrap of the median σ (used when N≥3 windows). The draw has a fixed
+  // seed, so one set of windows always gives one interval.
   function acrossWindowCI(vals) {
     if (vals.length < N_FOR_ACROSS) return null;
     const boot = [];
+    const rand = AnalysisStats.seededRng(1);
     for (let b = 0; b < B_ACROSS; b++) {
       const r = [];
-      for (let i = 0; i < vals.length; i++) r.push(vals[Math.floor(Math.random() * vals.length)]);
+      for (let i = 0; i < vals.length; i++) r.push(vals[Math.floor(rand() * vals.length)]);
       boot.push(median(r));
     }
     boot.sort((p, q) => p - q);

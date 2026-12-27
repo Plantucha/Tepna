@@ -311,13 +311,15 @@ function median(a) {
 
 // Percentile bootstrap 95% CI for the median. Returns [lo, hi], or [null, null]
 // when there are fewer than 3 values (CI needs N>=3 by the trio convention).
+// The draw has a fixed seed: the same nights always give the same interval.
 function bootstrapCI(vals) {
   if (vals.length < 3) return [null, null];
   const meds = [];
+  const rand = AS.seededRng(1);
   for (let b = 0; b < N_BOOT; b++) {
     const sample = [];
     for (let i = 0; i < vals.length; i++) {
-      sample.push(vals[Math.floor(Math.random() * vals.length)]);
+      sample.push(vals[Math.floor(rand() * vals.length)]);
     }
     meds.push(median(sample));
   }
@@ -639,6 +641,10 @@ async function selftest() {
   ok('8 CI with N<3 is null', lo0 === null && hi0 === null);
   const [lo1, hi1] = bootstrapCI([5, 5, 5, 5, 5]);
   ok('9 degenerate CI collapses to the value', lo1 === 5 && hi1 === 5, `got [${lo1},${hi1}]`);
+  const spreadVals = Array.from({ length: 41 }, (_, i) => Math.sqrt(2 + i * i * 0.37));
+  const ciA = bootstrapCI(spreadVals);
+  const ciB = bootstrapCI(spreadVals);
+  ok('9b the same values give the same CI twice, and it has a width', ciA[0] === ciB[0] && ciA[1] === ciB[1] && ciA[1] > ciA[0], `got [${ciA}] and [${ciB}]`);
   const fake = [
     { night: '2026-10-14', status: 'ok', sigma: { h10: 2.0, verity: 3.0, o2: 4.0 } },
     { night: '2026-10-15', status: 'gap' },

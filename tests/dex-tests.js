@@ -77164,6 +77164,16 @@
             bbClassicCI.h10 && !(bbPoint.h10 >= bbClassicCI.h10.lo && bbPoint.h10 <= bbClassicCI.h10.hi),
             'point ' + bbPoint.h10 + ' vs classic CI ' + JSON.stringify(bbClassicCI.h10)
           );
+          /* The default source has a seed. Two calls with no `rand` must agree to the last bit, and a
+             different seed must move the interval: a constant answer would pass the first leg alone. */
+          var seedCall = function (o) {
+            var c = S.tchBlockBootstrapCI(bbH, bbV, bbO, Object.assign({ B: 200, blockS: 60 }, o));
+            return JSON.stringify([c.h10, c.verity, c.o2]);
+          };
+          T.eq('🔴 bootstrap CI · with no random source given, the same input gives the same interval', seedCall({}), seedCall({}));
+          T.eq('bootstrap CI · the default is seed 1 of `seededRng`', seedCall({}), seedCall({ rand: S.seededRng(1) }));
+          T.ok('bootstrap CI · `seed` reaches the draw, and seed 0 is a seed', seedCall({ seed: 0 }) !== seedCall({}) && seedCall({ seed: 7 }) !== seedCall({}), seedCall({ seed: 0 }));
+          T.eq('bootstrap CI · a given `rand` wins over `seed`', seedCall({ rand: S.seededRng(3), seed: 7 }), seedCall({ seed: 3 }));
         } else {
           T.ok('AnalysisStats.tchBlockBootstrapCI exported', false, 'F16 kernel missing');
         }
@@ -193194,6 +193204,32 @@
             }
           ]
         );
+        /* The across-window interval on its own source text, with the real generator. */
+        var acrossCI = fnFrom(
+          sg,
+          '  function acrossWindowCI(vals) {',
+          'acrossWindowCI',
+          ['N_FOR_ACROSS', 'B_ACROSS', 'median', 'pct', 'AnalysisStats'],
+          [
+            3,
+            400,
+            med,
+            function (a, p) {
+              return a[Math.floor(p * a.length)];
+            },
+            dexAnalysisStats(env).S
+          ]
+        );
+        T.ok('across-window CI · the anchor is extractable', !!acrossCI);
+        if (acrossCI) {
+          var acVals = [];
+          for (var ac = 0; ac < 41; ac++) acVals.push(Math.sqrt(2 + ac * ac * 0.37));
+          var ac1 = acrossCI(acVals),
+            ac2 = acrossCI(acVals);
+          T.eq('🔴 across-window CI · the same windows give the same interval', JSON.stringify(ac1), JSON.stringify(ac2));
+          T.ok('across-window CI · the interval has a width and holds the median', ac1.lo < med(acVals) && med(acVals) < ac1.hi, JSON.stringify(ac1));
+          T.eq('across-window CI · fewer than three windows have no interval', acrossCI([1, 2]), null);
+        }
         T.ok('SGA-1 · the aggregate anchor is extractable', !!agg);
         if (agg) {
           var win = function (label, n) {
