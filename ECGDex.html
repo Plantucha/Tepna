@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2d9f189beac2" data-compute-hash="ddb029dd61d6">
+<html lang="en" data-manifest-hash="785f4133604f" data-compute-hash="905922940d4a">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-3N1Bt/mJulpYnZPMVjyhhFV2/gl9UnsP/2RfhdlO5aY=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Gcs/NS+5mOA4D1ryT3UxWEuExvYcJ05RQ5Lak+e7QMo=' 'sha256-HvNDmU8MyTZzHqicDPFDJwmGRfrCqddF4ru0Y/1T9do=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-YYjNCRfzkOlXWIOqh/2RbuDMzzKy3hMKGxXMdtDQZoU=' 'sha256-Z+jmcJqwxDNqVdAXrogfBcniqNfaBCIPEx6lMpkX+uw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u1ybFkokkaovbeepDj1ibpQjZjg3a8oF7vl4m0V2Itw=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DhLRo3os5fK11G/DnU3pcEeKVc6o9m/EZ0gtc75Z4TQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Gcs/NS+5mOA4D1ryT3UxWEuExvYcJ05RQ5Lak+e7QMo=' 'sha256-HvNDmU8MyTZzHqicDPFDJwmGRfrCqddF4ru0Y/1T9do=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-YYjNCRfzkOlXWIOqh/2RbuDMzzKy3hMKGxXMdtDQZoU=' 'sha256-Z+jmcJqwxDNqVdAXrogfBcniqNfaBCIPEx6lMpkX+uw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jJQ6NsaEMvnKCL4VDcCM+MVrr3JppLBeZ3atIw337hs=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u1ybFkokkaovbeepDj1ibpQjZjg3a8oF7vl4m0V2Itw=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v5.0.0</title>
@@ -22493,12 +22493,16 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        Coverage stays OPTIONAL and LAST, so the twin in the other node and the parity gate keep their
        contract. An uncovered CANDIDATE needs no test of its own, because a structural 0 never reaches
        a positive threshold. A coverage array of the wrong length reads as UNKNOWN coverage, and the
-       null diagnostics below say so. */
+       null diagnostics below say so.
+       A cell that is not a finite number is not known either. One NaN made the threshold NaN, and each
+       cell then passed it, one onset for each 30 s. Such a cell stays out of the statistics and refuses
+       a candidate beside it. With no coverage array, the refusal count shows only when one occurred. */
     const cov = opts.covered && opts.covered.length === n ? opts.covered : null;
+    const known = (i) => (!cov || !!cov[i]) && Number.isFinite(grid[i]);
     let m = 0;
     let nStat = 0;
     for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
+      if (!known(i)) continue;
       m += grid[i];
       nStat++;
     }
@@ -22509,7 +22513,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        threshold that ignores it is not robust, it is blind. */
     let v = 0;
     for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
+      if (!known(i)) continue;
       const d = grid[i] - m;
       v += d * d;
     }
@@ -22519,15 +22523,15 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     let last = -Infinity;
     let nRefused = 0;
     for (let c = 0; c < n; c++) {
-      if (grid[c] < thr) continue;
+      if (!(grid[c] >= thr) || !Number.isFinite(grid[c])) continue;
       let isMax = true;
       let windowKnown = true;
       for (let k = c - localBins; k <= c + localBins; k++) {
-        if (k >= 0 && k < n && grid[k] > grid[c]) {
+        if (k >= 0 && k < n && known(k) && grid[k] > grid[c]) {
           isMax = false;
           break;
         }
-        if (cov && k >= 0 && k < n && !cov[k]) windowKnown = false;
+        if (k >= 0 && k < n && !known(k)) windowKnown = false;
       }
       if (!isMax) continue;
       /* A refusal must never SUPPRESS, so it runs before the 30 s gap test and leaves `last` alone.
@@ -22544,7 +22548,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     /* Unconditional, and `null` when nobody looked — the same rule and the same reason as
        `_nonFiniteDropped` in this file. A reader must tell "no candidate was refused" from "this call
        carried no coverage", and a key that appears only when non-zero cannot. */
-    /** @type {any} */ (out)._refusedUncovered = cov ? nRefused : null;
+    /** @type {any} */ (out)._refusedUncovered = cov || nRefused ? nRefused : null;
     /** @type {any} */ (out)._coveredCells = cov ? nStat : null;
     return out;
   }
