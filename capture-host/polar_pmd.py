@@ -660,7 +660,17 @@ def stated_factor_text(reply: bytes) -> str:
     return "no factor in its first reply frame, and more frames follow that nothing reads"
 
 
-def axis_scale_source(meas: int, settings: dict[int, list[int]] | None = None) -> tuple[float, str]:
+def fixed_settings(meas: int) -> dict[int, list[int]]:
+    """The settings that the fixed `START[meas]` command itself asks for, `{setting_id: [value]}`.
+
+    The device menu says what the device OFFERS. After the fixed command starts a stream, the menu no
+    longer says what the stream runs at: the command names its own rate, resolution and range."""
+    return dict(tlv_settings(START[meas], 2))
+
+
+def axis_scale_source(
+    meas: int, settings: dict[int, list[int]] | None = None, asked: dict[int, list[int]] | None = None
+) -> tuple[float, str]:
     """`(factor, where the factor came from)` for one PMD stream.
 
     The factor converts one raw PMD integer to the stream's physical unit — dps for GYRO, gauss for MAG,
@@ -671,10 +681,14 @@ def axis_scale_source(meas: int, settings: dict[int, list[int]] | None = None) -
     device model quantize at 8.570 mdps per LSB, which no Polar range divides into by that rule. Only one
     publisher can be right, and the question stays open because no stored day carries both forms. A
     reader of a scaled column can at least learn which range and resolution produced it, and whether the
-    device said so or this module guessed — which is what the open row asks for first."""
+    device said so or this module guessed — which is what the open row asks for first.
+
+    `asked` is `fixed_settings(meas)` when the fixed command started the stream. Its values win over the
+    menu, because the menu can list 250 dps while the command sets 2000."""
     if meas not in DEFAULT_RANGE:
         return 1.0, SCALE_NATIVE
-    s = settings or {}
+    asked = asked or {}
+    s = {**(settings or {}), **asked}
     rng = (s.get(0x02) or [0])[0]
     bits = (s.get(0x01) or [0])[0]
     guessed = []
@@ -686,6 +700,8 @@ def axis_scale_source(meas: int, settings: dict[int, list[int]] | None = None) -
         guessed.append("resolution")
     factor = rng / float(1 << (bits - 1))
     read = f"range={rng} {SCALE_UNIT[meas]}, resolution={bits} bits"
+    if 0x02 in asked:
+        return factor, f"asked by the fixed START command: {read}"
     if guessed:
         return factor, f"fixed table for {' and '.join(guessed)} — the settings reply named none; {read}"
     return factor, f"device-reported: {read}"
