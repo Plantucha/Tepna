@@ -56030,29 +56030,143 @@
          an odd way to adopt it. */
       T.ok('CONTROL · Motion (%) still guards its absence', /'Motion \(%\),' \+ \(s\.motionPct != null \? s\.motionPct : ''\)/.test(app), 'the original instance of the convention');
       T.ok('CONTROL · Post-Dip HR Response still guards its absence', /ro\.postDipHrResponse !== null \? ro\.postDipHrResponse : ''/.test(app), "the rolling block's original instance");
-      /* ── 4 · THE SCRUB IS THE WHOLE INVARIANT (residue 2026-10-12-the-csv-null-scrub-is-the-unpinned-invariant).
-         75 numeric fields reach the CSV raw; what keeps the text `null` out of them is one `.replace` on
-         the joined text just before `download`, and deleting it redded no gate. These legs lift that regex
-         out of the source and RUN it, so a deleted, narrowed or misplaced scrub reds here.
-         The sample opens every line with a label, as every `lines.push` in `exportCSV` does: the regex
-         has no `m` flag, so its `^` is the start of the FILE, and an absent value as the first cell of a
-         later line would survive. No line has that shape today; a new one would need the flag. */
-      var _scrubM = app.match(/var _csv = \('\\uFEFF' \+ lines\.join\('\\r\\n'\)\)\.replace\(\/(.+?)\/g, '\$1'\);/);
-      T.ok('the CSV scrub exists on the joined text', !!_scrubM, 'no `.replace` on the joined CSV — every raw field can print the text null');
-      T.ok('…and the scrubbed text is what reaches download', /download\(_csv, exportName\(\{ node: 'OxyDex'/.test(app), 'the scrub must feed the one CSV download call');
-      var _scrub = null;
-      try {
-        _scrub = _scrubM ? new RegExp(_scrubM[1], 'g') : null;
-      } catch (_e) {
-        _scrub = null;
+      /* ── 4 · THE CELL GUARD IS THE WHOLE INVARIANT (residue 2026-10-12-the-csv-null-scrub-is-the-unpinned-invariant).
+         Most fields reach the CSV raw. `csvLine` is what keeps the text `null` and a formula out of them, on the
+         one line that builds the file. It replaced a scrub of the joined text (Tern #29172), which could not see
+         where a cell began and ended. The legs run the real helpers. */
+      T.ok('the file is built from guarded lines', /var _csv = '\\uFEFF' \+ lines\.map\(csvLine\)\.join\('\\r\\n'\);/.test(app), 'every raw field can print the text null or start a formula');
+      T.ok('…and the guarded text is what reaches download', /download\(_csv, exportName\(\{ node: 'OxyDex'/.test(app), 'the guarded lines must feed the one CSV download call');
+      var _line = new Function(
+        util.slice(util.indexOf('function csvSafe('), util.indexOf('// ── csvNum:')) + util.slice(util.indexOf('function csvCell('), util.indexOf('// ── sanitizeFname:')) + '\nreturn csvLine;'
+      )();
+      [
+        ['an absent value is an empty cell', 'Mean,' + null, 'Mean,'],
+        ['…also undefined', 'Mean,' + undefined, 'Mean,'],
+        ['…and NaN', 'Mean,' + NaN, 'Mean,'],
+        ['a measured 0 stays 0', 'Mean,' + 0, 'Mean,0'],
+        ['a negative number keeps its bytes', 'HR contrast,' + -3.2, 'HR contrast,-3.2'],
+        ['a very small number keeps its bytes', 'x,' + 1e-7, 'x,1e-7'],
+        ['text that only holds the word null stays', 'x,nullable', 'x,nullable'],
+        ['a formula in the start text is defused', 'Start,=1+1', 'Start,\t=1+1'],
+        ['…and one that opens with a sign', 'Start,-1+cmd|x!A1', 'Start,\t-1+cmd|x!A1'],
+        ['…and one behind a blank', 'Start, @SUM(A1)', 'Start,\t @SUM(A1)'],
+        ['…and the full-width sign', 'Start,\uFF1D1', 'Start,\t\uFF1D1'],
+        ['a comma in a value opens no second cell', 'Start,a,=1+1', 'Start,"a,=1+1"'],
+        ['a line end in a value opens no second row', 'Start,a\r=1+1', 'Start,"a\r=1+1"'],
+        ['a quote is doubled', 'Start,a"b', 'Start,"a""b"'],
+        ['a row of cells guards each one', ['Spike 1', '=1+1', null, 0, -2, 'a,b'], 'Spike 1,\t=1+1,,0,-2,"a,b"'],
+        ['a rule and a title pass unchanged', '---', '---']
+      ].forEach(function (c) {
+        T.eq('CSV cell · ' + c[0], _line(c[1]), c[2]);
+      });
+    });
+
+    group('OxyDex page copy — the downloaded page is whole and holds nothing of the person', 'oxydex-app · privacy', function (T) {
+      /* Tern #29172. The copy was the live page after the profile panel was drawn, so weight and height were in
+         the file. It was also cut short at the script that took it. The script of the page runs here over a small tree. */
+      var page = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      var app = (env.sources || {})['oxydex-app.js'] || '';
+      var dsp = (env.sources || {})['oxydex-dsp.js'] || '';
+      if (!page) {
+        T.skip('OxyDex.src.html source unavailable');
+        return;
       }
-      var _raw = 'Night,a,null,1\r\nT95,undefined,NaN,0\r\nb,"note null",nullable,null';
-      /* CONTROL · the sample carries every absent spelling, or a scrub that did nothing would pass. */
-      T.ok('CONTROL · the raw sample holds null, undefined and NaN cells', /,null,/.test(_raw) && /,undefined,/.test(_raw) && /,NaN,/.test(_raw), _raw);
-      var _out = _scrub ? _raw.replace(_scrub, '$1') : _raw;
-      T.eq('an absent cell (null · undefined · NaN, mid-line or at the end) reaches the file EMPTY', _out, 'Night,a,,1\r\nT95,,,0\r\nb,"note null",nullable,', JSON.stringify(_out));
-      T.ok('…a measured 0 survives as 0', /,,,0\r\n/.test(_out), JSON.stringify(_out));
-      T.ok('…and text that only CONTAINS null is left alone', _out.indexOf('"note null"') >= 0 && _out.indexOf('nullable') >= 0, JSON.stringify(_out));
+      var js = (page.match(/<script>(window\.__DEX_NAMESPACED__ = true;[\s\S]*?)<\/script>/) || [])[1] || '';
+      T.ok('ANTI-VACUITY · the script of the copy was found', js.indexOf('oxyPageCopy') > 0);
+      T.ok('the copy is taken before the profile module runs', page.indexOf('window.oxyPageCopy') > 0 && page.indexOf('window.oxyPageCopy') < page.indexOf('src="oxydex-profile.js"'));
+      T.ok(
+        'the profile panel stands above the copy, so its clean state is the one taken',
+        page.indexOf('id="dexProfilePanel"') > 0 && page.indexOf('id="dexProfilePanel"') < page.indexOf('window.oxyPageCopy')
+      );
+      function El(tag, kids) {
+        this.tag = tag;
+        this.childNodes = [];
+        this.parentNode = null;
+        (kids || []).forEach(this.appendChild, this);
+      }
+      El.prototype.appendChild = function (k) {
+        k.parentNode = this;
+        this.childNodes.push(k);
+        return k;
+      };
+      El.prototype.cloneNode = function () {
+        return new El(
+          this.tag,
+          this.childNodes.map(function (k) {
+            return k.cloneNode(true);
+          })
+        );
+      };
+      Object.defineProperty(El.prototype, 'nextSibling', {
+        get: function () {
+          return this.parentNode.childNodes[this.parentNode.childNodes.indexOf(this) + 1] || null;
+        }
+      });
+      Object.defineProperty(El.prototype, 'outerHTML', {
+        get: function () {
+          return (
+            '<' +
+            this.tag +
+            '>' +
+            this.childNodes
+              .map(function (k) {
+                return k.outerHTML;
+              })
+              .join('') +
+            '</>'
+          );
+        }
+      });
+      var panel = new El('panel'),
+        here = new El('here'),
+        wrap = new El('wrap', [panel, here]),
+        body = new El('body', [new El('top'), wrap]),
+        ready = [],
+        win = {};
+      var root = new El('html', [new El('head'), body]);
+      new Function('window', 'document', js)(win, {
+        currentScript: here,
+        documentElement: root,
+        addEventListener: function (n, f) {
+          if (n === 'DOMContentLoaded') ready.push(f);
+        }
+      });
+      T.eq('before the page is parsed there is no copy, never half a page', win.oxyPageCopy(), null);
+      /* The modules draw the stored profile, then the parser adds the rest of the page. */
+      panel.appendChild(new El('weight-77.31'));
+      wrap.appendChild(new El('module'));
+      body.appendChild(new El('sticky'));
+      body.appendChild(new El('last-script'));
+      ready.forEach(function (f) {
+        f();
+      });
+      T.eq(
+        'the copy holds the later part in its place, and the panel is empty',
+        win.oxyPageCopy(),
+        '<!DOCTYPE html>\n<html><head></><body><top></><wrap><panel></><here></><module></></><sticky></><last-script></></></>'
+      );
+      T.ok('CONTROL · the live page does hold the drawn value', root.outerHTML.indexOf('weight-77.31') > 0);
+      /* The button takes that copy, and says so when there is none. */
+      var fn = (app.match(/^function downloadParser\(\) \{[\s\S]*?^\}\n/m) || [''])[0];
+      var press = function (w) {
+        var got = { files: [], said: [] };
+        new Function('window', 'download', 'setStatus', 'APP_VERSION', fn + 'downloadParser();')(
+          w,
+          function (t) {
+            got.files.push(t);
+          },
+          function (m) {
+            got.said.push(m);
+          },
+          'v1'
+        );
+        return got;
+      };
+      T.eq('the button downloads the clean copy', press(win).files, [win.oxyPageCopy()]);
+      var none = press({});
+      T.eq('with no copy the button downloads nothing', none.files.length, 0);
+      T.eq('…and says so', none.said.length, 1);
+      T.ok('the modules take no copy of the live page', dsp.indexOf('documentElement.outerHTML') < 0 && app.indexOf('documentElement.outerHTML') < 0);
     });
 
     group('§∅ · OxyDex CSV — a night with a hole declares its coverage, a contiguous one exports as before', 'oxydex-app · absence', function (T) {
@@ -114814,6 +114928,15 @@
       T.eq('L318 · a `bad` flag is not downgraded by the same code on another night', (worst.match(/ocl-flag ([a-z]+)/) || [])[1], 'bad');
       var onlyWarn = M.oxyClinicalSummary({ events: [] }, [NB_WARN]);
       T.eq('CONTROL · a `warn` flag still paints warn', (onlyWarn.match(/ocl-flag ([a-z]+)/) || [])[1], 'warn');
+      /* Tern #29172 — the word comes from an imported file and becomes a class. A word this page does not know
+         reads as the default `warn`, and no byte of it reaches the page. */
+      var sevOf = function (sev) {
+        return M.oxyClinicalSummary({ events: [] }, [Object.assign({}, NB_WARN, { flags: [{ code: 'ODI', sev: sev }] })]);
+      };
+      var foreign = sevOf('bad"><img src=x>');
+      T.eq('a severity word of an imported file cannot leave its attribute', foreign.indexOf('<img'), -1);
+      T.eq('…and the flag draws with the default word', (foreign.match(/class="(ocl-flag [^"]*)"/) || [])[1], 'ocl-flag warn');
+      T.eq('CONTROL · the word `info` of this page still passes', (sevOf('info').match(/class="(ocl-flag [^"]*)"/) || [])[1], 'ocl-flag info');
 
       /* L330 — the reassurance string is gated on there being NO impression as well as no flags.
          The mutant (`!imp` → `imp`) printed "No flags raised — all scored metrics within range"
@@ -115093,7 +115216,7 @@
       T.eq('MSX-25 · CONTROL · a measured 0 spikes is good', kpiClass({ spikes: [] }, 'HR Spikes'), 'good');
       /* The CSV writer reads the same list. Its spike block is cut from exportCSV and run. */
       var appSrc25 = String((env.sources || {})['oxydex-app.js'] || '');
-      var csvCut = (appSrc25.match(/ {4}lines\.push\('', 'DEEP ANALYSIS'[\s\S]*?SpO2 \(%\)'\);\n/) || [''])[0];
+      var csvCut = (appSrc25.match(/ {4}lines\.push\('', 'DEEP ANALYSIS'[\s\S]*?SpO2 \(%\)'\]\);\n/) || [''])[0];
       T.ok('MSX-25 · ANTI-VACUITY · the CSV spike block was cut from oxydex-app.js', csvCut.length > 0);
       var csvRow = function (n) {
         var lines = [];
@@ -115102,6 +115225,29 @@
       };
       T.eq('MSX-25 · the CSV writes an empty cell for a night with no spike list', csvRow({ spikes: null }), 'HR Spikes,');
       T.eq('MSX-25 · CONTROL · the CSV writes a measured 0', csvRow({ spikes: [] }), 'HR Spikes,0');
+      /* Tern #26098 F1 and F2 (Lark #26094) — a refused grade and an absent linear-model estimate write an
+         empty field, never the text "null". The two blocks are cut from exportCSV and run. */
+      var gradeCut = (appSrc25.match(/ {4}if \(n\.mos\) \{\n[\s\S]*?\n {4}\}\n/) || [''])[0];
+      var ahiCut = (appSrc25.match(/ {4}if \(n\.ahiEst\) \{\n[\s\S]*?\n {4}\}\n/) || [''])[0];
+      T.ok('CSV null rows · ANTI-VACUITY · the grade block and the AHI block were cut from oxydex-app.js', gradeCut.length > 0 && ahiCut.length > 0);
+      var _csvNum = function (v) {
+        return v == null || typeof v !== 'number' || !isFinite(v) ? '' : v;
+      };
+      var rowsOf = function (cut, n) {
+        var lines = [];
+        new Function('lines', 'n', 'csvNum', cut)(lines, n, _csvNum);
+        return lines;
+      };
+      var gRef = rowsOf(gradeCut, { mos: { mos: null, mosLabel: null, reason: 'inputs-absent' } });
+      T.eq('F1 · a refused grade writes an empty field, not "null"', gRef[2], '  Grade (1-4),');
+      T.eq('F1 · …and the limits cell names the reason', gRef[3], '  Grade limits,refused: inputs-absent');
+      var gOk = rowsOf(gradeCut, { mos: { mos: 2, mosLabel: 'ODI-4 5-15 /h' } });
+      T.ok('F1 · CONTROL · a measured grade keeps its number and its label', gOk[2] === '  Grade (1-4),2' && gOk[3] === '  Grade limits,ODI-4 5-15 /h', gOk.join(' | '));
+      var aRef = rowsOf(ahiCut, { ahiEst: { ahiODI4: null, ahiKulkas: null, ahiLapatA2a: null, ahiLapatA2aReason: 'no-dips' } });
+      T.eq('F2 · an absent linear-model estimate writes an empty field, not "null"', aRef[3], '  AHI est. internal linear model,');
+      var aOk = rowsOf(ahiCut, { ahiEst: { ahiKulkas: 12.4, ahiLapatA2a: 10 } });
+      T.eq('F2 · CONTROL · a measured estimate keeps its number', aOk[3], '  AHI est. internal linear model,12.4');
+      T.ok('F1 and F2 · no row of the two blocks prints "null"', !/null/.test(gRef.concat(aRef).join('\n')), gRef.concat(aRef).join(' | '));
       /* The stage depths of the same CSV. The helper and its call are both cut from the page source, and the
          call runs over the shape that `oxydex-fusion.js` builds. */
       var depthFn = (appSrc25.match(/^function _stageDepthCell\(a\) \{[\s\S]*?^\}\n/m) || [''])[0];
@@ -115110,7 +115256,7 @@
       var depthRows = function (agg) {
         var lines = [];
         new Function('lines', '_F', depthFn + depthLoop)(lines, { stageAgg: agg });
-        return lines;
+        return lines.map(String);
       };
       var dr = depthRows({
         REM: { sum: 0, count: 3, measured: 0, deepest: null, unstaged: false },
