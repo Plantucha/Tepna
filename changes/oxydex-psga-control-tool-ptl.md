@@ -1,7 +1,7 @@
 ---
 bump: patch
 type: added
-nodes: [oxydex]
+nodes: [OxyDex]
 brief: KLIMBAT-STAGERS-2026-12-05-BRIEF.md
 ---
 
