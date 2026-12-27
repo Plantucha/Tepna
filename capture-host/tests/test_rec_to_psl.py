@@ -201,7 +201,7 @@ def test_a_stream_with_no_known_layout_is_REFUSED_not_written_under_a_guess(tmp_
     )
     res = {"meas": "ecg", "rows": [(_dt.datetime(2026, 8, 3, 1, 2, 3), 1, (1, 2, 3))]}
     dest = str(tmp_path / "o.txt")
-    with pytest.raises(ValueError, match="no PSL layout"):
+    with pytest.raises(ValueError, match="no PSL layout for stream 'ecg'"):
         r2p.write_psl(res, dest)
     assert not os.path.exists(dest), "a refused conversion must leave no half-written file behind"
 
