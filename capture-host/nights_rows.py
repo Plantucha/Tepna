@@ -32,9 +32,11 @@ import time
 import cpap_edf_writer
 import nightqc
 import nights_index
+import writers
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-#: Each module whose code decides a figure of a row.
+#: Each module whose code decides a figure of a row. `writers.py` is left out: its `file_stamp` decides the
+#: night of a file, but that file changes often, and each change would compute all nights again.
 _SOURCES = ("cpap_edf_writer.py", "nightqc.py", "nights_index.py", "nights_rows.py", "solid_night_inputs.py")
 
 
@@ -84,6 +86,9 @@ def scan(root: str) -> dict[str, dict]:
     no cell, and a device on its charger leaves some at each connect. The host clock log grows all day, and the
     row holds its name alone.
 
+    THE WEAR LOG OF THE NIGHT'S OWN DATE MOVES THE KEY AND NOT `newest`. It decides `wear`, and the daemon
+    writes it until midnight whether or not a device records, so it says nothing about a quiet night.
+
     One limit: the wear log of the next day is not in the key. A wear decision that is written after the row
     can move `wear.held_*` over the last minutes of a stream."""
     captures = os.path.join(root, "captures")
@@ -113,6 +118,8 @@ def scan(root: str) -> dict[str, dict]:
             if t is None:
                 if _SIDE.match(name):
                     parts.setdefault(day, []).append(name)
+                elif name == writers.WORN_NAME:
+                    parts.setdefault(day, []).append(f"{name}\0{st.st_size}\0{st.st_mtime_ns}")
                 continue
             if t not in bands:
                 bands[t] = nights_index._band_date(nightqc.night_key_band(t)[0])

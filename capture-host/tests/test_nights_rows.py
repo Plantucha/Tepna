@@ -145,6 +145,42 @@ def test_the_empty_stream_of_a_charger_and_the_growing_clock_log_make_no_night_d
     assert R.scan(root) == old
 
 
+def test_the_wear_log_of_the_date_makes_its_night_due_and_does_not_keep_it_open(root):
+    log = os.path.join(_night(root, "2026-09-19"), "WORN.csv")
+    keys, newest = [], []
+    for body, wrote in ((None, 0), ("a\n", 10), ("a\nb\n", 10), ("a\nb\n", 4e9)):  # it comes, grows, is written again
+        if body is not None:
+            with open(log, "w") as fh:
+                fh.write(body)
+            os.utime(log, (wrote, wrote))
+        got = R.scan(root)
+        keys.append({n: got[n]["key"] for n in NIGHTS})
+        newest.append({n: got[n]["newest"] for n in NIGHTS})
+    assert len({k["2026-09-19"] for k in keys}) == 4
+    assert all(len({k[n] for k in keys}) == 1 for n in NIGHTS[1:])
+    assert newest == [newest[0]] * 4, "the log grows until midnight on a day with no recording"
+
+
+def test_a_changed_wear_log_gives_the_night_a_new_row(root):
+    """The Verity of the night has a hole after its first rows. The log says first nothing, then `not worn`."""
+    day = _night(root, "2026-09-20")
+    name = "Polar_VeritySense_00000002_20260920230000_PPG.txt"
+    with open(os.path.join(day, name), "w") as fh:
+        fh.write("Phone timestamp;x\n")
+        for m in (0, 1, 2, 9, 10):
+            fh.writelines(f"2026-09-20T23:{m:02d}:{s:02d}.000;1\n" for s in range(60))
+    R.fill(root, _later())
+    old = R.load(root)["2026-09-20"]["row"]["PPGDex"]["wear"]
+    with open(os.path.join(day, "WORN.csv"), "w") as fh:
+        fh.write("Phone timestamp;device;worn;reason\n")
+        fh.writelines(f"2026-09-20T23:{m:02d}:00.000;Polar VeritySense 00000002;0;x\n" for m in range(11))
+    assert R.fill(root, _later())["computed"] == 1
+    new = R.load(root)["2026-09-20"]["row"]["PPGDex"]["wear"]
+    assert new != old and new["unworn_s"] > 0
+    want = {r["night"]: r for r in N.index_nights(root, budget_s=None)}
+    assert R.load(root)["2026-09-20"]["row"] == _json(want["2026-09-20"])
+
+
 def test_a_new_file_of_the_morning_belongs_to_the_night_before(root):
     old = R.scan(root)
     day = _night(root, "2026-09-20")

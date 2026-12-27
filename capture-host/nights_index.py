@@ -510,7 +510,10 @@ def _cache_path(captures: str) -> str:
 
 def _cache_merge(path: str) -> None:
     """Take the entries of the cache file into `_cache` when another process wrote it. The caller holds the
-    lock. An entry that is only in memory stays, and an entry whose file moved on is a miss at its key."""
+    lock. An entry that is only in memory stays, and an entry whose file moved on is a miss at its key.
+
+    Two processes that save at the same moment can lose an entry of one of them. A lost entry costs one new
+    compute and gives no incorrect figure."""
     global _cache_loaded_from, _cache_seen
     if _cache_loaded_from != path:
         _cache.clear()
