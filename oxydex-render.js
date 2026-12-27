@@ -373,7 +373,8 @@ function oxyClinicalSummary(review, nights) {
     (n.flags || []).forEach(function (f) {
       var code = typeof f === 'string' ? f : f && f.code;
       if (!code || code === 'OK') return;
-      var sev = typeof f === 'object' && f.sev ? f.sev : 'warn';
+      // An imported export carries its own word here, and the word becomes a class. Only the words of this page pass.
+      var sev = typeof f === 'object' && /^(?:bad|warn|info|ok)$/.test(f.sev) ? f.sev : 'warn';
       if (!flagMap[code] || sev === 'bad') flagMap[code] = sev;
     });
   });

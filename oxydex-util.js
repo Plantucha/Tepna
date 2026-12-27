@@ -24,14 +24,13 @@
    ════════════════════════════════════════════════════════════════════════ */
 
 // ── csvSafe: prevent Excel formula injection in CSV exports ──
-// biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js calls it (the CSV export path)
 function csvSafe(v) {
   if (v === null || v === undefined) return '';
   var s = String(v);
-  // Prefix dangerous formula chars with a tab (RFC 4180 safe, Excel ignores)
-  if (s.length > 0 && '=+-@\t\r'.indexOf(s[0]) !== -1) s = '\t' + s;
-  // Wrap in quotes if contains comma or newline
-  if (s.indexOf(',') !== -1 || s.indexOf('\n') !== -1 || s.indexOf('"') !== -1) {
+  // Prefix a formula start with a tab, also behind blanks and in the full-width forms a sheet accepts
+  if (/^(?:\s*[=+\-@＝＋－＠]|[\t\r])/.test(s)) s = '\t' + s;
+  // Wrap in quotes if it holds a comma, a line end or a quote
+  if (/[,\n\r"]/.test(s)) {
     s = '"' + s.replace(/"/g, '""') + '"';
   }
   return s;
@@ -48,6 +47,24 @@ function csvSafe(v) {
 // biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js calls it (the CSV export path)
 function csvNum(v) {
   return v == null || typeof v !== 'number' || !isFinite(v) ? '' : v;
+}
+// ── csvCell / csvLine: every cell of the summary CSV passes here (Tern #29172) ──
+/* A number of an imported export can arrive as text, and any text can arrive where a number stood. So the
+   guard reads the VALUE: absent ⇒ empty, a plain number ⇒ unchanged (a negative one keeps its sign and
+   gets no tab), other text ⇒ `csvSafe`.
+   `csvLine` takes an array of cells, or one 'Label,value' string. The label is text of this program and
+   holds no comma, so the FIRST comma ends it and everything behind it is ONE value. */
+function csvCell(v) {
+  if (v == null || (typeof v === 'number' && !isFinite(v))) return '';
+  var s = String(v);
+  if (/^(?:null|undefined|NaN|-?Infinity)$/.test(s)) return '';
+  return /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(s) ? s : csvSafe(s);
+}
+// biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js calls it (the CSV export path)
+function csvLine(entry) {
+  if (Array.isArray(entry)) return entry.map(csvCell).join(',');
+  var at = entry.indexOf(',');
+  return at < 0 ? entry : entry.slice(0, at + 1) + csvCell(entry.slice(at + 1));
 }
 // ── sanitizeFname: strip HTML-dangerous chars from filenames ──
 // biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-render.js calls it
