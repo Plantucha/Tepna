@@ -3946,6 +3946,12 @@
     var shareN = measuredShare(n.stats);
     var lowShare = shareN != null && shareN < MEASURED_SHARE_FLOOR;
     if (lowShare && severity === 'Clean night') severity = 'Not fully assessed';
+    /* A night with no green ODI-4 band, or with a lowest value below 90 %, is quiet and not clean (Tern,
+       #29322). `minSpo2` is the gated nadir here. The words change and no score does. */
+    if (severity === 'Clean night') {
+      if (_oxyOdiBand(n.odi4 ? n.odi4.rate : null) === 'good' && _oxyOdiShownBand(n.odi4) == null) severity = 'Quiet night with falls left out';
+      else if (n.stats && n.stats.minSpo2 != null && n.stats.minSpo2 < 90) severity = 'Quiet night with a low value';
+    }
     var isolatedSevere = avgScore < 4 && worstScore >= 6; // mostly-clean night, one red finding
 
     // Lead finding

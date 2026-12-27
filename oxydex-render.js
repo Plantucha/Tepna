@@ -1314,7 +1314,7 @@ function renderAll() {
       var oNote = oxyFallsLeftOut(last.odi4).join(' · ');
       var oText =
         oBand == null && oRate != null
-          ? 'under 5 events an hour without the falls left out'
+          ? 'under 5 events an hour, and more with the falls left out'
           : oBand === 'good'
             ? 'under 5 events an hour'
             : oBand === 'warn'

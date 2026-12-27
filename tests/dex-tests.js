@@ -199195,6 +199195,20 @@
       T.eq('B6 · CONTROL · the same night fully measured reads Clean night', word6(imp6(1, 800, 800)), 'Clean night');
       T.ok('B6 · CONTROL · a fully measured line carries no share', !/measured on/.test(imp6(1, 800, 800)));
       T.eq('B6 · at exactly 50 % the night may read Clean', word6(imp6(1, 800, 400)), 'Clean night');
+      /* The opener agrees with the band of the page (Tern #29322). 46 falls left out of 8 h: ODI-4 is 0,
+         and 5.8 with them. */
+      var quiet6 = function (odi4, low, n) {
+        var all = [];
+        for (var q = 0; q < 10; q++) all.push({ key: 'odi4', score: 1 });
+        return word6(B.buildImpression({ odi4: odi4, stats: { minSpo2: low, n: 800, nSpo2: n || 800 } }, all.slice(0, 5), all));
+      };
+      var struck6 = { rate: 0, artifactExcluded: 46, artifactFastFall: 46, rateUngated: 5.8 };
+      T.eq('ODI NOTE · a night with no green band for its falls left out is not clean', quiet6(struck6, 93), 'Quiet night with falls left out');
+      T.eq('ODI NOTE · CONTROL · falls left out of a night that stays under 5 keep the word', quiet6(Object.assign({}, struck6, { rateUngated: 4.9 }), 93), 'Clean night');
+      T.eq('a lowest value of 89 % is not a clean night', quiet6({ rate: 0 }, 89), 'Quiet night with a low value');
+      T.eq('CONTROL · a lowest value of 90 % is', quiet6({ rate: 0 }, 90), 'Clean night');
+      T.eq('falls left out come before a low value', quiet6(struck6, 85), 'Quiet night with falls left out');
+      T.eq('a night measured on 12.5 % comes before both', quiet6(struck6, 85, 100), 'Not fully assessed');
       T.eq('B6 · a burden found on 12.5 % keeps its word', word6(imp6(10, 800, 100)), 'Significant burden');
       T.ok('B6 · …and carries the share too', /SpO₂ measured on 12\.5% of the recording/.test(imp6(10, 800, 100)));
       // the assumption fires at 0 too (`age > 0`, not `>= 0`), and assumes exactly the 49 an entered 49 gives
