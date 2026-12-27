@@ -2118,12 +2118,37 @@ function renderNights(){
   });
   nLoadSolid(rows.map(n=>n.night));   // every night's verdict: the folded months count them too
 }
+/* ── THE FILE LISTS TRAVEL APART FROM THE ROWS (migration step 1, 2026-12-26) ──────────────────────
+   A row used to hold each file name of its night two times, for a click that opens one night. Now the row
+   holds `kinds`: ONE REAL PATH AND A COUNT for each kind of file. `nUnfoldRow` repeats the path that many
+   times, so each rule above that reads names gives the answer it gave on the whole list. The repeated paths
+   DRAW and never LOAD: `openNight` fetches the night's own lists first (`nFullRow`).
+   A row with no `kinds` holds whole lists, and it passes through as it is. */
+const nRepeat = ks => ks.flatMap(([f, c]) => Array(c).fill(f));
+const nMapLists = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fn(v)]));
+function nJoinLists(n, L){
+  const {kinds, ...row} = n, {nodes, ...rest} = L;
+  if(kinds) for(const k of Object.keys(kinds.nodes)) row[k] = null;   // a node that lost its files keeps no repeated path
+  for(const k of Object.keys(nodes)) row[k] = {...n[k], files: nodes[k]};
+  return {...row, ...rest};
+}
+function nUnfoldRow(n){
+  if(!n.kinds) return n;
+  const {nodes, recordings, ...side} = n.kinds;
+  return {...nJoinLists(n, { nodes: nMapLists(nodes, nRepeat), ...nMapLists(side, nRepeat),
+    recordings: recordings.map(r => ({...r, arrival: nRepeat(r.arrival), sidecars: nRepeat(r.sidecars), files: nMapLists(r.files, nRepeat)})) }), kinds: n.kinds};
+}
+async function nFullRow(n){
+  const r = await fetch('/api/night-files?night='+encodeURIComponent(n.night)), j = await r.json();
+  if(j.error) throw new Error(j.error);
+  return nJoinLists(n, j.lists);
+}
 let nightsPoll=null;
 function nightsReask(){ NIGHTS_REASK = true; return loadNights(); }
 async function loadNights(){
   if(!NIGHTS || NIGHTS_REASK){
     NIGHTS_REASK = false;
-    try{ const r=await fetch('/api/nights?n=120'); const j=await r.json(); if(j.error) throw new Error(j.error); NIGHTS=j.nights; NIGHTS_PENDING=j.pending|0; NIGHTS_ERR=null; }
+    try{ const r=await fetch('/api/nights?n=120&lists=0'); const j=await r.json(); if(j.error) throw new Error(j.error); NIGHTS=j.nights.map(nUnfoldRow); NIGHTS_PENDING=j.pending|0; NIGHTS_ERR=null; }
     catch(e){ if(NIGHTS_ERR==null) nToast('nights index failed: '+e.message, true); NIGHTS_ERR=String(e.message||e); }   // NIGHTS keeps what was read before, or stays null
   }
   renderNights();
@@ -2334,19 +2359,34 @@ async function openNight(key, node, view, dev){
   /* BY THE ROW KEY, NOT THE BAND — and the parameter is named `key` because that is what every
      `data-night` now carries. `NIGHTS.find(x=>x.night===night)` returned the FIRST row of a band
      carrying three, so a click on the 09:18 row opened the NIGHT's files and named them in the toast. */
-  const n = NIGHTS.find(x=>nRowKey(x)===key); if(!n) return;
+  let n = NIGHTS.find(x=>nRowKey(x)===key); if(!n) return;
   /* HAND OVER ONE RECORDING, NOT THE FOLDER (NIGHT-IS-THE-RECORDING-2026-10-05 §⑥). */
-  const pick = pickRecording(n);
+  let pick = pickRecording(n);
   if(pick.ambiguous){
     nToast(n.night+' holds no recording of its own — its sessions belong to '+pick.others.join(' and ')+
            '. Open that night instead; the monitor will not choose one for you.', true);
     return;
   }
-  const rec = pick.rec;
   /* The chip's device, read lazily: a cell passes none, and this must not reach NIGHT_DEVICES then. */
   const dv = dev ? NIGHT_DEVICES.find(x => x && x.k === dev) : null;
-  const got = nightFiles(n, node, rec, dev); const rels = got.files;
-  if(!rels.length){ nToast(got.reason || ('nothing to load for '+node+' on '+n.night), true); return; }
+  let got = nightFiles(n, node, pick.rec, dev);
+  if(!got.files.length){ nToast(got.reason || ('nothing to load for '+node+' on '+n.night), true); return; }
+  // A per-click query so the browser can never hand back a CACHED app from before a deploy (2026-09-26: both
+  // derived pages rendered their pre-#3117 copies after the box was serving the new ones, and the old PAT page
+  // then filed the ring's _PPG.txt as the ankle). Only PAT Classic vs Fused reads one parameter, `view`. A timestamp, not the daemon's
+  // /api/version sha: the updater syncs the app files while the daemon restart can be deferred.
+  const w = window.open('/'+NIGHT_APP[node]+'?v='+Date.now()+(view==='hat'||view==='pat'?'&view='+view:''), '_blank');
+  if(!w){ nToast('the browser blocked the analyzer window — allow pop-ups for this site', true); return; }
+  /* THE WHOLE LISTS COME AFTER THE WINDOW. A browser opens a window only inside the click itself, and a
+     request before it can use that up. The row's own kinds already said that there is something to load. */
+  if(n.kinds){
+    try{ n = await nFullRow(n); }
+    catch(e){ nToast(node+' opened, but the file list of '+n.night+' was not read: '+((e&&e.message)||e)+' — close that tab and click again', true); return; }
+    pick = pickRecording(n);
+    got = nightFiles(n, node, pick.rec, dev);
+    if(pick.ambiguous || !got.files.length){ nToast(node+' opened, but the files of '+n.night+' changed since this page read them — reload the monitor and click again', true); return; }
+  }
+  const rec = pick.rec, rels = got.files;
   /* ∅ A file with no session stamp belongs to no band — the CPAP trees are keyed by DATE. They are handed
      over with the recording (they are this FOLDER's) and SAID, rather than dropped silently or filed under
      a band they were never stamped for. */
@@ -2358,12 +2398,6 @@ async function openNight(key, node, view, dev){
     ? n.recordings_unassigned.filter(f => typeof f === 'string' && rels.indexOf(f) < 0 && ownAll.indexOf(f) >= 0
         && (!dv || dv.match.test(f))) : [];
   if(noStamp.length) rels.push(...noStamp);
-  // A per-click query so the browser can never hand back a CACHED app from before a deploy (2026-09-26: both
-  // derived pages rendered their pre-#3117 copies after the box was serving the new ones, and the old PAT page
-  // then filed the ring's _PPG.txt as the ankle). Only PAT Classic vs Fused reads one parameter, `view`. A timestamp, not the daemon's
-  // /api/version sha: the updater syncs the app files while the daemon restart can be deferred.
-  const w = window.open('/'+NIGHT_APP[node]+'?v='+Date.now()+(view==='hat'||view==='pat'?'&view='+view:''), '_blank');
-  if(!w){ nToast('the browser blocked the analyzer window — allow pop-ups for this site', true); return; }
   /* THE MULTI-RECORDING FOLDER IS NAMED. Before this the toast said "18 files from 2026-10-04" for a
      folder holding two nights, and the page re-grouped them — silently, and once demonstrably wrong. */
   const extra = (pick.others.length ? ' — this folder also holds '+pick.others.join(', ')+

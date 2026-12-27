@@ -2170,7 +2170,9 @@ def make_app(
     async def nights_get(req):
         """The Ledger / Capture pages: every night on the box, per analyzer — bytes, hours covered, the
         files a click would load (nights_index). Read-only; off the loop (it stats and head/tails a few
-        files per night); `n` caps how many nights, newest, are indexed."""
+        files per night); `n` caps how many nights, newest, are indexed. `lists=0` leaves the file lists out
+        and puts `kinds` in their place (`nights_index.lean_row`). A page from before that parameter does not
+        send it, so a tab that stays open over a deploy keeps the reply it can read."""
         try:
             n = max(1, min(400, int(req.query.get("n", 60))))
         except (TypeError, ValueError):
@@ -2180,9 +2182,24 @@ def make_app(
             rows = await asyncio.to_thread(_nights.index_nights, root, n)
         except Exception as e:  # noqa: BLE001 — a listing that fails must say so, not 500 the page
             return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
+        if req.query.get("lists") == "0":
+            rows = [_nights.lean_row(r) for r in rows]
         return web.json_response(
             {"nights": rows, "columns": list(_nights.COLUMNS), "root": root, "pending": _nights.pending_count(rows)}
         )
+
+    async def night_files_get(req):
+        """The file lists of one night, for a click in the Nights view (`nights_index.night_lists`). The path
+        is built from the PARSED date and never from the text of the request."""
+        try:
+            night = _dt.date.fromisoformat(req.query.get("night", "")).isoformat()
+        except ValueError:
+            return web.json_response({"error": "no night"}, status=400)
+        try:
+            lists = await asyncio.to_thread(_nights.night_lists, cfg.get("root", "/srv/tepna"), night)
+        except Exception as e:  # noqa: BLE001 — the click names the cause, and an empty list would hide it
+            return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
+        return web.json_response({"night": night, "lists": lists})
 
     async def trends_get(_req):
         """The weekly trends across the nights. The daily fold writes the file (`deploy/tepna-fold.sh`), so
@@ -2683,6 +2700,7 @@ def make_app(
             web.get("/api/timeline", timeline_get),
             web.get("/api/battery", battery_get),
             web.get("/api/nights", nights_get),
+            web.get("/api/night-files", night_files_get),
             web.get("/api/trends", trends_get),
             web.get("/api/timing", timing_get),
             web.get("/api/probe-night", probe_night_get),

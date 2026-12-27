@@ -1073,6 +1073,43 @@ def _stamped(night_dir: str, pattern: str, scope: dict | None, stamps: frozenset
     return any(_tail_stamp(f) is not None for f in _recording_files(night_dir, pattern, scope, stamps))
 
 
+def _cell_files(
+    root: str, night_dir: str, scope: dict | None, stamps: frozenset[float] | None
+) -> dict[str, tuple[list[str], int | None]]:
+    """`{node: (files, tree)}` for each node: the files its cell lists, by scope, chain and bytes, and the
+    index of the CPAP tree that gave them. `night_entry` and `night_lists` both read it, so the list a click
+    fetches is the list the row was counted from."""
+    cells: dict[str, tuple[list[str], int | None]] = {}
+    for node, (patterns, _primary) in NODES.items():
+        files: list[str] = []
+        tree: int | None = None
+        for p in patterns:
+            got, i = _expand_alt(root, night_dir, p, scope=scope)
+            files += got
+            tree = i if tree is None else tree
+        companion = COMPANIONS.get(node)
+        if companion is not None and tree is not None:
+            files += _expand(root, night_dir, companion[tree])  # a date-keyed tree: `scope` never reaches this branch
+        files = _with_bytes(sorted(set(files)))
+        if stamps is not None:
+            files = [f for f in files if (t := session_epoch(f)) is None or t in stamps]
+        cells[node] = (files, tree)
+    return cells
+
+
+def _side_lists(root: str, night_dir: str, scope: dict | None, stamps: frozenset[float] | None) -> dict[str, list[str]]:
+    """The three lists of a night that belong to no node: packet arrivals, validity sidecars, host clock logs."""
+    return {
+        "arrival": sorted(
+            os.path.relpath(f, root) for p in ARRIVAL for f in _recording_files(night_dir, p, scope, stamps)
+        ),
+        "sidecars": sorted(
+            os.path.relpath(f, root) for p in SIDECAR for f in _recording_files(night_dir, p, scope, stamps)
+        ),
+        "host_clock": [os.path.relpath(f, root) for f in _host_clock_files(night_dir, scope)],
+    }
+
+
 def night_entry(
     root: str, night_dir: str, deadline: float | None = None, stamps: frozenset[float] | None = None
 ) -> dict:
@@ -1153,23 +1190,10 @@ def night_entry(
     # STEP 1 — gather what the band admits, per node, WITHOUT computing anything expensive. The daytime
     # chain has to be removed BEFORE `span_hours`/`cached_stats` run, or the night's cells would carry a
     # recording the night does not contain.
-    cand: dict[str, tuple[list[str], int | None]] = {}
-    for node, (patterns, primary) in NODES.items():
-        files: list[str] = []
-        tree: int | None = None
-        for p in patterns:
-            got, i = _expand_alt(root, night_dir, p, scope=scope)
-            files += got
-            tree = i if tree is None else tree
-        companion = COMPANIONS.get(node)
-        if companion is not None and tree is not None:
-            files += _expand(root, night_dir, companion[tree])  # a date-keyed tree: `scope` never reaches this branch
-        cand[node] = (_with_bytes(sorted(set(files))), tree)
+    cells = _cell_files(root, night_dir, scope, stamps)
 
-    for node, (patterns, primary) in NODES.items():
-        files, tree = cand[node]
-        if stamps is not None:
-            files = [f for f in files if (t := session_epoch(f)) is None or t in stamps]
+    for node, (_patterns, primary) in NODES.items():
+        files, tree = cells[node]
         if not files:
             out[node] = None
             continue
@@ -1264,13 +1288,7 @@ def night_entry(
             and (either is None or any(_stamped(night_dir, p, scope, stamps) for p in either))
             and all(any(f.endswith(end) for f in card) for end in DERIVED_CPAP.get(tool, ()))
         )
-    out["arrival"] = sorted(
-        os.path.relpath(f, root) for p in ARRIVAL for f in _recording_files(night_dir, p, scope, stamps)
-    )
-    out["sidecars"] = sorted(
-        os.path.relpath(f, root) for p in SIDECAR for f in _recording_files(night_dir, p, scope, stamps)
-    )
-    out["host_clock"] = [os.path.relpath(f, root) for f in _host_clock_files(night_dir, scope)]
+    out.update(_side_lists(root, night_dir, scope, stamps))
     # the RECORDINGS beside the folder view — see `recordings_of`. Additive: every key above is unchanged.
     out["recordings"], out["recordings_unassigned"] = recordings_of(out)
     return out
@@ -1345,6 +1363,96 @@ def recordings_of(entry: dict) -> tuple[list[dict], list[str]]:
         r["files"] = {k: sorted(v) for k, v in sorted(r["files"].items())}
         out.append(r)
     return out, sorted(unassigned)
+
+
+# ── THE FILE LISTS TRAVEL APART FROM THE ROWS (migration step 1, 2026-12-26) ─────────────────────────
+# A row held each file name of its night two times: in the cells and in `recordings`. A reader needs the
+# names of ONE night, at a click. So a row can leave without its lists, and `night_lists` gives them for one
+# night. The page still draws each cell from names (which device, which corner, how many files), so the lean
+# row keeps ONE REAL PATH AND A COUNT for each kind of file. The page repeats the path that many times and
+# runs its own rules over the result, so no rule about names has a second copy here.
+_SIDE_LISTS = ("arrival", "sidecars", "host_clock", "recordings_unassigned")
+#: What differs between two files of one kind: the date of the folder, the serial number and the stamp. A
+#: short number stays, because `H10` and `SPO2` name a device and a stream.
+_KIND = re.compile(r"\d{4}-\d{2}-\d{2}|\d{4,}")
+
+
+def split_lists(row: dict) -> tuple[dict, dict | None]:
+    """`(the row without its file lists, the lists)`. The lists are None for a night that was not indexed,
+    because such a row holds an error and no list."""
+    if "recordings" not in row:
+        return row, None
+    nodes = {n: row[n]["files"] for n in NODES if row[n] is not None}
+    lists = {"nodes": nodes, "recordings": row["recordings"], **{k: row[k] for k in _SIDE_LISTS}}
+    rest = {k: v for k, v in row.items() if k not in lists}
+    for n in nodes:
+        rest[n] = {k: v for k, v in row[n].items() if k != "files"}
+    return rest, lists
+
+
+def _kinds(files: list[str]) -> list[list]:
+    """`[[first path, count], ...]`, one pair for each kind of file, in the order the list first names it."""
+    seen: dict[str, list] = {}
+    for f in files:
+        seen.setdefault(_KIND.sub("#", f), [f, 0])[1] += 1
+    return list(seen.values())
+
+
+def lean_row(row: dict) -> dict:
+    """The row with `kinds` in the place of its file lists. `kinds` has the shape of the lists that
+    `night_lists` gives, with a `[path, count]` pair for each kind of file and not a path for each file."""
+    rest, lists = split_lists(row)
+    if lists is None:
+        return rest
+    kinds = {k: _kinds(lists[k]) for k in _SIDE_LISTS}
+    nodes = {n: _kinds(files) for n, files in lists["nodes"].items()}
+    recordings = [
+        {
+            **r,
+            "arrival": _kinds(r["arrival"]),
+            "sidecars": _kinds(r["sidecars"]),
+            "files": {n: _kinds(files) for n, files in r["files"].items()},
+        }
+        for r in lists["recordings"]
+    ]
+    return {**rest, "kinds": {"nodes": nodes, "recordings": recordings, **kinds}}
+
+
+def _night_starts(night_dir: str) -> frozenset[float]:
+    """Each session start that the night's key band holds, from the names alone. A session file lies in the
+    folder of its own start date and the band runs from noon to noon, so two folders can hold one."""
+    import solid_night_inputs as _si  # the cycle is named in `_expand`
+
+    night = os.path.basename(night_dir)
+    return frozenset(
+        t
+        for d in (night_dir, _si._next_day_dir(night_dir))
+        for f in glob.glob(os.path.join(d, "*"))
+        if (t := session_epoch(f)) is not None
+        and _band_date(nightqc.night_key_band(t)[0]) == night
+        and _opens_session(f)
+    )
+
+
+def night_lists(root: str, night: str) -> dict:
+    """The file lists of ONE night, as `split_lists` gives them for that night's row. It opens no stream and
+    computes no figure. An `OSError` leaves this function: a folder that cannot be read has no empty list."""
+    import solid_night_inputs as _si  # the cycle is named in `_expand`
+
+    captures = os.path.join(root, "captures")
+    night_dir = os.path.join(captures, night)
+    _open_folder(night_dir)
+    scope = _si.recording_scope(night_dir)
+    stamps = _night_starts(night_dir)
+    entry: dict = {
+        n: {"files": [os.path.relpath(f, captures) for f in files]} if files else None
+        for n, (files, _tree) in _cell_files(captures, night_dir, scope, stamps).items()
+    }
+    entry.update(_side_lists(captures, night_dir, scope, stamps))
+    entry["recordings"], entry["recordings_unassigned"] = recordings_of(entry)
+    lists = split_lists(entry)[1]
+    assert lists is not None  # `recordings` was written two lines above
+    return lists
 
 
 def list_nights(root: str) -> list[str]:
