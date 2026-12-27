@@ -391,9 +391,9 @@
     if (v === false || v === 'no' || v === 'false') return 'no';
     return null;
   }
-  function _readJSON(k) {
+  function _readJSON(key) {
     try {
-      return JSON.parse(_store().getItem(k) || 'null');
+      return JSON.parse(_store().getItem(key) || 'null');
     } catch {
       return null;
     }
