@@ -66,7 +66,7 @@
   /* ∅ A1 (Tern batch 255) — THE BLANKING RUNS REACH THIS ROAD TOO. `medianBeat`, `medianBeatFrom`
      and `qtcTrend` already take the spans, and these two read the SAME raw samples: the width, the
      template, the correlation and the alternans templates are all built from them. A beat inside a
-     run therefore carried a manufactured waveform into the burdens and into the 47 µV flag. The
+     run therefore carried a manufactured waveform into the burdens and into the alternans figure. The
      parameter sits LAST and optional, so a caller holding no sidecar keeps today's bytes.
      @param {Int16Array|Float64Array} int16 @param {ArrayLike<number>} bp @param {number} fs
      @param {ArrayLike<number>} refIdx @param {ArrayLike<number>} rr @param {ArrayLike<number>} sqi
@@ -327,7 +327,6 @@
         nV++;
         run++;
         if (run > longestRun) longestRun = run;
-        if (k > 0 && types[k - 1] === 'V') couplets++;
       } else {
         run = 0;
       }
@@ -337,18 +336,19 @@
       // 'N' here must mean a beat observed to be normal, which is why the test is explicit
       if (k >= 3 && types[k] === 'V' && types[k - 1] === 'N' && types[k - 2] === 'V' && types[k - 3] === 'N') bigemCycles++;
     }
-    // runs ≥3 → ventricular run / NSVT flag
+    // runs ≥3 → ventricular run / NSVT flag. A couplet is a run of exactly two (ruling #25780): a run of
+    // three is one run and no couplet.
     let runsGE3 = 0,
       r2 = 0;
-    for (let k = 0; k < n; k++) {
-      if (types[k] === 'V') {
+    for (let k = 0; k <= n; k++) {
+      if (k < n && types[k] === 'V') {
         r2++;
       } else {
         if (r2 >= 3) runsGE3++;
+        if (r2 === 2) couplets++;
         r2 = 0;
       }
     }
-    if (r2 >= 3) runsGE3++;
 
     return {
       types,
@@ -374,10 +374,11 @@
       pvcBurden: nAssessed > 0 ? +((nV / nAssessed) * 100).toFixed(2) : null,
       pacBurden: nAssessed > 0 ? +((nS / nAssessed) * 100).toFixed(2) : null,
       ectopyBurden: nAssessed > 0 ? +(((nV + nS) / nAssessed) * 100).toFixed(2) : null,
-      couplets,
-      longestRun,
-      runsGE3,
-      bigeminyCycles: bigemCycles,
+      // ∅ the same for the four pattern counts: with no assessed beat, no pattern was looked for
+      couplets: nAssessed > 0 ? couplets : null,
+      longestRun: nAssessed > 0 ? longestRun : null,
+      runsGE3: nAssessed > 0 ? runsGE3 : null,
+      bigeminyCycles: nAssessed > 0 ? bigemCycles : null,
       template: haveTmpl ? Array.from(tmpl) : null,
       tHalf,
       nTemplate: nAcc
@@ -557,23 +558,27 @@
       while (k0 < n && tSec(k0) < w0) k0++;
       const idxs = [];
       for (let k = k0; k < n && tSec(k) < w1; k++) idxs.push(k);
+      /* ∅ F2 — A WINDOW THAT MEETS A BLANKING RUN REFUSES, AND IT SAYS SO. The template below
+         reads the samples of 40 or more beats, so one blanked stretch inside the window delineates
+         a QT the device never recorded. Dropping the window silently left a trend whose gap a
+         reader took for a quiet hour. The reason is the one the epoch engine already publishes.
+         This test comes before the beat count, because a long run also takes the beats away.
+         The end of the record cuts the last window, and a cut window with few beats is no refusal. */
+      const _ws0 = Math.round(w0 * fs);
+      if ((idxs.length >= 40 || w1 <= tN) && _runHit(_blank, _ws0, Math.round(w1 * fs) - _ws0)) {
+        _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'blanking-run' });
+        continue;
+      }
       if (idxs.length >= 40) {
-        /* ∅ F2 — A WINDOW THAT MEETS A BLANKING RUN REFUSES, AND IT SAYS SO. The template below
-           reads the samples of 40 or more beats, so one blanked stretch inside the window delineates
-           a QT the device never recorded. Dropping the window silently left a trend whose gap a
-           reader took for a quiet hour. The reason is the one the epoch engine already publishes. */
-        const _ws0 = Math.round(w0 * fs);
-        if (_runHit(_blank, _ws0, Math.round(w1 * fs) - _ws0)) {
-          _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'blanking-run' });
-          continue;
-        }
         const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs, _blank);
         const d = delineate(mb);
-        // a window whose QRS edge no quiet stretch confirms has no QT start: name it, do not drop it
-        if (d.qtReason === 'qrs-edge-not-found') _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: mb.nUsed, reason: d.qtReason });
+        // each window with no QT gives its reason. `nBeats` is the used beats, or all of them with no template
+        if (d.qtReason) _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: mb.valid ? mb.nUsed : idxs.length, reason: d.qtReason });
         if (d.valid && d.qtcBazett != null) {
           out.push({ tMin: +(w0 / 60).toFixed(1), qtc: d.qtcBazett, qtcFridericia: d.qtcFrid, qt: d.qt, qrsDur: d.qrsDur, qrsSaturated: !!d.qrsSaturated, nBeats: mb.nUsed });
         }
+      } else if (w1 <= tN) {
+        _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'too-few-beats' });
       }
     }
     if (out.length < 2) return null;
@@ -593,7 +598,8 @@
         .map((w) => w.qtc)
         .slice()
         .sort((a, b) => a - b);
-      const _med = _qs[_qs.length >> 1];
+      const _mid = _qs.length >> 1,
+        _med = _qs.length % 2 ? _qs[_mid] : (_qs[_mid - 1] + _qs[_mid]) / 2;
       for (const w of out) w.unstable = Math.abs(w.qtc - _med) > 60;
     }
     return out;
@@ -602,9 +608,8 @@
   // ════════════════════════════════════════════════════════════════════════
   //  T-WAVE ALTERNANS  (MMA — Modified Moving Average, Nearing/Verrier)
   //  Beat-to-beat ABAB alternation of the ST-T complex amplitude (µV). Two running
-  //  averaged templates (odd / even beats) updated with a capped step; TWA = max
-  //  |odd − even| across the ST-T window. ≥47 µV = abnormal (MTWA marker of
-  //  electrical instability). RR-matched normal beats only. Single lead, screen.
+  //  averaged templates (odd / even beats) updated with a capped step.
+  //  RR-matched normal beats only. Single lead, experimental, no limit and no verdict.
   //  THE TURN FOLLOWS THE HEART, NOT THE LIST (rulings #25199, #25222). At each used beat the turn moves
   //  by the beats that fit in the time since the last used beat. That time is the sum of the intervals,
   //  and never a difference of `refIdx`: the index counts samples, so it leaves out the time of samples
@@ -612,14 +617,46 @@
   //  swaps the two templates at each ectopic beat; a turn on the list index swaps them at each beat
   //  that the detector did not find. Either way a true 60 µV read as 6 to 15.
   //  A used beat can be 15 % from the median RR, so the count is certain up to 3 beats. Above that the
-  //  turn is lost and both templates start again. The figure comes from the last stretch of 40 used
-  //  beats or more. With no such stretch it is null, with a reason.
+  //  turn is lost and both templates start again.
+  //  THE FIGURE IS READ IN WINDOWS (ruling #25780). The templates forget a beat after about 16 beats, so
+  //  their last difference describes the end of the record and not the night. Each stretch with a known
+  //  turn is cut into windows of 128 used beats; a rest under 40 beats joins the window before it. A
+  //  window gives the largest value over the ST-T samples of the MEAN odd − even difference. The mean
+  //  runs over each beat of the window.
+  //  THE CONTROL reads the same beats in the turn A, A, B, B, which cannot hold an alternans. So it is
+  //  the figure that noise alone gives on this record, with no limit from outside.
   // ════════════════════════════════════════════════════════════════════════
   /* ∅ A1 — the alternans templates read the ST-T samples of each beat, so they take the blanking
      runs for the reason `medianBeat` does. The parameter sits last and optional.
      @param {{first:number,n:number}[]} [blankSpans] */
-  const TWA_MIN_BEATS = 40; // used beats that one stretch needs
+  const TWA_MIN_BEATS = 40; // used beats that one window needs
+  const TWA_WIN_BEATS = 128; // used beats of one window
+  const TWA_HALF_MIN = 16; // used beats that each template of a window needs
+  const TWA_CAP = 32; // µV step cap (classic MMA)
   const TWA_MAX_COUNT = 3; // beats since the last used beat, above which the count is not certain
+  /* One window: `beats` holds the ST-T samples and the turn of each used beat. `half` gives 0 or 1 for
+     a turn. The answer is in µV. It is null when one of the two templates has too few beats: a train
+     that loses each second beat holds one turn only. Each template starts from the median, sample by
+     sample, of its own beats in the window (ruling #25811), so a steady alternans of any size is read in
+     full and a few bad beats do not move the start. The step cap then follows a large alternans that
+     fills less than half of the window slowly, so that one reads too low. */
+  function _twaWindow(beats, half) {
+    const L = beats[0].vec.length,
+      own = [0, 1].map((h) => beats.filter((b) => half(b.turn) === h)),
+      sum = new Float64Array(L);
+    if (own.some((o) => o.length < TWA_HALF_MIN)) return null;
+    const T = own.map((o) => Array.from({ length: L }, (_, j) => /** @type {number} */ (median(o.map((b) => b.vec[j])))));
+    for (const b of beats) {
+      const cur = T[half(b.turn)];
+      for (let j = 0; j < L; j++) {
+        cur[j] += Math.max(-TWA_CAP, Math.min(TWA_CAP, b.vec[j] - cur[j])) / 8;
+        sum[j] += T[1][j] - T[0][j];
+      }
+    }
+    let top = 0;
+    for (let j = 0; j < L; j++) top = Math.max(top, Math.abs(sum[j] / beats.length));
+    return top;
+  }
   function tWaveAlternans(int16, fs, refIdx, rr, sqi, types, blankSpans) {
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
@@ -633,15 +670,21 @@
     const medRR = median(Array.from(rr).filter((v) => v >= 300 && v <= 2000));
     // §∅ A2 — the RR match below is the whole beat-selection rule, so no median is no selection
     if (medRR == null) return null;
-    let A = null,
-      B = null,
-      turn = 0,
-      used = 0;
-    let since = 0, // ms since the last used beat
+    let turn = 0,
+      since = 0, // ms since the last used beat
       known = true, // each interval of that sum is present
       nUsed = 0,
-      kept = null;
-    const CAP = 32; // µV step cap (classic MMA)
+      oneTurn = false, // a window was dropped because one template had too few beats
+      beats = [];
+    const wins = [];
+    const close = (count) => {
+      const part = beats.slice(0, count);
+      beats = beats.slice(count);
+      const uv = _twaWindow(part, (t) => t % 2),
+        controlUv = _twaWindow(part, (t) => (t >> 1) % 2);
+      if (uv == null || controlUv == null) oneTurn = true;
+      else wins.push({ uv, controlUv, nBeats: part.length, tMin: +(part[0].i / fs / 60).toFixed(1) });
+    };
     for (let k = 2; k < n - 2; k++) {
       if (rr[k] > 0) since += rr[k];
       else known = false;
@@ -651,7 +694,7 @@
       const i = Math.round(refIdx[k]);
       if (i + je >= int16.length || i - pre < 0) continue;
       /* ∅ A1 — the beat's whole ST-T window, baseline samples included. A run inside it would reach
-         both running templates and the 47 µV flag they decide. */
+         both running templates of its window. */
       if (_runHit(_blank, i - pre, pre + je + 1)) {
         nBlanked++;
         continue;
@@ -663,40 +706,31 @@
         const count = Math.max(1, Math.round(since / medRR));
         turn += count;
         if (!known || count > TWA_MAX_COUNT) {
-          if (used >= TWA_MIN_BEATS) kept = { A, B, used };
-          A = B = null;
-          used = 0;
+          if (beats.length >= TWA_MIN_BEATS) close(beats.length);
+          beats = [];
         }
       }
       since = 0;
       known = true;
       nUsed++;
-      if (!A) {
-        A = vec.slice(0);
-        B = vec.slice(0);
-        used++;
-        continue;
-      }
-      const cur = turn % 2 ? A : B;
-      for (let j = 0; j < L; j++) {
-        let d = vec[j] - cur[j];
-        if (d > CAP) d = CAP;
-        else if (d < -CAP) d = -CAP;
-        cur[j] += d / 8;
-      }
-      used++;
+      beats.push({ vec, turn, i });
+      // the rest of 40 beats stays, so the last window of a stretch is never too short
+      if (beats.length >= TWA_WIN_BEATS + TWA_MIN_BEATS) close(TWA_WIN_BEATS);
     }
-    const method = 'MMA (modified moving average, ST-T window)';
-    if (used >= TWA_MIN_BEATS) kept = { A, B, used };
-    if (!kept) {
-      return { uv: null, nBeats: null, beatsBlanked: nBlanked, abnormal: null, reason: nUsed < TWA_MIN_BEATS ? 'too-few-beats' : 'no-stretch-with-a-known-turn', method };
-    }
-    let twa = 0;
-    for (let j = 0; j < L; j++) {
-      const d = Math.abs(kept.A[j] - kept.B[j]);
-      if (d > twa) twa = d;
-    }
-    return { uv: +twa.toFixed(0), nBeats: kept.used, beatsBlanked: nBlanked, abnormal: twa >= 47, method };
+    if (beats.length >= TWA_MIN_BEATS) close(beats.length);
+    const method = 'MMA (modified moving average, ST-T window), mean odd-even difference of each window';
+    const out = { uv: null, controlUv: null, nWindows: wins.length, nBeats: null, max: null, controlMaxUv: null, beatsBlanked: nBlanked, method };
+    if (!wins.length) return { ...out, reason: nUsed < TWA_MIN_BEATS ? 'too-few-beats' : oneTurn ? 'beats-of-one-turn-only' : 'no-stretch-with-a-known-turn' };
+    const mid = (key) => Math.round(/** @type {number} */ (median(wins.map((w) => w[key]))));
+    const top = wins.reduce((a, w) => (w.uv > a.uv ? w : a));
+    return {
+      ...out,
+      uv: mid('uv'),
+      controlUv: mid('controlUv'),
+      nBeats: mid('nBeats'), // the beats of one window (the median), and not of the night
+      max: { uv: Math.round(top.uv), tMin: top.tMin, nBeats: top.nBeats },
+      controlMaxUv: Math.round(Math.max(...wins.map((w) => w.controlUv)))
+    };
   }
   function delineate(mb) {
     if (!mb || !mb.valid || !mb.beat) {
@@ -1057,6 +1091,9 @@
     /* A scored window with no feature in its whole context is not flagged, and it stays in the
        denominator, as in the blind read. The count travels beside the share. */
     const windowsNoFeature = scored.length ? scored.length - read.length : null;
+    /* The share is over the scored windows, so the two counts travel with it. No source gives a smallest
+       share of the night, so none is set here (ruling #25780). */
+    const cover = { windowsScored: scored.length, windowsTotal: wins.length };
     /* §∅ — A SCREEN THAT NEVER RAN IS NOT A NEGATIVE SCREEN. `total` counts the windows that had
        enough usable beats to score; when it is 0 — every window too sparse or too noisy — the three
        metrics fell to 0, `suspiciousPct >= 8` was false, and the function published **'no-af'**: a
@@ -1069,7 +1106,7 @@
        The metrics go null with it. `0 % irregular` is a measurement claim about windows that were
        never scored, and `suspiciousPct` is rendered directly into the UI. */
     /* The same holds when windows had usable beats and no context gave a feature: nothing was read. */
-    if (!read.length) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient', windowsSpanningGap, windowsNoFeature };
+    if (!read.length) return { suspiciousPct: null, irregIndex: null, shannon: null, verdict: 'insufficient', ...cover, windowsSpanningGap, windowsNoFeature };
     const suspiciousPct = +((scored.filter((w) => w.flagged).length / scored.length) * 100).toFixed(1);
     // the two printed statistics are the means of what the rule read
     const avg = (k) => +(/** @type {number} */ (mean(read.map((w) => w.context[k]))).toFixed(3));
@@ -1077,7 +1114,7 @@
     if (suspiciousPct >= 30) verdict = 'possible-af';
     else if (suspiciousPct >= 8) verdict = 'occasional-irregular';
     else verdict = 'no-af';
-    return { suspiciousPct, irregIndex: avg('cv'), shannon: avg('entropy'), verdict, windowsSpanningGap, windowsNoFeature };
+    return { suspiciousPct, irregIndex: avg('cv'), shannon: avg('entropy'), verdict, ...cover, windowsSpanningGap, windowsNoFeature };
   }
 
   // ════════════════════════════════════════════════════════════════════════

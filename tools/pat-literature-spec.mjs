@@ -271,7 +271,7 @@ if (!ECGDSP) {
   console.error('ECGDSP unavailable (ecgdex-dsp.js did not load into the realm) — no R-peak can be found');
   process.exit(1);
 }
-for (const fn of ['parseECG', 'bandpass', 'detectPeaks'])
+for (const fn of ['parseECG', 'detectOriented'])
   if (typeof ECGDSP[fn] !== 'function') {
     console.error(`ECGDSP.${fn} unavailable — cannot find the R-peaks`);
     process.exit(1);
@@ -353,7 +353,10 @@ const iqr = (a) => {
 
 /* ── the sanctioned extractors, each declaring its own port below ── */
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ─────────────────────────
-   @port-sha c9c38a5f9683
+   @port-sha b44c24b85cb0
+   RECONCILED 2026-12-27 against that source text, for the inverted lead. The worker takes its first
+   beats from `ECGDSP.detectOriented`, and this copy does the same. NOT PORTED: the field `mainWave`
+   of the result, which no caller of this copy reads.
    RECONCILED 2026-12-02 against that source text, for Tern batch 12 row P-1. The worker's leg asked
    `ecgAxisAvailable` before it timed a beat: a record with no `tMsAt` or no `devMsAt` falls to the
    mean rate, and the leg now publishes the axis it USED, the axis the caller asked for, a named
@@ -393,8 +396,10 @@ const iqr = (a) => {
 function ecgRpeakTimes(text, runsText) {
   const rec = runsText ? ECGDSP.parseECG(text, { runsText }) : ECGDSP.parseECG(text);
   if (!rec || rec.t0Ms == null) return null;
-  const bp = ECGDSP.bandpass(rec.int16, rec.fs);
-  const detected = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
+  /* The one road to the first beats, as in the worker: on a lead whose main wave points down, the places come from a
+     copy with the opposite sign. */
+  const oriented = ECGDSP.detectOriented(rec.int16, rec.fs);
+  const detected = oriented.peaks;
   const sawSidecar = !!rec.runsSidecar;
   const unplacedWhy = typeof rec.blankingSpansReason === 'string' && rec.blankingSpansReason ? rec.blankingSpansReason : null;
   const blankRanges = PATGate.runRanges(rec.blankingSpans);
