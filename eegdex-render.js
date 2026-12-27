@@ -461,6 +461,47 @@
     return 'The model also reads the place of each epoch in the night, and it takes that place from this recording alone, from its first epoch to its last. The fit read whole nights. A recording of a part of a night is thus read as a whole night, and some of its epochs can get a different class than the whole night gives them.';
   }
 
+  /* THE SIGN OF THE CHANNEL (board #28720). No reader of this node learns it: an EDF label can name the order
+     of two electrodes and the node does not judge that text, and the raw frame reader states no sign. A
+     count of 0 is not a proof that the sign is right, and the sentence says so. An export from before this
+     field carries no count, and the text then says that. */
+  var SIGN_WHY = {
+    'sign-pass-not-loaded': 'the second computation is not in this build',
+    'sign-columns-not-named': 'the inputs of this model do not name the slow-wave columns',
+    'no-signal-amplitude': 'the signal has no amplitude to scale',
+    'sign-pass-refused': 'the model refused the second computation',
+    'no-stage-answer': 'the model gave no stages',
+    'no-compared-epoch': 'no epoch has a stage under both signs'
+  };
+  function signNote(summary) {
+    var src = summary && summary.stageSource,
+      g = summary && summary.stageSign,
+      t = 'The sign of the EEG channel is not known: the file does not say which way the signal points, and the slow-wave inputs of the model depend on it. ';
+    if (!src || src.kind !== 'model') return '';
+    if (!g || g.changed == null) {
+      return (
+        '<p class="chart-note">' +
+        esc(t + 'How many stages change with the opposite sign was not counted: ' + (g ? SIGN_WHY[g.reason] || g.reason || 'no reason given' : 'this summary holds no such count') + '.') +
+        '</p>'
+      );
+    }
+    return (
+      '<p class="chart-note">' +
+      evBadge('Hypnogram') +
+      esc(
+        t +
+          'With the opposite sign, ' +
+          g.changed +
+          ' of ' +
+          g.compared +
+          ' compared epochs get a different stage.' +
+          (g.oneSignOnly ? ' A further ' + g.oneSignOnly + ' have a stage with one sign only.' : '') +
+          ' The stages here use the signal as recorded. A small count, or 0, does not show that the sign is correct.'
+      ) +
+      '</p>'
+    );
+  }
+
   /* A STAGE NAME THAT THE STRIP CANNOT DRAW. An export of this node from before 2026-11-26 holds `W`, `N1`,
      `N2` and `N3`. Its epochs are scored, but no colour and no legend entry fits them, so they looked
      unscored. The card names the stored names and maps none of them: `light` here is not N1 and not N2. */
@@ -576,6 +617,7 @@
       '</div><div class="eg-legend">' +
       legend +
       '</div>' +
+      signNote(summary) +
       otherStagesNote(hyp) +
       '<p class="chart-note">' +
       esc(
@@ -1997,6 +2039,7 @@
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
     positionNote: positionNote,
+    signNote: signNote,
     RELEASED: RELEASED,
     hypPer: hypPer,
     hypModal: hypModal,
