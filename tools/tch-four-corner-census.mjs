@@ -51,7 +51,7 @@
  *   node tools/tch-four-corner-census.mjs --captures <dir> --night 2026-11-21 --json
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
@@ -1172,6 +1172,10 @@ function selftest() {
     'CONTROL · all six statuses this census publishes return a number, so no leg passed on undefined',
     ['FAIL', 'UNKNOWN', 'NOT_RUN', 'UNDERPOWERED', 'SHORTFALL', 'PASS'].every((st) => typeof censusExit({ status: st }) === 'number')
   );
+  /* THE GUARD, THROUGH THE REAL CLI. A run with no input folder exits 2 as well, so the leg reads the
+     message and not the code alone. */
+  const odd = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--no-such-flag'], { encoding: 'utf8', timeout: 60000 });
+  ok('wiring · the real CLI refuses an unknown flag by name', odd.status === 2 && /unknown flag --no-such-flag/.test(odd.stderr || ''), String(odd.stderr || odd.error));
   if (fail === 0) console.log(`\n✓ all ${pass} selftests passed`);
   else console.log(`\n✗ selftest — ${pass} passed, ${fail} failed`);
   process.exit(fail === 0 ? 0 : 1);
@@ -1179,10 +1183,14 @@ function selftest() {
 
 /* ── 9 · CLI ──────────────────────────────────────────────────────────────────────────────── */
 async function main() {
-  refuseUnknownArgvOrExit({
-    boolean: ['--selftest', '--json', '--verdict-sample'],
-    valued: ['--captures', '--host', '--night', '--scratch', '--limit']
-  });
+  refuseUnknownArgvOrExit(
+    process.argv.slice(2),
+    {
+      boolean: ['--selftest', '--json', '--verdict-sample'],
+      valued: ['--captures', '--host', '--night', '--scratch', '--limit']
+    },
+    { tool: 'tch-four-corner-census' }
+  );
   const argv = process.argv;
   const arg = (k, d = null) => {
     const i = argv.indexOf(k);
