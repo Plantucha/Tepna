@@ -135,6 +135,13 @@ def test_main_asks_the_port_of_the_daemon_when_no_url_is_given(capsys):
     assert "CAPTURE STATUS" in capsys.readouterr().out
 
 
+def test_the_help_of_the_tool_says_what_it_prints(capsys):
+    with pytest.raises(SystemExit) as stop:
+        C.main(["--help"])
+    assert stop.value.code == 0
+    assert "live capture status from /api/state" in " ".join(capsys.readouterr().out.split())
+
+
 def test_main_fetch_error(capsys):
     def boom(_url):
         raise OSError("connection refused")
