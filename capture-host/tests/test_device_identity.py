@@ -241,7 +241,7 @@ def test_monitor_family_predicates_classify_the_real_stream_keys():
     for k in ("o2ppg", "o2ppg2w", "ppi_vs", "acc_vs", "ecg", "spo2"):
         assert not js_ppg(k), f"{k} must NOT match isPpgKey"
     # the two that must be pulse-analysable, and the one that must NOT be despite looking optical
-    assert "o2ppg2w" not in pulse, "the raw 2-wavelength stream is not a plethysmogram (PR #995)"
+    assert "o2ppg2w" not in pulse, "the card reads no pulse from the raw 2-wavelength stream (PR #995)"
 
 
 def test_monitor_resolves_every_o2ring_derived_stream_to_the_ring():
