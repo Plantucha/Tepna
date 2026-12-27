@@ -115,9 +115,12 @@ def test_the_tool_matches_a_detected_kill_on_the_PAIR_and_never_on_the_key_alone
     src = TOOL.read_text(encoding="utf-8")
     assert "if p[0] in _claimed_keys" not in src, "the corroboration loop matches on the key alone again"
     assert "_claimed_keys & generated_keys" in src, "the late-settle scan no longer reads the claimed keys"
-    for anchor in ("alone to corroborate", "alone to settle it"):
+    for anchor, decision in (
+        ("alone to corroborate", "claims_to_corroborate("),
+        ("alone to settle it", "claim_covers("),
+    ):
         before = split_segment(src, anchor, 0, where="tools/mutate_diff.py")
-        assert "claim_covers(" in before[-1200:], anchor
+        assert decision in before[-1200:], anchor
 
 
 def test_a_blind_second_vote_is_routed_to_the_unchecked_bucket_in_the_tool():
