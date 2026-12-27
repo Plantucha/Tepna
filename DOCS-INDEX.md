@@ -76,6 +76,7 @@ first — this index maps the *markdown* docs; the block below surfaces the *HTM
 | [`WHY-THIS-EXISTS.md`](docs/WHY-THIS-EXISTS.md) | The *why* — philosophy, constraints, jokes (styled mirror: `Why This Exists.html`) | Narrative |
 | [`MUTATION-INVENTORY.md`](docs/MUTATION-INVENTORY.md) | The public mutant list — every surviving mutant per DSP with per-file kill rates and a `complete`/`in flight`/`unknown` state. | Reference *(living)* |
 | [`TOOLS-INDEX.md`](docs/TOOLS-INDEX.md) | **(GENERATED — `node tools/tools-index.mjs`)** One line per tool in `tools/`, so a capability can be found without already knowing its filename. Read it before building anything: seven times in two weeks a session proposed building what already existed under another name. Drift-checked by `verify:tools-index`. |
+| [`TOOL-REQUIREMENTS-2026-12-27.md`](docs/TOOL-REQUIREMENTS-2026-12-27.md) | The eight tool requirements, and one row for each tool with its state on points 1 (unknown flag), 2 (self-test) and 4 (exit code) at `ed9d0f8d1b` |
 | [`GLOSSARY.md`](docs/GLOSSARY.md) | **REFERENCE** | *(REFERENCE)* |
 | [`HANDOFF.md`](briefs/HANDOFF.md) | "Get current in one read" remediation handoff (dated — check the timestamp) | Reference *(DONE 2026-08-03)* |
 
