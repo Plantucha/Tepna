@@ -98300,6 +98300,13 @@
       });
       T.eq('a file with more records than its header does not match it, so the end is not known', endOf([sess({ numRecordsField: 50 })]), NONE);
       T.eq('a file with no record says nothing about the end', endOf([sess({ numRecordsField: 0 })]), NONE);
+      T.eq('a part of a record after the stated count is more data than the header says, so the end is not known', endOf([sess({ numRecordsField: 59, truncateBytes: 10 })]), NONE);
+      var bare = E._buildSyntheticEDF({ records: 1, numRecordsField: 0 });
+      var headBytes = parseInt(String.fromCharCode.apply(null, new Uint8Array(bare).slice(184, 192)), 10);
+      T.eq('a file of a header only, with a count of 0, is not a complete recording', E.readEDF(bare.slice(0, headBytes)).ending, NONE);
+      var lost = E._buildSyntheticEDF({ records: 60 }).slice(0, headBytes);
+      T.eq('a file of a header only, with a count of 60, is a cut in the file', E.readEDF(lost).ending, CUT);
+      T.eq('…and it holds no recording, so it gives the night no end', C.buildSessionFromEdf({ PLD: E.readEDF(lost) }, {}).ending, null);
       /* the last part gives the state of the night, in each order of the list, and each part keeps its own */
       var cut = sess({ truncateBytes: 200 }),
         after = sess({}, T0 + 2 * HOUR),
@@ -98307,6 +98314,9 @@
       T.eq('a cut first part does not make the end of the night a cut', endOf([cut, after]), WHOLE);
       T.eq('a cut last part does', endOf([sess({}), cutAfter]), CUT);
       T.eq('…also when the list is not in the order of time', endOf([cutAfter, sess({})]), CUT);
+      var turned = C.buildNight([sess({}), cutAfter]);
+      turned.sessions = turned.sessions.slice().reverse();
+      T.eq('…and when a stored night holds its parts in the other order', FU.cpapBuildExport(turned).recording.ending, CUT);
       var two = FU.cpapBuildExport(C.buildNight([cut, after])).recording.sessions.map(function (s) {
         return s.ending && s.ending.state;
       });
