@@ -87,7 +87,7 @@ const JSON_OUT = argv.includes('--json');
 const ARGV_SPEC = { valued: ['--dir', '--night', '--surrogates'], boolean: ['--json', '--selftest', '--verdict-sample'] };
 if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'pat-matchrate-strict' });
 // Another module imports this file, so it asks for the folder only when it is the program that runs.
-const DIR = isCliEntry(import.meta.url) && !argv.includes('--selftest') ? arg('--dir', trioFoldDir(ROOT, { flag: '--dir' })) : null;
+const DIR = isCliEntry(import.meta.url) ? arg('--dir', argv.includes('--selftest') ? null : trioFoldDir(ROOT, { flag: '--dir' })) : null;
 const ONLY = arg('--night', null);
 const N_SURR = +arg('--surrogates', 100);
 

@@ -41621,6 +41621,44 @@
       }
       T.eq('trio-dir passes its own selftest', probe('tools/trio-dir.mjs', ['--selftest']).status, 0);
     });
+    /* ════ THE CALL SITES OF THREE PAT TOOLS (board #29371) ════════════════════════════════════════
+       Their self-tests hold the rules, and a rule stays green when nobody calls it. These legs start
+       the tool and read the exit code AND its words, because exit 2 alone can come from another
+       refusal. They live here and not in the tools: `argv-survey` imports each of these tools, so none
+       of them may start a process or write. The root holds one made-up night with no signal file, so
+       a lost guard never reaches a real night. ════ */
+    group('the PAT study tools refuse what their rules refuse, asked from the command line', 'tools · PAT · argv · exit code', function (T) {
+      var probe = env.probeToolArgv;
+      var nodeLane = typeof process !== 'undefined' && process && process.env != null;
+      var fsM = typeof require === 'function' ? require('node:fs') : null;
+      var pathM = env.nodePath;
+      if (!probe || !fsM || !pathM) {
+        if (nodeLane) T.ok('env.probeToolArgv and node:fs are wired in the node lane', false, 'absent — the PAT command line legs examined nothing');
+        else T.skip('the PAT command line legs', 'each leg starts a tool; the node lane carries them');
+        return;
+      }
+      var ask = function (rel, extra) {
+        var args = [];
+        return probe(rel, args, {
+          timeoutMs: 60000,
+          seedTmp: function (dir) {
+            fsM.mkdirSync(pathM.join(dir, 'root', '2020-01-01'), { recursive: true });
+            args.push('--dir', pathM.join(dir, 'root'));
+            args.push.apply(args, extra);
+          }
+        });
+      };
+      var bare = probe('tools/pat-fiducial.mjs', ['--nope']);
+      T.ok('pat-fiducial refuses an unknown flag', bare.status === 2 && /unknown flag --nope/.test(bare.out), 'exit=' + bare.status);
+      ['tools/pat-matchrate-strict.mjs', 'tools/pat-fiducial-compare.mjs'].forEach(function (rel) {
+        var nope = ask(rel, ['--nope']);
+        T.ok(rel + ' refuses an unknown flag', nope.status === 2 && /unknown flag --nope/.test(nope.out), 'exit=' + nope.status);
+        var zero = ask(rel, ['--surrogates', '0']);
+        T.ok(rel + ' refuses 0 surrogates', zero.status === 2 && /--surrogates must be/.test(zero.out), 'exit=' + zero.status);
+        var none = ask(rel, ['--surrogates', '1']);
+        T.ok(rel + ' reads the one night, scores none and exits 2', none.status === 2 && /1 night\(s\) offered, 1 selected/.test(none.out), 'exit=' + none.status);
+      });
+    });
     group('the four trio-night readers publish the tree they walked, and exit on it', 'tools · corpus-reads · verdict-sample', function (T) {
       var TT = env.toolTexts;
       var CR = env.corpusReads;

@@ -68,8 +68,9 @@
  *   node tools/pat-window-oracle.mjs --selftest
  *   node tools/pat-window-oracle.mjs --dir <captures root> [--half-width 100] [--fiducial foot|cfd|half] [--ecg-axis linear|counter|piecewise] [--no-ecg-refine]
  * ══════════════════════════════════════════════════════════════════════════════════════════════ */
-import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { execSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -534,6 +535,26 @@ export function oracleVerdict(res) {
     halves,
     admissibility
   };
+}
+
+/* A width in ms from the command line. Text and 0 give a band that no beat can be in, and the night then
+   reads as bad data. So the run refuses. */
+const widthOk = (v) => Number.isFinite(v) && v > 0;
+
+/* START THE TOOL ITSELF. A leg over a helper stays green when nobody calls the helper, so these legs read
+   the exit code AND the words of a child: exit 2 alone can come from another refusal. The folder holds one
+   made-up night with no signal file, so a lost guard never reaches a real night. */
+function withOwnRuns(use) {
+  const root = mkdtempSync(join(tmpdir(), 'pat-selftest-'));
+  mkdirSync(join(root, '2020-01-01'));
+  try {
+    use((...args) => {
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', root, ...args], { encoding: 'utf8', timeout: 60000 });
+      return { code: r.status, err: r.stderr, out: r.stdout };
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 }
 
 function selftest() {
@@ -1103,6 +1124,20 @@ function selftest() {
     'an unknown flag, a stray word and a flag with no value stop the run'
   );
   ok(checkArgv(['--dir', 'x', '--half-width', '9', '--fiducial', 'foot', '--ecg-axis', 'linear', '--search-max', '9', '--json', '--no-ecg-refine'], ARGV_SPEC).ok, 'each flag of the tool is accepted');
+  ok(widthOk(100) && widthOk(0.5) && ![0, -1, Number.NaN, Number.POSITIVE_INFINITY].some(widthOk), 'a width is a number above 0');
+  withOwnRuns((run) => {
+    const nope = run('--nope');
+    ok(nope.code === 2 && /unknown flag --nope/.test(nope.err), 'the tool itself refuses an unknown flag');
+    for (const flag of ['--half-width', '--search-max']) {
+      for (const bad of ['abc', '0']) {
+        const r = run(flag, bad);
+        ok(r.code === 2 && r.err.includes(`${flag} must be`), `the tool itself refuses ${flag} ${bad}`);
+      }
+    }
+    const none = run('--search-max', '900');
+    ok(none.code === 2 && /1 night\(s\) offered/.test(none.err + none.out), 'a run that scores no night exits 2');
+    ok(none.out.includes('mode search 0–900 ms'), 'the header prints the search limit of this run');
+  });
   console.log(fails.length ? `SELFTEST FAIL (${fails.length}/${ran})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${ran}/${ran})`);
   return fails.length === 0;
 }
@@ -1542,6 +1577,14 @@ async function main() {
     console.log(JSON.stringify(runVerdict(sampleTally(), { commit: gitCommitShort(), evidence: ['<sample>'] }), null, 2));
     return;
   }
+  for (const [flag, v] of [
+    ['--half-width', HW],
+    ['--search-max', SMAX]
+  ]) {
+    if (widthOk(v)) continue;
+    console.error(`pat-window-oracle: ${flag} must be a number of ms above 0, not "${argv[argv.indexOf(flag) + 1]}".`);
+    process.exit(2);
+  }
   const JSON_OUT = argv.includes('--json');
   /* ONE record of the knobs, so every row states the run that produced it. */
   const RUN = { searchMax: SMAX, halfWidth: HW, fiducial: FID, ecgAxis: AXIS, refine: REFINE };
@@ -1577,7 +1620,7 @@ async function main() {
     process.exit(3);
   }
   console.log(
-    `half-width ±${HW} ms · fiducial ${FID} · ecg-axis ${AXIS}${REFINE ? '+refine' : ' (whole-sample R)'} · mode search 0–${MODE_SEARCH_MAX} ms · bands: <=${BAND_RECOVERED} RECOVERED, <${BAND_PARTIAL} PARTIAL, else NO RECOVERY; null must be beaten\n`
+    `half-width ±${HW} ms · fiducial ${FID} · ecg-axis ${AXIS}${REFINE ? '+refine' : ' (whole-sample R)'} · mode search 0–${SMAX} ms · bands: <=${BAND_RECOVERED} RECOVERED, <${BAND_PARTIAL} PARTIAL, else NO RECOVERY; null must be beaten\n`
   );
   /* A SESSION IS NOT A NIGHT, and the output must not let a reader spend it as one: the banner
      says so, the column is headed `session`, and the JSON row carries `session` instead of
