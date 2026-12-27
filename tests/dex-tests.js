@@ -177640,7 +177640,9 @@
           T.eq('PRF-1 · control · a measured age of 0 stays (only absence is left out)', agedOf([{ age: 0 }]).ageAbsentN, 0);
         }
         T.eq('PRF-1 · the design matrix reads the aged set, never PTS', hf.split('var X = AGED.map(function (p) {').length - 1, 1);
-        T.eq('PRF-1 · the healthy reference reads the aged set', hf.split('var healthy = AGED.filter(function (p) {').length - 1, 1);
+        // the reference narrows in two steps: a low AHI from the aged set, then persons with no CPAP night
+        T.eq('PRF-1 · the low-AHI nights come from the aged set', hf.split('var lowAhi = AGED.filter(function (p) {').length - 1, 1);
+        T.eq('PRF-1 · the healthy reference reads those nights only', hf.split('var healthy = lowAhi.filter(function (p) {').length - 1, 1);
         T.eq('PRF-1 · the adjusted ROC scores the aged set against its own labels', hf.split('roc(adjScore, adjPos)').length - 1, 1);
         T.eq('PRF-1 · the result names the left-out count', hf.split('ageAbsentN: ageAbsentN,').length - 1, 1);
       }
