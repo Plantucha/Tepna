@@ -13157,7 +13157,8 @@ async def seal_poller(cfg: dict, root: str):
     # (files/bytes signature) or `retry_sec` passes — otherwise a night that times out would burn a
     # 30-minute child every tick, forever. The hold is published (STATUS.seal.nights[n].held_until)
     # and the night stays unsealed and visible as such; QC's own verdicts are untouched.
-    held: dict[str, tuple[tuple[int, int] | None, float]] = {}  # night -> (signature at the failed attempt, monotonic when)
+    # night -> (signature at the failed attempt, None when the folder could not be read; monotonic when)
+    held: dict[str, tuple[tuple[int, int] | None, float]] = {}
     while not _STOP.is_set():
         await asyncio.sleep(interval)
         try:
