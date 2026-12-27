@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**437 tools** · 436 with a purpose line · **1 without**
+**440 tools** · 439 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -242,6 +242,9 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`oxy-hr-bias.mjs`](../tools/oxy-hr-bias.mjs) | R5-HR-TRIPLET-REFERENCE §5 — "Investigate OxyDex's −0.36 bpm bias." |
 | [`oxydex-event-study.mjs`](../tools/oxydex-event-study.mjs) | DO THE OXYDEX EVENT INDICES AGREE WITH THE SCORING OF A SLEEP LABORATORY? |
 | [`oxydex-export-staleness.mjs`](../tools/oxydex-export-staleness.mjs) | re-run OxyDex on each export's OWN named source file and report which exports no longer reproduce. |
+| [`oxydex-psga-control.mjs`](../tools/oxydex-psga-control.mjs) | THE CONTROL OF GATE B1 — the gate of `tools/oxydex-psga-read.mjs`, on sets whose labels sit right. |
+| [`oxydex-psga-read.mjs`](../tools/oxydex-psga-read.mjs) | THE OXYDEX STAGE NETWORK ON PSG-AUDIO — gate B1, then one read, in one command. |
+| [`oxydex-solo-nights-read.mjs`](../tools/oxydex-solo-nights-read.mjs) | THE OXYDEX STAGE NETWORK ON NIGHTS SCORED ALONE — one pre-stated read of Challenge 2018. |
 | [`paper-claim-markers.mjs`](../tools/paper-claim-markers.mjs) | A PUBLISHED NUMBER THAT NO MARKER BINDS IS PROSE, AND NO GATE READS PROSE. |
 | [`paper-reference-use.mjs`](../tools/paper-reference-use.mjs) | A LISTED REFERENCE THAT THE BODY NEVER INVOKES CLAIMS A PROVENANCE THE PAPER NEVER USED. |
 | [`papers-audit.mjs`](../tools/papers-audit.mjs) | ONE ROW FOR EACH PAPER, READ FROM THE COMMITTED RECORDS. `papers/PAPERS-AUDIT.md` was a hand ledger with one status row for each paper. |
