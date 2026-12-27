@@ -356,7 +356,7 @@ let chromium;
     } catch {}
   }
   if (!chromium) {
-    console.error('✕ playwright not installed. `npm install --no-save playwright@1.48.0 && npx playwright install --with-deps chromium`');
+    console.error('✕ playwright not installed. `npm install --no-save playwright@1.55.1 && npx playwright install --with-deps chromium`');
     process.exit(2);
   }
 }
