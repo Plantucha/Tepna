@@ -57,6 +57,13 @@ def window(source: str, qualname: str) -> tuple[int, int]:
     return node.lineno, node.end_lineno
 
 
+def swapped(text: str, anchor: str, repl: str) -> str:
+    """`text` with its ONE `anchor` replaced. None or two of them is `Moved`: the edit would have no one place."""
+    if text.count(anchor) != 1:
+        raise Moved(f"anchor matched {text.count(anchor)}x (need 1): {anchor[:70]}")
+    return text.replace(anchor, repl)
+
+
 def _load(alias: str, path: str) -> Any:
     spec = importlib.util.spec_from_file_location(alias, path)
     assert spec is not None and spec.loader is not None, path
@@ -72,9 +79,11 @@ def _variant(module: str, alias: str, anchor: str | None, repl: str | None, lo: 
     lines = (HERE / (module + ".py")).read_text(encoding="utf-8").split("\n")
     if anchor is not None and repl is not None:
         win = "\n".join(lines[lo - 1 : hi])
-        if win.count(anchor) != 1:
-            raise Moved(f"anchor matched {win.count(anchor)}x in {module}.py:{lo}-{hi} (need 1): {anchor[:70]}")
-        lines = lines[: lo - 1] + win.replace(anchor, repl).split("\n") + lines[hi:]
+        try:
+            win = swapped(win, anchor, repl)
+        except Moved as e:
+            raise Moved(f"{module}.py:{lo}-{hi}: {e}") from e
+        lines = lines[: lo - 1] + win.split("\n") + lines[hi:]
     p = Path(d) / (module + ".py")
     p.write_text("\n".join(lines), encoding="utf-8")
     return _load(alias, str(p)), d
@@ -262,9 +271,9 @@ def window_legs() -> list[tuple[str, bool]]:
     """The window rule on made-up source, so a wrong range cannot read as a missing anchor."""
     source = "def a():\n    x = 1\n\n\nclass B:\n    def a(self):\n        x = 1\n        return x\n"
 
-    def moved(name: str) -> bool:
+    def moved(call: Any, *args: str) -> bool:
         try:
-            window(source, name)
+            call(*args)
         except Moved:
             return True
         return False
@@ -272,8 +281,11 @@ def window_legs() -> list[tuple[str, bool]]:
     return [
         ("a function gives its own lines", window(source, "a") == (1, 2)),
         ("a method gives its own lines", window(source, "B.a") == (6, 8)),
-        ("an absent method is refused", moved("B.b")),
-        ("a present method is not refused", not moved("B.a")),
+        ("an absent method is refused", moved(window, source, "B.b")),
+        ("a present method is not refused", not moved(window, source, "B.a")),
+        ("an anchor that occurs one time is replaced", swapped("a b", "a", "c") == "c b"),
+        ("an anchor that occurs two times is refused", moved(swapped, "a a", "a", "c")),
+        ("an anchor that is absent is refused", moved(swapped, "b", "a", "c")),
         ("a canary that changes nothing is not seen", not _seen(0)),
         ("a canary that changes one result is seen", _seen(1)),
         ("a dropped result counts as a difference", _differences([["a", 1], ["b", 1]], [["a", 1]]) == 1),

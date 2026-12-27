@@ -6,7 +6,7 @@
     python3 tools/seal_vectors.py --selftest   # rebuild in a scratch folder and compare; write nothing here
 
 A call with neither flag writes nothing. EXIT CODES: 0 written, or each self-test leg is green; 1 a red leg;
-2 a refused command line.
+2 a refused command line or an input that is absent.
 
 The night is the existing synthetic corpus (three tracked `uploads/synthetic_*` files, one per device
 kind), sealed under the committed TEST key pair and TEST card key with deterministic nonces derived
@@ -47,6 +47,7 @@ BAGGING = datetime(2026, 9, 21, 7, 0, 0)
 # The TEST card key: fixed, printable, obviously not random. Its Crockford code is committed beside it.
 TEST_CARD_KEY = bytes.fromhex("000102030405060708090a0b0c0d0e0f")
 SEAL_NAME = "%s-%s.tepna" % (BOX_ID, NIGHT)
+NOT_OURS = {"verdict-sample.json"}  # committed beside the vectors for `tools/verify-seals.mjs`; no rebuild makes it
 
 
 def stage_night(into: str) -> str:
@@ -313,17 +314,29 @@ def generate() -> None:
 
 
 def different(made: str, committed: str) -> list[str]:
-    """Each file under `made` that is absent from `committed` or holds other bytes."""
-    names = [os.path.relpath(os.path.join(d, n), made) for d, _, files in os.walk(made) for n in files]
+    """Each file that only one of the two folders has, or that holds other bytes in the other one."""
+    names = {
+        os.path.relpath(os.path.join(d, n), top) for top in (made, committed) for d, _, f in os.walk(top) for n in f
+    }
     return sorted(n for n in names if not _same(os.path.join(made, n), os.path.join(committed, n)))
 
 
 def _same(a: str, b: str) -> bool:
-    return os.path.exists(b) and filecmp.cmp(a, b, shallow=False)
+    return os.path.exists(a) and os.path.exists(b) and filecmp.cmp(a, b, shallow=False)
+
+
+def absent(paths: list[str]) -> list[str]:
+    return [p for p in paths if not os.path.isfile(p)]
+
+
+def inputs(write: bool) -> list[str]:
+    """The files that this call reads. With --write a key that is absent is made new, so it is no input."""
+    keys = [] if write else [os.path.join(VECTOR_DIR, n) for n in ("test-signing-key.pem", OTHER_KEY_PEM)]
+    return [os.path.join(UPLOADS, n) for n in NIGHT_INPUTS] + keys
 
 
 def legs() -> list[tuple[str, bool]]:
-    """A rebuild in a scratch folder against the committed vectors, and three planted faults."""
+    """A rebuild in a scratch folder against the committed vectors, with planted faults."""
     global VECTOR_DIR
     committed = VECTOR_DIR
     with tempfile.TemporaryDirectory() as made:
@@ -337,16 +350,19 @@ def legs() -> list[tuple[str, bool]]:
             VECTOR_DIR = committed
         plants = sum(bool(s.get("sealed")) for s in PLANTS.values())
         built = sum(len(files) for _, _, files in os.walk(made))
-        clean = different(made, committed)
+        clean = [n for n in different(made, committed) if n not in NOT_OURS]
         with open(os.path.join(made, SEAL_NAME), "r+b") as fh:
             fh.write(b"x")
         with open(os.path.join(made, "extra"), "w"):
             pass
-        faults = different(made, committed)
+        faults = [n for n in different(made, committed) if n not in NOT_OURS]
+        stale = different(os.path.join(made, "plants"), made)
     return [
         ("the rebuild makes the seal, its keys, its index and each plant", built == 6 + plants),
         ("the rebuild gives the committed bytes", clean == []),
         ("one changed byte and one extra file are seen", faults == sorted([SEAL_NAME, "extra"])),
+        ("a file that only the committed folder has is seen", "extra" in stale),
+        ("an absent input is named", absent([__file__, __file__ + ".none"]) == [__file__ + ".none"]),
         ("a call with no flag is refused", _refused([])),
         ("an unknown flag is refused", _refused(["--writ"])),
         ("the write flag alone is taken", not _refused(["--write"])),
@@ -372,7 +388,14 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    if arguments(argv).write:
+    write = arguments(argv).write
+    files = inputs(write)
+    lost = absent(files)
+    print(f"input: {UPLOADS}, {len(files) - len(lost)} of {len(files)} files; vectors: {VECTOR_DIR}")
+    if lost:
+        print(f"could not look: absent: {', '.join(lost)}", file=sys.stderr)
+        return 2
+    if write:
         generate()
         return 0
     checked = legs()

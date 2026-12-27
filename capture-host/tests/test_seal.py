@@ -1257,11 +1257,26 @@ def test_the_generators_self_test_rebuilds_in_a_scratch_folder_and_goes_red_on_a
     committed = V.VECTOR_DIR
     before = _bytes_under(committed)
     assert V.main(["--selftest"]) == 0
-    assert capsys.readouterr().out == "selftest: 7 legs, 0 red\n"
+    said = capsys.readouterr().out.splitlines()
+    assert said == [f"input: {V.UPLOADS}, 5 of 5 files; vectors: {committed}", "selftest: 9 legs, 0 red"]
     assert _bytes_under(committed) == before and V.VECTOR_DIR == committed
     copy = tmp_path / "vec"
     shutil.copytree(committed, copy)
-    (copy / "test-card-key.txt").write_text("other")
     monkeypatch.setattr(V, "VECTOR_DIR", str(copy))
+    (copy / "plants" / "old.tepna").write_text("a plant that no rebuild makes")
     assert V.main(["--selftest"]) == 1
     assert "RED: the rebuild gives the committed bytes" in capsys.readouterr().out
+    (copy / "plants" / "old.tepna").unlink()
+    (copy / "test-card-key.txt").write_text("other")
+    assert V.main(["--selftest"]) == 1
+    assert "RED: the rebuild gives the committed bytes" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("flag", ["--write", "--selftest"])
+def test_the_generator_could_not_look_when_an_input_is_absent(tmp_path, monkeypatch, capsys, flag):
+    monkeypatch.setattr(V, "UPLOADS", str(tmp_path))
+    monkeypatch.setattr(V, "VECTOR_DIR", str(tmp_path / "vec"))
+    assert V.main([flag]) == 2 and not (tmp_path / "vec").exists()
+    said = capsys.readouterr()
+    n = 3 if flag == "--write" else 5
+    assert f"0 of {n} files" in said.out and "could not look: absent: " in said.err
