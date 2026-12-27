@@ -12,4 +12,6 @@ brief: KLIMBAT-STAGERS-2026-12-05-BRIEF.md
 - `--measure` tells how many late nights the gate can miss, on made-up nights.
 - It also tells how often the gate fails labels that sit right.
 - The tool opens no record until a stamped text names the bytes of the deciding files.
+- A recording is out when its first hour file is absent or its hour files do not follow each other.
+- A folder with another count of recordings opens no file.
 - This change holds the tool only. It holds no result.

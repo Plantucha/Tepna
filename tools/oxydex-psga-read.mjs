@@ -39,7 +39,17 @@ const TOOL = 'tools/oxydex-psga-read.mjs';
 /* The stamp gives the file its date. Until then this name matches no file, and each read refuses. */
 const PRE = 'pre-statements/oxydex-psga-read.md';
 const MODEL = 'oxy-klimbat-feature-net-v0.4.0-f16.json';
-export const NAMED = [TOOL, 'tools/oxydex-solo-nights-read.mjs', 'tools/oxydex-event-study.mjs', 'oxydex-stager.js', 'tools/seqnet-infer.mjs', 'tools/stage-lab-core.mjs', MODEL];
+export const NAMED = [
+  TOOL,
+  'tools/oxydex-solo-nights-read.mjs',
+  'tools/oxydex-event-study.mjs',
+  'tools/breathing-rate-study.mjs',
+  'tools/af-screen-rhythm-study.mjs',
+  'oxydex-stager.js',
+  'tools/seqnet-infer.mjs',
+  'tools/stage-lab-core.mjs',
+  MODEL
+];
 
 export const RULE = Object.freeze({
   RECORDS: 287,
@@ -50,6 +60,7 @@ export const RULE = Object.freeze({
   MIN_EACH: 10, // epochs of wake and of sleep, at each shift
   MIN_NIGHTS: 100,
   MIN_SECONDS: 15, // measured pulse seconds of an epoch
+  START_SLACK: 15, // seconds between the header start of an hour file and the end of the files before it
   DRAWS: 2000,
   DRAW_SHARE: 0.95,
   SEED: 1
@@ -60,7 +71,11 @@ const PAGE_CLASS = { wake: 0, light: 1, deep: 2, rem: 3 };
 
 /* ── one record ──────────────────────────────────────────────────────────────────────────── */
 
-/** The class of each epoch from the stage marks: the mark that covers the middle of the epoch. */
+/**
+ * The class of each epoch from the stage marks: the mark that covers the middle of the epoch. The files
+ * give no end of a stage, so nobody scored the length of the LAST one: an epoch after its start has no
+ * label. `afterLastMark` counts those epochs.
+ */
 export function epochLabels(marks, nEpochs) {
   const s = [...marks].sort((a, b) => a.startSec - b.startSec);
   const out = new Int8Array(nEpochs).fill(-1);
@@ -71,9 +86,16 @@ export function epochLabels(marks, nEpochs) {
       if (m.startSec > mid) break;
       at++;
     }
-    if (at >= 0) out[t] = s[at].cls;
+    if (at >= 0 && at < s.length - 1) out[t] = s[at].cls;
   }
   return out;
+}
+
+export function afterLastMark(marks, nEpochs) {
+  const last = marks.reduce((m, x) => Math.max(m, x.startSec), Number.NEGATIVE_INFINITY);
+  let n = 0;
+  for (let t = 0; t < nEpochs; t++) if ((t + 0.5) * OXY_STAGE_EPOCH_S >= last) n++;
+  return n;
 }
 
 /** The stage marks of a person. `rmlScoring` decides if the block is usable, and it gives no class. */
@@ -220,7 +242,17 @@ export function admit(rec) {
   const labels = epochLabels(rec.marks, nEpochs);
   const labelled = labels.filter((v) => v >= 0).length;
   if (labelled < RULE.MIN_LABELLED) return { why: `fewer than ${RULE.MIN_LABELLED} epochs with a human stage` };
-  return { labels, labelled, sleep: labels.filter((v) => v > 0).length, spo2: rec.spo2, hr: rec.pulse, pulse: epochPulse(rec.pulse, nEpochs), otherMarks: rec.otherMarks || 0 };
+  return {
+    labels,
+    labelled,
+    sleep: labels.filter((v) => v > 0).length,
+    spo2: rec.spo2,
+    hr: rec.pulse,
+    pulse: epochPulse(rec.pulse, nEpochs),
+    otherMarks: rec.otherMarks || 0,
+    afterLast: afterLastMark(rec.marks, nEpochs),
+    noClock: rec.noClock ? 1 : 0
+  };
 }
 
 function viewOf(rows) {
@@ -259,14 +291,14 @@ export function readB2(nights, parsed, score = oxyNetStages) {
   return { errors, refusedNights, refusedEpochs, main: viewOf(rows), longSleep: viewOf(rows.filter((r) => r.sleep >= RULE.SECOND_VIEW_SLEEP)) };
 }
 
-/** `records` = an iterable of functions that load one record. */
-export function read(records, model, { score = oxyNetStages, draws = RULE.DRAWS } = {}) {
+/** `records` = an iterable of functions that load one record. A wrong count of them opens no file. */
+export function read(records, model, { score = oxyNetStages, draws = RULE.DRAWS, expect = RULE.RECORDS } = {}) {
+  const loads = [...records];
+  if (loads.length !== expect) return { found: loads.length, admitted: 0, out: {}, b1: null, b2: null };
   const parsed = parseNet(model);
   const out = {};
   const nights = [];
-  let found = 0;
-  for (const load of records) {
-    found++;
+  for (const load of loads) {
     let n;
     try {
       n = admit(load());
@@ -277,18 +309,49 @@ export function read(records, model, { score = oxyNetStages, draws = RULE.DRAWS 
     if (n.why) tally(out, n.why);
     else nights.push(n);
   }
-  const base = { found, admitted: nights.length, out, otherMarks: nights.reduce((s, n) => s + n.otherMarks, 0) };
+  const sum = (k) => nights.reduce((a, n) => a + n[k], 0);
+  const base = { found: loads.length, admitted: nights.length, out, otherMarks: sum('otherMarks'), epochsAfterLastMark: sum('afterLast'), nightsWithNoHeaderClock: sum('noClock') };
   const b1 = gateB1(nights, { draws });
   return { ...base, b1, b2: b1.status === 'PASS' ? readB2(nights, parsed, score) : null };
 }
 
 /* ── the files of the set ────────────────────────────────────────────────────────────────── */
 
+/** The start in an EDF header, `hh.mm.ss`, as a second of the day. Null when it is no clock time. */
+export function headerStart(text) {
+  const m = /^(\d\d)\.(\d\d)\.(\d\d)$/.exec(text);
+  return m && +m[1] < 24 && +m[2] < 60 && +m[3] < 60 ? +m[1] * 3600 + +m[2] * 60 + +m[3] : null;
+}
+
+/**
+ * Do the hour files follow each other? `parts` = [{ startSec, durSec }] in order. 'gap' when a start is
+ * more than START_SLACK away from the end of the files before it, to either side. 'no clock' when a start
+ * is absent, or when all files hold the SAME start, which is then the start of the recording. One file
+ * needs no check. A gap of whole days does not show, because the header date is not read.
+ */
+export function hourJoin(parts) {
+  if (parts.length < 2) return 'ok';
+  if (parts.some((p) => p.startSec === null) || parts.every((p) => p.startSec === parts[0].startSec)) return 'no clock';
+  let at = parts[0].startSec;
+  for (const p of parts) {
+    const off = (((p.startSec - at) % 86400) + 86400) % 86400;
+    if (Math.min(off, 86400 - off) > RULE.START_SLACK) return 'gap';
+    at += p.durSec;
+  }
+  return 'ok';
+}
+
+const isFirstHour = (path) => {
+  const m = /\[(\d+)\]\.edf$/i.exec(path);
+  return !m || Number(m[1]) === 1;
+};
+
 function edfSeries(path) {
   const fd = openSync(path, 'r');
   try {
     const h = Buffer.alloc(65536);
-    const hd = edfHeader(h.subarray(0, readSync(fd, h, 0, h.length, 0)));
+    const head = h.subarray(0, readSync(fd, h, 0, h.length, 0));
+    const hd = edfHeader(head);
     if (!hd) return { why: 'an EDF header that the tool cannot read' };
     const one = (labels, lo, hi) => {
       const s = firstSignal(hd.signals, labels);
@@ -296,7 +359,7 @@ function edfSeries(path) {
       const c = edfChannelFd(fd, hd, s);
       return to1Hz(c.data, c.fs, lo, hi);
     };
-    return { spo2: one(LABELS.spo2, 50, 100), pulse: one(LABELS.pulse, 30, 200) };
+    return { startSec: headerStart(head.toString('latin1', 176, 184)), durSec: hd.blocks * hd.blockSec, spo2: one(LABELS.spo2, 50, 100), pulse: one(LABELS.pulse, 30, 200) };
   } finally {
     closeSync(fd);
   }
@@ -307,6 +370,7 @@ export function* setRecords(dir) {
   const base = existsSync(join(dir, 'V3')) ? join(dir, 'V3') : dir;
   for (const r of joinHours(findFiles(join(base, 'APNEA_EDF'), /\.edf$/i)))
     yield () => {
+      if (!isFirstHour(r.files[0])) return { why: 'the first hour file is absent' };
       if (!r.complete) return { why: 'an hour file is absent' };
       const rml = join(base, 'APNEA_RML', `${basename(r.key)}.rml`);
       if (!existsSync(rml)) return { why: 'no scoring file' };
@@ -315,8 +379,10 @@ export function* setRecords(dir) {
       const parts = r.files.map(edfSeries);
       const bad = parts.find((p) => p.why);
       if (bad) return bad;
+      const joined = hourJoin(parts);
+      if (joined === 'gap') return { why: 'the hour files do not follow each other' };
       const join1 = (k) => (parts.some((p) => !p[k]) ? null : parts.flatMap((p) => p[k]));
-      return { ...m, spo2: join1('spo2'), pulse: join1('pulse') };
+      return { ...m, noClock: joined === 'no clock', spo2: join1('spo2'), pulse: join1('pulse') };
     };
 }
 
@@ -327,14 +393,14 @@ export function verdictObject(r, { commit, commitReason, at } = {}) {
   const { b1 } = r;
   const whole = r.found === RULE.RECORDS;
   const status = whole ? b1.status : 'UNKNOWN';
-  const checked = b1.parts.all.nights;
+  const checked = b1 ? b1.parts.all.nights : 0;
   return makeVerdict({
     gate: 'oxydex-psga-read-b1',
     status,
     scope: 'internal',
     population: { checked, eligible: r.found, excluded: r.found - checked },
     criterion: { name: 'conditions of gate B1 that the stages and the pulse miss', threshold: 0, unit: 'conditions', direction: 'lte' },
-    result: { missed: b1.missed.length, b2Ran: r.b2 !== null },
+    result: { missed: b1 ? b1.missed.length : null, b2Ran: r.b2 !== null },
     evidence: [TOOL, PRE],
     reason: whole ? [...b1.missed, ...b1.short].join('; ') || null : `the folder holds ${r.found} records, and the text says ${RULE.RECORDS}`,
     tool: TOOL,
@@ -472,7 +538,7 @@ export function measureAllLate({ n = 285, reps = 20, draws = 400, rises = [1, 0.
 
 /* ── selftest ────────────────────────────────────────────────────────────────────────────── */
 
-function writeEdf(path, signals, seconds) {
+function writeEdf(path, signals, seconds, clock = '22.00.00') {
   const pad = (v, w) => String(v).padEnd(w).slice(0, w);
   const col = (w, f) => signals.map((s) => pad(f(s), w)).join('');
   const head =
@@ -480,7 +546,7 @@ function writeEdf(path, signals, seconds) {
     pad('made-up', 80) +
     pad('made-up', 80) +
     pad('01.01.26', 8) +
-    pad('22.00.00', 8) +
+    pad(clock, 8) +
     pad(256 * (signals.length + 1), 8) +
     pad('', 44) +
     pad(seconds, 8) +
@@ -573,7 +639,22 @@ function selftest() {
     ],
     7
   );
-  ok('an epoch takes the stage at its middle, and none before the first mark', Array.from(L).join() === '-1,-1,0,0,2,2,2');
+  ok('an epoch takes the stage at its middle, and none before the first mark or after the last one', Array.from(L).join() === '-1,-1,0,0,-1,-1,-1');
+  const last60 = [
+    { startSec: 0, cls: 0 },
+    { startSec: 60, cls: 2 }
+  ];
+  ok('a last mark at 60 s labels no later epoch, and those epochs are counted', epochLabels(last60, 100).filter((v) => v >= 0).length === 2 && afterLastMark(last60, 100) === 98);
+  const hour = (startSec, durSec = 3600) => ({ startSec, durSec });
+  const at = (...p) => hourJoin(p);
+  ok('hour files that follow each other pass, also over midnight', at(hour(79200), hour(82800), hour(0), hour(3600)) === 'ok' && at(hour(5)) === 'ok');
+  ok(
+    '15 s of slack pass and 16 s do not, to either side',
+    at(hour(0), hour(3615)) === 'ok' && at(hour(0), hour(3585)) === 'ok' && at(hour(0), hour(3616)) === 'gap' && at(hour(0), hour(3584)) === 'gap'
+  );
+  ok('a gap in a later file shows', at(hour(0), hour(3600), hour(7300)) === 'gap');
+  ok('an absent start, or one start for all files, is no clock', at(hour(0), hour(null)) === 'no clock' && at(hour(9), hour(9)) === 'no clock');
+  ok('a header start is a clock time or null', headerStart('22.00.05') === 79205 && headerStart('24.00.00') === null && headerStart('xx.00.00') === null);
   const m = stageMarks(
     rmlOf(
       [
@@ -599,7 +680,8 @@ function selftest() {
     const rnd = mulberry32(11);
     const T = 300;
     const names = ['Wake', 'NonREM2', 'NonREM3', 'REM'];
-    const put = (id, { hours = [1, 2], epochs = T, pulse = true, rml = true, late = 0 } = {}) => {
+    const clockOf = (sec) => [sec / 3600, (sec / 60) % 60, sec % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join('.');
+    const put = (id, { hours = [1, 2], epochs = T, pulse = true, rml = true, late = 0, second = 0 } = {}) => {
       const night = madeUpNight(rnd, { T, rise: 2, late });
       const dir = join(root, 'V3', 'APNEA_EDF', id);
       mkdirSync(dir, { recursive: true });
@@ -613,7 +695,7 @@ function selftest() {
         [cut, sec]
       ].forEach(([a, b], h) => {
         const sig = [{ label: 'SpO2', data: ox.slice(a, b) }, ...(pulse ? [{ label: 'PulseRate', data: pu.slice(a, b) }] : [])];
-        writeEdf(join(dir, `${id}[00${hours[h]}].edf`), sig, b - a);
+        writeEdf(join(dir, `${id}[00${hours[h]}].edf`), sig, b - a, clockOf(h ? 79200 + (second === null ? 0 : cut + second) : 79200));
       });
       const marks = [];
       for (let t = 0; t < epochs; t++) if (night.labels[t] >= 0 && (!t || night.labels[t] !== night.labels[t - 1])) marks.push([names[night.labels[t]], t * 30]);
@@ -625,29 +707,50 @@ function selftest() {
     put('rec-d', { pulse: false });
     put('rec-e', { rml: false });
     put('rec-f', { hours: [1, 3] });
+    put('rec-g', { hours: [2, 3] });
+    put('rec-h', { second: 60 });
+    put('rec-i', { second: null });
     const loads = [...setRecords(root)];
     const back = admit(loads[0]());
     ok(
       'two hour files and the scoring give back the made-up night',
-      back.labels.length === T && back.labels.every((v, t) => v === nights[0].labels[t]) && back.pulse.every((v, t) => Math.abs(v - nights[0].pulse[t] - 0.5) < 0.4)
+      back.labels.length === T &&
+        back.labels.every((v, t) => v === (t < T - back.afterLast ? nights[0].labels[t] : -1)) &&
+        back.afterLast > 0 &&
+        back.afterLast < T / 2 &&
+        back.pulse.every((v, t) => Math.abs(v - nights[0].pulse[t] - 0.5) < 0.4)
     );
     let ran = 0;
     const count = (...a) => {
       ran++;
       return oxyNetStages(...a);
     };
-    const r = read(loads, model, { score: count, draws: 50 });
+    let opened = 0;
+    const wrongCount = read(
+      loads.map((f) => () => {
+        opened++;
+        return f();
+      }),
+      model,
+      { score: count }
+    );
+    ok('a folder with another count of records opens no file and runs no part', opened === 0 && ran === 0 && wrongCount.found === 9 && wrongCount.b1 === null && wrongCount.b2 === null);
+    const r = read(loads, model, { score: count, draws: 50, expect: 9 });
     ok(
       'each record that is out has its reason',
-      r.found === 6 &&
+      r.found === 9 &&
         r.out['an hour file is absent'] === 1 &&
-        r.admitted === 2 &&
+        r.out['the first hour file is absent'] === 1 &&
+        r.out['the hour files do not follow each other'] === 1 &&
+        r.admitted === 3 &&
+        r.nightsWithNoHeaderClock === 1 &&
+        r.epochsAfterLastMark > 0 &&
         r.out['fewer than 240 epochs with a human stage'] === 1 &&
         r.out['no pulse series'] === 1 &&
         r.out['no scoring file'] === 1
     );
     ok('B2 does not run when B1 does not pass', r.b1.status === 'UNDERPOWERED' && r.b2 === null && ran === 0);
-    ok('a file that breaks is out with no name of the record', ((q) => !/rec-/.test(JSON.stringify(q)))(read([() => readFileSync(join(root, 'rec-zz'))], model, { draws: 5 })));
+    ok('a file that breaks is out with no name of the record', ((q) => !/rec-/.test(JSON.stringify(q)))(read([() => readFileSync(join(root, 'rec-zz'))], model, { draws: 5, expect: 1 })));
 
     /* B1 passes on many nights: B2 runs once for each night, and the class of the page is what counts */
     const M = 600;
@@ -662,15 +765,23 @@ function selftest() {
       const lab = many[k++]().truth;
       return { epochs: Array.from({ length: spo2.length / 30 }, (_x, t) => (t < 10 ? { stage: null, reason: 'spo2-unmeasured' } : { stage: page[lab[t]], reason: null })) };
     };
-    const q = read(many, model, { score: oracle, draws: 100 });
+    const q = read(many, model, { score: oracle, draws: 100, expect: 160 });
     ok('B2 runs after a pass, and a stager that knows the stages has a kappa of 1', q.b1.status === 'PASS' && k === 160 && q.b2.main.kappa === 1);
-    ok('a hidden epoch leaves the figures and is counted', q.b2.main.epochs === 160 * (M - 10) && q.b2.refusedEpochs['spo2-unmeasured'] === 1600);
+    ok('a hidden epoch leaves the figures and is counted', q.b2.main.epochs === 160 * (M - 11) && q.b2.refusedEpochs['spo2-unmeasured'] === 1600);
     ok(
       'the second view holds only nights with 4 h of sleep',
-      q.b2.longSleep.nights === many.filter((f) => f().truth.filter((c) => c > 0).length >= 480).length && q.b2.longSleep.nights > 0 && q.b2.longSleep.nights < 160
+      q.b2.longSleep.nights ===
+        many.filter(
+          (f) =>
+            f()
+              .truth.slice(0, -1)
+              .filter((c) => c > 0).length >= 480
+        ).length &&
+        q.b2.longSleep.nights > 0 &&
+        q.b2.longSleep.nights < 160
     );
     const real = readB2([back], parseNet(model));
-    ok('the real networks answer on a made-up night', real.errors === 0 && real.main.epochs === T);
+    ok('the real networks answer on a made-up night', real.errors === 0 && real.main.epochs === back.labelled);
 
     /* lock and verdict */
     const pass = () => ({ verdict: { status: 'PASS' }, rows: [] });
@@ -683,11 +794,26 @@ function selftest() {
     ok('a text that does not name this tool locks the read', /present bytes of tools\/oxydex-psga/.test(lockRefusal(lock, pass)));
     writeFileSync(join(lock, PRE), NAMED.map(line).join('\n'));
     ok('a stamp for other bytes locks the read', /other bytes/.test(lockRefusal(lock, () => ({ verdict: { status: 'FAIL' }, rows: [{ why: ['other bytes'] }] }))));
+    const closers = ['tools/breathing-rate-study.mjs', 'tools/af-screen-rhythm-study.mjs'];
+    const each = closers.map((f) => {
+      writeFileSync(
+        join(lock, PRE),
+        NAMED.filter((g) => g !== f)
+          .map(line)
+          .join('\n')
+      );
+      return lockRefusal(lock, pass);
+    });
+    ok(
+      'the EDF header reader and the random draws are in the lock',
+      each.every((w, i) => w !== null && w.includes(closers[i]))
+    );
+    writeFileSync(join(lock, PRE), NAMED.map(line).join('\n'));
     ok('a stamped text that names all files opens the read', lockRefusal(lock, pass) === null);
     const stamp = { commit: null, commitReason: 'selftest', at: '2026-12-26T00:00:00Z' };
     const v = (o) => verdictObject({ found: RULE.RECORDS, b1: good, b2: {}, ...o }, stamp);
     ok('the verdict is that of B1', v({}).status === 'PASS' && v({ b1: flat, b2: null }).status === 'FAIL' && v({ b1: few, b2: null }).status === 'UNDERPOWERED');
-    ok('a folder with another count of records is UNKNOWN', v({ found: 286 }).status === 'UNKNOWN');
+    ok('a folder with another count of records is UNKNOWN', v({ found: 286, b1: null, b2: null }).status === 'UNKNOWN');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
