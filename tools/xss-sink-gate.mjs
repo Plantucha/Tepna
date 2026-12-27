@@ -430,9 +430,10 @@ export const ALLOW = [
   },
   {
     file: 'integrator-render.js',
-    match: "box.innerHTML = '<table class=\"data-table\"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf</th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>'",
+    match:
+      "box.innerHTML = '<table class=\"data-table\"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf <small>(not a probability)</small></th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>'",
     reason:
-      "the fusion findings table, read when IR-4 renamed its fifth column header from Evidence to Note. `body` is assembled in the map directly above, and every value the fusion supplies passes an escaper or a number: D.fmtDateTime(f.tMs) over a numeric stamp, f.conf.toFixed(2), esc(f.type), (f.nodes || []).map(esc) and esc(f.note || ''). The only raw markup is evBadge(TYPE_EV[f.type]), which is MetricRegistry.badge() over a registry key, plus one of two literal colour strings. No file name and no other input string reaches the builder, so the sink writes markup this file assembled."
+      "the fusion findings table, read when IR-4 renamed its fifth column header from Evidence to Note, and again when the Conf header got the literal words 'not a probability'. `body` is assembled in the map directly above, and every value the fusion supplies passes an escaper or a number: D.fmtDateTime(f.tMs) over a numeric stamp, f.conf.toFixed(2), esc(f.type), (f.nodes || []).map(esc) and esc(f.note || ''). The only raw markup is evBadge(TYPE_EV[f.type]), which is MetricRegistry.badge() over a registry key, plus one of two literal colour strings. No file name and no other input string reaches the builder, so the sink writes markup this file assembled."
   },
   {
     file: 'integrator-render.js',

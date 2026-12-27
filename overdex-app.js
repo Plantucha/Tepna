@@ -879,6 +879,9 @@
         (dd.warns || []).forEach(function (w) {
           WARN.push(w);
         });
+        RECS = RECS.filter(function (r) {
+          return dd.replaced.indexOf(r) < 0;
+        });
         dd.kept.forEach(function (r) {
           RECS.push(r);
         });
@@ -1264,7 +1267,7 @@
           });
         html +=
           '<div class="small ' +
-          (b.qc === 'divergent' ? 'warn' : 'ok') +
+          (b.qc === 'agreement' ? 'ok' : b.qc === 'divergent' ? 'warn' : 'muted') +
           '">' +
           esc(b.window) +
           ' · ' +

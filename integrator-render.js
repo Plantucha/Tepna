@@ -359,6 +359,19 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return { value: '—', why: why };
   }
 
+  /* OxyDex takes a fall out of its rates and its events when its self-gate reads it as an artifact. A true
+     deep fall can be one of them, so each surface that counts falls names the number (Tern #29221). */
+  function _leftOutText(n) {
+    return n + (n === 1 ? ' fall' : ' falls') + ' left out by OxyDex: faster than 1.5 % per second, or with no valid pulse';
+  }
+  /* The grade of the confirmed index. It is not "good" when the falls left out can move it over the limit. */
+  function _ahiGrade(a) {
+    if (_ahiText(a).why != null) return 'neutral';
+    if (a.confirmedAHI > 5) return 'warn';
+    var left = a.desatsLeftOut || 0; // absence-ok: the adapter writes the field only above 0
+    return left > 0 && !((a.matched.desat + left) / a.overlapHours <= 5) ? 'neutral' : 'good';
+  }
+
   /* ∅ A3 — the chip carries the event count, so it carries what the count LEFT OUT. A positive
      drop count prints beside it. A `null` count means no adapter counted on that path, and branch 2
      of the OxyDex adapter publishes its own `summary.undatedEvents`, which prints here too. */
@@ -377,6 +390,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (nn && typeof nn.total === 'number' && isFinite(nn.total) && nn.total > 0) {
       out += ' <span class="chip-warn">· ' + nn.total + ' in no night' + (nn.perFile ? ' in this file' : '') + '</span>';
     }
+    var left = r && r.summary && r.summary.desatsLeftOut;
+    if (typeof left === 'number' && left > 0) out += ' <span class="chip-warn" title="' + esc(_leftOutText(left)) + '">· ' + left + (left === 1 ? ' fall' : ' falls') + ' left out</span>';
     var u = r && r.summary && r.summary.undatedEvents;
     if (typeof u === 'number' && isFinite(u) && u > 0) {
       out += ' <span class="chip-warn">· ' + u + ' undated</span>';
@@ -606,6 +621,20 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* ── KPI strip ───────────────────────────────────────────────────────── */
   /* The gap is device minus confirmed, so it carries a sign. Central and non-desaturating events can only
      make the device figure the LARGER one, so that reason belongs to a positive gap alone (Swift F17). */
+  /* Why the page gives no device AHI, or null when it gives one. */
+  function _deviceAhiWhy(aa) {
+    if (aa.ahi != null) return null;
+    return aa.reason === 'cpap-window-unknown' ? 'the CPAP file does not say when it ends' : 'no CPAP night shares recorded time with this oximetry night';
+  }
+  /* Each CPAP night that shares time with the oximetry night, when there is more than one. */
+  function _deviceAhiNights(aa) {
+    if (!aa.nights || aa.nights.length < 2) return '';
+    return aa.nights
+      .map(function (n) {
+        return D.fmtDateTime(n.startMs) + ': ' + n.ahi + '/h, ' + n.overlapMin + ' min in common';
+      })
+      .join(' \u00B7 ');
+  }
   function _apneaGapText(aa) {
     var g = aa.residualGap;
     if (g == null) return { kpi: '', sentence: 'has no gap to the device AHI: the difference was not computed.' };
@@ -660,11 +689,19 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var ahiShown = _at.value;
       var ahiSub =
         _at.why == null ? 'events/h · desat⟷surge' : _at.why === 'below the chance null' ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : _at.why;
-      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, _at.why != null ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
+      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub + (a.desatsLeftOut ? ' · ' + _leftOutText(a.desatsLeftOut) : ''), _ahiGrade(a), 'confirmed_apnea'));
       if (a.apneaAuthority) {
         var aa = a.apneaAuthority;
-        var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi : aa.node + ' firmware-scored';
-        k.push(kpi('Device-scored AHI', aa.ahi, aaSub, aa.ahi > 15 ? 'warn' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
+        var aaNights = _deviceAhiNights(aa);
+        var aaSub =
+          aa.ahi == null
+            ? _deviceAhiWhy(aa)
+            : aaNights
+              ? aa.nights.length + ' CPAP nights overlap · ' + aaNights
+              : aa.confirmedIndex != null
+                ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi
+                : aa.node + ' firmware-scored';
+        k.push(kpi('Device-scored AHI', aa.ahi != null ? aa.ahi : '—', aaSub, aa.ahi == null ? 'neutral' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
       }
       /* ∅ A4 (Tern batch 73) — THE CHANCE FIGURE BELONGS TO THE NULL MODEL, not to the first
          finding. An empty findings list printed "p(spurious)=?", and a question mark is neither a
@@ -1042,7 +1079,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           (hasConf ? '' : ' stroke="' + col + '" stroke-opacity=".8" stroke-width=".9" stroke-dasharray="2 1.6"') +
           ' class="tl-tick" ' +
           'data-tip="' +
-          esc(D.fmtClock(e.tMs) + ' · ' + e.impulse + ' · conf ' + (hasConf ? e.conf.toFixed(2) : '—') + ' · ' + r.node) +
+          esc(D.fmtClock(e.tMs) + ' · ' + e.impulse + ' · conf ' + (hasConf ? e.conf.toFixed(2) + ' (not a probability)' : '—') + ' · ' + r.node) +
           '"/>';
       });
     });
@@ -1065,7 +1102,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       TL_EV_MEASURED() +
       '<span class="tl-leg-win"></span>recording window</span>' +
       /* ∅ A7 — the entry rides `drewTick`, so a night that drew no tick states no height rule. */
-      (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf</span>' : '');
+      (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf, which is not a probability</span>' : '');
     /* ∅ A7 — THESE TWO NOTES STAY WITHOUT A DISC BY DECISION (Tern batch 73). Each one counts
        input files this view did not draw: the lanes it capped for legibility, and the nodes with no
        date. A tally of files is not a measurement, so the evidence ladder holds no tier for it. */
@@ -1211,7 +1248,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       '<span class="tld-meta">' +
       esc(D.fmtDateTime(f.tMs)) +
       ' · conf ' +
-      (f.conf != null ? f.conf.toFixed(2) : '\u2014') +
+      (f.conf != null ? f.conf.toFixed(2) + ' (not a probability)' : '\u2014') +
       '</span>' +
       '<button class="tld-x" type="button" aria-label="Close">\u2715</button></div>' +
       '<div class="tld-tags">' +
@@ -1271,7 +1308,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             a.unmatched.desat.length +
             ') may be central / low-arousal; unmatched surges (' +
             a.unmatched.surge.length +
-            ') may be non-respiratory arousals.',
+            ') may be non-respiratory arousals.' +
+            (a.desatsLeftOut ? ' ' + _leftOutText(a.desatsLeftOut) + '. They are in no count of this card.' : ''),
           /* ∅ N1 (Tern batch 87) — A TAG NAMES THE NODE THAT ANSWERED. The literal pair read
              "OxyDex + ECGDex" on every night, and `integrator-dsp.js` builds each finding's own
              pair as `[d.node, s.node]`. A night whose surge came from PpgDex therefore carried a
@@ -1289,26 +1327,38 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (comp.central != null) compBits.push('central ' + comp.central);
         if (comp.obstructive != null) compBits.push('obstructive ' + comp.obstructive);
         if (comp.hypopnea != null) compBits.push('hypopnea ' + comp.hypopnea);
+        var several = _deviceAhiNights(aa);
         var recon =
-          aa.confirmedIndex != null
-            ? 'The confirmed index (' + aa.confirmedIndex + '/h, desaturating obstructive events) ' + _apneaGapText(aa).sentence
-            : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
+          aa.ahi == null
+            ? ''
+            : several
+              ? aa.nights.length +
+                ' CPAP nights share time with this oximetry night: ' +
+                several +
+                '. The figure is the night with the most common time, and it is not reconciled with the confirmed index.'
+              : aa.confirmedIndex != null
+                ? 'The confirmed index (' + aa.confirmedIndex + '/h, desaturating obstructive events) ' + _apneaGapText(aa).sentence
+                : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
                  three things, and the reader is told which: nothing overlapped, nothing could confirm,
                  or the figure did not clear the chance null and is withheld from the reconciliation. */
-              a.confirmedAHIReason === 'no-surge-population'
-              ? 'The overlap held no autonomic surge, so no desaturation could be confirmed and there is nothing to reconcile; the device figure stands alone.'
-              : a.confirmedAHI != null
-                ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
-                : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
+                  a.confirmedAHIReason === 'no-surge-population'
+                  ? 'The overlap held no autonomic surge, so no desaturation could be confirmed and there is nothing to reconcile; the device figure stands alone.'
+                  : a.confirmedAHI != null
+                    ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
+                    : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
         cards.push(
           findingCard(
             'Device-scored AHI (reference)',
             '#14B8A6',
-            '<div class="fc-big">' + aa.ahi + '<span class="fc-unit">/h · ' + aa.node + (aa.therapyHours != null ? ' · ' + aa.therapyHours + ' h' : '') + '</span></div>',
-            'Firmware-scored on the PAP device itself — the strongest single apnea truth on the bus, used here as the clinical reference.' +
-              (compBits.length ? ' Components: ' + compBits.join(' · ') + '/h.' : '') +
-              ' ' +
-              recon,
+            aa.ahi == null
+              ? '<div class="fc-big fc-na">N/A</div>'
+              : '<div class="fc-big">' + aa.ahi + '<span class="fc-unit">/h · ' + aa.node + (aa.therapyHours != null ? ' · ' + aa.therapyHours + ' h' : '') + '</span></div>',
+            aa.ahi == null
+              ? 'No device AHI for this night: ' + _deviceAhiWhy(aa) + '.'
+              : 'Firmware-scored on the PAP device itself — the strongest single apnea truth on the bus, used here as the clinical reference.' +
+                  (compBits.length ? ' Components: ' + compBits.join(' · ') + '/h.' : '') +
+                  ' ' +
+                  recon,
             [aa.node],
             'device_ahi'
           )
@@ -1480,7 +1530,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
      divergence on this axis; a block that compared nothing is not. Both halves are pure, so both
      test lanes pin them with no DOM. */
   function hrvConsensusTone(qc) {
-    return qc === 'incomparable' ? '#9AA4B2' : qc === 'divergent' ? '#FF6B7A' : '#39D98A';
+    return qc === 'incomparable' || qc === 'low-quality' || qc === 'one-device' ? '#9AA4B2' : qc === 'divergent' ? '#FF6B7A' : '#39D98A';
   }
   function hrvConsensusBig(pct) {
     return '<div class="fc-big">' + (pct != null ? pct + '%' : '\u2014') + '<span class="fc-unit"> max divergence</span></div>';
@@ -1843,7 +1893,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         );
       })
       .join('');
-    box.innerHTML = '<table class="data-table"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf</th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>';
+    box.innerHTML =
+      '<table class="data-table"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf <small>(not a probability)</small></th><th>Nodes</th><th>Note</th></tr></thead><tbody>' +
+      body +
+      '</tbody></table>';
   }
 
   /* ── per-pair overlap report ─────────────────────────────────────────── */
@@ -2016,8 +2069,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* One axis scale over a list of values, padded, in whole breaths. Null when there is no value. */
   function _respScale(vals, low) {
     if (!vals.length) return null;
-    var lo = low != null ? low : Math.floor(Math.min.apply(null, vals)) - 1,
-      hi = Math.ceil(Math.max.apply(null, vals)) + 1;
+    var lo = low != null ? low : Math.floor(D.minOf(vals)) - 1,
+      hi = Math.ceil(D.maxOf(vals)) + 1;
     return { lo: lo, hi: hi, step: Math.max(1, Math.ceil((hi - lo) / 5)) };
   }
   function _respYAxis(sc, yAt, x0, x1) {
@@ -2243,7 +2296,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'hr-series-slower-than-one-cell': 'the heart rate series has less than one sample in two minutes',
     'no-dated-hr-window': 'no dated window has a heart rate',
     'too-few-pairs': 'too few common windows for a bias',
-    'no-common-window': 'no common window'
+    'no-common-window': 'no common window',
+    'another-file-of-this-node': 'not compared: another file of this node has more windows, or the same number',
+    'another-night': 'not compared: from another night'
   };
   var HR_STAT = { 'rate-of-mean': 'rate of the mean interval', 'mean-rate': 'mean of the rates' };
   function _hrWhy(k) {
@@ -2273,6 +2328,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     rows += (h.absentSources || [])
       .map(function (a) {
         return '<tr><td>' + esc(a.node) + '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">absent: ' + esc(_hrWhy(a.reason)) + '</td></tr>';
+      })
+      .join('');
+    rows += (h.leftOut || [])
+      .map(function (a) {
+        var who = a.node + (a.site ? ' (' + a.site + ')' : '') + ', start ' + D.fmtDateTime(a.startMs);
+        return '<tr><td>' + esc(who) + '</td><td class="mono">\u2014</td><td class="mono">\u2014</td><td class="tbl-note">' + esc(_hrWhy(a.reason)) + '</td></tr>';
       })
       .join('');
     return '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th><th>Mean rate, bpm</th><th>Covered</th><th>Statistic</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
@@ -2756,6 +2817,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     tchBars,
     tchNote,
     apneaGapText: _apneaGapText,
+    ahiGrade: _ahiGrade,
+    leftOutText: _leftOutText,
+    chipDrops: _chipDrops,
+    deviceAhiWhy: _deviceAhiWhy,
+    deviceAhiNights: _deviceAhiNights,
     recordingCount: _recordingCount,
     confirmedEventsTile: _confirmedEventsTile,
     tchGridNote,

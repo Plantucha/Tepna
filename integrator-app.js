@@ -600,6 +600,10 @@
       dd.warns.forEach(function (w) {
         WARN.push(w);
       });
+      // a better export of one recording takes the place of the one loaded before it
+      RECS = RECS.filter(function (r) {
+        return dd.replaced.indexOf(r) < 0;
+      });
       dd.kept.forEach(function (r) {
         RECS.push(r);
       });
@@ -611,7 +615,27 @@
       try {
         var li = L.ingest(json, filename);
         if (li && li.count) {
-          WARN.push('✓ Longitudinal: absorbed ' + li.rows + ' day-summary row' + (li.rows === 1 ? '' : 's') + ' from ' + li.nodes.join(', ') + ' (persisted).');
+          /* E3 — THE TEXT WAITS FOR THE WRITE. It said "(persisted)" before the write ended, and also
+             with no database open. */
+          L.sayStored(
+            function () {
+              return WARN;
+            },
+            '✓ Longitudinal: absorbed ' + li.rows + ' day-summary row' + (li.rows === 1 ? '' : 's') + ' from ' + li.nodes.join(', '),
+            li.saved,
+            function () {
+              recompute();
+            }
+          );
+          if (li.badDates)
+            WARN.push(
+              '⚠ Longitudinal: ' +
+                li.badDates +
+                ' reading' +
+                (li.badDates === 1 ? ' has' : 's have') +
+                ' a date that is not a calendar date, so the view does not hold ' +
+                (li.badDates === 1 ? 'it.' : 'them.')
+            );
           /* An earlier reading also absorbs no row, but it raises the left-out count, so the view changed. */
           if (!li.rows && li.supplied && !(li.collisions && li.collisions.length)) WARN.push('⚠ Longitudinal: the view already holds a reading for each date of this file, so nothing changed.');
           /* XL-2 — an item with no date has no place on the axis, so its count stands beside the absorbed one. */
