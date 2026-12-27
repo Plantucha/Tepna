@@ -7,6 +7,8 @@ import asyncio
 import json
 import os
 
+import pytest
+
 import capture
 from tests.test_capture_coverage_100 import _run, _stop_after
 
@@ -70,7 +72,7 @@ def test_seal_poller_arms_seals_a_settled_night_and_skips_the_active_one(tmp_pat
     capture._STOP.clear()
 
 
-def test_seal_poller_refuses_on_a_bad_key_store_and_survives_a_failing_night(tmp_path, monkeypatch, caplog):
+def test_seal_poller_refuses_on_a_bad_key_store_and_survives_a_failing_poll(tmp_path, monkeypatch, caplog):
     root = tmp_path
     (root / "keys").mkdir()
     (root / "keys" / "seal-card.json").write_text("{broken")
@@ -89,13 +91,7 @@ def test_seal_poller_refuses_on_a_bad_key_store_and_survives_a_failing_night(tmp
     assert capture.STATUS["seal"]["armed"] is False and "absent beside an existing signing key" in caplog.text
     assert not (root / "keys" / "seal-card.json").exists()
     (root / "keys" / capture.sealbox.SIGNING_NAME).unlink()
-    d = root / "captures" / "2026-09-18"
-    d.mkdir(parents=True)
-    (d / "x_ECG.txt").write_text("a\n1\n")
-    monkeypatch.setattr(capture.diskguard, "active_nights", lambda captures, settle: set())
-    monkeypatch.setattr(
-        capture.sealbox, "seal_in_subprocess", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("boom"))
-    )
+    monkeypatch.setattr(capture.diskguard, "active_nights", lambda captures, settle: 1 / 0)
     capture._STOP = asyncio.Event()
     _stop_after(monkeypatch, 1)
     with caplog.at_level("WARNING"):
@@ -203,3 +199,68 @@ def test_a_failed_night_is_HELD_not_retried_every_tick_until_it_changes_or_the_w
     assert len(calls) == 2 and capture.STATUS["seal"]["nights"]["2026-09-18"]["status"] == "PASS"
     assert "held_until" not in capture.STATUS["seal"]["nights"]["2026-09-18"]
     capture._STOP.clear()
+
+
+@pytest.mark.parametrize(
+    ("where", "error"),
+    [("seal_in_subprocess", RuntimeError("made up")), ("night_signature", PermissionError("made up"))],
+    ids=["the attempt", "the folder"],
+)
+def test_a_night_that_raises_is_held_by_name_and_each_other_night_gets_its_seal(
+    tmp_path, monkeypatch, caplog, where, error
+):
+    """One error used to leave the loop. The first night then kept each later one without a seal, at every
+    poll, and the status named none."""
+    nights = ["2026-09-17", "2026-09-18", "2026-09-19"]
+    for n in nights:
+        (tmp_path / "captures" / n).mkdir(parents=True)
+        (tmp_path / "captures" / n / "x_ECG.txt").write_text("a\n1\n")
+    monkeypatch.setattr(capture.diskguard, "active_nights", lambda captures, settle: set())
+    mono, asked = [0.0], []
+    monkeypatch.setattr(capture._time, "monotonic", lambda: mono[0])
+
+    def answer(night_dir, **_kw):
+        night = os.path.basename(night_dir)
+        asked.append(night)
+        if night == nights[0]:
+            raise error
+        return (1, 4) if where == "night_signature" else {"status": "PASS", "at": "T", "result": {"revision": 1}}
+
+    monkeypatch.setattr(capture.sealbox, where, answer)
+    sealed = asked
+    if where == "night_signature":
+        sealed = []
+
+        def seal(_night_dir, *, night, **_kw):
+            sealed.append(night)
+            return {"status": "PASS", "at": "T", "result": {"revision": 1}}
+
+        monkeypatch.setattr(capture.sealbox, "seal_in_subprocess", seal)
+    monkeypatch.setattr(capture, "_STOP", asyncio.Event())
+    _stop_after(monkeypatch, 3)
+    ticking = capture.asyncio.sleep
+
+    async def sleep_and_age(secs):  # each poll is 6 s of monotonic time
+        mono[0] += 6.0
+        await ticking(secs)
+
+    monkeypatch.setattr(capture.asyncio, "sleep", sleep_and_age)
+    with caplog.at_level("WARNING"):
+        _run(capture.seal_poller({"seal": {"enabled": True, "poll_sec": 1, "retry_sec": 10}}, str(tmp_path)))
+    st = capture.STATUS["seal"]["nights"]
+    assert [st[n]["status"] for n in nights] == ["UNKNOWN", "PASS", "PASS"]
+    assert st[nights[0]]["reason"] == f"the attempt raised {error!r}"
+    assert st[nights[0]]["held_until"] and st[nights[0]]["revision"] is None
+    # the polls are at 6, 12 and 18 s, and the hold is 10 s: the bad night is tried at 6 and at 18
+    if where == "seal_in_subprocess":
+        assert sealed == nights + nights[1:] + nights
+    else:
+        assert sealed == nights[1:] * 3
+    assert sum("held for" in r.getMessage() for r in caplog.records) == 2
+    assert "poll failed" not in caplog.text
+
+
+def test_an_attempt_that_raised_is_unknown_and_names_its_error():
+    got = capture.sealbox.attempt_raised(ValueError("made up"))
+    assert got.pop("at").endswith("Z")
+    assert got == {"status": "UNKNOWN", "result": None, "reason": "the attempt raised ValueError('made up')"}
