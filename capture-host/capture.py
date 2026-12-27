@@ -6309,72 +6309,90 @@ async def run_muse_athena(dev: dict, root: str):
                     arrival, mono = _now(), _time.monotonic()
                     last_rx[0] = mono
                     note_data(name, mono)
-                    pkt, why = muse_athena.tokenise(raw)
                     first_ns = last_ns = None
                     # NULL, never 0, for a frame that did not tokenise: `tokenise` refuses a packet with
                     # no records as "no-record", so a decoded packet always carries at least one, and a
                     # written 0 claims "this frame carried no samples" about a frame never decoded.
                     n_rec = None
-                    if pkt is not None:
-                        n_rec = len(pkt.records)
-                        # One call per packet: TickClock feeds each record's tick once, in order, and
-                        # reads the header time after a break in the packet counter.
-                        rec_ns = clock.packet(pkt, mono)
-                        first_ns, last_ns = rec_ns[0], rec_ns[-1]
-                        for r, r_ns in zip(pkt.records, rec_ns, strict=True):
-                            gauge = muse_athena.gauge(r)
-                            if gauge is not None:
-                                _set(name, battery=round(gauge.percent), battery_mv=gauge.cell_mv)
-                            eeg = muse_athena.eeg_samples(r)
-                            if eeg is not None:
-                                BUS.push(eeg_key, [row[:MUSE_LIVE_CHANNELS] for row in eeg], MUSE_EEG_HZ, dev_ns=r_ns)
-                                for row in eeg:
-                                    wear.add_eeg(row)
-                            opt = muse_athena.optics4(r)
-                            if opt is not None:
-                                for row in opt:
-                                    wear.add_optics(row)
-                                if not ppg_live[0]:
-                                    BUS.register(
-                                        ppg_key,
-                                        f"PPG ({name})",
-                                        "raw",
-                                        muse_athena.OPTICS4_HZ,
-                                        muse_athena.OPTICS4_CHANNELS,
-                                        muse_athena.OPTICS4_LABELS,
-                                        device=name,
-                                    )
-                                    ppg_live[0] = True
-                                BUS.push(ppg_key, opt, muse_athena.OPTICS4_HZ, dev_ns=r_ns)
-                            mot = muse_athena.motion(r)
-                            if mot is not None:
-                                if not mot_live[0]:
-                                    BUS.register(
-                                        mot_key,
-                                        f"Motion ({name})",
-                                        "raw",
-                                        muse_athena.MOTION_HZ,
-                                        muse_athena.MOTION_CHANNELS,
-                                        muse_athena.MOTION_LABELS,
-                                        device=name,
-                                    )
-                                    mot_live[0] = True
-                                BUS.push(mot_key, mot, muse_athena.MOTION_HZ, dev_ns=r_ns)
-                                # THE RECORD'S OWN INDEX, not the frame counter: the sidecar steps on
-                                # the per-tag counter of the tag it is counting (brief §2.3). Every
-                                # sample of the record shares it, so the writer is told which sample
-                                # opens the record and steps the sidecar one time for it.
-                                for k, row in enumerate(mot):
-                                    mot_wr.write_muse_motion(arrival, r_ns, r.index, row, first=k == 0)
-                    # A refused packet is still written: the raw frame is the record, the decode is not.
+                    rec_ns: list = []
+                    raised = None
+                    try:
+                        pkt, why = muse_athena.tokenise(raw)
+                        if pkt is not None:
+                            # One call per packet: TickClock feeds each record's tick once, in order, and
+                            # reads the header time after a break in the packet counter.
+                            rec_ns = clock.packet(pkt, mono)
+                            first_ns, last_ns = rec_ns[0], rec_ns[-1]
+                            n_rec = len(pkt.records)
+                    except Exception as e:  # noqa: BLE001 — counted below, by name
+                        pkt, why, raised = None, f"decoder-error-{type(e).__name__}", e
+                    # THE RAW FRAME GOES FIRST. It is the record, and the decode is not: a refused packet is
+                    # written, and so is a packet that raises in the decoder. Behind the decoder, an error
+                    # there lost the frame, while the stall check read the notification as new data.
                     wr.write_muse(arrival, first_ns, muse_athena.frame_counter(raw), raw)
+                    if pkt is not None:
+                        try:
+                            for r, r_ns in zip(pkt.records, rec_ns, strict=True):
+                                gauge = muse_athena.gauge(r)
+                                if gauge is not None:
+                                    _set(name, battery=round(gauge.percent), battery_mv=gauge.cell_mv)
+                                eeg = muse_athena.eeg_samples(r)
+                                if eeg is not None:
+                                    BUS.push(
+                                        eeg_key, [row[:MUSE_LIVE_CHANNELS] for row in eeg], MUSE_EEG_HZ, dev_ns=r_ns
+                                    )
+                                    for row in eeg:
+                                        wear.add_eeg(row)
+                                opt = muse_athena.optics4(r)
+                                if opt is not None:
+                                    for row in opt:
+                                        wear.add_optics(row)
+                                    if not ppg_live[0]:
+                                        BUS.register(
+                                            ppg_key,
+                                            f"PPG ({name})",
+                                            "raw",
+                                            muse_athena.OPTICS4_HZ,
+                                            muse_athena.OPTICS4_CHANNELS,
+                                            muse_athena.OPTICS4_LABELS,
+                                            device=name,
+                                        )
+                                        ppg_live[0] = True
+                                    BUS.push(ppg_key, opt, muse_athena.OPTICS4_HZ, dev_ns=r_ns)
+                                mot = muse_athena.motion(r)
+                                if mot is not None:
+                                    if not mot_live[0]:
+                                        BUS.register(
+                                            mot_key,
+                                            f"Motion ({name})",
+                                            "raw",
+                                            muse_athena.MOTION_HZ,
+                                            muse_athena.MOTION_CHANNELS,
+                                            muse_athena.MOTION_LABELS,
+                                            device=name,
+                                        )
+                                        mot_live[0] = True
+                                    BUS.push(mot_key, mot, muse_athena.MOTION_HZ, dev_ns=r_ns)
+                                    # THE RECORD'S OWN INDEX, not the frame counter: the sidecar steps on
+                                    # the per-tag counter of the tag it is counting (brief §2.3). Every
+                                    # sample of the record shares it, so the writer is told which sample
+                                    # opens the record and steps the sidecar one time for it.
+                                    for k, row in enumerate(mot):
+                                        mot_wr.write_muse_motion(arrival, r_ns, r.index, row, first=k == 0)
+                        except Exception as e:  # noqa: BLE001 — counted below, by name
+                            why, raised = f"decoder-error-{type(e).__name__}", e
                     _set(name, rows=wr.rows, **writer_health([wr, mot_wr]))
                     if first_ns is not None and drift_record(_DRIFT[name], mono, first_ns / 1e9):
                         _set(name, **drift_fields(_DRIFT[name]))
-                    if pkt is None:
+                    if why is not None:
                         # A REFUSAL IS COUNTED AND NAMED, never left as an empty-looking frame. A night
                         # where the decoder refused every frame used to publish N arrival rows reading
                         # `n_samples 0` and nothing that said the frames were never decoded.
+                        if raised is not None and why not in refused_reasons:
+                            # The first of each kind only: one fault can come with every frame.
+                            log.warning(
+                                "%s: the decoder raised; the raw frame is written all the same", name, exc_info=raised
+                            )
                         refused[0] += 1
                         refused_reasons[why] = refused_reasons.get(why, 0) + 1
                         _set(name, frames_refused=refused[0], refused_reasons=dict(refused_reasons))

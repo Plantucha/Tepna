@@ -757,3 +757,52 @@ def test_a_failed_link_is_counted_and_the_gatt_table_is_recorded_after_the_subsc
     asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
     assert order == [(True, ADDR, "Muse", True, [])]
     assert blestats.failures("link", ADDR)["ConnectionError"] == before + 1
+
+
+@pytest.mark.parametrize(
+    ("where", "stamps", "samples"),
+    [
+        ("tokenise", ["", ""], ["", ""]),
+        ("clock", ["", ""], ["", ""]),
+        ("motion", ["100000", "200000"], ["2", "2"]),
+    ],
+    ids=["the tokeniser", "the device clock", "a record decoder"],
+)
+def test_a_decoder_that_raises_loses_no_raw_frame_and_each_error_counts(
+    tmp_path, monkeypatch, caplog, where, stamps, samples
+):
+    """The raw frame is the record. It was written behind the decoder, so an error there lost the frame, and
+    the stall check read the same notification as new data."""
+
+    def broken(*_a, **_k):
+        raise IndexError("made up")
+
+    owner, attr = (capture.muse_athena.TickClock, "packet") if where == "clock" else (capture.muse_athena, where)
+    monkeypatch.setattr(owner, attr, broken)
+    frames = [_eeg(1, 1000), _eeg(2, 2000)]
+    _live_session(monkeypatch, frames)
+    with caplog.at_level("WARNING", logger=capture.log.name):
+        asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+
+    (raw,) = _files(tmp_path, "*_RAW.txt")
+    rows = [ln.split(";") for ln in open(raw, encoding="utf-8").read().splitlines()[1:]]
+    assert [r[4] for r in rows] == [f.hex() for f in frames]
+    assert [r[1] for r in rows] == stamps  # a stamp is absent only when nothing read the device clock
+    assert [r[2] for r in rows] == ["1", "2"]
+    (arr,) = _files(tmp_path, "*_PMDARRIVAL.csv")
+    arows = [ln.split(";") for ln in open(arr, encoding="utf-8").read().splitlines()[1:]]
+    assert [a[5] for a in arows] == samples
+    st = capture.STATUS["devices"]["Muse"]
+    assert (st["frames_refused"], st["refused_reasons"]) == (2, {"decoder-error-IndexError": 2})
+    said = [r for r in caplog.records if "the decoder raised" in r.getMessage()]
+    assert [r.getMessage() for r in said] == ["Muse: the decoder raised; the raw frame is written all the same"]
+    assert said[0].exc_info[0] is IndexError  # one line for two errors of one kind, with its trace
+
+
+def test_a_frame_that_the_decoder_REFUSES_is_no_error_of_the_decoder(tmp_path, monkeypatch, caplog):
+    _live_session(monkeypatch, [b"\x01\x02", _eeg(2, 2000)])
+    with caplog.at_level("WARNING", logger=capture.log.name):
+        asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    st = capture.STATUS["devices"]["Muse"]
+    assert st["frames_refused"] == 1 and not any("error" in why for why in st["refused_reasons"])
+    assert "the decoder raised" not in caplog.text
