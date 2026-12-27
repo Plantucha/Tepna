@@ -118941,6 +118941,34 @@
       T.eq('E1 · a noisy floor keeps its last part when the pause is 9 s, and not when it is 10 s', floorOf(9) + ' ' + floorOf(10), '32 15');
       var gated2 = O.detectDesatEventsGated ? O.detectDesatEventsGated(row2, { dropPct: 4, exitPct: 4 }, flat(60, row2.length)) : null;
       if (gated2) T.ok('E1 · the event starts at the first slow fall, and it carries no list of stretches', gated2[0].startIdx > 970 && !('stretches' in gated2[0]), '');
+      /* Magpie #29248: the Lapat coefficients come from a fit on the one-sample close, so that count stays */
+      var lapatNight = [].concat.apply(
+        flat(97, 900),
+        Array.from({ length: 60 }, function () {
+          return ramp(97, 93, 1).concat(
+            flat(93, 40).map(function (v, i) {
+              return i % 8 === 7 ? 95 : v;
+            }),
+            ramp(93, 97, 1),
+            flat(97, 180)
+          );
+        })
+      );
+      var t1 = Date.UTC(2030, 0, 1, 22);
+      var lap = O.processNight(
+        lapatNight.map(function (v, i) {
+          return { tMs: t1 + i * 1000, t: new Date(t1 + i * 1000), spo2: v, hr: 60 + (i % 3), motion: 0 };
+        }),
+        'x.csv',
+        { settle: false }
+      );
+      var oldCount = O.detectDesatEvents(lapatNight, { dropPct: 3, exitPct: 3, closeRule: 'sample' }).length;
+      T.ok('E1 · the one-sample close and the level close differ on this night', oldCount !== ev(lapatNight, 3).length, oldCount + ' and ' + ev(lapatNight, 3).length);
+      T.ok(
+        'E1 · the Lapat estimate reads the one-sample count, and ODI-3 reads the level count',
+        lap.odi3.count === ev(lapatNight, 3).length && Math.abs((lap.ahiEst.odi3uRate * lapatNight.length) / 3600 - oldCount) < 1,
+        lap.odi3.count + ' · ' + lap.ahiEst.odi3uRate
+      );
       T.eq('E1 CONTROL · 24 falls of 40 s to 92', both(train(flat(92, 40), 80, 96, 0.5)), '24 24');
       T.eq('E1 · one second at 93 in a fall to 92 does not make two events', both(train(hold(92, 40, 93, at20), 80, 96, 0.5)), '24 24');
       T.eq(

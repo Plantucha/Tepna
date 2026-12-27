@@ -15,3 +15,5 @@ apps: [OxyDex]
   the pause between them is less than 10 s.
 - **The self-gate judges each stretch of an event.** The event starts at the first stretch that passes, so one fast fall no
   longer takes out the slow falls behind it. The limit of 1.5 % per second does not change.
+- **The Lapat AHI estimate keeps its own count.** Its coefficients come from a fit on the old rule, so the 3 % count for it
+  still closes on one sample. The page says that this count can differ from ODI-3.

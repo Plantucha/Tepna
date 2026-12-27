@@ -4443,8 +4443,10 @@
     if (_looked.bridgedSec > 0) stats.odiBridgedSec = _looked.bridgedSec;
     var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr, null, _looked.sec);
     var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries, _looked.sec, _oxyFallSec(rows));
-    // The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate.
-    var odi3u = detectODI(spo2s, 3, _measuredN, blArr, null, _looked.sec);
+    /* The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate. It keeps
+       the one-sample close, because LAPAT_A2A_COEF comes from a fit on that count. The level close gives
+       another count, and these coefficients do not hold for it (Magpie #29248, Kestrel #29251). */
+    var odi3u = detectODI(spo2s, 3, _measuredN, blArr, null, _looked.sec, undefined, 'sample');
     var hb = computeHypoxicBurden(rows);
     /* NO MOTION READING ANYWHERE ⇒ THE MOTION FAMILY IS ABSENT, NOT ZERO (DA-V §2.3 F15).
        The parse boundary now yields `null` for a device that wrote no Motion column at all. That is
@@ -5771,7 +5773,9 @@
       }
       inEv = false;
     }
-    var byLevel = exitPct != null && exitPct === dropPct;
+    /* `closeRule: 'sample'` keeps the close from before the level: the first sample above the limit ends
+       the event. Only the count for the Lapat estimate asks for it (`odi3u` in processNight). */
+    var byLevel = exitPct != null && exitPct === dropPct && opts.closeRule !== 'sample';
     if (byLevel) walkLevels();
     for (var i = 0; i < n && !byLevel; i++) {
       var bl = blArr[i];
@@ -5839,7 +5843,7 @@
     return kept;
   }
 
-  function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, fallSec) {
+  function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, fallSec, closeRule) {
     // ODI = ceiling-baseline desaturations ≥ drop% lasting ≥10s, per hour. Routed through the
     // ONE primitive with the LEVEL close (exitPct === drop, `walkLevels`), so every metric of the
     // count family scores the SAME events. (DEX-EVENT-UNIFY A)
@@ -5849,7 +5853,7 @@
     // ungated, byte-identical to the old signature for every existing caller/test).
     var events = pulseSeries
       ? detectDesatEventsGated(spo2, { dropPct: drop, exitPct: drop, blArr: blArr }, pulseSeries, fallSec)
-      : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr });
+      : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr, closeRule: closeRule });
     /* §∅ N1-03 — `Math.max(hrs, 0.01)` TURNED "NO MEASURED HOURS" INTO A DENOMINATOR (residue
        2026-11-15-oxydex-detectodi-publishes-zero-over-all-null). `n` is the MEASURED sample count
        since the caller stopped passing `rows.length` (the ANALYZABLE HOURS note at the call site),

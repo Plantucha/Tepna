@@ -510,7 +510,8 @@ function exportCSV() {
       lines.push(
         '',
         'AHI ESTIMATES (Derived)',
-        '  AHI est. Lapat A2a (3 % dip rate),' + (n.ahiEst.ahiLapatA2a != null ? n.ahiEst.ahiLapatA2a.toFixed(1) : 'refused: ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')),
+        '  AHI est. Lapat A2a (3 % dip rate by the rule of its own release),' +
+          (n.ahiEst.ahiLapatA2a != null ? n.ahiEst.ahiLapatA2a.toFixed(1) : 'refused: ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')),
         '  AHI est. internal linear model,' + csvNum(n.ahiEst.ahiKulkas)
       );
     }
