@@ -38,7 +38,7 @@
  */
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine } from './consensus-dissent-core.mjs';
 import { loadDsps, getDsps, ecgRpeakTimes, ppgFootTimes, legacyMatchRate, strictMatchRate, circShift, rawLags, median, STRICT_W_MS } from './pat-matchrate-strict.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { notANight, populationVerdict, snapshotNights, coverageIdentity } from './corpus-scope-core.mjs';
@@ -112,10 +112,12 @@ function ppgFiducialTimes(text, which, runsText) {
      no-op; the stamp proves it per stream and reads `alone`, which is not a silent unanimous. A
      two-channel export would read `majority` or `tie` here with no further edit (row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity). */
-  const polaritySigns = signsOf(per);
+  const vote = PPGDSP.polarityVote(per, rec.fs);
+  const polaritySigns = vote.signs;
   const polarity = dissentStampOf(
     polaritySigns,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn))
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn), rec.fs),
+    vote.maj
   );
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
      shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. Same pick. */

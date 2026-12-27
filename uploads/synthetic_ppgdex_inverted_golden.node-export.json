@@ -104,8 +104,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "fa5628cc55de",
-        "computeHash": "5b41bde3c0d6"
+        "manifestHash": "8b71ddee3aeb",
+        "computeHash": "132399a496c7"
       },
       "evidence": {
         "envelopeRef": null,
@@ -134,8 +134,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "fa5628cc55de",
-        "computeHash": "5b41bde3c0d6"
+        "manifestHash": "8b71ddee3aeb",
+        "computeHash": "132399a496c7"
       },
       "evidence": {
         "envelopeRef": null,
@@ -627,15 +627,15 @@
     "frequency": {
       "vlf": 320,
       "lf": 95,
-      "hf": 26,
-      "totalPower": 441,
+      "hf": 25.8,
+      "totalPower": 440.8,
       "lfhf": 3.68,
       "window": "wholeRecord",
       "method": "Lomb-Scargle",
       "lowConfidence": false,
       "hfRobustLowMotion": null,
       "wholeRecordLf": 95,
-      "wholeRecordHf": 26,
+      "wholeRecordHf": 25.8,
       "wholeRecordLfhf": 3.68,
       "respRate": 10.14,
       "respRateMethod": "RSA (HF-peak of RR spectrum)",

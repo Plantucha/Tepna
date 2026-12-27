@@ -401,6 +401,8 @@
     this.repeats = 0;
     this.refusedRows = {};
     this.unparsable = {};
+    this.firstDevNs = undefined; // the device time of the first packet that has one
+    this.leadNs = null;
     this.ns = null;
     this.tickNs = null;
     this.index = null;
@@ -454,6 +456,11 @@
       this.refusedRows[r.reason] = (this.refusedRows[r.reason] || 0) + 1; // absence-ok: a count of refused lines starts at zero
       return;
     }
+    var dev = typeof r.row.devNs === 'number' && isFinite(r.row.devNs) ? r.row.devNs : null;
+    /* THE LEAD is the device time from the first packet of the file to the first optical sample. The seam
+       file of this stream counts `at_rel_ms` from that packet. A refused row before it can be that packet,
+       so then the lead is not known. */
+    if (this.firstDevNs === undefined && dev !== null) this.firstDevNs = Object.keys(this.refusedRows).length ? null : dev;
     var pkt = tokenise(r.row.bytes);
     if (pkt.packet === null) {
       this.unparsable[pkt.reason] = (this.unparsable[pkt.reason] || 0) + 1; // absence-ok: a count of refused lines starts at zero
@@ -475,6 +482,8 @@
       }
       if (!seen && this.hostMs !== null) host = this.hostMs(r.row.hostRaw);
       seen = true;
+      if (this.ns === null && dev !== null && this.firstDevNs !== null)
+        this.leadNs = dev - this.firstDevNs + foldDiff(signedTick(rec.tick) * NS_PER_TICK, signedTick(pkt.packet.records[0].tick) * NS_PER_TICK);
       this.step(rec, host);
       this.records++;
       for (s = 0; s < smp.length; s++) this.buf.push(r.row.hostRaw + ';' + Math.round(this.ns + (s / OPTICS4_HZ) * 1e9) + ';' + smp[s][0] + ';' + smp[s][1] + ';' + smp[s][2] + ';' + smp[s][3]);
@@ -495,7 +504,8 @@
       reanchors: this.reanchors,
       repeats: this.repeats,
       refusedRows: this.refusedRows,
-      unparsable: this.unparsable
+      unparsable: this.unparsable,
+      leadNs: this.leadNs
     };
     if (this.rows === 0) return { text: null, reason: 'no-row', info: info };
     if (this.records === 0) return { text: null, reason: 'no-optical-record', info: info };
