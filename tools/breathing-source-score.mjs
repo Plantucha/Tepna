@@ -28,9 +28,11 @@
  *
  * WRITES: with `--cache DIR` one file for each night, in the directory that the caller names. Nothing else.
  */
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkArgv, isCliEntry } from './argv-guard.mjs';
 import { mean, median } from './breathing-rate-study.mjs';
 import { seeded } from './combinator-core.mjs';
@@ -764,6 +766,26 @@ function selftest() {
   ok('the verdict sample passes with closed counts', v.status === 'PASS' && v.population.checked + v.population.excluded === v.population.eligible, v);
   ok('no window with a flow gives NOT_RUN', sourceVerdict({ source: CHEST, nights: 0, ...judge(few, { refShare: null }) }, 3, { commitReason: 'selftest' }).status === 'NOT_RUN');
 
+  /* THE EXIT CODE, THROUGH THE REAL CLI: a run that examined nothing exits 2 and says so. */
+  const cli = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { encoding: 'utf8', timeout: 60000 });
+  ok('no directory could not look, and exits 2', cli.status === 2 && /could not look/.test(cli.stderr), { code: cli.status });
+  /* THE EXIT CODE OF A SCORE, through the function that `main` returns: no night, and nights with no flow. */
+  const noFlow = madeUpNights(14, { [CHEST]: (r) => r }, { windows: 0 });
+  for (const [name, set] of [
+    ['no night', []],
+    ['14 nights with no flow', noFlow]
+  ]) {
+    const vs = Object.values(scoreAll(set).whole).map((s) => sourceVerdict(s, set.length, { commitReason: 'selftest' })),
+      said = [],
+      code = endOfScore(vs, (line) => said.push(line));
+    ok(
+      'a score over ' + name + ' could not look, and exits 2',
+      vs.length > 0 && vs.every((x) => x.status === 'NOT_RUN') && code === 2 && said.length === vs.length && said.every((x) => /could not look/.test(x)),
+      { code, statuses: vs.map((x) => x.status), said }
+    );
+  }
+  ok('CONTROL: a score that passes exits 0 and says nothing', endOfScore([verdictSample()], () => ok('no line for a pass', false)) === 0);
+
   console.log(bad ? '✗ breathing-source-score selftest — ' + bad + ' of ' + n + ' assertions failed' : '✓ breathing-source-score selftest — all ' + n + ' assertions passed');
   return bad ? 1 : 0;
 }
@@ -788,7 +810,7 @@ function main(argv) {
   const dir = val('--score') || val('--tune');
   if (!dir) {
     console.log('⊘ NOT RUN: no directory named. Give --score DIR --plan FILE. A skip is not a pass.');
-    return 0;
+    return refuse('could not look: no directory named');
   }
   const plan = val('--plan');
   if (!plan || !existsSync(plan)) return refuse('--plan must name the text of the plan');
@@ -854,7 +876,14 @@ function main(argv) {
     printScore(r);
     for (const v of verdicts) console.log(JSON.stringify(v));
   }
-  return exitForAll(verdicts);
+  return endOfScore(verdicts);
+}
+
+/* The exit code of a score. Each NOT_RUN of this tool means that the run scored no window of that source:
+   no night was open, or no window had a flow. So each one is a run that could not look. */
+export function endOfScore(verdicts, say = console.error) {
+  for (const v of verdicts) if (v.status === 'NOT_RUN') say(TOOL + ': could not look: ' + v.gate + ': ' + (v.reason || 'no window was scored'));
+  return exitForAll(verdicts, { couldNotLook: true });
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));
