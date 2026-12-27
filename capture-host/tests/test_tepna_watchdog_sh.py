@@ -2,7 +2,7 @@
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 #
 # deploy/tepna-watchdog.sh — the cron watchdog, run end to end against a temp captures directory with
-# `sudo`, `systemctl` and `sleep` stubbed on PATH. Pinned: an explained silence restarts nothing, an
+# `sudo`, `systemctl`, `sleep` and `date +%F` stubbed on PATH. Pinned: an explained silence restarts nothing, an
 # unexplained one restarts once, the daily budget holds, a stale status file restarts, and a wedge
 # seen twice resets the radio. An unwritable counter stands down, and a failed decision helper is
 # UNREAD, never OK. Device names and addresses are synthetic.
@@ -10,6 +10,7 @@
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -17,7 +18,15 @@ import pytest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "deploy", "tepna-watchdog.sh")
+DATE = shutil.which("date")  # the real one, for the stub
 OLD = (dt.datetime.now() - dt.timedelta(hours=2)).isoformat()
+
+
+# One day for the whole file. The script asks `date` for it, so `_run` answers with this one: a test run that
+# passes midnight kept two days before.
+_DAY = dt.date.today()
+TODAY = _DAY.isoformat()
+YESTERDAY = (_DAY - dt.timedelta(days=1)).isoformat()
 
 
 def _run(tmp_path, status, *, active=True, fixes=None, status_age=0, py=None, files=None, exit_rc=0):
@@ -30,7 +39,8 @@ def _run(tmp_path, status, *, active=True, fixes=None, status_age=0, py=None, fi
     rc = 0 if active else 3
     (bin_dir / "systemctl").write_text(f'#!/bin/sh\n[ "$1" = is-active ] || exit 1\nexit {rc}\n')
     (bin_dir / "sleep").write_text("#!/bin/sh\nexit 0\n")
-    for f in ("sudo", "systemctl", "sleep"):
+    (bin_dir / "date").write_text(f'#!/bin/sh\n[ "$1" = +%F ] && echo {TODAY} && exit 0\nexec {DATE} "$@"\n')
+    for f in ("sudo", "systemctl", "sleep", "date"):
         (bin_dir / f).chmod(0o755)
     if status is not None:
         p = cap / "status.json"
@@ -38,11 +48,11 @@ def _run(tmp_path, status, *, active=True, fixes=None, status_age=0, py=None, fi
         t = dt.datetime.now().timestamp() - status_age
         os.utime(p, (t, t))
     if fixes is not None:
-        (cap / ".watchdog-fixes").write_text(f"{dt.date.today().isoformat()} {fixes}\n")
+        (cap / ".watchdog-fixes").write_text(f"{TODAY} {fixes}\n")
     # files: {name: (count, mode)} — a dated counter file under the captures dir, then its mode
     for name, (count, mode) in (files or {}).items():
         f = cap / name
-        f.write_text(f"{dt.date.today().isoformat()} {count}\n")
+        f.write_text(f"{TODAY} {count}\n")
         f.chmod(mode)
     env = {
         **os.environ,
@@ -174,8 +184,6 @@ def test_a_failed_summary_names_itself_on_the_ok_line(tmp_path):
 
 
 # ── a counter that nobody can read is a full limit for one day, and for one day only ────────────────
-TODAY = dt.date.today().isoformat()
-YESTERDAY = (dt.date.today() - dt.timedelta(days=1)).isoformat()
 WEDGED = {"devices": {"Strap A": {"connected": False, "last_error": "org.bluez.Error.InProgress"}}}
 UNREADABLE = [
     "",
