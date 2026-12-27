@@ -4444,9 +4444,9 @@
     var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr, null, _looked.sec);
     var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries, _looked.sec, _oxyFallSec(rows));
     /* The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate. It keeps
-       the one-sample close, because LAPAT_A2A_COEF comes from a fit on that count. The level close gives
-       another count, and these coefficients do not hold for it (Magpie #29248, Kestrel #29251). */
-    var odi3u = detectODI(spo2s, 3, _measuredN, blArr, null, _looked.sec, undefined, 'sample');
+       the one-sample close and the falls with no rise, because LAPAT_A2A_COEF comes from a fit on that
+       count. Another count does not fit these coefficients (Magpie #29248, Tern #29255). */
+    var odi3u = detectODI(spo2s, 3, _measuredN, blArr, null, _looked.sec, undefined, { closeRule: 'sample', twoSides: false });
     var hb = computeHypoxicBurden(rows);
     /* NO MOTION READING ANYWHERE ⇒ THE MOTION FAMILY IS ABSENT, NOT ZERO (DA-V §2.3 F15).
        The parse boundary now yields `null` for a device that wrote no Motion column at all. That is
@@ -4622,7 +4622,7 @@
     var t95Pct = stats && stats.t95pct != null ? stats.t95pct : null;
     var ct90Sec = ctPrec && ctPrec.ct90s != null ? ctPrec.ct90s : null;
     var mos = computeMOS(odi4Rate, ct90Sec);
-    var ahiEst = attachLapatA2a(computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct), odi3u.rate, +(_measuredN / 3600).toFixed(2));
+    var ahiEst = attachLapatA2a(computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct), odi3u.rate, +(_looked.sec / 3600).toFixed(2));
     var flags = buildFlags(stats, spikes, period, osc, odi4, odi3, hrv, motion, stab, hrProf, cross, spo2Adv, comp, sbii, pred3p);
     // v20.3: 20 new metrics
     var extras = computeNightExtras(rows, stats, desat, odi1, odi4, hb);
@@ -5660,14 +5660,18 @@
           return c.best >= minSec;
         });
     }
-    function scan(from, to) {
+    /* `out` holds the stretches that set no lowest point. */
+    function scan(from, to, out) {
       evStart = from;
       evBaseline = blArr[from];
       evMissing = 0;
       evNadir = Infinity;
+      var inside = function (c) {
+        return k >= c.from && k < c.to;
+      };
       for (var k = from; k < to; k++) {
         if (k >= n || spo2[k] == null || blArr[k] == null) evMissing++;
-        else if (spo2[k] < evNadir) {
+        else if (spo2[k] < evNadir && !(out && out.some(inside))) {
           evNadir = spo2[k];
           evNadirIdx = k;
         }
@@ -5681,20 +5685,33 @@
         return;
       }
       var to = parts[parts.length - 1].to,
-        later = [];
-      /* The self-gate judges each stretch and can start the event at a later one, so each stretch carries
-         the event as it reads from there. One stretch is the whole event and carries nothing. */
+        before = prevEnd,
+        each = null;
+      /* The self-gate judges each stretch, and `eventOf` gives the event of those that pass. One stretch is
+         the whole event and carries nothing. */
       if (parts.length > 1)
-        later = parts.map(function (c) {
-          scan(c.from, c.to);
-          var nadirIdx = evNadirIdx;
-          scan(c.from, to);
-          return { startIdx: c.from, nadirIdx: nadirIdx, endIdx: Math.min(n - 1, c.to), event: eventTo(to) };
-        });
+        each = {
+          list: parts.map(function (c) {
+            scan(c.from, c.to);
+            return { startIdx: c.from, nadirIdx: evNadirIdx, endIdx: Math.min(n - 1, c.to) };
+          }),
+          eventOf: function (passes) {
+            var yes = parts.filter(function (_c, i) {
+                return passes[i];
+              }),
+              no = parts.filter(function (_c, i) {
+                return !passes[i];
+              }),
+              last = yes[yes.length - 1].to;
+            prevEnd = before;
+            scan(yes[0].from, last, no);
+            return eventTo(last);
+          }
+        };
       scan(parts[0].from, to);
       var had = events.length;
       pushEvent(to);
-      if (later.length && events.length > had) /** @type {any} */ (events[had]).stretches = later;
+      if (each && events.length > had) /** @type {any} */ (events[had]).stretches = each;
     }
     function walkLevels() {
       var endAt = null, // the end of rule 4, null while L is low
@@ -5843,7 +5860,7 @@
     return kept;
   }
 
-  function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, fallSec, closeRule) {
+  function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, fallSec, rules) {
     // ODI = ceiling-baseline desaturations ≥ drop% lasting ≥10s, per hour. Routed through the
     // ONE primitive with the LEVEL close (exitPct === drop, `walkLevels`), so every metric of the
     // count family scores the SAME events. (DEX-EVENT-UNIFY A)
@@ -5853,7 +5870,7 @@
     // ungated, byte-identical to the old signature for every existing caller/test).
     var events = pulseSeries
       ? detectDesatEventsGated(spo2, { dropPct: drop, exitPct: drop, blArr: blArr }, pulseSeries, fallSec)
-      : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr, closeRule: closeRule });
+      : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr, closeRule: rules && rules.closeRule, twoSides: rules ? rules.twoSides : undefined });
     /* §∅ N1-03 — `Math.max(hrs, 0.01)` TURNED "NO MEASURED HOURS" INTO A DENOMINATOR (residue
        2026-11-15-oxydex-detectodi-publishes-zero-over-all-null). `n` is the MEASURED sample count
        since the caller stopped passing `rows.length` (the ANALYZABLE HOURS note at the call site),
@@ -7075,23 +7092,23 @@
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
      drop:4 set. Returns the SURVIVING (non-artifact) events. With no pulse series the fall-rate
      test alone judges them, because it reads SpO2 only (Tern #24884). */
-  /* THE GATE JUDGES EACH STRETCH, NOT THE FIRST EDGE OF THE EVENT (Tern #29220). An event of the level
-     close can hold more than one stretch of 10 s. One fast fall at its start took the whole event out, with
-     each slow fall behind it. The event starts at the first stretch that passes, and it is an artifact only
-     when no stretch passes. Moves `e` to that start, removes `stretches`, and returns the verdict. */
+  /* THE GATE JUDGES EACH STRETCH, NOT THE FIRST EDGE OF THE EVENT (Tern #29220, #29255). An event of the
+     level close can hold more than one stretch of 10 s. One fast fall at its start took the whole event
+     out, with each slow fall behind it. It is an artifact only when no stretch passes. Else it goes from
+     the start of the first stretch that passes to the end of the last one. A stretch that does not pass
+     sets no lowest point, and its seconds stay in the duration when it lies between two that pass. Moves
+     `e` to that event, removes `stretches`, and returns the verdict. */
   function gateStretches(e, pulseSeries, spo2, fallSec) {
-    var judge = function (c) {
-      return selfGateDesat({ onset: c.startIdx, nadirIdx: c.nadirIdx, endIdx: c.endIdx }, pulseSeries, spo2, fallSec);
-    };
-    var parts = /** @type {any} */ (e).stretches || [e],
-      out = judge(parts[0]);
+    var each = /** @type {any} */ (e).stretches;
     delete (/** @type {any} */ (e).stretches);
-    for (var i = 1; i < parts.length && out.artifact; i++) {
-      var next = judge(parts[i]);
-      if (next.artifact) continue;
-      Object.assign(e, parts[i].event);
-      out = next;
-    }
+    var verdicts = (each ? each.list : [e]).map(function (c) {
+      return selfGateDesat({ onset: c.startIdx, nadirIdx: c.nadirIdx, endIdx: c.endIdx }, pulseSeries, spo2, fallSec);
+    });
+    var passes = verdicts.map(function (v) {
+      return !v.artifact;
+    });
+    var out = verdicts[Math.max(0, passes.indexOf(true))];
+    if (each && passes.indexOf(true) >= 0 && passes.indexOf(false) >= 0) Object.assign(e, each.eventOf(passes));
     delete out.nadirIdx;
     delete out.endIdx;
     return out;

@@ -2942,8 +2942,8 @@ function nightRowInner(n) {
         lapatAhi == null ? '' : lapatAhi < 5 ? 'g' : lapatAhi < 15 ? 'w' : 'r',
         lapatAhi == null
           ? 'refused · ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')
-          : 'Estimate from the 3 % dip rate (Lapat). It estimates the 3 %-or-arousal index, so it reads high against a 4 % index. It also reads high in the mild bands, and low at 30 per hour or more. It counts the dips by the rule of its own release, so that count can differ from ODI-3 on this page.' +
-              (lapatHr != null && lapatHr < 2 ? ' This night has ' + lapatHr + ' h of measured signal. The formula assumes at least 2 h.' : '')
+          : 'Estimate from the 3 % dip rate (Lapat). It estimates the 3 %-or-arousal index, so it reads high against a 4 % index. It also reads high in the mild bands, and low at 30 per hour or more. This estimate uses the count of its own release. That count also has level changes, so it can differ from ODI-3 here.' +
+              (lapatHr != null && lapatHr < 2 ? ' The rate of this night uses ' + lapatHr + ' h. The formula assumes at least 2 h.' : '')
       )
     );
   }

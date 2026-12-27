@@ -118941,6 +118941,24 @@
       T.eq('E1 · a noisy floor keeps its last part when the pause is 9 s, and not when it is 10 s', floorOf(9) + ' ' + floorOf(10), '32 15');
       var gated2 = O.detectDesatEventsGated ? O.detectDesatEventsGated(row2, { dropPct: 4, exitPct: 4 }, flat(60, row2.length)) : null;
       if (gated2) T.ok('E1 · the event starts at the first slow fall, and it carries no list of stretches', gated2[0].startIdx > 970 && !('stretches' in gated2[0]), '');
+      /* Tern #29255: a fast stretch behind a slow one sets no lowest point and no end */
+      var gatedOf = function (s) {
+        var g = O.detectDesatEventsGated ? O.detectDesatEventsGated(s, { dropPct: 4, exitPct: 4 }, flat(60, s.length)) : [];
+        return g
+          .map(function (e) {
+            return e.nadir + ' for ' + e.durationSec;
+          })
+          .join();
+      };
+      var slow = gatedOf(fromTo([92, 20]));
+      var midFast = fromTo([92, 20], [94, 30], [80, 20, true], [83, 1], [86, 1], [89, 1], [92, 1], [94, 30], [92, 20]);
+      T.eq('E1 · a fast stretch in the middle sets no lowest point', gatedOf(midFast).slice(0, 2), '92');
+      T.eq('E1 · …and its seconds stay in the duration', +gatedOf(midFast).slice(7) > 120, true);
+      T.eq('E1 · …and nothing is left out, because the event counts', night(midFast), '1 counted, 0 left out');
+      var endFast = fromTo([92, 20], [94, 30], [80, 20, true]);
+      T.eq('E1 · a fast stretch at the end sets no lowest point and no end', gatedOf(endFast), slow);
+      T.eq('E1 · …and the event still counts', night(endFast), '1 counted, 0 left out');
+      T.eq('E1 CONTROL · the ungated event has the lowest point of the fast stretch', ev(midFast, 4)[0].nadir + ' ' + ev(endFast, 4)[0].nadir, '80 80');
       /* Magpie #29248: the Lapat coefficients come from a fit on the one-sample close, so that count stays */
       var lapatNight = [].concat.apply(
         flat(97, 900),
@@ -118969,6 +118987,30 @@
         lap.odi3.count === ev(lapatNight, 3).length && Math.abs((lap.ahiEst.odi3uRate * lapatNight.length) / 3600 - oldCount) < 1,
         lap.odi3.count + ' · ' + lap.ahiEst.odi3uRate
       );
+      /* Tern #29255: the fit also counted a fall with no rise. */
+      var lapatOf = function (s, keep) {
+        var rows = [];
+        s.forEach(function (v, i) {
+          if (!keep || keep(i)) rows.push({ tMs: t1 + i * 1000, t: new Date(t1 + i * 1000), spo2: v, hr: 60 + (i % 3), motion: 0 });
+        });
+        return O.processNight(rows, 'x.csv', { settle: false }).ahiEst;
+      };
+      var stairs = flat(97, 1200).concat(flat(94, 1200), flat(91, 1200), flat(88, 1200)),
+        lowStart = flat(90, 60).concat(flat(97, 4740));
+      [
+        ['a level that goes down in steps and stays', stairs],
+        ['a record that starts low and rises', lowStart]
+      ].forEach(function (c) {
+        var n3 = O.detectDesatEvents(c[1], { dropPct: 3, exitPct: 3, closeRule: 'sample', twoSides: false }).length,
+          est = lapatOf(c[1]);
+        T.eq('E1 · the Lapat count has the level changes of its release · ' + c[0], est.odi3uRate, +((n3 * 3600) / c[1].length).toFixed(1));
+      });
+      T.ok('ANTI-VACUITY · E1 · the steps give a Lapat count above 0, and ODI-3 none', lapatOf(stairs).odi3uRate > 0 && ev(stairs, 3).length === 0, String(lapatOf(stairs).odi3uRate));
+      var sixth = lapatNight.slice(0, 14400);
+      var holed = lapatOf(sixth, function (i) {
+        return i % 6 !== 5;
+      });
+      T.eq('E1 · the hours beside the Lapat estimate are the hours of its rate', holed.ahiLapatMeasuredHr, +(sixth.length / 3600).toFixed(2));
       T.eq('E1 CONTROL · 24 falls of 40 s to 92', both(train(flat(92, 40), 80, 96, 0.5)), '24 24');
       T.eq('E1 · one second at 93 in a fall to 92 does not make two events', both(train(hold(92, 40, 93, at20), 80, 96, 0.5)), '24 24');
       T.eq(

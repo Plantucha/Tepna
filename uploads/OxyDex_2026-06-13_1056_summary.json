@@ -152,8 +152,8 @@
         {
           "key": "ahiLapatA2a",
           "label": "AHI Estimate",
-          "value": 5.4,
-          "displayVal": 5.4,
+          "value": 7.3,
+          "displayVal": 7.3,
           "score": 3,
           "sev": "w",
           "cat": null
@@ -1548,8 +1548,8 @@
       "ahiEst": {
         "ahiODI4": 1.2,
         "ahiKulkas": 6.2,
-        "odi3uRate": 3,
-        "ahiLapatA2a": 5.41006961858111,
+        "odi3uRate": 4.4,
+        "ahiLapatA2a": 7.3378300076810286,
         "ahiLapatMeasuredHr": 7.23
       },
       "extras": {

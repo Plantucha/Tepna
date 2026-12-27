@@ -13,7 +13,7 @@ apps: [OxyDex]
   is only 3 points deep, so ODI-3 counts all 5. The rate goes down on such a record.
 - **A short dip sets no start and no end.** Only a stretch of 10 s or more does. A shorter stretch joins its neighbour when
   the pause between them is less than 10 s.
-- **The self-gate judges each stretch of an event.** The event starts at the first stretch that passes, so one fast fall no
-  longer takes out the slow falls behind it. The limit of 1.5 % per second does not change.
-- **The Lapat AHI estimate keeps its own count.** Its coefficients come from a fit on the old rule, so the 3 % count for it
-  still closes on one sample. The page says that this count can differ from ODI-3.
+- **The self-gate judges each stretch of an event.** The event goes from the first stretch that passes to the end of the
+  last one, so one fast fall no longer takes out the slow falls behind it. A stretch that does not pass sets no lowest point. The limit of 1.5 % per second does not change.
+- **The Lapat AHI estimate uses the count of its own release.** Its coefficients come from a fit on that count, so the 3 % count
+  for it closes on one sample and also has the changes of level. The page says so. `ahiLapatMeasuredHr` holds the hours of the rate.

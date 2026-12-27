@@ -107,8 +107,8 @@
         {
           "key": "ahiLapatA2a",
           "label": "AHI Estimate",
-          "value": 5.4,
-          "displayVal": 5.4,
+          "value": 6.1,
+          "displayVal": 6.1,
           "score": 3,
           "sev": "w",
           "cat": null
@@ -334,8 +334,8 @@
         {
           "key": "ahiLapatA2a",
           "label": "AHI Estimate",
-          "value": 5.4,
-          "displayVal": 5.4,
+          "value": 6.1,
+          "displayVal": 6.1,
           "score": 3,
           "sev": "w",
           "cat": null
@@ -1452,8 +1452,8 @@
       "ahiEst": {
         "ahiODI4": 0.9,
         "ahiKulkas": 2.9,
-        "odi3uRate": 3,
-        "ahiLapatA2a": 5.41006961858111,
+        "odi3uRate": 3.5,
+        "ahiLapatA2a": 6.1068865841150215,
         "ahiLapatMeasuredHr": 6.03
       },
       "extras": {
