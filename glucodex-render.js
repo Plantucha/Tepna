@@ -750,7 +750,8 @@ window.evBadge = evBadge;
     const pts = hourly.filter(agpColumnDrawn);
     if (pts.length < 4) return '<div style="padding:30px;text-align:center;color:var(--text3);font-size:12px">Not enough coverage across the 24-h clock to build an AGP envelope yet.</div>';
     const ymn = 40,
-      ymx = Math.max(260, Math.ceil((Math.max(...pts.map((b) => b.p90)) + 20) / 20) * 20);
+      // the highest edge that the chart draws; a column with no p90 gives its p75 or its median
+      ymx = Math.max(260, Math.ceil((pts.reduce((m, b) => Math.max(m, b.p90 ?? b.p75 ?? b.p50), 0) + 20) / 20) * 20);
     const sx = (h) => P.l + (h / 24) * (W - P.l - P.r);
     const sy = (v) => H - P.b - ((Math.min(ymx, Math.max(ymn, v)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
     /* R7 · a column holds the readings of its full width, so its percentiles draw at its MIDDLE. They
@@ -758,18 +759,24 @@ window.evBadge = evBadge;
     const mx = (b) => sx(b.h + 12 / hourly.length);
     /* A1 · a column with no median is a HOLE in the 24-h clock, and a path never crosses it: the band and
        the median break at each absent column, so no line is drawn through hours nobody measured. */
-    const runs = [];
-    let cur = [];
-    for (const b of hourly) {
-      if (agpColumnDrawn(b)) cur.push(b);
-      else if (cur.length) {
-        runs.push(cur);
-        cur = [];
+    const runsOf = (drawn) => {
+      const out = [];
+      let cur = [];
+      for (const b of hourly) {
+        if (drawn(b)) cur.push(b);
+        else if (cur.length) {
+          out.push(cur);
+          cur = [];
+        }
       }
-    }
-    if (cur.length) runs.push(cur);
+      if (cur.length) out.push(cur);
+      return out;
+    };
+    const runs = runsOf(agpColumnDrawn);
+    /* D11 · Low or High cells at an end of a column refuse its outer percentile. `sy(null)` is the floor of the
+       axis, so the band fell to 40 mg/dL there. A band breaks at each column that lacks one of its two edges. */
     const band = (key0, key1) =>
-      runs
+      runsOf((b) => agpColumnDrawn(b) && b[key0] != null && b[key1] != null)
         .map((run) => {
           const up = run.map((b) => mx(b).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
           const dn = run
@@ -785,6 +792,11 @@ window.evBadge = evBadge;
       .filter((run) => run.length === 1)
       .map((run) => `<circle cx="${mx(run[0]).toFixed(1)}" cy="${sy(run[0].p50).toFixed(1)}" r="2.4" fill="${C.teal}"/>`)
       .join('');
+    const noEdge = (b) => ['p10', 'p25', 'p75', 'p90'].filter((k) => b[k] == null);
+    const nCut = pts.filter((b) => noEdge(b).length).length;
+    const cutLine = nCut
+      ? `<div class="ctx-note">The band stops at ${nCut} of ${pts.length} half-hours. Low or High readings with no number fall there, so an edge of the band is not known.</div>`
+      : '';
     // Each column states its own n; an absent column is shaded and says so.
     const colW = (W - P.l - P.r) / hourly.length;
     const clock = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
@@ -796,7 +808,7 @@ window.evBadge = evBadge;
           ' · ' +
           (absent
             ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')'
-            : 'median ' + GluDisp.val(b.p50) + ' ' + GluDisp.label() + ' · n=' + b.n);
+            : 'median ' + GluDisp.val(b.p50) + ' ' + GluDisp.label() + ' · n=' + b.n + (noEdge(b).length ? ' · no ' + noEdge(b).join(', ') : ''));
         return `<rect x="${sx(b.h).toFixed(1)}" y="${P.t}" width="${colW.toFixed(1)}" height="${H - P.t - P.b}" fill="${absent ? C.axis : 'transparent'}" opacity="${absent ? '.14' : '1'}"><title>${tip}</title></rect>`;
       })
       .join('');
@@ -817,7 +829,7 @@ window.evBadge = evBadge;
       .map((v) => `<text x="${P.l - 6}" y="${(sy(v) + 3).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${GluDisp.tick(v)}</text>`)
       .join('')}
     ${[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => `<text x="${sx(h).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${xfmtHour(h)}</text>`).join('')}
-  </svg>`;
+  </svg>${cutLine}`;
   }
 
   /* A refusal states that nothing was drawn, and why. It is never an empty chart. */

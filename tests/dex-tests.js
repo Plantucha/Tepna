@@ -218026,6 +218026,31 @@
       var lone = GU.agpChart([hr(0, 100), hr(0.5, null), hr(1, 105), hr(1.5, null), hr(2, 110), hr(2.5, null), hr(3, 115)]);
       T.eq('A1 · a measured column between two holes is a dot, not an invisible path', count(/<circle /g, lone), 4);
 
+      /* D11 · a censored end refuses the outer percentile (p90 null under High cells). The band drew that
+         null at the 40 mg/dL floor of the axis. It breaks there; the median and the inner band go on. */
+      var cenCol = Object.assign(hr(1, 110), { p90: null, nBelow: 0, nAbove: 6, pctRefused: { below: [], above: ['p90'], reason: 'censored-rank' } });
+      var cenAgp = GU.agpChart([hr(0, 100), hr(0.5, 105), cenCol, hr(1.5, 110), hr(2, 115), hr(2.5, 120)], { H: 230 });
+      var pathOf = function (svg, op) {
+        return (new RegExp('<path d="([^"]*)" fill="[^"]*" opacity="' + op + '"').exec(svg) || [null, ''])[1];
+      };
+      var floorY = (230 - 24).toFixed(1);
+      T.ok('D11 · control · the outer band draws', count(/L/g, pathOf(cenAgp, '\\.12')) > 0, 'no outer band');
+      T.ok('D11 · no edge of the outer band stands on the axis floor', pathOf(cenAgp, '\\.12').indexOf(' ' + floorY) < 0, pathOf(cenAgp, '\\.12'));
+      T.eq('D11 · the outer band breaks at the column with no p90', count(/M/g, pathOf(cenAgp, '\\.12')), 2);
+      T.eq('D11 · the inner band has both edges there, so it is one shape', count(/M/g, pathOf(cenAgp, '\\.22')), 1);
+      T.eq('D11 · the median goes on through that column', count(/M/g, (/<path d="([^"]*)" fill="none"/.exec(cenAgp) || [null, ''])[1]), 1);
+      T.ok('D11 · the column names the edge it does not have', /01:00 · median 110 mg\/dL · n=40 · no p90/.test(cenAgp), 'the title names no missing edge');
+      T.ok('D11 · the page says the band stops, and on how many columns', /The band stops at 1 of 6 half-hours/.test(cenAgp), 'no line under the chart');
+      T.ok('D11 · a chart with all its edges prints no such line', !/The band stops/.test(GU.agpChart([hr(0, 100), hr(0.5, 105), hr(1, 110), hr(1.5, 110)])), 'a line with nothing to say');
+      var noTop = [0, 0.5, 1, 1.5].map(function (h) {
+        return Object.assign(hr(h, 200), { p75: 330, p90: null });
+      });
+      T.ok(
+        'D11 · with no p90 at all the axis still holds the highest edge it draws',
+        /viewBox/.test(GU.agpChart(noTop)) && pathOf(GU.agpChart(noTop), '\\.22').indexOf(' 14.0') < 0,
+        'the inner band is cut at the top of the axis'
+      );
+
       /* A3 · the overlay lifts its pen at a gap marker and counts the days it drew. */
       var P = function (h, v) {
         return { h: h, v: v };
