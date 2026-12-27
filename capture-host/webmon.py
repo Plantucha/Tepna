@@ -395,6 +395,36 @@ def from_another_site(headers) -> bool:
     return host is None or origin.partition("://")[2].lower() != host.lower()
 
 
+# The characters of vendor, model and device ID. All three go into the name of each capture file, where `_`
+# separates the fields (`writers.capture_filename`), so `_` is not one of them and neither is a separator
+# of a path. The first character is a letter or a digit, so no value is `..` and no file is hidden.
+_FILE_NAME_TEXT = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .-]{0,63}")
+
+
+def refused_device_text(dev: dict) -> str:
+    """Why a pairing request may not be stored: its file-name text or its streams. Empty when it may."""
+    fields = [(k, dev[k]) for k in ("vendor", "model", "device_id") if k in dev]
+    aliases = dev.get("device_id_aliases")
+    if aliases is not None:
+        if not isinstance(aliases, list):
+            return "device_id_aliases must be a list"
+        fields += [("device_id_aliases", a) for a in aliases]
+    for key, value in fields:
+        # An unquoted ID of digits in config.yaml is a number, and the page sends it back as one.
+        text = str(value) if type(value) is int else value
+        if not isinstance(text, str) or not _FILE_NAME_TEXT.fullmatch(text):
+            return f"{key} can hold letters, digits, spaces, dots and hyphens, 64 at most"
+    # The page sends a remembered device back whole, with null for a key that config.yaml does not hold.
+    streams = dev.get("streams")
+    if streams is not None:
+        if not isinstance(streams, list) or not all(isinstance(x, str) for x in streams):
+            return "streams must be a list of names"
+        unknown = sorted(set(streams) - KNOWN_STREAMS)
+        if unknown:
+            return f"unknown stream(s): {', '.join(unknown)} (known: {', '.join(sorted(KNOWN_STREAMS))})"
+    return ""
+
+
 def make_app(
     bus,
     cfg: dict,
@@ -1229,6 +1259,9 @@ def make_app(
                 {"ok": False, "missing": missing, "error": "unidentified device — missing " + ", ".join(missing)},
                 status=400,
             )
+        refused = refused_device_text(dev)
+        if refused:
+            return web.json_response({"ok": False, "error": refused}, status=400)
         # MERGE ONTO THE EXISTING ENTRY — never "last write wins" (2026-07-26).
         #
         # This used to drop the stored device and rebuild it from the 6-key allowlist below, so
