@@ -5953,6 +5953,7 @@ def test_a_vote_EXACTLY_at_the_magnitude_bound_is_an_offset_and_is_counted(tmp_p
     night = _night_of_votes(tmp_path, [nightqc._OFFSET_MAX_ABS_SEC] * 3)
     off, _data = _recovered(night)
     assert off["offset_sec"] == nightqc._OFFSET_MAX_ABS_SEC and off["basis"] == "recovered", off
+    assert off["reason"] is None
     assert off["voters"] == 3, off
 
 
