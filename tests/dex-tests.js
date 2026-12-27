@@ -16141,6 +16141,50 @@
         ds.push(desat(t0 + i * 600000));
         sg.push(surge(t0 + i * 600000 + 3000));
       }
+      /* ── D4 · THE INDEX COUNTS ONLY THE HOURS THAT IT DIVIDES BY. The oximeter runs 2 h and the ECG
+         1 h. Six events lie 10 s to 110 s after the shared hour, inside the old 120 s slack. */
+      var lateRun = function (offsetsSec, surgeLag) {
+        var o = rec(
+            'OxyDex',
+            offsetsSec.map(function (x) {
+              return desat(t0 + H + x * 1000);
+            })
+          ),
+          g = rec(
+            'ECGDex',
+            [surge(t0 + 600000)].concat(
+              offsetsSec.map(function (x) {
+                return surge(t0 + H + x * 1000 + surgeLag);
+              })
+            )
+          );
+        o.endMs = t0 + 2 * H;
+        g.endMs = t0 + H;
+        return RF([o, g], {}).apnea;
+      };
+      var pastEnd = lateRun([10, 30, 50, 70, 90, 110], 3000);
+      T.eq('D4 · six events after the shared hour add nothing to its index', JSON.stringify([pastEnd.confirmedAHI, pastEnd.total.desat, pastEnd.overlapHours]), '[0,0,1]');
+      T.eq('D4 · …and a surge after that hour is not counted as unmatched in it', JSON.stringify([pastEnd.total.surge, pastEnd.unmatched.surge.length, pastEnd.nullModel.surgeRatePerHr]), '[1,1,1]');
+      var edge = lateRun([-5], 20000);
+      T.eq('D4 · a desaturation inside the hour keeps the surge that answers it 15 s after the end', JSON.stringify([edge.confirmedAHI, edge.total.desat, edge.total.surge]), '[1,1,2]');
+      T.eq('D4 · …and the surge rate reads the hour alone', edge.nullModel.surgeRatePerHr, 1);
+      T.eq('CONTROL · an event at the last instant of the hour is inside it', lateRun([0], 0).total.desat, 1);
+      /* A date-less event stamp holds whole seconds, so an event of the first second can sit up to 1 s
+         before a start that holds milliseconds. */
+      var early = function (ms) {
+        var o = rec('OxyDex', [desat(t0 - ms)]),
+          g = rec('ECGDex', [surge(t0 + 3000)]);
+        return RF([o, g], {}).apnea.total.desat;
+      };
+      T.eq('D4 · an event less than 1 s before the start is the cut of its stamp, and 1 s is outside', JSON.stringify([early(999), early(1000)]), '[1,0]');
+      var strayOnly = (function () {
+        var o = rec('OxyDex', [desat(t0 + 600000)]),
+          g = rec('ECGDex', [surge(t0 + H + 90000)]);
+        o.endMs = t0 + 2 * H;
+        g.endMs = t0 + H;
+        return RF([o, g], {}).apnea;
+      })();
+      T.eq('D4 · a surge outside the hour alone is no surge population', JSON.stringify([strayOnly.confirmedAHI, strayOnly.confirmedAHIReason]), '[null,"no-surge-population"]');
       // An ECGDex record that watched the SAME night and found no surge at all.
       var noSurge = RF([rec('OxyDex', ds), rec('ECGDex', [])], {}).apnea;
       T.eq('A1 · 12 desats beside 0 surges refuse the index — null, never 0/h', noSurge.confirmedAHI, null);
@@ -26908,6 +26952,32 @@
         var c = FC([mkWin('ECGDex', 40, 58, t0, 480), mkWin('HRVDex', 80, 60, t0 + offsetMin * MIN, 480)], 1000);
         return c && c.blocks && c.blocks[0];
       };
+      /* ── D3 · THREE RECORDS IN A CHAIN SHARE NO TIME. 0-4 h, 3-7 h and 6-10 h: each neighbour pair
+         overlaps by an hour, so the group forms, and no instant lies in all three. The share was then
+         null, a null did not refuse, and equal values read as a reliable agreement. */
+      var chain = function (starts, zones) {
+        var rs = starts.map(function (h, k) {
+          var r = mkWin(['ECGDex', 'PulseDex', 'PpgDex'][k], 40, 50, t0 + h * 60 * MIN, 240);
+          if (zones && zones[k] != null) r.offsetMin = zones[k];
+          return r;
+        });
+        var c = FC(rs, 120000);
+        return c && c.blocks && c.blocks[0];
+      };
+      var chained = chain([0, 3, 6]);
+      T.ok('D3 · the chain forms one block of three sources', !!chained && chained.rmssd.values.length === 3, JSON.stringify(chained && chained.rmssd));
+      if (chained) {
+        T.eq('D3 · no divergence is published over records with no common time', chained.divergencePct, null);
+        T.eq('D3 · the verdict is incomparable', chained.qc, 'incomparable');
+        T.eq('D3 · the reason names the missing window', chained.divergenceReason, 'no-shared-window');
+        T.ok('D3 · the note says that no time is common, and claims no reliable state', /share no common time/.test(chained.note) && !/reliable/.test(chained.note), chained.note);
+      }
+      var common = chain([0, 1, 2]);
+      T.eq('CONTROL · three records with two common hours still agree', common && JSON.stringify([common.qc, common.divergencePct, common.sharedWindowMin]), '["agreement",0,120]');
+      /* The pair test aligns two declared zones on the real instant. The group test has to use the same
+         frame, or two records of one real night read as records with no common time. */
+      var zoned = chain([0, 5], [0, 300]);
+      T.eq('D3 · one night in two declared zones shares its four hours', zoned && JSON.stringify([zoned.qc, zoned.sharedWindowMin]), '["agreement",240]');
       // ── A2 · the defect: 480 min apiece, offset 460 min, so they share 20 min ──────────────
       var shortB = blockOf(460);
       T.ok('A2 · the 20 min pair still forms a block (they DO overlap)', !!shortB);
@@ -33273,7 +33343,11 @@
           T.eq(tag + '…and the peak of that pair', u[0].peakOverFloor, f.clockSkew.pairs[0].peakOverFloor);
         });
       });
-      var same = fuse([oxy(0), ecg(20)]);
+      /* D4 — the index counts only inside the shared hours, so the ECG has to run from the start of the
+         night. Without a declared start it begins at its first surge, 20 s after the first desaturation. */
+      var ecgFromStart = ecg(20);
+      ecgFromStart.t0Ms = t0;
+      var same = fuse([oxy(0), ecgFromStart]);
       T.eq('control · two nodes with no delay fuse all 40 events', same.findings.length, 40);
       T.eq('control · …and state no pair', same.clockSkew.unattributed.length, 0);
 
@@ -176468,6 +176542,30 @@
           '[5,8,7,9,11]'
         );
         T.eq('a fitted shift names each axis that it kept', JSON.stringify(ft.clockAxisKept), '["beats","cells","hr","hrvEpochs","spo2"]');
+        /* D4 · the summary holds three series with instants. They stayed on the old axis. */
+        var sm = {
+          t0Ms: t0,
+          events: [],
+          summary: {
+            rmssd: 40,
+            posture: [{ tMs: t0 + 1, pos: 'supine' }],
+            effortSeries: [
+              { tMs: t0 + 2, amp: 1 },
+              { tMs: null, amp: 2 }
+            ],
+            activitySeries: [{ tMs: t0 + 3, moving: true }]
+          }
+        };
+        var smBefore = JSON.stringify(sm);
+        var smAt = function (r) {
+          var q = r.summary;
+          return JSON.stringify([q.posture[0].tMs - t0, q.effortSeries[0].tMs - t0, q.effortSeries[1].tMs, q.activitySeries[0].tMs - t0, q.rmssd]);
+        };
+        T.eq('D4 · a measured shift moves the series of the summary, and an absent stamp stays absent', smAt(ID._shiftRec(sm, 1000)), '[1001,1002,null,1003,40]');
+        var smFit = ID._shiftRec(sm, 1000, true);
+        T.eq('D4 · a fit alone leaves them, as it leaves the same series beside them', smAt(smFit), '[1,2,null,3,40]');
+        T.eq('D4 · …and the record names each one', JSON.stringify(smFit.clockAxisKept), '["summary.activitySeries","summary.effortSeries","summary.posture"]');
+        T.eq('D4 · the record of the caller keeps its summary', JSON.stringify(sm), smBefore);
         T.eq('CONTROL · a record with no heart rate keeps nothing back', JSON.stringify(ID._shiftRec({ events: [], t0Ms: 5 }, 10, true).clockAxisKept), '[]');
         /* COMPARATOR SERIES: a series left behind pairs the wrong windows, and no value shows it. */
         ['beatDiff', 'motionVote', 'posture', 'stage'].forEach(function (key) {

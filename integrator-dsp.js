@@ -2977,22 +2977,32 @@ function fuseApneaEvents(recs, dtMs, gate) {
     };
   var merged = _u.merged,
     totHrs = _u.hours;
-  function inUnion(tMs) {
+  function inUnion(tMs, beforeMs, afterMs) {
     for (var i = 0; i < merged.length; i++) {
-      if (tMs >= merged[i][0] - dtMs && tMs <= merged[i][1] + dtMs) return true;
+      if (tMs > merged[i][0] - beforeMs && tMs <= merged[i][1] + afterMs) return true;
     }
     return false;
+  }
+  /* D4 — THE INDEX COUNTS ONLY INSIDE THE HOURS THAT IT DIVIDES BY. Both pools took `dtMs` (120 s) of
+     slack on each side of the union, so six desaturations after a shared hour gave that hour an index
+     of 6. A desaturation now has to lie in the union. A surge keeps the slack for one purpose: it can
+     answer a desaturation that lies just inside the edge. A surge out there that answers none is in no
+     count and in no rate. `EVENT_STAMP_MS` is the cut of a date-less `HH:MM:SS` stamp: an event of the
+     first second can read up to 1 s before a start that holds milliseconds. */
+  var EVENT_STAMP_MS = 1000;
+  function inHours(e) {
+    return inUnion(e.tMs, EVENT_STAMP_MS, 0);
   }
 
   // ── Gather ALL desats / surges inside the union, then DEDUPE identical events
   //    (same impulse + tMs within 1 s) so the same night seen via two ECG
   //    recordings can't enter the pool twice. ────────────────────────────────
-  function gather(recList, types) {
+  function gather(recList, types, slackMs) {
     var pool = [],
       seen = {};
     recList.forEach(function (r) {
       _eventsOfType(r, types).forEach(function (e) {
-        if (!inUnion(e.tMs)) return;
+        if (slackMs > 0 ? !inUnion(e.tMs, slackMs, slackMs) : !inHours(e)) return;
         var key = e.impulse + '@' + Math.round(e.tMs / 1000);
         if (seen[key]) return;
         seen[key] = 1;
@@ -3004,11 +3014,11 @@ function fuseApneaEvents(recs, dtMs, gate) {
     });
     return pool;
   }
-  var desats = gather(oxy, DESAT_TYPES);
+  var desats = gather(oxy, DESAT_TYPES, 0);
   // EVENT-LEXICON §4 (OXYDEX-NODE-EXPORT-ENVELOPE-FOLLOWUPS-II §3): cvhr_surge DROPPED — no node
   // emits it (ECGDex + PpgDex emit autonomic_surge for CVHR surges); autonomic_arousal stays for the
   // legacy OxyDex bare-array synthesis fallback. Canonical surge name is autonomic_surge.
-  var surges = gather(cardiac, ['autonomic_surge', 'autonomic_arousal']);
+  var surges = gather(cardiac, ['autonomic_surge', 'autonomic_arousal'], dtMs);
 
   // ── Single global matching pass: each desat → nearest UNUSED surge whose
   //    latency passes the DIRECTIONALITY GATE (−lead ≤ lat ≤ +trail). A surge
@@ -3061,8 +3071,9 @@ function fuseApneaEvents(recs, dtMs, gate) {
   // surges rejected purely on direction (a surge that LEADS a desat too far) are
   // still surfaced as unmatched, same as surges with no nearby desat.
   var unmatchedSurge = surges.filter(function (s, si) {
-    return !usedSurge.has(si);
+    return !usedSurge.has(si) && inHours(s);
   });
+  var nSurges = usedSurge.size + unmatchedSurge.length; // D4 — the surges of the hours, and the edge ones that answered
   findings.sort(function (a, b) {
     return a.tMs - b.tMs;
   });
@@ -3122,8 +3133,9 @@ function fuseApneaEvents(recs, dtMs, gate) {
      is the RATE: one body has one autonomic surge rate however many devices watch it. So the null model
      takes its rate from a SINGLE observer, chosen by the HR_AUTHORITY ladder that already exists for
      exactly this judgement, while every observer remains eligible to confirm. */
-  var _surgeByNode = {};
-  surges.forEach(function (sv) {
+  var _surgeByNode = {},
+    _surgesInHours = surges.filter(inHours); // D4 — the rate divides by the union, so it counts in the union
+  _surgesInHours.forEach(function (sv) {
     var n = sv.node || 'ECGDex';
     _surgeByNode[n] = (_surgeByNode[n] || 0) + 1;
   });
@@ -3135,7 +3147,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
     return a < b ? -1 : 1;
   });
   var _rateNode = _surgeNodes.length ? _surgeNodes[0] : null;
-  var _rateCount = _rateNode ? _surgeByNode[_rateNode] : surges.length;
+  var _rateCount = _rateNode ? _surgeByNode[_rateNode] : _surgesInHours.length;
   var surgeRate = unionSec > 0 ? _rateCount / unionSec : 0; // surges per second, from ONE observer
   var winSec = leadMaxSec + trailMaxSec;
   /* §4.2 — EXACT per-desat probability. `min(1, rate*win)` is the linear approximation and
@@ -3268,7 +3280,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
      `null` with the reason. A 0 over a REAL pool stays a measured zero: the pairs existed and none
      held. The desat side is deliberately NOT a refusal reason here, because a night with surges and
      no desat measured an index of 0 against a real population. */
-  var _ahiReason = !(totHrs > 0) ? 'no-overlap' : surges.length === 0 ? 'no-surge-population' : null;
+  var _ahiReason = !(totHrs > 0) ? 'no-overlap' : nSurges === 0 ? 'no-surge-population' : null;
   var ahi = _ahiReason == null ? +(nConf / totHrs).toFixed(2) : null;
   /* ∅ A1 — one reportability answer, read by the return field below AND by the device
      reconciliation. An index that does not clear the chance null is not a figure to reconcile
@@ -3296,7 +3308,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
     apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null),
     desatObserver: desatObserver,
     matched: { desat: nConf, surge: nConf },
-    total: { desat: desats.length, surge: surges.length },
+    total: { desat: desats.length, surge: nSurges },
     unmatched: { desat: unmatchedDesat, surge: unmatchedSurge },
     consequence: consequence,
     nullModel: {
@@ -4496,15 +4508,21 @@ function _hrvSharedShare(srcs) {
   return { share: sharedMs / minSpanMs, sharedMs: sharedMs, minSpanMs: minSpanMs, reason: null };
 }
 
+/* D3 — the frame is the one of `overlapInterval`: real instants when every source declares an offset,
+   the wall clock when one does not. The window goes back in the frame of the first source. */
 function _hrvSharedWindow(srcs) {
   var lo = -Infinity,
     hi = Infinity,
     n = 0;
+  var zoned = srcs.every(function (s) {
+    return s.offsetMin != null;
+  });
   for (var i = 0; i < srcs.length; i++) {
     var w = recWindow(srcs[i]);
     if (!w) return null;
-    lo = Math.max(lo, w.startMs);
-    hi = Math.min(hi, w.endMs);
+    var toFirst = zoned ? (srcs[0].offsetMin - srcs[i].offsetMin) * 60000 : 0;
+    lo = Math.max(lo, w.startMs + toFirst);
+    hi = Math.min(hi, w.endMs + toFirst);
     n++;
   }
   return n && isFinite(lo) && isFinite(hi) && hi > lo ? [lo, hi] : null;
@@ -6262,6 +6280,10 @@ function fuseHRVConsensus(recs, dtMs) {
          see how little the two recordings had in common. */
       var _shared = _hrvSharedShare(like);
       var _shortShared = _shared.share != null && _shared.share < HRV_SHARED_SHARE_MIN;
+      /* D3 — NO COMMON TIME IS THE STRONGEST FORM OF THAT REFUSAL. `_overlapComponents` chains, so
+         records at 0-4 h, 3-7 h and 6-10 h form one group while no instant lies in all three. The share
+         is null there, a null did not refuse, and the block said that they agree. */
+      var _noShared = _shared.share == null;
       /* Narrowed once, here, so the sentence below reads two numbers rather than two maybe-nulls.
          Both stay 0 unless the refusal fired, and only the refusal arm reads them. */
       var _sharedMinutes = 0,
@@ -6270,7 +6292,7 @@ function fuseHRVConsensus(recs, dtMs) {
         _sharedMinutes = Math.round(_shared.sharedMs / 60000);
         _sharedPct = Math.round(_shared.share * 100);
       }
-      var comparable = worst != null && !_shortShared;
+      var comparable = worst != null && !_shortShared && !_noShared;
       /* 2026-11-12 · residue `2026-11-11-hrv-divergence-note-names-no-metric`. The note quoted
          `worst` beside the literal "RMSSD/SDNN", so a reader could not tell WHICH metric diverged.
          On the 2026-11-04 night it read 60 % while RMSSD agreed (29.2 vs 30.5 ms) and SDNN carried
@@ -6411,34 +6433,51 @@ function fuseHRVConsensus(recs, dtMs) {
         });
         if (_hw > 0) hrReconciled = +(_ha / _hw).toFixed(1);
       }
+      var _names = like
+        .map(function (s) {
+          return s.node;
+        })
+        .join(', ');
       var note =
-        (_shortShared
-          ? 'These sources overlap for only ' +
-            _sharedMinutes +
-            ' min, which is ' +
-            _sharedPct +
-            '% of the shortest record here — they describe DIFFERENT periods, so no divergence is published and agreement is neither confirmed nor denied. Sources: ' +
-            like
-              .map(function (s) {
-                return s.node;
-              })
-              .join(', ') +
+        (_noShared
+          ? 'These sources share no common time: each one overlaps another, and no moment lies in all of them. They describe DIFFERENT periods, so no divergence is published and agreement is neither confirmed nor denied. Sources: ' +
+            _names +
             '.'
-          : !comparable && _zeroMedian
-            ? 'A shared HRV metric has a median of 0, so its divergence has no denominator (zero-median) and no percentage is published — the values are compared, and the ratio is not. Per metric: ' +
-              _perMetric +
+          : _shortShared
+            ? 'These sources overlap for only ' +
+              _sharedMinutes +
+              ' min, which is ' +
+              _sharedPct +
+              '% of the shortest record here — they describe DIFFERENT periods, so no divergence is published and agreement is neither confirmed nor denied. Sources: ' +
+              like
+                .map(function (s) {
+                  return s.node;
+                })
+                .join(', ') +
               '.'
-            : !comparable
-              ? 'No HRV metric is carried by ≥2 of these sources (' +
-                like
-                  .map(function (s) {
-                    return s.node;
-                  })
-                  .join(', ') +
-                ') — nothing could be compared, so agreement is UNKNOWN, not confirmed.'
-              : worst > 30
-                ? 'Cross-device divergence ' + worst + '% on ' + _worstMetric + ' (' + win + ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' + _perMetric + '.'
-                : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
+            : !comparable && _zeroMedian
+              ? 'A shared HRV metric has a median of 0, so its divergence has no denominator (zero-median) and no percentage is published — the values are compared, and the ratio is not. Per metric: ' +
+                _perMetric +
+                '.'
+              : !comparable
+                ? 'No HRV metric is carried by ≥2 of these sources (' +
+                  like
+                    .map(function (s) {
+                      return s.node;
+                    })
+                    .join(', ') +
+                  ') — nothing could be compared, so agreement is UNKNOWN, not confirmed.'
+                : worst > 30
+                  ? 'Cross-device divergence ' +
+                    worst +
+                    '% on ' +
+                    _worstMetric +
+                    ' (' +
+                    win +
+                    ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' +
+                    _perMetric +
+                    '.'
+                  : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
         (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '');
       if (axisCaveats)
         note +=
@@ -6510,7 +6549,7 @@ function fuseHRVConsensus(recs, dtMs) {
         rmssd: rm,
         sdnn: sd,
         lfhf: lf,
-        divergencePct: _shortShared ? null : worst,
+        divergencePct: _shortShared || _noShared ? null : worst,
         /* ∅ A2 — the population behind the comparison: how long the sources actually overlapped, and
            that length as a share of the shortest record. Null with a reason when no window resolved. */
         sharedWindowMin: _shared.sharedMs == null ? null : Math.round(_shared.sharedMs / 60000),
@@ -6533,7 +6572,7 @@ function fuseHRVConsensus(recs, dtMs) {
         qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : 'agreement',
         /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
            two sources; a null reason beside an `incomparable` qc says no metric was shared. */
-        divergenceReason: _shortShared ? 'shared-window-too-short' : _zeroMedian ? 'zero-median' : null,
+        divergenceReason: _noShared ? _shared.reason : _shortShared ? 'shared-window-too-short' : _zeroMedian ? 'zero-median' : null,
         note: note
       };
     });
@@ -10160,13 +10199,28 @@ function _shiftRec(r, shift, keepHeartRate) {
   /* INTEGRATOR-COMPARATORS A3, A4 — these series ride the clock of the beats. A measured shift moves
      them. A fitted shift does not, by the rule for the heart rate. */
   var _comparatorSeries = ['beatDiff', 'motionVote', 'posture', 'stage'];
+  var _summarySeries = ['activitySeries', 'effortSeries', 'posture'].filter(function (k5) {
+    return copy.summary && Array.isArray(copy.summary[k5]) && copy.summary[k5].length;
+  });
   if (keepHeartRate) {
     var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].concat(_comparatorSeries).filter(function (k4) {
       return copy.series && copy.series[k4] != null;
     });
     if (copy.beats && copy.beats.tMs) kept.unshift('beats');
-    copy.clockAxisKept = kept;
+    copy.clockAxisKept = kept.concat(
+      _summarySeries.map(function (k6) {
+        return 'summary.' + k6;
+      })
+    );
     return copy;
+  }
+  /* D4 — THE SUMMARY HOLDS INSTANTS TOO. #8472 moved `series` and left these, so the motion gate and the
+     position split read the old axis beside moved events. */
+  if (_summarySeries.length) {
+    copy.summary = Object.assign({}, copy.summary);
+    _summarySeries.forEach(function (k7) {
+      copy.summary[k7] = _movedRows(copy.summary[k7], 'tMs');
+    });
   }
   if (copy.beats && copy.beats.tMs && typeof copy.beats.tMs.map === 'function') {
     copy.beats = Object.assign({}, copy.beats, {
