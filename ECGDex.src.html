@@ -618,6 +618,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
           <div id="ectopyBody"></div>
         </div>
       </div>
+      <div class="card"><div class="card-h">Second PVC Caller · Klopytat</div><div id="klopytatBody"></div></div>
       <div class="card" id="morphCard"><div class="card-h">Intervals &amp; AF Screen</div><div id="morphIntervals"></div></div>
     </div>
     </section>
@@ -974,8 +975,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script type="module" src="ecgdex-render.js"></script>
 <script type="module" src="hypno-export.js"></script>
 <script src="ecgdex-morph.js"></script>
-<!-- Busit 0.3, the AF screen. -->
+<!-- Busit 0.3 (the AF screen) and Klopytat (a second PVC caller). The numbers of the Klopytat nets are
+     data and not code, like the stage network above; the page reads them when the caller starts. -->
 <script src="ecgdex-busit.js"></script>
+<script type="application/json" id="ecKlopytatNet" src="ecg-klopytat-plan15-net.json"></script>
+<script src="ecgdex-klopytat.js"></script>
 <script src="ecgdex-profile.js"></script>
 <script src="crossnight-envelope.js"></script>
 <script src="ecgdex-cross.js"></script>

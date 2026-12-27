@@ -1864,6 +1864,7 @@ window.evBadge = evBadge;
     trendBody: 'moon',
     medianBeatBody: 'pulse',
     ectopyBody: 'heart',
+    klopytatBody: 'pulse',
     morphIntervals: 'bars',
     cvhrBody: 'wave',
     crcBody: 'link',

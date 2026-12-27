@@ -59,6 +59,7 @@ declare var CpapFusion: any; // cpapdex-fusion.js — the shared node-export bui
 declare var ECGDSP: any; // ecgdex-dsp.js — the DSP toolkit namespace (analyze, bandpass, detectPeaks, …)
 declare var ECGDex: any; // ecgdex-dsp.js — the node's public compute surface (compute, buildNodeExport, …)
 declare var ECGBusit: any; // ecgdex-busit.js — optional co-loaded AF screen, Busit 0.3 (guarded reach)
+declare var ECGKlopytat: any; // ecgdex-klopytat.js — the second PVC caller; the page runs it in a worker
 declare var ECGMorph: any; // ecgdex-morph.js — optional co-loaded morphology analyzer (guarded reach)
 
 // ── PpgDex ────────────────────────────────────────────────────────────────────────────────────────

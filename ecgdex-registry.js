@@ -370,6 +370,14 @@
       evidence: 'experimental',
       cite: 'The earlier AF screen of this page, a house rule on the RR intervals (Busit 0.1.1), kept for comparison. It missed its false-alarm gate: 6.07 % of 1121 people of 18 to 92 years without known fibrillation read as possible AF in short recordings at rest (upper limit 7.37 %, gate 2 %; data Schumann & Bär 2022).'
     },
+    klopytatPvc: {
+      label: 'PVCs (Klopytat)',
+      unit: 'beats',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'A second PVC caller: ten small networks read the beat and its neighbours at 130 samples per second, and five more join their answers with the shape and the timing of the beat. It met its limits only on the records it was built with, no blind test ran, and a later form made many false calls on new people. Not a finding.'
+    },
     /* The two statistics that the AF screen votes on, and the alternans figure, each print on the
        morphology card. Both statistics carry the tier of the screen that they feed. */
     afIrregularity: {
@@ -993,6 +1001,7 @@
     'staging consensus': 'stageConsensus',
     'af screen': 'afScreen',
     'af rule on rr': 'afRrRule',
+    'pvcs (klopytat)': 'klopytatPvc',
     'rr irregularity': 'afIrregularity',
     'δrr entropy': 'afEntropy',
     't-wave alternans': 'twaUv',

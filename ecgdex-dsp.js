@@ -6237,6 +6237,9 @@
            which is a claim about what the gate found. The reason is `beatConfidence`'s own sentence,
            never a borrowed one, and `ecgBuildMeasurementBlocks` carries it to a reader. */
         if (morph) {
+          /* What Klopytat needs beside the beats, for the page that runs it later. */
+          morph.beatMask = Uint8Array.from(_sqiMorph, (v, k) => (v === 0 && sqi[k] > 0 ? 1 : 0));
+          morph.joins = (Array.isArray(rec.gaps) ? rec.gaps : []).filter((g) => g && Number.isFinite(g.idx)).map((g) => g.idx);
           morph.beatsArtifactMasked = _conf.calibrated ? _maskedBeats : null;
           morph.beatsArtifactMaskedReason = _conf.calibrated ? null : _conf.reason;
         }
@@ -9253,7 +9256,20 @@
               : {
                   ...ecgRrRuleBlock(r.morph.af),
                   note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: in short recordings at rest it read `possible-af` for 6.07 % of 1121 people without known fibrillation (95 % interval 4.74 to 7.63 %, ages 18 to 92; not measured over a night), and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
+                },
+            /* A second PVC caller. The page runs it after the first paint, so an export without a run says so. */
+            klopytat: r.morph.klopytat
+              ? {
+                  state: r.morph.klopytat.state,
+                  reason: r.morph.klopytat.reason == null ? null : r.morph.klopytat.reason,
+                  version: r.morph.klopytat.version,
+                  pvc: r.morph.klopytat.nPVC == null ? null : r.morph.klopytat.nPVC,
+                  pvcBurdenPct: r.morph.klopytat.pvcBurden == null ? null : r.morph.klopytat.pvcBurden,
+                  beatsAnswered: r.morph.klopytat.beatsAnswered == null ? null : r.morph.klopytat.beatsAnswered,
+                  beatsRefused: r.morph.klopytat.beatsRefused == null ? null : r.morph.klopytat.beatsRefused,
+                  note: r.morph.klopytat.limits == null ? null : r.morph.klopytat.limits
                 }
+              : { state: 'not-run', reason: 'the page runs it after the first paint', pvc: null, pvcBurdenPct: null }
           }
         : null,
       sleep: r.ambulatory

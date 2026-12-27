@@ -993,6 +993,7 @@ function readSources() {
     'cpapdex-fusion.js',
     'ecgdex-morph.js',
     'ecgdex-busit.js',
+    'ecgdex-klopytat.js',
     'ppgdex-morph.js',
     // TEST-COVERAGE-FOLLOWUPS-II §4 — worker SOURCE text for the reconstruction rig (a real Worker file,
     // not a blob): the rig evals it in a `new Function` realm with deps passed as params + drives init/job.
@@ -3637,6 +3638,7 @@ async function main() {
   [
     'ecgdex-morph.js',
     'ecgdex-busit.js',
+    'ecgdex-klopytat.js',
     'ppgdex-morph.js',
     'cpapdex-edf.js',
     'cpapdex-dsp.js',
@@ -4290,6 +4292,8 @@ async function main() {
     CpapCoimport: ctx.CpapCoimport,
     ECGMorph: ctx.ECGMorph,
     ECGBusit: ctx.ECGBusit,
+    ECGKlopytat: ctx.ECGKlopytat,
+    klopytatNet: JSON.parse(_readOpt('ecg-klopytat-plan15-net.json') || 'null'),
     PPGMorph: ctx.PPGMorph,
     /* ∅ — one group must prove that an ABSENT optional module is reported with a named reason,
        rather than a bare null. That group needs the realm's own binding removed and put back. The

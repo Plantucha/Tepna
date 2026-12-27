@@ -656,6 +656,22 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## The Klopytat nets in ECGDex
+
+`ecgdex-klopytat.js` and `ecg-klopytat-plan15-net.json` are a second caller of PVCs. Klopytat is a
+separate project of the same author, with no release yet. The code and the numbers are Apache-2.0,
+© 2026 Michal Planicka. The nets were fitted on the three sets below. This repository holds no recording
+of them.
+
+| corpus | identifier and version | licence |
+|---|---|---|
+| MIT-BIH Arrhythmia Database | PhysioNet `mitdb` | Open Data Commons Attribution License v1.0 |
+| MIT-BIH Normal Sinus Rhythm Database | PhysioNet `nsrdb` | Open Data Commons Attribution License v1.0 |
+| MIT-BIH Noise Stress Test Database | PhysioNet `nstdb` | Open Data Commons Attribution License v1.0 |
+
+The Klopytat project read the three licences on the project pages on 2026-12-20. A later form of the nets
+used a set with a non-commercial licence. That form is not in this repository.
+
 ## LOINC codes in the FHIR export
 
 `capture-host/night_fhir.py` writes four LOINC codes with their names: 2708-6, 59408-5, 8867-4 and 8637-1.

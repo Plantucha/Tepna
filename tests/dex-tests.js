@@ -91647,6 +91647,62 @@
       T.eq('ANTI-VACUITY · the same signal with no join is read', why(a), ['no-af', null]);
     });
 
+    group('ECGDex Klopytat · the port gives the answers of the original program, and it refuses by name', 'ecgdex-klopytat · parity · absence', function (T) {
+      var K = env.ECGKlopytat;
+      if (!K || !env.klopytatNet) {
+        T.skip('ecgdex-klopytat.js and its net file loaded', 'not loaded');
+        return;
+      }
+      K.net = env.klopytatNet;
+      var isV = function (i) {
+        return i > 10 && i % 17 === 9;
+      };
+      var r = madeUpEcg(
+        rrList(150, function (i) {
+          return isV(i + 1) ? 0.56 : isV(i) ? 1.12 : 0.84 + 0.01 * (i % 5);
+        }),
+        isV
+      );
+      var where = function (called, want) {
+        return called
+          .map(function (v, i) {
+            return v === want ? i : -1;
+          })
+          .filter(function (i) {
+            return i >= 0;
+          });
+      };
+      var V = [26, 43, 60, 77, 94, 111, 128, 145];
+      var all = K.call(r.x, 130, r.P, true);
+      T.eq('it calls the eight wide early beats and no other', [where(all.called, true), all.beatsRefused, all.nPVC], [V, 0, 8]);
+      /* The scores of `caller.py` (plan 15, arm T, run 3) for this signal, computed 2026-12-26. */
+      T.approx('score of beat 26 against the original program', all.score[26], 10.77586, 0.02);
+      T.approx('score of beat 60 against the original program', all.score[60], 11.63017, 0.02);
+      T.approx('score of beat 5 against the original program', all.score[5], -11.94733, 0.02);
+      var fast = K.call(r.x, 130, r.P);
+      T.eq('the shortcut gives the same calls', fast.called, all.called);
+      T.ok('and it skips the nets on the beats that cannot be a PVC', fast.beatsByNets < 20 && all.beatsByNets === 150, fast.beatsByNets + ' of 150');
+
+      var masked = rrList(150, function (i) {
+        return i === 26 ? 1 : 0;
+      });
+      var o = K.call(r.x, 130, r.P, false, { masked: masked, cuts: [r.P[60]] });
+      T.eq('a masked beat and the beats within 5 s of a join have no answer', where(o.called, null), [26, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65]);
+      T.eq('and they are in no count', [o.nPVC, o.beatsAnswered, o.beatsRefused], [6, 137, 13]);
+      var no = K.call(r.x, 250, r.P);
+      T.eq('another sample rate is refused by name, with no count', [no.state, no.reason, no.nPVC === undefined], ['refused', 'rate-not-130-hz', true]);
+      T.eq('and so are too few beats', K.call(r.x, 130, r.P.slice(0, 1)).reason, 'too-few-beats');
+      T.ok('the text beside each count says that no blind test ran', /no blind test ran/.test(K.LIMITS));
+
+      var app = String((env.sources || {})['ecgdex-app.js'] || ''),
+        dsp = String((env.sources || {})['ecgdex-dsp.js'] || '');
+      if (!app || !dsp) T.skip('ecgdex-app.js + ecgdex-dsp.js sources available', 'not loaded');
+      else {
+        T.ok('the card prints that text', app.indexOf('note.textContent = k.limits;') >= 0);
+        T.ok('an export with no run says so and gives no count', dsp.indexOf("{ state: 'not-run', reason: 'the page runs it after the first paint', pvc: null, pvcBurdenPct: null }") >= 0);
+      }
+    });
+
     group('ECGDex parseECG reshape carries every field the timing resolver publishes', 'ecgdex-dsp · timing-reshape · export-boundary', function (T) {
       /* `parseECG` does not return `ecgTimingResolve`'s object — it copies a FIXED LIST of keys out of
          it. A field added to the resolver is therefore INERT until it is named again in that literal,

@@ -556,3 +556,11 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
   .val-card .tbl-scroll td .ev { display: flex; margin-bottom: 2px; }
   .val-card .tbl-scroll td .pill { white-space: nowrap; padding: 2px 6px; font-size: 10.5px; }
 }
+/* Klopytat runs after the first paint, so its card shows the ring of the load panel until then. */
+.klop-out { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 24px; align-items: center; }
+.klop-out > .q-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin: 0; }
+.klop-out > .q-note { margin: 0 !important; }
+@media (max-width: 1080px) { .klop-out { grid-template-columns: minmax(0, 1fr); } }
+.klop-run { display: flex; align-items: center; gap: 18px; padding: 8px 0; }
+.klop-run .ld-ring { flex: none; }
+.klop-run .ld-t { margin-top: 0; }

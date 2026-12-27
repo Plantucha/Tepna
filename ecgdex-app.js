@@ -1609,6 +1609,74 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!w) return '';
     return w.turnedOver ? ' · the main wave points down' : MAIN_WAVE_WHY[w.reason] ? ' · ' + MAIN_WAVE_WHY[w.reason] : '';
   };
+  /* KLOPYTAT, THE SECOND PVC CALLER. It costs seconds on a clean night and minutes on a noisy one, so it
+     runs in a worker after the first paint, one recording at a time, and this block shows how far it is. */
+  let _klopQueue = Promise.resolve();
+  const KLOP_WHY = {
+    'rate-not-130-hz': 'it reads a signal of 130 samples per second only',
+    'net-not-loaded': 'its networks are not in this page',
+    'too-few-beats': 'the recording holds too few beats',
+    'every-beat-refused': 'no beat had a neighbourhood it can read'
+  };
+  function renderKlopytat(r) {
+    const el = $('klopytatBody'),
+      K = window.ECGKlopytat;
+    if (!el || !r.morph || !K) return;
+    const k = r.morph.klopytat;
+    if (!k) {
+      startKlopytat(r);
+      return;
+    }
+    if (k.state === 'running') {
+      const pct = Math.floor(100 * (k.share || 0));
+      if (!el.querySelector('.klop-run')) {
+        const klopRun =
+          '<div class="klop-run"><div class="ld-ring" aria-hidden="true"><div class="ld-spin"></div><b></b></div><div><div class="ld-t">Klopytat reads the beats</div><div class="ld-s"></div><div class="ld-s">The rest of the page is ready.</div></div></div>';
+        el.innerHTML = klopRun;
+      }
+      el.querySelector('.ld-ring').style.setProperty('--ld-p', String(pct));
+      el.querySelector('.ld-ring b').textContent = pct + ' %';
+      // the time left is there only when this recording gave a pace
+      el.querySelector('.ld-s').textContent = pct + ' % of the beats read.' + (k.left == null ? '' : ' About ' + k.left + ' s left.');
+      return;
+    }
+    const note = document.createElement('div');
+    note.className = 'q-note';
+    if (k.nPVC == null) {
+      el.textContent = '';
+      note.textContent = 'No answer: ' + (KLOP_WHY[k.reason] || 'the caller stopped') + '. The counts of the Ectopy card do not need it.';
+    } else {
+      const klopTiles = `<div class="klop-out"><div class="q-grid">
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.nPVC.toLocaleString('en-US')}</div><div class="q-lbl">PVCs (Klopytat)</div><div class="q-sub">${pv(k.pvcBurden, '% of its beats')} · the Ectopy card counts ${pv(r.morph.nPVC)}</div></div>
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${k.beatsRefused.toLocaleString('en-US')} refused, near noise or a dropout</div></div>
+      </div></div>`;
+      el.innerHTML = klopTiles;
+      note.textContent = k.limits;
+    }
+    (el.querySelector('.klop-out') || el).appendChild(note);
+  }
+  function startKlopytat(r) {
+    const K = window.ECGKlopytat,
+      m = r.morph,
+      show = () => RESULT === r && renderKlopytat(r);
+    const k = { state: 'running', reason: 'not-finished', version: K.VERSION, limits: K.LIMITS, share: 0, left: null };
+    m.klopytat = k;
+    show();
+    _klopQueue = _klopQueue
+      .then(() => new Promise((go) => setTimeout(go, 60)))
+      .then(() => {
+        const t0 = performance.now();
+        return K.run(r.int16, r.fs, r.refIdx, { cuts: m.joins, masked: m.beatMask }, (share) => {
+          k.share = share;
+          if (share >= 0.1 && share < 1) k.left = Math.ceil(((performance.now() - t0) / 1000) * (1 / share - 1));
+          show();
+        });
+      })
+      .then((out) => {
+        m.klopytat = { ...out, version: K.VERSION };
+        show();
+      });
+  }
   function renderMorph(r) {
     const m = r.morph;
     if (!m) {
@@ -1711,6 +1779,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _chartCardBadge('medianBeatBody', 'QRS duration');
     _chartCardBadge('ectopyBody', 'PVC burden');
     _chartCardBadge('morphIntervals', 'QTc');
+    _chartCardBadge('klopytatBody', 'PVCs (Klopytat)');
+    renderKlopytat(r);
   }
 
   /* The hypnogram card's note and export buttons (hypno-export.js), built through the DOM rather than an
