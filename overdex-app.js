@@ -319,7 +319,8 @@
           relPath: relPath,
           klass: 'ambiguous',
           route: r,
-          note: 'best ' + r.best.vendor + ' (' + r.best.confidence.toFixed(2) + ') vs ' + r.runnerUp.vendor + ' (' + r.runnerUp.confidence.toFixed(2) + ')'
+          note:
+            'best ' + (r.best.vendor || 'maker not stated') + ' (' + r.best.confidence.toFixed(2) + ') vs ' + (r.runnerUp.vendor || 'maker not stated') + ' (' + r.runnerUp.confidence.toFixed(2) + ')'
         };
       }
       return {
@@ -798,7 +799,11 @@
             if (exp) {
               exports.push({ json: exp, label: it.relPath, from: 'computed ' + frame.provenance.adapter });
             } else {
-              it.runNote = 'the ' + sigType + ' compute answered no export — this file reached the fusion with no document';
+              /* A node that names its refusal says more than "no export". The reason goes on the row. */
+              var why = typeof ORCH.exportRefusal === 'function' ? ORCH.exportRefusal(frame) : null;
+              it.runNote = why
+                ? 'the ' + sigType + ' analysis refused this file: ' + (why.detail || why.reason)
+                : 'the ' + sigType + ' compute answered no export — this file reached the fusion with no document';
               noExport.push(it.relPath);
             }
           } else {
@@ -919,7 +924,7 @@
         if (k === 'raw')
           right =
             '<span class="vendor">' +
-            esc(it.vendor) +
+            esc(it.vendor || 'maker not stated') +
             '</span> <span class="sig">' +
             esc(it.signalType) +
             '</span> ' +
@@ -972,7 +977,7 @@
             '"' +
             (it.resolvedTo && it.resolvedTo.adapter === c.adapter ? ' selected' : '') +
             '>' +
-            esc(c.vendor) +
+            esc(c.vendor || 'maker not stated') +
             ' / ' +
             esc(c.signalType) +
             ' (' +

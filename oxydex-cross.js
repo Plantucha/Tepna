@@ -570,13 +570,23 @@
      (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated
      night sorts last in both arms above and the engine trends over the index, which is a real axis
      and not a chronological one. */
+  /* The reason reader of one metric. The DSP writes `absentReasons` beside its nulls; an export from before that
+     key states the motion fault only, and any other absent value there stays unexplained. */
+  function absentReasonOf(id) {
+    return function (n) {
+      var r = n && n.absentReasons ? n.absentReasons[id] : null;
+      if (r == null && id === 'sleepEff' && n) r = n.sleepWakeReason;
+      return typeof r === 'string' && r !== '' ? r : null;
+    };
+  }
   function _oxyDroppedCensus(block, items) {
     var rows = block && block.metrics;
     if (!rows || !Array.isArray(items)) return block;
     for (var id in OXY_DEFS) {
       var row = rows[id];
       if (!row || typeof row !== 'object') continue;
-      var dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      var dropped = { n: 0, undated: 0, tMs: [], dates: [], byReason: {} };
+      var reason = absentReasonOf(id);
       var undatedKept = 0;
       var get = OXY_DEFS[id].get;
       for (var i = 0; i < items.length; i++) {
@@ -588,6 +598,8 @@
           continue;
         }
         dropped.n++;
+        var why = reason(items[i]) || 'no-value';
+        dropped.byReason[why] = (dropped.byReason[why] || 0) + 1; // absence-ok: a tally starts at 0
         if (t == null) dropped.undated++;
         dropped.tMs.push(t);
         dropped.dates.push(fmtDateUTC(t));
@@ -614,7 +626,7 @@
         crossNight: crossNight,
         metrics: Object.keys(OXY_DEFS).map(function (id) {
           var d = OXY_DEFS[id];
-          return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get };
+          return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get, reason: absentReasonOf(id) };
         })
       });
       return _oxyDroppedCensus(block, nightsChrono);

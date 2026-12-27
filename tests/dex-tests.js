@@ -4987,6 +4987,300 @@
       /* A1 :117, A4 :201 and A5 :69 are not pinned: no input reaches them (an epoch-0 stamp the adapters
          refuse; a File always carries `size`; `route` reports `unknown` whenever nothing wins). */
     });
+    group('Data Unifier emit — a click with no export says which of its causes it has', 'data-unifier-app · signal-orchestrate · §∅ · absence · known-answer', function (T) {
+      var src = (env.sources || {})['data-unifier-app.js'] || '',
+        SO = env.SignalOrchestrate,
+        OX = env.OxyDex || env.OxyDSP || env.OXYDSP,
+        SA = env.SignalAdapters;
+      if (src.length < 1000 || !SO || typeof SO.exportRefusal !== 'function') {
+        T.skip('data-unifier-app.js and SignalOrchestrate.exportRefusal readable', 'not loaded in this lane');
+        return;
+      }
+      var body = _appSlice(T, src, 'emitOutcome');
+      var click = function (emit, why, down) {
+        return new Function('window', 'emitNodeExport', '_emitNote', '_hostFail', body + 'return emitOutcome;')(
+          {
+            SignalOrchestrate: {
+              exportRefusal: function () {
+                return why;
+              }
+            }
+          },
+          emit,
+          function () {
+            return 'the summary';
+          },
+          down || {}
+        )({ signalType: 'spo2' });
+      };
+      var gives = function (v) {
+        return function () {
+          return v;
+        };
+      };
+      var stops = function () {
+        throw new Error('Too few beats');
+      };
+      var doc = { schema: {} };
+      var good = click(gives(doc), null);
+      T.ok('CONTROL · an export reaches the download with its summary', good.exp === doc && good.note === 'the summary · drop into Integrator', good.note);
+      var said = click(gives(null), { reason: 'cadence-too-coarse', detail: 'one reading each 5 s' });
+      T.eq('a refusal by the node prints its own words', said.note, 'no export: the spo2 analysis refused this file: one reading each 5 s');
+      T.eq('…and no download', said.exp, null);
+      T.eq('a refusal with no detail prints its reason', click(gives(null), { reason: 'no-rows', detail: null }).note, 'no export: the spo2 analysis refused this file: no-rows');
+      var object = click(gives({ refused: true, reason: 'frame-not-usable' }), null);
+      T.ok('a refusal object from the emitter never reaches the download', object.exp === null && / refused this file: frame-not-usable$/.test(object.note), object.note);
+      T.eq('∅ no export and no reason: the card says so and names no cause', click(gives(null), null).note, 'no export: the spo2 analysis read this file and gave no result and no reason');
+      var threw = click(stops, null);
+      T.ok('an analysis that stops prints its message, and the click is not silent', threw.exp === null && threw.note === 'no export: the spo2 analysis stopped: Too few beats', threw.note);
+      T.eq('a host that did not boot stays the named cause', click(stops, null, { spo2: 'SyntaxError' }).note, 'no export: the spo2 parser host did not boot: SyntaxError');
+      T.eq('the page no longer says that a type has no emitter', src.indexOf('has no emitter on this page'), -1);
+      T.ok('the click handler prints the sentence', src.indexOf('var out = emitOutcome(res.frame);') > 0 && src.indexOf('      if (note) note.textContent = out.note;') > 0);
+
+      /* The same on the real modules: a made-up oximeter file, one reading each `step` seconds for an hour. */
+      if (!OX || typeof OX.computeRefusal !== 'function' || !SA || typeof OX.parseCSV !== 'function') {
+        T.skip('OxyDex and the adapters readable', 'not loaded in this lane');
+        return;
+      }
+      var host = { OxyDex: OX };
+      var oxy = SA.list().filter(function (x) {
+        return x.id === 'oxydex-spo2';
+      })[0];
+      var frameOf = function (step) {
+        var L = ['Time,Oxygen Level,Pulse Rate,Motion'],
+          z = function (v) {
+            return (v < 10 ? '0' : '') + v;
+          };
+        for (var t = 0; t < 3600; t += step) L.push('23:' + z(Math.floor(t / 60)) + ':' + z(t % 60) + ' 02/01/2026,' + (95 + (t % 3)) + ',' + (60 + (t % 5)) + ',0');
+        return SA.runAdapter(oxy, L.join('\n'), { files: ['O2Ring_20260102230000.csv'], parseCSV: OX.parseCSV });
+      };
+      var fine = frameOf(1),
+        coarse = frameOf(5);
+      T.ok('PRECONDITION · both frames are usable', fine.usable === true && coarse.usable === true, [fine.reason, coarse.reason].join());
+      T.eq('PRECONDITION · the emitter gives null for the coarse file', SO.emitNodeExport(coarse, host), null);
+      var named = SO.exportRefusal(coarse, host);
+      T.ok('the coarse file has its reason by name', !!named && named.reason === 'cadence-too-coarse' && /one reading each 5 s/.test(named.detail), JSON.stringify(named));
+      T.eq('CONTROL · the 1 s file has no refusal', SO.exportRefusal(fine, host), null);
+      T.eq('a host with no computeRefusal gives no reason', SO.exportRefusal(coarse, { OxyDex: {} }), null);
+      T.eq('a frame that the adapter refused keeps the reason of the adapter', SO.exportRefusal({ usable: false, reason: 'no rows', signalType: 'spo2' }, host).reason, 'no rows');
+      T.eq('a node that names no refusal gives null', SO.exportRefusal({ usable: true, signalType: 'ecg' }, host), null);
+    });
+
+    /* ══ The SpO2 adapter and the headless night (Lark #27158, rulings Tern #27169 and #27172) ══════
+       Made-up files through the real adapter, the real OxyDex and the real orchestrator. */
+    group(
+      'OxyDex SpO2 adapter — two sessions refuse by name, the drop count reaches the export, more headers route, and no maker is invented (Tern #27169, #27172)',
+      'oxydex-spo2 · signal-adapters · signal-orchestrate · §∅ · absence · known-answer',
+      function (T) {
+        var OX = env.OxyDex,
+          SA = env.SignalAdapters,
+          SO = env.SignalOrchestrate,
+          SF = env.SignalFrame;
+        if (!OX || typeof OX.computeRefusal !== 'function' || !SA || !SO || !SF || typeof OX.parseCSV !== 'function') {
+          T.skip('OxyDex, the adapters and the orchestrator readable', 'not loaded in this lane');
+          return;
+        }
+        var host = { OxyDex: OX },
+          oxy = SA.byId('oxydex-spo2'),
+          HEAD = 'Time,Oxygen Level,Pulse Rate,Motion',
+          T0 = Date.UTC(2026, 0, 2, 22, 0, 0),
+          z = function (v) {
+            return (v < 10 ? '0' : '') + v;
+          };
+        // one hour at 1 Hz from `at`; `sp` can replace a reading
+        var rows = function (at, sp) {
+          var L = [];
+          for (var t = 0; t < 3600; t++) {
+            var d = new Date(at + t * 1000);
+            var v = sp ? sp(t) : 95 + (t % 3);
+            L.push(z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()) + ':' + z(d.getUTCSeconds()) + ' ' + z(d.getUTCDate()) + '/01/2026,' + v + ',' + (60 + (t % 5)) + ',0');
+          }
+          return L;
+        };
+        var frame = function (name, lines) {
+          return SA.runAdapter(oxy, lines.join('\n'), { files: name == null ? null : [name], parseCSV: OX.parseCSV });
+        };
+        var RING = 'O2Ring_20260102220000.csv';
+
+        // A1 — two sessions
+        var one = frame(RING, [HEAD].concat(rows(T0))),
+          two = frame(RING, [HEAD].concat(rows(T0), rows(T0 + 86400000)));
+        T.ok('PRECONDITION · both frames are usable and valid', one.usable && two.usable && SF.validateFrame(one).ok && SF.validateFrame(two).ok);
+        T.eq('PRECONDITION · the app cuts the second file in two', OX.splitSessions(two.samples).length, 2);
+        T.eq('A1 · two nights give no export', SO.emitNodeExport(two, host), null);
+        var why = SO.exportRefusal(two, host) || {};
+        T.eq('A1 · the refusal has a reason of its own', why.reason, 'multiple-sessions');
+        T.ok('A1 · the text counts the sessions and names the app to open', /holds 2 recording sessions/.test(why.detail) && /open the file in OxyDex/.test(why.detail), why.detail);
+        T.eq('A1 · compute({refusal:true}) gives the same reason', (OX.compute(two, { refusal: true }) || {}).reason, 'multiple-sessions');
+        var back = rows(T0).concat(rows(T0 - 86400000));
+        T.eq('A1 · a clock that steps back one day refuses too', (OX.computeRefusal(frame(RING, [HEAD].concat(back))) || {}).reason, 'multiple-sessions');
+        T.eq('CONTROL · one session has no refusal and gives a night', [SO.exportRefusal(one, host), !!SO.emitNodeExport(one, host)], [null, true]);
+        T.eq('CONTROL · a hole of 11 h is one night', OX.computeRefusal(frame(RING, [HEAD].concat(rows(T0), rows(T0 + 12 * 3600000)))), null);
+
+        // A2 — the parser's count
+        var bad = frame(
+          RING,
+          [HEAD].concat(
+            rows(T0, function (t) {
+              return t % 2 ? 300 : 96;
+            })
+          )
+        );
+        var nightOf = function (f) {
+          return OX.computeNight(f, RING) || {};
+        };
+        T.eq('A2 · 1800 readings out of range stay counted in the night', (nightOf(bad).rowsDropped || {}).outOfRange, 1800);
+        var ex = SO.emitNodeExport(bad, host);
+        T.ok('A2 · the export carries the count', JSON.stringify(ex).indexOf('"outOfRange":1800') > 0);
+        T.eq('A2 · a clean file counts 0, and an array with no parser counts nothing', [(nightOf(one).rowsDropped || {}).total, nightOf({ rows: Array.from(one.samples) }).rowsDropped], [0, null]);
+        var holed = one.samples.slice();
+        holed.rowsDropped = { total: 0 };
+        holed.columnSource = 'header';
+        holed.stampShape = 'dated';
+        holed[5] = null;
+        T.eq(
+          'A2 · the copy keeps the three facts, and a row it skips is no parser drop',
+          (function (k) {
+            return [k.length, k.columnSource, k.stampShape, k.rowsDropped.total];
+          })(OX._bare._oxyEnsureRows(holed)),
+          [holed.length - 1, 'header', 'dated', 0]
+        );
+
+        // A3 — the zone offset of the stamps (Clock Contract §1)
+        var zoned = function (from, to, off) {
+          var L = [];
+          for (var t = from; t < to; t++) L.push(new Date(T0 + t * 1000).toISOString().slice(0, 19) + off(t) + ',' + (95 + (t % 3)) + ',' + (60 + (t % 5)) + ',0');
+          return L;
+        };
+        var zoneOf = function (body) {
+          var f = frame(RING, [HEAD].concat(body)),
+            e = SO.emitNodeExport(f, host) || {},
+            n = (e.nights || [{}])[0];
+          return [f.offsetMin, (e.recording || {}).offsetMin, 'offsetMin' in n ? n.offsetMin : 'no key'];
+        };
+        var fixed = function (s) {
+          return function () {
+            return s;
+          };
+        };
+        T.eq('A3 · +02:00 in each stamp gives 120 in the frame, the export and the night', zoneOf(zoned(0, 3600, fixed('+02:00'))), [120, 120, 120]);
+        T.eq('A3 · a zone west of UTC keeps its sign and its half hour', zoneOf(zoned(0, 3600, fixed('-03:30'))), [-210, -210, -210]);
+        T.eq('A3 · Z is a zone, and its offset is 0', zoneOf(zoned(0, 3600, fixed('Z'))), [0, 0, 0]);
+        T.eq('CONTROL · stamps with no zone give null, and the night has no new key', zoneOf(zoned(0, 3600, fixed(''))), [null, null, 'no key']);
+        T.eq(
+          'A3 · one stamp with another zone makes the offset null for the file',
+          zoneOf(
+            zoned(0, 3600, function (t) {
+              return t === 1800 ? '+01:00' : '+02:00';
+            })
+          ),
+          [null, null, 'no key']
+        );
+        T.eq(
+          'A3 · one stamp with no zone does the same',
+          zoneOf(
+            zoned(0, 3600, function (t) {
+              return t === 0 ? '' : '+02:00';
+            })
+          ),
+          [null, null, 'no key']
+        );
+        T.eq(
+          'A3 · the local time is the time in the file, with a zone and without',
+          [fixed('+02:00'), fixed('')].map(function (o) {
+            return frame(RING, [HEAD].concat(zoned(0, 3600, o))).t0Ms;
+          }),
+          [T0, T0]
+        );
+        T.eq(
+          'A3 · a night that is loaded again from its export keeps the offset',
+          ['+02:00', ''].map(function (o) {
+            var e = SO.emitNodeExport(frame(RING, [HEAD].concat(zoned(0, 3600, fixed(o)))), host);
+            return (OX._bare.parseJSONL(JSON.stringify(e.nights[0]))[0] || {}).offsetMin;
+          }),
+          [120, null]
+        );
+        T.eq(
+          'A3 · each session of a split file keeps the offset',
+          OX.splitSessions(frame(RING, [HEAD].concat(zoned(0, 3600, fixed('+02:00')), zoned(86400, 90000, fixed('+02:00')))).samples).map(function (s) {
+            return s.offsetMin;
+          }),
+          [120, 120]
+        );
+
+        // A4 — headers
+        var score = function (h) {
+          return oxy.detect({ name: 'night.csv' }, h + '\n');
+        };
+        [
+          ['Timestamp,SpO2,Pulse', 0.8],
+          ['time,spo2_pct,pulse_bpm', 0.8],
+          ['DateTime,SpO2,HR', 0.8],
+          ['Date,SpO2_percent,PR_bpm', 0.8],
+          [HEAD, 0.8],
+          ['Timestamp,SpO2', 0],
+          ['Timestamp,Pulse', 0],
+          ['Timestamp,SpO2,HRV', 0],
+          ['Timestamp,SpO2,Pressure', 0],
+          ['Timestamp\nSpO2\nPulse', 0]
+        ].forEach(function (c) {
+          T.eq('A4 · detect ' + JSON.stringify(c[0]), score(c[0]), c[1]);
+        });
+        ['Timestamp,SpO2,Pulse', 'time,spo2_pct,pulse_bpm', 'DateTime,SpO2,HR'].forEach(function (h) {
+          var body = rows(T0).map(function (l) {
+            return l.split(',').slice(0, 3).join(',');
+          });
+          var r = SA.route({ name: 'night.csv' }, [h].concat(body.slice(0, 20)).join('\n'));
+          T.eq('A4 · one adapter claims ' + h, [r.best && r.best.id, r.candidates.length, r.ambiguous], ['oxydex-spo2', 1, false]);
+          T.eq('A4 · and the parser reads each row', frame('night.csv', [h].concat(body)).samples.length, 3600);
+        });
+
+        // A5 — the maker
+        var maker = function (f) {
+          return [f.provenance.vendor, f.provenance.device];
+        };
+        var WELLUE = ['Wellue / Viatom', 'O2Ring / O2Ring S / Checkme O2'],
+          NONE = [null, null],
+          lines = [HEAD].concat(rows(T0));
+        T.eq('A5 · a ring token in the name keeps the maker and the device', maker(frame(RING, lines)), WELLUE);
+        T.eq('A5 · a different name states no maker', maker(frame('Masimo_night.csv', lines)), NONE);
+        T.eq('A5 · a file with no name states no maker', maker(frame(null, lines)), NONE);
+        T.eq('A5 · a file with no usable row follows the same rule', [maker(frame(RING, ['x'])), maker(frame('night.csv', ['x']))], [WELLUE, NONE]);
+        var g = globalThis,
+          had = g.parseCSV;
+        g.parseCSV = undefined;
+        var np = [RING, 'night.csv'].map(function (name) {
+          return SA.runAdapter(oxy, 'x', { files: [name] });
+        });
+        g.parseCSV = had;
+        T.ok(
+          'PRECONDITION · with no parser in scope the adapter says so',
+          np.every(function (f) {
+            return /no parseCSV in scope/.test(f.reason);
+          })
+        );
+        T.eq('A5 · a frame with no parser in scope follows the same rule', np.map(maker), [WELLUE, NONE]);
+        T.ok('A5 · validateFrame accepts the null', SF.validateFrame(frame('night.csv', lines)).ok);
+        var ing = SO.emitNodeExport(frame('night.csv', lines), host).schema.ingest;
+        T.eq('A5 · the export names the adapter and no maker', [ing.adapter, ing.vendor, ing.device], ['oxydex-spo2', null, null]);
+        var v = function (name) {
+          return SA.route({ name: name }, HEAD + '\n').best.vendor;
+        };
+        T.eq('A5 · the route says the same as the frame', [v(RING), v('night.csv')], [WELLUE[0], null]);
+        ['data-unifier-app.js', 'overdex-app.js'].forEach(function (f) {
+          var src = (env.sources || {})[f] || '';
+          if (src.length < 1000) {
+            T.skip(f + ' readable', 'env.sources missing in this lane');
+            return;
+          }
+          T.eq('A5 · ' + f + ' prints no vendor of a file without its absent text', src.match(/esc\((?:best|c|it)\.vendor\)/g), null);
+          T.ok('A5 · ' + f + ' has the absent text', src.indexOf("'maker not stated'") > 0);
+        });
+        var od = (env.sources || {})['overdex-app.js'] || '';
+        if (od.length > 1000) T.ok('A1 · OverDex asks the node for its reason', od.indexOf('ORCH.exportRefusal(frame)') > 0 && od.indexOf('why.detail || why.reason') > 0);
+      }
+    );
+
     /* ══ DU-1 — Tern batch 88 L1, L2, L3 and batch 157 S4 (Kestrel #12347) ══════════════════════
        The Data Unifier card is the only reader of a routed frame that a person sees before the
        export, and four of its rows stated a fact the frame does not carry. */
@@ -10845,6 +11139,31 @@
         threw = e.message;
       }
       T.ok('processNight refuses the 5 s night and builds none', /^cadence-too-coarse/.test(threw || ''), String(threw));
+      /* THE REASON BY NAME (RESIDUE 2026-12-23-oxycomputenight-refuses-a-coarse-file-with-no-reason). `oxyComputeNight`
+         answers null for no rows and for a coarse file alike. `computeRefusal` names which, and `compute` returns it
+         with `refusal: true`. Without the flag the answer stays null, so an older caller reads what it read. */
+      if (typeof OC.oxyComputeRefusal !== 'function' || !_oc || typeof _oc.compute !== 'function') {
+        T.ok('oxyComputeRefusal and OxyDex.compute are reachable', false, 'not loaded — these legs cannot run and must not read as a pass');
+      } else {
+        var rf5 = OC.oxyComputeRefusal({ rows: mk(5) });
+        T.eq('computeRefusal names the coarse file and keeps the words of the cadence rule', [rf5 && rf5.reason, rf5 && rf5.detail], ['cadence-too-coarse', OC.oxyCadenceRefusal(mk(5))]);
+        T.eq('computeRefusal names a file with no row apart from a coarse one', [OC.oxyComputeRefusal({ rows: [] }).reason, OC.oxyComputeRefusal(null).reason], ['no-rows', 'no-rows']);
+        T.eq('CONTROL · computeRefusal is null for the 1 Hz and the 4 s night', [OC.oxyComputeRefusal({ rows: mk(1) }), OC.oxyComputeRefusal({ rows: mk(4) })], [null, null]);
+        T.eq('compute without the flag still answers null for both refusals', [_oc.compute({ rows: mk(5) }), _oc.compute({ rows: [] })], [null, null]);
+        var cx5 = _oc.compute({ rows: mk(5) }, { refusal: true }),
+          cx0 = _oc.compute({ rows: [] }, { refusal: true });
+        T.eq(
+          'compute with refusal: true returns the coarse refusal by name, apart from the empty one',
+          [cx5 && cx5.refused, cx5 && cx5.reason, cx5 && /^cadence-too-coarse: one reading each 5 s/.test(cx5.detail || ''), cx0 && cx0.reason],
+          [true, 'cadence-too-coarse', true, 'no-rows']
+        );
+        var cx4 = _oc.compute({ rows: mk(4) }, { refusal: true });
+        T.ok(
+          'CONTROL · compute with refusal: true still exports the 4 s night',
+          !!cx4 && cx4.refused === undefined && cx4.schema && cx4.schema.name === 'ganglior.node-export',
+          cx4 ? Object.keys(cx4).slice(0, 4).join(',') : 'null'
+        );
+      }
       /* MINUTE STAMPS · sixty rows on one stamp have a median step of 0, so nothing is claimed about them. */
       var minute = mk(1).map(function (r) {
         var m = Math.floor(r.tMs / 60000) * 60000;
@@ -23050,6 +23369,15 @@
           '2 glycemic events · 288 readings'
         );
         T.eq('…and no count when the export carries none', SUM({ schema: { node: 'GlucoDex' }, ganglior_events: [{}, {}], recording: { events: 2 } }), '2 glycemic events');
+        var oxyNight = function (odi, mn) {
+          return { odi4: { rate: odi }, stats: { minSpo2: mn } };
+        };
+        var oxySum = function (nights) {
+          return SUM({ schema: { node: 'OxyDex' }, nights: nights });
+        };
+        T.eq('the OxyDex line of one night is unchanged', oxySum([oxyNight(4, 88)]), 'ODI 4 · minSpO₂ 88%');
+        T.eq('…two nights: the line says which night it shows', oxySum([oxyNight(4, 88), oxyNight(9, 70)]), 'night 1 of 2 · ODI 4 · minSpO₂ 88%');
+        T.eq('…and an absent lowest value has no unit', oxySum([oxyNight(4, null)]), 'ODI 4 · minSpO₂ —');
         T.eq('the HRVDex line prints its measurement count', SUM({ schema: { node: 'HRVDex' }, ganglior_events: [{}], recording: { measurements: 41 } }), '1 events · 41 measurements');
         T.eq('…and an absent count is not 0 measurements', SUM({ schema: { node: 'HRVDex' }, ganglior_events: [{}], recording: {} }), '1 events');
         T.eq('SignalOrchestrate · a PSL split name keeps its instant', FS('Polar_H10_AAAAAAAA_20260919_183658_ECG.txt'), U(2026, 8, 19, 18, 36, 58));
@@ -48947,6 +49275,14 @@
         var _noRule = 'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule\n' + iso(T0) + ';channel 0;100;0;9;1;1;stuck\n';
         T.eq('…and a sidecar with NO rule line (comparable:false, never a default min_run)', JSON.stringify(P._parsePinnedRuns(_noRule)), JSON.stringify(env.PPGDSP.parsePinnedRuns(_noRule)));
       } else T.ok('PPGDSP.parsePinnedRuns reachable for the parity compare', false, 'the two copies are ungated in this runner');
+      // ∅ An empty value field is an absent value, not a run held at 0 (Tern #25122). A written 0 stays 0.
+      var heldOf = function (v) {
+        var r = P._parsePinnedRuns(['# stream=ppg2w min_run=8', '2026-01-01T00:00:00;ch0;' + v + ';10;20;a;b;c'].join('\n'));
+        return [r.rows.length, r.rows.length ? r.rows[0].value : 'no row', r.malformed];
+      };
+      T.eq('∅ an empty value field gives null and keeps the run', heldOf(''), [1, null, false]);
+      T.eq('∅ …a field of spaces reads the same way', heldOf('  '), [1, null, false]);
+      T.eq('∅ …and a written 0 stays a value', heldOf('0'), [1, 0, false]);
       T.ok('no sidecar → null, never an empty observation', P._parsePinnedRuns(undefined) === null);
       /* ∅ ruling 2026-11-26 (board #9027): a PRESENT, EMPTY sidecar is a named refusal on both copies,
          and the parity gate reads it too — the writer stamps its header on open, so 0 bytes is a
@@ -61544,9 +61880,37 @@
       );
       T.ok('…a refused rate travels as null with its reason', axOf(regular).ppm === null && /^drawn-axis/.test(axOf(regular).ppmReason), JSON.stringify(axOf(regular)));
       T.ok('…and a night with no log carries no such key', !('hostAxis' in O.attachHostAxis({ recording: {} }, {}).recording));
+      // ∅ The app's key is always there: a refused axis names its reason.
+      var why = function (nights) {
+        var b = O.hostAxisBlock(nights);
+        return [b.ok, b.ppm, b.ppmReason];
+      };
+      T.eq('the export of a night with no log names the reason', why([{}]), [false, null, 'no-ring-clock-log']);
+      T.eq('…and names no source and no anchor count', [O.hostAxisBlock([{}]).source, O.hostAxisBlock([{}]).anchors], [null, null]);
+      T.eq(
+        'an export with no night says so',
+        [why([]), why(null)],
+        [
+          [false, null, 'no-night'],
+          [false, null, 'no-night']
+        ]
+      );
+      T.eq('…and so does an export of two nights, even when each has an axis', why([{ rtcDrift: d }, { rtcDrift: d }]), [false, null, 'multiple-nights']);
+      var few = O.rtcDrift(
+        nightOf(),
+        log(2, 10, function () {
+          return 1.2;
+        })
+      );
       T.ok(
-        'the app exports the same block, for one night only',
-        /hostAxis: nights\.length === 1 \? OxyDex\.attachHostAxis\(/.test((env.sources && env.sources['oxydex-app.js']) || ''),
+        '…a log with too few reads keeps its own reason and its count',
+        /^too-few-reads/.test(O.hostAxisBlock([{ rtcDrift: few }]).ppmReason) && O.hostAxisBlock([{ rtcDrift: few }]).anchors === 2,
+        JSON.stringify(O.hostAxisBlock([{ rtcDrift: few }]))
+      );
+      T.eq('…and one night with an axis gives the block of attachHostAxis', O.hostAxisBlock([{ rtcDrift: d }]), axOf(d));
+      T.ok(
+        'the app exports the same block, through the one function that also names a refusal',
+        /hostAxis: OxyDex\.hostAxisBlock\(nights\)/.test((env.sources && env.sources['oxydex-app.js']) || ''),
         'the app is the only road on which a night meets its log'
       );
       var attached = { stats: { startTs: T0, durationMin: 480 }, sqCensus: dead && O.sqCensus([{ tMs: T0, spo2: 96, hr: 60, motion: 0 }]), _o2BinSource: true };
@@ -76560,7 +76924,7 @@
       // 4 · the T-Index card reads its own guard at both value sites
       T.ok('ANTI-VACUITY \u00b7 the T90 guard line is still the one that nulls the value', rnd.indexOf('var _t90pct = _t90 && _t90.pct != null ? _t90.pct : null;') !== -1);
       T.eq('the guard line holds the ONLY two reads of the raw block', rnd.split('_t90.pct').length - 1, 2);
-      T.ok('an absent T90 renders an em dash with no percent sign beside it', rnd.indexOf("(_t90pct == null ? '\u2014' : _t90pct + '%')") !== -1);
+      T.ok('an absent T90 renders an em dash with no percent sign beside it', rnd.indexOf("(_t90pct == null ? '\u2014' : escHTML(_t90pct) + '%')") !== -1);
 
       // 5 · the profile caption agrees with its own count, and 0 days is a measurement
       T.eq('the profile span starts as null, never 0', _oxProf.split('var span = null;').length - 1, 1);
@@ -110436,7 +110800,7 @@
         var at = h.indexOf('>Motion %<');
         return at < 0 ? 'ABSENT' : h.slice(Math.max(0, at - 160), h.indexOf('m-unit', at) + 60);
       };
-      T.ok('CONTROL · a measured motion share of 0 % prints and grades good', /good[^>]*>0%</.test(mot(0)), mot(0));
+      T.ok('CONTROL · a measured motion share of 0 % prints, and it has no grade', />0%</.test(mot(0)) && !/(good|warn|bad)[^>]*>0%</.test(mot(0)), mot(0));
       T.ok('a condemned motion column prints the em-dash, the reason and no grade', /—/.test(mot(null)) && /no motion column in this file/.test(mot(null)) && !/null%|good/.test(mot(null)), mot(null));
     });
 
@@ -110563,7 +110927,7 @@
           // oxydex-profile.js owns the altitude shift; 0 is its sea-level answer
           'function upSpo2Adj() { return 0; }\nvar UP = {};\n' +
             src +
-            '\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxySleepGradeMin: oxySleepGradeMin, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+            '\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
         )(
           win,
           docStub,
@@ -110653,14 +111017,30 @@
         'no recorded total beside the span'
       );
       T.ok('CONTROL · two contiguous nights print no recorded total', !/recorded\)/.test(M.oxyClinicalSummary({ events: [] }, [NA, NB])), 'a recorded note on contiguous nights');
+      /* Tern #25706 F3: the readiness tile prints the recording span (registry `duration`), not sleep
+         time, so it is labelled "Recorded" and carries no sleep grade. OX-6 S3 still holds: the
+         label names a hole in the envelope. */
       T.ok(
-        'OX-6 · the readiness tile grades the recorded time and labels it',
-        M.oxySleepGradeMin({ durationMin: 480, recordedMin: 300 }) === 300 &&
-          M.oxySleepGradeMin({ durationMin: 480 }) === 480 &&
-          M.oxySleepGradeMin({ durationMin: 480, recordedMin: 479.5 }) === 480 &&
-          /sev\(oxySleepGradeMin\(s0\)/.test(src) &&
-          /\(recNote \? ' · ' \+ recNote : ''\)/.test(src),
-        'the Sleep tile still grades the envelope'
+        'OX-6 · F3 · the readiness tile is labelled Recorded, names a hole, and is badged as the span',
+        /rs-label">Recorded' \+\s*\(recNote \? ' · ' \+ recNote : ''\)/.test(src) && /<div class="rs-val">' \+\s*evBadge\('duration'\)/.test(src),
+        'the tile lost its label, its hole note or its duration badge'
+      );
+      T.ok('F3 · …and no tile is labelled Sleep or graded by the sleep bands', !/rs-label">Sleep/.test(src) && src.indexOf('oxySleepGradeMin') === -1, 'the span is still graded as sleep');
+      T.eq('N1 · the tile rounds whole minutes first: 479.6 min reads 8h00m, never 7h60m', M.oxyFmtHm(479.6), '8h00m');
+      T.ok('N1 · …and the tile prints through that formatter', /evBadge\('duration'\) \+\s*oxyFmtHm\(s0\.durationMin\)/.test(src), 'the tile splits the minutes itself again');
+      /* Tern #25706 F2: Restless Windows counts over the windows that HAVE a motion share. */
+      T.eq(
+        'F2 · the count is of the READ windows, and the unread ones are named',
+        M.oxyRestlessOf({ windows: [{ motionPct: 0 }, { motionPct: 3 }, { motionPct: null }] }),
+        'of 2 read (30min) · 1 unread'
+      );
+      T.eq('F2 · control · a night with every window read names no unread count', M.oxyRestlessOf({ windows: [{ motionPct: 0 }, { motionPct: 3 }] }), 'of 2 read (30min)');
+      T.ok('F2 · …and the Restless Windows card prints through it', /metric\('Restless Windows', mp\.restlessWindows, oxyRestlessOf\(mp\)/.test(src), 'the card still divides by every window');
+      /* Tern #25706 F1: an unread heatmap window is not a still one. */
+      T.ok(
+        'F1 · an unread heatmap window draws hollow, not in the colour of 0 % motion',
+        /if \(w\.motionPct == null\) bg = 'transparent;border:1px dashed/.test(src) && src.indexOf('w.motionPct == null ? 0 :') === -1,
+        'an unread window still takes the ramp colour of a still one'
       );
       T.ok(
         'OX-6 · the night header and the Duration tile name it too',
@@ -110898,6 +111278,17 @@
       T.eq('stage depth · a stage with no depth writes its row and does not throw', dr[0], '  Nadir@REM (deepest% / mean% / n),depth not recorded / 3');
       T.eq('stage depth · the mean divides by the events with a depth, and the row names them', dr[1], '  Nadir@Light (deepest% / mean% / n),7.0 / 6.0 / 4 (depth on 2)');
       T.eq('stage depth · CONTROL · a fully measured stage keeps its bytes', dr[2], '  Nadir@Deep (deepest% / mean% / n),4.0 / 3.0 / 3');
+      /* ∅ The CS score of the same CSV: its block is cut from the page source and run with the real `csvNum`. */
+      var numFn = (String((env.sources || {})['oxydex-util.js'] || '').match(/^function csvNum\(v\) \{[\s\S]*?^\}\n/m) || [''])[0];
+      var psCut = (appSrc25.match(/ {4}if \(n\.patScore\) \{\n[\s\S]*?\n {4}\}\n/) || [''])[0];
+      T.ok('CS cell · ANTI-VACUITY · the helper and the block were cut from their sources', numFn.length > 0 && /PATTERN SCORES/.test(psCut));
+      var csCell = function (cs) {
+        var lines = [];
+        new Function('lines', 'n', numFn + psCut)(lines, { patScore: { csScore: cs, csLabel: 'L' } });
+        return lines[2];
+      };
+      T.eq('CS cell · a null score writes an empty cell', csCell(null), '  Cheyne-Stokes Score (0-3),');
+      T.eq('CS cell · CONTROL · a measured 0 is written', csCell(0), '  Cheyne-Stokes Score (0-3),0');
       var noDur = M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0);
       var durAt = noDur.indexOf('>Duration</div>');
       var durCard = durAt < 0 ? '' : noDur.slice(durAt, durAt + 200);
@@ -110976,7 +111367,7 @@
             'smoothVals',
             'sanitizeFname',
             src +
-              '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxySleepGradeMin: oxySleepGradeMin, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+              '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
           )(
             win,
             docStub,
@@ -111034,7 +111425,7 @@
         var pill = src.slice(src.indexOf('var readScore = n.karv'), src.indexOf('var leftHtml ='));
         T.ok(
           'BDG-3 · the night-row pill grades the score that it prints',
-          /evBadge\(n\.karv \? 'Recovery Readiness' : 'Sleep Stability'\)/.test(pill) && /readBadge \+ '💪 ' \+ readScore/.test(pill),
+          /evBadge\(n\.karv \? 'Recovery Readiness' : 'Sleep Stability'\)/.test(pill) && /readBadge \+ '💪 ' \+ escHTML\(readScore\)/.test(pill),
           pill.slice(0, 700)
         );
       }
@@ -112871,7 +113262,7 @@
              blind the moment the strings were reworded — caught only because the ANTI-VACUITY count
              below is an assertion rather than a comment. Keying on the lead's SHAPE survives any
              rewording, which is the whole point of having a source leg. */
-          return /return n\.patScore \?/.test(l) && /(csScore|uarsScore|csLabel|uarsLabel)/.test(l);
+          return /return n\.patScore\b[^?]*\?/.test(l) && /(csScore|uarsScore|csLabel|uarsLabel)/.test(l);
         });
         T.ok('ANTI-VACUITY · the CS lead string is found by the scan (the UARS lead left with #25122 card 8)', leadLines.length === 1, leadLines.length + ' found');
         T.ok(
@@ -112903,6 +113294,13 @@
         };
         // the qualifier still FIRES at the same gate — this is a wording fix, not a retune
         T.ok('csScore 2 still emits a CS qualifier (the >= 2 gate is unchanged)', /CS pattern indicators/.test(imp(2, 0)));
+        // ∅ The lead on the CS score: a null score is stated, and a measured one keeps its count.
+        var csLead = function (cs) {
+          var lead = [{ key: 'cs', label: 'Cheyne-Stokes', score: 5, detail: '' }];
+          return bi({ stats: { minSpo2: 90 }, patScore: { csScore: cs } }, lead, lead);
+        };
+        T.ok('a null CS score leads with "CS unavailable"', /CS unavailable/.test(csLead(null)) && !/null/.test(csLead(null)), csLead(null));
+        T.ok('CONTROL · a CS score of 1 leads with its count', /CS indicators 1\/3/.test(csLead(1)), csLead(1));
         T.ok('csScore 1 emits none — the gate is >= 2, not >= 1', !/CS pattern/.test(imp(1, 0)));
         T.ok('csScore 3 emits it too', /CS pattern indicators/.test(imp(3, 0)));
         // …and it now SURFACES the score it is asserting from, rather than a bare adjective
@@ -118316,6 +118714,374 @@
        label rather than an absent one, and that label rides into every event's meta.position and
        weights OSA confidence downstream. Measured on the planted night below: a blanked 5 minutes in
        the middle of a supine night reported `lateral` — a posture change the wearer never made. */
+    group('OxyDex page — each stored value of a loaded night is escaped, and the trends read the dates', 'oxydex-render · oxydex-fusion · oxydex-dsp · made-up input · adversarial', function (T) {
+      var OXY = env.OxyDex || {},
+        bare = OXY._bare || null;
+      var src = String((env.sources || {})['oxydex-render.js'] || '');
+      T.ok('ANTI-VACUITY · the render source, the loader and the DSP reach this lane', src.length > 100000 && !!bare && !!bare.parseCSV && !!bare.processNight && !!OXY.loadOwnExport);
+      if (!(src && bare && bare.parseCSV && OXY.loadOwnExport)) return;
+      var els = {};
+      function el(id) {
+        if (!els[id])
+          els[id] = {
+            style: { setProperty: function () {} },
+            classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+            dataset: {},
+            children: [],
+            innerHTML: '',
+            appendChild: function () {},
+            insertBefore: function () {},
+            setAttribute: function () {},
+            addEventListener: function () {},
+            querySelector: function () {
+              return null;
+            },
+            querySelectorAll: function () {
+              return [];
+            }
+          };
+        return els[id];
+      }
+      var doc = {
+        getElementById: el,
+        querySelector: function () {
+          return null;
+        },
+        querySelectorAll: function () {
+          return [];
+        },
+        createElement: function () {
+          return el('made');
+        },
+        addEventListener: function () {},
+        body: el('body'),
+        head: el('head')
+      };
+      var shelf = {};
+      /* The render file writes `reviewView` on the namespace of its window. The realm has its own object, so that
+         write does not reach the shared `OxyDex`, where a later group would find it. */
+      var ns = Object.create(OXY);
+      ns.setHooks = function () {};
+      var shared = OXY.reviewView;
+      var win = { OxyDex: ns, addEventListener: function () {}, document: doc, allNights: shelf, UP: {}, _gcWin: 999, _gcSmooth: false, _lineChartCache: {}, _hrvChartUid: 0 };
+      win.window = win.self = win.globalThis = win;
+      win.localStorage = {
+        getItem: function () {
+          return null;
+        },
+        setItem: function () {}
+      };
+      win.requestAnimationFrame = function () {};
+      win.DexKernel = env.DexKernel || env.KERNEL;
+      win.MetricRegistry = env.MetricRegistry;
+      win.OxyRegistry = env.OxyRegistry;
+      /* The real page modules share one scope through `window`. The fusion and the render file call each
+         other, so a lookup resolves at the call, as in the page. */
+      var scope = new Proxy(win, {
+        has: function (o, k) {
+          return typeof k === 'string' && k in o && !(k in Object.prototype);
+        }
+      });
+      var esc = null,
+        M = null,
+        realmErr = '';
+      try {
+        ['dex-escape.js', 'oxydex-util.js', 'sq-table.js', 'oxydex-profile.js', 'oxydex-fusion.js', 'oxydex-render.js'].forEach(function (f) {
+          var code = String((env.sources || {})[f] || '');
+          if (!code) throw new Error('no source: ' + f);
+          var tail = '';
+          if (f === 'oxydex-util.js') tail = '\nObject.assign(window, { escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname });';
+          if (f === 'oxydex-render.js')
+            tail = '\nreturn { renderAll: renderAll, lineChart: lineChart, spikeTimeline: spikeTimeline, pb: oxyPbTrendCard, sol: oxySolTrendCard, odi4: oxyOdi4DeltaCard };';
+          var out = new Function('__scope', 'with (__scope) { return (function () {' + code.replace(/^import[\s\S]*?;\s*$/gm, '').replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '') + tail + '\n})(); }')(
+            scope
+          );
+          if (out) M = out;
+        });
+        esc = win.escHTML;
+      } catch (e) {
+        realmErr = String((e && e.stack) || e);
+      }
+      T.ok('the render module loads in this realm', !!M, realmErr);
+      T.ok('...and it does not change the shared OxyDex namespace', OXY.reviewView === shared && ns.reviewView !== shared);
+      if (!M) return;
+
+      // ── a made-up night, seven hours at one row a second ──
+      function p2(v) {
+        return String(v).padStart(2, '0');
+      }
+      var csv = 'Time,Oxygen Level,Pulse Rate,Motion\n',
+        t0 = Date.UTC(2024, 2, 20, 22, 0, 0),
+        rnd = 7;
+      for (var i = 0; i < 7 * 3600; i++) {
+        rnd = (rnd * 1103515245 + 12345) % 2147483648;
+        var D = new Date(t0 + i * 1000),
+          c = i % 600;
+        var sp = 96 - (rnd / 2147483648 > 0.9 ? 1 : 0) - (c > 300 && c < 330 ? 5 : 0);
+        var hr = 58 + Math.round(4 * Math.sin(i / 700)) + (c > 325 && c < 340 ? 9 : 0);
+        csv += p2(D.getUTCHours()) + ':' + p2(D.getUTCMinutes()) + ':' + p2(D.getUTCSeconds()) + ' ' + p2(D.getUTCDate()) + '/03/2024,' + sp + ',' + hr + ',' + (i % 50 ? 0 : 9) + '\n';
+      }
+      var parsed = bare.parseCSV(csv, { name: 'made-up.csv' });
+      var clean = JSON.stringify(bare.oxyBuildNightElement(bare.processNight(parsed.rows || parsed, 'made-up.csv')));
+      function load(night) {
+        return OXY.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'OxyDex', version: '1' }, recording: { startEpochMs: 0 }, nights: [].concat(night) });
+      }
+      function page(night, change) {
+        var r = load(night);
+        if (!r.ok) return null;
+        if (change) r.nights.forEach(change);
+        Object.keys(shelf).forEach(function (k) {
+          delete shelf[k];
+        });
+        r.nights.forEach(function (n) {
+          shelf[n.date] = n;
+        });
+        win._oxyReview = r;
+        el('results').innerHTML = '';
+        M.renderAll();
+        return el('results').innerHTML;
+      }
+      var MARK = '<i data-x="1">';
+      var base = page(JSON.parse(clean)) || '';
+      T.ok('ANTI-VACUITY · the made-up night draws a page with its detail', base.indexOf('ndh-date') > 0 && base.length > 50000 && base.indexOf('Error') < 0, base.length + ' ' + base.slice(0, 300));
+      // each field, whatever its type; of a list the first member
+      var paths = [];
+      (function walk(o, p) {
+        Object.keys(o).forEach(function (k) {
+          if (Array.isArray(o) && +k > 0) return;
+          if (o[k] && typeof o[k] === 'object') walk(o[k], p.concat(k));
+          else paths.push(p.concat(k));
+        });
+      })(JSON.parse(clean), []);
+      var raw = [],
+        refused = [],
+        shown = 0;
+      paths.forEach(function (p) {
+        var n = JSON.parse(clean),
+          o = n;
+        for (var j = 0; j < p.length - 1; j++) o = o[p[j]];
+        var last = p[p.length - 1];
+        o[last] = (o[last] == null ? '' : o[last]) + MARK;
+        var h = null;
+        try {
+          h = page(n);
+        } catch (_e) {
+          h = '';
+        }
+        if (h === null) refused.push(p.join('.'));
+        else if (h.indexOf(MARK) >= 0) raw.push(p.join('.'));
+        else if (h.indexOf(esc(MARK)) >= 0) shown++;
+      });
+      T.ok('ANTI-VACUITY · the walk marks each field, and many of them reach the page as text', paths.length > 500 && shown > 60, paths.length + ' fields, ' + shown + ' shown');
+      T.eq('#26018-2 · no field of a stored night reaches the page as markup', raw.join(' '), '');
+      // Tern #26081 R1: a helper that escapes its value got a value with a span in it
+      T.eq('#26081-R1 · the clean night shows the reader no markup as text', (base.match(/&(?:amp;)?lt;\/?[a-z][^&]{0,60}/g) || []).join(' | '), '');
+      T.ok('#26081-R1 · …and T<90% has its note in a small span', /nr-kpi-val[^>]*>[\d.]+% <span style="[^"]*">[^<]* measured<\/span>/.test(base), (/T&lt;90%[\s\S]{0,200}/.exec(base) || [])[0]);
+      T.eq('#26018-2 · the loader refuses one field, the date', refused.join(' '), 'date');
+
+      // ── the date itself ──
+      function withDate(d) {
+        var n = JSON.parse(clean);
+        n.date = d;
+        return n;
+      }
+      var no = load(withDate('20/03/2024'));
+      T.eq(
+        '#26081-R2 · only a day that the calendar has loads',
+        ['2024-13-45', '2024-02-31', '2023-02-29', '2024-00-10', '2024-02-29', '2024-12-31']
+          .map(function (d) {
+            return load(withDate(d)).ok;
+          })
+          .join(' '),
+        'false false false false true true'
+      );
+      T.eq('#26018-2 · an export with a date in another form is refused by name', JSON.stringify([no.ok, no.reason]), '[false,"bad-date"]');
+      T.ok('CONTROL · a date of the clock loads', load(withDate('2024-03-20')).ok === true);
+      T.ok('CONTROL · the word for a night with no stamp loads', load(withDate('Unknown')).ok === true);
+      var lines = bare.parseJSONL([JSON.stringify({ date: '2024-03-20', stats: {} }), JSON.stringify({ date: '20 March', stats: {} })].join('\n'));
+      T.eq('#26018-2 · a line file skips the line and counts it', JSON.stringify([lines.length, lines.unloaded.badDate, lines.unloaded.failed]), '[1,1,0]');
+
+      // ── point 1 · the page holds its nights newest first ──
+      function val(h) {
+        return (/m-val[^>]*>([^<]*)</.exec(h) || [])[1];
+      }
+      function unit(h) {
+        return (/m-unit[^>]*>([^<]*)</.exec(h) || [])[1];
+      }
+      function night(date, v) {
+        return { date: date, osc: { episodeCount: v }, sleepArch: { solMin: v }, odi4: { rate: v } };
+      }
+      // 1 per day: day 0, 1 and 11, so a fit over the list index reads 5.5
+      var up = [night('2024-03-31', 21), night('2024-03-21', 11), night('2024-03-20', 10)];
+      T.eq('#26018-1 · PB Trend: a rise has a plus sign and the slope per day', JSON.stringify([val(M.pb(up)), unit(M.pb(up))]), '["+1","episodes per day · 3 nights"]');
+      T.eq('#26018-1 · SOL Trend: the same', JSON.stringify([val(M.sol(up)), unit(M.sol(up))]), '["+1","min per day · 3 nights"]');
+      T.eq('#26018-1 · ODI-4 Δ: newest less oldest, with both dates', JSON.stringify([val(M.odi4(up)), unit(M.odi4(up))]), '["+11","/hr change · 2024-03-20 → 2024-03-31"]');
+      var down = [night('2024-03-31', 10), night('2024-03-21', 20), night('2024-03-20', 21)];
+      T.eq('CONTROL · a fall has a minus sign', JSON.stringify([val(M.pb(down)), val(M.odi4(down))]), '["-1","-11"]');
+      T.eq('#26018-1 · a night with no date is left out', M.pb(up.concat([night('Unknown', 900)])) + M.odi4(up.concat([night('Unknown', 900)])), M.pb(up) + M.odi4(up));
+      T.eq('#26018-1 · the order of the list does not matter', M.pb([up[1], up[2], up[0]]), M.pb(up));
+      T.eq('#26018-1 · nights of one date make no trend', M.pb([up[0], up[0], up[0]]) + M.odi4([up[0], up[0]]), '');
+      T.ok('#26018-1 · the three cards have no colour', !/m-val[^"]*(good|warn|bad)/.test(M.pb(up) + M.sol(up) + M.odi4(up) + M.pb(down) + M.odi4(down)));
+
+      // ── points 3 to 10 ──
+      var svgY = function (h) {
+        return (h.match(/<circle[^>]* cy="([-0-9.]+)"/g) || []).map(function (c) {
+          return +/cy="([-0-9.]+)"/.exec(c)[1];
+        });
+      };
+      var H = +(/viewBox="0 0 \d+ (\d+)"/.exec(M.lineChart([{ label: 'a', color: '#fff', values: [1, 2] }], ['2024-03-20', '2024-03-21'], {})) || [])[1];
+      var low = svgY(M.lineChart([{ label: 'a', color: '#fff', values: [95, 71, 104] }], ['2024-03-20', '2024-03-21', '2024-03-22'], { yMin: 90, yMax: 100 }));
+      T.ok(
+        '#26018-3 · a value beyond a fixed limit stays inside the plot',
+        low.length >= 3 &&
+          low.every(function (y) {
+            return y >= 0 && y <= H;
+          }),
+        H + ' ' + low.join(' ')
+      );
+      T.ok(
+        '#26018-3 · T95% has a chart of its own, and the mean SpO₂ chart does not name it',
+        src.indexOf("chartTitle('T95% Time Below 95% per Night'") > 0 && src.indexOf("chartTitle('Mean SpO₂ % per Night'") > 0
+      );
+
+      function line(events, spikes) {
+        var h = M.spikeTimeline([
+          {
+            date: '2024-03-20',
+            desat: {
+              events: events.map(function (hm) {
+                return { startTMs: Date.UTC(2024, 2, hm < 12 ? 21 : 20, 0, hm * 60), depth: 5, duration: 20 };
+              })
+            },
+            spikes: (spikes || []).map(function (hm) {
+              return { mfm: hm * 60, peak: 80, baseline: 60 };
+            })
+          }
+        ]);
+        return {
+          x: (h.match(/<circle cx="([-0-9.]+)"/g) || []).map(function (c) {
+            return Math.round(+/"([-0-9.]+)"/.exec(c)[1]);
+          }),
+          hours: (h.match(/>(\d\d)h</g) || []).join('').replace(/[<>]/g, '')
+        };
+      }
+      var usual = line([20, 2, 8]);
+      T.eq('CONTROL · the usual axis is 20:00 to 08:00', JSON.stringify([usual.x, usual.hours]), '[[54,519,984],"20h22h00h02h04h06h08h"]');
+      var early = line([19.5, 8]);
+      T.ok('#26018-4 · an event at 19:30 stands on the left, and one at 08:00 on the right', early.x[0] > 54 && early.x[0] < 120 && early.x[1] === 984, JSON.stringify(early));
+      var wide = line([], [15, 11]);
+      T.eq('#26018-4 · the axis grows to hold a spike at 15:00 and one at 11:00', JSON.stringify([wide.x, wide.hours]), '[[54,984],"16h18h20h22h00h02h04h06h08h10h"]');
+
+      function many(change) {
+        return page(['2024-03-20', '2024-03-21', '2024-03-22'].map(withDate), change) || '';
+      }
+      [null, 1, 9].forEach(function (score) {
+        var h = many(function (n) {
+          n.summary.overallScore = score;
+        });
+        var borders = (
+          h.match(/<div class="proj-card proj-[a-z]+"><div class="proj-header"><span class="cat-tag cat-[a-z]+">[^<]*<\/span><span class="proj-title">(?:Oxygen|Cardio|Sleep)</g) || []
+        ).map(function (b) {
+          return /proj-card proj-([a-z]+)/.exec(b)[1];
+        });
+        T.ok('#26018-7 · overall score ' + score + ' gives the Smart Summary cards a neutral border', borders.length === 9 && !/good|warn|bad/.test(borders.join(' ')), borders.join(' '));
+      });
+      var edge = page(withDate('2024-03-20'), function (n) {
+        n.odi4.rate = 5;
+      });
+      T.ok(
+        '#26018-8 · a value on an edge has the colour of its tile only',
+        /ss-kpi warn[^>]*>(?:(?!ss-kpi )[\s\S])*?ODI-4 Rate<\/div><div class="ss-kpi-val"><span class="cv-neutral">5\/hr/.test(edge) && !/cv-(good|warn|bad)/.test(edge)
+      );
+      T.ok('#26018-9 · no legend gives a limit for NSI or SFI', !/<30 green|<3 good/.test(many()) && /osc episodes\)\/hr<\/div>/.test(many()));
+      var gap = many(function (n) {
+        if (n.date === '2024-03-21') n.karv = null;
+        else n.karv = { readiness: 70, hrMax: 180, mafHR: 130, zones: { z2: { low: 108, high: 126 } } };
+      });
+      var kChart = gap.slice(gap.indexOf('id="sec-karv"'));
+      kChart = kChart.slice(0, kChart.indexOf('chart-legend'));
+      T.eq('#26018-10 · the readiness chart keeps the absent night on its axis', (kChart.match(/>03-\d\d<\/text>/g) || []).join(' '), '>03-20</text> >03-21</text> >03-22</text>');
+      T.eq('#26018-10 · …and no line crosses it', (kChart.match(/<path[^>]* d="M[^"]*[LC]/g) || []).length, 0);
+
+      // a value with no cited limit has no colour, at both ends of its range and in each place
+      var NEUTRAL = [
+        'T90',
+        'T<90%',
+        'T90% Time',
+        'T90 time',
+        'ODI-3',
+        'ODI-3 Rate',
+        'HR-Var',
+        'HRsl',
+        'pNN3',
+        'pNN3-equiv',
+        'HR Floor',
+        'NSI',
+        'NSI Mean',
+        'SFI',
+        'Frag Index',
+        'WASO',
+        'WASO %',
+        'WASO Win',
+        'RMSSD',
+        'RMSSD proxy',
+        'Motion',
+        'Motion %',
+        'SleepEff',
+        'Sleep Eff',
+        'Restless Windows',
+        'Arousal Index'
+      ];
+      var seen = {},
+        graded = [];
+      function scan(h) {
+        var re = /<(?:div|span) class="((?:ss-kpi|metric|nr-kpi|nr-chip|opc-kpi|readiness-subscore|readiness-zones|nr-advanced)(?: [^"]*)?)"/g,
+          at = [];
+        h.replace(re, function (_all, cls, pos) {
+          at.push([pos, cls]);
+          return '';
+        });
+        at.forEach(function (a, i) {
+          var block = h.slice(a[0], i + 1 < at.length ? at[i + 1][0] : a[0] + 700);
+          var label = (/class="(?:ss-kpi-label|m-label|nr-kpi-label|opc-kpi-l|rs-label|k-lab|chip-label)[^"]*"[^>]*>(?:<[^>]*>)*([^<]*)/.exec(block) || [])[1];
+          if (label === undefined) return;
+          label = label.replace('&lt;', '<').trim();
+          if (NEUTRAL.indexOf(label) < 0) return;
+          seen[label] = 1;
+          var cls = (block.match(/class="[^"]*"/g) || []).slice(0, 6).join(' ');
+          if (/[" -](good|warn|bad|ok|g|w|r)[" ]/.test(cls)) graded.push(label + ' ' + cls);
+        });
+      }
+      // four nights, so the multi-night cards draw too
+      [0, 1e4].forEach(function (v) {
+        [true, false].forEach(function (arch) {
+          var nights = ['2024-03-20', '2024-03-21', '2024-03-22', '2024-03-23'].map(withDate);
+          scan(
+            page(nights, function (n) {
+              n.stats.t90pct = n.stats.motionPct = v;
+              if (n.odi3) n.odi3.rate = v;
+              ['hrSdnn', 'pnn3', 'hrSlope', 'hrFloor'].forEach(function (k) {
+                n.hrv[k] = v;
+              });
+              n.comp = Object.assign({}, n.comp, { nsi: v, sfi: v });
+              n.sleepArch = arch ? { wasoMin: v, solMin: v, ultradianCycles: 1, ultradianValleys: 1 } : null;
+              n.motion = { windows: [], restlessWindows: v ? 3 : 0, arousalIndex: v ? 60 : 0, totalWindows: 12 };
+              n.motSleep = { sleepEff: v ? 95 : 50, wasoPct: v, wasoWindows: v, posShifts: 1, longestSleepMin: 60 };
+              n.hrAdv = Object.assign({}, n.hrAdv, { rmssd: v });
+            }) || ''
+          );
+        });
+      });
+      T.eq('#26018-5,6 · no value without a cited limit has a colour', graded.join(' | '), '');
+      T.eq(
+        'ANTI-VACUITY · the scan met each of these labels',
+        NEUTRAL.filter(function (l) {
+          return !seen[l];
+        }).join(' '),
+        ''
+      );
+    });
+
     /* ════ SEAM-SIDECAR-NODE-COVERAGE §6.1 — THE OXYDEX LEG IS AN ANNOTATION, NEVER A READER ═════
        (board #3933, the D17 seam audit; the four groups above are ECGDex #4406, PpgDex #4441,
        MotionDex #4453 and PulseDex.) Four nodes publish the `recording.validity` seam keys and
@@ -118380,7 +119146,7 @@
             'smoothVals',
             'sanitizeFname',
             src +
-              '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyMeasuredSpan: oxyMeasuredSpan, oxyT90Cls: oxyT90Cls, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
+              '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
           )(
             { OxyDex: { _bare: bare, setHooks: function () {} }, OxyRegistry: OR },
             docStub,
@@ -118434,7 +119200,7 @@
         T.eq('fit · …and no card is drawn: no fit, no Best, no Worst', JSON.stringify(cards(none)), '[]');
         T.ok(
           'fit · …and the block says why the trend is absent',
-          none.indexOf('fewer than two nights carry a stability score') >= 0 && none.indexOf('data-refused="too-few-scored-nights"') >= 0,
+          none.indexOf('fewer than two dates carry a stability score') >= 0 && none.indexOf('data-refused="too-few-scored-nights"') >= 0,
           none.slice(-220)
         );
         T.ok('fit · …with no direction glyph and no slope', !/📈|📉|➡|\/night/.test(none), none.slice(-220));
@@ -118457,7 +119223,7 @@
         T.ok('extremes · no em dash score on either card', mixed.indexOf('score —') < 0);
         T.eq('CONTROL · three scores draw all four cards', JSON.stringify(cards(mixed)), '["Best Night","Worst Night","Stability R²","Trend"]');
         /* OX-7 S1 — the list is newest first (60, 88, 42), and the fit reads it oldest first. */
-        var fit = bare.linReg([42, 88, 60]);
+        var fit = bare.linReg([42, 88, 60]); // three nights in a row, so the index is the day
         T.eq('CONTROL · the Trend card prints the slope of the scored nights only', valOf(mixed, 'Trend'), String(fit.slope > 0 ? '+' + fit.slope : fit.slope));
         T.eq('CONTROL · the R² card prints that fit', valOf(mixed, 'Stability R²'), String(fit.r2));
         T.ok('CONTROL · a fitted block prints its trend line and no refusal', /mns-trend-icon/.test(mixed) && mixed.indexOf('data-refused') < 0);
@@ -118467,14 +119233,26 @@
         // ── OX-7 S1 · the fit reads the nights in date order ──
         var rising = M.oxyMnsOverview([night('2026-11-05', 90), night('2026-11-04', 80), night('2026-11-03', 70), night('2026-11-02', 60), night('2026-11-01', 50)]);
         T.eq('OX-7 S1 · a series that rises 10 points a night has a slope of +10', valOf(rising, 'Trend'), '+10');
-        T.ok('OX-7 S1 · …and reads Improving', /📈 Improving \(\+10\/night over 5 scored nights\)/.test(rising), (/mns-trend-txt">([^<]*)/.exec(rising) || [])[1]);
-        T.ok('OX-7 S1 · …and never Declining', rising.indexOf('Declining') < 0, 'a rising series reads Declining');
+        T.ok('OX-7 S1 · …and reads Rising', /📈<\/span><span class="mns-trend-txt">Rising \(\+10 per day over 5 scored nights\)/.test(rising), (/mns-trend-txt">([^<]*)/.exec(rising) || [])[1]);
+        T.ok('OX-7 S1 · …and never Falling', rising.indexOf('Falling') < 0, 'a rising series reads Falling');
         var falling = M.oxyMnsOverview([night('2026-11-03', 50), night('2026-11-02', 60), night('2026-11-01', 70)]);
-        T.ok('CONTROL · a series that falls 10 points a night reads Declining', /📉 Declining \(-10\/night over 3 scored nights\)/.test(falling), (/mns-trend-txt">([^<]*)/.exec(falling) || [])[1]);
+        T.ok(
+          'CONTROL · a series that falls 10 points a night reads Falling',
+          /📉<\/span><span class="mns-trend-txt">Falling \(-10 per day over 3 scored nights\)/.test(falling),
+          (/mns-trend-txt">([^<]*)/.exec(falling) || [])[1]
+        );
         var shuffled = M.oxyMnsOverview([night('2026-11-02', 60), night('2026-11-05', 90), night('2026-11-01', 50), night('2026-11-04', 80), night('2026-11-03', 70)]);
         T.eq('OX-7 S1 · the order is the date of each night, not the order of the list', valOf(shuffled, 'Trend'), '+10');
         var holed = M.oxyMnsOverview([night('2026-11-05', 90), night('2026-11-04'), night('2026-11-03', 70), night('2026-11-02', 60), night('2026-11-01', 50)]);
-        T.eq('OX-7 S1 · the slope card says how many nights the fit read', unitOf(holed, 'Trend'), 'pts/night · 4 scored nights');
+        T.eq('OX-7 S1 · the slope card says how many nights the fit read', unitOf(holed, 'Trend'), 'pts/day · 4 scored nights');
+        // Tern #26081, note 1: the days are the x of the fit, and no slope has a colour
+        var spaced = M.oxyMnsOverview([night('2026-11-21', 90), night('2026-11-11', 70), night('2026-11-01', 50)]);
+        T.eq('#26081-1 · 20 points in ten days is +2 per day, not +20 per night', valOf(spaced, 'Trend') + ' ' + unitOf(spaced, 'Trend'), '+2 pts/day · 3 scored nights');
+        T.ok('#26081-1 · the Trend card has no colour, for a rise and for a fall', !/m-val[^"]*(good|warn|bad)[^>]*>[+-]/.test(rising + falling) && />\+10</.test(rising) && />-10</.test(falling));
+        var undated = M.oxyMnsOverview([night('Unknown', 5), night('2026-11-02', 60), night('2026-11-01', 50)]);
+        T.eq('#26081-1 · a night with no date is not in the fit', valOf(undated, 'Trend') + ' ' + unitOf(undated, 'Trend'), '+10 pts/day · 2 scored nights');
+        var flat = M.oxyMnsOverview([night('2026-11-02', 60), night('2026-11-01', 60)]);
+        T.ok('#26081-1 · a slope of zero reads Flat', /mns-trend-txt">Flat \(0 per day over 2 scored nights\)/.test(flat), (/mns-trend-txt">([^<]*)/.exec(flat) || [])[1]);
         T.eq('OX-7 S1 · …and so does the fit card', unitOf(holed, 'Stability R²'), 'regression fit · 4 scored nights');
 
         // ── OX-7 S2 · T90 names its measured seconds, and a flagged night takes no good class ──
@@ -118490,33 +119268,9 @@
           '60 min measured | 1h00m measured | 8h00m measured'
         );
         T.eq('OX-7 S2 · a measured zero is named, not hidden', M.oxyMeasuredNote({ spo2MeasuredSec: 0 }), '0 s measured');
-        T.eq('OX-7 S2 · the night row carries the note in its small span', M.oxyMeasuredSpan({ spo2MeasuredSec: 3 }), ' <span style="opacity:.65;font-size:.7em">3 s measured</span>');
-        T.eq('CONTROL · no count gives the night row no span', M.oxyMeasuredSpan({ t90pct: 0 }), '');
-        T.ok('OX-7 S2 · the night row prints the span after its share', src.indexOf("nrKpi('T<90%', s.t90pct + '%' + oxyMeasuredSpan(s), oxyT90Cls(n,") >= 0);
+        T.ok('OX-7 S2 · the night row gives its tile the note as text', src.indexOf("nrKpi('T<90%', s.t90pct + '%', '', oxyMeasuredNote(s))") >= 0);
         T.eq('CONTROL · a night with no count gets no note', M.oxyMeasuredNote({ t90pct: 0 }) + M.oxyMeasuredNote(null) + M.oxyMeasuredNote({ spo2MeasuredSec: NaN }), '');
-        var NFA = {
-          flags: [
-            { code: 'ODI4_BORDERLINE', sev: 'warn' },
-            { code: 'NOT_FULLY_ASSESSED', sev: 'info' }
-          ]
-        };
-        var FULL = { flags: [{ code: 'OK', sev: 'ok' }] };
-        T.eq('OX-7 S2 · a flagged night takes no good class', JSON.stringify([M.oxyT90Cls(NFA, 'g'), M.oxyT90Cls(NFA, 'good'), M.oxyT90Cls(NFA, 'ok')]), '["","",""]');
-        T.eq(
-          'OX-7 S2 · …and keeps a warn and a bad class',
-          JSON.stringify([M.oxyT90Cls(NFA, 'w'), M.oxyT90Cls(NFA, 'r'), M.oxyT90Cls(NFA, 'warn'), M.oxyT90Cls(NFA, 'bad')]),
-          '["w","r","warn","bad"]'
-        );
-        T.eq(
-          'CONTROL · a fully assessed night keeps its good class',
-          JSON.stringify([M.oxyT90Cls(FULL, 'g'), M.oxyT90Cls(FULL, 'good'), M.oxyT90Cls({}, 'g'), M.oxyT90Cls(null, 'good')]),
-          '["g","good","g","good"]'
-        );
-        T.ok(
-          'OX-7 S2 · the night row and the T90 tile call both helpers',
-          /oxyT90Cls\(n, s\.t90pct === 0 \? 'g'/.test(src) && /'time <90%' \+ \(oxyMeasuredNote\(s\)/.test(src) && (src.match(/(?<!function )oxyT90Cls\(\s*n,/g) || []).length === 2,
-          'a T90 site grades with no flag test'
-        );
+        T.ok('OX-7 S2 · the T90 tile prints the note', /'time <90%' \+ \(oxyMeasuredNote\(s\)/.test(src));
 
         // ── OX-7 S3 · each rolling point carries the number of nights it averaged ──
         var mean2 = function (m) {
@@ -147435,7 +148189,8 @@
       T.eq('the paired-event count agrees with the confirmed count', shipped.pairedEvents, 4);
       T.eq('the ECG side is dated onto the SpO2 night', shipped.pairedEcgDate, '2026-06-13');
       T.eq('median desat-to-arousal latency, in seconds', shipped.desatArousalLatencySec, 1);
-      T.eq('an apnea type the pair can actually support', shipped.apneaType, 'mixed / co-incident');
+      // The ECG of the pair records no duration: no shared window, no chance level, so no type (FU-3, Tern #26462)
+      T.eq('no apnea type over pairs with no chance level, and the reason is there', [shipped.apneaType, shipped.apneaTypeReason], [null, 'no-shared-window']);
       /* THE STAGES OF THE PAIR ARE THE NETWORK'S SINCE KL-4c-2. With the rule stager the four nadirs
          fell in two stage buckets. With the stage series of the built-in network all four fall in
          Light on this night. The block is still keyed by stage: the key is a stage name, and the
@@ -147506,6 +148261,14 @@
          no-null-key discipline ECGDex applies on its own side. */
       var noBasis = blockOf({ ap: { cvhrIndex: null, cvhrEvents: null }, latencies: [], stageAgg: {}, t: {} });
       T.ok('a CVHR refusal carries no cvhrHours key at all, not a null one', !('cvhrHours' in noBasis.ecgApnea), 'ecgApnea = ' + JSON.stringify(noBasis.ecgApnea));
+      /* OF-1 (Tern #26476) · the page refuses a text in a CVHR field, so the export must refuse it too. */
+      var screenOf = function (ap) {
+        return JSON.stringify(blockOf({ ap: ap, latencies: [], stageAgg: {}, t: {} }).ecgApnea);
+      };
+      T.eq('OF-1 · a text in each CVHR field exports null, and no cvhrHours key', screenOf({ cvhrIndex: '7', cvhrEvents: '6', cvhrHours: '7.5' }), '{"cvhrIndex":null,"cvhrEvents":null}');
+      T.eq('OF-1 · …and so does a negative number', screenOf({ cvhrIndex: -3, cvhrEvents: -6, cvhrHours: -1 }), '{"cvhrIndex":null,"cvhrEvents":null}');
+      T.eq('OF-1 · a field that the ECG file does not have stays absent, not null', screenOf({ cvhrEvents: 6 }), '{"cvhrEvents":6}');
+      T.eq('OF-1 · CONTROL · a measured 0 is kept in all three', screenOf({ cvhrIndex: 0, cvhrEvents: 0, cvhrHours: 0 }), '{"cvhrIndex":0,"cvhrEvents":0,"cvhrHours":0}');
       var markOf = function (v) {
         return blockOf({ ap: { cvhrIndex: 3, cvhrEvents: 6, cvhrEventsOnCorrected: v }, latencies: [], stageAgg: {}, t: {} }).ecgApnea;
       };
@@ -147529,6 +148292,332 @@
       ['desatArousalLatencySec', 'nadirDepthByStage', 'hypoxicDosePerEvent'].forEach(function (k) {
         T.ok('oxydex-app.js no longer builds `' + k + '` inline', appSrc.indexOf(k + ':') === -1, 'the app still assembles the block itself');
       });
+    });
+
+    group('OxyDex fusion · the chance level of the confirmed count is the shifted surges (Tern #25970 §5)', 'oxydex-fusion · chance · null-model', function (T) {
+      var W = typeof globalThis !== 'undefined' ? globalThis : {};
+      var cf = typeof env.oxyComputeFusion === 'function' ? env.oxyComputeFusion : W.oxyComputeFusion;
+      var blk = typeof env.oxyEcgFusionBlock === 'function' ? env.oxyEcgFusionBlock : W.oxyEcgFusionBlock;
+      if (!env.nodeFs && typeof cf !== 'function') {
+        T.skip('oxydex-fusion co-loaded', 'Node-lane only: the browser lane loads oxydex-fusion.js as text (SOURCE_FILES)');
+        return;
+      }
+      T.ok('fusion · oxyComputeFusion and oxyEcgFusionBlock are reachable', typeof cf === 'function' && typeof blk === 'function');
+      if (typeof cf !== 'function' || typeof blk !== 'function') return;
+      var t0 = Date.UTC(2026, 5, 12, 22, 0, 0),
+        H8 = 8 * 3600000;
+      var seed = 12345;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      var times = function (k, span) {
+        var out = [];
+        for (var i = 0; i < k; i++) out.push(t0 + Math.floor(rnd() * span));
+        return out.sort(function (a, b) {
+          return a - b;
+        });
+      };
+      var night = function (dms, durMin) {
+        return {
+          t0Ms: t0,
+          stats: { durationMin: durMin != null ? durMin : 480 },
+          hrv: {},
+          hb: { total: 100 },
+          desat: {
+            events: dms.map(function (t) {
+              return { tMs: t, depth: 5 };
+            })
+          }
+        };
+      };
+      var ecg = function (sms, durMin) {
+        return {
+          recording: { startEpochMs: t0, durationMin: durMin },
+          ganglior_events: sms.map(function (t) {
+            return { impulse: 'autonomic_surge', tMs: t };
+          }),
+          apnea: { cvhrEvents: 4 },
+          hrv: { time: {} },
+          cardiorespiratory: {}
+        };
+      };
+      var desats = times(40, H8 - 120000);
+      var linked = desats.map(function (t) {
+        return t + 20000;
+      });
+      // 1 · a TRUE link at a high surge rate: 40 linked surges plus 360 unrelated ones (about 50 per hour).
+      // The old model (rate × window, capped at 1) expected 40 of 40 here and called this "at/below chance".
+      var busy = linked.concat(times(360, H8)).sort(function (a, b) {
+        return a - b;
+      });
+      var A = cf(night(desats), ecg(busy, 480));
+      T.eq('a true link: every desaturation finds a surge', A.confirmed, 40);
+      T.eq('…the chance level uses the 80 fixed shifts', A.chanceShifts, 80);
+      T.ok('…the shifted surges expect fewer than the real count', A.expectedConfirmed != null && A.expectedConfirmed < 40, String(A.expectedConfirmed));
+      T.ok('…p is at its floor of 1/81, below 0.05', A.pSpurious != null && A.pSpurious < 0.05, String(A.pSpurious));
+      T.eq('…so the count is ASSERTED (the old model withheld it)', A.belowChance, false);
+      // 2 · CONTROL · the same busy train with no link: no detection.
+      var B = cf(night(desats), ecg(times(400, H8), 480));
+      T.ok('control · unrelated surges match some desaturations', B.confirmed > 0, String(B.confirmed));
+      T.eq('control · …and the count is NOT asserted', B.belowChance, true);
+      T.ok('control · …with an expected count and a p beside it', B.expectedConfirmed != null && B.pSpurious != null && B.pSpurious >= 0.05, B.expectedConfirmed + ' / ' + B.pSpurious);
+      // 3 · a shift that wraps to within 90 s of no shift stays out: a 310 s shared window.
+      var shortD = [t0 + 100000, t0 + 200000],
+        S = cf(night(shortD), ecg([t0 + 110000, t0 + 210000], 310 / 60));
+      T.ok('a shift that wraps to under 90 s stays out (fewer than 80 shifts)', S.chanceShifts > 0 && S.chanceShifts < 80, String(S.chanceShifts));
+      // 3b · a TIE counts: k is the shifts AT or above the count (Tern #27898). One desaturation has one surge
+      // 20 s after it. The other surge, 320 s before it, comes into the match limits (-15 s to 60 s) at a shift
+      // of 305 s to 380 s. That span holds 13 primes: 307 311 313 317 331 337 347 349 353 359 367 373 379. The
+      // most that one desaturation can match is one surge, so each of the 13 is a tie: p = (1 + 13) / 81.
+      var dT = t0 + H8 / 2,
+        TI = cf(night([dT]), ecg([dT - 320000, dT + 20000], 480));
+      T.eq('tie · one confirmed count and all 80 shifts', [TI.confirmed, TI.chanceShifts], [1, 80]);
+      T.eq('tie · a shifted count that EQUALS the real count goes into p: 14/81', TI.pSpurious, +(14 / 81).toFixed(3));
+      T.eq('tie · …so one pair that the shifts also give is not asserted', TI.belowChance, true);
+      // 4 · ∅ no shared window ⇒ no chance level, a named reason, and the count is not asserted.
+      var N = cf(night(desats), ecg(linked, null));
+      T.eq('no ECG duration: the expected count is null, never a number', N.expectedConfirmed, null);
+      T.eq('…p is null', N.pSpurious, null);
+      T.eq('…the reason is named', N.chanceReason, 'no-shared-window');
+      T.eq('…and the count is not asserted', N.belowChance, true);
+      // FU-3 (Tern #26462) · a type only where the count is asserted; the latency and its pairs stay.
+      var ty = function (F) {
+        return [F.apneaType, F.apneaTypeReason, F.medLat != null, F.latencies.length > 0];
+      };
+      T.eq('type · an asserted count carries its type and no reason', ty(A), ['obstructive-type', null, true, true]);
+      T.eq('type · a count at or below chance carries none', ty(B), [null, 'at-or-below-chance', true, true]);
+      T.eq('type · a count with no chance level carries none', ty(N), [null, 'no-shared-window', true, true]);
+      T.eq('type · no pair, no type', ty(cf(night(desats), ecg([], 480))), [null, 'no-pair', false, false]);
+      T.eq(
+        'type · the export carries the null, its reason and the latency',
+        [blk(N).apneaType, blk(N).apneaTypeReason, blk(N).desatArousalLatencySec, blk(N).pairedEvents],
+        [null, 'no-shared-window', 20, 40]
+      );
+      // 5 · the export carries the count, the expected count and p.
+      var J = blk(A).confirmedApnea;
+      T.ok('export · the block carries the expected count and p', J.expectedByChance === A.expectedConfirmed && J.pChance === A.pSpurious && J.chanceReason === null, JSON.stringify(J));
+      T.eq('export · …and a refused level carries its reason', blk(N).confirmedApnea.chanceReason, 'no-shared-window');
+    });
+
+    group('OxyDex fusion · an absent list gives no count, and a scored desaturation is not a placed one (Lark #26380, Tern #26385)', 'oxydex-fusion · absence · confirmed-apnea', function (T) {
+      var W = typeof globalThis !== 'undefined' ? globalThis : {};
+      var pick = function (k) {
+        return typeof env[k] === 'function' ? env[k] : W[k];
+      };
+      var cf = pick('oxyComputeFusion'),
+        blk = pick('oxyEcgFusionBlock'),
+        csv = pick('oxyConfirmedApneaCsv'),
+        sec = pick('oxyEcgFusionSection'),
+        tbl = pick('buildFullMetricsTable');
+      if (!env.nodeFs && typeof cf !== 'function') {
+        T.skip('oxydex-fusion co-loaded', 'Node-lane only: the browser lane loads oxydex-fusion.js as text (SOURCE_FILES)');
+        return;
+      }
+      var all = [cf, blk, csv, sec, tbl].every(function (f) {
+        return typeof f === 'function';
+      });
+      T.ok('fusion · the five functions are reachable', all);
+      if (!all) return;
+      var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var night = function (o) {
+        var n = {
+          t0Ms: t0,
+          date: '2026-06-10',
+          stats: { durationMin: 480 },
+          hrv: {},
+          desat: {
+            events: [1, 2, 3, 4].map(function (i) {
+              return { tMs: t0 + i * 600000, depth: 4 };
+            })
+          }
+        };
+        Object.keys(o || {}).forEach(function (k) {
+          n[k] = o[k];
+        });
+        return n;
+      };
+      var ecg = function (o) {
+        var e = { recording: { startEpochMs: t0, durationMin: 480 }, hrv: { time: {} }, cardiorespiratory: {} };
+        Object.keys(o || {}).forEach(function (k) {
+          e[k] = o[k];
+        });
+        return e;
+      };
+      var surge = function (ms) {
+        return { impulse: 'autonomic_surge', tMs: ms };
+      };
+      var tile = function (n, e) {
+        var m = sec(n, e).match(/<div class="efz-val ([a-z]*)">([^<]*)<\/div><div class="efz-lbl">(?:<[^>]*>)*Confirmed apnea<\/div><div class="efz-sub">([^<]*)/);
+        return m ? [m[1], m[2], m[3]] : null;
+      };
+      // 1 · F1 — an EMPTY list is a true 0; an ABSENT list is no count.
+      var E = cf(night(), ecg({ ganglior_events: [] }));
+      T.eq('F1 · an empty surge list is a measured 0, with no reason', [E.confirmed, E.confirmReason, E.surgesSeen, E.surgesNoTime], [0, null, 0, 0]);
+      T.eq('F1 · …and its tile keeps the 0 of 4', tile(night(), ecg({ ganglior_events: [] })).slice(0, 2), ['ok', '0/4']);
+      var A = cf(night(), ecg());
+      T.eq('F1 · an absent surge list gives a null count and a named reason', [A.confirmed, A.confirmReason, A.confPct, A.surgesSeen], [null, 'no-surge-list', null, null]);
+      T.eq('F1 · …the count is not asserted', A.belowChance, true);
+      var why = 'the paired ECG file has no event list';
+      T.eq('F1 · …the tile gives the reason and no fraction', tile(night(), ecg()), ['blue', '—', why + ' — no cross-confirmation is asserted']);
+      T.eq('F1 · …the CSV cell gives the same reason', csv(A)[0], '  Confirmed Apnea,not asserted: ' + why);
+      T.ok('F1 · …the story gives the same reason', sec(night(), ecg()).indexOf('no cross-confirmation is asserted this night: ' + why + '.') >= 0);
+      var JA = blk(A).confirmedApnea;
+      T.eq('F1 · …the export carries null, the reason, and no percent', [JA.confirmed, JA.confirmReason, JA.pct, JA.surgesWithNoTime], [null, 'no-surge-list', null, null]);
+      // 2 · F1 — surges with no readable time: all dropped ⇒ no count; some dropped ⇒ the value and the dropped count.
+      var none = ecg({ ganglior_events: [{ impulse: 'autonomic_surge', t: 'xx' }, { impulse: 'autonomic_surge' }] });
+      var U = cf(night(), none);
+      T.eq('F1 · 2 surges and none with a time: null, the reason, 2 seen, 2 left out', [U.confirmed, U.confirmReason, U.surgesSeen, U.surgesNoTime], [null, 'no-surge-time', 2, 2]);
+      T.eq('F1 · …the CSV cell names the 2 surges', csv(U)[0], '  Confirmed Apnea,not asserted: none of the 2 surges of the paired ECG has a readable time');
+      var some = ecg({ ganglior_events: [surge(t0 + 605000), { impulse: 'autonomic_surge', t: 'xx' }] });
+      var P = cf(night(), some);
+      T.eq('F1 · 1 of 2 surges has a time: the count stays, and 1 is counted as left out', [P.confirmed, P.confirmReason, P.surgesNoTime], [1, null, 1]);
+      T.ok('F1 · …the tile shows the left-out surge beside the fraction', /1 ECG surge with no readable time, left out/.test(sec(night(), some)), String(tile(night(), some)));
+      T.eq('F1 · …the CSV has a line for it', csv(P)[4], '  ECG Surges With No Time,1');
+      // 3 · F2 — scored, placed and covered are three counts.
+      var linked = ecg({ ganglior_events: [surge(t0 + 605000)] });
+      var noT0 = night({
+        t0Ms: null,
+        desat: {
+          events: [1, 2].map(function (i) {
+            return { nadirIdx: i * 600, depth: 4 };
+          })
+        }
+      });
+      var Z = cf(noT0, linked);
+      T.eq('F2 · 2 scored desaturations with no time: scored 2, placed 0, a null count and its reason', [Z.desScored, Z.desN, Z.confirmed, Z.confirmReason], [2, 0, null, 'no-desat-time']);
+      var whyD = 'none of the 2 scored desaturations has a time';
+      T.eq('F2 · …the tile gives the reason, not "no scored desaturations"', tile(noT0, linked), ['blue', '—', whyD + ' — no cross-confirmation is asserted']);
+      var LZ = csv(Z);
+      T.eq('F2 · …the CSV gives the reason and the three counts apart', LZ, [
+        '  Confirmed Apnea,not asserted: ' + whyD,
+        '  ECG-Covered Desaturations,0',
+        '  Desaturations (whole night),2',
+        '  Desaturations With A Time,0',
+        '  ECG Surges With No Time,0'
+      ]);
+      T.ok(
+        'F2 · …and each CSV line is two cells',
+        LZ.every(function (l) {
+          return l.split(',').length === 2;
+        }),
+        LZ.join(' | ')
+      );
+      var JZ = blk(Z).confirmedApnea;
+      T.eq('F2 · …the export says 2 scored and 0 placed', [JZ.desaturations, JZ.placedDesaturations, JZ.confirmed, JZ.confirmReason], [2, 0, null, 'no-desat-time']);
+      T.eq('F2 · …and no burden share or dose is given', [Z.hbCov, Z.dosePerEv], [null, null]);
+      // an untimed night whose events carry their OWN stamp is placed (the stamp needs no t0Ms)
+      var own = cf(night({ t0Ms: null }), linked);
+      T.eq('F2 · a night with no t0Ms places the events that have their own stamp', [own.desScored, own.desN, own.confirmed], [4, 4, 1]);
+      // partial: 4 scored, 1 with no stamp and no index
+      var part = night();
+      part.desat.events.push({ depth: 3 });
+      var Q = cf(part, linked);
+      T.eq('F2 · 5 scored and 4 placed: the count stays, and the share divides by the placed', [Q.desScored, Q.desN, Q.coveredDesats, Q.confirmed, Q.coveragePct], [5, 4, 4, 1, 100]);
+      T.ok('F2 · …the tile counts the 1 left out', /1 more scored with no time, left out/.test(sec(part, linked)));
+      T.eq('F2 · a night with an empty desaturation list still says so', csv(cf(night({ desat: { events: [] } }), linked))[0], '  Confirmed Apnea,no scored desaturations this night');
+      // 4 · F3 — an unscored readiness has no status.
+      var row = function (karv) {
+        var m = tbl(night({ karv: karv })).match(/Recovery readiness<\/td>[\s\S]*?<\/tr>/);
+        return m ? m[0] : '';
+      };
+      var un = row({ readiness: null, readinessTier: null, readinessColor: 'neutral' });
+      T.ok('F3 · an unscored readiness shows no FLAG', un.length > 0 && un.indexOf('pill-red') < 0 && un.indexOf('Not scored') >= 0, un);
+      T.ok('F3 · a readiness in the bad band keeps its FLAG', row({ readiness: 30, readinessTier: 'Rest Day', readinessColor: 'bad' }).indexOf('pill-red') >= 0);
+      T.ok('F3 · a good readiness keeps its OK', row({ readiness: 90, readinessTier: 'Peak', readinessColor: 'good' }).indexOf('pill-green') >= 0);
+      // 5 · N1 + N2 — no text of the dropped file reaches the page.
+      var TAG = '<img src=x>';
+      var dirty = ecg({
+        ganglior_events: [surge(t0 + 605000)],
+        apnea: { riskCategory: TAG },
+        hrv: { time: { rmssd: TAG, sdnn: TAG, hr: TAG }, frequency: { respRateEpochStats: { sd: TAG, median: TAG } } },
+        cardiorespiratory: { plvBaseline: TAG, plvDuringSurges: TAG, crcPLV: TAG },
+        personalization: { restingHRNocturnalFloor: TAG, restingHR: TAG }
+      });
+      var dn = night({ hrv: { hrFloor: 50 }, stats: { durationMin: 480, meanHr: 60 } });
+      var H = '';
+      var threw = null;
+      try {
+        H = sec(dn, dirty);
+      } catch (e) {
+        threw = String(e && e.message);
+      }
+      T.eq('N2 · a text in each printed field does not throw', threw, null);
+      T.ok('N1 + N2 · no tag of the file reaches the HTML', H.length > 0 && H.indexOf('<img') < 0, H.slice(0, 200));
+      T.ok('N1 · the sentence "ECG apnea read" is gone', sec(dn, ecg({ ganglior_events: [], apnea: { riskCategory: 'High' } })).indexOf('ECG apnea read') < 0);
+      // 6 · FU-1 (Tern #26448) — the story gives the coverage reason of the tile, and no verdict over surges it could not place.
+      var late = ecg({ recording: { startEpochMs: t0 + 5 * 3600000, durationMin: 60 }, ganglior_events: [surge(t0 + 5 * 3600000 + 60000)] });
+      var HL = sec(night(), late),
+        TL = tile(night(), late);
+      T.eq('FU-1 · an ECG after the last desaturation: the tile gives no coverage', TL && TL.slice(0, 2), ['blue', '—']);
+      T.ok('FU-1 · …the story gives the same reason as the tile', TL != null && HL.indexOf('shared timeline — ' + TL[2] + '.') >= 0, String(TL));
+      T.ok('FU-1 · …and it does not say "non-apneic"', HL.indexOf('non-apneic') < 0);
+      var noWin = ecg({ recording: { startEpochMs: t0 }, ganglior_events: [surge(t0 + 605000)] });
+      var TW = tile(night(), noWin);
+      T.ok(
+        'FU-1 · an ECG with no duration: the story gives the reason of the tile',
+        TW != null && /no usable recording window/.test(TW[2]) && sec(night(), noWin).indexOf('shared timeline — ' + TW[2] + '.') >= 0,
+        String(TW)
+      );
+      // FU-3 (Tern #26462) · this pair has a latency and no chance level: the page gives the latency and names no type.
+      var HT = sec(night(), noWin);
+      T.ok('FU-3 · the latency tile says that there is no type, and why', HT.indexOf('no type: the pairs have no chance level (no-shared-window) · 1 paired event') >= 0);
+      T.ok('FU-3 · …and neither the tiles nor the story name one', !/obstructive-type|central-type|co-incident/.test(HT));
+      var far = ecg({ ganglior_events: [surge(t0 + 7 * 3600000), { impulse: 'autonomic_surge', t: 'xx' }, { impulse: 'autonomic_surge' }, { impulse: 'autonomic_surge', t: '99:00' }] });
+      var FF = cf(night(), far),
+        HF = sec(night(), far);
+      T.eq('FU-1 · 1 placed surge far from each desaturation and 3 with no time: a count of 0 and 3 left out', [FF.confirmed, FF.confirmReason, FF.surgesNoTime], [0, null, 3]);
+      T.ok(
+        'FU-1 · …the story does not say "look non-apneic"',
+        HF.indexOf('look non-apneic') < 0 && HF.indexOf('3 ECG surges have no readable time, so the desaturations are not read as non-apneic.') >= 0
+      );
+      T.ok('FU-1 · CONTROL · with each surge placed and none aligned, the story keeps its sentence', sec(night(), ecg({ ganglior_events: [surge(t0 + 7 * 3600000)] })).indexOf('look non-apneic') >= 0);
+      T.ok('N1 · the story names CVHR, not AHI', sec(dn, ecg({ ganglior_events: [] })).indexOf('CVHR/AHI') < 0);
+      var D = cf(dn, dirty);
+      T.eq('N2 · a text is an absent number in the computation', [D.plvB, D.plvS, D.ecgMeanHr, D.hrDelta, D.ecgFloor], [null, null, null, null, null]);
+      var clean = ecg({
+        ganglior_events: [],
+        hrv: { time: { rmssd: 41.5, sdnn: 60, hr: 58 } },
+        cardiorespiratory: { plvBaseline: 0.5, plvDuringSurges: 0.3, crcPLV: 0.42 },
+        personalization: { restingHR: 49 }
+      });
+      var C = cf(dn, clean);
+      T.eq('N2 · a number passes through unchanged', [C.plvB, C.plvS, C.ecgMeanHr, C.hrDelta, C.ecgFloor], [0.5, 0.3, 58, 2, 49]);
+      T.ok('N2 · …and the page prints it', /Real rMSSD \(ECG\)/.test(sec(dn, clean)) && sec(dn, clean).indexOf('rMSSD 41.5 ms · SDNN 60 ms · mean HR 58 bpm') >= 0);
+    });
+
+    group('OxyDex fusion · a sample rate the DSP assumed prints the em dash (Lark #25664 F1)', 'oxydex-fusion · absence · sample-rate', function (T) {
+      var W = typeof globalThis !== 'undefined' ? globalThis : {};
+      var tbl = typeof env.buildFullMetricsTable === 'function' ? env.buildFullMetricsTable : W.buildFullMetricsTable;
+      if (!env.nodeFs && typeof tbl !== 'function') {
+        T.skip('oxydex-fusion co-loaded', 'Node-lane only: the browser lane loads oxydex-fusion.js as text (SOURCE_FILES)');
+        return;
+      }
+      T.ok('fusion · buildFullMetricsTable is reachable', typeof tbl === 'function');
+      if (typeof tbl !== 'function') return;
+      var row = function (ct) {
+        var h = String(tbl({ stats: {}, hrv: {}, ctPrec: ct })),
+          i = h.indexOf('Sample rate</td>');
+        return i < 0 ? null : h.slice(i, h.indexOf('</tr>', i));
+      };
+      var assumed = row({ ctSource: 'assumed-1Hz', ctCadenceMs: 1000 });
+      T.ok('the Sample rate row is in the table', assumed != null);
+      T.ok('an assumed 1 Hz prints the em dash, not 1.000', !!assumed && assumed.indexOf('<td class="fmt-v">—</td>') !== -1 && assumed.indexOf('1.000') === -1, assumed);
+      T.ok('…and the note names the fallback', !!assumed && assumed.indexOf('no usable stamps') !== -1, assumed);
+      var stamped = row({ ctSource: 'stamps', ctCadenceMs: 1000 });
+      T.ok('control · a STAMPED 1000 ms cadence still prints 1.000 Hz', !!stamped && stamped.indexOf('<td class="fmt-v">1.000</td>') !== -1, stamped);
+      T.eq('the registry grades the sample rate with no good direction', env.OxyRegistry ? env.OxyRegistry.REGISTRY.sampleRate.goodDirection : 'neutral', 'neutral');
+      // Tern #26081, note 3: the full table has no limit and no grade for a value whose limit has no source
+      var full = String(tbl({ stats: { t90pct: 40, minHR: 20, motionPct: 60, t95pct: 90 }, hrv: {}, odi3: { rate: 50 }, motion: { arousalIndex: 70 }, motSleep: { sleepEff: 20 } }));
+      var cells = function (name) {
+        var i = full.indexOf(name + '</td>');
+        return i < 0 ? null : full.slice(full.lastIndexOf('<tr', i), full.indexOf('</tr>', i));
+      };
+      ['T90 (time <90%)', 'ODI-3', 'Motion', 'Arousal index', 'Sleep efficiency'].forEach(function (name) {
+        var c = cells(name) || cells(name.replace('<', '&lt;'));
+        T.ok('#26081-3 · full table · ' + name + ' has no limit and no grade', !!c && c.indexOf('class="pill') < 0 && !/<td>(&lt;|[<≥≤])\s?\d+<\/td>/.test(c), c);
+      });
+      T.ok('#26081-3 · control · T95 keeps the grade of the app’s own limits', (cells('T95 (time &lt;95%)') || '').indexOf('pill pill-red') > 0, cells('T95 (time &lt;95%)'));
     });
 
     group('OxyDex fusion · an unmeasured window, depth or stamp is not a measured 0', 'oxydex-fusion · absence', function (T) {
@@ -147574,17 +148663,22 @@
       };
       var ALLNIGHT = { startEpochMs: t0, durationMin: 600 };
       // 02ff987f1a3b — an unreadable or out-of-range stamp places no surge (it used to land at midnight / roll a day)
+      // Lark #26380 F1 (Tern #26385): the ONE surge of the file is placed nowhere, so no count exists — null with its
+      // reason, where these legs pinned a 0. `surges.length` 0 is the leg's first meaning: the stamp placed no surge.
+      var unread = function (F) {
+        return [F.confirmed, F.surges.length, F.confirmReason];
+      };
       var mid = nightAt([{ tMs: t0 + 2 * 3600000, depth: 6 }]); // a desat at 00:00 the next day
-      T.eq('fusion · a surge stamped "xx:yy" confirms nothing (it read as 00:00)', G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['xx:yy'])).confirmed, 0);
+      T.eq('fusion · a surge stamped "xx:yy" confirms nothing (it read as 00:00)', unread(G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['xx:yy']))), [null, 0, 'no-surge-time']);
       var one = nightAt([{ tMs: t0 + 3 * 3600000, depth: 6 }]); // 01:00 the next day
-      T.eq('fusion · a surge stamped "25:00:00" confirms nothing (Date.UTC rolled it to 01:00)', G.oxyComputeFusion(one, ecg(ALLNIGHT, ['25:00:00'])).confirmed, 0);
+      T.eq('fusion · a surge stamped "25:00:00" confirms nothing (Date.UTC rolled it to 01:00)', unread(G.oxyComputeFusion(one, ecg(ALLNIGHT, ['25:00:00']))), [null, 0, 'no-surge-time']);
       T.eq('fusion · CONTROL · a surge stamped "00:00:00" confirms the 00:00 desat', G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['00:00:00'])).confirmed, 1);
       // the range edges: 23 / 59 / 59 are legal, 60 is not (each bound on its own)
       var edge = nightAt([{ tMs: t0 + 7199000, depth: 6 }]); // 23:59:59
       T.eq('fusion · "23:59:59" is a legal stamp ⇒ confirms the 23:59:59 desat', G.oxyComputeFusion(edge, ecg(ALLNIGHT, ['23:59:59'])).confirmed, 1);
-      T.eq('fusion · "23:60:00" ⇒ null (minute 60), not rolled onto 00:00', G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['23:60:00'])).confirmed, 0);
+      T.eq('fusion · "23:60:00" ⇒ null (minute 60), not rolled onto 00:00', unread(G.oxyComputeFusion(mid, ecg(ALLNIGHT, ['23:60:00']))), [null, 0, 'no-surge-time']);
       var m1 = nightAt([{ tMs: t0 + 3660000, depth: 6 }]); // 23:01:00
-      T.eq('fusion · "23:00:60" ⇒ null (second 60), not rolled onto 23:01', G.oxyComputeFusion(m1, ecg(ALLNIGHT, ['23:00:60'])).confirmed, 0);
+      T.eq('fusion · "23:00:60" ⇒ null (second 60), not rolled onto 23:01', unread(G.oxyComputeFusion(m1, ecg(ALLNIGHT, ['23:00:60']))), [null, 0, 'no-surge-time']);
       // 7fe93fab700e — an ECG with no recorded duration has no window: coverage unknown, not a 0-minute window
       var desats = [];
       for (var i = 0; i < 10; i++) desats.push({ tMs: t0 + (30 + i * 30) * 60000, depth: 6 });
@@ -147595,6 +148689,18 @@
       T.eq('fusion · no ECG window ⇒ coveredDesats null, not all 10', U.coveredDesats, null);
       T.eq('fusion · …so confPct is null, never a green 0 of 10', U.confPct, null);
       T.eq('fusion · …and no burden is scoped to an unknown share', U.hbCov, null);
+      // A start that is a text is no start: `+` joined it to the length, so the window ended far in the future.
+      var TX = G.oxyComputeFusion(nightAt(desats), ecg({ startEpochMs: String(t0), durationMin: 60 }));
+      T.eq('fusion · an ECG start given as a text ⇒ no window, so coverage is unknown', [TX.coveredDesats, TX.confPct], [null, null]);
+      var TD = G.oxyComputeFusion(nightAt(desats), ecg({ startEpochMs: t0, durationMin: '60' }));
+      T.eq('fusion · …and so does a length given as a text', TD.coveredDesats, null);
+      var TS = ecg({ startEpochMs: String(t0), durationMin: 60 });
+      try {
+        setByDate({ 'ecg-1': TS }); // the key the loader gives a start it cannot read
+        T.eq('fusion · an ECG whose start is a text pairs with no night', G.oxyEcgForNight({ t0Ms: t0, date: '2026-06-12', stats: { durationMin: 480 } }), null);
+      } finally {
+        setByDate(undefined);
+      }
       var noDes = G.oxyComputeFusion(nightAt([]), ecg({ startEpochMs: t0, durationMin: 60 }));
       // strict `=== null`: JSON.stringify(NaN) is "null", which let two NaN-producing mutants through a JSON compare
       T.ok('fusion · no desats ⇒ the covered share is undefined ⇒ no whole-night burden per window event', noDes.hbCov === null && noDes.dosePerEv === null, String([noDes.hbCov, noDes.dosePerEv]));
@@ -147632,6 +148738,7 @@
         uns = rowOf(shtml, 'Unstaged');
       T.ok('fusion · REM: the deepest bucket fills 100 % (the max over ALL stages, not the last)', /width:100%/.test(rem) && /−8% deepest · −8% mean · 1×/.test(rem), rem);
       T.ok('fusion · REM is ECG-staged: no "no ECG coverage"', rem !== '' && rem.indexOf('no ECG coverage') < 0, rem);
+      T.ok('fusion · Deep: a stage with no depth has an empty bar', deep.indexOf('efz-stagebar') >= 0 && deep.indexOf('efz-stagefill') < 0, deep);
       T.ok('fusion · Deep: no depth recorded, and no "(depth on 0)"', /depth not recorded · 1×/.test(deep) && deep.indexOf('depth on') < 0, deep);
       T.ok(
         'fusion · Unstaged: deepest 6 (the max, not the first), mean 4.5, every event measured ⇒ no "(depth on")',
@@ -188569,12 +189676,96 @@
        recorded from the code cannot notice the code being wrong:
          Tanaka 2001    HRmax = 208 − 0.7 × age      → age 49 ⇒ round(173.7) = 174
          Uth-Sørensen   VO2max = 15.3 × HRmax/HRrest → 15.3 × 174/60 = 44.37 ⇒ 44.4  */
+    /* Kestrel #27795 — six low rows of the ledger: a stored count of 0, the reasons of the cross-night census,
+       and two registry entries whose best value is in the middle. */
+    group('OxyDex · an absent cross-night value names its reason, and a stored count of 0 stays 0', 'oxydex-dsp · oxydex-cross · oxydex-registry · absence', function (T) {
+      var OD = env.OxyDex,
+        B = (OD && OD._bare) || {},
+        OX = env.OXYCross;
+      if (typeof B.processNight !== 'function' || !OX || !B.oxyBuildNightElement || !B.parseJSONL) {
+        T.ok('the OxyDex DSP and OXYCross are reachable', false, 'not loaded — this group must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var mk = function (day, n, spo2, hr, motion) {
+        var rows = [];
+        for (var i = 0; i < n; i++)
+          rows.push({ tMs: t0 + day * 86400000 + i * 1000, t: new Date(t0 + day * 86400000 + i * 1000), spo2: typeof spo2 === 'function' ? spo2(i) : spo2, hr: hr, motion: motion });
+        return B.processNight(rows, 'made-up-' + day + '.csv');
+      };
+      var good = mk(0, 900, 95, 60, 0),
+        empty = mk(1, 900, null, null, null),
+        few = mk(
+          2,
+          900,
+          function (i) {
+            return i < 30 ? 95 : null;
+          },
+          60,
+          0
+        );
+      T.eq('CONTROL · a measured night carries no reason key', 'absentReasons' in good, false);
+      T.eq('a night with no reading names one reason for each absent metric', empty.absentReasons, {
+        odi4: 'no-measured-spo2',
+        meanSpo2: 'no-measured-spo2',
+        t90: 'no-measured-spo2',
+        nsi: 'no-measured-component',
+        sleepEff: 'motion-column-absent',
+        meanHr: 'no-measured-pulse',
+        pbIndex: 'no-measured-spo2'
+      });
+      T.eq('30 measured seconds are too few for an ODI, and the mean is still a value', [few.absentReasons, few.stats.meanSpo2], [{ odi4: 'under-60-measured-seconds' }, 95]);
+      var el = B.oxyBuildNightElement(empty),
+        back = B.parseJSONL(JSON.stringify(el))[0];
+      T.eq('the export carries the reasons, and a reload keeps them', [el.absentReasons, back.absentReasons], [empty.absentReasons, empty.absentReasons]);
+      T.eq('CONTROL · the export of a measured night has no such key', 'absentReasons' in B.oxyBuildNightElement(good), false);
+
+      var block = OX.crossNightBlock([good, empty, few]);
+      T.eq('the census counts the two causes of the absent ODI-4', block.metrics.odi4.droppedItems.byReason, { 'no-measured-spo2': 1, 'under-60-measured-seconds': 1 });
+      if (env.CrossNightEnvelope || block.metrics.odi4.refused)
+        T.eq('…and the envelope explains both', block.metrics.odi4.refused, { n: 2, byReason: { 'no-measured-spo2': 1, 'under-60-measured-seconds': 1 }, unexplained: 0 });
+      var old = { t0Ms: t0, stats: { meanSpo2: null, startTs: t0 }, sleepWakeReason: 'motion-column-stuck' };
+      var oldB = OX.crossNightBlock([good, few, old]);
+      T.eq('an older night with no reason counts as no-value', oldB.metrics.meanSpo2.droppedItems.byReason, { 'no-value': 1 });
+      T.eq('…and its motion reason explains the sleep efficiency', oldB.metrics.sleepEff.droppedItems.byReason, { 'motion-column-stuck': 1 });
+      T.eq(
+        'a reason beside a present value is not counted',
+        OX.crossNightBlock([good, few, Object.assign({}, good, { absentReasons: { meanHr: 'no-measured-pulse' } })]).metrics.meanHr.droppedItems.byReason,
+        {}
+      );
+
+      var reN = function (v) {
+        var e = JSON.parse(JSON.stringify(B.oxyBuildNightElement(good)));
+        e.hrv = Object.assign({}, e.hrv, { n: v });
+        return B.parseJSONL(JSON.stringify(e))[0].hrv.n;
+      };
+      T.eq('a stored HRV sample count of 0 reloads as 0', reN(0), 0);
+      T.eq('CONTROL · a count of 700 stays, and an absent count is null', [reN(700), reN(null)], [700, null]);
+
+      var REG = String((env.sources || {})['oxydex-registry.js'] || '');
+      if (!REG) T.skip('oxydex-registry.js source', 'sources not provided in this runner');
+      else
+        ['hrAsym', 'sqDrift'].forEach(function (id) {
+          var m = REG.match(new RegExp('\\n    ' + id + ": \\{[\\s\\S]*?goodDirection: '(\\w*)'"));
+          T.eq(id + ' is best in the middle, so the registry names no better side', m && m[1], 'neutral');
+        });
+    });
+
     group('OxyDex computeVO2maxEstimate — the formula and its refusals', 'oxydex-dsp · vo2max', function (T) {
       var O = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var B = (O && (O._bare || O)) || {};
       var fn = B.computeVO2maxEstimate;
       T.ok('OxyDex._bare.computeVO2maxEstimate reachable', typeof fn === 'function', 'export computeVO2maxEstimate from oxydex-dsp.js');
-      if (typeof fn === 'function') {
+      if (typeof fn !== 'function') return;
+      /* The record asks a hook who gave the age and the sex, and an earlier group can leave an entered profile
+         in the shared store. This group sets its own hook, so the record is the same alone and in a full run. */
+      var hooks0 = O.getHooks();
+      O.setHooks({
+        upVO2category: function () {
+          return { cat: 'Fair', pct: '10–25th', assumed: ['sex', 'age'], label: 'Fair (made-up tier)' };
+        }
+      });
+      try {
         var mkRows = function (n, hr, motion) {
           var out = [];
           for (var i = 0; i < n; i++) out.push({ hr: hr, motion: motion === undefined ? 0 : motion, spo2: 96 });
@@ -188585,6 +189776,7 @@
         // ── the formula, at a hand-derived point ──
         var r = fn(mkRows(1800, 60), HRV0, null, null, 49);
         T.ok('a 1800-row motion-free night yields an estimate', r != null, JSON.stringify(r));
+        T.eq('the record names the facts that nobody entered, from the hook of this group', (r || {}).vo2Assumed, ['sex', 'age']);
         T.eq('Tanaka HRmax = round(208 − 0.7·49) = 174', (r || {}).hrMax, 174);
         T.eq('Uth-Sørensen 15.3 × 174/60 = 44.4 ml/kg/min', (r || {}).vo2max != null ? (r || {}).vo2max : (r || {}).vo2est, 44.4);
         T.eq('HRrest is the 5th-percentile motion-free HR (all rows 60 ⇒ 60)', (r || {}).hrRest, 60);
@@ -188628,6 +189820,8 @@
         var rS = fn(spread, HRV0, null, null, 49);
         T.eq('spread night · HRrest is the 5th percentile (50), NOT the median (80)', (rS || {}).hrRest, 50);
         T.eq('spread night · 15.3 × 174/50 = 53.2 ml/kg/min', (rS || {}).vo2max != null ? (rS || {}).vo2max : (rS || {}).vo2est, 53.2);
+      } finally {
+        O.setHooks(hooks0);
       }
     });
 
@@ -188924,7 +190118,7 @@
         var b = a < 0 ? -1 : R.indexOf('\n}', a);
         if (a >= 0 && b > a) {
           try {
-            fn = new Function(R.slice(a, b + 2) + '\nreturn _vo2RangeHtml;')();
+            fn = new Function('escHTML', R.slice(a, b + 2) + '\nreturn _vo2RangeHtml;')(String);
           } catch (_e) {
             fn = null;
           }
@@ -189433,7 +190627,7 @@
       var aai = R.match(/metric\(\s*'AAI',[\s\S]*?'bad'\s*\)/);
       T.ok('R · the AAI tile extracted', !!aai);
       if (aai) {
-        var tile = new Function('cx', 'var metric = function (l, v, u, c) { return [v, c]; }; return ' + aai[0] + ';');
+        var tile = new Function('cx', 'var escHTML = String; var metric = function (l, v, u, c) { return [v, c]; }; return ' + aai[0] + ';');
         T.eq('R · AAI null ⇒ a dash and no class, not "null" coloured good', JSON.stringify(tile({ autoArousalIdx: null })), '["—",""]');
         T.eq('R · CONTROL · AAI 1.5 ⇒ good', JSON.stringify(tile({ autoArousalIdx: 1.5 })), '[1.5,"good"]');
         T.eq('R · AAI 2 ⇒ warn (< 2 is strict)', JSON.stringify(tile({ autoArousalIdx: 2 })), '[2,"warn"]');
@@ -189441,15 +190635,23 @@
       }
       // e8e638a9f50d — an unmeasured threshold row reads "not measured", not a green 0 %
       var tix = block('[95, 94, 93, 92, 91, 90, 89, 88, 85, 80].forEach(function (t) {', '});');
-      var tic = block('function tiClass(pct, thr) {', '}');
-      T.ok('R · the T-index rows and tiClass extracted', !!(tix && tic));
-      if (tix && tic) {
-        var rowsOf = new Function('n', tic + ' var html = ""; ' + tix + ' return html;');
+      T.ok('R · the T-index rows extracted', !!tix);
+      if (tix) {
+        var rowsOf = new Function('n', 'var escHTML = String; var html = ""; ' + tix + ' return html;');
         var none = rowsOf({ tIdx: {} });
         T.eq('R · no tIdx entries ⇒ ten "not measured" rows', (none.match(/not measured/g) || []).length, 10);
         T.ok('R · …and no 0 % row', none.indexOf('>0 %<') < 0, none.slice(0, 200));
         var one = rowsOf({ tIdx: { 90: { pct: 2.5, secs: 900 } } });
         T.ok('R · CONTROL · a measured T90 still renders its figure', one.indexOf('>2.5 %<') >= 0);
+        // Tern #26081 R3: the ten rows had a colour, and no source stands beside its limits
+        var each = [0, 0.05, 2, 60].map(function (v) {
+          var m = {};
+          [95, 94, 93, 92, 91, 90, 89, 88, 85, 80].forEach(function (t) {
+            m[t] = { pct: v, secs: 1 };
+          });
+          return rowsOf({ tIdx: m });
+        });
+        T.ok('#26081-R3 · no T-Index row has a colour, at any value', !/pf-pos|pf-neg|pf-bg (ok|warn|bad)/.test(each.join('')) && (each.join('').match(/pf-neutral/g) || []).length === 40);
         var nul = rowsOf({ tIdx: { 90: { pct: null, secs: null } } });
         T.eq('R · an entry whose pct is null is not measured either (all ten rows)', (nul.match(/not measured/g) || []).length, 10);
       }
@@ -189459,7 +190661,7 @@
       var oscSrc = oi >= 0 && oe > oi ? R.slice(oi, R.lastIndexOf('} else {', oe)) + '}' : null;
       T.ok('R · the periodic-breathing verdict extracted', !!oscSrc);
       if (oscSrc) {
-        var osc = new Function('n', 'var evBadge = function () { return ""; }; var html = ""; ' + oscSrc + ' return html;');
+        var osc = new Function('n', 'var escHTML = String; var evBadge = function () { return ""; }; var html = ""; ' + oscSrc + ' return html;');
         T.ok('R · no oscillation computed ⇒ not measured, never "Clear"', osc({}).indexOf('Clear') < 0 && osc({}).indexOf('not measured') >= 0, osc({}));
         T.ok('R · CONTROL · a computed search with 0 flagged windows ⇒ Clear', osc({ osc: { episodeCount: 0 } }).indexOf('Clear') >= 0);
       }
@@ -189546,10 +190748,10 @@
         : null;
       if (motion) {
         T.eq('render · an UNMEASURED motion share earns no band (the DSP nulls it deliberately)', JSON.stringify(motion(null)), '["\u2014","neutral"]');
-        T.eq('render · CONTROL · 5 % => good', JSON.stringify(motion(5)), '[5,"good"]');
-        T.eq('render · CONTROL · 15 % => warn', JSON.stringify(motion(15)), '[15,"warn"]');
-        T.eq('render · CONTROL · 25 % => bad', JSON.stringify(motion(25)), '[25,"bad"]');
-        T.eq('render · CONTROL · a measured 0 % is good, not absent', JSON.stringify(motion(0)), '[0,"good"]');
+        T.eq('render · CONTROL · a motion share of 5 % prints with no grade, because no source gives a limit', JSON.stringify(motion(5)), '[5,"neutral"]');
+        T.eq('render · CONTROL · a motion share of 15 % prints with no grade, because no source gives a limit', JSON.stringify(motion(15)), '[15,"neutral"]');
+        T.eq('render · CONTROL · a motion share of 25 % prints with no grade, because no source gives a limit', JSON.stringify(motion(25)), '[25,"neutral"]');
+        T.eq('render · CONTROL · a measured 0 % prints as 0, not as absent', JSON.stringify(motion(0)), '[0,"neutral"]');
       }
 
       // ── SITE 3 · the spike-timeline dot ──
@@ -196676,7 +197878,23 @@
          qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The behavior protected is ensuring that the csScore field is properly initialized to 0 instead of causing a ru */
       {
         var out = NS._bare.computePatternScores(null);
-        T.eq('OxyDex._bare.computePatternScores(null) → out.csScore', JSON.stringify(out.csScore), '0');
+        // ∅ No input is no reading: the score is null since 2026-12-26 (it was 0, "no indicator met").
+        T.eq('OxyDex._bare.computePatternScores(null) → no indicator read', out, { csScore: null, csLabel: 'no indicator could be read', csRead: 0 });
+        // Readable inputs that meet no indicator keep the measured 0, with four indicators read.
+        var none = NS._bare.computePatternScores({ pbCycleLen: null }, { episodeCount: 0 }, { crcIdx: 0.9 }, [], { rate: 12 });
+        T.eq('…four read and none met is a measured 0', none, { csScore: 0, csLabel: '0/3 indicators', csRead: 4 });
+        // Six episodes with no pulse: the arousal and the coupling indicator have no answer.
+        var part = NS._bare.computePatternScores({ pbCycleLen: 60 }, { episodeCount: 6 }, { crcIdx: null, divergePct: null }, [], { rate: 12 });
+        T.eq('…a part that is read states its count', part, { csScore: 1, csLabel: '1/3 indicators (2 of 4 read)', csRead: 2 });
+        // An absent ODI-4 with six episodes has no answer; an ODI-4 of 12 rules the indicator out alone.
+        var odiOnly = NS._bare.computePatternScores(null, null, null, [], { rate: 12 });
+        T.eq('…one measured input that rules an indicator out is a reading', odiOnly, { csScore: 0, csLabel: '0/3 indicators (1 of 4 read)', csRead: 1 });
+        T.eq('…and an absent ODI-4 beside six episodes is not', NS._bare.computePatternScores(null, { episodeCount: 6 }, null, [], { rate: null }).csRead, 0);
+        // The CS branch asks for 5 episodes, so 4 decide it with no ODI-4. 4 and 5 both decide the arousal branch.
+        var noOdi = function (ep) {
+          return NS._bare.computePatternScores(null, { episodeCount: ep }, null, [], { rate: null }).csRead;
+        };
+        T.eq('…an absent ODI-4 is read beside 4 episodes, and not beside 5', [noOdi(4), noOdi(5)], [2, 1]);
       }
       /* mutant: bool && → ||  @ var periodic = best >= cfg.PB_MIN_CYCLES && cv !== null && cv < cfg.PB_MAX_CYCLE_CV;
          qwen PROPERTY (MODEL-WRITTEN provenance, not a reviewed claim): The function correctly identifies whether SpO2 data shows periodic patterns or not, distinguishing between tru */
@@ -207262,7 +208480,7 @@
         'oxyLoadOwnExport',
         '_o2SplitSessions',
         'console',
-        src.slice(a, b) + '\nreturn readFile;'
+        src.slice(a, b) + '\n' + src.slice(src.indexOf('  function oxyNightDateOk('), src.indexOf('  function parseJSONL(')) + '\nreturn readFile;'
       );
       function run(name, text, own) {
         var win = {};
@@ -207333,6 +208551,14 @@
       var part = run('nights.jsonl', [L1, '{"date": "2026-06-12", "stats": ', '{"note": "no night"}', L2].join('\n'));
       T.ok('MSX-28 · a JSONL file with two good lines still loads both nights', part.got.value && part.got.value.length === 2, JSON.stringify(part.got.value && part.got.value.length));
       T.eq('MSX-28 · …and leaves exactly one parse error for the two lost lines', part.errs.length, 1);
+      var dated = run('one.json', '{"date": "13 June", "stats": {"meanSpo2": 95}}');
+      T.ok(
+        '#26018-2 · one night with a date in another form does not load, and the entry names the date',
+        dated.got.value === null && dated.errs.length === 1 && /not YYYY-MM-DD/.test(String(dated.errs[0])),
+        JSON.stringify([dated.got.value, dated.errs])
+      );
+      var bareNight = run('one.json', '{"date": "13 June", "meanSpo2": 95}');
+      T.ok('#26018-2 · …the same for an object with no stats', bareNight.got.value === null && /not YYYY-MM-DD/.test(String(bareNight.errs[0])), JSON.stringify([bareNight.got.value, bareNight.errs]));
       T.ok(
         'MSX-28 · …which names the file, the lost count over the lines read, and each reason',
         /^\[nights\.jsonl\]: \[2 of 4 lines did not load \(1 do not parse, 1 hold no night\); the other 2 loaded\.\]$/.test(String(part.errs[0])),
@@ -209262,7 +210488,7 @@
           return st.indexOf("' epochs scored · '") > 0;
         });
       T.eq('927 · one statement writes the epoch tally', tally.length, 1);
-      T.ok('927 · …and it writes the series badge before the count', /^\s*'<div class="cite-note">'\s*\+\s*_oxyBadgeById\('stageNet'\)\s*\+\s*out\.scored/.test(tally[0] || ''), tally[0]);
+      T.ok('927 · …and it writes the series badge before the count', /^\s*'<div class="cite-note">'\s*\+\s*_oxyBadgeById\('stageNet'\)\s*\+\s*escHTML\(out\.scored\)/.test(tally[0] || ''), tally[0]);
     });
 
     group('MSX-29 — each row of the VO₂ waterfall carries a badge', 'cohesion-badges · oxydex-render', function (T) {

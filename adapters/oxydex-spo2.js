@@ -27,11 +27,45 @@
   var VENDOR = 'Wellue / Viatom';
   var DEVICE = 'O2Ring / O2Ring S / Checkme O2';
 
+  /* THE NAME OF THE FILE IS THE ONLY EVIDENCE OF THE MAKER. `detect` and `parse` ask this one question,
+     so a general oximetry CSV that the header alone routes here carries no vendor and no device. */
+  var RING_NAME = /o2ring|oxydex|wellue|viatom|checkme/i;
+  function namesRing(name) {
+    return RING_NAME.test((name || '') + '');
+  }
+
+  /* A header row whose cells `parseCSV` reads, in spellings that the whole-word test in `detect` cannot
+     see (`Timestamp`, `DateTime`, `spo2_pct`, `pulse_bpm`). One row must name all three columns, and each
+     cell must BE the name: `hrv` is not a pulse and `pressure` is not one either. */
+  function headerNamesOximetry(head) {
+    return head
+      .split(/\r?\n/)
+      .slice(0, 8)
+      .some(function (line) {
+        var cells = line
+          .toLowerCase()
+          .split(/[,;]/)
+          .map(function (c) {
+            return c.replace(/[^a-z0-9]/g, '');
+          });
+        var has = function (re) {
+          return cells.some(function (c) {
+            return re.test(c);
+          });
+        };
+        return has(/^(date|time|datetime|timestamp)$/) && has(/^(spo2|sao2|o2|oxygen)(level|saturation|sat)?(pct|percent)?$/) && has(/^(pulse|pr|hr)(rate)?(bpm)?$|^bpm$/);
+      });
+  }
+
   REG.registerAdapter({
     id: 'oxydex-spo2',
     signalType: 'spo2',
     vendor: VENDOR,
     device: DEVICE,
+    // The maker that THIS file shows, for the route a page prints before any parse. Null: not stated.
+    vendorOf: function (file) {
+      return namesRing(file && file.name) ? VENDOR : null;
+    },
     detect: function (file, headText) {
       var name = ((file && file.name) || '') + '';
       var head = (headText || '') + '';
@@ -56,29 +90,33 @@
          listing today's two streams, so the ring's next raw channel is declined the day it exists.
          A sidecar (`…_PPGRUNS.txt`) matches too, and should: it is not a 1 Hz oximetry CSV either. */
       if (/_PPG[0-9A-Z]*(\b|\.)/i.test(name)) return 0; // any raw optical waveform, not the 1 Hz oximetry CSV
-      if (/o2ring|oxydex|wellue|viatom|checkme/i.test(name)) return 0.95; // explicit device/app mark
+      if (namesRing(name)) return 0.95; // explicit device/app mark
       var hasOx = /\b(spo2|sao2|oxygen|o2)\b|oxygen\s*level/i.test(head);
       var hasPulse = /\b(pulse|pr|hr|bpm|heart\s*rate)\b/i.test(head);
       var hasTime = /\b(time|date)\b/i.test(head);
       if (hasOx && hasPulse && hasTime) return 0.8; // O2Ring CSV header shape
+      if (headerNamesOximetry(head)) return 0.8;
       if (hasOx && hasTime) return 0.5; // weaker: oximetry-ish
       return 0;
     },
     parse: function (text, ctx) {
       ctx = ctx || {};
+      var ring = namesRing(ctx.files && ctx.files[0]);
+      var vendor = ring ? VENDOR : null;
+      var device = ring ? DEVICE : null;
       var parseFn = ctx.parseCSV || (typeof root.parseCSV === 'function' ? root.parseCSV : null);
       if (!parseFn)
         return root.SignalFrame.toSignalFrame(
           'spo2',
           { usable: false, reason: 'oxydex-spo2: no parseCSV in scope (load OxyDex DSP in isolation)' },
-          { adapter: 'oxydex-spo2', vendor: VENDOR, device: DEVICE, files: ctx.files || null }
+          { adapter: 'oxydex-spo2', vendor: vendor, device: device, files: ctx.files || null }
         );
       var rows = parseFn(text, { fname: (ctx.files && ctx.files[0]) || null, file: null });
       if (!rows || !rows.length)
         return root.SignalFrame.toSignalFrame(
           'spo2',
           { usable: false, reason: 'oxydex-spo2: no usable SpO₂ rows parsed (need time + SpO₂ + pulse columns)' },
-          { adapter: 'oxydex-spo2', vendor: VENDOR, device: DEVICE, files: ctx.files || null }
+          { adapter: 'oxydex-spo2', vendor: vendor, device: device, files: ctx.files || null }
         );
       /* SO-1 F1 (Tern batch 100) — `usable` counts READINGS, not rows. 300 rows with a blank SpO₂ cell
          were usable before. A row with a null cell stays in `samples`, so the DSP can still report the
@@ -96,11 +134,12 @@
           samples: rows,
           fs: 1,
           t0Ms: t0,
+          offsetMin: rows.offsetMin != null ? rows.offsetMin : null,
           tsMs: tsMs,
           usable: nSpo2 >= 10,
           reason: nSpo2 >= 10 ? null : 'only ' + nSpo2 + ' of ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' carry a SpO₂ reading (need ≥10)'
         },
-        { adapter: 'oxydex-spo2', vendor: VENDOR, device: DEVICE, files: ctx.files || null, warnings: [] }
+        { adapter: 'oxydex-spo2', vendor: vendor, device: device, files: ctx.files || null, warnings: [] }
       );
     }
   });
