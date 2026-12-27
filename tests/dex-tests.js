@@ -147465,7 +147465,7 @@
       var FS = 25,
         T0 = Date.UTC(2026, 0, 1, 22),
         EPS = 36;
-      var night = function (seed, moving, withStages) {
+      var night = function (seed, moving, withStages, still) {
         var a = seed;
         var rnd = function () {
           a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
@@ -147475,7 +147475,7 @@
           ep = [],
           st = [];
         for (var i = 0; i < EPS * 300 * FS; i++) {
-          var amp = moving.indexOf(Math.floor(i / (300 * FS))) >= 0 ? 250 : 1.2;
+          var amp = moving.indexOf(Math.floor(i / (300 * FS))) >= 0 ? 250 : still == null ? 1.2 : still;
           acc.push({ tsMs: T0 + (i * 1000) / FS, x: (rnd() - 0.5) * amp, y: (rnd() - 0.5) * amp, z: 1000 + (rnd() - 0.5) * amp });
         }
         for (var e = 0; e < EPS; e++) {
@@ -147502,6 +147502,8 @@
         '4 13 22 31'
       );
       T.eq('control · a vote carries no reason', moved.consensusReason, null);
+      var flat = night(1, [], true, 0);
+      T.eq('a strap that gives one constant value has no range', [flat.consensus, flat.consensusReason, flat.motionVoteReason].join('|'), '|no-motion-range|no-motion-range');
       T.eq('a night with no stage names that, not the motion', [noStage.consensus, noStage.consensusReason].join('|'), '|no-stage-series');
       T.ok('the motion index stays on a refused night', !!still.motionByTMin);
       // The vote that leaves with each epoch follows the same rule, and it needs no stage series.
@@ -171865,6 +171867,11 @@
         T.ok('the made-up record holds beats (' + upT.length + ')', upT.length > 40);
         T.eq('an inverted lead gives the same count of beats', dnT.length, upT.length);
         T.ok('…and each beat at the same time (largest difference ' + far.toFixed(1) + ' ms)', far < 0.001);
+        var upR = PS.ecgRpeakTimes(asText(1), null, { axis: 'linear', refine: true }).times,
+          dnR = PS.ecgRpeakTimes(asText(-1), null, { axis: 'linear', refine: true }).times,
+          farR = 0;
+        for (var r = 0; r < Math.max(upR.length, dnR.length); r++) farR = Math.max(farR, Math.abs(upR[r] - dnR[r]));
+        T.ok('…and the same with `refine` (largest difference ' + farR.toFixed(1) + ' ms)', farR < 0.001);
       } else T.skip('the R-peak copy on an inverted lead', 'ECGDSP.genSynthetic or PatStrict.ecgRpeakTimes is absent');
       if (env.toolTexts) {
         ['beat-correspondence', 'pat-literature-spec', 'pat-matchrate-strict'].forEach(function (n) {
