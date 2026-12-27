@@ -624,7 +624,11 @@
     return new Promise((res, rej) => {
       const r = indexedDB.open('striopwr_ckpt', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('s');
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => {
+        // An erase waits for each open connection, so this one closes when an erase asks.
+        r.result.onversionchange = () => r.result.close();
+        res(r.result);
+      };
       r.onerror = () => rej(r.error);
     });
   }

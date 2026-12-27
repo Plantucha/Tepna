@@ -56969,6 +56969,85 @@
        "Erased — reloading…" and reloaded, so a blocked erase looked exactly like a complete one.
        CLAUDE.md §∅: a delete that has not reported is `null`, never `deleted`. Measured 2026-12-06
        over `_idbs()` — 8 databases requested, 0 observable outcomes before the fix. */
+    group('An open database does not hold back the erase: each holder closes when asked', 'security · storage · indexeddb · known-answer', function (T) {
+      var src = env.sources || {};
+      /* A made-up database factory: `open` returns a request, and this leg fires the events by hand. */
+      function rig() {
+        var r = { requests: [], closed: 0 };
+        r.idb = {
+          open: function (name) {
+            var req = { name: name, onsuccess: null, onerror: null, onupgradeneeded: null };
+            req.result = {
+              onversionchange: null,
+              close: function () {
+                r.closed++;
+              },
+              /* The holders read right after the open. This read stays pending, so no answer comes after the group. */
+              transaction: function () {
+                var pending = function () {
+                  return {};
+                };
+                return {
+                  objectStore: function () {
+                    return { get: pending, getAll: pending, put: pending, openCursor: pending };
+                  }
+                };
+              }
+            };
+            r.requests.push(req);
+            return req;
+          }
+        };
+        return r;
+      }
+      /* Each holder is built from its source, with the made-up factory in place of the real one. */
+      [
+        [
+          'integrator-longitudinal.js',
+          'ganglior_integrator',
+          function (body, realm) {
+            new Function('window', 'globalThis', 'self', 'module', body)(realm, realm, realm, undefined);
+            realm.IntegratorLong.open();
+          }
+        ],
+        [
+          'night-seal.js',
+          'tepna-night-seal',
+          function (body, realm) {
+            new Function('window', 'globalThis', 'self', 'module', body)(realm, realm, realm, undefined);
+            realm.NightSeal.cards.get('box', 'key');
+          }
+        ]
+      ].forEach(function (h) {
+        if (!src[h[0]]) {
+          T.ok(h[0] + ' source present', false, 'source absent');
+          return;
+        }
+        var r = rig();
+        h[2](src[h[0]], { indexedDB: r.idb });
+        T.eq('ANTI-VACUITY · ' + h[0] + ' opened its own database, once', r.requests.length === 1 && r.requests[0].name, h[1]);
+        var req = r.requests[0];
+        if (!req) return;
+        req.onsuccess({ target: req });
+        T.eq('CONTROL · ' + h[0] + ' keeps the connection while nobody asks', r.closed, 0);
+        T.ok(h[0] + ' listens for the request of an erase', typeof req.result.onversionchange === 'function');
+        if (typeof req.result.onversionchange === 'function') req.result.onversionchange();
+        T.eq(h[0] + ' closes the connection when an erase asks', r.closed, 1);
+      });
+      /* CENSUS: a source that opens a database either closes it after use or closes it when asked. */
+      var openers = Object.keys(src).filter(function (n) {
+        return src[n] && /indexedDB\.open\(|\bIDB\.open\(/.test(src[n]);
+      });
+      T.ok('ANTI-VACUITY · the census found the two holders above', openers.indexOf('integrator-longitudinal.js') >= 0 && openers.indexOf('night-seal.js') >= 0, openers.join(', '));
+      T.eq(
+        'no source opens a database that it never closes',
+        openers.filter(function (n) {
+          return !/\bdb\.close\(\)|\.onversionchange\s*=/.test(src[n]);
+        }),
+        []
+      );
+    });
+
     group('A requested database delete is not a deletion — eraseAll reports what it can prove', 'security · storage · dex-forget · absence · indexeddb', function (T) {
       var src = env.sources || {};
       var DexForget = null;
