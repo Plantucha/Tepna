@@ -41180,6 +41180,72 @@
       T.eq('SM-1 control · the escaped value still parses to the planted text', JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(out)[1]).a, '</script><!-- x');
     });
 
+    group('HRVDex · a very long file does not stop the page', 'hrvdex-app/chart/profile/render · smallest and largest value', function (T) {
+      var src = env.sources || {};
+      var files = ['hrvdex-app.js', 'hrvdex-chart.js', 'hrvdex-profile.js', 'hrvdex-render.js'];
+      var gone = files.filter(function (f) {
+        return !src[f];
+      });
+      if (gone.length) {
+        T.skip('the four HRVDex sources are readable', 'absent from env.sources in this lane: ' + gone.join(', '));
+        return;
+      }
+      var long = [];
+      for (var i = 0; i < 200000; i++) long.push(1000 + ((i * 7919) % 200000));
+      var stops = function (fn) {
+        try {
+          return [fn()].join();
+        } catch (e) {
+          return e.name;
+        }
+      };
+      T.eq(
+        'CONTROL · a spread of 200,000 values does stop',
+        stops(function () {
+          return Math.max.apply(null, long);
+        }),
+        'RangeError'
+      );
+      /* Each statement comes from the shipped file and runs on 200,000 values: [file, pattern, name of the list, how many]. */
+      [
+        ['hrvdex-app.js', /_tms\.reduce\(\(a, b\) => Math\.(min|max)\(a, b\), -?Infinity\)/g, '_tms', 4],
+        ['hrvdex-profile.js', /_hrAll\.reduce\(\(a, b\) => Math\.(min|max)\(a, b\), -?Infinity\)/g, '_hrAll', 1],
+        ['hrvdex-render.js', /\bvals\.reduce\(\(a, b\) => Math\.(min|max)\(a, b\), -?Infinity\)/g, 'vals', 2]
+      ].forEach(function (c) {
+        var found = src[c[0]].match(c[1]) || [];
+        T.eq(c[0] + ' · each reading of a smallest or largest value is a loop', found.length, c[3]);
+        found.forEach(function (code, k) {
+          var run = new Function(c[2], 'return ' + code + ';');
+          T.eq(
+            c[0] + ' · reading ' + (k + 1) + ' of 200,000 values',
+            stops(function () {
+              return run(long);
+            }),
+            /Math\.min/.test(code) ? '1000' : '200999'
+          );
+        });
+      });
+      var two = /\n {2}function leastOf\(a\) \{[\s\S]*?\n {2}\}\n {2}function mostOf\(a\) \{[\s\S]*?\n {2}\}\n/.exec(src['hrvdex-chart.js']);
+      T.ok('hrvdex-chart.js · the two helpers are readable', !!two);
+      if (two) {
+        var h = new Function(two[0] + 'return [leastOf, mostOf];')();
+        T.eq(
+          'hrvdex-chart.js · the helpers read 200,000 values',
+          stops(function () {
+            return [h[0](long), h[1](long)];
+          }),
+          '1000,200999'
+        );
+        T.ok('hrvdex-chart.js · an absent list gives what Math.min and Math.max give', h[0]([]) === Math.min() && h[1]([]) === Math.max());
+      }
+      T.eq('hrvdex-chart.js · the bars and the points use the helpers', (src['hrvdex-chart.js'].match(/\b(leastOf|mostOf)\((sums|xs|ys)\)/g) || []).length, 6);
+      /* No other list of rows or points goes in as arguments. The one `apply` left counts the series of a chart. */
+      files.forEach(function (f) {
+        var left = src[f].match(/Math\.(min|max)(\.apply\(\s*null,\s*\w+\)|\(\s*\.\.\.)/g) || [];
+        T.eq(f + ' · no list goes into Math.min or Math.max as arguments', left.join(' '), '');
+      });
+    });
+
     group('The start page links one demo for each app, and each app opens it', 'index.html · #demo · build-docs', function (T) {
       var src = env.sources || {};
       var ix = src['index.html'];
@@ -107888,7 +107954,7 @@
         T.skip('hrvdex-app.js source readable', 'not in env.sources');
         return;
       }
-      T.eq('the CSV and the JSONL view exports both call it', app.split('? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null').length - 1, 2);
+      T.eq('the CSV and the JSONL view exports both call it', app.split('? _calendarSpanDays(_aT0, _aT1) : null').length - 1, 2);
       T.ok('no export rounds the elapsed time', !/Math\.round\([^\n]*864e5\)/.test(app));
       T.ok('the app takes the function from the _bare surface', /const \{[^}]*_calendarSpanDays[^}]*\} = window\.HRVDex\._bare/.test(app));
     });

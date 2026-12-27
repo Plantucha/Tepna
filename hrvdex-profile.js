@@ -68,7 +68,7 @@ function inferFromData() {
   /* ∅ — NO USABLE HEART RATE MEANS NO OBSERVED MAXIMUM. The `: 0` arm printed "Max HR observed:
      0 bpm" under a banner headed "Auto-detected from your data", so a dataset carrying no heart rate at
      all reported a measured maximum of zero. */
-  const hrMax = _hrAll.length ? Math.max(..._hrAll) : null;
+  const hrMax = _hrAll.length ? _hrAll.reduce((a, b) => Math.max(a, b), -Infinity) : null;
 
   // ANS AGE composite REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴): age is not inferred from HRV.
   renderANSAgeCard();

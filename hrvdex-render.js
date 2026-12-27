@@ -1945,8 +1945,9 @@ function renderHistogram() {
     if (charts['ch_hist']) charts['ch_hist'].destroy();
     return;
   }
-  const min = Math.min(...vals),
-    max = Math.max(...vals);
+  // A loop over the values: a spread of a very long file stops the page.
+  const min = vals.reduce((a, b) => Math.min(a, b), Infinity),
+    max = vals.reduce((a, b) => Math.max(a, b), -Infinity);
   const nb = Math.min(14, Math.max(6, Math.round(Math.sqrt(vals.length))));
   const w = (max - min) / nb || 1;
   const bins = new Array(nb).fill(0);
