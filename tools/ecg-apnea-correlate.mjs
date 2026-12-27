@@ -15,11 +15,9 @@
  *
  * WHY THIS EXISTS AS A COMMITTED TOOL. §9 published `cpcHfc` r = −0.408 and `cvhrIndex` r = −0.151
  * from a script that was not committed — the same failure §11/§12 hit, where a quoted result could
- * not be re-run without rebuilding the harness from prose. So §9's numbers are now a **CONTROL** this
- * tool reproduces on every run: if the `hfcPct` row does not come back at −0.408, the corpus moved,
- * or this harness is wrong, or the two sides cover different nights — and all three are things you
- * want to know BEFORE reading a new row. §9 computed every control over 39 paired nights, so a run
- * pairing some other number reports that instead of calling the difference drift (row
+ * not be re-run without rebuilding the harness from prose. So §9's numbers are now a **CONTROL**: a run
+ * over 39 nights says if each figure comes back. §9 computed every control over 39 paired nights. A run
+ * over another number says `population-differs`, and it does not call the difference drift (row
  * 2026-10-22-the-apnea-controls-are-compared-across-two-populations).
  *
  * WHY NOT A DSP CHANGE. Reads two already-emitted export sets and computes no new signal — no bundle,
@@ -38,8 +36,10 @@
  * WHICH NIGHTS A RUN READS. Only the nights of the `--nights` file, one YYYY-MM-DD on each line. A
  * run without that file refuses, because the root grows and "all nights" is another set each week.
  *
- * THE SMALLEST COUNT IS 39 (`CONTROL_N`). The question is if the §9 figures come back, and §9 has 39
- * nights. Below 39 no control can be judged. The run refuses there, before it prints a coefficient.
+ * THE SMALLEST COUNT IS 38 (`MIN_NIGHTS`, owner 2026-12-27). One night of the 39 of §9 has no fold: its
+ * sampling rates disagree. Below 38 the run refuses, before it prints a coefficient.
+ * 🔴 A RUN OVER 38 NIGHTS GIVES r FOR THOSE 38 NIGHTS ONLY. It cannot say if the figures of §9 come back,
+ * so no control passes and no control fails. `CONTROL_N` stays 39, because it is a fact of the old table.
  * Each listed night must pair. One that does not is a refusal with its name, not a smaller n.
  *
  * USAGE
@@ -161,6 +161,8 @@ const dayOf = (day) => (typeof day === 'string' && /^\d{8}$/.test(day) ? `${day.
    2026-10-22-the-apnea-controls-are-compared-across-two-populations). */
 const CONTROL_N = 39;
 const CONTROL_TOL = 0.02;
+/* The smallest count that a run may use. It is not the population of §9: see the head of this file. */
+const MIN_NIGHTS = 38;
 
 /* Three-valued on purpose. An equal population earns `reproduces` or `drifted`. An unequal one earns
    neither: the same r over a different set is a different measurement, so a 0.000 delta there would
@@ -200,7 +202,7 @@ function planNights(offered, list, hasFold) {
 }
 
 /* The refusal, or null when the run may go on. A lost night is named before the count is judged. */
-function refusalOf(have, lost, min = CONTROL_N) {
+function refusalOf(have, lost, min = MIN_NIGHTS) {
   if (lost.length) return `${lost.length} listed night(s) cannot be used: ${lost.join(' · ')}`;
   if (have < min) return `${have} night(s), and the smallest count that can answer is ${min}`;
   return null;
@@ -329,7 +331,8 @@ function withOwnRuns(use) {
         /* one column that never varies, so five predictors are tested and not six */
         fiveOnly: rootOf('five', (i) => JSON.stringify({ apnea: { ...foldFor(i).apnea, surgeEscalationPct: 5 } })),
         all: put('all.txt', nights.join('\n')),
-        short: put('short.txt', nights.slice(1).join('\n')),
+        least: put('least.txt', nights.slice(1).join('\n')),
+        short: put('short.txt', nights.slice(2).join('\n')),
         scores: put('scores.json', JSON.stringify(scores)),
         oneLost: put('lost.json', JSON.stringify(scores.slice(1))),
         flat: put('flat.json', JSON.stringify(flat))
@@ -426,8 +429,8 @@ if (SELFTEST) {
   is('ready nights: offered, listed and folded', plan.ready.join(), '2026-06-10');
   is('each other listed night is missing by name', plan.missing.join(), '2026-06-11,2026-06-12');
   /* THE FLOOR */
-  is('39 nights may run', refusalOf(39, []), null);
-  is('38 nights may not', refusalOf(38, []), '38 night(s), and the smallest count that can answer is 39');
+  is('38 nights may run', refusalOf(38, []), null);
+  is('37 nights may not', refusalOf(37, []), '37 night(s), and the smallest count that can answer is 38');
   is('a lost night refuses at any count', refusalOf(60, ['2026-06-12']), '1 listed night(s) cannot be used: 2026-06-12');
   /* THE SCORES */
   const sc = scoresByDate([
@@ -475,13 +478,13 @@ if (SELFTEST) {
     no('the tool itself refuses an unknown flag', run('--nope'), 'unknown flag --nope');
     no('a run with no list refuses', run('--cpap', f.scores), '--nights <list.txt> is required');
     no('a run with no CPAP export refuses', run('--nights', f.all), '--cpap <exports.json> is required');
-    no('a list of 38 refuses', run('--nights', f.short, '--cpap', f.scores), 'smallest count that can answer is 39');
+    no('a list of 37 refuses', run('--nights', f.short, '--cpap', f.scores), 'smallest count that can answer is 38');
     no('a listed night with no score refuses by name', run('--nights', f.all, '--cpap', f.oneLost), '2020-01-01: no paired CPAP night');
     no('--count with no list is no pass', run('--count'), 'a run would refuse: --nights is required');
-    no('--count on 38 is no pass', run('--count', '--nights', f.short), 'a run would refuse: 38 night(s)');
+    no('--count on 37 is no pass', run('--count', '--nights', f.short), 'a run would refuse: 37 night(s)');
     is('a short list refuses before the CPAP export is read', run('--nights', f.short, '--cpap', f.scores).err.includes('CPAP night(s) offered'), false);
     const count = run('--count', '--nights', f.all);
-    is('--count on 39 passes and prints the folder counts', `${count.code} ${/39 night folder\(s\) offered, 39 listed, 39 of those/.test(count.err)} ${count.out === ''}`, '0 true true');
+    is('--count on 39 passes and prints the folder counts', `${count.code} ${/39 night folder\(s\) offered, 39 listed, 39 of those with an ECGDex export · smallest count that can answer: 38/.test(count.err)} ${count.out === ''}`, '0 true true');
     const good = run('--nights', f.all, '--cpap', f.scores, '--json');
     is('39 nights run, and stdout is one JSON object', `${good.code} ${good.code === 0 ? JSON.parse(good.out).rows.find((x) => x.key === 'cvhrIndex').n : null}`, '0 39');
     /* THE LOST SCORE IS FOUND BEFORE THE FIRST FOLD OPENS: the bad fold is there and nobody met it. */
@@ -527,6 +530,27 @@ if (SELFTEST) {
         .map((x) => x.trim().replace(/ {2,}/g, ' | '))
         .join('\n');
     is('each row of the table', linesOf(table.out, /^ {2}(cpc\.|cvhr|surge)/), WANT_TABLE);
+    /* 38 NIGHTS RUN, AND THEY JUDGE NO CONTROL. The night with no score is the one the list leaves out. */
+    const least = run('--nights', f.least, '--cpap', f.oneLost, '--json');
+    const rows38 = least.code === 0 ? JSON.parse(least.out).rows : [];
+    is(
+      '38 nights: each control has another population',
+      rows38.map((x) => `${x.n} ${x.controlN} ${x.controlCheck.verdict}`).join('|'),
+      `${Array(4).fill('38 39 population-differs').join('|')}|38 null null|38 null null`
+    );
+    const table38 = run('--nights', f.least, '--cpap', f.oneLost).out;
+    is(
+      '38 nights: the table says that no control is judged',
+      linesOf(table38, /controls judged/),
+      '§9 controls judged: 0 of 4 — §9 published over 39 paired night(s) and these rows span 38, so a delta there mixes drift with a different denominator'
+    );
+    is(
+      '38 nights: the cell of a control names both counts',
+      linesOf(table38, /^ {2}cpc\.hfcPct/)
+        .split(' | ')
+        .pop(),
+      '? -0.408 over 39 night(s), this run 38'
+    );
     is('the heads of the columns', linesOf(table.out, /^ {2}predictor/), 'predictor | n | Pearson r | 95% CI | p | Spearman | vs §9');
     is('the count of judged controls', linesOf(table.out, /controls judged/), '§9 controls judged: 4 of 4');
     /* hfcPct has p = 0.0099: under 0.05 and over 0.05 / 6, so a limit that is not divided lets it through. */
@@ -607,7 +631,7 @@ if (NIGHTS) {
 const plan = planNights(snap.nights, list || snap.nights, (n) => existsSync(foldOf(n)));
 /* On stderr, so `--json` keeps one object on stdout. */
 console.error(
-  `input: ${DIR} — ${snap.n} night folder(s) offered${snap.ok ? '' : ` (${snap.reason})`}, ${list ? `${list.length} listed, ${plan.ready.length} of those` : `no list, ${plan.ready.length}`} with an ECGDex export · smallest count that can answer: ${CONTROL_N}`
+  `input: ${DIR} — ${snap.n} night folder(s) offered${snap.ok ? '' : ` (${snap.reason})`}, ${list ? `${list.length} listed, ${plan.ready.length} of those` : `no list, ${plan.ready.length}`} with an ECGDex export · smallest count that can answer: ${MIN_NIGHTS}`
 );
 if (COUNT_ONLY) {
   const no = refusalOf(plan.ready.length, list ? plan.missing : []);
