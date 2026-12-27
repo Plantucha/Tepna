@@ -573,7 +573,7 @@
       }
       // the field is there only in a file that holds such a row
       if (_isCalibrationRow(cells, typeCols)) {
-        rowsDropped.calibration = (rowsDropped.calibration || 0) + 1;
+        rowsDropped.calibration = (rowsDropped.calibration || 0) + 1; // absence-ok: a tally starts at 0
         continue;
       }
       const tRaw = (cells[tsCol] || '').trim();
@@ -2870,7 +2870,7 @@
     // the second pass of a repeated hour takes the same correction as the cell it shares
     const secondV = c.second.map((x, q) => {
       const d = c.gV[x.i] - gV0[q];
-      return Math.max(20, x.v + (Number.isFinite(d) ? d : biasOffset || 0));
+      return Math.max(20, x.v + (Number.isFinite(d) ? d : biasOffset || 0)); // absence-ok: no lab calibration is a shift of nothing, and the result states the null offset
     });
     const core = coreMetrics(ana.vals.concat(secondV), _censoredIn(c, null), c.unit);
     /* GD-2 · a bridged short-gap cell (`FLAG.GAP`) is interpolated, and `_ana` admits it, so it sits inside
