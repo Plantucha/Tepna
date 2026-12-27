@@ -122,6 +122,26 @@ def test_main_success(capsys):
     assert "CAPTURE STATUS" in capsys.readouterr().out
 
 
+def test_main_asks_the_port_of_the_daemon_when_no_url_is_given(capsys):
+    """Port 80 belongs to a web server in front of the page, and a password there stops this tool."""
+    asked = []
+
+    def fetch(url):
+        asked.append(url)
+        return {"adapter": "AA", "devices": []}
+
+    assert C.main([], fetch=fetch) == 0
+    assert asked == ["http://127.0.0.1:8760/api/state"]
+    assert "CAPTURE STATUS" in capsys.readouterr().out
+
+
+def test_the_help_of_the_tool_says_what_it_prints(capsys):
+    with pytest.raises(SystemExit) as stop:
+        C.main(["--help"])
+    assert stop.value.code == 0
+    assert "live capture status from /api/state" in " ".join(capsys.readouterr().out.split())
+
+
 def test_main_fetch_error(capsys):
     def boom(_url):
         raise OSError("connection refused")
