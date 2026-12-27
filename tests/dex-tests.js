@@ -98325,6 +98325,47 @@
       var old = sess({});
       delete old.ending;
       T.eq('a stored session with no such field is unknown', endOf([old]), NONE);
+      /* A session holds up to three files, and its numbers come from each of them (#29600). */
+      var setEnd = function (pld, brp, sa2) {
+        var set = {};
+        [
+          ['PLD', pld],
+          ['BRP', brp],
+          ['SA2', sa2]
+        ].forEach(function (f) {
+          if (!f[1]) return;
+          set[f[0]] = E.readEDF(E._buildSyntheticEDF(Object.assign({ records: 60 }, f[1])));
+          set[f[0]].clock = Object.assign({}, set[f[0]].clock, { t0Ms: T0 });
+        });
+        return endOf([C.buildSessionFromEdf(set, {})]);
+      };
+      var SHORT = { truncateBytes: 200 },
+        NOCOUNT = { numRecordsField: -1 };
+      T.eq('three whole files are a complete recording', setEnd({}, {}, {}), WHOLE);
+      T.eq('a whole pressure file beside a cut flow file is a cut', setEnd({}, SHORT, {}), CUT);
+      T.eq('...and beside a cut oxygen file', setEnd({}, {}, SHORT), CUT);
+      T.eq('...and a cut pressure file beside two whole files', setEnd(SHORT, {}, {}), CUT);
+      T.eq('two whole files and one with no count: the end is not known', setEnd({}, NOCOUNT, {}), NONE);
+      T.eq('...the same for the oxygen file', setEnd({}, {}, NOCOUNT), NONE);
+      T.eq('a cut file is a cut, also beside a file with no count', setEnd(NOCOUNT, {}, SHORT), CUT);
+      T.eq('a night with no pressure file reads the two other files', setEnd(null, {}, SHORT), CUT);
+      /* a part with no start can be the last one, so a night of parts then has no known end */
+      var timeless = sess({ truncateBytes: 200 });
+      timeless.t0Ms = null;
+      var mixedNight = C.buildNight([sess({}), after]);
+      mixedNight.sessions = [sess({}), timeless];
+      var mixedOut = FU.cpapBuildExport(mixedNight).recording;
+      T.eq('a night of two parts, one with no start, has no known end', mixedOut.ending, NONE);
+      T.eq(
+        '...and each part still keeps its own state',
+        mixedOut.sessions.map(function (s) {
+          return s.ending.state;
+        }),
+        ['complete', 'interrupted']
+      );
+      var alone = C.buildNight([sess({})]);
+      alone.sessions = [timeless];
+      T.eq('a night of one part needs no start: its one part is the last one', FU.cpapBuildExport(alone).recording.ending, CUT);
       var word = /^[a-z][a-z0-9-]{0,39}$/;
       T.ok('the words have the form that the Integrator reads', word.test(CUT.reason) && word.test(CUT.basis) && word.test('file-size'), 'form');
       var DX = env.DexExport;

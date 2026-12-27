@@ -403,8 +403,14 @@
     return (s && s.ending) || { state: 'unknown', reason: null, basis: null };
   }
   function _nightEnding(night) {
+    var parts = night.sessions || [];
+    // a part with no start can be the last one, so a night of more parts than one has no known end
+    var placed = parts.every(function (s) {
+      return typeof s.t0Ms === 'number' && isFinite(s.t0Ms);
+    });
+    if (parts.length > 1 && !placed) return _ending(null);
     return _ending(
-      (night.sessions || []).reduce(function (last, s) {
+      parts.reduce(function (last, s) {
         return !last || s.t0Ms > last.t0Ms ? s : last;
       }, null)
     );
