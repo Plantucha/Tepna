@@ -569,7 +569,7 @@ function recomputeFromProfile() {
   Object.values(allNights).forEach(function (n) {
     try {
       // A refusal of the last profile leaves, and the lines below make a new record from the resting rate.
-      if (n.vo2est && n.vo2est.refusedText) n.vo2est = n.vo2est.hrRest != null ? { hrRest: n.vo2est.hrRest } : null;
+      if (n.vo2est && n.vo2est.absentReason === 'profile-limit') n.vo2est = n.vo2est.hrRest != null ? { hrRest: n.vo2est.hrRest } : null;
       // ── VO2max (Uth-Sørensen: HRmax/HRrest * 15) ───────────────
       var _hm = B.oxyHrMaxOf(_age, !_given),
         hrMax = _hm.v;

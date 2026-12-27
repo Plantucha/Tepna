@@ -116370,7 +116370,7 @@
       );
       T.ok(
         '…and NAMES the refusal it draws, so the em-dash is not mute',
-        /'refused · ' \+ \(n\.ahiEst\.ahiLapatA2aReason \|\| /.test(_cflat) && /refused · degenerate-fit/.test(_cflat),
+        /'refused · ' \+ \(n\.ahiEst\.ahiLapatA2aText \|\| n\.ahiEst\.ahiLapatA2aReason \|\| /.test(_cflat) && /refused · degenerate-fit/.test(_cflat),
         'a refused chip draws no reason'
       );
       T.eq('…because `null > 0.85` is FALSE, so DFA would have read the ALARM band', null > 0.85, false);
@@ -173528,26 +173528,32 @@
         });
       };
       var ok = run(prof({}));
-      T.eq('CONTROL · no limit → the estimate and the zones stand', [ok.v.vo2est > 0, ok.k.hrMax, !!ok.k.zones, ok.k.readiness != null, ok.v.refusedText], [true, 180, true, true, undefined]);
+      T.eq(
+        'CONTROL · no limit → the estimate and the zones stand',
+        [ok.v.vo2est > 0, ok.k.hrMax, !!ok.k.zones, ok.k.readiness != null, ok.v.absentReason, ok.k.zonesReason, ok.k.readinessReason],
+        [true, 180, true, true, undefined, undefined, undefined]
+      );
       var bb = run(prof({ betablk: 'yes' }));
       T.eq(
         '🔴 beta blocker, no entered highest rate → no VO₂ and no zones',
         [bb.v.vo2est, bb.v.vo2Low, bb.v.hrMax, bb.k.hrMax, bb.k.zones, bb.k.mafHR, bb.k.lthr, bb.k.allZones.length],
         [null, null, null, null, null, null, null, 0]
       );
-      T.ok('…and the record says why', /beta blocker/i.test(bb.v.refusedText || '') && /beta blocker/i.test(bb.k.zonesRefusedText || ''), bb.v.refusedText);
+      T.eq('…and the record holds one neutral reason', [bb.v.absentReason, bb.k.zonesReason, bb.k.readinessReason], ['profile-limit', 'profile-limit', undefined]);
       T.ok('…the resting rate stays, so a later profile edit can make the estimate again', bb.v.hrRest === 60, bb.v.hrRest);
-      T.ok('…the readiness score stays, with a note', bb.k.readiness != null && /same dose/.test(bb.k.readinessNote || ''), bb.k.readinessNote);
+      T.ok('…the readiness score stays', bb.k.readiness != null, bb.k.readiness);
       var af = run(prof({ afib: 'yes' }));
       T.eq(
         '🔴 told AF → no VO₂, no zones, no readiness and no tier',
         [af.v.vo2est, af.k.zones, af.k.readiness, af.k.readinessTier, af.k.readinessDriver, af.k.scores],
         [null, null, null, null, null, null]
       );
-      T.ok('…the advice is the sentence of the refusal, not "could not be measured"', /atrial fibrillation/.test(af.k.trainingNote || ''), af.k.trainingNote);
+      T.eq('…the advice is absent with the neutral reason, and it does not say "could not be measured"', [af.k.trainingNote, af.k.readinessReason], [null, 'profile-limit']);
+      T.eq('🔴 told AF → no MAF rate', [af.k.mafHR, af.k.mafAdj, ok.k.mafHR > 0], [null, null, true]);
       var kid = run(prof({ ageUnder18: 14, age: 42 }));
       T.eq('🔴 below 18 → no VO₂, no zones, no readiness', [kid.v.vo2est, kid.k.zones, kid.k.readiness], [null, null, null]);
-      T.ok('…with the words of the age', /below 18/.test(kid.v.refusedText || '') && /below 18/.test(kid.k.trainingNote || ''));
+      T.eq('🔴 below 18 → no MAF rate', [kid.k.mafHR, kid.k.mafAdj], [null, null]);
+      T.eq('…with the same neutral reason', [kid.v.absentReason, kid.k.zonesReason, kid.k.readinessReason], ['profile-limit', 'profile-limit', 'profile-limit']);
 
       // one highest rate: an entered one is used by the load of a night and by the zones
       var U = B && env.oxyProfileRealm ? env.oxyProfileRealm.get('UP') : null;
@@ -173608,14 +173614,14 @@
             }
           });
           env.OxyRecomputeFromProfile();
-          T.eq('🔴 the edit path refuses', [nt.vo2est.vo2est, nt.karv.zones, nt.karv.readiness, /atrial/.test(nt.vo2est.refusedText)], [null, null, null, true]);
+          T.eq('🔴 the edit path refuses', [nt.vo2est.vo2est, nt.karv.zones, nt.karv.readiness, nt.vo2est.absentReason], [null, null, null, 'profile-limit']);
           O.setHooks({
             profileLimits: function () {
               return P.limits(prof({}));
             }
           });
           env.OxyRecomputeFromProfile();
-          T.eq('…and the estimate comes back with no word of the refusal', [nt.vo2est.vo2est, nt.vo2est.refusedText, !!nt.karv.zones], [45.9, undefined, true]);
+          T.eq('…and the estimate comes back with no reason of the refusal', [nt.vo2est.vo2est, nt.vo2est.absentReason, !!nt.karv.zones], [45.9, undefined, true]);
         } finally {
           O.setHooks(hooks0);
           R.set('UP', s0.UP);
@@ -173669,10 +173675,36 @@
           recovCV: { recovSlopeCV: 0.4, recovSlopeCVlabel: 'Consistent arousal' },
           spo2Shape: { spo2Skew: -2, spo2SkewLabel: 'Severe hypoxemia' },
           stageProxy: { remProxyLabel: 'Implausible — estimator unreliable, not a high-REM night' },
-          cross: { state: 'stable' }, // a graded word in a field that is no label
-          summary: { ranked: [1], top5: [1], overallScore: 4, impression: 'Significant burden', impressionCites: ['x'] },
+          cross: { state: 'stable', autoArousalIdx: 9.1, crcIdx: 0.3, divergeCount: 7, divergePct: 78 }, // `state`: a graded word in a field that is no label
+          comp: { nsi: 85, nsiComponents: 4, sfi: 6.1, couplingScore: 40 },
+          ssi: { ssi: 0.9 },
+          spikes: [{ time: '23:10:00', baseline: 55, peak: 90, rise: 35 }],
+          period: { pattern: 'PLM_CANDIDATE', avg: 31 },
+          spkDecay: { d: 1 },
+          spkUnder: { u: 1 },
+          spkRise: { r: 1 },
+          spk50Rec: { s: 1 },
+          patScore: { csScore: 1 },
+          summary: {
+            ranked: [
+              { key: 'nsi', label: 'NSI', displayVal: 85, score: 10 },
+              { key: 'aai', label: 'AAI', displayVal: 9.1, score: 8 },
+              { key: 'odi4', label: 'ODI-4', displayVal: '7.9/hr', score: 6 },
+              { key: 'ssi', label: 'Symp Surge', displayVal: 0.9, score: 5 },
+              { key: 'minSpo2', label: 'Min SpO₂', displayVal: '85%', score: 4 }
+            ],
+            top5: [],
+            overallScore: 7,
+            impression: 'Significant burden: NSI 85, AAI 9.1.',
+            impressionCites: ['NSI']
+          },
           flags: [
             { code: 'HRV_LOW(1.4)', sev: 'warn' },
+            { code: 'HR_SPIKES(12)', sev: 'warn' },
+            { code: 'PLM_CANDIDATE~31min', sev: 'warn' },
+            { code: 'BLUNTED_AROUSAL(78%)', sev: 'warn' },
+            { code: 'HIGH_AROUSAL_IDX(9.1)', sev: 'warn' },
+            { code: 'NOCTURNAL_STRESS(85)', sev: 'bad' },
             { code: 'ODI4_ABNORMAL', sev: 'bad' },
             { code: 'SHORT_RECORD', sev: 'info' },
             { code: 'HRV_FLOOR_HIGH(80)', sev: 'info' }
@@ -173730,6 +173762,14 @@
           return x === null;
         }).length;
       };
+      // how many of the 14 numbers that count pulse spikes are absent
+      var spiky = function (v) {
+        return [v.spikes, v.period, v.ssi, v.spkDecay, v.spkUnder, v.spkRise, v.spk50Rec, v.cross.autoArousalIdx, v.cross.divergeCount, v.cross.divergePct]
+          .concat([v.comp.nsi, v.comp.nsiComponents, v.comp.sfi, v.comp.couplingScore])
+          .filter(function (x) {
+            return x === null;
+          }).length;
+      };
       var codes = function (v) {
         return v.flags
           .map(function (f) {
@@ -173755,7 +173795,10 @@
       };
 
       under({ age: 40 }, 'no-af', function (v, html, same) {
-        T.eq('CONTROL · age 40 and no limit → each beat number, class and flag stands', [gone(v), v.ahiEst.ahiLapatA2a, v.stab.grade, v.sbii.sbiiQ, v.flags.length, same], [0, 11.9, 'C', 5, 4, true]);
+        T.eq('CONTROL · age 40 and no limit → each beat number, class and flag stands', [gone(v), v.ahiEst.ahiLapatA2a, v.stab.grade, v.sbii.sbiiQ, v.flags.length, same], [0, 11.9, 'C', 5, 9, true]);
+        T.eq('CONTROL · …and each number that counts pulse spikes', spiky(v), 0);
+        T.eq('CONTROL · …and the sentence', v.summary.impression, 'Significant burden: NSI 85, AAI 9.1.');
+        T.eq('CONTROL · …and the spike row of the table', row(html, 'HR spikes')[0], '1');
         T.eq('CONTROL · the table has the ECG rows and grades', [row(html, 'rMSSD')[0], row(html, 'CVHR index')[0], pills(html) > 2, /Severe hypoxemia/.test(html)], ['41.7', '7.3', true, true]);
       });
       under({ age: 40, afib: 'yes' }, null, function (v, html, same) {
@@ -173763,6 +173806,22 @@
         T.eq('…the pulse, the floor and the oxygen numbers stay', [v.stats.meanHr, v.hrv.hrFloor, v.hrAdv.p5, v.odi4.rate, v.ahiEst.ahiLapatA2a, v.stab.grade], [58, 52, 51, 7.9, 11.9, 'C']);
         T.eq('…the low-HRV flag goes and the others stay', codes(v), 'ODI4_ABNORMAL SHORT_RECORD HRV_FLOOR_HIGH');
         T.ok('…the stored night does not change', same);
+        T.eq('🔴 …each number that counts pulse spikes is absent too', [spiky(v), v.cross.crcIdx, v.absentReasons.nsi], [14, 0.3, 'profile-limit']);
+        T.eq(
+          '🔴 …the summary is made again without them',
+          [
+            v.summary.ranked
+              .map(function (m) {
+                return m.key;
+              })
+              .join(' '),
+            v.summary.overallScore,
+            /NSI|AAI|Surge/.test(v.summary.impression + v.summary.impressionCites),
+            /ODI-4 7\.9/.test(v.summary.impression)
+          ],
+          ['odi4 minSpo2', 5, false, true]
+        );
+        T.eq('🔴 …the spike row shows no number and says why', [row(html, 'HR spikes')[0], /atrial fibrillation/.test(row(html, 'HR spikes')[1])], ['—', true]);
         var r = row(html, 'HR-Var proxy');
         T.ok('…the row shows no number and says why', !!r && r[0] === '—' && /atrial fibrillation/.test(r[1]), r);
         T.ok('…and the mean rate has its words', /atrial fibrillation/.test(row(html, 'Mean HR')[1]), row(html, 'Mean HR'));
@@ -173777,6 +173836,109 @@
       under({ age: 40, afib: 'yes' }, 'insufficient', function (v) {
         T.eq('🔴 an ECG screen that could not decide counts as no screen', gone(v), 14);
       });
+      under({ age: 40, afib: 'yes' }, 'occasional-irregular', function (v) {
+        T.eq('🔴 told AF and an ECG with some irregular beats → only `no-af` lets the numbers stay', [gone(v), spiky(v)], [14, 14]);
+      });
+      under({ age: 40, afib: 'no' }, 'occasional-irregular', function (v) {
+        T.eq('CONTROL · the same ECG with a "no" → the numbers stay', [gone(v), spiky(v)], [0, 0]);
+      });
+      // `OK` says that each test ran. A night with a refused test does not say it.
+      var okNight = null;
+      under({ age: 40, afib: 'yes' }, null, function () {
+        var q = night();
+        q.flags = [{ code: 'OK', sev: 'ok' }];
+        okNight = shown(q);
+      });
+      T.eq('🔴 told AF → a night with no flag is not called OK', codes(okNight), 'NOT_FULLY_ASSESSED');
+
+      // THE EXPORTED FILE: raw values, one list of the refused keys, and no word about the cause (Tern #29445).
+      var B = env.OxyDex && env.OxyDex._bare,
+        lf = env.oxyLimitsFor;
+      T.ok('ANTI-VACUITY · the export seam is wired', !!B && !!B.oxyBuildNightElement && !!B.OXY_LIMIT_PATHS && !!lf);
+      var at = function (o, path) {
+        return path.split('.').reduce(function (x, k) {
+          return x == null ? x : x[k];
+        }, o);
+      };
+      var WORDS = /beta|blocker|medicine|same dose|fibrill|rhythm|below 18|adult|diagnos|you told|you take/i;
+      var file = function (set, verdict) {
+        var out = null;
+        under(set, verdict, function () {
+          var q = night(),
+            L = lf(q);
+          // the record as the load of a night stores it
+          q.vo2est = B.oxyLimitVo2({ vo2est: 45, vo2Low: 34, vo2High: 56, hrRest: 60, hrMax: 180 }, L);
+          q.karv = B.oxyLimitKarv(
+            {
+              hrRest: 60,
+              hrMax: 180,
+              hrr: 120,
+              zones: { z1: {} },
+              allZones: [{}],
+              recZones: [{}],
+              readiness: 70,
+              readinessBasis: 'b',
+              readinessDriver: 'd',
+              readinessTier: 't',
+              readinessColor: 'good',
+              scores: {},
+              trainingNote: 'n',
+              mafHR: 140,
+              mafAdj: 'no adjustment',
+              lthr: 158,
+              lthrNote: 'l'
+            },
+            L
+          );
+          var build = function (x, lim) {
+            return JSON.parse(JSON.stringify(B.oxyBuildNightElement(x, { provenance: null, kernel: null, limits: lim })));
+          };
+          var el = build(q, L),
+            env1 = { schema: { name: 'ganglior.node-export', node: 'OxyDex', version: '2.1' }, recording: { startEpochMs: t0 }, nights: [el] };
+          out = { el: el, bare: build(q), view: build(shown(q)), text: JSON.stringify(env1), clean: B.oxyScrubExport(env1) };
+        });
+        return out;
+      };
+      var none = file({ age: 40 }, 'no-af');
+      T.eq('🔴 no limit → no block, and the bytes are those of a file with no profile', [none.el.profileLimit, JSON.stringify(none.el) === JSON.stringify(none.bare)], [undefined, true]);
+      [
+        ['told AF', { age: 40, afib: 'yes' }, null],
+        ['AF on the ECG', { age: 40 }, 'possible-af'],
+        ['a beta blocker', { age: 40, betablk: 'yes' }, null],
+        ['a beta blocker and an entered highest rate', { age: 40, betablk: 'yes', hrMax: 150 }, null],
+        ['below 18', { age: 14 }, null],
+        ['all three', { age: 14, betablk: 'yes', afib: 'yes' }, null]
+      ].forEach(function (c) {
+        var f = file(c[1], c[2]),
+          lim = f.el.profileLimit || { refused: [] };
+        T.eq('🔴 ' + c[0] + ' → the file and the cleaned file hold no word about the cause', [WORDS.test(f.text), WORDS.test(JSON.stringify(f.clean))], [false, false]);
+        T.eq('🔴 …the block has one neutral reason and no other key', [Object.keys(lim).sort().join(' '), lim.reason, lim.refused.length > 0], ['reason refused', 'profile-limit', true]);
+        T.eq('🔴 …the cleaned file keeps the block', JSON.stringify(f.clean.nights[0].profileLimit), JSON.stringify(lim));
+        // Each value that the page takes away is on the list. `reasons` are not values.
+        var miss = [];
+        (function walk(a, b, p) {
+          if (JSON.stringify(a) === JSON.stringify(b)) return;
+          if (lim.refused.indexOf(p) >= 0) return;
+          if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a))
+            Object.keys(a).forEach(function (k) {
+              walk(a[k], b[k], p ? p + '.' + k : k);
+            });
+          else miss.push(p);
+        })(f.bare, f.view, '');
+        T.eq('🔴 …each value that the page leaves out is on the list', miss, []);
+        // …and nothing that the page shows is on it.
+        var wrong = lim.refused.filter(function (p) {
+          var x = at(f.view, p);
+          // The advice of a refused score is the sentence that the page makes.
+          return !/^(ecgFusion|summary|flags|sleepStability|hr_spikes)|trainingNote$/.test(p) && x != null && !(Array.isArray(x) && !x.length);
+        });
+        T.eq('🔴 …and no value that the page shows', wrong, []);
+      });
+      var afFile = file({ age: 40, afib: 'yes' }, null).el;
+      T.eq('…the raw beat numbers stay in the file', [afFile.hrv.rmssd, afFile.hr_spikes.count, afFile.composite.nsi], [1.4, 1, 85]);
+      // A file that OxyDex opens again has no profile beside it, so the list of the file must come back.
+      T.eq('🔴 a file that is opened again keeps its list', JSON.stringify((B.parseJSONL(JSON.stringify(afFile))[0] || {}).profileLimit), JSON.stringify(afFile.profileLimit));
+      T.eq('CONTROL · a file with no list gets none', 'profileLimit' in (B.parseJSONL(JSON.stringify(none.el))[0] || { profileLimit: 1 }), false);
       under({ age: 40, betablk: 'yes' }, 'no-af', function (v, html) {
         T.eq('🔴 beta blocker → the numbers stay', [gone(v), row(html, 'rMSSD')[0], row(html, 'CVHR index')[0]], [0, '41.7', '7.3']);
         T.ok('…each with its words', /same dose/.test(row(html, 'rMSSD')[1]) && /read low/.test(row(html, 'CVHR index')[1]) && /medicine lowers/.test(row(html, 'Mean HR')[1]), [
@@ -173786,6 +173948,7 @@
         ]);
       });
       under({ age: 14 }, 'no-af', function (v, html, same) {
+        T.eq('🔴 below 18 → the CSV gets the neutral word, and the page has the sentence', [v.ahiEst.ahiLapatA2aReason, /18/.test(v.ahiEst.ahiLapatA2aText)], ['profile-limit', true]);
         T.eq(
           '🔴 below 18 → no estimate of the AHI, no grade and no risk group',
           [v.ahiEst.ahiLapatA2a, v.ahiEst.ahiODI4, v.ahiEst.ahiKulkas, v.stab.grade, v.sbii.sbiiQ, v.pred3p.pred3pQ],
@@ -173806,6 +173969,10 @@
       if (ren && app) {
         T.ok('🔴 the page draws the shown view of each night', /Object\.values\(allNights\)\s*\.map\(window\.oxyShownNight \|\| Object\)/.test(ren));
         T.ok('🔴 the CSV export reads the shown view', /oxyShownNight/.test(app.slice(app.indexOf('function exportCSV'))));
+        T.ok(
+          '🔴 the JSON export gives the limits of each night',
+          /oxyBuildNightElement\(n, \{[^}]*limits: [^}]*oxyLimitsFor\(n\)/.test(app.slice(app.indexOf('function exportJSON'), app.indexOf('function exportCSV')))
+        );
       }
     });
 
@@ -173881,7 +174048,13 @@
       // ── the AF column reads the ECG screen first ───────────────────────────────────────────────
       var told = fresh({ age: 40, afib: 'yes' });
       T.ok('told AF, no ECG → the HRV refuses and says that the person told it', DP.limits(told, {}).hrv.action === 'refuse' && /^You told us/.test(DP.limits(told, {}).hrv.text));
-      T.eq('told AF, the ECG of this night does not say so → the HRV stays', DP.limits(told, { afScreen: 'not-detected' }).hrv.action, 'keep');
+      T.eq(
+        '🔴 told AF → only the answer `no-af` of the ECG lets the HRV stay',
+        ['no-af', 'occasional-irregular', 'insufficient', 'a-new-word'].map(function (w) {
+          return DP.limits(told, { afScreen: w }).hrv.action;
+        }),
+        ['keep', 'refuse', 'refuse', 'refuse']
+      );
       var quiet = fresh({ age: 40 });
       T.ok(
         'nothing told, the ECG says possible → the HRV refuses and names the ECG',

@@ -189,21 +189,31 @@ function oxyShownNight(n) {
   if (!L) return n;
   var v = Object.assign({}, n, { shownLimits: L }),
     B = window.OxyDex && window.OxyDex._bare;
-  if (B && B.oxyLimitVo2) {
-    v.vo2est = B.oxyLimitVo2(n.vo2est, L);
-    v.karv = B.oxyLimitKarv(n.karv, L);
-  }
+  if (!B || !B.oxyWithout) return v;
+  var words = function (k) {
+    return L[k].action === 'refuse' ? L[k].text : 'A limit of the profile left this out when the file was made.';
+  };
+  // The stored record holds a neutral reason, and the words are made here from the profile of today.
+  v.vo2est = B.oxyLimitVo2(n.vo2est, L);
+  if (v.vo2est && v.vo2est.absentReason) v.vo2est = Object.assign({}, v.vo2est, { refusedText: words('vo2') });
+  v.karv = B.oxyLimitKarv(n.karv, L);
+  if (v.karv && v.karv.zonesReason) v.karv = Object.assign({}, v.karv, { zonesRefusedText: words('zones') });
+  if (v.karv && v.karv.readinessReason) v.karv = Object.assign({}, v.karv, { trainingNote: words('hrvScore'), readinessRefusedText: words('hrvScore') });
+  else if (v.karv && L.hrvScore.action === 'note') v.karv = Object.assign({}, v.karv, { readinessNote: L.hrvScore.text });
   if (L.hrv.action === 'refuse') {
-    if (n.hrv) v.hrv = Object.assign({}, n.hrv, { hrSdnn: null, pnn3: null, rmssd: null, rsaProxy: null });
-    if (n.hrAdv) v.hrAdv = Object.assign({}, n.hrAdv, { rmssd: null, refusedText: L.hrv.text });
-    if (n.hrProf) v.hrProf = Object.assign({}, n.hrProf, { decCapacity: null, apEn: null });
-    // Each of these reads the change from one pulse sample to the next, and AF makes that change random.
-    ['poincare', 'respRate', 'hrFreq', 'rmssdArc', 'hrCV', 'hrEnt', 'hrAsym'].forEach(function (k) {
-      v[k] = null;
-    });
+    // Each of these reads the change from one pulse sample to the next, or it counts the pulse spikes, and AF
+    // makes both random.
+    v = B.oxyWithout(v, 'hrv');
+    if (v.hrAdv) v.hrAdv.refusedText = L.hrv.text;
+    if (v.comp) v.comp.sfiReason = 'profile-limit';
+    if (v.cross) v.cross.divergePctReason = 'profile-limit';
+    v.absentReasons = Object.assign({}, n.absentReasons, { nsi: 'profile-limit' });
+    v.summary = B.oxySummaryWithout(v, ['nsi', 'ssi', 'aai']);
+    // `OK` says that each test ran and found nothing. The tests of the beats did not run here.
     v.flags = (n.flags || []).filter(function (f) {
-      return !/^HRV_LOW/.test(f && f.code);
+      return f && !/^(HRV_LOW|HR_SPIKES|HIGH_AROUSAL_IDX|NOCTURNAL_STRESS|BLUNTED_AROUSAL|OK$)|~\d+min$/.test(f.code);
     });
+    if (!v.flags.length) v.flags = [{ code: 'NOT_FULLY_ASSESSED', sev: 'info' }];
   }
   if (!L.oximetry.classOk) {
     var st = n.stats || {},
@@ -226,7 +236,7 @@ function oxyShownNight(n) {
         impression: L.oximetry.text + (said.length ? ' Measured: ' + said.join(', ') + '.' : ''),
         impressionCites: cites
       });
-    if (n.ahiEst) v.ahiEst = Object.assign({}, n.ahiEst, { ahiLapatA2a: null, ahiODI4: null, ahiKulkas: null, ahiLapatA2aReason: L.lapat.text });
+    if (n.ahiEst) v.ahiEst = Object.assign({}, n.ahiEst, { ahiLapatA2a: null, ahiODI4: null, ahiKulkas: null, ahiLapatA2aReason: 'profile-limit', ahiLapatA2aText: L.lapat.text });
     if (n.stab) v.stab = Object.assign({}, n.stab, { grade: 'no class', gradeClass: 'neutral' });
     if (n.sbii) v.sbii = Object.assign({}, n.sbii, { sbiiQ: null });
     if (n.pred3p) v.pred3p = Object.assign({}, n.pred3p, { pred3pQ: null });
@@ -1232,6 +1242,7 @@ function buildFullMetricsTable(n) {
   var hrvNote = oxyLimitNote(n, ['hrv']);
   if (hrv.hrSdnn != null || (n.hrv && hrvNote)) r('HR-Var proxy', _oxyFmt(hrv.hrSdnn, 2), 'SD bpm', '—', '', ['Pulse-rate variability (proxy, not RR)', hrvNote].filter(Boolean).join(' · '));
   if (hrv.rsaProxy != null) r('RSA proxy', _oxyFmt(hrv.rsaProxy, 2), '', '—');
+  if (!n.spikes && n.shownLimits && n.shownLimits.hrv.action === 'refuse') r('HR spikes', '—', '', '—', '', hrvNote);
   if (n.spikes) r('HR spikes', n.spikes.length, '', '—', _oxySev(5, 15, n.spikes.length, true), 'Pulse rises of 20 bpm or more, read at 1 Hz');
 
   // ── Periodic breathing / oscillation ──
@@ -1640,6 +1651,7 @@ function oxyEcgFusionBlock(F) {
 Object.assign(window, {
   _oxyEcgDate,
   oxyEcgForNight,
+  oxyLimitsFor,
   oxyShownNight,
   oxyLimitNote,
   oxyHeroBenchCard,

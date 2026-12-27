@@ -2652,6 +2652,11 @@ function renderSmartSummary(n) {
    `vo2High`, and never wrote `see`. The SEE clause now appears only for a finite `see`, and names the
    absence otherwise. A measured SEE of 0 still prints, because the test is finiteness, not truthiness.
    ONE body for both cards, local and pure: `tests/dex-tests.js` slices it out of this source and runs it. */
+// Why the numbers that count pulse spikes are absent, where the profile refused them.
+function _spikeNote(n) {
+  var L = n.shownLimits;
+  return L && L.hrv.action === 'refuse' ? '<p class="hrv-proxy-note">' + escHTML(L.hrv.text) + '</p>' : '';
+}
 function _vo2RefusedCard(v) {
   return (
     '<div class="proj-card proj-neutral"><div class="proj-header"><span class="cat-tag cat-vo2">VO₂</span><span class="proj-title">' +
@@ -2961,7 +2966,7 @@ function nightRowInner(n) {
         lapatAhi != null ? lapatAhi : '—',
         lapatAhi == null ? '' : lapatAhi < 5 ? 'g' : lapatAhi < 15 ? 'w' : 'r',
         lapatAhi == null
-          ? 'refused · ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')
+          ? 'refused · ' + (n.ahiEst.ahiLapatA2aText || n.ahiEst.ahiLapatA2aReason || 'no reason given')
           : 'Estimate from the 3 % dip rate (Lapat). It estimates the 3 %-or-arousal index, so it reads high against a 4 % index. It also reads high in the mild bands, and low at 30 per hour or more. This estimate uses the count of its own release. That count also has level changes, so it can differ from ODI-3 here.' +
               (lapatHr != null && lapatHr < 2 ? ' The rate of this night uses ' + lapatHr + ' h. The formula assumes at least 2 h.' : '')
       )
@@ -4137,7 +4142,8 @@ function nightDetail(n, idx) {
       metric('CRC Index', cx.crcIdx != null ? cx.crcIdx : '—', 'SpO₂-HR coupling', cx.crcIdx != null ? (Math.abs(cx.crcIdx) > 0.4 ? 'warn' : 'good') : '') +
       metric('PB Diverge', cx.divergeCount != null ? cx.divergeCount : '—', 'episodes no HR', cx.divergeCount == null ? '' : cx.divergeCount === 0 ? 'good' : cx.divergeCount < 3 ? 'warn' : 'bad') +
       metric('Diverge %', cx.divergePct != null ? cx.divergePct + '%' : '—', 'blunted arousal', cx.divergePct != null ? (cx.divergePct < 30 ? 'good' : cx.divergePct < 75 ? 'warn' : 'bad') : '') +
-      '</div>';
+      '</div>' +
+      _spikeNote(n);
   }
   // ── Advanced Signal Metrics — research accordion ────────────
   var hasAdvanced = (n.spo2Adv && n.spo2Adv.nadirBins) || (n.hrAdv && n.hrAdv.hrIQR != null) || n.comp;
@@ -4159,7 +4165,8 @@ function nightDetail(n, idx) {
         metric('NSI', cp.nsi != null ? cp.nsi : '—', '/100 stress load', '', 'secondary') +
         (cp.couplingScore != null ? metric('Coupling', cp.couplingScore + '%', 'desat→HR link', cp.couplingScore >= 50 ? 'good' : cp.couplingScore >= 20 ? 'warn' : 'bad', 'secondary') : '') +
         metric('Frag Index', cp.sfi != null ? cp.sfi : '—', '/hr fragmentation', '', 'secondary') +
-        '</div>';
+        '</div>' +
+        _spikeNote(n);
     }
     if (n.spo2Adv && n.spo2Adv.nadirBins) {
       var sa = n.spo2Adv;

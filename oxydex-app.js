@@ -166,7 +166,7 @@ function exportJSON() {
     // Element built by the SHARED oxyBuildNightElement (pulsedex-dsp sibling) so
     // OxyDex.compute (the Unifier/OverDex headless path) emits a byte-identical
     // per-night element from ONE source (SIGNAL-ADAPTER-FOLLOWUPS §4).
-    return oxyBuildNightElement(n, { provenance: _prov, kernel: _kernel, ecgFusion: _ecgFusion, ansAge: _ansAge });
+    return oxyBuildNightElement(n, { provenance: _prov, kernel: _kernel, ecgFusion: _ecgFusion, ansAge: _ansAge, limits: typeof oxyLimitsFor === 'function' ? oxyLimitsFor(n) : null });
   });
   // ── ganglior.node-export v2.0 envelope — UNCONDITIONAL (OXYDEX-NODE-EXPORT-ENVELOPE-2026-06-27) ──
   // EVERY export (1..N nights) is now ONE schema-validated envelope carrying a real ganglior_events[]

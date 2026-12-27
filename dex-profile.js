@@ -604,7 +604,7 @@
   //  classOk: false ⇒ the value may stay, and it gets no class, no band and no goal text.
   //  afScreen: the answer of the ECG screen for THIS night — 'possible', another string when the screen
   //  ran and did not say so, and null when the night has no ECG. A stored "yes" does not say that this
-  //  night was in AF, so it refuses only when no ECG can answer, and its words say that.
+  //  night was in AF, so the answer `no-af` of the screen goes before it, and its words say that.
   // ════════════════════════════════════════════════════════════════════════════
   var LIMIT_WORDS = {
     minor: 'This app uses adult limits. It gives no class for a person below 18.',
@@ -668,7 +668,9 @@
     // nothing is no screen, so the answer of the person counts then.
     var screen = ctx && ctx.afScreen != null && ctx.afScreen !== 'insufficient' ? String(ctx.afScreen) : null;
     var bb = p.betablk === 'yes';
-    var af = screen === 'possible' || screen === 'possible-af' ? 'afScreen' : p.afib === 'yes' && screen == null ? 'afTold' : null;
+    // With a "yes" of the person, only `no-af` lets the beat numbers stay. An occasional irregular beat does
+    // not say that the rhythm was regular (Tern #29445).
+    var af = screen === 'possible' || screen === 'possible-af' ? 'afScreen' : p.afib === 'yes' && screen !== 'no-af' ? 'afTold' : null;
     var minor = p.ageUnder18 != null;
     // A highest rate the person typed did not come from the age formula. The age and the medicine do
     // not spoil it, so it also carries the VO₂ estimate and the zones of a person on a beta blocker.

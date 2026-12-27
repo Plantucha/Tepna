@@ -3872,17 +3872,21 @@
     metrics.sort(function (a, b) {
       return b.score - a.score;
     });
-    var top5 = metrics.slice(0, 5);
+    return _oxySummaryOf(n, metrics);
+  }
+  // The score, the sentence and the five first findings of a ranked list.
+  function _oxySummaryOf(n, ranked) {
+    var top5 = ranked.slice(0, 5);
 
     // ── Generate one-line clinical impression ──
     /* The labels of the metrics the sentence prints a number for, collected by `buildImpression`
        itself (see the comment on its `citesOut` parameter). A NEW FIELD beside the unchanged string,
        so a consumer that reads only `impression` is unaffected. */
     var impressionCites = [];
-    var impression = buildImpression(n, top5, metrics, impressionCites);
+    var impression = buildImpression(n, top5, ranked, impressionCites);
 
     return {
-      ranked: metrics,
+      ranked: ranked,
       top5: top5,
       impression: impression,
       impressionCites: impressionCites,
@@ -10225,32 +10229,26 @@
   // Confidence: high if HRfloor plausible (40-65), low if maxHr noisy
   /* THE LIMITS OF THE PERSON (board #29280, section 2). A beta blocker, atrial fibrillation or an age below 18
      takes the meaning from the VO₂ estimate, the zones or the readiness score. The number is then null, and the
-     record carries the words, so each surface and the export say why it is absent (§∅). */
+     record holds ONE neutral reason. The words name a medicine or a diagnosis, and this record goes into the
+     exported file, so the page makes the words from the profile of today (`oxyShownNight`, Tern #29445). */
   // `lim` is optional: the limits of one night, where an ECG screen of that night counts too.
+  var LIMIT_REASON = 'profile-limit';
   function _oxyRefusal(key, lim) {
     var L = lim || _ui.profileLimits(),
       r = L && L[key];
-    return r && r.action === 'refuse' ? r : null;
+    return !!r && r.action === 'refuse';
   }
   function oxyLimitVo2(v, lim) {
-    var no = v ? _oxyRefusal('vo2', lim) : null;
-    return no ? { vo2est: null, vo2Low: null, vo2High: null, hrRest: v.hrRest != null ? v.hrRest : null, hrMax: null, refusedText: no.text } : v;
+    return v && _oxyRefusal('vo2', lim) ? { vo2est: null, vo2Low: null, vo2High: null, hrRest: v.hrRest != null ? v.hrRest : null, hrMax: null, absentReason: LIMIT_REASON } : v;
   }
   function oxyLimitKarv(k, lim) {
     if (!k) return k;
-    var z = _oxyRefusal('zones', lim),
-      s = _oxyRefusal('hrvScore', lim),
-      L = lim || _ui.profileLimits();
-    if (z) k = Object.assign({}, k, { hrMax: null, hrr: null, zones: null, allZones: [], recZones: [], mafHR: null, mafAdj: null, lthr: null, lthrNote: null, zonesRefusedText: z.text });
+    var L = lim || _ui.profileLimits();
+    if (_oxyRefusal('zones', lim))
+      k = Object.assign({}, k, { hrMax: null, hrr: null, zones: null, allZones: [], recZones: [], mafHR: null, mafAdj: null, lthr: null, lthrNote: null, zonesReason: LIMIT_REASON });
     // The MAF rate comes from the age alone, so an entered highest rate does not repair it for a beta blocker.
-    var bb =
-      L &&
-      L.heartRate &&
-      L.heartRate.reasons.some(function (r) {
-        return r.why === 'beta-blocker';
-      });
-    if (bb && k.mafHR != null) k = Object.assign({}, k, { mafHR: null, mafAdj: null });
-    if (s)
+    if (_oxyMafRefused(L) && k.mafHR != null) k = Object.assign({}, k, { mafHR: null, mafAdj: null });
+    if (_oxyRefusal('hrvScore', lim))
       k = Object.assign({}, k, {
         readiness: null,
         readinessBasis: null,
@@ -10258,11 +10256,146 @@
         readinessTier: null,
         readinessColor: 'neutral',
         scores: null,
-        trainingNote: s.text,
-        readinessRefusedText: s.text
+        trainingNote: null,
+        readinessReason: LIMIT_REASON
       });
-    else if (L && L.hrvScore && L.hrvScore.action === 'note') k = Object.assign({}, k, { readinessNote: L.hrvScore.text });
     return k;
+  }
+  function _oxyMafRefused(L) {
+    return !!(
+      L &&
+      L.heartRate &&
+      L.heartRate.reasons.some(function (r) {
+        return r.why === 'beta-blocker';
+      })
+    );
+  }
+  /* EACH NUMBER THAT A LIMIT REFUSES, ONE TABLE for the page and for the exported file. A row is
+     [path in the night, path in the exported night]. The spike rows stand under `hrv`: a spike is a rise of the
+     pulse in a few seconds, and in atrial fibrillation the pulse makes such a rise with no arousal. */
+  var OXY_LIMIT_PATHS = {
+    vo2: [
+      ['vo2est.vo2est', 'newMetrics.vo2est.vo2est'],
+      ['vo2est.vo2Low', 'newMetrics.vo2est.vo2Low'],
+      ['vo2est.vo2High', 'newMetrics.vo2est.vo2High'],
+      ['vo2est.hrMax', 'newMetrics.vo2est.hrMax']
+    ],
+    zones: [
+      ['karv.zones', 'newMetrics.karv.zones'],
+      ['karv.allZones', 'newMetrics.karv.allZones'],
+      ['karv.recZones', 'newMetrics.karv.recZones'],
+      ['karv.hrMax', 'newMetrics.karv.hrMax'],
+      ['karv.hrr', 'newMetrics.karv.hrr'],
+      ['karv.lthr', 'newMetrics.karv.lthr'],
+      ['karv.lthrNote', 'newMetrics.karv.lthrNote'],
+      ['karv.mafHR', 'newMetrics.karv.mafHR'],
+      ['karv.mafAdj', 'newMetrics.karv.mafAdj']
+    ],
+    maf: [
+      ['karv.mafHR', 'newMetrics.karv.mafHR'],
+      ['karv.mafAdj', 'newMetrics.karv.mafAdj']
+    ],
+    hrvScore: [
+      ['karv.readiness', 'newMetrics.karv.readiness'],
+      ['karv.readinessBasis', 'newMetrics.karv.readinessBasis'],
+      ['karv.readinessDriver', 'newMetrics.karv.readinessDriver'],
+      ['karv.readinessTier', 'newMetrics.karv.readinessTier'],
+      ['karv.scores', 'newMetrics.karv.scores'],
+      ['karv.trainingNote', 'newMetrics.karv.trainingNote']
+    ],
+    hrv: [
+      ['hrv.hrSdnn', 'hrv.hrSdnn'],
+      ['hrv.pnn3', 'hrv.pnn3'],
+      ['hrv.rmssd', 'hrv.rmssd'],
+      ['hrv.rsaProxy', 'hrv.rsaProxy'],
+      ['hrAdv.rmssd', 'hrAdvanced.rmssd'],
+      ['hrProf.decCapacity', 'hrProfile.decCapacity'],
+      ['hrProf.apEn', 'hrProfile.apEn'],
+      ['poincare', 'newMetrics.poincare'],
+      ['respRate', 'newMetrics.respRate'],
+      ['hrFreq', 'newMetrics.hrFreqBands'],
+      ['rmssdArc', 'newMetrics.rmssdArc'],
+      ['hrCV', 'newMetrics.hrCV'],
+      ['hrAsym', 'newMetrics.hrAsymmetry'],
+      ['hrEnt', 'research.hrEnt'],
+      ['spikes', 'hr_spikes'],
+      ['period', 'research.period'],
+      ['spkDecay', 'newMetrics.spikeDecay'],
+      ['spkUnder', 'newMetrics.spikeUndershoot'],
+      ['spkRise', 'newMetrics.spikeRiseRate'],
+      ['spk50Rec', 'newMetrics.spk50Rec'],
+      ['ssi', 'research.ssi'],
+      ['cross.autoArousalIdx', 'crossSignal.autoArousalIdx'],
+      ['cross.divergeCount', 'crossSignal.divergeCount'],
+      ['cross.divergePct', 'crossSignal.divergePct'],
+      ['comp.nsi', 'composite.nsi'],
+      ['comp.nsiComponents', 'composite.nsiComponents'],
+      ['comp.sfi', 'composite.sfi'],
+      ['comp.couplingScore', 'composite.couplingScore'],
+      ['summary', 'summary'],
+      ['flags', 'flags'],
+      [null, 'ecgFusion.realHRV.rmssd'],
+      [null, 'ecgFusion.realHRV.sdnn'],
+      [null, 'ecgFusion.realHRV.pnn50']
+    ],
+    hrApnea: [
+      [null, 'ecgFusion.ecgApnea'],
+      [null, 'ecgFusion.respRateInstability']
+    ],
+    lapat: [
+      ['ahiEst.ahiLapatA2a', 'research.ahiEst.ahiLapatA2a'],
+      ['ahiEst.ahiODI4', 'research.ahiEst.ahiODI4'],
+      ['ahiEst.ahiKulkas', 'research.ahiEst.ahiKulkas']
+    ],
+    classes: [
+      ['stab.grade', 'sleepStability.grade'],
+      ['sbii.sbiiQ', 'sbii.sbiiQ'],
+      ['pred3p.pred3pQ', 'pred3p.pred3pQ'],
+      ['summary', 'summary'],
+      ['flags', 'flags']
+    ]
+  };
+  // A copy of the night with null at each path of one group. A part that the night does not have stays absent.
+  function oxyWithout(n, group) {
+    var v = Object.assign({}, n);
+    OXY_LIMIT_PATHS[group].forEach(function (row) {
+      var p = row[0] ? row[0].split('.') : [];
+      if (p.length === 1 && p[0] !== 'summary' && p[0] !== 'flags') v[p[0]] = null;
+      else if (p.length === 2 && v[p[0]]) {
+        var o = {};
+        o[p[1]] = null;
+        v[p[0]] = Object.assign({}, v[p[0]], o);
+      }
+    });
+    return v;
+  }
+  /* The block of the exported night: the raw values stay in the file, and this list names each one that the
+     profile refused. It has one neutral reason and no word about the cause. No limit gives no block. */
+  function oxyProfileLimitBlock(lim, before) {
+    var out = before && Array.isArray(before.refused) ? before.refused.slice() : [];
+    if (lim) {
+      var groups = ['vo2', 'zones', 'hrvScore', 'hrv', 'hrApnea', 'lapat'].filter(function (k) {
+        return _oxyRefusal(k, lim);
+      });
+      if (_oxyMafRefused(lim)) groups.push('maf');
+      if (lim.oximetry && !lim.oximetry.classOk) groups.push('classes');
+      groups.forEach(function (g) {
+        OXY_LIMIT_PATHS[g].forEach(function (row) {
+          if (out.indexOf(row[1]) < 0) out.push(row[1]);
+        });
+      });
+    }
+    return out.length ? { reason: LIMIT_REASON, refused: out } : null;
+  }
+  /* A finding of the summary can come from a refused number. It leaves the list, and the score and the sentence
+     are made again from the findings that stay. A summary with no such finding does not change. */
+  function oxySummaryWithout(v, keys) {
+    var s = v.summary;
+    if (!s || !Array.isArray(s.ranked)) return s;
+    var ranked = s.ranked.filter(function (m) {
+      return !m || keys.indexOf(m.key) < 0;
+    });
+    return ranked.length === s.ranked.length ? s : _oxySummaryOf(v, ranked);
   }
   /* ONE HIGHEST RATE. A rate that the user entered (above 100) comes first, and the age formula is second. The
      load of a night and the zones used the age formula also when a measured rate stood in the profile. */
@@ -11408,6 +11541,7 @@
           })(),
           bpProj: (obj.newMetrics || {}).bpProj || null,
           karv: oxyLimitKarv((obj.newMetrics || {}).karv || null),
+          ...(obj.profileLimit && Array.isArray(obj.profileLimit.refused) ? { profileLimit: obj.profileLimit } : {}),
           // fields not yet exported (computed from raw rows only)
           ct94: null,
           extras: null,
@@ -12033,6 +12167,7 @@
     var _kernel = opts.kernel !== undefined ? opts.kernel : null;
     var _ecgFusion = opts.ecgFusion !== undefined ? opts.ecgFusion : null;
     var _ansAge = opts.ansAge !== undefined ? opts.ansAge : null;
+    var _limit = oxyProfileLimitBlock(opts.limits, n.profileLimit);
     return {
       date: n.date,
       t0Ms: n.t0Ms != null ? n.t0Ms : null,
@@ -12058,6 +12193,7 @@
          A caller that does not ask gets the same bytes as before the key existed. */
       ...(opts.rich ? _oxySqKeys(n, _ecgFusion) : {}),
       ...(n.absentReasons ? { absentReasons: n.absentReasons } : {}),
+      ...(_limit ? { profileLimit: _limit } : {}),
       ...(n.sessionSplit ? { sessionSplit: n.sessionSplit } : {}),
       ...(n.startSource ? { startSource: n.startSource } : {}),
       ...(Array.isArray(n.clockSeams) && n.clockSeams.length ? { clockSeams: n.clockSeams } : {}),
@@ -13610,6 +13746,10 @@
     computeVO2maxEstimate,
     oxyLimitVo2,
     oxyLimitKarv,
+    OXY_LIMIT_PATHS,
+    oxyWithout,
+    oxyProfileLimitBlock,
+    oxySummaryWithout,
     oxyHrMaxOf,
     oxyVo2Label,
     computeKarvonenZones,
