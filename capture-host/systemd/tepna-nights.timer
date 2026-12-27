@@ -1,0 +1,15 @@
+# tepna-capture — the timer of the Nights rows (SYSTEM scope; see the .service header)
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# Each 10 minutes after the last run ended. One interval serves both events of the plan: a night that closed,
+# and a deploy that changed the code of a row. A run that is still going is never started a second time.
+[Unit]
+Description=Tepna — Nights rows timer
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=10min
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target
