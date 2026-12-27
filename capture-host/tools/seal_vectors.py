@@ -2,7 +2,11 @@
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 """(Re)generate the committed `tepna-seal/1` test vectors — CAPTURE-NIGHT-SEAL §6.
 
-    python3 tools/seal_vectors.py            # rewrite tests/vectors/tepna-seal-1/ from the inputs
+    python3 tools/seal_vectors.py --write      # rewrite tests/vectors/tepna-seal-1/ from the inputs
+    python3 tools/seal_vectors.py --selftest   # rebuild in a scratch folder and compare; write nothing here
+
+A call with neither flag writes nothing. EXIT CODES: 0 written, or each self-test leg is green; 1 a red leg;
+2 a refused command line.
 
 The night is the existing synthetic corpus (three tracked `uploads/synthetic_*` files, one per device
 kind), sealed under the committed TEST key pair and TEST card key with deterministic nonces derived
@@ -16,6 +20,10 @@ for anything but these vectors. A box generates its own at first boot (phase B).
 
 from __future__ import annotations
 
+import argparse
+import contextlib
+import filecmp
+import io
 import json
 import os
 import shutil
@@ -247,7 +255,8 @@ def write_plants(key, into: str) -> dict:
     return index
 
 
-def main() -> int:
+def generate() -> None:
+    """Write the vectors into VECTOR_DIR. A key pair that is absent there is made new."""
     from cryptography.hazmat.primitives import serialization
 
     os.makedirs(VECTOR_DIR, exist_ok=True)
@@ -301,7 +310,77 @@ def main() -> int:
         fh.write("\n")
     write_plants(key, os.path.join(VECTOR_DIR, "plants"))
     print("wrote", VECTOR_DIR)
-    return 0
+
+
+def different(made: str, committed: str) -> list[str]:
+    """Each file under `made` that is absent from `committed` or holds other bytes."""
+    names = [os.path.relpath(os.path.join(d, n), made) for d, _, files in os.walk(made) for n in files]
+    return sorted(n for n in names if not _same(os.path.join(made, n), os.path.join(committed, n)))
+
+
+def _same(a: str, b: str) -> bool:
+    return os.path.exists(b) and filecmp.cmp(a, b, shallow=False)
+
+
+def legs() -> list[tuple[str, bool]]:
+    """A rebuild in a scratch folder against the committed vectors, and three planted faults."""
+    global VECTOR_DIR
+    committed = VECTOR_DIR
+    with tempfile.TemporaryDirectory() as made:
+        for pem in ("test-signing-key.pem", OTHER_KEY_PEM):
+            shutil.copy(os.path.join(committed, pem), made)
+        VECTOR_DIR = made
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                generate()
+        finally:
+            VECTOR_DIR = committed
+        plants = sum(bool(s.get("sealed")) for s in PLANTS.values())
+        built = sum(len(files) for _, _, files in os.walk(made))
+        clean = different(made, committed)
+        with open(os.path.join(made, SEAL_NAME), "r+b") as fh:
+            fh.write(b"x")
+        with open(os.path.join(made, "extra"), "w"):
+            pass
+        faults = different(made, committed)
+    return [
+        ("the rebuild makes the seal, its keys, its index and each plant", built == 6 + plants),
+        ("the rebuild gives the committed bytes", clean == []),
+        ("one changed byte and one extra file are seen", faults == sorted([SEAL_NAME, "extra"])),
+        ("a call with no flag is refused", _refused([])),
+        ("an unknown flag is refused", _refused(["--writ"])),
+        ("the write flag alone is taken", not _refused(["--write"])),
+        ("two flags together are refused", _refused(["--write", "--selftest"])),
+    ]
+
+
+def _refused(argv: list[str]) -> bool:
+    with contextlib.redirect_stderr(io.StringIO()):
+        try:
+            arguments(argv)
+        except SystemExit as e:
+            return e.code == 2
+    return False
+
+
+def arguments(argv: list[str] | None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="The tepna-seal/1 test vectors", allow_abbrev=False)
+    one = ap.add_mutually_exclusive_group(required=True)
+    one.add_argument("--write", action="store_true", help=f"write over the vectors in {VECTOR_DIR}")
+    one.add_argument("--selftest", action="store_true", help="rebuild in a scratch folder and compare")
+    return ap.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    if arguments(argv).write:
+        generate()
+        return 0
+    checked = legs()
+    red = [name for name, ok in checked if not ok]
+    for name in red:
+        print(f"RED: {name}")
+    print(f"selftest: {len(checked)} legs, {len(red)} red")
+    return 1 if red else 0
 
 
 if __name__ == "__main__":  # pragma: no cover

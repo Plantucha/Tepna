@@ -16,11 +16,15 @@ equivalence count is reported for a unit whose canaries it cannot distinguish.
 
     .venv/bin/python tools/probe_firstrow_equivalence.py              # canaries + candidates
     .venv/bin/python tools/probe_firstrow_equivalence.py --selftest   # canaries only
+
+EXIT CODES: 0 no candidate differed; 1 a candidate is killable; 2 a blind battery, a moved anchor or a refused
+command line. Under `--selftest` a blind canary or a wrong window is a red leg, and that exits 1.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import datetime as _dt
 import importlib.util
 import itertools
@@ -35,11 +39,22 @@ from typing import Any
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 
-# A mutation is `(label, anchor, replacement, lo, hi)`; the anchor must occur EXACTLY ONCE inside the
-# line window [lo, hi], which is how a line that also occurs in a sibling function stays out of reach.
-# `validation_depth=validation_depth,` is the case that needs it: it sits in `assemble_dat` too.
-_W_LO, _W_HI = 3378, 3403  # Spo2CsvWriter.__init__
-_E_LO, _E_HI = 252, 292  # assemble_live's span block and its return
+
+class Moved(Exception):
+    """The code under test no longer has the function or the anchor that this battery names."""
+
+
+def window(source: str, qualname: str) -> tuple[int, int]:
+    """The first and last line of `Class.method` or `function`. Read from the code, because a typed line
+    range goes wrong with each edit above it. A mutation's anchor must occur EXACTLY ONCE inside it, which is
+    how a line that also occurs in a sibling function stays out of reach: `validation_depth=validation_depth,`
+    sits in `assemble_dat` too."""
+    node: Any = ast.parse(source)
+    for part in qualname.split("."):
+        node = next((n for n in node.body if getattr(n, "name", None) == part), None)
+        if node is None:
+            raise Moved(f"no {qualname} in the source")
+    return node.lineno, node.end_lineno
 
 
 def _load(alias: str, path: str) -> Any:
@@ -58,7 +73,7 @@ def _variant(module: str, alias: str, anchor: str | None, repl: str | None, lo: 
     if anchor is not None and repl is not None:
         win = "\n".join(lines[lo - 1 : hi])
         if win.count(anchor) != 1:
-            raise SystemExit(f"anchor matched {win.count(anchor)}x in {module}.py:{lo}-{hi} (need 1): {anchor[:70]}")
+            raise Moved(f"anchor matched {win.count(anchor)}x in {module}.py:{lo}-{hi} (need 1): {anchor[:70]}")
         lines = lines[: lo - 1] + win.replace(anchor, repl).split("\n") + lines[hi:]
     p = Path(d) / (module + ".py")
     p.write_text("\n".join(lines), encoding="utf-8")
@@ -102,16 +117,16 @@ def _observe_writer(mod: Any) -> list:
 
 _WRITER_CANARIES = [
     (
-        "an EMPTY file reads as a resume",
-        "os.path.getsize(path) > 0",
-        "os.path.getsize(path) >= 0",
+        "a fresh file gets no header",
+        "if not _resumed:",
+        "if _resumed:",
         "test_an_EMPTY_file_is_NOT_a_resume_and_still_gets_its_header",
     ),
     (
-        "a ONE-byte file reads as fresh",
-        "os.path.getsize(path) > 0",
-        "os.path.getsize(path) > 1",
-        "test_ANY_byte_already_in_the_file_is_a_RESUME",
+        "a resume is reported as fresh",
+        "self.resumed = _resumed",
+        "self.resumed = not _resumed",
+        "test_ONE_whole_line_already_in_the_file_is_a_RESUME",
     ),
     (
         "every path is opened for APPEND",
@@ -141,6 +156,7 @@ def _envelope_cases() -> list[dict]:
     offs = [None, ae.ClockOffset.unknown(), ae.ClockOffset(-1.25, 1792551727456.0, "host-stratum1", "GetDateTime")]
     axes = itertools.product(
         [None, 0.0, 1792551727456.0],  # the artifact's first row: absent, the epoch, a real tMs
+        [None, 1792551726456.0, 1792551729456.0],  # the last row: absent, before the real start, after it
         [0, 1, 3, 29000],  # rows this instance wrote
         [None, True, False],  # stopped_cleanly
         [True, False],  # resumed
@@ -154,20 +170,22 @@ def _envelope_cases() -> list[dict]:
             "artifact_path": "/n/ring_SPO2.csv",
             "artifact_rows": nrows,
             "start_time_ms": start,
+            "last_row_ms": last,
             "instance_start_time_ms": 1792542900000.0,
             "resumed": resumed,
             "stopped_cleanly": clean,
             "clock_offset": off,
             "device_state": state,
         }
-        for start, nrows, clean, resumed, off, state in axes
+        for start, last, nrows, clean, resumed, off, state in axes
     ]
 
 
 def _observe_envelope(mod: Any) -> list:
     out: list[list[Any]] = []
     for kw in _envelope_cases():
-        label = "start={start_time_ms} rows={artifact_rows} clean={stopped_cleanly} resumed={resumed}".format(**kw)
+        label = "start={start_time_ms} last={last_row_ms} rows={artifact_rows}".format(**kw)
+        label += " clean={stopped_cleanly} resumed={resumed}".format(**kw)
         label += f" off={kw['clock_offset'] is not None} state={kw['device_state']!r}"
         try:
             out.append([label, json.dumps(mod.assemble_live(**kw).to_dict(), sort_keys=True, default=str)])
@@ -196,10 +214,16 @@ _ENVELOPE_CANARIES = [
         "test_A_RESUMED_FILE_REPORTS_NEITHER_A_START_NOR_A_COUNT",
     ),
     (
-        "the derived end drops the sample count",
-        "end_time_ms = artifact_start + sample_count * 1000",
-        "end_time_ms = artifact_start + 1000",
-        "test_THE_DERIVED_END_FOLLOWS_THE_CORRECTED_START",
+        "the end drops the second of the last row",
+        "end_time_ms = last_row_ms + 1000",
+        "end_time_ms = last_row_ms",
+        "test_a_span_in_order_is_unchanged_and_names_no_refusal",
+    ),
+    (
+        "a last row before the first gives a span",
+        "if last_row_ms < artifact_start:",
+        "if last_row_ms < 0:",
+        "test_a_last_row_before_the_first_row_gives_no_end_and_no_duration",
     ),
 ]
 
@@ -208,12 +232,10 @@ _ENVELOPE_CANDIDATES = [
 ]
 
 UNITS = [
-    ("writers", "Spo2CsvWriter.__init__", _W_LO, _W_HI, _observe_writer, _WRITER_CANARIES, _WRITER_CANDIDATES),
+    ("writers", "Spo2CsvWriter.__init__", _observe_writer, _WRITER_CANARIES, _WRITER_CANDIDATES),
     (
         "acq_evidence_o2ring",
         "assemble_live",
-        _E_LO,
-        _E_HI,
         _observe_envelope,
         _ENVELOPE_CANARIES,
         _ENVELOPE_CANDIDATES,
@@ -231,13 +253,50 @@ def _differences(a: list, b: list) -> int:
     return n + abs(len(a) - len(b))
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--selftest", action="store_true", help="run the canaries only")
-    a = ap.parse_args()
+def _seen(n: int) -> bool:
+    """A canary that changes no result is not seen, and the battery is then too narrow."""
+    return n > 0
 
+
+def window_legs() -> list[tuple[str, bool]]:
+    """The window rule on made-up source, so a wrong range cannot read as a missing anchor."""
+    source = "def a():\n    x = 1\n\n\nclass B:\n    def a(self):\n        x = 1\n        return x\n"
+
+    def moved(name: str) -> bool:
+        try:
+            window(source, name)
+        except Moved:
+            return True
+        return False
+
+    return [
+        ("a function gives its own lines", window(source, "a") == (1, 2)),
+        ("a method gives its own lines", window(source, "B.a") == (6, 8)),
+        ("an absent method is refused", moved("B.b")),
+        ("a present method is not refused", not moved("B.a")),
+        ("a canary that changes nothing is not seen", not _seen(0)),
+        ("a canary that changes one result is seen", _seen(1)),
+        ("a dropped result counts as a difference", _differences([["a", 1], ["b", 1]], [["a", 1]]) == 1),
+        ("the same results differ nowhere", _differences([["a", 1]], [["a", 1]]) == 0),
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(allow_abbrev=False)
+    ap.add_argument("--selftest", action="store_true", help="run the canaries only")
+    a = ap.parse_args(argv)
+    try:
+        return run(a.selftest)
+    except Moved as e:
+        print(f"could not look: {e}", file=sys.stderr)
+        return 1 if a.selftest else 2
+
+
+def run(selftest: bool) -> int:
     rc = 0
-    for i, (module, fn, lo, hi, observe, canaries, candidates) in enumerate(UNITS):
+    checks = window_legs() if selftest else []
+    for i, (module, fn, observe, canaries, candidates) in enumerate(UNITS):
+        lo, hi = window((HERE / (module + ".py")).read_text(encoding="utf-8"), fn)
         base_mod, base_dir = _variant(module, f"{module}_base_{i}", None, None, lo, hi)
         base = observe(base_mod)
         shutil.rmtree(base_dir, ignore_errors=True)
@@ -248,15 +307,16 @@ def main() -> int:
             mut, d = _variant(module, f"{module}_can_{i}_{j}", anchor, repl, lo, hi)
             n = _differences(base, observe(mut))
             shutil.rmtree(d, ignore_errors=True)
-            print(f"  {'✓' if n else '✗ BLIND'} canary {why:<38} {n}/{len(base)}   (killed by {killed_by})")
-            if not n:
+            print(f"  {'✓' if _seen(n) else '✗ BLIND'} canary {why:<38} {n}/{len(base)}   (killed by {killed_by})")
+            checks.append((f"{fn}: {why}", _seen(n)))
+            if not _seen(n):
                 blind.append(why)
         if blind:
             print("  ⚠️ BATTERY TOO NARROW — it cannot distinguish " + ", ".join(blind) + ".")
             print("     No equivalence count is reported for this unit. Widen the battery.")
             rc = max(rc, 2)
             continue
-        if a.selftest:
+        if selftest:
             continue
         for j, (anchor, repl, tag) in enumerate(candidates):
             mut, d = _variant(module, f"{module}_cand_{i}_{j}", anchor, repl, lo, hi)
@@ -266,6 +326,12 @@ def main() -> int:
             print(f"  candidate [{tag}]: {n} of {len(base)} differed  ⇒ {verdict}")
             if n:
                 rc = max(rc, 1)
+    if selftest:
+        red = [name for name, ok in checks if not ok]
+        for name in red:
+            print(f"RED: {name}")
+        print(f"selftest: {len(checks)} legs, {len(red)} red")
+        return 1 if red or not checks else 0
     return rc
 
 
