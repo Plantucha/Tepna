@@ -86025,6 +86025,9 @@
           { read: 15, of: 36 }
         ])
       );
+      // a flat record refuses its medians, so it has no share of windows to state
+      var flat = B.pdComputeResult({ intervals: new Array(36 * 375).fill(800) });
+      T.eq('a flat record with 5-min windows refuses the medians, and states no share', J([flat.windows.length >= 3, flat.lnrmssd, flat.rmssdWindows, B.pdMedianShare(flat)]), '[true,null,null,""]');
       // ── the helper itself: the pick, the shared population, and no window at all
       var w = function (rm, sd, pn) {
         return { rmssd: rm, sdnn: sd, pnn: pn };
@@ -86229,6 +86232,7 @@
       r = P.r() || {};
       T.ok('PRE · a longer record publishes 5-min windows', r.longRec === true && r.hrvReason === 'clock-seam', r.longRec + ' ' + r.hrvReason);
       T.eq('its figures over ALL windows refuse', [r.sdann, r.sdnnIdx, r.respRate, r.lsTP].join(), ',,,');
+      T.eq('🔴 …and the page states no share for a median that it refuses', JSON.stringify([r.windows.length >= 3, r.dispRm, r.rmssdWindows]), '[true,null,null]');
       T.ok('…and its SI stays, and names the one window it reads', r.si > 0 && r.siBasis === 'representative-window' && Number.isFinite(r.siWindowTMin), [r.si, r.siBasis, r.siWindowTMin].join());
       /* D5 — the page road reads the same windows as the export road. 21 of 36 windows of this
          made-up night hold a premature beat beside every difference, so they have no rMSSD. */
@@ -86267,6 +86271,22 @@
         Math.abs(part.dispRm - full.dispRm) <= 0.3 && Math.abs(part.dispSd - full.dispSd) <= 0.3,
         [part.dispRm, full.dispRm, part.dispSd, full.dispSd].join()
       );
+      // 12 of 36 windows swing by over 50 ms from beat to beat, so the whole record and the median differ
+      var swing = (function () {
+        var t = Date.UTC(2026, 5, 1, 7),
+          rows = ['Phone timestamp;RR-interval [ms]'];
+        for (var i = 0; i < 13500; i++) {
+          var v = Math.round(800 + (i < 4500 ? 45 * Math.sin(i * 2) : 15 * Math.sin(i * 0.9)));
+          t += v;
+          rows.push(new Date(t).toISOString().slice(0, 23) + ';' + v);
+        }
+        return rows.join('\n');
+      })();
+      P = page();
+      P.drop([[NAME, swing]]);
+      var sw = P.r() || {};
+      T.ok('PRE · the pNN50 of the whole record is not 0', sw.longRec === true && sw.pnn50 > 5, [sw.longRec, sw.pnn50].join());
+      T.eq('🔴 the pNN50 beside the medians is the median of the windows', sw.dispPn, 0);
       var head = nightOf(9, true);
       T.ok('PRE · the first window of this night has no rMSSD', !!head.windows && head.windows[0].rmssd === null, JSON.stringify((head.windows || [])[0]));
       T.ok(
