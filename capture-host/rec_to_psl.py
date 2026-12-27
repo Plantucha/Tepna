@@ -282,7 +282,9 @@ def write_psl(res: dict, dest: str) -> int:
             if meas in _NO_DEVICE_CLOCK:
                 fh.write(_ppi_row(t, vals) + "\n")
                 continue
-            cols = ";".join(f"{v:.0f}" if isinstance(v, float) else str(v) for v in vals)
+            # The format of `writers.write_gyro` and `write_mag`: a scaled value is a fraction of a gauss or
+            # of a dps, so whole numbers would leave 0 and ±1 of a magnetometer.
+            cols = ";".join(f"{v:.6g}" if isinstance(v, float) else str(v) for v in vals)
             fh.write(f"{t.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3]};{ns};{cols}\n")
     return len(res["rows"])
 
