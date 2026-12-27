@@ -14,3 +14,5 @@ fix(integrator): a trend has one unit, the largest HRV window wins, and one reco
   out. Two sources below the quality floor that agree now read `low-quality`, not `agreement`.
 - **Two exports of one recording.** The same node, site and start with another `contentId` gives one vote.
   The longer export votes, and a warning names both files. Two different device names stay two recordings.
+- **Number check at the file intake.** A value that is not a number, or is outside its range, reads as absent.
+  The record keeps the reason, a warning names the field, and the rest of the file stays in use.

@@ -80520,6 +80520,108 @@
       );
     });
 
+    /* ════ NC-1 (Tern #29186) — THE NUMBER CHECK AT THE FILE INTAKE ══════════════════════════════ */
+    group('Integrator intake — a value that is not a number, or is outside its range, is null with a reason (NC-1)', 'integrator-dsp · intake · nc1', function (T) {
+      var D = env.IntegratorDSP;
+      var NF = D && D.normalizeFile;
+      if (typeof NF !== 'function') {
+        T.ok('normalizeFile present', false, 'not loaded');
+        return;
+      }
+      var at = Date.UTC(2026, 1, 3, 22, 0, 0);
+      var file = function (node, body) {
+        return Object.assign({ schema: { name: 'ganglior.node-export', node: node }, recording: { startEpochMs: at, durationMin: 480 }, ganglior_events: [] }, body);
+      };
+      var one = function (node, body) {
+        var r = NF(file(node, body), 'made-up.json');
+        return { rec: r.recs[0], warn: r.warnings.join('\n') };
+      };
+      var hrv = function (rm) {
+        return { hrv: { time: { rmssd: rm, sdnn: 50 } }, quality: { analyzablePct: 95 } };
+      };
+      var why = function (x) {
+        return JSON.stringify(
+          (x.rec.refusedValues || []).map(function (v) {
+            return v.field + ':' + v.reason + ':' + v.n;
+          })
+        );
+      };
+      var txt = one('PulseDex', hrv('40'));
+      T.eq('NC-1 · an RMSSD that is text is null', txt.rec.summary.rmssd, null);
+      T.eq('NC-1 · …with its reason on the record', why(txt), '["rmssd:not-a-number:1"]');
+      T.ok('NC-1 · …and a warning that names the file, the field and the value', /"made-up\.json" — PulseDex rmssd the text "40" is not a number/.test(txt.warn), txt.warn);
+      T.eq('NC-1 · …and the rest of the file stays', txt.rec.summary.sdnn, 50);
+      var ecg = function (rm) {
+        return one('ECGDex', { hrv: { time: { wholeRecordRMSSD: rm } } });
+      };
+      T.eq('NC-1 · the ECGDex read refuses text also', JSON.stringify([ecg('40').rec.summary.rmssd, why(ecg('40'))]), JSON.stringify([null, '["rmssd:not-a-number:1"]']));
+      var pair = env.fuseHRVConsensus([ecg('40').rec, one('PulseDex', hrv(42)).rec], 1000);
+      T.ok('NC-1 · …so text beside a real 42 does not make a median of 2021', !/2021/.test(JSON.stringify(pair)), JSON.stringify(pair).slice(0, 200));
+      var nights = {
+        schema: { name: 'ganglior.node-export', node: 'PulseDex', multiRecording: true, multiNight: true },
+        recordings: [file('PulseDex', hrv(41)), file('PulseDex', hrv('40'))],
+        nights: [file('PulseDex', hrv(41)), file('PulseDex', hrv('40'))]
+      };
+      var two = NF(nights, 'two.json').recs;
+      T.eq(
+        'NC-1 · in a file of two nights, the reason goes to the night that has the text',
+        two
+          .map(function (r) {
+            return r.refusedValues ? 1 : 0;
+          })
+          .join(' '),
+        '0 1'
+      );
+
+      var pap = function (v) {
+        return one('CPAPDex', { metrics: { residualAHI: v, centralIndex: 1 } });
+      };
+      T.eq('NC-1 · an AHI of -5 is null', pap(-5).rec.summary.residualAHI, null);
+      T.ok('NC-1 · …under the reason out-of-range', /residualAHI:out-of-range:1/.test(why(pap(-5))), why(pap(-5)));
+      T.eq('NC-1 · …and the central index of the same file stays', pap(-5).rec.summary.centralIndex, 1);
+      T.eq('NC-1 CONTROL · an AHI of 0 is a measurement', pap(0).rec.summary.residualAHI, 0);
+      T.eq('NC-1 CONTROL · an absent AHI is no refusal', why(pap(null)), '[]');
+      T.eq('NC-1 · an endless number is not a number', pap(Infinity).rec.summary.residualAHI, null);
+
+      var ev = function (conf, sqi) {
+        var e = { tMs: at + 60000, t: '22:01:00', impulse: 'autonomic_surge', node: 'ECGDex', conf: conf };
+        if (sqi !== undefined) e.sqi = sqi;
+        return one('ECGDex', { ganglior_events: [e, Object.assign({}, e, { tMs: at + 120000, t: '22:02:00', conf: 0.8, sqi: 0.9 })] });
+      };
+      T.eq('NC-1 · a confidence of 2.5 is null', ev(2.5).rec.events[0].conf, null);
+      T.eq('NC-1 · a confidence of true is null', ev(true).rec.events[0].conf, null);
+      T.eq('NC-1 · …and names its type', why(ev(true)), '["conf:not-a-number:1"]');
+      T.eq('NC-1 · the event stays, and so does the next one', ev(2.5).rec.events.length + ' ' + ev(2.5).rec.events[1].conf, '2 0.8');
+      T.eq('NC-1 · a refused quality does not become full quality: the confidence goes too', JSON.stringify([ev(0.8, -1).rec.events[0].sqi, ev(0.8, -1).rec.events[0].conf]), '[null,null]');
+      T.eq('NC-1 CONTROL · an absent quality keeps the confidence', ev(0.8).rec.events[0].conf, 0.8);
+
+      var spots = one('HRVDex', {
+        measurements: [
+          { rmssd: '40', sdnn: 50 },
+          { rmssd: 42, sdnn: 52 },
+          { rmssd: 44, sdnn: 54 }
+        ]
+      });
+      T.eq('NC-1 · a text reading does not enter the median of the readings', spots.rec.summary.rmssd, 43);
+      T.eq('NC-1 · …and it is counted', why(spots), '["rmssd:not-a-number:1"]');
+      T.ok('NC-1 · …and the work list of the check does not stay on the record', !('spotRefused' in spots.rec.summary));
+
+      var good = one('ECGDex', hrv(40));
+      T.ok('NC-1 CONTROL · a file of real numbers has no list and no such warning', !('refusedValues' in good.rec) && !/reads as absent/.test(good.warn), good.warn);
+
+      /* A new rate, share or index that no row of the table names would pass unchecked. */
+      var src = (env.sources || {})['integrator-dsp.js'] || '';
+      var names = {};
+      (src.match(/summary\.[A-Za-z0-9]+(?= = )/g) || []).forEach(function (m) {
+        names[m.slice(8)] = 1;
+      });
+      var open = Object.keys(names).filter(function (n) {
+        return /(Index|AHI|Pct|Fraction|Frac|Brpm|Hours|Hr|Hr1Hz|Ms)$/.test(n) && n !== 'dwellFrac' && !(D.SUMMARY_RANGE || {})[n];
+      });
+      T.eq('NC-1 · each rate, share and index that the intake writes has a range', JSON.stringify(open), '[]');
+      T.ok('ANTI-VACUITY · NC-1 · the scan saw the fields', Object.keys(names).length > 40, String(Object.keys(names).length));
+    });
+
     /* ════ E3 (Tern #29119) — ONE SERIES, ONE UNIT, CALENDAR DATES, AND A WRITE THAT ENDED ═══════ */
     group('Integrator longitudinal — a series has one unit, a date is a date, and "persisted" waits (E3)', 'integrator-longitudinal · e3', function (T) {
       var code = env.sources && env.sources['integrator-longitudinal.js'];

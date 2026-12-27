@@ -464,6 +464,8 @@ function _hatEpochs(json, t0Ms) {
 }
 
 function adaptEnvelopeNode(json, node, filename) {
+  /* The reads that held no number. `_gateRecord` moves them to `refusedValues` of this one record. */
+  var refused = /** @type {any[]} */ ([]);
   var r = _eventsFromEnvelope(json, node);
   var t0Ms = r.t0Ms,
     events = r.events;
@@ -637,25 +639,35 @@ function adaptEnvelopeNode(json, node, filename) {
        only knew the RICH summary's `glycemic{}`, so glucoseCV resolved to null on EVERY ganglior export,
        and fuseAutonomicGlycemic then published a glucose⟷autonomic coupling computed from the ECG slope
        ALONE — 0.44 with n=0 and no glucose value in it, surfaced as the "Autonomic⟷glycemic" KPI. */
-    summary.glucoseCV = _digNum(json, [
-      ['glucose', 'cv'],
-      ['glycemic', 'cv'],
-      ['variability', 'cv'],
-      ['glycemia', 'cv'],
-      ['summary', 'cv']
-    ]);
+    summary.glucoseCV = _digNum(
+      json,
+      [
+        ['glucose', 'cv'],
+        ['glycemic', 'cv'],
+        ['variability', 'cv'],
+        ['glycemia', 'cv'],
+        ['summary', 'cv']
+      ],
+      'glucoseCV',
+      refused
+    );
     summary.dawnSurge =
       // GlucoDex's light export writes glucose.dawn.medianDelta (present ⇒ ≥20 mg/dL, dawnPhenomenon);
       // the older read chain pointed only at pre-enrichment keys (riseMgdl is per-EVENT meta, not the
       // summary) and so resolved null for EVERY GlucoDex export — the un-fixed sibling of the §13
       // glucose.cv read-drift. medianDelta first, then the legacy shapes.
-      _digNum(json, [
-        ['glucose', 'dawn', 'medianDelta'],
-        ['glucose', 'dawn', 'riseMgdl'],
-        ['fusion', 'dawnSurge'],
-        ['dawn', 'surge'],
-        ['patterns', 'dawnPhenomenon', 'medianRiseMgdl']
-      ]);
+      _digNum(
+        json,
+        [
+          ['glucose', 'dawn', 'medianDelta'],
+          ['glucose', 'dawn', 'riseMgdl'],
+          ['fusion', 'dawnSurge'],
+          ['dawn', 'surge'],
+          ['patterns', 'dawnPhenomenon', 'medianRiseMgdl']
+        ],
+        'dawnSurge',
+        refused
+      );
     summary.glucoseAutonomicCorrelation = json.reserved && json.reserved.glucoseAutonomicCorrelation != null ? json.reserved.glucoseAutonomicCorrelation : f.r != null ? f.r : null;
     summary.autonomicInstabilitySlope = json.reserved && json.reserved.autonomicInstabilitySlope != null ? json.reserved.autonomicInstabilitySlope : null;
     // CLAMP-SATURATION (GLUCODEX-FOLLOWUPS §2): a clipped CGM (Abbott Lingo 55–200, etc.) under-counts
@@ -719,9 +731,9 @@ function adaptEnvelopeNode(json, node, filename) {
   if (node === 'PulseDex' || node === 'HRVDex' || node === 'PpgDex') {
     // These nodes' bare hrv.time.{sdnn,rmssd} ARE whole-record (single-window or
     // short readings), so they're directly comparable to ECGDex's wholeRecord axis.
-    summary.rmssd = _digNum(json, [['hrv', 'time', 'rmssd'], ['hrv', 'rmssd'], ['metrics', 'rmssd'], ['rmssd']]);
-    summary.sdnn = _digNum(json, [['hrv', 'time', 'sdnn'], ['hrv', 'sdnn'], ['metrics', 'sdnn'], ['sdnn']]);
-    summary.lfhf = _digNum(json, [['hrv', 'frequency', 'lfhf'], ['hrv', 'lfhf'], ['lfhf']]);
+    summary.rmssd = _digNum(json, [['hrv', 'time', 'rmssd'], ['hrv', 'rmssd'], ['metrics', 'rmssd'], ['rmssd']], 'rmssd', refused);
+    summary.sdnn = _digNum(json, [['hrv', 'time', 'sdnn'], ['hrv', 'sdnn'], ['metrics', 'sdnn'], ['sdnn']], 'sdnn', refused);
+    summary.lfhf = _digNum(json, [['hrv', 'frequency', 'lfhf'], ['hrv', 'lfhf'], ['lfhf']], 'lfhf', refused);
     summary.hrvWindow = 'wholeRecord';
     /* ── RESPIRATION FROM THE OPTICAL NODE (Heron's cross-family trace, verified 2026-09-02) ──
        PpgDex computes an RSA respiration rate and EXPORTS it at `hrv.frequency.respRate` with its
@@ -757,20 +769,20 @@ function adaptEnvelopeNode(json, node, filename) {
        'measurementMedian' instead, which the guard then reports as a REASONED, VISIBLE exclusion
        (crossWindowExcluded) rather than the silent null it used to be. */
     if (summary.rmssd == null && Array.isArray(json.measurements) && json.measurements.length) {
-      var _msd = json.measurements
-        .filter(function (m) {
-          return m && m.sdnn != null;
-        })
-        .map(function (m) {
-          return m.sdnn;
-        });
-      var _mrm = json.measurements
-        .filter(function (m) {
-          return m && m.rmssd != null;
-        })
-        .map(function (m) {
-          return m.rmssd;
-        });
+      // a reading that the number check refuses must not enter the median
+      var _spot = function (f) {
+        return json.measurements
+          .map(function (m) {
+            return m ? m[f] : null;
+          })
+          .filter(function (v) {
+            var why = _numRefusal(v, SUMMARY_RANGE[f][0], SUMMARY_RANGE[f][1]);
+            if (why) refused.push({ field: f, reason: why, v: v });
+            return v != null && !why;
+          });
+      };
+      var _msd = _spot('sdnn');
+      var _mrm = _spot('rmssd');
       var _med = function (a) {
         if (!a.length) return null;
         var b = a.slice().sort(function (x, y) {
@@ -999,6 +1011,7 @@ function adaptEnvelopeNode(json, node, filename) {
       : null;
   var _tchMod = _span ? null : _tchEngine();
   var _spanLost = !!(_tchMod && _tchMod.windowLostInScrub(json));
+  if (refused.length) summary.refusedReads = refused;
   var _envRecs = [
     {
       computeSpan: _span,
@@ -1450,12 +1463,16 @@ function _dig(o, path) {
    constant RR series has rmssd 0. `_digNum` walks the same paths in the same order and stops at
    the first one holding a FINITE NUMBER, so a measured zero wins over every later alternative.
    A path holding a string, a boolean or NaN is NOT a number this adapter can publish, so the walk
-   skips it and the field ends null — the §∅ answer, because nothing there was readable. */
-function _digNum(o, paths) {
+   skips it and the field ends null — the §∅ answer, because nothing there was readable. When no path
+   holds a number, `refused` gets the value that was there, so the null has a reason. */
+function _digNum(o, paths, field, refused) {
+  var bad;
   for (var i = 0; i < paths.length; i++) {
     var v = _dig(o, paths[i]);
     if (typeof v === 'number' && isFinite(v)) return v;
+    if (v != null && bad === undefined) bad = v;
   }
+  if (bad !== undefined) refused.push({ field: field, reason: 'not-a-number', v: bad });
   return null;
 }
 
@@ -2056,7 +2073,97 @@ function _dropWarnings(recs, filename) {
 }
 
 /* ── Top-level normalize: returns { recs:[NodeRec], warnings:[] } ──────────── */
+/* ── THE NUMBER CHECK AT THE FILE INTAKE (Tern #29186) ─────────────────────────────────────────────
+   An RMSSD of "40" as text beside 42 gave a median of 2021 and a divergence of 0 %, and the note said
+   "reliable". An AHI of -5 and a confidence of 2.5 or `true` went in with no warning. Each number that a
+   record carries now has a type and a range. A value outside them is null, `refusedValues` keeps the
+   field with the reason, a warning names it, and the rest of the file stays. The limits are wide: they
+   refuse what no body and no device gives, and they do not judge an unusual night. */
+var SUMMARY_RANGE = (function () {
+  var t = {};
+  var add = function (lo, hi, names) {
+    names.split(' ').forEach(function (n) {
+      t[n] = [lo, hi];
+    });
+  };
+  add(0, 200, 'residualAHI estAHI centralIndex obstructiveIndex hypopneaIndex cvhrIndex cvhrIndexWave odi4'); // events/h
+  add(0, 100, 'hrvQualityPct ledAgreementPct largeLeakPct periodicBreathingPct sleepEffPct wasoPct minSpo2 meanSpo2'); // %
+  add(0, 1, 'deepFraction remFraction supineFrac immobileFrac');
+  add(0, 2000, 'rmssd sdnn rmssdMs sdnnMs sdnnRobustMs sdnnIndex rmssdEpochMedian sdnnEpochMedian'); // ms
+  add(0, 300, 'pulseHr pulseHr1Hz rmssd1Hz hrVarSd1Hz'); // bpm
+  add(0, 100, 'respRateBrpm medianPressure'); // breaths/min, cmH2O
+  add(0, 48, 'therapyHours');
+  add(-1, 1, 'glucoseAutonomicCorrelation');
+  add(-Infinity, Infinity, 'dawnSurge autonomicInstabilitySlope');
+  add(0, Infinity, 'glucoseCV lfhf hypoxicBurden movementIndex cvhrEvents wakeMin stagedSleepMin unstagedMin');
+  return t;
+})();
+/* Why a value is not accepted, or null when it is. An absent value (null) is not a refusal. */
+function _numRefusal(v, lo, hi) {
+  if (v == null) return null;
+  if (typeof v !== 'number' || !isFinite(v)) return 'not-a-number';
+  return v < lo || v > hi ? 'out-of-range' : null;
+}
+function _gateRecord(r) {
+  var out = {};
+  var note = function (field, reason, v) {
+    var k = field + '|' + reason;
+    out[k] = out[k] || { field: field, reason: reason, n: 0, first: v };
+    out[k].n++;
+  };
+  var s = r.summary || {};
+  (s.refusedReads || []).forEach(function (x) {
+    note(x.field, x.reason, x.v);
+  });
+  delete s.refusedReads;
+  Object.keys(SUMMARY_RANGE).forEach(function (f) {
+    var why = _numRefusal(s[f], SUMMARY_RANGE[f][0], SUMMARY_RANGE[f][1]);
+    if (!why) return;
+    note(f, why, s[f]);
+    s[f] = null;
+  });
+  (r.events || []).forEach(function (e) {
+    var c = _numRefusal(e.conf, 0, 1),
+      q = _numRefusal(e.sqi, 0, 1);
+    if (c) note('conf', c, e.conf);
+    if (q) note('sqi', q, e.sqi);
+    /* An absent quality reads as full quality (`effConf`), so an event whose quality is refused
+       loses its confidence too. */
+    if (c || q) e.conf = null;
+    if (q) e.sqi = null;
+  });
+  var list = Object.keys(out).map(function (k) {
+    return out[k];
+  });
+  if (list.length)
+    r.refusedValues = list.map(function (x) {
+      return { field: x.field, reason: x.reason, n: x.n };
+    });
+  return list;
+}
 function normalizeFile(json, filename) {
+  var res = _normalizeFile(json, filename);
+  res.recs.forEach(function (r) {
+    _gateRecord(r).forEach(function (x) {
+      var shown = typeof x.first === 'string' ? 'the text "' + x.first.slice(0, 20) + '"' : typeof x.first === 'object' ? 'an object' : String(x.first);
+      res.warnings.push(
+        '"' +
+          (filename || 'file') +
+          '" — ' +
+          r.node +
+          ' ' +
+          x.field +
+          ' ' +
+          shown +
+          (x.reason === 'not-a-number' ? ' is not a number' : ' is outside its range') +
+          (x.n > 1 ? ' (' + x.n + ' values)' : '') +
+          ', so it reads as absent. The rest of the file is used.'
+      );
+    });
+  });
+  return res;
+}
+function _normalizeFile(json, filename) {
   var warnings = [];
   if (json == null) {
     return { recs: [], warnings: ['Empty or unreadable JSON — skipped'] };
@@ -11634,6 +11741,7 @@ window.IntegratorDSP = {
   normalizeFile,
   consumeMeasurements,
   dedupeRecs,
+  SUMMARY_RANGE,
   recWindow,
   overlapInterval,
   runFusion,
