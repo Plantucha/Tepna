@@ -101,6 +101,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { JUNIOR_SUFFIXES, NOTE_BIRDS, RIG_BIRDS, SUFFIX_BIRDS } from './fleet-names.mjs';
+import { withoutCallerGitEnv } from './git-env.mjs';
 import { REGEN_BRANCH_PREFIX } from './pr-compliance.mjs';
 import { classify as classifyPath, generatedSet, isBuildOutput, rebuildAdvice } from './rebase-safe.mjs';
 import { requiredChecks } from './required-contexts.mjs';
@@ -2402,7 +2403,7 @@ function selftest() {
   /* ── A new file of the build, in a real git tree: the fake one cannot fold a folder into one row ── */
   {
     const tmp = mkdtempSync(path.join(tmpdir(), 'walker-new-doc-'));
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    const env = withoutCallerGitEnv();
     const own = ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'];
     const rg = (...a) => execFileSync('git', [...own, ...a], { cwd: tmp, encoding: 'utf8', env });
     const put = (p, t) => {
