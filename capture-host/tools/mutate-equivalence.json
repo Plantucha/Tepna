@@ -5210,14 +5210,6 @@
     {
       "brief": "SOLID-NIGHT-2026-09-23 §A5 (the unrecorded-shift tripwire, #3245) — drained 2026-10-03",
       "class": "no-distinguishing-input",
-      "key": "- b = int(t // A5_BIN_MS) | + b = int(t / A5_BIN_MS)",
-      "op": "floor division replaced by true division in the vantage BIN index",
-      "probe": "6,891 values swept across bin edges, 0 distinguishing: 40 ULPs either side of every 10,000 ms bin edge across the 2026 wall-clock range, plus the exact ms grid a host stamp can land on (offsets 0, 1, 2, 5000, 9998, 9999 within 1,000 consecutive bins). Also 0 / 1,200 on the output-for-output axis probe recorded in this file's origin family.",
-      "why": "Truncation and floor agree on every POSITIVE value, and `t` is a floating wall-clock ms, so the only channel is the division itself rounding UP to the next integer while the floor stays below — which needs `t` within half a ULP of the quotient's next representable value. At t ≈ 1.79e12 one ULP of `t` is 2.4e-4 ms and divides to 2.4e-8, while one ULP of the quotient (≈1.79e8) is 3.0e-8: the nearest representable `t` BELOW an edge is therefore more than half a quotient-ULP below it and rounds down, which the sweep confirms at every edge rather than at a sample. FALSIFY THIS by making `t` negative (a pre-1970 host stamp, which the Clock Contract's plausible-range check already refuses) or by moving `A5_BIN_MS` to a magnitude where the quotient's ULP exceeds the operand's."
-    },
-    {
-      "brief": "SOLID-NIGHT-2026-09-23 §A5 (the unrecorded-shift tripwire, #3245) — drained 2026-10-03",
-      "class": "no-distinguishing-input",
       "key": "- b0, b1 = int(lo_ms // A5_BIN_MS), int(hi_ms // A5_BIN_MS) | + b0, b1 = int(lo_ms / A5_BIN_MS), int(hi_ms // A5_BIN_MS)",
       "op": "floor division replaced by true division on the LOW bin index in `_rows_in`",
       "probe": "6,891 values swept across bin edges, 0 distinguishing: 40 ULPs either side of every 10,000 ms bin edge across the 2026 wall-clock range, plus the exact ms grid a host stamp can land on (offsets 0, 1, 2, 5000, 9998, 9999 within 1,000 consecutive bins). Also 0 / 1,200 on the output-for-output axis probe recorded in this file's origin family. THE SAME EXPRESSION ON A DIFFERENT VARIABLE: every operand here is a floating wall-clock ms derived from the same host stamps, within a window width of the `t` the sweep covered, so the sweep's edges are this one's edges.",
@@ -5325,6 +5317,27 @@
       "op": "type-argument substitution inside `typing.cast`, which is the identity at runtime",
       "probe": "Same construct as the `in_band` entry above. Measured 2026-11-03 on the gate's interpreter: `cast(None, o) is o` is True, so `t` is the same object either side of the mutation and every comparison against the band edges is identical.",
       "why": "`typing.cast` returns its second argument unchanged; the first argument reaches only the type checker. No input to `band_phase` can distinguish the mutant, so no test can observe it. mypy in the same `check.sh` owns this mutation. FALSIFY THIS by finding any first argument to `cast` that changes its return value."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- reads = [(t, k, v) for t, k, v in ev if k != \"push\"] | + reads = [(t, k, v) for t, k, v in ev if k != \"XXpushXX\"]",
+      "function": "rtc_resets",
+      "probe": "planted 2026-12-27: the mutant and the original gave the same list for each of 112,152 time-sorted logs (0 to 5 rows, 5 times, the 3 kinds, 3 worn intervals)",
+      "why": "`rtc_events` sorts the rows by time. When the row before a reset is a push, that push is between the last read and the reset, so the push rule below drops the reset. With the push kept in `reads`, `prev` is the push itself and the same rule drops it. FALSIFY THIS with a time-sorted log on which the two lists differ."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- reads = [(t, k, v) for t, k, v in ev if k != \"push\"] | + reads = [(t, k, v) for t, k, v in ev if k != \"PUSH\"]",
+      "function": "rtc_resets",
+      "probe": "planted 2026-12-27: the mutant and the original gave the same list for each of 112,152 time-sorted logs (0 to 5 rows, 5 times, the 3 kinds, 3 worn intervals)",
+      "why": "`rtc_events` sorts the rows by time. When the row before a reset is a push, that push is between the last read and the reset, so the push rule below drops the reset. With the push kept in `reads`, `prev` is the push itself and the same rule drops it. FALSIFY THIS with a time-sorted log on which the two lists differ."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- if any(at < p <= start for p in pushes): | + if any(at <= p <= start for p in pushes):",
+      "function": "rtc_resets",
+      "probe": "planted 2026-12-27: the mutant and the original gave the same list for each of 112,152 time-sorted logs (0 to 5 rows, 5 times, the 3 kinds, 3 worn intervals)",
+      "why": "the two spellings differ only for a push AT the time of the reset row. The test above this line already dropped that row, because `prev <= at` in a time-sorted log. FALSIFY THIS with a time-sorted log on which the two lists differ."
     }
   ],
   "telemetry.py": [

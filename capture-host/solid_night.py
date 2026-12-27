@@ -235,7 +235,8 @@ def consecutive(nights: list[tuple[str, str, str | None]]) -> dict:
     RESET — a night that cannot be assessed must not bridge a run (§∅). The LATEST night, when it is
     UNKNOWN `not settled`, is PENDING: excluded, neither counted nor resetting. A `not settled` night
     that is NOT the latest should have settled when its successor started, so it is treated as what it
-    is — unassessed — and resets. Any other status is not solid and resets.
+    is — unassessed — and resets. Any other status is not solid and resets, and so does a calendar date
+    between two nights that has no entry.
 
     The exit reads "S solid of N nights over D days": N counts PASS and NOT_APPLICABLE nights from the
     run's first PASS to its last, D the calendar days between them inclusive, so a run stretched by
@@ -277,7 +278,15 @@ def consecutive(nights: list[tuple[str, str, str | None]]) -> dict:
         ordered = ordered[:-1]
     solid = span_nights = na_since_pass = 0
     run: tuple[_dt.date, _dt.date] | None = None  # (first PASS, last PASS) — both or neither
+    before: _dt.date | None = None
     for day, status, _reason in ordered:
+        # A DATE WITH NO NIGHT ENDS THE RUN (P3, Tern #23726, 2026-12-24). It has no folder, so it is not in
+        # `nights`, and the run went across it. No one can assess that night, and §3.1 lets such a night
+        # bridge nothing. The run after the hole starts at zero and keeps its own count.
+        if before is not None and (day - before).days > 1:
+            solid = span_nights = na_since_pass = 0
+            run = None
+        before = day
         if status == "PASS":
             run = (day if run is None else run[0], day)
             solid += 1
@@ -640,6 +649,40 @@ def write_night(
         json.dump(obj, fh, indent=1)
     os.replace(tmp, os.path.join(night_dir, VERDICT_NAME))
     return obj, run
+
+
+def _now_iso() -> str:
+    return _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def recount_run(captures_dir: str, nights: list[str], active: set[str]) -> tuple | None:
+    """Count the run of the NEWEST written verdict again. Returns `(night, verdict, run)`, or None when it holds.
+
+    `write_night` counts the run from the stored verdicts of the older nights, and a poller re-judges the
+    newest night FIRST (`rejudge_order`). An older verdict that changed after that left the newest run old
+    until the next night was judged (board #23715, P4).
+
+    ONLY `result.run` CHANGES. The status, the reason, `at` and the commit are those of the judge that wrote
+    them, so nothing is withdrawn, and `recounted_at` inside the run states the later count. The file keeps
+    its mtime, because `qc_child.compose_due` reads the mtime as the time of the judgement."""
+    found = newest_written(captures_dir, nights)
+    if found is None or not isinstance(found[1].get("result"), dict):
+        return None  # a NOT_APPLICABLE night has no place for a run
+    night, obj = found
+    run = consecutive([n for n in history(captures_dir, nights, active) if n[0] <= night])
+    stored = obj["result"].get("run")
+    if isinstance(stored, dict) and {k: v for k, v in stored.items() if k != "recounted_at"} == run:
+        return None
+    obj["result"]["run"] = {**run, "recounted_at": _now_iso()}
+    _v.validate(obj)
+    path = os.path.join(captures_dir, night, VERDICT_NAME)
+    was = os.stat(path)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, indent=1)
+    os.utime(tmp, ns=(was.st_atime_ns, was.st_mtime_ns))
+    os.replace(tmp, path)
+    return night, obj, run
 
 
 SAMPLE_NIGHT = "2026-01-01"
