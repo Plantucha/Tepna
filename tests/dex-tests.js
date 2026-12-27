@@ -34736,8 +34736,8 @@
 
        ⚠️ THE LAST ASSERTION IS ALSO THE ROUTE-PROOF, and it is deliberately built on the one place
        the two paths genuinely differ: adaptOxyDex guards `isFinite(stats.meanHr)` (line ~1032), the
-       fallback `_dig`s it raw (line ~587). A payload with `meanHr: Infinity` therefore surfaces
-       Infinity ONLY through the fallback. If a future edit widens the intercept predicate so this
+       fallback `_dig`s it raw (line ~587). The number check of `normalizeFile` then refuses it, so a
+       payload with `meanHr: Infinity` has a refused value ONLY through the fallback. If a future edit widens the intercept predicate so this
        payload reaches adaptOxyDex instead, that assertion reds — which is exactly the moment §4's
        decision must be re-made deliberately rather than inherited. Without this, the reconcile
        assertions would silently start comparing adaptOxyDex to itself and pass vacuously. */
@@ -34774,12 +34774,18 @@
       var ad0 = sum(mk(null, null, { hr_spikes: [] }));
       T.ok('missing stats/hrv → null on BOTH routes, never 0', fb0 && ad0 && fb0.pulseHr1Hz == null && ad0.pulseHr1Hz == null && fb0.rmssd1Hz == null && ad0.rmssd1Hz == null);
       // ROUTE-PROOF via the known finite-guard asymmetry (see the header comment).
-      var fbInf = sum(mk({ meanHr: Infinity }, null));
-      var adInf = sum(mk({ meanHr: Infinity }, null, { hr_spikes: [] }));
-      T.ok('adapter NULLS a non-finite meanHr (its isFinite guard)', adInf && adInf.pulseHr1Hz == null);
-      T.ok(
-        'fallback surfaces it raw — proving the bare payload really took the FALLBACK route; if this reds, the intercept predicate moved and §4 must be re-decided',
-        fbInf && fbInf.pulseHr1Hz === Infinity
+      var recOf = function (json) {
+        var r = NF(json, 'oxy.json');
+        return (r && r.recs && r.recs[0]) || {};
+      };
+      var fbInf = recOf(mk({ meanHr: Infinity }, null));
+      var adInf = recOf(mk({ meanHr: Infinity }, null, { hr_spikes: [] }));
+      T.ok('a non-finite meanHr is null on both routes', !!fbInf.summary && !!adInf.summary && fbInf.summary.pulseHr1Hz === null && adInf.summary.pulseHr1Hz === null);
+      T.eq('the adapter nulls it before the number check, so nothing is refused', adInf.refusedValues, undefined);
+      T.eq(
+        'the fallback hands it to the number check raw — proving the bare payload really took the FALLBACK route; if this reds, the intercept predicate moved and §4 must be re-decided',
+        JSON.stringify(fbInf.refusedValues),
+        '[{"field":"pulseHr1Hz","reason":"not-a-number","n":1}]'
       );
     });
 
@@ -80486,13 +80492,16 @@
           .join(),
         Array(5).fill('No strength word').join()
       );
-      T.eq('TX-1 · nine days get none, ten can', word(0.9, 9, 1) + ' / ' + word(0.9, 10, 1), 'No strength word / Strong');
-      T.eq('TX-1 · an r of -0.9 reads as 0.9 does', word(-0.9, 10, 1), 'Strong');
+      T.eq('TX-1 · 13 nights get none, 14 can', word(0.9, 13, 1) + ' / ' + word(0.9, 14, 1), 'No strength word / Strong');
+      T.eq('TX-1 · an r of -0.9 reads as 0.9 does', word(-0.9, 14, 1), 'Strong');
       T.eq('TX-1 · the largest of 640 pairs over 14 days needs more than 0.7', word(0.7, 14, 640) + ' / ' + word(0.7, 14, 1), 'No strength word / Strong');
       T.eq('TX-1 · an r of 0.45 over 14 days is not "Moderate"', word(0.45, 14, 1), 'No strength word');
       T.eq('TX-1 CONTROL · 0.45 over 60 days is Moderate, and 0.2 is Weak', word(0.45, 60, 1) + ' / ' + word(0.2, 60, 1), 'Moderate / Weak');
       T.eq('TX-1 · an unknown number of days gets no word', word(0.9, undefined, 1), 'No strength word');
-      T.ok('TX-1 · the card gives the reason', /4 shared days are too few for one \(10 or more\)/.test(L._corCard({ r: 0.9, n: 4, nCompared: 1, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b' })));
+      T.ok(
+        'TX-1 · the card gives the reason',
+        /4 shared nights are too few to compare \(14 or more\)/.test(L._corCard({ r: 0.9, n: 4, nCompared: 1, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b' }))
+      );
       /* random days: the share of the pairs that get "Strong" */
       var seed = 777;
       var rnd = function () {
@@ -80528,8 +80537,8 @@
         return hit / 400;
       };
       T.eq('TX-1 · random days: none of 400 pairs of four days reads "Strong"', noiseWords(4), 0);
-      var ten = noiseWords(10);
-      T.ok('TX-1 · random days: at ten days, about one in twenty or fewer', ten > 0 && ten <= 0.08, String(ten));
+      var many = noiseWords(14);
+      T.ok('TX-1 · random days: at 14 nights, about one in twenty or fewer', many > 0 && many <= 0.08, String(many));
 
       var at = Date.UTC(2026, 1, 3, 22, 0, 0);
       var src = function (node, rm, dev, site) {
@@ -80553,6 +80562,53 @@
       T.ok('TX-1 · a file that states no device is named as a limit', none.qc === 'agreement' && /Not each file states its device/.test(none.note), none.note);
       var far = block(src('ECGDex', 40, 'Strap 1'), src('PulseDex', 90, 'Strap 1'));
       T.eq('TX-1 CONTROL · a divergence stays a divergence on one device', far && far.qc, 'divergent');
+    });
+
+    group('Integrator — the falls that OxyDex left out stand beside each count of falls (TX-2)', 'integrator-dsp · integrator-render · tx2', function (T) {
+      var NF = env.normalizeFile,
+        FA = env.fuseApneaEvents,
+        R = env.IntegratorRender;
+      if (typeof NF !== 'function' || typeof FA !== 'function' || !R || typeof R.ahiGrade !== 'function') {
+        T.ok('normalizeFile, fuseApneaEvents and the grade are present', false, 'not loaded');
+        return;
+      }
+      var H = 3600000,
+        t0 = Date.UTC(2026, 1, 3, 22, 0, 0);
+      var sumOf = function (odi4) {
+        var r = NF({ schema: { node: 'OxyDex' }, recording: { startEpochMs: t0, durationMin: 480 }, nights: [{ date: '2026-02-03', stats: { durationMin: 480 }, odi4: odi4 }] }, 'oxy.json');
+        return (r && r.recs && r.recs[0] && r.recs[0].summary) || {};
+      };
+      T.eq('TX-2 · the count travels from the night to the record', sumOf({ rate: 1, count: 8, artifactExcluded: 160 }).desatsLeftOut, 160);
+      T.eq(
+        'TX-2 CONTROL · none left out, or no count, adds no key',
+        [{ rate: 1, count: 8, artifactExcluded: 0 }, { rate: 1, count: 8 }, null]
+          .map(function (o) {
+            return 'desatsLeftOut' in sumOf(o);
+          })
+          .join(),
+        'false,false,false'
+      );
+      var rec = function (node, start, sum) {
+        var ev = { tMs: start + H, t: '23:00:00', impulse: node === 'OxyDex' ? 'spo2_desaturation' : 'autonomic_surge', node: node, conf: 0.8, meta: { depth: 5, durSec: 20 } };
+        return { node: node, t0Ms: start, endMs: start + 2 * H, dateUnknown: false, offsetMin: null, events: [ev], nEvents: 1, summary: sum || {}, series: {} };
+      };
+      var far = t0 + 24 * H;
+      var both = FA([rec('OxyDex', t0, { desatsLeftOut: 12 }), rec('OxyDex', far, { desatsLeftOut: 5 }), rec('ECGDex', t0)], 0, {});
+      T.eq('TX-2 · the fusion counts the oximeter that meets a cardiac recording, and no other', both && both.desatsLeftOut, 12);
+      T.eq('TX-2 CONTROL · with none left out the fusion has no key', 'desatsLeftOut' in (FA([rec('OxyDex', t0), rec('ECGDex', t0)], 0, {}) || { desatsLeftOut: 1 }), false);
+      var grade = function (left, hours) {
+        var a = { confirmedAHI: 1, confirmedAHIReportable: true, matched: { desat: 8 }, total: { desat: 8, surge: 20 }, overlapHours: hours };
+        if (left) a.desatsLeftOut = left;
+        return R.ahiGrade(a);
+      };
+      T.eq('TX-2 CONTROL · a low index with no fall left out is good', grade(0, 8), 'good');
+      T.eq('TX-2 · 160 falls left out in 8 h can move it over 5, so it is not good', grade(160, 8), 'neutral');
+      T.eq('TX-2 · 8 matched and 32 left out in 8 h are on the limit, and one more is over it', grade(32, 8) + ' ' + grade(33, 8), 'good neutral');
+      T.eq('TX-2 · with no stated overlap the sum has no rate, so it is not good', grade(1, null), 'neutral');
+      T.eq('TX-2 · the text names both reasons of the self-gate', R.leftOutText(160), '160 falls left out by OxyDex: faster than 1.5 % per second, or with no valid pulse');
+      T.eq('TX-2 · one fall reads in the singular', R.leftOutText(1).slice(0, 15), '1 fall left out');
+      T.ok('TX-2 · the chip of the file carries the count', /160 falls left out</.test(R.chipDrops({ summary: { desatsLeftOut: 160 } })));
+      T.eq('TX-2 CONTROL · a file with none has no chip', R.chipDrops({ summary: {} }), '');
     });
 
     group('Integrator HRV consensus — the largest window group wins, and a source below the floor is named (E4)', 'integrator-dsp · consensus · e4', function (T) {
@@ -80897,6 +80953,34 @@
         '0/1 0/1 0/1 1/0'
       );
       T.eq('E3 · …and does not enter the series', read(D1), '4.00');
+
+      /* A night counted again keeps its earlier value (Tern #29243 part f). */
+      var at0 = Date.UTC(2026, 1, 1, 22, 0, 0);
+      var begun = function (v, t0, eng, unit) {
+        var e = night('2026-02-01', v, unit || 'mg/dL');
+        e.schema.engineVersion = eng;
+        if (t0 != null) e.series[0].t0Ms = t0;
+        return e;
+      };
+      var was = function (L3) {
+        return L3.seriesFor('GlucoDex', 'mean', true)
+          .map(function (p) {
+            return p.v.toFixed(2) + '<' + (p.earlier == null ? 'none' : p.earlier.toFixed(2));
+          })
+          .join(' ');
+      };
+      var again = function (list) {
+        var L3 = boot();
+        fill(L3, list);
+        return was(L3);
+      };
+      T.eq('TX-1 · a night counted again keeps its earlier value', again([begun(100, at0, '1'), begun(104, at0, '2')]), '104.00<100.00');
+      T.eq('TX-1 · …also when the file states no start', again([begun(100, null, '1'), begun(104, null, '2')]), '104.00<100.00');
+      T.eq('TX-1 · the same file again does not remove the earlier value', again([begun(100, at0, '1'), begun(104, at0, '2'), begun(104, at0, '2')]), '104.00<100.00');
+      T.eq('TX-1 CONTROL · the same value again keeps no earlier one', again([begun(100, at0, '1'), begun(100, at0, '2')]), '100.00<none');
+      T.eq('TX-1 CONTROL · another recording of that date is not a new count', again([begun(100, at0, '1'), begun(104, at0 + 4 * 36e5, '1')]), '104.00<none');
+      T.eq('TX-1 CONTROL · one value in two units is no change', again([begun(100.9, at0, '1'), begun(5.6, at0, '2', 'mmol/L')]).split('<')[1], 'none');
+      T.eq('TX-1 · an earlier value reads in the unit of the series', again([begun(100.9, at0, '1'), begun(7, at0, '2', 'mmol/L')]), '7.00<5.60');
 
       var say = function (L2, r, head) {
         var w = [];
@@ -169405,14 +169489,24 @@
         T.eq('CONTROL · two nodes on two versions, each cell on ONE, draw no cell chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 0);
         T.ok('CONTROL · …while the store bar already says mixed, so the bar cannot mark a cell', bar.innerHTML.indexOf('mixed engineVersion') >= 0, bar.innerHTML);
         T.ok('the one pair shares 3 dates, and the page says why it is not a coupling (F2)', body.innerHTML.indexOf('1 cross-node metric pair tested · 1 share fewer than 4 dates') >= 0);
+        T.ok('TX-1 · with no coupling the page asks for 14 nights', /Too few shared nights to compare two signals\. Load 14 or more nights/.test(body.innerHTML));
+        T.ok('TX-1 · no text says that a pair "becomes readable"', !/becomes readable/.test(body.innerHTML));
         L.ingest(envOf('OxyDex', '3.2.0', 'odi', ['2026-05-04'], [9]), 'o2.json');
         L.render();
         T.eq('a cell whose code changed mid-series carries one chip', (body.innerHTML.match(/ltc-engine/g) || []).length, 1);
         T.ok('…with the count of each version', body.innerHTML.indexOf('Readings per engine version, of 4: 3.1.0: 3 · 3.2.0: 1.') >= 0);
         var p = L.crossCorrelations(4, true).pairs;
+        T.ok(
+          'TX-1 · the count of the pairs in the test stands above the grid of the couplings',
+          body.innerHTML.indexOf('1 cross-node metric pair tested') >= 0 && body.innerHTML.indexOf('1 cross-node metric pair tested') < body.innerHTML.indexOf('class="cor-grid"')
+        );
         T.eq('a coupling that survives leaves both counts at 0', JSON.stringify(p), '{"tested":1,"tooFew":0,"flat":0,"minShared":4}');
         L.ingest(envOf('CPAPDex', '3.2.0', 'leak', ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04'], [7, 7, 7, 7]), 'c.json');
         var q = L.crossCorrelations(4, true).pairs;
+        T.ok('TX-1 CONTROL · no night counted again, no chip', !/counted again/.test(body.innerHTML));
+        L.ingest(envOf('OxyDex', '3.3.0', 'odi', ['2026-05-04'], [6]), 'o3.json');
+        L.render();
+        T.ok('TX-1 · the trend card names the night counted again, with both values', /2026-05-04: 9 before, 6 now[^>]*>1 night counted again</.test(body.innerHTML));
         T.eq('a side that does not vary is counted apart from a short pair', JSON.stringify(q), '{"tested":3,"tooFew":0,"flat":2,"minShared":4}');
       } finally {
         if (hadOwn) doc.getElementById = origGet;
@@ -209007,10 +209101,14 @@
             /No timeline yet/.test(tlNoEnd) && tlNoEnd.indexOf('tl-leg') < 0,
             tlNoEnd.replace(/<[^>]+>/g, '|').slice(0, 240)
           );
-          T.ok('integrator A7 · the legend names the height rule once a tick is drawn', /tick height and opacity = event conf/.test(tlTick), tlTick.replace(/<[^>]+>/g, '|').slice(0, 240));
+          T.ok(
+            'integrator A7 · the legend names the height rule once a tick is drawn',
+            /tick height and opacity = event conf, which is not a probability/.test(tlTick),
+            tlTick.replace(/<[^>]+>/g, '|').slice(0, 240)
+          );
           T.ok(
             'integrator A7 · …and that entry LEADS with the measured disc, never a bare caption',
-            /<span class="tl-leg"><span class="ev ev-measured"[^>]*><\/span>tick height and opacity = event conf<\/span>/.test(tlTick),
+            /<span class="tl-leg"><span class="ev ev-measured"[^>]*><\/span>tick height and opacity = event conf, which is not a probability<\/span>/.test(tlTick),
             'measured disc(s) in the legend: ' + (tlTick.match(/ev-measured/g) || []).length
           );
           var tlEmpty = tlHTML(rec0);

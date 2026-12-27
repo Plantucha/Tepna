@@ -359,6 +359,19 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return { value: '—', why: why };
   }
 
+  /* OxyDex takes a fall out of its rates and its events when its self-gate reads it as an artifact. A true
+     deep fall can be one of them, so each surface that counts falls names the number (Tern #29221). */
+  function _leftOutText(n) {
+    return n + (n === 1 ? ' fall' : ' falls') + ' left out by OxyDex: faster than 1.5 % per second, or with no valid pulse';
+  }
+  /* The grade of the confirmed index. It is not "good" when the falls left out can move it over the limit. */
+  function _ahiGrade(a) {
+    if (_ahiText(a).why != null) return 'neutral';
+    if (a.confirmedAHI > 5) return 'warn';
+    var left = a.desatsLeftOut || 0;
+    return left > 0 && !((a.matched.desat + left) / a.overlapHours <= 5) ? 'neutral' : 'good';
+  }
+
   /* ∅ A3 — the chip carries the event count, so it carries what the count LEFT OUT. A positive
      drop count prints beside it. A `null` count means no adapter counted on that path, and branch 2
      of the OxyDex adapter publishes its own `summary.undatedEvents`, which prints here too. */
@@ -377,6 +390,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (nn && typeof nn.total === 'number' && isFinite(nn.total) && nn.total > 0) {
       out += ' <span class="chip-warn">· ' + nn.total + ' in no night' + (nn.perFile ? ' in this file' : '') + '</span>';
     }
+    var left = r && r.summary && r.summary.desatsLeftOut;
+    if (typeof left === 'number' && left > 0) out += ' <span class="chip-warn" title="' + esc(_leftOutText(left)) + '">· ' + left + (left === 1 ? ' fall' : ' falls') + ' left out</span>';
     var u = r && r.summary && r.summary.undatedEvents;
     if (typeof u === 'number' && isFinite(u) && u > 0) {
       out += ' <span class="chip-warn">· ' + u + ' undated</span>';
@@ -674,7 +689,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var ahiShown = _at.value;
       var ahiSub =
         _at.why == null ? 'events/h · desat⟷surge' : _at.why === 'below the chance null' ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : _at.why;
-      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, _at.why != null ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
+      k.push(kpi('Confirmed apnea index', ahiShown, ahiSub + (a.desatsLeftOut ? ' · ' + _leftOutText(a.desatsLeftOut) : ''), _ahiGrade(a), 'confirmed_apnea'));
       if (a.apneaAuthority) {
         var aa = a.apneaAuthority;
         var aaNights = _deviceAhiNights(aa);
@@ -1064,7 +1079,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           (hasConf ? '' : ' stroke="' + col + '" stroke-opacity=".8" stroke-width=".9" stroke-dasharray="2 1.6"') +
           ' class="tl-tick" ' +
           'data-tip="' +
-          esc(D.fmtClock(e.tMs) + ' · ' + e.impulse + ' · conf ' + (hasConf ? e.conf.toFixed(2) : '—') + ' · ' + r.node) +
+          esc(D.fmtClock(e.tMs) + ' · ' + e.impulse + ' · conf ' + (hasConf ? e.conf.toFixed(2) + ' (not a probability)' : '—') + ' · ' + r.node) +
           '"/>';
       });
     });
@@ -1087,7 +1102,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       TL_EV_MEASURED() +
       '<span class="tl-leg-win"></span>recording window</span>' +
       /* ∅ A7 — the entry rides `drewTick`, so a night that drew no tick states no height rule. */
-      (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf</span>' : '');
+      (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf, which is not a probability</span>' : '');
     /* ∅ A7 — THESE TWO NOTES STAY WITHOUT A DISC BY DECISION (Tern batch 73). Each one counts
        input files this view did not draw: the lanes it capped for legibility, and the nodes with no
        date. A tally of files is not a measurement, so the evidence ladder holds no tier for it. */
@@ -1233,7 +1248,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       '<span class="tld-meta">' +
       esc(D.fmtDateTime(f.tMs)) +
       ' · conf ' +
-      (f.conf != null ? f.conf.toFixed(2) : '\u2014') +
+      (f.conf != null ? f.conf.toFixed(2) + ' (not a probability)' : '\u2014') +
       '</span>' +
       '<button class="tld-x" type="button" aria-label="Close">\u2715</button></div>' +
       '<div class="tld-tags">' +
@@ -1293,7 +1308,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             a.unmatched.desat.length +
             ') may be central / low-arousal; unmatched surges (' +
             a.unmatched.surge.length +
-            ') may be non-respiratory arousals.',
+            ') may be non-respiratory arousals.' +
+            (a.desatsLeftOut ? ' ' + _leftOutText(a.desatsLeftOut) + '. They are in no count of this card.' : ''),
           /* ∅ N1 (Tern batch 87) — A TAG NAMES THE NODE THAT ANSWERED. The literal pair read
              "OxyDex + ECGDex" on every night, and `integrator-dsp.js` builds each finding's own
              pair as `[d.node, s.node]`. A night whose surge came from PpgDex therefore carried a
@@ -1877,7 +1893,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         );
       })
       .join('');
-    box.innerHTML = '<table class="data-table"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf</th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>';
+    box.innerHTML =
+      '<table class="data-table"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf <small>(not a probability)</small></th><th>Nodes</th><th>Note</th></tr></thead><tbody>' +
+      body +
+      '</tbody></table>';
   }
 
   /* ── per-pair overlap report ─────────────────────────────────────────── */
@@ -2798,6 +2817,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     tchBars,
     tchNote,
     apneaGapText: _apneaGapText,
+    ahiGrade: _ahiGrade,
+    leftOutText: _leftOutText,
+    chipDrops: _chipDrops,
     deviceAhiWhy: _deviceAhiWhy,
     deviceAhiNights: _deviceAhiNights,
     recordingCount: _recordingCount,

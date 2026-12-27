@@ -302,6 +302,38 @@
     return at;
   }
   /* "1 other recording", "3 other nights". The unit is the word of the block, or "reading". */
+  function _unitIn(r, mid) {
+    return r.units ? r.units[mid] : undefined;
+  }
+  function _keepEarlier(was, now) {
+    var out = {};
+    Object.keys(was.earlier || {}).forEach(function (m) {
+      out[m] = was.earlier[m];
+    });
+    Object.keys(was.values || {}).forEach(function (m) {
+      var v = was.values[m],
+        next = now.values[m],
+        u = _unitIn(was, m),
+        nu = _unitIn(now, m);
+      if (typeof v !== 'number' || !isFinite(v)) return;
+      if (v === next && u === nu) return;
+      if (typeof u === 'string' && typeof nu === 'string' && u !== nu) {
+        // one value in two units differs by the rounding of each file
+        var inNew = _toUnit(was.node, v, u, nu);
+        if (inNew != null && Math.abs(inNew - next) <= 0.01 * Math.abs(next)) return;
+      } else if (v === next) return;
+      out[m] = { v: v, unit: u === undefined ? null : u, engineVersion: was.engineVersion || null };
+    });
+    if (Object.keys(out).length) now.earlier = out;
+  }
+  /* The value that a later count of the same night replaced, in the unit of the series, or null. */
+  function _earlierOf(r, mid) {
+    var e = r.earlier && r.earlier[mid];
+    if (!e || typeof e.v !== 'number' || !isFinite(e.v)) return null;
+    var def = _defs[r.node + '|' + mid];
+    if (e.unit == null || !def || def.unit == null) return e.v;
+    return _toUnit(r.node, e.v, e.unit, def.unit);
+  }
   function _otherText(n, unit) {
     return n + ' other ' + (unit || 'reading') + (n === 1 ? '' : 's');
   }
@@ -460,6 +492,10 @@
         if (lost && (!same || isNew || (lost.t0Ms == null) !== (keep.t0Ms == null))) {
           collisions.push({ id: id, node: node, date: date, unit: unit, keptT0Ms: keep.t0Ms, lostT0Ms: lost.t0Ms, lostSrc: lost.src || null, src: keep.src || null });
         }
+        /* A NIGHT COUNTED AGAIN KEEPS ITS EARLIER VALUE (Tern #29243 part f). The store holds one row for a
+           night, and a new count of the same reading replaced the first one with no notice. Two rows with no
+           start are the same reading only when this envelope states one of them. */
+        if (!stays && same && (again || (t0Ms == null && same.t0Ms == null && here.noStart === 1))) _keepEarlier(same, rec);
         if (same || !stays) {
           keep.starts = starts;
           /* An old row with no count joins a new one: a known count above 0 stays, else it stays null. */
@@ -688,6 +724,7 @@
           w: own ? r.metricWeights[mid] : r.weight,
           weightAbsent: own ? ownAbsent : _coverageUnknown(r),
           dropped: _droppedOf(r),
+          earlier: _earlierOf(r, mid),
           unit: r.unit || null,
           lowQuality: r.lowQuality,
           synthetic: !!r.synthetic,
@@ -724,6 +761,27 @@
       unstated: unstated,
       n: (ser || []).length
     };
+  }
+  function _againChip(ser) {
+    var again = ser.filter(function (p) {
+      return p.earlier != null;
+    });
+    if (!again.length) return '';
+    return (
+      '<span class="ltc-offaxis" title="' +
+      _esc(
+        'A later file gave another value for the same recording. The line draws the later value. ' +
+          again
+            .map(function (p) {
+              return p.date + ': ' + +p.earlier.toFixed(2) + ' before, ' + +p.v.toFixed(2) + ' now';
+            })
+            .join(' · ')
+      ) +
+      '">' +
+      again.length +
+      (again.length === 1 ? ' night' : ' nights') +
+      ' counted again</span>'
+    );
   }
   function _unitChip(by, def) {
     var us = Object.keys(by).sort();
@@ -1232,24 +1290,26 @@
     // ── 1 · cross-node coverage strip (which nodes have data on which dates) ──
     html +=
       '<div class="section-block"><h3>Cross-node coverage</h3>' +
-      '<p class="long-sub">Each node\'s recordings placed on one shared date axis. Where columns line up, the same day is seen by multiple signals — that\'s where cross-signal coupling becomes readable.</p>' +
+      '<p class="long-sub">Each node\'s recordings placed on one shared date axis. Where columns line up, the same day is seen by multiple signals</p>' +
       _coverageGrid(st, inc) +
       '</div>';
 
     // ── 2 · cross-node correlations (the payoff) ──
     var cors = crossCorrelations(4, inc);
     html += '<div class="section-block"><h3>Cross-signal couplings <span class="long-count">' + cors.length + '</span></h3>';
+    html += _pairsLine(cors.pairs); // the pairs in the test stand above the grid: the largest of many r values is large by chance
     if (!cors.length) {
-      html += '<div class="long-empty">No cross-node metric pair yet shares ≥4 dates. Load more overlapping days (or more nodes) — couplings appear once two signals have enough common dates.</div>';
+      html += '<div class="long-empty">Too few shared nights to compare two signals. Load ' + COUPLING_WORD_DAYS + ' or more nights that two nodes both recorded.</div>';
     } else {
       html +=
-        '<p class="long-sub">Pearson <i>r</i> between metrics from <b>different nodes</b>, joined on shared dates. Exploratory — ranked by strength, not multiple-comparison corrected. Direction noted against each metric\'s healthy direction.</p>';
+        '<p class="long-sub">Pearson <i>r</i> between metrics from <b>different nodes</b>, joined on shared dates. Exploratory, with the largest <i>r</i> first. A strength word needs ' +
+        COUPLING_WORD_DAYS +
+        " or more shared nights, and an <i>r</i> that chance does not reach in this number of pairs. Direction noted against each metric's healthy direction.</p>";
       /* IC-1 F3 — the count beside the heading is every coupling found, and the grid draws the 8
          strongest. Say so when the cap applies. */
       if (cors.length > 8) html += '<p class="long-sub">Showing the 8 strongest of ' + cors.length + ' couplings.</p>';
       html += '<div class="cor-grid">' + cors.slice(0, 8).map(_corCard).join('') + '</div>';
     }
-    html += _pairsLine(cors.pairs);
     html += '</div>';
 
     // ── 3 · per-node metric trends (sparklines) ──
@@ -1398,6 +1458,7 @@
               (nDropUnknown === 1 ? ' date' : ' dates') +
               ': readings left out not known</span>'
             : '') +
+          _againChip(placed) +
           _engineChip(placed) +
           '</div></div>';
       });
@@ -1514,6 +1575,7 @@
                   (r.lowQuality ? ' · low quality' : '') +
                   (_coverageUnknown(r) ? ' · coverage unknown' : '') +
                   (_droppedOf(r) === null ? ' · readings left out: not known' : _droppedOf(r) ? ' · ' + _otherText(_droppedOf(r), r.unit) + ' left out' : '') +
+                  (r.earlier ? ' · counted again' : '') +
                   (r.synthetic ? ' · synthetic' : '')
               ) +
               '"></td>'
@@ -1563,7 +1625,7 @@
        · fewer than COUPLING_WORD_DAYS shared days: no word. The number is a choice of this file.
        · "Strong" and "Moderate" also need an r that chance does not reach in any of the `nCompared`
          pairs: the two-sided Fisher z of r, times that count, is under 0.05. */
-  var COUPLING_WORD_DAYS = 10;
+  var COUPLING_WORD_DAYS = 14; // Tern #29243 part e
   function _tail2(z) {
     // two-sided normal tail, Abramowitz and Stegun 26.2.17 (error under 1e-7)
     var t = 1 / (1 + 0.2316419 * z);
@@ -1571,7 +1633,7 @@
   }
   function _noStrengthWord(c) {
     if (c.n == null) return 'the number of shared days is not known';
-    if (c.n < COUPLING_WORD_DAYS) return c.n + ' shared days are too few for one (' + COUPLING_WORD_DAYS + ' or more)';
+    if (c.n < COUPLING_WORD_DAYS) return c.n + ' shared nights are too few to compare (' + COUPLING_WORD_DAYS + ' or more)';
     var a = Math.abs(c.r);
     if (a < 0.4) return null;
     var tested = c.nCompared || 1;

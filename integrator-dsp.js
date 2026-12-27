@@ -1892,6 +1892,10 @@ function adaptOxyDex(json, filename) {
         return e.impulse === 'spo2_desaturation' || e.impulse === 'desat_event';
       }).length
     };
+    /* The falls that the self-gate of OxyDex took out of ODI-4 and out of the events. Every count of falls
+       here is without them, so the number travels (Tern #29221). The key is there only above 0. */
+    var _leftOut = n.odi4 ? n.odi4.artifactExcluded : null;
+    if (typeof _leftOut === 'number' && isFinite(_leftOut) && _leftOut > 0) summary.desatsLeftOut = _leftOut;
     // Additive and conditional: a night that placed every event adds no key (byte-identical exports).
     if (_undated) {
       summary.undatedEvents = _undated;
@@ -3451,7 +3455,16 @@ function fuseApneaEvents(recs, dtMs, gate) {
      `_noAttribution` is set only by the reduced runs below; it suppresses the recursion and nothing
      the figure is computed from. */
   var contributions = gate._noAttribution ? null : apneaIndexContributions(recs, dtMs, gate, ahi);
+  var leftOut = oxy.reduce(function (s, o) {
+    var meets = cardiac.some(function (c) {
+      var w = recWindow(o),
+        x = recWindow(c);
+      return !!w && !!x && x.startMs < w.endMs && w.startMs < x.endMs;
+    });
+    return meets && o.summary && o.summary.desatsLeftOut ? s + o.summary.desatsLeftOut : s;
+  }, 0);
   return {
+    ...(leftOut > 0 ? { desatsLeftOut: leftOut } : {}),
     findings: findings,
     confirmedAHI: ahi,
     confirmedAHIReason: _ahiReason,
