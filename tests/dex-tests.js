@@ -11226,6 +11226,257 @@
       }
     });
 
+    group('∅ metric audit D1 and D9 · the ODI hours are the hours looked at, and an event names its gap', 'oxydex-dsp · cadence · odi · absence', function (T) {
+      var _oc = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OC = (_oc && _oc._bare) || _oc;
+      if (!OC || typeof OC.processNight !== 'function' || typeof OC.oxyBuildGangliorEvents !== 'function') {
+        T.ok('OxyDex.processNight and oxyBuildGangliorEvents are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      /* 4 h, one 50 s dip of 6 points in each 360 s: true ODI-4 is 10 /h. `edit(row, index)` can change the
+         row or answer null to remove it. */
+      var mk = function (stepS, edit) {
+        var rows = [];
+        for (var k = 0; k * stepS < 14400; k++) {
+          var s = k * stepS,
+            p = s % 360,
+            v = p >= 100 && p < 120 ? 96 - (6 * (p - 100)) / 20 : p >= 120 && p < 130 ? 90 : p >= 130 && p < 150 ? 90 + (6 * (p - 130)) / 20 : 96;
+          var row = { tMs: t0 + s * 1000, t: new Date(t0 + s * 1000), spo2: Math.round(v), hr: 60 + (Math.floor(s) % 5 === 0 ? 1 : 0), motion: 0 };
+          if (edit) row = edit(row, k, s);
+          if (row) rows.push(row);
+        }
+        return rows;
+      };
+      var stampTo = function (ms) {
+        return function (row) {
+          var m = Math.floor(row.tMs / ms) * ms;
+          return Object.assign(row, { tMs: m, t: new Date(m) });
+        };
+      };
+      var blank = function (row, k) {
+        return k % 3 === 2 ? Object.assign(row, { spo2: null, hr: null }) : row;
+      };
+      var drop = function (row, k) {
+        return k % 3 === 2 ? null : row;
+      };
+      var run = function (rows) {
+        return OC.processNight(rows, 'made-up.csv');
+      };
+      var family = function (n) {
+        return [n.odi4.rate, n.odi3.rate, n.desat.dip3Rate, n.odi1.odi1Rate, n.odiMeanBl.odi4MeanBl];
+      };
+      var one = run(mk(1));
+      T.eq(
+        'CONTROL · the unbroken 1 Hz night: true rate, no bridged second, no cadence field',
+        [one.odi4.rate, one.stats.odiBridgedSec, one.stats.cadenceMs, one.stats.cadenceThinnedMs],
+        [10, undefined, undefined, undefined]
+      );
+      T.eq('CONTROL · each member of the ODI family finds the planted rate', family(one), [10, 10, 10, 10, 10]);
+      [
+        ['0.25 s', mk(0.25)],
+        ['0.5 s', mk(0.5)],
+        ['0.5 s with whole-second stamps', mk(0.5, stampTo(1000))],
+        ['0.8 s', mk(0.8)],
+        ['1.25 s', mk(1.25)],
+        ['1.25 s with whole-second stamps', mk(1.25, stampTo(1000))],
+        ['1.4 s', mk(1.4)],
+        ['each third row removed', mk(1, drop)]
+      ].forEach(function (c) {
+        T.eq(c[0] + ' · the ODI family keeps the true rate', family(run(c[1])), [10, 10, 10, 10, 10]);
+      });
+      var bl = run(mk(1, blank));
+      T.eq('each third row with no reading · ODI-4, ODI-3, dip rate and ODI-1 keep the true rate', family(bl).slice(0, 4), [10, 10, 10, 10]);
+      T.eq('each third row with no reading · the bridged seconds are published', [run(mk(1, drop)).stats.odiBridgedSec, bl.stats.odiBridgedSec], [4799, 4799]);
+      var dr = run(mk(1, drop));
+      T.eq(
+        'the sibling event rates have the same hours, for a row with no reading and for a row that is not there',
+        [bl.odi2.odi2Rate, bl.oxyCrash.oxyCrashRate, dr.odi2.odi2Rate, dr.oxyCrash.oxyCrashRate, dr.extras.nadirDensity],
+        [one.odi2.odi2Rate, one.oxyCrash.oxyCrashRate, one.odi2.odi2Rate, one.oxyCrash.oxyCrashRate, 10]
+      );
+
+      T.eq('the dip density and the ungated rate of the Lapat term have the same hours', [bl.extras.nadirDensity, bl.ahiEst.odi3uRate, bl.ahiEst.ahiLapatA2a], [10, 10, one.ahiEst.ahiLapatA2a]);
+      /* The self-gate removes an artifact and then computes the rate again. */
+      var cliff = function (then) {
+        return function (row, k, s) {
+          if (s >= 7450 && s < 7480) row = Object.assign(row, { spo2: 60 });
+          return then && (s < 7400 || s >= 7540) ? then(row, k) : row;
+        };
+      };
+      var cl1 = run(mk(1, cliff(null))),
+        cl3 = run(mk(1, cliff(blank)));
+      // The absent rows stay clear of the cliff: the fall-rate test of the self-gate needs the samples at its edge.
+      T.eq('an artifact is removed, and the rate after it has the hours looked at', [cl1.odi4.artifactExcluded, cl1.odi4.rate, cl3.odi4.artifactExcluded, cl3.odi4.rate], [1, 10, 1, 10]);
+      /* Tern #29014 · rows that are GONE put more than 2 s between neighbours. The fall-rate test read that
+         as a steeper fall and dropped real dips. The seed makes the same third absent on each run. */
+      var third = function (mode) {
+        var seed = 7;
+        return function (row, k, s) {
+          // A fall of 1 %/s, which is a true one: 96 to 90 in 6 s, a floor of 30 s, 20 s back.
+          var p = s % 360;
+          if (p >= 100 && p < 130) row.spo2 = Math.max(90, 96 - (p - 100));
+          if (!mode) return row;
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          if (seed / 2147483648 >= 1 / 3) return row;
+          return mode === 'gone' ? null : Object.assign(row, { spo2: null, hr: null });
+        };
+      };
+      var facts = function (n) {
+        return [n.odi4.count, n.odi4.artifactExcluded || 0, n.odi4.rate, n.odi3.rate, n.desat.dip3Rate];
+      };
+      T.eq('CONTROL · the same night with each row', facts(run(mk(1, third(null)))), [40, 0, 10, 10, 10]);
+      T.eq('a random third of the rows EMPTY · 40 dips, no artifact', facts(run(mk(1, third('empty')))), [40, 0, 10, 10, 10]);
+      var whole = run(mk(1, third(null))),
+        gone = run(mk(1, third('gone')));
+      T.eq('a random third of the rows GONE · 40 dips, no artifact', facts(gone), [40, 0, 10, 10, 10]);
+      T.eq('… and the hypoxic load reads the same 40 dips', [whole.hypLoad.hl_nadirCount, gone.hypLoad.hl_nadirCount], [40, 40]);
+      T.ok(
+        '… and the share of the night in a 3 % dip stays within a tenth',
+        whole.pred3p.pred3p > 0 && Math.abs(gone.pred3p.pred3p / whole.pred3p.pred3p - 1) < 0.1,
+        gone.pred3p.pred3p + ' against ' + whole.pred3p.pred3p
+      );
+      /* Minute stamps cannot say that two rows stand apart. A cliff at the turn of a minute stays an artifact. */
+      var clMin = run(
+        mk(1, function (row, k, s) {
+          if (s >= 7440 && s < 7470) row.spo2 = 60;
+          return stampTo(60000)(row);
+        })
+      );
+      T.eq('minute stamps · a cliff at the turn of a minute is still an artifact', [clMin.odi4.artifactExcluded, clMin.odi4.rate], [1, 10]);
+      /* The other side: a cliff whose own rows are there stays an artifact when rows are gone elsewhere. */
+      var goneFar = (function (t) {
+        return function (row, k, s) {
+          var out = t(row, k, s);
+          if (s >= 7450 && s < 7480) row.spo2 = 60;
+          return s >= 7400 && s < 7540 ? row : out;
+        };
+      })(third('gone'));
+      var clGone = run(mk(1, goneFar));
+      T.eq('a cliff with its own rows is still an artifact when other rows are gone', [clGone.odi4.artifactExcluded, clGone.odi4.rate], [1, 10]);
+      /* Tern #29020 · a pair with a gone row must still judge. 40 cliffs of 10 % replace the 40 dips: no one of
+         them is a desaturation, whichever rows are gone. `fall` is the shape. */
+      var shaped = function (stepS, fall, gone) {
+        var t = third(gone ? 'gone' : null);
+        return run(
+          mk(stepS, function (row, k, s) {
+            var out = t(row, k, s),
+              p = s % 360;
+            row.spo2 = p >= 100 && p < 130 ? fall(p - 100) : p >= 130 && p < 150 ? 90 + Math.round((6 * (p - 130)) / 20) : 96;
+            return out;
+          })
+        );
+      };
+      var slope = function (d) {
+          return Math.max(90, 96 - d);
+        },
+        cliff10 = function () {
+          return 86;
+        };
+      var kept = function (n) {
+        return [n.odi4.count, n.odi4.artifactExcluded || 0];
+      };
+      T.eq('a third of the rows gone · 40 true falls of 1 %/s are kept', kept(shaped(1, slope, true)), [40, 0]);
+      T.eq('a third of the rows gone · 40 cliffs of 10 % are all artifacts', kept(shaped(1, cliff10, true)), [0, 40]);
+      T.eq('one row each 4 s · 40 true falls of 1 %/s are kept', kept(shaped(4, slope, false)), [40, 0]);
+      T.eq('one row each 4 s · 40 cliffs of 10 % are all artifacts', kept(shaped(4, cliff10, false)), [0, 40]);
+      /* The least divisor is 2 s. Whole percents over 1.9 s read a true 1.5 %/s as 1.58. */
+      var limit = function (d) {
+        return Math.max(90, Math.round(96 - 1.5 * d));
+      };
+      T.eq('one row each 0.95 s · 40 true falls at the limit of 1.5 %/s are kept', kept(shaped(0.95, limit, false)), [40, 0]);
+      /* A held row makes a duration a count of seconds: at 1.25 s the rows alone are 20 % short. */
+      var h125 = run(mk(1.25));
+      T.ok(
+        '1.25 s · the mean event duration is that of the 1 Hz night, within one step',
+        Math.abs(h125.desat.nadir.meanDuration - one.desat.nadir.meanDuration) <= 1.25,
+        h125.desat.nadir.meanDuration + ' against ' + one.desat.nadir.meanDuration
+      );
+      T.eq('1.25 s · the file step is published', h125.stats.cadenceMs, 1250);
+      var ledger = mk(0.5);
+      /** @type {any} */ (ledger).rowsDropped = { total: 7 };
+      T.eq('0.5 s · the facts of the parser stay on the night', run(ledger).rowsDropped, { total: 7 });
+
+      /* THE BOUND · an absence of 9 s cannot hide a 10 s event; one of 10 s can. Both lie on flat signal. */
+      var hours = function (absent) {
+        return function (row, k, s) {
+          return s % 360 >= 200 && s % 360 < 200 + absent ? Object.assign(row, { spo2: null }) : row;
+        };
+      };
+      T.eq('9 absent seconds in each cycle are bridged, 10 are not', [run(mk(1, hours(9))).stats.odiBridgedSec, run(mk(1, hours(10))).stats.odiBridgedSec], [360, undefined]);
+      T.eq('a long absence stays out of the hours, so the rate does not fall', run(mk(1, hours(120))).odi4.rate, 15);
+
+      /* A FAST FILE keeps one real reading for each second. */
+      var fast = run(mk(0.5));
+      T.eq(
+        '0.5 s · one row for each second, the file step is published, nothing is called held',
+        [fast.stats.n, fast.stats.cadenceThinnedMs, fast.stats.cadenceMs, fast.ctPrec.ctCadenceMs],
+        [14400, 500, undefined, 500]
+      );
+      T.ok(
+        '0.5 s · the flag names the step',
+        fast.flags.some(function (f) {
+          return f.code === 'CADENCE_THINNED(0.5s)';
+        })
+      );
+      var half = run(
+        mk(0.5, function (row, k) {
+          return k % 2 === 0 ? Object.assign(row, { spo2: null, hr: null }) : row;
+        })
+      );
+      T.eq('0.5 s · a reading in the second half of a second is not lost', [half.odi4.rate, half.stats.odiBridgedSec], [10, undefined]);
+      var none = run(
+        mk(0.5, function (row, k, s) {
+          return s % 360 >= 200 && s % 360 < 220 ? Object.assign(row, { spo2: null, hr: null }) : row;
+        })
+      );
+      T.eq('0.5 s · a second with no reading stays absent, never 0', [none.odi4.count, fast.odi4.count, none.hb.measuredSec], [40, 40, 14400 - 40 * 20]);
+
+      /* D9 · the gap facts of an event reach the export. The fourth dip loses four seconds near its lowest point. */
+      var lost = function (remove) {
+        return function (row, k, s) {
+          if (s < 3 * 360 + 122 || s >= 3 * 360 + 126) return row;
+          return remove ? null : Object.assign(row, { spo2: null, hr: null });
+        };
+      };
+      var gaps = function (rows) {
+        return OC.oxyBuildGangliorEvents([run(rows)])
+          .filter(function (e) {
+            return e.impulse === 'desat_event';
+          })
+          .slice(2, 5)
+          .map(function (e) {
+            return [e.meta.hasGap, e.meta.missingSec];
+          });
+      };
+      var want = [
+        [false, 0],
+        [true, 4],
+        [false, 0]
+      ];
+      T.eq('D9 · four seconds with no reading are named on their event, and on no other', gaps(mk(1, lost(false))), want);
+      T.eq('D9 · four seconds with no row are named the same way', gaps(mk(1, lost(true))), want);
+      var wide = gaps(mk(2.5));
+      T.eq('D9 · a held 2.5 s file has no hole in its events', wide, [
+        [false, 0],
+        [false, 0],
+        [false, 0]
+      ]);
+      T.eq(
+        'D9 · minute stamps cannot show a missing row, so "no gap" is not claimed',
+        [
+          gaps(mk(1, stampTo(60000)))[0],
+          gaps(
+            mk(1, function (row, k, s) {
+              return stampTo(60000)(lost(false)(row, k, s));
+            })
+          )[1]
+        ],
+        [
+          [null, null],
+          [true, 4]
+        ]
+      );
+    });
     group('∅ OXY-L1 · a row is not a second: a ring that stores one reading each 2-4 s keeps its event rate', 'oxydex-dsp · cadence · absence', function (T) {
       var _oc = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OC = (_oc && _oc._bare) || _oc;
@@ -113554,10 +113805,12 @@
          `odiDrop` so a caller can ask for another one, which reddened this leg although pulse gating
          was untouched. The second argument therefore matches any identifier but NOT a bare `3` — which
          is the whole discrimination this leg needs, since the ODI-3 call is the one with the literal.
-         The criterion's own behaviour is pinned in `oxydex-dsp · odi-criterion · injection-point`. */
+         The criterion's own behaviour is pinned in `oxydex-dsp · odi-criterion · injection-point`.
+         The hours of the rate come last (metric audit D1), so ODI-4 passes `null` for the pulse series. */
       T.ok(
         'processNight passes pulseSeries ONLY to the ODI-3 detectODI call',
-        /detectODI\(spo2s, 3, [A-Za-z_$][A-Za-z0-9_$.]*, blArr, pulseSeries\)/.test(dspSrc) && /detectODI\(spo2s, (?!3[,)])[A-Za-z_$][A-Za-z0-9_$.]*, [A-Za-z_$][A-Za-z0-9_$.]*, blArr\)/.test(dspSrc),
+        /detectODI\(spo2s, 3, [A-Za-z_$][A-Za-z0-9_$.]*, blArr, pulseSeries[,)]/.test(dspSrc) &&
+          /detectODI\(spo2s, (?!3[,)])[A-Za-z_$][A-Za-z0-9_$.]*, [A-Za-z_$][A-Za-z0-9_$.]*, blArr(?:\)|, null[,)])/.test(dspSrc),
         'odi3/odi4 detectODI calls not wired as expected'
       );
 
@@ -147149,7 +147402,7 @@
       var src = (env.sources || {})['oxydex-dsp.js'];
       // ── 1 · selfGate-kinetics (Part A, source mirror) ──
       if (src) {
-        T.ok('selfGateDesat(desat, pulseSeries, spo2Series) present', /function\s+selfGateDesat\s*\(\s*desat\s*,\s*pulseSeries\s*,\s*spo2Series\s*\)/.test(src));
+        T.ok('selfGateDesat(desat, pulseSeries, spo2Series, fallSec) present', /function\s+selfGateDesat\s*\(\s*desat\s*,\s*pulseSeries\s*,\s*spo2Series\s*,\s*fallSec\s*\)/.test(src));
         T.ok('near-instant cliff → nonphysiologic-kinetics (fallRate > FALL_RATE_MAX)', /fallRate\s*>\s*SELFGATE\.FALL_RATE_MAX/.test(src) && /'nonphysiologic-kinetics'/.test(src));
         T.ok('kinetics threshold is ~1.5 %/s', /FALL_RATE_MAX:\s*1\.5/.test(src));
         T.ok('artifact desats carry a low sqi (≈0.2, for effConf = conf×sqi)', /sqi\s*=\s*0\.2/.test(src));
@@ -148877,9 +149130,10 @@
         T.eq('§5 · odi41ratio is count4/count1 (same clock cancels), not a cross-basis mix', ex.odi41ratio, +(o.count / n.odi1.odi1Total).toFixed(3));
       }
       /* B3 (Tern batch 56) — ODI-1 divides by the MEASURED samples like ODI-3 and ODI-4. 120 rows, 60
-         of them absent, with one 3 % dip in the measured half. */
+         of them absent, with one 3 % dip in the measured half. The absence is one block: metric audit D1 bridges
+         an absence shorter than 10 s, so an input with each second row absent has 119 s that were looked at. */
       var b3rows = [];
-      for (var bi = 0; bi < 120; bi++) b3rows.push({ spo2: bi % 2 ? null : bi >= 40 && bi < 48 ? 92 : 96 });
+      for (var bi = 0; bi < 120; bi++) b3rows.push({ spo2: bi >= 60 ? null : bi >= 40 && bi < 48 ? 92 : 96 });
       var b3 = (OD._bare || OD).computeODI1(b3rows, null);
       T.ok('B3 · the 60 absent rows still leave a computable ODI-1', !!b3 && b3.odi1Total >= 1, JSON.stringify(b3));
       if (b3) {
