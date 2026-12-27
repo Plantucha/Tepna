@@ -228,6 +228,13 @@
     for (var i = 0; i < a.length; i++) if (pred(a[i])) c++;
     return c;
   }
+  /* The largest value of a list of any length. `Math.max.apply` gives each value to the call as an
+     argument, and a long lane goes over the limit of the engine and throws. */
+  function _cpMaxOf(a) {
+    var m = -Infinity;
+    for (var i = 0; i < a.length; i++) if (a[i] > m) m = a[i];
+    return m;
+  }
   function _filterBy(a, mask) {
     var o = [];
     for (var i = 0; i < a.length; i++) if (mask[i]) o.push(a[i]);
@@ -242,7 +249,7 @@
      floor(j * maskFs / laneFs). Equal lengths need no rate and keep the exact index pairing. Without
      both rates and without equal lengths no pairing holds, and the caller gets the refusal rather
      than a wrong span. */
-  function _maskByTime(lane, laneFs, mask, maskFs) {
+  function _maskByTime(lane, laneFs, mask, maskFs, why) {
     if (!lane || !mask) return { values: [], reason: null };
     var o = [],
       i;
@@ -251,7 +258,7 @@
       return { values: o, reason: null };
     }
     var ok = laneFs > 0 && isFinite(laneFs) && maskFs > 0 && isFinite(maskFs);
-    if (!ok) return { values: [], reason: 'leak-cadence-unpaired' };
+    if (!ok) return { values: [], reason: why || 'leak-cadence-unpaired' };
     for (i = 0; i < lane.length; i++) {
       var mi = Math.floor((i * maskFs) / laneFs);
       if (mi < mask.length && mask[mi]) o.push(lane[i]);
@@ -790,9 +797,24 @@
   function _cpRunEndMs(span, fs) {
     return span.b + (fs > 0 && isFinite(fs) ? 1000 / fs : 0);
   }
+  /* The union of intervals in seconds, in order: a second that two marks name is one second. */
+  function _cpUnion(intervals) {
+    var out = /** @type {{ a: number, b: number }[]} */ ([]);
+    intervals
+      .slice()
+      .sort(function (x, y) {
+        return x.a - y.a;
+      })
+      .forEach(function (v) {
+        var last = out[out.length - 1];
+        if (last && v.a < last.b) last.b = Math.max(last.b, v.b);
+        else out.push({ a: v.a, b: v.b });
+      });
+    return out;
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
-    var iv = intervals || [],
+    var iv = _cpUnion(intervals || []),
       on = 0,
       tot = 0;
     for (var i = 0; i < iv.length; i++) {
@@ -946,8 +968,54 @@
     };
   }
 
+  /* ONE DEVICE STARTS ONE SESSION AT ONE MOMENT. Two sessions with one start are two copies of one
+     recording, and a copy taken before the end is only shorter. The longest stays. A copy that holds a
+     fact the longest does not have stays too, and the overlap beside it is named as before. */
+  /* The lanes of a decoded set that hold at least one finite value, as `PLD:Leak`. */
+  function _cpLanesHeld(set) {
+    var out = [];
+    ['PLD', 'BRP', 'SA2'].forEach(function (f) {
+      var sigs = (set[f] && set[f].signals) || {};
+      Object.keys(sigs).forEach(function (k) {
+        var d = sigs[k] && sigs[k].data;
+        for (var i = 0; d && i < d.length; i++)
+          if (isFinite(d[i])) {
+            out.push(f + ':' + k.split('.')[0]);
+            return;
+          }
+      });
+    });
+    return out;
+  }
+  function _cpNoRepeats(sessions) {
+    var has = function (x, k) {
+      return !!(x._pool && x._pool[k]);
+    };
+    var holds = function (a, b) {
+      return (
+        typeof a.t0Ms === 'number' &&
+        isFinite(a.t0Ms) &&
+        a.t0Ms === b.t0Ms &&
+        a.durMin != null &&
+        b.durMin != null &&
+        a.durMin >= b.durMin &&
+        ['eveObserved', 'pbObserved', 'usageHours'].every(function (k) {
+          return has(a, k) || !has(b, k);
+        }) &&
+        ((b._pool && b._pool.lanesHeld) || []).every(function (l) {
+          return ((a._pool && a._pool.lanesHeld) || []).indexOf(l) >= 0;
+        })
+      );
+    };
+    return sessions.filter(function (x, i) {
+      return !sessions.some(function (y, j) {
+        return i !== j && holds(y, x) && (!holds(x, y) || j < i);
+      });
+    });
+  }
   function buildNight(sessions) {
-    var s = sessions.slice().sort(_cdByStamp('t0Ms'));
+    var s = _cpNoRepeats(sessions).sort(_cdByStamp('t0Ms'));
+    var nRepeated = sessions.length - s.length;
     var gaps = /** @type {any[]} */ ([]);
     for (var i = 1; i < s.length; i++) {
       // ∅ a session with no wall span has no end, so the gap after it is absent, never t0Ms − 0
@@ -1009,7 +1077,7 @@
         overlapMinTotal += gaps[g].overlapMin;
       } else if (gaps[g].gapMin != null) gapsJudged++;
     }
-    return {
+    var night = {
       t0Ms: s.length ? s[0].t0Ms : null, // night anchor = first session
       /* §∅ board #8298. `new Date(null)` is 1970-01-01, so a night built from undated sessions reported
          `dateAnchorMs: 0` beside its own `t0Ms: null`. Clock Contract §4: an anchor is never fabricated. */
@@ -1030,6 +1098,8 @@
       sessionGapPairs: gaps.length,
       metrics: nightMetrics(s) // pooled per-night surface (null for synthetic sessions w/o _pool)
     };
+    if (nRepeated) night.repeatedSessions = nRepeated;
+    return night;
   }
 
   /* OLS slope of values against a per-night x the caller supplies. `xs` carries the CALENDAR night of
@@ -1357,6 +1427,21 @@
     if (!dim) return 'leak-unit-unstated';
     if (_CP_LEAK_PER_S.test(dim) || _CP_LEAK_PER_MIN.test(dim)) return null;
     return 'leak-unit-unrecognised';
+  }
+  /* The volume lanes, on the rule of the leak lane: the header states the unit, and an absent or an
+     unknown one gives no value. A lane in mL was read as litres, so a breath of 500 mL showed 500 L. */
+  var _CP_VOLUME_UNIT = {
+    'tidal-volume': { l: 1, ml: 0.001 },
+    'minute-vent': { 'l/min': 1, 'ml/min': 0.001 }
+  };
+  function volumeUnit(ch, lane) {
+    if (!ch || !ch.data) return { k: 1, reason: null }; // no lane: the caller has no value to convert
+    var dim = String(ch.dim == null ? '' : ch.dim)
+      .replace(/\s+/g, '')
+      .toLowerCase();
+    if (!dim) return { k: 1, reason: lane + '-unit-unstated' };
+    var k = _CP_VOLUME_UNIT[lane][dim];
+    return k ? { k: k, reason: null } : { k: 1, reason: lane + '-unit-unrecognised' };
   }
   function leakToLpm(ch) {
     if (!ch || !ch.data) return null;
@@ -2092,7 +2177,7 @@
     }
     /* 🔴 THE DENOMINATOR IS MASK-ON SECONDS, NOT WALL SECONDS (FOLLOWUPS §1.9). This divided by
        `durSec` — the whole recording — while EVERY sibling ventilation figure computed beside it
-       (`rrMaskOn`, `tvMaskOn`, `mvMaskOn`, `snMaskOn`, `flMaskOn`) is `_filterBy(..., maskOn)`. A
+       (`rrMaskOn`, `tvMaskOn`, `mvMaskOn`, `snMaskOn`, `flMaskOn`) is `onMask(...)`, the cells whose time has the mask on. A
        surfaced breaths/min was therefore diluted by however long the mask was off, by a different
        factor every night — the same shape as F8's `usageHours` and §1.6's `therapyHours`.
        Found by trying to USE this number as the reference for §1.5's grade adjudication and having
@@ -2345,6 +2430,18 @@
         out.intervals.push({ a: open, b: sessionDurSec });
       }
     }
+    /* One stretch that the file names two times is one stretch. Two spans that only touch stay two. */
+    var placed = _cpUnion(out.intervals);
+    if (placed.length < out.intervals.length) {
+      var length = function (l) {
+        return l.reduce(function (t, v) {
+          return t + v.b - v.a;
+        }, 0);
+      };
+      out.sec -= length(out.intervals) - length(placed);
+      out.spans -= out.intervals.length - placed.length;
+      out.intervals = placed;
+    }
     return out;
   }
   // Back-compat scalar surface — unchanged signature, `sessionDurSec` added LAST and optional.
@@ -2557,7 +2654,10 @@
        two sides count one population exactly — see the note on `_cpPbOnMaskSec`. */
     var pbMaskOnSec = usageHours == null ? null : usageHours * 3600;
     // Did this session's device write a CSL lane AT ALL? (§3a — see periodicBreathingPct below.)
-    var pbObserved = !!set.CSL;
+    /* A file that stopped before its first record scored nothing, so it is no scorer. A real file that
+       found nothing still holds the record of its start. */
+    var pbNoRecord = !!set.CSL && set.CSL.recordsRead === 0;
+    var pbObserved = !!set.CSL && !pbNoRecord;
     /* ∅ AND DID IT WRITE AN EVE LANE AT ALL? Without this token a session that lost its EVE file
        scored `events: []`, so `nApnea` read 0 and the four indices below published `0.00` over a
        real `idxHours` — a measured-looking "no residual events tonight" for a night nobody scored.
@@ -2567,7 +2667,9 @@
        wrote an EVE lane IS knowable from one session, so an EVE file that scored nothing keeps its
        real 0, and only the absent file answers `null`. `reraIndex` below stays on its own `nRE > 0`
        proxy, because RERA CAPABILITY is not knowable from one session. */
-    var eveObserved = !!(set.EVE && set.EVE.annotations);
+    var eveNoRecord = !!set.EVE && set.EVE.recordsRead === 0;
+    var eveObserved = !!(set.EVE && set.EVE.annotations) && !eveNoRecord;
+    var eveWhy = eveObserved ? null : eveNoRecord ? 'event-file-no-record' : 'no-eve-lane';
     /* Board #26395, which replaces batch 191 S3 — an event off the mask says nothing about the
        minutes on it. Those minutes had a scorer, and it found no event, so 0 is a measurement and
        the index keeps it. The count of the events off the mask stands beside the value on every
@@ -2578,10 +2680,14 @@
     // ── EPR delta + mode (CPAP fixed vs APAP variable) ──
     var eprDelta = null;
     if (eprCh && pressCh) {
-      var nn = Math.min(eprCh.data.length, pressCh.data.length),
-        diffs = [];
+      var diffs = [],
+        // the pressure cell at the time of expiratory cell e; no pair without both rates
+        step = eprCh.data.length === pressCh.data.length ? 1 : pressCh.fs / eprCh.fs;
       // ∅ an expiratory lane with no number in it gives no difference, and not a NaN median
-      for (var e = 0; e < nn; e++) if (pressCh.data[e] > 0 && isFinite(eprCh.data[e])) diffs.push(pressCh.data[e] - eprCh.data[e]);
+      for (var e = 0; e < eprCh.data.length; e++) {
+        var pAt = pressCh.data[Math.floor(e * step)];
+        if (pAt > 0 && isFinite(eprCh.data[e])) diffs.push(pAt - eprCh.data[e]);
+      }
       eprDelta = diffs.length ? +_p(diffs, 50).toFixed(1) : null;
     }
     var pressIqr = _iqr(pressureMaskOn); // still the reported `pressureRange` — an honest spread stat
@@ -2589,7 +2695,12 @@
     // Minutes-scale envelope + a dead-band that returns null rather than guessing.
     var modeCls = classifyMode(pressureMaskOn, fs);
     var mode = modeCls.mode;
-    var epapMaskOn = epapCh ? _finite(_filterBy(epapCh.data, maskOn)) : [];
+    /* Each lane pairs with the mask by TIME, as the leak lane does. A row number is a time only when
+       both lanes have one rate: a flow-limitation lane at 1 Hz read 0 % over a mask at 0.5 Hz. */
+    var onMask = function (ch, why) {
+      return ch && ch.data ? _maskByTime(ch.data, ch.fs, maskOn, fs, why) : { values: [], reason: null };
+    };
+    var epapMaskOn = _finite(onMask(epapCh, 'epap-cadence-unpaired').values);
     var epap95 = epapMaskOn.length ? +_p(epapMaskOn, 95).toFixed(2) : null; // bilevel EPAP / EPR expiratory P95
 
     // ── ventilation, flow-limitation, snore ──
@@ -2598,24 +2709,35 @@
     var _finiteOnly = function (v) {
       return isFinite(v);
     };
-    var rrMaskOnAll = rrCh ? _filterBy(rrCh.data, maskOn) : [];
-    var tvMaskOnAll = tvCh ? _filterBy(tvCh.data, maskOn) : [];
-    var mvMaskOnAll = mvCh ? _filterBy(mvCh.data, maskOn) : [];
+    var rrPair = onMask(rrCh, 'resp-rate-cadence-unpaired');
+    var tvUnit = volumeUnit(tvCh, 'tidal-volume');
+    var tvPair = tvUnit.reason ? { values: [], reason: tvUnit.reason } : onMask(tvCh, 'tidal-volume-cadence-unpaired');
+    var mvUnit = volumeUnit(mvCh, 'minute-vent');
+    var mvPair = mvUnit.reason ? { values: [], reason: mvUnit.reason } : onMask(mvCh, 'minute-vent-cadence-unpaired');
+    var rrMaskOnAll = rrPair.values;
+    var tvMaskOnAll = tvPair.values.map(function (v) {
+      return v * tvUnit.k;
+    });
+    var mvMaskOnAll = mvPair.values.map(function (v) {
+      return v * mvUnit.k;
+    });
     var rrMaskOn = rrMaskOnAll.filter(_finiteOnly);
     var tvMaskOn = tvMaskOnAll.filter(_finiteOnly);
     var mvMaskOn = mvMaskOnAll.filter(_finiteOnly);
-    /* ∅ A NON-FINITE CELL IS NOT A LOW SNORE OR AN OPEN AIRWAY (Tern batch 191 S2). `_filterBy`
+    /* ∅ A NON-FINITE CELL IS NOT A LOW SNORE OR AN OPEN AIRWAY (Tern batch 191 S2). `onMask`
        keeps every mask-on cell, and an uncalibrated PLD lane writes cells that are all NaN. The
        guard below this read `.length` alone, so `_countWhere(v > 0.3)` counted none of them and
        `flowLimitedPct` published a measured-looking `0.00` over a lane that measured nothing. The
        leak lane already keeps the FINITE cells only (see `leakMaskOn` above), and these two lanes
        now do the same: a lane with no finite cell reaches every reader as empty and takes its own
        reason, and a lane with some finite cells keeps its values. */
-    var snMaskOnAll = snCh ? _filterBy(snCh.data, maskOn) : [];
+    var snPair = onMask(snCh, 'snore-cadence-unpaired');
+    var snMaskOnAll = snPair.values;
     var snMaskOn = snMaskOnAll.filter(function (v) {
       return isFinite(v);
     });
-    var flMaskOnAll = flCh ? _filterBy(flCh.data, maskOn) : [];
+    var flPair = onMask(flCh, 'flow-limitation-cadence-unpaired');
+    var flMaskOnAll = flPair.values;
     var flMaskOn = flMaskOnAll.filter(function (v) {
       return isFinite(v);
     });
@@ -2664,7 +2786,19 @@
           break;
         }
     }
-    var snPress = _snPressCorr(snMaskOn, pressureMaskOn, false);
+    /* Each pair is one instant. The two lists above drop their absent cells separately, so position k
+       of one list is position k of the other only when no cell is absent and both rates are equal. */
+    var snAt = [],
+      prAt = [];
+    if (snCh && snMaskOn.length && pressureMaskOn.length)
+      for (var si = 0; si < snCh.data.length; si++) {
+        var pi = snCh.data.length === maskOn.length ? si : Math.floor((si * fs) / snCh.fs);
+        if (pi < maskOn.length && maskOn[pi] && isFinite(snCh.data[si])) {
+          snAt.push(snCh.data[si]);
+          prAt.push(pressure[pi]);
+        }
+      }
+    var snPress = _snPressCorr(snAt, prAt, false);
     var metrics = {
       // Usage & Adherence
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
@@ -2734,7 +2868,7 @@
       annotationsUnknownTexts: unknownAnn.texts,
       /* ∅ The reason a consumer reads beside the four nulls above. An absent lane and
          an unmeasured denominator are two different absences, so each names itself. */
-      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : null,
+      residualAHIReason: !eveObserved ? eveWhy : !(idxHours > 0) ? 'no-usage-hours' : null,
       /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3, CORRECTED by board #13986. The AirSense EVE
          vocabulary is `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording starts`.
          This comment once read that list as "the device does not score RERA at all". That was wrong:
@@ -2777,7 +2911,17 @@
          an unknown set of mask-on runs cannot place a span, and a session with no mask-on second
          has no denominator. None of the three is a share. */
       periodicBreathingPct: pbObserved && pbOn.known && pbOn.sec != null && pbMaskOnSec != null && pbMaskOnSec > 0 ? +((pbOn.sec / pbMaskOnSec) * 100).toFixed(2) : null,
-      periodicBreathingPctReason: !pbObserved ? 'no-csl-lane' : !pbOn.known ? 'mask-on-runs-unknown' : pbMaskOnSec == null ? 'no-usage-hours' : !(pbMaskOnSec > 0) ? 'no-mask-on-second' : null,
+      periodicBreathingPctReason: !pbObserved
+        ? pbNoRecord
+          ? 'csl-file-no-record'
+          : 'no-csl-lane'
+        : !pbOn.known
+          ? 'mask-on-runs-unknown'
+          : pbMaskOnSec == null
+            ? 'no-usage-hours'
+            : !(pbMaskOnSec > 0)
+              ? 'no-mask-on-second'
+              : null,
       /* The numerator, its remainder and its denominator, so a reader can recompute the share and
          see what left it. `pbSecUnplaced` holds the scored seconds that state a length and no
          place, which belong to neither side. */
@@ -2798,7 +2942,7 @@
          reads as the best seal the device can record. The pooled sibling below already answers
          `L.length ? … : null`. Row
          `2026-11-15-cpapdex-session-maxleak-zero-from-no-mask-on-sample`. */
-      maxLeak: leak && leakMaskOn.length ? +Math.max.apply(null, leakMaskOn).toFixed(2) : null,
+      maxLeak: leak && leakMaskOn.length ? +_cpMaxOf(leakMaskOn).toFixed(2) : null,
       largeLeakPct: leakMaskOn.length
         ? +(
             (_countWhere(leakMaskOn, function (v) {
@@ -2857,9 +3001,11 @@
           ? 'flow-limitation-lane-empty'
           : flMaskOn.length
             ? null
-            : flLaneUnusable
-              ? 'flow-limitation-lane-no-finite-sample'
-              : 'no-mask-on-flow-limitation-sample',
+            : flPair.reason
+              ? flPair.reason
+              : flLaneUnusable
+                ? 'flow-limitation-lane-no-finite-sample'
+                : 'no-mask-on-flow-limitation-sample',
       // Snore
       snorePct: snMaskOn.length
         ? +(
@@ -2870,7 +3016,17 @@
             100
           ).toFixed(2)
         : null,
-      snoreReason: !snCh ? 'no-snore-lane' : !snCh.data || !snCh.data.length ? 'snore-lane-empty' : snMaskOn.length ? null : snLaneUnusable ? 'snore-lane-no-finite-sample' : 'no-mask-on-snore-sample',
+      snoreReason: !snCh
+        ? 'no-snore-lane'
+        : !snCh.data || !snCh.data.length
+          ? 'snore-lane-empty'
+          : snMaskOn.length
+            ? null
+            : snPair.reason
+              ? snPair.reason
+              : snLaneUnusable
+                ? 'snore-lane-no-finite-sample'
+                : 'no-mask-on-snore-sample',
       snorePressureCorr: snPress.r,
       snorePressureCorrReason: snPress.reason,
       // Breath detection (flow-derived — validates device RespRate)
@@ -2911,6 +3067,9 @@
     /* ∅ A ventilation lane of mask-on cells with no finite value names itself. Conditional, so a
        measured session's export does not move. */
     if (rrMaskOnAll.length && !rrMaskOn.length) metrics.respRateReason = 'resp-rate-lane-no-finite-sample';
+    if (rrPair.reason) metrics.respRateReason = rrPair.reason;
+    if (tvPair.reason) metrics.tidVolReason = tvPair.reason;
+    if (mvPair.reason) metrics.minVentReason = mvPair.reason;
     if (tvMaskOnAll.length && !tvMaskOn.length) metrics.tidVolReason = 'tidal-volume-lane-no-finite-sample';
     if (mvMaskOnAll.length && !mvMaskOn.length) metrics.minVentReason = 'minute-vent-lane-no-finite-sample';
 
@@ -2962,6 +3121,7 @@
       // computed per session and then DROPPED, so no ventilation variable ever reached
       // the ganglior bus (CPAP-REAL-CORPUS-2026-07-11-BRIEF §F1).
       _pool: {
+        lanesHeld: _cpLanesHeld(set),
         pressureMaskOn: pressureMaskOn,
         epapMaskOn: epapMaskOn,
         leakMaskOn: leakMaskOn,
@@ -2970,6 +3130,7 @@
            that lost its EVE file contributed 0 events and its full hours, and the night's indices
            read a diluted rate as a measurement (#11412 row 3). */
         eveObserved: eveObserved,
+        eveReason: eveWhy,
         nApnea: nApnea,
         nOA: aCount('OA'),
         nCA: aCount('CA'),
@@ -2991,7 +3152,17 @@
         pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
         pbClockReason: pbClockReason,
         // The session's own token, so the night names the set it met instead of guessing one.
-        pbPctReason: !pbObserved ? 'no-csl-lane' : !pbOn.known ? 'mask-on-runs-unknown' : pbMaskOnSec == null ? 'no-usage-hours' : !(pbMaskOnSec > 0) ? 'no-mask-on-second' : null,
+        pbPctReason: !pbObserved
+          ? pbNoRecord
+            ? 'csl-file-no-record'
+            : 'no-csl-lane'
+          : !pbOn.known
+            ? 'mask-on-runs-unknown'
+            : pbMaskOnSec == null
+              ? 'no-usage-hours'
+              : !(pbMaskOnSec > 0)
+                ? 'no-mask-on-second'
+                : null,
         pbObserved: pbObserved,
         /* ∅ CX-2 C1 — the LANE facts, which the mask-on slices beside them cannot answer: an
            empty slice reads the same whether the device wrote no leak channel at all or wrote one
@@ -3382,7 +3553,8 @@
        whether or not a scorer looked at it. */
     var eveHours = 0,
       eveSessions = 0,
-      eveLanes = 0;
+      eveLanes = 0,
+      eveTokens = {};
     // ∅ CX-2 C1 — the population behind the pooled leak and pressure percentiles below.
     var leakSessions = 0,
       /* ∅ CLH-1 F1 — the pooled leak span and the sessions that could state one. */
@@ -3446,6 +3618,7 @@
         }
       }
       if (p.eveObserved) eveLanes++;
+      else eveTokens[p.eveReason || 'no-eve-lane'] = 1;
       if (p.nAnnotationsUnknown != null && isFinite(p.nAnnotationsUnknown)) {
         annUnknown += p.nAnnotationsUnknown;
         annKnown++;
@@ -3586,7 +3759,7 @@
       /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
          lane at all, so a night that was scored over hours nobody measured never borrows the
          absent-lane reason. */
-      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : null,
+      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : _cpTokenPick(Object.keys(eveTokens))) : null,
       // §3 sibling: the night pools its sessions, so a device that scored a RERA in ANY session of
       // this night is demonstrably capable of it — and a zero across the others is then a real
       // measurement, not an absent one. Same rule, more evidence to apply it to.
@@ -3597,7 +3770,7 @@
          the source names where a published number came from. `attachStrSummary` resolves the third
          reason below, because only the device's own daily summary can witness that it scores RERA
          at all — and that witness is a property of the RECORD, never of one day. */
-      reraIndexReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : nRE > 0 ? null : 'rera-capability-unwitnessed',
+      reraIndexReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : _cpTokenPick(Object.keys(eveTokens))) : nRE > 0 ? null : 'rera-capability-unwitnessed',
       reraIndexSource: eveHours > 0 && nRE > 0 ? 'annotations' : null,
       /* §3a — see the session-level twin. The denominator is the duration ACTUALLY SCORED for
          periodic breathing, not the night's total: null when no session carried a CSL lane,
@@ -3697,7 +3870,7 @@
          `mixed-absences`. */
       leakReason: L.length ? null : _cpTokenPick(Object.keys(leakTokens)),
       leakReasonSet: L.length ? null : Object.keys(leakTokens).sort(),
-      maxLeak: L.length ? +Math.max.apply(null, L).toFixed(2) : null,
+      maxLeak: L.length ? +_cpMaxOf(L).toFixed(2) : null,
       largeLeakPct: L.length
         ? +(
             (_countWhere(L, function (v) {
@@ -4541,11 +4714,21 @@
   //   · a single already-decoded EDF set ({BRP|PLD|SA2…});
   //   · an array of decoded sets;
   //   · an already-built night (has sessions[].metrics) or { night }.
+  /* The one night of an input. Sets of several nights make no one night, so this refuses them and
+     names the reader that takes them. */
   function _nightFromInput(input) {
+    var nights = _nightsFromInput(input);
+    if (!nights) return null;
+    if (nights.length > 1) throw new Error('CPAPDex: these sets hold ' + nights.length + ' nights, and one night was asked for. CPAPDex.compute gives each night its own export');
+    return nights[0];
+  }
+  /* The nights of an input, in time order. The sessions go into nights by `groupByNight`, as on the
+     page, so two evenings never pool into one AHI. */
+  function _nightsFromInput(input) {
     if (!input || typeof input !== 'object') return null;
     // already a night (a session carries a computed metric surface)?
-    if (Array.isArray(input.sessions) && input.sessions.length && input.sessions[0] && input.sessions[0].metrics) return input;
-    if (input.night && Array.isArray(input.night.sessions)) return input.night;
+    if (Array.isArray(input.sessions) && input.sessions.length && input.sessions[0] && input.sessions[0].metrics) return [input];
+    if (input.night && Array.isArray(input.night.sessions)) return [input.night];
     // canonical cpap frame sidecar, or an explicit decoded-set array
     var sets = input.edfSets || input.sets || null;
     // a single decoded EDF set handed straight in
@@ -4571,22 +4754,27 @@
       }
     }
     if (!sessions.length) return null;
-    var night = buildNight(sessions);
-    attachEventOnlySets([night], sets);
-    if (comps) night.clockAlignment = nightClockAlignment(sessions);
-    return night;
+    var nights = groupByNight(sessions).map(buildNight).sort(_cdByStamp('t0Ms'));
+    attachEventOnlySets(nights, sets);
+    if (comps)
+      nights.forEach(function (n) {
+        n.clockAlignment = nightClockAlignment(n.sessions);
+      });
+    return nights;
   }
   // Headless public surface — decoded EDF → night → shared node-export builder.
   // Accepts the canonical cpap SignalFrame (edfSets sidecar), a decoded set, or a night.
   function compute(input, opts) {
     opts = opts || {};
-    var night = _nightFromInput(input);
-    if (!night) throw new Error('CPAPDex.compute: need a cpap SignalFrame (with edfSets), a decoded EDF set {BRP,PLD,SA2,EVE,CSL}, or a night object');
+    var nights = _nightsFromInput(input);
+    if (!nights) throw new Error('CPAPDex.compute: need a cpap SignalFrame (with edfSets), a decoded EDF set {BRP,PLD,SA2,EVE,CSL}, or a night object');
     // ONE event source: the SAME builder cpapdex-app.js exportNight uses → the
     // Unifier/OverDex export is byte-identical to the app's (brief §1B parity).
-    var build = root && root.CpapFusion && root.CpapFusion.cpapBuildExport;
+    var fusion = root && root.CpapFusion,
+      build = fusion && fusion.cpapBuildExport;
     if (typeof build !== 'function') throw new Error('CPAPDex.compute: CpapFusion.cpapBuildExport unavailable — co-load cpapdex-fusion.js in this realm (it carries the shared node-export builder)');
-    return build(night, opts);
+    if (nights.length > 1) return fusion.cpapBuildMultiNightExport(nights, null, opts);
+    return build(nights[0], opts);
   }
 
   /* ── STR.edf DAILY SUMMARY (CPAPDEX-STR-SUMMARY-INGEST-2026-08-21) ───────────────────────────────
@@ -5090,6 +5278,7 @@
     chan: chan,
     leakToLpm: leakToLpm,
     leakUnitReason: leakUnitReason,
+    volumeUnit: volumeUnit,
     classifyMode: classifyMode,
     pressureEnvelope: pressureEnvelope, // §F2 — gated in dex-tests.js
     classifyModeLongitudinal: classifyModeLongitudinal, // FOLLOWUPS §1 — the ONLY mode call

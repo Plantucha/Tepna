@@ -167,6 +167,15 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'pressure-lane-no-finite-sample': 'the pressure lane holds cells and no number, so no mask-on time was measured',
     'pressure-out-of-range': 'the pressure lane holds values that no therapy reaches, so its scale is wrong and nothing was read from it',
     'leak-lane-no-finite-sample': 'the leak channel holds cells and no number, so no leak was measured',
+    'flow-limitation-cadence-unpaired': 'the flow-limitation channel runs at an unstated cadence, so no sample pairs with the mask',
+    'snore-cadence-unpaired': 'the snore channel runs at an unstated cadence, so no sample pairs with the mask',
+    'resp-rate-cadence-unpaired': 'the breathing-rate channel runs at an unstated cadence, so no sample pairs with the mask',
+    'tidal-volume-cadence-unpaired': 'the tidal-volume channel runs at an unstated cadence, so no sample pairs with the mask',
+    'minute-vent-cadence-unpaired': 'the ventilation channel runs at an unstated cadence, so no sample pairs with the mask',
+    'tidal-volume-unit-unstated': 'the tidal-volume channel states no unit, so mL and L cannot be told apart',
+    'tidal-volume-unit-unrecognised': 'the tidal-volume channel states a unit that this page does not know',
+    'minute-vent-unit-unstated': 'the ventilation channel states no unit, so mL/min and L/min cannot be told apart',
+    'minute-vent-unit-unrecognised': 'the ventilation channel states a unit that this page does not know',
     'leak-cadence-unpaired': 'the leak channel runs at an unstated cadence, so no sample pairs with the mask',
     'leak-mask-gap-unpaired': 'the leak and the mask come from two files with different time gaps, so no sample pairs with the mask',
     'too-few-pressure-samples': 'one mask-on sample, so the spread is not estimable',
@@ -187,6 +196,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
        sentence to fall back on: a reader saw `mask-on-runs-unknown` and could not tell it from a
        night that carried no lane. The absence of a lane, a set of runs this reader cannot place, a
        denominator that was never measured and a mask that was never on are four different facts. */
+    'event-file-no-record': 'the event file stopped before its first record, so no event was scored',
     'no-eve-lane': 'the recording carries no event channel, so no event was scored',
     /* The three refusals of the RERA index. No RERA mark is not a zero: the device must show that it
        scores RERA, and its own daily value for the night must be 0. */
@@ -195,6 +205,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'device-rera-above-zero': 'the daily summary counts RERA events that the event file does not hold for the time on the mask',
     'no-usage-hours': 'no mask-on hour was measured, so the rate has no denominator',
     'csl-clock-absent-session-start-used': 'the Cheyne-Stokes file states no start time, so its spans are placed as if it started with the therapy file',
+    'csl-file-no-record': 'the Cheyne-Stokes file stopped before its first record, so no periodic breathing was scored',
     'no-csl-lane': 'the recording carries no Cheyne-Stokes channel, so no periodic breathing was scored',
     'mask-on-runs-unknown': 'the mask-on runs carry no wall clock, so a scored span cannot be placed inside them',
     'no-mask-on-second': 'the pressure lane was measured and the mask was never on, so the share has no denominator',
@@ -1202,7 +1213,12 @@ import { CpapDsp } from './cpapdex-dsp.js';
         return line;
       })
       .join('');
-    return '<div class="card">' + cardHead('Sessions', night.nSessions + ' tonight · one night, off-mask gaps preserved', 'usageHours') + rows + '</div>';
+    return (
+      '<div class="card">' +
+      cardHead('Sessions', night.nSessions + ' tonight · one night, off-mask gaps preserved' + (night.repeatedSessions ? ' · a second copy of a session is left out' : ''), 'usageHours') +
+      rows +
+      '</div>'
+    );
   }
 
   /* Ganglior event stream — what this node puts on the bus */

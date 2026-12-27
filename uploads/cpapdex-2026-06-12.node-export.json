@@ -79,6 +79,24 @@
         "oximeter": "oximeter-not-connected"
       }
     ],
+    "coverage": {
+      "kind": "sparse",
+      "spanSec": 25655,
+      "segments": [
+        {
+          "startMs": 1781303310000,
+          "durSec": 22980
+        },
+        {
+          "startMs": 1781326505000,
+          "durSec": 2460
+        }
+      ],
+      "recordedSec": 25440,
+      "nWithDuration": 2,
+      "n": 2,
+      "source": "therapy-sessions"
+    },
     "offMaskGaps": [
       {
         "afterSession": 0,
