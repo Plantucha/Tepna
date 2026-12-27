@@ -8183,7 +8183,8 @@
       }
       const actVals = /** @type {number[]} */ (rawMot.filter((m) => m.act != null).map((m) => m.act)).slice().sort((a, b) => a - b);
       const qOf = (p) => (actVals.length ? actVals[Math.min(actVals.length - 1, Math.floor(actVals.length * p))] : 0);
-      const floor = median(actVals) ?? 0,
+      // null when no epoch holds motion: `top` is 0 then, so there is no range, and no epoch reads the floor
+      const floor = /** @type {number} */ (median(actVals)),
         top = qOf(0.95),
         /* THE VOTE NEEDS A NIGHT WITH A RANGE (Tern #19855, row R1). The index below scales the night by
            its own median and 95th percentile. When fewer than about 5 % of the epochs move, or most
@@ -9255,7 +9256,7 @@
     // The size of a host step only, never a clock: the shared parser does not travel into the Worker. NaN = not an ISO stamp.
     var isoMs = function (v) {
       var m = /^\s*(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?/.exec(v);
-      return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + Number(m[7] || 0) * 1000 : NaN;
+      return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + Number(m[7] || 0) * 1000 : NaN; // absence-ok: a stamp with no fraction is on the whole second
     };
     return {
       /* Called for the FIRST line only, and only when its last column is non-numeric (i.e. it is a
@@ -9544,7 +9545,7 @@
            stamps can. The axis goes on by the host delta if that is a hole, and by one sample if not.
            LIMIT: in one row the host clock can go forward 200 s while the counter goes back. This reads a
            hole of 200 s, because the file cannot tell the two apart. PpgDex does the same. */
-        var step = msStep || 0;
+        var step = msStep || 0; // absence-ok: with no normal sample step in the file, the axis adds no time
         var hole = pdc != null && pdc > ECG_STEP_HOLE_MIN_MS;
         // ONE BAD ROW: the next row goes on from the row before. No gap, and no sample moves.
         var past = c.nextRawMs != null ? c.nextRawMs - c.prevRawMs : 0;
@@ -9563,7 +9564,7 @@
       } else if (pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS) {
         // CLOCK RESYNC — re-anchor; the honest gap is the phone delta, if it is a gap at all. If not, one sample.
         var fwdHole = pdc > ECG_STEP_HOLE_MIN_MS;
-        var fwdOn = fwdHole ? pdc : msStep || 0;
+        var fwdOn = fwdHole ? pdc : msStep || 0; // absence-ok: with no normal sample step in the file, the axis adds no time
         relOffsetMs -= c.d - fwdOn;
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: Math.round(Number(pdc)), atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
         if (c.rawNsMs != null && c.prevRawNsMs != null) {
