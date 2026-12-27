@@ -12,3 +12,5 @@ apps: [CPAPDex]
 - **The self-gate judges each stretch of an event.** One fast fall no longer takes out the slow falls behind it.
 - **Each length is in seconds.** The lane counted samples, so at 0.5 Hz a fall had to last 20 s. The lane now reads the
   rate that the file states. A file at 1 Hz does not change by this rule.
+- **A long gap leaves no reference for a short time.** After it, the lane needs 60 values before it calls a fall, as in
+  OxyDex. One value was enough before.

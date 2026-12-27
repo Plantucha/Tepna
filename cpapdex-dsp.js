@@ -1614,7 +1614,7 @@
    are detected with a trailing-baseline ODI-3 detector, then SELF-GATED before
    ODI: artifact desats are excluded and never emitted downstream.
    ════════════════════════════════════════════════════════════════════════ */
-  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 300, BASE_PCT: 0.9, COVERAGE_FLOOR: 0.5 };
+  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 300, BASE_PCT: 0.9, MIN_FILL: 60, COVERAGE_FLOOR: 0.5 };
   function _spo2Valid(v) {
     return v != null && isFinite(v) && v >= OXI.SPO2_MIN && v <= OXI.SPO2_MAX;
   }
@@ -1624,7 +1624,7 @@
      published ODI 11.75 over a night where nothing fell. The trailing p90 of 300 s is the ceiling
      OxyDex already uses (`oxydex-util.js` computeCeilingBaselineArr). A dip sits in the low tail and
      a short upward blip in the top tenth, so neither moves it. Missing samples take no part.
-     Returns one ceiling per index over the samples BEFORE it, `null` where the window holds none. */
+     Returns one ceiling per index over the samples BEFORE it, `null` where the window holds too few. */
   function _spo2Ceiling(spo2) {
     var n = spo2.length,
       W = OXI.BASE_WIN,
@@ -1643,7 +1643,9 @@
     for (var i = 0; i < n; i++) {
       if (i > 0 && _spo2Valid(spo2[i - 1])) win.splice(at(spo2[i - 1]), 0, spo2[i - 1]);
       if (i > W && _spo2Valid(spo2[i - W - 1])) win.splice(at(spo2[i - W - 1]), 1);
-      out[i] = win.length ? win[Math.ceil(OXI.BASE_PCT * win.length) - 1] : null;
+      /* After a gap the window is long and nearly empty, so it has no ceiling until it holds 60 samples: the floor
+         of `computeCeilingBaselineArr`. The window at the start of the record is short and keeps its ceiling. */
+      out[i] = win.length && (i <= W || win.length >= OXI.MIN_FILL) ? win[Math.ceil(OXI.BASE_PCT * win.length) - 1] : null;
     }
     return out;
   }

@@ -12674,6 +12674,8 @@
           pu.push(r % 3 === 0 && rnd() < 0.45 ? 0 : 60);
         }
         for (var q = 0; q < 3; q++) for (var k = Math.floor(rnd() * 2900), j = 0; j < 60; j++) sp[k + j] = null;
+        /* Each second night has a gap of 250 to 400 s: the ceiling after it needs 60 samples (Tern #29298). */
+        if (r % 2) for (var g0 = 400 + Math.floor(rnd() * 1800), g1 = g0 + 250 + Math.floor(rnd() * 150); g0 < g1; g0++) sp[g0] = null;
         var oxy = OL.detectDesatEvents(sp, { dropPct: 3, exitPct: 3 });
         var cp = C.detectDesats(sp, 3);
         var plain = facts(cp);
