@@ -2100,10 +2100,8 @@
     var events = detectDesatEvents(spo2, { dropPct: 1, exitPct: 0.5, minSec: 0, blArr: blArr, twoSides: false }).length;
     /* THE BASE IS THE MEASURED SAMPLES, as ODI-3 and ODI-4 already take it (`_measuredN`). A row
        carrying no SpO₂ is an hour nobody measured, and dividing by the row count made ODI-1 a rate
-       over time the sensor never saw (Tern batch 56, B3). */
-    var measuredN = 0;
-    for (var mi = 0; mi < n; mi++) if (spo2[mi] != null && isFinite(spo2[mi])) measuredN++;
-    var durationHr = measuredN / 3600;
+       over time the sensor never saw (Tern batch 56, B3). `_oxyLookedSec` adds the short absences. */
+    var durationHr = _oxyLookedSec(rows).sec / 3600;
     /* §∅ — the second fabrication in the same function: a per-hour RATE with no duration to divide
        by is undefined, not zero. The event COUNT survives — it was really counted. */
     return { odi1Rate: durationHr > 0 ? +(events / durationHr).toFixed(1) : null, odi1Total: events };
@@ -2290,7 +2288,7 @@
     // Nadir density — a rate over recording time, and a channel that never reported has no rate.
     // A MEASURED night with no desaturation still reads 0.00/hr, which is a real count over real time.
     var nadirCount = desat && desat.nadir ? desat.nadir.count : 0;
-    var durationHr = n / 3600;
+    var durationHr = _oxyLookedSec(rows).sec / 3600;
     var nadirDensity = desat && desat.nadir && durationHr > 0 ? +(nadirCount / durationHr).toFixed(2) : null;
 
     // T95 burden score: T95% × sqrt(T-AUC weighted)
@@ -3487,7 +3485,7 @@
       var pulseSeries = rows.map(function (r) {
         return r.hr;
       });
-      nadirEvents = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, blArr: blArr }, pulseSeries)
+      nadirEvents = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, blArr: blArr }, pulseSeries, _oxyFallSec(rows))
         .map(function (e) {
           return { depth: e.depth, duration: e.durationSec };
         })
@@ -3669,7 +3667,7 @@
       } // 30s cooldown prevents re-counting sustained drops
     }
     if (_pairs === 0) return null;
-    var durationHr = n / 3600;
+    var durationHr = _oxyLookedSec(rows).sec / 3600;
     return { oxyCrashCount: crashes, oxyCrashRate: +(crashes / durationHr).toFixed(1) };
   }
 
@@ -4146,7 +4144,11 @@
      · Above 4 s the hold is no answer. On a synthetic night of 22 s dips, true ODI-4 9.6 /h, a 4 s step
        reads 9.6 and a 5 s step reads 3.8: the detector asks for 10 s of desaturation and too few readings
        fall inside one dip. That recording is refused by name. */
-  var OX_STEP_HOLD_MIN_MS = 1500,
+  /* METRIC AUDIT D1 — the hold began at 1.5 s, so a 1.25 s step published ODI-4 12.5 for a true 10, and a
+     0.5 s step published 5. A step within 10 % of 1 s is stamp jitter and those rows stay as they are.
+     A faster file keeps ONE real reading for each second (`_oxyThin`); no reading is averaged. */
+  var OX_STEP_HOLD_MIN_MS = 1100,
+    OX_STEP_THIN_MAX_MS = 900,
     OX_STEP_HOLD_MAX_MS = 4000;
   function _oxyRowStepMs(rows) {
     var steps = [];
@@ -4160,13 +4162,132 @@
     });
     return steps[steps.length >> 1];
   }
+  /** True when the stamps give a row step. Minute stamps, and no stamps, give none. */
+  function _oxyStampsMove(rows) {
+    var step = _oxyRowStepMs(rows);
+    return step != null && step > 0;
+  }
   /** Null when the ODI family can read this row step, else the reason in words. */
   function oxyCadenceRefusal(rows) {
     var step = _oxyRowStepMs(rows);
     if (step == null || step <= OX_STEP_HOLD_MAX_MS) return null;
     return 'cadence-too-coarse: one reading each ' + +(step / 1000).toFixed(1) + ' s; desaturation events need one each ' + OX_STEP_HOLD_MAX_MS / 1000 + ' s or faster';
   }
+  /** The step of a file with more than one row in a second, else null. The MEAN decides, because 0.5 s rows
+      with whole-second stamps have steps of 0 and 1 s. A file with minute stamps answers null: its stamps
+      cannot place a row in a second. @param {any[]} rows @returns {number|null} */
+  function _oxyFastStepMs(rows) {
+    var sum = 0,
+      c = 0,
+      pos = [];
+    for (var i = 1; i < (rows ? rows.length : 0); i++) {
+      var dt = _rowTMs(rows[i]) - _rowTMs(rows[i - 1]);
+      if (!isFinite(dt) || dt < 0) continue;
+      if (dt > 0) pos.push(dt);
+      if (dt > OX_BRIDGE_MAX_MS) continue; // a hole says nothing about the step
+      sum += dt;
+      c++;
+    }
+    pos.sort(function (a, b) {
+      return a - b;
+    });
+    if (!c || !pos.length || pos[pos.length >> 1] > OX_BRIDGE_MAX_MS) return null;
+    return sum / c < OX_STEP_THIN_MAX_MS ? sum / c : null;
+  }
+  /** One row for each second: the first row, with a channel it does not hold taken from the next row of the
+      SAME second that holds it. A second with no reading stays absent. */
+  function _oxyThin(rows, step) {
+    var out = /** @type {any} */ ([]),
+      t0 = NaN,
+      at = NaN,
+      own = false;
+    for (var i = 0; i < rows.length; i++) {
+      var t = _rowTMs(rows[i]);
+      if (!isFinite(t0)) t0 = t;
+      var sec = Math.floor((t - t0) / 1000);
+      if (!out.length || !isFinite(sec) || sec !== at) {
+        out.push(rows[i]);
+        at = sec;
+        own = false;
+        continue;
+      }
+      var kept = out[out.length - 1];
+      ['spo2', 'hr', 'motion'].forEach(function (key) {
+        if (kept[key] != null || rows[i][key] == null) return;
+        if (!own) out[out.length - 1] = kept = Object.assign({}, kept);
+        own = true;
+        kept[key] = rows[i][key];
+      });
+    }
+    _oxyCopyFacts(rows, out);
+    out.thinnedStepMs = Math.round(step);
+    return out;
+  }
+  // The parser hangs its own facts on the array (the dropped-row ledger, the source flags).
+  function _oxyCopyFacts(from, to) {
+    Object.keys(from).forEach(function (key) {
+      if (!/^\d+$/.test(key)) to[key] = from[key];
+    });
+  }
+
+  /* METRIC AUDIT D1 — THE HOURS OF AN EVENT RATE ARE THE HOURS IN WHICH AN EVENT COULD BE SEEN.
+     The rates divided by the count of measured rows. The detector goes across a short absence and still
+     counts the dip once, so with each third row absent the count stayed and the hours shrank: 15 /h for a
+     true 10. An absence shorter than the shortest scored event (10 s) cannot hide one by its length alone, so its
+     seconds count as looked at. (The 10 s rule counts measured seconds, so a short event with many absent
+     rows can still be lost.) A longer absence can, so it adds nothing, as before.
+     Time comes from the stamps. A file whose stamps cannot give it (minutes only, or none) uses the row
+     distance. `bridgedSec` is the part that no reading covers, published beside the rate. */
+  var OX_BRIDGE_MAX_MS = 10000;
+  /** @param {any[]} rows @returns {{ sec: number, bridgedSec: number }} */
+  function _oxyLookedSec(rows) {
+    var stamped = _oxyStampsMove(rows),
+      last = -1,
+      ms = 0,
+      measured = 0;
+    for (var i = 0; i < (rows ? rows.length : 0); i++) {
+      if (!rows[i] || rows[i].spo2 == null || !isFinite(rows[i].spo2)) continue;
+      measured++;
+      if (last >= 0) {
+        var dt = stamped ? _rowTMs(rows[i]) - _rowTMs(rows[last]) : NaN;
+        if (!isFinite(dt) || dt < 0) dt = (i - last) * 1000;
+        ms += dt <= OX_BRIDGE_MAX_MS ? dt : 1000;
+      }
+      last = i;
+    }
+    if (measured) ms += 1000; // the last reading holds its own second
+    var sec = Math.round(ms / 1000);
+    return { sec: sec, bridgedSec: Math.max(0, sec - measured) };
+  }
+
+  /** The seconds over which each row fell from the second row before it: the time between the two by their
+      stamps, and at least the step of a held file, because all of one step falls between two held rows. Never
+      under 2. Null when the stamps cannot tell (minutes only, or none): then two rows are 2 s. */
+  function _oxyFallSec(rows) {
+    if (!_oxyStampsMove(rows)) return null;
+    var least = Math.max(2000, /** @type {any} */ (rows).heldStepMs || 0);
+    return rows.map(function (r, i) {
+      var dt = i < 2 ? NaN : _rowTMs(r) - _rowTMs(rows[i - 2]);
+      return (dt > least ? dt : least) / 1000;
+    });
+  }
+
+  /** The seconds of (from, to] that the FILE has no row for. Null when the stamps cannot tell. */
+  function _oxyHoleSec(rows, stamped, from, to) {
+    if (!stamped) return null;
+    var hole = 0;
+    for (var i = from + 1; i <= to; i++) {
+      var dt = _rowTMs(rows[i]) - _rowTMs(rows[i - 1]);
+      if (!isFinite(dt) || dt < 0) return null;
+      // A held row and the next real one can be 1.5 s apart, and that is no hole.
+      if (dt >= 1900) hole += Math.round(dt / 1000) - 1;
+    }
+    return hole;
+  }
+
   function _oxyOneHz(rows) {
+    var fast = _oxyFastStepMs(rows);
+    if (fast != null) return _oxyThin(rows, fast);
     var step = _oxyRowStepMs(rows);
     if (step == null || step < OX_STEP_HOLD_MIN_MS) return rows;
     var out = /** @type {any} */ ([]);
@@ -4180,10 +4301,7 @@
       var held = Math.round((at + Math.min(next, step)) / 1000) - Math.round(at / 1000);
       for (var k = 1; k < held; k++) out.push(Object.assign({}, rows[i], { tMs: t + k * 1000, t: new Date(t + k * 1000) }));
     }
-    // The parser hangs its own facts on the array (the dropped-row ledger, the source flags).
-    Object.keys(rows).forEach(function (key) {
-      if (!/^\d+$/.test(key)) out[key] = /** @type {any} */ (rows)[key];
-    });
+    _oxyCopyFacts(rows, out);
     out.heldStepMs = step;
     return out;
   }
@@ -4264,6 +4382,8 @@
        none of them and this count is the whole count. */
     if (_oorSpo2In > 0) stats.spo2OutOfRange = _oorSpo2In;
     stats.artifactHrCleaned = artifactsCleaned;
+    var _thinnedStepMs = /** @type {any} */ (_whole).thinnedStepMs;
+    if (_thinnedStepMs != null) stats.cadenceThinnedMs = _thinnedStepMs;
     if (_heldStepMs) stats.cadenceMs = _heldStepMs; // present only on a night whose rows were not one second apart
     if (pulseDoubled > 0) stats.artifactHrDoubled = pulseDoubled; // present only when it fired, like the trim counts below
     // EXPORT-INVARIANCE (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2): attach the trim counts ONLY when a trim
@@ -4320,10 +4440,13 @@
        `_measuredN` above still counts every finite row, and the census only says how much of that
        basis stood on one unchanging value. */
     var _spo2Census = _spo2RunCensus(rows);
-    var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr);
-    var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries);
+    var _looked = _oxyLookedSec(rows);
+    // Written only when the rate hours hold seconds with no reading, so an unbroken night does not change.
+    if (_looked.bridgedSec > 0) stats.odiBridgedSec = _looked.bridgedSec;
+    var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr, null, _looked.sec);
+    var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries, _looked.sec, _oxyFallSec(rows));
     // The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate.
-    var odi3u = detectODI(spo2s, 3, _measuredN, blArr);
+    var odi3u = detectODI(spo2s, 3, _measuredN, blArr, null, _looked.sec);
     var hb = computeHypoxicBurden(rows);
     /* NO MOTION READING ANYWHERE ⇒ THE MOTION FAMILY IS ABSENT, NOT ZERO (DA-V §2.3 F15).
        The parse boundary now yields `null` for a device that wrote no Motion column at all. That is
@@ -4363,7 +4486,7 @@
       // clinically honest "per hour of analyzable recording" denominator, and the one every other ODI-family
       // site already uses. Inert on the current corpus (the O2Ring drops ~0 samples); a real finger-off or a
       // sparse-cadence oximeter would surface it. Gated by a committed gap+artifact synthetic twin.
-      odi4.rate = +(odi4.count / Math.max(_measuredN / 3600, 0.01)).toFixed(1);
+      odi4.rate = +(odi4.count / Math.max(_looked.sec / 3600, 0.01)).toFixed(1);
       odi4.artifactExcluded = desat.artifactCount;
       /* ∅ (OX-3, Tern batch 168 F2) — THE UNGATED COUNT RIDES BESIDE THE GATED ONE. `odi4 0` with
          `artifactExcluded 12` and `odi4 0` over a night that held no desaturation are the same two
@@ -5539,7 +5662,7 @@
     return kept;
   }
 
-  function detectODI(spo2, drop, n, blArr, pulseSeries) {
+  function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, fallSec) {
     // ODI = ceiling-baseline desaturations ≥ drop% lasting ≥10s, per hour. Routed through the
     // ONE primitive with a SIMPLE re-rise close (exitPct === drop) so the count is event-for-
     // event identical to the v22.36 reference detector — ODI-4/ODI-3 are UNCHANGED by the
@@ -5548,7 +5671,9 @@
     // stays UNGATED here on purpose — processNight subtracts its artifacts via desat.artifactCount,
     // so gating here too would double-subtract. Back-compat: param is LAST + optional (absent ⇒
     // ungated, byte-identical to the old signature for every existing caller/test).
-    var events = pulseSeries ? detectDesatEventsGated(spo2, { dropPct: drop, exitPct: drop, blArr: blArr }, pulseSeries) : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr });
+    var events = pulseSeries
+      ? detectDesatEventsGated(spo2, { dropPct: drop, exitPct: drop, blArr: blArr }, pulseSeries, fallSec)
+      : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr });
     /* §∅ N1-03 — `Math.max(hrs, 0.01)` TURNED "NO MEASURED HOURS" INTO A DENOMINATOR (residue
        2026-11-15-oxydex-detectodi-publishes-zero-over-all-null). `n` is the MEASURED sample count
        since the caller stopped passing `rows.length` (the ANALYZABLE HOURS note at the call site),
@@ -5564,7 +5689,8 @@
        consumers that would have read a null as a number are guarded in this same change. */
     var ODI_MIN_MEASURED = 60;
     if (!(n >= ODI_MIN_MEASURED)) return { count: null, rate: null };
-    var hrs = n / 3600;
+    // `n` decides whether there is an index; `lookedSec` (optional, last) is the time it is a rate over.
+    var hrs = (lookedSec != null ? lookedSec : n) / 3600;
     /* B2 — the measured samples no ceiling judged: the window after a gap held under half its length of
        signal. Published beside the count so the unjudged span is a number, not a silence. */
     var unjudged = 0;
@@ -6096,6 +6222,7 @@
       if (hrv.hrSlope > 1.5) f.push({ code: 'HRV_HR_RISING(' + hrv.hrSlope + 'bpm/hr)', sev: 'warn' });
       if (hrv.hrFloor > 65) f.push({ code: 'HRV_FLOOR_HIGH(' + hrv.hrFloor + ')', sev: 'info' });
     }
+    if (stats.cadenceThinnedMs != null) f.push({ code: 'CADENCE_THINNED(' + +(stats.cadenceThinnedMs / 1000).toFixed(2) + 's)', sev: 'info' });
     if (stats.cadenceMs != null) f.push({ code: 'CADENCE_HELD(' + +(stats.cadenceMs / 1000).toFixed(1) + 's)', sev: 'info' });
     if (stats.artifactHrCleaned > 0) f.push({ code: 'HR_ARTIFACT_CLEANED(' + stats.artifactHrCleaned + ')', sev: 'info' });
     if (stats.artifactHrDoubled > 0) f.push({ code: 'HR_DOUBLED_REMOVED(' + stats.artifactHrDoubled + ')', sev: 'info' });
@@ -6645,7 +6772,7 @@
     FALL_RATE_MAX: 1.5, // %/s — a real systemic desat falls over tens of s
     EDGE_PULSE_DROP: 40 // bpm step at the SpO2 edge that mirrors it (occlusion)
   };
-  function selfGateDesat(desat, pulseSeries, spo2Series) {
+  function selfGateDesat(desat, pulseSeries, spo2Series, fallSec) {
     if (!desat) return desat;
     var onset = desat.onset != null ? desat.onset : desat.startIdx;
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
@@ -6715,7 +6842,10 @@
         var s0 = spo2Series[k - 2],
           s1 = spo2Series[k];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
-        var d = (s0 - s1) / 2;
+        /* A row that the file does NOT HAVE puts more time between two neighbours, and a held row hides the
+           time of its step. The fall is divided by the time that it took. To leave such a pair out let a
+           sensor cliff through whenever a row at its edge was gone (Tern #29014, #29020). */
+        var d = (s0 - s1) / (fallSec ? fallSec[k] : 2);
         fallRate = fallRate === null ? Math.max(0, d) : Math.max(fallRate, d);
       }
     } else if (desat.depth != null && desat.duration) {
@@ -6765,11 +6895,11 @@
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
      drop:4 set. Returns the SURVIVING (non-artifact) events. With no pulse series the fall-rate
      test alone judges them, because it reads SpO2 only (Tern #24884). */
-  function detectDesatEventsGated(spo2, opts, pulseSeries) {
+  function detectDesatEventsGated(spo2, opts, pulseSeries, fallSec) {
     var events = detectDesatEvents(spo2, opts);
     var gated = events.filter(function (e) {
       /** @type {any} */ (e).onset = e.startIdx;
-      selfGateDesat(e, pulseSeries, spo2);
+      selfGateDesat(e, pulseSeries, spo2, fallSec);
       return !(/** @type {any} */ (e).artifact);
     });
     /** @type {any} */ (gated).levelChangeCount = /** @type {any} */ (events).levelChangeCount;
@@ -6847,7 +6977,13 @@
     // onset baseline − 1) + the oximeter self-gate are preserved on top of the shared set.
     var _nadirRaw = detectDesatEvents(spo2, { dropPct: _odiDropOf(odiDrop), exitPct: _odiDropOf(odiDrop), blArr: blArr });
     var levelChangeCount = /** @type {any} */ (_nadirRaw).levelChangeCount;
+    var _stamped = _oxyStampsMove(rows);
     var nadirEvents = _nadirRaw.map(function (e) {
+      /* METRIC AUDIT D9 — this map dropped the gap facts of the detector, so each exported event said
+         "unknown". The detector counts the rows with no reading. A second with no ROW is in the stamps
+         alone. When the stamps cannot tell, a found gap is still true and "no gap" is not claimed. */
+      var hole = _oxyHoleSec(rows, _stamped, e.startIdx, e.endIdx),
+        missing = hole == null ? e.missingSec || null : e.missingSec + hole;
       /* §∅ — AN IN-BAND SENTINEL THE FILE ITSELF READS TWO OPPOSITE WAYS. When the look-forward
          window expires without SpO2 returning to baseline-1, recovery was NOT OBSERVED — but `0`
          is a legal recovery time, so `meanRecovery` averaged it in as "recovered instantly" (and
@@ -6871,6 +7007,8 @@
         nadirIdx: e.nadirIdx,
         endIdx: e.endIdx,
         nadir: e.nadir,
+        hasGap: missing == null ? null : missing > 0,
+        missingSec: missing,
         recoverySlope: recov != null && recov > 0 ? +((e.baseline - e.nadir) / recov).toFixed(3) : null
       };
     });
@@ -6880,12 +7018,13 @@
     //    downstream consumer (O2HR efficiency, nadir trend, IEI, recovery-CV, the
     //    Integrator's event synthesis) inherits the exclusion automatically;
     //    `eventsAll` retains the flagged set for the UI (shown struck-through). ──
+    var fallSec = _oxyFallSec(rows);
     var pulseSeries = rows.map(function (r) {
       return r.hr;
     });
     nadirEvents.forEach(function (ev) {
       /** @type {any} */ (ev).onset = ev.startIdx;
-      selfGateDesat(ev, pulseSeries, spo2);
+      selfGateDesat(ev, pulseSeries, spo2, fallSec);
     });
     var artifactCount = nadirEvents.filter(function (e) {
       return /** @type {any} */ (e).artifact;
@@ -6939,8 +7078,9 @@
     // FINDING 1: gate the ≥3% dip count on the artifact self-gate (pulseSeries built above at the
     // profile's self-gate step) so dip3Rate inherits the same exclusion as ODI-4 — an artifact
     // desat is a ≥3% dip too, and was surviving here at the drop:3 threshold.
-    var dip3Count = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr, twoSides: false }, pulseSeries).length;
-    var dip3Rate = durationHr > 0 ? +(dip3Count / durationHr).toFixed(1) : 0;
+    var dip3Count = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr, twoSides: false }, pulseSeries, fallSec).length;
+    var lookedHr = _oxyLookedSec(rows).sec / 3600;
+    var dip3Rate = lookedHr > 0 ? +(dip3Count / lookedHr).toFixed(1) : 0;
 
     /* CLOCK: stamp each event with the REAL wall-clock time of its own row (DEEP-AUDIT-2026-07-11 §8).
        parseCSV DROPS rows (out-of-band values, unparsable stamps — the device's '- -' no-reading is
@@ -7726,8 +7866,8 @@
          crossing into desaturation to have been observed. */
       if (_has(rows[i].spo2) && _has(rows[i - 1].spo2) && rows[i].spo2 <= baseline - 2 && rows[i - 1].spo2 > baseline - 2) count++;
     }
-    var durationHr = n / 3600;
-    return { odi2Count: count, odi2Rate: durationHr > 0 ? +(count / durationHr).toFixed(2) : 0 };
+    var durationHr = _oxyLookedSec(rows).sec / 3600;
+    return { odi2Count: count, odi2Rate: durationHr > 0 ? +(count / durationHr).toFixed(2) : null };
   }
 
   /* ── DXO-1 · THE SAME NIGHT UNDER THE OTHER COMMON ODI CRITERION (board #14007, plan #14017) ──────────
@@ -7813,7 +7953,7 @@
     }
     var w3 = walk(3),
       w4 = walk(4),
-      hrs = measured / 3600;
+      hrs = _oxyLookedSec(rows).sec / 3600;
     out.odi3MeanBlCount = w3.count;
     out.odi3MeanBl = +(w3.count / hrs).toFixed(1);
     out.odi4MeanBlCount = w4.count;
@@ -10371,7 +10511,7 @@
       return v != null && isFinite(v);
     }).length;
     if (!nMeasured) return { pred3p: null, pred3pQ: null, pred3pReason: 'no measured SpO2 second' };
-    var totalDuration = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr }, pulseSeries).reduce(function (s, e) {
+    var totalDuration = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr }, pulseSeries, _oxyFallSec(rows)).reduce(function (s, e) {
       return s + e.durationSec;
     }, 0);
     var pred3p = +((totalDuration / nMeasured) * 100).toFixed(2);
@@ -10646,7 +10786,7 @@
       ct85n: _seen ? c85 : null,
       ct80n: _seen ? c80 : null,
       ctSource: dw.source,
-      ctCadenceMs: rows.heldStepMs || dw.cadenceMs, // the cadence of the FILE, never of the 1 s grid
+      ctCadenceMs: rows.heldStepMs || rows.thinnedStepMs || dw.cadenceMs, // the cadence of the FILE, never of the 1 s grid
       ctCoveredSec: _sec(dw.coveredMs - ctAbsentMs),
       ctUncoveredSec: _sec(dw.uncoveredMs + ctAbsentMs),
       ctAbsentSec: _sec(ctAbsentMs)

@@ -389,8 +389,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "17afcc416498",
-          "computeHash": "fbf8802128fa"
+          "manifestHash": "cc953cd4d25a",
+          "computeHash": "512f4688cb11"
         },
         "evidence": {
           "envelopeRef": null,
@@ -418,8 +418,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "17afcc416498",
-          "computeHash": "fbf8802128fa"
+          "manifestHash": "cc953cd4d25a",
+          "computeHash": "512f4688cb11"
         },
         "evidence": {
           "envelopeRef": null,
@@ -447,8 +447,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "17afcc416498",
-          "computeHash": "fbf8802128fa"
+          "manifestHash": "cc953cd4d25a",
+          "computeHash": "512f4688cb11"
         },
         "evidence": {
           "envelopeRef": null,
@@ -476,8 +476,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "17afcc416498",
-          "computeHash": "fbf8802128fa"
+          "manifestHash": "cc953cd4d25a",
+          "computeHash": "512f4688cb11"
         },
         "evidence": {
           "envelopeRef": null,
@@ -606,6 +606,8 @@
           "nadirIdx": 236,
           "endIdx": 245,
           "nadir": 90,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 2.333,
           "onset": 211,
           "artifact": false,
@@ -623,6 +625,8 @@
           "nadirIdx": 3837,
           "endIdx": 3844,
           "nadir": 92,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.625,
           "onset": 3831,
           "artifact": false,
@@ -640,6 +644,8 @@
           "nadirIdx": 7254,
           "endIdx": 7265,
           "nadir": 93,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.714,
           "onset": 7248,
           "artifact": false,
@@ -657,6 +663,8 @@
           "nadirIdx": 20757,
           "endIdx": 20770,
           "nadir": 94,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.045,
           "onset": 20757,
           "artifact": false,
@@ -674,6 +682,8 @@
           "nadirIdx": 20802,
           "endIdx": 20815,
           "nadir": 94,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.093,
           "onset": 20802,
           "artifact": false,
@@ -691,6 +701,8 @@
           "nadirIdx": 20867,
           "endIdx": 20875,
           "nadir": 91,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 3.5,
           "onset": 20865,
           "artifact": false,
@@ -708,6 +720,8 @@
           "nadirIdx": 20912,
           "endIdx": 20921,
           "nadir": 93,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.059,
           "onset": 20903,
           "artifact": false,
@@ -727,6 +741,8 @@
           "nadirIdx": 236,
           "endIdx": 245,
           "nadir": 90,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 2.333,
           "onset": 211,
           "artifact": false,
@@ -744,6 +760,8 @@
           "nadirIdx": 3837,
           "endIdx": 3844,
           "nadir": 92,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.625,
           "onset": 3831,
           "artifact": false,
@@ -761,6 +779,8 @@
           "nadirIdx": 7254,
           "endIdx": 7265,
           "nadir": 93,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.714,
           "onset": 7248,
           "artifact": false,
@@ -778,6 +798,8 @@
           "nadirIdx": 20757,
           "endIdx": 20770,
           "nadir": 94,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.045,
           "onset": 20757,
           "artifact": false,
@@ -795,6 +817,8 @@
           "nadirIdx": 20802,
           "endIdx": 20815,
           "nadir": 94,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.093,
           "onset": 20802,
           "artifact": false,
@@ -812,6 +836,8 @@
           "nadirIdx": 20867,
           "endIdx": 20875,
           "nadir": 91,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 3.5,
           "onset": 20865,
           "artifact": false,
@@ -829,6 +855,8 @@
           "nadirIdx": 20912,
           "endIdx": 20921,
           "nadir": 93,
+          "hasGap": false,
+          "missingSec": 0,
           "recoverySlope": 0.059,
           "onset": 20903,
           "artifact": false,
