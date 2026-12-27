@@ -4243,6 +4243,120 @@
     close(n - 1 - h);
     return spans;
   }
+  /* A NEARLY FLAT STRETCH OF THE RING WAVE IS A GAP. After a gain switch the finished 8-bit wave can
+     stop for a second or more. `heldRuns` asks for 200 equal samples and the reference check asks for
+     three flat beats, so a stretch of one to three beats passed both, and so did each stretch that
+     moves by one count. The detector then placed beats in it.
+     THE LIMIT IS ONE BEAT. A stretch as long as one beat, with no rise in it, holds no beat. The limit
+     is the longest of the record's median beat and the medians of the five beats on each side, so a slow
+     part of a fast record keeps its long rests. On clean made-up waves (33 to 100 beats a minute,
+     pulse height 5 to 60 counts) the longest such stretch was 0.88 of a beat.
+     WHAT STAYS OPEN: a stop that is shorter than one beat looks like the rest between two beats, and
+     no limit on length can part the two.
+     `FLAT_RANGE` is two counts, and never more than a quarter of the median pulse, so a pulse of a few
+     counts is not flat. The caller asks for an 8-bit wave: two counts mean nothing on another scale.
+     A row that is no sample (`gap`) adds no length, and more than `PIN_MERGE` of them end the stretch.
+     Returns inclusive [first, last] pairs. */
+  const REF_FLAT_FRAC = 0.15; // of the record's own median beat amplitude (the reference check reads it too)
+  const FLAT_RANGE = 2;
+  const FLAT_PULSE_SHARE = 0.25;
+  const FLAT_SIDE_BEATS = 5;
+  function flatStretches(x, gap, peaks, beat, pulse) {
+    /** @type {Array<[number, number]>} */
+    const out = [];
+    const n = x.length;
+    if (!(beat > 1) || !(pulse > 0)) return out;
+    const tol = Math.min(FLAT_RANGE, Math.floor(FLAT_PULSE_SHARE * pulse));
+    const localBeat = (a, b) => {
+      let i = 0;
+      while (i < peaks.length && peaks[i] < a) i++;
+      let j = i;
+      while (j < peaks.length && peaks[j] <= b) j++;
+      const before = [],
+        after = [];
+      for (let k = Math.max(1, i - FLAT_SIDE_BEATS); k < i; k++) before.push(peaks[k] - peaks[k - 1]);
+      for (let k = j + 1; k < Math.min(peaks.length, j + 1 + FLAT_SIDE_BEATS); k++) after.push(peaks[k] - peaks[k - 1]);
+      return Math.max(before.length ? median(before) : 0, after.length ? median(after) : 0);
+    };
+    /* The longest stretch that ends at each sample, with a monotone queue for each extreme. */
+    const qMax = new Int32Array(n),
+      qMin = new Int32Array(n);
+    let aH = 0,
+      aT = 0,
+      bH = 0,
+      bT = 0,
+      from = 0,
+      real = 0,
+      off = 0;
+    const close = (last) => {
+      let e = last;
+      while (e > from && gap && gap[e]) e--;
+      if (real < beat || real < localBeat(from, e)) return;
+      const prev = out.length ? out[out.length - 1] : null;
+      if (prev && from <= prev[1] + 1) prev[1] = Math.max(prev[1], e);
+      else out.push([from, e]);
+    };
+    for (let i = 0; i < n; i++) {
+      if (gap && gap[i]) {
+        off++;
+        if (off === PIN_MERGE + 1) {
+          close(i);
+          real = 0;
+        }
+        if (off > PIN_MERGE) {
+          from = i + 1;
+          aH = aT;
+          bH = bT;
+        }
+        continue;
+      }
+      off = 0;
+      const hi = aT > aH ? Math.max(x[qMax[aH]], x[i]) : x[i],
+        lo = bT > bH ? Math.min(x[qMin[bH]], x[i]) : x[i];
+      if (hi - lo > tol) close(i - 1);
+      while (aT > aH && x[qMax[aT - 1]] <= x[i]) aT--;
+      qMax[aT++] = i;
+      while (bT > bH && x[qMin[bT - 1]] >= x[i]) bT--;
+      qMin[bT++] = i;
+      real++;
+      while (x[qMax[aH]] - x[qMin[bH]] > tol) {
+        if (!(gap && gap[from])) real--;
+        from++;
+        while (qMax[aH] < from) aH++;
+        while (qMin[bH] < from) bH++;
+      }
+    }
+    close(n - 1);
+    return out;
+  }
+  /* DOES THE WAVE COME BACK WITH A JUMP? A stop holds a value while the pulse goes on, so the wave jumps
+     when it returns, and the jump moves the next foot. A true pause of the heart ends in the slow start
+     of a beat, and that beat is real. The jump is read over two samples and must pass the noise of an
+     8-bit wave and the flat share of the pulse. The end of the record counts as a jump. */
+  const FLAT_JUMP_MIN = 3;
+  const FLAT_FOOT_SEC = 0.1;
+  function flatEndsInJump(x, last, pulse) {
+    if (last + 2 >= x.length) return true;
+    return Math.abs(x[last + 2] - x[last]) > Math.max(FLAT_JUMP_MIN, REF_FLAT_FRAC * pulse);
+  }
+  /* `jumps` counts the stretches after which the wave was SEEN to come back with a jump, as it does after
+     a stop. It parts nothing for sure: a stop can also end without one. */
+  function flatGapSummary(spans, beats, intervals, fs, jumps) {
+    const samples = spans.reduce((m, [a, b]) => m + b - a + 1, 0);
+    return {
+      count: spans.length,
+      seconds: fs > 0 ? r2(samples / fs) : null,
+      beatsRemoved: beats,
+      intervalsExcluded: intervals,
+      endInJump: jumps,
+      reason:
+        'the ring wave was flat for one beat or longer (it moved by no more than ' +
+        FLAT_RANGE +
+        ' counts) in ' +
+        spans.length +
+        ' place(s); no beat and no interval is read there, and nothing is filled in. A stop of the wave and a true pause of the heart look alike here. The interval over a true pause leaves too, and rMSSD then reads too low'
+    };
+  }
   /* PF-1 — THE TRANSIENT A SPAN INJECTS, BY LINEARITY. `bandpass` is linear, so the band-passed
      record equals the band-passed clean record plus the band-passed difference. Inside the span the
      difference is the raw value minus the level the record held either side of it (the mean over
@@ -6087,6 +6201,75 @@
       hf = ppgEpochBandMedian(rows, 'hf');
     return { vlf, lf, hf, tp: vlf != null && lf != null && hf != null ? Number((vlf + lf + hf).toPrecision(12)) : null };
   }
+  /* THE LARGEST BIN OF THE HF BAND IS NOT YET A BREATH (audit 4 point 5, Tern #29119 E7). A rhythm at
+     0.10 Hz with no breath in it leaves power above 0.15 Hz, and the page read that as a breath rate
+     of 9.9 to 12.1. The rule, its margin and its text are those of ECGDex and PulseDex: a slope test at
+     the band edge, and a test against the leakage of a stronger rhythm outside the band. The three
+     copies must stay equal, and a leg compares them. The band power itself does not change.
+     NOT COVERED: the second harmonic of a strong rhythm. A 40 ms rhythm at 0.10 Hz over 300 s still gives
+     12, from its harmonic at 0.20 Hz, here and in ECGDex. */
+  const LEAK_MARGIN = 4;
+  /** @param {number[]} P power per bin @param {number} fLo first bin, Hz @param {number} df bin step, Hz
+      @param {number} lo band start @param {number} hi band end @param {number} spanS record span, s
+      @returns {string|null} why the band holds no peak, or null when it holds one */
+  function _bandPeakRefusal(P, fLo, df, lo, hi, spanS) {
+    let j = -1,
+      o = -1;
+    for (let k = 0; k < P.length; k++) {
+      const f = fLo + k * df;
+      if (f >= lo && f < hi) {
+        if (j < 0 || P[k] > P[j]) j = k;
+      } else if (o < 0 || P[k] > P[o]) o = k;
+    }
+    if (j < 0 || o < 0) return null;
+    const name = 'the ' + lo + '–' + hi + ' Hz band';
+    const below = j > 0 && fLo + (j - 1) * df < lo && P[j - 1] > P[j];
+    const above = j + 1 < P.length && fLo + (j + 1) * df >= hi && P[j + 1] > P[j];
+    if (below || above) return 'the power in ' + name + ' only rises toward a rhythm outside it, so the band holds no peak';
+    const cycles = Math.abs(j - o) * df * spanS;
+    if (cycles >= 1 && P[j] <= (LEAK_MARGIN * P[o]) / Math.pow(Math.PI * cycles, 2)) return 'the power in ' + name + ' is no more than a stronger rhythm outside it leaks, so the band holds no peak';
+    return null;
+  }
+  /** The Lomb-Scargle power of the detrended series at one frequency.
+      @param {number[]} t beat times, s @param {number[]} y detrended intervals, ms @param {number} f Hz
+      @returns {number} */
+  function _lsPower(t, y, f) {
+    const w = 2 * Math.PI * f;
+    /* ONE PASS PER BIN. `sin(2wt)` and `cos(2wt)` come from the double-angle identities on the
+       same `sin(wt)`/`cos(wt)` this loop already needs, and the tau-shifted sums come back from the
+       angle-difference identities after the loop. So the bin costs two trig calls per sample
+       instead of four, over one pass instead of two. The algebra is exact, so only the last bits of
+       the sums move. Residue 2026-11-08-lomb-scargle-makes-two-trig-passes-per-bin-and-sample. */
+    let ss = 0,
+      sc = 0,
+      yC = 0,
+      yS = 0,
+      ccSum = 0,
+      ssSum = 0,
+      scSum = 0;
+    for (let i = 0; i < t.length; i++) {
+      const wt0 = w * t[i],
+        cw0 = Math.cos(wt0),
+        sw0 = Math.sin(wt0);
+      ss += 2 * sw0 * cw0; // sin(2wt)
+      sc += cw0 * cw0 - sw0 * sw0; // cos(2wt)
+      yC += y[i] * cw0;
+      yS += y[i] * sw0;
+      ccSum += cw0 * cw0;
+      ssSum += sw0 * sw0;
+      scSum += sw0 * cw0;
+    }
+    const tau = Math.atan2(ss, sc) / (2 * w);
+    /* cos(w(t - tau)) = cos(wt)*ct + sin(wt)*st and sin(w(t - tau)) = sin(wt)*ct - cos(wt)*st,
+       which turns the four shifted sums into products of the unshifted ones. */
+    const ct = Math.cos(w * tau),
+      st = Math.sin(w * tau);
+    const c1 = ct * yC + st * yS,
+      s1 = ct * yS - st * yC,
+      c2 = ct * ct * ccSum + 2 * ct * st * scSum + st * st * ssSum,
+      s2 = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
+    return 0.5 * ((c1 * c1) / (c2 || 1e-9) + (s1 * s1) / (s2 || 1e-9));
+  }
   function lombScargle(tt, nn) {
     if (nn.length < 8) return null;
     const t = tt.map((x) => x);
@@ -6150,43 +6333,11 @@
       lf = 0,
       hf = 0,
       totalFull = 0; // full-support total — the Parseval denominator
+    const _pw = []; // the power of every bin, for the peak test
     for (let f = fmin; f <= fCal; f += df) {
-      const w = 2 * Math.PI * f;
-      /* ONE PASS PER BIN. `sin(2wt)` and `cos(2wt)` come from the double-angle identities on the
-         same `sin(wt)`/`cos(wt)` this loop already needs, and the tau-shifted sums come back from the
-         angle-difference identities after the loop. So the bin costs two trig calls per sample
-         instead of four, over one pass instead of two. The algebra is exact, so only the last bits of
-         the sums move. Residue 2026-11-08-lomb-scargle-makes-two-trig-passes-per-bin-and-sample. */
-      let ss = 0,
-        sc = 0,
-        yC = 0,
-        yS = 0,
-        ccSum = 0,
-        ssSum = 0,
-        scSum = 0;
-      for (let i = 0; i < t.length; i++) {
-        const wt0 = w * t[i],
-          cw0 = Math.cos(wt0),
-          sw0 = Math.sin(wt0);
-        ss += 2 * sw0 * cw0; // sin(2wt)
-        sc += cw0 * cw0 - sw0 * sw0; // cos(2wt)
-        yC += y[i] * cw0;
-        yS += y[i] * sw0;
-        ccSum += cw0 * cw0;
-        ssSum += sw0 * sw0;
-        scSum += sw0 * cw0;
-      }
-      const tau = Math.atan2(ss, sc) / (2 * w);
-      /* cos(w(t - tau)) = cos(wt)*ct + sin(wt)*st and sin(w(t - tau)) = sin(wt)*ct - cos(wt)*st,
-         which turns the four shifted sums into products of the unshifted ones. */
-      const ct = Math.cos(w * tau),
-        st = Math.sin(w * tau);
-      const c1 = ct * yC + st * yS,
-        s1 = ct * yS - st * yC,
-        c2 = ct * ct * ccSum + 2 * ct * st * scSum + st * st * ssSum,
-        s2 = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
-      const P = 0.5 * ((c1 * c1) / (c2 || 1e-9) + (s1 * s1) / (s2 || 1e-9));
+      const P = _lsPower(t, y, f);
       const pw = P * df;
+      _pw.push(P);
       totalFull += pw; // every evaluated bin — the Parseval denominator
       // The band arms are explicit ranges, so they stay bounded without further guarding.
       if (f >= bands.vlf[0] && f < bands.vlf[1]) vlf += pw;
@@ -6219,6 +6370,24 @@
       vlf = lf = hf = 0; // residue is not power
       hfPeakF = null;
     }
+    /* THE LEAKAGE TEST NEEDS THE TRUE HEIGHT OF THE STRONGER RHYTHM (Tern #29445). The step is 0.002 Hz.
+       On a record longer than 1/step, 500 s, a narrow rhythm can stand between two bins. Its bin then
+       reads too low, and its own leakage passes for a breath: 0.10 Hz over 1200 s gave 9.2. So the
+       search looks again around the largest bin outside the band, at a quarter of the resolution of the
+       record. Only this test reads the result: the band powers and the breath peak keep their bins. */
+    if (hfPeakF != null && df * spanSec > 1) {
+      let o = -1;
+      const outside = (f) => f < bands.hf[0] || f >= bands.hf[1];
+      for (let k = 0; k < _pw.length; k++) if (outside(fmin + k * df) && (o < 0 || _pw[k] > _pw[o])) o = k;
+      const f0 = fmin + o * df,
+        n = Math.ceil(4 * df * spanSec);
+      for (let k = -n; o >= 0 && k <= n; k++) {
+        const f = f0 + (k * df) / n;
+        if (f > 0 && outside(f)) _pw[o] = Math.max(_pw[o], _lsPower(t, y, f));
+      }
+    }
+    const hfPeakNo = hfPeakF != null ? _bandPeakRefusal(_pw, fmin, df, bands.hf[0], bands.hf[1], spanSec) : null;
+    if (hfPeakNo != null) hfPeakF = null;
     const scF = totalFull > 0 ? variance / totalFull : 1; // §3.1 — full support, not the band
     vlf *= scF;
     lf *= scF;
@@ -6271,7 +6440,7 @@
       /* MET-2 · AN ABSENT RATE NAMES ITS CAUSE (§∅). Three arms reach a null here: the HF band refused
          on span, the series held no power above the variance floor, or no HF bin held any power. The
          key rides only beside a null, so every export with a rate keeps its bytes. */
-      ...(_hfOK && hfPeakF != null ? {} : { respRateReason: !_hfOK ? spanReason : variance < RR_VAR_MIN_MS2 ? 'variance-below-floor' : 'no-hf-peak' })
+      ...(_hfOK && hfPeakF != null ? {} : { respRateReason: !_hfOK ? spanReason : variance < RR_VAR_MIN_MS2 ? 'variance-below-floor' : hfPeakNo || 'no-hf-peak' })
     };
   }
   /* The contiguous runs of n kept intervals, as [start, end). A run ends where `adj[j] === false` says an
@@ -8802,9 +8971,12 @@
        it also published 6.3 ms, and it invents an offset the record never carried.
        A RUN DECIDES, NEVER A VALUE: the floor is a fraction of the record's own median beat
        amplitude, so a dim LED is not a flat one, and one low beat is not a dropout. */
-    const REF_FLAT_FRAC = 0.15; // of the record's own median beat amplitude
     const REF_FLAT_MIN_RUN = 3; // consecutive beats — one low beat is a beat
     const refFlatSet = new Set();
+    const flatSet = new Set(); // beats in a stretch where the ring wave was flat (`flatStretches`)
+    /** @type {Array<[number, number]>} */
+    let flatSpans = [];
+    let nFlatJumps = 0;
     const refSettleSet = new Set(); // PF-1: beats whose foot search window carries the edge ringing
     let refFlatReason = null;
     {
@@ -8861,13 +9033,9 @@
       const rawFloor = rr.length ? REF_FLAT_FRAC * median(rr) : null;
       if (Tb > 1 && rawFloor != null && rawFloor > 0 && aFloor != null) {
         const hiHz = rec.footHiHz > 0 ? rec.footHiHz : 8.0;
-        for (const [s0, s1] of pulseLessSpans(raw, Tb >> 1, rawFloor, gapMask, REF_FLAT_MIN_RUN * Tb)) {
-          for (let k = 0; k < nB; k++) {
-            const p = Math.round(cons.peaks[k]);
-            if (p >= s0 && p <= s1) refFlatSet.add(k);
-          }
+        const markRinging = (s0, s1) => {
           const tr = stepTransient(raw, s0, s1, Tb, rec.fs, 0.5, hiHz);
-          if (!tr) continue;
+          if (!tr) return;
           const g1 = tr.g0 + tr.y.length - 1;
           for (let k = 0; k < nB; k++) {
             const b = Math.round(cons.peaks[k]);
@@ -8880,12 +9048,36 @@
             }
             if (m > aFloor) refSettleSet.add(k);
           }
+        };
+        for (const [s0, s1] of pulseLessSpans(raw, Tb >> 1, rawFloor, gapMask, REF_FLAT_MIN_RUN * Tb)) {
+          for (let k = 0; k < nB; k++) {
+            const p = Math.round(cons.peaks[k]);
+            if (p >= s0 && p <= s1) refFlatSet.add(k);
+          }
+          markRinging(s0, s1);
+        }
+        const isRing8 = !!(rec.spans && rec.spans[keepIdx[refIdxUsed]] && rec.spans[keepIdx[refIdxUsed]].eightBit);
+        if (isRing8) flatSpans = flatStretches(raw, gapMask, cons.peaks, Tb, median(rr));
+        if (flatSpans.length) {
+          const mask = new Uint8Array(raw.length);
+          for (const sp of flatSpans) {
+            /* With no jump the last 0.1 s belongs to the beat that starts there, and nothing rings. */
+            if (!flatEndsInJump(raw, sp[1], median(rr))) sp[1] = Math.max(sp[0], sp[1] - Math.round(FLAT_FOOT_SEC * rec.fs));
+            else {
+              markRinging(sp[0], sp[1]);
+              if (sp[1] + 2 < raw.length) nFlatJumps++; // the end of the record shows no jump
+            }
+            mask.fill(1, sp[0], sp[1] + 1);
+          }
+          for (const k of stepAbsentBeats(cons.peaks, cons.feet, mask)) if (!refFlatSet.has(k)) flatSet.add(k);
+          for (const k of flatSet) refSettleSet.delete(k);
         }
         for (const k of refFlatSet) refSettleSet.delete(k);
       }
     }
     const refFlatBeats = refFlatSet.size;
     const refSettleBeats = refSettleSet.size;
+    const nFlatBeats = flatSet.size;
 
     const refFlatPct = cons.peaks.length > 0 ? (100 * refFlatBeats) / cons.peaks.length : null;
     if (refFlatBeats > 0)
@@ -8912,7 +9104,7 @@
     /* A beat on a sample whose TIME is absent has no time (PG-1). It leaves the same way, with its
        own count, and `bridged` keeps the interval over it out of the clean mask. */
     let nStepBeats = 0;
-    if (rec.gap || rec.stepAbsent || refFlatBeats > 0 || refSettleBeats > 0) {
+    if (rec.gap || rec.stepAbsent || refFlatBeats > 0 || refSettleBeats > 0 || nFlatBeats > 0) {
       const bad = rec.gap ? gapBeats(cons.peaks, cons.feet, rec.gap) : new Set();
       nGapBeats = bad.size; // GAP beats only — A2's pulse-less beats carry their own count
       if (rec.stepAbsent) {
@@ -8922,6 +9114,7 @@
       }
       for (const k of refFlatSet) bad.add(k);
       for (const k of refSettleSet) bad.add(k);
+      for (const k of flatSet) bad.add(k);
       nBeatsRemoved = bad.size;
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
@@ -9232,9 +9425,20 @@
 
     const spansGapIn = new Array(nIn);
     const cleanIn = new Array(nIn);
+    /* An interval that touches a flat stretch of the ring wave is no measurement, also when both of
+       its beats stay. It joins the gap term, so both statistics channels and the chart leave it out. */
+    let nFlatSpanIntervals = 0;
+    const touchesFlat = (i) => {
+      if (!flatSpans.length || !pinFid || pinFid[i] == null || pinFid[i + 1] == null) return false;
+      const a = Math.floor(pinFid[i]),
+        b = Math.ceil(pinFid[i + 1]);
+      return flatSpans.some(([s0, s1]) => s0 <= b && s1 >= a);
+    };
     let nGapSpanIntervals = 0; // over EVERY input interval — a straddle correctRR also rejected still straddled
     for (let i = 0; i < nIn; i++) {
-      spansGapIn[i] = !!spansTime[i] || !!(bridged && bridged[i]);
+      const onFlat = touchesFlat(i);
+      if (onFlat) nFlatSpanIntervals++;
+      spansGapIn[i] = !!spansTime[i] || !!(bridged && bridged[i]) || onFlat;
       if (spansGapIn[i]) nGapSpanIntervals++;
       /* PQ-1 · THE SUBSTITUTION STAYS, DELIBERATELY. `sqi` now holds `null` for a beat the inertial
          lane never covered, and this mask decides which INTERVALS feed rMSSD and pNN50. Dropping an
@@ -9583,6 +9787,7 @@
     if (nGapBeats > 0) _removalParts.push(nGapBeats + ' at a rejected sample of the stream (gap test)');
     if (nStepBeats > 0) _removalParts.push(nStepBeats + ' at a clock step where no row carries a time (step test)');
     if (refFlatBeats > 0) _removalParts.push(refFlatBeats + ' where the reference channel lost its pulse (flat test)');
+    if (nFlatBeats > 0) _removalParts.push(nFlatBeats + ' in a stretch where the ring wave was flat for a beat or longer (stop test)');
     if (refSettleBeats > 0) _removalParts.push(refSettleBeats + ' at the edge of such a run (settle test)');
     const noBeatCause = sqi.length
       ? null
@@ -9950,7 +10155,9 @@
     /* #18394 — the refusal outranks the chain below, as the shape arm does there. It sits in its
        own declaration so the chain stays the one block its suite drives from source. */
     const hrvVerdictReason = hrvRefusal
-      ? 'no pulse contact — the finger perfusion index sits under the poor-contact band (' + PPG_NO_CONTACT_PI + ' %), so the detected beats are noise → whole-record HRV and rate refused (null)'
+      ? 'no pulse contact — the finger perfusion index sits under the poor-contact band (' +
+        PPG_NO_CONTACT_PI +
+        ' %). The pulse signal is too weak to trust. The sensor can be off the finger, or the finger can be cold. → whole-record HRV and rate refused (null)'
       : null;
     const hrvLowConfidenceReason = hrvShapeViolation
       ? 'interval-shape violation — rMSSD ' +
@@ -10363,6 +10570,8 @@
       refFlatPct: refFlatPct == null ? null : Math.round(refFlatPct * 10) / 10,
       refFlatReason,
       refSettleBeats,
+      // The stretches where the ring wave was flat for one beat or more. Present only when there is one.
+      ...(flatSpans.length ? { flatGaps: flatGapSummary(flatSpans, nFlatBeats, nFlatSpanIntervals, rec.fs, nFlatJumps) } : {}),
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
       cadenceDoubtPct,
       cadenceDoubtWindows,
@@ -10923,6 +11132,8 @@
   global.PPGDSP = {
     settleRecord,
     heldTogether,
+    flatStretches,
+    flatEndsInJump,
     parsePPG,
     /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
        one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */
@@ -12330,6 +12541,7 @@
         refFlatPct: nz(r.refFlatPct),
         // PF-1: present only when the edge ringing excluded a beat, so a clean export keeps its bytes.
         refSettleBeats: r.refSettleBeats > 0 ? r.refSettleBeats : undefined,
+        flatGaps: r.flatGaps || undefined,
         footChannel: nz(r.footChannel),
         ppiAgreementPct: nz(r.ppiAgreementPct),
         // The share travels with its window count: 100 % of 2 windows is not 100 % of a night.
