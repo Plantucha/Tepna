@@ -1541,7 +1541,14 @@ function ppgHrMapReal(text, onPhase, runsText, opts) {
     // fused-hat: per-second Verity confidence (density × per-foot SQI, AF-safe) — TCH-FUSED-ROBUST-HAT.
     // Catches any residual PPG over-detection the optical-refractory fix leaves. feet-as-samples so
     // beatConfidence's second-keys align with the HR map's secFloor(t0 + footSec*1000).
-    var _sqi = PPGDSP.beatSQI ? PPGDSP.beatSQI(perCh[sel].bp, cons.feet, rec.fs, null, cons.agree || null) : null;
+    /* THE FEET ARE FRACTIONAL AND `beatSQI` READS WHOLE SAMPLES (board #27312). A fractional index
+       reads `undefined`, so each beat had no quality value and each second got the weight 1. With one
+       voting channel the feet belong to the VOTER, so the quality is read there. */
+    var _sqiFeet = cons.feet.map(function (f) {
+      return Math.round(f);
+    });
+    var _sqiCh = cons.singleChannel ? PPGDSP.voterRefIdx(sel, perCh, rec.fs).idx : sel;
+    var _sqi = PPGDSP.beatSQI ? PPGDSP.beatSQI(perCh[_sqiCh].bp, _sqiFeet, rec.fs, null, cons.agree || null) : null;
     var conf =
       PPGDSP.beatConfidence && _sqi
         ? PPGDSP.beatConfidence(

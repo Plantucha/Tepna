@@ -41621,6 +41621,44 @@
       }
       T.eq('trio-dir passes its own selftest', probe('tools/trio-dir.mjs', ['--selftest']).status, 0);
     });
+    /* ════ THE CALL SITES OF THREE PAT TOOLS (board #29371) ════════════════════════════════════════
+       Their self-tests hold the rules, and a rule stays green when nobody calls it. These legs start
+       the tool and read the exit code AND its words, because exit 2 alone can come from another
+       refusal. They live here and not in the tools: `argv-survey` imports each of these tools, so none
+       of them may start a process or write. The root holds one made-up night with no signal file, so
+       a lost guard never reaches a real night. ════ */
+    group('the PAT study tools refuse what their rules refuse, asked from the command line', 'tools · PAT · argv · exit code', function (T) {
+      var probe = env.probeToolArgv;
+      var nodeLane = typeof process !== 'undefined' && process && process.env != null;
+      var fsM = typeof require === 'function' ? require('node:fs') : null;
+      var pathM = env.nodePath;
+      if (!probe || !fsM || !pathM) {
+        if (nodeLane) T.ok('env.probeToolArgv and node:fs are wired in the node lane', false, 'absent — the PAT command line legs examined nothing');
+        else T.skip('the PAT command line legs', 'each leg spawns the tool; the node lane carries them');
+        return;
+      }
+      var ask = function (rel, extra) {
+        var args = [];
+        return probe(rel, args, {
+          timeoutMs: 60000,
+          seedTmp: function (dir) {
+            fsM.mkdirSync(pathM.join(dir, 'root', '2020-01-01'), { recursive: true });
+            args.push('--dir', pathM.join(dir, 'root'));
+            args.push.apply(args, extra);
+          }
+        });
+      };
+      var bare = probe('tools/pat-fiducial.mjs', ['--nope']);
+      T.ok('pat-fiducial refuses an unknown flag', bare.status === 2 && /unknown flag --nope/.test(bare.out), 'exit=' + bare.status);
+      ['tools/pat-matchrate-strict.mjs', 'tools/pat-fiducial-compare.mjs'].forEach(function (rel) {
+        var nope = ask(rel, ['--nope']);
+        T.ok(rel + ' refuses an unknown flag', nope.status === 2 && /unknown flag --nope/.test(nope.out), 'exit=' + nope.status);
+        var zero = ask(rel, ['--surrogates', '0']);
+        T.ok(rel + ' refuses 0 surrogates', zero.status === 2 && /--surrogates must be/.test(zero.out), 'exit=' + zero.status);
+        var none = ask(rel, ['--surrogates', '1']);
+        T.ok(rel + ' reads the one night, scores none and exits 2', none.status === 2 && /1 night\(s\) offered, 1 selected/.test(none.out), 'exit=' + none.status);
+      });
+    });
     group('the four trio-night readers publish the tree they walked, and exit on it', 'tools · corpus-reads · verdict-sample', function (T) {
       var TT = env.toolTexts;
       var CR = env.corpusReads;
@@ -71364,6 +71402,138 @@
         function () {},
         function () {}
       );
+
+      /* 0 · THE OPTICAL QUALITY INDEX REACHES THE WEIGHT, IN BOTH WORKERS (board #27312, #27317). The feet
+         are fractional and `beatSQI` reads whole samples, so each quality value was NaN and each second
+         got the weight 1. With one voting channel the quality must also be read on the voter. */
+      var trioSrc = (env.sources && env.sources['sensor-trio-worker.js']) || '';
+      T.ok('the trio worker source is in this lane', !!trioSrc);
+      if (trioSrc) {
+        var tShim = { postMessage: function () {} };
+        tShim.self = tShim;
+        var calls = [],
+          rawSeen = [],
+          chOf = new Map();
+        /* The spy keeps the quality of each read, and the column number of each detected channel. Each
+           answer is the real one. */
+        var SpyDSP = Object.assign({}, env.PPGDSP, {
+          detectChannel: function (raw) {
+            var det = env.PPGDSP.detectChannel.apply(env.PPGDSP, arguments);
+            if (rawSeen.indexOf(raw) < 0) rawSeen.push(raw);
+            chOf.set(det.bp, rawSeen.indexOf(raw));
+            return det;
+          },
+          beatSQI: function (bp) {
+            var out = env.PPGDSP.beatSQI.apply(env.PPGDSP, arguments);
+            calls.push({ ch: chOf.get(bp), sqi: out });
+            return out;
+          }
+        });
+        var mk = function (src, tail) {
+          return new Function(
+            'ECGDSP',
+            'PPGDSP',
+            'PATGate',
+            'PATAlign',
+            'ConsensusDissent',
+            'DexClock',
+            'AnalysisStats',
+            'self',
+            'importScripts',
+            'XMLHttpRequest',
+            src.replace(/self\.onmessage[\s\S]*$/, '') + tail
+          )(
+            env.ECGDSP,
+            SpyDSP,
+            env.PATGate,
+            env.PATAlign,
+            env.ConsensusDissent,
+            env.DexClock,
+            env.AnalysisStats,
+            tShim,
+            function () {},
+            function () {}
+          );
+        };
+        var ROADS = {
+          'PAT worker': mk(wsrc, '\nreturn ppgFootTimes;'),
+          'trio worker': mk(trioSrc, '\nreturn ppgHrMapReal;')
+        };
+        var qFS = 55,
+          qN = qFS * 300,
+          qSeed = 1;
+        var qRnd = function () {
+          qSeed = (qSeed * 1103515245 + 12345) % 2147483648;
+          return qSeed / 2147483648 - 0.5;
+        };
+        var qPulse = function (amp, share) {
+          var x = new Float64Array(qN);
+          for (var b = 1; b < 299; b += 0.95 + 0.06 * Math.sin(b / 7))
+            for (var i = Math.max(0, Math.ceil((b - 0.6) * qFS)); i < Math.min(qN * share, (b + 0.9) * qFS); i++) {
+              var d = i / qFS - b;
+              x[i] += amp * (Math.exp((-d * d) / (d < 0 ? 0.0162 : 0.0356)) + 0.3 * Math.exp(-((d - 0.32) * (d - 0.32)) / 0.0098));
+            }
+          for (var j = 0; j < qN * share; j++) x[j] += 300 * qRnd();
+          return x;
+        };
+        var qTone = new Float64Array(qN);
+        for (var qt = 0; qt < qN; qt++) qTone[qt] = 4000 * Math.sin((2 * Math.PI * 0.45 * qt) / qFS) + 20 * qRnd();
+        var qFile = function (chs) {
+          var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+          for (var i = 0; i < qN; i++)
+            rows.push(
+              new Date(Date.UTC(2026, 0, 2, 1) + (i * 1000) / qFS).toISOString().slice(0, 23) +
+                ';' +
+                (8e17 + Math.round((i * 1e9) / qFS)) +
+                ';' +
+                chs
+                  .map(function (c) {
+                    return Math.round(300000 + c[i]);
+                  })
+                  .join(';') +
+                ';1000'
+            );
+          return rows.join('\n');
+        };
+        var qMedian = function (a) {
+          var b = Array.prototype.slice.call(a).sort(function (x, y) {
+            return x - y;
+          });
+          return b[b.length >> 1];
+        };
+        var threeText = qFile([qPulse(3000, 1), qPulse(1500, 1), qPulse(1400, 1)]),
+          toneText = qFile([qTone, qPulse(1500, 0.4), new Float64Array(qN)]),
+          twoText = qFile([qTone, qPulse(1500, 0.4), qPulse(1400, 0.4)]);
+        Object.keys(ROADS).forEach(function (name) {
+          var run = function (text) {
+            calls.length = 0;
+            rawSeen.length = 0;
+            var r = ROADS[name](text);
+            return { conf: r && r.conf, call: calls[calls.length - 1] };
+          };
+          var tri = run(threeText),
+            lone = run(toneText);
+          [
+            ['three pulses', tri],
+            ['one voter', lone]
+          ].forEach(function (c) {
+            var m = c[1].conf;
+            T.ok(name + ', ' + c[0] + ': each beat has a quality value', !!m && m.nBeats > 100 && m.nSqi === m.nBeats, m ? m.nSqi + ' of ' + m.nBeats : 'no confidence map');
+            T.eq(name + ', ' + c[0] + ': the source of the weight is the beat', m ? m.sqiSource : null, 'per-beat');
+          });
+          T.ok(
+            name + ', one voter: the quality is read on the channel that gave the feet',
+            !!lone.call && qMedian(lone.call.sqi) > 0.9,
+            'median quality ' + (lone.call ? qMedian(lone.call.sqi) : 'none')
+          );
+          T.eq(name + ', one voter: that channel is column 1', lone.call ? lone.call.ch : null, 1);
+          /* CONTROLS. With two or more voters the read stays on the reference of the worker. In the
+             two-voter signal the slow tone is the reference of both workers, and it does not vote. */
+          T.eq(name + ', three pulses: the read stays on the reference, column 0', tri.call ? tri.call.ch : null, 0);
+          var two = run(twoText);
+          T.eq(name + ', two voters: the read stays on the reference, column 0', two.call ? two.call.ch : null, 0);
+        });
+      }
 
       /* 1 · the all-marker ring. 156 is the marker value of the ring. */
       var T0 = Date.UTC(2026, 8, 1, 22, 0, 0);
@@ -172715,6 +172885,63 @@
       T.ok('falling edge ⇒ null', h(Float64Array.from([90, 40, 0]), 0, 2) === null);
       T.ok('peak before foot ⇒ null', h(ramp, 8, 3) === null);
       T.ok('a fractional foot on a FALLING edge still refuses', h(Float64Array.from([90, 40, 0]), 0.5, 2) === null);
+      T.ok('an absent sample before the crossing ⇒ null, never NaN', h(Float64Array.from([0, NaN, 100, 100]), 0, 3) === null, String(h(Float64Array.from([0, NaN, 100, 100]), 0, 3)));
+      T.ok('an absent sample AFTER the crossing changes nothing', h(Float64Array.from([0, 100, NaN, 100]), 0, 3) === 0.5, String(h(Float64Array.from([0, 100, NaN, 100]), 0, 3)));
+
+      /* THE EDGE CHANNEL (board #27297). One channel carries the pulse and the reference pick names a
+         slow tone. The feet come from the voter, so the crossing must be read on the voter too. */
+      var PS = env.PatStrict;
+      if (!PS || typeof PS.ppgFootTimes !== 'function') {
+        T.skip('PatStrict not in env (browser lane — .mjs tool)');
+        return;
+      }
+      PS.loadDsps();
+      var FS = 55,
+        N = FS * 150,
+        T0 = Date.UTC(2026, 0, 2, 1, 0, 0);
+      var seed = 1;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648 - 0.5;
+      };
+      var pulse = function (amp, noise) {
+        var x = new Float64Array(N);
+        for (var b = 1; b < N / FS - 1; b += 0.96) {
+          for (var i = 0; i < N; i++) {
+            var d = i / FS - b;
+            if (d < -0.6 || d > 0.9) continue;
+            x[i] += amp * (Math.exp((-d * d) / (d < 0 ? 0.0162 : 0.0356)) + 0.3 * Math.exp(-((d - 0.32) * (d - 0.32)) / 0.0098));
+          }
+        }
+        for (var j = 0; j < N; j++) x[j] += noise * rnd();
+        return x;
+      };
+      var tone = new Float64Array(N);
+      for (var q = 0; q < N; q++) tone[q] = 4000 * Math.sin((2 * Math.PI * 0.45 * q) / FS) + 20 * rnd();
+      var file = function (chs) {
+        var s = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient\n';
+        for (var i = 0; i < N; i++) {
+          s += new Date(T0 + (i * 1000) / FS).toISOString().slice(0, 23) + ';' + (8e17 + Math.round((i * 1e9) / FS)) + ';';
+          for (var c = 0; c < 3; c++) s += Math.round(300000 + chs[c][i]) + ';';
+          s += '1000\n';
+        }
+        return s;
+      };
+      var lone = PS.ppgFootTimes(file([tone, pulse(1500, 300), new Float64Array(N)]));
+      T.eq('the plant holds: the pick names the tone, and one channel votes', JSON.stringify([lone.refpick.idx, lone.nVoters, lone.singleChannel]), '[0,1,true]');
+      T.eq('the record says that the reference did not vote, and names the edge channel', JSON.stringify([lone.refVoted, lone.edgeIdx]), '[false,1]');
+      T.ok('the plant yields a beat train', lone.n > 100, String(lone.n));
+      T.eq('no foot of the voter loses its half point', lone.nHalfUnusable, 0);
+      T.eq('…nor its CFD point', lone.nCfdUnusable, 0);
+      var late = 0;
+      for (var k = 0; k < lone.n; k++) if (!(lone.halfTimes[k] > lone.cfdTimes[k] && lone.cfdTimes[k] > lone.times[k] && lone.halfTimes[k] - lone.times[k] < 200)) late++;
+      T.eq('each beat reads foot < CFD < half, inside one rising edge', late, 0);
+      var three = PS.ppgFootTimes(file([pulse(3000, 200), pulse(1500, 300), pulse(1400, 300)]));
+      T.eq(
+        'control: with three voters the edge stays on the reference',
+        JSON.stringify([three.refVoted, three.nVoters, three.singleChannel, three.edgeIdx === three.refpick.idx]),
+        '[true,3,false,true]'
+      );
     });
 
     group('PAT ECG counter axis — a whole-file fs is not the H10 sample clock (2026-09-26)', 'pat · ecg-axis · counter', function (T) {

@@ -24,7 +24,7 @@
  * quantisation floor on the very quantity the experiment measures.
  * ════════════════════════════════════════════════════════════════════════════ */
 
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 /* 🔴 THE FOOT INDEX IS FRACTIONAL. `refineFeet` — the producer in `ppgdex-dsp.js` — already
    returns sub-sample foot positions (93.3275…, not 93), so `bp[footI]` on a typed array is
@@ -65,6 +65,7 @@ export function fractionAmplitudeIndex(bp, footI, peakI, frac) {
   for (let i = Math.ceil(footI); i <= peakI; i++) {
     if (i <= footI) continue;
     const v = bp[i];
+    if (!Number.isFinite(v)) return null; // §∅ an absent sample before the crossing hides where it falls
     if (v >= thr) {
       if (v === prevV) return i;
       return prevI + ((thr - prevV) / (v - prevV)) * (i - prevI); // linear, sub-sample
@@ -106,8 +107,10 @@ export function fiducialTimes(bp, peaks, feet, fs) {
 }
 
 function selftest() {
-  let fail = 0;
+  let fail = 0,
+    ran = 0;
   const ok = (name, cond, detail) => {
+    ran++;
     console.log(`  ${cond ? 'ok  ' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
     if (!cond) fail++;
   };
@@ -156,9 +159,10 @@ function selftest() {
   console.log('\n### refusals — an unusable edge must yield null, never a guess');
   ok('flat edge (hi == lo) ⇒ null', halfAmplitudeIndex(Float64Array.from([5, 5, 5]), 0, 2) === null);
   ok('falling edge ⇒ null', halfAmplitudeIndex(Float64Array.from([90, 40, 0]), 0, 2) === null);
+  ok('an absent sample before the crossing ⇒ null, never NaN', halfAmplitudeIndex(Float64Array.from([0, Number.NaN, 100, 100]), 0, 3) === null);
   ok('peak before foot ⇒ null', halfAmplitudeIndex(ramp, 8, 3) === null);
 
-  console.log('\n### the half point LEADS the foot, and by less than one beat');
+  console.log('\n### the half point is LATER than the foot, and by less than one beat');
   const fs = 55;
   const bp = new Float64Array(fs * 10);
   const peaks = [];
@@ -185,11 +189,12 @@ function selftest() {
     `max=${Math.max(...leads).toFixed(4)}s`
   );
 
-  console.log(`\n${fail === 0 ? 'PASS — crossing, sub-sample resolution, refusals and ordering all hold' : `FAIL — ${fail} problem(s)`}`);
+  console.log(`\n${fail === 0 ? `PASS — ${ran}/${ran}: crossing, sub-sample resolution, refusals and ordering all hold` : `FAIL — ${fail} of ${ran}`}`);
   return fail > 0 ? 1 : 0;
 }
 
 const IS_MAIN = isCliEntry(import.meta.url);
+if (IS_MAIN) refuseUnknownArgvOrExit(process.argv.slice(2), { valued: [], boolean: ['--selftest'] }, { tool: 'pat-fiducial' });
 if (IS_MAIN && process.argv.includes('--selftest')) process.exit(selftest());
 if (IS_MAIN) {
   console.error('usage: node tools/pat-fiducial.mjs --selftest   (library; the §1 comparison drives it)');

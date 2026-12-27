@@ -46,6 +46,7 @@
  *   node tools/pat-matchrate-strict.mjs --dir uploads/trio            # every night found
  *   node tools/pat-matchrate-strict.mjs --dir uploads/trio --night 2026-07-20
  *   node tools/pat-matchrate-strict.mjs --dir uploads/trio --surrogates 200 --json
+ *   node tools/pat-matchrate-strict.mjs --selftest                    # made-up trains, no folder
  */
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -54,7 +55,7 @@ import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { dissentStampOf, refpickOf } from './consensus-dissent-core.mjs';
 import { CFD_FRAC, fractionAmplitudeIndex, halfAmplitudeIndex } from './pat-fiducial.mjs';
-import { isCliEntry } from './argv-guard.mjs';
+import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { snapshotNights, populationVerdict, notANight, coverageIdentity } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { trioFoldDir } from './trio-dir.mjs';
@@ -81,8 +82,12 @@ const arg = (k, d) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
 const JSON_OUT = argv.includes('--json');
+/* AN UNKNOWN FLAG STOPS THE RUN BEFORE IT ASKS FOR A FOLDER. Without the refusal, a flag that this
+   tool did not know ran the whole study on the default folder and exited 0. */
+const ARGV_SPEC = { valued: ['--dir', '--night', '--surrogates'], boolean: ['--json', '--selftest', '--verdict-sample'] };
+if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'pat-matchrate-strict' });
 // Another module imports this file, so it asks for the folder only when it is the program that runs.
-const DIR = isCliEntry(import.meta.url) ? arg('--dir', trioFoldDir(ROOT, { flag: '--dir' })) : null;
+const DIR = isCliEntry(import.meta.url) ? arg('--dir', argv.includes('--selftest') ? null : trioFoldDir(ROOT, { flag: '--dir' })) : null;
 const ONLY = arg('--night', null);
 const N_SURR = +arg('--surrogates', 100);
 
@@ -347,7 +352,10 @@ function ecgRpeakTimes(text, runsTextOrOpts, optsThird) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
-   @port-sha ba2c30d2cb47
+   @port-sha 498d9e117e66
+   RECONCILED 2026-12-27 against that source text. The worker now reads the beat quality at whole
+   samples, and with one voting channel it reads it on the voter. This copy reads no beat quality,
+   so no line of it changes.
    RECONCILED 2026-12-25 against that source text, for PG-1. The parse marks the rows that it could
    not place at a clock step in `rec.stepAbsent`. The worker drops each foot that touches one, on the
    held leg and on the raw leg. This copy drops the same feet, through `dropGapFeet`.
@@ -491,10 +499,13 @@ function ppgFootTimes(text, runsText, opts) {
   const flipped = PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs);
   const polarity = dissentStampOf(polaritySigns, flipped, vote.maj);
   /* The reference pick, NAMED at the site so the census reads a declaration rather than a loop
-     shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. The rule here is the
-     SHIPPED one: `analyze` scores pulse-band SNR through `pickChannel`, then lets
-     `harmonicOutlierRefIdx` move the pick onto a coherent majority (`ppgdex-dsp.js`, the `sel` site
-     and `refIdxUsed`). The core holds no copy of either function, so this site injects both. A
+     shape, and a tie stops hiding: `consensus-dissent-core.mjs#refpickOf`. The rule here is
+     `GUARDED_RULE`: pulse-band SNR through `pickChannel`, then `harmonicOutlierRefIdx` moves the pick
+     onto a coherent majority. It is NOT the shipped rule. Since #6915 `analyze` also applies
+     `voterRefIdx`, which leaves a channel that placed no plausible cadence (`SHIPPED_RULE` in
+     `consensus-refpick-dissent.mjs`). Each published PAT figure was measured under the guarded rule,
+     so this site keeps it, and `refVoted` below says when the two rules part. The core holds no copy
+     of either function, so this site injects both. A
      peak-count argmax named a different channel on 37 of 54 Verity nights - row
      2026-11-03-three-pick-rules-disagree-on-the-consensus-reference-on-thirty-seven-nights.
      `pickChannel` scores the RAW channels and pulse-band SNR is sign-invariant, so a pick taken
@@ -509,6 +520,15 @@ function ppgFootTimes(text, runsText, opts) {
   });
   const refIdx = refpick.idx;
   let cons = PPGDSP.consensusBeats(per, refIdx, rec.fs);
+  /* THE EDGE IS READ ON THE CHANNEL THAT GAVE THE FEET (board #27297). With fewer than two voters
+     `consensusBeats` returns the beats of the one voter, and the reference can be another channel. An
+     amplitude crossing read there belongs to a waveform those feet never came from. `voterRefIdx`
+     names the same voter, so no second copy of the rule stands here. With two or more voters the
+     feet are cut on the reference itself, so the edge stays there. */
+  const refVote = PPGDSP.voterRefIdx(refIdx, per, rec.fs);
+  const refVoted = refVote.reason === null;
+  const { nVoters, singleChannel } = cons;
+  const edgeIdx = singleChannel ? refVote.idx : refIdx;
   const gapDrop = dropGapFeet(cons, hold ? rec.gap : null, PPGDSP.gapBeats);
   cons = dropGapFeet(gapDrop.cons, rec.stepAbsent, PPGDSP.stepAbsentBeats).cons;
   /* §∅ A FOOT EVERY CHANNEL WAS PINNED THROUGH IS NOT A BEAT — #4069, ported 2026-11-01.
@@ -589,7 +609,7 @@ function ppgFootTimes(text, runsText, opts) {
      says how far a foot-tuned acceptance window would have to move, and a compacted array silently
      pairs beat i's half with beat j's foot, manufacturing an offset out of the dropped beats. A
      consumer filters NaN; it cannot recover a correspondence that was thrown away here. */
-  const refBp = per[refIdx].bp;
+  const refBp = per[edgeIdx].bp;
   const half = new Float64Array(cons.feet.length);
   /* `cfdTimes` — the SAME crossing at f = CFD_FRAC (PPG-FOOT-PLACEMENT §3's constant-fraction
      discriminator), under the same index-parallel/NaN contract as `halfTimes`. ADDITIVE: `times`
@@ -624,6 +644,10 @@ function ppgFootTimes(text, runsText, opts) {
     polarity,
     polaritySigns,
     refpick,
+    refVoted,
+    nVoters,
+    singleChannel,
+    edgeIdx,
     halfTimes: half,
     nHalfUnusable: nUnusable,
     cfdTimes: cfd,
@@ -840,6 +864,11 @@ function circShift(fTimes, span, frac) {
 function analyseNight(night, dir, ecg, ppg, overlapMin) {
   const al = alignFeet(dir, ecg, ppg);
   if (!al.ok) return { night, skipped: 'alignment: ' + al.reason };
+  return scoreTrains(night, ecg, al, overlapMin);
+}
+
+/** PURE. The two statistics and their null over one aligned pair, with no file read. */
+function scoreTrains(night, ecg, al, overlapMin, nSurr = N_SURR) {
   /* Score ONLY the shared window. matchRate's denominator is R-peaks, so an ECG fragment that runs
      hours past the PPG would count every uncovered beat as a miss — the statistic would then measure
      recording overlap, not coupling, and read ~31 % where the shipped pipeline reads ~95 %. */
@@ -858,7 +887,7 @@ function analyseNight(night, dir, ecg, ppg, overlapMin) {
 
   const legChance = [],
     strChance = [];
-  for (let s = 0; s < N_SURR; s++) {
+  for (let s = 0; s < nSurr; s++) {
     // golden-ratio spacing keeps the offsets well spread and never lands on 0 or the full span
     const frac = ((s + 1) * 0.6180339887498949) % 1;
     if (frac < 0.05 || frac > 0.95) continue; // a near-zero shift is not a surrogate
@@ -981,10 +1010,115 @@ function verdictSample() {
 }
 export { verdictSample };
 
+/** PURE. A run that scored no night examined nothing, so it is no pass. */
+const exitOfRows = (rows) => (rows.some((r) => !r.skipped) ? 0 : 2);
+const surrogatesOk = (n) => Number.isInteger(n) && n >= 1;
+
+/* Made-up trains only: no folder is read. The beat intervals are irregular on purpose, because a
+   circular shift of a regular train lands on itself and its null then reads as the coupling. */
+function selftest() {
+  let ran = 0,
+    bad = 0;
+  const ok = (name, cond, got) => {
+    ran++;
+    if (!cond) bad++;
+    console.log(`  ${cond ? 'ok  ' : 'FAIL'}  ${name}${got === undefined ? '' : `  — ${JSON.stringify(got)}`}`);
+  };
+  const R0 = 1e12;
+  const beats = (n) => {
+    const t = [R0];
+    for (let i = 1; i < n; i++) t.push(t[i - 1] + 800 + ((i * 7919) % 211));
+    return t;
+  };
+  const lagsAt = (blocks) => blocks.flatMap(([b, lag, n = 50]) => Array.from({ length: n }, (_, i) => ({ t: R0 + b * BLOCK_MS + i * 1000, lag })));
+
+  /* 1 · the lag window */
+  const lagOf = (d) => rawLags([R0], [R0 + d]).map((e) => e.lag);
+  ok('a foot at each edge of the lag window counts', lagOf(PHYS_LO)[0] === PHYS_LO && lagOf(PHYS_HI)[0] === PHYS_HI);
+  ok('a foot 1 ms outside each edge does not', !lagOf(PHYS_LO - 1).length && !lagOf(PHYS_HI + 1).length);
+  ok('a foot that is too early does not hide the next one', rawLags([R0], [R0 + 100, R0 + 300])[0]?.lag === 300);
+
+  /* 2 · the held-out centre. Each block agrees with itself and with no other block. The sizes differ,
+     so a centre that holds the block itself lands on the larger one and passes it. */
+  const split = lagsAt([
+    [0, 300],
+    [1, 500, 30]
+  ]);
+  ok('two blocks with two lags give no strict match', strictMatchRate(split, split.length).matchRate === 0);
+  ok('the shipped statistic passes the same lags', legacyMatchRate(split, split.length).matchRate > 0.8, legacyMatchRate(split, split.length).matchRate);
+  const one = lagsAt([[0, 300]]);
+  ok('one block has no other block, so it has no rate', Number.isNaN(strictMatchRate(one, one.length).matchRate));
+  const edge = (d) =>
+    strictMatchRate(
+      [
+        ...lagsAt([
+          [0, 300],
+          [1, 300]
+        ]),
+        ...lagsAt([[2, 300 + d]])
+      ],
+      150
+    ).matchRate;
+  ok('the strict window holds its edge and stops 1 ms past it', edge(STRICT_W_MS) === 1 && edge(STRICT_W_MS + 1) < 0.7, [edge(STRICT_W_MS), edge(STRICT_W_MS + 1)]);
+  ok(
+    'the rate divides by the beats and not by the lags',
+    strictMatchRate(
+      lagsAt([
+        [0, 300],
+        [1, 300]
+      ]),
+      200
+    ).matchRate === 0.5
+  );
+
+  /* 3 · the surrogate */
+  const rT = beats(3000);
+  const near = Float64Array.from(rT.map((t, i) => t + 300 + ((i * 31) % 21)));
+  const span = near[near.length - 1] - near[0];
+  const sh = circShift(near, span, 0.37);
+  const gaps = (a) => Array.from(a.slice(1), (v, i) => Math.round(v - a[i])).sort((x, y) => x - y);
+  const [g0, g1] = [gaps(near), gaps(sh)];
+  ok(
+    'a shifted train keeps its count, its span and its order',
+    sh.length === near.length && sh[0] >= near[0] && sh[sh.length - 1] <= near[near.length - 1] && sh.every((v, i) => !i || v >= sh[i - 1])
+  );
+  ok('a shifted train keeps the spread of its intervals', Math.abs(median(g0) - median(g1)) <= 1 && Math.abs(quantile(g0, 0.9) - quantile(g1, 0.9)) <= 1, [median(g0), median(g1)]);
+
+  /* 4 · one aligned pair, from the trains to the row */
+  const ecg = { t0Ms: R0, durSec: (rT[rT.length - 1] - R0) / 1000 + 1, times: rT };
+  const al = (times) => ({ ok: true, times: Array.from(times), nAnchors: 5 });
+  const hit = scoreTrains('made-up', ecg, al(near), 40, 60);
+  ok('a coupled train matches on nearly each beat', hit.strict.matchRate > 0.98, hit.strict.matchRate);
+  ok('…and no surrogate reaches it', hit.strict.nSurr >= 50 && hit.strict.pPerm < 0.02, [hit.strict.nSurr, hit.strict.pPerm]);
+  ok('the chance floor of the strict rate is under that of the shipped one', hit.strict.chanceMean < 0.25 && hit.legacy.chanceMean > hit.strict.chanceMean, [
+    hit.legacy.chanceMean,
+    hit.strict.chanceMean
+  ]);
+  const free = scoreTrains('made-up', ecg, al(circShift(near, span, 0.431)), 40, 60);
+  ok('a train with no relation to the beats sits inside its own null', free.strict.pPerm > 0.02 && free.strict.matchRate < 0.3, [free.strict.matchRate, free.strict.pPerm]);
+  const half = scoreTrains('made-up', ecg, al(near.slice(0, 1500)), 20, 10);
+  ok('beats past the end of the pulse record are not misses', half.strict.matchRate > 0.98 && half.nR < 1600, [half.strict.matchRate, half.nR]);
+  ok('too few shared beats give a reason and no rate', !!scoreTrains('made-up', ecg, al(near.slice(0, 10)), 1, 10).skipped);
+
+  /* 5 · the command line */
+  ok(
+    'an unknown flag, a stray word and a flag with no value stop the run',
+    ['--nope', 'word', '--night'].every((a) => !checkArgv([a], ARGV_SPEC).ok)
+  );
+  ok('each flag of the tool is accepted', checkArgv(['--dir', 'x', '--night', 'y', '--surrogates', '9', '--json'], ARGV_SPEC).ok);
+  ok('no night, or skipped nights only, is no pass', exitOfRows([]) === 2 && exitOfRows([{ skipped: 'x' }]) === 2 && exitOfRows([{ skipped: 'x' }, {}]) === 0);
+  ok('a surrogate count must be a whole number of 1 or more', surrogatesOk(1) && ![0, -1, 1.5, Number.NaN].some(surrogatesOk));
+
+  console.log(bad ? `\nSELFTEST FAIL (${bad} of ${ran})` : `\nSELFTEST PASS (${ran}/${ran})`);
+  return bad ? 1 : 0;
+}
+
 const IS_CLI = isCliEntry(import.meta.url);
 /* The sample dispatch sits ABOVE the `--dir` refusal, because both the adoption gate and CI run
    where the captures are absent and that refusal leaves with exit 2. */
-if (IS_CLI && argv.includes('--verdict-sample')) {
+if (IS_CLI && argv.includes('--selftest')) {
+  process.exit(selftest());
+} else if (IS_CLI && argv.includes('--verdict-sample')) {
   console.log(JSON.stringify(verdictSample(), null, 2));
 } else if (IS_CLI) {
   // the raw corpus lives OUTSIDE the repo volume (it is gitignored), so an absolute --dir must work
@@ -998,8 +1132,13 @@ if (IS_CLI && argv.includes('--verdict-sample')) {
      population without a trace. The re-snapshot after the loop turns a move into a SHORTFALL.
      `--night` is a SELECTION over that offer and never a night rule: folding it into the snapshot
      would make a one-night run and a corpus that lost every other night read alike. */
+  if (!surrogatesOk(N_SURR)) {
+    console.error(`pat-matchrate-strict: --surrogates must be a whole number of 1 or more, not "${arg('--surrogates', 100)}".`);
+    process.exit(2);
+  }
   const popBefore = snapshotNights(base);
   const nights = popBefore.nights.filter((n) => !ONLY || n === ONLY);
+  console.error(`  input: ${base} — ${popBefore.n} night(s) offered, ${nights.length} selected`);
 
   loadDsps();
   const rows = [];
@@ -1085,4 +1224,5 @@ if (IS_CLI && argv.includes('--verdict-sample')) {
     console.log(`\n${popLine}`);
     console.log(`selected but not scored: ${unscored.length ? unscored.join(', ') : 'none'}`);
   }
+  process.exitCode = exitOfRows(rows);
 }

@@ -644,7 +644,10 @@ function ecgRpeakTimes(text, runsText, opts) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────
-   @port-sha ba2c30d2cb47
+   @port-sha 498d9e117e66
+   RECONCILED 2026-12-27 against that source text. The worker now reads the beat quality at whole
+   samples, and with one voting channel it reads it on the voter. This copy reads no beat quality,
+   so no line of it changes.
    RECONCILED 2026-12-25 against that source text, for PG-1. The parse marks the rows that it could
    not place at a clock step in `rec.stepAbsent`. The worker drops each foot that touches one, on the
    held leg and on the raw leg. This copy drops the same feet, through `dropGapFeet`.
