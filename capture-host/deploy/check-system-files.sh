@@ -167,6 +167,8 @@ systemd/tepna-fold.service|$ETC_SYSTEMD/tepna-fold.service|MANAGED|0644
 systemd/tepna-fold.timer|$ETC_SYSTEMD/tepna-fold.timer|MANAGED|0644
 systemd/tepna-stitch31.service|$ETC_SYSTEMD/tepna-stitch31.service|MANAGED|0644
 systemd/tepna-stitch31.timer|$ETC_SYSTEMD/tepna-stitch31.timer|MANAGED|0644
+systemd/tepna-nights.service|$ETC_SYSTEMD/tepna-nights.service|MANAGED|0644
+systemd/tepna-nights.timer|$ETC_SYSTEMD/tepna-nights.timer|MANAGED|0644
 systemd/tepna-btattach@.service|$ETC_SYSTEMD/tepna-btattach@.service|OPTIONAL|0644
 systemd/tepna-seal-audit.service|$ETC_SYSTEMD/tepna-seal-audit.service|OPTIONAL|0644
 systemd/tepna-seal-audit.timer|$ETC_SYSTEMD/tepna-seal-audit.timer|OPTIONAL|0644

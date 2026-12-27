@@ -89,6 +89,22 @@ else
   echo "  ⚠ seal-audit unit absent from $FOLD_SRC — skipped"
 fi
 
+say "1g/5  the rows of the Nights list, computed before a person asks"
+# The same fence as the fold, and one writable directory that must exist before the unit starts.
+if [ -f "$FOLD_SRC/tepna-nights.service" ] && [ -f "$FOLD_SRC/tepna-nights.timer" ]; then
+  if install -d -o "${TEPNA_USER:-vigil}" -g "${TEPNA_USER:-vigil}" -m 0755 /srv/tepna/run \
+    && install -m644 "$FOLD_SRC/tepna-nights.service" /etc/systemd/system/tepna-nights.service \
+    && install -m644 "$FOLD_SRC/tepna-nights.timer" /etc/systemd/system/tepna-nights.timer \
+    && systemctl daemon-reload \
+    && systemctl enable --now tepna-nights.timer; then
+    echo "  ✓ nights timer enabled ($(when tepna-nights.timer))"
+  else
+    bad "nights timer NOT enabled"
+  fi
+else
+  echo "  ⚠ nights unit absent from $FOLD_SRC — skipped"
+fi
+
 say "1b/5  unattended deploy completion (VIGIL-AUTO-UPDATE)"
 # Installed from the repo for the same reason as the capture unit above — a hand-placed copy is a file
 # nothing keeps in step. The updater it schedules runs UNPRIVILEGED as vigil and cannot write /etc; the
