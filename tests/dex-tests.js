@@ -118863,6 +118863,164 @@
        every artifact removed from ODI-4 survived in the ODI-3 superset. The fix routes all four sites
        through detectDesatEventsGated (same SELFGATE verdict), so the ODI-3 family now excludes the
        SAME artifacts ODI-4 does. */
+    /* E1 (Tern #29119, rules #29161). One second above the limit split one fall into two events or hid it. */
+    group('OxyDex ODI events close on the level, not on one sample (E1)', 'oxydex-dsp · desat · e1', function (T) {
+      var O = (env.OxyDex && env.OxyDex._bare) || env.OxyDex;
+      if (!O || typeof O.detectDesatEvents !== 'function') {
+        T.ok('detectDesatEvents present', false, 'not loaded');
+        return;
+      }
+      var flat = function (v, k) {
+        return Array(k).fill(v);
+      };
+      var ramp = function (a, b, slope) {
+        var k = Math.max(1, Math.round(Math.abs(b - a) / slope)),
+          o = [];
+        for (var i = 1; i <= k; i++) o.push(Math.round(a + ((b - a) * i) / k));
+        return o;
+      };
+      /* 24 falls from 96 with the given floor, and a rise back to `back`. */
+      var train = function (floor, gap, back, slope) {
+        var s = flat(96, 600),
+          at = 96;
+        for (var e = 0; e < 24; e++) {
+          s = s.concat(ramp(at, floor[0], slope), floor, ramp(floor[floor.length - 1], back, slope), flat(back, gap));
+          at = back;
+        }
+        return s.concat(ramp(at, 96, slope), flat(96, 400));
+      };
+      var hold = function (v, k, x, where) {
+        return flat(v, k).map(function (q, i) {
+          return where(i) ? x : q;
+        });
+      };
+      var ev = function (s, drop) {
+        return O.detectDesatEvents(s, { dropPct: drop, exitPct: drop });
+      };
+      var both = function (s) {
+        return ev(s, 4).length + ' ' + ev(s, 3).length;
+      };
+      var at20 = function (i) {
+        return i === 20;
+      };
+      /* the rows of the table of #29119 */
+      T.eq('E1 CONTROL · 24 falls of 40 s to 92', both(train(flat(92, 40), 80, 96, 0.5)), '24 24');
+      T.eq('E1 · one second at 93 in a fall to 92 does not make two events', both(train(hold(92, 40, 93, at20), 80, 96, 0.5)), '24 24');
+      T.eq(
+        'E1 · a second at 93 in each nine does not hide the fall',
+        both(
+          train(
+            hold(92, 40, 93, function (i) {
+              return i % 9 === 8;
+            }),
+            80,
+            96,
+            0.5
+          )
+        ),
+        '24 24'
+      );
+      T.eq('E1 CONTROL · one second at 92 in a fall to 90', both(train(hold(90, 40, 92, at20), 80, 96, 0.5)), '24 24');
+      T.eq('E1 · one second at 93 in a fall to 90 does not make two events', both(train(hold(90, 40, 93, at20), 80, 96, 0.5)), '24 24');
+      T.eq(
+        'E1 · 92 and 93 in turn, 5 s each: the level is never 4 below for 10 s, and always 3 below',
+        both(
+          train(
+            hold(92, 40, 93, function (i) {
+              return Math.floor(i / 5) % 2 === 1;
+            }),
+            80,
+            96,
+            0.5
+          )
+        ),
+        '0 24'
+      );
+      T.eq('E1 · a train from 85 to 93 with no full rise counts each fall', both(train(flat(85, 10), 12, 93, 1)), '24 24');
+      T.eq('E1 · a fall of 8 s does not count', both(train(flat(92, 8), 40, 96, 4)), '0 0');
+      T.eq('E1 CONTROL · a fall of 10 s counts', both(train(flat(92, 10), 40, 96, 4)), '24 24');
+
+      /* 24 periods of 240 s at 94, 2 below the baseline: no fall of 3 or of 4 is there */
+      var sag = function (f) {
+        var s = flat(96, 600);
+        for (var e = 0; e < 24; e++) {
+          s = s.concat(ramp(96, 94, 0.5));
+          for (var i = 0; i < 240; i++) s.push(f(i));
+          s = s.concat(ramp(94, 96, 0.5), flat(96, 400));
+        }
+        return s;
+      };
+      var touch = function (v) {
+        return sag(function (i) {
+          return i === 30 || i === 210 ? v : 94;
+        });
+      };
+      var seed = 777;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return (seed + 1) / 0x80000000;
+      };
+      var noise = function (sd) {
+        seed = 777;
+        return sag(function () {
+          return Math.round(94 + sd * Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd()));
+        });
+      };
+      T.eq('E1 · two samples at 92, 180 s apart, are no ODI-4 event', ev(touch(92), 4).length, 0);
+      T.eq('E1 · two samples at 93, 180 s apart, are no ODI-3 event', ev(touch(93), 3).length, 0);
+      T.eq('E1 · noise with an SD of 0.6 makes no ODI-3 event', ev(noise(0.6), 3).length, 0);
+      T.eq('E1 · noise with an SD of 1 makes no ODI-4 event', ev(noise(1), 4).length, 0);
+      var n1 = ev(noise(1), 3).length;
+      T.ok('E1 · noise with an SD of 1 makes few ODI-3 events (6 in the filter test of Tern)', n1 <= 8, String(n1));
+      var durations = function (s) {
+        var d = {};
+        ev(s, 4).forEach(function (e) {
+          d[e.durationSec] = (d[e.durationSec] || 0) + 1;
+        });
+        return JSON.stringify(d);
+      };
+      var after = sag(function (i) {
+        return i < 12 ? 91 : i === 200 ? 92 : 94;
+      });
+      T.eq('E1 · one low sample 200 s after a fall of 12 s does not make the event longer', durations(after), '{"12":24}');
+      var before = sag(function (i) {
+        return i === 30 ? 92 : i >= 200 && i < 220 ? 91 : 94;
+      });
+      T.eq('E1 · one low sample 170 s before a fall of 20 s does not start the event', durations(before), '{"20":24}');
+
+      /* absent samples */
+      var hole = function (k) {
+        return flat(96, 600).concat(ramp(96, 90, 1), flat(90, 15), ramp(90, 94, 1), flat(null, k), flat(91, 20), ramp(91, 96, 1), flat(96, 300));
+      };
+      T.eq('E1 · a gap of 60 s after the rise began closes the event', ev(hole(60), 4).length, 2);
+      T.eq(
+        'E1 · …and neither event has the gap in its duration',
+        ev(hole(60), 4)
+          .map(function (e) {
+            return e.missingSec;
+          })
+          .join(' '),
+        '0 0'
+      );
+      T.eq('E1 CONTROL · a gap of 3 s on the floor stays in one event', both(train(flat(91, 12).concat(flat(null, 3), flat(91, 12)), 80, 96, 0.5)), '24 24');
+      var open = ev(flat(96, 600).concat(flat(90, 30)), 4);
+      T.eq('E1 CONTROL · an event open at the end of the record has no rise', JSON.stringify([open.length, open[0].durationSec, open[0].recSlopeReason]), '[1,30,"record-ended"]');
+      var last = ev(flat(96, 600).concat(flat(90, 30), flat(94, 8)), 4);
+      T.eq('E1 CONTROL · a record that ends in the rise has a rise', JSON.stringify([last.length, last[0].durationSec, last[0].recSlope]), '[1,30,0.133]');
+
+      /* a clean fall keeps each field: the values are those of the close on one sample */
+      T.eq(
+        'E1 CONTROL · a clean fall keeps each field',
+        JSON.stringify(ev(flat(96, 600).concat(ramp(96, 88, 0.5), flat(88, 20), ramp(88, 96, 0.5), flat(96, 300)), 4)),
+        '[{"startIdx":607,"nadirIdx":615,"endIdx":644,"baseline":96,"nadir":88,"depth":8,"durationSec":37,"missingSec":0,"hasGap":false,"dipSlope":-0.556,"dipSlopeReason":null,"recSlope":0.172,"recSlopeReason":null}]'
+      );
+      T.eq(
+        'E1 CONTROL · a level of 40 min stays one event',
+        JSON.stringify(ev(flat(96, 900).concat(flat(85, 2400), flat(96, 600)), 4)),
+        '[{"startIdx":900,"nadirIdx":900,"endIdx":3300,"baseline":96,"nadir":85,"depth":11,"durationSec":2400,"missingSec":0,"hasGap":false,"dipSlope":-11,"dipSlopeReason":null,"recSlope":0.005,"recSlopeReason":null}]'
+      );
+    });
+
     group('OxyDex ODI-3 family inherits the artifact self-gate (DEEP-AUDIT FINDING 1)', 'oxydex-dsp · desat · regression', function (T) {
       var OB = env.OxyDex && env.OxyDex._bare;
       var detFn = OB && OB.detectDesatEvents,

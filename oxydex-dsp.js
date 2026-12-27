@@ -5409,7 +5409,7 @@
   // recSlope  = (spo2[endIdx] − nadir) / (endIdx − nadirIdx) — observed resaturation %/s
   //
   // CLOSE-MODE DECISION (DEX-EVENT-UNIFY-FOLLOWUPS-II §3): the shared primitive runs in TWO close
-  // modes BY DESIGN, not one. (1) SIMPLE re-rise close (exitPct set) — the COUNT family that must be
+  // modes BY DESIGN, not one. (1) LEVEL close (exitPct === dropPct, `walkLevels`) — the COUNT family that must be
   // event-for-event with the headline ODI: detectODI (ODI-4/ODI-3), computeDesaturationProfile, SBII,
   // PRED3p, DesSev, ODI-1. (2) anti-chatter HYSTERESIS close (no exitPct) — the SATELLITE stats where
   // chatter-merging is desirable: computeDesatSlopes (MODL/clustering), post-dip HR, breathing-
@@ -5594,7 +5594,125 @@
       }
       return -1;
     }
-    for (var i = 0; i < n; i++) {
+    /* THE COUNT FAMILY CLOSES ON THE LEVEL, NOT ON ONE SAMPLE (Tern #29119 E1, rules #29161).
+       The close was the first sample above `baseline - drop`, so one second at 93 inside a fall to 90 made
+       two events, and a 93 in each nine seconds at 92 made none. L is the median of five samples
+       (`_sidesMedAt`). `low` below means at or under `baseline - dropPct`.
+         1. open   — the first low sample. It opens nothing when L leaves with it and was never low.
+         2. close  — L is back within LEVEL_BACK of the baseline.
+         3. split  — L rises LEVEL_RISE or more from its lowest value, then falls `dropPct` or more from
+                     its highest value, on a low sample: the next event starts there.
+         4. end    — the first sample that is not low after the last low L. One low sample does not move
+                     it. The end is not the close: a slow rise adds nothing to the duration.
+         5. gap    — more than MED_W absent samples in sequence, and the last sample before them is not
+                     low: the event closes at its end, because nobody saw what came next. The end of
+                     the record does the same.
+         6. counts — L stays low for `minSec` measured samples in sequence.
+       The rise of 3 and the return to 1 are from Levy et al. 2021 (doi:10.1038/s41746-020-00373-5). The
+       median of five, and the fall of `dropPct` before a split, are choices of this file. A clean fall
+       keeps each field of its event. */
+    var LEVEL_BACK = 1,
+      LEVEL_RISE = 3;
+    function scoreEvent(end) {
+      var run = 0,
+        best = 0;
+      evMissing = 0;
+      evNadir = Infinity;
+      for (var k = evStart; k < end; k++) {
+        if (k >= n || spo2[k] == null || blArr[k] == null) {
+          evMissing++;
+          continue;
+        }
+        if (spo2[k] < evNadir) {
+          evNadir = spo2[k];
+          evNadirIdx = k;
+        }
+        run = _sidesMedAt(spo2, k) <= blArr[k] - dropPct ? run + 1 : 0;
+        if (run > best) best = run;
+      }
+      if (best < minSec) prevEnd = end;
+      else pushEvent(end);
+    }
+    function walkLevels() {
+      var endAt = null, // the end of rule 4, null while L is low
+        seenLow = false,
+        floor = 0,
+        high = null, // the highest L of the pause of rule 3, null until L has risen
+        highEnd = 0,
+        absent = 0;
+      function open(k, L) {
+        inEv = true;
+        evStart = k;
+        evBaseline = blArr[k];
+        endAt = null;
+        high = null;
+        floor = L;
+        seenLow = L <= blArr[k] - dropPct;
+      }
+      /* The end when the samples stop at `stop`: rule 4, else the first sample of the last stretch that
+         is not low (L can still be low there, from the samples before). Null when the last one is low. */
+      function endBefore(stop) {
+        if (endAt != null) return endAt;
+        var k = stop;
+        while (k - 1 > evStart && spo2[k - 1] > blArr[k - 1] - dropPct) k--;
+        return k < stop ? k : null;
+      }
+      function close(k) {
+        var end = endAt == null ? k : endAt;
+        end = Math.max(end, heldUntil(end));
+        scoreEvent(end);
+        inEv = false;
+        return Math.max(k, end);
+      }
+      for (var i = 0; i < n; i++) {
+        var bl = blArr[i];
+        // §∅: an absent sample, or one with no baseline, is neither low nor a recovery
+        if (spo2[i] == null || bl == null) {
+          absent++;
+          if (!inEv || absent !== DESAT_SIDES.MED_W + 1) continue;
+          endAt = endBefore(i - absent + 1);
+          if (endAt != null) i = close(i);
+          continue;
+        }
+        absent = 0;
+        var L = _sidesMedAt(spo2, i),
+          low = spo2[i] <= bl - dropPct; // inclusive: a dip of EXACTLY dropPct counts (ODI-4 = ≥4 %)
+        if (!inEv) {
+          if (low) open(i, L);
+          continue;
+        }
+        if (L <= bl - dropPct) {
+          seenLow = true;
+          endAt = null;
+        } else if (!low) {
+          if (!seenLow) {
+            inEv = false;
+            continue;
+          }
+          if (endAt == null) endAt = i;
+        }
+        if (high == null && L < floor) floor = L;
+        if (high == null ? L >= floor + LEVEL_RISE : L > high) {
+          high = L;
+          highEnd = endAt == null ? i : endAt;
+        }
+        if (high != null && low && L <= high - dropPct) {
+          scoreEvent(highEnd);
+          open(i, L);
+          continue;
+        }
+        if (L >= bl - LEVEL_BACK) i = close(i);
+      }
+      if (inEv) {
+        endAt = endBefore(n - absent);
+        if (endAt == null) scoreEvent(n);
+        else close(n);
+      }
+      inEv = false;
+    }
+    var byLevel = exitPct != null && exitPct === dropPct;
+    if (byLevel) walkLevels();
+    for (var i = 0; i < n && !byLevel; i++) {
       var bl = blArr[i];
       // §∅: an absent sample is not a desaturation to 0 — skip it entirely.
       // (`null <= bl - dropPct` is TRUE; without this a dropout opens an event
@@ -5662,9 +5780,8 @@
 
   function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, fallSec) {
     // ODI = ceiling-baseline desaturations ≥ drop% lasting ≥10s, per hour. Routed through the
-    // ONE primitive with a SIMPLE re-rise close (exitPct === drop) so the count is event-for-
-    // event identical to the v22.36 reference detector — ODI-4/ODI-3 are UNCHANGED by the
-    // unification, while every satellite metric now scores the SAME events. (DEX-EVENT-UNIFY A)
+    // ONE primitive with the LEVEL close (exitPct === drop, `walkLevels`), so every metric of the
+    // count family scores the SAME events. (DEX-EVENT-UNIFY A)
     // FINDING 1: optional pulseSeries → artifact-gate the events (the ODI-3 path passes it). ODI-4
     // stays UNGATED here on purpose — processNight subtracts its artifacts via desat.artifactCount,
     // so gating here too would double-subtract. Back-compat: param is LAST + optional (absent ⇒
@@ -7870,7 +7987,7 @@
 
   /* ── DXO-1 · THE SAME NIGHT UNDER THE OTHER COMMON ODI CRITERION (board #14007, plan #14017) ──────────
      The headline ODI-3/ODI-4 (`detectODI`) scores a dip against the trailing p90 CEILING of the last
-     300 s and closes it on the first re-rise. That ceiling is deliberate (v22.36, DEX-EVENT-UNIFY): dense
+     300 s and closes it on the level (`walkLevels`). That ceiling is deliberate (v22.36, DEX-EVENT-UNIFY): dense
      severe desaturations cannot drag it down. Much oximetry software scores a different criterion — the
      trailing MEAN of the last 120 s, frozen at onset, and a run that stays at or below `B − drop` for
      10 to 120 s. A mean sits below a p90 ceiling, so on a night whose SpO2 wanders by 3 % the two
