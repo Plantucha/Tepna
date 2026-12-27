@@ -95,7 +95,7 @@ two are that night with one block blanked, and the rest come from a seeded gener
 - [ ] The hypnogram export of OxyDex left with the control net in KL-4a, because it exported that net
       only. An export of the built-in network is open, and it needs a ruling first: a file with one
       stage per epoch lets a reader count deep minutes, and decision 2 publishes none.
-- [x] The agreement of nights scored alone is measured for the five networks of the page, on
+- [x] A read measured the agreement of nights scored alone, for the five networks of the page, on
       2026-12-26. On 994 nights of Challenge 2018 the pooled four-class kappa is 0.4719 alone and
       0.4746 in batches. The difference is −0.0027 (−0.0036 to −0.0017). This is not a blind test,
       the pulse comes from ECG beats, and the read starts from stored feature tables. The grade stays
