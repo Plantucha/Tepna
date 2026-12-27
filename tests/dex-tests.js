@@ -89058,7 +89058,11 @@
       var src = (env.sources || {})['hrvdex-render.js'] || '';
       T.ok('the render source reaches this lane', !!src, 'hrvdex-render.js not in env.sources');
       T.ok('the source constant names the vendor', /const HRV_SCORE_SOURCE = 'Welltory file';/.test(src));
-      T.ok('the hero names the source beside its label', /ANS Readiness\$\{score != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\}<\/div>/.test(src));
+      T.ok('the hero names the source beside its label', /HRV Score\$\{score != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\}<\/div>/.test(src));
+      T.ok(
+        'no surface calls the vendor score a readiness of the nervous system',
+        !/ANS Readiness<|>ANS Readiness|\+ 'Readiness'/.test(src) && /evBadge\('HRV Score'\) : ''\) \+ 'HRV Score';/.test(src)
+      );
       T.ok('the sidebar chip names the source', /srbNote\.textContent = score != null \? tier \+ ' · ' \+ HRV_SCORE_SOURCE : tier;/.test(src));
       T.ok('the HRV Score tile names the source', /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\)/.test(src));
       T.ok('the trend names the source of its score line', /label: 'HRV Score' \+ ' · ' \+ HRV_SCORE_SOURCE, data: S\('_hrv'\)/.test(src));
@@ -143076,7 +143080,7 @@
         T.ok('the hero still badges the score it prints', /class="ev-corner">\$\{evBadge\('HRV Score'\)\}/.test(rnd), 'the hero corner badge is gone, so the mirror has no grade to match');
         T.ok(
           'the sidebar chip writes a badge beside the label it mirrors',
-          /srbLabel\.innerHTML = \(score != null \? evBadge\('HRV Score'\) : ''\) \+ 'Readiness'/.test(rnd),
+          /srbLabel\.innerHTML = \(score != null \? evBadge\('HRV Score'\) : ''\) \+ 'HRV Score'/.test(rnd),
           'the sidebar label does not lead with a guarded badge expression'
         );
         T.ok(
@@ -212031,8 +212035,8 @@
             ['SDNN Z -1.498 prints -1.50', 'SDNN Z-score -1.50', zDays(-1.498, 6), true],
             ['SDNN Z -1.49', 'SDNN Z-score', zDays(-1.49, 6), false],
             ['SDNN Z -3 with 4 earlier days has no grade', 'SDNN Z-score', zDays(-3, 4), false],
-            ['Energy 55.04 prints 55', 'Optimal Coherence + Energy', { _coherence: 80, _energy: 55.04 }, false],
-            ['Energy 55.06 prints 55.1', 'Optimal Coherence + Energy', { _coherence: 80, _energy: 55.06 }, true],
+            ['Energy 55.04 prints 55', 'High Coherence + Energy', { _coherence: 80, _energy: 55.04 }, false],
+            ['Energy 55.06 prints 55.1', 'High Coherence + Energy', { _coherence: 80, _energy: 55.06 }, true],
             ['an absent SI', 'Baevsky SI', { d_si: NaN }, false],
             ['an absent VLF', 'of total power', { d_vlf_pct: NaN }, false],
             ['an absent rMSSD ratio', 'rMSSD vs baseline', { d_ari: NaN }, false],
@@ -212045,6 +212049,13 @@
             return (/alert-(\w+)"(?:(?!class="alert ).)*day-to-day spread(?:(?!class="alert ).)*/.exec(h) || ['', 'NONE'])[1];
           });
           T.eq('ARI · both alerts of the ratio are neutral', ratioAlerts.join(), 'blue,blue');
+          var highBoth = alertsFor({ _coherence: 80, _energy: 90, _date: d0 });
+          T.ok(
+            'two high vendor scores name their source and give no verdict on the regulation',
+            /alert-blue"(?:(?!class="alert ).)*High Coherence \+ Energy(?:(?!class="alert ).)*Both are scores from the Welltory file\. HRVDex did not calculate them\./.test(highBoth) &&
+              !/regulation|Optimal|Excellent/.test(highBoth),
+            highBoth.slice(0, 300)
+          );
           var lowEnergy = alertsFor({ _energy: 20, _date: d0 });
           T.ok('the low Energy alert states the number', lowEnergy.indexOf('Low Energy (Welltory) 20') >= 0 && lowEnergy.indexOf('below 30.') >= 0);
           T.ok('no alert of these three gives advice', !/Rest day|priority day|Good day|training/.test(ari(0.82, 'low') + ari(1.2, 'high') + lowEnergy));

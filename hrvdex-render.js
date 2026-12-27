@@ -590,7 +590,7 @@ function renderHero(r, prev) {
   wrap.classList.add('show');
   wrap.innerHTML =
     `<div class="readiness-hero" style="--readiness-color:${cssColor}">` +
-    `<div class="readiness-hero-label">ANS Readiness${score != null ? ' · ' + HRV_SCORE_SOURCE : ''}</div>` +
+    `<div class="readiness-hero-label">HRV Score${score != null ? ' · ' + HRV_SCORE_SOURCE : ''}</div>` +
     (dateStr ? `<div class="readiness-date-badge">${dateStr}</div>` : '') +
     `<div class="readiness-score">${score != null ? hrvShow('_hrv', score) : '—'}</div>` +
     `<div class="readiness-tier">${tier}</div>` +
@@ -621,7 +621,7 @@ function renderHero(r, prev) {
        hero shows. The disc rides the same `score != null` guard as the number, because a badge beside
        the em dash grades a value that this night does not hold. */
     const srbLabel = document.getElementById('srbLabel');
-    if (srbLabel) srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'Readiness';
+    if (srbLabel) srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score';
     srb.style.display = 'flex';
   }
 }
@@ -1115,7 +1115,7 @@ function _hrvProvenanceAlerts(rows) {
    §🎫's second placement (inline `.ev` before the label in dense text) is the one that fits, and it
    also lets ONE row grade two metrics, which the coherence row below does. The badge therefore
    belongs in each message, not in a per-row field. A caption with no number of its own stays bare
-   ('Optimal Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
+   ('High Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
 /* ∅ — an rMSSD-vs-baseline alert names the baseline it compared against: the count of measured rMSSD
@@ -1234,9 +1234,9 @@ function renderAlerts(rows) {
     });
   if (r._coherence > 70 && hrvGrade('_energy', r._energy) === 'good')
     alerts.push({
-      type: 'green',
-      icon: '✅',
-      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy (Welltory)')}Energy (Welltory) ${r._energy}. Excellent HRV regulation on ${hrvRowWhen(r)}.`
+      type: 'blue',
+      icon: '📈',
+      msg: `<strong>High Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy (Welltory)')}Energy (Welltory) ${r._energy} on ${hrvRowWhen(r)}. Both are scores from the ${HRV_SCORE_SOURCE}. HRVDex did not calculate them.`
     });
   if (r.d_ari_line === 'high')
     alerts.push({
