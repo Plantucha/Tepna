@@ -148116,6 +148116,162 @@
       else T.ok('ppgdex-app.js source available (env.sources)', false, 'add it to both runners');
     });
 
+    /* ════ PpgDex RING STOP — a stretch where the finished ring wave stopped is a gap (Kestrel #29492).
+     After a gain switch the 8-bit wave can hold a level for one to three beats. The detector placed
+     beats there, and the intervals beside it were read as true. Made-up waves only. ════ */
+    group('PpgDex ring stop — no beat and no interval in a stretch where the wave stopped', 'ppgdex-dsp · flatStretches · absence', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.flatStretches !== 'function') {
+        T.ok('PPGDSP.flatStretches available', false, 'not exported');
+        return;
+      }
+      var FS = 125,
+        DUR = 150,
+        T0 = Date.UTC(2026, 6, 18, 2, 0, 0);
+      var beatsOf = function (rrAt) {
+        var b = [],
+          t = 0.3,
+          i = 0;
+        while (t < DUR + 3) {
+          b.push(t);
+          t += rrAt(t, i++) + 0.012 * Math.sin(2 * Math.PI * 0.25 * t);
+        }
+        return b;
+      };
+      var waveOf = function (b, amp) {
+        var x = [],
+          s = 99,
+          k = 0;
+        var one = function (u) {
+          return u < 0 ? 0 : u < 0.17 ? 0.5 - 0.5 * Math.cos((Math.PI * u) / 0.17) : Math.exp(-(u - 0.17) / 0.33) + 0.16 * Math.exp(-Math.pow((u - 0.41) / 0.06, 2));
+        };
+        for (var i = 0; i < DUR * FS; i++) {
+          var t = i / FS;
+          while (k + 1 < b.length && b[k + 1] <= t) k++;
+          s = (s * 16807) % 2147483647;
+          var u = Math.max(one(t - b[k]), k > 0 ? one(t - b[k - 1]) : 0);
+          x.push(Math.round(100 - amp * 0.4 + amp * u + amp * 0.09 * Math.sin(2 * Math.PI * 0.23 * t) + (s / 2147483647 - 0.5) * 1.2));
+        }
+        return x;
+      };
+      var stop = function (x, at, len, wobble) {
+        var y = x.slice(),
+          a = Math.round(at * FS);
+        for (var i = 0; i < Math.round(len * FS); i++) y[a + i] = x[a - 1] + (wobble && i % 7 < 3 ? 1 : 0);
+        return y;
+      };
+      var run = function (x) {
+        var L = ['Phone timestamp;sensor timestamp [ns];channel 0'];
+        x.forEach(function (v, i) {
+          L.push(new Date(T0 + i * 8).toISOString().slice(0, 23) + ';' + (8e17 + i * 8e6) + ';' + v);
+        });
+        return P.analyze(P.parsePPG(L.join('\n') + '\n', 'O2Ring_X_20260718_020000_PPG.txt'));
+      };
+      /* Beats read inside [from, to], and accepted intervals that touch it. */
+      var inside = function (r, from, to) {
+        var n = 0,
+          iv = 0;
+        for (var i = 0; i < r.beatTimes.length; i++) if (r.beatTimes[i] > from + 0.1 && r.beatTimes[i] < to - 0.05) n++;
+        for (var j = 0; j < r.nn.length; j++) if (r.ppiClean[j] && r.tt[j] > from && r.tt[j] - r.nn[j] / 1000 < to) iv++;
+        return n + '/' + iv;
+      };
+      /* True beats with no detected beat beside them, outside [from, to]. */
+      var lost = function (r, b, from, to) {
+        return b.filter(function (q) {
+          if (q > DUR - 1 || (q > from - 0.4 && q < to + 0.4)) return false;
+          return !Array.from(r.beatTimes).some(function (z) {
+            return z > q - 0.12 && z < q + 0.35;
+          });
+        }).length;
+      };
+      var even = beatsOf(function () {
+        return 0.9;
+      });
+      var clean = run(waveOf(even, 60));
+      T.eq('CONTROL · a clean record has no gap, and its export names none', clean.flatGaps, undefined);
+      for (var c of [
+        ['1.5 s, one value', 60.1, 1.5, false],
+        ['1.5 s that moves by one count', 60.35, 1.5, true],
+        ['2.5 s that moves by one count', 60.6, 2.5, true]
+      ]) {
+        var r = run(stop(waveOf(even, 60), c[1], c[2], c[3])),
+          g = r.flatGaps || {};
+        T.eq('🔴 a stop of ' + c[0] + ' holds no beat and no accepted interval', inside(r, c[1], c[1] + c[2]), '0/0');
+        T.ok(
+          '…it is one gap with its length, its counts and its reason',
+          g.count === 1 && Math.abs(g.seconds - c[2]) < 0.4 && g.intervalsExcluded >= 1 && /^the ring wave stopped .* in 1 place\(s\); no beat/.test(g.reason),
+          JSON.stringify(g)
+        );
+        T.ok(
+          '…the beats outside it stay, but for those the settle test names',
+          lost(r, even, c[1], c[1] + c[2]) <= Math.min(1, r.refSettleBeats),
+          lost(r, even, c[1], c[1] + c[2]) + ' lost, ' + r.refSettleBeats + ' at the edge'
+        );
+        T.ok('…and the interval over it counts as one that spans a gap', r.nGapSpanIntervals >= g.intervalsExcluded, r.nGapSpanIntervals + ' / ' + g.intervalsExcluded);
+        T.ok('…and rMSSD stays at the clean value', Math.abs(r.rmssd - clean.rmssd) < 1, r.rmssd + ' / ' + clean.rmssd);
+      }
+      for (var w of [
+        ['slow, 33 a minute', 1.8, 60],
+        ['slow and weak, 33 a minute at 8 counts', 1.8, 8],
+        ['weak, 67 a minute at 5 counts', 0.9, 5],
+        ['very weak, 67 a minute at 3 counts', 0.9, 3]
+      ]) {
+        var bw = beatsOf(function () {
+            return w[1];
+          }),
+          rw = run(waveOf(bw, w[2]));
+        T.eq('CONTROL · a true pulse keeps its beats: ' + w[0], [lost(rw, bw, -9, -9), rw.flatGaps ? rw.flatGaps.count : 0].join(), '0,0');
+      }
+      var part = beatsOf(function (t) {
+          return t > 60 && t < 110 ? 1.36 : 0.75;
+        }),
+        rp = run(waveOf(part, 14));
+      T.eq('CONTROL · a slow part of a fast record keeps its beats and has no gap', [lost(rp, part, -9, -9), rp.flatGaps ? rp.flatGaps.count : 0].join(), '0,0');
+      var pause = beatsOf(function (t, i) {
+          return i % 30 === 29 ? 2.7 : 0.9;
+        }),
+        ru = run(waveOf(pause, 14));
+      T.eq(
+        'CONTROL · a true pause of three beats is a gap, and each true beat beside it stays',
+        [lost(ru, pause, -9, -9), ru.flatGaps && ru.flatGaps.count >= 3 && ru.refSettleBeats === 0].join(),
+        '0,true'
+      );
+      var wide = stop(waveOf(even, 60), 60.1, 1.5, false).map(function (v) {
+        return v * 100;
+      });
+      T.eq('a stream that is not 8-bit gets no such gap: two counts mean nothing there', run(wide).flatGaps, undefined);
+      var late = beatsOf(function (t, i) {
+          return i === 60 ? 1.45 : 0.9;
+        }),
+        rl = run(waveOf(late, 8)),
+        gl = rl.flatGaps || {};
+      T.eq(
+        'one late beat after a rest longer than a beat: no beat leaves, and that one interval is out',
+        [lost(rl, late, -9, -9), gl.count, gl.beatsRemoved, gl.intervalsExcluded, rl.nGapSpanIntervals].join(),
+        '0,1,0,1,1'
+      );
+      var pk = [];
+      for (var k = 0; k < 40; k++) pk.push(50 + k * 100);
+      var saw = [];
+      for (k = 0; k < 4000; k++) saw.push(100 + (k % 100 < 50 ? k % 100 : 100 - (k % 100)));
+      for (k = 1000; k < 1120; k++) saw[k] = 101;
+      T.eq('the limit is one beat: 120 flat samples at 100 a beat are one stretch', JSON.stringify(P.flatStretches(saw, null, pk, 100, 50)), '[[997,1119]]');
+      T.eq('…and 95 are none, which stays open', P.flatStretches(saw, null, pk, 125, 50).length, 0);
+      var gap = new Uint8Array(4000);
+      gap[1050] = 1;
+      T.eq('a row that is no sample does not cut the stretch', P.flatStretches(saw, gap, pk, 100, 50).length, 1);
+      gap.fill(1, 1050, 1062);
+      T.eq('…and a hole of 12 rows in the stream ends it', P.flatStretches(saw, gap, pk, 100, 50).length, 0);
+      var two = saw.slice();
+      for (k = 1000; k < 1240; k++) two[k] = 101;
+      T.eq('…and the stretch after that hole starts after it', JSON.stringify(P.flatStretches(two, gap, pk, 100, 50)), '[[1062,1239]]');
+      var low = saw.map(function (v) {
+        return 100 + Math.round((v - 100) / 16);
+      });
+      T.eq('a pulse of three counts has no stretch in its true beats, but one in the stop', JSON.stringify(P.flatStretches(low, null, pk, 100, 3)), JSON.stringify([[993, 1119]]));
+      T.eq('no median beat gives no stretch', P.flatStretches(saw, null, pk, 0, 50).length, 0);
+    });
+
     /* ════ PpgDex HRV TREND CHIP — an epoch with no rMSSD is not an rMSSD of 0 (Ibis #29073).
      The chip compares the median rMSSD of the first and the last third of the epochs. It kept the null
      epochs, and a null sorts as 0, so a flat record with lost signal read as a fall or a rise. ════ */

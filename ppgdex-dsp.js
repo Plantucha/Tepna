@@ -4243,6 +4243,117 @@
     close(n - 1 - h);
     return spans;
   }
+  /* A NEARLY FLAT STRETCH OF THE RING WAVE IS A GAP. After a gain switch the finished 8-bit wave can
+     stop for a second or more. `heldRuns` asks for 200 equal samples and the reference check asks for
+     three flat beats, so a stretch of one to three beats passed both, and so did each stretch that
+     moves by one count. The detector then placed beats in it.
+     THE LIMIT IS ONE BEAT. A stretch as long as one beat, with no rise in it, holds no beat. The limit
+     is the longest of the record's median beat and the medians of the five beats on each side, so a slow
+     part of a fast record keeps its long rests. On clean made-up waves (33 to 100 beats a minute,
+     pulse height 5 to 60 counts) the longest such stretch was 0.88 of a beat.
+     WHAT STAYS OPEN: a stop that is shorter than one beat looks like the rest between two beats, and
+     no limit on length can part the two.
+     `FLAT_RANGE` is two counts, and never more than a quarter of the median pulse, so a pulse of a few
+     counts is not flat. The caller asks for an 8-bit wave: two counts mean nothing on another scale.
+     A row that is no sample (`gap`) adds no length, and more than `PIN_MERGE` of them end the stretch.
+     Returns inclusive [first, last] pairs. */
+  const REF_FLAT_FRAC = 0.15; // of the record's own median beat amplitude (the reference check reads it too)
+  const FLAT_RANGE = 2;
+  const FLAT_PULSE_SHARE = 0.25;
+  const FLAT_SIDE_BEATS = 5;
+  function flatStretches(x, gap, peaks, beat, pulse) {
+    /** @type {Array<[number, number]>} */
+    const out = [];
+    const n = x.length;
+    if (!(beat > 1) || !(pulse > 0)) return out;
+    const tol = Math.min(FLAT_RANGE, Math.floor(FLAT_PULSE_SHARE * pulse));
+    const localBeat = (a, b) => {
+      let i = 0;
+      while (i < peaks.length && peaks[i] < a) i++;
+      let j = i;
+      while (j < peaks.length && peaks[j] <= b) j++;
+      const before = [],
+        after = [];
+      for (let k = Math.max(1, i - FLAT_SIDE_BEATS); k < i; k++) before.push(peaks[k] - peaks[k - 1]);
+      for (let k = j + 1; k < Math.min(peaks.length, j + 1 + FLAT_SIDE_BEATS); k++) after.push(peaks[k] - peaks[k - 1]);
+      return Math.max(before.length ? median(before) : 0, after.length ? median(after) : 0);
+    };
+    /* The longest stretch that ends at each sample, with a monotone queue for each extreme. */
+    const qMax = new Int32Array(n),
+      qMin = new Int32Array(n);
+    let aH = 0,
+      aT = 0,
+      bH = 0,
+      bT = 0,
+      from = 0,
+      real = 0,
+      off = 0;
+    const close = (last) => {
+      let e = last;
+      while (e > from && gap && gap[e]) e--;
+      if (real < beat || real < localBeat(from, e)) return;
+      const prev = out.length ? out[out.length - 1] : null;
+      if (prev && from <= prev[1] + 1) prev[1] = Math.max(prev[1], e);
+      else out.push([from, e]);
+    };
+    for (let i = 0; i < n; i++) {
+      if (gap && gap[i]) {
+        off++;
+        if (off === PIN_MERGE + 1) {
+          close(i);
+          real = 0;
+        }
+        if (off > PIN_MERGE) {
+          from = i + 1;
+          aH = aT;
+          bH = bT;
+        }
+        continue;
+      }
+      off = 0;
+      const hi = aT > aH ? Math.max(x[qMax[aH]], x[i]) : x[i],
+        lo = bT > bH ? Math.min(x[qMin[bH]], x[i]) : x[i];
+      if (hi - lo > tol) close(i - 1);
+      while (aT > aH && x[qMax[aT - 1]] <= x[i]) aT--;
+      qMax[aT++] = i;
+      while (bT > bH && x[qMin[bT - 1]] >= x[i]) bT--;
+      qMin[bT++] = i;
+      real++;
+      while (x[qMax[aH]] - x[qMin[bH]] > tol) {
+        if (!(gap && gap[from])) real--;
+        from++;
+        while (qMax[aH] < from) aH++;
+        while (qMin[bH] < from) bH++;
+      }
+    }
+    close(n - 1);
+    return out;
+  }
+  /* DOES THE WAVE COME BACK WITH A JUMP? A stop holds a value while the pulse goes on, so the wave jumps
+     when it returns, and the jump moves the next foot. A true pause of the heart ends in the slow start
+     of a beat, and that beat is real. The jump is read over two samples and must pass the noise of an
+     8-bit wave and the flat share of the pulse. The end of the record counts as a jump. */
+  const FLAT_JUMP_MIN = 3;
+  const FLAT_FOOT_SEC = 0.1;
+  function flatEndsInJump(x, last, pulse) {
+    if (last + 2 >= x.length) return true;
+    return Math.abs(x[last + 2] - x[last]) > Math.max(FLAT_JUMP_MIN, REF_FLAT_FRAC * pulse);
+  }
+  function flatGapSummary(spans, beats, intervals, fs) {
+    const samples = spans.reduce((m, [a, b]) => m + b - a + 1, 0);
+    return {
+      count: spans.length,
+      seconds: fs > 0 ? r2(samples / fs) : null,
+      beatsRemoved: beats,
+      intervalsExcluded: intervals,
+      reason:
+        'the ring wave stopped (it moved by no more than ' +
+        FLAT_RANGE +
+        ' counts for one beat or longer) in ' +
+        spans.length +
+        ' place(s); no beat and no interval is read there, and nothing is filled in'
+    };
+  }
   /* PF-1 — THE TRANSIENT A SPAN INJECTS, BY LINEARITY. `bandpass` is linear, so the band-passed
      record equals the band-passed clean record plus the band-passed difference. Inside the span the
      difference is the raw value minus the level the record held either side of it (the mean over
@@ -8857,9 +8968,11 @@
        it also published 6.3 ms, and it invents an offset the record never carried.
        A RUN DECIDES, NEVER A VALUE: the floor is a fraction of the record's own median beat
        amplitude, so a dim LED is not a flat one, and one low beat is not a dropout. */
-    const REF_FLAT_FRAC = 0.15; // of the record's own median beat amplitude
     const REF_FLAT_MIN_RUN = 3; // consecutive beats — one low beat is a beat
     const refFlatSet = new Set();
+    const flatSet = new Set(); // beats in a stretch of the ring wave that stopped (`flatStretches`)
+    /** @type {Array<[number, number]>} */
+    let flatSpans = [];
     const refSettleSet = new Set(); // PF-1: beats whose foot search window carries the edge ringing
     let refFlatReason = null;
     {
@@ -8916,13 +9029,9 @@
       const rawFloor = rr.length ? REF_FLAT_FRAC * median(rr) : null;
       if (Tb > 1 && rawFloor != null && rawFloor > 0 && aFloor != null) {
         const hiHz = rec.footHiHz > 0 ? rec.footHiHz : 8.0;
-        for (const [s0, s1] of pulseLessSpans(raw, Tb >> 1, rawFloor, gapMask, REF_FLAT_MIN_RUN * Tb)) {
-          for (let k = 0; k < nB; k++) {
-            const p = Math.round(cons.peaks[k]);
-            if (p >= s0 && p <= s1) refFlatSet.add(k);
-          }
+        const markRinging = (s0, s1) => {
           const tr = stepTransient(raw, s0, s1, Tb, rec.fs, 0.5, hiHz);
-          if (!tr) continue;
+          if (!tr) return;
           const g1 = tr.g0 + tr.y.length - 1;
           for (let k = 0; k < nB; k++) {
             const b = Math.round(cons.peaks[k]);
@@ -8935,12 +9044,33 @@
             }
             if (m > aFloor) refSettleSet.add(k);
           }
+        };
+        for (const [s0, s1] of pulseLessSpans(raw, Tb >> 1, rawFloor, gapMask, REF_FLAT_MIN_RUN * Tb)) {
+          for (let k = 0; k < nB; k++) {
+            const p = Math.round(cons.peaks[k]);
+            if (p >= s0 && p <= s1) refFlatSet.add(k);
+          }
+          markRinging(s0, s1);
+        }
+        const isRing8 = !!(rec.spans && rec.spans[keepIdx[refIdxUsed]] && rec.spans[keepIdx[refIdxUsed]].eightBit);
+        if (isRing8) flatSpans = flatStretches(raw, gapMask, cons.peaks, Tb, median(rr));
+        if (flatSpans.length) {
+          const mask = new Uint8Array(raw.length);
+          for (const sp of flatSpans) {
+            /* With no jump the last 0.1 s belongs to the beat that starts there, and nothing rings. */
+            if (!flatEndsInJump(raw, sp[1], median(rr))) sp[1] = Math.max(sp[0], sp[1] - Math.round(FLAT_FOOT_SEC * rec.fs));
+            else markRinging(sp[0], sp[1]);
+            mask.fill(1, sp[0], sp[1] + 1);
+          }
+          for (const k of stepAbsentBeats(cons.peaks, cons.feet, mask)) if (!refFlatSet.has(k)) flatSet.add(k);
+          for (const k of flatSet) refSettleSet.delete(k);
         }
         for (const k of refFlatSet) refSettleSet.delete(k);
       }
     }
     const refFlatBeats = refFlatSet.size;
     const refSettleBeats = refSettleSet.size;
+    const nFlatBeats = flatSet.size;
 
     const refFlatPct = cons.peaks.length > 0 ? (100 * refFlatBeats) / cons.peaks.length : null;
     if (refFlatBeats > 0)
@@ -8967,7 +9097,7 @@
     /* A beat on a sample whose TIME is absent has no time (PG-1). It leaves the same way, with its
        own count, and `bridged` keeps the interval over it out of the clean mask. */
     let nStepBeats = 0;
-    if (rec.gap || rec.stepAbsent || refFlatBeats > 0 || refSettleBeats > 0) {
+    if (rec.gap || rec.stepAbsent || refFlatBeats > 0 || refSettleBeats > 0 || nFlatBeats > 0) {
       const bad = rec.gap ? gapBeats(cons.peaks, cons.feet, rec.gap) : new Set();
       nGapBeats = bad.size; // GAP beats only — A2's pulse-less beats carry their own count
       if (rec.stepAbsent) {
@@ -8977,6 +9107,7 @@
       }
       for (const k of refFlatSet) bad.add(k);
       for (const k of refSettleSet) bad.add(k);
+      for (const k of flatSet) bad.add(k);
       nBeatsRemoved = bad.size;
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
@@ -9287,9 +9418,20 @@
 
     const spansGapIn = new Array(nIn);
     const cleanIn = new Array(nIn);
+    /* An interval that touches a stopped stretch of the ring wave is no measurement, also when both of
+       its beats stay. It joins the gap term, so both statistics channels and the chart leave it out. */
+    let nFlatSpanIntervals = 0;
+    const touchesFlat = (i) => {
+      if (!flatSpans.length || !pinFid || pinFid[i] == null || pinFid[i + 1] == null) return false;
+      const a = Math.floor(pinFid[i]),
+        b = Math.ceil(pinFid[i + 1]);
+      return flatSpans.some(([s0, s1]) => s0 <= b && s1 >= a);
+    };
     let nGapSpanIntervals = 0; // over EVERY input interval — a straddle correctRR also rejected still straddled
     for (let i = 0; i < nIn; i++) {
-      spansGapIn[i] = !!spansTime[i] || !!(bridged && bridged[i]);
+      const onFlat = touchesFlat(i);
+      if (onFlat) nFlatSpanIntervals++;
+      spansGapIn[i] = !!spansTime[i] || !!(bridged && bridged[i]) || onFlat;
       if (spansGapIn[i]) nGapSpanIntervals++;
       /* PQ-1 · THE SUBSTITUTION STAYS, DELIBERATELY. `sqi` now holds `null` for a beat the inertial
          lane never covered, and this mask decides which INTERVALS feed rMSSD and pNN50. Dropping an
@@ -9638,6 +9780,7 @@
     if (nGapBeats > 0) _removalParts.push(nGapBeats + ' at a rejected sample of the stream (gap test)');
     if (nStepBeats > 0) _removalParts.push(nStepBeats + ' at a clock step where no row carries a time (step test)');
     if (refFlatBeats > 0) _removalParts.push(refFlatBeats + ' where the reference channel lost its pulse (flat test)');
+    if (nFlatBeats > 0) _removalParts.push(nFlatBeats + ' in a stretch where the ring wave stopped (stop test)');
     if (refSettleBeats > 0) _removalParts.push(refSettleBeats + ' at the edge of such a run (settle test)');
     const noBeatCause = sqi.length
       ? null
@@ -10420,6 +10563,8 @@
       refFlatPct: refFlatPct == null ? null : Math.round(refFlatPct * 10) / 10,
       refFlatReason,
       refSettleBeats,
+      // The stretches of the ring wave that stopped for one beat or more. Present only when there is one.
+      ...(flatSpans.length ? { flatGaps: flatGapSummary(flatSpans, nFlatBeats, nFlatSpanIntervals, rec.fs) } : {}),
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
       cadenceDoubtPct,
       cadenceDoubtWindows,
@@ -10980,6 +11125,7 @@
   global.PPGDSP = {
     settleRecord,
     heldTogether,
+    flatStretches,
     parsePPG,
     /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
        one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */
@@ -12387,6 +12533,7 @@
         refFlatPct: nz(r.refFlatPct),
         // PF-1: present only when the edge ringing excluded a beat, so a clean export keeps its bytes.
         refSettleBeats: r.refSettleBeats > 0 ? r.refSettleBeats : undefined,
+        flatGaps: r.flatGaps || undefined,
         footChannel: nz(r.footChannel),
         ppiAgreementPct: nz(r.ppiAgreementPct),
         // The share travels with its window count: 100 % of 2 windows is not 100 % of a night.
