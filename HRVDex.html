@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c7de602ef069" data-compute-hash="cf8a9988db17">
+<html lang="en" data-manifest-hash="9758c4a8320c" data-compute-hash="588ef5ca652a">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-579FX1a8W8ZN3tdmhMfXebBg6hb1UGwtJLifFUBIJbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GND1FaRts0Jy/CNKwqnpDj64F6iyscxQRWAUuPkZzI4=' 'sha256-JeZZdCfHmhUVt2YqUQe0KYutCIr6VcqdT+ukumQuqMo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vk7HA/Tc4RWk3dACzuoERNKgXtK6pcke+KBRGsqgLwg=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-Wz3du4JxlKZzKRHkn4N5+V0TvXWIbZl6eyNSzyL0aXo=' 'sha256-cUvmyc41j2MPoJ+GMm8E6iMPb1LjrC9t25nYzGnKnZw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JaKmF2By9kuumJ4FEqrwo7OTpUEYrYRPy8WAto+b83M=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvWbIJtQFkZc0mm0lGQSsSWACtgMzAsMa92Li4CZI2k=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vk7HA/Tc4RWk3dACzuoERNKgXtK6pcke+KBRGsqgLwg=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-Wz3du4JxlKZzKRHkn4N5+V0TvXWIbZl6eyNSzyL0aXo=' 'sha256-cUvmyc41j2MPoJ+GMm8E6iMPb1LjrC9t25nYzGnKnZw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v5.0.0</title>
@@ -9525,10 +9525,11 @@ body.light .topbar::after{ opacity:.25; }
        `advanced` under Task Force 1996, and HRVDex reads the same quantity from the daily RR
        summary. This is the `vlfPct` precedent below — a sibling-cited grade, never a new claim. */
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive RR > 50 ms (Task Force 1996)' },
-    /* One ratio, one direction (Tern #20323). LF/HF, SVI, Spec.Asym and LFnu all rise when LF rises over
-       HF, so the four read `down`. HF n.u. is 100 − LFnu, so it reads `up`. */
-    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
-    hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
+    /* One ratio, and no better direction (Tern #20323, board #22724). LF/HF has a target in the middle, 0.4 to
+       2.5. LFnu, HF n.u., SVI and Spec.Asym follow the same ratio, so the five read `neutral`, as in ECGDex,
+       PulseDex and PpgDex. */
+    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'neutral', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
+    hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'neutral', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
     /* THE BAND WAS GRADED EVERYWHERE BUT HERE. `d_vlf_pct` reaches the reader in the metrics table
        (`hrvdex-render.js:1572`) and now in an alert row, and no entry held it, so `badgeForLabel`'s
        fallback drew a FABRICATED experimental disc — the under-grade the registry's own note at §2.8
@@ -9790,7 +9791,7 @@ body.light .topbar::after{ opacity:.25; }
       rendersAs: 'd_lfnu',
       label: 'LFnu',
       unit: '%',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'validated',
       cite: 'Normalised LF power (Task Force 1996) — graded as PulseDex lfnu and ECGDex lfnu'
@@ -9799,7 +9800,7 @@ body.light .topbar::after{ opacity:.25; }
       rendersAs: 'd_svi',
       label: 'SVI',
       unit: '',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'emerging',
       cite: 'ln(LF) − ln(HF) — internal index, no cited norm'
@@ -9943,7 +9944,7 @@ body.light .topbar::after{ opacity:.25; }
       rendersAs: 'd_sai',
       label: 'Spec.Asym',
       unit: '',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'emerging',
       cite: '(LF − HF) / (LF + HF) — internal index'
@@ -13105,6 +13106,12 @@ body.light .topbar::after{ opacity:.25; }
   }
   const _hasRmssd = (x) => x._rmssd > 0;
   const _hasSdnn = (x) => x._sdnn > 0;
+  /* A DISPERSION OF 0 IS NO READING (board #19306, #27766). A vendor writes 0 for a value that it did not
+     take. The rolling windows and the page already refuse such a cell through the two helpers above.
+     The columns of one row accepted it, so one file gave two answers. The raw 0 stays in the row. This
+     name says why the values that follow it are absent. `null` = neither cell is 0. */
+  const HRV_DISPERSION_REASON = 'zero-dispersion';
+  const _dispersionReason = (x) => (x._rmssd === 0 || x._sdnn === 0 ? HRV_DISPERSION_REASON : null);
   const _hasStress = (x) => Number.isFinite(x._stress);
   const _hasPnn50 = (x) => Number.isFinite(x._pnn50);
   const _hasAri = (x) => Number.isFinite(x.d_ari);
@@ -14273,7 +14280,8 @@ body.light .topbar::after{ opacity:.25; }
          1000 times apart. Such a row has no CV, and this field lets the page give the reason. */
       r._cvUnitDoubt = _hasCv && _cvRRq.assumedMs && !_cvSdQ.assumedMs;
       r.d_cv_calc = _hasCv && !r._cvUnitDoubt ? (_cvSdQ.valueS / _cvRRq.valueS) * 100 : NaN;
-      r.d_rmssd_sdnn = _all(r._rmssd, r._sdnn) && r._sdnn ? r._rmssd / r._sdnn : NaN;
+      r._dispersionReason = _dispersionReason(r);
+      r.d_rmssd_sdnn = _hasRmssd(r) && _hasSdnn(r) ? r._rmssd / r._sdnn : NaN;
       r.d_se_div = _hasSubj ? Math.abs(r._stress - r._energy) : NaN;
       r.d_lnrmssd = r._rmssd > 0 ? Math.log(r._rmssd) : NaN;
       // Baevsky SI — Mode/MxDMn guarded to SECONDS via the SAME DexUnits.guardBaevsky /
@@ -14364,18 +14372,18 @@ body.light .topbar::after{ opacity:.25; }
       // test stays (Tern #25508).
       r.d_ans_load = r._sns > 0 && r._stress > 0 && r._psns > 0 && r._energy > 0 ? (r._sns * r._stress) / (r._psns * r._energy + 1) : NaN;
       r.d_coh_energy = _hasSubj ? (r._coherence * r._energy) / 100 : NaN;
-      r.d_pti = _hasSubj && _all(r._rmssd) ? (r._psns * r._rmssd) / 100 : NaN;
+      r.d_pti = _hasSubj && _hasRmssd(r) ? (r._psns * r._rmssd) / 100 : NaN;
       r.d_incoherent_stress = r._coherence > 0 && _all(r._stress) ? r._stress * (100 / r._coherence) : NaN;
-      r.d_vei = r._hr > 0 && _all(r._rmssd) ? r._rmssd / r._hr : NaN;
+      r.d_vei = r._hr > 0 && _hasRmssd(r) ? r._rmssd / r._hr : NaN;
       // §3: the old guard `(hf + psns*10 + 0.001)` is ALWAYS truthy (the +0.001 sees to that), so with the
       // spectrum absent this evaluated to a real-looking 0. Gate on the spectral inputs being present.
       r.d_sdi = _hasLfHf && _all(r._sns, r._psns) ? (r._lf + r._sns * 10) / (r._hf + r._psns * 10) : NaN;
       // ── Poincaré SD1 / SD2 ──
-      r.d_sd1 = _all(r._rmssd) ? r._rmssd / Math.sqrt(2) : NaN;
+      r.d_sd1 = _hasRmssd(r) ? r._rmssd / Math.sqrt(2) : NaN;
       /* Brennan 2001 (10.1109/10.959330): SD2² = 2·SDNN² − SD1². ∅ No RR series gives a negative
          value here, so a pair that does is inconsistent input, and `Math.max(0, …)` published a
          measured SD2 of 0 for it. `Math.sqrt` of a negative is NaN, which is this node's absence. */
-      const sd2sq = _all(r._sdnn) ? 2 * r._sdnn * r._sdnn - r.d_sd1 * r.d_sd1 : NaN;
+      const sd2sq = _hasSdnn(r) ? 2 * r._sdnn * r._sdnn - r.d_sd1 * r.d_sd1 : NaN;
       r.d_sd2 = Math.sqrt(sd2sq);
       r.d_sd1_sd2 = r.d_sd2 > 0 ? r.d_sd1 / r.d_sd2 : NaN;
 
@@ -14421,7 +14429,7 @@ body.light .topbar::after{ opacity:.25; }
       r.d_efc = r._energy > 0 && r._focus > 0 && r._coherence > 0 ? (r._energy * 0.4 + r._focus * 0.3 + r._coherence * 0.3) / 100 : NaN;
 
       // ── Cardiac Resilience Score ──
-      r.d_crs = r._stress > 0 && _all(r._coherence, r._rmssd, r._pnn50) ? (r._coherence * r._rmssd * r._pnn50) / (r._stress * 1000 + 0.001) : NaN;
+      r.d_crs = r._stress > 0 && _hasRmssd(r) && _all(r._coherence, r._pnn50) ? (r._coherence * r._rmssd * r._pnn50) / (r._stress * 1000 + 0.001) : NaN;
 
       // ── RSA Power Proxy ── (§3: an absent HF divided into a real meanRR yielded a confident 0)
       r.d_rsa = meanRR_s > 0 && r._hf > 0 ? r._hf / (meanRR_s * meanRR_s) : NaN;
@@ -14455,7 +14463,7 @@ body.light .topbar::after{ opacity:.25; }
       // ── PNS Efficiency Index ──
       // PNS Efficiency: NaN when pNN50 < 1% — low pNN50 collapses denominator toward ε,
       // producing paradoxically HIGH values on worst stress days (confirmed: 8 days in dataset).
-      r.d_pns_eff = _all(r._rmssd, r._sdnn, r._pnn50) && r._pnn50 >= 1 && r._sdnn > 0 ? r._rmssd / (r._sdnn * (r._pnn50 / 100)) : NaN; // Finding 4: gate the row's OWN rMSSD too — a null numerator coerces `null / positive === 0`, surfacing a fabricated green 0.00 for a metric never recorded (mirror d_otr's _all(...))
+      r.d_pns_eff = _hasRmssd(r) && _hasSdnn(r) && _all(r._pnn50) && r._pnn50 >= 1 ? r._rmssd / (r._sdnn * (r._pnn50 / 100)) : NaN; // Finding 4: gate the row's OWN rMSSD too — a null numerator coerces `null / positive === 0`, surfacing a fabricated green 0.00 for a metric never recorded (mirror d_otr's _all(...))
 
       // ── Overtraining Risk Index ──
       r.d_otr = r._psns > 0 && _all(r._sns, r._pnn50) && r._pnn50 >= 0 ? Math.min(500, (r._sns / (r._psns + 0.001)) * (100 / (r._pnn50 + 0.01))) : NaN;
@@ -14471,7 +14479,7 @@ body.light .topbar::after{ opacity:.25; }
       // morning reading; the factor is then absent, and the adjusted value with it.
       const mHour = r._date instanceof Date ? r._date.getUTCHours() : null;
       const circAdj = _hrvIsAllNight(r) ? 1.0 : mHour == null ? null : mHour < 10 ? 1.08 : mHour > 16 ? 0.95 : 1.0;
-      r.d_rmssd_circ = circAdj != null && _all(r._rmssd) ? r._rmssd / circAdj : NaN;
+      r.d_rmssd_circ = circAdj != null && _hasRmssd(r) ? r._rmssd / circAdj : NaN;
       r.d_all_night = _hrvIsAllNight(r); // consumers (view filter, band gating) read THIS, not the hour
 
       // ── NN50 estimate ──
@@ -15282,17 +15290,17 @@ body.light .topbar::after{ opacity:.25; }
       // absent; SD1/SD2 derived from rMSSD/SDNN (same formula as computeDerived); vendor black-box composites
       // ride under composites.meta{derived,tier:'experimental'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
-        /* ∅ HI-2 (Tern batch 184 F2): ONE ANSWER ON BOTH SURFACES. A 0 ms rMSSD or SDNN is a legal
-           reading (report 194), and the row derives SD1 and SD2 from it. The export required a
-           positive value, so it wrote null with no reason beside the row's 0. */
-        var sd1 = typeof r._rmssd === 'number' && isFinite(r._rmssd) && r._rmssd >= 0 ? r._rmssd / Math.SQRT2 : null;
+        /* ∅ ONE ANSWER ON BOTH SURFACES (HI-2, then board #27766). The row refuses SD1 and SD2 over an
+           rMSSD or SDNN of 0, so the export does the same, and `dispersionReason` names it. Report 194 D1
+           called the 0 a legal reading. The later rule of board #19306 replaces that. */
+        var sd1 = typeof r._rmssd === 'number' && isFinite(r._rmssd) && _hasRmssd(r) ? r._rmssd / Math.SQRT2 : null;
         /* §∅ — THE CLAMP IN THE OTHER HALF OF THIS NODE IS A REFUSAL. `computeDerived` derives the
            same Brennan 2001 quantity and lets `Math.sqrt` answer NaN for a negative radicand, because
            no RR series gives one: a pair that does is inconsistent input. `Math.max(0, …)` here
            published a measured SD2 of 0.00 for that pair, beside a real SD1 — the impossible pair
            (SD2 < SD1) the DSP refuses to print, on the bus the Integrator and a reloaded export
            read. A negative radicand is this road's absence, never a measured zero. */
-        var sd2sq = sd1 != null && typeof r._sdnn === 'number' && isFinite(r._sdnn) && r._sdnn >= 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
+        var sd2sq = sd1 != null && typeof r._sdnn === 'number' && isFinite(r._sdnn) && _hasSdnn(r) ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
         var sd2 = sd2sq != null && sd2sq >= 0 ? Math.sqrt(sd2sq) : null;
         var m = {
           tMs: r._tMs,
@@ -15319,6 +15327,8 @@ body.light .topbar::after{ opacity:.25; }
              sits beside the row; this says why the row's VALUES do not stand. The two are different
              questions, and a reader that cannot tell them apart reads a refusal as a missing file. */
           valueReason: typeof r._valueReason === 'string' && r._valueReason ? r._valueReason : null,
+          // Why SD1 or SD2 is null beside a raw rMSSD or SDNN of 0. Null when neither is 0.
+          dispersionReason: _dispersionReason(r),
           /* Why the pNN50 alone is null beside a standing rMSSD (HRV_PNN50_REASONS), and the share
              of the record the upstream's artefact gate kept. Both ride on every measurement, null
              when there is nothing to state, so an absent key is never read as a clean one. */
@@ -15825,8 +15835,15 @@ function hrvPaintChartRowsNote(plot) {
 }
 
 /* ===== MAIN RENDER ===== */
+/* The rows that the page shows. Each surface reads this one view, so a row that the cards call blank is
+   blank in the alerts, the charts, the patterns and the table too (Tern #27493). The exports read the
+   stored rows. */
+function hrvPageRows() {
+  return getFilteredRows().map((r) => hrvCardRow(r));
+}
+
 function rerender() {
-  const rows = getFilteredRows();
+  const rows = hrvPageRows();
   // X §2: keep the export-bar scope hint in sync with the window / morning-only filter
   if (typeof _hrvUpdateExportHint === 'function') _hrvUpdateExportHint();
   const sm = parseInt(document.getElementById('smoothRange') ? document.getElementById('smoothRange').value : 0, 10);
@@ -15861,7 +15878,8 @@ function rerender() {
    `dir: 'down'` — good below `good`, warn below `warn`, else bad.
    `dir: 'in'`   — good between `lo` and `hi`, else warn.
    `incl` puts a value that equals a limit in the better band, and `inclWarn` does it for `warn` only. `mid` replaces `warn` as the name of
-   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band. */
+   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band.
+   An entry with no `dir` has decimals and no grade: HF n.u. follows LF/HF, whose target is in the middle, and no source gives it a limit. */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
   _rmssd: { dir: 'up', dp: 1, above: 0, good: 35, warn: 20 },
@@ -15886,7 +15904,7 @@ const HRV_BANDS = {
   d_hrv_momentum_dir: { dir: 'up', good: 0, warn: 0, inclWarn: true, mid: 'neutral' },
   d_pnn50_slope: { dir: 'up', good: 0, incl: true },
   d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
-  d_hfnu: { dir: 'up', dp: 1, good: 35, warn: 20 },
+  d_hfnu: { dp: 1 },
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
   d_cv_calc: { dir: 'up', dp: 1, good: 7, warn: 4 },
   d_vlf_pct: { dir: 'down', dp: 1, good: 35, warn: 50, incl: true },
@@ -15913,7 +15931,7 @@ function hrvShow(id, v) {
 
 /* ∅ JAY-HRV-2 — A VENDOR 0 PRINTED AS THE WORST DAY ON THE SCALE. The DSP reads an rMSSD or an SDNN as
    measured only above 0 (`_hasRmssd`, `_hasSdnn`), and the largest card printed "0" in its lowest tier and
-   "↓ 47.4ms vs prev" for the same row. The cards read this view of a row. A dispersion at or below 0
+   "↓ 47.4ms vs prev" for the same row. The page reads this view of a row (`hrvPageRows`). A dispersion at or below 0
    is absent. A vendor score at or below 0 is absent when such a dispersion stands beside it, because
    the vendor wrote a blank row; a score of 0 beside real dispersions, or alone, is a reading. */
 function hrvCardRow(r) {
@@ -15930,7 +15948,7 @@ function hrvCardRow(r) {
 /* The one grade of one value. An absent value has no grade, so it answers null, never `bad`. */
 function hrvGrade(id, value) {
   const b = HRV_BANDS[id];
-  if (!b || !Number.isFinite(value) || value <= b.above) return null;
+  if (!b || !b.dir || !Number.isFinite(value) || value <= b.above) return null;
   const v = hrvRounded(id, value);
   if (b.dir === 'in') return v > b.lo && v < b.hi ? 'good' : 'warn';
   const past = (limit, incl) => limit != null && ((b.dir === 'up' ? v > limit : v < limit) || (incl === true && v === limit));
@@ -15957,7 +15975,7 @@ function hrvRmssdClass(v) {
    eight all-night records drew the same string. The absence now reads in the neutral hue, and the
    headline names the column it lacks (Tern decision, board #11586 A1). */
 function hrvHeroTier(score, reason) {
-  if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: `No value · this node refused (${reason})` };
+  if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: `No value · this node refused (${escapeHTML(reason)})` };
   if (score == null) return { color: 'neutral', tier: 'No Welltory score in this import' };
   const color = hrvTone('_hrv', score);
   if (color === 'good') return { color, tier: score >= HRV_BANDS._hrv.top ? 'High' : 'Good' };
@@ -15977,7 +15995,7 @@ function hrvHeroCss(color) {
    of rMSSD is no advice on training or rest, so that note left (Tern #25157). An absent ratio thus
    cannot reach a note at all, which was the defect of DEEP-AUDIT-IV §3. */
 function hrvHeroNote(score, reason) {
-  if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
+  if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${escapeHTML(reason)}) and published no value. The blanks below are a refusal, not a measurement.`;
   if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
   /* The vendor does not publish how it computes the score, so the note names the score, its band and
      the limits of the band. It names no autonomic state and gives no advice (Tern #25187 §3). */
@@ -16052,12 +16070,13 @@ function hrvDestroyCharts(reg) {
    optional and last, so the suite drives this function with a stub document and a stub registry
    (§RN render-harness): the node harness resolves every id to null, so an uninjected call clears
    nothing and asserts nothing. */
-const HRV_CLEARED_IDS = ['heroWrap', 'kpiStrip', 'alertPanel', 'tableHead', 'tableBody', 'tableCount', 'corrHeatmap'];
+const HRV_CLEARED_IDS = ['heroWrap', 'kpiStrip', 'alertPanel', 'tableHead', 'tableBody', 'tableCount', 'corrHeatmap', 'camqCounts', 'hileCounts'];
 /* The pattern statistics return to the dash that the page source prints before any import (#19106). */
 const HRV_DASHED_IDS = ['histStats', 'corrStats', 'wdStats'];
 function hrvClearSurfaces(doc, reg) {
   const d = doc || (typeof document !== 'undefined' ? document : null);
   let cleared = 0;
+  let own = 0;
   if (d) {
     HRV_CLEARED_IDS.forEach((id) => {
       const el = d.getElementById(id);
@@ -16080,6 +16099,13 @@ function hrvClearSurfaces(doc, reg) {
       bench.parentNode.removeChild(bench);
       cleared++;
     }
+    /* `drawSimpleLine` keeps the CAMQ chart on its canvas, outside the `charts` registry. */
+    const camq = d.getElementById('ch_camq');
+    if (camq && camq._chart) {
+      camq._chart.destroy();
+      camq._chart = null;
+      own = 1;
+    }
     const srb = d.getElementById('sidebarReadinessBadge');
     if (srb) srb.style.display = 'none';
     const rowsNote = d.getElementById('chartRowsNote');
@@ -16088,7 +16114,7 @@ function hrvClearSurfaces(doc, reg) {
       if (rowsNote.style) rowsNote.style.display = 'none';
     }
   }
-  return { cleared, destroyed: hrvDestroyCharts(reg) };
+  return { cleared, destroyed: hrvDestroyCharts(reg) + own };
 }
 
 /* ∅ Shrike A12 — Clear wiped the rows and left the self-ingest review card on the page, because
@@ -16605,7 +16631,7 @@ function _hrvRefusalWhy(refused) {
   };
   var out = [];
   Object.keys(refused || {}).forEach(function (k) {
-    var line = why[k] || 'This node refused the measurement under the reason ' + k + '.';
+    var line = why[k] || 'This node refused the measurement under the reason ' + _hrvEsc(k) + '.';
     if (out.indexOf(line) < 0) out.push(line);
   });
   return out.join(' ');
@@ -16708,7 +16734,7 @@ function _ariCoverage(r) {
 function renderAlerts(rows) {
   // v2.9: use the chronologically latest measurement for alerts,
   // not the last of the morning-filtered kpiRows (which may be days old).
-  const r = allRows.length ? allRows[allRows.length - 1] : rows[rows.length - 1];
+  const r = hrvCardRow(allRows.length ? allRows[allRows.length - 1] : rows[rows.length - 1]);
   const panel = document.getElementById('alertPanel');
   const alerts = [];
 
@@ -16924,8 +16950,9 @@ function hrvLimitLine(id, key, label, rows, hue, applies) {
   return { label: `${label} (${limit})`, data, limit: true, borderColor: rgba(hue, 0.4), borderDash: [4, 2], pointRadius: applies ? data.map((_, i) => (alone(i) ? 2 : 0)) : 0 };
 }
 /* The LF/HF band is a band for a morning reading. An all-night row keeps its value and gets no grade
-   and no limit, as its tile says. */
-const hrvMorningBand = (r) => r.d_all_night !== true;
+   and no limit, as its tile says. An empty day has no reading of its own, so it keeps the limit only
+   between two morning rows (`hrvDayAxis`). */
+const hrvMorningBand = (r) => (r._gap ? r._morningGap === true : r.d_all_night !== true);
 
 function barChart(id, labels, datasets, opts = {}) {
   opts.type = 'bar';
@@ -16936,21 +16963,23 @@ function barChart(id, labels, datasets, opts = {}) {
    added it, so one such night made its month NaN, and the next night's `|| 0` reset the month to 0 and
    dropped every day counted before it. Count measured nights only; a month that measured none is
    null, which the bar chart draws as a gap. Kept pure so tests/dex-tests.js can slice it out. */
+/* The chart counts DAYS. Two readings of one day are one day, and the day is high-stress when at
+   least one of its readings is. */
 function hileByMonth(rows) {
   const monthly = {};
   rows.forEach((r) => {
     const mo = r._date.toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
-    const m = monthly[mo] || (monthly[mo] = { days: 0, measured: 0 });
+    const m = monthly[mo] || (monthly[mo] = {});
     if (typeof r.d_hile === 'number' && isFinite(r.d_hile)) {
-      m.measured++;
-      m.days += r.d_hile;
+      const day = Math.floor(r._date.getTime() / 86400000);
+      if (!(day in m) || r.d_hile > m[day]) m[day] = r.d_hile;
     }
   });
-  const vals = Object.values(monthly);
+  const vals = Object.values(monthly).map((m) => Object.values(m));
   return {
     labels: Object.keys(monthly),
-    counts: vals.map((m) => (m.measured ? m.days : null)),
-    measured: vals.map((m) => (m.measured ? m.measured : null))
+    counts: vals.map((d) => (d.length ? d.reduce((a, v) => a + v, 0) : null)),
+    measured: vals.map((d) => d.length || null)
   };
 }
 
@@ -16978,8 +17007,9 @@ function hrvDayAxis(rows) {
     if (i > 0) {
       const a = Math.floor(rows[i - 1]._date.getTime() / DAY);
       const b = Math.floor(r._date.getTime() / DAY);
+      const morning = rows[i - 1].d_all_night !== true && r.d_all_night !== true;
       for (let d = a + 1; d < b; d++) {
-        const g = { _gap: true, _date: new Date(d * DAY) };
+        const g = { _gap: true, _morningGap: morning, _date: new Date(d * DAY) };
         Object.keys(rows[i - 1]).forEach((k) => {
           if (typeof rows[i - 1][k] === 'number') g[k] = NaN;
         });
@@ -17119,10 +17149,15 @@ function renderAllCharts(sessionRows, sm) {
     { label: '+1 SD', data: rows.map(() => 1), borderColor: rgba('green', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
     { label: '-1 SD', data: rows.map(() => -1), borderColor: rgba('red', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
-  mkChart('ch_rmssd_rolling', labs, [
-    { label: 'rMSSD (raw)', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [2, 2] },
-    { label: 'ln(rMSSD) 7d mean', data: Sf((r) => r.d_rmssd_rolling_ln), borderColor: rgba('cyan', 1), fill: false, borderWidth: 2 }
-  ]);
+  mkChart(
+    'ch_rmssd_rolling',
+    labs,
+    [
+      { label: 'rMSSD (raw)', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [2, 2] },
+      { label: 'ln(rMSSD) 7d mean', data: Sf((r) => r.d_rmssd_rolling_ln), borderColor: rgba('cyan', 1), fill: false, borderWidth: 2, yAxisID: 'y2' }
+    ],
+    { y2: {} }
+  );
   /* ∅ — THE MEAN COVERS THE MEASURED DAYS ONLY. The day count is drawn beside it, from the rows and
      never smoothed: a smoothed count is not a count. */
   mkChart(
@@ -17504,7 +17539,7 @@ function _patFillSelect(sel, defKey) {
 }
 
 function renderHistogram() {
-  const rows = hrvChartRows(getFilteredRows()).rows;
+  const rows = hrvChartRows(hrvPageRows()).rows;
   if (!rows.length) return;
   const sel = document.getElementById('histMetric');
   _patFillSelect(sel, '_rmssd');
@@ -17552,7 +17587,7 @@ function renderHistogram() {
 }
 
 function renderScatterExplorer() {
-  const rows = hrvChartRows(getFilteredRows()).rows;
+  const rows = hrvChartRows(hrvPageRows()).rows;
   if (!rows.length) return;
   const selX = document.getElementById('corrX'),
     selY = document.getElementById('corrY');
@@ -17623,7 +17658,7 @@ function renderScatterExplorer() {
 
 const PATTERN_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function renderWeekday() {
-  const rows = hrvChartRows(getFilteredRows()).rows;
+  const rows = hrvChartRows(hrvPageRows()).rows;
   if (!rows.length) return;
   const sel = document.getElementById('wdMetric');
   _patFillSelect(sel, '_rmssd');
@@ -17732,7 +17767,7 @@ function _patHeatHeader(key) {
 function renderHeatmap() {
   const el = document.getElementById('corrHeatmap');
   if (!el) return;
-  const rows = hrvChartRows(getFilteredRows()).rows;
+  const rows = hrvChartRows(hrvPageRows()).rows;
   if (!rows.length) {
     el.innerHTML = '';
     return;
