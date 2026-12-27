@@ -658,7 +658,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 </div>
 <div style="margin-top:16px">
   <div style="font-size:11px;font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--text4);margin-bottom:8px">Registry entries with no card</div>
-  <p style="font-size:12px;color:var(--text4);margin:0 0 12px;line-height:1.6;">The CPAPDex registry holds 17 entries that have no card in this guide. The table gives the key, the label, the grade, the depth and the basis of each entry, as the registry states them. The registry also holds the 11 signal-quality rows. They are the same rows in each node that draws the table, and the Glossary describes them one time: <a href="Glossary.html#quality-rows" style="color:var(--teal);text-decoration:none">Signal-quality rows</a>.</p>
+  <p style="font-size:12px;color:var(--text4);margin:0 0 12px;line-height:1.6;">The CPAPDex registry holds 22 entries that have no card in this guide. The table gives the key, the label, the grade, the depth and the basis of each entry, as the registry states them. The registry also holds the 11 signal-quality rows. They are the same rows in each node that draws the table, and the Glossary describes them one time: <a href="Glossary.html#quality-rows" style="color:var(--teal);text-decoration:none">Signal-quality rows</a>.</p>
   <div class="nt-wrap"><table class="nt">
     <thead><tr><th>Key</th><th>Label</th><th>Grade</th><th>Depth</th><th>Basis (registry)</th></tr></thead>
     <tbody>
@@ -679,6 +679,11 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">eventConf</td><td>Event confidence</td><td>Heuristic</td><td>Research</td><td>Weight this node assigns to an event, 0 to 1 &#x2014; set by rule, not fitted to scored events</td></tr>
     <tr><td class="fmt-m">eventSqi</td><td>Event signal quality</td><td>Heuristic</td><td>Research</td><td>1 minus the large-leak share of the session &#x2014; a rule on the leak channel, not a validated quality score</td></tr>
     <tr><td class="fmt-m">clockOffsetNight</td><td>AS11 Clock Offset (min)</td><td>Measured</td><td>Advanced</td><td>The device-clock offset of the night, read against the capture box clock from the companion Tepna_CPAPCLOCK.json (CpapDsp.clockAlignment). Rung 1 is held on the box reference; rung 2 is host-relative, and the night header states which.</td></tr>
+    <tr><td class="fmt-m">cmpExcursion</td><td>Samples outside the band (%)</td><td>Measured</td><td>Advanced</td><td>Share of the paired samples whose difference falls outside the agreement band. The default band is the bias &#x00B1;1.96&#x00B7;SD of the same differences, so about 5 % is the expected share and not a fault.</td></tr>
+    <tr><td class="fmt-m">oxiCoverage</td><td>Oximetry coverage (%)</td><td>Measured</td><td>Advanced</td><td>Share of the SA2 oximetry samples of a session that hold a usable SpO&#x2082; value. Each session states its own share.</td></tr>
+    <tr><td class="fmt-m">maskOffMin</td><td>Mask-off time in a session (min)</td><td>Measured</td><td>Advanced</td><td>Minutes inside the span of one session with the mask off. The gap between two sessions is not in it.</td></tr>
+    <tr><td class="fmt-m">offMaskGapMin</td><td>Off-mask gap (min)</td><td>Measured</td><td>Advanced</td><td>Minutes from the end of one session to the start of the next session of the night.</td></tr>
+    <tr><td class="fmt-m">sessionOverlapMin</td><td>Session overlap (min)</td><td>Measured</td><td>Advanced</td><td>Minutes that two sessions of one night share on the clock. Two sessions of one device cannot run at the same time, so an overlap is a fault of the stamps.</td></tr>
     </tbody>
   </table></div>
 </div>
