@@ -127512,6 +127512,17 @@
         var gaps = text({ hrvAbsentReason: 'too few beats', bandsAbsentReason: 'window too short' });
         T.ok('SD1, SD2 and their ratio share one reason, and LF/HF keeps its own', /SD1, SD2, SD1\/SD2 unmeasured · too few beats/.test(gaps) && /LF\/HF unmeasured · window too short/.test(gaps));
 
+        /* The sink gate exempts these two builders by name, so it does not see a file text that a later edit
+           puts inside one. The two texts that come from a file carry markup here, and no builder may print it. */
+        var hostile = Object.assign({}, full, { nn: [], durSec: 600, fs: 130, fileName: 'n<img src=x>', source: 's<img src=x>' });
+        var hostileAbsent = Object.assign({}, hostile, { dispHr: null, hr: null, dispRm: null, dispSd: null, analyzablePct: null, sd1: null, sd2: null, morph: null });
+        var printed = [U.overviewTiles(hostile), U.overviewPanels(hostile), U.overviewTiles(hostileAbsent), U.overviewPanels(hostileAbsent)];
+        T.ok(
+          'ANTI-VACUITY · both builders print markup for the hostile recording',
+          printed.every((h) => /<div class="ov-/.test(h))
+        );
+        T.eq('no file name and no source text reaches the first screen as markup', printed.filter((h) => /<img/i.test(h)).length, 0);
+
         /* a dropout of 10 s between beats 2 and 3: the clock moves on, the sample count does not */
         var scope = { fs: 100, times: [1, 2, 3, 14, 15], peakSamp: [100, 200, 300, 400, 500], flatSpans: [] };
         T.eq('CONTROL · an interval over whole signal', U.beatInterval(scope, 1), { ms: 1000, why: null });
