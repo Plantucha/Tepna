@@ -565,7 +565,10 @@ function loadDsps() {
 }
 
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ─────────────────────────
-   @port-sha c9c38a5f9683
+   @port-sha b44c24b85cb0
+   RECONCILED 2026-12-27 against that source text, for the inverted lead. The worker takes its first
+   beats from `ECGDSP.detectOriented`, and this copy does the same. NOT PORTED: the field `mainWave`
+   of the result, which no caller of this copy reads.
    RECONCILED 2026-12-02 against that source text, for Tern batch 12 row P-1. The worker's leg asked
    `ecgAxisAvailable` before it timed a beat: a record with no `tMsAt` or no `devMsAt` falls to the
    mean rate, and the leg now publishes the axis it USED, the axis the caller asked for, a named
@@ -613,8 +616,10 @@ function ecgRpeakTimes(text, runsText, opts) {
   const seamsText = (opts && opts.seamsText) || null;
   const rec = runsText ? ECGDSP.parseECG(text, { runsText, seamsText }) : ECGDSP.parseECG(text, { seamsText });
   if (rec.t0Ms == null) throw new Error('ECG file carried no phone timestamp.');
-  const bp = ECGDSP.bandpass(rec.int16, rec.fs);
-  const detected = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
+  /* The one road to the first beats, as in the worker: on a lead whose main wave points down, the places come from a
+     copy with the opposite sign. */
+  const oriented = ECGDSP.detectOriented(rec.int16, rec.fs);
+  const detected = oriented.peaks;
   const sawSidecar = !!rec.runsSidecar;
   const unplacedWhy = typeof rec.blankingSpansReason === 'string' && rec.blankingSpansReason ? rec.blankingSpansReason : null;
   const blankRanges = PATGate.runRanges(rec.blankingSpans);
