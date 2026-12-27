@@ -62,6 +62,8 @@ SELECTION = ["tests/test_mod.py"]
 
 @pytest.fixture(scope="module")
 def work(tmp_path_factory):
+    # The `test` legs of CI install no mutmut; the mutation lane installs the pinned one and runs these.
+    pytest.importorskip("mutmut")
     root = tmp_path_factory.mktemp("second-vote")
     (root / "tests").mkdir()
     (root / "mod.py").write_text(MODULE, encoding="utf-8")
@@ -102,8 +104,9 @@ def test_an_inert_mutant_passes_and_the_vote_disagrees(work):
     assert M.refutation_witnessed(1, code, witnesses)[0] is False
 
 
-def test_a_folder_with_no_mutant_in_it_is_refused_before_the_run(work, tmp_path):
-    name = _mutant(work, "x_grade", "n >= 3")
+def test_a_folder_with_no_mutant_in_it_is_refused_before_the_run(tmp_path):
+    """It takes no `work`, so it also runs where mutmut is absent."""
+    name = "mod.x_grade__mutmut_1"
     absent = M.witness_has_no_mutant(tmp_path, "mod.py", name)
     assert absent == "the mutated copy of mod.py could not be read, so the second run had no mutant to run"
     (tmp_path / "mutants").mkdir()
