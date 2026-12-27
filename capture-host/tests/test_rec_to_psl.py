@@ -201,7 +201,7 @@ def test_a_stream_with_no_known_layout_is_REFUSED_not_written_under_a_guess(tmp_
     )
     res = {"meas": "ecg", "rows": [(_dt.datetime(2026, 8, 3, 1, 2, 3), 1, (1, 2, 3))]}
     dest = str(tmp_path / "o.txt")
-    with pytest.raises(ValueError, match="no PSL layout"):
+    with pytest.raises(ValueError, match="no PSL layout for stream 'ecg'"):
         r2p.write_psl(res, dest)
     assert not os.path.exists(dest), "a refused conversion must leave no half-written file behind"
 
@@ -561,7 +561,7 @@ def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_orde
     lines = open(dest).read().splitlines()
     assert lines[1] == "2026-08-03T12:01:21.923;839073681923076923;10;20;1000"
     assert lines[5] == "2026-08-03T12:01:22.000;839073682000000000;14;24;1004"
-    # a scaled (float) value is written to whole units, never as a repr; no range setting means the default 2000 dps
+    # a scaled (float) value keeps the six digits of the live writer; no range setting means the default 2000 dps
     t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
     g = r2p.convert(
         _write(tmp_path, _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, -16384, 1)] * 5), "G.REC"),
@@ -569,7 +569,35 @@ def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_orde
     )
     gd = str(tmp_path / "g.txt")
     r2p.write_psl(g, gd)
-    assert open(gd).read().splitlines()[1].endswith(";1000;-1000;0")
+    assert open(gd).read().splitlines()[1].endswith(";1000;-1000;0.0610352")
+
+
+def test_a_raw_count_keeps_each_digit(tmp_path):
+    """A PPG count is an integer of up to 22 bits. The six digits of a scaled value would round it."""
+    dest = str(tmp_path / "p.txt")
+    t = _dt.datetime(2026, 8, 3, 12, 1, 22)
+    assert r2p.write_psl({"meas": "ppg", "rows": [(t, 5_000_000_000, (1234567, -2097151, 7, 0))]}, dest) == 1
+    assert open(dest).read().splitlines()[1].endswith(";5000000000;1234567;-2097151;7;0")
+
+
+def test_a_stream_name_that_is_no_text_is_refused_like_an_unknown_one(tmp_path):
+    with pytest.raises(ValueError, match="no PSL layout"):
+        r2p.write_psl({"meas": ["mag"], "rows": []}, str(tmp_path / "x.txt"))
+
+
+def test_a_magnetometer_keeps_its_fractions_and_reads_like_the_live_file(tmp_path):
+    """Audit 6 row 7: whole numbers left 0 and ±1 of a field in gauss. The same values go through the
+    live writer, so the two files cannot part again."""
+    vals = (0.4321987, -0.25, 1e-5)
+    t = _dt.datetime(2026, 8, 3, 12, 1, 22)
+    dest = str(tmp_path / "m.txt")
+    assert r2p.write_psl({"meas": "mag", "rows": [(t, 5_000_000_000, vals)]}, dest) == 1
+    offline = open(dest).read().splitlines()[1]
+    assert offline.endswith(";5000000000;0.432199;-0.25;1e-05")
+    w = writers.StreamWriter(str(tmp_path / "live_MAG.txt"), "mag", fsync=False)
+    w.write_mag(t, 5_000_000_000, 5000.0, *vals)
+    w.close()
+    assert open(w.path).read().splitlines()[1] == offline
 
 
 def _delta_acc_frame(ns, count=4, pad=0, cut=0, keep=None):
