@@ -43,7 +43,9 @@
  *
  * Integrator config throughout (`integrator-dsp.js` apneaCoupling): window [−15 s, +60 s],
  * `shiftsForAlpha(0.05)` = 80 prime-second shifts, coverage = the scored span. A measurement counts
- * only when USABLE (neither underpowered nor saturated) — exactly what the Integrator reads.
+ * only when USABLE (neither underpowered nor saturated). The Integrator has one more test since
+ * 2026-12-26, `nullHidesLink`: it does not use a high p when short pieces of coverage can cause it.
+ * This leg does not apply that test.
  *
  * ── THE DENSITY DIAGNOSTIC THIS EXISTS TO SIZE ──────────────────────────────────────────────────
  * The punch list prescribes a LOCAL-DENSITY DIAGNOSTIC and forbids a second null: "do not touch the

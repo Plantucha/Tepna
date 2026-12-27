@@ -903,11 +903,12 @@
             if (nights.length) {
               /* ∅ Shrike 2628 F2 — name the lines that did not load beside the nights that did. */
               var _u = /** @type {any} */ (nights).unloaded,
-                _lost = _u ? _u.malformed + _u.noNight + _u.failed : 0;
+                _lost = _u ? _u.malformed + _u.noNight + _u.badDate + _u.failed : 0;
               if (_lost) {
                 var _why = [];
                 if (_u.malformed) _why.push(_u.malformed + ' do not parse');
                 if (_u.noNight) _why.push(_u.noNight + ' hold no night');
+                if (_u.badDate) _why.push(_u.badDate + ' hold a date that is not YYYY-MM-DD');
                 if (_u.failed) _why.push(_u.failed + ' could not be read as a night');
                 if (!window._csvParseErrors) window._csvParseErrors = [];
                 window._csvParseErrors.push(
@@ -924,13 +925,16 @@
             var _jsonWhy = 'JSON with no night in it \u2014 no date field and no OxyDex export envelope, so it was not loaded.';
             try {
               var single = JSON.parse(text);
-              if (single && single.date) {
+              if (single && single.date && oxyNightDateOk(single.date)) {
                 resolve([single]);
                 return;
               }
+              if (single && single.date) _jsonWhy = 'the date of its night is not YYYY-MM-DD, so it was not loaded.';
             } catch (e2) {
               _jsonWhy = 'starts like JSON but does not parse (' + String((e2 && e2.message) || e2) + '), so it was not loaded.';
             }
+            var _uAll = /** @type {any} */ (nights).unloaded;
+            if (_uAll && _uAll.badDate) _jsonWhy = _uAll.badDate + ' of ' + _uAll.lines + ' lines hold a date that is not YYYY-MM-DD, and no line loaded.';
             if (!window._csvParseErrors) window._csvParseErrors = [];
             window._csvParseErrors.push((file && file.name ? escHTML(file.name) + ': ' : '') + escHTML(_jsonWhy));
             resolve(null);
@@ -1146,6 +1150,9 @@
        session forward only where the stamps never carried a date of their own. One counter, read
        after the loop. */
     var _timeOnlyStamps = 0;
+    /* CLOCK CONTRACT §1 — the zone offset that the stamps state. `undefined` before the first row; one
+       row that disagrees, or that states none, makes it null for the file and it stays null. */
+    var _fileOffset;
     // CLOCK CONTRACT §3 — resolve the file's date order ONCE, before parsing any row. O2Ring ships BOTH
     // DD/MM/YYYY and MM/DD/YYYY; deciding per-row lets an MM/DD file flip order mid-file (06/12 → Dec 6,
     // then 06/13 → Jun 13), which runs the clock BACKWARD and collapses the night's ODI to 0.
@@ -1282,6 +1289,8 @@
       }
       if (O2_TIME_ONLY_RE.test(tStr)) _timeOnlyStamps++;
       _prevTMs = _ts.tMs;
+      if (_fileOffset === undefined) _fileOffset = _ts.offsetMin;
+      else if (_fileOffset !== _ts.offsetMin) _fileOffset = null;
       rows.push({ tMs: _ts.tMs, t: new Date(_ts.tMs), spo2: spo2, hr: hr, motion: motion, pi: pi });
     }
     /* §∅ — HOW THE COLUMNS WERE CHOSEN TRAVELS WITH THE ROWS. A named header and a positional guess
@@ -1299,6 +1308,8 @@
        sites in this file hand `rows` straight to `processNight`, which copies it onto the night. */
     if (_pulseNulled > 0) /** @type {any} */ (_dropped).pulseNulled = _pulseNulled;
     /** @type {any} */ (rows).rowsDropped = _dropped;
+    // The zone offset of the file, in minutes east of UTC. Null for no zone, and for zones that disagree.
+    /** @type {any} */ (rows).offsetMin = _fileOffset === undefined ? null : _fileOffset;
     /* The shape rides the array beside `columnSource`, under the same limit documented there: a
        `map`, `slice`, `filter` or spread returns a plain array and loses it. */
     /** @type {any} */ (rows).stampShape = rows.length ? (_timeOnlyStamps === rows.length ? 'time-only' : _timeOnlyStamps > 0 ? 'mixed' : 'dated') : null;
@@ -1337,6 +1348,7 @@
     if (!cuts.length) return [rows];
     var _colSrc = /** @type {any} */ (rows).columnSource;
     var _shape = /** @type {any} */ (rows).stampShape;
+    var _offset = /** @type {any} */ (rows).offsetMin;
     var _fileDropped = /** @type {any} */ (rows).rowsDropped || null;
     var bounds = [0];
     for (var c = 0; c < cuts.length; c++) bounds.push(cuts[c].at);
@@ -1373,6 +1385,7 @@
          session, never a zero — and the file's own count rides `sessionSplit.fileRowsDropped`. */
       if (_colSrc !== undefined) /** @type {any} */ (seg).columnSource = _colSrc;
       if (_shape !== undefined) /** @type {any} */ (seg).stampShape = _shape;
+      if (_offset !== undefined) /** @type {any} */ (seg).offsetMin = _offset;
       /** @type {any} */ (seg).sessionSplit = { index: sg, count: bounds.length - 1, reason: reason, rolledDays: days, fileRowsDropped: _fileDropped };
       out.push(seg);
     }
@@ -2616,6 +2629,23 @@
     // ∅ `null < 3` is TRUE, so a refused ODI-4 scored the "low ODI despite high PB burden" point.
     if (odi4 && _has(odi4.rate) && odi4.rate < 3 && osc && osc.episodeCount >= 5) cs++;
     cs = Math.min(3, cs);
+    /* ∅ (row 2026-12-25-oxydex-gives-no-sign-for-an-unread-indicator-or-axis) — "no indicator was met" and
+       "no indicator could be read" both gave 0. An indicator is READ when its inputs decide the answer:
+       one measured input that rules it out is sufficient. With none read the score is null. */
+    var ep = osc && _has(osc.episodeCount) ? osc.episodeCount : null;
+    var odiRate = odi4 && _has(odi4.rate) ? odi4.rate : null;
+    var arousalMet = !!(
+      flags &&
+      flags.some(function (f) {
+        return f.code.indexOf('BLUNTED_AROUSAL') >= 0;
+      })
+    );
+    var csRead = [
+      !!(pbMet && pbMet.pbCycleLen != null) || (ep != null && ep < 1),
+      arousalMet || (ep != null && (ep < 6 || !!(cross && cross.divergePct != null))),
+      !!(cross && cross.crcIdx != null),
+      (odiRate != null && (odiRate >= 3 || ep != null)) || (ep != null && ep < 5)
+    ].filter(Boolean).length;
 
     /* THE LIKELIHOOD LADDER IS WITHDRAWN (OXYDEX-PB-OVERCALL-FOLLOWUPS §2).
        The CS ladder read `['Unlikely', 'Possible', 'Probable', 'Likely']` and were indexed by a 0-3
@@ -2632,7 +2662,12 @@
        context line at the one-line impression, which the parent already tempered. */
     var csLabels = ['0/3 indicators', '1/3 indicators', '2/3 indicators', '3/3 indicators'];
     // The UARS count beside it left on 2026-12-25 (#25122 card 8): no source gives its criteria.
-    return { csScore: cs, csLabel: csLabels[cs] };
+    // The label states the count of read indicators only when it is short of the four.
+    return {
+      csScore: csRead ? cs : null,
+      csLabel: csRead ? csLabels[cs] + (csRead < 4 ? ' (' + csRead + ' of 4 read)' : '') : 'no indicator could be read',
+      csRead: csRead
+    };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -3964,7 +3999,7 @@
            read the identical sentence twice ("… CS pattern indicators 3/3 — screening signal, no
            periodicity test; CS pattern indicators 3/3 — screening signal, no periodicity test."). The
            lead carries the count; the context line carries the caveat, once. */
-        return n.patScore ? 'CS indicators ' + n.patScore.csScore + '/3' : 'CS unavailable';
+        return n.patScore && n.patScore.csScore != null ? 'CS indicators ' + n.patScore.csScore + '/3' : 'CS unavailable';
       },
       hrnDip: function () {
         return n.hrnDip ? 'blunted nocturnal HR dip ' + n.hrnDip.hrnDip + '%' : 'HR dip unavailable';
@@ -4732,6 +4767,8 @@
        reaches the night without a second parse. A night built from an already-parsed array carries
        no count, and `null` says so. */
     night_obj.rowsDropped = /** @type {any} */ (rows).rowsDropped || null;
+    // Clock Contract §1 — the zone offset of the stamps, from the same array. 0 is UTC, so no `||` here.
+    night_obj.offsetMin = /** @type {any} */ (rows).offsetMin != null ? /** @type {any} */ (rows).offsetMin : null;
     /* OXS-1 F1 — A NIGHT CUT OUT OF A LONGER FILE SAYS SO, with the reason its session starts and the
        days the roll moved it. The field is conditional, so a one-session file's bytes do not move. */
     var _sessSplit = /** @type {any} */ (rows).sessionSplit;
@@ -4796,6 +4833,10 @@
       }
     }
     night_obj.summary = computeSmartSummary(night_obj);
+    /* ∅ the cross-night trend drops an absent value, and it could not say why (board #25452 O2). Written only
+       when a value is absent, so a night with all seven keeps its export bytes. */
+    var _absent = oxyAbsentReasons(night_obj);
+    if (_absent) night_obj.absentReasons = _absent;
     /* THE CRITERION TRAVELS WITH THE NUMBER — but only when it is not the shipped one. `stats` and this
        object are serialized WHOLESALE into the export, so an always-present `odiCriterion` would move
        EVERY night's export bytes, including the committed provenance fixtures (the same reason
@@ -7209,6 +7250,30 @@
     });
 
     return { sleepEff: sleepEff, wasoWindows: wasoWindows, wasoPct: wasoPct, posShifts: posShifts };
+  }
+
+  /* Why each cross-night metric of a night is absent, keyed by the metric id of `oxydex-cross.js`, or null when
+     all seven have a value. Each cause is the refusal of the builder that wrote the null: no measured SpO₂ or
+     pulse sample, under 60 measured seconds for the ODI, no usable motion column, no component for the NSI,
+     and no recorded minutes for the PB index. An absent value whose cause is none of these gets no reason. */
+  function oxyAbsentReasons(n) {
+    var st = n.stats || {},
+      out = {},
+      noSpo2 = st.spo2MeasuredSec === 0;
+    if (!n.odi4 || n.odi4.rate == null) {
+      if (noSpo2) out.odi4 = 'no-measured-spo2';
+      else if (st.spo2MeasuredSec < 60) out.odi4 = 'under-60-measured-seconds';
+    }
+    if (st.meanSpo2 == null && noSpo2) out.meanSpo2 = 'no-measured-spo2';
+    if (st.t90pct == null && noSpo2) out.t90 = 'no-measured-spo2';
+    if (n.comp && n.comp.nsi == null && n.comp.nsiComponents === 0) out.nsi = 'no-measured-component';
+    if ((!n.motSleep || n.motSleep.sleepEff == null) && n.sleepWakeReason) out.sleepEff = n.sleepWakeReason;
+    if (st.meanHr == null) out.meanHr = 'no-measured-pulse';
+    var min = st.recordedMin != null ? st.recordedMin : st.durationMin;
+    if (n.osc && n.osc.episodeCount == null) {
+      if (noSpo2) out.pbIndex = 'no-measured-spo2';
+    } else if (n.osc && !(min > 0)) out.pbIndex = 'no-recorded-minutes';
+    return Object.keys(out).length ? out : null;
   }
 
   // 4. CROSS-SIGNAL — 4 combined SpO2+HR metrics
@@ -10591,6 +10656,15 @@
   // ═══════════════════════════════════════════
   // JSONL IMPORT — load pre-processed night summaries
   // ═══════════════════════════════════════════
+  /* The night key is a calendar day `YYYY-MM-DD` from the clock, or the word this node writes when no row held a
+     stamp. No other text is a date, so the loader refuses it and never prints it. */
+  function oxyNightDateOk(d) {
+    if (d === 'Unknown') return true;
+    var m = typeof d === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+    if (!m) return false;
+    // `Date.UTC` moves 31 February to March, so the date must read back as it was written
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toISOString().slice(0, 10) === d;
+  }
   function parseJSONL(text) {
     var results = [];
     // Accept a top-level JSON array (the unified _summary.json export) by
@@ -10613,7 +10687,7 @@
     /* ∅ Shrike 2628 F2 — each line that did not load is counted by its reason, so a file that
        loads one night does not lose its other lines in silence. The count rides on the array as
        `unloaded`, which no array method or JSON copy carries on. */
-    var unloaded = { lines: 0, malformed: 0, noNight: 0, failed: 0 };
+    var unloaded = { lines: 0, malformed: 0, noNight: 0, badDate: 0, failed: 0 };
     Object.defineProperty(results, 'unloaded', { value: unloaded, enumerable: false });
     lines.forEach(function (line) {
       line = line.trim();
@@ -10628,11 +10702,16 @@
           unloaded.noNight++;
           return;
         }
+        if (!oxyNightDateOk(obj.date)) {
+          unloaded.badDate++;
+          return;
+        }
         var s = obj.stats;
         // Reconstruct night object compatible with renderAll/nightRowInner/nightDetail
         var night = {
           date: obj.date,
           t0Ms: obj.t0Ms != null ? obj.t0Ms : s.startTs != null ? s.startTs : null,
+          offsetMin: obj.offsetMin != null ? obj.offsetMin : null,
           fname: obj.file || obj.date,
           stats: {
             /* §∅ — `|| 0` made a night whose duration was NEVER RECORDED identical to a zero-duration
@@ -10681,6 +10760,8 @@
                below needs it, and an import that dropped it rebuilt T95 and T90 seconds over the
                rows, absences included. Null when the export carried none, never `n`. */
             nSpo2: s.nSpo2 != null && isFinite(s.nSpo2) ? s.nSpo2 : null,
+            // OX-7 S2: the count that the page prints beside T90; a stored night without one has none
+            spo2MeasuredSec: s.spo2MeasuredSec != null ? s.spo2MeasuredSec : null,
             artifactHrCleaned: s.artifactHrCleaned != null ? s.artifactHrCleaned : null,
             artifactSpikesRemoved: s.artifactSpikesRemoved != null ? s.artifactSpikesRemoved : null
           },
@@ -10714,7 +10795,7 @@
                 sdsd: obj.hrv.sdsd != null ? obj.hrv.sdsd : null,
                 sdsdReason: obj.hrv.sdsdReason || null,
                 maxHr: obj.hrv.maxHr != null ? obj.hrv.maxHr : null,
-                n: obj.hrv.n || null
+                n: obj.hrv.n != null ? obj.hrv.n : null
               }
             : null,
           spikes: (function () {
@@ -10852,6 +10933,7 @@
           spk50Rec: (obj.newMetrics || {}).spk50Rec || null,
           stageProxy: (obj.newMetrics || {}).stageProxy || null,
           sleepWake: (obj.newMetrics || {}).sleepWake || null,
+          ...(obj.absentReasons && typeof obj.absentReasons === 'object' ? { absentReasons: obj.absentReasons } : {}),
           ...((obj.newMetrics || {}).sleepWakeReason ? { sleepWakeReason: obj.newMetrics.sleepWakeReason } : {}),
           vo2est: (function () {
             var v = (obj.newMetrics || {}).vo2est || null;
@@ -10976,6 +11058,10 @@
     //     parse path, no recompute beyond the deterministic stored-scalar MOS/AHI derive parseJSONL
     //     already does (every nights[] element carries obj.date && obj.stats, so each rebuilds).
     var carrier = Array.isArray(json.nights) ? json.nights : json.date && json.stats ? [json] : [];
+    var badDates = carrier.filter(function (el) {
+      return el && el.date && el.stats && !oxyNightDateOk(el.date);
+    }).length;
+    if (badDates) return { ok: false, reason: 'bad-date', message: 'This export holds ' + badDates + ' night(s) with a date that is not YYYY-MM-DD, so OxyDex did not load it.' };
     var nights = typeof parseJSONL === 'function' ? parseJSONL(JSON.stringify(carrier)) : [];
     // Mark review-mode on each reconstructed night (the renderer greys raw-only panels + the dashboard
     // takes the review chrome) and PREFER the export's STORED summary over parseJSONL's deterministic
@@ -11486,6 +11572,8 @@
     return {
       date: n.date,
       t0Ms: n.t0Ms != null ? n.t0Ms : null,
+      // Present only when the stamps state a zone, so the bytes of a night with no zone do not move.
+      ...(n.offsetMin != null ? { offsetMin: n.offsetMin } : {}),
       // The tripwire's own verdict travels with the night (DEVICE-TIME-HANDLING §U3); the two detail
       // lists only when a seam fired, so a clean night's bytes carry one small object, not three.
       clockSeamScan: n.clockSeamScan || null,
@@ -11505,6 +11593,7 @@
       /* RICH ONLY, and per night for the reason `coverage` is: a quality claim describes ONE recording.
          A caller that does not ask gets the same bytes as before the key existed. */
       ...(opts.rich ? _oxySqKeys(n, _ecgFusion) : {}),
+      ...(n.absentReasons ? { absentReasons: n.absentReasons } : {}),
       ...(n.sessionSplit ? { sessionSplit: n.sessionSplit } : {}),
       ...(n.startSource ? { startSource: n.startSource } : {}),
       ...(Array.isArray(n.clockSeams) && n.clockSeams.length ? { clockSeams: n.clockSeams } : {}),
@@ -11672,8 +11761,9 @@
           node: 'OxyDex',
           conf: oxyDesatConf(d),
           /* roadmap §2/§3 — the event names the night that produced it: `inputHash` is the recording's
-             contentId, `evidenceRef` the attached acquisition envelope's session_id (null + reason on a
-             CSV/legacy input). `t`-only / ref-less legacy consumers keep working. */
+             contentId, `evidenceRef` the attached acquisition envelope's session_id (null on a CSV/legacy
+             input). The event carries no reason for a null: the measurement blocks of the same night do, as
+             `envelopeReason` and `inputReason`. `t`-only / ref-less legacy consumers keep working. */
           evidenceRef: n.acquisitionEvidence && n.acquisitionEvidence.session_id ? String(n.acquisitionEvidence.session_id) : null,
           inputHash: n.contentId != null ? n.contentId : null,
           /* `tMs` is the NADIR — the event's instant for scoring, and that stays the contract. But the
@@ -11780,6 +11870,12 @@
          the zeros. `_pulseOrNull` is the SAME band `parseCSV` reads, so the two roads now agree. */
       out.push({ tMs: r.tMs, t: new Date(r.tMs), spo2: r.spo2, hr: _pulseOrNull(r.hr), motion: r.motion == null ? null : r.motion, pi: r.pi == null ? null : r.pi });
     }
+    /* THE PARSER'S OWN FACTS RIDE THE ARRAY, and this copy lost them: a file with half its rows out of
+       range reached the export as `rowsDropped: null`, which says that nobody counted. Copied as they
+       stand. A row that the loop above skips is no parser drop, so it is not added to the count. */
+    ['columnSource', 'rowsDropped', 'stampShape', 'offsetMin'].forEach(function (k) {
+      if (arr[k] !== undefined) /** @type {any} */ (out)[k] = arr[k];
+    });
     return out;
   }
   function _oxyRowsFromInput(input) {
@@ -12039,9 +12135,45 @@
     return out;
   }
 
+  /* ∅ The axis key of the app's export. It was undefined for two or more nights and for a night with no
+     log, so the JSON had no key, as in an older export. A refused axis is `ok: false` with no rate, and
+     `ppmReason` names the cause. */
+  function oxyHostAxisBlock(nights) {
+    var one = nights && nights.length === 1 ? nights[0] : null;
+    var made = one ? oxyAttachHostAxis({ recording: {} }, one).recording.hostAxis : null;
+    if (made) return made;
+    var d = one && one.rtcDrift ? one.rtcDrift : null;
+    return {
+      ok: false,
+      applied: false,
+      source: d ? 'ring-clock-log' : null,
+      anchors: d && d.anchors != null ? d.anchors : null,
+      ppm: null,
+      ppmReason: d ? d.reason || 'no-axis' : one ? 'no-ring-clock-log' : nights && nights.length ? 'multiple-nights' : 'no-night'
+    };
+  }
+
+  /* Why a night is not built, by name (RESIDUE 2026-12-23-oxycomputenight-refuses-a-coarse-file-with-no-reason).
+     `oxyComputeNight` answers null for each refusal, so its caller cannot tell an empty file from a
+     coarse one. This names the reason: `no-rows`, `cadence-too-coarse` with the words of
+     `oxyCadenceRefusal` as `detail`, or `multiple-sessions`. Null when the night is built. */
+  function _oxyRowsRefusal(rows) {
+    if (!rows || rows.length < 1) return { reason: 'no-rows', detail: 'the input holds no SpO2 row' };
+    var coarse = oxyCadenceRefusal(rows);
+    if (coarse) return { reason: 'cadence-too-coarse', detail: coarse };
+    /* `compute` answers ONE night. The app cuts a file of more than one session with this same splitter
+       before it analyses it; this road did not, so two nights became one night with one ODI. */
+    var sessions = _o2SplitSessions(rows).length;
+    return sessions > 1
+      ? { reason: 'multiple-sessions', detail: 'the file holds ' + sessions + ' recording sessions, and this page reads one night from a file; open the file in OxyDex, which reads each session' }
+      : null;
+  }
+  function oxyComputeRefusal(input) {
+    return _oxyRowsRefusal(_oxyRowsFromInput(input));
+  }
   function oxyComputeNight(input, fname, epochWindow) {
     var rows = _oxyRowsFromInput(input);
-    if (!rows || rows.length < 1 || oxyCadenceRefusal(rows)) return null;
+    if (_oxyRowsRefusal(rows)) return null;
     return processNight(rows, fname || null, { settle: true, epochWindow: epochWindow || null });
   }
 
@@ -12052,7 +12184,13 @@
     opts = opts || {};
     var fname = opts.fname || (input && input.provenance && input.provenance.files && input.provenance.files[0]) || (input && input.fname) || null;
     var night = oxyComputeNight(input, fname, opts.epochWindow);
-    if (!night) return null;
+    // `opts.refusal === true` asks for the reason by name, in the `{ refused, reason }` shape of
+    // signal-orchestrate. Without it the answer stays null, so each older caller reads what it read.
+    if (!night) {
+      if (opts.refusal !== true) return null;
+      var why = oxyComputeRefusal(input) || { reason: 'night-not-built', detail: null };
+      return { refused: true, reason: why.reason, detail: why.detail };
+    }
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null;
     var el = oxyBuildNightElement(night, {
       provenance: opts.provenance !== undefined ? opts.provenance : null,
@@ -12083,7 +12221,7 @@
         source: 'spo2',
         startEpochMs: t0,
         ...oxySettleExportKeys(night),
-        offsetMin: opts.offsetMin != null ? opts.offsetMin : null,
+        offsetMin: opts.offsetMin != null ? opts.offsetMin : night.offsetMin,
         durationMin: night.stats ? night.stats.durationMin : null,
         beats: night.stats ? night.stats.n : null,
         coveragePct: null,
@@ -12164,12 +12302,14 @@
     return _out;
   };
   OxyDex.computeNight = oxyComputeNight;
+  OxyDex.computeRefusal = oxyComputeRefusal;
   OxyDex.buildNightElement = oxyBuildNightElement;
   OxyDex.signalQuality = oxySignalQuality;
   OxyDex.SQ_NO_CENSUS = OXY_SQ_NO_CENSUS;
   OxyDex.sqCensus = oxySqCensus;
   OxyDex.rtcDrift = _oxyRtcDrift;
   OxyDex.attachHostAxis = oxyAttachHostAxis;
+  OxyDex.hostAxisBlock = oxyHostAxisBlock;
   OxyDex.buildMeasurementBlocks = oxyBuildMeasurementBlocks;
   OxyDex.bundleCodeIdentity = oxyBundleCodeIdentity;
   OxyDex.buildGangliorEvents = oxyBuildGangliorEvents;
@@ -12302,7 +12442,9 @@
       var first = +c[3];
       var n = +c[4];
       var ch = (c[1] || '').trim();
-      var row = { stream: ch, value: +c[2], first: first, n: n };
+      // ∅ An empty value field is not a run held at 0: the run stays, and its value is null.
+      var held = /\S/.test(c[2]) && isFinite(+c[2]) ? +c[2] : null;
+      var row = { stream: ch, value: held, first: first, n: n };
       out.rows.push(row);
       if (!out.byChannel[ch]) out.byChannel[ch] = [];
       out.byChannel[ch].push(row);
@@ -13008,6 +13150,7 @@
     _oxyEnsureRows,
     _oxyRowsFromInput,
     oxyComputeNight,
+    oxyComputeRefusal,
     // Exposed so the SpO2 series can be gated directly. Nothing else consumes it — the export path
     // reaches it through processNight — but a field that ships ungated is a field nobody is defending.
     oxyBuildSpo2Series,

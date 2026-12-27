@@ -205,7 +205,7 @@ function exportJSON() {
       rtcOffsetS: _aRTC,
       rtcVerifiedAtMs: _aRTCAt,
       rtcResetSuspect: _aRTCReset,
-      hostAxis: nights.length === 1 ? OxyDex.attachHostAxis({ recording: {} }, nights[0]).recording.hostAxis : undefined
+      hostAxis: OxyDex.hostAxisBlock(nights)
     },
     ganglior_events: _events,
     // INTEGRATOR-THREE-CORNERED-HAT §2 — top-level per-epoch HR+motion feed (single-night only,
@@ -560,7 +560,7 @@ function exportCSV() {
     }
     if (n.patScore) {
       var ps = n.patScore;
-      lines.push('', 'PATTERN SCORES', '  Cheyne-Stokes Score (0-3),' + ps.csScore, '  Cheyne-Stokes Label,' + ps.csLabel);
+      lines.push('', 'PATTERN SCORES', '  Cheyne-Stokes Score (0-3),' + csvNum(ps.csScore), '  Cheyne-Stokes Label,' + ps.csLabel);
     }
     var _hasSP = n.dfa || n.fft || n.hrEnt || n.spo2Ent || n.ssi;
     if (_hasSP) {
@@ -697,7 +697,7 @@ function exportCSV() {
         // §∅ (Tern #23957) — the covered count is the denominator, as on the card; oxydex-fusion.js owns the text.
         ...oxyConfirmedApneaCsv(_F),
         '  Desat→Arousal Latency (s),' + (_F.medLat != null ? _F.medLat : ''),
-        '  Apnea Type,' + (_F.apneaType || ''),
+        '  Apnea Type,' + (_F.apneaType || (_F.apneaTypeReason ? 'not given (' + _F.apneaTypeReason + ')' : '')),
         '  Hypoxic Dose / Event (%-min),' + (_F.dosePerEv != null ? _F.dosePerEv : ''),
         '  Pulse vs ECG HR Δ (bpm),' + (_F.hrDelta != null ? _F.hrDelta : ''),
         '  Real rMSSD (ms),' + (_F.t.rmssd != null ? _F.t.rmssd : ''),
