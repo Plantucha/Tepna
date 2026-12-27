@@ -5773,7 +5773,7 @@ def test_a_RESET_FAILS_the_band_and_names_what_it_cost(tmp_path):
     """A reset means the disciplined time was LOST, so no offset after it describes the clock we set.
     ⚠️ SYNTHETIC BY NECESSITY: the mirror holds ZERO resets in 620 logs, so this arm has never fired on
     real data. The band says so in its own comment rather than let a FAIL imply otherwise."""
-    rows = [(0.0, "push", None), (120.0, "read", -0.5), (3000.0, "reset", None), (3600.0, "read", -0.4)]
+    rows = [(0.0, "push", None), (120.0, "read", -0.5), (3000.0, "reset-suspect", -95.0), (3600.0, "read", -0.4)]
     out = _rtc(tmp_path, rows)
     assert out["status"] == "FAIL", out
     assert "RESET 1 time(s)" in out["reason"], out["reason"]
@@ -5848,7 +5848,7 @@ def test_EVERY_SESSION_LOG_IS_READ_because_the_ring_writes_one_per_session(tmp_p
     reading a single file is not reading the night. The reset below sits in the SECOND log: a reader that
     stopped at the first would pass the night."""
     _rtclog(tmp_path, [(0.0, "push", None), (600.0, "read", -0.5)], name=RING_BASE)
-    _rtclog(tmp_path, [(3000.0, "reset", None)], name="Wellue_O2Ring-S_S8AW2100_20260920234000")
+    _rtclog(tmp_path, [(3000.0, "reset-suspect", -95.0)], name="Wellue_O2Ring-S_S8AW2100_20260920234000")
     out = si.rtc_band(str(tmp_path), "O2Ring-S", T0, T0 + dt.timedelta(hours=8))
     assert out["status"] == "FAIL", out
     assert "RESET" in out["reason"]
@@ -5863,10 +5863,10 @@ def test_THE_RTC_LOG_OF_A_NIGHT_THAT_STARTS_AFTER_MIDNIGHT_IS_READ_from_the_morn
     night, morning = tmp_path / "2026-09-20", tmp_path / "2026-09-21"
     night.mkdir()
     morning.mkdir()
-    _rtclog(night, [(-18 * 3600.0, "reset", None)], name="Wellue_O2Ring-S_S8AW2100_20260920050000")
+    _rtclog(night, [(-18 * 3600.0, "reset-suspect", -95.0)], name="Wellue_O2Ring-S_S8AW2100_20260920050000")
     rows = [(5400.0, "push", None), (9000.0, "read", -0.4), (16200.0, "read", -0.6)]
     _rtclog(morning, rows, name="Wellue_O2Ring-S_S8AW2100_20260921003000")
-    _rtclog(morning, [(14 * 3600.0, "reset", None)], name="Wellue_O2Ring-S_S8AW2100_20260921130000")
+    _rtclog(morning, [(14 * 3600.0, "reset-suspect", -95.0)], name="Wellue_O2Ring-S_S8AW2100_20260921130000")
     ev = si.rtc_events(str(night), "O2Ring-S")
     assert [k for _, k, _ in ev] == ["push", "read", "read"], ev
     out = si.rtc_band(str(night), "O2Ring-S", T0, T0 + dt.timedelta(hours=8))
@@ -5922,6 +5922,7 @@ def test_AN_RTC_READ_WITH_NO_OFFSET_MEASURED_NOTHING(tmp_path):
         "Phone timestamp;event;rtc_offset_s\n"
         "2026-09-20T23:00:01;read;\n"
         "2026-09-20T23:00:02;read;not-a-number\n"
+        "2026-09-20T23:00:02;read;0.9X\n"  # a damaged number is not the number in front of the damage
         "2026-09-20T23:00:03;read;0.7\n"
         "2026-09-20T23:00:04;push;\n"
     )
@@ -6118,11 +6119,11 @@ def test_RTC_EVENTS_ARE_ORDERED_BY_TIME_and_ties_keep_their_file_order(tmp_path)
     (tmp_path / f"{RING_BASE}_RTCLOG.csv").write_text(
         "Phone timestamp;event;rtc_offset_s\n"
         "2026-09-20T23:00:05;read;0.4\n"  # LATER, written first
-        "2026-09-20T23:00:01;reset;\n"
+        "2026-09-20T23:00:01;reset-suspect;-95.0\n"
         "2026-09-20T23:00:01;push;\n"  # a tie with the reset, and `push` > `reset` alphabetically
     )
     ev = si.rtc_events(str(tmp_path), "O2Ring-S")
-    assert [k for _t, k, _v in ev] == ["reset", "push", "read"], ev
+    assert [k for _t, k, _v in ev] == ["reset-suspect", "push", "read"], ev
     assert ev[0][0] == ev[1][0], "the first two really are a tie"
 
 
@@ -7866,3 +7867,243 @@ def test_ENDS_IN_BAND_reads_a_boundary_row_in_the_FLOATING_frame_of_its_band(mon
         assert inside is True, f"a gap ending 1 s inside the band was dropped when read through {zone}"
         past = si._ends_in_band({"at": edge, "s": 60.0, "file": None}, band)
         assert past is False, f"a gap ending AT the band's end was kept when read through {zone}"
+
+
+# ── a reset of the ring clock, by its real name and its span (Tern #23726, read 27 J1) ──────────────────
+
+RESET = "reset-suspect"
+
+
+def test_the_band_reads_the_WORD_THAT_THE_DAEMON_WRITES():
+    import writers
+
+    assert writers.RTC_RESET_EVENT == RESET
+
+
+def test_a_RESET_names_its_offset_and_the_read_before_it(tmp_path):
+    rows = [(0.0, "push", None), (120.0, "read", -0.5), (3000.0, RESET, -95.0), (3600.0, "read", -0.4)]
+    out = _rtc(tmp_path, rows)
+    assert out["reason"] == (
+        "the RTC was RESET 1 time(s) this night, first seen at 23:50:00 (-95.0 s off the host, "
+        "after the read at 23:02:00) — the disciplined time was lost"
+    ), out["reason"]
+
+
+def test_a_RESET_with_no_read_before_it_says_so(tmp_path):
+    out = _rtc(tmp_path, [(60.0, RESET, 7200.0), (600.0, "read", -0.4)])
+    assert (
+        out["status"] == "FAIL" and "(+7200.0 s off the host, with no read before it in the logs)" in out["reason"]
+    ), out
+
+
+def _resets(*rows, end=1000.0):
+    ev = [(T0 + dt.timedelta(seconds=s), k, None if k == "push" else -95.0) for s, k in rows]
+    return [(at - T0).total_seconds() for _prev, at, _off in si.rtc_resets(ev, T0, T0 + dt.timedelta(seconds=end))]
+
+
+def test_a_reset_BEFORE_the_worn_interval_fails_it_unless_a_push_came_before_the_start():
+    """The row gives the time of the read that saw the jump. Ruling: a push before the worn start repairs it."""
+    assert _resets((-900, "read"), (-600, RESET)) == [-600.0], "no push set the clock again"
+    assert _resets((-900, "read"), (-600, RESET), (-300, "push")) == [], "a push before the worn start did"
+    assert _resets((-900, "read"), (-600, RESET), (0, "push")) == [], "a push AT the worn start is in time"
+    assert _resets((-900, "read"), (-600, RESET), (1, "push")) == [-600.0], "one second later it is not"
+    assert _resets((-950, "push"), (-900, "read"), (-600, RESET)) == [-600.0], "a push before the reset repairs nothing"
+
+
+def test_a_reset_seen_IN_the_worn_interval_fails_it_also_with_a_push_after_it():
+    assert _resets((-900, "read"), (300, RESET), (301, "push")) == [300.0]
+    assert _resets((-900, "read"), (0, RESET), (0.5, "push")) == [0.0], "a read AT the start is inside"
+
+
+def test_the_SPAN_of_a_reset_seen_after_the_worn_end_reaches_back_into_it():
+    """The reset lies between two reads. When the first one is inside the wear, the reset can be too."""
+    assert _resets((900, "read"), (1500, RESET)) == [1500.0]
+    assert _resets((1000, "read"), (1500, RESET)) == [1500.0], "a read AT the worn end touches it"
+    assert _resets((1001, "read"), (1500, RESET)) == [], "the whole span is after the wear"
+
+
+def test_a_PUSH_INSIDE_THE_SPAN_is_our_own_correction_and_no_reset():
+    assert _resets((100, "read"), (200, "push"), (300, RESET)) == []
+    assert _resets((200, "push"), (300, RESET)) == [], "and with no read before it"
+    assert _resets((100, "push"), (100, "read"), (300, RESET)) == [], "a push at the time of the read before"
+    assert _resets((100, "read"), (300, "push"), (300, RESET)) == [], "a push at the time of the row"
+    assert _resets((50, "push"), (100, "read"), (300, RESET)) == [300.0], "a push before that read explains nothing"
+    assert _resets((100, "read"), (300, RESET), (400, "push")) == [300.0]
+
+
+def test_a_second_reset_reads_the_first_one_as_the_read_before_it():
+    assert _resets((-900, "read"), (-600, RESET), (-300, "push"), (300, RESET)) == [], "that push is in its span"
+    assert _resets((100, RESET), (300, RESET)) == [100.0, 300.0]
+
+
+def test_a_reset_that_a_push_explains_does_not_hide_the_NEXT_one():
+    """Each row gets its own judgement. The search does not stop at the first row that is no reset."""
+    assert _resets((100, "read"), (200, "push"), (300, RESET), (900, RESET)) == [900.0], "a push in the first span"
+    assert _resets((-900, "read"), (-800, RESET), (-700, "push"), (-600, "read"), (300, RESET)) == [300.0], (
+        "a push before the worn start repaired the first one"
+    )
+
+
+def test_the_BAND_gives_the_worn_START_to_the_reset_rule(tmp_path):
+    """The push before the worn start set the clock again, so the band does not fail for the reset before it."""
+    rows = [(-900.0, "read", -0.5), (-600.0, RESET, -95.0), (-300.0, "push", None), (600.0, "read", -0.4)]
+    out = _rtc(tmp_path, rows)
+    assert "RESET" not in out["reason"] and out["status"] != "FAIL", out
+
+
+# ── the shift search goes on after a recorded step (Tern #23726, read 27 J2) ────────────────────────────
+
+
+def _ms(sec):
+    return A5_T0_MS + sec * 1000.0
+
+
+def test_a_RECORDED_step_does_not_hide_a_SMALLER_one_that_nobody_recorded():
+    """🔴 The strongest shift was the only one that got a judgement. A recorded step of 30 s then passed the
+    night over a step of 5 s with no record, on each side of it."""
+    after = _scan([(0.0, 0.0), (400.0, 30_000.0), (1000.0, 35_000.0)], span_s=1500.0)
+    out = si.unrecorded_shift(after, [_ms(400)], 2.0)
+    assert out["status"] == "UNKNOWN" and f"+5 s persistent shift at {_at(1000.0)}" in out["reason"], out
+    before = _scan([(0.0, 0.0), (400.0, 5_000.0), (1000.0, 35_000.0)], span_s=1500.0)
+    out = si.unrecorded_shift(before, [_ms(1000)], 2.0)
+    assert out["status"] == "UNKNOWN" and f"+5 s persistent shift at {_at(400.0)}" in out["reason"], out
+
+
+def test_the_anchor_AT_the_recorded_step_belongs_to_the_side_after_it():
+    """The population is part of the answer. The side after the step is too short to hold a vantage, so one
+    anchor on the wrong side would show as one vantage more."""
+    scan = _scan([(0.0, 0.0), (400.0, 5_000.0), (800.0, 35_000.0)], span_s=900.0)
+    out = si.unrecorded_shift(scan, [_ms(800)], 2.0)
+    assert f"+5 s persistent shift at {_at(400.0)}" in out["reason"], out
+    assert out["vantages"] == 129, out
+
+
+def test_each_step_with_a_record_leaves_no_candidate():
+    scan = _scan([(0.0, 0.0), (400.0, 30_000.0), (1000.0, 35_000.0)], span_s=1500.0)
+    assert si.unrecorded_shift(scan, [_ms(400), _ms(1000)], 2.0) is None
+
+
+def test_of_two_shifts_with_no_record_the_STRONGER_one_is_named_on_either_side():
+    for levels, at in (
+        ([(0.0, 0.0), (400.0, 3_000.0), (1000.0, 33_000.0), (1600.0, 28_000.0)], 1600.0),
+        ([(0.0, 0.0), (400.0, -5_000.0), (1000.0, 25_000.0), (1600.0, 28_000.0)], 400.0),
+    ):
+        out = si.unrecorded_shift(_scan(levels, span_s=2100.0), [_ms(1000)], 2.0)
+        assert f"-5 s persistent shift at {_at(at)}" in out["reason"], out["reason"]
+
+
+def test_a_CONCEDED_step_does_not_hide_one_that_nobody_recorded():
+    scan = _scan([(0.0, 0.0), (400.0, 30_000.0), (1000.0, 35_000.0)], span_s=1500.0)
+    out = si.unrecorded_shift(scan, [_ms(400), _ms(400) + 1000.0], 2.0)
+    assert out["status"] == "UNKNOWN" and "+5 s persistent shift" in out["reason"], out
+
+
+def _two_segments(first, second):
+    """Two stretches with a re-anchor of 100 s between them, on one origin. Each is `(levels, span_s)`."""
+    a, b = _scan(first[0], span_s=first[1]), _scan([(0.0, 0.0), *second[0]], span_s=second[1])
+    shift = (first[1] + 100.0) * 1000.0
+    tail = [(h + shift, d + shift) for h, d in b["anchors"]]
+    b0, b1 = int((A5_T0_MS - 200_000) // si.A5_BIN_MS), int((tail[-1][0] + 200_000) // si.A5_BIN_MS)
+    bins = {k: int(2.0 * si.A5_BIN_S) for k in range(b0, b1 + 1)}
+    return dict(a, anchors=a["anchors"] + tail, row_bins=bins, last_row_ms=tail[-1][0] + 200_000)
+
+
+def test_a_shift_of_an_EARLIER_segment_stays_when_a_later_one_is_quiet():
+    """Each segment adds its findings and its vantages. The last segment does not replace them."""
+    step, quiet = ([(0.0, 0.0), (200.0, 4_000.0)], 400.0), ([], 400.0)
+    out = si.unrecorded_shift(_two_segments(step, quiet), [], 2.0)
+    assert out is not None and f"+4 s persistent shift at {_at(200.0)}" in out["reason"], out
+    alone = [
+        si.unrecorded_shift(_scan(*step[:1], span_s=400.0), [], 2.0)["vantages"],
+        si._a5_search([(h, 0.0) for h, _d in _scan([(0.0, 0.0)], span_s=400.0)["anchors"]], None)[1],
+    ]
+    assert out["vantages"] == sum(alone) and min(alone) > 0, (out["vantages"], alone)
+
+
+def test_of_two_segments_with_EQUAL_shifts_the_EARLIER_one_is_named():
+    step = ([(0.0, 0.0), (200.0, 4_000.0)], 400.0)
+    out = si.unrecorded_shift(_two_segments(step, ([(200.0, 4_000.0)], 400.0)), [], 2.0)
+    assert f"+4 s persistent shift at {_at(200.0)}" in out["reason"], out["reason"]
+
+
+def test_the_vantage_bins_are_as_wide_BEFORE_the_epoch_as_after_it():
+    """A made-up axis that crosses 0 ms. A division that rounds to 0 puts the two sides of 0 into one bin."""
+    seg = [(-405_000.0 + i * si.A5_BIN_MS, 0.0) for i in range(81)]
+    assert si._a5_strongest(seg) == (None, 81 - 9 - 12), "90 s before each vantage and 120 s after it"
+
+
+def test_two_conceded_steps_are_in_TIME_order_when_the_LARGER_one_is_first():
+    scan = _scan([(0.0, 0.0), (400.0, 30_000.0), (1000.0, 35_000.0)], span_s=1500.0)
+    out = si.unrecorded_shift(scan, [_ms(400), _ms(400) + 1000.0, _ms(1000), _ms(1000) + 1000.0], 2.0)
+    assert out["status"] == "PASS", out
+    tail = "2 records inside the window collapse to one, so the segment after the set decides"
+    assert out["reason"] == (
+        f"one recorded clock event at +30 s persistent shift at {_at(400.0)} — {tail}; "
+        f"one recorded clock event at +5 s persistent shift at {_at(1000.0)} — {tail}"
+    )
+    assert out["coverage"] == (
+        "400 s before the recorded clock-set carry no usable absolute time; "
+        "600 s before the recorded clock-set carry no usable absolute time"
+    )
+
+
+def test_TWO_conceded_steps_are_both_named_in_time_order():
+    """The larger one is found first and it is the later one, so the order comes from the time."""
+    scan = _scan([(0.0, 0.0), (400.0, 5_000.0), (1000.0, 35_000.0)], span_s=1500.0)
+    recs = [_ms(400), _ms(400) + 1000.0, _ms(1000), _ms(1000) + 1000.0]
+    out = si.unrecorded_shift(scan, recs, 2.0)
+    assert out["status"] == "PASS", out
+    first, second = out["reason"].split("; ")
+    assert _at(400.0) in first and _at(1000.0) in second, out["reason"]
+    assert out["coverage"].count("; ") == 1, out["coverage"]
+    assert (
+        out["vantages"] > si.unrecorded_shift(_scan([(0.0, 0.0), (700.0, 5_000.0)], span_s=1500.0), [], 2.0)["vantages"]
+    )
+
+
+# ── a file boundary that no clock log can place (Tern #23726, read 27 J4) ───────────────────────────────
+
+
+def _unplaced(tmp_path, last, first="2026-09-20T23:20:00", **audit):
+    _good_h10(tmp_path, **audit)
+    p = tmp_path / "LOSS-AUDIT.json"
+    obj = json.loads(p.read_text())
+    one, two = f"{BASE}_ECG.txt", "Polar_H10_02849638_20260920232000_ECG.txt"
+    obj["devices"][H10["name"]].update(
+        files=[{"file": one, "last": last}, {"file": two, "first": first}],
+        boundaries_unjudged=[{"after": one, "before": two, "reason": "clock-log-unreadable"}],
+    )
+    p.write_text(json.dumps(obj))
+    return _bands(tmp_path)[H10["name"]]["bands"]["continuity"]
+
+
+def test_a_BOUNDARY_WITH_NO_JUDGEMENT_inside_the_wear_is_UNKNOWN_and_not_a_pass(tmp_path):
+    out = _unplaced(tmp_path, "2026-09-20T23:01:00")
+    assert out["status"] == "UNKNOWN", out
+    assert out["reason"] == (
+        "1 file boundary(ies) inside the worn interval have no judgement — clock-log-unreadable, "
+        f"first after `{BASE}_ECG.txt`"
+    ), out["reason"]
+
+
+def test_a_boundary_whose_last_row_is_AT_the_worn_start_is_inside_the_wear(tmp_path):
+    assert _unplaced(tmp_path, "2026-09-20T23:00:00")["status"] == "UNKNOWN"
+
+
+def test_a_boundary_with_no_judgement_OUTSIDE_the_wear_or_with_no_row_on_a_side_is_no_question(tmp_path):
+    for i, (last, first) in enumerate(
+        (
+            ("2026-09-20T23:03:00", "2026-09-20T23:20:00"),  # AT the worn end: it lost nothing inside the wear
+            ("2026-09-20T22:59:59", "2026-09-20T23:20:00"),
+            (None, "2026-09-20T23:20:00"),
+            ("2026-09-20T23:01:00", None),
+        )
+    ):
+        d = tmp_path / str(i)
+        d.mkdir()
+        assert _unplaced(d, last, first)["status"] == "PASS", (last, first)
+
+
+def test_a_loss_that_IS_known_decides_before_the_boundary(tmp_path):
+    out = _unplaced(tmp_path, "2026-09-20T23:01:00", gaps=[("2026-09-20T23:01:00", 400, "unattributed")])
+    assert out["status"] == "FAIL", out

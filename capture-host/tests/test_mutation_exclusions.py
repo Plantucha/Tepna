@@ -799,7 +799,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # `_note_ending`. Their tests are in test_runner_in_turn.py, with faults planted by hand. +2, the whole delta.
     # 403 → 404 on 2026-12-27 (a config with no `web.host`, board #29204): `web_address`, which says so at the
     # start. Its tests are in test_web_address.py, and the call in `main()` has its own. +1, the whole delta.
-    assert n == 404, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 404 → 405 on 2026-12-24 (a failed 31-day stitch is seen, board #23726 P1): `_publish_stitch` puts the
+    # stitch of a poll in the journal and in the status. +1, which is the whole delta.
+    assert n == 405, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():
