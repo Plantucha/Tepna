@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="00963148ddf9" data-compute-hash="40791962b46d">
+<html lang="en" data-manifest-hash="59bd9b864a44" data-compute-hash="b8f208edb70f">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-EFxJpf4a4LaSP8SdbVtGaSiDGx+ykkUZI1DFn2ckytM=' 'sha256-FLPqZSO3ozlHQ7vPNGKUPwPBLlH6M17ebcSXOgOcIwg=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-NcrlU992zAbrhJf6nmiLZHhkoat8/oskma8HgY//Wug=' 'sha256-RKhl2py2mr4U5uBre9N0GixtKDyRpK5ZbjyN1f9LQWM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-lQ9HXS2tLioOHrwZ7YifOZeP9JugVeo6MR6kXoHGHaE=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0LUvPLSquzTRtlDPQNAp8s0NSLPpvdiMM/mPOz8/kdo=' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FnMleKsM91Av1pfvRM/mRwRiGFYzOfdGvBuuywh4BN0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-RKhl2py2mr4U5uBre9N0GixtKDyRpK5ZbjyN1f9LQWM=' 'sha256-ZLLQ7WRiWdCVUiQ5/uNpiivDcx4Bmyp8z656E1Kor1E=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mkXyJpXjnMa1U8m4S0ZtdeRS3yjtiBpCNRE0abjQQKU=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v5.0.0</title>
@@ -6701,7 +6701,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       goodDirection: 'down',
       depth: 'basic',
       evidence: 'measured',
-      cite: 'CA/usage h — device-scored. Elevated on CPAP may signal treatment-emergent central apnea (TECA); >5 warrants review / ASV eval'
+      cite: 'CA/usage h — device-scored. Elevated on CPAP may signal treatment-emergent central apnea (TECA); >5 warrants clinical review. This index does not select a therapy. Adaptive servo-ventilation (ASV) increased mortality in heart failure with LVEF ≤45 % and mostly central events in SERVE-HF (Cowie et al. 2015, N Engl J Med, doi:10.1056/NEJMoa1506459)'
     },
     obstructiveIndex: { label: 'Obstructive Index', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'OA/usage h — device-scored EVE' },
     hypopneaIndex: { label: 'Hypopnea Index', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'H/usage h — device-scored EVE' },
@@ -11026,6 +11026,125 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   }
 
   /* ════════════════════════════════════════════════════════════════════════
+   THE SIGN OF THE FLOW — read from the shape of the breaths, never corrected
+   Zero-crossing counting takes a rise as the start of inspiration. A flow of the opposite sign
+   swaps the two halves of each breath, and noise can then double the count while I:E reads normal,
+   so neither figure can show the fault. Two tests of the shape must agree:
+     A · the PAUSE at the end of expiration. The flow rests, then RISES. Turned over, it then falls.
+     B · the DECAY. Expiration peaks early and falls slowly, so the slow fall is in the negative lobe.
+   A pressure-support breath whose flow ends before the machine cycles, with a round expiration, has the
+   same shape as a turned flow. It reads `opposite` with a correct sign (Tern #28771), so `opposite`
+   names two causes and is no proof. All else is `unknown` with one reason. `spans` holds [onset, next onset] of each uncut breath, `ps`
+   and `pc` are the sums and the counts of the finite cells. Nothing here turns the signal over.
+   ════════════════════════════════════════════════════════════════════════ */
+  var CP_SIGN = { minFs: 10, minBreaths: 30, minPauseShare: 0.5, voteShare: 0.9, minLobeDiff: 0.1 };
+  function flowSign(ps, pc, fs, spans) {
+    var out = function (sign, reason) {
+      return { sign: sign, reason: reason };
+    };
+    if (!(fs >= CP_SIGN.minFs)) return out('unknown', 'flow-sign-slow-samples');
+    if (spans.length < CP_SIGN.minBreaths) return out('unknown', 'flow-sign-few-breaths');
+    var N = ps.length - 1,
+      h = Math.round(fs * 0.08), // half width of the 0.2 s mean
+      gap = Math.round(fs * 0.2), // how far beside the pause its two sides are read
+      rises = 0,
+      falls = 0,
+      diffs = [];
+    function at(i) {
+      var lo = Math.max(0, i - h),
+        hi = Math.min(N, i + h + 1);
+      return (ps[hi] - ps[lo]) / (pc[hi] - pc[lo]); // 0/0 is NaN when the window has no finite cell
+    }
+    // The share of a lobe's time over 20 % of its peak that comes after the peak.
+    function lobe(v, from, to, zero, dir) {
+      var pk = from;
+      for (var i = from; i < to; i++) if (dir * v[i] > dir * v[pk]) pk = i;
+      var cut = 0.2 * dir * (v[pk] - zero);
+      if (!(cut > 0)) return null;
+      var l = pk,
+        r = pk;
+      while (l > 0 && dir * (v[l - 1] - zero) > cut) l--;
+      while (r + 1 < v.length && dir * (v[r + 1] - zero) > cut) r++;
+      return r > l ? (r - pk) / (r - l) : null;
+    }
+    spans.forEach(function (sp) {
+      var len = sp[1] - sp[0],
+        v = [],
+        lo = Infinity,
+        hi = -Infinity,
+        head = sp[0],
+        i;
+      /* A quarter of a breath on each side, so both sides of a pause are in view: a long pause can sit
+         above the running mean, and the onset is then the start of the pause and not its end. */
+      while (head > 0 && sp[0] - head < len >> 2 && pc[head] > pc[head - 1]) head--;
+      var a = sp[0] - head,
+        b = a + len;
+      for (i = head; i < Math.min(N, sp[1] + (len >> 2)); i++) {
+        if (pc[i + 1] === pc[i]) break; // a NaN fails no comparison below, so an empty cell would read as a pause
+        v.push(at(i));
+      }
+      if (v.length < b) return;
+      for (i = a; i < b; i++) {
+        lo = Math.min(lo, v[i]);
+        hi = Math.max(hi, v[i]);
+      }
+      var range = hi - lo;
+      if (!(range > 0)) return;
+      /* The level where the breath rests, looked for in the middle half of its range: a plateau at the
+         top is a flow limit, not a pause. The level comes from the breath, so an offset moves nothing. */
+      var level = null,
+        most = 0;
+      for (var q = 0; q <= 40; q++) {
+        var lv = lo + range * (0.25 + q / 80),
+          c = 0;
+        for (i = a; i < b; i++) if (Math.abs(v[i] - lv) <= 0.05 * range) c++;
+        if (c > most) {
+          most = c;
+          level = lv;
+        }
+      }
+      var from = -1,
+        best = 0,
+        bestAt = 0;
+      v.forEach(function (x, j) {
+        if (level == null || Math.abs(x - level) > 0.06 * range) {
+          from = -1;
+          return;
+        }
+        if (from < 0) from = j;
+        if (j - from + 1 > best) {
+          best = j - from + 1;
+          bestAt = from;
+        }
+      });
+      var zero = (ps[sp[1]] - ps[sp[0]]) / len,
+        before = v[bestAt - gap],
+        after = v[bestAt + best - 1 + gap];
+      if (level != null && best >= 0.12 * len && best >= 0.4 * fs) {
+        // A side that is out of view is `undefined`, and each comparison with it is false: no vote.
+        if (before < level && after > level) {
+          rises++;
+          zero = level;
+        } else if (before > level && after < level) {
+          falls++;
+          zero = level;
+        }
+      }
+      var up = lobe(v, a, b, zero, 1),
+        down = lobe(v, a, b, zero, -1);
+      if (up != null && down != null) diffs.push(down - up);
+    });
+    var votes = rises + falls;
+    if (votes < CP_SIGN.minPauseShare * spans.length) return out('unknown', 'flow-sign-no-pause');
+    var pause = rises >= CP_SIGN.voteShare * votes ? 'expected' : falls >= CP_SIGN.voteShare * votes ? 'opposite' : null;
+    if (!pause) return out('unknown', 'flow-sign-mixed-pauses');
+    var d = diffs.length ? _p(diffs, 50) : 0;
+    if (Math.abs(d) < CP_SIGN.minLobeDiff) return out('unknown', 'flow-sign-lobes-alike');
+    if ((d > 0 ? 'expected' : 'opposite') !== pause) return out('unknown', 'flow-sign-tests-disagree');
+    return out(pause, pause === 'opposite' ? 'flow-sign-opposite' : null);
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
    FLOW-DERIVED BREATH DETECTION  (§3 — 25 Hz BRP Flow)
    Detrend (subtract a ~4 s running mean) then count negative→positive zero
    crossings of the detrended flow as inspiratory onsets (hysteresis on a noise
@@ -11051,6 +11170,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var breaths = 0,
       lastSign = 0,
       prevOnset = -1, // the last onset with no mask-off or non-finite sample since
+      spans = [], // [onset, next onset] of each uncut breath, for the sign
       ieRatios = [];
     /* CPAP-L4 — I:E IS TIMED PER BREATH. The former ratio counted samples above +noise over samples
        below −noise, so the slow end of an expiration sat inside the band and in NEITHER count: a true
@@ -11139,7 +11259,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (d > noise) {
         if (lastSign <= 0 && (lastCrossIdx < 0 || i - lastCrossIdx >= minBreathSamp)) {
           breaths++;
-          if (prevOnset >= 0) timeBreath(prevOnset, i);
+          if (prevOnset >= 0) {
+            timeBreath(prevOnset, i);
+            spans.push([prevOnset, i]);
+          }
           prevOnset = i;
           lastCrossIdx = i;
         }
@@ -11173,6 +11296,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
             ? 'no flow sample while the mask was on — no measured time to divide by'
             : 'mask never on — no measured time to divide by';
     var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
+    /* A flow that looks turned over gives no ratio, because its two halves can be swapped. The count
+       and the rate stay, and the page puts a note on them. The flow is not turned back. */
+    var sign = flowSign(ps, pc, fs, spans);
+    if (sign.sign === 'opposite') {
+      ieRatio = null;
+    }
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
        beside it. A fully finite lane carries no share, so its export does not move. */
@@ -11181,6 +11310,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       breathRate: breathRate,
       ieRatio: ieRatio,
       breathMaskOnSec: onSec,
+      flowSign: sign.sign,
+      flowSignReason: sign.reason,
       ...(breathRateReason ? { breathRateReason: breathRateReason } : {}),
       ...(nFinite < n ? { breathFiniteShare: +(nFinite / n).toFixed(3) } : {})
     };
@@ -11942,6 +12073,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     if (breath && breath.breathRateReason) metrics.breathRateReason = breath.breathRateReason;
     // ∅ 256 F2 — the detector's own reason wins, and the lane reason covers the call it refused to take.
     else if (flowLaneReason) metrics.breathRateReason = flowLaneReason;
+    /* The sign travels in each session, `expected` included, so an export without the key is an older
+       export and not a session that passed. A session the detector refused has no sign to state. */
+    var signed = breath && 'flowSign' in breath ? breath : null; // an early return of the detector carries no sign
+    metrics.flowSign = signed ? signed.flowSign : null;
+    metrics.flowSignReason = signed ? signed.flowSignReason : metrics.breathRateReason || 'flow-sign-no-breaths';
     if (breath && breath.breathFiniteShare != null) metrics.breathFiniteShare = breath.breathFiniteShare;
     // F8 — say WHERE the pressure lane came from only when it is not the usual one, and WHY usage is
     // unknown only when it is: a PLD-backed session's export is byte-identical to before.
@@ -12070,6 +12206,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            to `_pool` is what made the mask-off twin report null with maskOnSec 0. */
         breathMaskOnSec: breath ? breath.breathMaskOnSec : null,
         ieRatio: breath ? breath.ieRatio : null,
+        flowSign: metrics.flowSign,
+        flowSignReason: metrics.flowSignReason,
         eprDelta: eprDelta,
         maskOnLatency: metrics.maskOnLatency,
         mode: mode,
@@ -12444,6 +12582,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       snTokens = {};
     // ∅ Tern batch 214 (256 F2) — the same token pool for the flow lane the breath detector reads.
     var breathTokens = {};
+    var signs = { expected: 0, opposite: 0, unknown: 0 },
+      signTokens = {};
     /* Tern batch 191 S3 — the night sums what the sessions dropped, and only over the sessions that
        could answer. No session with a known set of runs leaves the sum `null`, never 0. */
     var annUnknown = 0,
@@ -12577,6 +12717,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         breathsRated += p.breathCount;
         breathPaired++;
       } else if (_bc) breathUnpaired++;
+      if (p.flowSign && signs[p.flowSign] != null) {
+        signs[p.flowSign]++;
+        if (p.flowSign === 'unknown') signTokens[p.flowSignReason || 'unstated'] = 1;
+      }
       // I:E is a ratio, so it pools as a usage-weighted mean, not a sum
       if (p.ieRatio != null && isFinite(p.ieRatio) && p.usageHours != null) {
         ieWsum += p.ieRatio * p.usageHours;
@@ -12806,7 +12950,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          from a detector that looked and refused. */
       breathRateReason: haveBreaths ? (breathPaired ? null : 'no session carried a breath count beside its mask-on seconds') : _cpTokenPick(Object.keys(breathTokens)),
       breathRateReasonSet: haveBreaths ? null : Object.keys(breathTokens).sort(),
-      ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null
+      ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null,
+      /* How many sessions gave each answer on the sign of the flow. An `opposite` session is not
+         in the I:E ratio above, and this count is where the night says so. */
+      flowSignSessions: signs,
+      flowSignUnknownReasons: Object.keys(signTokens).sort()
     };
     if (usageUnknown) {
       /* One token when every unmeasured session gave the same one, `mixed-absences` when they gave
@@ -14131,6 +14279,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
+    CP_SIGN: CP_SIGN,
     complianceWindow: complianceWindow,
     withoutFutureNights: withoutFutureNights,
     eveEvents: eveEvents,
@@ -16505,12 +16654,27 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     return got < of ? 'over ' + got + ' of ' + of + ' min mask-on' : null;
   }
 
+  /* Only an `opposite` session gives a note, on the ratio it left and on the rate it stayed in. The
+     count of `unknown` sessions is in the export and not here: it would stand on most nights and say
+     nothing about them. An export from before the check has no counts, and nothing is said for it. */
+  function _cpFlowSignNote(m, ratio) {
+    var c = m.flowSignSessions;
+    if (!c || !c.opposite) return null;
+    var n = c.opposite + ' of ' + (c.expected + c.opposite + c.unknown) + ' sessions',
+      cause = 'the flow looks upside down, or the machine gives short breaths with an even expiration';
+    return ratio ? 'No ratio from ' + n + ': ' + cause + '. CPAPDex did not turn the flow over' : 'In ' + n + ' ' + cause + '. If it is upside down, this rate can be too high';
+  }
+
   function ventCard(night) {
     var m = night.metrics || {};
     /* The lane reasons are prose in the detector's own words, and the pooled tokens
        (`mixed-absences`, `unstated`) are keys. `_cpReason` prints a key's sentence and leaves prose
        as written, so one call states both. */
-    var brReason = m.breathRate == null ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null : _cpBreathSpan(m);
+    var brReason =
+      m.breathRate == null
+        ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null
+        : [_cpBreathSpan(m), _cpFlowSignNote(m, false)].filter(Boolean).join(' \u00b7 ') || null;
+    var ieReason = _cpFlowSignNote(m, true);
     /* Tern batch 191 S2 — the two lanes now null a share they had no finite cell for and name the
        lane beside it. Without these the tiles drew the same em-dash a recording with no PLD file
        draws, and before the DSP fix they drew a measured-looking `0.0`. A measured share carries no
@@ -16526,7 +16690,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
          `breathRateReason` beside the null. Without it the tile drew the em-dash a session
          with no flow channel draws. A measured rate carries no reason and stays silent. */
       metricTile('breathRate', fnum(m.breathRate, 1), null, brReason) +
-      metricTile('ieRatio', fnum(m.ieRatio, 2)) +
+      metricTile('ieRatio', fnum(m.ieRatio, 2), null, ieReason) +
       metricTile('tidVolMedian', fnum(m.tidVolMedian, 2)) +
       metricTile('minVentMedian', fnum(m.minVentMedian, 1)) +
       metricTile('flowLimitedPct', fnum(m.flowLimitedPct, 1), 'neutral', flReason) +
@@ -19195,8 +19359,14 @@ __exports.CpapRender = window.CpapRender;
     // CF-1 — these rows read the pool of the night, as the pressure, leak and SpO₂ rows do.
     sec('Ventilation & Flow');
     r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', nm.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', nm.respRateMedian), 'Device P50 respiratory rate');
-    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
-    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
+    // The sign of the flow: an `opposite` session left the ratio and stayed in the rate.
+    var _sg = nm.flowSignSessions || { expected: 0, opposite: 0, unknown: 0 },
+      _sgN = _sg.opposite + ' of ' + (_sg.expected + _sg.opposite + _sg.unknown) + ' sessions',
+      _sgWhy = 'the flow looks upside down, or the machine breaths are short',
+      _sgRate = _sg.opposite ? '; in ' + _sgN + ' ' + _sgWhy : '',
+      _sgRatio = _sg.opposite ? '; no ratio from ' + _sgN + ', ' + _sgWhy : '';
+    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR' + _sgRate);
+    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio' + _sgRatio);
     r('tidVolMedian', 'Tidal Volume', _fmt(nm.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
     r('minVentMedian', 'Minute Ventilation', _fmt(nm.minVentMedian, 1), 'L/min', '4–8', '', 'Device P50 minute ventilation');
     /* Tern batch 191 S2 — the two lanes refuse a share they had no finite cell for, so the note

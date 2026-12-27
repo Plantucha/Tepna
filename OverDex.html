@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="417b903673a2" data-compute-hash="2d0521a075d0"><head>
+<html lang="en" data-manifest-hash="15ca7b4c74c9" data-compute-hash="d3eb041ff448"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+GgRBDenv2OFjZK2sg2qgB8olkicpOp2qFfna9wavQk=' 'sha256-0mBpvit93mPwdPKO9KkxukiwOzKVng9ONATibxhUHKE=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A9dlrdM+3ZR443kJOYDD03CUio4Ae3lr7LJILoKnRIM=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BAY4dAgFfjjmUImNQAPyR62UWKvYDhzt7I1P/qThmuw=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-DPzT+5HNWzgW1GkaiqiLPTP7Dpe8iWrLDaMiXQsFM50=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NFyvbZwNwltMu+g5P9OPO1Z3Ma/K9CBF14nPo52Q0R0=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-RQusqV6LH9Rf74QbnMeir24Cs/+VW6atO/bO7buYVjA=' 'sha256-Spk0tuVt3hdnlA2J88CXdoHrEinD8VvSky3K76w0J/I=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VKjAgxjR+JI2ue3IGd13Mxd1pe3Pghp8qU+HY7entic=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-bGA9Hd8JZvVas2pCtWfcXq4yHSLz4jWmZ3GekAkGzh4=' 'sha256-bHCwezY4ukYPkE4bfDKq1N2e9SsNsJivnHfKIfxmT44=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-eachXRAFIiolZf4A9g9+AGr49zZOWULHd0zp1/H/w3U=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hbl5NmWR8ShRGUn4qpj4S9LD8r6QLt0kikJczb/fBiA=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k+OC8GAASX/SywGGk7XZD7nHqfobzfLH4ifnpcEGbsU=' 'sha256-lQ9HXS2tLioOHrwZ7YifOZeP9JugVeo6MR6kXoHGHaE=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-peBhdQon+gzguItbSas8lKB/tXxB28B/5siY6ojj2Dc=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wJGN884zT+9UNe+Uu2+F278r03MVpixBtKK05or7HdI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+GgRBDenv2OFjZK2sg2qgB8olkicpOp2qFfna9wavQk=' 'sha256-0mBpvit93mPwdPKO9KkxukiwOzKVng9ONATibxhUHKE=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-4rG2nNkIgvWlQeHNu9V6V/NnizZ7DZ08U0ddeJ9vADE=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A9dlrdM+3ZR443kJOYDD03CUio4Ae3lr7LJILoKnRIM=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BAY4dAgFfjjmUImNQAPyR62UWKvYDhzt7I1P/qThmuw=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-DPzT+5HNWzgW1GkaiqiLPTP7Dpe8iWrLDaMiXQsFM50=' 'sha256-Dvabupvj3YtK6DpYNPI0oJ7BmHymZeMWMuqOsqzsYjg=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FjqrJgbWgBkjRtHYBHbZUG18VocHagOhjH2Kf7rN3KY=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NFyvbZwNwltMu+g5P9OPO1Z3Ma/K9CBF14nPo52Q0R0=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-RQusqV6LH9Rf74QbnMeir24Cs/+VW6atO/bO7buYVjA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VKjAgxjR+JI2ue3IGd13Mxd1pe3Pghp8qU+HY7entic=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hbl5NmWR8ShRGUn4qpj4S9LD8r6QLt0kikJczb/fBiA=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-jxGN68VC70auyUlkDTo5IS+KB65slmHdwmpG+7i50cY=' 'sha256-k+OC8GAASX/SywGGk7XZD7nHqfobzfLH4ifnpcEGbsU=' 'sha256-ln2XKdaObj6b9xysphH7QyqUXwNaplre7eJIE09EY5U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mWnOcbYfBanT8C2B6VtZoVw5D2BERLvqOINhBfJqLSk=' 'sha256-mkXyJpXjnMa1U8m4S0ZtdeRS3yjtiBpCNRE0abjQQKU=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wJGN884zT+9UNe+Uu2+F278r03MVpixBtKK05or7HdI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -6587,7 +6587,7 @@ function _eventsFromEnvelope(json, node) {
         return v != null;
       });
     if (abs.length) {
-      t0Ms = Math.min.apply(null, abs);
+      t0Ms = _minOf(abs);
       anchorDerived = true;
     }
   }
@@ -6738,6 +6738,8 @@ function _hatEpochs(json, t0Ms) {
 }
 
 function adaptEnvelopeNode(json, node, filename) {
+  /* The reads that held no number. `_gateRecord` moves them to `refusedValues` of this one record. */
+  var refused = /** @type {any[]} */ ([]);
   var r = _eventsFromEnvelope(json, node);
   var t0Ms = r.t0Ms,
     events = r.events;
@@ -6911,25 +6913,35 @@ function adaptEnvelopeNode(json, node, filename) {
        only knew the RICH summary's `glycemic{}`, so glucoseCV resolved to null on EVERY ganglior export,
        and fuseAutonomicGlycemic then published a glucose⟷autonomic coupling computed from the ECG slope
        ALONE — 0.44 with n=0 and no glucose value in it, surfaced as the "Autonomic⟷glycemic" KPI. */
-    summary.glucoseCV = _digNum(json, [
-      ['glucose', 'cv'],
-      ['glycemic', 'cv'],
-      ['variability', 'cv'],
-      ['glycemia', 'cv'],
-      ['summary', 'cv']
-    ]);
+    summary.glucoseCV = _digNum(
+      json,
+      [
+        ['glucose', 'cv'],
+        ['glycemic', 'cv'],
+        ['variability', 'cv'],
+        ['glycemia', 'cv'],
+        ['summary', 'cv']
+      ],
+      'glucoseCV',
+      refused
+    );
     summary.dawnSurge =
       // GlucoDex's light export writes glucose.dawn.medianDelta (present ⇒ ≥20 mg/dL, dawnPhenomenon);
       // the older read chain pointed only at pre-enrichment keys (riseMgdl is per-EVENT meta, not the
       // summary) and so resolved null for EVERY GlucoDex export — the un-fixed sibling of the §13
       // glucose.cv read-drift. medianDelta first, then the legacy shapes.
-      _digNum(json, [
-        ['glucose', 'dawn', 'medianDelta'],
-        ['glucose', 'dawn', 'riseMgdl'],
-        ['fusion', 'dawnSurge'],
-        ['dawn', 'surge'],
-        ['patterns', 'dawnPhenomenon', 'medianRiseMgdl']
-      ]);
+      _digNum(
+        json,
+        [
+          ['glucose', 'dawn', 'medianDelta'],
+          ['glucose', 'dawn', 'riseMgdl'],
+          ['fusion', 'dawnSurge'],
+          ['dawn', 'surge'],
+          ['patterns', 'dawnPhenomenon', 'medianRiseMgdl']
+        ],
+        'dawnSurge',
+        refused
+      );
     summary.glucoseAutonomicCorrelation = json.reserved && json.reserved.glucoseAutonomicCorrelation != null ? json.reserved.glucoseAutonomicCorrelation : f.r != null ? f.r : null;
     summary.autonomicInstabilitySlope = json.reserved && json.reserved.autonomicInstabilitySlope != null ? json.reserved.autonomicInstabilitySlope : null;
     // CLAMP-SATURATION (GLUCODEX-FOLLOWUPS §2): a clipped CGM (Abbott Lingo 55–200, etc.) under-counts
@@ -6993,9 +7005,9 @@ function adaptEnvelopeNode(json, node, filename) {
   if (node === 'PulseDex' || node === 'HRVDex' || node === 'PpgDex') {
     // These nodes' bare hrv.time.{sdnn,rmssd} ARE whole-record (single-window or
     // short readings), so they're directly comparable to ECGDex's wholeRecord axis.
-    summary.rmssd = _digNum(json, [['hrv', 'time', 'rmssd'], ['hrv', 'rmssd'], ['metrics', 'rmssd'], ['rmssd']]);
-    summary.sdnn = _digNum(json, [['hrv', 'time', 'sdnn'], ['hrv', 'sdnn'], ['metrics', 'sdnn'], ['sdnn']]);
-    summary.lfhf = _digNum(json, [['hrv', 'frequency', 'lfhf'], ['hrv', 'lfhf'], ['lfhf']]);
+    summary.rmssd = _digNum(json, [['hrv', 'time', 'rmssd'], ['hrv', 'rmssd'], ['metrics', 'rmssd'], ['rmssd']], 'rmssd', refused);
+    summary.sdnn = _digNum(json, [['hrv', 'time', 'sdnn'], ['hrv', 'sdnn'], ['metrics', 'sdnn'], ['sdnn']], 'sdnn', refused);
+    summary.lfhf = _digNum(json, [['hrv', 'frequency', 'lfhf'], ['hrv', 'lfhf'], ['lfhf']], 'lfhf', refused);
     summary.hrvWindow = 'wholeRecord';
     /* ── RESPIRATION FROM THE OPTICAL NODE (Heron's cross-family trace, verified 2026-09-02) ──
        PpgDex computes an RSA respiration rate and EXPORTS it at `hrv.frequency.respRate` with its
@@ -7031,20 +7043,20 @@ function adaptEnvelopeNode(json, node, filename) {
        'measurementMedian' instead, which the guard then reports as a REASONED, VISIBLE exclusion
        (crossWindowExcluded) rather than the silent null it used to be. */
     if (summary.rmssd == null && Array.isArray(json.measurements) && json.measurements.length) {
-      var _msd = json.measurements
-        .filter(function (m) {
-          return m && m.sdnn != null;
-        })
-        .map(function (m) {
-          return m.sdnn;
-        });
-      var _mrm = json.measurements
-        .filter(function (m) {
-          return m && m.rmssd != null;
-        })
-        .map(function (m) {
-          return m.rmssd;
-        });
+      // a reading that the number check refuses must not enter the median
+      var _spot = function (f) {
+        return json.measurements
+          .map(function (m) {
+            return m ? m[f] : null;
+          })
+          .filter(function (v) {
+            var why = _numRefusal(v, SUMMARY_RANGE[f][0], SUMMARY_RANGE[f][1]);
+            if (why) refused.push({ field: f, reason: why, v: v });
+            return v != null && !why;
+          });
+      };
+      var _msd = _spot('sdnn');
+      var _mrm = _spot('rmssd');
       var _med = function (a) {
         if (!a.length) return null;
         var b = a.slice().sort(function (x, y) {
@@ -7273,6 +7285,7 @@ function adaptEnvelopeNode(json, node, filename) {
       : null;
   var _tchMod = _span ? null : _tchEngine();
   var _spanLost = !!(_tchMod && _tchMod.windowLostInScrub(json));
+  if (refused.length) summary.refusedReads = refused;
   var _envRecs = [
     {
       computeSpan: _span,
@@ -7332,6 +7345,8 @@ function adaptEnvelopeNode(json, node, filename) {
       // EXPORT-IDENTITY-FOLLOWUPS-II §1: carry the identity-free recording.contentId so dedupeRecs can
       // dedup on exact content identity (strongest signal) when the emitter stamped one; null = legacy export.
       contentId: (json.recording && json.recording.contentId) || null,
+      // E5 — the instrument the export names (PpgDex writes it; null: the export names none)
+      recDevice: (json.recording && typeof json.recording.device === 'string' && json.recording.device) || null,
       /* §6.2 — SPARSE coverage travels so overlap can be judged on RECORDED time (recSegments /
          segmentsOverlap). Null for every node that records continuously, which is all of them today
          except HRVDex — the envelope path is unchanged for those. */
@@ -7722,12 +7737,16 @@ function _dig(o, path) {
    constant RR series has rmssd 0. `_digNum` walks the same paths in the same order and stops at
    the first one holding a FINITE NUMBER, so a measured zero wins over every later alternative.
    A path holding a string, a boolean or NaN is NOT a number this adapter can publish, so the walk
-   skips it and the field ends null — the §∅ answer, because nothing there was readable. */
-function _digNum(o, paths) {
+   skips it and the field ends null — the §∅ answer, because nothing there was readable. When no path
+   holds a number, `refused` gets the value that was there, so the null has a reason. */
+function _digNum(o, paths, field, refused) {
+  var bad;
   for (var i = 0; i < paths.length; i++) {
     var v = _dig(o, paths[i]);
     if (typeof v === 'number' && isFinite(v)) return v;
+    if (v != null && bad === undefined) bad = v;
   }
+  if (bad !== undefined) refused.push({ field: field, reason: 'not-a-number', v: bad });
   return null;
 }
 
@@ -8147,6 +8166,10 @@ function adaptOxyDex(json, filename) {
         return e.impulse === 'spo2_desaturation' || e.impulse === 'desat_event';
       }).length
     };
+    /* The falls that the self-gate of OxyDex took out of ODI-4 and out of the events. Every count of falls
+       here is without them, so the number travels (Tern #29221). The key is there only above 0. */
+    var _leftOut = n.odi4 ? n.odi4.artifactExcluded : null;
+    if (typeof _leftOut === 'number' && isFinite(_leftOut) && _leftOut > 0) summary.desatsLeftOut = _leftOut;
     // Additive and conditional: a night that placed every event adds no key (byte-identical exports).
     if (_undated) {
       summary.undatedEvents = _undated;
@@ -8328,7 +8351,109 @@ function _dropWarnings(recs, filename) {
 }
 
 /* ── Top-level normalize: returns { recs:[NodeRec], warnings:[] } ──────────── */
+/* ── THE NUMBER CHECK AT THE FILE INTAKE (Tern #29186) ─────────────────────────────────────────────
+   An RMSSD of "40" as text beside 42 gave a median of 2021 and a divergence of 0 %, and the note said
+   "reliable". An AHI of -5 and a confidence of 2.5 or `true` went in with no warning. Each number that a
+   record carries now has a type and a range. A value outside them is null, `refusedValues` keeps the
+   field with the reason, a warning names it, and the rest of the file stays. The limits are wide: they
+   refuse what no body and no device gives, and they do not judge an unusual night. */
+var SUMMARY_RANGE = (function () {
+  var t = {};
+  var add = function (lo, hi, names) {
+    names.split(' ').forEach(function (n) {
+      t[n] = [lo, hi];
+    });
+  };
+  add(0, 200, 'residualAHI estAHI centralIndex obstructiveIndex hypopneaIndex cvhrIndex cvhrIndexWave odi4'); // events/h
+  add(0, 100, 'hrvQualityPct ledAgreementPct largeLeakPct periodicBreathingPct sleepEffPct wasoPct minSpo2 meanSpo2'); // %
+  add(0, 1, 'deepFraction remFraction supineFrac immobileFrac');
+  add(0, 2000, 'rmssd sdnn rmssdMs sdnnMs sdnnRobustMs sdnnIndex rmssdEpochMedian sdnnEpochMedian'); // ms
+  add(0, 300, 'pulseHr pulseHr1Hz rmssd1Hz hrVarSd1Hz'); // bpm
+  add(0, 100, 'respRateBrpm medianPressure'); // breaths/min, cmH2O
+  add(0, 48, 'therapyHours');
+  add(-1, 1, 'glucoseAutonomicCorrelation');
+  add(-Infinity, Infinity, 'dawnSurge autonomicInstabilitySlope');
+  add(0, Infinity, 'glucoseCV lfhf hypoxicBurden movementIndex cvhrEvents wakeMin stagedSleepMin unstagedMin');
+  return t;
+})();
+/* The smallest and the largest number of a list of any length. `Math.min.apply` throws a RangeError at
+   about 130,000 values, and a list of one item per event or per window can be longer (#29270). */
+function _minOf(list) {
+  var m = Infinity;
+  for (var i = 0; i < list.length; i++) m = Math.min(m, list[i]);
+  return m;
+}
+function _maxOf(list) {
+  var m = -Infinity;
+  for (var i = 0; i < list.length; i++) m = Math.max(m, list[i]);
+  return m;
+}
+/* Why a value is not accepted, or null when it is. An absent value (null) is not a refusal. */
+function _numRefusal(v, lo, hi) {
+  if (v == null) return null;
+  if (typeof v !== 'number' || !isFinite(v)) return 'not-a-number';
+  return v < lo || v > hi ? 'out-of-range' : null;
+}
+function _gateRecord(r) {
+  var out = {};
+  var note = function (field, reason, v) {
+    var k = field + '|' + reason;
+    out[k] = out[k] || { field: field, reason: reason, n: 0, first: v };
+    out[k].n++;
+  };
+  var s = r.summary || {};
+  (s.refusedReads || []).forEach(function (x) {
+    note(x.field, x.reason, x.v);
+  });
+  delete s.refusedReads;
+  Object.keys(SUMMARY_RANGE).forEach(function (f) {
+    var why = _numRefusal(s[f], SUMMARY_RANGE[f][0], SUMMARY_RANGE[f][1]);
+    if (!why) return;
+    note(f, why, s[f]);
+    s[f] = null;
+  });
+  (r.events || []).forEach(function (e) {
+    var c = _numRefusal(e.conf, 0, 1),
+      q = _numRefusal(e.sqi, 0, 1);
+    if (c) note('conf', c, e.conf);
+    if (q) note('sqi', q, e.sqi);
+    /* An absent quality reads as full quality (`effConf`), so an event whose quality is refused
+       loses its confidence too. */
+    if (c || q) e.conf = null;
+    if (q) e.sqi = null;
+  });
+  var list = Object.keys(out).map(function (k) {
+    return out[k];
+  });
+  if (list.length)
+    r.refusedValues = list.map(function (x) {
+      return { field: x.field, reason: x.reason, n: x.n };
+    });
+  return list;
+}
 function normalizeFile(json, filename) {
+  var res = _normalizeFile(json, filename);
+  res.recs.forEach(function (r) {
+    _gateRecord(r).forEach(function (x) {
+      var shown = typeof x.first === 'string' ? 'the text "' + x.first.slice(0, 20) + '"' : typeof x.first === 'object' ? 'an object' : String(x.first);
+      res.warnings.push(
+        '"' +
+          (filename || 'file') +
+          '" — ' +
+          r.node +
+          ' ' +
+          x.field +
+          ' ' +
+          shown +
+          (x.reason === 'not-a-number' ? ' is not a number' : ' is outside its range') +
+          (x.n > 1 ? ' (' + x.n + ' values)' : '') +
+          ', so it reads as absent. The rest of the file is used.'
+      );
+    });
+  });
+  return res;
+}
+function _normalizeFile(json, filename) {
   var warnings = [];
   if (json == null) {
     return { recs: [], warnings: ['Empty or unreadable JSON — skipped'] };
@@ -8539,7 +8664,8 @@ function _recSig(r) {
 }
 function dedupeRecs(existing, incoming) {
   var kept = [],
-    warns = [];
+    warns = [],
+    replaced = [];
   incoming.forEach(function (nr) {
     var nsig = nr.t0Ms == null ? _recSig(nr) : null;
     var dup = existing.concat(kept).find(function (e) {
@@ -8559,9 +8685,59 @@ function dedupeRecs(existing, incoming) {
     });
     if (dup) {
       warns.push(nr.label + ' looks like a duplicate of an already-loaded recording — skipped');
-    } else kept.push(nr);
+      return;
+    }
+    /* E5 (Tern #29119) — TWO EXPORTS OF ONE RECORDING ARE ONE VOTE. The id is a digest of the content,
+       so an export from another version of the app has another id, and each of the two then voted for
+       the same night. The start, the site and the device say that it is one recording. */
+    var twins = existing.concat(kept).filter(function (e) {
+      return replaced.indexOf(e) < 0 && _sameRecordingOtherContent(e, nr);
+    });
+    var better = twins.filter(function (e) {
+      return !_exportWins(nr, e);
+    })[0];
+    if (better) {
+      warns.push(_twinText(better, nr));
+      return;
+    }
+    twins.forEach(function (e) {
+      warns.push(_twinText(nr, e));
+      var at = kept.indexOf(e);
+      if (at >= 0) kept.splice(at, 1);
+      else replaced.push(e);
+    });
+    kept.push(nr);
   });
-  return { kept: kept, warns: warns };
+  // `replaced` names records of `existing` that a better export of the same recording takes the place of.
+  return { kept: kept, warns: warns, replaced: replaced };
+}
+function _recDevice(r) {
+  return (r && r.recDevice) || null;
+}
+function _sameRecordingOtherContent(a, b) {
+  if (a.node !== b.node || !_sameSite(a, b)) return false;
+  if (!a.contentId || !b.contentId || a.contentId === b.contentId) return false;
+  if (a.t0Ms == null || b.t0Ms == null || Math.abs(a.t0Ms - b.t0Ms) > 30000) return false;
+  // two devices that each state a name are two recordings: one host can start both in one second
+  var da = _recDevice(a),
+    db = _recDevice(b);
+  return da == null || db == null || da === db;
+}
+/* The longer export votes. An export with no known end loses to one with an end. The id decides a tie,
+   so the order in which the files load decides nothing. */
+function _exportWins(a, b) {
+  var wa = recWindow(a),
+    wb = recWindow(b);
+  var la = wa ? wa.endMs - wa.startMs : -1,
+    lb = wb ? wb.endMs - wb.startMs : -1;
+  return la !== lb ? la > lb : String(a.contentId) < String(b.contentId);
+}
+function _twinText(used, out) {
+  // two exports of one night have one label and can have one file name, so the id is there too
+  var nm = function (r) {
+    return '"' + (r._src || r.label) + '" (id ' + String(r.contentId).slice(0, 8) + ')';
+  };
+  return nm(out) + ' and ' + nm(used) + ' are two exports of one ' + used.node + ' recording with different content — ' + nm(used) + ' is used, ' + nm(out) + ' is left out';
 }
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -9230,7 +9406,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
       // recorded union with a NON-zero envelope is exactly the case worth seeing: the recordings
       // bracketed each other but never ran at the same time.
       overlapCoverage: _overlapCoverage(oxy, cardiac, _u, 0),
-      apneaAuthority: _deviceScoredAuthority(recs, null),
+      apneaAuthority: _deviceScoredAuthority(recs, null, oxy),
       desatObserver: desatObserver,
       matched: { desat: 0, surge: 0 },
       total: { desat: 0, surge: 0 },
@@ -9565,7 +9741,16 @@ function fuseApneaEvents(recs, dtMs, gate) {
      `_noAttribution` is set only by the reduced runs below; it suppresses the recursion and nothing
      the figure is computed from. */
   var contributions = gate._noAttribution ? null : apneaIndexContributions(recs, dtMs, gate, ahi);
+  var leftOut = oxy.reduce(function (s, o) {
+    var meets = cardiac.some(function (c) {
+      var w = recWindow(o),
+        x = recWindow(c);
+      return !!w && !!x && x.startMs < w.endMs && w.startMs < x.endMs;
+    });
+    return meets && o.summary && o.summary.desatsLeftOut ? s + o.summary.desatsLeftOut : s;
+  }, 0);
   return {
+    ...(leftOut > 0 ? { desatsLeftOut: leftOut } : {}),
     findings: findings,
     confirmedAHI: ahi,
     confirmedAHIReason: _ahiReason,
@@ -9579,7 +9764,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
        moved it, and count the segments. `basis:'envelope'` means no node declared coverage — the two
        hours figures are then equal by construction, which is itself the honest statement. */
     overlapCoverage: _overlapCoverage(oxy, cardiac, _u, totHrs),
-    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null),
+    apneaAuthority: _deviceScoredAuthority(recs, _ahiReportable ? ahi : null, oxy),
     desatObserver: desatObserver,
     matched: { desat: nConf, surge: nConf },
     total: { desat: desats.length, surge: nSurges },
@@ -9713,29 +9898,55 @@ function apneaIndexContributions(recs, dtMs, gate, confirmedIndex) {
    apneas, which produce no desat→surge signature — so the confirmed index is ≤
    device AHI by construction; the gap ≈ central / non-desaturating events. A
    confirmed index ABOVE device AHI flags a scoring conflict. */
-function _deviceScoredAuthority(recs, confirmedIndex) {
-  var cpap = _byNode(recs, 'CPAPDex');
-  for (var ci = 0; ci < cpap.length; ci++) {
-    var cs = cpap[ci].summary || {};
-    if (cs.residualAHI != null) {
-      var dev = cs.residualAHI;
-      return {
-        source: 'device-scored',
-        node: 'CPAPDex',
-        ahi: dev,
-        components: {
-          central: cs.centralIndex != null ? cs.centralIndex : null,
-          obstructive: cs.obstructiveIndex != null ? cs.obstructiveIndex : null,
-          hypopnea: cs.hypopneaIndex != null ? cs.hypopneaIndex : null
-        },
-        therapyHours: cs.therapyHours != null ? cs.therapyHours : null,
-        confirmedIndex: confirmedIndex != null ? confirmedIndex : null,
-        residualGap: confirmedIndex != null ? +(dev - confirmedIndex).toFixed(2) : null,
-        agreement: confirmedIndex != null ? (confirmedIndex <= dev * 1.2 ? 'consistent' : 'confirmed-exceeds-device') : null
-      };
-    }
-  }
-  return null;
+/* THE TIME SELECTS THE CPAP NIGHT (Tern #29186). The card took the first CPAP file and tested no time, so
+   a CPAP night one week later gave its AHI to the ring night, with the word "consistent". Only a CPAP night
+   with recorded time in common with the ring night counts now. When none has, `ahi` is null and `reason`
+   says why. When more than one has, `nights` names each, `ahi` is the one with the most common time, and no
+   gap is given: the confirmed index then covers more than that one night. */
+function _deviceScoredAuthority(recs, confirmedIndex, ringRecs) {
+  var cpap = _byNode(recs, 'CPAPDex').filter(function (r) {
+    return r.summary && r.summary.residualAHI != null;
+  });
+  if (!cpap.length) return null;
+  var unknown = 0;
+  var nights = cpap
+    .map(function (r) {
+      var ms = 0;
+      (ringRecs || []).forEach(function (o) {
+        overlapIntervals(o, r).forEach(function (iv) {
+          ms += iv[1] - iv[0];
+        });
+      });
+      if (!ms && !recWindow(r)) unknown++;
+      return { rec: r, startMs: r.t0Ms, ahi: r.summary.residualAHI, overlapMin: +(ms / 60000).toFixed(1), ms: ms };
+    })
+    .filter(function (n) {
+      return n.ms > 0;
+    })
+    .sort(function (a, b) {
+      return b.ms - a.ms || a.startMs - b.startMs || a.ahi - b.ahi;
+    });
+  var cs = nights.length ? nights[0].rec.summary : {};
+  var dev = nights.length ? nights[0].ahi : null;
+  var ci = nights.length === 1 && confirmedIndex != null ? confirmedIndex : null;
+  return {
+    source: 'device-scored',
+    node: 'CPAPDex',
+    ahi: dev,
+    reason: nights.length ? null : unknown ? 'cpap-window-unknown' : 'no-cpap-night-overlap',
+    nights: nights.map(function (n) {
+      return { startMs: n.startMs, ahi: n.ahi, overlapMin: n.overlapMin };
+    }),
+    components: {
+      central: cs.centralIndex != null ? cs.centralIndex : null,
+      obstructive: cs.obstructiveIndex != null ? cs.obstructiveIndex : null,
+      hypopnea: cs.hypopneaIndex != null ? cs.hypopneaIndex : null
+    },
+    therapyHours: cs.therapyHours != null ? cs.therapyHours : null,
+    confirmedIndex: ci,
+    residualGap: ci != null ? +(dev - ci).toFixed(2) : null,
+    agreement: ci != null ? (ci <= dev * 1.2 ? 'consistent' : 'confirmed-exceeds-device') : null
+  };
 }
 
 /* Poisson survival P(X ≥ k) for mean `lam` — small λ, small k; pure + stable. */
@@ -11825,7 +12036,7 @@ function compareBeatIntervals(recs) {
         refused: refused,
         medianDiffMs: diff.length ? +median(diff).toFixed(2) : null,
         medianAbsMs: abs.length ? +median(abs).toFixed(2) : null,
-        worstAbsMs: abs.length ? Math.max.apply(null, abs) : null,
+        worstAbsMs: abs.length ? _maxOf(abs) : null,
         // the same fit against other beats, with the count of windows that could give it
         wrongAbsMs: wrong.length ? +median(wrong).toFixed(2) : null,
         nWrong: wrong.length,
@@ -12138,7 +12349,7 @@ function searchClockShifts(recs, skip) {
     return (
       list.every(function (w) {
         return w.out.shifted;
-      }) && Math.max.apply(null, off) - Math.min.apply(null, off) <= SHIFT_STEP_SEC
+      }) && _maxOf(off) - _minOf(off) <= SHIFT_STEP_SEC
     );
   };
   // The rows that name `u` as the wrong clock, or null.
@@ -12274,27 +12485,51 @@ function searchClockShifts(recs, skip) {
   return { findings: findings, pairs: pairs, reason: null };
 }
 function fuseHeartRate(recs) {
-  var cand = recs.filter(function (r) {
-    return !r.dateUnknown && r.series && r.series.hr;
-  });
+  /* THE FILE ORDER DECIDES NOTHING (Tern #29186). Two files of one node gave a bias of -1 or -30 bpm by
+     load order. The order below comes from the records, one file of each node is compared, and
+     `leftOut` names each other file. */
+  var cand = recs
+    .filter(function (r) {
+      return !r.dateUnknown && r.series && r.series.hr;
+    })
+    .map(function (r) {
+      return { rec: r, night: _rateNight(r.node, r, r.series.hr, HR_SPEC), key: [r.node, _recSite(r) || '', r.contentId || '', JSON.stringify(r.series.hr)].join('|') };
+    })
+    .sort(function (a, b) {
+      return a.rec.t0Ms - b.rec.t0Ms || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    });
   if (cand.length < 2) return null;
   var best = /** @type {any[]} */ ([]);
   cand.forEach(function (seed) {
     var grp = cand.filter(function (r) {
-      return r === seed || _mayOverlap(seed, r);
+      return r === seed || _mayOverlap(seed.rec, r.rec);
     });
     if (grp.length > best.length) best = grp;
   });
   var src = HR_NODE_ORDER.map(function (node) {
-    return best.filter(function (r) {
-      return r.node === node;
-    })[0];
+    // of two files of one node, the one with more windows is compared; the order above decides a tie
+    return best
+      .filter(function (r) {
+        return r.rec.node === node;
+      })
+      .sort(function (a, b) {
+        return b.night.n - a.night.n;
+      })[0];
   })
     .filter(Boolean)
     .map(function (r) {
-      return { node: r.node, rec: r, ser: r.series.hr, night: _rateNight(r.node, r, r.series.hr, HR_SPEC) };
+      return { node: r.rec.node, rec: r.rec, ser: r.rec.series.hr, night: r.night, from: r };
     });
   if (src.length < 2) return null;
+  var leftOut = cand
+    .filter(function (c) {
+      return !src.some(function (s) {
+        return s.from === c;
+      });
+    })
+    .map(function (c) {
+      return { node: c.rec.node, site: _recSite(c.rec), startMs: c.rec.t0Ms, reason: best.indexOf(c) >= 0 ? 'another-file-of-this-node' : 'another-night' };
+    });
   // ∅ A node that is on this night and gives no series is named, with its reason.
   var absent = /** @type {any[]} */ ([]);
   recs.forEach(function (r) {
@@ -12340,6 +12575,7 @@ function fuseHeartRate(recs) {
       return { node: s.node, stat: s.ser.stat, bpm: v.length ? +_meanOf(v).toFixed(1) : null };
     }),
     absentSources: absent,
+    ...(leftOut.length ? { leftOut: leftOut } : {}),
     cellSec: RESP_CELL_SEC,
     pairMin: RESP_PAIR_MIN,
     series: src.map(function (s) {
@@ -12415,6 +12651,23 @@ function _overlapComponents(items, ov) {
     });
 }
 
+function _hrvWindowOf(s) {
+  return (s.summary && s.summary.hrvWindow) || 'wholeRecord';
+}
+/* The window that most sources of the group share. On a tie the whole record wins, then the name, so
+   the order of the sources decides nothing. */
+function _majorityWindow(g) {
+  var n = {};
+  g.forEach(function (s) {
+    var w = _hrvWindowOf(s);
+    n[w] = (n[w] || 0) + 1; // absence-ok: a tally of sources per window
+  });
+  return Object.keys(n).sort(function (a, b) {
+    if (n[a] !== n[b]) return n[b] - n[a];
+    if ((a === 'wholeRecord') !== (b === 'wholeRecord')) return a === 'wholeRecord' ? -1 : 1;
+    return a < b ? -1 : 1;
+  })[0];
+}
 function fuseHRVConsensus(recs, dtMs) {
   var sources = recs.filter(function (r) {
     return ['ECGDex', 'PulseDex', 'HRVDex', 'PpgDex'].indexOf(r.node) >= 0 && !r.dateUnknown && r.summary && (r.summary.rmssd != null || r.summary.sdnn != null);
@@ -12430,11 +12683,20 @@ function fuseHRVConsensus(recs, dtMs) {
     })
     .map(function (g) {
       // R8: compare only sources sharing the same HRV window (all wholeRecord today).
-      var win = (g[0].summary && g[0].summary.hrvWindow) || 'wholeRecord';
+      /* E4 (Tern #29119) — THE LARGEST GROUP OF EQUAL WINDOWS WINS. The first source set the window, so
+         one source with another window, sorted first, left two that agree with nothing to compare. */
+      var win = _majorityWindow(g);
       var likeWin = g.filter(function (s) {
-        return ((s.summary && s.summary.hrvWindow) || 'wholeRecord') === win;
+        return _hrvWindowOf(s) === win;
       });
       var crossWindow = likeWin.length < g.length;
+      var crossWindowSources = g
+        .filter(function (s) {
+          return _hrvWindowOf(s) !== win;
+        })
+        .map(function (s) {
+          return s.node + ' (' + _hrvWindowOf(s) + ')';
+        });
       // R-quality: a grossly motion/coverage-compromised source (e.g. a trashed wrist-PPG
       // night) otherwise fabricates a false cross-device 'divergence'. Prune sources below
       // a quality floor — but only while ≥2 trustworthy sources remain.
@@ -12455,7 +12717,25 @@ function fuseHRVConsensus(recs, dtMs) {
       });
       var lowQ = likeWin.map(_hrvUntrusted).filter(Boolean);
       var like = usable.length >= 2 ? usable : likeWin;
+      /* TWO NODES CAN READ ONE STRAP (Tern #29177). Their agreement then compares two calculations and
+         not two measurements. A file can state its device, so the block says what the files state. */
+      var _devs = like.map(_recDevice);
+      var _devStated = _devs.every(Boolean);
+      // one name at two sites is two devices of one model
+      var _oneDevice =
+        _devStated &&
+        like.every(function (s, i) {
+          return _devs[i] === _devs[0] && _sameSite(s, like[0]);
+        });
+      var _deviceText = _oneDevice
+        ? ' All sources state one device (' + _devs[0] + '), so this compares the calculations and is no second measurement.'
+        : _devStated
+          ? ''
+          : ' Not each file states its device, so one device can stand behind more than one source.';
       var lowQExcluded = usable.length >= 2 && lowQ.length ? lowQ : null;
+      /* E4 — THE FLOOR APPLIES ONLY WHILE TWO GOOD SOURCES REMAIN, so a source below it can stay in the
+         comparison. Its value is shown, and an agreement with it does not make the state reliable. */
+      var lowQKept = usable.length < 2 && lowQ.length ? lowQ : null;
       /* DEEP-AUDIT 2026-07-22 finding A: PpgDex's bare hrv.time.sdnn (summary.sdnn) is a
          WHOLE-RECORD optical SDNN that runs baseline-wander-inflated (~+26% vs chest ECG per
          its own sdnnNote); summary.sdnnRobustMs (hrv.time.sdnnRobust, the quality-gated per-5-min
@@ -12751,8 +13031,19 @@ function fuseHRVConsensus(recs, dtMs) {
                     ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' +
                     _perMetric +
                     '.'
-                  : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
-        (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '');
+                  : lowQKept
+                    ? 'Sources agree within ' +
+                      worst +
+                      '% on ' +
+                      win +
+                      ' HRV, but fewer than two of them pass the quality floor, so this agreement does not make the autonomic state reliable. Per metric: ' +
+                      _perMetric +
+                      '.'
+                    : 'Sources agree within ' + worst + '% on ' + win + ' HRV. The values match, and this does not show that they are correct. Per metric: ' + _perMetric + '.') +
+        (comparable && worst <= 30 ? _deviceText : '') +
+        (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '') +
+        (lowQKept ? ' Low-quality source(s) still in the comparison: ' + lowQKept.join(', ') + '.' : '') +
+        (crossWindow ? ' Left out, because the HRV window is not ' + win + ': ' + crossWindowSources.join(', ') + '.' : '');
       if (axisCaveats)
         note +=
           ' \u26a0 ' +
@@ -12833,6 +13124,12 @@ function fuseHRVConsensus(recs, dtMs) {
            per-metric blocks. A new field, so an older consumer reads the export unchanged. */
         divergenceMetric: _worstMetric,
         lowQualityExcluded: lowQExcluded,
+        /* E4 — present only when they name a source: the sources with another HRV window, and the
+           sources below the quality floor that stayed in the comparison. */
+        ...(crossWindow ? { crossWindowSources: crossWindowSources } : {}),
+        ...(lowQKept ? { lowQualityKept: lowQKept } : {}),
+        /* Present only when each source states one and the same device. */
+        ...(_oneDevice ? { oneDevice: _devs[0] } : {}),
         /* The machine-readable sibling of the \u26a0 above, and the selector the renderer reads to
            drop the card one tier. Additive: null on every block that compares one site. */
         axisCaveats: axisCaveats,
@@ -12843,7 +13140,7 @@ function fuseHRVConsensus(recs, dtMs) {
         /* The record that the one-corner rule of the ring held out, with its reason. Null when it held out none. */
         tchHRHeldOut: _hrBarred.length ? _hrBarred : null,
         hrReconciled: hrReconciled,
-        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : 'agreement',
+        qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : lowQKept ? 'low-quality' : _oneDevice ? 'one-device' : 'agreement',
         /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
            two sources; a null reason beside an `incomparable` qc says no metric was shared. */
         divergenceReason: _noShared ? _shared.reason : _shortShared ? 'shared-window-too-short' : _zeroMedian ? 'zero-median' : null,
@@ -17724,6 +18021,8 @@ function hrStatMixed(stats) {
 
 /* expose to other page scripts (plain global scope, but be explicit) */
 window.IntegratorDSP = {
+  minOf: _minOf,
+  maxOf: _maxOf,
   /* The order-statistic selector the clock fit reads its median and quartiles with — exported so the
      suite can assert the property the speed-up rests on: that it returns `sorted[k]` for every k,
      INCLUDING on heavy ties, where a selection that is merely "a median" would diverge. Without the
@@ -17761,6 +18060,7 @@ window.IntegratorDSP = {
   normalizeFile,
   consumeMeasurements,
   dedupeRecs,
+  SUMMARY_RANGE,
   recWindow,
   overlapInterval,
   runFusion,
@@ -21841,14 +22141,13 @@ window.IntegratorDSP = {
    ════════════════════════════════════════════════════════════════════════ */
 
 // ── csvSafe: prevent Excel formula injection in CSV exports ──
-// biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js calls it (the CSV export path)
 function csvSafe(v) {
   if (v === null || v === undefined) return '';
   var s = String(v);
-  // Prefix dangerous formula chars with a tab (RFC 4180 safe, Excel ignores)
-  if (s.length > 0 && '=+-@\t\r'.indexOf(s[0]) !== -1) s = '\t' + s;
-  // Wrap in quotes if contains comma or newline
-  if (s.indexOf(',') !== -1 || s.indexOf('\n') !== -1 || s.indexOf('"') !== -1) {
+  // Prefix a formula start with a tab, also behind blanks and in the full-width forms a sheet accepts
+  if (/^(?:\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|[\t\r])/.test(s)) s = '\t' + s;
+  // Wrap in quotes if it holds a comma, a line end or a quote
+  if (/[,\n\r"]/.test(s)) {
     s = '"' + s.replace(/"/g, '""') + '"';
   }
   return s;
@@ -21865,6 +22164,24 @@ function csvSafe(v) {
 // biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js calls it (the CSV export path)
 function csvNum(v) {
   return v == null || typeof v !== 'number' || !isFinite(v) ? '' : v;
+}
+// ── csvCell / csvLine: every cell of the summary CSV passes here (Tern #29172) ──
+/* A number of an imported export can arrive as text, and any text can arrive where a number stood. So the
+   guard reads the VALUE: absent ⇒ empty, a plain number ⇒ unchanged (a negative one keeps its sign and
+   gets no tab), other text ⇒ `csvSafe`.
+   `csvLine` takes an array of cells, or one 'Label,value' string. The label is text of this program and
+   holds no comma, so the FIRST comma ends it and everything behind it is ONE value. */
+function csvCell(v) {
+  if (v == null || (typeof v === 'number' && !isFinite(v))) return '';
+  var s = String(v);
+  if (/^(?:null|undefined|NaN|-?Infinity)$/.test(s)) return '';
+  return /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(s) ? s : csvSafe(s);
+}
+// biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js calls it (the CSV export path)
+function csvLine(entry) {
+  if (Array.isArray(entry)) return entry.map(csvCell).join(',');
+  var at = entry.indexOf(',');
+  return at < 0 ? entry : entry.slice(0, at + 1) + csvCell(entry.slice(at + 1));
 }
 // ── sanitizeFname: strip HTML-dangerous chars from filenames ──
 // biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-render.js calls it
@@ -22214,9 +22531,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     NADIR_RAMP_MAX_SEC: 120 // …within this many SECONDS of the first sample, measured on rows[].tMs (else it is real low SpO2, not sensor settling)
   };
 
-  // Capture clean parser source for self-download (runs before any results are rendered)
   var APP_VERSION = 'v1.0.0';
-  var _parserSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 
   var allNights = {};
 
@@ -35215,7 +35530,6 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     desatHasTwoSides,
     CFG,
     APP_VERSION,
-    _parserSource,
     _fi,
     ua,
     isO2RingBin,
@@ -59853,14 +60167,18 @@ __exports.GlucoDex = window.GlucoDex;
        `hrWindow` beside them because its own hrv.time block carries a `window: 'wholeRecord'` label that
        the rate does not obey. The vocabulary is the repo's: 'epochMedian5min' and 'wholeRecord'. */
     const hrIsEpochMedian = longRec && epochs.length > 0;
-    const dispHr = hrIsEpochMedian ? median(epochs.map((e) => e.hr)) : td.hr;
+    /* ∅ AN EPOCH WITH NO RATE HAS NO VOTE (metric audit D6). A null sorts as 0 in `median`, so a record
+       of 60 bpm with half of its epochs null read 30 bpm, and one with no epoch rate read 0 bpm. The
+       median takes the epochs that `hrEpochs` counts. With none of them the rate is null. */
+    const _rated = epochs.filter((e) => Number.isFinite(e.hr));
+    const dispHr = hrIsEpochMedian ? median(_rated.map((e) => e.hr)) || null : td.hr;
     const dispHrWindow = hrIsEpochMedian ? 'epochMedian5min' : 'wholeRecord';
     /* S3 · THE POPULATION BEHIND THE DISPLAY RATE. Every epoch already discloses `acceptedBeats` and
        `hrBasis` (F4), and the record dropped both, so a whole-record `dispHr` over an accepted
        population of 0 read exactly like a rate over every beat of the night. The two arms hold two
        populations: the epoch-median arm rests on the epochs that carried a rate, and the count is
        the accepted beats those epochs summed. `null` where nothing scored, never 0 (§∅). */
-    const _hrEpochs = hrIsEpochMedian ? epochs.filter((e) => e.hr != null) : null;
+    const _hrEpochs = hrIsEpochMedian ? _rated : null;
     const dispHrEpochs = _hrEpochs ? _hrEpochs.length : null;
     const dispHrAcceptedBeats = _hrEpochs
       ? _hrEpochs.some((e) => e.acceptedBeats != null)
@@ -84382,6 +84700,125 @@ __exports.MotionDex = window.MotionDex;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
+   THE SIGN OF THE FLOW — read from the shape of the breaths, never corrected
+   Zero-crossing counting takes a rise as the start of inspiration. A flow of the opposite sign
+   swaps the two halves of each breath, and noise can then double the count while I:E reads normal,
+   so neither figure can show the fault. Two tests of the shape must agree:
+     A · the PAUSE at the end of expiration. The flow rests, then RISES. Turned over, it then falls.
+     B · the DECAY. Expiration peaks early and falls slowly, so the slow fall is in the negative lobe.
+   A pressure-support breath whose flow ends before the machine cycles, with a round expiration, has the
+   same shape as a turned flow. It reads `opposite` with a correct sign (Tern #28771), so `opposite`
+   names two causes and is no proof. All else is `unknown` with one reason. `spans` holds [onset, next onset] of each uncut breath, `ps`
+   and `pc` are the sums and the counts of the finite cells. Nothing here turns the signal over.
+   ════════════════════════════════════════════════════════════════════════ */
+  var CP_SIGN = { minFs: 10, minBreaths: 30, minPauseShare: 0.5, voteShare: 0.9, minLobeDiff: 0.1 };
+  function flowSign(ps, pc, fs, spans) {
+    var out = function (sign, reason) {
+      return { sign: sign, reason: reason };
+    };
+    if (!(fs >= CP_SIGN.minFs)) return out('unknown', 'flow-sign-slow-samples');
+    if (spans.length < CP_SIGN.minBreaths) return out('unknown', 'flow-sign-few-breaths');
+    var N = ps.length - 1,
+      h = Math.round(fs * 0.08), // half width of the 0.2 s mean
+      gap = Math.round(fs * 0.2), // how far beside the pause its two sides are read
+      rises = 0,
+      falls = 0,
+      diffs = [];
+    function at(i) {
+      var lo = Math.max(0, i - h),
+        hi = Math.min(N, i + h + 1);
+      return (ps[hi] - ps[lo]) / (pc[hi] - pc[lo]); // 0/0 is NaN when the window has no finite cell
+    }
+    // The share of a lobe's time over 20 % of its peak that comes after the peak.
+    function lobe(v, from, to, zero, dir) {
+      var pk = from;
+      for (var i = from; i < to; i++) if (dir * v[i] > dir * v[pk]) pk = i;
+      var cut = 0.2 * dir * (v[pk] - zero);
+      if (!(cut > 0)) return null;
+      var l = pk,
+        r = pk;
+      while (l > 0 && dir * (v[l - 1] - zero) > cut) l--;
+      while (r + 1 < v.length && dir * (v[r + 1] - zero) > cut) r++;
+      return r > l ? (r - pk) / (r - l) : null;
+    }
+    spans.forEach(function (sp) {
+      var len = sp[1] - sp[0],
+        v = [],
+        lo = Infinity,
+        hi = -Infinity,
+        head = sp[0],
+        i;
+      /* A quarter of a breath on each side, so both sides of a pause are in view: a long pause can sit
+         above the running mean, and the onset is then the start of the pause and not its end. */
+      while (head > 0 && sp[0] - head < len >> 2 && pc[head] > pc[head - 1]) head--;
+      var a = sp[0] - head,
+        b = a + len;
+      for (i = head; i < Math.min(N, sp[1] + (len >> 2)); i++) {
+        if (pc[i + 1] === pc[i]) break; // a NaN fails no comparison below, so an empty cell would read as a pause
+        v.push(at(i));
+      }
+      if (v.length < b) return;
+      for (i = a; i < b; i++) {
+        lo = Math.min(lo, v[i]);
+        hi = Math.max(hi, v[i]);
+      }
+      var range = hi - lo;
+      if (!(range > 0)) return;
+      /* The level where the breath rests, looked for in the middle half of its range: a plateau at the
+         top is a flow limit, not a pause. The level comes from the breath, so an offset moves nothing. */
+      var level = null,
+        most = 0;
+      for (var q = 0; q <= 40; q++) {
+        var lv = lo + range * (0.25 + q / 80),
+          c = 0;
+        for (i = a; i < b; i++) if (Math.abs(v[i] - lv) <= 0.05 * range) c++;
+        if (c > most) {
+          most = c;
+          level = lv;
+        }
+      }
+      var from = -1,
+        best = 0,
+        bestAt = 0;
+      v.forEach(function (x, j) {
+        if (level == null || Math.abs(x - level) > 0.06 * range) {
+          from = -1;
+          return;
+        }
+        if (from < 0) from = j;
+        if (j - from + 1 > best) {
+          best = j - from + 1;
+          bestAt = from;
+        }
+      });
+      var zero = (ps[sp[1]] - ps[sp[0]]) / len,
+        before = v[bestAt - gap],
+        after = v[bestAt + best - 1 + gap];
+      if (level != null && best >= 0.12 * len && best >= 0.4 * fs) {
+        // A side that is out of view is `undefined`, and each comparison with it is false: no vote.
+        if (before < level && after > level) {
+          rises++;
+          zero = level;
+        } else if (before > level && after < level) {
+          falls++;
+          zero = level;
+        }
+      }
+      var up = lobe(v, a, b, zero, 1),
+        down = lobe(v, a, b, zero, -1);
+      if (up != null && down != null) diffs.push(down - up);
+    });
+    var votes = rises + falls;
+    if (votes < CP_SIGN.minPauseShare * spans.length) return out('unknown', 'flow-sign-no-pause');
+    var pause = rises >= CP_SIGN.voteShare * votes ? 'expected' : falls >= CP_SIGN.voteShare * votes ? 'opposite' : null;
+    if (!pause) return out('unknown', 'flow-sign-mixed-pauses');
+    var d = diffs.length ? _p(diffs, 50) : 0;
+    if (Math.abs(d) < CP_SIGN.minLobeDiff) return out('unknown', 'flow-sign-lobes-alike');
+    if ((d > 0 ? 'expected' : 'opposite') !== pause) return out('unknown', 'flow-sign-tests-disagree');
+    return out(pause, pause === 'opposite' ? 'flow-sign-opposite' : null);
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
    FLOW-DERIVED BREATH DETECTION  (§3 — 25 Hz BRP Flow)
    Detrend (subtract a ~4 s running mean) then count negative→positive zero
    crossings of the detrended flow as inspiratory onsets (hysteresis on a noise
@@ -84407,6 +84844,7 @@ __exports.MotionDex = window.MotionDex;
     var breaths = 0,
       lastSign = 0,
       prevOnset = -1, // the last onset with no mask-off or non-finite sample since
+      spans = [], // [onset, next onset] of each uncut breath, for the sign
       ieRatios = [];
     /* CPAP-L4 — I:E IS TIMED PER BREATH. The former ratio counted samples above +noise over samples
        below −noise, so the slow end of an expiration sat inside the band and in NEITHER count: a true
@@ -84495,7 +84933,10 @@ __exports.MotionDex = window.MotionDex;
       if (d > noise) {
         if (lastSign <= 0 && (lastCrossIdx < 0 || i - lastCrossIdx >= minBreathSamp)) {
           breaths++;
-          if (prevOnset >= 0) timeBreath(prevOnset, i);
+          if (prevOnset >= 0) {
+            timeBreath(prevOnset, i);
+            spans.push([prevOnset, i]);
+          }
           prevOnset = i;
           lastCrossIdx = i;
         }
@@ -84529,6 +84970,12 @@ __exports.MotionDex = window.MotionDex;
             ? 'no flow sample while the mask was on — no measured time to divide by'
             : 'mask never on — no measured time to divide by';
     var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
+    /* A flow that looks turned over gives no ratio, because its two halves can be swapped. The count
+       and the rate stay, and the page puts a note on them. The flow is not turned back. */
+    var sign = flowSign(ps, pc, fs, spans);
+    if (sign.sign === 'opposite') {
+      ieRatio = null;
+    }
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
        beside it. A fully finite lane carries no share, so its export does not move. */
@@ -84537,6 +84984,8 @@ __exports.MotionDex = window.MotionDex;
       breathRate: breathRate,
       ieRatio: ieRatio,
       breathMaskOnSec: onSec,
+      flowSign: sign.sign,
+      flowSignReason: sign.reason,
       ...(breathRateReason ? { breathRateReason: breathRateReason } : {}),
       ...(nFinite < n ? { breathFiniteShare: +(nFinite / n).toFixed(3) } : {})
     };
@@ -85298,6 +85747,11 @@ __exports.MotionDex = window.MotionDex;
     if (breath && breath.breathRateReason) metrics.breathRateReason = breath.breathRateReason;
     // ∅ 256 F2 — the detector's own reason wins, and the lane reason covers the call it refused to take.
     else if (flowLaneReason) metrics.breathRateReason = flowLaneReason;
+    /* The sign travels in each session, `expected` included, so an export without the key is an older
+       export and not a session that passed. A session the detector refused has no sign to state. */
+    var signed = breath && 'flowSign' in breath ? breath : null; // an early return of the detector carries no sign
+    metrics.flowSign = signed ? signed.flowSign : null;
+    metrics.flowSignReason = signed ? signed.flowSignReason : metrics.breathRateReason || 'flow-sign-no-breaths';
     if (breath && breath.breathFiniteShare != null) metrics.breathFiniteShare = breath.breathFiniteShare;
     // F8 — say WHERE the pressure lane came from only when it is not the usual one, and WHY usage is
     // unknown only when it is: a PLD-backed session's export is byte-identical to before.
@@ -85426,6 +85880,8 @@ __exports.MotionDex = window.MotionDex;
            to `_pool` is what made the mask-off twin report null with maskOnSec 0. */
         breathMaskOnSec: breath ? breath.breathMaskOnSec : null,
         ieRatio: breath ? breath.ieRatio : null,
+        flowSign: metrics.flowSign,
+        flowSignReason: metrics.flowSignReason,
         eprDelta: eprDelta,
         maskOnLatency: metrics.maskOnLatency,
         mode: mode,
@@ -85800,6 +86256,8 @@ __exports.MotionDex = window.MotionDex;
       snTokens = {};
     // ∅ Tern batch 214 (256 F2) — the same token pool for the flow lane the breath detector reads.
     var breathTokens = {};
+    var signs = { expected: 0, opposite: 0, unknown: 0 },
+      signTokens = {};
     /* Tern batch 191 S3 — the night sums what the sessions dropped, and only over the sessions that
        could answer. No session with a known set of runs leaves the sum `null`, never 0. */
     var annUnknown = 0,
@@ -85933,6 +86391,10 @@ __exports.MotionDex = window.MotionDex;
         breathsRated += p.breathCount;
         breathPaired++;
       } else if (_bc) breathUnpaired++;
+      if (p.flowSign && signs[p.flowSign] != null) {
+        signs[p.flowSign]++;
+        if (p.flowSign === 'unknown') signTokens[p.flowSignReason || 'unstated'] = 1;
+      }
       // I:E is a ratio, so it pools as a usage-weighted mean, not a sum
       if (p.ieRatio != null && isFinite(p.ieRatio) && p.usageHours != null) {
         ieWsum += p.ieRatio * p.usageHours;
@@ -86162,7 +86624,11 @@ __exports.MotionDex = window.MotionDex;
          from a detector that looked and refused. */
       breathRateReason: haveBreaths ? (breathPaired ? null : 'no session carried a breath count beside its mask-on seconds') : _cpTokenPick(Object.keys(breathTokens)),
       breathRateReasonSet: haveBreaths ? null : Object.keys(breathTokens).sort(),
-      ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null
+      ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null,
+      /* How many sessions gave each answer on the sign of the flow. An `opposite` session is not
+         in the I:E ratio above, and this count is where the night says so. */
+      flowSignSessions: signs,
+      flowSignUnknownReasons: Object.keys(signTokens).sort()
     };
     if (usageUnknown) {
       /* One token when every unmeasured session gave the same one, `mixed-absences` when they gave
@@ -87487,6 +87953,7 @@ __exports.MotionDex = window.MotionDex;
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
+    CP_SIGN: CP_SIGN,
     complianceWindow: complianceWindow,
     withoutFutureNights: withoutFutureNights,
     eveEvents: eveEvents,
@@ -88410,8 +88877,14 @@ __exports.CPAPDex = window.CPAPDex;
     // CF-1 — these rows read the pool of the night, as the pressure, leak and SpO₂ rows do.
     sec('Ventilation & Flow');
     r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', nm.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', nm.respRateMedian), 'Device P50 respiratory rate');
-    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
-    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
+    // The sign of the flow: an `opposite` session left the ratio and stayed in the rate.
+    var _sg = nm.flowSignSessions || { expected: 0, opposite: 0, unknown: 0 },
+      _sgN = _sg.opposite + ' of ' + (_sg.expected + _sg.opposite + _sg.unknown) + ' sessions',
+      _sgWhy = 'the flow looks upside down, or the machine breaths are short',
+      _sgRate = _sg.opposite ? '; in ' + _sgN + ' ' + _sgWhy : '',
+      _sgRatio = _sg.opposite ? '; no ratio from ' + _sgN + ', ' + _sgWhy : '';
+    r('breathRate', 'Breath Rate (flow-derived)', _fmt(nm.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR' + _sgRate);
+    r('ieRatio', 'I:E Ratio', _fmt(nm.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio' + _sgRatio);
     r('tidVolMedian', 'Tidal Volume', _fmt(nm.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
     r('minVentMedian', 'Minute Ventilation', _fmt(nm.minVentMedian, 1), 'L/min', '4–8', '', 'Device P50 minute ventilation');
     /* Tern batch 191 S2 — the two lanes refuse a share they had no finite cell for, so the note
@@ -92213,6 +92686,9 @@ __exports.CPAPDex = window.CPAPDex;
         (dd.warns || []).forEach(function (w) {
           WARN.push(w);
         });
+        RECS = RECS.filter(function (r) {
+          return dd.replaced.indexOf(r) < 0;
+        });
         dd.kept.forEach(function (r) {
           RECS.push(r);
         });
@@ -92598,7 +93074,7 @@ __exports.CPAPDex = window.CPAPDex;
           });
         html +=
           '<div class="small ' +
-          (b.qc === 'divergent' ? 'warn' : 'ok') +
+          (b.qc === 'agreement' ? 'ok' : b.qc === 'divergent' ? 'warn' : 'muted') +
           '">' +
           esc(b.window) +
           ' · ' +
