@@ -882,7 +882,8 @@ window.evBadge = evBadge;
     const x0 = arrMinL(xs),
       x1 = arrMaxL(xs),
       y0 = arrMinL(ys),
-      y1 = arrMaxL(ys);
+      top = outlierTop(ys),
+      y1 = top != null ? top : arrMaxL(ys);
     let d = '',
       up = true;
     for (const p of pts) {
@@ -890,7 +891,7 @@ window.evBadge = evBadge;
         up = true;
         continue;
       }
-      d += (up ? 'M' : 'L') + (((p.x - x0) / (x1 - x0 || 1)) * 84 + 1).toFixed(1) + ' ' + (25 - ((p.y - y0) / (y1 - y0 || 1)) * 22).toFixed(1);
+      d += (up ? 'M' : 'L') + (((p.x - x0) / (x1 - x0 || 1)) * 84 + 1).toFixed(1) + ' ' + (25 - ((Math.min(p.y, y1) - y0) / (y1 - y0 || 1)) * 22).toFixed(1);
       up = false;
     }
     return `<svg class="ov-spark" viewBox="0 0 86 28" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -1193,6 +1194,50 @@ window.evBadge = evBadge;
   function chartW(w) {
     return typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches ? 460 : w;
   }
+  /* §∅ — A MISSING STRETCH IS A GAP. A series that leaves out its refused epochs, or a beat series
+     across a dropout, holds no null at the hole, so a chart rules one straight line over it. This
+     puts one empty point into each step wider than `maxStep`. With no `maxStep` the limit is 1.5 times
+     the median step, so an epoch grid finds its own missing epochs. The input is not changed. */
+  function breakAtGaps(pts, maxStep) {
+    const steps = [];
+    for (let i = 1; i < pts.length; i++) steps.push(pts[i].x - pts[i - 1].x);
+    if (!steps.length) return pts.slice();
+    const lim = maxStep > 0 ? maxStep : 1.5 * steps.slice().sort((a, b) => a - b)[steps.length >> 1];
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      if (steps[i - 1] > lim) out.push({ x: (pts[i - 1].x + pts[i].x) / 2, y: null });
+      out.push(pts[i]);
+    }
+    return out;
+  }
+  /* The tachogram draws one beat in many. The hole is measured on EVERY beat, so a dropout between two
+     drawn beats breaks the line and the plain spacing of the drawn beats does not. `x` is in minutes. */
+  const TACHO_GAP_SEC = 5;
+  function tachoPoints(nn, tt, maxPts) {
+    const step = Math.max(1, Math.floor(nn.length / maxPts));
+    const out = [];
+    let hole = null;
+    for (let i = 0; i < nn.length; i++) {
+      if (i && tt[i] - tt[i - 1] > TACHO_GAP_SEC) hole = { x: (tt[i] + tt[i - 1]) / 120, y: null };
+      if (i % step) continue;
+      if (hole) out.push(hole);
+      hole = null;
+      out.push({ x: tt[i] / 60, y: nn[i] });
+    }
+    return out;
+  }
+  /* The top of an axis when one or two values stand far above all others: the largest value inside
+     P90 + 2 x (P90 - P10). Null when nothing stands out, or when more than a tenth of the values do. */
+  function outlierTop(ys) {
+    const v = ys.filter(Number.isFinite).sort((a, b) => a - b);
+    if (v.length < 12) return null;
+    const p10 = v[Math.floor(0.1 * (v.length - 1))],
+      p90 = v[Math.floor(0.9 * (v.length - 1))];
+    if (!(p90 > p10)) return null;
+    const lim = p90 + 2 * (p90 - p10);
+    const inside = v.filter((y) => y <= lim);
+    return inside.length === v.length || v.length - inside.length > v.length / 10 ? null : inside[inside.length - 1];
+  }
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = chartW(opts.W || 680),
@@ -1221,10 +1266,26 @@ window.evBadge = evBadge;
       if (p.x > xmx) xmx = p.x;
     }
     if (!anyY) return '';
+    /* `opts.offScale`: one epoch far above the rest flattens the line of the whole night. The axis then
+       ends at the rest, and each value above it stays on the chart as a marker with its number. */
+    const top = opts.offScale ? outlierTop(pts.map((p) => p.y)) : null;
+    if (top != null) ymx = top;
     if (ymx === ymn) ymx = ymn + 1;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
-    const sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
+    const sy = (y) => H - P.b - ((Math.min(y, top != null ? top : y) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
+    const over = top == null ? [] : pts.filter((p) => Number.isFinite(p.y) && p.y > top);
+    const overMarks = over
+      .map((p) => {
+        const x = sx(p.x),
+          left = x > W - 110;
+        const val = opts.yfmt ? opts.yfmt(p.y) : p.y.toFixed(0);
+        return (
+          `<path class="lc-over" d="M${x.toFixed(1)} ${P.t - 9}l5 8h-10z" fill="${C.amber}"/>` +
+          `<text x="${(x + (left ? -8 : 8)).toFixed(1)}" y="${P.t - 2}" fill="${C.amber}" font-size="9" text-anchor="${left ? 'end' : 'start'}" font-family="IBM Plex Mono,monospace">${val}, off scale</text>`
+        );
+      })
+      .join('');
     /* One subpath per CONTIGUOUS run of finite samples — the line lifts across a gap and the area
        fill closes at the gap's edges instead of spanning it. */
     const runs = [];
@@ -1268,7 +1329,7 @@ window.evBadge = evBadge;
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>
-    ${dots}
+    ${dots}${overMarks}
   </svg>`;
   }
 
@@ -1349,7 +1410,7 @@ window.evBadge = evBadge;
   function hypnogram(stages, epochMin) {
     const W = chartW(680),
       H = 220,
-      P = { l: 54, r: 14, t: 14, b: 24 };
+      P = { l: 54, r: 14, t: 14, b: 32 };
     const n = stages.length;
     if (!n) return '';
     const lvls = ['Deep', 'Light', 'REM', 'Wake'];
@@ -1711,6 +1772,9 @@ window.evBadge = evBadge;
     correctionCause,
     beatMarkLabel,
     epochSeries,
+    breakAtGaps,
+    tachoPoints,
+    outlierTop,
     lineChart,
     qtcTrendPoints,
     poincare,

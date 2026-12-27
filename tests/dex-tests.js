@@ -122911,6 +122911,77 @@
       }
     );
 
+    group('ECGDex charts — a dropout and a refused epoch break the line, and one far epoch does not flatten the night', 'ecgdex-render · ecgdex-app · absence · §∅', function (T) {
+      var U = env.ECGUI;
+      if (!U || typeof U.breakAtGaps !== 'function' || typeof U.tachoPoints !== 'function' || typeof U.lineChart !== 'function') {
+        T.skip('ECGUI.breakAtGaps + tachoPoints + lineChart available', 'not loaded');
+        return;
+      }
+      var subpaths = function (svg) {
+        var line = /<path d="([^"]*)" fill="none"/.exec(svg);
+        return line ? (line[1].match(/M/g) || []).length : null;
+      };
+      // 600 beats of 1 s, and a dropout of 120 s after beat 300, which no drawn beat touches
+      var nn = [],
+        tt = [];
+      for (var i = 0; i < 600; i++) {
+        nn.push(1000 + (i % 7));
+        tt.push(i + (i > 301 ? 120 : 0));
+      }
+      var t = U.tachoPoints(nn, tt, 60);
+      T.eq(
+        'the tachogram has one empty point, inside the dropout',
+        t.filter((p) => p.y == null).map((p) => p.x > 301 / 60 && p.x < 422 / 60),
+        [true]
+      );
+      T.eq('the tachogram line is drawn in two parts', subpaths(U.lineChart(t, '#fff', {})), 2);
+      T.eq('the tachogram keeps every drawn beat', t.filter((p) => p.y != null).length, 60);
+      T.eq(
+        'CONTROL · with no dropout the spacing of the drawn beats breaks nothing',
+        subpaths(
+          U.lineChart(
+            U.tachoPoints(
+              nn,
+              nn.map((_, k) => k),
+              60
+            ),
+            '#fff',
+            {}
+          )
+        ),
+        1
+      );
+
+      var grid = [0, 5, 10, 15, 30, 35, 40].map((x) => ({ x: x, y: 1 }));
+      T.eq(
+        'an epoch grid breaks where its epochs are missing',
+        U.breakAtGaps(grid).filter((p) => p.y == null),
+        [{ x: 22.5, y: null }]
+      );
+      T.eq('CONTROL · a full grid stays as it is', U.breakAtGaps(grid.slice(0, 4)), grid.slice(0, 4));
+      T.eq('no point in, no point out', U.breakAtGaps([]), []);
+
+      var night = [];
+      for (var k = 0; k < 40; k++) night.push({ x: k * 5, y: 30 + (k % 9) });
+      night[20] = { x: 100, y: 326 };
+      var opt = { yfmt: (y) => y.toFixed(0) + ' ms' };
+      var plain = U.lineChart(night, '#fff', opt),
+        capped = U.lineChart(night, '#fff', Object.assign({ offScale: true }, opt));
+      T.eq('CONTROL · without the option the axis reaches the far epoch', [/>326 ms</.test(plain), /lc-over/.test(plain)], [true, false]);
+      T.eq('the axis ends at the rest of the night', [/>38 ms</.test(capped), />326 ms</.test(capped)], [true, false]);
+      T.eq('the far epoch stays on the chart with its value', (capped.match(/326 ms, off scale/g) || []).length, 1);
+      T.eq('the line stays in one part', subpaths(capped), 1);
+      T.eq('a spread night has no off-scale value', U.outlierTop(night.map((p, j) => j * 3)), null);
+      T.eq('when many epochs stand far off, the axis shows them', U.outlierTop(night.map((p, j) => (j % 5 ? 30 + (j % 9) : 300))), null);
+
+      var app = String((env.sources || {})['ecgdex-app.js'] || '');
+      T.ok(
+        'the page draws the tachogram, the coupling line and the breathing line through these helpers',
+        /UI\.tachoPoints\(r\.nn, r\.tt/.test(app) && /UI\.breakAtGaps\(c\.epochCRC/.test(app) && /UI\.breakAtGaps\(rows\.map/.test(app)
+      );
+      T.ok('the rMSSD chart asks for the off-scale marker', /UI\.lineChart\(rmPts,[^;]*offScale: true/.test(app));
+    });
+
     group(
       'ECGDex page — an excluded epoch breaks the RRacc line, the review sentence is badged, the bus card shows no invented event, a saturated QRS says so (Tern batch 68, EC-R3)',
       'ecgdex-app · ecgdex-render · absence · §∅ · §🎫',
@@ -123184,6 +123255,14 @@
           };
           T.eq('interval table · a saturated width keeps its value and names the saturation', JSON.stringify(ivNote(sat)), JSON.stringify([String(dl.qrsDur), SATNOTE]));
           T.eq('interval table · CONTROL an unsaturated width keeps the plain note', JSON.stringify(ivNote(ctrl)), JSON.stringify([String(dl.qrsDur), 'Ventricular depolarisation width']));
+          /* A count above 999 carries a separator, and a formatted count is no longer a number to `pv`. */
+          reset();
+          cap.renderMorph(Object.assign({}, ctrl, { morph: Object.assign({}, ctrl.morph, { beatsAssessed: 19075, beatsUnassessed: 1700, medianBeat: Object.assign({}, BEAT, { nUsed: 1234 }) }) }));
+          T.eq(
+            'counts above 999 print on the ectopy and median-beat cards',
+            [(String(el('ectopyBody').innerHTML).match(/· 19,075 of 20,775 beats assessed/g) || []).length, /median of <b>1,234<\/b> normal beats/.test(String(el('medianBeatStats').innerHTML))],
+            [2, true]
+          );
           var tblNote = function (r) {
             reset();
             cap.renderTable(r);

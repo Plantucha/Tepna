@@ -17,3 +17,4 @@ ECGDex has a new first screen.
 - Notes are short, and the rest opens on "Details". A headline position is the one with the largest share of the night.
 - A beat interval across a dropout shows no number and says why. An absent figure and a refused clock rate say why too.
 - The page is checked at phone width in light and in dark mode.
+- A dropout or a refused epoch breaks the line of the RR, coupling and breathing charts. One epoch far above the rest shows as a marker with its value, so the line of the night stays readable.
