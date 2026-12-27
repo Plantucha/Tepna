@@ -20,7 +20,7 @@ import nightqc
 import nights_index as N
 import nights_rows as R
 from tests.test_fold_unit import FOLD_UNIT, HERE, _directives
-from tests.test_night_lists import NIGHTS, _json, _stream, _tree
+from tests.test_night_lists import NIGHTS, _draw_src, _html, _join_src, _json, _node, _stream, _tree
 
 UNIT = os.path.join(HERE, "systemd", "tepna-nights.service")
 TIMER = os.path.join(HERE, "systemd", "tepna-nights.timer")
@@ -507,3 +507,340 @@ def test_the_unit_can_write_one_folder_and_yields_to_capture():
 def test_the_timer_waits_for_the_end_of_a_run():
     timer = _directives(TIMER)
     assert timer["OnUnitInactiveSec"] == "10min" and "OnCalendar" not in timer
+
+
+# ── the reader (migration step 3) ───────────────────────────────────────────────────────────────
+
+
+#: Noon of 09-22 on the clock of the box. The reader checks 09-20, 09-21 and 09-22.
+NOON = time.mktime((2026, 9, 22, 12, 0, 0, 0, 0, -1))
+
+
+@pytest.fixture
+def quiet(root):
+    """The made-up nights, with a last write long before `NOON`."""
+    for f in _files(root):
+        os.utime(os.path.join(root, f), (NOON - 9000, NOON - 9000))
+    return root
+
+
+def _shut_streams(monkeypatch):
+    """Each function that opens a stream of a night, or writes, fails the test."""
+    for name in ("cached_stats", "cached_row_end", "span_hours", "_tail_stamp", "_cache_save"):
+        assert callable(getattr(N, name))
+        monkeypatch.setattr(N, name, lambda *a, _n=name, **k: pytest.fail(f"{_n} was called"))
+    monkeypatch.setattr(R, "_save", lambda *a: pytest.fail("the reader wrote the rows"))
+
+
+def _by_night(said):
+    return {r["night"]: r for r in said["rows"]}
+
+
+def test_an_empty_cache_lists_each_night_as_not_computed_and_opens_no_stream(quiet, monkeypatch):
+    _shut_streams(monkeypatch)
+    before = _files(quiet)
+    took = []
+    for _ in range(5):
+        t0 = time.perf_counter()
+        said = R.listing(quiet, 60, NOON)
+        took.append(time.perf_counter() - t0)
+    assert said == {
+        "rows": [{"night": n, "error": "not computed yet", "waits": "due"} for n in NIGHTS],
+        "due": 4,
+        "age_s": None,
+    }
+    long_after = R.listing(quiet, 60, NOON + 90 * 86400)
+    assert [r["night"] for r in long_after["rows"]] == NIGHTS, "09-22 has no folder of its own"
+    assert min(took) < 0.2, "the limit of the plan for the list of the nights"
+    assert _files(quiet) == before
+
+
+def test_the_reader_gives_each_stored_row_as_the_job_wrote_it(quiet, monkeypatch):
+    R.fill(quiet, NOON)
+    _shut_streams(monkeypatch)
+    want = [R.load(quiet)[n]["row"] for n in NIGHTS]
+    wrote = NOON - 7200
+    os.utime(R.rows_path(quiet), (wrote, wrote))
+    assert R.listing(quiet, 60, NOON) == {"rows": want, "due": 0, "age_s": 7200}
+    assert R.listing(quiet, 60, wrote - 5.0)["age_s"] == 0, "a clock that went back gives no negative age"
+    assert [r["night"] for r in R.listing(quiet, 2, NOON)["rows"]] == NIGHTS[-2:]
+
+
+def test_a_short_pause_closes_a_night_only_when_the_daemon_says_that_nothing_records(quiet):
+    now = NOON - 9000 + R.QUIET_S
+    for body, waits in (({"recording": False}, "due"), ({}, "open"), ({"recording": True}, "recording")):
+        _status(quiet, now, body)
+        assert _by_night(R.listing(quiet, 60, now))["2026-09-20"]["waits"] == waits, body
+
+
+def test_an_older_stored_row_stays_when_its_file_in_a_checked_folder_changes(quiet):
+    """09-22 has no folder of its own, so its files are in the folder of 09-23. On 09-25 the reader checks 09-23
+    to 09-25. It sees the changed file, and it leaves the row of 09-22 to the next tick of the job."""
+    later = NOON + 3 * 86400
+    R.fill(quiet, later)
+    want = R.load(quiet)["2026-09-22"]["row"]
+    day = _night(quiet, "2026-09-23")
+    for f in os.listdir(day):
+        os.utime(os.path.join(day, f), (NOON, NOON))
+    assert R.scan(quiet)["2026-09-22"]["key"] != R.load(quiet)["2026-09-22"]["key"]
+    said = R.listing(quiet, 60, later)
+    assert _by_night(said)["2026-09-22"] == want and said["due"] == 0
+
+
+def test_a_card_folder_out_of_scope_hides_no_other_one(root):
+    """The disk gives the folders in no fixed order, so each one is asked for alone."""
+    nights = ("2026-08-01", "2026-08-02", "2026-08-03")
+    for n in nights:
+        card = os.path.join(root, "captures", "cpap", "DATALOG", n.replace("-", ""))
+        os.makedirs(card)
+        with open(os.path.join(card, "no-stamp.edf"), "w") as fh:
+            fh.write("x")
+    whole = R.scan(root)
+    for n in nights:
+        assert R.scan(root, {n}) == {n: whole[n]}
+
+
+@pytest.mark.parametrize(
+    "recording, waits", [(True, "recording"), (False, "open"), (None, "open")], ids=["recording", "quiet", "unknown"]
+)
+def test_an_open_night_shows_its_files_and_no_figure(quiet, recording, waits):
+    R.fill(quiet, NOON)
+    whole = R.load(quiet)["2026-09-20"]["row"]
+    now = NOON
+    if recording is not None:
+        _status(quiet, now, {"recording": recording})
+    ecg = os.path.join(_night(quiet, "2026-09-20"), "Polar_VeritySense_00000002_20260920230500_PPG.txt")
+    _stream(_path(ecg), "2026-09-20T23:05")
+    os.utime(ecg, (now - 60, now - 60))
+    said = R.listing(quiet, 60, now)
+    row = _by_night(said)["2026-09-20"]
+    assert (row["waits"], said["due"]) == (waits, 0) and "error" not in row
+    assert os.path.relpath(ecg, os.path.join(quiet, "captures")) in row["PPGDex"]["files"]
+    cells = {n: row[n] for n in N.NODES if row[n] is not None}
+    assert set(cells) >= {"ECGDex", "PPGDex", "EEGDex"}
+    for node, cell in cells.items():
+        assert cell["pending"] is (N.NODES[node][1] is not None), node
+        for figure in ("hours", "coverage", "fragments", "gaps_s", "span_s", "primaries", "wear", "reason"):
+            assert cell[figure] is None, (node, figure)
+    assert row["ECGDex"]["files"] == whole["ECGDex"]["files"] and row["ECGDex"]["bytes"] == whole["ECGDex"]["bytes"]
+    assert (row["recording_start"], row["daytime"]) == (whole["recording_start"], whole["daytime"])
+
+
+def test_an_open_night_reads_the_end_of_some_streams_and_nothing_more(quiet, monkeypatch):
+    """The derived tools must know that an input holds a stamp. No pass over a stream, and no write."""
+    R.fill(quiet, NOON)
+    tail, read = N._tail_stamp, []
+    _shut_streams(monkeypatch)
+    monkeypatch.setattr(N, "_tail_stamp", lambda p, *a, **k: read.append(p) or tail(p, *a, **k))
+    assert "waits" not in str(R.listing(quiet, 60, NOON)["rows"]) and read == [], "no night is open"
+    ecg = os.path.join(_night(quiet, "2026-09-20"), "Polar_H10_00000001_20260920230000_ECG.txt")
+    os.utime(ecg, (NOON - 60, NOON - 60))
+    assert _by_night(R.listing(quiet, 60, NOON))["2026-09-20"]["waits"] == "open"
+    assert ecg in read
+    assert {os.path.basename(os.path.dirname(p)) for p in read} <= {"2026-09-20", "2026-09-21"}, "that night alone"
+
+
+def test_an_old_night_that_holds_card_files_alone_waits_for_the_job(quiet):
+    """No night folder holds this date or the date before it, so only the card names it."""
+    R.fill(quiet, NOON)
+    f = _path(quiet) / "captures" / "cpap" / "DATALOG" / "20260805" / "20260805_230000_BRP.edf"
+    f.parent.mkdir(parents=True)
+    f.write_bytes(b"0" * 300)
+    os.utime(f, (1, 1))
+    said = R.listing(quiet, 60, NOON)
+    assert said["rows"][0] == {"night": "2026-08-05", "error": "not computed yet", "waits": "due"}
+    assert [r["night"] for r in said["rows"]] == ["2026-08-05", *NIGHTS] and said["due"] == 1
+
+
+def test_a_closed_night_whose_files_changed_waits_for_the_job(quiet):
+    R.fill(quiet, NOON)
+    ecg = os.path.join(_night(quiet, "2026-09-22"), "Polar_H10_00000001_20260922230000_ECG.txt")
+    _stream(_path(ecg), "2026-09-22T23:00")
+    os.utime(ecg, (NOON - 7200, NOON - 7200))
+    said = R.listing(quiet, 60, NOON)
+    assert _by_night(said)["2026-09-22"]["waits"] == "due" and said["due"] == 1
+    assert [r["night"] for r in said["rows"] if "waits" not in r] == ["2026-09-19", "2026-09-20", "2026-09-24"]
+
+
+def test_the_reader_opens_only_the_newest_days_and_the_ones_without_a_row(quiet, monkeypatch):
+    for day in ("2026-08-01", "2026-08-02", "2026-08-03"):
+        f = _path(_night(quiet, day)) / f"Polar_H10_00000001_{day.replace('-', '')}220000_ECG.txt"
+        _stream(f, f"{day}T22:00")
+        os.utime(f, (1, 1))
+    R.fill(quiet, NOON)
+    asked = []
+    real = R.scan
+    monkeypatch.setattr(R, "scan", lambda r, days=None: asked.append(days) or real(r, days))
+    said = R.listing(quiet, 60, NOON)
+    assert [r["night"] for r in said["rows"]] == ["2026-08-01", "2026-08-02", "2026-08-03", *NIGHTS]
+    # 09-23 holds only the morning of the night before. It never gets a row, so it is read each time.
+    assert asked == [{"2026-09-20", "2026-09-21", "2026-09-22", "2026-09-23", "2026-09-24"}]
+    rows = R.load(quiet)
+    del rows["2026-08-02"]
+    R._save(quiet, rows)
+    said = R.listing(quiet, 60, NOON)
+    assert _by_night(said)["2026-08-02"]["waits"] == "due" and said["due"] == 1
+    assert asked[1] - asked[0] == {"2026-08-02", "2026-08-03"}, "the night and the day of its morning"
+
+
+def test_a_night_whose_files_went_away_leaves_the_list_and_a_shut_folder_says_why(quiet, monkeypatch):
+    R.fill(quiet, NOON)
+    for f in os.listdir(_night(quiet, "2026-09-23")):
+        os.remove(os.path.join(_night(quiet, "2026-09-23"), f))
+    assert [r["night"] for r in R.listing(quiet, 60, NOON)["rows"]] == ["2026-09-19", "2026-09-20", "2026-09-24"]
+    real = os.listdir
+
+    def shut(p):
+        if p.endswith("2026-09-23"):
+            raise PermissionError(13, "Permission denied")
+        return real(p)
+
+    monkeypatch.setattr(R.os, "listdir", shut)
+    row = _by_night(R.listing(quiet, 60, NOON))["2026-09-23"]
+    assert set(row) == {"night", "error"} and row["error"].startswith("PermissionError")
+
+
+def test_a_file_that_goes_away_costs_one_open_night_and_not_the_list(quiet, monkeypatch):
+    def gone(*a, **k):
+        raise FileNotFoundError(2, "gone")
+
+    monkeypatch.setattr(N, "_side_lists", gone)
+    row = N.names_row(quiet, "2026-09-19")
+    assert row == {"night": "2026-09-19", "error": "FileNotFoundError: [Errno 2] gone"}
+
+
+def test_a_folder_name_that_is_no_date_has_no_next_day():
+    assert R._with_next({"2026-02-30", "2026-02-28"}) == {"2026-02-30", "2026-02-28", "2026-03-01"}
+
+
+def test_the_rows_are_parsed_again_only_after_the_job_wrote_them(quiet, monkeypatch):
+    R.fill(quiet, NOON)
+    R.listing(quiet, 60, NOON)
+    with monkeypatch.context() as m:
+        m.setattr(R, "load", lambda r: pytest.fail("the file was parsed again"))
+        assert len(R.listing(quiet, 60, NOON)["rows"]) == 4
+    rows = R.load(quiet)
+    rows["2026-09-19"]["row"]["night"] = "written again"
+    R._save(quiet, rows)
+    assert R.listing(quiet, 60, NOON)["rows"][0]["night"] == "written again"
+
+
+# ── the page ────────────────────────────────────────────────────────────────────────────────────
+
+
+def _drawn(rows, pending, age):
+    """The shipped `renderNights` over the lean form of `rows`, both tabs, as the text of the table and the
+    line above it. The solid verdicts are left out, because they come from another request."""
+    html = _html()
+    a = html.index("function nJobSays(){")
+    return _node(
+        "const esc=String, nHrs=h=>h==null?'?':h+' h', nMB=String, NIGHT_SOLID={}, NIGHTS_OPEN_MONTHS=new Set(['2026-09']);"
+        + "const nSolidTxt=()=>['a','b'], nSolidCls=()=>'unk', nSolidCell=()=>'<td>solid</td>', nTabs=()=>{}, nLoadSolid=()=>{};"
+        + "const nMonth=String, EL={}; const N_SOLID_TXT={}, N_SOLID_CLS={};"
+        + "const $=k=>EL[k]=EL[k]||{style:{setProperty(){}}, querySelectorAll:()=>[]}; const document={querySelectorAll:()=>[]};"
+        + f"let NIGHTS_ERR=null, NIGHTS_PENDING={pending}, NIGHTS_AGE_S={json.dumps(age)};"
+        + _draw_src(html)
+        .replace("const NIGHTS_OPEN_MONTHS = new Set();", "")
+        .replace("const nMonth =", "const unusedMonth =")
+        + _join_src(html)
+        + html[html.index("function agoSecs(s){") : html.index("}", html.index("function agoSecs(s){") + 60) + 1]
+        + html[a : html.index("/* ── THE FILE LISTS TRAVEL APART", a)]
+        + f"const NIGHTS={json.dumps([N.lean_row(r) for r in rows])}.map(nUnfoldRow);"
+        + "console.log(JSON.stringify(['dev','fus'].map(t=>{ NIGHTS_TAB=t; renderNights();"
+        + " return [EL['#nightsTable'].innerHTML, EL['#nightsWhy'].textContent, EL['#nightsOverview'].innerHTML]; })));"
+    )
+
+
+def test_the_page_says_why_a_night_has_no_figures(quiet):
+    R.fill(quiet, NOON)
+    now = NOON
+    _status(quiet, now, {"recording": True})
+    ecg = os.path.join(_night(quiet, "2026-09-20"), "Polar_H10_00000001_20260920234500_ECG.txt")
+    _stream(_path(ecg), "2026-09-20T23:45")
+    os.utime(ecg, (now - 60, now - 60))
+    late = os.path.join(_night(quiet, "2026-09-22"), "Polar_H10_00000001_20260922230000_ECG.txt")
+    _stream(_path(late), "2026-09-22T23:00")
+    os.utime(late, (now - 7200, now - 7200))
+    said = R.listing(quiet, 60, now)
+    assert [r.get("waits") for r in said["rows"]] == [None, "recording", "due", None]
+    for tab, (table, why, strip) in zip(("dev", "fus"), _drawn(said["rows"], said["due"], 300), strict=True):
+        rows = {n: table[table.index(f'id="nrow-{n}') :].split('<tr class="')[0] for n in NIGHTS}
+        assert "not computed yet — the background job fills this row" in rows["2026-09-22"]
+        assert "not recorded" not in rows["2026-09-22"] and "not indexed" not in rows["2026-09-22"]
+        assert "not measured" not in table[table.index('id="ndr-2026-09-20') :].split('<tr class="')[0], "the drawer"
+        assert "recording now" in rows["2026-09-20"] and "longest" not in rows["2026-09-20"]
+        assert "%" not in rows["2026-09-20"].replace("width:0%", ""), "an open night shows no coverage"
+        assert "recording now" not in rows["2026-09-19"] and "not computed" not in rows["2026-09-19"]
+        assert why.endswith(" 1 night is not computed yet; the background job last wrote a row 5m ago."), tab
+        assert strip.count('class="nsq unk" data-go="2026-09-22"') == strip.count('data-go="2026-09-22"') > 3
+
+
+def _night_parts(rows, night):
+    """`(row, drawer)` of one night as the page draws it, in the device tab and in the fused tab."""
+    out = []
+    for table, _why, _strip in _drawn(rows, 0, 300):
+        out.append([table[table.index(f'id="{k}-{night}') :].split('<tr class="')[0] for k in ("nrow", "ndr")])
+    return out
+
+
+def test_a_fusion_with_no_input_yet_does_not_say_that_the_night_had_none(quiet):
+    """The ring's PPG is the one file of the night, and the Integrator does not read it."""
+    for name in os.listdir(_night(quiet, "2026-09-23")):
+        os.remove(os.path.join(_night(quiet, "2026-09-23"), name))
+    ring = _path(_night(quiet, "2026-09-23")) / "Wellue_O2Ring-S_0003_20260923003500_PPG.txt"
+    _stream(ring, "2026-09-23T00:35")
+    for wrote, says, not_says in (
+        (NOON - 60, "no file yet", "no inputs this night"),
+        (NOON - 90000, "no inputs this night", "no file yet"),
+    ):
+        os.utime(ring, (wrote, wrote))
+        R.fill(quiet, NOON)
+        _dev, fused = _night_parts(R.listing(quiet, 60, NOON)["rows"], "2026-09-22")
+        for text in fused:
+            assert says in text and not_says not in text
+        assert f'title="{says}"' in fused[0] and f">{says}</span>" in fused[0]
+
+
+@pytest.mark.parametrize("recording, says", [(True, "recording now"), (False, "not closed yet")])
+def test_a_device_without_a_file_can_still_start_while_the_night_is_open(quiet, recording, says):
+    """09-22 holds one H10 stream. Open, its other devices have no file yet. Closed, they recorded nothing."""
+    R.fill(quiet, NOON)
+    for name in os.listdir(_night(quiet, "2026-09-23")):
+        os.utime(os.path.join(_night(quiet, "2026-09-23"), name), (NOON - 60, NOON - 60))
+    ring = _path(_night(quiet, "2026-09-23")) / "Wellue_O2Ring-S_0003_20260923003500_PPG.txt"
+    _stream(ring, "2026-09-23T00:35")
+    os.utime(ring, (NOON - 60, NOON - 60))
+    _status(quiet, NOON, {"recording": recording})
+    said = R.listing(quiet, 60, NOON)
+
+    (row, drawer), (fused, fused_drawer) = _night_parts(said["rows"], "2026-09-22")
+    for text in (row, drawer, fused, fused_drawer):
+        assert "not recorded" not in text and "recorded nothing" not in text and "no inputs this night" not in text
+    assert "no file yet" in drawer
+    assert "has no file yet" in row and "the Verity has no file yet — open PPGDex" in row
+    assert re.search(rf'<span class="sub ">{says}</span>', row), "the H10 cell itself says why it has no figure"
+    for name in ("2026-09-23/" + n for n in os.listdir(_night(quiet, "2026-09-23"))):
+        os.utime(os.path.join(quiet, "captures", name), (NOON - 90000, NOON - 90000))
+    R.fill(quiet, NOON)
+    (row, drawer), (fused, fused_drawer) = _night_parts(R.listing(quiet, 60, NOON)["rows"], "2026-09-22")
+    for text in (row, drawer, fused, fused_drawer):
+        assert "no file yet" not in text
+    assert "not recorded" in row and "not recorded this night" in drawer
+    assert "the Verity recorded nothing this night — open PPGDex" in row
+
+
+def test_the_page_says_that_the_job_never_wrote_and_is_silent_when_no_night_waits(quiet):
+    said = R.listing(quiet, 60, NOON)
+    (_t, why, _s), _fus = _drawn(said["rows"], said["due"], said["age_s"])
+    assert why.endswith(" 4 nights are not computed yet; the background job has not written a row yet.")
+    R.fill(quiet, NOON)
+    said = R.listing(quiet, 60, NOON)
+    (table, why, _s), _fus = _drawn(said["rows"], said["due"], said["age_s"])
+    assert "background job" not in why + table
+
+
+def test_a_folded_month_counts_the_nights_that_wait(quiet):
+    rows = [{"night": f"2026-08-{d:02d}", "error": "not computed yet", "waits": "due"} for d in range(1, 32)]
+    more = [{"night": f"2026-07-{d:02d}", "error": "not computed yet", "waits": "due"} for d in range(30, 32)]
+    (table, _w, _s), _fus = _drawn(more + rows, 33, None)
+    assert "2 nights · 2 not computed yet · 0 with a short device" in table
