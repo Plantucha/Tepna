@@ -82115,6 +82115,88 @@
       T.eq('TX-1 CONTROL · a divergence stays a divergence on one device', far && far.qc, 'divergent');
     });
 
+    group('Integrator — a recording that stopped early says so, and no number moves (recording.ending)', 'integrator-dsp · integrator-render · ending', function (T) {
+      var NF = env.normalizeFile,
+        FA = env.fuseApneaEvents,
+        R = env.IntegratorRender;
+      if (typeof NF !== 'function' || typeof FA !== 'function' || !R || typeof R.endText !== 'function') {
+        T.ok('normalizeFile, fuseApneaEvents and the end text are present', false, 'not loaded');
+        return;
+      }
+      var t0 = Date.UTC(2026, 1, 3, 22, 0, 0);
+      var file = function (node, ending, extra) {
+        var j = {
+          schema: { name: 'ganglior.node-export', node: node },
+          recording: { startEpochMs: t0, durationMin: 480 },
+          ganglior_events: [1, 2, 3].map(function (h) {
+            return { tMs: t0 + h * 36e5 + (node === 'ECGDex' ? 20000 : 0), t: 'x', impulse: node === 'ECGDex' ? 'autonomic_surge' : 'spo2_desaturation', node: node, conf: 0.8, meta: { depth: 5 } };
+          })
+        };
+        if (ending !== undefined) j.recording.ending = ending;
+        return Object.assign(j, extra || {});
+      };
+      var recOf = function (ending, node) {
+        return NF(file(node || 'CPAPDex', ending), 'made-up.json').recs[0];
+      };
+      var says = function (ending) {
+        return R.endText(recOf(ending)).replace('End of recording: ', '');
+      };
+      T.eq('END · a file with no block says "not stated", and adds no key', says(undefined) + ' ' + ('ending' in recOf(undefined)), 'not stated false');
+      T.eq('END · complete, when the device said it', says({ state: 'complete', reason: null, basis: 'device-header' }), 'complete');
+      T.eq('END · complete with no source reads as unknown', says({ state: 'complete', reason: null, basis: null }), 'unknown');
+      T.eq('END · a state that is not in the list reads as unknown', [says({ state: 'done', basis: 'device-header' }), says({}), says({ state: 'unknown' })].join(), 'unknown,unknown,unknown');
+      T.eq('END · a block that is no object reads as no block', [says('complete'), says(null), says(1)].join(), 'not stated,not stated,not stated');
+      T.eq('END · an interruption gives its reason', says({ state: 'interrupted', reason: 'link-lost', basis: 'capture-host' }), 'stopped early: the connection was lost');
+      T.eq('END · …a new reason word prints as it is', says({ state: 'interrupted', reason: 'power-cut', basis: 'device-header' }), 'stopped early: power cut');
+      T.eq(
+        'END · …and no reason, or one that is no plain word, says so',
+        [says({ state: 'interrupted' }), says({ state: 'interrupted', reason: '<b>x</b>' })].join(),
+        'stopped early: the file gives no reason,stopped early: the file gives no reason'
+      );
+      T.eq('END · …also for a word that each object has', says({ state: 'interrupted', reason: 'constructor' }), 'stopped early: constructor');
+
+      var stop = { state: 'interrupted', reason: 'link-lost', basis: 'capture-host' };
+      T.ok('END · the chip shows an interruption', R.chipDrops(recOf(stop)).indexOf('stopped early: the connection was lost') >= 0);
+      T.eq('END CONTROL · the chip of a complete or an old file shows none', R.chipDrops(recOf({ state: 'complete', basis: 'device-header' })) + R.chipDrops(recOf(undefined)), '');
+      T.eq('END · one line above the results for each recording that stopped', (R.endNotes([recOf(stop), recOf(undefined), recOf(stop, 'ECGDex')]).match(/warn-row/g) || []).length, 2);
+      T.eq('END CONTROL · with none there is no line', R.endNotes([recOf(undefined)]), '');
+
+      /* the state moves no number: the same three files with and without it */
+      var fuse = function (ending) {
+        var c = recOf(ending);
+        c.summary.residualAHI = 3;
+        return FA([recOf(ending, 'OxyDex'), recOf(ending, 'ECGDex'), c], 0, {});
+      };
+      var bare = fuse(undefined),
+        cut = fuse(stop);
+      T.ok('ANTI-VACUITY · END · the CPAP night gives an AHI', bare && bare.apneaAuthority && bare.apneaAuthority.ahi === 3, JSON.stringify(bare && bare.apneaAuthority));
+      if (!(cut && cut.apneaAuthority && bare && bare.apneaAuthority)) return;
+      T.eq('END · the device AHI says that its recording stopped', R.deviceAhiStop(cut.apneaAuthority), 'The CPAP recording stopped early: the connection was lost');
+      T.eq('END CONTROL · …and says nothing for a file with no block', R.deviceAhiStop(bare.apneaAuthority), '');
+      var strip = function (o) {
+        return JSON.stringify(o, function (k, v) {
+          return k === 'ending' ? undefined : v;
+        });
+      };
+      T.ok('END · with the block taken out, both results are the same bytes', strip(cut) === strip(bare));
+      T.ok('END · an old file gives a result with no such key', JSON.stringify(bare).indexOf('"ending"') < 0);
+      var two = NF({ schema: { node: 'OxyDex' }, recording: { ending: stop }, nights: [{ date: '2026-02-03' }, { date: '2026-02-04' }] }, 'two.json').recs,
+        oneN = NF({ schema: { node: 'OxyDex' }, recording: { ending: stop }, nights: [{ date: '2026-02-03' }] }, 'one.json').recs;
+      T.eq(
+        'END · the block of a file with one oximetry night goes to that night, and with two nights to none',
+        [oneN, two]
+          .map(function (l) {
+            return l
+              .map(function (r) {
+                return !!r.ending;
+              })
+              .join();
+          })
+          .join(' '),
+        'true false,false'
+      );
+    });
+
     group('Integrator — a list of 200,000 values gives a result and no error (#29270)', 'integrator-dsp · integrator-render · long record', function (T) {
       var NF = env.normalizeFile,
         D = env.IntegratorDSP;

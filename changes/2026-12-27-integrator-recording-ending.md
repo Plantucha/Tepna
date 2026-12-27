@@ -1,0 +1,9 @@
+---
+bump: minor
+type: added
+apps: [Integrator]
+---
+
+- **A recording that stopped early says so.** When a node export states how its recording ended, the Integrator shows the reason
+  on the file chip, above the results and beside the device AHI. A file with no such statement says "End of recording: not stated".
+  The statement changes no number, no weight and no grade.
