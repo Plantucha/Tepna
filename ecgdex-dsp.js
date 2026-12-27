@@ -1211,7 +1211,7 @@
   const EC_BEAT_DOWN_SEC = 0.06; // each side of the index, for the reach of the wave
   const EC_WAVE_TURN = 3; // the ratio from which the main wave clearly points down
   /* The ratio below which a block clearly points up. It is not 1: the detectors also find beats in noise, on positive
-     lobes, and a block of noise alone reads 0.87 to 0.95. At a limit of 1 such a block outvoted a whole inverted night. */
+     lobes, and a block of noise alone reads 0.74 to 1.11. At a limit of 1 such a block outvoted a whole inverted night. */
   const EC_WAVE_UP = 0.7;
   const EC_WAVE_BLOCK_SEC = 600;
   const EC_WAVE_BLOCK_BEATS = 60; // a block with fewer beats has no vote
