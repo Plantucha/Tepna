@@ -220,6 +220,34 @@ function escaperSets(escapers) {
    FAILS the gate rather than sitting there. */
 export const ALLOW = [
   {
+    file: 'ecgdex-render.js',
+    match: 'el.innerHTML = head + \'<div class="ov-none">No beat was detected in this recording.</div>\'',
+    reason: 'the beat panel of the first screen with no beat. `head` is the literal two lines above: an icon of the page sprite and two words.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'el.innerHTML = beatHtml',
+    reason:
+      'the beat panel of the first screen. renderBeatPanel builds beatHtml on the line above from sample values, beat counts and toFixed numbers, an ISO clock slice, the class names of CLS_NAME, literal reasons of beatInterval and badge markup. No file name and no text of a file reaches it.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'tiles.innerHTML = overviewTiles(r)',
+    reason:
+      'the four figure tiles of the first screen. overviewTiles prints numbers of the finished result, literal labels, badge markup and the absence reasons, which are literals of ecgdex-dsp.js. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'panels.innerHTML = overviewPanels(r)',
+    reason:
+      'the three panels of the first screen. overviewPanels prints counts, percentages, literal labels, the absence reasons of ecgdex-dsp.js, the poincare chart and the version badge of this page. It names the source as one of two literals, never by its file name.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'el.innerHTML = loadHtml',
+    reason: 'the load panel. loadHtml holds literal markup, one estimate in whole seconds and one of three literal titles. The load message is only tested against a pattern, never printed.'
+  },
+  {
     file: 'hrvdex-render.js',
     match: "el.innerHTML = evBadge('SDNN') + ' ' + escapeHTML(text)",
     reason:
