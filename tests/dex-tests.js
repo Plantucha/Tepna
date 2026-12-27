@@ -145895,6 +145895,67 @@
       }
     });
 
+    /* ════ PpgDex SHOWN RATE — an epoch with no rate is not a rate of 0 (metric audit D6).
+     The shown rate of a long record is the median of its 5-minute epochs. The median took every epoch,
+     and a null sorts as 0. With half of the epochs null, a pulse of 60 bpm read 30 bpm. With all of
+     them null it read 0 bpm. Made-up record: 100 min at 25 Hz, one pulse each second. Where `clip` is
+     set, the top of each pulse is held at the rail, so each interval there touches a held run. ════ */
+    group('PpgDex shown rate — an epoch with no rate stays out of the median', 'ppgdex-dsp · ppgdex-profile · absence', function (T) {
+      var P = env.PPGDSP,
+        prof = env.PPGProfile;
+      if (!P || !P.parsePPG || !P.analyze || !P.buildNodeExport) {
+        T.ok('PPGDSP parsePPG, analyze and buildNodeExport available', false, 'not loaded');
+        return;
+      }
+      var night = function (clip) {
+        var F = 25,
+          dur = 6000,
+          E0 = U(2026, 5, 12, 22, 28, 30),
+          L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < F * dur; i++) {
+          var t = i / F,
+            held = t < dur * clip,
+            v = 200000 + (held ? 3000 : 1200) * Math.sin(2 * Math.PI * t) + 40 * Math.sin(2 * Math.PI * 0.25 * t);
+          v = Math.round(held ? Math.min(v, 201500) : v);
+          L.push(new Date(E0 + Math.round(t * 1000)).toISOString().replace('Z', '') + ';' + Math.round(t * 1e9 + 5e12) + ';' + v + ';' + v + ';' + v + ';650');
+        }
+        return P.analyze(P.parsePPG(L.join('\n'), {}), null);
+      };
+      var half = night(0.5),
+        noRate = half.epochs.filter(function (e) {
+          return e.hr == null;
+        }).length;
+      T.eq('anti-vacuity · 10 of 20 epochs of a long record have no rate', [half.longRec, noRate, half.epochs.length].join(), 'true,10,20');
+      T.eq('🔴 D6 · the shown rate is the median of the epochs with a rate', half.dispHr, 60);
+      T.eq('D6 · …and it agrees with the count beside it', [half.dispHrEpochs, half.dispHrWindow, half.dispHrBasis].join(), '10,epochMedian5min,median-of-epoch-rates');
+      T.eq('🔴 D6 · the export gives the same rate and its count', [P.buildNodeExport(half, { rich: true }).hrv.time.hr, P.buildNodeExport(half, { rich: true }).hrv.time.hrEpochs].join(), '60,10');
+
+      var none = night(1);
+      T.ok(
+        'anti-vacuity · no epoch of the second record has a rate',
+        none.longRec &&
+          none.epochs.length === 20 &&
+          none.epochs.every(function (e) {
+            return e.hr == null;
+          })
+      );
+      T.eq('🔴 D6 · a long record with no epoch rate has no shown rate: null, never 0 and never NaN', none.dispHr, null);
+      T.eq('D6 · …with no basis, and a count of 0 epochs', [none.dispHrBasis, none.dispHrEpochs].join(), ',0');
+      T.eq('🔴 D6 · …and the export says null', P.buildNodeExport(none, { rich: true }).hrv.time.hr, null);
+
+      if (prof && prof.rateSub) {
+        T.eq('🔴 D6 · the tile names the share that carried a rate', prof.rateSub(half), 'median of 10 of 20 epochs');
+        T.eq('D6 · …also beside the estimate of the app', prof.rateSub(Object.assign({}, half, { ageEntered: true, expRHR: 62 })), 'app estimate ~62 bpm · 10 of 20 epochs');
+        T.eq('D6 · a full record keeps its line', prof.rateSub({ dispHr: 60, dispHrEpochs: 20, epochs: new Array(20) }), 'mean');
+        T.eq('D6 · no rate is no "median"', prof.rateSub(none).indexOf('median'), -1);
+      } else {
+        T.ok('PPGProfile.rateSub available', false, 'not loaded');
+      }
+      var app = env.sources && env.sources['ppgdex-app.js'];
+      if (app) T.ok('D6 · the caption of the epoch chart prints a dash for an absent rate', app.indexOf('median ${numTxt(r.dispHr)} bpm') > 0 && app.indexOf('median ${r.dispHr} bpm') < 0);
+      else T.ok('ppgdex-app.js source available (env.sources)', false, 'add it to both runners');
+    });
+
     /* ════ ECGDex RECORDING BOUNDS — durSec (DATA) and endEpochMs (CLOCK) are two different questions.
      The duration-semantics ruling, option (c): a node publishes BOTH, because one scalar cannot answer
      "how much signal do I have" and "where does this recording end on the clock" at the same time.

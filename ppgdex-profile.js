@@ -293,7 +293,10 @@
      fact. A record WITH a rate keeps its line, also under low confidence: its rate keeps its grade. */
   function rateSub(r) {
     if (!Number.isFinite(r.dispHr)) return r.nBeatsReason || (r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : 'no pulse rate');
-    return r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'mean';
+    /* A long record shows the median of its epochs. When some of them have no rate, the line names the
+       share that the median rests on (metric audit D6). */
+    const share = r.dispHrEpochs != null && r.epochs && r.dispHrEpochs < r.epochs.length ? r.dispHrEpochs + ' of ' + r.epochs.length + ' epochs' : '';
+    return r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' + (share && ' · ' + share) : share ? 'median of ' + share : 'mean';
   }
   /* THE SUB-LINE OF THE VO₂max TILE (Tern #26204 A2). With no estimate the line names the input
      that is absent. "Enter your age or HRmax" stays only where that entry gives an estimate: a
