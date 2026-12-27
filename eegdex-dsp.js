@@ -1340,6 +1340,13 @@
       /* THE CENSUS OF THE FEATURE BLOCK, beside the series its rows fed (reviewer item 921). It is
          null when no model read the rows: a given series, no model, or a refused import. */
       stageFeatureCoverage: (fs2 && !fs2.err && fs2.featureCoverage) || null,
+      /* The channel's sign is not known; this says how many stages hang on it (`stageSignCount`). */
+      stageSign: stageSignCount(
+        hypnogram,
+        fs2 && !fs2.err ? fs2.inverted : null,
+        postFloor,
+        floorBad ? 'bad-posterior-floor' : opts.stages ? 'given-stage-series' : opts.model ? 'no-stage-answer' : 'no-stage-model'
+      ),
       architecture: arch,
       /* ∅ · one entry per architecture key that is null, each naming its own reason. */
       architectureAbsence: archPair.absence,
@@ -3410,6 +3417,8 @@
         scoredEpochs: summary.quality && summary.quality.scoredEpochs != null ? summary.quality.scoredEpochs : null,
         stageCounts: summary.stageCounts || null,
         stageCountsReason: summary.stageCountsReason || null,
+        /* The count only. The stages of the reversed signal are not a result and do not travel. */
+        stageSign: summary.stageSign || { changed: null, compared: null, oneSignOnly: null, reason: 'not-computed' },
         tstHours: arch.TST == null ? null : arch.TST,
         sleepEfficiencyPct: arch.SE == null ? null : arch.SE,
         /* THE NREM SHARES ARE TWO, and they carry the fit's own names. `n1Pct`, `n2Pct` and
@@ -3536,6 +3545,7 @@
       absentReasons: sl.absentReasons || {},
       stageCounts: eegKeep(sl.stageCounts),
       stageCountsReason: eegKeep(sl.stageCountsReason),
+      stageSign: sl.stageSign || null,
       stageSource: eegKeep(sl.stageSource),
       architecture: {
         TST: eegKeep(sl.tstHours),
@@ -3709,7 +3719,67 @@
        outside this repository read both numbers. The feature block counts those two populations
        per night, and this road carries the count to whichever model reads the rows, so no reader
        of a stage re-derives it. Neither model changes its answer for it. */
-    return { rows: rows, nEp: nEp, coverage: got.coverage };
+    return { rows: rows, nEp: nEp, coverage: got.coverage, cols: got.cols, fs: fs, sig: sig };
+  }
+
+  /* THE STAGES OF THE SAME NIGHT WITH THE SIGN OF THE CHANNEL REVERSED (board #28720). No reader states
+     which way the channel points, and two of the 35 inputs depend on it (`EEGFEAT.eegSignColumns`), so
+     only those two are computed again. `{ epochs }` is the second answer in the shape of the first, and
+     `{ epochs: null, reason }` says why there is none. It feeds a COUNT and never a stage. */
+  function invertedStages(F, N, model, pre) {
+    if (typeof F.eegSignColumns !== 'function') return { epochs: null, reason: 'sign-pass-not-loaded' };
+    var kSw = F.EEG_NAMES.indexOf('eeg.ev.sw'),
+      kKc = F.EEG_NAMES.indexOf('eeg.ev.kc');
+    if (kSw < 0 || kKc < 0) return { epochs: null, reason: 'sign-columns-not-named' };
+    try {
+      var c = F.eegSignColumns({ nEpochs: pre.nEp, signals: { eeg: { fs: pre.fs, data: pre.sig } } }, pre.cols);
+      if (!c) return { epochs: null, reason: 'no-signal-amplitude' };
+      var rows = pre.rows.map(function (row, i) {
+        var q = row.slice();
+        q[kSw] = c.sw[i];
+        q[kKc] = c.kc[i];
+        return q;
+      });
+      return { epochs: N.stages(model, rows).epochs, reason: null };
+    } catch (_e) {
+      /* The recorded night has its stages already, so a second pass that throws costs the count alone. */
+      return { epochs: null, reason: 'sign-pass-refused' };
+    }
+  }
+
+  /* HOW MANY STAGES CHANGE WHEN THE SIGN DOES. `compared` counts the epochs that hold a stage under both
+     signs, `changed` those of them whose stage differs, and `oneSignOnly` the epochs that hold a stage
+     under one sign and none under the other. Each is null with a reason when there was no second pass:
+     a 0 would say that the night was compared and that nothing moved. The posterior floor of the caller
+     applies to both answers. */
+  function stageSignCount(hypnogram, inv, floor, why) {
+    var out = { changed: null, compared: null, oneSignOnly: null, reason: null };
+    if (!inv || !inv.epochs) {
+      out.reason = (inv && inv.reason) || why || 'no-stage-model';
+      return out;
+    }
+    var changed = 0,
+      compared = 0,
+      one = 0;
+    for (var i = 0; i < hypnogram.length; i++) {
+      var h = hypnogram[i],
+        q = inv.epochs[i] || null,
+        b = q ? q.stage : null;
+      if (b != null && floor != null && q.posterior && Math.max.apply(null, q.posterior) < floor) b = null;
+      /* A refusal of the epoch itself (a hole, a flat line, mains) holds for both signs. */
+      if (h.stage == null && h.absentReason !== 'ambiguous-posterior') continue;
+      if (h.stage == null && b == null) continue;
+      if (h.stage == null || b == null) one++;
+      else {
+        compared++;
+        if (b !== h.stage) changed++;
+      }
+    }
+    out.oneSignOnly = one;
+    out.compared = compared;
+    if (compared) out.changed = changed;
+    else out.reason = 'no-compared-epoch';
+    return out;
   }
 
   /* ── THE NET'S PATH, THE ONE STAGE PATH ─────────────────────────────────────────────────────────
@@ -3772,6 +3842,7 @@
       /* The census of the feature block travels with the answer (reviewer item 921). The evaluator
          takes the rows alone, so the answer is the one road the count has to a reader. */
       featureCoverage: pre.coverage || null,
+      inverted: invertedStages(F, N, model, pre),
       modelSha16: (model.source && model.source.sha256_16) || null
     };
   }
@@ -3814,6 +3885,7 @@
        the fitted formula (KLIMBAT-STAGERS KL-4b). `netStages` stays on the table so that a test can
        hold it against a file of another schema. */
     netStages: netStages,
+    stageSignCount: stageSignCount,
     stageSeries: stageSeries,
     /* the app-facing surface: the adapter entry point, the EDF ingest, the night band summary,
        the node export and the deterministic demo frame */
