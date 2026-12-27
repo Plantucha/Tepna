@@ -324,6 +324,7 @@ first — this index maps the *markdown* docs; the block below surfaces the *HTM
 | [`BRIEF-GAPS-2026-10-11-BRIEF.md`](briefs/BRIEF-GAPS-2026-10-11-BRIEF.md) | **DONE** | *(DONE 2026-10-11)* |
 | [`INTEGRATOR-SURFACE-2026-10-11-BRIEF.md`](briefs/INTEGRATOR-SURFACE-2026-10-11-BRIEF.md) | **DONE** | *(DONE 2026-10-11)* |
 | [`DESIGN-TOKENS-2026-10-11-BRIEF.md`](briefs/DESIGN-TOKENS-2026-10-11-BRIEF.md) | **IN-PROGRESS** | Brief *(IN-PROGRESS)* |
+| [`ACCESSIBILITY-AUDIT-2026-12-27-BRIEF.md`](briefs/ACCESSIBILITY-AUDIT-2026-12-27-BRIEF.md) | **The 12 app pages without a mouse, with a screen reader and in the light theme.** Four checked points, and ten rows of work with the unchecked claims of the audit | Brief *(PROPOSED)* |
 | [`TOKEN-DIET-2026-10-11-BRIEF.md`](briefs/TOKEN-DIET-2026-10-11-BRIEF.md) | **PROPOSED** | Brief *(PROPOSED)* |
 | [`FUSION-REPORTS-2026-10-11-BRIEF.md`](briefs/FUSION-REPORTS-2026-10-11-BRIEF.md) | **IN-PROGRESS** | Brief *(IN-PROGRESS)* |
 | [`INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md`](briefs/INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md) | One comparator per shared metric in the Integrator (breathing rate with the CPAP flow as reference, heart rate, H10 computed vs firmware RR, posture and staging), each … | Brief *(IN-PROGRESS)* |
