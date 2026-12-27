@@ -371,11 +371,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     paused: 'the capture was paused',
     'link-lost': 'the connection was lost'
   };
-  /* A file that is cut short. A bad copy of a whole recording gives the same block, so the words speak of the
-     file and never say that the device stopped (Tern #29600). Only `device-header` has a length to compare. */
+  /* A bad copy of a whole recording gives the same block as a loss of power. So this one text speaks of the
+     file, and it never says that the device stopped (Tern #29604). */
   function _endCut(e) {
-    if (e.reason !== 'file-cut-short') return null;
-    return e.basis === 'device-header' ? 'the file ends before the length that its header states' : e.basis === 'file-size' ? 'the file ends inside a record' : 'the file ends early';
+    return e.reason === 'file-cut-short' ? 'the file is cut short' : null;
   }
   function _endStop(e) {
     if (!e || e.state !== 'interrupted') return null;
