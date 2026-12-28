@@ -9491,6 +9491,7 @@
         });
         var set = { PLD: { clock: { t0Ms: T0 + (o.shift || 0) }, recordsRead: 20, recDurSec: 60, numRecords: 20, truncated: false, signals: sig } };
         if (o.pressFs === null) sig['Press.2s'].fs = null;
+        if (o.noStart) set.PLD.clock = { t0Ms: null };
         if (o.sa2) set.SA2 = o.sa2;
         if (o.csl) set.CSL = o.csl;
         if (o.eve) set.EVE = o.eve;
@@ -9810,6 +9811,51 @@
         C.buildNight([partA(ev), partB(ev, 300), mk({ eve: ev, shift: 300000 })]).metrics.usageHours,
         0.25
       );
+      // Petrel #30206 · the twin search reads the moment that places the event on the mask
+      var bare = function (x) {
+        return {
+          clock: null,
+          recordsRead: 1,
+          annotations: x.annotations.map(function (v) {
+            return { class: v.class, durSec: v.durSec, onsetSec: v.onsetSec };
+          })
+        };
+      };
+      var hyp = evs([
+        ['Hypopnea', 100.1],
+        ['Hypopnea', 200]
+      ]);
+      T.eq('SHARED · ANTI-VACUITY · events with no stamp of their own count in one copy', partA(bare(hyp)).metrics.residualAHI, 12);
+      T.eq('SHARED · two copies whose event files have no clock', nightOf(partA(bare(hyp)), partB(bare(hyp), 540)), [2, 0.167, 0.167, 12]);
+      T.eq('SHARED · one copy with stamps and one with none', nightOf(partA(hyp), partB(bare(hyp), 540)), [2, 0.167, 0.167, 12]);
+      T.eq('SHARED · …in the other order', nightOf(partA(bare(hyp)), partB(hyp, 540)), [2, 0.167, 0.167, 12]);
+      var fine = evs([['Hypopnea', 100.1234]]);
+      fine.annotations[0].tMs = T0 + 100123; // a stamp in whole milliseconds
+      T.eq('SHARED · a stamp in whole milliseconds and an onset with more digits are one moment', nightOf(partA(fine), partB(bare(fine), 540)), [2, 0.167, 0.167, 6]);
+      var lengthless = evs([
+        ['Hypopnea', 100.1],
+        ['Hypopnea', 200]
+      ]);
+      lengthless.annotations.forEach(function (v) {
+        v.durSec = null;
+      });
+      T.eq('SHARED · a copy with no length for its events holds the same events', nightOf(partA(hyp), partB(lengthless, 540)), [2, 0.167, 0.167, 12]);
+      var noStart = function (on, l) {
+        var x = mk({ eve: hyp, noStart: true, on: on, lanes: l });
+        x.durMin = on / 60;
+        return x;
+      };
+      var ns = C.buildNight([noStart(600, {}), noStart(540, full)]);
+      T.eq('SHARED · sessions with no start time share nothing: hours and events both stay', [ns.nSessions, ns.metrics.usageHours, ns.metrics.residualAHI], [2, 0.317, 12.63]);
+      var holed = mk({
+        eve: ev,
+        press: function (t) {
+          return t >= 200 && t < 400 ? 0 : 10;
+        },
+        lanes: { 'RespRate.2s': full['RespRate.2s'] }
+      });
+      T.eq('SHARED · ANTI-VACUITY · the mask is off in the middle of this copy', [holed.maskOnSpans.length, holed.metrics.usageHours], [2, 0.111]);
+      T.eq('SHARED · a copy with a mask-off part shares its two runs only', nightOf(holed, partB(ev, 540)).slice(0, 2), [2, 0.167]);
       T.eq('SHARED · a copy that nobody scored gives no hours to the index', nightOf(partA(ev), partB(undefined, 540)), [2, 0.167, 0.167, 6]);
       var three = C.buildNight([partA(ev), partB(ev, 540), partB(ev, 300)]);
       T.eq('SHARED · a third copy adds nothing too', [three.metrics.usageHours, three.metrics.residualAHI], [0.167, 6]);

@@ -832,16 +832,20 @@
     });
     return ms / 3600000;
   }
-  /* The events that a second session gives again: one type, one stamp, one length. Two equal rows in
-     ONE session stay two, because that file wrote both. An event with no stamp has no twin. */
+  /* The events that a second session gives again: one type at one moment. The moment is the one that
+     places an event on the mask (`_cpEventMs`), so an event file with no clock has twins too. Two equal
+     rows in ONE session stay two, because that file wrote both. A session with no runs shares no hours
+     (`_cpSharedHours`), so it shares no events. */
   function _cpRepeatedEvents(sessions) {
     var most = {},
       extra = {};
     sessions.forEach(function (s) {
+      if (!s.maskOnSpans) return;
       var here = {};
       ((s._pool && s._pool.eventsOnMask) || []).forEach(function (e) {
-        if (!(typeof e.tMs === 'number' && isFinite(e.tMs))) return;
-        var k = e.type + '|' + e.tMs + '|' + e.durSec;
+        var at = _cpEventMs(e, s.t0Ms);
+        if (at == null) return;
+        var k = e.type + '|' + Math.round(at);
         here[k] = (here[k] || 0) + 1;
       });
       Object.keys(here).forEach(function (k) {
@@ -874,6 +878,10 @@
     return { sec: +on.toFixed(3), offSec: +Math.max(0, tot - on).toFixed(3), known: true };
   }
 
+  function _cpEventMs(e, t0Ms) {
+    if (e && e.tMs != null && isFinite(e.tMs)) return e.tMs;
+    return e && typeof t0Ms === 'number' && isFinite(t0Ms) && e.timeSec != null && isFinite(e.timeSec) ? t0Ms + e.timeSec * 1000 : null;
+  }
   function _cpEventsInSpans(events, spans, t0Ms, fs) {
     var all = events || [];
     if (!spans) return { inside: all, outside: [], unplaced: [], known: false };
@@ -882,7 +890,7 @@
       unplaced = [];
     for (var i = 0; i < all.length; i++) {
       var e = all[i],
-        tMs = e && e.tMs != null && isFinite(e.tMs) ? e.tMs : e && typeof t0Ms === 'number' && isFinite(t0Ms) && e.timeSec != null && isFinite(e.timeSec) ? t0Ms + e.timeSec * 1000 : null;
+        tMs = _cpEventMs(e, t0Ms);
       if (tMs == null) {
         unplaced.push(e);
         continue;
