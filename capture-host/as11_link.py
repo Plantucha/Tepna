@@ -21,6 +21,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import struct
 import zlib
 
@@ -36,6 +37,7 @@ GATT_TX = "a6220002-35f1-4b20-afae-cb089d2044aa"  # write  — host -> device
 GATT_RX = "a6220003-35f1-4b20-afae-cb089d2044aa"  # notify — device -> host
 
 FIG_SYNC = 0xCAFEBABE
+_SYNC_WORD = re.compile(re.escape(struct.pack("<I", FIG_SYNC)))
 VCID_PLAIN_TX = 0x0393  # BLE plaintext JSON  (pairing / session establishment)
 VCID_PLAIN_RX = 0x0392
 VCID_ENC_TX = 0x0397  # BLE encrypted JSON  (application RPC)
@@ -117,14 +119,12 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None):
     once per event. Corruption followed by a complete frame is counted exactly once, because the caller
     then trims everything this function skipped.
     """
-    sync = struct.pack("<I", FIG_SYNC)
-    # A failure before `told` lies in the length of a frame that was reported already.
-    pos = told = 0
-    while True:
-        start = buffer.find(sync, pos)
-        if start < 0 or len(buffer) - start < FIG_HEADER_LEN:
+    told = 0  # a failure before this index lies in the length of a frame that was reported already
+    # Each sync word in turn. No length moves the scan, because a failed frame has none that is trustworthy.
+    for found in _SYNC_WORD.finditer(buffer):
+        start = found.start()
+        if len(buffer) - start < FIG_HEADER_LEN:
             return None
-        pos = start + 4  # after a failure: rescan just past the sync word, because no length is trustworthy
         header = buffer[start + 4 : start + 12]
         (hcrc,) = struct.unpack_from("<I", buffer, start + 12)
         if zlib.crc32(header) & 0xFFFFFFFF != hcrc:
@@ -142,6 +142,7 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None):
             told = max(told, end)
             continue
         return vcid, payload, buffer[end:]
+    return None
 
 
 # ── Encrypted payload format (bluetooth_protocol.md §Encrypted payload format) ────────
