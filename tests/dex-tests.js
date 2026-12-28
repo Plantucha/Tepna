@@ -91989,7 +91989,7 @@
         T.ok(
           'the small-file path delegates to ECGDSP.parseECG on BOTH branches (the third copy is deleted)',
           (app.match(/DSP\.parseECG\(e\.target\.result/g) || []).length === 2 &&
-            /runPipeline\(\s*[^;]*DSP\.parseECG\(e\.target\.result[^;]*:[^;]*DSP\.parseECG\(e\.target\.result[^;]*,\s*file\.name,\s*job,\s*files\.fileParts\s*\)/.test(app),
+            /runPipeline\(\s*[^;]*DSP\.parseECG\(e\.target\.result[^;]*:[^;]*DSP\.parseECG\(e\.target\.result[^;]*,\s*file\.name,\s*job,\s*null,\s*files\.fileParts\s*\)/.test(app),
           'the small-file branch must reach ECGDSP.parseECG with and without a sidecar, never a local parse'
         );
         T.ok('no app-local timestamp parser survives — one parse site, in the DSP', !/function parseTSfloat/.test(app), 'parseTSfloat is back; an unused parser is a mirror waiting for a caller');
@@ -161381,7 +161381,8 @@
           'addPartGap',
           'setTimeout',
           'queue',
-          'var _queueFails = [], _runsFiles, _seamsFiles;\n' +
+          // no motion, heart rate or RR file waits here: the group "ECGDex companion files" runs the real `_handBack`
+          'var _queueFails = [], _runsFiles, _seamsFiles;\nfunction _handBack() {}\n' +
             'var _loadQueue = queue.map(function (parts) { return { parts: parts, drop: { ready: true, runs: [], seams: [] }, started: false }; });\n' +
             src +
             '\nreturn { go: _processQueue, clear: function () { _loadQueue = []; } };'

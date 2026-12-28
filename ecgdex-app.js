@@ -481,7 +481,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             _sc.runsText || _sc.seamsText ? DSP.parseECG(e.target.result, { runsText: _sc.runsText, seamsText: _sc.seamsText, name: file.name }) : DSP.parseECG(e.target.result, { name: file.name }),
             file.name,
             job,
-            null, // no scan: the page thread read the file
+            null,
             files.fileParts
           );
         } catch (err) {
