@@ -627,3 +627,8 @@ This material contains content from LOINC (<http://loinc.org>). LOINC is copyrig
 Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee, and is
 available at no cost under the license at <http://loinc.org/license>. LOINC® is a registered United
 States trademark of Regenstrief Institute, Inc.
+
+## Credit for an idea
+
+Hatched bad-signal stretches in ECGDex. Idea: Rheinfranke, Vitalspur,
+<https://github.com/Rheinfranke/vitalspur>. No code or data was used.
