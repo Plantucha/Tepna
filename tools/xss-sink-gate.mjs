@@ -523,6 +523,12 @@ export const ALLOW = [
       'the asleep-or-awake comparator, read when INTEGRATOR-COMPARATORS A4 added it. sleepSourcesHtml assembles markup, so the sink cannot escape its argument. The source names and the class labels are literals of this file and pass esc(). A reason token from a file goes through esc(), and an unknown one prints as escaped text. The counts and shares are numbers that the fusion computes, inside esc() cells. The adapter maps each class of a file onto a fixed set, and the lanes draw only a class of that set. The coordinates print through toFixed. The badge is MetricRegistry.badge() over literals in CLS_EV, and D.nodeColor gives one of the literal colours of the DSP. So no file name and no other input string reaches the markup.'
   },
   {
+    file: 'integrator-report.js',
+    match: 'host.innerHTML = html(night, root.MetricRegistry.badge, others)',
+    reason:
+      'the one-page night report. html assembles markup, so the sink cannot escape its argument. Each number passes fin(), which keeps a finite number and turns every other input into null. Titles, units and classes are literals of this file. The app names are the literals in NODES. The site is one of two literals. A reason from a file goes through esc(), and so does each text of a lane and of the list of absent parts. The badge is MetricRegistry.badge() over the literals in GRADES. So no file name and no other input string reaches the markup.'
+  },
+  {
     file: 'integrator-render.js',
     match: 'box.innerHTML = postureHtml(fusion && fusion.posture)',
     reason:

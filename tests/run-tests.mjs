@@ -813,6 +813,7 @@ function readSources() {
     'crossnight-envelope.js',
     'integrator-app.js',
     'integrator-render.js',
+    'integrator-report.js',
     'ecgdex-app.js',
     'ppgdex-app.js',
     'pulsedex-app.js',
@@ -3760,6 +3761,7 @@ async function main() {
        header records for motiondex-render.js and eegdex-render.js, one file later. The absent-event
        tick geometry is pinned through the function it now exports. */
     'integrator-render.js',
+    'integrator-report.js',
     'oxydex-fusion.js'
   ].forEach((f) => {
     try {
@@ -4040,6 +4042,7 @@ async function main() {
     /* The Integrator's render layer joins the env with the module (2026-11-10): the realm executes it
        now, and the absent-confidence tick geometry is pinned through the pure function it exports. */
     IntegratorRender: ctx.IntegratorRender,
+    IntegratorReport: ctx.IntegratorReport,
     HrvRmssdClass: ctx.hrvRmssdClass,
     /* §RN — the five HRVDex render decisions Shrike ABS-hrvdex-render-app named (A1, A2, A6, A9,
        A12). Each one is a hoisted pure function, so the node lane reads the value the page paints.
