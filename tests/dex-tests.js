@@ -145269,7 +145269,8 @@
         'motiondex-render.js',
         // eegdex-render.js joins AT BIRTH (2026-11-09) rather than as unmigrated debt: it was written
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
-        'eegdex-render.js'
+        'eegdex-render.js',
+        'dex-ui-render.js'
       ]; // render files opt in as they migrate (Part C, one at a time; seeded 2026-07-05; the 9 added 2026-07-07 close the remaining bare-tile set — badge leads the value/tile; oxydex+hrvdex rs-val migrated 2026-07-05; integrator-render.js added 2026-07-06 — already compliant, its kpi() leads with evBadge(), locked test-only w/ NO re-bundle)
       var src = env.sources || {};
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /
@@ -207901,6 +207902,113 @@
         T.ok('6 · …and it points at the table that holds the versions and the identifiers', pageFlat.indexOf('THIRD-PARTY.md') >= 0, 'the notice names no authority for its own rows');
       }
     );
+
+    /* ECGDex-redesign step 2 (2026-12-28): the page is a shell with a menu of eleven pages. A block with a
+       page key that no rule knows shows everywhere, and one that no menu entry names is lost to the reader. */
+    group('ECGDex page shell — each menu entry has its page, each block has an entry, and each old link has its target', 'ecgdex · shell · menu · pages', function (T) {
+      var html = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      var css = (env.docs || {})['dex-ui.css'] || '';
+      var js = (env.docs || {})['dex-ui-render.js'] || '';
+      T.ok('control · the page, the sheet and the script were read', html.length > 5000 && css.length > 1000 && js.length > 1000, html.length + ' ' + css.length + ' ' + js.length);
+      if (!html || !css || !js) return;
+      var KEYS = ['night', 'hrv', 'beats', 'sleep', 'numbers', 'nights', 'quality', 'checks', 'clock', 'files', 'profile'];
+
+      /* The whole contract as one pure function, so that each planted fault below runs the real rule. */
+      function faults(h, c) {
+        var out = [];
+        function entries(cls) {
+          var nav = (h.match(new RegExp('<nav class="' + cls + '"[\\s\\S]*?</nav>')) || [''])[0];
+          return (nav.match(/<a [^>]*data-page="[^"]+"[^>]*>/g) || []).map(function (a) {
+            return a.match(/data-page="([^"]+)"/)[1] + ' ' + (a.match(/href="#([^"]+)"/) || ['', '?'])[1];
+          });
+        }
+        var menu = entries('dx-nav'),
+          rail = entries('mobile-nav');
+        var names = menu.map(function (e) {
+          return e.split(' ')[0];
+        });
+        if (names.join() !== KEYS.join()) out.push('menu: ' + names.join());
+        if (rail.join() !== menu.join()) out.push('the phone rail differs from the menu');
+        var nav = (h.match(/<nav class="dx-nav"[\s\S]*?<\/nav>/) || [''])[0];
+        var groups = (nav.match(/class="sec-label"/g) || []).length;
+        if (groups !== 4) out.push('groups: ' + groups);
+        /* Pages do not nest, so each one runs to the start of the next. */
+        var parts = h.split('<section class="dx-page" data-view="').slice(1);
+        var pages = {};
+        parts.forEach(function (p) {
+          var k = p.slice(0, p.indexOf('"'));
+          if (pages[k]) out.push('two pages: ' + k);
+          pages[k] = p;
+        });
+        menu.forEach(function (e) {
+          var k = e.split(' ')[0],
+            id = e.split(' ')[1];
+          if (h.indexOf('id="' + id + '"') < 0) out.push('no target: ' + id);
+          if (!pages[k]) out.push('no page: ' + k);
+          var rule = 'body[data-dx="' + k + '"] [data-view]:not([data-view~="' + k + '"])';
+          if (c.indexOf(rule) < 0) out.push('no rule: ' + k);
+        });
+        (h.match(/data-view="[^"]*"/g) || []).forEach(function (v) {
+          v.slice(11, -1)
+            .split(/\s+/)
+            .forEach(function (k) {
+              if (KEYS.indexOf(k) < 0) out.push('unknown page key: ' + k);
+            });
+        });
+        ['measured', 'validated', 'emerging', 'experimental', 'heuristic'].forEach(function (t) {
+          if (!new RegExp('main \\.ev-' + t + '::after \\{ content: "[^"]+"').test(c)) out.push('no word: ' + t);
+        });
+        return out;
+      }
+      T.eq('1 · the shell holds the contract', faults(html, css).join(' · '), '');
+      var plants = [
+        ['a menu entry with no page', html.replace('class="dx-page" data-view="clock"', 'class="dx-page" data-view="clocks"'), css, 'no page: clock'],
+        ['a block with an unknown page key', html.replace('data-view="night beats"', 'data-view="night beat"'), css, 'unknown page key: beat'],
+        ['a phone rail that lost an entry', html.replace(/<a class="mobile-nav-item" data-page="checks"/, '<a class="mobile-nav-item"'), css, 'phone rail differs'],
+        ['a target that is gone', html.replace('id="qualitySection"', 'id="qualitySect"'), css, 'no target: qualitySection'],
+        ['a page with no hide rule', html, css.replace('[data-view]:not([data-view~="sleep"])', '[data-view]'), 'no rule: sleep'],
+        ['a tier with no word', html, css.replace('main .ev-heuristic::after', 'main .ev-heuristics::after'), 'no word: heuristic']
+      ];
+      plants.forEach(function (p) {
+        T.ok('1 · PLANT · ' + p[0] + ' is found', (p[1] !== html || p[2] !== css) && faults(p[1], p[2]).join(' · ').indexOf(p[3]) >= 0, faults(p[1], p[2]).join(' · '));
+      });
+
+      /* 2 · The hide rules are for the screen only: the printed report holds every page. */
+      var screenAt = css.indexOf('@media screen {'),
+        printAt = css.indexOf('@media print {');
+      T.ok(
+        '2 · the hide rules stand inside the screen block',
+        screenAt >= 0 && css.indexOf('body[data-dx="night"] [data-view]') > screenAt && css.lastIndexOf('display: none !important; }\n  .dx-print-title') > screenAt
+      );
+      T.ok('2 · print has its own block and it hides no page by its key', printAt > 0 && css.slice(printAt).indexOf('[data-view') < 0);
+      T.ok('2 · the script opens all pages before print and returns after it', /'beforeprint'[\s\S]{0,200}dataset\.dx = 'all'/.test(js) && /'afterprint'[\s\S]{0,80}show\(/.test(js));
+
+      /* 2a · The pages of the blocks that stand on more than one page. The rules above accept a block that
+         left a page, because its key is still a known one, so the sets are pinned here. */
+      var rnd = (env.sources || {})['ecgdex-render.js'] || '';
+      var pins = [
+        [html, 'id="scopeSection" data-view="night hrv beats quality"'],
+        [html, 'class="ov-tiles" id="ovTiles" data-view="night"'],
+        [html, 'class="ov-main" data-view="night beats"'],
+        [rnd, 'data-view="night hrv"><div class="card-h">${ovIcon(\'bars\')}'],
+        [rnd, 'class="card ov-panel" data-view="night beats"'],
+        [rnd, 'data-view="night quality"><div class="card-h">${ovIcon(\'file\')}']
+      ];
+      pins.forEach(function (p) {
+        T.eq('2 · the block stands on its pages: ' + p[1].slice(0, 60), p[0].split(p[1]).length - 1, 1);
+      });
+
+      /* 2b · A plain script, and not a module. The builder ends the LAST module of a page with the start calls
+         of all of them, so a module here takes those calls out of `ecgdex-app.js` and moves `computeHash`. */
+      T.ok('2 · the shell is a plain script, so the start calls stay in the app file', html.indexOf('<script src="dex-ui-render.js"></script>') > 0);
+
+      /* 3 · Display only: the shell reads the DOM and no result, so it can change no number. */
+      T.ok('3 · the shell calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|innerHTML|\bfetch\(/.test(js));
+      T.ok(
+        '3 · the shell loads after the app, and its sheet after the other sheets',
+        html.indexOf('src="dex-ui-render.js"') > html.indexOf('src="ecgdex-app.js"') && html.indexOf('href="dex-ui.css"') > html.indexOf('href="ecgdex-workstation.css"')
+      );
+    });
 
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.
        `ansBalance()` carried `lf / (hf || 1)`: a 1 ms² HF invented so the arithmetic keeps working.
