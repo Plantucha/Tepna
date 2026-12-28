@@ -930,7 +930,19 @@ window.evBadge = evBadge;
   }
 
   const AF_WORD = { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag' };
+  const ovTile = (icon, name, label, v, unit, sub, extra) =>
+    `<div class="ov-tile"><div class="ov-ti">${ovIcon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
+  function rhythmTile(r) {
+    /* A clear screen is no proof, so the tile says what it does not show and on how many windows it rests. */
+    const af = (r.morph && r.morph.af) || {};
+    const afSub =
+      af.suspiciousPct == null
+        ? 'unmeasured · too few readable beats to screen'
+        : `${af.suspiciousPct}% of ${ovNum(af.windowsScored)} windows irregular${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
+    return ovTile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '');
+  }
   function overviewTiles(r) {
+    const tile = ovTile;
     const refused = r.epochsRefused || [];
     const ser = (key) =>
       (r.epochs || [])
@@ -939,18 +951,10 @@ window.evBadge = evBadge;
         .sort((a, b) => a.x - b.x);
     const basis = r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording';
     const absent = (reason) => 'unmeasured · ' + (reason || r.hrvAbsentReason || 'the analysis stated no reason');
-    const tile = (icon, name, label, v, unit, sub, extra) =>
-      `<div class="ov-tile"><div class="ov-ti">${ovIcon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
     /* Without an epoch median the figure is the whole recording, and the label says so. */
     const hr = Number.isFinite(r.dispHr) ? r.dispHr : r.hr,
       hrBasis = Number.isFinite(r.dispHr) ? basis : 'whole recording';
     const an = r.analyzablePct;
-    /* A clear screen is no proof, so the tile says what it does not show and on how many windows it rests. */
-    const af = (r.morph && r.morph.af) || {};
-    const afSub =
-      af.suspiciousPct == null
-        ? 'unmeasured · too few readable beats to screen'
-        : `${af.suspiciousPct}% of ${ovNum(af.windowsScored)} windows irregular${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
     return (
       tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(), sparkline(ser('hr'))) +
       tile('pulse', 'rMSSD', 'rMSSD', ovNum(r.dispRm), 'ms', Number.isFinite(r.dispRm) ? basis : absent(), sparkline(ser('rmssd'))) +
@@ -964,7 +968,7 @@ window.evBadge = evBadge;
         Number.isFinite(an) ? 'of the recording is analyzable' : absent(r.analyzablePctReason),
         Number.isFinite(an) ? `<div class="ov-meter" aria-hidden="true"><i style="height:${Math.max(0, Math.min(100, an))}%"></i></div>` : ''
       ) +
-      tile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '')
+      rhythmTile(r)
     );
   }
 
@@ -1054,6 +1058,7 @@ window.evBadge = evBadge;
       factRow('Match to typical beat' + ovBadge('Ectopy'), m.corr && Number.isFinite(m.corr[k]) ? m.corr[k].toFixed(2) : '—');
     el.innerHTML = beatHtml;
     if (el.querySelectorAll) for (const b of el.querySelectorAll('[data-step]')) b.addEventListener('click', () => scope.selectBeat(scope.sel + Number(b.dataset.step)));
+    if (global.ECGBeats) global.ECGBeats.mark(scope);
   }
 
   /* The ring of the assessed beats. A share under 0.4 % still draws a visible arc. */
@@ -1138,7 +1143,11 @@ window.evBadge = evBadge;
       factRow('Beats used for HRV', r.nBeats != null ? r.nBeats.toLocaleString('en-US') : '—', 'Beats (NN)') +
       factRow('References', '<a href="ECGDex%20Reference.html">ECGDex Reference</a>') +
       `<div class="ov-local">${ovIcon('info')}<span>Computed on this device. No sample leaves it.</span></div></div>`;
-    return hrv + stats + prov;
+    /* `ecgdex-beats-render.js` fills these two from the beats of the plot. */
+    const plots =
+      `<div class="card ov-panel" data-view="beats"><div class="card-h">${ovIcon('grid')}Interval before and after${ovBadge('Mean RR')}</div><div id="btDots"></div></div>` +
+      `<div class="card ov-panel" data-view="beats"><div class="card-h">${ovIcon('bars')}Match to the typical beat${ovBadge('Ectopy')}</div><div id="btMatch"></div></div>`;
+    return hrv + stats + plots + prov;
   }
 
   /* The recorded length in seconds, on the beat axis where there is one: a dropout lengthens a night
@@ -1159,6 +1168,7 @@ window.evBadge = evBadge;
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
     /* Before the timeline: the timeline puts its line on the charts that are drawn. */
+    if (global.ECGBeats) global.ECGBeats.render(scope);
     if (global.ECGHrv) global.ECGHrv.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
     const night = ovEl('ovNight'),
@@ -1904,6 +1914,9 @@ window.evBadge = evBadge;
     scopeGridSteps,
     scopeGridNote,
     overviewTiles,
+    ovTile,
+    ovIcon,
+    rhythmTile,
     overviewPanels,
     foldLong,
     chartW,

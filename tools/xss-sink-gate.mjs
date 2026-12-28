@@ -284,6 +284,28 @@ export const ALLOW = [
       'the distribution of the beat intervals. histogram prints coordinates and axis values that it calculates from finite numbers, and literal markup. The badge label is a literal. No file name reaches it.'
   },
   {
+    file: 'ecgdex-beats-render.js',
+    match: 'top.innerHTML = row',
+    reason:
+      'the tiles of the Beats & Rhythm page. tiles prints literal names, evBadge markup of literal labels, and counts of the analysis through Number.toLocaleString. The rhythm tile prints one of three literal words and two numbers. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-beats-render.js',
+    match: 'host.innerHTML = body',
+    reason:
+      'the map of the beats through the night. night prints coordinates that it calculates from finite times, literal lane names and clock marks from a finite start time. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-beats-render.js',
+    match: 'dot.innerHTML = html',
+    reason: 'the plot of the interval before and after each beat. scatter prints whole coordinates, axis values that it calculates from finite numbers, and literal markup.'
+  },
+  {
+    file: 'ecgdex-beats-render.js',
+    match: 'shape.innerHTML = html',
+    reason: 'the distribution of the match to the typical beat. match prints coordinates and counts that it calculates from finite numbers, and literal markup.'
+  },
+  {
     file: 'hrvdex-render.js',
     match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score'",
     reason:
