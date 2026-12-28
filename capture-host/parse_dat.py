@@ -42,8 +42,8 @@ _SUBMAGIC = b"\x48\x12\x5a\xda"
 def parse_oxy_dat(data: bytes):
     """Raw Format-A .dat -> (meta, samples, trailer). samples are 1 Hz."""
     samples: list = []
-    off, n = HEADER_LEN, len(data)
-    while off + 3 <= n:
+    n = len(data)
+    for off in range(HEADER_LEN, n - 2, 3):
         s, h, mo = data[off], data[off + 1], data[off + 2]
         if s == 0xFF and h == 0xFF:  # end-of-data marker
             break
@@ -55,7 +55,6 @@ def parse_oxy_dat(data: bytes):
                 "motion": mo * 2,  # OxyDex CSV scaling (raw byte = mo)
             }
         )
-        off += 3
     trailer = None
     if n >= _TRAILER_LEN and data[-_TRAILER_LEN:][4:8] == _SUBMAGIC:
         t = data[-_TRAILER_LEN:]
