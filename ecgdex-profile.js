@@ -474,9 +474,12 @@
       const tr = hrvTrend(r.epochs);
       if (tr.ratio != null && !r.hrvLowConfidence) {
         const mom = tr.ratio;
-        const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
-        const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
-        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight <span class="rs-label">(first ${tr.nEarly} against last ${tr.nLate} epochs)</span></div>`;
+        /* The words say what was measured. A higher or a lower rMSSD late in the night is no verdict on
+           recovery, so the chip has no status colour. */
+        const pc = Math.round((mom - 1) * 100);
+        const word =
+          mom > 1.05 ? 'higher at the end of the night than at the start' : mom > 0.9 ? 'about the same at the start and at the end of the night' : 'lower at the end of the night than at the start';
+        chips += `<div class="readiness-zone-chip">rMSSD was ${word}, ${pc > 0 ? '+' : pc < 0 ? '−' : ''}${Math.abs(pc)} % <span class="rs-label">(median of the first ${tr.nEarly} and the last ${tr.nLate} epochs)</span></div>`;
       }
     }
     /* The "Apnea risk · <category>" chip was the most directive surface of all — it put a severity

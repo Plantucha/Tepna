@@ -255,6 +255,23 @@ export const ALLOW = [
     reason: 'the load panel. loadHtml holds literal markup, one estimate in whole seconds and one of three literal titles. The load message is only tested against a pattern, never printed.'
   },
   {
+    file: 'ecgdex-night-render.js',
+    match: 'el.innerHTML = block',
+    reason:
+      'the time axis of the Whole Night page. block holds literal markup, the literals of LANES, coordinates that it calculates from finite numbers, and clock times. A breathing label, a gap reason and a stage word pass esc or are literals of the file. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-night-render.js',
+    match: "$('tlv-' + def.id).innerHTML = value",
+    reason: 'the value of one lane at the selected time. The value and the gap reason pass esc, which escapes five characters. The unit and the lane name are literals of LANES.'
+  },
+  {
+    file: 'ecgdex-night-render.js',
+    match: 'list.innerHTML = notes(r)',
+    reason: 'the counts below the time axis. notes prints counts as escaped numbers, literal labels, literal page names and badge markup. No file name reaches it.'
+  },
+
+  {
     file: 'hrvdex-render.js',
     match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score'",
     reason:

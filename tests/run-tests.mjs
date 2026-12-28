@@ -3290,6 +3290,7 @@ function readDocs() {
     'dex-badges.css',
     'dex-ui.css',
     'dex-ui-render.js',
+    'ecgdex-night-render.js',
     'OxyDex Reference.html',
     'ECGDex Reference.html',
     'PpgDex Reference.html',

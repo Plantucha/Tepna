@@ -512,8 +512,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          `renderOverview` (ecgdex-render.js) fills it from the result that the cards below also read. -->
     <!-- The page outline and the ring that stand here while a recording is read (`loadPanel`, ecgdex-render.js). -->
     <div id="ovLoad" role="status" hidden></div>
+    <a id="tlChip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
     <div id="scopeSection" data-view="night hrv beats quality" style="display:none">
       <div class="ov-tiles" id="ovTiles" data-view="night"></div>
+      <!-- The timeline of the night: `ecgdex-night-render.js` fills it from the same result as the cards. -->
+      <div class="card" id="nightTl" data-view="night"></div>
+      <div id="nightNotes" data-view="night"></div>
       <div class="ov-main" data-view="night beats">
       <div class="scope-card" id="scopeCard">
         <div class="scope-head">
@@ -937,6 +941,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script src="dex-ingest.js"></script>
 <script type="module" src="ecgdex-app.js"></script>
 <!-- The page switch, after the app: it reads the page that the app drew. -->
+<script src="ecgdex-night-render.js"></script>
 <script src="dex-ui-render.js"></script>
 <script>
 // keep the chip name element in sync (app.js sets text via showChip shim)
