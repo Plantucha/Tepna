@@ -119,7 +119,7 @@ body.light .upload-zone{background:#fff;border-color:rgba(61,224,208,.30)}
 .xload-name{font-size:13px;font-weight:700;color:var(--text);letter-spacing:-.01em}
 .xload.primary .xload-name{color:var(--teal)}
 .xload-sub{font-size:10.5px;color:var(--text3);line-height:1.5;flex:1}
-.xload-btn{font-size:11px;font-weight:600;padding:5px 12px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;align-self:flex-start;transition:all .2s}
+.xload-btn{font-family:inherit;font-size:11px;font-weight:600;padding:5px 12px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;align-self:flex-start;transition:all .2s}
 .xload-btn:hover{border-color:var(--blue);color:var(--blue)}
 .xload-status{font-size:10.5px;font-weight:600;color:var(--text3)}
 .xload-status.ok{color:var(--green)}
@@ -624,21 +624,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <div class="xload primary" id="rrLoad">
           <div class="xload-top"><span class="xload-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span><span class="xload-name">RR intervals</span></div>
           <div class="xload-sub">Beat-to-beat RR of the device, to check the <b>HRV</b>.</div>
-          <label for="rrInput" class="xload-btn">+ Load RR file</label>
+          <button type="button" class="xload-btn" data-act="clickEl" data-target="rrInput">+ Load RR file</button>
           <input type="file" id="rrInput" accept=".txt,.csv" style="display:none">
           <span class="xload-status" id="rrStatus">No RR file</span>
         </div>
         <div class="xload" id="hrLoad">
           <div class="xload-top"><span class="xload-icon"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg></span><span class="xload-name">Heart rate</span></div>
           <div class="xload-sub">Heart rate of the device, to check the <b>heart rate</b>.</div>
-          <label for="hrInput" class="xload-btn">+ Load HR file</label>
+          <button type="button" class="xload-btn" data-act="clickEl" data-target="hrInput">+ Load HR file</button>
           <input type="file" id="hrInput" accept=".txt,.csv" style="display:none">
           <span class="xload-status" id="hrStatus">No HR file</span>
         </div>
         <div class="xload" id="accLoad">
           <div class="xload-top"><span class="xload-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span><span class="xload-name">Accelerometer</span></div>
           <div class="xload-sub">Movement of the chest: <b>breathing</b>, <b>posture</b> and <b>motion</b>.</div>
-          <label for="accInput" class="xload-btn">+ Load ACC file</label>
+          <button type="button" class="xload-btn" data-act="clickEl" data-target="accInput">+ Load ACC file</button>
           <input type="file" id="accInput" accept=".txt,.csv" multiple style="display:none">
           <span class="xload-status" id="accStatus">No ACC file</span>
         </div>
