@@ -375,6 +375,8 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
  /* ecgdex-render.js — EVALUATED below through esmClassicify, so the evaluate-equals-listed gate
     requires it here, and the id-binding gate needs its TEXT to see the `sqAllan` render site. */
  'ecgdex-render.js',
+ /* dex-ui-render.js — read as TEXT only: the badge guard lists it, so this lane needs its source too. */
+ 'dex-ui-render.js',
  /* ppgdex-render.js — EVALUATED below through a dynamic import (line ~868), and the id-binding gate
     needs its TEXT as well: the gate read `meanSqi` as UNBOUND in this lane while the Node lane bound
     it off the render site, so one lane asked for a baseline the other lane refuses (2026-11-25, unit
