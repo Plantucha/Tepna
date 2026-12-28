@@ -158,6 +158,7 @@ def load_stream(path: str) -> tuple[dict, Loaded | None]:
     if m is None or st is None:
         entry["refused"] = "empty" if os.path.getsize(path) == 0 else "not-psl-layout"
         return entry, None
+    entry["no_device_stamp_rows"] = st.no_stamp
     if len(set(st.dev_ns)) < E.MIN_ANCHORS:
         entry["refused"] = "no-device-clock"
         return entry, None

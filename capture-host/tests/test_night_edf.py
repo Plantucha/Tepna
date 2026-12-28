@@ -573,6 +573,7 @@ def test_export_entry_and_manifest_bytes(tmp_path):
             "edf": f"{BASE}.edf",
             "refused": None,
             "bad_byte_rows": 0,
+            "no_device_stamp_rows": 0,
             "rate": 10,
             "rows": 35,
             "runs": 1,
@@ -721,3 +722,25 @@ def test_a_byte_that_is_not_utf8_makes_its_row_absent_and_counted(tmp_path):
     (f,) = m["files"]
     assert f["bad_byte_rows"] == 2 and f["dropped"]["absent-row"] == 2 and f["edf"] == f"{BASE}.edf"
     assert json.loads((tmp_path / "out" / "NIGHT-EDF.json").read_text()) == m
+
+
+def test_a_row_with_no_device_stamp_is_absent_and_has_its_own_count(tmp_path):
+    """The recorder leaves the device column empty when a frame has no time. Such a row has samples and no
+    place on the device axis. A short row and a cut last row are damage, and this count leaves them out."""
+    lines = rows(80)
+    for i, blank in ((3, ""), (4, "  "), (50, "")):
+        host, _dev, value = lines[i].split(";")
+        lines[i] = f"{host};{blank};{value}"
+    lines[60] = f"{stamp(6000)};"
+    d = night(tmp_path, lines)
+    with open(d / f"{BASE}.txt", "a") as fh:
+        fh.write(f"{stamp(8000)};;1")
+    (f,) = N.export_night(str(d), str(tmp_path / "out"))["files"]
+    assert f["no_device_stamp_rows"] == 3 and f["bad_byte_rows"] == 0
+    assert f["dropped"]["absent-row"] == 5 and f["edf"] == f"{BASE}.edf"
+
+
+def test_a_file_with_no_device_stamp_at_all_is_refused_with_its_count(tmp_path):
+    lines = [f"{h};;{v}" for h, _d, v in (ln.split(";") for ln in rows(30))]
+    (f,) = N.export_night(str(night(tmp_path, lines)), str(tmp_path / "out"))["files"]
+    assert (f["refused"], f["no_device_stamp_rows"]) == ("no-device-clock", 30)
