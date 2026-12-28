@@ -2620,21 +2620,19 @@ function renderSmartSummary(n) {
   if (n.vo2est && n.vo2est.refusedText) html += _vo2RefusedCard(n.vo2est);
   else if (n.vo2est) {
     var _v = n.vo2est;
-    var _vc = _v.vo2est >= 42 ? 'good' : _v.vo2est >= 35 ? 'warn' : 'bad';
-    html += '<div class="proj-card proj-' + _vc + '">';
+    // No colour: the class of a VO₂max depends on age and sex, and the class text beside it holds both.
+    html += '<div class="proj-card proj-neutral">';
     html +=
       '<div class="proj-header">' +
       '<span class="cat-tag cat-vo2">VO₂</span>' +
       '<span class="proj-title">' +
       evBadge('vo2est') +
       'VO₂max Estimate</span>' +
-      '<span class="proj-badge proj-' +
-      _vc +
-      '">' +
+      '<span class="proj-badge proj-neutral">' +
       escHTML(_v.vo2Category || '—') +
       '</span>' +
       '</div>';
-    html += '<div class="proj-main"><div class="proj-value proj-val-' + _vc + '">' + escHTML(_v.vo2est) + '</div><div class="proj-unit">ml/kg/min</div></div>';
+    html += '<div class="proj-main"><div class="proj-value proj-val-neutral">' + escHTML(_v.vo2est) + '</div><div class="proj-unit">ml/kg/min</div></div>';
     html += _vo2RangeHtml(_v);
     html += '<div class="ss-kpi-grid">';
     var _hrRestSrc = _vo2RestIsEntry(UP) ? 'manual' : 'p5';
@@ -3068,17 +3066,14 @@ function renderProjectionCards(n) {
   if (n.vo2est.refusedText) html += _vo2RefusedCard(n.vo2est);
   else {
     var v = n.vo2est;
-    var vc = v.vo2est >= 42 ? 'good' : v.vo2est >= 35 ? 'warn' : 'bad';
-    html += '<div class="proj-card proj-' + vc + '">';
+    html += '<div class="proj-card proj-neutral">';
     html +=
       '<div class="proj-header"><span class="cat-tag cat-vo2">VO₂</span><span class="proj-title">' +
       evBadge('vo2est') +
-      'VO₂max Estimate</span><span class="proj-badge proj-' +
-      vc +
-      '">' +
+      'VO₂max Estimate</span><span class="proj-badge proj-neutral">' +
       escHTML(v.vo2Category || '—') +
       '</span></div>';
-    html += '<div class="proj-main"><div class="proj-value proj-val-' + vc + '">' + escHTML(v.vo2est) + '</div><div class="proj-unit">ml/kg/min</div></div>';
+    html += '<div class="proj-main"><div class="proj-value proj-val-neutral">' + escHTML(v.vo2est) + '</div><div class="proj-unit">ml/kg/min</div></div>';
     html += _vo2RangeHtml(v);
     html += '<div class="proj-waterfall">';
     /* MSX-29 (Tern #17050) — the base and the two adjustments are terms of the vo2est formula, so
@@ -3112,7 +3107,7 @@ function renderProjectionCards(n) {
         (v.rmssdAdj > 0 ? '+' : '') +
         escHTML(v.rmssdAdj) +
         '</span></div>';
-    html += '<div class="proj-factor proj-total"><span>' + _oxyBadgeById('vo2est') + 'Estimated VO₂max</span><span class="pf-val proj-val-' + vc + '">' + escHTML(v.vo2est) + ' ml/kg/min</span></div>';
+    html += '<div class="proj-factor proj-total"><span>' + _oxyBadgeById('vo2est') + 'Estimated VO₂max</span><span class="pf-val proj-val-neutral">' + escHTML(v.vo2est) + ' ml/kg/min</span></div>';
     html += '</div>';
     // The label keeps its own line after vo2Conf left (#25122 card 2): it carries the "(assumed)" note of the age.
     if (v.label) html += '<div class="proj-note">' + escHTML(v.label) + '</div>';
