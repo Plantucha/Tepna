@@ -23,10 +23,12 @@ const WB = (() => {
   const st = (k, html) => `<span class="st ${k}">${html}</span>`;
   // "All streaming" in the monitor counts devices, and the count beside it counts streams. So each one gets its name.
   const linkedText = () => esc('devices ' + MON.linkedWhy().replace('all streaming', 'each one sends a stream'));
+  // A "<" that stays after the tags go can come only from an attribute that a browser wrote without an escape.
   const plain = (h) =>
     h
       .replace(/:?<br>/g, (m) => (m[0] === ':' ? ': ' : '; '))
       .replace(/<[^>]*>/g, '')
+      .replace(/</g, '&lt;')
       .replace(/\s+/g, ' ')
       .trim();
 
@@ -197,7 +199,7 @@ const WB = (() => {
    *  the text of an error in this page's own code: the box did answer then, and the page cannot draw the answer. */
   function stateOf(s, last, failed, now, fault) {
     if (last == null) return failed ? 'error' : 'loading';
-    if (fault) return 'fault';
+    if (fault) return failed ? 'error' : 'fault';
     if (failed || now - last > MON.STATE_STALE_MS) return 'old';
     return s.devices.length ? 'normal' : 'empty';
   }
@@ -430,7 +432,7 @@ const WB = (() => {
         k = stateOf(S, last, failed, now, fault);
       document.body.dataset.state = k;
       $('wait').hidden = k !== 'loading';
-      $('view').hidden = S == null || k === 'fault';
+      $('view').hidden = S == null || k === 'fault' || k === 'error';
       $('lastAnswer').textContent = last == null ? 'none yet' : ago(now - last);
       put(
         'banner',

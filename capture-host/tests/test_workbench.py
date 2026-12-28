@@ -326,12 +326,22 @@ def test_an_absent_block_is_unknown_and_never_good():
 def test_the_five_states():
     s = _state()
     got = _js(
-        "[[null,null,false,0],[null,null,true,0],[s,0,false,1000],[s,0,true,1000],[s,0,false,15001],[e,0,false,1]]"
+        "[[null,null,false,0],[null,null,true,0],[s,0,false,1000],[s,0,true,1000],[s,0,false,15001],[e,0,false,1],"
+        "[s,0,false,1000,'x'],[s,0,true,1000,'x']]"
         ".map(a => WB.stateOf(...a))",
         s=s,
         e=_state(devices=[], streams=[]),
     )
-    assert got == ["loading", "error", "normal", "old", "old", "empty"]
+    assert got == ["loading", "error", "normal", "old", "old", "empty", "fault", "error"]
+
+
+def test_a_tooltip_that_a_browser_wrote_without_an_escape_cannot_become_markup():
+    card = (
+        '<div class="ov-stat" style="border-left-color:var(--status-ok)"><div class="lab">Box</div>'
+        '<div class="val" title="a><img src=x onerror=alert(1) ">up</div><div class="sub"><img src=x </div></div>'
+    )
+    row = _js("WB.boxCards(h)[0]", h=card)
+    assert "up" in row["word"] and "<" not in row["word"] + row["detail"], row
 
 
 def test_a_text_from_the_box_cannot_become_markup():
