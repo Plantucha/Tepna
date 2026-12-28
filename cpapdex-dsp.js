@@ -2680,6 +2680,17 @@
     })[0];
     return open || ends[0] || null;
   }
+  /* The first file of the set that is cut short, with its own record counts, or null. The counts of the
+     session come from one file, so they cannot show a cut in another one. A cut file with no count in its
+     header has a total that nobody knows: the reader puts the records present there, and here it is null. */
+  function _setCutFile(set) {
+    var kind = ['PLD', 'BRP', 'SA2'].filter(function (k) {
+      return set[k] && set[k].truncated;
+    })[0];
+    if (!kind) return null;
+    var f = set[kind];
+    return { file: kind, recordsRead: f.recordsRead == null ? null : f.recordsRead, numRecords: f.numRecords > f.recordsRead ? f.numRecords : null };
+  }
   function buildSessionFromEdf(set, meta) {
     meta = meta || {};
     set = set || {};
@@ -3317,7 +3328,8 @@
       mode: mode,
       fname: meta.fname || null,
       /* ∅ A file that carried no record has no tail to call partial or whole, so the flag is null. */
-      truncated: hasRecords ? !!therapy.truncated : null,
+      truncated: hasRecords ? !!_setCutFile(set) : null,
+      cutFile: hasRecords ? _setCutFile(set) : null,
       // how this part ended, from the headers of its files; a file with no record says nothing
       ending: hasRecords ? _setEnding(set) : null,
       recordsRead: therapy.recordsRead,
