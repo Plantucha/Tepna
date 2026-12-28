@@ -98915,6 +98915,16 @@
       T.ok('PARTIAL · ANTI-VACUITY · the cut file holds fewer records than its header says', cutRec().recordsRead < 60, String(cutRec().recordsRead));
       var flowOut = FU.cpapBuildExport(C.buildNight([cutFlow]));
       T.eq('PARTIAL · the export says so, and counts the session', [flowOut.recording.sessions[0].truncated, JSON.stringify(flowOut).match(/"truncatedSessions":(\d+)/)[1]], [true, '1']);
+      T.eq('PARTIAL · the export names the cut file with its counts', flowOut.recording.sessions[0].cutFile, { file: 'BRP', recordsRead: cutRec().recordsRead, numRecords: 60 });
+      T.eq('PARTIAL · the present counts of the session stay', [flowOut.recording.sessions[0].recordsRead, flowOut.recording.sessions[0].numRecords], [60, 60]);
+      var noCount = C.buildSessionFromEdf({ PLD: wholeRec, BRP: cutRec({ numRecordsField: -1, truncateBytes: 10 }) }, {});
+      T.eq('PARTIAL · a cut file with no count in its header has an unknown total', FU.cpapBuildExport(C.buildNight([noCount])).recording.sessions[0].cutFile, {
+        file: 'BRP',
+        recordsRead: 59,
+        numRecords: null
+      });
+      var wholeOut = FU.cpapBuildExport(C.buildNight([C.buildSessionFromEdf({ PLD: wholeRec, BRP: wholeRec }, {})]));
+      T.eq('PARTIAL · a whole session has no such key', 'cutFile' in wholeOut.recording.sessions[0], false);
       var CRP = env.CpapRender;
       if (!CRP || typeof CRP.sessionsCard !== 'function') T.skip('PARTIAL · the pill', 'CpapRender is not wired in this lane');
       else {
