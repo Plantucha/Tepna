@@ -98896,6 +98896,46 @@
       delete noEnd.ending;
       T.eq('ANTI-VACUITY · the pressure file of this pair is whole', wholeRec.ending, WHOLE);
       T.eq('a flow file with no stated end, beside a whole pressure file, has no known end', C.buildSessionFromEdf({ PLD: wholeRec, BRP: noEnd }, {}).ending, NONE);
+      // The flag, the export and the pill read each file of the session, as the end does.
+      var cutRec = function (opts) {
+        var rec = E.readEDF(E._buildSyntheticEDF(Object.assign({ records: 60, truncateBytes: 200 }, opts)));
+        rec.clock = Object.assign({}, rec.clock, { t0Ms: T0 });
+        return rec;
+      };
+      var cutOf = function (set) {
+        var one = C.buildSessionFromEdf(set, {});
+        return [one.truncated, one.cutFile && one.cutFile.file, one.recordsRead, one.numRecords];
+      };
+      T.eq('PARTIAL · a cut flow file beside a whole pressure file makes the session partial', cutOf({ PLD: wholeRec, BRP: cutRec() }), [true, 'BRP', 60, 60]);
+      T.eq('PARTIAL · a cut oximeter file beside a whole pressure file does also', cutOf({ PLD: wholeRec, SA2: cutRec() }), [true, 'SA2', 60, 60]);
+      T.eq('PARTIAL · a cut pressure file beside a whole flow file names the pressure file', cutOf({ PLD: cutRec(), BRP: wholeRec })[1], 'PLD');
+      T.eq('PARTIAL · CONTROL · three whole files are not partial', cutOf({ PLD: wholeRec, BRP: wholeRec, SA2: wholeRec }), [false, null, 60, 60]);
+      var cutFlow = C.buildSessionFromEdf({ PLD: wholeRec, BRP: cutRec() }, {});
+      T.eq('PARTIAL · the cut file keeps its own counts', cutFlow.cutFile, { file: 'BRP', recordsRead: cutRec().recordsRead, numRecords: 60 });
+      T.ok('PARTIAL · ANTI-VACUITY · the cut file holds fewer records than its header says', cutRec().recordsRead < 60, String(cutRec().recordsRead));
+      var flowOut = FU.cpapBuildExport(C.buildNight([cutFlow]));
+      T.eq('PARTIAL · the export says so, and counts the session', [flowOut.recording.sessions[0].truncated, JSON.stringify(flowOut).match(/"truncatedSessions":(\d+)/)[1]], [true, '1']);
+      T.eq('PARTIAL · the export names the cut file with its counts', flowOut.recording.sessions[0].cutFile, { file: 'BRP', recordsRead: cutRec().recordsRead, numRecords: 60 });
+      T.eq('PARTIAL · the present counts of the session stay', [flowOut.recording.sessions[0].recordsRead, flowOut.recording.sessions[0].numRecords], [60, 60]);
+      var noCount = C.buildSessionFromEdf({ PLD: wholeRec, BRP: cutRec({ numRecordsField: -1, truncateBytes: 10 }) }, {});
+      T.eq('PARTIAL · a cut file with no count in its header has an unknown total', FU.cpapBuildExport(C.buildNight([noCount])).recording.sessions[0].cutFile, {
+        file: 'BRP',
+        recordsRead: 59,
+        numRecords: null
+      });
+      var wholeOut = FU.cpapBuildExport(C.buildNight([C.buildSessionFromEdf({ PLD: wholeRec, BRP: wholeRec }, {})]));
+      T.eq('PARTIAL · a whole session has no such key', 'cutFile' in wholeOut.recording.sessions[0], false);
+      var CRP = env.CpapRender;
+      if (!CRP || typeof CRP.sessionsCard !== 'function') T.skip('PARTIAL · the pill', 'CpapRender is not wired in this lane');
+      else {
+        var pill = function (set) {
+          var m = /<span class="pill pill-yellow">(partial[^<]*)</.exec(CRP.sessionsCard(C.buildNight([C.buildSessionFromEdf(set, {})])));
+          return m ? m[1] : 'NONE';
+        };
+        T.eq('PARTIAL · the pill names the file and its share', pill({ PLD: wholeRec, BRP: cutRec() }), 'partial flow file ' + cutRec().recordsRead + '/60');
+        T.eq('PARTIAL · a header with no count gives a pill with no share', pill({ PLD: wholeRec, BRP: cutRec({ numRecordsField: -1, truncateBytes: 10 }) }), 'partial flow file');
+        T.eq('PARTIAL · CONTROL · whole files give no pill', pill({ PLD: wholeRec, BRP: wholeRec }), 'NONE');
+      }
       /* Tern #29660: the name of the field is one contract in four files. This leg reads the two ends of it. */
       var NF = env.normalizeFile,
         IR = env.IntegratorRender;
