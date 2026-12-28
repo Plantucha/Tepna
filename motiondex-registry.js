@@ -403,8 +403,8 @@
        2026-08-17 sweep that set the flag read per-NAME (id, label, alias) and these shares reach the
        surface under the legend's own labels, so a registry-side scan could not see them. Row
        `2026-12-01-motiondex-posture-legend-surfaces-two-dormant-shares`. `sqiConf` above is the same
-       binding under the same `emittedAt` discipline; `emittedAt` is a leaf wherever one exists, and
-       `lateralFrac` grades the `left` AND `right` keys, for which no single leaf does.
+       binding under the same `emittedAt` discipline; `emittedAt` is a leaf for each, and
+       `lateralFrac` grades the `lateral` key; `left` and `right` hold null, because no record gives the sign of Y.
        GRADE RE-ADJUDICATED 2026-12-01, because removing the flag requires that and not an inheritance
        of the tier that sat under it. Read off the compute site: every posture share comes from ONE
        `classifyGravity(median bx, median by, median bz)` call per epoch — the same function and the
@@ -423,16 +423,16 @@
       depth: 'advanced',
       emittedAt: 'motion.dwellFrac.upright',
       evidence: 'experimental',
-      cite: 'Gravity-vector upright dwell — a coarse wake/out-of-bed proxy (uncalibrated frame)'
+      cite: 'Gravity-vector upright dwell — a coarse wake/out-of-bed marker, read on the X axis of a Polar H10 strap alone (uncalibrated frame); another device gets no share'
     },
     lateralFrac: {
       label: 'Lateral time',
       unit: '%',
       goodDirection: 'up',
       depth: 'research',
-      emittedAt: 'motion.dwellFrac',
+      emittedAt: 'motion.dwellFrac.lateral',
       evidence: 'experimental',
-      cite: 'Gravity-vector left/right dwell (uncalibrated frame) — the page prints the two sides as one share, because no record gives the sign of the side axis'
+      cite: 'Gravity-vector side dwell of a Polar H10 strap (uncalibrated frame) — one share for the two sides, because no record gives the sign of the side axis; another device gets no share'
     },
     proneFrac: {
       label: 'Prone time',

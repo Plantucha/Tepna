@@ -94,10 +94,11 @@
     "dwellFrac": {
       "supine": 1,
       "prone": 0,
-      "left": 0,
-      "right": 0,
+      "lateral": 0,
       "upright": 0,
-      "unknown": 0
+      "unknown": 0,
+      "left": null,
+      "right": null
     },
     "dwellCoveredEpochs": 4,
     "postureRuns": [

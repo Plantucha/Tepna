@@ -804,6 +804,7 @@
          exactly as before. */
       if (best && typeof best.text === 'string') {
         out[kind] = best.text;
+        if (kind === 'acc') out.accName = best.name; // the name is the one place that says which device
         any = true;
       }
     }

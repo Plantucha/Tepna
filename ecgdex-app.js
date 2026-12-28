@@ -188,7 +188,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   ];
   const LANE_NEEDS = ['DexKernel', 'SignalFrame', 'ExportSchema', 'DexExport', 'MetricRegistry', 'EcgRegistry', 'DexClock', 'SQTable', 'ECGFEAT', 'ECGDexStager', 'ECGDSP', 'ECGMorph'];
   /* The facts that the motion parser writes on the row array itself. The rows travel as four columns. */
-  const ACC_FACTS = ['_relBase', '_relBaseReason', '_relBaseSource', '_accFsSource', '_accTiming', '_accQuality', '_blankSpans', '_runsSidecar', '_runsSidecarReason', 'rowsDropped', 'rowsOutOfBand'];
+  const ACC_FACTS = ['_relBase', '_relBaseReason', '_relBaseSource', '_accFsSource', '_mount', '_accTiming', '_accQuality', '_blankSpans', '_runsSidecar', '_runsSidecarReason', 'rowsDropped', 'rowsOutOfBand'];
 
   /* The body of the worker. Its text travels, so it reads nothing of this file. */
   function _laneBody(/** @type {any} */ w, /** @type {string[]} */ needs) {
@@ -731,6 +731,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const out = parsed.acc,
         fs = parsed.accFs,
         fsSrc = parsed.accFsSource;
+      out._mount = DSP.accMount(file.name);
       /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */

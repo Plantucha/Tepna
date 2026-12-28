@@ -1156,7 +1156,7 @@
     var posAcc = [];
     for (var pm = 0; pm < durMin; pm += 5) {
       var u = accRnd();
-      posAcc.push({ tMin: pm, position: u < 0.72 ? 'supine' : u < 0.87 ? 'left' : u < 0.98 ? 'right' : 'prone' });
+      posAcc.push({ tMin: pm, position: u < 0.72 ? 'supine' : u < 0.98 ? 'lateral' : 'prone' });
     }
     var scenEl = $('genScenario');
     var scenario = scenEl ? scenEl.value : r.profile || '';

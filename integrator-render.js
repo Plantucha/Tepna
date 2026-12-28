@@ -2829,7 +2829,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       _clsSourceLegend(c.sources) +
       _clsLanes(c.sources, CLS_ORDER.posture, c.cellSec, 'Posture over the night, one lane for each source') +
       (where ? '<p class="fc-note">' + esc(where) + '</p>' : '') +
-      '<p class="fc-note">ECGDex does not tell the left side from the right side, so both count as one posture here.</p>' +
+      '<p class="fc-note">No app tells the left side from the right side, so both count as one posture here. Upright and side need the chest strap.</p>' +
       '</div>'
     );
   }
