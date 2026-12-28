@@ -130,6 +130,31 @@ def _loader_source(call: ast.Call, aliases: dict[str, str], mods: set[str]) -> s
     return None
 
 
+def _path_constants(tree: ast.Module, mods: set[str]) -> dict[str, str]:
+    """`{name: module file}` for each module-level path constant, `CAP = os.path.join(HERE, "capture.py")`.
+
+    `test_monitor_pi_card.py` read `capture.py` as `_read(CAP)`. No call there holds both a file name and a
+    read, so the scan below saw nothing, and a count of two pushes went red on the generated module. A
+    constant that takes its text from `module_source` is a routed read, not a path."""
+    out: dict[str, str] = {}
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)):
+            continue
+        if any(isinstance(n, ast.Name) and n.id == SANCTIONED[:-1] for n in ast.walk(node.value)):
+            continue
+        for n in ast.walk(node.value):
+            if isinstance(n, ast.Constant) and n.value in mods:
+                out[node.targets[0].id] = n.value
+    return out
+
+
+def _constant_read(call: ast.Call, callee: str, consts: dict[str, str]) -> str | None:
+    """The module file that a read of a path constant opens, or None. A local helper counts by its name."""
+    if callee != "open" and "read" not in callee:
+        return None
+    return next((consts[n.id] for n in ast.walk(call) if isinstance(n, ast.Name) and n.id in consts), None)
+
+
 # The three read shapes the gate keys on, as CALL names. Kept beside `READ_CALL` (the text form) because
 # the AST scan below matches on the call's own callee, not on the whole segment — an outer call that
 # merely CONTAINS a read (`json.loads(open(...).read())`) must not be reported twice.
@@ -154,6 +179,7 @@ def raw_reads(src: str, mods: set[str]) -> list[tuple[int, str]]:
     out: list[tuple[int, str]] = []
     tree = ast.parse(src)
     aliases = _module_aliases(tree, mods)
+    consts = _path_constants(tree, mods)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -169,6 +195,10 @@ def raw_reads(src: str, mods: set[str]) -> list[tuple[int, str]]:
             continue
         f = node.func
         callee = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+        held = _constant_read(node, callee, consts)
+        if held is not None:
+            out.append((node.lineno, f"reads {held} through a path constant"))
+            continue
         if callee not in READ_CALLEES:
             continue
         seg = ast.get_source_segment(src, node) or ""
@@ -283,6 +313,18 @@ def test_the_gate_sees_a_read_through_a_module_alias():
     assert raw_reads("def t():\n    s = open(__file__).read()\n", mods) == []
     # and the routed call stays silent
     assert raw_reads("import nightqc\ndef t():\n    s = module_source('nightqc.py')\n", mods) == []
+
+
+def test_the_gate_sees_a_read_through_a_path_constant():
+    mods = {"capture.py"}
+    head = "CAP = os.path.join(HERE, 'capture.py')\ndef test_x():\n    "
+    for read in ("_read(CAP)", "open(CAP).read()", "Path(CAP).read_text()"):
+        got = raw_reads(head + f"src = {read}\n", mods)
+        assert got and set(got) == {(3, "reads capture.py through a path constant")}, read
+    # A path that a child process runs is no read, a routed text is no path, and another file is no module.
+    assert raw_reads(head + "run([sys.executable, CAP])\n", mods) == []
+    assert raw_reads("CAP = module_source('capture.py')\ndef test_x():\n    _read(CAP)\n", mods) == []
+    assert raw_reads("MON = os.path.join(HERE, 'monitor.html')\ndef test_x():\n    _read(MON)\n", mods) == []
 
 
 def test_the_gate_sees_a_read_through_a_module_loader():
