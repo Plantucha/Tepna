@@ -93,6 +93,8 @@ def test_ABSENCE_REQUIRES_A_CLEAN_SWEEP():
     assert ok is True and "hci1" in why
     bad, why2 = B.absence_verdict([("hci1", B.CONTENDED), ("hci0", B.ABSENT)])
     assert bad is False and "hci1=contended" in why2
+    _, two = B.absence_verdict([("hci1", B.CONTENDED), ("hci0", B.ABSENT), ("hci2", B.OTHER)])
+    assert two == f"could not establish absence — hci1={B.CONTENDED}, hci2={B.OTHER} (of 3 adapter(s) tried)"
     assert B.absence_verdict([("hci1", B.OTHER)])[0] is False
 
 
