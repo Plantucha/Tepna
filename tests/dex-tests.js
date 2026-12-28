@@ -166631,7 +166631,7 @@
         T.eq('OxyDex Mean-SpO₂ KPI at 96% = ok (≥95 band)', oxKpiClass(96), 'ok');
         // ── CPAPDex residual-AHI findings band: <5 well-controlled / <15 / <30 / else severe (HIGH) ──
         var cpapImpression = function (ahi) {
-          return env.CpapRender.renderReviewView({ elements: [{ recording: { startEpochMs: 1, therapyHours: 5 }, metrics: { residualAHI: ahi } }] });
+          return env.CpapRender.renderReviewView({ elements: [{ recording: { startEpochMs: 1, therapyHours: 5 }, metrics: { residualAHI: ahi, usageHours: 5, largeLeakPct: 0 } }] });
         };
         var sev40 = cpapImpression(40);
         T.ok(
@@ -167806,7 +167806,7 @@
       );
       if (CR) {
         var heroAt = function (ahi) {
-          return CR.renderNight({ metrics: { residualAHI: ahi, usageHours: 8 }, therapyHours: 8, nSessions: 1, t0Ms: 0 });
+          return CR.renderNight({ metrics: { residualAHI: ahi, usageHours: 8, largeLeakPct: 0 }, therapyHours: 8, nSessions: 1, t0Ms: 0 });
         };
         var heroTier = function (html) {
           var m = /<div class="readiness-tier">([^·<]*)/.exec(html);
@@ -167861,11 +167861,11 @@
         T.eq(
           'an AHI has one grade in the table and one word in the hero',
           [4.9, 5, 12, 17, 31].map(function (v) {
-            var h = CR.renderNight(night({ residualAHI: v }));
-            var w = /Residual AHI: ([a-z ]+) \(/.exec(h.replace(/&lt;/g, '<'));
+            var h = CR.renderNight(night({ residualAHI: v, largeLeakPct: 0 }));
+            var w = /Residual AHI: ([a-z ]+) \(/.exec(h.replace(/&lt;/g, '<')) || /<div class="readiness-tier">([^·<]*) ·/.exec(h);
             return status({ residualAHI: v }, 'Residual AHI') + ' · ' + (w && w[1]);
           }),
-          ['green · well controlled', 'yellow · mild residual events', 'yellow · mild residual events', 'red · moderate residual events', 'red · severe residual events']
+          ['green · Well-controlled', 'yellow · mild residual events', 'yellow · mild residual events', 'red · moderate residual events', 'red · severe residual events']
         );
       }
       T.eq(
@@ -167965,7 +167965,7 @@
          vs "a pressure/fit review is warranted"), so a widened band does not just mis-colour a number —
          it tells the reader to do the wrong thing. Asserted on both sides of both edges. */
       var hero = function (ahi, extra) {
-        var n = { metrics: { residualAHI: ahi, usageHours: 6 }, therapyHours: 6, nSessions: 1, t0Ms: 0 };
+        var n = { metrics: { residualAHI: ahi, usageHours: 6, largeLeakPct: 0 }, therapyHours: 6, nSessions: 1, t0Ms: 0 };
         for (var k in extra || {}) n[k] = extra[k];
         return CR.renderNight(n);
       };
@@ -167981,9 +167981,71 @@
       // …and the tier's ADVICE moves with it — the tier string and the note are separate expressions
       T.ok(
         'heroCard · the poorly-controlled note asks for a pressure/fit review, not reassurance',
-        /pressure\/fit review is warranted/.test(hero(20)) && !/suppressing events effectively/.test(hero(20))
+        /pressure\/fit review is warranted/.test(hero(20)) && !/The machine counted few events/.test(hero(20))
       );
-      T.ok('heroCard · the well-controlled note reassures and does NOT ask for a review', /suppressing events effectively/.test(hero(2)) && !/review is warranted/.test(hero(2)));
+      T.ok('heroCard · the well-controlled note states the count and does NOT ask for a review', /The machine counted few events/.test(hero(2)) && !/review is warranted/.test(hero(2)));
+      /* THE CONTROL WORD READS THE LEAK (Tern #29240). The machine misses events in a large leak, so a low
+         count beside one is no proof of control. An absent leak is an absent value and takes the neutral
+         word. A leak share that cannot exist takes the same row, with its own reason. */
+      var heroRow = function (ahi, leak) {
+        var m = { residualAHI: ahi, usageHours: 6 };
+        if (leak !== undefined) m.largeLeakPct = leak;
+        var h = hero(ahi, { metrics: m });
+        var c = /class="readiness-score" style="color:([^"]*)"/.exec(h),
+          n = /<div class="readiness-note">([^<]*)</.exec(h);
+        return [heroTier(h), c ? c[1] : 'NONE', n ? n[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>') : 'NONE'];
+      };
+      var GREEN = 'var(--status-ok)',
+        AMBER = 'var(--status-caution)',
+        RED = 'var(--status-concern)',
+        PLAIN = 'var(--blue)';
+      var midNote = 'Residual AHI: mild residual events (AHI 5–15). Review mask fit, pressure and leak before escalating.',
+        highNote = 'Residual AHI: moderate residual events (AHI 15–30). Therapy is not controlling events; a pressure/fit review is warranted.',
+        noLeak = ' This night has no leak figure, so the true count can be higher.',
+        badLeak = ' The leak figure cannot exist, so the true count can be higher.';
+      [
+        ['good AHI, good leak', 3, 1, 'Well-controlled', GREEN, 'Residual AHI 3.0/hr, large leak 1.0%. The machine counted few events.'],
+        ['good AHI, middle leak', 3, 4.9, 'Well-controlled', GREEN, 'Residual AHI 3.0/hr, large leak 4.9%. The machine counted few events.'],
+        [
+          'good AHI, worst leak at its edge',
+          3,
+          5,
+          'Control not certain',
+          AMBER,
+          'Residual AHI 3.0/hr, but large leak is 5.0% of the time. The machine can miss events in a large leak, so a low count does not show control. Check the mask first.'
+        ],
+        [
+          'good AHI, no leak figure',
+          3,
+          undefined,
+          'Leak not measured',
+          PLAIN,
+          'Residual AHI 3.0/hr. The machine counted few events. This night has no leak figure, so nothing shows if the count is complete.'
+        ],
+        [
+          'good AHI, a leak share of 140 %',
+          3,
+          140,
+          'Leak not measured',
+          PLAIN,
+          'Residual AHI 3.0/hr. The machine counted few events. The leak figure cannot exist, so nothing shows if the count is complete.'
+        ],
+        ['middle AHI, good leak', 8, 1, 'Borderline control', AMBER, midNote],
+        ['middle AHI, middle leak at its edge', 8, 2, 'Borderline control', AMBER, midNote],
+        ['middle AHI, worst leak', 8, 12, 'Borderline control', AMBER, midNote + ' Large leak is 12.0% of the time, so the true count can be higher.'],
+        ['middle AHI, no leak figure', 8, undefined, 'Borderline control', AMBER, midNote + noLeak],
+        ['middle AHI, a leak share of 140 %', 8, 140, 'Borderline control', AMBER, midNote + badLeak],
+        ['high AHI, good leak', 20, 1, 'Poorly controlled', RED, highNote],
+        ['high AHI, middle leak', 20, 3, 'Poorly controlled', RED, highNote],
+        ['high AHI, worst leak', 20, 12, 'Poorly controlled', RED, highNote + ' Large leak is 12.0% of the time, so the true count can be higher.'],
+        ['high AHI, no leak figure', 20, undefined, 'Poorly controlled', RED, highNote + noLeak],
+        ['high AHI, a leak share below 0', 20, -1, 'Poorly controlled', RED, highNote + badLeak]
+      ].forEach(function (c) {
+        T.eq('heroCard · the control word reads the leak: ' + c[0], heroRow(c[1], c[2]), [c[3], c[4], c[5]]);
+      });
+      T.eq('heroCard · a null leak share is an absent one', heroRow(3, null), heroRow(3, undefined));
+      T.eq('heroCard · a printed leak share stays in the band that it is graded in', (/large leak (4\.\d+)%/.exec(heroRow(3, 4.96)[2]) || [])[1], '4.96');
+      T.ok('heroCard · below 4 h no leak word replaces "Control not scored"', heroTier(hero(3, { metrics: { residualAHI: 3, usageHours: 3 } })) === 'Control not scored');
       T.ok('heroCard · an absent AHI never claims a controlled range', /No device-scored events parsed/.test(hero(null)) && !/controlled range/.test(hero(null)));
 
       /* the compliance chip is a SECOND, independent 4 h threshold (the summary's findings line is the
@@ -168500,7 +168562,7 @@
         return CR.cpapClinicalSummary({ elements: [el] });
       };
       var band = function (ahi) {
-        var m = /Latest night: residual AHI [\d.]+\/hr — ([^.]*)\./.exec(summ({ residualAHI: ahi }));
+        var m = /Latest night: residual AHI [\d.]+\/hr — ([^.]*)\./.exec(summ({ residualAHI: ahi, largeLeakPct: 0 }));
         return m ? m[1] : 'NONE';
       };
       // note the &lt; — the whole findings line is routed through esc(), so the band's own "<" is escaped.
@@ -168511,6 +168573,25 @@
       T.eq('clinicalSummary · exactly 15 crosses to moderate', band(15), 'moderate residual events (AHI 15–30)');
       T.eq('clinicalSummary · 29.9 is still moderate', band(29.9), 'moderate residual events (AHI 15–30)');
       T.eq('clinicalSummary · exactly 30 crosses to severe (AHI ≥ 30)', band(30), 'severe residual events (AHI ≥ 30)');
+      /* The review page and the hero grade one night the same way (Tern #29240). */
+      var words = function (m) {
+        var x = /Latest night: residual AHI -?[\d.]+\/hr — ([^<]*?)\.(?:<|$)/.exec(CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: 1000, therapyHours: 6 }, metrics: m }] }));
+        return x ? x[1].replace(/&lt;/g, '<') : 'NONE';
+      };
+      [
+        ['a good AHI with a middle leak', { residualAHI: 3, usageHours: 6, largeLeakPct: 4.9 }, 'well controlled (AHI < 5)'],
+        ['a good AHI with the worst leak at its edge', { residualAHI: 3, usageHours: 6, largeLeakPct: 5 }, 'count not certain, large leak'],
+        ['a good AHI with no leak figure', { residualAHI: 3, usageHours: 6 }, 'leak not measured, count not certain'],
+        ['a good AHI with a leak share of 140 %', { residualAHI: 3, usageHours: 6, largeLeakPct: 140 }, 'leak not measured, count not certain'],
+        ['a middle AHI with no leak figure keeps its word', { residualAHI: 8, usageHours: 6 }, 'mild residual events (AHI 5–15)'],
+        ['exactly 4 h keeps the control word', { residualAHI: 3, usageHours: 4, largeLeakPct: 0 }, 'well controlled (AHI < 5)'],
+        ['below 4 h', { residualAHI: 3, usageHours: 3.9, largeLeakPct: 0 }, 'no control word below 4 h of use'],
+        ['a high AHI below 4 h', { residualAHI: 40, usageHours: 1, largeLeakPct: 0 }, 'no control word below 4 h of use'],
+        ['no hours of use', { residualAHI: 3, largeLeakPct: 0 }, 'no control word, the hours of use are absent'],
+        ['an AHI that cannot exist, below 4 h', { residualAHI: 400, usageHours: 1 }, 'no band']
+      ].forEach(function (c) {
+        T.eq('clinicalSummary · the control word: ' + c[0], words(c[1]), c[2]);
+      });
 
       /* the LOCAL sev's edges. Its signature is sev(v, good, warn, lowerBetter) — reversed from the
          module-level one — and both branches are inclusive. A >= → > or <= → < slip lives entirely on
