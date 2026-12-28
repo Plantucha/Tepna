@@ -859,6 +859,43 @@
       return extra[t] || 0; // absence-ok: a tally, and a type with no repeat has 0
     };
   }
+  /* What the off-mask counts of the sessions hold too much. The count of the night is the events that no
+     index holds, so an event that another copy has on its mask leaves the count: the AHI holds it. A
+     moment inside the mask time of another copy is not enough, because that copy can lack the event, and
+     then no count would show it. An event that two copies have off the mask counts one time. */
+  function _cpRepeatedOffMask(sessions) {
+    var on = /** @type {Record<string, number>} */ ({}),
+      off = /** @type {Record<string, number>} */ ({}),
+      cut = { all: 0, ahi: 0, rera: 0 };
+    function tally(list, t0Ms, most, sum) {
+      var here = /** @type {Record<string, number>} */ ({});
+      (list || []).forEach(function (e) {
+        var at = _cpEventMs(e, t0Ms);
+        if (at == null) return;
+        var k = e.type + '|' + Math.round(at);
+        here[k] = (here[k] || 0) + 1; // absence-ok: a tally, and a key not yet seen has 0
+      });
+      Object.keys(here).forEach(function (k) {
+        most[k] = Math.max(most[k] || 0, here[k]); // absence-ok: a tally, and no earlier session gave this event
+        if (sum) sum[k] = (sum[k] || 0) + here[k]; // absence-ok: a tally, and no earlier session gave this event
+      });
+    }
+    var given = /** @type {Record<string, number>} */ ({});
+    sessions.forEach(function (s) {
+      if (!s.maskOnSpans || !s._pool) return;
+      tally(s._pool.eventsOnMask, s.t0Ms, on, null);
+      tally(s._pool.eventsOffMask, s.t0Ms, off, given);
+    });
+    Object.keys(given).forEach(function (k) {
+      var inIndex = on[k] || 0, // absence-ok: a tally, and no session has this event on its mask
+        n = given[k] - Math.max(0, off[k] - inIndex),
+        type = k.split('|')[0];
+      cut.all += n;
+      if (type === 'RE') cut.rera += n;
+      else if (type === 'OA' || type === 'CA' || type === 'H' || type === 'UA') cut.ahi += n;
+    });
+    return cut;
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
     var iv = _cpUnion(intervals || []),
@@ -3423,6 +3460,7 @@
         eveReason: eveWhy,
         // the events behind the counts below, so the night can see one event that two sessions hold
         eventsOnMask: eventsOnMask,
+        eventsOffMask: evePart.outside,
         nApnea: nApnea,
         nOA: aCount('OA'),
         nCA: aCount('CA'),
@@ -4029,6 +4067,10 @@
     nH -= again('H');
     nRE -= again('RE');
     nA -= again('OA') + again('CA') + again('H') + again('UA');
+    var offAgain = _cpRepeatedOffMask(sessions);
+    offMaskEvents -= offAgain.all;
+    offMaskAhi -= offAgain.ahi;
+    offMaskRera -= offAgain.rera;
     /* F8 — a night is only as known as its sessions. If ANY session's usage is unknown, the sum of
        the others is a LOWER BOUND, and publishing a lower bound as the usage lets a ≥ 4 h night read
        as non-compliant. The night's usage is then null, with the session count that made it so;

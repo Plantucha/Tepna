@@ -6542,7 +6542,9 @@
         var nmTwo = C.nightMetrics([evMixed, zeroHours]);
         T.eq('S3 · two sessions, and the 0-hour one adds neither events nor hours', nmTwo.residualAHI, 9);
         T.eq('S3 · …the EVE-scored population names the one session that carried hours', JSON.stringify([nmTwo.eveObservedHours, nmTwo.eveObservedSessions]), '[0.111,1]');
-        T.eq('S3 · …and the off-run count sums both sessions, which both could state one', nmTwo.nEventsOffMaskOn, 2);
+        T.eq('S3 · …and its event is the one that the index holds, so the off-run count does not add it', nmTwo.nEventsOffMaskOn, 1);
+        var zeroOther = mk({}, [{ ...inside, tMs: inside.tMs + 1000 }], pressOff);
+        T.eq('S3 · …an event of its own goes in the off-run count', C.nightMetrics([evMixed, zeroOther]).nEventsOffMaskOn, 2);
 
         /* ── S2 · the night states the SET of lane absences it met ──────────────────────────────────
          Two sessions, each missing a different lane, is not one story. The pooled share refuses, the
@@ -9863,6 +9865,41 @@
       T.eq('SHARED · a session that starts five minutes later adds its last five minutes', later.metrics.usageHours, 0.25);
       var apart = C.buildNight([a, mk({ eve: ev, shift: 3600000 })]).metrics;
       T.eq('SHARED · CONTROL · sessions that share no time add their hours', apart.usageHours, 0.333);
+      // Row two-copies-of-one-cpap-night-add-their-off-mask-events · the count is the events that no index holds.
+      var offOf = function (list) {
+        var m = C.buildNight(list).metrics;
+        return [m.nEventsOffMaskOn, m.nAhiOffMaskOn, m.nReraOffMaskOn];
+      };
+      var late = evs([
+        ['Hypopnea', 100],
+        ['Hypopnea', 900],
+        ['RERA', 950]
+      ]);
+      T.eq('OFF MASK · ANTI-VACUITY · one copy has two events after its mask time', offOf([partA(late)]), [2, 1, 1]);
+      T.eq('OFF MASK · two copies have the same two', offOf([partA(late), partB(late, 540)]), [2, 1, 1]);
+      T.eq('OFF MASK · three copies have the same two', offOf([partA(late), partB(late, 540), partB(late, 300)]), [2, 1, 1]);
+      T.eq('OFF MASK · a copy with no event clock has the same two', offOf([partA(late), partB(bare(late), 540)]), [2, 1, 1]);
+      var mid4 = evs([
+        ['Hypopnea', 400],
+        ['RERA', 420]
+      ]);
+      T.eq('OFF MASK · ANTI-VACUITY · a copy of five minutes has both events off its mask', offOf([partB(mid4, 300)]), [2, 1, 1]);
+      T.eq('OFF MASK · an event on the mask of the long copy is not off the mask', offOf([partA(mid4), partB(mid4, 300)]), [0, 0, 0]);
+      T.eq('OFF MASK · …in the other order', offOf([partB(mid4, 300), partA(mid4)]), [0, 0, 0]);
+      T.eq('OFF MASK · …and the AHI holds it one time', nightOf(partA(mid4), partB(mid4, 300))[3], 6);
+      T.eq('OFF MASK · an event that only the short copy holds stays in the count, for no index has it', offOf([partA(ev), partB(evs([['Hypopnea', 400]]), 300)]), [1, 1, 0]);
+      var twice = evs([
+        ['Hypopnea', 400],
+        ['Hypopnea', 400]
+      ]);
+      T.eq('OFF MASK · two equal rows in one file stay two', offOf([partB(twice, 300), partB(evs([['Hypopnea', 400]]), 240)]), [2, 2, 0]);
+      T.eq('OFF MASK · …and one of them stays when the index holds the other', offOf([partA(evs([['Hypopnea', 400]])), partB(twice, 300)]), [1, 1, 0]);
+      T.eq('OFF MASK · one moment and two types are two events', offOf([partA(evs([['Hypopnea', 900]])), partB(evs([['RERA', 900]]), 540)]), [2, 1, 1]);
+      var hourOn = evs([
+        ['Hypopnea', 4500],
+        ['RERA', 4550]
+      ]);
+      T.eq('OFF MASK · CONTROL · two sessions at two times add their counts', offOf([partA(late), mk({ eve: hourOn, shift: 3600000 })]), [4, 2, 2]);
     });
 
     /* ══ Audit 10 S1 and audit 11 — sets of two evenings are two nights, and the sessions of one night
@@ -127722,7 +127759,7 @@
       T.eq('CD-3 · an event on the mask counts, and the three off it split 2 and 1', idx(both.metrics), [1, null, 3, 2, 1]);
       var part = D.nightMetrics([both.sessions[0], { ...both.sessions[0], _pool: { ...both.sessions[0]._pool, nAhiOffMaskOn: null } }]);
       if (both.sessions[0]._pool)
-        T.eq('CD-3 · a session that cannot split its count leaves the split of the night unknown', [part.nEventsOffMaskOn, part.nAhiOffMaskOn, part.nReraOffMaskOn], [6, null, null]);
+        T.eq('CD-3 · a session that cannot split its count leaves the split of the night unknown', [part.nEventsOffMaskOn, part.nAhiOffMaskOn, part.nReraOffMaskOn], [3, null, null]);
       T.eq('CD-3 · the CSV road splits the same way', [csv.nAhiOffMaskOn, csv.nReraOffMaskOn], [1, 0]);
 
       var F = env.CpapFusion;
