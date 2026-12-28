@@ -118,18 +118,18 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None):
     then trims everything this function skipped.
     """
     sync = struct.pack("<I", FIG_SYNC)
-    pos = 0
-    told = 0  # a failure before this index lies in the length of a frame that was reported already
+    # A failure before `told` lies in the length of a frame that was reported already.
+    pos = told = 0
     while True:
         start = buffer.find(sync, pos)
         if start < 0 or len(buffer) - start < FIG_HEADER_LEN:
             return None
+        pos = start + 4  # after a failure: rescan just past the sync word, because no length is trustworthy
         header = buffer[start + 4 : start + 12]
         (hcrc,) = struct.unpack_from("<I", buffer, start + 12)
         if zlib.crc32(header) & 0xFFFFFFFF != hcrc:
             if on_bad_crc is not None and start >= told:
                 on_bad_crc("header")
-            pos = start + 4  # length untrustworthy - rescan just past the sync word
             continue
         vcid, length, pcrc = struct.unpack_from("<HHI", buffer, start + 4)
         end = start + FIG_HEADER_LEN + length
@@ -140,7 +140,6 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None):
             if on_bad_crc is not None and start >= told:
                 on_bad_crc("payload")
             told = max(told, end)
-            pos = start + 4  # the next frame can start inside this length - rescan, as for the header
             continue
         return vcid, payload, buffer[end:]
 

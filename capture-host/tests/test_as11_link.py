@@ -492,3 +492,15 @@ def test_each_refused_stream_request_names_its_rule(args, why):
     with pytest.raises(ValueError) as e:
         L.start_stream(*args)
     assert str(e.value) == why
+
+
+def test_a_sync_word_with_a_cut_header_after_other_bytes_waits():
+    """The bytes before the sync word do not count for the header."""
+    assert L.fig_unframe(b"x" * 20 + struct.pack("<I", L.FIG_SYNC) + b"abc") is None
+
+
+def test_a_frame_that_starts_right_after_a_lone_sync_word_is_taken():
+    seen = []
+    good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
+    vcid, payload, rest = L.fig_unframe(struct.pack("<I", L.FIG_SYNC) + good, on_bad_crc=seen.append)
+    assert (vcid, payload, rest, seen) == (L.VCID_PLAIN_TX, b"hello", b"", ["header"])

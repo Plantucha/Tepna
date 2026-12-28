@@ -245,9 +245,9 @@ def write_store(root: str, out: str, days: int | None = None) -> dict:
     for signal in (s for specs in FILES.values() for s, _label, _unit in specs):
         blocks, bad = cpap_rc03.read_blocks(root, signal, since)
         problems += bad
-        reasons = [unfit(b) for b in blocks]
-        refused += [f"{signal} block at {b['start_ms']}: {r}" for b, r in zip(blocks, reasons, strict=True) if r]
-        found = runs(signal, [b for b, r in zip(blocks, reasons, strict=True) if not r])
+        judged = [(b, unfit(b)) for b in blocks]
+        refused += [f"{signal} block at {b['start_ms']}: {r}" for b, r in judged if r]
+        found = runs(signal, [b for b, r in judged if not r])
         samples[signal] = {"read": sum(len(r["raw"]) for r in found), "written": 0}
         all_runs += found
         doubled += [

@@ -275,7 +275,8 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # the filter of the push rows and one changes `<` to `<=` for a push at the time of the reset. The push rule
 # above them gives the same answer on each time-sorted log. The other 14 survivors of #9179 have tests.
 # cpap_clock_companion.py goes 6 -> 4 on 2026-12-28 (#30018): `_write_doc` writes the bytes of `_doc_bytes`, so
-# the two entries over the `encoding=` of its text `open` name a line that is gone.
+# the two entries over the `encoding=` of its text `open` name a line that is gone. Then 4 -> 0 on the same day:
+# the entries over its two readers said that no test sees `encoding=`. The spy test on `open` fails on all four.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -289,7 +290,7 @@ RATCHET = {
     "blind_spots.py": 1,
     "bonding.py": 4,
     "clock.js": 0,
-    "cpap_clock_companion.py": 4,
+    "cpap_clock_companion.py": 0,
     "cpap_continuity.py": 1,
     "cpap_edf.py": 0,
     "cpap_edf_writer.py": 8,

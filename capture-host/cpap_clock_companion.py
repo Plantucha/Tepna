@@ -742,7 +742,6 @@ def night_companion(
     host_zone_reason=None,
     prior_zone_min=None,
     offset_arm=None,
-    split=None,
 ):
     """The companion document for one night, or None when there is nothing to write yet. PURE.
 
@@ -764,7 +763,7 @@ def night_companion(
     host instants of the therapy, because an offset is true at one instant. An offset that it proves is a
     fixed zone for this document. `hostZoneStated` stays false, and `hostZoneSource` names the arm.
 
-    `anchors` is in file order. `split` is `as11_clock.split_steps(anchors)`, for a caller with many nights.
+    `anchors` is the rows in file order, or their `as11_clock.Split` from a caller with many nights.
 
     None when the folder holds no stamped EDF (no night to place), or when no anchor exists past the
     window's end: the night's after-therapy anchors are not in yet, so the window is still open. A
@@ -806,7 +805,7 @@ def night_companion(
         "hostSyncReason": None,
         "reason": zone["reason"],
     }
-    split = split or as11_clock.split_steps(anchors)
+    split = anchors if isinstance(anchors, as11_clock.Split) else as11_clock.split_steps(anchors)
     newest = max((d for _, d in split.kept), default=None)
     if zone_min is None:
         if newest is None or newest < _window_end(edf_names, 0, edf_spans, pad_s) - ZONE_LO_MIN * 60.0:
@@ -1075,7 +1074,7 @@ def _documents(
         doc = night_companion(
             n,
             names,
-            anchors,
+            split,
             _clock_logs(captures_dir, n),
             onset_readings=readings,
             edf_spans=spans,
@@ -1084,7 +1083,6 @@ def _documents(
             prior_zone_min=_prior_zone(written, sorted(os.listdir(written)), n),
             # A night that named two zones, or one that does not load, has answered: no arm overrules it.
             offset_arm=functools.partial(arms.answer, day) if hz_why in NO_NAME_WORDS else None,
-            split=split,
         )
         if doc is not None and not os.path.isdir(os.path.join(captures_dir, day)):
             _keep_zone(nd, doc)

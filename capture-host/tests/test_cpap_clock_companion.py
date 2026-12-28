@@ -2699,3 +2699,37 @@ def test_the_rows_are_split_one_time_for_all_the_nights(tmp_path, monkeypatch):
     dest, clock, caps, jrnl = _box(tmp_path, nights=(NIGHT, "20261126"))
     assert C.write_companions(dest, clock, caps, jrnl) == 2
     assert calls == [len(_around())]
+
+
+def _night(anchors):
+    return C.night_companion(NIGHT, EDFS, anchors, [], onset_readings=ON)
+
+
+def test_a_step_between_the_first_two_rows_of_the_window_is_a_seam():
+    """The window starts hours before the therapy, and its offset rests on each row in it."""
+    lo = _night(_around())["windowDeviceEpochS"][0]
+    rows = [(h if d <= lo else h - 45.0, d) for h, d in _around()]
+    assert sum(d == lo for _, d in rows) == 1, "the first row of the window must be the last one before the step"
+    assert _night(rows)["reason"] == "clock-seam"
+    # A step before that row leaves the window whole.
+    assert _night([(h if d < lo else h - 45.0, d) for h, d in _around()])["reason"] is None
+
+
+def test_a_step_in_a_gap_that_ends_after_the_FIRST_therapy_file_starts_is_a_seam():
+    """No row lies in the window before the step, so only the start of the therapy can place it."""
+    lo = _night(_around())["windowDeviceEpochS"][0]
+    before = _anchors(DEV0 - 8 * 3600, lo - 1.0)
+    after = _anchors(DEV0 + 5.0, DEV1 + 8 * 3600, ahead=AHEAD_S + 45.0)
+    assert _night(before + after)["reason"] == "clock-seam"
+
+
+@pytest.mark.parametrize("end", [0, 1])
+def test_a_bad_row_at_either_end_of_the_window_is_counted(end):
+    at = _night(_around())["windowDeviceEpochS"][end]
+    rows = [r for r in _around() if r[1] != at]
+    good = (at - AHEAD_S, at)
+    bad = (good[0] + 1.0, at + 5000.0)
+    rows = sorted([*rows, good], key=lambda r: r[1])
+    rows.insert(rows.index(good) + 1, bad)
+    got = _night(rows)
+    assert (got["reason"], got["anchorsLeftOut"]) == (None, 1)

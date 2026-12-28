@@ -554,6 +554,8 @@ def test_the_data_is_on_the_disk_before_the_name_is(tmp_path, monkeypatch):
         ({"values": [-327.68, 327.67]}, None),
         ({"values": [0.0, 327.68]}, "a sample does not fit 16 bits"),
         ({"values": [-327.69, 0.0]}, "a sample does not fit 16 bits"),
+        ({"scale": 1.0, "values": [32767.5]}, "a sample does not fit 16 bits"),
+        ({"scale": 1.0, "values": [-32768.5]}, "a sample does not fit 16 bits"),
     ],
 )
 def test_a_block_that_the_layout_cannot_hold_has_a_reason(block, reason):
@@ -617,6 +619,8 @@ def _r(start, end, step=2000):
         ([_r(0, 90000), _r(4000, 6000), _r(8000, 12000)], [(4000, 6000, 1), (8000, 12000, 2)]),
         ([_r(0, 10000, 5000), _r(0, 10000, 1000)], [(0, 10000, 2)]),
         ([_r(0, 90000), _r(7999, 8001)], [(7999, 8001, 1)]),
+        # Two runs end together. The first one stays the run that the third one covers: it has a sample at 8000.
+        ([_r(0, 10000), _r(5000, 10000), _r(7500, 8500)], [(5000, 10000, 2), (7500, 8500, 1)]),
     ],
     ids=[
         "none",
@@ -628,6 +632,7 @@ def _r(start, end, step=2000):
         "inside",
         "same start",
         "shorter than one step",
+        "same end",
     ],
 )
 def test_the_overlaps_of_one_signal(found, want):
@@ -651,3 +656,42 @@ def test_an_old_overlap_is_not_named_again_each_day(tmp_path, days, named):
     ledger.write_text("".join(json.dumps({**x, "ts": monkey.isoformat()}) + "\n" for x in lines))
     got = A.write_store(root, str(tmp_path / "out"), days)["problems"]
     assert any("two rounds overlap" in x for x in got) is named
+
+
+def test_the_overlaps_of_two_signals_are_both_named(tmp_path):
+    rounds = [(s, _signal(s, NIGHT + at, 300)) for s in (LEAK, INSP) for at in (0, 200000)]
+    got = [p for p in _run(tmp_path, rounds)["problems"] if "two rounds overlap" in p]
+    assert sorted(p.split(" at ")[0] for p in got) == sorted([LEAK, INSP])
+
+
+def test_an_overlap_at_the_exact_limit_of_the_days_is_named(tmp_path):
+    day = 86400000
+    rows = [("sum.bin", "Summary", _summary() + _summary(T0 + day))]
+    rows += [(f"{i}.bin", LEAK, _signal(LEAK, NIGHT + at, 300)) for i, at in enumerate((0, 200000))]
+    root = _store(tmp_path / "s", rows)
+    ledger = pathlib.Path(root, "cpap_spool_ledger.jsonl")
+    newest = datetime.fromtimestamp((NIGHT + 200000 + day) / 1000, tz=timezone.utc).isoformat()
+    lines = [json.loads(x) for x in ledger.read_text().splitlines()]
+    ledger.write_text("".join(json.dumps({**x, "ts": newest}) + "\n" for x in lines))
+    got = A.write_store(root, str(tmp_path / "out"), 1)["problems"]
+    assert [p for p in got if "two rounds overlap" in p]
+
+
+@pytest.mark.parametrize("ms, free", [(79_000, True), (78_000, False), (-79_000, True), (-78_000, False)])
+def test_a_torn_file_that_shares_one_second_holds_nothing_back(tmp_path, ms, free):
+    """Both headers are rounded to a second, so one shared second says nothing. Two of them do."""
+    torn = _names(_run(tmp_path, [(FLOW, _signal(FLOW, NIGHT + ms, 80))]))[0]
+    (tmp_path / "out" / "DATALOG" / torn).with_suffix(".json").write_bytes(b"")
+    rows = [("sum.bin", "Summary", _summary()), ("0.bin", FLOW, _signal(FLOW, NIGHT, 80))]
+    res = A.write_store(_store(tmp_path / "other", rows), str(tmp_path / "out"))
+    assert (_names(res) == [f"{DAY}190000_BRP.edf"]) is free
+
+
+def test_each_torn_file_that_holds_a_file_back_is_named(tmp_path):
+    _run(tmp_path, [(FLOW, _signal(FLOW, NIGHT + at, 80)) for at in (0, 160_000)])
+    for side in (tmp_path / "out" / "DATALOG").glob("*/*.json"):
+        side.write_bytes(b"")
+    rows = [("sum.bin", "Summary", _summary()), ("0.bin", FLOW, _signal(FLOW, NIGHT, 400))]
+    res = A.write_store(_store(tmp_path / "other", rows), str(tmp_path / "out"))
+    both = "20261003_190000_BRP.edf, 20261003_190240_BRP.edf"
+    assert f"{DAY}190000_BRP.edf: not written, because {both} has a sidecar that does not read" in res["problems"]

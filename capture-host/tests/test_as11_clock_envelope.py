@@ -555,3 +555,33 @@ def test_the_provider_does_not_parse_the_months_before(tmp_path, monkeypatch):
     monkeypatch.setattr(A, "anchor_rows", lambda t: seen.append(len(t)) or real(t))
     assert capture._as11_clock_offset(str(tmp_path)).offset_sec == 1260.0
     assert max(seen) <= A.NEWEST_BYTES < p.stat().st_size / 8
+
+
+def test_the_step_is_measured_from_the_row_just_before_it_and_to_the_millisecond():
+    rows = _rows(*[1260.0] * 8, 1262.0, *[1290.12345] * 3)
+    assert A.offset_for_envelope(_text(rows))["step"]["moved_sec"] == 28.123
+
+
+def test_a_step_and_a_bad_row_at_the_time_of_the_last_row_are_in_the_window():
+    """Two rows can carry one host time. The window holds both of its ends."""
+    rows = _rows(*[1260.0] * 5)
+    host, dev = rows[-1]
+    at_the_end = [(host + 30.0, host + 1320.0)] * 2
+    got = A.offset_for_envelope(_text(rows + at_the_end), analyze_fn=lambda _r: {"ok": True, "offset_s": -1290.0})
+    assert got["step"] == {"moved_sec": 30.0, "seen_at_ms": A._host_epoch_to_floating_ms(host + 30.0)}
+    got = A.offset_for_envelope(_text([*rows, (host + 1.0, host + 5000.0), (host, dev)]))
+    assert (got["bad_rows"], got["anchors"]) == (1, 6)
+
+
+def test_a_first_read_of_the_exact_size_keeps_the_first_line(tmp_path):
+    p = _file(tmp_path, _rows(*[1260.0] * 40))
+    assert A.newest_text(p, window_s=60.0, first_read=p.stat().st_size) == p.read_text()
+
+
+@pytest.mark.parametrize("first_read", [1 << 20, 1200])
+def test_a_byte_that_is_no_text_does_not_stop_the_read(tmp_path, first_read):
+    """A power cut can leave such a byte. The read of the whole file and the read of its end both keep it."""
+    p = _file(tmp_path, _rows(*[1260.0] * 40))
+    p.write_bytes(p.read_bytes() + b"\nw;\xff")
+    got = A.newest_text(p, window_s=60.0, first_read=first_read)
+    assert got.endswith("\nw;\ufffd") and (len(got) < 1200) is (first_read == 1200)
