@@ -13,10 +13,10 @@ Two fakes:
 """
 
 import hashlib
+import json
 import os
 import re
 import struct
-import json
 import sys
 
 import pytest
@@ -862,8 +862,9 @@ def test_emit_csv_says_when_the_trailer_gives_no_average(tmp_path, capsys, avg, 
     out = capsys.readouterr().out
     assert f"self-consistency={word}\n" in out
     said = json.loads(out.strip().split("\n")[-1])
-    want = {"NOT COMPARED": "UNKNOWN", "CHECK header offset": "FAIL", "PASS": "PASS"}[word]
-    assert said["status"] == want and str(p) in said["evidence"]
+    _, samples, trailer = parse_dat.parse_oxy_dat(bytes(data))
+    built = parse_dat.consistency_verdict(samples, trailer, str(p))
+    assert {**said, "at": None} == {**built, "at": None}, "the printed line is the object of parse_dat"
 
 
 def test_emit_csv_import_error(monkeypatch, tmp_path, capsys):
