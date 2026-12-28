@@ -728,6 +728,18 @@ def test_a_clocked_file_of_a_stream_nobody_configured_still_sets_the_window(tmp_
     assert out["devices"][0]["streams"]["ecg"]["coverage_pct"] == 25.0
 
 
+def test_a_file_without_a_start_does_not_hide_the_length_of_the_next_file(tmp_path):
+    """The first file of the session states no start. The second one still sets the end of the window."""
+    first = _capture_file(tmp_path, "20260710215900", "ecg", 130, 130)
+    p = _capture_file(tmp_path, "20260710220000", "acc", 50 * 240, 50)
+    start = dt.datetime(2026, 7, 10, 22).timestamp()
+    _os.utime(first, (start - 10, start - 10))
+    first.rename(tmp_path / "Polar_H10_02849638_ECG.txt")
+    _os.utime(p, (start + 30, start + 30))
+    out = _build(str(tmp_path), [_dev(["ecg"])], buckets=4)
+    assert round(out["t1"] - out["t0"]) == 250
+
+
 def test_two_overlapping_files_count_each_bucket_second_once():
     """Two files of one stream that hold the same 40 % of a bucket hold 40 % of it, not 80 %."""
     twice = [(0.0, 4.0), (0.0, 4.0)]
