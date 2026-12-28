@@ -13,6 +13,7 @@ the process bookkeeping, which is where all four bugs lived."""
 
 import os
 import pathlib
+import signal
 import socket
 import subprocess
 import time
@@ -33,6 +34,10 @@ def _free_port():
 
 @pytest.fixture
 def box(tmp_path):
+    yield from _box(tmp_path)
+
+
+def _box(tmp_path):
     """A fake capture-host: a config, and a `python` that binds the web port and then idles.
 
     The fake must NOT `exec` a helper — exec replaces /proc/<pid>/cmdline, and `is_vigil()` matches on
@@ -46,7 +51,30 @@ def box(tmp_path):
     py = d / "fakepy"
     py.write_text(f"#!/usr/bin/env bash\npython3 -m http.server {port} --bind 127.0.0.1 >/dev/null 2>&1 &\nsleep 300\n")
     py.chmod(0o755)
-    return {"dir": d, "pid": tmp_path / "v.pid", "log": tmp_path / "v.log", "py": py, "port": port}
+    yield {"dir": d, "pid": tmp_path / "v.pid", "log": tmp_path / "v.log", "py": py, "port": port}
+    _stop_servers(port)
+
+
+def _stop_servers(port):
+    """Stop each fake daemon of this box, for a test that did not. The port finds it, and never the pidfile:
+    some tests write the pid of a stranger there, and its process group is the one of pytest."""
+    for server in _procs_on_port(port):
+        try:
+            group = os.getpgid(server)
+            if group == os.getpgrp():
+                os.kill(server, signal.SIGKILL)
+            else:
+                os.killpg(group, signal.SIGKILL)  # the shell of the fake daemon also
+        except ProcessLookupError:
+            pass  # it ended after the listing
+
+
+def _group_lives(group):
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 def _run(box, *args, timeout=60):
@@ -119,11 +147,7 @@ def _kill(box):
                 break
             except OSError:
                 continue  # this strategy cannot reach it; the sweep below is the real backstop
-    for stray in _procs_on_port(box["port"]):
-        try:
-            os.kill(stray, 9)
-        except OSError:
-            pass  # already gone between the scan and the kill — the outcome we wanted anyway
+    _stop_servers(box["port"])
 
 
 # ── the four fixes, one test each ────────────────────────────────────────────────────────────────────
@@ -277,6 +301,18 @@ def test_every_path_vigil_sh_writes_is_redirectable():
         assert f"${{{var}:-" in code, f"{var} is no longer an override — tests could hit the real default"
 
 
+def test_the_fixture_stops_a_daemon_that_the_test_leaves_running(tmp_path):
+    made = _box(tmp_path)
+    box = next(made)
+    assert _run(box, "start", timeout=30).returncode == 0
+    assert _procs_on_port(box["port"]), "no server ran, so the teardown had nothing to stop"
+    next(made, None)  # the teardown, as pytest runs it
+    end = time.monotonic() + 5
+    while time.monotonic() < end and _procs_on_port(box["port"]):
+        time.sleep(0.05)
+    assert _procs_on_port(box["port"]) == []
+
+
 def test_the_teardown_reaps_the_stub_when_the_pidfile_is_GONE(box):
     """REGRESSION — the no-pidfile path used to attempt no kill at all, stranding the stub forever.
 
@@ -290,7 +326,9 @@ def test_the_teardown_reaps_the_stub_when_the_pidfile_is_GONE(box):
     """
     r = _run(box, "start", timeout=30)
     assert r.returncode == 0, f"start failed: {r.stdout}{r.stderr}"
-    assert _procs_on_port(box["port"]), "the fixture never started a stub — the test would pass vacuously"
+    servers = _procs_on_port(box["port"])
+    assert servers, "the fixture never started a stub — the test would pass vacuously"
+    group = os.getpgid(servers[0])
     box["pid"].unlink()  # the leaking state, reproduced exactly
     try:
         _kill(box)
@@ -300,6 +338,9 @@ def test_the_teardown_reaps_the_stub_when_the_pidfile_is_GONE(box):
         assert _procs_on_port(box["port"]) == [], (
             "teardown left a stub bound to this box's port — it will outlive the run"
         )
+        while time.monotonic() < deadline and _group_lives(group):
+            time.sleep(0.05)
+        assert not _group_lives(group), "the server is gone, but the shell that started it waits for 300 s"
     finally:
         for stray in _procs_on_port(box["port"]):
             try:

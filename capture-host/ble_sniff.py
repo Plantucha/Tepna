@@ -462,13 +462,24 @@ def _macs(csv: str | None) -> set[str]:
 
 def device_addresses(config_path: str) -> set[str]:
     """Every `address:` under `devices:` in a capture-host config.yaml, upper-cased. Only the
-    addresses: a config carries bond keys and passwords the audit has no business reading twice."""
+    addresses: a config carries bond keys and passwords the audit has no business reading twice.
+
+    A config that cannot be read as one is a ValueError, which `main` answers. An empty set there would call
+    each device of this box a foreign one. The text never quotes the file, for the same keys."""
     import yaml  # noqa: PLC0415 — the standalone report path must not need yaml
 
     with open(config_path, encoding="utf-8") as fh:
-        cfg = yaml.safe_load(fh) or {}
+        try:
+            cfg = yaml.safe_load(fh) or {}
+        except yaml.YAMLError as exc:
+            mark = getattr(exc, "problem_mark", None)
+            where = "" if mark is None else " at line %d" % (mark.line + 1)
+            raise ValueError("the config is not readable as YAML%s" % where) from None
+    devices = (cfg.get("devices") or []) if isinstance(cfg, dict) else None
+    if not isinstance(devices, list) or not all(isinstance(dev or {}, dict) for dev in devices):
+        raise ValueError("the config holds no list of devices")
     out: set[str] = set()
-    for dev in cfg.get("devices") or []:
+    for dev in devices:
         addr = (dev or {}).get("address")
         if addr:
             out.add(str(addr).strip().upper())
