@@ -328,6 +328,50 @@ def _now_utc() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+# The child of `mutant_shows`. It prints one JSON line for each mutant, so a fault keeps the earlier ones.
+_SHOWS_CHILD = """
+import json, sys
+from mutmut.__main__ import status_by_exit_code
+from mutmut.mutation.data import SourceFileMutationData
+from mutmut.mutation.diff_apply import get_diff_for_mutant
+from mutmut.utils.file_utils import walk_mutatable_files
+names = json.load(sys.stdin)
+want, found = set(names), {}
+for path in walk_mutatable_files():
+    data = SourceFileMutationData(path=path)
+    data.load()
+    for name in want.intersection(data.exit_code_by_key):
+        found.setdefault(name, (path, status_by_exit_code[data.exit_code_by_key[name]]))
+for name in names:
+    try:
+        path, status = found[name]
+        text = f"# {name}: {status}\\n{get_diff_for_mutant(name, path=path)}\\n"
+        print(json.dumps([name, text]), flush=True)
+    except Exception as e:
+        print(f"{name}: {type(e).__name__}: {e}", file=sys.stderr)
+"""
+
+
+def mutant_shows(work: Path, names: list[str]) -> dict[str, str]:
+    """The diff of each named mutant, byte for byte as `mutmut show` prints it.
+
+    One process reads them all. `mutmut show` starts an interpreter for each mutant, at 0.3 to 0.5 s each,
+    and a function can have hundreds. A mutant that could not be read has NO entry, and the run says how
+    many there are: a caller reads "" for it, which is no key and never a reason to put a survivor aside.
+    """
+    if not names:
+        return {}
+    r = subprocess.run(
+        [str(VENV_PY), "-c", _SHOWS_CHILD], cwd=work, input=json.dumps(names), capture_output=True, text=True
+    )
+    shows = dict(json.loads(ln) for ln in r.stdout.splitlines() if ln.startswith("[") and ln.endswith("]"))
+    lost = [n for n in names if n not in shows]
+    if lost:
+        why = (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1]
+        print(f"    ! {len(lost)} of {len(names)} mutant diff(s) could not be read, first {lost[0]}: {why}", flush=True)
+    return shows
+
+
 def main(argv=None) -> int:
     undecided: list[dict] = []  # mutants mutmut could not settle — never "killed"; see split_results
     ap = argparse.ArgumentParser(description="Diff-scoped mutation gate for capture-host")
@@ -1106,12 +1150,10 @@ def main(argv=None) -> int:
                 except (OSError, ValueError, AttributeError):
                     _ecbk = {}  # unreadable ⇒ every kill is UNTRUSTED, which fails closed
                 try:
-                    for gname in stem_re.findall(mfile.read_text(encoding="utf-8")):
-                        full = f"{stem_mod}.{gname}"
-                        gshow = subprocess.run(
-                            [str(VENV_PY), "-m", "mutmut", "show", full], cwd=work, capture_output=True, text=True
-                        )
-                        k = diff_key(gshow.stdout)
+                    _full = [f"{stem_mod}.{gname}" for gname in stem_re.findall(mfile.read_text(encoding="utf-8"))]
+                    _shows = mutant_shows(work, _full)
+                    for full in _full:
+                        k = diff_key(_shows.get(full, ""))
                         if k:
                             generated_keys.add(k)
                             generated_pairs.add((module, k))
@@ -1144,20 +1186,19 @@ def main(argv=None) -> int:
             # did not, so with N globs every survivor was appended N TIMES. Measured on one run:
             # 26 entries against 12 distinct by `diff_key`, with `result.survived` reading 26 and
             # the `reason` string 12, and nothing saying which was the count.
-            for name in _split[SURVIVED]:
-                if not in_glob_scope(name, g):
-                    _out_of_scope += 1
-                    continue
-                show = subprocess.run(
-                    [str(VENV_PY), "-m", "mutmut", "show", name], cwd=work, capture_output=True, text=True
-                )
-                sverdict, sdetail = string_only_verdict(show.stdout)
+            _in_scope = [name for name in _split[SURVIVED] if in_glob_scope(name, g)]
+            _out_of_scope += len(_split[SURVIVED]) - len(_in_scope)
+            _shows = mutant_shows(work, _in_scope)
+            for name in _in_scope:
+                # An unread show stays REQUIRED: no added line is no reason to put a survivor aside.
+                show = _shows.get(name, "")
+                sverdict, sdetail = string_only_verdict(show)
                 if sverdict == STRING_ONLY:
                     # Recorded, not merely skipped: an equivalence entry may NAME this mutant, and a
                     # claim over a mutant we chose not to require is a counted outcome, not a missing
                     # measurement. Dropping it silently is what made the gate refuse over its own
                     # exclusion (exit 2, verdict UNKNOWN, on #3395).
-                    not_required_keys.add(diff_key(show.stdout))
+                    not_required_keys.add(diff_key(show))
                     # 🔴 AND IT IS COUNTED AND NAMED, because this exclusion is unbounded. mutmut's
                     # string operator wraps EVERY literal in `XX…XX` sentinels, so the scan that reads
                     # "the changed token lies inside a string literal" fires for a log message, a dict
@@ -1174,8 +1215,8 @@ def main(argv=None) -> int:
                             "mutant": name,
                             "module": module,
                             "reason": sdetail,
-                            "key": diff_key(show.stdout),
-                            "file_line": mutant_file_line(show.stdout, _read_source(HERE / module), name),
+                            "key": diff_key(show),
+                            "file_line": mutant_file_line(show, _read_source(HERE / module), name),
                         }
                     )
                     continue  # log/prose mutation — deliberately not required
@@ -1190,8 +1231,8 @@ def main(argv=None) -> int:
                             "mutant": name,
                             "module": module,
                             "reason": sdetail,
-                            "key": diff_key(show.stdout),
-                            "file_line": mutant_file_line(show.stdout, _read_source(HERE / module), name),
+                            "key": diff_key(show),
+                            "file_line": mutant_file_line(show, _read_source(HERE / module), name),
                         }
                     )
                     _counts["interfaceString"] += 1
@@ -1202,7 +1243,7 @@ def main(argv=None) -> int:
                     # string-only bucket — an exclusion the reader could not distinguish from a
                     # log-wording one. Recorded so the count is auditable rather than invisible.
                     verdict.setdefault("empty_diff", []).append({"mutant": name, "module": module})
-                    not_required_keys.add(diff_key(show.stdout))
+                    not_required_keys.add(diff_key(show))
                     _counts["emptyDiff"] += 1
                     continue
                 if sverdict == UNDECIDABLE:
@@ -1218,12 +1259,12 @@ def main(argv=None) -> int:
                     {
                         "mutant": name,
                         "module": module,
-                        "key": diff_key(show.stdout),
-                        "changed": diff_key(show.stdout),
+                        "key": diff_key(show),
+                        "changed": diff_key(show),
                         # WHICH occurrence: the FILE line of the first changed line, null when it cannot
                         # be derived AND checked against the module's text.
-                        "file_line": mutant_file_line(show.stdout, _read_source(HERE / module), name),
-                        "diff": show.stdout[:400],
+                        "file_line": mutant_file_line(show, _read_source(HERE / module), name),
+                        "diff": show[:400],
                         "work": str(work),
                     }
                 )
