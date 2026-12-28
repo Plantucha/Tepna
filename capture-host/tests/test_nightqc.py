@@ -2024,6 +2024,23 @@ def test_dominant_share_is_a_VARIANCE_share_so_it_says_whether_the_fix_is_worth_
     assert u["dominant_share"] == pytest.approx(d * d / (d * d + q * q), abs=1e-6)
 
 
+def test_the_budget_of_one_packet_is_published_to_the_digit():
+    """Each figure has its own number of digits, and a tail of exactly 1.0 is not a normal tail."""
+    for kurt in (1.0, -1.0):
+        got = nightqc.timing_uncertainty(
+            {"iqr_ms": 1.349, "excess_kurtosis": kurt}, stability={"ok": True, "adev_min": 0.12345}, tau_s=10.06
+        )
+        assert got == {
+            "u_ms": 0.764,  # sqrt(1/2 + 1/12) = 0.76376
+            "tail_gaussian": False,
+            "excess_kurtosis": kurt,
+            "components_ms": {"delivery": 0.707, "quantum": 0.289},
+            "dominant": "delivery",
+            "free_run": {"drift_ms": 1.242, "tau_s": 10.1},  # 0.12345 * 10.06 = 1.24191
+            "dominant_share": 0.857,  # (1/2) / (1/2 + 1/12) = 6/7
+        }
+
+
 def _arrival_night(tmp_path, n=400, base_s=0.5):
     """A real `*_PMDARRIVAL.csv` with a crystal-scale wobble on the device axis — the same shape
     `test_jitterfloor` plants — so `arrival_quality` has a stream to judge. An exact synthetic clock

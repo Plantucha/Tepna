@@ -2437,7 +2437,8 @@ def timing_uncertainty(jitter, *, quantised=False, stability=None, tau_s=None):
         "free_run": free_run,
         # The share the dominant term contributes to the VARIANCE — the number that says whether
         # attacking it is worth anything. 0.99 means nothing else matters; 0.4 means it is not the story.
-        "dominant_share": round((comps[dominant] ** 2) / (total * total), 3) if total else None,
+        # `total` holds the stamp quantum, so it is never 0.
+        "dominant_share": round((comps[dominant] ** 2) / (total * total), 3),
     }
 
 
