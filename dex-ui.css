@@ -1,5 +1,6 @@
 /*
  * dex-ui.css: the page shell of a Dex app (menu, header, page switch, evidence words, print)
+ * Copyright 2026 Michal Planicka
  * Presentation only, linked LAST. `dex-ui-render.js` sets `body[data-dx]`.
  * SPDX-License-Identifier: Apache-2.0
  */

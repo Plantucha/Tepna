@@ -145269,7 +145269,8 @@
         'motiondex-render.js',
         // eegdex-render.js joins AT BIRTH (2026-11-09) rather than as unmigrated debt: it was written
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
-        'eegdex-render.js'
+        'eegdex-render.js',
+        'dex-ui-render.js'
       ]; // render files opt in as they migrate (Part C, one at a time; seeded 2026-07-05; the 9 added 2026-07-07 close the remaining bare-tile set — badge leads the value/tile; oxydex+hrvdex rs-val migrated 2026-07-05; integrator-render.js added 2026-07-06 — already compliant, its kpi() leads with evBadge(), locked test-only w/ NO re-bundle)
       var src = env.sources || {};
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /

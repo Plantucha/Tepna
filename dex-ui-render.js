@@ -1,5 +1,6 @@
 /*
  * dex-ui-render.js: the page shell of a Dex app (menu, page switch, export menu, empty pages, print)
+ * Copyright 2026 Michal Planicka
  * SPDX-License-Identifier: Apache-2.0
  *
  * DISPLAY ONLY. This file calculates no value and reads no recording. It shows and hides blocks that the
