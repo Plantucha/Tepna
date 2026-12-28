@@ -6009,12 +6009,12 @@
         T.eq(
           '189 A1 · the AHI tile sub states the mask-on hours the rate was divided by',
           kpiSub(CR.renderKPIs({ metrics: { residualAHI: 24, usageHours: 0.17 }, therapyHours: 6, t0Ms: T0, sessions: [] })),
-          'device-scored over 0.17 h mask-on'
+          'device-scored over 0.17 h mask-on · limits for adults'
         );
         T.eq(
           '189 A1 · …the same four events over eight hours read a different span, not the same sub',
           kpiSub(CR.renderKPIs({ metrics: { residualAHI: 0.5, usageHours: 8 }, therapyHours: 8, t0Ms: T0, sessions: [] })),
-          'device-scored over 8.00 h mask-on'
+          'device-scored over 8.00 h mask-on · limits for adults'
         );
         /* CLH-1 F2 — the wording moved from the mask-on span to the SCORED span, deliberately: a
            night divides by `eveObservedHours`, so the sentence can no longer name the mask-on span
@@ -6022,7 +6022,7 @@
         T.eq(
           '189 A1 · an unstated span says so rather than printing a bare label',
           kpiSub(CR.renderKPIs({ metrics: { residualAHI: 24, usageHours: null }, therapyHours: 6, t0Ms: T0, sessions: [] })),
-          'device-scored · scored span unstated'
+          'device-scored · scored span unstated · limits for adults'
         );
         /* when the NODE refused the rate it already states its own token, and that token is the honest
          sub — a span sentence under an absent number would explain the wrong absence. */
@@ -6322,7 +6322,7 @@
             kpiSub(
               CR.renderKPIs({ metrics: { residualAHI: 0, eveObservedHours: 5, usageHours: 5, nEventsOffMaskOn: 1, nAhiOffMaskOn: 1, nReraOffMaskOn: 0 }, therapyHours: 6, t0Ms: T0, sessions: [] })
             ),
-            'device-scored over 5.00 h the event lane scored \u00b7 1 apnea or hypopnea event off the mask, not in the index'
+            'device-scored over 5.00 h the event lane scored \u00b7 limits for adults \u00b7 1 apnea or hypopnea event off the mask, not in the index'
           );
           T.eq(
             'S3 · a token the dictionary does not hold still prints verbatim, never a borrowed story',
@@ -26672,6 +26672,27 @@
     });
 
     /* Three sentences of the page disagreed with the number beside them (Swift F17). */
+    group('Integrator device AHI — the band and the words are those of CPAPDex', 'integrator-render + cpapdex-registry', function (T) {
+      var R = env.IntegratorRender;
+      var C = env.CpapRegistry;
+      if (!(R && R.deviceAhiGrade && C && C.bandOf)) {
+        T.skip('the two band readers are reachable', 'integrator-render.js or cpapdex-registry.js is not wired in this lane');
+        return;
+      }
+      var vals = [null, undefined, NaN, -1, 0, 4.99, 5, 14.99, 15, 40, 360, 361];
+      var want = vals.map(function (v) {
+        var b = C.bandOf('residualAHI', v);
+        return b === 'ok' ? 'good' : b;
+      });
+      T.eq('each AHI gets the band that CPAPDex gives it', vals.map(R.deviceAhiGrade), want);
+      T.eq('the bands are the expected ones', want, ['neutral', 'neutral', 'neutral', 'neutral', 'good', 'good', 'warn', 'warn', 'bad', 'bad', 'bad', 'neutral']);
+      var tile = function (v) {
+        return JSON.stringify(R.deviceAhiTile({ node: 'CPAPDex', ahi: v }));
+      };
+      T.ok('a graded tile names the limits for adults', tile(5).indexOf('limits for adults') > 0);
+      T.ok('a tile with no AHI names no limits', tile(null).indexOf('limits for adults') < 0);
+    });
+
     group('Integrator text — the AHI gap has a sign, a small σ² is not 0, and the hero counts what it fused (F17)', 'integrator-render', function (T) {
       var R = env.IntegratorRender;
       if (!(R && R.apneaGapText && R.recordingCount && R.tchNote)) {
@@ -123465,6 +123486,50 @@
         var sum = CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: T0 }, metrics: offH.metrics }] });
         T.eq('CD-3 · the review summary states it at the finding and at the tile', has(sum), 2);
         T.ok('CD-2 · the tile states the minutes when the flow covers fewer', /over 120 of 180 min mask-on/.test(CR.ventCard(nHalf)));
+        /* The colour of the AHI uses the limits for adults, and the device scores the events. */
+        var ahiNight = function (v) {
+          var n = D.buildNight([clean]);
+          n.metrics.residualAHI = v;
+          return n;
+        };
+        T.ok('the AHI tile names the limits for adults', CR.renderKPIs(ahiNight(6)).indexOf('limits for adults') > 0);
+        T.ok('the AHI tile with an AHI that cannot exist has no colour and names no limits', CR.renderKPIs(ahiNight(361)).indexOf('limits for adults') < 0);
+        var wordNight = function (ahi, hours) {
+          return { metrics: { residualAHI: ahi, usageHours: hours, largeLeakPct: 0 }, therapyHours: hours, nSessions: 1, t0Ms: T0 };
+        };
+        var adults = function (h) {
+          return (String(h).match(/The limits are for adults\./g) || []).length;
+        };
+        var review = function (ahi, hours) {
+          return CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: T0, therapyHours: hours }, metrics: wordNight(ahi, hours).metrics }] });
+        };
+        var cases = [
+          [4, 6],
+          [6, 6],
+          [40, 6],
+          [4, 2],
+          [400, 6]
+        ];
+        T.eq(
+          'the hero names the limits for adults beside each control word, and nowhere else',
+          cases.map(function (c) {
+            return adults(CR.renderNight(wordNight(c[0], c[1])));
+          }),
+          [1, 1, 1, 0, 0]
+        );
+        T.eq(
+          'the review summary names them beside each control word, and nowhere else',
+          cases.map(function (c) {
+            return adults(review(c[0], c[1]));
+          }),
+          [1, 1, 1, 0, 0]
+        );
+        var leaky = wordNight(4, 6);
+        leaky.metrics.largeLeakPct = 9;
+        T.eq('a tier that comes from the leak names no limits for the AHI', adults(CR.renderNight(leaky)), 0);
+        T.ok('the target of the review summary is for adults', review(4, 6).indexOf('target &lt; 5 for adults') > 0);
+        var evHead = CR.residualCard(ahiNight(6));
+        T.ok('the event card names the device as the scorer, and no ground truth', evHead.indexOf('device-scored EVE/CSL') > 0 && !/ground.truth/i.test(evHead));
         /* Tern #27216 — a dash with no cause, and a number under the badge of a different metric. */
         var evCard = function (reason, v) {
           var n = D.buildNight([clean]);
@@ -170787,13 +170852,13 @@
         AMBER = 'var(--status-caution)',
         RED = 'var(--status-concern)',
         PLAIN = 'var(--blue)';
-      var midNote = 'Residual AHI: mild residual events (AHI 5–15). Review mask fit, pressure and leak before escalating.',
-        highNote = 'Residual AHI: moderate residual events (AHI 15–30). Therapy is not controlling events; a pressure/fit review is warranted.',
+      var midNote = 'Residual AHI: mild residual events (AHI 5–15). Review mask fit, pressure and leak before escalating. The limits are for adults.',
+        highNote = 'Residual AHI: moderate residual events (AHI 15–30). Therapy is not controlling events; a pressure/fit review is warranted. The limits are for adults.',
         noLeak = ' This night has no leak figure, so the true count can be higher.',
         badLeak = ' The leak figure cannot exist, so the true count can be higher.';
       [
-        ['good AHI, good leak', 3, 1, 'Well-controlled', GREEN, 'Residual AHI 3.0/hr, large leak 1.0%. The machine counted few events.'],
-        ['good AHI, middle leak', 3, 4.9, 'Well-controlled', GREEN, 'Residual AHI 3.0/hr, large leak 4.9%. The machine counted few events.'],
+        ['good AHI, good leak', 3, 1, 'Well-controlled', GREEN, 'Residual AHI 3.0/hr, large leak 1.0%. The machine counted few events. The limits are for adults.'],
+        ['good AHI, middle leak', 3, 4.9, 'Well-controlled', GREEN, 'Residual AHI 3.0/hr, large leak 4.9%. The machine counted few events. The limits are for adults.'],
         [
           'good AHI, worst leak at its edge',
           3,
@@ -171367,12 +171432,12 @@
         return x ? x[1].replace(/&lt;/g, '<') : 'NONE';
       };
       [
-        ['a good AHI with a middle leak', { residualAHI: 3, usageHours: 6, largeLeakPct: 4.9 }, 'well controlled (AHI < 5)'],
+        ['a good AHI with a middle leak', { residualAHI: 3, usageHours: 6, largeLeakPct: 4.9 }, 'well controlled (AHI < 5). The limits are for adults'],
         ['a good AHI with the worst leak at its edge', { residualAHI: 3, usageHours: 6, largeLeakPct: 5 }, 'count not certain, large leak'],
         ['a good AHI with no leak figure', { residualAHI: 3, usageHours: 6 }, 'leak not measured, count not certain'],
         ['a good AHI with a leak share of 140 %', { residualAHI: 3, usageHours: 6, largeLeakPct: 140 }, 'leak not measured, count not certain'],
-        ['a middle AHI with no leak figure keeps its word', { residualAHI: 8, usageHours: 6 }, 'mild residual events (AHI 5–15)'],
-        ['exactly 4 h keeps the control word', { residualAHI: 3, usageHours: 4, largeLeakPct: 0 }, 'well controlled (AHI < 5)'],
+        ['a middle AHI with no leak figure keeps its word', { residualAHI: 8, usageHours: 6 }, 'mild residual events (AHI 5–15). The limits are for adults'],
+        ['exactly 4 h keeps the control word', { residualAHI: 3, usageHours: 4, largeLeakPct: 0 }, 'well controlled (AHI < 5). The limits are for adults'],
         ['below 4 h', { residualAHI: 3, usageHours: 3.9, largeLeakPct: 0 }, 'no control word below 4 h of use'],
         ['a high AHI below 4 h', { residualAHI: 40, usageHours: 1, largeLeakPct: 0 }, 'no control word below 4 h of use'],
         ['no hours of use', { residualAHI: 3, largeLeakPct: 0 }, 'no control word, the hours of use are absent'],

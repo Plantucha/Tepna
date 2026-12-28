@@ -14,8 +14,8 @@
 
    Evidence taxonomy for CPAPDex (CPAPDEX-KICKOFF Step 3):
      measured     : device-scored EVE/CSL event indices (the AirSense's own
-                    firmware scoring is the ground truth this node INGESTS, not
-                    computes) + direct PLD channel stats (pressure, leak, EPR,
+                    firmware scoring, which this node INGESTS and does not
+                    compute; no person reviewed it) + direct PLD channel stats (pressure, leak, EPR,
                     resp-rate, tidal volume, snore) + SA2 raw oximetry stats.
      validated    : externally-validated derived metrics — CMS compliance, the
                     24 L/min large-leak quality threshold, flow-derived breath
@@ -153,7 +153,7 @@
       goodDirection: 'neutral',
       depth: 'basic',
       evidence: 'measured',
-      cite: 'Therapy mode DECLARED by the device (STR.edf OPERATING_MODE) — ground truth vs the inferred classifyMode'
+      cite: 'Therapy mode DECLARED by the device (STR.edf OPERATING_MODE) — the declared mode, not the inferred classifyMode'
     },
     deviceRera: {
       label: 'Device RERA',
@@ -239,7 +239,7 @@
       cite: 'P95 expiratory pressure — dedicated EPAP lane on bilevel/BiPAP, else the EPR-relieved expiratory pressure (ready for machines without EPR)'
     },
 
-    /* ── RESIDUAL EVENTS (device-scored EVE/CSL = ground truth) ─────────── */
+    /* ── RESIDUAL EVENTS (device-scored EVE/CSL) ────────────────────────── */
     residualAHI: {
       label: 'Residual AHI',
       unit: '/hr',
