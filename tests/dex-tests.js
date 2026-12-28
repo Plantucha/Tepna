@@ -232211,6 +232211,26 @@
       var guide = env.docs ? env.docs['PpgDex Reference.html'] || env.docs['PpgDex Reference'] || '' : '';
       T.ok('the guide has the same text as the badge', !!cite && guide.indexOf(cite) >= 0 && guide.indexOf('proxy for body position') < 0);
       T.ok('the page says that the rows show no body position', /so they show no body position/.test(app));
+      T.ok(
+        'the page says that the heading shows no side of the body, and names no left or right',
+        /The heading is that of the sensor, and it shows no side of the body\./.test(app) && /heading reference \$\{m\.refHeadingDeg/.test(app) && !/\bL\/R\b/.test(app)
+      );
+      var from = guide.indexOf('id="posture"');
+      var part = from >= 0 ? guide.slice(from, guide.indexOf('class="sec-back"', from)) : '';
+      T.ok('the posture part of the guide is present', part.length > 1000, 'length ' + part.length);
+      T.ok(
+        'the guide names the four positions of the sensor, and says that they show no body position',
+        /flat with the face up, flat with the face down, on end, or on its side\. An arm turns on its own, so this shows no body position\./.test(part)
+      );
+      T.ok(
+        'the guide says that the four class names are names of the export',
+        /The export names them <code>supine<\/code>, <code>prone<\/code>, <code>upright<\/code> and <code>lateral<\/code>, for the Integrator/.test(part)
+      );
+      T.eq('a class name stands in the guide only as code', (part.replace(/<code>[^<]*<\/code>/g, '').match(/\b(supine|prone|upright|lateral)\b/gi) || []).length, 0);
+      T.ok(
+        'the warning box and the heading card claim no body position and no side',
+        /they show no body position\./.test(part) && (part.match(/shows no side of the body/g) || []).length === 2 && !/approximate proxy|\bL\/R\b|disambiguation/.test(part)
+      );
       T.ok('the page draws the shares of this function, and dims the one that is not a position', /UI\.limbShares\(r\.epochs\)\s*\.map\(\(x\) => chip\(x\.label, x\.pct, !x\.determined\)\)/.test(app));
 
       /* 2 · THE VALUE OF A RUNS ROW. */
