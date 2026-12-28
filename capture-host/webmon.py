@@ -19,7 +19,7 @@
 
 from __future__ import annotations
 import datetime as _dt
-import asyncio, hmac, json, logging, os, re, tempfile, time as _time
+import asyncio, errno, hmac, json, logging, os, re, tempfile, time as _time
 from collections.abc import Callable
 from aiohttp import web
 import yaml
@@ -31,6 +31,7 @@ import clockcfg
 import cpap_spool_caller
 import offline_lock
 import loss_audit
+import night_note as _note
 import probe_night as _probe
 import muse_athena
 import polar_pmd as pmd  # for SDK_MODE — the feature bit, named once, not spelled "0x9" here
@@ -2521,6 +2522,37 @@ def make_app(
             }
         )
 
+    async def night_note_get(req):
+        """GET /api/night-note — the night and the time that a note gets when the button is pressed now.
+
+        The page shows both before the save. The answer never has the text of a note."""
+        return web.json_response({"ok": True, **_note.place(_dt.datetime.fromtimestamp(_time.time()))})
+
+    async def night_note_post(req):
+        """POST /api/night-note {text: str, age_ms: int} — add one private note beside the night.
+
+        `age_ms` is the time from the press of the button to the save, so the note keeps the time of the
+        press. The answer has the night, the time and the count of notes. 🔴 The text goes into the note
+        file only: no answer, no log line and no status key carries it (`night_note`)."""
+        body = await _body(req)
+        if body is BAD_BODY:
+            return _bad_body_response()
+        text = _note.clean_text(body.get("text"))
+        if text is None:
+            msg = f"text must be 1 to {_note.TEXT_MAX} characters"
+            return web.json_response({"ok": False, "error": msg}, status=400)
+        at = _note.press_time(_time.time(), body.get("age_ms"))
+        if at is None:
+            msg = f"age_ms must be a whole number from 0 to {_note.PRESS_AGE_MAX_MS}"
+            return web.json_response({"ok": False, "error": msg}, status=400)
+        captures = os.path.join(cfg.get("root", "/srv/tepna"), "captures")
+        try:
+            saved = await asyncio.to_thread(_note.add, captures, at=at, text=text)
+        except OSError as e:
+            why = errno.errorcode.get(e.errno or 0, type(e).__name__)
+            return web.json_response({"ok": False, "error": f"the note is not saved: {why}"}, status=500)
+        return web.json_response({"ok": True, **saved})
+
     def _timesync_refuse(worn, scope):
         """409 + the names + the measured price. `force:true` is an explicit act, not a bypass."""
         return web.json_response(
@@ -2831,6 +2863,8 @@ def make_app(
             web.get("/api/timing", timing_get),
             web.get("/api/probe-night", probe_night_get),
             web.post("/api/probe-night", probe_night_post),
+            web.get("/api/night-note", night_note_get),
+            web.post("/api/night-note", night_note_post),
             web.get("/api/seal/card", seal_card_get),
             web.post("/api/seal/rotate", seal_rotate_h),
             web.get("/api/storage", storage_get),

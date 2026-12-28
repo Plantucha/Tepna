@@ -1,0 +1,145 @@
+# tepna-capture — tests/test_night_note.py
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+"""`night_note` — a private note beside the night. All notes and nights here are made up."""
+
+import datetime as dt
+import json
+import os
+import stat
+import threading
+
+import night_note as nn
+import nightqc
+import pytest
+
+AT = dt.datetime(2031, 3, 5, 2, 14, 9)
+
+
+def _file(tmp_path, night="2031-03-04"):
+    return tmp_path / "notes" / f"{night}.json"
+
+
+def test_the_first_note_makes_the_file_beside_the_night_and_not_in_it(tmp_path):
+    (tmp_path / "2031-03-04").mkdir()
+    assert nn.add(str(tmp_path), at=AT, text="woke up") == {
+        "night": "2031-03-04",
+        "at": "2031-03-05T02:14:09",
+        "count": 1,
+    }
+    assert json.loads(_file(tmp_path).read_text("utf-8")) == {
+        "schema": {"name": "tepna.night-notes", "version": 1},
+        "night": "2031-03-04",
+        "notes": [{"at": "2031-03-05T02:14:09", "text": "woke up", "by": "monitor"}],
+    }
+    assert os.listdir(tmp_path / "2031-03-04") == []
+    assert os.listdir(tmp_path / "notes") == ["2031-03-04.json"], "no temporary file stays"
+
+
+def test_only_the_owner_of_the_daemon_can_read_the_notes(tmp_path):
+    nn.add(str(tmp_path), at=AT, text="woke up")
+    assert stat.S_IMODE(_file(tmp_path).stat().st_mode) == 0o600
+    assert stat.S_IMODE((tmp_path / "notes").stat().st_mode) == 0o700
+
+
+def test_a_second_note_is_added_and_the_first_stays(tmp_path):
+    nn.add(str(tmp_path), at=AT, text="woke up")
+    assert nn.add(str(tmp_path), at=AT, text="maska dolů — ž", by="other")["count"] == 2
+    raw = _file(tmp_path).read_bytes()
+    assert "maska dolů — ž".encode() in raw, "a person can read the file as it is"
+    assert raw.endswith(b"}\n")
+    assert raw.startswith(b'{\n  "schema"')
+    assert [(n["text"], n["by"]) for n in json.loads(raw)["notes"]] == [
+        ("woke up", "monitor"),
+        ("maska dolů — ž", "other"),
+    ]
+
+
+@pytest.mark.parametrize("junk", [b"{half", b"\xff\xfe", b"[]", b'"x"', b"{}", b'{"notes": 3}'])
+def test_a_file_that_is_not_notes_moves_aside_with_its_bytes(tmp_path, junk):
+    (tmp_path / "notes").mkdir()
+    _file(tmp_path).write_bytes(junk)
+    assert nn.add(str(tmp_path), at=AT, text="woke up")["count"] == 1
+    assert (tmp_path / "notes" / "2031-03-04.json.unread-1").read_bytes() == junk
+    # A second bad file takes the next free name and replaces nothing.
+    _file(tmp_path).write_bytes(b"again")
+    nn.add(str(tmp_path), at=AT, text="woke up")
+    assert (tmp_path / "notes" / "2031-03-04.json.unread-1").read_bytes() == junk
+    assert (tmp_path / "notes" / "2031-03-04.json.unread-2").read_bytes() == b"again"
+
+
+def test_a_file_that_does_not_open_raises_and_nothing_is_written(tmp_path):
+    _file(tmp_path).mkdir(parents=True)
+    with pytest.raises(IsADirectoryError):
+        nn.add(str(tmp_path), at=AT, text="woke up")
+    assert os.listdir(tmp_path / "notes") == ["2031-03-04.json"]
+
+
+def test_a_failed_write_keeps_the_notes_that_were_there(tmp_path, monkeypatch):
+    nn.add(str(tmp_path), at=AT, text="woke up")
+    before = _file(tmp_path).read_bytes()
+
+    def full(_fd):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(nn.os, "fsync", full)
+    with pytest.raises(OSError) as e:
+        nn.add(str(tmp_path), at=AT, text="a private sentence")
+    assert "private" not in str(e.value)
+    assert _file(tmp_path).read_bytes() == before
+
+
+def test_saves_at_the_same_time_lose_no_note(tmp_path):
+    ts = [threading.Thread(target=nn.add, args=(str(tmp_path),), kwargs={"at": AT, "text": str(i)}) for i in range(24)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    got = json.loads(_file(tmp_path).read_text("utf-8"))["notes"]
+    assert sorted(int(n["text"]) for n in got) == list(range(24))
+
+
+@pytest.mark.parametrize(
+    "at,night",
+    [
+        ("2031-03-04T11:59:59", "2031-03-03"),
+        ("2031-03-04T12:00:00", "2031-03-04"),
+        ("2031-03-04T23:59:59", "2031-03-04"),
+        ("2031-03-05T00:00:00", "2031-03-04"),
+    ],
+)
+def test_the_night_is_the_night_of_the_judge(at, night):
+    when = dt.datetime.fromisoformat(at)
+    assert nn.night_of(when) == night
+    begin, end = nightqc.night_key_band(nightqc.floating_stamp_s(when.strftime("%Y%m%d%H%M%S")))
+    noon = nightqc.floating_stamp_s(night.replace("-", "") + "120000")
+    assert begin == noon < end
+
+
+def test_the_time_is_the_time_of_the_press():
+    now = 1_930_000_000.0
+    assert nn.press_time(now, 0) == dt.datetime.fromtimestamp(now)
+    assert nn.press_time(now, 90_000) == dt.datetime.fromtimestamp(now - 90)
+    assert nn.press_time(now, 12 * 3600 * 1000) == dt.datetime.fromtimestamp(now - 12 * 3600)
+
+
+@pytest.mark.parametrize("age", [None, True, False, -1, 12 * 3600 * 1000 + 1, 1.5, "5", [], float("nan")])
+def test_an_age_that_is_not_credible_gives_no_time(age):
+    assert nn.press_time(1_930_000_000.0, age) is None
+
+
+@pytest.mark.parametrize(
+    "raw,want",
+    [
+        ("  woke up \n", "woke up"),
+        ("x", "x"),
+        ("x" * 500, "x" * 500),
+        ("x" * 501, None),
+        ("", None),
+        (" \n", None),
+        (None, None),
+        (7, None),
+        (["woke up"], None),
+    ],
+)
+def test_a_text_is_kept_whole_or_refused(raw, want):
+    assert nn.clean_text(raw) == want
