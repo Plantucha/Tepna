@@ -8,6 +8,7 @@ session holds the link between the start and the passkey, expires it, refuses to
 stream, retries a transient connect, and writes the credentials file atomically, owner-only, in the
 exact shape `capture._load_as11_creds` requires."""
 
+import errno
 import asyncio
 import json
 import os
@@ -277,6 +278,66 @@ def _session(dev, tmp_path, clk=None, **kw):
     kw.setdefault("sleep", clk.sleep)
     kw.setdefault("srp_factory", lambda: L.SrpClient(private_value=0x1234))
     return P.PairingSession(dev.connect, str(tmp_path / "as11_creds.json"), **kw), clk
+
+
+def _full_disk(_fd):
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def test_a_start_with_no_place_for_the_key_opens_no_link(tmp_path):
+    """The folder of the key file is absent, so the key could not be stored. The CPAP is not asked."""
+    dev = SimDevice()
+    ses, _ = _session(dev, tmp_path / "absent")
+    r = _run(ses.op("start", ble_addr="AA"))
+    assert r["ok"] is False and dev.connects == [] and ses.busy() is False
+    assert r["error"].startswith("pairing not started: the key file cannot be written (No such file or directory)")
+    assert r["error"].endswith(f"repair {tmp_path / 'absent'}")
+
+
+def test_a_disk_that_fills_after_the_start_sends_no_code_and_keeps_the_exchange(tmp_path, monkeypatch):
+    """The CPAP accepts the client in the confirm step. With a full disk the code must stay here."""
+    dev = SimDevice()
+    ses, _ = _session(dev, tmp_path)
+    key_file = tmp_path / "as11_creds.json"
+    key_file.write_text("the old key")
+
+    async def go():
+        await ses.op("start", ble_addr="AA")
+        with monkeypatch.context() as full:
+            full.setattr(P.os, "fsync", _full_disk)
+            refused = await ses.op("passkey", passkey=dev.passkey)
+        sent = [m["method"] for m in dev.sent]
+        kept = key_file.read_text()
+        return refused, sent, kept, await ses.op("passkey", passkey=dev.passkey)
+
+    refused, sent, kept, second = _run(go())
+    assert refused["ok"] is False and refused["pending"] is True
+    assert refused["error"].startswith(
+        "the code was not sent: the key file cannot be written (No space left on device)"
+    )
+    assert sent == ["StartKeyExchange"] and kept == "the old key"
+    assert second["ok"] is True and second["stored"] is True
+    assert [f.name for f in tmp_path.iterdir()] == ["as11_creds.json"], "the check file is removed each time"
+
+
+def test_the_store_check_writes_as_much_as_a_key_needs_and_only_the_owner_can_read_it(tmp_path, monkeypatch):
+    seen = []
+    real = os.fsync
+
+    def look(fd):
+        seen.append((os.fstat(fd).st_size, os.fstat(fd).st_mode & 0o777))
+        real(fd)
+
+    monkeypatch.setattr(P.os, "fsync", look)
+    assert P.store_fault(str(tmp_path / "k.json")) is None
+    record = {"masterPairKey": "ab" * 32, "clientId": "c" * 64, "ble_addr": "a" * 17, "adapter": "a" * 17}
+    P.write_creds(str(tmp_path / "k.json"), record)
+    assert seen == [(P.STORE_CHECK_BYTES, 0o600)] and (tmp_path / "k.json").stat().st_size < P.STORE_CHECK_BYTES
+    monkeypatch.setattr(P.os, "fsync", _full_disk)
+    monkeypatch.chdir(tmp_path)
+    assert P.store_fault("k.json").endswith("repair .")
+    monkeypatch.setattr(P.os, "fsync", lambda _fd: (_ for _ in ()).throw(OSError("no text of the system")))
+    assert "(no text of the system)" in P.store_fault("k.json")
 
 
 def test_session_start_then_passkey_stores_verified_creds_and_drops_the_link(tmp_path):
