@@ -83,6 +83,8 @@
     "examined": null,
     "placed": null,
     "unplaced": null,
+    "rejectedRows": null,
+    "unplacedBeforeStart": null,
     "flatRows": null,
     "boundMs": null,
     "stream": null,
@@ -96,15 +98,13 @@
     "pct": 0
   },
   "zeroVariance": false,
-  "tp": 1080.565,
+  "tp": 1080.165,
   "hf": 1006,
   "lf": 0.565,
-  "vlf": 74,
+  "vlf": 73.6,
   "specWindows": 1,
   "specBasis": "whole-record",
   "specSpanSec": 1800.5,
-  "energy": 36,
-  "focus": 44,
   "coherence": 92,
   "sns": 0,
   "psns": 100,
@@ -147,5 +147,6 @@
   "vhf": null,
   "vhfReason": "the series Nyquist (0.500 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole",
   "lnrmssd": 3.768,
+  "lnrmssdReason": null,
   "lfhf": 0.001
 }

@@ -106,6 +106,7 @@
       "seamsExamined": null,
       "seamsPlaced": null,
       "seamsUnplaced": null,
+      "seamsRejectedRows": null,
       "seamsFlatRows": null,
       "seamsBoundMs": null,
       "seamsStream": null,
@@ -122,6 +123,7 @@
       "hr": 73,
       "meanRR": 822.1,
       "lnRMSSD": 3.265,
+      "lnRMSSDReason": null,
       "beats": 534,
       "pairs": 533,
       "pairsStraddling": null,
@@ -142,7 +144,7 @@
       "reason": null,
       "lfPeakHz": 0.0434,
       "hfPeakHz": 0.1724,
-      "vhf": 56,
+      "vhf": 55.6,
       "ulf": null,
       "ulfSpanH": 0.1,
       "ulfBins": null,
@@ -173,8 +175,6 @@
     }
   },
   "summary": {
-    "energy": 45,
-    "focus": 69,
     "snsBal": 1.832,
     "psnsBal": 0.546,
     "artifactPct": 0.37

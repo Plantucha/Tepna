@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "e1615bb9ff2d"
+      "pulsedex-dsp.js": "51b68db3fa06"
     }
   },
   "yield": {
@@ -1214,11 +1214,18 @@
       "old": "f32d4970083b",
       "new": "849d5355fc5a",
       "reason": "An ODI event closes at the split median level, and the falls left out carry a count. The profile limits refuse the numbers that they make meaningless. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-28",
+      "file": "pulsedex-dsp.js",
+      "old": "e1615bb9ff2d",
+      "new": "51b68db3fa06",
+      "reason": "The PulseDex units of S6 land as one change: a refused record keeps no spread figure, a median of an even count is the mean of the two middle values, and an unknown count of seam rows stays absent. The paper-scale rerun of 2026-12-28 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-27T19:41:21.207Z",
+  "measuredAt": "2026-12-28T18:36:48.224Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "54aae3fdc6"
+    "commit": "055c94f358"
   }
 }

@@ -19,8 +19,8 @@
                     Tri Index, all spectral power + LF/HF + nu, SD1/SD2/area, Baevsky SI
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
-     experimental : Welltory-style composites — Energy/Focus/Coherence scores, rMSSD vs baseline,
-                    ANS SNS/PSNS, balances, EFC, ABS, health
+     experimental : composites — Coherence score, rMSSD vs baseline,
+                    ANS SNS/PSNS, balances, ABS, clean signal
      heuristic    : SNS/PSNS over pNN50; population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE pulsedex-render.js.
@@ -160,7 +160,14 @@
       evidence: 'validated',
       cite: 'TINN — base width of the triangle fitted to the RR histogram, 1/128 s bins (Task Force 1996)'
     },
-    tp: { label: 'Total Power', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Lomb–Scargle total spectral power (∫PSD = variance)' },
+    tp: {
+      label: 'Total Power',
+      unit: 'ms²',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'Lomb–Scargle VLF + LF + HF power, 0.003–0.4 Hz; on a long record, the sum of the three window medians'
+    },
     hf: {
       label: 'HF Power',
       unit: 'ms²',
@@ -210,8 +217,6 @@
     pas: { label: 'PAS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in alternation segments' },
 
     /* ── EXPERIMENTAL — Welltory-style / PulseDex composites ───────────────── */
-    energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'HRV-derived energy score — composite' },
-    focus: { label: 'Focus est', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'HRV-derived focus score — composite' },
     coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'PulseDex-native coherence — internal composite' },
     rmssdVsBaseline: {
       label: 'rMSSD vs baseline',
@@ -226,8 +231,6 @@
     snsBal: { label: 'SNS bal', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'LF/HF-based sympathetic ratio — composite' },
     psnsBal: { label: 'PSNS bal', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'HF/LF-based parasympathetic ratio — composite' },
     abs: { label: 'ABS', unit: '', goodDirection: 'neutral', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
-    efc: { label: 'EFC Ready', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Energy×0.4 + Focus×0.3 + Coherence×0.3 — composite readiness' },
-    fe: { label: 'Focus Effic', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Focus/(SNS+1) — composite' },
     pnse: { label: 'PNS Effic', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'rMSSD/(SDNN·pNN50) — composite' },
     // The label was 'OTR'. One record shows no training load (Tern #25222). The id and the export field keep their name.
     otr: {
@@ -238,7 +241,14 @@
       evidence: 'heuristic',
       cite: '(SNS ÷ PSNS) × (100 ÷ pNN50) — internal composite of two estimated scores; no published limit'
     },
-    health: { label: 'Health', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Data-integrity health score (100 − 2×artifact%) — internal' },
+    health: {
+      label: 'Clean signal',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Data-integrity score (100 − 2×artifact%), about the data and not about health — internal'
+    },
 
     /* ── PRV↔HRV comparison card (pulsedex-app.js _cmpTile) — tiers added 2026-12-01, decision #10743 ──
        These eight labels used to resolve to nothing, so badgeForLabel's fallback drew a hollow
@@ -309,16 +319,6 @@
      the honest hero. VO₂ retained at research depth. */
     vo2: { label: 'VO₂max Est', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'HRV→VO₂max estimate — population proxy, not CPET' },
     vo2base: { label: 'VO₂ base', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Uth–Sørensen HR-ratio VO₂ estimate — proxy' },
-    /* OCR-1 (Tern 287 F4). The recording-mode confidence is a fixed score the mode rule attaches to
-       the branch it took, so `heuristic`. The render read its grade from a literal; it reads it here now. */
-    modeConfidence: {
-      label: 'Mode confidence',
-      unit: '%',
-      goodDirection: 'up',
-      depth: 'advanced',
-      evidence: 'heuristic',
-      cite: 'A fixed score the mode rule attaches to whichever branch it took over duration, hour of day, mean heart rate and heart-rate drift (pulsedex-dsp.js classifyRecording). It is not a probability and it measures nothing in this recording.'
-    },
     /* Reclassified 2026-08-04 (owner decision, AUDIT-FOLLOWUPS §5.3). This was a `_META_DENY` key —
        grouped with `date`/`source`/`duration` as recording context because the user types it in. But
        entered-ness is not a tier; PROVENANCE is. It is a real laboratory VO₂max, and the only directly
@@ -353,15 +353,15 @@
        `evBadge(h, false)`. Six of its 23 headers resolved to nothing and drew no disc (row
        `2026-12-01-six-welltory-columns-have-no-pulsedex-registry-row`). The row reads the cause as six
        missing registry entries; that is wrong for all six. Every one of these metrics was already in
-       the registry — `energy`, `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
-       own shorter labels ('Energy', 'ANS SNS', …), and Welltory writes its own longer header for the
+       the registry — `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
+       own shorter labels ('Coherence', 'ANS SNS', …), and Welltory writes its own longer header for the
        same quantity. So the gap is the header-to-id mapping, exactly as `'mean interval'` above, and
        an alias adds no tier: it points a rendered label at the entry that already owns it. The other
        two unbadged headers are 'Date' and 'Time', which `_META_DENY` denies on purpose.
        `fallback` is false at that call site, so an unmapped header drew NOTHING rather than a
        fabricated `experimental` disc — the gap was visible and never a lie. Added 2026-12-01.
-       'Stress(HRV)' and 'HRV Score' left on 2026-12-22 (#19919): the page does not show those columns. */
-    'energy(hrv)': 'energy',
+       'Stress(HRV)' and 'HRV Score' left on 2026-12-22 (#19919), and 'Energy(HRV)' and 'Focus' on
+       2026-12-24 (#19931): the page does not show those columns. */
     'ans balance(sns)': 'ansSns',
     'ans balance(psns)': 'ansPsns',
     'coherence index': 'coherence',
@@ -459,9 +459,6 @@
     'δ rmssd': 'cmpDRmssd',
     'rmssd ratio': 'cmpRmssdRatio',
     'transit-time variability': 'cmpPttv',
-    energy: 'energy',
-    'energy est': 'energy',
-    'focus est': 'focus',
     coherence: 'coherence',
     'rmssd vs baseline': 'rmssdVsBaseline',
     'ans sns': 'ansSns',
@@ -469,14 +466,11 @@
     'sns bal': 'snsBal',
     'psns bal': 'psnsBal',
     abs: 'abs',
-    'efc ready': 'efc',
-    'efc readiness': 'efc',
-    'focus effic': 'fe',
     'pns effic': 'pnse',
     'sns/psns over pnn50': 'otr',
     // The former label still resolves.
     otr: 'otr',
-    health: 'health',
+    'clean signal': 'health',
     'vo₂max est': 'vo2',
     'vo2max est': 'vo2',
     'vo₂ adj': 'vo2',

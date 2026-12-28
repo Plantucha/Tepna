@@ -55,6 +55,9 @@ function tierBadge(tier, cite) {
    MODULE SCOPE, not inside renderANS: renderTable needs them too, and declaring them in one function
    while using them in another is a ReferenceError at render time — browser-gates caught exactly that. */
 const _ansTxt = (v) => (v == null ? '—' : v);
+/* The total is the exact sum of the three bands, so it can carry floating-point dust. Seven figures
+   drop the dust and keep each figure that a band states. */
+const _tpTxt = (v) => (typeof v === 'number' && isFinite(v) ? +v.toPrecision(7) : v);
 const _ansPct = (v) => (v == null ? 0 : Math.min(100, v));
 /* 179 S2 — A BAND THE SPECTRUM REFUSED PRINTS AN EM-DASH, NEVER THE WORD "null". The card
    interpolated `r.hf` straight into the template, so a refused spectrum wrote `null` beside a bar
@@ -92,25 +95,10 @@ function seamContextNote(r) {
      when no refusal already explains the em-dashes below. */
   const parts = [];
   if (r.hrvReason) {
-    /* THE SENTENCE MUST MATCH THE TOKEN (PU-1). The two clock reasons refuse because the record is not
-       one continuous stretch. `ectopic-run` refuses for the opposite kind of fault: the stretch IS
-       continuous and the BEATS inside one run of it could not be corrected, because the run filled the
-       cleaner's own median pool. Printing the seam sentence under that token would explain the absence
-       with a fault the record does not have, which is the half-refusal this note exists to close.
-       142 F1 added a THIRD kind: `zero-variance`, where every interval of the record is the same
-       number. Nothing is discontinuous and nothing was flagged — the series carries no variability to
-       summarise, so a reader needs its own sentence rather than either of the two above. A token this
-       layer does not know keeps the neutral glyph and the generic line, which says only what the
-       node said. */
-    const _zeroVar = r.hrvReason === 'zero-variance';
-    const _clockSeam = !_zeroVar && r.hrvReason !== 'ectopic-run';
-    const _why = _clockSeam
-      ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
-      : _zeroVar
-        ? 'Every interval in this reading is the same number, so the record carries no beat-to-beat variability to summarise, and a 0 would read as a measurement of a heart rather than of the file.'
-        : 'Runs of flagged beats that the cleaner could not correct hold too much of this record, so an average over the rest would still read them as real variability.';
+    /* THE SENTENCE MUST MATCH THE TOKEN (PU-1). `PD_REFUSAL` holds one entry for each reason. */
+    const _ref = pdRefusalWhy(r.hrvReason);
     parts.push(
-      (_clockSeam ? '⏱' : '∅') + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures below that read “—” are absent for that reason, not low. ' + _why
+      _ref.glyph + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures below that read “—” are absent for that reason, not low. ' + _ref.why
     );
     /* A3 — THE REFUSAL COVERS THE RESEARCH ROWS, AND THE BANNER NAMES THE ONES THAT SURVIVE. The
        fragmentation indices, the two PRSA capacities and the triangular index integrate over the
@@ -119,12 +107,19 @@ function seamContextNote(r) {
        representative window IS the whole record and they refuse too. */
     if (r.researchReason)
       parts.push(
-        'The fragmentation indices, the two PRSA capacities and the triangular index read the whole series, so they refuse with it. ' +
+        'The fragmentation indices, the two PRSA capacities, the triangular index, AMo50 and MxDMn read the whole series, so they refuse with it. ' +
           (r.repSurvives
-            ? 'DFA α1 and SampEn stay: they read the representative 5-min window, which the window pass published.'
-            : 'DFA α1 and SampEn refuse too, because no 5-min window was adopted and the representative window IS the whole record.')
+            ? 'DFA α1 and SampEn stay, and so does the Baevsky SI: they read the representative 5-min window, which the window pass published.' +
+              (r.hrvReason === 'ectopic-run' ? '' : ' SDANN, the SDNN index, the breathing rate and the periodic-breathing index read every window, so they refuse.')
+            : 'DFA α1 and SampEn refuse too, and so does the Baevsky SI, because ' +
+              (r.repReason === 'zero-variance'
+                ? 'every interval in the stretch they read is the same number — <code>zero-variance</code>.'
+                : 'no 5-min window was adopted and the representative window IS the whole record.'))
       );
   }
+  /* PR-3 — a record can stand while the one window that these rows read is constant. */
+  if (!r.researchReason && r.repReason === 'zero-variance')
+    parts.push('∅ DFA α1, DFA α2, SampEn and the Baevsky SI refuse — <code>zero-variance</code>. Every interval in the representative 5-min window is the same number.');
   /* MSX-32 — REDUCED COVERAGE ANNOTATES. The figures publish over the beats outside the runs, and the line
      states how many beats they did not read. */
   if (!r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns) {
@@ -146,9 +141,9 @@ function seamContextNote(r) {
   /* A9 — a measured zero, named. The scale's endpoint is not a reading about the heart. */
   if (r.scoreReason)
     parts.push(
-      '∅ <b>The estimate scores refused</b> — <code>' +
+      '∅ <b>The coherence estimate refused</b> — <code>' +
         escapeHTML(String(r.scoreReason)) +
-        '</code>. The series holds no dispersion, and every estimate reads the end of its own scale there: energy 1, focus 0, coherence 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
+        '</code>. The series holds no dispersion, and this estimate reads the end of its own scale there, 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
     );
   const st = r.seamState;
   if (!parts.length && st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
@@ -224,9 +219,32 @@ function renderContext(r) {
     .join('');
   el.innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(r.modeWhy)}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
-      <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto · ' + evBadge('modeConfidence') + r.modeConf + '%'}</div>
+      <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto'}</div>
     </div>${notes}`;
   el.style.display = 'block';
+}
+
+/* ONE TABLE FOR EACH SURFACE THAT EXPLAINS A REFUSAL (PR-2, Tern #25722): the live banner, the note of a
+   reloaded export and the title beside a dash. Each held its own words, so `zero-variance` and
+   `record-discontinuous` blamed a clock seam on a reloaded card. A reason is a key here, and a leg reads
+   the reasons of `pulsedex-dsp.js` and asks for each of them. `clock-gap` is a token of older exports. */
+const PD_REFUSAL = {
+  'clock-seam': { glyph: '⏱', why: 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.' },
+  'clock-gap': { glyph: '⏱', why: 'A record carrying a clock gap is not one continuous stretch of signal, so an average over it would span two.' },
+  'record-discontinuous': { glyph: '⏱', why: 'A long hole in the beats splits this record, so it is not one continuous stretch of signal and an average over it would span two.' },
+  'ectopic-run': {
+    glyph: '∅',
+    why: 'Runs of flagged beats that the cleaner could not correct hold too much of the record, so an average over the rest would still read them as real variability.'
+  },
+  'zero-variance': {
+    glyph: '∅',
+    why: 'Every interval in this reading is the same number, so the record carries no beat-to-beat variability to summarise, and a 0 would read as a measurement of a heart rather than of the file.'
+  }
+};
+/* A reason with no entry keeps the neutral glyph and gets no cause. */
+function pdRefusalWhy(reason) {
+  const k = String(reason);
+  return Object.prototype.hasOwnProperty.call(PD_REFUSAL, k) ? PD_REFUSAL[k] : { glyph: '∅', why: 'No sentence here explains that reason.' };
 }
 
 // ─── RENDER NIGHT-TREND GRAPHS ─────────────────────────────────────────────────
@@ -257,7 +275,7 @@ function renderGraphs(r) {
   const hrPts = tr.rows.map((w) => ({ x: w.tMin, y: w.hr }));
   wrap.innerHTML = `
     <div class="graph-card">
-      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm} ms · ${pdTrendCaption(tr)}</span></h4>
+      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm == null ? '—' : `${r.dispRm} ms`} · ${pdTrendCaption(tr)}</span></h4>
       ${lineChartSVG(rmPts, '#3DE0D0', r.dispRm)}
     </div>
     <div class="graph-card">
@@ -306,6 +324,8 @@ function reRender() {
     renderContext(r);
     renderHeroPx(r);
     renderKpiGridPx(r);
+    // PR-1: the table and `__summaryRows` (the summary CSV) hold the VO₂ rows, so they follow the profile too.
+    renderTable(r);
   }
 }
 
@@ -332,7 +352,7 @@ function renderANS(r) {
       <div class="bar-v" style="color:var(--blue)">${_ansTxt(r.lf)}</div></div>
     <div class="bar-row"><div class="bar-lbl">${evBadge('Total Power')}Total</div>
       <div class="bar-track"><div class="bar-fill" style="width:${r.tp == null ? 0 : 100}%;background:var(--surface3)"></div></div>
-      <div class="bar-v">${_ansTxt(r.tp)}</div></div>
+      <div class="bar-v">${_ansTxt(_tpTxt(r.tp))}</div></div>
   </div>`;
   wrap.classList.add('show');
   document.getElementById('slANS').style.display = 'flex';
@@ -393,9 +413,7 @@ const PD_BANDS = {
   rmssd: { dir: 'up', ok: 35, warn: 20 },
   pnn50: { dir: 'up', ok: 15, warn: 5 },
   sdann: { dir: 'up', ok: 50, warn: 30 },
-  energy: { dir: 'up', ok: 60, warn: 40 },
   coherence: { dir: 'up', ok: 50, warn: 30 },
-  efc: { dir: 'up', ok: 60, warn: 40 },
   si: { dir: 'down', ok: 150, warn: 200 },
   resp: { dir: 'in', ok: 12, warn: 20 },
   lfhf: { dir: 'in', ok: 0.5, warn: 2 },
@@ -421,7 +439,7 @@ function pdRespGrade(r) {
   return r.respRate != null && r.pb && r.pb.strong ? 'warn' : pdBand('resp', r.respRate);
 }
 /* JAY-PULSE-4 — THE INTEGRITY VERDICT READS EVERY LOSS, not the corrected beats alone. A record that
-   lost 30 % of its rows before the cleaner read "clean signal" and "Health 100 OK". With no clock the
+   lost 30 % of its rows before the cleaner read "clean signal" and 100 OK in this row. With no clock the
    coverage is null, so the removed rows are the only trace of the loss. */
 function pdKeptGrade(r) {
   const kept = pdKeptPct(r);
@@ -460,7 +478,7 @@ function renderTable(r) {
   const _winTally = pdTrendSeries(r);
   const rows = [
     ['DateTime', r.datetime || '—', '—', '—', 'neutral', 'Measurement timestamp'],
-    ['Recording', r.modeLabel, '—', '—', 'neutral', r.modeWhy + (r.overridden ? ' · manual override' : ' · auto ' + r.modeConf + '%')],
+    ['Recording', r.modeLabel, '—', '—', 'neutral', r.modeWhy + (r.overridden ? ' · manual override' : ' · auto')],
     ['Duration', r.durMin, 'min', '—', 'neutral', r.nWindows ? (_winTally ? pdTrendCaption(_winTally) : r.nWindows + ' × 5-min windows') : 'single segment'],
     // §∅ — an absent coverage gets no grade: a verdict about the recording may not come from a number that does not exist.
     [
@@ -483,7 +501,14 @@ function renderTable(r) {
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
     ['HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Mean HR (lower at rest/sleep is better)'],
-    ['SDNN', r.sdnn, 'ms', sdnnRange, r.longRec ? 'neutral' : pdBand('sdnn', r.sdnn), r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread'],
+    [
+      'SDNN',
+      r.sdnn,
+      'ms',
+      sdnnRange,
+      r.longRec ? 'neutral' : pdBand('sdnn', r.sdnn),
+      r.longRec ? 'Whole-night spread' + (r.sdann == null ? '' : ' — use SDANN / SDNN-index instead') : 'Total HRV spread'
+    ],
     ['rMSSD', r.rmssd, 'ms', pdNorm('rmssd'), pdBand('rmssd', r.rmssd), 'Parasympathetic HRV'],
     ['pNN50', r.pnn50, '%', pdNorm('pnn50'), pdBand('pnn50', r.pnn50), 'Beat-to-beat variability'],
     ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs with |diff|>50ms'],
@@ -494,14 +519,14 @@ function renderTable(r) {
         ]
       : []),
     ['CV', r.cv, '%', '5–12 rest', 'neutral', 'SDNN/MeanRR×100'],
-    ['MxDMn', r.mx, 'ms', '—', 'neutral', 'Max−Min RR' + (r.longRec ? ' (whole-night range)' : '')],
+    ['MxDMn', r.mx == null ? '—' : r.mx, 'ms', '—', 'neutral', 'Max−Min RR' + (r.longRec ? ' (whole-night range)' : '')],
     ['Mode', r.mode_ms, 'ms', '≈mean', 'neutral', 'Most common RR bin (±10ms)'],
-    ['AMo50', r.amo50, '%', '20–50', 'neutral', '% beats within Mode±25ms'],
+    ['AMo50', r.amo50 == null ? '—' : r.amo50, '%', '20–50', 'neutral', '% beats within Mode±25ms'],
     ['Min RR', r.min, 'ms', '—', 'neutral', 'Shortest interval (post-clean)'],
     ['Max RR', r.max, 'ms', '—', 'neutral', 'Longest interval (post-clean)'],
     ['Q1 (25th)', r.q25, 'ms', '—', 'neutral', '25th percentile'],
     ['Q3 (75th)', r.q75, 'ms', '—', 'neutral', '75th percentile'],
-    ['Total Power', r.tp, 'ms²', '—', 'neutral', 'Lomb–Scargle total power (∫PSD=variance)'],
+    ['Total Power', _tpTxt(r.tp), 'ms²', '—', 'neutral', r.specBasis === 'window-median' ? 'VLF + LF + HF power — the sum of the three window medians' : 'VLF + LF + HF power'],
     ['HF Power', r.hf, 'ms²', '≥100', sc(r.hf, 100, 50), 'Lomb–Scargle HF (parasympathetic)'],
     ['LF Power', r.lf, 'ms²', '—', 'neutral', 'Lomb–Scargle LF'],
     ['VLF Power', r.vlf, 'ms²', '—', 'neutral', 'Lomb–Scargle VLF' + _vlfSpanNote(r)],
@@ -527,15 +552,27 @@ function renderTable(r) {
        whole-record value, so on a long recording the two differ and the reader had no way to see
        why. The note names the source, as the Baevsky SI and DFA rows already do. A refused
        representative rMSSD gives a null here, which is the refusal travelling with its source. */
-    ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')],
-    ['Baevsky SI', r.si != null ? r.si : '—', 'a.u.', pdNorm('si'), pdBand('si', r.si), 'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' : '')],
+    [
+      'ln(rMSSD)',
+      r.lnrmssd,
+      '—',
+      '≥3.5',
+      r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad',
+      r.lnrmssdReason === 'median-rmssd-zero' ? 'Log-RMSSD readiness · no value: the median rMSSD of the windows is 0' : 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')
+    ],
+    [
+      'Baevsky SI',
+      r.si != null ? r.si : '—',
+      'a.u.',
+      pdNorm('si'),
+      pdBand('si', r.si),
+      'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' + (r.siWindowTMin != null ? ' at ' + r.siWindowTMin + ' min' : '') : '')
+    ],
     // SBP est / DBP est / HTN Pattern rows REMOVED 2026-06-22 (DEX-SUITE-EXTERNAL-REVIEW-v2 §🔴):
     // HRV→BP has no validity and these rendered unbadged after their registry entries were dropped.
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Energy est', r.satE ? '100 (max)' : r.energy, '0–100', pdNorm('energy'), pdBand('energy', r.energy), 'Welltory-style estimate' + (r.satE ? ' · saturated (off-scale)' : '')],
-    ['Focus est', r.focus, '0–100', '>55', sc(r.focus, 55, 35), 'Welltory-style estimate'],
     ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate'],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
@@ -548,9 +585,7 @@ function renderTable(r) {
     ],
     ['SNS bal', _ansTxt(r.snsBal), 'ratio', '<1.5', 'neutral', 'LF/HF-based sympathetic ratio'],
     ['PSNS bal', _ansTxt(r.psnsBal), 'ratio', '>0.7', 'neutral', 'HF/LF-based parasympathetic'],
-    ['EFC Readiness', r.efc, '0–100', pdNorm('efc'), pdBand('efc', r.efc), 'Energy×0.4+Focus×0.3+Coh×0.3'],
     ['ABS', r.abs != null ? r.abs : '—', '−1..+1', '~0', pdAbsGrade(r.abs), 'Autonomic Balance Score'],
-    ['Focus Effic', r.fe, 'a.u.', '>0.3', sc(r.fe, 0.3, 0.15), 'Focus/(SNS+1)'],
     ['PNS Effic', r.pnse === null ? '—' : r.pnse, 'a.u.', '<4', r.pnse === null ? 'neutral' : r.pnse < 4 ? 'ok' : r.pnse < 7 ? 'warn' : 'bad', 'rMSSD/(SDNN·pNN50)'],
     // No norm and no verdict: the limits of 8 and 15 had no published source (Tern #25222).
     ['SNS/PSNS over pNN50', r.otr == null ? '—' : r.otr, 'a.u.', '—', 'neutral', '(SNS/PSNS)·(100/pNN50) · no published limit'],
@@ -558,11 +593,11 @@ function renderTable(r) {
     ['— ADVANCED / RESEARCH —', '', '', '', 'neutral', r.longRec ? 'Computed on a representative 5-min window; not Welltory-derived' : 'Single-segment metrics; not Welltory-derived'],
     [
       'Resp Rate',
-      r.respRate,
+      r.respRate == null ? '—' : r.respRate,
       'br/min',
       pdNorm('resp'),
       pdRespGrade(r),
-      r.pb && r.pb.strong
+      r.respRate != null && r.pb && r.pb.strong
         ? 'From HF spectral peak (RSA) — ⚠ periodic breathing detected: the dominant HR oscillation is sub-HF (PB/CSR), so this RSA-derived resp rate is unreliable'
         : 'From HF spectral peak (RSA frequency)'
     ],
@@ -613,12 +648,12 @@ function renderTable(r) {
     ['PSS', r.pss === null ? '—' : r.pss, '%', 'age-dep', 'neutral', 'Fragmentation: % NN in short segments (informational)'],
     ['PAS', r.pas === null ? '—' : r.pas, '%', 'age-dep', 'neutral', 'Fragmentation: % NN in alternation segments (informational)'],
     [
-      'Health',
+      'Clean signal',
       r.health,
       '0–100',
       '≥90 OK',
       pdIntegrityGrade(r),
-      'Real integrity = 100 − 2×artifact% (' +
+      'About the data, not your health: 100 − 2×artifact% (' +
         r.artifactPct +
         '% corrected, ' +
         (r.coverage == null ? 'coverage not measurable' : r.coverage + '% coverage') +
@@ -635,11 +670,11 @@ function renderTable(r) {
      are properties of the series itself, not readings against a 5-min norm. One pass over the built
      rows covers every row a later unit adds, which is why it is not fifteen `insuf` calls. */
   const PX_SHORT_GRADES = ['DateTime', 'Recording', 'Duration', 'Coverage', 'Artifacts', 'N (beats)', 'Mean RR', 'Median RR', 'HR'];
-  /* The same pass serves the two quality holds. There the Health row keeps its grade: it is the row
+  /* The same pass serves the two quality holds. There the Clean signal row keeps its grade: it is the row
      that reports the fault. */
   if (hold)
     for (const row of rows) {
-      if (row[0] === 'Health' && hold.reason !== 'short-reading') continue;
+      if (row[0] === 'Clean signal' && hold.reason !== 'short-reading') continue;
       if (PX_SHORT_GRADES.indexOf(row[0]) !== -1) continue;
       if (!row[4] || row[4] === 'neutral') continue;
       row[4] = 'neutral';
@@ -693,7 +728,7 @@ const WT_COLS = [
 ];
 // Columns of the vendor header that PulseDex does not compute. The CSV keeps the header with an empty
 // cell, and the preview table on the page leaves them out.
-const WT_NOT_OURS = ['Stress(HRV)', 'HRV Score'];
+const WT_NOT_OURS = ['Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score', 'Health'];
 const WT_VIEW_COLS = WT_COLS.filter((h) => !WT_NOT_OURS.includes(h));
 // Extra columns PulseDex measures that Welltory never exports (HRVDex reads by
 // header name and ignores unknown columns, so these ride along safely):
@@ -733,10 +768,11 @@ function wtRowObj(r) {
   return {
     Date: iso,
     Time: iso,
-    // 'Stress(HRV)' and 'HRV Score' stay empty: PulseDex has neither score (owner 2026-12-23, #19919).
-    // The header keeps them, because the page appends rows to a vendor log that has both columns.
-    'Energy(HRV)': r.energy,
-    Focus: r.focus,
+    // Five columns stay empty. PulseDex does not have these four scores: 'Stress(HRV)' and 'HRV Score'
+    // (owner 2026-12-23, #19919), 'Energy(HRV)' and 'Focus' (#19931, D3). 'Health' stays empty
+    // too: the vendor column can hold a health score, and the PulseDex figure is about the data
+    // (#25157). The header keeps them, because
+    // the page appends rows to a vendor log that has these columns.
     'ANS balance(SNS)': r.sns,
     'ANS balance(PSNS)': r.psns,
     'Coherence index': r.coherence,
@@ -745,15 +781,14 @@ function wtRowObj(r) {
     'Mean RR': useRR,
     SDNN: useSd,
     rMSSD: useRm,
-    MxDMn: +(r.expMx / 1000).toFixed(3),
+    MxDMn: r.expMx == null ? '' : +(r.expMx / 1000).toFixed(3),
     pNN50: usePn,
-    AMo50: r.expAmo,
+    AMo50: r.expAmo == null ? '' : r.expAmo,
     Mode: +(r.expMo / 1000).toFixed(3),
-    'Total power': r.tp,
+    'Total power': _tpTxt(r.tp),
     HF: r.hf,
     LF: r.lf,
     VLF: r.vlf,
-    Health: r.health,
     // ── PulseDex extras ──
     'Recording mode': r.mode,
     'Duration min': r.durMin,
@@ -926,24 +961,20 @@ function pulseReviewTimeline(events, t0Ms) {
 /* ∅ A7 (Tern batch 69) — THE RELOADED CARD STATES THE REASON IT READS. `hrv.time` carries six nulls
    on a refused record, and the card printed six em dashes and named nothing, so a reader could not
    tell a refusal from a reading the device never took. The export now carries `recording.hrvReason`,
-   and this note says what that token means. The sentence MUST match the token, the same split the
-   live banner takes: the two clock reasons refuse because the record is not one continuous stretch,
-   and `ectopic-run` refuses because uncorrectable runs of flagged beats hold too much of the record. An export
+   and this note says what that token means, from the one table `PD_REFUSAL`. An export
    written before the key existed carries `undefined` and gets no note — this layer never infers a
    reason the writer did not state. */
 function pulseReviewRefusal(rec) {
   var why = rec && rec.hrvReason;
   if (!why) return '';
-  var clockSeam = why !== 'ectopic-run';
+  var ref = pdRefusalWhy(why);
   return (
     '<div class="prv-refused">' +
-    (clockSeam ? '⏱' : '∅') +
+    ref.glyph +
     ' <b>Whole-record HRV refused</b> — <code>' +
     escapeHTML(String(why)) +
     '</code>. The figures that read “—” on this card are absent for that reason, not low. ' +
-    (clockSeam
-      ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
-      : 'Runs of flagged beats that the cleaner could not correct hold too much of this record.') +
+    ref.why +
     '</div>'
   );
 }
@@ -966,14 +997,7 @@ function pulseReviewView(review) {
      `_pdRefuses`); mean HR and mean RR publish THROUGH that refusal, so a null there is a different
      absence and takes no part of its story. A null the export explains nowhere says that much and
      stops — the same discipline the timeline takes with an impulse it cannot grade. */
-  var ABS_WHY = {
-    'clock-seam': 'A record that carries a clock seam is not one continuous stretch of signal.',
-    'clock-gap': 'A record that carries a clock gap is not one continuous stretch of signal.',
-    'ectopic-run': 'Runs of flagged beats that the cleaner could not correct hold too much of the record.'
-  };
-  var hrvWhy = rec.hrvReason
-    ? 'Absent — the whole-record HRV refused with ' + rec.hrvReason + '. ' + (ABS_WHY[rec.hrvReason] || 'The export names that reason and no sentence here explains it.')
-    : null;
+  var hrvWhy = rec.hrvReason ? 'Absent — the whole-record HRV refused with ' + rec.hrvReason + '. ' + pdRefusalWhy(rec.hrvReason).why : null;
   /* `coveragePct` is null when the stream carried no wall clock, because then the record has no
      envelope for the beats to cover (`pulsedex-dsp.js` ties the two nulls together through
      `spanMin`). That absence is the envelope's, not the HRV refusal's. */

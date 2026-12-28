@@ -1935,6 +1935,19 @@
 
   // ─── POSTPRANDIAL RESPONSE (leverages meal markers) ───
   //     per meal: pre-meal baseline, peak rise, time-to-peak, +2 h delta, % returned to baseline
+  const PEAK_REASON_TEXT = {
+    'peak-above-the-sensor-range': 'no peak: glucose went above the range of the sensor',
+    'peak-beside-a-hole': 'no peak: the highest reading is beside a hole in the record',
+    'record-ends-before-the-peak': 'no peak: the readings stop while glucose still rises'
+  };
+  /* The line that the meal card and the metrics table print about the peak, or null when each meal has one.
+     The highest meals leave a mean when the sensor printed `HI`, so the figure that stays is too low. */
+  function mealPeakNote(m) {
+    if (m.peakReason) return PEAK_REASON_TEXT[m.peakReason];
+    if (m.peakOf == null || !(m.peakOf < m.nDays)) return null;
+    const of = 'peak on ' + m.peakOf + ' of ' + m.nDays + (m.basis === 'log' ? ' meals' : ' days');
+    return m.peakAbove ? of + '; ' + m.peakAbove + ' went above the range of the sensor, so the true mean is higher' : of;
+  }
   function postprandial(c, meals, sink) {
     /* MET-1 §∅ — TWO ABSENCES, ONE NULL. A record with no meal marker and a record whose every
        marker fell under the window floor both returned null, so a consumer could not tell "nothing
@@ -1954,6 +1967,9 @@
       baselines: [],
       peaks: [],
       ttp: [],
+      peakBeside: 0,
+      peakAbove: 0,
+      peakCut: 0,
       d2h: [],
       ret: []
     }));
@@ -1969,6 +1985,7 @@
       for (const at of stamps) {
         const base = [];
         const seq = [];
+        let above = 0; // readings above the sensor range, inside the 3 h window
         // the first cell at or after 30 min before the meal, by bisection on the grid's own clock
         let lo = 0,
           hi = c.N;
@@ -1980,11 +1997,16 @@
         for (let i = lo; i < c.N; i++) {
           const rel = minAt(c.gT[i]) - at;
           if (rel > 180) break;
+          if (rel >= 0 && c.gF[i] === c.FLAG.ABOVE) above++;
           if (!_ana(c, i)) continue;
           if (rel < 0) base.push(c.gV[i]);
-          else seq.push({ rel, v: c.gV[i] });
+          /* `edge` = the cell before or after this one, inside the window, could not be read: a hole wider
+             than a bridge, or a cell that the grid took out. The curve may be higher there. */ else
+            seq.push({ rel, v: c.gV[i], edge: (rel > 0 && i > 0 && minAt(c.gT[i - 1]) >= at && !_ana(c, i - 1)) || (i + 1 < c.N && minAt(c.gT[i + 1]) - at <= 180 && !_ana(c, i + 1)) });
         }
-        if (seq.length < 6 || base.length < 2) continue;
+        /* A reading above the range is a reading, so it counts for the floor of 6. Without it the longest
+           highs left the meal count, and nothing said that the mean had lost them. */
+        if (seq.length + above < 6 || base.length < 2) continue;
         seq.sort((a, b) => a.rel - b.rel);
         const baseline = meanOf(base);
         let peak = -1,
@@ -2007,17 +2029,24 @@
           }
         }
         const ret = seq.some((s) => s.rel > ttp && s.v <= baseline + 15);
-        // a window that the record's end or a hole cuts did not see 3 h, so it cannot say "never returned"
-        const reached = seq[seq.length - 1].rel >= 165;
+        // a window whose last reading is before +165 min did not see 3 h, so it cannot say "never returned"
+        // `seq` is empty when each reading of the window was above the range; `above` then decides below
+        const reached = seq.length > 0 && seq[seq.length - 1].rel >= 165;
         const pm = acc[mi];
         pm.baselines.push(baseline);
-        // a maximum on the last cell of a cut window is where the data stopped, not a peak
-        if (reached || ttp < seq[seq.length - 1].rel) {
+        /* A maximum where the data stop is not a peak: on the last cell of a window that the record cuts,
+           or on a cell beside a hole INSIDE the window. The end test alone let a hole from +20 to +100 min
+           publish +30 at 15 min for a true +90 at 45. A hole away from the maximum keeps the peak. */
+        const beside = seq.some((s) => s.v === peak && s.edge);
+        if (above) pm.peakAbove++;
+        else if (beside) pm.peakBeside++;
+        else if (reached || ttp < seq[seq.length - 1].rel) {
           pm.peaks.push(peak - baseline);
           pm.ttp.push(ttp);
-        }
+        } else pm.peakCut++;
         if (v2 != null) pm.d2h.push(v2 - baseline);
-        if (reached) pm.ret.push(ret ? 1 : 0);
+        // "returned" counts from the peak, so with the peak unread there is nothing to return from
+        if (reached && !beside && !above) pm.ret.push(ret ? 1 : 0);
       }
     }
     const out = acc
@@ -2026,12 +2055,15 @@
         category: pm.category,
         nDays: pm.baselines.length,
         peakOf: pm.peaks.length,
+        // meals whose peak was above the sensor range: over 0, the mean peak below is too low
+        peakAbove: pm.peakAbove,
         // `log` = scored at the stamps of the food log; `assumed-daily` = a hand-typed time, scored on each day
         basis: pm.dated ? 'log' : 'assumed-daily',
         nEvents: pm.nEvents,
         returnedOf: pm.ret.length,
         baseline: pm.baselines.length ? round(meanOf(pm.baselines), 0) : null,
         peakDelta: pm.peaks.length ? round(meanOf(pm.peaks), 0) : null,
+        peakReason: pm.peaks.length || !pm.baselines.length ? null : pm.peakAbove ? 'peak-above-the-sensor-range' : pm.peakBeside ? 'peak-beside-a-hole' : 'record-ends-before-the-peak',
         timeToPeakMin: pm.ttp.length ? round(meanOf(pm.ttp), 0) : null,
         delta2h: pm.d2h.length ? round(meanOf(pm.d2h), 0) : null,
         returnedPct: pm.ret.length ? round(meanOf(pm.ret) * 100, 0) : null
@@ -2307,6 +2339,55 @@
       .sort();
   }
 
+  /* §∅ (Tern #24048) — HOW MUCH OF A SPAN THE CGM MEASURED. The first and the last cell of the file say
+     nothing about the time between them: a sensor gap over the whole ECG night still "overlapped" it, and a
+     night with no reading read as a night with no low. One count serves both questions. A cell counts when it
+     is analyzable or outside the sensor range; a Low cell and a High cell were both measured. `night` is the
+     00:00–06:00 part, the only part `nocturnalHypo` searches. `full` allows for the grid phase: a half-open
+     span of L minutes holds at least floor(L / step) cells. */
+  function spanCoverage(c, startMs, endMs) {
+    if (startMs == null || endMs == null || !(endMs > startMs) || !c || !(c.N > 1)) return null;
+    const stepMin = (c.gT[c.N - 1] - c.gT[0]) / (c.N - 1) / 60000;
+    let cells = 0,
+      nightCells = 0;
+    for (let i = 0; i < c.N; i++) {
+      if (c.gT[i] < startMs || c.gT[i] >= endMs) continue;
+      if (!(_ana(c, i) || c.gF[i] === c.FLAG.BELOW || c.gF[i] === c.FLAG.ABOVE)) continue;
+      cells++;
+      if (hourOf(c.gT[i]) < 6) nightCells++;
+    }
+    // 00:00–06:00 time before an instant; the difference of two is the night time of the span, with no loop over days
+    const nightBefore = (ms) => Math.floor(ms / 86400000) * 6 * 3600000 + Math.min(ms - Math.floor(ms / 86400000) * 86400000, 6 * 3600000);
+    const nightMs = nightBefore(endMs) - nightBefore(startMs);
+    const part = (n, ms) => {
+      const spanMin = ms / 60000;
+      return { measuredMin: Math.round(Math.min(n * stepMin, spanMin)), spanMin: Math.round(spanMin), cells: n, full: n > 0 && n >= Math.floor(spanMin / stepMin + 1e-9) };
+    };
+    return { all: part(cells, endMs - startMs), night: part(nightCells, nightMs) };
+  }
+
+  /* THE SPREAD OF GLUCOSE DURING ONE ECG NIGHT (Tern #24204). The app took 00:00–06:00 of EVERY night of
+     the record, and its event then carried the start time of one night. The cells here are the measured
+     ones inside the ECG span: a gap fill, a compression low and a censored cell carry no spread.
+     The 3 h floor is a choice and no study supports it: it is half of the 6 h window used before. */
+  const NIGHT_CV_MIN_MEASURED = 180;
+  function ecgNightCV(c, startMs, endMs) {
+    const none = (reason, measuredMin, spanMin) => ({ cv: null, reason, measuredMin, spanMin });
+    if (startMs == null) return none('ecg-start-absent', null, null);
+    if (endMs == null || !(endMs > startMs)) return none('ecg-span-unknown', null, null);
+    if (!c || !(c.N > 1)) return none('no-glucose-in-ecg-span', null, null);
+    const spanMs = Math.min(c.gT[c.N - 1], endMs) - Math.max(c.gT[0], startMs);
+    if (!(spanMs > 0)) return none('no-ecg-cgm-overlap', null, null);
+    const v = [];
+    for (let i = 0; i < c.N; i++) if (c.gT[i] >= startMs && c.gT[i] < endMs && _ana(c, i) && isFinite(c.gV[i])) v.push(c.gV[i]);
+    const ecgMin = Math.round((endMs - startMs) / 60000),
+      min = Math.round(Math.min((v.length * (c.gT[c.N - 1] - c.gT[0])) / (c.N - 1), endMs - startMs) / 60000);
+    if (!v.length) return none('no-glucose-in-ecg-span', 0, ecgMin);
+    if (min < NIGHT_CV_MIN_MEASURED) return none('glucose-night-too-short', min, ecgMin);
+    const m = /** @type {number} */ (mean(v)); // 3 h of cells, never empty
+    return { cv: +((std(v, m) / m) * 100).toFixed(1), reason: null, measuredMin: min, spanMin: ecgMin };
+  }
+
   // ─── hypo⟷QTc: the app reads a prolonged QTc beside the night's lows ───
   //     `hypos` is null when the rate was refused: no episode was looked for, so nothing is clear.
   /* §∅ (Tern batch 134 F2) — `scope` is optional and last, so a caller that passes nothing keeps the
@@ -2320,9 +2401,21 @@
         ? 'the nocturnal hypos could not be scoped to the ECG night (the ECG export declares no duration)'
         : scopeReason === 'ecg-start-absent'
           ? 'the nocturnal hypos could not be scoped to the ECG night (the ECG export carries no start timestamp)'
-          : 'the nocturnal hypos could not be counted (no measured cadence)';
+          : scopeReason === 'no-night-covered'
+            ? 'the nocturnal hypos could not be counted (the CGM record holds no night)'
+            : scopeReason === 'no-glucose-on-ecg-night'
+              ? 'the nocturnal hypos could not be counted (the CGM record holds no glucose reading on the ECG night)'
+              : scopeReason === 'ecg-outside-night-hours'
+                ? 'the nocturnal hypos could not be counted (the ECG recording holds no time between 00:00 and 06:00)'
+                : scopeReason === 'ecg-night-glucose-under-15-min'
+                  ? 'the nocturnal hypos could not be counted (the ECG night holds less than 15 min of glucose, and an episode needs 15 min)'
+                  : 'the nocturnal hypos could not be counted (no measured cadence)';
     const scoped = !!scope && scopeReason == null;
-    const window_ = scoped ? 'on the ECG night' : 'this period';
+    // a partly covered night: "none" holds for the covered part only, and each sentence says so
+    const night = (scoped && scope.coverage && scope.coverage.night) || null;
+    const partly = night && !night.full ? night.measuredMin + ' of ' + night.spanMin + ' min' : null;
+    const window_ = partly ? 'in the covered part of the ECG night (' + partly + ' between 00:00 and 06:00)' : scoped ? 'on the ECG night' : 'this period';
+    const partlyNote = partly ? ' Glucose covers ' + partly + ' of the ECG night between 00:00 and 06:00.' : '';
     const qtcProlonged = qtc != null && qtc > qtcBorderline;
     const nNocturnalHypo = hypos ? hypos.length : null;
     // an episode that left the sensor range has no nadir, so the night has no minimum either
@@ -2340,7 +2433,8 @@
           (minNightGlucose == null ? ', nadir below the sensor range' : ', nadir ' + minNightGlucose + ' mg/dL') +
           ') coincides with a prolonged QTc (' +
           qtc +
-          ' ms). Hypoglycemia is a recognised QTc-prolonging trigger — this same-night coincidence is the arrhythmic-risk pattern behind "dead-in-bed". Directional, single-lead — confirm with a clinician/12-lead.';
+          ' ms). Hypoglycemia is a recognised QTc-prolonging trigger — this same-night coincidence is the arrhythmic-risk pattern behind "dead-in-bed". Directional, single-lead — confirm with a clinician/12-lead.' +
+          partlyNote;
       } else if (qtcProlonged) {
         hypoQtcRisk = 'qtc-only';
         hypoQtcNote =
@@ -2360,12 +2454,13 @@
           'Nocturnal hypos present but QTc (' +
           qtc +
           ' ms) is within range — no repolarisation amplification seen ' +
-          (scoped ? 'on the ECG night. The pair is watched on the same night.' : 'on this (possibly different) night. Keep aligned-night data to watch the pair.');
+          (scoped ? 'on the ECG night. The pair is watched on the same night.' : 'on this (possibly different) night. Keep aligned-night data to watch the pair.') +
+          partlyNote;
       } else if (nNocturnalHypo == null) {
         hypoQtcNote = 'QTc ' + qtc + ' ms within range. ' + noCount.charAt(0).toUpperCase() + noCount.slice(1) + ', so the hypo⟷QTc pattern is not assessed.';
       } else {
         hypoQtcRisk = 'clear';
-        hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos ' + (scoped ? 'on the ECG night' : 'this period') + ' — the hypo⟷QTc arrhythmic pattern is absent.';
+        hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos ' + window_ + (partly ? ' — the rest of the night was not measured.' : ' — the hypo⟷QTc arrhythmic pattern is absent.');
       }
     }
     return { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote };
@@ -3260,6 +3355,32 @@
     return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
   }
 
+  /* A clock time of the food log with AM or PM, as 24-hour text: 12 AM is 00, 12 PM is 12. An hour outside
+     1 to 12 stays as written, and the shared clock then refuses the row. This form is for the food log only. */
+  function _nutTime(raw) {
+    const m = /^\s*(\d{1,2}):(\d{2})(:\d{2})?\s*([ap])\.?\s?m\.?\s*$/i.exec(raw);
+    if (!m || +m[1] < 1 || +m[1] > 12) return raw;
+    const h = (+m[1] % 12) + (m[4].toLowerCase() === 'p' ? 12 : 0);
+    return String(h).padStart(2, '0') + ':' + m[2] + (m[3] || '');
+  }
+  /* The status line of a food log. `ok` is false when the file gave no row, or no day and no meal: the page then shows an error
+     and no tick, and it keeps the log that it had. */
+  function nutritionStatus(nut) {
+    const d = nut.rowsDropped || {};
+    const lost = [];
+    if (d.dayOrder) lost.push(d.dayOrder + ' row(s) refused: the file proves both day orders');
+    if (d.stamp) lost.push(d.stamp + ' row(s) refused: the date or the time could not be read');
+    if (!nut.rowsRead) return { ok: false, text: ['No row of the nutrition log was read'].concat(lost).join(' · ') };
+    // rows with a date and nothing to use: no day for the correlation and no meal for the markers
+    if (!nut.nDays && !(nut.mealMarkers && nut.mealMarkers.length)) {
+      return {
+        ok: false,
+        text: ['Nothing to use in the nutrition log: ' + nut.rowsRead + ' row(s) had a date, but no daily total and no meal of 8 g of carbohydrate or more'].concat(lost).join(' · ')
+      };
+    }
+    const what = nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary';
+    return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost).join(' · ') };
+  }
   function parseNutrition(text) {
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length);
     if (lines.length < 2) throw new Error('Nutrition file has too few rows.');
@@ -3324,14 +3445,16 @@
     for (let r = 1; r < lines.length; r++) {
       const c = splitRow(lines[r]);
       if (c.length < 2 || !c[ci.date]) continue;
-      nutStamps.push(hasTime && c[ci.time] ? c[ci.date] + ' ' + c[ci.time] : c[ci.date]);
+      nutStamps.push(hasTime && c[ci.time] ? c[ci.date] + ' ' + _nutTime(c[ci.time]) : c[ci.date]);
     }
     const nutOrder = _ckResolveDMY(nutStamps, false);
     /* GQ-1 F1 · the same gap as the CGM path: the flag was computed and dropped, so a file that proved
        both orders resolved each row alone. Its slash dates now refuse, and `rowsDropped.dayOrder` counts them. */
     const nutContradictory = nutOrder.contradictory === true;
     const nutOpts = { preferDMY: nutOrder.dmy, dmyLocked: nutOrder.locked, dmyContradictory: nutContradictory };
-    let nutDayOrderDropped = 0;
+    let nutDayOrderDropped = 0,
+      nutStampDropped = 0,
+      nutRowsRead = 0;
 
     const days = new Map();
     const servings = [];
@@ -3345,12 +3468,15 @@
       /* §5.5 — file-locked order (not the per-row parseTimestamp default), and a date-only cell is a
          DAY anchored at midnight UTC rather than an unparseable instant that silently drops the row. */
       const _hasT = hasTime && cells[ci.time];
-      const _p = _hasT ? _ckParse(dateRaw + ' ' + cells[ci.time], nutOpts) : null;
+      const stamp = _hasT ? dateRaw + ' ' + _nutTime(cells[ci.time]) : dateRaw;
+      const _p = _hasT ? _ckParse(stamp, nutOpts) : null;
       const ms = _hasT ? (_p ? _p.tMs : NaN) : _ckDateOnly(dateRaw, nutOpts);
       if (!isFinite(ms)) {
-        if (nutContradictory && _ckIsSlashOrder(_hasT ? dateRaw + ' ' + cells[ci.time] : dateRaw)) nutDayOrderDropped++;
+        if (nutContradictory && _ckIsSlashOrder(stamp)) nutDayOrderDropped++;
+        else nutStampDropped++;
         continue;
       }
+      nutRowsRead++;
       // daily summary rows are usually Group=Total; skip per-food rows from totals aggregation
       const rec = {
         energy: num(cells, ci.energy),
@@ -3383,7 +3509,10 @@
     /* GLU-L6 · meal markers from the log. The old form kept a time-of-day bin and dropped the dates, so a cake
        eaten once was scored on every day, a dinner of three foods was graded by one food, and a dinner at 18:50
        or 19:10 became two meals. Now: servings within MEAL_JOIN_MIN of the first one are ONE meal event, with
-       their carbohydrate summed; the 8 g floor reads the meal, not the food. Events then group into markers by
+       their carbohydrate summed; the 8 g floor reads the meal, not the food. A meal STARTS at a serving of 8 g
+       or more: a coffee with 1 g at 12:00 took the pasta of 12:44 and stamped it 44 min early. A smaller
+       serving adds its grams to the meal that holds it, or to one that starts up to 45 min after it. Small
+       servings with no such meal join each other from the first one, so 4 g and 5 g are 9 g. Events then group into markers by
        time of day, on a gap and a width limit, never on a fixed bin. `events` holds each event's own stamp.
        `carbsAvg` is per meal, `carbsTotal` over all of them, and `occurrences` names the divisor. */
     const MEAL_JOIN_MIN = 45,
@@ -3394,13 +3523,27 @@
     if (hasTime && servings.length) {
       servings.sort((x, y) => x.ms - y.ms);
       const joined = [];
-      for (const sv of servings) {
-        const ev = joined[joined.length - 1];
-        if (ev && sv.ms - ev.ms <= MEAL_JOIN_MIN * 60000) {
+      const joinMs = MEAL_JOIN_MIN * 60000;
+      const joinTo = (list, sv) => {
+        const ev = list[list.length - 1];
+        if (ev && sv.ms - ev.ms <= joinMs) {
           ev.carbs += sv.carbs;
           ev.n++;
-        } else joined.push({ ms: sv.ms, at: sv.minOfDay, carbs: sv.carbs, n: 1, label: sv.label });
+        } else list.push({ ms: sv.ms, at: sv.minOfDay, carbs: sv.carbs, n: 1, label: sv.label });
+      };
+      for (const sv of servings) if (sv.carbs >= MEAL_FLOOR_G) joinTo(joined, sv);
+      const small = [];
+      let k = 0;
+      for (const sv of servings) {
+        if (sv.carbs >= MEAL_FLOOR_G) continue;
+        while (k < joined.length && joined[k].ms + joinMs < sv.ms) k++;
+        const ev = joined[k]; // the first meal that has not ended; its window holds `sv`, or it starts later
+        if (ev && ev.ms - sv.ms <= joinMs) {
+          ev.carbs += sv.carbs;
+          ev.n++;
+        } else joinTo(small, sv);
       }
+      joined.push(...small);
       const events = joined.filter((ev) => ev.carbs >= MEAL_FLOOR_G).sort((x, y) => x.at - y.at || x.ms - y.ms);
       for (const ev of events) nServings += ev.n;
       // the day is a circle: open it at its widest empty stretch, so a snack near midnight stays one marker
@@ -3467,8 +3610,10 @@
       mealMarkers,
       nDays: daily.length,
       nServings,
-      // GQ-1 F1 · rows refused because the file proved both day orders; the reason is null when it did not.
-      rowsDropped: { dayOrder: nutDayOrderDropped },
+      rowsRead: nutRowsRead,
+      // GQ-1 F1 · `dayOrder` = refused because the file proved both day orders (the reason is null when it did
+      // not); `stamp` = refused because the date or the time could not be read.
+      rowsDropped: { dayOrder: nutDayOrderDropped, stamp: nutStampDropped },
       dayOrderReason: nutContradictory ? DAY_ORDER_CONTRADICTORY : null
     };
   }
@@ -3820,6 +3965,10 @@
               baselineMgdl: m.baseline,
               peakDeltaMgdl: m.peakDelta,
               timeToPeakMin: m.timeToPeakMin,
+              peakReason: m.peakReason == null ? null : m.peakReason,
+              peakOf: m.peakOf == null ? null : m.peakOf,
+              peakAboveRange: m.peakAbove == null ? null : m.peakAbove,
+              returnedOf: m.returnedOf == null ? null : m.returnedOf,
               delta2hMgdl: m.delta2h,
               returnedToBaselinePct: m.returnedPct
             }))
@@ -3944,10 +4093,23 @@
                `null`, with `alignmentReason`, when the ECG export declares no span to intersect. */
             nightOverlap: f.nightOverlap,
             overlapMin: f.overlapMs == null ? null : Math.round(f.overlapMs / 60000),
+            /* the minutes of the ECG span that hold a measured glucose cell, and the same for its
+               00:00–06:00 part; null = no span to count over */
+            glucoseCoverage: f.glucoseCoverage
+              ? {
+                  measuredMin: f.glucoseCoverage.all.measuredMin,
+                  ecgSpanMin: f.glucoseCoverage.all.spanMin,
+                  nightMeasuredMin: f.glucoseCoverage.night.measuredMin,
+                  nightSpanMin: f.glucoseCoverage.night.spanMin
+                }
+              : null,
             ecgSpan: { startEpochMs: f.ecgStartMs, endEpochMs: f.ecgEndMs, basis: f.ecgSpanBasis },
             alignment: f.alignNote,
             alignmentReason: f.alignReason,
+            /* the spread over the measured glucose of the ECG night, and the minutes it rests on */
             nightCV: f.nightCV,
+            nightCVReason: f.nightCVReason,
+            nightCVMeasuredMin: f.nightCVMeasuredMin,
             producerSide: {
               nocturnalGlucoseRisk: f.nocturnalGlucoseRisk,
               glucoseAutonomicCorrelation: f.glucoseAutonomicCorrelation,
@@ -4421,6 +4583,10 @@
               baselineMgdl: m.baseline,
               peakDeltaMgdl: m.peakDelta,
               timeToPeakMin: m.timeToPeakMin,
+              peakReason: m.peakReason == null ? null : m.peakReason,
+              peakOf: m.peakOf == null ? null : m.peakOf,
+              peakAboveRange: m.peakAbove == null ? null : m.peakAbove,
+              returnedOf: m.returnedOf == null ? null : m.returnedOf,
               delta2hMgdl: m.delta2h,
               returnedToBaselinePct: m.returnedPct
             }))
@@ -4583,6 +4749,7 @@
     _quantile: quantile,
     hhmm,
     parseNutrition,
+    nutritionStatus,
     correlateNutrition,
     pearson,
     pearsonP,
@@ -4602,8 +4769,11 @@
     _bgRisk: bgRisk,
     _tierOf: tierOf,
     _postprandial: postprandial,
+    mealPeakNote,
     _excursions: excursions,
     hypoQtcRead: hypoQtcRead,
+    spanCoverage: spanCoverage,
+    ecgNightCV: ecgNightCV,
     _ckParse, // exposed for the Clock Contract §2.7 range-validation regression gate
     // Clock Contract §6 — the SELF-INGEST event order, read by the review view in glucodex-app.js so
     // the two surfaces cannot drift. `_evSortKeyMs` is the key the §∅ regression group drives directly.
