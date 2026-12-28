@@ -56,7 +56,7 @@ a.tile:hover{border-color:var(--act);text-decoration:none}
 .tile b{display:block;font-size:20px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}
 .tile small{display:block;font-size:12px;color:var(--text2)}.tile>div{min-width:0;overflow-wrap:anywhere}
 .seal{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:700 25px var(--font-mono);border:2px solid currentColor;background:color-mix(in srgb,currentColor 14%,transparent)}
-.seal.ok{color:var(--st-ok)}.seal.part{color:var(--st-part)}.seal.low{color:var(--st-low)}.seal.unk{color:var(--st-unk)}
+.seal.ok{color:var(--st-ok)}.seal.part{color:var(--st-part)}.seal.low{color:var(--st-low)}.seal.unk,.seal.none{color:var(--st-unk)}
 .apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px}.apps b{display:block}
 button,.btn{font:13px/1.45 var(--font-sans);color:var(--text);background:var(--surface2);border:1px solid var(--border2);border-radius:var(--wb-r);padding:5px 12px;cursor:pointer;display:inline-block;white-space:nowrap}
 button:hover,.btn:hover{border-color:var(--act);text-decoration:none}

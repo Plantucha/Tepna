@@ -21,6 +21,8 @@ const WB = (() => {
   };
   const MEASURED = '<span class="ev ev-measured" role="img" aria-label="Measured" title="Measured"></span>';
   const st = (k, html) => `<span class="st ${k}">${html}</span>`;
+  // "All streaming" in the monitor counts devices, and the count beside it counts streams. So each one gets its name.
+  const linkedText = () => esc('devices ' + MON.linkedWhy().replace('all streaming', 'each one sends a stream'));
   const plain = (h) =>
     h
       .replace(/:?<br>/g, (m) => (m[0] === ':' ? ': ' : '; '))
@@ -126,7 +128,7 @@ const WB = (() => {
       derived: true,
       k: !active ? 'none' : probs.some((p) => p.to === 'scope') ? 'part' : 'ok',
       word: active ? esc(count) : 'none started',
-      detail: esc(MON.linkedWhy())
+      detail: linkedText()
     };
 
     const clocks = s.devices.map((d) => ({ d, c: MON.clockStatus(d), chip: MON.clkChip(d) })).filter((o) => o.c || o.chip);
@@ -191,9 +193,11 @@ const WB = (() => {
     return { main, more, att, unknown: all.filter((r) => r.k === 'unk'), count: active ? count : '', store };
   }
 
-  /** The state of the page. `last` is the time of the last good answer on this screen's clock, or null. */
-  function stateOf(s, last, failed, now) {
+  /** The state of the page. `last` is the time of the last good answer on this screen's clock, or null. `fault` is
+   *  the text of an error in this page's own code: the box did answer then, and the page cannot draw the answer. */
+  function stateOf(s, last, failed, now, fault) {
     if (last == null) return failed ? 'error' : 'loading';
+    if (fault) return 'fault';
     if (failed || now - last > MON.STATE_STALE_MS) return 'old';
     return s.devices.length ? 'normal' : 'empty';
   }
@@ -204,17 +208,19 @@ const WB = (() => {
   function tilesHtml(s, f) {
     const n = f.att.length,
       u = f.unknown.length;
-    const k = f.att.some((r) => r.k === 'low') ? 'low' : n ? 'part' : u ? 'unk' : 'ok';
-    const say = n ? `${n} item${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} attention` : 'No item needs attention';
+    // With no device there is nothing to capture, so an empty list is not a good result.
+    const bare = !n && !s.devices.length;
+    const k = f.att.some((r) => r.k === 'low') ? 'low' : n ? 'part' : u ? 'unk' : bare ? 'none' : 'ok';
+    const say = n ? `${n} item${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} attention` : bare ? 'No device is set up' : 'No item needs attention';
     const tile = (to, i, b, small) =>
       `<a class="tile" href="./#${to}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${i}"/></svg><div><b>${b}</b><small>${small}</small></div></a>`;
     const clock = f.main.find((r) => r.name === 'Host clock');
     const linked = s.devices.filter((d) => d.connected).length;
     const free = s.storage && s.storage.free_gb != null;
     return [
-      `<div class="tile"><span class="seal ${k}" aria-hidden="true">${n || (u ? '?' : '✓')}</span><div><b>${say}</b><small>${u ? `${u} check${u === 1 ? '' : 's'} gave no result: ${f.unknown.map((r) => r.name).join(', ')}` : 'Each check gave a result.'}</small></div></div>`,
+      `<div class="tile"><span class="seal ${k}" aria-hidden="true">${n || (u ? '?' : bare ? '–' : '✓')}</span><div><b>${say}</b><small>${u ? `${u} check${u === 1 ? '' : 's'} gave no result: ${f.unknown.map((r) => r.name).join(', ')}` : bare ? 'The checks of the box gave no fault.' : 'Each check gave a result.'}</small></div></div>`,
       tile('scope', 'pulse', f.count ? esc(f.count).replace(/ live$/, '') : 'none', st(f.main[1].k, 'streams live')),
-      tile('devices', 'chip', `${linked} of ${s.devices.length}`, esc(MON.linkedWhy())),
+      tile('devices', 'chip', `${linked} of ${s.devices.length}`, linkedText()),
       tile(
         'storage',
         'disk',
@@ -241,6 +247,15 @@ const WB = (() => {
     return k === 'none' ? MON.nNone(n, CELL.none) : k === 'unk' && MON.nWaits(n) ? MON.nWaits(n) : CELL[k];
   };
 
+  /** The heading of the newest night. A night that still records, or that has no result yet, is not "last night". */
+  function newestHtml(n) {
+    if (!n) return ['Last night, ', ''];
+    const [t, why] = MON.nSolidTxt(n.night),
+      waits = MON.nWaits(n);
+    const audit = st(AUDIT[MON.nSolidCls(n.night)], esc(t === '—' ? why : `${t} · ${why}`));
+    return [waits ? 'Newest night, ' : 'Last night, ', (waits ? st('rec', esc(waits)) + ' ' : '') + audit];
+  }
+
   function recentHtml(rows) {
     if (!rows.length) return '<p>No night is recorded yet.</p>';
     const devs = MON.NIGHT_DEVICES.filter((d, i) => i < 4 || rows.some((n) => MON.nHas(n, d.k)));
@@ -252,7 +267,9 @@ const WB = (() => {
             const w = esc(cellWord(n, d));
             return `<td><span class="st ${MON.nCls(n, d)}" role="img" aria-label="${w}" title="${w}"></span></td>`;
           })
-          .join('')}<td title="${esc(why)}">${st(AUDIT[MON.nSolidCls(n.night)], esc(t === '—' ? why : t))}</td></tr>`;
+          .join(
+            ''
+          )}<td title="${esc(why)}">${st(AUDIT[MON.nSolidCls(n.night)], esc(t === '—' ? why : t))}${MON.nSolidCls(n.night) === 'low' ? `<br><span class="dim sm">${esc(why)}</span>` : ''}</td></tr>`;
       })
       .join('')}</tbody></table>`;
   }
@@ -282,10 +299,14 @@ const WB = (() => {
   /* ── The strip of the last night ── */
   const LANE = { captured: ['var(--sig)', 1], degraded: ['var(--st-part)', 0.6], nosignal: ['url(#hatch)', 1], wedged: ['var(--st-low)', 1], gap: ['url(#hatch)', 0.6], idle: ['url(#hatch)', 0.3] };
   const p2 = (x) => String(x).padStart(2, '0');
-  // The bounds are seconds. The writer's offset takes an absolute bound back to the box's own wall clock.
-  function clockOf(tl) {
+  // The bounds are seconds. The writer's offset takes an absolute bound back to the box's own wall clock. An
+  // absolute bound with no offset has no wall clock: the shift is null, and the strip then shows no time.
+  function shiftOf(tl) {
     const o = tl.writer_offset || {};
-    const shift = o.frame === 'absolute' ? o.offset_sec || 0 : 0;
+    if (o.frame !== 'absolute') return 0;
+    return typeof o.offset_sec === 'number' ? o.offset_sec : null;
+  }
+  function clockOf(shift) {
     return (t) => {
       const d = new Date((t - shift) * 1000);
       return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
@@ -308,13 +329,15 @@ const WB = (() => {
       R = 6,
       lh = 26,
       H = lanes.length * lh + 22,
-      hm = clockOf(tl);
+      shift = shiftOf(tl),
+      hm = clockOf(shift);
     const X = (t) => L + ((t - tl.t0) / (tl.t1 - tl.t0)) * (W - L - R);
     const step = [900, 1800, 3600, 7200, 14400].find((k) => (tl.t1 - tl.t0) / k <= (W - L) / 60) || 28800;
-    const shift = tl.writer_offset && tl.writer_offset.frame === 'absolute' ? tl.writer_offset.offset_sec || 0 : 0;
+    const span = (a, b) => (shift == null ? '' : `${hm(a)}–${hm(b)} · `);
     let g = '';
-    for (let t = Math.ceil((tl.t0 - shift) / step) * step + shift; t <= tl.t1; t += step)
-      g += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="0" y2="${H - 18}" stroke="var(--border)"/><text x="${Math.min(X(t), W - 20).toFixed(1)}" y="${H - 4}" text-anchor="middle">${hm(t)}</text>`;
+    if (shift != null)
+      for (let t = Math.ceil((tl.t0 - shift) / step) * step + shift; t <= tl.t1; t += step)
+        g += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="0" y2="${H - 18}" stroke="var(--border)"/><text x="${Math.min(X(t), W - 20).toFixed(1)}" y="${H - 4}" text-anchor="middle">${hm(t)}</text>`;
     lanes.forEach((l, i) => {
       const y = i * lh,
         n = l.x.states.length;
@@ -326,11 +349,16 @@ const WB = (() => {
         const [fill, h] = LANE[k] || LANE.idle,
           at = (q) => tl.t0 + ((tl.t1 - tl.t0) * q) / n,
           x0 = X(at(a));
-        g += `<rect x="${x0.toFixed(1)}" y="${(y + 4 + 18 * (1 - h)).toFixed(1)}" width="${Math.max(1, X(at(b)) - x0).toFixed(1)}" height="${18 * h}" fill="${fill}"><title>${esc(l.name)} · ${hm(at(a))}–${hm(at(b))} · ${esc((MON.TL_STATE[k] || MON.TL_STATE.idle).t)}</title></rect>`;
+        g += `<rect x="${x0.toFixed(1)}" y="${(y + 4 + 18 * (1 - h)).toFixed(1)}" width="${Math.max(1, X(at(b)) - x0).toFixed(1)}" height="${18 * h}" fill="${fill}"><title>${esc(l.name)} · ${span(at(a), at(b))}${esc((MON.TL_STATE[k] || MON.TL_STATE.idle).t)}</title></rect>`;
         a = b;
       }
     });
-    return `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Coverage of each device, ${hm(tl.t0)} to ${hm(tl.t1)}. ${esc(lanes.map((l) => `${l.name}: ${MON.coverageText(l.x)}`).join('. '))}">${g}</svg><p class="note">${lanes.map((l) => `${MEASURED}${esc(l.name)} (${esc(l.key.toUpperCase())}) ${esc(MON.coverageText(l.x))}`).join('<br>')}</p>`;
+    // The end of the last part that holds data. Its step is one bucket, so the text says "about".
+    const endOf = (x) => {
+      const i = Math.max(x.states.lastIndexOf('captured'), x.states.lastIndexOf('degraded'));
+      return i < 0 || shift == null ? '' : ` · last data at about ${hm(tl.t0 + ((tl.t1 - tl.t0) * (i + 1)) / x.states.length)}`;
+    };
+    return `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Coverage of each device${shift == null ? '' : `, ${hm(tl.t0)} to ${hm(tl.t1)}`}. ${esc(lanes.map((l) => `${l.name}: ${MON.coverageText(l.x)}`).join('. '))}">${g}</svg><p class="note">${lanes.map((l) => `${MEASURED}${esc(l.name)} (${esc(l.key.toUpperCase())}) ${esc(MON.coverageText(l.x))}${endOf(l.x)}`).join('<br>')}${shift == null ? `<br>${st('unk', 'The clock offset of this night is absent, so the strip shows no time.')}` : ''}</p>`;
   }
   const legHtml = () =>
     ['captured', 'degraded', 'nosignal', 'wedged', 'gap', 'idle']
@@ -365,6 +393,7 @@ const WB = (() => {
       F = null,
       last = null,
       failed = false,
+      fault = '',
       began = Date.now(),
       busy = false,
       tick = 0;
@@ -390,16 +419,18 @@ const WB = (() => {
         const r = await fetch(url, { cache: 'no-store', signal: c.signal });
         if (!r.ok) throw new Error('status ' + r.status);
         return await r.json();
+      } catch (e) {
+        throw Object.assign(new Error(e.message), { net: true });
       } finally {
         clearTimeout(t);
       }
     }
     function drawState() {
       const now = Date.now(),
-        k = stateOf(S, last, failed, now);
+        k = stateOf(S, last, failed, now, fault);
       document.body.dataset.state = k;
       $('wait').hidden = k !== 'loading';
-      $('view').hidden = S == null;
+      $('view').hidden = S == null || k === 'fault';
       $('lastAnswer').textContent = last == null ? 'none yet' : ago(now - last);
       put(
         'banner',
@@ -407,18 +438,20 @@ const WB = (() => {
           ? `<div class="msg"><b>Waiting for the first answer</b>The page asked the box ${ago(now - began)}. It shows no figure until the answer arrives.</div>`
           : k === 'error'
             ? '<div class="msg err"><b>The box does not answer</b>The page tries again each 5 s. The capture can still run, because this page does not control it. Check the power and the network of the box first.</div>'
-            : k === 'old'
-              ? `<div class="msg old"><b>Old data: the last answer came ${ago(now - last)}</b>All figures below are from ${esc((S.host_time || '').slice(11))} box time. They can be wrong now.</div>`
-              : k === 'empty'
-                ? '<div class="msg"><b>No device is set up</b>The box works, but it has no remembered device. Open the <a href="./#devices">devices</a> and start a scan.</div>'
-                : ''
+            : k === 'fault'
+              ? `<div class="msg err"><b>This page has a fault</b>The box answered, but the page cannot draw the answer (${esc(fault)}). The capture does not depend on this page. Open the <a href="./">present monitor</a>.</div>`
+              : k === 'old'
+                ? `<div class="msg old"><b>Old data: the last answer came ${ago(now - last)}</b>All figures below are from ${esc((S.host_time || '').slice(11))} box time. They can be wrong now.</div>`
+                : k === 'empty'
+                  ? '<div class="msg"><b>No device is set up</b>The box works, but it has no remembered device. Open the <a href="./#devices">devices</a> and start a scan.</div>'
+                  : ''
       );
       const n = F ? F.att.length : 0,
         fresh = k === 'normal' || k === 'empty';
-      const pk = !fresh ? (k === 'error' ? 'low' : 'unk') : F.att.some((r) => r.k === 'low') ? 'low' : n ? 'part' : F.unknown.length ? 'unk' : 'ok';
+      const pk = !fresh ? (k === 'error' || k === 'fault' ? 'low' : 'unk') : F.att.some((r) => r.k === 'low') ? 'low' : n ? 'part' : F.unknown.length ? 'unk' : k === 'empty' ? 'none' : 'ok';
       put(
         'pill',
-        `<span class="pill ${pk}">${st(pk, !fresh ? { loading: 'Waiting', error: 'No answer', old: 'Old data' }[k] : n ? `${n} need${n === 1 ? 's' : ''} attention` : F.unknown.length ? `${F.unknown.length} unknown` : 'No item')}</span>`
+        `<span class="pill ${pk}">${st(pk, !fresh ? { loading: 'Waiting', error: 'No answer', old: 'Old data', fault: 'Page fault' }[k] : n ? `${n} need${n === 1 ? 's' : ''} attention` : F.unknown.length ? `${F.unknown.length} unknown` : k === 'empty' ? 'No device' : 'No item')}</span>`
       );
       const foot = (r) => (fresh && r ? st(r.k, r.word) : st('unk', k === 'loading' ? 'waiting' : 'unknown'));
       put('footHost', foot(F && F.main[0]));
@@ -438,15 +471,18 @@ const WB = (() => {
       put('recent', recentHtml(rows));
       const n = rows[0];
       put('lnName', n ? esc(n.night) : 'none');
-      const [t, why] = n ? MON.nSolidTxt(n.night) : ['', ''];
-      put('lnAudit', n ? st(AUDIT[MON.nSolidCls(n.night)], esc(t === '—' ? why : t)) : '');
+      const [title, audit] = newestHtml(n);
+      put('lnTitle', title);
+      put('lnAudit', audit);
+      $('lnOpen').hidden = !n;
       put('recorded', n ? recordedHtml(n) : '<p>No night is recorded yet.</p>');
       put('apps', n ? appsHtml(n) : '<p>No night is recorded yet.</p>');
     }
     const drawStrip = () => {
       if (tl) put('ln', stripHtml(tl, Math.max(300, $('ln').clientWidth - 18)));
     };
-    const fail = (id, what) => (e) => put(id, `<p>${st('unk', `${what} did not arrive (${esc(e.message)}). The page asks again.`)}</p>`);
+    const fail = (id, what) => (e) =>
+      put(id, `<p>${st('unk', e.net ? `${what} did not arrive (${esc(e.message)}). The page asks again.` : `This page has a fault. It cannot draw this part (${esc(e.message)}).`)}</p>`);
 
     async function slow() {
       if (slowBusy) return;
@@ -460,13 +496,13 @@ const WB = (() => {
         })
         .catch((e) => {
           pending = 1;
-          if (!hist) fail('batt', 'The battery history')(e);
+          if (!hist || !e.net) fail('batt', 'The battery history')(e);
         });
       await get('/api/nights?n=5&lists=0')
         .then(async (j) => {
-          if (j.error) throw new Error(j.error);
+          if (j.error) throw Object.assign(new Error(j.error), { net: true });
           rows = j.nights.map(MON.nUnfoldRow).reverse();
-          pending = pending || j.pending || 0;
+          if (j.pending) pending = 1;
           MON.loadNightRows(rows, drawNights);
           drawNights();
           // The last night can get its verdict while the page is open, so its answer is asked for again.
@@ -479,14 +515,14 @@ const WB = (() => {
                 })
                 .catch((e) => {
                   pending = 1;
-                  if (!tl) fail('ln', 'The strip')(e);
+                  if (!tl || !e.net) fail('ln', 'The strip')(e);
                 })
             : put('ln', '<p>No night is recorded yet.</p>');
           await Promise.all([MON.nLoadSolid(rows.map((n) => n.night)), strip]);
         })
         .catch((e) => {
           pending = 1;
-          if (!rows) ['recent', 'recorded', 'apps', 'ln'].forEach((id) => fail(id, 'The list of nights')(e));
+          if (!rows || !e.net) ['recent', 'recorded', 'apps', 'ln'].forEach((id) => fail(id, 'The list of nights')(e));
         });
       await battery;
       slowBusy = false;
@@ -494,15 +530,23 @@ const WB = (() => {
     async function poll() {
       if (busy) return;
       busy = true;
+      let s = null;
       try {
-        const s = await get('/api/summary');
-        F = facts(s);
-        S = s;
+        s = await get('/api/summary');
         last = Date.now();
         failed = false;
-        drawFacts();
       } catch (_) {
         failed = true;
+      }
+      if (s) {
+        try {
+          F = facts(s);
+          S = s;
+          drawFacts();
+          fault = '';
+        } catch (e) {
+          fault = e.message || 'no text';
+        }
       }
       busy = false;
       drawState();
@@ -551,6 +595,6 @@ const WB = (() => {
     document.addEventListener('visibilitychange', run);
     run();
   }
-  return { boxCards, facts, stateOf, tilesHtml, attHtml, recentHtml, recordedHtml, appsHtml, stripHtml, battHtml, start };
+  return { boxCards, facts, stateOf, tilesHtml, attHtml, newestHtml, recentHtml, recordedHtml, appsHtml, stripHtml, battHtml, start };
 })();
 if (document.getElementById) WB.start();

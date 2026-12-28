@@ -405,3 +405,139 @@ def test_a_battery_that_was_not_read_is_unknown():
     html = _js("WB.battHtml(d, h)", d=[{"name": "H10", "battery": 31, "connected": True}], h=hist)
     assert '<span class="st part">31 %' in html and "-16 % in 24 h" in html and "last read 2031-03-15" in html
     assert '<span class="st unk">unknown' in html
+
+
+# ── the read of #9329 ───────────────────────────────────────────────────────────────────────────────────
+
+
+def test_the_short_state_carries_the_value_of_each_field():
+    d = {k: f"d-{k}" for k in workbench.DEVICE_FIELDS}
+    s = {k: f"s-{k}" for k in workbench.STREAM_FIELDS}
+    out = workbench.summary({"devices": [{**d, "secret": 1}], "streams": [{**s, "ring": [1]}], "qc": {"ok": True}}, "T")
+    assert out["devices"] == [d] and out["streams"] == [s]
+    assert out["qc"] == {"ok": True} and out["host_time"] == "T"
+
+
+def test_the_shared_style_is_three_blocks_with_a_line_end_after_each():
+    page = ":root{\n--a:1;\n}\nbody.light{\n--a:2;\n}\n.ev{x:1}\n.ev-measured{y:1}\n"
+    assert workbench.shared_style(page) == page
+
+
+def test_an_absent_offset_shows_no_time_and_says_so():
+    tl = _timeline("absolute")
+    tl["writer_offset"]["offset_sec"] = None
+    html = _js("WB.stripHtml(t, 900)", t=tl)
+    assert "The clock offset of this night is absent" in html and "<rect" in html
+    assert not re.search(r"\d\d:\d\d", html) and "<line" not in html and "NaN" not in html
+
+
+def test_the_strip_names_the_end_of_the_data():
+    tl = _timeline("floating")
+    tl["devices"][0]["streams"]["ecg"]["states"] = ["captured"] * 4 + ["degraded"] * 2 + ["idle"] * 2
+    html = _js("WB.stripHtml(t, 900)", t=tl)
+    assert "last data at about 04:40" in html and "offset" not in html
+    tl["devices"][0]["streams"]["ecg"]["states"] = ["idle"] * 8
+    assert "last data" not in _js("WB.stripHtml(t, 900)", t=tl)
+
+
+def test_the_heading_of_the_newest_night_says_what_it_is():
+    solid = {"state": "ok", "v": {"status": "FAIL", "result": {"devices": {"Verity": {"status": "FAIL"}}}}}
+    got = _js(
+        "(MON.NIGHT_SOLID[n.night] = v, [WB.newestHtml(n), WB.newestHtml({...n, waits: 'recording'}), WB.newestHtml()])",
+        n=NIGHT,
+        v=solid,
+    )
+    assert got[0][0] == "Last night, " and "Verity failed" in got[0][1]
+    assert got[1][0] == "Newest night, " and "recording now" in got[1][1]
+    assert got[2] == ["Last night, ", ""]
+
+
+def test_the_table_of_the_nights_gives_the_reason_of_a_bad_audit():
+    solid = {"state": "ok", "v": {"status": "FAIL", "result": {"devices": {"Verity": {"status": "FAIL"}}}}}
+    bad, good = _js(
+        "[v, {state: 'ok', v: {status: 'PASS'}}].map(x => (MON.NIGHT_SOLID[n.night] = x, WB.recentHtml([n])))",
+        n=NIGHT,
+        v=solid,
+    )
+    assert '<span class="dim sm">Verity failed</span>' in bad and "dim sm" not in good
+
+
+def test_no_device_is_neutral_and_each_count_has_its_name():
+    empty, full = _js("[a, b].map(s => WB.tilesHtml(s, WB.facts(s)))", a=_state(devices=[], streams=[]), b=_state())
+    assert "No device is set up" in empty and 'class="seal none"' in empty and "✓</span><div><b>No" not in empty
+    assert "No item needs attention" not in empty
+    assert "streams live" in full and "devices linked" in full and "all streaming" not in full
+
+
+_PAGE = """
+const ELS = {};
+const el = () => ({className:'', textContent:'', innerHTML:'', style:{}, dataset:{}, hidden:false, clientWidth:900,
+  classList:{toggle(){}, contains(){return false}}});
+const document = {createElement: el, getElementById: id => ELS[id] ||= el(), body: el(), hidden: false,
+  addEventListener(){}, querySelectorAll: () => []};
+const addEventListener = () => {};
+const localStorage = {getItem: () => null, setItem(){}};
+const fetch = async url => {
+  const a = ANSWERS[url.split('?')[0]];
+  if (a === undefined) throw new Error('refused');
+  return {ok: true, status: 200, json: async () => a};
+};
+"""
+
+
+def _page(answers, look, plant=""):
+    """The value of `look` on the started page, after its first answers. `plant` runs before the page starts."""
+    node = shutil.which("node")
+    if not node:  # pragma: no cover - CI always has node; a dev box might not
+        pytest.skip("node is not installed")
+    prog = (
+        f"const ANSWERS = {json.dumps(answers)};\n"
+        + _PAGE
+        + workbench.shared_script(MONITOR)
+        + plant
+        + _read("workbench.js")
+        + f"setTimeout(() => {{ console.log(JSON.stringify({look})); process.exit(0); }}, 300);"
+    )
+    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout)
+
+
+_LOOK = "{state: document.body.dataset.state, banner: ELS.banner.innerHTML, view: ELS.view.hidden, recent: (ELS.recent || {}).innerHTML, open: (ELS.lnOpen || {}).hidden}"
+
+
+def _answers(**kw):
+    return {
+        "/api/summary": _state(),
+        "/api/nights": {"nights": [NIGHT], "pending": 0},
+        "/api/battery": {"devices": {}},
+        "/api/timeline": _timeline("floating"),
+        **kw,
+    }
+
+
+def test_the_started_page_draws_its_answers():
+    got = _page(_answers(), _LOOK)
+    assert got["state"] == "normal" and got["banner"] == "" and got["view"] is False
+    assert "2031-03-14" in got["recent"] and got["open"] is False
+
+
+def test_a_night_link_is_absent_when_no_night_exists():
+    assert _page(_answers(**{"/api/nights": {"nights": [], "pending": 0}}), _LOOK)["open"] is True
+
+
+def test_a_fault_of_the_page_does_not_blame_the_box():
+    got = _page(_answers(), _LOOK, plant="MON.renderBle = () => { throw new Error('planted'); };\n")
+    assert got["state"] == "fault" and got["view"] is True
+    assert "This page has a fault" in got["banner"] and "planted" in got["banner"]
+    assert "does not answer" not in got["banner"]
+    none = _page({}, _LOOK)
+    assert none["state"] == "error" and "The box does not answer" in none["banner"]
+
+
+def test_a_fault_in_the_list_of_nights_does_not_say_that_the_list_is_late():
+    got = _page(_answers(), _LOOK, plant="MON.nHas = () => { throw new Error('planted'); };\n")
+    assert "cannot draw this part (planted)" in got["recent"] and "did not arrive" not in got["recent"]
+    late = _answers()
+    del late["/api/nights"]
+    assert "did not arrive" in _page(late, _LOOK)["recent"]
