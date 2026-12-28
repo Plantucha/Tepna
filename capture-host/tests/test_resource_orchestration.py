@@ -170,7 +170,9 @@ def test_A_SLOW_FSYNC_IS_A_NUMBER_IN_THE_WRITER_AND_ONE_WARNING(cls, tmp_path, m
         w.flush()
         w.flush()
     assert w.fsync_max_ms >= 20, (cls, w.fsync_max_ms)
-    assert caplog.text.count("SLOW fsync") == 1, "once per file — the max lives in STATUS"
+    # A strap's HR stream owns TWO files, and each has its own barrier: the HR rows and the RR rows.
+    files = 2 if cls == "StreamWriter" else 1
+    assert caplog.text.count("SLOW fsync") == files, "once per file — the max lives in STATUS"
     w.close()
 
 
@@ -517,6 +519,28 @@ def test_THE_DRAIN_IS_A_NO_OP_WHEN_NOTHING_EVER_STARTED():
     a file, including most of this suite."""
     writers._drain_fsync(timeout=0.1)
     writers._drain_fsync(timeout=0.1)
+
+
+def _status_calls_with_a_counter_of_one_file(src: str) -> list[int]:
+    """The lines of each `_set(…)` call that reads a write counter off one object."""
+    import ast
+
+    names = {"flush_failures", "rows_lost", "fsync_max_ms"}
+    return [
+        call.lineno
+        for call in ast.walk(ast.parse(src))
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "_set"
+        if any(isinstance(n, ast.Attribute) and n.attr in names for n in ast.walk(call))
+    ]
+
+
+def test_NO_RUNNER_PUBLISHES_A_WRITE_COUNTER_OF_ONE_FILE():
+    """A status row is per device and a counter is per file, so each runner publishes `writer_health` over all
+    its files. The runner tests drive each site that exists; this one holds the rule for the next one."""
+    found = _status_calls_with_a_counter_of_one_file
+    assert found(module_source("capture.py")) == [], "use writers.writer_health"
+    assert found("_set(name, rows_lost=wr.rows_lost)") == [1], "the scan finds the form it forbids"
+    assert found("_set(name, **writer_health([wr]))\nemit(rows_lost=wr.rows_lost)") == []
 
 
 class _W:

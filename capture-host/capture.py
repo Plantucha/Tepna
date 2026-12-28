@@ -5179,15 +5179,12 @@ async def run_polar(dev: dict, root: str):
                     # is a night that will read as complete and be short.
                     # `rows_lost` is the third leg (§S1): a row the writer REFUSED at `write()` — ENOSPC,
                     # a closed handle — which `rows` no longer counts and `flush_failures` never sees.
+                    # Over ALL files of this device (`writer_health`): a failure is on one file, and the
+                    # next packet of another stream must not hide it.
                     _set(
                         name,
-                        **{
-                            f"rows_{meas}": wr.rows,
-                            # EVERY writer of this link, not `wr` alone: one key served all streams, so a
-                            # healthy ACC packet wrote 0 over the loss of the ECG a moment before.
-                            **writer_health([*writers.values(), hr_writer]),
-                            "last_sample": samples[-1].phone.isoformat(),
-                        },
+                        **writer_health([*writers.values(), hr_writer, arr_wr]),
+                        **{f"rows_{meas}": wr.rows, "last_sample": samples[-1].phone.isoformat()},
                     )
 
                 def on_hr(_sender, data: bytearray):
@@ -6401,6 +6398,7 @@ async def run_muse_athena(dev: dict, root: str):
                         arr_wr.write(arrival, name, "MUSE_FRAME", first_ns, last_ns, n_rec, None)
                     except Exception:  # telemetry must never disturb the data callback
                         pass
+                    _set(name, **writer_health([wr, mot_wr, arr_wr]))
                     _wear_tick(mono)
 
                 def on_ctrl(_c, data):
@@ -6542,7 +6540,8 @@ async def run_muse(dev: dict, root: str):
             # The group id, kept NOW: a session leader's pgid IS its pid, and once the child is reaped
             # `os.getpgid` can no longer tell us which group to sweep.
             pgid = proc.pid
-            _set(name, connected=True, address=addr, tool=tool, last_error=None, file=out)
+            # The child writes its own file, so this daemon has no counter for it: each value is null.
+            _set(name, connected=True, address=addr, tool=tool, last_error=None, file=out, **writer_health([]))
             try:
                 while proc.returncode is None and not _STOP.is_set():
                     try:
@@ -7543,7 +7542,8 @@ def _oxyii_live_frame(cx: _OxyiiLink, r) -> None:
         BUS.push("o2ppg", ppg)
     live = oxyii.parse_live(r[1])
     # Before the no-vitals return, so a ring that is off the finger still reports a write that failed.
-    _set(name, **writer_health([wr, ppgwr, cx.ppg2wr, cx.plethawr, cx.accrawwr]))
+    link_files = [wr, ppgwr, cx.ppg2wr, cx.plethawr, cx.accrawwr, cx.rtcwr, oxyflagwr, oxy_arr_wr]
+    _set(name, **writer_health(link_files))
     if not live:
         return
     frames[0] += 1
@@ -7700,6 +7700,8 @@ def _oxyii_live_frame(cx: _OxyiiLink, r) -> None:
             ),
         )
         _power_observe(name, worn=live["worn"], battery=live["batt"])
+    # After both branches: a ring on the charger still writes its frame log, and that write can fail too.
+    _set(name, **writer_health(link_files))
 
 
 def _oxyii_on_data(cx: _OxyiiLink, _s, d) -> None:
