@@ -1795,6 +1795,21 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var order = ['ok', 'neutral', 'warn', 'bad'];
     return order[Math.max(order.indexOf(a), order.indexOf(b), 0)];
   }
+  /* The leak decides what a low event count is worth: the machine misses events in a large leak
+     (Tern #29240). `within` is the good or the middle band, `large` is the worst one, `none` has no
+     figure, and `impossible` has a figure outside its range. */
+  function _cpLeakState(m) {
+    var b = bandOf('largeLeakPct', m.largeLeakPct);
+    if (b === 'ok' || b === 'warn') return 'within';
+    if (b === 'bad') return 'large';
+    return typeof m.largeLeakPct === 'number' && isFinite(m.largeLeakPct) ? 'impossible' : 'none';
+  }
+  /* The sentence that a middle or a high count takes when its leak leaves the count open. */
+  function _cpLeakTail(m, state) {
+    if (state === 'within') return '';
+    var why = state === 'large' ? 'Large leak is ' + fband('largeLeakPct', m.largeLeakPct, 1) + '% of the time' : state === 'none' ? 'This night has no leak figure' : 'The leak figure cannot exist';
+    return ' ' + why + ', so the true count can be higher.';
+  }
   function heroCard(night) {
     if (!night) return '';
     var nm = night.metrics || {};
@@ -1803,6 +1818,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var ahiBand = bandOf('residualAHI', ahi),
       ahiText = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
     var color, tier, note;
+    var leak = _cpLeakState(nm);
     if (ahi == null || !isFinite(ahi)) {
       color = 'neutral';
       tier = 'AHI unavailable';
@@ -1838,17 +1854,32 @@ import { CpapDsp } from './cpapdex-dsp.js';
         (nm.usageHours == null ? 'no mask-on time' : fband('usageHours', nm.usageHours, 2) + ' h of mask-on time') +
         ', below the 4 h adherence floor this card applies, so no control tier is scored for it.';
     } else if (ahiBand === 'ok') {
-      color = 'good';
-      tier = 'Well-controlled';
-      note = 'Residual AHI: ' + ahiText + '. Therapy is suppressing events effectively.';
+      var ahiTxt = 'Residual AHI ' + fband('residualAHI', ahi, 1) + '/hr';
+      if (leak === 'within') {
+        color = 'good';
+        tier = 'Well-controlled';
+        note = ahiTxt + ', large leak ' + fband('largeLeakPct', nm.largeLeakPct, 1) + '%. The machine counted few events.';
+      } else if (leak === 'large') {
+        color = 'warn';
+        tier = 'Control not certain';
+        note =
+          ahiTxt +
+          ', but large leak is ' +
+          fband('largeLeakPct', nm.largeLeakPct, 1) +
+          '% of the time. The machine can miss events in a large leak, so a low count does not show control. Check the mask first.';
+      } else {
+        color = 'neutral';
+        tier = 'Leak not measured';
+        note = ahiTxt + '. The machine counted few events. ' + (leak === 'none' ? 'This night has no leak figure' : 'The leak figure cannot exist') + ', so nothing shows if the count is complete.';
+      }
     } else if (ahiBand === 'warn') {
       color = 'warn';
       tier = 'Borderline control';
-      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.';
+      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.' + _cpLeakTail(nm, leak);
     } else {
       color = 'bad';
       tier = 'Poorly controlled';
-      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.';
+      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.' + _cpLeakTail(nm, leak);
     }
     if (ahi != null && isFinite(ahi)) note += _cpOffMask(nm, ' The device also scored ') + (_cpOffMask(nm, '') ? '.' : '');
     var css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'bad' ? 'var(--status-concern)' : 'var(--blue)';
@@ -2350,7 +2381,13 @@ import { CpapDsp } from './cpapdex-dsp.js';
     }
     var ahi = m.residualAHI;
     if (ahi != null) {
+      /* The same order as the hero (Tern #29240): an AHI that cannot exist has no word, then the 4 h
+         floor, then the leak decides what a low count is worth. */
       var band = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
+      var leakSt = _cpLeakState(m);
+      if (band && (m.usageHours == null || !isFinite(m.usageHours))) band = 'no control word, the hours of use are absent';
+      else if (band && m.usageHours < 4) band = 'no control word below 4 h of use';
+      else if (bandOf('residualAHI', ahi) === 'ok' && leakSt !== 'within') band = leakSt === 'large' ? 'count not certain, large leak' : 'leak not measured, count not certain';
       finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + _cpOffMask(m, '; ') + '.');
     }
     if (bandOf('largeLeakPct', m.largeLeakPct) === 'bad')
@@ -2371,12 +2408,6 @@ import { CpapDsp } from './cpapdex-dsp.js';
             return (f.id ? evBadge(f.id) : '') + esc(f.text);
           })
           .join('<br>') +
-        '</div>';
-    else if (ahi != null)
-      h +=
-        '<div class="ccl-impression">' +
-        evBadge('residualAHI') +
-        esc('Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr — well controlled; leak and usage within range' + _cpOffMask(m, '; ') + '.') +
         '</div>';
     else h += '<div class="ccl-none">No summary metrics in this export.</div>';
 
