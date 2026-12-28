@@ -262,6 +262,7 @@ def test_the_static_derivation_and_the_manifest_agree():
 # `parents[1]` is capture-host itself and is not a root anchor.
 ROOT_ANCHORS = {
     "test_gate_limits_order.py",
+    "test_nightqc.py",
     "test_verdict.py",
     "test_webmon_nights.py",
     "test_worn_precedence.py",
