@@ -68,6 +68,10 @@ DEST="${TEPNA_ARCHIVE_DEST:-$HOME/Tepna/uploads/vigil-archive/captures}"
 LOG="${TEPNA_ARCHIVE_LOG:-$HOME/.local/state/tepna-archive-pull.log}"
 # Beside captures/, never inside it: a reader of the archive takes each folder in there as a night.
 REPLACED="${TEPNA_ARCHIVE_REPLACED:-${DEST%/}-replaced}"
+# The private notes (`night_note.py`) go to a folder of this computer and never into $DEST. The share gives
+# each file its own rights: a file of mode 600 on the box reads as 777 there (measured 2026-12-28), and a
+# chmod on the share is the thing that locked this pull out. Here the file system keeps mode 600.
+NOTES="${TEPNA_ARCHIVE_NOTES:-$HOME/.local/state/tepna-night-notes}"
 
 mkdir -p "$DEST" "$(dirname "$LOG")"
 
@@ -136,10 +140,23 @@ mkdir -p "$DEST" "$(dirname "$LOG")"
     KEEP=(--ignore-existing)
   fi
   rsync -a --no-owner --no-group --no-perms \
-        --exclude='*.part' --exclude='*.tmp' \
+        --exclude='/notes/' --exclude='*.part' --exclude='*.tmp' \
         --timeout=300 "${KEEP[@]}" \
         "$SRC" "$DEST/" || RC=$?
   echo "rsync EXIT=$RC"
+  # The filter takes the folder `notes` alone, so a box with no note yet is a clean run and not an error.
+  # A refresh keeps the copy that it replaces, for the reason that --backup-dir has above.
+  NOTES_RC=0
+  if (umask 077 && mkdir -p "$NOTES"); then
+    rsync -a --no-owner --no-group --chmod=D700,F600 --timeout=300 \
+          --backup --backup-dir="$NOTES/replaced/$(date +%Y%m%dT%H%M%S).$$" \
+          --exclude='*.tmp' --include='/notes/' --include='/notes/**' --exclude='*' \
+          "$SRC" "$NOTES/" || NOTES_RC=$?
+  else
+    NOTES_RC=1
+  fi
+  echo "notes EXIT=$NOTES_RC · note files here: $(find "$NOTES/notes" -type f 2>/dev/null | wc -l)"
+  [ "$RC" -ne 0 ] || RC=$NOTES_RC
   if [ "${KEEP[0]}" = "--ignore-existing" ]; then
     echo "archive-pull: no place for an old copy at $REPLACED, so this run took new files only and refreshed none"
     [ "$RC" -ne 0 ] || RC=1

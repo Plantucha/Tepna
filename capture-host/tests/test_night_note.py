@@ -8,9 +8,17 @@ import os
 import stat
 import threading
 
+import battery_health
+import battery_history
+import cpap_clock_companion
+import diskguard
 import night_note as nn
+import night_report
 import nightqc
+import nights_index
 import pytest
+import stitch_31d
+import webmon
 
 AT = dt.datetime(2031, 3, 5, 2, 14, 9)
 
@@ -162,3 +170,51 @@ def test_an_age_that_is_not_credible_gives_no_time(age):
 )
 def test_a_text_is_kept_whole_or_refused(raw, want):
     assert nn.clean_text(raw) == want
+
+
+def _companion_days(captures):
+    c = cpap_clock_companion
+    cls = next(v for v in vars(c).values() if isinstance(v, type) and v.__module__ == c.__name__ and "days" in vars(v))
+    me = object.__new__(cls)
+    me.captures_dir = captures
+    return me.days
+
+
+READERS = {
+    "battery_health.update": lambda c: battery_health.update(c, [], dt.date(2031, 3, 6), None),
+    "battery_history.build": battery_history.build,
+    "cpap_clock_companion.days": _companion_days,
+    "diskguard.list_nights": diskguard.list_nights,
+    "night_report.newest_night": night_report.newest_night,
+    "nights_index.list_nights": lambda c: nights_index.list_nights(os.path.dirname(c)),
+    "stitch_31d._night_dirs": stitch_31d._night_dirs,
+    "webmon.newest_night": webmon.newest_night,
+    "webmon.written_night": webmon.written_night,
+}
+
+
+def _made_up_night(captures, night):
+    d = captures / night
+    d.mkdir(parents=True)
+    (d / f"Polar_H10_00000000_{night.replace('-', '')}220000_ECG.txt").write_text("Phone timestamp;x\n")
+
+
+@pytest.mark.parametrize("name", sorted(READERS))
+def test_no_reader_takes_the_notes_folder_for_a_night(tmp_path, name):
+    captures = tmp_path / "captures"
+    _made_up_night(captures, "2031-03-04")
+    before = READERS[name](str(captures))
+    nn.add(str(captures), at=AT, text="woke up")
+    assert READERS[name](str(captures)) == before
+
+
+@pytest.mark.parametrize("name", sorted(set(READERS) - {"battery_health.update", "battery_history.build"}))
+def test_the_same_readers_do_see_a_new_night(tmp_path, name):
+    """The control: the answer moves for a real night folder, so the equality above is not an empty one."""
+    captures = tmp_path / "captures"
+    _made_up_night(captures, "2031-03-04")
+    before = READERS[name](str(captures))
+    _made_up_night(captures, "2031-03-05")
+    newest = next((captures / "2031-03-05").iterdir())
+    os.utime(newest, (4_000_000_000, 4_000_000_000))
+    assert READERS[name](str(captures)) != before

@@ -11,6 +11,7 @@ the same flags as pull-over-ssh.
 
 import os
 import pathlib
+import stat
 import subprocess
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "deploy" / "archive-pull.sh"
@@ -21,6 +22,7 @@ def _run(src: pathlib.Path, dest: pathlib.Path, log: pathlib.Path) -> subprocess
     env["TEPNA_ARCHIVE_SRC"] = str(src) + "/"
     env["TEPNA_ARCHIVE_DEST"] = str(dest)
     env["TEPNA_ARCHIVE_LOG"] = str(log)
+    env["TEPNA_ARCHIVE_NOTES"] = str(log.parent / "private")
     return subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
 
 
@@ -350,3 +352,63 @@ def test_with_no_place_for_an_old_copy_the_run_takes_new_files_only_and_fails(tm
     assert (dest / "2026-08-25" / "a.csv").read_bytes() == b"x" * 50
     assert (dest / "2026-08-25" / "new.csv").read_bytes() == b"n"
     assert "no place for an old copy at " in log.read_text()
+
+
+def _mode(p: pathlib.Path) -> int:
+    return stat.S_IMODE(p.stat().st_mode)
+
+
+def _note(src: pathlib.Path, text: str, mode: int = 0o600) -> None:
+    (src / "notes").mkdir(parents=True, exist_ok=True)
+    (src / "notes" / "2031-03-04.json").write_text(text)
+    (src / "notes" / "2031-03-04.json").chmod(mode)
+    (src / "notes").chmod(0o755)
+
+
+def test_a_private_note_goes_to_the_private_folder_and_never_into_the_archive(tmp_path):
+    """The share gives each file its own rights, so a note there is open to each account that reaches it."""
+    src, dest, log = tmp_path / "src", tmp_path / "dest", tmp_path / "pull.log"
+    _note(src, "made-up words", mode=0o644)
+    (src / "notes" / "2031-03-04.json.tmp").write_text("half")
+    (src / "2031-03-04").mkdir()
+    (src / "2031-03-04" / "a.edf").write_bytes(b"1")
+
+    assert _run(src, dest, log).returncode == 0
+    assert sorted(p.name for p in dest.iterdir()) == ["2031-03-04"], "a reader of the archive sees nights only"
+    private = tmp_path / "private"
+    kept = private / "notes" / "2031-03-04.json"
+    assert kept.read_text() == "made-up words"
+    assert sorted(str(p.relative_to(private)) for p in private.rglob("*")) == ["notes", "notes/2031-03-04.json"]
+    assert (_mode(kept), _mode(kept.parent), _mode(private)) == (0o600, 0o700, 0o700)
+    text = log.read_text()
+    assert "notes EXIT=0 · note files here: 1" in text
+    assert "made-up" not in text and "2031-03-04.json" not in text
+
+
+def test_a_box_with_no_note_yet_is_a_clean_run(tmp_path):
+    src, dest, log = tmp_path / "src", tmp_path / "dest", tmp_path / "pull.log"
+    src.mkdir()
+    (src / "a.edf").write_bytes(b"1")
+    assert _run(src, dest, log).returncode == 0
+    assert "notes EXIT=0 · note files here: 0" in log.read_text()
+    assert list((tmp_path / "private").iterdir()) == []
+
+
+def test_a_note_file_that_was_cut_on_the_box_keeps_its_good_copy(tmp_path):
+    src, dest, log = tmp_path / "src", tmp_path / "dest", tmp_path / "pull.log"
+    _note(src, "made-up words")
+    assert _run(src, dest, log).returncode == 0
+    _note(src, "")
+    assert _run(src, dest, log).returncode == 0
+    old = [p for p in (tmp_path / "private" / "replaced").rglob("*") if p.is_file()]
+    assert [(p.read_text(), _mode(p)) for p in old] == [("made-up words", 0o600)]
+
+
+def test_a_note_folder_that_cannot_be_made_fails_the_run_and_the_nights_still_arrive(tmp_path):
+    src, dest, log = tmp_path / "src", tmp_path / "dest", tmp_path / "pull.log"
+    src.mkdir()
+    (src / "a.edf").write_bytes(b"1")
+    (tmp_path / "private").write_text("a file is in the way")
+    assert _run(src, dest, log).returncode != 0
+    assert (dest / "a.edf").exists()
+    assert "notes EXIT=1" in log.read_text()
