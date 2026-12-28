@@ -347,7 +347,7 @@
 
     /* ── EXPERIMENTAL — GlucoDex / fusion composites ───────────────────────── */
     stability: { label: 'Stability Score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'TIR + CV + hypo composite — GlucoDex internal' },
-    autoRisk: { label: 'Autonomic risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Slope + surge + coupling composite (ECGDex fusion)' },
+    autoRisk: { label: 'Autonomic risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Slope + surge composite (ECGDex fusion)' },
     glyVar: { label: 'Glycemic variability', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'CV + MAGE + dawn composite — fusion input' },
     hypoQtc: { label: 'Hypo⟷QTc risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Nocturnal hypo + prolonged QTc — dead-in-bed pattern composite' },
     gmiVsLab: { label: 'GMI vs Lab', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'GMI − lab A1c delta — they measure differently' },

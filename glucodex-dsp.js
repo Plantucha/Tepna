@@ -3895,7 +3895,6 @@
               slopeRecomputedFromEpochs: f.slopeRecomputed,
               sigma_lnRMSSD_slope: f.slope,
               surgeEscalationPct: f.surgeEsc,
-              couplingStrength: f.coupling,
               cvhrIndex: f.cvhrIdx,
               nEpochsRegressed: f.inputs.nEpochs
             },
@@ -3903,8 +3902,7 @@
               score: f.autoRisk,
               slopeRisk: f.slopeRisk,
               surgeRisk: f.surgeRisk,
-              couplingRisk: f.couplingRisk,
-              weights: { slope: 0.6, surgeEscalation: 0.2, couplingInverse: 0.2 },
+              weights: { slope: 0.6, surgeEscalation: 0.2 },
               note: 'slope weighted highest (Li & Kiyono 2026); others corroborate. Renormalised over available inputs.'
             },
             glycemicVariabilityScore: f.glyVar,

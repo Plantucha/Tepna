@@ -248,20 +248,27 @@
     "rsaAmplitudeBpm": 3.5,
     "rsaLeftOutFrac": 0,
     "crcPLV": null,
-    "crcPLVReason": "no complete 60 s coupling window in the record — phase locking not computable",
+    "crcPLVReason": "no breath rate: no dominant EDR period in the 2.5–10 s search band — respiration not recoverable from R-peak amplitude on this record",
     "crcWindows": 0,
     "crcWindowsLeftOut": 0,
+    "crcLink": null,
+    "crcLinkReason": "no breath rate: no dominant EDR period in the 2.5–10 s search band — respiration not recoverable from R-peak amplitude on this record",
+    "crcPLVChance": null,
+    "crcShareAbove": null,
+    "crcShifts": null,
+    "crcWindowsMinShift": null,
     "couplingStrength": null,
+    "couplingStrengthReason": "retired: its weights have no source",
     "plvDuringSurges": null,
     "plvBaseline": null,
     "perEpochPLV": [],
     "method": "EDR (R-peak amplitude modulation) ⟷ RR coupling — ECG-only, no airflow/PPG",
     "refs": {
       "rsaEfficiency": "Border et al. 2025 arXiv:2507.00597 (RSA minimises cardiac power; ~1.5× insp HR optimum)",
-      "crcPLV": "arXiv:2508.00773 (model-free CRC via phase-locking value)",
-      "couplingStrength": "arXiv:2605.18802 (CSI cardiorespiratory-coupling index)"
+      "crcPLV": "in-house: 1:1 phase in 60 s windows. arXiv:2508.00773 is related and differs: n:m phases at each heartbeat, windows of 50 beats, no limit given",
+      "crcLink": "in-house: crcPLV above all 19 copies with the breath moved in a circle by 1/20 to 19/20 of the record; band ± 0.05 Hz around the breath rate, no published source for the width"
     },
-    "interpretation": "rsaEfficiencyRatio = insp:exp HR ratio (higher = stronger RSA). crcPLV & couplingStrength ∈ [0,1]; both drop during CVHR/apnea clusters (plvDuringSurges < plvBaseline) → a CVHR confidence channel. All derived from existing pipeline outputs — zero new sensors."
+    "interpretation": "rsaEfficiencyRatio = insp:exp HR ratio (higher = stronger RSA). crcPLV ∈ [0,1], with no target: a record with no link also gives a value, and crcPLVChance is the highest that chance gave on this record. crcLink is not a finding on one night: chance alone shows a link in 1 of 20. crcShareAbove is near 0.05 by chance. plvDuringSurges against plvBaseline does not confirm or rule out a surge. All derived from existing pipeline outputs — zero new sensors."
   },
   "morphology": {
     "ectopy": {
