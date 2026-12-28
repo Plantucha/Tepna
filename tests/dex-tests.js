@@ -209381,6 +209381,10 @@
         /observe\(doc\.body, \{ attributes: true, attributeFilter: \['data-dx'\] \}\)/.test(js) && /addEventListener\('resize', axes\)/.test(js)
       );
       T.ok(
+        '5 · the QTc trend of Beats & Rhythm gets the clock and the time line, in minutes',
+        /CLOCKED = \{[^}]*morphIntervals: 60/.test(js) && /NIGHT_CHARTS = \{[^}]*morphIntervals: 60/.test((env.docs || {})['ecgdex-night-render.js'] || '')
+      );
+      T.ok(
         '5 · the style hides the elapsed labels under the clock and sets the size',
         /\.hv-clock \.lc-x \{ display: none; \}/.test(css5) && /main \.card svg\.hv-one\[viewBox\] text \{ font-size: var\(--hv-fs\) !important; \}/.test(css5)
       );

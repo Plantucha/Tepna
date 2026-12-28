@@ -845,3 +845,5 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
   .bt-map { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .bt-n:empty { display: none; }
 }
+/* On a phone the notes of the intervals keep a readable width; the table slides sideways. */
+@media (max-width: 720px) { #morphIntervals td:last-child { min-width: 230px; } }

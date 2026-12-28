@@ -443,7 +443,7 @@
 
   /* The other pages keep the time: a line at the selected time on each chart that has a night axis.
      The number is the seconds in one unit of the x axis of that chart. */
-  const NIGHT_CHARTS = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, cvhrBody: 60, hypnoBody: 60, stabilityBody: 3600, crcBody: 60 };
+  const NIGHT_CHARTS = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, cvhrBody: 60, hypnoBody: 60, stabilityBody: 3600, crcBody: 60, morphIntervals: 60 };
   function marks() {
     for (const id in NIGHT_CHARTS) {
       const host = $(id);
