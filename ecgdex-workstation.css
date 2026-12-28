@@ -480,7 +480,7 @@ body.is-loading:not(.has-data) :is(#aInfo, #sec-input, .input-row, .synth-line, 
   content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
 }
-.ld-ring b { color: var(--text); font-size: 27px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); will-change: transform; animation: ld-turn 1.4s linear infinite; }
 .ld-s:empty { display: none; }
 .ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); will-change: transform; animation: ld-turn 1.1s linear infinite; }

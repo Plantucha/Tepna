@@ -188,7 +188,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   ];
   const LANE_NEEDS = ['DexKernel', 'SignalFrame', 'ExportSchema', 'DexExport', 'MetricRegistry', 'EcgRegistry', 'DexClock', 'SQTable', 'ECGFEAT', 'ECGDexStager', 'ECGDSP', 'ECGMorph'];
   /* The facts that the motion parser writes on the row array itself. The rows travel as four columns. */
-  const ACC_FACTS = ['_relBase', '_accFsSource', '_accTiming', '_accQuality', '_blankSpans', '_runsSidecar', 'rowsDropped', 'rowsOutOfBand'];
+  const ACC_FACTS = ['_relBase', '_relBaseReason', '_relBaseSource', '_accFsSource', '_accTiming', '_accQuality', '_blankSpans', '_runsSidecar', '_runsSidecarReason', 'rowsDropped', 'rowsOutOfBand'];
 
   /* The body of the worker. Its text travels, so it reads nothing of this file. */
   function _laneBody(/** @type {any} */ w, /** @type {string[]} */ needs) {
@@ -248,9 +248,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return _laneURL ? new Worker(_laneURL) : null;
   }
   /* The motion rows as four columns: more than a million row objects would stop the page for the copy.
-     null for a row that is not four finite numbers; the array then travels as it is. */
+     null for a row that is not four finite numbers; the array then travels as it is. `relNs` stays behind:
+     the parser alone reads it. */
   function _accColumns(/** @type {any} */ acc) {
-    if (!acc || !acc.length || Object.keys(acc[0]).join() !== 'tsMs,x,y,z') return null;
+    if (!acc || !acc.length || !/^tsMs,(relNs,)?x,y,z$/.test(Object.keys(acc[0]).join())) return null;
     const n = acc.length,
       c = { t: new Float64Array(n), x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), facts: {} };
     for (let i = 0; i < n; i++) {
@@ -610,6 +611,19 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // floating wall-clock, a missing stamp stays null). The old app-local parseRows used a locale
   // Date-parse (viewer-timezone-dependent) and loadDeviceHR fabricated a wall-clock now() for a stampless row, both
   // diverging from the twins the Unifier/OverDex routed path already calls. ONE parser now, no fork.
+  /* A companion that comes while an analysis runs belongs to that recording, which the page does not hold
+     yet. It waits, and `runPipeline` attaches it to the result. After a failed analysis it takes the
+     usual road. `keep` parks it for the next recording; `attach` puts it on RESULT, and draws or not. */
+  const _runs = new Set(); // one live() for each recording between its graft and its result
+  let _late = [];
+  function _companion(keep, attach) {
+    if ([..._runs].some((live) => live())) {
+      _late.push({ keep, attach });
+      return;
+    }
+    keep();
+    if (RESULT) attach(true);
+  }
   function loadDeviceRR(file) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
@@ -624,12 +638,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         showErr('No RR values parsed from file' + _dropNote(out) + '.');
         return;
       }
-      DEVICE_RR = out;
       setLoad('rr', '✓ ' + out.length.toLocaleString() + ' RR beats loaded' + _dropNote(out));
-      if (RESULT) {
-        RESULT.deviceRR = DEVICE_RR;
-        renderValidation(RESULT);
-      }
+      _companion(
+        () => {
+          DEVICE_RR = out;
+        },
+        (draw) => {
+          RESULT.deviceRR = out;
+          if (draw) renderValidation(RESULT);
+        }
+      );
     };
     fr.readAsText(file);
   }
@@ -647,12 +665,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         showErr('No HR values parsed from file' + _dropNote(out) + '.');
         return;
       }
-      DEVICE_HR = out;
       setLoad('hr', '✓ ' + out.length.toLocaleString() + ' HR samples loaded' + _dropNote(out));
-      if (RESULT) {
-        RESULT.deviceHR = DEVICE_HR;
-        renderHRValidation(RESULT);
-      }
+      _companion(
+        () => {
+          DEVICE_HR = out;
+        },
+        (draw) => {
+          RESULT.deviceHR = out;
+          if (draw) renderHRValidation(RESULT);
+        }
+      );
     };
     fr.readAsText(file);
   }
@@ -683,34 +705,26 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const out = parsed.acc,
         fs = parsed.accFs,
         fsSrc = parsed.accFsSource;
-      // a STAMPLESS twin result is relative-from-0 (+_relBase); re-base onto the recording's t0Ms
-      // here, as the old loader did (Clock Contract §2.6 — never fabricate a now() anchor). Inert
-      // when the twin returned absolute stamps (_relBase unset).
-      if (out._relBase && RESULT && RESULT.t0Ms != null) {
-        out.forEach((o) => {
-          o.tsMs += RESULT.t0Ms;
-        });
-        out._relBase = false;
-      }
-      DEVICE_ACC = out;
-      ACC_FS = fs;
       /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
       setLoad('acc', '✓ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded');
-      if (RESULT) {
-        RESULT.deviceACC = DEVICE_ACC;
-        RESULT.accFs = ACC_FS;
+      const attach = (draw) => {
+        /* A STAMPLESS twin result is relative-from-0 (+_relBase); re-base onto the recording's t0Ms, as
+           the old loader did (Clock Contract §2.6 — never fabricate a now() anchor). Inert when the twin
+           returned absolute stamps (_relBase unset). */
+        if (out._relBase && RESULT.t0Ms != null) {
+          out.forEach((o) => {
+            o.tsMs += RESULT.t0Ms;
+          });
+          out._relBase = false;
+        }
+        RESULT.deviceACC = out;
+        RESULT.accFs = fs;
         // late ACC load (after analyze): stamp epoch.position + refresh event meta.position now,
         // so the export carries posture even though the ECG was analyzed ACC-less.
         if (DSP.stampEpochPositions && RESULT.epochs) {
-          if (DEVICE_ACC._relBase && RESULT.t0Ms != null) {
-            DEVICE_ACC.forEach((o) => {
-              o.tsMs += RESULT.t0Ms;
-            });
-            DEVICE_ACC._relBase = false;
-          }
-          const ep = DSP.stampEpochPositions(RESULT.epochs, DEVICE_ACC, ACC_FS, RESULT.t0Ms, DSP.axisEndSec(RESULT), DEVICE_ACC && DEVICE_ACC._accFsSource);
+          const ep = DSP.stampEpochPositions(RESULT.epochs, out, fs, RESULT.t0Ms, DSP.axisEndSec(RESULT), out._accFsSource);
           const posEntryAt = (sec) => {
             const m = sec / 60;
             for (const p of ep) {
@@ -729,6 +743,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             }
           });
         }
+        if (!draw) return;
         renderACCComparison(RESULT);
         /* §∅ — THE QUALITY TABLE DESCRIBES THE RESULT AS IT IS NOW. `renderQuality` is the only path
            that rebuilds the table, and the first render ran while the motion stream was absent. So a
@@ -736,7 +751,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            panel above them now contradicts. A review-mode RESULT carries its ingested object, and
            `_sqObject` returns that object unchanged. */
         renderQuality(RESULT);
-      }
+      };
+      _companion(() => {
+        DEVICE_ACC = out;
+        ACC_FS = fs;
+      }, attach);
     };
     fr.readAsText(file);
   }
@@ -783,14 +802,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ACC_FS = _cg.remaining.accFs;
       clearAlerts();
       const live = () => gen === _clearGen && (!job || _jobLive(job));
+      _runs.add(live);
       const onFail = (/** @type {any} */ err) => {
+        _runs.delete(live);
+        for (const c of _late.splice(0)) _companion(c.keep, c.attach);
         progress(0, '');
         $('prog').classList.remove('show');
         failRun(err);
       };
       const onDone = (/** @type {any} */ r, /** @type {string} */ lane) => {
+        _runs.delete(live);
         r.fileParts = fileParts || null; // which parts of a split recording the export must name
         RESULT = r;
+        // what came during the analysis: the page draws after this, and the table of the worker is too old
+        const late = _late.splice(0);
+        if (late.length) _sqReady.delete(r);
+        for (const c of late) c.attach(false);
         // store into the multi-recording map (key by floating t0Ms; dedupe identical)
         const key = r.t0Ms != null ? String(r.t0Ms) : 'rec_' + ++_recSeq;
         r._key = key;
@@ -3840,6 +3867,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _queueFails = [];
     _clearGen++;
     _laneStop();
+    _runs.clear();
+    _late = [];
     $('prog').classList.remove('show');
     _replaceMode = false;
     {

@@ -6068,12 +6068,13 @@
     const sd2Base = _pcRep ? 'representative-5min-gaps-removed' : 'whole-record-gaps-removed';
 
     /* The four figures below are final here. The page shows them while the rest of the analysis runs. */
-    prog(92, 'CVHR / apnea detection…', {
+    prog(92, 'Heart rate swings (CVHR)…', {
       dispHr: _dw(dispHr),
       dispRm: _zs(dispRm),
       dispSd: _dw(dispSd),
       dispBasis,
       hr: _iv(hr),
+      hrvAbsentReason: zeroSpan ? 'zero-span' : noIntervalReason,
       analyzablePct: nnRes.analyzablePct,
       analyzablePctReason: nnRes.analyzablePctReason
     });
@@ -6095,7 +6096,7 @@
        never the file's nominal duration. `stages` is the 5 min series; the 30 s answer rides the
        result as `stageNet`. No network in the realm, or a night it refuses whole, leaves `stages`
        empty and the reason in `stagesReason`. */
-    if (longRec) prog(93, 'Sleep stages (built-in network)…');
+    if (longRec) prog(93, 'Sleep stages (estimate from heart rate)…');
     const _net = longRec ? netStageNight(stageBeats, tt.length ? tt[tt.length - 1] - tt[0] : null) : { answer: null, reason: null };
     const stages = _net.answer ? stagesOnEpochGrid(_net.answer, epochs) : [];
 

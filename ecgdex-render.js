@@ -1814,11 +1814,31 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   /* The analysis runs in a worker, so the ring follows its real steps. A TIME STANDS HERE ONLY WHEN THIS
      PAGE MEASURED ONE: a finished run gives seconds for each unit of input, and the next run of the same
-     kind reads that pace. The first run shows its share and its step, and no time. */
+     kind reads that pace. The first run shows its step and no time.
+     The steps do not take the same time, so the ring counts them and names no share of the work. */
+  const LOAD_STEPS = [
+    'Band-passing 5–15 Hz…',
+    'Pan-Tompkins R-peak detection…',
+    'Sub-sample peak refinement…',
+    'Per-beat signal-quality scoring…',
+    'Gating + NN interpolation…',
+    'HRV suite…',
+    '5-min epoch engine…',
+    'Spectral (Lomb–Scargle)…',
+    'Non-linear (DFA · SampEn · fragmentation)…',
+    'Heart rate swings (CVHR)…',
+    'Sleep stages (estimate from heart rate)…',
+    'Morphology · ectopy · rhythm…',
+    'Ganglior events…',
+    'Signal-quality table…'
+  ];
+  /* Step 1 reads or makes the recording, and its text holds a size. */
+  const loadStep = (msg) => ({ at: Math.max(1, LOAD_STEPS.indexOf(msg) + 2), of: LOAD_STEPS.length + 1 });
   function loadSize(msg, accMB) {
     const mb = /([\d.]+) MB/.exec(msg),
       h = /([\d.]+) h of/.exec(msg);
-    if (mb) return { kind: 'file', n: Number(mb[1]) + (accMB > 0 ? accMB : 0) };
+    // a motion file changes the work for each MB, so the two cases keep a pace each
+    if (mb) return accMB > 0 ? { kind: 'file+motion', n: Number(mb[1]) + accMB } : { kind: 'file', n: Number(mb[1]) };
     return h ? { kind: 'synthetic', n: Number(h[1]) } : { kind: 'other', n: 0 };
   }
   /* Seconds left, or null: no measured pace, or a run that is slower than the pace says. */
@@ -1839,41 +1859,36 @@ window.evBadge = evBadge;
     let mode = null,
       t0 = 0,
       size = { kind: 'other', n: 0 },
-      pct = 0,
       accMB = 0,
       was = '',
       timer = 0,
       tick = 0;
     const pace = {};
-    const bar = ovEl('progBar');
     const errNow = () => (err.classList.contains('show') ? errMsg.textContent : '');
     const part = (id, text) => {
       const n = ovEl(id);
       if (n && n.textContent !== text) n.textContent = text;
     };
-    /* The parser and the analysis count their steps apart, so the ring keeps its highest share. */
     const paint = () => {
       if (!mode) return;
       const left = loadLeft(pace, size, (performance.now() - t0) / 1000);
       part('ldLeft', left == null ? '' : 'About ' + left + ' s left');
-      if (mode !== 'file') return;
-      const w = bar ? parseFloat(bar.style.width) : NaN;
-      if (Number.isFinite(w)) pct = Math.max(pct, Math.min(99, Math.round(w)));
+      if (mode !== 'file' || !proc.textContent) return;
+      const step = loadStep(proc.textContent);
       const ring = ovEl('ldRing');
-      if (ring) ring.style.setProperty('--ld-p', String(pct));
-      part('ldPct', pct + ' %');
-      if (proc.textContent) part('ldStep', 'Now: ' + proc.textContent);
+      if (ring) ring.style.setProperty('--ld-p', String((100 * step.at) / step.of));
+      part('ldAt', step.at + ' / ' + step.of);
+      part('ldStep', 'Step ' + step.at + ' of ' + step.of + ': ' + proc.textContent);
     };
     const start = (kind, sz, title) => {
       mode = kind;
       size = sz;
-      pct = 0;
       t0 = performance.now();
       was = kind === 'acc' ? acc.textContent : errNow();
       const wait = '<div class="ld-wait"></div>';
       const loadHtml =
         `<div class="ov-tiles ld-sk" id="ldTiles">${'<div class="ov-tile ld-tile"><u></u><u></u><u></u></div>'.repeat(5)}</div>` +
-        `<div class="ov-main"><div class="scope-card ld-main"><div class="ld-ring" id="ldRing" aria-hidden="true"><div class="ld-spin"></div><b id="ldPct"></b></div><div class="ld-t">${title}</div><div class="ld-s" id="ldStep"></div><div class="ld-s" id="ldLeft"></div><div class="ld-s">All of it runs on this device.</div></div><div class="card ld-sk ld-c">${wait}</div></div>` +
+        `<div class="ov-main"><div class="scope-card ld-main"><div class="ld-ring" id="ldRing" aria-hidden="true"><div class="ld-spin"></div><b id="ldAt"></b></div><div class="ld-t">${title}</div><div class="ld-s" id="ldStep"></div><div class="ld-s" id="ldLeft"></div><div class="ld-s">All of it runs on this device.</div></div><div class="card ld-sk ld-c">${wait}</div></div>` +
         `<div class="ov-panels ld-sk">${`<div class="card ld-c">${wait}</div>`.repeat(3)}</div>`;
       el.innerHTML = loadHtml;
       el.hidden = false;
@@ -1970,6 +1985,8 @@ window.evBadge = evBadge;
     leftOut,
     beatInterval,
     loadSize,
+    loadStep,
+    LOAD_STEPS,
     loadLeft,
     loadNumbers,
     scopeGridSteps,
