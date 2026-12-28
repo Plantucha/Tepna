@@ -2692,6 +2692,40 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   return bl;
 }
 
+/* OX-6 S1 — the falls that the self-gate left out of an ODI, named beside the rate that lacks them.
+   Empty when the gate left none out. The gate only assumes that such a fall is not real, so the words
+   give the rule and no verdict. A night stored without the reasons names the signal check alone. */
+// biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js, oxydex-fusion.js, oxydex-render.js and OxyDex.src.html call it
+function oxyFallsLeftOut(odi) {
+  var k = odi ? odi.artifactExcluded : null;
+  if (k == null || !isFinite(k) || k <= 0) return [];
+  var one = function (c, why) {
+    return c > 0 ? [c + (c === 1 ? ' fall' : ' falls') + ' left out: ' + why] : [];
+  };
+  var fast = odi.artifactFastFall;
+  if (fast == null || !isFinite(fast)) return one(k, 'the signal check did not pass');
+  return one(fast, 'faster than 1.5 % per second').concat(one(k - fast, 'weak or lost pulse signal'));
+}
+
+/* THE ONE GATE OF AN ADULT CLASS (#29280). Below 18 the page shows the number and no class, so each helper that
+   writes a grade sends it through here. `none` is what the helper writes for "no class". */
+function _oxyAdult(cls, none) {
+  return typeof window !== 'undefined' && typeof window.upClassOk === 'function' && !window.upClassOk() ? none || '' : cls;
+}
+/* The one ODI-4 band of the hero, the sidebar badge and the phone header: under 5, 5 to 15, and 15
+   events an hour or more. An absent index has no band. */
+function _oxyOdiBand(rate) {
+  return rate == null ? null : rate < 5 ? 'good' : rate < 15 ? 'warn' : 'bad';
+}
+/* The band of an ODI that the falls left out cannot make worse. `null` when the rate reads "good" and the
+   rate with those falls does not, or when a stored night does not say what that rate is. */
+function _oxyOdiShownBand(odi) {
+  var rate = odi && typeof odi.rate === 'number' && isFinite(odi.rate) ? odi.rate : null;
+  var band = _oxyOdiBand(rate);
+  if (band !== 'good' || !(odi.artifactExcluded > 0)) return band;
+  return typeof odi.rateUngated === 'number' && _oxyOdiBand(odi.rateUngated) === 'good' ? band : null;
+}
+
 </script>
 <script data-inline-src="oxydex-profile.js">
 /* ════ OxyDex · PROFILE — OXYProfile (oxydex-profile.js) ──────────────────────────────────────────────────
@@ -2760,6 +2794,7 @@ function upGivenBy(field) {
 }
 
 function upLoad() {
+  _upClassOk = null;
   _upGiven = { age: false, sex: false };
   // Persistence delegated to the shared DexProfile engine (key `tepna_profile`,
   // PROFILE-UNIFY-BRIEF). UP stays the runtime source of truth so EVERY OxyDex
@@ -2883,6 +2918,28 @@ function upHRmax() {
    number no surviving surface computes; nothing ever displayed it, so adding it back is a new
    surface, not a repair. `upHRmax`, `upVO2category`, `upIdealWt`, `upPopAvg` and `upSpo2Adj` stay —
    each has a live consumer. */
+/* The limits that a beta blocker, atrial fibrillation or an age below 18 puts on a number (the table of the
+   shared profile, board #29280). `null` = no shared profile, so no limit. */
+function upLimits() {
+  if (!window.DexProfile || typeof window.DexProfile.limits !== 'function') return null;
+  try {
+    return window.DexProfile.limits();
+  } catch {
+    return null;
+  }
+}
+
+/* False when the profile says that the person is below 18. The answer is kept until the profile is read again,
+   because each tile of each night asks for it. */
+var _upClassOk = null;
+function upClassOk() {
+  if (_upClassOk == null) {
+    var L = upLimits();
+    _upClassOk = !(L && L.oximetry && !L.oximetry.classOk);
+  }
+  return _upClassOk;
+}
+
 function upVO2category(vo2rel) {
   // ACSM norms by age group and sex (ACSM's Guidelines for Exercise Testing, 11th ed)
   if (!vo2rel) return null;
@@ -2976,6 +3033,7 @@ function profileDerivedUpdate() {
   // HRrest priority: 1) manual entry, 2) derived from user's nocturnal data, 3) age-adjusted population estimate
   var _rest = upRestingHR();
   var hrRest = _rest.hrRest;
+  var _lim = upLimits();
   var zones = [
     { id: 'pz1', lo: 0.5, hi: 0.6, label: 'Z1' },
     { id: 'pz2', lo: 0.6, hi: 0.7, label: 'Z2' },
@@ -2986,7 +3044,10 @@ function profileDerivedUpdate() {
   zones.forEach(function (z) {
     var zn = upKarvonenZone(z.lo, z.hi, hrRest, hrm);
     var el = document.getElementById(z.id);
-    if (el) {
+    if (el && _lim && _lim.zones.action === 'refuse') {
+      el.textContent = '— not shown';
+      el.title = _lim.zones.text;
+    } else if (el) {
       el.textContent = upZoneChipText(zn, z, hrm, _rest.source);
       el.title = upHRrestCaveat(_rest) ? 'Resting HR estimated from age (71 − 0.25 × age) — enter it, or load nights, for measured zones' : '';
     }
@@ -2996,7 +3057,9 @@ function profileDerivedUpdate() {
   var pop = upPopAvg();
   var ideal = upIdealWt();
   var wh = document.getElementById('profileWtHtHint');
-  if (wh)
+  // Below 18 the average and the target weight are those of an adult, and the age here is a placeholder.
+  if (wh && _lim && !_lim.body.classOk) wh.textContent = _lim.body.text;
+  else if (wh)
     wh.innerHTML =
       '📊 Pop avg (' +
       escapeHTML(UP.sex) +
@@ -3230,10 +3293,16 @@ function recomputeFromProfile() {
   // Re-run VO2max and Karvonen zones for every loaded night using current UP profile.
   // Called when profile changes (age, HRmax override, HRrest override).
   // Does NOT re-parse raw CSV — uses stored night stats + current UP values.
+  var B = window.OxyDex._bare,
+    _given = upGivenBy('age') === 'entered',
+    _age = UP.age || 49;
   Object.values(allNights).forEach(function (n) {
     try {
+      // A refusal of the last profile leaves, and the lines below make a new record from the resting rate.
+      if (n.vo2est && n.vo2est.absentReason === 'profile-limit') n.vo2est = n.vo2est.hrRest != null ? { hrRest: n.vo2est.hrRest } : null;
       // ── VO2max (Uth-Sørensen: HRmax/HRrest * 15) ───────────────
-      var hrMax = UP.hrmaxOverride && UP.hrmaxOverride > 100 ? UP.hrmaxOverride : Math.round(208 - 0.7 * (UP.age || 49));
+      var _hm = B.oxyHrMaxOf(_age, !_given),
+        hrMax = _hm.v;
       var hrRest = UP.hrRestOverride && UP.hrRestOverride > 30 && UP.hrRestOverride < 100 ? UP.hrRestOverride : n.vo2est ? n.vo2est.hrRest : n.hrv ? n.hrv.hrFloor : null;
       if (hrRest && hrRest > 30 && hrRest < 80 && hrMax > 100) {
         // ∅ no RMSSD ⇒ no adjustment term (null), distinguishable from a measured 0.0; the estimate is the base alone
@@ -3251,6 +3320,9 @@ function recomputeFromProfile() {
         n.vo2est.see = _see;
         n.vo2est.hrRest = hrRest;
         n.vo2est.hrMax = hrMax;
+        n.vo2est.hrMaxSource = _hm.source;
+        n.vo2est.label = B.oxyVo2Label(_newVo2, _age, !_given);
+        n.vo2est.ageAssumed = !_given;
         n.vo2est.rmssdAdj = _rmssdAdj;
         n.vo2est.vo2est = _newVo2;
         n.vo2est.vo2Low = +(_newVo2 - _see).toFixed(1);
@@ -3261,9 +3333,10 @@ function recomputeFromProfile() {
           n.vo2est.vo2Pct = _vc.pct;
           n.vo2est.vo2Assumed = _vc.assumed;
         }
-      }
+      } else if (n.vo2est && n.vo2est.vo2est == null) n.vo2est = null;
+      n.vo2est = B.oxyLimitVo2(n.vo2est);
       // ── Karvonen zones + readiness (pass null rows — guard allows it now) ──
-      var newKarv = window.OxyDex._bare.computeKarvonenZones(null, n.hrv, n.vo2est, n.odi4, n.hypDose, n.sleepArch, n.stageProxy, UP.age || 49, n.stats ? n.stats.durationMin : null);
+      var newKarv = B.computeKarvonenZones(null, n.hrv, n.vo2est, n.odi4, n.hypDose, n.sleepArch, n.stageProxy, _age, n.stats ? n.stats.durationMin : null, _given);
       if (newKarv) n.karv = newKarv;
     } catch {}
   });
@@ -3320,6 +3393,7 @@ function openProfile() {
 // ESM-MIGRATION deep-3: publish the cross-file surface (dsp's upVO2category reach-in,
 // render's upSpo2Adj/profileAutoDetectUpdate calls, the app/data-act profile controls).
 Object.assign(window, {
+  upClassOk,
   oxyPoolPhrase,
   oxyAutoDetect,
   upSpo2Adj,
@@ -3329,8 +3403,18 @@ Object.assign(window, {
   toggleProfile,
   openProfile
 });
-// FOLLOWUPS-II item 3: inject profile's VO₂-classifier hook into the DSP (no longer reached bare).
-if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2category });
+// FOLLOWUPS-II item 3: the hooks that this file gives to the DSP (no longer reached bare).
+/* The page loads this file BEFORE oxydex-dsp.js, so `window.OxyDex` did not exist here and the hook was never
+   installed: the VO₂ class read "Unknown" until a profile edit. The set therefore stands on the window, and
+   oxydex-app.js, the last script of the page, installs it. A lane that loads the DSP first installs it here. */
+window.oxyProfileHooks = {
+  upVO2category,
+  profileLimits: upLimits,
+  ageGiven: function () {
+    return upGivenBy('age') === 'entered';
+  }
+};
+if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyProfileHooks);
 
 </script>
 <script data-inline-src="oxydex-dsp.js">
@@ -3414,6 +3498,14 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     renderAll: function () {},
     showError: function (_msg) {},
     upVO2category: function (_vo2) {
+      return null;
+    },
+    /* The limits of the shared profile (DexProfile.limits) and "did the user enter the age". Null headless:
+       no profile, so no limit and no claim about who gave the age. */
+    profileLimits: function () {
+      return null;
+    },
+    ageGiven: function () {
       return null;
     }
   });
@@ -7200,17 +7292,21 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     metrics.sort(function (a, b) {
       return b.score - a.score;
     });
-    var top5 = metrics.slice(0, 5);
+    return _oxySummaryOf(n, metrics);
+  }
+  // The score, the sentence and the five first findings of a ranked list.
+  function _oxySummaryOf(n, ranked) {
+    var top5 = ranked.slice(0, 5);
 
     // ── Generate one-line clinical impression ──
     /* The labels of the metrics the sentence prints a number for, collected by `buildImpression`
        itself (see the comment on its `citesOut` parameter). A NEW FIELD beside the unchanged string,
        so a consumer that reads only `impression` is unaffected. */
     var impressionCites = [];
-    var impression = buildImpression(n, top5, metrics, impressionCites);
+    var impression = buildImpression(n, top5, ranked, impressionCites);
 
     return {
-      ranked: metrics,
+      ranked: ranked,
       top5: top5,
       impression: impression,
       impressionCites: impressionCites,
@@ -7282,6 +7378,12 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var shareN = measuredShare(n.stats);
     var lowShare = shareN != null && shareN < MEASURED_SHARE_FLOOR;
     if (lowShare && severity === 'Clean night') severity = 'Not fully assessed';
+    /* A night with no green ODI-4 band, or with a lowest value below 90 %, is quiet and not clean (Tern,
+       #29322). `minSpo2` is the gated nadir here. The words change and no score does. */
+    if (severity === 'Clean night') {
+      if (_oxyOdiBand(n.odi4 ? n.odi4.rate : null) === 'good' && _oxyOdiShownBand(n.odi4) == null) severity = 'Quiet night with falls left out';
+      else if (n.stats && n.stats.minSpo2 != null && n.stats.minSpo2 < 90) severity = 'Quiet night with a low value';
+    }
     var isolatedSevere = avgScore < 4 && worstScore >= 6; // mostly-clean night, one red finding
 
     // Lead finding
@@ -7777,10 +7879,13 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var _looked = _oxyLookedSec(rows);
     // Written only when the rate hours hold seconds with no reading, so an unbroken night does not change.
     if (_looked.bridgedSec > 0) stats.odiBridgedSec = _looked.bridgedSec;
+    /** @type {any} */
     var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr, null, _looked.sec);
     var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries, _looked.sec, _oxyFallSec(rows));
-    // The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate.
-    var odi3u = detectODI(spo2s, 3, _measuredN, blArr, null, _looked.sec);
+    /* The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate. It keeps
+       the one-sample close and the falls with no rise, because LAPAT_A2A_COEF comes from a fit on that
+       count. Another count does not fit these coefficients (Magpie #29248, Tern #29255). */
+    var odi3u = detectODI(spo2s, 3, _measuredN, blArr, null, _looked.sec, undefined, { closeRule: 'sample', twoSides: false });
     var hb = computeHypoxicBurden(rows);
     /* NO MOTION READING ANYWHERE ⇒ THE MOTION FAMILY IS ABSENT, NOT ZERO (DA-V §2.3 F15).
        The parse boundary now yields `null` for a device that wrote no Motion column at all. That is
@@ -7829,6 +7934,9 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
          subtracted anything. It is written only inside this branch, which fires only when the gate
          excluded at least one event, so a night with no artifact exports neither key. */
       odi4.countUngated = _odi4CountUngated;
+      odi4.artifactFastFall = leftOutCounts(desat.eventsAll).fast;
+      // The rate with the events that the gate left out. A surface shows no green when its band is higher.
+      odi4.rateUngated = _odi4CountUngated != null ? +(_odi4CountUngated / Math.max(_looked.sec / 3600, 0.01)).toFixed(1) : null;
     }
     // OXYDEX-NADIR-HONESTY (RUNAWAY-FIX-FOLLOWUPS §1/§2): route the HEADLINE nadir through the artifact
     // gate. computeStats' raw Math.min can be a single-second dropout or the opening settling ramp;
@@ -7956,7 +8064,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var t95Pct = stats && stats.t95pct != null ? stats.t95pct : null;
     var ct90Sec = ctPrec && ctPrec.ct90s != null ? ctPrec.ct90s : null;
     var mos = computeMOS(odi4Rate, ct90Sec);
-    var ahiEst = attachLapatA2a(computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct), odi3u.rate, +(_measuredN / 3600).toFixed(2));
+    var ahiEst = attachLapatA2a(computeAHIestimates(odi4Rate, odi3Rate, desSevRate, t95Pct), odi3u.rate, +(_looked.sec / 3600).toFixed(2));
     var flags = buildFlags(stats, spikes, period, osc, odi4, odi3, hrv, motion, stab, hrProf, cross, spo2Adv, comp, sbii, pred3p);
     // v20.3: 20 new metrics
     var extras = computeNightExtras(rows, stats, desat, odi1, odi4, hb);
@@ -8083,9 +8191,9 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var rmssdArc = _heldStepMs ? null : computeRMSSDarc(rows); // a sample-to-sample measure
     var spk50Rec = computeSpike50PctRecovery(rows, spikes);
     var stageProxy = computeSleepStageProxy(rows);
-    var vo2est = computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, UP.age);
+    var vo2est = computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, UP.age, _ui.ageGiven());
     var bpProj = null; // BP projection REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from oximetry is indefensible
-    var karv = computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, UP.age);
+    var karv = computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, UP.age, null, _ui.ageGiven());
     /* §4.3 — the floor shortens what a metric reads, never what the device recorded. Every rate above
        divided by the settled span, and these facts describe the recording. `n` goes with
        `durationMin`: a consumer reads the sample interval as the one over the other. */
@@ -8338,6 +8446,19 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     st.recordedMin = +(cov.recordedSec / 60).toFixed(1);
   }
 
+  /* The lowest and the highest value of a list with the length of a whole recording. `Math.min.apply`
+     puts each value on the call stack and throws a RangeError near 130,000 of them. */
+  function minOf(a) {
+    var m = Infinity;
+    for (var i = 0; i < a.length; i++) m = Math.min(m, a[i]);
+    return m;
+  }
+  function maxOf(a) {
+    var m = -Infinity;
+    for (var i = 0; i < a.length; i++) m = Math.max(m, a[i]);
+    return m;
+  }
+
   function computeStats(rows) {
     /* §∅ — STATISTICS ARE COMPUTED OVER MEASURED SAMPLES, NEVER OVER ABSENT ONES. These arrays used to
        carry every row's value including `null`, and three things happened to a null downstream: `avg`
@@ -8430,8 +8551,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
          consumer already guards `!= null` (render since #2538; integrator carries `durationMin` null the
          same way; oxydex-cross, nsrr-adapter and signal-orchestrate read through `? … : null`). */
       meanSpo2: isFinite(mSpo2) ? +mSpo2.toFixed(1) : null,
-      minSpo2: spo2.length ? Math.min.apply(null, spo2) : null,
-      maxSpo2: spo2.length ? Math.max.apply(null, spo2) : null,
+      minSpo2: spo2.length ? minOf(spo2) : null,
+      maxSpo2: spo2.length ? maxOf(spo2) : null,
       spo2Std: spo2.length > 1 ? +stdDev(spo2).toFixed(2) : null, // §∅: a spread needs two measured samples
       /* T95/T90 over MEASURED seconds: numerator and denominator are both the measured set, so a
          dropout is neither a desaturated second (the old `null < 95`) nor a normal one. */
@@ -8460,8 +8581,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
          that carry an SpO2, at the ring's one row per second; a night with none reports 0. */
       spo2MeasuredSec: spo2.length,
       meanHr: isFinite(mHr) ? +mHr.toFixed(1) : null,
-      minHr: hr.length ? Math.min.apply(null, hr) : null,
-      maxHr: hr.length ? Math.max.apply(null, hr) : null,
+      minHr: hr.length ? minOf(hr) : null,
+      maxHr: hr.length ? maxOf(hr) : null,
       // §4 Phase 1: mean perfusion index (%), or null when the input carried no PI (ViHealth CSV).
       // A NULL metric is honest absence — never coerced to 0, which would read as zero perfusion.
       meanPi: meanPi,
@@ -8688,7 +8809,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var sdsd = _sdVar == null ? null : +Math.sqrt(Math.max(0, _sdVar)).toFixed(2);
     var sdsdReason = sdsd != null ? null : rows.heldStepMs ? 'cadence-not-1hz' : _ss.pairs === 1 ? 'one-successive-pair' : 'no-successive-pair';
     // maxHr: highest clean still HR (used by VO2max as floor check)
-    var maxHr = hrs.length ? Math.max.apply(null, hrs) : 0;
+    var maxHr = hrs.length ? maxOf(hrs) : 0;
     // `hrPairs` is the population of pnn3 and rmssd; `n` is the population of every other field here
     return {
       hrSdnnProxy: hrSdnn,
@@ -8745,7 +8866,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   // recSlope  = (spo2[endIdx] − nadir) / (endIdx − nadirIdx) — observed resaturation %/s
   //
   // CLOSE-MODE DECISION (DEX-EVENT-UNIFY-FOLLOWUPS-II §3): the shared primitive runs in TWO close
-  // modes BY DESIGN, not one. (1) SIMPLE re-rise close (exitPct set) — the COUNT family that must be
+  // modes BY DESIGN, not one. (1) LEVEL close (exitPct === dropPct, `walkLevels`) — the COUNT family that must be
   // event-for-event with the headline ODI: detectODI (ODI-4/ODI-3), computeDesaturationProfile, SBII,
   // PRED3p, DesSev, ODI-1. (2) anti-chatter HYSTERESIS close (no exitPct) — the SATELLITE stats where
   // chatter-merging is desirable: computeDesatSlopes (MODL/clustering), post-dip HR, breathing-
@@ -8874,9 +8995,12 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     function pushEvent(endIdxRaw) {
       // Follow-up 2026-10-08: eligibility uses MEASURED duration, not elapsed span.
       var measuredDur = endIdxRaw - evStart - evMissing;
-      var onset = fallOnset();
+      var ev = measuredDur < minSec ? null : eventTo(endIdxRaw); // ignore sub-minSec blips (measured, not span)
       prevEnd = endIdxRaw;
-      if (measuredDur < minSec) return; // ignore sub-minSec blips (measured, not span)
+      if (ev) events.push(ev);
+    }
+    function eventTo(endIdxRaw) {
+      var onset = fallOnset();
       var recEnd = Math.min(n - 1, endIdxRaw);
       /* ⚠️ §∅ · A TERMINAL EVENT OBSERVED NO RESATURATION, so `recSlope` is null and says why.
          `endIdxRaw === n` only at the end-of-record flush, where the clamp above pulls `recEnd` back
@@ -8888,7 +9012,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
          a true 0.7 to 0.35 over two events. Absence is null, never an in-range number. */
       var terminal = endIdxRaw >= n;
       var recDur = Math.max(1, recEnd - evNadirIdx);
-      events.push({
+      return {
         startIdx: evStart,
         nadirIdx: evNadirIdx,
         endIdx: recEnd,
@@ -8905,7 +9029,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         dipSlopeReason: onset.reason,
         recSlope: terminal ? null : +((spo2[recEnd] - evNadir) / recDur).toFixed(3),
         recSlopeReason: terminal ? 'record-ended' : null
-      });
+      };
     }
     /* OXY-L3 — THE CEILING CAN COME DOWN TO THE PERSON. It is the p90 of the last WIN samples, so a long
        desaturation fills that window with itself and the close test then passes on the plateau: 5 min and
@@ -8930,7 +9054,202 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       }
       return -1;
     }
-    for (var i = 0; i < n; i++) {
+    /* THE COUNT FAMILY CLOSES ON THE LEVEL, NOT ON ONE SAMPLE (Tern #29119 E1, rules #29161).
+       The close was the first sample above `baseline - drop`, so one second at 93 inside a fall to 90 made
+       two events, and a 93 in each nine seconds at 92 made none. L is the median of five samples
+       (`_sidesMedAt`). `low` below means at or under `baseline - dropPct`.
+         1. open   — the first low sample. It opens nothing when L leaves with it and was never low.
+         2. close  — L is back within LEVEL_BACK of the baseline.
+         3. split  — L rises LEVEL_RISE or more from its lowest value, then falls `dropPct` or more from
+                     its highest value, on a low sample: the next event starts there.
+         4. end    — the first sample that is not low after the last low L. One low sample does not move
+                     it. The end is not the close: a slow rise adds nothing to the duration.
+         5. gap    — more than MED_W absent samples in sequence, and the last sample before them is not
+                     low: the event closes at its end, because nobody saw what came next. The end of
+                     the record does the same.
+         6. counts — L stays low for `minSec` measured samples in sequence. Only such a stretch sets the
+                     start and the end, so a short dip before it or after it is not in the event. Two
+                     stretches with a pause of less than LEVEL_PAUSE measured samples are one stretch: a
+                     noisy floor keeps its last part (Tern #29220).
+       The rise of 3 and the return to 1 are from Levy et al. 2021 (doi:10.1038/s41746-020-00373-5). The
+       median of five, and the fall of `dropPct` before a split, are choices of this file. A clean fall
+       keeps each field of its event. */
+    var LEVEL_BACK = 1,
+      LEVEL_RISE = 3,
+      LEVEL_PAUSE = 10;
+    /* The stretches of rule 6 in evStart..end, as [start, end) pairs. */
+    function lowStretches(end) {
+      var all = [],
+        cur = null,
+        run = 0,
+        pause = 0;
+      for (var k = evStart; k < Math.min(end, n); k++) {
+        if (spo2[k] == null || blArr[k] == null) continue;
+        if (_sidesMedAt(spo2, k) > blArr[k] - dropPct) {
+          run = 0;
+          pause++;
+          continue;
+        }
+        if (!cur || pause >= LEVEL_PAUSE) all.push((cur = { from: k, last: k, best: 0 }));
+        pause = 0;
+        cur.last = k;
+        if (++run > cur.best) cur.best = run;
+      }
+      var isLow = function (k) {
+        return spo2[k] != null && blArr[k] != null && spo2[k] <= blArr[k] - dropPct;
+      };
+      return all
+        .map(function (c, at) {
+          var from = c.from,
+            to = c.last + 1;
+          if (at === 0) from = evStart;
+          else {
+            while (from < c.last && !isLow(from)) from++;
+            while (isLow(from - 1)) from--;
+          }
+          if (at === all.length - 1) to = end;
+          else while (to < end && (spo2[to] == null || blArr[to] == null || isLow(to))) to++;
+          return { from: from, to: to, best: c.best };
+        })
+        .filter(function (c) {
+          return c.best >= minSec;
+        });
+    }
+    /* `out` holds the stretches that set no lowest point. */
+    function scan(from, to, out) {
+      evStart = from;
+      evBaseline = blArr[from];
+      evMissing = 0;
+      evNadir = Infinity;
+      var inside = function (c) {
+        return k >= c.from && k < c.to;
+      };
+      for (var k = from; k < to; k++) {
+        if (k >= n || spo2[k] == null || blArr[k] == null) evMissing++;
+        else if (spo2[k] < evNadir && !(out && out.some(inside))) {
+          evNadir = spo2[k];
+          evNadirIdx = k;
+        }
+      }
+    }
+    function scoreEvent(end) {
+      var parts = lowStretches(end);
+      if (!parts.length && minSec <= 0) parts = [{ from: evStart, to: end, best: 0 }];
+      if (!parts.length) {
+        prevEnd = end;
+        return;
+      }
+      var to = parts[parts.length - 1].to,
+        before = prevEnd,
+        each = null;
+      /* The self-gate judges each stretch, and `eventOf` gives the event of those that pass. One stretch is
+         the whole event and carries nothing. */
+      if (parts.length > 1)
+        each = {
+          list: parts.map(function (c) {
+            scan(c.from, c.to);
+            return { startIdx: c.from, nadirIdx: evNadirIdx, endIdx: Math.min(n - 1, c.to) };
+          }),
+          eventOf: function (passes) {
+            var yes = parts.filter(function (_c, i) {
+                return passes[i];
+              }),
+              no = parts.filter(function (_c, i) {
+                return !passes[i];
+              }),
+              last = yes[yes.length - 1].to;
+            prevEnd = before;
+            scan(yes[0].from, last, no);
+            return eventTo(last);
+          }
+        };
+      scan(parts[0].from, to);
+      var had = events.length;
+      pushEvent(to);
+      if (each && events.length > had) /** @type {any} */ (events[had]).stretches = each;
+    }
+    function walkLevels() {
+      var endAt = null, // the end of rule 4, null while L is low
+        seenLow = false,
+        floor = 0,
+        high = null, // the highest L of the pause of rule 3, null until L has risen
+        highEnd = 0,
+        absent = 0;
+      function open(k, L) {
+        inEv = true;
+        evStart = k;
+        evBaseline = blArr[k];
+        endAt = null;
+        high = null;
+        floor = L;
+        seenLow = L <= blArr[k] - dropPct;
+      }
+      /* The end when the samples stop at `stop`: rule 4, else the first sample of the last stretch that
+         is not low (L can still be low there, from the samples before). Null when the last one is low. */
+      function endBefore(stop) {
+        if (endAt != null) return endAt;
+        var k = stop;
+        while (k - 1 > evStart && spo2[k - 1] > blArr[k - 1] - dropPct) k--;
+        return k < stop ? k : null;
+      }
+      function close(k) {
+        var end = endAt == null ? k : endAt;
+        end = Math.max(end, heldUntil(end));
+        scoreEvent(end);
+        inEv = false;
+        return Math.max(k, end);
+      }
+      for (var i = 0; i < n; i++) {
+        var bl = blArr[i];
+        // §∅: an absent sample, or one with no baseline, is neither low nor a recovery
+        if (spo2[i] == null || bl == null) {
+          absent++;
+          if (!inEv || absent !== DESAT_SIDES.MED_W + 1) continue;
+          endAt = endBefore(i - absent + 1);
+          if (endAt != null) i = close(i);
+          continue;
+        }
+        absent = 0;
+        var L = _sidesMedAt(spo2, i),
+          low = spo2[i] <= bl - dropPct; // inclusive: a dip of EXACTLY dropPct counts (ODI-4 = ≥4 %)
+        if (!inEv) {
+          if (low) open(i, L);
+          continue;
+        }
+        if (L <= bl - dropPct) {
+          seenLow = true;
+          endAt = null;
+        } else if (!low) {
+          if (!seenLow) {
+            inEv = false;
+            continue;
+          }
+          if (endAt == null) endAt = i;
+        }
+        if (high == null && L < floor) floor = L;
+        if (high == null ? L >= floor + LEVEL_RISE : L > high) {
+          high = L;
+          highEnd = endAt == null ? i : endAt;
+        }
+        if (high != null && low && L <= high - dropPct) {
+          scoreEvent(highEnd);
+          open(i, L);
+          continue;
+        }
+        if (L >= bl - LEVEL_BACK) i = close(i);
+      }
+      if (inEv) {
+        endAt = endBefore(n - absent);
+        if (endAt == null) scoreEvent(n);
+        else close(n);
+      }
+      inEv = false;
+    }
+    /* `closeRule: 'sample'` keeps the close from before the level: the first sample above the limit ends
+       the event. Only the count for the Lapat estimate asks for it (`odi3u` in processNight). */
+    var byLevel = exitPct != null && exitPct === dropPct && opts.closeRule !== 'sample';
+    if (byLevel) walkLevels();
+    for (var i = 0; i < n && !byLevel; i++) {
       var bl = blArr[i];
       // §∅: an absent sample is not a desaturation to 0 — skip it entirely.
       // (`null <= bl - dropPct` is TRUE; without this a dropout opens an event
@@ -8996,18 +9315,17 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     return kept;
   }
 
-  function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, fallSec) {
+  function detectODI(spo2, drop, n, blArr, pulseSeries, lookedSec, fallSec, rules) {
     // ODI = ceiling-baseline desaturations ≥ drop% lasting ≥10s, per hour. Routed through the
-    // ONE primitive with a SIMPLE re-rise close (exitPct === drop) so the count is event-for-
-    // event identical to the v22.36 reference detector — ODI-4/ODI-3 are UNCHANGED by the
-    // unification, while every satellite metric now scores the SAME events. (DEX-EVENT-UNIFY A)
+    // ONE primitive with the LEVEL close (exitPct === drop, `walkLevels`), so every metric of the
+    // count family scores the SAME events. (DEX-EVENT-UNIFY A)
     // FINDING 1: optional pulseSeries → artifact-gate the events (the ODI-3 path passes it). ODI-4
     // stays UNGATED here on purpose — processNight subtracts its artifacts via desat.artifactCount,
     // so gating here too would double-subtract. Back-compat: param is LAST + optional (absent ⇒
     // ungated, byte-identical to the old signature for every existing caller/test).
     var events = pulseSeries
       ? detectDesatEventsGated(spo2, { dropPct: drop, exitPct: drop, blArr: blArr }, pulseSeries, fallSec)
-      : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr });
+      : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr, closeRule: rules && rules.closeRule, twoSides: rules ? rules.twoSides : undefined });
     /* §∅ N1-03 — `Math.max(hrs, 0.01)` TURNED "NO MEASURED HOURS" INTO A DENOMINATOR (residue
        2026-11-15-oxydex-detectodi-publishes-zero-over-all-null). `n` is the MEASURED sample count
        since the caller stopped passing `rows.length` (the ANALYZABLE HOURS note at the call site),
@@ -9029,7 +9347,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        signal. Published beside the count so the unjudged span is a number, not a silence. */
     var unjudged = 0;
     for (var ui = 0; ui < spo2.length; ui++) if (blArr && blArr[ui] == null && spo2[ui] != null) unjudged++;
+    // Written only when the gate left an event out, so a night with none keeps its bytes.
+    var left = /** @type {any} */ (events).leftOut;
     return {
+      ...(left && left.n ? { artifactExcluded: left.n, artifactFastFall: left.fast, rateUngated: +((events.length + left.n) / Math.max(hrs, 0.01)).toFixed(1) } : {}),
       count: events.length,
       rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1),
       // DESAT-SIDES — the events that the two-sides rule removed as a change of level.
@@ -9186,7 +9507,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         return x + y;
       }, 0) / kept.length
     );
-    var spread = Math.max.apply(null, kept) - Math.min.apply(null, kept);
+    var spread = maxOf(kept) - minOf(kept);
     var regularity = intervals.length ? kept.length / intervals.length : 0;
     var pattern = null;
     if (regularity >= 0.8 && avgInterval >= 50 && avgInterval <= 75 && spread <= 6) pattern = 'REGULAR';
@@ -10229,13 +10550,45 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
      drop:4 set. Returns the SURVIVING (non-artifact) events. With no pulse series the fall-rate
      test alone judges them, because it reads SpO2 only (Tern #24884). */
+  /* THE GATE JUDGES EACH STRETCH, NOT THE FIRST EDGE OF THE EVENT (Tern #29220, #29255). An event of the
+     level close can hold more than one stretch of 10 s. One fast fall at its start took the whole event
+     out, with each slow fall behind it. It is an artifact only when no stretch passes. Else it goes from
+     the start of the first stretch that passes to the end of the last one. A stretch that does not pass
+     sets no lowest point, and its seconds stay in the duration when it lies between two that pass. Moves
+     `e` to that event, removes `stretches`, and returns the verdict. */
+  function gateStretches(e, pulseSeries, spo2, fallSec) {
+    var each = /** @type {any} */ (e).stretches;
+    delete (/** @type {any} */ (e).stretches);
+    var verdicts = (each ? each.list : [e]).map(function (c) {
+      return selfGateDesat({ onset: c.startIdx, nadirIdx: c.nadirIdx, endIdx: c.endIdx }, pulseSeries, spo2, fallSec);
+    });
+    var passes = verdicts.map(function (v) {
+      return !v.artifact;
+    });
+    var out = verdicts[Math.max(0, passes.indexOf(true))];
+    if (each && passes.indexOf(true) >= 0 && passes.indexOf(false) >= 0) Object.assign(e, each.eventOf(passes));
+    delete out.nadirIdx;
+    delete out.endIdx;
+    return out;
+  }
+  /* How many events the self-gate left out, and how many of them for the speed of the fall. The gate
+     assumes that a fast fall is not real, so each surface names the count and the reason. */
+  function leftOutCounts(events) {
+    var out = { n: 0, fast: 0 };
+    events.forEach(function (e) {
+      if (!e.artifact) return;
+      out.n++;
+      if (e.reason === 'nonphysiologic-kinetics') out.fast++;
+    });
+    return out;
+  }
   function detectDesatEventsGated(spo2, opts, pulseSeries, fallSec) {
     var events = detectDesatEvents(spo2, opts);
     var gated = events.filter(function (e) {
-      /** @type {any} */ (e).onset = e.startIdx;
-      selfGateDesat(e, pulseSeries, spo2, fallSec);
+      Object.assign(e, gateStretches(e, pulseSeries, spo2, fallSec));
       return !(/** @type {any} */ (e).artifact);
     });
+    /** @type {any} */ (gated).leftOut = leftOutCounts(events);
     /** @type {any} */ (gated).levelChangeCount = /** @type {any} */ (events).levelChangeCount;
     return gated;
   }
@@ -10312,6 +10665,14 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var _nadirRaw = detectDesatEvents(spo2, { dropPct: _odiDropOf(odiDrop), exitPct: _odiDropOf(odiDrop), blArr: blArr });
     var levelChangeCount = /** @type {any} */ (_nadirRaw).levelChangeCount;
     var _stamped = _oxyStampsMove(rows);
+    /* The gate can move the start of an event, so it runs before the map below reads the start. */
+    var fallSec = _oxyFallSec(rows);
+    var pulseSeries = rows.map(function (r) {
+      return r.hr;
+    });
+    var _verdicts = _nadirRaw.map(function (e) {
+      return gateStretches(e, pulseSeries, spo2, fallSec);
+    });
     var nadirEvents = _nadirRaw.map(function (e) {
       /* METRIC AUDIT D9 — this map dropped the gap facts of the detector, so each exported event said
          "unknown". The detector counts the rows with no reading. A second with no ROW is in the stamps
@@ -10352,13 +10713,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     //    downstream consumer (O2HR efficiency, nadir trend, IEI, recovery-CV, the
     //    Integrator's event synthesis) inherits the exclusion automatically;
     //    `eventsAll` retains the flagged set for the UI (shown struck-through). ──
-    var fallSec = _oxyFallSec(rows);
-    var pulseSeries = rows.map(function (r) {
-      return r.hr;
-    });
-    nadirEvents.forEach(function (ev) {
-      /** @type {any} */ (ev).onset = ev.startIdx;
-      selfGateDesat(ev, pulseSeries, spo2, fallSec);
+    nadirEvents.forEach(function (ev, i) {
+      Object.assign(ev, _verdicts[i]);
     });
     var artifactCount = nadirEvents.filter(function (e) {
       return /** @type {any} */ (e).artifact;
@@ -10574,7 +10930,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     }
     var decCapacity = rollingMeans.length > 1 ? 0 : null;
     if (rollingMeans.length > 1) {
-      var peakMean = Math.max.apply(null, rollingMeans);
+      var peakMean = maxOf(rollingMeans);
       var minAfterPeak = peakMean;
       var pastPeak = false;
       for (var i = 0; i < rollingMeans.length; i++) {
@@ -11206,7 +11562,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
 
   /* ── DXO-1 · THE SAME NIGHT UNDER THE OTHER COMMON ODI CRITERION (board #14007, plan #14017) ──────────
      The headline ODI-3/ODI-4 (`detectODI`) scores a dip against the trailing p90 CEILING of the last
-     300 s and closes it on the first re-rise. That ceiling is deliberate (v22.36, DEX-EVENT-UNIFY): dense
+     300 s and closes it on the level (`walkLevels`). That ceiling is deliberate (v22.36, DEX-EVENT-UNIFY): dense
      severe desaturations cannot drag it down. Much oximetry software scores a different criterion — the
      trailing MEAN of the last 120 s, frozen at onset, and a run that stays at or below `B − drop` for
      10 to 120 s. A mean sits below a p90 ceiling, so on a night whose SpO2 wanders by 3 % the two
@@ -13291,15 +13647,207 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   //         dfa (DFA α1), rmssd, age (optional, defaults 45)
   // Formula: Uth-Sørensen (2004): VO2max = 15.3 × (HRmax/HRrest)
   // Confidence: high if HRfloor plausible (40-65), low if maxHr noisy
-  function computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, age) {
+  /* THE LIMITS OF THE PERSON (board #29280, section 2). A beta blocker, atrial fibrillation or an age below 18
+     takes the meaning from the VO₂ estimate, the zones or the readiness score. The number is then null, and the
+     record holds ONE neutral reason. The words name a medicine or a diagnosis, and this record goes into the
+     exported file, so the page makes the words from the profile of today (`oxyShownNight`, Tern #29445). */
+  // `lim` is optional: the limits of one night, where an ECG screen of that night counts too.
+  var LIMIT_REASON = 'profile-limit';
+  function _oxyRefusal(key, lim) {
+    var L = lim || _ui.profileLimits(),
+      r = L && L[key];
+    return !!r && r.action === 'refuse';
+  }
+  function oxyLimitVo2(v, lim) {
+    return v && _oxyRefusal('vo2', lim) ? { vo2est: null, vo2Low: null, vo2High: null, hrRest: v.hrRest != null ? v.hrRest : null, hrMax: null, absentReason: LIMIT_REASON } : v;
+  }
+  function oxyLimitKarv(k, lim) {
+    if (!k) return k;
+    var L = lim || _ui.profileLimits();
+    if (_oxyRefusal('zones', lim))
+      k = Object.assign({}, k, { hrMax: null, hrr: null, zones: null, allZones: [], recZones: [], mafHR: null, mafAdj: null, lthr: null, lthrNote: null, zonesReason: LIMIT_REASON });
+    // The MAF rate comes from the age alone, so an entered highest rate does not repair it for a beta blocker.
+    if (_oxyMafRefused(L) && k.mafHR != null) k = Object.assign({}, k, { mafHR: null, mafAdj: null });
+    if (_oxyRefusal('hrvScore', lim))
+      k = Object.assign({}, k, {
+        readiness: null,
+        readinessBasis: null,
+        readinessDriver: null,
+        readinessTier: null,
+        readinessColor: 'neutral',
+        scores: null,
+        trainingNote: null,
+        readinessReason: LIMIT_REASON
+      });
+    return k;
+  }
+  function _oxyMafRefused(L) {
+    return !!(
+      L &&
+      L.heartRate &&
+      L.heartRate.reasons.some(function (r) {
+        return r.why === 'beta-blocker';
+      })
+    );
+  }
+  /* EACH NUMBER THAT A LIMIT REFUSES, ONE TABLE for the page and for the exported file. A row is
+     [path in the night, path in the exported night]. The spike rows stand under `hrv`: a spike is a rise of the
+     pulse in a few seconds, and in atrial fibrillation the pulse makes such a rise with no arousal. */
+  var OXY_LIMIT_PATHS = {
+    vo2: [
+      ['vo2est.vo2est', 'newMetrics.vo2est.vo2est'],
+      ['vo2est.vo2Low', 'newMetrics.vo2est.vo2Low'],
+      ['vo2est.vo2High', 'newMetrics.vo2est.vo2High'],
+      ['vo2est.hrMax', 'newMetrics.vo2est.hrMax']
+    ],
+    zones: [
+      ['karv.zones', 'newMetrics.karv.zones'],
+      ['karv.allZones', 'newMetrics.karv.allZones'],
+      ['karv.recZones', 'newMetrics.karv.recZones'],
+      ['karv.hrMax', 'newMetrics.karv.hrMax'],
+      ['karv.hrr', 'newMetrics.karv.hrr'],
+      ['karv.lthr', 'newMetrics.karv.lthr'],
+      ['karv.lthrNote', 'newMetrics.karv.lthrNote'],
+      ['karv.mafHR', 'newMetrics.karv.mafHR'],
+      ['karv.mafAdj', 'newMetrics.karv.mafAdj']
+    ],
+    maf: [
+      ['karv.mafHR', 'newMetrics.karv.mafHR'],
+      ['karv.mafAdj', 'newMetrics.karv.mafAdj']
+    ],
+    hrvScore: [
+      ['karv.readiness', 'newMetrics.karv.readiness'],
+      ['karv.readinessBasis', 'newMetrics.karv.readinessBasis'],
+      ['karv.readinessDriver', 'newMetrics.karv.readinessDriver'],
+      ['karv.readinessTier', 'newMetrics.karv.readinessTier'],
+      ['karv.scores', 'newMetrics.karv.scores'],
+      ['karv.trainingNote', 'newMetrics.karv.trainingNote']
+    ],
+    hrv: [
+      ['hrv.hrSdnn', 'hrv.hrSdnn'],
+      ['hrv.hrSdnnProxy', 'hrv.hrSdnnProxy'],
+      ['hrv.sdsd', 'hrv.sdsd'],
+      ['hrv.pnn3', 'hrv.pnn3'],
+      ['hrv.rmssd', 'hrv.rmssd'],
+      ['hrv.rsaProxy', 'hrv.rsaProxy'],
+      ['hrAdv.rmssd', 'hrAdvanced.rmssd'],
+      ['hrAdv.hrIQR', 'hrAdvanced.hrIQR'],
+      ['hrProf.decCapacity', 'hrProfile.decCapacity'],
+      ['hrProf.apEn', 'hrProfile.apEn'],
+      ['poincare', 'newMetrics.poincare'],
+      ['respRate', 'newMetrics.respRate'],
+      ['hrFreq', 'newMetrics.hrFreqBands'],
+      ['rmssdArc', 'newMetrics.rmssdArc'],
+      ['hrCV', 'newMetrics.hrCV'],
+      ['hrAsym', 'newMetrics.hrAsymmetry'],
+      ['hrEnt', 'research.hrEnt'],
+      // The stage estimates read the spread of the pulse, and the dip reads its slow and its fast parts.
+      ['stageProxy', 'newMetrics.stageProxy'],
+      [null, 'ecgFusion.stageProxyContext'],
+      ['hrnDip', 'research.hrnDip'],
+      ['rolling.intraNightNSI', 'research.rolling.intraNightNSI'],
+      ['spikes', 'hr_spikes'],
+      ['period', 'research.period'],
+      ['spkDecay', 'newMetrics.spikeDecay'],
+      ['o2hrEff', 'newMetrics.o2hrEff'],
+      ['spkUnder', 'newMetrics.spikeUndershoot'],
+      ['spkRise', 'newMetrics.spikeRiseRate'],
+      ['spk50Rec', 'newMetrics.spk50Rec'],
+      ['ssi', 'research.ssi'],
+      ['cross.autoArousalIdx', 'crossSignal.autoArousalIdx'],
+      ['cross.divergeCount', 'crossSignal.divergeCount'],
+      ['cross.divergePct', 'crossSignal.divergePct'],
+      ['comp.nsi', 'composite.nsi'],
+      ['comp.nsiComponents', 'composite.nsiComponents'],
+      ['comp.sfi', 'composite.sfi'],
+      ['comp.couplingScore', 'composite.couplingScore'],
+      ['summary', 'summary'],
+      ['flags', 'flags'],
+      [null, 'ecgFusion.realHRV.rmssd'],
+      [null, 'ecgFusion.realHRV.sdnn'],
+      [null, 'ecgFusion.realHRV.pnn50']
+    ],
+    hrApnea: [
+      [null, 'ecgFusion.ecgApnea'],
+      [null, 'ecgFusion.respRateInstability']
+    ],
+    lapat: [
+      ['ahiEst.ahiLapatA2a', 'research.ahiEst.ahiLapatA2a'],
+      ['ahiEst.ahiODI4', 'research.ahiEst.ahiODI4'],
+      ['ahiEst.ahiKulkas', 'research.ahiEst.ahiKulkas']
+    ],
+    classes: [
+      ['stab.grade', 'sleepStability.grade'],
+      ['sbii.sbiiQ', 'sbii.sbiiQ'],
+      ['pred3p.pred3pQ', 'pred3p.pred3pQ'],
+      ['summary', 'summary'],
+      ['flags', 'flags']
+    ]
+  };
+  // A copy of the night with null at each path of one group. A part that the night does not have stays absent.
+  function oxyWithout(n, group) {
+    var v = Object.assign({}, n);
+    OXY_LIMIT_PATHS[group].forEach(function (row) {
+      var p = row[0] ? row[0].split('.') : [];
+      if (p.length === 1 && p[0] !== 'summary' && p[0] !== 'flags') v[p[0]] = null;
+      else if (p.length === 2 && v[p[0]]) {
+        var o = {};
+        o[p[1]] = null;
+        v[p[0]] = Object.assign({}, v[p[0]], o);
+      }
+    });
+    return v;
+  }
+  /* The block of the exported night: the raw values stay in the file, and this list names each one that the
+     profile refused. It has one neutral reason and no word about the cause. No limit gives no block. */
+  function oxyProfileLimitBlock(lim, before) {
+    var out = before && Array.isArray(before.refused) ? before.refused.slice() : [];
+    if (lim) {
+      var groups = ['vo2', 'zones', 'hrvScore', 'hrv', 'hrApnea', 'lapat'].filter(function (k) {
+        return _oxyRefusal(k, lim);
+      });
+      if (_oxyMafRefused(lim)) groups.push('maf');
+      if (lim.oximetry && !lim.oximetry.classOk) groups.push('classes');
+      groups.forEach(function (g) {
+        OXY_LIMIT_PATHS[g].forEach(function (row) {
+          if (out.indexOf(row[1]) < 0) out.push(row[1]);
+        });
+      });
+    }
+    return out.length ? { reason: LIMIT_REASON, refused: out } : null;
+  }
+  /* A finding of the summary can come from a refused number. It leaves the list, and the score and the sentence
+     are made again from the findings that stay. A summary with no such finding does not change. */
+  function oxySummaryWithout(v, keys) {
+    var s = v.summary;
+    if (!s || !Array.isArray(s.ranked)) return s;
+    var ranked = s.ranked.filter(function (m) {
+      return !m || keys.indexOf(m.key) < 0;
+    });
+    return ranked.length === s.ranked.length ? s : _oxySummaryOf(v, ranked);
+  }
+  /* ONE HIGHEST RATE. A rate that the user entered (above 100) comes first, and the age formula is second. The
+     load of a night and the zones used the age formula also when a measured rate stood in the profile. */
+  function oxyHrMaxOf(age, ageAssumed) {
+    var e = UP && UP.hrmaxOverride > 100 ? UP.hrmaxOverride : null;
+    return e != null
+      ? { v: e, source: 'your entry', entered: true }
+      : { v: Math.round(208 - 0.7 * age), source: 'Age formula (Tanaka 2001)' + (ageAssumed ? ' · age ' + age + ' assumed' : ''), entered: false };
+  }
+  function oxyVo2Label(vo2, age, ageAssumed) {
+    return vo2 >= 42 ? 'Top-25% for age ' + age + (ageAssumed ? ' (assumed)' : '') : vo2 >= 35 ? 'Above average' : vo2 >= 30 ? 'Average' : 'Below average';
+  }
+
+  // `ageGiven` === false: the caller passes a default age that nobody entered.
+  function computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, age, ageGiven) {
     if (!hrv) return null;
     var n = rows.length;
     if (n < 1800) return null; // need ≥1hr recording
 
     // ∅ ABSENCE-SURVEY d465645b6edd: an unentered age is an ASSUMPTION, not a measurement. The estimate is kept
     // (reduced coverage annotates) but names the assumed age, carries `ageAssumed`, and loses confidence.
-    var ageAssumed = !(age > 0);
-    if (ageAssumed) age = 49; // default to space profile age
+    var ageAssumed = !(age > 0) || ageGiven === false;
+    if (!(age > 0)) age = 49; // default to space profile age
 
     // ── Step 1: HRrest proxy = nocturnal HR floor ──────────────────
     // Use 5th percentile of motion-free HR as proxy (more robust than absolute min)
@@ -13328,12 +13876,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
 
     // ── Step 2: HRmax estimate ─────────────────────────────────────
     // Tanaka 2001: HRmax = 208 - 0.7 × age  (SD ≈ 7 bpm)
-    var hrMaxAge = Math.round(208 - 0.7 * age);
-
-    // Nocturnal max is NOT exercise HRmax; use age formula as primary
-    // but use nocturnal max as a floor check
-    var hrMax = hrMaxAge; // age formula is more reliable
-    var hrMaxSource = 'Age formula (Tanaka 2001)';
+    // The highest rate of a night is NOT an exercise HRmax, so it is not used here.
+    var _hm = oxyHrMaxOf(age, ageAssumed),
+      hrMax = _hm.v,
+      hrMaxSource = _hm.source;
 
     // ── Step 3: VO2max — Uth-Sørensen formula ─────────────────────
     // VO2max (ml/kg/min) = 15.3 × (HRmax / HRrest)
@@ -13394,7 +13940,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var vo2Low = +(vo2est - see).toFixed(1);
     var vo2High = +(vo2est + see).toFixed(1);
 
-    return {
+    return oxyLimitVo2({
       vo2est: vo2est,
       vo2Low: vo2Low,
       vo2High: vo2High,
@@ -13410,10 +13956,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       rmssdAdj: rmssdAdj,
       rmssdNote: rmssdNote,
       formula: 'Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)',
-      label: vo2est >= 42 ? 'Top-25% for age ' + age + (ageAssumed ? ' (assumed)' : '') : vo2est >= 35 ? 'Above average' : vo2est >= 30 ? 'Average' : 'Below average',
+      label: oxyVo2Label(vo2est, age, ageAssumed),
       ageAssumed: ageAssumed,
       disclaimer: 'Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only.'
-    };
+    });
   }
 
   // computeBPProjection REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from
@@ -13434,7 +13980,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   //   Z5 VO2max    90–100% HRR
   // Next-Day Readiness: composite of SpO2 quality, HRV, sleep duration,
   //   hypoxic load, RMSSD, and HR floor — scaled 0–100
-  function computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, age, durationMinHint) {
+  function computeKarvonenZones(rows, hrv, vo2est, odi4, hypDose, sleepArch, stageProxy, age, durationMinHint, ageGiven) {
     if (!hrv) return null;
     var n = rows ? rows.length : 0;
     // Only require rows if we can't get hrRest from profile override or stored vo2est
@@ -13446,8 +13992,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        at all, so no surface could say the number rested on one. This mirrors `computeVO2maxEstimate`
        above: the estimate is KEPT (reduced coverage annotates), it names the age it used and it
        carries `ageAssumed`. */
-    var ageAssumed = !(age > 0);
-    if (ageAssumed) age = 49; // default to space profile age
+    var ageAssumed = !(age > 0) || ageGiven === false;
+    if (!(age > 0)) age = 49; // default to space profile age
 
     // ── HRrest: prefer manual entry, then vo2est, then recompute ──
     var hrRest;
@@ -13474,8 +14020,9 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     }
     if (hrRest < 30 || hrRest > 80) return null;
 
-    // ── HRmax via Tanaka ──────────────────────────────────────────
-    var hrMax = Math.round(208 - 0.7 * age);
+    // ── HRmax: the entry of the user, else Tanaka ─────────────────
+    var _hm = oxyHrMaxOf(age, ageAssumed),
+      hrMax = _hm.v;
     var hrr = hrMax - hrRest; // Heart Rate Reserve
 
     // ── Zone boundaries (Karvonen) ────────────────────────────────
@@ -13730,7 +14277,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     var lthr = Math.round(hrMax * 0.88);
     var lthrNote = 'Zone 4 top ≈ LTHR. Confirm with field test (30-min max effort, avg last 20 min).';
 
-    return {
+    return oxyLimitKarv({
       hrRest: hrRest,
       hrMax: hrMax,
       hrr: hrr,
@@ -13750,8 +14297,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       lthrNote: lthrNote,
       ageUsed: age,
       ageAssumed: ageAssumed,
-      method: 'Karvonen HRR (ACSM 2022) · Tanaka HRmax · MAF 180-formula' + (ageAssumed ? ' · age 49 ASSUMED (not entered)' : '')
-    };
+      method: 'Karvonen HRR (ACSM 2022) · ' + (_hm.entered ? 'HRmax you entered' : 'Tanaka HRmax') + ' · MAF 180-formula' + (ageAssumed ? ' · age ' + age + ' ASSUMED (not entered)' : '')
+    });
   }
 
   // ═══════════════════════════════════════════
@@ -14419,10 +14966,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
               var corrected = +(base + (v.dfaAdj || 0) + v.rmssdAdj).toFixed(1);
               if (corrected !== v.vo2est) v = Object.assign({}, v, { vo2est: corrected });
             }
-            return v;
+            return oxyLimitVo2(v); // the profile of today also limits a night from an older export
           })(),
           bpProj: (obj.newMetrics || {}).bpProj || null,
-          karv: (obj.newMetrics || {}).karv || null,
+          karv: oxyLimitKarv((obj.newMetrics || {}).karv || null),
+          ...(obj.profileLimit && Array.isArray(obj.profileLimit.refused) ? { profileLimit: obj.profileLimit } : {}),
           // fields not yet exported (computed from raw rows only)
           ct94: null,
           extras: null,
@@ -15037,12 +15585,18 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   // Per-night node-export ELEMENT — the single source of the export shape, shared
   // by oxydex-app.js exportJSON AND OxyDex.compute. opts: { provenance, kernel,
   // ecgFusion, ansAge, code }. compute() passes ecgFusion/ansAge = null (no paired ECG).
+  // The keys of the falls that the self-gate left out of one index. A night with none carries no key.
+  function odiLeftOutKeys(odi) {
+    if (!(odi.artifactExcluded > 0)) return {};
+    return { artifactExcluded: odi.artifactExcluded, ...(odi.artifactFastFall != null ? { artifactFastFall: odi.artifactFastFall } : {}) };
+  }
   function oxyBuildNightElement(n, opts) {
     opts = opts || {};
     var _prov = opts.provenance !== undefined ? opts.provenance : null;
     var _kernel = opts.kernel !== undefined ? opts.kernel : null;
     var _ecgFusion = opts.ecgFusion !== undefined ? opts.ecgFusion : null;
     var _ansAge = opts.ansAge !== undefined ? opts.ansAge : null;
+    var _limit = oxyProfileLimitBlock(opts.limits, n.profileLimit);
     return {
       date: n.date,
       t0Ms: n.t0Ms != null ? n.t0Ms : null,
@@ -15068,6 +15622,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
          A caller that does not ask gets the same bytes as before the key existed. */
       ...(opts.rich ? _oxySqKeys(n, _ecgFusion) : {}),
       ...(n.absentReasons ? { absentReasons: n.absentReasons } : {}),
+      ...(_limit ? { profileLimit: _limit } : {}),
       ...(n.sessionSplit ? { sessionSplit: n.sessionSplit } : {}),
       ...(n.startSource ? { startSource: n.startSource } : {}),
       ...(Array.isArray(n.clockSeams) && n.clockSeams.length ? { clockSeams: n.clockSeams } : {}),
@@ -15082,8 +15637,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
          desaturations that survived the perfusion self-gate; a reader of `{ rate, count }` alone
          cannot tell 36 events from 48 events with 12 struck. The key is written only when the gate
          struck one, which is the same condition under which the night object carries it. */
-      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count, ...(n.odi4.artifactExcluded > 0 ? { artifactExcluded: n.odi4.artifactExcluded } : {}) } : null,
-      odi3: n.odi3 ? { rate: n.odi3.rate, count: n.odi3.count } : null,
+      odi4: n.odi4 ? { rate: n.odi4.rate, count: n.odi4.count, ...odiLeftOutKeys(n.odi4) } : null,
+      odi3: n.odi3 ? { rate: n.odi3.rate, count: n.odi3.count, ...odiLeftOutKeys(n.odi3) } : null,
       hrv: n.hrv,
       hypoxicBurden: n.hb,
       // roadmap §3 — per-instance lineage for the four headline metrics (keyed by registry id)
@@ -16618,6 +17173,14 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     computeSleepStageProxy,
     computeSleepWake,
     computeVO2maxEstimate,
+    oxyLimitVo2,
+    oxyLimitKarv,
+    OXY_LIMIT_PATHS,
+    oxyWithout,
+    oxyProfileLimitBlock,
+    oxySummaryWithout,
+    oxyHrMaxOf,
+    oxyVo2Label,
     computeKarvonenZones,
     computeSBII,
     computePRED3p,
