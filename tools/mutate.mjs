@@ -917,6 +917,27 @@ export function subtractEnvRed(v, envRed) {
   return { verdict: 'KILLED', killers: ks };
 }
 
+/* ONE WORKER TREE'S SHARE OF A FILE, and the restore it owes at the end.
+
+   🔴 THE POOL OUTLIVES THE FILE. `workerPool()` is built once per run, and until 2026-12-28 no code
+   put the source back after the last mutant, so each worker kept one mutant of file N while file N+1
+   was judged. Measured 2026-12-28 on a two-file run: `oxydex-util.js` ended, the clean worker
+   baseline of `oxydex-dsp.js` then had one red group, and `subtractEnvRed` turned each kill by that
+   group alone into INVALID. Only worker 1 runs the baseline, so a leftover in another worker has no
+   sign at all and makes false kills.
+
+   `step(wAbs)` tests one mutant and returns false when none is left. The restore is in `finally`, so
+   a step that throws owes it too. Unlink first, for the reason written at the mutant write: before
+   the first mutant `wAbs` is a hard link to the caller's own source. */
+export async function drainWorker(wAbs, original, step) {
+  try {
+    while (await step(wAbs));
+  } finally {
+    rmSync(wAbs, { force: true });
+    writeFileSync(wAbs, original);
+  }
+}
+
 /* The refusal a file earns when its OWN clean baseline is not green, with every number in it. Pure
    and exported so the selftest pins the message, rather than a sweep discovering it hours in.
 
@@ -2712,11 +2733,10 @@ async function runFile(file) {
            the second instance after `killedMutants`). */
       }
       let next = 0;
-      const worker = async (dir) => {
-        const wAbs = join(dir, file);
-        for (;;) {
+      const worker = (dir) =>
+        drainWorker(join(dir, file), original, async (wAbs) => {
           const i = next++;
-          if (i >= picked.length) return;
+          if (i >= picked.length) return false;
           /* UNLINK FIRST — LOAD-BEARING. The worker tree is HARD LINKS, so `wAbs` and the repo's own
              copy are the SAME inode: writing through it would mutate the source under test, with
              JOBS workers corrupting the file they are measuring. Removing the link first breaks the
@@ -2725,8 +2745,8 @@ async function runFile(file) {
           rmSync(wAbs, { force: true });
           beginMutant(picked[i], wAbs);
           classify(await runSuiteAsync(sel(picked[i]), dir, timeoutMs, quarantineMs), picked[i]);
-        }
-      };
+          return true;
+        });
       await Promise.all(trees.map(worker));
     } else {
       for (const mu of picked) {
@@ -4482,6 +4502,55 @@ function selftest() {
     try {
       rmSync(dir, { recursive: true, force: true });
     } catch {}
+  }
+
+  /* A WORKER GIVES THE SOURCE BACK BEFORE THE NEXT FILE. The pool is shared by each file of a run, so
+     a mutant left behind is an input of the next file's verdicts. In a child, because this selftest
+     is synchronous. `caller.js` is a hard link of the worker's file, as `cp -al` makes it. */
+  {
+    const dir = mkdtempSync(join(tmpdir(), 'mutate-drain-'));
+    const probe = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { drainWorker } from ${JSON.stringify(import.meta.url)};
+         import { linkSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+         const [caller, w] = [process.argv[1] + '/caller.js', process.argv[1] + '/worker.js'];
+         const one = async (muts, throwAt) => {
+           rmSync(w, { force: true }); writeFileSync(caller, 'clean'); linkSync(caller, w);
+           const seen = []; let i = 0, threw = false;
+           try {
+             await drainWorker(w, 'clean', async (f) => {
+               if (i === throwAt) throw new Error('planted');
+               if (i >= muts.length) return false;
+               rmSync(f, { force: true }); writeFileSync(f, muts[i++]); seen.push(readFileSync(f, 'utf8'));
+               return true;
+             });
+           } catch { threw = true; }
+           return { seen, threw, worker: readFileSync(w, 'utf8'), caller: readFileSync(caller, 'utf8'), links: statSync(caller).nlink };
+         };
+         console.log(JSON.stringify([await one(['m1', 'm2'], -1), await one(['m1', 'm2'], 1), await one([], -1)]));`,
+        dir
+      ],
+      { encoding: 'utf8', timeout: 30000 }
+    );
+    let r = [];
+    try {
+      r = JSON.parse(probe.stdout);
+    } catch {}
+    ck('drainWorker · the child reported three runs', r.length + ' ' + String(probe.stderr).slice(0, 160), '3 ');
+    ck('drainWorker · control: each mutant was on disk when its step ran', (r[0] ? r[0].seen : []).join(), 'm1,m2');
+    ck('🔴 drainWorker · the worker holds the SOURCE after the last mutant', r[0] && r[0].worker, 'clean');
+    ck('🔴 drainWorker · a step that throws owes the same restore, and the throw still reaches the caller', r[1] && r[1].threw + ' ' + r[1].seen + ' ' + r[1].worker, 'true m1 clean');
+    ck('drainWorker · the caller tree is not written', r.map((x) => x.caller).join(), 'clean,clean,clean');
+    ck('drainWorker · a worker that gets no mutant ends with the source, written beside the hard link and not through it', r[2] && r[2].worker + ' ' + r[2].links, 'clean 1');
+    ck(
+      'WIRING · the pool path runs each worker through drainWorker',
+      /const worker = \(dir\) =>\s+drainWorker\(join\(dir, file\), original,/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')),
+      true
+    );
+    rmSync(dir, { recursive: true, force: true });
   }
 
   /* THE CLI IS NOT A SIDE EFFECT OF AN IMPORT. A sibling tool that wants the matcher imports this
