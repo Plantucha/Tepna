@@ -25,6 +25,7 @@ from cpap_ingest import GapCounters
 import telemetry
 
 DEFAULT_INTERVAL_MS = 40  # 25 Hz, the rate of the card's own BRP channels
+DEFAULT_FLOW_EPS_LPS = 0.1  # |flow| at or below this is quiet — see TherapyEndSink for why it is not higher
 
 _log = logging.getLogger("tepna.cpap")
 
@@ -85,9 +86,9 @@ class TherapyEndSink:
     sat flat at -0.01 L/s and pressure at 0.4 cmH₂O, while real breathing swings tens of L/min.)
 
     A sample is QUIET when |flow| <= `flow_eps`, OR when it repeats the previous sample exactly. A stop
-    is `hold_s` CONTINUOUS seconds of quiet samples, timed from SAMPLE COUNT at the stream's own rate
-    rather than wall clock, so a stalled link cannot age the timer while no data arrives — a dropped
-    link must not read as "therapy ended".
+    is `hold_s` CONTINUOUS seconds of quiet samples. Each sample adds its own interval, so the time comes
+    from the samples and not from the wall clock. A stalled link cannot age the timer while no data
+    arrives: a dropped link must not read as "therapy ended".
 
     🔴 WHY "REPEATS EXACTLY" COUNTS AS QUIET. With the blower stopped the AS11 FREEZES flow at one value,
     and that value is an offset that differs per night, not zero. Measured 2026-10-18 over the 55 live
@@ -99,43 +100,48 @@ class TherapyEndSink:
     ⚠️ `hold_s` is deliberately LONG (default 120 s). A genuine apnea is also silent, and a breath
     hold or a mask-off pause is silent; ending a night's recording on a 10-second quiet spell is a
     far worse failure than stopping late. Never tune this below the longest apnea worth recording.
+
+    ⚠️ `flow_eps` must stay BELOW THE PEAK of a calm breath, or `hold_s` of quiet sleep reads as the end.
+    A sine breath of 0.5 L at 15 per minute has a peak of 0.39 L/s, so the old default of 0.5 ended the
+    stream of a calm sleeper. The frozen-value rule finds an idle offset above the limit, so the limit
+    does not have to cover one.
     """
 
-    def __init__(self, should_stop, *, flow_eps=0.5, hold_s=120.0, on_end=None):
+    def __init__(self, should_stop, *, flow_eps=DEFAULT_FLOW_EPS_LPS, hold_s=120.0, on_end=None):
         self._should_stop = should_stop
         self._flow_eps = float(flow_eps)
         self._hold_s = float(hold_s)
         self._on_end = on_end
-        self._fs = 25.0
-        self._quiet = 0  # consecutive QUIET samples (near zero, or frozen at one value)
+        self._iv_ms = float(DEFAULT_INTERVAL_MS)
+        self._quiet_ms = 0.0  # the time of consecutive QUIET samples (near zero, or frozen at one value)
         self._prev = None  # the last numeric flow sample, carried across batches
         self.fired = False
 
     def open(self, _channels, fs):
         if isinstance(fs, (int, float)) and fs > 0:
-            self._fs = float(fs)
+            self._iv_ms = 1000.0 / fs
 
     def on_batch(self, batch):
         if self.fired:
             return
         # The hold is timed at the stream's OWN rate, so the batch's observed interval replaces the
         # requested rate that `open` received. Kept otherwise: an absent, non-positive or non-finite
-        # interval is no rate, and a zero rate would fire the end on the first quiet sample.
+        # interval is no rate. A change of rate keeps the time that the earlier samples measured.
         iv = batch.get("interval_ms")
         if isinstance(iv, (int, float)) and not isinstance(iv, bool) and 0 < iv < float("inf"):
-            self._fs = 1000.0 / iv
+            self._iv_ms = float(iv)
         flow = (batch.get("channels") or {}).get("PatientFlow") or []
         for v in flow:
             if not isinstance(v, (int, float)):
-                self._quiet = 0  # an unreadable sample is no evidence of quiet
+                self._quiet_ms = 0.0  # an unreadable sample is no evidence of quiet
                 self._prev = None
                 continue
             if abs(v) <= self._flow_eps or v == self._prev:
-                self._quiet += 1
+                self._quiet_ms += self._iv_ms
             else:
-                self._quiet = 0  # ANY real breath resets the hold
+                self._quiet_ms = 0.0  # ANY real breath resets the hold
             self._prev = v
-        if self._quiet >= self._hold_s * self._fs:
+        if self._quiet_ms >= self._hold_s * 1000.0:
             self.fired = True
             _log.info(
                 "CPAP therapy end detected — flow |x| <= %.2f or frozen for %.0f s; stopping the stream",
@@ -244,6 +250,7 @@ async def stream_to_bus(
             _close_each(sinks[:n])  # the pump has not begun, so its own `finally` cannot close these
             raise
     delivered = 0
+    view_errors = 0  # pushes that the live view refused; the durable record of those batches is whole
     clean = False  # set True only if the batch loop ends without raising
     observed_ms = None  # §2 — the device's OWN interval, authoritative once seen
     try:
@@ -333,7 +340,12 @@ async def stream_to_bus(
             for did, (key, _label, _unit) in channels.items():
                 samples = batch["channels"].get(did)
                 if samples:
-                    bus.push(key, samples, fs)
+                    try:
+                        bus.push(key, samples, fs)
+                    except Exception:  # noqa: BLE001 — a view that refuses a sample must not end the night
+                        view_errors += 1
+                        if view_errors == 1:  # one time in each session: a bad channel repeats at 5 Hz
+                            _log.exception("CPAP live view refused a batch of %s — the stream continues", key)
             delivered += 1
             if should_stop is not None and should_stop.is_set():
                 break
@@ -354,6 +366,8 @@ async def stream_to_bus(
             # `lost_coverage` reads the field.
             counters.stalls = continuity.stalls
         _summary = counters.summary()
+        if view_errors:
+            _summary["view_errors"] = view_errors
         if events is not None:
             # The trigger's stop is the pump ending — however it ended. Recorded before the snapshot so
             # the stop delta is on the line; then the recorder closes with the sinks.
@@ -368,7 +382,7 @@ async def stream_to_bus(
             _summary = {**_summary, **_end_step("the continuity snapshot", continuity.snapshot)}
             continuity.note_end(clean=clean)
         # A measured stall is known loss, so it raises the line to WARNING like the other categories.
-        if counters.total_lost or counters.sink_errors or counters.foreign_stream or counters.stalls:
+        if counters.total_lost or counters.sink_errors or counters.foreign_stream or counters.stalls or view_errors:
             _log.warning("CPAP stream gap accounting: %s", _summary)
         else:
             _log.info("CPAP stream gap accounting: %s", _summary)
@@ -794,50 +808,61 @@ class LiveStreamController:
         under a stop the identity check fails and the link is closed there, once."""
         try:
             return await pump
+        except Exception as e:  # noqa: BLE001 — named here, then raised unchanged
+            _log.warning("CPAP stream ended with an error — %s: %s", type(e).__name__, e)
+            raise
         finally:
             if self._disconnect is disconnect:
                 self._disconnect = None
+                self._drop_cards()  # as the stop button does: a card with no stream shows old samples as live
                 _log.info("CPAP stream ended on its own — closing the AS11 link")
                 try:
                     await disconnect()
                 except Exception:  # noqa: BLE001 — best-effort link close, as in _stop_op
                     pass
 
+    def _drop_cards(self):
+        for key in self._keys():
+            self._bus.unregister(key)
+
     async def _stop_op(self):
         task, stop, disconnect = self._task, self._stop, self._disconnect
         self._task = self._stop = self._disconnect = None
-        if task is not None and not task.done():
-            # §8 COOPERATIVE STOP IS THE NORMAL PATH: signal should_stop and let the pump finish its
-            # current batch, DRAIN, close the sinks (persist the EDF) and end on its own. Cancellation is
-            # the EMERGENCY fallback for a pump that will not stop — and WHEN it fires we RECORD it, so a
-            # truncated recording is never an ambiguous termination.
-            # stop is guaranteed non-None for a live task: _start sets self._stop (an Event) BEFORE
-            # self._task, both under self._lock, and _stop_op reads/nulls the pair together — so reaching
-            # here with a task but no stop is unreachable, and an unconditional set is provably safe.
-            stop.set()
-            try:
-                await asyncio.wait_for(asyncio.shield(task), STOP_GRACE_S)
-            except asyncio.TimeoutError:
-                _log.warning(
-                    "CPAP stream did not stop cooperatively within %.0fs — CANCELLING (emergency); the "
-                    "final record may be truncated",
-                    STOP_GRACE_S,
-                )
-                task.cancel()
+        try:
+            if task is not None and not task.done():
+                # §8 COOPERATIVE STOP IS THE NORMAL PATH: signal should_stop and let the pump finish its
+                # current batch, DRAIN, close the sinks (persist the EDF) and end on its own. Cancellation is
+                # the EMERGENCY fallback for a pump that will not stop — and WHEN it fires we RECORD it, so a
+                # truncated recording is never an ambiguous termination.
+                # stop is guaranteed non-None for a live task: _start sets self._stop (an Event) BEFORE
+                # self._task, both under self._lock, and _stop_op reads/nulls the pair together — so reaching
+                # here with a task but no stop is unreachable, and an unconditional set is provably safe.
+                stop.set()
                 try:
-                    await task
-                except asyncio.CancelledError:
-                    pass  # WE cancelled it one line up; the cancellation coming back is the
-                    # CONFIRMATION that it stopped, not a fault
-                except Exception:  # noqa: BLE001 — a cancelled stream must not stop us tearing the link down
+                    await asyncio.wait_for(asyncio.shield(task), STOP_GRACE_S)
+                except asyncio.TimeoutError:
+                    _log.warning(
+                        "CPAP stream did not stop cooperatively within %.0fs — CANCELLING (emergency); the "
+                        "final record may be truncated",
+                        STOP_GRACE_S,
+                    )
+                    task.cancel()
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass  # WE cancelled it one line up; the cancellation coming back is the
+                        # CONFIRMATION that it stopped, not a fault
+                    except Exception:  # noqa: BLE001 — a cancelled stream must not stop us tearing the link down
+                        pass
+                except Exception:  # noqa: BLE001 — a pump that ended by ERROR still lets us close the link
                     pass
-            except Exception:  # noqa: BLE001 — a pump that ended by ERROR still lets us close the link
-                pass
-        if disconnect is not None:
-            try:
-                await disconnect()
-            except Exception:  # noqa: BLE001 — best-effort link close; never crash the stop path
-                pass
-        for key in self._keys():
-            self._bus.unregister(key)
+        finally:
+            # In a `finally`, because this method took `disconnect` out of the controller: when the wait above is
+            # cancelled, nothing else can close the link, and the AS11 allows one.
+            if disconnect is not None:
+                try:
+                    await disconnect()
+                except Exception:  # noqa: BLE001 — best-effort link close; never crash the stop path
+                    pass
+            self._drop_cards()
         return {"ok": True, "streaming": False}
