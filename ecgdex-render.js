@@ -786,6 +786,8 @@ window.evBadge = evBadge;
         let w0 = 0;
         new ResizeObserver(() => {
           const w = Math.round(cv.getBoundingClientRect().width);
+          /* A hidden page has width 0. Forget the width, so that the same width draws again. */
+          if (!w) w0 = 0;
           if (!this.data || !w || w === w0) return;
           w0 = w;
           this.resize();
@@ -1055,7 +1057,7 @@ window.evBadge = evBadge;
       }
     const gaps = [...why].map(([t, ls]) => `<div class="ov-note">${ls.join(', ')} unmeasured · ${t}</div>`).join('');
     const hrv =
-      `<div class="card ov-panel"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
+      `<div class="card ov-panel" data-view="night hrv"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
       factRow('SD1', ms(r.sd1), 'SD1') +
       factRow('SD2', ms(r.sd2), 'SD2') +
       factRow('SD1/SD2', ovNum(r.sd1sd2), 'SD1/SD2') +
@@ -1089,13 +1091,13 @@ window.evBadge = evBadge;
         `<div class="ov-note">of ${m.beatsAssessed.toLocaleString('en-US')} assessed beats · ${m.beatsUnassessed.toLocaleString('en-US')} not assessed</div></div></div>` +
         '<div class="ov-warn">The classifier misses most PVCs against expert labels. The normal share can be too high.</div>';
     }
-    const stats = `<div class="card ov-panel"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
+    const stats = `<div class="card ov-panel" data-view="night beats"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
 
     const verEl = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.version-badge') : null;
     const dur = Number.isFinite(r.durSec) ? (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : Math.round(r.durSec / 60) + ' min') : 'duration unmeasured';
     const rate = Math.round(r.fs * 100) / 100 + ' Hz' + (r.fsSource === 'assumed' ? ' (assumed)' : '');
     const prov =
-      `<div class="card ov-panel"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('slTbl', 'Full metrics')}</div>` +
+      `<div class="card ov-panel" data-view="night quality"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('slTbl', 'Full metrics')}</div>` +
       factRow('Method', 'ECGDex ' + ((verEl && verEl.textContent) || '')) +
       factRow('Data', (r.source === 'synthetic' ? 'Synthetic ECG' : 'ECG file') + ', ' + rate) +
       factRow('Analysed', dur) +
@@ -1117,6 +1119,8 @@ window.evBadge = evBadge;
       tiles = ovEl('ovTiles'),
       panels = ovEl('ovPanels');
     if (!r || !tiles || !panels) return;
+    /* The menu marks made-up data on each page. */
+    if (document.body) document.body.dataset.source = r.source || '';
     tiles.innerHTML = overviewTiles(r);
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
