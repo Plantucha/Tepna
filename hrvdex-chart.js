@@ -33,6 +33,17 @@
   function at(c, i, d) {
     return Array.isArray(c) ? (c[i] != null ? c[i] : d) : c != null ? c : d;
   }
+  /* A loop, not `Math.min.apply`: a call with one argument for each point stops the page on a very long file. */
+  function leastOf(a) {
+    var m = Infinity;
+    for (var i = 0; i < a.length; i++) m = Math.min(m, a[i]);
+    return m;
+  }
+  function mostOf(a) {
+    var m = -Infinity;
+    for (var i = 0; i < a.length; i++) m = Math.max(m, a[i]);
+    return m;
+  }
   function get(o, path, dflt) {
     var cur = o;
     for (var i = 0; i < path.length; i++) {
@@ -576,8 +587,8 @@
         });
         sums.push(s);
       }
-      lo = Math.min(0, Math.min.apply(null, sums));
-      hi = Math.max(0, Math.max.apply(null, sums));
+      lo = Math.min(0, leastOf(sums));
+      hi = Math.max(0, mostOf(sums));
     } else {
       /* A bar scale always holds 0, so it needs no pad for a flat series. The pad of `range` gave a
          month of zero counts a scale from -1 to 1. */
@@ -675,10 +686,10 @@
       xhi = get(opts, ['scales', 'x', 'max'], null);
     var ylo = get(opts, ['scales', 'y', 'min'], null),
       yhi = get(opts, ['scales', 'y', 'max'], null);
-    xlo = xlo != null ? xlo : Math.min.apply(null, xs);
-    xhi = xhi != null ? xhi : Math.max.apply(null, xs);
-    ylo = ylo != null ? ylo : Math.min.apply(null, ys);
-    yhi = yhi != null ? yhi : Math.max.apply(null, ys);
+    xlo = xlo != null ? xlo : leastOf(xs);
+    xhi = xhi != null ? xhi : mostOf(xs);
+    ylo = ylo != null ? ylo : leastOf(ys);
+    yhi = yhi != null ? yhi : mostOf(ys);
     if (xlo === xhi) {
       xlo -= 1;
       xhi += 1;

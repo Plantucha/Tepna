@@ -2833,7 +2833,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     <!-- COMPARE A SECOND SIGNAL (RR ↔ PPI · PRV ↔ HRV) -->
     <div class="section-title" id="sec-compare">Optional · Compare a second signal <span class="st-note">RR ↔ PPI · beat-matched against the loaded recording</span></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <label for="cmpInput" class="btn" style="cursor:pointer">🔗 Load reference RR / PPI</label>
+      <button type="button" class="btn" data-act="clickEl" data-target="cmpInput">🔗 Load reference RR / PPI</button>
       <input type="file" id="cmpInput" accept=".txt,.csv" style="display:none">
       <span id="cmpStatus" style="font-size:11px;color:var(--text3)">No reference loaded — load the loaded recording first, then drop the other sensor (e.g. ECGDex RR vs PpgDex PPI)</span>
     </div>
@@ -2841,7 +2841,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     <!-- WELLTORY CSV -->
     <div class="section-title">Optional · Welltory CSV <span class="st-note">compare &amp; append to your running log</span></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <label for="wtInput" class="btn" style="cursor:pointer">📂 Upload Welltory CSV</label>
+      <button type="button" class="btn" data-act="clickEl" data-target="wtInput">📂 Upload Welltory CSV</button>
       <input type="file" id="wtInput" accept=".csv" style="display:none">
       <span id="wtStatus" style="font-size:11px;color:var(--text3)">No Welltory file loaded</span>
     </div>
