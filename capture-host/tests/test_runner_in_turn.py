@@ -229,7 +229,7 @@ def _daemon(tmp_path, monkeypatch, ring, during):
     monkeypatch.setattr(webmon, "start", start)
     monkeypatch.setattr(sys, "argv", ["capture.py", "--config", str(cfgp)])
     capture._STOP.clear()
-    asyncio.run(capture.main())
+    asyncio.run(asyncio.wait_for(capture.main(), 20))  # a stop with no limit fails here, and does not hang
 
 
 @pytest.mark.sets_capture_events
