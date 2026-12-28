@@ -38,6 +38,9 @@ PRESS_AGE_MAX_MS = 12 * 3600 * 1000
 #: The most unread files that move aside for one night. The search for a free name ends there.
 UNREAD_MAX = 99
 
+#: A person can read the file, so a letter with an accent stays a letter.
+_JSON = json.JSONEncoder(indent=2, ensure_ascii=False)
+
 #: One writer at a time: a save reads the file, adds a note and replaces the file.
 _LOCK = threading.Lock()
 
@@ -114,11 +117,12 @@ def add(captures: str, *, at: _dt.datetime, text: str, by: str = BY_MONITOR) -> 
             _move_aside(path)
             notes = []
         notes.append({"at": where["at"], "text": text, "by": by})
+        # Bytes, so the text encoding of the host has no part in the file.
+        body = _JSON.encode({"schema": SCHEMA, "night": where["night"], "notes": notes}) + "\n"
         tmp = path + ".tmp"
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with open(fd, "w", encoding="utf-8") as fh:
-            json.dump({"schema": SCHEMA, "night": where["night"], "notes": notes}, fh, indent=2, ensure_ascii=False)
-            fh.write("\n")
+        with open(fd, "wb") as fh:
+            fh.write(body.encode())
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, path)
