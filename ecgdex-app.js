@@ -509,10 +509,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     setTimeout(() => {
       if (gen !== _clearGen) return;
       const rec = DSP.genSynthetic(o);
-      DEVICE_RR = rec.deviceRR; // ground-truth RR for validation
-      DEVICE_HR = rec.deviceHR;
-      DEVICE_ACC = rec.deviceACC;
-      ACC_FS = rec.accFs;
+      // `rec` carries its own streams. A copy in the slots went to the next real recording.
+      DEVICE_RR = DEVICE_HR = DEVICE_ACC = ACC_FS = null;
       setLoad('rr', '✓ ground-truth RR (' + rec.deviceRR.length + ' beats)');
       setLoad('hr', '✓ ground-truth HR (' + rec.deviceHR.length + ' s)');
       setLoad('acc', '✓ ground-truth ACC (' + rec.deviceACC.length + ' samples @ ' + rec.accFs + ' Hz)');
@@ -573,11 +571,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           /* Ground-truth RR rides along for the validation card, exactly as the scenario path does.
              HR/ACC have no shared-axis renderer, so they stay null rather than being carried over
              from a previous night — a stale companion grafted onto the wrong night is the DEEP-AUDIT-II
-             §10.4 bug, and `planCompanionGraft` is the thing that must decide, not this loop. */
-          DEVICE_RR = rec.deviceRR;
-          DEVICE_HR = null;
-          DEVICE_ACC = null;
-          ACC_FS = null;
+             §10.4 bug, and `planCompanionGraft` is the thing that must decide, not this loop. `rec`
+             carries its own RR, so the slots stay empty: a copy there went to the next real recording. */
+          DEVICE_RR = DEVICE_HR = DEVICE_ACC = ACC_FS = null;
           setLoad('rr', '✓ ground-truth RR (' + rec.deviceRR.length + ' beats)');
           runPipeline(rec, 'synthetic_' + r.profile + '_night' + n);
         } catch (e) {
@@ -611,20 +607,39 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // floating wall-clock, a missing stamp stays null). The old app-local parseRows used a locale
   // Date-parse (viewer-timezone-dependent) and loadDeviceHR fabricated a wall-clock now() for a stampless row, both
   // diverging from the twins the Unifier/OverDex routed path already calls. ONE parser now, no fork.
-  /* A companion that comes while an analysis runs belongs to that recording, which the page does not hold
-     yet. It waits, and `runPipeline` attaches it to the result. After a failed analysis it takes the
-     usual road. `keep` parks it for the next recording; `attach` puts it on RESULT, and draws or not. */
-  const _runs = new Set(); // one live() for each recording between its graft and its result
-  let _late = [];
-  function _companion(keep, attach) {
-    if ([..._runs].some((live) => live())) {
-      _late.push({ keep, attach });
+  /* WHICH RECORDING A COMPANION BELONGS TO. A file from a drop with an ECG belongs to that ECG (`job`),
+     and it ends with it when that ECG fails. A file that comes alone goes to the ECG that loads now. With
+     none it goes to the recording on the page, and it waits in the slots for the next one. `c.data` is
+     what the graft takes, and `c.attach` writes the same on a finished result. */
+  /** @type {any} */
+  let _running = null; // an analysis with no queue entry: a made-up recording
+  function _companion(c, job) {
+    c.own = !!job;
+    const at = job || _loadQueue[0] || _running;
+    if (at && !at.result) {
+      (at.files = at.files || []).push(c);
       return;
     }
-    keep();
-    if (RESULT) attach(true);
+    if (!at) _park(c.data);
+    const r = at ? at.result : RESULT;
+    if (!r) return;
+    _sqReady.delete(r); // the table of the worker is older than this file
+    c.attach(r, r === RESULT);
   }
-  function loadDeviceRR(file) {
+  function _park(d) {
+    if (d.deviceRR) DEVICE_RR = d.deviceRR;
+    if (d.deviceHR) DEVICE_HR = d.deviceHR;
+    if (d.deviceACC) {
+      DEVICE_ACC = d.deviceACC;
+      ACC_FS = d.accFs;
+    }
+  }
+  /* A recording failed. The files that came alone look for a place again, and those of its drop do not.
+     A later file of that drop waits on an entry that nothing reads, so it ends there too. */
+  function _handBack(at) {
+    for (const c of (at.files || []).splice(0)) if (!c.own) _companion(c);
+  }
+  function loadDeviceRR(file, job) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
@@ -639,19 +654,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         return;
       }
       setLoad('rr', '✓ ' + out.length.toLocaleString() + ' RR beats loaded' + _dropNote(out));
-      _companion(
-        () => {
-          DEVICE_RR = out;
-        },
-        (draw) => {
-          RESULT.deviceRR = out;
-          if (draw) renderValidation(RESULT);
-        }
-      );
+      const attach = (r, draw) => {
+        r.deviceRR = out;
+        if (draw) renderValidation(r);
+      };
+      _companion({ data: { deviceRR: out }, attach }, job);
     };
     fr.readAsText(file);
   }
-  function loadDeviceHR(file) {
+  function loadDeviceHR(file, job) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
@@ -666,20 +677,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         return;
       }
       setLoad('hr', '✓ ' + out.length.toLocaleString() + ' HR samples loaded' + _dropNote(out));
-      _companion(
-        () => {
-          DEVICE_HR = out;
-        },
-        (draw) => {
-          RESULT.deviceHR = out;
-          if (draw) renderHRValidation(RESULT);
-        }
-      );
+      const attach = (r, draw) => {
+        r.deviceHR = out;
+        if (draw) renderHRValidation(r);
+      };
+      _companion({ data: { deviceHR: out }, attach }, job);
     };
     fr.readAsText(file);
   }
   // `runsFile` is the ACC's `_ACCRUNS.txt` when the pick carried one (§3.2); absent, the parse is unchanged.
-  function loadDeviceACC(file, runsFile) {
+  function loadDeviceACC(file, runsFile, job) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
@@ -709,22 +716,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
       setLoad('acc', '✓ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded');
-      const attach = (draw) => {
+      const attach = (r, draw) => {
         /* A STAMPLESS twin result is relative-from-0 (+_relBase); re-base onto the recording's t0Ms, as
            the old loader did (Clock Contract §2.6 — never fabricate a now() anchor). Inert when the twin
            returned absolute stamps (_relBase unset). */
-        if (out._relBase && RESULT.t0Ms != null) {
+        if (out._relBase && r.t0Ms != null) {
           out.forEach((o) => {
-            o.tsMs += RESULT.t0Ms;
+            o.tsMs += r.t0Ms;
           });
           out._relBase = false;
         }
-        RESULT.deviceACC = out;
-        RESULT.accFs = fs;
+        r.deviceACC = out;
+        r.accFs = fs;
         // late ACC load (after analyze): stamp epoch.position + refresh event meta.position now,
         // so the export carries posture even though the ECG was analyzed ACC-less.
-        if (DSP.stampEpochPositions && RESULT.epochs) {
-          const ep = DSP.stampEpochPositions(RESULT.epochs, out, fs, RESULT.t0Ms, DSP.axisEndSec(RESULT), out._accFsSource);
+        if (DSP.stampEpochPositions && r.epochs) {
+          const ep = DSP.stampEpochPositions(r.epochs, out, fs, r.t0Ms, DSP.axisEndSec(r), out._accFsSource);
           const posEntryAt = (sec) => {
             const m = sec / 60;
             for (const p of ep) {
@@ -732,7 +739,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             }
             return ep.length ? ep[ep.length - 1] : null;
           };
-          (RESULT.events || []).forEach((ev) => {
+          (r.events || []).forEach((ev) => {
             if (ev.impulse === 'autonomic_surge' && ev.meta && ev._sec != null) {
               const p = posEntryAt(ev._sec);
               ev.meta.position = p ? p.position : null;
@@ -744,18 +751,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           });
         }
         if (!draw) return;
-        renderACCComparison(RESULT);
+        renderACCComparison(r);
         /* §∅ — THE QUALITY TABLE DESCRIBES THE RESULT AS IT IS NOW. `renderQuality` is the only path
            that rebuilds the table, and the first render ran while the motion stream was absent. So a
            late load must re-render it, or its motion cells keep stating an absence the comparison
            panel above them now contradicts. A review-mode RESULT carries its ingested object, and
            `_sqObject` returns that object unchanged. */
-        renderQuality(RESULT);
+        renderQuality(r);
       };
-      _companion(() => {
-        DEVICE_ACC = out;
-        ACC_FS = fs;
-      }, attach);
+      _companion({ data: { deviceACC: out, accFs: fs }, attach }, job);
     };
     fr.readAsText(file);
   }
@@ -768,10 +772,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      does not say which one it means. */
   function runPipeline(rec, primaryName, job, scan, fileParts) {
     const gen = _clearGen;
+    const at = job || (_running = {});
+    const ended = () => {
+      if (_running === at) _running = null;
+    };
     const failRun = (err) => {
       const m = err.message || String(err);
       showErr(job && primaryName ? primaryName + ': ' + m : m);
+      ended();
       if (job) _finishJob(job, (primaryName ? primaryName + ': ' : '') + m);
+      else _handBack(at);
     };
     try {
       /* DEEP-AUDIT-II §10.4 — a parked companion belongs to ONE recording and is CONSUMED by it.
@@ -781,6 +791,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          DEVICE, so two nights from the same H10 share it exactly. The decision now lives in the DSP
          as a pure function (ECGDSP.planCompanionGraft) so it can be gated at all; this handler keeps
          only the DOM-side work and the re-base, then releases whatever was taken. */
+      for (const c of (at.files || []).splice(0)) _park(c.data); // what this recording already has goes before an older file
       const _cg = DSP.planCompanionGraft({ deviceRR: DEVICE_RR, deviceHR: DEVICE_HR, deviceACC: DEVICE_ACC, accFs: ACC_FS }, rec);
       if (_cg.graft.deviceRR) rec.deviceRR = _cg.graft.deviceRR;
       if (_cg.graft.deviceHR) rec.deviceHR = _cg.graft.deviceHR;
@@ -802,22 +813,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ACC_FS = _cg.remaining.accFs;
       clearAlerts();
       const live = () => gen === _clearGen && (!job || _jobLive(job));
-      _runs.add(live);
       const onFail = (/** @type {any} */ err) => {
-        _runs.delete(live);
-        for (const c of _late.splice(0)) _companion(c.keep, c.attach);
         progress(0, '');
         $('prog').classList.remove('show');
         failRun(err);
       };
       const onDone = (/** @type {any} */ r, /** @type {string} */ lane) => {
-        _runs.delete(live);
+        ended();
         r.fileParts = fileParts || null; // which parts of a split recording the export must name
         RESULT = r;
+        at.result = r;
         // what came during the analysis: the page draws after this, and the table of the worker is too old
-        const late = _late.splice(0);
+        const late = (at.files || []).splice(0);
         if (late.length) _sqReady.delete(r);
-        for (const c of late) c.attach(false);
+        for (const c of late) c.attach(r, false);
         // store into the multi-recording map (key by floating t0Ms; dedupe identical)
         const key = r.t0Ms != null ? String(r.t0Ms) : 'rec_' + ++_recSeq;
         r._key = key;
@@ -3166,24 +3175,29 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       sniffedForeign,
       partKey: DSP.partKey
     });
+    const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
+    const drop = { runs: [], seams: [], ready: false };
+    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, stampMs: ING.stampMs(parts[0].name) }));
+    // the ECG of this drop that a companion belongs to: the only one, or the nearest by filename stamp
+    const jobOf = (name) => (jobs.length > 1 && ING.pickNearestByStamp(jobs, ING.stampMs(name))) || jobs[0];
     // Companions (RR/HR/ACC): each lane is deduped part-groups — a single file loads directly, a
     // multi-part stream is concatenated first (header from part 1 only) into one File the loader takes.
     [
       ['rr', loadDeviceRR],
       ['hr', loadDeviceHR],
-      ['acc', loadDeviceACC]
+      ['acc', (f, job) => loadDeviceACC(f, null, job)]
     ].forEach(([kind, loader]) => {
       plan.companionLanes[kind].forEach((parts) => {
+        const job = jobOf(parts[0].name);
         if (parts.length === 1)
-          loader(parts[0]); // unchanged single-file path
+          loader(parts[0], job); // unchanged single-file path
         else
           mergeFileParts(parts).then((file) => {
-            if (file && gen === _clearGen) loader(file); // concatenated multi-part stream
+            if (file && gen === _clearGen) loader(file, job); // concatenated multi-part stream
           });
       });
     });
     showPartGap(DSP.partsAbsentText([].concat(...plan.ecgGroups, ...['rr', 'hr', 'acc'].map((k) => [].concat(...plan.companionLanes[k]))).map((f) => f.name)));
-    const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
     if (plan.skipped.length) reportSkipped(plan.skipped, ecgGroups.length);
     if (!ecgGroups.length) return; // companions only — applied to current/next ECG
     if (_replaceMode && activeKey) {
@@ -3193,8 +3207,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       _replaceMode = false;
     }
     if (!_loadQueue.length) _queueFails = [];
-    const drop = { runs: [], seams: [], ready: false };
-    _loadQueue = _loadQueue.concat(ecgGroups.map((parts) => ({ parts, drop, started: false })));
+    _loadQueue = _loadQueue.concat(jobs);
     /* The runs and seams lanes are resolved BEFORE the queue drains, unlike RR/HR/ACC which are
        applied to an already-parsed rec. A validity span or a recorded seam has to be known at parse
        time or the refusal cannot be applied at all, so the ECG start waits on these reads — and only
@@ -3627,6 +3640,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // each good recording clears the alerts when it starts, so the files that failed are named again
     if (_queueFails.length) showErr(_queueFails.join(' '));
     _loadQueue.shift();
+    if (failMsg) _handBack(job);
     if (_loadQueue.length) setTimeout(_processQueue, 40);
   }
   function recordingsSorted() {
@@ -3867,8 +3881,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _queueFails = [];
     _clearGen++;
     _laneStop();
-    _runs.clear();
-    _late = [];
+    _running = null;
     $('prog').classList.remove('show');
     _replaceMode = false;
     {

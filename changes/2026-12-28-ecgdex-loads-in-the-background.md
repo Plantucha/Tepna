@@ -9,4 +9,6 @@ ECGDex now analyzes a large recording in the background. The page stays usable w
 
 The first large numbers show before the sleep stages are ready. The ring shows the step that runs. It shows a time only after this page has measured the speed of an earlier recording.
 
-No result changes. When the browser cannot run the analysis in the background, the page does it as before.
+No result of one recording changes. When the browser cannot run the analysis in the background, the page does it as before.
+
+Motion, heart rate and RR files now stay with the ECG file that they came with. Before, the files of a second night also went to the night on the page. That night then lost its body positions.
