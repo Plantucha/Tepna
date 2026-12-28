@@ -491,6 +491,11 @@
    "status": "exempt",
    "reason": "Test for the timing card, prints verdict words in its fixtures"
   },
+  "capture-host/tests/test_mutate_diff_main_loops.py": {
+   "bin": "test",
+   "status": "exempt",
+   "reason": "Test that runs the mutation gate and reads the verdict object of the gate"
+  },
   "capture-host/tests/test_mutation_diff.py": {
    "bin": "test",
    "status": "exempt"
