@@ -6151,14 +6151,7 @@
       "why": "the two differ only at min_free_gb == 0, where the second conjunct is free_gb < 0, and free bytes from shutil.disk_usage are never negative."
     }
   ],
-  "cpap_live.py": [
-    {
-      "class": "no-distinguishing-input",
-      "key": "- if detector_host_ms is None or now_ms is None: | + if detector_host_ms is None and now_ms is None:",
-      "probe": "a 10 x 10 grid (None, 0, 1, 1000, 100000, -5, 1.5, 'nope', '100', nan) through original and mutant — 0 of 100 differ (Wren, 2026-10-04)",
-      "why": "when only ONE operand is None the mutant falls through to float(None), which raises TypeError and is caught by the except below, returning the same None."
-    }
-  ],
+  "cpap_live.py": [],
   "o2ring.py": [
     {
       "class": "no-distinguishing-input",
