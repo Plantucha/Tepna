@@ -91409,7 +91409,17 @@
         return T0 + (i * 1000) / FS;
       }).split('\n');
       var shortLeg = legs.ecg(fullRows.slice(0, 1 + 15 * FS).join('\n')),
-        longLeg = legs.ecg(fullRows.slice(0, 1 + 60 * FS).join('\n'));
+        cleanLeg = legs.ecg(fullRows.slice(0, 1 + 60 * FS).join('\n')),
+        /* Three seconds of noise give the quality cue something to suspect, so the map is calibrated. */
+        longLeg = legs.ecg(
+          fullRows
+            .slice(0, 1 + 60 * FS)
+            .map(function (row, ri) {
+              if (ri < 1 + 30 * FS || ri >= 1 + 33 * FS) return row;
+              return row.slice(0, row.lastIndexOf(';') + 1) + Math.round(700 * Math.sin(ri * ri * 0.37));
+            })
+            .join('\n')
+        );
       T.ok('ANTI-VACUITY · the short record has beats, and fewer than 20', shortLeg.nRaw > 0 && shortLeg.nRaw < 20, String(shortLeg.nRaw));
       T.ok(
         'a short record says that its gate did not run, and why',
@@ -91418,9 +91428,19 @@
       );
       T.ok('…and its chest corner published no confidence', !!legs.published && legs.published(shortLeg.conf) === false && legs.published(null) === false);
       T.ok(
-        'CONTROL · 60 s of the same record run the gate and publish a confidence',
+        'CONTROL · 60 s of the record with a noisy stretch run the gate and publish a confidence',
         longLeg.artifactGate === true && longLeg.artifactGateReason === null && legs.published(longLeg.conf) === true,
         JSON.stringify([longLeg.artifactGate, longLeg.artifactGateReason])
+      );
+      T.ok(
+        '∅ 60 s with no noise give the quality cue nothing to suspect, so the gate says that it did not judge',
+        cleanLeg.conf.size > 0 &&
+          cleanLeg.conf.calibrated === false &&
+          cleanLeg.artifactGate === false &&
+          cleanLeg.artifactSec === null &&
+          cleanLeg.artifactGateReason === cleanLeg.conf.reason &&
+          !!cleanLeg.artifactGateReason,
+        JSON.stringify([cleanLeg.artifactGate, cleanLeg.artifactGateReason])
       );
       T.ok(
         'the worker asks publishedConf for each of its three corners',
@@ -183668,7 +183688,11 @@
       if (env.ECGDSP && env.ECGDSP.hrConfidence) {
         var few = realGate(19),
           flatRec = realGate(40);
-        T.ok('hrConfidence of 19 beats is an empty map ⇒ not applied, and says so', few.conf.size === 0 && few.gate.applied === false && !!few.conf.reason && few.gate.reason === few.conf.reason, few.gate.reason);
+        T.ok(
+          'hrConfidence of 19 beats is an empty map ⇒ not applied, and says so',
+          few.conf.size === 0 && few.gate.applied === false && !!few.conf.reason && few.gate.reason === few.conf.reason,
+          few.gate.reason
+        );
         T.ok(
           'hrConfidence of a flat record is uncalibrated ⇒ not applied, with its own reason',
           flatRec.conf.size > 0 && flatRec.conf.calibrated === false && flatRec.gate.applied === false && flatRec.gate.reason === flatRec.conf.reason && !!flatRec.gate.reason,
