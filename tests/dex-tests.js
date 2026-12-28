@@ -12721,6 +12721,140 @@
       T.ok('card · 0 removed prints nothing', card({ levelChangeCount: 0 }).indexOf('change of level') < 0 && card({}).indexOf('change of level') < 0, '');
     });
 
+    group('CPAPDex · a fall closes on the level, as in OxyDex, and each length is in seconds', 'cpapdex-dsp · oxydex-dsp · desaturation · absence', function (T) {
+      var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OL = (_ol && _ol._bare) || _ol;
+      var C = env.CpapDsp || env.CPAPDSP || env.CPAPDex;
+      if (!OL || typeof OL.detectDesatEventsGated !== 'function' || !C || typeof C.detectDesats !== 'function' || typeof C.oximetryLane !== 'function') {
+        T.ok('OxyDex detectDesatEventsGated and CPAPDex detectDesats are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var flat = function (v, k) {
+        var a = [];
+        for (var i = 0; i < k; i++) a.push(v);
+        return a;
+      };
+      /* 96, a fall of 1 point in 2 s, the floor, a rise of 1 point in 2 s, 96. The floor starts at 612 s. */
+      var dip = function (floor) {
+        var a = flat(96, 600);
+        for (var v = 95; v > 89; v--) a.push(v, v);
+        a = a.concat(floor);
+        for (v = 91; v < 96; v++) a.push(v, v);
+        return a.concat(flat(96, 600));
+      };
+      var brief = function (e) {
+        return e.map(function (x) {
+          return [x.duration, x.missingSec || 0, x.nadir];
+        });
+      };
+      var floor = flat(90, 40);
+      T.eq('CONTROL · a clean fall is one event', brief(C.detectDesats(dip(floor), 3)), [[54, 0, 90]]);
+      var one = floor.slice();
+      one[20] = 94;
+      T.eq('one second above the limit does not split a fall', brief(C.detectDesats(dip(one), 3)), [[54, 0, 90]]);
+      var gone = floor.slice();
+      gone[20] = -1;
+      T.eq('one absent second does not split a fall, and it is not in the duration', brief(C.detectDesats(dip(gone), 3)), [[53, 1, 90]]);
+      var ninth = flat(92, 90).map(function (v, i) {
+        return i % 9 === 8 ? 94 : v;
+      });
+      T.eq('a second above the limit in each nine does not remove a fall of 90 s', C.detectDesats(flat(96, 600).concat(ninth, flat(96, 600)), 3).length, 1);
+      T.eq('a plateau of 900 s keeps its length', C.detectDesats(flat(96, 600).concat(flat(88, 900), flat(96, 600)), 3)[0].duration, 900);
+
+      /* THE COPY DECIDES AS THE ORIGINAL. Made-up nights: a random walk with noise, gaps and dead pulses. */
+      var rs = 20261227;
+      var rnd = function () {
+        rs = (rs * 1103515245 + 12345) & 0x7fffffff;
+        return rs / 0x7fffffff;
+      };
+      var facts = function (e) {
+        return e.map(function (x) {
+          return [x.startIdx, x.nadirIdx, x.endIdx, x.duration == null ? x.durationSec : x.duration, x.missingSec || 0, x.depth, x.nadir, x.fallRate, x.pulseValid].join();
+        });
+      };
+      var tally = { nights: 0, events: 0, gated: 0, differ: 0, gatedDiffer: 0, moved: 0 };
+      for (var r = 0; r < 60; r++) {
+        var v = 95,
+          sp = [],
+          pu = [];
+        for (var i = 0; i < 3000; i++) {
+          var step = rnd();
+          if (step < 0.2) v += step < 0.1 ? 1 : -1;
+          else if (step < 0.206) v -= 5;
+          v = Math.max(80, Math.min(98, v));
+          sp.push(rnd() < 0.02 ? null : v);
+          pu.push(r % 3 === 0 && rnd() < 0.45 ? 0 : 60);
+        }
+        for (var q = 0; q < 3; q++) for (var k = Math.floor(rnd() * 2900), j = 0; j < 60; j++) sp[k + j] = null;
+        /* Each second night has a gap of 250 to 400 s: the ceiling after it needs 60 samples (Tern #29298). */
+        if (r % 2) for (var g0 = 400 + Math.floor(rnd() * 1800), g1 = g0 + 250 + Math.floor(rnd() * 150); g0 < g1; g0++) sp[g0] = null;
+        var oxy = OL.detectDesatEvents(sp, { dropPct: 3, exitPct: 3 });
+        var cp = C.detectDesats(sp, 3);
+        var plain = facts(cp);
+        tally.nights++;
+        tally.events += oxy.length;
+        if (JSON.stringify(facts(oxy)) !== JSON.stringify(plain) || oxy.levelChangeCount !== cp.levelChangeCount) tally.differ++;
+        var g = OL.detectDesatEventsGated(sp, { dropPct: 3, exitPct: 3 }, pu);
+        var starts = cp.map(function (e) {
+          return e.startIdx + ':' + e.endIdx;
+        });
+        var cg = cp
+          .map(function (e) {
+            return C.gateStretches ? C.gateStretches(e, pu, sp) : e;
+          })
+          .filter(function (e, at) {
+            if (!e.artifact && e.startIdx + ':' + e.endIdx !== starts[at]) tally.moved++;
+            return !e.artifact;
+          });
+        tally.gated += g.length;
+        if (JSON.stringify(facts(g)) !== JSON.stringify(facts(cg))) tally.gatedDiffer++;
+      }
+      T.eq('each event of 60 made-up nights is the event of OxyDex', [tally.nights, tally.differ], [60, 0]);
+      T.eq('…and after the self-gate too', tally.gatedDiffer, 0);
+      T.ok('the nights hold events, the gate removes some, and it moves the start or the end of some', tally.events > 300 && tally.gated < tally.events && tally.moved > 0, JSON.stringify(tally));
+
+      /* THE GATE IN THE LANE: a fast fall, a rest of 12 s that stays low by one point, then a slow fall. */
+      var lane = function (sp2, fs, pulse, pfs) {
+        var sig = { 'SpO2.1s': { data: sp2, fs: fs } };
+        if (pulse) sig['Pulse.1s'] = { data: pulse, fs: pfs };
+        return C.oximetryLane({ signals: sig }, sp2.length / fs);
+      };
+      var two = flat(96, 600).concat(flat(91, 15), flat(94, 12), [93, 93], flat(92, 24), flat(96, 600));
+      var L2 = lane(two, 1);
+      T.eq('a fast fall does not remove the slow fall behind it', [L2.desatCount, L2.artifactCount], [1, 0]);
+      T.eq('…and the event starts at the slow fall', L2.events[0].startIdx, 627);
+
+      /* SECONDS. The same 20 falls of 14 s, written at 1 Hz, at 0.5 Hz and at 2 Hz. */
+      var hz1 = flat(96, 600);
+      for (var f = 0; f < 20; f++) hz1 = hz1.concat([94, 94], flat(92, 14), [94, 94], flat(96, 102));
+      var half = hz1.filter(function (_v, at) {
+          return at % 2 === 0;
+        }),
+        twice = [];
+      hz1.forEach(function (x) {
+        twice.push(x, x);
+      });
+      var read = function (o) {
+        return [o.desatCount, o.odi, o.events[0] && o.events[0].duration, o.events[0] && o.events[0].nadirSec];
+      };
+      var at1 = read(lane(hz1, 1));
+      T.eq('CONTROL · 20 falls at 1 Hz', at1.slice(0, 3), [20, +((20 * 3600) / hz1.length).toFixed(2), 14]);
+      T.eq('the same falls at 0.5 Hz give the same count, rate, duration and time', read(lane(half, 0.5)), at1);
+      T.eq('…and at 2 Hz', read(lane(twice, 2)), at1);
+      T.eq(
+        'a pulse channel at another rate stays beside its own SpO2 seconds',
+        lane(
+          hz1,
+          1,
+          half.map(function () {
+            return 60;
+          }),
+          0.5
+        ).events[19].pulseValid,
+        1
+      );
+    });
+
     group('OXY-L3 to L6 · a long desaturation keeps its length, and no uncited band paints a value', 'oxydex-dsp · oxydex-render · desaturation · absence', function (T) {
       var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OL = (_ol && _ol._bare) || _ol;
@@ -166731,7 +166865,7 @@
         T.eq('OxyDex Mean-SpO₂ KPI at 96% = ok (≥95 band)', oxKpiClass(96), 'ok');
         // ── CPAPDex residual-AHI findings band: <5 well-controlled / <15 / <30 / else severe (HIGH) ──
         var cpapImpression = function (ahi) {
-          return env.CpapRender.renderReviewView({ elements: [{ recording: { startEpochMs: 1, therapyHours: 5 }, metrics: { residualAHI: ahi } }] });
+          return env.CpapRender.renderReviewView({ elements: [{ recording: { startEpochMs: 1, therapyHours: 5 }, metrics: { residualAHI: ahi, usageHours: 5, largeLeakPct: 0 } }] });
         };
         var sev40 = cpapImpression(40);
         T.ok(
@@ -167906,7 +168040,7 @@
       );
       if (CR) {
         var heroAt = function (ahi) {
-          return CR.renderNight({ metrics: { residualAHI: ahi, usageHours: 8 }, therapyHours: 8, nSessions: 1, t0Ms: 0 });
+          return CR.renderNight({ metrics: { residualAHI: ahi, usageHours: 8, largeLeakPct: 0 }, therapyHours: 8, nSessions: 1, t0Ms: 0 });
         };
         var heroTier = function (html) {
           var m = /<div class="readiness-tier">([^·<]*)/.exec(html);
@@ -167961,11 +168095,11 @@
         T.eq(
           'an AHI has one grade in the table and one word in the hero',
           [4.9, 5, 12, 17, 31].map(function (v) {
-            var h = CR.renderNight(night({ residualAHI: v }));
-            var w = /Residual AHI: ([a-z ]+) \(/.exec(h.replace(/&lt;/g, '<'));
+            var h = CR.renderNight(night({ residualAHI: v, largeLeakPct: 0 }));
+            var w = /Residual AHI: ([a-z ]+) \(/.exec(h.replace(/&lt;/g, '<')) || /<div class="readiness-tier">([^·<]*) ·/.exec(h);
             return status({ residualAHI: v }, 'Residual AHI') + ' · ' + (w && w[1]);
           }),
-          ['green · well controlled', 'yellow · mild residual events', 'yellow · mild residual events', 'red · moderate residual events', 'red · severe residual events']
+          ['green · Well-controlled', 'yellow · mild residual events', 'yellow · mild residual events', 'red · moderate residual events', 'red · severe residual events']
         );
       }
       T.eq(
@@ -168065,7 +168199,7 @@
          vs "a pressure/fit review is warranted"), so a widened band does not just mis-colour a number —
          it tells the reader to do the wrong thing. Asserted on both sides of both edges. */
       var hero = function (ahi, extra) {
-        var n = { metrics: { residualAHI: ahi, usageHours: 6 }, therapyHours: 6, nSessions: 1, t0Ms: 0 };
+        var n = { metrics: { residualAHI: ahi, usageHours: 6, largeLeakPct: 0 }, therapyHours: 6, nSessions: 1, t0Ms: 0 };
         for (var k in extra || {}) n[k] = extra[k];
         return CR.renderNight(n);
       };
@@ -168081,9 +168215,71 @@
       // …and the tier's ADVICE moves with it — the tier string and the note are separate expressions
       T.ok(
         'heroCard · the poorly-controlled note asks for a pressure/fit review, not reassurance',
-        /pressure\/fit review is warranted/.test(hero(20)) && !/suppressing events effectively/.test(hero(20))
+        /pressure\/fit review is warranted/.test(hero(20)) && !/The machine counted few events/.test(hero(20))
       );
-      T.ok('heroCard · the well-controlled note reassures and does NOT ask for a review', /suppressing events effectively/.test(hero(2)) && !/review is warranted/.test(hero(2)));
+      T.ok('heroCard · the well-controlled note states the count and does NOT ask for a review', /The machine counted few events/.test(hero(2)) && !/review is warranted/.test(hero(2)));
+      /* THE CONTROL WORD READS THE LEAK (Tern #29240). The machine misses events in a large leak, so a low
+         count beside one is no proof of control. An absent leak is an absent value and takes the neutral
+         word. A leak share that cannot exist takes the same row, with its own reason. */
+      var heroRow = function (ahi, leak) {
+        var m = { residualAHI: ahi, usageHours: 6 };
+        if (leak !== undefined) m.largeLeakPct = leak;
+        var h = hero(ahi, { metrics: m });
+        var c = /class="readiness-score" style="color:([^"]*)"/.exec(h),
+          n = /<div class="readiness-note">([^<]*)</.exec(h);
+        return [heroTier(h), c ? c[1] : 'NONE', n ? n[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>') : 'NONE'];
+      };
+      var GREEN = 'var(--status-ok)',
+        AMBER = 'var(--status-caution)',
+        RED = 'var(--status-concern)',
+        PLAIN = 'var(--blue)';
+      var midNote = 'Residual AHI: mild residual events (AHI 5–15). Review mask fit, pressure and leak before escalating.',
+        highNote = 'Residual AHI: moderate residual events (AHI 15–30). Therapy is not controlling events; a pressure/fit review is warranted.',
+        noLeak = ' This night has no leak figure, so the true count can be higher.',
+        badLeak = ' The leak figure cannot exist, so the true count can be higher.';
+      [
+        ['good AHI, good leak', 3, 1, 'Well-controlled', GREEN, 'Residual AHI 3.0/hr, large leak 1.0%. The machine counted few events.'],
+        ['good AHI, middle leak', 3, 4.9, 'Well-controlled', GREEN, 'Residual AHI 3.0/hr, large leak 4.9%. The machine counted few events.'],
+        [
+          'good AHI, worst leak at its edge',
+          3,
+          5,
+          'Control not certain',
+          AMBER,
+          'Residual AHI 3.0/hr, but large leak is 5.0% of the time. The machine can miss events in a large leak, so a low count does not show control. Check the mask first.'
+        ],
+        [
+          'good AHI, no leak figure',
+          3,
+          undefined,
+          'Leak not measured',
+          PLAIN,
+          'Residual AHI 3.0/hr. The machine counted few events. This night has no leak figure, so nothing shows if the count is complete.'
+        ],
+        [
+          'good AHI, a leak share of 140 %',
+          3,
+          140,
+          'Leak not measured',
+          PLAIN,
+          'Residual AHI 3.0/hr. The machine counted few events. The leak figure cannot exist, so nothing shows if the count is complete.'
+        ],
+        ['middle AHI, good leak', 8, 1, 'Borderline control', AMBER, midNote],
+        ['middle AHI, middle leak at its edge', 8, 2, 'Borderline control', AMBER, midNote],
+        ['middle AHI, worst leak', 8, 12, 'Borderline control', AMBER, midNote + ' Large leak is 12.0% of the time, so the true count can be higher.'],
+        ['middle AHI, no leak figure', 8, undefined, 'Borderline control', AMBER, midNote + noLeak],
+        ['middle AHI, a leak share of 140 %', 8, 140, 'Borderline control', AMBER, midNote + badLeak],
+        ['high AHI, good leak', 20, 1, 'Poorly controlled', RED, highNote],
+        ['high AHI, middle leak', 20, 3, 'Poorly controlled', RED, highNote],
+        ['high AHI, worst leak', 20, 12, 'Poorly controlled', RED, highNote + ' Large leak is 12.0% of the time, so the true count can be higher.'],
+        ['high AHI, no leak figure', 20, undefined, 'Poorly controlled', RED, highNote + noLeak],
+        ['high AHI, a leak share below 0', 20, -1, 'Poorly controlled', RED, highNote + badLeak]
+      ].forEach(function (c) {
+        T.eq('heroCard · the control word reads the leak: ' + c[0], heroRow(c[1], c[2]), [c[3], c[4], c[5]]);
+      });
+      T.eq('heroCard · a null leak share is an absent one', heroRow(3, null), heroRow(3, undefined));
+      T.eq('heroCard · a printed leak share stays in the band that it is graded in', (/large leak (4\.\d+)%/.exec(heroRow(3, 4.96)[2]) || [])[1], '4.96');
+      T.ok('heroCard · below 4 h no leak word replaces "Control not scored"', heroTier(hero(3, { metrics: { residualAHI: 3, usageHours: 3 } })) === 'Control not scored');
       T.ok('heroCard · an absent AHI never claims a controlled range', /No device-scored events parsed/.test(hero(null)) && !/controlled range/.test(hero(null)));
 
       /* the compliance chip is a SECOND, independent 4 h threshold (the summary's findings line is the
@@ -168600,7 +168796,7 @@
         return CR.cpapClinicalSummary({ elements: [el] });
       };
       var band = function (ahi) {
-        var m = /Latest night: residual AHI [\d.]+\/hr — ([^.]*)\./.exec(summ({ residualAHI: ahi }));
+        var m = /Latest night: residual AHI [\d.]+\/hr — ([^.]*)\./.exec(summ({ residualAHI: ahi, largeLeakPct: 0 }));
         return m ? m[1] : 'NONE';
       };
       // note the &lt; — the whole findings line is routed through esc(), so the band's own "<" is escaped.
@@ -168611,6 +168807,25 @@
       T.eq('clinicalSummary · exactly 15 crosses to moderate', band(15), 'moderate residual events (AHI 15–30)');
       T.eq('clinicalSummary · 29.9 is still moderate', band(29.9), 'moderate residual events (AHI 15–30)');
       T.eq('clinicalSummary · exactly 30 crosses to severe (AHI ≥ 30)', band(30), 'severe residual events (AHI ≥ 30)');
+      /* The review page and the hero grade one night the same way (Tern #29240). */
+      var words = function (m) {
+        var x = /Latest night: residual AHI -?[\d.]+\/hr — ([^<]*?)\.(?:<|$)/.exec(CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: 1000, therapyHours: 6 }, metrics: m }] }));
+        return x ? x[1].replace(/&lt;/g, '<') : 'NONE';
+      };
+      [
+        ['a good AHI with a middle leak', { residualAHI: 3, usageHours: 6, largeLeakPct: 4.9 }, 'well controlled (AHI < 5)'],
+        ['a good AHI with the worst leak at its edge', { residualAHI: 3, usageHours: 6, largeLeakPct: 5 }, 'count not certain, large leak'],
+        ['a good AHI with no leak figure', { residualAHI: 3, usageHours: 6 }, 'leak not measured, count not certain'],
+        ['a good AHI with a leak share of 140 %', { residualAHI: 3, usageHours: 6, largeLeakPct: 140 }, 'leak not measured, count not certain'],
+        ['a middle AHI with no leak figure keeps its word', { residualAHI: 8, usageHours: 6 }, 'mild residual events (AHI 5–15)'],
+        ['exactly 4 h keeps the control word', { residualAHI: 3, usageHours: 4, largeLeakPct: 0 }, 'well controlled (AHI < 5)'],
+        ['below 4 h', { residualAHI: 3, usageHours: 3.9, largeLeakPct: 0 }, 'no control word below 4 h of use'],
+        ['a high AHI below 4 h', { residualAHI: 40, usageHours: 1, largeLeakPct: 0 }, 'no control word below 4 h of use'],
+        ['no hours of use', { residualAHI: 3, largeLeakPct: 0 }, 'no control word, the hours of use are absent'],
+        ['an AHI that cannot exist, below 4 h', { residualAHI: 400, usageHours: 1 }, 'no band']
+      ].forEach(function (c) {
+        T.eq('clinicalSummary · the control word: ' + c[0], words(c[1]), c[2]);
+      });
 
       /* the LOCAL sev's edges. Its signature is sev(v, good, warn, lowerBetter) — reversed from the
          module-level one — and both branches are inclusive. A >= → > or <= → < slip lives entirely on
