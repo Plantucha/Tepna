@@ -209117,6 +209117,11 @@
         { text: ['22:01:02 · 2s'], every: 1 },
         { text: ['22:01:02'], every: 2 }
       ]);
+      T.eq('6 · the clock time is rounded, as the elapsed time beside it is', CLOCK(rnd, Date.UTC(2026, 0, 1, 21, 59, 59, 980)).slice(0, 2), ['22:00:00.5', '22:01:02']);
+      T.ok(
+        '6 · the leg sees a planted fault: the clock time is cut',
+        CLOCK(rnd.replace('Math.round((t0 + sec * 1000) / unit)', 'Math.floor((t0 + sec * 1000) / unit)'), Date.UTC(2026, 0, 1, 21, 59, 59, 980))[1] === '22:01:01'
+      );
       T.eq('6 · with no start time there is no clock time', CLOCK(rnd, null).slice(0, 2), [null, null]);
       T.ok('6 · the plot draws these marks', /marks\.push\(\{ t, elapsed: scopeAxisLabel\(t, secSpan\), clock: /.test(rnd) && /ctx\.fillText\(lab\.text\[i\], x,/.test(rnd));
 

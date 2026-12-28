@@ -90,7 +90,9 @@ window.evBadge = evBadge;
     const t0 = scope.data && scope.data.t0Ms;
     if (!Number.isFinite(t0) || !global.ECGNight) return null;
     const sec = global.ECGNight.sampleToSec(samp, scope.times, scope.peakSamp, scope.fs);
-    return Number.isFinite(sec) ? new Date(t0 + Math.round(sec * 1000)).toISOString().slice(11, tenths ? 21 : 19) : null;
+    /* Rounded, as the elapsed time beside it is. */
+    const unit = tenths ? 100 : 1000;
+    return Number.isFinite(sec) ? new Date(Math.round((t0 + sec * 1000) / unit) * unit).toISOString().slice(11, tenths ? 21 : 19) : null;
   }
   /** The text of each mark: the clock time with the elapsed time beside it, or the clock time alone where the
       room is small. `every` leaves out marks that would touch. */
