@@ -1505,6 +1505,9 @@
   // ════════════════════════════════════════════════════════════════════════
   var POSITIONS = ['supine', 'prone', 'lateral', 'upright', 'unknown'];
   var MOUNT_H10 = 'h10-strap'; // the one mount whose axes have a source
+  /* The version of the posture rule, for `motion.postureRule`. An export with no such key holds the labels
+     of the first rule, which had upright and side the other way round. ECGDex writes the same number at `timeseries.postureRule`. */
+  var POSTURE_RULE = 2;
   function postureOf(gx, gy, gz, mount) {
     var mag = Math.sqrt(gx * gx + gy * gy + gz * gz);
     if (!(mag > 0.4) || mag > 2.0) return { pos: 'unknown', reason: null }; // not ~1g static → moving / off
@@ -1713,6 +1716,7 @@
       dwellFrac: frac,
       mount: mount || null,
       mountUnknownEpochs: nMountUnknown,
+      postureRule: covered > 0 ? POSTURE_RULE : null,
       supineFrac: supineFrac,
       supineFracReason: noCover ? 'no-covered-epoch' : noPosture ? 'no-known-posture' : null,
       unknownFrac: frac.unknown,
@@ -4542,6 +4546,8 @@
            that stopped. One run covers equal neighbours, and a run without a posture is null with a reason. */
         postureRuns: postureRuns(summary.position),
         postureStream: summary.positionStream || null,
+        // Present only when the rule read an epoch.
+        ...(summary.position && summary.position.postureRule != null ? { postureRule: summary.position.postureRule } : {}),
         dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
         /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
            posture block can read the chest while the activity block reads the wrist, so
@@ -4810,6 +4816,7 @@
       positionStream: motionKeep(m.postureStream),
       position: {
         hasData: hasPos,
+        postureRule: motionKeep(m.postureRule), // null for an export of the first rule
         supineFrac: motionKeep(m.supineFrac),
         supineFracReason: motionKeep(m.supineFracReason),
         unknownFrac: m.dwellFrac ? motionKeep(m.dwellFrac.unknown) : null,

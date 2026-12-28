@@ -7492,6 +7492,14 @@
     for (let i = 0; i < x.length; i++) o[i] = lp[i] - base[i];
     return o;
   }
+  /* The version of the posture rule, for `timeseries.postureRule`. An export with no such key holds the labels
+     of the first rule, which had upright and side the other way round. MotionDex writes the same number at `motion.postureRule`.
+     The key is present only when the rule read an epoch. */
+  const POSTURE_RULE = 2;
+  function postureRuleKey(r) {
+    const read = (r.epochs || []).some((e) => (e.position && e.position !== 'unknown') || e.positionReason === 'mount-unknown');
+    return read ? { postureRule: POSTURE_RULE } : {};
+  }
   /* THE MOUNT DECIDES WHICH POSTURES HAVE A NAME. Only the Polar H10 on its strap has a source for
      its axes, and the file name is the one place that says H10. Any other name gives null. */
   function accMount(name) {
@@ -9317,6 +9325,7 @@
           }
         : null,
       timeseries: {
+        ...postureRuleKey(r),
         doc: 'Per-5-min-epoch aggregates — the primary cross-node feed. GlucoDex regresses epochRMSSD/epochHR for nocturnal autonomic-instability → IR-risk; epoch.qtc (when present, nearest 15-min windowed QTc) lets it line QTc up against overnight glucose.',
         epochs: r.epochs.map((e) => {
           const o = {
@@ -9342,6 +9351,8 @@
             respRate: e.resp,
             position: e.position || 'unknown'
           };
+          // `mount-unknown` is a measured "not supine", so a reader needs the reason here too.
+          if (e.positionReason) o.positionReason = e.positionReason;
           if (r.morph && r.morph.qtcTrend) {
             let best = null,
               bd = 1e9;
@@ -13690,6 +13701,7 @@
          PPI) and exported none of them, which is why its alignment work has been fighting +/-45 s
          plateaus. */
       out.timeseries = {
+        ...postureRuleKey(r),
         // The share of the night that the strap rows cover. Present only when rows are absent.
         ...(r._accEx && r._accEx.motionCoverage ? { motionObservedPct: r._accEx.motionCoverage.observedPct } : {}),
         // The rows that the sum of the stamps added or left out. Present only when that test acted.

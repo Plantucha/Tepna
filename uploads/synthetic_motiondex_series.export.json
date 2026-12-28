@@ -468,6 +468,7 @@
           }
         ],
         "postureStream": "chestAcc",
+        "postureRule": 2,
         "dwellLowCoverageEpochs": 0,
         "dwellCoveredFrac": 1,
         "dwellFracReason": null,
@@ -746,6 +747,7 @@
           }
         ],
         "postureStream": "chestAcc",
+        "postureRule": 2,
         "dwellLowCoverageEpochs": 0,
         "dwellCoveredFrac": 1,
         "dwellFracReason": null,

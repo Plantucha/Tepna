@@ -208590,6 +208590,36 @@
         T.eq('ECGDex · H10 strap', h10[0].position + ' ' + h10[4].position + ' ' + ('positionReason' in h10[4]), 'supine lateral false');
         T.eq('∅ ECGDex · a file that names no device', bare[0].position + ' ' + bare[4].position + ' ' + bare[4].positionReason, 'supine unknown mount-unknown');
 
+        // The version of the rule travels with the labels, so a reader can tell the exports of the first rule.
+        var ver = function (ex) {
+          var at = ex.motion || ex.timeseries;
+          return 'postureRule' in at ? at.postureRule : 'absent';
+        };
+        T.eq('MotionDex names the version of the posture rule, for a strap and for another mount', [ver(strapY), ver(armY)].join(), '2,2');
+        T.eq('MotionDex · a night with no posture input has no such key', ver(MD.buildNodeExport(MD.compute({ gyro: night([0, 1000, 0]) }))), 'absent');
+        var reload = function (drop) {
+          var j = JSON.parse(JSON.stringify(strapY));
+          if (drop) delete j.motion.postureRule;
+          return MD.loadOwnExport(j).view.position.postureRule;
+        };
+        T.eq('∅ MotionDex · a loaded export keeps its own version, and an old one gets null', [reload(false), String(reload(true))].join(), '2,null');
+        var er = E.analyze(E.genSynthetic({ durSec: 600 }));
+        var stamped = function (position, why) {
+          er.epochs.forEach(function (e) {
+            e.position = position;
+            if (why) e.positionReason = why;
+            else delete e.positionReason;
+          });
+          return [E.buildNodeExport(er, { rich: true }), E.buildSummaryExport(er)].map(ver).join();
+        };
+        T.eq(
+          'ECGDex names the version in both exports when the rule read an epoch',
+          [stamped('lateral'), stamped('unknown', 'mount-unknown'), stamped('unknown', 'no-acc-stream')].join(' '),
+          '2,2 2,2 absent,absent'
+        );
+        stamped('unknown', 'mount-unknown');
+        T.eq('ECGDex · the summary export gives the reason beside the position', E.buildSummaryExport(er).timeseries.epochs[0].positionReason, 'mount-unknown');
+
         // Integrator: ten events, two while supine and eight after the turn
         var rate = function (rec, node) {
           var f = [];
