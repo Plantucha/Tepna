@@ -226774,6 +226774,12 @@
     });
 
     group('PulseDex ∅ — a null ln(rMSSD) has a reason, and the seam sidecar is placed and counted as written', 'pulsedex-dsp · absence · seam-sidecar', function (T) {
+      /* A sidecar with no placed row: the count of its rows is a sum, and an unknown part leaves no sum. */
+      var unplacedOf = function (malformedRows) {
+        return env.PulseDex._bare._pdSeamState({ _seamsSidecar: { rows: [], dataRows: 3, placedNone: true, malformedRows: malformedRows } }).unplaced;
+      };
+      T.eq('CONTROL · a counted malformed row joins the count of the unplaced rows', unplacedOf(2), 5);
+      T.eq('an unknown count of malformed rows leaves the unplaced count absent, and not 3', unplacedOf(null), null);
       var P = env.PulseDex && env.PulseDex._bare;
       if (!(P && P.pdComputeResult && P.pdBuildNodeExport && P.parsePdSeams && P.attachPdSeams && P.placeRecordedPdSeams && P.lnRReason)) {
         T.eq('PulseDex._bare carries the seam and ln(rMSSD) functions', 'absent', 'present');

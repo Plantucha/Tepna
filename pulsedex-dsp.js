@@ -2092,7 +2092,7 @@
         deviceAxis: sc.deviceAxis != null ? sc.deviceAxis : null,
         examined: sc.examined != null ? sc.examined : null,
         placed: 0,
-        unplaced: sc.dataRows + (sc.malformedRows || 0),
+        unplaced: sc.malformedRows == null ? null : sc.dataRows + sc.malformedRows,
         rejectedRows: _pdSeamRejected(sc),
         unplacedBeforeStart: null,
         flatRows: null,

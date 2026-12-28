@@ -12,6 +12,6 @@ PulseDex: the Mode control computes the record on the screen, and a refused reco
 - After a clock seam, SDANN, the SDNN index, the breathing rate, the periodic-breathing index and the Lomb-Scargle
   bands are absent. MxDMn and AMo50 of the whole record are absent on every refusal. The Baevsky SI stays only where one 5-minute window
   gives it, and the result names that window.
-- A file that did not load is named when the same drop holds a good file. A sidecar dropped alone says so.
+- When the same drop holds a good file, the page names a file that did not load. A sidecar dropped alone says so.
 - An empty clock-seam sidecar reads `sidecar-empty`, and no longer `no-seam-sidecar`.
 - The recording list prints "—" for an absent rMSSD.
