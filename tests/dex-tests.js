@@ -209019,7 +209019,8 @@
       );
 
       /* The same, on one chart of the page: its own elapsed labels hide, and a second run adds nothing. */
-      function axis(src, rec, page) {
+      function axis(src, rec, page, id, range) {
+        id = id || 'tachoBody';
         var L = load(src),
           on = {},
           added = [],
@@ -209044,7 +209045,7 @@
           };
         }
         var svg = {
-          dataset: { nightX: '0 360 62 666 14 116' },
+          dataset: { nightX: (range || '0 360') + ' 62 666 14 116' },
           viewBox: { baseVal: { width: 680 } },
           getBoundingClientRect: function () {
             return { width: page };
@@ -209072,8 +209073,8 @@
             added.push(n);
           }
         };
-        L.ids.tachoBody = new El('tachoBody');
-        L.ids.tachoBody.svgs = [svg];
+        L.ids[id] = new El(id);
+        L.ids[id].svgs = [svg];
         rec.epochs = rec.nnMeasured = [];
         L.H.render({ data: rec });
         L.H.axes();
@@ -209094,6 +209095,25 @@
       T.eq('5 · a closed page is left alone', axis(js, { t0Ms: T0 }, 0), [false, [], undefined, 0]);
       T.ok('5 · the leg sees a planted fault: the size ignores the card', axis(js.replace('px / scale', 'px'), { t0Ms: null }, 1360)[2] !== '6.00px');
       T.ok('5 · the leg sees a planted fault: old labels stay', axis(js.replace('old.remove()', 'void old'), { t0Ms: T0 }, 680)[3] !== 6);
+      /* Six hours on each chart, in the unit that the chart is drawn in: each gets the same clock. */
+      var UNITS = { tachoBody: '0 360', trendBody: '0 360', hvTrendBody: '0 360', stabilityBody: '0 6' };
+      function clocks(src) {
+        return Object.keys(UNITS).filter(function (id) {
+          var got = axis(src, { t0Ms: T0 }, 680, id, UNITS[id]);
+          return got[1].join() !== 'lc-clock 112.3 23:00,lc-clock 213.0 00:00' || got[3] !== 6;
+        });
+      }
+      T.eq('5 · each chart is read in its own unit, minutes or hours', clocks(js), []);
+      Object.keys(UNITS).forEach(function (id) {
+        var bad = js.replace(new RegExp('(CLOCKED = \\{[^}]*' + id + ': )(\\d+)'), function (m, a, n) {
+          return a + (n === '60' ? 3600 : 60);
+        });
+        T.eq('5 · the leg sees a planted fault: the wrong unit of ' + id, bad !== js && clocks(bad), [id]);
+      });
+      T.ok(
+        '5 · an opened page and a new width draw the labels again',
+        /observe\(doc\.body, \{ attributes: true, attributeFilter: \['data-dx'\] \}\)/.test(js) && /addEventListener\('resize', axes\)/.test(js)
+      );
       T.ok(
         '5 · the style hides the elapsed labels under the clock and sets the size',
         /\.hv-clock \.lc-x \{ display: none; \}/.test(css5) && /main \.card svg\.hv-one\[viewBox\] text \{ font-size: var\(--hv-fs\) !important; \}/.test(css5)
