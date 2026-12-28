@@ -394,7 +394,7 @@ cpap:                    # ResMed card auto-harvest over an ez Share Wi-Fi SD ad
     # mid-sleep and the loss looks like a clean shutdown. Raise it, do not lower it, without a real trace.
     # auto_stop:
     #   enabled: false
-    #   flow_eps_lpm: 0.5           # |flow| at or below this counts as "not breathing" (idle measured -0.01)
+    #   flow_eps_lps: 0.1           # L/s; |flow| at or below this is quiet. Keep it below a calm breath (~0.4)
     #   hold_sec: 120.0             # continuous quiet REQUIRED, timed in samples (a dead link cannot age it)
 
     # EVENT SUBSCRIPTION — the device's OWN session-boundary witness, recorded beside the stream. With

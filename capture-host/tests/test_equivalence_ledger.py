@@ -277,6 +277,8 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # cpap_clock_companion.py goes 6 -> 4 on 2026-12-28 (#30018): `_write_doc` writes the bytes of `_doc_bytes`, so
 # the two entries over the `encoding=` of its text `open` name a line that is gone. Then 4 -> 0 on the same day:
 # the entries over its two readers said that no test sees `encoding=`. The spy test on `open` fails on all four.
+# cpap_live.py goes 1 -> 0 on 2026-12-28: its entry excused the None test of `detector_age_s`. That test is gone,
+# because `finite_number` refuses None and the answer is the same None.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -301,7 +303,7 @@ RATCHET = {
     # guarded statement writes back the value the field already holds, so the two operators differ
     # only where the assignment is a no-op. Probed over 40,423 offer/drain steps, 0 differing.
     "cpap_ingest.py": 1,
-    "cpap_live.py": 1,
+    "cpap_live.py": 0,
     "cpap_record.py": 2,
     "cpap_spool.py": 1,
     "cpap_spool_decode.py": 1,
