@@ -10,6 +10,6 @@ A strap can sit upside down, so both signs of X are upright. The label "Head-dow
 
 A device with a mount that is not known gets supine and prone alone. Each other direction is `unknown` with the reason `mount-unknown`. The Integrator counts such a time as not supine, as before.
 
-`tools/vrtet-score.mjs` reads the same rule. It accepts a rotation and its half turn about Z as one answer, because no label tells them apart.
+`tools/vrtet-score.mjs` reads the same rule. It accepts a rotation and its half turn about Z as one answer, because no label tells them apart. It refuses a reference name that the rule does not have, and it gives that name.
 
 An export from an earlier version keeps the old labels. Load the recording again to correct them.

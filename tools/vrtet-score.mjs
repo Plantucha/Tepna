@@ -471,7 +471,12 @@ export function postureAgreement(realm, rows, R) {
 /* The rule names no left and no right, and upright takes both signs of X. So a half turn about Z changes
    no label, and each map has one twin that agrees with it on every vector. The twin is no second answer. */
 const isTwin = (a, b) => a.perm.every((p, i) => p === b.perm[i]) && a.sign[0] === -b.sign[0] && a.sign[1] === -b.sign[1] && a.sign[2] === b.sign[2];
+/* The names that the shipped rule gives to a strap. Another reference name, for example `left`, can agree
+   with no vector, so it would lower the share with no reason. The search refuses it. */
+export const POSTURE_NAMES = ['supine', 'prone', 'lateral', 'upright'];
 export function bestRotation(realm, rows) {
+  const foreign = [...new Set(rows.map((r) => r.ref).filter((ref) => ref != null && !POSTURE_NAMES.includes(ref)))];
+  if (foreign.length) return { refused: `the rule has no posture with the name ${foreign.join(', ')}`, best: null, ties: [], all: [] };
   const all = ROTATIONS.map((R, i) => ({ i, name: rotationName(R), ...postureAgreement(realm, rows, R) }));
   if (!all.some((r) => r.n > 0)) return { refused: 'no epoch has a posture reference and three axes', all };
   const top = Math.max(...all.map((r) => r.share ?? -1));
@@ -1345,6 +1350,9 @@ export function selftest() {
     ROTATIONS.every((a) => ROTATIONS.filter((b) => isTwin(a, b)).length === 1 && !isTwin(a, a))
   );
   ok('a set with one posture only gives a tie, and the tool refuses the map', /rotations give the same agreement/.test(bestRotation(realm, [{ g: [0, 0, 1], ref: 'supine' }]).refused || ''));
+  const left = bestRotation(realm, [...named.map((n) => ({ g: rotate(n.g, inv), ref: n.ref })), { g: [0, 1, 0], ref: 'left' }]);
+  ok('a reference with the name left is refused by name, and it gives no share', /no posture with the name left$/.test(left.refused || '') && left.best === null, String(left.refused));
+  ok('the list of names is the set that the shipped function gives', [...new Set(named.map((n) => n.ref))].sort().join() === [...POSTURE_NAMES].sort().join());
   ok('a set with no reference is refused', /no epoch/.test(bestRotation(realm, [{ g: [0, 0, 1], ref: null }]).refused || ''));
 
   return { pass, fails };
