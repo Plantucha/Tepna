@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="48e891107a7b" data-compute-hash="376411126549">
+<html lang="en" data-manifest-hash="7a016bdf1a3c" data-compute-hash="376411126549">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4YsishXkVtXh7jpwioo3AlZYeOIGgRCiXhQ9+ygyqfc=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-HvNDmU8MyTZzHqicDPFDJwmGRfrCqddF4ru0Y/1T9do=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MokZ9jOhW8+NZd5o517M1OnA/x9U5VXTTtb1cqJr/LM=' 'sha256-NcIhttfqm1yBnIzyt2QOakP86LRSqYFl1EFIeVmY4RQ=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Z41UBR5JKDAr7DOD3CMuqAiWFqZA2sizEvtcc9tmyLg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dejCGFwMFQDuVvfj1017s2nKGEMqqStldHDRj47F8wA=' 'sha256-eLWgcHZfh2e3wfTL/XLlsERpfUq1LAawnTgY+zrbdB8=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-vBu9U/OQD0RR+U4NDq5HbAL4Ok7U6bMkcSWEmQmZnVc=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4YsishXkVtXh7jpwioo3AlZYeOIGgRCiXhQ9+ygyqfc=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9svWWi/cC/0hnhNbg2+D8STQRAZfTTlnLiPzD4t55e8=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-HvNDmU8MyTZzHqicDPFDJwmGRfrCqddF4ru0Y/1T9do=' 'sha256-ITyO5E8vYn1JJWSaMA1lhbsZtDnoTT2k5izzkPl76Mo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MokZ9jOhW8+NZd5o517M1OnA/x9U5VXTTtb1cqJr/LM=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-YdsUSsdIygWCc7GzraebE4vcqUO/8P0zgz4QGJIeA+A=' 'sha256-Z41UBR5JKDAr7DOD3CMuqAiWFqZA2sizEvtcc9tmyLg=' 'sha256-Zd7naWtiqnuu+kIOAjumlJgrv55s8Fz+hc61YNGvYHU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dejCGFwMFQDuVvfj1017s2nKGEMqqStldHDRj47F8wA=' 'sha256-eLWgcHZfh2e3wfTL/XLlsERpfUq1LAawnTgY+zrbdB8=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-y/ONvW5SRsP7Um1W/p43yoo6wqVJW3cTL34ch2NVwdM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v5.0.0</title>
@@ -2753,13 +2753,9 @@ body.has-data #aInfo{display:none}
 /* the load panel states the progress after the first load */
 body.has-data #prog{display:none}
 
-/* hero + ANS-age projection side-by-side (mirrors PulseDex) */
-#heroTop{grid-template-columns:1.6fr 1fr;align-items:stretch}
+/* the rMSSD card at the top of HR Variability */
 #heroTop>#heroWrap{display:none}
-#heroTop>#heroWrap.show{display:block;height:100%}
-#heroTop .readiness-hero{height:100%;margin-bottom:0}
-#heroTop .proj-grid{margin-bottom:0;height:100%;grid-template-columns:1fr}
-#heroTop .proj-card{height:100%;display:flex;flex-direction:column;gap:12px}
+#heroTop>#heroWrap.show{display:block}
 /* signal-quality badge pinned to the hero's top-right corner (data-quality, not a readiness chip) */
 #heroTop .readiness-hero{position:relative}
 .readiness-quality-badge{position:absolute;top:14px;right:14px;display:inline-flex;align-items:center;gap:6px;
@@ -2767,7 +2763,6 @@ body.has-data #prog{display:none}
 .readiness-quality-badge.ok{background:rgba(45,212,191,.10);color:var(--status-ok);border-color:rgba(45,212,191,.25)}
 .readiness-quality-badge.warn{background:rgba(245,158,11,.08);color:var(--status-caution);border-color:rgba(245,158,11,.25)}
 .readiness-quality-badge.bad{background:rgba(248,113,113,.08);color:var(--status-concern);border-color:rgba(248,113,113,.25)}
-@media(max-width:820px){#heroTop{grid-template-columns:1fr}}
 
 /* upload zone */
 .upload-zone{border:2px dashed rgba(61,224,208,.25);border-radius:var(--r-lg);padding:34px 30px;text-align:center;cursor:pointer;background:var(--surface);transition:all .25s;margin-bottom:0;position:relative;overflow:hidden;flex:1;min-width:300px}
@@ -3087,10 +3082,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   --scope-mini: rgba(61, 224, 208, .55);
   --scope-view: rgba(88, 166, 255, .22);
   --scope-band: rgba(75, 147, 240, .20);
-  --cls-n: #199e60;
+  --cls-n: #a9b8c9;
   --cls-v: #d65db1;
   --cls-s: #4b93f0;
-  --cls-u: #5d7186;
+  --cls-u: #4d5f72;
 }
 /* An alias on :root keeps the dark value, so the light block sets each one again. */
 body.light {
@@ -3136,10 +3131,10 @@ body.light {
   --scope-mini: rgba(11, 112, 103, .60);
   --scope-view: rgba(31, 95, 191, .16);
   --scope-band: rgba(31, 111, 214, .13);
-  --cls-n: #178a50;
+  --cls-n: #66798c;
   --cls-v: #c2368a;
   --cls-s: #1f6fd6;
-  --cls-u: #7c8ea1;
+  --cls-u: #b9c4cf;
 }
 
 html { background: var(--bg); scroll-behavior: smooth; }
@@ -3293,7 +3288,7 @@ body.has-data .main-content { padding-top: 14px; }
 .ov-ti { color: var(--teal); padding-top: 1px; }
 .ov-ti .ic { width: 22px; height: 22px; }
 .ov-tb { min-width: 0; flex: 1; }
-.ov-tl { display: flex; align-items: center; gap: 7px; color: var(--text2); font-size: 12px; font-weight: 550; }
+.ov-tl { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; color: var(--text2); font-size: 12px; font-weight: 550; }
 .ov-tv { color: var(--text); font-size: 25px; font-weight: 680; line-height: 1.25; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .ov-tv small { font-size: 13px; font-weight: 500; color: var(--text2); margin-left: 4px; letter-spacing: 0; }
 .ov-ts { color: var(--text3); font-size: 11px; line-height: 1.35; }
@@ -3301,8 +3296,78 @@ body.has-data .main-content { padding-top: 14px; }
 .ov-disc { display: inline-flex; align-items: center; gap: 5px; color: var(--text3); font-size: 11px; }
 .ov-spark { position: absolute; right: 13px; top: 31px; width: 29%; height: 26px; }
 .ov-spark path { fill: none; stroke: var(--teal); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.ov-meter { position: absolute; right: 16px; top: 16px; width: 7px; height: 40px; border-radius: 4px; background: var(--surface3); overflow: hidden; display: flex; align-items: flex-end; }
+.ov-meter { position: absolute; right: 16px; top: 36px; width: 7px; height: 24px; border-radius: 4px; background: var(--surface3); overflow: hidden; display: flex; align-items: flex-end; }
 .ov-meter i { width: 100%; background: var(--green); }
+/* ── The timeline of the night (ecgdex-night-render.js) ── */
+#nightTl { margin: 0 0 12px; padding: 12px 14px; }
+.tl-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 26px; }
+.tl-how { flex: 1 1 300px; margin: 0; color: var(--text3); font-size: 12px; line-height: 1.4; }
+.tl-tools, .tl-g { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tl-g { gap: 4px; }
+.tl-b {
+  min-height: 30px; padding: 0 10px; border: 1px solid var(--border2); border-radius: 6px;
+  background: var(--surface2); color: var(--text2); font-size: 12px; font-weight: 550; line-height: 28px; font-family: inherit; cursor: pointer; white-space: nowrap;
+}
+.tl-b:hover { color: var(--text); border-color: var(--text3); }
+.tl-b[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: var(--on-action); }
+.tl-add { position: relative; }
+.tl-add summary { display: block; }
+.tl-add summary { list-style: none; }
+.tl-add summary::-webkit-details-marker { display: none; }
+.tl-add div {
+  position: absolute; right: 0; top: 36px; z-index: 6; display: grid; gap: 8px; min-width: 160px; padding: 10px 12px;
+  background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; font-size: 13px; color: var(--text);
+}
+.tl-body { --nw: 158px; --ax: 34px; --lw: calc(var(--nw) + var(--ax)); --f: 0; position: relative; }
+.tl-row { display: grid; grid-template-columns: var(--nw) var(--ax) minmax(0, 1fr); border-top: 1px solid var(--border); }
+.tl-name { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 5px 10px 5px 0; color: var(--text2); font-size: 12px; text-decoration: none; }
+a.tl-name:hover { color: var(--text); }
+.tl-name small { color: var(--text3); font-size: 11px; font-weight: 400; margin-left: 4px; }
+.tl-v { color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tl-v b { font-size: 18px; font-weight: 650; }
+.tl-v b.none { font-size: 12px; font-weight: 500; }
+.tl-plot { position: relative; height: var(--h, 24px); margin: 4px 0; overflow: hidden; cursor: ew-resize; touch-action: pan-y; user-select: none; --c: var(--teal); }
+.tl-plot.c-blue { --c: var(--blue); }
+.tl-plot.c-purple { --c: var(--purple); }
+.tl-plot svg { display: block; width: 100%; height: 100%; }
+.tl-plot .l { fill: none; stroke: var(--c); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.tl-plot .a { fill: var(--c); fill-opacity: .13; }
+.tl-y { position: relative; height: var(--h, 24px); margin: 4px 0; color: var(--text3); font-size: 10px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tl-y span { position: absolute; right: 6px; }
+.tl-y .t { top: 1px; }
+.tl-y .b { bottom: 1px; }
+.tl-bar { position: absolute; min-width: 1px; border-radius: 1px; background: var(--c); }
+.tl-bar.ok { background: var(--teal); opacity: .5; }
+.tl-bar.low { background: var(--red); min-width: 2px; }
+.tl-bar.st-wake { background: var(--amber); }
+.tl-bar.st-rem { background: var(--purple); }
+.tl-bar.st-light { background: var(--teal); }
+.tl-bar.st-deep { background: var(--blue); }
+.tl-word { position: absolute; inset-block: 5px; padding: 0 5px; border-left: 2px solid var(--blue); background: var(--surface3); color: var(--text2); font-size: 11px; font-style: normal; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-hatch {
+  position: absolute; top: 0; bottom: 0; min-width: 2px; background-color: var(--surface);
+  background-image: repeating-linear-gradient(45deg, var(--text4) 0 1.5px, transparent 1.5px 6px);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.tl-bar.low.key { position: static; display: inline-block; width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; }
+.tl-hatch.key { position: relative; display: inline-block; width: 26px; height: 11px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--border2); }
+.tl-cur { position: absolute; z-index: 3; top: -4px; bottom: 0; left: calc(var(--lw) + (100% - var(--lw)) * var(--f)); width: 0; border-left: 2px solid var(--blue); margin-left: -1px; pointer-events: none; }
+.tl-cur b { position: absolute; bottom: 100%; left: 0; transform: translateX(calc(-100% * var(--f))); padding: 2px 7px; border-radius: 9px; background: var(--blue); color: var(--on-action); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tl-rule .tl-plot { height: 24px; color: var(--text3); font-size: 11px; }
+.tl-rule .tl-plot span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+.tl-foot { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; margin-top: 8px; color: var(--text3); font-size: 11px; }
+.tl-mark { fill: none; stroke: var(--blue); stroke-width: 1.5; }
+#nightNotes { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 0 12px; font-size: 13px; }
+#nightNotes:empty { display: none; }
+#nightNotes h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text2); }
+#nightNotes ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#nightNotes a { display: block; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text2); text-decoration: none; }
+#nightNotes a:hover { border-color: var(--text3); }
+#nightNotes b { color: var(--text); }
+#tlChip { display: inline-block; margin: 0 0 12px; padding: 6px 12px; border: 1px solid var(--border2); border-left: 3px solid var(--blue); border-radius: 6px; background: var(--surface); color: var(--text2); font-size: 12px; text-decoration: none; }
+#tlChip[hidden] { display: none; }
+#tlChip b { color: var(--text); font-variant-numeric: tabular-nums; }
+#tlChip span { color: var(--text3); margin-left: 6px; }
 .ov-main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 12px; margin-bottom: 12px; }
 .ov-main .scope-card, .ov-main .card, .ov-panels .card { margin: 0; min-width: 0; }
 .scope-scale { color: var(--text3); font-size: 11px; font-weight: 500; margin-left: 6px; }
@@ -3416,7 +3481,7 @@ main .card > .q-note, main .card [id$="Body"] > .q-note { color: var(--text3); f
 main .card svg[viewBox^="0 0 6"] { display: block; padding: 6px 4px 4px; background: var(--well); border: 1px solid var(--border); border-radius: 9px; }
 /* A chart is drawn 680 units wide and scaled to its card, so the label size follows the card: 11 to 12 px on screen. */
 main .card svg[viewBox^="0 0 6"] text { font-size: 7.4px; }
-@media (min-width: 1081px) { main :is(.pair-grid, #trendBody) svg[viewBox^="0 0 6"] text { font-size: 13px; } }
+@media (min-width: 1081px) { main :is(.pair-grid, #trendBody, #hvTrendBody) svg[viewBox^="0 0 6"] text { font-size: 13px; } }
 main .section-card { background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; padding: 14px 0 0; }
 main .section-card::before { display: none; }
 main .section-card-title { color: var(--text); font-size: 13px; font-weight: 650; }
@@ -3528,8 +3593,7 @@ body.light #exportBar .eb-csv { color: #0b5f2d; }
 body.light #exportBar .eb-pdf { color: #7a4700; }
 body.light #exportBar .eb-extra { color: #5b34b3; }
 
-/* The two half-width charts, whose own label size falls under 11 px on a wide screen. */
-#tachoBody svg text { font-size: 11.8px; }
+/* The half-width chart, whose own label size falls under 11 px on a wide screen. */
 #medianBeatBody svg text { font-size: 14.4px; }
 #medianBeatBody svg { overflow: visible; margin-bottom: 10px; }
 
@@ -3548,6 +3612,13 @@ body.light #exportBar .eb-extra { color: #5b34b3; }
   .ov-tile { padding: 11px; }
   .ov-ti, .ov-spark, .ov-meter { display: none; }
   .ov-tile:last-child { grid-column: 1 / -1; }
+  #nightTl { padding: 10px; }
+  .tl-body { --nw: 84px; --ax: 28px; }
+  .tl-name { font-size: 11px; padding-right: 6px; overflow-wrap: anywhere; }
+  .tl-name small { display: block; margin: 0; }
+  .tl-v b { font-size: 15px; }
+  .tl-b { min-height: 40px; padding: 0 11px; }
+  .tl-add div { right: auto; left: 0; top: 46px; }
   .ov-main { grid-template-columns: minmax(0, 1fr); }
   .ov-beat-svg { max-height: 190px; }
   .scope-card .scope-readout { margin: 0; order: 3; }
@@ -3711,6 +3782,119 @@ main span[style*="background:#FFB84D"] { background: var(--amber) !important; }
 main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: var(--amber) !important; }
 /* The export bar and the section bar cover the foot of a narrow page. */
 @media (max-width: 1080px) { body > .dxl:last-of-type { margin: 0 12px 84px !important; } }
+
+/* ── HR Variability: one joined card, then the charts, then one table for each group of numbers ── */
+#heroTop { margin-bottom: 12px; }
+#heroTop .readiness-hero { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2.2fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 28px; min-height: 0; padding: 18px 20px; text-align: left; align-items: start; justify-items: start; background: var(--surface); }
+#heroTop .readiness-hero::before { display: none; }
+#heroTop .readiness-hero > * { grid-column: 1; margin: 0; }
+#heroTop .readiness-hero > .readiness-quality-badge { position: static; grid-column: 2; grid-row: 1; justify-self: end; }
+#heroTop .readiness-hero > .readiness-date-badge { grid-column: 2; grid-row: 1; justify-self: start; }
+#heroTop .readiness-hero > .readiness-hero-label { grid-row: 1; justify-content: flex-start; }
+#heroTop .readiness-hero > .readiness-score { grid-row: 2; font-size: 46px; line-height: 1.15; }
+#heroTop .readiness-hero > .readiness-tier { grid-row: 3; font-size: 13px; }
+#heroTop .readiness-hero > .rs-label { grid-row: 4; color: var(--text3); font-size: 12px; }
+#heroTop .readiness-hero > .readiness-scores-grid { grid-column: 2; grid-row: 2 / 4; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: none; margin-top: 10px; }
+#heroTop .readiness-subscore { min-width: 0; text-align: left; padding: 10px 12px; }
+#heroTop .readiness-subscore .rs-label { text-transform: none; letter-spacing: 0; }
+#heroTop .readiness-hero > .readiness-note { grid-column: 2; grid-row: 4; max-width: none; margin-top: 10px; font-size: 12.5px; }
+#heroTop .readiness-hero > .readiness-zones { grid-column: 2; grid-row: 5; justify-content: flex-start; margin-top: 6px; }
+#heroTop .readiness-zone-chip { padding-left: 0; }
+#heroTop :is(.readiness-tier, .readiness-note) { text-align: left; }
+
+.ch-grid > .card[hidden] { display: none; }
+#hvTrendBody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+#hvTrendBody .mini-h { margin-top: 0 !important; }
+.hv-t thead, .hv-t thead tr, body.light .hv-t thead tr { background: none; }
+#hvDistBody .mini-h { margin-top: 0 !important; }
+.hv-hist { display: block; width: 100%; height: auto; }
+.hv-hist .b { fill: var(--teal); }
+.hv-hist .x { fill: none; stroke: var(--chart-axis); }
+.hv-hist text { fill: var(--text3); font-size: 11px; }
+.hv-p { margin: 8px 0 0; color: var(--text3); font-size: 11.5px; }
+.hv-pc { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.hv-g { align-items: start; }
+.hv-g > div:not(.card) { display: grid; gap: 12px; min-width: 0; }
+.hv-g > div:not(.card) > .card { margin: 0; }
+
+.hv-t { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.hv-t th, .hv-t td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; font-size: 12.5px; font-weight: 400; white-space: normal; text-transform: none; letter-spacing: 0; background: none; }
+.hv-t th:first-child { padding-left: 0; }
+.hv-t tr > :last-child { padding-right: 0; }
+.hv-t tbody tr:last-child > * { border-bottom: 0; }
+.hv-t thead th { color: var(--text3); font-size: 11.5px; }
+.hv-t .hv-l { color: var(--text); font-weight: 600; margin-right: 4px; }
+.hv-t .hv-n small { display: block; margin-top: 2px; color: var(--text3); font-size: 11.5px; font-weight: 400; line-height: 1.35; }
+.hv-t td { white-space: nowrap; color: var(--text2); }
+.hv-t .hv-v b { font-size: 14px; font-weight: 650; }
+.hv-t .hv-v small { margin-left: 4px; color: var(--text3); font-size: 11px; }
+.hv-bar { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: linear-gradient(var(--blue), var(--blue)) 0 / var(--w) 100% no-repeat var(--surface3); }
+/* One label size for the charts of HR Variability (`axes()` in `ecgdex-hrv-render.js`). */
+svg.hv-one { overflow: visible; }
+main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
+.hv-clock .lc-x { display: none; }
+@media (max-width: 1240px) {
+  #hvTrendBody, .ch-grid.ch-grid-wide { grid-template-columns: minmax(0, 1fr); }
+  main #trendBody { display: block; }
+  .hv-hist { max-width: 460px; }
+  main #trendBody > svg + .mini-h { margin-top: 14px !important; }
+}
+#hvAbout p { margin: 0 0 8px; max-width: 90ch; color: var(--text2); font-size: 12.5px; line-height: 1.5; }
+#hvAbout ul { margin: 8px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 28px; color: var(--text3); font-size: 11.5px; }
+#hvAbout li { break-inside: avoid; padding: 3px 0; }
+#hvAbout li b { color: var(--text2); }
+@media (max-width: 1080px) {
+  #hvTrendBody, .hv-pc { grid-template-columns: minmax(0, 1fr); }
+  #hvTrendBody > div + div { margin-top: 14px; }
+  .hv-hist { max-width: 460px; }
+}
+@media (max-width: 720px) {
+  #heroTop .readiness-hero { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  #heroTop .readiness-hero > .readiness-quality-badge { align-self: flex-start; margin: 0; }
+  #heroTop .readiness-hero > .readiness-scores-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #hvAbout ul { columns: 1; }
+  .hv-t th, .hv-t td { padding-left: 5px; padding-right: 5px; }
+}
+
+/* ── Beats & Rhythm: the map of the night and the beat charts ── */
+#btNight { margin: 12px 0; }
+.bt-map { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+.bt-n { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; font-weight: 600; color: var(--text2); }
+.bt-n small { flex-basis: 100%; font-weight: 400; color: var(--text3); font-size: 11px; }
+.bt-go { margin-left: auto; display: inline-flex; gap: 4px; }
+.bt-go .sb-btn { width: 26px; height: 22px; padding: 0; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); font-size: 14px; line-height: 1; cursor: pointer; }
+.bt-go .sb-btn:disabled { opacity: .4; cursor: default; }
+.bt-p { position: relative; cursor: pointer; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.bt-p svg { display: block; width: 100%; height: 100%; }
+.bt-p path { fill: none; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.bt-p .rr { stroke: var(--teal); }
+.bt-p em { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 11px; color: var(--text3); }
+.bt-p.on::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--x); width: 2px; margin-left: -1px; background: var(--blue); }
+.bt-x { position: relative; height: 16px; font-size: 11px; color: var(--text3); }
+.bt-x span { position: absolute; transform: translateX(-50%); }
+:is(.bt-p, .bt-dots) .n { stroke: var(--cls-n); }
+:is(.bt-p, .bt-dots) .v { stroke: var(--cls-v); }
+:is(.bt-p, .bt-dots) .s { stroke: var(--cls-s); }
+:is(.bt-p, .bt-dots) .u { stroke: var(--cls-u); }
+.bt-dots, .bt-match { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; }
+.bt-dots path { fill: none; stroke-width: 3; stroke-linecap: round; }
+.bt-dots .n { stroke-width: 2.2; }
+.bt-dots :is(.v, .s) { stroke-width: 5; }
+.bt-dots .g { stroke: var(--border2, var(--border)); stroke-width: 1; stroke-dasharray: 4 4; }
+.bt-match .g { fill: none; stroke: var(--border); stroke-width: 1; }
+:is(.bt-dots, .bt-match) .x { fill: none; stroke: var(--text4); stroke-width: 1; }
+:is(.bt-dots, .bt-match) text { fill: var(--text3); font-size: 11px; }
+.bt-match .b { fill: var(--teal); }
+/* The tiles at the top of the page hold these two counts, so the card below starts at the patterns. */
+#ectopyBody .q-grid > .q-stat:nth-child(-n + 2) { display: none; }
+@media (min-width: 1100px) { main #ectopyBody .q-grid { grid-template-columns: minmax(0, 1fr); } }
+.ch-grid > .card > #ectopyBody > .q-note { margin-top: 0 !important; }
+@media (max-width: 760px) {
+  .bt-map { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .bt-n:empty { display: none; }
+}
+/* On a phone the notes of the intervals keep a readable width; the table slides sideways. */
+@media (max-width: 720px) { #morphIntervals td:last-child { min-width: 230px; } }
 </style>
 <style data-inline-src="dex-ui.css">/*
  * dex-ui.css: the page shell of a Dex app (menu, header, page switch, evidence words, print)
@@ -3745,7 +3929,7 @@ body[data-dx="quality"] .main-content { display: flex; flex-direction: column; }
 body[data-dx="quality"] #scopeSection { order: 1; }
 body[data-dx="quality"] .dx-foot { order: 2; }
 /* One of the three panels fills the row where it is alone. */
-body:is([data-dx="hrv"], [data-dx="beats"], [data-dx="quality"]) .ov-panels { grid-template-columns: minmax(0, 1fr); }
+body:is([data-dx="hrv"], [data-dx="quality"]) .ov-panels { grid-template-columns: minmax(0, 1fr); }
 
 /* ── Menu ── */
 .dx-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -4064,8 +4248,13 @@ main :is(.kpi-val, .q-val, .acc-stat-v, .ov-tv, .ov-row b, .val-card td:nth-chil
          `renderOverview` (ecgdex-render.js) fills it from the result that the cards below also read. -->
     <!-- The page outline and the ring that stand here while a recording is read (`loadPanel`, ecgdex-render.js). -->
     <div id="ovLoad" role="status" hidden></div>
-    <div id="scopeSection" data-view="night hrv beats quality" style="display:none">
+    <a id="tlChip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
+    <div id="scopeSection" data-view="night beats quality" style="display:none">
       <div class="ov-tiles" id="ovTiles" data-view="night"></div>
+      <div class="ov-tiles" id="btTiles" data-view="beats"></div>
+      <!-- The timeline of the night: `ecgdex-night-render.js` fills it from the same result as the cards. -->
+      <div class="card" id="nightTl" data-view="night"></div>
+      <div id="nightNotes" data-view="night"></div>
       <div class="ov-main" data-view="night beats">
       <div class="scope-card" id="scopeCard">
         <div class="scope-head">
@@ -4103,6 +4292,7 @@ main :is(.kpi-val, .q-val, .acc-stat-v, .ov-tv, .ov-row b, .val-card td:nth-chil
       </div>
       <aside class="card ov-beat" id="ovBeat" aria-label="Selected beat"></aside>
       </div>
+      <div class="card" id="btNight" data-view="beats"></div>
       <div class="ov-panels" id="ovPanels"></div>
     </div>
     <!-- The text here states why a page is empty. `dex-ui-render.js` fills and shows it. -->
@@ -4111,14 +4301,6 @@ main :is(.kpi-val, .q-val, .acc-stat-v, .ov-tv, .ov-row b, .val-card td:nth-chil
     <section class="dx-page" data-view="night">
     <h2 class="dx-print-title">Whole Night</h2>
     <div class="section-title section-title-lg ov-only" id="detailsHead">All details <span class="st-note">every figure of this night in one place is on All Numbers</span></div>
-
-    <!-- HERO + SECONDARY HRV BENCH -->
-    <div id="heroTop" style="display:none;gap:16px;margin:4px 0 18px">
-      <div id="heroWrap"></div>
-    </div>
-
-    <!-- RECORDING CONTEXT (under hero) -->
-    <div class="ctx-banner" id="ctxBanner"></div>
 
     <!-- KPI -->
     <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">long recordings show the median of 5-min epochs</span></div>
@@ -4138,19 +4320,43 @@ main :is(.kpi-val, .q-val, .acc-stat-v, .ov-tv, .ov-row b, .val-card td:nth-chil
 
     <section class="dx-page" data-view="hrv">
     <h2 class="dx-print-title">HR Variability</h2>
-    <!-- CHARTS -->
+    <!-- The first number of the page: rMSSD with its reference, and the numbers a reader sets beside it. -->
+    <div id="heroTop" style="display:none">
+      <div id="heroWrap"></div>
+    </div>
+    <!-- What the recording is long enough for (`renderContext`). -->
+    <div class="ctx-banner" id="ctxBanner"></div>
+
+    <!-- `renderCharts` draws the charts. `ecgdex-hrv-render.js` adds the spread, two trends and the numbers. -->
     <div id="chartsSection" style="display:none">
       <div class="section-title">HRV Charts</div>
+      <div class="card" id="trendCard" style="display:none"><div class="card-h">Across the Night</div><div id="trendBody"></div></div>
+      <div class="card hv-two" id="hvTrendCard" hidden><div class="card-h">SDNN and LF/HF Across the Night</div><div id="hvTrendBody"></div></div>
       <div class="ch-grid ch-grid-wide">
         <div class="card"><div class="card-h">RR Tachogram</div><div id="tachoBody"></div></div>
-        <div class="card"><div class="card-h">Poincaré Plot</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
+        <div class="card" id="hvDistCard" hidden><div class="card-h">RR Distribution</div><div id="hvDistBody"></div><p class="hv-p">Beat intervals of the whole recording, in ms</p></div>
       </div>
-      <div class="card" id="trendCard" style="display:none"><div class="card-h">Across the Night</div><div id="trendBody"></div></div>
+      <div class="ch-grid hv-pc">
+        <div class="card"><div class="card-h">Poincaré Plot</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
+        <div class="card" hidden><div class="card-h">Poincaré Numbers</div><div id="hvPoincare"></div></div>
+      </div>
+      <div class="section-title">HRV Numbers <span class="st-note">of the whole recording, unless a row names another basis</span></div>
+      <div class="ch-grid hv-g">
+        <div class="card" hidden><div class="card-h">Time Domain</div><div id="hvTime"></div></div>
+        <div>
+          <div class="card" hidden><div class="card-h">Frequency Domain</div><div id="hvFreq"></div></div>
+          <div class="card" hidden><div class="card-h">Nonlinear</div><div id="hvNonlin"></div></div>
+        </div>
+      </div>
     <!-- DYNAMIC HRV STABILITY (Li & Kiyono 2026) -->
     <div class="card" id="stabilityCard" style="display:none">
       <div class="card-h">Dynamic HRV Stability <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">nocturnal ln(RMSSD) trend · Li &amp; Kiyono 2026</span></div>
       <div id="stabilityBody"></div>
     </div>
+      <div class="card" id="hvAbout"><div class="card-h">Method and Limits</div>
+        <p>The rMSSD range is an estimate from the age in your profile. With no age there is no range and no grade. Only the Decel cap range has a checked source here. Read the other ranges as a guide. The Decel cap range comes from Bauer 2006. That study used 24-hour recordings of patients after a heart attack. One night of another person is not the same case. A value outside a range is no diagnosis.</p>
+        <details class="how"><summary>Where each metric comes from</summary><ul id="hvCites"></ul></details>
+      </div>
     </div>
     </section>
 
@@ -30097,6 +30303,25 @@ window.evBadge = evBadge;
     return secSpan > 12 ? t.toFixed(0) + 's' : t.toFixed(1) + 's';
   }
 
+  /** Clock time of a sample, on the beat axis, so a dropout does not move it. Null with no start time. */
+  function scopeClock(scope, samp, tenths) {
+    const t0 = scope.data && scope.data.t0Ms;
+    if (!Number.isFinite(t0) || !global.ECGNight) return null;
+    const sec = global.ECGNight.sampleToSec(samp, scope.times, scope.peakSamp, scope.fs);
+    /* Rounded, as the elapsed time beside it is. */
+    const unit = tenths ? 100 : 1000;
+    return Number.isFinite(sec) ? new Date(Math.round((t0 + sec * 1000) / unit) * unit).toISOString().slice(11, tenths ? 21 : 19) : null;
+  }
+  /** The text of each mark: the clock time with the elapsed time beside it, or the clock time alone where the
+      room is small. `every` leaves out marks that would touch. */
+  function scopeTickTexts(marks, room, widthOf) {
+    const both = marks.map((m) => (m.clock ? m.clock + ' · ' + m.elapsed : m.elapsed)),
+      short = marks.map((m) => m.clock || m.elapsed);
+    const most = (a) => a.reduce((w, s) => Math.max(w, widthOf(s)), 0);
+    if (most(both) <= room) return { text: both, every: 1 };
+    return { text: short, every: Math.max(1, Math.ceil(most(short) / room)) };
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  ECGScope — interactive canvas
   // ════════════════════════════════════════════════════════════════════════
@@ -30417,10 +30642,17 @@ window.evBadge = evBadge;
       // time axis
       const tick = scopeAxisTick(secSpan);
       ctx.textAlign = 'center';
-      for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick) {
-        const x = padL + ((t - secStart) / secSpan) * plotW;
-        if (x < W - 24 * dpr) ctx.fillText(scopeAxisLabel(t, secSpan), x, H - 7 * dpr); // a label at the edge would be cut
-      }
+      /* An assumed rate gives no clock time: the marks stay seconds, as the marker at the right edge says. */
+      const marks = [];
+      for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick)
+        marks.push({ t, elapsed: scopeAxisLabel(t, secSpan), clock: this.fsSource === 'assumed' ? null : scopeClock(this, t * this.fs, tick < 1) });
+      const wide = (s) => ctx.measureText(s).width,
+        lab = scopeTickTexts(marks, (tick / secSpan) * plotW - 10 * dpr, wide);
+      marks.forEach((m, i) => {
+        const x = padL + ((m.t - secStart) / secSpan) * plotW;
+        // a label at the edge would be cut
+        if (i % lab.every === 0 && x < W - 24 * dpr && x + wide(lab.text[i]) / 2 < W) ctx.fillText(lab.text[i], x, H - 7 * dpr);
+      });
       /* …and the axis names an assumed rate once, at its right edge. One marker, not one per tick:
          the statement is about the whole axis. */
       if (this.fsSource === 'assumed') {
@@ -30548,6 +30780,7 @@ window.evBadge = evBadge;
           }
         }
       }
+      this._timeLine(ctx, (n) => sx(n / this.fs), padT, plotH, K, dpr);
       ctx.restore();
       this.drawLanes(K);
     }
@@ -30668,7 +30901,15 @@ window.evBadge = evBadge;
         ctx.fillStyle = K.dim;
         ctx.fillText('no event in this window', padL + 4 * dpr, yE + 4 * dpr);
       }
+      this._timeLine(ctx, x, 0, H, K, dpr);
       ctx.restore();
+    }
+
+    /* The time that the timeline of the night has selected (`ecgdex-night-render.js`), as a sample. */
+    _timeLine(ctx, x, top, height, K, dpr) {
+      if (this.cur == null || this.cur < this.view.start || this.cur > this.view.start + this.view.span) return;
+      ctx.fillStyle = K.blue;
+      ctx.fillRect(Math.round(x(this.cur)) - dpr, top, 2 * dpr, height);
     }
 
     drawMini() {
@@ -30691,6 +30932,24 @@ window.evBadge = evBadge;
         ctx.lineTo(px, sy(env.mins[b]));
       }
       ctx.stroke();
+      /* The stretches that the analysis left out: settling time and flat trace. */
+      ctx.save();
+      ctx.beginPath();
+      const st = this.data && this.data.settle;
+      if (st && st.applied && Number.isFinite(st.a) && Number.isFinite(st.b)) {
+        ctx.rect(0, 0, (st.a / this.N) * W, H);
+        ctx.rect((st.b / this.N) * W, 0, W, H);
+      }
+      for (const sp of this.flatSpans || []) if (sp && sp.t1 > sp.t0) ctx.rect(((sp.t0 * this.fs) / this.N) * W, 0, Math.max(2, (((sp.t1 - sp.t0) * this.fs) / this.N) * W), H);
+      ctx.clip();
+      ctx.strokeStyle = K.dim;
+      ctx.beginPath();
+      for (let x = -H; x < W; x += 6) {
+        ctx.moveTo(x, H);
+        ctx.lineTo(x + H, 0);
+      }
+      ctx.stroke();
+      ctx.restore();
       // viewport rect
       const x0 = (this.view.start / this.N) * W,
         x1 = ((this.view.start + this.view.span) / this.N) * W;
@@ -30745,6 +31004,7 @@ window.evBadge = evBadge;
     }
     _emit() {
       if (this.onView) this.onView(this.view, this.fs, this.N);
+      if (global.ECGNight) global.ECGNight.scopeMoved(this);
     }
 
     _bindEvents() {
@@ -30913,7 +31173,20 @@ window.evBadge = evBadge;
     return `<svg class="ov-spark" viewBox="0 0 86 28" aria-hidden="true"><path d="${d}"/></svg>`;
   }
 
+  const AF_WORD = { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag' };
+  const ovTile = (icon, name, label, v, unit, sub, extra) =>
+    `<div class="ov-tile"><div class="ov-ti">${ovIcon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
+  function rhythmTile(r) {
+    /* A clear screen is no proof, so the tile says what it does not show and on how many windows it rests. */
+    const af = (r.morph && r.morph.af) || {};
+    const afSub =
+      af.suspiciousPct == null
+        ? 'unmeasured · too few readable beats to screen'
+        : `${af.suspiciousPct}% of ${ovNum(af.windowsScored)} windows irregular${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
+    return ovTile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '');
+  }
   function overviewTiles(r) {
+    const tile = ovTile;
     const refused = r.epochsRefused || [];
     const ser = (key) =>
       (r.epochs || [])
@@ -30922,27 +31195,24 @@ window.evBadge = evBadge;
         .sort((a, b) => a.x - b.x);
     const basis = r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording';
     const absent = (reason) => 'unmeasured · ' + (reason || r.hrvAbsentReason || 'the analysis stated no reason');
-    const tile = (icon, name, label, v, unit, sub, extra) =>
-      `<div class="ov-tile"><div class="ov-ti">${ovIcon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
     /* Without an epoch median the figure is the whole recording, and the label says so. */
     const hr = Number.isFinite(r.dispHr) ? r.dispHr : r.hr,
       hrBasis = Number.isFinite(r.dispHr) ? basis : 'whole recording';
     const an = r.analyzablePct;
-    const disc = (t) => `<span class="ov-disc"><span class="ev ev-${t}"></span>${t}</span>`;
     return (
       tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(), sparkline(ser('hr'))) +
       tile('pulse', 'rMSSD', 'rMSSD', ovNum(r.dispRm), 'ms', Number.isFinite(r.dispRm) ? basis : absent(), sparkline(ser('rmssd'))) +
       tile('pulse', 'SDNN', 'SDNN', ovNum(r.dispSd), 'ms', Number.isFinite(r.dispSd) ? basis : absent(), sparkline(ser('sdnn'))) +
       tile(
         'check',
-        'Signal quality',
+        'Usable signal',
         '% Analyzable',
         ovNum(an),
         '%',
         Number.isFinite(an) ? 'of the recording is analyzable' : absent(r.analyzablePctReason),
         Number.isFinite(an) ? `<div class="ov-meter" aria-hidden="true"><i style="height:${Math.max(0, Math.min(100, an))}%"></i></div>` : ''
       ) +
-      `<div class="ov-tile"><div class="ov-ti">${ovIcon('shield')}</div><div class="ov-tb"><div class="ov-tl">Evidence, per figure</div><div class="ov-discs">${disc('measured')}${disc('validated')}${disc('emerging')}</div></div></div>`
+      rhythmTile(r)
     );
   }
 
@@ -31032,6 +31302,7 @@ window.evBadge = evBadge;
       factRow('Match to typical beat' + ovBadge('Ectopy'), m.corr && Number.isFinite(m.corr[k]) ? m.corr[k].toFixed(2) : '—');
     el.innerHTML = beatHtml;
     if (el.querySelectorAll) for (const b of el.querySelectorAll('[data-step]')) b.addEventListener('click', () => scope.selectBeat(scope.sel + Number(b.dataset.step)));
+    if (global.ECGBeats) global.ECGBeats.mark(scope);
   }
 
   /* The ring of the assessed beats. A share under 0.4 % still draws a visible arc. */
@@ -31069,7 +31340,7 @@ window.evBadge = evBadge;
       }
     const gaps = [...why].map(([t, ls]) => `<div class="ov-note">${ls.join(', ')} unmeasured · ${t}</div>`).join('');
     const hrv =
-      `<div class="card ov-panel" data-view="night hrv"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
+      `<div class="card ov-panel" data-view="night"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
       factRow('SD1', ms(r.sd1), 'SD1') +
       factRow('SD2', ms(r.sd2), 'SD2') +
       factRow('SD1/SD2', ovNum(r.sd1sd2), 'SD1/SD2') +
@@ -31116,7 +31387,11 @@ window.evBadge = evBadge;
       factRow('Beats used for HRV', r.nBeats != null ? r.nBeats.toLocaleString('en-US') : '—', 'Beats (NN)') +
       factRow('References', '<a href="ECGDex%20Reference.html">ECGDex Reference</a>') +
       `<div class="ov-local">${ovIcon('info')}<span>Computed on this device. No sample leaves it.</span></div></div>`;
-    return hrv + stats + prov;
+    /* `ecgdex-beats-render.js` fills these two from the beats of the plot. */
+    const plots =
+      `<div class="card ov-panel" data-view="beats"><div class="card-h">${ovIcon('grid')}Interval before and after${ovBadge('Mean RR')}</div><div id="btDots"></div></div>` +
+      `<div class="card ov-panel" data-view="beats"><div class="card-h">${ovIcon('bars')}Match to the typical beat${ovBadge('Ectopy')}</div><div id="btMatch"></div></div>`;
+    return hrv + stats + plots + prov;
   }
 
   /* The recorded length in seconds, on the beat axis where there is one: a dropout lengthens a night
@@ -31136,6 +31411,10 @@ window.evBadge = evBadge;
     tiles.innerHTML = overviewTiles(r);
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
+    /* Before the timeline: the timeline puts its line on the charts that are drawn. */
+    if (global.ECGBeats) global.ECGBeats.render(scope);
+    if (global.ECGHrv) global.ECGHrv.render(scope);
+    if (global.ECGNight) global.ECGNight.render(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     if (!night || !range) return;
@@ -31175,14 +31454,23 @@ window.evBadge = evBadge;
     const ep = Array.isArray(epochs) ? epochs : [];
     const ref = Array.isArray(refused) ? refused : [];
     const merged = ep
-      .map((e) => ({ x: e.tMin, rm: e.rmssd, hr: e.hr }))
-      .concat(ref.map((e) => ({ x: e.tMin, rm: null, hr: null })))
+      .map((e) => ({ x: e.tMin, rm: e.rmssd, hr: e.hr, sdnn: e.sdnn ?? null, lfhf: e.lfhf ?? null }))
+      .concat(ref.map((e) => ({ x: e.tMin, rm: null, hr: null, sdnn: null, lfhf: null })))
       .sort((a, b) => a.x - b.x);
     const byReason = {};
     for (const e of ref) byReason[e.reason] = (byReason[e.reason] || 0) + 1; // absence-ok: a tally starts at zero occurrences, and no reason key exists until one is counted
+    /* `win`: each point stands at the START of its window of this many minutes. The chart then hatches from
+       the point, and its axis ends after the last window. */
+    const series = (k) =>
+      Object.assign(
+        merged.map((p) => ({ x: p.x, y: p[k] })),
+        { win: 5 }
+      );
     return {
-      rm: merged.map((p) => ({ x: p.x, y: p.rm })),
-      hr: merged.map((p) => ({ x: p.x, y: p.hr })),
+      rm: series('rm'),
+      hr: series('hr'),
+      sdnn: series('sdnn'),
+      lfhf: series('lfhf'),
       published: ep.length,
       refused: ref.length,
       byReason
@@ -31198,7 +31486,7 @@ window.evBadge = evBadge;
      `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp. */
   function qtcTrendPoints(trend, winMin) {
     const w = winMin > 0 ? winMin : 15;
-    const pts = [];
+    const pts = Object.assign([], { win: w });
     for (let i = 0; i < (trend ? trend.length : 0); i++) {
       const p = trend[i];
       if (i > 0 && p.tMin - trend[i - 1].tMin > w + 0.5) pts.push({ x: (p.tMin + trend[i - 1].tMin) / 2, y: null });
@@ -31226,6 +31514,8 @@ window.evBadge = evBadge;
       if (steps[i - 1] > lim) out.push({ x: (pts[i - 1].x + pts[i].x) / 2, y: null });
       out.push(pts[i]);
     }
+    /* Points that carry a value are windows with the stamp of their start. */
+    if (pts[0].y !== undefined && !(maxStep > 0)) out.win = lim / 1.5;
     return out;
   }
   /* The tachogram draws one beat in many. The hole is measured on EVERY beat, so a dropout between two
@@ -31261,11 +31551,40 @@ window.evBadge = evBadge;
     const inside = v.filter((y) => y <= lim);
     return inside.length === v.length || v.length - inside.length > v.length / 10 ? null : inside[inside.length - 1];
   }
+  /* ── A STRETCH THAT THE ANALYSIS LEFT OUT IS HATCHED ── a chart holds an empty point there, so the
+     line already breaks. Each empty stretch reaches half a step past its neighbours: the points of a
+     5-minute grid stand 5 minutes apart, and the empty window is 5 minutes wide, not 10. */
+  function leftOut(pts) {
+    const win = pts.win > 0 ? pts.win : 0; // the window of a point starts at the point, so nothing is halved
+    const steps = [];
+    for (let i = 1; i < pts.length; i++) if (Number.isFinite(pts[i].y) && Number.isFinite(pts[i - 1].y)) steps.push(pts[i].x - pts[i - 1].x);
+    const half = steps.length ? steps.sort((a, b) => a - b)[steps.length >> 1] / 2 : 0;
+    const out = [];
+    let last = null;
+    for (let i = 0; i < pts.length; i++) {
+      if (Number.isFinite(pts[i].y)) {
+        last = pts[i].x;
+        continue;
+      }
+      let j = i;
+      while (j + 1 < pts.length && !Number.isFinite(pts[j + 1].y)) j++;
+      const next = j + 1 < pts.length ? pts[j + 1].x : null;
+      if (win) out.push({ a: last == null ? pts[i].x : last + win, b: next == null ? pts[j].x + win : next });
+      else out.push({ a: last == null ? pts[i].x - half : last + half, b: next == null ? pts[j].x + half : next - half });
+      i = j;
+    }
+    return out.filter((o) => o.b > o.a);
+  }
+  const hatchDef = (id) =>
+    `<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="6" fill="${C.dim}" fill-opacity=".6"/></pattern>`;
+  const hatchRect = (id, x0, x1, y0, y1) =>
+    `<rect class="lc-hatch" x="${x0.toFixed(1)}" y="${y0}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${y1 - y0}" fill="url(#${id}h)"><title>Left out of the analysis</title></rect>`;
+  const hatchNote = (x) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${C.dim}" font-size="9" text-anchor="end">hatched: left out of the analysis</text>`;
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = chartW(opts.W || 680),
       H = opts.H || 150,
-      P = { l: opts.yfmt ? 62 : 46, r: 14, t: 14, b: 24 },
+      P = { l: opts.yfmt ? (W < 600 ? 80 : 62) : 46, r: 14, t: 14, b: 24 }, // a phone draws larger labels
       n = pts.length;
     if (!n) return '';
     let ymn = opts.ymn != null ? opts.ymn : Infinity,
@@ -31289,23 +31608,38 @@ window.evBadge = evBadge;
       if (p.x > xmx) xmx = p.x;
     }
     if (!anyY) return '';
+    if (pts.win > 0) xmx += pts.win;
     /* `opts.offScale`: one epoch far above the rest flattens the line of the whole night. The axis then
        ends at the rest, and each value above it stays on the chart as a marker with its number. */
     const top = opts.offScale ? outlierTop(pts.map((p) => p.y)) : null;
     if (top != null) ymx = top;
+    const holes = leftOut(pts);
+    if (top != null && holes.length) P.t = 28; // the hatch note and the off-scale numbers each get a line
     if (ymx === ymn) ymx = ymn + 1;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((Math.min(y, top != null ? top : y) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
     const over = top == null ? [] : pts.filter((p) => Number.isFinite(p.y) && p.y > top);
-    const overMarks = over
-      .map((p) => {
-        const x = sx(p.x),
-          left = x > W - 110;
-        const val = opts.yfmt ? opts.yfmt(p.y) : p.y.toFixed(0);
+    /* Each value above the axis keeps its marker. Markers that stand close together share one number, the
+       highest, and it stands beside the last of them, so no number covers a marker. */
+    const say = (p) => (opts.yfmt ? opts.yfmt(p.y) : p.y.toFixed(0)) + ', off scale',
+      wide = (t) => 13 + t.length * (W < 600 ? 10 : 8),
+      groups = [];
+    for (const p of over) {
+      const g = groups[groups.length - 1];
+      if (g && sx(p.x) - sx(g[g.length - 1].x) < wide('highest ' + say(p)) + 8) g.push(p);
+      else groups.push([p]);
+    }
+    const overMarks = groups
+      .map((g) => {
+        const high = g.reduce((a, b) => (b.y > a.y ? b : a)),
+          text = (g.length > 1 ? 'highest ' : '') + say(high),
+          last = sx(g[g.length - 1].x),
+          left = last + wide(text) > W && sx(g[0].x) - P.l > W - last, // the side with more room
+          x = left ? sx(g[0].x) - 8 : last + 8;
         return (
-          `<path class="lc-over" d="M${x.toFixed(1)} ${P.t - 9}l5 8h-10z" fill="${C.amber}"/>` +
-          `<text x="${(x + (left ? -8 : 8)).toFixed(1)}" y="${P.t - 2}" fill="${C.amber}" font-size="9" text-anchor="${left ? 'end' : 'start'}" font-family="IBM Plex Mono,monospace">${val}, off scale</text>`
+          g.map((p) => `<path class="lc-over" d="M${sx(p.x).toFixed(1)} ${P.t - 9}l5 8h-10z" fill="${C.amber}"><title>${say(p)}</title></path>`).join('') +
+          `<text x="${x.toFixed(1)}" y="${P.t - 2}" fill="${C.amber}" font-size="9" text-anchor="${left ? 'end' : 'start'}" font-family="IBM Plex Mono,monospace">${text}</text>`
         );
       })
       .join('');
@@ -31339,16 +31673,18 @@ window.evBadge = evBadge;
     const med = opts.med;
     const marks = (opts.marks || []).map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="${C.red}" stroke-width="1" opacity=".5"/>`).join('');
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" style="width:100%;height:auto">
+    const hatch = holes.map((o) => hatchRect(gid, sx(Math.max(xmn, o.a)), sx(Math.min(xmx, o.b)), P.t, H - P.b)).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"${opts.xt ? '' : ` data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}"`} style="width:100%;height:auto">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/>
-    </linearGradient></defs>
+    </linearGradient>${hatch ? hatchDef(gid) : ''}</defs>
+    ${hatch}${hatch ? hatchNote(W - P.r) : ''}
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymx) : ymx.toFixed(0)}</text>
     <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymn) : ymn.toFixed(0)}</text>
-    ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
+    ${xt.map((x) => `<text class="lc-x" x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>
@@ -31445,7 +31781,24 @@ window.evBadge = evBadge;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (l) => H - P.b - (l / 3) * (H - P.t - P.b);
     let path = '',
-      segs = '';
+      segs = '',
+      hatch = '';
+    const gid = 'h' + Math.random().toString(36).slice(2, 7);
+    const hole = (a, b) => {
+      hatch += hatchRect(gid, sx(a), sx(b), P.t, H - P.b);
+    };
+    let from = null;
+    for (let i = 0; i < n; i++) {
+      const a = stages[i].tMin,
+        prev = i ? stages[i - 1].tMin + step : 0;
+      if (from == null && a - prev > step / 2) hole(prev, a);
+      if (stages[i].stage == null && from == null) from = a;
+      if (stages[i].stage != null && from != null) {
+        hole(from, a);
+        from = null;
+      }
+    }
+    if (from != null) hole(from, xmx);
     // AN UNSTAGED EPOCH DRAWS NOTHING. `yOf[null]` is undefined, so this drew y="NaN" with
     // fill="undefined" — a rect the browser discards, which is the right picture reached the wrong
     // way and leaves the connecting path jumping across the gap as though a stage were there. The
@@ -31468,7 +31821,8 @@ window.evBadge = evBadge;
       // line never spans minutes the staging code declined to stage.
       penDown = i < n - 1 && tNext - t0 <= step + 1e-9;
     }
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto">
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}" style="width:100%;height:auto">
+    ${hatch ? `<defs>${hatchDef(gid)}</defs>${hatch}${hatchNote(W - P.r)}` : ''}
     ${lvls.map((l, i) => `<text x="${P.l - 8}" y="${(sy(i) + 3).toFixed(1)}" fill="${C.dim}" font-size="9.5" text-anchor="end" font-family="IBM Plex Mono,monospace">${l}</text><line x1="${P.l}" y1="${sy(i).toFixed(1)}" x2="${W - P.r}" y2="${sy(i).toFixed(1)}" stroke="${C.grid}"/>`).join('')}
     <path d="${path}" fill="none" stroke="${C.dim}" stroke-opacity=".45" stroke-width="1"/>
     ${segs}
@@ -31797,11 +32151,16 @@ window.evBadge = evBadge;
     ECGScope,
     clockTiles,
     secToSample,
+    recordedSec,
+    leftOut,
     beatInterval,
     loadEstimate,
     scopeGridSteps,
     scopeGridNote,
     overviewTiles,
+    ovTile,
+    ovIcon,
+    rhythmTile,
     overviewPanels,
     foldLong,
     chartW,
@@ -31825,6 +32184,8 @@ window.evBadge = evBadge;
     buildEnvelope,
     scopeAxisTick,
     scopeAxisLabel,
+    scopeClock,
+    scopeTickTexts,
     sqTable,
     sqDriftPanels,
     SQ_ROWS,
@@ -33727,6 +34088,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
 
     const subs = [
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => sdnnGrade(v, r) },
+      { v: r.longRec ? r.dispPn : r.pnn50, fmt: (v) => v.toFixed(1) + ' %', label: 'pNN50', cls: (v) => (v >= 15 ? 'ok' : v >= 5 ? 'warn' : 'bad') },
       /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
          the epochs behind it; an entered or awake-measured value needs no such count. */
       {
@@ -33760,9 +34122,12 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       const tr = hrvTrend(r.epochs);
       if (tr.ratio != null && !r.hrvLowConfidence) {
         const mom = tr.ratio;
-        const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
-        const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
-        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight <span class="rs-label">(first ${tr.nEarly} against last ${tr.nLate} epochs)</span></div>`;
+        /* The words say what was measured. A higher or a lower rMSSD late in the night is no verdict on
+           recovery, so the chip has no status colour. */
+        const pc = Math.round((mom - 1) * 100);
+        const word =
+          mom > 1.05 ? 'higher at the end of the night than at the start' : mom > 0.9 ? 'about the same at the start and at the end of the night' : 'lower at the end of the night than at the start';
+        chips += `<div class="readiness-zone-chip">rMSSD was ${word}, ${pc > 0 ? '+' : pc < 0 ? '−' : ''}${Math.abs(pc)} % <span class="rs-label">(median of the first ${tr.nEarly} and the last ${tr.nLate} epochs)</span></div>`;
       }
     }
     /* The "Apnea risk · <category>" chip was the most directive surface of all — it put a severity
@@ -33783,6 +34148,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h overnight' : r.durMin == null ? 'length unmeasured' : r.durMin + ' min'}</div>` +
       `<div class="readiness-score" style="color:${css}">${shown}</div>` +
       `<div class="readiness-tier">${hero.tier}</div>` +
+      `<div class="rs-label">${r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording'}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
       `<div class="readiness-note">${ageNote}</div>` +
       (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
@@ -33804,57 +34170,6 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
 
   // ── Projected ANS Age card REMOVED 2026-06-21 (external-review WP-A): a population
   //    age regression. VO₂ (research depth) + apnea-risk screen remain in the dashboard.
-
-  // ── SECONDARY HERO: VALIDATED HRV BENCH (time-domain + Poincaré) ─────────────────
-  //    Fills the #heroTop secondary slot (vacated by the removed ANS-age card) with
-  //    the node's validated HRV bench — RMSSD/SDNN/SD1/SD2/pNN50/QTc. Reuses the
-  //    .proj-card heroTop styling; no new CSS needed beyond the shared vocabulary.
-  function renderHrvBench(r) {
-    const top = $('heroTop');
-    if (!top || !r) return;
-    let host = $('heroBenchEcg');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'heroBenchEcg';
-      host.className = 'proj-grid';
-      top.appendChild(host);
-    }
-    const rm = r.dispRm,
-      sd = r.dispSd,
-      sd1 = r.sd1,
-      sd2 = r.sd2,
-      pn = r.longRec ? r.dispPn : r.pnn50;
-    const qtc = r.morph && r.morph.delin && r.morph.delin.valid ? r.morph.delin.qtcBazett : null;
-    /* The card takes its class from the one grading function, so it cannot disagree with the hero,
-       the tile or the table row. With no class the card keeps its own border and the value keeps the
-       body colour, and the unit line names the reason (an absent rMSSD is not a bad one, §∅). */
-    const grade = rmssdGrade(rm, r);
-    const word = { ok: 'good', warn: 'warn', bad: 'bad' }[grade.cls];
-    const sev = word ? 'proj-' + word : '';
-    const vc = word ? 'proj-val-' + word : '';
-    const eb = (l) => (typeof evBadge === 'function' ? evBadge(l) : '');
-    const qtcLim = global.ECGUI.qtcLimits(r.profile);
-    const f = (lbl, sub, val, unit, cls) =>
-      `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
-    const st = (lbl, val, unit, cls) =>
-      `<div class="proj-stat ps-${cls}"><span class="ps-label">${eb(lbl)}${lbl}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
-    host.innerHTML =
-      `<div class="proj-card ${sev}">` +
-      `<div class="proj-header"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span class="proj-title">HRV Bench · Time-Domain</span>` +
-      `<span class="proj-badge proj-good">validated</span></div>` +
-      `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone) · ${grade.tier}</div></div>` +
-      `<div class="proj-waterfall">` +
-      f('SDNN', 'norm 50–100 ms', sd, 'ms', sdnnGrade(sd, r).replace('ok', 'good')) +
-      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', r.hrvLowConfidence ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
-      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', r.hrvLowConfidence ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
-      `</div>` +
-      `<div class="proj-extra">` +
-      st('pNN50', pn, '%', r.hrvLowConfidence ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
-      st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, qtcLim.warn, qtcLim.bad).replace('ok', 'good')) +
-      `</div>` +
-      `<div class="proj-subline">Standard HRV measures (Task Force 1996). QTc is experimental: its QT has not been checked against expert marks.</div>` +
-      `</div>`;
-  }
 
   // ── body-composition derivations ─────────────────────────────────────────────────
   function renderProfileDerived() {
@@ -33923,12 +34238,11 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
 
   // ── orchestration entry ──────────────────────────────────────────────────────────
   function render(r) {
-    $('heroTop').style.display = 'grid';
+    $('heroTop').style.display = 'block';
     $('sec-profile').style.display = 'block';
     $('profilePanel').style.display = 'block';
     personalize(r);
     renderHero(r);
-    renderHrvBench(r);
     if (_dexPanel) _dexPanel.refresh();
     else renderProfileDerived(r);
   }
@@ -33975,7 +34289,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     }
   }
 
-  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, renderHrvBench, onInput, toggle, rmssdGrade, sdnnGrade, hrvTrend };
+  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, rmssdGrade, sdnnGrade, hrvTrend };
   Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle });
 })(window);
 </script>
@@ -39605,6 +39919,1285 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 
 });__M.require("ecgdex-stager.js");__M.require("hypno-export.js");__M.require("ecgdex-app.js");})();</script>
 <!-- The page switch, after the app: it reads the page that the app drew. -->
+<script data-inline-src="ecgdex-night-render.js">/*
+ * ecgdex-night-render.js: the timeline of the Whole Night page
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. Each lane draws a series that the analysis already holds. This file calculates no metric
+ * and sets no exclusion rule. Hatching marks a stretch that the analysis left out, and the title of the
+ * hatched block gives the reason. One time cursor runs over all lanes and moves the ECG below them.
+ *
+ * All times here are recorded seconds from the start of the recording. The ECG plot counts samples, and a
+ * dropout makes the two differ, so `ECGUI.secToSample` and `sampleToSec` convert between them.
+ */
+(() => {
+  'use strict';
+  const EPOCH_SEC = 300; // the window length of `r.epochs`
+  const HOLE_SEC = 5; // a longer stretch with no beat is drawn as no signal, as in the RR tachogram
+  const LOW_SQI = 0.3; // the limit under which the ECG lanes draw a beat in red
+  const fin = Number.isFinite;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  /* The codes of the analysis in words. A code with no entry here is read with spaces. */
+  const WORDS = {
+    dropout: 'no beat found',
+    'untrusted-beats': 'mostly replaced or removed beats',
+    'cvhr-exclusion-covers-most-of-span': 'too much of the recording is close to a dropout',
+    'implausible-span': 'the times of the recording are not plausible',
+    'low-sqi': 'beat quality too low',
+    'clock-seam': 'the clock jumps here'
+  };
+  const why = (code) => esc(WORDS[code] || String(code || 'left out of the analysis').replace(/-/g, ' '));
+
+  // ── time ─────────────────────────────────────────────────────────────────
+  /** The recorded second of a sample: the inverse of `ECGUI.secToSample`, read from the nearest beat. */
+  function sampleToSec(samp, times, peaks, fs) {
+    const n = Math.min(times.length, peaks.length);
+    if (!n) return samp / fs;
+    let lo = 0,
+      hi = n;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (peaks[m] <= samp) lo = m + 1;
+      else hi = m;
+    }
+    const a = lo - 1,
+      k = a < 0 ? 0 : lo >= n ? a : samp - peaks[a] <= peaks[lo] - samp ? a : lo;
+    return times[k] + (samp - peaks[k]) / fs;
+  }
+  /** Clock time when the file has a date, and time from the start when it has none. */
+  function clock(r, sec, withSec) {
+    const s = Math.max(0, Math.round(sec));
+    if (r.t0Ms != null) return new Date(r.t0Ms + s * 1000).toISOString().slice(11, withSec ? 19 : 16);
+    const p = (v) => String(v).padStart(2, '0');
+    return Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) + (withSec ? ':' + p(s % 60) : '');
+  }
+
+  // ── what the analysis left out ───────────────────────────────────────────
+  /** The parts of 0..total that no block covers. `reasonAt(sec)` names the reason of a part. */
+  function gaps(blocks, total, reasonAt) {
+    const out = [];
+    let at = 0;
+    for (const b of blocks.slice().sort((x, y) => x.a - y.a)) {
+      if (b.a - at > 1) out.push({ a: at, b: b.a });
+      at = Math.max(at, b.b);
+    }
+    if (total - at > 1) out.push({ a: at, b: total });
+    for (const g of out) g.reason = reasonAt((g.a + g.b) / 2);
+    return out;
+  }
+  function epochGaps(r, total, key) {
+    const win = (e, reason) => ({ a: e.tMin * 60, b: Math.min(total, e.tMin * 60 + EPOCH_SEC), reason });
+    const ep = r.epochs || [];
+    const has = ep.filter((e) => fin(e[key])).map((e) => win(e));
+    /* A window with other values but not this one, and a window that the analysis refused with its reason. */
+    const out = ep.filter((e) => !fin(e[key])).map((e) => win(e, 'no value for this window'));
+    for (const e of r.epochsRefused || []) out.push(win(e, e.reason));
+    return out.concat(gaps(has.concat(out), total, () => 'no full 5-minute window')).sort((x, y) => x.a - y.a);
+  }
+  /** Stretches of the signal lane: no beat, flat trace, settling time, and beats of low quality. */
+  function signalSpans(r, total, toSec) {
+    const out = [],
+      t = r.times || [],
+      q = r.sqi || [];
+    const st = r.settle;
+    if (st && st.applied && fin(st.a) && fin(st.b)) {
+      if (st.a > 0) out.push({ a: 0, b: toSec(st.a), reason: 'settling time' });
+      if (toSec(st.b) < total - 1) out.push({ a: toSec(st.b), b: total, reason: 'settling time' });
+    }
+    for (const f of r.flatSpans || []) if (f && f.t1 > f.t0) out.push({ a: toSec(f.t0 * r.fs), b: toSec(f.t1 * r.fs), reason: 'flat trace' });
+    for (let k = 1; k < t.length; k++) if (t[k] - t[k - 1] > HOLE_SEC) out.push({ a: t[k - 1], b: t[k], reason: 'no beat found' });
+    const low = [];
+    for (let k = 0; k < t.length; k++) {
+      if (!(q[k] < LOW_SQI)) continue;
+      const last = low[low.length - 1];
+      if (last && t[k] - last.b < 2) last.b = t[k] + 0.5;
+      else low.push({ a: t[k] - 0.5, b: t[k] + 0.5 });
+    }
+    return { out, low };
+  }
+
+  // ── lanes ────────────────────────────────────────────────────────────────
+  const at = (list, sec) => list.find((s) => sec >= s.a && sec < s.b) || null;
+  /** A lane of 5-minute windows. The value belongs to the whole window, so the line is a step. */
+  function epochLane(r, total, key, digits) {
+    const blocks = (r.epochs || []).filter((e) => fin(e[key])).map((e) => ({ a: e.tMin * 60, b: Math.min(total, e.tMin * 60 + EPOCH_SEC), y: e[key] }));
+    return {
+      kind: 'step',
+      blocks,
+      absent: epochGaps(r, total, key),
+      value: (sec) => {
+        const b = at(blocks, sec);
+        return b ? b.y.toFixed(digits) : null;
+      }
+    };
+  }
+  /** Heart rate of each second when the analysis holds it, and of each 5-minute window when it does not. */
+  function hrLane(r, total) {
+    const s = (r.cvhr && r.cvhr.hrSeries) || [];
+    if (!s.some(fin)) return epochLane(r, total, 'hr', 0);
+    /* The analysis names the cause of each absent second, so this lane does not guess it. */
+    const cause = [];
+    for (const g of r.cvhr.hrAbsent || []) for (let i = g.from; i <= g.to; i++) cause[i] = g.reason;
+    const absent = [];
+    for (let i = 0; i < s.length; i++) {
+      if (fin(s[i])) continue;
+      const last = absent[absent.length - 1];
+      if (last && last.b === i && last.reason === cause[i]) last.b = i + 1;
+      else absent.push({ a: i, b: i + 1, reason: cause[i] });
+    }
+    if (total - s.length > 1) absent.push({ a: s.length, b: total, reason: 'dropout' });
+    return { kind: 'line', series: s, absent, value: (sec) => (fin(s[Math.floor(sec)]) ? s[Math.floor(sec)].toFixed(0) : null) };
+  }
+  const STAGE = { wake: 'Wake', rem: 'REM', light: 'Light', deep: 'Deep' };
+  function stageLane(r, total) {
+    const net = !r.ambulatory && r.longRec && r.stageNet && r.stageMin ? r.stageNet : null;
+    const blocks = [],
+      refused = [];
+    /* The minutes of the stages skip each network epoch inside a refused 5-minute window, so the lane does too. */
+    const cut = new Map();
+    if (net)
+      for (const w of r.epochsRefused || [])
+        for (let i = Math.round((w.tMin * 60) / net.epochSec), k = 0; k < Math.round(EPOCH_SEC / net.epochSec); i++, k++) if (!cut.has(i)) cut.set(i, w.reason || 'left out');
+    if (net)
+      net.epochs.forEach((e, i) => {
+        const a = i * net.epochSec,
+          b = Math.min(total, a + net.epochSec),
+          refusal = cut.get(i),
+          s = refusal ? undefined : STAGE[String(e.stage || '').toLowerCase()],
+          reason = refusal || e.reason;
+        const list = s ? blocks : refused,
+          last = list[list.length - 1];
+        if (last && last.b === a && last.s === s && last.reason === (s ? undefined : reason)) last.b = b;
+        else list.push(s ? { a, b, s } : { a, b, s, reason });
+      });
+    const none = r.ambulatory ? 'no sleep estimate for a recording made in motion' : r.stagesReason || 'no sleep estimate for this recording';
+    return {
+      kind: 'stage',
+      blocks,
+      absent: refused.concat(gaps(blocks.concat(refused), total, () => (net ? 'not staged' : none))),
+      value: (sec) => {
+        const b = at(blocks, sec);
+        return b ? b.s : null;
+      }
+    };
+  }
+  /* About this time only: the search also skips the seconds close to a dropout, and the result does not name them. */
+  const NO_SURGE = 'no surge marked here';
+  function surgeLane(r, total) {
+    const c = r.cvhr || {},
+      ev = (c.events || []).filter((e) => fin(e.sec));
+    const known = c.index != null || ev.length > 0;
+    /* The search uses the seconds with replaced beats, so only a dropout is hatched here. */
+    const none = r.ambulatory ? 'no surge search for a recording made in motion' : c.reason || 'the recording is too short for the surge search';
+    const absent = known ? hrLane(r, total).absent.filter((g) => g.reason === 'dropout') : [{ a: 0, b: total, reason: none }];
+    return {
+      kind: 'tick',
+      events: ev,
+      absent,
+      value: (sec) => {
+        if (at(absent, sec)) return null;
+        /* `sec` is the slow point of a cycle, and the fast point follows inside one period. */
+        return ev.some((e) => sec >= e.sec && sec <= e.sec + (e.periodSec || 1)) ? 'surge' : NO_SURGE;
+      }
+    };
+  }
+  function signalLane(r, total, toSec) {
+    const s = signalSpans(r, total, toSec);
+    return {
+      kind: 'band',
+      low: s.low,
+      absent: s.out,
+      value: (sec) => {
+        const g = at(s.out, sec);
+        if (g) return g.reason;
+        return at(s.low, sec) ? 'low quality' : 'beats found';
+      }
+    };
+  }
+  function postureLane(r, total) {
+    const name = (p) => (window.ECGUI && window.ECGUI.postureName ? window.ECGUI.postureName(p) : p);
+    const blocks = (r.epochs || []).filter((e) => e.position && e.position !== 'unknown').map((e) => ({ a: e.tMin * 60, b: Math.min(total, e.tMin * 60 + EPOCH_SEC), s: name(e.position) }));
+    return {
+      kind: 'text',
+      blocks,
+      absent: gaps(blocks, total, () => 'no body position'),
+      value: (sec) => {
+        const b = at(blocks, sec);
+        return b ? b.s : null;
+      }
+    };
+  }
+
+  /* `ev` is the registry label that grades the lane. `to` is the block that a click on the lane opens. */
+  const LANES = [
+    { id: 'hr', name: 'Heart rate', unit: 'bpm', ev: 'Mean HR', to: 'trendCard', col: 'teal', h: 74, make: hrLane },
+    { id: 'rmssd', name: 'rMSSD', unit: 'ms', ev: 'rMSSD', to: 'trendCard', col: 'teal', h: 64, make: (r, t) => epochLane(r, t, 'rmssd', 0) },
+    { id: 'sdnn', name: 'SDNN', unit: 'ms', ev: 'SDNN', to: 'hvTrendCard', col: 'teal', h: 64, more: true, make: (r, t) => epochLane(r, t, 'sdnn', 0) },
+    { id: 'lfhf', name: 'LF/HF', unit: '', ev: 'LF/HF', to: 'hvTrendCard', col: 'purple', h: 64, more: true, make: (r, t) => epochLane(r, t, 'lfhf', 2) },
+    { id: 'resp', name: 'Breathing', unit: '/min', ev: 'Resp rate', to: 'crcCard', col: 'blue', h: 54, make: (r, t) => epochLane(r, t, 'resp', 1), note: 'from the ECG' },
+    { id: 'stage', name: 'Sleep estimate', unit: '', ev: 'built-in stage network', to: 'hypnoCard', h: 62, make: stageLane, note: 'from heart rate' },
+    { id: 'surge', name: 'Heart-rate surges', unit: '', ev: 'CVHR events', to: 'cvhrCard', col: 'purple', h: 34, make: surgeLane },
+    { id: 'posture', name: 'Body position', unit: '', ev: 'Body position', to: 'accCard', h: 34, more: true, make: postureLane },
+    { id: 'signal', name: 'Signal', unit: '', ev: 'Mean SQI', to: 'qualitySection', h: 26, make: signalLane }
+  ];
+
+  // ── drawing ──────────────────────────────────────────────────────────────
+  const pct = (f) => (f * 100).toFixed(3) + '%';
+  function hatches(list, v) {
+    let h = '';
+    for (const s of list) {
+      const a = Math.max(v.a, s.a),
+        b = Math.min(v.b, s.b);
+      if (!(b > a)) continue;
+      h += `<i class="tl-hatch" title="Left out: ${why(s.reason)}" style="left:${pct((a - v.a) / (v.b - v.a))};width:${pct((b - a) / (v.b - v.a))}"></i>`;
+    }
+    return h;
+  }
+  /** The value range of a lane over the whole night, so that a zoom does not change the scale. */
+  function range(ys) {
+    const ok = ys.filter(fin);
+    if (!ok.length) return null;
+    let lo = Infinity,
+      hi = -Infinity;
+    for (const y of ok) {
+      if (y < lo) lo = y;
+      if (y > hi) hi = y;
+    }
+    const top = window.ECGUI && window.ECGUI.outlierTop ? window.ECGUI.outlierTop(ok) : null;
+    if (top != null) hi = top;
+    const pad = (hi - lo) * 0.08 || 1;
+    return { lo: Math.max(0, lo - pad), hi: hi + pad, cut: top != null };
+  }
+  function curve(lane, v) {
+    const step = lane.kind === 'step';
+    const R = range(step ? lane.blocks.map((b) => b.y) : lane.series);
+    if (!R) return '';
+    const x = (s) => ((s - v.a) / (v.b - v.a)) * 1000,
+      y = (q) => 100 - ((Math.min(q, R.hi) - R.lo) / (R.hi - R.lo)) * 100;
+    let d = '',
+      area = '';
+    if (step) {
+      let end = null;
+      for (const b of lane.blocks) {
+        const a0 = x(b.a).toFixed(1),
+          a1 = x(b.b).toFixed(1),
+          h = y(b.y).toFixed(1);
+        d += (end != null && b.a - end <= 1 ? 'L' : 'M') + a0 + ' ' + h + 'L' + a1 + ' ' + h;
+        area += `M${a0} 100L${a0} ${h}L${a1} ${h}L${a1} 100Z`;
+        end = b.b;
+      }
+    } else {
+      /* More seconds than pixels: each bin draws its lowest and its highest second, so no peak is lost. */
+      const s = lane.series,
+        i0 = Math.max(0, Math.floor(v.a)),
+        i1 = Math.min(s.length, Math.ceil(v.b) + 1),
+        bin = Math.max(1, Math.floor((i1 - i0) / 700));
+      let up = true;
+      for (let i = i0; i < i1; i += bin) {
+        let lo = null,
+          hi = null;
+        for (let j = i; j < Math.min(i1, i + bin); j++) {
+          if (!fin(s[j])) continue;
+          if (lo == null || s[j] < s[lo]) lo = j;
+          if (hi == null || s[j] > s[hi]) hi = j;
+        }
+        if (lo == null) {
+          up = true;
+          continue;
+        }
+        for (const j of lo === hi ? [lo] : [Math.min(lo, hi), Math.max(lo, hi)]) {
+          d += (up ? 'M' : 'L') + x(j).toFixed(1) + ' ' + y(s[j]).toFixed(1);
+          up = false;
+        }
+      }
+    }
+    return `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${area ? `<path class="a" d="${area}"/>` : ''}<path class="l" d="${d}"/></svg>`;
+  }
+  const ROWS = ['Wake', 'REM', 'Light', 'Deep'];
+  /** The labels beside a plot: the two ends of its scale, or the four stages. A `+` marks a cut top. */
+  function axis(lane) {
+    if (lane.kind === 'stage') return lane.blocks.length ? ROWS.map((s, i) => `<span style="top:${3 + i * 24}%">${s}</span>`).join('') : '';
+    if (lane.kind !== 'step' && lane.kind !== 'line') return '';
+    const R = range(lane.kind === 'step' ? lane.blocks.map((b) => b.y) : lane.series);
+    if (!R) return '';
+    const lab = (q) => q.toFixed(R.hi - R.lo < 4 ? 1 : 0);
+    return `<span class="t">${lab(R.hi)}${R.cut ? '+' : ''}</span><span class="b">${lab(R.lo)}</span>`;
+  }
+  function bars(list, v, cls, top, height) {
+    let h = '';
+    for (const s of list) {
+      const a = Math.max(v.a, s.a),
+        b = Math.min(v.b, s.b);
+      if (b > a) h += `<i class="${cls(s)}" style="left:${pct((a - v.a) / (v.b - v.a))};width:${pct((b - a) / (v.b - v.a))};top:${top(s)};height:${height}"></i>`;
+    }
+    return h;
+  }
+  function plot(lane, v) {
+    if (lane.kind === 'step' || lane.kind === 'line') return curve(lane, v);
+    if (lane.kind === 'stage')
+      return bars(
+        lane.blocks,
+        v,
+        (s) => 'tl-bar st-' + s.s.toLowerCase(),
+        (s) => 4 + ROWS.indexOf(s.s) * 24 + '%',
+        '18%'
+      );
+    if (lane.kind === 'tick') {
+      let d = '';
+      for (const e of lane.events) if (e.sec >= v.a && e.sec <= v.b) d += `M${(((e.sec - v.a) / (v.b - v.a)) * 1000).toFixed(1)} 15V85`;
+      return d ? `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path class="l" d="${d}"/></svg>` : '';
+    }
+    if (lane.kind === 'text') {
+      const same = [];
+      for (const b of lane.blocks) {
+        const last = same[same.length - 1];
+        if (last && last.s === b.s && b.a - last.b <= 1) last.b = b.b;
+        else same.push({ ...b });
+      }
+      return same
+        .map((s) => ({ s, a: Math.max(v.a, s.a), b: Math.min(v.b, s.b) }))
+        .filter((o) => o.b > o.a)
+        .map((o) => `<i class="tl-word" title="${esc(o.s.s)}" style="left:${pct((o.a - v.a) / (v.b - v.a))};width:${pct((o.b - o.a) / (v.b - v.a))}">${esc(o.s.s)}</i>`)
+        .join('');
+    }
+    return (
+      '<i class="tl-bar ok" style="left:0;width:100%;top:24%;height:52%"></i>' +
+      bars(
+        lane.low,
+        v,
+        () => 'tl-bar low',
+        () => '24%',
+        '52%'
+      )
+    );
+  }
+  const TICKS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600, 7200];
+  function ruler(r, v) {
+    const span = v.b - v.a,
+      step = TICKS.find((s) => span / s <= 9) || 14400;
+    const off = r.t0Ms != null ? (r.t0Ms / 1000) % 86400 : 0;
+    let h = '';
+    for (let k = Math.ceil((v.a + off) / step); k * step - off <= v.b; k++) {
+      const s = k * step - off;
+      const f = (s - v.a) / span;
+      if (f > 0.07 && f < 0.93) h += `<span style="left:${pct(f)}">${clock(r, s, step < 60)}</span>`; // no label cut at an end
+    }
+    return h;
+  }
+
+  // ── the block on the page ────────────────────────────────────────────────
+  const S = { scope: null, r: null, total: 0, sec: 0, span: null, view: null, lanes: [], extra: new Set(), key: '' };
+  const SPANS = [
+    [null, 'Night'],
+    [3600, '1 h'],
+    [600, '10 min'],
+    [10, '10 s']
+  ];
+  const badge = (label) => (window.evBadge ? window.evBadge(label) : '');
+
+  function setView() {
+    const T = S.total,
+      w = S.span == null ? T : Math.min(T, S.span);
+    const a = Math.max(0, Math.min(T - w, S.sec - w / 2));
+    S.view = { a, b: a + w };
+  }
+  function build() {
+    const r = S.r,
+      toSec = (n) => sampleToSec(n, S.scope.times, S.scope.peakSamp, S.scope.fs);
+    S.lanes = LANES.filter((l) => !l.more || S.extra.has(l.id)).map((l) => ({ def: l, data: l.make(r, S.total, toSec) }));
+  }
+  function draw() {
+    const el = $('nightTl'),
+      v = S.view;
+    if (!el || !v) return;
+    const spans = SPANS.map(([s, n]) => `<button type="button" class="tl-b" data-span="${s == null ? '' : s}" aria-pressed="${S.span === s}">${n}</button>`).join('');
+    const add = LANES.filter((l) => l.more)
+      .map((l) => `<label><input type="checkbox" data-lane-add="${l.id}"${S.extra.has(l.id) ? ' checked' : ''}> ${l.name}</label>`)
+      .join('');
+    const open = el.querySelector('.tl-add') && el.querySelector('.tl-add').open;
+    const block =
+      `<div class="tl-head"><p class="tl-how">Left: the value at the blue line. Drag to move the line, and the ECG follows. Click a lane to open its page at that time.</p>` +
+      `<div class="tl-tools"><span class="tl-g"><button type="button" class="tl-b" id="tlPrev">◂ Event</button><button type="button" class="tl-b" id="tlNext">Event ▸</button></span>` +
+      `<span class="tl-g" role="group" aria-label="Time span">${spans}</span>` +
+      `<details class="tl-add"${open ? ' open' : ''}><summary class="tl-b">+ Add a lane</summary><div>${add}</div></details></div></div>` +
+      `<div class="tl-body" id="tlBody"><div class="tl-cur" aria-hidden="true"><b id="tlTag"></b></div>` +
+      S.lanes
+        .map(
+          ({ def, data }) =>
+            `<div class="tl-row" data-lane="${def.id}" style="--h:${def.h}px"><a class="tl-name" href="#${def.to}"><span>${def.name} ${badge(def.ev)}${def.note ? ` <small>${def.note}</small>` : ''}</span>` +
+            `<span class="tl-v" id="tlv-${def.id}"></span></a><div class="tl-y" aria-hidden="true">${axis(data)}</div><div class="tl-plot${def.col ? ' c-' + def.col : ''}">${plot(data, v)}${hatches(data.absent, v)}</div></div>`
+        )
+        .join('') +
+      `<div class="tl-row tl-rule"><span class="tl-name">Time</span><div class="tl-y"></div><div class="tl-plot" id="tlRule" role="slider" tabindex="0" aria-label="Selected time">${ruler(S.r, v)}</div></div></div>` +
+      `<div class="tl-foot"><span><i class="tl-hatch key"></i>left out of the analysis</span><span><i class="tl-bar low key"></i>beats of low quality</span>${S.lanes.some(({ data }) => axis(data).indexOf('+</span>') > 0) ? '<span>+ the line is cut at the top</span>' : ''}</div>`;
+    el.innerHTML = block;
+    bind(el);
+    cursor();
+  }
+  function cursor() {
+    const v = S.view,
+      body = $('tlBody');
+    if (!v || !body) return;
+    body.style.setProperty('--f', ((S.sec - v.a) / (v.b - v.a)).toFixed(5));
+    const now = clock(S.r, S.sec, true);
+    $('tlTag').textContent = now;
+    for (const { def, data } of S.lanes) {
+      const val = data.value(S.sec),
+        gap = val == null ? at(data.absent, S.sec) : null;
+      const value = val == null ? `—<small>${why(gap && gap.reason)}</small>` : `<b${val === NO_SURGE ? ' class="none"' : ''}>${esc(val)}</b>${def.unit ? `<small>${def.unit}</small>` : ''}`;
+      $('tlv-' + def.id).innerHTML = value;
+    }
+    const rule = $('tlRule');
+    rule.setAttribute('aria-valuemin', '0');
+    rule.setAttribute('aria-valuemax', String(Math.round(S.total)));
+    rule.setAttribute('aria-valuenow', String(Math.round(S.sec)));
+    rule.setAttribute('aria-valuetext', now);
+    const chip = $('tlChip');
+    if (chip) {
+      chip.hidden = false;
+      chip.querySelector('b').textContent = now;
+    }
+    marks();
+  }
+
+  /* The other pages keep the time: a line at the selected time on each chart that has a night axis.
+     The number is the seconds in one unit of the x axis of that chart. */
+  const NIGHT_CHARTS = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, cvhrBody: 60, hypnoBody: 60, stabilityBody: 3600, crcBody: 60, morphIntervals: 60 };
+  function marks() {
+    for (const id in NIGHT_CHARTS) {
+      const host = $(id);
+      if (!host) continue;
+      for (const svg of host.querySelectorAll('svg[data-night-x]')) {
+        const [x0, x1, l, rt, top, bottom] = svg.dataset.nightX.split(' ').map(Number),
+          f = (S.sec / NIGHT_CHARTS[id] - x0) / (x1 - x0);
+        const old = svg.querySelector('.tl-mark');
+        if (old) old.remove();
+        if (!(f >= 0 && f <= 1)) continue;
+        const ln = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        ln.setAttribute('class', 'tl-mark');
+        ln.setAttribute('d', `M${(l + f * (rt - l)).toFixed(1)} ${top}V${bottom}`);
+        svg.appendChild(ln);
+      }
+    }
+  }
+
+  let frame = 0,
+    fromScope = false;
+  /** Moves the line. `quiet` leaves the ECG where it is, because the ECG itself asked for the move. */
+  function setTime(sec, quiet) {
+    if (!S.r || !fin(sec)) return;
+    S.sec = Math.max(0, Math.min(S.total, sec));
+    const v = S.view,
+      out = !v || S.sec < v.a || S.sec > v.b;
+    if (out) {
+      setView();
+      draw();
+    } else cursor();
+    const sc = S.scope,
+      go = () => {
+        frame = 0;
+        const samp = window.ECGUI.secToSample(S.sec, sc.times, sc.peakSamp, sc.fs);
+        sc.cur = Math.max(0, Math.min(sc.N, samp));
+        fromScope = true;
+        if (quiet) sc.draw();
+        else sc.goToSec(sc.cur / sc.fs);
+        fromScope = false;
+      };
+    if (quiet) go();
+    else if (!frame) frame = requestAnimationFrame(go);
+  }
+  /** The ECG moved by its own controls. The line stays when it is still in the ECG window. */
+  function scopeMoved(sc) {
+    if (fromScope || sc !== S.scope || !S.r || sc.cur == null) return;
+    const { start, span } = sc.view;
+    if (sc.cur >= start && sc.cur <= start + span) return;
+    setTime(sampleToSec(start + span / 2, sc.times, sc.peakSamp, sc.fs), true);
+  }
+  function setSpan(sec) {
+    S.span = sec;
+    setView();
+    draw();
+    /* From 10 minutes down the ECG can show the same stretch, so it takes the same length. */
+    if (sec != null && sec <= 600) {
+      S.scope.setSpanSec(sec);
+      const sel = $('spanSel');
+      if (sel) sel.value = String(sec);
+      setTime(S.sec);
+    }
+  }
+  function stepEvent(dir) {
+    const secs = ((S.r && S.r.events) || [])
+      .map((e) => e._sec)
+      .filter(fin)
+      .sort((a, b) => a - b);
+    const next = dir > 0 ? secs.find((s) => s > S.sec + 0.5) : secs.filter((s) => s < S.sec - 0.5).pop();
+    if (next != null) setTime(next);
+  }
+
+  function bind(el) {
+    $('tlPrev').onclick = () => stepEvent(-1);
+    $('tlNext').onclick = () => stepEvent(1);
+    for (const b of el.querySelectorAll('[data-span]'))
+      b.onclick = () => {
+        setSpan(b.dataset.span ? Number(b.dataset.span) : null);
+        const again = el.querySelector(`[data-span="${b.dataset.span}"]`);
+        if (again) again.focus();
+      };
+    for (const c of el.querySelectorAll('[data-lane-add]'))
+      c.onchange = () => {
+        if (c.checked) S.extra.add(c.dataset.laneAdd);
+        else S.extra.delete(c.dataset.laneAdd);
+        build();
+        draw();
+        const again = el.querySelector(`[data-lane-add="${c.dataset.laneAdd}"]`);
+        if (again) again.focus();
+      };
+    const rule = $('tlRule'),
+      body = $('tlBody');
+    const secAt = (e) => {
+      const q = rule.getBoundingClientRect();
+      return S.view.a + Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)) * (S.view.b - S.view.a);
+    };
+    let down = null;
+    body.onpointerdown = (e) => {
+      const p = e.target.closest('.tl-plot');
+      if (!p || e.button) return;
+      down = { x: e.clientX, moved: false, row: p.parentElement };
+      body.setPointerCapture(e.pointerId);
+    };
+    body.onpointermove = (e) => {
+      if (!down) return;
+      if (Math.abs(e.clientX - down.x) > 3) down.moved = true;
+      if (down.moved) setTime(secAt(e));
+    };
+    body.onpointerup = (e) => {
+      if (!down) return;
+      const d = down;
+      down = null;
+      setTime(secAt(e));
+      const a = d.row.querySelector('a.tl-name');
+      if (!d.moved && a) a.click();
+    };
+    body.onpointercancel = () => {
+      down = null;
+    };
+    rule.onkeydown = (e) => {
+      const w = S.view.b - S.view.a;
+      const to = { ArrowLeft: S.sec - w / 100, ArrowRight: S.sec + w / 100, PageUp: S.sec + w / 10, PageDown: S.sec - w / 10, Home: 0, End: S.total }[e.key];
+      if (to == null) return;
+      e.preventDefault();
+      setTime(to);
+      $('tlRule').focus();
+    };
+  }
+
+  /* The counts that a reader looks for first. Each one stands on the page that its link opens, and a
+     count of zero gives no entry. The list grades nothing. */
+  function notes(r) {
+    const m = r.morph || {},
+      out = [];
+    const add = (n, one, many, ev, to) => {
+      if (n > 0) out.push(`<li><a href="#${to}"><b>${esc(n.toLocaleString('en-US'))}</b> ${n === 1 ? one : many} ${badge(ev)}</a></li>`);
+    };
+    add(m.nPVC, 'PVC', 'PVCs', 'PVCs (V)', 'morphSection');
+    add(m.nPAC, 'PAC', 'PACs', 'PACs (S)', 'morphSection');
+    add(((r.cvhr && r.cvhr.events) || []).length, 'heart-rate surge', 'heart-rate surges', 'CVHR events', 'cvhrCard');
+    add((r.epochsRefused || []).length, '5-minute window left out', '5-minute windows left out', 'Beat coverage', 'qualitySection');
+    add((r.flatSpans || []).length, 'stretch with a flat trace', 'stretches with a flat trace', 'Beat coverage', 'qualitySection');
+    return out.length ? `<h3>Counts of this night</h3><ul>${out.join('')}</ul>` : '';
+  }
+
+  /** Called by `renderOverview` for each recording that the page shows. */
+  function render(scope) {
+    const el = $('nightTl'),
+      r = scope.data;
+    if (!el || !r) return;
+    S.scope = scope;
+    S.r = r;
+    S.total = window.ECGUI.recordedSec(scope);
+    const key = [r.t0Ms, scope.N, scope.fs].join('|');
+    /* The same recording comes again when a second sensor file is added: the line keeps its place. */
+    if (key !== S.key) {
+      S.key = key;
+      S.span = null;
+      S.sec = sampleToSec(scope.view.start + scope.view.span / 2, scope.times, scope.peakSamp, scope.fs);
+    }
+    const list = $('nightNotes');
+    if (list) list.innerHTML = notes(r);
+    build();
+    setView();
+    draw();
+    setTime(S.sec);
+  }
+
+  if (typeof MutationObserver === 'function' && document.body) new MutationObserver(() => S.r && marks()).observe(document.body, { attributes: true, attributeFilter: ['data-dx'] });
+
+  window.ECGNight = { render, scopeMoved, setTime, time: () => S.sec, sampleToSec, gaps, epochGaps, signalSpans, notes, LANES };
+})();
+</script>
+<script data-inline-src="ecgdex-hrv-render.js">/*
+ * ecgdex-hrv-render.js: the number groups and the extra charts of the HR Variability page
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. This file calculates no metric and holds no range and no grade. Each number is copied from
+ * the finished row of the full metrics table, so the two pages cannot disagree. A row with no value keeps
+ * its dash and the reason that the table gives.
+ */
+(() => {
+  'use strict';
+  const doc = document,
+    $ = (id) => doc.getElementById(id),
+    fin = Number.isFinite;
+
+  /* The groups of the page. Each name is the first cell of a row in the full metrics table. */
+  const GROUPS = {
+    hvTime: ['SDNN', 'rMSSD', 'ln(rMSSD)', 'pNN50', 'NN50', 'SDANN', 'SDNN index', 'CV', 'Mean HR', 'Mean RR', 'Median RR', 'Min RR', 'Max RR', 'Longest interval', 'Tri index', 'TINN'],
+    hvPoincare: ['SD1', 'SD2', 'SD1/SD2', 'Ellipse area', 'Guzik index', 'Porta index'],
+    hvFreq: ['Total power', 'VLF power', 'LF power', 'HF power', 'LF/HF', 'LF nu', 'HF nu'],
+    hvNonlin: ['DFA α1', 'DFA α2', 'SampEn', 'MSE CI', 'SymDyn 0V', 'SymDyn 1V', 'SymDyn 2LV', 'SymDyn 2UV', 'Decel cap', 'Accel cap', 'PIP']
+  };
+  /* Rows of the same table group that stand on Sleep & Surges and not here. */
+  const ELSEWHERE = ['Resp rate', 'CVHR index', 'CVHR events', 'Total sleep', 'NREM', 'REM'];
+  const BANDS = { 'VLF power': 'vlf', 'LF power': 'lf', 'HF power': 'hf' };
+
+  const el = (tag, cls, text) => {
+    const n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  /** One row of the full table as `{ name, badge, value, unit, range, cls, status, note, cite }`. */
+  function readRow(tr) {
+    const c = [...tr.cells].map((x) => x.textContent.trim());
+    if (c.length < 6) return null;
+    const badge = tr.cells[0].querySelector('.ev');
+    /* The first cell holds the badge and then the name, so the name is the text of the cell after the badge. */
+    const name = [...tr.cells[0].childNodes]
+      .filter((n) => n !== badge)
+      .map((n) => n.textContent)
+      .join('')
+      .trim();
+    return { name, badge, value: c[1], unit: c[2], range: c[3], cls: tr.cells[1].className, status: c[4], note: c[5], cite: badge ? (badge.title || '').replace(/^[^—]*— /, '') : '' };
+  }
+
+  function table(rows, bands) {
+    const t = el('table', 'hv-t'),
+      head = t.createTHead().insertRow(),
+      body = t.createTBody();
+    for (const h of ['Metric', 'Value', 'Range', 'Status']) {
+      const th = el('th', '', h);
+      th.scope = 'col';
+      head.append(th);
+    }
+    for (const q of rows) {
+      const tr = body.insertRow(),
+        name = el('th', 'hv-n');
+      name.scope = 'row';
+      name.append(el('span', 'hv-l', q.name));
+      if (q.badge) name.append(' ', q.badge.cloneNode(true));
+      if (q.note) name.append(el('small', '', q.note));
+      const share = bands && bands[q.name];
+      if (fin(share)) {
+        const bar = el('i', 'hv-bar');
+        bar.style.setProperty('--w', (share * 100).toFixed(1) + '%');
+        name.append(bar);
+      }
+      tr.append(name);
+      const v = tr.insertCell();
+      v.className = 'hv-v ' + q.cls;
+      v.append(el('b', '', q.value));
+      if (q.unit && q.unit !== '—' && q.value !== '—') v.append(el('small', '', q.unit));
+      tr.insertCell().textContent = q.range;
+      const s = tr.insertCell();
+      s.className = q.cls;
+      s.textContent = q.status;
+    }
+    return t;
+  }
+
+  /** The three bands of a spectrum as shares of the largest one. An absent band has no bar. */
+  function bandShares(r) {
+    const vals = Object.values(BANDS).map((k) => r[k]);
+    const top = Math.max(...vals.filter(fin));
+    const out = {};
+    if (top > 0) for (const name in BANDS) if (fin(r[BANDS[name]])) out[name] = r[BANDS[name]] / top;
+    return out;
+  }
+
+  /** The basis of a row that does not come from the whole recording, or '' for a row that does. The analysis
+      takes one representative 5-minute window for these rows, and `poincareRepTMin` holds the start of that
+      window. With no such window the rows come from the whole recording, also in a long one. */
+  const REP = 'one representative 5-min window',
+    REP_NONLIN = ['DFA α1', 'DFA α2', 'SampEn', 'SymDyn 0V', 'SymDyn 1V', 'SymDyn 2LV', 'SymDyn 2UV'],
+    REP_POINCARE = ['SD1', 'SD2', 'SD1/SD2', 'Ellipse area'],
+    WHOLE = ['Guzik index', 'Porta index'];
+  function basisOf(name, r) {
+    if (r.poincareRepTMin == null) return '';
+    if (REP_NONLIN.includes(name)) return REP;
+    if (!r.poincareRep) return '';
+    return REP_POINCARE.includes(name) ? REP : WHOLE.includes(name) ? 'whole recording' : '';
+  }
+
+  let R = null;
+  /** Fills the groups from the finished table. It runs again each time the app draws the table. */
+  function fill() {
+    const src = $('tblBody');
+    if (!R || !src) return;
+    const rows = new Map();
+    for (const tr of src.rows) {
+      const q = readRow(tr);
+      if (!q || rows.has(q.name)) continue;
+      /* The status beside this row is about the number, so the note names the method only. */
+      q.note = q.note.replace(' (mortality marker)', '');
+      const basis = q.value === '—' ? '' : basisOf(q.name, R);
+      if (basis) q.note = (q.note ? q.note + ' · ' : '') + basis;
+      rows.set(q.name, q);
+    }
+    if (!rows.size) return;
+    const cites = [];
+    for (const id in GROUPS) {
+      const host = $(id);
+      if (!host) continue;
+      const mine = GROUPS[id].filter((n) => rows.has(n)).map((n) => rows.get(n));
+      host.replaceChildren(...(mine.length ? [table(mine, id === 'hvFreq' ? bandShares(R) : null)] : []));
+      host.closest('.card').hidden = !mine.length;
+      for (const q of mine) if (q.cite) cites.push(q);
+    }
+    /* The line under the plot names the four numbers that the table beside it now holds. What the table
+       cannot say stays: which window the plot shows, and why there is no plot. */
+    const line = $('poincareStats');
+    if (line && rows.has('SD1')) line.replaceChildren(...[...line.children].filter((n) => n.classList.contains('pc-basis') || /no Poincaré/.test(n.textContent)));
+    const list = $('hvCites');
+    if (list)
+      list.replaceChildren(
+        ...cites.map((q) => {
+          const li = el('li');
+          li.append(el('b', '', q.name), ' ' + q.cite);
+          return li;
+        })
+      );
+  }
+
+  /** Counts of the measured intervals in equal bins of 1/128 s, the bin of the Task Force. The app leaves the
+      intervals across a gap and the filled ones out of `nnMeasured`: they are no beat interval. */
+  const BIN = 1000 / 128;
+  function bins(nn) {
+    const at = new Map();
+    let lo = Infinity,
+      hi = -Infinity;
+    for (const v of nn || []) {
+      if (!fin(v)) continue;
+      const k = Math.floor(v / BIN);
+      at.set(k, (at.get(k) || 0) + 1); // absence-ok: a counter starts at 0
+      if (k < lo) lo = k;
+      if (k > hi) hi = k;
+    }
+    return at.size ? { lo, hi, at } : null;
+  }
+  function histogram(nn) {
+    const h = bins(nn);
+    if (!h || h.hi - h.lo > 2000) return '';
+    const W = 340,
+      H = 350,
+      L = 14,
+      B = 30,
+      T = 12,
+      n = h.hi - h.lo + 1;
+    let top = 0;
+    for (const c of h.at.values()) if (c > top) top = c;
+    const w = (W - 2 * L) / n;
+    let d = '';
+    for (const [k, c] of h.at) {
+      const x = L + (k - h.lo) * w,
+        y = H - B - (c / top) * (H - B - T);
+      d += `M${x.toFixed(1)} ${H - B}V${y.toFixed(1)}h${Math.max(0.6, w - (w > 3 ? 1 : 0)).toFixed(1)}V${H - B}Z`;
+    }
+    let ticks = '';
+    const a = h.lo * BIN,
+      b = (h.hi + 1) * BIN,
+      step = [50, 100, 200, 500, 1000].find((s) => (b - a) / s <= 5) || 2000;
+    for (let v = Math.ceil(a / step) * step; v <= b; v += step) {
+      const x = L + ((v - a) / (b - a)) * (W - 2 * L);
+      if (x > 24 && x < W - 24) ticks += `<text x="${x.toFixed(1)}" y="${H - 9}" text-anchor="middle">${v}</text>`;
+    }
+    return `<svg class="hv-hist" viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribution of the beat intervals in milliseconds"><path class="b" d="${d}"/><path class="x" d="M${L} ${H - B}H${W - L}"/>${ticks}</svg>`;
+  }
+
+  const badge = (l) => (window.evBadge ? window.evBadge(l) : '');
+  /* A value of each 5-minute window. The series of the app holds a refused window as a null point. */
+  function trend(r, key, label, title, unit, digits, color) {
+    const pts = window.ECGUI.epochSeries(r.epochs, r.epochsRefused)[key];
+    if (pts.filter((p) => fin(p.y)).length < 3) return '';
+    const h = (x) => (x / 60).toFixed(1) + 'h';
+    return `<div><div class="mini-h">${badge(label)}${title}</div>${window.ECGUI.lineChart(pts, color, { W: 680, H: 140, offScale: key === 'lfhf', xfmt: h, yfmt: (y) => y.toFixed(digits) + unit })}</div>`;
+  }
+
+  /* ── THE TIME AXIS AND THE LABEL SIZE ── the charts come with elapsed time ("1.2h", "73m") and scale
+     with their card. This part writes the clock time on them and gives all labels one size on the screen.
+     The number is the seconds in one unit of the x axis of that chart. */
+  const CLOCKED = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, stabilityBody: 3600, morphIntervals: 60 },
+    SIZED = [...Object.keys(CLOCKED), 'hvDistBody', 'poincareBody', 'btDots', 'btMatch'],
+    STEPS = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400],
+    LABEL_PX = 12,
+    CHAR = 0.6; // the width of one character of the label font, in parts of its size
+  /** The full clock steps between two x values. Null with no start time, or when fewer than two fit. */
+  function clockTicks(t0Ms, x0, x1, unit, most) {
+    if (!fin(t0Ms)) return null;
+    const day = ((t0Ms / 1000) % 86400) + (t0Ms < 0 ? 86400 : 0),
+      a = x0 * unit + day,
+      b = x1 * unit + day,
+      step = STEPS.find((s) => (b - a) / s <= most);
+    if (!step) return null;
+    const out = [];
+    for (let t = Math.ceil(a / step) * step; t <= b; t += step) out.push({ x: (t - day) / unit, label: new Date(t * 1000).toISOString().slice(11, 16) });
+    return out.length < 2 ? null : out;
+  }
+  /** One size in screen pixels: the full size, or the largest one that fits the left margin of each chart. */
+  function labelPx(charts) {
+    let px = LABEL_PX;
+    for (const c of charts) if (c.left > 0 && c.chars > 0) px = Math.min(px, ((c.left - 8) / (c.chars * CHAR)) * c.scale);
+    return px;
+  }
+  function axes() {
+    if (!R) return;
+    const seen = [];
+    for (const id of SIZED) {
+      const host = $(id);
+      if (!host) continue;
+      for (const svg of host.querySelectorAll('svg[viewBox]')) {
+        const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+        if (!(scale > 0)) continue; // the page is closed; it comes here again when it opens
+        const night = CLOCKED[id] && svg.dataset.nightX ? svg.dataset.nightX.split(' ').map(Number) : null;
+        const chars = night ? Math.max(0, ...[...svg.querySelectorAll('text[text-anchor="end"]:not([class])')].filter((t) => +t.getAttribute('x') < night[2]).map((t) => t.textContent.length)) : 0;
+        seen.push({ svg, id, scale, night, chars, left: night ? night[2] : 0 });
+      }
+    }
+    const px = labelPx(seen);
+    for (const { svg, id, scale, night } of seen) {
+      const size = px / scale;
+      svg.classList.add('hv-one');
+      svg.style.setProperty('--hv-fs', size.toFixed(2) + 'px');
+      if (!night) continue;
+      for (const old of svg.querySelectorAll('.lc-clock')) old.remove();
+      const [x0, x1, l, rt] = night,
+        own = svg.querySelector('.lc-x'),
+        ticks = own && clockTicks(R.t0Ms, x0, x1, CLOCKED[id], Math.max(2, Math.floor((rt - l) / (size * CHAR * 5 * 1.6))));
+      svg.classList.toggle('hv-clock', !!ticks);
+      for (const t of ticks || []) {
+        const n = own.cloneNode(false);
+        n.setAttribute('class', 'lc-clock');
+        n.setAttribute('x', (l + ((t.x - x0) / (x1 - x0)) * (rt - l)).toFixed(1));
+        n.textContent = t.label;
+        svg.appendChild(n);
+      }
+    }
+  }
+
+  /** Called by `renderOverview` for each recording that the page shows. The table comes after it. */
+  function render(scope) {
+    const r = scope.data;
+    if (!r || !window.ECGUI) return;
+    R = r;
+    const C = window.ECGUI.COLORS,
+      more = $('hvTrendBody'),
+      dist = $('hvDistBody');
+    if (more) {
+      const html = trend(r, 'sdnn', 'SDNN', 'SDNN per 5-min epoch', ' ms', 0, C.teal) + trend(r, 'lfhf', 'LF/HF', 'LF/HF per 5-min epoch', '', 1, C.purple || C.blue);
+      more.innerHTML = html;
+      more.closest('.card').hidden = !html;
+    }
+    if (dist) {
+      const svg = histogram(r.nnMeasured),
+        html = svg && `<div class="mini-h">${badge('Mean RR')}Beats per bin of 1/128 s</div>${svg}`;
+      dist.innerHTML = html;
+      dist.closest('.card').hidden = !html;
+    }
+    axes();
+  }
+
+  const src = $('tblBody');
+  if (src && typeof MutationObserver === 'function') new MutationObserver(fill).observe(src, { childList: true });
+  /* The charts are drawn again at their own times, a closed page has no width, and a card changes its width. */
+  if (doc.body && typeof MutationObserver === 'function') {
+    const again = new MutationObserver(axes);
+    for (const id of SIZED) if ($(id)) again.observe($(id), { childList: true });
+    again.observe(doc.body, { attributes: true, attributeFilter: ['data-dx'] });
+    window.addEventListener('resize', axes);
+  }
+
+  window.ECGHrv = { render, fill, readRow, bins, histogram, bandShares, basisOf, clockTicks, labelPx, axes, GROUPS, ELSEWHERE };
+})();
+</script>
+<script data-inline-src="ecgdex-beats-render.js">/*
+ * ecgdex-beats-render.js: the tiles, the map of the night and the beat charts of the Beats & Rhythm page
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. The class of each beat, the counts and the screens come from the analysis. This file counts
+ * nothing again: it draws the beats at their time and reads the finished figures.
+ */
+(() => {
+  'use strict';
+  const doc = document,
+    $ = (id) => doc.getElementById(id),
+    fin = Number.isFinite;
+  const badge = (l) => (window.evBadge ? window.evBadge(l) : '');
+  const count = (v) => v.toLocaleString('en-US');
+
+  const NO_CLASS = 'unmeasured · no beat could be assessed';
+  const LANES = [
+    { t: 'V', name: 'PVC', cls: 'v' },
+    { t: 'S', name: 'PAC', cls: 's' },
+    { t: 'U', name: 'Not assessed', cls: 'u' }
+  ];
+  /* A figure of zero says how much was searched, and that a search is no proof. */
+  const PROOF = '0 found does not prove that none occurred',
+    ZERO = '<br>' + PROOF;
+
+  function tiles(r) {
+    const U = window.ECGUI,
+      m = r.morph || {},
+      any = m.beatsAssessed > 0,
+      of = any ? `of ${count(m.beatsAssessed)} assessed beats` : NO_CLASS;
+    const found = (name, label, v) => U.ovTile('pulse', name, label, any && fin(v) ? count(v) : '—', '', of + (any && v === 0 ? ZERO : ''), '');
+    const total = fin(m.beatsAssessed) && fin(m.beatsUnassessed) ? m.beatsAssessed + m.beatsUnassessed : null;
+    const long = r.nLongRR;
+    return (
+      U.ovTile(
+        'heart',
+        'Beats found',
+        'Ectopy',
+        total == null ? '—' : count(total),
+        '',
+        total == null ? 'unmeasured · no beat class was computed' : `${count(m.beatsAssessed)} assessed<br>${count(m.beatsUnassessed)} not assessed`,
+        ''
+      ) +
+      found('PVC', 'PVCs (V)', m.nPVC) +
+      found('PAC', 'PACs (S)', m.nPAC) +
+      U.ovTile(
+        'clock',
+        'Intervals over 2 s',
+        'Longest interval',
+        fin(long) ? count(long) : '—',
+        '',
+        !fin(long) ? 'unmeasured' : long ? `longest ${count(r.longestRR)} ms<br>a pause, a missed beat or lost contact` : 'between two clear beats' + ZERO,
+        ''
+      ) +
+      U.rhythmTile(r)
+    );
+  }
+
+  /** The interval before each beat in ms, or null where a dropout or a flat signal lies in it. */
+  function intervals(scope) {
+    const out = [];
+    for (let k = 0; k < scope.peakSamp.length; k++) out.push(window.ECGUI.beatInterval(scope, k).ms);
+    return out;
+  }
+  const secOf = (scope, k) => (fin(scope.times[k]) ? scope.times[k] : scope.peakSamp[k] / scope.fs);
+
+  /* The interval band ends at this length. One long interval then does not flatten the rest of the night. */
+  const TOP_MS = 2500;
+  /* The analysis counts a long interval from this length. */
+  const LONG_MS = 2000;
+  const COLS = 1000;
+
+  /** The shortest and the longest interval of each column of the map. A column with no interval is absent. */
+  function envelope(scope, rr, total) {
+    const lo = [],
+      hi = [];
+    for (let k = 0; k < rr.length; k++) {
+      if (!fin(rr[k])) continue;
+      const c = Math.min(COLS - 1, Math.max(0, Math.floor((secOf(scope, k) / total) * COLS))),
+        v = Math.min(TOP_MS, rr[k]);
+      if (lo[c] === undefined || v < lo[c]) lo[c] = v;
+      if (hi[c] === undefined || v > hi[c]) hi[c] = v;
+    }
+    return { lo, hi };
+  }
+
+  function bandPath(env, H) {
+    const vals = env.hi.concat(env.lo).filter(fin);
+    if (!vals.length) return null;
+    let a = Infinity,
+      b = -Infinity;
+    for (const v of vals) {
+      if (v < a) a = v;
+      if (v > b) b = v;
+    }
+    const y = (v) => H - 3 - ((v - a) / (b - a || 1)) * (H - 6);
+    let d = '';
+    env.hi.forEach((v, c) => {
+      const top = y(v);
+      d += `M${c + 0.5} ${(top - 0.6).toFixed(1)}V${Math.max(y(env.lo[c]), top + 0.6).toFixed(1)}`;
+    });
+    return { d };
+  }
+
+  function axis(scope, total) {
+    const t0 = scope.data.t0Ms,
+      step = [60, 300, 600, 1800, 3600, 7200, 14400].find((s) => total / s <= 7) || 28800;
+    let out = '';
+    /* With a start time the marks stand on full clock steps. */
+    const first = fin(t0) ? (step - ((t0 / 1000) % step)) % step : 0;
+    for (let s = first; s <= total; s += step) {
+      const x = (s / total) * 100;
+      if (x < 2 || x > 97) continue;
+      const at = fin(t0) ? new Date(t0 + s * 1000).toISOString().slice(11, 16) : step < 3600 ? s / 60 + ' min' : s / 3600 + ' h';
+      out += `<span style="left:${x.toFixed(2)}%">${at}</span>`;
+    }
+    return out;
+  }
+
+  /** What a lane with no beat says. A search is named only where a search was done. */
+  function emptyLane(t, types, m) {
+    if (!types.length) return 'no beat class was computed';
+    if (t === 'U') return 'no beat without a class';
+    return m && m.beatsAssessed > 0 ? 'none found among the assessed beats' : NO_CLASS;
+  }
+
+  /** The tile counts fewer long intervals than the map draws, and the map says why. */
+  function longNote(rr, counted) {
+    const n = rr.filter((v) => v > LONG_MS).length;
+    if (!fin(counted) || n <= counted) return '';
+    return ` The map draws ${count(n)} interval${n === 1 ? '' : 's'} over 2 s, and the tile counts ${count(counted)}. The tile leaves out an interval beside a beat of low signal quality, and a slow steady rhythm.`;
+  }
+
+  function night(scope, rr) {
+    const total = window.ECGUI.recordedSec(scope),
+      types = scope.types || [];
+    if (!(total > 0) || !rr.length) return '';
+    const H = 84,
+      band = bandPath(envelope(scope, rr, total), H),
+      over = rr.filter((v) => v > TOP_MS).length;
+    const all = rr.filter(fin),
+      ends = all.reduce((e, v) => [Math.min(e[0], v), Math.max(e[1], v)], [Infinity, -Infinity]);
+    let rows = '';
+    if (band)
+      rows +=
+        `<div class="bt-n">Interval before each beat${badge('Mean RR')}<small>${count(ends[0])}–${count(ends[1])} ms, all beats, also beats with a bad signal</small></div>` +
+        `<div class="bt-p" data-lane="rr" style="height:${H}px"><svg viewBox="0 0 ${COLS} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="rr" d="${band.d}"/></svg></div>`;
+    for (const l of LANES) {
+      let d = '',
+        n = 0;
+      for (let k = 0; k < types.length; k++)
+        if (types[k] === l.t) {
+          n++;
+          d += `M${((secOf(scope, k) / total) * COLS).toFixed(1)} 3V21`;
+        }
+      rows +=
+        `<div class="bt-n">${l.name}${badge('Ectopy')}<span class="bt-go"><button type="button" class="sb-btn" data-find="${l.t}" data-dir="-1" aria-label="Previous beat: ${l.name}"${n ? '' : ' disabled'}>‹</button><button type="button" class="sb-btn" data-find="${l.t}" data-dir="1" aria-label="Next beat: ${l.name}"${n ? '' : ' disabled'}>›</button></span></div>` +
+        `<div class="bt-p" data-lane="${l.t}" style="height:24px">${n ? `<svg viewBox="0 0 ${COLS} 24" preserveAspectRatio="none" aria-hidden="true"><path class="${l.cls}" d="${d}"/></svg>` : `<em>${emptyLane(l.t, types, scope.data.morph)}</em>`}</div>`;
+    }
+    return (
+      `<div class="bt-map">${rows}<div class="bt-n"></div><div class="bt-x">${axis(scope, total)}</div></div>` +
+      `<div class="ov-note">Click the map or use the arrows. The signal and the selected beat above go to that beat.${over ? ` ${count(over)} interval${over === 1 ? ' is' : 's are'} over 2.5 s and stand${over === 1 ? 's' : ''} at the top edge.` : ''}${longNote(rr, scope.data.nLongRR)}</div>`
+    );
+  }
+
+  /** The next beat of a class from beat `from` in the direction `dir`. After the last one comes the first one. */
+  function findBeat(types, t, from, dir) {
+    const n = types.length;
+    for (let i = 1; i <= n; i++) {
+      const k = (((from + dir * i) % n) + n) % n;
+      if (types[k] === t) return k;
+    }
+    return null;
+  }
+  /** The beat nearest to a time. A lane of one class gives only beats of that class. */
+  function nearestAt(scope, sec, t) {
+    let best = null,
+      d = Infinity;
+    for (let k = 0; k < scope.peakSamp.length; k++) {
+      if (t && scope.types[k] !== t) continue;
+      const e = Math.abs(secOf(scope, k) - sec);
+      if (e < d) {
+        d = e;
+        best = k;
+      }
+    }
+    return best;
+  }
+
+  /** Each beat with both intervals as one dot, in whole points of the drawing. Equal dots are drawn one time. */
+  const S = 340,
+    PAD = 34;
+  function dots(rr, types) {
+    const at = { N: new Set(), U: new Set(), S: new Set(), V: new Set() };
+    let lo = Infinity,
+      hi = -Infinity,
+      n = 0;
+    const pairs = [];
+    for (let k = 1; k < rr.length - 1; k++) {
+      const a = rr[k],
+        b = rr[k + 1];
+      if (!fin(a) || !fin(b) || !at[types[k]]) continue;
+      n++;
+      const p = [types[k], Math.min(TOP_MS, a), Math.min(TOP_MS, b)];
+      pairs.push(p);
+      lo = Math.min(lo, p[1], p[2]);
+      hi = Math.max(hi, p[1], p[2]);
+    }
+    if (!n) return null;
+    lo = Math.floor(lo / 100) * 100;
+    hi = Math.max(lo + 200, Math.ceil(hi / 100) * 100);
+    const q = (v) => Math.round(((v - lo) / (hi - lo)) * (S - PAD - 10));
+    for (const [t, a, b] of pairs) at[t].add(PAD + q(a) + ' ' + (S - PAD - q(b)));
+    return { at, lo, hi, n };
+  }
+  function scatter(rr, types) {
+    const p = dots(rr, types);
+    if (!p) return '';
+    const e = S - PAD,
+      top = 10;
+    let g = `<path class="x" d="M${PAD} ${top}V${e}H${S - 10}"/><path class="g" d="M${PAD} ${e}L${S - 10} ${top}"/>`;
+    for (const t of ['N', 'U', 'S', 'V']) if (p.at[t].size) g += `<path class="${t.toLowerCase()}" d="${[...p.at[t]].map((c) => 'M' + c + 'h0').join('')}"/>`;
+    const mid = (S - 10 + PAD) / 2;
+    return (
+      `<svg class="bt-dots" viewBox="0 0 ${S} ${S}" role="img" aria-label="Interval before each beat against the interval after it">${g}` +
+      `<text x="${PAD}" y="${e + 14}">${p.lo}</text><text x="${S - 10}" y="${e + 14}" text-anchor="end">${p.hi} ms</text><text x="${mid}" y="${S - 5}" text-anchor="middle">interval before the beat</text>` +
+      `<text x="12" y="${(e + top) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(e + top) / 2})">interval after the beat</text></svg>` +
+      `<div class="ov-note">${count(p.n)} beats with an interval on both sides. An early beat stands left of the line, above it.</div>`
+    );
+  }
+
+  /** Counts of the match to the typical beat in 20 bins from 0 to 1. A match below 0 stands in the first bin. */
+  function matchBins(corr) {
+    const c = new Array(20).fill(0); // absence-ok: a counter starts at 0
+    let n = 0,
+      below = 0;
+    for (const v of corr || []) {
+      if (!fin(v)) continue;
+      n++;
+      if (v < 0) below++;
+      c[Math.min(19, Math.max(0, Math.floor(v * 20)))]++;
+    }
+    return n ? { c, n, below } : null;
+  }
+  function match(corr) {
+    const h = matchBins(corr);
+    if (!h) return '';
+    const W = 340,
+      H = 340,
+      B = 34,
+      T = 24,
+      L = 50,
+      R = 12,
+      w = (W - L - R) / 20,
+      most = Math.max(...h.c),
+      top = Math.log10(most + 1),
+      yOf = (v) => H - B - (Math.log10(v + 1) / top) * (H - B - T);
+    let marks = '';
+    for (let v = 1; v <= most; v *= 10) marks += `<path class="g" d="M${L} ${yOf(v).toFixed(1)}H${W - R}"/><text x="${L - 6}" y="${(yOf(v) + 4).toFixed(1)}" text-anchor="end">${count(v)}</text>`;
+    let d = '',
+      n = '';
+    h.c.forEach((v, i) => {
+      if (!v) return;
+      const x = L + i * w,
+        y = yOf(v);
+      d += `M${(x + 1).toFixed(1)} ${H - B}V${y.toFixed(1)}h${(w - 2).toFixed(1)}V${H - B}Z`;
+      if (i === 19) n = `<text x="${W - R}" y="${(y - 7).toFixed(1)}" text-anchor="end">${count(v)} beats</text>`;
+    });
+    return (
+      `<svg class="bt-match" viewBox="0 0 ${W} ${H}" role="img" aria-label="Beats by their match to the typical beat">${marks}<path class="b" d="${d}"/><path class="x" d="M${L} ${T}V${H - B}H${W - R}"/>${n}` +
+      `<text x="${L}" y="${H - B + 14}">0</text><text x="${(L + W - R) / 2}" y="${H - B + 14}" text-anchor="middle">0.5</text><text x="${W - R}" y="${H - B + 14}" text-anchor="end">1</text><text x="${(L + W - R) / 2}" y="${H - 5}" text-anchor="middle">match to the typical beat</text><text x="10" y="${(H - B + T) / 2}" text-anchor="middle" transform="rotate(-90 10 ${(H - B + T) / 2})">beats, log scale</text></svg>` +
+      `<div class="ov-note">${count(h.n)} beats. A match of 1 is the shape of the typical beat.${h.below ? ' The first bar also holds a match below 0.' : ''}</div>`
+    );
+  }
+
+  let map = null;
+  /** Puts the line of the selected beat on the map. The app calls it for each new selection. */
+  function mark(scope) {
+    if (!map) return;
+    const total = window.ECGUI.recordedSec(scope),
+      on = scope.sel != null && total > 0;
+    for (const p of map.querySelectorAll('.bt-p')) {
+      p.classList.toggle('on', on);
+      if (on) p.style.setProperty('--x', ((secOf(scope, scope.sel) / total) * 100).toFixed(3) + '%');
+    }
+  }
+
+  /* The app writes these three texts. The words below stand beside its figures and change none of them. */
+  let shown = null;
+  function words() {
+    const side = $('sidebarDataInfo'),
+      read = $('scopeReadout'),
+      ect = $('ectopyBody');
+    /* This count holds the beats that the HRV figures use. The tile counts each beat that was found. */
+    for (const t of side ? side.childNodes : []) if (t.nodeType === 3 && / beats · /.test(t.data)) t.data = t.data.replace(' beats · ', ' beats used for HRV · ');
+    const b = read && read.querySelector('span > b');
+    if (b && shown && shown.fsSource !== 'assumed' && !b.dataset.clock) {
+      const v = shown.view,
+        short = v.span / shown.fs < 8,
+        at = [v.start, v.start + v.span].map((s) => window.ECGUI.scopeClock(shown, s, short));
+      if (at[0] && at[1]) {
+        /* Signal time: after a dropout it is less than the time since the start. */
+        const span = b.textContent;
+        b.dataset.clock = '1';
+        b.textContent = at.join(' – ');
+        b.after(' · ' + span + ' of signal');
+      }
+    }
+    for (const q of ect ? ect.querySelectorAll('.q-stat') : []) {
+      const sub = q.querySelector('.q-sub'),
+        val = q.querySelector('.q-val');
+      if (sub && val && val.textContent.trim() === '0' && !sub.dataset.zero) {
+        sub.dataset.zero = '1';
+        sub.append(doc.createElement('br'), PROOF);
+      }
+    }
+  }
+  if (typeof MutationObserver === 'function') {
+    const again = new MutationObserver(words);
+    for (const id of ['sidebarDataInfo', 'scopeReadout', 'ectopyBody']) if ($(id)) again.observe($(id), { childList: true });
+  }
+
+  function render(scope) {
+    shown = scope;
+    const r = scope.data,
+      top = $('btTiles'),
+      host = $('btNight');
+    if (!r || !top || !host) return;
+    const row = tiles(r);
+    top.innerHTML = row;
+    const rr = intervals(scope),
+      types = scope.types || [];
+    const body = `<div class="card-h">${window.ECGUI.ovIcon('pulse')}Beats across the recording</div>` + (night(scope, rr) || '<div class="ov-none">No beat was detected in this recording.</div>');
+    host.innerHTML = body;
+    map = host;
+    for (const b of host.querySelectorAll('[data-find]'))
+      b.addEventListener('click', () => {
+        const k = findBeat(types, b.dataset.find, scope.sel == null ? 0 : scope.sel, Number(b.dataset.dir));
+        if (k != null) scope.selectBeat(k);
+      });
+    for (const p of host.querySelectorAll('.bt-p'))
+      p.addEventListener('click', (ev) => {
+        const box = p.getBoundingClientRect(),
+          lane = p.dataset.lane;
+        const k = nearestAt(scope, ((ev.clientX - box.left) / box.width) * window.ECGUI.recordedSec(scope), lane === 'rr' ? null : lane);
+        if (k != null) scope.selectBeat(k);
+      });
+    const dot = $('btDots'),
+      shape = $('btMatch');
+    if (dot) {
+      const html = scatter(rr, types);
+      dot.innerHTML = html;
+      dot.closest('.card').hidden = !html;
+    }
+    if (shape) {
+      const html = match(r.morph && r.morph.corr);
+      shape.innerHTML = html;
+      shape.closest('.card').hidden = !html;
+    }
+    mark(scope);
+  }
+
+  window.ECGBeats = { render, mark, tiles, night, intervals, envelope, findBeat, nearestAt, axis, words, dots, scatter, matchBins, match };
+})();
+</script>
 <script data-inline-src="dex-ui-render.js">/*
  * dex-ui-render.js: the page shell of a Dex app (menu, page switch, export menu, empty pages, print)
  * Copyright 2026 Michal Planicka
