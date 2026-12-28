@@ -984,20 +984,36 @@ def _prior_zone(datalog: str, nights, night: str) -> int | None:
     return None
 
 
+def _doc_bytes(doc: dict) -> bytes:
+    return (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode()
+
+
+def _same_doc(night_dir: str, doc: dict) -> bool:
+    """Does the night folder hold these bytes already? A file that does not open holds nothing."""
+    try:
+        return pathlib.Path(night_dir, FILENAME).read_bytes() == _doc_bytes(doc)
+    except OSError:
+        return False
+
+
 def _write_doc(night_dir: str, doc: dict) -> None:
     """Put `doc` in the night folder in one step, so a reader never sees a part of it."""
     tmp = os.path.join(night_dir, FILENAME + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, indent=1, sort_keys=True)
-        fh.write("\n")
+    with open(tmp, "wb") as fh:
+        fh.write(_doc_bytes(doc))
     os.replace(tmp, os.path.join(night_dir, FILENAME))
 
 
 def _doc_written(night_dir: str, doc: dict) -> bool:
-    """Write `doc`, or name the night that takes no file. → False when the write failed.
+    """Write `doc`, or name the night that takes no file. → False when nothing was written.
+
+    A file that holds the same bytes stays as it is. Its write time says when the night last changed, and
+    the Nights list keeps a night open after a write (`nights_rows.closed`).
 
     One night folder with no write permission must not stop the nights after it. The next harvest tries
     this night again, because its companion is still absent or old."""
+    if _same_doc(night_dir, doc):
+        return False
     try:
         _write_doc(night_dir, doc)
     except OSError as exc:
@@ -1055,7 +1071,8 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
     companion found no start record and the night now names a zone, when it found a witness at one end only
     and the capture folders changed since, or when an older build wrote its
     companion (U26-2). Any other night that holds
-    a companion is left alone, because a rerun would produce the same bytes. A night whose window is
+    a companion is left alone, because a rerun would produce the same bytes. A night with one witness is computed
+    again, and its file is written only when the bytes differ. A night whose window is
     still open is skipped and written by a later harvest; a stale companion stays until then."""
     datalog = os.path.join(dest_root, "DATALOG")
     todo = [
