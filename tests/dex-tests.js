@@ -145869,15 +145869,16 @@
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /
       // MetricRegistry.badge( appears in the same tile construction (a short window before the value class).
       var BADGED = /\bev\s+ev-|evBadge\s*\(|metricValue\s*\(|MetricRegistry\.badge\s*\(/;
-      function bareValueTiles(text) {
+      function valueTiles(text) {
         /* `nr-dur` and `ndh-dur` joined 2026-11-25 (triage row M5). The two OxyDex night durations are
            surfaced numbers that carry NO value class, so the five classes above never reached them and
            both rendered bare for as long as the guard has run. The class list is the guard's whole
            reach, so a surfaced number outside it is invisible here and not compliant. */
-        var re = /class="[^"]*\b(?:m-val|k-val|kpi-val|rs-val|q-val|nr-dur|ndh-dur)\b[^"]*"/g,
-          _m,
-          n = 0;
-        for (const m of text.matchAll(re)) {
+        return Array.from(text.matchAll(/class="[^"]*\b(?:m-val|k-val|kpi-val|rs-val|q-val|nr-dur|ndh-dur)\b[^"]*"/g));
+      }
+      function bareValueTiles(text) {
+        var n = 0;
+        for (const m of valueTiles(text)) {
           // window widened (was -260/+40) after the BIOME-FORMATTER whole-tree reflow (P4): the reflow
           // spaces out a tile's construction, so a badge leading OR trailing the value tile now sits
           // farther from the value class — still the same construction. Heuristic bound, not a theorem.
@@ -145894,6 +145895,38 @@
         var bare = bareValueTiles(s);
         T.ok(f + ' · every metric-value tile carries an evidence badge (sanctioned path)', bare === 0, bare ? bare + ' bare value tile(s)' : 'all badged');
       });
+      /* A file whose tiles the guard cannot read passes the leg above with a count of 0. Each such file
+         names here the statement that draws its mark, so "all badged" stands for something it read. */
+      var MARK_LINES = {
+        'dex-ui-render.js': null, // the menu and the page switch: it prints no number
+        'ecgdex-night-render.js': /<a class="tl-name" href="#\$\{def\.to\}"><span>\$\{def\.name\} \$\{badge\(def\.ev\)\}/,
+        'ecgdex-hrv-render.js': /if \(q\.badge\) name\.append\(' ', q\.badge\.cloneNode\(true\)\);/,
+        'ecgdex-beats-render.js': /U\.ovTile\('pulse', name, label, /
+      };
+      var unread = BADGE_ENFORCED.filter(function (f) {
+        return typeof src[f] === 'string' && valueTiles(src[f]).length === 0;
+      });
+      T.eq('the files with no tile that the guard can read are the four named ones', unread.slice().sort().join(' '), Object.keys(MARK_LINES).sort().join(' '));
+      Object.keys(MARK_LINES).forEach(function (f) {
+        if (typeof src[f] !== 'string') return; // the leg above names it
+        if (MARK_LINES[f]) T.ok(f + ' · the statement that draws its mark is there', MARK_LINES[f].test(src[f]), String(MARK_LINES[f]));
+        else T.ok(f + ' · it prints no measured number, so it owes no mark', !/toFixed|\bev-|-val\b/.test(src[f]), 'a number or a value class is in the file now');
+      });
+      if (typeof src['ecgdex-render.js'] === 'string')
+        T.ok(
+          'ecgdex-render.js · the shared tile draws the mark beside its name, for each page that calls it',
+          /class="ov-tl">\$\{name\}\$\{ovBadge\(label\)\}<\/div><div class="ov-tv">/.test(src['ecgdex-render.js'])
+        );
+      /* Both lanes list each enforced file by name. A built page can hide an absent entry in the Node lane. */
+      var INV = env.browserLaneInventories,
+        runner = env.harnessTexts && env.harnessTexts['tests/run-tests.mjs'];
+      if (INV && runner) {
+        var from = runner.indexOf('function readSources()'),
+          list = runner.slice(from, runner.indexOf('\n  ];', from));
+        T.ok('the Node list of sources is readable', from > 0 && list.length > 5000, list.length + ' chars');
+        T.eq('the Node lane lists each enforced file by name', BADGE_ENFORCED.filter((f) => list.indexOf("'" + f + "'") < 0).join(' '), '');
+        T.eq('the browser lane lists each enforced file by name', BADGE_ENFORCED.filter((f) => INV.listed.indexOf(f) < 0).join(' '), '');
+      }
       // DEEP-AUDIT-II §7.8 — this assert used to read `Array.isArray(BADGE_ENFORCED)`: vacuously true
       // for ANY list, so a shipped render file could sit outside the set forever and nothing said so.
       // MotionDex did exactly that. The opt-in model is deliberate (a file joins when it migrates), so
