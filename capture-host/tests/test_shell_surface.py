@@ -308,7 +308,18 @@ def test_the_readwritepaths_dropin_tolerates_absent_paths():
     )
 
 
-def _unwedge(tmp_path, *, args=("AA:BB:CC:DD:E0:10",), stop_rc=0, hci_fail="", scan="exit 0", probe_rc=0, start_rc=0):
+def _unwedge(
+    tmp_path,
+    *,
+    args=("AA:BB:CC:DD:E0:10",),
+    stop_rc=0,
+    hci_fail="",
+    scan="exit 0",
+    probe_rc=0,
+    start_rc=0,
+    probes=("scan.py", "rprobe.py"),
+    radios=("hci0", "hci1", "hci2", "hci0:2048"),
+):
     """Run the whole of unwedge.sh with every privileged command stubbed: `sudo` runs its argument, the
     adapters, the service and the venv python are stubs. The stub for `bluetoothctl` logs no argument,
     so no ring address reaches the log or a failure message."""
@@ -332,7 +343,18 @@ def _unwedge(tmp_path, *, args=("AA:BB:CC:DD:E0:10",), stop_rc=0, hci_fail="", s
     bt = bin_dir / "bluetoothctl"
     bt.write_text(f'#!/bin/sh\necho "bluetoothctl $1" >> "{log}"\nexit 1\n')
     bt.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TEPNA_PYTHON": str(bin_dir / "py")}
+    for name in probes:
+        (tmp_path / name).write_text("")
+    for name in radios:
+        (tmp_path / "bluetooth" / name).mkdir(parents=True, exist_ok=True)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "TEPNA_PYTHON": str(bin_dir / "py"),
+        "TEPNA_RING_SCAN": str(tmp_path / "scan.py"),
+        "TEPNA_RING_PROBE": str(tmp_path / "rprobe.py"),
+        "TEPNA_BT_CLASS": str(tmp_path / "bluetooth"),
+    }
     # THE CHILD STARTS WITH SIGINT AT ITS DEFAULT. A gate launched with `&` (CLAUDE.md §4c) runs with
     # SIGINT and SIGQUIT ignored, and bash cannot trap a signal that was ignored at its entry. The
     # signal test then read exit 0 under the detached gate and passed in a terminal.
@@ -358,8 +380,8 @@ def test_unwedge_runs_every_step_and_restores_recording_once(tmp_path):
         "systemctl stop",
         "bluetoothctl disconnect",
         "bluetoothctl remove",
-        *["hciconfig hci0", "hciconfig hci1"] * 2,
-        "py " + "/tmp/scan.py",
+        *["hciconfig hci0", "hciconfig hci1", "hciconfig hci2"] * 2,
+        f"py {tmp_path / 'scan.py'}",
         "timeout 120",
         "systemctl start",
     ]
@@ -371,6 +393,22 @@ def test_unwedge_refuses_without_a_ring_address_and_never_stops_recording(tmp_pa
         r, calls = _unwedge(tmp_path / str(i), args=args)
         assert (r.returncode, r.stdout, calls) == (2, "", []), args
         assert r.stderr.startswith("usage: unwedge.sh <ring address>"), args
+
+
+def test_unwedge_with_an_absent_probe_or_no_radio_runs_no_step(tmp_path):
+    """The repo holds neither probe, and /tmp is empty after a boot. The script stopped the recording and cycled
+    the radios first, and only then found that it could not go on."""
+    for i, (probes, name) in enumerate(((("rprobe.py",), "scan.py"), (("scan.py",), "rprobe.py"), ((), "scan.py"))):
+        r, calls = _unwedge(tmp_path / str(i), probes=probes)
+        assert (r.returncode, r.stdout, calls) == (2, "", []), probes
+        assert (
+            r.stderr
+            == f"unwedge.sh: {tmp_path / str(i) / name} is absent, and the repo does not hold it. No step ran.\n"
+        )
+    for radios in ((), ("hci0:2048",)):
+        r, calls = _unwedge(tmp_path / f"r{len(radios)}", radios=radios)
+        assert (r.returncode, r.stdout, calls) == (2, "", []), radios
+        assert r.stderr == "unwedge.sh: the box has no Bluetooth radio. No step ran.\n"
 
 
 def test_unwedge_names_a_failed_probe_and_exits_with_its_status(tmp_path):
@@ -397,17 +435,17 @@ def test_unwedge_stops_at_a_failed_step_names_it_and_still_restores(tmp_path):
             "hciconfig hci1",
         ),
         ({"hci_fail": "hci0 up"}, 1, "[fail] [3/5] adapter cycle: 'sudo hciconfig hci0 up' exited 1", "hciconfig hci0"),
-        ({"scan": "exit 3"}, 3, "[fail] [4/5] scan: '" + "{py} /tmp/scan.py' exited 3", "py /tmp/scan.py"),
+        ({"scan": "exit 3"}, 3, "[fail] [4/5] scan: '" + "{py} {scan}' exited 3", "py {scan}"),
     ]
     for i, (kw, rc, line, last) in enumerate(cases):
         r, calls = _unwedge(tmp_path / str(i), **kw)
         assert r.returncode == rc, kw
         assert r.stdout.splitlines()[-2:] == [
-            line.format(py=tmp_path / str(i) / "bin" / "py"),
+            line.format(py=tmp_path / str(i) / "bin" / "py", scan=tmp_path / str(i) / "scan.py"),
             "[restore] restarting tepna-capture",
         ], kw
         names = _names(calls)
-        assert names[-2:] == [last, "systemctl start"], kw
+        assert names[-2:] == [last.format(scan=tmp_path / str(i) / "scan.py"), "systemctl start"], kw
         assert "timeout 120" not in names, kw
 
 
@@ -429,7 +467,7 @@ def test_unwedge_on_a_signal_restores_once_and_runs_no_later_step(tmp_path):
         assert r.returncode == rc, sig
         assert r.stdout.count("[restore] restarting tepna-capture") == 1, sig
         assert "[5/5]" not in r.stdout, sig
-        assert _names(calls)[-2:] == ["py /tmp/scan.py", "systemctl start"], sig
+        assert _names(calls)[-2:] == [f"py {tmp_path / sig / 'scan.py'}", "systemctl start"], sig
 
 
 def test_the_nrf_flasher_pins_the_board_we_actually_own():
@@ -453,6 +491,13 @@ def test_unwedge_arms_the_restore_trap_before_it_stops_recording():
     """
     body = _body("unwedge.sh")
     stop = body.index("systemctl stop tepna-capture")
+    # The runs of the tests above set these three, so the real defaults are read here.
+    for default in (
+        "TEPNA_RING_SCAN:-/tmp/scan.py}",
+        "TEPNA_RING_PROBE:-/tmp/rprobe.py}",
+        "TEPNA_BT_CLASS:-/sys/class/bluetooth}",
+    ):
+        assert default in body
     # One trap per line: EXIT restores, and INT and TERM EXIT the script so the EXIT trap restores once
     # (Tern HXT-31). A restore armed on INT itself returned into the next step.
     for trap in ("trap restore EXIT\n", "trap 'exit 130' INT\n", "trap 'exit 143' TERM\n"):

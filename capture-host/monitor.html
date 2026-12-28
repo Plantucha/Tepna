@@ -2786,7 +2786,10 @@ function renderSealStatus(){
   // An older version wrote the card beside the seals. The box deletes nothing, so the operator has to see it.
   const stray = (s.card_in_outbox||[]).length
     ? `<span class="bad">the card that opens these seals is in the same folder</span> — move <code>${esc(s.card_in_outbox.join(', '))}</code> out of the outbox before you sync it<br>` : '';
-  el.innerHTML = stray + `box <b>${esc(s.box_id)}</b> · card key <b>${s.key_id}</b> · consent <b>${s.consent==null?'not asked':esc(String(s.consent))}</b><br>`
+  // A consent word that the box does not know stops each seal. It is not an unasked question.
+  const word = s.consent_error ? `<span class="bad">${esc(s.consent_error)}</span> — no night is sealed until it is corrected<br>` : '';
+  const consent = s.consent_error ? 'not readable' : (s.consent==null ? 'not asked' : esc(String(s.consent)));
+  el.innerHTML = stray + word + `box <b>${esc(s.box_id)}</b> · card key <b>${s.key_id}</b> · consent <b>${consent}</b><br>`
     + `fingerprint <code>${esc(s.fingerprint||'')}</code><br>outbox <code>${esc(s.outbox||'')}</code>`
     + (nights ? `<br>${nights}` : '<br>no settled night sealed yet');
 }
@@ -4387,7 +4390,7 @@ function bpsFor(dev,k){
   return (r && at) ? base*(r/at) : base;
 }
 function updateSetTotal(){
-  let bps=0;
+  let bps=0, unknown=0;
   /* DOCUMENT-WIDE for the same reason the save collectors are (see `saveSettings`): the per-device
      controls render into `#remembered`, and `#setStreams` holds only a hint paragraph. Scoped here, this
      matched nothing and the total read a confident `~0 MB per 9 h night` — not a no-op, a WRONG number. */
@@ -4397,9 +4400,11 @@ function updateSetTotal(){
     const b = bpsFor(dev, el.dataset.stream);
     const cell = document.querySelector(`[data-mb="${el.dataset.addr}|${el.dataset.stream}"]`);
     if(cell) cell.textContent = b ? `~${mbNight(b)} MB/night` : '';
-    if(el.checked) bps += b;
+    if(el.checked){ bps += b; if(!b) unknown++; }
   });
-  $('#setTotal').textContent = `selected: ~${mbNight(bps)} MB per 9 h night (${(bps/1024).toFixed(1)} kB/s)`;
+  /* A stream with no measured cost is NAMED. A plain total would count it as 0 bytes. */
+  const more = unknown ? ` + ${unknown} stream${unknown>1?'s':''} with no measured cost` : '';
+  $('#setTotal').textContent = `selected: ~${mbNight(bps)} MB per 9 h night (${(bps/1024).toFixed(1)} kB/s)${more}`;
 }
 // Ring settings post IMMEDIATELY on change (not via the Save button): a device-state write with its own
 // read-back verdict is a different transaction from the config.yaml save, and folding it in would make
@@ -5317,6 +5322,12 @@ function battAsOf(dev, h){
   const d = new Date(pts[pts.length-1][0]), p2 = x => String(x).padStart(2,'0');
   return `last read ${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:00–${p2(d.getUTCHours())}:59`;
 }
+// The change runs from the last reading at least 24 h before the newest one, and a device can lie unworn for days
+// between the two. So the row names the time that the change covers.
+function battSpan(h){
+  const n = h && h.d24_h;
+  return n==null ? '≥ 24 h' : n<48 ? `${n} h` : `${Math.round(n/24)} d`;
+}
 function renderBatt(){
   const card = $('#battCard'), title = $('#battTitle'), list = $('#battList');
   if(!card || !list) return;
@@ -5331,7 +5342,7 @@ function renderBatt(){
     return `<div class="bt-row">
       <span class="bt-name" title="${esc(n)}">${esc(n)}</span>
       <span><span class="ev ev-measured" title="Measured — the device's own battery reading"></span>${battChip(now)}</span>
-      <span class="bt-d24${d24!=null&&d24<0?' fall':''}">${d24==null?'24 h —':`<span class="ev ev-measured" title="Measured"></span>${d24>0?'+':''}${d24} % / 24 h`}</span>
+      <span class="bt-d24${d24!=null&&d24<0?' fall':''}">${d24==null?'24 h —':`<span class="ev ev-measured" title="Measured"></span>${d24>0?'+':''}${d24} % / ${battSpan(h)}`}</span>
       ${battSpark(h && h.points)}
       <span class="bt-alert">${esc(foot)}</span>
     </div>`;
@@ -5397,8 +5408,9 @@ function holesText(st){
 function coverageText(st){
   const p = st.coverage_pct, un = st.coverage_unmeasured|0;
   if(p === null || p === undefined)
-    return (st.coverage_reason === 'no-duration-basis'
-      ? 'no rate to measure against' : 'coverage not measurable') + (st.row_share_pct == null ? '' : rowShareText(st)) + holesText(st);
+    return (st.coverage_reason === 'no-duration-basis' ? 'no rate to measure against'
+      : st.coverage_reason === 'no-device-id' ? 'no device id, so no file can be matched'
+      : 'coverage not measurable') + (st.row_share_pct == null ? '' : rowShareText(st)) + holesText(st);
   return 'spans '+p.toFixed(1)+'%'+(un ? ' ('+un+' file'+(un>1?'s':'')+' unmeasured)' : '') + rowShareText(st) + holesText(st);
 }
 

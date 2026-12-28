@@ -74,8 +74,9 @@ AXIS = "pres"
 #     advertisement is received" — the charter names this failure directly), so PRESENT needs ≥ 2
 #     sightings, which also rejects a single reflected/aliased frame.
 #   · absence must tolerate RF gaps. The O2Ring advertises at ~1 Hz when idle; 90 s is ~90 missed
-#     advertisements, far outside any burst of interference, and comfortably inside the not-worn
-#     power-drop window so a departure is still noticed before the ring sleeps.
+#     advertisements, far outside any burst of interference. ⚠️ These are seconds of LISTENING: the scan
+#     loop rests between windows (50 s after each 10 s when a ring is present), and `not_listened` takes
+#     that rest out. So nine empty windows make a ring ABSENT, about nine minutes on the clock.
 # ⚠️ Both are PROVISIONAL and are marked so: they cannot be validated until §2's coexistence matrix
 # runs on the box (Thursday). They are refusal-shaped, not precision-shaped — widen rather than
 # narrow if the matrix surprises us.
@@ -94,8 +95,9 @@ class Presence:
     sightings: int
     last_seen: float | None
     reason: str
-    # Seconds since `last_seen` in which NO window listened (a failed scan). They are not silence of
-    # the ring, so `observe` takes them out of the quiet time (board #19406, U24-3).
+    # Seconds since `last_seen` in which NO window listened (a failed scan, or the pause between two
+    # windows). They are not silence of the ring, so `observe` takes them out of the quiet time
+    # (board #19406, U24-3).
     unheard_s: float = 0.0
 
 
@@ -164,7 +166,8 @@ def not_listened(prev: Presence, seconds: float) -> Presence:
     """`prev` after `seconds` in which no window listened. PURE.
 
     Silence comes only from a window that listened. A failed scan heard neither the ring nor its
-    absence, so its time must not count toward `absent_after_s`. An observation with no sighting has
+    absence, and nor did the pause between two windows, so that time must not count toward
+    `absent_after_s`. An observation with no sighting has
     no quiet time to correct and comes back unchanged."""
     if prev.last_seen is None:
         return prev
