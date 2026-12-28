@@ -71,10 +71,16 @@ const LENGTHS = [
   { name: '24 or more', from: 24, to: Infinity }
 ];
 const ANSWERS = ['possible-af', 'occasional-irregular', 'no-af', 'insufficient'];
-/** The code under test, by the plan. */
+/** The code under test and each module that reads a signal, builds the realm or makes the interval of R3. */
 export const CODE = {
   'ecgdex-morph.js': 'e18b22b215e456d5e1ee3a708a8a3702565878e2068110a25e143dfb2832a9f7',
-  'ecgdex-dsp.js': '8d2d06fdbb1e7c58688ebb01dce83175e17dd1f7999f49e516fc9b1b716ab4d4'
+  'ecgdex-dsp.js': '8d2d06fdbb1e7c58688ebb01dce83175e17dd1f7999f49e516fc9b1b716ab4d4',
+  'clock.js': '14cfe2fde372afd0cd717e082f90392bb4189ca7615ad0ec42afbf6d1e9be511',
+  'kernel-constants.js': 'a76d3b2e939794c74cb371ed46c6570c79e742862ed907ea5c41cf748804d492',
+  'analysis-stats.js': '0a065f964d62c4d0c4dcff766e19d98d17e5454bc8d231030e5abfa8710b3b31',
+  'tools/build-core.js': '9637af0e5607780106437e060852ac79aa8ca53e1a05d4810b9cb2b080940c4f',
+  'tools/ecg-physionet-differential.mjs': '12e075953c56f82931d7e06dd31b8a3f071333c6b99698014476caebe4e7f512',
+  'tools/af-screen-rhythm-study.mjs': '8a5bd8c86b140cdb693faf8d05585add20d39220d3f289603635c9a0e5f4424e'
 };
 
 /* ── the candidate ───────────────────────────────────────────────────────────────────────────── */
@@ -294,6 +300,7 @@ export function summarize(rows, unread, { ages = null, expected = EXPECTED } = {
     episodes: LENGTHS.map((l) => ({ length: l.name, ...count(episodes.filter((e) => e.windows >= l.from && e.windows <= l.to)) })),
     episodesUnseen: episodes.filter((e) => e.windows === 0).length,
     transitions: { halfA: transitions(rows.halfA), afdb: transitions(rows.afdb) },
+    cut: { halfA: rows.halfA.filter((r) => r.cut).length, afdb: rows.afdb.filter((r) => r.cut).length },
     noStretch: { halfA: rows.halfA.filter((r) => r.reason === 'no-stretch-of-' + RUN_N).length, afdb: rows.afdb.filter((r) => r.reason === 'no-stretch-of-' + RUN_N).length },
     owner: { alarms: halfA.cand, permitted: permittedAlarms(expected.halfA) },
     ages: ages ? { under60: age((g) => g != null && g < 10), from60: age((g) => g != null && g >= 10), absent: age((g) => g == null) } : null,
@@ -395,8 +402,11 @@ function fileSha(path) {
   return h.digest('hex');
 }
 
+/** Pure: a value that does not fit into 16 bits. The reader cuts it, and the result counts the record. */
+const outOfRange = (uv) => Math.round(uv) > 32767 || Math.round(uv) < -32768;
+
 /** Pure: a windowed-sinc low-pass at 100 Hz for 1000 Hz, then each fourth sample. An end repeats the last sample. */
-export function toQuarterRate(x) {
+export function toQuarterRate(x, seen = { cut: 0 }) {
   const half = 32;
   const h = [];
   for (let i = -half; i <= half; i++) {
@@ -408,6 +418,7 @@ export function toQuarterRate(x) {
   for (let i = 0; i < y.length; i++) {
     let a = 0;
     for (let k = -half; k <= half; k++) a += (h[k + half] / sum) * x[Math.max(0, Math.min(x.length - 1, 4 * i + k))];
+    if (outOfRange(a)) seen.cut++;
     y[i] = Math.max(-32768, Math.min(32767, Math.round(a)));
   }
   return y;
@@ -451,7 +462,8 @@ export function loadHalfA(io, id) {
   const raw = readDat(io.read(sig.file), group.length, sig.format)[group.indexOf(sig)];
   const absent = sig.format === '16' ? -32768 : -2048;
   const x = Float64Array.from(raw, (v) => (v === absent ? NaN : ((v - sig.zero) / sig.gain) * uv));
-  return { int16: toQuarterRate(longestStretch(x)), fs: 250, segs: null };
+  const seen = { cut: 0 };
+  return { int16: toQuarterRate(longestStretch(x), seen), fs: 250, segs: null, cut: seen.cut };
 }
 
 /** Signal 1 and the rhythm labels of one record of afdb, as the first study read them. */
@@ -461,8 +473,11 @@ export function loadAfdb(io, id) {
   if (!beats.length) throw new Error('no reference beat');
   const last = beats[beats.length - 1].sample;
   const sig = readDat(io.read(id + '.dat'), head.nsig, head.signals[0].format)[0];
+  const s0 = head.signals[0];
+  const end = last + Math.round(head.fs);
   return {
-    int16: toMicrovolts(sig, head.signals[0], last + Math.round(head.fs)),
+    int16: toMicrovolts(sig, s0, end),
+    cut: sig.slice(0, end).filter((v) => outOfRange(((v - s0.zero) / s0.gain) * 1000)).length,
     fs: head.fs,
     segs: rhythmSegments(readAnn(io.read(id + '.atr')), head.nsamp > 0 ? head.nsamp : last)
   };
@@ -505,7 +520,7 @@ export function runSets(sets, log = () => {}) {
         const rec = load(io, id);
         const run = runPipeline(ctx, box, rec.int16, rec.fs);
         if (!run.cap) throw new Error(run.why);
-        rows[set].push({ id, ...scoreRecord(ctx.ECGMorph, run.cap, rec.segs) });
+        rows[set].push({ id, cut: rec.cut > 0, ...scoreRecord(ctx.ECGMorph, run.cap, rec.segs) });
       } catch (e) {
         unread.push({ record: set + '/' + id, why: e.message });
       }
@@ -527,6 +542,7 @@ export function report(s) {
   const t = s.table;
   const line = (name, a) =>
     '  ' + name.padEnd(46) + String(a.records).padStart(8) + String(a.base).padStart(8) + String(a.cand).padStart(11) + String(a.lost).padStart(7) + String(a.insufficient).padStart(20);
+  for (const i of s.inputs || []) L.push('  ' + i);
   L.push(s.read + ' of ' + s.wanted + ' records read', '', '  ' + 'alarms (possible-af)'.padEnd(46) + ' records    base  candidate   lost  of it insufficient');
   L.push(
     line('false alarms, half A', t.halfA),
@@ -548,6 +564,7 @@ export function report(s) {
     for (const b of ANSWERS) L.push('    ' + b.padEnd(24) + ANSWERS.map((c) => String(m[b][c]).padStart(6)).join(''));
   }
   L.push('  no stretch of ' + RUN_N + ' scored windows: ' + s.noStretch.halfA + ' in half A, ' + s.noStretch.afdb + ' in afdb');
+  L.push('  records with a sample cut at 16 bits: ' + s.cut.halfA + ' in half A, ' + s.cut.afdb + ' in afdb');
   L.push('  candidate alarms in half A: ' + s.owner.alarms + '; the limit of the owner permits ' + s.owner.permitted);
   if (s.ages) for (const [k, a] of Object.entries(s.ages)) L.push('  age ' + k + ': ' + a.records + ' people, ' + a.base + ' alarms in the base, ' + a.cand + ' in the candidate');
   L.push('  runs that end at a dropout: ' + s.ends.halfA.gap + ' in half A, ' + s.ends.afdb.gap + ' in afdb; at a window with few beats: ' + s.ends.halfA.sparse + ' and ' + s.ends.afdb.sparse);
@@ -716,12 +733,13 @@ function selftest() {
   ok('a repeated label does not cut an episode', joinSegments([span(0, 5, '(AFIB'), span(5, 9, '(AFIB'), span(9, 12, '(N')]).length === 2);
   const ep = madeRow('e', 'FFFsssFFFFFFssF', [span(0, 3, '(AFIB'), span(3, 6, '(N'), span(6, 12, '(AFIB'), span(12, 14, '(AFL'), span(14.2, 14.8, '(AFIB')]);
   ok(
-    'episodes: length, found by the base and found by the candidate',
-    JSON.stringify(ep.af.episodes.slice(0, 2)) ===
-      JSON.stringify([
-        { windows: 3, base: true, cand: false },
-        { windows: 6, base: true, cand: true }
-      ]),
+    'episodes: length, found by the base and found by the candidate, and flutter is none',
+    ep.af.episodes.length === 3 &&
+      JSON.stringify(ep.af.episodes.slice(0, 2)) ===
+        JSON.stringify([
+          { windows: 3, base: true, cand: false },
+          { windows: 6, base: true, cand: true }
+        ]),
     JSON.stringify(ep.af.episodes)
   );
   ok('an episode with no window inside has length 0', ep.af.episodes[2].windows === 0);
@@ -743,6 +761,13 @@ function selftest() {
   const few = change((r) => {
     for (let i = 0; i < 20; i++) r.halfA[i] = madeRow(String(i), 'F'.repeat(20));
   });
+  const near = change((r) => {
+    for (let i = 0; i < 18; i++) r.halfA[i] = madeRow(String(i), 'F'.repeat(20));
+    for (let i = 18; i < 30; i++) r.halfA[i] = madeRow(String(i), 'FFFFFsssss');
+  });
+  ok('R1 reads the limit and not the share: 12 of 30 is a miss', near.gates[0].k === 12 && near.gates[0].n === 30 && near.reason === 'missed: R1', near.reason);
+  const twenty = change((r) => r.halfA.forEach((_, i) => i >= 20 && (r.halfA[i] = madeRow(String(i), 'ssssssssss'))));
+  ok('20 base alarms are enough', twenty.status === 'PASS' && twenty.gates[0].n === 20, twenty.status);
   ok('few removed alarms: FAIL by R1 alone', few.status === 'FAIL' && few.reason === 'missed: R1', few.reason);
   const cut = change((r) => {
     for (let i = 0; i < 25; i++) r.halfA[i] = madeRow(String(i), 'FFFFFgFFFFF');
@@ -764,6 +789,7 @@ function selftest() {
     r.afdb[0] = madeRow('h0', 'FFFFFFsFFFFFsFFFFF', [span(0, 18, '(AFIB')]);
   });
   ok('R3: a loss in one record is a miss by the limit, with its points under 5', lone.reason === 'missed: R3' && lone.gates[2].points < 5, JSON.stringify(lone.gates[2]));
+  ok('R3: the mean over records counts each record once', Math.abs(lone.gates[2].recordMean - 1000 / 18 / 23) < 1e-9, lone.gates[2].recordMean);
   const low = change((r) => {
     for (let i = 11; i < 23; i++) r.afdb[i] = madeRow('l' + i, 'FFFFFsssss'.repeat(1) + 's', [span(0, 3, '(AFIB'), span(3, 11, '(N')]);
   });
@@ -772,6 +798,7 @@ function selftest() {
     low.table.low.base === 12 && low.table.low.lost === 12 && report(low).includes('they lost 12 of 12 true alarms'),
     JSON.stringify(low.table.low)
   );
+  ok('R2 does not read the records under 30 %', low.gates[1].n === 11 && low.gates[1].k === 0 && low.reason === 'missed: R3', low.reason);
   ok('too few base alarms: UNDERPOWERED', change((r) => r.halfA.forEach((_, i) => i > 18 && (r.halfA[i] = madeRow(String(i), 'ssssssssss')))).status === 'UNDERPOWERED');
   ok('too few found records: UNDERPOWERED', change((r) => [0, 1, 2, 3].forEach((i) => (r.afdb[i] = madeRow('h' + i, 'ssssssssss', [span(0, 10, '(AFIB')])))).status === 'UNDERPOWERED');
   ok('a failed base check: UNKNOWN', change((r) => (r.halfA[3].baseOk = false)).status === 'UNKNOWN');
@@ -779,10 +806,41 @@ function selftest() {
   ok('5 absent records of 583 are allowed, 6 are not', change((r) => r.halfA.splice(500, 5)).status === 'PASS' && change((r) => r.halfA.splice(500, 6)).status === 'UNKNOWN');
   const wrongAnswer = rowOf(winsOf('FFFFFFssss'), { suspiciousPct: 60, verdict: 'no-af' }, true, null, null);
   ok('a published answer that the two limits do not give fails the base check', wrongAnswer.baseOk === false);
+  ok('a window cut that differs from the shipped answer fails the base check', rowOf(winsOf('FFFFFFssss'), { suspiciousPct: 60, verdict: 'possible-af' }, false, null, null).baseOk === false);
+  ok(
+    'a candidate share above the published share is seen',
+    rowOf(winsOf('FFFFFFssss'), { suspiciousPct: 10, verdict: 'occasional-irregular' }, true, null, null).onlyRemoves === false && madeRow('m', 'FFFFFFssss').onlyRemoves
+  );
+  const at = (n) => good.byN.find((x) => x.n === n);
+  ok('the table of N: 30 false alarms at 5 and 5 at 6', at(5).falseAlarms === 30 && at(6).falseAlarms === 5 && at(6).highFound === 11 && at(6).lowFound === 0, JSON.stringify(at(6)));
+  ok('the table of N: windows that count at 6 and at 7', at(6).windowsCounted === 292 && at(7).windowsCounted === 220, at(6).windowsCounted + ' ' + at(7).windowsCounted);
+  const odds = change((r) => {
+    r.halfA[0] = { ...madeRow('0', 'FFgFFgFsFxsssssss'), cut: true };
+    r.halfA[1] = madeRow('1', 'gxg');
+    r.halfA[2] = madeRow('2', 'FFFFFgFFFFF');
+    r.afdb[0] = madeRow('h0', 'FFFFFFxssssss', [span(0, 13, '(AFIB')]);
+    const parts = [5, 6, 11, 12, 23, 24, 1].flatMap((n) => [
+      ['F'.repeat(n), '(AFIB'],
+      ['s', '(N']
+    ]);
+    let t = 0;
+    const segs = parts.map(([text, label]) => span(t, (t += text.length), label));
+    r.afdb[1] = madeRow('h1', parts.map((x) => x[0]).join('') + 'gs', [...segs, span(t, t + 1, '(AFIB'), span(t + 1, t + 2, '(N')]);
+  });
+  ok('the runs that a dropout or a sparse window ends', JSON.stringify(odds.ends) === JSON.stringify({ halfA: { gap: 3, sparse: 1 }, afdb: { gap: 0, sparse: 1 } }), JSON.stringify(odds.ends));
+  ok('no stretch of 6 is apart from no window at all', odds.noStretch.halfA === 1 && odds.transitions.halfA.insufficient.insufficient === 1, JSON.stringify(odds.noStretch));
+  ok('the records with a cut sample have their count, and the text gives it', odds.cut.halfA === 1 && report(odds).includes('cut at 16 bits: 1 in half A, 0 in afdb'));
+  const lengths = Object.fromEntries(odds.episodes.map((e) => [e.length, e.all]));
+  // the sample has 9 long episodes of 20 and 12 short ones of 6; h0 has one of 12 scored windows
+  ok('episodes: each edge of the lengths is in its own group', JSON.stringify(lengths) === JSON.stringify({ '1 to 5': 2, '6 to 11': 14, '12 to 23': 12, '24 or more': 1 }), JSON.stringify(lengths));
+  ok('episodes: one with no scored window is apart from one with a single window', odds.episodesUnseen === 1, odds.episodesUnseen);
+  ok('a window over a change of rhythm is mixed, and no AF window', (({ af }) => af.windows === 3 && af.other.mixed === 1)(madeRow('m', 'FFFFFF', [span(0, 2.5, '(N'), span(2.5, 6, '(AFIB')])));
+  ok('a dropout window has no label', (({ af }) => af.windows === 2 && af.other.AFL === 0)(madeRow('m', 'FFgg', [span(0, 3, '(AFIB'), span(3, 4, '(AFL')])));
+  ok('the verdict object counts the missed gates', verdictObject(few, { commit: null, commitReason: 'self-test' }).result.missed === 1);
   const aged = summarize(sampleRows(), [], {
     ages: new Map([
-      ['0', 3],
-      ['1', 12],
+      ['0', 9],
+      ['1', 10],
       ['2', null]
     ])
   });
@@ -792,7 +850,11 @@ function selftest() {
     'the age table: an absent or a wrong cell is null',
     groups.get('0001') === 3 && groups.get('0002') === null && groups.get('0003') === 15 && groups.get('0004') === null && groups.get('0005') === null
   );
-  ok('the limit of the owner permits 5 alarms in 560 people, and none can be shown in 10', good.owner.permitted === 5 && permittedAlarms(10) === null, good.owner.permitted);
+  ok(
+    'the limit of the owner permits 5 alarms in 560 people, and it needs 149 people for none',
+    good.owner.permitted === 5 && permittedAlarms(148) === null && permittedAlarms(149) === 0,
+    good.owner.permitted
+  );
 
   // 6 · the lists and the readers
   const hex = 'a'.repeat(64);
@@ -824,7 +886,7 @@ function selftest() {
   const a = madeSignal(steady, secs, 1000, r7);
   const a2 = madeSignal(wild, secs, 1000, r7);
   const flat = new Int16Array(a.length);
-  const heaA = (id, fs = 1000) => Buffer.from(id + ' 2 ' + fs + ' ' + a.length + '\n' + id + '.dat 16 1000(0)/mV 16 0 0 0 0 NIBP\n' + id + '.dat 16 1000(0)/mV 16 0 0 0 0 ECG_II\n');
+  const heaA = (id, fs = 1000) => Buffer.from(id + ' 2 ' + fs + ' ' + a.length + '\n' + id + '.dat 16 1000(0)/mV 16 0 0 0 0 ECG_I\n' + id + '.dat 16 1000(0)/mV 16 0 0 0 0 ECG_II\n');
   const setA = new Map([
     ['0001.hea', heaA('0001')],
     ['0001.dat', int16Bytes([flat, a])],
@@ -876,7 +938,95 @@ function selftest() {
     throws(() => listed(sets.halfA.io, new Map()).read('0001.dat'))
   );
 
-  // 8 · what the result must not hold
+  const small = (values, field) => {
+    const files = new Map([
+      ['0004.hea', Buffer.from('0004 2 1000 ' + values.length + '\n0004.dat 16 ' + field + ' 16 0 0 0 0 ECG_I\n0004.dat 16 ' + field + ' 16 0 0 0 0 ECG_II\n')],
+      ['0004.dat', int16Bytes([new Int16Array(values.length), Int16Array.from(values)])]
+    ]);
+    return loadHalfA(memorySet(files).io, '0004');
+  };
+  const cutUp = small([...Array(200).fill(900), ...Array(100).fill(-32768), ...Array(4000).fill(700)], '1000(500)/mV');
+  ok(
+    'reader: the zero, lead II and the longest stretch between absent samples',
+    cutUp.int16.length === 1000 && cutUp.int16.every((v) => v === 200) && cutUp.cut === 0,
+    cutUp.int16.length + ' ' + cutUp.int16[0]
+  );
+  const loud = small(Array(400).fill(700), '1(0)/mV');
+  ok('reader: a sample over 16 bits is cut and counted', loud.cut === 100 && loud.int16[0] === 32767, loud.cut);
+  const lab = loadAfdb(sets.afdb.io, '04000');
+  ok('reader: the last label goes to the end of the record, and no sample is cut', lab.segs[1].to === b.length && lab.cut === 0, lab.segs[1].to);
+  const peaks = new Map([
+    ['0001.hea', Buffer.from(heaA('0001').toString().replaceAll('1000(0)/mV', '36(0)/mV'))],
+    ['0001.dat', setA.get('0001.dat')]
+  ]);
+  const peaksRun = runSets({ halfA: memorySet(peaks), afdb: memorySet(new Map()) });
+  ok('path: a record with a cut sample has its mark, and the others have none', peaksRun.rows.halfA[0]?.cut === true && p1?.cut === false, JSON.stringify(peaksRun.unread));
+  ok('the text names each input folder', report({ ...good, inputs: ['halfA: 560 records in /A'] }).includes('560 records in /A'));
+  const both = new Map([
+    ...setB,
+    [
+      '04000.qrsc',
+      packAnn([
+        { sample: 500, code: 1 },
+        { sample: 1000, code: 1 }
+      ])
+    ]
+  ]);
+  ok('reader: the corrected beats come first, and the signal ends one second after the last', loadAfdb(memorySet(both).io, '04000').int16.length === 1250);
+  both.set('04000.hea', Buffer.from('04000 2 250 ' + b.length + '\n04000.dat 16 0.001 16 0 0 0 0 ECG1\n04000.dat 16 1000 16 0 0 0 0 ECG2\n'));
+  ok('reader: a cut sample of afdb is counted', loadAfdb(memorySet(both).io, '04000').cut > 0);
+  const fake = { ECGMorph: { analyze: () => ({ types: ['N', 'V'], af: { verdict: 'no-af' } }) } };
+  const seen = installOwnCapture(fake);
+  fake.ECGMorph.analyze(null, null, 250, [1, 2, 3], [800, 810], [1, 0.5], [0, 1], {});
+  ok('capture: the types, the quality and the dropout mask are those of the shipped call', JSON.stringify([seen.last.types, seen.last.sqi, seen.last.spansGap]) === '[["N","V"],[1,0.5],[0,1]]');
+
+  // 8 · every check before the first signal
+  const paths = new Map([
+    ['/a.list', [...sets.halfA.list].map(([n, x]) => x + '  ' + n).join('\n')],
+    ['/b.list', [...sets.afdb.list].map(([n, x]) => x + '  ' + n).join('\n')],
+    ['/ages', 'ID,Age_group\n1,3\n2,NaN\n']
+  ]);
+  const hash = (t) => createHash('sha256').update(t).digest('hex');
+  const tryOpen = ({ files = {}, flags = {}, code = {}, change: broken = null, expected = { halfA: 3, afdb: 1 } } = {}) => {
+    const now = new Map([...paths, ...Object.entries(files)]);
+    const args = { '--half-a': '/A', '--half-a-list': '/a.list', '--afdb': '/B', '--afdb-list': '/b.list', '--ages': '/ages' };
+    for (const f of ['--half-a-list', '--afdb-list', '--ages']) args[f + '-sha'] = hash(now.get(args[f]));
+    Object.assign(args, flags);
+    const opened = [];
+    const wrap = (io, dir) => ({ ...io, sha: (n) => (opened.push(dir + n), n === broken ? hex : io.sha(n)) });
+    const d = { has: (x) => now.has(x), text: (x) => now.get(x), sha: (x) => (now.has(x) ? hash(now.get(x)) : 'code'), folder: (x) => wrap(x === '/A' ? sets.halfA.io : sets.afdb.io, x) };
+    return { ...openRun((f) => args[f], d, { code, expected }), opened };
+  };
+  const why = (x) => (x.stop ? x.stop.status + ' ' + x.stop.reason : 'open');
+  const fine = tryOpen();
+  ok(
+    'open: correct input names both folders, their counts and the known ages',
+    !fine.stop && fine.inputs.join('|') === 'halfA: 3 records in /A|afdb: 1 records in /B|age group known for 1 of 3 people',
+    why(fine)
+  );
+  const stops = [
+    ['a changed module', { code: { 'clock.js': hex } }, /a hash differs: clock\.js/],
+    ['a changed list', { flags: { '--half-a-list-sha': hex } }, /a hash differs: \/a\.list/],
+    ['a changed age table', { flags: { '--ages-sha': hex } }, /a hash differs: \/ages/],
+    ['a list with too many people', { expected: { halfA: 2, afdb: 1 } }, /halfA gives 3 records, and the plan has 2/],
+    ['a list of afdb with too few records', { expected: { halfA: 3, afdb: 23 } }, /afdb gives 1 records/],
+    ['a list line with no hash', { files: { '/a.list': 'no hash here' } }, /no usable form/],
+    ['an age table with no age column', { files: { '/ages': 'ID,Sex\n1,0' } }, /no usable form/],
+    ['an age table for other people', { files: { '/ages': 'ID,Age_group\n77,3' } }, /no age group/]
+  ];
+  for (const [name, change2, want] of stops) {
+    const x = tryOpen(change2);
+    ok('open: ' + name + ' stops the run, and no file of a set is open', want.test(why(x)) && why(x).startsWith('UNKNOWN') && x.opened.length === 0, why(x));
+  }
+  ok('open: a changed signal file stops the run', /1 files are absent or differ from the list, the first is 0002\.dat/.test(why(tryOpen({ change: '0002.dat' }))));
+  ok(
+    'open: each module of the realm has a hash in the tool',
+    ['ecgdex-morph.js', 'ecgdex-dsp.js', 'clock.js', 'kernel-constants.js', 'tools/build-core.js', 'tools/af-screen-rhythm-study.mjs', 'tools/ecg-physionet-differential.mjs'].every((f) =>
+      /^[0-9a-f]{64}$/.test(CODE[f])
+    )
+  );
+
+  // 9 · what the result must not hold
   const text = report(good) + JSON.stringify(good) + report(summarize(run.rows, run.unread, { expected: { halfA: 3, afdb: 1 } }));
   ok('the result holds no RMSSD, no heart rate and no spread', !/rmssd|sdnn|bpm|heart|"cv"|entropy|interval/i.test(text));
   ok('the result holds no window count of half A', !/"windows"/.test(JSON.stringify(good.table)) && good.otherWindows.nonAF === 12 * 20, good.otherWindows.nonAF);
@@ -905,6 +1055,49 @@ function throws(f) {
 const VALUED = ['--half-a', '--half-a-list', '--half-a-list-sha', '--ages', '--ages-sha', '--afdb', '--afdb-list', '--afdb-list-sha'];
 const BOOLEAN = ['--selftest', '--verdict-sample', '--json'];
 
+const disk = {
+  has: existsSync,
+  text: (p) => readFileSync(p, 'utf8'),
+  sha: fileSha,
+  folder
+};
+
+/**
+ * Every check that comes before the first signal. It gives a stop with its reason, or the sets, the
+ * ages and the lines that name the input. The order counts: no file of a set is open before the
+ * hash of its list and its count of records are correct.
+ */
+export function openRun(val, d, { code = CODE, expected = EXPECTED } = {}) {
+  const stop = (why) => ({ stop: stopped('UNKNOWN', why, expected) });
+  const differs = Object.keys(code).filter((f) => d.sha(join(ROOT, f)) !== code[f]);
+  for (const f of ['--half-a-list', '--ages', '--afdb-list']) if (!d.has(val(f)) || d.sha(val(f)) !== val(f + '-sha')) differs.push(val(f));
+  if (differs.length) return stop('a hash differs: ' + differs.join(', '));
+  const sets = {};
+  const inputs = [];
+  let ages;
+  try {
+    for (const [set, flag] of [
+      ['halfA', '--half-a'],
+      ['afdb', '--afdb']
+    ]) {
+      const list = parseList(d.text(val(flag + '-list')));
+      const n = recordIds(list).length;
+      if (n !== expected[set]) return stop('the list of ' + set + ' gives ' + n + ' records, and the plan has ' + expected[set]);
+      sets[set] = { io: d.folder(val(flag)), list };
+      inputs.push(set + ': ' + n + ' records in ' + val(flag));
+    }
+    ages = ageGroups(d.text(val('--ages')));
+  } catch (e) {
+    return stop('an input list has no usable form: ' + e.message);
+  }
+  const known = recordIds(sets.halfA.list).filter((id) => ages.get(id) != null).length;
+  if (!known) return stop('the age table gives no age group for a listed person');
+  inputs.push('age group known for ' + known + ' of ' + expected.halfA + ' people');
+  const bad = Object.values(sets).flatMap((s) => checkFiles(s.io, s.list));
+  if (bad.length) return stop(bad.length + ' files are absent or differ from the list, the first is ' + bad[0]);
+  return { sets, ages, inputs };
+}
+
 function main(argv) {
   refuseUnknownArgvOrExit(argv, { valued: VALUED, boolean: BOOLEAN }, { tool: TOOL });
   if (argv.includes('--selftest')) return selftest();
@@ -920,22 +1113,12 @@ function main(argv) {
   };
   const absent = VALUED.filter((f) => val(f) == null);
   if (absent.length) return finish(stopped('NOT_RUN', 'the run needs ' + absent.join(' ')), { couldNotLook: true });
-  const differs = Object.keys(CODE).filter((f) => fileSha(join(ROOT, f)) !== CODE[f]);
-  for (const [f, sha] of [
-    ['--half-a-list', '--half-a-list-sha'],
-    ['--ages', '--ages-sha'],
-    ['--afdb-list', '--afdb-list-sha']
-  ])
-    if (!existsSync(val(f)) || fileSha(val(f)) !== val(sha)) differs.push(val(f));
-  if (differs.length) return finish(stopped('UNKNOWN', 'a hash differs: ' + differs.join(', ')));
-  const sets = {
-    halfA: { io: folder(val('--half-a')), list: parseList(readFileSync(val('--half-a-list'), 'utf8')) },
-    afdb: { io: folder(val('--afdb')), list: parseList(readFileSync(val('--afdb-list'), 'utf8')) }
-  };
-  const bad = Object.values(sets).flatMap((s) => checkFiles(s.io, s.list));
-  if (bad.length) return finish(stopped('UNKNOWN', bad.length + ' files are absent or differ from the list, the first is ' + bad[0]));
+  const open = openRun(val, disk);
+  if (open.stop) return finish(open.stop);
+  const { sets, ages, inputs } = open;
+  for (const i of inputs) console.error(i);
   const { rows, unread } = runSets(sets, (m) => console.error(m));
-  return finish(summarize(rows, unread, { ages: ageGroups(readFileSync(val('--ages'), 'utf8')) }));
+  return finish({ ...summarize(rows, unread, { ages }), inputs });
 }
 
 if (isCliEntry(import.meta.url)) process.exitCode = main(process.argv.slice(2));
