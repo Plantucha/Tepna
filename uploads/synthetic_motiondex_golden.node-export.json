@@ -111,6 +111,7 @@
     ],
     "postureStream": "chestAcc",
     "postureRule": 2,
+    "postureMount": "h10-strap",
     "dwellLowCoverageEpochs": 0,
     "dwellCoveredFrac": 1,
     "dwellFracReason": null,

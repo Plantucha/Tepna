@@ -7498,7 +7498,8 @@
   const POSTURE_RULE = 2;
   function postureRuleKey(r) {
     const read = (r.epochs || []).some((e) => (e.position && e.position !== 'unknown') || e.positionReason === 'mount-unknown');
-    return read ? { postureRule: POSTURE_RULE } : {};
+    // The mount travels beside it: supine and prone alone do not say if the sensor was on the strap.
+    return read ? { postureRule: POSTURE_RULE, postureMount: r.epochs._postureMount || null } : {};
   }
   /* THE MOUNT DECIDES WHICH POSTURES HAVE A NAME. Only the Polar H10 on its strap has a source for
      its axes, and the file name is the one place that says H10. Any other name gives null. */
@@ -7561,6 +7562,7 @@
 
   function stampEpochPositions(epochs, deviceACC, accFs, ecgT0Ms, durSec, accFsSource) {
     if (!epochs || !epochs.length) return [];
+    /** @type {any} */ (epochs)._postureMount = (deviceACC && deviceACC._mount) || null; // for `postureRuleKey`
     const fs = accFs || 4;
     /* ∅ — `acc-rate-assumed` joins the two absences named below, because posture is read off a
        seconds axis built from the rate. No parseable stamp means no rate, so every posture this
@@ -14124,6 +14126,7 @@
     parseDeviceRR: parseDeviceRR,
     parseDeviceHR: parseDeviceHR,
     parseDeviceACC: parseDeviceACC,
+    accMount: global.ECGDSP.accMount, // the adapter `polar-h10-ecg` reads it here
     coverage: ecgCoverage, // INTEGRATOR-GAP-AWARE-OVERLAP part 2 — pure, so the segment derivation is gateable
     planCompanionGraft: planCompanionGraft // §10.4 — pure, so the graft rule is gateable
   };

@@ -4547,7 +4547,7 @@
         postureRuns: postureRuns(summary.position),
         postureStream: summary.positionStream || null,
         // Present only when the rule read an epoch.
-        ...(summary.position && summary.position.postureRule != null ? { postureRule: summary.position.postureRule } : {}),
+        ...(summary.position && summary.position.postureRule != null ? { postureRule: summary.position.postureRule, postureMount: summary.position.mount || null } : {}),
         dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
         /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
            posture block can read the chest while the activity block reads the wrist, so
@@ -4816,6 +4816,7 @@
       positionStream: motionKeep(m.postureStream),
       position: {
         hasData: hasPos,
+        mount: motionKeep(m.postureMount),
         postureRule: motionKeep(m.postureRule), // null for an export of the first rule
         supineFrac: motionKeep(m.supineFrac),
         supineFracReason: motionKeep(m.supineFracReason),

@@ -208593,16 +208593,20 @@
         // The version of the rule travels with the labels, so a reader can tell the exports of the first rule.
         var ver = function (ex) {
           var at = ex.motion || ex.timeseries;
-          return 'postureRule' in at ? at.postureRule : 'absent';
+          return 'postureRule' in at ? at.postureRule + ' ' + at.postureMount : 'absent';
         };
-        T.eq('MotionDex names the version of the posture rule, for a strap and for another mount', [ver(strapY), ver(armY)].join(), '2,2');
+        T.eq('MotionDex names the version of the posture rule, for a strap and for another mount', [ver(strapY), ver(armY)].join(), '2 h10-strap,2 null');
         T.eq('MotionDex · a night with no posture input has no such key', ver(MD.buildNodeExport(MD.compute({ gyro: night([0, 1000, 0]) }))), 'absent');
         var reload = function (drop) {
           var j = JSON.parse(JSON.stringify(strapY));
-          if (drop) delete j.motion.postureRule;
-          return MD.loadOwnExport(j).view.position.postureRule;
+          if (drop) {
+            delete j.motion.postureRule;
+            delete j.motion.postureMount;
+          }
+          var p = MD.loadOwnExport(j).view.position;
+          return p.postureRule + ' ' + p.mount;
         };
-        T.eq('∅ MotionDex · a loaded export keeps its own version, and an old one gets null', [reload(false), String(reload(true))].join(), '2,null');
+        T.eq('∅ MotionDex · a loaded export keeps its own version, and an old one gets null', [reload(false), reload(true)].join(), '2 h10-strap,null null');
         var er = E.analyze(E.genSynthetic({ durSec: 600 }));
         var stamped = function (position, why) {
           er.epochs.forEach(function (e) {
@@ -208615,10 +208619,68 @@
         T.eq(
           'ECGDex names the version in both exports when the rule read an epoch',
           [stamped('lateral'), stamped('unknown', 'mount-unknown'), stamped('unknown', 'no-acc-stream')].join(' '),
-          '2,2 2,2 absent,absent'
+          '2 h10-strap,2 h10-strap 2 h10-strap,2 h10-strap absent,absent'
         );
         stamped('unknown', 'mount-unknown');
         T.eq('ECGDex · the summary export gives the reason beside the position', E.buildSummaryExport(er).timeseries.epochs[0].positionReason, 'mount-unknown');
+
+        // Each place that hands the mount over (Tern #29801): without it a strap night loses upright and side.
+        var six = function () {
+          return [0, 5, 10, 15, 20, 25].map(function (m) {
+            return { tMin: m };
+          });
+        };
+        var lastPos = function (rows) {
+          rows._mount = 'h10-strap';
+          var eps = six();
+          E.stampEpochPositions(eps, rows, 4, t0, 1800);
+          return eps[5].position + ' ' + E.accAnalyze(rows, 4, t0, 1800, six()).posture;
+        };
+        var whole = night([0, 1000, 0]),
+          hole = whole.filter(function (_, i) {
+            return i < 1000 || i >= 1020;
+          }),
+          slow = whole.map(function (r, i) {
+            return { tMs: t0 + i * 255, tsMs: t0 + i * 255, x: r.x, y: r.y, z: r.z };
+          });
+        T.eq('the mount stays on a record with a hole of 5 s', lastPos(hole), 'lateral Side');
+        T.eq('the mount stays on a record whose stamps add rows', lastPos(slow), 'lateral Side');
+        whole._mount = 'h10-strap';
+        var an = E.accAnalyze(whole, 4, t0, 1800, six());
+        whole._mount = null;
+        var an0 = E.accAnalyze(whole, 4, t0, 1800, six());
+        T.eq('the whole-night posture reads the mount', an.posture + ' | ' + an0.posture, 'Side | Unknown');
+        T.eq(
+          'the posture shares read the mount',
+          JSON.stringify(an.postureBreakdown) + ' | ' + JSON.stringify(an0.postureBreakdown),
+          '[{"label":"Side","pct":67},{"label":"Supine","pct":33}] | [{"label":"Unknown","pct":67},{"label":"Supine","pct":33}]'
+        );
+        T.eq('the generator draws a strap', E.genSynthetic({ durSec: 60 }).deviceACC._mount, 'h10-strap');
+        var arm = E.analyze(E.genSynthetic({ durSec: 600 })),
+          armRows = night([0, 0, 1000]).map(function (r, i) {
+            return { tsMs: arm.t0Ms + i * 250, x: r.x, y: r.y, z: r.z };
+          });
+        E.stampEpochPositions(arm.epochs, armRows, 4, arm.t0Ms, 600);
+        T.eq('ECGDex · supine on another mount says so in the export', ver(E.buildSummaryExport(arm)), '2 null');
+        var SA = env.SignalAdapters,
+          at = function (ms) {
+            return new Date(t0 + ms).toISOString().slice(0, 23);
+          },
+          eLines = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'],
+          aLines = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var ei = 0; ei < 1300; ei++) eLines.push(at((ei * 1000) / 130) + ';0;' + ((ei * 1000) / 130).toFixed(3) + ';' + (ei % 104 === 40 ? 1200 : ei % 7));
+        for (var ai = 0; ai < 400; ai++) aLines.push(at(ai * 25) + ';' + ai * 25000000 + ';' + (ai % 7) + ';1000;' + (ai % 3));
+        var viaAdapter = function (name) {
+          var fr = SA.runAdapter(SA.byId('polar-h10-ecg'), eLines.join('\n'), { companions: { acc: aLines.join('\n'), accName: name } });
+          return fr && fr.deviceACC ? String(fr.deviceACC._mount) : 'no accelerometer';
+        };
+        T.eq('the adapter reads the mount from the name of the companion', viaAdapter('Polar_H10_AAAA_20260105_230000_ACC.txt') + ' ' + viaAdapter('night_ACC.txt'), 'h10-strap null');
+        var srcOf = function (f) {
+          return (env.sources && env.sources[f]) || '';
+        };
+        T.ok('the page of ECGDex sets the mount before it keeps the rows', /out\._mount = DSP\.accMount\(file\.name\);\s*DEVICE_ACC = out;/.test(srcOf('ecgdex-app.js')));
+        T.ok('the batch tool sets it on the joined grid', /grid\._mount = 'h10-strap';[^\n]*\n\s*rec\.deviceACC = grid;/.test(srcOf('tools/trio-batch.mjs')));
+        T.ok('the batch tool sets it on a single session', /best\.acc\._mount = 'h10-strap';\s*rec\.deviceACC = best\.acc;/.test(srcOf('tools/trio-batch.mjs')));
 
         // Integrator: ten events, two while supine and eight after the turn
         var rate = function (rec, node) {
