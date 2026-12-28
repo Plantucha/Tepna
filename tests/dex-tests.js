@@ -75315,7 +75315,11 @@
       /* ── the reader of one record ── */
       T.eq('seamsOf · no file is unknown, with a name', JSON.stringify(G.seamsOf({})), '{"ms":null,"reason":"no-seam-sidecar","unplaced":null}');
       T.eq('seamsOf · a file that found none is an empty list, not unknown', JSON.stringify(G.seamsOf({ recordedSeams: [] })), '{"ms":[],"reason":null,"unplaced":null,"boundMs":null}');
-      T.eq('seamsOf · ∅ only a file that counted its bad rows can say 0 of them', [G.seamsOf({ recordedSeams: [], seamsSidecar: { rejected: 0, sawHeader: true } }).unplaced, G.seamsOf({ recordedSeams: [{ tMs: null }] }).unplaced].join(), '0,1');
+      T.eq(
+        'seamsOf · ∅ only a file that counted its bad rows can say 0 of them',
+        [G.seamsOf({ recordedSeams: [], seamsSidecar: { rejected: 0, sawHeader: true } }).unplaced, G.seamsOf({ recordedSeams: [{ tMs: null }] }).unplaced].join(),
+        '0,1'
+      );
       T.eq(
         'seamsOf · a seam file of a different stream is unknown, with its own name',
         JSON.stringify(G.seamsOf({ recordedSeams: [], seamsSidecar: { streamKnown: false, rejected: 2 } })),
