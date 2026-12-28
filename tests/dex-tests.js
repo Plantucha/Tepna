@@ -26691,6 +26691,47 @@
       };
       T.ok('a graded tile names the limits for adults', tile(5).indexOf('limits for adults') > 0);
       T.ok('a tile with no AHI names no limits', tile(null).indexOf('limits for adults') < 0);
+      var toneOf = function (html) {
+        var m = /^<div class="kpi ([a-z]*)">/.exec(html);
+        return m ? m[1] : 'NONE';
+      };
+      T.eq(
+        'the tile has the color of the band on each side of each edge',
+        [null, 4.9, 5, 14.9, 15, 361].map(function (v) {
+          return toneOf(R.deviceAhiTile({ node: 'CPAPDex', ahi: v }));
+        }),
+        ['neutral', 'good', 'warn', 'warn', 'bad', 'neutral']
+      );
+      var T0 = Date.UTC(2026, 0, 10, 22, 0);
+      var night = function (start, ahi, ending) {
+        return { startMs: start, ahi: ahi, overlapMin: 300, ending: ending || null };
+      };
+      T.ok(
+        'the tile says that the CPAP recording stopped early',
+        R.deviceAhiTile({ node: 'CPAPDex', ahi: 6, nights: [night(T0, 6, { state: 'interrupted', reason: null })] }).indexOf('The CPAP recording stopped early: the file gives no reason') > 0
+      );
+      var two = R.deviceAhiTile({ node: 'CPAPDex', ahi: 6, nights: [night(T0, 6), night(T0 + 86400000, 7)] });
+      T.ok('the tile names each of two CPAP nights', /2 CPAP nights overlap/.test(two) && /2026-01-10 22:00: 6\/h/.test(two) && /2026-01-11 22:00: 7\/h/.test(two), two);
+
+      // The page draws the tile.
+      var doc = (env.realmGlobal || globalThis).document;
+      if (!doc) {
+        T.skip('the page draws the device tile', 'no document in this lane');
+        return;
+      }
+      var hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+        realGet = doc.getElementById;
+      var strip = { innerHTML: '', classList: { add: function () {}, remove: function () {} } };
+      doc.getElementById = function (id) {
+        return id === 'kpiStrip' ? strip : null;
+      };
+      try {
+        R.renderAll([], { anyOverlap: true, apnea: { findings: [], overlapHours: 4, total: { desat: 0 }, matched: { desat: 0 }, apneaAuthority: { node: 'CPAPDex', ahi: 15 } } }, []);
+      } finally {
+        if (hadOwn) doc.getElementById = realGet;
+        else delete doc.getElementById;
+      }
+      T.ok('the page draws the device tile', strip.innerHTML.indexOf(R.deviceAhiTile({ node: 'CPAPDex', ahi: 15 })) >= 0, strip.innerHTML.slice(0, 600));
     });
 
     group('Integrator text — the AHI gap has a sign, a small σ² is not 0, and the hero counts what it fused (F17)', 'integrator-render', function (T) {
@@ -123529,6 +123570,7 @@
         T.eq('a tier that comes from the leak names no limits for the AHI', adults(CR.renderNight(leaky)), 0);
         T.ok('the target of the review summary is for adults', review(4, 6).indexOf('target &lt; 5 for adults') > 0);
         var evHead = CR.residualCard(ahiNight(6));
+        T.ok('the legend of the hourly bars names the limits for adults', /red ≥15<\/span> · limits for adults · gray:/.test(evHead));
         T.ok('the event card names the device as the scorer, and no ground truth', evHead.indexOf('device-scored EVE/CSL') > 0 && !/ground.truth/i.test(evHead));
         /* Tern #27216 — a dash with no cause, and a number under the badge of a different metric. */
         var evCard = function (reason, v) {
