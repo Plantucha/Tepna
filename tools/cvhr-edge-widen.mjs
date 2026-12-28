@@ -400,9 +400,11 @@ export function scoreNight(P, path) {
      index space and exports its own decoder, so the mask below is the one the detector ran on.
      `--rebuilt-mask` forces the old reconstruction: it is the CONTROL for the refusal figure, and
      it keeps the reconstruction wired so the comparison can be re-run. */
-  const nodeRuns = REBUILT_MASK ? null : r.spansGapRuns;
-  const sg = nodeRuns != null ? P.maskFromRuns(nodeRuns, r.nn.length) : spansGapFromHoles(r.tt, holes);
-  const maskSource = nodeRuns != null ? 'node' : REBUILT_MASK ? 'rebuilt (--rebuilt-mask)' : 'rebuilt (node published none)';
+  /* Since 2026-12-28 the node takes its mask from the kept beats (`surgeHoles`), and the published runs
+     describe the statistics only. */
+  const nodeMask = !REBUILT_MASK && typeof P.surgeHoles === 'function' ? P.surgeHoles(r.tt) : null;
+  const sg = nodeMask || spansGapFromHoles(r.tt, holes);
+  const maskSource = nodeMask ? 'node' : REBUILT_MASK ? 'rebuilt (--rebuilt-mask)' : 'rebuilt (node published none)';
   const mine = P.cvhrFromNN(r.nn, r.tt, activeSecOf(r.tt), sg);
   /* THE CONTROL. The recomputation must land on the count the node published, or the figures below
      describe a pipeline nobody runs. A disagreement is a refusal, never a warning. */

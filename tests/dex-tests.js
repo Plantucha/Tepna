@@ -52462,7 +52462,7 @@
       if (typeof src === 'string') {
         T.ok(
           'analyze() measures active seconds with the SAME gap cut as ECGDex and passes them',
-          /PPG_CVHR_GAP_S\s*=\s*10/.test(src) && /cvhrFromNN\(corr\.nn,\s*corr\.tt,\s*_cvhrActiveSec,\s*_spansGap\)/.test(src),
+          /PPG_CVHR_GAP_S\s*=\s*10/.test(src) && /cvhrFromNN\(corr\.nn,\s*corr\.tt,\s*_cvhrActiveSec,\s*surgeHoles\(corr\.tt\)\)/.test(src),
           'the call site does not pass measured seconds'
         );
         T.ok('the result carries cvhrDenomSec only when one was computed', /_cvhr\.denomSec\s*>\s*0\s*\?\s*\{\s*cvhrDenomSec/.test(src));
@@ -52697,7 +52697,7 @@
       if (typeof srcP === 'string') {
         T.ok(
           'the mask indexes the interval that ENDS at the second — the pre-gap beat would leave it inert',
-          /covered\[s\]\s*=\s*spansGap\s*&&\s*spansGap\[Math\.min\(j \+ 1, N - 1\)\]/.test(srcP),
+          /covered\[s\]\s*=\s*spansGap\s*&&\s*\(spansGap\[Math\.min\(j \+ 1, N - 1\)\]/.test(srcP),
           'the covered-mask indexing is not the ECGDex one'
         );
         T.ok('…and the event loop skips every second whose DECISION window reaches a hole', /if \(contam\[s\]\) continue;/.test(srcP));
@@ -52803,24 +52803,18 @@
         var d = gapped.tt[k] - gapped.tt[k - 1];
         if (d > 0 && d <= 10) active += d; // PPG_CVHR_GAP_S, the node's own cut
       }
-      var re = P.cvhrFromNN(gapped.nn, gapped.tt, active, dec);
-      T.eq('the published runs REPRODUCE the published event count', re.events.length, gapped.cvhrEvents);
-      /* THE CONTROL — the defect this field closes, measured. Both twins' beat axes are gap-free:
-         the hole is 95 ms, far under the 10 s rule a `tt`-based rebuild applies, so the rebuild marks
-         NOTHING while the node's own mask marks the interval that straddles it. Scoring the same
-         beats with that rebuilt mask returns MORE events than the node published — masking can only
-         remove events — so the recomputation was scoring a different detector. */
+      var re = P.cvhrFromNN(gapped.nn, gapped.tt, active, P.surgeHoles(gapped.tt));
+      T.eq('the holes of the kept beats REPRODUCE the published event count', re.events.length, gapped.cvhrEvents);
+      /* THE CONTROL. The hole is 95 ms, far under the 10 s of `surgeHoles`, so the search leaves out
+         nothing (board #30139). The published runs mark the interval that spans it, for the
+         statistics. The search with those runs leaves out 110 s around it and finds fewer events. */
       var rebuilt = new Uint8Array(gapped.tt.length);
       for (var k2 = 1; k2 < gapped.tt.length; k2++) if (gapped.tt[k2] - gapped.tt[k2 - 1] > 10) rebuilt[k2] = 1;
       var rebuiltTrues = 0;
       for (var i3 = 0; i3 < rebuilt.length; i3++) if (rebuilt[i3]) rebuiltTrues++;
-      T.eq('CONTROL · a mask rebuilt from the beat axis finds NOTHING — a 95 ms hole is invisible there', rebuiltTrues, 0);
-      var reRebuilt = P.cvhrFromNN(gapped.nn, gapped.tt, active, rebuilt);
-      T.ok(
-        'CONTROL · …so the rebuild over-counts the events the node published — that is the residue row',
-        reRebuilt.events.length > gapped.cvhrEvents,
-        'rebuilt=' + reRebuilt.events.length + ' published=' + gapped.cvhrEvents
-      );
+      T.eq('a hole of 95 ms is no hole for the surge search', rebuiltTrues, 0);
+      var reRuns = P.cvhrFromNN(gapped.nn, gapped.tt, active, dec);
+      T.ok('CONTROL · the published runs are another mask, and they remove events', reRuns.events.length < gapped.cvhrEvents, 'runs=' + reRuns.events.length + ' published=' + gapped.cvhrEvents);
       /* ── AND IT LEAVES THE NODE. The row's own words are "not reconstructible from the node
          output", so the mask rides in `timeseries.ppi`, the block that carries the series it
          indexes — under `opts.rich`, which is where that series itself lives. The assertions below
@@ -52841,11 +52835,135 @@
           var d3 = ppi.tSec[k3] - ppi.tSec[k3 - 1];
           if (d3 > 0 && d3 <= 10) exActive += d3;
         }
-        var exScore = P.cvhrFromNN(ppi.ms, ppi.tSec, exActive, exDec);
+        var exScore = P.cvhrFromNN(ppi.ms, ppi.tSec, exActive, P.surgeHoles(ppi.tSec));
         T.eq('a consumer with ONLY the export reproduces the published event count', exScore.events.length, ex.apnea.cvhrEvents);
-        var exNoMask = P.cvhrFromNN(ppi.ms, ppi.tSec, exActive, null);
-        T.ok('CONTROL · the same consumer without the mask does not', exNoMask.events.length > ex.apnea.cvhrEvents, 'noMask=' + exNoMask.events.length + ' published=' + ex.apnea.cvhrEvents);
+        var exRuns = P.cvhrFromNN(ppi.ms, ppi.tSec, exActive, exDec);
+        T.ok('CONTROL · the same consumer with the published runs does not', exRuns.events.length < ex.apnea.cvhrEvents, 'runs=' + exRuns.events.length + ' published=' + ex.apnea.cvhrEvents);
       } else T.skip('PPGDSP.compute available', 'not loaded');
+    });
+
+    group('PpgDex surge search — its holes are the stretches of more than 10 s with no KEPT beat (board #30139)', 'ppgdex-dsp · cvhrFromNN · surgeHoles · correctRR · ∅', function (T) {
+      var P = env.PPGDSP;
+      if (!(P && typeof P.surgeHoles === 'function')) {
+        T.ok('PPGDSP.surgeHoles is available', false);
+        return;
+      }
+      var HOLE = [5000, 5300];
+      /* Three hours of beats, and the rate goes up and down once in 40 s. `o.hole` stops the beats for
+         300 s. `o.every` and `o.drop` name the beats that are gone before the search. The hole goes
+         through the shipped `correctRR`, so the interval that spans it leaves as it does in `analyze`. */
+      var night = function (o) {
+        var t = 0,
+          i = 0,
+          rr = [],
+          at = [],
+          gapIn = [],
+          keep = [];
+        while (t < 10800) {
+          var d = 60 / (60 + 10 * Math.sin((2 * Math.PI * t) / 40)),
+            gap = !!o.hole && t < HOLE[0] && t + d >= HOLE[0],
+            len = d + (gap ? HOLE[1] - HOLE[0] : 0);
+          t += len;
+          rr.push(len * 1000);
+          at.push(t);
+          gapIn.push(gap ? 1 : 0);
+          keep.push(!((o.every && i % o.every === 7) || (o.drop && o.drop(t))));
+          i++;
+        }
+        var c = P.correctRR(rr, at),
+          x = { nn: [], tt: [], projected: [], act: 0, spanDropped: true };
+        c.keptIdx.forEach(function (k, j) {
+          if (gapIn[k]) x.spanDropped = false;
+          if (!keep[k]) return;
+          x.nn.push(c.nn[j]);
+          x.tt.push(c.tt[j]);
+          x.projected.push(gapIn[k]);
+        });
+        for (var k = 1; k < x.tt.length; k++) if (x.tt[k] - x.tt[k - 1] <= 10) x.act += x.tt[k] - x.tt[k - 1];
+        return x;
+      };
+      var search = function (x, mask) {
+        return P.cvhrFromNN(x.nn, x.tt, x.act, mask || P.surgeHoles(x.tt));
+      };
+      var nearHole = function (r) {
+        return r.events.filter(function (e) {
+          return e.sec >= HOLE[0] - 72 && e.sec <= HOLE[1] + 37;
+        }).length;
+      };
+      var said = function (r) {
+        return r.events.length + ' · ' + nearHole(r);
+      };
+      var whole = search(night({}));
+      T.eq('CONTROL · no hole and no removed beat: 270 surges, 90 in an hour', whole.events.length + ' · ' + whole.index, '270 · 90');
+
+      // the four rows of #30138
+      var few = search(night({ every: 300 })),
+        many = search(night({ every: 100 })),
+        hole = night({ hole: true }),
+        both = night({ hole: true, every: 300 });
+      T.eq('ROW 1 · no hole, 1 of 300 beats removed: each surge stays', few.events.length + ' · ' + few.index, '270 · 90');
+      T.eq('ROW 2 · no hole, 1 of 100 beats removed: each surge stays', many.events.length + ' · ' + many.index, '270 · 90');
+      T.eq('ROW 3 · a hole of 300 s, no beat removed: no surge close to it', said(search(hole)), '260 · 0');
+      T.eq('ROW 4 · a hole of 300 s, 1 of 300 beats removed: no surge close to it', said(search(both)), '260 · 0');
+
+      // the fault: no removed beat stands beside the hole, and `correctRR` itself drops the interval
+      T.ok('ANTI-VACUITY · `correctRR` drops the interval that spans the hole', hole.spanDropped);
+      T.eq('…so the mask of the input intervals has no mark left', hole.projected.indexOf(1), -1);
+      T.ok('…and the search with that mask counts surges close to the hole', nearHole(search(hole, hole.projected)) > 0, nearHole(search(hole, hole.projected)));
+      T.eq('the mask of the kept beats has one hole', Array.from(P.surgeHoles(hole.tt)).filter(Boolean).length, 1);
+
+      // the seconds of a hole were never in the observed time, so the index stays that of the night
+      T.ok('the index does not count the hole as searched', Math.abs(search(hole).index - whole.index) <= 0.5, search(hole).index);
+      var from = function (a, b) {
+        return search(
+          night({
+            drop: function (t) {
+              return t > a && t < b;
+            }
+          })
+        );
+      };
+      var run = from(5000, 5300),
+        start = from(-1, 600);
+      T.eq('300 s of removed beats are a hole too', said(run), '260 · 0');
+      T.ok('…with the hours of the night that has a dropout', Math.abs(run.denomSec - search(hole).denomSec) <= 2, run.denomSec);
+      T.eq(
+        '600 s of removed beats at the start are a hole: no surge before it ends, nor in the 37 s after it',
+        start.events.filter(function (e) {
+          return e.sec <= 637;
+        }).length,
+        0
+      );
+      T.ok('…and the index leaves them out', Math.abs(start.index - whole.index) <= 0.5, start.index);
+
+      T.eq('EDGE · 10 s between two kept beats is no hole, and more is', Array.from(P.surgeHoles([1, 11, 21.5])).join(), '0,0,1');
+      T.eq('EDGE · the first kept beat after more than 10 s is a hole', Array.from(P.surgeHoles([10.5, 11.5])).join(), '1,0');
+      T.eq('no beats give an empty mask', P.surgeHoles([]).length, 0);
+      /* The whole path: a made-up pulse wave of 20 minutes with 60 s of absent rows. */
+      var FS = 100,
+        A = 600,
+        B = 660;
+      var out = ['Phone timestamp;sensor timestamp [ns];channel 0'],
+        t0 = Date.UTC(2026, 6, 25, 2, 0, 0),
+        ph = 0;
+      for (var n = 0; n < 1200 * FS; n++) {
+        var s = n / FS;
+        ph += (60 + 9 * Math.sin((2 * Math.PI * s) / 40)) / 60 / FS;
+        if (s > A && s < B) continue;
+        var q = ph % 1,
+          v = 1000 + 200 * Math.exp(-Math.pow((q - 0.18) / 0.07, 2)) + 60 * Math.exp(-Math.pow((q - 0.42) / 0.11, 2));
+        out.push(new Date(t0 + Math.round(s * 1000)).toISOString().replace('Z', '') + ';' + Math.round(s * 1e9) + ';' + Math.round(v));
+      }
+      var r = P.analyze(P.parsePPG(out.join('\n') + '\n')),
+        act = 0;
+      for (var m = 1; m < r.tt.length; m++) if (r.tt[m] - r.tt[m - 1] <= 10) act += r.tt[m] - r.tt[m - 1];
+      var count = function (mask) {
+        return P.cvhrFromNN(r.nn, r.tt, act, mask).events.length;
+      };
+      T.ok('`analyze` finds surges in a recording with a hole of 60 s', r.cvhrEvents > 0, r.cvhrReason);
+      T.eq('…and its count is the count with the holes of the kept beats', r.cvhrEvents, count(P.surgeHoles(r.tt)));
+      var old = count(P.maskFromRuns(r.spansGapRuns, r.nn.length));
+      T.ok('ANTI-VACUITY · the runs of the kept intervals give more surges there', old > r.cvhrEvents, old + ' and ' + r.cvhrEvents);
     });
 
     group('OxyDex waveform SpO2 trend — self-calibrated, refuses without its pair, experimental tier', 'oxydex-dsp · oxydex-registry · spo2w', function (T) {
