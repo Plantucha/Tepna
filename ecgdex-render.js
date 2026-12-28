@@ -85,6 +85,25 @@ window.evBadge = evBadge;
     return secSpan > 12 ? t.toFixed(0) + 's' : t.toFixed(1) + 's';
   }
 
+  /** Clock time of a sample, on the beat axis, so a dropout does not move it. Null with no start time. */
+  function scopeClock(scope, samp, tenths) {
+    const t0 = scope.data && scope.data.t0Ms;
+    if (!Number.isFinite(t0) || !global.ECGNight) return null;
+    const sec = global.ECGNight.sampleToSec(samp, scope.times, scope.peakSamp, scope.fs);
+    /* Rounded, as the elapsed time beside it is. */
+    const unit = tenths ? 100 : 1000;
+    return Number.isFinite(sec) ? new Date(Math.round((t0 + sec * 1000) / unit) * unit).toISOString().slice(11, tenths ? 21 : 19) : null;
+  }
+  /** The text of each mark: the clock time with the elapsed time beside it, or the clock time alone where the
+      room is small. `every` leaves out marks that would touch. */
+  function scopeTickTexts(marks, room, widthOf) {
+    const both = marks.map((m) => (m.clock ? m.clock + ' · ' + m.elapsed : m.elapsed)),
+      short = marks.map((m) => m.clock || m.elapsed);
+    const most = (a) => a.reduce((w, s) => Math.max(w, widthOf(s)), 0);
+    if (most(both) <= room) return { text: both, every: 1 };
+    return { text: short, every: Math.max(1, Math.ceil(most(short) / room)) };
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  ECGScope — interactive canvas
   // ════════════════════════════════════════════════════════════════════════
@@ -405,10 +424,17 @@ window.evBadge = evBadge;
       // time axis
       const tick = scopeAxisTick(secSpan);
       ctx.textAlign = 'center';
-      for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick) {
-        const x = padL + ((t - secStart) / secSpan) * plotW;
-        if (x < W - 24 * dpr) ctx.fillText(scopeAxisLabel(t, secSpan), x, H - 7 * dpr); // a label at the edge would be cut
-      }
+      /* An assumed rate gives no clock time: the marks stay seconds, as the marker at the right edge says. */
+      const marks = [];
+      for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick)
+        marks.push({ t, elapsed: scopeAxisLabel(t, secSpan), clock: this.fsSource === 'assumed' ? null : scopeClock(this, t * this.fs, tick < 1) });
+      const wide = (s) => ctx.measureText(s).width,
+        lab = scopeTickTexts(marks, (tick / secSpan) * plotW - 10 * dpr, wide);
+      marks.forEach((m, i) => {
+        const x = padL + ((m.t - secStart) / secSpan) * plotW;
+        // a label at the edge would be cut
+        if (i % lab.every === 0 && x < W - 24 * dpr && x + wide(lab.text[i]) / 2 < W) ctx.fillText(lab.text[i], x, H - 7 * dpr);
+      });
       /* …and the axis names an assumed rate once, at its right edge. One marker, not one per tick:
          the statement is about the whole axis. */
       if (this.fsSource === 'assumed') {
@@ -930,7 +956,19 @@ window.evBadge = evBadge;
   }
 
   const AF_WORD = { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag' };
+  const ovTile = (icon, name, label, v, unit, sub, extra) =>
+    `<div class="ov-tile"><div class="ov-ti">${ovIcon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
+  function rhythmTile(r) {
+    /* A clear screen is no proof, so the tile says what it does not show and on how many windows it rests. */
+    const af = (r.morph && r.morph.af) || {};
+    const afSub =
+      af.suspiciousPct == null
+        ? 'unmeasured · too few readable beats to screen'
+        : `${af.suspiciousPct}% of ${ovNum(af.windowsScored)} windows irregular${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
+    return ovTile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '');
+  }
   function overviewTiles(r) {
+    const tile = ovTile;
     const refused = r.epochsRefused || [];
     const ser = (key) =>
       (r.epochs || [])
@@ -939,18 +977,10 @@ window.evBadge = evBadge;
         .sort((a, b) => a.x - b.x);
     const basis = r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording';
     const absent = (reason) => 'unmeasured · ' + (reason || r.hrvAbsentReason || 'the analysis stated no reason');
-    const tile = (icon, name, label, v, unit, sub, extra) =>
-      `<div class="ov-tile"><div class="ov-ti">${ovIcon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
     /* Without an epoch median the figure is the whole recording, and the label says so. */
     const hr = Number.isFinite(r.dispHr) ? r.dispHr : r.hr,
       hrBasis = Number.isFinite(r.dispHr) ? basis : 'whole recording';
     const an = r.analyzablePct;
-    /* A clear screen is no proof, so the tile says what it does not show and on how many windows it rests. */
-    const af = (r.morph && r.morph.af) || {};
-    const afSub =
-      af.suspiciousPct == null
-        ? 'unmeasured · too few readable beats to screen'
-        : `${af.suspiciousPct}% of ${ovNum(af.windowsScored)} windows irregular${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
     return (
       tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(), sparkline(ser('hr'))) +
       tile('pulse', 'rMSSD', 'rMSSD', ovNum(r.dispRm), 'ms', Number.isFinite(r.dispRm) ? basis : absent(), sparkline(ser('rmssd'))) +
@@ -964,7 +994,7 @@ window.evBadge = evBadge;
         Number.isFinite(an) ? 'of the recording is analyzable' : absent(r.analyzablePctReason),
         Number.isFinite(an) ? `<div class="ov-meter" aria-hidden="true"><i style="height:${Math.max(0, Math.min(100, an))}%"></i></div>` : ''
       ) +
-      tile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '')
+      rhythmTile(r)
     );
   }
 
@@ -1054,6 +1084,7 @@ window.evBadge = evBadge;
       factRow('Match to typical beat' + ovBadge('Ectopy'), m.corr && Number.isFinite(m.corr[k]) ? m.corr[k].toFixed(2) : '—');
     el.innerHTML = beatHtml;
     if (el.querySelectorAll) for (const b of el.querySelectorAll('[data-step]')) b.addEventListener('click', () => scope.selectBeat(scope.sel + Number(b.dataset.step)));
+    if (global.ECGBeats) global.ECGBeats.mark(scope);
   }
 
   /* The ring of the assessed beats. A share under 0.4 % still draws a visible arc. */
@@ -1138,7 +1169,11 @@ window.evBadge = evBadge;
       factRow('Beats used for HRV', r.nBeats != null ? r.nBeats.toLocaleString('en-US') : '—', 'Beats (NN)') +
       factRow('References', '<a href="ECGDex%20Reference.html">ECGDex Reference</a>') +
       `<div class="ov-local">${ovIcon('info')}<span>Computed on this device. No sample leaves it.</span></div></div>`;
-    return hrv + stats + prov;
+    /* `ecgdex-beats-render.js` fills these two from the beats of the plot. */
+    const plots =
+      `<div class="card ov-panel" data-view="beats"><div class="card-h">${ovIcon('grid')}Interval before and after${ovBadge('Mean RR')}</div><div id="btDots"></div></div>` +
+      `<div class="card ov-panel" data-view="beats"><div class="card-h">${ovIcon('bars')}Match to the typical beat${ovBadge('Ectopy')}</div><div id="btMatch"></div></div>`;
+    return hrv + stats + plots + prov;
   }
 
   /* The recorded length in seconds, on the beat axis where there is one: a dropout lengthens a night
@@ -1159,6 +1194,7 @@ window.evBadge = evBadge;
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
     /* Before the timeline: the timeline puts its line on the charts that are drawn. */
+    if (global.ECGBeats) global.ECGBeats.render(scope);
     if (global.ECGHrv) global.ECGHrv.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
     const night = ovEl('ovNight'),
@@ -1904,6 +1940,9 @@ window.evBadge = evBadge;
     scopeGridSteps,
     scopeGridNote,
     overviewTiles,
+    ovTile,
+    ovIcon,
+    rhythmTile,
     overviewPanels,
     foldLong,
     chartW,
@@ -1927,6 +1966,8 @@ window.evBadge = evBadge;
     buildEnvelope,
     scopeAxisTick,
     scopeAxisLabel,
+    scopeClock,
+    scopeTickTexts,
     sqTable,
     sqDriftPanels,
     SQ_ROWS,

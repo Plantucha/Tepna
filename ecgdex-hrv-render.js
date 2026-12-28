@@ -200,8 +200,8 @@
   /* ── THE TIME AXIS AND THE LABEL SIZE ── the charts come with elapsed time ("1.2h", "73m") and scale
      with their card. This part writes the clock time on them and gives all labels one size on the screen.
      The number is the seconds in one unit of the x axis of that chart. */
-  const CLOCKED = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, stabilityBody: 3600 },
-    SIZED = [...Object.keys(CLOCKED), 'hvDistBody', 'poincareBody'],
+  const CLOCKED = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, stabilityBody: 3600, morphIntervals: 60 },
+    SIZED = [...Object.keys(CLOCKED), 'hvDistBody', 'poincareBody', 'btDots', 'btMatch'],
     STEPS = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400],
     LABEL_PX = 12,
     CHAR = 0.6; // the width of one character of the label font, in parts of its size

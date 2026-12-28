@@ -31,7 +31,7 @@ body[data-dx="quality"] .main-content { display: flex; flex-direction: column; }
 body[data-dx="quality"] #scopeSection { order: 1; }
 body[data-dx="quality"] .dx-foot { order: 2; }
 /* One of the three panels fills the row where it is alone. */
-body:is([data-dx="hrv"], [data-dx="beats"], [data-dx="quality"]) .ov-panels { grid-template-columns: minmax(0, 1fr); }
+body:is([data-dx="hrv"], [data-dx="quality"]) .ov-panels { grid-template-columns: minmax(0, 1fr); }
 
 /* ── Menu ── */
 .dx-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
