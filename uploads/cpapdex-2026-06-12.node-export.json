@@ -61,6 +61,11 @@
         "usageHours": 6.383,
         "mode": "APAP",
         "truncated": false,
+        "ending": {
+          "state": "complete",
+          "reason": null,
+          "basis": "device-header"
+        },
         "recordsRead": 383,
         "numRecords": 383,
         "nEventsUnplaced": 0,
@@ -73,6 +78,11 @@
         "usageHours": 0.683,
         "mode": null,
         "truncated": false,
+        "ending": {
+          "state": "complete",
+          "reason": null,
+          "basis": "device-header"
+        },
         "recordsRead": 41,
         "numRecords": 41,
         "nEventsUnplaced": 0,
@@ -96,6 +106,11 @@
       "nWithDuration": 2,
       "n": 2,
       "source": "therapy-sessions"
+    },
+    "ending": {
+      "state": "complete",
+      "reason": null,
+      "basis": "device-header"
     },
     "offMaskGaps": [
       {

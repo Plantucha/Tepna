@@ -508,12 +508,22 @@
             "usageHours": 0.167,
             "mode": null,
             "truncated": false,
+            "ending": {
+              "state": "unknown",
+              "reason": null,
+              "basis": null
+            },
             "recordsRead": 10,
             "numRecords": 10,
             "nEventsUnplaced": 0,
             "oximeter": "connected"
           }
         ],
+        "ending": {
+          "state": "unknown",
+          "reason": null,
+          "basis": null
+        },
         "offMaskGaps": [],
         "timing": {
           "timingSource": "device-only",
@@ -948,12 +958,22 @@
             "usageHours": 0.167,
             "mode": null,
             "truncated": false,
+            "ending": {
+              "state": "unknown",
+              "reason": null,
+              "basis": null
+            },
             "recordsRead": 10,
             "numRecords": 10,
             "nEventsUnplaced": 0,
             "oximeter": "connected"
           }
         ],
+        "ending": {
+          "state": "unknown",
+          "reason": null,
+          "basis": null
+        },
         "offMaskGaps": [],
         "timing": {
           "timingSource": "device-only",
@@ -1388,12 +1408,22 @@
             "usageHours": 0.167,
             "mode": null,
             "truncated": false,
+            "ending": {
+              "state": "unknown",
+              "reason": null,
+              "basis": null
+            },
             "recordsRead": 10,
             "numRecords": 10,
             "nEventsUnplaced": 0,
             "oximeter": "connected"
           }
         ],
+        "ending": {
+          "state": "unknown",
+          "reason": null,
+          "basis": null
+        },
         "offMaskGaps": [],
         "timing": {
           "timingSource": "device-only",

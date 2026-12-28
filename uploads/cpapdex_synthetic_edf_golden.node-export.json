@@ -61,12 +61,22 @@
         "usageHours": 2.483,
         "mode": "APAP",
         "truncated": false,
+        "ending": {
+          "state": "complete",
+          "reason": null,
+          "basis": "device-header"
+        },
         "recordsRead": 150,
         "numRecords": 150,
         "nEventsUnplaced": 0,
         "oximeter": "connected"
       }
     ],
+    "ending": {
+      "state": "complete",
+      "reason": null,
+      "basis": "device-header"
+    },
     "offMaskGaps": [],
     "timing": {
       "timingSource": "device-only",

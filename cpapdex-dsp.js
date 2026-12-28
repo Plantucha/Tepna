@@ -2665,6 +2665,21 @@
    one session: core therapy clock + the full metric surface + the SA2 QC lane.
    The night anchor / off-mask gaps come from buildNight() over these.
    ════════════════════════════════════════════════════════════════════════ */
+  /* HOW A SESSION ENDED (#29600). The numbers of a session come from up to three files, so one cut file is
+     a cut in the session, and the session is whole only when each of its files says so. */
+  function _setEnding(set) {
+    var ends = [set.PLD, set.BRP, set.SA2].filter(Boolean).map(function (f) {
+      return f.ending || { state: 'unknown', reason: null, basis: null };
+    });
+    var cut = ends.filter(function (e) {
+      return e.state === 'interrupted';
+    })[0];
+    if (cut) return cut;
+    var open = ends.filter(function (e) {
+      return e.state !== 'complete';
+    })[0];
+    return open || ends[0] || null;
+  }
   function buildSessionFromEdf(set, meta) {
     meta = meta || {};
     set = set || {};
@@ -3303,6 +3318,8 @@
       fname: meta.fname || null,
       /* ∅ A file that carried no record has no tail to call partial or whole, so the flag is null. */
       truncated: hasRecords ? !!therapy.truncated : null,
+      // how this part ended, from the headers of its files; a file with no record says nothing
+      ending: hasRecords ? _setEnding(set) : null,
       recordsRead: therapy.recordsRead,
       numRecords: therapy.numRecords,
       metrics: metrics,

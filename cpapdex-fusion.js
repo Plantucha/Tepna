@@ -397,6 +397,24 @@
     });
     return segs.length > 1 ? DexExport.coverageFromSegments(segs, { source: 'therapy-sessions' }) : null;
   }
+  /* HOW THE NIGHT ENDED (`recording.ending`, #29209). The part that started last gives the state. The block
+     moves no number. A part with no statement, such as a night that an older version stored, is unknown. */
+  function _ending(s) {
+    return (s && s.ending) || { state: 'unknown', reason: null, basis: null };
+  }
+  function _nightEnding(night) {
+    var parts = night.sessions || [];
+    // a part with no start can be the last one, so a night of more parts than one has no known end
+    var placed = parts.every(function (s) {
+      return typeof s.t0Ms === 'number' && isFinite(s.t0Ms);
+    });
+    if (parts.length > 1 && !placed) return _ending(null);
+    return _ending(
+      parts.reduce(function (last, s) {
+        return !last || s.t0Ms > last.t0Ms ? s : last;
+      }, null)
+    );
+  }
   function cpapBuildExport(night, opts) {
     if (!night) return null;
     // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
@@ -485,6 +503,7 @@
             usageHours: s.usageHours,
             mode: s.mode,
             truncated: s.truncated,
+            ending: _ending(s),
             recordsRead: s.recordsRead,
             numRecords: s.numRecords,
             /* ∅ CEX-1 — the count of this session's events that left with `tMs: null`. */
@@ -495,6 +514,7 @@
         ...(function (cov) {
           return cov ? { coverage: cov } : {};
         })(_sessionCoverage(night)),
+        ending: _nightEnding(night),
         offMaskGaps: (night.offMaskGaps || []).map(function (g) {
           return { afterSession: g.afterIdx, gapMin: g.gapMin };
         }),

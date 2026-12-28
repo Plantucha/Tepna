@@ -430,6 +430,12 @@ export const ALLOW = [
   },
   {
     file: 'integrator-render.js',
+    match: 'hero.innerHTML += _endNotes(recs)',
+    reason:
+      'the lines above the results for a recording that stopped early (Tern #29209). _endNotes assembles markup, so the sink cannot escape its argument. Every value that a file supplies goes through one esc() call: the node label, the date and the reason. The reason is a token that the adapter holds to /^[a-z][a-z0-9-]{0,39}$/, and a known one prints as a literal sentence. The rest is literal markup.'
+  },
+  {
+    file: 'integrator-render.js',
     match:
       "box.innerHTML = '<table class=\"data-table\"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf <small>(not a probability)</small></th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>'",
     reason:
