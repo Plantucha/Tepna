@@ -396,7 +396,7 @@
       .map((l) => `<label><input type="checkbox" data-lane-add="${l.id}"${S.extra.has(l.id) ? ' checked' : ''}> ${l.name}</label>`)
       .join('');
     const open = el.querySelector('.tl-add') && el.querySelector('.tl-add').open;
-    el.innerHTML =
+    const block =
       `<div class="tl-head"><p class="tl-how">Left: the value at the blue line. Drag to move the line, and the ECG follows. Click a lane to open its page at that time.</p>` +
       `<div class="tl-tools"><span class="tl-g"><button type="button" class="tl-b" id="tlPrev">◂ Event</button><button type="button" class="tl-b" id="tlNext">Event ▸</button></span>` +
       `<span class="tl-g" role="group" aria-label="Time span">${spans}</span>` +
@@ -411,6 +411,7 @@
         .join('') +
       `<div class="tl-row tl-rule"><span class="tl-name">Time</span><div class="tl-y"></div><div class="tl-plot" id="tlRule" role="slider" tabindex="0" aria-label="Selected time">${ruler(S.r, v)}</div></div></div>` +
       `<div class="tl-foot"><span><i class="tl-hatch key"></i>left out of the analysis</span><span><i class="tl-bar low key"></i>beats of low quality</span>${S.lanes.some(({ data }) => axis(data).indexOf('+</span>') > 0) ? '<span>+ the line is cut at the top</span>' : ''}</div>`;
+    el.innerHTML = block;
     bind(el);
     cursor();
   }
@@ -424,8 +425,8 @@
     for (const { def, data } of S.lanes) {
       const val = data.value(S.sec),
         gap = val == null ? at(data.absent, S.sec) : null;
-      $('tlv-' + def.id).innerHTML =
-        val == null ? `—<small>${why(gap && gap.reason)}</small>` : `<b${val === NO_SURGE ? ' class="none"' : ''}>${esc(val)}</b>${def.unit ? `<small>${def.unit}</small>` : ''}`;
+      const value = val == null ? `—<small>${why(gap && gap.reason)}</small>` : `<b${val === NO_SURGE ? ' class="none"' : ''}>${esc(val)}</b>${def.unit ? `<small>${def.unit}</small>` : ''}`;
+      $('tlv-' + def.id).innerHTML = value;
     }
     const rule = $('tlRule');
     rule.setAttribute('aria-valuemin', '0');
