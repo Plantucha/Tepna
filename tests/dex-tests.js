@@ -209362,13 +209362,14 @@
       T.ok('5 · the leg sees a planted fault: the size ignores the card', axis(js.replace('px / scale', 'px'), { t0Ms: null }, 1360)[2] !== '6.00px');
       T.ok('5 · the leg sees a planted fault: old labels stay', axis(js.replace('old.remove()', 'void old'), { t0Ms: T0 }, 680)[3] !== 6);
       /* Six hours on each chart, in the unit that the chart is drawn in: each gets the same clock. */
-      var UNITS = { tachoBody: '0 360', trendBody: '0 360', hvTrendBody: '0 360', stabilityBody: '0 6' };
+      var UNITS = { tachoBody: '0 360', trendBody: '0 360', hvTrendBody: '0 360', stabilityBody: '0 6', morphIntervals: '0 360' };
       function clocks(src) {
         return Object.keys(UNITS).filter(function (id) {
           var got = axis(src, { t0Ms: T0 }, 680, id, UNITS[id]);
           return got[1].join() !== 'lc-clock 112.3 23:00,lc-clock 213.0 00:00' || got[3] !== 6;
         });
       }
+      T.eq('5 · this list names each chart that shows the clock', ((/CLOCKED = \{([^}]*)\}/.exec(js) || [])[1] || '').match(/\w+(?=:)/g), Object.keys(UNITS));
       T.eq('5 · each chart is read in its own unit, minutes or hours', clocks(js), []);
       Object.keys(UNITS).forEach(function (id) {
         var bad = js.replace(new RegExp('(CLOCKED = \\{[^}]*' + id + ': )(\\d+)'), function (m, a, n) {
