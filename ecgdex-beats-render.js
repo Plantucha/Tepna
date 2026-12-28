@@ -300,10 +300,11 @@
         short = v.span / shown.fs < 8,
         at = [v.start, v.start + v.span].map((s) => window.ECGUI.scopeClock(shown, s, short));
       if (at[0] && at[1]) {
-        const elapsed = b.textContent;
+        /* Signal time: after a dropout it is less than the time since the start. */
+        const span = b.textContent;
         b.dataset.clock = '1';
         b.textContent = at.join(' – ');
-        b.after(' · elapsed ' + elapsed);
+        b.after(' · ' + span + ' of signal');
       }
     }
     for (const q of ect ? ect.querySelectorAll('.q-stat') : []) {

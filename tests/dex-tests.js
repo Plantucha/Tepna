@@ -209152,12 +209152,12 @@
         L.H.words();
         return [t.data, b.textContent, b.more, sub.more];
       };
-      var beside = ['19,795 beats used for HRV · 56 bpm', 'T100 – T1100', [' · elapsed 2m 20s – 2m 30s'], ['0 found does not prove that none occurred']];
+      var beside = ['19,795 beats used for HRV · 56 bpm', 'T100 – T1100', [' · 2m 20s – 2m 30s of signal'], ['0 found does not prove that none occurred']];
       T.eq('7 · the side panel names its count, the plot has the clock time, and a 0 says that it is no proof', WORDS(js, '0'), beside);
       T.eq('7 · a count over 0 has no such line, and an assumed rate gives no clock time', WORDS(js, '3', true).slice(1), ['2m 20s – 2m 30s', [], []]);
       [
         ['the count has no name', "' beats used for HRV · '", "' beats · '"],
-        ['the elapsed time is lost', "b.after(' · elapsed ' + elapsed);", ''],
+        ['the signal time is lost', "b.after(' · ' + span + ' of signal');", ''],
         ['the zero loses its limit', "doc.createElement('br'), PROOF", "doc.createElement('br'), ''"]
       ].forEach(function (f) {
         T.ok('7 · the leg sees a planted fault: ' + f[0], js.indexOf(f[1]) > 0 && JSON.stringify(WORDS(js.replace(f[1], f[2]), '0')) !== JSON.stringify(beside));
