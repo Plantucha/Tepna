@@ -94520,6 +94520,43 @@
       var both = rows(dmy, APR10 + 20 * 3600000, 15, 32).concat(rows(mdy, Date.UTC(2026, 3, 10, 20), 15, 32));
       T.eq('two midnights that prove two orders refuse by name, and each reading is counted', read(both), 'refused day-order-contradictory 64');
 
+      // ── a calibration row is not a reading, so its stamp proves no order (Tern #29950)
+      function withCalibration(readings, stamp) {
+        var lines = ['Timestamp,Event Type,Glucose Value (mg/dL)'].concat(
+          readings.map(function (s, k) {
+            return s + ',EGV,' + (100 + (k % 40));
+          })
+        );
+        lines.push(stamp + ',Calibration,120');
+        try {
+          var r = G.parseCSV(lines.join('\n'));
+          return [
+            r.tMs.length,
+            new Date(r.tMs[0]).toISOString().slice(0, 16),
+            new Date(r.tMs[r.tMs.length - 1]).toISOString().slice(0, 16),
+            r.dayOrderAssumed ? 'assumed ' + r.dayOrderAssumed.order : 'proven',
+            'calibration ' + r.rowsDropped.calibration
+          ].join(' ');
+        } catch (e) {
+          return 'refused ' + e.reason;
+        }
+      }
+      T.eq(
+        'one day month first, then a calibration row 25 minutes past its midnight in the other order: no order is proven, and that is named',
+        withCalibration(rows(mdy, APR10, 15, 96), '05-10-2026 00:10'),
+        '96 2026-04-10T00:00 2026-04-10T23:45 assumed month/day calibration 1'
+      );
+      T.eq(
+        'two days month first prove the order, and the same calibration row does not contradict them',
+        withCalibration(rows(mdy, APR10 - 86400000, 15, 192), '05-10-2026 00:10'),
+        '192 2026-04-09T00:00 2026-04-10T23:45 proven calibration 1'
+      );
+      T.eq(
+        'a calibration row with a first field above 12 does not turn the file to day first',
+        withCalibration(rows(mdy, APR10, 15, 96), '13-05-2026 09:00'),
+        '96 2026-04-10T00:00 2026-04-10T23:45 assumed month/day calibration 1'
+      );
+
       // ── a day above 12 is the first rule: the crossing is not read beside it
       T.eq(
         'a day above 12 decides before a midnight does',

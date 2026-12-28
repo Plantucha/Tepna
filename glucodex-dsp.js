@@ -574,13 +574,15 @@
        a sample: a note, a metadata cell, a text row. One such line with a first field above 12
        locked the file to DMY, moved every ambiguous reading by up to 11 months, and left all four
        `rowsDropped` counters at 0. The vote now belongs to the two row types the loop places: a
-       reading (a number or Low/High) and a declared sensor change. */
+       reading (a number or Low/High) and a declared sensor change.
+       A calibration row holds a number too, but the loop leaves it out, so it has no vote (Tern #29950).
+       One such row past a midnight could turn the file to the other order, or make it contradict itself. */
     const tsStamps = [];
     for (const line of nonEmpty) {
       const cells = line.split(delim);
       if (gCol >= cells.length || tsCol >= cells.length) continue;
       const gRaw0 = (cells[gCol] || '').trim().replace(/^["']|["']$/g, '');
-      const isReading = isFinite(_gNumCell(gRaw0)) || !!_gCensorSide(gRaw0);
+      const isReading = (isFinite(_gNumCell(gRaw0)) || !!_gCensorSide(gRaw0)) && !_isCalibrationRow(cells, typeCols);
       if (isReading || (!gRaw0 && _SENSOR_CHANGE_RE.test(line))) tsStamps.push((cells[tsCol] || '').trim());
     }
     const dmyOrder = _ckResolveDMY(tsStamps, false);
