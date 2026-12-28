@@ -4,4 +4,4 @@ type: fixed
 brief: none
 ---
 
-Give the CPAPDex control word from the leak too, so a low event count beside a large leak claims no control.
+Read the leak before the CPAPDex control word, so a low count beside a large leak claims no control.
