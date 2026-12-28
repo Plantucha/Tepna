@@ -27411,6 +27411,29 @@
         ],
         [0, 0, 1]
       );
+      // The oximeter stops an hour before the CPAP does. Its tail is a hole up to the end of the page.
+      var level = function (sec, edit) {
+        var j = make.OxyDex(),
+          v = new Array(sec).fill(96);
+        if (edit) edit(v);
+        j.stats.durationMin = sec / 60;
+        j.timeseries.spo2 = { hz: 1, n: sec, values: v };
+        return j;
+      };
+      var tail = page([level(18000), make.CPAPDex()]),
+        noTail = page([level(21600), make.CPAPDex()]);
+      T.eq('hole · an oximeter that stops early has one hatch at its end', hatches(tail) - hatches(noTail), 1);
+      T.eq(
+        'hole · one missing second in a night is too short to show',
+        hatches(
+          page([
+            level(21600, function (v) {
+              v[9000] = null;
+            })
+          ])
+        ),
+        0
+      );
       var lowest = function (h) {
         return Math.max.apply(null, (/<path d="([^"]*)" stroke="#1f63a8"/.exec(h) || ['', ''])[1].split('V').slice(1).map(parseFloat));
       };
