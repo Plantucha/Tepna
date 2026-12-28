@@ -451,10 +451,62 @@ def test_rssi_poller_logs_a_connected_device(tmp_path, monkeypatch):
     _stop_after(monkeypatch, 1)
     cfg = {"link": {"rssi_enabled": True, "log_enabled": True, "rssi_interval_sec": 25}}
     capture.STATUS["devices"]["H10"] = {"connected": True}
-    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
     # a LINK csv was created for the night
     links = list((tmp_path / "captures").rglob("*_LINK.csv"))
     assert links, "the link-provenance sidecar must be written"
+
+
+def test_a_radio_failover_starts_a_new_LINK_file_that_names_the_new_radio(tmp_path, monkeypatch):
+    """The header names the radio ONCE per file, so without a roll the polls after a switch counted for the
+    old radio until midnight. The rows are read with the reader that builds the baselines."""
+    import link_distress
+
+    old, new = "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02"
+    monkeypatch.setattr(capture, "ADAPTER", old)
+    asked = []
+
+    async def fake_hci(mac, refresh=False):
+        asked.append((mac, refresh))
+        return {old: "hci0", new: "hci1"}[mac]
+
+    read_on = []
+
+    async def fake_read(adapter, _addr):
+        read_on.append(adapter)
+        return -60
+
+    monkeypatch.setattr(capture.link_rssi, "resolve_hci", fake_hci)
+    monkeypatch.setattr(capture.link_rssi, "read_rssi", fake_read)
+    start = _dt.datetime(2026, 1, 5, 22, 0, 0)
+    polls = [0]
+
+    async def fake_sleep(_s):
+        polls[0] += 1
+        if polls[0] == 3:
+            capture._set_active_adapter(new)
+        if polls[0] == 5:
+            capture._STOP.set()
+
+    monkeypatch.setattr(capture.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(capture, "_now", lambda: start + _dt.timedelta(seconds=25 * polls[0]))
+    monkeypatch.setitem(capture.STATUS["devices"], "H10", {"connected": True, "link_epoch": 1})
+    cfg = {
+        "devices": [{"name": "H10", "address": "synthetic"}],
+        "link": {"rssi_enabled": True, "log_enabled": True, "rssi_interval_sec": 25},
+    }
+    capture._STOP.clear()
+    try:
+        _run(capture.rssi_poller(cfg, str(tmp_path)))
+    finally:
+        capture._STOP.clear()
+    files = sorted((tmp_path / "captures").rglob("*_LINK.csv"))
+    read = [link_distress.link_counts(f.read_text()) for f in files]
+    assert [adapter for adapter, _n, _c in read] == [old, new]
+    assert [c["H10"][2] for _a, _n, c in read] == [2, 3], "each poll belongs to the radio that captured it"
+    assert "hci=hci0" in files[0].read_text() and "hci=hci1" in files[1].read_text()
+    assert asked == [(old, True), (new, True)], "no roll without a change"
+    assert read_on == [old, old, new, new, new], "the signal comes from the radio that captures now"
 
 
 # ── sync_device_time + polar_offline_op (PS-FTP, reusing the fake client) ───────────────────────────
@@ -1638,14 +1690,14 @@ def test_rssi_poller_logs_a_disconnected_device_and_rssi_unavailable(tmp_path, m
     cfg = {"link": {"rssi_enabled": True, "log_enabled": True, "rssi_interval_sec": 25}}
     capture.STATUS["devices"]["H10"] = {"connected": True}
     capture.STATUS["devices"]["Gone"] = {"connected": False}
-    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
     assert list((tmp_path / "captures").rglob("*_LINK.csv"))
 
 
 def test_rssi_poller_disabled_logging_writes_no_sidecar(tmp_path, monkeypatch):
     _stop_after(monkeypatch, 1)
     cfg = {"link": {"rssi_enabled": False, "log_enabled": False, "rssi_interval_sec": 25}}
-    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
     assert not list((tmp_path / "captures").rglob("*_LINK.csv"))
 
 
@@ -3615,7 +3667,7 @@ def test_rssi_poller_swallows_a_writer_create_error(tmp_path, monkeypatch):
     monkeypatch.setattr(capture, "LinkLogWriter", boom)
     _stop_after(monkeypatch, 1)
     cfg = {"link": {"rssi_enabled": True, "log_enabled": True, "rssi_interval_sec": 25}}
-    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))  # writer stays None; the loop still runs (1416-1417)
+    _run(capture.rssi_poller(cfg, str(tmp_path)))  # writer stays None; the loop still runs (1416-1417)
 
 
 def test_rssi_poller_rolls_the_link_at_midnight(tmp_path, monkeypatch):
@@ -3632,7 +3684,7 @@ def test_rssi_poller_rolls_the_link_at_midnight(tmp_path, monkeypatch):
 
     monkeypatch.setattr(capture.asyncio, "sleep", fake_sleep)
     cfg = {"link": {"rssi_enabled": False, "log_enabled": True, "rssi_interval_sec": 25}}
-    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
     nights = {p.parent.name for p in (tmp_path / "captures").rglob("*_LINK.csv")}
     assert nights == {"2026-07-18", "2026-07-19"}
 
@@ -3652,13 +3704,13 @@ def test_rssi_poller_skips_while_paused(tmp_path, monkeypatch):
     capture._POLAR_PAUSED.add("x")
     try:
         _stop_after(monkeypatch, 1)
-        _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+        _run(capture.rssi_poller(cfg, str(tmp_path)))
         assert reads == [], "a paused tick must not poke the radio"
     finally:
         capture._POLAR_PAUSED.discard("x")
     capture._STOP.clear()
     _stop_after(monkeypatch, 1)
-    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
     assert reads == ["AA:BB:CC:DD:E0:1A"]
     assert capture.STATUS["devices"]["H10"]["rssi"] == -60
 
@@ -3678,7 +3730,7 @@ def test_rssi_poller_reads_and_logs_the_configured_devices(tmp_path, monkeypatch
     }  # nameless → skipped (1432-1433)
     capture.STATUS["devices"]["H10"] = {"connected": True}
     capture.STATUS["devices"]["Gone"] = {"connected": False, "rssi": -70}
-    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
     assert capture.STATUS["devices"]["H10"]["rssi"] == -60
     assert capture.STATUS["devices"]["Gone"]["rssi"] is None  # stale reading cleared on the dropped device
 
@@ -3704,7 +3756,7 @@ def test_rssi_poller_blanks_the_battery_of_a_disconnected_device(tmp_path, monke
     }
     capture.STATUS["devices"]["H10"] = {"connected": True, "battery": 91}
     capture.STATUS["devices"]["Gone"] = {"connected": False, "battery": 77}  # the last level before the drop
-    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
 
     links = list((tmp_path / "captures").rglob("*_LINK.csv"))
     assert len(links) == 1, links
@@ -3737,7 +3789,7 @@ def test_rssi_poller_goes_idle_then_resumes(tmp_path, monkeypatch):
         "devices": [_dev(name="H10")],
     }
     capture.STATUS["devices"]["H10"] = {"connected": True}
-    _run(capture.rssi_poller("hci0", cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
     assert capture.STATUS["devices"]["H10"]["rssi"] == -55  # resumed and read a real value
 
 
@@ -3838,7 +3890,7 @@ def test_main_forget_stops_the_runner(tmp_path, monkeypatch):
 
 
 # ── main(): config overrides, the Wellue ppg migration, and the spawn dispatch (1479-1539) ─────────────
-def _main_with_cfg(tmp_path, monkeypatch, cfg, extra_stubs=()):
+def _main_with_cfg(tmp_path, monkeypatch, cfg, extra_stubs=(), argv=()):
     import yaml as _yaml, sys as _sys, asyncio as _a
 
     cfgp = tmp_path / "config.yaml"
@@ -3859,7 +3911,7 @@ def _main_with_cfg(tmp_path, monkeypatch, cfg, extra_stubs=()):
             return None
 
         monkeypatch.setattr(capture, r, _n)
-    monkeypatch.setattr(_sys, "argv", ["capture.py", "--config", str(cfgp)])
+    monkeypatch.setattr(_sys, "argv", ["capture.py", "--config", str(cfgp), *argv])
     # STOP DETERMINISTICALLY, NOT BY RACING `main()`. This used to clear `_STOP` and then
     # `call_soon(_STOP.set)`, betting the callback ran before `main()` reached `await _STOP.wait()`. It
     # usually won; when it lost, `wait()` bound the module-global event to this loop and the next test to
@@ -3873,6 +3925,53 @@ def _main_with_cfg(tmp_path, monkeypatch, cfg, extra_stubs=()):
         await capture.main()
 
     _a.run(run())
+
+
+@pytest.mark.parametrize(
+    "argv, web, want",
+    [
+        ((), {"host": "127.0.0.1"}, "127.0.0.1"),
+        (("--web-host", "192.0.2.7"), {"host": "127.0.0.1"}, "192.0.2.7"),
+        (("--web-host", "192.0.2.7"), {}, "192.0.2.7"),
+        ((), {}, "0.0.0.0"),
+    ],
+)
+def test_web_host_wins_over_the_config_and_every_other_path_keeps_the_real_config(
+    tmp_path, monkeypatch, argv, web, want
+):
+    """`vigil.sh` sends VIGIL_HOST this way. The pairing file and the settings page follow `--config`, so
+    both must still get the path of the real config, and the settings page must save the address as it was."""
+    import webmon
+
+    seen = {}
+
+    async def fake_start(app, host, port):
+        seen["bound"] = (host, port)
+
+        class _R:
+            async def cleanup(self):
+                pass
+
+        return _R()
+
+    def fake_make_app(bus, cfg, cfg_path, *a, **k):
+        seen["page"] = (cfg_path, dict(cfg["web"]))
+        return "APP"
+
+    real_pairer = capture._build_cpap_pairer
+
+    def pairer(cfg, config_path, *a, **k):
+        seen["pairing"] = capture.resolve_creds_path(None, config_path)
+        return real_pairer(cfg, config_path, *a, **k)
+
+    monkeypatch.setattr(webmon, "start", fake_start)
+    monkeypatch.setattr(webmon, "make_app", fake_make_app)
+    monkeypatch.setattr(capture, "_build_cpap_pairer", pairer)
+    cfg = {"root": str(tmp_path / "data"), "web": {"port": 8765, **web}, "devices": []}
+    _main_with_cfg(tmp_path, monkeypatch, cfg, argv=argv)
+    assert seen["bound"] == (want, 8765)
+    assert seen["page"] == (str(tmp_path / "config.yaml"), {"port": 8765, **web})
+    assert seen["pairing"] == str(tmp_path / "as11_creds.json")
 
 
 def test_the_startup_build_probe_runs_OFF_the_event_loop(tmp_path, monkeypatch):
@@ -6114,7 +6213,7 @@ def test_link_epoch_reaches_the_sidecar(tmp_path, monkeypatch):
     capture._set("Ring", connected=True, address="AA")
     cfg = {"link": {"rssi_enabled": False, "rssi_interval_sec": 1}, "devices": [{"name": "Ring", "address": "AA"}]}
     _stop_after(monkeypatch, 1)
-    _run(capture.rssi_poller(None, cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
     link = list((tmp_path / "captures").rglob("*_LINK.csv"))[0].read_text().splitlines()
     # These three used to read indices 7, 8 and 9, and they still read the same three columns: the two
     # frame-counter columns before them were RETIRED on 2026-11-30 (`writers.RETIRED_LINK_COLUMNS`),
@@ -6666,7 +6765,7 @@ def test_an_unreadable_rssi_poll_writes_a_blank_not_the_last_good_value(tmp_path
         "devices": [_dev(name="H10", address="AA:BB:CC:DD:EE:FF")],
     }
     _stop_after(monkeypatch, 4)
-    _run(capture.rssi_poller("AA:BB:CC:DD:EE:00", cfg, str(tmp_path)))
+    _run(capture.rssi_poller(cfg, str(tmp_path)))
 
     import glob
 
