@@ -704,6 +704,31 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
   /* The overlap minutes come from the recordings that share time. The excluded ones are named below the
      headline, so the headline does not count them in. */
+  /* The band of a device AHI is the band of CPAPDex. This page does not carry `cpapdex-registry.js`, so the
+     numbers are a copy of `CPAP_BANDS.residualAHI`, and the suite compares the two over a row of values.
+     A value that cannot exist has no colour. The limits are for adults, and the tile says so. */
+  var DEVICE_AHI_BAND = { good: 5, warn: 15, valid: [0, 360] };
+  function _deviceAhiGrade(v) {
+    var b = DEVICE_AHI_BAND;
+    if (typeof v !== 'number' || !(v >= b.valid[0] && v <= b.valid[1])) return 'neutral';
+    return v < b.good ? 'good' : v < b.warn ? 'warn' : 'bad';
+  }
+  function _deviceAhiTile(aa) {
+    var nights = _deviceAhiNights(aa),
+      grade = _deviceAhiGrade(aa.ahi);
+    var sub =
+      aa.ahi == null
+        ? _deviceAhiWhy(aa)
+        : nights
+          ? aa.nights.length + ' CPAP nights overlap · ' + nights
+          : aa.confirmedIndex != null
+            ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi
+            : aa.node + ' firmware-scored';
+    if (grade !== 'neutral') sub += ' · limits for adults';
+    if (_deviceAhiStop(aa)) sub += ' · ' + _deviceAhiStop(aa);
+    return kpi('Device-scored AHI', aa.ahi != null ? aa.ahi : '—', sub, grade, 'device_ahi');
+  }
+
   /* ∅ AR-1 (Tern #26047 §3) — THE TILE OF CONFIRMED EVENTS. A refused index (`confirmedAHIReason`
      set) tested nothing, so the tile prints the reason of `_ahiText`, and no p-value and no lone dash.
      A night that ran the null prints its p. Pure and exported, so the text is pinned with no DOM. */
@@ -739,20 +764,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var ahiSub =
         _at.why == null ? 'events/h · desat⟷surge' : _at.why === 'below the chance null' ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : _at.why;
       k.push(kpi('Confirmed apnea index', ahiShown, ahiSub + (a.desatsLeftOut ? ' · ' + _leftOutText(a.desatsLeftOut) : ''), _ahiGrade(a), 'confirmed_apnea'));
-      if (a.apneaAuthority) {
-        var aa = a.apneaAuthority;
-        var aaNights = _deviceAhiNights(aa);
-        var aaSub =
-          aa.ahi == null
-            ? _deviceAhiWhy(aa)
-            : aaNights
-              ? aa.nights.length + ' CPAP nights overlap · ' + aaNights
-              : aa.confirmedIndex != null
-                ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi
-                : aa.node + ' firmware-scored';
-        if (_deviceAhiStop(aa)) aaSub += ' · ' + _deviceAhiStop(aa);
-        k.push(kpi('Device-scored AHI', aa.ahi != null ? aa.ahi : '—', aaSub, aa.ahi == null ? 'neutral' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
-      }
+      if (a.apneaAuthority) k.push(_deviceAhiTile(a.apneaAuthority));
       /* ∅ A4 (Tern batch 73) — THE CHANCE FIGURE BELONGS TO THE NULL MODEL, not to the first
          finding. An empty findings list printed "p(spurious)=?", and a question mark is neither a
          measurement nor an absence a reader can act on. `nullModel.pAtLeastObserved` is the night's
@@ -2878,6 +2890,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     deviceAhiStop: _deviceAhiStop,
     deviceAhiWhy: _deviceAhiWhy,
     deviceAhiNights: _deviceAhiNights,
+    deviceAhiGrade: _deviceAhiGrade,
+    deviceAhiTile: _deviceAhiTile,
     recordingCount: _recordingCount,
     confirmedEventsTile: _confirmedEventsTile,
     tchGridNote,
