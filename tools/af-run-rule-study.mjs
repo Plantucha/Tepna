@@ -953,6 +953,8 @@ function selftest() {
   );
   const loud = small(Array(400).fill(700), '1(0)/mV');
   ok('reader: a sample over 16 bits is cut and counted', loud.cut === 100 && loud.int16[0] === 32767, loud.cut);
+  const deep = small(Array(400).fill(-700), '1(0)/mV');
+  ok('reader: a sample under the lower limit is cut and counted', deep.cut === 100 && deep.int16[0] === -32768, deep.cut);
   const lab = loadAfdb(sets.afdb.io, '04000');
   ok('reader: the last label goes to the end of the record, and no sample is cut', lab.segs[1].to === b.length && lab.cut === 0, lab.segs[1].to);
   const peaks = new Map([
@@ -974,6 +976,11 @@ function selftest() {
   ]);
   ok('reader: the corrected beats come first, and the signal ends one second after the last', loadAfdb(memorySet(both).io, '04000').int16.length === 1250);
   both.set('04000.hea', Buffer.from('04000 2 250 ' + b.length + '\n04000.dat 16 0.001 16 0 0 0 0 ECG1\n04000.dat 16 1000 16 0 0 0 0 ECG2\n'));
+  const late = Int16Array.from(b);
+  late[5000] = 30000;
+  const after = new Map([...both, ['04000.dat', int16Bytes([late, new Int16Array(b.length)])]]);
+  after.set('04000.hea', Buffer.from('04000 2 250 ' + b.length + '\n04000.dat 16 500 16 0 0 0 0 ECG1\n04000.dat 16 1000 16 0 0 0 0 ECG2\n'));
+  ok('reader: a sample over the limit after the end of the signal is not counted', loadAfdb(memorySet(after).io, '04000').cut === 0);
   ok('reader: a cut sample of afdb is counted', loadAfdb(memorySet(both).io, '04000').cut > 0);
   const fake = { ECGMorph: { analyze: () => ({ types: ['N', 'V'], af: { verdict: 'no-af' } }) } };
   const seen = installOwnCapture(fake);
@@ -987,6 +994,12 @@ function selftest() {
     ['/ages', 'ID,Age_group\n1,3\n2,NaN\n']
   ]);
   const hash = (t) => createHash('sha256').update(t).digest('hex');
+  // as on the disk, the hash of a file that does not exist is an error
+  const shaOf = (now, x) => {
+    if (now.has(x)) return hash(now.get(x));
+    if (x.startsWith(ROOT)) return 'code';
+    throw new Error('no such file: ' + x);
+  };
   const tryOpen = ({ files = {}, flags = {}, code = {}, change: broken = null, expected = { halfA: 3, afdb: 1 } } = {}) => {
     const now = new Map([...paths, ...Object.entries(files)]);
     const args = { '--half-a': '/A', '--half-a-list': '/a.list', '--afdb': '/B', '--afdb-list': '/b.list', '--ages': '/ages' };
@@ -994,7 +1007,7 @@ function selftest() {
     Object.assign(args, flags);
     const opened = [];
     const wrap = (io, dir) => ({ ...io, sha: (n) => (opened.push(dir + n), n === broken ? hex : io.sha(n)) });
-    const d = { has: (x) => now.has(x), text: (x) => now.get(x), sha: (x) => (now.has(x) ? hash(now.get(x)) : 'code'), folder: (x) => wrap(x === '/A' ? sets.halfA.io : sets.afdb.io, x) };
+    const d = { has: (x) => now.has(x), text: (x) => now.get(x), sha: (x) => shaOf(now, x), folder: (x) => wrap(x === '/A' ? sets.halfA.io : sets.afdb.io, x) };
     return { ...openRun((f) => args[f], d, { code, expected }), opened };
   };
   const why = (x) => (x.stop ? x.stop.status + ' ' + x.stop.reason : 'open');
@@ -1007,6 +1020,7 @@ function selftest() {
   const stops = [
     ['a changed module', { code: { 'clock.js': hex } }, /a hash differs: clock\.js/],
     ['a changed list', { flags: { '--half-a-list-sha': hex } }, /a hash differs: \/a\.list/],
+    ['a list that does not exist', { flags: { '--afdb-list': '/none' } }, /a hash differs: \/none/],
     ['a changed age table', { flags: { '--ages-sha': hex } }, /a hash differs: \/ages/],
     ['a list with too many people', { expected: { halfA: 2, afdb: 1 } }, /halfA gives 3 records, and the plan has 2/],
     ['a list of afdb with too few records', { expected: { halfA: 3, afdb: 23 } }, /afdb gives 1 records/],
