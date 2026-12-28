@@ -4984,15 +4984,23 @@ body.fn-page .kpis.wide {
       .replace(/\u0000+$/, '')
       .trim();
   }
+  // The text of a number field ends at the first NUL: some writers pad with NUL, then spaces.
+  function numText(buf, start, len) {
+    return ascii(buf, start, len).split('\u0000')[0].trim();
+  }
   function asciiInt(buf, start, len) {
-    var s = asciiTrim(buf, start, len);
-    var n = parseInt(s, 10);
-    return isNaN(n) ? null : n;
+    // A whole number, or the field is absent: `12x` read as 12. A decimal part of zero is still whole.
+    var s = numText(buf, start, len);
+    return /^[+-]?\d+(\.0*)?$/.test(s) ? Number(s) : null;
   }
   function asciiNum(buf, start, len) {
-    var s = asciiTrim(buf, start, len);
-    var n = parseFloat(s);
-    return isNaN(n) ? null : n;
+    var s = numText(buf, start, len);
+    /* THE FULL TEXT IS THE NUMBER, OR THE FIELD IS ABSENT. `parseFloat` stops at the first character that
+       it cannot read, so a maximum of `25,5` read as 25 and changed the scale of the signal. It also
+       gives Infinity for `1e999` and for the word. `Number` alone would take `0x10`. */
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -5170,7 +5178,7 @@ body.fn-page .kpis.wide {
    readEDF(arrayBuffer) → decoded record
    {
      edfPlus, startDate, startTime, clock:{t0Ms,dateAnchorMs,offsetMin},
-     numRecords, recDurSec, ns, truncated, recordsRead,
+     numRecords, recDurSec, ns, truncated, recordsRead, recordsUnread,
      signals: { <label>: { data:Float32Array, fs, dim, physMin, physMax } },
      annotations: [ { onsetSec, durSec, text, class, tMs } ]
    }
@@ -5200,7 +5208,14 @@ body.fn-page .kpis.wide {
     var continuity = edfPlus ? (/EDF\+D/.test(reserved) ? 'D' : /EDF\+C/.test(reserved) ? 'C' : null) : null;
 
     if (!ns || ns < 1) throw new Error('EDF: bad signal count ns=' + ns);
-    if (!headerBytes) headerBytes = 256 + ns * 256;
+    /* THE HEADER SIZE HAS ONE LEGAL VALUE: 256 bytes, and 256 more for each signal. The field was taken
+       as written, so a size of 256 gave the text of the signal headers as samples, and a large size gave
+       a negative count of records. An absent or zero field takes the legal value. Another value refuses,
+       because the file then does not say where its samples start. */
+    var headerSpec = 256 + ns * 256;
+    if (!headerBytes) headerBytes = headerSpec;
+    if (headerBytes !== headerSpec) throw new Error('EDF: the header states ' + headerBytes + ' bytes, and ' + ns + ' signals need ' + headerSpec + ' — the start of the samples is unknown');
+    if (total < headerSpec) throw new Error('EDF too short: ' + total + ' bytes (the header of ' + ns + ' signals needs ' + headerSpec + ')');
 
     // ── per-signal headers (ns × 256 bytes, field-major) ──
     var o = 256;
@@ -5252,6 +5267,8 @@ body.fn-page .kpis.wide {
        This is the refusal the file already makes for `ns` and for a short header, one field later. */
     for (var g = 0; g < ns; g++) {
       if (sampPerRec[g] == null) throw new Error('EDF: unreadable samples-per-record for signal ' + g + ' ("' + (labels[g] || '') + '") — record geometry unknown');
+      // A negative count moves the start of every later signal back, so it is no geometry either.
+      if (sampPerRec[g] < 0) throw new Error('EDF: negative samples-per-record (' + sampPerRec[g] + ') for signal ' + g + ' ("' + (labels[g] || '') + '") — record geometry unknown');
     }
     /* ⚠ A ZERO record duration is NOT the same absence, and measuring the corpus is what said so.
        `20260612_222819_EVE.edf` writes `0.00` with labels ["EDF Annotations","Crc16"] — ResMed's
@@ -5299,6 +5316,17 @@ body.fn-page .kpis.wide {
     var truncated = declaredRecords == null ? partialTail : maxWhole < declaredRecords;
     if (declaredRecords == null) numRecords = maxWhole; // -1 ⇒ compute from file size
     var recordsRead = Math.min(numRecords, maxWhole);
+    /* What the FILE says about its own end. The header count is the word of the device, so a file with that
+       count of records, and no byte more, is whole. More data than the count means that the header is old. */
+    var ending = truncated
+      ? { state: 'interrupted', reason: 'file-cut-short', basis: declaredRecords == null ? 'file-size' : 'device-header' }
+      : declaredRecords > 0 && maxWhole === declaredRecords && !partialTail
+        ? { state: 'complete', reason: null, basis: 'device-header' }
+        : { state: 'unknown', reason: null, basis: null };
+    /* A declared count BELOW the records present: the reader takes the declared count, and the rest of
+       the file is not read. `truncated` says that the file is too short, so it stays false here. This is
+       the number of whole records that are present and were not read. */
+    var recordsUnread = maxWhole - recordsRead;
 
     // ── identify annotation signals (EDF+) ──
     var annIdx = {};
@@ -5334,6 +5362,14 @@ body.fn-page .kpis.wide {
          declares it. Tern batch 118 L3. */
       var _dr = digMax[s2] - digMin[s2];
       var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0 && physMax[s2] !== physMin[s2];
+      var _sMin = _cal ? (-32768 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null;
+      var _sMax = _cal ? (32767 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null;
+      /* A range can hold two finite numbers and still give samples that are not finite: `1e39` is past the
+         Float32 that holds a sample. Such a range calibrates nothing. */
+      if (_cal && !(isFinite(Math.fround(_sMin)) && isFinite(Math.fround(_sMax)))) {
+        _cal = false;
+        _sMin = _sMax = null;
+      }
       signals[key] = {
         data: new Float32Array(spr * recordsRead),
         /* ∅ 0 SAMPLES PER RECORD IS NO RATE, THE WAY A 0 DURATION IS NO RATE. The expression read
@@ -5348,8 +5384,8 @@ body.fn-page .kpis.wide {
         /* THE ENDS OF THE STORED SAMPLE, in physical units. An EDF sample is an int16, so no sample can
            lie past these two values. The declared range can be narrower than the samples: some writers
            give it as a scale. `null` when the channel has no calibration. */
-        storedMin: _cal ? (-32768 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
-        storedMax: _cal ? (32767 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
+        storedMin: _sMin,
+        storedMax: _sMax,
         _spr: spr,
         _w: 0
       };
@@ -5427,11 +5463,13 @@ body.fn-page .kpis.wide {
       clock: clock,
       numRecords: numRecords,
       recordsRead: recordsRead,
+      recordsUnread: recordsUnread,
       truncated: truncated,
       /* A payload that ends inside a record: the loss sits at the END of the file. When the payload
          divides into whole records and still falls short of the declared count, the bytes do not say
          where the absent records were (Tern batch 190 F1). */
       partialTail: partialTail,
+      ending: ending,
       continuity: continuity,
       recordOnsets: recordOnsets,
       startOnsetSec: startOnsetSec,
@@ -7342,7 +7380,7 @@ body.fn-page .kpis.wide {
    are detected with a trailing-baseline ODI-3 detector, then SELF-GATED before
    ODI: artifact desats are excluded and never emitted downstream.
    ════════════════════════════════════════════════════════════════════════ */
-  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 300, BASE_PCT: 0.9, COVERAGE_FLOOR: 0.5 };
+  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 300, BASE_PCT: 0.9, MIN_FILL: 60, COVERAGE_FLOOR: 0.5 };
   function _spo2Valid(v) {
     return v != null && isFinite(v) && v >= OXI.SPO2_MIN && v <= OXI.SPO2_MAX;
   }
@@ -7352,7 +7390,7 @@ body.fn-page .kpis.wide {
      published ODI 11.75 over a night where nothing fell. The trailing p90 of 300 s is the ceiling
      OxyDex already uses (`oxydex-util.js` computeCeilingBaselineArr). A dip sits in the low tail and
      a short upward blip in the top tenth, so neither moves it. Missing samples take no part.
-     Returns one ceiling per index over the samples BEFORE it, `null` where the window holds none. */
+     Returns one ceiling per index over the samples BEFORE it, `null` where the window holds too few. */
   function _spo2Ceiling(spo2) {
     var n = spo2.length,
       W = OXI.BASE_WIN,
@@ -7371,7 +7409,9 @@ body.fn-page .kpis.wide {
     for (var i = 0; i < n; i++) {
       if (i > 0 && _spo2Valid(spo2[i - 1])) win.splice(at(spo2[i - 1]), 0, spo2[i - 1]);
       if (i > W && _spo2Valid(spo2[i - W - 1])) win.splice(at(spo2[i - W - 1]), 1);
-      out[i] = win.length ? win[Math.ceil(OXI.BASE_PCT * win.length) - 1] : null;
+      /* After a gap the window is long and nearly empty, so it has no ceiling until it holds 60 samples: the floor
+         of `computeCeilingBaselineArr`. The window at the start of the record is short and keeps its ceiling. */
+      out[i] = win.length && (i <= W || win.length >= OXI.MIN_FILL) ? win[Math.ceil(OXI.BASE_PCT * win.length) - 1] : null;
     }
     return out;
   }
@@ -7469,10 +7509,11 @@ body.fn-page .kpis.wide {
       ceil = _spo2Ceiling(spo2),
       events = [];
     var inEv = false,
-      st = 0,
-      nad = 100,
-      nadIdx = 0,
-      base = 95;
+      evStart = 0,
+      evNadir = 100,
+      evNadirIdx = 0,
+      evBaseline = 100,
+      evMissing = 0;
     /* NADIR CLOCK RULE (2026-10-15): a nadir timestamp is ELAPSED CLOCK TIME, not sample position.
        On a gappy night, sample index i did not occur at i seconds — the H10 night of 2026-10-12
        has sample 14,676 at 16,005 s elapsed (22 min divergence from 22 genuine gaps). `spanSec` is
@@ -7483,7 +7524,7 @@ body.fn-page .kpis.wide {
       return secPerSample != null ? +(idx * secPerSample).toFixed(2) : null;
     }
     /* 🔴 `endIdx` IS A SAMPLE INDEX, so it is clamped; `duration` is a COUNT, so it is not.
-       `close(n)` is the unconditional end-of-record flush, and it used to publish `endIdx: end` with
+       The end-of-record flush gives `end === n`, and it used to publish `endIdx: end` with
        `end === n` — one past the last sample. Measured on main 2026-10-11 with a desat running to the
        end of a 230-sample series: `endIdx: 230`, `spo2[230]` is `undefined`, and `undefined - 1` is
        `NaN`. A mid-series event is unaffected because its `end` is the re-rise sample, a real index —
@@ -7493,49 +7534,219 @@ body.fn-page .kpis.wide {
        read `endIdx === n - 1`, and nothing distinguishes "no resaturation was observed" from "it
        resaturated at the last sample". `terminal` is that distinction, and it is the same field
        OxyDex's twin publishes for the same reason (`oxydex-dsp.js:3523`).
-       `duration` keeps the UNCLAMPED span (`end - st`): the event really did last that many samples,
+       `duration` keeps the UNCLAMPED span (`end - evStart`, less the absent seconds): the event really did last that many samples,
        and shortening it by one to match a clamped index would corrupt a correct number to tidy a
        different field. CPAPDex has no recovery-slope term, so unlike OxyDex there is nothing here that
        measures a dip against itself. */
-    function close(end) {
-      if (inEv && end - st >= OXI.MIN_DUR)
-        events.push({
-          startIdx: st,
-          onset: st,
-          nadirIdx: nadIdx,
-          endIdx: Math.min(n - 1, end),
-          terminal: end >= n,
-          depth: +(base - nad).toFixed(1),
-          duration: end - st,
-          nadir: nad,
-          startSec: toSec(st),
-          nadirSec: toSec(nadIdx),
-          endSec: toSec(Math.min(n - 1, end))
-        });
-      inEv = false;
+    function eventTo(end) {
+      /** @type {any} */
+      var ev = {
+        startIdx: evStart,
+        onset: evStart,
+        nadirIdx: evNadirIdx,
+        endIdx: Math.min(n - 1, end),
+        terminal: end >= n,
+        depth: +(evBaseline - evNadir).toFixed(1),
+        duration: end - evStart - evMissing,
+        nadir: evNadir,
+        startSec: toSec(evStart),
+        nadirSec: toSec(evNadirIdx),
+        endSec: toSec(Math.min(n - 1, end))
+      };
+      if (evMissing > 0) ev.missingSec = evMissing; // the seconds with no reading, not in `duration`
+      return ev;
     }
-    for (var i = 0; i < n; i++) {
-      if (!_spo2Valid(spo2[i])) {
-        close(i);
-        continue;
-      } // missing breaks any event
-      var ref = ceil[i] == null ? spo2[i] : ceil[i]; // no sample before it: it is its own reference
-      if (spo2[i] <= ref - drop) {
-        if (!inEv) {
-          inEv = true;
-          st = i;
-          nad = spo2[i];
-          nadIdx = i;
-          base = ref;
-        } else if (spo2[i] < nad) {
-          nad = spo2[i];
-          nadIdx = i;
+    // ∅ an absent sample, or one with no ceiling, is neither low nor a recovery
+    function seen(k) {
+      return k >= 0 && k < n && _spo2Valid(spo2[k]) && ceil[k] != null;
+    }
+    /* THE EVENT CLOSES ON THE LEVEL, NOT ON ONE SAMPLE (Tern #29119 E1, #29288). This is a COPY of
+       `walkLevels` in oxydex-dsp.js, where the six rules and their sources stand. CPAPDex does not carry
+       that file. The suite gives both the same nights and compares each event. Two rules were wrong here:
+       the first sample above `ceiling - drop` ended the event, so one second at 93 inside a fall to 90
+       made two events; and one absent sample ended it too.
+       `heldUntil` (OXY-L3) keeps the length of an event that fills half of the ceiling window. */
+    function heldUntil(from) {
+      if (from - evStart < OXI.BASE_WIN / 2) return -1;
+      var gap = 0;
+      for (var j = from; j < n; j++) {
+        if (!seen(j)) {
+          if (++gap > OXI.BASE_WIN) return -1;
+          continue;
         }
-      } else {
-        close(i);
+        gap = 0;
+        if (spo2[j] > evBaseline - drop) return j;
+        if (spo2[j] <= ceil[j] - drop) return -1;
+      }
+      return -1;
+    }
+    var LEVEL_BACK = 1,
+      LEVEL_RISE = 3,
+      LEVEL_PAUSE = 10;
+    /* The stretches of rule 6 in evStart..end, as [start, end) pairs. */
+    function lowStretches(end) {
+      var all = [],
+        cur = null,
+        run = 0,
+        pause = 0;
+      for (var k = evStart; k < Math.min(end, n); k++) {
+        if (!seen(k)) continue;
+        if (_sidesMedAt(spo2, k) > ceil[k] - drop) {
+          run = 0;
+          pause++;
+          continue;
+        }
+        if (!cur || pause >= LEVEL_PAUSE) all.push((cur = { from: k, last: k, best: 0 }));
+        pause = 0;
+        cur.last = k;
+        if (++run > cur.best) cur.best = run;
+      }
+      var isLow = function (k) {
+        return seen(k) && spo2[k] <= ceil[k] - drop;
+      };
+      return all
+        .map(function (c, at) {
+          var from = c.from,
+            to = c.last + 1;
+          if (at === 0) from = evStart;
+          else {
+            while (from < c.last && !isLow(from)) from++;
+            while (isLow(from - 1)) from--;
+          }
+          if (at === all.length - 1) to = end;
+          else while (to < end && (!seen(to) || isLow(to))) to++;
+          return { from: from, to: to, best: c.best };
+        })
+        .filter(function (c) {
+          return c.best >= OXI.MIN_DUR;
+        });
+    }
+    /* `out` holds the stretches that set no lowest point. */
+    function scan(from, to, out) {
+      evStart = from;
+      evBaseline = ceil[from];
+      evMissing = 0;
+      evNadir = Infinity;
+      var inside = function (c) {
+        return k >= c.from && k < c.to;
+      };
+      for (var k = from; k < to; k++) {
+        if (!seen(k)) evMissing++;
+        else if (spo2[k] < evNadir && !(out && out.some(inside))) {
+          evNadir = spo2[k];
+          evNadirIdx = k;
+        }
       }
     }
-    close(n);
+    function scoreEvent(end) {
+      var parts = lowStretches(end);
+      if (!parts.length) return;
+      var to = parts[parts.length - 1].to,
+        each = null;
+      /* The self-gate judges each stretch, and `eventOf` gives the event of those that pass. One stretch is
+         the whole event and carries nothing. */
+      if (parts.length > 1)
+        each = {
+          list: parts.map(function (c) {
+            scan(c.from, c.to);
+            return { startIdx: c.from, nadirIdx: evNadirIdx, endIdx: Math.min(n - 1, c.to) };
+          }),
+          eventOf: function (passes) {
+            var yes = parts.filter(function (_c, i) {
+                return passes[i];
+              }),
+              no = parts.filter(function (_c, i) {
+                return !passes[i];
+              }),
+              last = yes[yes.length - 1].to;
+            scan(yes[0].from, last, no);
+            return eventTo(last);
+          }
+        };
+      scan(parts[0].from, to);
+      var ev = eventTo(to);
+      if (ev.duration < OXI.MIN_DUR) return;
+      if (each) /** @type {any} */ (ev).stretches = each;
+      events.push(ev);
+    }
+    function walkLevels() {
+      var endAt = null, // the end of rule 4, null while L is low
+        seenLow = false,
+        floor = 0,
+        high = null, // the highest L of the pause of rule 3, null until L has risen
+        highEnd = 0,
+        absent = 0;
+      function open(k, L) {
+        inEv = true;
+        evStart = k;
+        evBaseline = ceil[k];
+        endAt = null;
+        high = null;
+        floor = L;
+        seenLow = L <= ceil[k] - drop;
+      }
+      /* The end when the samples stop at `stop`: rule 4, else the first sample of the last stretch that
+         is not low (L can still be low there, from the samples before). Null when the last one is low. */
+      function endBefore(stop) {
+        if (endAt != null) return endAt;
+        var k = stop;
+        while (k - 1 > evStart && spo2[k - 1] > ceil[k - 1] - drop) k--;
+        return k < stop ? k : null;
+      }
+      function close(k) {
+        var end = endAt == null ? k : endAt;
+        end = Math.max(end, heldUntil(end));
+        scoreEvent(end);
+        inEv = false;
+        return Math.max(k, end);
+      }
+      for (var i = 0; i < n; i++) {
+        var bl = ceil[i];
+        // §∅: an absent sample, or one with no baseline, is neither low nor a recovery
+        if (!seen(i)) {
+          absent++;
+          if (!inEv || absent !== DESAT_SIDES.MED_W + 1) continue;
+          endAt = endBefore(i - absent + 1);
+          if (endAt != null) i = close(i);
+          continue;
+        }
+        absent = 0;
+        var L = _sidesMedAt(spo2, i),
+          low = spo2[i] <= bl - drop; // inclusive: a dip of EXACTLY drop counts (ODI-4 = ≥4 %)
+        if (!inEv) {
+          if (low) open(i, L);
+          continue;
+        }
+        if (L <= bl - drop) {
+          seenLow = true;
+          endAt = null;
+        } else if (!low) {
+          if (!seenLow) {
+            inEv = false;
+            continue;
+          }
+          if (endAt == null) endAt = i;
+        }
+        if (high == null && L < floor) floor = L;
+        if (high == null ? L >= floor + LEVEL_RISE : L > high) {
+          high = L;
+          highEnd = endAt == null ? i : endAt;
+        }
+        if (high != null && low && L <= high - drop) {
+          scoreEvent(highEnd);
+          open(i, L);
+          continue;
+        }
+        if (L >= bl - LEVEL_BACK) i = close(i);
+      }
+      if (inEv) {
+        endAt = endBefore(n - absent);
+        if (endAt == null) scoreEvent(n);
+        else close(n);
+      }
+      inEv = false;
+    }
+    walkLevels();
     // DESAT-SIDES — keep the events with two sides; count the others as a change of level.
     var kept = [],
       levelChange = 0;
@@ -7545,6 +7756,41 @@ body.fn-page .kpis.wide {
     }
     /** @type {any} */ (kept).levelChangeCount = levelChange;
     return kept;
+  }
+  /* THE GATE JUDGES EACH STRETCH, NOT THE FIRST EDGE OF THE EVENT. A copy of `gateStretches` in oxydex-dsp.js
+     (Tern #29220, #29255): an event is an artifact only when no stretch passes. Else it goes from the start
+     of the first stretch that passes to the end of the last one. Writes the verdict on `e`. */
+  function gateStretches(e, pulse, spo2) {
+    var each = e.stretches;
+    delete e.stretches;
+    var verdicts = (each ? each.list : [e]).map(function (c) {
+      return selfGateDesat({ onset: c.startIdx, nadirIdx: c.nadirIdx, endIdx: c.endIdx }, pulse, spo2);
+    });
+    var passes = verdicts.map(function (v) {
+      return !v.artifact;
+    });
+    var first = passes.indexOf(true),
+      out = verdicts[Math.max(0, first)];
+    if (each && first >= 0 && passes.indexOf(false) >= 0) {
+      delete e.missingSec;
+      Object.assign(e, each.eventOf(passes));
+    }
+    ['artifact', 'reason', 'sqi', 'fallRate', 'pulseValid'].forEach(function (k) {
+      if (k in out) e[k] = out[k];
+    });
+    return e;
+  }
+  /* EACH LENGTH OF THE DETECTOR AND OF THE GATE IS IN SECONDS, and each one counts samples. The two agree
+     at 1 Hz only: at 0.5 Hz a fall had to last 20 s. The header of the file states the rate, so a channel at
+     another rate is read once per second: the value in effect at that second. A channel that states no
+     rate stays as it is. */
+  function _perSecond(ch) {
+    var fs = ch.fs,
+      d = ch.data;
+    if (!(fs > 0) || !isFinite(fs) || Math.abs(fs - 1) < 0.001) return d;
+    var out = new Array(Math.round(d.length / fs));
+    for (var s = 0; s < out.length; s++) out[s] = d[Math.min(d.length - 1, Math.floor(s * fs + 1e-6))];
+    return out;
   }
   /* CPAP-L7 — THE LANE READS ITS OWN FILE'S CLOCK AND LENGTH. `durSec` is the THERAPY file's length:
      a 2 h SA2 file beside a 4 h therapy file halved its ODI, and a desaturation was stamped from the
@@ -7600,9 +7846,11 @@ body.fn-page .kpis.wide {
     var spanOk = durSec > 0 && isFinite(durSec);
     var spanSec = spanOk ? durSec : n;
     var hours = spanOk && n > 0 ? (valid * (spanSec / n)) / 3600 : 0;
-    var events = detectDesats(spo2, OXI.DROP, durSec);
+    var spo2Sec = _perSecond(spo2Ch),
+      pulseSec = pulse ? _perSecond(pulseCh) : null;
+    var events = detectDesats(spo2Sec, OXI.DROP, durSec);
     events.forEach(function (ev) {
-      selfGateDesat(ev, pulse, spo2);
+      gateStretches(ev, pulseSec, spo2Sec);
     });
     var real = events.filter(function (e) {
       return !e.artifact;
@@ -8183,6 +8431,21 @@ body.fn-page .kpis.wide {
    one session: core therapy clock + the full metric surface + the SA2 QC lane.
    The night anchor / off-mask gaps come from buildNight() over these.
    ════════════════════════════════════════════════════════════════════════ */
+  /* HOW A SESSION ENDED (#29600). The numbers of a session come from up to three files, so one cut file is
+     a cut in the session, and the session is whole only when each of its files says so. */
+  function _setEnding(set) {
+    var ends = [set.PLD, set.BRP, set.SA2].filter(Boolean).map(function (f) {
+      return f.ending || { state: 'unknown', reason: null, basis: null };
+    });
+    var cut = ends.filter(function (e) {
+      return e.state === 'interrupted';
+    })[0];
+    if (cut) return cut;
+    var open = ends.filter(function (e) {
+      return e.state !== 'complete';
+    })[0];
+    return open || ends[0] || null;
+  }
   function buildSessionFromEdf(set, meta) {
     meta = meta || {};
     set = set || {};
@@ -8821,6 +9084,8 @@ body.fn-page .kpis.wide {
       fname: meta.fname || null,
       /* ∅ A file that carried no record has no tail to call partial or whole, so the flag is null. */
       truncated: hasRecords ? !!therapy.truncated : null,
+      // how this part ended, from the headers of its files; a file with no record says nothing
+      ending: hasRecords ? _setEnding(set) : null,
       recordsRead: therapy.recordsRead,
       numRecords: therapy.numRecords,
       metrics: metrics,
@@ -11013,6 +11278,7 @@ body.fn-page .kpis.wide {
     selfGateDesat: selfGateDesat,
     desatHasTwoSides: desatHasTwoSides,
     detectDesats: detectDesats,
+    gateStretches: gateStretches,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
     CP_SIGN: CP_SIGN,

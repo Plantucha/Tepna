@@ -26,12 +26,14 @@ import { ECGUI } from './ecgdex-render.js';
     ACC_FS = null;
   // ── multi-recording retrofit (§1b) — additive; single-recording stays byte-identical ──
   let allRecordings = {}; // key (floating t0Ms string) → result object
+  let edfSources = {}; // same key → the parsed samples and their clock, for the EDF export only
   let activeKey = null,
     _recSeq = 0,
     /* One entry for each ECG of each drop, in drop order: `{ parts, drop, started }`. The head is the
        one that loads. `drop` holds the sidecar lists of its own drop and says when they are read. */
     _loadQueue = [],
     _dropTurn = Promise.resolve(), // settles when the newest drop has joined the queue
+    _clearGen = 0, // goes up at each Clear: a read that began before it shows nothing
     _queueFails = [], // one sentence for each file of the queue that gave no result
     /* SAMPLE-VALIDITY-ENVELOPE §3.2 — `_ECGRUNS.txt` texts from this drop, keyed by the file's own
        FILENAME stamp. Filename, not a parsed t0Ms: the text has to reach parseECGText BEFORE a rec
@@ -100,7 +102,7 @@ const _ecgRun = async (e) => {
       else scan.dropped(tooShort ? 'short' : 'sample');
       return;
     }
-    push(Math.max(-32768, Math.min(32767, Math.round(v))));
+    push(Math.max(-32768, Math.min(32767, Math.round(scan.toUv(v)))));
     scan.row(p, n);
   };
   try {
@@ -319,7 +321,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const o = map[scn] || map.overnight;
     progress(3, 'Synthesizing ' + (o.durSec / 3600).toFixed(1) + ' h of 130 Hz ECG…');
     showChip('synthetic · ' + (o.durSec >= 3600 ? (o.durSec / 3600).toFixed(1) + ' h' : o.durSec / 60 + ' min'));
+    const gen = _clearGen;
     setTimeout(() => {
+      if (gen !== _clearGen) return;
       const rec = DSP.genSynthetic(o);
       DEVICE_RR = rec.deviceRR; // ground-truth RR for validation
       DEVICE_HR = rec.deviceHR;
@@ -367,13 +371,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const tls = r.tls.slice(0, 3); // hard cap, mirroring the control — never trust the DOM for a size bound
     showChip('synthetic patient · ' + r.profile + ' · ' + tls.length + (tls.length === 1 ? ' night' : ' nights'));
     let i = 0;
+    const gen = _clearGen;
     (function next() {
-      if (i >= tls.length) return;
+      if (i >= tls.length || gen !== _clearGen) return;
       const tl = tls[i],
         n = i + 1;
       i++;
       progress(3, 'Synthesizing night ' + n + '/' + tls.length + ' — ' + (tl.durSec / 3600).toFixed(1) + ' h of 130 Hz ECG…');
       setTimeout(() => {
+        if (gen !== _clearGen) return;
         try {
           const rec = SYNTH.renderECGInt16(tl, { startRel: 0, lenSec: tl.durSec });
           if (!rec) {
@@ -424,8 +430,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function loadDeviceRR(file) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
-    fr.onerror = () => showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    const gen = _clearGen;
+    fr.onerror = () => {
+      if (gen === _clearGen) showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    };
     fr.onload = (e) => {
+      if (gen !== _clearGen) return;
       const out = DSP.parseDeviceRR(e.target.result);
       if (!out.length) {
         showErr('No RR values parsed from file' + _dropNote(out) + '.');
@@ -443,8 +453,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function loadDeviceHR(file) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
-    fr.onerror = () => showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    const gen = _clearGen;
+    fr.onerror = () => {
+      if (gen === _clearGen) showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    };
     fr.onload = (e) => {
+      if (gen !== _clearGen) return;
       const out = DSP.parseDeviceHR(e.target.result); // stampless rows keep tsMs:null — never a fabricated now()
       if (!out.length) {
         showErr('No HR values parsed from file' + _dropNote(out) + '.');
@@ -463,7 +477,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function loadDeviceACC(file, runsFile) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
-    fr.onerror = () => showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    const gen = _clearGen;
+    fr.onerror = () => {
+      if (gen === _clearGen) showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    };
     const readRuns = runsFile
       ? new Promise((res) => {
           const rr = new FileReader();
@@ -474,6 +491,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       : Promise.resolve(null);
     fr.onload = async (e) => {
       const _rt = await readRuns;
+      if (gen !== _clearGen) return;
       const parsed = _rt ? DSP.parseDeviceACC(e.target.result, { runsText: _rt }) : DSP.parseDeviceACC(e.target.result); // { acc:[{tsMs,x,y,z}], accFs } | { acc:null }
       if (!parsed.acc) {
         showErr('Too few ACC samples parsed (need ≥3 numeric columns per row).');
@@ -547,6 +565,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      gives no result names itself here, because in a drop of several files the parser's own sentence
      does not say which one it means. */
   function runPipeline(rec, primaryName, job, fileParts) {
+    const gen = _clearGen;
     const failRun = (err) => {
       const m = err.message || String(err);
       showErr(job && primaryName ? primaryName + ': ' + m : m);
@@ -581,7 +600,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ACC_FS = _cg.remaining.accFs;
       clearAlerts();
       setTimeout(() => {
-        if (job && !_jobLive(job)) return;
+        if (gen !== _clearGen || (job && !_jobLive(job))) return;
         let r;
         try {
           r = DSP.analyzeSettled(rec, progress);
@@ -597,6 +616,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         const key = r.t0Ms != null ? String(r.t0Ms) : 'rec_' + ++_recSeq;
         r._key = key;
         allRecordings[key] = r;
+        if (window.DexEdf) edfSources[key] = window.DexEdf.ecgSource(rec);
         activeKey = key;
         // §4 (ECG-INGEST-FOLLOWUPS): stash the recording's device key so a later companions-ONLY drop
         // can tell whether an incoming `_RR/_HR/_ACC` belongs to THIS recording (cross-drop awareness).
@@ -810,11 +830,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         s: scLo(r.morph.ectopyBurden, 0.5, 3)
       });
       const qtc = r.morph.delin.valid ? r.morph.delin.qtcBazett : null;
+      const qtcLim = UI.qtcLimits(r.profile);
       personalized.push({
         l: 'QTc',
         v: qtc == null ? '—' : qtc + ' ms',
         sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'Bazett' + (UI.qtcShortNote(qtc) ? ' · short' : ''),
-        s: UI.qtcSev(qtc, 450, 470)
+        s: UI.qtcSev(qtc, qtcLim.warn, qtcLim.bad)
       });
       const af = r.morph.af.verdict;
       personalized.push({
@@ -888,7 +909,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       {
         l: '% Analyzable',
         v: pv(r.analyzablePct, '%'),
-        sub: r.coveragePct == null ? r.coveragePctReason || 'beat coverage unmeasured' : r.coveragePct < 99 ? r.coveragePct + '% covered · ' + pv(r.cleanBeatPct, '%') + ' clean' : 'night usable',
+        sub:
+          r.coveragePct == null
+            ? r.coveragePctReason || 'beat coverage unmeasured'
+            : r.coveragePct < 99
+              ? r.coveragePct + '% covered · ' + pv(r.cleanBeatPct, '%') + ' clean'
+              : r.cleanBeatPct == null
+                ? 'covered · beat quality unmeasured'
+                : r.cleanBeatPct < 90
+                  ? 'covered · ' + r.cleanBeatPct + '% of beats clean'
+                  : 'night usable',
         s: sc(r.analyzablePct, 90, 75)
       },
       /* ⚠ The tile fires on `lowCoverage`, which now reads either divisor, so the sub-line names the
@@ -929,7 +959,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               s: rsaSev(r.crc.rsaEfficiencyRatio)
             },
             /* ∅ a null PLV printed the word `null` in `bad`; the card and the table answer "no estimate" */
-            { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · RR↔resp', s: sc(r.crc.crcPLV, 0.5, 0.3) }
+            { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · ' + (r.crc.crcLink ? 'link ' + r.crc.crcLink : 'no chance level'), s: 'neutral' }
           ]
         : []),
       { l: 'LF/HF', v: pv(r.lfhf), hv: r.lfhf, sub: 'usual 0.5–2.0', s: 'neutral' },
@@ -1152,6 +1182,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _chartCardBadge('cvhrBody', 'CVHR index');
   }
 
+  /* One text for the card and the table. 0.2 is the level of made-up beats with no link (0.14 to 0.22
+     over 30 records of 60 min), not a limit: a value above it is not proof of a link. */
+  /* What the PLV can say on this record. "Not shown" is never "no link": the rule is strict on a record with many
+     corrected beats and under paced breathing. */
+  const CRC_CHANCE_NOTE = 'Heart rate and breath with no link also give a value, so it has no target and no grade.';
+  const CRC_ONE_NIGHT = 'Chance alone shows a link in 1 of 20 nights, so one night proves nothing.';
+  const crcLinkNote = (c) =>
+    c.crcLink == null
+      ? 'No chance level: ' + (c.crcLinkReason || 'the file gives none') + '.'
+      : c.crcLink === 'shown'
+        ? 'The PLV is above all ' + c.crcShifts + ' copies with the breath moved in time. ' + CRC_ONE_NIGHT
+        : 'The PLV is not above all ' + c.crcShifts + ' copies with the breath moved in time. This does not mean that there is no link.';
+  const CRC_SHARE_NOTE = 'Share of the 60 s windows above the chance level. Chance gives about 5 %.';
+
   function renderCRC(r) {
     const c = r.crc;
     if (!c) {
@@ -1169,11 +1213,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       }
     }
     const ratioSev = !r.hrvLowConfidence && rsaSev(c.rsaEfficiencyRatio) === 'ok' ? 'good' : 'neutral';
-    /* ∅ A refused PLV grades `neutral`, never `bad` — `null >= 0.5` and `null >= 0.3` are both
-       false, and the red disc would be a judgement over a number no one measured. */
-    const plvSev = c.crcPLV == null || r.hrvLowConfidence ? 'neutral' : c.crcPLV >= 0.5 ? 'good' : c.crcPLV >= 0.3 ? 'warn' : 'bad';
+    /* THE PLV HAS NO GRADE. No source gives 0.5 or 0.3 as a limit for this formula, and two series
+       with no link give about 0.2. A red pill at that value called chance a concern. */
     const ratioCol = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[ratioSev];
-    const plvCol = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[plvSev];
+    const plvCol = UI.COLORS.dim;
 
     // per-epoch PLV trend (overnight)
     let epochChart = '';
@@ -1181,18 +1224,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const ep = UI.breakAtGaps(c.epochCRC.map((e) => ({ x: e.tMin, y: e.plv })));
       const surgeMarks = r.longRec && r.cvhr && r.cvhr.events ? r.cvhr.events.map((e) => e.sec / 60) : [];
       epochChart =
-        `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Coupling strength (PLV) across the night <span class="mini-sub">red ticks = CVHR surges</span></div>` +
+        `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Phase lock (PLV) across the night <span class="mini-sub">red ticks = CVHR surges</span></div>` +
         UI.lineChart(ep, UI.COLORS.blue, { W: 680, H: 140, ymn: 0, ymx: 1, marks: surgeMarks, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
     }
 
-    // CVHR-confidence cross-reference
-    let confNote = '';
+    /* THE SURGE SPLIT IS TWO NUMBERS AND NO CONCLUSION. The card said that a fall "raises confidence" in
+       the surges. Heart rate and breath that have no link give a PLV near 0.2 here, and no test of
+       this record says how far a value must move to be more than chance. */
+    let surgeNote = '';
     if (c.plvDuringSurges != null && c.plvBaseline != null) {
-      const drop = c.plvBaseline > 0 ? Math.round((1 - c.plvDuringSurges / c.plvBaseline) * 100) : 0;
-      confNote =
-        drop > 8
-          ? `Coupling falls <b>${drop}%</b> during CVHR surges (PLV ${c.plvDuringSurges} vs ${c.plvBaseline}). That fits disturbed breathing and <b>raises confidence</b> in the surges.`
-          : `Coupling stays about the same during CVHR surges (PLV ${c.plvDuringSurges} vs ${c.plvBaseline}), so breathing explains them less clearly.`;
+      surgeNote = `PLV is ${c.plvDuringSurges} during CVHR surges and ${c.plvBaseline} outside them. The difference does not confirm a surge and does not rule one out.`;
     }
 
     $('crcBody').innerHTML =
@@ -1204,11 +1245,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          <div class="gang-pill" style="border-color:${ratioCol};color:${ratioCol}">${evBadge('RSA efficiency')}${c.rsaEfficiencyRatio != null ? `<b>RSA efficiency ${c.rsaEfficiencyRatio}</b> insp:exp HR · higher = stronger` : 'RSA efficiency — <b>no estimate</b>'}</div>
          <div class="gang-pill">${evBadge('RSA amplitude')}${c.rsaAmplitudeBpm != null ? `RSA swing <b>${c.rsaAmplitudeBpm}</b> bpm${c.gridGapFrac > 0 ? ` · ${(100 * c.gridGapFrac).toFixed(1)} % of the record has no beats and is left out` : ''}` : 'RSA swing — <b>no estimate</b>'}</div>
          <div class="gang-pill" style="border-color:${plvCol};color:${plvCol}">${evBadge('CRC PLV')}${c.crcPLV != null ? `<b>CRC PLV ${c.crcPLV}</b> · phase-lock` : 'CRC PLV — <b>no estimate</b>'}</div>
-         <div class="gang-pill">${evBadge('Coupling strength')}${c.couplingStrength != null ? `coupling strength <b>${c.couplingStrength}</b>/1` : 'coupling strength — <b>no estimate</b>'}</div>
+         <div class="gang-pill">${evBadge('Coupling link')}${c.crcLink != null ? `<b>link ${c.crcLink}</b> · highest chance value ${c.crcPLVChance}` : 'link — <b>no chance level</b>'}</div>
+         <div class="gang-pill">${evBadge('Windows above chance')}${c.crcShareAbove != null ? `<b>${(100 * c.crcShareAbove).toFixed(0)} %</b> of windows above chance · about 5 % expected` : 'windows above chance — <b>no estimate</b>'}</div>
          <div class="gang-pill">${evBadge('EDR resp rate')}${c.respFromEDR != null ? `EDR resp <b>${c.respFromEDR}</b> br/min` : 'EDR resp — <b>no estimate</b>'}</div>
        </div>` +
       epochChart +
-      `<div class="q-note" style="margin-top:8px">How closely heart rate follows breathing. Both come from the ECG alone, with no airflow sensor. ${confNote} <details class="how"><summary>Details</summary>Respiration (EDR) is read from the R-peak amplitude. <b>RSA efficiency</b> is the heart rate on inspiration ÷ the rate on expiration (Border et al. 2025). <b>PLV</b> is the phase lock of RR and respiration (arXiv:2508.00773). <b>Coupling strength</b> is one index of their synchrony (arXiv:2605.18802).</details></div>`;
+      `<div class="q-note" style="margin-top:8px">How closely heart rate follows breathing. Both come from the ECG alone, with no airflow sensor. ${CRC_CHANCE_NOTE} ${crcLinkNote(c)} ${surgeNote} <details class="how"><summary>Details</summary>Respiration (EDR) is read from the R-peak amplitude. <b>RSA efficiency</b> is the heart rate on inspiration ÷ the rate on expiration (Border et al. 2025). <b>PLV</b> is the phase lock of heart rate and respiration: one phase of each, in a band of ± 0.05 Hz around the breath rate, compared in windows of 60 s. arXiv:2508.00773 uses a different formula: n:m phases at each heartbeat, in windows of 50 beats. It gives no limit of 0.5. <b>Link</b>: the breath moves in time by 1/20 to 19/20 of the record, and the record must have a PLV above all 19 copies. The width of the band is our own choice. Corrected beats have no vote. With very regular breathing, such as paced breathing, a real link can read “not shown”.</details></div>`;
     $('crcCard').style.display = 'block';
     _chartCardBadge('crcBody', 'CRC PLV');
   }
@@ -1283,7 +1325,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
       `<tr><td style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${typeof evBadge === 'function' ? evBadge(l) : ''}${l}</td><td class="${sev}">${v == null ? '—' : v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td><td style="color:var(--text3);font-family:Inter,sans-serif;font-size:11px">${note}</td></tr>`;
-    const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, 450, 470);
+    const qtcLim = UI.qtcLimits(r.profile);
+    const qtcRange = qtcLim.range.replace('>', '&gt;');
+    const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, qtcLim.warn, qtcLim.bad);
     const qrsSev = !delinOK || d.qrsDur == null ? 'neutral' : d.qrsDur > 120 ? 'bad' : d.qrsDur > 110 ? 'warn' : 'ok';
     const prSev = !delinOK || d.pr == null ? 'neutral' : d.pr > 220 ? 'warn' : d.pr < 120 ? 'warn' : 'ok';
     const afColor = { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af.verdict];
@@ -1292,8 +1336,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
       ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (slope)' + qtWhyNote(d))}
-      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&gt;360, &lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT' + UI.qtcShortNote(d.qtcBazett, true) + qtWhyNote(d))}
-      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&gt;360, &lt;450', !delinOK ? 'neutral' : UI.qtcSev(d.qtcFrid, 460), 'Less rate-biased' + UI.qtcShortNote(d.qtcFrid) + qtWhyNote(d))}
+      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', qtcRange, qtcSev, 'Rate-corrected QT' + qtcLim.note + UI.qtcShortNote(d.qtcBazett, true) + qtWhyNote(d))}
+      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', qtcRange, !delinOK ? 'neutral' : UI.qtcSev(d.qtcFrid, qtcLim.warn, qtcLim.bad), 'Less rate-biased' + qtcLim.note + UI.qtcShortNote(d.qtcFrid) + qtWhyNote(d))}
       ${cell('PR', d.pr, 'ms', '120–200', prSev, d.pPresent ? 'P-onset → QRS-onset' : 'P-wave not resolved @130 Hz')}
       ${cell('ST level', d.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline')}`
       : `<tr><td colspan="5" style="color:var(--text3);font-family:Inter,sans-serif;padding:14px">Intervals withheld — no valid median beat (insufficient clean, aligned normal beats).</td></tr>`;
@@ -2340,11 +2384,18 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     'QTc (Bazett)',
                     D.qtcBazett == null ? '—' : D.qtcBazett,
                     'ms',
-                    '>360, <450M/460F',
-                    UI.qtcSev(D.qtcBazett, 450, 470),
-                    'Rate-corrected QT' + UI.qtcShortNote(D.qtcBazett, true) + qtWhyNote(D)
+                    UI.qtcLimits(r.profile).range,
+                    UI.qtcSev(D.qtcBazett, UI.qtcLimits(r.profile).warn, UI.qtcLimits(r.profile).bad),
+                    'Rate-corrected QT' + UI.qtcLimits(r.profile).note + UI.qtcShortNote(D.qtcBazett, true) + qtWhyNote(D)
                   ],
-                  ['QTc (Fridericia)', D.qtcFrid == null ? '—' : D.qtcFrid, 'ms', '>360, <450', UI.qtcSev(D.qtcFrid, 460), 'Less rate-biased' + UI.qtcShortNote(D.qtcFrid) + qtWhyNote(D)],
+                  [
+                    'QTc (Fridericia)',
+                    D.qtcFrid == null ? '—' : D.qtcFrid,
+                    'ms',
+                    UI.qtcLimits(r.profile).range,
+                    UI.qtcSev(D.qtcFrid, UI.qtcLimits(r.profile).warn, UI.qtcLimits(r.profile).bad),
+                    'Less rate-biased' + UI.qtcLimits(r.profile).note + UI.qtcShortNote(D.qtcFrid) + qtWhyNote(D)
+                  ],
                   [
                     'PR interval',
                     D.pr == null ? '—' : D.pr,
@@ -2502,23 +2553,31 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               'CRC PLV',
               r.crc.crcPLV != null ? r.crc.crcPLV : 'no estimate',
               '0–1',
-              '≥0.5',
-              r.crc.crcPLV == null ? 'neutral' : r.crc.crcPLV >= 0.5 ? 'ok' : r.crc.crcPLV >= 0.3 ? 'warn' : 'bad',
-              r.crc.crcPLVReason || 'RR↔respiration phase-lock (arXiv:2508.00773)'
+              '—',
+              'neutral',
+              r.crc.crcPLVReason || 'Phase lock of heart rate and respiration in windows of 60 s. ' + CRC_CHANCE_NOTE
             ],
             [
-              'Coupling strength',
-              r.crc.couplingStrength != null ? r.crc.couplingStrength : 'no estimate',
-              '0–1',
-              '≥0.5',
-              r.crc.couplingStrength == null ? 'neutral' : r.crc.couplingStrength >= 0.5 ? 'ok' : r.crc.couplingStrength >= 0.3 ? 'warn' : 'bad',
-              r.crc.crcPLVReason || 'CSI-style sync index (arXiv:2605.18802)'
+              'Coupling link',
+              r.crc.crcLink != null ? r.crc.crcLink : 'no estimate',
+              '',
+              '—',
+              'neutral',
+              crcLinkNote(r.crc) + (r.crc.crcPLVChance != null ? ' Highest value of the copies: ' + r.crc.crcPLVChance + '.' : '')
+            ],
+            [
+              'Windows above chance',
+              r.crc.crcShareAbove != null ? +(100 * r.crc.crcShareAbove).toFixed(1) : 'no estimate',
+              '%',
+              '—',
+              'neutral',
+              r.crc.crcShareAbove != null ? CRC_SHARE_NOTE : r.crc.crcLinkReason || CRC_SHARE_NOTE
             ],
             // §1.10 — a null EDR rate renders as an explicit refusal, never as a blank that reads
             // like a missing field or as the constant 15 it used to substitute.
             ['EDR resp rate', r.crc.respFromEDR != null ? r.crc.respFromEDR : 'no estimate', 'br/min', '12–20', 'neutral', r.crc.respFromEDRReason || 'Respiration from R-peak amplitude modulation'],
             ...(r.crc.plvDuringSurges != null && r.crc.plvBaseline != null
-              ? [['PLV surge vs base', r.crc.plvDuringSurges + ' / ' + r.crc.plvBaseline, '0–1', 'drop', 'neutral', 'Coupling drop during CVHR clusters → surge confidence']]
+              ? [['PLV surge vs base', r.crc.plvDuringSurges + ' / ' + r.crc.plvBaseline, '0–1', '—', 'neutral', 'PLV during CVHR surges / outside them. The difference does not confirm a surge']]
               : [])
           ]
         : [])
@@ -2695,18 +2754,24 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
   // Computed RR export for PulseDex (Plan-B handoff): timestamp;RR-interval [ms]
   /* THE RAW ECG AS EDF+D, for sleep-scoring and signal tools. `edf-writer.js` builds the bytes from
-     the samples and the DSP's own gap-aware clock (`tMsAt`), so a dropout is a hole between records
-     and never invented samples (§∅). An undated recording refuses, because EDF needs a start time. */
+     the PARSED recording (`edfSources`), as PpgDex does. The analysis result does not carry `tMsAt`,
+     the gap-aware clock of each sample, and an export that read it there refused every recording.
+     A dropout is a hole between records and never invented samples (§∅). An undated recording
+     refuses, because EDF needs a start time. */
   function exportEDF() {
     if (!RESULT) return;
-    const r = RESULT;
-    const out = window.DexEdf ? window.DexEdf.build(window.DexEdf.ecgOptions(r)) : { ok: false, reason: 'edf-writer.js is not loaded' };
-    if (!out.ok) {
-      showErr('EDF export refused: ' + out.reason + (out.reason === 'no-clock' ? ' (this recording carries no clock stamp, and EDF needs a start time)' : ''));
+    const src = edfSources[activeKey];
+    if (!src) {
+      showErr('EDF export refused: the samples of this recording are not on the page');
       return;
     }
-    dl(out.bytes, 'ecgdex_ECG_' + new Date(r.t0Ms).toISOString().slice(0, 10) + '.edf', 'application/octet-stream');
-    showOK('EDF exported: ' + out.records + ' one-second records in ' + out.runs + ' run(s); ' + out.absent + ' unclocked and ' + out.dropped + ' tail samples left out.');
+    const out = window.DexEdf.build(window.DexEdf.ecgOptions(src));
+    if (!out.ok) {
+      showErr(window.DexEdf.refusalText(out.reason));
+      return;
+    }
+    dl(out.bytes, 'ecgdex_ECG_' + new Date(src.t0Ms).toISOString().slice(0, 10) + '.edf', 'application/octet-stream');
+    showOK(window.DexEdf.doneText(out));
   }
   function exportRR() {
     if (!RESULT) return;
@@ -2783,13 +2848,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      one before it. The list is copied at once, because the file input empties it after the event. */
   function loadFiles(fileList) {
     const files = Array.from(fileList || []);
-    const turn = _dropTurn.then(() => _loadDrop(files));
+    const gen = _clearGen;
+    const turn = _dropTurn.then(() => (gen === _clearGen ? _loadDrop(files) : undefined));
     const next = () => {};
     _dropTurn = turn.then(next, next); // a drop that fails does not hold the next one
     return turn;
   }
   async function _loadDrop(files) {
     if (!files.length) return;
+    const gen = _clearGen;
     // SELF-INGEST: a dropped ECGDex ganglior.node-export → review mode (a faithful VIEW of the stored
     // hrv/quality summary, no recompute); a foreign export shows the redirect message.
     showPartGap('');
@@ -2802,6 +2869,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       try {
         _j = JSON.parse(await _f.text());
       } catch (_pe) {}
+      if (gen !== _clearGen) return; // Clear came during the read
       if (_j && _j.schema && _j.schema.name === 'ganglior.node-export') {
         const _res = window.ECGDex && typeof window.ECGDex.loadOwnExport === 'function' ? window.ECGDex.loadOwnExport(_j) : null;
         if (_res && _res.ok) {
@@ -2825,6 +2893,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     for (const f of files) {
       if (classifyECG(f.name) !== 'ecg') continue;
       const k = await sniffEcgKind(f);
+      if (gen !== _clearGen) return;
       if (k !== 'ecg') sniffedForeign.set(f.name, k);
     }
     const plan = ING.planIngest(files, {
@@ -2844,7 +2913,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           loader(parts[0]); // unchanged single-file path
         else
           mergeFileParts(parts).then((file) => {
-            if (file) loader(file); // concatenated multi-part stream
+            if (file && gen === _clearGen) loader(file); // concatenated multi-part stream
           });
       });
     });
@@ -2854,6 +2923,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!ecgGroups.length) return; // companions only — applied to current/next ECG
     if (_replaceMode && activeKey) {
       delete allRecordings[activeKey];
+      delete edfSources[activeKey];
       activeKey = null;
       _replaceMode = false;
     }
@@ -3208,9 +3278,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // small companion streams: read + concat in part order (header from part 1 only),
   // returning a single File the existing loader can consume unchanged.
   function mergeFileParts(parts) {
+    const gen = _clearGen;
     return Promise.all(parts.map((f) => f.text())).then((texts) => {
       const m = DSP.mergeMultipart(parts.map((f, i) => ({ name: f.name, text: texts[i] })))[0];
-      addPartGap(DSP.partsRefusedText([m]));
+      if (gen === _clearGen) addPartGap(DSP.partsRefusedText([m])); // Clear came during the read: the page says nothing
       if (!m.parts) return null; // no part is left, so there is no file to load
       return new File([m.text], m.name, { type: 'text/plain' });
     });
@@ -3524,10 +3595,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     DEVICE_ACC = null;
     ACC_FS = null;
     allRecordings = {};
+    edfSources = {};
     activeKey = null;
     if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
     _loadQueue = [];
     _queueFails = [];
+    _clearGen++;
+    $('prog').classList.remove('show');
     _replaceMode = false;
     {
       const w = $('recSwitcher');

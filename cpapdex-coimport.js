@@ -257,6 +257,8 @@
         respRateSd: rrStats && rrStats.sd != null ? rrStats.sd : null,
         respRateReason: _absenceReason(json.hrv, !!(rrStats && rrStats.sd != null)),
         respRateMedian: rrStats && rrStats.median != null ? rrStats.median : freq.respRate != null ? freq.respRate : null,
+        crcLink: cr.crcLink != null ? cr.crcLink : null,
+        crcLinkReason: cr.crcLinkReason != null ? cr.crcLinkReason : null,
         plvBaseline: cr.plvBaseline != null ? cr.plvBaseline : null,
         plvDuringSurges: cr.plvDuringSurges != null ? cr.plvDuringSurges : null,
         plvReason: _absenceReason(json.cardiorespiratory, cr.plvBaseline != null && cr.plvDuringSurges != null),
@@ -619,7 +621,8 @@
     /* Below chance the counts go out and the share does not: a share reads as support. */
     var aboveChance = counted && apneas.length ? matched > 0 && chance.p != null && chance.p < CHANCE_ALPHA : null;
     var corroboratedPct = aboveChance ? +((matched / apneas.length) * 100).toFixed(0) : null;
-    var plvDrop = ecg.plvBaseline != null && ecg.plvDuringSurges != null ? +(ecg.plvBaseline - ecg.plvDuringSurges).toFixed(3) : null;
+    /* A fall says something only on a night whose ECG shows a link. An export of before the chance level names none. */
+    var plvDrop = ecg.crcLink === 'shown' && ecg.plvBaseline != null && ecg.plvDuringSurges != null ? +(ecg.plvBaseline - ecg.plvDuringSurges).toFixed(3) : null;
     var out = {
       source: 'ECGDex',
       overlapPct: span.overlapPct,
@@ -687,7 +690,18 @@
       plvBaseline: ecg.plvBaseline,
       plvDuringSurges: ecg.plvDuringSurges,
       plvDrop: plvDrop,
-      plvReason: plvDrop != null ? null : ecg.plvReason != null ? ecg.plvReason : null
+      plvReason:
+        plvDrop != null
+          ? null
+          : ecg.plvReason != null
+            ? ecg.plvReason
+            : ecg.crcLink === 'shown'
+              ? null
+              : ecg.crcLink === 'not shown'
+                ? 'the ECG shows no link between breath and heart rate above chance'
+                : ecg.crcLinkReason != null
+                  ? 'the ECG gives no chance level for the phase lock: ' + ecg.crcLinkReason
+                  : 'the ECG export has no chance level for the phase lock'
     };
     /* Present only when an apnea had no time, as `tMsReason` is in the fusion writer, so the bytes of
        a fully timed night do not move. */

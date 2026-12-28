@@ -491,6 +491,11 @@
    "status": "exempt",
    "reason": "Test for the timing card, prints verdict words in its fixtures"
   },
+  "capture-host/tests/test_mutate_diff_main_loops.py": {
+   "bin": "test",
+   "status": "exempt",
+   "reason": "Test that runs the mutation gate and reads the verdict object of the gate"
+  },
   "capture-host/tests/test_mutation_diff.py": {
    "bin": "test",
    "status": "exempt"
@@ -659,6 +664,10 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_workbench.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tools/ax210_postinstall.py": {
    "bin": "decides",
    "status": "adopted",
@@ -817,6 +826,11 @@
    "reason": "the contract library \u2014 the Python half of tepna.verdict/1 (make/validate/write); names the enum, decides nothing"
   },
   "capture-host/webmon.py": {
+   "bin": "word-only",
+   "status": "exempt",
+   "reason": "the words occur in prose inside code (docstrings, string constants, fail-closed comments), not as an emitted verdict"
+  },
+  "capture-host/workbench.py": {
    "bin": "word-only",
    "status": "exempt",
    "reason": "the words occur in prose inside code (docstrings, string constants, fail-closed comments), not as an emitted verdict"

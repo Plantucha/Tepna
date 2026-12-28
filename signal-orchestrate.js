@@ -144,6 +144,18 @@
     return GP.stamp();
   }
 
+  /* THE CODE THAT RUNS HERE. PpgDex and ECGDex hold no `document`, so a page has to hand them its two hashes, and
+     neither emit below did. Each measurement block of a file from Data Unifier or OverDex then said "headless
+     source-module run", which was false (Tern #29119, E8). The hashes are those of the page that computes, as in
+     `oxyBundleCodeIdentity`. A page with no stamp gives null, and the node writes its reason. A shim that declares
+     `document` wins, as for the build stamp. */
+  function hostCode(shim) {
+    var doc = shim && Object.prototype.hasOwnProperty.call(shim, 'document') ? shim.document : root.document;
+    var ds = doc && doc.documentElement && doc.documentElement.dataset;
+    var hex = /^[0-9a-f]{12}$/;
+    return ds && hex.test(String(ds.manifestHash)) && hex.test(String(ds.computeHash)) ? { manifestHash: ds.manifestHash, computeHash: ds.computeHash } : null;
+  }
+
   /* SO-1 F2 (Tern batch 100) — a frame the adapter refused reaches no DSP. Both hosts check
      `usable` before they emit (data-unifier-app.js, overdex-app.js), but this module is the one
      shared middle, and its emitters are public: a refused frame handed to one still computed
@@ -278,6 +290,7 @@
       kernel: pw.DexKernel || root.DexKernel || null,
       ingest: ingest,
       provenance: hostProvenance(pw),
+      code: hostCode(pw),
       source: frame.provenance.adapter || 'signal-orchestrate',
       fname: (frame.provenance.files && frame.provenance.files[0]) || null,
       // rich: carry hrv.time/frequency + quality + timeseries.epochs[].position so a Unifier/OverDex-routed
@@ -321,6 +334,7 @@
       kernel: ew.DexKernel || root.DexKernel || null,
       ingest: ingest,
       provenance: hostProvenance(ew),
+      code: hostCode(ew),
       source: frame.provenance.adapter || 'signal-orchestrate',
       fname: (frame.provenance.files && frame.provenance.files[0]) || null,
       // rich: carry the whole-record HRV axis + quality + timeseries.epochs[].position + sleep so a

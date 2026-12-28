@@ -543,6 +543,16 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
   .setrow .k{min-width:0;flex:1 1 12rem;overflow-wrap:anywhere;}
 }
 .s31{background:rgba(61,224,208,.1);border:1px solid rgba(61,224,208,.25);color:#3DE0D0;font-size:11px;padding:3px 10px;border-radius:999px;cursor:pointer;margin-top:4px}.s31:hover{background:rgba(61,224,208,.2)}
+/* ── NIGHT NOTE: style (start) ── */
+#noteBtn,.note-box .btn{min-height:44px;}
+.note-box{background:var(--surface);border:var(--b);border-radius:var(--r-sm);padding:14px;margin-bottom:var(--sp-5);max-width:560px;}
+.note-box[hidden],.note-box [hidden]{display:none;}
+.note-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.note-box textarea{width:100%;box-sizing:border-box;min-height:64px;margin-top:10px;font:inherit;font-size:16px;
+  background:var(--surface2);border:var(--b);color:var(--text);border-radius:9px;padding:8px 11px;}
+.note-when,.note-say{font-size:13px;color:var(--text2);}
+.note-say{margin-top:10px;min-height:1.3em;}
+/* ── NIGHT NOTE: style (end) ── */
 </style>
 </head>
 <body>
@@ -676,9 +686,31 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
       </div>
       <div class="topbar-actions">
         <span class="pill pill-gray" id="clock" style="font-family:ui-monospace,monospace"></span>
+        <button type="button" class="btn" id="noteBtn" aria-expanded="false" aria-controls="noteBox">Add note</button>
         <button class="btn" id="themeBtn" title="Toggle light / dark">◐ Theme</button>
       </div>
     </div>
+
+    <!-- ── NIGHT NOTE: markup (start) ── spellcheck is off: some browsers send the text of a checked field away. -->
+    <div class="note-box" id="noteBox" role="group" aria-label="Add a note to the night" hidden>
+      <div class="note-when" id="noteWhen" role="status"></div>
+      <div id="noteForm">
+        <div class="note-row" id="noteWords">
+          <button type="button" class="btn">woke up</button>
+          <button type="button" class="btn">mask off</button>
+          <button type="button" class="btn">mask on</button>
+          <button type="button" class="btn">out of bed</button>
+        </div>
+        <textarea id="noteText" maxlength="500" aria-label="Note" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <div class="note-say" id="noteSay" role="status"></div>
+      <div class="note-row">
+        <button type="button" class="btn" id="noteSave">Save</button>
+        <button type="button" class="btn" id="noteClose">Close</button>
+      </div>
+      <div class="note-when" style="margin-top:10px">Private. The note stays on this box, and the daily archive pull keeps a second copy in a private folder of its own computer.</div>
+    </div>
+    <!-- ── NIGHT NOTE: markup (end) ── -->
 
     <!-- ══ OVERVIEW ══ -->
     <section class="view active" id="view-overview">
@@ -1541,6 +1573,8 @@ function deviceForStream(key){
 
 // ══ View routing ══
 let VIEW = 'overview';
+// The workbench links to one view of this page, for example `#storage`. Any other hash opens the overview.
+function viewOfHash(h){ const v = String(h||'').slice(1); return ['scope','devices','settings','storage','nights'].includes(v) ? v : 'overview'; }
 function showView(v){
   VIEW = v;
   document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active', el.id==='view-'+v));
@@ -3714,6 +3748,83 @@ $('#nav').addEventListener('click', e=>{ const it=e.target.closest('.nav-item');
 
 // theme toggle
 $('#themeBtn').addEventListener('click', ()=>document.body.classList.toggle('light'));
+
+// ── NIGHT NOTE: script (start) ──
+// A private note beside the night. The box gives the night and the time, and the page sends the AGE of the
+// press, so the clock of a phone never enters the file. The text goes to the server in one request only.
+// `press` names one opening of the box: a reply to an earlier opening finds another number and does nothing.
+const NOTE = {press:0, pressedMs:null, night:null, busy:false};
+
+function drawNoteSave(){ $('#noteSave').disabled = NOTE.busy || !NOTE.night || !$('#noteText').value.trim(); }
+
+async function noteReply(opt){
+  try{
+    const r = await fetch('/api/night-note', {...opt, signal: AbortSignal.timeout(15000)});
+    const j = await r.json();
+    return r.ok && j && j.ok === true ? j : {error: (j && j.error) || `HTTP ${r.status}`};
+  }catch(e){ return {error: 'no answer from the box'}; }
+}
+
+async function openNote(){
+  if(!$('#noteBox').hidden){ $('#noteText').focus(); return; }
+  const press = ++NOTE.press;
+  NOTE.pressedMs = Date.now(); NOTE.night = null;
+  $('#noteBox').hidden = false; $('#noteForm').hidden = false; $('#noteSave').hidden = false;
+  $('#noteBtn').setAttribute('aria-expanded', 'true');
+  // A note gets the time of THIS press, so a text that an earlier press left here says so.
+  $('#noteSay').textContent = $('#noteText').value.trim() ? 'This text is from an earlier press. The note gets the time above.' : '';
+  $('#noteWhen').textContent = 'The box looks up the night …';
+  drawNoteSave();
+  $('#noteText').focus();
+  const j = await noteReply({});
+  if(press !== NOTE.press) return;
+  NOTE.night = j.night || null;
+  $('#noteWhen').textContent = NOTE.night
+    ? `Night of ${j.night} · ${j.at.slice(11,16)}`
+    : `The box cannot name the night (${j.error || 'no night in the answer'}). Nothing can be saved.`;
+  drawNoteSave();
+}
+
+function closeNote(){
+  if(NOTE.busy || $('#noteBox').hidden) return;
+  NOTE.press++; NOTE.night = null;       // the text stays in the field until a save, so no close loses it
+  $('#noteBox').hidden = true;
+  $('#noteBtn').setAttribute('aria-expanded', 'false');
+  $('#noteBtn').focus();
+}
+
+function addNoteWord(word){
+  const t = $('#noteText'), had = t.value.trim();
+  t.value = had ? `${had}, ${word}` : word;
+  drawNoteSave();
+}
+
+async function saveNote(){
+  if($('#noteSave').disabled) return;
+  NOTE.busy = true; drawNoteSave();
+  $('#noteSay').textContent = 'Saving …';
+  const j = await noteReply({method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({text: $('#noteText').value, age_ms: Math.max(0, Date.now() - NOTE.pressedMs)})});
+  NOTE.busy = false;
+  if(!j.night){
+    $('#noteSay').textContent = `Not confirmed: ${j.error || 'no night in the answer'}. The text is still here.`;
+    drawNoteSave();
+    return;
+  }
+  $('#noteText').value = '';
+  $('#noteForm').hidden = true; $('#noteSave').hidden = true;
+  $('#noteWhen').textContent = `Night of ${j.night} · ${j.at.slice(11,16)}`;
+  $('#noteSay').textContent = 'Saved';
+  $('#noteClose').focus();
+}
+
+$('#noteBtn').addEventListener('click', openNote);
+$('#noteClose').addEventListener('click', closeNote);
+$('#noteSave').addEventListener('click', saveNote);
+$('#noteText').addEventListener('input', drawNoteSave);
+$('#noteWords').addEventListener('click', e=>{ const b = e.target.closest('button'); if(b) addNoteWord(b.textContent); });
+$('#noteBox').addEventListener('keydown', e=>{ if(e.key === 'Escape') closeNote(); });
+// ── NIGHT NOTE: script (end) ──
 
 // live clock (viewer wall-clock — a monitor convenience, not a stored timestamp)
 function hms(d){ return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0'); }
@@ -6208,7 +6319,7 @@ loadBuild();
 (function boot(){
   loadState()
     .then(()=>{ document.body.removeAttribute('data-conn');
-                showView('overview'); setInterval(pollState, 5000); setInterval(analyze, 900); })
+                showView(viewOfHash(location.hash)); setInterval(pollState, 5000); setInterval(analyze, 900); })
     .catch((e)=>{                       // box down / restarting / network blip — keep trying, and SAY SO
       /* `#streamgrid` does not exist in this file — the `|| document.body` fallback made the dead
          selector invisible, so this "surface the waiting state" path surfaced nothing. Marked on

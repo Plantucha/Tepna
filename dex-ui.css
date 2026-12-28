@@ -1,0 +1,159 @@
+/*
+ * dex-ui.css: the page shell of a Dex app (menu, header, page switch, evidence words, print)
+ * Copyright 2026 Michal Planicka
+ * Presentation only, linked LAST. `dex-ui-render.js` sets `body[data-dx]`.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+body::before { display: none; }
+
+/* ── Page switch. A block shows on the pages that its `data-view` names. A block with no `data-view`
+   shows on each page. `:not(#_)` gives the rule the weight of an id, because the app sets `display`
+   with id rules. With no `data-dx`, or with "all", nothing is hidden. ── */
+@media screen {
+  body[data-dx="night"] [data-view]:not([data-view~="night"]):not(#_),
+  body[data-dx="hrv"] [data-view]:not([data-view~="hrv"]):not(#_),
+  body[data-dx="beats"] [data-view]:not([data-view~="beats"]):not(#_),
+  body[data-dx="sleep"] [data-view]:not([data-view~="sleep"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="nights"] [data-view]:not([data-view~="nights"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="checks"] [data-view]:not([data-view~="checks"]):not(#_),
+  body[data-dx="clock"] [data-view]:not([data-view~="clock"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_),
+  body[data-dx="profile"] [data-view]:not([data-view~="profile"]):not(#_) { display: none !important; }
+  .dx-print-title { display: none; }
+}
+.dx-page { min-width: 0; }
+.dx-page > .section-title:first-of-type { margin-top: 4px; }
+/* The trace explains the channel table, so on this page it comes after the table. */
+body[data-dx="quality"] .main-content { display: flex; flex-direction: column; }
+body[data-dx="quality"] #scopeSection { order: 1; }
+body[data-dx="quality"] .dx-foot { order: 2; }
+/* One of the three panels fills the row where it is alone. */
+body:is([data-dx="hrv"], [data-dx="quality"]) .ov-panels { grid-template-columns: minmax(0, 1fr); }
+
+/* ── Menu ── */
+.dx-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.dx-nav .sec-label { margin-top: 16px; }
+.dx-nav .sec-label:first-child { margin-top: 0; }
+.dx-item {
+  display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 7px 10px;
+  color: var(--text2); font-size: 13px; font-weight: 500; text-decoration: none;
+  border-radius: 6px; border-left: 3px solid transparent;
+}
+.dx-item .ic { width: 16px; height: 16px; flex: none; }
+.dx-item:hover { color: var(--text); background: var(--surface2); }
+.dx-item[aria-current="page"] { color: var(--teal); font-weight: 650; background: color-mix(in srgb, var(--teal) 11%, transparent); border-left-color: var(--teal); }
+.dx-hint { margin-left: auto; color: var(--amber); font-size: 11px; }
+.dx-legend { display: grid; gap: 5px; padding: 0 10px 12px; color: var(--text2); font-size: 12px; }
+.dx-legend .sec-label { margin: 0 0 3px; padding: 0; }
+.dx-legend span { display: flex; align-items: center; gap: 9px; }
+.dx-example { display: none; margin: 10px; padding: 5px 10px; width: max-content; border: 1px solid var(--amber); border-radius: 4px; color: var(--amber); font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+body.has-data[data-source="synthetic"] .dx-example { display: block; }
+.mobile-nav-item[aria-current="page"] { color: var(--teal); background: color-mix(in srgb, var(--teal) 12%, transparent); }
+
+/* ── Header ── */
+.dx-head { min-width: 0; }
+/* The title takes the focus after a page change, for a screen reader. It is not a control. */
+#dxTitle:focus { outline: none; }
+.dx-head .page-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+body:not(.has-data) .dx-head .ov-only, body.has-data .dx-head .no-data-only { display: none; }
+.dx-depth { display: flex; align-items: center; gap: 8px; color: var(--text3); font-size: 12px; }
+body:not(.has-data) .dx-depth { display: none; }
+.dx-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 12px; white-space: nowrap;
+  color: var(--text); background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; font-size: 12px; font-weight: 550; cursor: pointer;
+}
+.dx-btn .ic { width: 15px; height: 15px; }
+.dx-btn:hover:not(:disabled) { border-color: var(--teal); }
+.dx-btn:disabled { opacity: .5; cursor: default; }
+.dx-export { position: relative; }
+#dxExportBtn::after { content: ""; width: 6px; height: 6px; margin: -3px 0 0 3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+/* The export buttons keep their ids and their code. Only their place moves, from a fixed bar to a menu. */
+html body .dx-export #exportBar#exportBar { display: none !important; }
+html body .dx-export.open #exportBar#exportBar {
+  display: grid !important; position: absolute !important; inset: calc(100% + 6px) 0 auto auto !important; z-index: 60;
+  width: 230px; max-height: 70vh; overflow: auto !important; padding: 8px !important; gap: 4px;
+  background: var(--surface2) !important; border: 1px solid var(--border2) !important; border-radius: 8px !important; box-shadow: 0 10px 28px rgba(0, 0, 0, .35) !important;
+}
+.dx-export #exportBar :is(.eb-label, .eb-div, .eb-spacer) { display: none !important; }
+html .dx-export #exportBar#exportBar .eb-grp { display: grid !important; gap: 4px; }
+html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-height: 36px; justify-content: flex-start; padding: 7px 10px; border-radius: 5px; font-size: 12px; }
+
+/* ── Empty page and page foot ── */
+.dx-empty { margin: 12px 0 24px; padding: 26px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text2); font-size: 14px; }
+.dx-empty[hidden] { display: none; }
+.dx-empty p { margin: 0 0 12px; }
+.dx-empty p:last-child { margin: 0; }
+.dx-empty .dx-btn { margin-right: 8px; }
+.dx-foot { display: flex; align-items: center; gap: 10px; margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text3); font-size: 12px; }
+.dx-foot > * + *::before { content: "·"; margin-right: 10px; font-weight: 400; }
+.dx-foot .version-badge { background: none; border: 0; padding: 0; margin: 0; color: inherit; font-size: inherit; font-weight: 400; }
+
+/* ── Evidence mark: the disc and its word. The word is CSS text, so each card keeps its own text. ── */
+main .ev {
+  display: inline-flex; align-items: center; gap: 5px; width: auto !important; height: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
+  color: var(--text3); font-size: 11px !important; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: 1;
+}
+main .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+main .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
+main .ev-measured::after { content: "measured"; }
+main .ev-validated::before { background:var(--ev-ink); }
+main .ev-validated::after { content: "validated"; }
+main .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
+main .ev-emerging::after { content: "emerging"; }
+main .ev-experimental::before { border:1.5px solid var(--ev-ink); }
+main .ev-experimental::after { content: "experimental"; }
+main .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
+main .ev-heuristic::after { content: "rule of thumb"; }
+
+/* A legend that prints the word itself needs the disc only. */
+main :is(.ov-disc, .dxp-legend) .ev::after { content: none; }
+/* The mark follows the name that it grades. */
+main .card-h > .ev { order: 1; }
+main .card-h > span:not(.ev) { order: 2; }
+main .card-h > .ov-more { order: 3; }
+
+/* ── Figures and time stamps wear one monospace face, so digits line up. ── */
+main :is(.kpi-val, .q-val, .acc-stat-v, .ov-tv, .ov-row b, .val-card td:nth-child(2), #tblWrap td:nth-child(2)), .page-sub #ovNight, .page-sub #ovRange {
+  font-family: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace !important; font-variant-numeric: tabular-nums;
+}
+
+@media print, (max-width: 640px) {
+  /* A narrow tile has no free corner: the mark goes on its own line. */
+  main :is(.q-stat, .acc-stat, .kpi) .ev { position: static !important; margin: 5px 0 0 !important; }
+  main .kpi .kpi-label { display: flex; flex-wrap: wrap; align-items: center; }
+  main .kpi .kpi-label > .ev { order: 1; margin: 0 0 0 6px !important; }
+  main .q-stat { display: flex; flex-direction: column; align-items: flex-start; }
+  main .q-stat > .ev { order: 1; }
+  /* The coverage pill has no free corner beside the centered label: it takes its own line. */
+  main .readiness-hero > .readiness-quality-badge { position: static; margin: 0 0 10px; }
+}
+@media (max-width: 1080px) {
+  .topbar { flex-wrap: wrap; gap: 12px; }
+  .topbar .topbar-actions { flex-wrap: wrap; gap: 8px; width: 100%; margin: 0; }
+  html body .topbar-actions #modeBar { display: flex !important; }
+  /* The menu hangs from the row of buttons, so it stays on the screen. */
+  .topbar .topbar-actions { position: relative; }
+  .dx-export { position: static; }
+  html body .dx-export.open #exportBar#exportBar { inset: calc(100% + 6px) auto auto 0 !important; }
+}
+@media (pointer: coarse) { .dx-btn, html .dx-export #exportBar#exportBar .eb-btn { min-height: 44px; } }
+
+@media print {
+  .dx-print-title { display: block; margin: 18px 0 8px; font-size: 18px; break-after: avoid; }
+  .dx-export, .dx-btn, .dx-depth, .dx-empty, #aOK { display: none !important; }
+  html, body { background: #fff !important; }
+  .section-title { break-after: avoid; }
+  /* The report holds results. The controls that load a file stay on the screen. */
+  body.has-data :is(#sec-input, .input-row, .synth-line, .action-row) { display: none !important; }
+  /* A page with no result prints no title. */
+  .dx-page:has(> #crossNightSection[style*="none"]), .dx-page:has(> #sqDriftCard:empty) { display: none; }
+  /* The report is as wide as the paper: one card in a row, and a table that wraps. */
+  main .ch-grid, main .pair-grid { display: block !important; }
+  main .card { break-inside: avoid; margin-bottom: 12px; }
+  main table { width: 100% !important; min-width: 0 !important; }
+  main table :is(th, td) { padding: 4px 6px !important; font-size: 10px !important; white-space: normal !important; overflow-wrap: break-word; }
+  main .tbl-wrap { overflow: visible !important; }
+}

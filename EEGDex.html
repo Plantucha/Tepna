@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e3082c3db56e" data-compute-hash="4e320cc1a58c">
+<html lang="en" data-manifest-hash="a40a82daab35" data-compute-hash="90e411064812">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D+jI9caQun6lqGAtTqigdxWi6zuQXjuii1TzceqhK9A=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-SKRP+xYWZss/kBJimHHZsOoB4st0Nj7s7wmV0K72bZc=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dyj42AOCUSLY2+4MXPV6jUL1rj707aWvVirB8Q6XuKw=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-vusWEq5QD/KWd1sS5aSxT39q79fLCBqzkAcZQIPSZs8=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D+jI9caQun6lqGAtTqigdxWi6zuQXjuii1TzceqhK9A=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dyj42AOCUSLY2+4MXPV6jUL1rj707aWvVirB8Q6XuKw=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-vusWEq5QD/KWd1sS5aSxT39q79fLCBqzkAcZQIPSZs8=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v5.0.0</title>
@@ -2723,7 +2723,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
    #exportBar / .eb-* / .theme-toggle), so EEGDex reads as a fleet member.
    Only the EEG-specific visuals below have no shared equivalent.
    ════════════════════════════════════════════════════════════════════════ */
-.eg-zone{display:flex;align-items:center;justify-content:center;text-align:center;min-height:74px;padding:16px;border:1.5px dashed var(--line,rgba(255,255,255,.18));border-radius:14px;color:var(--text2);font-size:13px;cursor:pointer;transition:border-color .2s,background .2s}
+.eg-zone{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;min-height:74px;padding:16px;border:1.5px dashed var(--line,rgba(255,255,255,.18));border-radius:14px;color:var(--text2);font-size:13px;cursor:pointer;transition:border-color .2s,background .2s}
 .eg-zone:hover,.eg-zone.eg-over{border-color:var(--accent,#58A6FF);background:rgba(88,166,255,.06)}
 /* hypnogram — one column per drawn epoch, height by class depth. An UNSCORED epoch is hatched,
    never drawn at a class's height: §∅, an absence has no depth.
@@ -2809,10 +2809,11 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
   <main class="main-content">
     <div class="section-title" id="sec-input">EEG Input <span class="st-note">European Data Format <code>.edf</code>, or the Muse <code>_RAW.txt</code> files of one night — one EEG channel · parsed &amp; analyzed locally</span></div>
     <div class="card">
-      <label class="eg-zone" id="egZone">
-        <input type="file" id="egInput" accept=".edf,.EDF,.json,.txt" multiple hidden>
-        Drop one EDF recording or the Muse files of one night here, or click to choose.
-      </label>
+      <div class="eg-zone" id="egZone" data-act="clickEl" data-target="egInput">
+        <span>Drop one EDF recording or the Muse files of one night here.</span>
+        <button class="btn" type="button">Choose files</button>
+      </div>
+      <input type="file" id="egInput" accept=".edf,.EDF,.json,.txt" multiple hidden>
       <div class="controls" style="margin-top:12px">
         <button class="btn" type="button" id="egDemo">▶ Demo</button>
       </div>
@@ -4150,6 +4151,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       'ambulatory',
       'activityScore',
       'coverage',
+      // how the recording ended: a state, a reason and a basis, each one word of a fixed form
+      'ending',
       'coveragePct',
       'channel',
       'site',
@@ -6418,15 +6421,23 @@ global.EegRegistry = {
       .replace(/\u0000+$/, '')
       .trim();
   }
+  // The text of a number field ends at the first NUL: some writers pad with NUL, then spaces.
+  function numText(buf, start, len) {
+    return ascii(buf, start, len).split('\u0000')[0].trim();
+  }
   function asciiInt(buf, start, len) {
-    var s = asciiTrim(buf, start, len);
-    var n = parseInt(s, 10);
-    return isNaN(n) ? null : n;
+    // A whole number, or the field is absent: `12x` read as 12. A decimal part of zero is still whole.
+    var s = numText(buf, start, len);
+    return /^[+-]?\d+(\.0*)?$/.test(s) ? Number(s) : null;
   }
   function asciiNum(buf, start, len) {
-    var s = asciiTrim(buf, start, len);
-    var n = parseFloat(s);
-    return isNaN(n) ? null : n;
+    var s = numText(buf, start, len);
+    /* THE FULL TEXT IS THE NUMBER, OR THE FIELD IS ABSENT. `parseFloat` stops at the first character that
+       it cannot read, so a maximum of `25,5` read as 25 and changed the scale of the signal. It also
+       gives Infinity for `1e999` and for the word. `Number` alone would take `0x10`. */
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -6604,7 +6615,7 @@ global.EegRegistry = {
    readEDF(arrayBuffer) → decoded record
    {
      edfPlus, startDate, startTime, clock:{t0Ms,dateAnchorMs,offsetMin},
-     numRecords, recDurSec, ns, truncated, recordsRead,
+     numRecords, recDurSec, ns, truncated, recordsRead, recordsUnread,
      signals: { <label>: { data:Float32Array, fs, dim, physMin, physMax } },
      annotations: [ { onsetSec, durSec, text, class, tMs } ]
    }
@@ -6634,7 +6645,14 @@ global.EegRegistry = {
     var continuity = edfPlus ? (/EDF\+D/.test(reserved) ? 'D' : /EDF\+C/.test(reserved) ? 'C' : null) : null;
 
     if (!ns || ns < 1) throw new Error('EDF: bad signal count ns=' + ns);
-    if (!headerBytes) headerBytes = 256 + ns * 256;
+    /* THE HEADER SIZE HAS ONE LEGAL VALUE: 256 bytes, and 256 more for each signal. The field was taken
+       as written, so a size of 256 gave the text of the signal headers as samples, and a large size gave
+       a negative count of records. An absent or zero field takes the legal value. Another value refuses,
+       because the file then does not say where its samples start. */
+    var headerSpec = 256 + ns * 256;
+    if (!headerBytes) headerBytes = headerSpec;
+    if (headerBytes !== headerSpec) throw new Error('EDF: the header states ' + headerBytes + ' bytes, and ' + ns + ' signals need ' + headerSpec + ' — the start of the samples is unknown');
+    if (total < headerSpec) throw new Error('EDF too short: ' + total + ' bytes (the header of ' + ns + ' signals needs ' + headerSpec + ')');
 
     // ── per-signal headers (ns × 256 bytes, field-major) ──
     var o = 256;
@@ -6686,6 +6704,8 @@ global.EegRegistry = {
        This is the refusal the file already makes for `ns` and for a short header, one field later. */
     for (var g = 0; g < ns; g++) {
       if (sampPerRec[g] == null) throw new Error('EDF: unreadable samples-per-record for signal ' + g + ' ("' + (labels[g] || '') + '") — record geometry unknown');
+      // A negative count moves the start of every later signal back, so it is no geometry either.
+      if (sampPerRec[g] < 0) throw new Error('EDF: negative samples-per-record (' + sampPerRec[g] + ') for signal ' + g + ' ("' + (labels[g] || '') + '") — record geometry unknown');
     }
     /* ⚠ A ZERO record duration is NOT the same absence, and measuring the corpus is what said so.
        `20260612_222819_EVE.edf` writes `0.00` with labels ["EDF Annotations","Crc16"] — ResMed's
@@ -6733,6 +6753,17 @@ global.EegRegistry = {
     var truncated = declaredRecords == null ? partialTail : maxWhole < declaredRecords;
     if (declaredRecords == null) numRecords = maxWhole; // -1 ⇒ compute from file size
     var recordsRead = Math.min(numRecords, maxWhole);
+    /* What the FILE says about its own end. The header count is the word of the device, so a file with that
+       count of records, and no byte more, is whole. More data than the count means that the header is old. */
+    var ending = truncated
+      ? { state: 'interrupted', reason: 'file-cut-short', basis: declaredRecords == null ? 'file-size' : 'device-header' }
+      : declaredRecords > 0 && maxWhole === declaredRecords && !partialTail
+        ? { state: 'complete', reason: null, basis: 'device-header' }
+        : { state: 'unknown', reason: null, basis: null };
+    /* A declared count BELOW the records present: the reader takes the declared count, and the rest of
+       the file is not read. `truncated` says that the file is too short, so it stays false here. This is
+       the number of whole records that are present and were not read. */
+    var recordsUnread = maxWhole - recordsRead;
 
     // ── identify annotation signals (EDF+) ──
     var annIdx = {};
@@ -6768,6 +6799,14 @@ global.EegRegistry = {
          declares it. Tern batch 118 L3. */
       var _dr = digMax[s2] - digMin[s2];
       var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0 && physMax[s2] !== physMin[s2];
+      var _sMin = _cal ? (-32768 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null;
+      var _sMax = _cal ? (32767 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null;
+      /* A range can hold two finite numbers and still give samples that are not finite: `1e39` is past the
+         Float32 that holds a sample. Such a range calibrates nothing. */
+      if (_cal && !(isFinite(Math.fround(_sMin)) && isFinite(Math.fround(_sMax)))) {
+        _cal = false;
+        _sMin = _sMax = null;
+      }
       signals[key] = {
         data: new Float32Array(spr * recordsRead),
         /* ∅ 0 SAMPLES PER RECORD IS NO RATE, THE WAY A 0 DURATION IS NO RATE. The expression read
@@ -6782,8 +6821,8 @@ global.EegRegistry = {
         /* THE ENDS OF THE STORED SAMPLE, in physical units. An EDF sample is an int16, so no sample can
            lie past these two values. The declared range can be narrower than the samples: some writers
            give it as a scale. `null` when the channel has no calibration. */
-        storedMin: _cal ? (-32768 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
-        storedMax: _cal ? (32767 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
+        storedMin: _sMin,
+        storedMax: _sMax,
         _spr: spr,
         _w: 0
       };
@@ -6861,11 +6900,13 @@ global.EegRegistry = {
       clock: clock,
       numRecords: numRecords,
       recordsRead: recordsRead,
+      recordsUnread: recordsUnread,
       truncated: truncated,
       /* A payload that ends inside a record: the loss sits at the END of the file. When the payload
          divides into whole records and still falls short of the declared count, the bytes do not say
          where the absent records were (Tern batch 190 F1). */
       partialTail: partialTail,
+      ending: ending,
       continuity: continuity,
       recordOnsets: recordOnsets,
       startOnsetSec: startOnsetSec,

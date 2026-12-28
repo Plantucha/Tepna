@@ -375,6 +375,12 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
  /* ecgdex-render.js — EVALUATED below through esmClassicify, so the evaluate-equals-listed gate
     requires it here, and the id-binding gate needs its TEXT to see the `sqAllan` render site. */
  'ecgdex-render.js',
+ /* dex-ui-render.js — read as TEXT only: the badge guard lists it, so this lane needs its source too. */
+ 'dex-ui-render.js',
+ /* ecgdex-night-render.js: read as text, for the same reason. */
+ 'ecgdex-night-render.js',
+ 'ecgdex-hrv-render.js',
+ 'ecgdex-beats-render.js',
  /* ppgdex-render.js — EVALUATED below through a dynamic import (line ~868), and the id-binding gate
     needs its TEXT as well: the gate read `meanSqi` as UNBOUND in this lane while the Node lane bound
     it off the render site, so one lane asked for a baseline the other lane refuses (2026-11-25, unit
@@ -873,7 +879,7 @@ async function main(){
   }
   // doc artifacts for the cohesion-badge single-source group (engine ≡ mirror ≡ reference)
   const docs = {};
-  await Promise.all([['dex-badges.css','dex-badges.css'],['OxyDex Reference.html','OxyDex Reference.html'],['ECGDex Reference.html','ECGDex Reference.html'],['PpgDex Reference.html','PpgDex Reference.html'],['CPAPDex Reference.html','CPAPDex Reference.html'],['PulseDex Reference.html','PulseDex Reference.html'],['HRVDex Reference.html','HRVDex Reference.html'],['GlucoDex Reference.html','GlucoDex Reference.html'],['MotionDex Reference.html','MotionDex Reference.html'],['EEGDex Reference.html','EEGDex Reference.html'],['ORIENTATION.md','ORIENTATION.md'],['THIRD-PARTY.md','THIRD-PARTY.md'],['papers/sensor-trio-nights.html','papers/sensor-trio-nights.html']]
+  await Promise.all([['dex-badges.css','dex-badges.css'],['dex-ui.css','dex-ui.css'],['ecgdex-workstation.css','ecgdex-workstation.css'],['dex-ui-render.js','dex-ui-render.js'],['ecgdex-night-render.js','ecgdex-night-render.js'],['ecgdex-hrv-render.js','ecgdex-hrv-render.js'],['ecgdex-beats-render.js','ecgdex-beats-render.js'],['OxyDex Reference.html','OxyDex Reference.html'],['ECGDex Reference.html','ECGDex Reference.html'],['PpgDex Reference.html','PpgDex Reference.html'],['CPAPDex Reference.html','CPAPDex Reference.html'],['PulseDex Reference.html','PulseDex Reference.html'],['HRVDex Reference.html','HRVDex Reference.html'],['GlucoDex Reference.html','GlucoDex Reference.html'],['MotionDex Reference.html','MotionDex Reference.html'],['EEGDex Reference.html','EEGDex Reference.html'],['ORIENTATION.md','ORIENTATION.md'],['THIRD-PARTY.md','THIRD-PARTY.md'],['papers/sensor-trio-nights.html','papers/sensor-trio-nights.html']]
     // A failed fetch lands as `null`, never as an absent key (CLAUDE.md §∅) — see readDocs().
     .map(async ([k,p]) => { docs[k] = await fetchText(encodeURI(p)); }));
 
@@ -1639,7 +1645,7 @@ function cpapCoimportGroup(){
   const re = CN.ingest({ schema:{ node:'ECGDex' }, recording:{ startEpochMs:t0, durationMin:360 },
     hrv:{ time:{ rmssd:34, sdnn:50 }, frequency:{ respRateEpochStats:{ median:14, sd:2.5 } } },
     apnea:{ cvhrIndex:7.0, estimatedAHI:{ value:8, band:'moderate' } },
-    cardiorespiratory:{ plvBaseline:0.6, plvDuringSurges:0.4 },
+    cardiorespiratory:{ crcLink:'shown', plvBaseline:0.6, plvDuringSurges:0.4 },
     ganglior_events:[ { impulse:'autonomic_surge', tMs:t0 + 108000 } ] }, 'ecg.json');
   add(g, 'ingests ECGDex export', re && re.node === 'ECGDex' && re.count === 1, JSON.stringify(re));
   // pairing by overlap

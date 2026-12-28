@@ -2653,6 +2653,7 @@ function adaptEnvelopeNode(json, node, filename) {
          segmentsOverlap). Null for every node that records continuously, which is all of them today
          except HRVDex — the envelope path is unchanged for those. */
       coverage: (json.recording && json.recording.coverage) || null,
+      .../** @type {any} */ (_endingOf(json.recording) ? { ending: _endingOf(json.recording) } : {}),
       /* FINISHED-WORK-IMPROVEMENTS §A 2b — RTC verification fields the source node's export declares
          when a `*_rtclog.csv` sidecar was matched (see 2a in oxydex-dsp.js). Carried onto the rec so
          the clock-skew path can DECLARE (not silently correct) a large `|rtcOffsetS|` as a finding
@@ -3523,6 +3524,7 @@ function adaptOxyDex(json, filename) {
     }
     // §8 — consume the per-instance lineage where the night carries it; a legacy night adds no key.
     var _meas = consumeMeasurements(n, { odi4: summary.odi4, meanSpo2: summary.meanSpo2, hypoxicBurden: summary.hypoxicBurden, t90: stats.t90pct != null ? stats.t90pct : null });
+    var _end = _endingOf(n) || (nights.length === 1 && json && !Array.isArray(json) ? _endingOf(json.recording) : null);
     recs.push({
       uid: 'OxyDex@' + (t0Ms || 'n' + ni),
       node: 'OxyDex',
@@ -3544,6 +3546,7 @@ function adaptOxyDex(json, filename) {
          a 2-segment night read as recordedFrac 1. A multi-night export declares no top-level block
          (oxydex-app.js `_aCov`), so the top-level read is single-night only. */
       coverage: n.coverage || (nights.length === 1 && json && !Array.isArray(json) && json.recording && json.recording.coverage) || null,
+      ...(_end ? { ending: _end } : {}),
       // The declared clock fields, on the single-night rule that `coverage` above follows.
       timingSource: _clk.timingSource,
       rtcOffsetS: _clk.rtcOffsetS,
@@ -3678,6 +3681,20 @@ var SUMMARY_RANGE = (function () {
   add(0, Infinity, 'glucoseCV lfhf hypoxicBurden movementIndex cvhrEvents wakeMin stagedSleepMin unstagedMin');
   return t;
 })();
+/* HOW A RECORDING ENDED (Tern #29209, Kestrel #29211). A node may write `recording.ending` with `state`
+   (complete, interrupted, unknown), `reason` and `basis`. It moves no number, no weight and no grade.
+   Null when the envelope has no such block. A state that is not in the list reads as unknown, and
+   `complete` needs a basis: a node says it only when the device or the capture host said it. */
+function _endingOf(rec) {
+  var e = rec && rec.ending;
+  if (!e || typeof e !== 'object') return null;
+  var word = function (v) {
+    return typeof v === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(v) ? v : null;
+  };
+  var basis = word(e.basis),
+    state = e.state === 'interrupted' || (e.state === 'complete' && basis) ? e.state : 'unknown';
+  return { state: state, reason: state === 'interrupted' ? word(e.reason) : null, basis: basis };
+}
 /* The smallest and the largest number of a list of any length. `Math.min.apply` throws a RangeError at
    about 130,000 values, and a list of one item per event or per window can be longer (#29270). */
 function _minOf(list) {
@@ -5237,7 +5254,8 @@ function _deviceScoredAuthority(recs, confirmedIndex, ringRecs) {
     ahi: dev,
     reason: nights.length ? null : unknown ? 'cpap-window-unknown' : 'no-cpap-night-overlap',
     nights: nights.map(function (n) {
-      return { startMs: n.startMs, ahi: n.ahi, overlapMin: n.overlapMin };
+      var stop = n.rec.ending && n.rec.ending.state === 'interrupted' ? n.rec.ending : null;
+      return { startMs: n.startMs, ahi: n.ahi, overlapMin: n.overlapMin, ...(stop ? { ending: stop } : {}) };
     }),
     components: {
       central: cs.centralIndex != null ? cs.centralIndex : null,

@@ -824,24 +824,14 @@ function oxyEcgFusionSection(n, ecg) {
   html += '<div class="ecg-fusion">';
   // chip 8 — CRC-PLV drop during surges (Cardiorespiratory coupling breakdown)
   if (plvB != null && plvS != null) {
-    var plvDrop = +(plvB - plvS).toFixed(3),
-      plvOk = plvS < plvB;
+    /* A fall of any size gave a green chip here, and no fall "looked non-respiratory". Two values with no link differ by
+       chance, so the chip shows both and draws no conclusion on the surges (#29537). */
     html +=
-      '<div class="efz-chiprow"><span class="efz-chip ' +
-      (plvOk ? 'ok' : '') +
-      '">' +
-      (plvOk ? '✓' : '•') +
-      ' CRC-PLV ' +
-      (plvOk ? 'drops' : 'holds') +
-      ' during surges &nbsp;' +
-      '<b>' +
+      '<div class="efz-chiprow"><span class="efz-chip">CRC-PLV outside → in surges &nbsp;<b>' +
       plvB.toFixed(3) +
       ' → ' +
       plvS.toFixed(3) +
-      '</b>' +
-      (plvOk ? ' (−' + plvDrop.toFixed(3) + ')' : '') +
-      '</span><span class="efz-chip-note">' +
-      (plvOk ? 'cardiorespiratory coupling weakens during autonomic surges — consistent with arousal-driven events' : 'coupling held through surges — surges look non-respiratory') +
+      '</b></span><span class="efz-chip-note">the two can differ by chance, so this says nothing about the cause of the surges' +
       (crPlv != null ? ' · whole-night CRC-PLV ' + crPlv : '') +
       '</span></div>';
   }
@@ -1211,11 +1201,13 @@ function buildFullMetricsTable(n) {
 
   // ── SpO₂ ──
   sec('Oxygen Saturation (SpO₂)');
-  r('Mean SpO₂', _oxyFmt(s.meanSpo2, 1), '%', '≥94', _oxySev(94, 92, s.meanSpo2), 'Whole-night average');
-  r('Min SpO₂', _oxyFmt(s.minSpo2), '%', '≥88', _oxySev(90, 85, s.minSpo2), 'Lowest sample');
+  r('Mean SpO₂', _oxyFmt(s.meanSpo2, 1), '%', '≥95', _oxySev(95, 92, s.meanSpo2), 'Whole-night average');
+  r('Min SpO₂', _oxyFmt(s.minSpo2), '%', '≥90', _oxySev(90, 85, s.minSpo2), 'Lowest sample');
   r('Max SpO₂', _oxyFmt(s.maxSpo2), '%', '—');
-  r('SpO₂ Std Dev', _oxyFmt(s.spo2Std, 2), '%', '<1.5', _oxySev(1, 1.5, s.spo2Std, true), 'Signal stability');
-  r('T95 (time <95%)', _oxyFmt(s.t95pct, 1), '%', '<10', _oxySev(5, 10, s.t95pct, true), 'Share of measured SpO₂ time below 95%');
+  r('SpO₂ Std Dev', _oxyFmt(s.spo2Std, 2), '%', '≤1', _oxySev(1, 1.5, s.spo2Std, true), 'Signal stability');
+  // The guide and the T95 cards start a warning at 5 and the bad band at 15, so the limits here are exclusive.
+  var t95 = _oxyNum(s.t95pct);
+  r('T95 (time <95%)', _oxyFmt(s.t95pct, 1), '%', '<5', t95 == null ? '' : t95 < 5 ? 'ok' : t95 < 15 ? 'warn' : 'bad', 'Share of measured SpO₂ time below 95%');
   r('T90 (time <90%)', _oxyFmt(s.t90pct, 2), '%', '—', '', 'Clinically watched threshold');
 
   // ── Desaturation index ──
@@ -1226,7 +1218,7 @@ function buildFullMetricsTable(n) {
       _oxyFmt(n.odi4.rate, 1),
       '/h',
       '<5',
-      _oxyOdiShownBand(n.odi4) == null ? '' : _oxySev(5, 15, n.odi4.rate, true),
+      { good: 'ok', warn: 'warn', bad: 'bad' }[_oxyAdult(_oxyOdiShownBand(n.odi4), null)] || '',
       [n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop'].concat(oxyFallsLeftOut(n.odi4)).join(' · ')
     );
   }
@@ -1292,7 +1284,7 @@ function buildFullMetricsTable(n) {
         n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : n.karv.readinessColor === 'bad' ? 'bad' : '',
         (n.karv.readinessTier || n.karv.readinessRefusedText || 'Not scored') + (n.karv.readinessDriver ? ' · ' + n.karv.readinessDriver : '')
       );
-    if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '≥35', _oxySev(42, 35, n.vo2est.vo2est), n.vo2est.refusedText || n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
+    if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '—', '', n.vo2est.refusedText || n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
   }
 
   // ── ECG-paired (real) ──

@@ -1283,7 +1283,8 @@ import './glucodex-profile.js';
       } else slopeReason = s.reason;
     }
     const surgeEsc = json.apnea && json.apnea.surgeEscalationPct != null ? json.apnea.surgeEscalationPct : null;
-    const coupling = json.cardiorespiratory && json.cardiorespiratory.couplingStrength != null ? json.cardiorespiratory.couplingStrength : null;
+    /* `couplingStrength` is not read, in no export of any age. Its weights had no source, and a record with no link
+       added a high risk from chance alone (#29537, Tern #29580 point 5). */
     const cvhrIdx = json.apnea ? json.apnea.cvhrIndex : null;
     const ecgStartMs = (json.recording && json.recording.startEpochMs) || json.t0Ms || null;
     /* §∅ (Tern batch 134 F1) — a night verdict needs a SPAN, so the end is read here, beside the
@@ -1446,12 +1447,6 @@ import './glucodex-profile.js';
       parts.push(surgeRisk);
       w.push(0.2);
     }
-    let couplingRisk = null;
-    if (coupling != null) {
-      couplingRisk = clamp(1 - coupling, 0, 1);
-      parts.push(couplingRisk);
-      w.push(0.2);
-    } // low coupling = dysfunction
     const wsum = w.reduce((a, b) => a + b, 0) || 1;
     const autoRisk = parts.length ? +(parts.reduce((a, b, i) => a + b * w[i], 0) / wsum).toFixed(3) : null;
 
@@ -1598,8 +1593,6 @@ import './glucodex-profile.js';
       slopeRisk,
       surgeEsc,
       surgeRisk,
-      coupling,
-      couplingRisk,
       cvhrIdx,
       autoRisk,
       glyVar,
@@ -1621,7 +1614,7 @@ import './glucodex-profile.js';
       glucoseAutonomicCorrelationReason,
       ecgStartMs,
       morph,
-      inputs: { usedSlope: slope != null, usedSurge: surgeEsc != null, usedCoupling: coupling != null, usedMorphology: morph != null, nEpochs: epochs.length },
+      inputs: { usedSlope: slope != null, usedSurge: surgeEsc != null, usedMorphology: morph != null, nEpochs: epochs.length },
       events
     };
   }
@@ -1655,7 +1648,6 @@ import './glucodex-profile.js';
       `<div class="gang-pill"${f.slope != null ? ` style="border-color:${f.slopeRisk > 0.55 ? UI.COLORS.amber : UI.COLORS.dim}"` : ''}><b>bσ(lnRMSSD) slope</b> ${f.slope != null ? (f.slope > 0 ? '+' : '') + f.slope + '/h' : '—' + (f.slopeReason ? ' · ' + (SLOPE_WHY[f.slopeReason] || f.slopeReason) : '')}${f.slopeRecomputed ? ' · recomputed from ' + f.slopeWindows + ' windows' : ''}</div>`
     );
     if (f.surgeEsc != null) vec.push(`<div class="gang-pill">surge escalation <b>${f.surgeEsc > 0 ? '+' : ''}${f.surgeEsc}%</b></div>`);
-    if (f.coupling != null) vec.push(`<div class="gang-pill">CR coupling <b>${f.coupling}</b> · inv ${(1 - f.coupling).toFixed(2)}</div>`);
     vec.push(`<div class="gang-pill" style="border-color:${col};color:${col}"><b>autonomic risk ${f.autoRisk != null ? f.autoRisk : '—'}</b></div>`);
 
     // 2D plane point (autonomic × glycemic)
@@ -1727,7 +1719,7 @@ import './glucodex-profile.js';
       <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> — · one ECG night gives no correlation</div>
       <div class="gang-pill">producer-side</div>
     </div>
-    <div class="q-note" style="margin-top:10px">${concTxt} ${f.alignNote} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed from this export's epochs as the trend of the SD of ln RMSSD in each 30-minute window</b>, because the export carried no slope" : ''}${f.surgeEsc != null || f.coupling != null ? ', corroborated by ' + [f.surgeEsc != null ? 'late-night CVHR surge escalation' : null, f.coupling != null ? 'cardiorespiratory coupling' : null].filter(Boolean).join(' & ') : ''}.
+    <div class="q-note" style="margin-top:10px">${concTxt} ${f.alignNote} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed from this export's epochs as the trend of the SD of ln RMSSD in each 30-minute window</b>, because the export carried no slope" : ''}${f.surgeEsc != null ? ', corroborated by late-night CVHR surge escalation' : ''}.
     <b>The handshake is bidirectional:</b> GlucoDex emits <code>nocturnal_glucose_risk</code> and <code>glucose_autonomic_correlation</code> back onto the bus. The second event carries the concordance word and no correlation, because one ECG night has none. <span style="opacity:.7">Directional, not diagnostic — the same honesty bar as ECGDex's est-AHI. No insulin-dosing advice.</span></div>`;
     $('fusionCard').className = 'card';
   }
@@ -1946,7 +1938,7 @@ import './glucodex-profile.js';
               '0–1',
               '—',
               f.autoRisk == null ? 'neutral' : f.autoRisk < 0.45 ? 'ok' : f.autoRisk < 0.6 ? 'warn' : 'bad',
-              'slope' + (f.slopeRecomputed ? '(recomputed)' : '') + ' + surge + coupling'
+              'slope' + (f.slopeRecomputed ? '(recomputed)' : '') + ' + surge'
             ],
             [
               'bσ(lnRMSSD) slope',

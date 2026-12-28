@@ -28,6 +28,8 @@
  *   GAP_STEP_SEC = 2, so only a step OVER 2 s is a gap; `_has(v) = v != null && isFinite(v)`
  *   computeDataGaps   refuses under 2 rows; `maxGap` labels at > 120 s and > 10 s
  *   computeHRFlatlines / computeSpO2Ceiling / computeHRCV  all refuse under 60 rows
+ *   computeHRFlatlines  refuses again under 60 MEASURED rows; labels long at a run of >= 300 s
+ *   computeSpO2Ceiling  labels a sensor lift at a run of >= 600 s, or at >= 10 % of the record
  *   computeHRCV       refuses again under 60 MEASURED rows, and on a mean of 0
  *
  * ── WHY THE CASES SIT ON BOUNDARIES RATHER THAN BEING REALISTIC ───────────────────────────────
@@ -201,12 +203,16 @@ function mk(n, opt) {
 const headFlat = (k) => (i) => (i < k ? 60 : 60 + ((i % 2) + 1) * 3);
 const tailFlat = (lead) => (i) => (i < lead ? 60 + ((i % 2) + 1) * 3 : 72);
 /* Five runs of exactly `k`, each closed by one differing row, so flatlineCount lands on a chosen
-   integer — the only way to sit ON `flatCount > 5` rather than far past it. */
+   integer. The label asks `flatCount > 0` only; the count itself is in the output, so a run that is
+   lost or split still moves it. The LENGTH of a run sets the long label: see `oneRun`. */
 const nRuns = (runs, k) => (i) => {
   const block = Math.floor(i / (k + 1));
   const within = i % (k + 1);
   return block < runs ? (within < k ? 60 + block : 90 + block) : 40 + (i % 2) * 11;
 };
+/* One run of exactly `k` equal beats from row 10, with alternating rows on both sides. The long label
+   reads the length of the longest run (`maxFlat >= 300`), so a case must sit on 300 itself. */
+const oneRun = (k) => (i) => (i >= 10 && i < 10 + k ? 72 : 60 + (i % 2));
 /* `spo2` at the ceiling for exactly `k` samples starting at `from`, measured and below it elsewhere.
    `99` is the boundary itself: `>= 99` and `> 99` part only on a sample of exactly 99. */
 const ceilRun =
@@ -249,6 +255,7 @@ const GAP_CASES = [
   [mk(5, { tNullAt: [2] })], //                          one absent stamp mid-series
   [mk(5, { tNullAt: [0] })], //                          absent FIRST stamp — `_spanSec`'s own guard
   [mk(5, { tNullAt: [4] })], //                          absent LAST stamp
+  [mk(5, { tNullAt: [0], stepAt: { 3: 21 } })], //       absent FIRST stamp AND a gap — the assumed span is `n + totalGap`
   [mk(61, { stepAt: { 30: 300 } })], //                  a night-shaped case with one 5-minute gap
   [mk(4, { stepAt: { 2: -10 } })], //                    time running BACKWARDS — dt negative
   [null],
@@ -266,12 +273,17 @@ const FLAT_CASES = [
   [mk(70, { hrAt: tailFlat(40) })], //                   a run of 30 that REACHES the last row
   [mk(69, { hrAt: tailFlat(40) })], //                   the same tail one row shorter — 29
   [mk(124, { hrAt: nRuns(4, 30) })], //                  flatlineCount 4
-  [mk(155, { hrAt: nRuns(5, 30) })], //                  EXACTLY 5 — the `flatCount > 5` edge
-  [mk(186, { hrAt: nRuns(6, 30) })], //                  6 — over it
+  [mk(155, { hrAt: nRuns(5, 30) })], //                  flatlineCount 5
+  [mk(186, { hrAt: nRuns(6, 30) })], //                  flatlineCount 6
   [mk(130, { hrAt: nRuns(2, 30) })], //                  two runs of EQUAL length — `run > maxFlat` ties
-  [mk(70, { hrAt: (i) => (i < 35 ? null : 60) })], //    null === null holds a run together
-  [mk(70, { hrAt: (i) => (i < 35 ? NaN : 60) })], //     NaN === NaN never does
+  [mk(70, { hrAt: (i) => (i < 35 ? null : 60) })], //    35 measured — under the floor on MEASURED rows
+  [mk(70, { hrAt: (i) => (i < 35 ? NaN : 60) })], //     the same with non-finite rows
   [mk(70, { hrAt: (i) => (i % 31 === 0 ? 99 : 60) })], // runs of 30 broken by one row each
+  [mk(70, { hrAt: (i) => (i < 11 ? null : 60) })], //    59 measured of 70 — just under the measured floor
+  [mk(70, { hrAt: (i) => (i < 10 ? null : 60) })], //    EXACTLY 60 measured — the `nMeasured < 60` edge
+  [mk(400, { hrAt: oneRun(299) })], //                   a run of 299 — just under the long label
+  [mk(400, { hrAt: oneRun(300) })], //                   EXACTLY 300 — the `maxFlat >= 300` edge
+  [mk(400, { hrAt: oneRun(310) })], //                   310 — over it
   [null]
 ];
 
@@ -287,11 +299,19 @@ const CEIL_CASES = [
   [mk(70, { spo2At: ceilRun(65, 5) })], //               a run of 5 that REACHES the last row
   [mk(70, { spo2At: ceilRun(66, 4) })], //               the same tail one sample shorter
   [mk(70, { spo2At: ceilRuns(2, 6) })], //               two runs of EQUAL length — `run > maxCeil` ties
-  [mk(70, { spo2At: ceilRuns(3, 6) })], //               EXACTLY 3 runs — the label edge
-  [mk(70, { spo2At: ceilRuns(4, 6) })], //               4 runs — over it
+  [mk(70, { spo2At: ceilRuns(3, 6) })], //               3 runs — ceilingRuns 3
+  [mk(70, { spo2At: ceilRuns(4, 6) })], //               4 runs — ceilingRuns 4
   [mk(70, { spo2At: (i) => (i % 2 ? null : 99) })], //   absent samples break every run
   [mk(70, { spo2At: (i) => (i % 2 ? NaN : 99) })], //    non-finite samples do too
   [mk(70, { spo2At: () => null })], //                   nothing measured at all
+  // 7000 rows hold a run of 600 under 10 %, so only the LENGTH arm can fire on the next three
+  [mk(7000, { spo2At: ceilRun(10, 599) })], //           599 — just under the long label
+  [mk(7000, { spo2At: ceilRun(10, 600) })], //           EXACTLY 600 — the `maxCeil >= 600` edge
+  [mk(7000, { spo2At: ceilRun(10, 610) })], //           610 — over it
+  // 100 rows make the share a whole number, so only the SHARE arm can fire on the next three
+  [mk(100, { spo2At: ceilRun(10, 9) })], //              9 % — just under the share cut
+  [mk(100, { spo2At: ceilRun(10, 10) })], //             EXACTLY 10 % — the `>= 10` edge
+  [mk(100, { spo2At: ceilRun(10, 11) })], //             11 % — over it
   [null]
 ];
 

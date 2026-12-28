@@ -221,6 +221,12 @@ function escaperSets(escapers) {
    FAILS the gate rather than sitting there. */
 export const ALLOW = [
   {
+    file: 'capture-host/workbench.js',
+    match: '$(id).innerHTML = html',
+    reason:
+      'the ONE write of the page: `put(id, html)`. Read 2026-12-28, each caller: a text from the box, a file name or an error message passes `esc` (the monitor\'s own) where its template takes it; a text cut from the monitor\'s drawn strip is escaped there, and `plain` drops its tags and escapes a "<" that stays; the rest are constants and `toFixed` numbers. `test_a_text_from_the_box_cannot_become_markup` plants a tag in each named field'
+  },
+  {
     file: 'ecgdex-render.js',
     match: 'el.innerHTML = head + \'<div class="ov-none">No beat was detected in this recording.</div>\'',
     reason: 'the beat panel of the first screen with no beat. `head` is the literal two lines above: an icon of the page sprite and two words.'
@@ -247,6 +253,57 @@ export const ALLOW = [
     file: 'ecgdex-render.js',
     match: 'el.innerHTML = loadHtml',
     reason: 'the load panel. loadHtml holds literal markup, one estimate in whole seconds and one of three literal titles. The load message is only tested against a pattern, never printed.'
+  },
+  {
+    file: 'ecgdex-night-render.js',
+    match: 'el.innerHTML = block',
+    reason:
+      'the time axis of the Whole Night page. block holds literal markup, the literals of LANES, coordinates that it calculates from finite numbers, and clock times. A breathing label, a gap reason and a stage word pass esc or are literals of the file. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-night-render.js',
+    match: "$('tlv-' + def.id).innerHTML = value",
+    reason: 'the value of one lane at the selected time. The value and the gap reason pass esc, which escapes five characters. The unit and the lane name are literals of LANES.'
+  },
+  {
+    file: 'ecgdex-night-render.js',
+    match: 'list.innerHTML = notes(r)',
+    reason: 'the counts below the time axis. notes prints counts as escaped numbers, literal labels, literal page names and badge markup. No file name reaches it.'
+  },
+
+  {
+    file: 'ecgdex-hrv-render.js',
+    match: 'more.innerHTML = html',
+    reason:
+      'the two trends of the HR Variability page. trend prints literal titles, evBadge markup of two literal labels, and lineChart over the numbers of the 5-minute windows. The two formatters give Number.toFixed and a literal unit. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-hrv-render.js',
+    match: 'dist.innerHTML = html',
+    reason:
+      'the distribution of the beat intervals. histogram prints coordinates and axis values that it calculates from finite numbers, and literal markup. The badge label is a literal. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-beats-render.js',
+    match: 'top.innerHTML = row',
+    reason:
+      'the tiles of the Beats & Rhythm page. tiles prints literal names, evBadge markup of literal labels, and counts of the analysis through Number.toLocaleString. The rhythm tile prints one of three literal words and two numbers. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-beats-render.js',
+    match: 'host.innerHTML = body',
+    reason:
+      'the map of the beats through the night. night prints coordinates that it calculates from finite times, literal lane names and clock marks from a finite start time. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-beats-render.js',
+    match: 'dot.innerHTML = html',
+    reason: 'the plot of the interval before and after each beat. scatter prints whole coordinates, axis values that it calculates from finite numbers, and literal markup.'
+  },
+  {
+    file: 'ecgdex-beats-render.js',
+    match: 'shape.innerHTML = html',
+    reason: 'the distribution of the match to the typical beat. match prints coordinates and counts that it calculates from finite numbers, and literal markup.'
   },
   {
     file: 'hrvdex-render.js',
