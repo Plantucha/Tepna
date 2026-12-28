@@ -1161,13 +1161,22 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return '<div class="card">' + cardHead('Cross-Metric Read', 'does the story hang together?', 'residualAHI') + rows + '</div>';
   }
 
+  /* The counts of the pill are those of the file that is cut, and the pill names that file. A header with
+     no record count gives no total, so the pill then shows no share. */
+  var CP_CUT_FILE = { PLD: 'pressure file', BRP: 'flow file', SA2: 'oximeter file' };
+  function _cpCutPill(s) {
+    if (!s.truncated) return '';
+    var c = s.cutFile || s;
+    var share = c.numRecords > c.recordsRead ? ' ' + c.recordsRead + '/' + c.numRecords : '';
+    return ' <span class="pill pill-yellow">partial' + (CP_CUT_FILE[c.file] ? ' ' + CP_CUT_FILE[c.file] : '') + share + '</span>';
+  }
   function sessionsCard(night) {
     var rows = (night.sessions || [])
       .map(function (s, i) {
         var gap = (night.offMaskGaps || []).filter(function (g) {
           return g.afterIdx === i;
         })[0];
-        var trunc = s.truncated ? ' <span class="pill pill-yellow">partial ' + s.recordsRead + '/' + s.numRecords + '</span>' : '';
+        var trunc = _cpCutPill(s);
         var line =
           '<div class="sess-row">' +
           '<span class="sess-tag">S' +
