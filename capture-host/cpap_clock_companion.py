@@ -985,7 +985,7 @@ def _prior_zone(datalog: str, nights, night: str) -> int | None:
 
 
 def _doc_bytes(doc: dict) -> bytes:
-    return (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode("utf-8")
+    return (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode()
 
 
 def _same_doc(night_dir: str, doc: dict) -> bool:
