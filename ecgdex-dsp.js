@@ -6067,7 +6067,16 @@
        record and the whole record otherwise. */
     const sd2Base = _pcRep ? 'representative-5min-gaps-removed' : 'whole-record-gaps-removed';
 
-    prog(92, 'CVHR / apnea detection…');
+    /* The four figures below are final here. The page shows them while the rest of the analysis runs. */
+    prog(92, 'CVHR / apnea detection…', {
+      dispHr: _dw(dispHr),
+      dispRm: _zs(dispRm),
+      dispSd: _dw(dispSd),
+      dispBasis,
+      hr: _iv(hr),
+      analyzablePct: nnRes.analyzablePct,
+      analyzablePctReason: nnRes.analyzablePctReason
+    });
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
     /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
     const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {

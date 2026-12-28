@@ -107435,6 +107435,329 @@
         'no catch around the async worker body'
       );
     });
+    /* ══ THE ANALYSIS LANE ═══════════════════════════════════════════════════════════════════════════
+       The worker runs the page's own modules. A module that is not on its list changes the result with
+       no error, so the list is held against what the listed modules read. The queue, the refusals and
+       the staged drawing run here on a hand-made worker. ═══════════════════════════════════════════ */
+    group('ECGDex analysis lane — the worker holds every module, and the page takes over when it refuses', 'ecgdex-app · worker · load panel · known-answer', function (T) {
+      var src = env.sources || {},
+        app = src['ecgdex-app.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '',
+        ECG = env.ECGDSP,
+        UI = env.ECGUI;
+      if (!app.trim() || !ECG) {
+        T.skip('the ECGDex analysis lane', 'ecgdex-app.js or ECGDSP is not in this runner');
+        return;
+      }
+      var a = app.indexOf('  const LANE_SCRIPTS = ['),
+        z = app.indexOf('\n  // ═', a),
+        d0 = app.indexOf('  let _draw = null;'),
+        d1 = app.indexOf('  function renderAll(r) {', d0);
+      T.ok('the lane and the staged drawing are extractable', a > 0 && z > a && d0 > z && d1 > d0, [a, z, d0, d1].join());
+      if (!(a > 0 && z > a && d0 > z && d1 > d0)) return;
+      var world = function (opt) {
+        var w = { workers: [], timers: [], said: [], log: [] };
+        var W = function () {
+          if (opt.throwNew) throw new Error('blocked');
+          this.dead = false;
+          w.workers.push(this);
+        };
+        W.prototype.terminate = function () {
+          this.dead = true;
+        };
+        W.prototype.postMessage = function (m) {
+          if (opt.throwPost) throw new Error('cannot clone');
+          this.sent = m;
+        };
+        w.api = new Function(
+          'document,URL,Blob,Worker,DSP,progress,setTimeout,$,_loadQueue',
+          app.slice(a, z) +
+            '\n' +
+            app.slice(d0, d1).replace('drawSteps(r)', 'r.steps.slice()') +
+            '\nreturn { away: analyzeAway, stop: _laneStop, cols: _accColumns, body: _laneBody, scripts: LANE_SCRIPTS, needs: LANE_NEEDS, facts: ACC_FACTS, sq: _sqReady, draw: drawInTurns, rest: drawRest };'
+        )(
+          {
+            querySelector: function () {
+              return opt.unbuilt ? null : { textContent: 'x' };
+            },
+            getElementById: function () {
+              return null;
+            }
+          },
+          {
+            createObjectURL: function () {
+              return 'blob:x';
+            }
+          },
+          function () {},
+          W,
+          {
+            analyzeSettled: function (rec) {
+              w.log.push('page:' + rec.id);
+              if (rec.bad) throw new Error('no beats');
+              return { id: rec.id };
+            }
+          },
+          function (p, m) {
+            w.said.push([p, m]);
+          },
+          function (f) {
+            w.timers.push(f);
+          },
+          function () {
+            return { classList: { remove: function () {} }, textContent: '' };
+          },
+          []
+        );
+        w.go = function (rec, live) {
+          w.api.away(
+            rec,
+            null,
+            live ||
+              function () {
+                return true;
+              },
+            function (r, lane) {
+              w.log.push(lane + ' done:' + r.id);
+            },
+            function (e) {
+              w.log.push('fail:' + rec.id + ':' + e.message);
+            }
+          );
+        };
+        w.done = function (i, id) {
+          w.workers[i].onmessage({ data: { type: 'done', r: { id: id, int16: null }, sq: { q: id }, same: { int16: true, deviceACC: false } } });
+        };
+        return w;
+      };
+      var list = world({}).api;
+
+      // 1 · completeness: the module that sets each global a listed module reads is on the list too
+      if (html.trim()) {
+        var all = [],
+          m,
+          re = /<script (?:type="module" )?src="([^"]+)"/g;
+        while ((m = re.exec(html))) all.push(m[1]);
+        T.ok('control · the page names its modules', all.length > 25, String(all.length));
+        var maker = {};
+        all.forEach(function (f) {
+          var t = src[f] || '',
+            d,
+            r2 = /\b(?:global|root|window|w|g|self)\.([A-Z][A-Za-z]+) = /g;
+          while ((d = r2.exec(t))) if (!maker[d[1]]) maker[d[1]] = f;
+        });
+        T.ok('control · the sources of the page are readable', maker.ECGDSP === 'ecgdex-dsp.js' && maker.DexExport === 'dex-export.js', JSON.stringify(maker).slice(0, 300));
+        var out = [];
+        list.scripts.forEach(function (f) {
+          var t = (src[f] || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+          Object.keys(maker).forEach(function (n) {
+            if (list.scripts.indexOf(maker[n]) < 0 && new RegExp('\\b' + n + '\\b').test(t)) out.push(f + ' reads ' + n + ' of ' + maker[n]);
+          });
+        });
+        T.eq('each module that a listed module reads is on the list', out, []);
+        T.eq(
+          'the worker needs one global of each listed module, and names no other',
+          list.needs
+            .map(function (n) {
+              return maker[n];
+            })
+            .sort(),
+          list.scripts
+            .filter(function (f) {
+              return f !== 'tools/seqnet-infer.mjs'; // the stager reads it as a module, and it sets no global
+            })
+            .sort()
+        );
+      } else T.skip('the module list against the page source', 'ECGDex.src.html is not in this runner');
+
+      // 2 · the body of the worker, on made-up rows: same result as the page, and a refusal with a global absent
+      var realm = function (drop) {
+        var r = { posts: [] };
+        r.postMessage = function (p) {
+          r.posts.push(p);
+        };
+        list.needs.forEach(function (n) {
+          r[n] = n === drop ? undefined : n === 'ECGDSP' ? ECG : {};
+        });
+        list.body(r, list.needs);
+        return r;
+      };
+      var make = function () {
+        return ECG.genSynthetic({ durSec: 6600, scenario: 'overnight' }); // long enough for the median of the epochs
+      };
+      var rec = make(),
+        lane = realm();
+      var cols = list.cols(rec.deviceACC);
+      T.ok('the motion rows travel as four columns', !!cols && cols.x.length === rec.deviceACC.length);
+      lane.onmessage({ data: { rec: Object.assign({}, rec, { deviceACC: null }), acc: cols, scan: null, net: null } });
+      var last = lane.posts[lane.posts.length - 1],
+        page = ECG.analyzeSettled(rec);
+      T.eq('the worker ends with a result', last.type, 'done');
+      if (last.type === 'done') {
+        T.eq('…and leaves the samples and the motion rows with the page', [last.same, last.r.int16, last.r.deviceACC], [{ int16: true, deviceACC: true }, null, null]);
+        last.r.int16 = rec.int16;
+        last.r.deviceACC = rec.deviceACC;
+        T.ok('the result of the worker body is the result of the page, field for field', JSON.stringify(last.r) === JSON.stringify(page), 'the two texts differ');
+      }
+      var early = lane.posts.filter(function (p) {
+        return p.early;
+      });
+      T.eq('control · this record shows the median of its epochs', page.dispBasis, 'epoch-median');
+      T.eq('one step carries the first figures', early.length, 1);
+      if (early.length)
+        ['dispHr', 'dispRm', 'dispSd', 'dispBasis', 'hr', 'analyzablePct'].forEach(function (k) {
+          T.eq('FINAL · the early ' + k + ' is the figure of the result', early[0].early[k], page[k]);
+        });
+      var short = realm('ECGDexStager');
+      short.onmessage({ data: { rec: rec, scan: null, acc: null, net: null } });
+      T.eq('a worker without the stager refuses and names it', [short.posts.length, short.posts[0].type, /ECGDexStager/.test(short.posts[0].message)], [1, 'cannot', true]);
+      T.eq('a row with no finite stamp does not go into a column', list.cols([{ tsMs: null, x: 1, y: 1, z: 1 }]), null);
+      T.eq('…and a row with another field does not', list.cols([{ tsMs: 1, x: 1, y: 1, z: 1, t: 2 }]), null);
+      var accText = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var i = 0; i < 60; i++) accText.push('2026-01-10T22:00:0' + Math.floor(i / 10) + '.' + (i % 10) + '00;' + (1e15 + i * 1e8) + ';10;20;' + (980 + (i % 3)));
+      var parsed = ECG.parseDeviceACC(accText.join('\n'));
+      T.ok('control · the made-up motion file parses', !!parsed.acc && parsed.acc.length === 60);
+      if (parsed.acc)
+        T.eq(
+          'each fact that the parser writes on the rows travels',
+          Object.keys(parsed.acc).filter(function (k) {
+            return !/^\d+$/.test(k) && list.facts.indexOf(k) < 0;
+          }),
+          []
+        );
+
+      // 3 · one at a time and in order; each refusal runs the same call on the page
+      var w = world({});
+      w.go({ id: 1, int16: 7 });
+      w.go({ id: 2 });
+      T.eq('the second analysis waits for the first', w.workers.length, 1);
+      w.workers[0].onmessage({ data: { type: 'progress', pct: 100, msg: 'Done' } });
+      T.eq('the end of the analysis is not the end of the load', w.said, []);
+      w.done(0, 1);
+      w.done(1, 2);
+      T.eq('two analyses end in order, each in its own worker', [w.log, w.workers[0].dead, w.workers[1].dead], [['worker done:1', 'worker done:2'], true, true]);
+      [
+        ['a worker that cannot start', { throwNew: true }, null],
+        ['an unbuilt page', { unbuilt: true }, null],
+        ['a recording that cannot travel', { throwPost: true }, null],
+        ['a worker that refuses', {}, { data: { type: 'cannot', message: 'x' } }],
+        ['a worker that dies', {}, 'error']
+      ].forEach(function (c) {
+        var q = world(c[1]);
+        q.go({ id: 1 });
+        if (c[2] === 'error') q.workers[0].onerror({ message: 'x' });
+        else if (c[2]) q.workers[0].onmessage(c[2]);
+        T.eq('PAGE · ' + c[0] + ' leaves the analysis to the page', q.log, ['page:1', 'page done:1']);
+      });
+      var fn = world({});
+      fn.go({ id: 1, devMsAt: function () {} });
+      T.eq('PAGE · a recording with a clock function stays on the page', [fn.workers.length, fn.log], [0, ['page:1', 'page done:1']]);
+      var err = world({});
+      err.go({ id: 1 });
+      err.go({ id: 2 });
+      err.workers[0].onmessage({ data: { type: 'error', message: 'Too few R-peaks' } });
+      err.done(1, 2);
+      T.eq('a refused recording names itself, and the next one runs', err.log, ['fail:1:Too few R-peaks', 'worker done:2']);
+      var cl = world({}),
+        alive = true;
+      var isAlive = function () {
+        return alive;
+      };
+      cl.go({ id: 1 }, isAlive);
+      cl.go({ id: 2 }, isAlive);
+      alive = false;
+      cl.api.stop();
+      cl.done(0, 1);
+      T.eq('CLEAR · it ends the worker, and a late answer shows nothing', [cl.log, cl.workers.length, cl.workers[0].dead], [[], 1, true]);
+      alive = true;
+      cl.go({ id: 3 });
+      cl.done(0, 1);
+      cl.go({ id: 4 });
+      T.eq('CLEAR · a late answer does not open the lane that the next recording holds', cl.workers.length, 2);
+      cl.done(1, 3);
+      T.eq('CONTROL · the next recording runs', cl.log, ['worker done:3']);
+
+      // 4 · the drawing: one card for each turn, the page opens last
+      var dr = world({}),
+        step = function (n) {
+          return function () {
+            dr.log.push(n);
+          };
+        };
+      dr.api.draw({ steps: [step('a'), step('b')] }, step('open'));
+      T.eq('no card draws in the turn of the result', dr.log, []);
+      dr.timers.shift()();
+      T.eq('one turn draws one card', dr.log, ['a']);
+      dr.api.rest();
+      T.eq(
+        'a print draws the rest at once, and then the page opens',
+        [dr.log, dr.said[dr.said.length - 1]],
+        [
+          ['a', 'b', 'open'],
+          [100, 'Done']
+        ]
+      );
+      while (dr.timers.length) dr.timers.shift()();
+      T.eq('…and nothing draws two times', dr.log, ['a', 'b', 'open']);
+      // the print block below the app is copied between the apps and cannot see the drawing: `init` holds the hook
+      var i0 = app.indexOf('\n  function init() {'),
+        i1 = app.indexOf('\n  }\n', i0),
+        appEnd = app.indexOf('\n})();', i0),
+        hook = "window.addEventListener('beforeprint', () => drawRest());";
+      T.ok('the app hooks the print inside `init`', i0 > 0 && app.slice(i0, i1).indexOf(hook) > 0, 'init at ' + i0);
+      T.eq('…and no code after the app names the drawing', app.slice(appEnd).indexOf('drawRest'), -1);
+      dr.log = [];
+      dr.api.draw({ steps: [step('c'), step('d')] }, step('open'));
+      dr.api.stop();
+      while (dr.timers.length) dr.timers.shift()();
+      T.eq('CLEAR · a drawing that waits for its turn ends', dr.log, []);
+      dr.said = [];
+      var threw = false;
+      dr.api.draw(
+        {
+          steps: [
+            function () {
+              throw new Error('card');
+            }
+          ]
+        },
+        step('open')
+      );
+      dr.said.length = 0;
+      try {
+        dr.timers.shift()();
+      } catch (_e) {
+        threw = true;
+      }
+      T.eq('a card that throws is not hidden, and the load panel closes', [threw, dr.log], [true, []]);
+
+      // the quality table that the worker built is read once, because a companion that loads later changes the result
+      var sqA = app.indexOf('  function _sqObject(r) {'),
+        sqZ = app.indexOf('\n  }\n', sqA) + 5,
+        res = {},
+        store = new WeakMap(),
+        built = 0;
+      T.ok('control · _sqObject is extractable', sqA > 0 && sqZ > sqA);
+      var kit = {
+        buildNodeExport: function () {
+          built++;
+          return { signalQuality: { q: 'page' } };
+        }
+      };
+      var sqObject = new Function('_sqReady,window,ECGDSP', app.slice(sqA, sqZ) + '\nreturn _sqObject;')(store, { ECGDSP: kit }, kit);
+      store.set(res, { q: 'worker' });
+      T.eq('the first draw takes the table of the worker, and the next draw builds it again', [sqObject(res).sq.q, built, sqObject(res).sq.q, built], ['worker', 0, 'page', 1]);
+
+      // 5 · no time without a measured pace
+      if (UI && UI.loadLeft) {
+        var size = UI.loadSize('Streaming 40.0 MB…', 10);
+        T.eq('the size of a drop holds the motion file too', size, { kind: 'file', n: 50 });
+        T.eq('no measured pace gives no time', UI.loadLeft({}, size, 0), null);
+        T.eq('a pace of another kind gives no time', UI.loadLeft({ synthetic: 1 }, size, 0), null);
+        T.eq('a measured pace gives the seconds that are left', UI.loadLeft({ file: 0.1 }, size, 1.5), 4);
+        T.eq('a run that is slower than its pace shows no time', UI.loadLeft({ file: 0.1 }, size, 5), null);
+      } else T.skip('the time that is left', 'ECGUI is not in this runner');
+    });
     /* ══ THE LOAD QUEUE MOVES ON AFTER EACH END OF A LOAD (Shrike EQ-1; board #25869, #25883) ═════════
        Only a good analysis removed the head of the queue. One unreadable or empty file then blocked
        every later file, with no message. The gap and seam texts were one list for the page, so a second
@@ -107598,7 +107921,7 @@
           $: function () {
             return { style: {}, textContent: '', classList: { add: function () {}, remove: function () {} } };
           },
-          document: { body: { classList: { add: function () {} } } },
+          document: { body: { dataset: {}, classList: { add: function () {} } } },
           window: {
             ECGDex: {
               loadOwnExport: function () {
@@ -107642,6 +107965,21 @@
           },
           pv: function () {
             return '';
+          },
+          /* the shipped form asks a worker; here the same call runs at once, on the same three guards */
+          analyzeAway: function (rec, _scan, live, onDone, onFail) {
+            if (!live()) return;
+            var r;
+            try {
+              r = deps.DSP.analyzeSettled(rec);
+            } catch (e) {
+              return onFail(e);
+            }
+            onDone(r, 'page');
+          },
+          drawInTurns: function (r, done) {
+            deps.renderAll(r);
+            done();
           },
           renderAll: function (r) {
             w.shown.push(r.rec.text + (r.rec.runs ? ' runs=' + r.rec.runs : '') + (r.rec.seams ? ' seams=' + r.rec.seams : ''));

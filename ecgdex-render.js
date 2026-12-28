@@ -968,6 +968,10 @@ window.evBadge = evBadge;
     return ovTile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '');
   }
   function overviewTiles(r) {
+    return nightTiles(r) + rhythmTile(r);
+  }
+  /* The four tiles that do not need the rhythm screen. */
+  function nightTiles(r) {
     const tile = ovTile;
     const refused = r.epochsRefused || [];
     const ser = (key) =>
@@ -993,8 +997,7 @@ window.evBadge = evBadge;
         '%',
         Number.isFinite(an) ? 'of the recording is analyzable' : absent(r.analyzablePctReason),
         Number.isFinite(an) ? `<div class="ov-meter" aria-hidden="true"><i style="height:${Math.max(0, Math.min(100, an))}%"></i></div>` : ''
-      ) +
-      rhythmTile(r)
+      )
     );
   }
 
@@ -1809,24 +1812,21 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   //  THE LOAD PANEL — page outline, ring, time left
   // ════════════════════════════════════════════════════════════════════════
-  /* The analysis holds the main thread for seconds, and a page that cannot run cannot redraw a counter.
-     So the whole countdown is set up before that: the ring and the digits are CSS transform animations,
-     which the compositor moves on its own. The time is an ESTIMATE from the file sizes. Each finished
-     run corrects the pace of the next one in this page. */
-  const LOAD_S = { base: 0.6, ecgMB: 0.05, accMB: 0.024, synthHour: 1.2 };
-  function loadEstimate(msg, accMB) {
+  /* The analysis runs in a worker, so the ring follows its real steps. A TIME STANDS HERE ONLY WHEN THIS
+     PAGE MEASURED ONE: a finished run gives seconds for each unit of input, and the next run of the same
+     kind reads that pace. The first run shows its share and its step, and no time. */
+  function loadSize(msg, accMB) {
     const mb = /([\d.]+) MB/.exec(msg),
       h = /([\d.]+) h of/.exec(msg);
-    return LOAD_S.base + (mb ? Number(mb[1]) * LOAD_S.ecgMB : h ? Number(h[1]) * LOAD_S.synthHour : 0) + (accMB > 0 ? accMB * LOAD_S.accMB : 0);
+    if (mb) return { kind: 'file', n: Number(mb[1]) + (accMB > 0 ? accMB : 0) };
+    return h ? { kind: 'synthetic', n: Number(h[1]) } : { kind: 'other', n: 0 };
   }
-  function loadRing(sec) {
-    const n = Math.max(1, Math.ceil(sec));
-    let cells = '';
-    for (let i = n; i > 0; i--) cells += `<span>${i}<small>s</small></span>`;
-    return (
-      `<div class="ld-ring" style="--ld-t:${sec.toFixed(2)}s;--ld-n:${n}" aria-hidden="true"><div class="ld-half ld-a"><i></i></div><div class="ld-half ld-b"><i></i></div><div class="ld-spin"></div>` +
-      `<div class="ld-num"><div class="ld-strip">${cells}<span class="ld-soon">soon</span></div></div></div>`
-    );
+  /* Seconds left, or null: no measured pace, or a run that is slower than the pace says. */
+  function loadLeft(pace, size, goneSec) {
+    const p = pace[size.kind];
+    if (!Number.isFinite(p) || !(size.n > 0)) return null;
+    const left = p * size.n - goneSec;
+    return left > 0 ? Math.ceil(left) : null;
   }
   function loadPanel() {
     const el = ovEl('ovLoad'),
@@ -1838,33 +1838,58 @@ window.evBadge = evBadge;
     if (!el || !prog || !proc || !err || !errMsg || !acc || typeof MutationObserver === 'undefined') return;
     let mode = null,
       t0 = 0,
-      est = 0,
-      pace = 1,
+      size = { kind: 'other', n: 0 },
+      pct = 0,
       accMB = 0,
       was = '',
-      timer = 0;
+      timer = 0,
+      tick = 0;
+    const pace = {};
+    const bar = ovEl('progBar');
     const errNow = () => (err.classList.contains('show') ? errMsg.textContent : '');
-    const start = (kind, sec, title) => {
+    const part = (id, text) => {
+      const n = ovEl(id);
+      if (n && n.textContent !== text) n.textContent = text;
+    };
+    /* The parser and the analysis count their steps apart, so the ring keeps its highest share. */
+    const paint = () => {
+      if (!mode) return;
+      const left = loadLeft(pace, size, (performance.now() - t0) / 1000);
+      part('ldLeft', left == null ? '' : 'About ' + left + ' s left');
+      if (mode !== 'file') return;
+      const w = bar ? parseFloat(bar.style.width) : NaN;
+      if (Number.isFinite(w)) pct = Math.max(pct, Math.min(99, Math.round(w)));
+      const ring = ovEl('ldRing');
+      if (ring) ring.style.setProperty('--ld-p', String(pct));
+      part('ldPct', pct + ' %');
+      if (proc.textContent) part('ldStep', 'Now: ' + proc.textContent);
+    };
+    const start = (kind, sz, title) => {
       mode = kind;
-      est = sec;
+      size = sz;
+      pct = 0;
       t0 = performance.now();
       was = kind === 'acc' ? acc.textContent : errNow();
-      const s = est * pace;
       const wait = '<div class="ld-wait"></div>';
       const loadHtml =
-        `<div class="ov-tiles ld-sk">${'<div class="ov-tile"><u></u><u></u><u></u></div>'.repeat(5)}</div>` +
-        `<div class="ov-main"><div class="scope-card ld-main">${loadRing(s)}<div class="ld-t">${title}</div><div class="ld-s">About ${Math.ceil(s)} s, estimated from the file size. All of it runs on this device.</div></div><div class="card ld-sk ld-c">${wait}</div></div>` +
+        `<div class="ov-tiles ld-sk" id="ldTiles">${'<div class="ov-tile ld-tile"><u></u><u></u><u></u></div>'.repeat(5)}</div>` +
+        `<div class="ov-main"><div class="scope-card ld-main"><div class="ld-ring" id="ldRing" aria-hidden="true"><div class="ld-spin"></div><b id="ldPct"></b></div><div class="ld-t">${title}</div><div class="ld-s" id="ldStep"></div><div class="ld-s" id="ldLeft"></div><div class="ld-s">All of it runs on this device.</div></div><div class="card ld-sk ld-c">${wait}</div></div>` +
         `<div class="ov-panels ld-sk">${`<div class="card ld-c">${wait}</div>`.repeat(3)}</div>`;
       el.innerHTML = loadHtml;
       el.hidden = false;
       document.body.classList.add('is-loading');
       if (!document.body.classList.contains('has-data')) scrollTo(0, 0);
+      clearInterval(tick);
+      tick = setInterval(paint, 500);
+      paint();
     };
     const stop = (done) => {
       clearTimeout(timer);
       timer = 0;
+      clearInterval(tick);
       // a failed run says nothing about the pace, and a short one is mostly page overhead
-      if (done && est > 2) pace = Math.min(6, Math.max(0.3, (performance.now() - t0) / 1000 / est));
+      const sec = (performance.now() - t0) / 1000;
+      if (done && sec > 1 && size.n > 0) pace[size.kind] = sec / size.n;
       mode = null;
       el.hidden = true;
       el.innerHTML = '';
@@ -1877,7 +1902,7 @@ window.evBadge = evBadge;
         if (acc.textContent !== was) stop(true);
         else if (errNow()) stop(false);
       } else if (on && mode !== 'file') {
-        start('file', loadEstimate(msg, accMB), /^Synth/.test(msg) ? 'Making a synthetic recording, then its analysis' : 'Reading the recording, then its beats, HRV and sleep stages');
+        start('file', loadSize(msg, accMB), /^Synth/.test(msg) ? 'Making a synthetic recording, then its analysis' : 'Reading the recording, then its beats, HRV and sleep stages');
         accMB = 0;
       } else if (mode === 'file') {
         if (msg === 'Done') stop(true);
@@ -1885,6 +1910,7 @@ window.evBadge = evBadge;
         else if (on) {
           clearTimeout(timer);
           timer = 0;
+          paint();
         } else if (!timer) timer = setTimeout(() => stop(false), 1500); // the bar of a finished file closes while the next one loads
       }
     };
@@ -1896,10 +1922,17 @@ window.evBadge = evBadge;
       const mb = f.filter((x) => /_ACC(_part\d+of\d+)?\./i.test(x.name)).reduce((a, x) => a + x.size / 1e6, 0);
       const ecg = f.some((x) => /_ECG[_.]/i.test(x.name));
       accMB = mb;
-      if (mb > 5 && !ecg && !mode) start('acc', loadEstimate('', mb), 'Reading the movement sensor file');
+      if (mb > 5 && !ecg && !mode) start('acc', { kind: 'acc', n: mb }, 'Reading the movement sensor file');
     };
     document.addEventListener('change', (e) => (e.target.id === 'ecgInput' || e.target.id === 'accInput') && files(e.target.files), true);
     document.addEventListener('drop', (e) => e.dataTransfer && files(e.dataTransfer.files), true);
+  }
+  /* The figures that are final before the analysis ends take their places in the outline of the page. */
+  function loadNumbers(early) {
+    const box = ovEl('ldTiles');
+    if (!box) return;
+    const firstTiles = nightTiles(early) + '<div class="ov-tile ld-tile"><u></u><u></u><u></u></div>';
+    box.innerHTML = firstTiles;
   }
   /* One line icon per detail card, by the id of the card body. The page source keeps each heading as its name alone. */
   const CARD_ICON = {
@@ -1936,7 +1969,9 @@ window.evBadge = evBadge;
     recordedSec,
     leftOut,
     beatInterval,
-    loadEstimate,
+    loadSize,
+    loadLeft,
+    loadNumbers,
     scopeGridSteps,
     scopeGridNote,
     overviewTiles,

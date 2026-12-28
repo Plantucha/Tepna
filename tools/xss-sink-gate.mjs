@@ -252,7 +252,13 @@ export const ALLOW = [
   {
     file: 'ecgdex-render.js',
     match: 'el.innerHTML = loadHtml',
-    reason: 'the load panel. loadHtml holds literal markup, one estimate in whole seconds and one of three literal titles. The load message is only tested against a pattern, never printed.'
+    reason: 'the load panel. loadHtml holds literal markup and one of three literal titles. The step, the share and the time left go in later as textContent.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'box.innerHTML = firstTiles',
+    reason:
+      'the first figures of a night that still loads. firstTiles is nightTiles, the same builder as the tiles of the first screen, over three medians, a rate and a share of the analysis, with one literal empty tile behind it. No file name reaches it.'
   },
   {
     file: 'ecgdex-night-render.js',

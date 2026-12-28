@@ -162,6 +162,188 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return new Worker(workerURL);
   }
 
+  /* ════════════════════════════════════════════════════════════════════════
+     ANALYSIS WORKER — the page does not stop while a night is computed
+     ────────────────────────────────────────────────────────────────────────
+     The worker runs the page's own inline modules, read out of this document, so there is one analysis
+     and no copy of it. A module that is absent does not stop the analysis: it changes the result in
+     silence. So the worker names each global that it needs before it starts, and it refuses without
+     one. The page then runs the same call on its own thread. An unbuilt page takes that road too,
+     because its script elements hold no text.
+     ════════════════════════════════════════════════════════════════════════ */
+  const LANE_SCRIPTS = [
+    'kernel-constants.js',
+    'signal-frame.js',
+    'export-schema.js',
+    'dex-export.js',
+    'metric-registry.js',
+    'ecgdex-registry.js',
+    'clock.js',
+    'sq-table.js',
+    'ecgdex-stage-features.js',
+    'tools/seqnet-infer.mjs',
+    'ecgdex-stager.js',
+    'ecgdex-dsp.js',
+    'ecgdex-morph.js'
+  ];
+  const LANE_NEEDS = ['DexKernel', 'SignalFrame', 'ExportSchema', 'DexExport', 'MetricRegistry', 'EcgRegistry', 'DexClock', 'SQTable', 'ECGFEAT', 'ECGDexStager', 'ECGDSP', 'ECGMorph'];
+  /* The facts that the motion parser writes on the row array itself. The rows travel as four columns. */
+  const ACC_FACTS = ['_relBase', '_accFsSource', '_accTiming', '_accQuality', '_blankSpans', '_runsSidecar', 'rowsDropped', 'rowsOutOfBand'];
+
+  /* The body of the worker. Its text travels, so it reads nothing of this file. */
+  function _laneBody(/** @type {any} */ w, /** @type {string[]} */ needs) {
+    w.onmessage = (/** @type {any} */ e) => {
+      const d = e.data;
+      w.document = { getElementById: (id) => (id === 'ecBuiltinNet' && d.net != null ? { textContent: d.net } : null) };
+      try {
+        if (w.__dexEsm) for (const m of ['ecgdex-dsp.js', 'ecgdex-stager.js']) w.__dexEsm.require(m);
+      } catch (err) {
+        w.postMessage({ type: 'cannot', message: err.message || String(err) });
+        return;
+      }
+      const absent = needs.filter((n) => w[n] == null);
+      if (absent.length) {
+        w.postMessage({ type: 'cannot', message: 'not in the worker: ' + absent.join(', ') });
+        return;
+      }
+      try {
+        const DSP = w.ECGDSP,
+          rec = d.rec;
+        if (d.scan) rec.tMsAt = DSP.ecgTimingResolve(d.scan).tMsAt;
+        if (d.acc) {
+          const { t, x, y, z } = d.acc;
+          rec.deviceACC = Array.from(t, (tsMs, i) => ({ tsMs, x: x[i], y: y[i], z: z[i] }));
+          Object.assign(rec.deviceACC, d.acc.facts);
+        }
+        const r = DSP.analyzeSettled(rec, (pct, msg, early) => w.postMessage({ type: 'progress', pct, msg, early }));
+        /* The table of the Signal Quality page needs the whole export. A throw leaves it to the page, which names it. */
+        let sq = null;
+        try {
+          w.postMessage({ type: 'progress', pct: 98, msg: 'Signal-quality table…' });
+          sq = DSP.buildNodeExport(r, { kernel: w.DexKernel, rich: true }).signalQuality || null;
+        } catch (_e) {
+          sq = null;
+        }
+        // the page holds these two already
+        const same = { int16: r.int16 === rec.int16, deviceACC: r.deviceACC != null && r.deviceACC === rec.deviceACC };
+        if (same.int16) r.int16 = null;
+        if (same.deviceACC) r.deviceACC = null;
+        w.postMessage({ type: 'done', r, sq, same }, [r.bp.buffer]);
+      } catch (err) {
+        w.postMessage({ type: 'error', message: err.message || String(err) });
+      }
+    };
+  }
+  let _laneURL = null;
+  function _laneWorker() {
+    if (_laneURL === null) {
+      const src = LANE_SCRIPTS.map((n) => {
+        const el = document.querySelector('script[data-inline-src="' + n + '"]');
+        return el ? el.textContent : '';
+      });
+      _laneURL = src.every((t) => t.trim())
+        ? URL.createObjectURL(new Blob(['self.window = self;\n' + src.join('\n;\n') + '\n;(' + _laneBody + ')(self, ' + JSON.stringify(LANE_NEEDS) + ');'], { type: 'application/javascript' }))
+        : '';
+    }
+    return _laneURL ? new Worker(_laneURL) : null;
+  }
+  /* The motion rows as four columns: more than a million row objects would stop the page for the copy.
+     null for a row that is not four finite numbers; the array then travels as it is. */
+  function _accColumns(/** @type {any} */ acc) {
+    if (!acc || !acc.length || Object.keys(acc[0]).join() !== 'tsMs,x,y,z') return null;
+    const n = acc.length,
+      c = { t: new Float64Array(n), x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), facts: {} };
+    for (let i = 0; i < n; i++) {
+      const o = acc[i];
+      if (!Number.isFinite(o.tsMs) || !Number.isFinite(o.x) || !Number.isFinite(o.y) || !Number.isFinite(o.z)) return null;
+      c.t[i] = o.tsMs;
+      c.x[i] = o.x;
+      c.y[i] = o.y;
+      c.z[i] = o.z;
+    }
+    for (const k of ACC_FACTS) if (acc[k] !== undefined) c.facts[k] = acc[k];
+    return c;
+  }
+
+  /* One analysis at a time, in the order of the calls. `task.live()` is false after Clear. */
+  let _lane = [],
+    _laneNow = null;
+  const _sqReady = new WeakMap(); // result → the quality object that the worker built; read once
+  function analyzeAway(rec, scan, live, onDone, onFail) {
+    _lane.push({ rec, scan, live, onDone, onFail });
+    _laneNext();
+  }
+  function _laneNext() {
+    if (_laneNow || !_lane.length) return;
+    const task = (_laneNow = _lane.shift());
+    const end = (/** @type {() => void} */ f) => {
+      if (task.w) task.w.terminate();
+      if (_laneNow !== task) return; // Clear took it
+      _laneNow = null;
+      try {
+        if (task.live()) f();
+      } finally {
+        _laneNext();
+      }
+    };
+    const say = (/** @type {number} */ pct, /** @type {string} */ msg, /** @type {any} */ early) => {
+      if (_laneNow === task && task.live()) progress(pct, msg, early);
+    };
+    const here = () =>
+      end(() => {
+        let r;
+        try {
+          r = DSP.analyzeSettled(task.rec, say);
+        } catch (err) {
+          task.onFail(err);
+          return;
+        }
+        task.onDone(r, 'page');
+      });
+    // a clock that is a function cannot travel; the scan rebuilds the one of a streamed file
+    const bound = Object.keys(task.rec).some((k) => typeof task.rec[k] === 'function' && !(k === 'tMsAt' && task.scan));
+    try {
+      task.w = bound ? null : _laneWorker();
+    } catch (_e) {
+      task.w = null;
+    }
+    if (!task.w) {
+      here();
+      return;
+    }
+    task.w.onerror = here;
+    task.w.onmessage = (/** @type {any} */ ev) => {
+      const d = ev.data;
+      if (d.type === 'progress') {
+        if (d.pct < 100) say(d.pct, d.msg, d.early); // the page still has to draw
+      } else if (d.type === 'cannot') here();
+      else if (d.type === 'error') end(() => task.onFail(new Error(d.message)));
+      else
+        end(() => {
+          if (d.same.int16) d.r.int16 = task.rec.int16;
+          if (d.same.deviceACC) d.r.deviceACC = task.rec.deviceACC;
+          if (d.sq) _sqReady.set(d.r, d.sq);
+          task.onDone(d.r, 'worker');
+        });
+    };
+    const net = document.getElementById('ecBuiltinNet'),
+      acc = _accColumns(task.rec.deviceACC),
+      rec = Object.assign({}, task.rec);
+    if (typeof rec.tMsAt === 'function') delete rec.tMsAt;
+    if (acc) rec.deviceACC = null;
+    try {
+      task.w.postMessage({ rec, scan: task.scan || null, acc, net: net ? net.textContent : null });
+    } catch (_e) {
+      here();
+    }
+  }
+  function _laneStop() {
+    if (_laneNow && _laneNow.w) _laneNow.w.terminate();
+    _laneNow = null;
+    _lane = [];
+    _draw = null;
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  INGEST
   // ════════════════════════════════════════════════════════════════════════
@@ -269,7 +451,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           // R1 provenance: the streamed primary ECG bypasses the FileReader hook —
           // attest each part explicitly (name/bytes/mtime) so the export records its true inputs.
           if (window.GangliorProvenance) files.forEach((f) => GangliorProvenance.noteInput(f));
-          runPipeline(rec, files[0] && files[0].name, job, files.fileParts);
+          runPipeline(rec, files[0] && files[0].name, job, d.scan, files.fileParts);
         }
       };
       w.postMessage({ files });
@@ -298,6 +480,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             _sc.runsText || _sc.seamsText ? DSP.parseECG(e.target.result, { runsText: _sc.runsText, seamsText: _sc.seamsText, name: file.name }) : DSP.parseECG(e.target.result, { name: file.name }),
             file.name,
             job,
+            null, // no scan: the page thread read the file
             files.fileParts
           );
         } catch (err) {
@@ -564,7 +747,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* `job` is the queue entry this recording came from; a synthetic recording has none. A file that
      gives no result names itself here, because in a drop of several files the parser's own sentence
      does not say which one it means. */
-  function runPipeline(rec, primaryName, job, fileParts) {
+  function runPipeline(rec, primaryName, job, scan, fileParts) {
     const gen = _clearGen;
     const failRun = (err) => {
       const m = err.message || String(err);
@@ -599,17 +782,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       DEVICE_ACC = _cg.remaining.deviceACC;
       ACC_FS = _cg.remaining.accFs;
       clearAlerts();
-      setTimeout(() => {
-        if (gen !== _clearGen || (job && !_jobLive(job))) return;
-        let r;
-        try {
-          r = DSP.analyzeSettled(rec, progress);
-        } catch (err) {
-          progress(0, '');
-          $('prog').classList.remove('show');
-          failRun(err);
-          return;
-        }
+      const live = () => gen === _clearGen && (!job || _jobLive(job));
+      const onFail = (/** @type {any} */ err) => {
+        progress(0, '');
+        $('prog').classList.remove('show');
+        failRun(err);
+      };
+      const onDone = (/** @type {any} */ r, /** @type {string} */ lane) => {
         r.fileParts = fileParts || null; // which parts of a split recording the export must name
         RESULT = r;
         // store into the multi-recording map (key by floating t0Ms; dedupe identical)
@@ -623,16 +802,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         r.deviceKey = primaryName ? ecgDeviceKey(primaryName) : rec.deviceKey || null;
         // the queue moves on before the page draws: a card that throws must not hold the next recording
         if (job) _finishJob(job);
-        renderAll(r);
-        renderRecSwitcher();
-        renderCrossNight();
-        document.body.classList.add('has-data');
-        $('exportBar').classList.add('show');
-        showOK('Analyzed ' + r.nBeats.toLocaleString('en-US') + ' beats from ' + durTxt(r.durSec) + ' of ECG · ' + pv(r.analyzablePct, '%') + ' analyzable');
-        setTimeout(() => {
-          $('prog').classList.remove('show');
-          $('proc').textContent = '';
-        }, 700);
+        drawInTurns(r, () => {
+          renderRecSwitcher();
+          renderCrossNight();
+          document.body.dataset.lane = lane;
+          document.body.classList.add('has-data');
+          $('exportBar').classList.add('show');
+          showOK('Analyzed ' + r.nBeats.toLocaleString('en-US') + ' beats from ' + durTxt(r.durSec) + ' of ECG · ' + pv(r.analyzablePct, '%') + ' analyzable');
+        });
+      };
+      setTimeout(() => {
+        if (live()) analyzeAway(rec, scan, live, onDone, onFail);
       }, 20);
     } catch (err) {
       failRun(err);
@@ -642,8 +822,74 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // ════════════════════════════════════════════════════════════════════════
   //  RENDER
   // ════════════════════════════════════════════════════════════════════════
+  /* A new recording draws card by card, and the page answers between two cards. The page opens when the
+     last card stands. `drawRest` ends the work at once, for a print or for a second recording. */
+  let _draw = null;
+  function drawInTurns(r, done) {
+    drawRest();
+    const d = (_draw = { steps: drawSteps(r), done });
+    const turn = () => {
+      if (_draw !== d) return;
+      drawStep(d);
+      if (_draw === d) setTimeout(turn, 0);
+    };
+    setTimeout(turn, 0);
+  }
+  function drawStep(d) {
+    const f = d.steps.shift() || d.done;
+    let ok = false;
+    try {
+      f();
+      ok = true;
+    } finally {
+      // after the last card, and also after a card that threw: the load panel closes
+      if (!ok || f === d.done) {
+        if (_draw === d) _draw = null;
+        progress(100, 'Done');
+        setTimeout(() => {
+          if (_draw || _laneNow || _loadQueue.length) return; // the next recording uses the bar now
+          $('prog').classList.remove('show');
+          $('proc').textContent = '';
+        }, 700);
+      }
+    }
+  }
+  function drawRest() {
+    while (_draw) drawStep(_draw);
+  }
   function renderAll(r) {
-    // scope
+    drawRest();
+    for (const f of drawSteps(r)) f();
+  }
+  function drawSteps(r) {
+    return [
+      () => drawScope(r),
+      () => {
+        if (window.ECGProfile) window.ECGProfile.render(r); // personalises r + hero + profile (before KPI/table use it)
+        renderContext(r);
+        renderKPI(r);
+      },
+      () => renderQuality(r),
+      () => renderCharts(r),
+      () => {
+        renderCRC(r);
+        renderMorph(r);
+      },
+      () => renderSleep(r),
+      () => renderValidation(r),
+      () => renderHRValidation(r),
+      () => {
+        renderACCComparison(r);
+        _syncBandTitles(); // after every card that sits under one of the two wrapper-less headings
+      },
+      () => {
+        renderGanglior(r);
+        renderTable(r);
+        drawSidebar(r);
+      }
+    ];
+  }
+  function drawScope(r) {
     $('scopeSection').style.display = 'block';
     if (!SCOPE) {
       SCOPE = new UI.ECGScope($('ecgCanvas'), $('ecgMini'));
@@ -651,23 +897,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
     SCOPE.setData(r);
     updateScopeReadout(SCOPE.view, r.fs, r.int16.length);
-
-    if (window.ECGProfile) window.ECGProfile.render(r); // personalises r + hero + profile (before KPI/table use it)
-    renderContext(r);
-    renderKPI(r);
-    renderQuality(r);
-    renderCharts(r);
-    renderCRC(r);
-    renderMorph(r);
-    renderSleep(r);
-    renderValidation(r);
-    renderHRValidation(r);
-    renderACCComparison(r);
-    _syncBandTitles(); // after every card that sits under one of the two wrapper-less headings
-    renderGanglior(r);
-    renderTable(r);
-
-    // sidebar
+  }
+  function drawSidebar(r) {
     $('sidebarDataCard').style.display = 'block';
     $('sidebarDataInfo').innerHTML =
       (r.source === 'synthetic' ? 'Synthetic ECG' : 'Raw ECG file') +
@@ -1079,6 +1310,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      surfaced the breakage. A thrown export now prints its own message in the card. */
   function _sqObject(r) {
     if (r && r.signalQuality) return { sq: r.signalQuality, why: null };
+    /* The worker built it with this same call, on this same result. ONE read: a companion that loads
+       later changes the result, and the next draw must build the table again. */
+    const ready = r ? _sqReady.get(r) : null;
+    if (ready) {
+      _sqReady.delete(r);
+      return { sq: ready, why: null };
+    }
     if (!(window.ECGDSP && typeof ECGDSP.buildNodeExport === 'function')) return { sq: null, why: 'this build publishes no ECGDSP.buildNodeExport, so the table has no object to read' };
     try {
       /* `rich: true` IS LOAD-BEARING. `out.signalQuality` sits inside the `if (opts.rich)` branch of
@@ -3601,6 +3839,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _loadQueue = [];
     _queueFails = [];
     _clearGen++;
+    _laneStop();
     $('prog').classList.remove('show');
     _replaceMode = false;
     {
@@ -3669,10 +3908,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   // ─── alerts / progress ───────────────────────────────────────────────────────
-  function progress(pct, msg) {
+  /* `early` holds the first figures of a night that are final before the analysis ends. */
+  function progress(pct, msg, early) {
     $('prog').classList.add('show');
     $('progBar').style.width = pct + '%';
     $('proc').textContent = msg || '';
+    if (early && UI.loadNumbers) UI.loadNumbers(early);
   }
   function clearAlerts() {
     ['aInfo', 'aOK', 'aErr'].forEach((id) => $(id).classList.remove('show'));
@@ -3719,6 +3960,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function init() {
     // profile (loads from localStorage, wires re-render on edit)
     if (window.ECGProfile) window.ECGProfile.init(reRenderProfile);
+    // a print of a page that still draws holds every card
+    window.addEventListener('beforeprint', () => drawRest());
 
     // theme
     const tb = $('themeBtn');
