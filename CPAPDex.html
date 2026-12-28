@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b62650dacd17" data-compute-hash="9f7dab0eedf2">
+<html lang="en" data-manifest-hash="1627b4205829" data-compute-hash="a24c8d196395">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-JhDuy2bwdUR1HAuBj8gTqx1vPHVAfM1AG6PAuRrl49w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ZLLQ7WRiWdCVUiQ5/uNpiivDcx4Bmyp8z656E1Kor1E=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1rcuRQIzUGNzNqP16Fqr76RHzvCazwNZVK4dTsopYU=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U=' 'sha256-vTZlYueNFlbEDJRmqB/xDxpAFv53/dutW58hMn17bS8=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-270vaqy+YyeYity0g8SPwkx4HEYZSMXa1pvjLgDZt8k=' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6Q/1OdPZchGVQlKOansfx3rct4tcKMM1hX0QhzbruIU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-JhDuy2bwdUR1HAuBj8gTqx1vPHVAfM1AG6PAuRrl49w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U=' 'sha256-vTZlYueNFlbEDJRmqB/xDxpAFv53/dutW58hMn17bS8=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v5.0.0</title>
@@ -6458,8 +6458,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
    Evidence taxonomy for CPAPDex (CPAPDEX-KICKOFF Step 3):
      measured     : device-scored EVE/CSL event indices (the AirSense's own
-                    firmware scoring is the ground truth this node INGESTS, not
-                    computes) + direct PLD channel stats (pressure, leak, EPR,
+                    firmware scoring, which this node INGESTS and does not
+                    compute; no person reviewed it) + direct PLD channel stats (pressure, leak, EPR,
                     resp-rate, tidal volume, snore) + SA2 raw oximetry stats.
      validated    : externally-validated derived metrics — CMS compliance, the
                     24 L/min large-leak quality threshold, flow-derived breath
@@ -6597,7 +6597,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       goodDirection: 'neutral',
       depth: 'basic',
       evidence: 'measured',
-      cite: 'Therapy mode DECLARED by the device (STR.edf OPERATING_MODE) — ground truth vs the inferred classifyMode'
+      cite: 'Therapy mode DECLARED by the device (STR.edf OPERATING_MODE) — the declared mode, not the inferred classifyMode'
     },
     deviceRera: {
       label: 'Device RERA',
@@ -6683,7 +6683,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       cite: 'P95 expiratory pressure — dedicated EPAP lane on bilevel/BiPAP, else the EPR-relieved expiratory pressure (ready for machines without EPR)'
     },
 
-    /* ── RESIDUAL EVENTS (device-scored EVE/CSL = ground truth) ─────────── */
+    /* ── RESIDUAL EVENTS (device-scored EVE/CSL) ────────────────────────── */
     residualAHI: {
       label: 'Residual AHI',
       unit: '/hr',
@@ -16538,6 +16538,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var span = _cpScoredSpan(nm);
     return (
       (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) +
+      // The colour uses the limits for adults. Children have lower limits, and the app asks for no age.
+      (bandOf('residualAHI', nm.residualAHI) === 'neutral' ? '' : ' \u00b7 limits for adults') +
       _cpOffMask(nm, ' \u00b7 ') +
       _cpUnmeasuredClause(night) +
       _cpEventOnlyClause(night)
@@ -17008,11 +17010,11 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       : '<canvas class="chart" data-chart="ahi" style="width:100%;height:150px;display:block;margin:4px 0 8px"></canvas>' +
         '<div class="legend-row">' +
         evBadge('residualAHI') +
-        'events in each hour from the start of the night · <span style="color:var(--green)">green &lt;5</span> · <span style="color:var(--amber)">amber 5–15</span> · <span style="color:var(--red)">red ≥15</span> · gray: no full hour of scored mask-on time, so no band</div>' +
+        'events in each hour from the start of the night · <span style="color:var(--green)">green &lt;5</span> · <span style="color:var(--amber)">amber 5–15</span> · <span style="color:var(--red)">red ≥15</span> · limits for adults · gray: no full hour of scored mask-on time, so no band</div>' +
         _cpOffMaskNote(night);
     return (
       '<div class="card">' +
-      cardHead('Residual Events', 'device-scored EVE/CSL · the airflow ground truth', 'residualAHI') +
+      cardHead('Residual Events', 'device-scored EVE/CSL', 'residualAHI') +
       chart +
       _cpUnknownAnnotations(nm) +
       '<div class="metric-grid" style="margin-top:14px">' +
@@ -18008,6 +18010,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var ahiBand = bandOf('residualAHI', ahi),
       ahiText = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
     var color, tier, note;
+    // The three control words come from the limits for adults, and each of the three says so.
+    var adults = ' The limits are for adults.';
     var leak = _cpLeakState(nm);
     if (ahi == null || !isFinite(ahi)) {
       color = 'neutral';
@@ -18048,7 +18052,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       if (leak === 'within') {
         color = 'good';
         tier = 'Well-controlled';
-        note = ahiTxt + ', large leak ' + fband('largeLeakPct', nm.largeLeakPct, 1) + '%. The machine counted few events.';
+        note = ahiTxt + ', large leak ' + fband('largeLeakPct', nm.largeLeakPct, 1) + '%. The machine counted few events.' + adults;
       } else if (leak === 'large') {
         color = 'warn';
         tier = 'Control not certain';
@@ -18065,11 +18069,11 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     } else if (ahiBand === 'warn') {
       color = 'warn';
       tier = 'Borderline control';
-      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.' + _cpLeakTail(nm, leak);
+      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.' + adults + _cpLeakTail(nm, leak);
     } else {
       color = 'bad';
       tier = 'Poorly controlled';
-      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.' + _cpLeakTail(nm, leak);
+      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.' + adults + _cpLeakTail(nm, leak);
     }
     if (ahi != null && isFinite(ahi)) note += _cpOffMask(nm, ' The device also scored ') + (_cpOffMask(nm, '') ? '.' : '');
     var css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'bad' ? 'var(--status-concern)' : 'var(--blue)';
@@ -18574,11 +18578,15 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       /* The same order as the hero (Tern #29240): an AHI that cannot exist has no word, then the 4 h
          floor, then the leak decides what a low count is worth. */
       var band = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
+      var word = band;
       var leakSt = _cpLeakState(m);
       if (band && (m.usageHours == null || !isFinite(m.usageHours))) band = 'no control word, the hours of use are absent';
       else if (band && m.usageHours < 4) band = 'no control word below 4 h of use';
       else if (bandOf('residualAHI', ahi) === 'ok' && leakSt !== 'within') band = leakSt === 'large' ? 'count not certain, large leak' : 'leak not measured, count not certain';
-      finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + _cpOffMask(m, '; ') + '.');
+      finding(
+        'residualAHI',
+        'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + _cpOffMask(m, '; ') + '.' + (word && band === word ? ' The limits are for adults.' : '')
+      );
     }
     if (bandOf('largeLeakPct', m.largeLeakPct) === 'bad')
       finding('largeLeakPct', 'Large-leak ' + fband('largeLeakPct', m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
@@ -18622,7 +18630,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       );
     }
     h += '<div class="ccl-kpis">';
-    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5' + _cpOffMask(m, ' \u00b7 '), bandOf('residualAHI', m.residualAHI));
+    if (m.residualAHI != null)
+      h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5 for adults' + _cpOffMask(m, ' \u00b7 '), bandOf('residualAHI', m.residualAHI));
     if (m.obstructiveIndex != null) h += kpi('obstructiveIndex', 'Obstructive', fband('obstructiveIndex', m.obstructiveIndex, 1) + '/hr', 'OA/hr', bandOf('obstructiveIndex', m.obstructiveIndex));
     if (m.centralIndex != null) h += kpi('centralIndex', 'Central', fband('centralIndex', m.centralIndex, 1) + '/hr', 'CA/hr', bandOf('centralIndex', m.centralIndex));
     if (m.periodicBreathingPct != null)
