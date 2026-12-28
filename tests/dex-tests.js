@@ -90289,7 +90289,7 @@
       // night → { published ODI-4 (Table 1), planted reference AHI (ground truth) }
       var PILOT = [
         { n: 1, odi4: 17.7, ahi: 22 },
-        { n: 2, odi4: 33.1, ahi: 38 },
+        { n: 2, odi4: 33.2, ahi: 38 },
         { n: 3, odi4: 2.4, ahi: 7 },
         { n: 4, odi4: 0.9, ahi: 4 },
         { n: 5, odi4: 0.8, ahi: 3 }
@@ -116370,7 +116370,7 @@
       );
       T.ok(
         '…and NAMES the refusal it draws, so the em-dash is not mute',
-        /'refused · ' \+ \(n\.ahiEst\.ahiLapatA2aReason \|\| /.test(_cflat) && /refused · degenerate-fit/.test(_cflat),
+        /'refused · ' \+ \(n\.ahiEst\.ahiLapatA2aText \|\| n\.ahiEst\.ahiLapatA2aReason \|\| /.test(_cflat) && /refused · degenerate-fit/.test(_cflat),
         'a refused chip draws no reason'
       );
       T.eq('…because `null > 0.85` is FALSE, so DFA would have read the ALARM band', null > 0.85, false);
@@ -116448,7 +116448,8 @@
           _fab.push(_li + ': UNWRAPPED display sink over ' + _ref);
         }
       }
-      T.ok('ANTI-VACUITY · the census still reaches the whole population', refSeen >= 50, refSeen + ' reference(s) examined');
+      // 48 since the ODI-4 tiles take their class from `_oxyOdiSev`, which names no `.rate` at the site.
+      T.ok('ANTI-VACUITY · the census still reaches the whole population', refSeen >= 48, refSeen + ' reference(s) examined');
       T.eq('no ABSENT night-row or card field is ordered against a threshold or reaches a sink raw', _fab, []);
       /* ── THE TWO HELPERS THE 17 SITES ROUTE THROUGH, EXTRACTED AND RUN ───────────────────────────
          A source match proves the call shape. It cannot prove the helper still answers absence, and
@@ -116471,7 +116472,9 @@
       var _H = null;
       if (_hp.every(Boolean)) {
         try {
-          _H = new Function(_hp.join('\n') + '\nreturn { nzv: nzv, sev: sev, stsCls: stsCls };')();
+          _H = new Function(
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] + _hp.join('\n') + '\nreturn { nzv: nzv, sev: sev, stsCls: stsCls };'
+          )();
         } catch {
           _H = null;
         }
@@ -116623,6 +116626,8 @@
       var src = String((env.sources || {})['oxydex-render.js'] || '');
       T.ok('ANTI-VACUITY · oxydex-render.js reaches this lane as text', src.length > 100000, src.length + ' chars');
       if (!src) return;
+      // the ODI helpers of the util file, which the page carries as globals
+      src = (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + src;
       var el = function () {
         return { appendChild: function () {}, setAttribute: function () {}, addEventListener: function () {}, classList: { add: function () {}, remove: function () {} }, style: {} };
       };
@@ -116642,6 +116647,12 @@
         window: { OxyDex: { _bare: { linReg: none, fmtDate: str, fmtTime: str, shortDate: str }, setHooks: function () {} } },
         document: doc,
         escHTML: str,
+        _oxyAdult: function (cls) {
+          return cls; // an adult, so each class stands
+        },
+        oxyLimitNote: function () {
+          return ''; // no limit, so no words
+        },
         sanitizeFname: str,
         smoothVals: function (v) {
           return v.slice();
@@ -116859,8 +116870,9 @@
           'sanitizeFname',
           // oxydex-profile.js owns the altitude shift; 0 is its sea-level answer
           'function upSpo2Adj() { return 0; }\nvar UP = {};\n' +
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
             src +
-            '\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+            '\nfunction oxyLimitNote() { return ""; }\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
         )(
           win,
           docStub,
@@ -116921,25 +116933,38 @@
       T.ok('L330 · no flags and no impression still says so', /No flags raised/.test(M.oxyClinicalSummary({ events: [] }, [NA])));
       /* OX-6 S1 — the struck count is printed beside the ODI figure it was subtracted from. */
       T.eq('OX-6 · a night with no struck desaturation gets no note', M.oxyStruckNote({ rate: 4.5, count: 36 }) + M.oxyStruckNote(null) + M.oxyStruckNote({ artifactExcluded: 0 }), '');
-      T.eq('OX-6 · twelve struck desaturations are named', M.oxyStruckNote({ rate: 4.5, count: 36, artifactExcluded: 12 }), '12 struck as artifact');
+      T.eq('OX-6 · twelve struck desaturations are named', M.oxyStruckNote({ rate: 4.5, count: 36, artifactExcluded: 12 }), '12 falls left out: the signal check did not pass');
+      T.eq(
+        'ODI NOTE · each fall left out has its own reason, and one fall is singular',
+        [
+          { artifactExcluded: 160, artifactFastFall: 160 },
+          { artifactExcluded: 3, artifactFastFall: 1 },
+          { artifactExcluded: 1, artifactFastFall: 0 }
+        ].map(M.oxyStruckNote),
+        [
+          '160 falls left out: faster than 1.5 % per second',
+          '1 fall left out: faster than 1.5 % per second · 2 falls left out: weak or lost pulse signal',
+          '1 fall left out: weak or lost pulse signal'
+        ]
+      );
       T.eq(
         'DESAT-SIDES · the events removed as a change of level are named, and 0 prints nothing',
         [M.oxyStruckNote({ count: 1, levelChangeCount: 11 }), M.oxyStruckNote({ artifactExcluded: 2, levelChangeCount: 3 }), M.oxyStruckNote({ levelChangeCount: 0 })],
-        ['11 removed as a change of level', '2 struck as artifact · 3 removed as a change of level', '']
+        ['11 removed as a change of level', '2 falls left out: the signal check did not pass · 3 removed as a change of level', '']
       );
       var NS = { date: '2026-11-03', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36, artifactExcluded: 12 }, flags: [] };
       var NC = { date: '2026-11-04', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36 }, flags: [] };
-      T.ok(
-        'OX-6 · the clinical ODI tile prints the struck count beside the events',
-        /36 events · 12 struck as artifact/.test(M.oxyClinicalSummary({ events: [] }, [NS])),
-        'no struck count on the tile'
-      );
+      T.ok('OX-6 · the clinical ODI tile prints the struck count beside the events', /36 events · 12 falls left out/.test(M.oxyClinicalSummary({ events: [] }, [NS])), 'no struck count on the tile');
       T.ok(
         'CONTROL · a night with none struck prints the events alone',
-        /36 events/.test(M.oxyClinicalSummary({ events: [] }, [NC])) && !/struck/.test(M.oxyClinicalSummary({ events: [] }, [NC])),
+        /36 events/.test(M.oxyClinicalSummary({ events: [] }, [NC])) && !/left out/.test(M.oxyClinicalSummary({ events: [] }, [NC])),
         'a struck note on a clean night'
       );
-      T.eq('OX-6 · the trend legend names the night whose point sits below its raw count', M.oxyStruckLegend([NC, NS]), '<div class="legend-item">2026-11-03: 12 struck as artifact</div>');
+      T.eq(
+        'OX-6 · the trend legend names the night whose point sits below its raw count',
+        M.oxyStruckLegend([NC, NS]),
+        '<div class="legend-item">2026-11-03: 12 falls left out: the signal check did not pass</div>'
+      );
       T.eq('CONTROL · a trend with no struck night adds no legend line', M.oxyStruckLegend([NC, NC]), '');
       T.ok(
         'OX-6 · the trend chart and the night-detail tile call the same helpers',
@@ -117331,7 +117356,8 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            src +
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
+              src +
               '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
           )(
             win,
@@ -118863,6 +118889,271 @@
        every artifact removed from ODI-4 survived in the ODI-3 superset. The fix routes all four sites
        through detectDesatEventsGated (same SELFGATE verdict), so the ODI-3 family now excludes the
        SAME artifacts ODI-4 does. */
+    /* E1 (Tern #29119, rules #29161). One second above the limit split one fall into two events or hid it. */
+    group('OxyDex ODI events close on the level, not on one sample (E1)', 'oxydex-dsp · desat · e1', function (T) {
+      var O = (env.OxyDex && env.OxyDex._bare) || env.OxyDex;
+      if (!O || typeof O.detectDesatEvents !== 'function') {
+        T.ok('detectDesatEvents present', false, 'not loaded');
+        return;
+      }
+      var flat = function (v, k) {
+        return Array(k).fill(v);
+      };
+      var ramp = function (a, b, slope) {
+        var k = Math.max(1, Math.round(Math.abs(b - a) / slope)),
+          o = [];
+        for (var i = 1; i <= k; i++) o.push(Math.round(a + ((b - a) * i) / k));
+        return o;
+      };
+      /* 24 falls from 96 with the given floor, and a rise back to `back`. */
+      var train = function (floor, gap, back, slope) {
+        var s = flat(96, 600),
+          at = 96;
+        for (var e = 0; e < 24; e++) {
+          s = s.concat(ramp(at, floor[0], slope), floor, ramp(floor[floor.length - 1], back, slope), flat(back, gap));
+          at = back;
+        }
+        return s.concat(ramp(at, 96, slope), flat(96, 400));
+      };
+      var hold = function (v, k, x, where) {
+        return flat(v, k).map(function (q, i) {
+          return where(i) ? x : q;
+        });
+      };
+      var ev = function (s, drop) {
+        return O.detectDesatEvents(s, { dropPct: drop, exitPct: drop });
+      };
+      var both = function (s) {
+        return ev(s, 4).length + ' ' + ev(s, 3).length;
+      };
+      var at20 = function (i) {
+        return i === 20;
+      };
+      /* the rows of the table of #29119 */
+      /* the two rows of Tern #29220: the self-gate leaves a fast fall out, and not the slow falls behind it */
+      var fromTo = function () {
+        var s = flat(97, 900),
+          at = 97;
+        for (var i = 0; i < arguments.length; i++) {
+          var to = arguments[i][0],
+            fast = arguments[i][2];
+          if (!fast) s = s.concat(ramp(at, to, 1).slice(0, -1));
+          s = s.concat(flat(to, arguments[i][1]));
+          at = to;
+        }
+        return s.concat(ramp(at, 97, 1), flat(97, 900));
+      };
+      var night = function (s) {
+        var t0 = Date.UTC(2030, 0, 1, 22);
+        var rows = s.map(function (v, i) {
+          return { tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: v, hr: 60 + (i % 3), motion: 0 };
+        });
+        var o = O.processNight(rows, 'x.csv', { settle: false });
+        return o.odi4.count + ' counted, ' + (o.odi4.artifactExcluded || 0) + ' left out';
+      };
+      var row1 = fromTo([91, 5, true], [94, 170, true], [91, 20]);
+      var row2 = fromTo([91, 20, true], [94, 60], [91, 20], [94, 60], [91, 20], [94, 60], [91, 20], [94, 60], [91, 20]);
+      T.eq('E1 · a fast dip of 5 s does not take out the slow fall behind it', night(row1), '1 counted, 0 left out');
+      T.eq('E1 · a fast fall of 20 s does not take out the slow falls behind it', night(row2), '1 counted, 0 left out');
+      T.eq('E1 CONTROL · a fast fall alone is left out', night(fromTo([91, 20, true])), '0 counted, 1 left out');
+      var e1 = ev(row1, 4),
+        slowAt = 900 + 5 + 170;
+      T.eq('E1 · a short dip does not set the start', e1.length + ' ' + (e1[0].startIdx - slowAt), '1 0');
+      var tail = ev(fromTo([91, 20], [94, 170], [91, 5]), 4);
+      T.eq('E1 · a short dip does not set the end', tail.length + ' ' + (tail[0].durationSec < 30), '1 true');
+      var floorOf = function (pause) {
+        return ev(flat(97, 900).concat(flat(91, 15), flat(94, pause), flat(91, 8), flat(97, 900)), 4)[0].durationSec;
+      };
+      T.eq('E1 · a noisy floor keeps its last part when the pause is 9 s, and not when it is 10 s', floorOf(9) + ' ' + floorOf(10), '32 15');
+      var gated2 = O.detectDesatEventsGated ? O.detectDesatEventsGated(row2, { dropPct: 4, exitPct: 4 }, flat(60, row2.length)) : null;
+      if (gated2) T.ok('E1 · the event starts at the first slow fall, and it carries no list of stretches', gated2[0].startIdx > 970 && !('stretches' in gated2[0]), '');
+      /* Tern #29255: a fast stretch behind a slow one sets no lowest point and no end */
+      var gatedOf = function (s) {
+        var g = O.detectDesatEventsGated ? O.detectDesatEventsGated(s, { dropPct: 4, exitPct: 4 }, flat(60, s.length)) : [];
+        return g
+          .map(function (e) {
+            return e.nadir + ' for ' + e.durationSec;
+          })
+          .join();
+      };
+      var slow = gatedOf(fromTo([92, 20]));
+      var midFast = fromTo([92, 20], [94, 30], [80, 20, true], [83, 1], [86, 1], [89, 1], [92, 1], [94, 30], [92, 20]);
+      T.eq('E1 · a fast stretch in the middle sets no lowest point', gatedOf(midFast).slice(0, 2), '92');
+      T.eq('E1 · …and its seconds stay in the duration', +gatedOf(midFast).slice(7) > 120, true);
+      T.eq('E1 · …and nothing is left out, because the event counts', night(midFast), '1 counted, 0 left out');
+      var endFast = fromTo([92, 20], [94, 30], [80, 20, true]);
+      T.eq('E1 · a fast stretch at the end sets no lowest point and no end', gatedOf(endFast), slow);
+      T.eq('E1 · …and the event still counts', night(endFast), '1 counted, 0 left out');
+      T.eq('E1 CONTROL · the ungated event has the lowest point of the fast stretch', ev(midFast, 4)[0].nadir + ' ' + ev(endFast, 4)[0].nadir, '80 80');
+      /* Magpie #29248: the Lapat coefficients come from a fit on the one-sample close, so that count stays */
+      var lapatNight = [].concat.apply(
+        flat(97, 900),
+        Array.from({ length: 60 }, function () {
+          return ramp(97, 93, 1).concat(
+            flat(93, 40).map(function (v, i) {
+              return i % 8 === 7 ? 95 : v;
+            }),
+            ramp(93, 97, 1),
+            flat(97, 180)
+          );
+        })
+      );
+      var t1 = Date.UTC(2030, 0, 1, 22);
+      var lap = O.processNight(
+        lapatNight.map(function (v, i) {
+          return { tMs: t1 + i * 1000, t: new Date(t1 + i * 1000), spo2: v, hr: 60 + (i % 3), motion: 0 };
+        }),
+        'x.csv',
+        { settle: false }
+      );
+      var oldCount = O.detectDesatEvents(lapatNight, { dropPct: 3, exitPct: 3, closeRule: 'sample' }).length;
+      T.ok('E1 · the one-sample close and the level close differ on this night', oldCount !== ev(lapatNight, 3).length, oldCount + ' and ' + ev(lapatNight, 3).length);
+      T.ok(
+        'E1 · the Lapat estimate reads the one-sample count, and ODI-3 reads the level count',
+        lap.odi3.count === ev(lapatNight, 3).length && Math.abs((lap.ahiEst.odi3uRate * lapatNight.length) / 3600 - oldCount) < 1,
+        lap.odi3.count + ' · ' + lap.ahiEst.odi3uRate
+      );
+      /* Tern #29255: the fit also counted a fall with no rise. */
+      var lapatOf = function (s, keep) {
+        var rows = [];
+        s.forEach(function (v, i) {
+          if (!keep || keep(i)) rows.push({ tMs: t1 + i * 1000, t: new Date(t1 + i * 1000), spo2: v, hr: 60 + (i % 3), motion: 0 });
+        });
+        return O.processNight(rows, 'x.csv', { settle: false }).ahiEst;
+      };
+      var stairs = flat(97, 1200).concat(flat(94, 1200), flat(91, 1200), flat(88, 1200)),
+        lowStart = flat(90, 60).concat(flat(97, 4740));
+      [
+        ['a level that goes down in steps and stays', stairs],
+        ['a record that starts low and rises', lowStart]
+      ].forEach(function (c) {
+        var n3 = O.detectDesatEvents(c[1], { dropPct: 3, exitPct: 3, closeRule: 'sample', twoSides: false }).length,
+          est = lapatOf(c[1]);
+        T.eq('E1 · the Lapat count has the level changes of its release · ' + c[0], est.odi3uRate, +((n3 * 3600) / c[1].length).toFixed(1));
+      });
+      T.ok('ANTI-VACUITY · E1 · the steps give a Lapat count above 0, and ODI-3 none', lapatOf(stairs).odi3uRate > 0 && ev(stairs, 3).length === 0, String(lapatOf(stairs).odi3uRate));
+      var sixth = lapatNight.slice(0, 14400);
+      var holed = lapatOf(sixth, function (i) {
+        return i % 6 !== 5;
+      });
+      T.eq('E1 · the hours beside the Lapat estimate are the hours of its rate', holed.ahiLapatMeasuredHr, +(sixth.length / 3600).toFixed(2));
+      T.eq('E1 CONTROL · 24 falls of 40 s to 92', both(train(flat(92, 40), 80, 96, 0.5)), '24 24');
+      T.eq('E1 · one second at 93 in a fall to 92 does not make two events', both(train(hold(92, 40, 93, at20), 80, 96, 0.5)), '24 24');
+      T.eq(
+        'E1 · a second at 93 in each nine does not hide the fall',
+        both(
+          train(
+            hold(92, 40, 93, function (i) {
+              return i % 9 === 8;
+            }),
+            80,
+            96,
+            0.5
+          )
+        ),
+        '24 24'
+      );
+      T.eq('E1 CONTROL · one second at 92 in a fall to 90', both(train(hold(90, 40, 92, at20), 80, 96, 0.5)), '24 24');
+      T.eq('E1 · one second at 93 in a fall to 90 does not make two events', both(train(hold(90, 40, 93, at20), 80, 96, 0.5)), '24 24');
+      T.eq(
+        'E1 · 92 and 93 in turn, 5 s each: the level is never 4 below for 10 s, and always 3 below',
+        both(
+          train(
+            hold(92, 40, 93, function (i) {
+              return Math.floor(i / 5) % 2 === 1;
+            }),
+            80,
+            96,
+            0.5
+          )
+        ),
+        '0 24'
+      );
+      T.eq('E1 · a train from 85 to 93 with no full rise counts each fall', both(train(flat(85, 10), 12, 93, 1)), '24 24');
+      T.eq('E1 · a fall of 8 s does not count', both(train(flat(92, 8), 40, 96, 4)), '0 0');
+      T.eq('E1 CONTROL · a fall of 10 s counts', both(train(flat(92, 10), 40, 96, 4)), '24 24');
+
+      /* 24 periods of 240 s at 94, 2 below the baseline: no fall of 3 or of 4 is there */
+      var sag = function (f) {
+        var s = flat(96, 600);
+        for (var e = 0; e < 24; e++) {
+          s = s.concat(ramp(96, 94, 0.5));
+          for (var i = 0; i < 240; i++) s.push(f(i));
+          s = s.concat(ramp(94, 96, 0.5), flat(96, 400));
+        }
+        return s;
+      };
+      var touch = function (v) {
+        return sag(function (i) {
+          return i === 30 || i === 210 ? v : 94;
+        });
+      };
+      var seed = 777;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return (seed + 1) / 0x80000000;
+      };
+      var noise = function (sd) {
+        seed = 777;
+        return sag(function () {
+          return Math.round(94 + sd * Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd()));
+        });
+      };
+      T.eq('E1 · two samples at 92, 180 s apart, are no ODI-4 event', ev(touch(92), 4).length, 0);
+      T.eq('E1 · two samples at 93, 180 s apart, are no ODI-3 event', ev(touch(93), 3).length, 0);
+      T.eq('E1 · noise with an SD of 0.6 makes no ODI-3 event', ev(noise(0.6), 3).length, 0);
+      T.eq('E1 · noise with an SD of 1 makes no ODI-4 event', ev(noise(1), 4).length, 0);
+      var n1 = ev(noise(1), 3).length;
+      T.ok('E1 · noise with an SD of 1 makes few ODI-3 events (6 in the filter test of Tern)', n1 <= 8, String(n1));
+      var durations = function (s) {
+        var d = {};
+        ev(s, 4).forEach(function (e) {
+          d[e.durationSec] = (d[e.durationSec] || 0) + 1;
+        });
+        return JSON.stringify(d);
+      };
+      var after = sag(function (i) {
+        return i < 12 ? 91 : i === 200 ? 92 : 94;
+      });
+      T.eq('E1 · one low sample 200 s after a fall of 12 s does not make the event longer', durations(after), '{"12":24}');
+      var before = sag(function (i) {
+        return i === 30 ? 92 : i >= 200 && i < 220 ? 91 : 94;
+      });
+      T.eq('E1 · one low sample 170 s before a fall of 20 s does not start the event', durations(before), '{"20":24}');
+
+      /* absent samples */
+      var hole = function (k) {
+        return flat(96, 600).concat(ramp(96, 90, 1), flat(90, 15), ramp(90, 94, 1), flat(null, k), flat(91, 20), ramp(91, 96, 1), flat(96, 300));
+      };
+      T.eq('E1 · a gap of 60 s after the rise began closes the event', ev(hole(60), 4).length, 2);
+      T.eq(
+        'E1 · …and neither event has the gap in its duration',
+        ev(hole(60), 4)
+          .map(function (e) {
+            return e.missingSec;
+          })
+          .join(' '),
+        '0 0'
+      );
+      T.eq('E1 CONTROL · a gap of 3 s on the floor stays in one event', both(train(flat(91, 12).concat(flat(null, 3), flat(91, 12)), 80, 96, 0.5)), '24 24');
+      var open = ev(flat(96, 600).concat(flat(90, 30)), 4);
+      T.eq('E1 CONTROL · an event open at the end of the record has no rise', JSON.stringify([open.length, open[0].durationSec, open[0].recSlopeReason]), '[1,30,"record-ended"]');
+      var last = ev(flat(96, 600).concat(flat(90, 30), flat(94, 8)), 4);
+      T.eq('E1 CONTROL · a record that ends in the rise has a rise', JSON.stringify([last.length, last[0].durationSec, last[0].recSlope]), '[1,30,0.133]');
+
+      /* a clean fall keeps each field: the values are those of the close on one sample */
+      T.eq(
+        'E1 CONTROL · a clean fall keeps each field',
+        JSON.stringify(ev(flat(96, 600).concat(ramp(96, 88, 0.5), flat(88, 20), ramp(88, 96, 0.5), flat(96, 300)), 4)),
+        '[{"startIdx":607,"nadirIdx":615,"endIdx":644,"baseline":96,"nadir":88,"depth":8,"durationSec":37,"missingSec":0,"hasGap":false,"dipSlope":-0.556,"dipSlopeReason":null,"recSlope":0.172,"recSlopeReason":null}]'
+      );
+      T.eq(
+        'E1 CONTROL · a level of 40 min stays one event',
+        JSON.stringify(ev(flat(96, 900).concat(flat(85, 2400), flat(96, 600)), 4)),
+        '[{"startIdx":900,"nadirIdx":900,"endIdx":3300,"baseline":96,"nadir":85,"depth":11,"durationSec":2400,"missingSec":0,"hasGap":false,"dipSlope":-11,"dipSlopeReason":null,"recSlope":0.005,"recSlopeReason":null}]'
+      );
+    });
+
     group('OxyDex ODI-3 family inherits the artifact self-gate (DEEP-AUDIT FINDING 1)', 'oxydex-dsp · desat · regression', function (T) {
       var OB = env.OxyDex && env.OxyDex._bare;
       var detFn = OB && OB.detectDesatEvents,
@@ -125065,7 +125356,9 @@
           var code = String((env.sources || {})[f] || '');
           if (!code) throw new Error('no source: ' + f);
           var tail = '';
-          if (f === 'oxydex-util.js') tail = '\nObject.assign(window, { escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname });';
+          if (f === 'oxydex-util.js')
+            tail =
+              '\nObject.assign(window, { escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname, oxyFallsLeftOut: oxyFallsLeftOut, _oxyOdiBand: _oxyOdiBand, _oxyOdiShownBand: _oxyOdiShownBand, _oxyAdult: _oxyAdult });';
           if (f === 'oxydex-render.js')
             tail = '\nreturn { renderAll: renderAll, lineChart: lineChart, spikeTimeline: spikeTimeline, pb: oxyPbTrendCard, sol: oxySolTrendCard, odi4: oxyOdi4DeltaCard };';
           var out = new Function('__scope', 'with (__scope) { return (function () {' + code.replace(/^import[\s\S]*?;\s*$/gm, '').replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '') + tail + '\n})(); }')(
@@ -125420,8 +125713,9 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            src +
-              '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] +
+              src +
+              '\nfunction oxyLimitNote() { return ""; }\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
           )(
             { OxyDex: { _bare: bare, setHooks: function () {} }, OxyRegistry: OR },
             docStub,
@@ -154261,7 +154555,10 @@
         // excluded from ODI: the ODI-4 count is reduced by the self-gated artifact count
         T.ok('self-gated artifacts EXCLUDED from ODI-4 (odi4.count − artifactCount)', /-\s*desat\.artifactCount/.test(src) && /artifactExcluded/.test(src));
         // the gate actually runs over the detected desats inside the profile
-        T.ok('self-gate runs on each detected desat in the profile', /selfGateDesat\(\s*ev\s*,\s*pulseSeries/.test(src));
+        T.ok(
+          'self-gate runs on each detected desat in the profile',
+          /_nadirRaw\.map\(function \(e\) \{\s*return gateStretches\(e, pulseSeries, spo2, fallSec\);/.test(src) && /function gateStretches\([^)]*\) \{[\s\S]{0,200}?selfGateDesat\(/.test(src)
+        );
         // surviving (non-artifact) desats are what downstream + the bus see
         T.ok('profile exposes surviving events (artifacts split into eventsAll)', /events:\s*realEvents/.test(src) && /eventsAll:\s*nadirEvents/.test(src));
       } else {
@@ -173189,6 +173486,740 @@
       T.ok('NORMS cite BP=ACC/AHA', DP.NORMS && /ACC\/AHA/.test(DP.NORMS.sbp.source));
     });
 
+    /* ════ 21b2 · THE LIMITS TABLE (Tern #29280, section 2) ══════════════════════════════════════
+     A beta blocker, atrial fibrillation or an age below 18 changes what a number can say. One table
+     in `dex-profile.js` holds the answer for each number. `WANT` is a second copy of Tern's table, typed
+     from the post, so a changed cell in the module reds the leg that names it. */
+    group('OxyDex and the limits of the profile — VO₂, zones and readiness (#29280)', 'oxydex-dsp · oxydex-profile · oxydex-render · dex-profile · absence', function (T) {
+      var O = env.OxyDex,
+        B = O && O._bare;
+      T.ok('ANTI-VACUITY · the DSP carries the limit helpers', !!B && typeof B.oxyLimitVo2 === 'function' && typeof B.oxyLimitKarv === 'function');
+      if (!B || typeof B.oxyLimitVo2 !== 'function' || !env.DexProfile) return;
+      var P = env.DexProfile;
+      var rows = [];
+      for (var i = 0; i < 4000; i++) rows.push({ hr: 60, motion: 0, spo2: 96 });
+      var HRV = { rmssd: 2, hrFloor: 60, hrSlope: -0.6 };
+      var hooks0 = O.getHooks();
+      var prof = function (o) {
+        return Object.assign({ age: 40, sex: 'M', betablk: 'no', afib: 'no', ageUnder18: null, _origins: {} }, o);
+      };
+      var withLimits = function (p, given, fn) {
+        O.setHooks({
+          profileLimits: function () {
+            return P.limits(p);
+          },
+          ageGiven: function () {
+            return given;
+          },
+          upVO2category: function () {
+            return null;
+          }
+        });
+        try {
+          return fn();
+        } finally {
+          O.setHooks(hooks0);
+        }
+      };
+      var run = function (p) {
+        return withLimits(p, true, function () {
+          var v = B.computeVO2maxEstimate(rows, HRV, null, null, 40, true);
+          return { v: v, k: B.computeKarvonenZones(rows, HRV, v, null, null, null, null, 40, null, true) };
+        });
+      };
+      var ok = run(prof({}));
+      T.eq(
+        'CONTROL · no limit → the estimate and the zones stand',
+        [ok.v.vo2est > 0, ok.k.hrMax, !!ok.k.zones, ok.k.readiness != null, ok.v.absentReason, ok.k.zonesReason, ok.k.readinessReason],
+        [true, 180, true, true, undefined, undefined, undefined]
+      );
+      var bb = run(prof({ betablk: 'yes' }));
+      T.eq(
+        '🔴 beta blocker, no entered highest rate → no VO₂ and no zones',
+        [bb.v.vo2est, bb.v.vo2Low, bb.v.hrMax, bb.k.hrMax, bb.k.zones, bb.k.mafHR, bb.k.lthr, bb.k.allZones.length],
+        [null, null, null, null, null, null, null, 0]
+      );
+      T.eq('…and the record holds one neutral reason', [bb.v.absentReason, bb.k.zonesReason, bb.k.readinessReason], ['profile-limit', 'profile-limit', undefined]);
+      T.ok('…the resting rate stays, so a later profile edit can make the estimate again', bb.v.hrRest === 60, bb.v.hrRest);
+      T.ok('…the readiness score stays', bb.k.readiness != null, bb.k.readiness);
+      var af = run(prof({ afib: 'yes' }));
+      T.eq(
+        '🔴 told AF → no VO₂, no zones, no readiness and no tier',
+        [af.v.vo2est, af.k.zones, af.k.readiness, af.k.readinessTier, af.k.readinessDriver, af.k.scores],
+        [null, null, null, null, null, null]
+      );
+      T.eq('…the advice is absent with the neutral reason, and it does not say "could not be measured"', [af.k.trainingNote, af.k.readinessReason], [null, 'profile-limit']);
+      T.eq('🔴 told AF → no MAF rate', [af.k.mafHR, af.k.mafAdj, ok.k.mafHR > 0], [null, null, true]);
+      var kid = run(prof({ ageUnder18: 14, age: 42 }));
+      T.eq('🔴 below 18 → no VO₂, no zones, no readiness', [kid.v.vo2est, kid.k.zones, kid.k.readiness], [null, null, null]);
+      T.eq('🔴 below 18 → no MAF rate', [kid.k.mafHR, kid.k.mafAdj], [null, null]);
+      T.eq('…with the same neutral reason', [kid.v.absentReason, kid.k.zonesReason, kid.k.readinessReason], ['profile-limit', 'profile-limit', 'profile-limit']);
+
+      // one highest rate: an entered one is used by the load of a night and by the zones
+      var U = B && env.oxyProfileRealm ? env.oxyProfileRealm.get('UP') : null;
+      if (U) {
+        var h0 = U.hrmaxOverride;
+        try {
+          U.hrmaxOverride = 150;
+          var em = run(prof({ betablk: 'yes', hrMax: 150, _origins: { hrMax: 'you' } }));
+          T.eq('🔴 an entered highest rate lifts the refusal AND is the rate in use', [em.v.hrMax, em.k.hrMax, em.v.hrMaxSource], [150, 150, 'your entry']);
+          T.eq('…the MAF rate comes from the age alone, so it stays absent', [em.k.mafHR, !!em.k.zones], [null, true]);
+          T.approx('…the estimate is 15.3 × 150 / 60 and the HRV term', em.v.vo2est, 38.25 + 0.6, 0.11);
+          U.hrmaxOverride = 100;
+          T.eq('an entry of 100 is no highest rate → the age formula', run(prof({})).k.hrMax, 180);
+        } finally {
+          U.hrmaxOverride = h0;
+        }
+      } else if (env.nodeFs) T.ok('ANTI-VACUITY · the profile realm is wired (Node lane)', false);
+
+      // an age that nobody entered is called assumed, also when the caller passes a number
+      var as = B.computeVO2maxEstimate(rows, HRV, null, null, 49, false),
+        ka = B.computeKarvonenZones(rows, HRV, as, null, null, null, null, 49, null, false);
+      T.ok(
+        '🔴 the default age 49 is called assumed',
+        as.ageAssumed === true && /age 49 assumed/.test(as.hrMaxSource) && ka.ageAssumed === true && /age 49 ASSUMED/.test(ka.method),
+        as.hrMaxSource + ' | ' + ka.method
+      );
+      var ke = B.computeKarvonenZones(rows, HRV, as, null, null, null, null, 42, null, false);
+      T.ok('…with the age that was used, not a fixed 49', /age 42 ASSUMED/.test(ke.method) && ke.hrMax === 179, ke.method);
+      T.eq('CONTROL · an entered 49 is not assumed', B.computeVO2maxEstimate(rows, HRV, null, null, 49, true).ageAssumed, false);
+
+      // the recompute path (a profile edit): the refusal comes, and it goes again
+      if (env.oxyProfileRealm && env.OxyRecomputeFromProfile) {
+        var R = env.oxyProfileRealm,
+          s0 = { UP: R.get('UP'), n: R.get('allNights') };
+        var mem = {};
+        var st = {
+          getItem: function (k) {
+            return k in mem ? mem[k] : null;
+          },
+          setItem: function (k, v) {
+            mem[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete mem[k];
+          }
+        };
+        try {
+          P._setStore(st);
+          P.setManual('age', 40);
+          R.set('UP', { age: 40 });
+          var nt = { hrv: { hrFloor: 60, rmssd: 1.4 }, stats: { durationMin: 480 } };
+          R.set('allNights', { a: nt });
+          env.OxyRecomputeFromProfile();
+          T.eq('CONTROL · the edit path makes the estimate', [nt.vo2est.vo2est, nt.vo2est.ageAssumed, !!nt.karv.zones], [45.9, false, true]);
+          O.setHooks({
+            profileLimits: function () {
+              return P.limits(prof({ afib: 'yes' }));
+            }
+          });
+          env.OxyRecomputeFromProfile();
+          T.eq('🔴 the edit path refuses', [nt.vo2est.vo2est, nt.karv.zones, nt.karv.readiness, nt.vo2est.absentReason], [null, null, null, 'profile-limit']);
+          O.setHooks({
+            profileLimits: function () {
+              return P.limits(prof({}));
+            }
+          });
+          env.OxyRecomputeFromProfile();
+          T.eq('…and the estimate comes back with no reason of the refusal', [nt.vo2est.vo2est, nt.vo2est.absentReason, !!nt.karv.zones], [45.9, undefined, true]);
+        } finally {
+          O.setHooks(hooks0);
+          R.set('UP', s0.UP);
+          R.set('allNights', s0.n);
+          P._setStore(null);
+        }
+      }
+
+      // the page installs the hooks, and each surface has the refusal
+      var src = env.sources || {},
+        app = src['oxydex-app.js'] || '',
+        ren = src['oxydex-render.js'] || '';
+      if (app && ren) {
+        T.ok(
+          '🔴 oxydex-app.js, the last script of the page, installs the profile hooks',
+          /setHooks\(Object\.assign\(\{ setStatus, setProgress, showError \}, window\.oxyProfileHooks \|\| \{\}\)\)/.test(app)
+        );
+        T.ok('both VO₂ cards show the refusal', (ren.match(/refusedText\) html \+= _vo2RefusedCard\(n\.vo2est\)/g) || []).length === 2);
+        T.ok('the zones card shows the refusal', /if \(!k\.zones\)[\s\S]{0,120}zonesRefusedText/.test(ren));
+      }
+    });
+
+    group('OxyDex, the night as shown under a limit of the profile (#29280)', 'oxydex-fusion · oxydex-util · oxydex-render · dex-profile · absence · limits', function (T) {
+      var P = env.DexProfile,
+        shown = env.oxyShownNight,
+        note = env.oxyLimitNote,
+        table = env.buildFullMetricsTable;
+      T.ok('ANTI-VACUITY · the seam is wired', !!P && [shown, note, table, env.setEcgByDate, env.swapUpClassOk].every(Boolean));
+      if (!P || !shown || !note || !table || !env.setEcgByDate || !env.swapUpClassOk) return;
+      var t0 = Date.UTC(2026, 0, 1, 22);
+      var night = function () {
+        return {
+          date: '2026-01-01',
+          t0Ms: t0,
+          stats: { durationMin: 420, meanSpo2: 96, minSpo2: 85, meanHr: 58, minHr: 50, maxHr: 80 },
+          odi4: { rate: 7.9, count: 55 },
+          hrv: { hrSdnn: 3.8, hrSdnnProxy: 3.8, sdsd: 1.3, pnn3: 11, rmssd: 1.4, rsaProxy: 0.5, hrFloor: 52 },
+          hrAdv: { rmssd: 1.4, hrIQR: 11, p5: 51 },
+          hrnDip: { hrnDip: 16.7, hrnDipLabel: 'Good' },
+          o2hrEff: { o2hrEff: 0.28 },
+          rolling: { cdi: 4, intraNightNSI: [20, 20, 20] },
+          hrProf: { decCapacity: 2.2, apEn: 0.6, hrSkew: 0.1 },
+          poincare: { sd1: 1.1 },
+          respRate: { rate: 14 },
+          hrFreq: { hrLfHf: 2.5 },
+          rmssdArc: { rmssdArcSlope: 0.1 },
+          hrCV: { hrCV: 6.5 },
+          hrEnt: { sampEn: 0.7 },
+          hrAsym: { hrAsym: 0.2 },
+          ahiEst: { ahiLapatA2a: 11.9, ahiODI4: 9.1, ahiKulkas: 8.8 },
+          stab: { score: 61, grade: 'C', gradeClass: 'warn' },
+          sbii: { sbii: 600, sbiiQ: 5 },
+          pred3p: { pred3p: 7.6, pred3pQ: 4 },
+          recovCV: { recovSlopeCV: 0.4, recovSlopeCVlabel: 'Consistent arousal' },
+          spo2Shape: { spo2Skew: -2, spo2SkewLabel: 'Severe hypoxemia' },
+          stageProxy: { remProxyMin: 0, remProxyLabel: 'Implausible — estimator unreliable, not a high-REM night' },
+          cross: { state: 'stable', autoArousalIdx: 9.1, crcIdx: 0.3, divergeCount: 7, divergePct: 78 }, // `state`: a graded word in a field that is no label
+          comp: { nsi: 85, nsiComponents: 4, sfi: 6.1, couplingScore: 40 },
+          ssi: { ssi: 0.9 },
+          spikes: [{ time: '23:10:00', baseline: 55, peak: 90, rise: 35 }],
+          period: { pattern: 'PLM_CANDIDATE', avg: 31 },
+          spkDecay: { d: 1 },
+          spkUnder: { u: 1 },
+          spkRise: { r: 1 },
+          spk50Rec: { s: 1 },
+          patScore: { csScore: 1 },
+          summary: {
+            ranked: [
+              { key: 'nsi', label: 'NSI', displayVal: 85, score: 10 },
+              { key: 'aai', label: 'AAI', displayVal: 9.1, score: 8 },
+              { key: 'hrnDip', label: 'Noct HR Dip', displayVal: '16.7%', score: 7 },
+              { key: 'odi4', label: 'ODI-4', displayVal: '7.9/hr', score: 6 },
+              { key: 'ssi', label: 'Symp Surge', displayVal: 0.9, score: 5 },
+              { key: 'minSpo2', label: 'Min SpO₂', displayVal: '85%', score: 4 }
+            ],
+            top5: [],
+            overallScore: 7,
+            impression: 'Significant burden: NSI 85, AAI 9.1.',
+            impressionCites: ['NSI']
+          },
+          flags: [
+            { code: 'HRV_LOW(1.4)', sev: 'warn' },
+            { code: 'HR_SPIKES(12)', sev: 'warn' },
+            { code: 'PLM_CANDIDATE~31min', sev: 'warn' },
+            { code: 'BLUNTED_AROUSAL(78%)', sev: 'warn' },
+            { code: 'HIGH_AROUSAL_IDX(9.1)', sev: 'warn' },
+            { code: 'NOCTURNAL_STRESS(85)', sev: 'bad' },
+            { code: 'ODI4_ABNORMAL', sev: 'bad' },
+            { code: 'SHORT_RECORD', sev: 'info' },
+            { code: 'HRV_FLOOR_HIGH(80)', sev: 'info' }
+          ]
+        };
+      };
+      var ecg = function (v) {
+        return {
+          recording: { startEpochMs: t0, durationMin: 420 },
+          hrv: { time: { hr: 58, rmssd: 41.7, sdnn: 77.3, pnn50: 12.1 } },
+          apnea: { cvhrIndex: 7.3, cvhrEvents: 51 },
+          morphology: { afScreen: { verdict: v } }
+        };
+      };
+      var under = function (set, verdict, fn) {
+        var m = {};
+        P._setStore({
+          getItem: function (k) {
+            return k in m ? m[k] : null;
+          },
+          setItem: function (k, v) {
+            m[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete m[k];
+          }
+        });
+        Object.keys(set).forEach(function (k) {
+          P.setManual(k, set[k]);
+        });
+        env.setEcgByDate(verdict ? { '2026-01-01': ecg(verdict) } : {});
+        var old = env.swapUpClassOk(function () {
+          return P.limits(null).oximetry.classOk;
+        });
+        try {
+          var raw = night(),
+            before = JSON.stringify(raw),
+            v = shown(raw);
+          return fn(v, table(v), JSON.stringify(raw) === before);
+        } finally {
+          env.swapUpClassOk(old);
+          env.setEcgByDate({});
+          P._setStore(null);
+        }
+      };
+      var beat = function (v) {
+        return [v.hrv.hrSdnn, v.hrv.pnn3, v.hrv.rmssd, v.hrv.rsaProxy, v.hrAdv.rmssd, v.hrProf.decCapacity, v.hrProf.apEn].concat(
+          ['poincare', 'respRate', 'hrFreq', 'rmssdArc', 'hrCV', 'hrEnt', 'hrAsym'].map(function (k) {
+            return v[k];
+          })
+        );
+      };
+      var gone = function (v) {
+        return beat(v).filter(function (x) {
+          return x === null;
+        }).length;
+      };
+      // how many of the 14 numbers that count pulse spikes are absent
+      var spiky = function (v) {
+        return [v.spikes, v.period, v.ssi, v.spkDecay, v.spkUnder, v.spkRise, v.spk50Rec, v.cross.autoArousalIdx, v.cross.divergeCount, v.cross.divergePct]
+          .concat([v.comp.nsi, v.comp.nsiComponents, v.comp.sfi, v.comp.couplingScore])
+          .filter(function (x) {
+            return x === null;
+          }).length;
+      };
+      // how many of the 7 other numbers that follow the rhythm are absent (Tern #29508)
+      var follow = function (v) {
+        return [v.stageProxy, v.hrnDip, v.o2hrEff, v.rolling.intraNightNSI, v.hrAdv.hrIQR, v.hrv.sdsd, v.hrv.hrSdnnProxy].filter(function (x) {
+          return x === null;
+        }).length;
+      };
+      var codes = function (v) {
+        return v.flags
+          .map(function (f) {
+            return f.code.replace(/\(.*/, '');
+          })
+          .join(' ');
+      };
+      // [value cell, note cell] of one row of the full table
+      var row = function (html, name) {
+        var hit = (html.match(/<tr>[\s\S]*?<\/tr>/g) || [])
+          .map(function (r) {
+            return (r.match(/<td[\s\S]*?<\/td>/g) || []).map(function (c) {
+              return c.replace(/<[^>]*>/g, '').trim();
+            });
+          })
+          .filter(function (c) {
+            return c[0] && c[0].slice(-name.length) === name;
+          })[0];
+        return hit ? [hit[1], hit[5]] : null;
+      };
+      var pills = function (html) {
+        return (html.match(/class="pill pill-/g) || []).length;
+      };
+
+      under({ age: 40 }, 'no-af', function (v, html, same) {
+        T.eq('CONTROL · age 40 and no limit → each beat number, class and flag stands', [gone(v), v.ahiEst.ahiLapatA2a, v.stab.grade, v.sbii.sbiiQ, v.flags.length, same], [0, 11.9, 'C', 5, 9, true]);
+        T.eq('CONTROL · …and each number that counts pulse spikes', spiky(v), 0);
+        T.eq('CONTROL · …and the sentence', v.summary.impression, 'Significant burden: NSI 85, AAI 9.1.');
+        T.eq('CONTROL · …and the spike row of the table', row(html, 'HR spikes')[0], '1');
+        T.eq('CONTROL · the table has the ECG rows and grades', [row(html, 'rMSSD')[0], row(html, 'CVHR index')[0], pills(html) > 2, /Severe hypoxemia/.test(html)], ['41.7', '7.3', true, true]);
+      });
+      under({ age: 40, afib: 'yes' }, null, function (v, html, same) {
+        T.eq('🔴 told AF, no ECG → all 14 beat numbers are absent', gone(v), 14);
+        T.eq('…the pulse, the floor and the oxygen numbers stay', [v.stats.meanHr, v.hrv.hrFloor, v.hrAdv.p5, v.odi4.rate, v.ahiEst.ahiLapatA2a, v.stab.grade], [58, 52, 51, 7.9, 11.9, 'C']);
+        T.eq('…the low-HRV flag goes and the others stay', codes(v), 'ODI4_ABNORMAL SHORT_RECORD HRV_FLOOR_HIGH');
+        T.ok('…the stored night does not change', same);
+        T.eq('🔴 …each number that counts pulse spikes is absent too', [spiky(v), v.cross.crcIdx, v.absentReasons.nsi], [14, 0.3, 'profile-limit']);
+        T.eq(
+          '🔴 …the summary is made again without them',
+          [
+            v.summary.ranked
+              .map(function (m) {
+                return m.key;
+              })
+              .join(' '),
+            v.summary.overallScore,
+            /NSI|AAI|Surge/.test(v.summary.impression + v.summary.impressionCites),
+            /ODI-4 7\.9/.test(v.summary.impression)
+          ],
+          ['odi4 minSpo2', 5, false, true]
+        );
+        T.eq('🔴 …the spike row shows no number and says why', [row(html, 'HR spikes')[0], /atrial fibrillation/.test(row(html, 'HR spikes')[1])], ['—', true]);
+        var r = row(html, 'HR-Var proxy');
+        T.ok('…the row shows no number and says why', !!r && r[0] === '—' && /atrial fibrillation/.test(r[1]), r);
+        T.ok('…and the mean rate has its words', /atrial fibrillation/.test(row(html, 'Mean HR')[1]), row(html, 'Mean HR'));
+      });
+      under({ age: 40, afib: 'yes' }, 'no-af', function (v, html) {
+        T.eq('🔴 the ECG of the night goes before the profile: no AF → the beat numbers stay', [gone(v), row(html, 'rMSSD')[0]], [0, '41.7']);
+      });
+      under({ age: 40, afib: 'no' }, 'possible-af', function (v, html) {
+        T.eq('🔴 a possible AF on the ECG refuses against a "no"', [gone(v), row(html, 'rMSSD')[0], row(html, 'SDNN')[0], row(html, 'pNN50')[0], row(html, 'CVHR index')[0]], [14, '—', '—', '—', '—']);
+        T.ok('…with the words of the ECG', /ECG of this night/.test(row(html, 'rMSSD')[1]), row(html, 'rMSSD'));
+      });
+      under({ age: 40, afib: 'yes' }, 'insufficient', function (v) {
+        T.eq('🔴 an ECG screen that could not decide counts as no screen', gone(v), 14);
+      });
+      under({ age: 40, afib: 'yes' }, 'occasional-irregular', function (v) {
+        T.eq('🔴 told AF and an ECG with some irregular beats → only `no-af` lets the numbers stay', [gone(v), spiky(v)], [14, 14]);
+      });
+      under({ age: 40, afib: 'no' }, 'occasional-irregular', function (v) {
+        T.eq('CONTROL · the same ECG with a "no" → the numbers stay', [gone(v), spiky(v), follow(v), v.stageProxyReason], [0, 0, 0, undefined]);
+      });
+      under({ age: 40, afib: 'yes' }, null, function (v) {
+        T.eq('🔴 told AF → the stage estimates, the dip, the spread and the stress of each part are absent', [follow(v), v.stageProxyReason, v.rolling.cdi, v.hrAdv.p5], [7, 'profile-limit', 4, 51]);
+      });
+      // `OK` says that each test ran. A night with a refused test does not say it.
+      var okNight = null;
+      under({ age: 40, afib: 'yes' }, null, function () {
+        var q = night();
+        q.flags = [{ code: 'OK', sev: 'ok' }];
+        okNight = shown(q);
+      });
+      T.eq('🔴 told AF → a night with no flag is not called OK', codes(okNight), 'NOT_FULLY_ASSESSED');
+
+      // THE EXPORTED FILE: raw values, one list of the refused keys, and no word about the cause (Tern #29445).
+      var B = env.OxyDex && env.OxyDex._bare,
+        lf = env.oxyLimitsFor;
+      T.ok('ANTI-VACUITY · the export seam is wired', !!B && !!B.oxyBuildNightElement && !!B.OXY_LIMIT_PATHS && !!lf);
+      var at = function (o, path) {
+        return path.split('.').reduce(function (x, k) {
+          return x == null ? x : x[k];
+        }, o);
+      };
+      var WORDS = /beta|blocker|medicine|same dose|fibrill|rhythm|below 18|adult|diagnos|you told|you take/i;
+      var file = function (set, verdict) {
+        var out = null;
+        under(set, verdict, function () {
+          var q = night(),
+            L = lf(q);
+          // the record as the load of a night stores it
+          q.vo2est = B.oxyLimitVo2({ vo2est: 45, vo2Low: 34, vo2High: 56, hrRest: 60, hrMax: 180 }, L);
+          q.karv = B.oxyLimitKarv(
+            {
+              hrRest: 60,
+              hrMax: 180,
+              hrr: 120,
+              zones: { z1: {} },
+              allZones: [{}],
+              recZones: [{}],
+              readiness: 70,
+              readinessBasis: 'b',
+              readinessDriver: 'd',
+              readinessTier: 't',
+              readinessColor: 'good',
+              scores: {},
+              trainingNote: 'n',
+              mafHR: 140,
+              mafAdj: 'no adjustment',
+              lthr: 158,
+              lthrNote: 'l'
+            },
+            L
+          );
+          var build = function (x, lim) {
+            return JSON.parse(JSON.stringify(B.oxyBuildNightElement(x, { provenance: null, kernel: null, limits: lim })));
+          };
+          var el = build(q, L),
+            env1 = { schema: { name: 'ganglior.node-export', node: 'OxyDex', version: '2.1' }, recording: { startEpochMs: t0 }, nights: [el] };
+          out = { el: el, bare: build(q), view: build(shown(q)), text: JSON.stringify(env1), clean: B.oxyScrubExport(env1) };
+        });
+        return out;
+      };
+      var none = file({ age: 40 }, 'no-af');
+      T.eq('🔴 no limit → no block, and the bytes are those of a file with no profile', [none.el.profileLimit, JSON.stringify(none.el) === JSON.stringify(none.bare)], [undefined, true]);
+      [
+        ['told AF', { age: 40, afib: 'yes' }, null],
+        ['AF on the ECG', { age: 40 }, 'possible-af'],
+        ['a beta blocker', { age: 40, betablk: 'yes' }, null],
+        ['a beta blocker and an entered highest rate', { age: 40, betablk: 'yes', hrMax: 150 }, null],
+        ['below 18', { age: 14 }, null],
+        ['all three', { age: 14, betablk: 'yes', afib: 'yes' }, null]
+      ].forEach(function (c) {
+        var f = file(c[1], c[2]),
+          lim = f.el.profileLimit || { refused: [] };
+        T.eq('🔴 ' + c[0] + ' → the file and the cleaned file hold no word about the cause', [WORDS.test(f.text), WORDS.test(JSON.stringify(f.clean))], [false, false]);
+        T.eq('🔴 …the block has one neutral reason and no other key', [Object.keys(lim).sort().join(' '), lim.reason, lim.refused.length > 0], ['reason refused', 'profile-limit', true]);
+        T.eq('🔴 …the cleaned file keeps the block', JSON.stringify(f.clean.nights[0].profileLimit), JSON.stringify(lim));
+        // Each value that the page takes away is on the list. `reasons` are not values.
+        var miss = [];
+        (function walk(a, b, p) {
+          if (JSON.stringify(a) === JSON.stringify(b)) return;
+          if (lim.refused.indexOf(p) >= 0) return;
+          if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a))
+            Object.keys(a).forEach(function (k) {
+              walk(a[k], b[k], p ? p + '.' + k : k);
+            });
+          else miss.push(p);
+        })(f.bare, f.view, '');
+        T.eq('🔴 …each value that the page leaves out is on the list', miss, []);
+        // …and nothing that the page shows is on it.
+        var wrong = lim.refused.filter(function (p) {
+          var x = at(f.view, p);
+          // The advice of a refused score is the sentence that the page makes.
+          return !/^(ecgFusion|summary|flags|sleepStability|hr_spikes)|trainingNote$/.test(p) && x != null && !(Array.isArray(x) && !x.length);
+        });
+        T.eq('🔴 …and no value that the page shows', wrong, []);
+      });
+      var afFile = file({ age: 40, afib: 'yes' }, null).el;
+      T.eq('…the raw beat numbers stay in the file', [afFile.hrv.rmssd, afFile.hr_spikes.count, afFile.composite.nsi], [1.4, 1, 85]);
+      // THE BLOCK FOR MANY NIGHTS goes to the Integrator, which does not read the list.
+      var X = env.OXYCross,
+        series = env.oxySeriesNight;
+      T.ok('ANTI-VACUITY · the seam of the block for many nights is wired', !!X && !!X.crossNightBlock && !!series);
+      // four nights; `listed` of them come from a file that has the list
+      var many = function (set, listed) {
+        var out = null;
+        under(set, null, function () {
+          var ns = [0, 1, 2, 3].map(function (d) {
+            var q = night();
+            q.t0Ms = t0 + d * 86400000;
+            q.date = '2026-01-0' + (d + 1);
+            q.comp.nsi = 80 + d;
+            if (d < listed) q.profileLimit = { reason: 'profile-limit', refused: ['composite.nsi'] };
+            return q;
+          });
+          out = X.crossNightBlock(ns.map(series));
+        });
+        return out;
+      };
+      var seen = function (b) {
+        return [b.metrics.nsi.n, b.metrics.nsi.droppedItems.byReason['profile-limit'], b.metrics.odi4.n];
+      };
+      var afMany = many({ age: 40, afib: 'yes' }, 0);
+      T.eq('🔴 told AF → the block for many nights has no stress score and names the neutral reason', seen(afMany), [0, 4, 4]);
+      T.ok('🔴 …and no value of it stands in the block', !/\b8[0-3]\b/.test(JSON.stringify(afMany.metrics.nsi)) && !WORDS.test(JSON.stringify(afMany)), JSON.stringify(afMany.metrics.nsi));
+      T.eq('🔴 a night from a file that lists the score does not go in, and `n` counts the others', seen(many({ age: 40 }, 1)), [3, 1, 4]);
+      T.eq('CONTROL · no limit → each night counts', seen(many({ age: 40 }, 0)), [4, undefined, 4]);
+      // A file with a list, opened with a profile that has no limit, keeps the list in the next file.
+      under({ age: 40 }, 'no-af', function () {
+        var again = B.parseJSONL(JSON.stringify(afFile))[0];
+        T.eq(
+          '🔴 …and the next file of a person with no limit still has it',
+          JSON.stringify(B.oxyBuildNightElement(again, { provenance: null, kernel: null, limits: lf(again) }).profileLimit),
+          JSON.stringify(afFile.profileLimit)
+        );
+      });
+      // A file that OxyDex opens again has no profile beside it, so the list of the file must come back.
+      T.eq('🔴 a file that is opened again keeps its list', JSON.stringify((B.parseJSONL(JSON.stringify(afFile))[0] || {}).profileLimit), JSON.stringify(afFile.profileLimit));
+      T.eq('CONTROL · a file with no list gets none', 'profileLimit' in (B.parseJSONL(JSON.stringify(none.el))[0] || { profileLimit: 1 }), false);
+      under({ age: 40, betablk: 'yes' }, 'no-af', function (v, html) {
+        T.eq('🔴 beta blocker → the numbers stay', [gone(v), row(html, 'rMSSD')[0], row(html, 'CVHR index')[0]], [0, '41.7', '7.3']);
+        T.ok('…each with its words', /same dose/.test(row(html, 'rMSSD')[1]) && /read low/.test(row(html, 'CVHR index')[1]) && /medicine lowers/.test(row(html, 'Mean HR')[1]), [
+          row(html, 'rMSSD'),
+          row(html, 'CVHR index'),
+          row(html, 'Mean HR')
+        ]);
+      });
+      under({ age: 14 }, 'no-af', function (v, html, same) {
+        T.eq('🔴 below 18 → the CSV gets the neutral word, and the page has the sentence', [v.ahiEst.ahiLapatA2aReason, /18/.test(v.ahiEst.ahiLapatA2aText)], ['profile-limit', true]);
+        T.eq(
+          '🔴 below 18 → no estimate of the AHI, no grade and no risk group',
+          [v.ahiEst.ahiLapatA2a, v.ahiEst.ahiODI4, v.ahiEst.ahiKulkas, v.stab.grade, v.sbii.sbiiQ, v.pred3p.pred3pQ],
+          [null, null, null, 'no class', null, null]
+        );
+        T.eq('…the measured numbers stay', [gone(v), v.odi4.rate, v.stab.score, v.sbii.sbii, v.pred3p.pred3p, same], [0, 7.9, 61, 600, 7.6, true]);
+        T.eq('…only a flag that states a fact of the record stays', codes(v), 'SHORT_RECORD');
+        T.ok('…the summary says why and gives what was measured', /below 18/.test(v.summary.impression) && /lowest SpO₂ 85%, ODI-4 7\.9\/hr/.test(v.summary.impression), v.summary.impression);
+        T.eq('…with no ranked finding', [v.summary.ranked.length, v.summary.top5.length, v.summary.overallScore], [0, 0, null]);
+        T.eq('🔴 the table has no grade and no adult limit', [pills(html), /≥94|&lt;5<|≥88/.test(html)], [0, false]);
+        T.ok('🔴 …and no class word, but a word about the reliability stays', !/Severe hypoxemia|Consistent arousal/.test(html) && /estimator unreliable/.test(html));
+      });
+      T.eq('a night with no note of a limit gives no words', [note({}, ['hrv']), note(null, ['hrv'])], ['', '']);
+
+      var src = env.sources || {},
+        ren = src['oxydex-render.js'] || '',
+        app = src['oxydex-app.js'] || '';
+      if (ren && app) {
+        T.ok('🔴 the page draws the shown view of each night', /Object\.values\(allNights\)\s*\.map\(window\.oxyShownNight \|\| Object\)/.test(ren));
+        T.ok('🔴 the block for many nights reads the nights without the refused numbers', /crossNightBlock\(_asc\.map\(window\.oxySeriesNight \|\| Object\)\)/.test(app));
+        T.ok(
+          '🔴 the page shows a dash and the reason for a refused stage estimate',
+          /if \(n\.stageProxyReason\) \{\s*html \+= ssKPI\('REM ~est', cv\(null, 'min'\), 'neutral'\)[\s\S]{0,300}shownLimits\.hrv\.text/.test(ren)
+        );
+        T.ok('🔴 …and a refused spread has no class', /ha\.hrIQR == null \? '' :/.test(ren));
+        T.ok('🔴 the CSV export reads the shown view', /oxyShownNight/.test(app.slice(app.indexOf('function exportCSV'))));
+        T.ok(
+          '🔴 the JSON export gives the limits of each night',
+          /oxyBuildNightElement\(n, \{[^}]*limits: [^}]*oxyLimitsFor\(n\)/.test(app.slice(app.indexOf('function exportJSON'), app.indexOf('function exportCSV')))
+        );
+      }
+    });
+
+    group('Dex-Profile limits — medicine, rhythm and an age below 18 (#29280)', 'dex-profile · absence · limits', function (T) {
+      var DP = env.DexProfile;
+      if (!DP || typeof DP.limits !== 'function') {
+        T.ok('DexProfile.limits present', false);
+        return;
+      }
+      function mem(seed) {
+        var m = seed || {};
+        return {
+          getItem: function (k) {
+            return k in m ? m[k] : null;
+          },
+          setItem: function (k, v) {
+            m[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete m[k];
+          }
+        };
+      }
+      function fresh(set, seed) {
+        DP._setStore(mem(seed));
+        Object.keys(set || {}).forEach(function (k) {
+          DP.setManual(k, set[k]);
+        });
+        return DP.get();
+      }
+      // number: [beta blocker, atrial fibrillation, below 18]; `K` keep, `N` keep with words, `R` refuse.
+      var WANT = {
+        hrMax: 'RNR',
+        vo2: 'RRR',
+        zones: 'RRR',
+        heartRate: 'NNN',
+        hrv: 'NRN',
+        hrvScore: 'NRR',
+        hrApnea: 'NRR',
+        oximetry: 'KKN',
+        lapat: 'KKR',
+        deviceAhi: 'KKN',
+        glucose: 'NKN',
+        body: 'KKN'
+      };
+      var LET = { keep: 'K', note: 'N', refuse: 'R' };
+      var who = { bb: { age: 40, betablk: 'yes' }, af: { age: 40, afib: 'yes' }, kid: { age: 15 } };
+      var L = {};
+      Object.keys(who).forEach(function (w) {
+        L[w] = DP.limits(fresh(who[w]));
+      });
+      var none = DP.limits(fresh({ age: 40 }));
+      T.eq('the module and the table hold the same numbers', JSON.stringify(Object.keys(none).sort()), JSON.stringify(Object.keys(WANT).sort()));
+      Object.keys(WANT).forEach(function (k) {
+        T.eq(k + ' · beta blocker, AF, below 18', LET[L.bb[k].action] + LET[L.af[k].action] + LET[L.kid[k].action], WANT[k]);
+        T.ok(
+          k + ' · each changed cell has words, and a kept one has none',
+          ['bb', 'af', 'kid'].every(function (w) {
+            return !!L[w][k].text === (L[w][k].action !== 'keep');
+          })
+        );
+        T.ok(k + ' · no class below 18', L.kid[k].classOk === false);
+        T.ok(k + ' · no limit without a reason', none[k].action === 'keep' && none[k].classOk === true && none[k].reasons.length === 0);
+      });
+
+      // ── "no" is not "no answer" ────────────────────────────────────────────────────────────────
+      var p0 = fresh({ age: 40 });
+      T.ok('no answer reads as absent, not as "no"', p0.betablk === null && p0.afib === null, JSON.stringify([p0.betablk, p0.afib]));
+      T.eq('and its origin is none', DP.resolve('afib').origin, 'none');
+      fresh({ age: 40, afib: 'no', betablk: 'no' });
+      T.ok('a stated "no" is a value of the person', DP.resolve('afib').v === 'no' && DP.resolve('afib').origin === 'you' && DP.resolve('betablk').origin === 'you');
+
+      // ── the AF column reads the ECG screen first ───────────────────────────────────────────────
+      var told = fresh({ age: 40, afib: 'yes' });
+      T.ok('told AF, no ECG → the HRV refuses and says that the person told it', DP.limits(told, {}).hrv.action === 'refuse' && /^You told us/.test(DP.limits(told, {}).hrv.text));
+      T.eq(
+        '🔴 told AF → only the answer `no-af` of the ECG lets the HRV stay',
+        ['no-af', 'occasional-irregular', 'insufficient', 'a-new-word'].map(function (w) {
+          return DP.limits(told, { afScreen: w }).hrv.action;
+        }),
+        ['keep', 'refuse', 'refuse', 'refuse']
+      );
+      var quiet = fresh({ age: 40 });
+      T.ok(
+        'nothing told, the ECG says possible → the HRV refuses and names the ECG',
+        DP.limits(quiet, { afScreen: 'possible' }).hrv.action === 'refuse' && /ECG of this night/.test(DP.limits(quiet, { afScreen: 'possible' }).hrv.text)
+      );
+
+      // ── a measured highest rate ────────────────────────────────────────────────────────────────
+      var bbM = DP.limits(fresh({ age: 40, betablk: 'yes', hrMax: 150 }));
+      T.eq('beta blocker with an entered highest rate → rate, VO₂ and zones stay', [bbM.hrMax.action, bbM.vo2.action, bbM.zones.action].join(), 'keep,keep,keep');
+      T.eq('the entered rate is the one derive() gives', DP.derive(DP.get()).hrMax, 150);
+      var kidM = DP.limits(fresh({ age: 15, hrMax: 200 }));
+      T.eq('below 18 an entered rate stays, and VO₂ and zones still refuse', [kidM.hrMax.action, kidM.vo2.action, kidM.zones.action].join(), 'keep,refuse,refuse');
+
+      // ── an age below 18 stays as entered ───────────────────────────────────────────────────────
+      var kid = fresh({ age: 15 });
+      T.eq('the entered age is kept', kid.ageUnder18, 15);
+      T.ok('an app that reads only `age` gets the placeholder, marked as not entered', kid.age === 42 && kid._origins.age === 'pop', JSON.stringify([kid.age, kid._origins.age]));
+      var kept = {};
+      DP._setStore(mem(kept));
+      DP.setManual('age', 15);
+      DP._setStore(mem(kept));
+      T.eq('it survives a reload', DP.get().ageUnder18, 15);
+      DP.setManual('age', 45);
+      T.ok('an adult age replaces it', DP.get().ageUnder18 === null && DP.get().age === 45);
+      DP.setManual('age', 15);
+      DP.setManual('age', '');
+      T.ok('an empty field removes it', DP.get().ageUnder18 === null);
+      DP._setStore(mem({ tepna_profile: JSON.stringify({ schema: 1, age: 16, sex: 'M', manual: {} }) }));
+      T.eq('a stored record with such an age keeps it', DP.get().ageUnder18, 16);
+      [17, 18, 0, -3, 101].forEach(function (a) {
+        T.eq('age ' + a + ' → ' + (a === 17 ? 'kept as below 18' : 'not below 18'), fresh({ age: a }).ageUnder18, a === 17 ? 17 : null);
+      });
+
+      // ── what derive() then holds back ──────────────────────────────────────────────────────────
+      var dk = DP.derive(fresh({ age: 15, weight: 55, height: 165, waist: 90 }));
+      T.eq(
+        'below 18 · no highest rate, VO₂, classes or energy',
+        JSON.stringify([dk.hrMax, dk.vo2, dk.vo2Cat, dk.vo2Pct, dk.bmiCat, dk.whtrRisk, dk.rmr]),
+        JSON.stringify([null, null, null, null, null, null, null])
+      );
+      T.approx('below 18 · the BMI of the entered weight and height stays', dk.bmi, 20.2, 0.001);
+      T.eq('below 18 · an adult average gives no BMI', DP.derive(fresh({ age: 15 })).bmi, null);
+      var db = DP.derive(fresh({ age: 40, betablk: 'yes' }));
+      T.eq('beta blocker · no highest rate from the age and no VO₂ from it', JSON.stringify([db.hrMax, db.vo2, db.vo2Cat]), JSON.stringify([null, null, null]));
+      var dv = DP.derive(fresh({ age: 40, betablk: 'yes', vo2: 38 }));
+      T.eq('beta blocker · an entered VO₂ stays', dv.vo2, 38);
+      T.ok(
+        'beta blocker · no check against the age formula',
+        !DP.derive(fresh({ age: 40, betablk: 'yes', hrMax: 150 })).groundTruthChecks.some(function (c) {
+          return c.field === 'hrMax';
+        })
+      );
+
+      // ── the panel says it ──────────────────────────────────────────────────────────────────────
+      function panel(set) {
+        fresh(set);
+        var mount = {
+          innerHTML: '',
+          querySelectorAll: function () {
+            return [];
+          },
+          querySelector: function () {
+            return null;
+          }
+        };
+        DP.renderPanel({ node: 'oxydex', mount: mount });
+        return mount.innerHTML;
+      }
+      function sel(html, k) {
+        var m = html.match(new RegExp('<select class="prof-input" data-k="' + k + '">([\\s\\S]*?)</select>'));
+        return m ? (m[1].match(/<option value="([^"]*)" selected/) || [])[1] : undefined;
+      }
+      function box(html, k) {
+        return (html.match(new RegExp('data-k="' + k + '" value="([^"]*)"')) || [])[1];
+      }
+      var h0 = panel({ age: 40 });
+      T.eq(
+        'no answer · the three lists stand on "Not answered"',
+        ['betablk', 'afib', 'cpap']
+          .map(function (k) {
+            return sel(h0, k);
+          })
+          .join('|'),
+        '||'
+      );
+      T.ok('no answer · the page claims no regular rhythm', !/regular rhythm ·/.test(h0) && /not answered · the HRV numbers assume a regular rhythm/.test(h0));
+      T.eq('a stated "no" · the lists stand on "No"', sel(panel({ age: 40, afib: 'no' }), 'afib'), 'no');
+      var hk = panel({ age: 15 });
+      T.eq('below 18 · the age box shows the entry', box(hk, 'age'), '15');
+      T.eq(
+        'below 18 · no adult number stands in the boxes',
+        ['weight', 'height', 'hrMax', 'vo2']
+          .map(function (k) {
+            return box(hk, k);
+          })
+          .join('|'),
+        '|||'
+      );
+      T.ok('below 18 · the words stand on the page', hk.indexOf('This app uses adult limits. It gives no class for a person below 18.') >= 0);
+      T.ok('beta blocker · the page asks for a measured highest rate', panel({ age: 40, betablk: 'yes' }).indexOf('Enter a highest rate that a test measured.') >= 0);
+      T.ok(
+        'no page prints null, NaN or undefined',
+        [h0, hk, panel({ age: 40, betablk: 'yes', afib: 'yes' })].every(function (h) {
+          return !/>[^<]*\b(null|NaN|undefined)\b/.test(h);
+        })
+      );
+      DP._setStore(null);
+    });
+
     /* ════ 21c · PPGDEX — THE AGE PRIOR IS NOT AN AGE (task 07) ══════════════════════════════════
      `ppgdex-profile.js` clamps an absent age to 42, so `expectedRmssd()` always answers 39 ms and
      `expectedRHR()` always answers 61 bpm. Every surface then presented that prior as the reader's
@@ -173487,6 +174518,17 @@
       var rEff = env.ECGProfile.personalize({ hr: 55, longRec: false, dispRm: 40, ambulatory: false });
       T.eq('ECG · a MANUAL resting HR wins over the auto value (rhrEff divides VO₂max)', rEff.rhrEff, 50);
       T.approx('ECG · …and VO₂max base moves with it (15.3·180/50)', rEff.vo2base, 55.1, 0.05);
+
+      /* ── vo2gt · only an ENTRY is a ground truth (#29280) ──
+         The detected tier holds an estimate that another app made from the heart rate. ECGDex read it
+         back and called it the entered one. */
+      P._setStore(mk());
+      P.setManual('age', 40);
+      P.prefillFrom({ vo2: 44 });
+      T.eq('ANTI-VACUITY · the estimate of another app stands in the detected tier', [P.resolve('vo2').origin, P.resolve('vo2').v], ['detected', 44]);
+      T.eq('🔴 ECG · an estimate of another app is no entered ground truth', env.ECGProfile.getProfile().vo2gt, 0);
+      P.setManual('vo2', 47);
+      T.eq('CONTROL · an entry is the ground truth', env.ECGProfile.getProfile().vo2gt, 47);
 
       /* ── hrmaxRejected · an implausible manual HRmax must be rejected VISIBLY ──
          The guard is `hrmax >= 140 && hrmax > rhr + 45`. A rejected value silently falls back to
@@ -198907,6 +199949,20 @@
       T.eq('B6 · CONTROL · the same night fully measured reads Clean night', word6(imp6(1, 800, 800)), 'Clean night');
       T.ok('B6 · CONTROL · a fully measured line carries no share', !/measured on/.test(imp6(1, 800, 800)));
       T.eq('B6 · at exactly 50 % the night may read Clean', word6(imp6(1, 800, 400)), 'Clean night');
+      /* The opener agrees with the band of the page (Tern #29322). 46 falls left out of 8 h: ODI-4 is 0,
+         and 5.8 with them. */
+      var quiet6 = function (odi4, low, n) {
+        var all = [];
+        for (var q = 0; q < 10; q++) all.push({ key: 'odi4', score: 1 });
+        return word6(B.buildImpression({ odi4: odi4, stats: { minSpo2: low, n: 800, nSpo2: n || 800 } }, all.slice(0, 5), all));
+      };
+      var struck6 = { rate: 0, artifactExcluded: 46, artifactFastFall: 46, rateUngated: 5.8 };
+      T.eq('ODI NOTE · a night with no green band for its falls left out is not clean', quiet6(struck6, 93), 'Quiet night with falls left out');
+      T.eq('ODI NOTE · CONTROL · falls left out of a night that stays under 5 keep the word', quiet6(Object.assign({}, struck6, { rateUngated: 4.9 }), 93), 'Clean night');
+      T.eq('a lowest value of 89 % is not a clean night', quiet6({ rate: 0 }, 89), 'Quiet night with a low value');
+      T.eq('CONTROL · a lowest value of 90 % is', quiet6({ rate: 0 }, 90), 'Clean night');
+      T.eq('falls left out come before a low value', quiet6(struck6, 85), 'Quiet night with falls left out');
+      T.eq('a night measured on 12.5 % comes before both', quiet6(struck6, 85, 100), 'Not fully assessed');
       T.eq('B6 · a burden found on 12.5 % keeps its word', word6(imp6(10, 800, 100)), 'Significant burden');
       T.ok('B6 · …and carries the share too', /SpO₂ measured on 12\.5% of the recording/.test(imp6(10, 800, 100)));
       // the assumption fires at 0 too (`age > 0`, not `>= 0`), and assumes exactly the 49 an entered 49 gives
@@ -199255,7 +200311,13 @@
       var oscSrc = oi >= 0 && oe > oi ? R.slice(oi, R.lastIndexOf('} else {', oe)) + '}' : null;
       T.ok('R · the periodic-breathing verdict extracted', !!oscSrc);
       if (oscSrc) {
-        var osc = new Function('n', 'var escHTML = String; var evBadge = function () { return ""; }; var html = ""; ' + oscSrc + ' return html;');
+        var osc = new Function(
+          'n',
+          'var escHTML = String; var evBadge = function () { return ""; }; var html = ""; ' +
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] +
+            oscSrc +
+            ' return html;'
+        );
         T.ok('R · no oscillation computed ⇒ not measured, never "Clear"', osc({}).indexOf('Clear') < 0 && osc({}).indexOf('not measured') >= 0, osc({}));
         T.ok('R · CONTROL · a computed search with 0 flagged windows ⇒ Clear', osc({ osc: { episodeCount: 0 } }).indexOf('Clear') >= 0);
       }
@@ -199639,6 +200701,11 @@
             /bsa == null \? '— needs weight & height' : bsa\.toFixed\(2\)/.test(ecg) &&
             /rmr == null \? '— needs weight & height' : rmr \+ ' kcal'/.test(ecg),
           'a tile would throw on the refused null'
+        );
+        T.ok(
+          'ECGDex panel · below 18 the energy tile does not ask for a weight that is there (#29280)',
+          /di\('BMR', under18 \? '— not shown' : rmr == null/.test(ecg) && /under18 = !!dv\.limits && !dv\.limits\.body\.classOk;/.test(ecg),
+          'the tile lost the case below 18'
         );
         T.ok(
           'PpgDex panel · all four body tiles refuse before calling toFixed on null',
@@ -208053,7 +209120,7 @@
         }
         // The value and the band are in the render file, because the hero reads them too. The duration helper is in the shell.
         function slice(name) {
-          var src = name !== '_oxyFmtDurMin' ? (env.sources || {})['oxydex-render.js'] || '' : shell;
+          var src = name === '_oxyFmtDurMin' ? shell : (env.sources || {})[name === '_oxyHeadOdi' ? 'oxydex-render.js' : 'oxydex-util.js'] || '';
           var head = '\nfunction ' + name + '(';
           var i = src.indexOf(head);
           var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
@@ -208099,7 +209166,15 @@
             }
           };
           var store = {};
-          new Function('renderAll', 'allNights', 'document', 'window', 'evBadge', 'escHTML', ['_oxyHeadOdi', '_oxyOdiBand', '_oxyFmtDurMin'].map(slice).join('\n') + shell.slice(pa, pb))(
+          new Function(
+            'renderAll',
+            'allNights',
+            'document',
+            'window',
+            'evBadge',
+            'escHTML',
+            ['_oxyHeadOdi', '_oxyOdiBand', '_oxyOdiShownBand', 'oxyFallsLeftOut', '_oxyFmtDurMin'].map(slice).join('\n') + shell.slice(pa, pb)
+          )(
             function () {},
             store,
             pdoc,
@@ -208123,6 +209198,23 @@
               return pels.srbScore.style.color.replace(/.*--status-(\w+).*/, '$1') + '/' + pels.mshScore.style.color.replace(/.*--status-(\w+).*/, '$1');
             });
             T.eq('the badge and the phone header change their band at 5 and at 15', inks.join(' '), 'ok/ok caution/caution caution/caution concern/concern');
+            /* The falls that the self-gate left out: no green when the rate with them has a higher band. */
+            var leftOut = function (odi) {
+              store.a.odi4 = odi;
+              hooked();
+              return pels.srbScore.style.color.replace(/.*--(\w+).*/, '$1') + ' | ' + pels.srbNote.textContent + ' | ' + pels.mshNote.textContent;
+            };
+            T.eq(
+              'ODI NOTE · the sidebar and the phone header name 160 falls left out, and show no green',
+              leftOut({ rate: 0, count: 0, artifactExcluded: 160, artifactFastFall: 160, rateUngated: 40 }),
+              'text3 | 2026-11-01 · 160 falls left out: faster than 1.5 % per second | 160 falls left out: faster than 1.5 % per second'
+            );
+            T.eq(
+              'ODI NOTE · CONTROL · one fall left out of a night that stays under 5 keeps the green',
+              leftOut({ rate: 1, count: 4, artifactExcluded: 1, artifactFastFall: 1, rateUngated: 1.3 }),
+              'status | 2026-11-01 · 1 fall left out: faster than 1.5 % per second | 1 fall left out: faster than 1.5 % per second'
+            );
+            T.eq('ODI NOTE · CONTROL · a night with none left out has no note', leftOut({ rate: 1, count: 4 }), 'status | 2026-11-01 | ');
             store.b = { date: '2026-11-02', odi4: { rate: null }, stats: { meanSpo2: null, durationMin: null } };
             hooked();
             T.eq(
@@ -208188,9 +209280,9 @@
       T.ok('the hero block of OxyDex sliced', a >= 0 && b > a);
       if (a >= 0 && b > a) {
         var bandAt = OX.indexOf('\nfunction _oxyHeadOdi('),
-          bandEnd = OX.indexOf('\nfunction _oxyOdiBand(', bandAt),
-          band = bandAt < 0 || bandEnd < 0 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandEnd) + 3);
-        T.ok('the value and band functions of the hero sliced', band.length > 60 && band.length < 1200);
+          fns = String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || [],
+          band = bandAt < 0 || fns.length !== 4 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandAt) + 3) + fns.join('');
+        T.ok('the value and band functions of the hero sliced', band.length > 60 && band.length < 2400);
         // The hero reads the class of the Stability Score through the one helper of the render file.
         var gradeAt = OX.indexOf('\nfunction stabGradeClass('),
           grade = gradeAt < 0 ? '' : OX.slice(gradeAt, OX.indexOf('\n}\n', gradeAt) + 3);
@@ -209783,6 +210875,114 @@
       T.ok('ANTI-VACUITY · the sweep read all nine node registries', sweep.regs === 9, sweep.regs + ' of 9 registries');
       T.ok('ANTI-VACUITY · the sweep read every declaration', sweep.ids >= 500, sweep.ids + ' entr(ies) passed through entry()');
       T.ok('no real declaration is overruled today, so the rule is a tripwire', sweep.warns === 0, sweep.warns + ' report(s) over ' + sweep.ids + ' entr(ies) in ' + sweep.regs + ' registries');
+    });
+
+    /* ════ TWO OPEN PAGES, ONE PROFILE (Tern #29209). Two copies of the module share one store. Page A
+     stores a weight, then page B, opened before that, stores a height. The weight was gone. ════ */
+    group('profile store — a save of one page keeps what another page stored', 'dex-profile · storage · two pages', function (T) {
+      var src = (env.sources && env.sources['dex-profile.js']) || '';
+      if (!src) {
+        T.ok('dex-profile.js source available (env.sources)', false, 'add it to both runners');
+        return;
+      }
+      var world = function (seed) {
+        var mem = {},
+          full = { on: false };
+        if (seed) mem.tepna_profile = JSON.stringify(seed);
+        var ls = {
+          getItem: function (k) {
+            return k in mem ? mem[k] : null;
+          },
+          setItem: function (k, v) {
+            if (full.on) throw new Error('QuotaExceededError');
+            mem[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete mem[k];
+          }
+        };
+        return {
+          mem: mem,
+          full: full,
+          page: function (read) {
+            var w = { localStorage: ls };
+            new Function('window', src).call(w, w);
+            if (read !== false) w.DexProfile.load();
+            return w.DexProfile;
+          },
+          stored: function () {
+            return JSON.parse(mem.tepna_profile || 'null');
+          }
+        };
+      };
+      var w = world(),
+        A = w.page(),
+        B = w.page();
+      A.setManual('weight', 81);
+      B.setManual('height', 180);
+      T.eq('🔴 the weight of page A and the height of page B both stay', JSON.stringify(w.stored().manual), '{"weight":81,"height":180}');
+      T.eq('a page opened after that reads both', JSON.stringify(w.page().getRecord().manual), '{"weight":81,"height":180}');
+      T.eq('…and the record is not pristine', '_pristine' in w.stored(), false);
+
+      w = world({ schema: 1, units: 'metric', age: 50, ageSet: true, sex: 'F', sexSet: true, manual: { weight: 80, height: 170 }, detected: {} });
+      A = w.page();
+      B = w.page();
+      A.setManual('weight', 82);
+      B.setManual('weight', 80);
+      B.setManual('height', 171);
+      T.eq('🔴 a form that sends its old fields again puts none of them back', JSON.stringify(w.stored().manual), '{"weight":82,"height":171}');
+      B.setManual('weight', 79);
+      T.eq('CONTROL · a true change of the same field wins, because it is the last one', w.stored().manual.weight, 79);
+      A.setManual('height', null);
+      T.eq('a field that one page clears is cleared', JSON.stringify(w.stored().manual), '{"weight":79}');
+      B.setManual('sbp', 120);
+      T.eq('…and the other page does not bring it back', JSON.stringify(w.stored().manual), '{"weight":79,"sbp":120}');
+
+      w = world();
+      A = w.page();
+      B = w.page();
+      A.setManual('age', 50);
+      A.setManual('sex', 'F');
+      B.setManual('units', 'imperial');
+      var r = w.stored();
+      T.eq('🔴 an age and a sex keep their flags beside a save of the units', [r.age, r.ageSet, r.sex, r.sexSet, r.units].join(), '50,true,F,true,imperial');
+      T.eq('ANTI-VACUITY · page B shows the placeholder age, not set', [B.getRecord().age, B.getRecord().ageSet].join(), '42,false');
+      B.setManual('age', 42);
+      r = w.stored();
+      T.eq('🔴 an entered age equal to the placeholder travels with its flag', [r.age, r.ageSet].join(), '42,true');
+
+      w = world();
+      A = w.page();
+      B = w.page();
+      A.setManual('age', 14);
+      A.setManual('sex', 'F');
+      T.eq('ANTI-VACUITY · page A stores the mark for below 18', w.stored().ageUnder18, 14);
+      B.setManual('age', 50);
+      B.setManual('sex', 'M');
+      r = w.stored();
+      T.eq('🔴 an adult age of page B removes the mark for below 18 of page A', [r.age, r.ageSet, 'ageUnder18' in r].join(), '50,true,false');
+      T.eq('🔴 an entered M, the placeholder of page B, replaces the F of page A', [r.sex, r.sexSet].join(), 'M,true');
+
+      w = world();
+      A = w.page(false);
+      A.save({ schema: 1, units: 'metric', age: 50, ageSet: true, sex: 'F', sexSet: true, manual: { weight: 80 }, detected: {} });
+      T.eq('🔴 a save of a whole record before any read is stored', w.stored() && JSON.stringify([w.stored().age, w.stored().manual]), '[50,{"weight":80}]');
+
+      w = world({ schema: 1, units: 'metric', age: 50, ageSet: true, sex: 'F', sexSet: true, manual: { weight: 80 }, detected: {} });
+      B = w.page();
+      delete w.mem.tepna_profile;
+      B.setManual('height', 180);
+      r = w.stored();
+      T.eq('🔴 an erase in another page stays: only the new entry is stored', [JSON.stringify(r.manual), r.ageSet, r.sexSet, '_pristine' in r].join(), '{"height":180},false,false,false');
+
+      w = world();
+      B = w.page();
+      w.full.on = true;
+      B.setManual('weight', 81);
+      T.eq('a failed write stores nothing', w.stored(), null);
+      w.full.on = false;
+      B.setManual('height', 180);
+      T.eq('🔴 …and the next save writes the change that failed', JSON.stringify(w.stored().manual), '{"weight":81,"height":180}');
     });
 
     /* ─── ∅ THE PANEL PRESELECTED "MALE" FOR A PERSON WHO NEVER ANSWERED ────────────────────────────
@@ -212854,6 +214054,38 @@
       T.eq('S2 · …and no share', none.t90pct, null);
     });
 
+    group('OxyDex long recording — 200,000 samples give a result and no error', 'oxydex-dsp · whole-recording lists', function (T) {
+      /* `Math.min.apply(null, list)` gives each value to the call stack, and a list of about 125,000 values
+         ends in a RangeError. A recording of two days at 1 Hz is longer than that. */
+      var _odL = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_odL && _odL._bare) || _odL;
+      var N = 200000,
+        t0 = Date.UTC(2026, 10, 2, 22, 0, 0),
+        rows = [];
+      for (var i = 0; i < N; i++) {
+        /* Slow slopes, so no artifact rule takes a sample out: a fall to 90 in each 20 minutes, one
+           climb of the heart rate to 101 and one descent to 41, both far into the record. */
+        var m = i % 1200;
+        rows.push({
+          tMs: t0 + i * 1000,
+          t: new Date(t0 + i * 1000),
+          spo2: 97 - Math.max(0, 7 - Math.floor(Math.abs(m - 600) / 10)),
+          hr: 60 + Math.max(0, 41 - Math.floor(Math.abs(i - 150000) / 10)) - Math.max(0, 19 - Math.floor(Math.abs(i - 190000) / 10)),
+          motion: 0
+        });
+      }
+      var night = null,
+        err = '';
+      try {
+        night = OD.processNight(rows, 'long.csv');
+      } catch (e) {
+        err = String(e);
+      }
+      T.eq('a made-up record of 200,000 rows gives no error', err, '');
+      var s = (night && night.stats) || {};
+      T.eq('…and the lowest and the highest value come from the whole record', [s.minSpo2, s.maxSpo2, s.minHr, s.maxHr], [90, 97, 41, 101]);
+    });
+
     group('OxyDex OX-6 — an impossible reading is absent on the rows path, and a hole in the night is named', 'oxydex-dsp · absence · §∅ · coverage · clock', function (T) {
       var _od6 = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OD = (_od6 && _od6._bare) || _od6;
@@ -212903,6 +214135,34 @@
       T.eq('S1 · six square-edged drops are struck on the night object', mixed.odi4.artifactExcluded, 6);
       T.eq('S1 · …and the struck count reaches the exported odi4 object', elM.odi4.artifactExcluded, 6);
       T.eq('S1 · …beside the count that survived', elM.odi4.count, 6);
+      T.eq(
+        'ODI NOTE · both indices carry the count of the fast falls and the rate with them',
+        [mixed.odi4.artifactFastFall, mixed.odi4.rateUngated, mixed.odi3.artifactExcluded, mixed.odi3.artifactFastFall, mixed.odi3.rateUngated],
+        [6, 6, 6, 6, 6]
+      );
+      T.eq('ODI NOTE · …and so does the export', [elM.odi4.artifactFastFall, elM.odi3.artifactExcluded, elM.odi3.artifactFastFall], [6, 6, 6]);
+      T.ok('ODI NOTE · CONTROL · the sloped night has no such key on ODI-3', !('artifactExcluded' in sloped.odi3) && !('artifactExcluded' in elS.odi3), JSON.stringify(elS.odi3));
+      /* The file rows, cut from exportCSV and run with the real helper. */
+      var _csvSrc = String((env.sources || {})['oxydex-app.js'] || ''),
+        _utSrc = String((env.sources || {})['oxydex-util.js'] || '');
+      var _csvA = _csvSrc.indexOf("'ODI-4 (events/hr),'"),
+        _csvB = _csvSrc.indexOf("'PULSE',", _csvA);
+      T.ok('CONTROL · the ODI rows are cut from exportCSV', _csvA > 0 && _csvB > _csvA, _csvA + ' ' + _csvB);
+      var _odiRows = new Function('n', _utSrc.slice(_utSrc.indexOf('function oxyFallsLeftOut(')) + '\nreturn [' + _csvSrc.slice(_csvA, _csvB) + '];');
+      T.eq(
+        'ODI NOTE · the file has a row for the falls left out of each index',
+        _odiRows(mixed).filter(function (r) {
+          return / note,/.test(r);
+        }),
+        ['ODI-4 note,6 falls left out: faster than 1.5 % per second', 'ODI-3 note,6 falls left out: faster than 1.5 % per second']
+      );
+      T.eq(
+        'ODI NOTE · CONTROL · a night with none left out has no such row',
+        _odiRows(sloped).filter(function (r) {
+          return / note,/.test(r);
+        }),
+        []
+      );
       T.eq('S1 · …and the rate is unchanged by the new key', elM.odi4.rate, mixed.odi4.rate);
 
       var clean = st([[0, 1800]]).stats;

@@ -4188,6 +4188,16 @@ async function main() {
        oxyEcgForNight reads (`window` IS the sandbox here). A setter, not the realm: a test cannot reach past it. */
     oxyEcgFusionSection: ctx.oxyEcgFusionSection,
     oxyEcgForNight: ctx.oxyEcgForNight,
+    oxyLimitsFor: ctx.oxyLimitsFor,
+    oxySeriesNight: ctx.oxySeriesNight,
+    oxyShownNight: ctx.oxyShownNight, // the night as the page may show it under a limit of the profile (#29280)
+    oxyLimitNote: ctx.oxyLimitNote,
+    // Sets the one question that each adult class asks, and gives back the former answer.
+    swapUpClassOk: function (f) {
+      const old = ctx.upClassOk;
+      ctx.upClassOk = f;
+      return old;
+    },
     oxyConfirmedApneaCsv: ctx.oxyConfirmedApneaCsv, // the CSV lines of the confirmed-apnea count (Tern #23957)
     buildFullMetricsTable: ctx.buildFullMetricsTable,
     oxyEcgFusionBlock: ctx.oxyEcgFusionBlock, // the export-block mapping, extracted out of oxydex-app.js so a headless regen can build it

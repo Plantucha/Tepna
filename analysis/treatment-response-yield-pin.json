@@ -24,9 +24,9 @@
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
-      "oxydex-util.js": "967d9729d68e",
-      "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "f32d4970083b"
+      "oxydex-util.js": "b2989c2a093d",
+      "oxydex-profile.js": "4708fa38b765",
+      "oxydex-dsp.js": "849d5355fc5a"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1193,11 +1193,32 @@
       "old": "d671e2668817",
       "new": "f32d4970083b",
       "reason": "The module no longer takes a copy of the live page when it loads. No detector changed. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-util.js",
+      "old": "967d9729d68e",
+      "new": "b2989c2a093d",
+      "reason": "The falls-left-out note, the ODI band beside it and the reasons of the profile limits are new. They serve the page and the exports only. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-profile.js",
+      "old": "050d92340ebf",
+      "new": "4708fa38b765",
+      "reason": "The profile panel reads one table of limits for a beta blocker, atrial fibrillation and an age below 18. The synthetic cohort sets none of the three. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-27",
+      "file": "oxydex-dsp.js",
+      "old": "f32d4970083b",
+      "new": "849d5355fc5a",
+      "reason": "An ODI event closes at the split median level, and the falls left out carry a count. The profile limits refuse the numbers that they make meaningless. The paper-scale rerun of 2026-12-27 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-27T13:24:07.128Z",
+  "measuredAt": "2026-12-27T19:41:21.207Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "0751b230ad"
+    "commit": "54aae3fdc6"
   }
 }
