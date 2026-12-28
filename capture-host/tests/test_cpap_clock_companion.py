@@ -2329,6 +2329,28 @@ def test_a_night_with_ONE_witness_reads_the_witness_that_comes_later(tmp_path):
     assert C.write_companions(*box) == 0, "a night with a zone is complete"
 
 
+def test_a_harvest_that_finds_nothing_new_leaves_the_companion_as_it_is(tmp_path):
+    """The capture folder changes all day, so a night with one witness is computed at each harvest. A write of the
+    same bytes said that the night had changed, and the Nights list showed a finished night as open (2026-12-28)."""
+    box = dest, _clock, caps, _jrnl = _offset_box(tmp_path, (H0 - HOUR, -300))
+    assert C.write_companions(*box) == 1
+    path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
+    with open(path, "rb") as fh:
+        body = fh.read()
+    assert body.endswith(b"}\n") and json.loads(body)["hostZoneReason"] == "zone-one-end"
+    os.utime(path, (1.0, 1.0))
+    assert not C._companion_current(os.path.dirname(path), os.listdir(os.path.dirname(path)), caps), "it is computed"
+    assert C.write_companions(*box) == 0
+    assert os.stat(path).st_mtime == 1.0
+    with open(path, "ab") as fh:
+        fh.write(b" ")
+    os.utime(path, (1.0, 1.0))
+    assert C.write_companions(*box) == 1, "one byte differs"
+    with open(path, "rb") as fh:
+        assert fh.read() == body
+    assert os.stat(path).st_mtime > 1.0
+
+
 @pytest.mark.parametrize("day,seen", [("11-26", False), ("11-27", True), ("11-30", True), ("12-01", False)])
 def test_a_later_witness_is_looked_for_in_the_days_in_reach(tmp_path, day, seen):
     (tmp_path / f"2026-{day}").mkdir()
