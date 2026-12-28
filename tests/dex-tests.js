@@ -209620,6 +209620,27 @@
         T.ok('the step records its start time before node runs', /t0=\$\(date \+%s\)[^\n]*GITHUB_OUTPUT[\s\S]*node tools\/mutate\.mjs/.test(mut), 'no t0 output ahead of the node call');
         T.ok('the report runs always() and receives the start time', /if: always\(\)/.test(rep) && /T0: \$\{\{ steps\.mutate\.outputs\.t0 \}\}/.test(rep), 'report lacks T0');
         T.ok('the report names TIMED OUT when no exit code was recorded', /-z "\$\{CODE\}"[\s\S]*TIMED OUT/.test(rep), 'report has no TIMED OUT branch');
+        /* A test group that reads a built page reds on an unbuilt PR tree, and the gate then refuses the file
+           with no mutant tested (#9284: 0 of 151 in oxydex-dsp.js). A comment that names the command is no
+           step, so the match is on a `run:` line. The plants below remove, comment out and move the step. */
+        function buildsBefore(list) {
+          var b = -1,
+            m = -1;
+          list.forEach(function (step, i) {
+            if (b < 0 && /^ {8}run: node tools\/pr-walker\.mjs --build-first[ \t]*$/m.test(step)) b = i;
+            if (step.indexOf('name: Diff-scoped mutation') === 0) m = i;
+          });
+          return b >= 0 && m >= 0 && b < m;
+        }
+        var at = steps.findIndex(function (step) {
+          return /^ {8}run: node tools\/pr-walker\.mjs --build-first/m.test(step);
+        });
+        T.ok('the job builds the pages before it runs a mutant', buildsBefore(steps), 'no build-first step ahead of the mutation step');
+        if (at < 0) return;
+        var without = steps.slice(0, at).concat(steps.slice(at + 1));
+        T.eq('PLANT · a job with no build step fails the check', buildsBefore(without), false);
+        T.eq('PLANT · a build step after the mutation step fails the check', buildsBefore(without.concat([steps[at]])), false);
+        T.eq('PLANT · a build step in a comment fails the check', buildsBefore(without.slice(0, 1).concat([steps[at].replace(/^ {8}run:/m, '        # run:')], without.slice(1))), false);
       }
     );
     /* RESIDUE 2026-10-06-parsetimestr-zero-on-unparseable (#3332) — ∅ ABSENCE IS NULL. `parseTimeStr` answered
