@@ -20,6 +20,7 @@ import ble_sniff
 RESMED = "AA:BB:CC:DD:E0:29"
 RESMED_WIRE = bytes.fromhex("29e0ddccbbaa")
 PHONE_WIRE = bytes.fromhex("112233445566")
+PHONE = "66:55:44:33:22:11"
 AA = ble_sniff.ADV_ACCESS_ADDRESS
 
 
@@ -1316,3 +1317,52 @@ def test_a_config_entry_that_is_empty_names_no_device(tmp_path):
     cfg = tmp_path / "config.yaml"
     cfg.write_text("devices:\n  -\n  - {name: x}\n")
     assert ble_sniff.device_addresses(str(cfg)) == set()
+
+
+# ── the coded PHY: one octet between the access address and the PDU header ─────────────────────────
+_CODED = 0x01 | 2 << 4
+
+
+def _coded(ble: bytes, indicator: int) -> bytes:
+    """The same radio packet as the coded PHY carries it: the coding indicator stands behind the address."""
+    return ble[:4] + bytes([indicator]) + ble[4:]
+
+
+@pytest.mark.parametrize(("protover", "packet_id"), [(2, 6), (3, 2)])
+@pytest.mark.parametrize("indicator", [0, 1], ids=["S8", "S2"])
+def test_a_connect_request_on_the_CODED_phy_names_its_two_devices(protover, packet_id, indicator):
+    """The indicator was read as the PDU type (0 is ADV_IND), so a foreign connect stayed unseen."""
+    pkt = _nordic(
+        _coded(_connect_ind(PHONE_WIRE, RESMED_WIRE)[2:], indicator),
+        flags=_CODED,
+        protover=protover,
+        packet_id=packet_id,
+    )
+    s = ble_sniff.summarise(_pcap(pkt), RESMED)
+    assert s["pdus"] == {ble_sniff.CONNECT_IND: 1}
+    assert s["connects"] == [(PHONE, RESMED)] and s["follow_connects"] == 1
+    assert s["advertisers"] == {}, "the indicator gave an advertiser that does not exist"
+    assert (s["adv_channel"], s["data_channel"], s["unclassified"]) == (1, 0, 0)
+
+
+@pytest.mark.parametrize("flags", [0x01, 0x01 | 1 << 4, 0x01 | 3 << 4, 0x01 | 6 << 4, 0x81])
+def test_no_other_phy_moves_the_header(flags):
+    s = ble_sniff.summarise(_pcap(_nordic(_connect_ind(PHONE_WIRE, RESMED_WIRE)[2:], flags=flags)))
+    assert s["connects"] == [(PHONE, RESMED)]
+
+
+def test_a_record_with_no_claim_has_no_phy_to_read():
+    """The octet at the place of the flags is any octet there, also one that looks like the coded PHY."""
+    foreign = bytes(8) + bytes([_CODED]) + bytes(8) + _connect_ind(PHONE_WIRE, RESMED_WIRE)[2:]
+    s = ble_sniff.summarise(_pcap(foreign))
+    assert s["no_crc_claim"] == 1 and s["connects"] == [(PHONE, RESMED)]
+
+
+def test_one_octet_of_a_coded_header_is_enough_to_read_the_pdu_type():
+    cut = _nordic(_coded(ble_sniff.ADV_ACCESS_ADDRESS, 1) + b"\x05", flags=_CODED)
+    assert ble_sniff.summarise(_pcap(cut))["pdus"] == {5: 1}
+
+
+def test_a_data_packet_on_the_coded_phy_stays_the_witness():
+    s = ble_sniff.summarise(_pcap(_nordic(b"\xde\xad" * 8, flags=_CODED)))
+    assert (s["data_channel"], s["adv_channel"]) == (1, 0)

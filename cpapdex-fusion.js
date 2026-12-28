@@ -507,6 +507,8 @@
             ending: _ending(s),
             recordsRead: s.recordsRead,
             numRecords: s.numRecords,
+            // The two counts above are those of one file. A partial session names the file that is cut.
+            ...(s.truncated && s.cutFile ? { cutFile: s.cutFile } : {}),
             /* ∅ CEX-1 — the count of this session's events that left with `tMs: null`. */
             nEventsUnplaced: _sessionUnplaced(s),
             oximeter: s.oximetry && s.oximetry.available ? 'connected' : s.oximetry ? s.oximetry.reason : 'absent'
