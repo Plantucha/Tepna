@@ -187198,6 +187198,21 @@
       var pairColumn0 = classifyHelpers(maskEmbedded('const yes = (n) => argv.includes(n);\nconst val = (n) => argv[argv.indexOf(n) + 1];\n'));
       T.eq('CONTROL · the column-0 inheritance the bound was first written for stays fixed', pairColumn0.yes, 'boolean');
 
+      /* The declared list, inline (`valued: ['--a']`) or by the name of one const (`valued: VALUED`).
+         A name with no such const gives an empty list, so each read of that tool is then undeclared. */
+      function declaredList(src, kind) {
+        var inline = src.match(new RegExp(kind + ': \\[([^\\]]*)\\]'));
+        if (inline) return inline[1];
+        var named = src.match(new RegExp('\\b' + kind + ': ([A-Za-z_$][\\w$]*)\\s*[,}]'));
+        var list = named && src.match(new RegExp('(?:^|\\n)const ' + named[1].replace(/\$/g, '\\$&') + ' = \\[([^\\]]*)\\]'));
+        return list ? list[1] : '';
+      }
+      var byName = "const VALUED = ['--in'];\nconst BOOLEAN = ['--json'];\nrefuseUnknownArgvOrExit(argv, { valued: VALUED, boolean: BOOLEAN }, {});\n";
+      T.eq('a list that the guard gets by name is read from its const', declaredList(byName, 'valued'), "'--in'");
+      T.eq('…and the boolean list by its own name', declaredList(byName, 'boolean'), "'--json'");
+      T.eq('CONTROL · a name with no const declares nothing', declaredList(byName.replace('const VALUED', 'const OTHER'), 'valued'), '');
+      T.eq('CONTROL · an inline list wins over a const', declaredList("const A = ['--x'];\nf({ valued: ['--y'], boolean: A });\n", 'valued'), "'--y'");
+
       adopters.forEach(function (name) {
         var src = maskEmbedded(TSg[name]);
         var helpers = classifyHelpers(src);
@@ -187210,10 +187225,8 @@
             if (bucket.indexOf(cm[1]) < 0) bucket.push(cm[1]);
           }
         });
-        var mV = src.match(/valued: \[([^\]]*)\]/),
-          mB = src.match(/boolean: \[([^\]]*)\]/);
-        var decV = mV ? mV[1] : '',
-          decB = mB ? mB[1] : '';
+        var decV = declaredList(src, 'valued'),
+          decB = declaredList(src, 'boolean');
         /* EVERY flag the code READS must be declared, not every flag the HELP documents. trio-batch
            reads four its header never mentions (--cpap, --only-node, --allow-partial, --child), and
            --child is passed by its own dispatcher — a spec built from the help would refuse its own
