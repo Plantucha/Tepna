@@ -36,10 +36,10 @@
   --scope-mini: rgba(61, 224, 208, .55);
   --scope-view: rgba(88, 166, 255, .22);
   --scope-band: rgba(75, 147, 240, .20);
-  --cls-n: #199e60;
+  --cls-n: #a9b8c9;
   --cls-v: #d65db1;
   --cls-s: #4b93f0;
-  --cls-u: #5d7186;
+  --cls-u: #4d5f72;
 }
 /* An alias on :root keeps the dark value, so the light block sets each one again. */
 body.light {
@@ -85,10 +85,10 @@ body.light {
   --scope-mini: rgba(11, 112, 103, .60);
   --scope-view: rgba(31, 95, 191, .16);
   --scope-band: rgba(31, 111, 214, .13);
-  --cls-n: #178a50;
+  --cls-n: #66798c;
   --cls-v: #c2368a;
   --cls-s: #1f6fd6;
-  --cls-u: #7c8ea1;
+  --cls-u: #b9c4cf;
 }
 
 html { background: var(--bg); scroll-behavior: smooth; }
@@ -809,3 +809,43 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
   #hvAbout ul { columns: 1; }
   .hv-t th, .hv-t td { padding-left: 5px; padding-right: 5px; }
 }
+
+/* ── Beats & Rhythm: the map of the night and the beat charts ── */
+#btNight { margin: 12px 0; }
+.bt-map { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+.bt-n { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; font-weight: 600; color: var(--text2); }
+.bt-n small { flex-basis: 100%; font-weight: 400; color: var(--text3); font-size: 11px; }
+.bt-go { margin-left: auto; display: inline-flex; gap: 4px; }
+.bt-go .sb-btn { width: 26px; height: 22px; padding: 0; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); font-size: 14px; line-height: 1; cursor: pointer; }
+.bt-go .sb-btn:disabled { opacity: .4; cursor: default; }
+.bt-p { position: relative; cursor: pointer; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.bt-p svg { display: block; width: 100%; height: 100%; }
+.bt-p path { fill: none; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.bt-p .rr { stroke: var(--teal); }
+.bt-p em { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 11px; color: var(--text3); }
+.bt-p.on::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--x); width: 2px; margin-left: -1px; background: var(--blue); }
+.bt-x { position: relative; height: 16px; font-size: 11px; color: var(--text3); }
+.bt-x span { position: absolute; transform: translateX(-50%); }
+:is(.bt-p, .bt-dots) .n { stroke: var(--cls-n); }
+:is(.bt-p, .bt-dots) .v { stroke: var(--cls-v); }
+:is(.bt-p, .bt-dots) .s { stroke: var(--cls-s); }
+:is(.bt-p, .bt-dots) .u { stroke: var(--cls-u); }
+.bt-dots, .bt-match { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; }
+.bt-dots path { fill: none; stroke-width: 3; stroke-linecap: round; }
+.bt-dots .n { stroke-width: 2.2; }
+.bt-dots :is(.v, .s) { stroke-width: 5; }
+.bt-dots .g { stroke: var(--border2, var(--border)); stroke-width: 1; stroke-dasharray: 4 4; }
+.bt-match .g { fill: none; stroke: var(--border); stroke-width: 1; }
+:is(.bt-dots, .bt-match) .x { fill: none; stroke: var(--text4); stroke-width: 1; }
+:is(.bt-dots, .bt-match) text { fill: var(--text3); font-size: 11px; }
+.bt-match .b { fill: var(--teal); }
+/* The tiles at the top of the page hold these two counts, so the card below starts at the patterns. */
+#ectopyBody .q-grid > .q-stat:nth-child(-n + 2) { display: none; }
+@media (min-width: 1100px) { main #ectopyBody .q-grid { grid-template-columns: minmax(0, 1fr); } }
+.ch-grid > .card > #ectopyBody > .q-note { margin-top: 0 !important; }
+@media (max-width: 760px) {
+  .bt-map { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .bt-n:empty { display: none; }
+}
+/* On a phone the notes of the intervals keep a readable width; the table slides sideways. */
+@media (max-width: 720px) { #morphIntervals td:last-child { min-width: 230px; } }

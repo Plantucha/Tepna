@@ -145822,7 +145822,8 @@
         'eegdex-render.js',
         'dex-ui-render.js',
         'ecgdex-night-render.js',
-        'ecgdex-hrv-render.js'
+        'ecgdex-hrv-render.js',
+        'ecgdex-beats-render.js'
       ]; // render files opt in as they migrate (Part C, one at a time; seeded 2026-07-05; the 9 added 2026-07-07 close the remaining bare-tile set — badge leads the value/tile; oxydex+hrvdex rs-val migrated 2026-07-05; integrator-render.js added 2026-07-06 — already compliant, its kpi() leads with evBadge(), locked test-only w/ NO re-bundle)
       var src = env.sources || {};
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /
@@ -208865,6 +208866,305 @@
       );
     });
 
+    /* ECGDex-redesign step 5 (2026-12-28): the Beats & Rhythm page draws the beats and counts nothing again. */
+    group('ECGDex Beats & Rhythm — the tiles, the map of the night and the beat charts', 'ecgdex · beats · rhythm · map', function (T) {
+      var js = (env.docs || {})['ecgdex-beats-render.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '',
+        rnd = (env.sources || {})['ecgdex-render.js'] || '',
+        U = env.ECGUI;
+      T.ok('control · the script, the page and the app file were read', js.length > 5000 && html.length > 5000 && rnd.length > 5000);
+      if (!js || !U || typeof U.rhythmTile !== 'function') return T.skip('ECGUI.rhythmTile', 'not loaded');
+      function load(src, more) {
+        var ids = {};
+        var w = { ECGUI: more ? Object.assign({}, U, more) : U, evBadge: (l) => '{' + l + '}' };
+        var d = { getElementById: (id) => ids[id] || null, createElement: () => ({}) };
+        new Function('window', 'document', src)(w, d);
+        return { H: w.ECGBeats, ids: ids };
+      }
+      var H = load(js).H,
+        words = (s) =>
+          s
+            .replace(/<svg class="ic".*?<\/svg>/g, '')
+            .replace(/<br>/g, ' / ')
+            .replace(/<\/div>/g, '|')
+            .replace(/<[^>]*>/g, '')
+            .replace(/\|+/g, '|');
+      var M = { beatsAssessed: 1000, beatsUnassessed: 24, nPVC: 0, nPAC: 12, af: { suspiciousPct: 0, windowsScored: 30, verdict: 'no-af' } };
+
+      /* 1 · A zero says how much was searched. An absent count is a dash and never a zero. */
+      var FULL = function (s) {
+        var h = load(s).H;
+        return [
+          words(h.tiles({ morph: M, nLongRR: 0, longestRR: null })),
+          words(h.tiles({ morph: M, nLongRR: 2, longestRR: 2340 })),
+          words(h.tiles({ morph: { beatsAssessed: 0, beatsUnassessed: 9, nPVC: null, nPAC: null, af: { suspiciousPct: null, verdict: 'insufficient' } } }))
+        ];
+      };
+      var got = FULL(js);
+      T.ok('1 · the counts stand beside the assessed and the unassessed beats', /1,024\|1,000 assessed \/ 24 not assessed/.test(got[0]), got[0]);
+      T.ok('1 · a count of 0 says that it is no proof', /PVC\|0\|of 1,000 assessed beats \/ 0 found does not prove that none occurred\|/.test(got[0]), got[0]);
+      T.ok('1 · a count over 0 has no such line', /PAC\|12\|of 1,000 assessed beats\|/.test(got[0]), got[0]);
+      T.ok('1 · no long interval: the tile says what was compared', /\|0\|between two clear beats \/ 0 found does not prove that none occurred\|/.test(got[0]), got[0]);
+      T.ok('1 · a long interval has its length and no cause', /\|2\|longest 2,340 ms \/ a pause, a missed beat or lost contact\|/.test(got[1]), got[1]);
+      T.ok('1 · the screen says "Clear", the windows and the limit', /\|Clear\|0% of 30 windows irregular \/ does not rule out AF/.test(got[0]), got[0]);
+      T.ok('1 · with no assessed beat no tile shows a zero', (got[2].match(/\|—\|/g) || []).length === 4 && !/\|0\|/.test(got[2]), got[2]);
+      [
+        ['a zero loses its limit', "(any && v === 0 ? ZERO : '')", "''"],
+        ['an absent count reads as zero', "any && fin(v) ? count(v) : '—'", "any && fin(v) ? count(v) : '0'"],
+        ['the unassessed beats are lost', '<br>${count(m.beatsUnassessed)} not assessed', '']
+      ].forEach(function (p) {
+        T.ok('1 · the leg sees a planted fault: ' + p[0], js.indexOf(p[1]) > 0 && FULL(js.replace(p[1], p[2])).join() !== got.join());
+      });
+      T.ok('1 · no page text says that a rhythm is normal or that nothing was found', !/normal rhythm|no significant|no arrhythmia|\bno AF\b/i.test(js + words(got.join(''))));
+
+      /* 2 · The map: 10 beats at 1 s, a dropout before beat 6, one PVC and two beats with no class. */
+      var fs = 100,
+        times = [0, 1, 2, 2.5, 4, 5, 65, 66, 67, 68],
+        types = ['U', 'N', 'N', 'V', 'N', 'N', 'U', 'N', 'S', 'N'],
+        scope = {
+          fs: fs,
+          N: 1000,
+          times: times,
+          types: types,
+          peakSamp: [0, 100, 200, 250, 400, 500, 600, 700, 800, 900],
+          flatSpans: [],
+          sel: 1,
+          data: { t0Ms: Date.UTC(2026, 0, 1, 22, 0, 0), morph: { beatsAssessed: 8, beatsUnassessed: 2 } }
+        };
+      var rr = H.intervals(scope);
+      T.eq('2 · an interval across a dropout is absent, not long', rr, [null, 1000, 1000, 500, 1500, 1000, null, 1000, 1000, 1000]);
+      var env2 = H.envelope(scope, [null, 1000, 9000], 2);
+      T.eq(
+        '2 · a column with no interval stays absent, and a very long interval ends at the top',
+        [env2.lo.filter(Number.isFinite), env2.hi.filter(Number.isFinite)],
+        [
+          [1000, 2500],
+          [1000, 2500]
+        ]
+      );
+      var MAP = function (s) {
+        var out = load(s).H.night(scope, rr);
+        return ['V', 'S', 'U'].map((t) => ((out.split('data-lane="' + t + '"')[1] || '').split('</div>')[0].match(/ 3V21/g) || []).length);
+      };
+      T.eq('2 · each lane holds the beats of its own class', MAP(js), [1, 1, 2]);
+      T.ok('2 · the leg sees a planted fault: a lane takes another class', JSON.stringify(MAP(js.replace("{ t: 'S', name: 'PAC'", "{ t: 'N', name: 'PAC'"))) !== '[1,1,2]');
+      T.ok(
+        '2 · a class with no beat says so, and its arrows are off',
+        /none found among the assessed beats/.test(H.night(Object.assign({}, scope, { types: types.map((t) => (t === 'V' ? 'N' : t)) }), rr)) &&
+          (H.night(Object.assign({}, scope, { types: types.map((t) => (t === 'V' ? 'N' : t)) }), rr).match(/ disabled/g) || []).length === 2
+      );
+      T.ok('2 · with no class at all the lanes do not say "none found"', !/none found/.test(H.night(Object.assign({}, scope, { types: null }), rr)));
+      T.eq(
+        '2 · the arrows go to the next beat of the class and around the end',
+        [H.findBeat(types, 'U', 1, 1), H.findBeat(types, 'U', 6, 1), H.findBeat(types, 'U', 6, -1), H.findBeat(types, 'X', 1, 1)],
+        [6, 0, 0, null]
+      );
+      var BACK = (s) => load(s).H.findBeat(['V', 'N', 'V', 'N', 'V'], 'V', 2, -1);
+      T.eq('2 · the back arrow goes back: with three beats of a class it is not the next one', BACK(js), 0);
+      T.ok('2 · the leg sees a planted fault: the back arrow goes on', BACK(js.replace('from + dir * i', 'from + i')) !== 0);
+
+      /* A lane with no beat names a search only where one was done. */
+      var EMPTY = function (s) {
+        var h = load(s).H,
+          lane = (o, t) => words(((h.night(Object.assign({}, scope, o), rr).split('data-lane="' + t + '"')[1] || '').split('</em>')[0].split('<em>')[1] || '').trim());
+        var none = { types: types.map(() => 'U'), data: { t0Ms: scope.data.t0Ms, morph: { beatsAssessed: 0, beatsUnassessed: 10 } } };
+        return [lane({ types: types.map(() => 'N') }, 'V'), lane({ types: types.map(() => 'N') }, 'U'), lane(none, 'V'), lane(none, 'S'), lane({ types: null }, 'U')];
+      };
+      var said = ['none found among the assessed beats', 'no beat without a class', 'unmeasured · no beat could be assessed', 'unmeasured · no beat could be assessed', 'no beat class was computed'];
+      T.eq('2 · an empty lane says what was searched', EMPTY(js), said);
+      [
+        ['the lane of the unassessed beats names a search', "if (t === 'U') return 'no beat without a class';", ''],
+        ['a lane names a search with no assessed beat', "m && m.beatsAssessed > 0 ? 'none found", "m ? 'none found"]
+      ].forEach(function (f) {
+        T.ok('2 · the leg sees a planted fault: ' + f[0], js.indexOf(f[1]) > 0 && EMPTY(js.replace(f[1], f[2])).join() !== said.join());
+      });
+
+      /* The figures beside the band are the true ends, and the note names the count of the tile. */
+      var LONG = function (s, counted) {
+        return words(load(s).H.night(Object.assign({}, scope, { data: Object.assign({ nLongRR: counted }, scope.data) }), [null, 1000, 3166, 2100, 800, 1000, null, 1000, 1000, 1000]));
+      };
+      T.ok('2 · the range is that of all beats, over the top edge of the band too', /800–3,166 ms, all beats, also beats with a bad signal/.test(LONG(js, 0)), LONG(js, 0));
+      T.ok('2 · the leg sees a planted fault: the range ends at the edge of the band', !/3,166/.test(LONG(js.replace('Math.max(e[1], v)', 'Math.max(e[1], Math.min(TOP_MS, v))'), 0)));
+      T.ok(
+        '2 · more long intervals on the map than in the tile: the note says why',
+        /The map draws 2 intervals over 2 s, and the tile counts 0\. The tile leaves out an interval beside a beat of low signal quality/.test(LONG(js, 0)),
+        LONG(js, 0)
+      );
+      T.eq(
+        '2 · the same count, or no count: no such note',
+        [2, null].map((c) => /the tile counts/.test(LONG(js, c))),
+        [false, false]
+      );
+      T.ok('2 · the leg sees a planted fault: the note is lost', !/the tile counts/.test(LONG(js.replace('n <= counted', 'true'), 0)));
+
+      /* The marks stand on full clock steps. Start 21:58:30 and 10 minutes: 5-minute marks at 90 s and at 390 s. */
+      var AXIS = (s) => load(s).H.axis({ data: { t0Ms: Date.UTC(2026, 0, 1, 21, 58, 30) } }, 2000);
+      var marks = AXIS(js).match(/left:[\d.]+%">[\d:]+/g) || [];
+      T.eq('2 · the clock marks stand on full steps', marks.slice(0, 2), ['left:4.50%">22:00', 'left:19.50%">22:05']);
+      T.ok('2 · the leg sees a planted fault: the marks count from the start', AXIS(js.replace('(step - ((t0 / 1000) % step)) % step', '0')) !== AXIS(js));
+
+      var BADGED = (s) =>
+        (
+          load(s)
+            .H.night(scope, rr)
+            .match(/\{[^}]*\}/g) || []
+        ).join('');
+      T.eq('2 · the interval band and each lane carry their badge', BADGED(js), '{Mean RR}{Ectopy}{Ectopy}{Ectopy}');
+      T.ok(
+        '2 · the leg sees a planted fault: a badge is lost',
+        BADGED(js.replace("Interval before each beat${badge('Mean RR')}", 'Interval before each beat')) !== BADGED(js) && BADGED(js.replace("${l.name}${badge('Ectopy')}", '${l.name}')) !== BADGED(js)
+      );
+      T.eq('2 · a click takes the nearest beat, or the nearest one of the lane', [H.nearestAt(scope, 66.2, null), H.nearestAt(scope, 66.2, 'V')], [7, 3]);
+
+      /* 3 · The two charts. */
+      var p = H.dots(rr, types);
+      T.eq('3 · a beat with one absent interval is no dot', [p.n, p.at.V.size, p.at.S.size, p.at.U.size], [6, 1, 1, 0]);
+      T.eq('3 · no pair gives no chart', [H.scatter([], []), H.scatter([null, null, null], ['N', 'N', 'N']), H.match(null), H.match([null, NaN])], ['', '', '', '']);
+      var b = H.matchBins([1, 0.99, 0.5, -0.3, null]);
+      /* An early beat has a short interval before it and a long one after it: left of the line, above it. */
+      var EARLY = function (s) {
+        var at = [...load(s).H.dots([null, 1000, 600, 1400, 1000], ['N', 'N', 'V', 'N', 'N']).at.V][0].split(' ').map(Number);
+        return at[0] - 34 < 306 - at[1];
+      };
+      T.ok('3 · an early beat stands left of the line, above it', EARLY(js));
+      T.ok('3 · the leg sees a planted fault: before and after change places', !EARLY(js.replace("PAD + q(a) + ' ' + (S - PAD - q(b))", "PAD + q(b) + ' ' + (S - PAD - q(a))")));
+      var many = [];
+      for (var mi = 0; mi < 1200; mi++) many.push(0.99);
+      var MATCH = (s, c) => load(s).H.match(c);
+      T.eq(
+        '3 · the match chart has count marks',
+        MATCH(js, many)
+          .match(/text-anchor="end">[\d,]+</g)
+          .slice(0, 4),
+        ['1', '10', '100', '1,000'].map((x) => 'text-anchor="end">' + x + '<')
+      );
+      T.ok('3 · the leg sees a planted fault: the marks are lost', !/>100</.test(MATCH(js.replace('v *= 10', 'v *= 1e9'), many)));
+      T.eq('3 · the note names a match below 0 only where there is one', [/below 0/.test(MATCH(js, [0.9, -0.2])), /below 0/.test(MATCH(js, [0.9, 0]))], [true, false]);
+      T.eq('3 · each finite match counts one time, and one below 0 stands in the first bin', [b.n, b.c[19], b.c[10], b.c[0]], [4, 2, 1, 1]);
+
+      /* 4 · The page. */
+      T.ok(
+        '4 · the tiles, the map and the ECG plot stand on Beats & Rhythm in this order',
+        html.indexOf('id="btTiles" data-view="beats"') > 0 &&
+          html.indexOf('id="btTiles"') < html.indexOf('id="scopeCard"') &&
+          html.indexOf('id="scopeCard"') < html.indexOf('id="btNight" data-view="beats"')
+      );
+      T.ok('4 · the app draws the page and moves its line with the selected beat', rnd.indexOf('ECGBeats.render(scope)') > 0 && rnd.indexOf('ECGBeats.mark(scope)') > 0);
+      T.ok('4 · a plain script', html.indexOf('<script src="ecgdex-beats-render.js"></script>') > 0);
+      T.ok('4 · the script calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now/.test(js));
+
+      /* 5 · render(): a click on an arrow and on the map selects the beat, and the line moves. */
+      function page(src) {
+        var L = load(src),
+          sel = [],
+          mk = function (data) {
+            return {
+              dataset: data,
+              css: {},
+              style: {
+                setProperty: function (k, v) {
+                  this[k] = v;
+                }
+              },
+              classList: {
+                on: null,
+                toggle: function (c, v) {
+                  this.on = v;
+                }
+              },
+              addEventListener: function (e, f) {
+                this.click = f;
+              },
+              getBoundingClientRect: () => ({ left: 0, width: 100 })
+            };
+          },
+          go = mk({ find: 'S', dir: '1' }),
+          lane = mk({ lane: 'V' }),
+          card = {};
+        L.ids.btTiles = {};
+        L.ids.btNight = { querySelectorAll: (q) => (q === '[data-find]' ? [go] : [lane]) };
+        L.ids.btDots = { closest: () => card };
+        L.ids.btMatch = { closest: () => (card.b = card.b || {}) };
+        var s = Object.assign({}, scope, { data: { t0Ms: scope.data.t0Ms, morph: M, nLongRR: 0 }, selectBeat: (k) => sel.push(k) });
+        L.H.render(s);
+        go.click();
+        lane.click({ clientX: 90 });
+        var x = lane.style['--x'];
+        s.sel = 9;
+        L.H.mark(s);
+        return { sel: sel, moved: x !== lane.style['--x'] && lane.classList.on === true, dots: card.hidden, match: card.b.hidden };
+      }
+      T.eq('5 · an arrow, a click and the line of the selected beat', page(js), { sel: [8, 3], moved: true, dots: false, match: true });
+      T.ok('5 · the leg sees a planted fault: the lane selects any beat', JSON.stringify(page(js.replace("lane === 'rr' ? null : lane", 'null')).sel) !== '[8,3]');
+
+      /* 6 · The clock time of the ECG plot. Beat 1 stands at sample 100 and, after a dropout of 60 s, at 61 s. */
+      var CLOCK = function (s, t0) {
+        var at = s.indexOf('  function scopeClock('),
+          to = s.indexOf('  // ═', at);
+        var g = { ECGNight: { sampleToSec: (samp) => (samp >= 100 ? samp / 100 + 60 : samp / 100) } };
+        var f = new Function('global', s.slice(at, to) + 'return { scopeClock, scopeTickTexts };')(g);
+        var sc = { data: { t0Ms: t0 }, times: [], peakSamp: [], fs: 100 };
+        return [
+          f.scopeClock(sc, 50, true),
+          f.scopeClock(sc, 200, false),
+          f.scopeTickTexts([{ elapsed: '2s', clock: '22:01:02' }], 200, (x) => x.length * 7),
+          f.scopeTickTexts([{ elapsed: '2s', clock: '22:01:02' }], 30, (x) => x.length * 7)
+        ];
+      };
+      T.eq('6 · the clock follows the beat axis over a dropout, with the elapsed time beside it where there is room', CLOCK(rnd, Date.UTC(2026, 0, 1, 22, 0, 0)), [
+        '22:00:00.5',
+        '22:01:02',
+        { text: ['22:01:02 · 2s'], every: 1 },
+        { text: ['22:01:02'], every: 2 }
+      ]);
+      T.eq('6 · the clock time is rounded, as the elapsed time beside it is', CLOCK(rnd, Date.UTC(2026, 0, 1, 21, 59, 59, 980)).slice(0, 2), ['22:00:00.5', '22:01:02']);
+      T.ok(
+        '6 · the leg sees a planted fault: the clock time is cut',
+        CLOCK(rnd.replace('Math.round((t0 + sec * 1000) / unit)', 'Math.floor((t0 + sec * 1000) / unit)'), Date.UTC(2026, 0, 1, 21, 59, 59, 980))[1] === '22:01:01'
+      );
+      T.eq('6 · with no start time there is no clock time', CLOCK(rnd, null).slice(0, 2), [null, null]);
+      T.ok('6 · the plot draws these marks', /marks\.push\(\{ t, elapsed: scopeAxisLabel\(t, secSpan\), clock: /.test(rnd) && /ctx\.fillText\(lab\.text\[i\], x,/.test(rnd));
+
+      /* 7 · The words beside the figures of the app: each one is added one time. */
+      var WORDS = function (s, zero, assumed) {
+        var L = load(s, { scopeClock: (sc, samp) => 'T' + samp }),
+          t = { nodeType: 3, data: '19,795 beats · 56 bpm' },
+          b = {
+            dataset: {},
+            textContent: '2m 20s – 2m 30s',
+            more: [],
+            after: function (x) {
+              this.more.push(x);
+            }
+          },
+          sub = {
+            dataset: {},
+            more: [],
+            append: function (a, x) {
+              this.more.push(x);
+            }
+          };
+        L.ids.sidebarDataInfo = { childNodes: [t] };
+        L.ids.scopeReadout = { querySelector: () => b };
+        L.ids.ectopyBody = { querySelectorAll: () => [{ querySelector: (q) => (q === '.q-sub' ? sub : { textContent: zero }) }] };
+        L.H.render(Object.assign({}, scope, { view: { start: 100, span: 1000 }, fsSource: assumed ? 'assumed' : 'file' }));
+        L.H.words();
+        L.H.words();
+        return [t.data, b.textContent, b.more, sub.more];
+      };
+      var beside = ['19,795 beats used for HRV · 56 bpm', 'T100 – T1100', [' · 2m 20s – 2m 30s of signal'], ['0 found does not prove that none occurred']];
+      T.eq('7 · the side panel names its count, the plot has the clock time, and a 0 says that it is no proof', WORDS(js, '0'), beside);
+      T.eq('7 · a count over 0 has no such line, and an assumed rate gives no clock time', WORDS(js, '3', true).slice(1), ['2m 20s – 2m 30s', [], []]);
+      [
+        ['the count has no name', "' beats used for HRV · '", "' beats · '"],
+        ['the signal time is lost', "b.after(' · ' + span + ' of signal');", ''],
+        ['the zero loses its limit', "doc.createElement('br'), PROOF", "doc.createElement('br'), ''"]
+      ].forEach(function (f) {
+        T.ok('7 · the leg sees a planted fault: ' + f[0], js.indexOf(f[1]) > 0 && JSON.stringify(WORDS(js.replace(f[1], f[2]), '0')) !== JSON.stringify(beside));
+      });
+      T.ok('7 · the words come again after each new text of the app', /for \(const id of \['sidebarDataInfo', 'scopeReadout', 'ectopyBody'\]\) if \(\$\(id\)\) again\.observe/.test(js));
+    });
+
     /* ECGDex-redesign step 4 (2026-12-28): the HR Variability page copies its numbers from the finished table.
        The file calculates no metric, so these legs hold the copy, the pages and the drawing. */
     group('ECGDex HR Variability — the groups, the copied rows and the distribution', 'ecgdex · hrv · groups · distribution', function (T) {
@@ -209203,13 +209503,14 @@
       T.ok('5 · the leg sees a planted fault: the size ignores the card', axis(js.replace('px / scale', 'px'), { t0Ms: null }, 1360)[2] !== '6.00px');
       T.ok('5 · the leg sees a planted fault: old labels stay', axis(js.replace('old.remove()', 'void old'), { t0Ms: T0 }, 680)[3] !== 6);
       /* Six hours on each chart, in the unit that the chart is drawn in: each gets the same clock. */
-      var UNITS = { tachoBody: '0 360', trendBody: '0 360', hvTrendBody: '0 360', stabilityBody: '0 6' };
+      var UNITS = { tachoBody: '0 360', trendBody: '0 360', hvTrendBody: '0 360', stabilityBody: '0 6', morphIntervals: '0 360' };
       function clocks(src) {
         return Object.keys(UNITS).filter(function (id) {
           var got = axis(src, { t0Ms: T0 }, 680, id, UNITS[id]);
           return got[1].join() !== 'lc-clock 112.3 23:00,lc-clock 213.0 00:00' || got[3] !== 6;
         });
       }
+      T.eq('5 · this list names each chart that shows the clock', ((/CLOCKED = \{([^}]*)\}/.exec(js) || [])[1] || '').match(/\w+(?=:)/g), Object.keys(UNITS));
       T.eq('5 · each chart is read in its own unit, minutes or hours', clocks(js), []);
       Object.keys(UNITS).forEach(function (id) {
         var bad = js.replace(new RegExp('(CLOCKED = \\{[^}]*' + id + ': )(\\d+)'), function (m, a, n) {
@@ -209220,6 +209521,10 @@
       T.ok(
         '5 · an opened page and a new width draw the labels again',
         /observe\(doc\.body, \{ attributes: true, attributeFilter: \['data-dx'\] \}\)/.test(js) && /addEventListener\('resize', axes\)/.test(js)
+      );
+      T.ok(
+        '5 · the QTc trend of Beats & Rhythm gets the clock and the time line, in minutes',
+        /CLOCKED = \{[^}]*morphIntervals: 60/.test(js) && /NIGHT_CHARTS = \{[^}]*morphIntervals: 60/.test((env.docs || {})['ecgdex-night-render.js'] || '')
       );
       T.ok(
         '5 · the style hides the elapsed labels under the clock and sets the size',
