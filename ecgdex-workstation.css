@@ -830,16 +830,18 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
 :is(.bt-p, .bt-dots) .v { stroke: var(--cls-v); }
 :is(.bt-p, .bt-dots) .s { stroke: var(--cls-s); }
 :is(.bt-p, .bt-dots) .u { stroke: var(--cls-u); }
-.bt-dots, .bt-match { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; }
+.bt-dots, .bt-match { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto; }
 .bt-dots path { fill: none; stroke-width: 3; stroke-linecap: round; }
 .bt-dots .n { stroke-width: 2.2; }
 .bt-dots :is(.v, .s) { stroke-width: 5; }
 .bt-dots .g { stroke: var(--border2, var(--border)); stroke-width: 1; stroke-dasharray: 4 4; }
+.bt-match .g { fill: none; stroke: var(--border); stroke-width: 1; }
 :is(.bt-dots, .bt-match) .x { fill: none; stroke: var(--text4); stroke-width: 1; }
 :is(.bt-dots, .bt-match) text { fill: var(--text3); font-size: 11px; }
 .bt-match .b { fill: var(--teal); }
 /* The tiles at the top of the page hold these two counts, so the card below starts at the patterns. */
 #ectopyBody .q-grid > .q-stat:nth-child(-n + 2) { display: none; }
+@media (min-width: 1100px) { main #ectopyBody .q-grid { grid-template-columns: minmax(0, 1fr); } }
 .ch-grid > .card > #ectopyBody > .q-note { margin-top: 0 !important; }
 @media (max-width: 760px) {
   .bt-map { grid-template-columns: minmax(0, 1fr); gap: 4px; }

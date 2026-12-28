@@ -85,6 +85,23 @@ window.evBadge = evBadge;
     return secSpan > 12 ? t.toFixed(0) + 's' : t.toFixed(1) + 's';
   }
 
+  /** Clock time of a sample, on the beat axis, so a dropout does not move it. Null with no start time. */
+  function scopeClock(scope, samp, tenths) {
+    const t0 = scope.data && scope.data.t0Ms;
+    if (!Number.isFinite(t0) || !global.ECGNight) return null;
+    const sec = global.ECGNight.sampleToSec(samp, scope.times, scope.peakSamp, scope.fs);
+    return Number.isFinite(sec) ? new Date(t0 + Math.round(sec * 1000)).toISOString().slice(11, tenths ? 21 : 19) : null;
+  }
+  /** The text of each mark: the clock time with the elapsed time beside it, or the clock time alone where the
+      room is small. `every` leaves out marks that would touch. */
+  function scopeTickTexts(marks, room, widthOf) {
+    const both = marks.map((m) => (m.clock ? m.clock + ' · ' + m.elapsed : m.elapsed)),
+      short = marks.map((m) => m.clock || m.elapsed);
+    const most = (a) => a.reduce((w, s) => Math.max(w, widthOf(s)), 0);
+    if (most(both) <= room) return { text: both, every: 1 };
+    return { text: short, every: Math.max(1, Math.ceil(most(short) / room)) };
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  ECGScope — interactive canvas
   // ════════════════════════════════════════════════════════════════════════
@@ -405,10 +422,17 @@ window.evBadge = evBadge;
       // time axis
       const tick = scopeAxisTick(secSpan);
       ctx.textAlign = 'center';
-      for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick) {
-        const x = padL + ((t - secStart) / secSpan) * plotW;
-        if (x < W - 24 * dpr) ctx.fillText(scopeAxisLabel(t, secSpan), x, H - 7 * dpr); // a label at the edge would be cut
-      }
+      /* An assumed rate gives no clock time: the marks stay seconds, as the marker at the right edge says. */
+      const marks = [];
+      for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick)
+        marks.push({ t, elapsed: scopeAxisLabel(t, secSpan), clock: this.fsSource === 'assumed' ? null : scopeClock(this, t * this.fs, tick < 1) });
+      const wide = (s) => ctx.measureText(s).width,
+        lab = scopeTickTexts(marks, (tick / secSpan) * plotW - 10 * dpr, wide);
+      marks.forEach((m, i) => {
+        const x = padL + ((m.t - secStart) / secSpan) * plotW;
+        // a label at the edge would be cut
+        if (i % lab.every === 0 && x < W - 24 * dpr && x + wide(lab.text[i]) / 2 < W) ctx.fillText(lab.text[i], x, H - 7 * dpr);
+      });
       /* …and the axis names an assumed rate once, at its right edge. One marker, not one per tick:
          the statement is about the whole axis. */
       if (this.fsSource === 'assumed') {
@@ -1940,6 +1964,8 @@ window.evBadge = evBadge;
     buildEnvelope,
     scopeAxisTick,
     scopeAxisLabel,
+    scopeClock,
+    scopeTickTexts,
     sqTable,
     sqDriftPanels,
     SQ_ROWS,
