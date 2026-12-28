@@ -19,6 +19,7 @@ import pytest
 import nightqc
 import nights_index as N
 import nights_rows as R
+import writers
 from tests.test_fold_unit import FOLD_UNIT, HERE, _directives
 from tests.test_night_lists import NIGHTS, _draw_src, _html, _join_src, _json, _node, _stream, _tree
 
@@ -192,6 +193,44 @@ def test_the_empty_stream_of_a_charger_and_the_growing_clock_log_make_no_night_d
     with open(os.path.join(_night(root, "2026-09-19"), "notes.txt"), "w") as fh:
         fh.write("no stamp, and no pattern of the index\n")
     assert R.scan(root) == old
+
+
+@pytest.mark.parametrize("tag", writers.NOT_DEVICE_DATA_TAGS)
+def test_a_log_of_the_day_after_does_not_keep_a_finished_night_open(root, tag):
+    """The daemon opens a log after midnight, and its stamp gives it to the night before. It grows all day."""
+    was = R.scan(root)["2026-09-19"]["newest"]
+    log = os.path.join(_night(root, "2026-09-20"), f"Tepna_HOST_20260920000010_{tag}.csv")
+    got = []
+    for hours in (5, 6):
+        with open(log, "a") as fh:
+            fh.write("1\n")
+        os.utime(log, (_later(hours), _later(hours)))
+        got.append(R.scan(root)["2026-09-19"])
+    assert got[0] == got[1], "the log grew, and no figure of the night can move"
+    assert got[0]["newest"] == was
+    assert R.closed(got[0]["newest"], _later(6), False)
+
+
+def test_the_growth_of_a_log_of_the_night_itself_moves_no_row(root):
+    """The premise of the rule above, on the index and not on the key: the stamp is the one of a recording."""
+    logs = [
+        os.path.join(_night(root, "2026-09-19"), f"{who}_20260919220000_{tag}")
+        for who, tag in (
+            ("Tepna_HOST", "LINK.csv"),
+            ("Wellue_O2Ring-S_00000003", "OXYFRAME.txt"),
+            ("Wellue_O2Ring-S_00000003", "RTCLOG.csv"),
+            ("Polar_H10_00000001", "RADIOCLOCK.csv"),
+        )
+    ]
+    rows = []
+    for _ in range(2):
+        for log in logs:
+            with open(log, "a") as fh:
+                fh.write("Phone timestamp;x\n" + "2026-09-19T23:59:00.000;1\n" * 50)
+            os.utime(log, (_later(5), _later(5)))
+        rows.append(dict(N.whole_rows(root, ["2026-09-19"]))["2026-09-19"])
+    assert rows[0] == rows[1]
+    assert "_OXYFRAME.txt" in json.dumps(rows[0]), "the row must name a log, or the equality says nothing"
 
 
 def test_the_wear_log_of_the_date_makes_its_night_due_and_does_not_keep_it_open(root):
