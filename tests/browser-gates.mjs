@@ -899,6 +899,7 @@ const MOBILE_BAR_MAX_PX = 96;
 /* 6, and not 7: ECGDex keeps its exports in a menu, so it docks no bar. `shellCensus` opens that menu. */
 const MOBILE_BAR_SEEN_FLOOR = 6;
 const MOBILE_SHELL_SEEN_FLOOR = 1;
+const MOBILE_SHELL_INK_FLOOR = 500;
 /* WAIT FOR THE BAR, NEVER FOR A FIXED SPAN. The first form of this leg clicked `#genBtn` and slept
    1500 ms. The rig drew all 7 bars inside that span and the CI runner drew 6, so the leg reded on
    its own anti-vacuity floor with OxyDex in the absent list (run 42996603653). A fixed span measures
@@ -971,14 +972,41 @@ async function shellCensus(page) {
       const a = document.querySelector(`.mobile-nav a[data-page="${k}"]`);
       a.click();
       const shown = [...document.querySelectorAll('.dx-page')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.dataset.view);
-      return { dx: document.body.dataset.dx, shown, title: document.getElementById('dxTitle').textContent, current: a.getAttribute('aria-current') };
+      const box = a.getBoundingClientRect();
+      return { dx: document.body.dataset.dx, shown, title: document.getElementById('dxTitle').textContent, current: a.getAttribute('aria-current'), drawn: box.width > 0 && box.height > 0 };
     }, key);
     await page.waitForTimeout(MOBILE_BAR_POLL_MS);
     const iw = await page.evaluate(() => window.innerWidth);
     if (r.dx !== key || r.shown.join() !== key) faults.push(`the entry ${key} opens ${r.dx} and shows [${r.shown.join(', ')}]`);
     if (!r.title || r.current !== 'page') faults.push(`the entry ${key} is not marked as the open page`);
+    if (!r.drawn) faults.push(`the entry ${key} is hidden`);
     if (iw !== MOBILE_W) faults.push(`the page ${key} needs ${iw} px`);
   }
+  /* A chart that is on a hidden page while the window changes size must draw again when its page opens. */
+  const size = page.viewportSize();
+  await page.evaluate(() => document.querySelector('.mobile-nav a[data-page="files"]').click());
+  await page.setViewportSize({ width: MOBILE_W + 40, height: size.height });
+  await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  await page.setViewportSize(size);
+  await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  await page.evaluate(() => document.querySelector('.mobile-nav a[data-page="night"]').click());
+  await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  const ink = await page.evaluate(() => {
+    const c = document.getElementById('ecgCanvas');
+    if (!c || !c.width || !c.height) return 0;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  if (!(ink > MOBILE_SHELL_INK_FLOOR)) faults.push(`the ECG chart has ${ink} drawn pixel(s) after a size change on another page`);
+  /* A broken escape in the address names no section. The menu must still start. */
+  const broken = await page.context().newPage();
+  await broken.goto(`${page.url().split('#')[0]}#%`, { waitUntil: 'load', timeout: 60000 });
+  await broken.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  const start = await broken.evaluate(() => document.body.dataset.dx || null);
+  await broken.close();
+  if (start !== 'files') faults.push(`the address #% opens ${start}, not the page of the files`);
   const box = await page.evaluate(() => {
     document.getElementById('dxExportBtn').click();
     const b = document.getElementById('exportBar').getBoundingClientRect();

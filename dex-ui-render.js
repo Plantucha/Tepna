@@ -22,10 +22,9 @@
 
   /* Why a page can be empty with a recording open. A page that is not here has no such state. */
   const EMPTY = {
-    sleep: 'This recording gives no sleep or surge result. The Signal Quality page shows how much of it is usable.',
+    sleep: 'Sleep and surges need at least 90 minutes with beats. This recording has less.',
     nights: 'This page compares nights. Add a second recording to fill it.',
-    checks: 'This page compares the ECG with other sensors of the same night. Load an RR, HR or ACC file to fill it.',
-    clock: 'The recording has no sensor clock beside its time stamps, so no clock check is possible.'
+    checks: 'This page compares the ECG with other sensors of the same night. Load an RR, HR or ACC file to fill it.'
   };
 
   const has = () => body.classList.contains('has-data');
@@ -70,7 +69,12 @@
 
   /** Follow a hash. A menu link opens its page at the top, and any other link goes to its section. */
   function follow(hash, viaMenu) {
-    const id = decodeURIComponent(String(hash || '').replace(/^#/, ''));
+    let id = '';
+    try {
+      id = decodeURIComponent(String(hash || '').replace(/^#/, ''));
+    } catch (_e) {
+      return false; // a broken escape such as `#%` names no section
+    }
     const entry = id && [...pages].find(([, p]) => p.href === '#' + id);
     const el = id ? $(id) : null;
     if (!el || !main.contains(el)) return false;

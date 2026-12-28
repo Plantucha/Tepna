@@ -207983,6 +207983,21 @@
       T.ok('2 · print has its own block and it hides no page by its key', printAt > 0 && css.slice(printAt).indexOf('[data-view') < 0);
       T.ok('2 · the script opens all pages before print and returns after it', /'beforeprint'[\s\S]{0,200}dataset\.dx = 'all'/.test(js) && /'afterprint'[\s\S]{0,80}show\(/.test(js));
 
+      /* 2a · The pages of the blocks that stand on more than one page. The rules above accept a block that
+         left a page, because its key is still a known one, so the sets are pinned here. */
+      var rnd = (env.sources || {})['ecgdex-render.js'] || '';
+      var pins = [
+        [html, 'id="scopeSection" data-view="night hrv beats quality"'],
+        [html, 'class="ov-tiles" id="ovTiles" data-view="night"'],
+        [html, 'class="ov-main" data-view="night beats"'],
+        [rnd, 'data-view="night hrv"><div class="card-h">${ovIcon(\'bars\')}'],
+        [rnd, 'class="card ov-panel" data-view="night beats"'],
+        [rnd, 'data-view="night quality"><div class="card-h">${ovIcon(\'file\')}']
+      ];
+      pins.forEach(function (p) {
+        T.eq('2 · the block stands on its pages: ' + p[1].slice(0, 60), p[0].split(p[1]).length - 1, 1);
+      });
+
       /* 2b · A plain script, and not a module. The builder ends the LAST module of a page with the start calls
          of all of them, so a module here takes those calls out of `ecgdex-app.js` and moves `computeHash`. */
       T.ok('2 · the shell is a plain script, so the start calls stay in the app file', html.indexOf('<script src="dex-ui-render.js"></script>') > 0);

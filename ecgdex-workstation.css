@@ -615,8 +615,6 @@ body > .chart-note { color: var(--text3); font-size: 11px; line-height: 1.6; }
   #heroTop { grid-template-columns: minmax(0, 1fr) !important; }
 }
 
-/* A link to a section that this recording does not draw is not offered. */
-body:has(#crossNightSection[style*="none"]) a[href="#crossNightSection"] { display: none; }
 .pc-basis { display: block; margin-top: 3px; color: var(--text3); }
 .kpi-grid { grid-auto-rows: 1fr; }
 .acc-two { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 7fr); gap: 12px; align-items: start; }
