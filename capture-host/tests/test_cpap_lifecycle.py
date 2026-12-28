@@ -208,7 +208,7 @@ def test_a_stream_that_ignores_the_stop_is_recorded_as_a_timeout_after_a_stop_re
         for s in extra_sinks:
             s.open({}, 25.0)
             s.on_batch({})
-        await asyncio.sleep(3600)
+        await asyncio.sleep(3)  # far past each grace, and an end if no cancel comes
 
     async def go():
         ctl = _controller(_life(tmp_path), _connect(), deaf)

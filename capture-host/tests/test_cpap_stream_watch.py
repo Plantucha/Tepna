@@ -589,3 +589,17 @@ def test_a_low_cover_with_an_unread_file_blames_the_file_and_not_the_polls():
 @pytest.mark.parametrize("text", ["", "0;;;;;;;True;Therapy"])
 def test_a_journal_with_fewer_than_two_rows_is_no_sum_and_no_limit(text):
     assert W._therapy_sum(text, W.MAX_GAP_S, None, None) == (None, False)
+
+
+def test_an_answered_poll_does_not_end_the_search_for_the_failed_ones():
+    text = "\n".join([_row(1000, "Standby"), _unreach(2000), _row(3000, "Standby"), _unreach(4000)])
+    assert W.unreachable_reason(text)["n"] == 2
+
+
+@pytest.mark.parametrize("cell,state", [("True", ""), ("", "Therapy"), ("False", "Therapy")])
+def test_a_row_that_lacks_ONE_of_answer_and_state_counts_as_not_observed(cell, state):
+    """Two good rows and many half rows: the good rows alone must not speak for the night."""
+    half = [f"{100_000 + i};idle;idle;;;idle_steady;fgstate_only;{cell};{state};;;" for i in range(20)]
+    text = "\n".join([_row(1000, "Therapy"), _row(61_000, "Therapy"), *half])
+    assert W.therapy_minutes(text) is None
+    assert W.therapy_lower_limit(text) == pytest.approx(1.0)

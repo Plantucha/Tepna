@@ -12061,8 +12061,11 @@ def qc_digest_due(now, digest_hour: int, last_sent_date) -> bool:
     return cpap_harvest.due_now(now, digest_hour, last_sent_date, window_h=3)
 
 
-def _wedge_recoveries(root, journal_text):
-    """`[{fired_ms, outcome, detail, error_class}]` — what happened after each wedge-rung firing.
+def _wedge_recoveries(root, journal_text, since_ms=None, until_ms=None):
+    """`[{fired_ms, device, outcome, detail, error_class}]` — what happened after each wedge-rung firing.
+
+    `WEDGEFIRE.csv` holds the fires of all nights, so the row of one night asks for the half-open window
+    `[since, until)`. `device` separates a restart of bluetooth (`cpap`) from a reset of the radio (`cpap-escalation`).
 
     The outcome is DERIVED here rather than read from a stored verdict: the rung restarts bluetooth
     and can take the daemon with it, so a process owing a second write is the one least likely to
@@ -12075,19 +12078,34 @@ def _wedge_recoveries(root, journal_text):
             fires = bluez_wedge.parse_fires(fh.read())
     except OSError:
         return []  # no firing has ever been recorded: nothing to report
+    import cpap_live
+
     obs = []
     for line in str(journal_text or "").splitlines():
         parts = line.split(";")
         if len(parts) < 9:
             continue
+        reached = cpap_live.poll_reached(parts[7])
+        if reached is None:
+            continue  # the row does not say whether the machine answered: it is no evidence of a recovery
         try:
-            obs.append((float(parts[0]), parts[7].strip().lower() not in ("false", "0")))
+            obs.append((cpap_live.finite_number(parts[0]), reached))
         except ValueError:
-            continue  # header or torn row
+            continue  # a torn row, or a stamp that is not a time
     out = []
     for f in fires:
+        if (since_ms is not None and f["fired_ms"] < since_ms) or (until_ms is not None and f["fired_ms"] >= until_ms):
+            continue
         outcome, detail = bluez_wedge.recovery_outcome(f["fired_ms"], obs)
-        out.append({"fired_ms": f["fired_ms"], "outcome": outcome, "detail": detail, "error_class": f["error_class"]})
+        out.append(
+            {
+                "fired_ms": f["fired_ms"],
+                "device": f["device"],
+                "outcome": outcome,
+                "detail": detail,
+                "error_class": f["error_class"],
+            }
+        )
     return out
 
 
@@ -12189,7 +12207,7 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # What the wedge rung did, and whether it worked. This is what will eventually license a
         # therapy ZERO: only a firing whose device never came back establishes "the machine was off"
         # rather than "bluez lost it" — see bluez_wedge.recovery_outcome.
-        recoveries = _wedge_recoveries(root, text)
+        recoveries = _wedge_recoveries(root, text, _since, _until)
         rows = cpap_live.journal_rows(text)
     except OSError:
         pass  # detector off, or journal absent — stays None, i.e. UNKNOWN
@@ -16817,7 +16835,7 @@ def _therapy_end_factory(cbs):
             "compared in L/s despite its name — rename it to flow_eps_lps (same number)"
         )
     else:
-        eps = 0.5
+        eps = cpap_stream.DEFAULT_FLOW_EPS_LPS
     hold = float(ac.get("hold_sec", 120.0))
     log.info("CPAP auto-stop ARMED — stream ends after |flow| <= %.2f L/s for %.0f s", eps, hold)
     return lambda stop_ev: cpap_stream.TherapyEndSink(stop_ev, flow_eps=eps, hold_s=hold)
@@ -18186,7 +18204,8 @@ def _maybe_start_cpap_spool_pull(
                 # `as11_link` holds the one `maxSpoolSize`, and `sync_spool` keeps its round cap.
                 max_spool_size=scfg.get("max_spool_size"),
                 max_bytes=scfg.get("max_bytes"),
-                is_capturing=_either_busy(cpap_ctl._running, also_busy),
+                # BUSY, not _running, as the shadow detector: a start holds the link before `_running` is true.
+                is_capturing=_either_busy(cpap_ctl._busy, also_busy),
                 st=_spool_st,
                 after_therapy_s=after_therapy_s,
                 harvest_hours=harvest_hours,
@@ -18952,22 +18971,16 @@ async def _cpap_ble_connect(
         else _BC(ble_addr, timeout=timeout, disconnected_callback=_on_disconnect)
     )
     await client.connect()
-    rx = bytearray()
+    # THE COUNT MUST REACH A CONSUMER, not a log line. `blestats` publishes into `status.json` `ble`,
+    # which an operator reads directly — the same surface #2670 had to repair after `link`/`offline_op`
+    # counted failures into a dict `snapshot()` could not enumerate. A CRC that fails silently is a
+    # filter that discards data and tells nobody.
+    reader = _L.FigReader(on_bad_crc=lambda kind: blestats.fail("fig_crc", ble_addr, kind))
     q: asyncio.Queue = asyncio.Queue()
 
     def _on_notify(_h, data):
-        rx.extend(bytes(data))
-        while True:
-            # THE COUNT MUST REACH A CONSUMER, not a log line. `blestats` publishes into
-            # `status.json` `ble`, which an operator reads directly — the same surface #2670 had to
-            # repair after `link`/`offline_op` counted failures into a dict `snapshot()` could not
-            # enumerate. A CRC that fails silently is a filter that discards data and tells nobody.
-            r = _L.fig_unframe(bytes(rx), on_bad_crc=lambda kind: blestats.fail("fig_crc", ble_addr, kind))
-            if not r:
-                break
-            vcid, payload, rest = r
-            rx[:] = rest
-            q.put_nowait((vcid, payload))
+        for frame in reader.feed(data):
+            q.put_nowait(frame)
 
     # LEAK GUARD. Everything between `client.connect()` and the RETURN below runs with the BLE link
     # ALREADY OPEN, and the caller's try/finally cannot cover it — the caller has not received the
