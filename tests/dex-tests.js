@@ -63214,11 +63214,12 @@
          is the series chart a′ draws. It runs here on a synthetic leg: a window under the hat's beat floor
          is ABSENT from the series (a gap in the chart), never a 0 ms point (§∅). */
       var wsrc = src['pat-feasibility-worker.js'],
-        mLW = wsrc && /\nfunction legWindows\(patAtR\) \{[\s\S]*?\n\}\n/.exec(wsrc),
+        mLW = wsrc && /\nfunction legWindows\(patAtR, seamsMs\) \{[\s\S]*?\n\}\n/.exec(wsrc),
+        mRS = wsrc && /\nfunction refuseSeams\(windows, seamsMs, startOf, winMs\) \{[\s\S]*?\n\}\n/.exec(wsrc),
         LW = null;
-      if (mLW) {
+      if (mLW && mRS) {
         try {
-          LW = new Function('PATAlign', 'median', mLW[0] + '\nreturn legWindows;')({ HAT: { winMs: 300000, minBeats: 50 } }, function (a) {
+          LW = new Function('PATAlign', 'median', mRS[0] + mLW[0] + '\nreturn legWindows;')({ HAT: { winMs: 300000, minBeats: 50 } }, function (a) {
             var b = a.slice().sort(function (x, y) {
               return x - y;
             });
@@ -63243,7 +63244,7 @@
       }
       T.ok(
         'every forehead pair carries its window series, and an uncoupled pair an empty one',
-        !!wsrc && /windows: legWindows\(c\.patAtR\)/.test(wsrc) && /reason: \(c && c\.reason\) \|\| 'not coupled', windows: \[\]/.test(wsrc),
+        !!wsrc && /windows: legWindows\(c\.patAtR, pairSeams\(keys\[a\]\)\)/.test(wsrc) && /reason: \(c && c\.reason\) \|\| 'not coupled', windows: \[\]/.test(wsrc),
         'a pair lost its windows'
       );
       var pf = src['pat-feasibility.js'] || '';
