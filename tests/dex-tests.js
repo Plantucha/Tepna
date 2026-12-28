@@ -131627,16 +131627,68 @@
 
       // ── the curve of several windows ──
       var mk = function (p) {
-        return { fLoHz: 0.003, stepHz: 0.01, p: p };
+        return { fLoHz: 0.003, stepHz: 0.01, nyquistHz: p[0] / 10, p: p };
       };
       T.eq(
         'each bin takes its own median and quartiles',
         JSON.stringify(E.nightSpectrum([mk([1, 50]), mk([5, 10]), mk([3, 30]), mk([9, 20]), mk([7, 40])], 'epoch-median')),
-        '{"fLoHz":0.003,"stepHz":0.01,"psd":[5,30],"q1":[3,20],"q3":[7,40],"curves":5,"basis":"epoch-median"}'
+        '{"fLoHz":0.003,"stepHz":0.01,"nyquistHz":0.5,"psd":[5,30],"q1":[3,20],"q3":[7,40],"curves":5,"basis":"epoch-median"}'
       );
       var one = E.nightSpectrum([mk([1, 50])], 'epoch-median');
       T.eq('one window gives its own curve and no quartiles', JSON.stringify([one.psd, one.q1, one.q3, one.curves]), '[[1,50],null,null,1]');
       T.eq('no window gives no curve', E.nightSpectrum([], 'epoch-median'), null);
+
+      // ── noise: the median curve holds less than the bands ──
+      var seed = 20261228,
+        rnd = function () {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        },
+        wins = [];
+      for (var w = 0; w < 41; w++) {
+        var nn = [],
+          tt = [],
+          t = 0;
+        for (var i = 0; i < 330; i++) {
+          var v = 900 + 40 * (rnd() + rnd() + rnd() + rnd() - 2);
+          t += v / 1000;
+          nn.push(v);
+          tt.push(t);
+        }
+        wins.push(E.lombScargle(nn, tt, 160));
+      }
+      var nc = E.nightSpectrum(
+          wins.map(function (x) {
+            return x.psd;
+          }),
+          'epoch-median'
+        ),
+        ntp = wins
+          .map(function (x) {
+            return x.tp;
+          })
+          .sort(function (a, b) {
+            return a - b;
+          })[20],
+        share = area({ p: nc.psd, stepHz: nc.stepHz }) / ntp;
+      T.ok('over windows of noise the area of the median curve is clearly below the total power', share > 0.5 && share < 0.85, share.toFixed(3));
+
+      // ── the limit of the beats ──
+      var slow = [],
+        st = [],
+        sx = 0;
+      for (var j = 0; j < 210; j++) {
+        var sv = 1400 + 40 * Math.sin(2 * Math.PI * 0.1 * sx);
+        sx += sv / 1000;
+        slow.push(sv);
+        st.push(sx);
+      }
+      var sl = E.lombScargle(slow, st, 160);
+      T.ok(
+        'a slow heart names the limit of its curve, below the end of HF',
+        sl.psd.nyquistHz === sl.nyquistHz && Math.abs(sl.psd.nyquistHz - 0.357) <= 0.002 && E.nightSpectrum([sl.psd], 'x').nyquistHz === sl.nyquistHz,
+        sl.psd.nyquistHz
+      );
 
       // ── the record ──
       var FS = 100,

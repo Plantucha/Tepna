@@ -7,7 +7,9 @@ type: added
 
 The curve gives the power density in ms² per Hz, from 0.003 Hz to 0.4 Hz. For one transform, the area under the curve is the total of VLF, LF and HF.
 
-A long record shows the median of its scored five-minute windows at each frequency, with the quartiles. The area under that median curve is close to the total power, but it is not equal to it. A record with one window shows that window and no quartiles, because one window holds no spread.
+A long record shows the median of its scored five-minute windows at each frequency, with the quartiles. The area under that median curve is usually below the total power, so do not compare the two. A record with one window shows that window and no quartiles, because one window holds no spread.
+
+The field also gives `nyquistHz`, the highest frequency that the beats can carry. For a slow heart it is below 0.4 Hz, and a peak above it is false.
 
 A record with no bands has no curve. The field `bandsAbsentReason` gives the reason for both.
 

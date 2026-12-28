@@ -2589,24 +2589,29 @@
       respRateReason: _hfNo == null ? null : peakP > 0 ? _hfNo : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series',
       hfAboveNyquist: fNyq < fHi,
       nyquistHz: +fNyq.toFixed(3),
-      psd: _bandPsd(_pw, variance < RR_VAR_MIN_MS2 ? 0 : sc, fLo, df, fHi)
+      psd: _bandPsd(_pw, variance < RR_VAR_MIN_MS2 ? 0 : sc, fLo, df, fHi, +fNyq.toFixed(3))
     };
   }
   /* THE CURVE BEHIND THE BANDS. The power density of each bin, in ms² per Hz, over the bins that the
      three bands add up. So the sum of `p` times `stepHz` is VLF + LF + HF of this transform, before
      the bands are rounded. The scale is the one of the bands, and no second transform runs. */
   /** @param {number[]} P power per bin @param {number} k ms²/Hz per unit of power
-      @param {number} fLo first bin, Hz @param {number} df bin step, Hz @param {number} fHi end of HF, Hz */
-  function _bandPsd(P, k, fLo, df, fHi) {
+      @param {number} fLo first bin, Hz @param {number} df bin step, Hz @param {number} fHi end of HF, Hz
+      @param {number} nyquistHz the beats carry nothing above it */
+  function _bandPsd(P, k, fLo, df, fHi, nyquistHz) {
     /** @type {number[]} */
     const p = [];
     for (let i = 0; i < P.length && fLo + i * df < fHi; i++) p.push(P[i] * k);
-    return { fLoHz: fLo, stepHz: df, p };
+    return { fLoHz: fLo, stepHz: df, nyquistHz, p };
   }
   /** The curve of a night: the median and the quartiles of each bin over the scored 5-min windows.
       One window gives its own curve and no quartiles, because it holds no spread.
-      The area under a median curve is not the median band power. The two differ when windows differ.
-      @param {Array<{fLoHz: number, stepHz: number, p: number[]}>} curves @param {string | null} basis */
+      The area under a median curve is below the median band power, as a rule, also when all windows
+      are alike. The power of one bin varies much from window to window, so its median is below its
+      mean. A band adds many bins and does not lose that part. Do not compare the two.
+      `nyquistHz` is the median limit of the windows. The curve above it is a mirror of real power
+      below it, so a peak there is false.
+      @param {Array<{fLoHz: number, stepHz: number, nyquistHz: number, p: number[]}>} curves @param {string | null} basis */
   function nightSpectrum(curves, basis) {
     if (!curves.length) return null;
     const { fLoHz, stepHz } = curves[0];
@@ -2621,7 +2626,11 @@
       lo.push(sig(quant(v, 0.25)));
       hi.push(sig(quant(v, 0.75)));
     }
-    return { fLoHz, stepHz, psd: mid, q1: curves.length > 1 ? lo : null, q3: curves.length > 1 ? hi : null, curves: curves.length, basis };
+    const nyquistHz = quant(
+      curves.map((c) => c.nyquistHz),
+      0.5
+    );
+    return { fLoHz, stepHz, nyquistHz, psd: mid, q1: curves.length > 1 ? lo : null, q3: curves.length > 1 ? hi : null, curves: curves.length, basis };
   }
 
   /* §∅ EC-7 — THE CUMULATIVE PROFILE MUST NOT CROSS A SPLICE. `a` reaches this function with the
