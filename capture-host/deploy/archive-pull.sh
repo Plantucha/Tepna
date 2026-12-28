@@ -64,6 +64,7 @@ set -euo pipefail
 
 # SRC overridable for the test harness only — production always pulls from vigil.
 SRC="${TEPNA_ARCHIVE_SRC:-vigil:/srv/tepna/captures/}"
+SRC="${SRC%/}/"   # with no slash rsync copies the folder itself, and `/notes/` below then matches nothing
 DEST="${TEPNA_ARCHIVE_DEST:-$HOME/Tepna/uploads/vigil-archive/captures}"
 LOG="${TEPNA_ARCHIVE_LOG:-$HOME/.local/state/tepna-archive-pull.log}"
 # Beside captures/, never inside it: a reader of the archive takes each folder in there as a night.

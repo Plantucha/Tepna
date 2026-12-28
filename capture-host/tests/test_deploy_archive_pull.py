@@ -385,6 +385,24 @@ def test_a_private_note_goes_to_the_private_folder_and_never_into_the_archive(tm
     assert "made-up" not in text and "2031-03-04.json" not in text
 
 
+def test_a_source_with_no_slash_at_its_end_puts_no_note_into_the_archive(tmp_path, monkeypatch):
+    src, dest, log = tmp_path / "src", tmp_path / "dest", tmp_path / "pull.log"
+    _note(src, "made-up words")
+    real = subprocess.run
+    seen = []
+
+    def bare(cmd, env, **kw):
+        env["TEPNA_ARCHIVE_SRC"] = env["TEPNA_ARCHIVE_SRC"].rstrip("/")
+        seen.append(env["TEPNA_ARCHIVE_SRC"])
+        return real(cmd, env=env, **kw)
+
+    monkeypatch.setattr(subprocess, "run", bare)
+    assert _run(src, dest, log).returncode == 0
+    assert seen == [str(src)]
+    assert [p for p in dest.rglob("*") if p.is_file()] == []
+    assert (tmp_path / "private" / "notes" / "2031-03-04.json").exists()
+
+
 def test_a_box_with_no_note_yet_is_a_clean_run(tmp_path):
     src, dest, log = tmp_path / "src", tmp_path / "dest", tmp_path / "pull.log"
     src.mkdir()

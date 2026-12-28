@@ -708,6 +708,7 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
         <button type="button" class="btn" id="noteSave">Save</button>
         <button type="button" class="btn" id="noteClose">Close</button>
       </div>
+      <div class="note-when" style="margin-top:10px">Private. The note stays on this box, and the daily archive pull keeps a second copy in a private folder of its own computer.</div>
     </div>
     <!-- ── NIGHT NOTE: markup (end) ── -->
 
@@ -3770,7 +3771,8 @@ async function openNote(){
   NOTE.pressedMs = Date.now(); NOTE.night = null;
   $('#noteBox').hidden = false; $('#noteForm').hidden = false; $('#noteSave').hidden = false;
   $('#noteBtn').setAttribute('aria-expanded', 'true');
-  $('#noteSay').textContent = '';
+  // A note gets the time of THIS press, so a text that an earlier press left here says so.
+  $('#noteSay').textContent = $('#noteText').value.trim() ? 'This text is from an earlier press. The note gets the time above.' : '';
   $('#noteWhen').textContent = 'The box looks up the night …';
   drawNoteSave();
   $('#noteText').focus();

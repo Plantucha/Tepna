@@ -64,6 +64,7 @@ def test_the_box_shows_the_night_and_the_time_before_the_save():
     assert got["open"] and got["expanded"] == "true" and got["focused"] == "#noteText"
     assert got["when"] == "Night of 2031-03-04 · 02:14"
     assert got["canSave"] is False, "an empty note cannot be saved"
+    assert got["say"] == "", "an empty box has no text from an earlier press"
     assert got["sent"] == [{"url": "/api/night-note", "method": "GET", "body": None}]
 
 
@@ -120,7 +121,8 @@ def test_a_text_that_had_no_night_can_be_saved_after_a_new_press():
     got = _run(
         "answer = say(503, null); await press('#noteBtn'); type('woke up'); press('#noteClose');"
         + _OPEN
-        + "if($('#noteText').value !== 'woke up') throw new Error('lost'); await press('#noteSave');"
+        + "if($('#noteText').value !== 'woke up') throw new Error('lost');"
+        + "if(!$('#noteSay').textContent.includes('earlier press')) throw new Error('silent'); await press('#noteSave');"
     )
     assert got["sent"][-1]["body"]["text"] == "woke up" and got["say"] == "Saved"
 
@@ -152,6 +154,7 @@ def test_the_markup_has_each_part_that_the_script_uses():
     assert re.search(r'topbar-actions">.*?id="noteBtn".*?id="themeBtn"', src, re.S), "Add note is left of Theme"
     for part in set(re.findall(r"\$\('#(note\w+)'\)", _block("script"))) - {"noteBtn"}:
         assert f'id="{part}"' in markup, part
+    assert "second copy in a private folder" in markup
     assert "min-height:44px" in _block("style")
     assert 'spellcheck="false"' in markup
     assert not re.search(r"console\.|localStorage|sessionStorage|innerHTML|\bprompt\(|\balert\(", _block("script"))
