@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="30b499488fe8" data-compute-hash="5ab85c440e42">
+<html lang="en" data-manifest-hash="74b6f2607403" data-compute-hash="3ccd9bd3ff8a">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7nMl8byTNA3tfNetfJrmq5xkgfibBkmzd13+rMIEwUE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CL8nD0KWaYHDvZ8W0j68zEJXjwPtbw5VZq09d03qSOE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MaVE+G18OujzdNTuzJmmb6GsVikwyU6HFPfSQPlhRYg=' 'sha256-SdYwbyTBukD+asjr0vr9YgtvrZQGWetffvbEOkGnp+U=' 'sha256-UsruV2Ty2F0h/UYIsdaEdk/AZdr5j8XRDiyBGaylNcM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-y02pf00RLaPh9pYCDqPydsOH84zY3pm8NXxPpiYQuE4=' 'sha256-z/mEysno0enAn/feOCpgSIHZLGahnxF8NVRRUBNVr4Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-35cUsaZKqHrRsx09+qd21rT5Q9t5MivAaajIyfkTMLQ=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CL8nD0KWaYHDvZ8W0j68zEJXjwPtbw5VZq09d03qSOE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MaVE+G18OujzdNTuzJmmb6GsVikwyU6HFPfSQPlhRYg=' 'sha256-SdYwbyTBukD+asjr0vr9YgtvrZQGWetffvbEOkGnp+U=' 'sha256-UsruV2Ty2F0h/UYIsdaEdk/AZdr5j8XRDiyBGaylNcM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-y02pf00RLaPh9pYCDqPydsOH84zY3pm8NXxPpiYQuE4=' 'sha256-z/mEysno0enAn/feOCpgSIHZLGahnxF8NVRRUBNVr4Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v5.0.0</title>
@@ -23554,8 +23554,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   //  evidence: inputHash = the export's recording.contentId (SignalFrame content address of the NN train),
   //  computed ONCE in ppgBuildNodeExport and shared. No acquisition envelope joins the PPG path today
   //  (the capture-host envelope keys on the O2Ring .dat session_id; PpgDex reads the _PPG.txt) — null
-  //  with that reason. code: `opts.code` ONLY — this DSP is born-clean (no `document`); the APP layer and
-  //  the regen tool read the <html data-manifest-hash/data-compute-hash> stamp and pass it in.
+  //  with that reason. code: `opts.code` ONLY — this DSP is born-clean (no `document`). `hostCode` in
+  //  signal-orchestrate.js (Data Unifier, OverDex) and the regen tool pass the page stamp in.
   // ═══════════════════════════════════════════════════════════════════════════
   function ppgBuildMeasurementBlocks(r, opts) {
     opts = opts || {};
@@ -23621,8 +23621,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         uncertaintyReason: 'not estimated — this node carries no uncertainty model for whole-record HRV summaries (the device-PPI cross-check in `validation` is a comparison, not an interval)'
       };
       if (code == null)
-        b.codeReason =
-          'no bundle identity passed (headless source-module run) — the app reads <html data-manifest-hash/data-compute-hash> and passes opts.code; the regen tool passes the shipped bundle’s';
+        b.codeReason = 'no bundle identity: the caller passed no opts.code — a built page gives its data-manifest-hash and data-compute-hash, and the regen tool gives those of the shipped bundle';
       return b;
     };
     var out = {};

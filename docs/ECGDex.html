@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8fcabcd3c7c3" data-compute-hash="0e6fc26206e4">
+<html lang="en" data-manifest-hash="d8b7910dd76f" data-compute-hash="a369427d2154">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4YsishXkVtXh7jpwioo3AlZYeOIGgRCiXhQ9+ygyqfc=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5KWnem1lqgTu+PFH4pyON6wfjYqCqHw43qohuGYG2zc=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-EhTDmq5c+9rPyy2IEPHrfqG2L0TvXlHwdCIWSNY38ps=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-HvNDmU8MyTZzHqicDPFDJwmGRfrCqddF4ru0Y/1T9do=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NFyvbZwNwltMu+g5P9OPO1Z3Ma/K9CBF14nPo52Q0R0=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-R5LmPHkN3aZgfiTZjAKzisIl9xW0Zy8y+NG4854hHSE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oVG66mLXX65Bf9ODE48WZB2+MynlklHGqJ4TTAPE9Dw=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/CnW4ku1cabmWA3FHm94xihf4s6HpbsN0Tq86AZdbyk=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4YsishXkVtXh7jpwioo3AlZYeOIGgRCiXhQ9+ygyqfc=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-HvNDmU8MyTZzHqicDPFDJwmGRfrCqddF4ru0Y/1T9do=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NcIhttfqm1yBnIzyt2QOakP86LRSqYFl1EFIeVmY4RQ=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dejCGFwMFQDuVvfj1017s2nKGEMqqStldHDRj47F8wA=' 'sha256-eLWgcHZfh2e3wfTL/XLlsERpfUq1LAawnTgY+zrbdB8=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oPBV7eAn0uaXMd06g7gRcAxbhiJVgt+Di2maqi9IO/w=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-vBu9U/OQD0RR+U4NDq5HbAL4Ok7U6bMkcSWEmQmZnVc=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v5.0.0</title>
@@ -2750,10 +2750,7 @@ body.has-data #aInfo{display:none}
 .cn-head-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);font-weight:700}
 .cn-head-item{font-size:13.5px;font-weight:700;color:var(--text);font-family:'IBM Plex Mono',monospace}
 .cn-head-item.dim{font-weight:500;font-family:'Inter',sans-serif;color:var(--text3)}
-/* after load: the big file selector + demo + progress disappear (replace lives in the slim strip under the hero) */
-body.has-data #sec-input,
-body.has-data .input-row,
-body.has-data .synth-line,
+/* the load panel states the progress after the first load */
 body.has-data #prog{display:none}
 
 /* hero + ANS-age projection side-by-side (mirrors PulseDex) */
@@ -3030,14 +3027,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 .acc-bout-tbl td{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.04);font-family:'IBM Plex Mono',monospace;color:var(--text2)}
 .acc-bout-tbl tr:last-child td{border-bottom:none}
 
-@media(max-width:1080px){.app-shell{grid-template-columns:1fr}.sidebar{display:none}#exportBar{left:0 !important}}
+@media(max-width:1080px){.app-shell{grid-template-columns:1fr}.sidebar{display:none}}
 /* PHONE NAV. The shared stylesheet hides `.sidebar` at 1080 px (ans-design.css
    §24) and already styles a bottom rail (§26.8), but it anchors that rail at
-   `left:260px` for a sidebar that is no longer on screen. These are the three
-   deltas the rail needs: `left:0`, an `#exportBar` lifted to 60 px so it sits
-   above the rail (which is what OxyDex already does), and a 124 px bottom
-   padding on the content so both bars clear the last card. */
-@media(max-width:1080px){#exportBar{bottom:60px !important}.mobile-nav{left:0 !important}.mobile-nav-item{text-decoration:none}.main-content{padding-bottom:124px}}
+   `left:260px` for a sidebar that is no longer on screen. The rail takes
+   the full width, and the content ends above it. The export buttons are a menu
+   in the header (`dex-ui.css`), so no bar covers the page. */
+@media(max-width:1080px){.mobile-nav{left:0 !important}.mobile-nav-item{text-decoration:none}.main-content{padding-bottom:24px}}
 @media print{.mobile-nav{display:none !important}}
 
 @media(max-width:768px){#ecgCanvas{height:230px}.gang-ev{grid-template-columns:64px 1fr auto;gap:7px}.gang-ev .ge-meta{display:none}}
@@ -3060,26 +3056,26 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/* ── Workstation palette: the navy ground that the Vigil workbench uses ── */
+/* ── Workstation palette: the colours of the owner's redesign brief ── */
 :root {
-  --bg: #07131f;
-  --surface: #0d1d2c;
-  --surface2: #12283a;
-  --surface3: #183347;
-  --border: #1d3549;
-  --border2: #2c4a62;
+  --bg: #0b0f14;
+  --surface: #121821;
+  --surface2: #18202b;
+  --surface3: #202a37;
+  --border: #232d3a;
+  --border2: #364354;
   --text: #eaf4fb;
   --text2: #a9bacb;
   --text3: #8fa3b8;
   --text4: #8297ac;
   --dim: #8fa3b8;
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 18px;
-  --s: 0 14px 38px rgba(0, 0, 0, .24);
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 8px;
+  --s: none;
   --b: 1px solid var(--border);
   --b2: 1px solid var(--border2);
-  --well: #050e17;
+  --well: #0a0e13;
   --on-action: #041820;
   --lift: rgba(0, 0, 0, .13);
   --chart-grid: rgba(255, 255, 255, .07);
@@ -3148,7 +3144,7 @@ body.light {
 
 html { background: var(--bg); scroll-behavior: smooth; }
 body {
-  background: radial-gradient(ellipse at 78% -18%, color-mix(in srgb, var(--blue) 10%, transparent), transparent 42%), var(--bg);
+  background: var(--bg);
   color: var(--text);
   letter-spacing: -.01em;
 }
@@ -3161,11 +3157,11 @@ button, input, select, textarea { font: inherit; }
   background: color-mix(in srgb, var(--surface) 55%, var(--bg));
   border-right: 1px solid var(--border);
   padding: 22px 14px 18px;
-  box-shadow: 8px 0 32px var(--lift);
+  box-shadow: none;
 }
-.sidebar::before { height: 230px; background: radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--teal) 11%, transparent), transparent 68%); }
+.sidebar::before { display: none; }
 .logo { padding: 2px 8px 14px; margin-bottom: 10px; gap: 12px; }
-.logo-badge { width: 42px; height: 42px; border-radius: 13px; }
+.logo-badge { width: 42px; height: 42px; border-radius: 8px; }
 .logo-title { font-size: 16px; letter-spacing: -.035em; }
 .logo-sub { color: var(--text3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .sidebar-logo-rule, body.light .sidebar-logo-rule { border-top-color: var(--border); margin-bottom: 18px; }
@@ -3182,13 +3178,13 @@ button, input, select, textarea { font: inherit; }
 }
 .sb-item.active, .sb-item.nav-active, body.light .sb-item.active, body.light .sb-item.nav-active {
   color: var(--teal); font-weight: 650;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--teal) 15%, transparent), color-mix(in srgb, var(--teal) 4%, transparent));
+  background: color-mix(in srgb, var(--teal) 11%, transparent);
   border-color: color-mix(in srgb, var(--teal) 20%, transparent);
   box-shadow: inset 3px 0 0 var(--teal);
 }
 .side-foot { padding-top: 18px; }
 .privacy-card, .loaded-card, .sidebar-readiness-badge, body.light .sidebar-readiness-badge {
-  background: var(--surface2); border: 1px solid var(--border); border-radius: 11px;
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
 }
 .srb-label { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .srb-label .ev { position: static; }
@@ -3200,7 +3196,7 @@ button, input, select, textarea { font: inherit; }
 .topbar { min-height: 58px; margin-bottom: 20px; padding-bottom: 17px; align-items: center; }
 .topbar-title { font-size: 23px; font-weight: 700; letter-spacing: -.045em; color: var(--text); }
 .page-sub { color: var(--text3); font-size: 12px; margin-top: 5px; }
-.topbar::after { background: linear-gradient(90deg, color-mix(in srgb, var(--teal) 40%, transparent), color-mix(in srgb, var(--blue) 22%, transparent), transparent 76%); }
+.topbar::after { background: var(--border); }
 .version-badge, .top-badge {
   background: color-mix(in srgb, var(--teal) 8%, transparent);
   border-color: color-mix(in srgb, var(--teal) 26%, transparent);
@@ -3215,17 +3211,17 @@ button, input, select, textarea { font: inherit; }
 
 /* ── Section hierarchy and input ── */
 .section-title { color: var(--text); font-size: 13px; font-weight: 650; margin: 25px 0 12px; gap: 9px; }
-.section-title::before { width: 5px; height: 15px; border-radius: 3px; background: linear-gradient(180deg, var(--teal), var(--blue)); }
+.section-title::before { width: 5px; height: 15px; border-radius: 3px; background: var(--teal); }
 .section-title::after, body.light .section-title::after { background: var(--border); }
 .section-title-lg { font-size: 18px; letter-spacing: -.025em; }
 .st-note { color: var(--text3); font-size: 11px; }
-.alert { border-radius: 11px; }
+.alert { border-radius: 8px; }
 .alert-info { background: var(--surface2); border-color: color-mix(in srgb, var(--blue) 28%, transparent); color: var(--text2); }
 .upload-zone, body.light .upload-zone {
   min-height: 148px; padding: 27px 24px;
   border: 1px dashed color-mix(in srgb, var(--teal) 45%, transparent);
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--surface), var(--surface2));
+  border-radius: 8px;
+  background: var(--surface);
 }
 .upload-zone:hover, .upload-zone.drag, body.light .upload-zone:hover {
   border-color: var(--teal); background: var(--surface2);
@@ -3235,7 +3231,7 @@ button, input, select, textarea { font: inherit; }
 .upload-zone h3 { font-size: 15px; }
 .upload-zone p { font-size: 12px; }
 .upload-btn, .btn { border-radius: 8px; font-weight: 650; transition: transform .15s, background .15s, border-color .15s; }
-.upload-btn, #exportBtn, .btn-export-main { background: linear-gradient(135deg, var(--teal), var(--blue)); color: var(--on-action); }
+.upload-btn, #exportBtn, .btn-export-main { background: var(--teal); color: var(--on-action); }
 .upload-btn:hover, .btn:hover { transform: translateY(-1px); }
 .synth-line { font-size: 12px; }
 .synth-line select, .scope-tools select {
@@ -3243,7 +3239,7 @@ button, input, select, textarea { font: inherit; }
   border: 1px solid var(--border2); border-radius: 7px; padding: 5px 8px; font-size: 12px;
 }
 .synth-link { font-size: 12px; }
-.xcheck { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 14px 16px; }
+.xcheck { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
 .xload { background: var(--surface2); border-color: var(--border); border-radius: 10px; }
 .xload.primary { border-color: color-mix(in srgb, var(--teal) 45%, transparent); }
 .xload.loaded, .xload.primary.loaded { border-color: var(--green); }
@@ -3254,7 +3250,7 @@ button, input, select, textarea { font: inherit; }
 .scope-card {
   padding: 14px 16px 13px; margin-bottom: 20px; background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--teal) 32%, transparent);
-  border-radius: 14px; box-shadow: 0 12px 34px var(--lift);
+  border-radius: 8px; box-shadow: none;
 }
 .scope-head { margin-bottom: 10px; }
 .scope-title { color: var(--text); font-size: 13px; letter-spacing: -.015em; }
@@ -3291,8 +3287,8 @@ body.has-data .main-content { padding-top: 14px; }
 .ov-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .ov-tile {
   position: relative; display: flex; gap: 11px; min-width: 0; padding: 10px 14px;
-  background: linear-gradient(155deg, color-mix(in srgb, var(--surface2) 55%, var(--surface)), var(--surface));
-  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px;
 }
 .ov-ti { color: var(--teal); padding-top: 1px; }
 .ov-ti .ic { width: 22px; height: 22px; }
@@ -3364,8 +3360,8 @@ body.has-data #aOK.show { position: fixed; z-index: 60; right: 32px; bottom: 66p
 
 /* ── Result cards and metric surfaces ── */
 .card, .demo-card, .cn-headline, .rec-item {
-  background: linear-gradient(155deg, color-mix(in srgb, var(--surface2) 45%, var(--surface)), var(--surface));
-  border: 1px solid var(--border); border-radius: 13px; box-shadow: 0 7px 22px var(--lift);
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; box-shadow: none;
 }
 .card { padding: 17px 18px; margin-bottom: 13px; }
 .card-h { color: var(--text); font-size: 13px; margin-bottom: 13px; }
@@ -3373,8 +3369,8 @@ body.has-data #aOK.show { position: fixed; z-index: 60; right: 32px; bottom: 66p
 .card-h > .ic { order: -1; color: var(--teal); }
 .kpi-grid { gap: 9px; }
 .kpi {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--surface2) 70%, var(--surface)), var(--surface));
-  border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; box-shadow: none;
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px; box-shadow: none;
 }
 /* The bar before the label states the status; the figure itself is ink, as on the Overview. */
 .kpi-label::before { content: ''; flex: none; display: inline-block; width: 3px; height: 11px; margin-right: 7px; border-radius: 2px; vertical-align: -1px; background: var(--blue); }
@@ -3386,7 +3382,7 @@ body.has-data #aOK.show { position: fixed; z-index: 60; right: 32px; bottom: 66p
 .kpi-val, .kpi-val.ok, .kpi-val.warn, .kpi-val.bad, .kpi-val.neutral { color: var(--text); font-size: 25px; font-weight: 680; letter-spacing: -.03em; line-height: 1.25; }
 .kpi-sub { color: var(--text3); font-size: 11px; }
 .q-stat, .acc-posture, .acc-stat, body.light .q-stat { background: var(--surface2); border-color: var(--border); }
-.tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: auto; }
+.tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: auto; }
 table th { color: var(--text2); background: var(--surface2); }
 table td { border-color: var(--border); color: var(--text2); }
 .gang-stream, .acc-conflict-list { background: var(--surface2); border-color: var(--border); }
@@ -3396,12 +3392,12 @@ table td { border-color: var(--border); color: var(--text2); }
 /* One face for all of them. Older cards name a monospace face inline, so only `!important` reaches it. */
 main :not(code, pre) { font-family: inherit !important; }
 main :is(b, td, svg text, [class*="-val"], [class*="stat"], [class*="hero"]) { font-variant-numeric: tabular-nums; }
-main :is(.kpi, .kpi.ok, .kpi.warn, .kpi.bad, .kpi.neutral) { border-color: var(--border); background: linear-gradient(155deg, color-mix(in srgb, var(--surface2) 55%, var(--surface)), var(--surface)); }
+main :is(.kpi, .kpi.ok, .kpi.warn, .kpi.bad, .kpi.neutral) { border-color: var(--border); background: var(--surface); }
 main :is(td, .gang-pill, .cn-pill, .mini-h, .hero-label, .ri-label, #medianBeatBody span) > .ev { margin-right: 6px; }
 main .card svg[viewBox] { overflow: visible; }
 main :is(.q-stat, .acc-stat, .acc-consensus-hero, .sq-scope) {
-  background: linear-gradient(155deg, color-mix(in srgb, var(--surface2) 55%, var(--surface)), var(--surface));
-  border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px;
 }
 main :is(.q-val, .q-val.ok, .q-val.warn, .q-val.bad, .q-val.neutral, .acc-stat-v) { color: var(--text); font-size: 23px; font-weight: 680; letter-spacing: -.03em; line-height: 1.25; }
 main :is(.q-lbl, .acc-stat-l, .acc-consensus-lbl) { color: var(--text2); font-size: 12px; font-weight: 550; letter-spacing: 0; text-transform: none; margin-top: 3px; }
@@ -3486,10 +3482,10 @@ body.has-data #ovLoad .ld-main { min-height: 0; padding: 18px; box-shadow: 0 16p
 @keyframes ld-sweep { to { transform: translateX(100%); } }
 
 /* ── Context and status language ── */
-.ctx-banner { background: linear-gradient(110deg, var(--surface2), var(--surface)); border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: 11px; }
+.ctx-banner { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: 8px; }
 .ctx-note, body.light .ctx-note { border-top-color: var(--border); }
 .progress { background: var(--surface3); border-radius: 99px; overflow: hidden; }
-.progress-bar { background: linear-gradient(90deg, var(--teal), var(--blue)); }
+.progress-bar { background: var(--teal); }
 
 /* ── No label under 11 px. The page's own block sets these between 9 and 10.5 px. ── */
 .ri-q, .ri-sub, .cn-head-label, .xcheck-h .tag, .xload-sub, .xload-status, .q-sub, .q-note code, .sq-scope-p, .sq-scope-k,
@@ -3626,14 +3622,14 @@ main .gang-pill > .ev { margin-right: 2px; }
 
 main .readiness-hero-label { display: flex; align-items: center; justify-content: center; gap: 7px; text-transform: none; letter-spacing: 0; }
 #heroTop { gap: 12px !important; margin: 0 0 12px !important; }
-#heroTop .readiness-hero, #heroTop .proj-card { border-radius: 13px; }
+#heroTop .readiness-hero, #heroTop .proj-card { border-radius: 8px; }
 #heroTop .proj-card { justify-content: space-between; }
 #heroTop .proj-header .ic { color: var(--teal); }
 #heroTop .proj-subline { color: var(--text3); font-size: 12px; font-weight: 400; }
 .ctx-banner { margin: 0 0 12px !important; }
 .chip { display: none; margin: 0 0 12px; }
 .chip .ic { width: 14px; height: 14px; }
-.xcheck { margin: 0 0 12px; border-radius: 13px; }
+.xcheck { margin: 0 0 12px; border-radius: 8px; }
 .xcheck-h .ic, .xload-icon .ic, .upload-zone .icon .ic { color: var(--teal); }
 .xload-icon { display: inline-flex; }
 .upload-zone .icon .ic { width: 30px; height: 30px; }
@@ -3660,7 +3656,7 @@ main tr.tbl-grp td span { margin-left: 10px; color: var(--text3); font-size: 11p
 /* The licence notes stand under the main column and end above the export bar. */
 @media (min-width: 1081px) {
   body > .chart-note, body > .dxl { max-width: none !important; margin: 0 clamp(20px, 2.2vw, 38px) 16px calc(232px + clamp(20px, 2.2vw, 38px)) !important; }
-  body > .dxl:last-of-type { margin-bottom: 78px !important; }
+  body > .dxl:last-of-type { margin-bottom: 24px !important; }
 }
 body > .chart-note { color: var(--text3); font-size: 11px; line-height: 1.6; }
 @media (max-width: 1240px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -3670,8 +3666,6 @@ body > .chart-note { color: var(--text3); font-size: 11px; line-height: 1.6; }
   #heroTop { grid-template-columns: minmax(0, 1fr) !important; }
 }
 
-/* A link to a section that this recording does not draw is not offered. */
-body:has(#crossNightSection[style*="none"]) a[href="#crossNightSection"] { display: none; }
 .pc-basis { display: block; margin-top: 3px; color: var(--text3); }
 .kpi-grid { grid-auto-rows: 1fr; }
 .acc-two { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 7fr); gap: 12px; align-items: start; }
@@ -3716,7 +3710,167 @@ html:has(body.light) { background: #edf2f7; }
 main span[style*="background:#FFB84D"] { background: var(--amber) !important; }
 main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: var(--amber) !important; }
 /* The export bar and the section bar cover the foot of a narrow page. */
-@media (max-width: 1080px) { body > .dxl:last-of-type { margin: 0 12px 140px !important; } }
+@media (max-width: 1080px) { body > .dxl:last-of-type { margin: 0 12px 84px !important; } }
+</style>
+<style data-inline-src="dex-ui.css">/*
+ * dex-ui.css: the page shell of a Dex app (menu, header, page switch, evidence words, print)
+ * Copyright 2026 Michal Planicka
+ * Presentation only, linked LAST. `dex-ui-render.js` sets `body[data-dx]`.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+body::before { display: none; }
+
+/* ── Page switch. A block shows on the pages that its `data-view` names. A block with no `data-view`
+   shows on each page. `:not(#_)` gives the rule the weight of an id, because the app sets `display`
+   with id rules. With no `data-dx`, or with "all", nothing is hidden. ── */
+@media screen {
+  body[data-dx="night"] [data-view]:not([data-view~="night"]):not(#_),
+  body[data-dx="hrv"] [data-view]:not([data-view~="hrv"]):not(#_),
+  body[data-dx="beats"] [data-view]:not([data-view~="beats"]):not(#_),
+  body[data-dx="sleep"] [data-view]:not([data-view~="sleep"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="nights"] [data-view]:not([data-view~="nights"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="checks"] [data-view]:not([data-view~="checks"]):not(#_),
+  body[data-dx="clock"] [data-view]:not([data-view~="clock"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_),
+  body[data-dx="profile"] [data-view]:not([data-view~="profile"]):not(#_) { display: none !important; }
+  .dx-print-title { display: none; }
+}
+.dx-page { min-width: 0; }
+.dx-page > .section-title:first-of-type { margin-top: 4px; }
+/* The trace explains the channel table, so on this page it comes after the table. */
+body[data-dx="quality"] .main-content { display: flex; flex-direction: column; }
+body[data-dx="quality"] #scopeSection { order: 1; }
+body[data-dx="quality"] .dx-foot { order: 2; }
+/* One of the three panels fills the row where it is alone. */
+body:is([data-dx="hrv"], [data-dx="beats"], [data-dx="quality"]) .ov-panels { grid-template-columns: minmax(0, 1fr); }
+
+/* ── Menu ── */
+.dx-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.dx-nav .sec-label { margin-top: 16px; }
+.dx-nav .sec-label:first-child { margin-top: 0; }
+.dx-item {
+  display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 7px 10px;
+  color: var(--text2); font-size: 13px; font-weight: 500; text-decoration: none;
+  border-radius: 6px; border-left: 3px solid transparent;
+}
+.dx-item .ic { width: 16px; height: 16px; flex: none; }
+.dx-item:hover { color: var(--text); background: var(--surface2); }
+.dx-item[aria-current="page"] { color: var(--teal); font-weight: 650; background: color-mix(in srgb, var(--teal) 11%, transparent); border-left-color: var(--teal); }
+.dx-hint { margin-left: auto; color: var(--amber); font-size: 11px; }
+.dx-legend { display: grid; gap: 5px; padding: 0 10px 12px; color: var(--text2); font-size: 12px; }
+.dx-legend .sec-label { margin: 0 0 3px; padding: 0; }
+.dx-legend span { display: flex; align-items: center; gap: 9px; }
+.dx-example { display: none; margin: 10px; padding: 5px 10px; width: max-content; border: 1px solid var(--amber); border-radius: 4px; color: var(--amber); font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+body.has-data[data-source="synthetic"] .dx-example { display: block; }
+.mobile-nav-item[aria-current="page"] { color: var(--teal); background: color-mix(in srgb, var(--teal) 12%, transparent); }
+
+/* ── Header ── */
+.dx-head { min-width: 0; }
+/* The title takes the focus after a page change, for a screen reader. It is not a control. */
+#dxTitle:focus { outline: none; }
+.dx-head .page-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+body:not(.has-data) .dx-head .ov-only, body.has-data .dx-head .no-data-only { display: none; }
+.dx-depth { display: flex; align-items: center; gap: 8px; color: var(--text3); font-size: 12px; }
+body:not(.has-data) .dx-depth { display: none; }
+.dx-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 12px; white-space: nowrap;
+  color: var(--text); background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; font-size: 12px; font-weight: 550; cursor: pointer;
+}
+.dx-btn .ic { width: 15px; height: 15px; }
+.dx-btn:hover:not(:disabled) { border-color: var(--teal); }
+.dx-btn:disabled { opacity: .5; cursor: default; }
+.dx-export { position: relative; }
+#dxExportBtn::after { content: ""; width: 6px; height: 6px; margin: -3px 0 0 3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+/* The export buttons keep their ids and their code. Only their place moves, from a fixed bar to a menu. */
+html body .dx-export #exportBar#exportBar { display: none !important; }
+html body .dx-export.open #exportBar#exportBar {
+  display: grid !important; position: absolute !important; inset: calc(100% + 6px) 0 auto auto !important; z-index: 60;
+  width: 230px; max-height: 70vh; overflow: auto !important; padding: 8px !important; gap: 4px;
+  background: var(--surface2) !important; border: 1px solid var(--border2) !important; border-radius: 8px !important; box-shadow: 0 10px 28px rgba(0, 0, 0, .35) !important;
+}
+.dx-export #exportBar :is(.eb-label, .eb-div, .eb-spacer) { display: none !important; }
+html .dx-export #exportBar#exportBar .eb-grp { display: grid !important; gap: 4px; }
+html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-height: 36px; justify-content: flex-start; padding: 7px 10px; border-radius: 5px; font-size: 12px; }
+
+/* ── Empty page and page foot ── */
+.dx-empty { margin: 12px 0 24px; padding: 26px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text2); font-size: 14px; }
+.dx-empty[hidden] { display: none; }
+.dx-empty p { margin: 0 0 12px; }
+.dx-empty p:last-child { margin: 0; }
+.dx-empty .dx-btn { margin-right: 8px; }
+.dx-foot { display: flex; align-items: center; gap: 10px; margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--text3); font-size: 12px; }
+.dx-foot > * + *::before { content: "·"; margin-right: 10px; font-weight: 400; }
+.dx-foot .version-badge { background: none; border: 0; padding: 0; margin: 0; color: inherit; font-size: inherit; font-weight: 400; }
+
+/* ── Evidence mark: the disc and its word. The word is CSS text, so each card keeps its own text. ── */
+main .ev {
+  display: inline-flex; align-items: center; gap: 5px; width: auto !important; height: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
+  color: var(--text3); font-size: 11px !important; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: 1;
+}
+main .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+main .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
+main .ev-measured::after { content: "measured"; }
+main .ev-validated::before { background:var(--ev-ink); }
+main .ev-validated::after { content: "validated"; }
+main .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
+main .ev-emerging::after { content: "emerging"; }
+main .ev-experimental::before { border:1.5px solid var(--ev-ink); }
+main .ev-experimental::after { content: "experimental"; }
+main .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
+main .ev-heuristic::after { content: "rule of thumb"; }
+
+/* A legend that prints the word itself needs the disc only. */
+main :is(.ov-disc, .dxp-legend) .ev::after { content: none; }
+/* The mark follows the name that it grades. */
+main .card-h > .ev { order: 1; }
+main .card-h > span:not(.ev) { order: 2; }
+main .card-h > .ov-more { order: 3; }
+
+/* ── Figures and time stamps wear one monospace face, so digits line up. ── */
+main :is(.kpi-val, .q-val, .acc-stat-v, .ov-tv, .ov-row b, .val-card td:nth-child(2), #tblWrap td:nth-child(2)), .page-sub #ovNight, .page-sub #ovRange {
+  font-family: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace !important; font-variant-numeric: tabular-nums;
+}
+
+@media print, (max-width: 640px) {
+  /* A narrow tile has no free corner: the mark goes on its own line. */
+  main :is(.q-stat, .acc-stat, .kpi) .ev { position: static !important; margin: 5px 0 0 !important; }
+  main .kpi .kpi-label { display: flex; flex-wrap: wrap; align-items: center; }
+  main .kpi .kpi-label > .ev { order: 1; margin: 0 0 0 6px !important; }
+  main .q-stat { display: flex; flex-direction: column; align-items: flex-start; }
+  main .q-stat > .ev { order: 1; }
+  /* The coverage pill has no free corner beside the centered label: it takes its own line. */
+  main .readiness-hero > .readiness-quality-badge { position: static; margin: 0 0 10px; }
+}
+@media (max-width: 1080px) {
+  .topbar { flex-wrap: wrap; gap: 12px; }
+  .topbar .topbar-actions { flex-wrap: wrap; gap: 8px; width: 100%; margin: 0; }
+  html body .topbar-actions #modeBar { display: flex !important; }
+  /* The menu hangs from the row of buttons, so it stays on the screen. */
+  .topbar .topbar-actions { position: relative; }
+  .dx-export { position: static; }
+  html body .dx-export.open #exportBar#exportBar { inset: calc(100% + 6px) auto auto 0 !important; }
+}
+@media (pointer: coarse) { .dx-btn, html .dx-export #exportBar#exportBar .eb-btn { min-height: 44px; } }
+
+@media print {
+  .dx-print-title { display: block; margin: 18px 0 8px; font-size: 18px; break-after: avoid; }
+  .dx-export, .dx-btn, .dx-depth, .dx-empty, #aOK { display: none !important; }
+  html, body { background: #fff !important; }
+  .section-title { break-after: avoid; }
+  /* The report holds results. The controls that load a file stay on the screen. */
+  body.has-data :is(#sec-input, .input-row, .synth-line, .action-row) { display: none !important; }
+  /* A page with no result prints no title. */
+  .dx-page:has(> #crossNightSection[style*="none"]), .dx-page:has(> #sqDriftCard:empty) { display: none; }
+  /* The report is as wide as the paper: one card in a row, and a table that wraps. */
+  main .ch-grid, main .pair-grid { display: block !important; }
+  main .card { break-inside: avoid; margin-bottom: 12px; }
+  main table { width: 100% !important; min-width: 0 !important; }
+  main table :is(th, td) { padding: 4px 6px !important; font-size: 10px !important; white-space: normal !important; overflow-wrap: break-word; }
+  main .tbl-wrap { overflow: visible !important; }
+}
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -3801,31 +3955,32 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
     </div>
     <hr class="sidebar-logo-rule">
 
-    <div class="sec-label">Input</div>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg>Raw ECG Input</a>
+    <nav class="dx-nav" aria-label="Pages">
+      <div class="sec-label" id="dxg-night">This Night</div>
+      <ul aria-labelledby="dxg-night">
+        <li><a class="dx-item" data-page="night" href="#scopeSection"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
+        <li><a class="dx-item" data-page="hrv" href="#chartsSection"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg><span>HR Variability</span></a></li>
+        <li><a class="dx-item" data-page="beats" href="#morphSection"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Beats &amp; Rhythm</span></a></li>
+        <li><a class="dx-item" data-page="sleep" href="#slDyn"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg><span>Sleep &amp; Surges</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-numbers">Numbers</div>
+      <ul aria-labelledby="dxg-numbers">
+        <li><a class="dx-item" data-page="numbers" href="#slTbl"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>All Numbers</span></a></li>
+        <li><a class="dx-item" data-page="nights" href="#crossNightSection"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span>Across Nights</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-quality">Can I Trust It?</div>
+      <ul aria-labelledby="dxg-quality">
+        <li><a class="dx-item" data-page="quality" href="#qualitySection"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Signal Quality</span></a></li>
+        <li><a class="dx-item" data-page="checks" href="#slXchk"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg><span>Cross-checks</span></a></li>
+        <li><a class="dx-item" data-page="clock" href="#sqDriftCard"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span>Sensor Clock</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-files">Setup</div>
+      <ul aria-labelledby="dxg-files">
+        <li><a class="dx-item" data-page="files" href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+        <li><a class="dx-item" data-page="profile" href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span><span class="dx-hint" id="dxAge" hidden>add age</span></a></li>
+      </ul>
     </nav>
     <div id="recSwitcher"></div>
-
-    <div class="sec-label">Results</div>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#scopeSection"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Overview</a>
-      <a class="sb-item" href="#scopeCard"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg>Waveform Explorer</a>
-      <a class="sb-item" href="#heroTop"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>rMSSD</a>
-      <a class="sb-item" href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg>Profile</a>
-      <a class="sb-item" href="#slKPI"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Key Metrics</a>
-      <a class="sb-item" href="#chartsSection"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg>HRV Charts</a>
-      <a class="sb-item" href="#morphSection"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg>Morphology &amp; Ectopy</a>
-      <a class="sb-item" href="#slDyn"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg>Sleep &amp; Dynamics</a>
-      <a class="sb-item" href="#crossNightSection"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg>Cross-Night Trends</a>
-      <a class="sb-item" href="#valCard"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>RR Validation</a>
-      <a class="sb-item" href="#hrCard"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>HR Cross-Check</a>
-      <a class="sb-item" href="#accCard"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>ACC Cross-Check</a>
-      <a class="sb-item" href="#gangSection"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Ganglior Events</a>
-      <a class="sb-item" href="#slTbl"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Full Metrics</a>
-      <a class="sb-item" href="#qualitySection"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Signal Quality</a>
-      <a class="sb-item" href="#sqDriftCard"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Sensor Clock</a>
-    </nav>
 
     <div class="side-foot">
       <div class="sidebar-readiness-badge" id="sidebarReadinessBadge" style="display:none">
@@ -3836,72 +3991,66 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
         <div class="status-pill"><span class="sdot"></span>&nbsp;Data Loaded</div>
         <div style="margin-top:8px;font-size:11px;color:var(--text3);line-height:1.6" id="sidebarDataInfo">—</div>
       </div>
-      <div class="privacy-card"><strong>100% local.</strong> Your ECG is analyzed in this browser. No sample leaves the device.</div>
-      <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
-        <strong style="color:var(--blue)">Research basis</strong><br>
-        Dynamic HRV–glucose: Li &amp; Kiyono 2026, <i>Sensors</i> 26(4):1118 [CC BY 4.0]<br>
-        OSA transformer (reserved): Almarshad 2026, <i>Front. AI</i> 9:1727091 [CC BY 4.0]
+      <div class="dx-legend" aria-label="How sure is a number?">
+        <div class="sec-label">How sure is a number?</div>
+        <span><i class="ev ev-measured"></i>measured</span>
+        <span><i class="ev ev-validated"></i>validated</span>
+        <span><i class="ev ev-emerging"></i>emerging</span>
+        <span><i class="ev ev-experimental"></i>experimental</span>
+        <span><i class="ev ev-heuristic"></i>rule of thumb</span>
       </div>
+      <div class="dx-example">Example data</div>
     </div>
   </aside>
 
-  <!-- PHONE NAV. The sidebar hides at 1080 px, so this rail carries the same
-       section links. Every item anchors to the id the sidebar uses, so the rail
-       needs no script. The shared rule scrolls it horizontally at that width. -->
-  <nav class="mobile-nav" aria-label="Sections">
+  <!-- PHONE MENU. The sidebar hides at 1080 px, so this rail carries the same 11 pages. -->
+  <nav class="mobile-nav" aria-label="Pages">
     <div class="mobile-nav-items">
-      <a class="mobile-nav-item" href="#sec-input"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg></span>Input</a>
-      <a class="mobile-nav-item" href="#scopeSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Overview</a>
-      <a class="mobile-nav-item" href="#scopeCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>Waveform</a>
-      <a class="mobile-nav-item" href="#heroTop"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span>rMSSD</a>
-      <a class="mobile-nav-item" href="#sec-profile"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg></span>Profile</a>
-      <a class="mobile-nav-item" href="#slKPI"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></span>Metrics</a>
-      <a class="mobile-nav-item" href="#chartsSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg></span>Charts</a>
-      <a class="mobile-nav-item" href="#morphSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg></span>Morphology</a>
-      <a class="mobile-nav-item" href="#slDyn"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg></span>Sleep</a>
-      <a class="mobile-nav-item" href="#crossNightSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>Cross-Night</a>
-      <a class="mobile-nav-item" href="#valCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>RR</a>
-      <a class="mobile-nav-item" href="#hrCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span>HR</a>
-      <a class="mobile-nav-item" href="#accCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg></span>ACC</a>
-      <a class="mobile-nav-item" href="#gangSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg></span>Events</a>
-      <a class="mobile-nav-item" href="#slTbl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Table</a>
-      <a class="mobile-nav-item" href="#qualitySection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Quality</a>
-      <a class="mobile-nav-item" href="#sqDriftCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>Clock</a>
+      <a class="mobile-nav-item" data-page="night" href="#scopeSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Night</a>
+      <a class="mobile-nav-item" data-page="hrv" href="#chartsSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg></span>HRV</a>
+      <a class="mobile-nav-item" data-page="beats" href="#morphSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span>Beats</a>
+      <a class="mobile-nav-item" data-page="sleep" href="#slDyn"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>Sleep</a>
+      <a class="mobile-nav-item" data-page="numbers" href="#slTbl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Numbers</a>
+      <a class="mobile-nav-item" data-page="nights" href="#crossNightSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>Nights</a>
+      <a class="mobile-nav-item" data-page="quality" href="#qualitySection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Quality</a>
+      <a class="mobile-nav-item" data-page="checks" href="#slXchk"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg></span>Checks</a>
+      <a class="mobile-nav-item" data-page="clock" href="#sqDriftCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>Clock</a>
+      <a class="mobile-nav-item" data-page="files" href="#sec-input"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
+      <a class="mobile-nav-item" data-page="profile" href="#sec-profile"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg></span>Profile</a>
     </div>
   </nav>
-
-  <!-- STICKY EXPORT BAR -->
-  <div id="exportBar">
-    <span class="eb-label">Export</span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-json" type="button" id="btnJSON">⬇ JSON</button>
-      <button class="eb-btn eb-csv" type="button" id="btnCSV">⬇ CSV</button>
-      <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
-      <span class="eb-div"></span>
-      <button class="eb-btn eb-extra" type="button" id="btnRR">⬇ RR</button>
-      <button class="eb-btn eb-extra" type="button" id="btnEDF" title="Raw ECG as EDF+D, for sleep-scoring tools">⬇ EDF</button>
-      <button class="eb-btn eb-extra" type="button" id="btnHRV">⬇ HRVDex</button>
-    </div>
-    <span class="eb-spacer"></span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-danger" type="button" id="btnClear">✕ Clear all</button>
-    </div>
-  </div>
 
   <!-- MAIN -->
   <main class="main-content">
     <div class="topbar">
-      <div>
-        <div class="topbar-title">ECGDex <span class="version-badge">v5.0.0</span></div>
-        <div class="page-sub ov-only">ECG analysis workspace</div>
-        <div class="page-sub no-data-only">Raw ECG (130 Hz µV) → R-peaks → HRV · CVHR · sleep staging &middot; one signal, computed end-to-end, all local</div>
+      <div class="dx-head">
+        <h2 class="topbar-title" id="dxTitle" tabindex="-1">ECGDex</h2>
+        <p class="page-sub no-data-only">Raw ECG (130 Hz µV) → R-peaks → HRV · CVHR · sleep staging. One signal, computed on this device.</p>
+        <p class="page-sub ov-only"><span id="ovNight">—</span><span id="ovRange">—</span></p>
       </div>
       <div class="topbar-actions">
-        <span class="top-badge no-data-only">ECG → everything</span>
-        <span class="top-badge no-data-only">Ganglior node</span>
-        <span class="ov-pill ov-only"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span id="ovNight">—</span></span>
-        <span class="ov-pill ov-only"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span id="ovRange">—</span></span>
-        <span class="ov-pill ov-done ov-only"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Processed</span>
+        <div class="dx-depth"><span>Detail</span><div id="modeBar"></div></div>
+        <button class="dx-btn" type="button" data-act="clickEl" data-target="addRecBtn"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Open file</button>
+        <button class="dx-btn" type="button" id="dxReport" data-act="print" disabled>Night report</button>
+        <div class="dx-export" id="dxExport">
+          <button class="dx-btn" type="button" id="dxExportBtn" aria-expanded="false" aria-controls="exportBar" disabled>Export</button>
+          <div id="exportBar">
+            <span class="eb-label">Export</span>
+            <div class="eb-grp">
+              <button class="eb-btn eb-json" type="button" id="btnJSON">⬇ JSON</button>
+              <button class="eb-btn eb-csv" type="button" id="btnCSV">⬇ CSV</button>
+              <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
+              <span class="eb-div"></span>
+              <button class="eb-btn eb-extra" type="button" id="btnRR">⬇ RR</button>
+              <button class="eb-btn eb-extra" type="button" id="btnEDF" title="Raw ECG as EDF+D, for sleep-scoring tools">⬇ EDF</button>
+              <button class="eb-btn eb-extra" type="button" id="btnHRV">⬇ HRVDex</button>
+            </div>
+            <span class="eb-spacer"></span>
+            <div class="eb-grp">
+              <button class="eb-btn eb-danger" type="button" id="btnClear">✕ Clear all</button>
+            </div>
+          </div>
+        </div>
         <button id="themeBtn" class="theme-toggle" type="button">Light</button>
       </div>
     </div>
@@ -3915,9 +4064,9 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
          `renderOverview` (ecgdex-render.js) fills it from the result that the cards below also read. -->
     <!-- The page outline and the ring that stand here while a recording is read (`loadPanel`, ecgdex-render.js). -->
     <div id="ovLoad" role="status" hidden></div>
-    <div id="scopeSection" style="display:none">
-      <div class="ov-tiles" id="ovTiles"></div>
-      <div class="ov-main">
+    <div id="scopeSection" data-view="night hrv beats quality" style="display:none">
+      <div class="ov-tiles" id="ovTiles" data-view="night"></div>
+      <div class="ov-main" data-view="night beats">
       <div class="scope-card" id="scopeCard">
         <div class="scope-head">
           <div class="scope-title" title="Raw ECG, drawn from a min/max envelope pyramid"><span class="dot"></span>ECG Signal <span class="scope-scale">grid <b id="scopeGridNote">—</b></span></div>
@@ -3956,7 +4105,12 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
       </div>
       <div class="ov-panels" id="ovPanels"></div>
     </div>
-    <div class="section-title section-title-lg ov-only" id="detailsHead">All details <span class="st-note">every card of the analysis</span><div id="modeBar"></div></div>
+    <!-- The text here states why a page is empty. `dex-ui-render.js` fills and shows it. -->
+    <div class="dx-empty" id="dxEmpty" hidden></div>
+
+    <section class="dx-page" data-view="night">
+    <h2 class="dx-print-title">Whole Night</h2>
+    <div class="section-title section-title-lg ov-only" id="detailsHead">All details <span class="st-note">every figure of this night in one place is on All Numbers</span></div>
 
     <!-- HERO + SECONDARY HRV BENCH -->
     <div id="heroTop" style="display:none;gap:16px;margin:4px 0 18px">
@@ -3966,6 +4120,151 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
     <!-- RECORDING CONTEXT (under hero) -->
     <div class="ctx-banner" id="ctxBanner"></div>
 
+    <!-- KPI -->
+    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">long recordings show the median of 5-min epochs</span></div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <!-- THE TRUST LINE. Signal Quality now sits BELOW the results, which is the right reading order and
+         the wrong place to find out that a night was barely measured. This one line carries the three
+         numbers that decide whether the panels under it mean anything, and links down to the section
+         that shows the work. Filled by `renderQuality`, which owns the only read of `signalQuality`. -->
+    <div id="kpiQuality" style="display:none"></div>
+
+    <!-- GANGLIOR -->
+    <div id="gangSection" style="display:none">
+      <div class="section-title">Ganglior Events <span class="st-note">for the Integrator · <span id="gangCount">0</span> events</span></div>
+      <div class="card" id="gangCard"><div id="gangBody"></div></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="hrv">
+    <h2 class="dx-print-title">HR Variability</h2>
+    <!-- CHARTS -->
+    <div id="chartsSection" style="display:none">
+      <div class="section-title">HRV Charts</div>
+      <div class="ch-grid ch-grid-wide">
+        <div class="card"><div class="card-h">RR Tachogram</div><div id="tachoBody"></div></div>
+        <div class="card"><div class="card-h">Poincaré Plot</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
+      </div>
+      <div class="card" id="trendCard" style="display:none"><div class="card-h">Across the Night</div><div id="trendBody"></div></div>
+    <!-- DYNAMIC HRV STABILITY (Li & Kiyono 2026) -->
+    <div class="card" id="stabilityCard" style="display:none">
+      <div class="card-h">Dynamic HRV Stability <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">nocturnal ln(RMSSD) trend · Li &amp; Kiyono 2026</span></div>
+      <div id="stabilityBody"></div>
+    </div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="beats">
+    <h2 class="dx-print-title">Beats &amp; Rhythm</h2>
+    <!-- MORPHOLOGY · ECTOPY · RHYTHM -->
+    <div id="morphSection" style="display:none">
+      <div class="section-title">Morphology · Ectopy · Rhythm <span class="st-note">beat shape, extra beats and rhythm</span></div>
+      <div class="ch-grid">
+        <div class="card">
+          <div class="card-h">Median Beat &amp; Delineation</div>
+          <div id="medianBeatBody"></div>
+          <div class="poincare-stats" id="medianBeatStats"></div>
+        </div>
+        <div class="card">
+          <div class="card-h">Ectopy &amp; Rhythm</div>
+          <div id="ectopyBody"></div>
+        </div>
+      </div>
+      <div class="card" id="morphCard"><div class="card-h">Intervals &amp; AF Screen</div><div id="morphIntervals"></div></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="sleep">
+    <h2 class="dx-print-title">Sleep &amp; Surges</h2>
+    <!-- SLEEP &amp; AUTONOMIC DYNAMICS — the cards below carried no heading of their own, so they
+         read as loose cards after the morphology grid. The heading is shown by `_syncBandTitles`
+         only when one of its four cards is visible, so an absent band leaves no empty title. -->
+    <div class="section-title" id="slDyn" style="display:none">Sleep &amp; Autonomic Dynamics <span class="st-note">heart-rate cycles, breathing, stages and HRV through the night</span></div>
+    <!-- SLEEP + CVHR -->
+    <div class="pair-grid">
+    <div class="card" id="cvhrCard" style="display:none"><div class="card-h">CVHR — Cyclic Variation of Heart Rate</div><div id="cvhrBody"></div></div>
+    <div class="card" id="crcCard" style="display:none">
+      <div class="card-h">Cardiorespiratory Coupling <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">EDR ⟷ RR · RSA efficiency · PLV</span></div>
+      <div id="crcBody"></div>
+    </div>
+    <div class="card" id="hypnoCard" style="display:none">
+      <div class="card-h">Sleep Stages</div>
+      <div id="hypnoBody"></div>
+      <div class="sleep-stats" id="sleepStats"></div>
+    </div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="numbers">
+    <h2 class="dx-print-title">All Numbers</h2>
+    <!-- FULL TABLE -->
+    <div class="section-title" id="slTbl" style="display:none">Full Metrics Table</div>
+    <div class="tbl-wrap" id="tblWrap">
+      <table><thead><tr>
+        <th>Metric</th><th>Value</th><th>Unit</th><th>Normal Range</th><th>Status</th><th>Notes</th>
+      </tr></thead><tbody id="tblBody"></tbody></table>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="nights">
+    <h2 class="dx-print-title">Across Nights</h2>
+    <!-- CROSS-NIGHT TRENDS (≥2 recordings only) -->
+    <div id="crossNightSection" style="display:none">
+      <div class="section-title">Cross-Night Trends <span class="st-note">trends over your nights, weighted by coverage</span></div>
+      <div class="cn-headline" id="crossNightHeadline"></div>
+      <div class="card"><div id="crossNightTable" style="overflow-x:auto"></div><div class="q-note" id="crossNightNote" style="margin-top:12px"></div></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="quality">
+    <h2 class="dx-print-title">Signal Quality</h2>
+    <!-- QUALITY -->
+    <div id="qualitySection" style="display:none">
+      <div class="section-title">Signal Quality <span class="st-note">how much of the recording is usable</span></div>
+      <!-- SIGNAL-QUALITY-TABLE-2026-11-14 §6: the per-channel table sits ABOVE the first result card
+           of this section, which is where the owner's direction put it (agent board entry 6514). -->
+      <div class="card" id="sqTableCard"></div>
+      <!-- THE HEADLINE OF THIS SECTION STANDS ABOVE ITS DEEPEST DETAIL. The four quality KPIs used to
+           sit under the three clock-drift panels, so a reader met the Allan deviation of the host
+           divergence before the coverage figure that decides whether to read any of it. The owner's
+           direction (agent board entry 6514) is that the per-channel table opens the section, and it
+           still does. -->
+      <div class="card" id="qualityCard"></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="checks">
+    <h2 class="dx-print-title">Cross-checks</h2>
+    <!-- DEVICE CROSS-CHECKS — agreement between this node’s own derivation and what the strap
+         firmware reported. It is a trust band, not a result band: §🎙️ forbids reading a firmware
+         summary as ground truth, so the heading says agreement. Shown by `_syncBandTitles`. -->
+    <div class="section-title" id="slXchk" style="display:none">Device Cross-Checks <span class="st-note">this analysis against the device’s own values. Agreement is not proof.</span></div>
+    <!-- VALIDATION -->
+    <div class="card val-card" id="valCard" style="display:none">
+      <div class="card-h">Device RR — HRV Validation <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">self-computed vs firmware RR</span></div>
+      <div id="valBody"></div>
+    </div>
+
+    <!-- HR CROSS-CHECK -->
+    <div class="card val-card" id="hrCard" style="display:none">
+      <div class="card-h">Device HR — Heart-Rate Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">ECG-derived vs device bpm</span></div>
+      <div id="hrBody"></div>
+    </div>
+
+    <!-- ACC CROSS-CHECK -->
+    <div class="card val-card" id="accCard" style="display:none">
+      <div class="card-h">Device ACC — Breathing &amp; Motion Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">accelerometer ⟷ EDR breathing · sleep stages</span></div>
+      <div id="accBody"></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="clock">
+    <h2 class="dx-print-title">Sensor Clock</h2>
+      <div class="card" id="sqDriftCard"></div>
+    </section>
+
+    <section class="dx-page" data-view="files">
+    <h2 class="dx-print-title">Files</h2>
     <!-- INPUT -->
     <div class="section-title" id="sec-input">Raw ECG Input <span class="st-note">one file in · streamed &amp; analyzed locally</span></div>
     <div class="input-row">
@@ -4049,6 +4348,16 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
     <div class="progress" id="prog" style="margin-top:14px"><div class="progress-bar" id="progBar" style="width:0"></div></div>
     <div class="proc-status" id="proc"></div>
 
+      <div class="privacy-card"><strong>100% local.</strong> Your ECG is analyzed in this browser. No sample leaves the device.</div>
+      <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
+        <strong style="color:var(--blue)">Research basis</strong><br>
+        Dynamic HRV–glucose: Li &amp; Kiyono 2026, <i>Sensors</i> 26(4):1118 [CC BY 4.0]<br>
+        OSA transformer (reserved): Almarshad 2026, <i>Front. AI</i> 9:1727091 [CC BY 4.0]
+      </div>
+    </section>
+
+    <section class="dx-page" data-view="profile">
+    <h2 class="dx-print-title">Profile</h2>
     <!-- PROFILE PANEL -->
     <div class="section-title" id="sec-profile" style="display:none">Your Profile <span class="st-note">sets the norms for your age and sex</span></div>
     <div id="profilePanel" style="display:none">
@@ -4063,125 +4372,9 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
         <div id="profileSaveNote">Saved in this browser</div>
       </div>
     </div>
+    </section>
 
-    <!-- KPI -->
-    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">long recordings show the median of 5-min epochs</span></div>
-    <div class="kpi-grid" id="kpiGrid"></div>
-    <!-- THE TRUST LINE. Signal Quality now sits BELOW the results, which is the right reading order and
-         the wrong place to find out that a night was barely measured. This one line carries the three
-         numbers that decide whether the panels under it mean anything, and links down to the section
-         that shows the work. Filled by `renderQuality`, which owns the only read of `signalQuality`. -->
-    <div id="kpiQuality" style="display:none"></div>
-
-    <!-- CHARTS -->
-    <div id="chartsSection" style="display:none">
-      <div class="section-title">HRV Charts</div>
-      <div class="ch-grid ch-grid-wide">
-        <div class="card"><div class="card-h">RR Tachogram</div><div id="tachoBody"></div></div>
-        <div class="card"><div class="card-h">Poincaré Plot</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
-      </div>
-      <div class="card" id="trendCard" style="display:none"><div class="card-h">Across the Night</div><div id="trendBody"></div></div>
-    </div>
-
-    <!-- MORPHOLOGY · ECTOPY · RHYTHM -->
-    <div id="morphSection" style="display:none">
-      <div class="section-title">Morphology · Ectopy · Rhythm <span class="st-note">beat shape, extra beats and rhythm</span></div>
-      <div class="ch-grid">
-        <div class="card">
-          <div class="card-h">Median Beat &amp; Delineation</div>
-          <div id="medianBeatBody"></div>
-          <div class="poincare-stats" id="medianBeatStats"></div>
-        </div>
-        <div class="card">
-          <div class="card-h">Ectopy &amp; Rhythm</div>
-          <div id="ectopyBody"></div>
-        </div>
-      </div>
-      <div class="card" id="morphCard"><div class="card-h">Intervals &amp; AF Screen</div><div id="morphIntervals"></div></div>
-    </div>
-
-    <!-- SLEEP &amp; AUTONOMIC DYNAMICS — the four cards below carried no heading of their own, so they
-         read as loose cards after the morphology grid. The heading is shown by `_syncBandTitles`
-         only when one of its four cards is visible, so an absent band leaves no empty title. -->
-    <div class="section-title" id="slDyn" style="display:none">Sleep &amp; Autonomic Dynamics <span class="st-note">heart-rate cycles, breathing, stages and HRV through the night</span></div>
-    <!-- SLEEP + CVHR -->
-    <div class="pair-grid">
-    <div class="card" id="cvhrCard" style="display:none"><div class="card-h">CVHR — Cyclic Variation of Heart Rate</div><div id="cvhrBody"></div></div>
-    <div class="card" id="crcCard" style="display:none">
-      <div class="card-h">Cardiorespiratory Coupling <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">EDR ⟷ RR · RSA efficiency · PLV</span></div>
-      <div id="crcBody"></div>
-    </div>
-    <div class="card" id="hypnoCard" style="display:none">
-      <div class="card-h">Sleep Stages</div>
-      <div id="hypnoBody"></div>
-      <div class="sleep-stats" id="sleepStats"></div>
-    </div>
-
-    <!-- DYNAMIC HRV STABILITY (Li & Kiyono 2026) -->
-    <div class="card" id="stabilityCard" style="display:none">
-      <div class="card-h">Dynamic HRV Stability <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">nocturnal ln(RMSSD) trend · Li &amp; Kiyono 2026</span></div>
-      <div id="stabilityBody"></div>
-    </div>
-    </div>
-
-    <!-- CROSS-NIGHT TRENDS (≥2 recordings only) -->
-    <div id="crossNightSection" style="display:none">
-      <div class="section-title">Cross-Night Trends <span class="st-note">trends over your nights, weighted by coverage</span></div>
-      <div class="cn-headline" id="crossNightHeadline"></div>
-      <div class="card"><div id="crossNightTable" style="overflow-x:auto"></div><div class="q-note" id="crossNightNote" style="margin-top:12px"></div></div>
-    </div>
-
-    <!-- DEVICE CROSS-CHECKS — agreement between this node’s own derivation and what the strap
-         firmware reported. It is a trust band, not a result band: §🎙️ forbids reading a firmware
-         summary as ground truth, so the heading says agreement. Shown by `_syncBandTitles`. -->
-    <div class="section-title" id="slXchk" style="display:none">Device Cross-Checks <span class="st-note">this analysis against the device’s own values. Agreement is not proof.</span></div>
-    <!-- VALIDATION -->
-    <div class="card val-card" id="valCard" style="display:none">
-      <div class="card-h">Device RR — HRV Validation <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">self-computed vs firmware RR</span></div>
-      <div id="valBody"></div>
-    </div>
-
-    <!-- HR CROSS-CHECK -->
-    <div class="card val-card" id="hrCard" style="display:none">
-      <div class="card-h">Device HR — Heart-Rate Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">ECG-derived vs device bpm</span></div>
-      <div id="hrBody"></div>
-    </div>
-
-    <!-- ACC CROSS-CHECK -->
-    <div class="card val-card" id="accCard" style="display:none">
-      <div class="card-h">Device ACC — Breathing &amp; Motion Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">accelerometer ⟷ EDR breathing · sleep stages</span></div>
-      <div id="accBody"></div>
-    </div>
-
-    <!-- GANGLIOR -->
-    <div id="gangSection" style="display:none">
-      <div class="section-title">Ganglior Events <span class="st-note">for the Integrator · <span id="gangCount">0</span> events</span></div>
-      <div class="card" id="gangCard"><div id="gangBody"></div></div>
-    </div>
-
-    <!-- FULL TABLE -->
-    <div class="section-title" id="slTbl" style="display:none">Full Metrics Table</div>
-    <div class="tbl-wrap" id="tblWrap">
-      <table><thead><tr>
-        <th>Metric</th><th>Value</th><th>Unit</th><th>Normal Range</th><th>Status</th><th>Notes</th>
-      </tr></thead><tbody id="tblBody"></tbody></table>
-    </div>
-
-    <!-- QUALITY -->
-    <div id="qualitySection" style="display:none">
-      <div class="section-title">Signal Quality <span class="st-note">how much of the recording is usable</span></div>
-      <!-- SIGNAL-QUALITY-TABLE-2026-11-14 §6: the per-channel table sits ABOVE the first result card
-           of this section, which is where the owner's direction put it (agent board entry 6514). -->
-      <div class="card" id="sqTableCard"></div>
-      <!-- THE HEADLINE OF THIS SECTION STANDS ABOVE ITS DEEPEST DETAIL. The four quality KPIs used to
-           sit under the three clock-drift panels, so a reader met the Allan deviation of the host
-           divergence before the coverage figure that decides whether to read any of it. The owner's
-           direction (agent board entry 6514) is that the per-channel table opens the section, and it
-           still does. -->
-      <div class="card" id="qualityCard"></div>
-      <div class="card" id="sqDriftCard"></div>
-    </div>
-
+    <footer class="dx-foot"><span class="dx-ready" id="dxReady">Ready</span><span>ECGDex</span><span class="version-badge">v5.0.0</span></footer>
   </main>
 </div><!-- .app-shell -->
 
@@ -4199,7 +4392,7 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
      one against this shell. So the names cannot drift apart and the table stays the single
      authority. MIT and CC0 1.0 ask for no notice of this kind and their sets are named anyway: a
      notice that lists only the sets that compel one tells the reader less than the truth. -->
-<p class="chart-note" style="max-width:1100px;margin:0 auto 18px">
+<p class="chart-note" data-view="sleep files" style="max-width:1100px;margin:0 auto 18px">
   <b>The built-in stage network is the Klimbat strap feature network, release v0.4.0.</b>
   &copy; 2026 Michal Planicka, used under
   <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>.
@@ -9737,8 +9930,30 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
     accelCapacity: { label: 'Accel cap', unit: 'ms', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Heart-rate acceleration capacity (PRSA, Bauer 2006) — sympathetic' },
     pip: { label: 'PIP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Percentage of inflection points — RR fragmentation (Costa 2017)' },
     rsaAmplitude: { label: 'RSA amplitude', unit: 'bpm', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Peak-to-trough HR swing across the respiratory cycle' },
-    crcPLV: { label: 'CRC PLV', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'RR↔respiration phase-locking value — coupling strength' },
-    couplingStrength: { label: 'Coupling strength', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'CSI-style cardiorespiratory sync index' },
+    crcPLV: {
+      label: 'CRC PLV',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'RR↔respiration phase-locking value in 60 s windows, band ± 0.05 Hz around the breath rate — a record with no link also gives a value'
+    },
+    crcLink: {
+      label: 'Coupling link',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'PLV of the record above the PLV of all 19 copies with the breath moved in time — in-house; chance alone shows a link in 1 of 20 nights'
+    },
+    crcShareAbove: {
+      label: 'Windows above chance',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Share of 60 s windows above the 95th percentile of the 19 moved copies — in-house; chance gives about 0.05'
+    },
     /* ADJUDICATED emerging → experimental, 2026-09-02 (DEEP-AUDIT-VI-FOLLOWUPS §1.5, the sibling of
        #1455's `rraccRate` re-tier). Measured against the CPAP device's own mask-on `RespRate.2s`
        channel on 23 co-recorded nights (24 paired, 1 excluded as a genuine refusal), bands frozen before
@@ -10017,7 +10232,8 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
        its own consumer graded correctly. Aliased to crcPLV (:173), NOT crCoupling — verified against
        the value the render site actually passes. */
     'plv surge vs base': 'crcPLV',
-    'coupling strength': 'couplingStrength',
+    'coupling link': 'crcLink',
+    'windows above chance': 'crcShareAbove',
     'edr resp rate': 'edrResp',
     /* THE ACC CROSS-CHECK CARD'S OWN STRINGS (DEEP-AUDIT-VI F4). The card renders prose labels, not
        registry labels — 'ACC breathing', 'ECG/EDR breathing', 'Δ br/min' — so every one of them
@@ -19176,9 +19392,12 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
   //      respiratory cycle (Border et al. 2025, arXiv:2507.00597 — RSA minimises
   //      cardiac power; efficient hearts raise HR ~1.5× on inspiration).
   //    · crcPLV              — phase-locking value between the RR oscillation and
-  //      the EDR respiration (model-free CRC strength, arXiv:2508.00773). [0..1]
-  //    · couplingStrength    — CSI-style single-number cardiorespiratory-sync
-  //      index (arXiv:2605.18802), a PLV/RSA composite. [0..1]
+  //      the EDR respiration, 1:1, in 60 s windows. [0..1] NOT the formula of
+  //      arXiv:2508.00773, which takes n:m phases at each heartbeat in windows of
+  //      50 beats and gives no limit. Two series with no link give about 0.2 here.
+  //    · crcLink             — 'shown' when crcPLV is above the same value of 19 copies
+  //      of the record with the breath moved in time, else 'not shown'.
+  //      couplingStrength (65 % PLV, 35 % RSA swing) is retired: no source gave its weights.
   //  EDR = R-peak amplitude modulation (the chest sensor's electrical axis swings
   //  with lung volume). No airflow, no PPG, no extra hardware — just the ECG.
   // ════════════════════════════════════════════════════════════════════════
@@ -19269,18 +19488,99 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     for (let i = 0; i < x.length; i++) o[i] = hi[i] - lo[i];
     return o;
   }
-  // narrowband instantaneous phase via quadrature: for x≈A·cos φ, sin φ ≈ −ẋ/ω₀
-  function _narrowPhase(x, fs, f0) {
-    const w0 = 2 * Math.PI * Math.max(0.05, f0),
-      N = x.length,
-      ph = new Float64Array(N);
-    for (let i = 0; i < N; i++) {
-      const xm = i > 0 ? x[i - 1] : x[i],
-        xp = i < N - 1 ? x[i + 1] : x[i];
-      const dx = ((xp - xm) * fs) / 2; // central-difference derivative
-      ph[i] = Math.atan2(-dx / w0, x[i]);
+  /* THE PHASE OF ONE BAND → { c, s }, the cosine and the sine of the phase at each cell.
+     The Fourier transform keeps only the positive frequencies near `f0`, so one inverse transform gives the band and its
+     Hilbert partner together, with no delay. The gain is 1 to `half` Hz from the centre and falls to 0 over the next
+     half of that. The zeros behind the record keep its end from reaching its start through the filter. The helper that
+     stood here took a slope and divided it by the breath rate, so each other rhythm of the signal reached the phase. */
+  function _bandPhase(x, fs, f0, half) {
+    const N = x.length;
+    let L = 1;
+    while (L < N + Math.ceil((2 * fs) / half)) L <<= 1;
+    const re = new Float64Array(L),
+      im = new Float64Array(L);
+    re.set(x);
+    _fft(re, im);
+    for (let k = 0; k < L; k++) {
+      const off = k > 0 && k < L / 2 ? Math.abs((k * fs) / L - f0) / half : Infinity;
+      const g = off <= 1 ? 1 : off < 1.5 ? 0.5 * (1 + Math.cos(2 * Math.PI * (off - 1))) : 0;
+      re[k] *= g;
+      im[k] *= -g; // the conjugate, so the forward transform below is the inverse one
     }
-    return ph;
+    _fft(re, im);
+    const c = new Float64Array(N),
+      sn = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      const a = Math.hypot(re[i], im[i]);
+      // ∅ a signal with no swing in the band has no phase; below the floor the angle is the rounding error of the transform
+      c[i] = a > CRC_MIN_SWING ? re[i] / a : NaN;
+      sn[i] = a > CRC_MIN_SWING ? -im[i] / a : NaN;
+    }
+    return { c, s: sn };
+  }
+  const CRC_MIN_SWING = 1e-6, // in the unit of the signal: far under one ADC count and under each real beat step
+    CRC_HALF_HZ = 0.05, // half width of the band around the breath rate: our own choice, no source
+    CRC_SHIFTS = 19, // the real value above all 19 copies: a chance of 1 in 20 with no link
+    CRC_MIN_SHIFT_S = 120, // the smallest shift, from each end
+    CRC_MIN_WINDOWS = 20; // fewer windows than this, in the record or in a copy, give no verdict
+  /* THE PHASE LOCK OF TWO SIGNALS, WITH THE BREATH MOVED BY `shift` CELLS → the PLV of each window with a vote.
+     The real record is `shift` 0 and goes through this same function, so the chance level scores the value on the page.
+     `mute` marks the cells with no vote, and the marks of the breath move with it. A window across the seam, where the
+     end of the record meets its start, has no vote. */
+  function _plvWindows(br, hr, mute, shift, wN, wStep, from, to) {
+    const M = mute.length,
+      win = [];
+    let leftOut = 0;
+    const re = new Float64Array(M + 1),
+      im = new Float64Array(M + 1),
+      bad = new Int32Array(M + 1);
+    for (let i = 0; i < M; i++) {
+      const j = i >= shift ? i - shift : i - shift + M;
+      const off = mute[i] || mute[j];
+      bad[i + 1] = bad[i] + (off ? 1 : 0);
+      // a muted cell adds nothing, so one bad value cannot reach the sums of the windows behind it
+      re[i + 1] = re[i] + (off ? 0 : hr.c[i] * br.c[j] + hr.s[i] * br.s[j]);
+      im[i + 1] = im[i] + (off ? 0 : hr.s[i] * br.c[j] - hr.c[i] * br.s[j]);
+    }
+    for (let a = from; a + wN <= to; a += wStep) {
+      const b = a + wN;
+      if (bad[b] !== bad[a] || (shift > 0 && a < shift && b > shift)) leftOut++;
+      else win.push({ at: a, plv: Math.hypot(re[b] - re[a], im[b] - im[a]) / wN });
+    }
+    return { win, leftOut };
+  }
+  /* THE CHANCE LEVEL OF THIS RECORD. The breath is moved in a circle by 1/20 to 19/20 of the record, so the copies hold
+     the same two rhythms and no link in time. No random number: one file gives one answer.
+     "Not shown" is never "no link". Two cases make the rule too strict: marked cells take windows from a copy at two
+     places, and a very regular breath (paced breathing) locks again after any shift. */
+  function _crcChance(br, hr, mute, real, wN, wStep, fs) {
+    const M = mute.length,
+      none = { crcLink: null, crcPLVChance: null, crcShareAbove: null, crcShifts: null, crcWindowsMinShift: null };
+    if (M / fs < CRC_MIN_SHIFT_S * (CRC_SHIFTS + 1)) return { ...none, crcLinkReason: 'record under 40 min: 19 shifts of 2 min do not fit' };
+    const few = (n, what) => `too few windows: ${what} keeps ${n} whole windows of 60 s, and the chance level needs ${CRC_MIN_WINDOWS}`;
+    if (real.length < CRC_MIN_WINDOWS) return { ...none, crcLinkReason: few(real.length, 'the record') };
+    const means = [],
+      all = [];
+    let least = Infinity;
+    for (let k = 1; k <= CRC_SHIFTS; k++) {
+      const w = _plvWindows(br, hr, mute, Math.round((k * M) / (CRC_SHIFTS + 1)), wN, wStep, 0, M).win;
+      least = Math.min(least, w.length);
+      if (w.length) means.push(mean(w.map((o) => o.plv)));
+      for (const o of w) all.push(o.plv);
+    }
+    if (least < CRC_MIN_WINDOWS) return { ...none, crcWindowsMinShift: least, crcLinkReason: few(least, 'a shifted copy') };
+    const top = Math.max(...means),
+      p95 = quant(all, 0.95),
+      m = mean(real.map((o) => o.plv));
+    if (!Number.isFinite(top) || !Number.isFinite(m)) return { ...none, crcLinkReason: 'the phase lock is not finite' };
+    return {
+      crcLink: m > top ? 'shown' : 'not shown',
+      crcLinkReason: null,
+      crcPLVChance: +top.toFixed(3),
+      crcShareAbove: +(real.filter((o) => o.plv > p95).length / real.length).toFixed(3),
+      crcShifts: CRC_SHIFTS,
+      crcWindowsMinShift: least
+    };
   }
   /* THE HEIGHT OF EACH BEAT, READ WITH THE SIGN OF THE LEAD → one number per index, or null outside the samples.
      Breathing moves the height of the R peak. With the electrodes the other way round the R peak points down, and the
@@ -19300,7 +19600,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       return inverted ? -Math.min(...near(c, down)) : Math.max(...near(c, 2));
     });
   }
-  function cardiorespCoupling(nn, tt, int16, refIdx, fs, respHint, epochs) {
+  /* `corrected` (optional): 1 at each interval that the cleaning changed. Such a beat moves the height and the interval at
+     the same moment, which looks like a link, so its cells have no vote. */
+  function cardiorespCoupling(nn, tt, int16, refIdx, fs, respHint, epochs, corrected) {
     const n = nn.length;
     if (n < 60 || !refIdx || refIdx.length < n) return null;
     // 1) EDR — the height of each beat, read with the sign of the lead
@@ -19370,54 +19672,60 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        the same change to print the reason instead of a number. */
     const respFromEDR = edrPeriod ? +(60 / edrPeriod).toFixed(1) : null;
     const respFromEDRReason = edrPeriod ? null : 'no dominant EDR period in the 2.5–10 s search band — respiration not recoverable from R-peak amplitude on this record';
-    /* `f0` is an ANALYSIS CENTERING FREQUENCY for the narrow-band phase extraction below, not a
-       surfaced quantity: 0.25 Hz keeps the PLV/coupling path running when the rate is unknown, as it
-       already did for an out-of-range rate. It is deliberately NOT nulled here — that would silently
-       change crcPLV/couplingStrength, a different metric with its own grade, inside a unit about the
-       breath rate. ⚠️ Whether a PLV computed at an ASSUMED centre is itself quotable is a real
-       question and is filed as FOLLOWUPS §1.11, not answered here. */
-    const f0 = respFromEDR != null && respFromEDR >= 6 && respFromEDR <= 24 ? respFromEDR / 60 : 0.25;
-    const phE = _narrowPhase(edrB, FS, f0),
-      phH = _narrowPhase(hrB, FS, f0);
-    // windowed PLV — averaged over 60 s windows so slow respiratory-frequency drift
-    // (the resp rate wanders all night) doesn't wash out a real phase-lock.
-    const wN = Math.max(16, Math.round(60 * FS)),
-      wStep = Math.max(8, Math.round(30 * FS));
-    const localPLV = (s, e) => {
-      let r2 = 0,
-        i2 = 0,
-        c = 0;
-      for (let i = s; i < e; i++) {
-        const d = phH[i] - phE[i];
-        r2 += Math.cos(d);
-        i2 += Math.sin(d);
-        c++;
-      }
-      return c ? Math.sqrt(r2 * r2 + i2 * i2) / c : 0;
-    };
-    /* A WINDOW THAT TOUCHES A DRAWN CELL HAS NO VOTE (Tern #25222, point 2). The grid draws a straight
-       line across a hole, and two straight lines hold no phase. With a hole of 1 h in 4 h the mean fell
-       from 0.956 to 0.733. The count of the windows left out goes beside the mean. */
-    const _drawn = _drawnBefore(_edrG.flag);
-    const _whole = (s, e) => _drawn[e] === _drawn[s];
-    let plvAcc = 0,
-      plvCnt = 0,
-      plvLeftOut = 0,
-      bestPLV = -1,
-      bestS = 0;
-    for (let s = 0; s + wN <= M; s += wStep) {
-      if (!_whole(s, s + wN)) {
-        plvLeftOut++;
-        continue;
-      }
-      const lp = localPLV(s, s + wN);
-      plvAcc += lp;
-      plvCnt++;
-      if (lp > bestPLV) {
-        bestPLV = lp;
-        bestS = s;
-      }
+    /* NO BREATH RATE, NO PHASE LOCK. A missing rate gave 0.25 Hz here, so the value belonged to a frequency that
+       nobody measured (FOLLOWUPS §1.11). */
+    const f0 = respFromEDR != null ? respFromEDR / 60 : null;
+    const wN = Math.round(60 * FS),
+      wStep = Math.round(30 * FS);
+    /* The cells with no vote: a hole and the 20 s beside it, because the filter reaches that far; the two ends of the
+       record for the same reason; and the span of each corrected beat. */
+    const reach = Math.round(FS / CRC_HALF_HZ),
+      mute = new Uint8Array(M);
+    const _mute = (a, b) => mute.fill(1, Math.max(0, a), Math.max(0, Math.min(M, b)));
+    _mute(0, reach);
+    _mute(M - reach, M);
+    for (let i = 0; i < M; i++) if (_edrG.flag[i] === GRID_FLAG.GAP_LONG) _mute(i - reach, i + reach + 1);
+    // the phase reads the measured beats only: a corrected one is bridged, so the filter does not carry it to its neighbours
+    const kept = [];
+    for (let k = 0; k < n; k++) {
+      if (!corrected || !corrected[k]) kept.push(k);
+      else _mute(Math.floor((tt[Math.max(0, k - 1)] - t0) * FS), Math.ceil((tt[Math.min(n - 1, k + 1)] - t0) * FS) + 1);
     }
+    let br = null,
+      hr = null,
+      plvWin = [],
+      plvLeftOut = 0;
+    if (f0 != null && kept.length >= 60) {
+      const at = kept.map((k) => tt[k]);
+      const phaseOf = (y) =>
+        _bandPhase(
+          _interpGrid(
+            at,
+            _detrendMov(
+              kept.map((k) => y[k]),
+              40
+            ),
+            grid
+          ).v,
+          FS,
+          f0,
+          CRC_HALF_HZ
+        );
+      br = phaseOf(amp);
+      hr = phaseOf(hrAbs);
+      const real = _plvWindows(br, hr, mute, 0, wN, wStep, 0, M);
+      plvWin = real.win;
+      plvLeftOut = real.leftOut;
+    }
+    const plvCnt = plvWin.length,
+      plvAcc = plvWin.reduce((a, o) => a + o.plv, 0);
+    let bestPLV = -1,
+      bestS = 0;
+    for (const o of plvWin)
+      if (o.plv > bestPLV) {
+        bestPLV = o.plv;
+        bestS = o.at;
+      }
     /* ∅ ABSENCE IS NULL. `plvCnt === 0` means the record never filled ONE 60 s window, so the
        phase-locking value was never computed. A 0 is the most meaningful PLV there is — "no phase
        lock at all" — so a consumer handed 0 cannot tell an uncoupled record from an unmeasured one.
@@ -19434,11 +19742,19 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const plvReason =
       plv != null
         ? null
-        : plvCnt
-          ? 'the windowed phase-locking value is not finite — a non-finite beat interval reached the phase grid'
-          : plvLeftOut
-            ? 'each 60 s coupling window touches a hole in the beat series — phase locking not computable'
-            : 'no complete 60 s coupling window in the record — phase locking not computable';
+        : f0 == null
+          ? 'no breath rate: ' + respFromEDRReason
+          : plvCnt
+            ? hrAbs.every(Number.isFinite)
+              ? 'the heart rate or the R-peak height has no swing at the breath rate — no phase to compare'
+              : 'the windowed phase-locking value is not finite — a non-finite beat interval reached the phase grid'
+            : plvLeftOut
+              ? 'each 60 s coupling window touches a hole, a corrected beat or an end of the record — phase locking not computable'
+              : 'no complete 60 s coupling window in the record — phase locking not computable';
+    const chance =
+      plv != null && br && hr
+        ? _crcChance(br, hr, mute, plvWin, wN, wStep, FS)
+        : { crcLink: null, crcLinkReason: plvReason, crcPLVChance: null, crcShareAbove: null, crcShifts: null, crcWindowsMinShift: null };
     // 4) RSA amplitude = robust peak-to-trough of the resp-band HR oscillation (the RSA itself),
     // drift- and polarity-proof. Efficiency ratio = inspiratory:expiratory HR (Border 2025).
     /* The amplitude and the mean rate read MEASURED cells only (Tern #25393). A drawn line has no
@@ -19466,17 +19782,13 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       : rsaRatio == null
         ? 'expiratory HR floor not positive — inspiratory:expiratory ratio not computable'
         : null;
-    const rsaAmpNorm = rsaAmp == null ? null : Math.min(1, rsaAmp / (0.1 * meanHRabs || 1));
-    /* 65 % of this number IS the PLV, so an absent PLV leaves no coupling strength to publish.
-       `0.65 * null` is 0, which would have published the RSA half alone under the coupling name. */
-    const couplingStrength = plv == null || rsaAmpNorm == null ? null : Math.max(0, Math.min(1, 0.65 * plv + 0.35 * rsaAmpNorm));
     // phase-averaged HR over the BEST-coherence 60 s window (a clean RSA loop for the chart)
     const NB = 16;
     const binSum = new Float64Array(NB),
       binN = new Float64Array(NB);
     for (let i = bestS; i < Math.min(M, bestS + wN); i++) {
-      if (!plvCnt && plvLeftOut) break; // no window had a vote, so there is no best one to draw
-      let ph = phE[i] % (2 * Math.PI);
+      if (!plvCnt || !br) break; // no window had a vote, so there is no best one to draw
+      let ph = Math.atan2(br.s[i], br.c[i]);
       if (ph < 0) ph += 2 * Math.PI;
       const b = Math.min(NB - 1, Math.floor((ph / (2 * Math.PI)) * NB));
       binSum[b] += hrAbsU[i];
@@ -19486,7 +19798,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     for (let b = 0; b < NB; b++) {
       phaseCurve.push(binN[b] >= 2 ? +(binSum[b] / binN[b]).toFixed(1) : null);
     }
-    // 5) per-epoch PLV (windowed) — drops during CVHR/apnea clusters → CVHR confidence channel
+    // 5) per-epoch PLV (windowed) — a series to look at; a fall confirms no surge
     const epochCRC = [];
     if (epochs && epochs.length) {
       for (const e of epochs) {
@@ -19497,13 +19809,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         if (s1 - s0 < wN) {
           continue;
         }
-        let acc = 0,
-          cnt = 0;
-        for (let s = s0; s + wN <= s1; s += wStep) {
-          if (!_whole(s, s + wN)) continue;
-          acc += localPLV(s, s + wN);
-          cnt++;
-        }
+        if (!br || !hr) break; // no phase, no series
+        const ew = _plvWindows(br, hr, mute, 0, wN, wStep, s0, s1).win;
+        const cnt = ew.length,
+          acc = ew.reduce((a, o) => a + o.plv, 0);
         /* ∅ The same non-finite window, on the PER-EPOCH series. This push carries no
            `_rmOrNull`, and the surge split averages `ec.plv` with `mean`, so one NaN epoch makes
            `plvDuringSurges` and `plvBaseline` NaN as well. A null would read as 0 through that
@@ -19536,7 +19845,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       crcPLVReason: plvReason,
       crcWindows: plvCnt,
       crcWindowsLeftOut: plvLeftOut,
-      couplingStrength: _rmOrNull(couplingStrength, 3),
+      ...chance,
+      couplingStrength: null,
+      couplingStrengthReason: 'retired: its weights have no source',
       phaseCurve,
       nbins: NB,
       nGrid: M,
@@ -21770,7 +22081,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
-    const crc = cardiorespCoupling(nn, tt, int16, nnRef, fs, spec.respRate, epochs);
+    const crc = cardiorespCoupling(nn, tt, int16, nnRef, fs, spec.respRate, epochs, nnCorr);
     if (crc && crc.epochCRC.length && cvhr.events.length) {
       const surgeMin = cvhr.events.map((e) => e.sec / 60);
       const sIn = [],
@@ -24570,18 +24881,26 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
             /* The 60 s windows behind the mean, and the ones that a hole in the beats took out of it. */
             crcWindows: r.crc.crcWindows,
             crcWindowsLeftOut: r.crc.crcWindowsLeftOut,
-            couplingStrength: r.crc.couplingStrength,
+            // 'shown' | 'not shown' | null with a reason; the highest value and the smallest window count of the 19 copies
+            crcLink: r.crc.crcLink,
+            ...(r.crc.crcLinkReason ? { crcLinkReason: r.crc.crcLinkReason } : {}),
+            crcPLVChance: r.crc.crcPLVChance,
+            crcShareAbove: r.crc.crcShareAbove,
+            crcShifts: r.crc.crcShifts,
+            crcWindowsMinShift: r.crc.crcWindowsMinShift,
+            couplingStrength: null,
+            couplingStrengthReason: r.crc.couplingStrengthReason,
             plvDuringSurges: r.crc.plvDuringSurges,
             plvBaseline: r.crc.plvBaseline,
             perEpochPLV: r.crc.epochCRC,
             method: 'EDR (R-peak amplitude modulation) ⟷ RR coupling — ECG-only, no airflow/PPG',
             refs: {
               rsaEfficiency: 'Border et al. 2025 arXiv:2507.00597 (RSA minimises cardiac power; ~1.5× insp HR optimum)',
-              crcPLV: 'arXiv:2508.00773 (model-free CRC via phase-locking value)',
-              couplingStrength: 'arXiv:2605.18802 (CSI cardiorespiratory-coupling index)'
+              crcPLV: 'in-house: 1:1 phase in 60 s windows. arXiv:2508.00773 is related and differs: n:m phases at each heartbeat, windows of 50 beats, no limit given',
+              crcLink: 'in-house: crcPLV above all 19 copies with the breath moved in a circle by 1/20 to 19/20 of the record; band ± 0.05 Hz around the breath rate, no published source for the width'
             },
             interpretation:
-              'rsaEfficiencyRatio = insp:exp HR ratio (higher = stronger RSA). crcPLV & couplingStrength ∈ [0,1]; both drop during CVHR/apnea clusters (plvDuringSurges < plvBaseline) → a CVHR confidence channel. All derived from existing pipeline outputs — zero new sensors.'
+              'rsaEfficiencyRatio = insp:exp HR ratio (higher = stronger RSA). crcPLV ∈ [0,1], with no target: a record with no link also gives a value, and crcPLVChance is the highest that chance gave on this record. crcLink is not a finding on one night: chance alone shows a link in 1 of 20. crcShareAbove is near 0.05 by chance. plvDuringSurges against plvBaseline does not confirm or rule out a surge. All derived from existing pipeline outputs — zero new sensors.'
           }
         : null,
       morphology: r.morph
@@ -25048,6 +25367,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     mainWaveDirection,
     detectOriented,
     cardiorespCoupling,
+    plvWindows: _plvWindows, // the one phase-lock function of the record and its moved copies
+    crcChance: _crcChance, // the chance level and its four refusals
     dfaAlpha1,
     dfaAlpha2,
     sampEn,
@@ -25097,7 +25418,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     var nsCol = null,
       ecgCol = null,
       msCol = null, // the column the header names `[ms]`; null when it names none
-      sawFirstRow = false;
+      sawFirstRow = false,
+      uvPerUnit = 1;
     var openBack = null; // the step back whose next row has not come yet
     /* ∅ THE DROP COUNTER AND THE STEP IT MUST NOT BE SPENT AS. A data row the sample column refuses
        is skipped, and before this counter a file that lost rows published the same shape as a file
@@ -25146,16 +25468,24 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            a ~2.8e6 value clamped to the +32767 rail, a full-scale sample the device never emitted.
            A named column cannot slide, and a row too short to hold it is a drop with a reason.
            Returned rather than only remembered, because the caller owns the cell read. */
+        /* THE UNIT TRAVELS WITH THE COLUMN. A header with `[mV]` or `[V]` was read as µV, so a beat of
+           1 mV became 1 µV and no message said so. */
         for (var ec = 0; ec < cols.length; ec++) {
           var eh = String(cols[ec] == null ? '' : cols[ec])
             .trim()
             .toLowerCase();
-          if (/\becg\b/.test(eh) || /\[(u|\u00b5|\u03bc)v\]/.test(eh)) {
+          var eu = /[[(]\s*(n|u|\u00b5|\u03bc|m|)v\s*[\])]/.exec(eh);
+          if (/\becg\b/.test(eh) || eu) {
             ecgCol = ec;
+            if (eu) uvPerUnit = { n: 1e-3, m: 1e3, '': 1e6 }[eu[1]] || 1;
             break;
           }
         }
         return ecgCol;
+      },
+      // The sample in µV. A header that names no unit keeps µV, the unit of both known writers.
+      toUv: function (v) {
+        return v * uvPerUnit;
       },
       /* Called for a DATA row the caller could not read a sample from. `kind` is `'short'` when the
          row cannot hold the named sample column at all and `'sample'` when the cell is there and
@@ -26755,7 +27085,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         } else scan.dropped(tooShort ? 'short' : 'sample');
         continue;
       }
-      push(Math.max(-32768, Math.min(32767, Math.round(v))));
+      push(Math.max(-32768, Math.min(32767, Math.round(scan.toUv(v)))));
       scan.row(p, n);
     }
     var t = ecgTimingResolve(scan.done());
@@ -27673,8 +28003,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
   //  the O2Ring .dat session_id — so `envelopeRef` is null WITH that reason, never a fabricated ref.
   //  code identity: `opts.code` ONLY. This DSP is BORN-CLEAN (the purity gate holds it DOM-free, unlike
   //  OxyDex's allow-listed file), so it never reads the bundle's <html data-manifest-hash> stamp itself —
-  //  the APP layer (ecgdex-app.js exportGanglior) and the regen tool read the stamp and pass it in; a
-  //  headless source-module run passes nothing and gets `code: null` + reason, loudly.
+  //  `hostCode` in signal-orchestrate.js (Data Unifier, OverDex) and the regen tool pass it in. ECGDex.html
+  //  passes nothing: it drops these blocks. A caller that passes nothing gets `code: null` + the reason.
   // ═══════════════════════════════════════════════════════════════════════════
   function ecgBuildMeasurementBlocks(r, opts) {
     opts = opts || {};
@@ -27731,8 +28061,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         uncertaintyReason: 'not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)'
       };
       if (code == null)
-        b.codeReason =
-          'no bundle identity passed (headless source-module run) — the app reads <html data-manifest-hash/data-compute-hash> and passes opts.code; the regen tool passes the shipped bundle\u2019s';
+        b.codeReason = 'no bundle identity: the caller passed no opts.code — a built page gives its data-manifest-hash and data-compute-hash, and the regen tool gives those of the shipped bundle';
       return b;
     };
     /* ∅ THE ECTOPY FIGURES REACH A GOLDEN. They were computed, rendered, and selected into NOTHING
@@ -30398,6 +30727,8 @@ window.evBadge = evBadge;
         let w0 = 0;
         new ResizeObserver(() => {
           const w = Math.round(cv.getBoundingClientRect().width);
+          /* A hidden page has width 0. Forget the width, so that the same width draws again. */
+          if (!w) w0 = 0;
           if (!this.data || !w || w === w0) return;
           w0 = w;
           this.resize();
@@ -30667,7 +30998,7 @@ window.evBadge = evBadge;
       }
     const gaps = [...why].map(([t, ls]) => `<div class="ov-note">${ls.join(', ')} unmeasured · ${t}</div>`).join('');
     const hrv =
-      `<div class="card ov-panel"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
+      `<div class="card ov-panel" data-view="night hrv"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
       factRow('SD1', ms(r.sd1), 'SD1') +
       factRow('SD2', ms(r.sd2), 'SD2') +
       factRow('SD1/SD2', ovNum(r.sd1sd2), 'SD1/SD2') +
@@ -30701,13 +31032,13 @@ window.evBadge = evBadge;
         `<div class="ov-note">of ${m.beatsAssessed.toLocaleString('en-US')} assessed beats · ${m.beatsUnassessed.toLocaleString('en-US')} not assessed</div></div></div>` +
         '<div class="ov-warn">The classifier misses most PVCs against expert labels. The normal share can be too high.</div>';
     }
-    const stats = `<div class="card ov-panel"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
+    const stats = `<div class="card ov-panel" data-view="night beats"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
 
     const verEl = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.version-badge') : null;
     const dur = Number.isFinite(r.durSec) ? (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : Math.round(r.durSec / 60) + ' min') : 'duration unmeasured';
     const rate = Math.round(r.fs * 100) / 100 + ' Hz' + (r.fsSource === 'assumed' ? ' (assumed)' : '');
     const prov =
-      `<div class="card ov-panel"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('slTbl', 'Full metrics')}</div>` +
+      `<div class="card ov-panel" data-view="night quality"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('slTbl', 'Full metrics')}</div>` +
       factRow('Method', 'ECGDex ' + ((verEl && verEl.textContent) || '')) +
       factRow('Data', (r.source === 'synthetic' ? 'Synthetic ECG' : 'ECG file') + ', ' + rate) +
       factRow('Analysed', dur) +
@@ -30729,6 +31060,8 @@ window.evBadge = evBadge;
       tiles = ovEl('ovTiles'),
       panels = ovEl('ovPanels');
     if (!r || !tiles || !panels) return;
+    /* The menu marks made-up data on each page. */
+    if (document.body) document.body.dataset.source = r.source || '';
     tiles.innerHTML = overviewTiles(r);
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
@@ -31172,6 +31505,23 @@ window.evBadge = evBadge;
     if (badOver != null && v > badOver) return 'bad';
     return v > warnOver || v <= QTC_SHORT_MS ? 'warn' : 'ok';
   }
+  /* ONE PAIR OF QTc LIMITS PER SEX, FOR BOTH FORMULAS. The page printed 450 for men and 460 for women
+     and graded every person at 450 and 470. The Fridericia value warned only above 460 and was never
+     `bad`. These are the pairs that GlucoDex reads (`glucodex-app.js`, qtcBorderline and qtcLong). A
+     sex that nobody entered takes the lower pair, and the text says so. */
+  const QTC_LIMITS = { M: { warn: 450, bad: 470 }, F: { warn: 460, bad: 480 } };
+  function qtcLimits(profile) {
+    const sex = profile && profile.sex === 'F' ? 'F' : 'M';
+    const from = profile && profile._origins ? profile._origins.sex : null;
+    const entered = from === 'you' || from === 'detected';
+    const l = QTC_LIMITS[sex];
+    return {
+      warn: l.warn,
+      bad: l.bad,
+      range: '>' + QTC_SHORT_MS + ', ≤' + l.warn,
+      note: ' · ' + (entered ? 'limits for ' + (sex === 'F' ? 'women' : 'men') : 'sex not entered, so the limits for men') + ': long above ' + l.warn + ' ms, red above ' + l.bad + ' ms'
+    };
+  }
   function qtcShortNote(v, bazett) {
     if (typeof v !== 'number' || !isFinite(v) || v > QTC_SHORT_MS) return '';
     return ' · short: at or below ' + QTC_SHORT_MS + ' ms (ESC 2022), not a diagnosis' + (bazett ? '; Bazett reads low at a slow heart rate, so compare Fridericia' : '');
@@ -31388,6 +31738,7 @@ window.evBadge = evBadge;
     postureHeadline,
     postureShares,
     qtcSev,
+    qtcLimits,
     qtcShortNote,
     correctionCause,
     beatMarkLabel,
@@ -33348,15 +33699,17 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        carries the measured quantity instead. */
     // Signal quality describes the DATA, not the HRV, so it stands in the hero's top-right corner
     // and not between the chips.
-    const qCls = r.analyzablePct >= 90 ? 'ok' : r.analyzablePct >= 75 ? 'warn' : 'bad';
-    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">${r.analyzablePct}% analyzable</div>`;
+    // ∅ an unmeasured share printed "null% analyzable" in `bad`: it has no grade and prints a dash
+    const anPct = typeof r.analyzablePct === 'number' && isFinite(r.analyzablePct) ? r.analyzablePct : null;
+    const qCls = anPct == null ? '' : anPct >= 90 ? 'ok' : anPct >= 75 ? 'warn' : 'bad';
+    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">${anPct == null ? '— ' : anPct + '% '}analyzable</div>`;
 
     wrap.classList.add('show');
     wrap.innerHTML =
       `<div class="readiness-hero" style="--readiness-color:${css}">` +
       qualBadge +
       `<div class="readiness-hero-label">${typeof evBadge === 'function' ? evBadge('rMSSD') : ''}rMSSD</div>` +
-      `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h overnight' : r.durMin + ' min'}</div>` +
+      `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h overnight' : r.durMin == null ? 'length unmeasured' : r.durMin + ' min'}</div>` +
       `<div class="readiness-score" style="color:${css}">${shown}</div>` +
       `<div class="readiness-tier">${hero.tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
@@ -33409,6 +33762,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const sev = word ? 'proj-' + word : '';
     const vc = word ? 'proj-val-' + word : '';
     const eb = (l) => (typeof evBadge === 'function' ? evBadge(l) : '');
+    const qtcLim = global.ECGUI.qtcLimits(r.profile);
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
     const st = (lbl, val, unit, cls) =>
@@ -33425,7 +33779,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', r.hrvLowConfidence ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
-      st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, 450, 470).replace('ok', 'good')) +
+      st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, qtcLim.warn, qtcLim.bad).replace('ok', 'good')) +
       `</div>` +
       `<div class="proj-subline">Standard HRV measures (Task Force 1996). QTc is experimental: its QT has not been checked against expert marks.</div>` +
       `</div>`;
@@ -35356,6 +35710,7 @@ const { ECGUI } = __require('ecgdex-render.js');
        one that loads. `drop` holds the sidecar lists of its own drop and says when they are read. */
     _loadQueue = [],
     _dropTurn = Promise.resolve(), // settles when the newest drop has joined the queue
+    _clearGen = 0, // goes up at each Clear: a read that began before it shows nothing
     _queueFails = [], // one sentence for each file of the queue that gave no result
     /* SAMPLE-VALIDITY-ENVELOPE §3.2 — `_ECGRUNS.txt` texts from this drop, keyed by the file's own
        FILENAME stamp. Filename, not a parsed t0Ms: the text has to reach parseECGText BEFORE a rec
@@ -35424,7 +35779,7 @@ const _ecgRun = async (e) => {
       else scan.dropped(tooShort ? 'short' : 'sample');
       return;
     }
-    push(Math.max(-32768, Math.min(32767, Math.round(v))));
+    push(Math.max(-32768, Math.min(32767, Math.round(scan.toUv(v)))));
     scan.row(p, n);
   };
   try {
@@ -35642,7 +35997,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const o = map[scn] || map.overnight;
     progress(3, 'Synthesizing ' + (o.durSec / 3600).toFixed(1) + ' h of 130 Hz ECG…');
     showChip('synthetic · ' + (o.durSec >= 3600 ? (o.durSec / 3600).toFixed(1) + ' h' : o.durSec / 60 + ' min'));
+    const gen = _clearGen;
     setTimeout(() => {
+      if (gen !== _clearGen) return;
       const rec = DSP.genSynthetic(o);
       DEVICE_RR = rec.deviceRR; // ground-truth RR for validation
       DEVICE_HR = rec.deviceHR;
@@ -35690,13 +36047,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const tls = r.tls.slice(0, 3); // hard cap, mirroring the control — never trust the DOM for a size bound
     showChip('synthetic patient · ' + r.profile + ' · ' + tls.length + (tls.length === 1 ? ' night' : ' nights'));
     let i = 0;
+    const gen = _clearGen;
     (function next() {
-      if (i >= tls.length) return;
+      if (i >= tls.length || gen !== _clearGen) return;
       const tl = tls[i],
         n = i + 1;
       i++;
       progress(3, 'Synthesizing night ' + n + '/' + tls.length + ' — ' + (tl.durSec / 3600).toFixed(1) + ' h of 130 Hz ECG…');
       setTimeout(() => {
+        if (gen !== _clearGen) return;
         try {
           const rec = SYNTH.renderECGInt16(tl, { startRel: 0, lenSec: tl.durSec });
           if (!rec) {
@@ -35747,8 +36106,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function loadDeviceRR(file) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
-    fr.onerror = () => showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    const gen = _clearGen;
+    fr.onerror = () => {
+      if (gen === _clearGen) showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    };
     fr.onload = (e) => {
+      if (gen !== _clearGen) return;
       const out = DSP.parseDeviceRR(e.target.result);
       if (!out.length) {
         showErr('No RR values parsed from file' + _dropNote(out) + '.');
@@ -35766,8 +36129,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function loadDeviceHR(file) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
-    fr.onerror = () => showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    const gen = _clearGen;
+    fr.onerror = () => {
+      if (gen === _clearGen) showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    };
     fr.onload = (e) => {
+      if (gen !== _clearGen) return;
       const out = DSP.parseDeviceHR(e.target.result); // stampless rows keep tsMs:null — never a fabricated now()
       if (!out.length) {
         showErr('No HR values parsed from file' + _dropNote(out) + '.');
@@ -35786,7 +36153,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function loadDeviceACC(file, runsFile) {
     const fr = new FileReader();
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
-    fr.onerror = () => showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    const gen = _clearGen;
+    fr.onerror = () => {
+      if (gen === _clearGen) showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
+    };
     const readRuns = runsFile
       ? new Promise((res) => {
           const rr = new FileReader();
@@ -35797,6 +36167,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       : Promise.resolve(null);
     fr.onload = async (e) => {
       const _rt = await readRuns;
+      if (gen !== _clearGen) return;
       const parsed = _rt ? DSP.parseDeviceACC(e.target.result, { runsText: _rt }) : DSP.parseDeviceACC(e.target.result); // { acc:[{tsMs,x,y,z}], accFs } | { acc:null }
       if (!parsed.acc) {
         showErr('Too few ACC samples parsed (need ≥3 numeric columns per row).');
@@ -35870,6 +36241,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      gives no result names itself here, because in a drop of several files the parser's own sentence
      does not say which one it means. */
   function runPipeline(rec, primaryName, job) {
+    const gen = _clearGen;
     const failRun = (err) => {
       const m = err.message || String(err);
       showErr(job && primaryName ? primaryName + ': ' + m : m);
@@ -35904,7 +36276,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ACC_FS = _cg.remaining.accFs;
       clearAlerts();
       setTimeout(() => {
-        if (job && !_jobLive(job)) return;
+        if (gen !== _clearGen || (job && !_jobLive(job))) return;
         let r;
         try {
           r = DSP.analyzeSettled(rec, progress);
@@ -36132,11 +36504,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         s: scLo(r.morph.ectopyBurden, 0.5, 3)
       });
       const qtc = r.morph.delin.valid ? r.morph.delin.qtcBazett : null;
+      const qtcLim = UI.qtcLimits(r.profile);
       personalized.push({
         l: 'QTc',
         v: qtc == null ? '—' : qtc + ' ms',
         sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'Bazett' + (UI.qtcShortNote(qtc) ? ' · short' : ''),
-        s: UI.qtcSev(qtc, 450, 470)
+        s: UI.qtcSev(qtc, qtcLim.warn, qtcLim.bad)
       });
       const af = r.morph.af.verdict;
       personalized.push({
@@ -36210,7 +36583,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       {
         l: '% Analyzable',
         v: pv(r.analyzablePct, '%'),
-        sub: r.coveragePct == null ? r.coveragePctReason || 'beat coverage unmeasured' : r.coveragePct < 99 ? r.coveragePct + '% covered · ' + pv(r.cleanBeatPct, '%') + ' clean' : 'night usable',
+        sub:
+          r.coveragePct == null
+            ? r.coveragePctReason || 'beat coverage unmeasured'
+            : r.coveragePct < 99
+              ? r.coveragePct + '% covered · ' + pv(r.cleanBeatPct, '%') + ' clean'
+              : r.cleanBeatPct == null
+                ? 'covered · beat quality unmeasured'
+                : r.cleanBeatPct < 90
+                  ? 'covered · ' + r.cleanBeatPct + '% of beats clean'
+                  : 'night usable',
         s: sc(r.analyzablePct, 90, 75)
       },
       /* ⚠ The tile fires on `lowCoverage`, which now reads either divisor, so the sub-line names the
@@ -36251,7 +36633,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               s: rsaSev(r.crc.rsaEfficiencyRatio)
             },
             /* ∅ a null PLV printed the word `null` in `bad`; the card and the table answer "no estimate" */
-            { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · RR↔resp', s: sc(r.crc.crcPLV, 0.5, 0.3) }
+            { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · ' + (r.crc.crcLink ? 'link ' + r.crc.crcLink : 'no chance level'), s: 'neutral' }
           ]
         : []),
       { l: 'LF/HF', v: pv(r.lfhf), hv: r.lfhf, sub: 'usual 0.5–2.0', s: 'neutral' },
@@ -36474,6 +36856,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _chartCardBadge('cvhrBody', 'CVHR index');
   }
 
+  /* One text for the card and the table. 0.2 is the level of made-up beats with no link (0.14 to 0.22
+     over 30 records of 60 min), not a limit: a value above it is not proof of a link. */
+  /* What the PLV can say on this record. "Not shown" is never "no link": the rule is strict on a record with many
+     corrected beats and under paced breathing. */
+  const CRC_CHANCE_NOTE = 'Heart rate and breath with no link also give a value, so it has no target and no grade.';
+  const CRC_ONE_NIGHT = 'Chance alone shows a link in 1 of 20 nights, so one night proves nothing.';
+  const crcLinkNote = (c) =>
+    c.crcLink == null
+      ? 'No chance level: ' + (c.crcLinkReason || 'the file gives none') + '.'
+      : c.crcLink === 'shown'
+        ? 'The PLV is above all ' + c.crcShifts + ' copies with the breath moved in time. ' + CRC_ONE_NIGHT
+        : 'The PLV is not above all ' + c.crcShifts + ' copies with the breath moved in time. This does not mean that there is no link.';
+  const CRC_SHARE_NOTE = 'Share of the 60 s windows above the chance level. Chance gives about 5 %.';
+
   function renderCRC(r) {
     const c = r.crc;
     if (!c) {
@@ -36491,11 +36887,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       }
     }
     const ratioSev = !r.hrvLowConfidence && rsaSev(c.rsaEfficiencyRatio) === 'ok' ? 'good' : 'neutral';
-    /* ∅ A refused PLV grades `neutral`, never `bad` — `null >= 0.5` and `null >= 0.3` are both
-       false, and the red disc would be a judgement over a number no one measured. */
-    const plvSev = c.crcPLV == null || r.hrvLowConfidence ? 'neutral' : c.crcPLV >= 0.5 ? 'good' : c.crcPLV >= 0.3 ? 'warn' : 'bad';
+    /* THE PLV HAS NO GRADE. No source gives 0.5 or 0.3 as a limit for this formula, and two series
+       with no link give about 0.2. A red pill at that value called chance a concern. */
     const ratioCol = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[ratioSev];
-    const plvCol = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[plvSev];
+    const plvCol = UI.COLORS.dim;
 
     // per-epoch PLV trend (overnight)
     let epochChart = '';
@@ -36503,18 +36898,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const ep = UI.breakAtGaps(c.epochCRC.map((e) => ({ x: e.tMin, y: e.plv })));
       const surgeMarks = r.longRec && r.cvhr && r.cvhr.events ? r.cvhr.events.map((e) => e.sec / 60) : [];
       epochChart =
-        `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Coupling strength (PLV) across the night <span class="mini-sub">red ticks = CVHR surges</span></div>` +
+        `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Phase lock (PLV) across the night <span class="mini-sub">red ticks = CVHR surges</span></div>` +
         UI.lineChart(ep, UI.COLORS.blue, { W: 680, H: 140, ymn: 0, ymx: 1, marks: surgeMarks, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
     }
 
-    // CVHR-confidence cross-reference
-    let confNote = '';
+    /* THE SURGE SPLIT IS TWO NUMBERS AND NO CONCLUSION. The card said that a fall "raises confidence" in
+       the surges. Heart rate and breath that have no link give a PLV near 0.2 here, and no test of
+       this record says how far a value must move to be more than chance. */
+    let surgeNote = '';
     if (c.plvDuringSurges != null && c.plvBaseline != null) {
-      const drop = c.plvBaseline > 0 ? Math.round((1 - c.plvDuringSurges / c.plvBaseline) * 100) : 0;
-      confNote =
-        drop > 8
-          ? `Coupling falls <b>${drop}%</b> during CVHR surges (PLV ${c.plvDuringSurges} vs ${c.plvBaseline}). That fits disturbed breathing and <b>raises confidence</b> in the surges.`
-          : `Coupling stays about the same during CVHR surges (PLV ${c.plvDuringSurges} vs ${c.plvBaseline}), so breathing explains them less clearly.`;
+      surgeNote = `PLV is ${c.plvDuringSurges} during CVHR surges and ${c.plvBaseline} outside them. The difference does not confirm a surge and does not rule one out.`;
     }
 
     $('crcBody').innerHTML =
@@ -36526,11 +36919,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          <div class="gang-pill" style="border-color:${ratioCol};color:${ratioCol}">${evBadge('RSA efficiency')}${c.rsaEfficiencyRatio != null ? `<b>RSA efficiency ${c.rsaEfficiencyRatio}</b> insp:exp HR · higher = stronger` : 'RSA efficiency — <b>no estimate</b>'}</div>
          <div class="gang-pill">${evBadge('RSA amplitude')}${c.rsaAmplitudeBpm != null ? `RSA swing <b>${c.rsaAmplitudeBpm}</b> bpm${c.gridGapFrac > 0 ? ` · ${(100 * c.gridGapFrac).toFixed(1)} % of the record has no beats and is left out` : ''}` : 'RSA swing — <b>no estimate</b>'}</div>
          <div class="gang-pill" style="border-color:${plvCol};color:${plvCol}">${evBadge('CRC PLV')}${c.crcPLV != null ? `<b>CRC PLV ${c.crcPLV}</b> · phase-lock` : 'CRC PLV — <b>no estimate</b>'}</div>
-         <div class="gang-pill">${evBadge('Coupling strength')}${c.couplingStrength != null ? `coupling strength <b>${c.couplingStrength}</b>/1` : 'coupling strength — <b>no estimate</b>'}</div>
+         <div class="gang-pill">${evBadge('Coupling link')}${c.crcLink != null ? `<b>link ${c.crcLink}</b> · highest chance value ${c.crcPLVChance}` : 'link — <b>no chance level</b>'}</div>
+         <div class="gang-pill">${evBadge('Windows above chance')}${c.crcShareAbove != null ? `<b>${(100 * c.crcShareAbove).toFixed(0)} %</b> of windows above chance · about 5 % expected` : 'windows above chance — <b>no estimate</b>'}</div>
          <div class="gang-pill">${evBadge('EDR resp rate')}${c.respFromEDR != null ? `EDR resp <b>${c.respFromEDR}</b> br/min` : 'EDR resp — <b>no estimate</b>'}</div>
        </div>` +
       epochChart +
-      `<div class="q-note" style="margin-top:8px">How closely heart rate follows breathing. Both come from the ECG alone, with no airflow sensor. ${confNote} <details class="how"><summary>Details</summary>Respiration (EDR) is read from the R-peak amplitude. <b>RSA efficiency</b> is the heart rate on inspiration ÷ the rate on expiration (Border et al. 2025). <b>PLV</b> is the phase lock of RR and respiration (arXiv:2508.00773). <b>Coupling strength</b> is one index of their synchrony (arXiv:2605.18802).</details></div>`;
+      `<div class="q-note" style="margin-top:8px">How closely heart rate follows breathing. Both come from the ECG alone, with no airflow sensor. ${CRC_CHANCE_NOTE} ${crcLinkNote(c)} ${surgeNote} <details class="how"><summary>Details</summary>Respiration (EDR) is read from the R-peak amplitude. <b>RSA efficiency</b> is the heart rate on inspiration ÷ the rate on expiration (Border et al. 2025). <b>PLV</b> is the phase lock of heart rate and respiration: one phase of each, in a band of ± 0.05 Hz around the breath rate, compared in windows of 60 s. arXiv:2508.00773 uses a different formula: n:m phases at each heartbeat, in windows of 50 beats. It gives no limit of 0.5. <b>Link</b>: the breath moves in time by 1/20 to 19/20 of the record, and the record must have a PLV above all 19 copies. The width of the band is our own choice. Corrected beats have no vote. With very regular breathing, such as paced breathing, a real link can read “not shown”.</details></div>`;
     $('crcCard').style.display = 'block';
     _chartCardBadge('crcBody', 'CRC PLV');
   }
@@ -36605,7 +36999,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
       `<tr><td style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${typeof evBadge === 'function' ? evBadge(l) : ''}${l}</td><td class="${sev}">${v == null ? '—' : v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td><td style="color:var(--text3);font-family:Inter,sans-serif;font-size:11px">${note}</td></tr>`;
-    const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, 450, 470);
+    const qtcLim = UI.qtcLimits(r.profile);
+    const qtcRange = qtcLim.range.replace('>', '&gt;');
+    const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, qtcLim.warn, qtcLim.bad);
     const qrsSev = !delinOK || d.qrsDur == null ? 'neutral' : d.qrsDur > 120 ? 'bad' : d.qrsDur > 110 ? 'warn' : 'ok';
     const prSev = !delinOK || d.pr == null ? 'neutral' : d.pr > 220 ? 'warn' : d.pr < 120 ? 'warn' : 'ok';
     const afColor = { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af.verdict];
@@ -36614,8 +37010,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
       ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (slope)' + qtWhyNote(d))}
-      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&gt;360, &lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT' + UI.qtcShortNote(d.qtcBazett, true) + qtWhyNote(d))}
-      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&gt;360, &lt;450', !delinOK ? 'neutral' : UI.qtcSev(d.qtcFrid, 460), 'Less rate-biased' + UI.qtcShortNote(d.qtcFrid) + qtWhyNote(d))}
+      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', qtcRange, qtcSev, 'Rate-corrected QT' + qtcLim.note + UI.qtcShortNote(d.qtcBazett, true) + qtWhyNote(d))}
+      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', qtcRange, !delinOK ? 'neutral' : UI.qtcSev(d.qtcFrid, qtcLim.warn, qtcLim.bad), 'Less rate-biased' + qtcLim.note + UI.qtcShortNote(d.qtcFrid) + qtWhyNote(d))}
       ${cell('PR', d.pr, 'ms', '120–200', prSev, d.pPresent ? 'P-onset → QRS-onset' : 'P-wave not resolved @130 Hz')}
       ${cell('ST level', d.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline')}`
       : `<tr><td colspan="5" style="color:var(--text3);font-family:Inter,sans-serif;padding:14px">Intervals withheld — no valid median beat (insufficient clean, aligned normal beats).</td></tr>`;
@@ -37662,11 +38058,18 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     'QTc (Bazett)',
                     D.qtcBazett == null ? '—' : D.qtcBazett,
                     'ms',
-                    '>360, <450M/460F',
-                    UI.qtcSev(D.qtcBazett, 450, 470),
-                    'Rate-corrected QT' + UI.qtcShortNote(D.qtcBazett, true) + qtWhyNote(D)
+                    UI.qtcLimits(r.profile).range,
+                    UI.qtcSev(D.qtcBazett, UI.qtcLimits(r.profile).warn, UI.qtcLimits(r.profile).bad),
+                    'Rate-corrected QT' + UI.qtcLimits(r.profile).note + UI.qtcShortNote(D.qtcBazett, true) + qtWhyNote(D)
                   ],
-                  ['QTc (Fridericia)', D.qtcFrid == null ? '—' : D.qtcFrid, 'ms', '>360, <450', UI.qtcSev(D.qtcFrid, 460), 'Less rate-biased' + UI.qtcShortNote(D.qtcFrid) + qtWhyNote(D)],
+                  [
+                    'QTc (Fridericia)',
+                    D.qtcFrid == null ? '—' : D.qtcFrid,
+                    'ms',
+                    UI.qtcLimits(r.profile).range,
+                    UI.qtcSev(D.qtcFrid, UI.qtcLimits(r.profile).warn, UI.qtcLimits(r.profile).bad),
+                    'Less rate-biased' + UI.qtcLimits(r.profile).note + UI.qtcShortNote(D.qtcFrid) + qtWhyNote(D)
+                  ],
                   [
                     'PR interval',
                     D.pr == null ? '—' : D.pr,
@@ -37824,23 +38227,31 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               'CRC PLV',
               r.crc.crcPLV != null ? r.crc.crcPLV : 'no estimate',
               '0–1',
-              '≥0.5',
-              r.crc.crcPLV == null ? 'neutral' : r.crc.crcPLV >= 0.5 ? 'ok' : r.crc.crcPLV >= 0.3 ? 'warn' : 'bad',
-              r.crc.crcPLVReason || 'RR↔respiration phase-lock (arXiv:2508.00773)'
+              '—',
+              'neutral',
+              r.crc.crcPLVReason || 'Phase lock of heart rate and respiration in windows of 60 s. ' + CRC_CHANCE_NOTE
             ],
             [
-              'Coupling strength',
-              r.crc.couplingStrength != null ? r.crc.couplingStrength : 'no estimate',
-              '0–1',
-              '≥0.5',
-              r.crc.couplingStrength == null ? 'neutral' : r.crc.couplingStrength >= 0.5 ? 'ok' : r.crc.couplingStrength >= 0.3 ? 'warn' : 'bad',
-              r.crc.crcPLVReason || 'CSI-style sync index (arXiv:2605.18802)'
+              'Coupling link',
+              r.crc.crcLink != null ? r.crc.crcLink : 'no estimate',
+              '',
+              '—',
+              'neutral',
+              crcLinkNote(r.crc) + (r.crc.crcPLVChance != null ? ' Highest value of the copies: ' + r.crc.crcPLVChance + '.' : '')
+            ],
+            [
+              'Windows above chance',
+              r.crc.crcShareAbove != null ? +(100 * r.crc.crcShareAbove).toFixed(1) : 'no estimate',
+              '%',
+              '—',
+              'neutral',
+              r.crc.crcShareAbove != null ? CRC_SHARE_NOTE : r.crc.crcLinkReason || CRC_SHARE_NOTE
             ],
             // §1.10 — a null EDR rate renders as an explicit refusal, never as a blank that reads
             // like a missing field or as the constant 15 it used to substitute.
             ['EDR resp rate', r.crc.respFromEDR != null ? r.crc.respFromEDR : 'no estimate', 'br/min', '12–20', 'neutral', r.crc.respFromEDRReason || 'Respiration from R-peak amplitude modulation'],
             ...(r.crc.plvDuringSurges != null && r.crc.plvBaseline != null
-              ? [['PLV surge vs base', r.crc.plvDuringSurges + ' / ' + r.crc.plvBaseline, '0–1', 'drop', 'neutral', 'Coupling drop during CVHR clusters → surge confidence']]
+              ? [['PLV surge vs base', r.crc.plvDuringSurges + ' / ' + r.crc.plvBaseline, '0–1', '—', 'neutral', 'PLV during CVHR surges / outside them. The difference does not confirm a surge']]
               : [])
           ]
         : [])
@@ -38105,13 +38516,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      one before it. The list is copied at once, because the file input empties it after the event. */
   function loadFiles(fileList) {
     const files = Array.from(fileList || []);
-    const turn = _dropTurn.then(() => _loadDrop(files));
+    const gen = _clearGen;
+    const turn = _dropTurn.then(() => (gen === _clearGen ? _loadDrop(files) : undefined));
     const next = () => {};
     _dropTurn = turn.then(next, next); // a drop that fails does not hold the next one
     return turn;
   }
   async function _loadDrop(files) {
     if (!files.length) return;
+    const gen = _clearGen;
     // SELF-INGEST: a dropped ECGDex ganglior.node-export → review mode (a faithful VIEW of the stored
     // hrv/quality summary, no recompute); a foreign export shows the redirect message.
     try {
@@ -38123,6 +38536,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       try {
         _j = JSON.parse(await _f.text());
       } catch (_pe) {}
+      if (gen !== _clearGen) return; // Clear came during the read
       if (_j && _j.schema && _j.schema.name === 'ganglior.node-export') {
         const _res = window.ECGDex && typeof window.ECGDex.loadOwnExport === 'function' ? window.ECGDex.loadOwnExport(_j) : null;
         if (_res && _res.ok) {
@@ -38146,6 +38560,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     for (const f of files) {
       if (classifyECG(f.name) !== 'ecg') continue;
       const k = await sniffEcgKind(f);
+      if (gen !== _clearGen) return;
       if (k !== 'ecg') sniffedForeign.set(f.name, k);
     }
     const plan = ING.planIngest(files, {
@@ -38163,7 +38578,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       plan.companionLanes[kind].forEach((parts) => {
         if (parts.length === 1)
           loader(parts[0]); // unchanged single-file path
-        else mergeFileParts(parts).then(loader); // concatenated multi-part stream
+        else mergeFileParts(parts).then((f) => (gen === _clearGen ? loader(f) : undefined)); // concatenated multi-part stream
       });
     });
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
@@ -38795,6 +39210,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
     _loadQueue = [];
     _queueFails = [];
+    _clearGen++;
+    $('prog').classList.remove('show');
     _replaceMode = false;
     {
       const w = $('recSwitcher');
@@ -39106,6 +39523,233 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 })();
 
 });__M.require("ecgdex-stager.js");__M.require("hypno-export.js");__M.require("ecgdex-app.js");})();</script>
+<!-- The page switch, after the app: it reads the page that the app drew. -->
+<script data-inline-src="dex-ui-render.js">/*
+ * dex-ui-render.js: the page shell of a Dex app (menu, page switch, export menu, empty pages, print)
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. This file calculates no value and reads no recording. It shows and hides blocks that the
+ * app has drawn. `dex-ui.css` hides each block whose `data-view` does not name the page in `body[data-dx]`.
+ * With no script, or with `data-dx="all"`, every block shows, so a fault here can hide no result.
+ */
+(() => {
+  'use strict';
+  const doc = document,
+    body = doc.body,
+    main = doc.querySelector('main');
+  const $ = (id) => doc.getElementById(id);
+  const items = [...doc.querySelectorAll('a[data-page]')];
+  if (!main || !items.length) return;
+
+  /* One entry for each page: the title is the menu text, so the two cannot differ. */
+  const pages = new Map();
+  for (const a of doc.querySelectorAll('.dx-nav a[data-page]')) pages.set(a.dataset.page, { title: a.querySelector('span').textContent, href: a.getAttribute('href') });
+
+  /* Why a page can be empty with a recording open. A page that is not here has no such state. */
+  const EMPTY = {
+    sleep: 'Sleep and surges need at least 90 minutes with beats. This recording has less.',
+    nights: 'This page compares nights. Add a second recording to fill it.',
+    checks: 'This page compares the ECG with other sensors of the same night. Load an RR, HR or ACC file to fill it.'
+  };
+
+  const has = () => body.classList.contains('has-data');
+  const loading = () => body.classList.contains('is-loading');
+  let page = '';
+  let loadingFromFiles = false;
+
+  const views = (el) => (el.dataset.view || '').split(/\s+/).filter(Boolean);
+
+  /** The page that shows `el`. The present page wins when the block belongs to more than one. */
+  function pageOf(el) {
+    let fit = [...pages.keys()];
+    for (let n = el; n && n !== main; n = n.parentElement) if (n.dataset && n.dataset.view) fit = fit.filter((p) => views(n).includes(p));
+    return fit.includes(page) ? page : fit[0] || null;
+  }
+
+  function show(next) {
+    if (!pages.has(next)) return;
+    page = next;
+    body.dataset.dx = next;
+    $('dxTitle').textContent = pages.get(next).title;
+    for (const a of items) {
+      const on = a.dataset.page === next;
+      if (on) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+      if (on && a.classList.contains('mobile-nav-item')) {
+        /* The phone rail is wider than the screen: bring the open page into view. */
+        for (const rail of [a.parentElement, a.closest('.mobile-nav')])
+          if (rail.scrollWidth > rail.clientWidth) {
+            const r = rail.getBoundingClientRect(),
+              b = a.getBoundingClientRect();
+            rail.scrollLeft += b.left - r.left - (r.width - b.width) / 2;
+          }
+      }
+    }
+    refresh();
+  }
+
+  function toTop() {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  /** Follow a hash. A menu link opens its page at the top, and any other link goes to its section. */
+  function follow(hash, viaMenu) {
+    let id = '';
+    try {
+      id = decodeURIComponent(String(hash || '').replace(/^#/, ''));
+    } catch (_e) {
+      return false; // a broken escape such as `#%` names no section
+    }
+    const entry = id && [...pages].find(([, p]) => p.href === '#' + id);
+    const el = id ? $(id) : null;
+    if (!el || !main.contains(el)) return false;
+    if (viaMenu && entry) {
+      show(entry[0]);
+      toTop();
+      return true;
+    }
+    const target = pageOf(el);
+    if (!target) return false;
+    show(target);
+    if (el.getClientRects().length) el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else toTop();
+    return true;
+  }
+
+  doc.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const hash = a.getAttribute('href');
+    if (!follow(hash, !!a.dataset.page)) return;
+    e.preventDefault();
+    if (location.hash !== hash) history.pushState(null, '', hash);
+    if (a.dataset.page) $('dxTitle').focus({ preventScroll: true });
+  });
+  window.addEventListener('popstate', () => {
+    if (!follow(location.hash, true)) show(has() ? 'night' : 'files');
+  });
+
+  /* ── Export menu ── */
+  const exp = $('dxExport'),
+    expBtn = $('dxExportBtn');
+  function openExport(on) {
+    exp.classList.toggle('open', on);
+    expBtn.setAttribute('aria-expanded', String(on));
+  }
+  expBtn.addEventListener('click', () => openExport(!exp.classList.contains('open')));
+  doc.addEventListener('click', (e) => {
+    if (!exp.contains(e.target)) openExport(false);
+  });
+  exp.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    openExport(false);
+    expBtn.focus();
+  });
+
+  /* ── State that the app changes: a recording, the load panel, a section with no result ── */
+  /** True when the page shows a result block and not only its headings. */
+  function pageHasContent() {
+    for (const sec of main.querySelectorAll('.dx-page')) {
+      if (!views(sec).includes(page)) continue;
+      for (const n of sec.querySelectorAll('.card, table, .kpi, #gangSection, canvas, svg')) if (n.getClientRects().length && n.childNodes.length) return true;
+    }
+    return false;
+  }
+
+  function ageNote() {
+    const note = $('dxAge'),
+      store = window.DexProfile;
+    if (!note || !store || typeof store.get !== 'function') return;
+    const from = (store.get() || {})._origins || {};
+    note.hidden = from.age === 'you' || from.age === 'detected';
+  }
+
+  function button(text, target) {
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'dx-btn';
+    b.dataset.act = 'clickEl';
+    b.dataset.target = target;
+    b.textContent = text;
+    return b;
+  }
+
+  function refresh() {
+    const box = $('dxEmpty');
+    let text = '';
+    let actions = [];
+    if (!loading() && page !== 'files' && page !== 'profile') {
+      if (!has()) {
+        text = 'No recording is open. Open an ECG file, or make an example night.';
+        actions = [button('Open file', 'addRecBtn'), button('Make an example', 'genBtn')];
+      } else if (!pageHasContent()) {
+        text = EMPTY[page] || 'This recording gives no result for this page.';
+        if (page === 'nights') actions = [button('Add recording', 'addRecBtn')];
+      }
+    }
+    if (box.dataset.text !== text) {
+      box.dataset.text = text;
+      const p = doc.createElement('p');
+      p.textContent = text;
+      box.replaceChildren(p, ...actions);
+    }
+    box.hidden = !text;
+    $('dxReport').disabled = expBtn.disabled = !has();
+    if (!has()) openExport(false);
+    $('dxReady').textContent = loading() ? 'Working' : 'Ready';
+    ageNote();
+  }
+
+  let was = { data: has(), load: loading() };
+  function changed() {
+    const now = { data: has(), load: loading() };
+    const before = was;
+    was = now;
+    if (now.load && !before.load && page === 'files') {
+      loadingFromFiles = true;
+      show('night');
+      toTop();
+    } else if (!now.load && before.load && loadingFromFiles) {
+      loadingFromFiles = false;
+      if (!now.data) show('files');
+    }
+    if (now.data && !before.data && page === 'files') show('night');
+    if (!now.data && before.data && !now.load) show('files');
+    refresh();
+  }
+  let queued = false;
+  function queue() {
+    if (queued) return;
+    queued = true;
+    /* A timer and not a frame: a tab in the background draws no frame. */
+    setTimeout(() => {
+      queued = false;
+      changed();
+    }, 0);
+  }
+  new MutationObserver(queue).observe(body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver((list) => {
+    if (list.some((m) => !$('dxEmpty').contains(m.target))) queue();
+  }).observe(main, { attributes: true, attributeFilter: ['style'], childList: true, subtree: true });
+
+  /* ── Print: all pages, one after the other. A chart drawn on a hidden page has no size until now. ── */
+  let screenPage = '';
+  window.addEventListener('beforeprint', () => {
+    screenPage = page;
+    body.dataset.dx = 'all';
+    $('dxTitle').textContent = 'Night report';
+    window.dispatchEvent(new Event('resize'));
+  });
+  window.addEventListener('afterprint', () => {
+    show(screenPage || page);
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  if (!follow(location.hash, true)) show(has() ? 'night' : 'files');
+  window.DexUI = { show, page: () => page };
+})();
+</script>
 <script data-inline-src="inline:script:0">
 // keep the chip name element in sync (app.js sets text via showChip shim)
 function showChip(name){ document.getElementById('ecgChipName').textContent = name; document.getElementById('ecgChip').classList.add('show'); }
