@@ -279,6 +279,7 @@ a.tl-name:hover { color: var(--text); }
 .tl-name small { color: var(--text3); font-size: 11px; font-weight: 400; margin-left: 4px; }
 .tl-v { color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .tl-v b { font-size: 18px; font-weight: 650; }
+.tl-v b.none { font-size: 12px; font-weight: 500; }
 .tl-plot { position: relative; height: var(--h, 24px); margin: 4px 0; overflow: hidden; cursor: ew-resize; touch-action: pan-y; user-select: none; --c: var(--teal); }
 .tl-plot.c-blue { --c: var(--blue); }
 .tl-plot.c-purple { --c: var(--purple); }
@@ -302,6 +303,7 @@ a.tl-name:hover { color: var(--text); }
   background-image: repeating-linear-gradient(45deg, var(--text4) 0 1.5px, transparent 1.5px 6px);
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
+.tl-bar.low.key { position: static; display: inline-block; width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; }
 .tl-hatch.key { position: relative; display: inline-block; width: 26px; height: 11px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--border2); }
 .tl-cur { position: absolute; z-index: 3; top: -4px; bottom: 0; left: calc(var(--lw) + (100% - var(--lw)) * var(--f)); width: 0; border-left: 2px solid var(--blue); margin-left: -1px; pointer-events: none; }
 .tl-cur b { position: absolute; bottom: 100%; left: 0; transform: translateX(calc(-100% * var(--f))); padding: 2px 7px; border-radius: 9px; background: var(--blue); color: var(--on-action); font-size: 11px; font-variant-numeric: tabular-nums; }

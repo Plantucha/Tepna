@@ -18,7 +18,16 @@
   const fin = Number.isFinite;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const why = (code) => esc(String(code || 'left out of the analysis').replace(/-/g, ' '));
+  /* The codes of the analysis in words. A code with no entry here is read with spaces. */
+  const WORDS = {
+    dropout: 'no beat found',
+    'untrusted-beats': 'mostly replaced or removed beats',
+    'cvhr-exclusion-covers-most-of-span': 'too much of the recording is close to a dropout',
+    'implausible-span': 'the times of the recording are not plausible',
+    'low-sqi': 'beat quality too low',
+    'clock-seam': 'the clock jumps here'
+  };
+  const why = (code) => esc(WORDS[code] || String(code || 'left out of the analysis').replace(/-/g, ' '));
 
   // ── time ─────────────────────────────────────────────────────────────────
   /** The recorded second of a sample: the inverse of `ECGUI.secToSample`, read from the nearest beat. */
@@ -58,11 +67,13 @@
     return out;
   }
   function epochGaps(r, total, key) {
-    const has = (r.epochs || []).filter((e) => fin(e[key])).map((e) => ({ a: e.tMin * 60, b: Math.min(total, e.tMin * 60 + EPOCH_SEC) }));
-    const parts = has.slice();
-    /* A refused window keeps its own reason, so it is one block of the list and not a part of its neighbour. */
-    const ref = (r.epochsRefused || []).map((e) => ({ a: e.tMin * 60, b: Math.min(total, e.tMin * 60 + EPOCH_SEC), reason: e.reason }));
-    return ref.concat(gaps(parts.concat(ref), total, () => 'no full 5-minute window')).sort((x, y) => x.a - y.a);
+    const win = (e, reason) => ({ a: e.tMin * 60, b: Math.min(total, e.tMin * 60 + EPOCH_SEC), reason });
+    const ep = r.epochs || [];
+    const has = ep.filter((e) => fin(e[key])).map((e) => win(e));
+    /* A window with other values but not this one, and a window that the analysis refused with its reason. */
+    const out = ep.filter((e) => !fin(e[key])).map((e) => win(e, 'no value for this window'));
+    for (const e of r.epochsRefused || []) out.push(win(e, e.reason));
+    return out.concat(gaps(has.concat(out), total, () => 'no full 5-minute window')).sort((x, y) => x.a - y.a);
   }
   /** Stretches of the signal lane: no beat, flat trace, settling time, and beats of low quality. */
   function signalSpans(r, total, toSec) {
@@ -105,14 +116,17 @@
   function hrLane(r, total) {
     const s = (r.cvhr && r.cvhr.hrSeries) || [];
     if (!s.some(fin)) return epochLane(r, total, 'hr', 0);
+    /* The analysis names the cause of each absent second, so this lane does not guess it. */
+    const cause = [];
+    for (const g of r.cvhr.hrAbsent || []) for (let i = g.from; i <= g.to; i++) cause[i] = g.reason;
     const absent = [];
     for (let i = 0; i < s.length; i++) {
       if (fin(s[i])) continue;
       const last = absent[absent.length - 1];
-      if (last && last.b === i) last.b = i + 1;
-      else absent.push({ a: i, b: i + 1, reason: 'no beat found' });
+      if (last && last.b === i && last.reason === cause[i]) last.b = i + 1;
+      else absent.push({ a: i, b: i + 1, reason: cause[i] });
     }
-    if (total - s.length > 1) absent.push({ a: s.length, b: total, reason: 'no beat found' });
+    if (total - s.length > 1) absent.push({ a: s.length, b: total, reason: 'dropout' });
     return { kind: 'line', series: s, absent, value: (sec) => (fin(s[Math.floor(sec)]) ? s[Math.floor(sec)].toFixed(0) : null) };
   }
   const STAGE = { wake: 'Wake', rem: 'REM', light: 'Light', deep: 'Deep' };
@@ -120,15 +134,22 @@
     const net = !r.ambulatory && r.longRec && r.stageNet && r.stageMin ? r.stageNet : null;
     const blocks = [],
       refused = [];
+    /* The minutes of the stages skip each network epoch inside a refused 5-minute window, so the lane does too. */
+    const cut = new Map();
+    if (net)
+      for (const w of r.epochsRefused || [])
+        for (let i = Math.round((w.tMin * 60) / net.epochSec), k = 0; k < Math.round(EPOCH_SEC / net.epochSec); i++, k++) if (!cut.has(i)) cut.set(i, w.reason || 'left out');
     if (net)
       net.epochs.forEach((e, i) => {
         const a = i * net.epochSec,
           b = Math.min(total, a + net.epochSec),
-          s = STAGE[String(e.stage || '').toLowerCase()];
+          refusal = cut.get(i),
+          s = refusal ? undefined : STAGE[String(e.stage || '').toLowerCase()],
+          reason = refusal || e.reason;
         const list = s ? blocks : refused,
           last = list[list.length - 1];
-        if (last && last.b === a && last.s === s && last.reason === (s ? undefined : e.reason)) last.b = b;
-        else list.push(s ? { a, b, s } : { a, b, s, reason: e.reason });
+        if (last && last.b === a && last.s === s && last.reason === (s ? undefined : reason)) last.b = b;
+        else list.push(s ? { a, b, s } : { a, b, s, reason });
       });
     const none = r.ambulatory ? 'no sleep estimate for a recording made in motion' : r.stagesReason || 'no sleep estimate for this recording';
     return {
@@ -141,11 +162,15 @@
       }
     };
   }
+  /* About this time only: the search also skips the seconds close to a dropout, and the result does not name them. */
+  const NO_SURGE = 'no surge marked here';
   function surgeLane(r, total) {
     const c = r.cvhr || {},
       ev = (c.events || []).filter((e) => fin(e.sec));
     const known = c.index != null || ev.length > 0;
-    const absent = known ? hrLane(r, total).absent : [{ a: 0, b: total, reason: c.reason || 'the recording is too short for the surge search' }];
+    /* The search uses the seconds with replaced beats, so only a dropout is hatched here. */
+    const none = r.ambulatory ? 'no surge search for a recording made in motion' : c.reason || 'the recording is too short for the surge search';
+    const absent = known ? hrLane(r, total).absent.filter((g) => g.reason === 'dropout') : [{ a: 0, b: total, reason: none }];
     return {
       kind: 'tick',
       events: ev,
@@ -153,7 +178,7 @@
       value: (sec) => {
         if (at(absent, sec)) return null;
         /* `sec` is the slow point of a cycle, and the fast point follows inside one period. */
-        return ev.some((e) => sec >= e.sec && sec <= e.sec + (e.periodSec || 1)) ? 'surge' : 'none';
+        return ev.some((e) => sec >= e.sec && sec <= e.sec + (e.periodSec || 1)) ? 'surge' : NO_SURGE;
       }
     };
   }
@@ -166,7 +191,7 @@
       value: (sec) => {
         const g = at(s.out, sec);
         if (g) return g.reason;
-        return at(s.low, sec) ? 'low quality' : 'usable';
+        return at(s.low, sec) ? 'low quality' : 'beats found';
       }
     };
   }
@@ -190,7 +215,7 @@
     { id: 'rmssd', name: 'rMSSD', unit: 'ms', ev: 'rMSSD', to: 'trendCard', col: 'teal', h: 64, make: (r, t) => epochLane(r, t, 'rmssd', 0) },
     { id: 'sdnn', name: 'SDNN', unit: 'ms', ev: 'SDNN', to: 'trendCard', col: 'teal', h: 64, more: true, make: (r, t) => epochLane(r, t, 'sdnn', 0) },
     { id: 'lfhf', name: 'LF/HF', unit: '', ev: 'LF/HF', to: 'chartsSection', col: 'purple', h: 64, more: true, make: (r, t) => epochLane(r, t, 'lfhf', 2) },
-    { id: 'resp', name: 'Breathing', unit: '/min', ev: 'Resp rate', to: 'crcCard', col: 'blue', h: 54, make: (r, t) => epochLane(r, t, 'resp', 1) },
+    { id: 'resp', name: 'Breathing', unit: '/min', ev: 'Resp rate', to: 'crcCard', col: 'blue', h: 54, make: (r, t) => epochLane(r, t, 'resp', 1), note: 'from the ECG' },
     { id: 'stage', name: 'Sleep estimate', unit: '', ev: 'built-in stage network', to: 'hypnoCard', h: 62, make: stageLane, note: 'from heart rate' },
     { id: 'surge', name: 'Heart-rate surges', unit: '', ev: 'CVHR events', to: 'cvhrCard', col: 'purple', h: 34, make: surgeLane },
     { id: 'posture', name: 'Body position', unit: '', ev: 'Body position', to: 'accCard', h: 34, more: true, make: postureLane },
@@ -385,7 +410,7 @@
         )
         .join('') +
       `<div class="tl-row tl-rule"><span class="tl-name">Time</span><div class="tl-y"></div><div class="tl-plot" id="tlRule" role="slider" tabindex="0" aria-label="Selected time">${ruler(S.r, v)}</div></div></div>` +
-      `<div class="tl-foot"><span><i class="tl-hatch key"></i>left out of the analysis</span></div>`;
+      `<div class="tl-foot"><span><i class="tl-hatch key"></i>left out of the analysis</span><span><i class="tl-bar low key"></i>beats of low quality</span>${S.lanes.some(({ data }) => axis(data).indexOf('+</span>') > 0) ? '<span>+ the line is cut at the top</span>' : ''}</div>`;
     bind(el);
     cursor();
   }
@@ -399,7 +424,8 @@
     for (const { def, data } of S.lanes) {
       const val = data.value(S.sec),
         gap = val == null ? at(data.absent, S.sec) : null;
-      $('tlv-' + def.id).innerHTML = val == null ? `—<small>${why(gap && gap.reason)}</small>` : `<b>${esc(val)}</b>${def.unit ? `<small>${def.unit}</small>` : ''}`;
+      $('tlv-' + def.id).innerHTML =
+        val == null ? `—<small>${why(gap && gap.reason)}</small>` : `<b${val === NO_SURGE ? ' class="none"' : ''}>${esc(val)}</b>${def.unit ? `<small>${def.unit}</small>` : ''}`;
     }
     const rule = $('tlRule');
     rule.setAttribute('aria-valuemin', '0');

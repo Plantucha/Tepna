@@ -1203,9 +1203,16 @@ window.evBadge = evBadge;
       .sort((a, b) => a.x - b.x);
     const byReason = {};
     for (const e of ref) byReason[e.reason] = (byReason[e.reason] || 0) + 1; // absence-ok: a tally starts at zero occurrences, and no reason key exists until one is counted
+    /* `win`: each point stands at the START of its window of this many minutes. The chart then hatches from
+       the point, and its axis ends after the last window. */
+    const series = (k) =>
+      Object.assign(
+        merged.map((p) => ({ x: p.x, y: p[k] })),
+        { win: 5 }
+      );
     return {
-      rm: merged.map((p) => ({ x: p.x, y: p.rm })),
-      hr: merged.map((p) => ({ x: p.x, y: p.hr })),
+      rm: series('rm'),
+      hr: series('hr'),
       published: ep.length,
       refused: ref.length,
       byReason
@@ -1221,7 +1228,7 @@ window.evBadge = evBadge;
      `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp. */
   function qtcTrendPoints(trend, winMin) {
     const w = winMin > 0 ? winMin : 15;
-    const pts = [];
+    const pts = Object.assign([], { win: w });
     for (let i = 0; i < (trend ? trend.length : 0); i++) {
       const p = trend[i];
       if (i > 0 && p.tMin - trend[i - 1].tMin > w + 0.5) pts.push({ x: (p.tMin + trend[i - 1].tMin) / 2, y: null });
@@ -1249,6 +1256,8 @@ window.evBadge = evBadge;
       if (steps[i - 1] > lim) out.push({ x: (pts[i - 1].x + pts[i].x) / 2, y: null });
       out.push(pts[i]);
     }
+    /* Points that carry a value are windows with the stamp of their start. */
+    if (pts[0].y !== undefined && !(maxStep > 0)) out.win = lim / 1.5;
     return out;
   }
   /* The tachogram draws one beat in many. The hole is measured on EVERY beat, so a dropout between two
@@ -1288,6 +1297,7 @@ window.evBadge = evBadge;
      line already breaks. Each empty stretch reaches half a step past its neighbours: the points of a
      5-minute grid stand 5 minutes apart, and the empty window is 5 minutes wide, not 10. */
   function leftOut(pts) {
+    const win = pts.win > 0 ? pts.win : 0; // the window of a point starts at the point, so nothing is halved
     const steps = [];
     for (let i = 1; i < pts.length; i++) if (Number.isFinite(pts[i].y) && Number.isFinite(pts[i - 1].y)) steps.push(pts[i].x - pts[i - 1].x);
     const half = steps.length ? steps.sort((a, b) => a - b)[steps.length >> 1] / 2 : 0;
@@ -1301,7 +1311,8 @@ window.evBadge = evBadge;
       let j = i;
       while (j + 1 < pts.length && !Number.isFinite(pts[j + 1].y)) j++;
       const next = j + 1 < pts.length ? pts[j + 1].x : null;
-      out.push({ a: last == null ? pts[i].x - half : last + half, b: next == null ? pts[j].x + half : next - half });
+      if (win) out.push({ a: last == null ? pts[i].x : last + win, b: next == null ? pts[j].x + win : next });
+      else out.push({ a: last == null ? pts[i].x - half : last + half, b: next == null ? pts[j].x + half : next - half });
       i = j;
     }
     return out.filter((o) => o.b > o.a);
@@ -1339,6 +1350,7 @@ window.evBadge = evBadge;
       if (p.x > xmx) xmx = p.x;
     }
     if (!anyY) return '';
+    if (pts.win > 0) xmx += pts.win;
     /* `opts.offScale`: one epoch far above the rest flattens the line of the whole night. The axis then
        ends at the rest, and each value above it stays on the chart as a marker with its number. */
     const top = opts.offScale ? outlierTop(pts.map((p) => p.y)) : null;
