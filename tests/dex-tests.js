@@ -96934,6 +96934,11 @@
         { deDrift: true }
       );
       T.eq('CONTROL · with leveling off no wear is shifted, so 0 is the shift of each', J(drift.sessionCorr.offsets), '[0,0]');
+      T.eq(
+        '…and a wear with no median is no reason there, because no one asked to level it',
+        J([drift.sessions[1].median, drift.sessionCorr.deDrifted, drift.sessionCorr.offsetsReason]),
+        '[null,true,null]'
+      );
       function corrOf(r) {
         var x = G.glucoBuildSummaryExport(r, {}),
           hit = null;
@@ -96969,6 +96974,17 @@
         T.ok('an absent risk is neutral in the table, not a warning', src.indexOf("(f.morph.hypoQtcRisk ?? 'none') === 'none' ? 'neutral'") >= 0);
         T.ok('the wear card counts the wears that leveling left alone', src.indexOf('(sc.offsets || []).filter((o) => o == null).length') >= 0);
         T.ok('…and never says "Both off" while leveling is on', /nUnleveled\s*\? 'Leveling is on, but no wear carries a median/.test(src));
+        // the sentence itself, run from the source: its total is the wears of the card
+        var part = /\$\{nUnleveled \? (`[^`]*`) : ''\}/.exec(src),
+          said = 'the sentence is not in the source';
+        if (part) {
+          try {
+            said = new Function('nUnleveled', 'ss', 'sc', 'return ' + part[1])(1, mixed.sessions, mixed.sessionCorr);
+          } catch (e) {
+            said = String(e);
+          }
+        }
+        T.eq('…and with 3 wears and 1 without a median it says so', said, ' 1 of 3 wears carry no median, so leveling did not move them.');
       }
     });
 
