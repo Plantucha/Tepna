@@ -655,8 +655,10 @@ def test_A_HARVEST_WAITS_FOR_A_JOIN_IN_PROGRESS_AND_THEN_SUSPENDS_IT(tmp_path, f
                 return await super().__call__(action, args, stdin_text)
 
         radio = Slow()
-        start = asyncio.create_task(U.rejoin_at_start(str(tmp_path), runner=radio))
-        await in_join.wait()
+        start = asyncio.create_task(U.rejoin_at_start(str(tmp_path), sleep=lambda _s: asyncio.sleep(0), runner=radio))
+        reached = asyncio.create_task(in_join.wait())
+        await asyncio.wait({start, reached}, return_when=asyncio.FIRST_COMPLETED)
+        assert in_join.is_set(), "the start ended before its join"
         harvest = asyncio.create_task(U.suspend_for_harvest(str(tmp_path), runner=radio))
         for _ in range(5):
             await asyncio.sleep(0)
