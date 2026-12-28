@@ -387,3 +387,25 @@ def test_an_auto_start_and_its_verdict_refuse_a_stamp_that_is_not_a_time():
 def test_the_debounce_line_names_the_true_seconds():
     w = L.EndWatch(True, 0, None)
     assert L.harvest_due(w, 500_501) == (False, "therapy ended 501s ago; debounce is 600s")
+
+
+def test_an_end_held_for_exactly_the_debounce_is_due():
+    assert L.harvest_due(L.EndWatch(True, 0, None), 600_000) == (True, "therapy ended and held for 600s")
+
+
+@pytest.mark.parametrize(
+    "ended,want",
+    [
+        (
+            0,
+            (True, "stream lived 0s < 240s (retain 120s + auto-stop hold 120s) — therapy did not sustain; false start"),
+        ),
+        (
+            400,
+            (True, "stream lived 0s < 240s (retain 120s + auto-stop hold 120s) — therapy did not sustain; false start"),
+        ),
+        (240_000, (False, "stream lived 240s ≥ 240s — a real session")),
+    ],
+)
+def test_the_false_start_verdict_at_its_two_limits_with_the_default_times(ended, want):
+    assert L.false_start_verdict(0, ended, manual=False) == want

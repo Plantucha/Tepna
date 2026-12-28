@@ -117,8 +117,6 @@ def detector_age_s(now_ms, detector_host_ms):
     A NEGATIVE age (a clock step between publish and serve) is None, not 0 (ABSENCE-SURVEY 3326a41788d9): 0
     made a reading the host clock could no longer date read as published THIS instant, so the page showed
     it as fresh. Its age is unknown, and `live_view` then reports the state as unknown."""
-    if detector_host_ms is None or now_ms is None:
-        return None
     try:
         age = (finite_number(now_ms) - finite_number(detector_host_ms)) / 1000.0
     except (TypeError, ValueError):

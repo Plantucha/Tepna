@@ -4007,6 +4007,10 @@ def test_the_hold_starts_from_zero_after_a_breath_or_an_unreadable_sample(first)
 
 
 def test_the_requested_rate_gives_the_exact_time_of_one_sample():
+    slow = CS.TherapyEndSink(asyncio.Event(), flow_eps=0.5, hold_s=1.0)
+    slow.open(["PatientFlow"], 1)
+    slow.on_batch({"channels": {"PatientFlow": [0.0]}})
+    assert slow.fired is True, "one sample at 1 Hz is a whole second"
     s = CS.TherapyEndSink(asyncio.Event(), flow_eps=0.5, hold_s=0.10005)
     s.open(["PatientFlow"], 10)
     s.on_batch({"channels": {"PatientFlow": [0.0]}})
