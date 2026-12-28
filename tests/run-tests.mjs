@@ -3291,6 +3291,7 @@ function readDocs() {
     'dex-ui.css',
     'dex-ui-render.js',
     'ecgdex-night-render.js',
+    'ecgdex-hrv-render.js',
     'OxyDex Reference.html',
     'ECGDex Reference.html',
     'PpgDex Reference.html',

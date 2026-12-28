@@ -57,13 +57,9 @@ body.has-data #aInfo{display:none}
 /* the load panel states the progress after the first load */
 body.has-data #prog{display:none}
 
-/* hero + ANS-age projection side-by-side (mirrors PulseDex) */
-#heroTop{grid-template-columns:1.6fr 1fr;align-items:stretch}
+/* the rMSSD card at the top of HR Variability */
 #heroTop>#heroWrap{display:none}
-#heroTop>#heroWrap.show{display:block;height:100%}
-#heroTop .readiness-hero{height:100%;margin-bottom:0}
-#heroTop .proj-grid{margin-bottom:0;height:100%;grid-template-columns:1fr}
-#heroTop .proj-card{height:100%;display:flex;flex-direction:column;gap:12px}
+#heroTop>#heroWrap.show{display:block}
 /* signal-quality badge pinned to the hero's top-right corner (data-quality, not a readiness chip) */
 #heroTop .readiness-hero{position:relative}
 .readiness-quality-badge{position:absolute;top:14px;right:14px;display:inline-flex;align-items:center;gap:6px;
@@ -71,7 +67,6 @@ body.has-data #prog{display:none}
 .readiness-quality-badge.ok{background:rgba(45,212,191,.10);color:var(--status-ok);border-color:rgba(45,212,191,.25)}
 .readiness-quality-badge.warn{background:rgba(245,158,11,.08);color:var(--status-caution);border-color:rgba(245,158,11,.25)}
 .readiness-quality-badge.bad{background:rgba(248,113,113,.08);color:var(--status-concern);border-color:rgba(248,113,113,.25)}
-@media(max-width:820px){#heroTop{grid-template-columns:1fr}}
 
 /* upload zone */
 .upload-zone{border:2px dashed rgba(61,224,208,.25);border-radius:var(--r-lg);padding:34px 30px;text-align:center;cursor:pointer;background:var(--surface);transition:all .25s;margin-bottom:0;position:relative;overflow:hidden;flex:1;min-width:300px}
@@ -513,7 +508,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- The page outline and the ring that stand here while a recording is read (`loadPanel`, ecgdex-render.js). -->
     <div id="ovLoad" role="status" hidden></div>
     <a id="tlChip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
-    <div id="scopeSection" data-view="night hrv beats quality" style="display:none">
+    <div id="scopeSection" data-view="night beats quality" style="display:none">
       <div class="ov-tiles" id="ovTiles" data-view="night"></div>
       <!-- The timeline of the night: `ecgdex-night-render.js` fills it from the same result as the cards. -->
       <div class="card" id="nightTl" data-view="night"></div>
@@ -564,14 +559,6 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <h2 class="dx-print-title">Whole Night</h2>
     <div class="section-title section-title-lg ov-only" id="detailsHead">All details <span class="st-note">every figure of this night in one place is on All Numbers</span></div>
 
-    <!-- HERO + SECONDARY HRV BENCH -->
-    <div id="heroTop" style="display:none;gap:16px;margin:4px 0 18px">
-      <div id="heroWrap"></div>
-    </div>
-
-    <!-- RECORDING CONTEXT (under hero) -->
-    <div class="ctx-banner" id="ctxBanner"></div>
-
     <!-- KPI -->
     <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">long recordings show the median of 5-min epochs</span></div>
     <div class="kpi-grid" id="kpiGrid"></div>
@@ -590,19 +577,43 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     <section class="dx-page" data-view="hrv">
     <h2 class="dx-print-title">HR Variability</h2>
-    <!-- CHARTS -->
+    <!-- The first number of the page: rMSSD with its reference, and the numbers a reader sets beside it. -->
+    <div id="heroTop" style="display:none">
+      <div id="heroWrap"></div>
+    </div>
+    <!-- What the recording is long enough for (`renderContext`). -->
+    <div class="ctx-banner" id="ctxBanner"></div>
+
+    <!-- `renderCharts` draws the charts. `ecgdex-hrv-render.js` adds the spread, two trends and the numbers. -->
     <div id="chartsSection" style="display:none">
       <div class="section-title">HRV Charts</div>
+      <div class="card" id="trendCard" style="display:none"><div class="card-h">Across the Night</div><div id="trendBody"></div></div>
+      <div class="card hv-two" id="hvTrendCard" hidden><div class="card-h">SDNN and LF/HF Across the Night</div><div id="hvTrendBody"></div></div>
       <div class="ch-grid ch-grid-wide">
         <div class="card"><div class="card-h">RR Tachogram</div><div id="tachoBody"></div></div>
-        <div class="card"><div class="card-h">Poincaré Plot</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
+        <div class="card" id="hvDistCard" hidden><div class="card-h">RR Distribution</div><div id="hvDistBody"></div><p class="hv-p">Beat intervals of the whole recording, in ms</p></div>
       </div>
-      <div class="card" id="trendCard" style="display:none"><div class="card-h">Across the Night</div><div id="trendBody"></div></div>
+      <div class="ch-grid hv-pc">
+        <div class="card"><div class="card-h">Poincaré Plot</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
+        <div class="card" hidden><div class="card-h">Poincaré Numbers</div><div id="hvPoincare"></div></div>
+      </div>
+      <div class="section-title">HRV Numbers <span class="st-note">of the whole recording, unless a row names another basis</span></div>
+      <div class="ch-grid hv-g">
+        <div class="card" hidden><div class="card-h">Time Domain</div><div id="hvTime"></div></div>
+        <div>
+          <div class="card" hidden><div class="card-h">Frequency Domain</div><div id="hvFreq"></div></div>
+          <div class="card" hidden><div class="card-h">Nonlinear</div><div id="hvNonlin"></div></div>
+        </div>
+      </div>
     <!-- DYNAMIC HRV STABILITY (Li & Kiyono 2026) -->
     <div class="card" id="stabilityCard" style="display:none">
       <div class="card-h">Dynamic HRV Stability <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">nocturnal ln(RMSSD) trend · Li &amp; Kiyono 2026</span></div>
       <div id="stabilityBody"></div>
     </div>
+      <div class="card" id="hvAbout"><div class="card-h">Method and Limits</div>
+        <p>The rMSSD range follows the age in your profile. With no age there is no range and no grade. The Decel cap range comes from Bauer 2006, who measured 24 h after a heart attack. The other ranges have no checked source here, so read them as a guide. A value outside a range is no diagnosis.</p>
+        <details class="how"><summary>Where each metric comes from</summary><ul id="hvCites"></ul></details>
+      </div>
     </div>
     </section>
 
@@ -942,6 +953,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script type="module" src="ecgdex-app.js"></script>
 <!-- The page switch, after the app: it reads the page that the app drew. -->
 <script src="ecgdex-night-render.js"></script>
+<script src="ecgdex-hrv-render.js"></script>
 <script src="dex-ui-render.js"></script>
 <script>
 // keep the chip name element in sync (app.js sets text via showChip shim)

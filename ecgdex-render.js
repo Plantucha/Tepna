@@ -1091,7 +1091,7 @@ window.evBadge = evBadge;
       }
     const gaps = [...why].map(([t, ls]) => `<div class="ov-note">${ls.join(', ')} unmeasured · ${t}</div>`).join('');
     const hrv =
-      `<div class="card ov-panel" data-view="night hrv"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
+      `<div class="card ov-panel" data-view="night"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
       factRow('SD1', ms(r.sd1), 'SD1') +
       factRow('SD2', ms(r.sd2), 'SD2') +
       factRow('SD1/SD2', ovNum(r.sd1sd2), 'SD1/SD2') +
@@ -1158,6 +1158,8 @@ window.evBadge = evBadge;
     tiles.innerHTML = overviewTiles(r);
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
+    /* Before the timeline: the timeline puts its line on the charts that are drawn. */
+    if (global.ECGHrv) global.ECGHrv.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
