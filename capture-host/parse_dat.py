@@ -107,7 +107,7 @@ def self_consistency(samples, trailer):
     if not trailer:
         return None, ["no valid trailer (unfinalized file, or wrong trailer offset)"]
     valid = [s["spo2"] for s in samples if s["spo2"] is not None]
-    ok: bool | None = True
+    ok: bool | None
     if trailer["avg_spo2"] is None:
         notes.append("the trailer states no average SpO₂ (0 or 255), so the mean was not compared")
         ok = None

@@ -267,6 +267,27 @@ def test_the_count_tolerance_scales_so_a_long_night_is_not_false_flagged():
     assert ok2 is False
 
 
+@pytest.mark.parametrize("last, want", [(96, True), (95, False)])
+def test_a_mean_exactly_one_away_agrees_and_more_does_not(last, want):
+    samples = [{"spo2": 96}] * 99 + [{"spo2": last}]
+    ok, _ = parse_dat.self_consistency(samples, {"avg_spo2": 97, "total_seconds": 100})
+    assert ok is want
+
+
+@pytest.mark.parametrize(
+    "total, count, want", [(100, 98, True), (100, 97, False), (1000, 980, True), (1000, 979, False)]
+)
+def test_a_count_exactly_at_the_tolerance_agrees_and_one_more_does_not(total, count, want):
+    ok, _ = parse_dat.self_consistency([{"spo2": 97}] * count, {"avg_spo2": 97, "total_seconds": total})
+    assert ok is want
+
+
+def test_the_lowest_reading_of_the_trailer_is_read_and_a_sentinel_is_none():
+    for raw, want in ((88, 88), (0, None), (255, None)):
+        _, _, tr = parse_dat.parse_oxy_dat(_file((97, 60, 0), trailer=_trailer(min_spo2=raw)))
+        assert tr["min_spo2"] == want
+
+
 # ── write_csv ────────────────────────────────────────────────────────────────────────────────────
 
 

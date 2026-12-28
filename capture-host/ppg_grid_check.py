@@ -104,27 +104,25 @@ def _first_and_last_row(path: str) -> tuple[str, str, int, dict, bool] | None:
     The delta HISTOGRAM is what tells a phantom gap from a mis-calibrated step, and it costs one extra
     field-split per row on a pass the row count already required. It stays small by construction: a
     uniform grid has ONE key, a gappy one a few dozen."""
-    first = last = None
+    ends: list[str] = []  # the first row, then the newest one
     n = 0
     deltas: dict[int, int] = {}
     prev_ns = None
     cut = False
     try:
-        with open(path, "r", errors="replace") as fh:
+        with open(path, "rb") as fh:
             fh.readline()  # header
-            for line in fh:
-                if not line.endswith("\n"):
+            for raw in fh:
+                if not raw.endswith(b"\n"):
                     cut = True
                     break
-                line = line.rstrip("\n")
+                line = raw.decode(errors="replace").rstrip("\r\n")
                 if not line:
                     continue
-                if first is None:
-                    first = line
-                last = line
+                ends[1:] = [line]
                 n += 1
                 try:
-                    ns = int(line.split(";", 2)[1])
+                    ns = int(line.split(";")[1])
                 except (ValueError, IndexError):
                     continue  # a torn row must not poison the histogram
                 if prev_ns is not None:
@@ -132,8 +130,9 @@ def _first_and_last_row(path: str) -> tuple[str, str, int, dict, bool] | None:
                 prev_ns = ns
     except OSError:
         return None
-    if n < 2 or first is None or last is None:
+    if n < 2:
         return None
+    first, last = ends
     return first, last, n, deltas, cut
 
 

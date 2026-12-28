@@ -16,6 +16,7 @@ import hashlib
 import os
 import re
 import struct
+import json
 import sys
 
 import pytest
@@ -846,16 +847,23 @@ def test_emit_csv_scales_the_times_of_a_ring_that_does_not_record_each_second(tm
     assert f"({n} samples, 1 s each)" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("avg, word", [(0, "NOT COMPARED"), (255, "NOT COMPARED"), (1, "CHECK header offset")])
+@pytest.mark.parametrize(
+    "avg, word", [(0, "NOT COMPARED"), (255, "NOT COMPARED"), (1, "CHECK header offset"), (None, "PASS")]
+)
 def test_emit_csv_says_when_the_trailer_gives_no_average(tmp_path, capsys, avg, word):
     import parse_dat
 
     data = bytearray(parse_dat._build_synthetic_dat()[0])
-    data[-48 + 34] = avg
+    if avg is not None:  # None keeps the true average of the made-up file
+        data[-48 + 34] = avg
     p = tmp_path / "20260830132000.dat"
     p.write_bytes(bytes(data))
     o2ring._emit_csv(str(p))
-    assert f"self-consistency={word}\n" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert f"self-consistency={word}\n" in out
+    said = json.loads(out.strip().split("\n")[-1])
+    want = {"NOT COMPARED": "UNKNOWN", "CHECK header offset": "FAIL", "PASS": "PASS"}[word]
+    assert said["status"] == want and str(p) in said["evidence"]
 
 
 def test_emit_csv_import_error(monkeypatch, tmp_path, capsys):

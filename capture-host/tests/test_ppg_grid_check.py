@@ -764,3 +764,19 @@ def test_the_short_side_of_the_tolerance_is_inclusive():
     assert pgc._verdict(m, 25.0) == "ok"
     assert pgc._verdict(m, 24.9) == "short-grid"
     assert pgc._verdict({**m, "wall_s": 59.0}, 24.9) == "unjudgeable", "a short span is judged by nobody"
+
+
+def test_the_long_side_of_the_tolerance_is_inclusive_and_so_is_the_nominal_rate():
+    at_rate = pgc.NEAR_NOMINAL_FRAC * pgc.NOMINAL_FS
+    m = {"wall_s": 600.0, "inflation": 0.25, "rows_per_wall": at_rate, "gaps": 1}
+    assert pgc._verdict(m, 25.0) == "ok"
+    assert pgc._verdict(m, 24.9) == "inflated", "exactly at the near-nominal rate no sample was lost"
+    assert pgc._verdict({**m, "rows_per_wall": at_rate - 0.01}, 24.9) == "lossy"
+
+
+def test_the_row_reader_gives_the_rows_as_written_and_goes_on_after_a_torn_one(tmp_path):
+    """A byte that is not UTF-8, a row with no number, an empty line, a CRLF end, a fourth column and a
+    space at the end: the count, the two end rows and the steps stay right."""
+    p = tmp_path / "x.txt"
+    p.write_bytes(b"header\na;10;1;9 \n\nb;torn\nc;30;\xff\nd;60;1;9\r\ne;70;1;9 \nf;8")
+    assert pgc._first_and_last_row(str(p)) == ("a;10;1;9 ", "e;70;1;9 ", 5, {20: 1, 30: 1, 10: 1}, True)

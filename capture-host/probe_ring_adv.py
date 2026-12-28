@@ -321,8 +321,9 @@ def load_rows(path: str) -> tuple[list[dict[str, Any]], int]:
     row; `JsonlSink` ends that line, and the rows on both sides of it stay good."""
     rows: list[dict[str, Any]] = []
     unreadable = 0
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
+    with open(path, "rb") as fh:
+        for raw in fh:
+            line = raw.decode(errors="replace")
             if not line.strip():
                 continue
             try:
