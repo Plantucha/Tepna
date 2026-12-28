@@ -250,6 +250,12 @@ export const ALLOW = [
   },
   {
     file: 'hrvdex-render.js',
+    match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score'",
+    reason:
+      "the label of the vendor score in the side bar. `score` is only compared with null and never printed. The label of evBadge is the literal 'HRV Score', so its output is MetricRegistry.badge() markup only."
+  },
+  {
+    file: 'hrvdex-render.js',
     match: "el.innerHTML = evBadge('SDNN') + ' ' + escapeHTML(text)",
     reason:
       "the line above the all-night charts that names the rows they leave out (Tern #24321). The label of evBadge is the literal 'SDNN', so its output is MetricRegistry.badge() markup only. The text goes through escapeHTML, and it holds counts and fixed words."
