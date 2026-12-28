@@ -694,6 +694,8 @@ import './glucodex-profile.js';
     } // only interesting across multiple wears
     card.style.display = 'block';
     const sc = r.sessionCorr || {};
+    // a wear with no median carries a null offset: leveling was asked for and could not move it
+    const nUnleveled = (sc.offsets || []).filter((o) => o == null).length;
     // DEEP-AUDIT-II §5.3 — single-sourced onto GluDisp.drift() so the KPI below and these rows
     // cannot format the same quantity differently again (see the helper for the value/severity split).
     const driftSev = (d) => window.GluDisp.drift(d).sev;
@@ -734,7 +736,7 @@ import './glucodex-profile.js';
       <label class="sess-tog"><input type="checkbox" id="togLevel" ${CORR.levelSessions ? 'checked' : ''}><span><b>Level sessions</b> — align each wear's median to the global median (${window.GluDisp.val(sc.globalMedian || r.median)} ${window.GluDisp.label()}). Removes step-changes between sensors.</span></label>
       <label class="sess-tog"><input type="checkbox" id="togDrift" ${CORR.deDrift ? 'checked' : ''}><span><b>De-drift</b> — remove the slow linear trend within each wear. <span style="color:var(--amber)">Experimental</span> — can shave real slow physiology, off by default.</span></label>
     </div>
-    <div class="q-note" style="margin-top:8px">A multi-week file spans several sensor wears, each with its own factory bias and slow drift. ${spread == null ? 'Fewer than two wears carry a median, so there is no between-session spread to report.' : spread >= 15 ? `<b style="color:var(--amber)">The ${window.GluDisp.spread(spread)} ${window.GluDisp.label()} spread between session medians is large</b> — a between-sensor step, not necessarily physiology.` : 'Session medians are close — little between-sensor step.'} ${maxDrift == null ? 'No wear carries a fitted drift slope, so the largest drift is withheld.' : maxDrift >= 7 ? `<b style="color:var(--amber)">One wear drifts ${window.GluDisp.spread(maxDrift)} ${window.GluDisp.label()}/day</b> — possible sensor aging.` : ''} Corrections re-run the whole pipeline on the adjusted trace. ${sc.leveled || sc.deDrifted ? `<b style="color:var(--green)">Active:</b> ${[sc.leveled ? 'leveling' : null, sc.deDrifted ? 'de-drift' : null].filter(Boolean).join(' + ')}.` : 'Both off — metrics reflect the raw sensor.'} <span style="opacity:.7">Reference-free corrections — defensible for leveling, experimental for de-drift; neither is a substitute for fingerstick calibration.</span></div>`;
+    <div class="q-note" style="margin-top:8px">A multi-week file spans several sensor wears, each with its own factory bias and slow drift. ${spread == null ? 'Fewer than two wears carry a median, so there is no between-session spread to report.' : spread >= 15 ? `<b style="color:var(--amber)">The ${window.GluDisp.spread(spread)} ${window.GluDisp.label()} spread between session medians is large</b> — a between-sensor step, not necessarily physiology.` : 'Session medians are close — little between-sensor step.'} ${maxDrift == null ? 'No wear carries a fitted drift slope, so the largest drift is withheld.' : maxDrift >= 7 ? `<b style="color:var(--amber)">One wear drifts ${window.GluDisp.spread(maxDrift)} ${window.GluDisp.label()}/day</b> — possible sensor aging.` : ''} Corrections re-run the whole pipeline on the adjusted trace. ${sc.leveled || sc.deDrifted ? `<b style="color:var(--green)">Active:</b> ${[sc.leveled ? 'leveling' : null, sc.deDrifted ? 'de-drift' : null].filter(Boolean).join(' + ')}.${nUnleveled ? ` ${nUnleveled} of ${ss.length} wears carry no median, so leveling did not move them.` : ''}` : nUnleveled ? 'Leveling is on, but no wear carries a median, so the metrics reflect the raw sensor.' : 'Both off — metrics reflect the raw sensor.'} <span style="opacity:.7">Reference-free corrections — defensible for leveling, experimental for de-drift; neither is a substitute for fingerstick calibration.</span></div>`;
     const tl = $('togLevel'),
       td = $('togDrift');
     if (tl)
@@ -1326,7 +1328,7 @@ import './glucodex-profile.js';
     /* (Tern #24048) — counted once, and read by the hypo scope here and by the alignment verdict below. */
     const glucoseCoverage = DSP.spanCoverage(r.series, ecgStartMs, ecgEndMs);
     const hypoScope = ecgNightHypos(r.nocturnalHypo, ecgStartMs, ecgEndMs, r.nocturnalHypoReason, glucoseCoverage);
-    const { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote } = DSP.hypoQtcRead(hypoScope.hypos, qtc, qtcBorderline, qtcLong, sex, hypoScope);
+    const { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcReason, hypoQtcNote } = DSP.hypoQtcRead(hypoScope.hypos, qtc, qtcBorderline, qtcLong, sex, hypoScope);
     const morph = mInt
       ? {
           qtc,
@@ -1339,6 +1341,7 @@ import './glucodex-profile.js';
           stLevel,
           pPresent: json.morphology && json.morphology.intervals ? json.morphology.intervals.pWaveResolved : null,
           hypoQtcRisk,
+          hypoQtcReason,
           hypoQtcNote,
           hypoPartly: hypoScope.reason == null && glucoseCoverage && !glucoseCoverage.night.full ? glucoseCoverage.night.measuredMin + ' of ' + glucoseCoverage.night.spanMin + ' min covered' : null,
           nNocturnalHypo,
@@ -1685,7 +1688,7 @@ import './glucodex-profile.js';
         ? (
             () => {
               const m = f.morph;
-              const rk = { elevated: 'bad', 'qtc-only': 'warn', 'hypo-only': 'warn', clear: 'ok', none: 'neutral' }[m.hypoQtcRisk];
+              const rk = { elevated: 'bad', 'qtc-only': 'warn', 'hypo-only': 'warn', clear: 'ok', none: 'neutral' }[m.hypoQtcRisk ?? 'none'];
               const rc = { bad: UI.COLORS.red, warn: UI.COLORS.amber, ok: UI.COLORS.green, neutral: UI.COLORS.dim }[rk];
               const qtcCol = m.qtc == null ? UI.COLORS.dim : m.qtcProlonged ? UI.COLORS.red : UI.COLORS.green;
               return `<div class="mini-h" style="margin-top:14px">${evBadge('QTc')}ECG morphology ⟷ glucose <span class="mini-sub">ECGDex 1.1 median-beat delineation · single-lead, directional</span></div>
@@ -1694,7 +1697,7 @@ import './glucodex-profile.js';
         ${m.pr != null ? `<div class="gang-pill">PR <b>${m.pr} ms</b></div>` : ''}
         ${m.qrsDur != null ? `<div class="gang-pill">QRS <b>${m.qrsDur} ms</b></div>` : ''}
         ${m.stLevel != null ? `<div class="gang-pill">ST <b>${m.stLevel > 0 ? '+' : ''}${m.stLevel} µV</b></div>` : ''}
-        <div class="gang-pill" style="border-color:${rc};color:${rc}"><b>hypo⟷QTc ${{ elevated: 'ELEVATED', ['qtc-only']: 'QTc watch', ['hypo-only']: 'hypo only', clear: 'clear', none: '—' }[m.hypoQtcRisk]}</b>${m.hypoPartly ? ' · ' + m.hypoPartly : ''}</div>
+        <div class="gang-pill" style="border-color:${rc};color:${rc}"><b>hypo⟷QTc ${{ elevated: 'ELEVATED', ['qtc-only']: 'QTc watch', ['hypo-only']: 'hypo only', clear: 'clear', none: '—' }[m.hypoQtcRisk ?? 'none']}</b>${m.hypoPartly ? ' · ' + m.hypoPartly : ''}</div>
       </div>
       ${m.hypoQtcRisk === 'elevated' ? `<div class="q-note" style="color:var(--red);border:1px solid rgba(255,107,122,.3);background:rgba(255,107,122,.06);border-radius:8px;padding:10px 13px">🫀 <b>Hypoglycemia ⟷ QTc-prolongation pattern.</b> ${m.hypoQtcNote}</div>` : `<div class="q-note">🫀 <b>Hypoglycemia ⟷ QTc:</b> ${m.hypoQtcNote} Nocturnal hypoglycemia is a recognised QTc-prolonging trigger (sympathoadrenal + hypokalemia) — GlucoDex measures the hypos, ECGDex 1.1 now exports QTc, so the same-night coincidence becomes a cross-node arrhythmic-risk read neither node makes alone.</div>`}
       ${(() => {
@@ -1966,11 +1969,11 @@ import './glucodex-profile.js';
                   ],
                   [
                     'Hypo⟷QTc risk',
-                    { elevated: 'Elevated', 'qtc-only': 'QTc watch', 'hypo-only': 'Hypo only', clear: 'Clear', none: '—' }[f.morph.hypoQtcRisk] +
+                    { elevated: 'Elevated', 'qtc-only': 'QTc watch', 'hypo-only': 'Hypo only', clear: 'Clear', none: '—' }[f.morph.hypoQtcRisk ?? 'none'] +
                       (f.morph.hypoPartly ? ' (' + f.morph.hypoPartly + ')' : ''),
                     '—',
                     'Clear',
-                    f.morph.hypoQtcRisk === 'elevated' ? 'bad' : f.morph.hypoQtcRisk === 'clear' ? 'ok' : f.morph.hypoQtcRisk === 'none' ? 'neutral' : 'warn',
+                    f.morph.hypoQtcRisk === 'elevated' ? 'bad' : f.morph.hypoQtcRisk === 'clear' ? 'ok' : (f.morph.hypoQtcRisk ?? 'none') === 'none' ? 'neutral' : 'warn',
                     'Nocturnal hypo + prolonged QTc = dead-in-bed pattern'
                   ]
                 ]

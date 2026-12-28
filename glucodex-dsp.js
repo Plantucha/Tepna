@@ -1540,9 +1540,14 @@
     /* Whether the correction ACTUALLY ran, not whether it was asked for: a wear with no measured span
        has no midpoint, so it is skipped below and the report must not claim the series de-drifted. */
     let didDrift = false;
+    /* §∅ · the same rule for leveling. A wear with no median is not moved, so its offset is null and
+       never a 0, which is the offset of a wear that already sits at the global median. `leveled` is
+       true only when a wear had a median to align. */
+    let nNoMedian = 0;
     for (const sess of sessions) {
       if (sess.median == null) {
-        offsets.push(0);
+        nNoMedian++;
+        offsets.push(levelSessions ? null : 0); // absence-ok: with leveling off no wear is shifted, and that shift is 0
         continue;
       }
       let off = levelSessions ? allMed - sess.median : 0;
@@ -1565,7 +1570,9 @@
         c.gV[p] = Math.max(20, v);
       }
     }
-    return { leveled: !!levelSessions, deDrifted: didDrift, offsets, globalMedian: Math.round(allMed) };
+    const offsetsReason =
+      levelSessions && nNoMedian ? 'no-median: ' + nNoMedian + ' of ' + sessions.length + ' wears hold under 10 usable readings, so each of them has no median and leveling did not move it' : null;
+    return { leveled: !!levelSessions && nNoMedian < sessions.length, deDrifted: didDrift, offsets, offsetsReason, globalMedian: Math.round(allMed) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -2478,9 +2485,15 @@
     const nNocturnalHypo = hypos ? hypos.length : null;
     // an episode that left the sensor range has no nadir, so the night has no minimum either
     const minNightGlucose = hypos && hypos.length && hypos.every((h) => h.min != null) ? Math.min(...hypos.map((h) => h.min)) : null;
-    let hypoQtcRisk = 'none',
+    /* §∅ · the risk word is null when the pair was not assessed, and `hypoQtcReason` says why. The old
+       word was 'none', which a reader of the export takes for "no risk"; the true negative is 'clear'. */
+    let hypoQtcRisk = /** @type {string|null} */ (null),
+      hypoQtcReason = /** @type {string|null} */ (null),
       hypoQtcNote = /** @type {string|null} */ (null);
-    if (qtc != null) {
+    if (qtc == null) {
+      hypoQtcReason = 'qtc-absent';
+      hypoQtcNote = 'The ECG export carries no QTc, so the hypo⟷QTc pattern is not assessed.';
+    } else {
       if (nNocturnalHypo > 0 && qtcProlonged) {
         hypoQtcRisk = 'elevated';
         hypoQtcNote =
@@ -2515,13 +2528,14 @@
           (scoped ? 'on the ECG night. The pair is watched on the same night.' : 'on this (possibly different) night. Keep aligned-night data to watch the pair.') +
           partlyNote;
       } else if (nNocturnalHypo == null) {
+        hypoQtcReason = scopeReason || 'hypo-cadence-unmeasured';
         hypoQtcNote = 'QTc ' + qtc + ' ms within range. ' + noCount.charAt(0).toUpperCase() + noCount.slice(1) + ', so the hypo⟷QTc pattern is not assessed.';
       } else {
         hypoQtcRisk = 'clear';
         hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos ' + window_ + (partly ? ' — the rest of the night was not measured.' : ' — the hypo⟷QTc arrhythmic pattern is absent.');
       }
     }
-    return { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote };
+    return { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcReason, hypoQtcNote };
   }
 
   // ─── daypart variability (CV by time-of-day) — mirrors Lingo's overnight/morning/
@@ -3909,6 +3923,8 @@
           leveled: r.sessionCorr && r.sessionCorr.leveled,
           deDrifted: r.sessionCorr && r.sessionCorr.deDrifted,
           offsetsMgdl: r.sessionCorr ? r.sessionCorr.offsets : [],
+          // a null offset is a wear with no median; the reason ships only beside one
+          ...(r.sessionCorr && r.sessionCorr.offsetsReason ? { offsetsReason: r.sessionCorr.offsetsReason } : {}),
           globalMedian: r.sessionCorr ? r.sessionCorr.globalMedian : null,
           note: 'leveling aligns each wear median to the global median (between-sensor step removal); de-drift removes the within-wear linear trend (experimental). Both reference-free, off unless enabled.'
         },
@@ -4133,6 +4149,8 @@
                   qrsDurMs: f.morph.qrsDur,
                   stLevelUv: f.morph.stLevel,
                   hypoQtcRisk: f.morph.hypoQtcRisk,
+                  // null = assessed; otherwise the reason why the risk above is null
+                  hypoQtcRiskReason: f.morph.hypoQtcReason == null ? null : f.morph.hypoQtcReason,
                   nocturnalHypos: f.morph.nNocturnalHypo,
                   nadirMgdl: f.morph.minNightGlucose,
                   /* §∅ F2 — `nocturnalHypos` above counts the ECG night only. The two lines below say what
@@ -4287,6 +4305,7 @@
       flatRuns = 0,
       longestMin = 0,
       from = 0;
+    // a check that did not run counted nothing: the two counts leave as null below, never as 0
     if (flatJudged)
       for (let i = 1; i <= T.length; i++) {
         if (i < T.length && V[i] === V[i - 1] && (T[i] - T[i - 1]) / 60000 <= gapMin) continue;
@@ -4309,8 +4328,8 @@
       cadenceMin: cad,
       expected: cad == null ? null : Math.round(spanMin / cad) + 1,
       flatJudged: flatJudged,
-      flatReadings: flatReadings,
-      flatRuns: flatRuns,
+      flatReadings: flatJudged ? flatReadings : null,
+      flatRuns: flatJudged ? flatRuns : null,
       longestSteadyMin: flatJudged ? Math.round(longestMin) : null,
       // `detected: null` is a record the clip test could not judge, and it carries the reason
       railReason: cs.detected == null ? cs.reason || 'clip-test-not-run' : null,

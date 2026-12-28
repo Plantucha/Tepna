@@ -2242,6 +2242,31 @@
       T.eq('an ECG hour with no low inside it reads qtc-only, not elevated', fLate.morph.hypoQtcRisk, 'qtc-only');
       T.eq('CONTROL · the ECG hour that holds the low still reads elevated', fNear.morph.hypoQtcRisk, 'elevated');
 
+      /* An ECG export with intervals and no QTc: the reason goes from the read to the page and to the
+         export, and the page never prints the word `null`. */
+      if (realHypoQtcRead) {
+        var noQtc = ecgJson(Date.UTC(2026, 5, 10, 2, 0, 0), { durSec: 3600 });
+        delete noQtc.morphology.intervals.qtcBazett;
+        var rNoQ = fusionFixture();
+        rNoQ.fusion = cap.computeFusion(rNoQ, noQtc);
+        T.eq('an ECG export with no QTc gives a null risk and its reason', JSON.stringify([rNoQ.fusion.morph.hypoQtcRisk, rNoQ.fusion.morph.hypoQtcReason]), '[null,"qtc-absent"]');
+        cap.renderFusion(rNoQ);
+        var pageNoQ = plain(els.fusionBody ? els.fusionBody.innerHTML : els.fusionCard.innerHTML);
+        T.ok('…the page prints a dash for it', /hypo⟷QTc \u2014/.test(pageNoQ), pageNoQ.slice(-900));
+        T.ok('…and says that the pattern is not assessed', pageNoQ.indexOf('carries no QTc, so the hypo⟷QTc pattern is not assessed') >= 0 && !/QTc: null/.test(pageNoQ), pageNoQ.slice(-900));
+        var fx = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: CGM0, source: 'synthetic' };
+        for (var fi = 0; fi < 288; fi++) {
+          fx.tMs.push(CGM0 + fi * 300000);
+          fx.vMgdl.push(110 + 8 * Math.sin(fi / 20));
+        }
+        var rx = env.GLUDSP.analyze(fx, null, {});
+        rx.fusion = rNoQ.fusion;
+        var outNoQ = JSON.stringify(env.GLUDSP.glucoBuildSummaryExport(rx, {}));
+        T.ok('…and the export carries the null beside the reason', outNoQ.indexOf('"hypoQtcRisk":null,"hypoQtcRiskReason":"qtc-absent"') >= 0);
+        rx.fusion = fNear;
+        T.ok('CONTROL · an assessed pair exports its word and no reason', JSON.stringify(env.GLUDSP.glucoBuildSummaryExport(rx, {})).indexOf('"hypoQtcRisk":"elevated","hypoQtcRiskReason":null') >= 0);
+      }
+
       /* 10h · F3 · the impulse is a SAME-NIGHT claim. The reader is held at `elevated` here, so the
          leg tests the guard on the event and nothing else. */
       box.GLUDSP.hypoQtcRead = function () {
@@ -96753,7 +96778,7 @@
 
       // The QTc read beside it: a night nobody searched is never `clear`
       var q = G.hypoQtcRead;
-      T.eq('no count and a QTc in range → not assessed', q(null, 420, 450, 470, 'M').hypoQtcRisk, 'none');
+      T.eq('no count and a QTc in range → not assessed', q(null, 420, 450, 470, 'M').hypoQtcRisk, null);
       T.ok('…and the note says why', /could not be counted/.test(q(null, 420, 450, 470, 'M').hypoQtcNote), String(q(null, 420, 450, 470, 'M').hypoQtcNote));
       T.eq('…with a null count, not 0', JSON.stringify(q(null, 420, 450, 470, 'M').nNocturnalHypo), 'null');
       T.eq('no count and a long QTc → the QTc alone', q(null, 480, 450, 470, 'M').hypoQtcRisk, 'qtc-only');
@@ -96762,8 +96787,152 @@
       T.ok('CONTROL · a searched night with none and a long QTc says so', /no nocturnal hypos were measured/.test(q([], 480, 450, 470, 'M').hypoQtcNote), '');
       T.eq('CONTROL · a low beside a long QTc is elevated', q([{ min: 52 }], 480, 450, 470, 'M').hypoQtcRisk, 'elevated');
       T.eq('CONTROL · a low beside a QTc in range is hypo-only', q([{ min: 52 }], 420, 450, 470, 'M').hypoQtcRisk, 'hypo-only');
-      T.eq('CONTROL · no QTc reads nothing', JSON.stringify([q([{ min: 52 }], null, 450, 470, 'M').hypoQtcRisk, q([{ min: 52 }], null, 450, 470, 'M').hypoQtcNote]), '["none",null]');
+      T.eq(
+        'no QTc is no answer, and the reason names the QTc',
+        JSON.stringify([q([{ min: 52 }], null, 450, 470, 'M').hypoQtcRisk, q([{ min: 52 }], null, 450, 470, 'M').hypoQtcReason]),
+        '[null,"qtc-absent"]'
+      );
       T.eq('CONTROL · the nadir is the lowest episode', q([{ min: 60 }, { min: 52 }], 480, 450, 470, 'M').minNightGlucose, 52);
+    });
+
+    /* Residue `2026-12-28-three-absent-glucodex-values-read-as-an-answer`: a check that did not run,
+       a wear with no median and a QTc that never came each published a value a reader takes for a
+       finding. Each one is null here, with its reason beside it. */
+    group('GlucoDex — a check that did not run, a wear with no median and an absent QTc are null with a reason', 'glucodex-dsp · glucodex-app · absence · §∅', function (T) {
+      var G = env.GLUDSP;
+      if (!G || typeof G.analyze !== 'function' || !G.sqCensus) {
+        T.skip('GLUDSP.analyze available', 'glucodex-dsp.js is not executed by this lane');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 0, 0, 0);
+      // `wears` = [{ n, level }], 60 min apart inside a wear, 24 h between two wears: a wear of 8 readings is kept and has no median
+      function rec(wears) {
+        var f = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' },
+          t = T0;
+        wears.forEach(function (w) {
+          for (var i = 0; i < w.n; i++) {
+            f.tMs.push(t);
+            f.vMgdl.push(w.level + 8 * Math.sin((2 * Math.PI * i) / 24));
+            t += 3600000;
+          }
+          t += 24 * 3600000;
+        });
+        return f;
+      }
+      var J = JSON.stringify;
+
+      // 1 · THE FLAT CHECK. At one reading in 60 min it does not run, so it has no count.
+      function flat(stepMin) {
+        var f = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' };
+        for (var i = 0; i < 300; i++) {
+          f.tMs.push(T0 + i * stepMin * 60000);
+          f.vMgdl.push(110);
+        }
+        return G.sqCensus(f, stepMin, { detected: false, floor: { saturated: false }, ceiling: { saturated: false } });
+      }
+      var coarse = flat(60),
+        fine = flat(5);
+      T.eq('a flat check that did not run has no run count and no reading count', J([coarse.flatRuns, coarse.flatReadings]), '[null,null]');
+      T.eq('CONTROL · the same 300 equal readings at 5 min are one run of 300', J([fine.flatRuns, fine.flatReadings]), '[1,300]');
+      if (G.signalQuality) {
+        var cell = G.signalQuality({ daily: [], sqCensus: coarse }).channels.cgm.flatline;
+        T.eq('the cell carries the two nulls', J([cell.value, cell.runs, cell.readings]), '[null,null,null]');
+        T.ok('…with the reason beside them', /^cadence-too-coarse/.test(cell.reason || ''), cell.reason);
+      }
+
+      // 2 · LEVELING. A wear under 10 readings has no median, so nothing moves it.
+      var LEV = { levelSessions: true };
+      var mixed = G.analyze(
+        rec([
+          { n: 120, level: 100 },
+          { n: 8, level: 160 },
+          { n: 120, level: 140 }
+        ]),
+        null,
+        LEV
+      );
+      T.eq('ANTI-VACUITY · three wears, and the middle one has no median', J([mixed.nSessions, mixed.sessions[1].median]), '[3,null]');
+      T.eq('the wear with no median has no offset', J(mixed.sessionCorr.offsets[1]), 'null');
+      T.ok('…and the two others keep a signed one', mixed.sessionCorr.offsets[0] > 0 && mixed.sessionCorr.offsets[2] < 0, J(mixed.sessionCorr.offsets));
+      T.eq('…so the record was leveled', mixed.sessionCorr.leveled, true);
+      T.ok('…with a reason that counts the wear left alone', /^no-median: 1 of 3 wears/.test(mixed.sessionCorr.offsetsReason || ''), String(mixed.sessionCorr.offsetsReason));
+      var brief = G.analyze(
+        rec([
+          { n: 8, level: 100 },
+          { n: 8, level: 120 },
+          { n: 8, level: 140 }
+        ]),
+        null,
+        LEV
+      );
+      T.eq(
+        'ANTI-VACUITY · no wear of the short record has a median',
+        J(
+          brief.sessions.map(function (s) {
+            return s.median;
+          })
+        ),
+        '[null,null,null]'
+      );
+      T.eq('a record where no wear moved was not leveled', brief.sessionCorr.leveled, false);
+      T.eq('…and holds no offset', J(brief.sessionCorr.offsets), '[null,null,null]');
+      T.ok('…with the reason', /^no-median: 3 of 3 wears/.test(brief.sessionCorr.offsetsReason || ''), String(brief.sessionCorr.offsetsReason));
+      var whole = G.analyze(
+        rec([
+          { n: 120, level: 100 },
+          { n: 120, level: 140 }
+        ]),
+        null,
+        LEV
+      );
+      T.eq('CONTROL · a record whose wears all have a median gives no reason', J([whole.sessionCorr.leveled, whole.sessionCorr.offsetsReason]), '[true,null]');
+      var level = G.analyze(rec([{ n: 120, level: 100 }]), null, LEV);
+      T.eq('CONTROL · a wear already at the global median keeps a measured 0', J([level.sessionCorr.leveled, level.sessionCorr.offsets]), '[true,[0]]');
+      var drift = G.analyze(
+        rec([
+          { n: 120, level: 100 },
+          { n: 8, level: 160 }
+        ]),
+        null,
+        { deDrift: true }
+      );
+      T.eq('CONTROL · with leveling off no wear is shifted, so 0 is the shift of each', J(drift.sessionCorr.offsets), '[0,0]');
+      function corrOf(r) {
+        var x = G.glucoBuildSummaryExport(r, {}),
+          hit = null;
+        Object.keys(x).forEach(function (k) {
+          if (x[k] && x[k].sessionCorrections) hit = x[k].sessionCorrections;
+        });
+        return hit || {};
+      }
+      var xs = corrOf(brief);
+      T.eq('the export carries the refusal', J([xs.leveled, xs.offsetsMgdl]), '[false,[null,null,null]]');
+      T.ok('…and its reason', /^no-median/.test(xs.offsetsReason || ''), J(xs));
+      T.eq('CONTROL · a whole record exports no reason key', J([corrOf(whole).leveled, 'offsetsReason' in corrOf(whole)]), '[true,false]');
+
+      // 3 · THE HYPO AND QTc READ. No QTc is no answer, and neither is a night nobody searched.
+      var q = G.hypoQtcRead,
+        none = q([{ min: 52 }], null, 450, 470, 'M', { reason: null }),
+        noSpan = q(null, 420, 450, 470, 'M', { reason: 'ecg-span-unknown' });
+      T.eq('an absent QTc has no risk word', none.hypoQtcRisk, null);
+      T.eq('…and a reason', none.hypoQtcReason, 'qtc-absent');
+      T.ok('…and a note that says so', /carries no QTc/.test(none.hypoQtcNote || '') && /not assessed/.test(none.hypoQtcNote || ''), String(none.hypoQtcNote));
+      T.eq('…and it keeps the lows it did count', none.nNocturnalHypo, 1);
+      T.eq('an ECG night with no span is named by its own reason', J([noSpan.hypoQtcRisk, noSpan.hypoQtcReason]), '[null,"ecg-span-unknown"]');
+      T.eq('a caller with no scope gets the cadence reason', q(null, 420, 450, 470, 'M').hypoQtcReason, 'hypo-cadence-unmeasured');
+      T.eq('CONTROL · a searched night in range reads clear, with no reason', J([q([], 420, 450, 470, 'M').hypoQtcRisk, q([], 420, 450, 470, 'M').hypoQtcReason]), '["clear",null]');
+      T.eq('CONTROL · a long QTc with no count still answers for the QTc', J([q(null, 480, 450, 470, 'M').hypoQtcRisk, q(null, 480, 450, 470, 'M').hypoQtcReason]), '["qtc-only",null]');
+
+      // 4 · THE PAGE. Private to the app, so it is pinned as source text.
+      var src = (env.sources || {})['glucodex-app.js'] || '';
+      if (!src.trim()) T.skip('glucodex-app.js in env.sources', 'sources not provided in this runner');
+      else {
+        T.eq('each risk word on the page is read through the null-safe key', (src.match(/\}\[(?:m|f\.morph)\.hypoQtcRisk \?\? 'none'\]/g) || []).length, 3);
+        T.eq('…and no lookup takes the bare value', (src.match(/\}\[(?:m|f\.morph)\.hypoQtcRisk\]/g) || []).length, 0);
+        T.ok('an absent risk is neutral in the table, not a warning', src.indexOf("(f.morph.hypoQtcRisk ?? 'none') === 'none' ? 'neutral'") >= 0);
+        T.ok('the wear card counts the wears that leveling left alone', src.indexOf('(sc.offsets || []).filter((o) => o == null).length') >= 0);
+        T.ok('…and never says "Both off" while leveling is on', /nUnleveled\s*\? 'Leveling is on, but no wear carries a median/.test(src));
+      }
     });
 
     group('GlucoDex GH-2/G4 — a day row names its coverage', 'glucodex-dsp · absence · coverage', function (T) {
