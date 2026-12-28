@@ -441,6 +441,7 @@
 
     const subs = [
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => sdnnGrade(v, r) },
+      { v: r.longRec ? r.dispPn : r.pnn50, fmt: (v) => v.toFixed(1) + ' %', label: 'pNN50', cls: (v) => (v >= 15 ? 'ok' : v >= 5 ? 'warn' : 'bad') },
       /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
          the epochs behind it; an entered or awake-measured value needs no such count. */
       {
@@ -500,6 +501,7 @@
       `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h overnight' : r.durMin == null ? 'length unmeasured' : r.durMin + ' min'}</div>` +
       `<div class="readiness-score" style="color:${css}">${shown}</div>` +
       `<div class="readiness-tier">${hero.tier}</div>` +
+      `<div class="rs-label">${r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording'}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
       `<div class="readiness-note">${ageNote}</div>` +
       (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
@@ -521,57 +523,6 @@
 
   // ── Projected ANS Age card REMOVED 2026-06-21 (external-review WP-A): a population
   //    age regression. VO₂ (research depth) + apnea-risk screen remain in the dashboard.
-
-  // ── SECONDARY HERO: VALIDATED HRV BENCH (time-domain + Poincaré) ─────────────────
-  //    Fills the #heroTop secondary slot (vacated by the removed ANS-age card) with
-  //    the node's validated HRV bench — RMSSD/SDNN/SD1/SD2/pNN50/QTc. Reuses the
-  //    .proj-card heroTop styling; no new CSS needed beyond the shared vocabulary.
-  function renderHrvBench(r) {
-    const top = $('heroTop');
-    if (!top || !r) return;
-    let host = $('heroBenchEcg');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'heroBenchEcg';
-      host.className = 'proj-grid';
-      top.appendChild(host);
-    }
-    const rm = r.dispRm,
-      sd = r.dispSd,
-      sd1 = r.sd1,
-      sd2 = r.sd2,
-      pn = r.longRec ? r.dispPn : r.pnn50;
-    const qtc = r.morph && r.morph.delin && r.morph.delin.valid ? r.morph.delin.qtcBazett : null;
-    /* The card takes its class from the one grading function, so it cannot disagree with the hero,
-       the tile or the table row. With no class the card keeps its own border and the value keeps the
-       body colour, and the unit line names the reason (an absent rMSSD is not a bad one, §∅). */
-    const grade = rmssdGrade(rm, r);
-    const word = { ok: 'good', warn: 'warn', bad: 'bad' }[grade.cls];
-    const sev = word ? 'proj-' + word : '';
-    const vc = word ? 'proj-val-' + word : '';
-    const eb = (l) => (typeof evBadge === 'function' ? evBadge(l) : '');
-    const qtcLim = global.ECGUI.qtcLimits(r.profile);
-    const f = (lbl, sub, val, unit, cls) =>
-      `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
-    const st = (lbl, val, unit, cls) =>
-      `<div class="proj-stat ps-${cls}"><span class="ps-label">${eb(lbl)}${lbl}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
-    host.innerHTML =
-      `<div class="proj-card ${sev}">` +
-      `<div class="proj-header"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span class="proj-title">HRV Bench · Time-Domain</span>` +
-      `<span class="proj-badge proj-good">validated</span></div>` +
-      `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone) · ${grade.tier}</div></div>` +
-      `<div class="proj-waterfall">` +
-      f('SDNN', 'norm 50–100 ms', sd, 'ms', sdnnGrade(sd, r).replace('ok', 'good')) +
-      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', r.hrvLowConfidence ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
-      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', r.hrvLowConfidence ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
-      `</div>` +
-      `<div class="proj-extra">` +
-      st('pNN50', pn, '%', r.hrvLowConfidence ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
-      st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, qtcLim.warn, qtcLim.bad).replace('ok', 'good')) +
-      `</div>` +
-      `<div class="proj-subline">Standard HRV measures (Task Force 1996). QTc is experimental: its QT has not been checked against expert marks.</div>` +
-      `</div>`;
-  }
 
   // ── body-composition derivations ─────────────────────────────────────────────────
   function renderProfileDerived() {
@@ -640,12 +591,11 @@
 
   // ── orchestration entry ──────────────────────────────────────────────────────────
   function render(r) {
-    $('heroTop').style.display = 'grid';
+    $('heroTop').style.display = 'block';
     $('sec-profile').style.display = 'block';
     $('profilePanel').style.display = 'block';
     personalize(r);
     renderHero(r);
-    renderHrvBench(r);
     if (_dexPanel) _dexPanel.refresh();
     else renderProfileDerived(r);
   }
@@ -692,6 +642,6 @@
     }
   }
 
-  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, renderHrvBench, onInput, toggle, rmssdGrade, sdnnGrade, hrvTrend };
+  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, rmssdGrade, sdnnGrade, hrvTrend };
   Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle });
 })(window);

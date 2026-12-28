@@ -272,6 +272,18 @@ export const ALLOW = [
   },
 
   {
+    file: 'ecgdex-hrv-render.js',
+    match: 'more.innerHTML = html',
+    reason:
+      'the two trends of the HR Variability page. trend prints literal titles, evBadge markup of two literal labels, and lineChart over the numbers of the 5-minute windows. The two formatters give Number.toFixed and a literal unit. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-hrv-render.js',
+    match: 'dist.innerHTML = html',
+    reason:
+      'the distribution of the beat intervals. histogram prints coordinates and axis values that it calculates from finite numbers, and literal markup. The badge label is a literal. No file name reaches it.'
+  },
+  {
     file: 'hrvdex-render.js',
     match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score'",
     reason:

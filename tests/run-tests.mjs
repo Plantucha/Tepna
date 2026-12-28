@@ -3289,8 +3289,10 @@ function readDocs() {
   const wanted = [
     'dex-badges.css',
     'dex-ui.css',
+    'ecgdex-workstation.css',
     'dex-ui-render.js',
     'ecgdex-night-render.js',
+    'ecgdex-hrv-render.js',
     'OxyDex Reference.html',
     'ECGDex Reference.html',
     'PpgDex Reference.html',
