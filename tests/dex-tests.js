@@ -108079,6 +108079,16 @@
         ck.runs[0].done(CA, 'page');
         ck.api.select('1000000');
         T.eq(n + ' · a click on A in the list, then the ECG of B alone: B has none', [ck.drew.indexOf('list') >= 0, first(load(ck, 5000000))], [true, null]);
+        // rule 1 stands before the stamps: a file of a drop goes to the ECG of that drop, also after its result
+        var dr = world(),
+          jd = dr.job(1000000),
+          RD = night(1000000),
+          lateD = dr.read(n, jd);
+        dr.start(jd);
+        dr.runs[0].done(RD, 'page');
+        dr.at = IN_B;
+        lateD();
+        T.eq(n + ' · a file of a drop, after the result and with no overlap: that result has it, and it does not wait', [first(RD), dr.api.slots()], [IN_B[0], [null, null, null]]);
         var em = world();
         em.at = IN_B;
         em.file(n);
