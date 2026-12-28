@@ -145896,12 +145896,22 @@
         T.ok(f + ' · every metric-value tile carries an evidence badge (sanctioned path)', bare === 0, bare ? bare + ' bare value tile(s)' : 'all badged');
       });
       /* A file whose tiles the guard cannot read passes the leg above with a count of 0. Each such file
-         names here the statement that draws its mark, so "all badged" stands for something it read. */
+         names here statements that draw its marks, so "all badged" stands for something it read. The
+         page groups hold the other marks. The text is read with its comments out: a line in a comment draws nothing. */
       var MARK_LINES = {
         'dex-ui-render.js': null, // the menu and the page switch: it prints no number
-        'ecgdex-night-render.js': /<a class="tl-name" href="#\$\{def\.to\}"><span>\$\{def\.name\} \$\{badge\(def\.ev\)\}/,
-        'ecgdex-hrv-render.js': /if \(q\.badge\) name\.append\(' ', q\.badge\.cloneNode\(true\)\);/,
-        'ecgdex-beats-render.js': /U\.ovTile\('pulse', name, label, /
+        'ecgdex-night-render.js': {
+          'the name of a lane': /<a class="tl-name" href="#\$\{def\.to\}"><span>\$\{def\.name\} \$\{badge\(def\.ev\)\}/,
+          'a count in the list of the night': /<li><a href="#\$\{to\}"><b>[^\n]*<\/b>[^\n]* \$\{badge\(ev\)\}<\/a><\/li>/
+        },
+        'ecgdex-hrv-render.js': {
+          'a row of the table': /if \(q\.badge\) name\.append\(' ', q\.badge\.cloneNode\(true\)\);/,
+          'the title of the beat distribution': /<div class="mini-h">\$\{badge\('Mean RR'\)\}Beats per bin/
+        },
+        'ecgdex-beats-render.js': { 'a count tile': /U\.ovTile\('pulse', name, label, / }
+      };
+      var uncommented = function (s) {
+        return s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^[ \t]*\/\/.*$/gm, ' ');
       };
       var unread = BADGE_ENFORCED.filter(function (f) {
         return typeof src[f] === 'string' && valueTiles(src[f]).length === 0;
@@ -145909,7 +145919,11 @@
       T.eq('the files with no tile that the guard can read are the four named ones', unread.slice().sort().join(' '), Object.keys(MARK_LINES).sort().join(' '));
       Object.keys(MARK_LINES).forEach(function (f) {
         if (typeof src[f] !== 'string') return; // the leg above names it
-        if (MARK_LINES[f]) T.ok(f + ' · the statement that draws its mark is there', MARK_LINES[f].test(src[f]), String(MARK_LINES[f]));
+        var marks = MARK_LINES[f];
+        if (marks)
+          Object.keys(marks).forEach(function (what) {
+            T.ok(f + ' · the statement that draws the mark is there: ' + what, marks[what].test(uncommented(src[f])), String(marks[what]));
+          });
         else T.ok(f + ' · it prints no measured number, so it owes no mark', !/toFixed|\bev-|-val\b/.test(src[f]), 'a number or a value class is in the file now');
       });
       if (typeof src['ecgdex-render.js'] === 'string')
