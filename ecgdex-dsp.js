@@ -3848,9 +3848,26 @@
      BEFORE beat k, so it is read at the next beat. `dropouts` holds `[from, to]` spans in seconds. `marks` is OPTIONAL and LAST:
      without it `hrSeries` is as before. The band-pass keeps the held values, so events and index do
      not move. */
+  /* ── WHICH STRETCH IS A HOLE FOR THE SURGE SEARCH (board #29918 to #29920) ─────────────────────
+     The search walks the KEPT beats, so its mask has one entry for each kept beat. `nnRes.spansGap` has
+     one entry for each beat BEFORE the confidence filter, so one removed beat moved every later hole to
+     the wrong beat. `nnSpansGap` is in the right frame and is still the wrong mask: it is 1 after each
+     single removed beat, and the search then leaves out 110 s for a hole of two seconds.
+     A hole is a stretch of more than `GAP_S` with no KEPT beat. That is each dropout, because the kept
+     beats around it are at least as far apart. It is also a long run of removed beats: the search holds
+     one interval through that run, so it cannot see a surge there, whatever the cause was. Entry 0 is
+     the stretch before the first kept beat. */
+  /** @param {ArrayLike<number>} tt @returns {Uint8Array} */
+  function surgeHoles(tt) {
+    const mask = new Uint8Array(tt.length);
+    for (let k = 0; k < tt.length; k++) if (tt[k] - (k ? tt[k - 1] : 0) > GAP_S) mask[k] = 1;
+    return mask;
+  }
+  /* `marks.span` holds the first and the last beat BEFORE the filter, in seconds. `activeSec` counts the
+     beats between those two, so the index needs them to leave out a run of removed beats at an end. */
   /** @param {any} nn @param {any} tt @param {any} [activeSec] @param {any} [spansGap]
       @param {{ corrected: ArrayLike<number>, noTrust: ArrayLike<number>,
-      dropouts?: number[][], removed?: ArrayLike<number> } | null} [marks] */
+      dropouts?: number[][], removed?: ArrayLike<number>, span?: number[] } | null} [marks] */
   function detectCVHR(nn, tt, activeSec, spansGap, marks) {
     const N = nn.length;
     /* REFUSE (§2.6). `index: 0` IS the exported `cvhrIndex`, and 0 reads as "we looked for cyclic
@@ -3897,8 +3914,11 @@
          `if (times[k] - times[k-1] > GAP_S) spansGap[k] = 1`). Second `s` sits between beats j and
          j+1, so the entry that describes it is `spansGap[j + 1]`, not `spansGap[j]` — indexing the
          pre-gap beat would have marked the dropout COVERED and left the fix inert. */
-      covered[s] = spansGap && spansGap[Math.min(j + 1, N - 1)] ? 0 : 1;
+      covered[s] = spansGap && (spansGap[Math.min(j + 1, N - 1)] || (spansGap[0] && s <= tt[0])) ? 0 : 1;
     }
+    /* A second inside a real dropout. Without `marks.dropouts` each hole is one. */
+    const lost = new Uint8Array(M);
+    for (let s = 0; s < M; s++) lost[s] = (marks && marks.dropouts ? marks.dropouts.some((d) => s > d[0] && s <= d[1]) : !covered[s]) ? 1 : 0;
     let coveredSec = 0;
     for (let s = 0; s < M; s++) coveredSec += covered[s];
     /* ── §∅ · THE EXCLUSION IS THE MIRROR OF THE DECISION WINDOW ─────────────────────────────────
@@ -4066,7 +4086,18 @@
        hardest on the records where the exclusion is widest. `activeSec` is beat-covered time, and
        the seconds this widen adds to the holes are beat-covered seconds beside them, so the two are
        one population and the subtraction is sound. */
-    const excludedSec = Math.max(0, contamSec - (M - coveredSec));
+    /* `activeSec` never held the seconds of a dropout, so they are not subtracted again. It DOES hold a
+       long run of removed beats: those beats are in the list that it was summed over. */
+    const span = marks && marks.span ? marks.span : null;
+    let neverActiveSec = 0;
+    for (let s = 0; s < M; s++) if (!covered[s] && (lost[s] || (span && s <= span[0]))) neverActiveSec++;
+    /* The grid ends at the last kept beat. A long run of removed beats after it was not searched. */
+    let tailSec = 0;
+    if (span && span[1] - tEnd > GAP_S) {
+      tailSec = span[1] - tEnd;
+      for (const d of (marks && marks.dropouts) || []) tailSec -= Math.max(0, Math.min(d[1], span[1]) - Math.max(d[0], tEnd));
+    }
+    const excludedSec = Math.max(0, contamSec - neverActiveSec) + Math.max(0, tailSec);
     const baseSec = activeSec > 0 ? activeSec : tEnd;
     const denomSec = Math.max(0, baseSec - excludedSec);
     /* A RECORD THE EXCLUSION SWALLOWS OWES A NAMED REFUSAL, NOT A LOW NUMBER. Measured over 350
@@ -4112,8 +4143,7 @@
     const hrAbsent = [];
     const hrAbsentSec = { dropout: 0, 'untrusted-beats': 0 };
     for (let s = 0; s < M; s++) {
-      const lost = marks && marks.dropouts ? marks.dropouts.some((d) => s > d[0] && s <= d[1]) : !covered[s];
-      const why = lost ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
+      const why = lost[s] ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
       hrOut[s] = why ? null : sm[s];
       if (!why) continue;
       hrAbsentSec[why]++;
@@ -4121,6 +4151,20 @@
       if (last && last.reason === why && last.to === s - 1) last.to = s;
       else hrAbsent.push({ from: s, to: s, reason: why });
     }
+    /* THE SECONDS THAT THE SEARCH LEFT OUT, as spans, so the surge lane can show them. "No surge" and
+       "not searched" look the same without them. Each span holds a hole and the seconds beside it whose
+       decision reads the hole. The cause is `dropout` where the span holds one. A hole at the
+       end of the night has no 72 s before it: the search treats that place as the end of the record. */
+    /** @type {{ from: number, to: number, reason: string }[]} */
+    const skipped = [];
+    for (let s = 0; s < M; s++) {
+      if (!contam[s]) continue;
+      const last = skipped[skipped.length - 1];
+      if (last && last.to === s - 1) last.to = s;
+      else skipped.push({ from: s, to: s, reason: 'untrusted-beats' });
+      if (lost[s]) skipped[skipped.length - 1].reason = 'dropout';
+    }
+    if (span && span[1] - tEnd > GAP_S) skipped.push({ from: M, to: Math.floor(span[1]), reason: tailSec < span[1] - tEnd ? 'dropout' : 'untrusted-beats' });
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
        own tsc pin: an OPTIONAL property on this return blocks TypeScript's subtype reduction, so
        every refusal return above becomes a live union member and `.denomSec` stops existing. The
@@ -4136,7 +4180,8 @@
       excludedSec,
       reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null,
       hrAbsent,
-      hrAbsentSec
+      hrAbsentSec,
+      skipped
     };
   }
 
@@ -5971,9 +6016,14 @@
 
     prog(92, 'CVHR / apnea detection…');
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
-    /* §∅ — `nnRes.spansGap` was already on hand here and simply not passed; `epochEngine` takes
-       the same mask a thousand lines up. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved });
+    /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
+      corrected: nnCorr,
+      noTrust: nnNoTrust,
+      dropouts: dropoutSpans,
+      removed: nnRemoved,
+      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined
+    });
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
@@ -6494,7 +6544,7 @@
         resSeries: cvhr.resSeries,
         denomSec: cvhr.denomSec,
         // absent on a refusal: that series is empty, so it has no second to give a cause for
-        ...(cvhrRaw.hrAbsentSec ? { hrAbsent: cvhrRaw.hrAbsent, hrAbsentSec: cvhrRaw.hrAbsentSec } : {}),
+        ...(cvhrRaw.hrAbsentSec ? { hrAbsent: cvhrRaw.hrAbsent, hrAbsentSec: cvhrRaw.hrAbsentSec, skipped: cvhrRaw.skipped } : {}),
         ...(cvhr.reason ? { reason: cvhr.reason } : {})
       },
       hrvStab,
@@ -9432,6 +9482,7 @@
     ecgCaptureOrigin: _ecgCaptureOrigin, // which writer produced a file, decided from its name alone — the text of the two is identical
     attachEcgSidecars, // the one attach body for `_ECGRUNS` / `_ECGSEAMS` — the app's worker road calls it
     detectCVHR,
+    surgeHoles,
     beatHeights,
     mainWaveDirection,
     detectOriented,
