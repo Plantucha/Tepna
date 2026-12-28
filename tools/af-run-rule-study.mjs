@@ -510,7 +510,7 @@ export function headerCensus(sets) {
     for (const id of recordIds(sets[set].list)) {
       try {
         const { rule } = headOf(io, id);
-        byRule[set][rule] = (byRule[set][rule] || 0) + 1;
+        byRule[set][rule] = (byRule[set][rule] || 0) + 1; // absence-ok: a tally, the first record of a rule counts from 0
       } catch (e) {
         unread.push({ record: set + '/' + id, why: e.message });
       }
@@ -529,7 +529,7 @@ export function censusLines(c) {
         .join(', ') || 'none usable')
   );
   const why = new Map();
-  for (const u of c.unread) why.set(u.why, (why.get(u.why) || 0) + 1);
+  for (const u of c.unread) why.set(u.why, (why.get(u.why) || 0) + 1); // absence-ok: a tally, the first record of a reason counts from 0
   return [...lines, 'headers that the tool cannot use: ' + c.unread.length, ...[...why].map(([w, n]) => '  ' + n + ' · ' + w)];
 }
 
