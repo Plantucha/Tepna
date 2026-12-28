@@ -998,6 +998,18 @@
    },
    "note": "the CONSUMER the ADEV-curve residue said was owed before the curve shipped (2026-09-21-adev-curve-not-exported-by-either-node): it RE-DERIVES the published slope from the published curve (log-log OLS over exactly those points) and looks for a KNEE by fitting each half of the ladder. Criterion: the published slope must be the fit over the published curve within 1.96\u00b7slopeSE \u2014 FAIL names both numbers; a KNEE is SHORTFALL (the headline held, a named sub-population \u2014 one half of the ladder \u2014 did not), never FAIL; an export carrying no curve (pre-2026-09-22) is NOT_RUN, never a pass. 19 plants; the cmd is a scratch \u03c4\u207b\u00b9 ladder, corpus-free."
   },
+  "tools/af-run-rule-study.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/af-run-rule-study.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for gate `af-run-rule-study`: the count of plan gates (R1 benefit, R2 cost for records, R3 cost for windows) that a run rule for the AF screen of ECGDex misses on two open sets. Population = records read of records expected, so a partial set reads UNKNOWN and never PASS; too few base alarms read UNDERPOWERED; no set named is NOT_RUN with exit 2. The tool changes no code under test and writes no file. scope: internal."
+  },
   "tools/af-screen-rhythm-study.mjs": {
    "bin": "decides",
    "status": "adopted",
