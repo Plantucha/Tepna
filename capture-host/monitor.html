@@ -1541,6 +1541,8 @@ function deviceForStream(key){
 
 // ══ View routing ══
 let VIEW = 'overview';
+// The workbench links to one view of this page, for example `#storage`. Any other hash opens the overview.
+function viewOfHash(h){ const v = String(h||'').slice(1); return ['scope','devices','settings','storage','nights'].includes(v) ? v : 'overview'; }
 function showView(v){
   VIEW = v;
   document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active', el.id==='view-'+v));
@@ -6208,7 +6210,7 @@ loadBuild();
 (function boot(){
   loadState()
     .then(()=>{ document.body.removeAttribute('data-conn');
-                showView('overview'); setInterval(pollState, 5000); setInterval(analyze, 900); })
+                showView(viewOfHash(location.hash)); setInterval(pollState, 5000); setInterval(analyze, 900); })
     .catch((e)=>{                       // box down / restarting / network blip — keep trying, and SAY SO
       /* `#streamgrid` does not exist in this file — the `|| document.body` fallback made the dead
          selector invisible, so this "surface the waiting state" path surfaced nothing. Marked on
