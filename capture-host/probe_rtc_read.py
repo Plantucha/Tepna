@@ -198,16 +198,16 @@ def clock_offset_s(rtc: dict, host) -> float:
     return (ring - host).total_seconds()
 
 
-async def read_clock(address: str) -> int:
+async def read_clock(address: str, adapter: str | None = None) -> int:
     """--clock: ONE GET_INFO read → the ring's RTC vs the host, as a signed offset. This is the pull-side
     drift check the differential probe proved possible: run it any time to see how far the free-running
     RTC has wandered since the last 0xC0 push (the daemon re-pushes 6-hourly)."""
     import datetime as _dt
 
-    async with BleakClient(address, timeout=25.0) as c:
+    async with BleakClient(address, timeout=25.0, bluez={"adapter": adapter} if adapter else {}) as c:
         ch = Chan(c)
         await ch.start()
-        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH, b"", 0), response=False)
+        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH), response=False)
         await asyncio.sleep(0.5)
         payload = await ch.ask(oxyii.OP_GET_INFO, 1)
         host = _dt.datetime.now().replace(microsecond=0)
@@ -228,12 +228,12 @@ async def read_clock(address: str) -> int:
         return 0
 
 
-async def main(address: str, gap: float) -> int:
-    async with BleakClient(address, timeout=25.0) as c:
+async def main(address: str, gap: float, adapter: str | None = None) -> int:
+    async with BleakClient(address, timeout=25.0, bluez={"adapter": adapter} if adapter else {}) as c:
         ch = Chan(c)
         await ch.start()
         # handshake per oxyii live path
-        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH, b"", 0), response=False)
+        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH), response=False)
         await asyncio.sleep(0.5)
         first = {}
         for name, op in READS.items():
@@ -243,7 +243,6 @@ async def main(address: str, gap: float) -> int:
         t0 = monotonic()
         await asyncio.sleep(gap)
         actual = monotonic() - t0
-        changed_any = False
         outcomes: dict[str, str] = {}
         for name, op in READS.items():
             a, b = first[name], await ch.ask(op, 2)
@@ -253,13 +252,12 @@ async def main(address: str, gap: float) -> int:
                 continue
             d = diff(a, b, actual)
             if d:
-                changed_any = True
                 print(f"  {name}: {len(d)} change(s) across {actual:.1f}s")
                 for line in d:
                     print(line)
             else:
                 print(f"  {name}: BYTE-IDENTICAL across {actual:.1f}s — no clock in this reply")
-        if not changed_any:
+        if not {"candidate", "changed"} & set(outcomes.values()):
             print("\n  VERDICT: no read opcode carries the RTC — pull-time does not exist on this surface.")
         # One line, the object, after the prose — the verdict a machine reads (VERDICT-CONTRACT §1).
         print(json.dumps(verdict_object(outcomes, actual)))
@@ -274,6 +272,7 @@ if __name__ == "__main__":
         sys.exit("probe_rtc_read: bleak is not installed — this probe needs a radio stack")
     ap = argparse.ArgumentParser()
     ap.add_argument("--address", required=True)
+    ap.add_argument("--adapter", help="hciN: the radio that the ring is bonded to (default: the BlueZ default)")
     ap.add_argument("--gap", type=float, default=10.0)
     ap.add_argument(
         "--clock",
@@ -283,5 +282,5 @@ if __name__ == "__main__":
     args = ap.parse_args()
     require_free_link()
     if args.clock:
-        sys.exit(asyncio.run(read_clock(args.address)))
-    sys.exit(asyncio.run(main(args.address, args.gap)))
+        sys.exit(asyncio.run(read_clock(args.address, args.adapter)))
+    sys.exit(asyncio.run(main(args.address, args.gap, args.adapter)))
