@@ -198,8 +198,9 @@
       more.closest('.card').hidden = !html;
     }
     if (dist) {
-      const html = histogram(r.nnMeasured);
-      dist.innerHTML = html && `<div class="mini-h">${badge('Mean RR')}Beats per bin of 1/128 s</div>${html}`;
+      const svg = histogram(r.nnMeasured),
+        html = svg && `<div class="mini-h">${badge('Mean RR')}Beats per bin of 1/128 s</div>${svg}`;
+      dist.innerHTML = html;
       dist.closest('.card').hidden = !html;
     }
   }
