@@ -285,7 +285,7 @@
     ea1c: { label: 'Est. HbA1c', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'ADAG estimated HbA1c — (mean+46.7)/28.7' },
     cv: { label: 'CV', unit: '%', goodDirection: 'down', depth: 'basic', evidence: 'validated', cite: 'Coefficient of variation — stability threshold <36% (consensus 2019)' },
     tir: { label: 'Time in Range', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'TIR 70–180 mg/dL — primary CGM consensus metric (2019)' },
-    titr: { label: 'Tight Range', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'TITR 70–140 mg/dL — tight-range target (2023 consensus)' },
+    titr: { label: 'Tight Range', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'TITR 70–140 mg/dL — tight range (2023 consensus on trial metrics)' },
     tbr1: { label: 'TBR 54–69', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Time below range (low) — consensus metric' },
     tbr2: { label: 'TBR <54', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Time below range (very low) — consensus metric' },
     tar1: { label: 'TAR 181–250', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Time above range (high) — consensus metric' },

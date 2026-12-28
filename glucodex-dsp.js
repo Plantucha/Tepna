@@ -354,13 +354,42 @@
   /* A vendor event row that states a new sensor went on (Dexcom Clarity `Sensor Change`, `Sensor Start`). */
   const _SENSOR_CHANGE_RE = /sensor[\s_-]*(change|start|insert|replac)/i;
 
+  /* The row that names the columns: the last row above the first reading with a time word and a glucose word or
+     a glucose unit in two different cells. A title row stood above it in some exports, and the parser read the
+     title as the header, so no column had a name. With no such row the first row keeps that part. */
+  const _HEAD_TIME_RE = /time|date|stamp/i;
+  const _HEAD_GLUCOSE_RE = /gluco|mg\s*\/\s*dl|mmol\s*\/\s*l/i;
+  // a column that the file names as another quantity is never glucose, however well its numbers fit
+  const _HEAD_OTHER_RE = /insulin|carb|ketone|\brate\b|\btrend\b|duration/i;
+  // "Glucose and Trend" holds both, and the number in it is the glucose
+  const _HEAD_WITH_TREND_RE = /(\band\b|[&+])\s*trend\b|\btrend\s*(\band\b|[&+])/i;
+  const _headOther = (cell) => _HEAD_OTHER_RE.test(cell.replace(_HEAD_WITH_TREND_RE, ' '));
+  const _headGlucose = (cell) => _HEAD_GLUCOSE_RE.test(cell) && !_headOther(cell);
+  function headerCells(rows, delim) {
+    let found = null;
+    for (const line of rows) {
+      const cells = line.split(delim).map((x) => x.trim().replace(/^["']|["']$/g, ''));
+      if (cells.some((x) => isFinite(_gNumCell(x)) || _gCensorSide(x)) && cells.some((x) => isFinite(parseTimestamp(x)))) break;
+      const t = cells.findIndex((x) => _HEAD_TIME_RE.test(x));
+      if (t >= 0 && cells.some((x, c) => c !== t && _headGlucose(x))) found = cells;
+    }
+    return found || (rows[0] || '').split(delim).map((x) => x.trim().replace(/^["']|["']$/g, ''));
+  }
+
+  /* A finger-stick value that a person typed in to calibrate the sensor. Dexcom Clarity writes it in the
+     glucose column with the event type `Calibration`. Only a column whose header names a type or an event says
+     what a row is: a note with the words "finger stick" stands beside a true sensor reading. */
+  const _CALIBRATION_RE = /^(calibration|finger[\s-]?stick)$/i;
+  const _typeColumns = (head) => head.map((x, c) => (/type|event/i.test(x) && !/note|comment/i.test(x) ? c : -1)).filter((c) => c >= 0);
+  const _isCalibrationRow = (cells, typeCols) => typeCols.some((c) => _CALIBRATION_RE.test((cells[c] || '').trim().replace(/^["']|["']$/g, '')));
+
   // Find which column is the glucose value & which is the timestamp.
   function locateColumns(rows, delim) {
     // Scan up to ~40 rows; a glucose column is mostly numeric in a physiologic band,
     // a timestamp column parses as a date.
     const sample = rows.slice(0, Math.min(rows.length, 60));
     const ncol = Math.max(...sample.map((r) => r.split(delim).length));
-    const headCells = (sample[0] || '').split(delim);
+    const headCells = headerCells(sample, delim);
     let tsCol = -1,
       gCol = -1,
       gScore = -1;
@@ -415,7 +444,8 @@
          DECLARED the column, and the declaration cannot be outvoted by a lucky integer column —
          but only a column that is still mostly numeric may claim the bonus, so a text column
          with a glucose-ish header cannot win. */
-      const gHead = /gluco/i.test((headCells[c] || '').trim());
+      if (_headOther(headCells[c] || '')) continue;
+      const gHead = _headGlucose(headCells[c] || '');
       /* A `Low` or `High` cell is a reading (`_gCensorSide`), so it counts toward the share that makes
          a column the glucose column: a file that opens on two hours of `Low` is still a CGM file, and
          the 60 % bar over numbers alone refused it whole. Three numbers stay a floor, so a column of
@@ -443,9 +473,11 @@
        or this parser cannot read the file. Name the absence and let the caller refuse.
        `sample.length < 3` is its own reason, because 'no glucose column' over two rows is a verdict
        about a population too small to decide - an examined-nothing answer wearing a finding's words. */
-    if (sample.length < 3) return { tsCol, gCol, reason: 'too-few-rows-to-locate-columns' };
+    const gName = gCol < 0 ? '' : headCells[gCol] || '';
+    const typeCols = _typeColumns(headCells);
+    if (sample.length < 3) return { tsCol, gCol, gName, typeCols, reason: 'too-few-rows-to-locate-columns' };
     const miss = (tsCol < 0 ? ['timestamp'] : []).concat(gCol < 0 ? ['glucose'] : []);
-    return { tsCol, gCol, reason: miss.length ? miss.join('-and-') + '-column-not-found' : null };
+    return { tsCol, gCol, gName, typeCols, reason: miss.length ? miss.join('-and-') + '-column-not-found' : null };
   }
 
   function parseCSV(text) {
@@ -453,8 +485,9 @@
     // drop fully blank lines
     const nonEmpty = lines.filter((l) => l.trim().length);
     if (nonEmpty.length < 2) throw new Error('File has too few rows to be a CGM export.');
-    const delim = detectDelimiter(nonEmpty[0]);
-    const { tsCol, gCol, reason: colReason } = locateColumns(nonEmpty, delim);
+    // a title with no separator in it says nothing about the separator
+    const delim = detectDelimiter(nonEmpty.find((l) => /[,;\t]/.test(l)) || nonEmpty[0]);
+    const { tsCol, gCol, gName, typeCols, reason: colReason } = locateColumns(nonEmpty, delim);
     /* A named refusal, never a borrowed column (CLAUDE.md §∅ - a discontinuity refuses). The reason
        travels on the Error, so a caller reads it without parsing prose; the message is what the reader
        sees, and it names the pair this parser needs. */
@@ -510,7 +543,7 @@
        in `stamp`, because the stamp is well formed and the file is what failed. `change` counts a
        sensor-change row whose stamp did not parse, for either cause (F3): that row declared a wear
        boundary, and the wear pass never hears of it. */
-    const rowsDropped = { value: 0, stamp: 0, dayOrder: 0, change: 0 };
+    const rowsDropped = /** @type {{ value: number, stamp: number, dayOrder: number, change: number, calibration?: number }} */ ({ value: 0, stamp: 0, dayOrder: 0, change: 0 });
     /* GS-1 · a sensor-change row has an empty glucose cell, like a meal row, so it used to vanish with them.
        The file DECLARES that wear boundary, so the parser keeps its stamp and `detectSessions` splits there. */
     const declaredChanges = [];
@@ -537,6 +570,11 @@
           else rowsDropped.change++;
         }
         continue; // header / non-numeric / a cell that is not a number at all
+      }
+      // the field is there only in a file that holds such a row
+      if (_isCalibrationRow(cells, typeCols)) {
+        rowsDropped.calibration = (rowsDropped.calibration || 0) + 1; // absence-ok: a tally starts at 0
+        continue;
       }
       const tRaw = (cells[tsCol] || '').trim();
       const tParsed = _ckParse(tRaw, tsOpts); // file-locked order (not the per-row parseTimestamp default)
@@ -573,6 +611,20 @@
       errOrder.reason = DAY_ORDER_CONTRADICTORY;
       errOrder.rowsDropped = rowsDropped;
       throw errOrder;
+    }
+    if (T.length < 10 && rowsDropped.calibration) {
+      const errStick = /** @type {Error & { reason?: string, rowsDropped?: object }} */ (
+        new Error(
+          'This export holds ' +
+            rowsDropped.calibration +
+            ' finger-stick or calibration values, and GlucoDex does not read those as sensor readings. ' +
+            T.length +
+            ' sensor readings remain, which is under the 10 it needs (reason: finger-stick-only).'
+        )
+      );
+      errStick.reason = 'finger-stick-only';
+      errStick.rowsDropped = rowsDropped;
+      throw errStick;
     }
     if (T.length < 10) throw new Error('Parsed only ' + T.length + ' valid readings — is this a CGM CSV with a timestamp + glucose column?');
 
@@ -613,7 +665,9 @@
     const med = median(Vs);
     let unit = 'mg/dL',
       vals = Vs;
-    if (med < 30) {
+    /* The unit that the file declares for the column decides where the values allow both. A median of 32 is a
+       very high glucose in mmol/L; as mg/dL it is under the range of each CGM, which starts at 40. */
+    if (med < 30 || (med < 40 && /mmol/i.test(gName))) {
       unit = 'mmol/L';
       vals = Vs.map((v) => v * MGDL_PER_MMOL);
     } // normalise everything to mg/dL internally
@@ -718,6 +772,10 @@
   const WARMUP_MAX_MIN = 120;
   const WARMUP_POST_MIN = 120;
   const WARMUP_FLOOR_MIN = 20;
+  /* A slower stretch: six equal steps in a row are a step and not lost readings. The CGMs that this parser
+     reads store a reading at least every 15 min, so a wider spacing is a set of spot checks. */
+  const SLOW_RUN_MIN = 6;
+  const SLOW_STEP_MAX_MIN = 20;
   /* GQ-1 (report 251 M1) · a wear opens at the first cell, after a gap of WEAR_BOUNDARY_MIN, and at each
      sensor change the file DECLARES. The declared arm was absent: `detectSessions` split the session at a
      declared change, and this pass did not hear of it, so a new sensor with no gap before it kept its
@@ -803,6 +861,33 @@
       gV = new Float64Array(N),
       gF = new Int8Array(N);
 
+    /* A STRETCH WITH A SLOWER STEP IS NOT A ROW OF GAPS. One median step serves the whole grid, so a 15-min
+       stretch in a 5-min file kept one cell in three, and its hours had a third of their weight in the mean and
+       the time in range. A run of SLOW_RUN_MIN or more equal steps, each wide enough to be a long gap here and
+       none over SLOW_STEP_MAX_MIN, is the step of the sensor there: the cells between its readings are bridged
+       and are no gap (`held`). A hole between two such runs is judged against their own step. */
+    const slow = new Uint8Array(n); // by the reading that closes the hole: 1 = a slower step, 2 = a short gap in one
+    const slowStepAt = new Float64Array(n);
+    for (let a = 1; a < n; ) {
+      const d0 = (tMs[a] - tMs[a - 1]) / 60000;
+      let b = a + 1;
+      if (d0 >= gapThresh && d0 <= SLOW_STEP_MAX_MIN) {
+        while (b < n && Math.abs((tMs[b] - tMs[b - 1]) / 60000 - d0) <= d0 * 0.25) b++;
+        if (b - a >= SLOW_RUN_MIN) {
+          for (let k = a; k < b; k++) {
+            slow[k] = 1;
+            slowStepAt[k] = d0;
+          }
+        }
+      }
+      a = b;
+    }
+    for (let a = 2; a < n - 1; a++) {
+      if (!slow[a] && slow[a - 1] === 1 && slow[a + 1] === 1 && (tMs[a] - tMs[a - 1]) / 60000 < 2.5 * Math.min(slowStepAt[a - 1], slowStepAt[a + 1])) slow[a] = 2;
+    }
+    const held = new Uint8Array(N);
+    const owner = new Int32Array(N).fill(-1); // the raw reading that owns each cell
+
     // pointer walk through raw samples
     let j = 0,
       cj = 0;
@@ -823,8 +908,10 @@
         gapR = Math.abs(tR - t) / 60000;
       if (Math.min(gapL, gapR) <= step * 0.75) {
         gV[i] = gapL <= gapR ? vL : vR; // snap to the real reading
+        owner[i] = gapL <= gapR ? j : k;
         gF[i] = FLAG.OK;
-      } else if (t > tL && t < tR && (tR - tL) / 60000 < gapThresh) {
+      } else if (t > tL && t < tR && ((tR - tL) / 60000 < gapThresh || slow[k])) {
+        if (slow[k] === 1) held[i] = 1;
         const f = (t - tL) / (tR - tL);
         gV[i] = vL + (vR - vL) * f;
         gF[i] = FLAG.GAP; // short gap → interpolate
@@ -843,6 +930,8 @@
         const dC = Math.abs(cens[cj].tMs - t) / 60000;
         if (dC <= step * 0.75 && dC <= Math.min(gapL, gapR)) {
           gV[i] = NaN;
+          owner[i] = -1;
+          held[i] = 0;
           gF[i] = cens[cj].side === 'low' ? FLAG.BELOW : FLAG.ABOVE;
           censOwns[cj] = 1;
         }
@@ -860,10 +949,14 @@
        `truncated`, as every other reading there is. */
     const offBelow = new Uint8Array(N),
       offAbove = new Uint8Array(N);
+    const repeats = (Array.isArray(parsed.clockSeams) ? parsed.clockSeams : []).filter((sm) => sm.stepMin < 0).map((sm) => [sm.tMs, sm.tMs - sm.stepMin * 60000]);
+    const inRepeat = (ms) => repeats.some((w) => ms >= w[0] && ms < w[1]);
     for (let q = 0; q < cens.length; q++) {
       if (censOwns[q]) continue;
       const k = Math.round((cens[q].tMs - gridT0) / stepMs);
-      if (k < 0 || k >= N || gF[k] === FLAG.BELOW || gF[k] === FLAG.ABOVE) continue;
+      if (k < 0 || k >= N) continue;
+      // in an hour that the clock repeats, the second row on a censored cell is a second hour, not the same one
+      if ((gF[k] === FLAG.BELOW || gF[k] === FLAG.ABOVE) && !inRepeat(cens[q].tMs)) continue;
       if (cens[q].side === 'low') offBelow[k] = 1;
       else offAbove[k] = 1;
     }
@@ -976,6 +1069,26 @@
       warmupWears++;
     }
 
+    /* THE HOUR THAT THE CLOCK REPEATS HOLDS TWO PASSES IN ONE SET OF CELLS. The grid has one cell for each
+       civil time, so one pass owned the cells and the other left every figure with no word. `second` keeps the
+       readings that own no cell there, at most one for each cell. The mean, the spread, the percentiles and the
+       time in range count them. The figures that read the order of the cells cannot. A cell that the warm-up
+       or the compression pass takes out takes its second reading out too: `secondIn` below, after both. */
+    const second = /** @type {{ i: number, v: number }[]} */ ([]);
+    if (repeats.length) {
+      const owns = new Uint8Array(n);
+      for (let i = 0; i < N; i++) if (owner[i] >= 0) owns[owner[i]] = 1;
+      const free = [];
+      for (let q = 0; q < n; q++) if (!owns[q] && inRepeat(tMs[q])) free.push(q);
+      for (let i = 0, p = 0; i < N && p < free.length; i++) {
+        while (p < free.length && tMs[free[p]] < gT[i] - step * 0.75 * 60000) p++;
+        if (p < free.length && Math.abs(tMs[free[p]] - gT[i]) <= step * 0.75 * 60000) {
+          second.push({ i, v: vMgdl[free[p]] });
+          p++;
+        }
+      }
+    }
+
     // ── compression lows (positional artifact: sleeping on the sensor) ──
     // v1.1 span detector, per critique: a SUSTAINED non-physiologic nocturnal dip
     // (≥~25 min) during sleep hours that is inconsistent with its surrounding 2-h
@@ -1065,6 +1178,8 @@
       }
     }
 
+    const secondIn = second.filter((x) => gF[x.i] !== FLAG.WARMUP && gF[x.i] !== FLAG.COMPRESSION);
+
     /* count gaps — BOTH gap classes count as gap/inactive time, so pctActive / gapMin keep their
        previous meaning exactly (only analyzability changes below).
        G3 (GX-1): a run of ONE cell used to count in `gapMin` and not in `gaps`, so a record of
@@ -1074,8 +1189,10 @@
       gapCells = 0,
       run = 0;
     const _isGap = (f) => f === FLAG.GAP || f === FLAG.GAP_LONG;
+    let heldCells = 0;
     for (let i = 0; i < N; i++) {
-      if (_isGap(gF[i])) {
+      if (gF[i] === FLAG.GAP && held[i]) heldCells++;
+      if (_isGap(gF[i]) && !held[i]) {
         run++;
         gapCells++;
       } else {
@@ -1119,6 +1236,10 @@
       gV,
       gF,
       N,
+      second: secondIn,
+      secondOut: second.length - secondIn.length,
+      // minutes filled between the readings of a stretch with a slower step; 0 = no such stretch
+      slowStepMin: cadence == null ? null : Math.round(heldCells * cadence),
       // §5.1 — null when the record fitted; an object naming what was dropped when it did not.
       // Absence of the field is not evidence of completeness for a consumer written before this.
       truncated,
@@ -2729,6 +2850,7 @@
        (an adapter's) stands when the caller passes none. */
     const _ow = opts.warmupMin == null || opts.warmupMin === '' ? null : +opts.warmupMin;
     const c = clean(_ow != null && isFinite(_ow) && _ow > 0 ? Object.assign({}, frame, { warmupMin: _ow }) : frame, progress);
+    const gV0 = c.second.map((x) => c.gV[x.i]);
     // sensor-bias calibration: shift the whole series by a lab-A1c-derived offset (mg/dL)
     if (biasOffset) {
       for (let i = 0; i < c.N; i++) c.gV[i] = Math.max(20, c.gV[i] + biasOffset);
@@ -2745,7 +2867,12 @@
     // RAW means pre-CLEANING (warm-up, gaps, compression), not pre-absence: an absent reading is not
     // at the clip rail, and `Math.min` over a null reads 0, which is a floor no sensor reported.
     const clampSat = detectClampSaturation(frame.vMgdl);
-    const core = coreMetrics(ana.vals, _censoredIn(c, null), c.unit);
+    // the second pass of a repeated hour takes the same correction as the cell it shares
+    const secondV = c.second.map((x, q) => {
+      const d = c.gV[x.i] - gV0[q];
+      return Math.max(20, x.v + (Number.isFinite(d) ? d : biasOffset || 0)); // absence-ok: no lab calibration is a shift of nothing, and the result states the null offset
+    });
+    const core = coreMetrics(ana.vals.concat(secondV), _censoredIn(c, null), c.unit);
     /* GD-2 · a bridged short-gap cell (`FLAG.GAP`) is interpolated, and `_ana` admits it, so it sits inside
        `n`, the mean, the GMI and the TIR share. The record states how many of its `n` cells the sensor read
        and how many the bridge drew. Reduced coverage annotates: no figure changes, and a consumer reads the
@@ -2839,6 +2966,18 @@
          came from a producer that does not look; `[]` and a 0 count say the parser looked. */
       clockSeams: Array.isArray(frame.clockSeams) ? frame.clockSeams : null,
       duplicateStamps: frame.duplicateStamps || null,
+      // null when no hour repeats; else the readings that share a cell with the other pass
+      repeatedHour:
+        c.second.length || c.secondOut
+          ? {
+              readings: c.second.length,
+              leftOut: c.secondOut,
+              note: 'leftOut = readings on a cell that is a warm-up or a compression low. The compression detector reads one pass of the hour, so a compression low that is only in the other pass still counts.',
+              countedIn: 'mean, SD, CV, GMI, percentiles and time in range',
+              leftOutOf: 'variability, risk indices, events, day parts and the 24-h profile'
+            }
+          : null,
+      slowStepMin: c.slowStepMin,
       outOfRange:
         c.belowCells == null || c.aboveCells == null
           ? null
@@ -3541,6 +3680,8 @@
         // GZ-1 F2 · null = the producer never looked; [] = the parser found no change of stated offset
         clockSeams: r.clockSeams || null,
         duplicateStamps: r.duplicateStamps || null,
+        ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
+        ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
         outOfRangeNote:
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
@@ -4120,6 +4261,8 @@
         // GZ-1 F2 · null = the producer never looked; [] = the parser found no change of stated offset
         clockSeams: r.clockSeams || null,
         duplicateStamps: r.duplicateStamps || null,
+        ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
+        ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
         outOfRange: r.outOfRange || null,
         // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
