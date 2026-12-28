@@ -316,7 +316,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="ph">
   <div class="ph-eyebrow">CPAPDex &#x2014; Technical Reference</div>
   <h1 class="ph-title">Therapy Pressure, Leak<br><span>&amp; Residual Events</span></h1>
-  <p class="ph-desc">Reference for every metric CPAPDex reads from a PAP machine&#x2019;s nightly therapy log &#x2014; definitions, formulas, expected ranges, and the evidence base behind each. Most headline numbers are <strong>device-scored</strong> events the machine&#x2019;s firmware produced (ingested as ground truth, not recomputed), augmented by direct channel statistics and a few flow-derived and oximetry-lane metrics CPAPDex computes itself. Companion to the analyzer output; not a substitute for your prescribing clinician&#x2019;s review.</p>
+  <p class="ph-desc">Reference for every metric CPAPDex reads from a PAP machine&#x2019;s nightly therapy log &#x2014; definitions, formulas, expected ranges, and the evidence base behind each. Most headline numbers are <strong>device-scored</strong> events the machine&#x2019;s firmware produced (ingested, not recomputed), augmented by direct channel statistics and a few flow-derived and oximetry-lane metrics CPAPDex computes itself. Companion to the analyzer output; not a substitute for your prescribing clinician&#x2019;s review.</p>
   <div style="margin:16px 0 18px;display:flex;flex-direction:column;gap:10px">
     <div class="co co-w"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>Important:</strong> CPAP machine-reported events are scored by proprietary firmware and may differ from manual scoring. The difference is substantial and sustained &#x2014; machine-vs-manual gaps of ~10/h persisting across 12 months (Ni &amp; Thomas 2022) &#x2014; and automated detection undercounts flow-based events versus manual waveform review (Reiter 2016: 4.4/h automated vs 7.3/h manual); agreement versus PSG varies by device and algorithm, with central events detected far less reliably than obstructive ones (Richter 2024 review; Richter 2023, single-device data). <strong>AHI values from CPAP logs are not equivalent to attended polysomnography</strong> and are not a diagnosis. Residual indices also become unreliable when mask leak is high (see Large Leak %). Use these readings to track your own therapy and inform a clinician conversation &#x2014; not to change therapy on your own.</div></div>
     <div class="ev-legend-strip">
@@ -416,8 +416,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 </div>
 
 <div class="rs" id="events">
-<div class="sh"><div class="si hr">&#x26A1;</div><div><div class="st">Residual Events</div><div class="sd">Machine-scored respiratory events during therapy &#x2014; the device firmware is ground truth here</div></div></div>
-<div class="co co-w"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>Firmware-scored.</strong> The indices below are counted by the machine&#x2019;s own EVE/CSL event scoring; they may differ from manual PSG scoring and tend to <em>undercount</em>. They also become untrustworthy when leak is high &#x2014; always read Residual AHI alongside Large Leak %. Target on therapy is generally an AHI &lt;&#x202F;5.</div></div>
+<div class="sh"><div class="si hr">&#x26A1;</div><div><div class="st">Residual Events</div><div class="sd">Respiratory events during therapy &#x2014; scored by the device firmware, not reviewed by a person</div></div></div>
+<div class="co co-w"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>Firmware-scored.</strong> The indices below are counted by the machine&#x2019;s own EVE/CSL event scoring; they may differ from manual PSG scoring and tend to <em>undercount</em>. They also become untrustworthy when leak is high &#x2014; always read Residual AHI alongside Large Leak %. Target on therapy is generally an AHI &lt;&#x202F;5. The limits in this section are for adults. Children have lower limits, and CPAPDex asks for no age.</div></div>
 <div class="mg">
 <div class="mc">
   <div class="mh"><div class="mi"><span class="ma">Residual AHI</span><span class="mf">Apnea&#x2013;Hypopnea Index on Therapy</span></div><span class="mt tc">Core</span></div>
@@ -663,7 +663,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <div class="nt-wrap"><table class="nt">
     <thead><tr><th>Key</th><th>Label</th><th>Grade</th><th>Depth</th><th>Basis (registry)</th></tr></thead>
     <tbody>
-    <tr><td class="fmt-m">deviceMode</td><td>Device Mode</td><td>Measured</td><td>Core</td><td>Therapy mode DECLARED by the device (STR.edf OPERATING_MODE) &#x2014; ground truth vs the inferred classifyMode</td></tr>
+    <tr><td class="fmt-m">deviceMode</td><td>Device Mode</td><td>Measured</td><td>Core</td><td>Therapy mode DECLARED by the device (STR.edf OPERATING_MODE) &#x2014; the declared mode, not the inferred classifyMode</td></tr>
     <tr><td class="fmt-m">deviceRera</td><td>Device RERA (/hr)</td><td>Measured</td><td>Advanced</td><td>Respiratory-effort-related arousals per hour &#x2014; the device daily summary (STR.edf RIN). The same device events, read from the EVE annotations, give reraIndex</td></tr>
     <tr><td class="fmt-m">deviceCsr</td><td>Device CSR (%)</td><td>Measured</td><td>Advanced</td><td>Cheyne-Stokes respiration scored by the device, as a share of therapy time (STR.edf CSR minutes / Duration minutes) &#x2014; a cross-check on CPAPDex&#x2019;s own CSR</td></tr>
     <tr><td class="fmt-m">deviceCsrMin</td><td>Device CSR Time (min)</td><td>Measured</td><td>Advanced</td><td>Minutes of Cheyne-Stokes respiration scored by the device for the day (STR.edf CSR, as written)</td></tr>
