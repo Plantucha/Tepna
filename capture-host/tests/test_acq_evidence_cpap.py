@@ -18,6 +18,7 @@ import asyncio
 import logging
 import collections
 import json
+import types
 
 import acq_evidence as ae
 import acq_evidence_cpap as cpap
@@ -743,7 +744,7 @@ def test_the_controller_forwards_the_writer_to_the_pump():
 
     async def _drive(out):
         c = CS.LiveStreamController(
-            object(),
+            types.SimpleNamespace(unregister=lambda _key: None),  # a stream that ends drops its cards
             connect,
             lambda: {"masterPairKey": "aa" * 32, "clientId": "cid"},
             dict,
