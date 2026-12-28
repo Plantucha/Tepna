@@ -116987,6 +116987,212 @@
       T.eq('…and says so in the denominator', none.measuredSec, 0);
     });
 
+    /* The mutation run of #9284 left these rules with no test that can fail. Each series is made up, at one
+       sample per second. A row names the seconds as `value x count`; `-` is a second with no sample. */
+    group('OxyDex dsp · the ODI rule at its limits, and the numbers that a profile refuses, by value', 'oxydex-dsp · odi · absence', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      T.ok(
+        'ANTI-VACUITY · the detector and the three limit helpers are present',
+        !!B && [B.detectDesatEvents, B.detectDesatEventsGated, B.oxyWithout, B.oxyProfileLimitBlock, B.oxySummaryWithout].every((f) => typeof f === 'function')
+      );
+      if (!B || typeof B.oxyWithout !== 'function') return;
+      var series = function (row) {
+        return ('97x60 ' + row).split(' ').reduce(function (s, part) {
+          var p = part.split('x');
+          return s.concat(Array(+p[1]).fill(p[0] === '-' ? null : +p[0]));
+        }, []);
+      };
+      // start-end, and [the stretches of the event] when it has more than one
+      var show = function (events) {
+        return events
+          .map(function (e) {
+            return e.startIdx + '-' + e.endIdx + (e.stretches ? ' [' + e.stretches.list.map((q) => q.startIdx + '-' + q.endIdx).join(' ') + ']' : '');
+          })
+          .join('; ');
+      };
+      var opt = function (drop, more) {
+        return Object.assign({ dropPct: drop, exitPct: drop }, more);
+      };
+      var raw = function (row, o) {
+        return show(B.detectDesatEvents(series(row), o));
+      };
+      var gated = function (row, o) {
+        var g = B.detectDesatEventsGated(series(row), o, null);
+        return show(g) + ' left out ' + g.leftOut.n;
+      };
+
+      // the ten low seconds
+      T.eq('a second with no sample is not one of the ten low seconds', raw('94x3 95x1 -x1 95x1 90x4 -x1 90x1 -x1 90x3', opt(3)), '');
+      T.eq('a fall of ten seconds counts when the record ends in it', raw('94x10', opt(3, { twoSides: false })), '60-69');
+      T.eq('…and with the close on one sample', raw('92x10', opt(3, { closeRule: 'sample' })), '60-69');
+
+      T.eq('nine low seconds before the next fall do not reach the ten, so they do not join the event', raw('94x10 95x10 84x9 87x3 83x12 97x60', opt(3)), '60-70; 92-104');
+
+      // where a stretch starts and ends
+      T.eq('the second stretch starts at its first low sample', raw('93x3 94x10 93x3 92x2 97x2 92x3', opt(4)), '73-82');
+      T.eq('a short second stretch does not borrow seconds from before it', raw('93x3 95x9 94x1 95x1 92x9', opt(3, { twoSides: false })), '');
+      T.eq('the gate keeps the second stretch from its first low sample', gated('93x3 95x8 93x2 95x2 93x1', opt(3, { minSec: 0 })), '71-74 left out 0');
+      T.eq('a stretch goes on through a second with no sample', raw('-x1 93x1 -x1 93x1 95x9 -x2 90x1', opt(3, { minSec: 0 })), '61-75 [61-64 75-75]');
+
+      // the split of two falls: a rise of 3 above the floor, then a fall to the limit
+      T.eq('a rise of exactly 3 splits two falls, and the first ends where the rise starts', raw('90x12 93x5 90x12 97x60', opt(3)), '60-72; 77-89');
+
+      // the close
+      T.eq('a rise to 1 below the baseline closes the event', raw('94x1 96x1 94x1 96x1 94x1', opt(3, { minSec: 0 })), '62-63; 64-64');
+      T.eq('one low second before the samples stop is one event at a minimum of 0 s', raw('93x1 -x2', opt(3, { minSec: 0 })), '60-62');
+
+      // the self-gate over an event of two stretches
+      T.eq('two stretches that both fail the self-gate leave one event out', gated('93x11 94x10 96x1 89x10', opt(4)), ' left out 1');
+      T.eq(
+        'ANTI-VACUITY · that event has two stretches',
+        B.detectDesatEvents(series('93x11 94x10 96x1 89x10'), opt(4))
+          .map((e) => e.stretches && e.stretches.list.length)
+          .join(),
+        '2'
+      );
+
+      // a rate over a very short time has a floor of 0.01 h
+      var brief = series('93x11 94x10 96x1 89x10');
+      T.eq('30 s of time give the ungated rate over 0.01 h: 1 fall is 100 per hour', B.detectODI(brief, 4, brief.length, null, [60], 30).rateUngated, 100);
+
+      // an age of 0 is no age
+      var rows = Array(2000).fill({ hr: 60, motion: 0, spo2: 96 }),
+        hrv = { rmssd: 2, hrFloor: 60, hrSlope: -0.6 };
+      var vo2 = B.computeVO2maxEstimate(rows, hrv, null, null, 0, true),
+        vo2At49 = B.computeVO2maxEstimate(rows, hrv, null, null, 49, true);
+      T.eq('an age of 0 is the assumed age of 49, and the estimate says so', [vo2.vo2est, vo2.ageAssumed, vo2At49.ageAssumed], [vo2At49.vo2est, true, false]);
+      var zones = function (age) {
+        return B.computeKarvonenZones(rows, hrv, vo2At49, null, null, null, null, age, null, true);
+      };
+      T.eq('…and the zones say so', [zones(0).hrMax, zones(0).ageAssumed, zones(49).ageAssumed], [zones(49).hrMax, true, false]);
+
+      // a copy of the night with null at each refused path
+      var night = {
+        stab: { grade: 'A', cv: 4 },
+        sbii: { sbiiQ: 'Q2', sbii: 7 },
+        poincare: { sd1: 9 },
+        hrv: { sdsd: 3, kept: 1 },
+        summary: { overallScore: 5 },
+        flags: ['f']
+      };
+      var before = JSON.stringify(night);
+      T.eq(
+        'one group: its fields are null, the other fields stay, and an absent part stays absent',
+        JSON.stringify(B.oxyWithout(night, 'classes')),
+        JSON.stringify(Object.assign({}, night, { stab: { grade: null, cv: 4 }, sbii: { sbiiQ: null, sbii: 7 } }))
+      );
+      var noHrv = B.oxyWithout(night, 'hrv');
+      T.eq('a whole part of the group is null', noHrv.poincare, null);
+      T.eq('…a field of a part is null and the part stays', [noHrv.hrv.sdsd, noHrv.hrv.kept], [null, 1]);
+      T.eq('…the summary and the flags stay, for the code that makes them again', JSON.stringify([noHrv.summary, noHrv.flags]), JSON.stringify([night.summary, night.flags]));
+      T.eq('…no key has the name "undefined"', 'undefined' in noHrv, false);
+      T.eq('the night itself does not change', JSON.stringify(night), before);
+
+      // the exported file and its way back
+      var element = function (left) {
+        return B.oxyBuildNightElement({ odi4: { rate: 1, count: 7, artifactExcluded: left } }).odi4;
+      };
+      T.eq(
+        'a night with no fall left out carries no key for it',
+        [element(0), element(3)],
+        [
+          { rate: 1, count: 7 },
+          { rate: 1, count: 7, artifactExcluded: 3 }
+        ]
+      );
+      var record = { date: '2026-01-02', t0Ms: Date.UTC(2026, 0, 1, 22), stats: { n: 25000, meanSpo2: 95 }, odi4: { rate: 1, count: 7 }, newMetrics: { karv: { hrMax: 180 } } };
+      T.eq('the zones of an exported night come back from the file', (B.parseJSONL(JSON.stringify(record))[0] || {}).karv, { hrMax: 180 });
+
+      // the list of refused numbers in the exported file
+      var CLASSES = ['sleepStability.grade', 'sbii.sbiiQ', 'pred3p.pred3pQ', 'summary', 'flags'];
+      var block = B.oxyProfileLimitBlock;
+      T.eq('no limit gives no block', [block(null), block({}), block({ oximetry: { classOk: true } })], [null, null, null]);
+      T.eq('a refused class table names each of its numbers', block({ oximetry: { classOk: false } }), { reason: 'profile-limit', refused: CLASSES });
+      T.eq(
+        'a number that the file names already is not named again',
+        block({ oximetry: { classOk: false } }, { refused: ['sleepStability.grade', 'x'] }).refused,
+        ['sleepStability.grade', 'x'].concat(CLASSES.slice(1))
+      );
+      T.eq('the earlier list stays when no limit is on', block(null, { refused: ['x'] }), { reason: 'profile-limit', refused: ['x'] });
+
+      // the summary without the findings that come from a refused number
+      var without = function (summary, keys) {
+        return B.oxySummaryWithout(Object.assign({}, night, { summary: summary }), keys);
+      };
+      var ranked = [
+          { key: 'nsi', label: 'NSI', score: 8 },
+          { key: 'odi4', label: 'ODI-4', score: 2 }
+        ],
+        full = { ranked: ranked, overallScore: 5 },
+        holed = { ranked: [null].concat(ranked), overallScore: 5 },
+        bare = { overallScore: 5 };
+      T.eq('an absent summary stays absent', without(null, ['nsi']), null);
+      T.ok('a summary with no list stays the same object', without(bare, ['nsi']) === bare);
+      T.ok('a summary with no refused finding stays the same object', without(full, ['ssi']) === full);
+      T.ok('…also with an empty place in the list', without(holed, ['ssi']) === holed);
+      var less = without(full, ['nsi', 'ssi']);
+      T.eq('a refused finding leaves the list, and the score comes from the finding that stays', [less.ranked.map((m) => m.key), less.overallScore], [['odi4'], 2]);
+    });
+
+    /* The mutation run on #9284 left 22 mutants of these four helpers alive, because no group with the tag
+       `oxydex-util` calls them. The groups that do call them carry the tag of the page part they test, so a
+       run on this file never selects them. This group calls the shipped helpers and reads the values. */
+    group('OxyDex util · the ODI band, its shown band, the falls left out and the adult gate, by value', 'oxydex-util · odi · absence', function (T) {
+      var names = ['oxyFallsLeftOut', '_oxyAdult', '_oxyOdiBand', '_oxyOdiShownBand'],
+        src = String((env.sources || {})['oxydex-util.js'] || ''),
+        fns = names.map(function (n) {
+          return (src.match(new RegExp('^function ' + n + '\\([\\s\\S]*?^\\}\\n', 'm')) || [''])[0];
+        });
+      T.eq('ANTI-VACUITY · each helper is read from oxydex-util.js', fns.filter(Boolean).length, names.length);
+      if (fns.filter(Boolean).length !== names.length) return;
+      var make = function (win) {
+        return new Function('window', fns.join('\n') + '\nreturn { left: oxyFallsLeftOut, adult: _oxyAdult, band: _oxyOdiBand, shown: _oxyOdiShownBand };')(win);
+      };
+      var u = make({}),
+        left = function (k, fast) {
+          return u.left({ artifactExcluded: k, artifactFastFall: fast }).join(' | ');
+        };
+
+      // the falls left out: the count and the reason
+      T.eq('no ODI object gives no words', u.left(null).length, 0);
+      T.eq('a null count gives no words', left(null, 2), '');
+      T.eq('a count that is not finite gives no words, also beside a finite fast count', [left(NaN, 2), left(Infinity, 2)].join('/'), '/');
+      T.eq('a count of 0 gives no words, also beside a fast count', left(0, 2), '');
+      T.eq('one fall is singular', left(1, 1), '1 fall left out: faster than 1.5 % per second');
+      T.eq('two reasons give two parts', left(5, 2), '2 falls left out: faster than 1.5 % per second | 3 falls left out: weak or lost pulse signal');
+      T.eq('a reason with 0 falls is not named', left(3, 0), '3 falls left out: weak or lost pulse signal');
+      T.eq('a night stored with a NULL reason names the signal check alone', left(3, null), '3 falls left out: the signal check did not pass');
+      T.eq('…and a night stored with no reason does the same', left(3, undefined), '3 falls left out: the signal check did not pass');
+
+      // the band: under 5, 5 to 15, 15 or more
+      T.eq('an absent rate has no band', [u.band(null), u.band(undefined)].join('/'), '/');
+      T.eq('the limits belong to the band above them', [0, 4.99, 5, 14.99, 15].map(u.band).join(), 'good,good,warn,warn,bad');
+
+      // the shown band: the falls left out cannot make a good band worse without a sign
+      T.eq('an absent ODI, a null rate and a text rate have no band', [u.shown(null), u.shown({ rate: null }), u.shown({ rate: '3' }), u.shown({ rate: NaN })].join('/'), '///');
+      T.eq('no fall left out keeps "good", also with no ungated rate', u.shown({ rate: 3, artifactExcluded: 0 }), 'good');
+      T.eq('a good rate stays good when the ungated rate is good', u.shown({ rate: 3, artifactExcluded: 4, rateUngated: 4 }), 'good');
+      T.eq('a good rate has no band when the ungated rate is not good', u.shown({ rate: 3, artifactExcluded: 4, rateUngated: 6 }), null);
+      T.eq('…and none when the ungated rate is absent', u.shown({ rate: 3, artifactExcluded: 4 }), null);
+      T.eq('a band that is not good stays, with falls left out', u.shown({ rate: 7, artifactExcluded: 4, rateUngated: 20 }), 'warn');
+
+      // the adult gate
+      var under = make({
+          upClassOk: function () {
+            return false;
+          }
+        }),
+        adult = make({
+          upClassOk: function () {
+            return true;
+          }
+        });
+      T.eq('below 18 the class is replaced by the word for "no class"', under.adult('bad', 'none'), 'none');
+      T.eq('…and by an empty text when the caller gives no word', under.adult('bad'), '');
+      T.eq('an adult keeps the class', adult.adult('bad', 'none'), 'bad');
+      T.eq('a page with no profile gate keeps the class', [u.adult('bad', 'none'), make(undefined).adult('bad', 'none')].join(), 'bad,bad');
+    });
+
     /* ABS-2 (ABSENCE-SURVEY-2026-09-22 §7) — the survey repaired these OxyDex render sites, and only legs
        that read the SOURCE TEXT guarded them. This group runs the shipped `renderAll` and
        `renderSmartSummary` in an isolated realm and reads the values that reach a chart or a card. */
