@@ -4858,5 +4858,5 @@ def mutant_shows(work: pathlib.Path, names: list[str], python: pathlib.Path | st
     lost = [n for n in names if n not in shows]
     if lost:
         why = (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1]
-        print(f"    ! {len(lost)} of {len(names)} mutant diff(s) could not be read, first {lost[0]}: {why}", flush=True)
+        print(f"    ! {len(lost)} of {len(names)} mutant diff(s) could not be read, first {lost[0]}: {why}")
     return shows

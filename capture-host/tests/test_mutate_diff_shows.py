@@ -94,10 +94,10 @@ def test_an_unknown_mutant_has_no_entry_and_the_run_says_so(work, capsys):
 
 @pytest.mark.parametrize("cut", ['["b", "+', '["b", "+y[0]', "[1, 2, 3]", "[[], 2]", "7", '["other", "+z"]'])
 def test_a_line_that_is_no_text_is_passed_over_and_its_mutant_is_lost(monkeypatch, capsys, tmp_path, cut):
-    done = types.SimpleNamespace(stdout='["a", "+x"]\n' + cut, stderr="", returncode=-9)
+    done = types.SimpleNamespace(stdout='["a", "+x"]\n' + cut + '\n["c", "+w"]\n', stderr="", returncode=-9)
     monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: done)
-    assert M.mutant_shows(tmp_path, ["a", "b", "c"], sys.executable) == {"a": "+x"}
-    assert "2 of 3 mutant diff(s) could not be read, first b: exit -9" in capsys.readouterr().out
+    assert M.mutant_shows(tmp_path, ["a", "b", "c"], sys.executable) == {"a": "+x", "c": "+w"}
+    assert "1 of 3 mutant diff(s) could not be read, first b: exit -9" in capsys.readouterr().out
 
 
 def test_no_name_starts_no_process_and_many_names_start_one(monkeypatch, capsys, tmp_path):
