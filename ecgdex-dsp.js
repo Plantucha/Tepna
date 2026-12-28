@@ -3909,7 +3909,7 @@
      beats between those two, so the index needs them to leave out a run of removed beats at an end. */
   /** @param {any} nn @param {any} tt @param {any} [activeSec] @param {any} [spansGap]
       @param {{ corrected: ArrayLike<number>, noTrust: ArrayLike<number>,
-      dropouts?: number[][], removed?: ArrayLike<number>, span?: number[] } | null} [marks] */
+      dropouts?: number[][], removed?: ArrayLike<number>, span?: number[], edgeSec?: number } | null} [marks] */
   function detectCVHR(nn, tt, activeSec, spansGap, marks) {
     const N = nn.length;
     /* REFUSE (§2.6). `index: 0` IS the exported `cvhrIndex`, and 0 reads as "we looked for cyclic
@@ -4195,16 +4195,20 @@
     }
     /* THE SECONDS THAT THE SEARCH LEFT OUT, as spans, so the surge lane can show them. "No surge" and
        "not searched" look the same without them. Each span holds a hole and the seconds beside it whose
-       decision reads the hole. The cause is `dropout` where the span holds one. A hole at the
+       decision reads the hole. The cause is `dropout` where the span holds one, and `settling-edge` at the start of a cut record. A hole at the
        end of the night has no 72 s before it: the search treats that place as the end of the record. */
+    /* The settle floor cut the start of the record, and the clock of the beats keeps running through it.
+       So the seconds before the first beat are the floor and no dropout, unless the first beat is late. */
+    const cutSec = (marks && marks.edgeSec) || 0; // absence-ok: a record with no cut start has no edge
+    const edgeTo = cutSec > 0 && tt[0] - cutSec <= GAP_S ? tt[0] : -1;
     /** @type {{ from: number, to: number, reason: string }[]} */
     const skipped = [];
     for (let s = 0; s < M; s++) {
       if (!contam[s]) continue;
       const last = skipped[skipped.length - 1];
       if (last && last.to === s - 1) last.to = s;
-      else skipped.push({ from: s, to: s, reason: 'untrusted-beats' });
-      if (lost[s]) skipped[skipped.length - 1].reason = 'dropout';
+      else skipped.push({ from: s, to: s, reason: s <= edgeTo ? 'settling-edge' : 'untrusted-beats' });
+      if (lost[s] && s > edgeTo) skipped[skipped.length - 1].reason = 'dropout';
     }
     if (span && span[1] - tEnd > GAP_S) skipped.push({ from: M, to: Math.floor(span[1]), reason: tailSec < span[1] - tEnd ? 'dropout' : 'untrusted-beats' });
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
@@ -6068,7 +6072,8 @@
       noTrust: nnNoTrust,
       dropouts: dropoutSpans,
       removed: nnRemoved,
-      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined
+      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined,
+      edgeSec: rec.indexBaseSec
     });
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers

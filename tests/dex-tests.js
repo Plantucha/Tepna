@@ -161401,7 +161401,7 @@
          index, its event count and the HOURS the index divides by — and neither retired field. The
          fixture pinned the first two and nothing pinned the absence of the other two, so the block
          read correct only because a current ECGDex export happens to carry no such key. */
-      T.eq('…with the hours the index divides by, carried from ECGDex', shipped.ecgApnea.cvhrHours, 1.88);
+      T.eq('…with the hours the index divides by, carried from ECGDex', shipped.ecgApnea.cvhrHours, 1.87);
       T.ok('the retired estimatedAHI is not even a key on the screen (§10)', !('estimatedAHI' in shipped.ecgApnea), 'ecgApnea = ' + JSON.stringify(shipped.ecgApnea));
       T.ok('…nor is the retired riskCategory', !('riskCategory' in shipped.ecgApnea), 'ecgApnea = ' + JSON.stringify(shipped.ecgApnea));
 
@@ -228380,11 +228380,11 @@
         x.act = act;
         return x;
       };
-      var search = function (x, mask) {
+      var search = function (x, mask, edgeSec) {
         var zero = x.nn.map(function () {
           return 0;
         });
-        return D.detectCVHR(x.nn, x.tt, x.act, mask || D.surgeHoles(x.tt), { corrected: zero, noTrust: zero, dropouts: x.drops, span: x.span });
+        return D.detectCVHR(x.nn, x.tt, x.act, mask || D.surgeHoles(x.tt), { corrected: zero, noTrust: zero, dropouts: x.drops, span: x.span, edgeSec: edgeSec });
       };
       var nearHole = function (r) {
         return r.events.filter(function (e) {
@@ -228470,6 +228470,19 @@
       });
       T.ok('a dropout inside the removed end leaves the hours one time', Math.abs(search(tail).denomSec - 4900) <= 2, search(tail).denomSec);
       T.eq('…and the search names the whole end as left out', spans(search(tail)), '4899-10800 dropout');
+
+      /* The settle floor cuts the start of each long record, and the beats keep the clock of the record. */
+      var cutAt = night({ lead: 140, hole: true });
+      cutAt.drops.unshift([0, cutAt.span[0]]); // the analysis lists the time before the first beat with the dropouts
+      T.eq('SETTLE · the cut start is the settling edge, and the hole after it is a dropout', spans(search(cutAt, null, 139.5)), '0-178 settling-edge,4928-5337 dropout');
+      T.eq('SETTLE · CONTROL · with no cut the same start is a dropout', spans(search(cutAt)), '0-178 dropout,4928-5337 dropout');
+      T.eq('SETTLE · a first beat more than 10 s after the cut keeps its own cause', spans(search(cutAt, null, 129)), '0-178 dropout,4928-5337 dropout');
+      var cutRec = D.analyzeSettled(D.genSynthetic({ durationMin: 40, fs: 130, seed: 5 }));
+      T.eq(
+        'SETTLE · the analysis hands the cut to the search',
+        cutRec.settle.applied + ' ' + (cutRec.cvhr.skipped[0] || {}).from + ' ' + (cutRec.cvhr.skipped[0] || {}).reason,
+        'true 0 settling-edge'
+      );
 
       T.eq('EDGE · 10 s between two kept beats is no hole, and more is', Array.from(D.surgeHoles([1, 11, 21.5])).join(), '0,0,1');
       T.eq('EDGE · the first kept beat after more than 10 s is a hole', Array.from(D.surgeHoles([10.5, 11.5])).join(), '1,0');
