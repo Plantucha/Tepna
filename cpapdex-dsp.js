@@ -812,6 +812,49 @@
       });
     return out;
   }
+  /* The mask-on hours that two or more sessions hold together, each counted one time less than it was
+     given. One night has each second once. Sessions that do not overlap give exactly 0. */
+  function _cpSharedHours(sessions) {
+    var runs = [],
+      end = -Infinity,
+      ms = 0;
+    sessions.forEach(function (s) {
+      (s.maskOnSpans || []).forEach(function (v) {
+        runs.push({ a: v.a, b: v.b + (s.maskOnCellMs > 0 ? s.maskOnCellMs : 0) });
+      });
+    });
+    runs.sort(function (x, y) {
+      return x.a - y.a;
+    });
+    runs.forEach(function (v) {
+      if (v.a < end) ms += Math.min(end, v.b) - v.a;
+      if (v.b > end) end = v.b;
+    });
+    return ms / 3600000;
+  }
+  /* The events that a second session gives again: one type, one stamp, one length. Two equal rows in
+     ONE session stay two, because that file wrote both. An event with no stamp has no twin. */
+  function _cpRepeatedEvents(sessions) {
+    var most = {},
+      extra = {};
+    sessions.forEach(function (s) {
+      var here = {};
+      ((s._pool && s._pool.eventsOnMask) || []).forEach(function (e) {
+        if (!(typeof e.tMs === 'number' && isFinite(e.tMs))) return;
+        var k = e.type + '|' + e.tMs + '|' + e.durSec;
+        here[k] = (here[k] || 0) + 1;
+      });
+      Object.keys(here).forEach(function (k) {
+        var t = k.split('|')[0],
+          before = most[k] || 0;
+        extra[t] = (extra[t] || 0) + Math.min(before, here[k]);
+        most[k] = Math.max(before, here[k]);
+      });
+    });
+    return function (t) {
+      return extra[t] || 0;
+    };
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
     var iv = _cpUnion(intervals || []),
@@ -3370,6 +3413,8 @@
            read a diluted rate as a measurement (#11412 row 3). */
         eveObserved: eveObserved,
         eveReason: eveWhy,
+        // the events behind the counts below, so the night can see one event that two sessions hold
+        eventsOnMask: eventsOnMask,
         nApnea: nApnea,
         nOA: aCount('OA'),
         nCA: aCount('CA'),
@@ -3958,6 +4003,24 @@
         ieW += p.usageHours;
       }
     });
+    /* Row `2026-12-27-two-copies-of-one-cpap-night-add-their-hours`. Two sessions that overlap share
+       hours AND events. Both leave together: hours alone would double the AHI of a night that has
+       two copies. The pooled shares and medians still read each cell of both copies. */
+    var scored = sessions.filter(function (s) {
+      return s._pool && s._pool.eveObserved && s._pool.usageHours > 0;
+    });
+    var again = _cpRepeatedEvents(scored);
+    totHours -= _cpSharedHours(
+      sessions.filter(function (s) {
+        return s._pool && s._pool.usageHours != null;
+      })
+    );
+    eveHours -= _cpSharedHours(scored);
+    nOA -= again('OA');
+    nCA -= again('CA');
+    nH -= again('H');
+    nRE -= again('RE');
+    nA -= again('OA') + again('CA') + again('H') + again('UA');
     /* F8 — a night is only as known as its sessions. If ANY session's usage is unknown, the sum of
        the others is a LOWER BOUND, and publishing a lower bound as the usage lets a ≥ 4 h night read
        as non-compliant. The night's usage is then null, with the session count that made it so;

@@ -9727,6 +9727,96 @@
       T.eq('a leak lane of 200,000 cells gives its largest value', big.metrics.maxLeak, 30);
       T.eq('…and the night gives it too', C.buildNight([big]).metrics.maxLeak, 30);
       T.eq('D10.4 · a copy with the event file stays beside a longer copy with none', C.buildNight([longer, a]).nSessions, 2);
+
+      // Row two-copies-of-one-cpap-night · both copies stay, so the night counts what they share one time.
+      var evs = function (list) {
+        return file(
+          1,
+          list.map(function (x) {
+            return { class: x[0], durSec: 20, onsetSec: x[1], tMs: T0 + x[1] * 1000 };
+          })
+        );
+      };
+      var partA = function (e) {
+        return mk({ eve: e, lanes: { 'RespRate.2s': full['RespRate.2s'] } });
+      };
+      var partB = function (e, on) {
+        var x = mk({ eve: e, csl: file(1, []), lanes: full, on: on });
+        x.durMin = 10;
+        return x;
+      };
+      var nightOf = function (x, y) {
+        var n = C.buildNight([x, y]);
+        return [n.nSessions, n.metrics.usageHours, n.metrics.eveObservedHours, n.metrics.residualAHI];
+      };
+      T.eq('SHARED · ten minutes beside nine of the same is ten minutes, and one event is one', nightOf(partA(ev), partB(ev, 540)), [2, 0.167, 0.167, 6]);
+      T.eq('SHARED · …in the other order', nightOf(partB(ev, 540), partA(ev)), [2, 0.167, 0.167, 6]);
+      var kinds = evs([
+        ['Obstructive Apnea', 60],
+        ['Central Apnea', 120],
+        ['Hypopnea', 180],
+        ['Apnea', 240],
+        ['RERA', 300]
+      ]);
+      var km = C.buildNight([partA(kinds), partB(kinds, 540)]).metrics;
+      var k1 = partA(kinds).metrics;
+      T.eq(
+        'SHARED · each index of two copies is the index of one',
+        [km.residualAHI, km.obstructiveIndex, km.centralIndex, km.hypopneaIndex, km.reraIndex],
+        [k1.residualAHI, k1.obstructiveIndex, k1.centralIndex, k1.hypopneaIndex, k1.reraIndex]
+      );
+      T.ok(
+        'SHARED · ANTI-VACUITY · one copy holds an event of each kind',
+        k1.obstructiveIndex > 0 && k1.centralIndex > 0 && k1.hypopneaIndex > 0 && k1.reraIndex > 0 && k1.residualAHI > k1.obstructiveIndex + k1.centralIndex + k1.hypopneaIndex,
+        JSON.stringify([k1.residualAHI, k1.reraIndex])
+      );
+      T.eq(
+        'SHARED · an event that one copy alone holds still counts',
+        nightOf(
+          partA(evs([['Hypopnea', 100]])),
+          partB(
+            evs([
+              ['Hypopnea', 100],
+              ['Hypopnea', 200]
+            ]),
+            540
+          )
+        )[3],
+        12
+      );
+      T.eq(
+        'SHARED · two equal rows in one file stay two',
+        nightOf(
+          partA(
+            evs([
+              ['Hypopnea', 100],
+              ['Hypopnea', 100]
+            ])
+          ),
+          partB(evs([['Hypopnea', 100]]), 540)
+        )[3],
+        12
+      );
+      T.eq('SHARED · two events at two times are two events', nightOf(partA(evs([['Hypopnea', 100]])), partB(evs([['Hypopnea', 200]]), 540))[3], 12);
+      var pair = evs([
+        ['Hypopnea', 100],
+        ['Hypopnea', 100]
+      ]);
+      T.eq('SHARED · …and stay two when both copies hold both', nightOf(partA(pair), partB(pair, 540))[3], 12);
+      var mid = C.buildNight([partA(pair), partB(evs([['Hypopnea', 100]]), 540), mk({ eve: pair, shift: 30000 })]);
+      T.eq('SHARED · …and when a copy between them holds one', [mid.nSessions, mid.metrics.usageHours, mid.metrics.residualAHI], [3, 0.175, 11.43]);
+      T.eq(
+        'SHARED · a short copy inside a long one does not hide the long one from the next session',
+        C.buildNight([partA(ev), partB(ev, 300), mk({ eve: ev, shift: 300000 })]).metrics.usageHours,
+        0.25
+      );
+      T.eq('SHARED · a copy that nobody scored gives no hours to the index', nightOf(partA(ev), partB(undefined, 540)), [2, 0.167, 0.167, 6]);
+      var three = C.buildNight([partA(ev), partB(ev, 540), partB(ev, 300)]);
+      T.eq('SHARED · a third copy adds nothing too', [three.metrics.usageHours, three.metrics.residualAHI], [0.167, 6]);
+      var later = C.buildNight([partA(ev), mk({ eve: ev, shift: 300000 })]);
+      T.eq('SHARED · a session that starts five minutes later adds its last five minutes', later.metrics.usageHours, 0.25);
+      var apart = C.buildNight([a, mk({ eve: ev, shift: 3600000 })]).metrics;
+      T.eq('SHARED · CONTROL · sessions that share no time add their hours', apart.usageHours, 0.333);
     });
 
     /* ══ Audit 10 S1 and audit 11 — sets of two evenings are two nights, and the sessions of one night
@@ -128281,7 +128371,16 @@
       // NIGHT pooling: one unknown session makes the night's total a LOWER BOUND, so the night is null too.
       // Each second session starts one hour later: two sessions with one start are copies of one recording.
       var later = function (x) {
-        return Object.assign({}, x, { t0Ms: x.t0Ms + 3600000, endMs: x.endMs == null ? null : x.endMs + 3600000 });
+        return Object.assign({}, x, {
+          t0Ms: x.t0Ms + 3600000,
+          endMs: x.endMs == null ? null : x.endMs + 3600000,
+          // the mask-on runs move with the session, or the night reads one hour that both sessions share
+          maskOnSpans:
+            x.maskOnSpans &&
+            x.maskOnSpans.map(function (v) {
+              return { a: v.a + 3600000, b: v.b + 3600000 };
+            })
+        });
       };
       var nMixed = D.buildNight([sFull, later(sNone)]).metrics || {};
       T.eq('night with one unknown session → usageHours null (a lower bound is not a usage)', nMixed.usageHours, null);
