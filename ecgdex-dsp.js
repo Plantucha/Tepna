@@ -8395,6 +8395,107 @@
     var m = String(name || '').match(/^(.*)_part(\d+)of(\d+)(\.[^.]*)?$/i);
     return m ? { base: m[1] + (m[4] || ''), part: +m[2], total: +m[3] } : null;
   }
+  /* A LATER PART LOSES ITS FIRST LINE ONLY WHEN THAT LINE IS A HEADER. Each data row of these streams
+     starts with a number (a stamp, an epoch or an interval), so a first line that does not is a
+     header. The merge took the line out without a look, and a part with no header lost one row. */
+  function _isPartHeader(line) {
+    return !/^[\s"\uFEFF]*[-+.]?\d/.test(line);
+  }
+  /* THE PARTS THAT THE NAMES PROMISE AND THE DROP DOES NOT HOLD. `_part02of05` states the total, so
+     an absent part is a fact of the file names. The merged text shows only a hole, or nothing at all
+     when the last part is the absent one. One entry for each incomplete recording. The limit of
+     9999 is there because the total is text from a file name, and a huge one would stop the page. */
+  function partsAbsent(names) {
+    var groups = new Map();
+    (names || []).forEach(function (n) {
+      var pk = partKey(n);
+      if (!pk) return;
+      var g = groups.get(pk.base) || { base: pk.base, total: 0, have: new Set() };
+      g.total = Math.max(g.total, pk.total);
+      g.have.add(pk.part);
+      groups.set(pk.base, g);
+    });
+    var out = [];
+    groups.forEach(function (g) {
+      var absent = [];
+      for (var i = 1; i <= Math.min(g.total, 9999); i++) if (!g.have.has(i)) absent.push(i);
+      if (absent.length) out.push({ base: g.base, total: g.total, absent: absent });
+    });
+    return out;
+  }
+  /* The sentence for the page, or '' when each recording is complete. */
+  function partsAbsentText(names) {
+    return partsAbsent(names)
+      .map(function (g) {
+        var n = g.absent.length;
+        var list = g.absent.slice(0, 10).join(', ') + (n > 10 ? ' and ' + (n - 10) + ' more' : '');
+        return g.base + ' is not complete: ' + (n > 1 ? 'parts ' : 'part ') + list + ' of ' + g.total + (n > 1 ? ' are' : ' is') + ' not in this drop. The results leave out that time.';
+      })
+      .join(' ');
+  }
+  /* THE PART NUMBERS THAT ONE RECORDING HOLDS MORE THAN ONCE, as `{ base, part }`. */
+  function partsDoubled(names) {
+    var seen = new Map();
+    (names || []).forEach(function (n) {
+      var pk = partKey(n);
+      if (!pk) return;
+      var k = JSON.stringify([pk.base, pk.part]);
+      var g = seen.get(k) || { base: pk.base, part: pk.part, n: 0 };
+      g.n++;
+      seen.set(k, g);
+    });
+    return Array.from(seen.values())
+      .filter(function (g) {
+        return g.n > 1;
+      })
+      .map(function (g) {
+        return { base: g.base, part: g.part };
+      });
+  }
+  /* WHAT ONE SPLIT RECORDING HOLDS, for the page and the export: the parts that the text holds, the
+     total that the names state, the parts that the drop does not hold, and the parts that it holds
+     in two copies that differ. `names` are the names of ONE recording. `refused` are part numbers.
+     A file that is not a part gives null: it states no total, so nothing is known about a part. */
+  function filePartsOf(names, refused) {
+    var total = 0,
+      have = new Set();
+    (names || []).forEach(function (n) {
+      var pk = partKey(n);
+      if (!pk) return;
+      total = Math.max(total, pk.total);
+      have.add(pk.part);
+    });
+    if (!have.size) return null;
+    var no = refused || [];
+    return {
+      got: have.size - no.length,
+      total: total,
+      absent: (partsAbsent(names)[0] || { absent: [] }).absent,
+      refused: no.map(function (part) {
+        return { part: part, reason: 'part-conflict' };
+      })
+    };
+  }
+  /* The export field. A recording that is not split has no such field, so its export does not change. */
+  function filePartsKeys(r) {
+    return r && r.fileParts ? { fileParts: r.fileParts } : {};
+  }
+  /* The sentence for the parts that `mergeMultipart` refused, or '' when it refused none. */
+  function partsRefusedText(items) {
+    return (items || [])
+      .filter(function (it) {
+        return it && it.fileParts && it.fileParts.refused.length;
+      })
+      .map(function (it) {
+        var no = it.fileParts.refused.map(function (x) {
+          return x.part;
+        });
+        var n = no.length;
+        var list = no.slice(0, 10).join(', ') + (n > 10 ? ' and ' + (n - 10) + ' more' : '');
+        return it.name + ' holds ' + (n > 1 ? 'parts ' : 'part ') + list + ' more than once, and the copies differ. The results use no copy and leave out that time.';
+      })
+      .join(' ');
+  }
   function mergeMultipart(parsed) {
     // parsed = [{name,text,kind?,stampMs?}]
     var groups = new Map(),
@@ -8413,13 +8514,46 @@
       arr.sort(function (a, b) {
         return a._part - b._part;
       }); // numeric → part2 before part10
-      var text = arr[0].text;
-      for (var i = 1; i < arr.length; i++) {
-        var lines = arr[i].text.split(/\r?\n/);
-        lines.shift(); // drop repeated header
+      /* ONE COPY OF EACH PART. Two copies with the same text are one part. Two copies that differ do
+         not say which one is correct, so the text takes neither and the number goes in `refused`. */
+      var byPart = new Map();
+      arr.forEach(function (f) {
+        var same = byPart.get(f._part);
+        if (!same) byPart.set(f._part, { f: f, differ: false });
+        else if (same.f.text !== f.text) same.differ = true;
+      });
+      var refused = [],
+        text = null;
+      byPart.forEach(function (one, part) {
+        if (one.differ) {
+          refused.push(part);
+          return;
+        }
+        if (text === null) {
+          text = one.f.text;
+          return;
+        }
+        var lines = one.f.text.split(/\r?\n/);
+        if (_isPartHeader(lines[0])) lines.shift(); // drop repeated header
         text += (text.endsWith('\n') ? '' : '\n') + lines.join('\n');
-      }
-      merged.push({ name: base, text: text, kind: arr[0].kind, stampMs: arr[0].stampMs, parts: arr.length });
+      });
+      var held = /** @type {{got:number,total:number,absent:number[],refused:object[]}} */ (
+        filePartsOf(
+          arr.map(function (f) {
+            return f.name;
+          }),
+          refused
+        )
+      ); // never null here: each file of a group has a part name
+      merged.push({
+        name: base,
+        text: text === null ? '' : text, // each part refused: a file with no rows, and `fileParts` says why
+        kind: arr[0].kind,
+        stampMs: arr[0].stampMs,
+        parts: held.got,
+        partsAbsent: held.absent,
+        fileParts: held
+      });
     });
     return singles.concat(merged);
   }
@@ -8540,6 +8674,7 @@
            (`ecgdex-dsp.js:3831`), and this line nulled it again one layer later. */
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
         ...settleExportKeys(r),
+        ...filePartsKeys(r),
         beats: r.nBeats,
         epochs5min: r.epochs.length,
         longRecording: r.longRec,
@@ -9277,6 +9412,11 @@
     nn50c,
     hrvStability,
     partKey,
+    partsAbsent,
+    partsAbsentText,
+    partsDoubled,
+    partsRefusedText,
+    filePartsOf,
     mergeMultipart,
     lombScargle,
     nightBands,
@@ -13016,6 +13156,7 @@
         contentId: _contentId,
         startEpochMs: r.t0Ms != null ? r.t0Ms : null,
         ...settleExportKeys(r),
+        ...filePartsKeys(r),
         // Declare the recording LENGTH so the Integrator can place a real window on this leg.
         // CAPTURE-HOST-INTEGRATOR-FOLD §2: without a duration key, integrator-dsp adaptEnvelopeNode
         // derives endMs from the LAST event only — so an EVENT-SPARSE ECG segment (e.g. a short clean

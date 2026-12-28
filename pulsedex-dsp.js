@@ -416,10 +416,7 @@
   /* The rows that read the cut series. On a long record the composites read window medians, which never
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
-  const PD_WHOLE_ON_SHORT =
-    'ln(rMSSD)|Baevsky SI|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|ABS|Focus Effic|PNS Effic|SNS/PSNS over pNN50|VO₂ adj|VO₂max Est|Energy|SDNN Z|rMSSD vs baseline'.split(
-      '|'
-    );
+  const PD_WHOLE_ON_SHORT = 'ln(rMSSD)|Baevsky SI|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|ABS|PNS Effic|SNS/PSNS over pNN50|VO₂ adj|VO₂max Est|SDNN Z|rMSSD vs baseline'.split('|');
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
@@ -508,7 +505,9 @@
      Measured on the open development records with labelled beats (mitdb with no AF and no pacing,
      the open 9 of nsrdb), against the SDSD of the labelled normal beats. The median absolute error
      went from 123 % to 14 % at 5 % or more premature beats, and from 37 % to 11 % at 1 to 5 %. Under
-     1 % it stayed near 3 %. The same records chose the setting, so this is no blind result. */
+     1 % it stayed near 3 %. The same records chose the setting, so this is no blind result.
+     These errors come from the code before 2026-12-26, which took the upper of the two middle values
+     for an even count. Nobody measured them again with the mean of the two. */
   const PD_PREM_STEP = 0.1,
     PD_PREM_W = 5,
     PD_PREM_RUN = 3;
@@ -525,8 +524,7 @@
       const seg = [];
       for (let j = Math.max(0, i - PD_PREM_W); j <= Math.min(n - 2, i + PD_PREM_W); j++) if (j !== i && j !== i - 1 && Number.isFinite(pm[j])) seg.push(pm[j]);
       if (!seg.length) continue;
-      seg.sort((x, y) => x - y);
-      const ref = seg[seg.length >> 1],
+      const ref = medianOf(seg),
         lim = (1 - PD_PREM_STEP) * ref,
         jump = PD_PREM_STEP * ref;
       if (!(vals[i] < lim && vals[i - 1] - vals[i] > jump)) continue;
@@ -612,10 +610,14 @@
      ECGDex (`_lnSrc <= 0 ? null`) already guard their own, and PulseDex was the 1-of-3 outlier.
      Measured 2026-11-21 through `pdComputeResult` over 600 constant 1000 ms intervals: `rmssd` read 0,
      `lnrmssd` read −Infinity, and `JSON.stringify` printed `null` over it.
-     The null owes no new reason key. `rmssd: 0` sits beside it whenever the value was measured, and
-     `hrvReason` names the cause whenever the variability metrics refused, so every null `lnrmssd` is
-     already explained by a field this node publishes. */
+     A measured `rmssd` of 0 beside the null explains it, and so does `hrvReason`. On a long record
+     neither has to be there: `lnR` reads the MEDIAN of the windows and `rmssd` is the value of the whole
+     record. When most windows are constant the median is 0 and the whole-record value is not.
+     `lnRReason` names that case. */
   const lnR = (r) => (typeof r === 'number' && isFinite(r) && r > 0 ? Math.log(r) : null);
+  /* Why `lnrmssd` is null when no other field says it. `src` is the rMSSD that `lnR` read, and
+     `whole` is the published rMSSD. */
+  const lnRReason = (src, whole) => (src === 0 && whole > 0 ? 'median-rmssd-zero' : null);
   /* ∅ N1-35: a quotient with no denominator is not 0, it is no quotient — the line `lfhf` and
      `ansBalance` already draw. `nu` reports a band in normalized units, and `hf + lf === 0` says NO
      power was measured in either band, never 0 nu of it. Both are a published surface
@@ -661,23 +663,14 @@
       psnsBal: +(1 / ratio).toFixed(3)
     };
   }
-  // Welltory-style composite estimates — calibrated to 30+ Welltory readings (least-squares)
-  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. These three used to reach a number from nulls: `energyEst`
-     1, `focusEst` 0 because `Math.log(0)` is −Infinity, and `cohEst` NaN — or 100 over a zero SD,
-     where `rm / 0` is Infinity. Each one is a published surface (`PulseDex._bare`), and a caller
-     outside this file cannot tell a fabricated 100 from a measured one. Each guards the arguments it
-     READS. The estimates of stress and of the HRV Score left on 2026-12-22 (#19919): each one was a
-     line on SDNN and rMSSD with no source. Do not bring them back. The two in-tree call sites keep their own
-     `_hrvRefused` arm: it names the refusal in `hrvReason`, and the suite pins its shape. */
+  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. `cohEst` used to reach a number from nulls: NaN, or
+     100 over a zero SD, where `rm / 0` is Infinity. It is a published surface (`PulseDex._bare`), and a
+     caller outside this file cannot tell a fabricated 100 from a measured one. The estimates of stress
+     and of the HRV Score left on 2026-12-22 (#19919), and those of energy and focus left on 2026-12-24
+     (#19931, D3): each one was a line on SDNN and rMSSD with no source. Do not bring them back. The two
+     in-tree call sites keep their own `_hrvRefused` arm: it names the refusal in `hrvReason`, and the
+     suite pins its shape. */
   const _estOk = (v) => typeof v === 'number' && isFinite(v);
-  function energyEst(sd, rm) {
-    if (!_estOk(sd) || !_estOk(rm)) return null;
-    return Math.round(Math.max(0, Math.min(100, 1.27 + 0.4314 * sd + 0.485 * rm)));
-  } // R²=0.67 vs Welltory Energy(HRV)
-  function focusEst(sd, rm) {
-    if (!_estOk(sd) || sd <= 0) return null; // a zero SDNN has no logarithm, and no focus score
-    return Math.round(Math.max(0, Math.min(100, -67.51 + 31.94 * Math.log(sd))));
-  } // R²=0.45 vs Welltory Focus (SDNN-driven)
   function cohEst(rm, sd) {
     if (!_estOk(rm) || !_estOk(sd) || sd <= 0) return null; // `rm / 0` is Infinity, which used to clamp to a perfect 100
     return Math.round(Math.min(100, (rm / sd) * 100 * 0.7));
@@ -823,9 +816,6 @@
   // has no validity (DEX-SUITE-EXTERNAL-REVIEW-v2 §🔴; same standing rule that retired ANS Age and
   // the OxyDex/HRVDex BP projection: a metric that needs a "NOT a cuff" disclaimer does not earn a
   // surfaced card). Do not reintroduce — the render rows, CSV columns and result fields are gone too.
-  function efcIdx(en, fo, co) {
-    return en * 0.4 + fo * 0.3 + co * 0.3;
-  }
   function absIdx(ps, sn) {
     // Present-gate on the INPUTS, not on their sum: `null + null === 0` is falsy, which is exactly
     // how ansBalance's honest null became a fabricated "perfectly balanced" (DA-V §2.6 F16).
@@ -1150,8 +1140,9 @@
   const RR_VAR_MIN_MS2 = 1e-6;
   /* 179 S2 — A POSITIVE BAND STAYS DISTINGUISHABLE FROM ZERO. `Math.round` turned a 0.4 ms2 HF
      median into 0, and a 0 band beside a finite LF/HF ratio reads as a ratio over no denominator.
-     A band of 1 ms2 or more rounds to a whole ms2, which is the precision a reader uses. Below
-     that the value keeps three significant figures, so the reader can see it is not zero. */
+     A band below 100 ms2 keeps three significant figures, and a larger one rounds to a whole ms2.
+     The limit was 1 ms2 once. A whole number then moved a band of 1.5 ms2 by a third, and HF n.u.,
+     LF n.u. and RSA read the moved band (row 2026-12-25-a-small-band-power-of-pulsedex-shows-as-a-whole-number). */
   /* MET-8e — THE BAND PEAKS AND THE VHF BAND. The LF and HF peak is the frequency of the largest
      power bin inside that band, the centre frequency the Task Force names beside each component
      (Task Force 1996, Circulation). A band with no power holds no peak, so the peak is null and
@@ -1195,7 +1186,7 @@
   const _vhfNyqReason = (fNyq) => 'the series Nyquist (' + fNyq.toFixed(3) + ' Hz) sits below the 0.5 Hz VHF edge, so the band is not whole';
   function _pdBandMs2(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
-    return v > 0 && v < 1 ? +v.toPrecision(3) : Math.round(v);
+    return v > 0 && v < 100 ? +v.toPrecision(3) : Math.round(v);
   }
   function lombScargle(a, nf) {
     const N = a.length;
@@ -1462,6 +1453,12 @@
     }
     return -1;
   }
+  /* Does the row name a column that this parser knows: an interval, a blocker or a foreign unit? The second
+     cell must hold a letter, because a blank cell there is what a data row with a lost interval looks like. */
+  function _pdNamesColumn(parts) {
+    if (!/[a-z]/i.test(parts[1] || '')) return false;
+    return _pdIntervalColFromHeader(parts) >= 0 || _pdBlockerColFromHeader(parts) >= 0 || parts.some((c) => _PD_FOREIGN_UNIT.test(c));
+  }
   const PD_RR_MIN_MS = 250,
     PD_RR_MAX_MS = 3000;
   function _pdIntervalColByRange(rows, headerLine) {
@@ -1505,6 +1502,107 @@
     var m = String(name || '').match(/^(.*)_part(\d+)of(\d+)(\.[^.]*)?$/i);
     return m ? { base: m[1] + (m[4] || ''), part: +m[2], total: +m[3] } : null;
   }
+  /* A LATER PART LOSES ITS FIRST LINE ONLY WHEN THAT LINE IS A HEADER. Each data row of these streams
+     starts with a number (a stamp, an epoch or an interval), so a first line that does not is a
+     header. The merge took the line out without a look, and a part with no header lost one row. */
+  function _isPartHeader(line) {
+    return !/^[\s"\uFEFF]*[-+.]?\d/.test(line);
+  }
+  /* THE PARTS THAT THE NAMES PROMISE AND THE DROP DOES NOT HOLD. `_part02of05` states the total, so
+     an absent part is a fact of the file names. The merged text shows only a hole, or nothing at all
+     when the last part is the absent one. One entry for each incomplete recording. The limit of
+     9999 is there because the total is text from a file name, and a huge one would stop the page. */
+  function partsAbsent(names) {
+    var groups = new Map();
+    (names || []).forEach(function (n) {
+      var pk = partKey(n);
+      if (!pk) return;
+      var g = groups.get(pk.base) || { base: pk.base, total: 0, have: new Set() };
+      g.total = Math.max(g.total, pk.total);
+      g.have.add(pk.part);
+      groups.set(pk.base, g);
+    });
+    var out = [];
+    groups.forEach(function (g) {
+      var absent = [];
+      for (var i = 1; i <= Math.min(g.total, 9999); i++) if (!g.have.has(i)) absent.push(i);
+      if (absent.length) out.push({ base: g.base, total: g.total, absent: absent });
+    });
+    return out;
+  }
+  /* The sentence for the page, or '' when each recording is complete. */
+  function partsAbsentText(names) {
+    return partsAbsent(names)
+      .map(function (g) {
+        var n = g.absent.length;
+        var list = g.absent.slice(0, 10).join(', ') + (n > 10 ? ' and ' + (n - 10) + ' more' : '');
+        return g.base + ' is not complete: ' + (n > 1 ? 'parts ' : 'part ') + list + ' of ' + g.total + (n > 1 ? ' are' : ' is') + ' not in this drop. The results leave out that time.';
+      })
+      .join(' ');
+  }
+  /* THE PART NUMBERS THAT ONE RECORDING HOLDS MORE THAN ONCE, as `{ base, part }`. */
+  function partsDoubled(names) {
+    var seen = new Map();
+    (names || []).forEach(function (n) {
+      var pk = partKey(n);
+      if (!pk) return;
+      var k = JSON.stringify([pk.base, pk.part]);
+      var g = seen.get(k) || { base: pk.base, part: pk.part, n: 0 };
+      g.n++;
+      seen.set(k, g);
+    });
+    return Array.from(seen.values())
+      .filter(function (g) {
+        return g.n > 1;
+      })
+      .map(function (g) {
+        return { base: g.base, part: g.part };
+      });
+  }
+  /* WHAT ONE SPLIT RECORDING HOLDS, for the page and the export: the parts that the text holds, the
+     total that the names state, the parts that the drop does not hold, and the parts that it holds
+     in two copies that differ. `names` are the names of ONE recording. `refused` are part numbers.
+     A file that is not a part gives null: it states no total, so nothing is known about a part. */
+  function filePartsOf(names, refused) {
+    var total = 0,
+      have = new Set();
+    (names || []).forEach(function (n) {
+      var pk = partKey(n);
+      if (!pk) return;
+      total = Math.max(total, pk.total);
+      have.add(pk.part);
+    });
+    if (!have.size) return null;
+    var no = refused || [];
+    return {
+      got: have.size - no.length,
+      total: total,
+      absent: (partsAbsent(names)[0] || { absent: [] }).absent,
+      refused: no.map(function (part) {
+        return { part: part, reason: 'part-conflict' };
+      })
+    };
+  }
+  /* The export field. A recording that is not split has no such field, so its export does not change. */
+  function filePartsKeys(r) {
+    return r && r.fileParts ? { fileParts: r.fileParts } : {};
+  }
+  /* The sentence for the parts that `mergeMultipart` refused, or '' when it refused none. */
+  function partsRefusedText(items) {
+    return (items || [])
+      .filter(function (it) {
+        return it && it.fileParts && it.fileParts.refused.length;
+      })
+      .map(function (it) {
+        var no = it.fileParts.refused.map(function (x) {
+          return x.part;
+        });
+        var n = no.length;
+        var list = no.slice(0, 10).join(', ') + (n > 10 ? ' and ' + (n - 10) + ' more' : '');
+        return it.name + ' holds ' + (n > 1 ? 'parts ' : 'part ') + list + ' more than once, and the copies differ. The results use no copy and leave out that time.';
+      })
+      .join(' ');
+  }
   function mergeMultipart(parsed) {
     // parsed = [{name,text}]
     var groups = new Map(),
@@ -1523,13 +1621,44 @@
       arr.sort(function (a, b) {
         return a._part - b._part;
       }); // numeric → part2 before part10
-      var text = arr[0].text;
-      for (var i = 1; i < arr.length; i++) {
-        var lines = arr[i].text.split(/\r?\n/);
-        lines.shift(); // drop repeated header
+      /* ONE COPY OF EACH PART. Two copies with the same text are one part. Two copies that differ do
+         not say which one is correct, so the text takes neither and the number goes in `refused`. */
+      var byPart = new Map();
+      arr.forEach(function (f) {
+        var same = byPart.get(f._part);
+        if (!same) byPart.set(f._part, { f: f, differ: false });
+        else if (same.f.text !== f.text) same.differ = true;
+      });
+      var refused = [],
+        text = null;
+      byPart.forEach(function (one, part) {
+        if (one.differ) {
+          refused.push(part);
+          return;
+        }
+        if (text === null) {
+          text = one.f.text;
+          return;
+        }
+        var lines = one.f.text.split(/\r?\n/);
+        if (_isPartHeader(lines[0])) lines.shift(); // drop repeated header
         text += (text.endsWith('\n') ? '' : '\n') + lines.join('\n');
-      }
-      merged.push({ name: base, text: text, parts: arr.length });
+      });
+      var held = /** @type {{got:number,total:number,absent:number[],refused:object[]}} */ (
+        filePartsOf(
+          arr.map(function (f) {
+            return f.name;
+          }),
+          refused
+        )
+      ); // never null here: each file of a group has a part name
+      merged.push({
+        name: base,
+        text: text === null ? '' : text, // each part refused: a file with no rows, and `fileParts` says why
+        parts: held.got,
+        partsAbsent: held.absent,
+        fileParts: held
+      });
     });
     return singles.concat(merged);
   }
@@ -1601,6 +1730,8 @@
       flatRows: 0,
       dataRows: 0,
       malformed: 0,
+      // of `malformed`, the data rows; the others are cut final lines
+      malformedRows: 0,
       rejected: 0,
       rejectedReasons: [],
       sawHeader: false,
@@ -1657,6 +1788,7 @@
       const c = line.split(';');
       if (c.length < 7) {
         out.malformed++;
+        out.malformedRows++;
         continue;
       }
       out.dataRows++;
@@ -1709,7 +1841,7 @@
     }
     /* ∅ — ROWS PRESENT AND NONE KEPT IS NOT A SEAM-FREE STREAM: an empty row list and an unusable
        one read identically downstream unless this flag carries the difference. */
-    out.placedNone = out.dataRows > 0 && out.rows.length === 0;
+    out.placedNone = out.dataRows + out.malformedRows > 0 && out.rows.length === 0;
     /* A sidecar that states the bound its rows came from can be compared with anything; one that does
        not is a row list at an unknown threshold. */
     out.comparable = out.boundMs != null;
@@ -1735,11 +1867,12 @@
      frame and a key it did not carry would be a sidecar read and then discarded (#4441). */
   function attachPdSeams(obj, seams) {
     if (!obj) return obj;
-    const sc = typeof seams === 'string' ? parsePdSeams(seams) : seams && typeof seams === 'object' && Array.isArray(seams.rows) ? seams : null;
+    const sc = typeof seams === 'string' ? parsePdSeams(seams) : seams && typeof seams === 'object' && (Array.isArray(seams.rows) || seams.err) ? seams : null;
     if (!sc) return obj;
     /* ∅ A PRESENT, EMPTY sidecar: the validity is absent, and the reason says so rather than
        letting the refusal read as a sidecar that examined intervals and kept nothing. */
     if (sc.err) {
+      obj._seamsErr = sc.err; // read by `_pdSeamState`, so the page and the export name it too
       obj._recordedSeams = null;
       obj._recordedSeamsReason =
         'seam sidecar present and empty (' + sc.err + ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero seams';
@@ -1750,17 +1883,36 @@
        placeable, and the WRONG answer for one whose rows this reader could not keep. `null` is the
        absence, and the reason names what went unplaced. Only DECIDABLE rows travel: a flat-axis row
        is a dropout the box's rule could only call a seam, and it refuses nothing (see the header). */
-    obj._recordedSeams = sc.placedNone
-      ? null
-      : sc.rows.filter(function (r) {
-          return r.decidable;
-        });
+    obj._recordedSeams =
+      sc.placedNone || _pdSeamZeroDisagrees(sc)
+        ? null
+        : sc.rows.filter(function (r) {
+            return r.decidable;
+          });
     if (sc.placedNone) obj._recordedSeamsReason = 'seam sidecar rows unplaced: ' + (sc.rejectedReasons.join(', ') || 'malformed rows only');
+    else if (_pdSeamZeroDisagrees(sc)) obj._recordedSeamsReason = 'seam sidecar states ' + sc.seamsReported + ' seam(s) in its final line and holds no row';
     else if (sc.decidableRows === 0 && sc.flatRows > 0)
       obj._recordedSeamsReason = 'seam sidecar carries ' + sc.flatRows + ' row(s) on a flat device axis (|device_step_ms| ≤ ' + PD_SEAM_FLAT_DEV_MS + ' ms) — a host gap, not a clock step';
     return obj;
   }
 
+  /* A BACKWARD STEP OF THE HOST CLOCK IS SEARCHED FOR FIRST. After such a step the stamps repeat, so
+     "the first beat at or after" is a beat from before the step, and a good window is lost. The row
+     says it: `phone_delta_ms` is the signed host gap between the two arrivals. The step is the pair
+     of beats that holds both arrivals: the beat before it is not later than the earlier arrival, and
+     the beat on it is not earlier than the seam. 1 ms covers the rounding of the printed stamps. The
+     nearest such beat wins. Rows after it are searched from that beat on. A row with no match keeps
+     the rule of the first beat at or after. */
+  function _pdBackStep(row, tsMs, from) {
+    const d = row.phoneDeltaMs;
+    if (!(typeof d === 'number' && d < 0)) return -1;
+    let best = -1;
+    for (let b = Math.max(1, from); b < tsMs.length; b++) {
+      if (!(tsMs[b] < tsMs[b - 1]) || tsMs[b - 1] > row.tMs - d + 1 || tsMs[b] < row.tMs - 1) continue;
+      if (best < 0 || tsMs[b] < tsMs[best]) best = b;
+    }
+    return best;
+  }
   /* PLACES THE SEAMS THE BOX RECORDED ON THIS NODE'S OWN BEAT AXIS. Pure and exported, so the
      placement is testable without a synthetic overnight recording. A seam lands on the FIRST BEAT AT
      OR AFTER its host stamp — the rule `placeRecordedSeams` (ECGDex), `placeRecordedPpgSeams`
@@ -1768,49 +1920,93 @@
      stamp column this node already sorts, aligns and windows on, so a seam index and a beat index
      describe the same instant.
 
-     Three states are counted, never guessed:
-       · no axis (no stamps)        → every seam unplaced
-       · a non-finite stamp         → that seam unplaced
-       · a stamp after the last beat → unplaced, NOT clamped to `N - 1`
-     The last one is the trap: clamping would refuse the whole record over a seam that lies outside it,
-     and an over-refusal reads exactly like a correct one.
+     Five states are counted, never guessed:
+       · no axis (no stamps)          → every seam unplaced
+       · a non-finite stamp           → that seam unplaced
+       · a stamp after the last beat   → unplaced, NOT clamped to `N - 1`
+       · a stamp before the first beat → unplaced, and counted in `beforeStart` as well
+       · a stamp ON the first beat     → placed, with NO index: no beat stands before it, so there is
+                                         no join between two beats that it can break
+     The two outer ones are the trap: clamping would refuse the whole record over a seam that lies
+     outside it, and an over-refusal reads exactly like a correct one. The sidecar covers the whole
+     stream, so a seam hours before this record starts is an ordinary row of it (D18).
 
      ONE MERGED PASS over the beats rather than a scan per seam — the sidecar's rows are already in
-     arrival order and the beats are sorted, so a shared cursor is linear in the longer of the two. */
+     arrival order and the beats rise between two backward steps, so a shared cursor is linear in the
+     longer of the two. A backward step starts a new group (`_pdBackStep`). */
   function placeRecordedPdSeams(recordedSeams, tsMs) {
-    const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
+    const out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     const N = Array.isArray(tsMs) ? tsMs.length : 0;
-    const stamps = [];
+    const first = N > 0 ? tsMs.find((t) => isFinite(t)) : undefined;
+    let stamps = [];
+    let k = 0;
+    // `end` is the beat that closes the group: a row recorded before a step cannot land after it.
+    const flush = function (end) {
+      stamps.sort(function (x, y) {
+        return x - y;
+      });
+      for (let j = 0; j < stamps.length; j++) {
+        while (k < end && !(isFinite(tsMs[k]) && tsMs[k] >= stamps[j])) k++;
+        if (k >= N) {
+          out.unplaced += stamps.length - j;
+          break;
+        }
+        out.seamIdx.push(k);
+        out.placed++;
+      }
+      stamps = [];
+    };
+    let from = 0;
     for (let i = 0; i < recordedSeams.length; i++) {
       const tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (!(N > 0) || tMs == null || !isFinite(tMs)) {
         out.unplaced++;
         continue;
       }
+      const back = _pdBackStep(recordedSeams[i], tsMs, from);
+      if (back > 0) {
+        flush(back);
+        out.seamIdx.push(back);
+        out.placed++;
+        k = back;
+        from = back + 1;
+        continue;
+      }
+      if (from > 0) {
+        stamps.push(tMs);
+        continue;
+      }
+      if (tMs < first) {
+        out.unplaced++;
+        out.beforeStart++;
+        continue;
+      }
+      if (tMs === first) {
+        out.placed++;
+        continue;
+      }
       stamps.push(tMs);
     }
-    stamps.sort(function (x, y) {
-      return x - y;
-    });
-    let k = 0;
-    for (let j = 0; j < stamps.length; j++) {
-      while (k < N && !(isFinite(tsMs[k]) && tsMs[k] >= stamps[j])) k++;
-      if (k >= N) {
-        out.unplaced += stamps.length - j;
-        break;
-      }
-      out.seamIdx.push(k);
-      out.placed++;
-    }
+    flush(N);
     return out;
   }
 
+  /* A ZERO NEEDS A FILE THAT AGREES WITH IT. A final line that counts seams beside a file with no row
+     is a file that lost its rows, so the count is unknown. */
+  function _pdSeamZeroDisagrees(sc) {
+    return !!sc.basisKnown && sc.decidableRows === 0 && sc.flatRows === 0 && !sc.placedNone && sc.seamsReported > 0;
+  }
+  // Rows of the file that the reader did not keep. Null when the parse did not count them.
+  function _pdSeamRejected(sc) {
+    return sc.rejected == null || sc.malformedRows == null ? null : sc.rejected + sc.malformedRows;
+  }
   /* The seam channel's state for this node, in the vocabulary the owner's ruling fixes — the same key
      names and the same states ECGDex, PpgDex and MotionDex publish, so a reader of the folded corpus
      compares four nodes without a translation table:
        · no sidecar at all          → { seams: null, reason: 'no-seam-sidecar' }   — UNKNOWN, never 0
        · read, rows unusable        → { seams: null, placed: 0, reason: 'seam-rows-unplaced' }
+       · read, no row, but the file states a seam → { seams: null, reason: 'seam-count-disagrees' }
        · read, no decidable row     → { seams: null, reason: 'seam-basis-no-device-clock' }
        · read, no row, basis known  → { seams: 0, examined: m, reason: null }      — a MEASURED zero
        · read, rows placed          → { seams: n, examined: m, placed: p, reason: null }
@@ -1855,15 +2051,40 @@
       !(sc.rows && sc.rows.length)
     );
   }
-  function _pdSeamState(src, placed, unplaced) {
+  function _pdSeamState(src, placed, unplaced, beforeStart) {
     const sc = src && src._seamsSidecar;
-    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: 'no-seam-sidecar' };
+    if (!sc)
+      return {
+        deviceAxis: null,
+        seams: null,
+        examined: null,
+        placed: null,
+        unplaced: null,
+        rejectedRows: null,
+        unplacedBeforeStart: null,
+        flatRows: null,
+        boundMs: null,
+        stream: null,
+        reason: (src && src._seamsErr) || 'no-seam-sidecar'
+      };
     /* Before the basis arm: that arm would name `seam-basis-no-device-clock`, which is a statement
        about a stream this file never named. A borrowed reason is the same fault as a borrowed zero. */
     if (_pdSeamSidecarUnreadable(sc)) {
       /* `placed` and `unplaced` are null, as in the arm with no sidecar: nobody read a row in this
          file, so a 0 would be a count of rows that were never looked at (Tern #26615). */
-      return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: 'seam-sidecar-unreadable' };
+      return {
+        deviceAxis: null,
+        seams: null,
+        examined: null,
+        placed: null,
+        unplaced: null,
+        rejectedRows: null,
+        unplacedBeforeStart: null,
+        flatRows: null,
+        boundMs: null,
+        stream: null,
+        reason: 'seam-sidecar-unreadable'
+      };
     }
     if (sc.placedNone) {
       return {
@@ -1871,7 +2092,9 @@
         deviceAxis: sc.deviceAxis != null ? sc.deviceAxis : null,
         examined: sc.examined != null ? sc.examined : null,
         placed: 0,
-        unplaced: sc.dataRows,
+        unplaced: sc.malformedRows == null ? null : sc.dataRows + sc.malformedRows,
+        rejectedRows: _pdSeamRejected(sc),
+        unplacedBeforeStart: null,
         flatRows: null,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
         stream: sc.stream || null,
@@ -1881,17 +2104,20 @@
     /* A STREAM WITH NO SECOND CLOCK CANNOT REPORT A SEAM-FREE NIGHT. Both arms land here: rows that
        are all flat, and no row at all on a stream whose basis is degenerate. The only measured zero
        is a sidecar that named a stream carrying a device clock and still wrote nothing. */
-    if (sc.decidableRows === 0 && !(sc.flatRows === 0 && sc.basisKnown)) {
+    const disagrees = _pdSeamZeroDisagrees(sc);
+    if (disagrees || (sc.decidableRows === 0 && !(sc.flatRows === 0 && sc.basisKnown))) {
       return {
         seams: null,
         deviceAxis: sc.deviceAxis != null ? sc.deviceAxis : null,
         examined: sc.examined != null ? sc.examined : null,
         placed: 0,
         unplaced: 0,
+        rejectedRows: _pdSeamRejected(sc),
+        unplacedBeforeStart: 0,
         flatRows: sc.flatRows,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
         stream: sc.stream || null,
-        reason: 'seam-basis-no-device-clock'
+        reason: disagrees ? 'seam-count-disagrees' : 'seam-basis-no-device-clock'
       };
     }
     return {
@@ -1900,6 +2126,10 @@
       examined: sc.examined != null ? sc.examined : null,
       placed: placed,
       unplaced: unplaced,
+      rejectedRows: _pdSeamRejected(sc),
+      /* Of the unplaced rows, those whose stamp is before the first beat of the record (D18). They are
+         seams of an earlier stretch of the stream. Null when the caller did not count them. */
+      unplacedBeforeStart: beforeStart != null ? beforeStart : null,
       flatRows: sc.flatRows,
       boundMs: sc.boundMs != null ? sc.boundMs : null,
       stream: sc.stream || null,
@@ -1911,11 +2141,12 @@
   }
 
   /* ONE BODY for every road: reads the sidecar hung by `attachPdSeams`, places it on `tsMs`, and
-     returns both the export annotation and the refusal the placement earns. `refuses` is placement,
-     never presence — a row the reader could not place refuses nothing. */
+     returns both the export annotation and the refusal the placement earns. `refuses` reads the
+     INDICES, never the row count — a row the reader could not place refuses nothing, and neither does
+     a row on the first beat, which is placed and breaks no join. */
   function pdSeamVerdict(src, tsMs) {
     const rec = placeRecordedPdSeams(src && src._recordedSeams, tsMs);
-    return { ann: _pdSeamState(src, rec.placed, rec.unplaced), seamIdx: rec.seamIdx, placed: rec.placed, unplaced: rec.unplaced, refuses: rec.placed > 0 };
+    return { ann: _pdSeamState(src, rec.placed, rec.unplaced, rec.beforeStart), seamIdx: rec.seamIdx, placed: rec.placed, unplaced: rec.unplaced, refuses: rec.seamIdx.length > 0 };
   }
 
   /* Merges placed recorded seams into a `seamScan`-shaped object for `windowVerdict`, so a 5-min
@@ -2116,7 +2347,12 @@
      beside a separator, or when a label row and the rows below it have the same number of cells.
      `;` and tab come first, so a comma inside a `;` cell stays a decimal comma.
      `split` is null for a file with no table. `why` then names columns that nobody can identify. */
-  const _PD_STAMP = /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|^\s*"?\d{12,14}\b)/;
+  // A slash date counts too: beside a clock column it was not seen, and the night lost its start time.
+  const _PD_STAMP = /(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|\d{4}\/\d{1,2}\/\d{1,2}|\d{1,2}:\d{2}|^\s*"?\d{12,14}\b)/;
+  /* A cell of a data row: digits, or a stamp, and nothing else. A label can hold digits beside its words
+     (`Time 2026-01-10`, `10 s mean HR`), so the whole cell must be data. */
+  // Only one part of the pattern can take each space, so a long run of spaces costs no time.
+  const _PD_DATA_CELL = /^\s*(?:"\s*)?[-+]?\d[\d\s.,:/+-]*(?:T\d[\d.,:+-]*\s*)?(?:(?:Z|[AP]\.?M\.?)\s*)?(?:"\s*)?$/i;
   function _pdSplitSemi(l) {
     return l.split(/[;\t]/);
   }
@@ -2217,7 +2453,9 @@
       const rows = nonEmpty.map(split);
       // header = first row whose 2nd field isn't numeric (a label row)
       for (const p of rows) {
-        if (p.length >= 2 && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
+        /* A row with one cell of data is no label row, so a blank cell in it does not make it one. The
+           exception is a row that names a column (`2026-01-10;HR;RR(ms)`): its words decide. */
+        if (p.length >= 2 && (!p.some((c) => _PD_DATA_CELL.test(c)) || _pdNamesColumn(p)) && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
           headerLine = p;
           break;
         }
@@ -2271,9 +2509,21 @@
       // §1.1 — pass the contradiction through so the ambiguous slash shapes refuse instead of guessing
       const _tsOpts = { preferDMY: _order.dmy, dmyLocked: _order.locked, dmyContradictory: _order.contradictory === true };
 
+      const labelAt = headerLine ? rows.indexOf(headerLine) : -1;
       for (const [ri, parts] of rows.entries()) {
         if (parts === headerLine) continue;
-        if (parts.length < 2) continue;
+        if (parts.length < 2) {
+          if (ri < labelAt) continue; // a title line above the label row, such as `Start 22:00:00`
+          /* A BLANK LAST CELL LEAVES ONE CELL. `2026-01-10 22:00:03,` lost its beat here with no count,
+             and RMSSD joined the beats on each side. A comment, or a line with no separator and no
+             stamp, is not a row of the table. */
+          const l = nonEmpty[ri];
+          if (!/^\uFEFF?\s*#/.test(l) && (/[;,\t]/.test(l) || _PD_STAMP.test(l))) {
+            nCellUnread++;
+            if (vals.length) dropPending = true;
+          }
+          continue;
+        }
         /* A row too short to hold the interval column has no interval cell. It counts as unread;
            its last field (often the stamp) is never read in its place. After a refused column pick
            `intervalCol` is -1, so no row gives a value. */
@@ -2587,8 +2837,7 @@
       if (typeof v === 'number' && isFinite(v) && v > 0) src.push(v);
     }
     if (!src.length) return { mult: PD_LONG_MULT, medianMs: null, n: null, excessSec: null, maxSec: null, pct: null };
-    const sorted = src.slice().sort((x, y) => x - y);
-    const med = sorted[sorted.length >> 1];
+    const med = medianOf(src);
     const bound = med * PD_LONG_MULT;
     let n = 0,
       excessMs = 0,
@@ -2770,6 +3019,23 @@
     return true;
   }
 
+  /* THE STRETCH THAT DFA, SAMPLE ENTROPY AND THE BAEVSKY SI READ, AND WHETHER IT ANSWERS (PR-3).
+     `isWindow` says that `seg` is one published 5-min window. Such a window survives the refusal of its
+     record. A CONSTANT stretch does not survive: SampEn is 0, AMo50 100 and MxDMn 0 by construction,
+     and SampEn 0 took a "Concern" grade. The test reads the stretch and not the reason token, because
+     a constant record with a seam says `clock-seam` first.
+     `drop` is the record's verdict, and `cut` says that the record lost its ectopic runs. */
+  function pdRepVerdict(seg, isWindow, drop, cut) {
+    const flat = _pdZeroVariance(seg);
+    const refused = flat || ((drop.refuses || !!cut) && !isWindow);
+    return {
+      survives: !!isWindow && !flat,
+      refused,
+      geoRefused: flat || (drop.refuses && !isWindow),
+      reason: refused ? (flat ? 'zero-variance' : drop.reason || 'ectopic-run') : null
+    };
+  }
+
   // Beat times (seconds): real wall-clock if present, else cumulative RR.
   // A stamp span under this share of the beat sum measures no envelope (see `spanReason`).
   const PD_SPAN_MIN_SHARE = 0.5;
@@ -2798,32 +3064,27 @@
     const hour = t0Ms != null && isFinite(t0Ms) ? new Date(t0Ms).getUTCHours() : null;
     const k = Math.max(1, Math.floor(n * 0.2));
     const rising = 60000 / mean(a.slice(-k)) - 60000 / mean(a.slice(0, k)); // HR drift last-fifth vs first-fifth
-    let mode, conf, why;
+    let mode, why;
     if (durMin >= 20 * 60) {
       mode = 'continuous';
-      conf = 0.95;
       why = (durMin / 60).toFixed(1) + ' h continuous record';
     } else if (durMin >= 90) {
       mode = 'overnight';
-      conf = 0.9;
       why = (durMin / 60).toFixed(1) + ' h' + (hour != null ? ' from ' + String(hour).padStart(2, '0') + ':00' : '');
     } else if (hr >= 100 || rising > 15) {
       mode = 'exercise';
-      conf = 0.75;
       why = 'mean HR ' + hr.toFixed(0) + ' bpm' + (rising > 15 ? ', HR rising ' + rising.toFixed(0) : '');
     } else if (durMin <= 8 && hour != null && hour < 11) {
       /* ∅ — `morning` NAMES A TIME OF DAY, so it needs one. A record with no stamp has a null hour,
          and the old `hour == null ||` arm read that absence as a licence: 400 bare intervals
          published `🌅 Morning spot` beside a null start. An absent hour now falls to `spot`. */
       mode = 'morning';
-      conf = 0.7;
       why = durMin.toFixed(1) + ' min' + (hour != null ? ' at ' + String(hour).padStart(2, '0') + ':00' : '') + ' spot';
     } else {
       mode = 'spot';
-      conf = 0.6;
       why = durMin.toFixed(1) + ' min reading';
     }
-    return { mode, conf, why, durMin: +durMin.toFixed(1), hour, rising: +rising.toFixed(1) };
+    return { mode, why, durMin: +durMin.toFixed(1), hour, rising: +rising.toFixed(1) };
   }
 
   // ─── WINDOWED ANALYSIS (overnight / long recordings) ─────────────────────────
@@ -3718,13 +3979,10 @@
            (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
            composites compute from the median over the windows the run did not touch. The earlier
            form kept those windows, and a median over them held intervals this file manufactured.
-       Feeding null into the estimators fabricates: energyEst → 1, focusEst → 0,
-       cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
+       Feeding null into them fabricates: cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
        below) explains it. */
     const _hrvRefused = cRm == null || cSd == null;
-    const energy = _hrvRefused ? null : energyEst(cSd, cRm),
-      focus = _hrvRefused ? null : focusEst(cSd, cRm),
-      coh = _hrvRefused ? null : cohEst(cRm, cSd);
+    const coh = _hrvRefused ? null : cohEst(cRm, cSd);
     const sdsdv = sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
@@ -3748,6 +4006,7 @@
        `null.toFixed` throws. The app road carries the same two lines. */
     const _lnRm = lnR(cRm);
     const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
+    const lnrmReason = lnRReason(cRm, rm);
     // 198 S2 — the ratio is drawn from the same spectrum, so it refuses with the bands above.
     const lfhfv = _specRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
 
@@ -3900,8 +4159,6 @@
          number that says so stayed inside the function. The window road publishes the MEDIAN window
          span, which is the span each admitted band median was drawn over. */
       specSpanSec: sp.spanSec,
-      energy,
-      focus,
       coherence: coh,
       sns: ans.sns,
       psns: ans.psns,
@@ -3945,6 +4202,7 @@
       vhf: _specRefuses ? null : (_pk.vhf ?? null),
       vhfReason: _specRefuses ? _specReason : _pk.vhf != null ? null : _pk.vhfReason || null,
       lnrmssd: lnrm,
+      lnrmssdReason: lnrmReason,
       lfhf: lfhfv
     };
   }
@@ -3981,7 +4239,7 @@
       const wins = measured.filter((w) => Number.isFinite(w.tMin));
       _wh['no-window-stamp'] = measured.length - wins.length;
       if (wins.length) {
-        const rms = wins.map((w) => w.rmssd).sort((a, b) => a - b),
+        const rms = wins.map((w) => w.rmssd),
           /* ∅ A ZERO WINDOW-MEDIAN IS NO LEVEL TO DROP FROM (board #6802). The old `|| 1` put a
              1 ms divisor here, so every window of a flat record cleared `0 < 0.7`. The bus then took
              one maximum-confidence `hrv_drop` per window, each carrying `medianRMSSD: 1`. Nobody
@@ -3990,7 +4248,7 @@
              in-tree producer writes `rmssd` from an RMS, so it cannot reach a zero median. A caller
              of the published `eventsFromResult` can, and `(0.7 * med - w.rmssd) / (0.7 * med)` is
              then Infinity. */
-          med = rms[Math.floor(rms.length / 2)];
+          med = medianOf(rms);
         wins.forEach((w) => {
           const tMs = t0 == null ? null : t0 + w.tMin * 60000;
           if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25) {
@@ -4109,6 +4367,7 @@
         t0Source: r.t0Source ?? null,
         durationMin: r.durMin,
         clockSeamScan: r.clockSeamScan ?? null,
+        ...filePartsKeys(r),
         ...(r.clockSeams ? { clockSeams: r.clockSeams } : {}),
         ...(r.clockGaps ? { clockGaps: r.clockGaps } : {}),
         ...(r.ectopicRuns ? { ectopicRuns: r.ectopicRuns } : {}),
@@ -4195,14 +4454,16 @@
            a sidecar was read lets a reader count absent blocks as clean nights, which is the zero this
            ruling exists to forbid. `seams: null` with `seamsReason: 'no-seam-sidecar'` is the honest
            shape of a night nobody recorded seams for. The vocabulary is pre-stated and closed —
-           `no-seam-sidecar`, `seam-rows-unplaced`, `seams-unplaced-on-axis`,
-           `seam-basis-no-device-clock`, `seam-sidecar-unreadable`, or `null` beside a measured count — and the same keys ECGDex,
+           `no-seam-sidecar`, `sidecar-empty` (the file is there and holds nothing), `seam-rows-unplaced`, `seams-unplaced-on-axis`,
+           `seam-basis-no-device-clock`, `seam-sidecar-unreadable`, `seam-count-disagrees` (the final line states a seam and no row holds one), or `null` beside a measured count — and the same keys ECGDex,
            PpgDex and MotionDex publish, plus this node's `seamsFlatRows` (see `_pdSeamState`). */
         validity: {
           seams: _vSeam.seams,
           seamsExamined: _vSeam.examined,
           seamsPlaced: _vSeam.placed,
           seamsUnplaced: _vSeam.unplaced,
+          // rows of the file that this reader did not keep, also beside a good row
+          seamsRejectedRows: _vSeam.rejectedRows ?? null,
           seamsFlatRows: _vSeam.flatRows,
           seamsBoundMs: _vSeam.boundMs,
           seamsStream: _vSeam.stream,
@@ -4219,6 +4480,8 @@
           hr: r.hr,
           meanRR: r.meanRR,
           lnRMSSD: r.lnrmssd,
+          // Null when the value is there, or when `rmssd: 0` or the reason of the block explains it.
+          lnRMSSDReason: r.lnrmssdReason ?? null,
           /* PZ-1 (220 F3) — THE COUNTS TRAVEL INSIDE THE BLOCK. The Integrator and HRVDex read this
              block alone, so a count that sat only in `recording` never reached them. `pairs` is
              what `rmssd` and `pnn50` read; `pairsStraddling` is what they skipped (null when an
@@ -4287,8 +4550,6 @@
       ...(_pdEpochs.length ? { timeseries: { epochs: _pdEpochs } } : {}),
       // PZ-1 (257 F3) — the corrected-beat share travels with the scores it shaped.
       summary: {
-        energy: r.energy,
-        focus: r.focus,
         snsBal: r.snsBal,
         psnsBal: r.psnsBal,
         artifactPct: r.artifactPct ?? null
@@ -4475,11 +4736,10 @@
     sd1,
     sd2,
     lnR,
+    lnRReason,
     lfHf,
     nu,
     ansBalance,
-    energyEst,
-    focusEst,
     cohEst,
     vo2Base,
     vo2Adj,
@@ -4487,7 +4747,6 @@
     altitudeVO2,
     periodicBreathingIndex,
     siCalc,
-    efcIdx,
     absIdx,
     linfit,
     dfaAlpha1,
@@ -4504,6 +4763,11 @@
     _pdIntervalColFromHeader,
     _pdIntervalColByRange,
     partKey,
+    partsAbsent,
+    partsAbsentText,
+    partsDoubled,
+    partsRefusedText,
+    filePartsOf,
     mergeMultipart,
     parseRRInput,
     PD_SYNTH_HEADER,
@@ -4519,6 +4783,7 @@
     pdCutNote,
     _pdFlatRunStats, // 142 F1 — identical-neighbour runs, counted by run length
     _pdZeroVariance,
+    pdRepVerdict,
     _pdBandMs2, // 179 S2 — one band rounder, so the app and the DSP publish the same ms2
 
     _pdSeamState,

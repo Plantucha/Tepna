@@ -827,8 +827,15 @@
           if (frame && frame.usable && valid.ok && ORCH.canEmit(sigType)) {
             var exp = ORCH.emitNodeExport(frame); // signalType-dispatched (rr/spo2/hrv) — §-II 4
             if (exp && exp.schema && exp.schema.ingest) exp.schema.ingest.via = 'OverDex';
+            /* WS-1 — a usable frame can still be refused for this node. A refusal is no document, so it
+               never enters the fusion, and the run note carries its reason. */
+            var expRefused = exp && exp.refused === true ? exp : null;
+            if (expRefused) exp = null;
             it.computed = exp;
-            if (exp) {
+            if (expRefused) {
+              it.runNote = 'the ' + sigType + ' compute refused this file: ' + (expRefused.reason || '?');
+              noExport.push(it.relPath);
+            } else if (exp) {
               exports.push({ json: exp, label: it.relPath, from: 'computed ' + frame.provenance.adapter });
             } else {
               /* A node that names its refusal says more than "no export". The reason goes on the row. */
@@ -901,7 +908,7 @@
         FUSION.findings.length +
         ' finding' +
         (FUSION.findings.length === 1 ? '' : 's') +
-        (noExport.length ? ' · ' + noExport.length + ' file(s) measured nothing' : ''),
+        (noExport.length ? ' · ' + noExport.length + ' file(s) gave no export' : ''),
       'done'
     );
   }

@@ -186,6 +186,13 @@
         t0Ms: frame.t0Ms != null ? frame.t0Ms : null,
         offsetMin: frame.offsetMin != null ? frame.offsetMin : null,
         nBlocked: frame && frame.counts && frame.counts.nBlocked != null ? frame.counts.nBlocked : null,
+        /* RA-1 — the zero count and the places of the removed beats. A frame with neither sends null, and
+           PulseDex then publishes an unknown count, never a 0 that nobody measured (∅). */
+        nZeroIn: frame && frame.counts && frame.counts.nZeroIn != null ? frame.counts.nZeroIn : null,
+        removedBefore: (frame && frame.removedBefore) || null,
+        /* RA-4 — with no blocker column, `nBlocked` 0 is not a measured zero. This flag says so. */
+        nCellUnread: frame && frame.counts && frame.counts.nCellUnread != null ? frame.counts.nCellUnread : null,
+        blockerColumnAbsent: frame && frame.counts && typeof frame.counts.blockerColumnAbsent === 'boolean' ? frame.counts.blockerColumnAbsent : null,
         seamsSidecar: (frame && frame.seamsSidecar) || null
       },
       { kernel: pw.DexKernel || root.DexKernel || null, ingest: ingest, provenance: hostProvenance(pw) }
@@ -199,6 +206,9 @@
   function emitSpO2NodeExport(frame, ow) {
     var refused = _refusal(frame);
     if (refused) return refused;
+    /* WS-1 — spot reads are good data, so the frame stays usable. The night metrics need a continuous
+       trace, so this road refuses them by the flag of the adapter and not by the shape of a row. */
+    if (frame.spotReads === true) return { refused: true, reason: 'spot reads — the OxyDex night metrics need a continuous SpO₂ trace' };
     ow = ow || _oxyWin;
     if (!(ow && ow.OxyDex && typeof ow.OxyDex.compute === 'function')) throw new Error('signal-orchestrate: OxyDex.compute unavailable (co-load the namespaced oxydex-dsp.js)');
     var ingest = { adapter: frame.provenance.adapter, vendor: frame.provenance.vendor, device: frame.provenance.device, via: frame.provenance.via || 'signal-orchestrate' };
