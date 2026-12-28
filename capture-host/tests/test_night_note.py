@@ -3,6 +3,7 @@
 """`night_note` — a private note beside the night. All notes and nights here are made up."""
 
 import datetime as dt
+import errno
 import json
 import os
 import stat
@@ -77,6 +78,21 @@ def test_a_file_that_is_not_notes_moves_aside_with_its_bytes(tmp_path, junk):
     nn.add(str(tmp_path), at=AT, text="woke up")
     assert (tmp_path / "notes" / "2031-03-04.json.unread-1").read_bytes() == junk
     assert (tmp_path / "notes" / "2031-03-04.json.unread-2").read_bytes() == b"again"
+
+
+def test_no_free_name_for_an_unread_file_raises_and_every_file_stays(tmp_path, monkeypatch):
+    monkeypatch.setattr(nn, "UNREAD_MAX", 2)
+    for junk in (b"first", b"second"):
+        _file(tmp_path).parent.mkdir(exist_ok=True)
+        _file(tmp_path).write_bytes(junk)
+        nn.add(str(tmp_path), at=AT, text="woke up")
+    _file(tmp_path).write_bytes(b"third")
+    with pytest.raises(OSError) as refused:
+        nn.add(str(tmp_path), at=AT, text="woke up")
+    assert refused.value.args == (errno.EEXIST, "no free name for an unread file")
+    files = {p.name: p.read_bytes() for p in (tmp_path / "notes").iterdir()}
+    name = "2031-03-04.json"
+    assert files == {name: b"third", f"{name}.unread-1": b"first", f"{name}.unread-2": b"second"}
 
 
 def test_a_file_that_does_not_open_raises_and_nothing_is_written(tmp_path):

@@ -21,7 +21,7 @@ under a free name before a new file starts. A file that does not OPEN raises, an
 from __future__ import annotations
 
 import datetime as _dt
-import itertools
+import errno
 import json
 import os
 import threading
@@ -34,6 +34,9 @@ BY_MONITOR = "monitor"
 TEXT_MAX = 500
 #: The longest time between the press and the save. A page that waited longer has no credible press time.
 PRESS_AGE_MAX_MS = 12 * 3600 * 1000
+
+#: The most unread files that move aside for one night. The search for a free name ends there.
+UNREAD_MAX = 99
 
 #: One writer at a time: a save reads the file, adds a note and replaces the file.
 _LOCK = threading.Lock()
@@ -86,8 +89,12 @@ def _notes_in(raw: bytes) -> list | None:
 
 
 def _move_aside(path: str) -> None:
-    """Give an unread file the first free name, so its bytes stay."""
-    os.rename(path, next(p for p in (f"{path}.unread-{n}" for n in itertools.count(1)) if not os.path.lexists(p)))
+    """Give an unread file the first free name, so its bytes stay. No free name raises, and nothing moves."""
+    names = (f"{path}.unread-{n}" for n in range(1, UNREAD_MAX + 1))
+    free = next((p for p in names if not os.path.lexists(p)), None)
+    if free is None:
+        raise OSError(errno.EEXIST, "no free name for an unread file")
+    os.rename(path, free)
 
 
 def add(captures: str, *, at: _dt.datetime, text: str, by: str = BY_MONITOR) -> dict:
