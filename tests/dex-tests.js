@@ -169385,6 +169385,7 @@
         'signal-frame.js': 'SignalFrame',
         'crossnight-envelope.js': 'CrossNightEnvelope',
         'event-coupling.js': 'EventCoupling',
+        'integrator-report.js': 'IntegratorReport',
         'synth-gen.js': 'SYNTH',
         // node DSPs (namespaced public surface)
         'oxydex-dsp.js': 'OxyDex',
