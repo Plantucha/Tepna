@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a4394c7d565e" data-compute-hash="2f2db518be51"><head>
+<html lang="en" data-manifest-hash="ee05555a2b07" data-compute-hash="5793ddbf2157"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+5deSwA6qhEsHx0gm3JLI4LMEm1q1F1bDa4j7Et1uAU=' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/CnW4ku1cabmWA3FHm94xihf4s6HpbsN0Tq86AZdbyk=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0lRKFLi26KE4+YBhloZ4L/vnpvaDvn92lxHmhNiomI4=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-2BNDESKPMRzqeE4F4dddylAD2Uhl8Qsjj7jp0OrMFhs=' 'sha256-35cUsaZKqHrRsx09+qd21rT5Q9t5MivAaajIyfkTMLQ=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-73xWdm9nvw6bouoZvCzgF7XGHQP0UmiWazNXJ8JY46I=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-COD77TTgtPBiKLz7MZ2jem8rk+MGSmrHGGpHH4fpjg0=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-Dvabupvj3YtK6DpYNPI0oJ7BmHymZeMWMuqOsqzsYjg=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-QOjdY1QYFhsKJNFAY2jauNhiEUH4MnLyD/0hQggQZfw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VKjAgxjR+JI2ue3IGd13Mxd1pe3Pghp8qU+HY7entic=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W+hhiPYugug9IRXU7D6XogR0h/mNqDPULkpMCVVCUN0=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k+OC8GAASX/SywGGk7XZD7nHqfobzfLH4ifnpcEGbsU=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-m3H+tDAvgi3mph908OfE3FRvwRk7We4jnINdZxAMe2c=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+5deSwA6qhEsHx0gm3JLI4LMEm1q1F1bDa4j7Et1uAU=' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0lRKFLi26KE4+YBhloZ4L/vnpvaDvn92lxHmhNiomI4=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-35cUsaZKqHrRsx09+qd21rT5Q9t5MivAaajIyfkTMLQ=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-73xWdm9nvw6bouoZvCzgF7XGHQP0UmiWazNXJ8JY46I=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-COD77TTgtPBiKLz7MZ2jem8rk+MGSmrHGGpHH4fpjg0=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-Dvabupvj3YtK6DpYNPI0oJ7BmHymZeMWMuqOsqzsYjg=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MokZ9jOhW8+NZd5o517M1OnA/x9U5VXTTtb1cqJr/LM=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-QOjdY1QYFhsKJNFAY2jauNhiEUH4MnLyD/0hQggQZfw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VKjAgxjR+JI2ue3IGd13Mxd1pe3Pghp8qU+HY7entic=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W+hhiPYugug9IRXU7D6XogR0h/mNqDPULkpMCVVCUN0=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k+OC8GAASX/SywGGk7XZD7nHqfobzfLH4ifnpcEGbsU=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-vTZlYueNFlbEDJRmqB/xDxpAFv53/dutW58hMn17bS8=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -66738,7 +66738,22 @@ __exports.PpgDex = window.PpgDex;
   // detector B + per-beat SQI + beatConfidence internally. The fused-hat consumer (worker ecgHrMap)
   // calls this after detectPeaks. peaks: A-peak sample indices · t0Ms: recording start (floating).
   function hrConfidence(int16, bp, peaks, fs, t0Ms, beatMs) {
-    if (!peaks || peaks.length < 20) return new Map();
+    /* ∅ AN EMPTY MAP SAYS WHY IT IS EMPTY. The map stays empty here, because its readers count on that
+       shape, and it carries the same own properties as the map of `beatConfidence`. An absent peak list
+       has no count, so `nBeats` is null. There are no keys, so no axis is named. */
+    if (!peaks || peaks.length < 20) {
+      return Object.assign(new Map(), {
+        nBeats: peaks ? peaks.length : null,
+        nSqi: 0,
+        nQBelow: 0,
+        sqiMedian: null,
+        sqiSource: null,
+        calibrated: false,
+        axis: null,
+        axisReason: null,
+        reason: peaks ? 'fewer than 20 beats — no second was graded, so the map is empty' : 'no peak list was given — no second was graded, so the map is empty'
+      });
+    }
     const B = detectPeaksB(bp, fs);
     const times = new Float64Array(peaks.length);
     for (let k = 0; k < peaks.length; k++) times[k] = peaks[k] / fs; // seconds (computeSQI RR-plausibility)
@@ -83200,15 +83215,23 @@ __exports.MotionDex = window.MotionDex;
       .replace(/\u0000+$/, '')
       .trim();
   }
+  // The text of a number field ends at the first NUL: some writers pad with NUL, then spaces.
+  function numText(buf, start, len) {
+    return ascii(buf, start, len).split('\u0000')[0].trim();
+  }
   function asciiInt(buf, start, len) {
-    var s = asciiTrim(buf, start, len);
-    var n = parseInt(s, 10);
-    return isNaN(n) ? null : n;
+    // A whole number, or the field is absent: `12x` read as 12. A decimal part of zero is still whole.
+    var s = numText(buf, start, len);
+    return /^[+-]?\d+(\.0*)?$/.test(s) ? Number(s) : null;
   }
   function asciiNum(buf, start, len) {
-    var s = asciiTrim(buf, start, len);
-    var n = parseFloat(s);
-    return isNaN(n) ? null : n;
+    var s = numText(buf, start, len);
+    /* THE FULL TEXT IS THE NUMBER, OR THE FIELD IS ABSENT. `parseFloat` stops at the first character that
+       it cannot read, so a maximum of `25,5` read as 25 and changed the scale of the signal. It also
+       gives Infinity for `1e999` and for the word. `Number` alone would take `0x10`. */
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -83386,7 +83409,7 @@ __exports.MotionDex = window.MotionDex;
    readEDF(arrayBuffer) → decoded record
    {
      edfPlus, startDate, startTime, clock:{t0Ms,dateAnchorMs,offsetMin},
-     numRecords, recDurSec, ns, truncated, recordsRead,
+     numRecords, recDurSec, ns, truncated, recordsRead, recordsUnread,
      signals: { <label>: { data:Float32Array, fs, dim, physMin, physMax } },
      annotations: [ { onsetSec, durSec, text, class, tMs } ]
    }
@@ -83416,7 +83439,14 @@ __exports.MotionDex = window.MotionDex;
     var continuity = edfPlus ? (/EDF\+D/.test(reserved) ? 'D' : /EDF\+C/.test(reserved) ? 'C' : null) : null;
 
     if (!ns || ns < 1) throw new Error('EDF: bad signal count ns=' + ns);
-    if (!headerBytes) headerBytes = 256 + ns * 256;
+    /* THE HEADER SIZE HAS ONE LEGAL VALUE: 256 bytes, and 256 more for each signal. The field was taken
+       as written, so a size of 256 gave the text of the signal headers as samples, and a large size gave
+       a negative count of records. An absent or zero field takes the legal value. Another value refuses,
+       because the file then does not say where its samples start. */
+    var headerSpec = 256 + ns * 256;
+    if (!headerBytes) headerBytes = headerSpec;
+    if (headerBytes !== headerSpec) throw new Error('EDF: the header states ' + headerBytes + ' bytes, and ' + ns + ' signals need ' + headerSpec + ' — the start of the samples is unknown');
+    if (total < headerSpec) throw new Error('EDF too short: ' + total + ' bytes (the header of ' + ns + ' signals needs ' + headerSpec + ')');
 
     // ── per-signal headers (ns × 256 bytes, field-major) ──
     var o = 256;
@@ -83468,6 +83498,8 @@ __exports.MotionDex = window.MotionDex;
        This is the refusal the file already makes for `ns` and for a short header, one field later. */
     for (var g = 0; g < ns; g++) {
       if (sampPerRec[g] == null) throw new Error('EDF: unreadable samples-per-record for signal ' + g + ' ("' + (labels[g] || '') + '") — record geometry unknown');
+      // A negative count moves the start of every later signal back, so it is no geometry either.
+      if (sampPerRec[g] < 0) throw new Error('EDF: negative samples-per-record (' + sampPerRec[g] + ') for signal ' + g + ' ("' + (labels[g] || '') + '") — record geometry unknown');
     }
     /* ⚠ A ZERO record duration is NOT the same absence, and measuring the corpus is what said so.
        `20260612_222819_EVE.edf` writes `0.00` with labels ["EDF Annotations","Crc16"] — ResMed's
@@ -83522,6 +83554,10 @@ __exports.MotionDex = window.MotionDex;
       : declaredRecords > 0 && maxWhole === declaredRecords && !partialTail
         ? { state: 'complete', reason: null, basis: 'device-header' }
         : { state: 'unknown', reason: null, basis: null };
+    /* A declared count BELOW the records present: the reader takes the declared count, and the rest of
+       the file is not read. `truncated` says that the file is too short, so it stays false here. This is
+       the number of whole records that are present and were not read. */
+    var recordsUnread = maxWhole - recordsRead;
 
     // ── identify annotation signals (EDF+) ──
     var annIdx = {};
@@ -83557,6 +83593,14 @@ __exports.MotionDex = window.MotionDex;
          declares it. Tern batch 118 L3. */
       var _dr = digMax[s2] - digMin[s2];
       var _cal = digMin[s2] != null && digMax[s2] != null && physMin[s2] != null && physMax[s2] != null && _dr !== 0 && physMax[s2] !== physMin[s2];
+      var _sMin = _cal ? (-32768 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null;
+      var _sMax = _cal ? (32767 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null;
+      /* A range can hold two finite numbers and still give samples that are not finite: `1e39` is past the
+         Float32 that holds a sample. Such a range calibrates nothing. */
+      if (_cal && !(isFinite(Math.fround(_sMin)) && isFinite(Math.fround(_sMax)))) {
+        _cal = false;
+        _sMin = _sMax = null;
+      }
       signals[key] = {
         data: new Float32Array(spr * recordsRead),
         /* ∅ 0 SAMPLES PER RECORD IS NO RATE, THE WAY A 0 DURATION IS NO RATE. The expression read
@@ -83571,8 +83615,8 @@ __exports.MotionDex = window.MotionDex;
         /* THE ENDS OF THE STORED SAMPLE, in physical units. An EDF sample is an int16, so no sample can
            lie past these two values. The declared range can be narrower than the samples: some writers
            give it as a scale. `null` when the channel has no calibration. */
-        storedMin: _cal ? (-32768 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
-        storedMax: _cal ? (32767 - digMin[s2]) * ((physMax[s2] - physMin[s2]) / _dr) + physMin[s2] : null,
+        storedMin: _sMin,
+        storedMax: _sMax,
         _spr: spr,
         _w: 0
       };
@@ -83650,6 +83694,7 @@ __exports.MotionDex = window.MotionDex;
       clock: clock,
       numRecords: numRecords,
       recordsRead: recordsRead,
+      recordsUnread: recordsUnread,
       truncated: truncated,
       /* A payload that ends inside a record: the loss sits at the END of the file. When the payload
          divides into whole records and still falls short of the declared count, the bytes do not say
@@ -89996,7 +90041,8 @@ __exports.CPAPDex = window.CPAPDex;
         startEpochMs: night.t0Ms, // floating t0Ms (first session)
         /* CPAP-CLOCK-CONSUMER §4: which clock these stamps are on. Always written: a night with no
            companion states rung "none" and its reason, so a reader never takes the device clock for
-           real time by default. On rung 1 or 2 every tMs / t below is already on the host axis. */
+           real time by default. Each tMs / t below stays on the device clock on every rung: this export
+           declares the shift and does not apply it. On rung 1 or 2 the consumer adds `shiftMs` one time. */
         clockAlignment: night.clockAlignment || (D && D.nightClockAlignment ? D.nightClockAlignment(night.sessions) : null),
         // Declare the recording's WALL-CLOCK SPAN so the Integrator can place a window on this leg even
         // when the night scored ZERO events. NODE-EXPORT-RECORDING-DURATION brief: without a duration key,
