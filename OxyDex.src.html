@@ -3797,8 +3797,9 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       does not diagnose, treat, or screen for any condition, and is not a
       substitute for clinical evaluation. Derived metrics (VO₂max estimate, HRV
       proxies, AHI/CVHR estimates) are experimental approximations
-      — not validated diagnostic outputs. Consult a qualified clinician for any
-      health concern.
+      — not validated diagnostic outputs. Oximeters can read too high on dark
+      skin. Tepna did not measure this for your sensor. Consult a qualified
+      clinician for any health concern.
     </div>
     <div class="disclosure-footer">
       <span class="disclosure-pill">🔒 Local-first</span>
@@ -3991,6 +3992,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
   <div>
     <div class="msh-label" id="mshLabel">ODI-4 /h</div>
     <div class="msh-score" id="mshScore">—</div>
+    <div class="msh-label" id="mshNote"></div>
   </div>
   <div class="msh-pills" id="mshPills">
     <div class="msh-pill"><span class="msh-pill-label">SpO₂</span><span id="mshSpo2">—</span></div>
@@ -4077,8 +4079,8 @@ function setMode(mode, btn) {
 /* The sidebar badge and the phone header show at each depth, so they carry ODI-4, a validated index
    at Core depth. Recovery Readiness is an experimental composite and shows at the Advanced depth
    only (owner ruling 2026-12-23).
-   The value and the band come from `_oxyHeadOdi` and `_oxyOdiBand` (oxydex-render.js), so these
-   surfaces and the hero agree.
+   The value and the band come from `_oxyHeadOdi` (oxydex-render.js) and `_oxyOdiShownBand`
+   (oxydex-util.js), so these surfaces and the hero agree.
    ∅ CLAUDE.md §∅ — these helpers keep the refusals the DSP wrote: `odi4.rate` is `null` on a
    night with no scorable coverage, and `durationMin` is `null` on a negative or inflated span
    (`_durBad`). An absent index has no band and prints as '—'. A measured 0 prints as 0. */
@@ -4107,7 +4109,8 @@ renderAll = function() {
       _oxySetEl('topbarSub','textContent','Overnight Analysis · ' + nights.length + ' session' + (nights.length>1?'s':'') + ' · ' + lastDate);
       // ODI-4 badge (sidebar + mobile sticky header)
       var _odi = _oxyHeadOdi(last);
-      var _odiBand = _oxyOdiBand(_odi);
+      var _odiBand = _oxyOdiShownBand(last.odi4);
+      var _odiLeft = oxyFallsLeftOut(last.odi4).join(' · ');
       var _odiCol = _odiBand === 'good' ? 'var(--status-ok)' : _odiBand === 'warn' ? 'var(--status-caution)' : _odiBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
       var _odiLabel = (typeof evBadge === 'function' ? evBadge('ODI-4') : '') + 'ODI-4 /h';
       _oxySetEl('srbLabel','innerHTML', _odiLabel);
@@ -4118,7 +4121,7 @@ renderAll = function() {
       if(rbEl && scoreEl) {
         rbEl.style.display = 'flex';
         scoreEl.textContent = _odi == null ? '—' : _odi;
-        if(noteEl) noteEl.textContent = (_odi == null ? 'Not scored · ' : '') + lastDate;
+        if(noteEl) noteEl.textContent = (_odi == null ? 'Not scored · ' : '') + lastDate + (_odiLeft ? ' · ' + _odiLeft : '');
         scoreEl.className = 'srb-score';
         scoreEl.style.color = _odiCol;
         rbEl.classList.remove('rb-good','rb-warn','rb-bad');
@@ -4130,6 +4133,7 @@ renderAll = function() {
         mshScore.textContent = _odi == null ? '—' : _odi;
         mshScore.style.color = _odiCol;
       }
+      _oxySetEl('mshNote','textContent', _odiLeft);
       // ── Mobile sticky header mini-metrics ───────────────────
       var mshSpo2  = document.getElementById('mshSpo2');
       var mshRmssd = document.getElementById('mshRmssd');

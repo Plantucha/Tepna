@@ -104,7 +104,9 @@
         height: clamp(num(p.height) || 178, 120, 230),
         hrmax: num(man.hrMax) > 0 ? num(man.hrMax) : 0,
         rhr: detOr0('hrRest'),
-        vo2gt: detOr0('vo2'),
+        // Only an entry is a ground truth. The detected tier holds an ESTIMATE that another app made from the
+        // heart rate, and the page and the export called it the entered one.
+        vo2gt: num(man.vo2) > 0 ? num(man.vo2) : 0,
         elev: p.elevation != null && isFinite(num(p.elevation)) ? clamp(num(p.elevation), 0, 6000) : null, // §∅ — absent ≠ sea level
         cpap: p.cpap === 'yes',
         _origins: { age: org('age'), sex: org('sex'), weight: org('weight'), height: org('height'), elevation: org('elevation'), cpap: org('cpap') }
@@ -577,7 +579,8 @@
     // Katch RMR, ACSM VO₂ cat) so every node computes them identically; the BSA label
     // shifts Mosteller→DuBois (panel-display only, not exported — brief §3). The
     // node-specific age-relative HRV norms stay local.
-    let bmi, bsa, ibw, rmr, rmrF, bmiCat, hrmax;
+    let bmi, bsa, ibw, rmr, rmrF, bmiCat, hrmax, hrmaxWhy;
+    let under18 = false;
     if (DP()) {
       const dv = DP().derive(DP().get());
       bmi = dv.bmi;
@@ -587,6 +590,8 @@
       rmrF = dv.rmrFormula;
       bmiCat = dv.bmiCat;
       hrmax = dv.hrMax;
+      hrmaxWhy = dv.limits ? dv.limits.hrMax.text : '';
+      under18 = !!dv.limits && !dv.limits.body.classOk;
     } else {
       bmi = +(p.weight / (p.height / 100) ** 2).toFixed(1);
       bsa = +Math.sqrt((p.height * p.weight) / 3600).toFixed(2);
@@ -604,14 +609,15 @@
         'Body composition',
         // §∅ — the shared engine refuses a non-positive weight/height (null), so every tile prints an
         // absent value and names the term it needs. `null.toFixed` would otherwise throw mid-render.
-        di('BMI', bmi == null ? '— needs weight & height' : bmi.toFixed(1) + ' (' + bmiCat + ')', 'kg ÷ m² = ' + p.weight + ' ÷ ' + (p.height / 100).toFixed(2) + '²') +
+        di('BMI', bmi == null ? '— needs weight & height' : bmi.toFixed(1) + (bmiCat ? ' (' + bmiCat + ')' : ''), 'kg ÷ m² = ' + p.weight + ' ÷ ' + (p.height / 100).toFixed(2) + '²') +
           di('IBW', ibw == null ? '— needs height' : ibw.toFixed(1) + ' kg', 'Devine: ' + (p.sex === 'M' ? '50' : '45.5') + ' + 2.3·(' + inch + 'in−60)') +
           di('BSA', bsa == null ? '— needs weight & height' : bsa.toFixed(2) + ' m²', 'DuBois: 0.007184·W^0.425·H^0.725') +
-          di('BMR', rmr == null ? '— needs weight & height' : rmr + ' kcal', rmrF)
+          di('BMR', under18 ? '— not shown' : rmr == null ? '— needs weight & height' : rmr + ' kcal', rmrF)
       ) +
       grp(
         'Age-relative norms',
-        di('HRmax', hrmax + ' bpm', p.hrmax > 0 ? 'your entry' : 'Tanaka: 208−0.7·' + p.age) +
+        // The shared engine refuses the age formula for a beta blocker or an age below 18, and gives the words.
+        di('HRmax', hrmax == null ? '— not shown' : hrmax + ' bpm', hrmax == null ? hrmaxWhy : p.hrmax > 0 ? 'your entry' : 'Tanaka: 208−0.7·' + p.age) +
           di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered ? 'age ' + p.age + ' median (Nunan trend)' : 'population default, age not entered') +
           di('Expected rest HR', expectedRHR(p.age) + ' bpm', ageEntered ? 'age-typical resting HR' : 'population default, age not entered')
       );

@@ -241,3 +241,37 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   /** @type {any} */ (bl).refused = refused;
   return bl;
 }
+
+/* OX-6 S1 — the falls that the self-gate left out of an ODI, named beside the rate that lacks them.
+   Empty when the gate left none out. The gate only assumes that such a fall is not real, so the words
+   give the rule and no verdict. A night stored without the reasons names the signal check alone. */
+// biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js, oxydex-fusion.js, oxydex-render.js and OxyDex.src.html call it
+function oxyFallsLeftOut(odi) {
+  var k = odi ? odi.artifactExcluded : null;
+  if (k == null || !isFinite(k) || k <= 0) return [];
+  var one = function (c, why) {
+    return c > 0 ? [c + (c === 1 ? ' fall' : ' falls') + ' left out: ' + why] : [];
+  };
+  var fast = odi.artifactFastFall;
+  if (fast == null || !isFinite(fast)) return one(k, 'the signal check did not pass');
+  return one(fast, 'faster than 1.5 % per second').concat(one(k - fast, 'weak or lost pulse signal'));
+}
+
+/* THE ONE GATE OF AN ADULT CLASS (#29280). Below 18 the page shows the number and no class, so each helper that
+   writes a grade sends it through here. `none` is what the helper writes for "no class". */
+function _oxyAdult(cls, none) {
+  return typeof window !== 'undefined' && typeof window.upClassOk === 'function' && !window.upClassOk() ? none || '' : cls;
+}
+/* The one ODI-4 band of the hero, the sidebar badge and the phone header: under 5, 5 to 15, and 15
+   events an hour or more. An absent index has no band. */
+function _oxyOdiBand(rate) {
+  return rate == null ? null : rate < 5 ? 'good' : rate < 15 ? 'warn' : 'bad';
+}
+/* The band of an ODI that the falls left out cannot make worse. `null` when the rate reads "good" and the
+   rate with those falls does not, or when a stored night does not say what that rate is. */
+function _oxyOdiShownBand(odi) {
+  var rate = odi && typeof odi.rate === 'number' && isFinite(odi.rate) ? odi.rate : null;
+  var band = _oxyOdiBand(rate);
+  if (band !== 'good' || !(odi.artifactExcluded > 0)) return band;
+  return typeof odi.rateUngated === 'number' && _oxyOdiBand(odi.rateUngated) === 'good' ? band : null;
+}

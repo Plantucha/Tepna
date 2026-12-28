@@ -166,7 +166,7 @@ function exportJSON() {
     // Element built by the SHARED oxyBuildNightElement (pulsedex-dsp sibling) so
     // OxyDex.compute (the Unifier/OverDex headless path) emits a byte-identical
     // per-night element from ONE source (SIGNAL-ADAPTER-FOLLOWUPS §4).
-    return oxyBuildNightElement(n, { provenance: _prov, kernel: _kernel, ecgFusion: _ecgFusion, ansAge: _ansAge });
+    return oxyBuildNightElement(n, { provenance: _prov, kernel: _kernel, ecgFusion: _ecgFusion, ansAge: _ansAge, limits: typeof oxyLimitsFor === 'function' ? oxyLimitsFor(n) : null });
   });
   // ── ganglior.node-export v2.0 envelope — UNCONDITIONAL (OXYDEX-NODE-EXPORT-ENVELOPE-2026-06-27) ──
   // EVERY export (1..N nights) is now ONE schema-validated envelope carrying a real ganglior_events[]
@@ -181,7 +181,11 @@ function exportJSON() {
   // rebuild from the reconstructed nights would drop periodic_breathing onsets (oscEpisodes is a
   // processNight-internal field, not carried in the export), so prefer the stored event stream.
   if (_reviewCtx && Array.isArray(_reviewCtx.events)) _events = _reviewCtx.events;
-  var _crossNight = _reviewCtx ? _reviewCtx.crossNight || null : nights.length >= 3 && window.OXYCross && window.CrossNightEnvelope ? window.OXYCross.crossNightBlock(_asc) : null;
+  var _crossNight = _reviewCtx
+    ? _reviewCtx.crossNight || null
+    : nights.length >= 3 && window.OXYCross && window.CrossNightEnvelope
+      ? window.OXYCross.crossNightBlock(_asc.map(window.oxySeriesNight || Object))
+      : null;
   var _envelope = {
     kernel: _kernel,
     schema: {
@@ -243,9 +247,12 @@ function _stageDepthCell(a) {
   return a.deepest.toFixed(1) + ' / ' + (a.sum / a.measured).toFixed(1) + ' / ' + a.count + (a.measured < a.count ? ' (depth on ' + a.measured + ')' : '');
 }
 function exportCSV() {
-  var nights = Object.values(allNights).sort(function (a, b) {
-    return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
-  });
+  // The CSV follows the page, so it reads the same view of a night.
+  var nights = Object.values(allNights)
+    .map(window.oxyShownNight || Object)
+    .sort(function (a, b) {
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+    });
   var _asc = nights.slice().reverse(),
     _aF = _asc[0],
     _aL = _asc[_asc.length - 1]; // ascending; anchor = earliest night
@@ -305,8 +312,14 @@ function exportCSV() {
       'DESATURATION INDEX',
       'ODI-4 (events/hr),' + (n.odi4 ? n.odi4.rate : ''),
       'ODI-4 total events,' + (n.odi4 ? n.odi4.count : ''),
+      ...oxyFallsLeftOut(n.odi4).map(function (t) {
+        return 'ODI-4 note,' + t;
+      }),
       'ODI-3 (events/hr),' + (n.odi3 ? n.odi3.rate : ''),
       'ODI-3 total events,' + (n.odi3 ? n.odi3.count : ''),
+      ...oxyFallsLeftOut(n.odi3).map(function (t) {
+        return 'ODI-3 note,' + t;
+      }),
       '',
       'PULSE',
       'Mean HR (bpm),' + s.meanHr,
@@ -510,7 +523,8 @@ function exportCSV() {
       lines.push(
         '',
         'AHI ESTIMATES (Derived)',
-        '  AHI est. Lapat A2a (3 % dip rate),' + (n.ahiEst.ahiLapatA2a != null ? n.ahiEst.ahiLapatA2a.toFixed(1) : 'refused: ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')),
+        '  AHI est. Lapat A2a (3 % dip rate by the rule of its own release),' +
+          (n.ahiEst.ahiLapatA2a != null ? n.ahiEst.ahiLapatA2a.toFixed(1) : 'refused: ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')),
         '  AHI est. internal linear model,' + csvNum(n.ahiEst.ahiKulkas)
       );
     }
@@ -961,4 +975,4 @@ window.oxyRenderSpo2w = function (res, stem) {
 };
 
 // FOLLOWUPS-II item 3: inject app's UI hooks into the DSP (it no longer reaches them as bare globals).
-if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ setStatus, setProgress, showError });
+if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(Object.assign({ setStatus, setProgress, showError }, window.oxyProfileHooks || {}));

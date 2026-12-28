@@ -50,9 +50,9 @@ function makeSVG(w, h, content) {
    guide against each other, so a fourth copy cannot return silently. */
 function stabGradeClass(stab) {
   if (!stab || stab.score == null) return '';
-  if (stab.gradeClass) return stab.gradeClass;
+  if (stab.gradeClass) return _oxyAdult(stab.gradeClass, 'neutral');
   if (stab.grade === null) return 'neutral'; // too little was measured for a word (`wMeasured` under 0.5)
-  return stab.score >= 80 ? 'good' : stab.score >= 60 ? 'warn' : 'bad';
+  return _oxyAdult(stab.score >= 80 ? 'good' : stab.score >= 60 ? 'warn' : 'bad', 'neutral');
 }
 
 /* The KPI strip spells the same three states `ok` / `warn` / `bad`, so the engine's `good` is
@@ -274,17 +274,20 @@ function oxyRecordedNote(s) {
   return oxyFmtHm(s.recordedMin) + ' recorded';
 }
 
-/* OX-6 S1 — the desaturations the perfusion self-gate struck from ODI-4, named beside the rate
-   they were subtracted from. Empty when the gate struck none, so a clean night prints nothing new. */
 function oxyStruckNote(odi4) {
-  var k = odi4 ? odi4.artifactExcluded : null;
   /* DESAT-SIDES — the events the two-sides rule removed as a change of level (oxydex-dsp.js
      desatHasTwoSides). A reader must see that the rule removed events; 0 prints nothing. */
   var lc = odi4 ? odi4.levelChangeCount : null;
-  var parts = [];
-  if (k != null && isFinite(k) && k > 0) parts.push(k + ' struck as artifact');
+  var parts = oxyFallsLeftOut(odi4);
   if (lc != null && isFinite(lc) && lc > 0) parts.push(lc + ' removed as a change of level');
   return parts.join(' · ');
+}
+
+/* Both indices in one line, for a place that holds more than one of them. */
+function oxyOdiNotes(n) {
+  var a = n && n.odi4 ? oxyStruckNote(n.odi4) : '',
+    b = n && n.odi3 ? oxyFallsLeftOut(n.odi3).join(' · ') : '';
+  return [a && 'ODI-4: ' + a, b && 'ODI-3: ' + b].filter(Boolean).join(' · ');
 }
 
 /* The trend twin: one legend line that names each night whose point sits below its raw count. */
@@ -400,7 +403,7 @@ function oxyClinicalSummary(review, nights) {
       escHTML(label) +
       '</div>' +
       '<div class="k-val ' +
-      (cls || '') +
+      (_oxyAdult(cls) || '') +
       '">' +
       escHTML(val) +
       '</div>' +
@@ -414,9 +417,7 @@ function oxyClinicalSummary(review, nights) {
       'ODI-4',
       (recent.odi4.rate != null ? recent.odi4.rate : '—') + '/hr',
       (recent.odi4.count != null ? recent.odi4.count + ' events' : '') + (oxyStruckNote(recent.odi4) ? ' · ' + oxyStruckNote(recent.odi4) : ''),
-      sev(recent.odi4.rate, function (v) {
-        return v < 5 ? 'ok' : v < 15 ? 'warn' : 'bad';
-      })
+      _oxyOdiSev(recent.odi4, 'ok')
     );
   if (st.meanSpo2 != null) h += kpi('Mean SpO₂', st.meanSpo2 + '%', 'min ' + (st.minSpo2 != null ? st.minSpo2 + '%' : '—'), st.meanSpo2 >= 95 ? 'ok' : st.meanSpo2 >= 92 ? 'warn' : 'bad');
   if (st.minSpo2 != null) h += kpi('Min SpO₂', st.minSpo2 + '%', 'lowest reading', st.minSpo2 >= 90 ? 'ok' : st.minSpo2 >= 85 ? 'warn' : 'bad');
@@ -1248,9 +1249,12 @@ function renderAll() {
       var _mw = document.querySelector('.main-wrap');
       if (_mw) _mw.appendChild(_ppDetach);
     }
-    var nights = Object.values(allNights).sort(function (a, b) {
-      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
-    });
+    // Each part of the page reads the shown view of a night (oxydex-fusion.js, `oxyShownNight`).
+    var nights = Object.values(allNights)
+      .map(window.oxyShownNight || Object)
+      .sort(function (a, b) {
+        return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+      });
     // Apply global View Window (affects trend charts + night list)
     // nights are DESC-sorted (newest first); slice(0, N) keeps the N newest.
     if (_gcWin && _gcWin < 999 && nights.length > _gcWin) nights = nights.slice(0, _gcWin);
@@ -1298,6 +1302,7 @@ function renderAll() {
        composite of this suite, so its score, its driver and its training advice sit in one block at
        the Advanced depth (owner ruling 2026-12-23). The block shows the Stability Score when no
        readiness block answered. */
+    if (nights[0] && !_oxyAdult(true)) html += '<div class="proj-range" id="oxyAgeLimit">' + escHTML(nights[0].shownLimits.oximetry.text) + '</div>';
     // nights sorted DESC at line ~10275; [0] = most recent
     var last = nights[0];
     if (last) {
@@ -1308,9 +1313,21 @@ function renderAll() {
       var rName = last.karv || !last.stab ? 'Recovery Readiness' : 'Stability Score · no readiness block';
       var oRate = _oxyHeadOdi(last);
       // ∅ a refused index has no band, so the hero keeps the neutral ink and says so.
-      var oBand = _oxyOdiBand(oRate);
+      var oBand = _oxyAdult(_oxyOdiShownBand(last.odi4), null);
       var oCls = oBand === 'good' ? 'var(--status-ok)' : oBand === 'warn' ? 'var(--status-caution)' : oBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
-      var oText = oBand === 'good' ? 'under 5 events an hour' : oBand === 'warn' ? '5 to 15 events an hour' : oBand === 'bad' ? '15 events an hour or more' : 'not scored on this night';
+      var oNote = oxyFallsLeftOut(last.odi4).join(' · ');
+      var oText =
+        oRate != null && !_oxyAdult(true)
+          ? last.shownLimits.oximetry.text
+          : oBand == null && oRate != null
+            ? 'under 5 events an hour, and more with the falls left out'
+            : oBand === 'good'
+              ? 'under 5 events an hour'
+              : oBand === 'warn'
+                ? '5 to 15 events an hour'
+                : oBand === 'bad'
+                  ? '15 events an hour or more'
+                  : 'not scored on this night';
       var s0 = last.stats || {};
 
       var _ecg = typeof oxyEcgForNight === 'function' ? oxyEcgForNight(last) : null;
@@ -1320,6 +1337,7 @@ function renderAll() {
       html += '<div class="readiness-date-badge">' + escHTML(last.date) + '</div>';
       html += '<div class="readiness-score">' + (oRate != null ? escHTML(oRate) + '<span class="rs-unit">/h</span>' : '—') + '</div>';
       html += '<div class="readiness-tier">' + oText + '</div>';
+      if (oNote) html += '<div class="readiness-date-badge">' + escHTML(oNote) + '</div>';
 
       // Mini-metrics row
       html += '<div class="readiness-scores-grid">';
@@ -1361,6 +1379,9 @@ function renderAll() {
       }
 
       html += '<div class="readiness-lower" data-tier="secondary">';
+      if (last.karv && last.karv.readinessNote) html += '<div class="proj-range">' + escHTML(last.karv.readinessNote) + '</div>';
+      if (last.karv && last.karv.zonesRefusedText && last.karv.zonesRefusedText !== last.karv.readinessRefusedText)
+        html += '<div class="proj-range">Training zones: ' + escHTML(last.karv.zonesRefusedText) + '</div>';
       html +=
         '<div class="readiness-lower-score">' +
         evBadge(last.karv || !last.stab ? 'Recovery Readiness' : 'Sleep Stability') +
@@ -2444,14 +2465,7 @@ function renderSmartSummary(n) {
     );
     html += ssKPI('T90% Time', cv(st.t90pct, '%'), 'neutral');
   }
-  if (n.odi4)
-    html += ssKPI(
-      'ODI-4 Rate',
-      cv(n.odi4.rate, '/hr'),
-      sev(n.odi4.rate, function (v) {
-        return v < 5 ? 'good' : v < 15 ? 'warn' : 'bad';
-      })
-    );
+  if (n.odi4) html += ssKPI('ODI-4 Rate', cv(n.odi4.rate, '/hr'), _oxyOdiSev(n.odi4, 'good'));
   // ODI-3 IS NOT GRADED — there is no published ODI-3 severity band to grade it against
   // (REFERENCE-GUIDE-AUDIT dim 3). The guide publishes an ODI-**4** table (AASM <5/5-14.9/15-29.9/>=30)
   // and says of ODI-3 only that it is "more sensitive for mild hypoxemia"; `oxydex-registry.js` carries a
@@ -2467,6 +2481,7 @@ function renderSmartSummary(n) {
   if (n.odri) html += ssKPI('ODRI', cv(n.odri.odri, ''), 'neutral');
   if (n.spo2Shape) html += ssKPI('SpO₂ Skew', cv(n.spo2Shape.spo2Skew, ''), n.spo2Shape.spo2Skew > -0.5 ? 'good' : n.spo2Shape.spo2Skew > -1 ? 'warn' : 'bad');
   html += '</div>';
+  if (oxyOdiNotes(n)) html += '<div class="legend-item">' + escHTML(oxyOdiNotes(n)) + '</div>';
   html += typeof spo2ElevNote === 'function' ? spo2ElevNote() : ''; // #43: disclose the altitude norm-shift where it grades SpO₂
   html += ssIssuesBars(s.top5, 'spo2');
   html += '</div>'; // /.proj-card oxygen
@@ -2528,9 +2543,11 @@ function renderSmartSummary(n) {
   if (n.karv && n.karv.zones && n.karv.zones.z2) {
     html += ssKPI('Readiness', cv(n.karv.readiness, '%'), escHTML(n.karv.readinessColor || 'neutral'), '', 'secondary');
     html += ssKPI('Z2 Window', '<span class="text-blue">' + escHTML(n.karv.zones.z2.low || '?') + '–' + escHTML(n.karv.zones.z2.high || '?') + ' bpm</span>', 'neutral');
-    html += ssKPI('MAF HR', '<span class="text-yellow">' + escHTML(n.karv.mafHR || '?') + ' bpm</span>', 'neutral');
-  }
+    if (n.karv.mafHR != null) html += ssKPI('MAF HR', '<span class="text-yellow">' + escHTML(n.karv.mafHR) + ' bpm</span>', 'neutral');
+  } else if (n.karv && n.karv.readiness != null) html += ssKPI('Readiness', cv(n.karv.readiness, '%'), escHTML(n.karv.readinessColor || 'neutral'), '', 'secondary');
   html += '</div>';
+  var limNote = oxyLimitNote(n, ['heartRate', 'hrv']);
+  if (limNote) html += '<p class="hrv-proxy-note">' + escHTML(limNote) + '</p>';
   html += '<p class="hrv-proxy-note">* = summary-mode proxy derived from 1Hz HR data, not raw RR intervals. Use for trend tracking only, not clinical HRV comparison.</p>';
   html += ssIssuesBars(s.top5, 'hr');
   html += '</div>'; // /.proj-card cardio
@@ -2588,6 +2605,10 @@ function renderSmartSummary(n) {
       html += '<div class="ss-note" style="grid-column:1/-1;opacity:.85;font-size:.82em;line-height:1.35">⚠ ' + escapeHTML(n.stageProxy.plausibilityNote) + '</div>';
     }
   }
+  if (n.stageProxyReason) {
+    html += ssKPI('REM ~est', cv(null, 'min'), 'neutral') + ssKPI('Deep ~est', cv(null, 'min'), 'neutral');
+    html += '<div class="ss-note" style="grid-column:1/-1;opacity:.85;font-size:.82em;line-height:1.35">' + escHTML(n.shownLimits.hrv.text) + '</div>';
+  }
   /* §∅ — `null < 2` is TRUE, so an unexamined channel would have taken the GOOD class. */
   if (n.osc) html += ssKPI('Osc Windows', cv(n.osc.episodeCount, ''), n.osc.episodeCount == null ? 'neutral' : n.osc.episodeCount < 2 ? 'good' : n.osc.episodeCount < 5 ? 'warn' : 'bad');
   if (n.spo2NadirT) html += ssKPI('SpO₂ Nadir', cv(n.spo2NadirT.spo2NadirValue, '%'), 'neutral');
@@ -2596,7 +2617,8 @@ function renderSmartSummary(n) {
   html += '</div>'; // /.proj-card sleep
 
   // ── CARD: VO₂MAX ESTIMATE — sits beside Sleep in the same grid ──
-  if (n.vo2est) {
+  if (n.vo2est && n.vo2est.refusedText) html += _vo2RefusedCard(n.vo2est);
+  else if (n.vo2est) {
     var _v = n.vo2est;
     var _vc = _v.vo2est >= 42 ? 'good' : _v.vo2est >= 35 ? 'warn' : 'bad';
     html += '<div class="proj-card proj-' + _vc + '">';
@@ -2634,6 +2656,20 @@ function renderSmartSummary(n) {
    `vo2High`, and never wrote `see`. The SEE clause now appears only for a finite `see`, and names the
    absence otherwise. A measured SEE of 0 still prints, because the test is finiteness, not truthiness.
    ONE body for both cards, local and pure: `tests/dex-tests.js` slices it out of this source and runs it. */
+// Why the numbers that count pulse spikes are absent, where the profile refused them.
+function _spikeNote(n) {
+  var L = n.shownLimits;
+  return L && L.hrv.action === 'refuse' ? '<p class="hrv-proxy-note">' + escHTML(L.hrv.text) + '</p>' : '';
+}
+function _vo2RefusedCard(v) {
+  return (
+    '<div class="proj-card proj-neutral"><div class="proj-header"><span class="cat-tag cat-vo2">VO₂</span><span class="proj-title">' +
+    evBadge('vo2est') +
+    'VO₂max Estimate</span><span class="proj-badge proj-neutral">Not shown</span></div><div class="proj-disclaimer">' +
+    escHTML(v.refusedText) +
+    '</div></div>'
+  );
+}
 function _vo2RangeHtml(v) {
   if (!v || v.vo2Low == null || v.vo2High == null) return '';
   var see = typeof v.see === 'number' && isFinite(v.see) ? '(±' + escHTML(v.see) + ' SEE)' : '(SEE not reported)';
@@ -2652,7 +2688,7 @@ function _vo2RestIsEntry(up) {
 function ssKPI(label, valHtml, cls, sublabel, tier) {
   return (
     '<div class="ss-kpi ' +
-    (cls || 'neutral') +
+    (_oxyAdult(cls) || 'neutral') +
     '"' +
     (tier ? ' data-tier="' + tier + '"' : '') +
     '>' +
@@ -2822,14 +2858,7 @@ function nightRowInner(n) {
   if (s.meanSpo2 != null) centerHtml += nrKpi('SpO₂', s.meanSpo2 + '%', s.meanSpo2 >= 95 - _sAdj ? 'g' : s.meanSpo2 >= 92 - _sAdj ? 'w' : 'r');
   if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', s.minSpo2 >= 90 - _sAdj ? 'g' : s.minSpo2 >= 85 - _sAdj ? 'w' : 'r');
   if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%', '', oxyMeasuredNote(s));
-  if (n.odi4)
-    centerHtml += nrKpi(
-      'ODI-4',
-      nzv(n.odi4.rate, '/h'),
-      sev(n.odi4.rate, function (v) {
-        return v < 5 ? 'g' : v < 15 ? 'w' : 'r';
-      })
-    );
+  if (n.odi4) centerHtml += nrKpi('ODI-4', nzv(n.odi4.rate, '/h'), { good: 'g', warn: 'w', bad: 'r' }[_oxyOdiShownBand(n.odi4)] || '', oxyStruckNote(n.odi4));
   if (n.karv && n.karv.zones && n.karv.zones.z2) centerHtml += nrKpi('Z2', n.karv.zones.z2.low + '–' + n.karv.zones.z2.high, 'g');
   else if (n.hrv) centerHtml += nrKpi('HR⌊', nzv(n.hrv.hrFloor, ' bpm'), '');
   centerHtml += '</div>';
@@ -2847,7 +2876,7 @@ function nightRowInner(n) {
     chipsArr.push(nrChip('pNN3', nzv(h.pnn3, '%'), ''));
     chipsArr.push(nrChip('HRsl', nzv(h.hrSlope == null ? null : (h.hrSlope > 0 ? '+' : '') + h.hrSlope), ''));
   }
-  if (n.odi3) chipsArr.push(nrChip('ODI-3', nzv(n.odi3.rate, '/h'), ''));
+  if (n.odi3) chipsArr.push(nrChip('ODI-3', [nzv(n.odi3.rate, '/h')].concat(oxyFallsLeftOut(n.odi3)).join(' · '), ''));
   /* §∅ — `null < 30` is TRUE, so an NSI nobody could compute would have rendered GREEN. */
   if (n.comp && n.comp.nsi != null) chipsArr.push(nrChip('NSI', n.comp.nsi, ''));
   if (n.comp && n.comp.sfi != null) chipsArr.push(nrChip('SFI', n.comp.sfi, ''));
@@ -2856,7 +2885,7 @@ function nightRowInner(n) {
   /* §∅ — `null >= 2` is FALSE and `null >= 1` is FALSE, so a proxy nobody could compute would have
      rendered RED, with the word "null" as its value. The chip states the refusal and its reason. */
   if (n.hrAdv && n.hrAdv.rmssd != null) chipsArr.push(nrChip('RMSSD', n.hrAdv.rmssd, ''));
-  else if (n.hrAdv) chipsArr.push(nrChip('RMSSD', nzv(null), '', 'no two still, artifact-free heart-rate samples sit one cadence apart in this night'));
+  else if (n.hrAdv) chipsArr.push(nrChip('RMSSD', nzv(null), '', n.hrAdv.refusedText || 'no two still, artifact-free heart-rate samples sit one cadence apart in this night'));
   if (n.sbii)
     chipsArr.push(
       nrChip(
@@ -2941,9 +2970,9 @@ function nightRowInner(n) {
         lapatAhi != null ? lapatAhi : '—',
         lapatAhi == null ? '' : lapatAhi < 5 ? 'g' : lapatAhi < 15 ? 'w' : 'r',
         lapatAhi == null
-          ? 'refused · ' + (n.ahiEst.ahiLapatA2aReason || 'no reason given')
-          : 'Estimate from the 3 % dip rate (Lapat). It estimates the 3 %-or-arousal index, so it reads high against a 4 % index. It also reads high in the mild bands, and low at 30 per hour or more.' +
-              (lapatHr != null && lapatHr < 2 ? ' This night has ' + lapatHr + ' h of measured signal. The formula assumes at least 2 h.' : '')
+          ? 'refused · ' + (n.ahiEst.ahiLapatA2aText || n.ahiEst.ahiLapatA2aReason || 'no reason given')
+          : 'Estimate from the 3 % dip rate (Lapat). It estimates the 3 %-or-arousal index, so it reads high against a 4 % index. It also reads high in the mild bands, and low at 30 per hour or more. This estimate uses the count of its own release. That count also has level changes, so it can differ from ODI-3 here.' +
+              (lapatHr != null && lapatHr < 2 ? ' The rate of this night uses ' + lapatHr + ' h. The formula assumes at least 2 h.' : '')
       )
     );
   }
@@ -3036,7 +3065,8 @@ function renderProjectionCards(n) {
     );
   }
   html += '<div class="proj-grid">';
-  if (n.vo2est) {
+  if (n.vo2est.refusedText) html += _vo2RefusedCard(n.vo2est);
+  else {
     var v = n.vo2est;
     var vc = v.vo2est >= 42 ? 'good' : v.vo2est >= 35 ? 'warn' : 'bad';
     html += '<div class="proj-card proj-' + vc + '">';
@@ -3816,45 +3846,58 @@ function nightDetail(n, idx) {
       '<span class="proj-badge proj-' +
       rColor +
       '">' +
-      escHTML(k.readinessTier) +
+      escHTML(k.readinessTier || 'Not scored') +
       '</span>' +
       '</div>';
-    html += '<div class="proj-main">' + '<div class="proj-value proj-val-' + rColor + '">' + escHTML(k.readiness) + '</div>' + '<div class="proj-unit">/100</div>' + '</div>';
+    html +=
+      '<div class="proj-main">' + '<div class="proj-value proj-val-' + rColor + '">' + escHTML(k.readiness != null ? k.readiness : '—') + '</div>' + '<div class="proj-unit">/100</div>' + '</div>';
     html += '<div class="proj-range">' + 'Composite of HRV, SpO₂, sleep architecture, HR floor &amp; nocturnal dip' + '</div>';
+    if (k.readinessNote || k.readinessRefusedText) html += '<div class="proj-disclaimer">' + escHTML(k.readinessRefusedText || k.readinessNote) + '</div>';
     html += '<div class="proj-waterfall">';
-    var _kRows = [
-      { label: 'HRV (RMSSD)', v: k.scores.rmssd, max: 30 },
-      { label: 'SpO₂ / Hypoxia', v: k.scores.spo2, max: 25 },
-      { label: 'Sleep Arch.', v: k.scores.sleep, max: k.scores.sleepMax != null ? k.scores.sleepMax : 20 },
-      { label: 'HR Floor', v: k.scores.hrFloor, max: 15 },
-      { label: 'Nocturnal Dip', v: k.scores.hrSlope, max: 10 }
-    ];
-    _kRows.forEach(function (r) {
-      // ∅ an unmeasured component is shown as such — never a 0 % "bad" bar labelled "null / 30"
-      if (r.v == null || !r.max) {
-        html += '<div class="proj-factor pf-prog"><span>' + r.label + '</span><span class="pf-val">not measured</span></div>';
-        return;
-      }
-      var pct = Math.min(100, Math.max(0, (r.v / r.max) * 100));
-      var cls = pct >= 70 ? 'ok' : pct >= 40 ? 'warn' : 'bad';
-      html +=
-        '<div class="proj-factor pf-prog">' +
-        '<div class="pf-bg ' +
-        cls +
-        '" style="width:' +
-        pct.toFixed(0) +
-        '%"></div>' +
-        '<span>' +
-        r.label +
-        '</span>' +
-        '<span class="pf-val">' +
-        escHTML(r.v) +
-        ' / ' +
-        escHTML(r.max) +
-        '</span>' +
-        '</div>';
-    });
-    html += '<div class="proj-factor proj-total">' + '<span>Total Readiness</span>' + '<span class="pf-val proj-val-' + rColor + '">' + escHTML(k.readiness) + ' / 100</span>' + '</div>';
+    // The profile refused the score, so its parts are not shown. "Not measured" would be false here.
+    if (k.scores) {
+      var _kRows = [
+        { label: 'HRV (RMSSD)', v: k.scores.rmssd, max: 30 },
+        { label: 'SpO₂ / Hypoxia', v: k.scores.spo2, max: 25 },
+        { label: 'Sleep Arch.', v: k.scores.sleep, max: k.scores.sleepMax != null ? k.scores.sleepMax : 20 },
+        { label: 'HR Floor', v: k.scores.hrFloor, max: 15 },
+        { label: 'Nocturnal Dip', v: k.scores.hrSlope, max: 10 }
+      ];
+      _kRows.forEach(function (r) {
+        // ∅ an unmeasured component is shown as such — never a 0 % "bad" bar labelled "null / 30"
+        if (r.v == null || !r.max) {
+          html += '<div class="proj-factor pf-prog"><span>' + r.label + '</span><span class="pf-val">not measured</span></div>';
+          return;
+        }
+        var pct = Math.min(100, Math.max(0, (r.v / r.max) * 100));
+        var cls = pct >= 70 ? 'ok' : pct >= 40 ? 'warn' : 'bad';
+        html +=
+          '<div class="proj-factor pf-prog">' +
+          '<div class="pf-bg ' +
+          cls +
+          '" style="width:' +
+          pct.toFixed(0) +
+          '%"></div>' +
+          '<span>' +
+          r.label +
+          '</span>' +
+          '<span class="pf-val">' +
+          escHTML(r.v) +
+          ' / ' +
+          escHTML(r.max) +
+          '</span>' +
+          '</div>';
+      });
+    }
+    html +=
+      '<div class="proj-factor proj-total">' +
+      '<span>Total Readiness</span>' +
+      '<span class="pf-val proj-val-' +
+      rColor +
+      '">' +
+      (k.readiness != null ? escHTML(k.readiness) + ' / 100' : '—') +
+      '</span>' +
+      '</div>';
     html += '</div>'; // /.proj-waterfall
     html += '<div class="proj-cite">Method: ' + escHTML(k.method) + '</div>';
     html += '</div>'; // /.proj-card
@@ -3873,7 +3916,7 @@ function nightDetail(n, idx) {
       '<span class="proj-badge proj-' +
       _recColor +
       '">' +
-      (_recZ ? escHTML(_recZ.name) + ' ★' : 'Recommended') +
+      (_recZ ? escHTML(_recZ.name) + ' ★' : k.zones ? 'Recommended' : 'Not shown') +
       '</span>' +
       '</div>';
     html +=
@@ -3885,64 +3928,65 @@ function nightDetail(n, idx) {
       '</div>' +
       '<div class="proj-unit">bpm · recommended zone</div>' +
       '</div>';
-    html +=
-      '<div class="proj-range">' +
-      _oxyBadgeById('hrRest') +
-      'HRrest ' +
-      escHTML(k.hrRest) +
-      ' · ' +
-      _oxyBadgeById('hrMaxKpi') +
-      'HRmax ' +
-      escHTML(k.hrMax) +
-      ' · HRR ' +
-      escHTML(k.hrr) +
-      ' · ' +
-      _oxyBadgeById('mafHr') +
-      'MAF ' +
-      escHTML(k.mafHR) +
-      ' · LTHR~ ' +
-      escHTML(k.lthr) +
-      ' bpm' +
-      '</div>';
-    html += '<div class="proj-waterfall">';
-    k.allZones.forEach(function (z) {
-      var isRec = k.recZones.some(function (r) {
-        return r.name === z.name;
-      });
-      // Position the colored bar to span this zone's slice of 0–100% HRmax
-      var barStart = Math.round((z.low / k.hrMax) * 100);
-      var barWidth = Math.round(((z.high - z.low) / k.hrMax) * 100);
+    if (!k.zones) html += '<div class="proj-disclaimer">' + escHTML(k.zonesRefusedText || 'No training zones for this night.') + '</div></div></div></div>';
+    else {
       html +=
-        '<div class="proj-factor pf-prog">' +
-        '<div class="pf-bg" style="background:' +
-        escHTML(z.color) +
-        ';opacity:0.32;left:' +
-        barStart +
-        '%;width:' +
-        barWidth +
-        '%"></div>' +
-        '<span><strong style="color:' +
-        escHTML(z.color) +
-        '">' +
-        escHTML(z.name) +
-        (isRec ? ' ★' : '') +
-        '</strong>' +
-        ' <span style="color:var(--text3);font-size:10px">· ' +
-        escHTML(z.purpose) +
-        '</span></span>' +
-        '<span class="pf-val">' +
-        escHTML(z.low) +
-        ' – ' +
-        escHTML(z.high) +
-        ' bpm</span>' +
+        '<div class="proj-range">' +
+        _oxyBadgeById('hrRest') +
+        'HRrest ' +
+        escHTML(k.hrRest) +
+        ' · ' +
+        _oxyBadgeById('hrMaxKpi') +
+        'HRmax ' +
+        escHTML(k.hrMax) +
+        ' · HRR ' +
+        escHTML(k.hrr) +
+        ' · ' +
+        (k.mafHR != null ? _oxyBadgeById('mafHr') + 'MAF ' + escHTML(k.mafHR) + ' · ' : '') +
+        'LTHR~ ' +
+        escHTML(k.lthr) +
+        ' bpm' +
         '</div>';
-    });
-    html += '</div>'; // /.proj-waterfall
-    html += '<div class="proj-cite">' + escHTML(k.lthrNote) + '<br>Method: ' + escHTML(k.method) + '</div>';
-    html += '</div>'; // /.proj-card
+      html += '<div class="proj-waterfall">';
+      k.allZones.forEach(function (z) {
+        var isRec = k.recZones.some(function (r) {
+          return r.name === z.name;
+        });
+        // Position the colored bar to span this zone's slice of 0–100% HRmax
+        var barStart = Math.round((z.low / k.hrMax) * 100);
+        var barWidth = Math.round(((z.high - z.low) / k.hrMax) * 100);
+        html +=
+          '<div class="proj-factor pf-prog">' +
+          '<div class="pf-bg" style="background:' +
+          escHTML(z.color) +
+          ';opacity:0.32;left:' +
+          barStart +
+          '%;width:' +
+          barWidth +
+          '%"></div>' +
+          '<span><strong style="color:' +
+          escHTML(z.color) +
+          '">' +
+          escHTML(z.name) +
+          (isRec ? ' ★' : '') +
+          '</strong>' +
+          ' <span style="color:var(--text3);font-size:10px">· ' +
+          escHTML(z.purpose) +
+          '</span></span>' +
+          '<span class="pf-val">' +
+          escHTML(z.low) +
+          ' – ' +
+          escHTML(z.high) +
+          ' bpm</span>' +
+          '</div>';
+      });
+      html += '</div>'; // /.proj-waterfall
+      html += '<div class="proj-cite">' + escHTML(k.lthrNote) + '<br>Method: ' + escHTML(k.method) + '</div>';
+      html += '</div>'; // /.proj-card
 
-    html += '</div>'; // /.proj-grid
-    html += '</div>'; // /.sec-section
+      html += '</div>'; // /.proj-grid
+      html += '</div>'; // /.sec-section
+    }
   }
 
   try {
@@ -4014,7 +4058,7 @@ function nightDetail(n, idx) {
     html += '<div class="sec-section" data-tier="secondary"><div class="sec-label">Desaturation Profile</div>';
     html +=
       '<div class="grid">' +
-      metric('Δ-Index', _dv(d.deltaIndex), '≤1.0 normal', _dc(d.deltaIndex, 1, 2)) +
+      metric('Δ-Index', _dv(d.deltaIndex), _oxyAdult('≤1.0 normal'), _dc(d.deltaIndex, 1, 2)) +
       metric('SpO₂ CoV', _dv(d.spo2CoV, '%'), 'SD/mean×100', _dc(d.spo2CoV, 1.5, 2.5)) +
       metric('AUC-90 Rate', _dv(d.auc90Rate), '%-min/hr <90%', d.auc90Rate != null ? (d.auc90Rate === 0 ? 'good' : d.auc90Rate < 0.5 ? 'warn' : 'bad') : '') +
       metric('Dip-3/hr', _dv(d.dip3Rate), 'events/hr', _dc(d.dip3Rate, 2, 5)) +
@@ -4102,10 +4146,11 @@ function nightDetail(n, idx) {
       metric('CRC Index', cx.crcIdx != null ? cx.crcIdx : '—', 'SpO₂-HR coupling', cx.crcIdx != null ? (Math.abs(cx.crcIdx) > 0.4 ? 'warn' : 'good') : '') +
       metric('PB Diverge', cx.divergeCount != null ? cx.divergeCount : '—', 'episodes no HR', cx.divergeCount == null ? '' : cx.divergeCount === 0 ? 'good' : cx.divergeCount < 3 ? 'warn' : 'bad') +
       metric('Diverge %', cx.divergePct != null ? cx.divergePct + '%' : '—', 'blunted arousal', cx.divergePct != null ? (cx.divergePct < 30 ? 'good' : cx.divergePct < 75 ? 'warn' : 'bad') : '') +
-      '</div>';
+      '</div>' +
+      _spikeNote(n);
   }
   // ── Advanced Signal Metrics — research accordion ────────────
-  var hasAdvanced = (n.spo2Adv && n.spo2Adv.nadirBins) || (n.hrAdv && n.hrAdv.hrIQR != null) || n.comp;
+  var hasAdvanced = (n.spo2Adv && n.spo2Adv.nadirBins) || (n.hrAdv && (n.hrAdv.hrIQR != null || n.hrAdv.refusedText)) || n.comp;
   if (hasAdvanced) {
     html += '<div class="research-accordion sec-section" data-tier="secondary">';
     html += '<div class="research-accordion-header" data-act="toggleResearchAccordion">';
@@ -4124,7 +4169,8 @@ function nightDetail(n, idx) {
         metric('NSI', cp.nsi != null ? cp.nsi : '—', '/100 stress load', '', 'secondary') +
         (cp.couplingScore != null ? metric('Coupling', cp.couplingScore + '%', 'desat→HR link', cp.couplingScore >= 50 ? 'good' : cp.couplingScore >= 20 ? 'warn' : 'bad', 'secondary') : '') +
         metric('Frag Index', cp.sfi != null ? cp.sfi : '—', '/hr fragmentation', '', 'secondary') +
-        '</div>';
+        '</div>' +
+        _spikeNote(n);
     }
     if (n.spo2Adv && n.spo2Adv.nadirBins) {
       var sa = n.spo2Adv;
@@ -4147,17 +4193,18 @@ function nightDetail(n, idx) {
         metric('Nadir <88%', sa.nadirBins.b85_87 + sa.nadirBins.below85, 'nadir below 88%', sa.nadirBins.b85_87 + sa.nadirBins.below85 === 0 ? 'good' : 'bad', 'secondary') +
         '</div>';
     }
-    if (n.hrAdv && n.hrAdv.hrIQR != null) {
+    if (n.hrAdv && (n.hrAdv.hrIQR != null || n.hrAdv.refusedText)) {
       var ha = n.hrAdv;
       html += '<div class="sec-label">HR Advanced (HRV)</div>';
       html +=
         '<div class="grid">' +
-        metric('RMSSD proxy', ha.rmssd, 'bpm (1Hz)', '', 'secondary') +
-        metric('HR IQR', ha.hrIQR, 'bpm spread', ha.hrIQR <= 8 ? 'good' : ha.hrIQR <= 15 ? 'warn' : 'bad', 'secondary') +
+        metric('RMSSD proxy', ha.rmssd != null ? ha.rmssd : '—', 'bpm (1Hz)', '', 'secondary') +
+        metric('HR IQR', ha.hrIQR != null ? ha.hrIQR : '—', 'bpm spread', ha.hrIQR == null ? '' : ha.hrIQR <= 8 ? 'good' : ha.hrIQR <= 15 ? 'warn' : 'bad', 'secondary') +
         (ha.hrPbContrast !== null ? metric('PB HR Δ', ha.hrPbContrast, 'bpm vs non-PB', Math.abs(ha.hrPbContrast) > 4 ? 'warn' : 'good', 'secondary') : '') +
         (ha.meanHRpb ? metric('Mean HR PB', ha.meanHRpb, 'bpm in PB wins', '', 'secondary') : '') +
         (ha.meanHRnonPb ? metric('Mean HR Rest', ha.meanHRnonPb, 'bpm non-PB', '', 'secondary') : '') +
-        '</div>';
+        '</div>' +
+        _spikeNote(n);
     }
     html += '</div></div>'; // .research-accordion-body + .research-accordion
   }
@@ -4345,7 +4392,7 @@ function nightDetail(n, idx) {
         html += '<div class="proj-factor"><span>' + r.label + '</span><span class="pf-val pf-neutral">—</span></div>';
         return;
       }
-      var rcls = r.v >= 80 ? 'ok' : r.v >= 60 ? 'warn' : 'bad';
+      var rcls = _oxyAdult(r.v >= 80 ? 'ok' : r.v >= 60 ? 'warn' : 'bad');
       html +=
         '<div class="proj-factor pf-prog">' +
         '<div class="pf-bg ' +
@@ -4370,19 +4417,10 @@ function nightDetail(n, idx) {
   html += '<div class="sec-label">Desaturation · Pulse</div>';
   html +=
     '<div class="grid">' +
-    (n.odi4
-      ? metric(
-          'ODI-4',
-          nzv(n.odi4.rate),
-          'evt/hr · ' + nzv(n.odi4.count) + ' total' + (oxyStruckNote(n.odi4) ? ' · ' + oxyStruckNote(n.odi4) : ''),
-          sev(n.odi4.rate, function (v) {
-            return v < 5 ? 'good' : v < 15 ? 'warn' : 'bad';
-          })
-        )
-      : '') +
+    (n.odi4 ? metric('ODI-4', nzv(n.odi4.rate), 'evt/hr · ' + nzv(n.odi4.count) + ' total' + (oxyStruckNote(n.odi4) ? ' · ' + oxyStruckNote(n.odi4) : ''), _oxyOdiSev(n.odi4, 'good')) : '') +
     // ODI-3 ungraded — no published band; see renderSmartSummary for the evidence. This site had shifted
     // ODI-4's ladder one notch; the other borrowed it unchanged. Neither was citable.
-    (n.odi3 ? metric('ODI-3', nzv(n.odi3.rate), 'evt/hr · ' + nzv(n.odi3.count) + ' total (ranges not established)', '') : '') +
+    (n.odi3 ? metric('ODI-3', nzv(n.odi3.rate), ['evt/hr', nzv(n.odi3.count) + ' total (ranges not established)'].concat(oxyFallsLeftOut(n.odi3)).join(' · '), '') : '') +
     metric('Mean HR', nzv(s.meanHr), 'bpm', '') +
     metric(
       'HR Range',
@@ -4398,6 +4436,9 @@ function nightDetail(n, idx) {
       'Max HR'
     ) +
     '</div>';
+
+  var hrNote = oxyLimitNote(n, ['heartRate', 'hrv']);
+  if (hrNote) html += '<p class="hrv-proxy-note">' + escHTML(hrNote) + '</p>';
 
   // HRV proxies — secondary tier (advanced mode)
   if (n.hrv) {
@@ -4430,7 +4471,7 @@ function nightDetail(n, idx) {
     html += '<div class="sec-label">Respiratory Rate <span class="cite-note">(RSA spectral proxy)</span></div>';
     html +=
       '<div class="grid">' +
-      metric('Breaths/min', _rb, rr.respRateLabel || '12–20 normal', _rc) +
+      metric('Breaths/min', _rb, _oxyAdult(rr.respRateLabel || '12–20 normal', 'RSA spectral proxy'), _rc) +
       metric('RSA Peak Freq', rr.rsaPeakFreq != null ? rr.rsaPeakFreq : '—', 'Hz · HF band', '') +
       metric('RSA Power', rr.rsaPeakPow != null ? rr.rsaPeakPow : '—', 'spectral peak', '') +
       '</div>';
@@ -4510,9 +4551,13 @@ function nightDetail(n, idx) {
     html += '<div class="metric"><div class="m-label">' + evBadge('SpO₂ oscillation index') + 'SpO₂ oscillation index</div><div class="m-val">—</div><div class="m-unit">not measured</div></div>';
   } else if (!n.osc.episodeCount) {
     html +=
-      '<div class="metric good"><div class="m-label">' +
+      '<div class="metric ' +
+      _oxyAdult('good') +
+      '"><div class="m-label">' +
       evBadge('SpO₂ oscillation index') +
-      'SpO₂ oscillation index</div><div class="m-val">Clear</div><div class="m-unit">No periodic breathing windows detected</div></div>';
+      'SpO₂ oscillation index</div><div class="m-val">' +
+      _oxyAdult('Clear', 'None') +
+      '</div><div class="m-unit">No periodic breathing windows detected</div></div>';
   } else {
     html +=
       '<div class="grid">' +
@@ -4763,13 +4808,12 @@ function _oxyHeadOdi(night) {
   var r = night && night.odi4 ? night.odi4.rate : null;
   return typeof r === 'number' && isFinite(r) ? r : null;
 }
-/* The one ODI-4 band of the hero, the sidebar badge and the phone header: under 5, 5 to 15, and 15
-   events an hour or more. An absent index has no band. */
-function _oxyOdiBand(rate) {
-  return rate == null ? null : rate < 5 ? 'good' : rate < 15 ? 'warn' : 'bad';
+function _oxyOdiSev(odi, good) {
+  var b = _oxyAdult(_oxyOdiShownBand(odi));
+  return b === 'good' ? good : b || '';
 }
 function sev(v, fn) {
-  return v == null ? '' : fn(v); // '' → ssKPI/metric fall back to their neutral class
+  return v == null ? '' : _oxyAdult(fn(v)); // '' → ssKPI/metric fall back to their neutral class
 }
 function metric(label, value, unit, cls, tier, extraAttr, badgeLabel) {
   /* ∅ RG-1: a refused value prints the em-dash and the coverage word, never `null min` under a disc. */
@@ -4777,6 +4821,7 @@ function metric(label, value, unit, cls, tier, extraAttr, badgeLabel) {
     value = '—';
     unit = 'not measured';
   }
+  cls = _oxyAdult(cls);
   var tc = tier || 'primary';
   var wc = tc === 'hero' ? 'metric-hero' : tc === 'secondary' ? 'metric-secondary' : tc === 'research' ? 'metric-research' : 'metric-primary';
   return (
@@ -4806,6 +4851,7 @@ function metric(label, value, unit, cls, tier, extraAttr, badgeLabel) {
 }
 // Three-color status helper
 function stsCls(sev) {
+  if (!_oxyAdult(true)) return 'neu';
   if (sev === 'g' || sev === 'good' || sev === 'ok') return 'ok';
   if (sev === 'w' || sev === 'warn') return 'warn';
   if (sev === 'r' || sev === 'bad') return 'bad';

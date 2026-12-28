@@ -64,6 +64,7 @@ function upGivenBy(field) {
 }
 
 function upLoad() {
+  _upClassOk = null;
   _upGiven = { age: false, sex: false };
   // Persistence delegated to the shared DexProfile engine (key `tepna_profile`,
   // PROFILE-UNIFY-BRIEF). UP stays the runtime source of truth so EVERY OxyDex
@@ -187,6 +188,28 @@ function upHRmax() {
    number no surviving surface computes; nothing ever displayed it, so adding it back is a new
    surface, not a repair. `upHRmax`, `upVO2category`, `upIdealWt`, `upPopAvg` and `upSpo2Adj` stay —
    each has a live consumer. */
+/* The limits that a beta blocker, atrial fibrillation or an age below 18 puts on a number (the table of the
+   shared profile, board #29280). `null` = no shared profile, so no limit. */
+function upLimits() {
+  if (!window.DexProfile || typeof window.DexProfile.limits !== 'function') return null;
+  try {
+    return window.DexProfile.limits();
+  } catch {
+    return null;
+  }
+}
+
+/* False when the profile says that the person is below 18. The answer is kept until the profile is read again,
+   because each tile of each night asks for it. */
+var _upClassOk = null;
+function upClassOk() {
+  if (_upClassOk == null) {
+    var L = upLimits();
+    _upClassOk = !(L && L.oximetry && !L.oximetry.classOk);
+  }
+  return _upClassOk;
+}
+
 function upVO2category(vo2rel) {
   // ACSM norms by age group and sex (ACSM's Guidelines for Exercise Testing, 11th ed)
   if (!vo2rel) return null;
@@ -280,6 +303,7 @@ function profileDerivedUpdate() {
   // HRrest priority: 1) manual entry, 2) derived from user's nocturnal data, 3) age-adjusted population estimate
   var _rest = upRestingHR();
   var hrRest = _rest.hrRest;
+  var _lim = upLimits();
   var zones = [
     { id: 'pz1', lo: 0.5, hi: 0.6, label: 'Z1' },
     { id: 'pz2', lo: 0.6, hi: 0.7, label: 'Z2' },
@@ -290,7 +314,10 @@ function profileDerivedUpdate() {
   zones.forEach(function (z) {
     var zn = upKarvonenZone(z.lo, z.hi, hrRest, hrm);
     var el = document.getElementById(z.id);
-    if (el) {
+    if (el && _lim && _lim.zones.action === 'refuse') {
+      el.textContent = '— not shown';
+      el.title = _lim.zones.text;
+    } else if (el) {
       el.textContent = upZoneChipText(zn, z, hrm, _rest.source);
       el.title = upHRrestCaveat(_rest) ? 'Resting HR estimated from age (71 − 0.25 × age) — enter it, or load nights, for measured zones' : '';
     }
@@ -300,7 +327,9 @@ function profileDerivedUpdate() {
   var pop = upPopAvg();
   var ideal = upIdealWt();
   var wh = document.getElementById('profileWtHtHint');
-  if (wh)
+  // Below 18 the average and the target weight are those of an adult, and the age here is a placeholder.
+  if (wh && _lim && !_lim.body.classOk) wh.textContent = _lim.body.text;
+  else if (wh)
     wh.innerHTML =
       '📊 Pop avg (' +
       escapeHTML(UP.sex) +
@@ -534,10 +563,16 @@ function recomputeFromProfile() {
   // Re-run VO2max and Karvonen zones for every loaded night using current UP profile.
   // Called when profile changes (age, HRmax override, HRrest override).
   // Does NOT re-parse raw CSV — uses stored night stats + current UP values.
+  var B = window.OxyDex._bare,
+    _given = upGivenBy('age') === 'entered',
+    _age = UP.age || 49;
   Object.values(allNights).forEach(function (n) {
     try {
+      // A refusal of the last profile leaves, and the lines below make a new record from the resting rate.
+      if (n.vo2est && n.vo2est.absentReason === 'profile-limit') n.vo2est = n.vo2est.hrRest != null ? { hrRest: n.vo2est.hrRest } : null;
       // ── VO2max (Uth-Sørensen: HRmax/HRrest * 15) ───────────────
-      var hrMax = UP.hrmaxOverride && UP.hrmaxOverride > 100 ? UP.hrmaxOverride : Math.round(208 - 0.7 * (UP.age || 49));
+      var _hm = B.oxyHrMaxOf(_age, !_given),
+        hrMax = _hm.v;
       var hrRest = UP.hrRestOverride && UP.hrRestOverride > 30 && UP.hrRestOverride < 100 ? UP.hrRestOverride : n.vo2est ? n.vo2est.hrRest : n.hrv ? n.hrv.hrFloor : null;
       if (hrRest && hrRest > 30 && hrRest < 80 && hrMax > 100) {
         // ∅ no RMSSD ⇒ no adjustment term (null), distinguishable from a measured 0.0; the estimate is the base alone
@@ -555,6 +590,9 @@ function recomputeFromProfile() {
         n.vo2est.see = _see;
         n.vo2est.hrRest = hrRest;
         n.vo2est.hrMax = hrMax;
+        n.vo2est.hrMaxSource = _hm.source;
+        n.vo2est.label = B.oxyVo2Label(_newVo2, _age, !_given);
+        n.vo2est.ageAssumed = !_given;
         n.vo2est.rmssdAdj = _rmssdAdj;
         n.vo2est.vo2est = _newVo2;
         n.vo2est.vo2Low = +(_newVo2 - _see).toFixed(1);
@@ -565,9 +603,10 @@ function recomputeFromProfile() {
           n.vo2est.vo2Pct = _vc.pct;
           n.vo2est.vo2Assumed = _vc.assumed;
         }
-      }
+      } else if (n.vo2est && n.vo2est.vo2est == null) n.vo2est = null;
+      n.vo2est = B.oxyLimitVo2(n.vo2est);
       // ── Karvonen zones + readiness (pass null rows — guard allows it now) ──
-      var newKarv = window.OxyDex._bare.computeKarvonenZones(null, n.hrv, n.vo2est, n.odi4, n.hypDose, n.sleepArch, n.stageProxy, UP.age || 49, n.stats ? n.stats.durationMin : null);
+      var newKarv = B.computeKarvonenZones(null, n.hrv, n.vo2est, n.odi4, n.hypDose, n.sleepArch, n.stageProxy, _age, n.stats ? n.stats.durationMin : null, _given);
       if (newKarv) n.karv = newKarv;
     } catch {}
   });
@@ -624,6 +663,7 @@ function openProfile() {
 // ESM-MIGRATION deep-3: publish the cross-file surface (dsp's upVO2category reach-in,
 // render's upSpo2Adj/profileAutoDetectUpdate calls, the app/data-act profile controls).
 Object.assign(window, {
+  upClassOk,
   oxyPoolPhrase,
   oxyAutoDetect,
   upSpo2Adj,
@@ -633,5 +673,15 @@ Object.assign(window, {
   toggleProfile,
   openProfile
 });
-// FOLLOWUPS-II item 3: inject profile's VO₂-classifier hook into the DSP (no longer reached bare).
-if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2category });
+// FOLLOWUPS-II item 3: the hooks that this file gives to the DSP (no longer reached bare).
+/* The page loads this file BEFORE oxydex-dsp.js, so `window.OxyDex` did not exist here and the hook was never
+   installed: the VO₂ class read "Unknown" until a profile edit. The set therefore stands on the window, and
+   oxydex-app.js, the last script of the page, installs it. A lane that loads the DSP first installs it here. */
+window.oxyProfileHooks = {
+  upVO2category,
+  profileLimits: upLimits,
+  ageGiven: function () {
+    return upGivenBy('age') === 'entered';
+  }
+};
+if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyProfileHooks);

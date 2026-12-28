@@ -1082,6 +1082,11 @@ async function main(){
        `setEcgByDate` is a SETTER over the one realm global oxyEcgForNight reads, never the realm. */
     oxyEcgFusionBlock: window.oxyEcgFusionBlock,
     oxyEcgForNight: window.oxyEcgForNight,
+    oxyLimitsFor: window.oxyLimitsFor,
+    oxySeriesNight: window.oxySeriesNight,
+    oxyShownNight: window.oxyShownNight,
+    oxyLimitNote: window.oxyLimitNote,
+    swapUpClassOk: function (f) { const old = window.upClassOk; window.upClassOk = f; return old; },
     buildFullMetricsTable: window.buildFullMetricsTable,
     oxyComputeFusion: window.oxyComputeFusion,
     setEcgByDate: function (m) { window._ecgByDate = m; },
