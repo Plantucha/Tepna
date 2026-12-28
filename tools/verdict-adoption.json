@@ -545,6 +545,10 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_o2ring.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tests/test_owner_probes.py": {
    "bin": "test",
    "status": "exempt"
