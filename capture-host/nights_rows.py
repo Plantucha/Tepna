@@ -75,7 +75,8 @@ def _any_of(globs: tuple[str, ...]) -> re.Pattern[str]:
 
 _STREAM = _any_of(nights_index._OPENS)
 _SIDE = _any_of((*nights_index.ARRIVAL, *nights_index.SIDECAR))
-_CLOCK = _any_of((nights_index.HOST_CLOCK,))
+#: The logs that the daemon writes all day, with or without a recording. A row reads their names and no byte.
+_LOG = _any_of(tuple(f"*_{tag}.*" for tag in writers.NOT_DEVICE_DATA_TAGS))
 
 
 def _regular(path: str) -> os.stat_result | None:
@@ -102,8 +103,9 @@ def scan(root: str, days: collections.abc.Collection[str] | None = None) -> dict
     epoch seconds. `error` is the text of a folder that cannot be listed; its `key` is then None.
 
     TWO KINDS OF FILE DO NOT MOVE A KEY, because they change while no figure does. A stream of 0 bytes is in
-    no cell, and a device on its charger leaves some at each connect. The host clock log grows all day, and the
-    row holds its name alone.
+    no cell, and a device on its charger leaves some at each connect. A log of `writers.NOT_DEVICE_DATA_TAGS`
+    grows all day, and the row holds its name alone. The link log that opens at midnight has a stamp of the
+    night before, so its write time kept each finished night open until the next midnight (2026-12-28).
 
     THE WEAR LOG OF THE NIGHT'S OWN DATE MOVES THE KEY AND NOT `newest`. It decides `wear`, and the daemon
     writes it until midnight whether or not a device records, so it says nothing about a quiet night.
@@ -148,7 +150,7 @@ def scan(root: str, days: collections.abc.Collection[str] | None = None) -> dict
             if t not in bands:
                 bands[t] = nights_index._band_date(nightqc.night_key_band(t)[0])
             night = bands[t]
-            if _CLOCK.match(name):
+            if _LOG.match(name):
                 parts.setdefault(night, []).append(name)
             elif not _STREAM.match(name):
                 add(night, path, st)
