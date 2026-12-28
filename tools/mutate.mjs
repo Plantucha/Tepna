@@ -938,6 +938,14 @@ export async function drainWorker(wAbs, original, step) {
   }
 }
 
+/* A RUN OWES ONE VERDICT FOR EACH MUTANT IT PICKED. `tested` is computed from `picked.length`, so a
+   worker that stops early would publish a full count over mutants that no suite ran on. The verdicts
+   that `classify` got are counted beside it, and a difference refuses the run. Pure, for --selftest. */
+export function classifiedRefusal(file, got, want) {
+  if (got === want) return null;
+  return '⛔ ' + file + ': ' + got + ' verdict(s) for ' + want + ' picked mutant(s) — the workers did not test the list, so no count of this run is a result';
+}
+
 /* The refusal a file earns when its OWN clean baseline is not green, with every number in it. Pure
    and exported so the selftest pins the message, rather than a sweep discovering it hours in.
 
@@ -2553,7 +2561,9 @@ async function runFile(file) {
     }
     return DRIFT_EPOCH;
   };
+  let classified = 0; // the verdicts this file really got; compared with `picked.length` after the pass
   const classify = (vRaw, mu) => {
+    classified++;
     const v = subtractEnvRed(vRaw, ENV_RED);
     const verdict = typeof v === 'string' ? v : v.verdict;
     const ks = (typeof v === 'string' ? [] : v.killers) || [];
@@ -2758,6 +2768,12 @@ async function runFile(file) {
   } finally {
     stopHeartbeat();
     restore(); // the shared pool is torn down once, by dropPool() at the end of the run
+  }
+  const short = classifiedRefusal(file, classified, picked.length);
+  if (short) {
+    console.error(short);
+    dropPool();
+    process.exit(2);
   }
   if (!AS_JSON) process.stderr.write('\r' + ' '.repeat(78) + '\r');
   /* Self-maintenance: a green sweep donates its first attributed kill as the next run's canary. Only
@@ -4548,6 +4564,20 @@ function selftest() {
     ck(
       'WIRING · the pool path runs each worker through drainWorker',
       /const worker = \(dir\) =>\s+drainWorker\(join\(dir, file\), original,/.test(readFileSync(fileURLToPath(import.meta.url), 'utf8')),
+      true
+    );
+    const own = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    const step = own.slice(own.indexOf('      const worker = (dir) =>'), own.indexOf('await Promise.all(trees.map(worker))'));
+    ck('WIRING · the pool step ends on the end of the list, and only there', /if \(i >= picked\.length\) return false;/.test(step) && (step.match(/return /g) || []).length, 2);
+    ck('WIRING · …and asks for the next mutant after each verdict', /classify\(await runSuiteAsync\([^\n]*picked\[i\]\);\s+return true;\s+\}\);/.test(step), true);
+    ck('classifiedRefusal · a verdict for each picked mutant refuses nothing', classifiedRefusal('a.js', 27, 27), null);
+    ck('🔴 classifiedRefusal · fewer verdicts than mutants refuses, with both counts', /a\.js: 3 verdict\(s\) for 27 picked/.test(String(classifiedRefusal('a.js', 3, 27))), true);
+    ck('classifiedRefusal · no verdict at all refuses too', classifiedRefusal('a.js', 0, 27) !== null, true);
+    ck('classifiedRefusal · more verdicts than mutants refuses too', classifiedRefusal('a.js', 28, 27) !== null, true);
+    ck(
+      'WIRING · classify counts its first line, and a short count exits 2',
+      /const classify = \(vRaw, mu\) => \{\n\s+classified\+\+;/.test(own) &&
+        /classifiedRefusal\(file, classified, picked\.length\);\s+if \(short\) \{\s+console\.error\(short\);\s+dropPool\(\);\s+process\.exit\(2\);/.test(own),
       true
     );
     rmSync(dir, { recursive: true, force: true });
