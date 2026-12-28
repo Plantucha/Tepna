@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="90e11dbbdf80" data-compute-hash="f0c8568195c7"><head>
+<html lang="en" data-manifest-hash="4117c8b4a61a" data-compute-hash="febbcd7a9f5e"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0lRKFLi26KE4+YBhloZ4L/vnpvaDvn92lxHmhNiomI4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-4rG2nNkIgvWlQeHNu9V6V/NnizZ7DZ08U0ddeJ9vADE=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BAY4dAgFfjjmUImNQAPyR62UWKvYDhzt7I1P/qThmuw=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-Dvabupvj3YtK6DpYNPI0oJ7BmHymZeMWMuqOsqzsYjg=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FjqrJgbWgBkjRtHYBHbZUG18VocHagOhjH2Kf7rN3KY=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NFyvbZwNwltMu+g5P9OPO1Z3Ma/K9CBF14nPo52Q0R0=' 'sha256-OChO3Uwu9xgYExxfVsN9eTlgjGU3BBwxw9b4EuCpZLs=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-RQusqV6LH9Rf74QbnMeir24Cs/+VW6atO/bO7buYVjA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VKjAgxjR+JI2ue3IGd13Mxd1pe3Pghp8qU+HY7entic=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-jxGN68VC70auyUlkDTo5IS+KB65slmHdwmpG+7i50cY=' 'sha256-k+OC8GAASX/SywGGk7XZD7nHqfobzfLH4ifnpcEGbsU=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-ln2XKdaObj6b9xysphH7QyqUXwNaplre7eJIE09EY5U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mWnOcbYfBanT8C2B6VtZoVw5D2BERLvqOINhBfJqLSk=' 'sha256-mkXyJpXjnMa1U8m4S0ZtdeRS3yjtiBpCNRE0abjQQKU=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0Ywtwyesj+4v3O2zBosFO/sotQ1Ts74ZsipdSf8ANCo=' 'sha256-0lRKFLi26KE4+YBhloZ4L/vnpvaDvn92lxHmhNiomI4=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7nMl8byTNA3tfNetfJrmq5xkgfibBkmzd13+rMIEwUE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9n/Pf4WzxB9oNmHgwwo0KY2Dh6jgZUSAWonec02rEk4=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BTe8BPiWeMVZXjtSLJmfuX1lStjUh6NvYilwsH+FEfI=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-Dvabupvj3YtK6DpYNPI0oJ7BmHymZeMWMuqOsqzsYjg=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FjqrJgbWgBkjRtHYBHbZUG18VocHagOhjH2Kf7rN3KY=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NFyvbZwNwltMu+g5P9OPO1Z3Ma/K9CBF14nPo52Q0R0=' 'sha256-OChO3Uwu9xgYExxfVsN9eTlgjGU3BBwxw9b4EuCpZLs=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VKjAgxjR+JI2ue3IGd13Mxd1pe3Pghp8qU+HY7entic=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-jxGN68VC70auyUlkDTo5IS+KB65slmHdwmpG+7i50cY=' 'sha256-k+OC8GAASX/SywGGk7XZD7nHqfobzfLH4ifnpcEGbsU=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-ln2XKdaObj6b9xysphH7QyqUXwNaplre7eJIE09EY5U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -20139,7 +20139,9 @@ window.IntegratorDSP = {
  *
  * ────────────────────────────────────────────────────────────────────────
  * Wellue / Viatom O2Ring RAW TWO-CHANNEL OPTICAL WAVEFORM (cmd 0x05), captured by
- * the Tepna capture host as `*_PPG2W.txt` (~20 Hz, `channel 0` ≈ IR, `channel 1` ≈ RED).
+ * the Tepna capture host as `*_PPG2W.txt` (about 200 Hz, `channel 0` = infrared, `channel 1` = red).
+ * Captures of August 2026 kept about 102 rows of each second (brief
+ * O2RING-RAW-DUAL-WAVELENGTH-2026-08-05, correction of 2026-12-21).
  *
  * WHY THIS ADAPTER EXISTS — residue `2026-09-25-ppg2w-routes-to-spo2`.
  * `adapters/o2ring-ppg.js`'s header records the §1.4 tie: `oxydex-spo2` matched the
@@ -20151,7 +20153,7 @@ window.IntegratorDSP = {
  * the router did not even report `ambiguous`. Measured 2026-09-25 by execution.
  *
  * SEVERITY WAS A LOST SIGNAL, NOT A WRONG NUMBER — measured, not assumed.
- * `oxydex-spo2.parse` on a 400-row 20 Hz `_PPG2W.txt` returns
+ * `oxydex-spo2.parse` on a made-up `_PPG2W.txt` of 400 rows returns
  * `usable:false · "no usable SpO₂ rows parsed (need time + SpO₂ + pulse columns)"`, with the
  * real 1 Hz CSV as the live control (it parsed and refused on its own ≥10 floor). So the
  * hosts failed honestly and the waveform was simply never analyzed — exactly the outcome
@@ -54374,6 +54376,120 @@ __exports.GlucoDex = window.GlucoDex;
     close(n - 1 - h);
     return spans;
   }
+  /* A NEARLY FLAT STRETCH OF THE RING WAVE IS A GAP. After a gain switch the finished 8-bit wave can
+     stop for a second or more. `heldRuns` asks for 200 equal samples and the reference check asks for
+     three flat beats, so a stretch of one to three beats passed both, and so did each stretch that
+     moves by one count. The detector then placed beats in it.
+     THE LIMIT IS ONE BEAT. A stretch as long as one beat, with no rise in it, holds no beat. The limit
+     is the longest of the record's median beat and the medians of the five beats on each side, so a slow
+     part of a fast record keeps its long rests. On clean made-up waves (33 to 100 beats a minute,
+     pulse height 5 to 60 counts) the longest such stretch was 0.88 of a beat.
+     WHAT STAYS OPEN: a stop that is shorter than one beat looks like the rest between two beats, and
+     no limit on length can part the two.
+     `FLAT_RANGE` is two counts, and never more than a quarter of the median pulse, so a pulse of a few
+     counts is not flat. The caller asks for an 8-bit wave: two counts mean nothing on another scale.
+     A row that is no sample (`gap`) adds no length, and more than `PIN_MERGE` of them end the stretch.
+     Returns inclusive [first, last] pairs. */
+  const REF_FLAT_FRAC = 0.15; // of the record's own median beat amplitude (the reference check reads it too)
+  const FLAT_RANGE = 2;
+  const FLAT_PULSE_SHARE = 0.25;
+  const FLAT_SIDE_BEATS = 5;
+  function flatStretches(x, gap, peaks, beat, pulse) {
+    /** @type {Array<[number, number]>} */
+    const out = [];
+    const n = x.length;
+    if (!(beat > 1) || !(pulse > 0)) return out;
+    const tol = Math.min(FLAT_RANGE, Math.floor(FLAT_PULSE_SHARE * pulse));
+    const localBeat = (a, b) => {
+      let i = 0;
+      while (i < peaks.length && peaks[i] < a) i++;
+      let j = i;
+      while (j < peaks.length && peaks[j] <= b) j++;
+      const before = [],
+        after = [];
+      for (let k = Math.max(1, i - FLAT_SIDE_BEATS); k < i; k++) before.push(peaks[k] - peaks[k - 1]);
+      for (let k = j + 1; k < Math.min(peaks.length, j + 1 + FLAT_SIDE_BEATS); k++) after.push(peaks[k] - peaks[k - 1]);
+      return Math.max(before.length ? median(before) : 0, after.length ? median(after) : 0);
+    };
+    /* The longest stretch that ends at each sample, with a monotone queue for each extreme. */
+    const qMax = new Int32Array(n),
+      qMin = new Int32Array(n);
+    let aH = 0,
+      aT = 0,
+      bH = 0,
+      bT = 0,
+      from = 0,
+      real = 0,
+      off = 0;
+    const close = (last) => {
+      let e = last;
+      while (e > from && gap && gap[e]) e--;
+      if (real < beat || real < localBeat(from, e)) return;
+      const prev = out.length ? out[out.length - 1] : null;
+      if (prev && from <= prev[1] + 1) prev[1] = Math.max(prev[1], e);
+      else out.push([from, e]);
+    };
+    for (let i = 0; i < n; i++) {
+      if (gap && gap[i]) {
+        off++;
+        if (off === PIN_MERGE + 1) {
+          close(i);
+          real = 0;
+        }
+        if (off > PIN_MERGE) {
+          from = i + 1;
+          aH = aT;
+          bH = bT;
+        }
+        continue;
+      }
+      off = 0;
+      const hi = aT > aH ? Math.max(x[qMax[aH]], x[i]) : x[i],
+        lo = bT > bH ? Math.min(x[qMin[bH]], x[i]) : x[i];
+      if (hi - lo > tol) close(i - 1);
+      while (aT > aH && x[qMax[aT - 1]] <= x[i]) aT--;
+      qMax[aT++] = i;
+      while (bT > bH && x[qMin[bT - 1]] >= x[i]) bT--;
+      qMin[bT++] = i;
+      real++;
+      while (x[qMax[aH]] - x[qMin[bH]] > tol) {
+        if (!(gap && gap[from])) real--;
+        from++;
+        while (qMax[aH] < from) aH++;
+        while (qMin[bH] < from) bH++;
+      }
+    }
+    close(n - 1);
+    return out;
+  }
+  /* DOES THE WAVE COME BACK WITH A JUMP? A stop holds a value while the pulse goes on, so the wave jumps
+     when it returns, and the jump moves the next foot. A true pause of the heart ends in the slow start
+     of a beat, and that beat is real. The jump is read over two samples and must pass the noise of an
+     8-bit wave and the flat share of the pulse. The end of the record counts as a jump. */
+  const FLAT_JUMP_MIN = 3;
+  const FLAT_FOOT_SEC = 0.1;
+  function flatEndsInJump(x, last, pulse) {
+    if (last + 2 >= x.length) return true;
+    return Math.abs(x[last + 2] - x[last]) > Math.max(FLAT_JUMP_MIN, REF_FLAT_FRAC * pulse);
+  }
+  /* `jumps` counts the stretches after which the wave was SEEN to come back with a jump, as it does after
+     a stop. It parts nothing for sure: a stop can also end without one. */
+  function flatGapSummary(spans, beats, intervals, fs, jumps) {
+    const samples = spans.reduce((m, [a, b]) => m + b - a + 1, 0);
+    return {
+      count: spans.length,
+      seconds: fs > 0 ? r2(samples / fs) : null,
+      beatsRemoved: beats,
+      intervalsExcluded: intervals,
+      endInJump: jumps,
+      reason:
+        'the ring wave was flat for one beat or longer (it moved by no more than ' +
+        FLAT_RANGE +
+        ' counts) in ' +
+        spans.length +
+        ' place(s); no beat and no interval is read there, and nothing is filled in. A stop of the wave and a true pause of the heart look alike here. The interval over a true pause leaves too, and rMSSD then reads too low'
+    };
+  }
   /* PF-1 — THE TRANSIENT A SPAN INJECTS, BY LINEARITY. `bandpass` is linear, so the band-passed
      record equals the band-passed clean record plus the band-passed difference. Inside the span the
      difference is the raw value minus the level the record held either side of it (the mean over
@@ -56218,6 +56334,75 @@ __exports.GlucoDex = window.GlucoDex;
       hf = ppgEpochBandMedian(rows, 'hf');
     return { vlf, lf, hf, tp: vlf != null && lf != null && hf != null ? Number((vlf + lf + hf).toPrecision(12)) : null };
   }
+  /* THE LARGEST BIN OF THE HF BAND IS NOT YET A BREATH (audit 4 point 5, Tern #29119 E7). A rhythm at
+     0.10 Hz with no breath in it leaves power above 0.15 Hz, and the page read that as a breath rate
+     of 9.9 to 12.1. The rule, its margin and its text are those of ECGDex and PulseDex: a slope test at
+     the band edge, and a test against the leakage of a stronger rhythm outside the band. The three
+     copies must stay equal, and a leg compares them. The band power itself does not change.
+     NOT COVERED: the second harmonic of a strong rhythm. A 40 ms rhythm at 0.10 Hz over 300 s still gives
+     12, from its harmonic at 0.20 Hz, here and in ECGDex. */
+  const LEAK_MARGIN = 4;
+  /** @param {number[]} P power per bin @param {number} fLo first bin, Hz @param {number} df bin step, Hz
+      @param {number} lo band start @param {number} hi band end @param {number} spanS record span, s
+      @returns {string|null} why the band holds no peak, or null when it holds one */
+  function _bandPeakRefusal(P, fLo, df, lo, hi, spanS) {
+    let j = -1,
+      o = -1;
+    for (let k = 0; k < P.length; k++) {
+      const f = fLo + k * df;
+      if (f >= lo && f < hi) {
+        if (j < 0 || P[k] > P[j]) j = k;
+      } else if (o < 0 || P[k] > P[o]) o = k;
+    }
+    if (j < 0 || o < 0) return null;
+    const name = 'the ' + lo + '–' + hi + ' Hz band';
+    const below = j > 0 && fLo + (j - 1) * df < lo && P[j - 1] > P[j];
+    const above = j + 1 < P.length && fLo + (j + 1) * df >= hi && P[j + 1] > P[j];
+    if (below || above) return 'the power in ' + name + ' only rises toward a rhythm outside it, so the band holds no peak';
+    const cycles = Math.abs(j - o) * df * spanS;
+    if (cycles >= 1 && P[j] <= (LEAK_MARGIN * P[o]) / Math.pow(Math.PI * cycles, 2)) return 'the power in ' + name + ' is no more than a stronger rhythm outside it leaks, so the band holds no peak';
+    return null;
+  }
+  /** The Lomb-Scargle power of the detrended series at one frequency.
+      @param {number[]} t beat times, s @param {number[]} y detrended intervals, ms @param {number} f Hz
+      @returns {number} */
+  function _lsPower(t, y, f) {
+    const w = 2 * Math.PI * f;
+    /* ONE PASS PER BIN. `sin(2wt)` and `cos(2wt)` come from the double-angle identities on the
+       same `sin(wt)`/`cos(wt)` this loop already needs, and the tau-shifted sums come back from the
+       angle-difference identities after the loop. So the bin costs two trig calls per sample
+       instead of four, over one pass instead of two. The algebra is exact, so only the last bits of
+       the sums move. Residue 2026-11-08-lomb-scargle-makes-two-trig-passes-per-bin-and-sample. */
+    let ss = 0,
+      sc = 0,
+      yC = 0,
+      yS = 0,
+      ccSum = 0,
+      ssSum = 0,
+      scSum = 0;
+    for (let i = 0; i < t.length; i++) {
+      const wt0 = w * t[i],
+        cw0 = Math.cos(wt0),
+        sw0 = Math.sin(wt0);
+      ss += 2 * sw0 * cw0; // sin(2wt)
+      sc += cw0 * cw0 - sw0 * sw0; // cos(2wt)
+      yC += y[i] * cw0;
+      yS += y[i] * sw0;
+      ccSum += cw0 * cw0;
+      ssSum += sw0 * sw0;
+      scSum += sw0 * cw0;
+    }
+    const tau = Math.atan2(ss, sc) / (2 * w);
+    /* cos(w(t - tau)) = cos(wt)*ct + sin(wt)*st and sin(w(t - tau)) = sin(wt)*ct - cos(wt)*st,
+       which turns the four shifted sums into products of the unshifted ones. */
+    const ct = Math.cos(w * tau),
+      st = Math.sin(w * tau);
+    const c1 = ct * yC + st * yS,
+      s1 = ct * yS - st * yC,
+      c2 = ct * ct * ccSum + 2 * ct * st * scSum + st * st * ssSum,
+      s2 = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
+    return 0.5 * ((c1 * c1) / (c2 || 1e-9) + (s1 * s1) / (s2 || 1e-9));
+  }
   function lombScargle(tt, nn) {
     if (nn.length < 8) return null;
     const t = tt.map((x) => x);
@@ -56281,43 +56466,11 @@ __exports.GlucoDex = window.GlucoDex;
       lf = 0,
       hf = 0,
       totalFull = 0; // full-support total — the Parseval denominator
+    const _pw = []; // the power of every bin, for the peak test
     for (let f = fmin; f <= fCal; f += df) {
-      const w = 2 * Math.PI * f;
-      /* ONE PASS PER BIN. `sin(2wt)` and `cos(2wt)` come from the double-angle identities on the
-         same `sin(wt)`/`cos(wt)` this loop already needs, and the tau-shifted sums come back from the
-         angle-difference identities after the loop. So the bin costs two trig calls per sample
-         instead of four, over one pass instead of two. The algebra is exact, so only the last bits of
-         the sums move. Residue 2026-11-08-lomb-scargle-makes-two-trig-passes-per-bin-and-sample. */
-      let ss = 0,
-        sc = 0,
-        yC = 0,
-        yS = 0,
-        ccSum = 0,
-        ssSum = 0,
-        scSum = 0;
-      for (let i = 0; i < t.length; i++) {
-        const wt0 = w * t[i],
-          cw0 = Math.cos(wt0),
-          sw0 = Math.sin(wt0);
-        ss += 2 * sw0 * cw0; // sin(2wt)
-        sc += cw0 * cw0 - sw0 * sw0; // cos(2wt)
-        yC += y[i] * cw0;
-        yS += y[i] * sw0;
-        ccSum += cw0 * cw0;
-        ssSum += sw0 * sw0;
-        scSum += sw0 * cw0;
-      }
-      const tau = Math.atan2(ss, sc) / (2 * w);
-      /* cos(w(t - tau)) = cos(wt)*ct + sin(wt)*st and sin(w(t - tau)) = sin(wt)*ct - cos(wt)*st,
-         which turns the four shifted sums into products of the unshifted ones. */
-      const ct = Math.cos(w * tau),
-        st = Math.sin(w * tau);
-      const c1 = ct * yC + st * yS,
-        s1 = ct * yS - st * yC,
-        c2 = ct * ct * ccSum + 2 * ct * st * scSum + st * st * ssSum,
-        s2 = ct * ct * ssSum - 2 * ct * st * scSum + st * st * ccSum;
-      const P = 0.5 * ((c1 * c1) / (c2 || 1e-9) + (s1 * s1) / (s2 || 1e-9));
+      const P = _lsPower(t, y, f);
       const pw = P * df;
+      _pw.push(P);
       totalFull += pw; // every evaluated bin — the Parseval denominator
       // The band arms are explicit ranges, so they stay bounded without further guarding.
       if (f >= bands.vlf[0] && f < bands.vlf[1]) vlf += pw;
@@ -56350,6 +56503,24 @@ __exports.GlucoDex = window.GlucoDex;
       vlf = lf = hf = 0; // residue is not power
       hfPeakF = null;
     }
+    /* THE LEAKAGE TEST NEEDS THE TRUE HEIGHT OF THE STRONGER RHYTHM (Tern #29445). The step is 0.002 Hz.
+       On a record longer than 1/step, 500 s, a narrow rhythm can stand between two bins. Its bin then
+       reads too low, and its own leakage passes for a breath: 0.10 Hz over 1200 s gave 9.2. So the
+       search looks again around the largest bin outside the band, at a quarter of the resolution of the
+       record. Only this test reads the result: the band powers and the breath peak keep their bins. */
+    if (hfPeakF != null && df * spanSec > 1) {
+      let o = -1;
+      const outside = (f) => f < bands.hf[0] || f >= bands.hf[1];
+      for (let k = 0; k < _pw.length; k++) if (outside(fmin + k * df) && (o < 0 || _pw[k] > _pw[o])) o = k;
+      const f0 = fmin + o * df,
+        n = Math.ceil(4 * df * spanSec);
+      for (let k = -n; o >= 0 && k <= n; k++) {
+        const f = f0 + (k * df) / n;
+        if (f > 0 && outside(f)) _pw[o] = Math.max(_pw[o], _lsPower(t, y, f));
+      }
+    }
+    const hfPeakNo = hfPeakF != null ? _bandPeakRefusal(_pw, fmin, df, bands.hf[0], bands.hf[1], spanSec) : null;
+    if (hfPeakNo != null) hfPeakF = null;
     const scF = totalFull > 0 ? variance / totalFull : 1; // §3.1 — full support, not the band
     vlf *= scF;
     lf *= scF;
@@ -56402,7 +56573,7 @@ __exports.GlucoDex = window.GlucoDex;
       /* MET-2 · AN ABSENT RATE NAMES ITS CAUSE (§∅). Three arms reach a null here: the HF band refused
          on span, the series held no power above the variance floor, or no HF bin held any power. The
          key rides only beside a null, so every export with a rate keeps its bytes. */
-      ...(_hfOK && hfPeakF != null ? {} : { respRateReason: !_hfOK ? spanReason : variance < RR_VAR_MIN_MS2 ? 'variance-below-floor' : 'no-hf-peak' })
+      ...(_hfOK && hfPeakF != null ? {} : { respRateReason: !_hfOK ? spanReason : variance < RR_VAR_MIN_MS2 ? 'variance-below-floor' : hfPeakNo || 'no-hf-peak' })
     };
   }
   /* The contiguous runs of n kept intervals, as [start, end). A run ends where `adj[j] === false` says an
@@ -58933,9 +59104,12 @@ __exports.GlucoDex = window.GlucoDex;
        it also published 6.3 ms, and it invents an offset the record never carried.
        A RUN DECIDES, NEVER A VALUE: the floor is a fraction of the record's own median beat
        amplitude, so a dim LED is not a flat one, and one low beat is not a dropout. */
-    const REF_FLAT_FRAC = 0.15; // of the record's own median beat amplitude
     const REF_FLAT_MIN_RUN = 3; // consecutive beats — one low beat is a beat
     const refFlatSet = new Set();
+    const flatSet = new Set(); // beats in a stretch where the ring wave was flat (`flatStretches`)
+    /** @type {Array<[number, number]>} */
+    let flatSpans = [];
+    let nFlatJumps = 0;
     const refSettleSet = new Set(); // PF-1: beats whose foot search window carries the edge ringing
     let refFlatReason = null;
     {
@@ -58992,13 +59166,9 @@ __exports.GlucoDex = window.GlucoDex;
       const rawFloor = rr.length ? REF_FLAT_FRAC * median(rr) : null;
       if (Tb > 1 && rawFloor != null && rawFloor > 0 && aFloor != null) {
         const hiHz = rec.footHiHz > 0 ? rec.footHiHz : 8.0;
-        for (const [s0, s1] of pulseLessSpans(raw, Tb >> 1, rawFloor, gapMask, REF_FLAT_MIN_RUN * Tb)) {
-          for (let k = 0; k < nB; k++) {
-            const p = Math.round(cons.peaks[k]);
-            if (p >= s0 && p <= s1) refFlatSet.add(k);
-          }
+        const markRinging = (s0, s1) => {
           const tr = stepTransient(raw, s0, s1, Tb, rec.fs, 0.5, hiHz);
-          if (!tr) continue;
+          if (!tr) return;
           const g1 = tr.g0 + tr.y.length - 1;
           for (let k = 0; k < nB; k++) {
             const b = Math.round(cons.peaks[k]);
@@ -59011,12 +59181,36 @@ __exports.GlucoDex = window.GlucoDex;
             }
             if (m > aFloor) refSettleSet.add(k);
           }
+        };
+        for (const [s0, s1] of pulseLessSpans(raw, Tb >> 1, rawFloor, gapMask, REF_FLAT_MIN_RUN * Tb)) {
+          for (let k = 0; k < nB; k++) {
+            const p = Math.round(cons.peaks[k]);
+            if (p >= s0 && p <= s1) refFlatSet.add(k);
+          }
+          markRinging(s0, s1);
+        }
+        const isRing8 = !!(rec.spans && rec.spans[keepIdx[refIdxUsed]] && rec.spans[keepIdx[refIdxUsed]].eightBit);
+        if (isRing8) flatSpans = flatStretches(raw, gapMask, cons.peaks, Tb, median(rr));
+        if (flatSpans.length) {
+          const mask = new Uint8Array(raw.length);
+          for (const sp of flatSpans) {
+            /* With no jump the last 0.1 s belongs to the beat that starts there, and nothing rings. */
+            if (!flatEndsInJump(raw, sp[1], median(rr))) sp[1] = Math.max(sp[0], sp[1] - Math.round(FLAT_FOOT_SEC * rec.fs));
+            else {
+              markRinging(sp[0], sp[1]);
+              if (sp[1] + 2 < raw.length) nFlatJumps++; // the end of the record shows no jump
+            }
+            mask.fill(1, sp[0], sp[1] + 1);
+          }
+          for (const k of stepAbsentBeats(cons.peaks, cons.feet, mask)) if (!refFlatSet.has(k)) flatSet.add(k);
+          for (const k of flatSet) refSettleSet.delete(k);
         }
         for (const k of refFlatSet) refSettleSet.delete(k);
       }
     }
     const refFlatBeats = refFlatSet.size;
     const refSettleBeats = refSettleSet.size;
+    const nFlatBeats = flatSet.size;
 
     const refFlatPct = cons.peaks.length > 0 ? (100 * refFlatBeats) / cons.peaks.length : null;
     if (refFlatBeats > 0)
@@ -59043,7 +59237,7 @@ __exports.GlucoDex = window.GlucoDex;
     /* A beat on a sample whose TIME is absent has no time (PG-1). It leaves the same way, with its
        own count, and `bridged` keeps the interval over it out of the clean mask. */
     let nStepBeats = 0;
-    if (rec.gap || rec.stepAbsent || refFlatBeats > 0 || refSettleBeats > 0) {
+    if (rec.gap || rec.stepAbsent || refFlatBeats > 0 || refSettleBeats > 0 || nFlatBeats > 0) {
       const bad = rec.gap ? gapBeats(cons.peaks, cons.feet, rec.gap) : new Set();
       nGapBeats = bad.size; // GAP beats only — A2's pulse-less beats carry their own count
       if (rec.stepAbsent) {
@@ -59053,6 +59247,7 @@ __exports.GlucoDex = window.GlucoDex;
       }
       for (const k of refFlatSet) bad.add(k);
       for (const k of refSettleSet) bad.add(k);
+      for (const k of flatSet) bad.add(k);
       nBeatsRemoved = bad.size;
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
@@ -59363,9 +59558,20 @@ __exports.GlucoDex = window.GlucoDex;
 
     const spansGapIn = new Array(nIn);
     const cleanIn = new Array(nIn);
+    /* An interval that touches a flat stretch of the ring wave is no measurement, also when both of
+       its beats stay. It joins the gap term, so both statistics channels and the chart leave it out. */
+    let nFlatSpanIntervals = 0;
+    const touchesFlat = (i) => {
+      if (!flatSpans.length || !pinFid || pinFid[i] == null || pinFid[i + 1] == null) return false;
+      const a = Math.floor(pinFid[i]),
+        b = Math.ceil(pinFid[i + 1]);
+      return flatSpans.some(([s0, s1]) => s0 <= b && s1 >= a);
+    };
     let nGapSpanIntervals = 0; // over EVERY input interval — a straddle correctRR also rejected still straddled
     for (let i = 0; i < nIn; i++) {
-      spansGapIn[i] = !!spansTime[i] || !!(bridged && bridged[i]);
+      const onFlat = touchesFlat(i);
+      if (onFlat) nFlatSpanIntervals++;
+      spansGapIn[i] = !!spansTime[i] || !!(bridged && bridged[i]) || onFlat;
       if (spansGapIn[i]) nGapSpanIntervals++;
       /* PQ-1 · THE SUBSTITUTION STAYS, DELIBERATELY. `sqi` now holds `null` for a beat the inertial
          lane never covered, and this mask decides which INTERVALS feed rMSSD and pNN50. Dropping an
@@ -59714,6 +59920,7 @@ __exports.GlucoDex = window.GlucoDex;
     if (nGapBeats > 0) _removalParts.push(nGapBeats + ' at a rejected sample of the stream (gap test)');
     if (nStepBeats > 0) _removalParts.push(nStepBeats + ' at a clock step where no row carries a time (step test)');
     if (refFlatBeats > 0) _removalParts.push(refFlatBeats + ' where the reference channel lost its pulse (flat test)');
+    if (nFlatBeats > 0) _removalParts.push(nFlatBeats + ' in a stretch where the ring wave was flat for a beat or longer (stop test)');
     if (refSettleBeats > 0) _removalParts.push(refSettleBeats + ' at the edge of such a run (settle test)');
     const noBeatCause = sqi.length
       ? null
@@ -60081,7 +60288,9 @@ __exports.GlucoDex = window.GlucoDex;
     /* #18394 — the refusal outranks the chain below, as the shape arm does there. It sits in its
        own declaration so the chain stays the one block its suite drives from source. */
     const hrvVerdictReason = hrvRefusal
-      ? 'no pulse contact — the finger perfusion index sits under the poor-contact band (' + PPG_NO_CONTACT_PI + ' %), so the detected beats are noise → whole-record HRV and rate refused (null)'
+      ? 'no pulse contact — the finger perfusion index sits under the poor-contact band (' +
+        PPG_NO_CONTACT_PI +
+        ' %). The pulse signal is too weak to trust. The sensor can be off the finger, or the finger can be cold. → whole-record HRV and rate refused (null)'
       : null;
     const hrvLowConfidenceReason = hrvShapeViolation
       ? 'interval-shape violation — rMSSD ' +
@@ -60494,6 +60703,8 @@ __exports.GlucoDex = window.GlucoDex;
       refFlatPct: refFlatPct == null ? null : Math.round(refFlatPct * 10) / 10,
       refFlatReason,
       refSettleBeats,
+      // The stretches where the ring wave was flat for one beat or more. Present only when there is one.
+      ...(flatSpans.length ? { flatGaps: flatGapSummary(flatSpans, nFlatBeats, nFlatSpanIntervals, rec.fs, nFlatJumps) } : {}),
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
       cadenceDoubtPct,
       cadenceDoubtWindows,
@@ -61054,6 +61265,8 @@ __exports.GlucoDex = window.GlucoDex;
   global.PPGDSP = {
     settleRecord,
     heldTogether,
+    flatStretches,
+    flatEndsInJump,
     parsePPG,
     /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
        one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */
@@ -62461,6 +62674,7 @@ __exports.GlucoDex = window.GlucoDex;
         refFlatPct: nz(r.refFlatPct),
         // PF-1: present only when the edge ringing excluded a beat, so a clean export keeps its bytes.
         refSettleBeats: r.refSettleBeats > 0 ? r.refSettleBeats : undefined,
+        flatGaps: r.flatGaps || undefined,
         footChannel: nz(r.footChannel),
         ppiAgreementPct: nz(r.ppiAgreementPct),
         // The share travels with its window count: 100 % of 2 windows is not 100 % of a night.
@@ -83167,6 +83381,13 @@ __exports.MotionDex = window.MotionDex;
     for (var i = 0; i < a.length; i++) if (pred(a[i])) c++;
     return c;
   }
+  /* The largest value of a list of any length. `Math.max.apply` gives each value to the call as an
+     argument, and a long lane goes over the limit of the engine and throws. */
+  function _cpMaxOf(a) {
+    var m = -Infinity;
+    for (var i = 0; i < a.length; i++) if (a[i] > m) m = a[i];
+    return m;
+  }
   function _filterBy(a, mask) {
     var o = [];
     for (var i = 0; i < a.length; i++) if (mask[i]) o.push(a[i]);
@@ -83181,7 +83402,7 @@ __exports.MotionDex = window.MotionDex;
      floor(j * maskFs / laneFs). Equal lengths need no rate and keep the exact index pairing. Without
      both rates and without equal lengths no pairing holds, and the caller gets the refusal rather
      than a wrong span. */
-  function _maskByTime(lane, laneFs, mask, maskFs) {
+  function _maskByTime(lane, laneFs, mask, maskFs, why) {
     if (!lane || !mask) return { values: [], reason: null };
     var o = [],
       i;
@@ -83190,7 +83411,7 @@ __exports.MotionDex = window.MotionDex;
       return { values: o, reason: null };
     }
     var ok = laneFs > 0 && isFinite(laneFs) && maskFs > 0 && isFinite(maskFs);
-    if (!ok) return { values: [], reason: 'leak-cadence-unpaired' };
+    if (!ok) return { values: [], reason: why || 'leak-cadence-unpaired' };
     for (i = 0; i < lane.length; i++) {
       var mi = Math.floor((i * maskFs) / laneFs);
       if (mi < mask.length && mask[mi]) o.push(lane[i]);
@@ -83729,9 +83950,24 @@ __exports.MotionDex = window.MotionDex;
   function _cpRunEndMs(span, fs) {
     return span.b + (fs > 0 && isFinite(fs) ? 1000 / fs : 0);
   }
+  /* The union of intervals in seconds, in order: a second that two marks name is one second. */
+  function _cpUnion(intervals) {
+    var out = /** @type {{ a: number, b: number }[]} */ ([]);
+    intervals
+      .slice()
+      .sort(function (x, y) {
+        return x.a - y.a;
+      })
+      .forEach(function (v) {
+        var last = out[out.length - 1];
+        if (last && v.a < last.b) last.b = Math.max(last.b, v.b);
+        else out.push({ a: v.a, b: v.b });
+      });
+    return out;
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
-    var iv = intervals || [],
+    var iv = _cpUnion(intervals || []),
       on = 0,
       tot = 0;
     for (var i = 0; i < iv.length; i++) {
@@ -83885,8 +84121,54 @@ __exports.MotionDex = window.MotionDex;
     };
   }
 
+  /* ONE DEVICE STARTS ONE SESSION AT ONE MOMENT. Two sessions with one start are two copies of one
+     recording, and a copy taken before the end is only shorter. The longest stays. A copy that holds a
+     fact the longest does not have stays too, and the overlap beside it is named as before. */
+  /* The lanes of a decoded set that hold at least one finite value, as `PLD:Leak`. */
+  function _cpLanesHeld(set) {
+    var out = [];
+    ['PLD', 'BRP', 'SA2'].forEach(function (f) {
+      var sigs = (set[f] && set[f].signals) || {};
+      Object.keys(sigs).forEach(function (k) {
+        var d = sigs[k] && sigs[k].data;
+        for (var i = 0; d && i < d.length; i++)
+          if (isFinite(d[i])) {
+            out.push(f + ':' + k.split('.')[0]);
+            return;
+          }
+      });
+    });
+    return out;
+  }
+  function _cpNoRepeats(sessions) {
+    var has = function (x, k) {
+      return !!(x._pool && x._pool[k]);
+    };
+    var holds = function (a, b) {
+      return (
+        typeof a.t0Ms === 'number' &&
+        isFinite(a.t0Ms) &&
+        a.t0Ms === b.t0Ms &&
+        a.durMin != null &&
+        b.durMin != null &&
+        a.durMin >= b.durMin &&
+        ['eveObserved', 'pbObserved', 'usageHours'].every(function (k) {
+          return has(a, k) || !has(b, k);
+        }) &&
+        ((b._pool && b._pool.lanesHeld) || []).every(function (l) {
+          return ((a._pool && a._pool.lanesHeld) || []).indexOf(l) >= 0;
+        })
+      );
+    };
+    return sessions.filter(function (x, i) {
+      return !sessions.some(function (y, j) {
+        return i !== j && holds(y, x) && (!holds(x, y) || j < i);
+      });
+    });
+  }
   function buildNight(sessions) {
-    var s = sessions.slice().sort(_cdByStamp('t0Ms'));
+    var s = _cpNoRepeats(sessions).sort(_cdByStamp('t0Ms'));
+    var nRepeated = sessions.length - s.length;
     var gaps = /** @type {any[]} */ ([]);
     for (var i = 1; i < s.length; i++) {
       // ∅ a session with no wall span has no end, so the gap after it is absent, never t0Ms − 0
@@ -83948,7 +84230,7 @@ __exports.MotionDex = window.MotionDex;
         overlapMinTotal += gaps[g].overlapMin;
       } else if (gaps[g].gapMin != null) gapsJudged++;
     }
-    return {
+    var night = {
       t0Ms: s.length ? s[0].t0Ms : null, // night anchor = first session
       /* §∅ board #8298. `new Date(null)` is 1970-01-01, so a night built from undated sessions reported
          `dateAnchorMs: 0` beside its own `t0Ms: null`. Clock Contract §4: an anchor is never fabricated. */
@@ -83969,6 +84251,8 @@ __exports.MotionDex = window.MotionDex;
       sessionGapPairs: gaps.length,
       metrics: nightMetrics(s) // pooled per-night surface (null for synthetic sessions w/o _pool)
     };
+    if (nRepeated) night.repeatedSessions = nRepeated;
+    return night;
   }
 
   /* OLS slope of values against a per-night x the caller supplies. `xs` carries the CALENDAR night of
@@ -84296,6 +84580,21 @@ __exports.MotionDex = window.MotionDex;
     if (!dim) return 'leak-unit-unstated';
     if (_CP_LEAK_PER_S.test(dim) || _CP_LEAK_PER_MIN.test(dim)) return null;
     return 'leak-unit-unrecognised';
+  }
+  /* The volume lanes, on the rule of the leak lane: the header states the unit, and an absent or an
+     unknown one gives no value. A lane in mL was read as litres, so a breath of 500 mL showed 500 L. */
+  var _CP_VOLUME_UNIT = {
+    'tidal-volume': { l: 1, ml: 0.001 },
+    'minute-vent': { 'l/min': 1, 'ml/min': 0.001 }
+  };
+  function volumeUnit(ch, lane) {
+    if (!ch || !ch.data) return { k: 1, reason: null }; // no lane: the caller has no value to convert
+    var dim = String(ch.dim == null ? '' : ch.dim)
+      .replace(/\s+/g, '')
+      .toLowerCase();
+    if (!dim) return { k: 1, reason: lane + '-unit-unstated' };
+    var k = _CP_VOLUME_UNIT[lane][dim];
+    return k ? { k: k, reason: null } : { k: 1, reason: lane + '-unit-unrecognised' };
   }
   function leakToLpm(ch) {
     if (!ch || !ch.data) return null;
@@ -85031,7 +85330,7 @@ __exports.MotionDex = window.MotionDex;
     }
     /* 🔴 THE DENOMINATOR IS MASK-ON SECONDS, NOT WALL SECONDS (FOLLOWUPS §1.9). This divided by
        `durSec` — the whole recording — while EVERY sibling ventilation figure computed beside it
-       (`rrMaskOn`, `tvMaskOn`, `mvMaskOn`, `snMaskOn`, `flMaskOn`) is `_filterBy(..., maskOn)`. A
+       (`rrMaskOn`, `tvMaskOn`, `mvMaskOn`, `snMaskOn`, `flMaskOn`) is `onMask(...)`, the cells whose time has the mask on. A
        surfaced breaths/min was therefore diluted by however long the mask was off, by a different
        factor every night — the same shape as F8's `usageHours` and §1.6's `therapyHours`.
        Found by trying to USE this number as the reference for §1.5's grade adjudication and having
@@ -85284,6 +85583,18 @@ __exports.MotionDex = window.MotionDex;
         out.intervals.push({ a: open, b: sessionDurSec });
       }
     }
+    /* One stretch that the file names two times is one stretch. Two spans that only touch stay two. */
+    var placed = _cpUnion(out.intervals);
+    if (placed.length < out.intervals.length) {
+      var length = function (l) {
+        return l.reduce(function (t, v) {
+          return t + v.b - v.a;
+        }, 0);
+      };
+      out.sec -= length(out.intervals) - length(placed);
+      out.spans -= out.intervals.length - placed.length;
+      out.intervals = placed;
+    }
     return out;
   }
   // Back-compat scalar surface — unchanged signature, `sessionDurSec` added LAST and optional.
@@ -85496,7 +85807,10 @@ __exports.MotionDex = window.MotionDex;
        two sides count one population exactly — see the note on `_cpPbOnMaskSec`. */
     var pbMaskOnSec = usageHours == null ? null : usageHours * 3600;
     // Did this session's device write a CSL lane AT ALL? (§3a — see periodicBreathingPct below.)
-    var pbObserved = !!set.CSL;
+    /* A file that stopped before its first record scored nothing, so it is no scorer. A real file that
+       found nothing still holds the record of its start. */
+    var pbNoRecord = !!set.CSL && set.CSL.recordsRead === 0;
+    var pbObserved = !!set.CSL && !pbNoRecord;
     /* ∅ AND DID IT WRITE AN EVE LANE AT ALL? Without this token a session that lost its EVE file
        scored `events: []`, so `nApnea` read 0 and the four indices below published `0.00` over a
        real `idxHours` — a measured-looking "no residual events tonight" for a night nobody scored.
@@ -85506,7 +85820,9 @@ __exports.MotionDex = window.MotionDex;
        wrote an EVE lane IS knowable from one session, so an EVE file that scored nothing keeps its
        real 0, and only the absent file answers `null`. `reraIndex` below stays on its own `nRE > 0`
        proxy, because RERA CAPABILITY is not knowable from one session. */
-    var eveObserved = !!(set.EVE && set.EVE.annotations);
+    var eveNoRecord = !!set.EVE && set.EVE.recordsRead === 0;
+    var eveObserved = !!(set.EVE && set.EVE.annotations) && !eveNoRecord;
+    var eveWhy = eveObserved ? null : eveNoRecord ? 'event-file-no-record' : 'no-eve-lane';
     /* Board #26395, which replaces batch 191 S3 — an event off the mask says nothing about the
        minutes on it. Those minutes had a scorer, and it found no event, so 0 is a measurement and
        the index keeps it. The count of the events off the mask stands beside the value on every
@@ -85517,10 +85833,14 @@ __exports.MotionDex = window.MotionDex;
     // ── EPR delta + mode (CPAP fixed vs APAP variable) ──
     var eprDelta = null;
     if (eprCh && pressCh) {
-      var nn = Math.min(eprCh.data.length, pressCh.data.length),
-        diffs = [];
+      var diffs = [],
+        // the pressure cell at the time of expiratory cell e; no pair without both rates
+        step = eprCh.data.length === pressCh.data.length ? 1 : pressCh.fs / eprCh.fs;
       // ∅ an expiratory lane with no number in it gives no difference, and not a NaN median
-      for (var e = 0; e < nn; e++) if (pressCh.data[e] > 0 && isFinite(eprCh.data[e])) diffs.push(pressCh.data[e] - eprCh.data[e]);
+      for (var e = 0; e < eprCh.data.length; e++) {
+        var pAt = pressCh.data[Math.floor(e * step)];
+        if (pAt > 0 && isFinite(eprCh.data[e])) diffs.push(pAt - eprCh.data[e]);
+      }
       eprDelta = diffs.length ? +_p(diffs, 50).toFixed(1) : null;
     }
     var pressIqr = _iqr(pressureMaskOn); // still the reported `pressureRange` — an honest spread stat
@@ -85528,7 +85848,12 @@ __exports.MotionDex = window.MotionDex;
     // Minutes-scale envelope + a dead-band that returns null rather than guessing.
     var modeCls = classifyMode(pressureMaskOn, fs);
     var mode = modeCls.mode;
-    var epapMaskOn = epapCh ? _finite(_filterBy(epapCh.data, maskOn)) : [];
+    /* Each lane pairs with the mask by TIME, as the leak lane does. A row number is a time only when
+       both lanes have one rate: a flow-limitation lane at 1 Hz read 0 % over a mask at 0.5 Hz. */
+    var onMask = function (ch, why) {
+      return ch && ch.data ? _maskByTime(ch.data, ch.fs, maskOn, fs, why) : { values: [], reason: null };
+    };
+    var epapMaskOn = _finite(onMask(epapCh, 'epap-cadence-unpaired').values);
     var epap95 = epapMaskOn.length ? +_p(epapMaskOn, 95).toFixed(2) : null; // bilevel EPAP / EPR expiratory P95
 
     // ── ventilation, flow-limitation, snore ──
@@ -85537,24 +85862,35 @@ __exports.MotionDex = window.MotionDex;
     var _finiteOnly = function (v) {
       return isFinite(v);
     };
-    var rrMaskOnAll = rrCh ? _filterBy(rrCh.data, maskOn) : [];
-    var tvMaskOnAll = tvCh ? _filterBy(tvCh.data, maskOn) : [];
-    var mvMaskOnAll = mvCh ? _filterBy(mvCh.data, maskOn) : [];
+    var rrPair = onMask(rrCh, 'resp-rate-cadence-unpaired');
+    var tvUnit = volumeUnit(tvCh, 'tidal-volume');
+    var tvPair = tvUnit.reason ? { values: [], reason: tvUnit.reason } : onMask(tvCh, 'tidal-volume-cadence-unpaired');
+    var mvUnit = volumeUnit(mvCh, 'minute-vent');
+    var mvPair = mvUnit.reason ? { values: [], reason: mvUnit.reason } : onMask(mvCh, 'minute-vent-cadence-unpaired');
+    var rrMaskOnAll = rrPair.values;
+    var tvMaskOnAll = tvPair.values.map(function (v) {
+      return v * tvUnit.k;
+    });
+    var mvMaskOnAll = mvPair.values.map(function (v) {
+      return v * mvUnit.k;
+    });
     var rrMaskOn = rrMaskOnAll.filter(_finiteOnly);
     var tvMaskOn = tvMaskOnAll.filter(_finiteOnly);
     var mvMaskOn = mvMaskOnAll.filter(_finiteOnly);
-    /* ∅ A NON-FINITE CELL IS NOT A LOW SNORE OR AN OPEN AIRWAY (Tern batch 191 S2). `_filterBy`
+    /* ∅ A NON-FINITE CELL IS NOT A LOW SNORE OR AN OPEN AIRWAY (Tern batch 191 S2). `onMask`
        keeps every mask-on cell, and an uncalibrated PLD lane writes cells that are all NaN. The
        guard below this read `.length` alone, so `_countWhere(v > 0.3)` counted none of them and
        `flowLimitedPct` published a measured-looking `0.00` over a lane that measured nothing. The
        leak lane already keeps the FINITE cells only (see `leakMaskOn` above), and these two lanes
        now do the same: a lane with no finite cell reaches every reader as empty and takes its own
        reason, and a lane with some finite cells keeps its values. */
-    var snMaskOnAll = snCh ? _filterBy(snCh.data, maskOn) : [];
+    var snPair = onMask(snCh, 'snore-cadence-unpaired');
+    var snMaskOnAll = snPair.values;
     var snMaskOn = snMaskOnAll.filter(function (v) {
       return isFinite(v);
     });
-    var flMaskOnAll = flCh ? _filterBy(flCh.data, maskOn) : [];
+    var flPair = onMask(flCh, 'flow-limitation-cadence-unpaired');
+    var flMaskOnAll = flPair.values;
     var flMaskOn = flMaskOnAll.filter(function (v) {
       return isFinite(v);
     });
@@ -85603,7 +85939,19 @@ __exports.MotionDex = window.MotionDex;
           break;
         }
     }
-    var snPress = _snPressCorr(snMaskOn, pressureMaskOn, false);
+    /* Each pair is one instant. The two lists above drop their absent cells separately, so position k
+       of one list is position k of the other only when no cell is absent and both rates are equal. */
+    var snAt = [],
+      prAt = [];
+    if (snCh && snMaskOn.length && pressureMaskOn.length)
+      for (var si = 0; si < snCh.data.length; si++) {
+        var pi = snCh.data.length === maskOn.length ? si : Math.floor((si * fs) / snCh.fs);
+        if (pi < maskOn.length && maskOn[pi] && isFinite(snCh.data[si])) {
+          snAt.push(snCh.data[si]);
+          prAt.push(pressure[pi]);
+        }
+      }
+    var snPress = _snPressCorr(snAt, prAt, false);
     var metrics = {
       // Usage & Adherence
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
@@ -85673,7 +86021,7 @@ __exports.MotionDex = window.MotionDex;
       annotationsUnknownTexts: unknownAnn.texts,
       /* ∅ The reason a consumer reads beside the four nulls above. An absent lane and
          an unmeasured denominator are two different absences, so each names itself. */
-      residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : null,
+      residualAHIReason: !eveObserved ? eveWhy : !(idxHours > 0) ? 'no-usage-hours' : null,
       /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3, CORRECTED by board #13986. The AirSense EVE
          vocabulary is `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording starts`.
          This comment once read that list as "the device does not score RERA at all". That was wrong:
@@ -85716,7 +86064,17 @@ __exports.MotionDex = window.MotionDex;
          an unknown set of mask-on runs cannot place a span, and a session with no mask-on second
          has no denominator. None of the three is a share. */
       periodicBreathingPct: pbObserved && pbOn.known && pbOn.sec != null && pbMaskOnSec != null && pbMaskOnSec > 0 ? +((pbOn.sec / pbMaskOnSec) * 100).toFixed(2) : null,
-      periodicBreathingPctReason: !pbObserved ? 'no-csl-lane' : !pbOn.known ? 'mask-on-runs-unknown' : pbMaskOnSec == null ? 'no-usage-hours' : !(pbMaskOnSec > 0) ? 'no-mask-on-second' : null,
+      periodicBreathingPctReason: !pbObserved
+        ? pbNoRecord
+          ? 'csl-file-no-record'
+          : 'no-csl-lane'
+        : !pbOn.known
+          ? 'mask-on-runs-unknown'
+          : pbMaskOnSec == null
+            ? 'no-usage-hours'
+            : !(pbMaskOnSec > 0)
+              ? 'no-mask-on-second'
+              : null,
       /* The numerator, its remainder and its denominator, so a reader can recompute the share and
          see what left it. `pbSecUnplaced` holds the scored seconds that state a length and no
          place, which belong to neither side. */
@@ -85737,7 +86095,7 @@ __exports.MotionDex = window.MotionDex;
          reads as the best seal the device can record. The pooled sibling below already answers
          `L.length ? … : null`. Row
          `2026-11-15-cpapdex-session-maxleak-zero-from-no-mask-on-sample`. */
-      maxLeak: leak && leakMaskOn.length ? +Math.max.apply(null, leakMaskOn).toFixed(2) : null,
+      maxLeak: leak && leakMaskOn.length ? +_cpMaxOf(leakMaskOn).toFixed(2) : null,
       largeLeakPct: leakMaskOn.length
         ? +(
             (_countWhere(leakMaskOn, function (v) {
@@ -85796,9 +86154,11 @@ __exports.MotionDex = window.MotionDex;
           ? 'flow-limitation-lane-empty'
           : flMaskOn.length
             ? null
-            : flLaneUnusable
-              ? 'flow-limitation-lane-no-finite-sample'
-              : 'no-mask-on-flow-limitation-sample',
+            : flPair.reason
+              ? flPair.reason
+              : flLaneUnusable
+                ? 'flow-limitation-lane-no-finite-sample'
+                : 'no-mask-on-flow-limitation-sample',
       // Snore
       snorePct: snMaskOn.length
         ? +(
@@ -85809,7 +86169,17 @@ __exports.MotionDex = window.MotionDex;
             100
           ).toFixed(2)
         : null,
-      snoreReason: !snCh ? 'no-snore-lane' : !snCh.data || !snCh.data.length ? 'snore-lane-empty' : snMaskOn.length ? null : snLaneUnusable ? 'snore-lane-no-finite-sample' : 'no-mask-on-snore-sample',
+      snoreReason: !snCh
+        ? 'no-snore-lane'
+        : !snCh.data || !snCh.data.length
+          ? 'snore-lane-empty'
+          : snMaskOn.length
+            ? null
+            : snPair.reason
+              ? snPair.reason
+              : snLaneUnusable
+                ? 'snore-lane-no-finite-sample'
+                : 'no-mask-on-snore-sample',
       snorePressureCorr: snPress.r,
       snorePressureCorrReason: snPress.reason,
       // Breath detection (flow-derived — validates device RespRate)
@@ -85850,6 +86220,9 @@ __exports.MotionDex = window.MotionDex;
     /* ∅ A ventilation lane of mask-on cells with no finite value names itself. Conditional, so a
        measured session's export does not move. */
     if (rrMaskOnAll.length && !rrMaskOn.length) metrics.respRateReason = 'resp-rate-lane-no-finite-sample';
+    if (rrPair.reason) metrics.respRateReason = rrPair.reason;
+    if (tvPair.reason) metrics.tidVolReason = tvPair.reason;
+    if (mvPair.reason) metrics.minVentReason = mvPair.reason;
     if (tvMaskOnAll.length && !tvMaskOn.length) metrics.tidVolReason = 'tidal-volume-lane-no-finite-sample';
     if (mvMaskOnAll.length && !mvMaskOn.length) metrics.minVentReason = 'minute-vent-lane-no-finite-sample';
 
@@ -85901,6 +86274,7 @@ __exports.MotionDex = window.MotionDex;
       // computed per session and then DROPPED, so no ventilation variable ever reached
       // the ganglior bus (CPAP-REAL-CORPUS-2026-07-11-BRIEF §F1).
       _pool: {
+        lanesHeld: _cpLanesHeld(set),
         pressureMaskOn: pressureMaskOn,
         epapMaskOn: epapMaskOn,
         leakMaskOn: leakMaskOn,
@@ -85909,6 +86283,7 @@ __exports.MotionDex = window.MotionDex;
            that lost its EVE file contributed 0 events and its full hours, and the night's indices
            read a diluted rate as a measurement (#11412 row 3). */
         eveObserved: eveObserved,
+        eveReason: eveWhy,
         nApnea: nApnea,
         nOA: aCount('OA'),
         nCA: aCount('CA'),
@@ -85930,7 +86305,17 @@ __exports.MotionDex = window.MotionDex;
         pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
         pbClockReason: pbClockReason,
         // The session's own token, so the night names the set it met instead of guessing one.
-        pbPctReason: !pbObserved ? 'no-csl-lane' : !pbOn.known ? 'mask-on-runs-unknown' : pbMaskOnSec == null ? 'no-usage-hours' : !(pbMaskOnSec > 0) ? 'no-mask-on-second' : null,
+        pbPctReason: !pbObserved
+          ? pbNoRecord
+            ? 'csl-file-no-record'
+            : 'no-csl-lane'
+          : !pbOn.known
+            ? 'mask-on-runs-unknown'
+            : pbMaskOnSec == null
+              ? 'no-usage-hours'
+              : !(pbMaskOnSec > 0)
+                ? 'no-mask-on-second'
+                : null,
         pbObserved: pbObserved,
         /* ∅ CX-2 C1 — the LANE facts, which the mask-on slices beside them cannot answer: an
            empty slice reads the same whether the device wrote no leak channel at all or wrote one
@@ -86321,7 +86706,8 @@ __exports.MotionDex = window.MotionDex;
        whether or not a scorer looked at it. */
     var eveHours = 0,
       eveSessions = 0,
-      eveLanes = 0;
+      eveLanes = 0,
+      eveTokens = {};
     // ∅ CX-2 C1 — the population behind the pooled leak and pressure percentiles below.
     var leakSessions = 0,
       /* ∅ CLH-1 F1 — the pooled leak span and the sessions that could state one. */
@@ -86385,6 +86771,7 @@ __exports.MotionDex = window.MotionDex;
         }
       }
       if (p.eveObserved) eveLanes++;
+      else eveTokens[p.eveReason || 'no-eve-lane'] = 1;
       if (p.nAnnotationsUnknown != null && isFinite(p.nAnnotationsUnknown)) {
         annUnknown += p.nAnnotationsUnknown;
         annKnown++;
@@ -86525,7 +86912,7 @@ __exports.MotionDex = window.MotionDex;
       /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
          lane at all, so a night that was scored over hours nobody measured never borrows the
          absent-lane reason. */
-      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : null,
+      residualAHIReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : _cpTokenPick(Object.keys(eveTokens))) : null,
       // §3 sibling: the night pools its sessions, so a device that scored a RERA in ANY session of
       // this night is demonstrably capable of it — and a zero across the others is then a real
       // measurement, not an absent one. Same rule, more evidence to apply it to.
@@ -86536,7 +86923,7 @@ __exports.MotionDex = window.MotionDex;
          the source names where a published number came from. `attachStrSummary` resolves the third
          reason below, because only the device's own daily summary can witness that it scores RERA
          at all — and that witness is a property of the RECORD, never of one day. */
-      reraIndexReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : nRE > 0 ? null : 'rera-capability-unwitnessed',
+      reraIndexReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : _cpTokenPick(Object.keys(eveTokens))) : nRE > 0 ? null : 'rera-capability-unwitnessed',
       reraIndexSource: eveHours > 0 && nRE > 0 ? 'annotations' : null,
       /* §3a — see the session-level twin. The denominator is the duration ACTUALLY SCORED for
          periodic breathing, not the night's total: null when no session carried a CSL lane,
@@ -86636,7 +87023,7 @@ __exports.MotionDex = window.MotionDex;
          `mixed-absences`. */
       leakReason: L.length ? null : _cpTokenPick(Object.keys(leakTokens)),
       leakReasonSet: L.length ? null : Object.keys(leakTokens).sort(),
-      maxLeak: L.length ? +Math.max.apply(null, L).toFixed(2) : null,
+      maxLeak: L.length ? +_cpMaxOf(L).toFixed(2) : null,
       largeLeakPct: L.length
         ? +(
             (_countWhere(L, function (v) {
@@ -87480,11 +87867,21 @@ __exports.MotionDex = window.MotionDex;
   //   · a single already-decoded EDF set ({BRP|PLD|SA2…});
   //   · an array of decoded sets;
   //   · an already-built night (has sessions[].metrics) or { night }.
+  /* The one night of an input. Sets of several nights make no one night, so this refuses them and
+     names the reader that takes them. */
   function _nightFromInput(input) {
+    var nights = _nightsFromInput(input);
+    if (!nights) return null;
+    if (nights.length > 1) throw new Error('CPAPDex: these sets hold ' + nights.length + ' nights, and one night was asked for. CPAPDex.compute gives each night its own export');
+    return nights[0];
+  }
+  /* The nights of an input, in time order. The sessions go into nights by `groupByNight`, as on the
+     page, so two evenings never pool into one AHI. */
+  function _nightsFromInput(input) {
     if (!input || typeof input !== 'object') return null;
     // already a night (a session carries a computed metric surface)?
-    if (Array.isArray(input.sessions) && input.sessions.length && input.sessions[0] && input.sessions[0].metrics) return input;
-    if (input.night && Array.isArray(input.night.sessions)) return input.night;
+    if (Array.isArray(input.sessions) && input.sessions.length && input.sessions[0] && input.sessions[0].metrics) return [input];
+    if (input.night && Array.isArray(input.night.sessions)) return [input.night];
     // canonical cpap frame sidecar, or an explicit decoded-set array
     var sets = input.edfSets || input.sets || null;
     // a single decoded EDF set handed straight in
@@ -87510,22 +87907,27 @@ __exports.MotionDex = window.MotionDex;
       }
     }
     if (!sessions.length) return null;
-    var night = buildNight(sessions);
-    attachEventOnlySets([night], sets);
-    if (comps) night.clockAlignment = nightClockAlignment(sessions);
-    return night;
+    var nights = groupByNight(sessions).map(buildNight).sort(_cdByStamp('t0Ms'));
+    attachEventOnlySets(nights, sets);
+    if (comps)
+      nights.forEach(function (n) {
+        n.clockAlignment = nightClockAlignment(n.sessions);
+      });
+    return nights;
   }
   // Headless public surface — decoded EDF → night → shared node-export builder.
   // Accepts the canonical cpap SignalFrame (edfSets sidecar), a decoded set, or a night.
   function compute(input, opts) {
     opts = opts || {};
-    var night = _nightFromInput(input);
-    if (!night) throw new Error('CPAPDex.compute: need a cpap SignalFrame (with edfSets), a decoded EDF set {BRP,PLD,SA2,EVE,CSL}, or a night object');
+    var nights = _nightsFromInput(input);
+    if (!nights) throw new Error('CPAPDex.compute: need a cpap SignalFrame (with edfSets), a decoded EDF set {BRP,PLD,SA2,EVE,CSL}, or a night object');
     // ONE event source: the SAME builder cpapdex-app.js exportNight uses → the
     // Unifier/OverDex export is byte-identical to the app's (brief §1B parity).
-    var build = root && root.CpapFusion && root.CpapFusion.cpapBuildExport;
+    var fusion = root && root.CpapFusion,
+      build = fusion && fusion.cpapBuildExport;
     if (typeof build !== 'function') throw new Error('CPAPDex.compute: CpapFusion.cpapBuildExport unavailable — co-load cpapdex-fusion.js in this realm (it carries the shared node-export builder)');
-    return build(night, opts);
+    if (nights.length > 1) return fusion.cpapBuildMultiNightExport(nights, null, opts);
+    return build(nights[0], opts);
   }
 
   /* ── STR.edf DAILY SUMMARY (CPAPDEX-STR-SUMMARY-INGEST-2026-08-21) ───────────────────────────────
@@ -88029,6 +88431,7 @@ __exports.MotionDex = window.MotionDex;
     chan: chan,
     leakToLpm: leakToLpm,
     leakUnitReason: leakUnitReason,
+    volumeUnit: volumeUnit,
     classifyMode: classifyMode,
     pressureEnvelope: pressureEnvelope, // §F2 — gated in dex-tests.js
     classifyModeLongitudinal: classifyModeLongitudinal, // FOLLOWUPS §1 — the ONLY mode call
@@ -88485,6 +88888,17 @@ __exports.CPAPDex = window.CPAPDex;
     }).length;
   }
 
+  /* THE SESSIONS OF A NIGHT ARE ITS RECORDED STRETCHES. `durationMin` runs from the first start to the
+     last end, so two hours between two sessions read as recorded, and the Integrator counted them as
+     time that two records share. The block is there only when a night has a hole between sessions. A
+     session with no end goes in as a start with no length, and one with no start as `nRefused`. */
+  function _sessionCoverage(night) {
+    if (typeof DexExport === 'undefined' || !DexExport || !DexExport.coverageFromSegments) return null;
+    var segs = (night.sessions || []).map(function (s) {
+      return { startMs: s.t0Ms, endMs: s.endMs };
+    });
+    return segs.length > 1 ? DexExport.coverageFromSegments(segs, { source: 'therapy-sessions' }) : null;
+  }
   function cpapBuildExport(night, opts) {
     if (!night) return null;
     // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
@@ -88580,6 +88994,9 @@ __exports.CPAPDex = window.CPAPDex;
             oximeter: s.oximetry && s.oximetry.available ? 'connected' : s.oximetry ? s.oximetry.reason : 'absent'
           };
         }),
+        ...(function (cov) {
+          return cov ? { coverage: cov } : {};
+        })(_sessionCoverage(night)),
         offMaskGaps: (night.offMaskGaps || []).map(function (g) {
           return { afterSession: g.afterIdx, gapMin: g.gapMin };
         }),
@@ -88708,11 +89125,14 @@ __exports.CPAPDex = window.CPAPDex;
   /* The app gives `nowMs`, the floating computer time. A night dated after it stays in `nights` and leaves
      the cross-night means, as it leaves the 30-day tiles; `crossNight.futureNights` counts those nights.
      The key is there only where a night left, and a call with no `nowMs` compares nothing. */
-  function cpapBuildMultiNightExport(chrono, nowMs) {
+  /* A realm with no `cpapdex-cross.js`, or fewer than 3 nights, gives `crossNight: null`. Where nights
+     from the future leave fewer than 3, the block stays for its `futureNights` count, over no night, so
+     each mean in it is null. `opts` goes to the export of each night. */
+  function cpapBuildMultiNightExport(chrono, nowMs, opts) {
     if (!chrono || !chrono.length) return null;
     var D = global.CpapDsp,
       dated = D && D.withoutFutureNights ? D.withoutFutureNights(chrono, nowMs) : chrono,
-      crossNight = global.CPAPCross.crossNightBlock(dated);
+      crossNight = global.CPAPCross && chrono.length >= 3 ? global.CPAPCross.crossNightBlock(dated.length >= 3 ? dated : []) : null;
     if (crossNight && dated.length < chrono.length) crossNight.futureNights = chrono.length - dated.length;
     return {
       kernel: global.DexKernel ? { version: global.DexKernel.VERSION, hash: global.DexKernel.HASH } : null,
@@ -88730,7 +89150,7 @@ __exports.CPAPDex = window.CPAPDex;
       nightCount: chrono.length,
       crossNight: crossNight,
       nights: chrono.map(function (n) {
-        return cpapBuildExport(n);
+        return cpapBuildExport(n, opts);
       })
     };
   }
@@ -90353,6 +90773,8 @@ __exports.CPAPDex = window.CPAPDex;
       var rm = exp.hrv && exp.hrv.time && exp.hrv.time.rmssd != null ? exp.hrv.time.rmssd : '—';
       return nEv + ' events · rmssd ' + rm;
     }
+    // Before the case below, which reads each list of nights as OxyDex and would show an ODI here.
+    if (node === 'CPAPDex' && Array.isArray(exp.nights) && exp.nights[0]) return 'night 1 of ' + exp.nights.length + ' · ' + nodeExportSummary(exp.nights[0]);
     if (node === 'OxyDex' || (Array.isArray(exp.nights) && exp.nights[0])) {
       var nn = (exp.nights && exp.nights[0]) || {};
       var odi = nn.odi4 && nn.odi4.rate != null ? nn.odi4.rate : '—';
