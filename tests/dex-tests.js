@@ -2451,7 +2451,11 @@
         var gapPage = pageOf(gapFx, ecgOf(1, 7, 420));
         var fGap = gapFx.fusion;
         T.eq('no glucose on the ECG night · no overlap verdict, with its own reason', JSON.stringify([fGap.nightOverlap, fGap.alignReason]), '[null,"no-glucose-in-ecg-span"]');
-        T.eq('…and no hypo count, with its own reason', JSON.stringify([fGap.morph.nNocturnalHypo, fGap.morph.hypoScopeReason, fGap.morph.hypoQtcRisk]), '[null,"no-glucose-on-ecg-night","none"]');
+        T.eq(
+          '…and no hypo count, with its own reason',
+          JSON.stringify([fGap.morph.nNocturnalHypo, fGap.morph.hypoScopeReason, fGap.morph.hypoQtcRisk, fGap.morph.hypoQtcReason]),
+          '[null,"no-glucose-on-ecg-night",null,"no-glucose-on-ecg-night"]'
+        );
         T.ok(
           '…and the page claims neither a shared time nor a clear one',
           gapPage.indexOf('shared time') < 0 && gapPage.indexOf('no nocturnal hypos') < 0 && gapPage.indexOf('No glucose during the ECG') >= 0,
@@ -2469,8 +2473,8 @@
         var fThin = thinFx.fusion;
         T.eq(
           '10 min of glucose on the ECG night · no hypo count, with its own reason',
-          JSON.stringify([fThin.morph.nNocturnalHypo, fThin.morph.hypoScopeReason, fThin.morph.hypoQtcRisk]),
-          '[null,"ecg-night-glucose-under-15-min","none"]'
+          JSON.stringify([fThin.morph.nNocturnalHypo, fThin.morph.hypoScopeReason, fThin.morph.hypoQtcRisk, fThin.morph.hypoQtcReason]),
+          '[null,"ecg-night-glucose-under-15-min",null,"ecg-night-glucose-under-15-min"]'
         );
         T.ok(
           '…the note names the 15 min, and the page does not clear the night',
@@ -94580,6 +94584,12 @@
         );
       }
       T.eq('food log · a late meal and one after midnight prove the order', food(['10/04/2026 23:40', '11/04/2026 00:20']).dayOrderAssumed, null);
+      var ampm = G.parseNutrition('Date,Time,Food Name,Energy (kcal),Carbs (g)\n10/04/2026,11:40 p.m.,Rice,200,40\n11/04/2026,12:20 a.m.,Rice,200,40');
+      T.eq(
+        'food log · a.m. and p.m. cross midnight too, so the meal is on 10 April',
+        JSON.stringify([ampm.dayOrderAssumed, ampm.rowsRead, new Date(ampm.mealMarkers[0].events[0]).toISOString().slice(0, 16)]),
+        '[null,2,"2026-04-10T23:40"]'
+      );
       var daily = G.parseNutrition(['Date,Energy (kcal),Carbs (g)', '10/04/2026,2000,200', '11/04/2026,2100,210'].join('\n'));
       T.eq('food log · dates with no time cross no midnight, so the order stays an assumption', (daily.dayOrderAssumed || {}).nStamps, 2);
     });
@@ -151991,6 +152001,11 @@
             '{"ok":false,"text":"Nothing to use in the nutrition log: 1 row(s) had a date, but no daily total and no meal of 8 g of carbohydrate or more"}'
           );
         });
+        T.eq(
+          'food log · the status line names an assumed day order, after the refused rows',
+          JSON.stringify(stat(pn('Date,Carbs (g)\n04/05/2026,45\nsoon,45'))),
+          '{"ok":true,"text":"✅ 1-day daily summary · 1 row(s) refused: the date or the time could not be read · dates assumed month/day: the file does not prove the order"}'
+        );
         T.eq('food log control · a clean daily log names no refusal', JSON.stringify(stat(pn('Date,Carbs (g)\n2026-07-13,45'))), '{"ok":true,"text":"✅ 1-day daily summary"}');
         var zeroAdded = pn('Date,Energy (kcal),Carbs (g),Added Sugar (g)\n2026-07-13,2100,200,0\n2026-07-14,1950,180,');
         T.eq('F2 · a MEASURED 0 g added sugar answers 0, never null (a day with no added sugar is a real reading)', JSON.stringify(zeroAdded.daily[0].added), '0');
