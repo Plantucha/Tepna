@@ -208729,6 +208729,13 @@
           })
         );
         T.eq('3 · a series with a missing window hatches that window', JSON.stringify(U.leftOut(brk)), '[{"a":10,"b":15}]');
+        var qtcHoled = U.qtcTrendPoints(
+          [0, 15, 45, 60].map(function (x) {
+            return { tMin: x, qtc: 410 };
+          }),
+          15
+        );
+        T.eq('3 · the QTc trend hatches its missing 15-minute window and no part of its neighbours', JSON.stringify(U.leftOut(qtcHoled)), '[{"a":30,"b":45}]');
       } else T.skip('3 · env.ECGUI.lineChart', 'the render module is not co-loaded in this runner');
 
       T.eq('3 · the surge lane speaks of this time only, so it does not read as none in the night', lane(js, 'surge', held).value(4), 'no surge marked here');
