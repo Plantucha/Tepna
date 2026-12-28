@@ -19,9 +19,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-import mutate_diff as gate  # noqa: E402
 import mutation_diff as M  # noqa: E402
 
 MODULE = """\
@@ -66,19 +64,13 @@ def work(tmp_path_factory):
     return root
 
 
-@pytest.fixture
-def here(monkeypatch):
-    """The interpreter of this test, because the gate picks one of a checkout that can be absent here."""
-    monkeypatch.setattr(gate, "VENV_PY", sys.executable)
-
-
 def _names(work: Path) -> list[str]:
     return list(json.loads((work / "mutants" / "mod.py.meta").read_text(encoding="utf-8"))["exit_code_by_key"])
 
 
-def test_each_text_is_the_text_of_mutmut_show_for_killed_and_live_mutants_and_for_a_method(work, here):
+def test_each_text_is_the_text_of_mutmut_show_for_killed_and_live_mutants_and_for_a_method(work):
     names = _names(work)
-    shows = gate.mutant_shows(work, names)
+    shows = M.mutant_shows(work, names, sys.executable)
     assert list(shows) == names and len(names) >= 6
     for name in names:
         real = subprocess.run(
@@ -91,10 +83,10 @@ def test_each_text_is_the_text_of_mutmut_show_for_killed_and_live_mutants_and_fo
     assert all(M.diff_key(text) for text in shows.values())
 
 
-def test_an_unknown_mutant_has_no_entry_and_the_run_says_so(work, here, capsys):
+def test_an_unknown_mutant_has_no_entry_and_the_run_says_so(work, capsys):
     names = _names(work)
     ask = [names[0], "mod.x_gone__mutmut_1", names[1]]
-    assert list(gate.mutant_shows(work, ask)) == [names[0], names[1]]
+    assert list(M.mutant_shows(work, ask, sys.executable)) == [names[0], names[1]]
     out = capsys.readouterr().out
     assert "1 of 3 mutant diff(s) could not be read, first mod.x_gone__mutmut_1: " in out
     assert "KeyError" in out
@@ -103,8 +95,8 @@ def test_an_unknown_mutant_has_no_entry_and_the_run_says_so(work, here, capsys):
 @pytest.mark.parametrize("cut", ['["b", "+', '["b", "+y[0]', "[1, 2, 3]", "[[], 2]", "7", '["other", "+z"]'])
 def test_a_line_that_is_no_text_is_passed_over_and_its_mutant_is_lost(monkeypatch, capsys, tmp_path, cut):
     done = types.SimpleNamespace(stdout='["a", "+x"]\n' + cut, stderr="", returncode=-9)
-    monkeypatch.setattr(gate.subprocess, "run", lambda *a, **k: done)
-    assert gate.mutant_shows(tmp_path, ["a", "b", "c"]) == {"a": "+x"}
+    monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: done)
+    assert M.mutant_shows(tmp_path, ["a", "b", "c"], sys.executable) == {"a": "+x"}
     assert "2 of 3 mutant diff(s) could not be read, first b: exit -9" in capsys.readouterr().out
 
 
@@ -117,11 +109,11 @@ def test_no_name_starts_no_process_and_many_names_start_one(monkeypatch, capsys,
             stdout="".join(json.dumps([n, "+x"]) + "\n" for n in runs[-1][2]), stderr="", returncode=0
         )
 
-    monkeypatch.setattr(gate.subprocess, "run", run)
-    assert gate.mutant_shows(tmp_path, []) == {} and runs == []
+    monkeypatch.setattr(M.subprocess, "run", run)
+    assert M.mutant_shows(tmp_path, [], sys.executable) == {} and runs == []
     names = [f"m.x_f__mutmut_{i}" for i in range(500)]
-    assert list(gate.mutant_shows(tmp_path, names)) == names
-    assert runs == [(str(gate.VENV_PY), tmp_path, names)]
+    assert list(M.mutant_shows(tmp_path, names, sys.executable)) == names
+    assert runs == [(sys.executable, tmp_path, names)]
     assert capsys.readouterr().out == ""
 
 

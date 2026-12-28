@@ -4809,3 +4809,54 @@ def report_only_refusal_note(report_only: bool) -> str:
         "  ⛔ BLOCKING — without --report-only this run exits 2 HERE and prints nothing further. The\n"
         "  survivor report below is INFORMATIONAL; this refusal IS the run's verdict (UNKNOWN)."
     )
+
+
+# The child of `mutant_shows`. It prints one JSON line for each mutant, so a fault keeps the earlier ones.
+_SHOWS_CHILD = """
+import json, sys
+from mutmut.__main__ import status_by_exit_code
+from mutmut.mutation.data import SourceFileMutationData
+from mutmut.mutation.diff_apply import get_diff_for_mutant
+from mutmut.utils.file_utils import walk_mutatable_files
+names = json.load(sys.stdin)
+want, found = set(names), {}
+for path in walk_mutatable_files():
+    data = SourceFileMutationData(path=path)
+    data.load()
+    for name in want.intersection(data.exit_code_by_key):
+        found.setdefault(name, (path, status_by_exit_code[data.exit_code_by_key[name]]))
+for name in names:
+    try:
+        path, status = found[name]
+        text = f"# {name}: {status}\\n{get_diff_for_mutant(name, path=path)}\\n"
+        print(json.dumps([name, text]), flush=True)
+    except Exception as e:
+        print(f"{name}: {type(e).__name__}: {e}", file=sys.stderr)
+"""
+
+
+def mutant_shows(work: pathlib.Path, names: list[str], python: pathlib.Path | str) -> dict[str, str]:
+    """The diff of each named mutant, byte for byte as `mutmut show` prints it.
+
+    One process reads them all. `mutmut show` starts an interpreter for each mutant, at 0.3 to 0.5 s each,
+    and a function can have hundreds. A mutant that could not be read has NO entry, and the run says how
+    many there are: a caller reads "" for it, which is no key and never a reason to put a survivor aside.
+    """
+    if not names:
+        return {}
+    r = subprocess.run(
+        [str(python), "-c", _SHOWS_CHILD], cwd=work, input=json.dumps(names), capture_output=True, text=True
+    )
+    shows = {}
+    for ln in r.stdout.splitlines():
+        try:
+            row = json.loads(ln)
+        except ValueError:
+            continue  # a killed child can cut its last line; that mutant counts as lost below
+        if isinstance(row, list) and len(row) == 2 and row[0] in names:
+            shows[row[0]] = row[1]
+    lost = [n for n in names if n not in shows]
+    if lost:
+        why = (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1]
+        print(f"    ! {len(lost)} of {len(names)} mutant diff(s) could not be read, first {lost[0]}: {why}", flush=True)
+    return shows
