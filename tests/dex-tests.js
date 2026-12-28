@@ -145697,7 +145697,8 @@
         // eegdex-render.js joins AT BIRTH (2026-11-09) rather than as unmigrated debt: it was written
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
         'eegdex-render.js',
-        'dex-ui-render.js'
+        'dex-ui-render.js',
+        'ecgdex-night-render.js'
       ]; // render files opt in as they migrate (Part C, one at a time; seeded 2026-07-05; the 9 added 2026-07-07 close the remaining bare-tile set — badge leads the value/tile; oxydex+hrvdex rs-val migrated 2026-07-05; integrator-render.js added 2026-07-06 — already compliant, its kpi() leads with evBadge(), locked test-only w/ NO re-bundle)
       var src = env.sources || {};
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /
@@ -208484,6 +208485,158 @@
         '3 · the shell loads after the app, and its sheet after the other sheets',
         html.indexOf('src="dex-ui-render.js"') > html.indexOf('src="ecgdex-app.js"') && html.indexOf('href="dex-ui.css"') > html.indexOf('href="ecgdex-workstation.css"')
       );
+    });
+
+    /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is
+       display only, so these legs run its pure parts on a made-up night and read its text for the rest. */
+    group('ECGDex Whole Night — the time cursor, the hatched stretches and the lane links', 'ecgdex · night · timeline · hatch', function (T) {
+      var js = (env.docs || {})['ecgdex-night-render.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '',
+        rnd = (env.sources || {})['ecgdex-render.js'] || '',
+        prof = (env.sources || {})['ecgdex-profile.js'] || '';
+      T.ok('control · the script, the page and the two render files were read', js.length > 5000 && html.length > 5000 && rnd.length > 5000 && prof.length > 5000);
+      if (!js || !html) return;
+      function load(src) {
+        var w = { ECGUI: env.ECGUI, MetricRegistry: { badge: function () {} } };
+        var d = { getElementById: function () {}, body: null };
+        new Function('window', 'document', 'evBadge', src)(w, d, function (k) {
+          return '[' + k + ']';
+        });
+        return w.ECGNight;
+      }
+      /* A night of 1,800 s at 100 Hz, one beat each second, with a dropout of 120 s after beat 600: the
+         file holds no sample for it, so the sample count and the clock differ from there. */
+      var times = [],
+        peaks = [];
+      for (var i = 0; i < 1680; i++) {
+        times.push(i < 600 ? i : i + 120);
+        peaks.push(i * 100);
+      }
+      var night = {
+        fs: 100,
+        times: times,
+        sqi: times.map(function (_, k) {
+          return k >= 900 && k < 903 ? 0.1 : 0.9;
+        }),
+        settle: { applied: true, a: 1000, b: 168000 },
+        flatSpans: [{ t0: 700, t1: 710 }],
+        epochs: [
+          { tMin: 0, hr: 60, rmssd: 30 },
+          { tMin: 5, hr: 60, rmssd: null },
+          { tMin: 15, hr: 60, rmssd: 0 }
+        ],
+        epochsRefused: [{ tMin: 10, reason: 'clock-seam' }]
+      };
+      function facts(src) {
+        var N = load(src);
+        var toSec = function (x) {
+          return N.sampleToSec(x, times, peaks, 100);
+        };
+        var sp = N.signalSpans(night, 1800, toSec);
+        return {
+          clock: [59950, 60000, 100050]
+            .map(toSec)
+            .map(function (x) {
+              return x.toFixed(1);
+            })
+            .join(),
+          gaps: N.epochGaps(night, 1800, 'rmssd')
+            .map(function (g) {
+              return g.a + '-' + g.b + ' ' + g.reason;
+            })
+            .join(' · '),
+          out: sp.out
+            .map(function (g) {
+              return g.a.toFixed(0) + '-' + g.b.toFixed(0) + ' ' + g.reason;
+            })
+            .join(' · '),
+          low: sp.low
+            .map(function (g) {
+              return g.a + '-' + g.b;
+            })
+            .join()
+        };
+      }
+      var WANT = {
+        clock: '599.5,720.0,1120.5',
+        gaps: '300-600 no full 5-minute window · 600-900 clock-seam · 1200-1800 no full 5-minute window',
+        out: '0-10 settling time · 820-830 flat trace · 599-720 no beat found',
+        low: '1019.5-1022.5'
+      };
+      var got = facts(js);
+      T.eq('1 · a sample after a dropout reads its clock time, not its count', got.clock, WANT.clock);
+      T.eq('1 · a window with no value is hatched with its reason, and a measured 0 is not', got.gaps, WANT.gaps);
+      T.eq('1 · the signal lane hatches the settling time, a flat trace and a stretch with no beat', got.out, WANT.out);
+      T.eq('1 · beats of low quality join to one mark', got.low, WANT.low);
+      T.eq(
+        '1 · a lane with no value hatches the whole night',
+        load(js)
+          .epochGaps({ epochs: [] }, 1800, 'rmssd')
+          .map(function (g) {
+            return g.a + '-' + g.b;
+          })
+          .join(),
+        '0-1800'
+      );
+      T.ok('1 · the counts of an empty night make no list', !/<li/.test(load(js).notes({})));
+      [
+        ['the clock that counts samples', 'return times[k] + (samp - peaks[k]) / fs;', 'return samp / fs;', 'clock'],
+        ['a measured 0 read as absent', 'const has = (r.epochs || []).filter((e) => fin(e[key]))', 'const has = (r.epochs || []).filter((e) => e[key])', 'gaps'],
+        ['a refused window with no reason of its own', 'reason: e.reason }));\n    return ref', "reason: 'left out' }));\n    return ref", 'gaps'],
+        ['a dropout that is not hatched', '> HOLE_SEC', '> 1e9', 'out'],
+        ['a flat trace that is not hatched', "reason: 'flat trace'", "reason: ''", 'out'],
+        ['a quality limit that moved', 'const LOW_SQI = 0.3', 'const LOW_SQI = 0.05', 'low']
+      ].forEach(function (p) {
+        T.ok('1 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && facts(js.replace(p[1], p[2]))[p[3]] !== WANT[p[3]], js.split(p[1]).length - 1 + ' places');
+      });
+
+      /* 2 · A click on a lane opens the page of its card, so each target must stand on the page. */
+      function lost(src, h) {
+        return load(src)
+          .LANES.filter(function (l) {
+            return !l.ev || h.indexOf('id="' + l.to + '"') < 0;
+          })
+          .map(function (l) {
+            return l.id;
+          })
+          .join();
+      }
+      T.eq(
+        '2 · the lanes in their order',
+        load(js)
+          .LANES.map(function (l) {
+            return l.id;
+          })
+          .join(),
+        'hr,rmssd,sdnn,lfhf,resp,stage,surge,posture,signal'
+      );
+      T.eq('2 · each lane has an evidence mark and a target on the page', lost(js, html), '');
+      T.eq('2 · PLANT · a target that is gone is found', lost(js, html.replace('id="cvhrCard"', 'id="cvhrCrd"')), 'surge');
+
+      /* 3 · The hatch and the time axis of the page charts. */
+      var U = env.ECGUI;
+      if (U && U.lineChart) {
+        var pts = [0, 1, 2, 3, 4, 5].map(function (x) {
+          return { x: x, y: x === 2 || x === 3 ? null : 50 + x };
+        });
+        var withHole = U.lineChart(pts, '#fff', { W: 680, H: 140 }),
+          whole = U.lineChart(
+            pts.map(function (p) {
+              return { x: p.x, y: 50 + p.x };
+            }),
+            '#fff',
+            { W: 680, H: 140 }
+          );
+        T.ok('3 · a line chart hatches the stretch with no value', /left out/i.test(withHole));
+        T.ok('3 · CONTROL · a chart with every value has no hatch', !/left out/i.test(whole));
+        T.ok('3 · a night chart names its time axis for the line', /data-night-x="0 5 /.test(whole));
+        T.ok('3 · a chart over breathing phase names none, so no time line stands on degrees', !/data-night-x/.test(U.lineChart(pts, '#fff', { W: 680, H: 140, xt: [0, 5] })));
+      } else T.skip('3 · env.ECGUI.lineChart', 'the render module is not co-loaded in this runner');
+
+      /* 4 · Place and limits of the file. */
+      T.ok('4 · a plain script before the shell, so the start calls stay in the app file', html.indexOf('<script src="ecgdex-night-render.js"></script>') > html.indexOf('src="ecgdex-app.js"'));
+      T.ok('4 · the timeline calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now|new Date\(\)/.test(js));
+      T.ok('4 · the trend line says what was measured, with no verdict and no status colour', /readiness-zone-chip">rMSSD was \$\{word\}/.test(prof) && !/recovering/.test(prof));
     });
 
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.

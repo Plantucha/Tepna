@@ -536,6 +536,7 @@ window.evBadge = evBadge;
           }
         }
       }
+      this._timeLine(ctx, (n) => sx(n / this.fs), padT, plotH, K, dpr);
       ctx.restore();
       this.drawLanes(K);
     }
@@ -656,7 +657,15 @@ window.evBadge = evBadge;
         ctx.fillStyle = K.dim;
         ctx.fillText('no event in this window', padL + 4 * dpr, yE + 4 * dpr);
       }
+      this._timeLine(ctx, x, 0, H, K, dpr);
       ctx.restore();
+    }
+
+    /* The time that the timeline of the night has selected (`ecgdex-night-render.js`), as a sample. */
+    _timeLine(ctx, x, top, height, K, dpr) {
+      if (this.cur == null || this.cur < this.view.start || this.cur > this.view.start + this.view.span) return;
+      ctx.fillStyle = K.blue;
+      ctx.fillRect(Math.round(x(this.cur)) - dpr, top, 2 * dpr, height);
     }
 
     drawMini() {
@@ -679,6 +688,24 @@ window.evBadge = evBadge;
         ctx.lineTo(px, sy(env.mins[b]));
       }
       ctx.stroke();
+      /* The stretches that the analysis left out: settling time and flat trace. */
+      ctx.save();
+      ctx.beginPath();
+      const st = this.data && this.data.settle;
+      if (st && st.applied && Number.isFinite(st.a) && Number.isFinite(st.b)) {
+        ctx.rect(0, 0, (st.a / this.N) * W, H);
+        ctx.rect((st.b / this.N) * W, 0, W, H);
+      }
+      for (const sp of this.flatSpans || []) if (sp && sp.t1 > sp.t0) ctx.rect(((sp.t0 * this.fs) / this.N) * W, 0, Math.max(2, (((sp.t1 - sp.t0) * this.fs) / this.N) * W), H);
+      ctx.clip();
+      ctx.strokeStyle = K.dim;
+      ctx.beginPath();
+      for (let x = -H; x < W; x += 6) {
+        ctx.moveTo(x, H);
+        ctx.lineTo(x + H, 0);
+      }
+      ctx.stroke();
+      ctx.restore();
       // viewport rect
       const x0 = (this.view.start / this.N) * W,
         x1 = ((this.view.start + this.view.span) / this.N) * W;
@@ -733,6 +760,7 @@ window.evBadge = evBadge;
     }
     _emit() {
       if (this.onView) this.onView(this.view, this.fs, this.N);
+      if (global.ECGNight) global.ECGNight.scopeMoved(this);
     }
 
     _bindEvents() {
@@ -901,6 +929,7 @@ window.evBadge = evBadge;
     return `<svg class="ov-spark" viewBox="0 0 86 28" aria-hidden="true"><path d="${d}"/></svg>`;
   }
 
+  const AF_WORD = { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag' };
   function overviewTiles(r) {
     const refused = r.epochsRefused || [];
     const ser = (key) =>
@@ -916,21 +945,26 @@ window.evBadge = evBadge;
     const hr = Number.isFinite(r.dispHr) ? r.dispHr : r.hr,
       hrBasis = Number.isFinite(r.dispHr) ? basis : 'whole recording';
     const an = r.analyzablePct;
-    const disc = (t) => `<span class="ov-disc"><span class="ev ev-${t}"></span>${t}</span>`;
+    /* A clear screen is no proof, so the tile says what it does not show and on how many windows it rests. */
+    const af = (r.morph && r.morph.af) || {};
+    const afSub =
+      af.suspiciousPct == null
+        ? 'unmeasured · too few readable beats to screen'
+        : `${af.suspiciousPct}% of ${ovNum(af.windowsScored)} windows irregular${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
     return (
       tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(), sparkline(ser('hr'))) +
       tile('pulse', 'rMSSD', 'rMSSD', ovNum(r.dispRm), 'ms', Number.isFinite(r.dispRm) ? basis : absent(), sparkline(ser('rmssd'))) +
       tile('pulse', 'SDNN', 'SDNN', ovNum(r.dispSd), 'ms', Number.isFinite(r.dispSd) ? basis : absent(), sparkline(ser('sdnn'))) +
       tile(
         'check',
-        'Signal quality',
+        'Usable signal',
         '% Analyzable',
         ovNum(an),
         '%',
         Number.isFinite(an) ? 'of the recording is analyzable' : absent(r.analyzablePctReason),
         Number.isFinite(an) ? `<div class="ov-meter" aria-hidden="true"><i style="height:${Math.max(0, Math.min(100, an))}%"></i></div>` : ''
       ) +
-      `<div class="ov-tile"><div class="ov-ti">${ovIcon('shield')}</div><div class="ov-tb"><div class="ov-tl">Evidence, per figure</div><div class="ov-discs">${disc('measured')}${disc('validated')}${disc('emerging')}</div></div></div>`
+      tile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '')
     );
   }
 
@@ -1124,6 +1158,7 @@ window.evBadge = evBadge;
     tiles.innerHTML = overviewTiles(r);
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
+    if (global.ECGNight) global.ECGNight.render(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     if (!night || !range) return;
@@ -1249,6 +1284,33 @@ window.evBadge = evBadge;
     const inside = v.filter((y) => y <= lim);
     return inside.length === v.length || v.length - inside.length > v.length / 10 ? null : inside[inside.length - 1];
   }
+  /* ── A STRETCH THAT THE ANALYSIS LEFT OUT IS HATCHED ── a chart holds an empty point there, so the
+     line already breaks. Each empty stretch reaches half a step past its neighbours: the points of a
+     5-minute grid stand 5 minutes apart, and the empty window is 5 minutes wide, not 10. */
+  function leftOut(pts) {
+    const steps = [];
+    for (let i = 1; i < pts.length; i++) if (Number.isFinite(pts[i].y) && Number.isFinite(pts[i - 1].y)) steps.push(pts[i].x - pts[i - 1].x);
+    const half = steps.length ? steps.sort((a, b) => a - b)[steps.length >> 1] / 2 : 0;
+    const out = [];
+    let last = null;
+    for (let i = 0; i < pts.length; i++) {
+      if (Number.isFinite(pts[i].y)) {
+        last = pts[i].x;
+        continue;
+      }
+      let j = i;
+      while (j + 1 < pts.length && !Number.isFinite(pts[j + 1].y)) j++;
+      const next = j + 1 < pts.length ? pts[j + 1].x : null;
+      out.push({ a: last == null ? pts[i].x - half : last + half, b: next == null ? pts[j].x + half : next - half });
+      i = j;
+    }
+    return out.filter((o) => o.b > o.a);
+  }
+  const hatchDef = (id) =>
+    `<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="6" fill="${C.dim}" fill-opacity=".6"/></pattern>`;
+  const hatchRect = (id, x0, x1, y0, y1) =>
+    `<rect class="lc-hatch" x="${x0.toFixed(1)}" y="${y0}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${y1 - y0}" fill="url(#${id}h)"><title>Left out of the analysis</title></rect>`;
+  const hatchNote = (x) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${C.dim}" font-size="9" text-anchor="end">hatched: left out of the analysis</text>`;
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = chartW(opts.W || 680),
@@ -1327,10 +1389,13 @@ window.evBadge = evBadge;
     const med = opts.med;
     const marks = (opts.marks || []).map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="${C.red}" stroke-width="1" opacity=".5"/>`).join('');
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" style="width:100%;height:auto">
+    const holes = leftOut(pts);
+    const hatch = holes.map((o) => hatchRect(gid, sx(Math.max(xmn, o.a)), sx(Math.min(xmx, o.b)), P.t, H - P.b)).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"${opts.xt ? '' : ` data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}"`} style="width:100%;height:auto">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/>
-    </linearGradient></defs>
+    </linearGradient>${hatch ? hatchDef(gid) : ''}</defs>
+    ${hatch}${hatch ? hatchNote(W - P.r) : ''}
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
@@ -1433,7 +1498,24 @@ window.evBadge = evBadge;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (l) => H - P.b - (l / 3) * (H - P.t - P.b);
     let path = '',
-      segs = '';
+      segs = '',
+      hatch = '';
+    const gid = 'h' + Math.random().toString(36).slice(2, 7);
+    const hole = (a, b) => {
+      hatch += hatchRect(gid, sx(a), sx(b), P.t, H - P.b);
+    };
+    let from = null;
+    for (let i = 0; i < n; i++) {
+      const a = stages[i].tMin,
+        prev = i ? stages[i - 1].tMin + step : 0;
+      if (from == null && a - prev > step / 2) hole(prev, a);
+      if (stages[i].stage == null && from == null) from = a;
+      if (stages[i].stage != null && from != null) {
+        hole(from, a);
+        from = null;
+      }
+    }
+    if (from != null) hole(from, xmx);
     // AN UNSTAGED EPOCH DRAWS NOTHING. `yOf[null]` is undefined, so this drew y="NaN" with
     // fill="undefined" — a rect the browser discards, which is the right picture reached the wrong
     // way and leaves the connecting path jumping across the gap as though a stage were there. The
@@ -1456,7 +1538,8 @@ window.evBadge = evBadge;
       // line never spans minutes the staging code declined to stage.
       penDown = i < n - 1 && tNext - t0 <= step + 1e-9;
     }
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto">
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}" style="width:100%;height:auto">
+    ${hatch ? `<defs>${hatchDef(gid)}</defs>${hatch}${hatchNote(W - P.r)}` : ''}
     ${lvls.map((l, i) => `<text x="${P.l - 8}" y="${(sy(i) + 3).toFixed(1)}" fill="${C.dim}" font-size="9.5" text-anchor="end" font-family="IBM Plex Mono,monospace">${l}</text><line x1="${P.l}" y1="${sy(i).toFixed(1)}" x2="${W - P.r}" y2="${sy(i).toFixed(1)}" stroke="${C.grid}"/>`).join('')}
     <path d="${path}" fill="none" stroke="${C.dim}" stroke-opacity=".45" stroke-width="1"/>
     ${segs}
@@ -1785,6 +1868,8 @@ window.evBadge = evBadge;
     ECGScope,
     clockTiles,
     secToSample,
+    recordedSec,
+    leftOut,
     beatInterval,
     loadEstimate,
     scopeGridSteps,
