@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c47d9a8940c3" data-compute-hash="470d3fb2f499">
+<html lang="en" data-manifest-hash="7abb612fbce7" data-compute-hash="fedfefd1ccd9">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8Ix+HCqiPuuaRg/NT1T4XFR7lSQfDAHkg8U08N8rLYg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CUi0wZWiXgJT64d01Lk8WUe0712MKYuVA+++4O6jRo0=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LjfDehhzitqLgpexUpog2gTvoheiGKrvM+iSxkXNgiM=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dDVUUD8EfeHA4ryZAw+uKvsDEkGuPwwusXk/XUbD8Hg=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+5deSwA6qhEsHx0gm3JLI4LMEm1q1F1bDa4j7Et1uAU=' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-/mP9m2J8IHmc0d5twtDMCxJgfoejsWb63T9oIF4Z9ss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8Ix+HCqiPuuaRg/NT1T4XFR7lSQfDAHkg8U08N8rLYg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1PgcMQ9fGLDD8J3j+EFjUXpAoUV1WytVMv8IzsSmIE=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v5.0.0</title>
@@ -8557,7 +8557,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     /* ── EXPERIMENTAL — GlucoDex / fusion composites ───────────────────────── */
     stability: { label: 'Stability Score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'TIR + CV + hypo composite — GlucoDex internal' },
-    autoRisk: { label: 'Autonomic risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Slope + surge + coupling composite (ECGDex fusion)' },
+    autoRisk: { label: 'Autonomic risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Slope + surge composite (ECGDex fusion)' },
     glyVar: { label: 'Glycemic variability', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'CV + MAGE + dawn composite — fusion input' },
     hypoQtc: { label: 'Hypo⟷QTc risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Nocturnal hypo + prolonged QTc — dead-in-bed pattern composite' },
     gmiVsLab: { label: 'GMI vs Lab', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'GMI − lab A1c delta — they measure differently' },
@@ -14944,7 +14944,6 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
               slopeRecomputedFromEpochs: f.slopeRecomputed,
               sigma_lnRMSSD_slope: f.slope,
               surgeEscalationPct: f.surgeEsc,
-              couplingStrength: f.coupling,
               cvhrIndex: f.cvhrIdx,
               nEpochsRegressed: f.inputs.nEpochs
             },
@@ -14952,8 +14951,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
               score: f.autoRisk,
               slopeRisk: f.slopeRisk,
               surgeRisk: f.surgeRisk,
-              couplingRisk: f.couplingRisk,
-              weights: { slope: 0.6, surgeEscalation: 0.2, couplingInverse: 0.2 },
+              weights: { slope: 0.6, surgeEscalation: 0.2 },
               note: 'slope weighted highest (Li & Kiyono 2026); others corroborate. Renormalised over available inputs.'
             },
             glycemicVariabilityScore: f.glyVar,
@@ -20027,7 +20025,8 @@ __require('glucodex-profile.js');
       } else slopeReason = s.reason;
     }
     const surgeEsc = json.apnea && json.apnea.surgeEscalationPct != null ? json.apnea.surgeEscalationPct : null;
-    const coupling = json.cardiorespiratory && json.cardiorespiratory.couplingStrength != null ? json.cardiorespiratory.couplingStrength : null;
+    /* `couplingStrength` is not read, in no export of any age. Its weights had no source, and a record with no link
+       added a high risk from chance alone (#29537, Tern #29580 point 5). */
     const cvhrIdx = json.apnea ? json.apnea.cvhrIndex : null;
     const ecgStartMs = (json.recording && json.recording.startEpochMs) || json.t0Ms || null;
     /* §∅ (Tern batch 134 F1) — a night verdict needs a SPAN, so the end is read here, beside the
@@ -20187,12 +20186,6 @@ __require('glucodex-profile.js');
       parts.push(surgeRisk);
       w.push(0.2);
     }
-    let couplingRisk = null;
-    if (coupling != null) {
-      couplingRisk = clamp(1 - coupling, 0, 1);
-      parts.push(couplingRisk);
-      w.push(0.2);
-    } // low coupling = dysfunction
     const wsum = w.reduce((a, b) => a + b, 0) || 1;
     const autoRisk = parts.length ? +(parts.reduce((a, b, i) => a + b * w[i], 0) / wsum).toFixed(3) : null;
 
@@ -20329,8 +20322,6 @@ __require('glucodex-profile.js');
       slopeRisk,
       surgeEsc,
       surgeRisk,
-      coupling,
-      couplingRisk,
       cvhrIdx,
       autoRisk,
       glyVar,
@@ -20348,7 +20339,7 @@ __require('glucodex-profile.js');
       glucoseAutonomicCorrelationReason,
       ecgStartMs,
       morph,
-      inputs: { usedSlope: slope != null, usedSurge: surgeEsc != null, usedCoupling: coupling != null, usedMorphology: morph != null, nEpochs: epochs.length },
+      inputs: { usedSlope: slope != null, usedSurge: surgeEsc != null, usedMorphology: morph != null, nEpochs: epochs.length },
       events
     };
   }
@@ -20371,7 +20362,6 @@ __require('glucodex-profile.js');
       `<div class="gang-pill"${f.slope != null ? ` style="border-color:${f.slopeRisk > 0.55 ? UI.COLORS.amber : UI.COLORS.dim}"` : ''}><b>bσ(lnRMSSD) slope</b> ${f.slope != null ? (f.slope > 0 ? '+' : '') + f.slope + '/h' : '—' + (f.slopeReason ? ' · ' + (SLOPE_WHY[f.slopeReason] || f.slopeReason) : '')}${f.slopeRecomputed ? ' · recomputed from ' + f.slopeWindows + ' windows' : ''}</div>`
     );
     if (f.surgeEsc != null) vec.push(`<div class="gang-pill">surge escalation <b>${f.surgeEsc > 0 ? '+' : ''}${f.surgeEsc}%</b></div>`);
-    if (f.coupling != null) vec.push(`<div class="gang-pill">CR coupling <b>${f.coupling}</b> · inv ${(1 - f.coupling).toFixed(2)}</div>`);
     vec.push(`<div class="gang-pill" style="border-color:${col};color:${col}"><b>autonomic risk ${f.autoRisk != null ? f.autoRisk : '—'}</b></div>`);
 
     // 2D plane point (autonomic × glycemic)
@@ -20443,7 +20433,7 @@ __require('glucodex-profile.js');
       <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> — · one ECG night gives no correlation</div>
       <div class="gang-pill">producer-side</div>
     </div>
-    <div class="q-note" style="margin-top:10px">${concTxt} ${f.alignNote} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed from this export's epochs as the trend of the SD of ln RMSSD in each 30-minute window</b>, because the export carried no slope" : ''}${f.surgeEsc != null || f.coupling != null ? ', corroborated by ' + [f.surgeEsc != null ? 'late-night CVHR surge escalation' : null, f.coupling != null ? 'cardiorespiratory coupling' : null].filter(Boolean).join(' & ') : ''}.
+    <div class="q-note" style="margin-top:10px">${concTxt} ${f.alignNote} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed from this export's epochs as the trend of the SD of ln RMSSD in each 30-minute window</b>, because the export carried no slope" : ''}${f.surgeEsc != null ? ', corroborated by late-night CVHR surge escalation' : ''}.
     <b>The handshake is bidirectional:</b> GlucoDex emits <code>nocturnal_glucose_risk</code> and <code>glucose_autonomic_correlation</code> back onto the bus. The second event carries the concordance word and no correlation, because one ECG night has none. <span style="opacity:.7">Directional, not diagnostic — the same honesty bar as ECGDex's est-AHI. No insulin-dosing advice.</span></div>`;
     $('fusionCard').className = 'card';
   }
@@ -20661,7 +20651,7 @@ __require('glucodex-profile.js');
               '0–1',
               '—',
               f.autoRisk == null ? 'neutral' : f.autoRisk < 0.45 ? 'ok' : f.autoRisk < 0.6 ? 'warn' : 'bad',
-              'slope' + (f.slopeRecomputed ? '(recomputed)' : '') + ' + surge + coupling'
+              'slope' + (f.slopeRecomputed ? '(recomputed)' : '') + ' + surge'
             ],
             [
               'bσ(lnRMSSD) slope',
