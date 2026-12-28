@@ -2609,8 +2609,8 @@
       The area under a median curve is below the median band power, as a rule, also when all windows
       are alike. The power of one bin varies much from window to window, so its median is below its
       mean. A band adds many bins and does not lose that part. Do not compare the two.
-      `nyquistHz` is the median limit of the windows. The curve above it is a mirror of real power
-      below it, so a peak there is false.
+      `nyquistHz` is the median limit of the windows. Above it, a real peak and a false
+      peak look the same.
       @param {Array<{fLoHz: number, stepHz: number, nyquistHz: number, p: number[]}>} curves @param {string | null} basis */
   function nightSpectrum(curves, basis) {
     if (!curves.length) return null;
