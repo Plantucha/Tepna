@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED — 2026-12-27 · **Created:** 2026-12-27
+**Status:** IN-PROGRESS — 2026-12-27 · **Created:** 2026-12-27
 
 # Accessibility of the app pages
 
@@ -32,12 +32,15 @@ you change code, and write the result in the row. No bird starts a row without a
 
 The order is from #29236. R1 and the HRVDex part of R2 come first.
 
-- [ ] **R1 · Buttons for the file loads.** Owner: Magpie, after the ECGDex look and the start page.
+- [x] **R1 · Buttons for the file loads.** Owner: Magpie, after the ECGDex look and the start page.
   - Checked: C1.
   - Claim: MotionDex, Data Unifier and the folder load of OverDex have the same fault.
   - Claim: eight more loads in ECGDex, GlucoDex, OxyDex and PulseDex do not work from the keyboard.
+  - Done 2026-12-27: each file load is a button. In Chromium, Tab and Enter opened each file input on the first page of the 12 apps.
+  - Limit: the compare load of CPAPDex is a button in the results view. The browser run did not open it.
 - [ ] **R2 · Tabs and menus.** Owner of the HRVDex tabs: Magpie, in the same PR as R1.
   - Checked: C2.
+  - Done 2026-12-27: the 22 tabs of HRVDex are buttons, and Tab reached each one in Chromium.
   - Claim: the menu, the collapse control and the folds of OxyDex work with a click only.
 - [ ] **R3 · A text for each chart.** No owner yet.
   - Checked: C3.

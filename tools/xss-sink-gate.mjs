@@ -250,6 +250,12 @@ export const ALLOW = [
   },
   {
     file: 'hrvdex-render.js',
+    match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score'",
+    reason:
+      "the label of the vendor score in the side bar. `score` is only compared with null and never printed. The label of evBadge is the literal 'HRV Score', so its output is MetricRegistry.badge() markup only."
+  },
+  {
+    file: 'hrvdex-render.js',
     match: "el.innerHTML = evBadge('SDNN') + ' ' + escapeHTML(text)",
     reason:
       "the line above the all-night charts that names the rows they leave out (Tern #24321). The label of evBadge is the literal 'SDNN', so its output is MetricRegistry.badge() markup only. The text goes through escapeHTML, and it holds counts and fixed words."
@@ -379,12 +385,6 @@ export const ALLOW = [
     match: "sub.innerHTML = evBadge(_patLabel(kx)) + _patShort(kx) + ' vs ' + evBadge(_patLabel(ky)) +",
     reason:
       "the correlation stat line of the same tab, and the same population: the two metric names are PATTERN_METRICS labels looked up from select values the page itself wrote, the colour is one of three literal CSS strings, the strength word is one of four literals, and r and n are numbers through toFixed(2) and the Pearson helper's own count. The only raw markup is evBadge() output over a registry key."
-  },
-  {
-    file: 'hrvdex-render.js',
-    match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'Readiness'",
-    reason:
-      "the sidebar readiness chip, read when this diff gave it the badge the hero already carried. `score` is tested against null and its value is never written into the markup. evBadge() returns MetricRegistry.badge() markup over the static registry key 'HRV Score', and that helper escapes its own attributes. The rest of the statement is the literal 'Readiness'."
   },
   {
     file: 'ecgdex-profile.js',

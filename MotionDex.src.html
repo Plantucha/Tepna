@@ -27,7 +27,7 @@
    #exportBar / .eb-* / .theme-toggle), so MotionDex reads as a fleet member.
    Only the motion-specific visuals below have no shared equivalent.
    ════════════════════════════════════════════════════════════════════════ */
-.mx-zone{display:flex;align-items:center;justify-content:center;text-align:center;min-height:74px;padding:16px;border:1.5px dashed var(--line,rgba(255,255,255,.18));border-radius:14px;color:var(--text2);font-size:13px;cursor:pointer;transition:border-color .2s,background .2s}
+.mx-zone{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;min-height:74px;padding:16px;border:1.5px dashed var(--line,rgba(255,255,255,.18));border-radius:14px;color:var(--text2);font-size:13px;cursor:pointer;transition:border-color .2s,background .2s}
 .mx-zone:hover,.mx-zone.mx-over{border-color:var(--accent,#58A6FF);background:rgba(88,166,255,.06)}
 /* position dwell bar */
 .mx-bar{display:flex;height:22px;border-radius:8px;overflow:hidden;margin-bottom:10px}
@@ -187,10 +187,11 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
   <main class="main-content">
     <div class="section-title" id="sec-input">IMU Input <span class="st-note">Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> (Verity + H10) · parsed &amp; analyzed locally</span></div>
     <div class="card">
-      <label class="mx-zone" id="mxZone">
-        <input type="file" id="mxInput" multiple accept=".txt,.csv,.json" hidden>
-        Drop your IMU files here, or click to choose. A MotionDex <code>.json</code> export opens as a review of the stored session.
-      </label>
+      <div class="mx-zone" id="mxZone" data-act="clickEl" data-target="mxInput">
+        <span>Drop your IMU files here. A MotionDex <code>.json</code> export opens as a review of the stored session.</span>
+        <button class="btn" type="button">Choose files</button>
+      </div>
+      <input type="file" id="mxInput" multiple accept=".txt,.csv,.json" hidden>
       <div class="controls" style="margin-top:12px">
         <button class="btn" type="button" id="mxDemo">▶ Demo</button>
       </div>

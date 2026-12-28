@@ -74,7 +74,7 @@ body.light .upload-zone{background:#fff;border-color:rgba(61,224,208,.30)}
 .xload-icon{font-size:17px}
 .xload-name{font-size:13px;font-weight:700;color:var(--blue);letter-spacing:-.01em}
 .xload-sub{font-size:10.5px;color:var(--text3);line-height:1.5;flex:1}
-.xload-btn{font-size:11px;font-weight:600;padding:5px 12px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;align-self:flex-start;transition:all .2s}
+.xload-btn{font-family:inherit;font-size:11px;font-weight:600;padding:5px 12px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;align-self:flex-start;transition:all .2s}
 .xload-btn:hover{border-color:var(--blue);color:var(--blue)}
 .xload-status{font-size:10.5px;font-weight:600;color:var(--text3)}
 .xload-status.ok{color:var(--green)}
@@ -465,7 +465,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="xload" id="ecgJsonLoad">
         <div class="xload-top"><span class="xload-icon">🫀</span><span class="xload-name">ECGDex JSON</span></div>
         <div class="xload-sub">Last night's <b>autonomic-risk vector</b> (bσ-lnRMSSD slope + CVHR surge escalation + cardiorespiratory coupling) → correlated against GlucoDex's measured glucose variability + the bidirectional Ganglior handshake.</div>
-        <label for="ecgJsonInput" class="xload-btn">+ Load ECGDex export (.json)</label>
+        <button type="button" class="xload-btn" data-act="clickEl" data-target="ecgJsonInput">+ Load ECGDex export (.json)</button>
         <input type="file" id="ecgJsonInput" accept=".json" style="display:none">
         <span class="xload-status" id="ecgJsonStatus">No ECGDex JSON</span>
       </div>
@@ -477,7 +477,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="xload" id="nutLoad">
         <div class="xload-top"><span class="xload-icon">🍎</span><span class="xload-name">Cronometer export</span></div>
         <div class="xload-sub">A <b>daily summary</b> (Date + nutrient totals) is date-matched to GlucoDex's per-day glucose to correlate <b>net carbs / sugar / fiber</b> against daily mean, TIR &amp; CV — only where the calendar dates overlap. A <b>timestamped servings</b> export instead seeds meal markers automatically (carbs → light/medium/heavy).</div>
-        <label for="nutInput" class="xload-btn">+ Load Cronometer CSV</label>
+        <button type="button" class="xload-btn" data-act="clickEl" data-target="nutInput">+ Load Cronometer CSV</button>
         <input type="file" id="nutInput" accept=".csv,.txt" style="display:none">
         <span class="xload-status" id="nutStatus">No nutrition log</span>
       </div>
