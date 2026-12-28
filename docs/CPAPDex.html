@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1627b4205829" data-compute-hash="a24c8d196395">
+<html lang="en" data-manifest-hash="dd0b6022879f" data-compute-hash="98ba397a977f">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-270vaqy+YyeYity0g8SPwkx4HEYZSMXa1pvjLgDZt8k=' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6Q/1OdPZchGVQlKOansfx3rct4tcKMM1hX0QhzbruIU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-JhDuy2bwdUR1HAuBj8gTqx1vPHVAfM1AG6PAuRrl49w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U=' 'sha256-vTZlYueNFlbEDJRmqB/xDxpAFv53/dutW58hMn17bS8=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/Gue129ABRamhirX2matWQ6OcxnqXUylSPTywu6kHSg=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3ODbXl/Rr3JaWxEcKV4UL1XZx0yAMz8qGYydKZtLSbE=' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6Q/1OdPZchGVQlKOansfx3rct4tcKMM1hX0QhzbruIU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>CPAPDex — PAP Therapy Analyzer · v5.0.0</title>
+<title>CPAPDex — PAP Therapy Analyzer · v5.1.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -11939,6 +11939,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     })[0];
     return open || ends[0] || null;
   }
+  /* The first file of the set that is cut short, with its own record counts, or null. The counts of the
+     session come from one file, so they cannot show a cut in another one. A cut file with no count in its
+     header has a total that nobody knows: the reader puts the records present there, and here it is null. */
+  function _setCutFile(set) {
+    var kind = ['PLD', 'BRP', 'SA2'].filter(function (k) {
+      return set[k] && set[k].truncated;
+    })[0];
+    if (!kind) return null;
+    var f = set[kind];
+    return { file: kind, recordsRead: f.recordsRead == null ? null : f.recordsRead, numRecords: f.numRecords > f.recordsRead ? f.numRecords : null };
+  }
   function buildSessionFromEdf(set, meta) {
     meta = meta || {};
     set = set || {};
@@ -12576,7 +12587,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       mode: mode,
       fname: meta.fname || null,
       /* ∅ A file that carried no record has no tail to call partial or whole, so the flag is null. */
-      truncated: hasRecords ? !!therapy.truncated : null,
+      truncated: hasRecords ? !!_setCutFile(set) : null,
+      cutFile: hasRecords ? _setCutFile(set) : null,
       // how this part ended, from the headers of its files; a file with no record says nothing
       ending: hasRecords ? _setEnding(set) : null,
       recordsRead: therapy.recordsRead,
@@ -17386,13 +17398,22 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     return '<div class="card">' + cardHead('Cross-Metric Read', 'does the story hang together?', 'residualAHI') + rows + '</div>';
   }
 
+  /* The counts of the pill are those of the file that is cut, and the pill names that file. A header with
+     no record count gives no total, so the pill then shows no share. */
+  var CP_CUT_FILE = { PLD: 'pressure file', BRP: 'flow file', SA2: 'oximeter file' };
+  function _cpCutPill(s) {
+    if (!s.truncated) return '';
+    var c = s.cutFile || s;
+    var share = c.numRecords > c.recordsRead ? ' ' + c.recordsRead + '/' + c.numRecords : '';
+    return ' <span class="pill pill-yellow">partial' + (CP_CUT_FILE[c.file] ? ' ' + CP_CUT_FILE[c.file] : '') + share + '</span>';
+  }
   function sessionsCard(night) {
     var rows = (night.sessions || [])
       .map(function (s, i) {
         var gap = (night.offMaskGaps || []).filter(function (g) {
           return g.afterIdx === i;
         })[0];
-        var trunc = s.truncated ? ' <span class="pill pill-yellow">partial ' + s.recordsRead + '/' + s.numRecords + '</span>' : '';
+        var trunc = _cpCutPill(s);
         var line =
           '<div class="sess-row">' +
           '<span class="sess-tag">S' +
@@ -19555,6 +19576,8 @@ __exports.CpapRender = window.CpapRender;
             ending: _ending(s),
             recordsRead: s.recordsRead,
             numRecords: s.numRecords,
+            // The two counts above are those of one file. A partial session names the file that is cut.
+            ...(s.truncated && s.cutFile ? { cutFile: s.cutFile } : {}),
             /* ∅ CEX-1 — the count of this session's events that left with `tMs: null`. */
             nEventsUnplaced: _sessionUnplaced(s),
             oximeter: s.oximetry && s.oximetry.available ? 'connected' : s.oximetry ? s.oximetry.reason : 'absent'
@@ -22716,6 +22739,6 @@ const { CpapRender } = __require('cpapdex-render.js');
 </script>
 <script data-inline-src="inline:script:0">try{ if(window.DexForget) DexForget.ensureControl(document.getElementById('dexForgetSlot')); }catch(e){}</script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v5.0.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v5.1.0</div>
 </body>
 </html>

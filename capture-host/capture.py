@@ -14751,7 +14751,7 @@ async def _cpap_loop(
         # deployments and the privileged branch is simply never entered on the sudo-free one.
         direct = await asyncio.to_thread(cpap_harvest.reachable, base, 5.0)
         guard = None
-        uplink_suspended = False  # set in the associating branch only; the `finally` reads it on both
+        uplink_suspended = None  # None: this run never asked for the radio. The `finally` reads it on both
         if direct:
             log.info("cpap: %s already reachable — harvesting directly, no Wi-Fi association needed", base)
         else:
@@ -14765,19 +14765,32 @@ async def _cpap_loop(
             # no uplink is up, and refuses when there is no saved network to return to.
             uplink_suspended, why = await wifi_uplink.suspend_for_harvest(root)
             log.info("cpap: %s", why)
-            guard = await asyncio.to_thread(cpap_harvest.default_route_dev)
-            ok = await asyncio.to_thread(
-                cpap_harvest.wifi_up,
-                profile,
-                45.0,
-                guard,
-                "ez Share",
-                "88888888",
-                wifi_iface,
-                cpap_harvest.WPA_ADDR,
-                root,
-            )
+            # A raise here must not leave: the resume below ends this run's hold on the radio. While a hold
+            # stays, no later harvest puts the uplink back.
+            try:
+                guard = await asyncio.to_thread(cpap_harvest.default_route_dev)
+                ok = await asyncio.to_thread(
+                    cpap_harvest.wifi_up,
+                    profile,
+                    45.0,
+                    guard,
+                    "ez Share",
+                    "88888888",
+                    wifi_iface,
+                    cpap_harvest.WPA_ADDR,
+                    root,
+                )
+            except Exception as e:  # noqa: BLE001 — the same end as an association that failed
+                log.warning("cpap: the association with the card failed: %r", e)
+                ok = False
             if not ok:
+                # ⚠️ THIS `continue` IS OUTSIDE THE try/finally BELOW, so the uplink restore has to
+                # happen here as well. We suspended it moments ago; leaving by this door without
+                # putting it back is how a card that would not associate becomes a box nobody can
+                # reach — the failure the resume exists to prevent, arrived at through the one path
+                # that skips the resume. It goes FIRST, so no error in the lines below can cost it.
+                _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended, harvest_ok=False)
+                log.info("cpap: %s", rwhy)
                 _st(state="error", detail=f"Wi-Fi profile {profile!r} would not come up safely")
                 job = _cpap_fail_job(root, job, f"Wi-Fi profile {profile!r} would not come up safely")
                 log.warning(
@@ -14798,13 +14811,6 @@ async def _cpap_loop(
                         "consulted": False,
                     }
                 )
-                # ⚠️ THIS `continue` IS OUTSIDE THE try/finally BELOW, so the uplink restore has to
-                # happen here as well. We suspended it moments ago; leaving by this door without
-                # putting it back is how a card that would not associate becomes a box nobody can
-                # reach — the failure the resume exists to prevent, arrived at through the one path
-                # that skips the resume.
-                _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended, harvest_ok=False)
-                log.info("cpap: %s", rwhy)
                 continue
         try:
             res = await asyncio.to_thread(
@@ -14865,13 +14871,15 @@ async def _cpap_loop(
         finally:
             # Only tear down what we brought up. On the direct path there is no association to undo,
             # and calling wifi_down would attack the SYSTEM supplicant on the shared interface.
-            if not direct:
-                await asyncio.to_thread(cpap_harvest.wifi_down, profile, 30.0, wifi_iface, root)
-            # AFTER wifi_down, never before: the card association has to be released before the uplink
-            # can take the same radio back. A no-op unless we actually suspended something, and it runs
-            # whether the harvest succeeded, failed, or raised — see wifi_join.should_resume.
-            _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended)
-            log.info("cpap: %s", rwhy)
+            try:
+                if not direct:
+                    await asyncio.to_thread(cpap_harvest.wifi_down, profile, 30.0, wifi_iface, root)
+            finally:
+                # AFTER wifi_down, never before: the card association has to be released before the uplink
+                # can take the same radio back. A no-op unless we actually suspended something, and it runs
+                # whether the harvest succeeded, failed, or raised — see wifi_join.should_resume.
+                _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended)
+                log.info("cpap: %s", rwhy)
 
         dur = _time.monotonic() - started
         # One reading of the blob, shared with the manual pull in webmon.py (Tern batch 42, H2).
@@ -19369,6 +19377,8 @@ async def main():
         ("seal_poller", lambda: seal_poller(cfg, root)),
         ("loss_poller", lambda: loss_poller(cfg, root, notifier)),
         ("autopull_poller", lambda: autopull_poller(cfg, root)),
+        # BEFORE the harvest poller: its first card read then waits for a join that is in progress.
+        ("wifi_rejoin", lambda: wifi_uplink.rejoin_at_start(root)),
         ("cpap_poller", lambda: cpap_poller(cfg, root, notifier)),
         ("charger_pull_poller", lambda: charger_pull_poller(cfg, root)),
         ("sd_watchdog", sd_watchdog),
