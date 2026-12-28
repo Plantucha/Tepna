@@ -896,7 +896,9 @@ const MOBILE_OVERFLOW_BASELINE = [];
    records. The floor below is the anti-vacuity proof — a run that measured fewer bars than that
    constrained nothing. */
 const MOBILE_BAR_MAX_PX = 96;
-const MOBILE_BAR_SEEN_FLOOR = 7;
+/* 6, and not 7: ECGDex keeps its exports in a menu, so it docks no bar. `shellCensus` opens that menu. */
+const MOBILE_BAR_SEEN_FLOOR = 6;
+const MOBILE_SHELL_SEEN_FLOOR = 1;
 /* WAIT FOR THE BAR, NEVER FOR A FIXED SPAN. The first form of this leg clicked `#genBtn` and slept
    1500 ms. The rig drew all 7 bars inside that span and the CI runner drew 6, so the leg reded on
    its own anti-vacuity floor with OxyDex in the absent list (run 42996603653). A fixed span measures
@@ -950,8 +952,47 @@ const MOBILE_TEXT_CLASSES = (() => {
   return [...new Set(parts.map((x) => x.replace(/^html \./, '')))];
 })();
 
+/* THE PAGE SWITCH of an app with a menu. Each entry of the phone rail must open its own page, show
+   that page and no other, and hold the device width: a wide block on a hidden page is invisible to
+   the width check on the first page. Then the export menu must open inside the screen. The page is
+   left with every block visible, so the text census below reads all of it. */
+async function shellCensus(page) {
+  const faults = [];
+  let ready = false;
+  for (const t0 = Date.now(); !ready && Date.now() - t0 < MOBILE_BAR_DRAW_MS; ) {
+    ready = await page.evaluate(() => document.body.classList.contains('has-data') && !document.body.classList.contains('is-loading'));
+    if (!ready) await page.waitForTimeout(MOBILE_BAR_POLL_MS);
+  }
+  if (!ready) return { pages: 0, faults: [`no example night within ${MOBILE_BAR_DRAW_MS} ms`] };
+  const keys = await page.evaluate(() => [...document.querySelectorAll('.mobile-nav a[data-page]')].map((a) => a.dataset.page));
+  if (!keys.length) faults.push('the phone rail has no entry');
+  for (const key of keys) {
+    const r = await page.evaluate((k) => {
+      const a = document.querySelector(`.mobile-nav a[data-page="${k}"]`);
+      a.click();
+      const shown = [...document.querySelectorAll('.dx-page')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.dataset.view);
+      return { dx: document.body.dataset.dx, shown, title: document.getElementById('dxTitle').textContent, current: a.getAttribute('aria-current') };
+    }, key);
+    await page.waitForTimeout(MOBILE_BAR_POLL_MS);
+    const iw = await page.evaluate(() => window.innerWidth);
+    if (r.dx !== key || r.shown.join() !== key) faults.push(`the entry ${key} opens ${r.dx} and shows [${r.shown.join(', ')}]`);
+    if (!r.title || r.current !== 'page') faults.push(`the entry ${key} is not marked as the open page`);
+    if (iw !== MOBILE_W) faults.push(`the page ${key} needs ${iw} px`);
+  }
+  const box = await page.evaluate(() => {
+    document.getElementById('dxExportBtn').click();
+    const b = document.getElementById('exportBar').getBoundingClientRect();
+    const out = { left: Math.round(b.left), right: Math.round(b.right), h: Math.round(b.height) };
+    document.getElementById('dxExportBtn').click();
+    document.body.dataset.dx = 'all';
+    return out;
+  });
+  if (!(box.h > 0 && box.left >= 0 && box.right <= MOBILE_W)) faults.push(`the export menu opens at ${box.left} to ${box.right} px, height ${box.h}`);
+  return { pages: keys.length, faults };
+}
 async function gateMobileViewport() {
   const barSeen = [];
+  const shellSeen = [];
   const barAbsent = [];
   let textSeen = 0;
   let textRemainder = 0;
@@ -976,6 +1017,7 @@ async function gateMobileViewport() {
       let barWhy = 'the page did not render';
       let barMs = null;
       let text = null;
+      let shell = null;
       try {
         await page.goto(`${BASE}/${encodeURI(p)}`, { waitUntil: 'load', timeout: 60000 });
         m = await page.evaluate((dev) => {
@@ -1008,7 +1050,11 @@ async function gateMobileViewport() {
           return true;
         });
         if (!populated) barWhy = 'it ships no #genBtn to draw a synthetic night';
-        if (populated) {
+        const menu = await page.evaluate(() => !!document.querySelector('a[data-page]'));
+        if (menu) {
+          shell = await shellCensus(page);
+          barWhy = 'its exports are in a menu, which the page-switch check opens';
+        } else if (populated) {
           const t0 = Date.now();
           let drawn = false;
           while (Date.now() - t0 < MOBILE_BAR_DRAW_MS) {
@@ -1128,6 +1174,11 @@ async function gateMobileViewport() {
         );
       if (m.iw === MOBILE_W && listed) FAILS.push(`mobile-viewport: ${p} now holds at ${MOBILE_W} px — delete it from MOBILE_OVERFLOW_BASELINE, which may only shrink`);
       if (m.iw < MOBILE_W) FAILS.push(`mobile-viewport: ${p} reads innerWidth ${m.iw} under a ${MOBILE_W} px device, which no layout produces — the emulation did not apply`);
+      if (shell) {
+        shellSeen.push(p);
+        say(`     page switch · ${shell.pages} page(s) opened, ${shell.faults.length} fault(s)`);
+        for (const f of shell.faults) FAILS.push(`mobile-viewport: ${p} page switch — ${f}`);
+      }
       if (text) {
         textSeen += text.seen;
         textRemainder += text.remainder;
@@ -1156,6 +1207,8 @@ async function gateMobileViewport() {
         FAILS.push(`mobile-viewport: ${p} populated docks its export bar over its own ${bar.nav} px phone nav by ${bar.overlap} px — raise --dex-export-dock for this app (ans-design.css §30)`);
     }
     say(`   · export bar · ${barSeen.length} page(s) measured${barAbsent.length ? `, ${barAbsent.length} drew none: ${barAbsent.join(', ')}` : ''}`);
+    if (shellSeen.length < MOBILE_SHELL_SEEN_FLOOR)
+      FAILS.push(`mobile-viewport: ${shellSeen.length} page(s) have a page menu against a floor of ${MOBILE_SHELL_SEEN_FLOOR}, so the page-switch check examined nothing`);
     if (barSeen.length < MOBILE_BAR_SEEN_FLOOR)
       FAILS.push(
         `mobile-viewport: only ${barSeen.length} page(s) drew an export bar at ${MOBILE_W} px against a floor of ${MOBILE_BAR_SEEN_FLOOR}, so the bar assertions constrained almost nothing — ${barAbsent.join(', ') || 'no page named'}`
