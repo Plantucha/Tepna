@@ -1359,6 +1359,11 @@
   function legWeights(c, cA, cB) {
     if (!c || !c.ok) return { ok: false, reason: 'leg did not couple' };
     if (!cA || !cB) return { ok: false, reason: !cA && !cB ? 'neither end published a confidence series' : 'one end published no confidence series' };
+    /* ∅ An empty map is a series with no graded second. It carries its own reason, so name that. */
+    if (cA.size === 0 || cB.size === 0) {
+      var why = (cA.size === 0 && cA.reason) || (cB.size === 0 && cB.reason) || null;
+      return { ok: false, reason: (cA.size === 0 && cB.size === 0 ? 'both ends' : 'one end') + ' published an empty confidence series' + (why ? ': ' + why : '') };
+    }
     var ws = [],
       nHit = 0;
     for (var i = 0; i < c.patAtR.length; i++) {

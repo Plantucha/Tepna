@@ -78,22 +78,36 @@
     return runs;
   }
 
-  /* The first index and onset (ms) of every whole record, and the samples left out of a record. */
+  /* The first index and onset (ms) of every whole record, and the samples left out of a record.
+     THE ORDER RULE IS `night_edf.py plan_records`. Two runs never share a time: until a run keeps its
+     first record, a record that starts more than half a sample before the last kept record ends is
+     `outOfOrder`. Inside a run two records can overlap a little and stay, but a record that does not
+     start later than the one before it is dropped. So an onset never goes back, and none is before
+     the start of the file. */
   function planRecords(runs, spr, tAtMs) {
     var starts = [];
     var onsets = [];
     var dropped = 0;
+    var outOfOrder = 0;
+    var halfMs = (RECORD_S * 1000) / spr / 2;
     for (var r = 0; r < runs.length; r++) {
       var a = runs[r][0];
       var b = runs[r][1];
       var whole = Math.floor((b - a) / spr);
+      var kept = starts.length;
       for (var k = 0; k < whole; k++) {
+        var onset = tAtMs(a + k * spr);
+        var floor = !onsets.length ? -Infinity : onsets[onsets.length - 1] + (starts.length === kept ? RECORD_S * 1000 - halfMs : 0);
+        if (onset <= floor) {
+          outOfOrder += spr;
+          continue;
+        }
         starts.push(a + k * spr);
-        onsets.push(tAtMs(a + k * spr));
+        onsets.push(onset);
       }
       dropped += b - a - whole * spr;
     }
-    return { starts: starts, onsets: onsets, dropped: dropped };
+    return { starts: starts, onsets: onsets, dropped: dropped, outOfOrder: outOfOrder };
   }
 
   /* Text → bytes. Every byte this writer emits is ASCII, which `fit` and `tal` enforce. */
@@ -111,15 +125,19 @@
    *   kind: label prefix, e.g. 'ECG' or 'PPG'
    *   equipment: one token for the recording field, or 'X'
    *   notes: [string] — file-level annotations on the first record
+   *   filled: samples of the RECORDING whose clock its parser placed between their neighbours, or null
    * }
-   * → { ok: true, bytes, records, runs, dropped, absent, quanta, rate } | { ok: false, reason }
+   * → { ok: true, bytes, records, runs, dropped, outOfOrder, absent, filled, quanta, rate } | { ok: false, reason }
    */
   function build(opts) {
     var o = opts || {};
     var chans = o.channels || [];
     if (!chans.length) return { ok: false, reason: 'no-channels' };
     if (!(typeof o.fs === 'number' && isFinite(o.fs) && o.fs > 0)) return { ok: false, reason: 'no-rate' };
-    if (typeof o.tAtMs !== 'function') return { ok: false, reason: 'no-clock' };
+    /* Two facts, two reasons. `null` is a recording with no start time. Anything else that is not a
+       function is a caller that has a start time and passed no clock for each sample. */
+    if (o.tAtMs === null) return { ok: false, reason: 'no-clock' };
+    if (typeof o.tAtMs !== 'function') return { ok: false, reason: 'no-sample-clock' };
     var n = o.n;
     var rate = Math.round(o.fs);
     if (rate < 1) return { ok: false, reason: 'no-rate' };
@@ -158,11 +176,20 @@
       return scale(m, hi[j]);
     });
 
+    /* A physical limit wider than its 8-character field is a refusal, and the value is never cut. */
+    for (c = 0; c < scales.length; c++) {
+      if (String(scales[c][0]).length > 8 || String(scales[c][1]).length > 8) return { ok: false, reason: 'value-too-wide' };
+    }
+
     var t0 = Math.floor(plan.onsets[0] / 1000) * 1000;
     var when = new Date(t0);
     var notes = (o.notes || []).slice();
     if (absent) notes.push(absent + ' samples with no clock or no value are not in this file');
     if (plan.dropped) notes.push(plan.dropped + ' samples outside a whole record are not in this file');
+    if (plan.outOfOrder) notes.push(plan.outOfOrder + ' samples out of time order are not in this file');
+    var filled = o.filled > 0 ? o.filled : null;
+    if (filled) notes.push(filled + ' samples of the recording have a clock placed between their neighbours');
+    notes.push('rate ' + +o.fs.toFixed(4) + ' Hz measured, ' + spr + ' samples in one record');
     var tals = plan.onsets.map(function (on, j) {
       var head = tal((on - t0) / 1000, null, '');
       if (j === 0) for (var q = 0; q < notes.length; q++) head += tal((on - t0) / 1000, null, notes[q]);
@@ -247,7 +274,9 @@
       records: plan.starts.length,
       runs: runs.length,
       dropped: plan.dropped,
+      outOfOrder: plan.outOfOrder,
       absent: absent,
+      filled: filled,
       quanta: scales.map(function (x) {
         return x[2];
       }),
@@ -255,8 +284,31 @@
     };
   }
 
-  /* ECGDex's analysed recording → build() options. `r.tMsAt` is the DSP's gap-aware clock and is
-     null-valued when the recording carries no stamp, so an undated file refuses as `no-clock`. */
+  /* What the page says after an export. Each count that is not zero has its own words. */
+  function doneText(out) {
+    var s = 'EDF exported: ' + out.records + ' one-second records in ' + out.runs + ' run(s); ' + out.absent + ' samples with no clock or no value and ' + out.dropped + ' tail samples left out';
+    if (out.outOfOrder) s += '; ' + out.outOfOrder + ' samples out of time order left out';
+    if (out.filled) s += '; ' + out.filled + ' samples of the recording have a clock placed between their neighbours';
+    return s + '.';
+  }
+
+  /* What the page says when build() refuses. */
+  function refusalText(reason) {
+    var why = {
+      'no-clock': 'this recording carries no clock stamp, and EDF needs a start time',
+      'no-sample-clock': 'this recording has a start time, but no clock for each sample',
+      'value-too-wide': 'a sample value does not fit the 8 characters of its EDF header field'
+    }[reason];
+    return 'EDF export refused: ' + reason + (why ? ' (' + why + ')' : '');
+  }
+
+  /* The four fields of ECGDex's PARSED recording that the export reads. The page keeps this beside the
+     result, as PpgDex does: the analysis result does not carry the clock of each sample. */
+  function ecgSource(rec) {
+    return { int16: rec.int16, fs: rec.fs, t0Ms: rec.t0Ms, tMsAt: rec.tMsAt };
+  }
+
+  /* ecgSource() → build() options. `tMsAt` is the DSP's gap-aware clock over the whole recording. */
   function ecgOptions(r) {
     var x = r || {};
     var data = x.int16;
@@ -265,9 +317,9 @@
       equipment: 'X',
       fs: x.fs,
       n: data ? data.length : 0,
-      tAtMs: typeof x.tMsAt === 'function' && x.t0Ms != null ? x.tMsAt : null,
+      tAtMs: x.t0Ms == null ? null : x.tMsAt,
       channels: data ? [{ label: 'ecg', dim: 'uV', transducer: 'ECG electrode', data: data }] : [],
-      notes: ['rate ' + Math.round(x.fs) + ' Hz nominal, ' + x.fs + ' Hz measured', 'exported by ECGDex']
+      notes: ['exported by ECGDex']
     };
   }
 
@@ -296,7 +348,8 @@
             }
           : null,
       channels: chans,
-      notes: ['rate ' + Math.round(x.fs) + ' Hz nominal, ' + x.fs + ' Hz measured', 'exported by PpgDex']
+      filled: x.relSecFilledRows,
+      notes: ['exported by PpgDex']
     };
   }
 
@@ -309,6 +362,9 @@
     splitRuns: splitRuns,
     planRecords: planRecords,
     build: build,
+    doneText: doneText,
+    refusalText: refusalText,
+    ecgSource: ecgSource,
     ecgOptions: ecgOptions,
     ppgOptions: ppgOptions
   };

@@ -26,6 +26,7 @@ import { ECGUI } from './ecgdex-render.js';
     ACC_FS = null;
   // ── multi-recording retrofit (§1b) — additive; single-recording stays byte-identical ──
   let allRecordings = {}; // key (floating t0Ms string) → result object
+  let edfSources = {}; // same key → the parsed samples and their clock, for the EDF export only
   let activeKey = null,
     _recSeq = 0,
     /* One entry for each ECG of each drop, in drop order: `{ parts, drop, started }`. The head is the
@@ -613,6 +614,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         const key = r.t0Ms != null ? String(r.t0Ms) : 'rec_' + ++_recSeq;
         r._key = key;
         allRecordings[key] = r;
+        if (window.DexEdf) edfSources[key] = window.DexEdf.ecgSource(rec);
         activeKey = key;
         // §4 (ECG-INGEST-FOLLOWUPS): stash the recording's device key so a later companions-ONLY drop
         // can tell whether an incoming `_RR/_HR/_ACC` belongs to THIS recording (cross-drop awareness).
@@ -2750,18 +2752,24 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
   // Computed RR export for PulseDex (Plan-B handoff): timestamp;RR-interval [ms]
   /* THE RAW ECG AS EDF+D, for sleep-scoring and signal tools. `edf-writer.js` builds the bytes from
-     the samples and the DSP's own gap-aware clock (`tMsAt`), so a dropout is a hole between records
-     and never invented samples (§∅). An undated recording refuses, because EDF needs a start time. */
+     the PARSED recording (`edfSources`), as PpgDex does. The analysis result does not carry `tMsAt`,
+     the gap-aware clock of each sample, and an export that read it there refused every recording.
+     A dropout is a hole between records and never invented samples (§∅). An undated recording
+     refuses, because EDF needs a start time. */
   function exportEDF() {
     if (!RESULT) return;
-    const r = RESULT;
-    const out = window.DexEdf ? window.DexEdf.build(window.DexEdf.ecgOptions(r)) : { ok: false, reason: 'edf-writer.js is not loaded' };
-    if (!out.ok) {
-      showErr('EDF export refused: ' + out.reason + (out.reason === 'no-clock' ? ' (this recording carries no clock stamp, and EDF needs a start time)' : ''));
+    const src = edfSources[activeKey];
+    if (!src) {
+      showErr('EDF export refused: the samples of this recording are not on the page');
       return;
     }
-    dl(out.bytes, 'ecgdex_ECG_' + new Date(r.t0Ms).toISOString().slice(0, 10) + '.edf', 'application/octet-stream');
-    showOK('EDF exported: ' + out.records + ' one-second records in ' + out.runs + ' run(s); ' + out.absent + ' unclocked and ' + out.dropped + ' tail samples left out.');
+    const out = window.DexEdf.build(window.DexEdf.ecgOptions(src));
+    if (!out.ok) {
+      showErr(window.DexEdf.refusalText(out.reason));
+      return;
+    }
+    dl(out.bytes, 'ecgdex_ECG_' + new Date(src.t0Ms).toISOString().slice(0, 10) + '.edf', 'application/octet-stream');
+    showOK(window.DexEdf.doneText(out));
   }
   function exportRR() {
     if (!RESULT) return;
@@ -2908,6 +2916,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!ecgGroups.length) return; // companions only — applied to current/next ECG
     if (_replaceMode && activeKey) {
       delete allRecordings[activeKey];
+      delete edfSources[activeKey];
       activeKey = null;
       _replaceMode = false;
     }
@@ -3528,6 +3537,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     DEVICE_ACC = null;
     ACC_FS = null;
     allRecordings = {};
+    edfSources = {};
     activeKey = null;
     if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
     _loadQueue = [];

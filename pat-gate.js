@@ -368,7 +368,10 @@
     /* `droppedSec: null` rather than an empty Set on the unapplied path — "the gate did not run" and
        "it ran and dropped nothing" are different facts, and the caller unions this with the blanking
        seconds below (§∅). ADDITIVE and last, so every existing reader is byte-identical. */
-    if (!conf || typeof conf.get !== 'function' || !(fs > 0)) return { kept: peaks || [], nRaw: n, nDropped: 0, artifactSec: 0, applied: false, droppedSec: null };
+    if (!conf || typeof conf.get !== 'function' || !(fs > 0)) return { kept: peaks || [], nRaw: n, nDropped: 0, artifactSec: 0, applied: false, droppedSec: null, reason: null };
+    /* ∅ An EMPTY map graded no second, so the gate did not run. The lookup below reads an absent
+       second as 1, so an empty map kept each peak and still said `applied: true`. */
+    if (conf.size === 0) return { kept: peaks || [], nRaw: n, nDropped: 0, artifactSec: 0, applied: false, droppedSec: null, reason: conf.reason || 'the confidence map is empty' };
     var t0 = t0Ms || 0,
       kept = [],
       dropped = new Set();
@@ -378,7 +381,7 @@
       if (c >= ARTIFACT_CONF_MIN) kept.push(peaks[k]);
       else dropped.add(sec);
     }
-    return { kept: kept, nRaw: n, nDropped: n - kept.length, artifactSec: dropped.size, applied: true, droppedSec: dropped };
+    return { kept: kept, nRaw: n, nDropped: n - kept.length, artifactSec: dropped.size, applied: true, droppedSec: dropped, reason: null };
   }
 
   function sharedClock(ecg, ppg, ov) {

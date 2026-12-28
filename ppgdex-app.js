@@ -375,7 +375,7 @@ import { PPGUI } from './ppgdex-render.js';
           if (keptSeq[key] > seq && allSessions[key]) continue;
           keptSeq[key] = seq;
           allSessions[key] = r;
-          edfSources[key] = { ch: recWhole.ch, amb: recWhole.amb, relSec: recWhole.relSec, fs: recWhole.fs, t0Ms: recWhole.t0Ms };
+          edfSources[key] = { ch: recWhole.ch, amb: recWhole.amb, relSec: recWhole.relSec, relSecFilledRows: recWhole.relSecFilledRows, fs: recWhole.fs, t0Ms: recWhole.t0Ms };
           lastKey = key;
           addedKeys.push(key);
           if (ringRawRefusal) rawRefused.push(ringRawRefusal);
@@ -1919,13 +1919,13 @@ import { PPGUI } from './ppgdex-render.js';
   function exportEDF() {
     const src = edfSources[activeKey];
     if (!src) return;
-    const out = window.DexEdf ? window.DexEdf.build(window.DexEdf.ppgOptions(src)) : { ok: false, reason: 'edf-writer.js is not loaded' };
+    const out = window.DexEdf.build(window.DexEdf.ppgOptions(src));
     if (!out.ok) {
-      showErr('EDF export refused: ' + out.reason + (out.reason === 'no-clock' ? ' (this recording carries no clock stamp, and EDF needs a start time)' : ''));
+      showErr(window.DexEdf.refusalText(out.reason));
       return;
     }
     download(out.bytes, 'ppgdex_PPG_' + DSP.fmtDate(src.t0Ms).replace(/-/g, '') + '.edf', 'application/octet-stream');
-    showOK('EDF exported: ' + out.records + ' one-second records in ' + out.runs + ' run(s); ' + out.absent + ' unclocked and ' + out.dropped + ' tail samples left out.');
+    showOK(window.DexEdf.doneText(out));
   }
   function exportPPI() {
     const r = allSessions[activeKey];
