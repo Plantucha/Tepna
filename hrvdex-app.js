@@ -648,8 +648,9 @@ function exportCSV() {
   // Span-aware filename (EXPORT-HYGIENE §2.4): CSV/JSONL export the dashboard WINDOW view, so the name
   // carries first-night + Nd span, not a single misleading export-click HHMM (EXPORT-HYGIENE-FOLLOWUPS §1).
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
-  const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
+  const _aT0 = _tms.length ? _tms.reduce((a, b) => Math.min(a, b), Infinity) : null;
+  const _aT1 = _tms.reduce((a, b) => Math.max(a, b), -Infinity);
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, _aT1) : null;
   const blob = new Blob([csvDoc(out)], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -688,8 +689,9 @@ function exportJSONL() {
   });
   // per-measurement ARRAY (multi-day window) → 'series'; span-aware name like the CSV view.
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
-  const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
+  const _aT0 = _tms.length ? _tms.reduce((a, b) => Math.min(a, b), Infinity) : null;
+  const _aT1 = _tms.reduce((a, b) => Math.max(a, b), -Infinity);
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, _aT1) : null;
   const blob = new Blob([JSON.stringify(lines, null, 2)], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

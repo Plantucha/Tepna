@@ -90,10 +90,18 @@ function decodedHref(href) {
     return href;
   }
 }
-/** The demo files that the CPAPDex source names. An empty list means that the source names none. */
+/** The demo files that the CPAPDex source names. One entry that is not a plain EDF name in single quotes makes the
+    whole list unreadable, and the result is empty. A part of the list would pass as the whole of it. */
 function demoFilesOf(src) {
   const m = src.match(/var DEMO_FILES = \[([^\]]+)\]/);
-  return m ? [...m[1].matchAll(/'([\w.-]+\.edf)'/g)].map((x) => x[1]) : [];
+  const entries = m
+    ? m[1]
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean)
+    : [];
+  const names = entries.map((x) => (x.match(/^'([\w.-]+\.edf)'$/) || [])[1]).filter(Boolean);
+  return names.length === entries.length ? names : [];
 }
 
 /* Every read keeps its own reach, so this starts at the tool's own checkout. A WRITING run reassigns
@@ -594,7 +602,7 @@ for (const rel of assetFiles) syncAsset(rel);
    list that cannot be read stops the build. */
 const DEMO_ASSETS = (() => {
   const names = demoFilesOf(readFileSync(join(ROOT, 'cpapdex-app.js'), 'utf8'));
-  if (!names.length) throw new Error('build-docs: cpapdex-app.js names no DEMO_FILES — the demo of the site would have no data');
+  if (!names.length) throw new Error('build-docs: cpapdex-app.js names no DEMO_FILES that this tool can read in full — the demo of the site would have no data');
   return names.map((n) => 'uploads/' + n);
 })();
 for (const rel of DEMO_ASSETS) {
@@ -835,7 +843,10 @@ if (SELFTEST) {
     ['two demo files are read from the source', demoFilesOf("var DEMO_FILES = ['a_PLD.edf', 'a_EVE.edf'];").join() === 'a_PLD.edf,a_EVE.edf'],
     ['a source with no list gives no file', demoFilesOf('var OTHER = 1;').length === 0],
     ['a list with no EDF name gives no file', demoFilesOf("var DEMO_FILES = ['a.csv'];").length === 0],
+    ['one unreadable name makes the whole list unreadable', demoFilesOf(`var DEMO_FILES = ['a_PLD.edf', "a_SA2.edf"];`).length === 0],
     ['a path outside the folder is not a file name', demoFilesOf("var DEMO_FILES = ['../a.edf'];").length === 0],
+    ['a guide link with an escaped space stays a link', mechanicalDelink('<a href="ECGDex%20Reference.html">G</a>', '').startsWith('<a ')],
+    ['CONTROL: a link to a page that is not served becomes a span', mechanicalDelink('<a href="No%20Such%20Page.html">G</a>', '').startsWith('<span ')],
     ['an unknown flag is refused', !checkArgv(['--chek'], ARGV).ok],
     ['CONTROL: the call of package.json is accepted', checkArgv(['--check'], ARGV).ok]
   ];

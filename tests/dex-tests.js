@@ -41180,6 +41180,124 @@
       T.eq('SM-1 control · the escaped value still parses to the planted text', JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(out)[1]).a, '</script><!-- x');
     });
 
+    group('HRVDex · a very long file does not stop the page', 'hrvdex-app/chart/profile/render · smallest and largest value', function (T) {
+      var src = env.sources || {};
+      var files = ['hrvdex-app.js', 'hrvdex-chart.js', 'hrvdex-profile.js', 'hrvdex-render.js'];
+      var gone = files.filter(function (f) {
+        return !src[f];
+      });
+      if (gone.length) {
+        T.skip('the four HRVDex sources are readable', 'absent from env.sources in this lane: ' + gone.join(', '));
+        return;
+      }
+      var long = [];
+      for (var i = 0; i < 200000; i++) long.push(1000 + ((i * 7919) % 200000));
+      var stops = function (fn) {
+        try {
+          return [fn()].join();
+        } catch (e) {
+          return e.name;
+        }
+      };
+      T.eq(
+        'CONTROL · a spread of 200,000 values does stop',
+        stops(function () {
+          return Math.max.apply(null, long);
+        }),
+        'RangeError'
+      );
+      /* Each statement comes from the shipped file and runs on 200,000 values: [file, pattern, name of the list, how many]. */
+      [
+        ['hrvdex-app.js', /_tms\.reduce\(\(a, b\) => Math\.(min|max)\(a, b\), -?Infinity\)/g, '_tms', 4],
+        ['hrvdex-profile.js', /_hrAll\.reduce\(\(a, b\) => Math\.(min|max)\(a, b\), -?Infinity\)/g, '_hrAll', 1],
+        ['hrvdex-render.js', /\bvals\.reduce\(\(a, b\) => Math\.(min|max)\(a, b\), -?Infinity\)/g, 'vals', 2]
+      ].forEach(function (c) {
+        var found = src[c[0]].match(c[1]) || [];
+        T.eq(c[0] + ' · each reading of a smallest or largest value is a loop', found.length, c[3]);
+        found.forEach(function (code, k) {
+          var run = new Function(c[2], 'return ' + code + ';');
+          T.eq(
+            c[0] + ' · reading ' + (k + 1) + ' of 200,000 values',
+            stops(function () {
+              return run(long);
+            }),
+            /Math\.min/.test(code) ? '1000' : '200999'
+          );
+        });
+      });
+      var two = /\n {2}function leastOf\(a\) \{[\s\S]*?\n {2}\}\n {2}function mostOf\(a\) \{[\s\S]*?\n {2}\}\n/.exec(src['hrvdex-chart.js']);
+      T.ok('hrvdex-chart.js · the two helpers are readable', !!two);
+      if (two) {
+        var h = new Function(two[0] + 'return [leastOf, mostOf];')();
+        T.eq(
+          'hrvdex-chart.js · the helpers read 200,000 values',
+          stops(function () {
+            return [h[0](long), h[1](long)];
+          }),
+          '1000,200999'
+        );
+        T.ok('hrvdex-chart.js · an absent list gives what Math.min and Math.max give', h[0]([]) === Math.min() && h[1]([]) === Math.max());
+      }
+      T.eq('hrvdex-chart.js · the bars and the points use the helpers', (src['hrvdex-chart.js'].match(/\b(leastOf|mostOf)\((sums|xs|ys)\)/g) || []).length, 6);
+      /* No other list of rows or points goes in as arguments. The one `apply` left counts the series of a chart. */
+      files.forEach(function (f) {
+        var left = src[f].match(/Math\.(min|max)(\.apply\(\s*null,\s*\w+\)|\(\s*\.\.\.)/g) || [];
+        T.eq(f + ' · no list goes into Math.min or Math.max as arguments', left.join(' '), '');
+      });
+    });
+
+    group('A person with no mouse can open a file in each app', 'file inputs · button · tabs', function (T) {
+      var src = env.srcHtml || {};
+      var pages = ['CPAPDex', 'Data Unifier', 'ECGDex', 'EEGDex', 'GlucoDex', 'HRVDex', 'Integrator', 'MotionDex', 'OverDex', 'OxyDex', 'PpgDex', 'PulseDex'];
+      var gone = pages.filter(function (p) {
+        return !src[p + '.src.html'];
+      });
+      if (gone.length) {
+        T.skip('the twelve app sources are readable', 'absent from env.srcHtml in this lane: ' + gone.join(', '));
+        return;
+      }
+      /* It stops at the end of the drop zone, so a button after the zone does not count. */
+      var zoneButton = /<div id="drop">(?:\s*<div [^>]*>[^\n]*<\/div>)*\s*<button /;
+      /* A button that a script wires by its id, or that sits in a drop zone whose click opens the input. */
+      var byId = {
+        'CPAPDex compareInput': /<button id="compareBtn"/,
+        'Data Unifier file': zoneButton,
+        'EEGDex egInput': /id="egZone" data-act="clickEl" data-target="egInput">[\s\S]{0,200}?<button /,
+        'MotionDex mxInput': /id="mxZone" data-act="clickEl" data-target="mxInput">[\s\S]{0,250}?<button /,
+        'OverDex dir': zoneButton,
+        'PpgDex fileInput': /<button [^>]*id="loadBtn"/
+      };
+      var noButton = function (page, html) {
+        var ids = (html.match(/<input type="file"[^>]*>/g) || []).map(function (t) {
+          return (/ id="(\w+)"/.exec(t) || ['', '?'])[1];
+        });
+        return {
+          n: ids.length,
+          bad: ids.filter(function (id) {
+            if (new RegExp('<button [^>]*data-target="' + id + '"').test(html)) return false;
+            var other = byId[page + ' ' + id];
+            return !(other && other.test(html));
+          })
+        };
+      };
+      var total = 0;
+      pages.forEach(function (p) {
+        var r = noButton(p, src[p + '.src.html']);
+        total += r.n;
+        T.eq(p + ' · each file input has a button', r.bad.join(','), '');
+        T.ok(p + ' · no label stands for a button', !/<label [^>]*for="\w*(Input|file)"[^>]*class="[^"]*btn/.test(src[p + '.src.html']));
+      });
+      T.ok('each app page has a file input', total >= pages.length, String(total));
+      var od = src['OverDex.src.html'];
+      var odCut = od.replace(/<button [^>]*>Choose a folder<\/button>/, '');
+      T.ok('PLANT · the OverDex plant removes one button', odCut.length < od.length);
+      T.eq('PLANT · a drop zone with no button is found, with a button after the zone', noButton('OverDex', odCut).bad.join(','), 'dir');
+      T.eq('PLANT · an input that only a label opens is found', noButton('X', '<label for="aInput">x</label><input type="file" id="aInput">').bad.join(), 'aInput');
+      var h = src['HRVDex.src.html'];
+      T.eq('HRVDex · the 22 tabs are buttons', (h.match(/<button type="button" class="(tab|sb-item)( active)?" data-act="switchTab"/g) || []).length, 22);
+      T.ok('HRVDex · no other element is a tab', !/<(?!button)\w+ [^>]*data-act="switchTab"/.test(h));
+    });
+
     group('The start page links one demo for each app, and each app opens it', 'index.html · #demo · build-docs', function (T) {
       var src = env.sources || {};
       var ix = src['index.html'];
@@ -89058,7 +89176,11 @@
       var src = (env.sources || {})['hrvdex-render.js'] || '';
       T.ok('the render source reaches this lane', !!src, 'hrvdex-render.js not in env.sources');
       T.ok('the source constant names the vendor', /const HRV_SCORE_SOURCE = 'Welltory file';/.test(src));
-      T.ok('the hero names the source beside its label', /ANS Readiness\$\{score != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\}<\/div>/.test(src));
+      T.ok('the hero names the source beside its label', /HRV Score\$\{score != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\}<\/div>/.test(src));
+      T.ok(
+        'no surface calls the vendor score a readiness of the nervous system',
+        !/ANS Readiness<|>ANS Readiness|\+ 'Readiness'/.test(src) && /evBadge\('HRV Score'\) : ''\) \+ 'HRV Score';/.test(src)
+      );
       T.ok('the sidebar chip names the source', /srbNote\.textContent = score != null \? tier \+ ' · ' \+ HRV_SCORE_SOURCE : tier;/.test(src));
       T.ok('the HRV Score tile names the source', /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\)/.test(src));
       T.ok('the trend names the source of its score line', /label: 'HRV Score' \+ ' · ' \+ HRV_SCORE_SOURCE, data: S\('_hrv'\)/.test(src));
@@ -107884,7 +108006,7 @@
         T.skip('hrvdex-app.js source readable', 'not in env.sources');
         return;
       }
-      T.eq('the CSV and the JSONL view exports both call it', app.split('? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null').length - 1, 2);
+      T.eq('the CSV and the JSONL view exports both call it', app.split('? _calendarSpanDays(_aT0, _aT1) : null').length - 1, 2);
       T.ok('no export rounds the elapsed time', !/Math\.round\([^\n]*864e5\)/.test(app));
       T.ok('the app takes the function from the _bare surface', /const \{[^}]*_calendarSpanDays[^}]*\} = window\.HRVDex\._bare/.test(app));
     });
@@ -143076,7 +143198,7 @@
         T.ok('the hero still badges the score it prints', /class="ev-corner">\$\{evBadge\('HRV Score'\)\}/.test(rnd), 'the hero corner badge is gone, so the mirror has no grade to match');
         T.ok(
           'the sidebar chip writes a badge beside the label it mirrors',
-          /srbLabel\.innerHTML = \(score != null \? evBadge\('HRV Score'\) : ''\) \+ 'Readiness'/.test(rnd),
+          /srbLabel\.innerHTML = \(score != null \? evBadge\('HRV Score'\) : ''\) \+ 'HRV Score'/.test(rnd),
           'the sidebar label does not lead with a guarded badge expression'
         );
         T.ok(
@@ -212031,8 +212153,8 @@
             ['SDNN Z -1.498 prints -1.50', 'SDNN Z-score -1.50', zDays(-1.498, 6), true],
             ['SDNN Z -1.49', 'SDNN Z-score', zDays(-1.49, 6), false],
             ['SDNN Z -3 with 4 earlier days has no grade', 'SDNN Z-score', zDays(-3, 4), false],
-            ['Energy 55.04 prints 55', 'Optimal Coherence + Energy', { _coherence: 80, _energy: 55.04 }, false],
-            ['Energy 55.06 prints 55.1', 'Optimal Coherence + Energy', { _coherence: 80, _energy: 55.06 }, true],
+            ['Energy 55.04 prints 55', 'High Coherence + Energy', { _coherence: 80, _energy: 55.04 }, false],
+            ['Energy 55.06 prints 55.1', 'High Coherence + Energy', { _coherence: 80, _energy: 55.06 }, true],
             ['an absent SI', 'Baevsky SI', { d_si: NaN }, false],
             ['an absent VLF', 'of total power', { d_vlf_pct: NaN }, false],
             ['an absent rMSSD ratio', 'rMSSD vs baseline', { d_ari: NaN }, false],
@@ -212045,6 +212167,13 @@
             return (/alert-(\w+)"(?:(?!class="alert ).)*day-to-day spread(?:(?!class="alert ).)*/.exec(h) || ['', 'NONE'])[1];
           });
           T.eq('ARI · both alerts of the ratio are neutral', ratioAlerts.join(), 'blue,blue');
+          var highBoth = alertsFor({ _coherence: 80, _energy: 90, _date: d0 });
+          T.ok(
+            'two high vendor scores name their source and give no verdict on the regulation',
+            /alert-blue"(?:(?!class="alert ).)*High Coherence \+ Energy(?:(?!class="alert ).)*Both are scores from the Welltory file\. HRVDex did not calculate them\./.test(highBoth) &&
+              !/regulation|Optimal|Excellent/.test(highBoth),
+            highBoth.slice(0, 300)
+          );
           var lowEnergy = alertsFor({ _energy: 20, _date: d0 });
           T.ok('the low Energy alert states the number', lowEnergy.indexOf('Low Energy (Welltory) 20') >= 0 && lowEnergy.indexOf('below 30.') >= 0);
           T.ok('no alert of these three gives advice', !/Rest day|priority day|Good day|training/.test(ari(0.82, 'low') + ari(1.2, 'high') + lowEnergy));
