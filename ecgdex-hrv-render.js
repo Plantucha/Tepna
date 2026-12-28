@@ -89,6 +89,20 @@
     return out;
   }
 
+  /** The basis of a row that does not come from the whole recording, or '' for a row that does. The analysis
+      takes one representative 5-minute window for these rows, and `poincareRepTMin` holds the start of that
+      window. With no such window the rows come from the whole recording, also in a long one. */
+  const REP = 'one representative 5-min window',
+    REP_NONLIN = ['DFA α1', 'DFA α2', 'SampEn', 'SymDyn 0V', 'SymDyn 1V', 'SymDyn 2LV', 'SymDyn 2UV'],
+    REP_POINCARE = ['SD1', 'SD2', 'SD1/SD2', 'Ellipse area'],
+    WHOLE = ['Guzik index', 'Porta index'];
+  function basisOf(name, r) {
+    if (r.poincareRepTMin == null) return '';
+    if (REP_NONLIN.includes(name)) return REP;
+    if (!r.poincareRep) return '';
+    return REP_POINCARE.includes(name) ? REP : WHOLE.includes(name) ? 'whole recording' : '';
+  }
+
   let R = null;
   /** Fills the groups from the finished table. It runs again each time the app draws the table. */
   function fill() {
@@ -97,7 +111,10 @@
     const rows = new Map();
     for (const tr of src.rows) {
       const q = readRow(tr);
-      if (q && !rows.has(q.name)) rows.set(q.name, q);
+      if (!q || rows.has(q.name)) continue;
+      const basis = q.value === '—' ? '' : basisOf(q.name, R);
+      if (basis) q.note = (q.note ? q.note + ' · ' : '') + basis;
+      rows.set(q.name, q);
     }
     if (!rows.size) return;
     const cites = [];
@@ -169,19 +186,13 @@
     return `<svg class="hv-hist" viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribution of the beat intervals in milliseconds"><path class="b" d="${d}"/><path class="x" d="M${L} ${H - B}H${W - L}"/>${ticks}</svg>`;
   }
 
-  /** A value of each 5-minute window. A refused window is a null point, so the line breaks there. */
-  function epochs(r, key) {
-    return (r.epochs || [])
-      .map((e) => ({ x: e.tMin, y: fin(e[key]) ? e[key] : null }))
-      .concat((r.epochsRefused || []).map((e) => ({ x: e.tMin, y: null })))
-      .sort((p, q) => p.x - q.x);
-  }
   const badge = (l) => (window.evBadge ? window.evBadge(l) : '');
+  /* A value of each 5-minute window. The series of the app holds a refused window as a null point. */
   function trend(r, key, label, title, unit, digits, color) {
-    const pts = epochs(r, key);
-    if (pts.filter((p) => p.y != null).length < 3) return '';
+    const pts = window.ECGUI.epochSeries(r.epochs, r.epochsRefused)[key];
+    if (pts.filter((p) => fin(p.y)).length < 3) return '';
     const h = (x) => (x / 60).toFixed(1) + 'h';
-    return `<div><div class="mini-h">${badge(label)}${title}</div>${window.ECGUI.lineChart(Object.assign(pts, { win: 5 }), color, { W: 680, H: 140, xfmt: h, yfmt: (y) => y.toFixed(digits) + unit })}</div>`;
+    return `<div><div class="mini-h">${badge(label)}${title}</div>${window.ECGUI.lineChart(pts, color, { W: 680, H: 140, xfmt: h, yfmt: (y) => y.toFixed(digits) + unit })}</div>`;
   }
 
   /** Called by `renderOverview` for each recording that the page shows. The table comes after it. */
@@ -208,5 +219,5 @@
   const src = $('tblBody');
   if (src && typeof MutationObserver === 'function') new MutationObserver(fill).observe(src, { childList: true });
 
-  window.ECGHrv = { render, fill, readRow, bins, histogram, bandShares, epochs, GROUPS, ELSEWHERE };
+  window.ECGHrv = { render, fill, readRow, bins, histogram, bandShares, basisOf, GROUPS, ELSEWHERE };
 })();

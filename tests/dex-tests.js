@@ -208806,7 +208806,28 @@
       });
       function load(src) {
         var ids = {},
-          w = { ECGUI: { COLORS: {}, lineChart: String } };
+          calls = [],
+          seen = { fn: null, on: null, opt: null },
+          w = {
+            evBadge: function (l) {
+              return '<' + l + '>';
+            },
+            ECGUI: {
+              COLORS: { teal: 'teal', purple: 'purple' },
+              epochSeries: (env.ECGUI || {}).epochSeries,
+              lineChart: function (pts, color) {
+                calls.push({ y: pts.map((p) => p.y), win: pts.win, color: color });
+                return '<svg>';
+              }
+            }
+          };
+        function Obs(fn) {
+          seen.fn = fn;
+        }
+        Obs.prototype.observe = function (on, opt) {
+          seen.on = on;
+          seen.opt = opt;
+        };
         var d = {
           getElementById: function (id) {
             return ids[id] || (ids[id] = new El(id));
@@ -208815,8 +208836,8 @@
             return new El(t);
           }
         };
-        new Function('window', 'document', 'MutationObserver', src)(w, d, undefined);
-        return { H: w.ECGHrv, ids: ids };
+        new Function('window', 'document', 'MutationObserver', src)(w, d, Obs);
+        return { H: w.ECGHrv, ids: ids, calls: calls, seen: seen };
       }
       function row(name, value, unit, range, status, note) {
         var badge = {
@@ -208888,6 +208909,91 @@
       planted('an empty group stays open', 'hidden = !mine.length', 'hidden = false');
       planted('the numbers stand two times', "n.classList.contains('pc-basis')", 'true');
 
+      /* The app draws the table after render(), so a change of the table fills the groups. */
+      function observed(src) {
+        var L = load(src);
+        L.ids.tblBody.rows = [row('SDNN', '99.9', 'ms', '≥50', 'Good', 'spread')];
+        L.H.render({ data: { epochs: [], nnMeasured: [] } });
+        if (!L.seen.fn) return 'no observer';
+        L.seen.fn();
+        return [L.seen.on === L.ids.tblBody, L.seen.opt, L.ids.hvTime.textContent.indexOf('99.9') > 0];
+      }
+      T.eq('1 · a change of the table fills the groups', observed(js), [true, { childList: true }, true]);
+      T.eq(
+        '1 · the leg sees a planted fault: the observer is gone',
+        observed(js.replace('new MutationObserver(fill)', 'null && new MutationObserver(fill)').replace('.observe(src', '?.observe(src')),
+        'no observer'
+      );
+
+      /* The value and the status keep the color class of the full table. */
+      function colors(src) {
+        var L = load(src);
+        L.ids.tblBody.rows = [row('SDNN', '30', 'ms', '≥50', 'Low', '')];
+        L.H.render({ data: { epochs: [], nnMeasured: [] } });
+        L.H.fill();
+        return L.ids.hvTime.kids[0].kids[1].kids[0].kids.slice(1).map(function (c) {
+          return c.className;
+        });
+      }
+      T.eq('1 · the value and the status keep the color class of the table', colors(js), ['hv-v warn', '', 'warn']);
+      [
+        ['the value loses its color', "'hv-v ' + q.cls", "'hv-v '"],
+        ['the status loses its color', 's.className = q.cls', "s.className = ''"]
+      ].forEach(function (p) {
+        T.ok('1 · the leg sees a planted fault: ' + p[0], js.indexOf(p[1]) > 0 && colors(js.replace(p[1], p[2])).join() !== 'hv-v warn,,warn');
+      });
+
+      /* The section title says "whole recording", so each row with another basis names it. */
+      function bases(src, rec) {
+        var L = load(src),
+          out = {};
+        rec.epochs = rec.nnMeasured = [];
+        L.ids.tblBody.rows = [
+          'SDNN',
+          'SD1',
+          'SD2',
+          'SD1/SD2',
+          'Ellipse area',
+          'Guzik index',
+          'Porta index',
+          'DFA α1',
+          'DFA α2',
+          'SampEn',
+          'MSE CI',
+          'SymDyn 0V',
+          'SymDyn 1V',
+          'SymDyn 2LV',
+          'SymDyn 2UV',
+          'Decel cap',
+          'Accel cap',
+          'PIP'
+        ].map(function (n) {
+          return row(n, n === 'SymDyn 2UV' ? '—' : '1', '—', '—', '—', 'note');
+        });
+        L.H.render({ data: rec });
+        L.H.fill();
+        ['hvTime', 'hvPoincare', 'hvNonlin'].forEach(function (id) {
+          L.ids[id].kids[0].kids[1].kids.forEach(function (tr) {
+            var k = tr.kids[0].kids,
+              note = k[k.length - 1].textContent;
+            if (note !== 'note') (out[note] = out[note] || []).push(k[0].textContent);
+          });
+        });
+        return out;
+      }
+      var REP = 'note · one representative 5-min window',
+        LONG = {};
+      LONG[REP] = ['SD1', 'SD2', 'SD1/SD2', 'Ellipse area', 'DFA α1', 'DFA α2', 'SampEn', 'SymDyn 0V', 'SymDyn 1V', 'SymDyn 2LV'];
+      LONG['note · whole recording'] = ['Guzik index', 'Porta index'];
+      T.eq('1 · a long recording: the rows of one 5-min window say so, and a row with no value keeps only its reason', bases(js, { poincareRep: true, poincareRepTMin: 0 }), LONG);
+      T.eq('1 · a short recording: no row names a window', bases(js, { poincareRep: false, poincareRepTMin: null }), {});
+      T.eq('1 · a long recording with no adopted window: no row names a window', bases(js, { poincareRep: true, poincareRepTMin: null }), {});
+      T.eq('1 · a window too short for the plot: only the nonlinear rows name it', bases(js, { poincareRep: false, poincareRepTMin: 5 })[REP], LONG[REP].slice(4));
+      T.ok(
+        '1 · the leg sees a planted fault: the basis is lost',
+        JSON.stringify(bases(js.replace('if (basis) q.note', 'if (false) q.note'), { poincareRep: true, poincareRepTMin: 0 })) !== JSON.stringify(LONG)
+      );
+
       /* 2 · Each row of the first group of the full table has a place: here, or on a page that is named. */
       var H = load(js).H,
         a = app.indexOf("['— Cardiac / HRV —'"),
@@ -208915,21 +209021,35 @@
       );
 
       /* 3 · The charts: an absent value is no point and no bar. */
-      var e = H.epochs(
-        {
-          epochs: [
-            { tMin: 10, sdnn: 40 },
-            { tMin: 0, sdnn: null }
+      var U = env.ECGUI;
+      if (!U || typeof U.epochSeries !== 'function') T.skip('ECGUI.epochSeries', 'not loaded');
+      else {
+        /* render() with a stub chart: which value each chart draws, under which badge, with which window. */
+        var draw = function (src) {
+          var L = load(src),
+            ep = [15, 0, 10, 20].map(function (t) {
+              return { tMin: t, sdnn: t === 0 ? null : 40 + t, lfhf: 1 + t / 10, rmssd: 7, hr: 9 };
+            });
+          L.H.render({ data: { epochs: ep, epochsRefused: [{ tMin: 5, reason: 'clock-seam' }], nnMeasured: [] } });
+          return { calls: L.calls, html: String(L.ids.hvTrendBody.innerHTML).replace(/<\/?(div|svg)[^>]*>/g, '') };
+        };
+        var DRAWN = {
+          calls: [
+            { y: [null, null, 50, 55, 60], win: 5, color: 'teal' },
+            { y: [1, null, 2, 2.5, 3], win: 5, color: 'purple' }
           ],
-          epochsRefused: [{ tMin: 5, reason: 'clock-seam' }]
-        },
-        'sdnn'
-      );
-      T.eq('3 · a refused window and an absent value are null points in time order', e, [
-        { x: 0, y: null },
-        { x: 5, y: null },
-        { x: 10, y: 40 }
-      ]);
+          html: '<SDNN>SDNN per 5-min epoch<LF/HF>LF/HF per 5-min epoch'
+        };
+        T.eq('3 · each trend draws its own value under its own badge, and a refused window is a null point in time order', draw(js), DRAWN);
+        [
+          ['the SDNN chart draws another value', "trend(r, 'sdnn'", "trend(r, 'rm'"],
+          ['the LF/HF chart has another badge', "trend(r, 'lfhf', 'LF/HF'", "trend(r, 'lfhf', 'SDNN'"],
+          ['the window length is lost', 'lineChart(pts, color', 'lineChart(pts.slice(), color']
+        ].forEach(function (p) {
+          var bad = js.split(p[1]).join(p[2]);
+          T.ok('3 · the leg sees a planted fault: ' + p[0], bad !== js && JSON.stringify(draw(bad)) !== JSON.stringify(DRAWN));
+        });
+      }
       var h = H.bins([1000, 1001, 1100, null, NaN]);
       T.eq('3 · the bins count each finite interval one time', [h.lo, h.hi, Array.from(h.at.values())], [128, 140, [2, 1]]);
       T.eq('3 · no interval gives no chart', [H.histogram([]), H.histogram(null), H.histogram([null])], ['', '', '']);

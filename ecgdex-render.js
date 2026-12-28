@@ -1200,8 +1200,8 @@ window.evBadge = evBadge;
     const ep = Array.isArray(epochs) ? epochs : [];
     const ref = Array.isArray(refused) ? refused : [];
     const merged = ep
-      .map((e) => ({ x: e.tMin, rm: e.rmssd, hr: e.hr }))
-      .concat(ref.map((e) => ({ x: e.tMin, rm: null, hr: null })))
+      .map((e) => ({ x: e.tMin, rm: e.rmssd, hr: e.hr, sdnn: e.sdnn ?? null, lfhf: e.lfhf ?? null }))
+      .concat(ref.map((e) => ({ x: e.tMin, rm: null, hr: null, sdnn: null, lfhf: null })))
       .sort((a, b) => a.x - b.x);
     const byReason = {};
     for (const e of ref) byReason[e.reason] = (byReason[e.reason] || 0) + 1; // absence-ok: a tally starts at zero occurrences, and no reason key exists until one is counted
@@ -1215,6 +1215,8 @@ window.evBadge = evBadge;
     return {
       rm: series('rm'),
       hr: series('hr'),
+      sdnn: series('sdnn'),
+      lfhf: series('lfhf'),
       published: ep.length,
       refused: ref.length,
       byReason
