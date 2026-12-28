@@ -85,6 +85,25 @@ window.evBadge = evBadge;
     return secSpan > 12 ? t.toFixed(0) + 's' : t.toFixed(1) + 's';
   }
 
+  /** Clock time of a sample, on the beat axis, so a dropout does not move it. Null with no start time. */
+  function scopeClock(scope, samp, tenths) {
+    const t0 = scope.data && scope.data.t0Ms;
+    if (!Number.isFinite(t0) || !global.ECGNight) return null;
+    const sec = global.ECGNight.sampleToSec(samp, scope.times, scope.peakSamp, scope.fs);
+    /* Rounded, as the elapsed time beside it is. */
+    const unit = tenths ? 100 : 1000;
+    return Number.isFinite(sec) ? new Date(Math.round((t0 + sec * 1000) / unit) * unit).toISOString().slice(11, tenths ? 21 : 19) : null;
+  }
+  /** The text of each mark: the clock time with the elapsed time beside it, or the clock time alone where the
+      room is small. `every` leaves out marks that would touch. */
+  function scopeTickTexts(marks, room, widthOf) {
+    const both = marks.map((m) => (m.clock ? m.clock + ' · ' + m.elapsed : m.elapsed)),
+      short = marks.map((m) => m.clock || m.elapsed);
+    const most = (a) => a.reduce((w, s) => Math.max(w, widthOf(s)), 0);
+    if (most(both) <= room) return { text: both, every: 1 };
+    return { text: short, every: Math.max(1, Math.ceil(most(short) / room)) };
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  ECGScope — interactive canvas
   // ════════════════════════════════════════════════════════════════════════
@@ -405,10 +424,17 @@ window.evBadge = evBadge;
       // time axis
       const tick = scopeAxisTick(secSpan);
       ctx.textAlign = 'center';
-      for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick) {
-        const x = padL + ((t - secStart) / secSpan) * plotW;
-        if (x < W - 24 * dpr) ctx.fillText(scopeAxisLabel(t, secSpan), x, H - 7 * dpr); // a label at the edge would be cut
-      }
+      /* An assumed rate gives no clock time: the marks stay seconds, as the marker at the right edge says. */
+      const marks = [];
+      for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick)
+        marks.push({ t, elapsed: scopeAxisLabel(t, secSpan), clock: this.fsSource === 'assumed' ? null : scopeClock(this, t * this.fs, tick < 1) });
+      const wide = (s) => ctx.measureText(s).width,
+        lab = scopeTickTexts(marks, (tick / secSpan) * plotW - 10 * dpr, wide);
+      marks.forEach((m, i) => {
+        const x = padL + ((m.t - secStart) / secSpan) * plotW;
+        // a label at the edge would be cut
+        if (i % lab.every === 0 && x < W - 24 * dpr && x + wide(lab.text[i]) / 2 < W) ctx.fillText(lab.text[i], x, H - 7 * dpr);
+      });
       /* …and the axis names an assumed rate once, at its right edge. One marker, not one per tick:
          the statement is about the whole axis. */
       if (this.fsSource === 'assumed') {
@@ -536,6 +562,7 @@ window.evBadge = evBadge;
           }
         }
       }
+      this._timeLine(ctx, (n) => sx(n / this.fs), padT, plotH, K, dpr);
       ctx.restore();
       this.drawLanes(K);
     }
@@ -656,7 +683,15 @@ window.evBadge = evBadge;
         ctx.fillStyle = K.dim;
         ctx.fillText('no event in this window', padL + 4 * dpr, yE + 4 * dpr);
       }
+      this._timeLine(ctx, x, 0, H, K, dpr);
       ctx.restore();
+    }
+
+    /* The time that the timeline of the night has selected (`ecgdex-night-render.js`), as a sample. */
+    _timeLine(ctx, x, top, height, K, dpr) {
+      if (this.cur == null || this.cur < this.view.start || this.cur > this.view.start + this.view.span) return;
+      ctx.fillStyle = K.blue;
+      ctx.fillRect(Math.round(x(this.cur)) - dpr, top, 2 * dpr, height);
     }
 
     drawMini() {
@@ -679,6 +714,24 @@ window.evBadge = evBadge;
         ctx.lineTo(px, sy(env.mins[b]));
       }
       ctx.stroke();
+      /* The stretches that the analysis left out: settling time and flat trace. */
+      ctx.save();
+      ctx.beginPath();
+      const st = this.data && this.data.settle;
+      if (st && st.applied && Number.isFinite(st.a) && Number.isFinite(st.b)) {
+        ctx.rect(0, 0, (st.a / this.N) * W, H);
+        ctx.rect((st.b / this.N) * W, 0, W, H);
+      }
+      for (const sp of this.flatSpans || []) if (sp && sp.t1 > sp.t0) ctx.rect(((sp.t0 * this.fs) / this.N) * W, 0, Math.max(2, (((sp.t1 - sp.t0) * this.fs) / this.N) * W), H);
+      ctx.clip();
+      ctx.strokeStyle = K.dim;
+      ctx.beginPath();
+      for (let x = -H; x < W; x += 6) {
+        ctx.moveTo(x, H);
+        ctx.lineTo(x + H, 0);
+      }
+      ctx.stroke();
+      ctx.restore();
       // viewport rect
       const x0 = (this.view.start / this.N) * W,
         x1 = ((this.view.start + this.view.span) / this.N) * W;
@@ -733,6 +786,7 @@ window.evBadge = evBadge;
     }
     _emit() {
       if (this.onView) this.onView(this.view, this.fs, this.N);
+      if (global.ECGNight) global.ECGNight.scopeMoved(this);
     }
 
     _bindEvents() {
@@ -786,6 +840,8 @@ window.evBadge = evBadge;
         let w0 = 0;
         new ResizeObserver(() => {
           const w = Math.round(cv.getBoundingClientRect().width);
+          /* A hidden page has width 0. Forget the width, so that the same width draws again. */
+          if (!w) w0 = 0;
           if (!this.data || !w || w === w0) return;
           w0 = w;
           this.resize();
@@ -899,7 +955,20 @@ window.evBadge = evBadge;
     return `<svg class="ov-spark" viewBox="0 0 86 28" aria-hidden="true"><path d="${d}"/></svg>`;
   }
 
+  const AF_WORD = { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag' };
+  const ovTile = (icon, name, label, v, unit, sub, extra) =>
+    `<div class="ov-tile"><div class="ov-ti">${ovIcon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
+  function rhythmTile(r) {
+    /* A clear screen is no proof, so the tile says what it does not show and on how many windows it rests. */
+    const af = (r.morph && r.morph.af) || {};
+    const afSub =
+      af.suspiciousPct == null
+        ? 'unmeasured · too few readable beats to screen'
+        : `${af.suspiciousPct}% of ${ovNum(af.windowsScored)} windows irregular${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
+    return ovTile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '');
+  }
   function overviewTiles(r) {
+    const tile = ovTile;
     const refused = r.epochsRefused || [];
     const ser = (key) =>
       (r.epochs || [])
@@ -908,27 +977,24 @@ window.evBadge = evBadge;
         .sort((a, b) => a.x - b.x);
     const basis = r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording';
     const absent = (reason) => 'unmeasured · ' + (reason || r.hrvAbsentReason || 'the analysis stated no reason');
-    const tile = (icon, name, label, v, unit, sub, extra) =>
-      `<div class="ov-tile"><div class="ov-ti">${ovIcon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${ovBadge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
     /* Without an epoch median the figure is the whole recording, and the label says so. */
     const hr = Number.isFinite(r.dispHr) ? r.dispHr : r.hr,
       hrBasis = Number.isFinite(r.dispHr) ? basis : 'whole recording';
     const an = r.analyzablePct;
-    const disc = (t) => `<span class="ov-disc"><span class="ev ev-${t}"></span>${t}</span>`;
     return (
       tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(), sparkline(ser('hr'))) +
       tile('pulse', 'rMSSD', 'rMSSD', ovNum(r.dispRm), 'ms', Number.isFinite(r.dispRm) ? basis : absent(), sparkline(ser('rmssd'))) +
       tile('pulse', 'SDNN', 'SDNN', ovNum(r.dispSd), 'ms', Number.isFinite(r.dispSd) ? basis : absent(), sparkline(ser('sdnn'))) +
       tile(
         'check',
-        'Signal quality',
+        'Usable signal',
         '% Analyzable',
         ovNum(an),
         '%',
         Number.isFinite(an) ? 'of the recording is analyzable' : absent(r.analyzablePctReason),
         Number.isFinite(an) ? `<div class="ov-meter" aria-hidden="true"><i style="height:${Math.max(0, Math.min(100, an))}%"></i></div>` : ''
       ) +
-      `<div class="ov-tile"><div class="ov-ti">${ovIcon('shield')}</div><div class="ov-tb"><div class="ov-tl">Evidence, per figure</div><div class="ov-discs">${disc('measured')}${disc('validated')}${disc('emerging')}</div></div></div>`
+      rhythmTile(r)
     );
   }
 
@@ -1018,6 +1084,7 @@ window.evBadge = evBadge;
       factRow('Match to typical beat' + ovBadge('Ectopy'), m.corr && Number.isFinite(m.corr[k]) ? m.corr[k].toFixed(2) : '—');
     el.innerHTML = beatHtml;
     if (el.querySelectorAll) for (const b of el.querySelectorAll('[data-step]')) b.addEventListener('click', () => scope.selectBeat(scope.sel + Number(b.dataset.step)));
+    if (global.ECGBeats) global.ECGBeats.mark(scope);
   }
 
   /* The ring of the assessed beats. A share under 0.4 % still draws a visible arc. */
@@ -1055,7 +1122,7 @@ window.evBadge = evBadge;
       }
     const gaps = [...why].map(([t, ls]) => `<div class="ov-note">${ls.join(', ')} unmeasured · ${t}</div>`).join('');
     const hrv =
-      `<div class="card ov-panel"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
+      `<div class="card ov-panel" data-view="night"><div class="card-h">${ovIcon('bars')}HRV and Poincaré plot${more('chartsSection', 'Details')}</div><div class="ov-two"><div class="ov-poinc">${cloud || '<div class="ov-none">No interval pair to draw.</div>'}</div><div>` +
       factRow('SD1', ms(r.sd1), 'SD1') +
       factRow('SD2', ms(r.sd2), 'SD2') +
       factRow('SD1/SD2', ovNum(r.sd1sd2), 'SD1/SD2') +
@@ -1089,20 +1156,24 @@ window.evBadge = evBadge;
         `<div class="ov-note">of ${m.beatsAssessed.toLocaleString('en-US')} assessed beats · ${m.beatsUnassessed.toLocaleString('en-US')} not assessed</div></div></div>` +
         '<div class="ov-warn">The classifier misses most PVCs against expert labels. The normal share can be too high.</div>';
     }
-    const stats = `<div class="card ov-panel"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
+    const stats = `<div class="card ov-panel" data-view="night beats"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
 
     const verEl = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.version-badge') : null;
     const dur = Number.isFinite(r.durSec) ? (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : Math.round(r.durSec / 60) + ' min') : 'duration unmeasured';
     const rate = Math.round(r.fs * 100) / 100 + ' Hz' + (r.fsSource === 'assumed' ? ' (assumed)' : '');
     const prov =
-      `<div class="card ov-panel"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('slTbl', 'Full metrics')}</div>` +
+      `<div class="card ov-panel" data-view="night quality"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('slTbl', 'Full metrics')}</div>` +
       factRow('Method', 'ECGDex ' + ((verEl && verEl.textContent) || '')) +
       factRow('Data', (r.source === 'synthetic' ? 'Synthetic ECG' : 'ECG file') + ', ' + rate) +
       factRow('Analysed', dur) +
       factRow('Beats used for HRV', r.nBeats != null ? r.nBeats.toLocaleString('en-US') : '—', 'Beats (NN)') +
       factRow('References', '<a href="ECGDex%20Reference.html">ECGDex Reference</a>') +
       `<div class="ov-local">${ovIcon('info')}<span>Computed on this device. No sample leaves it.</span></div></div>`;
-    return hrv + stats + prov;
+    /* `ecgdex-beats-render.js` fills these two from the beats of the plot. */
+    const plots =
+      `<div class="card ov-panel" data-view="beats"><div class="card-h">${ovIcon('grid')}Interval before and after${ovBadge('Mean RR')}</div><div id="btDots"></div></div>` +
+      `<div class="card ov-panel" data-view="beats"><div class="card-h">${ovIcon('bars')}Match to the typical beat${ovBadge('Ectopy')}</div><div id="btMatch"></div></div>`;
+    return hrv + stats + plots + prov;
   }
 
   /* The recorded length in seconds, on the beat axis where there is one: a dropout lengthens a night
@@ -1117,9 +1188,15 @@ window.evBadge = evBadge;
       tiles = ovEl('ovTiles'),
       panels = ovEl('ovPanels');
     if (!r || !tiles || !panels) return;
+    /* The menu marks made-up data on each page. */
+    if (document.body) document.body.dataset.source = r.source || '';
     tiles.innerHTML = overviewTiles(r);
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
+    /* Before the timeline: the timeline puts its line on the charts that are drawn. */
+    if (global.ECGBeats) global.ECGBeats.render(scope);
+    if (global.ECGHrv) global.ECGHrv.render(scope);
+    if (global.ECGNight) global.ECGNight.render(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     if (!night || !range) return;
@@ -1159,14 +1236,23 @@ window.evBadge = evBadge;
     const ep = Array.isArray(epochs) ? epochs : [];
     const ref = Array.isArray(refused) ? refused : [];
     const merged = ep
-      .map((e) => ({ x: e.tMin, rm: e.rmssd, hr: e.hr }))
-      .concat(ref.map((e) => ({ x: e.tMin, rm: null, hr: null })))
+      .map((e) => ({ x: e.tMin, rm: e.rmssd, hr: e.hr, sdnn: e.sdnn ?? null, lfhf: e.lfhf ?? null }))
+      .concat(ref.map((e) => ({ x: e.tMin, rm: null, hr: null, sdnn: null, lfhf: null })))
       .sort((a, b) => a.x - b.x);
     const byReason = {};
     for (const e of ref) byReason[e.reason] = (byReason[e.reason] || 0) + 1; // absence-ok: a tally starts at zero occurrences, and no reason key exists until one is counted
+    /* `win`: each point stands at the START of its window of this many minutes. The chart then hatches from
+       the point, and its axis ends after the last window. */
+    const series = (k) =>
+      Object.assign(
+        merged.map((p) => ({ x: p.x, y: p[k] })),
+        { win: 5 }
+      );
     return {
-      rm: merged.map((p) => ({ x: p.x, y: p.rm })),
-      hr: merged.map((p) => ({ x: p.x, y: p.hr })),
+      rm: series('rm'),
+      hr: series('hr'),
+      sdnn: series('sdnn'),
+      lfhf: series('lfhf'),
       published: ep.length,
       refused: ref.length,
       byReason
@@ -1182,7 +1268,7 @@ window.evBadge = evBadge;
      `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp. */
   function qtcTrendPoints(trend, winMin) {
     const w = winMin > 0 ? winMin : 15;
-    const pts = [];
+    const pts = Object.assign([], { win: w });
     for (let i = 0; i < (trend ? trend.length : 0); i++) {
       const p = trend[i];
       if (i > 0 && p.tMin - trend[i - 1].tMin > w + 0.5) pts.push({ x: (p.tMin + trend[i - 1].tMin) / 2, y: null });
@@ -1210,6 +1296,8 @@ window.evBadge = evBadge;
       if (steps[i - 1] > lim) out.push({ x: (pts[i - 1].x + pts[i].x) / 2, y: null });
       out.push(pts[i]);
     }
+    /* Points that carry a value are windows with the stamp of their start. */
+    if (pts[0].y !== undefined && !(maxStep > 0)) out.win = lim / 1.5;
     return out;
   }
   /* The tachogram draws one beat in many. The hole is measured on EVERY beat, so a dropout between two
@@ -1245,11 +1333,40 @@ window.evBadge = evBadge;
     const inside = v.filter((y) => y <= lim);
     return inside.length === v.length || v.length - inside.length > v.length / 10 ? null : inside[inside.length - 1];
   }
+  /* ── A STRETCH THAT THE ANALYSIS LEFT OUT IS HATCHED ── a chart holds an empty point there, so the
+     line already breaks. Each empty stretch reaches half a step past its neighbours: the points of a
+     5-minute grid stand 5 minutes apart, and the empty window is 5 minutes wide, not 10. */
+  function leftOut(pts) {
+    const win = pts.win > 0 ? pts.win : 0; // the window of a point starts at the point, so nothing is halved
+    const steps = [];
+    for (let i = 1; i < pts.length; i++) if (Number.isFinite(pts[i].y) && Number.isFinite(pts[i - 1].y)) steps.push(pts[i].x - pts[i - 1].x);
+    const half = steps.length ? steps.sort((a, b) => a - b)[steps.length >> 1] / 2 : 0;
+    const out = [];
+    let last = null;
+    for (let i = 0; i < pts.length; i++) {
+      if (Number.isFinite(pts[i].y)) {
+        last = pts[i].x;
+        continue;
+      }
+      let j = i;
+      while (j + 1 < pts.length && !Number.isFinite(pts[j + 1].y)) j++;
+      const next = j + 1 < pts.length ? pts[j + 1].x : null;
+      if (win) out.push({ a: last == null ? pts[i].x : last + win, b: next == null ? pts[j].x + win : next });
+      else out.push({ a: last == null ? pts[i].x - half : last + half, b: next == null ? pts[j].x + half : next - half });
+      i = j;
+    }
+    return out.filter((o) => o.b > o.a);
+  }
+  const hatchDef = (id) =>
+    `<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="6" fill="${C.dim}" fill-opacity=".6"/></pattern>`;
+  const hatchRect = (id, x0, x1, y0, y1) =>
+    `<rect class="lc-hatch" x="${x0.toFixed(1)}" y="${y0}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${y1 - y0}" fill="url(#${id}h)"><title>Left out of the analysis</title></rect>`;
+  const hatchNote = (x) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${C.dim}" font-size="9" text-anchor="end">hatched: left out of the analysis</text>`;
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = chartW(opts.W || 680),
       H = opts.H || 150,
-      P = { l: opts.yfmt ? 62 : 46, r: 14, t: 14, b: 24 },
+      P = { l: opts.yfmt ? (W < 600 ? 80 : 62) : 46, r: 14, t: 14, b: 24 }, // a phone draws larger labels
       n = pts.length;
     if (!n) return '';
     let ymn = opts.ymn != null ? opts.ymn : Infinity,
@@ -1273,23 +1390,38 @@ window.evBadge = evBadge;
       if (p.x > xmx) xmx = p.x;
     }
     if (!anyY) return '';
+    if (pts.win > 0) xmx += pts.win;
     /* `opts.offScale`: one epoch far above the rest flattens the line of the whole night. The axis then
        ends at the rest, and each value above it stays on the chart as a marker with its number. */
     const top = opts.offScale ? outlierTop(pts.map((p) => p.y)) : null;
     if (top != null) ymx = top;
+    const holes = leftOut(pts);
+    if (top != null && holes.length) P.t = 28; // the hatch note and the off-scale numbers each get a line
     if (ymx === ymn) ymx = ymn + 1;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((Math.min(y, top != null ? top : y) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
     const over = top == null ? [] : pts.filter((p) => Number.isFinite(p.y) && p.y > top);
-    const overMarks = over
-      .map((p) => {
-        const x = sx(p.x),
-          left = x > W - 110;
-        const val = opts.yfmt ? opts.yfmt(p.y) : p.y.toFixed(0);
+    /* Each value above the axis keeps its marker. Markers that stand close together share one number, the
+       highest, and it stands beside the last of them, so no number covers a marker. */
+    const say = (p) => (opts.yfmt ? opts.yfmt(p.y) : p.y.toFixed(0)) + ', off scale',
+      wide = (t) => 13 + t.length * (W < 600 ? 10 : 8),
+      groups = [];
+    for (const p of over) {
+      const g = groups[groups.length - 1];
+      if (g && sx(p.x) - sx(g[g.length - 1].x) < wide('highest ' + say(p)) + 8) g.push(p);
+      else groups.push([p]);
+    }
+    const overMarks = groups
+      .map((g) => {
+        const high = g.reduce((a, b) => (b.y > a.y ? b : a)),
+          text = (g.length > 1 ? 'highest ' : '') + say(high),
+          last = sx(g[g.length - 1].x),
+          left = last + wide(text) > W && sx(g[0].x) - P.l > W - last, // the side with more room
+          x = left ? sx(g[0].x) - 8 : last + 8;
         return (
-          `<path class="lc-over" d="M${x.toFixed(1)} ${P.t - 9}l5 8h-10z" fill="${C.amber}"/>` +
-          `<text x="${(x + (left ? -8 : 8)).toFixed(1)}" y="${P.t - 2}" fill="${C.amber}" font-size="9" text-anchor="${left ? 'end' : 'start'}" font-family="IBM Plex Mono,monospace">${val}, off scale</text>`
+          g.map((p) => `<path class="lc-over" d="M${sx(p.x).toFixed(1)} ${P.t - 9}l5 8h-10z" fill="${C.amber}"><title>${say(p)}</title></path>`).join('') +
+          `<text x="${x.toFixed(1)}" y="${P.t - 2}" fill="${C.amber}" font-size="9" text-anchor="${left ? 'end' : 'start'}" font-family="IBM Plex Mono,monospace">${text}</text>`
         );
       })
       .join('');
@@ -1323,16 +1455,18 @@ window.evBadge = evBadge;
     const med = opts.med;
     const marks = (opts.marks || []).map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="${C.red}" stroke-width="1" opacity=".5"/>`).join('');
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" style="width:100%;height:auto">
+    const hatch = holes.map((o) => hatchRect(gid, sx(Math.max(xmn, o.a)), sx(Math.min(xmx, o.b)), P.t, H - P.b)).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"${opts.xt ? '' : ` data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}"`} style="width:100%;height:auto">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/>
-    </linearGradient></defs>
+    </linearGradient>${hatch ? hatchDef(gid) : ''}</defs>
+    ${hatch}${hatch ? hatchNote(W - P.r) : ''}
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymx) : ymx.toFixed(0)}</text>
     <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymn) : ymn.toFixed(0)}</text>
-    ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
+    ${xt.map((x) => `<text class="lc-x" x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>
@@ -1429,7 +1563,24 @@ window.evBadge = evBadge;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (l) => H - P.b - (l / 3) * (H - P.t - P.b);
     let path = '',
-      segs = '';
+      segs = '',
+      hatch = '';
+    const gid = 'h' + Math.random().toString(36).slice(2, 7);
+    const hole = (a, b) => {
+      hatch += hatchRect(gid, sx(a), sx(b), P.t, H - P.b);
+    };
+    let from = null;
+    for (let i = 0; i < n; i++) {
+      const a = stages[i].tMin,
+        prev = i ? stages[i - 1].tMin + step : 0;
+      if (from == null && a - prev > step / 2) hole(prev, a);
+      if (stages[i].stage == null && from == null) from = a;
+      if (stages[i].stage != null && from != null) {
+        hole(from, a);
+        from = null;
+      }
+    }
+    if (from != null) hole(from, xmx);
     // AN UNSTAGED EPOCH DRAWS NOTHING. `yOf[null]` is undefined, so this drew y="NaN" with
     // fill="undefined" — a rect the browser discards, which is the right picture reached the wrong
     // way and leaves the connecting path jumping across the gap as though a stage were there. The
@@ -1452,7 +1603,8 @@ window.evBadge = evBadge;
       // line never spans minutes the staging code declined to stage.
       penDown = i < n - 1 && tNext - t0 <= step + 1e-9;
     }
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto">
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}" style="width:100%;height:auto">
+    ${hatch ? `<defs>${hatchDef(gid)}</defs>${hatch}${hatchNote(W - P.r)}` : ''}
     ${lvls.map((l, i) => `<text x="${P.l - 8}" y="${(sy(i) + 3).toFixed(1)}" fill="${C.dim}" font-size="9.5" text-anchor="end" font-family="IBM Plex Mono,monospace">${l}</text><line x1="${P.l}" y1="${sy(i).toFixed(1)}" x2="${W - P.r}" y2="${sy(i).toFixed(1)}" stroke="${C.grid}"/>`).join('')}
     <path d="${path}" fill="none" stroke="${C.dim}" stroke-opacity=".45" stroke-width="1"/>
     ${segs}
@@ -1559,6 +1711,23 @@ window.evBadge = evBadge;
     if (typeof v !== 'number' || !isFinite(v)) return 'neutral';
     if (badOver != null && v > badOver) return 'bad';
     return v > warnOver || v <= QTC_SHORT_MS ? 'warn' : 'ok';
+  }
+  /* ONE PAIR OF QTc LIMITS PER SEX, FOR BOTH FORMULAS. The page printed 450 for men and 460 for women
+     and graded every person at 450 and 470. The Fridericia value warned only above 460 and was never
+     `bad`. These are the pairs that GlucoDex reads (`glucodex-app.js`, qtcBorderline and qtcLong). A
+     sex that nobody entered takes the lower pair, and the text says so. */
+  const QTC_LIMITS = { M: { warn: 450, bad: 470 }, F: { warn: 460, bad: 480 } };
+  function qtcLimits(profile) {
+    const sex = profile && profile.sex === 'F' ? 'F' : 'M';
+    const from = profile && profile._origins ? profile._origins.sex : null;
+    const entered = from === 'you' || from === 'detected';
+    const l = QTC_LIMITS[sex];
+    return {
+      warn: l.warn,
+      bad: l.bad,
+      range: '>' + QTC_SHORT_MS + ', ≤' + l.warn,
+      note: ' · ' + (entered ? 'limits for ' + (sex === 'F' ? 'women' : 'men') : 'sex not entered, so the limits for men') + ': long above ' + l.warn + ' ms, red above ' + l.bad + ' ms'
+    };
   }
   function qtcShortNote(v, bazett) {
     if (typeof v !== 'number' || !isFinite(v) || v > QTC_SHORT_MS) return '';
@@ -1764,11 +1933,16 @@ window.evBadge = evBadge;
     ECGScope,
     clockTiles,
     secToSample,
+    recordedSec,
+    leftOut,
     beatInterval,
     loadEstimate,
     scopeGridSteps,
     scopeGridNote,
     overviewTiles,
+    ovTile,
+    ovIcon,
+    rhythmTile,
     overviewPanels,
     foldLong,
     chartW,
@@ -1776,6 +1950,7 @@ window.evBadge = evBadge;
     postureHeadline,
     postureShares,
     qtcSev,
+    qtcLimits,
     qtcShortNote,
     correctionCause,
     beatMarkLabel,
@@ -1791,6 +1966,8 @@ window.evBadge = evBadge;
     buildEnvelope,
     scopeAxisTick,
     scopeAxisLabel,
+    scopeClock,
+    scopeTickTexts,
     sqTable,
     sqDriftPanels,
     SQ_ROWS,

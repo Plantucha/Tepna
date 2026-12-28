@@ -21,6 +21,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import struct
 import zlib
 
@@ -36,6 +37,7 @@ GATT_TX = "a6220002-35f1-4b20-afae-cb089d2044aa"  # write  — host -> device
 GATT_RX = "a6220003-35f1-4b20-afae-cb089d2044aa"  # notify — device -> host
 
 FIG_SYNC = 0xCAFEBABE
+_SYNC_WORD = re.compile(re.escape(struct.pack("<I", FIG_SYNC)))
 VCID_PLAIN_TX = 0x0393  # BLE plaintext JSON  (pairing / session establishment)
 VCID_PLAIN_RX = 0x0392
 VCID_ENC_TX = 0x0397  # BLE encrypted JSON  (application RPC)
@@ -79,7 +81,7 @@ def fig_frame(vcid: int, payload: bytes) -> bytes:
     return struct.pack("<I", FIG_SYNC) + header + struct.pack("<I", zlib.crc32(header) & 0xFFFFFFFF) + payload
 
 
-def fig_unframe(buffer: bytes, *, on_bad_crc=None):
+def fig_unframe(buffer: bytes, *, on_bad_crc=None, told: int = 0, on_wait=None):
     """Pull the first complete, CRC-VERIFIED FIG packet out of buffer.
 
     Returns (vcid, payload, remainder) or None when no complete packet is present yet.
@@ -92,54 +94,85 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None):
     is AES-256-CBC with NO MAC: a flipped payload bit surfaced only if it happened to break the pad or
     the JSON. Nothing else was watching.
 
-    A BAD CRC MUST NOT RETURN None, AND THE REASON IS IN OUR OWN CALLER. capture.py's notify handler
-    runs `while True: r = fig_unframe(bytes(rx)); if not r: break` and trims `rx` ONLY on success.
-    Returning None for a corrupt frame would leave it at the head of the buffer forever: every later
-    notification re-parses the same bad bytes and breaks again, and the link goes permanently deaf. So
-    a failed CRC RESYNCS inside this call, and None keeps its one meaning - "no complete frame yet".
+    A BAD CRC MUST NOT RETURN None. A caller that keeps its buffer until a frame comes out would have
+    the corrupt frame at the head of it forever: every later notification re-parses the same bad bytes
+    and stops again, and the link goes permanently deaf. So a failed CRC RESYNCS inside this call, and
+    None keeps its one meaning - "no complete frame yet".
 
-    The two failures resync differently, and the difference is what the header CRC buys:
-      * header CRC bad  -> `length` is not trustworthy, so advance past this sync word only (+4) and
-        rescan. A corrupt header costs one resync, never the connection.
-      * payload CRC bad -> the header verified, so `length` IS trustworthy and the frame boundary is
-        known: skip the whole frame. Rescanning inside a frame whose extent we know would be hunting
-        a sync word in payload bytes.
+    The two failures resync the same way: advance past this sync word only (+4) and rescan.
+      * header CRC bad  -> `length` is not trustworthy. A corrupt header costs one resync, never the
+        connection.
+      * payload CRC bad -> `length` is what the machine SENT, and not what arrived. When the link lost
+        bytes, the next frame starts inside that length, and a skip of the whole frame removed that good
+        frame too. A sync word in payload bytes costs nothing: a frame is taken only when both CRCs hold,
+        and nothing inside the stated length is reported a second time.
 
     `on_bad_crc(kind)` is called once per corrupt frame skipped, kind in {"header", "payload"}.
     INJECTED rather than imported so this module stays dependency-free (see the module header); the
     production caller wires it to `blestats`, which is what makes the count reachable by a consumer
     instead of dying in a log line - the defect #2670 fixed one layer up.
 
-    THE COUNT IS AN UPPER BOUND, not an exact tally, and the bound is stated because an unstated one is
-    a fabricated number. A corrupt prefix sitting ahead of an INCOMPLETE frame is re-examined on every
-    notification until that frame completes, so such corruption is reported once per call rather than
-    once per event. Corruption followed by a complete frame is counted exactly once, because the caller
-    then trims everything this function skipped.
+    THIS CALL HAS NO MEMORY: with the same bytes it reports the same corrupt frames again. A stream of
+    notifications goes through `FigReader`, which reports each one once. For that, `on_wait(spent, told)`
+    is called when no frame is complete. The first `spent` octets can never be a part of a later frame.
+    `told` is an index, and a failure before it lies in the length of a frame that was reported already;
+    the caller gives it back with the octets that it kept.
     """
-    sync = struct.pack("<I", FIG_SYNC)
-    pos = 0
-    while True:
-        start = buffer.find(sync, pos)
-        if start < 0 or len(buffer) - start < FIG_HEADER_LEN:
-            return None
+    spent = 0  # the end of the last sync word that failed
+    # Each sync word in turn. No length moves the scan, because a failed frame has none that is trustworthy.
+    for found in _SYNC_WORD.finditer(buffer):
+        start = found.start()
+        if len(buffer) - start < FIG_HEADER_LEN:
+            break
         header = buffer[start + 4 : start + 12]
         (hcrc,) = struct.unpack_from("<I", buffer, start + 12)
         if zlib.crc32(header) & 0xFFFFFFFF != hcrc:
-            if on_bad_crc is not None:
+            if on_bad_crc is not None and start >= told:
                 on_bad_crc("header")
-            pos = start + 4  # length untrustworthy - rescan just past the sync word
+            spent = found.end()
             continue
         vcid, length, pcrc = struct.unpack_from("<HHI", buffer, start + 4)
         end = start + FIG_HEADER_LEN + length
         if len(buffer) < end:
-            return None  # genuinely incomplete: wait for bytes, do not resync
+            break  # genuinely incomplete: wait for bytes, do not resync
         payload = buffer[start + FIG_HEADER_LEN : end]
         if zlib.crc32(payload) & 0xFFFFFFFF != pcrc:
-            if on_bad_crc is not None:
+            if on_bad_crc is not None and start >= told:
                 on_bad_crc("payload")
-            pos = end  # header verified => boundary known => skip the frame
+            told = max(told, end)
+            spent = found.end()
             continue
         return vcid, payload, buffer[end:]
+    if on_wait is not None:
+        on_wait(spent, told)
+    return None
+
+
+class FigReader:
+    """The frames of a notification stream, each corrupt one reported ONCE.
+
+    A corrupt frame ahead of an incomplete one was read again at each notification until that frame was
+    complete, and `fig_crc` counted it each time: one bad frame before a good one in five parts gave 5 or
+    more. The reader drops the octets that it is done with, and it keeps the end of the quiet range."""
+
+    def __init__(self, on_bad_crc=None):
+        self._on_bad_crc = on_bad_crc
+        self._buffer = b""
+        self._told = 0
+
+    def feed(self, data) -> list[tuple[int, bytes]]:
+        """Take the octets of one notification. Returns each (vcid, payload) that is now complete."""
+        self._buffer += bytes(data)
+        frames = []
+        while r := fig_unframe(self._buffer, on_bad_crc=self._on_bad_crc, told=self._told, on_wait=self._keep):
+            vcid, payload, self._buffer = r
+            self._told = 0
+            frames.append((vcid, payload))
+        return frames
+
+    def _keep(self, spent: int, told: int) -> None:
+        self._buffer = self._buffer[spent:]
+        self._told = told - spent  # below 0 when the quiet range ended: then it holds nothing back
 
 
 # ── Encrypted payload format (bluetooth_protocol.md §Encrypted payload format) ────────

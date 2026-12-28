@@ -8,6 +8,8 @@
 #
 # Endpoints:
 #   GET  /                     -> monitor.html
+#   GET  /workbench            -> workbench.html, the opening page of the workbench (+ its .css and .js)
+#   GET  /api/summary          -> the fields of /api/state that the opening page draws
 #   GET  /api/state            -> remembered devices (+ live status), stream metadata, adapter
 #   POST /api/scan             -> discover advertising devices (bonding.scan)
 #   POST /api/bond   {address} -> Just-Works bond (bonding.bond) — REQUIRED before H10 PMD holds
@@ -17,7 +19,8 @@
 
 from __future__ import annotations
 import datetime as _dt
-import asyncio, hmac, json, logging, os, re, tempfile, time as _time
+import asyncio, errno, hmac, json, logging, os, re, tempfile, time as _time
+from collections.abc import Callable
 from aiohttp import web
 import yaml
 import as11_link
@@ -28,6 +31,7 @@ import clockcfg
 import cpap_spool_caller
 import offline_lock
 import loss_audit
+import night_note as _note
 import probe_night as _probe
 import muse_athena
 import polar_pmd as pmd  # for SDK_MODE — the feature bit, named once, not spelled "0x9" here
@@ -52,6 +56,7 @@ import sealfmt
 import settings_schema
 import wifi_join
 import wifi_uplink
+import workbench as _workbench
 from writers import canonical_address, missing_identity, StreamWriter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -559,6 +564,10 @@ def make_app(
                     # itself rather than as a clock that is fine.
                     "clock_skew_floor_sec": st.get("clock_skew_floor_sec"),
                     "clock_skew_n": st.get("clock_skew_n"),
+                    # The rate pill reads these three. They stayed in the daemon, so the pill was never drawn.
+                    "clock_rate_ppm": st.get("clock_rate_ppm"),
+                    "clock_rate_span_s": st.get("clock_rate_span_s"),
+                    "clock_rate_windows": st.get("clock_rate_windows"),
                     # THE WATCHDOG'S GIVE-UP VERDICT, which until now reached nobody. `capture.py`
                     # sets it when the clock write has failed its whole budget and retracts it on the
                     # next successful sync — a fact with 7 tests pinning it and, before this line, no
@@ -720,6 +729,39 @@ def make_app(
         return web.FileResponse(
             os.path.join(_HERE, "stitched-31d.html"), headers={"Cache-Control": "no-cache, must-revalidate"}
         )
+
+    # ── The workbench: the new pages, beside the monitor and not in its place ──────────────────────
+    # The rules and the color tokens come out of monitor.html at the time of the request, so the two pages
+    # cannot disagree. The cut reads 6,000 lines, so its result is held until the file changes.
+    _wb_cache: dict = {}
+
+    def _workbench_part(name: str, make: Callable[[str], str]) -> str:
+        path = os.path.join(_HERE, "monitor.html")
+        stamp = os.stat(path).st_mtime_ns
+        hit = _wb_cache.get(name)
+        if hit is None or hit[0] != stamp:
+            with open(path, encoding="utf-8") as fh:
+                hit = _wb_cache[name] = (stamp, make(fh.read()))
+        return hit[1]
+
+    async def workbench_file(req):
+        name = req.path.rsplit("/", 1)[1]
+        no_cache = {"Cache-Control": "no-cache, must-revalidate"}
+        if name == "workbench-shared.js":
+            text = await asyncio.to_thread(_workbench_part, name, _workbench.shared_script)
+            return web.Response(text=text, content_type="text/javascript", headers=no_cache)
+        if name == "workbench.css":
+            text = await asyncio.to_thread(_workbench_part, name, _workbench.shared_style)
+            with open(os.path.join(_HERE, name), encoding="utf-8") as fh:
+                text += fh.read()
+            return web.Response(text=text, content_type="text/css", headers=no_cache)
+        file = name if name == "workbench.js" else "workbench.html"
+        return web.FileResponse(os.path.join(_HERE, file), headers=no_cache)
+
+    async def summary_get(_req):
+        """The opening page asks for this each 5 s. It is a projection of `/api/state` (`workbench.summary`)."""
+        now = _dt.datetime.now().isoformat(timespec="seconds")
+        return web.json_response(_workbench.summary(_state_payload(), now))
 
     async def stitched_result(req):
         # Serve /srv/tepna/stitched/<tool>/RESULT.json. Tool names come from
@@ -1027,7 +1069,7 @@ def make_app(
         # suspending here regardless would take the box off Wi-Fi on every manual pull, for nothing.
         # (That is the current vigil deployment — `reachable` is true and the association path is never
         # entered — so an unconditional suspend would be wrong on the only box this runs on.)
-        uplink_suspended = False
+        uplink_suspended = None  # None: this pull never asked for the radio
         harvest_ok = False
         try:
             # INSIDE the try, deliberately. `reachable` does network I/O and can raise, and this
@@ -1046,7 +1088,7 @@ def make_app(
             _cpap_busy["running"] = False
             # In the `finally` so it runs on the exception path too — that early `return` is exactly
             # the door through which a suspended uplink would otherwise never be restored.
-            if uplink_suspended:
+            if uplink_suspended is not None:
                 _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended, harvest_ok)
                 _log.info("cpap/pull: %s", rwhy)
         st = status.setdefault("cpap", {})
@@ -2480,6 +2522,37 @@ def make_app(
             }
         )
 
+    async def night_note_get(req):
+        """GET /api/night-note — the night and the time that a note gets when the button is pressed now.
+
+        The page shows both before the save. The answer never has the text of a note."""
+        return web.json_response({"ok": True, **_note.place(_dt.datetime.fromtimestamp(_time.time()))})
+
+    async def night_note_post(req):
+        """POST /api/night-note {text: str, age_ms: int} — add one private note beside the night.
+
+        `age_ms` is the time from the press of the button to the save, so the note keeps the time of the
+        press. The answer has the night, the time and the count of notes. 🔴 The text goes into the note
+        file only: no answer, no log line and no status key carries it (`night_note`)."""
+        body = await _body(req)
+        if body is BAD_BODY:
+            return _bad_body_response()
+        text = _note.clean_text(body.get("text"))
+        if text is None:
+            msg = f"text must be 1 to {_note.TEXT_MAX} characters, each a whole character"
+            return web.json_response({"ok": False, "error": msg}, status=400)
+        at = _note.press_time(_time.time(), body.get("age_ms"))
+        if at is None:
+            msg = f"age_ms must be a whole number from 0 to {_note.PRESS_AGE_MAX_MS}"
+            return web.json_response({"ok": False, "error": msg}, status=400)
+        captures = os.path.join(cfg.get("root", "/srv/tepna"), "captures")
+        try:
+            saved = await asyncio.to_thread(_note.add, captures, at=at, text=text)
+        except OSError as e:
+            why = errno.errorcode.get(e.errno or 0, type(e).__name__)
+            return web.json_response({"ok": False, "error": f"the note is not saved: {why}"}, status=500)
+        return web.json_response({"ok": True, **saved})
+
     def _timesync_refuse(worn, scope):
         """409 + the names + the measured price. `force:true` is an explicit act, not a bypass."""
         return web.json_response(
@@ -2722,8 +2795,10 @@ def make_app(
                     {"ok": False, "error": f"no saved password for {ssid!r} — enter it once"}, status=400
                 )
             passphrase, security = saved.get("psk") or "", saved.get("security", wifi_join.SECURED)
-        r = await wifi_uplink.join(ssid, passphrase, security, ssid_hex=ssid_hex)
-        if r.get("ok") and body.get("remember", True):
+        r = await wifi_uplink.connect(ssid, passphrase, security, ssid_hex=ssid_hex)
+        if r.get("ok") and not body.get("remember", True):
+            wifi_uplink.set_autojoin(root, False)  # the box left the saved network for this one
+        elif r.get("ok"):
             try:
                 r["saved"] = wifi_uplink.save_network(root, ssid, passphrase, security, ssid_hex)
             except (ValueError, OSError) as e:
@@ -2734,7 +2809,9 @@ def make_app(
         return web.json_response(r, status=200 if r.get("ok") else 400)
 
     async def wifi_disconnect_h(_req):
-        return web.json_response(await wifi_uplink.leave())
+        # The wish goes first, so a join of the start that waits for its next try finds it gone.
+        wifi_uplink.set_autojoin(cfg.get("root", "/srv/tepna"), False)
+        return web.json_response(await wifi_uplink.disconnect())
 
     async def wifi_forget_h(_req):
         root = cfg.get("root", "/srv/tepna")
@@ -2751,6 +2828,13 @@ def make_app(
             # The run marker sits on its OWN path, so the result endpoint keeps serving the
             # result file byte-for-byte and the page reads the two facts separately.
             web.get("/api/stitched/{tool}/run", stitched_run),
+            *(
+                # Caddy strips /monitor. The alias gives the same page on a direct origin.
+                web.get(f"{prefix}/{name}", workbench_file)
+                for prefix in ("", "/monitor")
+                for name in ("workbench", "workbench.css", "workbench.js", "workbench-shared.js")
+            ),
+            web.get("/api/summary", summary_get),
             web.get("/api/state", state),
             web.get("/metrics", metrics_get),
             web.get("/api/version", version_get),
@@ -2783,6 +2867,8 @@ def make_app(
             web.get("/api/timing", timing_get),
             web.get("/api/probe-night", probe_night_get),
             web.post("/api/probe-night", probe_night_post),
+            web.get("/api/night-note", night_note_get),
+            web.post("/api/night-note", night_note_post),
             web.get("/api/seal/card", seal_card_get),
             web.post("/api/seal/rotate", seal_rotate_h),
             web.get("/api/storage", storage_get),

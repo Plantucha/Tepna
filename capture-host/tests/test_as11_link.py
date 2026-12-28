@@ -267,8 +267,7 @@ def test_a_corrupt_HEADER_is_detected_and_named():
 def test_a_CORRUPT_FRAME_DOES_NOT_WEDGE_THE_STREAM():
     """🔴 THE REASON A BAD CRC RESYNCS INSTEAD OF RETURNING None, and it is a property of OUR caller.
 
-    `capture.py`'s notify handler is `while True: r = fig_unframe(bytes(rx)); if not r: break`, and it
-    trims `rx` ONLY on success. A corrupt frame that merely returned None would sit at the head of the
+    The notify handler of `capture.py` waits for more octets when no frame comes out. A corrupt frame that merely returned None would sit at the head of the
     buffer forever — every later notification re-parsing the same bad bytes and breaking again, with
     the link permanently deaf and no error anywhere. So the corrupt frame must be skipped WITHIN the
     call and the next good one delivered, which is what lets the caller advance."""
@@ -281,15 +280,50 @@ def test_a_CORRUPT_FRAME_DOES_NOT_WEDGE_THE_STREAM():
         assert r[2] == b"", "the remainder must exclude everything skipped, so the caller can trim"
 
 
-def test_a_payload_failure_skips_THE_WHOLE_FRAME_not_four_bytes():
-    """The header verified, so `length` is trustworthy and the frame boundary is KNOWN. Rescanning from
-    +4 would hunt a sync word inside payload bytes — and a payload that happens to contain the sync
-    word would then be re-parsed as a frame. One report, not several."""
+def test_a_payload_failure_is_ONE_report_when_its_payload_holds_sync_words():
+    """The search goes on inside the bad frame, and each sync word there is no frame: its header does not
+    verify. The frame is one fault on the link, so it is one report, not several."""
     good = L.fig_frame(L.VCID_PLAIN_TX, struct.pack("<I", L.FIG_SYNC) * 3)
     seen = []
     r = L.fig_unframe(_corrupt(good, len(good) - 1) + good, on_bad_crc=seen.append)
     assert seen == ["payload"], f"expected one report, got {seen}"
     assert r is not None and r[1] == struct.pack("<I", L.FIG_SYNC) * 3
+
+
+@pytest.mark.parametrize("lost", [1, 4, 20, 60])
+def test_a_frame_that_lost_bytes_does_not_take_the_next_good_frame_with_it(lost):
+    """The length in the header is what the machine sent. When `lost` bytes did not arrive, the next frame
+    starts inside that length, and a skip of the stated length removed it too."""
+    one, two, three = (L.fig_frame(L.VCID_PLAIN_TX, bytes([i]) * 64) for i in (1, 2, 3))
+    cut = one[: L.FIG_HEADER_LEN + 2] + one[L.FIG_HEADER_LEN + 2 + lost :]
+    seen = []
+    got, rest = [], cut + two + three
+    for _ in range(2):
+        _vcid, payload, rest = L.fig_unframe(rest, on_bad_crc=seen.append)
+        got.append(payload[:1])
+    assert (got, rest, seen) == ([b"\x02", b"\x03"], b"", ["payload"])
+
+
+def test_a_bad_frame_after_a_reported_one_is_reported_too():
+    """The quiet range ends with the stated length of the first bad frame."""
+    good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
+    seen = []
+    r = L.fig_unframe(
+        _corrupt(good, len(good) - 1) + _corrupt(good, 5) + _corrupt(good, len(good) - 1) + good, on_bad_crc=seen.append
+    )
+    assert (r[1], seen) == (b"hello", ["payload", "header", "payload"])
+
+
+def test_a_bad_frame_inside_the_length_of_a_cut_one_does_not_shorten_the_quiet_range():
+    """The first frame lost 40 bytes, so its length reaches past the second one, which is bad and short. The
+    sync word behind the second one still lies in the first length, so it is no new report."""
+    first = L.fig_frame(L.VCID_PLAIN_TX, b"a" * 200)[: L.FIG_HEADER_LEN + 100]
+    second = _corrupt(L.fig_frame(L.VCID_PLAIN_TX, b"bb"), L.FIG_HEADER_LEN)
+    junk = struct.pack("<I", L.FIG_SYNC) + b"\0" * 78
+    good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
+    seen = []
+    r = L.fig_unframe(first + second + junk + good, on_bad_crc=seen.append)
+    assert (r[1], seen) == (b"hello", ["payload"])
 
 
 def test_the_callback_is_OPTIONAL_and_verification_still_happens_without_it():
@@ -310,8 +344,64 @@ def test_the_PRODUCTION_caller_wires_the_counter_to_a_consumer():
     from tests._srcscan import module_source
 
     src = module_source("capture.py")
-    assert "_L.fig_unframe(bytes(rx), on_bad_crc=" in src, "the notify handler dropped the counter"
+    assert "_L.FigReader(on_bad_crc=" in src, "the notify handler dropped the counter"
     assert 'blestats.fail("fig_crc"' in src, "CRC failures must reach blestats, not just a log"
+
+
+# ── a stream of notifications: each corrupt frame is ONE count ───────────────
+def _feed(stream: bytes, size: int) -> tuple[list, list]:
+    seen: list[str] = []
+    reader = L.FigReader(on_bad_crc=seen.append)
+    frames = [f for i in range(0, len(stream), size) for f in reader.feed(bytearray(stream[i : i + size]))]
+    return frames, seen
+
+
+@pytest.mark.parametrize(("index", "kind"), [(5, "header"), (-1, "payload")])
+def test_a_bad_frame_before_a_good_one_in_five_parts_is_ONE_count(index, kind):
+    """It was counted again at each notification, until the good frame was complete."""
+    good = L.fig_frame(L.VCID_ENC_RX, b"h" * 84)  # 100 octets, so 20 in each part
+    bad = _corrupt(good, index % len(good))
+    seen = []
+    reader = L.FigReader(on_bad_crc=seen.append)
+    parts = [bad] + [good[i : i + 20] for i in range(0, 100, 20)]
+    assert [reader.feed(p) for p in parts] == [[], [], [], [], [], [(L.VCID_ENC_RX, b"h" * 84)]]
+    assert seen == [kind]
+
+
+def test_the_size_of_the_parts_changes_no_frame_and_no_count():
+    """Notifications cut the stream anywhere. The stream holds each fault that the search knows: a bad
+    header, a bad payload with sync words in it, and a frame that lost octets in front of a good one."""
+    sync = struct.pack("<I", L.FIG_SYNC)
+    good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
+    held = L.fig_frame(L.VCID_ENC_RX, sync * 9)
+    cut = L.fig_frame(L.VCID_PLAIN_TX, b"a" * 60)[: L.FIG_HEADER_LEN + 20]
+    stream = (
+        b"xy" + good + _corrupt(good, 5) + _corrupt(held, len(held) - 1) + held + cut + good + good + b"tail" + good
+    )
+    whole = _feed(stream, len(stream))
+    assert whole == (
+        [(L.VCID_PLAIN_TX, b"hello"), (L.VCID_ENC_RX, sync * 9)] + [(L.VCID_PLAIN_TX, b"hello")] * 3,
+        ["header", "payload", "payload"],
+    )
+    for size in range(1, len(stream)):
+        assert _feed(stream, size) == whole, f"parts of {size} octets"
+
+
+def test_the_quiet_range_ends_where_the_length_of_the_bad_frame_ends():
+    """The range stays in force while the reader waits, and it does not reach the next frame."""
+    bad = _corrupt(L.fig_frame(L.VCID_PLAIN_TX, b"hello"), 16)
+    seen = []
+    reader = L.FigReader(on_bad_crc=seen.append)
+    for part in (bad, _corrupt(bad, 5), bad):
+        assert reader.feed(part) == []
+    assert seen == ["payload", "header", "payload"]
+
+
+def test_a_reader_with_no_callback_still_skips_the_bad_frame():
+    good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
+    reader = L.FigReader()
+    assert reader._buffer == b"", "a new reader holds no byte"
+    assert reader.feed(_corrupt(good, 5)) == [] and reader.feed(good) == [(L.VCID_PLAIN_TX, b"hello")]
 
 
 # ── every builder's DEFAULT id and version reach the wire ─────────────────────
@@ -457,3 +547,15 @@ def test_each_refused_stream_request_names_its_rule(args, why):
     with pytest.raises(ValueError) as e:
         L.start_stream(*args)
     assert str(e.value) == why
+
+
+def test_a_sync_word_with_a_cut_header_after_other_bytes_waits():
+    """The bytes before the sync word do not count for the header."""
+    assert L.fig_unframe(b"x" * 20 + struct.pack("<I", L.FIG_SYNC) + b"abc") is None
+
+
+def test_a_frame_that_starts_right_after_a_lone_sync_word_is_taken():
+    seen = []
+    good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
+    vcid, payload, rest = L.fig_unframe(struct.pack("<I", L.FIG_SYNC) + good, on_bad_crc=seen.append)
+    assert (vcid, payload, rest, seen) == (L.VCID_PLAIN_TX, b"hello", b"", ["header"])

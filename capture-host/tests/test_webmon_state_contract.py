@@ -129,6 +129,9 @@ DEVICE_KEYS = {
     # who can see only `clock_skew_sec` cannot explain a re-sync that disagrees with it.
     "clock_skew_floor_sec",
     "clock_skew_n",
+    "clock_rate_ppm",
+    "clock_rate_span_s",
+    "clock_rate_windows",
     "link_epoch",
     "worn",
     "worn_why",
@@ -146,8 +149,8 @@ DEVICE_KEYS = {
     "flush_failures",
     # Its two siblings (RESOURCE-ORCHESTRATION-AUDIT-2026-09-05 S1/S2): `rows_lost` counts the ROWS a
     # write refused — the loss itself, not the flush that noticed it — and `fsync_max_ms` the slowest
-    # fsync paid on the event loop. `retry` is the runner's current wait {attempt, why, wait_s,
-    # next_at_ms}, null outside one, so a backoff no longer reads as a dead link.
+    # disk barrier, off the event loop. `retry` is the runner's current
+    # wait {attempt, why, wait_s, next_at_ms}, null outside one, so a backoff no longer reads as a dead link.
     "rows_lost",
     "fsync_max_ms",
     "retry",
@@ -314,6 +317,9 @@ def test_an_unreported_device_yields_nulls_not_missing_keys(tmp_path):
         "clock_skew_sec",
         "clock_skew_floor_sec",
         "clock_skew_n",
+        "clock_rate_ppm",
+        "clock_rate_span_s",
+        "clock_rate_windows",
         "pull_progress",
         "link_epoch",
         "worn",

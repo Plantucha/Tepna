@@ -359,6 +359,47 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return { value: '—', why: why };
   }
 
+  /* HOW THE RECORDING ENDED (`recording.ending`, Tern #29209). A file with no such block says "not stated",
+     and it never reads as complete. Only an interruption draws a note. The state changes no number. */
+  var END_WHY = {
+    'daemon-stop': 'the capture program stopped',
+    cancelled: 'the capture was cancelled',
+    stalled: 'the device sent no more data',
+    'storm-hold': 'the capture paused after too many lost connections',
+    error: 'an error of the capture program',
+    'adapter-recover': 'the Bluetooth adapter started again',
+    paused: 'the capture was paused',
+    'link-lost': 'the connection was lost'
+  };
+  /* A bad copy of a whole recording gives the same block as a loss of power. So this one text speaks of the
+     file, and it never says that the device stopped (Tern #29604). */
+  function _endCut(e) {
+    return e.reason === 'file-cut-short' ? 'the file is cut short' : null;
+  }
+  function _endStop(e) {
+    if (!e || e.state !== 'interrupted') return null;
+    if (_endCut(e)) return _endCut(e);
+    return 'stopped early: ' + (e.reason == null ? 'the file gives no reason' : Object.prototype.hasOwnProperty.call(END_WHY, e.reason) ? END_WHY[e.reason] : e.reason.replace(/-/g, ' '));
+  }
+  function _endText(r) {
+    var e = r && r.ending;
+    return 'End of recording: ' + (!e ? 'not stated' : e.state === 'complete' ? 'complete' : _endStop(e) || 'unknown');
+  }
+  /* One line above the results for each recording that stopped early. */
+  function _endNotes(recs) {
+    return (recs || [])
+      .filter(function (r) {
+        return _endStop(r.ending);
+      })
+      .map(function (r) {
+        return (
+          '<div class="warn-row">⚠ ' +
+          esc(nodeLabel(r) + ', ' + (r.dateStr || 'date unknown') + ', ' + _endStop(r.ending)) +
+          '. Each result from this recording covers only the time before that.</div>'
+        );
+      })
+      .join('');
+  }
   /* OxyDex takes a fall out of its rates and its events when its self-gate reads it as an artifact. A true
      deep fall can be one of them, so each surface that counts falls names the number (Tern #29221). */
   function _leftOutText(n) {
@@ -376,7 +417,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
      drop count prints beside it. A `null` count means no adapter counted on that path, and branch 2
      of the OxyDex adapter publishes its own `summary.undatedEvents`, which prints here too. */
   function _chipDrops(r) {
-    var out = '';
+    var out = _endStop(r && r.ending) ? ' <span class="chip-warn">· ' + esc(_endStop(r.ending)) + '</span>' : '';
     var d = r && r.nEventsDropped;
     if (d && typeof d.total === 'number' && isFinite(d.total) && d.total > 0) {
       out += ' <span class="chip-warn">· ' + d.total + ' unstamped' + (d.perFile ? ' in this file' : '') + '</span>';
@@ -415,7 +456,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           var win = w ? D.fmtClock(w.startMs) + '–' + D.fmtClock(w.endMs) : 'date unknown';
           var dot = '<span class="chip-dot" style="background:' + D.nodeColor(r.node) + '"></span>';
           return (
-            '<div class="node-chip" data-i="' +
+            '<div class="node-chip" title="' +
+            esc(_endText(r)) +
+            '" data-i="' +
             i +
             '">' +
             dot +
@@ -631,9 +674,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (!aa.nights || aa.nights.length < 2) return '';
     return aa.nights
       .map(function (n) {
-        return D.fmtDateTime(n.startMs) + ': ' + n.ahi + '/h, ' + n.overlapMin + ' min in common';
+        return D.fmtDateTime(n.startMs) + ': ' + n.ahi + '/h, ' + n.overlapMin + ' min in common' + (_endStop(n.ending) ? ', ' + _endStop(n.ending) : '');
       })
       .join(' \u00B7 ');
+  }
+  /* The stop of the one CPAP night that gives the AHI. With more nights, the list above names each stop. */
+  function _deviceAhiStop(aa) {
+    var e = aa.nights && aa.nights.length === 1 ? aa.nights[0].ending : null;
+    var stop = _endStop(e);
+    return !stop ? '' : _endCut(e) ? 'CPAP recording: ' + stop : 'The CPAP recording ' + stop;
   }
   function _apneaGapText(aa) {
     var g = aa.residualGap;
@@ -655,6 +704,31 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
   /* The overlap minutes come from the recordings that share time. The excluded ones are named below the
      headline, so the headline does not count them in. */
+  /* The band of a device AHI is the band of CPAPDex. This page does not carry `cpapdex-registry.js`, so the
+     numbers are a copy of `CPAP_BANDS.residualAHI`, and the suite compares the two over a row of values.
+     A value that cannot exist has no colour. The limits are for adults, and the tile says so. */
+  var DEVICE_AHI_BAND = { good: 5, warn: 15, valid: [0, 360] };
+  function _deviceAhiGrade(v) {
+    var b = DEVICE_AHI_BAND;
+    if (typeof v !== 'number' || !(v >= b.valid[0] && v <= b.valid[1])) return 'neutral';
+    return v < b.good ? 'good' : v < b.warn ? 'warn' : 'bad';
+  }
+  function _deviceAhiTile(aa) {
+    var nights = _deviceAhiNights(aa),
+      grade = _deviceAhiGrade(aa.ahi);
+    var sub =
+      aa.ahi == null
+        ? _deviceAhiWhy(aa)
+        : nights
+          ? aa.nights.length + ' CPAP nights overlap · ' + nights
+          : aa.confirmedIndex != null
+            ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi
+            : aa.node + ' firmware-scored';
+    if (grade !== 'neutral') sub += ' · limits for adults';
+    if (_deviceAhiStop(aa)) sub += ' · ' + _deviceAhiStop(aa);
+    return kpi('Device-scored AHI', aa.ahi != null ? aa.ahi : '—', sub, grade, 'device_ahi');
+  }
+
   /* ∅ AR-1 (Tern #26047 §3) — THE TILE OF CONFIRMED EVENTS. A refused index (`confirmedAHIReason`
      set) tested nothing, so the tile prints the reason of `_ahiText`, and no p-value and no lone dash.
      A night that ran the null prints its p. Pure and exported, so the text is pinned with no DOM. */
@@ -690,19 +764,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var ahiSub =
         _at.why == null ? 'events/h · desat⟷surge' : _at.why === 'below the chance null' ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : _at.why;
       k.push(kpi('Confirmed apnea index', ahiShown, ahiSub + (a.desatsLeftOut ? ' · ' + _leftOutText(a.desatsLeftOut) : ''), _ahiGrade(a), 'confirmed_apnea'));
-      if (a.apneaAuthority) {
-        var aa = a.apneaAuthority;
-        var aaNights = _deviceAhiNights(aa);
-        var aaSub =
-          aa.ahi == null
-            ? _deviceAhiWhy(aa)
-            : aaNights
-              ? aa.nights.length + ' CPAP nights overlap · ' + aaNights
-              : aa.confirmedIndex != null
-                ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi
-                : aa.node + ' firmware-scored';
-        k.push(kpi('Device-scored AHI', aa.ahi != null ? aa.ahi : '—', aaSub, aa.ahi == null ? 'neutral' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
-      }
+      if (a.apneaAuthority) k.push(_deviceAhiTile(a.apneaAuthority));
       /* ∅ A4 (Tern batch 73) — THE CHANCE FIGURE BELONGS TO THE NULL MODEL, not to the first
          finding. An empty findings list printed "p(spurious)=?", and a question mark is neither a
          measurement nor an absence a reader can act on. `nullModel.pAtLeastObserved` is the night's
@@ -1357,6 +1419,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
               ? 'No device AHI for this night: ' + _deviceAhiWhy(aa) + '.'
               : 'Firmware-scored on the PAP device itself — the strongest single apnea truth on the bus, used here as the clinical reference.' +
                   (compBits.length ? ' Components: ' + compBits.join(' · ') + '/h.' : '') +
+                  (_deviceAhiStop(aa) ? ' ' + _deviceAhiStop(aa) + '.' : '') +
                   ' ' +
                   recon,
             [aa.node],
@@ -2787,6 +2850,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   function renderAll(recs, fusion, warns) {
     renderChips.lastRecs = recs;
     renderHero(fusion);
+    var hero = $('hero');
+    if (hero) hero.innerHTML += _endNotes(recs);
     renderKPIs(fusion);
     renderTimeline(recs, fusion);
     renderFindings(fusion);
@@ -2820,8 +2885,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     ahiGrade: _ahiGrade,
     leftOutText: _leftOutText,
     chipDrops: _chipDrops,
+    endText: _endText,
+    endNotes: _endNotes,
+    deviceAhiStop: _deviceAhiStop,
     deviceAhiWhy: _deviceAhiWhy,
     deviceAhiNights: _deviceAhiNights,
+    deviceAhiGrade: _deviceAhiGrade,
+    deviceAhiTile: _deviceAhiTile,
     recordingCount: _recordingCount,
     confirmedEventsTile: _confirmedEventsTile,
     tchGridNote,

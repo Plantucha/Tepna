@@ -11293,8 +11293,8 @@
   //  evidence: inputHash = the export's recording.contentId (SignalFrame content address of the NN train),
   //  computed ONCE in ppgBuildNodeExport and shared. No acquisition envelope joins the PPG path today
   //  (the capture-host envelope keys on the O2Ring .dat session_id; PpgDex reads the _PPG.txt) — null
-  //  with that reason. code: `opts.code` ONLY — this DSP is born-clean (no `document`); the APP layer and
-  //  the regen tool read the <html data-manifest-hash/data-compute-hash> stamp and pass it in.
+  //  with that reason. code: `opts.code` ONLY — this DSP is born-clean (no `document`). `hostCode` in
+  //  signal-orchestrate.js (Data Unifier, OverDex) and the regen tool pass the page stamp in.
   // ═══════════════════════════════════════════════════════════════════════════
   function ppgBuildMeasurementBlocks(r, opts) {
     opts = opts || {};
@@ -11360,8 +11360,7 @@
         uncertaintyReason: 'not estimated — this node carries no uncertainty model for whole-record HRV summaries (the device-PPI cross-check in `validation` is a comparison, not an interval)'
       };
       if (code == null)
-        b.codeReason =
-          'no bundle identity passed (headless source-module run) — the app reads <html data-manifest-hash/data-compute-hash> and passes opts.code; the regen tool passes the shipped bundle’s';
+        b.codeReason = 'no bundle identity: the caller passed no opts.code — a built page gives its data-manifest-hash and data-compute-hash, and the regen tool gives those of the shipped bundle';
       return b;
     };
     var out = {};

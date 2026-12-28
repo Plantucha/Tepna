@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**440 tools** · 439 with a purpose line · **1 without**
+**441 tools** · 440 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -20,6 +20,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`acc-select-compare.mjs`](../tools/acc-select-compare.mjs) | EXTERNAL-METHODS-SURVEY-FOLLOWUPS §2. Two tools pick a night's ACC fragments by different rules and disagree about which nights are alignable: |
 | [`acc-shared-movement.mjs`](../tools/acc-shared-movement.mjs) | EXTERNAL-METHODS-SURVEY §3's question, in our own units. §3: Brønd et al. |
 | [`adev-curve.mjs`](../tools/adev-curve.mjs) | READ THE ADEV CURVE A NODE EXPORT NOW CARRIES — the consumer residue `2026-09-21-adev-curve-not-exported-by-either-node` said the curve was owed before it was published: "an export-shape… |
+| [`af-run-rule-study.mjs`](../tools/af-run-rule-study.mjs) | A RUN RULE FOR THE AF SCREEN OF ECGDEX — what it removes, and what it costs. |
 | [`af-screen-rhythm-study.mjs`](../tools/af-screen-rhythm-study.mjs) | DOES THE AF SCREEN OF ECGDex FLAG ATRIAL FIBRILLATION, AND ONLY THAT? |
 | [`analysis-rerun.mjs`](../tools/analysis-rerun.mjs) | RE-RUN THE SYNTHETIC ANALYSIS TOOLS HEADLESSLY AND CAPTURE THEIR RESULT OBJECTS. |
 | [`aperiodic-method-compare.mjs`](../tools/aperiodic-method-compare.mjs) | EXTERNAL-METHODS-SURVEY §2's measurement. The question: our aperiodic alignment failed with a correlation/argmax method, and Schranz et al. |

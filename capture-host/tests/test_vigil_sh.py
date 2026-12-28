@@ -51,7 +51,13 @@ def _box(tmp_path):
     py = d / "fakepy"
     py.write_text(f"#!/usr/bin/env bash\npython3 -m http.server {port} --bind 127.0.0.1 >/dev/null 2>&1 &\nsleep 300\n")
     py.chmod(0o755)
-    yield {"dir": d, "pid": tmp_path / "v.pid", "log": tmp_path / "v.log", "py": py, "port": port}
+    yield {
+        "dir": d,
+        "pid": tmp_path / "v.pid",
+        "log": tmp_path / "v.log",
+        "py": py,
+        "port": port,
+    }
     _stop_servers(port)
 
 
@@ -77,16 +83,17 @@ def _group_lives(group):
     return True
 
 
-def _run(box, *args, timeout=60):
-    env = {
+def _run(box, *args, timeout=60, env=None):
+    full = {
         **os.environ,
         "VIGIL_DIR": str(box["dir"]),
         "VIGIL_CONFIG": str(box["dir"] / "config.yaml"),
         "VIGIL_PY": str(box["py"]),
         "VIGIL_PIDFILE": str(box["pid"]),
         "VIGIL_LOG": str(box["log"]),
+        **(env or {}),
     }
-    return subprocess.run(["bash", VIGIL, *args], capture_output=True, text=True, env=env, timeout=timeout)
+    return subprocess.run(["bash", VIGIL, *args], capture_output=True, text=True, env=full, timeout=timeout)
 
 
 def _procs_on_port(port):
@@ -311,6 +318,42 @@ def test_the_fixture_stops_a_daemon_that_the_test_leaves_running(tmp_path):
     while time.monotonic() < end and _procs_on_port(box["port"]):
         time.sleep(0.05)
     assert _procs_on_port(box["port"]) == []
+
+
+def _lan(box, *args, **kw):
+    """`vigil.sh` with VIGIL_HOST set, and each temporary folder inside the sandbox, so a copy is seen."""
+    tmp = box["pid"].parent / "tmp"
+    tmp.mkdir(exist_ok=True)
+    env = {"VIGIL_HOST": "0.0.0.0", "TMPDIR": str(tmp), "XDG_RUNTIME_DIR": str(tmp)}
+    return _run(box, *args, env=env, **kw)
+
+
+def _argv(box):
+    raw = pathlib.Path(f"/proc/{box['pid'].read_text().strip()}/cmdline").read_bytes()
+    argv = [os.fsdecode(a) for a in raw.split(b"\0")[:-1]]
+    return argv[argv.index("capture.py") :]
+
+
+def test_a_LAN_start_runs_off_the_ONE_config_and_copies_it_nowhere(box):
+    """A copy held every secret of the config, and each call left one more. The daemon also looked for the
+    CPAP pairing file beside the copy, and the monitor page saved its settings into it."""
+    cfg = box["dir"] / "config.yaml"
+    cfg.write_text(cfg.read_text() + "  token: s3cret\n")
+    before = cfg.read_bytes()
+    assert f"0.0.0.0:{box['port']}" in _lan(box, "url").stdout
+    assert _lan(box, "status").returncode == 3 and _lan(box, "nonsense").returncode == 2
+    r = _lan(box, "start", timeout=30)
+    assert r.returncode == 0, f"start failed: {r.stdout}{r.stderr}"
+    assert _argv(box) == ["capture.py", "--config", str(cfg), "--web-host", "0.0.0.0"]
+    assert _lan(box, "status").returncode == 0
+    holders = [p for p in box["pid"].parent.rglob("*") if p.is_file() and b"s3cret" in p.read_bytes()]
+    assert holders == [cfg] and cfg.read_bytes() == before
+
+
+def test_a_start_without_VIGIL_HOST_leaves_the_address_to_the_config(box):
+    r = _run(box, "start", timeout=30, env={"VIGIL_HOST": ""})
+    assert r.returncode == 0, f"start failed: {r.stdout}{r.stderr}"
+    assert _argv(box) == ["capture.py", "--config", str(box["dir"] / "config.yaml")]
 
 
 def test_the_teardown_reaps_the_stub_when_the_pidfile_is_GONE(box):

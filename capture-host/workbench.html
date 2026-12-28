@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 Michal Planicka -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vigil · Overview</title>
+<link rel="stylesheet" href="workbench.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2"/></symbol>
+<symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol>
+<symbol id="i-disk" viewBox="0 0 24 24"><path d="M4 6c0-4 16-4 16 0s-16 4-16 0M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 9a3 3 0 100 6 3 3 0 000-6M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M5.600 18.400l2.200-2.200M16.200 7.800l2.200-2.200"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v5M12 17.500v.5"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+<symbol id="i-batt" viewBox="0 0 24 24"><path d="M3 8h15v8H3zM21 11v2M6 11v2M9 11v2"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--text4)" stroke-width="1.6"/></pattern>
+</defs></svg>
+<div class="shell">
+<nav class="nav" aria-label="Workspaces">
+<div class="brand"><svg viewBox="0 0 46 32" aria-hidden="true"><path d="M1 17h7l3-6 4 14 5-23 6 28 5-19 4 9 2-3h8"/></svg><div><b>VIGIL</b><span>Research Workbench</span></div></div>
+<a href="workbench" data-k="o" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"/></svg>Overview<kbd>g o</kbd></a>
+<a href="./#scope" data-k="l" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg>Live Scope<kbd>g l</kbd></a>
+<a href="./#nights" data-k="s" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal"/></svg>Sessions<kbd>g s</kbd></a>
+<a href="./#nights" data-k="a" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bars"/></svg>Analysis<kbd>g a</kbd></a>
+<a href="./#devices" data-k="e" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg>Evidence<kbd>g e</kbd></a>
+<a href="./#storage" data-k="r" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-disk"/></svg>Archive<kbd>g r</kbd></a>
+<hr>
+<a href="./#devices" data-k="y" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg>System<kbd>g y</kbd></a>
+<div class="foot"><div><b>Capture host</b><span id="footHost"></span></div><div><b>Host clock</b><span id="footClock"></span><br><span class="dim">not the clock of a sensor</span></div></div>
+</nav>
+<main>
+<div class="ctx">
+<div class="f"><i>Showing</i>now</div>
+<div class="f"><i>Host time</i><span class="mono" id="hostTime"></span></div>
+<div class="f"><i>Last answer</i><span class="mono" id="lastAnswer"></span></div>
+<span class="sp"></span><span id="pill"></span><button id="theme" type="button">Light / dark</button>
+</div>
+<div class="body">
+<div class="head"><h1>Overview</h1><span class="sub">The state of the box now, and the record of the last night. It says nothing about the validity of a measurement.</span></div>
+<div id="banner" role="status"></div>
+<div id="wait" class="pane" style="padding-top:14px"><div class="skel" style="width:60%"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:45%"></div></div>
+<div id="view" hidden>
+<div class="tiles" id="tiles"></div>
+<section class="pane warn" id="attPane" hidden><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-warn"/></svg>Needs attention</h2></div><table class="att"><tbody id="att"></tbody></table></section>
+<div class="cols c11">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg>Acquisition health</h2><span class="sp"></span><a href="./#devices">System</a></div><table class="facts"><tbody id="health"></tbody></table><details><summary id="moreT"></summary><table class="facts"><tbody id="more"></tbody></table></details><p class="note">A good host clock does not prove the clock of a sensor.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal"/></svg>Recent nights</h2><span class="sp"></span><a href="./#nights">View all</a></div><div class="tw" id="recent"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section>
+</div>
+<div class="cols c21">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wave"/></svg><span id="lnTitle">Last night, </span><span class="mono" id="lnName">…</span></h2><span id="lnAudit"></span><span class="sp"></span><a id="lnOpen" href="./#nights" hidden>Open the night</a></div><div class="plot" id="ln"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="leg" id="leg"></div><p class="note">The coverage of each device, not its signal.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg>Recorded</h2></div><div id="recorded"><div class="skel"></div><div class="skel"></div></div><p class="note">“Complete” compares a device with the span of its own file, and not with the night. The strip shows when its data ended.</p></section>
+</div>
+<div class="cols c21">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grid"/></svg>Analyzers for this night</h2></div><div class="apps" id="apps"><div class="skel"></div></div><p class="note">“Opens” says that the input exists. It is not a grade of the result.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-batt"/></svg>Batteries</h2><span class="dim sm">7 days</span></div><div id="batt"><div class="skel"></div><div class="skel"></div></div></section>
+</div>
+</div>
+</div>
+</main>
+</div>
+<script src="workbench-shared.js"></script>
+<script src="workbench.js"></script>
+</body>
+</html>

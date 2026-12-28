@@ -5179,15 +5179,12 @@ async def run_polar(dev: dict, root: str):
                     # is a night that will read as complete and be short.
                     # `rows_lost` is the third leg (§S1): a row the writer REFUSED at `write()` — ENOSPC,
                     # a closed handle — which `rows` no longer counts and `flush_failures` never sees.
+                    # Over ALL files of this device (`writer_health`): a failure is on one file, and the
+                    # next packet of another stream must not hide it.
                     _set(
                         name,
-                        **{
-                            f"rows_{meas}": wr.rows,
-                            # EVERY writer of this link, not `wr` alone: one key served all streams, so a
-                            # healthy ACC packet wrote 0 over the loss of the ECG a moment before.
-                            **writer_health([*writers.values(), hr_writer]),
-                            "last_sample": samples[-1].phone.isoformat(),
-                        },
+                        **writer_health([*writers.values(), hr_writer, arr_wr]),
+                        **{f"rows_{meas}": wr.rows, "last_sample": samples[-1].phone.isoformat()},
                     )
 
                 def on_hr(_sender, data: bytearray):
@@ -6401,6 +6398,7 @@ async def run_muse_athena(dev: dict, root: str):
                         arr_wr.write(arrival, name, "MUSE_FRAME", first_ns, last_ns, n_rec, None)
                     except Exception:  # telemetry must never disturb the data callback
                         pass
+                    _set(name, **writer_health([wr, mot_wr, arr_wr]))
                     _wear_tick(mono)
 
                 def on_ctrl(_c, data):
@@ -6542,7 +6540,8 @@ async def run_muse(dev: dict, root: str):
             # The group id, kept NOW: a session leader's pgid IS its pid, and once the child is reaped
             # `os.getpgid` can no longer tell us which group to sweep.
             pgid = proc.pid
-            _set(name, connected=True, address=addr, tool=tool, last_error=None, file=out)
+            # The child writes its own file, so this daemon has no counter for it: each value is null.
+            _set(name, connected=True, address=addr, tool=tool, last_error=None, file=out, **writer_health([]))
             try:
                 while proc.returncode is None and not _STOP.is_set():
                     try:
@@ -7543,7 +7542,8 @@ def _oxyii_live_frame(cx: _OxyiiLink, r) -> None:
         BUS.push("o2ppg", ppg)
     live = oxyii.parse_live(r[1])
     # Before the no-vitals return, so a ring that is off the finger still reports a write that failed.
-    _set(name, **writer_health([wr, ppgwr, cx.ppg2wr, cx.plethawr, cx.accrawwr]))
+    link_files = [wr, ppgwr, cx.ppg2wr, cx.plethawr, cx.accrawwr, cx.rtcwr, oxyflagwr, oxy_arr_wr]
+    _set(name, **writer_health(link_files))
     if not live:
         return
     frames[0] += 1
@@ -7700,6 +7700,8 @@ def _oxyii_live_frame(cx: _OxyiiLink, r) -> None:
             ),
         )
         _power_observe(name, worn=live["worn"], battery=live["batt"])
+    # After both branches: a ring on the charger still writes its frame log, and that write can fail too.
+    _set(name, **writer_health(link_files))
 
 
 def _oxyii_on_data(cx: _OxyiiLink, _s, d) -> None:
@@ -11093,7 +11095,7 @@ async def host_clock_poller(cfg: dict, root: str | None = None):
             writer.close()
 
 
-async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
+async def rssi_poller(cfg: dict, root: str | None = None):
     """Poll link quality and write the LINK PROVENANCE sidecar.
 
     Two jobs, deliberately decoupled. The RSSI *read* needs a privilege the box may not have (see
@@ -11109,6 +11111,7 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
 
     writer = None
     writer_night = None  # the night_dir the open writer points at — roll a fresh CSV when the date turns
+    writer_radio = None  # the radio its header names — roll a fresh CSV when a failover changes it
     # WHICH RADIO IS CAPTURING, resolved in the ASYNC body and read by the sync roll_writer below.
     # Kept refreshed on the poll loop rather than resolved once: hci indices RE-ENUMERATE (a controller
     # power-cycle swapped hci0/hci2 on 2026-07-18), so a value captured at start can name the wrong
@@ -11120,12 +11123,13 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
         # clock crosses midnight: without this the writer opened at boot keeps appending to the FIRST
         # night's folder forever — one unbounded file that also lands every later night's link data in
         # the wrong (start-date) directory. Returns (writer, night) or (None, None) on failure.
-        nonlocal writer, writer_night
+        nonlocal writer, writer_night, writer_radio
         try:
             night = night_dir(root, _now())
             os.makedirs(night, exist_ok=True)
             if writer:
                 writer.close()
+            writer_radio = ADAPTER
             writer = LinkLogWriter(
                 os.path.join(night, f"Tepna_{_now():%Y%m%d%H%M%S}_LINK.csv"), adapter=ADAPTER, hci=hci_now[0]
             )
@@ -11149,12 +11153,16 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
             _write_link_events(writer, addrs)  # before the pause check: a pause is where the edges are
             if _RECOVER.is_set() or _OXYII_PAUSE.is_set() or _POLAR_PAUSED:
                 continue  # don't poke the radio mid-pull / mid-recovery
-            if log_link and root and night_dir(root, _now()) != writer_night:
+            # A FAILOVER ROLLS THE FILE AS MIDNIGHT DOES. The radio is written ONCE per file, in its header, and
+            # every reader keys a rate on that header — so after a switch the old file went on counting the
+            # NEW radio's reconnects against the old one until the date turned (row
+            # `2026-12-24-a-link-file-keeps-the-old-adapter-after-a-failover`).
+            if log_link and root and (night_dir(root, _now()) != writer_night or writer_radio != ADAPTER):
                 # Re-resolve before rolling: the new file's stamp must name the radio capturing NOW,
                 # not the one that was there at boot. This is the only moment it matters, because the
                 # stamp is written once per file.
                 hci_now[0] = await link_rssi.resolve_hci(ADAPTER, refresh=True) if ADAPTER else None
-                roll_writer()  # midnight crossed — start this night's LINK.csv
+                roll_writer()  # midnight crossed, or another radio captures — start its LINK.csv
             now_mono = _time.monotonic()
             do_rssi = want_rssi and (not idle or now_mono >= next_rssi)
             any_link = got_any = False
@@ -11182,7 +11190,7 @@ async def rssi_poller(adapter_mac, cfg: dict, root: str | None = None):
                     _set(name, rssi=None)  # a stale reading must not linger on a dropped device
                 elif do_rssi:
                     any_link = True
-                    rssi = await link_rssi.read_rssi(adapter_mac, addr)
+                    rssi = await link_rssi.read_rssi(ADAPTER, addr)  # the radio that captures NOW
                     if rssi is not None:
                         got_any = True
                     _set(name, rssi=rssi)  # None included — an unreadable poll is not a reading
@@ -12059,8 +12067,11 @@ def qc_digest_due(now, digest_hour: int, last_sent_date) -> bool:
     return cpap_harvest.due_now(now, digest_hour, last_sent_date, window_h=3)
 
 
-def _wedge_recoveries(root, journal_text):
-    """`[{fired_ms, outcome, detail, error_class}]` — what happened after each wedge-rung firing.
+def _wedge_recoveries(root, journal_text, since_ms=None, until_ms=None):
+    """`[{fired_ms, device, outcome, detail, error_class}]` — what happened after each wedge-rung firing.
+
+    `WEDGEFIRE.csv` holds the fires of all nights, so the row of one night asks for the half-open window
+    `[since, until)`. `device` separates a restart of bluetooth (`cpap`) from a reset of the radio (`cpap-escalation`).
 
     The outcome is DERIVED here rather than read from a stored verdict: the rung restarts bluetooth
     and can take the daemon with it, so a process owing a second write is the one least likely to
@@ -12073,19 +12084,34 @@ def _wedge_recoveries(root, journal_text):
             fires = bluez_wedge.parse_fires(fh.read())
     except OSError:
         return []  # no firing has ever been recorded: nothing to report
+    import cpap_live
+
     obs = []
     for line in str(journal_text or "").splitlines():
         parts = line.split(";")
         if len(parts) < 9:
             continue
+        reached = cpap_live.poll_reached(parts[7])
+        if reached is None:
+            continue  # the row does not say whether the machine answered: it is no evidence of a recovery
         try:
-            obs.append((float(parts[0]), parts[7].strip().lower() not in ("false", "0")))
+            obs.append((cpap_live.finite_number(parts[0]), reached))
         except ValueError:
-            continue  # header or torn row
+            continue  # a torn row, or a stamp that is not a time
     out = []
     for f in fires:
+        if (since_ms is not None and f["fired_ms"] < since_ms) or (until_ms is not None and f["fired_ms"] >= until_ms):
+            continue
         outcome, detail = bluez_wedge.recovery_outcome(f["fired_ms"], obs)
-        out.append({"fired_ms": f["fired_ms"], "outcome": outcome, "detail": detail, "error_class": f["error_class"]})
+        out.append(
+            {
+                "fired_ms": f["fired_ms"],
+                "device": f["device"],
+                "outcome": outcome,
+                "detail": detail,
+                "error_class": f["error_class"],
+            }
+        )
     return out
 
 
@@ -12187,7 +12213,7 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # What the wedge rung did, and whether it worked. This is what will eventually license a
         # therapy ZERO: only a firing whose device never came back establishes "the machine was off"
         # rather than "bluez lost it" — see bluez_wedge.recovery_outcome.
-        recoveries = _wedge_recoveries(root, text)
+        recoveries = _wedge_recoveries(root, text, _since, _until)
         rows = cpap_live.journal_rows(text)
     except OSError:
         pass  # detector off, or journal absent — stays None, i.e. UNKNOWN
@@ -14725,7 +14751,7 @@ async def _cpap_loop(
         # deployments and the privileged branch is simply never entered on the sudo-free one.
         direct = await asyncio.to_thread(cpap_harvest.reachable, base, 5.0)
         guard = None
-        uplink_suspended = False  # set in the associating branch only; the `finally` reads it on both
+        uplink_suspended = None  # None: this run never asked for the radio. The `finally` reads it on both
         if direct:
             log.info("cpap: %s already reachable — harvesting directly, no Wi-Fi association needed", base)
         else:
@@ -14739,19 +14765,32 @@ async def _cpap_loop(
             # no uplink is up, and refuses when there is no saved network to return to.
             uplink_suspended, why = await wifi_uplink.suspend_for_harvest(root)
             log.info("cpap: %s", why)
-            guard = await asyncio.to_thread(cpap_harvest.default_route_dev)
-            ok = await asyncio.to_thread(
-                cpap_harvest.wifi_up,
-                profile,
-                45.0,
-                guard,
-                "ez Share",
-                "88888888",
-                wifi_iface,
-                cpap_harvest.WPA_ADDR,
-                root,
-            )
+            # A raise here must not leave: the resume below ends this run's hold on the radio. While a hold
+            # stays, no later harvest puts the uplink back.
+            try:
+                guard = await asyncio.to_thread(cpap_harvest.default_route_dev)
+                ok = await asyncio.to_thread(
+                    cpap_harvest.wifi_up,
+                    profile,
+                    45.0,
+                    guard,
+                    "ez Share",
+                    "88888888",
+                    wifi_iface,
+                    cpap_harvest.WPA_ADDR,
+                    root,
+                )
+            except Exception as e:  # noqa: BLE001 — the same end as an association that failed
+                log.warning("cpap: the association with the card failed: %r", e)
+                ok = False
             if not ok:
+                # ⚠️ THIS `continue` IS OUTSIDE THE try/finally BELOW, so the uplink restore has to
+                # happen here as well. We suspended it moments ago; leaving by this door without
+                # putting it back is how a card that would not associate becomes a box nobody can
+                # reach — the failure the resume exists to prevent, arrived at through the one path
+                # that skips the resume. It goes FIRST, so no error in the lines below can cost it.
+                _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended, harvest_ok=False)
+                log.info("cpap: %s", rwhy)
                 _st(state="error", detail=f"Wi-Fi profile {profile!r} would not come up safely")
                 job = _cpap_fail_job(root, job, f"Wi-Fi profile {profile!r} would not come up safely")
                 log.warning(
@@ -14772,13 +14811,6 @@ async def _cpap_loop(
                         "consulted": False,
                     }
                 )
-                # ⚠️ THIS `continue` IS OUTSIDE THE try/finally BELOW, so the uplink restore has to
-                # happen here as well. We suspended it moments ago; leaving by this door without
-                # putting it back is how a card that would not associate becomes a box nobody can
-                # reach — the failure the resume exists to prevent, arrived at through the one path
-                # that skips the resume.
-                _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended, harvest_ok=False)
-                log.info("cpap: %s", rwhy)
                 continue
         try:
             res = await asyncio.to_thread(
@@ -14839,13 +14871,15 @@ async def _cpap_loop(
         finally:
             # Only tear down what we brought up. On the direct path there is no association to undo,
             # and calling wifi_down would attack the SYSTEM supplicant on the shared interface.
-            if not direct:
-                await asyncio.to_thread(cpap_harvest.wifi_down, profile, 30.0, wifi_iface, root)
-            # AFTER wifi_down, never before: the card association has to be released before the uplink
-            # can take the same radio back. A no-op unless we actually suspended something, and it runs
-            # whether the harvest succeeded, failed, or raised — see wifi_join.should_resume.
-            _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended)
-            log.info("cpap: %s", rwhy)
+            try:
+                if not direct:
+                    await asyncio.to_thread(cpap_harvest.wifi_down, profile, 30.0, wifi_iface, root)
+            finally:
+                # AFTER wifi_down, never before: the card association has to be released before the uplink
+                # can take the same radio back. A no-op unless we actually suspended something, and it runs
+                # whether the harvest succeeded, failed, or raised — see wifi_join.should_resume.
+                _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended)
+                log.info("cpap: %s", rwhy)
 
         dur = _time.monotonic() - started
         # One reading of the blob, shared with the manual pull in webmon.py (Tern batch 42, H2).
@@ -16769,12 +16803,18 @@ def _as11_clock_offset(root):
     import as11_clock
 
     try:
-        with open(os.path.join(root, "AS11CLOCK.csv"), encoding="utf-8", errors="replace") as fh:
-            got = as11_clock.offset_for_envelope(fh.read())
+        # The end of the file only: this runs on the event loop, at each end of a CPAP session.
+        got = as11_clock.offset_for_envelope(as11_clock.newest_text(os.path.join(root, "AS11CLOCK.csv")))
     except OSError:
         got = None  # the detector never ran, or its sidecar is gone: UNKNOWN
     if not got:
         return ae.ClockOffset.unknown()
+    if got["step"]:
+        log.warning(
+            "AS11 clock: the device clock and the host clock moved apart by %+.1f s in this window; the offset "
+            "is from the rows after that step",
+            got["step"]["moved_sec"],
+        )
     return ae.ClockOffset(got["offset_sec"], got["measured_at_ms"], got["reference"], got["method"])
 
 
@@ -16809,7 +16849,7 @@ def _therapy_end_factory(cbs):
             "compared in L/s despite its name — rename it to flow_eps_lps (same number)"
         )
     else:
-        eps = 0.5
+        eps = cpap_stream.DEFAULT_FLOW_EPS_LPS
     hold = float(ac.get("hold_sec", 120.0))
     log.info("CPAP auto-stop ARMED — stream ends after |flow| <= %.2f L/s for %.0f s", eps, hold)
     return lambda stop_ev: cpap_stream.TherapyEndSink(stop_ev, flow_eps=eps, hold_s=hold)
@@ -18178,7 +18218,8 @@ def _maybe_start_cpap_spool_pull(
                 # `as11_link` holds the one `maxSpoolSize`, and `sync_spool` keeps its round cap.
                 max_spool_size=scfg.get("max_spool_size"),
                 max_bytes=scfg.get("max_bytes"),
-                is_capturing=_either_busy(cpap_ctl._running, also_busy),
+                # BUSY, not _running, as the shadow detector: a start holds the link before `_running` is true.
+                is_capturing=_either_busy(cpap_ctl._busy, also_busy),
                 st=_spool_st,
                 after_therapy_s=after_therapy_s,
                 harvest_hours=harvest_hours,
@@ -18461,9 +18502,15 @@ async def _cpap_connect_any_adapter(
     import ble_discovery
 
     connect = connect or _cpap_ble_connect
+    names: dict[str, str] = {}
+    listed = True
     if adapters is None:
-        adapters = [a.get("mac") for a in (await list_adapters() or []) if a.get("mac") and a.get("up")]
-    order = ble_discovery.discovery_order(pinned, adapters)
+        radios = await list_adapters()
+        listed = radios is not None  # None = not obtained, which is not "no other radio"
+        found = [a for a in (radios or []) if a.get("mac")]
+        names = {a["hci"]: a["mac"] for a in found}
+        adapters = [a["mac"] for a in found if a.get("up")]
+    order = ble_discovery.discovery_order(pinned, adapters, reserved, names)
     attempts, first_exc = [], None
     for adapter in order:
         try:
@@ -18509,7 +18556,7 @@ async def _cpap_connect_any_adapter(
             # today indistinguishable from an ordinary failover in the log. Measured: 28 of 758.
             # This REPORTS; it does not refuse. Refusing would convert those 28 into no CPAP capture
             # at all, which is a data-loss trade only the owner should make (#2170).
-            if reserved and adapter == reserved:
+            if ble_discovery.same_radio(adapter, reserved, names):
                 log.warning(
                     "CPAP discovery used the RESERVED wearables radio %s — "
                     "config reserves it for the wearables and this failover overrides that",
@@ -18523,7 +18570,7 @@ async def _cpap_connect_any_adapter(
     # means the box could not look and nobody would otherwise know.
     import ble_discovery
 
-    absent, why = ble_discovery.absence_verdict(attempts)
+    absent, why = ble_discovery.absence_verdict(attempts, listed)
     if absent:
         log.info("CPAP not found on any adapter — %s", why)
     else:
@@ -18944,22 +18991,16 @@ async def _cpap_ble_connect(
         else _BC(ble_addr, timeout=timeout, disconnected_callback=_on_disconnect)
     )
     await client.connect()
-    rx = bytearray()
+    # THE COUNT MUST REACH A CONSUMER, not a log line. `blestats` publishes into `status.json` `ble`,
+    # which an operator reads directly — the same surface #2670 had to repair after `link`/`offline_op`
+    # counted failures into a dict `snapshot()` could not enumerate. A CRC that fails silently is a
+    # filter that discards data and tells nobody.
+    reader = _L.FigReader(on_bad_crc=lambda kind: blestats.fail("fig_crc", ble_addr, kind))
     q: asyncio.Queue = asyncio.Queue()
 
     def _on_notify(_h, data):
-        rx.extend(bytes(data))
-        while True:
-            # THE COUNT MUST REACH A CONSUMER, not a log line. `blestats` publishes into
-            # `status.json` `ble`, which an operator reads directly — the same surface #2670 had to
-            # repair after `link`/`offline_op` counted failures into a dict `snapshot()` could not
-            # enumerate. A CRC that fails silently is a filter that discards data and tells nobody.
-            r = _L.fig_unframe(bytes(rx), on_bad_crc=lambda kind: blestats.fail("fig_crc", ble_addr, kind))
-            if not r:
-                break
-            vcid, payload, rest = r
-            rx[:] = rest
-            q.put_nowait((vcid, payload))
+        for frame in reader.feed(data):
+            q.put_nowait(frame)
 
     # LEAK GUARD. Everything between `client.connect()` and the RETURN below runs with the BLE link
     # ALREADY OPEN, and the caller's try/finally cannot cover it — the caller has not received the
@@ -19185,6 +19226,9 @@ async def main():
     global ADAPTER
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.yaml")
+    # `vigil.sh` hands VIGIL_HOST over here. A changed copy of the config is the wrong tool for it: the
+    # pairing file stands beside the config, and the monitor page saves its settings into it.
+    ap.add_argument("--web-host", help="the address the monitor binds, in place of `web.host` of the config")
     # WHICH RADIO THIS PROCESS SERVES (PER-DEVICE-ADAPTER-PINNING §3.3b). systemd passes the instance
     # name from `tepna-capture@sena.service` as `%i`. ABSENT => serve every device, i.e. exactly the
     # single-daemon behaviour — the split is opt-in per box, so upgrading the code alone can never
@@ -19323,7 +19367,7 @@ async def main():
             ),
         ),
         ("adapter_watchdog", lambda: adapter_watchdog(ADAPTER, cfg)),
-        ("rssi_poller", lambda: rssi_poller(ADAPTER, cfg, root)),
+        ("rssi_poller", lambda: rssi_poller(cfg, root)),
         ("clock_watchdog", lambda: clock_watchdog(cfg, root)),
         ("host_clock_poller", lambda: host_clock_poller(cfg, root)),
         ("storage_poller", lambda: storage_poller(cfg, root, notifier)),
@@ -19333,6 +19377,8 @@ async def main():
         ("seal_poller", lambda: seal_poller(cfg, root)),
         ("loss_poller", lambda: loss_poller(cfg, root, notifier)),
         ("autopull_poller", lambda: autopull_poller(cfg, root)),
+        # BEFORE the harvest poller: its first card read then waits for a join that is in progress.
+        ("wifi_rejoin", lambda: wifi_uplink.rejoin_at_start(root)),
         ("cpap_poller", lambda: cpap_poller(cfg, root, notifier)),
         ("charger_pull_poller", lambda: charger_pull_poller(cfg, root)),
         ("sd_watchdog", sd_watchdog),
@@ -19426,7 +19472,7 @@ async def main():
     if wcfg.get("enabled", True):
         import webmon
 
-        host, port = web_address(wcfg)
+        host, port = web_address({**wcfg, "host": args.web_host} if args.web_host else wcfg)
         # CPAP live waveform over BLE: opt-in from the monitor's button. The controller does nothing
         # until op("start"), which gates against wearable capture and needs stored credentials, then
         # pushes flow+pressure onto the SAME bus the wearables use so the existing Live-streams grid

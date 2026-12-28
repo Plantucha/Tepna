@@ -2305,7 +2305,22 @@
   // detector B + per-beat SQI + beatConfidence internally. The fused-hat consumer (worker ecgHrMap)
   // calls this after detectPeaks. peaks: A-peak sample indices · t0Ms: recording start (floating).
   function hrConfidence(int16, bp, peaks, fs, t0Ms, beatMs) {
-    if (!peaks || peaks.length < 20) return new Map();
+    /* ∅ AN EMPTY MAP SAYS WHY IT IS EMPTY. The map stays empty here, because its readers count on that
+       shape, and it carries the same own properties as the map of `beatConfidence`. An absent peak list
+       has no count, so `nBeats` is null. There are no keys, so no axis is named. */
+    if (!peaks || peaks.length < 20) {
+      return Object.assign(new Map(), {
+        nBeats: peaks ? peaks.length : null,
+        nSqi: 0,
+        nQBelow: 0,
+        sqiMedian: null,
+        sqiSource: null,
+        calibrated: false,
+        axis: null,
+        axisReason: null,
+        reason: peaks ? 'fewer than 20 beats — no second was graded, so the map is empty' : 'no peak list was given — no second was graded, so the map is empty'
+      });
+    }
     const B = detectPeaksB(bp, fs);
     const times = new Float64Array(peaks.length);
     for (let k = 0; k < peaks.length; k++) times[k] = peaks[k] / fs; // seconds (computeSQI RR-plausibility)
@@ -3306,9 +3321,12 @@
   //      respiratory cycle (Border et al. 2025, arXiv:2507.00597 — RSA minimises
   //      cardiac power; efficient hearts raise HR ~1.5× on inspiration).
   //    · crcPLV              — phase-locking value between the RR oscillation and
-  //      the EDR respiration (model-free CRC strength, arXiv:2508.00773). [0..1]
-  //    · couplingStrength    — CSI-style single-number cardiorespiratory-sync
-  //      index (arXiv:2605.18802), a PLV/RSA composite. [0..1]
+  //      the EDR respiration, 1:1, in 60 s windows. [0..1] NOT the formula of
+  //      arXiv:2508.00773, which takes n:m phases at each heartbeat in windows of
+  //      50 beats and gives no limit. Two series with no link give about 0.2 here.
+  //    · crcLink             — 'shown' when crcPLV is above the same value of 19 copies
+  //      of the record with the breath moved in time, else 'not shown'.
+  //      couplingStrength (65 % PLV, 35 % RSA swing) is retired: no source gave its weights.
   //  EDR = R-peak amplitude modulation (the chest sensor's electrical axis swings
   //  with lung volume). No airflow, no PPG, no extra hardware — just the ECG.
   // ════════════════════════════════════════════════════════════════════════
@@ -3399,18 +3417,99 @@
     for (let i = 0; i < x.length; i++) o[i] = hi[i] - lo[i];
     return o;
   }
-  // narrowband instantaneous phase via quadrature: for x≈A·cos φ, sin φ ≈ −ẋ/ω₀
-  function _narrowPhase(x, fs, f0) {
-    const w0 = 2 * Math.PI * Math.max(0.05, f0),
-      N = x.length,
-      ph = new Float64Array(N);
-    for (let i = 0; i < N; i++) {
-      const xm = i > 0 ? x[i - 1] : x[i],
-        xp = i < N - 1 ? x[i + 1] : x[i];
-      const dx = ((xp - xm) * fs) / 2; // central-difference derivative
-      ph[i] = Math.atan2(-dx / w0, x[i]);
+  /* THE PHASE OF ONE BAND → { c, s }, the cosine and the sine of the phase at each cell.
+     The Fourier transform keeps only the positive frequencies near `f0`, so one inverse transform gives the band and its
+     Hilbert partner together, with no delay. The gain is 1 to `half` Hz from the centre and falls to 0 over the next
+     half of that. The zeros behind the record keep its end from reaching its start through the filter. The helper that
+     stood here took a slope and divided it by the breath rate, so each other rhythm of the signal reached the phase. */
+  function _bandPhase(x, fs, f0, half) {
+    const N = x.length;
+    let L = 1;
+    while (L < N + Math.ceil((2 * fs) / half)) L <<= 1;
+    const re = new Float64Array(L),
+      im = new Float64Array(L);
+    re.set(x);
+    _fft(re, im);
+    for (let k = 0; k < L; k++) {
+      const off = k > 0 && k < L / 2 ? Math.abs((k * fs) / L - f0) / half : Infinity;
+      const g = off <= 1 ? 1 : off < 1.5 ? 0.5 * (1 + Math.cos(2 * Math.PI * (off - 1))) : 0;
+      re[k] *= g;
+      im[k] *= -g; // the conjugate, so the forward transform below is the inverse one
     }
-    return ph;
+    _fft(re, im);
+    const c = new Float64Array(N),
+      sn = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      const a = Math.hypot(re[i], im[i]);
+      // ∅ a signal with no swing in the band has no phase; below the floor the angle is the rounding error of the transform
+      c[i] = a > CRC_MIN_SWING ? re[i] / a : NaN;
+      sn[i] = a > CRC_MIN_SWING ? -im[i] / a : NaN;
+    }
+    return { c, s: sn };
+  }
+  const CRC_MIN_SWING = 1e-6, // in the unit of the signal: far under one ADC count and under each real beat step
+    CRC_HALF_HZ = 0.05, // half width of the band around the breath rate: our own choice, no source
+    CRC_SHIFTS = 19, // the real value above all 19 copies: a chance of 1 in 20 with no link
+    CRC_MIN_SHIFT_S = 120, // the smallest shift, from each end
+    CRC_MIN_WINDOWS = 20; // fewer windows than this, in the record or in a copy, give no verdict
+  /* THE PHASE LOCK OF TWO SIGNALS, WITH THE BREATH MOVED BY `shift` CELLS → the PLV of each window with a vote.
+     The real record is `shift` 0 and goes through this same function, so the chance level scores the value on the page.
+     `mute` marks the cells with no vote, and the marks of the breath move with it. A window across the seam, where the
+     end of the record meets its start, has no vote. */
+  function _plvWindows(br, hr, mute, shift, wN, wStep, from, to) {
+    const M = mute.length,
+      win = [];
+    let leftOut = 0;
+    const re = new Float64Array(M + 1),
+      im = new Float64Array(M + 1),
+      bad = new Int32Array(M + 1);
+    for (let i = 0; i < M; i++) {
+      const j = i >= shift ? i - shift : i - shift + M;
+      const off = mute[i] || mute[j];
+      bad[i + 1] = bad[i] + (off ? 1 : 0);
+      // a muted cell adds nothing, so one bad value cannot reach the sums of the windows behind it
+      re[i + 1] = re[i] + (off ? 0 : hr.c[i] * br.c[j] + hr.s[i] * br.s[j]);
+      im[i + 1] = im[i] + (off ? 0 : hr.s[i] * br.c[j] - hr.c[i] * br.s[j]);
+    }
+    for (let a = from; a + wN <= to; a += wStep) {
+      const b = a + wN;
+      if (bad[b] !== bad[a] || (shift > 0 && a < shift && b > shift)) leftOut++;
+      else win.push({ at: a, plv: Math.hypot(re[b] - re[a], im[b] - im[a]) / wN });
+    }
+    return { win, leftOut };
+  }
+  /* THE CHANCE LEVEL OF THIS RECORD. The breath is moved in a circle by 1/20 to 19/20 of the record, so the copies hold
+     the same two rhythms and no link in time. No random number: one file gives one answer.
+     "Not shown" is never "no link". Two cases make the rule too strict: marked cells take windows from a copy at two
+     places, and a very regular breath (paced breathing) locks again after any shift. */
+  function _crcChance(br, hr, mute, real, wN, wStep, fs) {
+    const M = mute.length,
+      none = { crcLink: null, crcPLVChance: null, crcShareAbove: null, crcShifts: null, crcWindowsMinShift: null };
+    if (M / fs < CRC_MIN_SHIFT_S * (CRC_SHIFTS + 1)) return { ...none, crcLinkReason: 'record under 40 min: 19 shifts of 2 min do not fit' };
+    const few = (n, what) => `too few windows: ${what} keeps ${n} whole windows of 60 s, and the chance level needs ${CRC_MIN_WINDOWS}`;
+    if (real.length < CRC_MIN_WINDOWS) return { ...none, crcLinkReason: few(real.length, 'the record') };
+    const means = [],
+      all = [];
+    let least = Infinity;
+    for (let k = 1; k <= CRC_SHIFTS; k++) {
+      const w = _plvWindows(br, hr, mute, Math.round((k * M) / (CRC_SHIFTS + 1)), wN, wStep, 0, M).win;
+      least = Math.min(least, w.length);
+      if (w.length) means.push(mean(w.map((o) => o.plv)));
+      for (const o of w) all.push(o.plv);
+    }
+    if (least < CRC_MIN_WINDOWS) return { ...none, crcWindowsMinShift: least, crcLinkReason: few(least, 'a shifted copy') };
+    const top = Math.max(...means),
+      p95 = quant(all, 0.95),
+      m = mean(real.map((o) => o.plv));
+    if (!Number.isFinite(top) || !Number.isFinite(m)) return { ...none, crcLinkReason: 'the phase lock is not finite' };
+    return {
+      crcLink: m > top ? 'shown' : 'not shown',
+      crcLinkReason: null,
+      crcPLVChance: +top.toFixed(3),
+      crcShareAbove: +(real.filter((o) => o.plv > p95).length / real.length).toFixed(3),
+      crcShifts: CRC_SHIFTS,
+      crcWindowsMinShift: least
+    };
   }
   /* THE HEIGHT OF EACH BEAT, READ WITH THE SIGN OF THE LEAD → one number per index, or null outside the samples.
      Breathing moves the height of the R peak. With the electrodes the other way round the R peak points down, and the
@@ -3430,7 +3529,9 @@
       return inverted ? -Math.min(...near(c, down)) : Math.max(...near(c, 2));
     });
   }
-  function cardiorespCoupling(nn, tt, int16, refIdx, fs, respHint, epochs) {
+  /* `corrected` (optional): 1 at each interval that the cleaning changed. Such a beat moves the height and the interval at
+     the same moment, which looks like a link, so its cells have no vote. */
+  function cardiorespCoupling(nn, tt, int16, refIdx, fs, respHint, epochs, corrected) {
     const n = nn.length;
     if (n < 60 || !refIdx || refIdx.length < n) return null;
     // 1) EDR — the height of each beat, read with the sign of the lead
@@ -3500,54 +3601,60 @@
        the same change to print the reason instead of a number. */
     const respFromEDR = edrPeriod ? +(60 / edrPeriod).toFixed(1) : null;
     const respFromEDRReason = edrPeriod ? null : 'no dominant EDR period in the 2.5–10 s search band — respiration not recoverable from R-peak amplitude on this record';
-    /* `f0` is an ANALYSIS CENTERING FREQUENCY for the narrow-band phase extraction below, not a
-       surfaced quantity: 0.25 Hz keeps the PLV/coupling path running when the rate is unknown, as it
-       already did for an out-of-range rate. It is deliberately NOT nulled here — that would silently
-       change crcPLV/couplingStrength, a different metric with its own grade, inside a unit about the
-       breath rate. ⚠️ Whether a PLV computed at an ASSUMED centre is itself quotable is a real
-       question and is filed as FOLLOWUPS §1.11, not answered here. */
-    const f0 = respFromEDR != null && respFromEDR >= 6 && respFromEDR <= 24 ? respFromEDR / 60 : 0.25;
-    const phE = _narrowPhase(edrB, FS, f0),
-      phH = _narrowPhase(hrB, FS, f0);
-    // windowed PLV — averaged over 60 s windows so slow respiratory-frequency drift
-    // (the resp rate wanders all night) doesn't wash out a real phase-lock.
-    const wN = Math.max(16, Math.round(60 * FS)),
-      wStep = Math.max(8, Math.round(30 * FS));
-    const localPLV = (s, e) => {
-      let r2 = 0,
-        i2 = 0,
-        c = 0;
-      for (let i = s; i < e; i++) {
-        const d = phH[i] - phE[i];
-        r2 += Math.cos(d);
-        i2 += Math.sin(d);
-        c++;
-      }
-      return c ? Math.sqrt(r2 * r2 + i2 * i2) / c : 0;
-    };
-    /* A WINDOW THAT TOUCHES A DRAWN CELL HAS NO VOTE (Tern #25222, point 2). The grid draws a straight
-       line across a hole, and two straight lines hold no phase. With a hole of 1 h in 4 h the mean fell
-       from 0.956 to 0.733. The count of the windows left out goes beside the mean. */
-    const _drawn = _drawnBefore(_edrG.flag);
-    const _whole = (s, e) => _drawn[e] === _drawn[s];
-    let plvAcc = 0,
-      plvCnt = 0,
-      plvLeftOut = 0,
-      bestPLV = -1,
-      bestS = 0;
-    for (let s = 0; s + wN <= M; s += wStep) {
-      if (!_whole(s, s + wN)) {
-        plvLeftOut++;
-        continue;
-      }
-      const lp = localPLV(s, s + wN);
-      plvAcc += lp;
-      plvCnt++;
-      if (lp > bestPLV) {
-        bestPLV = lp;
-        bestS = s;
-      }
+    /* NO BREATH RATE, NO PHASE LOCK. A missing rate gave 0.25 Hz here, so the value belonged to a frequency that
+       nobody measured (FOLLOWUPS §1.11). */
+    const f0 = respFromEDR != null ? respFromEDR / 60 : null;
+    const wN = Math.round(60 * FS),
+      wStep = Math.round(30 * FS);
+    /* The cells with no vote: a hole and the 20 s beside it, because the filter reaches that far; the two ends of the
+       record for the same reason; and the span of each corrected beat. */
+    const reach = Math.round(FS / CRC_HALF_HZ),
+      mute = new Uint8Array(M);
+    const _mute = (a, b) => mute.fill(1, Math.max(0, a), Math.max(0, Math.min(M, b)));
+    _mute(0, reach);
+    _mute(M - reach, M);
+    for (let i = 0; i < M; i++) if (_edrG.flag[i] === GRID_FLAG.GAP_LONG) _mute(i - reach, i + reach + 1);
+    // the phase reads the measured beats only: a corrected one is bridged, so the filter does not carry it to its neighbours
+    const kept = [];
+    for (let k = 0; k < n; k++) {
+      if (!corrected || !corrected[k]) kept.push(k);
+      else _mute(Math.floor((tt[Math.max(0, k - 1)] - t0) * FS), Math.ceil((tt[Math.min(n - 1, k + 1)] - t0) * FS) + 1);
     }
+    let br = null,
+      hr = null,
+      plvWin = [],
+      plvLeftOut = 0;
+    if (f0 != null && kept.length >= 60) {
+      const at = kept.map((k) => tt[k]);
+      const phaseOf = (y) =>
+        _bandPhase(
+          _interpGrid(
+            at,
+            _detrendMov(
+              kept.map((k) => y[k]),
+              40
+            ),
+            grid
+          ).v,
+          FS,
+          f0,
+          CRC_HALF_HZ
+        );
+      br = phaseOf(amp);
+      hr = phaseOf(hrAbs);
+      const real = _plvWindows(br, hr, mute, 0, wN, wStep, 0, M);
+      plvWin = real.win;
+      plvLeftOut = real.leftOut;
+    }
+    const plvCnt = plvWin.length,
+      plvAcc = plvWin.reduce((a, o) => a + o.plv, 0);
+    let bestPLV = -1,
+      bestS = 0;
+    for (const o of plvWin)
+      if (o.plv > bestPLV) {
+        bestPLV = o.plv;
+        bestS = o.at;
+      }
     /* ∅ ABSENCE IS NULL. `plvCnt === 0` means the record never filled ONE 60 s window, so the
        phase-locking value was never computed. A 0 is the most meaningful PLV there is — "no phase
        lock at all" — so a consumer handed 0 cannot tell an uncoupled record from an unmeasured one.
@@ -3564,11 +3671,19 @@
     const plvReason =
       plv != null
         ? null
-        : plvCnt
-          ? 'the windowed phase-locking value is not finite — a non-finite beat interval reached the phase grid'
-          : plvLeftOut
-            ? 'each 60 s coupling window touches a hole in the beat series — phase locking not computable'
-            : 'no complete 60 s coupling window in the record — phase locking not computable';
+        : f0 == null
+          ? 'no breath rate: ' + respFromEDRReason
+          : plvCnt
+            ? hrAbs.every(Number.isFinite)
+              ? 'the heart rate or the R-peak height has no swing at the breath rate — no phase to compare'
+              : 'the windowed phase-locking value is not finite — a non-finite beat interval reached the phase grid'
+            : plvLeftOut
+              ? 'each 60 s coupling window touches a hole, a corrected beat or an end of the record — phase locking not computable'
+              : 'no complete 60 s coupling window in the record — phase locking not computable';
+    const chance =
+      plv != null && br && hr
+        ? _crcChance(br, hr, mute, plvWin, wN, wStep, FS)
+        : { crcLink: null, crcLinkReason: plvReason, crcPLVChance: null, crcShareAbove: null, crcShifts: null, crcWindowsMinShift: null };
     // 4) RSA amplitude = robust peak-to-trough of the resp-band HR oscillation (the RSA itself),
     // drift- and polarity-proof. Efficiency ratio = inspiratory:expiratory HR (Border 2025).
     /* The amplitude and the mean rate read MEASURED cells only (Tern #25393). A drawn line has no
@@ -3596,17 +3711,13 @@
       : rsaRatio == null
         ? 'expiratory HR floor not positive — inspiratory:expiratory ratio not computable'
         : null;
-    const rsaAmpNorm = rsaAmp == null ? null : Math.min(1, rsaAmp / (0.1 * meanHRabs || 1));
-    /* 65 % of this number IS the PLV, so an absent PLV leaves no coupling strength to publish.
-       `0.65 * null` is 0, which would have published the RSA half alone under the coupling name. */
-    const couplingStrength = plv == null || rsaAmpNorm == null ? null : Math.max(0, Math.min(1, 0.65 * plv + 0.35 * rsaAmpNorm));
     // phase-averaged HR over the BEST-coherence 60 s window (a clean RSA loop for the chart)
     const NB = 16;
     const binSum = new Float64Array(NB),
       binN = new Float64Array(NB);
     for (let i = bestS; i < Math.min(M, bestS + wN); i++) {
-      if (!plvCnt && plvLeftOut) break; // no window had a vote, so there is no best one to draw
-      let ph = phE[i] % (2 * Math.PI);
+      if (!plvCnt || !br) break; // no window had a vote, so there is no best one to draw
+      let ph = Math.atan2(br.s[i], br.c[i]);
       if (ph < 0) ph += 2 * Math.PI;
       const b = Math.min(NB - 1, Math.floor((ph / (2 * Math.PI)) * NB));
       binSum[b] += hrAbsU[i];
@@ -3616,7 +3727,7 @@
     for (let b = 0; b < NB; b++) {
       phaseCurve.push(binN[b] >= 2 ? +(binSum[b] / binN[b]).toFixed(1) : null);
     }
-    // 5) per-epoch PLV (windowed) — drops during CVHR/apnea clusters → CVHR confidence channel
+    // 5) per-epoch PLV (windowed) — a series to look at; a fall confirms no surge
     const epochCRC = [];
     if (epochs && epochs.length) {
       for (const e of epochs) {
@@ -3627,13 +3738,10 @@
         if (s1 - s0 < wN) {
           continue;
         }
-        let acc = 0,
-          cnt = 0;
-        for (let s = s0; s + wN <= s1; s += wStep) {
-          if (!_whole(s, s + wN)) continue;
-          acc += localPLV(s, s + wN);
-          cnt++;
-        }
+        if (!br || !hr) break; // no phase, no series
+        const ew = _plvWindows(br, hr, mute, 0, wN, wStep, s0, s1).win;
+        const cnt = ew.length,
+          acc = ew.reduce((a, o) => a + o.plv, 0);
         /* ∅ The same non-finite window, on the PER-EPOCH series. This push carries no
            `_rmOrNull`, and the surge split averages `ec.plv` with `mean`, so one NaN epoch makes
            `plvDuringSurges` and `plvBaseline` NaN as well. A null would read as 0 through that
@@ -3666,7 +3774,9 @@
       crcPLVReason: plvReason,
       crcWindows: plvCnt,
       crcWindowsLeftOut: plvLeftOut,
-      couplingStrength: _rmOrNull(couplingStrength, 3),
+      ...chance,
+      couplingStrength: null,
+      couplingStrengthReason: 'retired: its weights have no source',
       phaseCurve,
       nbins: NB,
       nGrid: M,
@@ -5900,7 +6010,7 @@
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
-    const crc = cardiorespCoupling(nn, tt, int16, nnRef, fs, spec.respRate, epochs);
+    const crc = cardiorespCoupling(nn, tt, int16, nnRef, fs, spec.respRate, epochs, nnCorr);
     if (crc && crc.epochCRC.length && cvhr.events.length) {
       const surgeMin = cvhr.events.map((e) => e.sec / 60);
       const sIn = [],
@@ -8700,18 +8810,26 @@
             /* The 60 s windows behind the mean, and the ones that a hole in the beats took out of it. */
             crcWindows: r.crc.crcWindows,
             crcWindowsLeftOut: r.crc.crcWindowsLeftOut,
-            couplingStrength: r.crc.couplingStrength,
+            // 'shown' | 'not shown' | null with a reason; the highest value and the smallest window count of the 19 copies
+            crcLink: r.crc.crcLink,
+            ...(r.crc.crcLinkReason ? { crcLinkReason: r.crc.crcLinkReason } : {}),
+            crcPLVChance: r.crc.crcPLVChance,
+            crcShareAbove: r.crc.crcShareAbove,
+            crcShifts: r.crc.crcShifts,
+            crcWindowsMinShift: r.crc.crcWindowsMinShift,
+            couplingStrength: null,
+            couplingStrengthReason: r.crc.couplingStrengthReason,
             plvDuringSurges: r.crc.plvDuringSurges,
             plvBaseline: r.crc.plvBaseline,
             perEpochPLV: r.crc.epochCRC,
             method: 'EDR (R-peak amplitude modulation) ⟷ RR coupling — ECG-only, no airflow/PPG',
             refs: {
               rsaEfficiency: 'Border et al. 2025 arXiv:2507.00597 (RSA minimises cardiac power; ~1.5× insp HR optimum)',
-              crcPLV: 'arXiv:2508.00773 (model-free CRC via phase-locking value)',
-              couplingStrength: 'arXiv:2605.18802 (CSI cardiorespiratory-coupling index)'
+              crcPLV: 'in-house: 1:1 phase in 60 s windows. arXiv:2508.00773 is related and differs: n:m phases at each heartbeat, windows of 50 beats, no limit given',
+              crcLink: 'in-house: crcPLV above all 19 copies with the breath moved in a circle by 1/20 to 19/20 of the record; band ± 0.05 Hz around the breath rate, no published source for the width'
             },
             interpretation:
-              'rsaEfficiencyRatio = insp:exp HR ratio (higher = stronger RSA). crcPLV & couplingStrength ∈ [0,1]; both drop during CVHR/apnea clusters (plvDuringSurges < plvBaseline) → a CVHR confidence channel. All derived from existing pipeline outputs — zero new sensors.'
+              'rsaEfficiencyRatio = insp:exp HR ratio (higher = stronger RSA). crcPLV ∈ [0,1], with no target: a record with no link also gives a value, and crcPLVChance is the highest that chance gave on this record. crcLink is not a finding on one night: chance alone shows a link in 1 of 20. crcShareAbove is near 0.05 by chance. plvDuringSurges against plvBaseline does not confirm or rule out a surge. All derived from existing pipeline outputs — zero new sensors.'
           }
         : null,
       morphology: r.morph
@@ -9178,6 +9296,8 @@
     mainWaveDirection,
     detectOriented,
     cardiorespCoupling,
+    plvWindows: _plvWindows, // the one phase-lock function of the record and its moved copies
+    crcChance: _crcChance, // the chance level and its four refusals
     dfaAlpha1,
     dfaAlpha2,
     sampEn,
@@ -9227,7 +9347,8 @@
     var nsCol = null,
       ecgCol = null,
       msCol = null, // the column the header names `[ms]`; null when it names none
-      sawFirstRow = false;
+      sawFirstRow = false,
+      uvPerUnit = 1;
     var openBack = null; // the step back whose next row has not come yet
     /* ∅ THE DROP COUNTER AND THE STEP IT MUST NOT BE SPENT AS. A data row the sample column refuses
        is skipped, and before this counter a file that lost rows published the same shape as a file
@@ -9276,16 +9397,24 @@
            a ~2.8e6 value clamped to the +32767 rail, a full-scale sample the device never emitted.
            A named column cannot slide, and a row too short to hold it is a drop with a reason.
            Returned rather than only remembered, because the caller owns the cell read. */
+        /* THE UNIT TRAVELS WITH THE COLUMN. A header with `[mV]` or `[V]` was read as µV, so a beat of
+           1 mV became 1 µV and no message said so. */
         for (var ec = 0; ec < cols.length; ec++) {
           var eh = String(cols[ec] == null ? '' : cols[ec])
             .trim()
             .toLowerCase();
-          if (/\becg\b/.test(eh) || /\[(u|\u00b5|\u03bc)v\]/.test(eh)) {
+          var eu = /[[(]\s*(n|u|\u00b5|\u03bc|m|)v\s*[\])]/.exec(eh);
+          if (/\becg\b/.test(eh) || eu) {
             ecgCol = ec;
+            if (eu) uvPerUnit = { n: 1e-3, m: 1e3, '': 1e6 }[eu[1]] || 1;
             break;
           }
         }
         return ecgCol;
+      },
+      // The sample in µV. A header that names no unit keeps µV, the unit of both known writers.
+      toUv: function (v) {
+        return v * uvPerUnit;
       },
       /* Called for a DATA row the caller could not read a sample from. `kind` is `'short'` when the
          row cannot hold the named sample column at all and `'sample'` when the cell is there and
@@ -10885,7 +11014,7 @@
         } else scan.dropped(tooShort ? 'short' : 'sample');
         continue;
       }
-      push(Math.max(-32768, Math.min(32767, Math.round(v))));
+      push(Math.max(-32768, Math.min(32767, Math.round(scan.toUv(v)))));
       scan.row(p, n);
     }
     var t = ecgTimingResolve(scan.done());
@@ -11803,8 +11932,8 @@
   //  the O2Ring .dat session_id — so `envelopeRef` is null WITH that reason, never a fabricated ref.
   //  code identity: `opts.code` ONLY. This DSP is BORN-CLEAN (the purity gate holds it DOM-free, unlike
   //  OxyDex's allow-listed file), so it never reads the bundle's <html data-manifest-hash> stamp itself —
-  //  the APP layer (ecgdex-app.js exportGanglior) and the regen tool read the stamp and pass it in; a
-  //  headless source-module run passes nothing and gets `code: null` + reason, loudly.
+  //  `hostCode` in signal-orchestrate.js (Data Unifier, OverDex) and the regen tool pass it in. ECGDex.html
+  //  passes nothing: it drops these blocks. A caller that passes nothing gets `code: null` + the reason.
   // ═══════════════════════════════════════════════════════════════════════════
   function ecgBuildMeasurementBlocks(r, opts) {
     opts = opts || {};
@@ -11861,8 +11990,7 @@
         uncertaintyReason: 'not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)'
       };
       if (code == null)
-        b.codeReason =
-          'no bundle identity passed (headless source-module run) — the app reads <html data-manifest-hash/data-compute-hash> and passes opts.code; the regen tool passes the shipped bundle\u2019s';
+        b.codeReason = 'no bundle identity: the caller passed no opts.code — a built page gives its data-manifest-hash and data-compute-hash, and the regen tool gives those of the shipped bundle';
       return b;
     };
     /* ∅ THE ECTOPY FIGURES REACH A GOLDEN. They were computed, rendered, and selected into NOTHING

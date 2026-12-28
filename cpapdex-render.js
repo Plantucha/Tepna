@@ -348,6 +348,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var span = _cpScoredSpan(nm);
     return (
       (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) +
+      // The colour uses the limits for adults. Children have lower limits, and the app asks for no age.
+      (bandOf('residualAHI', nm.residualAHI) === 'neutral' ? '' : ' \u00b7 limits for adults') +
       _cpOffMask(nm, ' \u00b7 ') +
       _cpUnmeasuredClause(night) +
       _cpEventOnlyClause(night)
@@ -818,11 +820,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
       : '<canvas class="chart" data-chart="ahi" style="width:100%;height:150px;display:block;margin:4px 0 8px"></canvas>' +
         '<div class="legend-row">' +
         evBadge('residualAHI') +
-        'events in each hour from the start of the night · <span style="color:var(--green)">green &lt;5</span> · <span style="color:var(--amber)">amber 5–15</span> · <span style="color:var(--red)">red ≥15</span> · gray: no full hour of scored mask-on time, so no band</div>' +
+        'events in each hour from the start of the night · <span style="color:var(--green)">green &lt;5</span> · <span style="color:var(--amber)">amber 5–15</span> · <span style="color:var(--red)">red ≥15</span> · limits for adults · gray: no full hour of scored mask-on time, so no band</div>' +
         _cpOffMaskNote(night);
     return (
       '<div class="card">' +
-      cardHead('Residual Events', 'device-scored EVE/CSL · the airflow ground truth', 'residualAHI') +
+      cardHead('Residual Events', 'device-scored EVE/CSL', 'residualAHI') +
       chart +
       _cpUnknownAnnotations(nm) +
       '<div class="metric-grid" style="margin-top:14px">' +
@@ -1159,13 +1161,22 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return '<div class="card">' + cardHead('Cross-Metric Read', 'does the story hang together?', 'residualAHI') + rows + '</div>';
   }
 
+  /* The counts of the pill are those of the file that is cut, and the pill names that file. A header with
+     no record count gives no total, so the pill then shows no share. */
+  var CP_CUT_FILE = { PLD: 'pressure file', BRP: 'flow file', SA2: 'oximeter file' };
+  function _cpCutPill(s) {
+    if (!s.truncated) return '';
+    var c = s.cutFile || s;
+    var share = c.numRecords > c.recordsRead ? ' ' + c.recordsRead + '/' + c.numRecords : '';
+    return ' <span class="pill pill-yellow">partial' + (CP_CUT_FILE[c.file] ? ' ' + CP_CUT_FILE[c.file] : '') + share + '</span>';
+  }
   function sessionsCard(night) {
     var rows = (night.sessions || [])
       .map(function (s, i) {
         var gap = (night.offMaskGaps || []).filter(function (g) {
           return g.afterIdx === i;
         })[0];
-        var trunc = s.truncated ? ' <span class="pill pill-yellow">partial ' + s.recordsRead + '/' + s.numRecords + '</span>' : '';
+        var trunc = _cpCutPill(s);
         var line =
           '<div class="sess-row">' +
           '<span class="sess-tag">S' +
@@ -1818,6 +1829,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var ahiBand = bandOf('residualAHI', ahi),
       ahiText = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
     var color, tier, note;
+    // The three control words come from the limits for adults, and each of the three says so.
+    var adults = ' The limits are for adults.';
     var leak = _cpLeakState(nm);
     if (ahi == null || !isFinite(ahi)) {
       color = 'neutral';
@@ -1858,7 +1871,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       if (leak === 'within') {
         color = 'good';
         tier = 'Well-controlled';
-        note = ahiTxt + ', large leak ' + fband('largeLeakPct', nm.largeLeakPct, 1) + '%. The machine counted few events.';
+        note = ahiTxt + ', large leak ' + fband('largeLeakPct', nm.largeLeakPct, 1) + '%. The machine counted few events.' + adults;
       } else if (leak === 'large') {
         color = 'warn';
         tier = 'Control not certain';
@@ -1875,11 +1888,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
     } else if (ahiBand === 'warn') {
       color = 'warn';
       tier = 'Borderline control';
-      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.' + _cpLeakTail(nm, leak);
+      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.' + adults + _cpLeakTail(nm, leak);
     } else {
       color = 'bad';
       tier = 'Poorly controlled';
-      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.' + _cpLeakTail(nm, leak);
+      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.' + adults + _cpLeakTail(nm, leak);
     }
     if (ahi != null && isFinite(ahi)) note += _cpOffMask(nm, ' The device also scored ') + (_cpOffMask(nm, '') ? '.' : '');
     var css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'bad' ? 'var(--status-concern)' : 'var(--blue)';
@@ -2384,11 +2397,15 @@ import { CpapDsp } from './cpapdex-dsp.js';
       /* The same order as the hero (Tern #29240): an AHI that cannot exist has no word, then the 4 h
          floor, then the leak decides what a low count is worth. */
       var band = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
+      var word = band;
       var leakSt = _cpLeakState(m);
       if (band && (m.usageHours == null || !isFinite(m.usageHours))) band = 'no control word, the hours of use are absent';
       else if (band && m.usageHours < 4) band = 'no control word below 4 h of use';
       else if (bandOf('residualAHI', ahi) === 'ok' && leakSt !== 'within') band = leakSt === 'large' ? 'count not certain, large leak' : 'leak not measured, count not certain';
-      finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + _cpOffMask(m, '; ') + '.');
+      finding(
+        'residualAHI',
+        'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + _cpOffMask(m, '; ') + '.' + (word && band === word ? ' The limits are for adults.' : '')
+      );
     }
     if (bandOf('largeLeakPct', m.largeLeakPct) === 'bad')
       finding('largeLeakPct', 'Large-leak ' + fband('largeLeakPct', m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
@@ -2432,7 +2449,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
       );
     }
     h += '<div class="ccl-kpis">';
-    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5' + _cpOffMask(m, ' \u00b7 '), bandOf('residualAHI', m.residualAHI));
+    if (m.residualAHI != null)
+      h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5 for adults' + _cpOffMask(m, ' \u00b7 '), bandOf('residualAHI', m.residualAHI));
     if (m.obstructiveIndex != null) h += kpi('obstructiveIndex', 'Obstructive', fband('obstructiveIndex', m.obstructiveIndex, 1) + '/hr', 'OA/hr', bandOf('obstructiveIndex', m.obstructiveIndex));
     if (m.centralIndex != null) h += kpi('centralIndex', 'Central', fband('centralIndex', m.centralIndex, 1) + '/hr', 'CA/hr', bandOf('centralIndex', m.centralIndex));
     if (m.periodicBreathingPct != null)

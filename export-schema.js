@@ -191,6 +191,8 @@
       'ambulatory',
       'activityScore',
       'coverage',
+      // how the recording ended: a state, a reason and a basis, each one word of a fixed form
+      'ending',
       'coveragePct',
       'channel',
       'site',

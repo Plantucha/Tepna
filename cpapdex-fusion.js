@@ -397,6 +397,24 @@
     });
     return segs.length > 1 ? DexExport.coverageFromSegments(segs, { source: 'therapy-sessions' }) : null;
   }
+  /* HOW THE NIGHT ENDED (`recording.ending`, #29209). The part that started last gives the state. The block
+     moves no number. A part with no statement, such as a night that an older version stored, is unknown. */
+  function _ending(s) {
+    return (s && s.ending) || { state: 'unknown', reason: null, basis: null };
+  }
+  function _nightEnding(night) {
+    var parts = night.sessions || [];
+    // a part with no start can be the last one, so a night of more parts than one has no known end
+    var placed = parts.every(function (s) {
+      return typeof s.t0Ms === 'number' && isFinite(s.t0Ms);
+    });
+    if (parts.length > 1 && !placed) return _ending(null);
+    return _ending(
+      parts.reduce(function (last, s) {
+        return !last || s.t0Ms > last.t0Ms ? s : last;
+      }, null)
+    );
+  }
   function cpapBuildExport(night, opts) {
     if (!night) return null;
     // RICH ONLY: a caller that does not ask gets the same bytes as before the key existed.
@@ -450,7 +468,8 @@
         startEpochMs: night.t0Ms, // floating t0Ms (first session)
         /* CPAP-CLOCK-CONSUMER §4: which clock these stamps are on. Always written: a night with no
            companion states rung "none" and its reason, so a reader never takes the device clock for
-           real time by default. On rung 1 or 2 every tMs / t below is already on the host axis. */
+           real time by default. Each tMs / t below stays on the device clock on every rung: this export
+           declares the shift and does not apply it. On rung 1 or 2 the consumer adds `shiftMs` one time. */
         clockAlignment: night.clockAlignment || (D && D.nightClockAlignment ? D.nightClockAlignment(night.sessions) : null),
         // Declare the recording's WALL-CLOCK SPAN so the Integrator can place a window on this leg even
         // when the night scored ZERO events. NODE-EXPORT-RECORDING-DURATION brief: without a duration key,
@@ -485,8 +504,11 @@
             usageHours: s.usageHours,
             mode: s.mode,
             truncated: s.truncated,
+            ending: _ending(s),
             recordsRead: s.recordsRead,
             numRecords: s.numRecords,
+            // The two counts above are those of one file. A partial session names the file that is cut.
+            ...(s.truncated && s.cutFile ? { cutFile: s.cutFile } : {}),
             /* ∅ CEX-1 — the count of this session's events that left with `tMs: null`. */
             nEventsUnplaced: _sessionUnplaced(s),
             oximeter: s.oximetry && s.oximetry.available ? 'connected' : s.oximetry ? s.oximetry.reason : 'absent'
@@ -495,6 +517,7 @@
         ...(function (cov) {
           return cov ? { coverage: cov } : {};
         })(_sessionCoverage(night)),
+        ending: _nightEnding(night),
         offMaskGaps: (night.offMaskGaps || []).map(function (g) {
           return { afterSession: g.afterIdx, gapMin: g.gapMin };
         }),

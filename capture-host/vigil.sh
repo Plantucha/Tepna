@@ -39,16 +39,12 @@ read_web() {  # $1 = host|port
 WEB_HOST="$(read_web host)"; WEB_HOST="${WEB_HOST:-127.0.0.1}"
 WEB_PORT="$(read_web port)"; WEB_PORT="${WEB_PORT:-8760}"
 
-# --- optional LAN exposure via a throwaway config (never edits the repo config) ------------
-if [ -n "${VIGIL_HOST:-}" ]; then
-  TMPCFG="$(mktemp "${TMPDIR:-/tmp}/vigil-config.XXXXXX.yaml")"
-  awk -v h="$VIGIL_HOST" '
-    /^[^[:space:]#]/ { inweb = ($0 ~ /^web:/) }
-    inweb && /^[[:space:]]*host:/ { sub(/host:[[:space:]]*.*/, "host: " h) }
-    { print }
-  ' "$CONFIG" > "$TMPCFG"
-  CONFIG="$TMPCFG"; WEB_HOST="$VIGIL_HOST"
-fi
+# --- optional LAN exposure (never edits the repo config) -----------------------------------
+# The daemon gets the address as `--web-host` and reads the ONE config. It used to run off a changed COPY
+# of it, which held every secret (residue 2026-12-25-vigil-sh-leaves-a-config-copy-in-the-temporary-folder).
+# The daemon also takes the folder of its config for the CPAP pairing file, and the monitor page saves its
+# settings into that config: with a copy, the pairing was not found and `stop` lost both.
+[ -n "${VIGIL_HOST:-}" ] && WEB_HOST="$VIGIL_HOST"
 
 lan_ip() {
   ip -4 route get 1.1.1.1 2>/dev/null \
@@ -92,8 +88,7 @@ is_vigil() {  # $1 = pid
   args="$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" || return 1
   case "$args" in *capture.py*) ;; *) return 1 ;; esac
   # Pin to OUR checkout, not just any capture.py on the box. The cwd (not the config path) is the right
-  # discriminator: `VIGIL_HOST=… start` runs the daemon off a throwaway temp config, so a later stop that
-  # matched on $CONFIG would fail to recognise the very process it just launched.
+  # discriminator: a daemon that somebody started with another VIGIL_CONFIG is still the one to stop.
   # A cwd that cannot be read is NOT a match. This used to accept an empty cwd ("unreadable, so do not
   # convict"), and that is the hole a concurrent run falls through: `running()`'s pgrep fallback lists a
   # pid whose process is mid-exit, readlink on its /proc cwd fails, and the empty string passed — so a
@@ -142,12 +137,12 @@ start() {
   #    pid, so the number in the file is the daemon's, fork or no fork.
   #
   # </dev/null so the daemon never holds the caller's stdin.
-  # shellcheck disable=SC2016  # The single quotes are the POINT, per (2) above: $$/$1/$2/$3 must be
+  # shellcheck disable=SC2016  # The single quotes are the POINT, per (2) above: $$/$1/$2/$3/$4 must be
   # expanded by the INNER `sh -c`, not by this shell. Double quotes would substitute our own pid and
   # our own positional args at build time, so the pidfile would name the wrapper — the exact corpse-pid
-  # bug this construction exists to fix. The values are passed as `_ "$PIDFILE" "$PY" "$CONFIG"`.
-  ( cd "$VIGIL_DIR" && setsid --fork sh -c 'echo $$ >"$1"; exec "$2" capture.py --config "$3"' \
-      _ "$PIDFILE" "$PY" "$CONFIG" >"$LOGFILE" 2>&1 </dev/null )
+  # bug this construction exists to fix. The values are passed as `_ "$PIDFILE" "$PY" "$CONFIG" "$VIGIL_HOST"`.
+  ( cd "$VIGIL_DIR" && setsid --fork sh -c 'echo $$ >"$1"; exec "$2" capture.py --config "$3" ${4:+--web-host "$4"}' \
+      _ "$PIDFILE" "$PY" "$CONFIG" "${VIGIL_HOST:-}" >"$LOGFILE" 2>&1 </dev/null )
   # wait (≤15s) for the web port to come up
   for _ in $(seq 1 30); do
     if ss -ltn 2>/dev/null | grep ":${WEB_PORT} " >/dev/null \

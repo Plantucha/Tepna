@@ -181,7 +181,7 @@ column — `/tmp` is a 30 GB tmpfs invisible to `ps`. Deleting orphans there is 
 
 ### 5 · Landing → skill `land-through-the-queue` (read it before you open or land a PR)
 
-Mergify merges; the walker undrafts (never a person); an author PR carries **no build output** (check 10, BLOCKING); WIP cap ≤ 8 non-draft PRs (owner, 2026-12-02; was 4); one open PR per coder; `node tools/wt-done.mjs <path>` after the merge.
+Mergify merges; the walker undrafts (never a person); an author PR carries **no build output** (check 10, BLOCKING); WIP cap ≤ 8 non-draft PRs (owner, 2026-12-02; was 4); five open PRs per bird, drafts included (owner, 2026-12-27; was 1; `tools/pr-caps.mjs`); `node tools/wt-done.mjs <path>` after the merge.
 
 ### 6 · Tokens: the window is the cost (owner, 2026-10-11; brief TOKEN-DIET-2026-10-11)
 

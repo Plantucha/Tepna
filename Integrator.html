@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="77fd10e64199" data-compute-hash="97999c8c9484"><head>
+<html lang="en" data-manifest-hash="6329e5863711" data-compute-hash="8d9318eb50b7"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,10 +9,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AId+tT1OZWRr6FLqnFyA0KIL6Oyj4FAoToF+d0dLIGY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FjqrJgbWgBkjRtHYBHbZUG18VocHagOhjH2Kf7rN3KY=' 'sha256-Fu3hbSN+POYJ6NtooVoVPTXqaqhwZQNFNQe+PpBwab8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-SKRP+xYWZss/kBJimHHZsOoB4st0Nj7s7wmV0K72bZc=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-COD77TTgtPBiKLz7MZ2jem8rk+MGSmrHGGpHH4fpjg0=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fu3hbSN+POYJ6NtooVoVPTXqaqhwZQNFNQe+PpBwab8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nCn+iAXAKoFHRdcI7TvfHBU9YgNjsAtqYgCCb0DhyBQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>Integrator · Fusion Layer · v5.0.0</title>
+<title>Integrator · Fusion Layer · v5.1.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -2905,7 +2905,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
   <aside class="sidebar">
     <div class="logo">
       <div class="logo-badge" style="background:linear-gradient(135deg,#3DE0D0,#58A6FF);display:flex;align-items:center;justify-content:center;font-weight:800;color:#041014;"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
-      <div><div class="logo-title">Integrator</div><div class="logo-sub">v5.0.0 · Fusion Layer · Ganglior</div></div>
+      <div><div class="logo-title">Integrator</div><div class="logo-sub">v5.1.0 · Fusion Layer · Ganglior</div></div>
     </div>
     <hr class="sidebar-logo-rule">
     <nav>
@@ -3869,6 +3869,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       'ambulatory',
       'activityScore',
       'coverage',
+      // how the recording ended: a state, a reason and a basis, each one word of a fixed form
+      'ending',
       'coveragePct',
       'channel',
       'site',
@@ -9466,6 +9468,7 @@ function adaptEnvelopeNode(json, node, filename) {
          segmentsOverlap). Null for every node that records continuously, which is all of them today
          except HRVDex — the envelope path is unchanged for those. */
       coverage: (json.recording && json.recording.coverage) || null,
+      .../** @type {any} */ (_endingOf(json.recording) ? { ending: _endingOf(json.recording) } : {}),
       /* FINISHED-WORK-IMPROVEMENTS §A 2b — RTC verification fields the source node's export declares
          when a `*_rtclog.csv` sidecar was matched (see 2a in oxydex-dsp.js). Carried onto the rec so
          the clock-skew path can DECLARE (not silently correct) a large `|rtcOffsetS|` as a finding
@@ -10336,6 +10339,7 @@ function adaptOxyDex(json, filename) {
     }
     // §8 — consume the per-instance lineage where the night carries it; a legacy night adds no key.
     var _meas = consumeMeasurements(n, { odi4: summary.odi4, meanSpo2: summary.meanSpo2, hypoxicBurden: summary.hypoxicBurden, t90: stats.t90pct != null ? stats.t90pct : null });
+    var _end = _endingOf(n) || (nights.length === 1 && json && !Array.isArray(json) ? _endingOf(json.recording) : null);
     recs.push({
       uid: 'OxyDex@' + (t0Ms || 'n' + ni),
       node: 'OxyDex',
@@ -10357,6 +10361,7 @@ function adaptOxyDex(json, filename) {
          a 2-segment night read as recordedFrac 1. A multi-night export declares no top-level block
          (oxydex-app.js `_aCov`), so the top-level read is single-night only. */
       coverage: n.coverage || (nights.length === 1 && json && !Array.isArray(json) && json.recording && json.recording.coverage) || null,
+      ...(_end ? { ending: _end } : {}),
       // The declared clock fields, on the single-night rule that `coverage` above follows.
       timingSource: _clk.timingSource,
       rtcOffsetS: _clk.rtcOffsetS,
@@ -10491,6 +10496,20 @@ var SUMMARY_RANGE = (function () {
   add(0, Infinity, 'glucoseCV lfhf hypoxicBurden movementIndex cvhrEvents wakeMin stagedSleepMin unstagedMin');
   return t;
 })();
+/* HOW A RECORDING ENDED (Tern #29209, Kestrel #29211). A node may write `recording.ending` with `state`
+   (complete, interrupted, unknown), `reason` and `basis`. It moves no number, no weight and no grade.
+   Null when the envelope has no such block. A state that is not in the list reads as unknown, and
+   `complete` needs a basis: a node says it only when the device or the capture host said it. */
+function _endingOf(rec) {
+  var e = rec && rec.ending;
+  if (!e || typeof e !== 'object') return null;
+  var word = function (v) {
+    return typeof v === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(v) ? v : null;
+  };
+  var basis = word(e.basis),
+    state = e.state === 'interrupted' || (e.state === 'complete' && basis) ? e.state : 'unknown';
+  return { state: state, reason: state === 'interrupted' ? word(e.reason) : null, basis: basis };
+}
 /* The smallest and the largest number of a list of any length. `Math.min.apply` throws a RangeError at
    about 130,000 values, and a list of one item per event or per window can be longer (#29270). */
 function _minOf(list) {
@@ -12050,7 +12069,8 @@ function _deviceScoredAuthority(recs, confirmedIndex, ringRecs) {
     ahi: dev,
     reason: nights.length ? null : unknown ? 'cpap-window-unknown' : 'no-cpap-night-overlap',
     nights: nights.map(function (n) {
-      return { startMs: n.startMs, ahi: n.ahi, overlapMin: n.overlapMin };
+      var stop = n.rec.ending && n.rec.ending.state === 'interrupted' ? n.rec.ending : null;
+      return { startMs: n.startMs, ahi: n.ahi, overlapMin: n.overlapMin, ...(stop ? { ending: stop } : {}) };
     }),
     components: {
       central: cs.centralIndex != null ? cs.centralIndex : null,
@@ -24195,6 +24215,47 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return { value: '—', why: why };
   }
 
+  /* HOW THE RECORDING ENDED (`recording.ending`, Tern #29209). A file with no such block says "not stated",
+     and it never reads as complete. Only an interruption draws a note. The state changes no number. */
+  var END_WHY = {
+    'daemon-stop': 'the capture program stopped',
+    cancelled: 'the capture was cancelled',
+    stalled: 'the device sent no more data',
+    'storm-hold': 'the capture paused after too many lost connections',
+    error: 'an error of the capture program',
+    'adapter-recover': 'the Bluetooth adapter started again',
+    paused: 'the capture was paused',
+    'link-lost': 'the connection was lost'
+  };
+  /* A bad copy of a whole recording gives the same block as a loss of power. So this one text speaks of the
+     file, and it never says that the device stopped (Tern #29604). */
+  function _endCut(e) {
+    return e.reason === 'file-cut-short' ? 'the file is cut short' : null;
+  }
+  function _endStop(e) {
+    if (!e || e.state !== 'interrupted') return null;
+    if (_endCut(e)) return _endCut(e);
+    return 'stopped early: ' + (e.reason == null ? 'the file gives no reason' : Object.prototype.hasOwnProperty.call(END_WHY, e.reason) ? END_WHY[e.reason] : e.reason.replace(/-/g, ' '));
+  }
+  function _endText(r) {
+    var e = r && r.ending;
+    return 'End of recording: ' + (!e ? 'not stated' : e.state === 'complete' ? 'complete' : _endStop(e) || 'unknown');
+  }
+  /* One line above the results for each recording that stopped early. */
+  function _endNotes(recs) {
+    return (recs || [])
+      .filter(function (r) {
+        return _endStop(r.ending);
+      })
+      .map(function (r) {
+        return (
+          '<div class="warn-row">⚠ ' +
+          esc(nodeLabel(r) + ', ' + (r.dateStr || 'date unknown') + ', ' + _endStop(r.ending)) +
+          '. Each result from this recording covers only the time before that.</div>'
+        );
+      })
+      .join('');
+  }
   /* OxyDex takes a fall out of its rates and its events when its self-gate reads it as an artifact. A true
      deep fall can be one of them, so each surface that counts falls names the number (Tern #29221). */
   function _leftOutText(n) {
@@ -24212,7 +24273,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
      drop count prints beside it. A `null` count means no adapter counted on that path, and branch 2
      of the OxyDex adapter publishes its own `summary.undatedEvents`, which prints here too. */
   function _chipDrops(r) {
-    var out = '';
+    var out = _endStop(r && r.ending) ? ' <span class="chip-warn">· ' + esc(_endStop(r.ending)) + '</span>' : '';
     var d = r && r.nEventsDropped;
     if (d && typeof d.total === 'number' && isFinite(d.total) && d.total > 0) {
       out += ' <span class="chip-warn">· ' + d.total + ' unstamped' + (d.perFile ? ' in this file' : '') + '</span>';
@@ -24251,7 +24312,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           var win = w ? D.fmtClock(w.startMs) + '–' + D.fmtClock(w.endMs) : 'date unknown';
           var dot = '<span class="chip-dot" style="background:' + D.nodeColor(r.node) + '"></span>';
           return (
-            '<div class="node-chip" data-i="' +
+            '<div class="node-chip" title="' +
+            esc(_endText(r)) +
+            '" data-i="' +
             i +
             '">' +
             dot +
@@ -24467,9 +24530,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (!aa.nights || aa.nights.length < 2) return '';
     return aa.nights
       .map(function (n) {
-        return D.fmtDateTime(n.startMs) + ': ' + n.ahi + '/h, ' + n.overlapMin + ' min in common';
+        return D.fmtDateTime(n.startMs) + ': ' + n.ahi + '/h, ' + n.overlapMin + ' min in common' + (_endStop(n.ending) ? ', ' + _endStop(n.ending) : '');
       })
       .join(' \u00B7 ');
+  }
+  /* The stop of the one CPAP night that gives the AHI. With more nights, the list above names each stop. */
+  function _deviceAhiStop(aa) {
+    var e = aa.nights && aa.nights.length === 1 ? aa.nights[0].ending : null;
+    var stop = _endStop(e);
+    return !stop ? '' : _endCut(e) ? 'CPAP recording: ' + stop : 'The CPAP recording ' + stop;
   }
   function _apneaGapText(aa) {
     var g = aa.residualGap;
@@ -24491,6 +24560,31 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
   /* The overlap minutes come from the recordings that share time. The excluded ones are named below the
      headline, so the headline does not count them in. */
+  /* The band of a device AHI is the band of CPAPDex. This page does not carry `cpapdex-registry.js`, so the
+     numbers are a copy of `CPAP_BANDS.residualAHI`, and the suite compares the two over a row of values.
+     A value that cannot exist has no colour. The limits are for adults, and the tile says so. */
+  var DEVICE_AHI_BAND = { good: 5, warn: 15, valid: [0, 360] };
+  function _deviceAhiGrade(v) {
+    var b = DEVICE_AHI_BAND;
+    if (typeof v !== 'number' || !(v >= b.valid[0] && v <= b.valid[1])) return 'neutral';
+    return v < b.good ? 'good' : v < b.warn ? 'warn' : 'bad';
+  }
+  function _deviceAhiTile(aa) {
+    var nights = _deviceAhiNights(aa),
+      grade = _deviceAhiGrade(aa.ahi);
+    var sub =
+      aa.ahi == null
+        ? _deviceAhiWhy(aa)
+        : nights
+          ? aa.nights.length + ' CPAP nights overlap · ' + nights
+          : aa.confirmedIndex != null
+            ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi
+            : aa.node + ' firmware-scored';
+    if (grade !== 'neutral') sub += ' · limits for adults';
+    if (_deviceAhiStop(aa)) sub += ' · ' + _deviceAhiStop(aa);
+    return kpi('Device-scored AHI', aa.ahi != null ? aa.ahi : '—', sub, grade, 'device_ahi');
+  }
+
   /* ∅ AR-1 (Tern #26047 §3) — THE TILE OF CONFIRMED EVENTS. A refused index (`confirmedAHIReason`
      set) tested nothing, so the tile prints the reason of `_ahiText`, and no p-value and no lone dash.
      A night that ran the null prints its p. Pure and exported, so the text is pinned with no DOM. */
@@ -24526,19 +24620,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var ahiSub =
         _at.why == null ? 'events/h · desat⟷surge' : _at.why === 'below the chance null' ? 'below chance · expected ' + (a.nullModel ? a.nullModel.expectedConfirmed : '?') + '/night' : _at.why;
       k.push(kpi('Confirmed apnea index', ahiShown, ahiSub + (a.desatsLeftOut ? ' · ' + _leftOutText(a.desatsLeftOut) : ''), _ahiGrade(a), 'confirmed_apnea'));
-      if (a.apneaAuthority) {
-        var aa = a.apneaAuthority;
-        var aaNights = _deviceAhiNights(aa);
-        var aaSub =
-          aa.ahi == null
-            ? _deviceAhiWhy(aa)
-            : aaNights
-              ? aa.nights.length + ' CPAP nights overlap · ' + aaNights
-              : aa.confirmedIndex != null
-                ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi
-                : aa.node + ' firmware-scored';
-        k.push(kpi('Device-scored AHI', aa.ahi != null ? aa.ahi : '—', aaSub, aa.ahi == null ? 'neutral' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
-      }
+      if (a.apneaAuthority) k.push(_deviceAhiTile(a.apneaAuthority));
       /* ∅ A4 (Tern batch 73) — THE CHANCE FIGURE BELONGS TO THE NULL MODEL, not to the first
          finding. An empty findings list printed "p(spurious)=?", and a question mark is neither a
          measurement nor an absence a reader can act on. `nullModel.pAtLeastObserved` is the night's
@@ -25193,6 +25275,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
               ? 'No device AHI for this night: ' + _deviceAhiWhy(aa) + '.'
               : 'Firmware-scored on the PAP device itself — the strongest single apnea truth on the bus, used here as the clinical reference.' +
                   (compBits.length ? ' Components: ' + compBits.join(' · ') + '/h.' : '') +
+                  (_deviceAhiStop(aa) ? ' ' + _deviceAhiStop(aa) + '.' : '') +
                   ' ' +
                   recon,
             [aa.node],
@@ -26623,6 +26706,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   function renderAll(recs, fusion, warns) {
     renderChips.lastRecs = recs;
     renderHero(fusion);
+    var hero = $('hero');
+    if (hero) hero.innerHTML += _endNotes(recs);
     renderKPIs(fusion);
     renderTimeline(recs, fusion);
     renderFindings(fusion);
@@ -26656,8 +26741,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     ahiGrade: _ahiGrade,
     leftOutText: _leftOutText,
     chipDrops: _chipDrops,
+    endText: _endText,
+    endNotes: _endNotes,
+    deviceAhiStop: _deviceAhiStop,
     deviceAhiWhy: _deviceAhiWhy,
     deviceAhiNights: _deviceAhiNights,
+    deviceAhiGrade: _deviceAhiGrade,
+    deviceAhiTile: _deviceAhiTile,
     recordingCount: _recordingCount,
     confirmedEventsTile: _confirmedEventsTile,
     tchGridNote,

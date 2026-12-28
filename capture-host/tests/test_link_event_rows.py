@@ -50,7 +50,7 @@ def _poll(tmp_path, monkeypatch, on_sleep, cfg=None):
 
     monkeypatch.setattr(capture.asyncio, "sleep", fake_sleep)
     try:
-        asyncio.run(capture.rssi_poller(None, cfg or _cfg(), str(tmp_path)))
+        asyncio.run(capture.rssi_poller(cfg or _cfg(), str(tmp_path)))
     except asyncio.CancelledError:
         pass  # one test cancels the poller on purpose, and its rows are the result
     files = sorted((tmp_path / "captures").rglob("*_LINK.csv"))

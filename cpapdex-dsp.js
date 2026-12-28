@@ -2665,6 +2665,32 @@
    one session: core therapy clock + the full metric surface + the SA2 QC lane.
    The night anchor / off-mask gaps come from buildNight() over these.
    ════════════════════════════════════════════════════════════════════════ */
+  /* HOW A SESSION ENDED (#29600). The numbers of a session come from up to three files, so one cut file is
+     a cut in the session, and the session is whole only when each of its files says so. */
+  function _setEnding(set) {
+    var ends = [set.PLD, set.BRP, set.SA2].filter(Boolean).map(function (f) {
+      return f.ending || { state: 'unknown', reason: null, basis: null };
+    });
+    var cut = ends.filter(function (e) {
+      return e.state === 'interrupted';
+    })[0];
+    if (cut) return cut;
+    var open = ends.filter(function (e) {
+      return e.state !== 'complete';
+    })[0];
+    return open || ends[0] || null;
+  }
+  /* The first file of the set that is cut short, with its own record counts, or null. The counts of the
+     session come from one file, so they cannot show a cut in another one. A cut file with no count in its
+     header has a total that nobody knows: the reader puts the records present there, and here it is null. */
+  function _setCutFile(set) {
+    var kind = ['PLD', 'BRP', 'SA2'].filter(function (k) {
+      return set[k] && set[k].truncated;
+    })[0];
+    if (!kind) return null;
+    var f = set[kind];
+    return { file: kind, recordsRead: f.recordsRead == null ? null : f.recordsRead, numRecords: f.numRecords > f.recordsRead ? f.numRecords : null };
+  }
   function buildSessionFromEdf(set, meta) {
     meta = meta || {};
     set = set || {};
@@ -3302,7 +3328,10 @@
       mode: mode,
       fname: meta.fname || null,
       /* ∅ A file that carried no record has no tail to call partial or whole, so the flag is null. */
-      truncated: hasRecords ? !!therapy.truncated : null,
+      truncated: hasRecords ? !!_setCutFile(set) : null,
+      cutFile: hasRecords ? _setCutFile(set) : null,
+      // how this part ended, from the headers of its files; a file with no record says nothing
+      ending: hasRecords ? _setEnding(set) : null,
       recordsRead: therapy.recordsRead,
       numRecords: therapy.numRecords,
       metrics: metrics,
