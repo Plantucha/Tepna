@@ -171,9 +171,111 @@ function _oxyStageAt(ecg, minFromStart) {
   return exact != null ? exact : na <= 5 ? nearest : null;
 }
 
+/* THE NIGHT AS THE PAGE MAY SHOW IT (#29280). A limit of the person takes the meaning from some numbers of a
+   night. This view is a copy: the stored night keeps its values, so a changed profile brings them back. The
+   ECG screen of the same night goes first, and the answer in the profile counts where no ECG exists. */
+function oxyLimitsFor(n) {
+  if (!window.DexProfile || typeof window.DexProfile.limits !== 'function') return null;
+  var ecg = oxyEcgForNight(n),
+    scr = ecg && ecg.morphology && ecg.morphology.afScreen;
+  try {
+    return window.DexProfile.limits(null, { afScreen: scr && scr.verdict });
+  } catch {
+    return null;
+  }
+}
+function oxyShownNight(n) {
+  var L = n ? oxyLimitsFor(n) : null;
+  if (!L) return n;
+  var v = Object.assign({}, n, { shownLimits: L }),
+    B = window.OxyDex && window.OxyDex._bare;
+  if (!B || !B.oxyWithout) return v;
+  var words = function (k) {
+    return L[k].action === 'refuse' ? L[k].text : 'A limit of the profile left this out when the file was made.';
+  };
+  // The stored record holds a neutral reason, and the words are made here from the profile of today.
+  v.vo2est = B.oxyLimitVo2(n.vo2est, L);
+  if (v.vo2est && v.vo2est.absentReason) v.vo2est = Object.assign({}, v.vo2est, { refusedText: words('vo2') });
+  v.karv = B.oxyLimitKarv(n.karv, L);
+  if (v.karv && v.karv.zonesReason) v.karv = Object.assign({}, v.karv, { zonesRefusedText: words('zones') });
+  if (v.karv && v.karv.readinessReason) v.karv = Object.assign({}, v.karv, { trainingNote: words('hrvScore'), readinessRefusedText: words('hrvScore') });
+  else if (v.karv && L.hrvScore.action === 'note') v.karv = Object.assign({}, v.karv, { readinessNote: L.hrvScore.text });
+  if (L.hrv.action === 'refuse') {
+    // Each of these reads the change from one pulse sample to the next, or it counts the pulse spikes, and AF
+    // makes both random.
+    v = B.oxyWithout(v, 'hrv');
+    if (v.hrAdv) v.hrAdv.refusedText = L.hrv.text;
+    if (v.comp) v.comp.sfiReason = 'profile-limit';
+    if (n.stageProxy) v.stageProxyReason = 'profile-limit';
+    if (v.cross) v.cross.divergePctReason = 'profile-limit';
+    v.absentReasons = Object.assign({}, n.absentReasons, { nsi: 'profile-limit' });
+    v.summary = B.oxySummaryWithout(v, ['nsi', 'ssi', 'aai', 'hrnDip']);
+    // `OK` says that each test ran and found nothing. The tests of the beats did not run here.
+    v.flags = (n.flags || []).filter(function (f) {
+      return f && !/^(HRV_LOW|HR_SPIKES|HIGH_AROUSAL_IDX|NOCTURNAL_STRESS|BLUNTED_AROUSAL|OK$)|~\d+min$/.test(f.code);
+    });
+    if (!v.flags.length) v.flags = [{ code: 'NOT_FULLY_ASSESSED', sev: 'info' }];
+  }
+  if (!L.oximetry.classOk) {
+    var st = n.stats || {},
+      cites = [],
+      said = [];
+    if (st.minSpo2 != null) {
+      said.push('lowest SpO₂ ' + st.minSpo2 + '%');
+      cites.push('Min SpO₂');
+    }
+    if (n.odi4 && n.odi4.rate != null) {
+      said.push('ODI-4 ' + n.odi4.rate + '/hr');
+      cites.push('ODI-4/hr');
+    }
+    // The order of the findings and the opening word both come from adult limits, so neither one is shown.
+    if (n.summary)
+      v.summary = Object.assign({}, n.summary, {
+        ranked: [],
+        top5: [],
+        overallScore: null,
+        impression: L.oximetry.text + (said.length ? ' Measured: ' + said.join(', ') + '.' : ''),
+        impressionCites: cites
+      });
+    if (n.ahiEst) v.ahiEst = Object.assign({}, n.ahiEst, { ahiLapatA2a: null, ahiODI4: null, ahiKulkas: null, ahiLapatA2aReason: 'profile-limit', ahiLapatA2aText: L.lapat.text });
+    if (n.stab) v.stab = Object.assign({}, n.stab, { grade: 'no class', gradeClass: 'neutral' });
+    if (n.sbii) v.sbii = Object.assign({}, n.sbii, { sbiiQ: null });
+    if (n.pred3p) v.pred3p = Object.assign({}, n.pred3p, { pred3pQ: null });
+    // An `info` flag states a fact of the recording. The others say that a number passed an adult limit.
+    v.flags = (v.flags || []).filter(function (f) {
+      return f && f.sev === 'info' && !/^HRV_FLOOR_HIGH/.test(f.code);
+    });
+  }
+  return v;
+}
+/* THE NIGHT AS THE BLOCK FOR MANY NIGHTS READS IT. The Integrator takes that block from the file and does not
+   read `profileLimit`, so a refused number must not go in: `n` then counts the nights that stay. A night from a
+   file has no live limit, and its own list says what was refused. */
+function oxySeriesNight(n) {
+  var v = oxyShownNight(n),
+    was = (n && n.profileLimit && n.profileLimit.refused) || [];
+  if (was.indexOf('composite.nsi') < 0 || !v.comp || v.comp.nsi == null) return v;
+  return Object.assign({}, v, { comp: Object.assign({}, v.comp, { nsi: null }), absentReasons: Object.assign({}, v.absentReasons, { nsi: 'profile-limit' }) });
+}
+/* The notes of the profile on the numbers of one card, each sentence one time. The sentence for an age below
+   18 stands one time at the top of the page, so it is not repeated here. */
+function oxyLimitNote(n, keys) {
+  var L = n && n.shownLimits,
+    out = [];
+  if (!L) return '';
+  keys.forEach(function (k) {
+    if (!L[k]) return;
+    L[k].reasons.forEach(function (r) {
+      if (r.why === 'below-18' || (L[k].action === 'refuse' && r.action !== 'refuse')) return;
+      if (out.indexOf(r.text) < 0) out.push(r.text);
+    });
+  });
+  return out.join(' ');
+}
+
 /* ── status helper ── */
 function _oxySev(good, warn, val, lowerBetter) {
-  if (val == null || !isFinite(val)) return '';
+  if (val == null || !isFinite(val) || !_oxyAdult(true)) return '';
   if (lowerBetter) return val <= good ? 'ok' : val <= warn ? 'warn' : 'bad';
   return val >= good ? 'ok' : val >= warn ? 'warn' : 'bad';
 }
@@ -207,12 +309,12 @@ function oxyHeroBenchCard(n, ecg) {
     headVal = od4.rate;
     headUnit = '/hr';
     headLbl = 'ODI-4';
-    sev = od4.rate < 5 ? 'proj-good' : od4.rate < 15 ? 'proj-warn' : 'proj-bad';
+    sev = 'proj-' + (_oxyAdult(_oxyOdiShownBand(od4)) || 'none');
   } else {
     headVal = od3.rate;
     headUnit = '/hr';
     headLbl = 'ODI-3';
-    sev = od3.rate < 5 ? 'proj-good' : od3.rate < 15 ? 'proj-warn' : 'proj-bad';
+    sev = 'proj-' + (_oxyAdult(_oxyOdiShownBand(od3)) || 'none');
   }
   var vc = sev === 'proj-good' ? 'var(--green)' : sev === 'proj-warn' ? 'var(--amber)' : sev === 'proj-bad' ? 'var(--red)' : 'var(--text)';
   var _ev = function (l) {
@@ -235,14 +337,21 @@ function oxyHeroBenchCard(n, ecg) {
   };
   var rows = '';
   if (hb && hb.rate != null) rows += row('Hypoxic burden', 'internal fixed-94% AUC · not Azarbarzin 2019', hb.rate, '%·min/h');
-  if (od4 && od4.rate != null) rows += row('ODI-4', 'AASM 4% desat index', od4.rate, '/hr');
-  if (od3 && od3.rate != null) rows += row('ODI-3', 'AASM 3% desat index', od3.rate, '/hr');
+  var left = function (odi) {
+    return oxyFallsLeftOut(odi)
+      .map(function (t) {
+        return ' · ' + t;
+      })
+      .join('');
+  };
+  if (od4 && od4.rate != null) rows += row('ODI-4', 'AASM 4% desat index' + left(od4), od4.rate, '/hr');
+  if (od3 && od3.rate != null) rows += row('ODI-3', 'AASM 3% desat index' + left(od3), od3.rate, '/hr');
   // ── Measured oximetry KPIs — fill out the card with the raw severity
   // descriptors that sit alongside the indices on any apnea bench. All are
   // direct sensor statistics (measured tier), so they share the card's badge.
   var st = n.stats || {};
   var kpi = function (lbl, val, cls) {
-    return '<div class="opc-kpi opc-' + cls + '"><div class="opc-kpi-v">' + escHTML(val) + '</div><div class="opc-kpi-l">' + _ev(lbl) + lbl + '</div></div>';
+    return '<div class="opc-kpi opc-' + _oxyAdult(cls) + '"><div class="opc-kpi-v">' + escHTML(val) + '</div><div class="opc-kpi-l">' + _ev(lbl) + lbl + '</div></div>';
   };
   var kpis = '';
   if (st.minSpo2 != null) kpis += kpi('Min SpO₂', st.minSpo2 + '%', st.minSpo2 >= 90 ? 'good' : st.minSpo2 >= 85 ? 'warn' : 'bad');
@@ -694,7 +803,7 @@ function oxyEcgFusionSection(n, ecg) {
   var tile = function (val, cls, lbl, sub) {
     return (
       '<div class="efz-tile"><div class="efz-val ' +
-      (cls || '') +
+      (_oxyAdult(cls, 'blue') || '') +
       '">' +
       val +
       '</div>' +
@@ -761,7 +870,7 @@ function oxyEcgFusionSection(n, ecg) {
       // the night's desats: report no coverage, NOT a green "0 confirmed" (fabricated absence).
       html += tile('—', 'blue', 'Confirmed apnea', covWhy);
     } else if (confirmed > 0 && !belowChance) {
-      var apCls = confPct >= 50 ? 'bad' : confPct >= 25 ? 'warn' : 'ok';
+      var apCls = _oxyAdult(confPct >= 50 ? 'bad' : confPct >= 25 ? 'warn' : 'ok', 'blue');
       html += tile(confirmed + '/' + coveredDesats, apCls, 'Confirmed apnea', confPct + '% of ECG-covered desats co-occur with a directionally-consistent surge (' + gateTxt + '; ' + covTxt + ')');
     } else if (confirmed > 0 && belowChance) {
       html += tile(confirmed + '/' + coveredDesats, 'warn', 'Confirmed apnea', 'at/below chance (' + _oxyChanceText(expectedConfirmed, pSpurious, F.chanceReason) + ') — not asserted');
@@ -777,12 +886,16 @@ function oxyEcgFusionSection(n, ecg) {
      AHI. A LEGACY export still carries the field, so re-keying on `cvhrIndex` is what actually stops
      the old number reaching the screen. Uncoloured on purpose — a severity class needs a validated
      threshold and §9 found none. */
-  if (_cvhrNum(ap, 'cvhrIndex') !== null) {
+  var _lim = n.shownLimits,
+    _apNote = oxyLimitNote(n, ['hrApnea']),
+    _rvNote = oxyLimitNote(n, ['hrv']);
+  if (_lim && _lim.hrApnea.action === 'refuse' && _cvhrNum(ap, 'cvhrIndex') !== null) html += tile('—', 'blue', 'CVHR index (ECG)', escHTML(_lim.hrApnea.text));
+  else if (_cvhrNum(ap, 'cvhrIndex') !== null) {
     html += tile(
       ap.cvhrIndex + '<span style="font-size:13px;color:var(--text3)"> /h</span>',
       'blue',
       'CVHR index (ECG)',
-      'cyclic HR variation — not an apnea count' + (_cvhrNum(ap, 'cvhrEvents') !== null ? ' · ' + ap.cvhrEvents + ' events' : '') + _cvhrMarkText(ap)
+      'cyclic HR variation — not an apnea count' + (_cvhrNum(ap, 'cvhrEvents') !== null ? ' · ' + ap.cvhrEvents + ' events' : '') + _cvhrMarkText(ap) + (_apNote ? ' · ' + escHTML(_apNote) : '')
     );
   }
   // HR cross-check
@@ -797,7 +910,13 @@ function oxyEcgFusionSection(n, ecg) {
   }
   // real HRV vs proxy
   if (tRmssd != null) {
-    html += tile(tRmssd + '<span style="font-size:13px;color:var(--text3)"> ms</span>', 'blue', 'Real rMSSD (ECG)', 'OxyDex carries only a pulse-rate proxy');
+    var _rvNo = !!(_lim && _lim.hrv.action === 'refuse');
+    html += tile(
+      _rvNo ? '—' : tRmssd + '<span style="font-size:13px;color:var(--text3)"> ms</span>',
+      'blue',
+      'Real rMSSD (ECG)',
+      (_rvNo ? '' : 'OxyDex carries only a pulse-rate proxy' + (_rvNote ? ' · ' : '')) + escHTML(_rvNote)
+    );
   }
   // metric 1 — desat→arousal latency (apnea typing)
   if (medLat != null) {
@@ -812,7 +931,7 @@ function oxyEcgFusionSection(n, ecg) {
   }
   // metric 2 — hypoxic dose per confirmed CVHR event
   if (dosePerEv != null) {
-    var dCls = dosePerEv <= 2 ? 'ok' : dosePerEv <= 5 ? 'warn' : 'bad';
+    var dCls = _oxyAdult(dosePerEv <= 2 ? 'ok' : dosePerEv <= 5 ? 'warn' : 'bad', 'blue');
     html += tile(
       dosePerEv + '<span style="font-size:13px;color:var(--text3)"> %·min</span>',
       dCls,
@@ -1069,7 +1188,7 @@ function buildFullMetricsTable(n) {
     rows.push({ sec: t });
   };
   var r = function (m, v, u, nm, st, note) {
-    rows.push({ m: m, v: v, u: u || '', nm: nm || '—', st: st || '', note: note || '' });
+    rows.push({ m: m, v: v, u: u || '', nm: _oxyAdult(nm, '—') || '—', st: st || '', note: note || '' });
   };
 
   // ── Recording ──
@@ -1102,10 +1221,17 @@ function buildFullMetricsTable(n) {
   // ── Desaturation index ──
   sec('Desaturation Index (ODI)');
   if (n.odi4) {
-    r('ODI-4', _oxyFmt(n.odi4.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi4.rate, true), n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop');
+    r(
+      'ODI-4',
+      _oxyFmt(n.odi4.rate, 1),
+      '/h',
+      '<5',
+      _oxyOdiShownBand(n.odi4) == null ? '' : _oxySev(5, 15, n.odi4.rate, true),
+      [n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop'].concat(oxyFallsLeftOut(n.odi4)).join(' · ')
+    );
   }
   if (n.odi3) {
-    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '—', '', n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop');
+    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '—', '', [n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop'].concat(oxyFallsLeftOut(n.odi3)).join(' · '));
   }
   if (n.hb) {
     /* A NOTE IS NOT A THRESHOLD (residue 2026-11-11). `n.hb` is the area under SpO₂ 94 %, which is
@@ -1119,12 +1245,14 @@ function buildFullMetricsTable(n) {
 
   // ── Pulse / HRV proxy ──
   sec('Pulse & HRV (1 Hz proxy)');
-  r('Mean HR', _oxyFmt(s.meanHr, 1), 'bpm', '—', '', 'Nocturnal pulse');
+  r('Mean HR', _oxyFmt(s.meanHr, 1), 'bpm', '—', '', ['Nocturnal pulse', oxyLimitNote(n, ['heartRate'])].filter(Boolean).join(' · '));
   r('Min HR', _oxyFmt(s.minHr), 'bpm', '—');
   r('Max HR', _oxyFmt(s.maxHr), 'bpm', '—');
   if (hrv.hrFloor != null) r('HR floor (p5)', _oxyFmt(hrv.hrFloor), 'bpm', '—', '', 'Resting nocturnal floor');
-  if (hrv.hrSdnn != null) r('HR-Var proxy', _oxyFmt(hrv.hrSdnn, 2), 'SD bpm', '—', '', 'Pulse-rate variability (proxy, not RR)');
+  var hrvNote = oxyLimitNote(n, ['hrv']);
+  if (hrv.hrSdnn != null || (n.hrv && hrvNote)) r('HR-Var proxy', _oxyFmt(hrv.hrSdnn, 2), 'SD bpm', '—', '', ['Pulse-rate variability (proxy, not RR)', hrvNote].filter(Boolean).join(' · '));
   if (hrv.rsaProxy != null) r('RSA proxy', _oxyFmt(hrv.rsaProxy, 2), '', '—');
+  if (!n.spikes && n.shownLimits && n.shownLimits.hrv.action === 'refuse') r('HR spikes', '—', '', '—', '', hrvNote);
   if (n.spikes) r('HR spikes', n.spikes.length, '', '—', _oxySev(5, 15, n.spikes.length, true), 'Pulse rises of 20 bpm or more, read at 1 Hz');
 
   // ── Periodic breathing / oscillation ──
@@ -1162,9 +1290,9 @@ function buildFullMetricsTable(n) {
         '≥70',
         // §∅ F3 — an unscored night has the colour `neutral`: no status, as `_oxySev` gives for an absent value (it read FLAG)
         n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : n.karv.readinessColor === 'bad' ? 'bad' : '',
-        (n.karv.readinessTier || 'Not scored') + (n.karv.readinessDriver ? ' · ' + n.karv.readinessDriver : '')
+        (n.karv.readinessTier || n.karv.readinessRefusedText || 'Not scored') + (n.karv.readinessDriver ? ' · ' + n.karv.readinessDriver : '')
       );
-    if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '≥35', _oxySev(42, 35, n.vo2est.vo2est), n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
+    if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '≥35', _oxySev(42, 35, n.vo2est.vo2est), n.vo2est.refusedText || n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
   }
 
   // ── ECG-paired (real) ──
@@ -1174,14 +1302,25 @@ function buildFullMetricsTable(n) {
       ap = ecg.apnea || {};
     sec('Paired ECG (ECGDex · real RR-based)');
     r('ECG mean HR', _oxyFmt(t.hr, 1), 'bpm', '—', '', 'From R-peaks');
-    r('rMSSD', _oxyFmt(t.rmssd, 1), 'ms', '—', '', 'Parasympathetic tone');
-    r('SDNN', _oxyFmt(t.sdnn, 1), 'ms', '—', '', 'Total variability');
-    if (t.pnn50 != null) r('pNN50', _oxyFmt(t.pnn50, 1), '%', '—');
-    if (aa.composite != null) r('ANS age (ECG)', aa.composite, 'yr', '—', '', 'rMSSD·SDNN·restHR composite');
+    var hrvNo = !!(n.shownLimits && n.shownLimits.hrv.action === 'refuse'),
+      apNo = !!(n.shownLimits && n.shownLimits.hrApnea.action === 'refuse'),
+      apNote = apNo ? n.shownLimits.hrApnea.text : oxyLimitNote(n, ['hrApnea']);
+    r('rMSSD', _oxyFmt(hrvNo ? null : t.rmssd, 1), 'ms', '—', '', ['Parasympathetic tone', hrvNote].filter(Boolean).join(' · '));
+    r('SDNN', _oxyFmt(hrvNo ? null : t.sdnn, 1), 'ms', '—', '', ['Total variability', hrvNote].filter(Boolean).join(' · '));
+    if (t.pnn50 != null) r('pNN50', _oxyFmt(hrvNo ? null : t.pnn50, 1), '%', '—', '', hrvNote);
+    if (aa.composite != null && !(n.shownLimits && n.shownLimits.hrvScore.action === 'refuse')) r('ANS age (ECG)', aa.composite, 'yr', '—', '', 'rMSSD·SDNN·restHR composite');
     // 'ECG-estimated AHI' row retired (§10) — it carried a `<5` clinical target, which is AHI's
     // cut-point applied to a CVHR index that does not track AHI (r = −0.151). The row below is the
     // measured quantity, and it has no target to miss.
-    if (ap.cvhrIndex != null) r('CVHR index', _oxyFmt(ap.cvhrIndex, 1), '/h', '—', '', (ap.cvhrEvents != null ? ap.cvhrEvents + ' cyclic events' : '') + _cvhrMarkText(ap));
+    if (ap.cvhrIndex != null)
+      r(
+        'CVHR index',
+        _oxyFmt(apNo ? null : ap.cvhrIndex, 1),
+        '/h',
+        '—',
+        '',
+        apNo ? apNote : (ap.cvhrEvents != null ? ap.cvhrEvents + ' cyclic events' : '') + _cvhrMarkText(ap) + (apNote ? ' · ' + apNote : '')
+      );
   }
 
   // ── Flags ──
@@ -1236,6 +1375,9 @@ function buildFullMetricsTable(n) {
           else if (/\b(low|normal|stable|mild|none|regular|symmetric)\b/i.test(v)) st = 'ok';
           else if (/\b(moderate|elevated|variable|mixed|early|blunted)\b/i.test(v)) st = 'warn';
         }
+        /* Below 18 each `…Label` word is a class from an adult limit (#29280), so its row is left out. A
+           text about the reliability of a reading is no class, so it stays. */
+        if (!_oxyAdult(true) && typeof v === 'string' && /label$/i.test(f) && !/\b(implausible|unreliable|artifact)\b/i.test(v)) return;
         groupRows.push({ m: _oxyPretty(f), v: v, u: '', nm: '—', st: st, note: _oxyPretty(key) });
       });
     });
@@ -1273,7 +1415,7 @@ function buildFullMetricsTable(n) {
         escHTML(String(row.nm)) +
         '</td>' +
         '<td>' +
-        pill(row.st) +
+        pill(_oxyAdult(row.st)) +
         '</td>' +
         '<td class="fmt-note">' +
         escHTML(String(row.note)) +
@@ -1519,6 +1661,10 @@ function oxyEcgFusionBlock(F) {
 Object.assign(window, {
   _oxyEcgDate,
   oxyEcgForNight,
+  oxyLimitsFor,
+  oxySeriesNight,
+  oxyShownNight,
+  oxyLimitNote,
   oxyHeroBenchCard,
   oxyComputeFusion,
   oxyEcgFusionBlock,

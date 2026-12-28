@@ -30,6 +30,8 @@ declare var setIfPresent: any; // oxydex-util.js — null-safe DOM property assi
 declare var safeEl: any; // oxydex-util.js — element lookup helper
 declare var escHTML: any; // oxydex-util.js — HTML escape
 declare var computeCeilingBaselineArr: any; // oxydex-util.js — ceiling-baseline series helper
+declare var _oxyOdiBand: any; // oxydex-util.js — the ODI-4 band of the hero, the sidebar and the impression
+declare var _oxyOdiShownBand: any; // oxydex-util.js — that band, or null when the falls left out can make it worse
 declare var _csvParseErrors: any; // window state — accumulated CSV parse diagnostics
 declare var _batchNewNights: any; // window state — nights added in the current upload batch (stale-metrics warning)
 declare var _oxyReview: any; // window state — self-ingest review-mode payload

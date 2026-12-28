@@ -85,7 +85,7 @@
       goodDirection: 'down',
       depth: 'basic',
       evidence: 'validated',
-      cite: 'AASM 4% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed on the first re-rise (>= 10 s measured). Vendor tools that score a 120 s trailing MEAN count fewer events on the same night; that criterion prints beside it as odi4MeanBl. Caveat: still modestly UNDER-counts AHI on severe nights (dense desaturations sag the detection baseline; truth-AHI ≈ 1.4× ODI-4) even after the v22.36 ceiling-baseline correction — read low ODI-4 on a clinically severe night with care'
+      cite: 'AASM 4% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed when the 5-sample median is back within 1 point (>= 10 s measured in sequence). Vendor tools that score a 120 s trailing MEAN count fewer events on the same night; that criterion prints beside it as odi4MeanBl. Caveat: still modestly UNDER-counts AHI on severe nights (dense desaturations sag the detection baseline; truth-AHI ≈ 1.4× ODI-4) even after the v22.36 ceiling-baseline correction — read low ODI-4 on a clinically severe night with care'
     },
     odi3: {
       label: 'ODI-3',
@@ -93,7 +93,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'validated',
-      cite: 'AASM 3% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed on the first re-rise (>= 10 s measured). The 120 s trailing-mean criterion prints beside it as odi3MeanBl'
+      cite: 'AASM 3% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed when the 5-sample median is back within 1 point (>= 10 s measured in sequence). The 120 s trailing-mean criterion prints beside it as odi3MeanBl'
     },
     /* DXO-1 (board #14007) — the same night under the trailing-MEAN criterion much oximetry software uses.
        A definition, not a new physiology: it sits one rung below the headline it is compared with. */
