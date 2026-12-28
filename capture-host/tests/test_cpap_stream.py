@@ -621,7 +621,7 @@ def _slow_connector():
 async def _deaf_pump(bus, write, recv_frame, pk, cid, *, channels=None, should_stop=None, extra_sinks=None):
     """A pump that IGNORES should_stop and never ends — the §8 emergency case a cooperative stop can't
     resolve, forcing the cancel-and-record path."""
-    await asyncio.sleep(3600)
+    await asyncio.sleep(3)  # far past each grace, and an end if no cancel comes
     return 0
 
 
@@ -639,7 +639,7 @@ async def _pump_that_defies_cancel(bus, write, recv_frame, pk, cid, *, channels=
     CancelledError into a DIFFERENT exception — the deepest §8 edge, where even the cancel await surfaces a
     non-Cancelled error that stop must still absorb."""
     try:
-        await asyncio.sleep(3600)
+        await asyncio.sleep(3)  # far past each grace, and an end if no cancel comes
     except asyncio.CancelledError:
         raise RuntimeError("pump raised on cancel") from None
 
@@ -1021,8 +1021,10 @@ def test_the_emergency_warning_reports_the_grace_seconds(monkeypatch, caplog):
         with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
             await c.op("stop")
         msg = next(r.getMessage() for r in caplog.records if "emergency" in r.getMessage().lower())
-        assert "1s" in msg, "the warning must name the grace seconds it waited"
-        assert "%" not in msg, "the grace must be formatted in, not left as a literal %.0fs"
+        assert msg == (
+            "CPAP stream did not stop cooperatively within 1s — CANCELLING (emergency); the "
+            "final record may be truncated"
+        )
 
     _run(go())
 
@@ -3994,4 +3996,20 @@ def test_the_hold_adds_the_TIME_of_each_sample_across_a_change_of_rate():
     s.on_batch({"channels": {"PatientFlow": [0.0] * 4}, "interval_ms": 200})  # 0.8 s
     assert s.fired is False, "29 samples hold 1.8 s"
     s.on_batch({"channels": {"PatientFlow": [0.0]}, "interval_ms": 200})
+    assert s.fired is True
+
+
+@pytest.mark.parametrize("first", [0.9, None])
+def test_the_hold_starts_from_zero_after_a_breath_or_an_unreadable_sample(first):
+    s = CS.TherapyEndSink(asyncio.Event(), flow_eps=0.5, hold_s=0.1)
+    s.on_batch({"channels": {"PatientFlow": [first, 0.0]}, "interval_ms": 99.5})
+    assert s.fired is False, "99.5 ms of quiet is less than the hold of 100 ms"
+
+
+def test_the_requested_rate_gives_the_exact_time_of_one_sample():
+    s = CS.TherapyEndSink(asyncio.Event(), flow_eps=0.5, hold_s=0.10005)
+    s.open(["PatientFlow"], 10)
+    s.on_batch({"channels": {"PatientFlow": [0.0]}})
+    assert s.fired is False, "one sample at 10 Hz is 100 ms"
+    s.on_batch({"channels": {"PatientFlow": [0.0]}})
     assert s.fired is True

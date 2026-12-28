@@ -505,3 +505,10 @@ def test_NO_JOURNAL_seeds_nothing_and_does_not_raise(tmp_path, monkeypatch):
     monkeypatch.setattr(capture._time, "time", lambda: T0 / 1000.0)
     w = capture._cpap_boot_watch(str(tmp_path))
     assert w.seen_therapy is False and w.ended_at_ms is None
+
+
+def test_a_last_row_just_past_the_age_limit_is_too_old():
+    rows = [(T0, "Therapy")]
+    assert L.boot_start_state(rows, None, None, T0 + 100_000, 100)[0].began_at_ms == T0
+    watch, why = L.boot_start_state(rows, None, None, T0 + 100_050, 100)
+    assert watch.began_at_ms is None and why == "the journal's last row is 0.0h old; it does not describe now"

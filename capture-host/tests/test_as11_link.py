@@ -400,6 +400,7 @@ def test_the_quiet_range_ends_where_the_length_of_the_bad_frame_ends():
 def test_a_reader_with_no_callback_still_skips_the_bad_frame():
     good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
     reader = L.FigReader()
+    assert reader._buffer == b"", "a new reader holds no byte"
     assert reader.feed(_corrupt(good, 5)) == [] and reader.feed(good) == [(L.VCID_PLAIN_TX, b"hello")]
 
 

@@ -382,3 +382,8 @@ def test_an_auto_start_and_its_verdict_refuse_a_stamp_that_is_not_a_time():
     w = L.StartWatch(1_000, None, None, 1, 65_000)
     assert L.autostart_due(w, 5_000) == (False, "backing off after 1 failed start(s); 60s to go")
     assert L.autostart_due(w, 65_000)[0] is True
+
+
+def test_the_debounce_line_names_the_true_seconds():
+    w = L.EndWatch(True, 0, None)
+    assert L.harvest_due(w, 500_501) == (False, "therapy ended 501s ago; debounce is 600s")
