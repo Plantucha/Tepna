@@ -213,8 +213,8 @@
   const LANES = [
     { id: 'hr', name: 'Heart rate', unit: 'bpm', ev: 'Mean HR', to: 'trendCard', col: 'teal', h: 74, make: hrLane },
     { id: 'rmssd', name: 'rMSSD', unit: 'ms', ev: 'rMSSD', to: 'trendCard', col: 'teal', h: 64, make: (r, t) => epochLane(r, t, 'rmssd', 0) },
-    { id: 'sdnn', name: 'SDNN', unit: 'ms', ev: 'SDNN', to: 'trendCard', col: 'teal', h: 64, more: true, make: (r, t) => epochLane(r, t, 'sdnn', 0) },
-    { id: 'lfhf', name: 'LF/HF', unit: '', ev: 'LF/HF', to: 'chartsSection', col: 'purple', h: 64, more: true, make: (r, t) => epochLane(r, t, 'lfhf', 2) },
+    { id: 'sdnn', name: 'SDNN', unit: 'ms', ev: 'SDNN', to: 'hvTrendCard', col: 'teal', h: 64, more: true, make: (r, t) => epochLane(r, t, 'sdnn', 0) },
+    { id: 'lfhf', name: 'LF/HF', unit: '', ev: 'LF/HF', to: 'hvTrendCard', col: 'purple', h: 64, more: true, make: (r, t) => epochLane(r, t, 'lfhf', 2) },
     { id: 'resp', name: 'Breathing', unit: '/min', ev: 'Resp rate', to: 'crcCard', col: 'blue', h: 54, make: (r, t) => epochLane(r, t, 'resp', 1), note: 'from the ECG' },
     { id: 'stage', name: 'Sleep estimate', unit: '', ev: 'built-in stage network', to: 'hypnoCard', h: 62, make: stageLane, note: 'from heart rate' },
     { id: 'surge', name: 'Heart-rate surges', unit: '', ev: 'CVHR events', to: 'cvhrCard', col: 'purple', h: 34, make: surgeLane },
@@ -443,7 +443,7 @@
 
   /* The other pages keep the time: a line at the selected time on each chart that has a night axis.
      The number is the seconds in one unit of the x axis of that chart. */
-  const NIGHT_CHARTS = { tachoBody: 60, trendBody: 60, cvhrBody: 60, hypnoBody: 60, stabilityBody: 3600, crcBody: 60 };
+  const NIGHT_CHARTS = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, cvhrBody: 60, hypnoBody: 60, stabilityBody: 3600, crcBody: 60 };
   function marks() {
     for (const id in NIGHT_CHARTS) {
       const host = $(id);

@@ -379,6 +379,7 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
  'dex-ui-render.js',
  /* ecgdex-night-render.js: read as text, for the same reason. */
  'ecgdex-night-render.js',
+ 'ecgdex-hrv-render.js',
  /* ppgdex-render.js — EVALUATED below through a dynamic import (line ~868), and the id-binding gate
     needs its TEXT as well: the gate read `meanSqi` as UNBOUND in this lane while the Node lane bound
     it off the render site, so one lane asked for a baseline the other lane refuses (2026-11-25, unit
@@ -877,7 +878,7 @@ async function main(){
   }
   // doc artifacts for the cohesion-badge single-source group (engine ≡ mirror ≡ reference)
   const docs = {};
-  await Promise.all([['dex-badges.css','dex-badges.css'],['dex-ui.css','dex-ui.css'],['dex-ui-render.js','dex-ui-render.js'],['ecgdex-night-render.js','ecgdex-night-render.js'],['OxyDex Reference.html','OxyDex Reference.html'],['ECGDex Reference.html','ECGDex Reference.html'],['PpgDex Reference.html','PpgDex Reference.html'],['CPAPDex Reference.html','CPAPDex Reference.html'],['PulseDex Reference.html','PulseDex Reference.html'],['HRVDex Reference.html','HRVDex Reference.html'],['GlucoDex Reference.html','GlucoDex Reference.html'],['MotionDex Reference.html','MotionDex Reference.html'],['EEGDex Reference.html','EEGDex Reference.html'],['ORIENTATION.md','ORIENTATION.md'],['THIRD-PARTY.md','THIRD-PARTY.md'],['papers/sensor-trio-nights.html','papers/sensor-trio-nights.html']]
+  await Promise.all([['dex-badges.css','dex-badges.css'],['dex-ui.css','dex-ui.css'],['ecgdex-workstation.css','ecgdex-workstation.css'],['dex-ui-render.js','dex-ui-render.js'],['ecgdex-night-render.js','ecgdex-night-render.js'],['ecgdex-hrv-render.js','ecgdex-hrv-render.js'],['OxyDex Reference.html','OxyDex Reference.html'],['ECGDex Reference.html','ECGDex Reference.html'],['PpgDex Reference.html','PpgDex Reference.html'],['CPAPDex Reference.html','CPAPDex Reference.html'],['PulseDex Reference.html','PulseDex Reference.html'],['HRVDex Reference.html','HRVDex Reference.html'],['GlucoDex Reference.html','GlucoDex Reference.html'],['MotionDex Reference.html','MotionDex Reference.html'],['EEGDex Reference.html','EEGDex Reference.html'],['ORIENTATION.md','ORIENTATION.md'],['THIRD-PARTY.md','THIRD-PARTY.md'],['papers/sensor-trio-nights.html','papers/sensor-trio-nights.html']]
     // A failed fetch lands as `null`, never as an absent key (CLAUDE.md §∅) — see readDocs().
     .map(async ([k,p]) => { docs[k] = await fetchText(encodeURI(p)); }));
 

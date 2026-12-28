@@ -435,7 +435,7 @@ main .card > .q-note, main .card [id$="Body"] > .q-note { color: var(--text3); f
 main .card svg[viewBox^="0 0 6"] { display: block; padding: 6px 4px 4px; background: var(--well); border: 1px solid var(--border); border-radius: 9px; }
 /* A chart is drawn 680 units wide and scaled to its card, so the label size follows the card: 11 to 12 px on screen. */
 main .card svg[viewBox^="0 0 6"] text { font-size: 7.4px; }
-@media (min-width: 1081px) { main :is(.pair-grid, #trendBody) svg[viewBox^="0 0 6"] text { font-size: 13px; } }
+@media (min-width: 1081px) { main :is(.pair-grid, #trendBody, #hvTrendBody) svg[viewBox^="0 0 6"] text { font-size: 13px; } }
 main .section-card { background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; padding: 14px 0 0; }
 main .section-card::before { display: none; }
 main .section-card-title { color: var(--text); font-size: 13px; font-weight: 650; }
@@ -547,8 +547,7 @@ body.light #exportBar .eb-csv { color: #0b5f2d; }
 body.light #exportBar .eb-pdf { color: #7a4700; }
 body.light #exportBar .eb-extra { color: #5b34b3; }
 
-/* The two half-width charts, whose own label size falls under 11 px on a wide screen. */
-#tachoBody svg text { font-size: 11.8px; }
+/* The half-width chart, whose own label size falls under 11 px on a wide screen. */
 #medianBeatBody svg text { font-size: 14.4px; }
 #medianBeatBody svg { overflow: visible; margin-bottom: 10px; }
 
@@ -737,3 +736,76 @@ main span[style*="background:#FFB84D"] { background: var(--amber) !important; }
 main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: var(--amber) !important; }
 /* The export bar and the section bar cover the foot of a narrow page. */
 @media (max-width: 1080px) { body > .dxl:last-of-type { margin: 0 12px 84px !important; } }
+
+/* ── HR Variability: one joined card, then the charts, then one table for each group of numbers ── */
+#heroTop { margin-bottom: 12px; }
+#heroTop .readiness-hero { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2.2fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 28px; min-height: 0; padding: 18px 20px; text-align: left; align-items: start; justify-items: start; background: var(--surface); }
+#heroTop .readiness-hero::before { display: none; }
+#heroTop .readiness-hero > * { grid-column: 1; margin: 0; }
+#heroTop .readiness-hero > .readiness-quality-badge { position: static; grid-column: 2; grid-row: 1; justify-self: end; }
+#heroTop .readiness-hero > .readiness-date-badge { grid-column: 2; grid-row: 1; justify-self: start; }
+#heroTop .readiness-hero > .readiness-hero-label { grid-row: 1; justify-content: flex-start; }
+#heroTop .readiness-hero > .readiness-score { grid-row: 2; font-size: 46px; line-height: 1.15; }
+#heroTop .readiness-hero > .readiness-tier { grid-row: 3; font-size: 13px; }
+#heroTop .readiness-hero > .rs-label { grid-row: 4; color: var(--text3); font-size: 12px; }
+#heroTop .readiness-hero > .readiness-scores-grid { grid-column: 2; grid-row: 2 / 4; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: none; margin-top: 10px; }
+#heroTop .readiness-subscore { min-width: 0; text-align: left; padding: 10px 12px; }
+#heroTop .readiness-subscore .rs-label { text-transform: none; letter-spacing: 0; }
+#heroTop .readiness-hero > .readiness-note { grid-column: 2; grid-row: 4; max-width: none; margin-top: 10px; font-size: 12.5px; }
+#heroTop .readiness-hero > .readiness-zones { grid-column: 2; grid-row: 5; justify-content: flex-start; margin-top: 6px; }
+#heroTop .readiness-zone-chip { padding-left: 0; }
+#heroTop :is(.readiness-tier, .readiness-note) { text-align: left; }
+
+.ch-grid > .card[hidden] { display: none; }
+#hvTrendBody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+#hvTrendBody .mini-h { margin-top: 0 !important; }
+.hv-t thead, .hv-t thead tr, body.light .hv-t thead tr { background: none; }
+#hvDistBody .mini-h { margin-top: 0 !important; }
+.hv-hist { display: block; width: 100%; height: auto; }
+.hv-hist .b { fill: var(--teal); }
+.hv-hist .x { fill: none; stroke: var(--chart-axis); }
+.hv-hist text { fill: var(--text3); font-size: 11px; }
+.hv-p { margin: 8px 0 0; color: var(--text3); font-size: 11.5px; }
+.hv-pc { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.hv-g { align-items: start; }
+.hv-g > div:not(.card) { display: grid; gap: 12px; min-width: 0; }
+.hv-g > div:not(.card) > .card { margin: 0; }
+
+.hv-t { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.hv-t th, .hv-t td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; font-size: 12.5px; font-weight: 400; white-space: normal; text-transform: none; letter-spacing: 0; background: none; }
+.hv-t th:first-child { padding-left: 0; }
+.hv-t tr > :last-child { padding-right: 0; }
+.hv-t tbody tr:last-child > * { border-bottom: 0; }
+.hv-t thead th { color: var(--text3); font-size: 11.5px; }
+.hv-t .hv-l { color: var(--text); font-weight: 600; margin-right: 4px; }
+.hv-t .hv-n small { display: block; margin-top: 2px; color: var(--text3); font-size: 11.5px; font-weight: 400; line-height: 1.35; }
+.hv-t td { white-space: nowrap; color: var(--text2); }
+.hv-t .hv-v b { font-size: 14px; font-weight: 650; }
+.hv-t .hv-v small { margin-left: 4px; color: var(--text3); font-size: 11px; }
+.hv-bar { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: linear-gradient(var(--blue), var(--blue)) 0 / var(--w) 100% no-repeat var(--surface3); }
+/* One label size for the charts of HR Variability (`axes()` in `ecgdex-hrv-render.js`). */
+svg.hv-one { overflow: visible; }
+main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
+.hv-clock .lc-x { display: none; }
+@media (max-width: 1240px) {
+  #hvTrendBody, .ch-grid.ch-grid-wide { grid-template-columns: minmax(0, 1fr); }
+  main #trendBody { display: block; }
+  .hv-hist { max-width: 460px; }
+  main #trendBody > svg + .mini-h { margin-top: 14px !important; }
+}
+#hvAbout p { margin: 0 0 8px; max-width: 90ch; color: var(--text2); font-size: 12.5px; line-height: 1.5; }
+#hvAbout ul { margin: 8px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 28px; color: var(--text3); font-size: 11.5px; }
+#hvAbout li { break-inside: avoid; padding: 3px 0; }
+#hvAbout li b { color: var(--text2); }
+@media (max-width: 1080px) {
+  #hvTrendBody, .hv-pc { grid-template-columns: minmax(0, 1fr); }
+  #hvTrendBody > div + div { margin-top: 14px; }
+  .hv-hist { max-width: 460px; }
+}
+@media (max-width: 720px) {
+  #heroTop .readiness-hero { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  #heroTop .readiness-hero > .readiness-quality-badge { align-self: flex-start; margin: 0; }
+  #heroTop .readiness-hero > .readiness-scores-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #hvAbout ul { columns: 1; }
+  .hv-t th, .hv-t td { padding-left: 5px; padding-right: 5px; }
+}
