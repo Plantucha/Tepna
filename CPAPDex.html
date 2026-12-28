@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4dea3a2a0e28" data-compute-hash="8ef4c99cb8e9">
+<html lang="en" data-manifest-hash="9cbe67f0f7b4" data-compute-hash="668d88846469">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-BTe8BPiWeMVZXjtSLJmfuX1lStjUh6NvYilwsH+FEfI=' 'sha256-F/oMsSWWtDNv/FlQsJ9aK7w5EoYSautX5KWVuTG7wls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-RKhl2py2mr4U5uBre9N0GixtKDyRpK5ZbjyN1f9LQWM=' 'sha256-ZLLQ7WRiWdCVUiQ5/uNpiivDcx4Bmyp8z656E1Kor1E=' 'sha256-ZtujFJPyeRKrKa+5+UzRa+M0D2zuN+qPF1fq0RuAyDw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-BTe8BPiWeMVZXjtSLJmfuX1lStjUh6NvYilwsH+FEfI=' 'sha256-F/oMsSWWtDNv/FlQsJ9aK7w5EoYSautX5KWVuTG7wls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LgQ0ZEoS6fvyqcHXNxNrg/75hivLpd9biKEIRqbGAHQ=' 'sha256-RKhl2py2mr4U5uBre9N0GixtKDyRpK5ZbjyN1f9LQWM=' 'sha256-SKRP+xYWZss/kBJimHHZsOoB4st0Nj7s7wmV0K72bZc=' 'sha256-ZLLQ7WRiWdCVUiQ5/uNpiivDcx4Bmyp8z656E1Kor1E=' 'sha256-ZtujFJPyeRKrKa+5+UzRa+M0D2zuN+qPF1fq0RuAyDw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v5.0.0</title>
@@ -4432,6 +4432,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       'hr_spikes',
       'oscillations',
       'flags',
+      /* `profileLimit` lists the keys that the profile of the person refused, with one neutral reason. It names
+         no medicine, no diagnosis and no age (Tern #29445). */
+      'profileLimit',
       'newMetrics',
       'research',
       'ecgFusion',
