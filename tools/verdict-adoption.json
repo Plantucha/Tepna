@@ -582,6 +582,10 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_ring_tools_adapter.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tests/test_run_polar_bounded_awaits.py": {
    "bin": "test",
    "status": "exempt"

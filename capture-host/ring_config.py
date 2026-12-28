@@ -135,7 +135,7 @@ async def run_get(address: str, adapter: str | None = None) -> int:
     async with BleakClient(address, timeout=25.0, bluez={"adapter": adapter} if adapter else {}) as c:
         ch = Chan(c)
         await ch.start()
-        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH, b"", 0), response=False)
+        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH), response=False)
         await asyncio.sleep(0.5)
         raw = await ch.ask(oxyii.config_frame(1), oxyii.OP_GET_CONFIG)
         if raw is None:

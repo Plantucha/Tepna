@@ -20,6 +20,7 @@ trailer avg ±1; n_samples ≈ total_seconds) rather than a golden fixture — t
 makes that the contract, and `test_self_consistency_*` pins both halves of it.
 """
 
+import json
 import datetime
 import os
 import sys
@@ -554,3 +555,110 @@ def test_the_command_says_NOT_COMPARED_and_does_not_blame_the_header(tmp_path, m
     parse_dat.main()
     out = capsys.readouterr().out
     assert "self-consistency: NOT COMPARED" in out and "header offset" not in out
+
+
+# ── each byte of the file at the edge of its range ───────────────────────────────────────────────────
+def test_a_sample_byte_at_the_edge_of_its_range():
+    triples = [(49, 0, 1), (50, 1, 2), (100, 254, 3), (101, 255, 4), (255, 60, 5), (97, 60, 6)]
+    _meta, samples, trailer = parse_dat.parse_oxy_dat(_file(*triples))
+    assert trailer is None
+    assert [(s["sec"], s["spo2"], s["pulse"], s["motion"]) for s in samples] == [
+        (0, None, None, 2),
+        (1, 50, 1, 4),
+        (2, 100, 254, 6),
+        (3, None, None, 8),
+        (4, None, 60, 10),
+        (5, 97, 60, 12),
+    ]
+
+
+def test_each_trailer_field_reads_its_own_bytes_in_a_file_that_is_only_a_trailer():
+    t = bytearray(range(100, 148))
+    t[4:8] = parse_dat._SUBMAGIC
+    t[13], t[14], t[40], t[41] = 3, 77, 2, 9
+    _meta, _samples, trailer = parse_dat.parse_oxy_dat(bytes(t))
+    assert trailer == {
+        "finalized": True,
+        "total_seconds": 112 + 3 * 256,
+        "avg_spo2": 134,
+        "min_spo2": 135,
+        "desat_ge3": 136,
+        "desat_ge4": 137,
+        "seconds_below_90": 139 + 2 * 256,
+        "episodes_below_90": 9,
+        "o2_score_x10": 142,
+        "avg_hr": 147,
+    }
+
+
+def test_a_file_without_a_trailer_says_only_that():
+    assert parse_dat.self_consistency([], None) == (
+        None,
+        ["no valid trailer (unfinalized file, or wrong trailer offset)"],
+    )
+
+
+def test_a_count_at_the_limit_is_not_reported_as_a_slow_ring():
+    """Two samples and four seconds: the difference is the limit itself, and the ratio is a clean 2."""
+    samples = [{"spo2": 97}] * 2
+    ok, notes = parse_dat.self_consistency(samples, {"avg_spo2": 97, "total_seconds": 4})
+    assert ok is True and len(notes) == 2
+
+
+# ── the whole text of the command ────────────────────────────────────────────────────────────────────
+def _command(monkeypatch, *argv):
+    monkeypatch.setattr(sys, "argv", ["parse_dat.py", *map(str, argv)])
+    parse_dat.main()
+
+
+def test_the_command_prints_each_trailer_field_and_each_note(tmp_path, monkeypatch, capsys):
+    p = tmp_path / "20260830132000.dat"
+    p.write_bytes(_file((97, 60, 0), (97, 60, 0), (97, 60, 0), trailer=_trailer()))
+    _command(monkeypatch, p)
+    _meta, samples, trailer = parse_dat.parse_oxy_dat(p.read_bytes())
+    _ok, notes = parse_dat.self_consistency(samples, trailer)
+    *prose, last = capsys.readouterr().out.splitlines()
+    assert prose == [
+        f"decoded 3 samples (1 s/sample assumed — the file carries no cadence) -> {tmp_path / '20260830132000.csv'}",
+        "trailer stats:",
+        *[f"  {k}: {v}" for k, v in trailer.items()],
+        "self-consistency: PASS",
+        *[f"  - {n}" for n in notes],
+    ]
+    want, got = parse_dat.consistency_verdict(samples, trailer, str(p)), json.loads(last)
+    for obj in (want, got):
+        obj.pop("at", None)
+    assert got == want
+
+
+def test_the_command_says_when_a_file_has_no_trailer(tmp_path, monkeypatch, capsys):
+    p = tmp_path / "20260830132000.dat"
+    p.write_bytes(_file((97, 60, 0)))
+    _command(monkeypatch, p)
+    assert capsys.readouterr().out.splitlines()[1] == (
+        "no valid 48-byte trailer (file may be unfinalized, or an over-read USB pull scrambled it). "
+        "Sample decode still written."
+    )
+
+
+def test_the_sample_object_is_printed_with_an_indent_of_one(monkeypatch, capsys):
+    with pytest.raises(SystemExit) as end:
+        _command(monkeypatch, "--verdict-sample")
+    out = capsys.readouterr().out
+    assert end.value.code == 0 and out == json.dumps(json.loads(out), indent=1) + "\n"
+
+
+def test_the_command_names_what_it_needs_and_explains_each_option(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    with pytest.raises(SystemExit) as end:
+        _command(monkeypatch)
+    assert end.value.code == 2 and "error: provide a .dat file or --selftest" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        _command(monkeypatch, "--help")
+    text = " ".join(capsys.readouterr().out.split())
+    for line in (
+        "path to a .dat recording",
+        "output CSV path (default: <dat>.csv)",
+        "print one tepna.verdict/1 object over the synthetic .dat and exit (the adoption gate reads this)",
+    ):
+        assert line in text

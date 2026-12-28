@@ -826,6 +826,13 @@ def test_emit_csv_with_and_without_trailer(tmp_path, capsys):
     assert (tmp_path / "20260830132000_b.csv").exists()
 
 
+def test_emit_csv_cuts_only_the_last_suffix_of_the_name(tmp_path):
+    p = tmp_path / "ring.one.dat"
+    p.write_bytes(b"\x00" * 10 + b"\x5f\x3c\x00")
+    o2ring._emit_csv(str(p))
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["ring.one.csv", "ring.one.dat"]
+
+
 def test_emit_csv_scales_the_times_of_a_ring_that_does_not_record_each_second(tmp_path, capsys):
     """THE DEFECT: the pull wrote a second for each sample, and `parse_dat` run on the same file did not. Two
     CSV files of one recording had different clocks."""

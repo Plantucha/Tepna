@@ -919,6 +919,10 @@ def test_samples_are_never_stripped_so_the_row_count_is_the_record_count():
     assert len(oxyii.parse_samples_a(_samples_a_payload(vals))) == len(vals)
 
 
+def test_two_markers_at_the_start_of_a_reply_are_not_isolated():
+    assert oxyii.parse_samples_a(_samples_a_payload([156, 156, 20])) == [(156, 0), (156, 0), (20, 0)]
+
+
 def test_parse_samples_a_ignores_a_trailer_of_any_size():
     for trailer in (b"", b"\xff", b"\xde\xad\xbe\xef"):
         assert oxyii.parse_samples_a(_samples_a_payload([7, 8], trailer=trailer)) == [(7, 0), (8, 0)]
@@ -1260,3 +1264,9 @@ def test_the_declared_count_of_a_wave_reply_is_readable_beside_its_samples():
     assert (oxyii.samples_a_declared(short), len(oxyii.parse_samples_a(short))) == (300, 40)
     assert oxyii.samples_a_declared(_samples_a_payload([], count=0)) == 0
     assert oxyii.samples_a_declared(b"\x00" * 5) is None
+
+
+def test_a_file_that_is_only_a_trailer_is_read_and_its_seconds_below_90_use_two_bytes():
+    whole = _fmt_a_file([(96, 50, 0)] * 300, {39: 0x04, 40: 0x03})
+    tr = oxyii.parse_oxy_trailer(whole[-48:])
+    assert tr is not None and tr["seconds_below_90"] == 0x0304

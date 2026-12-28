@@ -207,7 +207,7 @@ async def read_clock(address: str, adapter: str | None = None) -> int:
     async with BleakClient(address, timeout=25.0, bluez={"adapter": adapter} if adapter else {}) as c:
         ch = Chan(c)
         await ch.start()
-        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH, b"", 0), response=False)
+        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH), response=False)
         await asyncio.sleep(0.5)
         payload = await ch.ask(oxyii.OP_GET_INFO, 1)
         host = _dt.datetime.now().replace(microsecond=0)
@@ -233,7 +233,7 @@ async def main(address: str, gap: float, adapter: str | None = None) -> int:
         ch = Chan(c)
         await ch.start()
         # handshake per oxyii live path
-        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH, b"", 0), response=False)
+        await c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(oxyii.OP_AUTH), response=False)
         await asyncio.sleep(0.5)
         first = {}
         for name, op in READS.items():
@@ -243,7 +243,6 @@ async def main(address: str, gap: float, adapter: str | None = None) -> int:
         t0 = monotonic()
         await asyncio.sleep(gap)
         actual = monotonic() - t0
-        changed_any = False
         outcomes: dict[str, str] = {}
         for name, op in READS.items():
             a, b = first[name], await ch.ask(op, 2)
@@ -253,13 +252,12 @@ async def main(address: str, gap: float, adapter: str | None = None) -> int:
                 continue
             d = diff(a, b, actual)
             if d:
-                changed_any = True
                 print(f"  {name}: {len(d)} change(s) across {actual:.1f}s")
                 for line in d:
                     print(line)
             else:
                 print(f"  {name}: BYTE-IDENTICAL across {actual:.1f}s — no clock in this reply")
-        if not changed_any:
+        if not {"candidate", "changed"} & set(outcomes.values()):
             print("\n  VERDICT: no read opcode carries the RTC — pull-time does not exist on this surface.")
         # One line, the object, after the prose — the verdict a machine reads (VERDICT-CONTRACT §1).
         print(json.dumps(verdict_object(outcomes, actual)))
