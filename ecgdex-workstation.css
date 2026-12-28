@@ -547,8 +547,7 @@ body.light #exportBar .eb-csv { color: #0b5f2d; }
 body.light #exportBar .eb-pdf { color: #7a4700; }
 body.light #exportBar .eb-extra { color: #5b34b3; }
 
-/* The two half-width charts, whose own label size falls under 11 px on a wide screen. */
-#tachoBody svg text { font-size: 11.8px; }
+/* The half-width chart, whose own label size falls under 11 px on a wide screen. */
 #medianBeatBody svg text { font-size: 14.4px; }
 #medianBeatBody svg { overflow: visible; margin-bottom: 10px; }
 
@@ -784,6 +783,16 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
 .hv-t .hv-v b { font-size: 14px; font-weight: 650; }
 .hv-t .hv-v small { margin-left: 4px; color: var(--text3); font-size: 11px; }
 .hv-bar { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: linear-gradient(var(--blue), var(--blue)) 0 / var(--w) 100% no-repeat var(--surface3); }
+/* One label size for the charts of HR Variability (`axes()` in `ecgdex-hrv-render.js`). */
+svg.hv-one { overflow: visible; }
+main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
+.hv-clock .lc-x { display: none; }
+@media (max-width: 1240px) {
+  #hvTrendBody, .ch-grid.ch-grid-wide { grid-template-columns: minmax(0, 1fr); }
+  main #trendBody { display: block; }
+  .hv-hist { max-width: 460px; }
+  main #trendBody > svg + .mini-h { margin-top: 14px !important; }
+}
 #hvAbout p { margin: 0 0 8px; max-width: 90ch; color: var(--text2); font-size: 12.5px; line-height: 1.5; }
 #hvAbout ul { margin: 8px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 28px; color: var(--text3); font-size: 11.5px; }
 #hvAbout li { break-inside: avoid; padding: 3px 0; }

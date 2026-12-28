@@ -131498,7 +131498,7 @@
         capped = U.lineChart(night, '#fff', Object.assign({ offScale: true }, opt));
       T.eq('CONTROL · without the option the axis reaches the far epoch', [/>326 ms</.test(plain), /lc-over/.test(plain)], [true, false]);
       T.eq('the axis ends at the rest of the night', [/>38 ms</.test(capped), />326 ms</.test(capped)], [true, false]);
-      T.eq('the far epoch stays on the chart with its value', (capped.match(/326 ms, off scale/g) || []).length, 1);
+      T.eq('the far epoch stays on the chart with its value', (capped.match(/>326 ms, off scale<\/text>/g) || []).length, 1);
       T.eq('the line stays in one part', subpaths(capped), 1);
       T.eq('a spread night has no off-scale value', U.outlierTop(night.map((p, j) => j * 3)), null);
       T.eq('when many epochs stand far off, the axis shows them', U.outlierTop(night.map((p, j) => (j % 5 ? 30 + (j % 9) : 300))), null);
@@ -131507,6 +131507,26 @@
       T.ok(
         'the page draws the tachogram, the coupling line and the breathing line through these helpers',
         /UI\.tachoPoints\(r\.nn, r\.tt, 1600, r\.nnSpansGap\)/.test(app) && /UI\.breakAtGaps\(c\.epochCRC/.test(app) && /UI\.breakAtGaps\(rows\.map/.test(app)
+      );
+      /* Three high epochs side by side: three markers and one number, the highest, after the last marker. */
+      var three = U.lineChart(
+        night.map(function (p, i) {
+          return { x: p.x, y: i >= 10 && i < 13 ? 300 + i : 50 + (i % 5) };
+        }),
+        '#fff',
+        Object.assign({ offScale: true }, opt)
+      );
+      T.eq('high epochs side by side keep a marker each', (three.match(/class="lc-over"/g) || []).length, 3);
+      T.eq('they share one number, the highest', (three.match(/>[^<]*off scale<\/text>/g) || []).join(), '>highest 312 ms, off scale</text>');
+      T.ok(
+        'the number starts after the last marker',
+        +/<text x="([\d.]+)"[^>]*>highest/.exec(three)[1] >
+          Math.max.apply(
+            null,
+            (three.match(/lc-over" d="M[\d.]+/g) || []).map(function (m) {
+              return +m.split('M')[1];
+            })
+          )
       );
       T.ok('the rMSSD chart asks for the off-scale marker', /UI\.lineChart\(rmPts,[^;]*offScale: true/.test(app));
     });
@@ -208745,8 +208765,9 @@
         html = (env.srcHtml || {})['ECGDex.src.html'] || '',
         rnd = (env.sources || {})['ecgdex-render.js'] || '',
         prof = (env.sources || {})['ecgdex-profile.js'] || '',
+        css5 = (env.docs || {})['ecgdex-workstation.css'] || '',
         app = (env.sources || {})['ecgdex-app.js'] || '';
-      T.ok('control · the script, the page and the app files were read', js.length > 5000 && html.length > 5000 && rnd.length > 5000 && prof.length > 5000 && app.length > 5000);
+      T.ok('control · the script, the page and the app files were read', css5.length > 5000 && js.length > 5000 && html.length > 5000 && rnd.length > 5000 && prof.length > 5000 && app.length > 5000);
       if (!js || !html || !app) return;
       /* The smallest page that the script can write to. */
       function El(tag) {
@@ -208768,6 +208789,9 @@
         },
         cloneNode: function () {
           return this;
+        },
+        querySelectorAll: function () {
+          return this.svgs || [];
         },
         createTHead: function () {
           return this.put('thead');
@@ -208815,8 +208839,8 @@
             ECGUI: {
               COLORS: { teal: 'teal', purple: 'purple' },
               epochSeries: (env.ECGUI || {}).epochSeries,
-              lineChart: function (pts, color) {
-                calls.push({ y: pts.map((p) => p.y), win: pts.win, color: color });
+              lineChart: function (pts, color, opt) {
+                calls.push({ y: pts.map((p) => p.y), win: pts.win, color: color, off: opt.offScale });
                 return '<svg>';
               }
             }
@@ -208943,6 +208967,138 @@
         T.ok('1 · the leg sees a planted fault: ' + p[0], js.indexOf(p[1]) > 0 && colors(js.replace(p[1], p[2])).join() !== 'hv-v warn,,warn');
       });
 
+      /* The note of a row names the method. A row with a green status speaks of no mortality. */
+      function capNote(src) {
+        var L = load(src);
+        L.ids.tblBody.rows = [row('Decel cap', '12', 'ms', '>4.5', 'Good', 'PRSA vagal (mortality marker)')];
+        L.H.render({ data: { epochs: [], nnMeasured: [] } });
+        L.H.fill();
+        var k = L.ids.hvNonlin.kids[0].kids[1].kids[0].kids[0].kids;
+        return k[k.length - 1].textContent;
+      }
+      T.eq('1 · the Decel cap row names its method and no mortality', capNote(js), 'PRSA vagal');
+      T.ok('1 · the leg sees a planted fault: the words come back', /mortality/.test(capNote(js.replace("' (mortality marker)', ''", "'', ''"))));
+
+      /* The clock on the charts. 1,768,084,200,000 is 2026-01-10 22:30. */
+      function ticks(src, t0, x0, x1, unit, most) {
+        var t = load(src).H.clockTicks(t0, x0, x1, unit, most);
+        return (
+          t &&
+          t
+            .map(function (k) {
+              return Math.round(k.x * 100) / 100 + '=' + k.label;
+            })
+            .join(' ')
+        );
+      }
+      var T0 = 1768084200000;
+      T.eq('5 · an axis in minutes gets full hours of the clock, over midnight', ticks(js, T0, 0, 360, 60, 6), '30=23:00 90=00:00 150=01:00 210=02:00 270=03:00 330=04:00');
+      T.eq('5 · an axis in hours gets the same clock', ticks(js, T0, 0, 6, 3600, 6), '0.5=23:00 1.5=00:00 2.5=01:00 3.5=02:00 4.5=03:00 5.5=04:00');
+      T.eq('5 · a record with no start time keeps the elapsed time', ticks(js, null, 0, 360, 60, 6), null);
+      T.eq('5 · a stretch with fewer than two full steps keeps the elapsed time', ticks(js, T0, 0, 0.5, 60, 6), null);
+      T.ok('5 · the leg sees a planted fault: the start time is left out', ticks(js.replace('- day) / unit', ') / unit'), T0, 0, 360, 60, 6).indexOf('30=23:00') < 0);
+      var px = load(js).H.labelPx;
+      T.eq(
+        '5 · wide charts all get the full label size',
+        px([
+          { left: 62, chars: 7, scale: 1 },
+          { left: 62, chars: 7, scale: 1.8 },
+          { left: 0, chars: 0, scale: 0.9 }
+        ]),
+        12
+      );
+      T.eq(
+        '5 · one narrow chart sets the size of all',
+        Math.round(
+          px([
+            { left: 62, chars: 5, scale: 0.5 },
+            { left: 62, chars: 7, scale: 1.8 }
+          ]) * 10
+        ) / 10,
+        9
+      );
+
+      /* The same, on one chart of the page: its own elapsed labels hide, and a second run adds nothing. */
+      function axis(src, rec, page) {
+        var L = load(src),
+          on = {},
+          added = [],
+          props = {};
+        function lab(cls, text, x) {
+          return {
+            cls: cls,
+            textContent: text,
+            x: x,
+            getAttribute: function () {
+              return this.x;
+            },
+            setAttribute: function (k, v) {
+              this[k === 'class' ? 'cls' : k] = v;
+            },
+            cloneNode: function () {
+              return lab(this.cls, '', this.x);
+            },
+            remove: function () {
+              added.splice(added.indexOf(this), 1);
+            }
+          };
+        }
+        var svg = {
+          dataset: { nightX: '0 360 62 666 14 116' },
+          viewBox: { baseVal: { width: 680 } },
+          getBoundingClientRect: function () {
+            return { width: page };
+          },
+          querySelectorAll: function (q) {
+            return q === '.lc-clock' ? added.slice() : [lab('', '1408 ms', '56')];
+          },
+          querySelector: function () {
+            return lab('lc-x', '1.2h', '62');
+          },
+          classList: {
+            add: function (c) {
+              on[c] = true;
+            },
+            toggle: function (c, v) {
+              on[c] = v;
+            }
+          },
+          style: {
+            setProperty: function (k, v) {
+              props[k] = v;
+            }
+          },
+          appendChild: function (n) {
+            added.push(n);
+          }
+        };
+        L.ids.tachoBody = new El('tachoBody');
+        L.ids.tachoBody.svgs = [svg];
+        rec.epochs = rec.nnMeasured = [];
+        L.H.render({ data: rec });
+        L.H.axes();
+        return [
+          !!on['hv-clock'],
+          added
+            .map(function (n) {
+              return n.cls + ' ' + n.x + ' ' + n.textContent;
+            })
+            .slice(0, 2),
+          props['--hv-fs'],
+          added.length
+        ];
+      }
+      T.eq('5 · the chart shows the clock once, at the place of the time', axis(js, { t0Ms: T0 }, 680), [true, ['lc-clock 112.3 23:00', 'lc-clock 213.0 00:00'], '12.00px', 6]);
+      T.eq('5 · with no start time the chart keeps its own labels', axis(js, { t0Ms: null }, 680), [false, [], '12.00px', 0]);
+      T.eq('5 · a wider card gets the same size on the screen', axis(js, { t0Ms: null }, 1360)[2], '6.00px');
+      T.eq('5 · a closed page is left alone', axis(js, { t0Ms: T0 }, 0), [false, [], undefined, 0]);
+      T.ok('5 · the leg sees a planted fault: the size ignores the card', axis(js.replace('px / scale', 'px'), { t0Ms: null }, 1360)[2] !== '6.00px');
+      T.ok('5 · the leg sees a planted fault: old labels stay', axis(js.replace('old.remove()', 'void old'), { t0Ms: T0 }, 680)[3] !== 6);
+      T.ok(
+        '5 · the style hides the elapsed labels under the clock and sets the size',
+        /\.hv-clock \.lc-x \{ display: none; \}/.test(css5) && /main \.card svg\.hv-one\[viewBox\] text \{ font-size: var\(--hv-fs\) !important; \}/.test(css5)
+      );
+
       /* The section title says "whole recording", so each row with another basis names it. */
       function bases(src, rec) {
         var L = load(src),
@@ -209035,8 +209191,8 @@
         };
         var DRAWN = {
           calls: [
-            { y: [null, null, 50, 55, 60], win: 5, color: 'teal' },
-            { y: [1, null, 2, 2.5, 3], win: 5, color: 'purple' }
+            { y: [null, null, 50, 55, 60], win: 5, color: 'teal', off: false },
+            { y: [1, null, 2, 2.5, 3], win: 5, color: 'purple', off: true }
           ],
           html: '<SDNN>SDNN per 5-min epoch<LF/HF>LF/HF per 5-min epoch'
         };
@@ -209044,6 +209200,7 @@
         [
           ['the SDNN chart draws another value', "trend(r, 'sdnn'", "trend(r, 'rm'"],
           ['the LF/HF chart has another badge', "trend(r, 'lfhf', 'LF/HF'", "trend(r, 'lfhf', 'SDNN'"],
+          ['one high LF/HF window hides the rest', "offScale: key === 'lfhf'", 'offScale: false'],
           ['the window length is lost', 'lineChart(pts, color', 'lineChart(pts.slice(), color']
         ].forEach(function (p) {
           var bad = js.split(p[1]).join(p[2]);
@@ -209068,7 +209225,7 @@
         rnd.indexOf('ECGHrv.render(scope)') > 0 && rnd.indexOf('ECGHrv.render(scope)') < rnd.indexOf('ECGNight.render(scope)')
       );
       T.ok('4 · a plain script, so the start calls stay in the app file', html.indexOf('<script src="ecgdex-hrv-render.js"></script>') > 0);
-      T.ok('4 · the script calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now|new Date\(/.test(js));
+      T.ok('4 · the script calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now|new Date\(\)/.test(js));
       T.ok('4 · the page promises no normal range for the age of the person', !/normal range for your age/i.test(html + js));
     });
 

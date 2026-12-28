@@ -112,6 +112,8 @@
     for (const tr of src.rows) {
       const q = readRow(tr);
       if (!q || rows.has(q.name)) continue;
+      /* The status beside this row is about the number, so the note names the method only. */
+      q.note = q.note.replace(' (mortality marker)', '');
       const basis = q.value === '—' ? '' : basisOf(q.name, R);
       if (basis) q.note = (q.note ? q.note + ' · ' : '') + basis;
       rows.set(q.name, q);
@@ -192,7 +194,68 @@
     const pts = window.ECGUI.epochSeries(r.epochs, r.epochsRefused)[key];
     if (pts.filter((p) => fin(p.y)).length < 3) return '';
     const h = (x) => (x / 60).toFixed(1) + 'h';
-    return `<div><div class="mini-h">${badge(label)}${title}</div>${window.ECGUI.lineChart(pts, color, { W: 680, H: 140, xfmt: h, yfmt: (y) => y.toFixed(digits) + unit })}</div>`;
+    return `<div><div class="mini-h">${badge(label)}${title}</div>${window.ECGUI.lineChart(pts, color, { W: 680, H: 140, offScale: key === 'lfhf', xfmt: h, yfmt: (y) => y.toFixed(digits) + unit })}</div>`;
+  }
+
+  /* ── THE TIME AXIS AND THE LABEL SIZE ── the charts come with elapsed time ("1.2h", "73m") and scale
+     with their card. This part writes the clock time on them and gives all labels one size on the screen.
+     The number is the seconds in one unit of the x axis of that chart. */
+  const CLOCKED = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, stabilityBody: 3600 },
+    SIZED = [...Object.keys(CLOCKED), 'hvDistBody', 'poincareBody'],
+    STEPS = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400],
+    LABEL_PX = 12,
+    CHAR = 0.6; // the width of one character of the label font, in parts of its size
+  /** The full clock steps between two x values. Null with no start time, or when fewer than two fit. */
+  function clockTicks(t0Ms, x0, x1, unit, most) {
+    if (!fin(t0Ms)) return null;
+    const day = ((t0Ms / 1000) % 86400) + (t0Ms < 0 ? 86400 : 0),
+      a = x0 * unit + day,
+      b = x1 * unit + day,
+      step = STEPS.find((s) => (b - a) / s <= most);
+    if (!step) return null;
+    const out = [];
+    for (let t = Math.ceil(a / step) * step; t <= b; t += step) out.push({ x: (t - day) / unit, label: new Date(t * 1000).toISOString().slice(11, 16) });
+    return out.length < 2 ? null : out;
+  }
+  /** One size in screen pixels: the full size, or the largest one that fits the left margin of each chart. */
+  function labelPx(charts) {
+    let px = LABEL_PX;
+    for (const c of charts) if (c.left > 0 && c.chars > 0) px = Math.min(px, ((c.left - 8) / (c.chars * CHAR)) * c.scale);
+    return px;
+  }
+  function axes() {
+    if (!R) return;
+    const seen = [];
+    for (const id of SIZED) {
+      const host = $(id);
+      if (!host) continue;
+      for (const svg of host.querySelectorAll('svg[viewBox]')) {
+        const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+        if (!(scale > 0)) continue; // the page is closed; it comes here again when it opens
+        const night = CLOCKED[id] && svg.dataset.nightX ? svg.dataset.nightX.split(' ').map(Number) : null;
+        const chars = night ? Math.max(0, ...[...svg.querySelectorAll('text[text-anchor="end"]:not([class])')].filter((t) => +t.getAttribute('x') < night[2]).map((t) => t.textContent.length)) : 0;
+        seen.push({ svg, id, scale, night, chars, left: night ? night[2] : 0 });
+      }
+    }
+    const px = labelPx(seen);
+    for (const { svg, id, scale, night } of seen) {
+      const size = px / scale;
+      svg.classList.add('hv-one');
+      svg.style.setProperty('--hv-fs', size.toFixed(2) + 'px');
+      if (!night) continue;
+      for (const old of svg.querySelectorAll('.lc-clock')) old.remove();
+      const [x0, x1, l, rt] = night,
+        own = svg.querySelector('.lc-x'),
+        ticks = own && clockTicks(R.t0Ms, x0, x1, CLOCKED[id], Math.max(2, Math.floor((rt - l) / (size * CHAR * 5 * 1.6))));
+      svg.classList.toggle('hv-clock', !!ticks);
+      for (const t of ticks || []) {
+        const n = own.cloneNode(false);
+        n.setAttribute('class', 'lc-clock');
+        n.setAttribute('x', (l + ((t.x - x0) / (x1 - x0)) * (rt - l)).toFixed(1));
+        n.textContent = t.label;
+        svg.appendChild(n);
+      }
+    }
   }
 
   /** Called by `renderOverview` for each recording that the page shows. The table comes after it. */
@@ -214,10 +277,18 @@
       dist.innerHTML = html;
       dist.closest('.card').hidden = !html;
     }
+    axes();
   }
 
   const src = $('tblBody');
   if (src && typeof MutationObserver === 'function') new MutationObserver(fill).observe(src, { childList: true });
+  /* The charts are drawn again at their own times, a closed page has no width, and a card changes its width. */
+  if (doc.body && typeof MutationObserver === 'function') {
+    const again = new MutationObserver(axes);
+    for (const id of SIZED) if ($(id)) again.observe($(id), { childList: true });
+    again.observe(doc.body, { attributes: true, attributeFilter: ['data-dx'] });
+    window.addEventListener('resize', axes);
+  }
 
-  window.ECGHrv = { render, fill, readRow, bins, histogram, bandShares, basisOf, GROUPS, ELSEWHERE };
+  window.ECGHrv = { render, fill, readRow, bins, histogram, bandShares, basisOf, clockTicks, labelPx, axes, GROUPS, ELSEWHERE };
 })();

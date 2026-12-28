@@ -1330,7 +1330,7 @@ window.evBadge = evBadge;
     opts = opts || {};
     const W = chartW(opts.W || 680),
       H = opts.H || 150,
-      P = { l: opts.yfmt ? 62 : 46, r: 14, t: 14, b: 24 },
+      P = { l: opts.yfmt ? (W < 600 ? 80 : 62) : 46, r: 14, t: 14, b: 24 }, // a phone draws larger labels
       n = pts.length;
     if (!n) return '';
     let ymn = opts.ymn != null ? opts.ymn : Infinity,
@@ -1359,19 +1359,33 @@ window.evBadge = evBadge;
        ends at the rest, and each value above it stays on the chart as a marker with its number. */
     const top = opts.offScale ? outlierTop(pts.map((p) => p.y)) : null;
     if (top != null) ymx = top;
+    const holes = leftOut(pts);
+    if (top != null && holes.length) P.t = 28; // the hatch note and the off-scale numbers each get a line
     if (ymx === ymn) ymx = ymn + 1;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((Math.min(y, top != null ? top : y) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
     const over = top == null ? [] : pts.filter((p) => Number.isFinite(p.y) && p.y > top);
-    const overMarks = over
-      .map((p) => {
-        const x = sx(p.x),
-          left = x > W - 110;
-        const val = opts.yfmt ? opts.yfmt(p.y) : p.y.toFixed(0);
+    /* Each value above the axis keeps its marker. Markers that stand close together share one number, the
+       highest, and it stands beside the last of them, so no number covers a marker. */
+    const say = (p) => (opts.yfmt ? opts.yfmt(p.y) : p.y.toFixed(0)) + ', off scale',
+      wide = (t) => 13 + t.length * (W < 600 ? 10 : 8),
+      groups = [];
+    for (const p of over) {
+      const g = groups[groups.length - 1];
+      if (g && sx(p.x) - sx(g[g.length - 1].x) < wide('highest ' + say(p)) + 8) g.push(p);
+      else groups.push([p]);
+    }
+    const overMarks = groups
+      .map((g) => {
+        const high = g.reduce((a, b) => (b.y > a.y ? b : a)),
+          text = (g.length > 1 ? 'highest ' : '') + say(high),
+          last = sx(g[g.length - 1].x),
+          left = last + wide(text) > W && sx(g[0].x) - P.l > W - last, // the side with more room
+          x = left ? sx(g[0].x) - 8 : last + 8;
         return (
-          `<path class="lc-over" d="M${x.toFixed(1)} ${P.t - 9}l5 8h-10z" fill="${C.amber}"/>` +
-          `<text x="${(x + (left ? -8 : 8)).toFixed(1)}" y="${P.t - 2}" fill="${C.amber}" font-size="9" text-anchor="${left ? 'end' : 'start'}" font-family="IBM Plex Mono,monospace">${val}, off scale</text>`
+          g.map((p) => `<path class="lc-over" d="M${sx(p.x).toFixed(1)} ${P.t - 9}l5 8h-10z" fill="${C.amber}"><title>${say(p)}</title></path>`).join('') +
+          `<text x="${x.toFixed(1)}" y="${P.t - 2}" fill="${C.amber}" font-size="9" text-anchor="${left ? 'end' : 'start'}" font-family="IBM Plex Mono,monospace">${text}</text>`
         );
       })
       .join('');
@@ -1405,7 +1419,6 @@ window.evBadge = evBadge;
     const med = opts.med;
     const marks = (opts.marks || []).map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="${C.red}" stroke-width="1" opacity=".5"/>`).join('');
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
-    const holes = leftOut(pts);
     const hatch = holes.map((o) => hatchRect(gid, sx(Math.max(xmn, o.a)), sx(Math.min(xmx, o.b)), P.t, H - P.b)).join('');
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"${opts.xt ? '' : ` data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}"`} style="width:100%;height:auto">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
@@ -1417,7 +1430,7 @@ window.evBadge = evBadge;
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymx) : ymx.toFixed(0)}</text>
     <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymn) : ymn.toFixed(0)}</text>
-    ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
+    ${xt.map((x) => `<text class="lc-x" x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>
