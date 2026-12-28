@@ -116731,6 +116731,65 @@
       T.eq('…and says so in the denominator', none.measuredSec, 0);
     });
 
+    /* The mutation run on #9284 left 22 mutants of these four helpers alive, because no group with the tag
+       `oxydex-util` calls them. The groups that do call them carry the tag of the page part they test, so a
+       run on this file never selects them. This group calls the shipped helpers and reads the values. */
+    group('OxyDex util · the ODI band, its shown band, the falls left out and the adult gate, by value', 'oxydex-util · odi · absence', function (T) {
+      var names = ['oxyFallsLeftOut', '_oxyAdult', '_oxyOdiBand', '_oxyOdiShownBand'],
+        src = String((env.sources || {})['oxydex-util.js'] || ''),
+        fns = names.map(function (n) {
+          return (src.match(new RegExp('^function ' + n + '\\([\\s\\S]*?^\\}\\n', 'm')) || [''])[0];
+        });
+      T.eq('ANTI-VACUITY · each helper is read from oxydex-util.js', fns.filter(Boolean).length, names.length);
+      if (fns.filter(Boolean).length !== names.length) return;
+      var make = function (win) {
+        return new Function('window', fns.join('\n') + '\nreturn { left: oxyFallsLeftOut, adult: _oxyAdult, band: _oxyOdiBand, shown: _oxyOdiShownBand };')(win);
+      };
+      var u = make({}),
+        left = function (k, fast) {
+          return u.left({ artifactExcluded: k, artifactFastFall: fast }).join(' | ');
+        };
+
+      // the falls left out: the count and the reason
+      T.eq('no ODI object gives no words', u.left(null).length, 0);
+      T.eq('a null count gives no words', left(null, 2), '');
+      T.eq('a count that is not finite gives no words, also beside a finite fast count', [left(NaN, 2), left(Infinity, 2)].join('/'), '/');
+      T.eq('a count of 0 gives no words, also beside a fast count', left(0, 2), '');
+      T.eq('one fall is singular', left(1, 1), '1 fall left out: faster than 1.5 % per second');
+      T.eq('two reasons give two parts', left(5, 2), '2 falls left out: faster than 1.5 % per second | 3 falls left out: weak or lost pulse signal');
+      T.eq('a reason with 0 falls is not named', left(3, 0), '3 falls left out: weak or lost pulse signal');
+      T.eq('a night stored with a NULL reason names the signal check alone', left(3, null), '3 falls left out: the signal check did not pass');
+      T.eq('…and a night stored with no reason does the same', left(3, undefined), '3 falls left out: the signal check did not pass');
+
+      // the band: under 5, 5 to 15, 15 or more
+      T.eq('an absent rate has no band', [u.band(null), u.band(undefined)].join('/'), '/');
+      T.eq('the limits belong to the band above them', [0, 4.99, 5, 14.99, 15].map(u.band).join(), 'good,good,warn,warn,bad');
+
+      // the shown band: the falls left out cannot make a good band worse without a sign
+      T.eq('an absent ODI, a null rate and a text rate have no band', [u.shown(null), u.shown({ rate: null }), u.shown({ rate: '3' }), u.shown({ rate: NaN })].join('/'), '///');
+      T.eq('no fall left out keeps "good", also with no ungated rate', u.shown({ rate: 3, artifactExcluded: 0 }), 'good');
+      T.eq('a good rate stays good when the ungated rate is good', u.shown({ rate: 3, artifactExcluded: 4, rateUngated: 4 }), 'good');
+      T.eq('a good rate has no band when the ungated rate is not good', u.shown({ rate: 3, artifactExcluded: 4, rateUngated: 6 }), null);
+      T.eq('…and none when the ungated rate is absent', u.shown({ rate: 3, artifactExcluded: 4 }), null);
+      T.eq('a band that is not good stays, with falls left out', u.shown({ rate: 7, artifactExcluded: 4, rateUngated: 20 }), 'warn');
+
+      // the adult gate
+      var under = make({
+          upClassOk: function () {
+            return false;
+          }
+        }),
+        adult = make({
+          upClassOk: function () {
+            return true;
+          }
+        });
+      T.eq('below 18 the class is replaced by the word for "no class"', under.adult('bad', 'none'), 'none');
+      T.eq('…and by an empty text when the caller gives no word', under.adult('bad'), '');
+      T.eq('an adult keeps the class', adult.adult('bad', 'none'), 'bad');
+      T.eq('a page with no profile gate keeps the class', [u.adult('bad', 'none'), make(undefined).adult('bad', 'none')].join(), 'bad,bad');
+    });
+
     /* ABS-2 (ABSENCE-SURVEY-2026-09-22 §7) — the survey repaired these OxyDex render sites, and only legs
        that read the SOURCE TEXT guarded them. This group runs the shipped `renderAll` and
        `renderSmartSummary` in an isolated realm and reads the values that reach a chart or a card. */
