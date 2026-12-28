@@ -463,3 +463,11 @@ def test_A_LIST_WITH_ONE_RADIO_IS_A_FULL_LOOK(monkeypatch, caplog):
     with caplog.at_level("INFO"), pytest.raises(_NotFound):
         _run(capture._cpap_connect_any_adapter("04:CD", _OWN, 8.0, connect=conn))
     assert "CPAP not found on any adapter" in caplog.text and "INCONCLUSIVE" not in caplog.text
+
+
+def test_an_unread_list_names_each_radio_that_looked():
+    tried = [("hci0", B.ABSENT), ("hci1", B.ABSENT)]
+    assert B.absence_verdict(tried, listed=False) == (
+        False,
+        "the list of radios was not read; only hci0, hci1 looked",
+    )
