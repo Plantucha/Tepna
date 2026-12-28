@@ -143,6 +143,40 @@
     return { best: best, candidates: d, runnerUp: runnerUp, ambiguous: ambiguous, unknown: false };
   }
 
+  /* RA-3 (Tern #26699) — a file that names or declares another stream is not an RR file, for each RR
+     vendor. A device folder holds every stream side by side, so the vendor name alone says nothing on
+     which stream a file holds. `polar-rr` had this veto alone (DEEP-AUDIT-2026-07-11 §2). */
+  /** @param {string} name @param {string} head @returns {boolean} */
+  function isForeignToRR(name, head) {
+    return /_(ACC|MAGN?|GYRO?|PPG|ECG)\b/i.test(name) || /\[\s*(mg|g|dps|uv|µv|nt|gauss)\s*\]/i.test(head);
+  }
+
+  /* RA-2 (Tern #26699) — the day order that the preference decided. The file is parsed once more with
+     the other preference. A file that proves its own order, or whose stamps read the same in both
+     orders, gives equal stamps and no warning. */
+  /** @param {(text: string, opts: Object) => any} parse @param {string} text @param {any} raw @returns {string|null} */
+  function dayOrderWarning(parse, text, raw) {
+    if (!raw || !Array.isArray(raw.tsMs) || !/\d{1,2}\/\d{1,2}\/\d{4}/.test(text)) return null;
+    var other = parse(text, { preferDMY: true });
+    var ts = other && Array.isArray(other.tsMs) ? other.tsMs : [];
+    for (var i = 0; i < raw.tsMs.length; i++) {
+      if (!Object.is(raw.tsMs[i], ts[i])) return 'no row proves the order of day and month; the file is read with the month first, so the date can be wrong';
+    }
+    return null;
+  }
+
+  /* The parser counts the beats whose stamp it cannot read (#28148). The frame said nothing, so a file
+     with no readable clock looked like a file that never had one. `null` is a parser that saw no
+     stamp column, and that gives no warning. */
+  /** @param {any} raw the result of `parseRRInput` @returns {string|null} */
+  function absentStampWarning(raw) {
+    var n = raw && raw.nStampAbsent,
+      all = raw && Array.isArray(raw.vals) ? raw.vals.length : 0;
+    if (typeof n !== 'number' || !(n > 0)) return null;
+    var line = typeof raw.stampAbsentLine === 'number' ? ' (the first is on line ' + raw.stampAbsentLine + ')' : '';
+    return n + ' of ' + all + ' intervals have no readable time stamp' + line + (n >= all ? '; the start time of the recording is not known' : '');
+  }
+
   function runAdapter(adapter, text, ctx) {
     if (!adapter || typeof adapter.parse !== 'function') return null;
     return adapter.parse(text, ctx || {});
@@ -158,6 +192,9 @@
     detectAdapters: detectAdapters,
     route: route,
     runAdapter: runAdapter,
+    isForeignToRR: isForeignToRR,
+    dayOrderWarning: dayOrderWarning,
+    absentStampWarning: absentStampWarning,
     list: list,
     byId: byId,
     bySignal: bySignal,

@@ -34,16 +34,14 @@ const {
   sd1,
   sd2,
   lnR,
+  lnRReason,
   nu,
   ansBalance,
-  energyEst,
-  focusEst,
   cohEst,
   vo2Adj,
   altitudeVO2,
   periodicBreathingIndex,
   siCalc,
-  efcIdx,
   absIdx,
   dfaAlpha1,
   dfaAlpha2,
@@ -55,6 +53,8 @@ const {
   triIdxNormApplies,
   lombScargle,
   mergeMultipart,
+  partsAbsentText,
+  partsRefusedText,
   parseRRInput,
   PD_SYNTH_HEADER,
   pdExcludeRuns,
@@ -62,6 +62,7 @@ const {
   pdDropVerdict, // Tern batch 69 A1 — ONE verdict for both roads: the distribution scan, the two-clock cross-check and the box's clock-seam sidecar
   _pdFlatRunStats, // 142 F1 — one detector for both roads, so the two cannot disagree on a flat night
   _pdZeroVariance,
+  pdRepVerdict,
   _pdBandMs2, // 179 S2 — one band rounder for both roads
   arrMin,
   arrMax,
@@ -194,6 +195,10 @@ function loadRawFiles(fileList) {
       const late = seq < _viewSeq;
       // SELF-INGEST (PulseDex pass): a PulseDex ganglior.node-export among the dropped files → review mode
       // (a faithful VIEW of the export's stored HRV, no recompute); a foreign export shows the redirect msg.
+      /* The line of the missing parts belongs to the drop that owns the view. An older drop that ends late
+         adds its own text behind that line and does not clear it. */
+      const _gapKept = late ? partGapText() : '';
+      if (!late) showPartGap('');
       try {
         if (!late && typeof pulseClearReview === 'function') pulseClearReview();
       } catch (_pc) {}
@@ -241,26 +246,41 @@ function loadRawFiles(fileList) {
         }
         return true;
       });
+      const _absentText = partsAbsentText(list.map((it) => it.name));
       list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
+      showPartGap([_gapKept, _absentText, partsRefusedText(list)].filter(Boolean).join(' '));
       const _before = Object.assign({}, allRecordings);
       const _keysBefore = new Set(Object.keys(allRecordings));
       const _rawBox = document.getElementById('rawPaste');
-      const _view = { key: activeKey, raw: _rawBox.value };
+      /* `seen` and `_inputs` go back with the view and the record. If they stayed, the Mode control would
+         read the restored text as typed text, or compute a newer record from the input of an older copy. */
+      const _view = { key: activeKey, raw: _rawBox.value, seen: _rawSeen };
+      const _inputs = new Map(_recInputs);
       let _stored = 0;
+      const _unread = [];
       list.forEach((it) => {
         document.getElementById('rawPaste').value = it.text;
         _curFname = it.name;
         _curSeamsText = _pdPickSeams(it.name, _seamDrops);
-        calculate(); // stores into allRecordings + sets active
+        _curFileParts = it.fileParts || null;
+        const _why = calculate(); // stores into allRecordings + sets active
+        if (_why) _unread.push(it.name + ' — ' + _why);
         if (activeKey == null || allRecordings[activeKey] === _before[activeKey]) return; // refused, nothing stored
         _stored++;
-        if (_before[activeKey] && _keptSeq[activeKey] > seq) allRecordings[activeKey] = _before[activeKey];
-        else _keptSeq[activeKey] = seq;
+        if (_before[activeKey] && _keptSeq[activeKey] > seq) {
+          allRecordings[activeKey] = _before[activeKey];
+          if (_inputs.has(activeKey)) _recInputs.set(activeKey, _inputs.get(activeKey));
+        } else _keptSeq[activeKey] = seq;
       });
       _curFname = null;
       _curSeamsText = null;
+      _curFileParts = null;
+      /* Each `calculate` clears the alerts, so a refused file followed by a good one left no message. */
+      if (_unread.length && list.length > 1) showErr('Not loaded: ' + _unread.join(' · '));
+      if (!list.length && _seamDrops.length) showErr(_seamDrops.map((d) => d.name).join(', ') + ' — a clock-seam sidecar holds no beat intervals. Drop it together with the recording it belongs to.');
       if (late) {
         _rawBox.value = _view.raw;
+        _rawSeen = _view.seen;
         if (_view.key != null) selectRecordingPx(_view.key);
         if (_stored) showOK(label + ' was dropped earlier. It is held, and the view stays on the newer drop.');
         return;
@@ -315,7 +335,15 @@ let activeKey = null,
   _curFname = null,
   /* the sidecar BYTES for the stream `calculate()` is about to read, set by the drop lane beside
      `_curFname` and cleared with it — the same carrier idiom, so no call signature changes. */
-  _curSeamsText = null;
+  _curSeamsText = null,
+  /* which parts of a split recording that stream holds — null for a file that is not split */
+  _curFileParts = null,
+  /* The key a recomputation keeps. An undated record has no stamp to find itself again by. */
+  _curKey = null,
+  _rawSeen = null; // the text of the last calculation, as the input box holds it
+/* What each record was computed from: its text, its filename and its seam sidecar, under its key. It
+   stays outside the result object, because the JSON export writes that object as it is. */
+const _recInputs = new Map();
 const _PD_SEAM_NAME = /_(PPI|HR)SEAMS\b|_(PPI|HR)SEAMS\./i;
 /* The base a primary and its sidecar SHARE: the filename with its stream suffix removed. The box and
    Polar Sensor Logger both name a session `<vendor>_<device>_<stamp>_<STREAM>.txt`, so the base carries
@@ -806,16 +834,43 @@ function openDemo() {
 // restore saved profile (manual entries persist across reloads)
 loadProfile();
 
+/* THE MODE CONTROL COMPUTES THE RECORD ON THE SCREEN, FROM ALL OF ITS INPUT. It called `calculate()`
+   after the drop had cleared the filename and the seam sidecar, so a record refused as `clock-seam`
+   came back with an rMSSD, a record dated by its filename came back undated as a second recording,
+   and a drop of several files computed the LAST file and moved the view to it. Text that the reader
+   typed after the last calculation is new input, and it is still computed as such. */
+function recalculateActive() {
+  const el = document.getElementById('rawPaste');
+  const src = activeKey != null && el.value === _rawSeen ? _recInputs.get(activeKey) : null;
+  if (!src) return calculate();
+  el.value = src.raw;
+  _curFname = src.fname;
+  _curSeamsText = src.seamsText;
+  _curFileParts = src.fileParts;
+  _curKey = activeKey;
+  try {
+    return calculate();
+  } finally {
+    _curFname = null;
+    _curSeamsText = null;
+    _curFileParts = null;
+    _curKey = null;
+  }
+}
+
+/** Compute the text in the input box and show it. Returns the refusal sentence, or null when it computed. */
 function calculate() {
   clearAlerts();
   const raw = document.getElementById('rawPaste').value;
-  const parsed = parseRRInput(raw, _curSeamsText ? { seamsText: _curSeamsText } : undefined);
+  _rawSeen = raw;
+  const parsed = parseRRInput(raw, _curSeamsText != null ? { seamsText: _curSeamsText } : undefined);
   if (parsed.usable === false || !parsed.vals || parsed.vals.length < 10) {
     const why = parsed.reason || 'Need at least 10 RR values (ms).';
     // an empty / all-zero device onboard stream → point at the raw-waveform node
     const deviceEmpty = parsed.nRaw === 0 || (parsed.nUsable === 0 && parsed.nRaw > 0);
-    showErr(why + (deviceEmpty ? ' — analyze the raw optical waveform in PpgDex (`*_PPG.txt`) instead of the device onboard stream.' : ''));
-    return;
+    const msg = why + (deviceEmpty ? ' — analyze the raw optical waveform in PpgDex (`*_PPG.txt`) instead of the device onboard stream.' : '');
+    showErr(msg);
+    return msg;
   }
   // T5: RR content had no timestamp → try the filename so PulseDex can still be
   // placed on the shared clock and fused (was silently dropped as dateUnknown).
@@ -853,8 +908,9 @@ function calculate() {
     _hbD = pdExcludeRuns(a, _brkP, clean.refusedRuns).brk;
   const N = a.length;
   if (N < 10) {
-    showErr('Fewer than 10 usable RR values found.');
-    return;
+    const msg = 'Fewer than 10 usable RR values found.';
+    showErr(msg);
+    return msg;
   }
 
   // ── timing & coverage ──
@@ -921,16 +977,22 @@ function calculate() {
     nn50 = nn50c(_hv, _hbD);
   const hr = +(60000 / meanRR).toFixed(1),
     cv = sdnn == null ? null : +((sdnn / meanRR) * 100).toFixed(2);
-  const mx = +mxdmn(a).toFixed(1),
-    mo = modeV(a),
-    amo = +amo50(a, mo).toFixed(1);
+  /* Tern #24191 — the range and AMo50 of the whole record describe its spread, so they refuse with it.
+     The mode stays beside the mean: each says where the beats sit, not how far they spread. */
+  const mo = modeV(a),
+    mx = _pdRefuses ? null : +mxdmn(a).toFixed(1),
+    amo = _pdRefuses ? null : +amo50(a, mo).toFixed(1);
 
   // ── windowed (long recordings) ──
   let win = null,
     sdann = null,
     sdnnIdx = null,
     repSeg = _hv,
+    repTMin = null,
     winSpec = null;
+  // The two causes that refuse a figure drawn from ALL windows. An `ectopic-run` keeps the windows it left.
+  const _pdDiscont = _drop.discontinuous === true,
+    _pdNoMedian = _pdZeroVar || _pdDiscont;
   let dispRm = rm,
     dispSd = sdnn,
     dispHr = hr,
@@ -964,15 +1026,14 @@ function calculate() {
          so it reads the median even where the record refuses to publish one. A null here made
          `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
       const _rmMedian = +medianOf(rmA).toFixed(2);
-      const _pdDiscont = _drop.discontinuous === true;
-      const _pdNoMedian = _pdZeroVar || _pdDiscont;
       dispRm = _pdNoMedian ? null : _rmMedian;
       dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
       dispHr = +medianOf(hrA).toFixed(1);
       dispPn = _pdNoMedian ? null : +medianOf(pnA).toFixed(1);
       dispMeanRR = +medianOf(rrA).toFixed(1);
-      sdann = +std(rrA).toFixed(2); // SD of 5-min mean-RR (long-recording index)
-      sdnnIdx = +mean(sdA).toFixed(2); // mean of 5-min SDNNs (long-recording index)
+      // Both read the same windows as the medians above, so they refuse with them (Tern #24191).
+      sdann = _pdNoMedian ? null : +std(rrA).toFixed(2); // SD of 5-min mean-RR (long-recording index)
+      sdnnIdx = _pdNoMedian ? null : +mean(sdA).toFixed(2); // mean of 5-min SDNNs (long-recording index)
       let bi = 0,
         bd = Infinity; // representative window = rmssd closest to night median
       for (let i = 0; i < rmA.length; i++) {
@@ -983,6 +1044,7 @@ function calculate() {
         }
       }
       repSeg = win.segs[bi];
+      repTMin = win.wins[bi].tMin;
       // robust spectrum = MEDIAN of per-window Lomb–Scargle (detrended), not one window
       progress(60, 'Per-window spectra…');
       const sh = [],
@@ -1058,7 +1120,10 @@ function calculate() {
       ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf, windows: winSpec.windows, basis: 'window-median', spanSec: winSpec.spanSec }
       : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf, windows: ls.tp == null ? 0 : 1, basis: 'whole-record', spanSec: ls.spanSec };
   const ans = ansBalance(sp.hf, sp.lf);
-  const respRate = winSpec ? winSpec.respRate : _runEx.keep ? null : ls.respRate;
+  /* The breathing rate and the four `ls*` bands come from the spectrum, so they refuse with it: over a
+     discontinuity always, and over an `ectopic-run` only when no window carries them (Tern #24191). */
+  const _lsRefused = _pdNoMedian || (_specRefuses && !winSpec);
+  const respRate = _lsRefused ? null : winSpec ? winSpec.respRate : ls.respRate;
   // The crude whole-night variance split (rmssd²-proxy) that fed the "VLF (night)"/"Total Pwr (night)"
   // display rows was REMOVED 2026-06-30 (DEEP-AUDIT-FIXES §1); Lomb–Scargle (ls) is the only PSD source.
   const cMeanRR = longRec ? dispMeanRR : meanRR;
@@ -1070,31 +1135,31 @@ function calculate() {
     cHr = longRec ? dispHr : hr;
   // representative geometric values for the comparable export line + the (short-term) Baevsky SI
   const gSeg = longRec ? repSeg : _hv;
-  const cMx = +mxdmn(gSeg).toFixed(1),
-    cMo = modeV(gSeg),
-    cAmo = +amo50(gSeg, cMo).toFixed(1);
+  // One published window is one stretch, so its SI stays. With no window, `gSeg` IS the refused record.
+  const _repIsWindow = !!(longRec && win && win.wins.length >= 3);
+  const _rep = pdRepVerdict(gSeg, _repIsWindow, _drop, _runEx.keep);
+  const _geoRefused = _rep.geoRefused;
+  const cMo = modeV(gSeg),
+    cMx = _geoRefused ? null : +mxdmn(gSeg).toFixed(1),
+    cAmo = _geoRefused ? null : +amo50(gSeg, cMo).toFixed(1);
   const cCv = cSd == null ? null : +((cSd / cMeanRR) * 100).toFixed(2);
   const expSd1 = cRm == null ? null : +sd1(cRm).toFixed(2),
     expSd2 = cSd == null || cRm == null ? null : +sd2(cSd, cRm).toFixed(2);
   /* The composites refuse on the SAME refusal, mirroring `pulsedex-dsp.js`. `cRm`/`cSd` are null
      exactly when the variability metrics refused: on a long recording they hold the surviving window
      medians and survive a seam, and on a short one they ARE the refused whole-record pair. Feeding a
-     null into the estimators fabricates rather than failing — `energyEst` returns 1, `focusEst` 0 and
-     `cohEst` NaN. The composite is null and `hrvReason` below names why. */
+     null into the estimator fabricates rather than failing — `cohEst` returns NaN. The composite is null and `hrvReason` below names why. */
   const _hrvRefused = cRm == null || cSd == null;
-  /* A9 (Tern batch 69) — A CONSTANT TRAIN READS THE ENDPOINT OF EVERY SCORE SCALE. A series with no
-     dispersion answers `cSd` 0 and `cRm` 0, which is a MEASURED zero and not an absence. Each
-     estimator then returns the end of its own range: `energyEst` 1, `focusEst` 0, `cohEst` 0.
-     That describes the scale's endpoint rather than the heart. The three scores refuse under their own name, and
+  /* A9 (Tern batch 69) — A CONSTANT TRAIN READS THE ENDPOINT OF THE SCORE SCALE. A series with no
+     dispersion answers `cSd` 0 and `cRm` 0, which is a MEASURED zero and not an absence. `cohEst`
+     then returns the end of its own range, 0. That describes the scale's endpoint rather than the
+     heart. The score refuses under its own name, and
      `scoreReason` carries it to the banner. The variability rows above KEEP the measured zero, which
      is a real answer about a real series (§∅: a measured zero keeps its grade). */
   const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);
   const _scoreRefused = _hrvRefused || _constantTrain;
-  const energy = _scoreRefused ? null : energyEst(cSd, cRm),
-    focus = _scoreRefused ? null : focusEst(cSd, cRm),
-    coh = _scoreRefused ? null : cohEst(cRm, cSd);
-  const satP = ans.psns >= 100,
-    satE = energy >= 100; // ceiling-saturation flags
+  const coh = _scoreRefused ? null : cohEst(cRm, cSd);
+  const satP = ans.psns >= 100; // ceiling-saturation flag
   const sd1v = rm == null ? null : +sd1(rm).toFixed(2),
     sd2v = sdnn == null || rm == null ? null : +sd2(sdnn, rm).toFixed(2);
   /* 🔴 §∅ (ABSENCE-SURVEY row `bb5bdd974405`) — THE RATIO NEEDS A DENOMINATOR THIS ROAD CAN PUBLISH.
@@ -1110,6 +1175,7 @@ function calculate() {
      rounding: `null.toFixed` throws. The DSP road carries the same two lines. */
   const _lnRm = lnR(cRm);
   const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
+  const lnrmReason = lnRReason(cRm, rm);
   // 198 S2 — and the ratio with them.
   const lfhfv = _specRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
   /* ∅ N1-35: `nu` answers null over a zero denominator, and `.toFixed` on null throws, so the
@@ -1157,12 +1223,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const altFactor = alt.altFactor; // already rounded to the published three decimals
   const vo2b = alt.vo2base;
   const vo2a = lnrm == null || vo2b == null ? null : +vo2Adj(vo2b, lnrm).toFixed(1);
-  const efc = _scoreRefused ? null : +efcIdx(energy, focus, coh).toFixed(1);
   const absV = _r1(absIdx(ans.psns, ans.sns), 3);
-  /* `fe` divides by `ans.sns + 1`, and `null + 1 === 1` — so an absent sympathetic estimate silently
-     became a divisor of 1 and `fe` came out equal to `focus`, a real-looking number derived from a
-     measurement that does not exist (DA-V §2.6 F16, same family as absIdx above). */
-  const fe = _scoreRefused || ans.sns == null || !isFinite(ans.sns) ? null : +(focus / (ans.sns + 1)).toFixed(3);
   // PNS Efficiency = rMSSD/(SDNN·pNN50-fraction) — divide by the pNN50 FRACTION (cPn/100),
   // matching HRVDex's reference formula (hrvdex-dsp.js d_pns_eff). Omitting the /100 rendered
   // values 100× too small (0.0140 vs HRVDex's 1.3955 on identical RR truth). Guard mirrors
@@ -1180,10 +1241,9 @@ altitude factor then sat at 1 without saying whether a height was entered at all
      refused record and refuse only when `repSeg` IS the whole record. That is the owner's
      2026-09-17 split: a per-window figure over an unrefused window stays. `researchReason` carries
      the name to the banner, which lists the rows that survived. */
-  const _repIsWindow = !!(longRec && win && win.wins.length >= 3);
   /* MSX-32 — DFA and sample entropy read the ORDER of the beats, so a cut series refuses them too. */
-  const _repRefused = (_pdRefuses || !!_runEx.keep) && !_repIsWindow;
-  const _repReason = _drop.reason || 'ectopic-run';
+  const _repRefused = _rep.refused;
+  const _repReason = _rep.reason;
   /* `_dfa1Basis` is the out-object `dfaAlpha1` fills (142 F3). It carries the beat count, the number
      of box widths that gave a point, the four-box rule, and a reason when the answer is null. A page
      that prints an absent alpha can then say WHY it is absent. A refused representative window never
@@ -1205,7 +1265,9 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const triIdxSpanMin = _hv.length ? _hv.reduce((s, v) => s + v, 0) / 60000 : null;
   const triIdxNorm = triIdxNormApplies(triIdxSpanMin);
   const health = Math.max(0, Math.round(100 - clean.pct * 2)); // integrity from artifact load
-  const pb = longRec ? periodicBreathingIndex(a) : null; // high-altitude periodic-breathing signature
+  /* High-altitude periodic-breathing signature. The index cuts its own 5-min windows from the whole
+     series, so one of them can lie across a seam. It refuses with the breathing rate. */
+  const pb = longRec && !_lsRefused ? periodicBreathingIndex(a) : null;
 
   progress(85, 'Building tables…');
   lastResult = {
@@ -1218,7 +1280,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     mode,
     modeLabel: MODE_LABEL[mode] || mode,
     modeWhy: cls.why,
-    modeConf: Math.round(cls.conf * 100),
     overridden,
     longRec,
     durMin: +(durSec / 60).toFixed(1),
@@ -1328,24 +1389,24 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        number that says so stayed inside the function. The window road publishes the MEDIAN window
        span, which is the span each admitted band median was drawn over. */
     specSpanSec: sp.spanSec,
-    energy,
-    focus,
     coherence: coh,
     sns: ans.sns,
     psns: ans.psns,
     snsBal: ans.snsBal,
     psnsBal: ans.psnsBal,
     satP,
-    satE,
     sd1: sd1v,
     sd2: sd2v,
     sd1sd2: sd1v == null || sd2v == null || sd2v < PX_SD2_MIN_MS ? null : +(sd1v / sd2v).toFixed(3),
     ellArea: ell,
     lnrmssd: lnrm,
+    lnrmssdReason: lnrmReason,
     lfhf: lfhfv,
     hfnu,
     lfnu,
     si,
+    // A refused record keeps the SI of ONE window, and says which one it is.
+    ...(_pdRefuses && _rep.survives ? { siBasis: 'representative-window', siWindowTMin: repTMin } : {}),
     vo2base: vo2b,
     vo2adj: vo2a,
     vo2gt,
@@ -1358,17 +1419,15 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     elev,
     altFactor, // `altitudeVO2` rounds the published factor; a second rounding here is how the roads drifted
     pb,
-    efc,
     abs: absV,
-    fe,
     pnse,
     otr,
     rsa,
-    lsTP: ls.tp,
-    lsVLF: ls.vlf,
-    lsLF: ls.lf,
-    lsHF: ls.hf,
-    lsLFHF: ls.lfhf,
+    lsTP: _lsRefused ? null : ls.tp,
+    lsVLF: _lsRefused ? null : ls.vlf,
+    lsLF: _lsRefused ? null : ls.lf,
+    lsHF: _lsRefused ? null : ls.hf,
+    lsLFHF: _lsRefused ? null : ls.lfhf,
     respRate,
     dfa1,
     dfa1Basis: _dfa1Basis,
@@ -1385,7 +1444,8 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        and a constant stretch at once, so the banner reads both lines. `repSurvives` tells the banner
        which rows stayed, rather than leaving the reader to infer it from an em-dash. */
     researchReason: _pdRefuses ? _drop.reason : null,
-    repSurvives: _pdRefuses ? _repIsWindow : null,
+    repSurvives: _pdRefuses ? _rep.survives : null,
+    repReason: _repReason,
     scoreReason: _constantTrain ? 'constant-train' : null,
     triIdxSpanMin: triIdxSpanMin == null ? null : +triIdxSpanMin.toFixed(1),
     triIdxNorm,
@@ -1400,6 +1460,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     q75: quant(a, 0.75)
   };
   if (_curFname) lastResult.fname = _curFname;
+  if (_curFileParts) lastResult.fileParts = _curFileParts;
   // keep the cleaned interval series + stamps so a second signal can be beat-matched
   lastResult._series = {
     vals: a.slice(),
@@ -1418,9 +1479,10 @@ altitude factor then sat at 1 without saying whether a height was entered at all
       : null;
 
   // ── multi-day store: key by floating t0Ms (or a sequence if undated) ──
-  const _key = lastResult.t0Ms != null ? String(lastResult.t0Ms) : 'rec_' + ++_recSeq;
+  const _key = lastResult.t0Ms != null ? String(lastResult.t0Ms) : _curKey != null ? _curKey : 'rec_' + ++_recSeq;
   lastResult._key = _key;
   allRecordings[_key] = lastResult;
+  _recInputs.set(_key, { raw, fname: _curFname, seamsText: _curSeamsText, fileParts: _curFileParts });
   activeKey = _key;
 
   renderContext(lastResult);
@@ -1443,6 +1505,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     document.getElementById('prog').classList.remove('show');
     document.getElementById('proc').textContent = '';
   }, 700);
+  return null;
 }
 
 // ─── MULTI-DAY: switcher + cross-recording trends (additive; gated at ≥2) ─────
@@ -1542,7 +1605,7 @@ function renderRecSwitcherPx() {
           ' · ' +
           s.dispHr +
           ' bpm · rMSSD ' +
-          s.dispRm +
+          (s.dispRm == null ? '—' : s.dispRm) +
           '</div></button>'
         );
       })
@@ -1635,8 +1698,10 @@ function _pxCrossPlan(card, list, metrics) {
 }
 /* The note names the length class that the trend read, and counts what it left out and why. */
 function _pxSelectionText(sel) {
-  const name = { spot: 'spot', overnight: 'overnight', continuous: '24 h' }[sel.rowClass];
-  const other = sel.rowsGiven - sel.rowsTrended - sel.generatedExcluded;
+  const name = { spot: 'spot', overnight: 'overnight', continuous: '24 h', exercise: 'exercise', unknown: 'unknown-length' }[sel.rowClass];
+  const exercise = sel.rowClass !== 'exercise' && sel.exerciseRows > 0 ? sel.exerciseRows : 0;
+  const unknown = sel.rowClass !== 'unknown' && sel.unknownRows > 0 ? sel.unknownRows : 0;
+  const other = sel.rowsGiven - sel.rowsTrended - sel.generatedExcluded - exercise - unknown;
   return (
     sel.rowsTrended +
     ' ' +
@@ -1644,6 +1709,8 @@ function _pxSelectionText(sel) {
     (sel.generated ? ' generated' : '') +
     ' recordings' +
     (other ? ' (' + other + ' of another length left out)' : '') +
+    (exercise ? ' (' + exercise + ' exercise left out)' : '') +
+    (unknown ? ' (' + unknown + ' with no stated length left out)' : '') +
     (sel.generatedExcluded ? ' (' + sel.generatedExcluded + ' generated left out)' : '')
   );
 }
@@ -1935,10 +2002,13 @@ function resetAll() {
   document.getElementById('aInfo').classList.add('show');
   document.getElementById('aOK').classList.remove('show');
   document.getElementById('aErr').classList.remove('show');
+  showPartGap('');
   document.getElementById('prog').classList.remove('show');
   document.getElementById('proc').textContent = '';
   lastResult = null;
   allRecordings = {};
+  _recInputs.clear();
+  _rawSeen = null;
   activeKey = null;
   _recSeq = 0;
   _curFname = null;
@@ -1983,6 +2053,26 @@ function progress(pct, msg) {
 }
 function clearAlerts() {
   ['aInfo', 'aOK', 'aErr'].forEach((id) => document.getElementById(id).classList.remove('show'));
+}
+/* The parts that a drop does not hold stay on the page until the next drop. The OK line goes away
+   after some seconds, and a new message replaces it. Text only: a file name is not trusted. */
+function partGapText() {
+  const el = document.getElementById('partGapLine');
+  return el && el.classList.contains('show') ? el.textContent.replace(/^⚠ /, '') : '';
+}
+function showPartGap(msg) {
+  let el = document.getElementById('partGapLine');
+  if (!el) {
+    if (!msg) return;
+    el = document.createElement('div');
+    el.id = 'partGapLine';
+    el.setAttribute('role', 'status');
+    const anchor = document.getElementById('aErr');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
+    else document.body.appendChild(el);
+  }
+  el.className = msg ? 'alert alert-red show' : 'alert';
+  el.textContent = msg ? '⚠ ' + msg : '';
 }
 function showOK(msg) {
   document.getElementById('aOKmsg').textContent = msg;
@@ -2044,7 +2134,7 @@ if (window.DexActions)
       return toggleProfilePanel();
     },
     pulseModeOverride: function () {
-      if (window.lastResult) calculate();
+      if (window.lastResult) recalculateActive();
     }
   });
 

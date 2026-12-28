@@ -269,7 +269,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           // R1 provenance: the streamed primary ECG bypasses the FileReader hook —
           // attest each part explicitly (name/bytes/mtime) so the export records its true inputs.
           if (window.GangliorProvenance) files.forEach((f) => GangliorProvenance.noteInput(f));
-          runPipeline(rec, files[0] && files[0].name, job);
+          runPipeline(rec, files[0] && files[0].name, job, files.fileParts);
         }
       };
       w.postMessage({ files });
@@ -297,7 +297,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           runPipeline(
             _sc.runsText || _sc.seamsText ? DSP.parseECG(e.target.result, { runsText: _sc.runsText, seamsText: _sc.seamsText, name: file.name }) : DSP.parseECG(e.target.result, { name: file.name }),
             file.name,
-            job
+            job,
+            files.fileParts
           );
         } catch (err) {
           failRead(file.name, err.message || String(err)); // the parser threw: this file ends, the queue does not
@@ -563,7 +564,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* `job` is the queue entry this recording came from; a synthetic recording has none. A file that
      gives no result names itself here, because in a drop of several files the parser's own sentence
      does not say which one it means. */
-  function runPipeline(rec, primaryName, job) {
+  function runPipeline(rec, primaryName, job, fileParts) {
     const gen = _clearGen;
     const failRun = (err) => {
       const m = err.message || String(err);
@@ -609,6 +610,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           failRun(err);
           return;
         }
+        r.fileParts = fileParts || null; // which parts of a split recording the export must name
         RESULT = r;
         // store into the multi-recording map (key by floating t0Ms; dedupe identical)
         const key = r.t0Ms != null ? String(r.t0Ms) : 'rec_' + ++_recSeq;
@@ -2857,6 +2859,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const gen = _clearGen;
     // SELF-INGEST: a dropped ECGDex ganglior.node-export → review mode (a faithful VIEW of the stored
     // hrv/quality summary, no recompute); a foreign export shows the redirect message.
+    showPartGap('');
     try {
       if (typeof ecgClearReview === 'function') ecgClearReview();
     } catch (_ec) {}
@@ -2908,9 +2911,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       plan.companionLanes[kind].forEach((parts) => {
         if (parts.length === 1)
           loader(parts[0]); // unchanged single-file path
-        else mergeFileParts(parts).then((f) => (gen === _clearGen ? loader(f) : undefined)); // concatenated multi-part stream
+        else
+          mergeFileParts(parts).then((file) => {
+            if (file && gen === _clearGen) loader(file); // concatenated multi-part stream
+          });
       });
     });
+    showPartGap(DSP.partsAbsentText([].concat(...plan.ecgGroups, ...['rr', 'hr', 'acc'].map((k) => [].concat(...plan.companionLanes[k]))).map((f) => f.name)));
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
     if (plan.skipped.length) reportSkipped(plan.skipped, ecgGroups.length);
     if (!ecgGroups.length) return; // companions only — applied to current/next ECG
@@ -2949,6 +2956,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           return Promise.resolve(f).then(
             (file) =>
               new Promise((res) => {
+                if (!file) return res(null); // each part was refused, and the page says so
                 const fr = new FileReader();
                 /* `stampMs` is a PROPERTY the picker reads off the candidate — it does not derive one
                    from the name. Omitting it makes every candidate unscoreable (§10.3) and the pick
@@ -3270,16 +3278,48 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // small companion streams: read + concat in part order (header from part 1 only),
   // returning a single File the existing loader can consume unchanged.
   function mergeFileParts(parts) {
+    const gen = _clearGen;
     return Promise.all(parts.map((f) => f.text())).then((texts) => {
-      let text = texts[0];
-      for (let i = 1; i < texts.length; i++) {
-        const lines = texts[i].split(/\r?\n/);
-        lines.shift();
-        text += (text.endsWith('\n') ? '' : '\n') + lines.join('\n');
-      }
-      const pk = DSP.partKey && DSP.partKey(parts[0].name);
-      return new File([text], pk ? pk.base : parts[0].name, { type: 'text/plain' });
+      const m = DSP.mergeMultipart(parts.map((f, i) => ({ name: f.name, text: texts[i] })))[0];
+      if (gen === _clearGen) addPartGap(DSP.partsRefusedText([m])); // Clear came during the read: the page says nothing
+      if (!m.parts) return null; // no part is left, so there is no file to load
+      return new File([m.text], m.name, { type: 'text/plain' });
     });
+  }
+  /* Two files hold the same bytes. A part of a night is large, so this reads one block at a time. */
+  async function sameBytes(a, b) {
+    if (a.size !== b.size) return false;
+    const BLOCK = 4 << 20;
+    for (let at = 0; at < a.size; at += BLOCK) {
+      const [x, y] = await Promise.all([a.slice(at, at + BLOCK).arrayBuffer(), b.slice(at, at + BLOCK).arrayBuffer()]);
+      const p = new Uint8Array(x),
+        q = new Uint8Array(y);
+      if (p.length !== q.length) return false;
+      for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false;
+    }
+    return true;
+  }
+  /* The main ECG goes to the worker as files, so `mergeMultipart` does not see it. This is the same
+     rule for files: one copy of each part, and no copy of a part whose copies differ. */
+  async function settleFileParts(files) {
+    const keep = [],
+      refused = [];
+    const byPart = new Map();
+    files.forEach((f) => {
+      const n = DSP.partKey(f.name).part;
+      byPart.set(n, (byPart.get(n) || []).concat(f));
+    });
+    for (const [n, copies] of byPart) {
+      let same = true;
+      for (let i = 1; same && i < copies.length; i++) same = await sameBytes(copies[0], copies[i]);
+      if (same) keep.push(copies[0]);
+      else refused.push(n);
+    }
+    keep.fileParts = DSP.filePartsOf(
+      files.map((f) => f.name),
+      refused
+    );
+    return keep;
   }
   /* THE QUEUE MOVES ON AFTER EACH END OF A LOAD (Shrike EQ-1). Only a good analysis removed the head,
      so one file that could not be read, or held no ECG, blocked every later file and every later drop,
@@ -3292,7 +3332,25 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     job.started = true;
     _runsFiles = job.drop.runs;
     _seamsFiles = job.drop.seams;
-    loadECGFile(job.parts, job);
+    const names = job.parts.map((f) => f.name);
+    if (!DSP.partsDoubled(names).length) {
+      job.parts.fileParts = DSP.filePartsOf(names, []);
+      loadECGFile(job.parts, job);
+      return;
+    }
+    const base = DSP.partKey(names[0]).base;
+    settleFileParts(job.parts).then(
+      (keep) => {
+        if (!_jobLive(job)) return; // the reader cleared the page during the read
+        addPartGap(DSP.partsRefusedText([{ name: base, fileParts: keep.fileParts }]));
+        if (keep.length) {
+          loadECGFile(keep, job);
+          return;
+        }
+        _finishJob(job, 'Could not read ' + base + ': no part of it is left.');
+      },
+      (err) => _finishJob(job, 'Could not read ' + base + (err && err.message ? ': ' + err.message : '') + '.')
+    );
   }
   /* false for a load whose entry a reset took away: its late answer is not shown on the cleared page. */
   function _jobLive(job) {
@@ -3621,6 +3679,29 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
   function clearAlertsExceptInfo() {
     ['aOK', 'aErr'].forEach((id) => $(id).classList.remove('show'));
+  }
+  /* The parts that a drop does not hold stay on the page until the next drop. The OK line goes away
+     after some seconds, and a new message replaces it. Text only: a file name is not trusted. */
+  function showPartGap(msg) {
+    let el = $('partGapLine');
+    if (!el) {
+      if (!msg) return;
+      el = document.createElement('div');
+      el.id = 'partGapLine';
+      el.setAttribute('role', 'status');
+      const anchor = $('aErr');
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
+      else document.body.appendChild(el);
+    }
+    el.className = msg ? 'alert alert-red show' : 'alert';
+    el.textContent = msg ? '⚠ ' + msg : '';
+  }
+  /* A refused part is known only after a read, so its sentence goes behind the one that is there. */
+  function addPartGap(msg) {
+    if (!msg) return;
+    const el = $('partGapLine');
+    const was = el && el.classList.contains('show') ? el.textContent.replace(/^⚠ /, '') : '';
+    showPartGap(was ? was + ' ' + msg : msg);
   }
   function showOK(m) {
     $('aOKmsg').textContent = m;
