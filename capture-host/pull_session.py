@@ -746,7 +746,10 @@ async def _pull_once(
                 )
             hdr = bytes(data[:10]).hex()
             fmt_a = data[:2] == b"\x01\x03"
-            n_samples = max(0, (len(data) - 10 - 48)) // 3 if len(data) > 58 else 0
+            # Three facts of this sidecar are `null` when nothing read them. The count uses the Format-A
+            # layout, so another format or a file with no room for one sample has no count. `finalized`
+            # is false only after a look for the trailer, and that look is for Format A only.
+            n_samples = (len(data) - 10 - 48) // 3 if fmt_a and len(data) > 58 else None
             # The ring's OWN session summary, parsed from the Format-A trailer (oxyii.parse_oxy_trailer):
             # an independent cross-check on OxyDex's avg/min SpO2 + desat counts from the same bytes, and
             # `finalized` — the reliable "complete" predicate, since the device can report full size via
@@ -763,9 +766,9 @@ async def _pull_once(
                 "header": hdr,
                 "format_a": fmt_a,
                 "approx_samples": n_samples,
-                "finalized": bool(summary),
+                "finalized": bool(summary) if fmt_a else None,
                 "device_summary": summary,
-                "trailer": bytes(data[-48:]).hex() if len(data) >= 48 else "",
+                "trailer": bytes(data[-48:]).hex() if len(data) >= 48 else None,
             }
             # The sidecar rides whichever file actually exists, so a `.part` is still explained.
             final = path if accepted else part
