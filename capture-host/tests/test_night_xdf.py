@@ -98,6 +98,7 @@ def test_two_streams_share_one_file_and_one_axis(tmp_path):
                 "source": f"{ACC}.txt",
                 "stream_id": 1,
                 "refused": None,
+                "no_device_stamp_rows": 0,
                 "rate": 10,
                 "rate_from": "recorded",
                 "rows": 35,
@@ -112,6 +113,7 @@ def test_two_streams_share_one_file_and_one_axis(tmp_path):
                 "source": f"{BASE}.txt",
                 "stream_id": 3,
                 "refused": None,
+                "no_device_stamp_rows": 0,
                 "rate": 10,
                 "rate_from": "recorded",
                 "rows": 45,
@@ -165,6 +167,14 @@ def test_headers_footers_and_offsets(tmp_path):
     assert mk["v"] == ["run-start samples=30"] and mk["t"] == [sig["t"][0]]
 
 
+def test_the_entry_counts_the_rows_with_no_device_stamp(tmp_path):
+    lines = rows(40)
+    host, _dev, value = lines[35].split(";")
+    lines[35] = f"{host};;{value}"
+    m, _streams = export(night(tmp_path, lines), tmp_path)
+    assert m["files"][0]["no_device_stamp_rows"] == 1 and m["files"][0]["dropped"]["absent-row"] == 1
+
+
 def test_a_gap_stays_a_hole_and_each_run_is_marked(tmp_path):
     lines = rows(30) + rows(31, start_ms=60_000)
     lines[40] = lines[40].rsplit(";", 1)[0] + ";"  # one absent row splits run two: 10 + 20 rows, under 3 anchors
@@ -214,6 +224,15 @@ def test_markers_are_in_time_order(tmp_path):
     _m, (s, _tags) = export(d, tmp_path)
     assert s[2]["v"] == ["run-start samples=30", "stuck-run duration_s=0.3000", "run-start samples=30"]
     near(s[2]["t"], [T0_S, T0_S + 1.2, T0_S + 60])
+
+
+def test_a_row_that_the_seam_file_names_starts_a_new_run(tmp_path):
+    """The stamps show no step at row 25, so only `<base>SEAMS.txt` can split the stream."""
+    d = night(tmp_path, rows(60), seams=["x;25;overlap"])
+    m, (s, _tags) = export(d, tmp_path)
+    assert m["files"][0]["runs"] == 2
+    assert s[2]["v"] == ["run-start samples=25", "run-start samples=35"]
+    near(s[2]["t"], [T0_S, T0_S + 2.5])
 
 
 def test_a_span_on_a_dropped_sample_starts_at_the_next_exported_one(tmp_path):

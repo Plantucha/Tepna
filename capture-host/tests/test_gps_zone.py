@@ -536,3 +536,49 @@ def test_the_default_config_lies_beside_the_script(capsys, monkeypatch):
     rc, out = _main(["--apply"], box, capsys=capsys)
     assert rc == 0 and out["applied"] is True
     assert paths == [os.path.join(os.path.dirname(os.path.abspath(gz.__file__)), "config.yaml")]
+
+
+def test_the_open_file_check_runs_after_the_slow_fix(capsys, tmp_path):
+    """The fix can take 10 s. A capture that opens in that time must stop the set, so the state is read last."""
+    box = _Box()
+    order = []
+
+    def fix():
+        order.append("fix")
+        box.state = idle(1)
+        return TOKYO
+
+    def look():
+        order.append("lookup")
+        return lookup
+
+    def fetch(url):
+        order.append(url.rsplit("/", 1)[1])
+        return box.fetch(url)
+
+    rc = gz.main(
+        ["--apply", "--config", str(tmp_path / "none.yaml")],
+        fix_reader=fix,
+        fetch=fetch,
+        poster=box.post,
+        lookup_factory=look,
+        today=lambda: datetime(YEAR, 12, 5, tzinfo=timezone.utc),
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert order == ["clock", "fix", "lookup", "state"]
+    assert out["reason"] == "file-open" and box.posts == [] and rc == 0
+
+
+def test_a_config_that_is_no_yaml_is_a_refusal_that_never_quotes_the_file(capsys, tmp_path):
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("web:\n  token: [t0k-made-up\nx: 1\n")
+    box = _Box()
+    rc, out = _main(["--apply", "--config", str(cfg)], box, capsys=capsys)
+    assert rc == 1 and out["applied"] is False and box.posts == []
+    assert out["detail"] == "set failed: the config is not readable as YAML at line 3"
+    cfg.write_bytes(b"web: \x01\n")  # a character error carries no line
+    with pytest.raises(ValueError, match="^the config is not readable as YAML$") as got:
+        gz.web_token(str(cfg))
+    assert got.value.__suppress_context__, "a traceback must not print the parser's own text either"
+    cfg.write_text("web: t0k\n")
+    assert gz.web_token(str(cfg)) is None, "a web key that is no mapping holds no token"

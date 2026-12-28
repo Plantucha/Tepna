@@ -338,7 +338,9 @@ RATCHET = {
     "night_report.py": 6,
     "nightarchive.py": 1,
     # nightqc.py drops 4 on 2026-12-22: tests now kill the dropped and None scans at three daemon_starts calls.
-    "nightqc.py": 48,
+    # 48 -> 47 on 2026-12-27 (#9281): a first value of `columns` is iterated before the first read of its truth,
+    # so `None` there raises, and the 0-byte capture of the class-B test kills it.
+    "nightqc.py": 47,
     # nightcheck.py ENTERS at 4 on 2026-11-29 (NIGHTCHECK-2026-11-01 §5 item 1, the box check moving
     # into capture-host/). All four are falsy initialisers or resets read only through a truthiness test
     # or an equality against a string already proved non-empty. The ten encoding survivors the same diff

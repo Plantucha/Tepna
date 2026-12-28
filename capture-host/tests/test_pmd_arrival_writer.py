@@ -978,6 +978,7 @@ def test_transport_share_finds_the_shared_clock_under_independent_arrival_noise(
     for r in rows:
         assert 0.4 < r["transport"]["corr"] <= 1.0, r["transport"]
         assert r["transport"]["partner"] != r["meas"]
+        assert set(r["transport"]) == {"tau", "n", "n_eff", "gcov", "partner", "adev", "corr", "ci"}
 
 
 def test_transport_share_SEPARATES_a_shared_clock_from_two_unrelated_streams(tmp_path):
