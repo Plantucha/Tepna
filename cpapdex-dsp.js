@@ -846,17 +846,17 @@
         var at = _cpEventMs(e, s.t0Ms);
         if (at == null) return;
         var k = e.type + '|' + Math.round(at);
-        here[k] = (here[k] || 0) + 1;
+        here[k] = (here[k] || 0) + 1; // absence-ok: a tally, and a key not yet seen has 0
       });
       Object.keys(here).forEach(function (k) {
         var t = k.split('|')[0],
-          before = most[k] || 0;
-        extra[t] = (extra[t] || 0) + Math.min(before, here[k]);
+          before = most[k] || 0; // absence-ok: a tally, and no earlier session gave this event
+        extra[t] = (extra[t] || 0) + Math.min(before, here[k]); // absence-ok: a tally of repeats for one type
         most[k] = Math.max(before, here[k]);
       });
     });
     return function (t) {
-      return extra[t] || 0;
+      return extra[t] || 0; // absence-ok: a tally, and a type with no repeat has 0
     };
   }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
