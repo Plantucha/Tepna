@@ -327,6 +327,29 @@ export function runStatus(pop) {
    fully-resumed run empties it through `pending()` and names the skip. So the refusal is keyed on
    "`--only` named no page", measured BEFORE that filter — never on "todo came out empty", which is
    the same bytes for a correct run and for a typo. */
+/* THE PAGE THAT RUNS IS THE BUILT ONE, SO A STALE BUILD ANSWERS FOR OLD CODE. On 2026-12-27 a run of
+   55 minutes at 20,000 persons ended PASS and carried no CPAP term, although `hrv-confound-analysis.js`
+   had it: the `.html` still held the source of the day before, because a build output reaches main in a
+   later commit. The builder compares each page with its sources, so ask it before the browser starts.
+   Returns the refusal lines, or null when each page is current. */
+export function staleRefusal(pages, isCurrent) {
+  const stale = pages.filter((p) => !isCurrent(p));
+  if (!stale.length) return null;
+  return [
+    '\u2298 REFUSING to run: could not look: ' + stale.length + ' of ' + pages.length + ' page(s) do not hold the present source: ' + stale.join(', '),
+    '  A run on such a page gives the numbers of old code. Build first:',
+    ...stale.map((p) => '    node tools/build-analysis.mjs --tool ' + p)
+  ];
+}
+const builtFromPresentSource = (page) => {
+  try {
+    execFileSync(process.execPath, [join(ROOT, 'tools', 'build-analysis.mjs'), '--check', '--tool', page], { cwd: ROOT, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export function resolveOnly(tools, only) {
   if (!only) return { picked: tools, unmatched: null };
   const picked = tools.filter((t) => t.page === only);
@@ -579,6 +602,16 @@ async function main(argv) {
   todo = RESUME ? pending(todo, ck, PAPER_SCALE, RUN_GEN.version) : todo;
   if (skipped) console.log('  resume    ' + skipped + ' tool(s) already in the checkpoint — not re-run');
 
+  const refusal = staleRefusal(
+    todo.map((t) => t.page),
+    builtFromPresentSource
+  );
+  if (refusal) {
+    for (const line of refusal) console.error(line);
+    console.log(JSON.stringify(recordVerdict({}, { out: OUT, paperScale: PAPER_SCALE }), null, 2));
+    return exitFor('NOT_RUN', { couldNotLook: true });
+  }
+
   const browser = await launch(chromium, {
     executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome',
     args: ['--allow-file-access-from-files']
@@ -809,6 +842,11 @@ function selftest() {
   A('poolSize: never exceeds what was asked', poolSize(2, 64) === 2);
   A('poolSize: clamps to cpus-2', poolSize(99, 8) === 6);
   A('poolSize: a nonsense request becomes 1, not NaN', poolSize(Number.NaN, 8) === 1 && poolSize(-3, 8) === 1);
+
+  const _stale = staleRefusal(['a.html', 'b.html'], (p) => p === 'a.html') || [];
+  A('stale page: the run is refused, and it names the page and its build command', /could not look: 1 of 2/.test(_stale[0]) && /--tool b\.html$/.test(_stale.at(-1)), _stale.join(' | '));
+  A('CONTROL: pages that hold the present source are not refused', staleRefusal(['a.html'], () => true) === null);
+  A('stale page: a page that the builder does not know is not taken as current', builtFromPresentSource('no-such-analysis.html') === false);
 
   const _undeclared = playwrightMissingLines(false).join('\n');
   A(

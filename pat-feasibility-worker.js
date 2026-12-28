@@ -168,8 +168,11 @@ function ecgRpeakTimes(text, runsText, opts) {
   if (ECG_AXES.indexOf(axis) < 0) throw new Error('ecgRpeakTimes: axis is piecewise, counter or linear, never ' + axis);
   var rec = runsText ? ECGDSP.parseECG(text, { runsText: runsText }) : ECGDSP.parseECG(text);
   if (rec.t0Ms == null) throw new Error('ECG file carried no phone timestamp.');
-  var bp = ECGDSP.bandpass(rec.int16, rec.fs);
-  var raw = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
+  /* The one road to the first beats: on a lead whose main wave points down, `bp` and the places come from a copy with
+     the opposite sign, as in `ECGDSP.analyze`. Its beats are 33 ms late otherwise. */
+  var oriented = ECGDSP.detectOriented(rec.int16, rec.fs);
+  var bp = oriented.bp;
+  var raw = oriented.peaks;
   var nDetected = raw.length;
   /* ── §∅ THE RAIL GOES OUT BEFORE THE CONFIDENCE JUDGEMENT ────────────────────────────────────────
      `parseECG` ATTACHES the sidecar (`rec.blankingSpans`) and nulls nothing — the spans travel out of
@@ -280,6 +283,7 @@ function ecgRpeakTimes(text, runsText, opts) {
       return posAt(k);
     }),
     nSamples: rec.int16.length,
+    mainWave: { downOverUp: oriented.wave.ratio, turnedOver: oriented.wave.turnedOver, reason: oriented.wave.reason },
     /* ⚠️ LAST IN THE OBJECT DELIBERATELY. The PAT-slip group derives its population with
        `/return \{[^}]*\btimes:[^}]*\}/`, which stops at the FIRST brace — a nested object placed
        ahead of `hostAxis` cuts the axis out of the scanned chunk and reds a forward that is there.
@@ -449,13 +453,18 @@ function ppgFootTimes(text, runsText, opts) {
      agreed. This lane threw the count away, so a surface fed by it could not say whether the
      stream behind a row was corrected. The signs and the majority are read BEFORE the pass:
      after it the dissenter carries the majority sign and the night reads unanimous. */
-  var polSigns = ConsensusDissent.signsOf(per);
-  var polMaj = PPGDSP.consensusSign(polSigns);
+  var polVote = PPGDSP.polarityVote(per, rec.fs);
+  var polSigns = polVote.signs;
+  var polMaj = polVote.maj;
   /* The re-detection reads `chIn`, not `rec.ch`: a dissenter re-detected over the raw channel while
      its peers were detected over the held one would carry two different inputs in one consensus. */
-  var polCorrected = PPGDSP.applyConsensusPolarity(per, function (i, sgn) {
-    return PPGDSP.detectChannel(chIn[i], rec.fs, sgn);
-  });
+  var polCorrected = PPGDSP.applyConsensusPolarity(
+    per,
+    function (i, sgn) {
+      return PPGDSP.detectChannel(chIn[i], rec.fs, sgn);
+    },
+    rec.fs
+  );
   var polStamp = ConsensusDissent.stampOf(polSigns, polMaj, polCorrected);
   var refIdx = 0,
     best = -1;
@@ -625,18 +634,16 @@ function ppgFootTimes(text, runsText, opts) {
      ⚠️ `null` rather than a default when either call is unavailable, and the consumer must SHOW that.
      The O2Ring's single-channel drawn-axis PPG is the case Wren flagged as unverified: if confidence is
      not usable there, the corner renders UNWEIGHTED AND LABELLED, never silently weighted by 1 (§∅). */
-  var _sqi = PPGDSP.beatSQI ? PPGDSP.beatSQI(per[refIdx].bp, cons.feet, rec.fs, null, cons.agree || null) : null;
-  var _conf =
-    PPGDSP.beatConfidence && _sqi
-      ? PPGDSP.beatConfidence(
-          cons.feet.map(function (fIdx) {
-            return Math.round(fIdx);
-          }),
-          _sqi,
-          rec.fs,
-          rec.t0Ms
-        )
-      : null;
+  /* THE FEET ARE FRACTIONAL AND `beatSQI` READS WHOLE SAMPLES (board #27312). A fractional index reads
+     `undefined`, so each beat had no quality value and each second got the weight 1. The feet are
+     rounded for this read only: `times` above keeps the fractional feet.
+     With one voting channel the feet belong to the VOTER, so the quality is read there. */
+  var _sqiFeet = cons.feet.map(function (fIdx) {
+    return Math.round(fIdx);
+  });
+  var _sqiCh = cons.singleChannel ? PPGDSP.voterRefIdx(refIdx, per, rec.fs).idx : refIdx;
+  var _sqi = PPGDSP.beatSQI ? PPGDSP.beatSQI(per[_sqiCh].bp, _sqiFeet, rec.fs, null, cons.agree || null) : null;
+  var _conf = PPGDSP.beatConfidence && _sqi ? PPGDSP.beatConfidence(_sqiFeet, _sqi, rec.fs, rec.t0Ms) : null;
   // Forwarded for the same reason as the ECG leg above — this is the leg that can actually be DRAWN.
   // `feetIdx` / `nSamples`: worker-internal, for the arrival-floor axis below. Never posted.
   /* The seconds no channel measured, for `sharedClock`'s denominator — the optical twin of the ECG

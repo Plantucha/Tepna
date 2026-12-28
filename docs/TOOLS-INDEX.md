@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**437 tools** · 436 with a purpose line · **1 without**
+**440 tools** · 439 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -62,7 +62,6 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`check-stranded.mjs`](../tools/check-stranded.mjs) | DID YOUR WORK ACTUALLY REACH `main`? — the stranded-commit detector. |
 | [`checkout-advance.mjs`](../tools/checkout-advance.mjs) | say what blocks a fast-forward of a checkout, path by path, and which of those paths an advance would not change at all. |
 | [`child-bound.mjs`](../tools/child-bound.mjs) | KEEP THE REASON A BOUNDED CHILD GAVE YOU. One `boundedChild` for a synchronous child process that a tool reads an answer from, so a child killed at its cap names the breach instead of… |
-| [`ci-draft-mutation.mjs`](../tools/ci-draft-mutation.mjs) | THE UNDRAFT RUN SKIPS A MUTATION JOB ONLY WHEN THE EARLIER RUN OF THE SAME HEAD PASSED IT. |
 | [`ci-flake-census.mjs`](../tools/ci-flake-census.mjs) | IS A RED CI RUN A FLAKE? — failed attempts, split by what passed on the same commit. |
 | [`ci-step-parity.mjs`](../tools/ci-step-parity.mjs) | A LOCAL GATE STEP THAT NO WORKFLOW RUNS REDS ON EVERY BIRD'S BOX WHILE `main` STAYS GREEN. |
 | [`ci-timing.mjs`](../tools/ci-timing.mjs) | WHICH CHECK IS THE MERGE RACE? — per-job CI timings, measured. |
@@ -243,6 +242,9 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`oxy-hr-bias.mjs`](../tools/oxy-hr-bias.mjs) | R5-HR-TRIPLET-REFERENCE §5 — "Investigate OxyDex's −0.36 bpm bias." |
 | [`oxydex-event-study.mjs`](../tools/oxydex-event-study.mjs) | DO THE OXYDEX EVENT INDICES AGREE WITH THE SCORING OF A SLEEP LABORATORY? |
 | [`oxydex-export-staleness.mjs`](../tools/oxydex-export-staleness.mjs) | re-run OxyDex on each export's OWN named source file and report which exports no longer reproduce. |
+| [`oxydex-psga-control.mjs`](../tools/oxydex-psga-control.mjs) | THE CONTROL OF GATE B1 — the gate of `tools/oxydex-psga-read.mjs`, on sets whose labels sit right. |
+| [`oxydex-psga-read.mjs`](../tools/oxydex-psga-read.mjs) | THE OXYDEX STAGE NETWORK ON PSG-AUDIO — gate B1, then one read, in one command. |
+| [`oxydex-solo-nights-read.mjs`](../tools/oxydex-solo-nights-read.mjs) | THE OXYDEX STAGE NETWORK ON NIGHTS SCORED ALONE — one pre-stated read of Challenge 2018. |
 | [`paper-claim-markers.mjs`](../tools/paper-claim-markers.mjs) | A PUBLISHED NUMBER THAT NO MARKER BINDS IS PROSE, AND NO GATE READS PROSE. |
 | [`paper-reference-use.mjs`](../tools/paper-reference-use.mjs) | A LISTED REFERENCE THAT THE BODY NEVER INVOKES CLAIMS A PROVENANCE THE PAPER NEVER USED. |
 | [`papers-audit.mjs`](../tools/papers-audit.mjs) | ONE ROW FOR EACH PAPER, READ FROM THE COMMITTED RECORDS. `papers/PAPERS-AUDIT.md` was a hand ledger with one status row for each paper. |
@@ -361,6 +363,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`robustness-rerun-ab.mjs`](../tools/robustness-rerun-ab.mjs) | judge the robustness-benchmark A/B against ONE pre-stated prediction: `cohort-gen/2.0` moves the severe stratum and nothing else. |
 | [`run-check.mjs`](../tools/run-check.mjs) | `npm run check` used to be a 16-step `&&` chain. That is fine when a step fails on its merits and useless when one fails for an unrelated reason: the shell stops, npm prints the failure,… |
 | [`run-progress.mjs`](../tools/run-progress.mjs) | SHARED PROGRESS, ETA AND RESUME FOR THE MULTI-HOUR TOOLS Every long-runner here had the same two holes, and both cost real time: |
+| [`run-step.mjs`](../tools/run-step.mjs) | runs ONE step of `tools/run-check.mjs` in its own process group, and stops that group when the step ends or when the runner ends. |
 | [`run-tests-verdict.mjs`](../tools/run-tests-verdict.mjs) | THE TEST RUNNER'S tepna.verdict/1 OBJECT — VERDICT-CONTRACT §3d, the third and largest runner adopter, through the same `aggregateChildren` as run-check (#2827) and selftest-all (#2828). |
 | [`screen-draft-inputs.mjs`](../tools/screen-draft-inputs.mjs) | ADVISORY screen over drafted assertion INPUTS. WHY THIS EXISTS. |
 | [`seam-sidecar-yield.mjs`](../tools/seam-sidecar-yield.mjs) | WHAT THE BOX'S SEAM SIDECAR FOUND, AND ON WHAT POPULATION IT LOOKED. |
@@ -415,7 +418,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`trio-dir.mjs`](../tools/trio-dir.mjs) | ONE ANSWER TO "WHERE ARE THE TRIO FOLDS" (TRIO-OUT-OF-GIT §9, option C). |
 | [`trio-eligible-nights.mjs`](../tools/trio-eligible-nights.mjs) | THE TRIO-ELIGIBLE NIGHT POPULATION, PRODUCED FROM THE COMMITTED TREE. |
 | [`trio-fold-clock.mjs`](../tools/trio-fold-clock.mjs) | A FOLDED NIGHT KEEPS THE CLOCK ANNOTATIONS OF ITS FRAGMENTS `mergePpg` in `tools/trio-batch.mjs` builds a fresh record, and it carried neither `offsetSegments` nor `clockResyncs`. |
-| [`trio-fold-export.mjs`](../tools/trio-fold-export.mjs) | two things the fold states about an export before it writes the file. |
+| [`trio-fold-export.mjs`](../tools/trio-fold-export.mjs) | what the fold states about an export before it writes the file, and why a ring night has none. |
 | [`trio-fold-merge.mjs`](../tools/trio-fold-merge.mjs) | A NIGHT'S FRAGMENTS MERGE ON PARSED RECORDS, AND EVERY TOOL OWES THE SAME MERGE |
 | [`trio-fold-validity.mjs`](../tools/trio-fold-validity.mjs) | A FOLDED NIGHT KEEPS THE VALIDITY OF ITS FRAGMENTS The box writes a `…RUNS.txt` validity sidecar beside each raw stream: `_ECGRUNS.txt` beside the H10 `_ECG.txt`, `_PPGRUNS.txt` beside the… |
 | [`trio-power-headless.mjs`](../tools/trio-power-headless.mjs) | run the sensor-trio power sweep headlessly, ON THE GPU. WHY. |

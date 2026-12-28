@@ -105,11 +105,11 @@ UNMEASURED_BY_DESIGN: dict[str, str] = {
     ),
     "tools/probe_firstrow_equivalence.py": (
         "a hand-run probe, pinned for the reason the entry below states: it rebuilds each mutant "
-        "from the module source inside a LINE WINDOW, which is how an anchor that also occurs in a "
-        "sibling function stays out of reach. Under the mutation gate the source on disk is already "
-        "rewritten and those bounds have moved, so the same code run as a test would scope to the "
-        "wrong lines and decide mutants for the wrong reason. Its battery is re-checked by running "
-        "it, and the three equivalence entries it supports name the command"
+        "from the module source inside the lines of one named function, which is how an anchor that "
+        "also occurs in a sibling function stays out of reach. Under the mutation gate the source on "
+        "disk is already rewritten and the named function is then a trampoline, so the same code run "
+        "as a test would miss its anchors and decide mutants for the wrong reason. Its battery is "
+        "re-checked by its own --selftest, and the three equivalence entries it supports name the command"
     ),
     "tools/probe_radioclock_equiv.py": (
         "a hand-run probe, and it cannot be a test for a reason of its own. It rebuilds each mutant "

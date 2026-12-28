@@ -112,8 +112,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "fa5628cc55de",
-        "computeHash": "5b41bde3c0d6"
+        "manifestHash": "30b499488fe8",
+        "computeHash": "5ab85c440e42"
       },
       "evidence": {
         "envelopeRef": null,
@@ -142,8 +142,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "fa5628cc55de",
-        "computeHash": "5b41bde3c0d6"
+        "manifestHash": "30b499488fe8",
+        "computeHash": "5ab85c440e42"
       },
       "evidence": {
         "envelopeRef": null,
@@ -626,17 +626,17 @@
       "sdnnNote": "whole-record sdnn runs high on optical — SDANN/baseline-wander inflation the chest ECG does not carry. sdnnIndex (mean of per-5-min SDNN) and sdnnRobust (quality-gated MEDIAN of per-5-min SDNN) both remove it, sdnnRobust the most; use sdnnRobust for cross-node SDNN comparison. Bias magnitudes are deliberately not quoted here: the earlier figures came from a single paired night and did not reproduce on the multi-night corpus."
     },
     "frequency": {
-      "vlf": 14,
-      "lf": 38,
-      "hf": 86,
-      "totalPower": 138,
+      "vlf": 13.6,
+      "lf": 37.7,
+      "hf": 86.4,
+      "totalPower": 137.7,
       "lfhf": 0.44,
       "window": "wholeRecord",
       "method": "Lomb-Scargle",
       "lowConfidence": false,
       "hfRobustLowMotion": null,
-      "wholeRecordLf": 38,
-      "wholeRecordHf": 86,
+      "wholeRecordLf": 37.7,
+      "wholeRecordHf": 86.4,
       "wholeRecordLfhf": 0.44,
       "respRate": 23.94,
       "respRateMethod": "RSA (HF-peak of RR spectrum)",

@@ -660,7 +660,17 @@ def stated_factor_text(reply: bytes) -> str:
     return "no factor in its first reply frame, and more frames follow that nothing reads"
 
 
-def axis_scale_source(meas: int, settings: dict[int, list[int]] | None = None) -> tuple[float, str]:
+def fixed_settings(meas: int) -> dict[int, list[int]]:
+    """The settings that the fixed `START[meas]` command itself asks for, `{setting_id: [value]}`.
+
+    The device menu says what the device OFFERS. After the fixed command starts a stream, the menu no
+    longer says what the stream runs at: the command names its own rate, resolution and range."""
+    return dict(tlv_settings(START[meas], 2))
+
+
+def axis_scale_source(
+    meas: int, settings: dict[int, list[int]] | None = None, asked: dict[int, list[int]] | None = None
+) -> tuple[float, str]:
     """`(factor, where the factor came from)` for one PMD stream.
 
     The factor converts one raw PMD integer to the stream's physical unit — dps for GYRO, gauss for MAG,
@@ -671,10 +681,14 @@ def axis_scale_source(meas: int, settings: dict[int, list[int]] | None = None) -
     device model quantize at 8.570 mdps per LSB, which no Polar range divides into by that rule. Only one
     publisher can be right, and the question stays open because no stored day carries both forms. A
     reader of a scaled column can at least learn which range and resolution produced it, and whether the
-    device said so or this module guessed — which is what the open row asks for first."""
+    device said so or this module guessed — which is what the open row asks for first.
+
+    `asked` is `fixed_settings(meas)` when the fixed command started the stream. Its values win over the
+    menu, because the menu can list 250 dps while the command sets 2000."""
     if meas not in DEFAULT_RANGE:
         return 1.0, SCALE_NATIVE
-    s = settings or {}
+    asked = asked or {}
+    s = {**(settings or {}), **asked}
     rng = (s.get(0x02) or [0])[0]
     bits = (s.get(0x01) or [0])[0]
     guessed = []
@@ -686,6 +700,8 @@ def axis_scale_source(meas: int, settings: dict[int, list[int]] | None = None) -
         guessed.append("resolution")
     factor = rng / float(1 << (bits - 1))
     read = f"range={rng} {SCALE_UNIT[meas]}, resolution={bits} bits"
+    if 0x02 in asked:
+        return factor, f"asked by the fixed START command: {read}"
     if guessed:
         return factor, f"fixed table for {' and '.join(guessed)} — the settings reply named none; {read}"
     return factor, f"device-reported: {read}"
@@ -832,6 +848,13 @@ def _sample_offsets(meas: int, payload: bytes, size: int) -> range:
     return range(0, len(payload), size)
 
 
+# The slowest step of a device that `decode_frame` takes as its rate, as a share of the nominal step. The
+# slowest rate measured here is 0.6 % under nominal (Verity ACC 51.672 and GYRO 51.684 against 52 Hz). A
+# wider limit takes a loss for a slow device: at 1.1, 5 lost samples before an ECG frame of 73 moved its
+# first sample 38 ms early and left no gap in the stamps. One lost sample in 73 is 1.4 % and still passes.
+STEP_MAX_RATIO = 1.02
+
+
 def decode_frame(
     data: bytes,
     arrival: _dt.datetime,
@@ -934,16 +957,16 @@ def decode_frame(
         step_ns = 1e9 / (fs or SAMPLE_HZ[meas])
         if prev_last_ns is not None and raw:
             est = (last_ns - prev_last_ns) / n
-            # Taken when 0 < est <= 1.1 x nominal. Up to 10 % SLOWER: a dropped frame or a restart inflates
-            # est past that, so nominal stays. Any amount FASTER: frames arrived closer together than
-            # nominal (a burst or a BLE retransmit), and stepping back by the larger nominal interval would
-            # reach past the previous frame's last sample and emit a backwards stamp. Clamp instead: a
+            # Taken when 0 < est <= STEP_MAX_RATIO x nominal. A dropped frame or a restart inflates est past
+            # that, so nominal stays and the stamps show the gap. Any amount FASTER: frames arrived closer
+            # together than nominal (a burst or a BLE retransmit), and stepping back by the larger nominal
+            # interval would reach past the previous frame's last sample and emit a backwards stamp. Clamp: a
             # frame may never start before its predecessor ended. This fabricates nothing — it only
             # refuses to over-reach. (It cannot rescue a frame whose own last_ns regressed: an
             # out-of-order notification carries an earlier device stamp, and we report the device
             # faithfully rather than invent a monotonic one. Observed once in ~80 k real MAG samples,
             # 2026-07-19.) est <= 0 is no step at all, so nominal stays.
-            if 0 < est <= 1.1 * step_ns:
+            if 0 < est <= STEP_MAX_RATIO * step_ns:
                 step_ns = est
 
     if scale is None:

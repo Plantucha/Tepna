@@ -93,7 +93,7 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # pass by having already got the answer; the `len(cells) <= col` bound on a row carrying exactly `col`
 # cells; and the DST-seam log, whose arguments are the only trace a seam leaves, now asserted through
 # caplog for both its count and its values). The 8 declared here are the open()/strip keyword family
-# this ledger already carries for ble_visibility.py and writers.py, with the LC_ALL=C probe re-run.
+# this ledger already carries for writers.py, with the LC_ALL=C probe re-run.
 # ⚠️ One of them differs from its writers.py twin and the entry says so: dropping `errors="replace"` is
 # NOT killable on STARTS.csv (ASCII fields only) where it IS killable on the arrival sidecar's header
 # (device bytes) — the same keyword, two files, two answers.
@@ -263,12 +263,17 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # rounding of `_span_us` to 0.1 us leaves always at 0.
 # 2026-12-24 (a START with no reply): pull_session.py 12 -> 11. One entry excused the explicit 0 of
 # `file_start_frame(ts, 0)`. The one call that is left passes the offset, and the resume tests read it.
+# stallsampler.py leaves the ledger on 2026-12-24 (board #23630): the stack walk reads the frames and no
+# `traceback.extract_stack`, so the two entries over `filename.rsplit` named a line that is gone.
 # as11_pull.py ENTERED at 2 on 2026-12-25 (#8887, row 2026-12-24-small-limits-of-the-as11-pull-reader). The two
 # round flags `named` and `took_unnamed` start as False and are read only for truth, so `None` is the same start.
 # Planted by hand: tests/test_as11_pull.py passes in full under each. The other 9 survivors are killed by tests.
 # probe_pmd_opcodes.py goes 6 -> 3 on 2026-12-26 (Tern #27333): two entries excused the default of the
 # `left_running` name and one excused `dev = None`. Those lines are gone; the name now has a reachable default,
 # and a scan that raises each time reads the start value of `dev`.
+# solid_night_inputs.py goes 34 -> 40 on 2026-12-27: the file held 37, and `rtc_resets` adds three. Two change
+# the filter of the push rows and one changes `<` to `<=` for a push at the time of the reset. The push rule
+# above them gives the same answer on each time-sorted log. The other 14 survivors of #9179 have tests.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -279,14 +284,13 @@ RATCHET = {
     "as11_link.py": 4,
     "as11_pull.py": 2,
     "battery_history.py": 1,
-    "ble_visibility.py": 4,
     "blind_spots.py": 1,
     "bonding.py": 4,
     "clock.js": 0,
     "cpap_clock_companion.py": 6,
     "cpap_continuity.py": 1,
     "cpap_edf.py": 0,
-    "cpap_edf_writer.py": 6,
+    "cpap_edf_writer.py": 8,
     # cpap_ingest.py is NEW at 1 on 2026-11-09 (residue
     # 2026-11-08-cpap-transport-overflow-has-no-live-writer): nulling `GapCounters.overflow` put
     # `BoundedIngestQueue.offer` in the gate's scope, which surfaced `> self.max_depth` ->
@@ -334,7 +338,11 @@ RATCHET = {
     "night_report.py": 6,
     "nightarchive.py": 1,
     # nightqc.py drops 4 on 2026-12-22: tests now kill the dropped and None scans at three daemon_starts calls.
-    "nightqc.py": 48,
+    # 48 -> 47 on 2026-12-27 (#9281): a first value of `columns` is iterated before the first read of its truth,
+    # so `None` there raises, and the 0-byte capture of the class-B test kills it.
+    # Two more on 2026-12-28: `arrival_quality` reads the resolver again by the published device name, so the
+    # default of that name is visible. A sidecar with no device column gives a KeyError under both mutants.
+    "nightqc.py": 45,
     # nightcheck.py ENTERS at 4 on 2026-11-29 (NIGHTCHECK-2026-11-01 §5 item 1, the box check moving
     # into capture-host/). All four are falsy initialisers or resets read only through a truthiness test
     # or an equality against a string already proved non-empty. The ten encoding survivors the same diff
@@ -376,8 +384,9 @@ RATCHET = {
     "seal_audit.py": 1,
     "adapter_hci.py": 3,
     "solid_night.py": 2,
-    "solid_night_inputs.py": 34,
-    "stallsampler.py": 2,
+    # solid_night_inputs.py goes 40 -> 39: `int(t / A5_BIN_MS)` in `_a5_strongest` had an entry, and an
+    # axis that crosses 0 ms separates it (`test_the_vantage_bins_are_as_wide_BEFORE_the_epoch_as_after_it`).
+    "solid_night_inputs.py": 39,
     "telemetry.py": 1,
     "timeline.py": 1,
     "verity_sdk_config.py": 5,

@@ -30,7 +30,7 @@
   function medianPulse(bp, det, fs, sqi, out) {
     const { peaks, feet } = det;
     const n = peaks.length;
-    if (n < 4) return null;
+    // Under four beats no template is possible, and the loop still counts what there was.
     // window: from a little before the foot to ~80% of a beat after the peak
     /* PPGDEX-ALGORITHM-DEEP-DIVE §4 item 8 (owner-approved 2026-09-06: PpgDex's exported values may
        move). `pre` was 0.15 s — SHORTER than the foot-to-peak rise it has to contain (~296 ms on this
@@ -128,15 +128,18 @@
     }
     if (used < 4) {
       if (out) {
-        out.reason = !nEligible
-          ? nLowQuality > nOutside
-            ? 'no-beat-of-enough-quality'
-            : 'no-beat-fits-the-template-window'
-          : nAbsent >= nEligible
-            ? 'every-eligible-beat-holds-an-absent-sample'
-            : nFlat >= nEligible
-              ? 'every-eligible-beat-is-flat'
-              : 'under-four-clean-pulses';
+        out.reason =
+          n < 4
+            ? 'under-four-beats'
+            : !nEligible
+              ? nLowQuality > nOutside
+                ? 'no-beat-of-enough-quality'
+                : 'no-beat-fits-the-template-window'
+              : nAbsent >= nEligible
+                ? 'every-eligible-beat-holds-an-absent-sample'
+                : nFlat >= nEligible
+                  ? 'every-eligible-beat-is-flat'
+                  : 'under-four-clean-pulses';
       }
       return null;
     }
@@ -422,8 +425,10 @@
       }
       const sub = { peaks: idx.map((k) => peaks[k]), feet: idx.map((k) => det.feet[k]) };
       const subSqi = idx.map((k) => (sqi ? sqi[k] : 1));
-      const mp = medianPulse(bp, sub, fs, subSqi);
+      const mpPop = /** @type {any} */ ({});
+      const mp = medianPulse(bp, sub, fs, subSqi, mpPop);
       const d = mp ? delineate(mp) : null;
+      const why = (d && d.reason) || mpPop.reason || 'no-median-template'; // read only when no pulse is valid
       const pi = _windowPI(bp, raw, amb, fs, Math.min(nSpan, s0), Math.min(nSpan, s1));
       const valid = !!(d && d.valid);
       out.push({
@@ -434,9 +439,10 @@
         ri: valid ? d.reflectionIndex : null,
         pi,
         notch: valid ? d.dicroticNotchPresent : null,
-        notchReason: valid ? null : (d && d.reason) || 'no-median-template',
+        notchReason: valid ? null : why,
         coveredSec,
-        reason: valid || pi != null ? null : (d && d.reason) || 'no-median-template'
+        // A perfusion index needs no template, so a row can have that value and this reason.
+        reason: valid ? null : why
       });
     }
     return out;
@@ -446,7 +452,10 @@
   function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
     winSec = winSec || 60;
     const { peaks } = det;
-    if (peaks.length < 8) return [];
+    if (peaks.length < 8) {
+      if (pop) pop.reason = 'under-eight-beats';
+      return [];
+    }
     /* THE WINDOWS RIDE THE CLOCK, NOT THE SAMPLE COUNT (Tern #22992, Lark #22987). The loop below
        cuts each window at `w0 += winSec * fs` and stamps `tMin` from that count. That holds only while
        `relSec[i]` equals `i / fs`. A BLE loss adds no samples, so after a 120 s hole every later
@@ -468,8 +477,10 @@
       if (idx.length < 4) continue;
       const sub = { peaks: idx.map((k) => det.peaks[k]), feet: idx.map((k) => det.feet[k]) };
       const subSqi = idx.map((k) => (sqi ? sqi[k] : 1));
-      const mp = medianPulse(bp, sub, fs, subSqi);
+      const mpPop = /** @type {any} */ ({});
+      const mp = medianPulse(bp, sub, fs, subSqi, mpPop);
       const d = mp ? delineate(mp) : null;
+      const why = (d && d.reason) || mpPop.reason || 'no-median-template'; // read only when no pulse is valid
       // PI within this window: AC (std of bp) ÷ DC (|mean raw|)
       // s0/s1 MUST be integers: winSamp = winSec*fs and fs is the median sensor-ns delta, so on a real
       // Polar capture it is never integral (176.26 → winSamp 10575.6). Indexing a Float32Array at a
@@ -491,7 +502,7 @@
            dicrotic notch", which is a finding, and `delineate` had refused to look. The tri-state
            carries the refusal as null, and the reason travels beside it. */
         notch: d && d.valid ? d.dicroticNotchPresent : null,
-        notchReason: d && d.valid ? null : (d && d.reason) || 'no-median-template'
+        notchReason: d && d.valid ? null : why
       });
     }
     return out;
@@ -615,7 +626,7 @@
       perfusionIndexCoveredDc: piPop.nCoveredDc,
       perfusionIndexReason: piPop.reason,
       perWindow,
-      // Why `perWindow` is empty when the windows were refused (`implausible-span`); null otherwise.
+      // Why `perWindow` is empty: `implausible-span` or `under-eight-beats`; null otherwise.
       perWindowReason: pwPop.reason || null
     };
   }

@@ -296,7 +296,7 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
     `browserLane.reasonClasses` entry declares). Those four pages are listed below, so the resolver
     closes all seven group skips and the four delegation skips together. */
  'analysis-stats.js','hrvdex-render.js',/* hrvdex-chartbadges.js — BOTH LANES OR NEITHER, listed here with readSources()'s own entry. The `hrvdex · chartbadges · ABSENCE-SURVEY` group runs this text in a `new Function` realm, so TEXT is all it needs and the group runs in this lane instead of skipping. */'hrvdex-chartbadges.js','hrvdex-chart.js','pat-gate.js','pat-align.js','consensus-dissent.js','trio-reference.js','tools/oracle-ecg-firmware-rr.mjs','manifest-gate.js','tools/build.mjs','tools/verify-fixtures.mjs','tools/regen-goldens.mjs','tools/regen-goldens-core.mjs','tools/regen-oxydex-goldens.mjs','tools/regen-ecgdex-goldens.mjs','tools/regen-ppgdex-goldens.mjs','tools/regen-pulsedex-goldens.mjs','tools/regen-hrvdex-goldens.mjs','tools/regen-glucodex-goldens.mjs','tools/regen-cpap-goldens.mjs','tools/regen-motiondex-goldens.mjs','signal-orchestrate.js','dex-ingest.js',
-  'muse-frame.js','edf-writer.js','cpapdex-dsp.js','cpapdex-cross.js','cpapdex-edf.js','cpapdex-app.js','cpapdex-fusion.js','ecgdex-morph.js','ppgdex-morph.js','export-schema.js','dex-export.js',
+  'muse-frame.js','edf-writer.js','cpapdex-dsp.js','cpapdex-cross.js','cpapdex-edf.js','cpapdex-app.js','index.html','cpapdex-fusion.js','ecgdex-morph.js','ppgdex-morph.js','export-schema.js','dex-export.js',
   'ganglior-provenance.js','signal-frame.js','measurement-block.js','verdict.js','night-seal.js','glucodex-render.js','glucodex-app.js',
   'cpapdex-render.js','pulsedex-overview.js','ecgdex-profile.js','glucodex-profile.js','ppgdex-profile.js',
  // motiondex-dsp.js is EVAL'd into the realm above (line ~239) but its TEXT was never in env.sources,
@@ -467,10 +467,9 @@ async function main(){
   // nothing loaded first. Executed here and in the Node lane, because the parity group RUNS all 357
   // columns over the committed night — a lane that only read the text would skip it and report a pass.
   { const _cf = await fetchText('ecgdex-stage-features.js'); if(_cf) (0, eval)(esmClassicify(_cf)); }
-  // The engine of a stage-formula model file. It needs nothing loaded first and attaches only
-  // window.DexStageFormula. Executed here and in the Node lane, because the parity group evaluates
-  // the shipped ECG coefficients, and because the EEG evaluator below delegates its prepare,
-  // pfeat55 and softmax to this file — it resolves window.DexStageFormula at call time and refuses
+  // The generic parts of a stage-formula model. It needs nothing loaded first and attaches only
+  // window.DexStageFormula. Executed here and in the Node lane, because the EEG module below
+  // delegates its prepare, pfeat55 and softmax to this file — it resolves window.DexStageFormula at call time and refuses
   // by name in a realm without it.
   { const _sf = await fetchText('stage-formula.js'); if(_sf) (0, eval)(esmClassicify(_sf)); }
   // EEGDex's stage-formula evaluator: the same shape, and it holds no copy of the three generic
@@ -1083,6 +1082,13 @@ async function main(){
        `setEcgByDate` is a SETTER over the one realm global oxyEcgForNight reads, never the realm. */
     oxyEcgFusionBlock: window.oxyEcgFusionBlock,
     oxyEcgForNight: window.oxyEcgForNight,
+    oxyLimitsFor: window.oxyLimitsFor,
+    oxySeriesNight: window.oxySeriesNight,
+    oxyShownNight: window.oxyShownNight,
+    oxyHeroBenchCard: window.oxyHeroBenchCard,
+    oxyEcgFusionSection: window.oxyEcgFusionSection,
+    oxyLimitNote: window.oxyLimitNote,
+    swapUpClassOk: function (f) { const old = window.upClassOk; window.upClassOk = f; return old; },
     buildFullMetricsTable: window.buildFullMetricsTable,
     oxyComputeFusion: window.oxyComputeFusion,
     setEcgByDate: function (m) { window._ecgByDate = m; },

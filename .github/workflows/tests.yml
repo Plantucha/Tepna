@@ -70,9 +70,10 @@ on:
   push:
     branches: [main, master]
   pull_request:
-    # `ready_for_review` starts the full run at undraft: a draft defers its heavy legs (Crane
-    # decision #11235 D2). The first three are GitHub's defaults, which a `types:` list replaces.
-    types: [opened, synchronize, reopened, ready_for_review]
+    # NO `ready_for_review`: an undraft starts no run (PR W, board #25632 and #27024). A draft defers
+    # its heavy legs (Crane decision #11235 D2), and the merge-queue batch runs them before the merge.
+    # These three are GitHub's defaults, written out so that nobody adds the fourth by accident.
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   # MERGE QUEUE. The queue tests a PR against the tip it will actually land on, so the required
   # checks MUST fire on `merge_group` — a queue whose checks never run waits forever and jams
@@ -326,9 +327,11 @@ jobs:
             fi
           done
           echo "--- $found tool selftest(s), $failed failed, $skipped examined nothing"
-          # CEILING on the skips: flag-exit-scan and flag-exit-drive need acorn, which this job does not
-          # install. A third tool that skips here is a new hole, not a pass.
-          MAX_SKIPPED=2
+          # CEILING on the skips: flag-exit-scan, flag-exit-drive and find-copied-bodies need acorn, which
+          # this job does not install. A fourth tool that skips here is a new hole, not a pass.
+          # Raised from 2 to 3 on 2026-12-26 (board #28345): the legs of find-copied-bodies run in
+          # `local-steps.yml`, step `verify:copied-bodies-logic`, which installs the packages.
+          MAX_SKIPPED=3
           if [ "$skipped" -gt "$MAX_SKIPPED" ]; then
             echo "selftest SKIPS rose: $skipped examined nothing, ceiling $MAX_SKIPPED"
             exit 1
@@ -345,7 +348,10 @@ jobs:
           # so the floor had a slack of 187: 187 tools could lose the flag and the step stayed green.
           # Raised from 343 to 353 on 2026-12-25 (board #25666 section 1). The tree holds 353 with the
           # new `tools/ci-draft-mutation.mjs`, and main held 352 before it.
-          EXPECTED=353
+          # Lowered from 353 to 352 on 2026-12-26 (PR W, board #28690). `tools/ci-draft-mutation.mjs` is
+          # deleted: it acted on the undraft event only, and no workflow starts on that event now.
+          # Raised from 353 to 358 on 2026-12-27: main gained five self-tests after the last count.
+          EXPECTED=358
           if [ "$found" -lt "$EXPECTED" ]; then
             echo "selftest count DROPPED: found $found, expected at least $EXPECTED"
             echo "a tool lost its --selftest, was deleted, or became undiscoverable to the lister"
@@ -376,7 +382,7 @@ jobs:
           # D2: on a deferring draft the shards are SKIPPED by design. Only that case passes without
           # them, and it says so; the `full-run` job below is what the queue waits for.
           if [ "${{ (github.event_name == 'pull_request' && github.event.pull_request.draft && !startsWith(github.head_ref, 'mergify/merge-queue/')) }}" = "true" ] && [ "${{ needs.suite.result }}" = "skipped" ] && [ "${{ needs.static.result }}" = "success" ]; then
-            echo "DEFERRED-UNTIL-UNDRAFT: static green; the 6 shards run at undraft"
+            echo "DEFERRED-UNTIL-BATCH: static green; the 6 shards run in the merge-queue batch"
             exit 0
           fi
           if [ "${{ needs.suite.result }}" != "success" ] || [ "${{ needs.static.result }}" != "success" ]; then
@@ -386,10 +392,11 @@ jobs:
           echo "✓ all 6 shards + static green — their union is the full gate"
 
   # ── full-run: the check the Mergify queue waits for (D2, Crane decision #11235) ──
-  # A draft's `test` can be green with the shards deferred, and in the seconds after an undraft the
-  # queue could read that green before the undraft run registers. This job exists only on a run that
-  # did NOT defer, and it is green only when every shard and static are green. On a draft it is
-  # SKIPPED, and Mergify's `check-success=full-run` does not accept a skip.
+  # A draft's `test` can be green with the shards deferred, and that green stays on the head after an
+  # undraft, because an undraft starts no run. This job exists only on a run that did NOT defer, and it
+  # is green only when every shard and static are green. On a draft it is SKIPPED, and Mergify's
+  # `check-success=full-run` does not accept a skip. The queue asks for it on the BATCH
+  # (`merge_conditions`), not on the PR head; `tools/land-pr.mjs` reads it before a merge by hand.
   full-run:
     timeout-minutes: 1
     name: full-run

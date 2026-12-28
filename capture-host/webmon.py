@@ -16,6 +16,7 @@
 #   GET  /api/stream/{key}     -> Server-Sent-Events live waveform (one stream)
 
 from __future__ import annotations
+import datetime as _dt
 import asyncio, hmac, json, logging, os, re, tempfile, time as _time
 from aiohttp import web
 import yaml
@@ -38,6 +39,7 @@ import alerts
 import battery_history
 import timeline as _timeline
 import nights_index as _nights
+import nights_rows as _nights_rows
 import nightqc as _nightqc
 import ble_series as _ble
 import mem_series as _mem
@@ -50,7 +52,7 @@ import sealfmt
 import settings_schema
 import wifi_join
 import wifi_uplink
-from writers import missing_identity, StreamWriter
+from writers import canonical_address, missing_identity, StreamWriter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _log = logging.getLogger("tepna.webmon")
@@ -109,8 +111,7 @@ def newest_night(captures: str) -> str:
     land on the folder holding no data. `nightqc.newest_data_mtime` already pays for the right answer —
     per-FILE mtimes with the sidecars excluded — and the incident in its docstring is the price of
     getting this wrong: nine streams reported absent against 942 MB of healthy tri-device recording.
-    ONE copy here, because the probe toggle has to write into exactly the folder the timeline is
-    showing.
+    ONE copy here: the timeline shows this folder, and the probe toggle starts from it (`written_night`).
 
     §∅: a tree whose folders hold no capture file has no folder being written, so the answer is `""`
     and both call sites report the absence. It is never the newest directory as a stand-in.
@@ -138,6 +139,33 @@ def newest_night(captures: str) -> str:
         if best is None or cand > best:
             best = cand
     return "" if best is None else best[1]
+
+
+def written_night(captures: str) -> str:
+    """The NIGHT whose data is being written, or `""`: the evening date, which the folder may not carry.
+
+    A session that starts after midnight goes into the folder of the new date, and the judge counts it in
+    the night of the evening before (`nightqc.night_key_band`, noon to noon). A probe mark in the new folder
+    declares the NEXT night. So the start stamp of the newest file decides, and not its folder. A file with no
+    stamp keeps the night of its folder. The folder of that evening can be absent, and the caller looks."""
+    folder = newest_night(captures)
+    noon = _nightqc.floating_stamp_s(folder.replace("-", "") + "120000")
+    if noon is None:
+        return ""
+    begin = _nightqc.night_key_band(noon)[0]
+
+    def of_this_evening(name: str) -> bool:
+        ts = _nightqc._session_of(name)
+        return ts is None or ts >= begin
+
+    path = os.path.join(captures, folder)
+    # ALL FILES FIRST, AND `>=`. Capture writes while this reads. A write between the two reads then makes
+    # the evening's time newer than the time of all files, and it keeps the right folder.
+    newest = _nightqc.newest_data_mtime(path)
+    evening = _nightqc.newest_data_mtime(path, keep=of_this_evening)
+    if newest is None or (evening is not None and evening >= newest):
+        return folder
+    return (_dt.date.fromisoformat(folder) - _dt.timedelta(days=1)).isoformat()
 
 
 def _adapter_now(status: dict, adapter_mac) -> tuple:
@@ -266,7 +294,11 @@ async def _body(req):
         d = await req.json()
     except Exception:
         return BAD_BODY
-    return d if isinstance(d, dict) else BAD_BODY
+    if not isinstance(d, dict):
+        return BAD_BODY
+    if "address" in d:  # one form for each handler, so a request finds the device that the config names
+        d["address"] = canonical_address(d["address"])
+    return d
 
 
 def _bad_body_response():
@@ -351,6 +383,55 @@ def _warn_comment_loss(path: str) -> None:
     )
 
 
+def from_another_site(headers) -> bool:
+    """True when a browser says that a page of another site sent this request.
+
+    A page cannot write `Sec-Fetch-Site` or `Origin`: the browser does. `Sec-Fetch-Site` answers first, and
+    a browser sends it only to https and to localhost. On plain http, `Origin` must name the host that the
+    request is for. The scheme is not compared, because a proxy can end TLS before this process. A request
+    with neither header comes from a program, such as curl, and not from a page.
+
+    LIMIT: this trusts the host name in the request. It holds no list of the names of the box."""
+    site = headers.get("Sec-Fetch-Site")
+    if site is not None:
+        return site not in ("same-origin", "none")
+    origin = headers.get("Origin")
+    if origin is None:
+        return False
+    host = headers.get("Host")
+    return host is None or origin.partition("://")[2].lower() != host.lower()
+
+
+# The characters of vendor, model and device ID. All three go into the name of each capture file, where `_`
+# separates the fields (`writers.capture_filename`), so `_` is not one of them and neither is a separator
+# of a path. The first character is a letter or a digit, so no value is `..` and no file is hidden.
+_FILE_NAME_TEXT = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .-]{0,63}")
+
+
+def refused_device_text(dev: dict) -> str:
+    """Why a pairing request may not be stored: its file-name text or its streams. Empty when it may."""
+    fields = [(k, dev[k]) for k in ("vendor", "model", "device_id") if k in dev]
+    aliases = dev.get("device_id_aliases")
+    if aliases is not None:
+        if not isinstance(aliases, list):
+            return "device_id_aliases must be a list"
+        fields += [("device_id_aliases", a) for a in aliases]
+    for key, value in fields:
+        # An unquoted ID of digits in config.yaml is a number, and the page sends it back as one.
+        text = str(value) if type(value) is int else value
+        if not isinstance(text, str) or not _FILE_NAME_TEXT.fullmatch(text):
+            return f"{key} can hold letters, digits, spaces, dots and hyphens, 64 at most"
+    # The page sends a remembered device back whole, with null for a key that config.yaml does not hold.
+    streams = dev.get("streams")
+    if streams is not None:
+        if not isinstance(streams, list) or not all(isinstance(x, str) for x in streams):
+            return "streams must be a list of names"
+        unknown = sorted(set(streams) - KNOWN_STREAMS)
+        if unknown:
+            return f"unknown stream(s): {', '.join(unknown)} (known: {', '.join(sorted(KNOWN_STREAMS))})"
+    return ""
+
+
 def make_app(
     bus,
     cfg: dict,
@@ -384,7 +465,7 @@ def make_app(
     # Optional shared-secret gate on the CONTROL surface. When web.token is set, every POST (bond / forget
     # / remember / pull / settings / clock — all the state-changing verbs) needs the token; GET reads stay
     # open so the monitor can still display without it. Default OFF (no token → current wide-open behaviour;
-    # fine on a trusted home LAN). Accepts `Authorization: Bearer <t>` or `X-Tepna-Token: <t>`; compared in
+    # fine while the port is open to this machine only). Accepts `Authorization: Bearer <t>` or `X-Tepna-Token: <t>`; compared in
     # constant time so the check leaks no timing signal about the secret.
     _token = (cfg.get("web") or {}).get("token")
     # ONE GET IS ON THE CONTROL SURFACE (Shrike report 861 S2): the card page renders the card key,
@@ -392,6 +473,14 @@ def make_app(
     # already refuses to echo the webhook URL to the LAN for the same reason. With a token set the page
     # needs it, exactly as rotating the card does. With no token nothing changes.
     _gated_gets = frozenset({"/api/seal/card"})
+
+    @web.middleware
+    async def _own_pages(request, handler):
+        # Every request that changes something or uses a device is a POST. The token does not replace this
+        # check: it is off by default, and a proxy password travels with the request of any page.
+        if request.method == "POST" and from_another_site(request.headers):
+            return web.json_response({"ok": False, "error": "a page of another site sent this request"}, status=403)
+        return await handler(request)
 
     @web.middleware
     async def _auth(request, handler):
@@ -404,7 +493,7 @@ def make_app(
                 return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
         return await handler(request)
 
-    app = web.Application(middlewares=[_auth])
+    app = web.Application(middlewares=[_own_pages, _auth])
 
     # SSE MUST NOT OUTLIVE THE DAEMON. The live-view stream below is a `while True` that ends only when
     # the CLIENT goes away — so `AppRunner.cleanup()`, which waits for in-flight requests, waits on a
@@ -592,7 +681,7 @@ def make_app(
                     # is no claim, and `charging_why == "flat-at-full"` is the only field that says
                     # which silence it is. In STATUS but not forwarded here is NOT published.
                     "charging_why": st.get("charging_why"),
-                    # How many of this device's flushes have FAILED. Distinct from `last_error`,
+                    # How many of this device's writes and disk syncs have FAILED. Distinct from `last_error`,
                     # which is about the LINK: a write failure means the samples arrived and may
                     # not have reached the disk, so the card can read perfectly live while the
                     # night is being lost. Zero on every healthy device.
@@ -600,8 +689,8 @@ def make_app(
                     # Two sibling counters (RESOURCE-ORCHESTRATION-AUDIT S1/S2). `rows_lost` is
                     # the number of ROWS a write refused (ENOSPC, EIO, closed handle) — the raw
                     # data that did not land, counted per row, never folded into `rows`.
-                    # `fsync_max_ms` is the slowest fsync this stream has paid ON THE EVENT LOOP;
-                    # every live stream's host stamps waited behind it. Absent until reported.
+                    # `fsync_max_ms` is the slowest fsync of this stream. A worker runs it, so no host
+                    # stamp waits for it. Absent until reported.
                     "rows_lost": st.get("rows_lost"),
                     "fsync_max_ms": st.get("fsync_max_ms"),
                     # The runner's CURRENT wait, while it waits: {attempt, why, wait_s, next_at_ms}.
@@ -884,6 +973,9 @@ def make_app(
             str(cfg.get("root", "/srv/tepna")), dest
         )
         profile = str(ccfg.get("wifi_profile", "ezshare"))
+        # `cpap.wifi_iface`, as the scheduled loop reads it. None lets `wifi_up` and `wifi_down` find
+        # the interface. Before, this pull did not read the key and used the first `wl*` interface.
+        wifi_iface = str(ccfg.get("wifi_iface") or "") or None
         # The reader that names a bad value, as at the scheduled read. A bare `float` was an error 500.
         limits, why = cpap_spool_caller.harvest_limits(ccfg)
         if limits is None:
@@ -907,7 +999,7 @@ def make_app(
             direct = direct_hint
             if not direct:
                 guard = cpap_harvest.default_route_dev()
-                if not cpap_harvest.wifi_up(profile, 45.0, guard, root=root):
+                if not cpap_harvest.wifi_up(profile, 45.0, guard, iface=wifi_iface, root=root):
                     return {"ok": False, "error": "could not associate to the card"}
             try:
                 r = cpap_harvest.harvest(
@@ -915,11 +1007,13 @@ def make_app(
                     base,
                     nights,
                     __import__("time").monotonic() + limits["max_run_sec"],
+                    timeout=limits["timeout_sec"],
+                    retries=limits["retries"],
                     require_mount=require_mount,
                 )
             finally:
                 if not direct:
-                    cpap_harvest.wifi_down(profile, root=root)
+                    cpap_harvest.wifi_down(profile, iface=wifi_iface, root=root)
             # The SAME reading as the nightly loop (F2, Tern batch 42): a walk that found nothing is
             # `barren`, and `barren` is no success. A partial walk is no error; the next pull resumes it.
             r["state"] = cpap_harvest.outcome(r)
@@ -1177,6 +1271,9 @@ def make_app(
                 {"ok": False, "missing": missing, "error": "unidentified device — missing " + ", ".join(missing)},
                 status=400,
             )
+        refused = refused_device_text(dev)
+        if refused:
+            return web.json_response({"ok": False, "error": refused}, status=400)
         # MERGE ONTO THE EXISTING ENTRY — never "last write wins" (2026-07-26).
         #
         # This used to drop the stored device and rebuild it from the 6-key allowlist below, so
@@ -2142,20 +2239,45 @@ def make_app(
 
     async def nights_get(req):
         """The Ledger / Capture pages: every night on the box, per analyzer — bytes, hours covered, the
-        files a click would load (nights_index). Read-only; off the loop (it stats and head/tails a few
-        files per night); `n` caps how many nights, newest, are indexed."""
+        files a click would load. The rows are the ones that the background job stored: this request computes
+        no figure (`nights_rows.listing`). `pending` counts the closed nights that still wait for the job, and
+        `rows_age_s` says how long ago it last wrote. `n` caps how many nights, newest, are listed. `lists=0`
+        leaves the file lists out and puts `kinds` in their place (`nights_index.lean_row`). A page from before that parameter does not
+        send it, so a tab that stays open over a deploy keeps the reply it can read."""
         try:
             n = max(1, min(400, int(req.query.get("n", 60))))
         except (TypeError, ValueError):
             n = 60
         root = cfg.get("root", "/srv/tepna")
         try:
-            rows = await asyncio.to_thread(_nights.index_nights, root, n)
+            said = await asyncio.to_thread(_nights_rows.listing, root, n, _time.time())
         except Exception as e:  # noqa: BLE001 — a listing that fails must say so, not 500 the page
             return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
+        rows = said["rows"]
+        if req.query.get("lists") == "0":
+            rows = [_nights.lean_row(r) for r in rows]
         return web.json_response(
-            {"nights": rows, "columns": list(_nights.COLUMNS), "root": root, "pending": _nights.pending_count(rows)}
+            {
+                "nights": rows,
+                "columns": list(_nights.COLUMNS),
+                "root": root,
+                "pending": said["due"],
+                "rows_age_s": said["age_s"],
+            }
         )
+
+    async def night_files_get(req):
+        """The file lists of one night, for a click in the Nights view (`nights_index.night_lists`). The path
+        is built from the PARSED date and never from the text of the request."""
+        try:
+            night = _dt.date.fromisoformat(req.query.get("night", "")).isoformat()
+        except ValueError:
+            return web.json_response({"error": "no night"}, status=400)
+        try:
+            lists = await asyncio.to_thread(_nights.night_lists, cfg.get("root", "/srv/tepna"), night)
+        except Exception as e:  # noqa: BLE001 — the click names the cause, and an empty list would hide it
+            return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
+        return web.json_response({"night": night, "lists": lists})
 
     async def trends_get(_req):
         """The weekly trends across the nights. The daily fold writes the file (`deploy/tepna-fold.sh`), so
@@ -2223,7 +2345,7 @@ def make_app(
     def _probe_night_dir(night: str) -> "tuple[str, str] | None":
         """`(night, path)` for a probe request, or `None` when the name is not a night folder here.
 
-        A request may name a night; with none named it is the folder being written.
+        A request may name a night; with none named it is the night being written (`written_night`).
 
         🔴 THE NAME THE PATH IS BUILT FROM COMES FROM `os.listdir`, NEVER FROM THE REQUEST. A rejected
         traversal and a request string that never reaches a path at all are different defences, and
@@ -2233,23 +2355,18 @@ def make_app(
         `write_marker` is a real entry of the captures directory — and the endpoint WRITES, which is
         why it gets the stronger form rather than the one `timeline_get` reads with."""
         captures = os.path.join(cfg.get("root", "/srv/tepna"), "captures")
-        asked = str(night or "")
+        asked = str(night or "") or written_night(captures)
         try:
             names = os.listdir(captures)
         except OSError:
             return None
-        if asked:
-            # `fullmatch` over the night shape, on the LISTED name: an entry that is not a night folder
-            # is not markable even when it is asked for by its exact name (`cpap`, `stored`, `sniffer`
-            # all sit beside the nights). `fullmatch`, not `match`, for the reason `_valid_mac` gives.
-            found = [n for n in names if n == asked and _NIGHT_NAME.fullmatch(n)]
-            if not found:
-                return None
-            name = found[0]
-        else:
-            name = newest_night(captures)  # the folder being written, read from the filesystem
-            if not name:
-                return None
+        # `fullmatch` over the night shape, on the LISTED name: an entry that is not a night folder
+        # is not markable even when it is asked for by its exact name (`cpap`, `stored`, `sniffer`
+        # all sit beside the nights). `fullmatch`, not `match`, for the reason `_valid_mac` gives.
+        found = [n for n in names if n == asked and _NIGHT_NAME.fullmatch(n)]
+        if not found:
+            return None
+        name = found[0]
         path = os.path.join(captures, name)
         return (name, path) if os.path.isdir(path) else None
 
@@ -2661,6 +2778,7 @@ def make_app(
             web.get("/api/timeline", timeline_get),
             web.get("/api/battery", battery_get),
             web.get("/api/nights", nights_get),
+            web.get("/api/night-files", night_files_get),
             web.get("/api/trends", trends_get),
             web.get("/api/timing", timing_get),
             web.get("/api/probe-night", probe_night_get),
@@ -2675,7 +2793,7 @@ def make_app(
             web.post("/api/storage/test", storage_test),
             web.post("/api/timesync", timesync),
             web.post("/api/timesync/all", timesync_all),
-            web.get("/api/polar/recordings", polar_recordings),
+            web.post("/api/polar/recordings", polar_recordings),  # it uses the device link, so it is a control
             web.post("/api/polar/pull", polar_pull),
             web.post("/api/polar/recording", polar_recording),
             web.get("/api/stream/{key}", stream),

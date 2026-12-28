@@ -155,6 +155,16 @@ window.evBadge = evBadge;
     // front of it ('cadence cadence-unmeasurable') stutters on every surface that uses it.
     return cadToken(r) || 'cadence ' + CAD_UNKNOWN;
   }
+  /* What the grid did that no count on the banner shows: two passes in one hour, and a slower step. */
+  function gridText(r) {
+    const rep = r && r.repeatedHour,
+      slow = r && r.slowStepMin;
+    return (
+      (rep
+        ? ` \u00b7 the clock repeats an hour: ${rep.readings} of its readings count in the mean and the time in range, and not in the day curve or the variability${rep.leftOut ? ` \u00b7 ${rep.leftOut} more are left out with a warm-up or a sensor artefact` : ''}`
+        : '') + (slow > 0 ? ` \u00b7 the sensor used a slower step for a part of the record: ${(slow / 60).toFixed(1)} h between its readings are filled` : '')
+    );
+  }
   function durText(r) {
     if (r && r.durDays != null) return r.durDays.toFixed(1) + ' days active';
     return 'active days withheld \u2014 ' + (cadToken(r) || CAD_UNKNOWN);
@@ -240,6 +250,7 @@ window.evBadge = evBadge;
     'no-positive-readings': 'every value of the day is zero or below, and no such value is a glucose reading'
   };
   function refusedWhy(reason) {
+    if (reason == null || reason === '') return 'the node refused the day and gave no reason';
     return REFUSED_WHY[reason] || 'the node refused the day and named the reason ' + _esc(String(reason));
   }
   /* 'YYYY-M-D' as `perDay` writes it (`dayKey`) → the same display the kept rows use. A key this
@@ -247,14 +258,28 @@ window.evBadge = evBadge;
   function refusedDayLabel(key) {
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(key || ''));
     if (!m) return _esc(String(key == null ? '(no day key)' : key));
-    const ms = Date.UTC(+m[1], +m[2] - 1, +m[3]);
-    return _esc(new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }));
+    const dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    // `Date.UTC` rolls month 13 or day 45 onto a different real date, so the parts are read back
+    if (dt.getUTCMonth() !== +m[2] - 1 || dt.getUTCDate() !== +m[3]) return _esc(String(key));
+    return _esc(dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }));
   }
   function refusedDays(refused, nKept) {
     const kept = typeof nKept === 'number' ? nKept : null;
     if (refused == null) return '<div class="q-note">This record carries no refused-day record, so the page cannot state how many days the table below leaves out.</div>';
+    // THE LIST IS THE COUNT. The page names each day, so a stored count that differs is said, not used.
     const list = refused.days || [];
-    const n = typeof refused.count === 'number' ? refused.count : list.length;
+    const n = list.length;
+    const differs =
+      typeof refused.count === 'number' && refused.count !== n
+        ? '<div class="q-note">The record states <b>' +
+          refused.count +
+          '</b> refused day' +
+          (refused.count === 1 ? '' : 's') +
+          ', and its list names <b>' +
+          n +
+          '</b>. This page counts the list.</div>'
+        : '';
+    if (!n && differs) return differs;
     if (!n) return '<div class="q-note">Every day of this record took a row' + (kept == null ? '' : ': <b>' + kept + '</b> of <b>' + kept + '</b>') + ' \u00b7 0 refused.</div>';
     const rows = list
       .map(
@@ -282,7 +307,8 @@ window.evBadge = evBadge;
       ' days alone.</div>' +
       '<div class="tbl-wrap show" style="margin-top:8px"><table><thead><tr><th>Day refused</th><th>Readings</th><th>Reason</th></tr></thead><tbody>' +
       rows +
-      '</tbody></table></div>'
+      '</tbody></table></div>' +
+      differs
     );
   }
   /* The card-leading note. It names the token AND the step the grid actually used, because that
@@ -734,7 +760,8 @@ window.evBadge = evBadge;
     const pts = hourly.filter(agpColumnDrawn);
     if (pts.length < 4) return '<div style="padding:30px;text-align:center;color:var(--text3);font-size:12px">Not enough coverage across the 24-h clock to build an AGP envelope yet.</div>';
     const ymn = 40,
-      ymx = Math.max(260, Math.ceil((Math.max(...pts.map((b) => b.p90)) + 20) / 20) * 20);
+      // the highest edge that the chart draws; a column with no p90 gives its p75 or its median
+      ymx = Math.max(260, Math.ceil((pts.reduce((m, b) => Math.max(m, b.p90 ?? b.p75 ?? b.p50), 0) + 20) / 20) * 20);
     const sx = (h) => P.l + (h / 24) * (W - P.l - P.r);
     const sy = (v) => H - P.b - ((Math.min(ymx, Math.max(ymn, v)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
     /* R7 · a column holds the readings of its full width, so its percentiles draw at its MIDDLE. They
@@ -742,18 +769,24 @@ window.evBadge = evBadge;
     const mx = (b) => sx(b.h + 12 / hourly.length);
     /* A1 · a column with no median is a HOLE in the 24-h clock, and a path never crosses it: the band and
        the median break at each absent column, so no line is drawn through hours nobody measured. */
-    const runs = [];
-    let cur = [];
-    for (const b of hourly) {
-      if (agpColumnDrawn(b)) cur.push(b);
-      else if (cur.length) {
-        runs.push(cur);
-        cur = [];
+    const runsOf = (drawn) => {
+      const out = [];
+      let cur = [];
+      for (const b of hourly) {
+        if (drawn(b)) cur.push(b);
+        else if (cur.length) {
+          out.push(cur);
+          cur = [];
+        }
       }
-    }
-    if (cur.length) runs.push(cur);
+      if (cur.length) out.push(cur);
+      return out;
+    };
+    const runs = runsOf(agpColumnDrawn);
+    /* D11 · Low or High cells at an end of a column refuse its outer percentile. `sy(null)` is the floor of the
+       axis, so the band fell to 40 mg/dL there. A band breaks at each column that lacks one of its two edges. */
     const band = (key0, key1) =>
-      runs
+      runsOf((b) => agpColumnDrawn(b) && b[key0] != null && b[key1] != null)
         .map((run) => {
           const up = run.map((b) => mx(b).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
           const dn = run
@@ -769,6 +802,11 @@ window.evBadge = evBadge;
       .filter((run) => run.length === 1)
       .map((run) => `<circle cx="${mx(run[0]).toFixed(1)}" cy="${sy(run[0].p50).toFixed(1)}" r="2.4" fill="${C.teal}"/>`)
       .join('');
+    const noEdge = (b) => ['p10', 'p25', 'p75', 'p90'].filter((k) => b[k] == null);
+    const nCut = pts.filter((b) => noEdge(b).length).length;
+    const cutLine = nCut
+      ? `<div class="ctx-note">The band stops at ${nCut} of ${pts.length} half-hours. Low or High readings with no number fall there, so an edge of the band is not known.</div>`
+      : '';
     // Each column states its own n; an absent column is shaded and says so.
     const colW = (W - P.l - P.r) / hourly.length;
     const clock = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
@@ -780,7 +818,7 @@ window.evBadge = evBadge;
           ' · ' +
           (absent
             ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')'
-            : 'median ' + GluDisp.val(b.p50) + ' ' + GluDisp.label() + ' · n=' + b.n);
+            : 'median ' + GluDisp.val(b.p50) + ' ' + GluDisp.label() + ' · n=' + b.n + (noEdge(b).length ? ' · no ' + noEdge(b).join(', ') : ''));
         return `<rect x="${sx(b.h).toFixed(1)}" y="${P.t}" width="${colW.toFixed(1)}" height="${H - P.t - P.b}" fill="${absent ? C.axis : 'transparent'}" opacity="${absent ? '.14' : '1'}"><title>${tip}</title></rect>`;
       })
       .join('');
@@ -801,7 +839,7 @@ window.evBadge = evBadge;
       .map((v) => `<text x="${P.l - 6}" y="${(sy(v) + 3).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${GluDisp.tick(v)}</text>`)
       .join('')}
     ${[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => `<text x="${sx(h).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${xfmtHour(h)}</text>`).join('')}
-  </svg>`;
+  </svg>${cutLine}`;
   }
 
   /* A refusal states that nothing was drawn, and why. It is never an empty chart. */
@@ -1101,6 +1139,7 @@ window.evBadge = evBadge;
     REFUSED_WHY,
     cadState,
     cadText,
+    gridText,
     durText,
     activeText,
     signedText,

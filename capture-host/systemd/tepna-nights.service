@@ -1,0 +1,37 @@
+# tepna-capture — the rows of the Nights list, computed before a person asks (SYSTEM scope)
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# `nights_rows.py` computes the row of each closed night whose files moved, and stops. A tick with nothing
+# due reads file names alone. A separate unit: the daemon that holds the BLE links never carries this pass.
+#
+# CAPTURE OUTRANKS IT, by the same fence as the fold: idle disk class, the lowest CPU priority, a memory cap
+# and an OOM score above the daemon's. It can write under /srv/tepna/run and nowhere else, so the captured
+# files are read-only to it by the kernel's rule and not by a promise of the code.
+#
+# This unit does nothing until its timer is enabled: `systemctl enable --now tepna-nights.timer`.
+# To stop it: `systemctl disable --now tepna-nights.timer`. The web server only reads the stored rows, so the
+# Nights page then keeps the rows it has, and each night after them says "not computed yet". The way back to a
+# web server that computes the rows is a revert of the change that made it a reader (migration step 3).
+[Unit]
+Description=Tepna — compute the rows of the Nights list
+Documentation=file:/opt/tepna/capture-host/nights_rows.py
+
+[Service]
+Type=oneshot
+User=vigil
+Group=vigil
+WorkingDirectory=/opt/tepna/capture-host
+ExecStart=/opt/tepna/capture-host/.venv/bin/python nights_rows.py --root /srv/tepna
+
+MemoryMax=1G
+MemorySwapMax=0
+OOMScoreAdjust=500
+Nice=19
+CPUWeight=20
+IOSchedulingClass=idle
+TimeoutStartSec=3600
+
+ProtectSystem=strict
+ReadWritePaths=/srv/tepna/run
+ProtectHome=true
+NoNewPrivileges=yes

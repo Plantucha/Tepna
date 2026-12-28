@@ -307,7 +307,7 @@
             },
             {
               "max": null,
-              "label": "High — ASV evaluation",
+              "label": "High — clinical review",
               "class": "bad"
             }
           ]

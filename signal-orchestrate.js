@@ -517,11 +517,15 @@
       var rm = exp.hrv && exp.hrv.time && exp.hrv.time.rmssd != null ? exp.hrv.time.rmssd : '—';
       return nEv + ' events · rmssd ' + rm;
     }
+    // Before the case below, which reads each list of nights as OxyDex and would show an ODI here.
+    if (node === 'CPAPDex' && Array.isArray(exp.nights) && exp.nights[0]) return 'night 1 of ' + exp.nights.length + ' · ' + nodeExportSummary(exp.nights[0]);
     if (node === 'OxyDex' || (Array.isArray(exp.nights) && exp.nights[0])) {
       var nn = (exp.nights && exp.nights[0]) || {};
       var odi = nn.odi4 && nn.odi4.rate != null ? nn.odi4.rate : '—';
-      var mn = nn.stats && nn.stats.minSpo2 != null ? nn.stats.minSpo2 : '—';
-      return 'ODI ' + odi + ' · minSpO₂ ' + mn + '%';
+      var mn = nn.stats && nn.stats.minSpo2 != null ? nn.stats.minSpo2 + '%' : '—';
+      // The line reads the first night only, so an export of more nights says which one it shows.
+      var nN = Array.isArray(exp.nights) ? exp.nights.length : 0;
+      return (nN > 1 ? 'night 1 of ' + nN + ' · ' : '') + 'ODI ' + odi + ' · minSpO₂ ' + mn;
     }
     if (node === 'HRVDex' || (exp.recording && exp.recording.source === 'welltory')) {
       var nMeas = exp.recording && exp.recording.measurements;
@@ -569,6 +573,17 @@
     if (st === 'cpap') return emitCpapNodeExport(frame, host || _cpapWin);
     if (st === 'acc') return emitAccNodeExport(frame, host || _motionWin);
     throw new Error('signal-orchestrate: no compute path for signalType "' + st + '"');
+  }
+
+  /* Why `emitNodeExport` gave no export, for the reader: `{ reason, detail }`, or null when the node does not
+     say. The emitters keep their null, because OverDex reads it. Only OxyDex names its refusal today
+     (`OxyDex.computeRefusal`); a node that adds one gets its line here. */
+  function exportRefusal(frame, host) {
+    var refused = _refusal(frame);
+    if (refused) return { reason: refused.reason, detail: null };
+    if (frame.signalType !== 'spo2') return null;
+    var node = (host || _oxyWin || {}).OxyDex;
+    return node && typeof node.computeRefusal === 'function' ? node.computeRefusal(frame) : null;
   }
 
   // ── COMPANION PAIRING (ECG-PPG-FOLLOWUPS-HANDOFF §2(b)) ──────────────────────
@@ -872,6 +887,7 @@
     emitAccNodeExport: emitAccNodeExport,
     pairMotionFrames: pairMotionFrames,
     emitNodeExport: emitNodeExport,
+    exportRefusal: exportRefusal,
     nodeExportSummary: nodeExportSummary,
     companionKinds: companionKinds,
     streamKind: streamKind,

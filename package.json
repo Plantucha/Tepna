@@ -30,6 +30,7 @@
     "test:trio-fold-clock": "node tests/trio-fold-clock-tests.mjs",
     "test:trio-fold-validity": "node tests/trio-fold-validity-tests.mjs",
     "test:trio-fold-export": "node tests/trio-fold-export-tests.mjs",
+    "test:glucodex-battery": "node tests/glucodex-battery-tests.mjs",
     "test:cpap-oxy-couple": "node tests/cpap-oxy-couple-tests.mjs",
     "test:corpus-tools-mutant-pins": "node tests/corpus-tools-mutant-pins-tests.mjs",
     "test:trio-fold-merge": "node tests/trio-fold-merge-tests.mjs",
@@ -123,14 +124,15 @@
     "verify:shellcheck": "node tools/shellcheck-gate.mjs",
     "verify:shellcheck-logic": "node tools/shellcheck-gate.mjs --selftest",
     "verify:pre-statement-stamp-logic": "node tools/pre-statement-stamp.mjs --selftest",
+    "verify:copied-bodies-logic": "node tools/find-copied-bodies.mjs --selftest",
     "verify:integrator-surface": "node tools/integrator-surface-gate.mjs"
   },
   "engines": {
     "node": ">=18"
   },
   "devDependencies": {
-    "@ast-grep/cli": "0.50.0",
-    "@biomejs/biome": "2.5.3",
-    "acorn": "8.18.0"
+    "@ast-grep/cli": "0.51.4",
+    "@biomejs/biome": "2.6.12",
+    "acorn": "8.19.2"
   }
 }

@@ -58,6 +58,11 @@ import {
   staleRequiredRuns as qdStaleRuns,
   runIdFromUrl as qdRunIdFromUrl,
   redLedger as qdRedLedger,
+  readChecks as qdReadChecks,
+  readQueuedPages as qdReadQueuedPages,
+  AWAITING_MIN as QD_AWAITING_MIN,
+  LIST_CAP as QD_LIST_CAP,
+  DRAIN_EVIDENCE_H as QD_DRAIN_EVIDENCE_H,
   dirtyVerdict as qdDirtyVerdict,
   parseMergeTree as qdParseMergeTree,
   probeMerge as qdProbeMerge,
@@ -980,6 +985,7 @@ function readSources() {
     'cpapdex-dsp.js',
     'cpapdex-edf.js',
     'cpapdex-app.js',
+    'index.html', // the start page: its demo links are held against the apps
     'cpapdex-fusion.js',
     'ecgdex-morph.js',
     'ppgdex-morph.js',
@@ -1293,6 +1299,21 @@ function readDetectorRealmDigests(realms) {
    keeps a tag regex out of prose — `cohort-harness.html:39` writes `<script src>` inside an HTML
    comment, and scanning every tag reported that sentence as unparseable JavaScript.
    Measured: 481 blocks · 33.6 MB · ~200 ms · ~150 MB RSS, so it runs every time. */
+/* A CHILD THAT DIED BEFORE IT GAVE AN EXIT CODE EXAMINED NOTHING. Both child helpers of `env` refuse it
+   here, so a leg that reads `status` cannot report the stop as a fault of the tool. The group goes red
+   and names the cause. Measured 2026-12-27 (Rook, board #29512): one tool needed 1.5 s of CPU and
+   took 19 s on a busy rotating disk, so a short limit judged the disk. `mayDie` is for the group
+   that kills a child on purpose. */
+function refuseDeadChild(rel, r, timeoutMs) {
+  if (r.status !== null && r.status !== undefined) return;
+  const timedOut = r.error && r.error.code === 'ETIMEDOUT';
+  const why = timedOut
+    ? `the limit of ${timeoutMs / 1000} s stopped the child`
+    : r.signal
+      ? `the child died on ${r.signal}`
+      : `the child did not start (${(r.error && r.error.code) || 'no reason given'})`;
+  throw new Error(`⏱ UNEXAMINED ${rel} — could not look: ${why}. This is no verdict on the tool.`);
+}
 function readInlineParseCensus() {
   const vm = require('node:vm');
   const out = { artifacts: 0, blocks: 0, bytes: 0, skipped: 0, bad: [], files: [] };
@@ -2782,7 +2803,10 @@ function readCodegenManifests() {
       const metrics = ((json && json.sections) || []).flatMap((s) => s.metrics || []).map((m) => ({ id: m.id, fullName: m.fullName, formula: m.formula, cite: m.cite }));
       return { name: f, warning: (json && json.warning) || null, hasStatusKey: /"status"\s*:/.test(text), metrics };
     });
-  return { dir: 'codegen/manifests', files };
+  /* The page that `dex-gen.js` writes from the EEGDex manifest. `verify:codegen` holds it to the
+     manifest, so the authored guide at the root has to agree with this page alone. */
+  const gen = join(ROOT, 'codegen/generated/eegdex-reference.html');
+  return { dir: 'codegen/manifests', files, eegdexGenerated: existsSync(gen) ? readFileSync(gen, 'utf8') : null };
 }
 
 /* codegen frozen-copy comparator — runs `dex-gen.js --check` (byte-compare, writes nothing) of a
@@ -3598,11 +3622,11 @@ async function main() {
        of its columns against the committed vector, and a module that only had its text read would
        leave that group skipping and report the skip as a pass. Sets env.EEGFEAT. */
     'eegdex-stage-features.js',
-    /* The engine of a stage-formula model file, listed HERE, before the EEG evaluator below, which
+    /* The generic parts of a stage-formula model, listed HERE, before the EEG evaluator below, which
        delegates its `prepare`, `pfeat55` and `softmax` to it. The evaluator resolves
        `DexStageFormula` at call time and refuses by name without it, so this order is for the
-       reader rather than for the loader. Executed, not only scanned: the parity group evaluates the
-       shipped ECG coefficients over the committed night. It needs nothing loaded first — it
+       reader rather than for the loader. Executed, not only scanned: the net's parity group runs
+       `prepare` through it. It needs nothing loaded first — it
        attaches only `DexStageFormula`. Sets env.DexStageFormula. */
     'stage-formula.js',
     /* EEGDex's stage-formula evaluator. Executed for the same reason: the parity group runs the
@@ -3808,6 +3832,16 @@ async function main() {
   } catch (e) {
     console.error(paint('  ! pat-matchrate-strict failed to load: ' + e.message, C.yellow));
   }
+  /* The parsers of two tools that build a flag name from the token. The usage-line group runs them, because a
+     scan of the text cannot decide such a read. The import is inert: each tool runs under `isCliEntry` only. */
+  const flagParsers = {};
+  for (const name of ['oxydex-psga-control', 'oxydex-solo-nights-read']) {
+    try {
+      flagParsers[`tools/${name}.mjs`] = (await import(new URL(`../tools/${name}.mjs`, import.meta.url).href)).parseArgs;
+    } catch (e) {
+      console.error(paint(`  ! ${name} failed to load: ` + e.message, C.yellow));
+    }
+  }
   try {
     PatHostOffset = await import(new URL('../tools/pat-host-offset.mjs', import.meta.url).href);
   } catch (e) {
@@ -3914,6 +3948,7 @@ async function main() {
        and the citation, never a config value. */
     archivePullScript: _readOpt('capture-host/deploy/archive-pull.sh'),
     PatStrict: PatStrict,
+    flagParsers: flagParsers,
     PatFiducial: PatFiducial,
     StageLab: StageLab,
     get CohortWorker() {
@@ -4042,7 +4077,7 @@ async function main() {
     MOTIONUI: ctx.MOTIONUI, // §RN: MotionDex's render layer — executed above, so a throw in it reds
     EEGFEAT: ctx.EEGFEAT, // EEGDex's stage-formula feature block — EXECUTED here, so its parity group runs
     ECGFEAT: ctx.ECGFEAT, // ECGDex's stage-formula feature blocks — EXECUTED here, so its 357-column parity group runs
-    DexStageFormula: ctx.DexStageFormula, // the stage-formula engine — EXECUTED here, so the posterior parity group runs
+    DexStageFormula: ctx.DexStageFormula, // the shared stage-formula parts — EXECUTED here, so the net's parity group runs
     EEGSTAGE: ctx.EEGSTAGE, // EEGDex's stage-formula evaluator — EXECUTED here too, so its parity group runs
     EEGNET: ctx.EEGNET, // EEGDex's stage NET — EXECUTED after the evaluator, so the 240-epoch parity group runs
     EEGDSP: ctx.EEGDSP, // EEGDex's staging engine — EXECUTED in this realm, so a throw in it reds
@@ -4152,7 +4187,18 @@ async function main() {
     /* ABSENCE-SURVEY fusion group — two more of fusion's PUBLISHED surface, plus the one realm global
        oxyEcgForNight reads (`window` IS the sandbox here). A setter, not the realm: a test cannot reach past it. */
     oxyEcgFusionSection: ctx.oxyEcgFusionSection,
+    oxyHeroBenchCard: ctx.oxyHeroBenchCard,
     oxyEcgForNight: ctx.oxyEcgForNight,
+    oxyLimitsFor: ctx.oxyLimitsFor,
+    oxySeriesNight: ctx.oxySeriesNight,
+    oxyShownNight: ctx.oxyShownNight, // the night as the page may show it under a limit of the profile (#29280)
+    oxyLimitNote: ctx.oxyLimitNote,
+    // Sets the one question that each adult class asks, and gives back the former answer.
+    swapUpClassOk: function (f) {
+      const old = ctx.upClassOk;
+      ctx.upClassOk = f;
+      return old;
+    },
     oxyConfirmedApneaCsv: ctx.oxyConfirmedApneaCsv, // the CSV lines of the confirmed-apnea count (Tern #23957)
     buildFullMetricsTable: ctx.buildFullMetricsTable,
     oxyEcgFusionBlock: ctx.oxyEcgFusionBlock, // the export-block mapping, extracted out of oxydex-app.js so a headless regen can build it
@@ -4310,6 +4356,12 @@ async function main() {
     qdStaleRuns: qdStaleRuns,
     qdRunIdFromUrl: qdRunIdFromUrl,
     qdRedLedger: qdRedLedger,
+    qdReadChecks: qdReadChecks,
+    qdReadQueuedPages: qdReadQueuedPages,
+    qdAwaitingMin: QD_AWAITING_MIN,
+    qdListCap: QD_LIST_CAP,
+    qdDrainEvidenceH: QD_DRAIN_EVIDENCE_H,
+    qdRoot: ROOT,
     qdDirtyVerdict: qdDirtyVerdict,
     qdParseMergeTree: qdParseMergeTree,
     qdProbeMerge: qdProbeMerge,
@@ -4601,7 +4653,7 @@ async function main() {
        under `tmpdir()`, so a probe of `--status` without it reads THIS MACHINE's real release run, and
        reports exit 2 whenever one is in progress — which is always true inside release-land's own gate
        step. So the release cut red on its own state at every gate run. */
-    probeToolArgv: (rel, args, { timeoutMs = 25000, viaSymlink = false, isolateTmp = false, seedTmp = null } = {}) => {
+    probeToolArgv: (rel, args, { timeoutMs = 90000, viaSymlink = false, isolateTmp = false, seedTmp = null, mayDie = false } = {}) => {
       const cwd = mkdtempSync(join(tmpdir(), 'argv-probe-'));
       const tmp = isolateTmp || seedTmp ? mkdtempSync(join(tmpdir(), 'argv-probe-tmp-')) : null;
       if (seedTmp) seedTmp(tmp);
@@ -4614,6 +4666,7 @@ async function main() {
           symlinkSync(join(ROOT, rel), entry);
         }
         const r = spawnSync(process.execPath, [entry, ...args], { cwd, env, encoding: 'utf8', timeout: timeoutMs });
+        if (!mayDie) refuseDeadChild(rel, r, timeoutMs);
         return {
           status: r.status,
           signal: r.signal,
@@ -4658,6 +4711,9 @@ async function main() {
           if (existsSync(join(ROOT, rel))) put(rel, readFileSync(join(ROOT, rel)));
         }
         for (const f of readdirSync(ROOT)) if (/\.(json|md)$/.test(f) && statSync(join(ROOT, f)).isFile()) put(f, readFileSync(join(ROOT, f)));
+        // The demo files of CPAPDex: the builder reads their list from the app and copies them to docs/.
+        put('cpapdex-app.js', readFileSync(join(ROOT, 'cpapdex-app.js')));
+        for (const f of readdirSync(join(ROOT, 'uploads'))) if (/^20260613_231433_\w+\.edf$/.test(f)) put(join('uploads', f), readFileSync(join(ROOT, 'uploads', f)));
         const settle = run([]);
         const control = run(['--check']);
         const results = plants.map((pl) => {
@@ -4681,11 +4737,12 @@ async function main() {
        `import` of it TERMINATED the importer; asserting its guard from inside the suite would therefore
        kill the shard with no verdict (§4c) the moment the guard regressed. In a child, the same
        regression is a timeout or a non-zero exit — an assertion that names the file. */
-    importToolInChild: (rel, names, { timeoutMs = 10000 } = {}) => {
+    importToolInChild: (rel, names, { timeoutMs = 90000, mayDie = false } = {}) => {
       const url = pathToFileURL(join(ROOT, rel)).href;
       const src = `import * as m from ${JSON.stringify(url)};\nconsole.log('__READ__' + JSON.stringify(Object.fromEntries(${JSON.stringify(names)}.map((k) => [k, m[k] === undefined ? null : m[k]]))));`;
       const t0 = Date.now();
       const r = spawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8', timeout: timeoutMs });
+      if (!mayDie) refuseDeadChild(rel, r, timeoutMs);
       const out = `${r.stdout || ''}${r.stderr || ''}`;
       const line = out.split('\n').find((l) => l.startsWith('__READ__'));
       let read = null;

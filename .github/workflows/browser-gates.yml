@@ -31,9 +31,10 @@ name: browser-gates
 # capture-host-ci sit unrequired while its coverage floor merged red (#469 → #472).
 on:
   pull_request:
-    # `ready_for_review` starts the full run at undraft: a draft defers its heavy legs (Crane
-    # decision #11235 D2). The first three are GitHub's defaults, which a `types:` list replaces.
-    types: [opened, synchronize, reopened, ready_for_review]
+    # NO `ready_for_review`: an undraft starts no run (PR W, board #25632 and #27024). A draft defers
+    # its heavy legs (Crane decision #11235 D2), and the merge-queue batch runs them before the merge.
+    # These three are GitHub's defaults, written out so that nobody adds the fourth by accident.
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   # MERGE QUEUE. The queue tests a PR against the tip it will actually land on, so the required
   # checks MUST fire on `merge_group` — a queue whose checks never run waits forever and jams
@@ -115,13 +116,13 @@ jobs:
             done <<< "$changed"
           fi
           # D2 (Crane decision #11235, owner-allowed 2026-12-02): a DRAFT defers the heavy legs to its
-          # undraft run (`ready_for_review` above). A merge-queue batch is a draft too, and it never
+          # merge-queue batch (an undraft starts no run). A batch is a draft too, and it never
           # defers: it is the last run before the merge. The branch name reaches the shell through env,
           # never through an expression, because a branch name is author-controlled text.
           relevant=$run
           if [ "$run" = "true" ] && [ "$PR_DRAFT" = "true" ] && [[ "$PR_HEAD_REF" != mergify/merge-queue/* ]]; then
             run=false
-            echo "DEFERRED-UNTIL-UNDRAFT: a draft PR runs this gate at undraft"
+            echo "DEFERRED-UNTIL-BATCH: the merge-queue batch runs this gate"
           fi
           echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
           echo "run=$run" >> "$GITHUB_OUTPUT"     # false ⇒ job skipped, which SATISFIES the requirement
@@ -156,10 +157,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-chromium-1.48.0-${{ runner.os }}
+          key: ms-playwright-chromium-1.65.2-${{ runner.os }}
       - name: Install Playwright (chromium only)
         run: |
-          npm install --no-save playwright@1.48.0
+          npm install --no-save playwright@1.65.2
           # --with-deps installs OS packages too, and those are NOT in the cached path, so it runs
           # either way. On a cache hit the browser download is skipped and only the apt work remains.
           # THE apt HALF IS NOT THE GATE, SO IT MUST NOT BE ABLE TO RED ONE. Measured 2026-11-11: the

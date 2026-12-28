@@ -34,6 +34,10 @@
  * runs as two independent Monte-Carlo samples, never as byte-for-byte reproductions of
  * each other. (The CPU pool remains bit-reproducible on its own terms.)
  *
+ * The generator has 2^32 - 1 states, and a window of 3600 s draws 28,801 numbers. About 149,000
+ * windows thus use each state one time. A larger cell reuses numbers: the page says so beside its
+ * table (`sensor-trio-power-analysis.js drawUse`).
+ *
  * ── The trend term is OMITTED, and that is exact — not an approximation ──────────────
  *
  * genWindow adds the SAME `trend[i]` to all three devices, and TCH consumes only pairwise

@@ -70,6 +70,43 @@
     'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
 
+  /* ∅ · WHY A SPINDLE, SLOW-WAVE OR BAND RESULT IS ABSENT, in the reader's words. The engine's keys are
+     the authority, so an untranslated key prints raw. */
+  var RESULT_WHY = {
+    'no-samples': 'the record holds no samples',
+    'no-sample-rate': 'the record states no sample rate',
+    'no-hypnogram': 'the night has no stage series, so no epoch was searched',
+    'no-staged-epoch': 'no epoch has a stage, so no epoch was searched',
+    'no-staged-nrem-epoch': 'no epoch was scored light or deep, so no epoch was searched',
+    'no-baseline-in-any-staged-epoch': 'no light or deep epoch has a signal level to compare with',
+    'every-staged-epoch-too-short': 'every light or deep epoch is too short to hold a spindle',
+    'no-eligible-staged-epoch': 'each light or deep epoch is too short or has no signal level to compare with',
+    'no-spindle-answer': 'this summary carries no spindle answer',
+    'no-epoch-bands': 'the band powers and the stages do not cover the same epochs',
+    'no-sleep-onset': 'sleep never began in this recording',
+    'under-two-nrem-stretches': 'under two NREM stretches are long enough to measure, so there is no trend',
+    'no-first-stretch-power': 'the first NREM stretch has no delta power to compare with',
+    'no-swa-answer': 'this summary carries no slow-wave trend',
+    'no-analyzable-epoch': 'no epoch has a spectrum',
+    'no-band-power': 'the five bands hold none of this night’s power',
+    'no-epoch-with-theta-power': 'no epoch has theta power to divide by',
+    'no-epoch-with-a-spectral-edge': 'no epoch has a spectral edge'
+  };
+  function resultWhy(key, absent) {
+    return key ? RESULT_WHY[key] || key : absent || 'absent, with no reason given';
+  }
+
+  /* The minutes a spindle rate divides by. The engine divides by the COVERED minutes, so the page
+     prints those. An older export carries the span only, and the text then says that. */
+  function spindleMinutes(pop) {
+    if (pop && pop.coveredMin != null) return num(pop.coveredMin, 1) + ' measured NREM min';
+    if (pop && pop.eligibleMin != null) return num(pop.eligibleMin, 0) + ' staged NREM min; the measured minutes are not stated';
+    return 'an unstated number of NREM min';
+  }
+  function spindleStage(byStage, k) {
+    return k + ' ' + (byStage[k] == null ? '— (no ' + k + ' epoch was searched)' : num(byStage[k], 2));
+  }
+
   /* The twelve architecture rows, in the order a reader walks a night: how much, how well, of what,
      how long until, how broken. Each entry is [registry abbr, key, decimals, suffix]. The abbr IS
      the badge key, so a row whose label is not a registry abbr would mint nothing and the coverage
@@ -236,7 +273,7 @@
 
   // the samples after the last whole epoch reach no epoch, no band and no stage (JAY-EEG-2)
   function tailNote(q) {
-    return q && q.tailSec > 0 ? 'the last ' + num(q.tailSec, 1) + ' s fill no whole epoch, so no figure reads them' : '';
+    return q && q.tailSec > 0 ? 'the last ' + num(q.tailSec, q.tailSec < 0.1 ? 3 : 1) + ' s fill no whole epoch, so no figure reads them' : '';
   }
 
   /* ── ESA-1 · THE SCORED COUNT TRAVELS WITH THE ANSWER, AND NOW THE SURFACE PRINTS IT ───────────
@@ -284,6 +321,7 @@
      A summary that carries no rule prints nothing, never a guessed rule. */
   var CHANNEL_RULE_TEXT = {
     'first-eeg-label-in-header-order': 'first EEG label in the header order',
+    'eeg-word-before-electrode-name': 'the word EEG in the label, before a bare electrode name',
     'first-electrode-in-packing-order': 'first electrode in the device packing order',
     named: 'named by the reader'
   };
@@ -301,6 +339,18 @@
   function clock(tMs) {
     if (tMs == null) return '—';
     return global.EEGDSP && typeof global.EEGDSP.fmtClock === 'function' ? global.EEGDSP.fmtClock(tMs) : '—';
+  }
+
+  /* The start of a RECORDING carries its date: two nights that begin at 23:10 are not one night. The
+     floating `tMs` reads back through UTC only (§🔒.5). An absent start stays one dash, with no date. */
+  function startStamp(tMs) {
+    var d = new Date(Number.isFinite(tMs) ? tMs : NaN);
+    if (Number.isNaN(d.getTime())) return '—'; // no stamp, or a number that no date can hold
+    var two = function (n) {
+      return String(n).padStart(2, '0');
+    };
+    var c = clock(tMs);
+    return d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()) + (c === '—' ? '' : ' ' + c);
   }
 
   /* ── THE HYPNOGRAM ────────────────────────────────────────────────────────────────────────────
@@ -411,6 +461,78 @@
     return 'The model also reads the place of each epoch in the night, and it takes that place from this recording alone, from its first epoch to its last. The fit read whole nights. A recording of a part of a night is thus read as a whole night, and some of its epochs can get a different class than the whole night gives them.';
   }
 
+  /* THE SIGN OF THE CHANNEL (board #28720). No reader of this node learns it: an EDF label can name the order
+     of two electrodes and the node does not judge that text, and the raw frame reader states no sign. A
+     count of 0 is not a proof that the sign is right, and the sentence says so. An export from before this
+     field carries no count, and the text then says that. */
+  var SIGN_WHY = {
+    'sign-pass-not-loaded': 'the second computation is not in this build',
+    'sign-columns-not-named': 'the inputs of this model do not name the slow-wave columns',
+    'no-signal-amplitude': 'the signal has no amplitude to scale',
+    'sign-pass-refused': 'the model refused the second computation',
+    'no-stage-answer': 'the model gave no stages',
+    'no-compared-epoch': 'no epoch has a stage under both signs'
+  };
+  function signNote(summary) {
+    var src = summary && summary.stageSource,
+      g = summary && summary.stageSign,
+      t = 'The sign of the EEG channel is not known: the file does not say which way the signal points, and the slow-wave inputs of the model depend on it. ';
+    if (!src || src.kind !== 'model') return '';
+    if (!g || g.changed == null) {
+      return (
+        '<p class="chart-note">' +
+        esc(t + 'How many stages change with the opposite sign was not counted: ' + (g ? SIGN_WHY[g.reason] || g.reason || 'no reason given' : 'this summary holds no such count') + '.') +
+        '</p>'
+      );
+    }
+    return (
+      '<p class="chart-note">' +
+      evBadge('Hypnogram') +
+      esc(
+        t +
+          'With the opposite sign, ' +
+          g.changed +
+          ' of ' +
+          g.compared +
+          ' compared epochs get a different stage.' +
+          (g.oneSignOnly ? ' A further ' + g.oneSignOnly + ' have a stage with one sign only.' : '') +
+          ' The stages here use the signal as recorded. A small count, or 0, does not show that the sign is correct.'
+      ) +
+      '</p>'
+    );
+  }
+
+  /* A STAGE NAME THAT THE STRIP CANNOT DRAW. An export of this node from before 2026-11-26 holds `W`, `N1`,
+     `N2` and `N3`. Its epochs are scored, but no colour and no legend entry fits them, so they looked
+     unscored. The card names the stored names and maps none of them: `light` here is not N1 and not N2. */
+  function otherStagesNote(hyp) {
+    var n = 0,
+      names = [],
+      i,
+      st;
+    for (i = 0; i < hyp.length; i++) {
+      st = hyp[i] ? hyp[i].stage : null;
+      if (st == null || STAGE_ORDER.indexOf(st) >= 0) continue;
+      n++;
+      if (names.indexOf(String(st)) < 0) names.push(String(st));
+    }
+    if (!n) return '';
+    names.sort();
+    return (
+      '<p class="chart-note">' +
+      esc(
+        n +
+          ' of ' +
+          hyp.length +
+          ' epochs have a stage name that this page does not draw: ' +
+          names.slice(0, 8).join(', ') +
+          (names.length > 8 ? ' and ' + (names.length - 8) + ' more' : '') +
+          '. These epochs are scored, but this page has no colour for them, so it hatches them. An EEGDex export from before 2026-11-26 can hold W, N1, N2 and N3. The page does not map these names to its four classes.'
+      ) +
+      '</p>'
+    );
+  }
+
   function hypnoHtml(summary, truth) {
     var hyp = (summary && summary.hypnogram) || [];
     if (!hyp.length) return '<p class="eg-empty">No epochs to draw.</p>';
@@ -432,7 +554,7 @@
       var h = hyp[from],
         t = clock(h.tMs) + ' · ';
       if (to - from > 1) return t + (cls == null ? 'unscored' : cls) + ' · ' + (to - from) + ' epochs merged, most common class';
-      if (cls == null) return t + 'unscored — ' + (h.absentReason || 'no reason given');
+      if (cls == null) return t + 'unscored — ' + (ABSENCE_WHY[h.absentReason] || h.absentReason || 'no reason given');
       return t + cls + (h.conf == null ? '' : ' · confidence ' + num(h.conf, 2)) + (h.deepScore == null ? '' : ' · deep score ' + num(h.deepScore, 2));
     });
     for (i = 0; i < STAGE_ORDER.length; i++) {
@@ -494,9 +616,14 @@
       eps +
       '</div><div class="eg-legend">' +
       legend +
-      '</div><p class="chart-note">' +
+      '</div>' +
+      signNote(summary) +
+      otherStagesNote(hyp) +
+      '<p class="chart-note">' +
       esc(
-        'A hatched column is an epoch with no class, and its hover carries the reason. ' +
+        (per > 1
+          ? 'A hatched column has none of the four classes below as its most common result, and its hover carries that result. '
+          : 'A hatched column is an epoch with none of the four classes below, and its hover carries the reason or the stored name. ') +
           (per > 1 ? 'Each column merges ' + per + ' epochs and draws their most common class. A tie with an unscored epoch reads as unscored. A tie of two classes takes the earlier one. ' : '') +
           'Four classes: wake, light, deep and REM. `light` is the one non-deep NREM class this model names, and it is neither N1 nor N2. ' +
           'Each column’s hover carries the deep score beside the class: the model’s own posterior for the deep class in that epoch, so a light epoch that came near deep says so. It inherits the stager’s grade like every other number from this series, it is not a depth measurement, and no heart signal enters it.'
@@ -522,8 +649,8 @@
   function bandHtml(summary) {
     var b = summary && summary.bands;
     if (!b) return '<p class="eg-empty">No spectrum in this summary.</p>';
-    if (b.reason) return '<p class="eg-empty">' + esc('No band summary — ' + b.reason) + '</p>';
-    if (!b.rel && b.relReason) return '<p class="eg-empty">' + esc('No band shares — ' + b.relReason + ': the five bands hold none of this night’s power') + '</p>';
+    if (b.reason) return '<p class="eg-empty">' + esc('No band summary — ' + resultWhy(b.reason)) + '</p>';
+    if (!b.rel && b.relReason) return '<p class="eg-empty">' + esc('No band shares — ' + resultWhy(b.relReason)) + '</p>';
     var rel = b.rel || {},
       pop = b.population || {},
       /* ∅ · the five medians rest on `shareEpochs`, never on `withBands`. An epoch with a spectrum but
@@ -547,13 +674,17 @@
       k = BAND_ORDER[i];
       rows += row(BAND_LABEL[k], pct(rel[k]), BAND_EDGE[k]);
     }
-    rows += row('α/θ', num(b.alphaTheta, 3), b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs with theta power');
+    rows += row(
+      'α/θ',
+      num(b.alphaTheta, 3),
+      b.alphaTheta == null ? resultWhy(b.ratioReason, 'refused') : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs with theta power'
+    );
     /* The edge carries the CEILING in its own subtext, because 95 % of a 45 Hz band is a different
        claim from 95 % of the channel, and a reader cannot see the ceiling in the number. */
     rows += row(
       'SEF95',
       b.sef95 == null ? '—' : num(b.sef95, 2) + ' Hz',
-      b.sef95 == null ? b.sefReason || 'refused' : 'median over ' + (pop.sefEpochs == null ? '—' : pop.sefEpochs) + ' epochs · 95 % of (0, 45] Hz power'
+      b.sef95 == null ? resultWhy(b.sefReason, 'refused') : 'median over ' + (pop.sefEpochs == null ? '—' : pop.sefEpochs) + ' epochs · 95 % of (0, 45] Hz power'
     );
     return (
       '<div class="eg-bar">' +
@@ -602,16 +733,16 @@
     /* THE POPULATION TRAVELS WITH THE RATE. A density over 6 staged NREM minutes is a different
        number from the same density over 360, and only the subtext can say which one this is. */
     if (!sp) out += row('Spindles', '—', 'this summary carries no spindle answer');
-    else if (sp.density == null) out += row('Spindles', '—', sp.reason || 'absent, with no reason given');
+    else if (sp.density == null) out += row('Spindles', '—', resultWhy(sp.reason));
     else
       out += row(
         'Spindles',
         num(sp.density, 2) + ' /min',
-        (sp.population ? sp.population.detections + ' detections over ' + num(sp.population.eligibleMin, 0) + ' staged NREM min' : '') +
-          (sp.byStage ? ' · light ' + num(sp.byStage.light, 2) + ' · deep ' + num(sp.byStage.deep, 2) : '')
+        (sp.population ? sp.population.detections + ' detections over ' + spindleMinutes(sp.population) : '') +
+          (sp.byStage ? ' · ' + spindleStage(sp.byStage, 'light') + ' · ' + spindleStage(sp.byStage, 'deep') : '')
       );
     if (!sw) out += row('SWA Decay', '—', 'this summary carries no slow-wave trend');
-    else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', sw.reason || 'absent, with no reason given');
+    else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', resultWhy(sw.reason));
     else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, ' + swaAgainst(sw));
     return out + '<p class="chart-note">Every number here comes from the staged series, so each one inherits the stager and none of them is a polysomnogram score. A dash carries its own reason.</p>';
   }
@@ -625,6 +756,24 @@
   /* ── QUALITY, AND THE REFUSALS ───────────────────────────────────────────────────────────────
      The refusals LEAD nothing and trail nothing: they sit in the same table as the provenance, with
      one row each, because a refusal qualifies every figure above it. */
+  /* The breaks of the clock, for the row of the start time. The start holds for the first part only. */
+  function seamNote(seams) {
+    if (!seams || !seams.length) return '';
+    var said = seams.slice(0, 3).map(function (s) {
+      var size =
+        s.stepMs == null
+          ? 'an unknown time'
+          : Math.abs(s.stepMs) >= 5.4e6
+            ? num(Math.abs(s.stepMs) / 3.6e6, 1) + ' h'
+            : Math.abs(s.stepMs) >= 9e4
+              ? num(Math.abs(s.stepMs) / 6e4, 0) + ' min'
+              : num(Math.abs(s.stepMs) / 1000, 1) + ' s';
+      if (s.cause === 'hole-over-12h') return 'epoch ' + s.epoch + ': a hole of ' + size + ' is not filled, and the later epochs keep their own time';
+      return 'epoch ' + s.epoch + ': the host clock goes back ' + size + ', and the later epochs do not follow it';
+    });
+    return 'clock seams: ' + seams.length + ' · ' + said.join(' · ') + (seams.length > 3 ? ' · and ' + (seams.length - 3) + ' more' : '');
+  }
+
   function qualityHtml(summary) {
     if (!summary) return '<p class="eg-empty">Nothing analyzed.</p>';
     var q = summary.quality || {},
@@ -640,7 +789,7 @@
     out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
     out += row('Duration', summary.durSec == null ? '—' : summary.durSec < 120 ? num(summary.durSec, 0) + ' s' : num(summary.durSec / 60, 0) + ' min', tailNote(q));
-    out += row('Start', clock(summary.t0Ms), summary.t0Reason || '');
+    out += row('Start', startStamp(summary.t0Ms), [summary.t0Reason, seamNote(summary.clockSeams)].filter(Boolean).join(' · '));
     for (i = 0; i < REFUSAL_ORDER.length; i++) {
       k = REFUSAL_ORDER[i];
       r = ref[k];
@@ -706,7 +855,7 @@
     'no-band-power': 'the epoch has a spectrum, and none of its power is in the five bands',
     'rail-run': 'the signal sits at the recorder limit for part of the epoch',
     'flat-run': 'the signal holds one value for part of the epoch',
-    'clock-seam': 'the clock stepped back inside the epoch',
+    'clock-seam': 'the clock breaks inside the epoch: a step back, or a hole of more than 12 h',
     'mains-dominated': 'the mains tone holds most of the power, so the lead reads as open',
     'ambiguous-posterior': 'the stage model named no class clearly enough',
     'under-half-measured': 'the epoch measured half of the model inputs or fewer',
@@ -808,8 +957,16 @@
 
   /* Six x labels along the epoch axis: a wall clock when the recording declared a start, else the
      elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter.
-     The axis holds `n` whole epochs, so its right end is the END of the last epoch and not its start. */
-  function xTicks(H, n, epochSec, t0Ms) {
+     The axis holds `n` whole epochs, so its right end is the END of the last epoch and not its start.
+     The label reads the time of the epoch that it names, because an epoch behind a long hole starts later
+     than its number says. A summary with no such time takes the number. */
+  function xTicks(H, n, epochSec, t0Ms, hyp) {
+    /* The end of the last epoch is the start of that epoch plus its length. */
+    function tickMs(ep) {
+      var last = ep >= n && n > 0 ? 1 : 0,
+        row = hyp && hyp[ep - last];
+      return row && row.tMs != null ? row.tMs + last * (epochSec || 30) * 1000 : t0Ms + ep * (epochSec || 30) * 1000;
+    }
     var out = '',
       i,
       frac,
@@ -818,7 +975,7 @@
     for (i = 0; i <= 5; i++) {
       frac = i / 5;
       ep = Math.round(frac * n);
-      lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(t0Ms + ep * (epochSec || 30) * 1000);
+      lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(tickMs(ep));
       out += tx((CH.P.l + frac * (CH.W - CH.P.l - CH.P.r)).toFixed(1), H - 6, lab, 'middle');
     }
     return out;
@@ -897,7 +1054,7 @@
       H = Math.round(P.t + nb * cellH + P.b),
       bks = buckets(n, SPEC_COLS),
       cw = (CH.W - P.l - P.r) / bks.length,
-      body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms),
+      body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
       absentCols = 0,
       partialCols = 0,
       mixedCols = 0,
@@ -1146,7 +1303,7 @@
     var sy = function (y) {
       return H - P.b - (y / ymx) * (H - P.t - P.b);
     };
-    var body = frameOf(H, num(ymx, 1) + ' %', '0 %') + xTicks(H, n, sp.epochSec, summary.t0Ms),
+    var body = frameOf(H, num(ymx, 1) + ' %', '0 %') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
       legend = '';
     for (j = 0; j < BAND_ORDER.length; j++) {
       k = BAND_ORDER[j];
@@ -1229,7 +1386,7 @@
     var sw = summary && summary.swa;
     if (!sw) return '<p class="eg-empty">This summary carries no slow-wave trend.</p>';
     var per = sw.periods || [];
-    if (!per.length) return '<p class="eg-empty">' + esc('No NREM stretch to draw — ' + (sw.reason || 'no reason given')) + '</p>';
+    if (!per.length) return '<p class="eg-empty">' + esc('No NREM stretch to draw — ' + resultWhy(sw.reason, 'no reason given')) + '</p>';
     var P = CH.P,
       H = 170,
       ymx = 0,
@@ -1294,7 +1451,7 @@
     }
     var pop = sw.population || {};
     return (
-      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : swaAgainst(sw)) +
+      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? resultWhy(sw.reason) : swaAgainst(sw)) +
       svg(H, body) +
       /* EGB-1 F4 · the bars are absolute delta power, a measured series. The only disc on this card
          graded the slope, which is the dashed line. Each series now carries its own disc. */
@@ -1329,7 +1486,7 @@
                   ? 'The fit goes below zero in this night, and power cannot, so the line stops at zero. '
                   : '')
           )
-        : esc('No line is drawn, because this summary carries no fit — ' + (sw.reason || 'no reason given') + '. ')) +
+        : esc('No line is drawn, because this summary carries no fit — ' + resultWhy(sw.reason, 'no reason given') + '. ')) +
       esc(
         'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch, and a span of wake alone between two REM periods is not one. The x axis counts stretches and not hours.'
       ) +
@@ -1356,12 +1513,31 @@
     return e && e.stage == null ? e.absentReason || 'no-reason-given' : null;
   }
 
+  /* The reasons of one unscored run. A run can hold more than one, and each then carries its count. */
+  function unscoredWhy(run) {
+    var parts = reasonCounts(
+      run.map(function (e) {
+        return { reason: unscoredReason(e) };
+      })
+    );
+    return parts
+      .map(function (p) {
+        var why = p.reason === 'no-reason-given' ? 'no reason given' : ABSENCE_WHY[p.reason] || p.reason;
+        return parts.length > 1 ? p.n + ' of ' + run.length + ': ' + why : why;
+      })
+      .join(' · ');
+  }
+
   function spindleRasterHtml(summary, truth) {
     var sp = summary && summary.spindles;
     if (!sp) return '<p class="eg-empty">This summary carries no spindle answer.</p>';
     var ev = sp.spindles || [],
-      dur = summary.durSec,
       hyp = summary.hypnogram || [],
+      tail = summary.quality ? summary.quality.tailSec : null,
+      /* THE LENGTH OF THE SAMPLES (Tern #24134): the epochs, and the tail that fills none. The stages and the
+         events count seconds of samples. `durSec` runs to the end of the record, so it includes a hole
+         that is not filled, and on a night with a 13 h hole it put each of them at the left edge. */
+      dur = hyp.length ? hyp.length * (summary.epochSec || 30) + (tail > 0 ? tail : 0) : summary.durSec,
       P = CH.P,
       H = 150,
       i,
@@ -1374,7 +1550,7 @@
       sxSec = function (sec) {
         return P.l + (sec / dur) * span;
       };
-    var body = frameOf(H, 'wake', 'deep') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms);
+    var body = frameOf(H, 'wake', 'deep') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms, hyp);
     /* The staircase is a STEP line and not a smoothed one: a stage holds for its whole epoch, and a
        slope between two epochs would draw a transition that took 30 s.
 
@@ -1406,7 +1582,7 @@
           '" fill="' +
           C.dim +
           '" opacity=".18"><title>' +
-          esc('epochs ' + runStart + '–' + (i - 1) + ' · unscored') +
+          esc('epochs ' + runStart + '–' + (i - 1) + ' · unscored — ' + unscoredWhy(hyp.slice(runStart, i))) +
           '</title></rect>';
       } else nScoredRun++;
       if (s != null && STAGE_DEPTH[s] != null) {
@@ -1430,8 +1606,9 @@
     var tickD = {};
     for (i = 0; i < ev.length; i++) {
       /* F3 (Tern batch 128) — a detection with no stage is NOT a wake detection. It takes its own key
-         and is drawn in the absence grey below, with a title naming the absence. */
-      kk = STAGE_DEPTH[ev[i].stage] == null ? (ev[i].stage == null ? 'absent' : 'wake') : ev[i].stage;
+         and is drawn in the absence grey below, with a title naming the absence. A stage name that this
+         page does not know is not a wake detection either, so it takes the same grey and its own title. */
+      kk = STAGE_DEPTH[ev[i].stage] == null ? (ev[i].stage == null ? 'absent' : 'unknown') : ev[i].stage;
       tickD[kk] = (tickD[kk] || '') + 'M' + sxSec(ev[i].atSec).toFixed(1) + ',' + (detRow - 7) + 'v8';
     }
     for (ki = 0; ki < stageKeys.length; ki++) {
@@ -1445,6 +1622,14 @@
         '" fill="none" stroke="' +
         C.dim +
         '" stroke-width="1.1" opacity=".6"><title>Detections with no stage: the hypnogram holds no scored epoch there, so no stage is claimed.</title></path>';
+    }
+    if (tickD.unknown) {
+      body +=
+        '<path d="' +
+        tickD.unknown +
+        '" fill="none" stroke="' +
+        C.dim +
+        '" stroke-width="1.1" opacity=".6"><title>Detections in a stage whose name this page does not know, so no stage colour is claimed.</title></path>';
     }
     body += tx(P.l - 5, detRow - 1, 'found', 'end');
     var planted = truth && truth.spindles ? truth.spindles : null;
@@ -1461,16 +1646,16 @@
       row(
         'Spindles',
         sp.density == null ? '—' : num(sp.density, 2) + ' /min',
-        sp.density == null ? sp.reason || 'absent, with no reason given' : (pop.detections == null ? '—' : pop.detections) + ' detections over ' + num(pop.eligibleMin, 0) + ' staged NREM min'
+        sp.density == null ? resultWhy(sp.reason) : (pop.detections == null ? '—' : pop.detections) + ' detections over ' + spindleMinutes(pop)
       ) +
       svg(H, body) +
       '<p class="chart-note">' +
       esc(
         'Each upper tick is one detection at its own second, coloured by the stage it was found in, over the stage staircase. ' +
-          ev.length +
-          ' detections are drawn and ' +
-          (pop.excludedByHole == null ? '—' : pop.excludedByHole) +
-          ' were dropped for touching an absent span. '
+          /* ∅ · A night with no rate had no search, so its zeros are not counts. */
+          (sp.density == null && !ev.length
+            ? 'No detection is drawn, and no count exists: ' + resultWhy(sp.reason) + '. '
+            : ev.length + ' detections are drawn and ' + (pop.excludedByHole == null ? '—' : pop.excludedByHole) + ' were dropped for touching an absent span. ')
       ) +
       (planted
         ? esc('The lower ticks are the ' + planted.length + ' spindles the simulator planted, so the two rows read as the detector against its own plant.')
@@ -1530,7 +1715,7 @@
       run = i;
       cur = r;
     }
-    var body = frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms);
+    var body = frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms, hyp);
     var q = summary.quality || {};
     return (
       row('% Analyzable', pct(q.analyzablePct), analyzableSub(q, hyp.length - absent + ' of ' + hyp.length + ' epochs scored')) +
@@ -1594,15 +1779,15 @@
     k += kpi(
       'Spindles',
       spk && spk.density != null ? num(spk.density, 2) + ' /min' : '—',
-      spk && spk.density != null ? 'over ' + num(spk.population ? spk.population.eligibleMin : null, 0) + ' staged NREM min' : (spk && spk.reason) || 'no spindle answer',
-      (spk && spk.reason) || 'no spindle answer'
+      spk && spk.density != null ? 'over ' + spindleMinutes(spk.population) : resultWhy(spk && spk.reason, 'no spindle answer'),
+      resultWhy(spk && spk.reason, 'no spindle answer')
     );
-    k += kpi('Total Power', pow(b.totalPower), powerSub(summary), b.reason || 'no band summary');
+    k += kpi('Total Power', pow(b.totalPower), powerSub(summary), resultWhy(b.reason, 'no band summary'));
     k += kpi(
       'α/θ',
       num(b.alphaTheta, 3),
-      b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
-      b.ratioReason || b.reason || 'refused'
+      b.alphaTheta == null ? resultWhy(b.ratioReason, 'refused') : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
+      resultWhy(b.ratioReason || b.reason, 'refused')
     );
     var grid = $('egKpiGrid');
     if (grid) setHTML(grid, k + tileCautionNote(summary));
@@ -1715,10 +1900,35 @@
 
   /* The stored view keeps `truncated` and the two record counts. The live page names a truncated night in
      its status line, so the review names it too. `null` means that the export did not say. */
+  /* A tally of `{ reason: count }`, as `5 refused row(s) (bad-hex 5)`. An empty tally gives no text. */
+  function lossTally(tally, what) {
+    var keys = Object.keys(tally || {}),
+      n = 0;
+    if (!keys.length) return '';
+    var each = keys.map(function (k) {
+      n += tally[k];
+      return k + ' ' + tally[k];
+    });
+    return n + ' ' + what + ' (' + each.join(', ') + ')';
+  }
+  /* What a Muse night lost, by cause. The status line and the stored view print one text. */
+  function streamLossText(loss) {
+    if (!loss) return '';
+    return [
+      loss.gapCount ? loss.gapCount + ' gap(s), ' + loss.lostRecords + ' records absent' : '',
+      loss.restarts ? loss.restarts + ' reconnect(s)' : '',
+      lossTally(loss.refusedRows, 'refused row(s)'),
+      lossTally(loss.unparsable, 'unreadable packet(s)')
+    ]
+      .filter(Boolean)
+      .join(', ');
+  }
+
   function reviewLossNote(v) {
     if (!v || v.truncated !== true) return '';
     var lost = v.numRecords != null && v.recordsRead != null ? v.numRecords - v.recordsRead : null;
-    return ' · the stored night is truncated' + (lost > 0 ? ', ' + lost + ' of ' + v.numRecords + ' records absent' : '');
+    var stream = streamLossText(v.streamLoss);
+    return ' · the stored night is truncated' + (lost > 0 ? ', ' + lost + ' of ' + v.numRecords + ' records absent' : '') + (stream ? ': ' + stream : '');
   }
 
   function renderReview(review) {
@@ -1759,17 +1969,17 @@
     k += kpi(
       'Spindles',
       spk && spk.density != null ? num(spk.density, 2) + ' /min' : '—',
-      spk && spk.density != null ? 'over ' + num(spk.population ? spk.population.eligibleMin : null, 0) + ' staged NREM min' : (spk && spk.reason) || 'no spindle answer',
-      (spk && spk.reason) || 'no spindle answer'
+      spk && spk.density != null ? 'over ' + spindleMinutes(spk.population) : resultWhy(spk && spk.reason, 'no spindle answer'),
+      resultWhy(spk && spk.reason, 'no spindle answer')
     );
     /* The export carries the number and not the amplitude unit, so the tile says which of the two
        is absent instead of calling the unit undeclared. */
-    k += kpi('Total Power', pow(b.totalPower), 'median epoch · the export carries no amplitude unit', b.reason || 'no band summary');
+    k += kpi('Total Power', pow(b.totalPower), 'median epoch · the export carries no amplitude unit', resultWhy(b.reason, 'no band summary'));
     k += kpi(
       'α/θ',
       num(b.alphaTheta, 3),
-      b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
-      b.ratioReason || b.reason || 'refused'
+      b.alphaTheta == null ? resultWhy(b.ratioReason, 'refused') : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
+      resultWhy(b.ratioReason || b.reason, 'refused')
     );
     var grid = $('egKpiGrid');
     if (grid) setHTML(grid, k + tileCautionNote(v));
@@ -1815,6 +2025,7 @@
 
   global.EEGUI = {
     synthNote: synthNote,
+    streamLossText: streamLossText,
     renderSummary: renderSummary,
     scoredSubs: scoredSubs,
     clearSummary: clearSummary,
@@ -1828,6 +2039,7 @@
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
     positionNote: positionNote,
+    signNote: signNote,
     RELEASED: RELEASED,
     hypPer: hypPer,
     hypModal: hypModal,
@@ -1852,6 +2064,8 @@
     powerSub: powerSub,
     ARCH_ROWS: ARCH_ROWS,
     ABSENCE_WHY: ABSENCE_WHY,
+    RESULT_WHY: RESULT_WHY,
+    tailNote: tailNote,
     ABSENCE_COLOR: ABSENCE_COLOR,
     reviewLossNote: reviewLossNote,
     SPEC_LEVELS: SPEC_LEVELS,

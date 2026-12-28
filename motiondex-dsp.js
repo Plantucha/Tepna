@@ -282,7 +282,7 @@
        validity is absent here, and it is never zero runs. */
     if (typeof text !== 'string') return null;
     if (!text.trim()) return { err: 'sidecar-empty' };
-    var out = /** @type {any} */ ({ params: null, minRun: null, spans: [], rows: [], malformed: false, emitted: 0, examined: null, sawHeader: false, comparable: false });
+    var out = /** @type {any} */ ({ params: null, minRun: null, spans: [], rows: [], malformed: false, malformedRows: 0, emitted: 0, examined: null, sawHeader: false, comparable: false });
     var lines = String(text).split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
@@ -304,13 +304,16 @@
       var c = line.split(';');
       if (c.length < 8) {
         out.malformed = true;
+        out.malformedRows++;
         continue;
       }
       var stamp = parseTimestamp((c[0] || '').trim());
-      var dur = +c[5];
+      // an empty duration is no duration: `+''` is 0, and the row then gave a span of 0 ms
+      var dur = c[5].trim() ? +c[5] : NaN;
       var n = +c[4];
       if (!stamp || !isFinite(dur) || dur < 0 || !isFinite(n) || n <= 0) {
         out.malformed = true;
+        out.malformedRows++;
         continue;
       }
       out.rows.push({ channel: (c[1] || '').trim(), value: +c[2], n: n });
@@ -535,14 +538,31 @@
      guarantees (its segment re-anchor keeps `relNs` monotone). A row whose position resolves to
      `null` is stepped over rather than placed on: an unstamped row is not an instant. */
   function placeRecordedAccSeams(recordedSeams, rows, t0Ms, baseMs) {
-    var out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0 };
+    var out = { seamIdx: /** @type {number[]} */ ([]), placed: 0, unplaced: 0, beforeStart: 0 };
     if (!Array.isArray(recordedSeams) || !recordedSeams.length) return out;
     var N = rows && rows.length ? rows.length : 0;
+    var startSec = null;
+    for (var f = 0; f < N && startSec == null; f++) startSec = relSecOf(rows[f], t0Ms, baseMs);
+    var startMs = startSec == null ? null : t0Ms + startSec * 1000;
     var stamps = [];
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (t0Ms == null || !isFinite(t0Ms) || tMs == null || !isFinite(tMs) || !(N > 0)) {
         out.unplaced++;
+        continue;
+      }
+      /* A SEAM FROM BEFORE THE RECORD IS NOT A SEAM OF THE RECORD (Tern #25055 and #25744, D18). The
+         walk below puts each stamp on the first row at or after it, so a stamp from 3 h before the
+         file landed on row 0 and refused a good immobile fraction. Such a stamp is unplaced and has
+         its own count. A stamp equal to the first row is placed and gives no index: no row is before
+         it, so the record is one stretch. */
+      if (startMs != null && tMs < startMs) {
+        out.unplaced++;
+        out.beforeStart++;
+        continue;
+      }
+      if (startMs != null && tMs === startMs) {
+        out.placed++;
         continue;
       }
       stamps.push(tMs);
@@ -589,9 +609,9 @@
      tell "the sidecar said nothing" from "this reader does not report the axis", which is the very
      confusion the row logs. A drawn axis still carries real discontinuities of the axis this node
      places samples on, so no refusal here changes — the provenance travels BESIDE the count. */
-  function _mdSeamState(rows, placed, unplaced, stream) {
+  function _mdSeamState(rows, placed, unplaced, beforeStart, stream) {
     var sc = rows && rows._seamsSidecar;
-    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, boundMs: null, stream: stream || null, reason: 'no-seam-sidecar' };
+    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, unplacedBeforeStart: null, boundMs: null, stream: stream || null, reason: 'no-seam-sidecar' };
     if (sc.placedNone) {
       return {
         seams: null,
@@ -599,6 +619,7 @@
         examined: sc.examined != null ? sc.examined : null,
         placed: 0,
         unplaced: sc.dataRows,
+        unplacedBeforeStart: null,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
         stream: stream || null,
         reason: 'seam-rows-unplaced'
@@ -621,6 +642,7 @@
         examined: null,
         placed: 0,
         unplaced: 0,
+        unplacedBeforeStart: null,
         boundMs: sc.boundMs != null ? sc.boundMs : null,
         stream: stream || null,
         sidecarStream: sc.stream || null,
@@ -633,6 +655,8 @@
       examined: sc.examined != null ? sc.examined : null,
       placed: placed,
       unplaced: unplaced,
+      // the part of `unplaced` that is from before the first row (D18), under the name of PpgDex
+      unplacedBeforeStart: beforeStart,
       boundMs: sc.boundMs != null ? sc.boundMs : null,
       stream: stream || null,
       /* A ROW THAT REACHED NO SAMPLE IS NOT A SEAM THAT REFUSED ANYTHING, and `reason: null` beside a
@@ -1847,7 +1871,7 @@
        instrument found it. A row the reader could not place refuses nothing — an over-refusal reads
        exactly like a correct one, and `_mdSeamState` names the unplaced rows instead. */
     var _recSeams = placeRecordedAccSeams(accRows && accRows._recordedSeams, accRows, t0Ms, baseMs);
-    var _seam = !!(accRows && accRows._clockResyncs && accRows._clockResyncs.length) || _recSeams.placed > 0;
+    var _seam = !!(accRows && accRows._clockResyncs && accRows._clockResyncs.length) || _recSeams.seamIdx.length > 0;
     /* ── §∅ A BLANKING RUN FABRICATES STILLNESS, AND `seen` CANNOT SEE IT ────────────────────────
        The coverage guard above exists because "an uncovered epoch scores counts=0 ⇒ moving=false ⇒
        counted as IMMOBILE, i.e. a recording gap fabricates stillness". A recorded blanking run does
@@ -2047,7 +2071,7 @@
       /* The ROWS the box's seams landed on, so a consumer sees WHERE the refusal came from and not
          only that it fired. Present only when a sidecar placed one, so every stream without one
          keeps today's bytes. */
-      ...(_recSeams.placed ? { recordedSeamSamples: _recSeams.seamIdx } : {}),
+      ...(_recSeams.seamIdx.length ? { recordedSeamSamples: _recSeams.seamIdx } : {}),
       /* Present only when a sidecar reported one, so every stream without one keeps today's bytes.
          The COUNT is published rather than folded away: a denominator that shrank silently is the
          shape §∅ objects to, and a reader can see how much of the night the box called absent. */
@@ -3463,9 +3487,12 @@
      night that never met an ACCRUNS sidecar published "no epoch blanked" as a measurement. Three
      inputs, kept apart: no sidecar (`no-runs-sidecar`), an empty or rule-less one (`sidecar-empty`),
      and a sidecar that states its rule, where zero blanks IS a count. `usable` is true only for the
-     last. */
+     last. A sidecar whose every row is bad (`sidecar-rows-unreadable`) recorded gaps that nobody can
+     place, so its zero is not a count. */
   function _mdRunsSidecarState(rows) {
     var rs = rows && rows._runsSidecar;
+    if (rs && rows._runsOutside) return { usable: false, reason: 'sidecar-outside-record' };
+    if (rs && rs.malformedRows && !rs.spans.length) return { usable: false, reason: 'sidecar-rows-unreadable' };
     if (rs && rs.comparable) return { usable: true, reason: null };
     if (rs || (rows && rows._runsSidecarReason)) return { usable: false, reason: 'sidecar-empty' };
     return { usable: false, reason: 'no-runs-sidecar' };
@@ -3482,12 +3509,81 @@
     };
   }
 
+  // first and last stamp of a stream, or null when no row has one
+  function _mdStampSpan(rows) {
+    var lo = Infinity,
+      hi = -Infinity;
+    for (var i = 0; rows && i < rows.length; i++) {
+      var t = rows[i] ? rows[i].tMs : null;
+      if (t == null || !isFinite(t)) continue;
+      if (t < lo) lo = t;
+      if (t > hi) hi = t;
+    }
+    return hi >= lo ? { lo: lo, hi: hi } : null;
+  }
+
+  /* ONE SESSION PER CALL (Tern #25744, M2). Two files of different nights in one drop gave one session
+     of 86 700 s, with the posture of one night and the breathing of the other. A stream that shares no
+     time with the FIRST stream of the input gives no result, and `setAside` names it. The rule has no
+     permitted gap, because no source gives one. The input keeps the order of the drop.
+     A stream with no stamp cannot be compared: it stays, and `timeUnknown` names it. When the first
+     stream has no stamp, the first stream that has one is the reference.
+     A runs sidecar whose rows all lie outside its stream is set aside too. A sidecar with no row says
+     nothing about its time, and it stays. */
+  function _mdOneSession(input, rows) {
+    var out = { rows: rows, setAside: /** @type {{slot:string, reason:string}[]} */ ([]), timeUnknown: /** @type {string[]} */ ([]) };
+    var names = Object.keys(input).filter(function (k) {
+      return rows[k] && rows[k].length;
+    });
+    var ref = null;
+    names.forEach(function (k) {
+      var sp = _mdStampSpan(rows[k]);
+      if (!sp) {
+        if (names.length > 1) out.timeUnknown.push(k);
+        return;
+      }
+      if (!ref) ref = sp;
+      if (sp.lo > ref.hi || sp.hi < ref.lo) {
+        rows[k] = null;
+        [k, k + 'Runs', k + 'Seams'].forEach(function (n) {
+          if (input[n]) out.setAside.push({ slot: n, reason: 'no-shared-time' });
+        });
+        return;
+      }
+      if (_mdRunsOutside(rows[k], sp)) out.setAside.push({ slot: k + 'Runs', reason: 'sidecar-outside-record' });
+    });
+    return out;
+  }
+
+  /* A RUNS SIDECAR WITH NO ROW INSIDE THE RECORD says nothing about it (Tern #25744 and #25802). Its
+     spans go, and the state is not usable. The name states the fact and not a cause. A SEAM sidecar is
+     not judged so: it lists only discontinuities, and one early seam in a file of the same stream is an
+     ordinary row. `_mdSeamState` counts such a row as unplaced. */
+  function _mdRunsOutside(rows, sp) {
+    var runs = rows._runsSidecar && rows._runsSidecar.spans;
+    rows._runsOutside = !!(
+      runs &&
+      runs.length &&
+      runs.every(function (r) {
+        return r.t0Ms > sp.hi || r.t1Ms < sp.lo;
+      })
+    );
+    if (rows._runsOutside) rows._blankSpans = null;
+    return rows._runsOutside;
+  }
+
   function compute(input) {
     input = input || {};
-    var acc = asRows(input.acc, input.accRuns, input.accSeams),
-      gyro = asRows(input.gyro),
-      mag = asRows(input.mag),
-      chest = asRows(input.chestAcc, input.chestAccRuns, input.chestAccSeams);
+    var _one = _mdOneSession(input, {
+      acc: asRows(input.acc, input.accRuns, input.accSeams),
+      gyro: asRows(input.gyro),
+      mag: asRows(input.mag),
+      chestAcc: asRows(input.chestAcc, input.chestAccRuns, input.chestAccSeams)
+    });
+    var acc = _one.rows.acc,
+      gyro = _one.rows.gyro,
+      mag = _one.rows.mag,
+      chest = _one.rows.chestAcc;
     /* ∅ AN UNDETERMINED UNIT IS NOT MILLI-G. The parse boundary above already refuses to guess —
        `inferAccUnit` ends `return null; // nothing gravity-like — do not guess`, and `_unit` is left
        null when neither the header nor the magnitude oracle could decide. Defaulting to 'mg' HERE
@@ -3530,6 +3626,11 @@
 
     var position = bodyPosition(posSrc, t0Ms, durSec, posUnit);
     var activity = actigraphy(actiSrc, t0Ms, durSec, actiUnit);
+    /* The rows of the gap file that name no span. Their gaps stay in the signal, so `blankedEpochs` is a
+       minimum. Present only with a gap file, and 0 is then a measured 0. The parser counted these rows,
+       so the count stays when the activity block refuses. */
+    var _actiGaps = actiSrc && actiSrc._runsSidecar;
+    if (_actiGaps && _actiGaps.malformedRows != null) activity.unreadableGapRows = _actiGaps.malformedRows;
     var effort = respiratoryEffort(chest, t0Ms, durSec, chestUnit);
     // DEEP-AUDIT-II §7.5 — PER-STREAM SQI. `sqi` qualifies the posture/chest source (and the posture_change
     // event conf). A single SQI on the chest would leave the WRIST-derived movement metrics (immobileFrac,
@@ -3547,7 +3648,7 @@
        what the owner's 2026-11-05 ruling refuses. */
     var _actiName = actiSrc === acc ? 'acc' : actiSrc === chest ? 'chestAcc' : null;
     var _actiSeams = placeRecordedAccSeams(actiSrc && actiSrc._recordedSeams, actiSrc, t0Ms, streamBaseMs(actiSrc));
-    var _seamAnn = _mdSeamState(actiSrc, _actiSeams.placed, _actiSeams.unplaced, _actiName);
+    var _seamAnn = _mdSeamState(actiSrc, _actiSeams.placed, _actiSeams.unplaced, _actiSeams.beforeStart, _actiName);
 
     var _mdDomAx = _mdDominantStream([
       { name: 'acc', rows: acc },
@@ -3577,6 +3678,9 @@
       durSec: durMeasured == null ? null : Math.round(durMeasured),
       // Present only when a counter lost time, so every other night keeps its bytes.
       ...(_lost.length ? { counterLoss: _lost } : {}),
+      // Present only when a file of the drop was set aside, or has no stamp to compare (M2).
+      ...(_one.setAside.length ? { setAside: _one.setAside } : {}),
+      ...(_one.timeUnknown.length ? { timeUnknown: _one.timeUnknown } : {}),
       /* MX-3 (Tern batch 187 F1) — whether the activity stream arrived with a USABLE run sidecar. The
          export reads it to tell a counted zero from a count nobody could make. */
       runsSidecar: _mdRunsSidecarState(actiSrc),
@@ -3903,7 +4007,7 @@
         run = 1;
       }
     var at = placeRecordedAccSeams(rows._recordedSeams, rows, t0Ms, base);
-    var seam = _mdSeamState(rows, at.placed, at.unplaced, null);
+    var seam = _mdSeamState(rows, at.placed, at.unplaced, at.beforeStart, null);
     return {
       samples: n,
       stamps: stamps,
@@ -4346,16 +4450,31 @@
                 return { tMs: e.tStartMs, count: e.count, moving: e.moving, reason: e.reason || null };
               })
             : null,
-        activityCadenceSec: summary.activity ? summary.activity.epochSec : null,
+        activityCadenceSec: summary.activity && summary.activity.hasData ? summary.activity.epochSec : null,
         /* The two refusal counts beside the series. `lowCoverageEpochs` was built at the engine and no
            reader read it. The blanking count is a measured zero when activity ran and the sidecar
-           blanked nothing, and `null` when no activity ran. */
-        lowCoverageEpochs: summary.activity ? summary.activity.lowCoverageEpochs : null,
-        blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : summary.runsSidecar && summary.runsSidecar.usable ? 0 : null) : null,
-        /* MX-3 (Tern batch 187 F1) — why `blankedEpochs` is null: no usable sidecar arrived. Null on a
-           night that has a count, and on a night with no activity block. */
-        blankedEpochsReason: summary.activity && summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable ? summary.runsSidecar.reason : null,
-        constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
+           blanked nothing, and `null` when no activity ran or the activity block refused: it examined no epoch. */
+        lowCoverageEpochs: summary.activity && summary.activity.hasData ? summary.activity.lowCoverageEpochs : null,
+        blankedEpochs:
+          summary.activity && summary.activity.hasData
+            ? summary.activity.blankedEpochs != null
+              ? summary.activity.blankedEpochs
+              : summary.runsSidecar && summary.runsSidecar.usable
+                ? 0
+                : null
+            : null,
+        /* MX-3 (Tern batch 187 F1) — why `blankedEpochs` is null: the activity block refused, and its
+           reason comes first, or no usable sidecar arrived. Null on a night that has a count, and on a
+           night with no activity block. */
+        blankedEpochsReason: !summary.activity
+          ? null
+          : !summary.activity.hasData
+            ? summary.activity.reason || 'no-acc-rows'
+            : summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable
+              ? summary.runsSidecar.reason
+              : null,
+        ...(summary.activity && summary.activity.unreadableGapRows != null ? { unreadableGapRows: summary.activity.unreadableGapRows } : {}),
+        constantMagnitudeEpochs: summary.activity && summary.activity.hasData ? summary.activity.constantMagnitudeEpochs : null,
         ...(summary.activity && summary.activity.sensorOffEpochs ? { sensorOffEpochs: summary.activity.sensorOffEpochs } : {}),
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
@@ -4369,7 +4488,13 @@
            whose attribution cannot leave the node gets one invented downstream. A null rate with no
            reason reads as "MotionDex had no chest ACC", which is wrong for a chest stream that
            recorded and carried no respiration. */
-        respRateReason: summary.effort ? summary.effort.respRateReason || null : null,
+        /* A block that refused whole carries `reason` and no `respRateReason`, and the null left the node
+           with no reason (Tern #26425 R4). */
+        respRateReason: summary.effort ? summary.effort.respRateReason || summary.effort.reason || null : null,
+        /* The share of the recorded windows that gave a rate, and why it is absent (Tern #26425 R1). A
+           block that did not run has no share, and its reason is the one above. */
+        respRateCoverage: summary.effort && summary.effort.rateCoverage != null ? summary.effort.rateCoverage : null,
+        respRateCoverageReason: summary.effort ? summary.effort.rateCoverageReason || (summary.effort.rateCoverage == null ? summary.effort.reason || null : null) : null,
         // the windows that the share rule withheld, only when it withheld one or more (the rule names no token)
         ...(summary.effort && summary.effort.respRateWithheld > 0 ? { respRateWithheld: summary.effort.respRateWithheld } : {}),
         // effort-presence series — a MotionDex standalone read AND the Integrator apnea-typing input (§1.1).
@@ -4402,6 +4527,11 @@
     /* See `_mdExportAxis`. Assigned rather than inlined above because the suite's seam gate reads the
        literal `out.recording.hostAxis` out of this source and compares its fields against ECGDex's. */
     if (summary.exportAxis) out.recording.hostAxis = summary.exportAxis;
+    /* A FILE THAT GAVE NO RESULT IS NAMED BY ITS SLOT (Tern #25802), and never by its file name. Without
+       it a reader sees an absent stream and cannot know that a file was there. Each key is present only
+       when its list holds something, so every other export keeps its bytes. */
+    if (summary.setAside && summary.setAside.length) out.recording.setAside = summary.setAside;
+    if (summary.timeUnknown && summary.timeUnknown.length) out.recording.timeUnknown = summary.timeUnknown;
     /* WHETHER A SEAM SIDECAR WAS READ AT ALL — UNCONDITIONALLY, the field set and the spelling
        ECGDex's `recording.validity` block established and PpgDex mirrors, so one reader folds three
        nodes. Owner ruling 2026-11-05: a night with no seam sidecar reads seams UNKNOWN, never as zero
@@ -4512,6 +4642,7 @@
       durSec: motionKeep(rec.durSec),
       streams: motionKeep(m.streams),
       ingest: motionKeep(m.ingest),
+      positionStream: motionKeep(m.postureStream),
       position: {
         hasData: hasPos,
         supineFrac: motionKeep(m.supineFrac),
@@ -4562,6 +4693,7 @@
         lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
         blankedEpochs: motionKeep(m.blankedEpochs),
         blankedEpochsReason: motionKeep(m.blankedEpochsReason),
+        ...(m.unreadableGapRows != null ? { unreadableGapRows: motionKeep(m.unreadableGapRows) } : {}),
         constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs),
         ...(m.sensorOffEpochs != null ? { sensorOffEpochs: motionKeep(m.sensorOffEpochs) } : {})
       },
@@ -4570,6 +4702,8 @@
         rateBrpm: motionKeep(m.respRateBrpm),
         respRateMethod: motionKeep(m.respRateMethod),
         respRateReason: motionKeep(m.respRateReason),
+        rateCoverage: motionKeep(m.respRateCoverage),
+        rateCoverageReason: motionKeep(m.respRateCoverageReason),
         ...(m.respRateWithheld != null ? { respRateWithheld: motionKeep(m.respRateWithheld) } : {}),
         series: Array.isArray(m.effortSeries) ? m.effortSeries : null,
         cadenceSec: motionKeep(m.effortCadenceSec),

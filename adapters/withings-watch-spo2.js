@@ -83,6 +83,8 @@
       if (b.samplesAbsent) prov.warnings.push(b.samplesAbsent + ' sample' + (b.samplesAbsent === 1 ? '' : 's') + ' carried no value and read null, never 0');
       if (outOfRange) prov.warnings.push(outOfRange + ' sample' + (outOfRange === 1 ? '' : 's') + ' outside ' + SPO2_MIN + '–' + SPO2_MAX + ' %, counted and kept as the vendor wrote them');
       if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var twice = W.overlapNote(b);
+      if (twice) prov.warnings.push(twice);
       var lost = W.lossNote(b);
       if (lost) prov.warnings.push(lost);
       // ∅ stamps with no value are not a recording: one sample must hold something to read
@@ -102,7 +104,7 @@
         },
         prov
       );
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
+      frame.rowsDropped = { duplicates: b.duplicates, overlapped: b.overlapRows, conflicting: b.conflictRows, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
       frame.samplesLost = b.samplesLost;

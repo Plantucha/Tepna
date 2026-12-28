@@ -744,6 +744,12 @@ def seal_job_main(stdin_text: str) -> str:
     return json.dumps(obj)
 
 
+def attempt_raised(e: Exception) -> dict:
+    """The answer for a night whose seal attempt raised and so left no verdict: UNKNOWN, with the error as
+    the reason. The poller holds that night like each other UNKNOWN and goes on to the next one."""
+    return {"status": "UNKNOWN", "at": _utc_now_iso(), "result": None, "reason": f"the attempt raised {e!r}"}
+
+
 def seal_in_subprocess(
     night_dir: str,
     *,

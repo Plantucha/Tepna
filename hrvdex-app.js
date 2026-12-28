@@ -132,10 +132,30 @@ function genSyntheticPatient() {
   // Generating a fresh synthetic patient REPLACES the table (a new subject, not more data).
   parseCSV(document.getElementById('pasteArea').value, { replace: true });
 }
+/* The demo link of the start page. The generator REPLACES the table and the saved history, so the link
+   of a person with saved measurements opens nothing. The demo itself is not saved. */
+function openDemo() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(HRV_STORE_KEY);
+  } catch {}
+  if (saved) {
+    setStatus('The demo did not open: it would replace the measurements saved in this browser.');
+    return false;
+  }
+  genSyntheticPatient();
+  try {
+    localStorage.removeItem(HRV_STORE_KEY);
+  } catch {}
+  setStatus('Demo with made-up data. It is no recording of a person, and this browser does not save it.');
+  return true;
+}
 // Wire the generate button (markup sits above this script, so it already exists).
 (function () {
   const b = document.getElementById('genBtn');
   if (b) b.addEventListener('click', genSyntheticPatient);
+  // The demo link of the start page: made-up data only.
+  if (b && location.hash === '#demo') window.addEventListener('load', () => setTimeout(openDemo, 200));
 })();
 
 // Imports are additive and accept BOTH a Welltory-style CSV and an ECGDex / Ganglior
@@ -628,8 +648,9 @@ function exportCSV() {
   // Span-aware filename (EXPORT-HYGIENE §2.4): CSV/JSONL export the dashboard WINDOW view, so the name
   // carries first-night + Nd span, not a single misleading export-click HHMM (EXPORT-HYGIENE-FOLLOWUPS §1).
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
-  const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
+  const _aT0 = _tms.length ? _tms.reduce((a, b) => Math.min(a, b), Infinity) : null;
+  const _aT1 = _tms.reduce((a, b) => Math.max(a, b), -Infinity);
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, _aT1) : null;
   const blob = new Blob([csvDoc(out)], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -668,8 +689,9 @@ function exportJSONL() {
   });
   // per-measurement ARRAY (multi-day window) → 'series'; span-aware name like the CSV view.
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
-  const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
+  const _aT0 = _tms.length ? _tms.reduce((a, b) => Math.min(a, b), Infinity) : null;
+  const _aT1 = _tms.reduce((a, b) => Math.max(a, b), -Infinity);
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, _aT1) : null;
   const blob = new Blob([JSON.stringify(lines, null, 2)], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

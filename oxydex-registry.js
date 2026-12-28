@@ -85,7 +85,7 @@
       goodDirection: 'down',
       depth: 'basic',
       evidence: 'validated',
-      cite: 'AASM 4% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed on the first re-rise (>= 10 s measured). Vendor tools that score a 120 s trailing MEAN count fewer events on the same night; that criterion prints beside it as odi4MeanBl. Caveat: still modestly UNDER-counts AHI on severe nights (dense desaturations sag the detection baseline; truth-AHI ≈ 1.4× ODI-4) even after the v22.36 ceiling-baseline correction — read low ODI-4 on a clinically severe night with care'
+      cite: 'AASM 4% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed when the 5-sample median is back within 1 point (>= 10 s measured in sequence). Vendor tools that score a 120 s trailing MEAN count fewer events on the same night; that criterion prints beside it as odi4MeanBl. Caveat: still modestly UNDER-counts AHI on severe nights (dense desaturations sag the detection baseline; truth-AHI ≈ 1.4× ODI-4) even after the v22.36 ceiling-baseline correction — read low ODI-4 on a clinically severe night with care'
     },
     odi3: {
       label: 'ODI-3',
@@ -93,7 +93,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'validated',
-      cite: 'AASM 3% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed on the first re-rise (>= 10 s measured). The 120 s trailing-mean criterion prints beside it as odi3MeanBl'
+      cite: 'AASM 3% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed when the 5-sample median is back within 1 point (>= 10 s measured in sequence). The 120 s trailing-mean criterion prints beside it as odi3MeanBl'
     },
     /* DXO-1 (board #14007) — the same night under the trailing-MEAN criterion much oximetry software uses.
        A definition, not a new physiology: it sits one rung below the headline it is compared with. */
@@ -295,9 +295,16 @@
       evidence: 'experimental',
       cite: "Fit quality (r²) of the cross-night stability regression — a property of this suite's model, not of the subject"
     },
-    scoreTrend: { label: 'Trend', unit: 'pts/night', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'OLS slope of the nightly composite score across the loaded nights' },
+    scoreTrend: { label: 'Trend', unit: 'pts/day', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'OLS slope of the nightly composite score across the loaded nights' },
     spo2NightCV: { label: 'SpO2 Night CV', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Between-night coefficient of variation of mean SpO₂' },
-    pbTrend: { label: 'PB Trend', unit: '/night', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'OLS slope of the periodic-breathing index across nights' },
+    pbTrend: {
+      label: 'PB Trend',
+      unit: 'episodes/day',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'OLS slope of the periodic-breathing episode count over the days since the first night'
+    },
     poorNightsPct: {
       label: 'Poor Nights (<50)',
       unit: '%',
@@ -312,9 +319,16 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Difference between first and last night ODI-4 — the DIFFERENCE is ours; ODI-4 itself is the standard 4% criterion'
+      cite: 'Difference between the ODI-4 of the oldest and the newest night — the DIFFERENCE is ours; ODI-4 itself is the standard 4% criterion'
     },
-    solTrend: { label: 'SOL Trend', unit: 'min/night', goodDirection: 'down', depth: 'advanced', evidence: 'heuristic', cite: 'OLS slope of estimated sleep-onset latency across nights' },
+    solTrend: {
+      label: 'SOL Trend',
+      unit: 'min/day',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'heuristic',
+      cite: 'OLS slope of estimated sleep-onset latency over the days since the first night'
+    },
     posShifts: { label: 'Pos Shifts', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Posture-shift count derived from the accelerometer' },
     lcsp: {
       label: 'Longest still period',
@@ -789,7 +803,7 @@
     hrAsym: {
       label: 'HR Asymmetry',
       unit: 'ratio',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'heuristic',
       cite: 'Mean rise of HR between adjacent samples / mean fall (oxydex-dsp.js computeHRAsymmetry); the 0.85 and 1.15 limits are the limits of this suite'
@@ -1118,7 +1132,7 @@
       label: 'Night drift',
       emittedAt: 'signalQuality.channels.spo2.drift.value',
       unit: 'ppm',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'measured',
       cite: 'Ring clock rate against the host clock, from the reads of the ring clock log through DexClock.hostAxis (Clock Contract §7)'
@@ -1180,10 +1194,10 @@
     sampleRate: {
       label: 'Sample rate',
       unit: 'Hz',
-      goodDirection: 'up',
+      goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Median step between consecutive sample stamps, measured per recording (ctPrec.ctCadenceMs). It was a constant 1 Hz until residue 2026-09-29-oxydex-counts-rows-as-seconds. With no usable stamps the DSP falls back to 1 Hz and marks the source assumed-1Hz, which the row prints beside the number'
+      cite: 'Median step between consecutive sample stamps, measured per recording (ctPrec.ctCadenceMs). It was a constant 1 Hz until residue 2026-09-29-oxydex-counts-rows-as-seconds. With no usable stamps the DSP falls back to 1 Hz for its counts and marks the source assumed-1Hz; the row then prints an em dash and names the fallback'
     }
   };
 

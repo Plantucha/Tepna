@@ -1451,7 +1451,10 @@ def test_main_wires_up_and_stops(tmp_path, monkeypatch):
         async def cleanup(self):
             pass
 
+    served = []
+
     async def fake_start(app, host, port):
+        served.append((host, port))
         capture._STOP.set()  # let main proceed straight to teardown
         return _Runner()
 
@@ -1463,6 +1466,7 @@ def test_main_wires_up_and_stops(tmp_path, monkeypatch):
     capture._STOP.clear()
     _run(capture.main())
     assert capture.ADAPTER == "AA:BB:CC:DD:E0:1F"
+    assert served == [("127.0.0.1", 0)]  # the address of the config, not a default
 
 
 def test_main_with_an_instance_serves_only_that_radios_devices(tmp_path, monkeypatch):

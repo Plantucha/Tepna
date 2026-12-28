@@ -80,6 +80,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(HERE))
+from mutation_sweep import deselect_args  # noqa: E402
 from mutation_diff import (  # noqa: E402
     report_only_refusal_note,
     EMPTY_DIFF,
@@ -102,12 +103,14 @@ from mutation_diff import (  # noqa: E402
     kill_is_a_detection,
     claim_covers,
     claimed_pairs,
+    claims_to_corroborate,
     refutation_witnessed,
     witness_could_not_look,
+    witness_has_no_mutant,
     witness_run,
-    mutant_changed_lines,
     mutant_file_line,
     survivor_location,
+    survivor_report,
     in_glob_scope,
     timed_out_in_scope,
     retry_outcome,
@@ -1429,7 +1432,7 @@ def main(argv=None) -> int:
     # share two), so a diff over a pair of them reaches it. Heron reported it, board #10827, 2026-12-01.
     # An entry with NO key is dropped: `e.get("key", "")` put `""` in the set, and an empty key is an
     # absence, never a claim about the mutant whose changed text happens to be empty (§∅).
-    # The decision is `mutation_diff.claim_covers`, where the gate's own suite covers and mutates it.
+    # The decisions are `claims_to_corroborate` and `claim_covers`, which the gate's own suite covers.
     _claimed_pairs = claimed_pairs(entries)
     _claimed_keys = {_k for _m, _k in _claimed_pairs}
 
@@ -1441,9 +1444,12 @@ def main(argv=None) -> int:
     _witnessed_by: dict[str, list[str]] = {}
     # EVERY detected kill of a claimed key, not one per key: two mutants sharing a key are two
     # separate refutation questions and the earlier answer used to be overwritten by the later one.
-    for _k, _name in sorted(
-        p for p in _detected_pairs if claim_covers(p[0], _work_of_mutant.get(p[1], (None,))[0], _claimed_pairs)
-    ):
+    # THE FUNCTION COUNTS TOO: a claim on `build` got a second run for a mutant of `apply_link_states`
+    # with the same changed line (board #28592). The split is `mutation_diff.claims_to_corroborate`.
+    _again, _detected_elsewhere = claims_to_corroborate(
+        _detected_pairs, lambda n: _work_of_mutant.get(n, (None,))[0], entries
+    )
+    for _k, _name in _again:
         _mod, _wk, _tst, _cln, _scp = _work_of_mutant.get(_name, (None, None, None, None, None))
         if not _name or _wk is None:
             _uncorroborated.append((_k, "the mutant could not be located for an isolated re-run"))
@@ -1456,7 +1462,14 @@ def main(argv=None) -> int:
         # left the first sweep's exit code to answer as the second vote. Measured on #6328: 8 of 8
         # claimed keys printed the corroboration line after every re-run died of pytest exit 4.
         # Residue `2026-11-30-a-refutation-reads-its-second-vote-from-the-first-sweeps-file`.
-        _second, _witnesses = witness_run(_wk, _tst, _name)
+        # NO MUTANT IN THE FOLDER, NO VOTE. A run over the plain module can only pass (board #28592).
+        if _none := witness_has_no_mutant(_wk, _mod, _name):
+            _unchecked_after_isolation.append((_k, _none))
+            print(f"    ⊘ UNCHECKED — {_none}", flush=True)
+            continue
+        # The second run skips the same single tests as the sweep. Such a test can fail in the copy for
+        # its own reason, and that failure would read as a kill.
+        _second, _witnesses = witness_run(_wk, [*_tst, *deselect_args()], _name)
         _ok, _why = refutation_witnessed(_exit_by_pair.get((_k, _name)), _second, _witnesses)
         if _ok:
             # THE PAIR, so `classify` can tell a kill in this function from a kill in a sibling that
@@ -1541,6 +1554,7 @@ def main(argv=None) -> int:
         not_required=not_required_keys,
         unchecked=dict(_unchecked_after_isolation),
         baseline=load_survivor_baseline(a.base),
+        detected_elsewhere=_detected_elsewhere,
     )
     # SET BESIDE THE SPLIT, not beside the print. `emit` reads `_blame` on every exit below this
     # line, and a counter filled next to the prose that reports it is the shape that shipped a
@@ -1692,6 +1706,13 @@ def main(argv=None) -> int:
             "  and it is never grounds to touch the entry.\n"
             "  ⚠️ Deleting an entry on this output would be deleting a claim nobody tested."
         )
+        # THE OTHER SURVIVORS PRINT HERE TOO. This exit ends the run before the survivor report, and
+        # the author then repaired them one run later (board #28592).
+        _blame["blocking"] = len(cls["unclassified"]) + len(cls["real_gap"])
+        if _blame["blocking"]:
+            print(f"\n  {_blame['blocking']} other mutant(s) survived in this run, and each one blocks as well:")
+            for _ln in survivor_report(cls["unclassified"], cls["real_gap"]):
+                print(_ln)
         _ran_box[0] = _ran
         return emit(
             "UNKNOWN",
@@ -2144,13 +2165,8 @@ def main(argv=None) -> int:
         f"branch changed ({_scope['lines']} changed line(s)) — no test can see them.\n"
         "  The unit is the FUNCTION, not the line: a survivor here may sit on a line you did not touch.\n" + _inh_note
     )
-    for s in cls["unclassified"]:
-        print(f"  ── {s['mutant']}{survivor_location(s)}")
-        for ln in mutant_changed_lines(s):
-            print(f"     {ln}")
-    for e in cls["real_gap"]:
-        print(f"  ── {e['module']}  {e['key'][:110]}")
-        print(f"     recorded as real-gap — debt, not equivalence: {e.get('why', '')[:140]}")
+    for _ln in survivor_report(cls["unclassified"], cls["real_gap"]):
+        print(_ln)
     print(
         "\n  Each one means: change that line and the suite stays green. Either add an assertion that\n"
         "  observes it, or — if it is genuinely unkillable — record it in tools/mutate-equivalence.json\n"

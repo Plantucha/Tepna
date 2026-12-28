@@ -11,8 +11,10 @@ import os
 
 import pytest
 
+import probe_night
 import solid_night as sn
 import solid_night_inputs as si
+import verdict
 from tests.test_verdict import js_validate
 
 EV = ["capture-host/solid_night.py", "captures/2026-09-20"]
@@ -1309,6 +1311,64 @@ def _probe_night(devices, probe, settled=True):
     return v
 
 
+def _with_verdict(tmp_path, status, reason, marker=None, audit=None):
+    night = tmp_path / "2026-11-15"
+    night.mkdir(exist_ok=True)
+    pb = {"tool": sn.TOOL, "commit": "700811f5"}
+    v = {"status": status, "reason": reason, "at": AT, "producedBy": pb, "result": None}
+    (night / sn.VERDICT_NAME).write_text(json.dumps(v))
+    if marker is not None:
+        probe_night.write_marker(str(night), on=marker, at="2026-11-15T21:00:00")
+    if audit is not None:
+        (night / "LOSS-AUDIT.json").write_text(json.dumps({"devices": {}, **audit}))
+    return str(night)
+
+
+NO_WEAR = "every expected device is NOT_APPLICABLE"
+MARKED = "probe night: declared by monitor toggle at 2026-11-15T21:00:00"
+IN_BAND = [{"from": "2026-11-15T21:00:00", "to": "2026-11-15T22:00:00", "end": "finished"}]
+
+
+@pytest.mark.parametrize(
+    "status, reason, marker, audit, words",
+    [
+        ("FAIL", "1 gap", True, None, ("not declared", "declared")),
+        ("PASS", "clean", None, {"probe_spans": IN_BAND}, ("not declared", "declared")),
+        ("NOT_APPLICABLE", NO_WEAR, True, None, ("not declared", "declared")),
+        ("NOT_APPLICABLE", MARKED, False, None, ("declared", "not declared")),
+        ("NOT_APPLICABLE", MARKED, None, None, ("declared", "not declared")),
+        ("NOT_APPLICABLE", MARKED, True, None, None),
+        ("NOT_APPLICABLE", NO_WEAR, None, None, None),
+        ("FAIL", "1 gap", False, None, None),
+        ("FAIL", "1 gap", None, {"probe_spans": []}, None),
+        ("UNKNOWN", sn.NOT_SETTLED, True, None, None),  # composed before the declaration was asked
+    ],
+)
+def test_DECLARATION_MOVED_re_judges_when_a_mark_comes_and_when_it_is_taken_back(
+    tmp_path, status, reason, marker, audit, words
+):
+    night = _with_verdict(tmp_path, status, reason, marker, audit)
+    want = words and sn.DECLARATION_MOVED.format(old=words[0], new=words[1])
+    assert sn.declaration_moved(night) == want
+    assert sn.rejudge_why(night, "700811f5", [H10_CFG]) == want, "same commit, and no device map to compare"
+
+
+def test_DECLARATION_MOVED_stands_down_with_no_verdict_and_CONVERGES_after_the_new_one(tmp_path):
+    night = _with_verdict(tmp_path, "FAIL", "1 gap", marker=True)
+    probe = sn._inputs.probe_declaration(night)
+    v = _probe_night({"H10": {"bands": {"continuity": _fail("87 s unattributed")}}}, probe)
+    with open(os.path.join(night, sn.VERDICT_NAME), "w", encoding="utf-8") as fh:
+        json.dump(v, fh)
+    assert v["status"] == "NOT_APPLICABLE" and sn.declaration_moved(night) is None
+    os.remove(os.path.join(night, sn.VERDICT_NAME))
+    assert sn.declaration_moved(night) is None, "no verdict yet: the first-verdict path composes it"
+
+
+def test_a_declaration_with_no_reason_is_still_read_back_as_a_probe_night():
+    v = _probe_night({"H10": {"bands": {"continuity": OK}}}, {"on": True})
+    assert v["reason"].startswith(probe_night.REASON_PREFIX)
+
+
 def test_a_declared_probe_night_is_not_applicable_ahead_of_a_failing_band():
     """🔴 PRECEDENCE. A FAIL composed over the probe's own stalls is a false finding about the devices,
     so the declaration sits ahead of every band outcome — and the reason names which half declared it,
@@ -1487,6 +1547,98 @@ def test_A_VERDICT_THAT_WILL_NOT_PARSE_RANKS_WITH_THE_UNDECIDED_NIGHTS(tmp_path)
     assert sn.rejudge_order(str(captures), ["2026-09-17", "2026-09-18"]) == ["2026-09-17", "2026-09-18"]
 
 
+# ── `recount_run`: an older verdict that changed leaves the newest run old (#23715, P4) ───────────────
+def _judged_file(captures, night, status, run=None, reason=None):
+    d = captures / night
+    d.mkdir(parents=True, exist_ok=True)
+    obj = verdict.make(
+        gate="solid-night",
+        status=status,
+        population={"checked": 1, "eligible": 1, "excluded": 0},
+        criterion={"name": "x", "threshold": 1, "unit": "x", "direction": "gte"},
+        result=None if status == "NOT_APPLICABLE" else {"bands": [], "run": run},
+        reason=reason,
+        evidence=["x"],
+        tool="capture-host/solid_night.py",
+        commit="abc1234",
+        at="2026-09-21T00:00:00Z",
+    )
+    path = d / sn.VERDICT_NAME
+    path.write_text(json.dumps(obj, indent=1))
+    os.utime(path, ns=(1_700_000_000_000_000_001, 1_700_000_000_000_000_002))
+    return path
+
+
+def test_an_older_verdict_that_changed_counts_the_newest_run_again(tmp_path):
+    """Three nights, judged newest first. The newest run was counted while the middle night was a FAIL."""
+    cap, nights = tmp_path / "captures", ["2026-09-17", "2026-09-18", "2026-09-19", "2026-09-20"]
+    old = sn.consecutive([(nights[0], "PASS", None), (nights[1], "FAIL", "a bar"), (nights[2], "PASS", None)])
+    assert old["solid"] == 1
+    _judged_file(cap, nights[0], "PASS")
+    _judged_file(cap, nights[1], "PASS")
+    path = _judged_file(cap, nights[2], "PASS", run=old)
+    before = json.loads(path.read_text())
+
+    got = sn.recount_run(str(cap), nights, {nights[3]})  # the active night has no verdict and no part in it
+    assert got is not None
+    night, obj, run = got
+    assert (night, run["solid"], run["statement"]) == (nights[2], 3, "3 solid of 3 nights over 3 days")
+    assert run["pending"] is None and "recounted_at" not in run
+
+    after = json.loads(path.read_text())
+    assert after == obj
+    stamp = after["result"]["run"].pop("recounted_at")
+    assert dt.datetime.fromisoformat(stamp).tzinfo is not None and stamp.endswith("Z") and "." not in stamp
+    assert after["result"]["run"] == run
+    before["result"]["run"] = run
+    assert after == before, "the judgement, its time and its commit stay"
+    assert os.stat(path).st_mtime_ns == 1_700_000_000_000_000_002, "`compose_due` reads the time of the judgement"
+    assert sorted(p.name for p in path.parent.iterdir()) == [sn.VERDICT_NAME]
+
+    assert sn.recount_run(str(cap), nights, {nights[3]}) is None, "a second count finds the same run"
+
+
+def test_the_recounted_verdict_goes_through_a_side_file_in_the_published_format(tmp_path, monkeypatch):
+    """A reader sees the old verdict or the new one, never a part. The format is that of `write_night`."""
+    cap = tmp_path / "captures"
+    path = _judged_file(cap, "2026-09-19", "PASS")
+    calls, real_open, real_replace = [], open, os.replace
+
+    def spy_open(file, mode="r", **kw):
+        if "w" in mode:
+            calls.append((str(file), mode, kw))
+        return real_open(file, mode, **kw)
+
+    def spy_replace(a, b):
+        calls.append((str(a), str(b)))
+        real_replace(a, b)
+
+    monkeypatch.setattr("builtins.open", spy_open)
+    monkeypatch.setattr(sn.os, "replace", spy_replace)
+    got = sn.recount_run(str(cap), ["2026-09-19"], set())
+    assert got is not None and got[2]["solid"] == 1
+    side = f"{path}.tmp"
+    assert calls == [(side, "w", {"encoding": "utf-8"}), (side, str(path))]
+    assert path.read_text(encoding="utf-8") == json.dumps(got[1], indent=1)
+
+
+def test_a_run_that_holds_is_not_written_again(tmp_path):
+    cap = tmp_path / "captures"
+    path = _judged_file(cap, "2026-09-19", "PASS", run=sn.consecutive([("2026-09-19", "PASS", None)]))
+    text = path.read_bytes()
+    assert sn.recount_run(str(cap), ["2026-09-19"], set()) is None
+    assert path.read_bytes() == text
+
+
+def test_a_newest_verdict_with_no_place_for_a_run_is_left_alone(tmp_path):
+    cap = tmp_path / "captures"
+    path = _judged_file(cap, "2026-09-19", "NOT_APPLICABLE", reason="nobody wore a device")
+    text = path.read_bytes()
+    assert sn.recount_run(str(cap), ["2026-09-19"], set()) is None
+    assert path.read_bytes() == text
+    assert sn.recount_run(str(cap), ["2026-09-18"], set()) is None, "no verdict at all"
+
+
 # ── `contributions`: which band on which device (VERDICT-CONTRIBUTIONS-2026-10-04 §2) ────────────────
 NO_BIND = {"status": "NOT_APPLICABLE", "reason": "no ring"}
 
@@ -1532,3 +1684,27 @@ def test_the_block_rides_every_settled_result_and_no_other_verdict():
         night="2026-09-20", settled=True, devices=two, evidence=EV, commit=SHA, at=AT, scope={"ok": False}
     )
     assert unresolved["status"] == "UNKNOWN" and "contributions" in unresolved
+
+
+# ── a date with no night (Tern #23726, read 29 P3) ──────────────────────────────────────────────────────
+
+
+def test_a_DATE_WITH_NO_NIGHT_ends_the_run_and_the_next_run_keeps_its_own_count():
+    """No folder, so no entry in the history. The run went across the hole and counted both sides as one."""
+    r = sn.consecutive(_days(1, [P, P, P]) + _days(5, [P, NA, P]))
+    assert (r["solid"], r["nights"], r["days"], r["first"], r["last"]) == (2, 3, 3, "2026-09-05", "2026-09-07"), r
+    assert r["statement"] == "2 solid of 3 nights over 3 days"
+
+
+def test_the_day_after_the_last_one_is_NOT_a_hole():
+    assert sn.consecutive(_days(1, [P, P]) + _days(3, [P]))["solid"] == 3
+
+
+def test_a_skip_before_the_hole_does_not_join_the_run_after_it():
+    r = sn.consecutive(_days(1, [P, NA]) + _days(5, [P]))
+    assert (r["solid"], r["nights"], r["days"]) == (1, 1, 1), r
+
+
+def test_a_hole_with_no_PASS_after_it_leaves_no_run():
+    r = sn.consecutive(_days(1, [P, P]) + _days(5, [NA]))
+    assert (r["solid"], r["nights"], r["first"]) == (0, 0, None), r

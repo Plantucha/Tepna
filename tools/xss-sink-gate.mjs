@@ -34,12 +34,13 @@
  * Usage: node tools/xss-sink-gate.mjs --base <sha>
  */
 
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkArgv, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { blankComments, classify, CLS_CODE } from './js-lex.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -220,6 +221,40 @@ function escaperSets(escapers) {
    FAILS the gate rather than sitting there. */
 export const ALLOW = [
   {
+    file: 'ecgdex-render.js',
+    match: 'el.innerHTML = head + \'<div class="ov-none">No beat was detected in this recording.</div>\'',
+    reason: 'the beat panel of the first screen with no beat. `head` is the literal two lines above: an icon of the page sprite and two words.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'el.innerHTML = beatHtml',
+    reason:
+      'the beat panel of the first screen. renderBeatPanel builds beatHtml on the line above from sample values, beat counts and toFixed numbers, an ISO clock slice, the class names of CLS_NAME, literal reasons of beatInterval and badge markup. No file name and no text of a file reaches it.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'tiles.innerHTML = overviewTiles(r)',
+    reason:
+      'the four figure tiles of the first screen. overviewTiles prints numbers of the finished result, literal labels, badge markup and the absence reasons, which are literals of ecgdex-dsp.js. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'panels.innerHTML = overviewPanels(r)',
+    reason:
+      'the three panels of the first screen. overviewPanels prints counts, percentages, literal labels, the absence reasons of ecgdex-dsp.js, the poincare chart and the version badge of this page. It names the source as one of two literals, never by its file name.'
+  },
+  {
+    file: 'ecgdex-render.js',
+    match: 'el.innerHTML = loadHtml',
+    reason: 'the load panel. loadHtml holds literal markup, one estimate in whole seconds and one of three literal titles. The load message is only tested against a pattern, never printed.'
+  },
+  {
+    file: 'hrvdex-render.js',
+    match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score'",
+    reason:
+      "the label of the vendor score in the side bar. `score` is only compared with null and never printed. The label of evBadge is the literal 'HRV Score', so its output is MetricRegistry.badge() markup only."
+  },
+  {
     file: 'hrvdex-render.js',
     match: "el.innerHTML = evBadge('SDNN') + ' ' + escapeHTML(text)",
     reason:
@@ -352,12 +387,6 @@ export const ALLOW = [
       "the correlation stat line of the same tab, and the same population: the two metric names are PATTERN_METRICS labels looked up from select values the page itself wrote, the colour is one of three literal CSS strings, the strength word is one of four literals, and r and n are numbers through toFixed(2) and the Pearson helper's own count. The only raw markup is evBadge() output over a registry key."
   },
   {
-    file: 'hrvdex-render.js',
-    match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'Readiness'",
-    reason:
-      "the sidebar readiness chip, read when this diff gave it the badge the hero already carried. `score` is tested against null and its value is never written into the markup. evBadge() returns MetricRegistry.badge() markup over the static registry key 'HRV Score', and that helper escapes its own attributes. The rest of the statement is the literal 'Readiness'."
-  },
-  {
     file: 'ecgdex-profile.js',
     match: "srbLabel.innerHTML = (typeof evBadge === 'function' ? evBadge('rMSSD') : '') + 'rMSSD'",
     reason:
@@ -401,9 +430,16 @@ export const ALLOW = [
   },
   {
     file: 'integrator-render.js',
-    match: "box.innerHTML = '<table class=\"data-table\"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf</th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>'",
+    match: 'hero.innerHTML += _endNotes(recs)',
     reason:
-      "the fusion findings table, read when IR-4 renamed its fifth column header from Evidence to Note. `body` is assembled in the map directly above, and every value the fusion supplies passes an escaper or a number: D.fmtDateTime(f.tMs) over a numeric stamp, f.conf.toFixed(2), esc(f.type), (f.nodes || []).map(esc) and esc(f.note || ''). The only raw markup is evBadge(TYPE_EV[f.type]), which is MetricRegistry.badge() over a registry key, plus one of two literal colour strings. No file name and no other input string reaches the builder, so the sink writes markup this file assembled."
+      'the lines above the results for a recording that stopped early (Tern #29209). _endNotes assembles markup, so the sink cannot escape its argument. Every value that a file supplies goes through one esc() call: the node label, the date and the reason. The reason is a token that the adapter holds to /^[a-z][a-z0-9-]{0,39}$/, and a known one prints as a literal sentence. The rest is literal markup.'
+  },
+  {
+    file: 'integrator-render.js',
+    match:
+      "box.innerHTML = '<table class=\"data-table\"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf <small>(not a probability)</small></th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>'",
+    reason:
+      "the fusion findings table, read when IR-4 renamed its fifth column header from Evidence to Note, and again when the Conf header got the literal words 'not a probability'. `body` is assembled in the map directly above, and every value the fusion supplies passes an escaper or a number: D.fmtDateTime(f.tMs) over a numeric stamp, f.conf.toFixed(2), esc(f.type), (f.nodes || []).map(esc) and esc(f.note || ''). The only raw markup is evBadge(TYPE_EV[f.type]), which is MetricRegistry.badge() over a registry key, plus one of two literal colour strings. No file name and no other input string reaches the builder, so the sink writes markup this file assembled."
   },
   {
     file: 'integrator-render.js',
@@ -589,6 +625,9 @@ export function staleAllow(allowed, table) {
   const t = table || ALLOW;
   return t.filter((a) => !allowed.some((x) => x.file === a.file && x.match === a.match));
 }
+
+/** The arguments of this tool. A token outside it stops the run before any read (board #29353). */
+const ARGV = { valued: ['--base'], boolean: ['--selftest', '--json', '--full-tree'] };
 
 export function selftest() {
   const fail = [];
@@ -840,6 +879,13 @@ export function selftest() {
     rmSync(repo, { recursive: true, force: true });
   }
 
+  ok(!checkArgv(['--bse', 'origin/main'], ARGV).ok, 'an unknown flag is refused');
+  ok(!checkArgv(['--base'], ARGV).ok, 'a --base with no value is refused');
+  ok(checkArgv(['--base', 'origin/main', '--json'], ARGV).ok, 'CONTROL: the call of package.json is accepted');
+  /* The call site in main(), not only the shared check: the tool itself must stop with exit 2. */
+  const bogus = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--bogus'], { encoding: 'utf8' });
+  ok(bogus.status === 2, 'the tool itself exits 2 on an unknown flag');
+
   const line = fail.length ? `xss-sink-gate selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -957,6 +1003,7 @@ export function ratchet(count, baseline) {
 
 function main() {
   const argv = process.argv.slice(2);
+  refuseUnknownArgvOrExit(argv, ARGV, { tool: 'xss-sink-gate' });
   if (argv.includes('--selftest')) {
     const r = selftest();
     process.stdout.write(`${r.line}\n`);

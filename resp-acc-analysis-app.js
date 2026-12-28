@@ -222,9 +222,10 @@
        stamped sample at the native period, and the coverage mask — which reads inter-sample GAPS —
        cannot tell it from signal. With it, `parseSensorXYZ` hangs the spans on the row array and
        the mask refuses every window that leans on one. A drop with no companion is the unchanged
-       path: `parseAccRuns(undefined)` returns null and today's bytes stand. */
+       path: `parseAccRuns(undefined)` returns null and today's bytes stand. A companion of 0 bytes is
+       a companion, so the test is on null and not on the text. */
     var runsTxt = nt.accRuns ? await readText(nt.accRuns) : null;
-    var rows = runsTxt ? M.parseSensorXYZ(txt, { runsText: runsTxt }) : M.parseSensorXYZ(txt);
+    var rows = runsTxt != null ? M.parseSensorXYZ(txt, { runsText: runsTxt }) : M.parseSensorXYZ(txt);
     if (!rows || rows.length < 5000) return { name: nt.name, skip: 'ACC too short' };
     // pick the longest BRP session of the night
     var best = null,
@@ -317,11 +318,14 @@
             source: '_ACCRUNS.txt',
             comparable: !!rows._runsSidecar.comparable,
             spans: (rows._blankSpans || []).length,
+            badRows: rows._runsSidecar.malformedRows,
             blankedSec: (rows._blankSpans || []).reduce(function (s, b) {
               return s + Math.max(0, (b.t1Ms - b.t0Ms) / 1000);
             }, 0)
           }
-        : null,
+        : rows._runsSidecarReason
+          ? { source: '_ACCRUNS.txt', empty: true }
+          : null,
       accT0: accT0,
       cpapDur: flow.length / fsF
     };
@@ -1349,6 +1353,7 @@
        whose drop carried no companion renders nothing, because absence of a sidecar is not a count. */
     function validityNote(v) {
       if (!v) return '';
+      if (v.empty) return ' <small>[_ACCRUNS.txt: present and empty, so the gaps of this night are not known]</small>';
       return (
         ' <small>[_ACCRUNS.txt: ' +
         v.spans +
@@ -1357,6 +1362,7 @@
         ' · ' +
         Math.round(v.blankedSec) +
         ' s blanked' +
+        (v.badRows ? ' · ' + v.badRows + ' row' + (v.badRows === 1 ? '' : 's') + ' not readable, so ' + (v.badRows === 1 ? 'its gap is' : 'their gaps are') + ' not removed' : '') +
         (v.comparable ? '' : ' · rule not comparable') +
         ']</small>'
       );

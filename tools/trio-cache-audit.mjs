@@ -41,14 +41,16 @@
  *   node tools/trio-cache-audit.mjs --selftest        # known answers over synthetic nights, no corpus
  */
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { populationVerdict, snapshotNights } from './corpus-scope-core.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 const STAMP = '.trio-stamp';
@@ -226,9 +228,26 @@ function selftest() {
   const vNone = verdictFor([auditNight(K, null, trio, hashOf)], { dir: 'uploads/trio', commit: 'deadbeef', at: '2026-01-01T00:00:00Z' });
   ok('no stamped night is NOT_RUN, never PASS over nothing', vNone.status, 'NOT_RUN');
   ok('…and validates', Verdict.validate(vNone).ok, true);
+  /* THE EXIT CODE, THROUGH THE REAL CLI, in both output forms. */
+  const empty = mkdtempSync(join(tmpdir(), 'trio-cache-audit-empty-'));
+  try {
+    const self = fileURLToPath(import.meta.url);
+    for (const more of [[], ['--json']]) {
+      const r = spawnSync(process.execPath, [self, '--dir', empty, ...more], { encoding: 'utf8', timeout: 60000, cwd: resolve(self, '..', '..') });
+      ok(`an empty folder could not look, and exits 2 ${more.join('')}`, [r.status, /could not look: /.test(r.stderr)], [2, true]);
+    }
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
 
   console.log(fails ? `\ntrio-cache-audit --selftest: ${fails} FAILED of ${legs}` : `\ntrio-cache-audit --selftest: all ${legs} selftests passed`);
   return fails === 0;
+}
+
+/** No stamped night means that this run examined nothing. It says so, and the exit code is 2. */
+function exitOf(v) {
+  if (v.status === 'NOT_RUN') console.error('trio-cache-audit: could not look: ' + v.reason);
+  return exitFor(v.status, { couldNotLook: true });
 }
 
 function main() {
@@ -258,7 +277,7 @@ function main() {
   if (args.includes('--json')) {
     console.log(JSON.stringify(v, null, 2));
     console.error('POPULATION ' + JSON.stringify(population));
-    return v.status === 'FAIL' ? 1 : 0;
+    return exitOf(v);
   }
   console.log('POPULATION ' + JSON.stringify(population));
   console.log(JSON.stringify({ ...v, reason: v.reason && v.reason.length > 600 ? v.reason.slice(0, 600) + ' … (--json prints the whole object)' : v.reason }));
@@ -267,7 +286,7 @@ function main() {
       ? `\ntrio-cache-audit: ${v.status} — ${v.result.stamped} stamped night(s) audited, ${v.result.failed} failed (${JSON.stringify(v.result.byReason)}), ${v.result.unstamped} unstamped folder(s) not judged`
       : `\ntrio-cache-audit: ${v.status} — ${v.reason}`
   );
-  return v.status === 'FAIL' ? 1 : 0;
+  return exitOf(v);
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main());

@@ -542,12 +542,22 @@
         "usageHours": 6.2,
         "mode": "APAP",
         "truncated": false,
+        "ending": {
+          "state": "complete",
+          "reason": null,
+          "basis": "device-header"
+        },
         "recordsRead": 372,
         "numRecords": 372,
         "nEventsUnplaced": 0,
         "oximeter": "oximeter-not-connected"
       }
     ],
+    "ending": {
+      "state": "complete",
+      "reason": null,
+      "basis": "device-header"
+    },
     "offMaskGaps": [],
     "timing": {
       "timingSource": "device-only",
@@ -639,7 +649,13 @@
     "breathRateUnpairedSessions": 0,
     "breathRateReason": null,
     "breathRateReasonSet": null,
-    "ieRatio": 0.82
+    "ieRatio": 0.82,
+    "flowSignSessions": {
+      "expected": 1,
+      "opposite": 0,
+      "unknown": 0
+    },
+    "flowSignUnknownReasons": []
   },
   "timeseries": {
     "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",

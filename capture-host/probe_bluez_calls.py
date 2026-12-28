@@ -27,11 +27,14 @@ IT CANNOT SEE THE LOCK. P2 is the delay from the planned retry to the connect ca
 the lock, and also each other pause of the runner. So it is an upper limit. The report gives the part of the
 delay in which a connect of ANOTHER sensor was open, because that part is the lock.
 The O2Ring is not in P2: it scans first, and a scan does not say which sensor it is for.
+
+EXIT CODES: 0 for a record or a report with data in it. 2 for a refusal, and when the bus, the journal or the
+record gave nothing to read. There is no 1: these three are measurements and have no pass limit.
+`--selftest` as the only argument runs the rules on made-up input, with no bus; there, 1 is a red leg.
 """
 
 from __future__ import annotations
 
-import argparse
 import collections
 import json
 import math
@@ -44,6 +47,7 @@ import sys
 import time
 
 import probe_box as box
+from tools import probe_legs
 
 ADAPTER, DEVICE = "org.bluez.Adapter1", "org.bluez.Device1"
 MONITOR = "org.bluez.AdvertisementMonitorManager1"
@@ -114,8 +118,10 @@ def retry_rows(status: dict, last: dict[str, int], now_ms: int) -> list[dict]:
     return out
 
 
-def record(fd: int, status_path: str, out) -> None:
-    """Read the bus monitor from `fd` until it ends, and look at the status file each few seconds."""
+def record(fd: int, status_path: str, out) -> int:
+    """Read the bus monitor from `fd` until it ends, and look at the status file each few seconds.
+    Returns the count of the bus messages that it could read."""
+    heard = 0
     fold = Fold({})
     last: dict = {}
     sel = selectors.DefaultSelector()
@@ -132,9 +138,8 @@ def record(fd: int, status_path: str, out) -> None:
         if now >= due:
             due = now + STATUS_EVERY_S
             try:
-                with open(status_path, encoding="utf-8") as f:
-                    status = json.load(f)
-            except (OSError, ValueError):
+                status = box.load_status(status_path)
+            except ValueError:
                 put({"k": "no-status", "t": int(time.time() * 1000)})
             else:
                 fold.names = {s.address: s.label for s in box.sensors(status)}
@@ -148,10 +153,12 @@ def record(fd: int, status_path: str, out) -> None:
         *lines, tail = (tail + chunk).split(b"\n")
         for line in lines:
             seen = fold.feed(line.decode("utf-8", "replace"))
+            heard += seen != {"k": "unread"}
             if seen:
                 put(seen)
     sel.close()
     put({"k": "stop", "t": int(time.time() * 1000)})
+    return heard
 
 
 def commands(hours: float, out_dir: str, user: str, here: str, python: str) -> str:
@@ -370,8 +377,12 @@ def report(rows: list[dict], log: list[str], names: dict[str, str]) -> dict:
     times = [r["t"] for r in rows if "t" in r]
     if not times:
         raise ValueError("the record is empty")
+    if not log:
+        raise ValueError("the journal on stdin is empty, so the daemon starts and the operations are not known")
     begin, stop = min(times), max(times)
     scans, connects, stops_refused = spans(rows)
+    if not scans and not connects:
+        raise ValueError("the record holds no scan and no connect, so there is nothing to report")
     ops, restarts = journal(log, names)
     return {
         "hours": round((stop - begin) / 3_600_000, 1),
@@ -387,34 +398,60 @@ def report(rows: list[dict], log: list[str], names: dict[str, str]) -> dict:
     }
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="P2, P4, P5: a passive record of the BlueZ calls")
+def hours(text: str) -> float:
+    """A flag value: at least one second. `timeout 0` in the printed command would be no time limit at all."""
+    v = box.amount(text)
+    if int(v * 3600) < 1:
+        raise ValueError
+    return v
+
+
+def arguments(argv: list[str]):
+    ap = box.parser("P2, P4, P5: a passive record of the BlueZ calls")
     sub = ap.add_subparsers(dest="verb", required=True)
-    c = sub.add_parser("commands", help="print the commands for the owner; run nothing")
-    c.add_argument("--hours", type=float, default=72.0)
+    c = sub.add_parser("commands", **box.NO_SHORT, help="print the commands for the owner; run nothing")
+    c.add_argument("--hours", type=hours, default=72.0)
     c.add_argument("--dir", required=True)
     c.add_argument("--user", default="vigil")
-    r = sub.add_parser("record", help="read `busctl monitor` from stdin")
+    r = sub.add_parser("record", **box.NO_SHORT, help="read `busctl monitor` from stdin")
     r.add_argument("--out", required=True)
     r.add_argument("--status", default=box.STATUS_PATH)
-    p = sub.add_parser("report")
+    p = sub.add_parser("report", **box.NO_SHORT)
     p.add_argument("--rows", required=True)
     p.add_argument("--status", default=box.STATUS_PATH)
-    a = ap.parse_args(argv)
+    return ap.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--selftest"]:
+        return box.selftest(probe_legs.shared(box) + probe_legs.bluez_calls(sys.modules[__name__]))
+    a = arguments(argv)
+    try:
+        return act(a)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"refused: {type(e).__name__}: {e}", file=sys.stderr)
+        return 2
+
+
+def act(a) -> int:
     if a.verb == "commands":
         here = os.path.dirname(os.path.abspath(__file__))
         print(commands(a.hours, os.path.abspath(os.path.expanduser(a.dir)), a.user, here, sys.executable))
         return 0
     if a.verb == "record":
         with open(a.out, "x", encoding="utf-8") as out:  # "x": never write over a record
-            record(sys.stdin.fileno(), a.status, out)
-        return 0
+            heard = record(sys.stdin.fileno(), a.status, out)
+        print(f"input: the bus monitor on stdin, {heard} messages", file=sys.stderr)
+        return 0 if heard else 2
     with open(a.rows, encoding="utf-8") as f:
-        # A killed recorder can leave one torn line at the end.
-        rows = [json.loads(x) for x in f if x.endswith("}\n")]
+        lines = f.readlines()
+    # A killed recorder can leave one torn line at the end.
+    rows = [json.loads(x) for x in lines if x.endswith("}\n")]
     log = sys.stdin.buffer.read().decode("utf-8", "replace").splitlines()  # a pipe: the lines hold addresses
-    with open(a.status, encoding="utf-8") as f:
-        names = {s.address: s.label for s in box.sensors(json.load(f))}
+    names = {s.address: s.label for s in box.sensors(box.load_status(a.status))}
+    torn = len(lines) - len(rows)
+    print(f"input: {a.rows}, {len(rows)} rows, {torn} torn; journal, {len(log)} lines", file=sys.stderr)
     print(json.dumps(report(rows, log, names), indent=2))
     return 0
 

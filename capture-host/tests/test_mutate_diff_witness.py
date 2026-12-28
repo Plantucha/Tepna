@@ -43,7 +43,8 @@ def test_the_witness_run_asks_pytest_itself_and_activates_the_mutant_from_the_en
     assert seen["env"]["MUTANT_UNDER_TEST"] == "mod.x__mutmut_7"
     # A stale .pyc answers for the mutant otherwise — the hand-measurement trap, here by construction.
     assert seen["env"]["PYTHONDONTWRITEBYTECODE"] == "1"
-    assert seen["cwd"] == "/tmp/work-x"
+    # The mutated copy, and not the plain tree one level up (board #28592).
+    assert seen["cwd"] == "/tmp/work-x/mutants"
     assert seen["capture_output"] is True
     # `text=True` decodes the pipes. Without it `stdout` arrives as bytes, `failing_node_ids` is
     # handed a `bytes` and `splitlines()` yields `bytes` lines, so `startswith("FAILED ")` raises
@@ -52,12 +53,9 @@ def test_the_witness_run_asks_pytest_itself_and_activates_the_mutant_from_the_en
     assert seen["timeout"] == M.WITNESS_TIMEOUT_SEC
 
 
-def test_the_witness_run_disables_the_coverage_floor_it_would_otherwise_trip(monkeypatch):
-    """`--no-cov` is load-bearing, not tidiness.
-
-    The repo configuration carries `--cov-fail-under=100`. Evaluated over a one-mutant SELECTION it
-    fails for coverage, so pytest exits 1 and names no test — a non-detection that would read as a
-    second vote on exit code alone. The flag removes the whole question."""
+def test_the_witness_run_passes_no_flag_of_a_plugin_that_ci_does_not_install(monkeypatch):
+    """`--no-cov` belongs to pytest-cov. The mutation job in CI installs pytest and mutmut only, so
+    pytest refused the command with exit 4 and no claim ever got its second vote there."""
     seen: dict = {}
     monkeypatch.setattr(
         M.subprocess,
@@ -65,7 +63,7 @@ def test_the_witness_run_disables_the_coverage_floor_it_would_otherwise_trip(mon
         lambda argv, **kw: seen.update(argv=argv) or subprocess.CompletedProcess(argv, 0, stdout="", stderr=""),
     )
     M.witness_run(Path("/tmp/w"), ["tests/a.py"], "m")
-    assert "--no-cov" in seen["argv"]
+    assert not [a for a in seen["argv"] if "cov" in a]
     # `-rfE` is load-bearing too: without it `-q` prints no short summary, so a real kill would
     # name no test and this instrument would refuse every refutation it was built to evidence.
     assert "-rfE" in seen["argv"]

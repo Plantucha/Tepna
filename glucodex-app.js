@@ -49,7 +49,8 @@ import './glucodex-profile.js';
     let r = DSP.analyze(parsed, prog, baseOpts);
     const p = window.GLUProfile ? window.GLUProfile.getProfile() : null;
     if (p && p.calib && p.a1c > 0) {
-      const bias = Math.round(28.7 * p.a1c - 46.7 - r.mean);
+      // ∅ with no mean there is no bias to correct
+      const bias = r.mean == null ? 0 : Math.round(28.7 * p.a1c - 46.7 - r.mean);
       if (Math.abs(bias) >= 1) {
         r = DSP.analyze(parsed, null, Object.assign({}, baseOpts, { biasOffset: bias }));
       }
@@ -532,7 +533,7 @@ import './glucodex-profile.js';
       `<span>window <b>${fmt(t0)} – ${fmt(t1)}</b></span><span>span ${spanH < 24 ? spanH.toFixed(1) + ' h' : (spanH / 24).toFixed(1) + ' d'}</span><span>${((N * cad) / 1440).toFixed(1)} d total</span>`;
   }
 
-  const sevTIR = (v) => (v >= 70 ? 'ok' : v >= 50 ? 'warn' : 'bad');
+  const sevTIR = (v) => (v == null ? 'neutral' : v >= 70 ? 'ok' : v >= 50 ? 'warn' : 'bad');
 
   function renderContext(r) {
     const tierColor = { partial: 'warn', 'multi-day': 'ok', agp: 'ok' }[r.tier] || 'neutral';
@@ -556,7 +557,7 @@ import './glucodex-profile.js';
     }
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${r.tierLabel} recording</div>
-      <div class="ctx-why">${UI.durText(r)} · ${r.nReadings.toLocaleString()} readings${r.nBridged ? ` (${r.nBridged.toLocaleString()} of the analysed cells are bridged across short gaps)` : ''} · ${UI.cadText(r)} · ${r.pctActive}% sensor active</div></div>
+      <div class="ctx-why">${UI.durText(r)} · ${r.nReadings.toLocaleString()} readings${r.nBridged ? ` (${r.nBridged.toLocaleString()} of the analysed cells are bridged across short gaps)` : ''} · ${UI.cadText(r)} · ${r.pctActive}% sensor active${UI.gridText(r)}</div></div>
       <div class="ctx-conf ${tierColor}">${r.tierMsg}</div>
     </div>${notes}${calibNote}`;
     $('ctxBanner').style.display = 'flex';
@@ -595,17 +596,25 @@ import './glucodex-profile.js';
   }
 
   function renderKPI(r) {
-    const hypo = +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
+    // ∅ `null + null` is 0, so an absent part gives no sum: the tile prints a dash, never `0%`
+    const partSum = (a, b) => (a == null || b == null ? null : a + b);
+    const below = partSum(r.tir.tbr1, r.tir.tbr2),
+      above = partSum(r.tir.tar1, r.tir.tar2);
     // Metabolic Age REMOVED 2026-06-21 (external-review WP-A)
     const personalized = [
-      { l: 'Stability Score', v: r.stabilityScore, sub: 'TIR+CV+hypo · 0–100', s: r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad' },
+      {
+        l: 'Stability Score',
+        v: r.stabilityScore == null ? '—' : r.stabilityScore,
+        sub: 'TIR+CV+hypo · 0–100',
+        s: r.stabilityScore == null ? 'neutral' : r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad'
+      },
       {
         l: gmiLabel(r),
         v: UI.pctText(r.gmi),
         sub: 'lab-A1c proxy' + (r.gmiDays == null ? '' : ' · ' + r.gmiDays + ' d of wear'),
         s: bandOf('gmi', r.gmi, r.mean)
       },
-      { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: bandOf('ea1c', r.ea1c, r.mean) }
+      { l: 'Est. HbA1c', v: UI.pctText(r.ea1c), sub: 'ADAG · differs from GMI', s: bandOf('ea1c', r.ea1c, r.mean) }
     ];
     if (r.gmiCheck)
       personalized.push({ l: 'GMI vs Lab', v: (r.gmiCheck.delta > 0 ? '+' : '') + r.gmiCheck.delta + '%', sub: 'GMI ' + r.gmi + ' vs lab ' + r.gmiCheck.lab, s: r.gmiCheck.agree ? 'ok' : 'warn' });
@@ -623,23 +632,23 @@ import './glucodex-profile.js';
       });
     const items = personalized.concat([
       { l: 'Mean glucose', v: window.GluDisp.val(r.mean), sub: window.GluDisp.label(), s: bandOf('mean', r.mean) },
-      { l: 'Time in Range', v: r.tir.tir + '%', sub: window.GluDisp.range(70, 180) + ' · goal >70', s: sevTIR(r.tir.tir) },
-      { l: 'Tight Range', v: r.titr + '%', sub: window.GluDisp.range(70, 140) + ' · 2023 target', s: r.titr >= 50 ? 'ok' : r.titr >= 30 ? 'warn' : 'bad' },
+      { l: 'Time in Range', v: UI.pctText(r.tir.tir), sub: window.GluDisp.range(70, 180) + ' · standard adult goal >70', s: sevTIR(r.tir.tir) },
+      { l: 'Tight Range', v: UI.pctText(r.titr), sub: window.GluDisp.range(70, 140) + ' · colour steps are ours', s: UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')) },
       {
         l: 'Time Below',
-        v: hypo + '%',
+        v: UI.pctText(below == null ? null : +below.toFixed(1)),
         /* §∅ (task 32) — the goal of the STATED therapy, or the stricter bound with "therapy not set"
            beside it. Never a therapy goal presented as one this user stated. */
-        sub: window.GluDisp.cmp('<', 70) + ' · goal <' + r.hypoGoalInForce + (r.hypoGoalBasis === 'unstated' ? ' (therapy not set)' : ''),
+        sub: window.GluDisp.cmp('<', 70) + ' · standard adult goal <' + r.hypoGoalInForce + (r.hypoGoalBasis === 'unstated' ? ' (therapy not set)' : ''),
         s: window.GlucoRegistry.belowBand(r.tir.tbr1, r.tir.tbr2, r.hypoGoalInForce)
       },
       {
         l: 'Time Above',
-        v: (r.tir.tar1 + r.tir.tar2).toFixed(1) + '%',
+        v: above == null ? '—' : above.toFixed(1) + '%',
         sub: window.GluDisp.cmp('>', 180) + ' · goal <25',
         s: window.GlucoRegistry.aboveBand(r.tir.tar1, r.tir.tar2)
       },
-      { l: 'CV', v: r.cv + '%', sub: '<36 stable', s: bandOf('cv', r.cv) },
+      { l: 'CV', v: UI.pctText(r.cv), sub: '<36 stable', s: bandOf('cv', r.cv) },
       { l: 'SD', v: window.GluDisp.spread(r.sd), sub: window.GluDisp.label(), s: bandOf('sd', r.sd) },
       {
         l: 'MAGE',
@@ -657,14 +666,14 @@ import './glucodex-profile.js';
         s: bandOf('gvp', r.gvp)
       },
       ...(r.modd != null ? [{ l: 'MODD', v: window.GluDisp.spread(r.modd), sub: window.GluDisp.label() + ' · day-to-day' + moddCount(r), s: moddBand(r) }] : []),
-      { l: 'LBGI', v: r.lbgi, sub: 'low-BG risk', s: bandOf('lbgi', r.lbgi) },
-      { l: 'HBGI', v: r.hbgi, sub: 'high-BG risk', s: bandOf('hbgi', r.hbgi) },
+      { l: 'LBGI', v: r.lbgi == null ? '—' : r.lbgi, sub: 'low-BG risk', s: bandOf('lbgi', r.lbgi) },
+      { l: 'HBGI', v: r.hbgi == null ? '—' : r.hbgi, sub: 'high-BG risk', s: bandOf('hbgi', r.hbgi) },
       ...(r.dawn.present ? [{ l: 'Dawn rise', v: '+' + window.GluDisp.val(r.dawn.medianDelta), sub: window.GluDisp.label() + ' · median', s: bandOf('dawnRise', r.dawn.medianDelta) }] : []),
       ...(r.nocturnalHypo && r.nocturnalHypo.length ? [{ l: 'Nocturnal hypo', v: r.nocturnalHypo.length, sub: 'episodes ' + window.GluDisp.cmp('<', 70), s: 'bad' }] : []),
       {
         l: '% Sensor active',
         v: r.pctActive + '%',
-        sub: r.nGaps ? r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's') + ' · ' + r.gapMin + ' min' : 'continuous',
+        sub: r.nGaps ? r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's') + ' · ' + (r.gapMin == null ? UI.cadText(r) : r.gapMin + ' min') : 'continuous',
         s: r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad'
       }
     ]);
@@ -807,12 +816,17 @@ import './glucodex-profile.js';
 
   function renderQuality(r) {
     const agpOk = r.pctActive >= 70;
+    /* §∅ (board #29542) · with no measured rate each figure in minutes is null: a dash with no grade, and
+       the reason of the rate beside it. `null > 0` is false, so the old test graded the absence `ok`. */
+    const minGrade = (m) => (m == null ? 'neutral' : m > 0 ? 'warn' : 'ok');
+    const minText = (m) => (m == null ? '—' : m + 'm');
+    const noMin = (m) => (m == null ? ' · ' + UI.cadText(r) : '');
     $('qualityCard').innerHTML = `
     <div class="q-grid">
       <div class="q-stat">${evBadge('Sensor active')}<div class="q-val ${r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad'}">${r.pctActive}%</div><div class="q-lbl">Sensor active</div><div class="q-sub">AGP needs ≥70%</div></div>
       <div class="q-stat"><div class="q-val neutral">${UI.activeText(r)}</div><div class="q-lbl">${evBadge('Active time')}Active time</div><div class="q-sub">${r.activeMin == null ? UI.cadText(r) + ' · minutes need a measured rate' : `of ${(r.spanMin / 1440).toFixed(1)}d span${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}`}</div></div>
-      <div class="q-stat"><div class="q-val ${r.warmupMin > 0 ? 'warn' : 'ok'}">${r.warmupMin}m</div><div class="q-lbl">${evBadge('Warm-up suppressed')}Warm-up suppressed</div><div class="q-sub">declared sensor starts only</div></div>
-      <div class="q-stat"><div class="q-val ${r.compMin > 0 ? 'warn' : 'ok'}">${r.compMin}m</div><div class="q-lbl">${evBadge('Compression lows')}Compression lows</div><div class="q-sub">flagged · not deleted${r.compDayCandidates && r.compDayCandidates.count ? ` · ${r.compDayCandidates.count} daytime candidate${r.compDayCandidates.count === 1 ? '' : 's'}, still counted` : ''}</div></div>
+      <div class="q-stat"><div class="q-val ${minGrade(r.warmupMin)}">${minText(r.warmupMin)}</div><div class="q-lbl">${evBadge('Warm-up suppressed')}Warm-up suppressed</div><div class="q-sub">declared sensor starts only${noMin(r.warmupMin)}</div></div>
+      <div class="q-stat"><div class="q-val ${minGrade(r.compMin)}">${minText(r.compMin)}</div><div class="q-lbl">${evBadge('Compression lows')}Compression lows</div><div class="q-sub">flagged · not deleted${noMin(r.compMin)}${r.compDayCandidates && r.compDayCandidates.count ? ` · ${r.compDayCandidates.count} daytime candidate${r.compDayCandidates.count === 1 ? '' : 's'}, still counted` : ''}</div></div>
     </div>
     ${!agpOk ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Sensor active ${r.pctActive}%</b> — below the 70% AGP-validity floor over this period. Percentile bands and time-in-range are computed on the usable signal only; treat them as indicative.</div>` : ''}
     ${r.clampSat && r.clampSat.detected == null ? `<div class="q-note"><b>Clip check not run.</b> ${r.clampSat.reason === 'no-spread' ? 'Every reading has the same value' : 'The record has too few readings'}, so a pile-up at a device limit cannot be told from the data.</div>` : ''}
@@ -842,7 +856,8 @@ import './glucodex-profile.js';
   function renderAGP(r) {
     $('tirBody').innerHTML =
       UI.tirBar(r.tir, r.nTir, r.nBridged) +
-      `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
+      `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr == null ? 'inherit' : r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${UI.pctText(r.titr)}</b> — a narrower range than the standard 70–180 (${UI.pctText(r.tir.tir)} there). This page cites no goal for it: the colour steps at 50 and 30 are from this page.</div>` +
+      `<div class="q-note" style="margin-top:10px">The goals on this page are the <b>standard adult goals</b> for type 1 and type 2 diabetes (Battelino 2019). Pregnancy, and older or high-risk adults, have other goals.</div>`;
     $('agpBody').innerHTML =
       `<div class="mini-h">Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter(UI.agpColumnDrawn).length + ' of ' + r.hourly.length + ' half-hour columns hold ' + UI.AGP_MIN_COLUMN_N + '+ readings' : ''}</span></div>` +
       UI.agpChart(r.hourly, { W: 720, H: 230 }) +
@@ -1516,12 +1531,16 @@ import './glucodex-profile.js';
     const nightSpread = DSP.ecgNightCV(r.series, ecgStartMs, ecgEndMs);
     const nightCV = nightSpread.cv;
 
-    // ── producer-side handshake value for ECGDex's reserved.glucoseCorrelation slot ──
+    // ── the producer-side values of this night ──
     // The old `(nightCV || r.cv)` silently substituted the DAYTIME CV when there was no nocturnal coverage,
     // and still surfaced (and emitted) the number as a NOCTURNAL risk. With no night data the risk is
     // UNKNOWN — null — and the nocturnal_glucose_risk event is not emitted at all (DEEP-AUDIT §5 residue).
     const nocturnalGlucoseRisk = nightCV == null ? null : +(0.5 * glyVar + 0.5 * clamp(nightCV / 50, 0, 1)).toFixed(3);
-    const glucoseAutonomicCorrelation = autoRisk != null ? +((concordance === 'concordant-elevated' ? 0.6 : concordance === 'discordant' ? -0.2 : 0.2) + (autoRisk - 0.5) * 0.4).toFixed(2) : null;
+    /* §∅ (Tern #27493 S6) — this field held one of three constants, picked by the concordance word, plus a
+       term from the autonomic risk, on a −1..1 scale. One ECG night has no correlation. The word stays in
+       `concordance` and in the event; the number is absent, and the reason says why. */
+    const glucoseAutonomicCorrelation = null;
+    const glucoseAutonomicCorrelationReason = 'one-ecg-night';
 
     // ── Ganglior events emitted back onto the bus ──
     // The 0.1 is credit for a slope the PRODUCER measured. A recomputed slope does not earn it, and neither does no slope at all.
@@ -1599,6 +1618,7 @@ import './glucodex-profile.js';
       nightCVSpanMin: nightSpread.spanMin,
       nocturnalGlucoseRisk,
       glucoseAutonomicCorrelation,
+      glucoseAutonomicCorrelationReason,
       ecgStartMs,
       morph,
       inputs: { usedSlope: slope != null, usedSurge: surgeEsc != null, usedCoupling: coupling != null, usedMorphology: morph != null, nEpochs: epochs.length },
@@ -1704,11 +1724,11 @@ import './glucodex-profile.js';
     }
     <div class="gang-summary">
       <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ nocturnal_glucose_risk</b> ${f.nocturnalGlucoseRisk == null ? '—' : f.nocturnalGlucoseRisk} <span class="ge-meta">${nightRiskNote(f)}</span></div>
-      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> ${f.glucoseAutonomicCorrelation == null ? '—' : f.glucoseAutonomicCorrelation}</div>
-      <div class="gang-pill">producer-side · feeds ECGDex reserved slot</div>
+      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> — · one ECG night gives no correlation</div>
+      <div class="gang-pill">producer-side</div>
     </div>
     <div class="q-note" style="margin-top:10px">${concTxt} ${f.alignNote} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed from this export's epochs as the trend of the SD of ln RMSSD in each 30-minute window</b>, because the export carried no slope" : ''}${f.surgeEsc != null || f.coupling != null ? ', corroborated by ' + [f.surgeEsc != null ? 'late-night CVHR surge escalation' : null, f.coupling != null ? 'cardiorespiratory coupling' : null].filter(Boolean).join(' & ') : ''}.
-    <b>The handshake is bidirectional:</b> GlucoDex emits <code>nocturnal_glucose_risk</code> and <code>glucose_autonomic_correlation</code> back onto the bus, the exact values a future Integrator drops into ECGDex's reserved <code>glucoseCorrelation</code> slot. <span style="opacity:.7">Directional, not diagnostic — the same honesty bar as ECGDex's est-AHI. No insulin-dosing advice.</span></div>`;
+    <b>The handshake is bidirectional:</b> GlucoDex emits <code>nocturnal_glucose_risk</code> and <code>glucose_autonomic_correlation</code> back onto the bus. The second event carries the concordance word and no correlation, because one ECG night has none. <span style="opacity:.7">Directional, not diagnostic — the same honesty bar as ECGDex's est-AHI. No insulin-dosing advice.</span></div>`;
     $('fusionCard').className = 'card';
   }
 
@@ -1738,7 +1758,7 @@ import './glucodex-profile.js';
         return `<div class="gang-ev ${cls}"><span class="ge-t">${e.t}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${meta}</span><span class="ge-conf">conf ${e.conf}</span></div>`;
       })
       .join('')}${ev.length > 160 ? `<div class="gang-more">+ ${ev.length - 160} more in JSON export</div>` : ''}</div>
-    <div class="q-note">Canonical bus shape: <code>{ "t":"${ev[0] ? ev[0].t : '02:14:31'}", "impulse":"glucose_excursion", "node":"GlucoDex", "conf":${ev[0] ? ev[0].conf : 0.8} }</code>. Glucose values in <code>meta</code> mirror the raw <code>ganglior.node-export</code> — always <b>mg/dL</b>, independent of the display toggle. GlucoDex is both <b>producer</b> (glucose events) and <b>consumer</b> (it ingests ECGDex exports) — the only node in the fleet that closes a bidirectional handshake.</div>`;
+    <div class="q-note">Canonical bus shape: <code>${ev[0] ? `{ "t":"${ev[0].t}", "impulse":"${ev[0].impulse}", "node":"GlucoDex", "conf":${ev[0].conf} }` : '{ "t":time, "impulse":name, "node":"GlucoDex", "conf":confidence }'}</code>. Glucose values in <code>meta</code> mirror the raw <code>ganglior.node-export</code> — always <b>mg/dL</b>, independent of the display toggle. GlucoDex is both <b>producer</b> (glucose events) and <b>consumer</b> (it ingests ECGDex exports) — the only node in the fleet that closes a bidirectional handshake.</div>`;
     $('gangSection').style.display = 'block';
   }
 
@@ -1752,8 +1772,22 @@ import './glucodex-profile.js';
       // §∅ — the VALUE cell is the figure or the state word; the note cell names the node's token.
       ['Active duration', r.durDays == null ? UI.activeText(r) : r.durDays.toFixed(1), r.durDays == null ? '—' : 'days', '—', 'neutral', UI.cadText(r)],
       ['Sensor active', r.pctActive, '%', '≥70', r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad', 'AGP validity floor'],
-      ['Compression flagged', r.compMin, 'min', '—', r.compMin > 0 ? 'warn' : 'ok', 'Positional nocturnal artifact · held out of TBR'],
-      ['Data confidence', r.dataQualityConf, '×', '≥0.85', r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad', 'Scales stability-score interpretation'],
+      [
+        'Compression flagged',
+        r.compMin,
+        'min',
+        '—',
+        r.compMin == null ? 'neutral' : r.compMin > 0 ? 'warn' : 'ok',
+        'Positional nocturnal artifact · held out of TBR' + (r.compMin == null ? ' · ' + UI.cadText(r) : '')
+      ],
+      [
+        'Data confidence',
+        r.dataQualityConf == null ? '—' : r.dataQualityConf,
+        '×',
+        '≥0.85',
+        r.dataQualityConf == null ? 'neutral' : r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad',
+        'Scales stability-score interpretation'
+      ],
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
       ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.range(70, 140), bandOf('mean', r.mean), 'Average sensor glucose'],
@@ -1761,8 +1795,8 @@ import './glucodex-profile.js';
       ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI'],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
-      ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range'],
-      ['TITR 70–140', r.titr, '%', '—', r.titr >= 50 ? 'ok' : r.titr >= 30 ? 'warn' : 'bad', 'Time in tight range (2023 consensus)'],
+      ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range · standard adult goal'],
+      ['TITR 70–140', r.titr, '%', '—', UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')), 'Time in tight range · the colour steps are from this page'],
       /* the goal is for all time below 70, so this row takes the band of the sum, as the Time Below card does */
       [
         'TBR 54–69',
@@ -1844,7 +1878,14 @@ import './glucodex-profile.js';
           (r.profile && r.profile.diab != null ? r.profile.diab : 'diabetes not set') +
           ')'
       ],
-      ['Stability score', r.stabilityScore, '0–100', '≥65', r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad', 'TIR + CV + hypo composite'],
+      [
+        'Stability score',
+        r.stabilityScore == null ? '—' : r.stabilityScore,
+        '0–100',
+        '≥65',
+        r.stabilityScore == null ? 'neutral' : r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad',
+        'TIR + CV + hypo composite'
+      ],
       /* Metabolic age row REMOVED 2026-06-21 (external-review WP-A) */
       ...(r.gmiCheck
         ? [
@@ -1942,7 +1983,7 @@ import './glucodex-profile.js';
                 ]
               : []),
             ['→ nocturnal_glucose_risk', f.nocturnalGlucoseRisk == null ? '—' : f.nocturnalGlucoseRisk, '0–1', '—', 'neutral', nightRiskNote(f)],
-            ['→ glucose_autonomic_correlation', f.glucoseAutonomicCorrelation == null ? '—' : f.glucoseAutonomicCorrelation, '−1..1', '—', 'neutral', 'Producer-side handshake value']
+            ['→ glucose_autonomic_correlation', '—', '−1..1', '—', 'neutral', 'One ECG night gives no correlation · the event carries the concordance word']
           ]
         : [])
     ];
@@ -1951,7 +1992,7 @@ import './glucodex-profile.js';
       .map(
         ([m, v, u, nr, s, n]) => `<tr>
     <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(m)}${m}</td>
-    <td class="${s}">${v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
+    <td class="${s}">${v == null ? '—' : v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
     <td class="${s}">${{ ok: '✅ Good', warn: '⚠️ Watch', bad: '❌ Concern', neutral: '—' }[s] || s}</td>
     <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${n}</td></tr>`
       )

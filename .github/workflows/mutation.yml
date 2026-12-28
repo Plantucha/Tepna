@@ -70,6 +70,13 @@ jobs:
       # runs is too. Installing would only add minutes and a dependency surface neither one uses.
       - name: Fetch the base branch
         run: git fetch --no-tags origin "${{ github.event.pull_request.base.ref || 'main' }}"
+      # AN AUTHOR PR CARRIES NO BUILT PAGE, AND SOME TEST GROUPS READ ONE. Without this step a PR that moves
+      # the code identity of OxyDex reds the group `measurement · fixture code identity` before any mutant
+      # runs. `mutate.mjs` then refuses the baseline of `oxydex-dsp.js`: on #9284 it tested 0 of 151 mutants
+      # there. The workers are hard links to the working files, so they see the pages this step builds. If
+      # the step fails, the mutation step does not run and the report says that it never started.
+      - name: Build the pages from source
+        run: node tools/pr-walker.mjs --build-first
       # ⚠ GitHub runs `run:` under `bash -e`, so a non-zero `node` ABORTS THE STEP — a naive
       # `node …; echo "EXIT=$?"` never reaches the echo on the only runs that matter, and the job
       # then reports the failure of a command whose verdict it never captured. `set +e` around the

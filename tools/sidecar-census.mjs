@@ -430,6 +430,51 @@ export const REGISTRY = [
     ],
     note: 'one row per batch that a CPAP session left out, not a stream of the bedside ledger'
   },
+  /* THE TWO COMPANIONS OF THE HEADBAND FRAME FILE (Tern #24204). They carry no `rows`, because a row
+     is a line that each of the four node ledgers must print, and that changes four bundles and their
+     exports. PpgDex takes the frame file, so its ledger is the one that lacks a line. */
+  {
+    tag: 'RAWRUNS',
+    writer: { file: 'capture-host/writers.py', anchor: 'class _CounterGapSidecar' },
+    readers: [
+      {
+        kind: 'box',
+        file: 'capture-host/night_edf.py',
+        anchor: 'def _export_eeg(',
+        onAbsent: 'the export names the fault as absent',
+        test: 'capture-host/tests/test_night_edf_eeg.py::test_a_sidecar_that_does_not_account_for_the_packets_is_named'
+      },
+      {
+        kind: 'tool',
+        file: 'pat-feasibility-worker.js',
+        anchor: 'function foreheadCorner(',
+        onAbsent: 'null reaches the foot reader, never an empty text',
+        test: 'tests/dex-tests.js::an absent forehead sidecar reaches the parser as null, never as an empty text'
+      }
+    ],
+    note: 'packet-counter gaps of the headband frame file, in `<base>_RAWRUNS.txt`; EEGDex and PpgDex take the frame file and read neither companion, and no node ledger prints this one yet'
+  },
+  {
+    tag: 'RAWSEAMS',
+    writer: { file: 'capture-host/writers.py', anchor: 'class _SeamSidecar' },
+    readers: [
+      {
+        kind: 'box',
+        file: 'capture-host/night_edf.py',
+        anchor: 'def read_seams(',
+        onAbsent: 'an empty set, the same answer a sidecar with no row gives',
+        test: 'capture-host/tests/test_night_edf.py::test_read_seams_reads_the_index_column'
+      },
+      {
+        kind: 'tool',
+        file: 'pat-feasibility-worker.js',
+        anchor: 'function foreheadCorner(',
+        onAbsent: 'null reaches the foot reader, never an empty text',
+        test: 'tests/dex-tests.js::an absent forehead sidecar reaches the parser as null, never as an empty text'
+      }
+    ],
+    note: 'clock seams of the headband frame file, in `<base>_RAWSEAMS.txt`; EEGDex and PpgDex take the frame file and read neither companion, and no node ledger prints this one yet'
+  },
   {
     tag: 'WORN',
     rows: [{ name: 'WORN', file: 'WORN.csv', label: 'Wear state log' }],

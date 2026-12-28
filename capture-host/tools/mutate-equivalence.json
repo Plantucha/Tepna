@@ -58,32 +58,6 @@
       "why": "`lost` is initialised then IMMEDIATELY reassigned inside `if counters:`, so the initial value only survives when `counters` is falsy. Its single consumer is `if lost or stopped_cleanly is False or duration_check.agrees is False:` — and 0 and None are BOTH falsy, so the branch is taken identically. `lost` is read nowhere else. Surfaced because adding `clock_offset` pulled assemble_live into diff-scope."
     }
   ],
-  "ble_visibility.py": [
-    {
-      "class": "no-distinguishing-input",
-      "key": "- with open(path, \"a\", encoding=\"utf-8\") as fh: | + with open(path, \"a\", encoding=None) as fh:",
-      "probe": "ran the suite under LANG=C.UTF-8 and LANG=C: open(..., encoding=None) resolves to the locale codec, which is UTF-8 on this box and in CI, so no input distinguishes them here. The explicit encoding is a portability guard for a non-UTF-8 locale, which this environment cannot reproduce.",
-      "why": "A PROOF for THIS environment, not in general: the mutant differs only where locale.getpreferredencoding() is not UTF-8. Records are ASCII JSON, so even then the bytes would usually match. Keeping the explicit encoding is correct; killing the mutant is not possible without controlling the runner's locale."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- with open(path, \"a\", encoding=\"utf-8\") as fh: | + with open(path, \"a\", ) as fh:",
-      "probe": "ran the suite under LANG=C.UTF-8 and LANG=C: open(..., encoding=None) resolves to the locale codec, which is UTF-8 on this box and in CI, so no input distinguishes them here. The explicit encoding is a portability guard for a non-UTF-8 locale, which this environment cannot reproduce.",
-      "why": "A PROOF for THIS environment, not in general: the mutant differs only where locale.getpreferredencoding() is not UTF-8. Records are ASCII JSON, so even then the bytes would usually match. Keeping the explicit encoding is correct; killing the mutant is not possible without controlling the runner's locale."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- with open(path, encoding=\"utf-8\") as fh: | + with open(path, encoding=None) as fh:",
-      "probe": "ran the suite under LANG=C.UTF-8 and LANG=C: open(..., encoding=None) resolves to the locale codec, which is UTF-8 on this box and in CI, so no input distinguishes them here. The explicit encoding is a portability guard for a non-UTF-8 locale, which this environment cannot reproduce.",
-      "why": "A PROOF for THIS environment, not in general: the mutant differs only where locale.getpreferredencoding() is not UTF-8. Records are ASCII JSON, so even then the bytes would usually match. Keeping the explicit encoding is correct; killing the mutant is not possible without controlling the runner's locale."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- with open(path, encoding=\"utf-8\") as fh: | + with open(path, ) as fh:",
-      "probe": "ran the suite under LANG=C.UTF-8 and LANG=C: open(..., encoding=None) resolves to the locale codec, which is UTF-8 on this box and in CI, so no input distinguishes them here. The explicit encoding is a portability guard for a non-UTF-8 locale, which this environment cannot reproduce.",
-      "why": "A PROOF for THIS environment, not in general: the mutant differs only where locale.getpreferredencoding() is not UTF-8. Records are ASCII JSON, so even then the bytes would usually match. Keeping the explicit encoding is correct; killing the mutant is not possible without controlling the runner's locale."
-    }
-  ],
   "clock.js": [],
   "cpap_edf.py": [],
   "cpap_clock_companion.py": [
@@ -91,37 +65,37 @@
       "class": "no-distinguishing-input",
       "key": "- with open(path, encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(path, encoding=None, errors=\"replace\") as fh:",
       "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
-      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+      "why": "The mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
     },
     {
       "class": "no-distinguishing-input",
       "key": "- with open(path, encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(path, errors=\"replace\") as fh:",
       "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
-      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+      "why": "The mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
     },
     {
       "class": "no-distinguishing-input",
       "key": "- with open(clock_csv_path, encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(clock_csv_path, encoding=None, errors=\"replace\") as fh:",
       "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
-      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+      "why": "The mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
     },
     {
       "class": "no-distinguishing-input",
       "key": "- with open(clock_csv_path, encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(clock_csv_path, errors=\"replace\") as fh:",
       "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
-      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+      "why": "The mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the bad-byte tests plant still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
     },
     {
       "class": "no-distinguishing-input",
       "key": "- with open(tmp, \"w\", encoding=\"utf-8\") as fh: | + with open(tmp, \"w\", encoding=None) as fh:",
       "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
-      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8. The file is json.dump output with the default ensure_ascii, so every byte is ASCII and even a non-UTF-8 locale would write the same bytes; the exact-bytes writer test asserts that content. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+      "why": "The mutant differs only where the runner's preferred encoding is not UTF-8. The file is json.dump output with the default ensure_ascii, so every byte is ASCII and even a non-UTF-8 locale would write the same bytes; the exact-bytes writer test asserts that content. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
     },
     {
       "class": "no-distinguishing-input",
       "key": "- with open(tmp, \"w\", encoding=\"utf-8\") as fh: | + with open(tmp, \"w\", ) as fh:",
       "probe": "planted by hand under LC_ALL=C and LC_ALL=C.UTF-8 (PYTHONDONTWRITEBYTECODE=1 python -B): tests/test_cpap_clock_companion.py stays green under both. Python coerces the C locale to UTF-8 (PEP 538/540), so open(..., encoding=None) resolves to UTF-8 on this box and in CI, and no input distinguishes the mutant here.",
-      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8. The file is json.dump output with the default ensure_ascii, so every byte is ASCII and even a non-UTF-8 locale would write the same bytes; the exact-bytes writer test asserts that content. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+      "why": "The mutant differs only where the runner's preferred encoding is not UTF-8. The file is json.dump output with the default ensure_ascii, so every byte is ASCII and even a non-UTF-8 locale would write the same bytes; the exact-bytes writer test asserts that content. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
     }
   ],
   "cpap_ingest.py": [
@@ -173,6 +147,18 @@
       "key": "- self._part = None # the .part path once the start is known | + self._part = \"\" # the .part path once the start is known",
       "probe": "every read of `self._part` (close, _flush) is reached only after _set_start has assigned it the .part path; close() returns early while _start is None (read 2026-10-04)",
       "why": "the initial value is overwritten before any read: close() returns before touching _part while no start is set, and _flush runs only from on_batch after the start is set."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- kind = \"hole\" if late > 0 else \"overlap\" | + kind = \"hole\" if late >= 0 else \"overlap\"",
+      "probe": "planted 2026-12-25: 116 tests of the writer pass with the mutant in place; the guard above the line was read",
+      "why": "the line runs only when abs(late) is more than HOLE_TOLERANCE_MS, which is 1000 ms. No value from 0 to 1 reaches it."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- kind = \"hole\" if late > 0 else \"overlap\" | + kind = \"hole\" if late > 1 else \"overlap\"",
+      "probe": "planted 2026-12-25: 116 tests of the writer pass with the mutant in place; the guard above the line was read",
+      "why": "the line runs only when abs(late) is more than HOLE_TOLERANCE_MS, which is 1000 ms. No value from 0 to 1 reaches it."
     }
   ],
   "cpap_record.py": [
@@ -3086,12 +3072,6 @@
     },
     {
       "class": "no-distinguishing-input",
-      "key": "- columns: tuple = () | + columns: tuple = None",
-      "probe": "tests/test_nightqc.py::test_class_b_quality_is_empty_when_the_night_holds_nothing_it_reads — the 0-byte capture is the only path on which the initial binding survives (any file with a header line reassigns it); asserts no block and no warning.",
-      "why": "On that path `width` is still 0, so `if width and not columns` short-circuits before reading `columns`, `records` is empty and the too-few-rows arm skips the file — `columns` is never read. Not a missing test: no night can separate () from None here."
-    },
-    {
-      "class": "no-distinguishing-input",
       "key": "- width = 0 | + width = None",
       "probe": "tests/test_nightqc.py::test_class_b_quality_is_empty_when_the_night_holds_nothing_it_reads — the 0-byte capture is the only path on which the initial binding survives; asserts no block and no warning.",
       "why": "The initial value is read exactly once, as the truthiness guard `if width and not columns`, and 0 and None are both falsy; the second loop never runs on a headerless file so `len(parts) != width` is never evaluated against it. Every output is identical."
@@ -3100,7 +3080,7 @@
       "class": "no-distinguishing-input",
       "key": "- with open(os.path.join(night_dir, name), \"r\", encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(os.path.join(night_dir, name), \"r\", encoding=None, errors=\"replace\") as fh:",
       "probe": "ran tests/test_nightqc.py -k class_b_quality under LANG=C.UTF-8, LANG=C and LANG=POSIX: locale.getpreferredencoding(False) is UTF-8 in all three (PEP 538 coercion), so open(..., encoding=None) resolves to the same codec as the explicit one on this box and in CI; no input distinguishes them here.",
-      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the torn-row test plants still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+      "why": "The mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the torn-row test plants still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
     },
     {
       "class": "no-distinguishing-input",
@@ -3112,7 +3092,7 @@
       "class": "no-distinguishing-input",
       "key": "- with open(os.path.join(night_dir, name), \"r\", encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(os.path.join(night_dir, name), \"r\", errors=\"replace\") as fh:",
       "probe": "ran tests/test_nightqc.py -k class_b_quality under LANG=C.UTF-8, LANG=C and LANG=POSIX: locale.getpreferredencoding(False) is UTF-8 in all three (PEP 538 coercion), so open(..., encoding=None) resolves to the same codec as the explicit one on this box and in CI; no input distinguishes them here.",
-      "why": "Same class as the ble_visibility.py entries: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the torn-row test plants still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
+      "why": "The mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce. errors=\"replace\" is unchanged by the mutant, so the \\xff byte the torn-row test plants still lands in the same replacement character. Keeping the explicit encoding is correct; killing the mutant would need control of the runner's locale."
     },
     {
       "class": "no-distinguishing-input",
@@ -3234,14 +3214,14 @@
       "class": "no-distinguishing-input",
       "key": "- with open(path, \"r\", encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(path, \"r\", encoding=None, errors=\"replace\") as fh:",
       "probe": "MEASURED 2026-10-05 under `LC_ALL=C`: `locale.getpreferredencoding(False)` reports utf-8 on this box and the recorded offset reads back identically. Pinning the codec would need a non-UTF-8 locale for the whole process, which this suite deliberately does not set.",
-      "why": "A PROOF FOR THIS ENVIRONMENT, not in general — the same shape and the same words as ble_visibility.py's four `encoding` entries, and as the writers.py set filed 2026-10-04 for the arrival sidecar's header read. `encoding=None` uses the locale's preferred encoding. STARTS.csv is ASCII and `errors=\"replace\"` is unmutated here, so the semicolon split and the header-name lookup are identical under every single-byte or UTF-8 locale."
+      "why": "A PROOF FOR THIS ENVIRONMENT, not in general — the same shape and the same words as the writers.py set filed 2026-10-04 for the arrival sidecar's header read. `encoding=None` uses the locale's preferred encoding. STARTS.csv is ASCII and `errors=\"replace\"` is unmutated here, so the semicolon split and the header-name lookup are identical under every single-byte or UTF-8 locale."
     },
     {
       "brief": "residue 2026-09-28-writer-records-no-utc-offset (#3286) — the recorded UTC offset",
       "class": "no-distinguishing-input",
       "key": "- with open(path, \"r\", encoding=\"utf-8\", errors=\"replace\") as fh: | + with open(path, \"r\", errors=\"replace\") as fh:",
       "probe": "MEASURED 2026-10-05, same LC_ALL=C probe: identical.",
-      "why": "A PROOF FOR THIS ENVIRONMENT, not in general — the same shape and the same words as ble_visibility.py's four `encoding` entries, and as the writers.py set filed 2026-10-04 for the arrival sidecar's header read. Dropping `encoding` is passing None. See the entry above."
+      "why": "A PROOF FOR THIS ENVIRONMENT, not in general — the same shape and the same words as the writers.py set filed 2026-10-04 for the arrival sidecar's header read. Dropping `encoding` is passing None. See the entry above."
     },
     {
       "brief": "residue 2026-09-28-writer-records-no-utc-offset (#3286) — the recorded UTC offset",
@@ -3311,18 +3291,6 @@
       "key": "- f\"{_hm(_s[0])} point session inside the judged window; \" | + f\"{_hm(_s[1])} point session inside the judged window; \"",
       "probe": "Ran the 21 tests in tests/test_qc_judged_session.py three times: against the original, against this mutant, and against a CANARY `_hhmm(_s[0] + 3600)` on the same expression. Each variant is a one-line replacement on an anchor asserted to match exactly once, and nightqc.py was restored to its own sha256 afterwards (96cbd428 before and after). Original 21 passed; the mutant 21 passed; the canary failed 1 of 21. So the suite DOES observe this expression's minute -- `test_a_POINT_SESSION_inside_the_judged_window_IS_REPORTED_and_reds_the_night` asserts the exact `21:00` -- and the index swap is still invisible to it. Run empirically 2026-11-04. CI's diff-scoped run over the whole suite agrees: 862 generated, 825 killed, this one survivor (run 41777775039).",
       "why": "Every session reaching this loop is a POINT (`start == end`), so `_s[0]` and `_s[1]` are one number. Three code facts prove it. (1) `merge_sessions` emits DISJOINT sessions, so an excluded session cannot overlap a judged one. (2) This loop's members are the excluded sessions in neither `before` (`s[1] <= _judged_start`) nor `after` (`s[0] >= _cur_end`), so each lies strictly inside the judged envelope and, by (1), inside a gap between two consecutive judged sessions. (3) A join reads `_overlaps_band`, which is `_overlap(...) > 0` (nightqc.py:347). The two judged sessions bounding that gap each overlap the band, and the band is ONE interval, so it contains the whole gap -- a member of positive length would have positive band overlap and would have JOINED. Only a zero-length point survives the filter, which is the rule `_overlaps_band`'s own docstring states from the other side. The entry rests on that `> 0`: change it and a positive-length member becomes reachable, and this entry is REFUTED rather than merely stale, which the gate detects by design."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- (row.get(\"device\", \"\"), meas), LocalStampResolver(_night_zone, offset_sec=_off) | + (row.get(\"device\", None), meas), LocalStampResolver(_night_zone, offset_sec=_off)",
-      "probe": "tests/test_pmd_arrival_writer.py::test_probe_every_unusable_row_shape_is_excluded_by_ONE_mechanism_OR_THE_OTHER pins the property (6 unusable row shapes appended to 140 good rows; each file reports exactly 140 measured rows). The equivalence itself was demonstrated by patching the line and re-running `arrival_quality` over an 8-input battery — clean, ns-blank, ts-blank, both-blank, ns-zero, ts-garbage, header-without-device, empty-device-plus-torn-row — output byte-identical on 8/8, measured 2026-09-27.",
-      "why": "`csv.DictReader` gives a SHORT row the key with a `None` value (`restval`), so `.get`'s default is reached only when the column is absent from the HEADER — a per-FILE property, never a per-row one. The default therefore applies to every row of a file or to none, and `(\"\", meas)` vs `(None, meas)` partitions those rows into resolvers identically. Unlike the `per.setdefault` sibling two lines down, this key is never published: it only selects a `LocalStampResolver`, so a uniform relabelling of it is unobservable. That sibling IS killable, and is killed by test_a_sidecar_whose_HEADER_omits_the_identity_columns_is_reported_UNNAMED. RE-KEYED 2026-12-04 (brief VIGIL-ZONE-TRAVELS): the resolver now takes the night's own zone, so `ruff format` wrapped this call and the key quotes the wrapped line. The mutated expression and the argument above it stand unchanged. RE-KEYED 2026-12-05 (LS-1): the resolver now ALSO takes the writer's recorded offset, so this call line gained one keyword argument. The mutated expression and the argument above it stand unchanged, so the measured argument still covers them."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- (row.get(\"device\", \"\"), meas), LocalStampResolver(_night_zone, offset_sec=_off) | + (row.get(\"device\", ), meas), LocalStampResolver(_night_zone, offset_sec=_off)",
-      "probe": "tests/test_pmd_arrival_writer.py::test_probe_every_unusable_row_shape_is_excluded_by_ONE_mechanism_OR_THE_OTHER pins the property (6 unusable row shapes appended to 140 good rows; each file reports exactly 140 measured rows). The equivalence itself was demonstrated by patching the line and re-running `arrival_quality` over an 8-input battery — clean, ns-blank, ts-blank, both-blank, ns-zero, ts-garbage, header-without-device, empty-device-plus-torn-row — output byte-identical on 8/8, measured 2026-09-27.",
-      "why": "Same argument as the `encoding=None` sibling of this line: dropping the default makes `row.get(\"device\")` return `None` exactly where the two-argument form returned `\"\"`, and that value only ever selects a resolver — it never reaches output. The header either carries the column for every row of the file or for none, so the partition into resolvers is unchanged. RE-KEYED 2026-12-04 (brief VIGIL-ZONE-TRAVELS): the resolver now takes the night's own zone, so `ruff format` wrapped this call and the key quotes the wrapped line. The mutated expression and the argument above it stand unchanged. RE-KEYED 2026-12-05 (LS-1): the resolver now ALSO takes the writer's recorded offset, so this call line gained one keyword argument. The mutated expression and the argument above it stand unchanged, so the measured argument still covers them."
     },
     {
       "class": "no-distinguishing-input",
@@ -5224,14 +5192,6 @@
     {
       "brief": "SOLID-NIGHT-2026-09-23 §A5 (the unrecorded-shift tripwire, #3245) — drained 2026-10-03",
       "class": "no-distinguishing-input",
-      "key": "- b = int(t // A5_BIN_MS) | + b = int(t / A5_BIN_MS)",
-      "op": "floor division replaced by true division in the vantage BIN index",
-      "probe": "6,891 values swept across bin edges, 0 distinguishing: 40 ULPs either side of every 10,000 ms bin edge across the 2026 wall-clock range, plus the exact ms grid a host stamp can land on (offsets 0, 1, 2, 5000, 9998, 9999 within 1,000 consecutive bins). Also 0 / 1,200 on the output-for-output axis probe recorded in this file's origin family.",
-      "why": "Truncation and floor agree on every POSITIVE value, and `t` is a floating wall-clock ms, so the only channel is the division itself rounding UP to the next integer while the floor stays below — which needs `t` within half a ULP of the quotient's next representable value. At t ≈ 1.79e12 one ULP of `t` is 2.4e-4 ms and divides to 2.4e-8, while one ULP of the quotient (≈1.79e8) is 3.0e-8: the nearest representable `t` BELOW an edge is therefore more than half a quotient-ULP below it and rounds down, which the sweep confirms at every edge rather than at a sample. FALSIFY THIS by making `t` negative (a pre-1970 host stamp, which the Clock Contract's plausible-range check already refuses) or by moving `A5_BIN_MS` to a magnitude where the quotient's ULP exceeds the operand's."
-    },
-    {
-      "brief": "SOLID-NIGHT-2026-09-23 §A5 (the unrecorded-shift tripwire, #3245) — drained 2026-10-03",
-      "class": "no-distinguishing-input",
       "key": "- b0, b1 = int(lo_ms // A5_BIN_MS), int(hi_ms // A5_BIN_MS) | + b0, b1 = int(lo_ms / A5_BIN_MS), int(hi_ms // A5_BIN_MS)",
       "op": "floor division replaced by true division on the LOW bin index in `_rows_in`",
       "probe": "6,891 values swept across bin edges, 0 distinguishing: 40 ULPs either side of every 10,000 ms bin edge across the 2026 wall-clock range, plus the exact ms grid a host stamp can land on (offsets 0, 1, 2, 5000, 9998, 9999 within 1,000 consecutive bins). Also 0 / 1,200 on the output-for-output axis probe recorded in this file's origin family. THE SAME EXPRESSION ON A DIFFERENT VARIABLE: every operand here is a floating wall-clock ms derived from the same host stamps, within a window width of the `t` the sweep covered, so the sweep's edges are this one's edges.",
@@ -5339,6 +5299,27 @@
       "op": "type-argument substitution inside `typing.cast`, which is the identity at runtime",
       "probe": "Same construct as the `in_band` entry above. Measured 2026-11-03 on the gate's interpreter: `cast(None, o) is o` is True, so `t` is the same object either side of the mutation and every comparison against the band edges is identical.",
       "why": "`typing.cast` returns its second argument unchanged; the first argument reaches only the type checker. No input to `band_phase` can distinguish the mutant, so no test can observe it. mypy in the same `check.sh` owns this mutation. FALSIFY THIS by finding any first argument to `cast` that changes its return value."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- reads = [(t, k, v) for t, k, v in ev if k != \"push\"] | + reads = [(t, k, v) for t, k, v in ev if k != \"XXpushXX\"]",
+      "function": "rtc_resets",
+      "probe": "planted 2026-12-27: the mutant and the original gave the same list for each of 112,152 time-sorted logs (0 to 5 rows, 5 times, the 3 kinds, 3 worn intervals)",
+      "why": "`rtc_events` sorts the rows by time. When the row before a reset is a push, that push is between the last read and the reset, so the push rule below drops the reset. With the push kept in `reads`, `prev` is the push itself and the same rule drops it. FALSIFY THIS with a time-sorted log on which the two lists differ."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- reads = [(t, k, v) for t, k, v in ev if k != \"push\"] | + reads = [(t, k, v) for t, k, v in ev if k != \"PUSH\"]",
+      "function": "rtc_resets",
+      "probe": "planted 2026-12-27: the mutant and the original gave the same list for each of 112,152 time-sorted logs (0 to 5 rows, 5 times, the 3 kinds, 3 worn intervals)",
+      "why": "`rtc_events` sorts the rows by time. When the row before a reset is a push, that push is between the last read and the reset, so the push rule below drops the reset. With the push kept in `reads`, `prev` is the push itself and the same rule drops it. FALSIFY THIS with a time-sorted log on which the two lists differ."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- if any(at < p <= start for p in pushes): | + if any(at <= p <= start for p in pushes):",
+      "function": "rtc_resets",
+      "probe": "planted 2026-12-27: the mutant and the original gave the same list for each of 112,152 time-sorted logs (0 to 5 rows, 5 times, the 3 kinds, 3 worn intervals)",
+      "why": "the two spellings differ only for a push AT the time of the reset row. The test above this line already dropped that row, because `prev <= at` in a time-sorted log. FALSIFY THIS with a time-sorted log on which the two lists differ."
     }
   ],
   "telemetry.py": [
@@ -5516,14 +5497,14 @@
       "class": "no-distinguishing-input",
       "key": "- self._fh = open(path, \"a\" if _resume else \"w\", buffering=1 << 16, newline=\"\\n\") | + self._fh = open(path, \"a\" if _resume else \"w\", buffering=1 << 16, newline=None)",
       "probe": "MEASURED 2026-10-04: wrote `'a;b\\n'` through `newline=\"\\n\"` and `newline=None` and read the raw bytes back — both `b'a;b\\n'`; `os.linesep` is `'\\n'`. The pin stays because it states the intent, not because a test here can fail without it.",
-      "why": "A PROOF for THIS ENVIRONMENT, not in general — the same shape and the same words as ble_visibility.py's four `encoding` entries, which is the precedent I should have matched from the start. `newline=\"\\n\"` pins the line terminator against universal-newline translation on WRITE. With `newline=None` Python translates `\\n` to `os.linesep` — which on Linux IS `\\n`. The explicit form is defensive against a Windows host, and this capture host is Linux-only (systemd + BlueZ throughout), so no input on any machine that can run this code distinguishes them."
+      "why": "A PROOF for THIS ENVIRONMENT, not in general. `newline=\"\\n\"` pins the line terminator against universal-newline translation on WRITE. With `newline=None` Python translates `\\n` to `os.linesep` — which on Linux IS `\\n`. The explicit form is defensive against a Windows host, and this capture host is Linux-only (systemd + BlueZ throughout), so no input on any machine that can run this code distinguishes them."
     },
     {
       "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the ring's PPG frames onto the shared arrival sidecar)",
       "class": "no-distinguishing-input",
       "key": "- self._fh = open(path, \"a\" if _resume else \"w\", buffering=1 << 16, newline=\"\\n\") | + self._fh = open(path, \"a\" if _resume else \"w\", buffering=1 << 16, )",
       "probe": "MEASURED 2026-10-04, same probe: byte-identical on Linux.",
-      "why": "A PROOF for THIS ENVIRONMENT, not in general — the same shape and the same words as ble_visibility.py's four `encoding` entries, which is the precedent I should have matched from the start. Dropping `newline` is the same as passing None. See the `newline=None` entry."
+      "why": "A PROOF for THIS ENVIRONMENT, not in general. Dropping `newline` is the same as passing None. See the `newline=None` entry."
     },
     {
       "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the ring's PPG frames onto the shared arrival sidecar)",
@@ -5544,14 +5525,14 @@
       "class": "no-distinguishing-input",
       "key": "- with open(path, \"r\", encoding=\"utf-8\", errors=\"replace\") as _h: | + with open(path, \"r\", encoding=None, errors=\"replace\") as _h:",
       "probe": "MEASURED 2026-10-04: ran the writer against a 7-column file under `LC_ALL=C`; `locale.getpreferredencoding(False)` reported `utf-8` on this box and `_cols` read 7 either way. A test that pinned the codec would have to set a non-UTF-8 locale for the whole process, which this suite deliberately does not do (see the DST suite's fixture for how invasive even a TZ change is).",
-      "why": "A PROOF for THIS ENVIRONMENT, not in general — the same shape and the same words as ble_visibility.py's four `encoding` entries, which is the precedent I should have matched from the start. `encoding=None` uses the locale's preferred encoding. The header is pure ASCII, and `errors=\"replace\"` (unmutated here) prevents a raise on any byte whatever the codec, so the semicolon count — the only thing read from this line — is the same under every single-byte or UTF-8 locale. The explicit `utf-8` is still correct to keep: it makes the read independent of the box's locale rather than merely compatible with it."
+      "why": "A PROOF for THIS ENVIRONMENT, not in general. `encoding=None` uses the locale's preferred encoding. The header is pure ASCII, and `errors=\"replace\"` (unmutated here) prevents a raise on any byte whatever the codec, so the semicolon count — the only thing read from this line — is the same under every single-byte or UTF-8 locale. The explicit `utf-8` is still correct to keep: it makes the read independent of the box's locale rather than merely compatible with it."
     },
     {
       "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the ring's PPG frames onto the shared arrival sidecar)",
       "class": "no-distinguishing-input",
       "key": "- with open(path, \"r\", encoding=\"utf-8\", errors=\"replace\") as _h: | + with open(path, \"r\", errors=\"replace\") as _h:",
       "probe": "MEASURED 2026-10-04, same `LC_ALL=C` probe: `_cols` unchanged at 7.",
-      "why": "A PROOF for THIS ENVIRONMENT, not in general — the same shape and the same words as ble_visibility.py's four `encoding` entries, which is the precedent I should have matched from the start. Dropping `encoding` is the same as passing None. See the `encoding=None` entry."
+      "why": "A PROOF for THIS ENVIRONMENT, not in general. Dropping `encoding` is the same as passing None. See the `encoding=None` entry."
     },
     {
       "brief": "night-0928 row E11 (the ring's PPG frames onto the shared arrival sidecar)",
@@ -5642,25 +5623,25 @@
       "class": "no-distinguishing-input",
       "key": "- with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh: | + with open(path, \"a\", encoding=None, newline=\"\\n\") as fh:",
       "probe": "wrote the same payload through all five variants and compared BYTES: sha256 identical (ASCII a;b;c -> 8d547a4bd9aff627; non-ASCII a;hciö中;c -> 7853aa6b326904f6), so no content distinguishes them. Also locale.getpreferredencoding(False) is UTF-8 under LANG=C.UTF-8, LANG=C and LANG=POSIX (PEP 538 coercion), and os.linesep == '\\n' on this box and in CI.",
-      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py and ble_visibility.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: encoding=None, in append_daemon_start.)"
+      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: encoding=None, in append_daemon_start.)"
     },
     {
       "class": "no-distinguishing-input",
       "key": "- with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh: | + with open(path, \"a\", encoding=\"utf-8\", newline=None) as fh:",
       "probe": "wrote the same payload through all five variants and compared BYTES: sha256 identical (ASCII a;b;c -> 8d547a4bd9aff627; non-ASCII a;hciö中;c -> 7853aa6b326904f6), so no content distinguishes them. Also locale.getpreferredencoding(False) is UTF-8 under LANG=C.UTF-8, LANG=C and LANG=POSIX (PEP 538 coercion), and os.linesep == '\\n' on this box and in CI.",
-      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py and ble_visibility.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: newline=None, in append_daemon_start.)"
+      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: newline=None, in append_daemon_start.)"
     },
     {
       "class": "no-distinguishing-input",
       "key": "- with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh: | + with open(path, \"a\", newline=\"\\n\") as fh:",
       "probe": "wrote the same payload through all five variants and compared BYTES: sha256 identical (ASCII a;b;c -> 8d547a4bd9aff627; non-ASCII a;hciö中;c -> 7853aa6b326904f6), so no content distinguishes them. Also locale.getpreferredencoding(False) is UTF-8 under LANG=C.UTF-8, LANG=C and LANG=POSIX (PEP 538 coercion), and os.linesep == '\\n' on this box and in CI.",
-      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py and ble_visibility.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: encoding dropped, in append_daemon_start.)"
+      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: encoding dropped, in append_daemon_start.)"
     },
     {
       "class": "no-distinguishing-input",
       "key": "- with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh: | + with open(path, \"a\", encoding=\"utf-8\", ) as fh:",
       "probe": "wrote the same payload through all five variants and compared BYTES: sha256 identical (ASCII a;b;c -> 8d547a4bd9aff627; non-ASCII a;hciö中;c -> 7853aa6b326904f6), so no content distinguishes them. Also locale.getpreferredencoding(False) is UTF-8 under LANG=C.UTF-8, LANG=C and LANG=POSIX (PEP 538 coercion), and os.linesep == '\\n' on this box and in CI.",
-      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py and ble_visibility.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: newline dropped, in append_daemon_start.)"
+      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: newline dropped, in append_daemon_start.)"
     },
     {
       "brief": "residue 2026-10-26-the-absorbed-civil-shift-reaches-no-night-artifact",
@@ -6181,14 +6162,14 @@
       "class": "no-distinguishing-input",
       "key": "- for line in path.read_text(encoding=\"utf-8\", errors=\"replace\").splitlines(): | + for line in path.read_text(encoding=None, errors=\"replace\").splitlines():",
       "probe": "MEASURED 2026-10-04 under `LC_ALL=C` (preferred encoding reported `utf-8` on this box): identical floors. The strictness half of this line IS pinned — `test_an_UNDECODABLE_BYTE_in_the_file_is_REPLACED_not_raised` kills the `errors=None` and dropped-`errors` mutants.",
-      "why": "A PROOF for THIS ENVIRONMENT, not in general — the same shape and the same words as ble_visibility.py's four `encoding` entries, which is the precedent I should have matched from the start. Locale-default decoding of an ASCII sidecar with `errors=\"replace\"` still in place. Same argument as the writer's header read."
+      "why": "A PROOF for THIS ENVIRONMENT, not in general. Locale-default decoding of an ASCII sidecar with `errors=\"replace\"` still in place. Same argument as the writer's header read."
     },
     {
       "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the ring's PPG frames onto the shared arrival sidecar)",
       "class": "no-distinguishing-input",
       "key": "- for line in path.read_text(encoding=\"utf-8\", errors=\"replace\").splitlines(): | + for line in path.read_text(errors=\"replace\").splitlines():",
       "probe": "MEASURED 2026-10-04, same probe: identical floors.",
-      "why": "A PROOF for THIS ENVIRONMENT, not in general — the same shape and the same words as ble_visibility.py's four `encoding` entries, which is the precedent I should have matched from the start. Dropping `encoding` is passing None. See the entry above."
+      "why": "A PROOF for THIS ENVIRONMENT, not in general. Dropping `encoding` is passing None. See the entry above."
     },
     {
       "brief": "#6902 (a non-positive host gap is an unmeasured interval, never a 0 ms delivery)",
@@ -6297,22 +6278,6 @@
       "key": "- ap.add_argument(\"--adapter\", default=None, help=\"BlueZ adapter e.g. hci1 (omit = default)\") | + ap.add_argument(\"--adapter\", help=\"BlueZ adapter e.g. hci1 (omit = default)\")",
       "probe": "Built both parsers — one with `default=None`, one with the kwarg dropped — and parsed 8 argv vectors through each: list with and without an adapter, an adapter given as the empty string, pull with and without a session, the adapter before the address, and the two vectors argparse rejects outright. Compared the sorted namespace, or the SystemExit code, each time. 0 of 8 differed. The gate's own run is the second half: the mutant survived the whole capture-host suite, including the CLI tests that read `a.adapter` on a run that omits the flag. Run empirically 2026-11-07.",
       "why": "`default=None` restates argparse's own default. `add_argument` stores None when no `default` is given, so `a.adapter` is None under both forms for every argv, and no observer of `main` can tell them apart. The kwarg stays because it states the intent the help text promises — an omitted adapter means the BlueZ default, not an error. The CONTRAST is the value's journey: mutants that drop the adapter on the way to `list_recordings_ex` or `pull_recording` are killed by `test_the_listing_cli_passes_the_address_and_adapter_through`."
-    }
-  ],
-  "stallsampler.py": [
-    {
-      "class": "no-distinguishing-input",
-      "key": "- frames = [f\"{s.name} ({s.filename.rsplit('/', 1)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]] | + frames = [f\"{s.name} ({s.filename.rsplit('/', )[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]]",
-      "function": "thread_stacks",
-      "probe": "applied each mutant to stallsampler.py by hand and ran the module's own suite (`pytest tests/test_stallsampler.py`, 33 tests) against each: both stayed green. The same pass killed all 17 other survivors #3654 reported, including `[-1]` -> `[+1]` and `[-1]` -> `[-2]` on this very expression, so the suite does observe the segment this line selects. The frames it saw were real `traceback.extract_stack` frames from three shapes of filename: an absolute test path with many separators, the module path of a parked worker thread, and a synthetic `<probe>` name with no separator at all (`test_a_SYNTHETIC_filename_with_NO_directory_still_renders`).",
-      "why": "`maxsplit` cannot reach the value. `s.rsplit('/', n)[-1]` is the text after the last separator for every n >= 1 and for the unbounded default, because the index counts from the end and each larger maxsplit only adds elements to the FRONT of the list. A name with no separator returns a one-element list under all three, and the basename is that element. So no filename distinguishes them. The literal 1 stays because one split is the only split this line needs, which is a cost argument and not a behavioural one. The contrast is the index itself: `[+1]` raises on a separator-less name and `[-2]` returns the directory, and the suite kills both."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- frames = [f\"{s.name} ({s.filename.rsplit('/', 1)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]] | + frames = [f\"{s.name} ({s.filename.rsplit('/', 2)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]]",
-      "function": "thread_stacks",
-      "probe": "applied each mutant to stallsampler.py by hand and ran the module's own suite (`pytest tests/test_stallsampler.py`, 33 tests) against each: both stayed green. The same pass killed all 17 other survivors #3654 reported, including `[-1]` -> `[+1]` and `[-1]` -> `[-2]` on this very expression, so the suite does observe the segment this line selects. The frames it saw were real `traceback.extract_stack` frames from three shapes of filename: an absolute test path with many separators, the module path of a parked worker thread, and a synthetic `<probe>` name with no separator at all (`test_a_SYNTHETIC_filename_with_NO_directory_still_renders`).",
-      "why": "`maxsplit` cannot reach the value. `s.rsplit('/', n)[-1]` is the text after the last separator for every n >= 1 and for the unbounded default, because the index counts from the end and each larger maxsplit only adds elements to the FRONT of the list. A name with no separator returns a one-element list under all three, and the basename is that element. So no filename distinguishes them. The literal 1 stays because one split is the only split this line needs, which is a cost argument and not a behavioural one. The contrast is the index itself: `[+1]` raises on a separator-less name and `[-2]` returns the directory, and the suite kills both."
     }
   ],
   "qc_child.py": [
@@ -6797,7 +6762,7 @@
       "class": "no-distinguishing-input",
       "key": "- with open(tmp, \"w\", encoding=\"utf-8\") as fh: | + with open(tmp, \"w\", encoding=None) as fh:",
       "probe": "Planted both mutants by hand and ran tests/test_seal_anchor.py: 53 passed on each (2026-12-10). `encoding=None` resolves to the locale codec, which is UTF-8 on this box and in CI, so no input distinguishes them here. The explicit encoding is a portability guard for a non-UTF-8 locale, which a test inside this process cannot reproduce.",
-      "why": "The record is ASCII whatever the input: `json.dump` leaves `ensure_ascii` at its default, so every non-ASCII character reaches the file as a `\\uXXXX` escape. The two forms can only differ under a locale codec that is not ASCII-compatible, and the sibling claim on `ble_visibility.py` holds the same line for the same reason."
+      "why": "The record is ASCII whatever the input: `json.dump` leaves `ensure_ascii` at its default, so every non-ASCII character reaches the file as a `\\uXXXX` escape. The two forms can only differ under a locale codec that is not ASCII-compatible."
     },
     {
       "class": "no-distinguishing-input",

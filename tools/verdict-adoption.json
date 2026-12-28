@@ -232,6 +232,11 @@
    },
    "note": "wave 2: consistency_verdict() over self_consistency()'s two pre-stated bands (|mean SpO2 - trailer avg| <= 1, |n - total_seconds| <= max(2, 2 %)) \u2014 criterion = bands violated <= 0 with each band and value in result \u00b7 PASS \u00b7 FAIL (the notes are the reason) \u00b7 NOT_RUN no valid trailer; population = samples, None SpO2 excluded; the sample is the synthetic .dat"
   },
+  "capture-host/probe_box.py": {
+   "bin": "word-only",
+   "status": "exempt",
+   "reason": "the shared checks of the owner probes: it maps the status words to exit codes and decides nothing; the emitting producers are capture-host/probe_find_time.py and capture-host/probe_two_radios.py (both adopted)"
+  },
   "capture-host/probe_find_time.py": {
    "bin": "decides",
    "status": "adopted",
@@ -527,6 +532,10 @@
    "status": "exempt",
    "reason": "a TEST file; its only verdict word is the literal \"QC-VERDICT\" inside the guard that asserts solid_night reads no QC object \u2014 the string must be the one production writes, so rewording it would weaken the guard rather than fix a claim"
   },
+  "capture-host/tests/test_nightqc_pooled_and_constant.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tests/test_nightqc_verdicts.py": {
    "bin": "test",
    "status": "exempt"
@@ -738,6 +747,11 @@
     ]
    },
    "note": "ADOPTED on arrival 2026-11-02: does moving the mutmut pin change the mutant set, so that baselined survivors stop addressing the mutants they were baselined against? requirements-dev.txt's own comment demands that comparison before a pin move and no committed tool performed one, so each mover wrote a throwaway probe. criterion = modules_whose_named_mutant_set_moved == 0, pre-stated in mutation_set.CRITERION and the same sum --diff exits 1 on. The population is the gate's own module list (tools/mutate.py modules()), minus the owner-declared MODULE exclusions of tools/mutate-exclusions.json, which no survivor is baselined against; --all puts them back. PASS the two versions differ and no module's named set moved \u00b7 FAIL at least one moved, named \u00b7 NOT_RUN neither side enumerated a module, which examined nothing \u00b7 NOT_APPLICABLE both sides ran ONE version, so the comparison says nothing about a pin move and must not read as a pass \u00b7 UNKNOWN refused, because a side is not an artifact, names no tree commit, or names a different tree than the other \u2014 a source edit between the two runs moves every module, so an unattributable difference is a broken premise and never a finding. The names come from mutmut's own combining pass (mutate_file_contents), which is the only enumeration a survivor can be keyed to: measured 2026-11-02 on capture.py, the cheap create_mutations call counts 24151 mutations against 23539 named mutants. Sampled with --verdict-sample, which is canned and runs no mutmut."
+  },
+  "capture-host/tools/probe_legs.py": {
+   "bin": "word-only",
+   "status": "exempt",
+   "reason": "the self-test legs of the owner probes: it calls the verdict builder of the probe under test and compares the status word; it publishes no verdict and decides nothing; the emitting producers are capture-host/probe_find_time.py and capture-host/probe_two_radios.py (both adopted)"
   },
   "capture-host/tools/probe_radioclock_equiv.py": {
    "bin": "decides",
@@ -987,6 +1001,18 @@
     ]
    },
    "note": "the CONSUMER the ADEV-curve residue said was owed before the curve shipped (2026-09-21-adev-curve-not-exported-by-either-node): it RE-DERIVES the published slope from the published curve (log-log OLS over exactly those points) and looks for a KNEE by fitting each half of the ladder. Criterion: the published slope must be the fit over the published curve within 1.96\u00b7slopeSE \u2014 FAIL names both numbers; a KNEE is SHORTFALL (the headline held, a named sub-population \u2014 one half of the ladder \u2014 did not), never FAIL; an export carrying no curve (pre-2026-09-22) is NOT_RUN, never a pass. 19 plants; the cmd is a scratch \u03c4\u207b\u00b9 ladder, corpus-free."
+  },
+  "tools/af-run-rule-study.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/af-run-rule-study.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for gate `af-run-rule-study`: the count of plan gates (R1 benefit, R2 cost for records, R3 cost for windows) that a run rule for the AF screen of ECGDex misses on two open sets. Population = records read of records expected, so a partial set reads UNKNOWN and never PASS; too few base alarms read UNDERPOWERED; no set named is NOT_RUN with exit 2. The tool changes no code under test and writes no file. scope: internal."
   },
   "tools/af-screen-rhythm-study.mjs": {
    "bin": "decides",
@@ -2260,6 +2286,42 @@
     ]
    },
    "note": "emits one tepna.verdict/1 for each family of OxyDex event indices on each primary set (gate `oxydex-event-study-<family>-<set>`): the count of pre-stated gates that the shipped hypoxic burden, periodic-breathing index, Cheyne-Stokes score and clustering index miss against the event scoring of a sleep laboratory. The method is in the pre-statement of the study; the tool opens no record before that text holds its stamps. Population = records scored of records expected, so a partial set reads UNKNOWN and never PASS. The sample reads made-up numbers. The tool changes no code under test and writes no file. scope: internal."
+  },
+  "tools/oxydex-psga-control.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/oxydex-psga-control.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "The control of gate B1 of tools/oxydex-psga-read.mjs, on sets whose stage labels are known to sit right. The labels as they are must pass the gate, and the same labels 5 epochs late and 5 epochs early must miss its shift condition. Two arms of 3 epochs decide no pass: they set how small an error of the labels the gate can claim to see. PASS when no condition is missed, FAIL when one is, UNDERPOWERED below 100 nights, and UNKNOWN when a folder is not as the text says. The sample reads made-up nights. The tool opens no file of a set until the stamped text names its bytes."
+  },
+  "tools/oxydex-psga-read.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/oxydex-psga-read.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "Gate B1 of one pre-stated read of the OxyDex stage network on PSG-Audio: over label shifts of 20 epochs to each side, the pulse of wake must stand above the pulse of sleep most near a shift of zero, over all epochs and in each half of the nights. PASS when no condition is missed, FAIL when one is, UNDERPOWERED below 100 nights, and UNKNOWN when the folder holds another count of records than the text says. The network read runs only after PASS and has no pass line. The sample reads made-up nights. The tool opens no record until the stamped text names its bytes."
+  },
+  "tools/oxydex-solo-nights-read.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/oxydex-solo-nights-read.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "One pre-stated read of the OxyDex stage network on Challenge 2018, each night scored alone, beside the stored mean of the same networks from batches. PASS when the pooled kappa of the two arms differs by 0.010 or less, FAIL above it, and UNKNOWN with its step when the pre-stated order stops the read. The tool opens no table until the stamped text names its bytes."
   },
   "tools/sladit-agreement.mjs": {
    "bin": "decides",

@@ -181,6 +181,12 @@
   }
   const _hasRmssd = (x) => x._rmssd > 0;
   const _hasSdnn = (x) => x._sdnn > 0;
+  /* A DISPERSION OF 0 IS NO READING (board #19306, #27766). A vendor writes 0 for a value that it did not
+     take. The rolling windows and the page already refuse such a cell through the two helpers above.
+     The columns of one row accepted it, so one file gave two answers. The raw 0 stays in the row. This
+     name says why the values that follow it are absent. `null` = neither cell is 0. */
+  const HRV_DISPERSION_REASON = 'zero-dispersion';
+  const _dispersionReason = (x) => (x._rmssd === 0 || x._sdnn === 0 ? HRV_DISPERSION_REASON : null);
   const _hasStress = (x) => Number.isFinite(x._stress);
   const _hasPnn50 = (x) => Number.isFinite(x._pnn50);
   const _hasAri = (x) => Number.isFinite(x.d_ari);
@@ -1349,7 +1355,8 @@
          1000 times apart. Such a row has no CV, and this field lets the page give the reason. */
       r._cvUnitDoubt = _hasCv && _cvRRq.assumedMs && !_cvSdQ.assumedMs;
       r.d_cv_calc = _hasCv && !r._cvUnitDoubt ? (_cvSdQ.valueS / _cvRRq.valueS) * 100 : NaN;
-      r.d_rmssd_sdnn = _all(r._rmssd, r._sdnn) && r._sdnn ? r._rmssd / r._sdnn : NaN;
+      r._dispersionReason = _dispersionReason(r);
+      r.d_rmssd_sdnn = _hasRmssd(r) && _hasSdnn(r) ? r._rmssd / r._sdnn : NaN;
       r.d_se_div = _hasSubj ? Math.abs(r._stress - r._energy) : NaN;
       r.d_lnrmssd = r._rmssd > 0 ? Math.log(r._rmssd) : NaN;
       // Baevsky SI — Mode/MxDMn guarded to SECONDS via the SAME DexUnits.guardBaevsky /
@@ -1440,18 +1447,18 @@
       // test stays (Tern #25508).
       r.d_ans_load = r._sns > 0 && r._stress > 0 && r._psns > 0 && r._energy > 0 ? (r._sns * r._stress) / (r._psns * r._energy + 1) : NaN;
       r.d_coh_energy = _hasSubj ? (r._coherence * r._energy) / 100 : NaN;
-      r.d_pti = _hasSubj && _all(r._rmssd) ? (r._psns * r._rmssd) / 100 : NaN;
+      r.d_pti = _hasSubj && _hasRmssd(r) ? (r._psns * r._rmssd) / 100 : NaN;
       r.d_incoherent_stress = r._coherence > 0 && _all(r._stress) ? r._stress * (100 / r._coherence) : NaN;
-      r.d_vei = r._hr > 0 && _all(r._rmssd) ? r._rmssd / r._hr : NaN;
+      r.d_vei = r._hr > 0 && _hasRmssd(r) ? r._rmssd / r._hr : NaN;
       // §3: the old guard `(hf + psns*10 + 0.001)` is ALWAYS truthy (the +0.001 sees to that), so with the
       // spectrum absent this evaluated to a real-looking 0. Gate on the spectral inputs being present.
       r.d_sdi = _hasLfHf && _all(r._sns, r._psns) ? (r._lf + r._sns * 10) / (r._hf + r._psns * 10) : NaN;
       // ── Poincaré SD1 / SD2 ──
-      r.d_sd1 = _all(r._rmssd) ? r._rmssd / Math.sqrt(2) : NaN;
+      r.d_sd1 = _hasRmssd(r) ? r._rmssd / Math.sqrt(2) : NaN;
       /* Brennan 2001 (10.1109/10.959330): SD2² = 2·SDNN² − SD1². ∅ No RR series gives a negative
          value here, so a pair that does is inconsistent input, and `Math.max(0, …)` published a
          measured SD2 of 0 for it. `Math.sqrt` of a negative is NaN, which is this node's absence. */
-      const sd2sq = _all(r._sdnn) ? 2 * r._sdnn * r._sdnn - r.d_sd1 * r.d_sd1 : NaN;
+      const sd2sq = _hasSdnn(r) ? 2 * r._sdnn * r._sdnn - r.d_sd1 * r.d_sd1 : NaN;
       r.d_sd2 = Math.sqrt(sd2sq);
       r.d_sd1_sd2 = r.d_sd2 > 0 ? r.d_sd1 / r.d_sd2 : NaN;
 
@@ -1497,7 +1504,7 @@
       r.d_efc = r._energy > 0 && r._focus > 0 && r._coherence > 0 ? (r._energy * 0.4 + r._focus * 0.3 + r._coherence * 0.3) / 100 : NaN;
 
       // ── Cardiac Resilience Score ──
-      r.d_crs = r._stress > 0 && _all(r._coherence, r._rmssd, r._pnn50) ? (r._coherence * r._rmssd * r._pnn50) / (r._stress * 1000 + 0.001) : NaN;
+      r.d_crs = r._stress > 0 && _hasRmssd(r) && _all(r._coherence, r._pnn50) ? (r._coherence * r._rmssd * r._pnn50) / (r._stress * 1000 + 0.001) : NaN;
 
       // ── RSA Power Proxy ── (§3: an absent HF divided into a real meanRR yielded a confident 0)
       r.d_rsa = meanRR_s > 0 && r._hf > 0 ? r._hf / (meanRR_s * meanRR_s) : NaN;
@@ -1531,7 +1538,7 @@
       // ── PNS Efficiency Index ──
       // PNS Efficiency: NaN when pNN50 < 1% — low pNN50 collapses denominator toward ε,
       // producing paradoxically HIGH values on worst stress days (confirmed: 8 days in dataset).
-      r.d_pns_eff = _all(r._rmssd, r._sdnn, r._pnn50) && r._pnn50 >= 1 && r._sdnn > 0 ? r._rmssd / (r._sdnn * (r._pnn50 / 100)) : NaN; // Finding 4: gate the row's OWN rMSSD too — a null numerator coerces `null / positive === 0`, surfacing a fabricated green 0.00 for a metric never recorded (mirror d_otr's _all(...))
+      r.d_pns_eff = _hasRmssd(r) && _hasSdnn(r) && _all(r._pnn50) && r._pnn50 >= 1 ? r._rmssd / (r._sdnn * (r._pnn50 / 100)) : NaN; // Finding 4: gate the row's OWN rMSSD too — a null numerator coerces `null / positive === 0`, surfacing a fabricated green 0.00 for a metric never recorded (mirror d_otr's _all(...))
 
       // ── Overtraining Risk Index ──
       r.d_otr = r._psns > 0 && _all(r._sns, r._pnn50) && r._pnn50 >= 0 ? Math.min(500, (r._sns / (r._psns + 0.001)) * (100 / (r._pnn50 + 0.01))) : NaN;
@@ -1547,7 +1554,7 @@
       // morning reading; the factor is then absent, and the adjusted value with it.
       const mHour = r._date instanceof Date ? r._date.getUTCHours() : null;
       const circAdj = _hrvIsAllNight(r) ? 1.0 : mHour == null ? null : mHour < 10 ? 1.08 : mHour > 16 ? 0.95 : 1.0;
-      r.d_rmssd_circ = circAdj != null && _all(r._rmssd) ? r._rmssd / circAdj : NaN;
+      r.d_rmssd_circ = circAdj != null && _hasRmssd(r) ? r._rmssd / circAdj : NaN;
       r.d_all_night = _hrvIsAllNight(r); // consumers (view filter, band gating) read THIS, not the hour
 
       // ── NN50 estimate ──
@@ -2358,17 +2365,17 @@
       // absent; SD1/SD2 derived from rMSSD/SDNN (same formula as computeDerived); vendor black-box composites
       // ride under composites.meta{derived,tier:'experimental'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
-        /* ∅ HI-2 (Tern batch 184 F2): ONE ANSWER ON BOTH SURFACES. A 0 ms rMSSD or SDNN is a legal
-           reading (report 194), and the row derives SD1 and SD2 from it. The export required a
-           positive value, so it wrote null with no reason beside the row's 0. */
-        var sd1 = typeof r._rmssd === 'number' && isFinite(r._rmssd) && r._rmssd >= 0 ? r._rmssd / Math.SQRT2 : null;
+        /* ∅ ONE ANSWER ON BOTH SURFACES (HI-2, then board #27766). The row refuses SD1 and SD2 over an
+           rMSSD or SDNN of 0, so the export does the same, and `dispersionReason` names it. Report 194 D1
+           called the 0 a legal reading. The later rule of board #19306 replaces that. */
+        var sd1 = typeof r._rmssd === 'number' && isFinite(r._rmssd) && _hasRmssd(r) ? r._rmssd / Math.SQRT2 : null;
         /* §∅ — THE CLAMP IN THE OTHER HALF OF THIS NODE IS A REFUSAL. `computeDerived` derives the
            same Brennan 2001 quantity and lets `Math.sqrt` answer NaN for a negative radicand, because
            no RR series gives one: a pair that does is inconsistent input. `Math.max(0, …)` here
            published a measured SD2 of 0.00 for that pair, beside a real SD1 — the impossible pair
            (SD2 < SD1) the DSP refuses to print, on the bus the Integrator and a reloaded export
            read. A negative radicand is this road's absence, never a measured zero. */
-        var sd2sq = sd1 != null && typeof r._sdnn === 'number' && isFinite(r._sdnn) && r._sdnn >= 0 ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
+        var sd2sq = sd1 != null && typeof r._sdnn === 'number' && isFinite(r._sdnn) && _hasSdnn(r) ? 2 * r._sdnn * r._sdnn - sd1 * sd1 : null;
         var sd2 = sd2sq != null && sd2sq >= 0 ? Math.sqrt(sd2sq) : null;
         var m = {
           tMs: r._tMs,
@@ -2395,6 +2402,8 @@
              sits beside the row; this says why the row's VALUES do not stand. The two are different
              questions, and a reader that cannot tell them apart reads a refusal as a missing file. */
           valueReason: typeof r._valueReason === 'string' && r._valueReason ? r._valueReason : null,
+          // Why SD1 or SD2 is null beside a raw rMSSD or SDNN of 0. Null when neither is 0.
+          dispersionReason: _dispersionReason(r),
           /* Why the pNN50 alone is null beside a standing rMSSD (HRV_PNN50_REASONS), and the share
              of the record the upstream's artefact gate kept. Both ride on every measurement, null
              when there is nothing to state, so an absent key is never read as a clean one. */

@@ -37,6 +37,7 @@ from writers import (
     append_pmd_negotiation,
     capture_filename,
     writer_health,
+    canonical_devices,
     missing_identity,
     night_dir,
     open_sample_writers,
@@ -1334,6 +1335,10 @@ def note_data(name: str, mono: float) -> None:
     on the read count: since 2026-11-17 their fake clock advances once per loop step, through
     `tests/test_capture_runners.py _stepping_clock`."""
     _LAST_DATA[name] = mono
+
+
+#: Busy scans in a row after which the watchdog says once that its deafness check has no answer.
+_BUSY_ROUNDS_WARN = 3
 
 
 def radio_looks_deaf(seen: int, connected_any: bool, consecutive_silent: int, min_silent_rounds: int = 2) -> bool:
@@ -5681,12 +5686,15 @@ async def run_polar(dev: dict, root: str):
                             # `pmd_started`, not `started`: that name already holds a datetime in this scope
                             pmd_started = False
                             transient = False
-                            for cmd, how in (
-                                (pmd.build_start(meas, settings, _prefer), "negotiated"),
-                                (pmd.START.get(meas), "fixed"),
+                            for cmd, how, asked in (
+                                (pmd.build_start(meas, settings, _prefer), "negotiated", {}),
+                                (pmd.START.get(meas), "fixed", pmd.fixed_settings(meas)),
                             ):
                                 if not cmd:  # pragma: no cover — every requested stream is a known measurement,
                                     continue  # for which build_start() and START[meas] both return a command.
+                                # The fixed command names its own rate and range, so the menu no longer says
+                                # what this stream runs at.
+                                used_fs = asked.get(0x00, [used_fs])[0]
                                 ack = await _ctrl(cmd)
                                 st = ack[3] if len(ack) >= 4 else pmd.NO_ACK
                                 # `already_streaming` is NOT proof that the data will reach US. The H10 serves
@@ -5815,7 +5823,7 @@ async def run_polar(dev: dict, root: str):
                                 # over a 250 dps session is wrong by eight, and no byte of the file says
                                 # so. The line is unconditional: a native stream reports 1 and says it is
                                 # native, which is the one reading nobody has to re-derive later.
-                                stream_scale[meas], scale_source = pmd.axis_scale_source(meas, settings)
+                                stream_scale[meas], scale_source = pmd.axis_scale_source(meas, settings, asked)
                                 log.info(
                                     "%s: %s raw-to-physical factor %.6g per LSB — %s; the device states %s",
                                     name,
@@ -6302,72 +6310,90 @@ async def run_muse_athena(dev: dict, root: str):
                     arrival, mono = _now(), _time.monotonic()
                     last_rx[0] = mono
                     note_data(name, mono)
-                    pkt, why = muse_athena.tokenise(raw)
                     first_ns = last_ns = None
                     # NULL, never 0, for a frame that did not tokenise: `tokenise` refuses a packet with
                     # no records as "no-record", so a decoded packet always carries at least one, and a
                     # written 0 claims "this frame carried no samples" about a frame never decoded.
                     n_rec = None
-                    if pkt is not None:
-                        n_rec = len(pkt.records)
-                        # One call per packet: TickClock feeds each record's tick once, in order, and
-                        # reads the header time after a break in the packet counter.
-                        rec_ns = clock.packet(pkt, mono)
-                        first_ns, last_ns = rec_ns[0], rec_ns[-1]
-                        for r, r_ns in zip(pkt.records, rec_ns, strict=True):
-                            gauge = muse_athena.gauge(r)
-                            if gauge is not None:
-                                _set(name, battery=round(gauge.percent), battery_mv=gauge.cell_mv)
-                            eeg = muse_athena.eeg_samples(r)
-                            if eeg is not None:
-                                BUS.push(eeg_key, [row[:MUSE_LIVE_CHANNELS] for row in eeg], MUSE_EEG_HZ, dev_ns=r_ns)
-                                for row in eeg:
-                                    wear.add_eeg(row)
-                            opt = muse_athena.optics4(r)
-                            if opt is not None:
-                                for row in opt:
-                                    wear.add_optics(row)
-                                if not ppg_live[0]:
-                                    BUS.register(
-                                        ppg_key,
-                                        f"PPG ({name})",
-                                        "raw",
-                                        muse_athena.OPTICS4_HZ,
-                                        muse_athena.OPTICS4_CHANNELS,
-                                        muse_athena.OPTICS4_LABELS,
-                                        device=name,
-                                    )
-                                    ppg_live[0] = True
-                                BUS.push(ppg_key, opt, muse_athena.OPTICS4_HZ, dev_ns=r_ns)
-                            mot = muse_athena.motion(r)
-                            if mot is not None:
-                                if not mot_live[0]:
-                                    BUS.register(
-                                        mot_key,
-                                        f"Motion ({name})",
-                                        "raw",
-                                        muse_athena.MOTION_HZ,
-                                        muse_athena.MOTION_CHANNELS,
-                                        muse_athena.MOTION_LABELS,
-                                        device=name,
-                                    )
-                                    mot_live[0] = True
-                                BUS.push(mot_key, mot, muse_athena.MOTION_HZ, dev_ns=r_ns)
-                                # THE RECORD'S OWN INDEX, not the frame counter: the sidecar steps on
-                                # the per-tag counter of the tag it is counting (brief §2.3). Every
-                                # sample of the record shares it, so the writer is told which sample
-                                # opens the record and steps the sidecar one time for it.
-                                for k, row in enumerate(mot):
-                                    mot_wr.write_muse_motion(arrival, r_ns, r.index, row, first=k == 0)
-                    # A refused packet is still written: the raw frame is the record, the decode is not.
+                    rec_ns: list = []
+                    raised = None
+                    try:
+                        pkt, why = muse_athena.tokenise(raw)
+                        if pkt is not None:
+                            # One call per packet: TickClock feeds each record's tick once, in order, and
+                            # reads the header time after a break in the packet counter.
+                            rec_ns = clock.packet(pkt, mono)
+                            first_ns, last_ns = rec_ns[0], rec_ns[-1]
+                            n_rec = len(pkt.records)
+                    except Exception as e:  # noqa: BLE001 — counted below, by name
+                        pkt, why, raised = None, f"decoder-error-{type(e).__name__}", e
+                    # THE RAW FRAME GOES FIRST. It is the record, and the decode is not: a refused packet is
+                    # written, and so is a packet that raises in the decoder. Behind the decoder, an error
+                    # there lost the frame, while the stall check read the notification as new data.
                     wr.write_muse(arrival, first_ns, muse_athena.frame_counter(raw), raw)
+                    if pkt is not None:
+                        try:
+                            for r, r_ns in zip(pkt.records, rec_ns, strict=True):
+                                gauge = muse_athena.gauge(r)
+                                if gauge is not None:
+                                    _set(name, battery=round(gauge.percent), battery_mv=gauge.cell_mv)
+                                eeg = muse_athena.eeg_samples(r)
+                                if eeg is not None:
+                                    BUS.push(
+                                        eeg_key, [row[:MUSE_LIVE_CHANNELS] for row in eeg], MUSE_EEG_HZ, dev_ns=r_ns
+                                    )
+                                    for row in eeg:
+                                        wear.add_eeg(row)
+                                opt = muse_athena.optics4(r)
+                                if opt is not None:
+                                    for row in opt:
+                                        wear.add_optics(row)
+                                    if not ppg_live[0]:
+                                        BUS.register(
+                                            ppg_key,
+                                            f"PPG ({name})",
+                                            "raw",
+                                            muse_athena.OPTICS4_HZ,
+                                            muse_athena.OPTICS4_CHANNELS,
+                                            muse_athena.OPTICS4_LABELS,
+                                            device=name,
+                                        )
+                                        ppg_live[0] = True
+                                    BUS.push(ppg_key, opt, muse_athena.OPTICS4_HZ, dev_ns=r_ns)
+                                mot = muse_athena.motion(r)
+                                if mot is not None:
+                                    if not mot_live[0]:
+                                        BUS.register(
+                                            mot_key,
+                                            f"Motion ({name})",
+                                            "raw",
+                                            muse_athena.MOTION_HZ,
+                                            muse_athena.MOTION_CHANNELS,
+                                            muse_athena.MOTION_LABELS,
+                                            device=name,
+                                        )
+                                        mot_live[0] = True
+                                    BUS.push(mot_key, mot, muse_athena.MOTION_HZ, dev_ns=r_ns)
+                                    # THE RECORD'S OWN INDEX, not the frame counter: the sidecar steps on
+                                    # the per-tag counter of the tag it is counting (brief §2.3). Every
+                                    # sample of the record shares it, so the writer is told which sample
+                                    # opens the record and steps the sidecar one time for it.
+                                    for k, row in enumerate(mot):
+                                        mot_wr.write_muse_motion(arrival, r_ns, r.index, row, first=k == 0)
+                        except Exception as e:  # noqa: BLE001 — counted below, by name
+                            why, raised = f"decoder-error-{type(e).__name__}", e
                     _set(name, rows=wr.rows, **writer_health([wr, mot_wr]))
                     if first_ns is not None and drift_record(_DRIFT[name], mono, first_ns / 1e9):
                         _set(name, **drift_fields(_DRIFT[name]))
-                    if pkt is None:
+                    if why is not None:
                         # A REFUSAL IS COUNTED AND NAMED, never left as an empty-looking frame. A night
                         # where the decoder refused every frame used to publish N arrival rows reading
                         # `n_samples 0` and nothing that said the frames were never decoded.
+                        if raised is not None and why not in refused_reasons:
+                            # The first of each kind only: one fault can come with every frame.
+                            log.warning(
+                                "%s: the decoder raised; the raw frame is written all the same", name, exc_info=raised
+                            )
                         refused[0] += 1
                         refused_reasons[why] = refused_reasons.get(why, 0) + 1
                         _set(name, frames_refused=refused[0], refused_reasons=dict(refused_reasons))
@@ -7193,7 +7219,7 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
                     _prev_off,
                     _off,
                 )
-                rtcwr.write(_now(), "reset-suspect", rtc_offset_s=_off)
+                rtcwr.write(_now(), writers.RTC_RESET_EVENT, rtc_offset_s=_off)
             else:
                 if _jumped:
                     # The reading itself stays a `read` row, so the night's drift series keeps
@@ -8319,14 +8345,12 @@ async def run_oxyii(dev: dict, root: str):
                         quiet_why=O2_PLETHA_WHY,
                     )
                 if ppg2wr:
-                    # fs=0 DELIBERATELY. Every reply carries exactly 102 records whatever the poll
-                    # spacing, which is a fixed buffer cap and not a rate (cmd 0x03 caps the same way at
-                    # 250). Declaring a rate we have not measured would put a fabricated number on the
-                    # card and into stream_health's weak/stall arithmetic; 0 means "irregular", which is
-                    # what it is until somebody measures it.
-                    # Labels are the DEVICE ORDER, not the wavelengths. The SDK calls these IR and RED;
-                    # that is a vendor-header claim we have not measured, and a monitor card is a bad
-                    # place to publish a guess (see oxyii "WHICH-IS-WHICH" for the test that settles it).
+                    # fs=0 DELIBERATELY. The ring stamps no sample and a reply holds at most 102 records, so
+                    # the rows per second follow the poll of this host. The stream itself runs at about
+                    # 200 Hz (oxyii). A declared 200 would make stream_health call a slow poll a weak
+                    # sensor; 0 means "irregular".
+                    # Labels are the DEVICE ORDER, as in the file. Channel 0 is the infrared light and
+                    # channel 1 the red light (see oxyii "WHICH IS WHICH").
                     BUS.register(
                         "o2ppg2w", "Raw 2-wavelength (O2Ring)", "raw", 0, chans=2, labels=("ch0", "ch1"), device=name
                     )
@@ -10164,6 +10188,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
     consecutive = cycles = silent = healthy_run = failovers = 0
     unanswered = 0  # power-cycles bluetoothctl never answered: refunded from `cycles`, but only so far
     deaf_restarts, deaf_day = 0, None  # deafness-rung restart budget, reset each day
+    busy_rounds = 0  # scans in a row that another scan kept from listening
     distress_fired = False  # rising-edge latch for the adapter-level distress log (once per episode)
     absent_fired = False  # the same latch for the ABSENT-pin cause: one line per episode
     unlisted_run = 0  # consecutive polls on which BlueZ lacked the pinned radio that the kernel has
@@ -10332,7 +10357,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
             # and it is also the only state where probing cannot contend with our own connects.
             connected_any = any(d["connected"] for d in devs)
             if connected_any:
-                silent = 0
+                silent = busy_rounds = 0
             else:
                 refused = ""
                 try:
@@ -10349,10 +10374,24 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     # and the text names it.
                     if n_seen == 0 and found is not None and found.refused:
                         refused = f" — the scan did not start: {found.refused}"
-                        n_seen = -1 if found.busy else 0
+                        if found.busy:
+                            n_seen = -1
+                            # A SCAN THAT STAYS BUSY FOR HOURS adds no silent round, so nothing else would
+                            # say that this rung cannot answer (Tern #23630). ONE warning and no restart:
+                            # another program can hold the scan, and a restart would break its work.
+                            busy_rounds += 1
+                            if busy_rounds == _BUSY_ROUNDS_WARN:
+                                log.warning(
+                                    "watchdog: %d scans in a row heard nothing because another scan holds the "
+                                    "radio (%s) — the deafness check cannot answer until that scan ends",
+                                    busy_rounds,
+                                    found.refused,
+                                )
                 except Exception as e:
                     n_seen = -1  # a failed PROBE is not evidence about the radio
                     log.debug("watchdog: deafness probe failed: %r", e)
+                if n_seen >= 0:
+                    busy_rounds = 0  # this scan listened, so the row of busy scans ended
                 if n_seen == 0:
                     silent += 1
                     log.warning(
@@ -12121,7 +12160,7 @@ def _cpap_stream_watch_row(cfg, root, night_name):
     import cpap_live
     import cpap_stream_watch
 
-    therapy = None
+    therapy, therapy_limit = None, False
     unreachable = None
     recoveries = []
     rows = []
@@ -12136,6 +12175,11 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # The EDF side below is cut at the SAME bounds, so the numerator and the denominator describe
         # the same stretch of time.
         therapy = cpap_stream_watch.therapy_minutes(text, since_ms=_since, until_ms=_until)
+        if therapy is None:
+            # Failed polls dominate an ordinary day with the machine off. The minutes that WERE observed
+            # still prove a capture that never started, and `assess` is told that they are a limit.
+            therapy = cpap_stream_watch.therapy_lower_limit(text, since_ms=_since, until_ms=_until)
+            therapy_limit = therapy is not None
         # WHY the journal could not be read, when it knows. Read from the SAME text so the reason
         # always describes the night the number came from — reading it separately would let the two
         # drift apart on a journal that rotated in between.
@@ -12210,6 +12254,8 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # is the one that knows: `_night_window_ms` fixed the bounds just above, and both halves
         # were cut at them. An unparseable name has no bounds, and then the sum is the whole journal.
         window_note="the whole journal" if _since is None else "the night, noon to noon",
+        therapy_lower_limit=therapy_limit,
+        stream_unread=cpap_stream_watch.headers_not_read(headers, since_ms=_since, until_ms=_until),
     )
     out["wedge_recoveries"] = recoveries
     return out
@@ -12827,7 +12873,13 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             # the kernel only on its own terms, which is the retention `mallinfo2` cannot even see
             # (`ext:wren-pr/to-kestrel-rss.md`). A child's peak leaves with the child. The batch shape
             # is deliberate: `qc_child` explains why a SECOND spawn per poll is not available here.
-            if jobs:
+            stitched = stitch_31d.stitch_dir_from_cfg(cfg, os.path.dirname(captures))
+            # A STITCH THAT FAILED IS WORK TOO (Tern #23726, read 29 P1): without this, a poll with no night to
+            # judge never tried it again. The question is a few small reads; the answer is seldom yes.
+            work = bool(jobs)
+            if not work:
+                work = await asyncio.to_thread(stitch_31d.stitch_due, captures, stitched, _t)
+            if work:
                 for r in await _qc_offload(
                     qc_child.audit_and_compose,
                     jobs,
@@ -12838,11 +12890,14 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
                     # WHERE THE STITCH WRITES, RESOLVED HERE. The child takes paths and plain data, so
                     # the config read stays in this process; `qc.stitch_dir` lets a box put 35 GB of
                     # derived output on another volume than its captures.
-                    stitch_31d.stitch_dir_from_cfg(cfg, os.path.dirname(captures)),
+                    stitched,
+                    captures,
                     deps=(loss_audit.write_night, solid_night.write_night),
                     record="loss",
                 ):
-                    if _publish_loss(r):
+                    if "stitch" in r:
+                        _publish_stitch(r["stitch"])
+                    elif _publish_loss(r):
                         await _announce_solid(captures, r["night"], r["solid"], notifier)
             # AFTER a failed audit too. When this ran in-process an audit that raised left the loop by
             # exception and took the pending statement with it, so the morning card kept a verdict about
@@ -12851,6 +12906,22 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             await _solid_pending(captures, every, active, cfg, settle, commit)
         except Exception:  # noqa: BLE001 — one bad night must not stop the poller
             log.warning("loss-audit: poll failed", exc_info=True)
+
+
+def _publish_stitch(s: dict) -> None:
+    """The 31-day stitch of one poll, in the journal and in `STATUS["stitch"]`.
+
+    A failure was a value that no one read (Tern #23726, read 29 P1): the child has no handler for this
+    logger, and the parent dropped the row. The outputs are then absent or of an older set of nights."""
+    STATUS["stitch"] = {**s, "at": _now().isoformat(timespec="seconds")}
+    if s["ok"]:
+        log.info("stitch: the solid nights are stitched for %d tool(s)", len(s["tools"]))
+    else:
+        log.warning(
+            "stitch: failed, so the stitched outputs are not current — %s; the next try is in %.0f h",
+            s["error"],
+            stitch_31d.RETRY_S / 3600,
+        )
 
 
 def _publish_loss(r: dict) -> bool:
@@ -13131,7 +13202,8 @@ async def seal_poller(cfg: dict, root: str):
     # (files/bytes signature) or `retry_sec` passes — otherwise a night that times out would burn a
     # 30-minute child every tick, forever. The hold is published (STATUS.seal.nights[n].held_until)
     # and the night stays unsealed and visible as such; QC's own verdicts are untouched.
-    held: dict[str, tuple[tuple[int, int], float]] = {}  # night -> (signature at the failed attempt, monotonic when)
+    # night -> (signature at the failed attempt, None when the folder could not be read; monotonic when)
+    held: dict[str, tuple[tuple[int, int] | None, float]] = {}
     while not _STOP.is_set():
         await asyncio.sleep(interval)
         try:
@@ -13143,23 +13215,36 @@ async def seal_poller(cfg: dict, root: str):
             nights = [n for n in await asyncio.to_thread(diskguard.list_nights, captures) if n not in active]
             for night in nights[-int(scfg.get("max_nights", 60)) :]:
                 night_dir = os.path.join(captures, night)
-                sig = await asyncio.to_thread(sealbox.night_signature, night_dir)
+                # ONE NIGHT'S ERROR IS THAT NIGHT'S. An error here used to leave the loop, so each later night
+                # stayed without a seal at every poll, and the status named none. It is an UNKNOWN attempt now:
+                # the night is held like the others, with the error as its reason. `sig` is None when the
+                # folder itself could not be read, and a None is held as well.
+                sig, obj = None, None
+                try:
+                    sig = await asyncio.to_thread(sealbox.night_signature, night_dir)
+                except OSError as e:
+                    obj = sealbox.attempt_raised(e)
                 h = held.get(night)
                 if h is not None and h[0] == sig and _time.monotonic() - h[1] < retry_sec:
                     continue  # held: same bytes, window not elapsed
-                # IN A CHILD, never in this process: a 916 MB night measured +1 971 MB peak RSS in the
-                # sealer (sealbox.seal_in_subprocess); the daemon holding every BLE link must not carry it
-                obj = await asyncio.to_thread(
-                    sealbox.seal_in_subprocess,
-                    night_dir,
-                    outbox=outbox,
-                    box_id=box_id,
-                    night=night,
-                    key_dir=key_dir,
-                    cfg=cfg,
-                    version=version,
-                    commit=commit,
-                )
+                if obj is None:
+                    try:
+                        # IN A CHILD, never in this process: a 916 MB night measured +1 971 MB peak RSS in the
+                        # sealer (sealbox.seal_in_subprocess); the daemon holding every BLE link must not carry it
+                        obj = await asyncio.to_thread(
+                            sealbox.seal_in_subprocess,
+                            night_dir,
+                            outbox=outbox,
+                            box_id=box_id,
+                            night=night,
+                            key_dir=key_dir,
+                            cfg=cfg,
+                            version=version,
+                            commit=commit,
+                        )
+                    except Exception as e:  # noqa: BLE001 — named in the entry of the night
+                        log.warning("seal: the attempt for %s raised", night, exc_info=True)
+                        obj = sealbox.attempt_raised(e)
                 entry = {
                     "status": obj["status"],
                     "at": obj["at"],
@@ -13179,7 +13264,7 @@ async def seal_poller(cfg: dict, root: str):
                 else:
                     held.pop(night, None)
                 STATUS["seal"]["nights"][night] = entry
-        except Exception:  # noqa: BLE001 — one bad night must not stop the poller
+        except Exception:  # noqa: BLE001 — a bad poll must not stop the poller
             log.warning("seal: poll failed", exc_info=True)
 
 
@@ -13486,7 +13571,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
             #     `manifest["unenumerated"] = len(unreadable_dirs) + len(truncated_dirs)` unconditionally,
             #     so the value is always an int and a 0 is COUNTED.
             # The manifest also arrives from an in-process `await`, never from storage — which is what
-            # separates this from `ble_visibility`'s series, where the same shape IS a defect because the
+            # separates this from a stored series, where the same shape IS a defect because the
             # records are read back with `json.loads` and a file holds whatever older code wrote. A
             # single-writer guarantee holds in memory and expires at the file boundary.
             # THE PREMISE IS ALREADY PINNED and no new test was added: `test_polar_psftp_client.py`
@@ -14152,7 +14237,9 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
     # Release any association left over from a run that died mid-transfer (SIGKILL, OOM, power cut).
     # `keep_running` restarts this task on any escaping exception, so without this the box could sit
     # associated to a routeless card indefinitely with nothing to explain why Wi-Fi looked occupied.
-    await asyncio.to_thread(cpap_harvest.wifi_down, profile, 30.0, wifi_iface, root)
+    # `wifi_release` and not `wifi_down`: on a box with Wi-Fi as its uplink there is no card to release
+    # here, and a bare teardown took the box off the network at each start of the daemon.
+    await asyncio.to_thread(cpap_harvest.wifi_release, profile, 30.0, wifi_iface, root)
     try:
         await _cpap_loop(
             at_hour,
@@ -14190,14 +14277,14 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
         # WHAT RELEASES IT IS THE SUBMISSION, NOT THE SHIELD. `to_thread` hands the call to the executor
         # before its first suspension, and a submitted job runs whatever happens to the task awaiting it.
         # Measured 2026-10-26 (`2026-10-26-the-shielded-cpap-teardown-has-no-reader`): with a cancellation
-        # already delivered at `finally` entry, `wifi_down` runs once with the shield and once without it,
+        # already delivered at `finally` entry, the teardown runs once with the shield and once without it,
         # while the same probe over a coroutine awaitable runs it once shielded and NEVER bare. So the
-        # shield is inert for this call shape, and correct for the shape a refactor of `wifi_down` into a
+        # shield is inert for this call shape, and correct for the shape a refactor of the teardown into a
         # coroutine would create — keep it, and never copy it onto a bare await in the belief that the
         # await is what carries the guarantee. `suppress(Exception)` leaves the `CancelledError` alone
         # either way, because a `BaseException` is outside its reach.
         with contextlib.suppress(Exception):
-            await asyncio.shield(asyncio.to_thread(cpap_harvest.wifi_down, profile, 30.0, wifi_iface, root))
+            await asyncio.shield(asyncio.to_thread(cpap_harvest.wifi_release, profile, 30.0, wifi_iface, root))
 
 
 _CPAP_FIRED_MARKER = "cpap-therapy-end-fired.json"
@@ -15243,18 +15330,26 @@ async def loop_monitor(period_s: float = 1.0):
             )
 
 
-def _stall_sink(captures: str, settle_s: float):
+def _stall_night(captures: str, settle_s: float):
+    """The night a stall belongs to, asked PER ROW rather than once at arm time.
+
+    The sampler outlives the night boundary: a watch armed at 21:00 is still running when the next
+    night's directory appears, and a night captured at arm time would file every later stall into the
+    wrong one. The sampler counts its cap by this answer, and the row carries it to the sink."""
+    return lambda: _current_night(captures, settle_s, capturing_only=True)
+
+
+def _stall_sink(captures: str):
     """The file half of the stall sampler: one JSON line into `<night>/STALLS.jsonl`.
 
-    It resolves the night PER ROW rather than once at arm time, because the sampler outlives the night
-    boundary — a watch armed at 21:00 is still running when the next night's directory appears, and a
-    path captured at arm time would file every later stall into the wrong night.
+    The row names its night (`_stall_night`). A closing row names the night that LOST the rows, which
+    can be over by then, so the sink must not ask for the current one.
 
     ⚠️ A STALL WITH NOWHERE TO FILE IT STILL REACHES THE JOURNAL. Before the first night directory
     exists there is no file to append to, and a sampler that returned quietly there would lose exactly
     the stalls that happen during start-up — the ones with the most threads doing first-time work.
 
-    It asks for a CAPTURING night and files nothing without one. A night a device still writes is the
+    `_stall_night` asks for a CAPTURING night, and a row with none files nothing. A night a device still writes is the
     only night a stall belongs to. An idle box filed its stalls into the newest finished night, and that
     write kept the finished night active, so the rows and the folder disagreed (board 14000)."""
 
@@ -15265,7 +15360,7 @@ def _stall_sink(captures: str, settle_s: float):
         #: whether it waited on a page fault (residue
         #: `2026-12-08-the-worst-loop-stall-is-a-blocking-frame-and-not-the-parse-it-names`).
         faults = stallsampler.fault_note(row)
-        night = _current_night(captures, settle_s, capturing_only=True)
+        night = row["night"]
         if night is None:
             log.warning(
                 "stall sampler: %.0f ms stall and NO night dir is CAPTURING, so the journal holds it — %s — threads: %s",
@@ -15313,10 +15408,12 @@ async def stall_sampler_watch(cfg: dict, root: str):
     if not scfg.get("enabled", False):
         log.info("stall sampler: OFF — stall_sampler.enabled is false")
         return
+    captures = os.path.join(root, "captures")
     sampler = stallsampler.StallSampler(
         float(scfg.get("threshold_ms", stallsampler.THRESHOLD_MS)),
         int(scfg.get("max_rows", stallsampler.MAX_ROWS)),
         loop_ident=threading.get_ident(),  # this coroutine runs on the loop thread
+        night=_stall_night(captures, float((cfg.get("storage") or {}).get("settle_sec", _NIGHT_SETTLE_S))),
     )
     beat = stallsampler.LoopBeat()
     stop = threading.Event()
@@ -15324,10 +15421,7 @@ async def stall_sampler_watch(cfg: dict, root: str):
         target=sampler.run,
         args=(
             lambda: beat.mono,
-            _stall_sink(
-                os.path.join(root, "captures"),
-                float((cfg.get("storage") or {}).get("settle_sec", _NIGHT_SETTLE_S)),
-            ),
+            _stall_sink(captures),
             stop.is_set,
         ),
         name="stall_sampler",
@@ -15336,7 +15430,7 @@ async def stall_sampler_watch(cfg: dict, root: str):
     th.start()
     log.info(
         "stall sampler: ON — a stall >= %.0f ms writes ONE row naming every thread to "
-        "<night>/STALLS.jsonl (cap %d rows, tick %.0f ms)",
+        "<night>/STALLS.jsonl (cap %d rows a night, tick %.0f ms)",
         sampler.threshold_ms,
         sampler.max_rows,
         sampler.interval_ms,
@@ -16447,14 +16541,40 @@ async def supervise(runner, dev: dict, root: str, notifier: "alerts.Notifier | N
     )
 
 
-def register_runner(device_tasks: dict, tasks: list, addr, new_task) -> None:
+# How long a new runner waits for the runner before it, until it says so. It then keeps waiting: the old
+# runner still holds the one BLE link and the open files of the device, so a start gains nothing.
+_RUNNER_END_SAY_S = 30.0
+
+
+def _note_ending(ending: "dict | None", addr, task) -> None:
+    """Keep a cancelled runner in sight until it is done. `cancel()` only asks: the runner still has to
+    close its files and its link, and `device_tasks` knows it no longer."""
+    if ending is not None and not task.done():
+        ending[addr] = {t for t in ending.get(addr, ()) if not t.done()} | {task}
+
+
+async def start_in_turn(ending: dict, addr, name: str, run) -> None:
+    """Start `run()` after each cancelled runner of this address is done. Two runners on one address use
+    the same file names, and the close of the old one removes a file with no row in it: that file could
+    be the one that the new runner writes, and its writer counted no lost row."""
+    while old := {t for t in ending.get(addr, ()) if not t.done()}:
+        _done, pending = await asyncio.wait(old, timeout=_RUNNER_END_SAY_S)
+        _set(name, last_error="waits for the end of the runner before" if pending else None)
+        if pending:
+            log.warning("%s: the runner before this one has not ended; the new one waits for it", name)
+    await run()
+
+
+def register_runner(device_tasks: dict, tasks: list, addr, new_task, ending: "dict | None" = None) -> None:
     """Record a device's runner by address, cancelling+dropping any incumbent on the SAME address first.
     A device has one BLE link, so it must have one runner: a re-Remember of a running address replaces its
     runner rather than spawning a second that races it. A device with no address is tracked only in `tasks`
-    (it cannot dedupe by key, but such a device is refused upstream anyway)."""
+    (it cannot dedupe by key, but such a device is refused upstream anyway). `ending` keeps the incumbent
+    until it is done, and `start_in_turn` waits on it."""
     old = device_tasks.get(addr) if addr else None
     if old is not None and old is not new_task and not old.done():
         old.cancel()  # its finally closes writers + discards header-only files
+        _note_ending(ending, addr, old)
         if old in tasks:
             tasks.remove(old)
     tasks.append(new_task)
@@ -16462,13 +16582,17 @@ def register_runner(device_tasks: dict, tasks: list, addr, new_task) -> None:
         device_tasks[addr] = new_task
 
 
-def unregister_runner(device_tasks: dict, tasks: list, status_devices: dict, addr) -> None:
+def unregister_runner(
+    device_tasks: dict, tasks: list, status_devices: dict, addr, ending: "dict | None" = None
+) -> None:
     """Stop and drop a device's runner (Forget): cancel the task, remove it from the task list, and clear
     the device's status card — otherwise the orphaned runner keeps reconnecting a device the operator just
-    dropped, re-creating its card every backoff."""
+    dropped, re-creating its card every backoff. `ending` keeps the runner until it is done: a Remember
+    straight after a Forget waits for it."""
     t = device_tasks.pop(addr, None)
     if t is not None:
         t.cancel()
+        _note_ending(ending, addr, t)
         if t in tasks:
             tasks.remove(t)
     for n in [n for n, s in status_devices.items() if s.get("address") == addr]:
@@ -19041,6 +19165,22 @@ async def _cpap_ble_connect(
     return write, recv_frame, disconnect
 
 
+def web_address(wcfg: dict) -> tuple[str, int]:
+    """The host and the port of the monitor page. A config that names no `web.host` gets every
+    interface, as before, and the journal says so: nobody chose that address."""
+    port = int(wcfg.get("port", 8760))
+    host = wcfg.get("host")
+    if not host:
+        host = "0.0.0.0"
+        log.warning(
+            "the config has no web.host: the monitor page listens on every interface (%s:%d). "
+            "Write web.host in the config to choose the address.",
+            host,
+            port,
+        )
+    return host, port
+
+
 async def main():
     global ADAPTER
     ap = argparse.ArgumentParser()
@@ -19071,6 +19211,8 @@ async def main():
             f"{type(cfg).__name__}) — refusing to start with no devices. Restore it from a "
             f"backup; a truncated file here means the box would record nothing all night."
         )
+    for _a in canonical_devices(cfg):  # before anything reads an address
+        log.warning("config: more than one device entry names %s; only the last one records", _a)
     root = cfg["root"]
     # BLE-TRANSPORT-REDESIGN §1.3: load the per-unit capability record and write through from here.
     # Beside status.json by the same convention, because it is the same class of thing — box state
@@ -19218,6 +19360,7 @@ async def main():
     # re-Remember (e.g. changing a stream list) REPLACE the
     # runner instead of spawning a second that fights it for
     # the link, and lets Forget actually stop the runner.
+    runners_ending: dict[str, set[asyncio.Task]] = {}  # address -> cancelled runners that still close
 
     def _spawn(dev: dict):
         # Refuse to capture a device missing identity fields — otherwise capture_filename() emits
@@ -19241,12 +19384,17 @@ async def main():
         else:
             runner = run_polar
         # Supervised: a runner that raises must not take the device down for the night (see supervise()).
-        _t = asyncio.create_task(supervise(runner, dev, root, notifier))
+        addr = dev.get("address")
+        _t = asyncio.create_task(
+            start_in_turn(
+                runners_ending, addr, str(dev.get("name") or addr), lambda: supervise(runner, dev, root, notifier)
+            )
+        )
         TASK_LABELS[id(_t)] = f"{dev.get('name')} runner"
-        register_runner(device_tasks, tasks, dev.get("address"), _t)  # dedupe a re-Remember by address
+        register_runner(device_tasks, tasks, addr, _t, runners_ending)  # dedupe a re-Remember by address
 
     def _forget(address: str):
-        unregister_runner(device_tasks, tasks, STATUS.get("devices", {}), address)
+        unregister_runner(device_tasks, tasks, STATUS.get("devices", {}), address, runners_ending)
 
     publish_device_adapters(cfg)  # which radio each device asks for, and which one it is on (§3.5)
     # BEFORE THE FIRST RUNNER, because a runner opens files. The STARTS row is written about 1 s later,
@@ -19278,7 +19426,7 @@ async def main():
     if wcfg.get("enabled", True):
         import webmon
 
-        host, port = wcfg.get("host", "0.0.0.0"), int(wcfg.get("port", 8760))
+        host, port = web_address(wcfg)
         # CPAP live waveform over BLE: opt-in from the monitor's button. The controller does nothing
         # until op("start"), which gates against wearable capture and needs stored credentials, then
         # pushes flow+pressure onto the SAME bus the wearables use so the existing Live-streams grid
@@ -19377,10 +19525,13 @@ async def main():
     log.info("shutdown: stopping %d task(s)", len(tasks))
     for t in tasks:
         t.cancel()
+    # A runner that a Remember or a Forget cancelled is no longer in `tasks`. It is not cancelled again: a
+    # second cancel lands in its close, and the end of the loop would do just that.
+    closing = [t for old in runners_ending.values() for t in old if not t.done()]
     # asyncio.wait, NOT wait_for(gather): on timeout `wait` REPORTS what is still pending, where
     # wait_for CANCELS the gather — which cancels the children a second time, so by the time the handler
     # looked, the stuck tasks had finished and it named nothing. The naming is the entire point.
-    done, pending = await asyncio.wait(tasks, timeout=_SHUTDOWN_PHASE_S)
+    done, pending = await asyncio.wait([*tasks, *closing], timeout=_SHUTDOWN_PHASE_S)
     for t in done:
         with contextlib.suppress(BaseException):
             t.exception()  # retrieve it, so asyncio does not warn about it at GC

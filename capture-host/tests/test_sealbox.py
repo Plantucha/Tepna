@@ -282,7 +282,7 @@ def test_extra_info_reads_each_fact_from_where_it_lives_and_nulls_the_rest():
         "Tepna-Research-Consent": "null",
         "Tepna-Seal-Revision": "2",
     }
-    assert "24:AC" not in json.dumps(e)  # never a BLE address in the bag
+    assert "AA:BB" not in json.dumps(e)  # never a BLE address in the bag
     e = sealbox.extra_info({}, version=None, commit=None, revision=1)
     assert e["Tepna-Capture-Host-Version"] == "null" and e["Tepna-Capture-Host-Commit"] == "null"
     assert e["Tepna-Device-Inventory"] == "null"
@@ -1194,7 +1194,10 @@ def test_new_files_re_issue_and_the_new_record_names_them_and_holds_no_old_recor
 def test_the_record_holds_no_plain_name_and_the_digest_needs_the_card_key(tmp_path):
     (_kd, _ob, _k, store, night), sp, _sha = _three(tmp_path)
     text = open(sp + ".verdict.json", encoding="utf-8").read()
-    assert "Polar" not in text and "0284" not in text
+    # The record holds random hexadecimal digests: a bare "0284" in one is chance, and it made this test red.
+    # So each text here has a character that no digest holds.
+    leaks = [t for t in (*SEALED, "Polar", "H10", "_0284", "0284_", '"0284"') if t in text]
+    assert leaks == []
     key = sealbox.card_key_for(store, 1)
     want = sorted(hmac.new(key, b"tepna-captured-name:" + n.encode(), hashlib.sha256).hexdigest()[:16] for n in SEALED)
     assert json.loads(text)["result"]["names"] == want == sealbox.captured_names(night, key)

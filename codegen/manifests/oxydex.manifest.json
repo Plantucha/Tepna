@@ -658,7 +658,7 @@
           "formulaNote": "Population-level proxy. ±5 events/hr uncertainty at individual level. Overestimates in CS/central patterns.",
           "compute": { "fn": "expr", "expr": "results.odi4.value * 1.1" },
           "ranges": [
-            { "max": 5,   "label": "No OSA",    "class": "ok" },
+            { "max": 5,   "label": "Below the mild band — does not rule out OSA", "class": "ok" },
             { "max": 15,  "label": "Mild",       "class": "warn" },
             { "max": 30,  "label": "Moderate",   "class": "bad" },
             { "max": null, "label": "Severe",    "class": "bad" }

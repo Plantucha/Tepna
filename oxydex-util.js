@@ -24,14 +24,13 @@
    ════════════════════════════════════════════════════════════════════════ */
 
 // ── csvSafe: prevent Excel formula injection in CSV exports ──
-// biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js calls it (the CSV export path)
 function csvSafe(v) {
   if (v === null || v === undefined) return '';
   var s = String(v);
-  // Prefix dangerous formula chars with a tab (RFC 4180 safe, Excel ignores)
-  if (s.length > 0 && '=+-@\t\r'.indexOf(s[0]) !== -1) s = '\t' + s;
-  // Wrap in quotes if contains comma or newline
-  if (s.indexOf(',') !== -1 || s.indexOf('\n') !== -1 || s.indexOf('"') !== -1) {
+  // Prefix a formula start with a tab, also behind blanks and in the full-width forms a sheet accepts
+  if (/^(?:\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|[\t\r])/.test(s)) s = '\t' + s;
+  // Wrap in quotes if it holds a comma, a line end or a quote
+  if (/[,\n\r"]/.test(s)) {
     s = '"' + s.replace(/"/g, '""') + '"';
   }
   return s;
@@ -48,6 +47,24 @@ function csvSafe(v) {
 // biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js calls it (the CSV export path)
 function csvNum(v) {
   return v == null || typeof v !== 'number' || !isFinite(v) ? '' : v;
+}
+// ── csvCell / csvLine: every cell of the summary CSV passes here (Tern #29172) ──
+/* A number of an imported export can arrive as text, and any text can arrive where a number stood. So the
+   guard reads the VALUE: absent ⇒ empty, a plain number ⇒ unchanged (a negative one keeps its sign and
+   gets no tab), other text ⇒ `csvSafe`.
+   `csvLine` takes an array of cells, or one 'Label,value' string. The label is text of this program and
+   holds no comma, so the FIRST comma ends it and everything behind it is ONE value. */
+function csvCell(v) {
+  if (v == null || (typeof v === 'number' && !isFinite(v))) return '';
+  var s = String(v);
+  if (/^(?:null|undefined|NaN|-?Infinity)$/.test(s)) return '';
+  return /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(s) ? s : csvSafe(s);
+}
+// biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js calls it (the CSV export path)
+function csvLine(entry) {
+  if (Array.isArray(entry)) return entry.map(csvCell).join(',');
+  var at = entry.indexOf(',');
+  return at < 0 ? entry : entry.slice(0, at + 1) + csvCell(entry.slice(at + 1));
 }
 // ── sanitizeFname: strip HTML-dangerous chars from filenames ──
 // biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-render.js calls it
@@ -223,4 +240,38 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   /** @type {any} */ (bl).underfilled = underfilled;
   /** @type {any} */ (bl).refused = refused;
   return bl;
+}
+
+/* OX-6 S1 — the falls that the self-gate left out of an ODI, named beside the rate that lacks them.
+   Empty when the gate left none out. The gate only assumes that such a fall is not real, so the words
+   give the rule and no verdict. A night stored without the reasons names the signal check alone. */
+// biome-ignore lint/correctness/noUnusedVariables: a page global — oxydex-app.js, oxydex-fusion.js, oxydex-render.js and OxyDex.src.html call it
+function oxyFallsLeftOut(odi) {
+  var k = odi ? odi.artifactExcluded : null;
+  if (k == null || !isFinite(k) || k <= 0) return [];
+  var one = function (c, why) {
+    return c > 0 ? [c + (c === 1 ? ' fall' : ' falls') + ' left out: ' + why] : [];
+  };
+  var fast = odi.artifactFastFall;
+  if (fast == null || !isFinite(fast)) return one(k, 'the signal check did not pass');
+  return one(fast, 'faster than 1.5 % per second').concat(one(k - fast, 'weak or lost pulse signal'));
+}
+
+/* THE ONE GATE OF AN ADULT CLASS (#29280). Below 18 the page shows the number and no class, so each helper that
+   writes a grade sends it through here. `none` is what the helper writes for "no class". */
+function _oxyAdult(cls, none) {
+  return typeof window !== 'undefined' && typeof window.upClassOk === 'function' && !window.upClassOk() ? none || '' : cls;
+}
+/* The one ODI-4 band of the hero, the sidebar badge and the phone header: under 5, 5 to 15, and 15
+   events an hour or more. An absent index has no band. */
+function _oxyOdiBand(rate) {
+  return rate == null ? null : rate < 5 ? 'good' : rate < 15 ? 'warn' : 'bad';
+}
+/* The band of an ODI that the falls left out cannot make worse. `null` when the rate reads "good" and the
+   rate with those falls does not, or when a stored night does not say what that rate is. */
+function _oxyOdiShownBand(odi) {
+  var rate = odi && typeof odi.rate === 'number' && isFinite(odi.rate) ? odi.rate : null;
+  var band = _oxyOdiBand(rate);
+  if (band !== 'good' || !(odi.artifactExcluded > 0)) return band;
+  return typeof odi.rateUngated === 'number' && _oxyOdiBand(odi.rateUngated) === 'good' ? band : null;
 }

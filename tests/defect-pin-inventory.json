@@ -224,6 +224,13 @@
       "mechanism": "expected-value",
       "reaimed": "2026-12-08",
       "why": "It counted the printer's old lead `population: ` plus a template hole, which led a stability figure with a coverage word; it now counts the one `root stability: ` lead."
+    },
+    {
+      "file": "tests/dex-tests.js",
+      "quote": "(Tern #26958). This leg used to assert a usable frame with the",
+      "mechanism": "expected-value",
+      "reaimed": "2026-12-25",
+      "why": "It expected a usable frame with the 60 s waveform trend, which the host then ran the event analysis over. It now expects no usable frame, with the 60 s step as the reason."
     }
   ]
 }

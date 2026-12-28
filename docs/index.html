@@ -44,7 +44,7 @@
   "alternateName": "Tepna — the Dex Suite",
   "applicationCategory": "HealthApplication",
   "operatingSystem": "Any (modern web browser)",
-  "softwareVersion": "4.0.0",
+  "softwareVersion": "5.0.0",
   "url": "https://tepna.net/",
   "codeRepository": "https://github.com/Plantucha/Tepna",
   "description": "A fleet of local-only, single-signal physiological analyzers. Read one raw biosignal from a wearable you own — oxygen, heartbeat, pulse, glucose — derive evidence-graded metrics, and fuse across signals. 100% in your browser: no upload, no account.",
@@ -183,6 +183,9 @@ header.nav{position:sticky;top:0;z-index:30;backdrop-filter:blur(14px);backgroun
 .btn-ghost{border-color:var(--border2);color:var(--text2);background:rgba(16,23,34,.5);}
 .btn-ghost:hover{border-color:var(--teal);color:var(--text);}
 /* hero live score readout */
+.hero-note{margin:18px auto 0;font-size:14px;color:var(--text2);}
+.demo-row{margin-top:26px;text-align:center;font-size:14px;line-height:2;color:var(--text2);}
+.demo-row a{color:var(--teal);font-weight:600;}
 .hero-read{display:inline-flex;align-items:center;gap:16px;margin-top:46px;padding:14px 22px;border:1px solid var(--border2);border-radius:16px;background:rgba(16,23,34,.6);backdrop-filter:blur(6px);}
 .hero-read .n{font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;}
 .hero-read .meta{text-align:left;}
@@ -348,6 +351,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
     <h1>Read your <span class="g">nervous system</span> like a weather report.</h1>
     <p class="lede">Small wearables you already own record your body overnight — oxygen, heartbeat, pulse, glucose. Tepna reads the files they write, turns each signal into numbers graded by their evidence, and fuses them in the Integrator.</p>
     <div class="hero-actions"><a href="#devices" class="btn btn-primary">Find your device</a><a href="How to Collect Data.html" class="btn btn-ghost">How to collect data →</a></div>
+    <p class="hero-note"><b>Not a medical device.</b> Tepna does not diagnose or treat any condition.</p>
     <div class="hero-read">
       <div class="bars"><i style="animation-delay:0s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.6s"></i></div>
       <div class="meta"><div class="k">Illustration · no data</div><div class="t">Each number badged by its evidence</div></div>
@@ -372,6 +376,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
     <a class="dev" href="MotionDex.html"><span class="pill">MotionDex</span><canvas class="live-spark" data-k="acc" width="520" height="80"></canvas><h3>Body motion</h3><div class="device-name">Polar Verity Sense · H10 · IMU</div><p>Reads the raw accelerometer for body position and how still you lie.</p><span class="open">Open MotionDex →</span></a>
     <div class="dev" style="display:flex;flex-direction:column;justify-content:center;background:transparent;border-style:dashed;"><h3 style="color:var(--text2)">Wear one, or wear them all.</h3><p style="margin-top:8px">Every device you add gives the read-out one more honest signal to lean on. None are required to begin.</p></div>
   </div>
+  <p class="demo-row"><b>No recording yet?</b> Open a demo with made-up data: <a href="OxyDex.html#demo">OxyDex</a> · <a href="ECGDex.html#demo">ECGDex</a> · <a href="PulseDex.html#demo">PulseDex</a> · <a href="PpgDex.html#demo">PpgDex</a> · <a href="HRVDex.html#demo">HRVDex</a> · <a href="GlucoDex.html#demo">GlucoDex</a> · <a href="CPAPDex.html#demo">CPAPDex</a> · <a href="EEGDex.html#demo">EEGDex</a> · <a href="MotionDex.html#demo">MotionDex</a></p>
 </div></section>
 
 <div class="divider"><canvas id="div2" width="2400" height="128"></canvas></div>
@@ -395,7 +400,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
 </div></section>
 
 <footer><div class="wrap foot-in">
-  <div class="foot-note"><b style="color:var(--text2)">Tepna</b> — the Dex Suite · © 2026 Michal Planicka · Apache-2.0 · v4.0.0
+  <div class="foot-note"><b style="color:var(--text2)">Tepna</b> — the Dex Suite · © 2026 Michal Planicka · Apache-2.0 · v5.0.0
     <div class="foot-links"><a href="How to Collect Data.html">Collect data</a><a href="Science.html">Science</a><a href="Architecture.html">Architecture</a><a href="Glossary.html">Glossary &amp; FAQ</a><a href="Why This Exists.html">About</a><a href="OxyDex.html">OxyDex</a><a href="ECGDex.html">ECGDex</a><a href="PulseDex.html">PulseDex</a><a href="PpgDex.html">PpgDex</a><a href="HRVDex.html">HRVDex</a><a href="GlucoDex.html">GlucoDex</a><a href="CPAPDex.html">CPAPDex</a><a href="MotionDex.html">MotionDex</a><a href="EEGDex.html">EEGDex</a><a href="Integrator.html">Integrator</a><a href="https://github.com/Plantucha/Tepna" target="_blank" rel="noopener">Source on GitHub ↗</a></div>
   </div>
   <div class="foot-note" style="text-align:right">100% on-device · no cloud · Apache-2.0</div>
@@ -504,5 +509,5 @@ dividerWave('div1',7,'#3DE0D0');dividerWave('div2',31,'#58A6FF');
 })();
 </script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v4.0.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v5.0.0</div>
 </body></html>

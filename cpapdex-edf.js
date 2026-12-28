@@ -351,6 +351,13 @@
     var truncated = declaredRecords == null ? partialTail : maxWhole < declaredRecords;
     if (declaredRecords == null) numRecords = maxWhole; // -1 ⇒ compute from file size
     var recordsRead = Math.min(numRecords, maxWhole);
+    /* What the FILE says about its own end. The header count is the word of the device, so a file with that
+       count of records, and no byte more, is whole. More data than the count means that the header is old. */
+    var ending = truncated
+      ? { state: 'interrupted', reason: 'file-cut-short', basis: declaredRecords == null ? 'file-size' : 'device-header' }
+      : declaredRecords > 0 && maxWhole === declaredRecords && !partialTail
+        ? { state: 'complete', reason: null, basis: 'device-header' }
+        : { state: 'unknown', reason: null, basis: null };
 
     // ── identify annotation signals (EDF+) ──
     var annIdx = {};
@@ -417,6 +424,10 @@
        from the first annotation lane of each record. A record whose onset does not parse holds
        `null`, never its index times the record duration. `null` for every other form. */
     var recordOnsets = continuity === 'D' ? [] : null;
+    /* THE ONSET OF THE FIRST RECORD, for each EDF+ form. The header stamp holds whole seconds, so this is
+       where a file states the fraction of its start. `null` when no onset is there to read. */
+    var startOnsetSec = null,
+      startLaneRead = false;
 
     for (var r = 0; r < recordsRead; r++) {
       var p = dataStart + r * bytesPerRecord;
@@ -425,6 +436,10 @@
         if (annIdx[sg]) {
           var annBytes = new Uint8Array(buf, p, spr2 * 2);
           if (recordOnsets && recordOnsets.length === r) recordOnsets.push(talRecordOnset(annBytes));
+          if (edfPlus && r === 0 && !startLaneRead) {
+            startLaneRead = true;
+            startOnsetSec = talRecordOnset(annBytes);
+          }
           var tals = parseTAL(annBytes);
           for (var k = 0; k < tals.length; k++) {
             var cls = classifyAnnotation(tals[k].text);
@@ -476,8 +491,10 @@
          divides into whole records and still falls short of the declared count, the bytes do not say
          where the absent records were (Tern batch 190 F1). */
       partialTail: partialTail,
+      ending: ending,
       continuity: continuity,
       recordOnsets: recordOnsets,
+      startOnsetSec: startOnsetSec,
       recDurSec: recDurSec,
       ns: ns,
       signals: signals,

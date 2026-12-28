@@ -543,7 +543,12 @@
         req.result.createObjectStore(STORE);
       };
       req.onsuccess = function () {
-        resolve(req.result);
+        var db = req.result;
+        // An erase waits for each open connection, so this one closes when an erase asks.
+        db.onversionchange = function () {
+          db.close();
+        };
+        resolve(db);
       };
       req.onerror = function () {
         reject(req.error);

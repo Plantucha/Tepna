@@ -63,6 +63,8 @@ def _sandbox(
     covscope_rc=0,
     covscope_object="PASS",
     adoption_rc=0,
+    astgrep_rc=0,
+    astgrep_installed=True,
     node_present=True,
     adoption_root=None,
 ):
@@ -206,12 +208,16 @@ echo shellcheck >> "{log}"
 exit {shellcheck_rc}
 """,
     )
+    # `node` also runs the ASTGREP leg, so the stub names the leg from the tool it was handed.
     # `node` is the ADOPTION leg's interpreter, and that leg's real run reads a registry outside this
     # lane (tools/verdict-adoption.json, 7 s for the capture-host slice). The stub logs and exits as
     # scripted, so what these tests measure is check.sh's control flow — the bargain every stub here makes.
     _write_exec(
         str(binn / "node"),
         f"""#!/usr/bin/env bash
+case "$1" in
+  */astgrep-gate.mjs) echo astgrep >> "{log}"; exit {astgrep_rc} ;;
+esac
 echo adoption >> "{log}"
 exit {adoption_rc}
 """,
@@ -235,6 +241,13 @@ exit {adoption_rc}
         (adoption_root / "tools").mkdir(parents=True, exist_ok=True)
         for ext in ("mjs", "json"):
             (adoption_root / "tools" / f"verdict-adoption.{ext}").write_text("{}\n")
+        # A stand-in and no read of the real file, so its name is built: the static scan of root reads
+        # (`mutation_diff.root_reads`) takes a whole literal here for a file this suite opens.
+        for stem in ("astgrep-gate",):
+            (adoption_root / "tools" / f"{stem}.mjs").write_text("{}\n")
+        if astgrep_installed:
+            (adoption_root / "node_modules" / ".bin").mkdir(parents=True, exist_ok=True)
+            _write_exec(str(adoption_root / "node_modules" / ".bin" / "ast-grep"), "#!/bin/sh\nexit 0\n")
     env["ADOPTION_ROOT"] = str(adoption_root)
     return env, log
 
@@ -251,7 +264,7 @@ def test_all_green_exits_zero_and_runs_every_observable_blocking_gate(tmp_path):
     assert p.returncode == 0, p.stdout + p.stderr
     # `format` JOINED THE BLOCKING SET on 2026-10-05 (owner: "Add formatter."), so every pin on the
     # gate SHAPE moves with it. Updated deliberately, which is what these pins are for.
-    assert set(ran) == {"ruff", "format", "shellcheck", "pytest", "adoption"}, ran
+    assert set(ran) == {"ruff", "format", "shellcheck", "pytest", "adoption", "astgrep"}, ran
     assert "all gates green" in p.stdout
 
 
@@ -284,7 +297,7 @@ def test_a_failing_pytest_still_reports_the_other_gates(tmp_path):
     assert p.returncode != 0
     # `format` JOINED THE BLOCKING SET on 2026-10-05 (owner: "Add formatter."), so every pin on the
     # gate SHAPE moves with it. Updated deliberately, which is what these pins are for.
-    assert set(ran) == {"ruff", "format", "shellcheck", "pytest", "adoption"}, ran
+    assert set(ran) == {"ruff", "format", "shellcheck", "pytest", "adoption", "astgrep"}, ran
 
 
 def test_every_failing_gate_is_named_in_the_verdict_not_just_the_first(tmp_path):
@@ -882,14 +895,15 @@ def test_a_green_run_writes_the_object_over_EVERY_blocking_child_and_it_reads_PA
         "mypy-ratchet": "PASS",
         "covscope": "PASS",
         "adoption": "PASS",
+        "astgrep": "PASS",
     }
     assert v["result"]["unknown"] == 0 and v["result"]["notRun"] == 0 and v["result"]["fail"] == 0
     # 4 → 5 children with `format` blocking (2026-10-05), 6 with `mypy-ratchet` and 7 with `covscope`
     # (both 2026-10-20, landed from separate PRs — this count is what the two conflicted on), 8 with
-    # `adoption` (2026-11-05). The population is the BLOCKING set, so this equality is the one that
+    # `adoption` (2026-11-05), 9 with `astgrep` (2026-12-26). The population is the BLOCKING set, so this equality is the one that
     # would have caught a leg added to the printout and not to the object. The name no longer carries
     # the number: it went stale twice while the assertion below stayed right.
-    assert v["population"] == {"checked": 8, "eligible": 8, "excluded": 0}
+    assert v["population"] == {"checked": 9, "eligible": 9, "excluded": 0}
     # AT_BASELINE, from the sandbox's clean count. It read NO_COUNT until 2026-10-20, when the default
     # stopped scripting an abort — see `_sandbox`.
     assert v["result"]["advisory"]["mypy"] == "AT_BASELINE"
@@ -1005,8 +1019,8 @@ def test_a_MISSING_TOOL_is_NOT_RUN_for_that_child_and_leaves_the_run_UNKNOWN_nev
     v = _verdict(tmp_path)
     assert v["status"] == "UNKNOWN" and v["result"]["statuses"]["shellcheck"] == "NOT_RUN"
     # 4 → 5 eligible with `format` blocking (2026-10-05), 6 with `mypy-ratchet`, 7 with `covscope`
-    # (both 2026-10-20) and 8 with `adoption`; one tool absent still excludes exactly one.
-    assert v["population"] == {"checked": 7, "eligible": 8, "excluded": 1}
+    # (both 2026-10-20) 8 with `adoption` and 9 with `astgrep`; one tool absent still excludes exactly one.
+    assert v["population"] == {"checked": 8, "eligible": 9, "excluded": 1}
     assert "not installed" in v["reason"]
 
 
@@ -1080,7 +1094,7 @@ def test_a_COMPLETE_interpreter_is_not_refused(tmp_path):
     green sandbox must still run all four blocking gates."""
     p, ran = _run(tmp_path)
     assert p.returncode == 0, p.stdout + p.stderr
-    assert set(ran) == {"ruff", "format", "shellcheck", "pytest", "adoption"}, ran
+    assert set(ran) == {"ruff", "format", "shellcheck", "pytest", "adoption", "astgrep"}, ran
     assert "REFUSED" not in p.stdout + p.stderr
 
 
@@ -1236,10 +1250,12 @@ CI_EVIDENCE = {
     # guards cannot happen here in the harmful direction, and a second job to read a subset of a gate
     # CI already runs would buy nothing. It is declared, in the workflow that runs it.
     "adoption": r"^\s*run: node tools/verdict-adoption\.mjs --check\s*$",
+    # The house rules have one home in CI, the job that runs each local-only step.
+    "astgrep": r"^\s*run: npm run -s verify:astgrep\s*$",
 }
 # The exception, named per leg rather than globbed over every workflow: a pattern searched in every
 # file would let any workflow satisfy any leg, which is a weaker claim than each of the seven above.
-CI_WORKFLOW = {"adoption": "tests.yml"}
+CI_WORKFLOW = {"adoption": "tests.yml", "astgrep": "local-steps.yml"}
 # Every pattern anchors on a `run:` line or on a shell line inside one, so the workflow's prose cannot
 # satisfy it. The file names `ruff`, `pytest` and `check.sh` dozens of times in comments.
 
@@ -1286,7 +1302,7 @@ def test_EVERY_BLOCKING_LEG_OF_check_sh_HAS_A_STEP_IN_CI():
 # the measured case: the step was present, the job was advisory, and a red there informed a reviewer
 # while the merge proceeded (residue `2026-10-20-the-mypy-ratchet-job-is-not-a-required-context`).
 # That job is gone since 2026-11-14, when the ratchet moved onto the `test` job's 3.14 leg, so all
-# eight legs now hold the merge by PLACEMENT. That is when this dimension stops looking obvious and
+# nine legs now hold the merge by PLACEMENT. That is when this dimension stops looking obvious and
 # starts being the only thing that would notice one step moving back out.
 # So each leg names the JOB that must carry its evidence, and each job states WHY it holds a merge.
 #
@@ -1332,6 +1348,7 @@ CI_JOB = {
     "covscope": "test",
     "mypy-ratchet": "test",
     "adoption": "static",
+    "astgrep": "local-steps",
 }
 # Keyed by (workflow, job) and never by the job id alone: BOTH workflows define a job called `test`,
 # and the two are different things — a three-version matrix here, a pure aggregator there.
@@ -1345,6 +1362,7 @@ JOB_PROTECTION = {
     # would keep every assertion in this file green, which is why that test exists beside this table.
     ("capture-host-ci.yml", "test"): ("publishes", "test (py3.14)"),
     ("tests.yml", "static"): ("aggregated-by", "test"),
+    ("local-steps.yml", "local-steps"): ("publishes", "local-steps"),
 }
 
 
@@ -1373,7 +1391,8 @@ def _job_contexts(job_text):
     three contexts, and the required set names them one by one."""
     m = re.search(r"^    name: (.+?)[ \t]*(?:#.*)?$", job_text, re.M)
     if m is None:
-        return []
+        # A job with no `name:` publishes its id. `local-steps` is such a job, and the ruleset requires it.
+        return [job_text.split(":", 1)[0].strip()]
     names = [m.group(1).strip()]
     for ref in re.finditer(r"\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}", names[0]):
         line = re.search(rf"^        {re.escape(ref.group(1))}: \[(.+)\][ \t]*$", job_text, re.M)
@@ -1562,7 +1581,10 @@ def test_the_MATRIX_job_publishes_one_context_PER_VERSION():
         "a trailing comment is not part of a name"
     )
     assert _job_contexts(jobs["changes"]) == ["relevance (capture-host)"]
-    assert _job_contexts("  nameless:\n    runs-on: ubuntu-latest\n") == [], "a job with no name publishes nothing"
+    # It read [] until 2026-12-26. `local-steps` has no name, and its check on a PR is called `local-steps`.
+    assert _job_contexts("  nameless:\n    runs-on: ubuntu-latest\n") == ["nameless"], (
+        "a job with no name publishes its id"
+    )
     assert _job_contexts(_jobs_of("tests.yml")["test"]) == ["test"]
 
 
@@ -1667,7 +1689,9 @@ def test_a_box_with_no_node_reads_NOT_RUN_for_the_slice_and_never_a_PASS(tmp_pat
     assert "adoption" not in ran, "no stub can have run"
     v = _verdict(tmp_path)
     assert v["result"]["statuses"]["adoption"] == "NOT_RUN" and v["status"] == "UNKNOWN"
-    assert v["population"] == {"checked": 7, "eligible": 8, "excluded": 1}
+    # `astgrep` runs under the same node, so the two are absent together.
+    assert v["result"]["statuses"]["astgrep"] == "NOT_RUN"
+    assert v["population"] == {"checked": 7, "eligible": 9, "excluded": 2}
     assert "NOT RUN" in p.stdout
 
 
@@ -1689,3 +1713,37 @@ def test_a_checkout_with_no_registry_convicts_NOTHING_and_prints_that_state(tmp_
     assert p.returncode == 0 and "carries no adoption registry" in p.stdout
     v = _verdict(tmp_path)
     assert v["status"] == "PASS" and v["result"]["statuses"]["adoption"] == "PASS"
+
+
+# ── THE HOUSE RULES ─ `tools/astgrep-gate.mjs` reads every authored module of this lane, and CI holds a
+# merge on it. A counter with no allow-list entry passed this script and failed there (board #28380).
+@pytest.mark.parametrize("rc, status, fails", [(1, "FAIL", 1), (2, "UNKNOWN", 0)])
+def test_the_house_rules_are_a_BLOCKING_child_and_each_code_keeps_its_own_claim(tmp_path, rc, status, fails):
+    """1 is a finding. 2 is "nothing was examined". The two stop the run, and only the first is a finding."""
+    p, ran = _run(tmp_path, astgrep_rc=rc)
+    assert "astgrep" in ran, "the leg never ran"
+    assert p.returncode == 1
+    v = _verdict(tmp_path)
+    assert v["status"] == status and v["result"]["statuses"]["astgrep"] == status
+    assert v["result"]["statuses"]["adoption"] == "PASS", "the other node leg keeps its own result"
+    assert v["result"]["fail"] == fails
+
+
+def test_an_absent_ast_grep_reads_NOT_RUN_and_never_a_PASS(tmp_path):
+    """A worktree with no `node_modules` has node and no `ast-grep`, so the rules are there and unread."""
+    p, ran = _run(tmp_path, astgrep_installed=False)
+    assert "astgrep" not in ran and "adoption" in ran
+    assert p.returncode == 1 and "ast-grep is not installed" in p.stdout
+    v = _verdict(tmp_path)
+    assert v["result"]["statuses"]["astgrep"] == "NOT_RUN" and v["status"] == "UNKNOWN"
+    assert v["population"] == {"checked": 8, "eligible": 9, "excluded": 1}
+
+
+def test_a_tree_with_no_astgrep_gate_has_no_house_rule_to_read(tmp_path):
+    """The mutation scratch is a copy of this lane alone. It holds no tool, so there is nothing to miss."""
+    empty = tmp_path / "no-tool"
+    empty.mkdir()
+    p, ran = _run(tmp_path, adoption_root=empty)
+    assert "astgrep" not in ran
+    assert p.returncode == 0 and "carries no astgrep gate" in p.stdout
+    assert _verdict(tmp_path)["result"]["statuses"]["astgrep"] == "PASS"

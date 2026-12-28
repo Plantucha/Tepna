@@ -27,7 +27,7 @@
    #exportBar / .eb-* / .theme-toggle), so EEGDex reads as a fleet member.
    Only the EEG-specific visuals below have no shared equivalent.
    ════════════════════════════════════════════════════════════════════════ */
-.eg-zone{display:flex;align-items:center;justify-content:center;text-align:center;min-height:74px;padding:16px;border:1.5px dashed var(--line,rgba(255,255,255,.18));border-radius:14px;color:var(--text2);font-size:13px;cursor:pointer;transition:border-color .2s,background .2s}
+.eg-zone{display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;min-height:74px;padding:16px;border:1.5px dashed var(--line,rgba(255,255,255,.18));border-radius:14px;color:var(--text2);font-size:13px;cursor:pointer;transition:border-color .2s,background .2s}
 .eg-zone:hover,.eg-zone.eg-over{border-color:var(--accent,#58A6FF);background:rgba(88,166,255,.06)}
 /* hypnogram — one column per drawn epoch, height by class depth. An UNSCORED epoch is hatched,
    never drawn at a class's height: §∅, an absence has no depth.
@@ -75,7 +75,7 @@
 <noscript>
   <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#0b0f14;background:#fff">
     <h1>EEGDex — Sleep EEG Analyzer</h1>
-    <p>Raw EEG from a Muse headband → band powers, a hypnogram and sleep architecture. 100% in your browser: no upload, no account.</p>
+    <p>Raw EEG from an EDF recording or a Muse headband → band powers, a hypnogram and sleep architecture. 100% in your browser: no upload, no account.</p>
     <p><strong>EEGDex is an interactive analyzer that requires JavaScript.</strong> For the full method &amp; metric reference, read <a href="EEGDex%20Reference.html">the EEGDex Reference guide</a>, or see the <a href="index.html">Tepna suite overview</a>.</p>
     <p>Part of <strong>Tepna — the Dex Suite</strong> · Apache-2.0 · Personal self-quantification, not a medical device.</p>
   </div>
@@ -113,10 +113,11 @@
   <main class="main-content">
     <div class="section-title" id="sec-input">EEG Input <span class="st-note">European Data Format <code>.edf</code>, or the Muse <code>_RAW.txt</code> files of one night — one EEG channel · parsed &amp; analyzed locally</span></div>
     <div class="card">
-      <label class="eg-zone" id="egZone">
-        <input type="file" id="egInput" accept=".edf,.EDF,.json,.txt" multiple hidden>
-        Drop one EDF recording or the Muse files of one night here, or click to choose.
-      </label>
+      <div class="eg-zone" id="egZone" data-act="clickEl" data-target="egInput">
+        <span>Drop one EDF recording or the Muse files of one night here.</span>
+        <button class="btn" type="button">Choose files</button>
+      </div>
+      <input type="file" id="egInput" accept=".edf,.EDF,.json,.txt" multiple hidden>
       <div class="controls" style="margin-top:12px">
         <button class="btn" type="button" id="egDemo">▶ Demo</button>
       </div>

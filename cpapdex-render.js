@@ -167,7 +167,17 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'pressure-lane-no-finite-sample': 'the pressure lane holds cells and no number, so no mask-on time was measured',
     'pressure-out-of-range': 'the pressure lane holds values that no therapy reaches, so its scale is wrong and nothing was read from it',
     'leak-lane-no-finite-sample': 'the leak channel holds cells and no number, so no leak was measured',
+    'flow-limitation-cadence-unpaired': 'the flow-limitation channel runs at an unstated cadence, so no sample pairs with the mask',
+    'snore-cadence-unpaired': 'the snore channel runs at an unstated cadence, so no sample pairs with the mask',
+    'resp-rate-cadence-unpaired': 'the breathing-rate channel runs at an unstated cadence, so no sample pairs with the mask',
+    'tidal-volume-cadence-unpaired': 'the tidal-volume channel runs at an unstated cadence, so no sample pairs with the mask',
+    'minute-vent-cadence-unpaired': 'the ventilation channel runs at an unstated cadence, so no sample pairs with the mask',
+    'tidal-volume-unit-unstated': 'the tidal-volume channel states no unit, so mL and L cannot be told apart',
+    'tidal-volume-unit-unrecognised': 'the tidal-volume channel states a unit that this page does not know',
+    'minute-vent-unit-unstated': 'the ventilation channel states no unit, so mL/min and L/min cannot be told apart',
+    'minute-vent-unit-unrecognised': 'the ventilation channel states a unit that this page does not know',
     'leak-cadence-unpaired': 'the leak channel runs at an unstated cadence, so no sample pairs with the mask',
+    'leak-mask-gap-unpaired': 'the leak and the mask come from two files with different time gaps, so no sample pairs with the mask',
     'too-few-pressure-samples': 'one mask-on sample, so the spread is not estimable',
     /* The nine tokens the flow-limitation lane, the snore lane and the event partition can write
        (Tern batch 191 S2 and S3). A lane's absence, its emptiness, a lane of only non-finite cells
@@ -186,6 +196,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
        sentence to fall back on: a reader saw `mask-on-runs-unknown` and could not tell it from a
        night that carried no lane. The absence of a lane, a set of runs this reader cannot place, a
        denominator that was never measured and a mask that was never on are four different facts. */
+    'event-file-no-record': 'the event file stopped before its first record, so no event was scored',
     'no-eve-lane': 'the recording carries no event channel, so no event was scored',
     /* The three refusals of the RERA index. No RERA mark is not a zero: the device must show that it
        scores RERA, and its own daily value for the night must be 0. */
@@ -194,6 +205,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'device-rera-above-zero': 'the daily summary counts RERA events that the event file does not hold for the time on the mask',
     'no-usage-hours': 'no mask-on hour was measured, so the rate has no denominator',
     'csl-clock-absent-session-start-used': 'the Cheyne-Stokes file states no start time, so its spans are placed as if it started with the therapy file',
+    'csl-file-no-record': 'the Cheyne-Stokes file stopped before its first record, so no periodic breathing was scored',
     'no-csl-lane': 'the recording carries no Cheyne-Stokes channel, so no periodic breathing was scored',
     'mask-on-runs-unknown': 'the mask-on runs carry no wall clock, so a scored span cannot be placed inside them',
     'no-mask-on-second': 'the pressure lane was measured and the mask was never on, so the share has no denominator',
@@ -764,8 +776,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
   /* ════════════════════════════════════════════════════════════════════════
    SECTION CARDS  (return HTML; charts hydrate after insert via hydrate())
    ════════════════════════════════════════════════════════════════════════ */
-  function cardHead(title, note, id) {
-    return '<div class="card-h">' + (id ? evBadge(id) : '') + esc(title) + (note ? ' <span class="card-sub">' + esc(note) + '</span>' : '') + '</div>';
+  /* `tail` ends the note and holds a second number, and `tailId` is the registry id of that number. */
+  function cardHead(title, note, id, tail, tailId) {
+    var sub = (note ? esc(note) : '') + (tail ? (tailId ? evBadge(tailId) : '') + esc(tail) : '');
+    return '<div class="card-h">' + (id ? evBadge(id) : '') + esc(title) + (sub ? ' <span class="card-sub">' + sub + '</span>' : '') + '</div>';
   }
 
   /* JAY-CPAP-1 — the texts that the event classifier does not know, so a reader can see that the
@@ -921,12 +935,27 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return got < of ? 'over ' + got + ' of ' + of + ' min mask-on' : null;
   }
 
+  /* Only an `opposite` session gives a note, on the ratio it left and on the rate it stayed in. The
+     count of `unknown` sessions is in the export and not here: it would stand on most nights and say
+     nothing about them. An export from before the check has no counts, and nothing is said for it. */
+  function _cpFlowSignNote(m, ratio) {
+    var c = m.flowSignSessions;
+    if (!c || !c.opposite) return null;
+    var n = c.opposite + ' of ' + (c.expected + c.opposite + c.unknown) + ' sessions',
+      cause = 'the flow looks upside down, or the machine gives short breaths with an even expiration';
+    return ratio ? 'No ratio from ' + n + ': ' + cause + '. CPAPDex did not turn the flow over' : 'In ' + n + ' ' + cause + '. If it is upside down, this rate can be too high';
+  }
+
   function ventCard(night) {
     var m = night.metrics || {};
     /* The lane reasons are prose in the detector's own words, and the pooled tokens
        (`mixed-absences`, `unstated`) are keys. `_cpReason` prints a key's sentence and leaves prose
        as written, so one call states both. */
-    var brReason = m.breathRate == null ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null : _cpBreathSpan(m);
+    var brReason =
+      m.breathRate == null
+        ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null
+        : [_cpBreathSpan(m), _cpFlowSignNote(m, false)].filter(Boolean).join(' \u00b7 ') || null;
+    var ieReason = _cpFlowSignNote(m, true);
     /* Tern batch 191 S2 — the two lanes now null a share they had no finite cell for and name the
        lane beside it. Without these the tiles drew the same em-dash a recording with no PLD file
        draws, and before the DSP fix they drew a measured-looking `0.0`. A measured share carries no
@@ -942,7 +971,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
          `breathRateReason` beside the null. Without it the tile drew the em-dash a session
          with no flow channel draws. A measured rate carries no reason and stays silent. */
       metricTile('breathRate', fnum(m.breathRate, 1), null, brReason) +
-      metricTile('ieRatio', fnum(m.ieRatio, 2)) +
+      metricTile('ieRatio', fnum(m.ieRatio, 2), null, ieReason) +
       metricTile('tidVolMedian', fnum(m.tidVolMedian, 2)) +
       metricTile('minVentMedian', fnum(m.minVentMedian, 1)) +
       metricTile('flowLimitedPct', fnum(m.flowLimitedPct, 1), 'neutral', flReason) +
@@ -1036,16 +1065,19 @@ import { CpapDsp } from './cpapdex-dsp.js';
       return metricTile(key, t.val, t.sev, t.sub);
     };
     // A mean of percentages hides the poor session, so more than one session prints each coverage.
-    var cov = many
-      ? oxiLanes
-          .map(function (o) {
-            return o.coverage == null ? '—' : Math.round(o.coverage * 100) + '%';
-          })
-          .join(' / ') + ' coverage by session'
-      : Math.round(oxiS.coverage * 100) + '% coverage';
+    var covOf = function (o) {
+      return o.coverage == null ? '—' : Math.round(o.coverage * 100) + '%';
+    };
+    var cov = many ? oxiLanes.map(covOf).join(' / ') + ' coverage by session' : covOf(oxiS) + ' coverage';
+    // One badge grades the list. A list of dashes only has no number to grade.
+    var covId = (many ? oxiLanes : [oxiS]).some(function (o) {
+      return o.coverage != null;
+    })
+      ? 'oxiCoverage'
+      : null;
     return (
       '<div class="card">' +
-      cardHead('Oximetry QC Lane', 'SA2 · ' + cov + (allNoPulse ? ' · no pulse check' : ' · self-gated'), 'odi') +
+      cardHead('Oximetry QC Lane', 'SA2 · ', 'odi', cov + (allNoPulse ? ' · no pulse check' : ' · self-gated'), covId) +
       '<div class="metric-grid">' +
       tile('odi', 2, cross && cross.odi) +
       tile('t90Pct', 2, cross && cross.t90) +
@@ -1170,17 +1202,23 @@ import { CpapDsp } from './cpapdex-dsp.js';
            four covered hours with a smaller number beside it, and no line named the stretch. The
            figure is the session's own, and the row stays silent when the session states none or
            when it measured nothing off. */
-        if (s.maskOffMin) line += '<div class="sess-gap">⟂ mask off ' + fnum(s.maskOffMin, 1) + ' min inside this session</div>';
+        if (s.maskOffMin) line += '<div class="sess-gap">⟂ mask off ' + evBadge('maskOffMin') + fnum(s.maskOffMin, 1) + ' min inside this session</div>';
         /* ∅ Tern batch 200 (256 F3) — AN OVERLAPPING PAIR HAS NO GAP. The DSP now nulls `gapMin`
            for a pair whose second session starts before the first one ends and states `overlapMin`
            beside it, so this line drew "off-mask gap — min" over a stretch that was double-counted.
            The two facts take two sentences, and a pair the DSP could not judge draws neither. */
-        if (gap && gap.overlapMin != null) line += '<div class="sess-gap">⟂ overlaps the next session by ' + fnum(gap.overlapMin, 1) + ' min · ' + _cpReason('sessions-overlap') + '</div>';
-        else if (gap && gap.gapMin != null) line += '<div class="sess-gap">⟂ off-mask gap ' + fnum(gap.gapMin, 1) + ' min before next session</div>';
+        if (gap && gap.overlapMin != null)
+          line += '<div class="sess-gap">⟂ overlaps the next session by ' + evBadge('sessionOverlapMin') + fnum(gap.overlapMin, 1) + ' min · ' + _cpReason('sessions-overlap') + '</div>';
+        else if (gap && gap.gapMin != null) line += '<div class="sess-gap">⟂ off-mask gap ' + evBadge('offMaskGapMin') + fnum(gap.gapMin, 1) + ' min before next session</div>';
         return line;
       })
       .join('');
-    return '<div class="card">' + cardHead('Sessions', night.nSessions + ' tonight · one night, off-mask gaps preserved', 'usageHours') + rows + '</div>';
+    return (
+      '<div class="card">' +
+      cardHead('Sessions', night.nSessions + ' tonight · one night, off-mask gaps preserved' + (night.repeatedSessions ? ' · a second copy of a session is left out' : ''), 'usageHours') +
+      rows +
+      '</div>'
+    );
   }
 
   /* Ganglior event stream — what this node puts on the bus */
@@ -1199,7 +1237,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
           // print nothing, because neither names a length this row can show.
           if (e.meta.durSec != null && e.meta.durSec > 0) metaBits.push(e.meta.durSec + 's');
           if (e.meta.depthPct) metaBits.push('−' + e.meta.depthPct + '%');
-          if (e.meta.pctNight != null) metaBits.push(e.meta.pctNight + '% night');
+          // #23229 — the share is of the SESSION; an export written before it names it `pctNight`
+          var llPct = e.meta.pctSession != null ? e.meta.pctSession : e.meta.pctNight;
+          if (llPct != null) metaBits.push(llPct + '% of session');
         }
         return (
           '<div class="evt-row">' +
@@ -1755,6 +1795,21 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var order = ['ok', 'neutral', 'warn', 'bad'];
     return order[Math.max(order.indexOf(a), order.indexOf(b), 0)];
   }
+  /* The leak decides what a low event count is worth: the machine misses events in a large leak
+     (Tern #29240). `within` is the good or the middle band, `large` is the worst one, `none` has no
+     figure, and `impossible` has a figure outside its range. */
+  function _cpLeakState(m) {
+    var b = bandOf('largeLeakPct', m.largeLeakPct);
+    if (b === 'ok' || b === 'warn') return 'within';
+    if (b === 'bad') return 'large';
+    return typeof m.largeLeakPct === 'number' && isFinite(m.largeLeakPct) ? 'impossible' : 'none';
+  }
+  /* The sentence that a middle or a high count takes when its leak leaves the count open. */
+  function _cpLeakTail(m, state) {
+    if (state === 'within') return '';
+    var why = state === 'large' ? 'Large leak is ' + fband('largeLeakPct', m.largeLeakPct, 1) + '% of the time' : state === 'none' ? 'This night has no leak figure' : 'The leak figure cannot exist';
+    return ' ' + why + ', so the true count can be higher.';
+  }
   function heroCard(night) {
     if (!night) return '';
     var nm = night.metrics || {};
@@ -1763,6 +1818,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var ahiBand = bandOf('residualAHI', ahi),
       ahiText = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
     var color, tier, note;
+    var leak = _cpLeakState(nm);
     if (ahi == null || !isFinite(ahi)) {
       color = 'neutral';
       tier = 'AHI unavailable';
@@ -1798,17 +1854,32 @@ import { CpapDsp } from './cpapdex-dsp.js';
         (nm.usageHours == null ? 'no mask-on time' : fband('usageHours', nm.usageHours, 2) + ' h of mask-on time') +
         ', below the 4 h adherence floor this card applies, so no control tier is scored for it.';
     } else if (ahiBand === 'ok') {
-      color = 'good';
-      tier = 'Well-controlled';
-      note = 'Residual AHI: ' + ahiText + '. Therapy is suppressing events effectively.';
+      var ahiTxt = 'Residual AHI ' + fband('residualAHI', ahi, 1) + '/hr';
+      if (leak === 'within') {
+        color = 'good';
+        tier = 'Well-controlled';
+        note = ahiTxt + ', large leak ' + fband('largeLeakPct', nm.largeLeakPct, 1) + '%. The machine counted few events.';
+      } else if (leak === 'large') {
+        color = 'warn';
+        tier = 'Control not certain';
+        note =
+          ahiTxt +
+          ', but large leak is ' +
+          fband('largeLeakPct', nm.largeLeakPct, 1) +
+          '% of the time. The machine can miss events in a large leak, so a low count does not show control. Check the mask first.';
+      } else {
+        color = 'neutral';
+        tier = 'Leak not measured';
+        note = ahiTxt + '. The machine counted few events. ' + (leak === 'none' ? 'This night has no leak figure' : 'The leak figure cannot exist') + ', so nothing shows if the count is complete.';
+      }
     } else if (ahiBand === 'warn') {
       color = 'warn';
       tier = 'Borderline control';
-      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.';
+      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.' + _cpLeakTail(nm, leak);
     } else {
       color = 'bad';
       tier = 'Poorly controlled';
-      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.';
+      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.' + _cpLeakTail(nm, leak);
     }
     if (ahi != null && isFinite(ahi)) note += _cpOffMask(nm, ' The device also scored ') + (_cpOffMask(nm, '') ? '.' : '');
     var css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'bad' ? 'var(--status-concern)' : 'var(--blue)';
@@ -2125,8 +2196,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
       if (m.nadir != null) bits.push('nadir ' + m.nadir + '%');
       if (m.durSec != null) bits.push(m.durSec + 's');
     } else if (e.impulse === 'large_leak') {
-      if (m.pctNight != null) bits.push(m.pctNight + '% night');
+      var llShare = m.pctSession != null ? m.pctSession : m.pctNight; // `pctNight`: an export before #23229
+      if (llShare != null) bits.push(llShare + '% of session');
       if (m.p95Lpm != null) bits.push('p95 ' + m.p95Lpm + ' L/min');
+      if (m.longestSec != null) bits.push('longest ' + m.longestSec + 's');
     } else {
       if (m.class) bits.push(m.class);
       // ∅ Same read as the event row above: only a stated, non-zero span names a length.
@@ -2308,7 +2381,13 @@ import { CpapDsp } from './cpapdex-dsp.js';
     }
     var ahi = m.residualAHI;
     if (ahi != null) {
+      /* The same order as the hero (Tern #29240): an AHI that cannot exist has no word, then the 4 h
+         floor, then the leak decides what a low count is worth. */
       var band = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
+      var leakSt = _cpLeakState(m);
+      if (band && (m.usageHours == null || !isFinite(m.usageHours))) band = 'no control word, the hours of use are absent';
+      else if (band && m.usageHours < 4) band = 'no control word below 4 h of use';
+      else if (bandOf('residualAHI', ahi) === 'ok' && leakSt !== 'within') band = leakSt === 'large' ? 'count not certain, large leak' : 'leak not measured, count not certain';
       finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + _cpOffMask(m, '; ') + '.');
     }
     if (bandOf('largeLeakPct', m.largeLeakPct) === 'bad')
@@ -2329,12 +2408,6 @@ import { CpapDsp } from './cpapdex-dsp.js';
             return (f.id ? evBadge(f.id) : '') + esc(f.text);
           })
           .join('<br>') +
-        '</div>';
-    else if (ahi != null)
-      h +=
-        '<div class="ccl-impression">' +
-        evBadge('residualAHI') +
-        esc('Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr — well controlled; leak and usage within range' + _cpOffMask(m, '; ') + '.') +
         '</div>';
     else h += '<div class="ccl-none">No summary metrics in this export.</div>';
 
@@ -2644,7 +2717,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '"></canvas></div>';
       }
       if (c.divergence && c.divergence.excursionFrac != null) {
-        h += '<div class="qc-note">Streamed-vs-logged divergence: ' + fnum(c.divergence.excursionFrac * 100, 1) + '% of paired samples fall outside the agreement band.</div>';
+        h +=
+          '<div class="qc-note">Streamed-vs-logged divergence: ' + evBadge('cmpExcursion') + fnum(c.divergence.excursionFrac * 100, 1) + '% of paired samples fall outside the agreement band.</div>';
       }
       h += '</div>';
     });

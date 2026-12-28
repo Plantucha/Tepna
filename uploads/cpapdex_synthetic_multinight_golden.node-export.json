@@ -508,12 +508,22 @@
             "usageHours": 0.167,
             "mode": null,
             "truncated": false,
+            "ending": {
+              "state": "unknown",
+              "reason": null,
+              "basis": null
+            },
             "recordsRead": 10,
             "numRecords": 10,
             "nEventsUnplaced": 0,
             "oximeter": "connected"
           }
         ],
+        "ending": {
+          "state": "unknown",
+          "reason": null,
+          "basis": null
+        },
         "offMaskGaps": [],
         "timing": {
           "timingSource": "device-only",
@@ -605,7 +615,15 @@
         "breathRateUnpairedSessions": 0,
         "breathRateReason": null,
         "breathRateReasonSet": null,
-        "ieRatio": 0.96
+        "ieRatio": 0.96,
+        "flowSignSessions": {
+          "expected": 0,
+          "opposite": 0,
+          "unknown": 1
+        },
+        "flowSignUnknownReasons": [
+          "flow-sign-no-pause"
+        ]
       },
       "timeseries": {
         "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",
@@ -940,12 +958,22 @@
             "usageHours": 0.167,
             "mode": null,
             "truncated": false,
+            "ending": {
+              "state": "unknown",
+              "reason": null,
+              "basis": null
+            },
             "recordsRead": 10,
             "numRecords": 10,
             "nEventsUnplaced": 0,
             "oximeter": "connected"
           }
         ],
+        "ending": {
+          "state": "unknown",
+          "reason": null,
+          "basis": null
+        },
         "offMaskGaps": [],
         "timing": {
           "timingSource": "device-only",
@@ -1037,7 +1065,15 @@
         "breathRateUnpairedSessions": 0,
         "breathRateReason": null,
         "breathRateReasonSet": null,
-        "ieRatio": 0.96
+        "ieRatio": 0.96,
+        "flowSignSessions": {
+          "expected": 0,
+          "opposite": 0,
+          "unknown": 1
+        },
+        "flowSignUnknownReasons": [
+          "flow-sign-no-pause"
+        ]
       },
       "timeseries": {
         "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",
@@ -1372,12 +1408,22 @@
             "usageHours": 0.167,
             "mode": null,
             "truncated": false,
+            "ending": {
+              "state": "unknown",
+              "reason": null,
+              "basis": null
+            },
             "recordsRead": 10,
             "numRecords": 10,
             "nEventsUnplaced": 0,
             "oximeter": "connected"
           }
         ],
+        "ending": {
+          "state": "unknown",
+          "reason": null,
+          "basis": null
+        },
         "offMaskGaps": [],
         "timing": {
           "timingSource": "device-only",
@@ -1469,7 +1515,15 @@
         "breathRateUnpairedSessions": 0,
         "breathRateReason": null,
         "breathRateReasonSet": null,
-        "ieRatio": 0.96
+        "ieRatio": 0.96,
+        "flowSignSessions": {
+          "expected": 0,
+          "opposite": 0,
+          "unknown": 1
+        },
+        "flowSignUnknownReasons": [
+          "flow-sign-no-pause"
+        ]
       },
       "timeseries": {
         "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",

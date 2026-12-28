@@ -51,8 +51,9 @@
  * file. The caller names the tree, so the tool takes no guard.
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 
-import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { execSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -443,6 +444,16 @@ export function selftest() {
   t.push(ok('a night that arrives mid-run reports movement', pvMoved.status === 'SHORTFALL'));
   t.push(ok('and the movement reason names what arrived', /1 arrived/.test(pvMoved.reason || '')));
 
+  {
+    /* THE EXIT CODE, THROUGH THE REAL CLI: a folder with no paired night exits 2 and says so. */
+    const dir = mkdtempSync(join(tmpdir(), 'mask-empty-'));
+    try {
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--tree', dir], { encoding: 'utf8', timeout: 60000 });
+      t.push(ok('an empty folder could not look, and exits 2', r.status === 2 && /could not look: /.test(r.stderr)));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
   const fails = t.filter((x) => !x.pass).map((x) => x.what);
   console.log(fails.length ? `SELFTEST FAIL (${fails.length}/${t.length})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${t.length}/${t.length})`);
   return fails.length === 0;
@@ -507,6 +518,11 @@ async function main() {
   if (out) {
     writeFileSync(out, `${JSON.stringify(v, null, 1)}\n`);
     console.log(`▸ wrote ${out}`);
+  }
+  /* No paired night means that this run examined nothing. A caller that reads the code alone sees no pass. */
+  if (v.status === 'NOT_RUN') {
+    console.error(`${TOOL}: could not look: ${v.reason}`);
+    process.exitCode = 2;
   }
 }
 

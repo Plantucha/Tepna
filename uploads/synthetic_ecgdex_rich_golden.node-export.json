@@ -90,8 +90,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2d9f189beac2",
-        "computeHash": "ddb029dd61d6"
+        "manifestHash": "8fcabcd3c7c3",
+        "computeHash": "0e6fc26206e4"
       },
       "evidence": {
         "envelopeRef": null,
@@ -120,8 +120,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2d9f189beac2",
-        "computeHash": "ddb029dd61d6"
+        "manifestHash": "8fcabcd3c7c3",
+        "computeHash": "0e6fc26206e4"
       },
       "evidence": {
         "envelopeRef": null,
@@ -150,8 +150,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2d9f189beac2",
-        "computeHash": "ddb029dd61d6"
+        "manifestHash": "8fcabcd3c7c3",
+        "computeHash": "0e6fc26206e4"
       },
       "evidence": {
         "envelopeRef": null,
@@ -184,6 +184,12 @@
       "mirrorHi": null,
       "absent": true,
       "samples": null
+    },
+    "mainWave": {
+      "downOverUp": 0.2,
+      "turnedOver": false,
+      "reason": null,
+      "nBeats": 60
     },
     "flatRuns": 0,
     "flatSec": 0
@@ -380,10 +386,10 @@
         "inputNote": "this node ingests no motion channel on this recording",
         "coverage": {
           "value": null,
-          "unit": "% of the recording span outside the box’s held-value runs",
+          "unit": "% of the motion stream’s span outside the box’s held-value runs",
           "reason": "this node ingests no motion channel on this recording",
           "blankMs": null,
-          "spanMs": 59399.169581947135,
+          "spanMs": null,
           "samples": null,
           "fs": null,
           "complementOf": "flatline",
@@ -408,7 +414,7 @@
         },
         "flatline": {
           "value": null,
-          "unit": "% of the recording span inside the box’s held-value runs",
+          "unit": "% of the motion stream’s span inside the box’s held-value runs",
           "reason": "this node ingests no motion channel on this recording",
           "runs": null,
           "source": "the box’s run sidecar, not a census this node computes",
@@ -692,7 +698,7 @@
       "wholeRecordHR": 59.6,
       "wholeRecordSDNN": 28.4,
       "wholeRecordRMSSD": 36.2,
-      "amo50": 48.3,
+      "amo50": 47.5,
       "mode": 1000,
       "mxDMn": 0.086,
       "units": "ms",
@@ -700,10 +706,10 @@
       "windowNote": "sdnn/rmssd/pnn50 here are DISPLAY values = representative 5-min epoch median on overnight recordings (short recs: whole-record). For CROSS-NODE comparison use wholeRecordSDNN/wholeRecordRMSSD."
     },
     "frequency": {
-      "vlf": 3,
-      "lf": 10,
+      "vlf": 3.19,
+      "lf": 10.1,
       "hf": 777,
-      "totalPower": 790,
+      "totalPower": 790.29,
       "lfhf": 0.013,
       "lfPeakHz": null,
       "hfPeakHz": 0.2208,
@@ -736,9 +742,9 @@
         "rmssd": 35.9,
         "sdnn": 28.2,
         "vlf": 3,
-        "lf": 9,
+        "lf": 9.17,
         "hf": 766,
-        "totalPower": 778,
+        "totalPower": 778.17,
         "lfhf": 0.012,
         "resp": 13.2,
         "hrStat": "rate-of-mean",

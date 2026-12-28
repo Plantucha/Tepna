@@ -176,7 +176,7 @@ NIGHTS = (
     + "\n"
     + _one(r"^function renderNights\(\)\{.*?(?=^  const rows=)")
     + "  DRAWN++; }\n"
-    + _one(r"^let nightsPoll.*?^\}$(?=\n// THE LOAD)")
+    + _one(r"^const nRepeat.*?^\}$(?=\n// THE LOAD)")
 )
 _NIGHT_STUBS = """
 let VIEW = 'nights', DRAWN = 0, toasts = 0, timer = null, reply;
@@ -220,8 +220,8 @@ def test_a_failed_pending_poll_keeps_the_nights_already_drawn():
         "reply = bad; await timer.f(); out.push(seen());"
         "reply = ok({nights:[{},{}], pending:0}); await timer.f(); out.push(seen());"
     )
-    assert good["n"] == 1 and good["ms"] == 4000
-    assert lost["n"] == 1 and lost["drawn"] == 2 and lost["ms"] == 4000 and lost["toasts"] == 1
+    assert good["n"] == 1 and good["ms"] == 60000
+    assert lost["n"] == 1 and lost["drawn"] == 2 and lost["ms"] == 60000 and lost["toasts"] == 1
     assert back["n"] == 2 and back["ms"] is None
 
 

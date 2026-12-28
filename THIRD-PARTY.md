@@ -222,7 +222,7 @@ verified** rather than quoting a licence.
 | **ast-grep** (`@ast-grep/cli`) | 0.50.0, a `devDependency` | MIT (read from the installed package metadata) | `npm run verify:astgrep`, the four house rules over the syntax tree | dev box · CI |
 | **Acorn** (`acorn`) | 8.18.0, a `devDependency` | MIT (read from the installed copy's own licence file) | parses a staged JS file in the write-time syntax guard | dev box |
 | **TypeScript** (`tsc`) | 5.5.4, pinned inside `npm run typecheck` | Apache-2.0 | `tsc --noEmit` over the JS surface | dev box · CI |
-| **Playwright** | 1.48.0, installed `--no-save` by the browser workflow | Apache-2.0 | drives the browser render-coverage gate | CI |
+| **Playwright** | 1.65.2, installed `--no-save` by the browser workflow | Apache-2.0 | drives the browser render-coverage gate | CI |
 | **pytest** | `>=9.1.1` | MIT | the capture-host suite | capture box · dev box · CI |
 | **pytest-cov** (with **coverage**) | `>=7.1.0` (coverage 7.15.2) | MIT (coverage: Apache-2.0) | the 100 % statement and branch floor | capture box · dev box · CI |
 | **pytest-xdist** | `>=3.8.0` | MIT | runs that suite in parallel | capture box · dev box · CI |
@@ -244,7 +244,7 @@ network.
 | tool | version or pin | licence | use | where it runs |
 |---|---|---|---|---|
 | **xerj** | v1.0.0-rc.105 (licence read 2026-11-30) | Apache-2.0 (read from its own repository; the binary prints none) | the hybrid index behind `tools/doc-search.mjs` | dev box, loopback only |
-| the **local model runtime** (`ollama`) | 0.40.25 (licence read 2026-12-22) | MIT (read from its own repository) | serves the three models below | dev box, loopback only |
+| the **local model runtime** (`ollama`) | 0.40.26 (licence read 2026-12-27) | MIT (read from its own repository) | serves the three models below | dev box, loopback only |
 | **bge-m3** | the runtime's own tag | MIT (read from the model's own licence) | embeds a query and each document chunk for the search above | dev box, loopback only |
 | **qwen3-coder:30b** | the runtime's own tag | Apache-2.0 (read from the model's own licence) | the local review baseline that `tools/dsp-review-qwen.mjs` measures | dev box, loopback only |
 | **qwen3.8:27b** | the runtime's own tag | Apache-2.0 (read from the model's own licence) | the local baseline behind `tools/qwen-mypy-fix.mjs`, which proposes type patches a human reads | dev box, loopback only |

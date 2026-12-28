@@ -9,7 +9,7 @@ renders), so there is a single authoritative answer to "is X recording?" instead
 STREAMING only when it has a live stream (`active` + a real `effFs`); `connected` alone is not capture.
 
 Usage (on the box):
-    .venv/bin/python capture_status.py            # defaults to http://127.0.0.1/api/state
+    .venv/bin/python capture_status.py            # defaults to http://127.0.0.1:8760/api/state
     .venv/bin/python capture_status.py --url http://host/api/state
 """
 
@@ -21,6 +21,9 @@ import sys
 import urllib.request
 
 __all__ = ["render", "fetch_state", "main"]
+
+# The daemon's own port, not port 80: a web server in front of the page can ask for a password.
+DEFAULT_URL = "http://127.0.0.1:8760/api/state"
 
 
 def _extras(dev: dict) -> str:
@@ -112,7 +115,7 @@ def fetch_state(url: str, opener=urllib.request.urlopen, timeout: float = 8.0) -
 
 def main(argv=None, fetch=fetch_state) -> int:
     ap = argparse.ArgumentParser(description="Print per-device live capture status from /api/state.")
-    ap.add_argument("--url", default="http://127.0.0.1/api/state")
+    ap.add_argument("--url", default=DEFAULT_URL)
     args = ap.parse_args(argv)
     try:
         state = fetch(args.url)

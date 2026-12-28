@@ -121,7 +121,7 @@ function seedOf(m) {
 function rnd() {
   _s ^= _s << 13;
   _s >>>= 0;
-  _s ^= _s >> 17;
+  _s ^= _s >>> 17; // `>>` keeps the sign and loses one bit: one seed then went to 0 and stayed there
   _s ^= _s << 5;
   _s >>>= 0;
   return _s / 4294967296;
@@ -1103,8 +1103,10 @@ function ecgHrMap(text, onPhase, runsText) {
       return null;
     }
     if (onPhase) onPhase('QRS (Pan–Tompkins)');
-    var bp = ECGDSP.bandpass(rec.int16, rec.fs);
-    var peaks = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
+    // on a lead whose main wave points down, the places come from a copy with the opposite sign, as in `analyze`
+    var oriented = ECGDSP.detectOriented(rec.int16, rec.fs),
+      bp = oriented.bp,
+      peaks = oriented.peaks;
     if (!peaks || peaks.length < 20) {
       self.__ecgErr = 'QRS <20 peaks';
       return null;
@@ -1179,7 +1181,7 @@ function ecgHrMap(text, onPhase, runsText) {
     var beatMs = new Float64Array(peaks.length);
     for (var _bk = 0; _bk < peaks.length; _bk++) beatMs[_bk] = beatTMs(_bk);
     var conf = ECGDSP.hrConfidence ? ECGDSP.hrConfidence(rec.int16, bp, peaks, fs, t0, beatMs) : null;
-    return { hr: out, conf: conf, blanking: { spans: spans ? spans.length : null, intervalsDropped: dropped }, rec: rec };
+    return { hr: out, conf: conf, mainWave: oriented.wave, blanking: { spans: spans ? spans.length : null, intervalsDropped: dropped }, rec: rec };
   } catch (e) {
     self.__ecgErr = (e && e.message) || '' + e;
     return null;
@@ -1418,11 +1420,16 @@ function ppgHrMapReal(text, onPhase, runsText, opts) {
        the precise misreading the POL_TEXT table on the page is written to prevent. So the stamp below
        stays null under a stated sign, and the sign travels as its own field for the page to say out
        loud. */
-    var polSigns = ConsensusDissent.signsOf(perCh);
-    var polMaj = PPGDSP.consensusSign(polSigns);
-    var polCorrected = PPGDSP.applyConsensusPolarity(perCh, function (i, sgn) {
-      return PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn);
-    });
+    var polVote = PPGDSP.polarityVote(perCh, rec.fs);
+    var polSigns = polVote.signs;
+    var polMaj = polVote.maj;
+    var polCorrected = PPGDSP.applyConsensusPolarity(
+      perCh,
+      function (i, sgn) {
+        return PPGDSP.detectChannel(rec.ch[i], rec.fs, sgn);
+      },
+      rec.fs
+    );
     /* The labelling is PROVENANCE, not the measurement, so its absence nulls the stamp and never the
        corner: `stampLine(null)` reads "consensus polarity: not read" on the surface. The asymmetry
        with `pat-feasibility-worker.js`, which calls the same module unguarded, is this function's own
@@ -1534,7 +1541,14 @@ function ppgHrMapReal(text, onPhase, runsText, opts) {
     // fused-hat: per-second Verity confidence (density × per-foot SQI, AF-safe) — TCH-FUSED-ROBUST-HAT.
     // Catches any residual PPG over-detection the optical-refractory fix leaves. feet-as-samples so
     // beatConfidence's second-keys align with the HR map's secFloor(t0 + footSec*1000).
-    var _sqi = PPGDSP.beatSQI ? PPGDSP.beatSQI(perCh[sel].bp, cons.feet, rec.fs, null, cons.agree || null) : null;
+    /* THE FEET ARE FRACTIONAL AND `beatSQI` READS WHOLE SAMPLES (board #27312). A fractional index
+       reads `undefined`, so each beat had no quality value and each second got the weight 1. With one
+       voting channel the feet belong to the VOTER, so the quality is read there. */
+    var _sqiFeet = cons.feet.map(function (f) {
+      return Math.round(f);
+    });
+    var _sqiCh = cons.singleChannel ? PPGDSP.voterRefIdx(sel, perCh, rec.fs).idx : sel;
+    var _sqi = PPGDSP.beatSQI ? PPGDSP.beatSQI(perCh[_sqiCh].bp, _sqiFeet, rec.fs, null, cons.agree || null) : null;
     var conf =
       PPGDSP.beatConfidence && _sqi
         ? PPGDSP.beatConfidence(

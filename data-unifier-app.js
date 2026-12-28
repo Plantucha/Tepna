@@ -116,6 +116,27 @@
     return out;
   }
 
+  /* One click, one sentence. A click with no export has three causes, and the page said "no emitter" for each:
+       · the node read the file and refused it — its own reason goes on the card;
+       · the node gave nothing and no reason — the card says that, and does not guess;
+       · the analysis stopped with an error — its message goes on the card (the click was silent).
+     A refusal object is never `exp`, so it never reaches a download. */
+  function emitOutcome(frame) {
+    var st = frame.signalType,
+      exp;
+    try {
+      exp = emitNodeExport(frame);
+    } catch (e) {
+      return { exp: null, note: 'no export: ' + (_hostFail[st] ? 'the ' + st + ' parser host did not boot: ' + _hostFail[st] : 'the ' + st + ' analysis stopped: ' + ((e && e.message) || e)) };
+    }
+    if (exp && exp.refused !== true) return { exp: exp, note: _emitNote(exp) + ' · drop into Integrator' };
+    var why = exp || window.SignalOrchestrate.exportRefusal(frame);
+    return {
+      exp: null,
+      note: why ? 'no export: the ' + st + ' analysis refused this file: ' + (why.detail || why.reason) : 'no export: the ' + st + ' analysis read this file and gave no result and no reason'
+    };
+  }
+
   // ── rendering ───────────────────────────────────────────────────────────────
   var resultsEl, dropEl, emptyEl;
   var _lastExports = [];
@@ -167,7 +188,7 @@
     var best = r.ambiguous ? res.picked : r.best;
     var routeLine = best
       ? '<span class="vendor">' +
-        esc(best.vendor) +
+        esc(best.vendor || 'maker not stated') +
         '</span> <span class="muted">·</span> ' +
         '<span class="sig">' +
         esc(best.signalType) +
@@ -181,7 +202,7 @@
           r.candidates
             .slice(0, 4)
             .map(function (c) {
-              return esc(c.vendor) + ' (' + c.confidence.toFixed(2) + ')';
+              return esc(c.vendor || 'maker not stated') + ' (' + c.confidence.toFixed(2) + ')';
             })
             .join(' vs ') +
           (res.skipped ? ' — set aside' : ' — pick the adapter') +
@@ -272,7 +293,17 @@
         .slice(0, 4)
         .map(function (c, ci) {
           return (
-            '<option value="' + ci + '"' + (res.picked && res.picked.id === c.id ? ' selected' : '') + '>' + esc(c.vendor) + ' / ' + esc(c.signalType) + ' (' + c.confidence.toFixed(2) + ')</option>'
+            '<option value="' +
+            ci +
+            '"' +
+            (res.picked && res.picked.id === c.id ? ' selected' : '') +
+            '>' +
+            esc(c.vendor || 'maker not stated') +
+            ' / ' +
+            esc(c.signalType) +
+            ' (' +
+            c.confidence.toFixed(2) +
+            ')</option>'
           );
         })
         .join('') +
@@ -469,23 +500,10 @@
       if (!btn) return;
       var res = _lastExports[+btn.getAttribute('data-idx')];
       if (!res || !res.frame) return;
-      var exp = emitNodeExport(res.frame); // signalType-dispatched (rr/spo2/hrv) — §-II 4
+      var out = emitOutcome(res.frame);
       var note = btn.parentElement.querySelector('.emitnote');
-      /* A click that produced nothing used to return in silence, so the reader saw a button that
-         did nothing at all. The export is null for one reason the page can state: the host for
-         this signal type is not there. */
-      if (!exp) {
-        var why = _hostFail[res.frame.signalType];
-        if (note) note.textContent = why ? 'no export: the ' + res.frame.signalType + ' parser host did not boot: ' + why : 'no export: this signalType has no emitter on this page';
-        return;
-      }
-      // WS-1 — a refusal is no document: state its reason and download nothing.
-      if (exp.refused === true) {
-        if (note) note.textContent = 'no export: ' + (exp.reason || '?');
-        return;
-      }
-      download(exportName(res), exp);
-      if (note) note.textContent = _emitNote(exp) + ' · drop into Integrator';
+      if (out.exp) download(exportName(res), out.exp);
+      if (note) note.textContent = out.note;
     });
 
     /* The pick of the reader for an ambiguous file. The file is read again by the picked adapter

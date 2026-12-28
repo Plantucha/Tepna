@@ -122,9 +122,15 @@
     hours 71.5 &rarr; <!-- CLAIM updRespHours = 180.2 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/hours -->180.2; answered windows 8,057 &rarr; <!-- CLAIM updRespEpochs = 17551 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/epochs -->17,551;
     MAE 1.10 &rarr; 0.73&nbsp;brpm, now at 87.0% of the windows with a reference rate.
     <br><b>What this does not show:</b> it does not show that the estimator is more accurate. The current code
-    refuses windows with no clear rhythm. On the 14 nights that both runs scored, it answers 7,068 windows, and the
-    earlier code answered 8,057. The refusals alone can explain the smaller error on those nights, and the two outputs
-    cannot decide whether they do. The two runs also score different sets of nights.
+    refuses windows with no clear rhythm. On the 14 nights that both runs scored, 8,244 windows
+    have a reference rate. The current code answers 7,068 of them, and the earlier code answered 8,057.
+    A second run on those nights turned the refusal off, and compared the same windows with the refusal on and off.
+    On the nights with enough windows of both kinds, the refused windows have a larger difference from the flow reference than the answered windows. With the refusal
+    off, much of the decrease in the error goes away. Thus this comparison does not show that the estimator is
+    more accurate. The two runs also score different sets of nights.
+    <br><b>Limits of that second run:</b> the setting also turns off the slower-period check and the share rule. In a
+    refused window the flow reference can also be poor, and the run does not separate the two causes. The data are from
+    one person and one chest strap. The output of the run is not public, and no record in this repository holds it.
     <br><b>Substitutions:</b> &sect;2.1, &sect;2.3, &sect;5 and &sect;6 now state the current cohort, so the substitutions of
     2026-09-22 no longer apply. <b>Not restated:</b> &sect;3.3 and &sect;3.4 come from development runs before
     2026-09-07, and the current tool does not emit them.
@@ -164,7 +170,7 @@
     <tr><td>Proposed, the most confident 70% of the answers</td><td><b>0.54</b></td><td>—</td><td><b>97.9%</b></td><td>0.661</td><td>60.9%</td></tr>
     <tr><td><i>Reference channel self-noise</i> <span class="cite">[10]</span></td><td><i>≈0.74</i></td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
   </table>
-  <p>At 87.0% coverage, bias is −0.25 brpm, RMSE 1.82 and the 95% limits of agreement are ±3.53. Per-night MAE ranges <!-- CLAIM s31RespMaeMin = 0.53 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/perNightMaeMin -->0.53–<!-- CLAIM s31RespMaeMax = 1.72 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/perNightMaeMax -->1.72 (median <!-- CLAIM s31RespMaeMedian = 0.71 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/perNightMaeMedian -->0.71) across the <!-- CLAIM s31RespScoredNights = 31 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/scoredNights -->31 scored nights. The current code refuses windows with no clear rhythm. This alone can explain why the error is smaller than in the earlier run (1.10) on the 14 nights that both runs scored. The new run also scores 17 more nights. So the smaller error is not evidence of a more accurate estimator.</p>
+  <p>At 87.0% coverage, bias is −0.25 brpm, RMSE 1.82 and the 95% limits of agreement are ±3.53. Per-night MAE ranges <!-- CLAIM s31RespMaeMin = 0.53 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/perNightMaeMin -->0.53–<!-- CLAIM s31RespMaeMax = 1.72 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/perNightMaeMax -->1.72 (median <!-- CLAIM s31RespMaeMedian = 0.71 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/perNightMaeMedian -->0.71) across the <!-- CLAIM s31RespScoredNights = 31 FROM analysis/published-numbers/acc-resp-cohort-2026-12-26.json#claims/scoredNights -->31 scored nights. The error is smaller than in the earlier run (1.10), but the current code refuses windows with no clear rhythm. On the 14 nights that both runs scored, it answers 7,068 of the 8,244 windows with a reference rate, and the earlier code answered 8,057. With the refusal off, much of the decrease in the error goes away. The new run also scores 17 more nights. So this comparison does not show that the estimator is more accurate.</p>
   <div class="callout"><b>MAE is a weak discriminator here and must not be read alone.</b> The reference rate distribution is narrow (median 16.0 brpm), so a constant predictor already scores MAE 1.53 on all the reference windows, and 1.24 on the 87.0% that the estimator answers. This range restriction also caps achievable correlation. The informative quantity is the joint (error, coverage) curve, and the within-2-brpm proportion.</div>
 
   <figure>
@@ -230,5 +236,5 @@
   <p class="dxl-note">Tepna is not a medical device and is not intended to diagnose, treat, cure or prevent any disease. Research and personal-analysis use only.</p>
 </div>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v4.0.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v5.0.0</div>
 </body></html>

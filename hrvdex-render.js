@@ -229,8 +229,15 @@ function hrvPaintChartRowsNote(plot) {
 }
 
 /* ===== MAIN RENDER ===== */
+/* The rows that the page shows. Each surface reads this one view, so a row that the cards call blank is
+   blank in the alerts, the charts, the patterns and the table too (Tern #27493). The exports read the
+   stored rows. */
+function hrvPageRows() {
+  return getFilteredRows().map((r) => hrvCardRow(r));
+}
+
 function rerender() {
-  const rows = getFilteredRows();
+  const rows = hrvPageRows();
   // X §2: keep the export-bar scope hint in sync with the window / morning-only filter
   if (typeof _hrvUpdateExportHint === 'function') _hrvUpdateExportHint();
   const sm = parseInt(document.getElementById('smoothRange') ? document.getElementById('smoothRange').value : 0, 10);
@@ -265,7 +272,8 @@ function rerender() {
    `dir: 'down'` — good below `good`, warn below `warn`, else bad.
    `dir: 'in'`   — good between `lo` and `hi`, else warn.
    `incl` puts a value that equals a limit in the better band, and `inclWarn` does it for `warn` only. `mid` replaces `warn` as the name of
-   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band. */
+   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band.
+   An entry with no `dir` has decimals and no grade: HF n.u. follows LF/HF, whose target is in the middle, and no source gives it a limit. */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
   _rmssd: { dir: 'up', dp: 1, above: 0, good: 35, warn: 20 },
@@ -290,7 +298,7 @@ const HRV_BANDS = {
   d_hrv_momentum_dir: { dir: 'up', good: 0, warn: 0, inclWarn: true, mid: 'neutral' },
   d_pnn50_slope: { dir: 'up', good: 0, incl: true },
   d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
-  d_hfnu: { dir: 'up', dp: 1, good: 35, warn: 20 },
+  d_hfnu: { dp: 1 },
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
   d_cv_calc: { dir: 'up', dp: 1, good: 7, warn: 4 },
   d_vlf_pct: { dir: 'down', dp: 1, good: 35, warn: 50, incl: true },
@@ -317,7 +325,7 @@ function hrvShow(id, v) {
 
 /* ∅ JAY-HRV-2 — A VENDOR 0 PRINTED AS THE WORST DAY ON THE SCALE. The DSP reads an rMSSD or an SDNN as
    measured only above 0 (`_hasRmssd`, `_hasSdnn`), and the largest card printed "0" in its lowest tier and
-   "↓ 47.4ms vs prev" for the same row. The cards read this view of a row. A dispersion at or below 0
+   "↓ 47.4ms vs prev" for the same row. The page reads this view of a row (`hrvPageRows`). A dispersion at or below 0
    is absent. A vendor score at or below 0 is absent when such a dispersion stands beside it, because
    the vendor wrote a blank row; a score of 0 beside real dispersions, or alone, is a reading. */
 function hrvCardRow(r) {
@@ -334,7 +342,7 @@ function hrvCardRow(r) {
 /* The one grade of one value. An absent value has no grade, so it answers null, never `bad`. */
 function hrvGrade(id, value) {
   const b = HRV_BANDS[id];
-  if (!b || !Number.isFinite(value) || value <= b.above) return null;
+  if (!b || !b.dir || !Number.isFinite(value) || value <= b.above) return null;
   const v = hrvRounded(id, value);
   if (b.dir === 'in') return v > b.lo && v < b.hi ? 'good' : 'warn';
   const past = (limit, incl) => limit != null && ((b.dir === 'up' ? v > limit : v < limit) || (incl === true && v === limit));
@@ -361,7 +369,7 @@ function hrvRmssdClass(v) {
    eight all-night records drew the same string. The absence now reads in the neutral hue, and the
    headline names the column it lacks (Tern decision, board #11586 A1). */
 function hrvHeroTier(score, reason) {
-  if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: `No value · this node refused (${reason})` };
+  if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: `No value · this node refused (${escapeHTML(reason)})` };
   if (score == null) return { color: 'neutral', tier: 'No Welltory score in this import' };
   const color = hrvTone('_hrv', score);
   if (color === 'good') return { color, tier: score >= HRV_BANDS._hrv.top ? 'High' : 'Good' };
@@ -381,7 +389,7 @@ function hrvHeroCss(color) {
    of rMSSD is no advice on training or rest, so that note left (Tern #25157). An absent ratio thus
    cannot reach a note at all, which was the defect of DEEP-AUDIT-IV §3. */
 function hrvHeroNote(score, reason) {
-  if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
+  if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${escapeHTML(reason)}) and published no value. The blanks below are a refusal, not a measurement.`;
   if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
   /* The vendor does not publish how it computes the score, so the note names the score, its band and
      the limits of the band. It names no autonomic state and gives no advice (Tern #25187 §3). */
@@ -456,12 +464,13 @@ function hrvDestroyCharts(reg) {
    optional and last, so the suite drives this function with a stub document and a stub registry
    (§RN render-harness): the node harness resolves every id to null, so an uninjected call clears
    nothing and asserts nothing. */
-const HRV_CLEARED_IDS = ['heroWrap', 'kpiStrip', 'alertPanel', 'tableHead', 'tableBody', 'tableCount', 'corrHeatmap'];
+const HRV_CLEARED_IDS = ['heroWrap', 'kpiStrip', 'alertPanel', 'tableHead', 'tableBody', 'tableCount', 'corrHeatmap', 'camqCounts', 'hileCounts'];
 /* The pattern statistics return to the dash that the page source prints before any import (#19106). */
 const HRV_DASHED_IDS = ['histStats', 'corrStats', 'wdStats'];
 function hrvClearSurfaces(doc, reg) {
   const d = doc || (typeof document !== 'undefined' ? document : null);
   let cleared = 0;
+  let own = 0;
   if (d) {
     HRV_CLEARED_IDS.forEach((id) => {
       const el = d.getElementById(id);
@@ -484,6 +493,13 @@ function hrvClearSurfaces(doc, reg) {
       bench.parentNode.removeChild(bench);
       cleared++;
     }
+    /* `drawSimpleLine` keeps the CAMQ chart on its canvas, outside the `charts` registry. */
+    const camq = d.getElementById('ch_camq');
+    if (camq && camq._chart) {
+      camq._chart.destroy();
+      camq._chart = null;
+      own = 1;
+    }
     const srb = d.getElementById('sidebarReadinessBadge');
     if (srb) srb.style.display = 'none';
     const rowsNote = d.getElementById('chartRowsNote');
@@ -492,7 +508,7 @@ function hrvClearSurfaces(doc, reg) {
       if (rowsNote.style) rowsNote.style.display = 'none';
     }
   }
-  return { cleared, destroyed: hrvDestroyCharts(reg) };
+  return { cleared, destroyed: hrvDestroyCharts(reg) + own };
 }
 
 /* ∅ Shrike A12 — Clear wiped the rows and left the self-ingest review card on the page, because
@@ -574,7 +590,7 @@ function renderHero(r, prev) {
   wrap.classList.add('show');
   wrap.innerHTML =
     `<div class="readiness-hero" style="--readiness-color:${cssColor}">` +
-    `<div class="readiness-hero-label">ANS Readiness${score != null ? ' · ' + HRV_SCORE_SOURCE : ''}</div>` +
+    `<div class="readiness-hero-label">HRV Score${score != null ? ' · ' + HRV_SCORE_SOURCE : ''}</div>` +
     (dateStr ? `<div class="readiness-date-badge">${dateStr}</div>` : '') +
     `<div class="readiness-score">${score != null ? hrvShow('_hrv', score) : '—'}</div>` +
     `<div class="readiness-tier">${tier}</div>` +
@@ -605,7 +621,7 @@ function renderHero(r, prev) {
        hero shows. The disc rides the same `score != null` guard as the number, because a badge beside
        the em dash grades a value that this night does not hold. */
     const srbLabel = document.getElementById('srbLabel');
-    if (srbLabel) srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'Readiness';
+    if (srbLabel) srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score';
     srb.style.display = 'flex';
   }
 }
@@ -1009,7 +1025,7 @@ function _hrvRefusalWhy(refused) {
   };
   var out = [];
   Object.keys(refused || {}).forEach(function (k) {
-    var line = why[k] || 'This node refused the measurement under the reason ' + k + '.';
+    var line = why[k] || 'This node refused the measurement under the reason ' + _hrvEsc(k) + '.';
     if (out.indexOf(line) < 0) out.push(line);
   });
   return out.join(' ');
@@ -1099,7 +1115,7 @@ function _hrvProvenanceAlerts(rows) {
    §🎫's second placement (inline `.ev` before the label in dense text) is the one that fits, and it
    also lets ONE row grade two metrics, which the coherence row below does. The badge therefore
    belongs in each message, not in a per-row field. A caption with no number of its own stays bare
-   ('Optimal Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
+   ('High Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
 /* ∅ — an rMSSD-vs-baseline alert names the baseline it compared against: the count of measured rMSSD
@@ -1112,7 +1128,7 @@ function _ariCoverage(r) {
 function renderAlerts(rows) {
   // v2.9: use the chronologically latest measurement for alerts,
   // not the last of the morning-filtered kpiRows (which may be days old).
-  const r = allRows.length ? allRows[allRows.length - 1] : rows[rows.length - 1];
+  const r = hrvCardRow(allRows.length ? allRows[allRows.length - 1] : rows[rows.length - 1]);
   const panel = document.getElementById('alertPanel');
   const alerts = [];
 
@@ -1218,9 +1234,9 @@ function renderAlerts(rows) {
     });
   if (r._coherence > 70 && hrvGrade('_energy', r._energy) === 'good')
     alerts.push({
-      type: 'green',
-      icon: '✅',
-      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy (Welltory)')}Energy (Welltory) ${r._energy}. Excellent HRV regulation on ${hrvRowWhen(r)}.`
+      type: 'blue',
+      icon: '📈',
+      msg: `<strong>High Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy (Welltory)')}Energy (Welltory) ${r._energy} on ${hrvRowWhen(r)}. Both are scores from the ${HRV_SCORE_SOURCE}. HRVDex did not calculate them.`
     });
   if (r.d_ari_line === 'high')
     alerts.push({
@@ -1328,8 +1344,9 @@ function hrvLimitLine(id, key, label, rows, hue, applies) {
   return { label: `${label} (${limit})`, data, limit: true, borderColor: rgba(hue, 0.4), borderDash: [4, 2], pointRadius: applies ? data.map((_, i) => (alone(i) ? 2 : 0)) : 0 };
 }
 /* The LF/HF band is a band for a morning reading. An all-night row keeps its value and gets no grade
-   and no limit, as its tile says. */
-const hrvMorningBand = (r) => r.d_all_night !== true;
+   and no limit, as its tile says. An empty day has no reading of its own, so it keeps the limit only
+   between two morning rows (`hrvDayAxis`). */
+const hrvMorningBand = (r) => (r._gap ? r._morningGap === true : r.d_all_night !== true);
 
 function barChart(id, labels, datasets, opts = {}) {
   opts.type = 'bar';
@@ -1340,21 +1357,23 @@ function barChart(id, labels, datasets, opts = {}) {
    added it, so one such night made its month NaN, and the next night's `|| 0` reset the month to 0 and
    dropped every day counted before it. Count measured nights only; a month that measured none is
    null, which the bar chart draws as a gap. Kept pure so tests/dex-tests.js can slice it out. */
+/* The chart counts DAYS. Two readings of one day are one day, and the day is high-stress when at
+   least one of its readings is. */
 function hileByMonth(rows) {
   const monthly = {};
   rows.forEach((r) => {
     const mo = r._date.toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
-    const m = monthly[mo] || (monthly[mo] = { days: 0, measured: 0 });
+    const m = monthly[mo] || (monthly[mo] = {});
     if (typeof r.d_hile === 'number' && isFinite(r.d_hile)) {
-      m.measured++;
-      m.days += r.d_hile;
+      const day = Math.floor(r._date.getTime() / 86400000);
+      if (!(day in m) || r.d_hile > m[day]) m[day] = r.d_hile;
     }
   });
-  const vals = Object.values(monthly);
+  const vals = Object.values(monthly).map((m) => Object.values(m));
   return {
     labels: Object.keys(monthly),
-    counts: vals.map((m) => (m.measured ? m.days : null)),
-    measured: vals.map((m) => (m.measured ? m.measured : null))
+    counts: vals.map((d) => (d.length ? d.reduce((a, v) => a + v, 0) : null)),
+    measured: vals.map((d) => d.length || null)
   };
 }
 
@@ -1382,8 +1401,9 @@ function hrvDayAxis(rows) {
     if (i > 0) {
       const a = Math.floor(rows[i - 1]._date.getTime() / DAY);
       const b = Math.floor(r._date.getTime() / DAY);
+      const morning = rows[i - 1].d_all_night !== true && r.d_all_night !== true;
       for (let d = a + 1; d < b; d++) {
-        const g = { _gap: true, _date: new Date(d * DAY) };
+        const g = { _gap: true, _morningGap: morning, _date: new Date(d * DAY) };
         Object.keys(rows[i - 1]).forEach((k) => {
           if (typeof rows[i - 1][k] === 'number') g[k] = NaN;
         });
@@ -1523,10 +1543,15 @@ function renderAllCharts(sessionRows, sm) {
     { label: '+1 SD', data: rows.map(() => 1), borderColor: rgba('green', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
     { label: '-1 SD', data: rows.map(() => -1), borderColor: rgba('red', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
-  mkChart('ch_rmssd_rolling', labs, [
-    { label: 'rMSSD (raw)', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [2, 2] },
-    { label: 'ln(rMSSD) 7d mean', data: Sf((r) => r.d_rmssd_rolling_ln), borderColor: rgba('cyan', 1), fill: false, borderWidth: 2 }
-  ]);
+  mkChart(
+    'ch_rmssd_rolling',
+    labs,
+    [
+      { label: 'rMSSD (raw)', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [2, 2] },
+      { label: 'ln(rMSSD) 7d mean', data: Sf((r) => r.d_rmssd_rolling_ln), borderColor: rgba('cyan', 1), fill: false, borderWidth: 2, yAxisID: 'y2' }
+    ],
+    { y2: {} }
+  );
   /* ∅ — THE MEAN COVERS THE MEASURED DAYS ONLY. The day count is drawn beside it, from the rows and
      never smoothed: a smoothed count is not a count. */
   mkChart(
@@ -1908,7 +1933,7 @@ function _patFillSelect(sel, defKey) {
 }
 
 function renderHistogram() {
-  const rows = hrvChartRows(getFilteredRows()).rows;
+  const rows = hrvChartRows(hrvPageRows()).rows;
   if (!rows.length) return;
   const sel = document.getElementById('histMetric');
   _patFillSelect(sel, '_rmssd');
@@ -1920,8 +1945,9 @@ function renderHistogram() {
     if (charts['ch_hist']) charts['ch_hist'].destroy();
     return;
   }
-  const min = Math.min(...vals),
-    max = Math.max(...vals);
+  // A loop over the values: a spread of a very long file stops the page.
+  const min = vals.reduce((a, b) => Math.min(a, b), Infinity),
+    max = vals.reduce((a, b) => Math.max(a, b), -Infinity);
   const nb = Math.min(14, Math.max(6, Math.round(Math.sqrt(vals.length))));
   const w = (max - min) / nb || 1;
   const bins = new Array(nb).fill(0);
@@ -1956,7 +1982,7 @@ function renderHistogram() {
 }
 
 function renderScatterExplorer() {
-  const rows = hrvChartRows(getFilteredRows()).rows;
+  const rows = hrvChartRows(hrvPageRows()).rows;
   if (!rows.length) return;
   const selX = document.getElementById('corrX'),
     selY = document.getElementById('corrY');
@@ -2027,7 +2053,7 @@ function renderScatterExplorer() {
 
 const PATTERN_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function renderWeekday() {
-  const rows = hrvChartRows(getFilteredRows()).rows;
+  const rows = hrvChartRows(hrvPageRows()).rows;
   if (!rows.length) return;
   const sel = document.getElementById('wdMetric');
   _patFillSelect(sel, '_rmssd');
@@ -2136,7 +2162,7 @@ function _patHeatHeader(key) {
 function renderHeatmap() {
   const el = document.getElementById('corrHeatmap');
   if (!el) return;
-  const rows = hrvChartRows(getFilteredRows()).rows;
+  const rows = hrvChartRows(hrvPageRows()).rows;
   if (!rows.length) {
     el.innerHTML = '';
     return;

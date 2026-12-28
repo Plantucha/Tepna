@@ -20,6 +20,8 @@
   let reRenderFn = null;
   let _dexPanel = null; // handle to the shared DexProfile.renderPanel() instance
 
+  const escTxt = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
   // ─── stats ────────────────────────────────────────────────────────────────────
   const median = (a) => {
     if (!a.length) return null;
@@ -102,7 +104,9 @@
         height: clamp(num(p.height) || 178, 120, 230),
         hrmax: num(man.hrMax) > 0 ? num(man.hrMax) : 0,
         rhr: detOr0('hrRest'),
-        vo2gt: detOr0('vo2'),
+        // Only an entry is a ground truth. The detected tier holds an ESTIMATE that another app made from the
+        // heart rate, and the page and the export called it the entered one.
+        vo2gt: num(man.vo2) > 0 ? num(man.vo2) : 0,
         elev: p.elevation != null && isFinite(num(p.elevation)) ? clamp(num(p.elevation), 0, 6000) : null, // §∅ — absent ≠ sea level
         cpap: p.cpap === 'yes',
         _origins: { age: org('age'), sex: org('sex'), weight: org('weight'), height: org('height'), elevation: org('elevation'), cpap: org('cpap') }
@@ -449,14 +453,18 @@
          apneas at AHI's thresholds. Now 'CVHR/h', the quantity actually computed, and `neutral`:
          colouring it would need a validated cut-point, which is exactly what §9 could not find. */
       r.longRec && !r.ambulatory
-        ? { v: r.cvhr.index, fmt: (v) => v.toFixed(0), label: 'CVHR/h', cls: () => 'neutral' }
-        : { v: r.dfa1, fmt: (v) => (v == null ? '—' : v.toFixed(2)), label: 'DFA α1', cls: (v) => (v == null ? 'neutral' : v >= 0.9 && v <= 1.2 ? 'ok' : 'warn') }
+        ? { v: r.cvhr.index, why: r.cvhr.reason, fmt: (v) => v.toFixed(0), label: 'CVHR/h', cls: () => 'neutral' }
+        : { v: r.dfa1, why: r.dfa1Reason, fmt: (v) => v.toFixed(2), label: 'DFA α1', cls: (v) => (v >= 0.9 && v <= 1.2 ? 'ok' : 'warn') }
     ];
     if (r.hrvLowConfidence) for (const s of subs) s.cls = () => 'neutral';
     let subsHtml = '';
     subs.forEach((s) => {
-      if (s.v == null || (typeof s.v === 'number' && isNaN(s.v))) return;
-      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
+      const absent = s.v == null || (typeof s.v === 'number' && isNaN(s.v));
+      /* Owner ruling 2026-11-27: a measurement that FAILED draws its chip with a dash and the reason.
+         A value that does not exist has no reason, and it draws no chip. */
+      if (absent && !s.why) return;
+      const why = absent ? `<div class="rs-label">${escTxt(s.why)}</div>` : '';
+      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${absent ? 'neutral' : s.cls(s.v)}">${absent ? '—' : s.fmt(s.v)}</div><div class="rs-label">${s.label}</div>${why}</div>`;
     });
 
     // trend chip from epoch rMSSD (within-night)
@@ -468,7 +476,7 @@
         const mom = tr.ratio;
         const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
         const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
-        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight <span class="rs-label">(n ${tr.nEarly}→${tr.nLate} epochs)</span></div>`;
+        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight <span class="rs-label">(first ${tr.nEarly} against last ${tr.nLate} epochs)</span></div>`;
       }
     }
     /* The "Apnea risk · <category>" chip was the most directive surface of all — it put a severity
@@ -477,7 +485,7 @@
     // Signal quality describes the DATA, not the HRV, so it stands in the hero's top-right corner
     // and not between the chips.
     const qCls = r.analyzablePct >= 90 ? 'ok' : r.analyzablePct >= 75 ? 'warn' : 'bad';
-    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">📡 ${r.analyzablePct}% analyzable</div>`;
+    const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">${r.analyzablePct}% analyzable</div>`;
 
     wrap.classList.add('show');
     wrap.innerHTML =
@@ -543,7 +551,7 @@
       `<div class="proj-stat ps-${cls}"><span class="ps-label">${eb(lbl)}${lbl}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
     host.innerHTML =
       `<div class="proj-card ${sev}">` +
-      `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span>` +
+      `<div class="proj-header"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span class="proj-title">HRV Bench · Time-Domain</span>` +
       `<span class="proj-badge proj-good">validated</span></div>` +
       `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone) · ${grade.tier}</div></div>` +
       `<div class="proj-waterfall">` +
@@ -555,7 +563,7 @@
       st('pNN50', pn, '%', r.hrvLowConfidence ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
       st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, 450, 470).replace('ok', 'good')) +
       `</div>` +
-      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996). QTc (Bazett) stands beside it as an experimental value: no test holds its QT against expert marks yet.</div>` +
+      `<div class="proj-subline">Standard HRV measures (Task Force 1996). QTc is experimental: its QT has not been checked against expert marks.</div>` +
       `</div>`;
   }
 
@@ -571,7 +579,8 @@
     // Katch RMR, ACSM VO₂ cat) so every node computes them identically; the BSA label
     // shifts Mosteller→DuBois (panel-display only, not exported — brief §3). The
     // node-specific age-relative HRV norms stay local.
-    let bmi, bsa, ibw, rmr, rmrF, bmiCat, hrmax;
+    let bmi, bsa, ibw, rmr, rmrF, bmiCat, hrmax, hrmaxWhy;
+    let under18 = false;
     if (DP()) {
       const dv = DP().derive(DP().get());
       bmi = dv.bmi;
@@ -581,6 +590,8 @@
       rmrF = dv.rmrFormula;
       bmiCat = dv.bmiCat;
       hrmax = dv.hrMax;
+      hrmaxWhy = dv.limits ? dv.limits.hrMax.text : '';
+      under18 = !!dv.limits && !dv.limits.body.classOk;
     } else {
       bmi = +(p.weight / (p.height / 100) ** 2).toFixed(1);
       bsa = +Math.sqrt((p.height * p.weight) / 3600).toFixed(2);
@@ -598,14 +609,15 @@
         'Body composition',
         // §∅ — the shared engine refuses a non-positive weight/height (null), so every tile prints an
         // absent value and names the term it needs. `null.toFixed` would otherwise throw mid-render.
-        di('BMI', bmi == null ? '— needs weight & height' : bmi.toFixed(1) + ' (' + bmiCat + ')', 'kg ÷ m² = ' + p.weight + ' ÷ ' + (p.height / 100).toFixed(2) + '²') +
+        di('BMI', bmi == null ? '— needs weight & height' : bmi.toFixed(1) + (bmiCat ? ' (' + bmiCat + ')' : ''), 'kg ÷ m² = ' + p.weight + ' ÷ ' + (p.height / 100).toFixed(2) + '²') +
           di('IBW', ibw == null ? '— needs height' : ibw.toFixed(1) + ' kg', 'Devine: ' + (p.sex === 'M' ? '50' : '45.5') + ' + 2.3·(' + inch + 'in−60)') +
           di('BSA', bsa == null ? '— needs weight & height' : bsa.toFixed(2) + ' m²', 'DuBois: 0.007184·W^0.425·H^0.725') +
-          di('BMR', rmr == null ? '— needs weight & height' : rmr + ' kcal', rmrF)
+          di('BMR', under18 ? '— not shown' : rmr == null ? '— needs weight & height' : rmr + ' kcal', rmrF)
       ) +
       grp(
         'Age-relative norms',
-        di('HRmax', hrmax + ' bpm', p.hrmax > 0 ? 'your entry' : 'Tanaka: 208−0.7·' + p.age) +
+        // The shared engine refuses the age formula for a beta blocker or an age below 18, and gives the words.
+        di('HRmax', hrmax == null ? '— not shown' : hrmax + ' bpm', hrmax == null ? hrmaxWhy : p.hrmax > 0 ? 'your entry' : 'Tanaka: 208−0.7·' + p.age) +
           di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered ? 'age ' + p.age + ' median (Nunan trend)' : 'population default, age not entered') +
           di('Expected rest HR', expectedRHR(p.age) + ' bpm', ageEntered ? 'age-typical resting HR' : 'population default, age not entered')
       );

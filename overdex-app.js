@@ -202,6 +202,38 @@
     });
   }
 
+  /* The search reads the heart rate only, so a CPAP without one gets no search. Silence would then read as a
+     good clock. The line stays away when the box measured the clock, or when another line tells of its shift.
+     It is a function of its own: the surface gate follows `cs` only into a helper with one parameter. */
+  function untestedClockLines(cs, nodes, aligned) {
+    var found = cs && cs.rateSearch;
+    var lines = [];
+    var named = function (list) {
+      return (list || []).some(function (x) {
+        return x && x.node === 'CPAPDex';
+      });
+    };
+    var others = (nodes || []).some(function (n) {
+      return n && n.node !== 'CPAPDex';
+    });
+    // A row with a reason is a pair that the search could not test, so it does not count as a search.
+    var tried = ((found && found.pairs) || []).filter(function (p) {
+      return p.nodes.indexOf('CPAPDex') >= 0;
+    });
+    var searched = tried.some(function (p) {
+      return !p.reason;
+    });
+    if (found && named(nodes) && others && !searched && !named(aligned && aligned.applied) && !named(cs.findings) && !named(cs.refused))
+      lines.push(
+        '⏱ No heart rate could test the clock of CPAPDex. ' +
+          (tried.length
+            ? 'It has a heart rate, but the time that it shares with each other heart rate is too short, or a heart rate is flat.'
+            : 'The search compares the heart rates of two devices, and it reads no breathing rate.') +
+          ' A clock error that the events do not show gives no warning here.'
+      );
+    return lines;
+  }
+
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
      `fusion.clockAlignment` names each node that a MEASURED rung moved (the box's companion file),
      the pooled-fit residual beside it, and each measured rung the fusion refused. A residual over
@@ -319,7 +351,8 @@
           relPath: relPath,
           klass: 'ambiguous',
           route: r,
-          note: 'best ' + r.best.vendor + ' (' + r.best.confidence.toFixed(2) + ') vs ' + r.runnerUp.vendor + ' (' + r.runnerUp.confidence.toFixed(2) + ')'
+          note:
+            'best ' + (r.best.vendor || 'maker not stated') + ' (' + r.best.confidence.toFixed(2) + ') vs ' + (r.runnerUp.vendor || 'maker not stated') + ' (' + r.runnerUp.confidence.toFixed(2) + ')'
         };
       }
       return {
@@ -805,7 +838,11 @@
             } else if (exp) {
               exports.push({ json: exp, label: it.relPath, from: 'computed ' + frame.provenance.adapter });
             } else {
-              it.runNote = 'the ' + sigType + ' compute answered no export — this file reached the fusion with no document';
+              /* A node that names its refusal says more than "no export". The reason goes on the row. */
+              var why = typeof ORCH.exportRefusal === 'function' ? ORCH.exportRefusal(frame) : null;
+              it.runNote = why
+                ? 'the ' + sigType + ' analysis refused this file: ' + (why.detail || why.reason)
+                : 'the ' + sigType + ' compute answered no export — this file reached the fusion with no document';
               noExport.push(it.relPath);
             }
           } else {
@@ -848,6 +885,9 @@
         var dd = D.dedupeRecs(RECS, res.recs);
         (dd.warns || []).forEach(function (w) {
           WARN.push(w);
+        });
+        RECS = RECS.filter(function (r) {
+          return dd.replaced.indexOf(r) < 0;
         });
         dd.kept.forEach(function (r) {
           RECS.push(r);
@@ -926,7 +966,7 @@
         if (k === 'raw')
           right =
             '<span class="vendor">' +
-            esc(it.vendor) +
+            esc(it.vendor || 'maker not stated') +
             '</span> <span class="sig">' +
             esc(it.signalType) +
             '</span> ' +
@@ -979,7 +1019,7 @@
             '"' +
             (it.resolvedTo && it.resolvedTo.adapter === c.adapter ? ' selected' : '') +
             '>' +
-            esc(c.vendor) +
+            esc(c.vendor || 'maker not stated') +
             ' / ' +
             esc(c.signalType) +
             ' (' +
@@ -1133,7 +1173,12 @@
        fitted correction moved a node with no word on this page. The lines come from the same helper
        as the Integrator banner; a node a finding names is the Integrator's banner, not repeated here. */
     var _cs = fusion.clockSkew || null;
-    var _skewLines = skewAppliedLines(_cs).concat(skewRefusedLines(_cs, fusion.nodes), rateSearchLines(_cs), clockAlignmentLines(fusion.clockAlignment || null));
+    var _skewLines = skewAppliedLines(_cs).concat(
+      skewRefusedLines(_cs, fusion.nodes),
+      rateSearchLines(_cs),
+      untestedClockLines(_cs, fusion.nodes, fusion.clockAlignment),
+      clockAlignmentLines(fusion.clockAlignment || null)
+    );
     if (_skewLines.length) {
       html += '<div class="block"><div class="bt">Clock correction</div>';
       _skewLines.forEach(function (l) {
@@ -1229,7 +1274,7 @@
           });
         html +=
           '<div class="small ' +
-          (b.qc === 'divergent' ? 'warn' : 'ok') +
+          (b.qc === 'agreement' ? 'ok' : b.qc === 'divergent' ? 'warn' : 'muted') +
           '">' +
           esc(b.window) +
           ' · ' +

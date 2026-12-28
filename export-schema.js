@@ -191,6 +191,8 @@
       'ambulatory',
       'activityScore',
       'coverage',
+      // how the recording ended: a state, a reason and a basis, each one word of a fixed form
+      'ending',
       'coveragePct',
       'channel',
       'site',
@@ -332,6 +334,9 @@
       'hr_spikes',
       'oscillations',
       'flags',
+      /* `profileLimit` lists the keys that the profile of the person refused, with one neutral reason. It names
+         no medicine, no diagnosis and no age (Tern #29445). */
+      'profileLimit',
       'newMetrics',
       'research',
       'ecgFusion',

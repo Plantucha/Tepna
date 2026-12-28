@@ -44,7 +44,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { dissentStampLine, dissentStampOf, refpickOf, refpickStampLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentStampLine, dissentStampOf, refpickOf, refpickStampLine } from './consensus-dissent-core.mjs';
 import { gitShort } from './verdict-emit.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -565,7 +565,10 @@ function loadDsps() {
 }
 
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ─────────────────────────
-   @port-sha c9c38a5f9683
+   @port-sha b44c24b85cb0
+   RECONCILED 2026-12-27 against that source text, for the inverted lead. The worker takes its first
+   beats from `ECGDSP.detectOriented`, and this copy does the same. NOT PORTED: the field `mainWave`
+   of the result, which no caller of this copy reads.
    RECONCILED 2026-12-02 against that source text, for Tern batch 12 row P-1. The worker's leg asked
    `ecgAxisAvailable` before it timed a beat: a record with no `tMsAt` or no `devMsAt` falls to the
    mean rate, and the leg now publishes the axis it USED, the axis the caller asked for, a named
@@ -613,8 +616,10 @@ function ecgRpeakTimes(text, runsText, opts) {
   const seamsText = (opts && opts.seamsText) || null;
   const rec = runsText ? ECGDSP.parseECG(text, { runsText, seamsText }) : ECGDSP.parseECG(text, { seamsText });
   if (rec.t0Ms == null) throw new Error('ECG file carried no phone timestamp.');
-  const bp = ECGDSP.bandpass(rec.int16, rec.fs);
-  const detected = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
+  /* The one road to the first beats, as in the worker: on a lead whose main wave points down, the places come from a
+     copy with the opposite sign. */
+  const oriented = ECGDSP.detectOriented(rec.int16, rec.fs);
+  const detected = oriented.peaks;
   const sawSidecar = !!rec.runsSidecar;
   const unplacedWhy = typeof rec.blankingSpansReason === 'string' && rec.blankingSpansReason ? rec.blankingSpansReason : null;
   const blankRanges = PATGate.runRanges(rec.blankingSpans);
@@ -639,7 +644,10 @@ function ecgRpeakTimes(text, runsText, opts) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────
-   @port-sha 3918d1e1739b
+   @port-sha 498d9e117e66
+   RECONCILED 2026-12-27 against that source text. The worker now reads the beat quality at whole
+   samples, and with one voting channel it reads it on the voter. This copy reads no beat quality,
+   so no line of it changes.
    RECONCILED 2026-12-25 against that source text, for PG-1. The parse marks the rows that it could
    not place at a clock step in `rec.stepAbsent`. The worker drops each foot that touches one, on the
    held leg and on the raw leg. This copy drops the same feet, through `dropGapFeet`.
@@ -725,10 +733,12 @@ function ppgFootTimes(text, runsText, opts) {
      because after it the dissenter carries the majority sign and every stream reads unanimous — row
      2026-11-04-pat-figures-were-published-under-the-overruled-polarity. The stamp leaves with the
      times, which is also the shape the shared extractor ships (an object, never a bare array). */
-  const signsBefore = signsOf(per);
+  const vote = PPGDSP.polarityVote(per, rec.fs);
+  const signsBefore = vote.signs;
   const polarity = dissentStampOf(
     signsBefore,
-    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn))
+    PPGDSP.applyConsensusPolarity(per, (i, sgn) => PPGDSP.detectChannel(chIn[i], rec.fs, sgn), rec.fs),
+    vote.maj
   );
   /* THE SHIPPED PICK, NOT A PORTED ARGMAX. `ppgdex-dsp.js#analyze` ranks the RAW channels by
      `channelSNR` and then lets `harmonicOutlierRefIdx` move the reference onto a coherent majority.

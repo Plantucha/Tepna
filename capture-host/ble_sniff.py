@@ -71,6 +71,10 @@ PDU_NAMES = {
 
 CONNECT_IND = 0x5
 
+#: The PDU types whose body opens with the address of the advertiser. SCAN_REQ opens with the address of
+#: the scanner. ADV_EXT_IND and AUX_CONNECT_RSP open with an extended header.
+_ADVERTISER_FIRST = (0x0, 0x1, 0x2, 0x4, 0x6)
+
 #: The packet ids that carry a radio packet, for each protocol version of the sniffer. Version 2 has one
 #: id for both channels, and the access address separates them. Version 3 gives id 2 to an
 #: advertising-channel packet and id 6 to a data-channel packet, so there the id separates them.
@@ -217,7 +221,7 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
         if pdu == CONNECT_IND:
             if len(body) >= 2 * _ADDR_LEN:
                 connects.append((mac(body[:_ADDR_LEN]), mac(body[_ADDR_LEN : 2 * _ADDR_LEN])))
-        elif len(body) >= _ADDR_LEN:
+        elif pdu in _ADVERTISER_FIRST and len(body) >= _ADDR_LEN:
             advertisers[mac(body[:_ADDR_LEN])] += 1
 
     # With no device to follow, `want` is None, and no address equals it: both counts are then 0.
@@ -458,13 +462,24 @@ def _macs(csv: str | None) -> set[str]:
 
 def device_addresses(config_path: str) -> set[str]:
     """Every `address:` under `devices:` in a capture-host config.yaml, upper-cased. Only the
-    addresses: a config carries bond keys and passwords the audit has no business reading twice."""
+    addresses: a config carries bond keys and passwords the audit has no business reading twice.
+
+    A config that cannot be read as one is a ValueError, which `main` answers. An empty set there would call
+    each device of this box a foreign one. The text never quotes the file, for the same keys."""
     import yaml  # noqa: PLC0415 — the standalone report path must not need yaml
 
     with open(config_path, encoding="utf-8") as fh:
-        cfg = yaml.safe_load(fh) or {}
+        try:
+            cfg = yaml.safe_load(fh) or {}
+        except yaml.YAMLError as exc:
+            mark = getattr(exc, "problem_mark", None)
+            where = "" if mark is None else " at line %d" % (mark.line + 1)
+            raise ValueError("the config is not readable as YAML%s" % where) from None
+    devices = (cfg.get("devices") or []) if isinstance(cfg, dict) else None
+    if not isinstance(devices, list) or not all(isinstance(dev or {}, dict) for dev in devices):
+        raise ValueError("the config holds no list of devices")
     out: set[str] = set()
-    for dev in cfg.get("devices") or []:
+    for dev in devices:
         addr = (dev or {}).get("address")
         if addr:
             out.add(str(addr).strip().upper())
@@ -479,7 +494,8 @@ def audit(
     A CONNECT_IND to one of OUR devices from an initiator that is not one of OUR adapters is a
     foreign connect — the impostor/attacker shape C1 cannot see from the daemon's side. With an
     EMPTY adapter list every connect to our devices is unattributable and therefore reported as
-    foreign: the honest reading of "we could not check", never a silent pass.
+    foreign: the honest reading of "we could not check", never a silent pass. With an EMPTY device
+    list there is no connect to look for, so that audit is a problem too, and it says why.
 
     `ran_full_window` says whether the CAPTURE PROCESS survived to the end of its window — the caller
     knows, because `timeout` exits 124 exactly when it ended the run on schedule. It changes no
@@ -539,6 +555,8 @@ def audit(
     nothing = nothing_classified(s)
     if nothing is not None and not (window and span is None):
         problems.append("records: " + nothing)
+    if not ours:
+        problems.append("devices: the config names no device, so the audit cannot find a foreign connect")
     foreign = [(i, a) for i, a in s["connects"] if a in ours and i not in adapters]
     if foreign:
         problems.append("%d foreign connect(s) to our devices" % len(foreign))
@@ -594,8 +612,8 @@ def format_audit(a: dict) -> str:
         "  foreign connects: %s"
         % (
             "%d (%d of %d records not classified)" % (len(a["foreign"]), a["unclassified"], a["total"])
-            if a["examined"]
-            else "not examined, no record was classified"
+            if a["examined"] and a["ours"]
+            else "not examined, " + ("no record was classified" if a["ours"] else "no device to check")
         )
     )
     for initiator, advertiser in a["foreign"]:
