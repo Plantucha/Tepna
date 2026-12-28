@@ -221,6 +221,12 @@ function escaperSets(escapers) {
    FAILS the gate rather than sitting there. */
 export const ALLOW = [
   {
+    file: 'capture-host/workbench.js',
+    match: '$(id).innerHTML = html',
+    reason:
+      'the ONE write of the page: `put(id, html)`. Read 2026-12-28, each caller: a text from the box, a file name or an error message passes `esc` (the monitor\'s own) where its template takes it; a text cut from the monitor\'s drawn strip is escaped there, and `plain` drops its tags and escapes a "<" that stays; the rest are constants and `toFixed` numbers. `test_a_text_from_the_box_cannot_become_markup` plants a tag in each named field'
+  },
+  {
     file: 'ecgdex-render.js',
     match: 'el.innerHTML = head + \'<div class="ov-none">No beat was detected in this recording.</div>\'',
     reason: 'the beat panel of the first screen with no beat. `head` is the literal two lines above: an icon of the page sprite and two words.'
