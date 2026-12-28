@@ -2588,8 +2588,40 @@
       respRate: _hfNo == null ? +(peakF * 60).toFixed(1) : null,
       respRateReason: _hfNo == null ? null : peakP > 0 ? _hfNo : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series',
       hfAboveNyquist: fNyq < fHi,
-      nyquistHz: +fNyq.toFixed(3)
+      nyquistHz: +fNyq.toFixed(3),
+      psd: _bandPsd(_pw, variance < RR_VAR_MIN_MS2 ? 0 : sc, fLo, df, fHi)
     };
+  }
+  /* THE CURVE BEHIND THE BANDS. The power density of each bin, in ms² per Hz, over the bins that the
+     three bands add up. So the sum of `p` times `stepHz` is VLF + LF + HF of this transform, before
+     the bands are rounded. The scale is the one of the bands, and no second transform runs. */
+  /** @param {number[]} P power per bin @param {number} k ms²/Hz per unit of power
+      @param {number} fLo first bin, Hz @param {number} df bin step, Hz @param {number} fHi end of HF, Hz */
+  function _bandPsd(P, k, fLo, df, fHi) {
+    /** @type {number[]} */
+    const p = [];
+    for (let i = 0; i < P.length && fLo + i * df < fHi; i++) p.push(P[i] * k);
+    return { fLoHz: fLo, stepHz: df, p };
+  }
+  /** The curve of a night: the median and the quartiles of each bin over the scored 5-min windows.
+      One window gives its own curve and no quartiles, because it holds no spread.
+      The area under a median curve is not the median band power. The two differ when windows differ.
+      @param {Array<{fLoHz: number, stepHz: number, p: number[]}>} curves @param {string | null} basis */
+  function nightSpectrum(curves, basis) {
+    if (!curves.length) return null;
+    const { fLoHz, stepHz } = curves[0];
+    const sig = (v) => +v.toPrecision(4);
+    /** @type {number[]} */
+    const mid = [],
+      lo = [],
+      hi = [];
+    for (let i = 0; i < curves[0].p.length; i++) {
+      const v = curves.map((c) => c.p[i]);
+      mid.push(sig(quant(v, 0.5)));
+      lo.push(sig(quant(v, 0.25)));
+      hi.push(sig(quant(v, 0.75)));
+    }
+    return { fLoHz, stepHz, psd: mid, q1: curves.length > 1 ? lo : null, q3: curves.length > 1 ? hi : null, curves: curves.length, basis };
   }
 
   /* §∅ EC-7 — THE CUMULATIVE PROFILE MUST NOT CROSS A SPLICE. `a` reaches this function with the
@@ -3015,7 +3047,7 @@
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid) {
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid, psdOut) {
     winSec = winSec || 300;
     /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
        opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
@@ -3093,6 +3125,7 @@
       {
         const m = mean(seg);
         const ls = lombScargle(seg, segT, 160);
+        if (psdOut && ls.psd) psdOut.push(ls.psd); // the curves stay out of the epochs, which are exported
         epochs.push({
           tMin: +(w0 / 60).toFixed(4),
           startSec: w0,
@@ -5611,7 +5644,9 @@
 
     prog(72, '5-min epoch engine…');
     const epochsRefused = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid);
+    /** @type {any[]} */
+    const _epPsd = [];
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, _epPsd);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -5865,6 +5900,7 @@
         window: 'epochMedian5min',
         basis: 'epoch-median',
         windows: epochs.length,
+        curve: nightSpectrum(_epPsd, 'epoch-median'),
         refusedWindows: epochsRefused.length,
         bandsAbsentReason: null
       };
@@ -5919,6 +5955,7 @@
       spec.window = repIdx != null ? 'representative5min' : 'wholeRecord';
       spec.basis = repIdx != null ? 'representative-window' : 'whole-record';
       spec.windows = repIdx != null ? 1 : 0;
+      spec.curve = spec.psd ? nightSpectrum([spec.psd], spec.basis) : null;
       spec.refusedWindows = epochsRefused.length;
     }
 
@@ -6470,6 +6507,9 @@
       respStats,
       // §10 names the scale, and ∅ S3 makes the name the transform that RAN (see the three arms above).
       specWindow: /** @type {any} */ (spec).window || null,
+      /* The curve for the spectrum chart (`nightSpectrum`). It is null when the bands are null, and
+         `bandsAbsentReason` names why. It is a page field: no export reads it. */
+      spectrum: _zs((spec.tp != null && /** @type {any} */ (spec).curve) || null),
       specBasis: /** @type {any} */ (spec).basis || null,
       specWindows: /** @type {any} */ (spec).windows != null ? /** @type {any} */ (spec).windows : null,
       specRefusedWindows: /** @type {any} */ (spec).refusedWindows != null ? /** @type {any} */ (spec).refusedWindows : null,
@@ -9470,6 +9510,7 @@
     mergeMultipart,
     lombScargle,
     nightBands,
+    nightSpectrum,
     nuOf,
     /* Exported so their refusal guards are directly assertable. Additive only — no existing caller
        reaches them through this surface, and the internal call sites are unchanged. */

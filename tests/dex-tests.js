@@ -131560,6 +131560,155 @@
        `epochMedian5min`. Morphology took the gap mask and nothing else, so a median beat and a QTc
        window were built over samples the device never measured. One 91-min record carries all four
        arms, and only the blanking runs differ between them. */
+    group('ECGDex publishes the curve of its frequency spectrum, on the scale of its bands', 'ecgdex-dsp · lombScargle · epochEngine · nightSpectrum · §∅', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      if (!E || typeof E.analyze !== 'function' || typeof E.nightSpectrum !== 'function') {
+        T.skip('ECGDSP.analyze + nightSpectrum available', 'not loaded');
+        return;
+      }
+      var beats = function (n, hz, amp) {
+        var nn = [],
+          tt = [],
+          t = 0;
+        for (var i = 0; i < n; i++) {
+          var v = 900 + amp * Math.sin(2 * Math.PI * hz * t) + (amp ? 12 * Math.sin(2 * Math.PI * 0.27 * t) : 0);
+          t += v / 1000;
+          nn.push(v);
+          tt.push(t);
+        }
+        return { nn: nn, tt: tt };
+      };
+      var area = function (c) {
+        return (
+          c.p.reduce(function (s, v) {
+            return s + v;
+          }, 0) * c.stepHz
+        );
+      };
+
+      // ── one transform ──
+      [160, 300].forEach(function (nf) {
+        var b = beats(330, 0.1, 40),
+          ls = E.lombScargle(b.nn, b.tt, nf),
+          c = ls.psd;
+        T.ok('at ' + nf + ' bins the area of the curve is VLF + LF + HF', ls.tp > 500 && Math.abs(area(c) - ls.tp) <= 1.5, area(c).toFixed(2) + ' against ' + ls.tp);
+        var k = c.p.indexOf(Math.max.apply(null, c.p));
+        T.ok('at ' + nf + ' bins the top of the curve is at the 0.1 Hz tone', Math.abs(c.fLoHz + k * c.stepHz - 0.1) <= c.stepHz, c.fLoHz + k * c.stepHz);
+        var end = c.fLoHz + (c.p.length - 1) * c.stepHz;
+        T.ok('at ' + nf + ' bins the curve starts at 0.003 Hz and stops below 0.4 Hz', c.fLoHz === 0.003 && end < 0.4 && end + 2 * c.stepHz >= 0.4, c.fLoHz + ' to ' + end);
+      });
+      var fb = beats(330, 0.1, 0),
+        fl = E.lombScargle(fb.nn, fb.tt, 160);
+      T.ok(
+        'a series with no change of interval has a curve of zeros, as its bands are zero',
+        fl.tp === 0 &&
+          fl.psd.p.length > 100 &&
+          fl.psd.p.every(function (v) {
+            return v === 0;
+          }),
+        fl.tp
+      );
+      var rn = fb.nn.map(function (v, k) {
+          return v + 5e-4 * Math.sin(2 * Math.PI * 0.1 * fb.tt[k]);
+        }),
+        rs = E.lombScargle(rn, fb.tt, 160);
+      T.ok(
+        'a residue below the floor of the bands gives a curve of zeros too',
+        rs.tp === 0 &&
+          rn[0] !== rn[3] &&
+          rs.psd.p.every(function (v) {
+            return v === 0;
+          }),
+        JSON.stringify([rs.tp, Math.max.apply(null, rs.psd.p)])
+      );
+      var few = beats(11, 0.1, 40),
+        no = E.lombScargle(few.nn, few.tt, 160);
+      T.ok('eleven intervals have no bands and no curve', no.tp === null && no.psd == null, JSON.stringify(no.psd));
+
+      // ── the curve of several windows ──
+      var mk = function (p) {
+        return { fLoHz: 0.003, stepHz: 0.01, p: p };
+      };
+      T.eq(
+        'each bin takes its own median and quartiles',
+        JSON.stringify(E.nightSpectrum([mk([1, 50]), mk([5, 10]), mk([3, 30]), mk([9, 20]), mk([7, 40])], 'epoch-median')),
+        '{"fLoHz":0.003,"stepHz":0.01,"psd":[5,30],"q1":[3,20],"q3":[7,40],"curves":5,"basis":"epoch-median"}'
+      );
+      var one = E.nightSpectrum([mk([1, 50])], 'epoch-median');
+      T.eq('one window gives its own curve and no quartiles', JSON.stringify([one.psd, one.q1, one.q3, one.curves]), '[[1,50],null,null,1]');
+      T.eq('no window gives no curve', E.nightSpectrum([], 'epoch-median'), null);
+
+      // ── the record ──
+      var FS = 100,
+        T0 = Date.UTC(2026, 6, 31, 0, 0, 0),
+        L = E.genSynthetic({ durSec: 91 * 60, fs: FS, scenario: 'overnight' }),
+        N = L.int16.length,
+        run = function (spans) {
+          return E.analyze({ int16: L.int16, fs: FS, source: 'synthetic', t0Ms: T0, blankingSpans: spans });
+        };
+      var long = run(undefined),
+        sp = long.spectrum;
+      T.eq('a long record names the count of its windows and its basis', JSON.stringify([sp && sp.curves, sp && sp.basis]), JSON.stringify([long.specWindows, long.specBasis]));
+      T.ok('and the count is over one', long.specWindows > 1, long.specWindows);
+      T.ok(
+        'each bin has its quartiles in order, and some bin has a spread',
+        sp.psd.every(function (v, i) {
+          return sp.q1[i] <= v && v <= sp.q3[i];
+        }) &&
+          sp.psd.some(function (v, i) {
+            return sp.q1[i] < sp.q3[i];
+          }),
+        sp.psd.length + ' bins'
+      );
+      T.ok(
+        'no epoch carries a curve',
+        long.epochs.every(function (e) {
+          return !('psd' in e);
+        }),
+        long.epochs.length
+      );
+      var k0 = Math.round(40 * 60 * FS),
+        k1 = Math.round(45 * 60 * FS),
+        solo = run([
+          { first: 0, n: k0, value: 0 },
+          { first: k1, n: N - k1, value: 0 }
+        ]);
+      T.ok(
+        'a night of one scored window shows that window: its area is the total power, and it has no quartiles',
+        solo.specWindows === 1 && solo.spectrum.curves === 1 && solo.spectrum.q1 === null && Math.abs(area({ p: solo.spectrum.psd, stepHz: solo.spectrum.stepHz }) - solo.tp) <= 1.5 + solo.tp * 0.001,
+        solo.tp
+      );
+      var none = run([{ first: 0, n: N, value: 0 }]);
+      T.ok('a long record with no scored window has no curve, and a reason', none.spectrum === null && none.tp === null && !!none.bandsAbsentReason, none.bandsAbsentReason);
+
+      var short = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261228 })),
+        s1 = short.spectrum;
+      T.ok(
+        'a short record shows its one whole transform under its own basis',
+        s1 && s1.curves === 1 && s1.q1 === null && s1.basis === short.specBasis && Math.abs(area({ p: s1.psd, stepHz: s1.stepHz }) - short.tp) <= 1.5 + short.tp * 0.001,
+        JSON.stringify([short.specBasis, short.tp])
+      );
+      var cut = E.genSynthetic({ durSec: 120, seed: 20261225 });
+      cut.clockResyncs = E.analyze(E.genSynthetic({ durSec: 120, seed: 20261225 })).stageBeats.t.map(function (v) {
+        return { idx: Math.round(v * cut.fs) };
+      });
+      var c1 = E.analyze(cut);
+      T.eq('a clock seam on each beat leaves no curve, by the name of the seam', JSON.stringify([c1.spectrum, c1.tp, c1.bandsAbsentReason]), '[null,null,"clock-seam"]');
+
+      // ── the export ──
+      var ex = E.buildNodeExport(short, {}),
+        bare = {};
+      Object.keys(short).forEach(function (k) {
+        if (k !== 'spectrum') bare[k] = short[k];
+      });
+      var strip = function (o) {
+        return JSON.stringify(o, function (k, v) {
+          return /^(generated|exportedAt|createdAt)/.test(k) ? undefined : v;
+        });
+      };
+      T.eq('the export is the same with the curve and without it', strip(ex) === strip(E.buildNodeExport(bare, {})) && !/"stepHz"/.test(strip(ex)), true);
+    });
+
     group(
       'ECGDex the spectrum names its own basis and population, and a blanking run leaves the median beat (EQ-2, Tern batch 194 S3 · 186 F2)',
       'ecgdex-dsp · ecgdex-morph · ecgdex-app · absence · §∅',
