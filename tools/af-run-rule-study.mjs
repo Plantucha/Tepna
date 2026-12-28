@@ -10,6 +10,7 @@
  *
  *   node tools/af-run-rule-study.mjs --half-a DIR --half-a-list FILE --half-a-list-sha HEX \
  *        --ages FILE --ages-sha HEX --afdb DIR --afdb-list FILE --afdb-list-sha HEX [--json]
+ *   node tools/af-run-rule-study.mjs --headers  (the same inputs: it reads headers only, and opens no signal)
  *   node tools/af-run-rule-study.mjs --selftest
  *   node tools/af-run-rule-study.mjs --verdict-sample
  *
@@ -70,6 +71,8 @@ const LENGTHS = [
   { name: '12 to 23', from: 12, to: 23 },
   { name: '24 or more', from: 24, to: Infinity }
 ];
+/** The two halves of the channel rule of half A, in their order. */
+const CHANNEL_RULES = ['lead II', 'ECG in the name'];
 const ANSWERS = ['possible-af', 'occasional-irregular', 'no-af', 'insufficient'];
 /** The code under test and each module that reads a signal, builds the realm or makes the interval of R3. */
 export const CODE = {
@@ -297,6 +300,8 @@ export function summarize(rows, unread, { ages = null, expected = EXPECTED } = {
     unread,
     gates,
     table: { halfA, high, low, none },
+    /* No gate reads this split. The first run read the lead II part, so its line must not move. */
+    channels: Object.fromEntries(CHANNEL_RULES.map((c) => [c, alarmLine(rows.halfA.filter((r) => r.rule === c))])),
     episodes: LENGTHS.map((l) => ({ length: l.name, ...count(episodes.filter((e) => e.windows >= l.from && e.windows <= l.to)) })),
     episodesUnseen: episodes.filter((e) => e.windows === 0).length,
     transitions: { halfA: transitions(rows.halfA), afdb: transitions(rows.afdb) },
@@ -441,34 +446,96 @@ export function unitMicrovolts(gainField) {
   const unit = (String(gainField).split('/')[1] || 'mV').toLowerCase();
   if (unit === 'mv') return 1000;
   if (unit === 'uv') return 1;
-  throw new Error('the gain of lead II has the unit ' + unit);
+  throw new Error('the gain of the channel has the unit ' + unit);
 }
 
-/** Lead II of one record of half A, at 250 Hz in microvolts. */
-export function loadHalfA(io, id) {
+/**
+ * Pure: the channel of a record of half A, by the rule of the false-alarm study of 2026-12-19:
+ * "The tool takes lead II. If no lead has that name, it takes the first channel with ECG in its name."
+ * The first run of this study had the first half of the rule only, and 256 records stayed unread.
+ */
+export function pickChannel(signals) {
+  const first = (re) => signals.findIndex((s) => re.test(s.desc.trim()));
+  const two = first(/^(ecg|ekg)?[ _-]*(lead)?[ _-]*(ii|2)$/i);
+  if (two >= 0) return { at: two, rule: CHANNEL_RULES[0] };
+  const named = first(/ecg/i);
+  return named >= 0 ? { at: named, rule: CHANNEL_RULES[1] } : null;
+}
+
+/** All that the header of a record of half A decides. It opens no signal, and the run uses it too. */
+export function headHalfA(io, id) {
   const text = io.read(id + '.hea').toString('latin1');
   const head = parseHea(text);
   if (head.fs !== 1000) throw new Error('sampling rate ' + head.fs + ', and the plan has 1000');
-  const at = head.signals.findIndex((s) => /^(ecg|ekg)?[ _-]*(lead)?[ _-]*(ii|2)$/i.test(s.desc.trim()));
-  if (at < 0) throw new Error('no signal with the name of lead II');
+  const pick = pickChannel(head.signals);
+  if (!pick) throw new Error('no usable channel: no lead II, and no ECG in a name');
   const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith('#'));
-  const uv = unitMicrovolts(lines[1 + at].split(/\s+/)[2] || '');
-  const sig = head.signals[at];
+  const uv = unitMicrovolts(lines[1 + pick.at].split(/\s+/)[2] || '');
+  const sig = head.signals[pick.at];
   const group = head.signals.filter((s) => s.file === sig.file);
   if (group.some((s) => s.format !== sig.format)) throw new Error('two formats in one signal file');
+  if (!io.has(sig.file)) throw new Error('the signal file of the header is not in the set');
+  return { sig, group, uv, rule: pick.rule };
+}
+
+/** The ECG channel of one record of half A, at 250 Hz in microvolts. */
+export function loadHalfA(io, id) {
+  const { sig, group, uv, rule } = headHalfA(io, id);
   const raw = readDat(io.read(sig.file), group.length, sig.format)[group.indexOf(sig)];
   const absent = sig.format === '16' ? -32768 : -2048;
   const x = Float64Array.from(raw, (v) => (v === absent ? NaN : ((v - sig.zero) / sig.gain) * uv));
   const seen = { cut: 0 };
-  return { int16: toQuarterRate(longestStretch(x), seen), fs: 250, segs: null, cut: seen.cut };
+  return { int16: toQuarterRate(longestStretch(x), seen), fs: 250, segs: null, cut: seen.cut, rule };
+}
+
+/** All that the header and the file names of a record of afdb decide. */
+export function headAfdb(io, id) {
+  const head = parseHea(io.read(id + '.hea').toString('latin1'));
+  for (const n of [id + '.dat', id + '.atr', io.has(id + '.qrsc') ? id + '.qrsc' : id + '.qrs']) if (!io.has(n)) throw new Error('no file ' + n.slice(id.length));
+  return { head, rule: 'signal 1' };
+}
+
+/** The records that the headers permit, by the rule of the channel, and the others with the reason. */
+export function headerCensus(sets) {
+  const byRule = { halfA: {}, afdb: {} };
+  const unread = [];
+  for (const [set, headOf] of [
+    ['halfA', headHalfA],
+    ['afdb', headAfdb]
+  ]) {
+    const io = listed(sets[set].io, sets[set].list);
+    for (const id of recordIds(sets[set].list)) {
+      try {
+        const { rule } = headOf(io, id);
+        byRule[set][rule] = (byRule[set][rule] || 0) + 1; // absence-ok: a tally, the first record of a rule counts from 0
+      } catch (e) {
+        unread.push({ record: set + '/' + id, why: e.message });
+      }
+    }
+  }
+  return { byRule, unread };
+}
+/** Pure: the lines of a census. A reason has its count, and no record has a line. */
+export function censusLines(c) {
+  const lines = Object.entries(c.byRule).map(
+    ([set, by]) =>
+      set +
+      ' headers: ' +
+      (Object.entries(by)
+        .map(([rule, n]) => n + ' by ' + rule)
+        .join(', ') || 'none usable')
+  );
+  const why = new Map();
+  for (const u of c.unread) why.set(u.why, (why.get(u.why) || 0) + 1); // absence-ok: a tally, the first record of a reason counts from 0
+  return [...lines, 'headers that the tool cannot use: ' + c.unread.length, ...[...why].map(([w, n]) => '  ' + n + ' · ' + w)];
 }
 
 /** Signal 1 and the rhythm labels of one record of afdb, as the first study read them. */
 export function loadAfdb(io, id) {
-  const head = parseHea(io.read(id + '.hea').toString('latin1'));
+  const { head } = headAfdb(io, id);
   const beats = readAnn(io.read(id + (io.has(id + '.qrsc') ? '.qrsc' : '.qrs'))).filter((a) => BEAT_CODES.has(a.code));
   if (!beats.length) throw new Error('no reference beat');
   const last = beats[beats.length - 1].sample;
@@ -520,7 +587,7 @@ export function runSets(sets, log = () => {}) {
         const rec = load(io, id);
         const run = runPipeline(ctx, box, rec.int16, rec.fs);
         if (!run.cap) throw new Error(run.why);
-        rows[set].push({ id, cut: rec.cut > 0, ...scoreRecord(ctx.ECGMorph, run.cap, rec.segs) });
+        rows[set].push({ id, rule: rec.rule ?? null, cut: rec.cut > 0, ...scoreRecord(ctx.ECGMorph, run.cap, rec.segs) });
       } catch (e) {
         unread.push({ record: set + '/' + id, why: e.message });
       }
@@ -565,6 +632,10 @@ export function report(s) {
   }
   L.push('  no stretch of ' + RUN_N + ' scored windows: ' + s.noStretch.halfA + ' in half A, ' + s.noStretch.afdb + ' in afdb');
   L.push('  records with a sample cut at 16 bits: ' + s.cut.halfA + ' in half A, ' + s.cut.afdb + ' in afdb');
+  for (const [c, a] of Object.entries(s.channels))
+    L.push(
+      '  half A, channel by ' + c + ': ' + a.records + ' records, ' + a.base + ' alarms in the base, ' + a.cand + ' in the candidate, ' + a.removed + ' removed, ' + a.insufficient + ' insufficient'
+    );
   L.push('  candidate alarms in half A: ' + s.owner.alarms + '; the limit of the owner permits ' + s.owner.permitted);
   if (s.ages) for (const [k, a] of Object.entries(s.ages)) L.push('  age ' + k + ': ' + a.records + ' people, ' + a.base + ' alarms in the base, ' + a.cand + ' in the candidate');
   L.push('  runs that end at a dropout: ' + s.ends.halfA.gap + ' in half A, ' + s.ends.afdb.gap + ' in afdb; at a window with few beats: ' + s.ends.halfA.sparse + ' and ' + s.ends.afdb.sparse);
@@ -1000,21 +1071,36 @@ function selftest() {
     if (x.startsWith(ROOT)) return 'code';
     throw new Error('no such file: ' + x);
   };
-  const tryOpen = ({ files = {}, flags = {}, code = {}, change: broken = null, expected = { halfA: 3, afdb: 1 } } = {}) => {
+  const tryOpen = ({ files = {}, flags = {}, code = {}, change: broken = null, expected = { halfA: 3, afdb: 1 }, maxUnread = 1, headersOnly = false, viaMain = false } = {}) => {
+    // `null` leaves the limit to the default of the tool
+    const limit = maxUnread == null ? {} : { maxUnread };
     const now = new Map([...paths, ...Object.entries(files)]);
     const args = { '--half-a': '/A', '--half-a-list': '/a.list', '--afdb': '/B', '--afdb-list': '/b.list', '--ages': '/ages' };
     for (const f of ['--half-a-list', '--afdb-list', '--ages']) args[f + '-sha'] = hash(now.get(args[f]));
     Object.assign(args, flags);
     const opened = [];
-    const wrap = (io, dir) => ({ ...io, sha: (n) => (opened.push(dir + n), n === broken ? hex : io.sha(n)) });
+    const reads = [];
+    const wrap = (io, dir) => ({ ...io, read: (n) => (reads.push(n), io.read(n)), sha: (n) => (opened.push(dir + n), n === broken ? hex : io.sha(n)) });
     const d = { has: (x) => now.has(x), text: (x) => now.get(x), sha: (x) => shaOf(now, x), folder: (x) => wrap(x === '/A' ? sets.halfA.io : sets.afdb.io, x) };
-    return { ...openRun((f) => args[f], d, { code, expected }), opened };
+    if (viaMain) {
+      const said = [];
+      const { log, error } = console;
+      console.log = (l) => said.push(l);
+      console.error = console.log;
+      try {
+        const exit = main([...(viaMain === 'run' ? [] : ['--headers']), ...Object.entries(args).flat()], d, { code, expected, ...limit });
+        return { exit, said, opened, reads };
+      } finally {
+        Object.assign(console, { log, error });
+      }
+    }
+    return { ...openRun((f) => args[f], d, { code, expected, ...limit, headersOnly }), opened, reads };
   };
   const why = (x) => (x.stop ? x.stop.status + ' ' + x.stop.reason : 'open');
   const fine = tryOpen();
   ok(
     'open: correct input names both folders, their counts and the known ages',
-    !fine.stop && fine.inputs.join('|') === 'halfA: 3 records in /A|afdb: 1 records in /B|age group known for 1 of 3 people',
+    !fine.stop && fine.inputs.join('|').startsWith('halfA: 3 records in /A|afdb: 1 records in /B|age group known for 1 of 3 people|'),
     why(fine)
   );
   const stops = [
@@ -1032,6 +1118,114 @@ function selftest() {
     const x = tryOpen(change2);
     ok('open: ' + name + ' stops the run, and no file of a set is open', want.test(why(x)) && why(x).startsWith('UNKNOWN') && x.opened.length === 0, why(x));
   }
+  // the channel rule, and the headers before the first signal
+  const named = (...names) => pickChannel(names.map((desc) => ({ desc })));
+  ok('channel: lead II wins over an ECG that stands first', named('ECG', 'II').at === 1 && named('ECG_I', 'ECG_II').at === 1 && named('ECG', 'II').rule === 'lead II');
+  ok('channel: with no lead II, the first name with ECG in it', named('ECG').at === 0 && named('RESP', 'ECG', 'ECG_V5').at === 1 && named('NIBP', 'my_ecg').at === 1);
+  ok('channel: a pressure, a breath or another lead gives none', named('NIBP', 'RESP') === null && named('I', 'III') === null && named() === null);
+  const oneName = (name) => {
+    const files = new Map([
+      ['0007.hea', Buffer.from('0007 2 1000 ' + a.length + '\n0007.dat 16 1000(0)/mV 16 0 0 0 0 ' + name + '\n0007.dat 16 1000(0)/mV 16 0 0 0 0 NIBP\n')],
+      ['0007.dat', int16Bytes([a2, flat])]
+    ]);
+    return memorySet(files);
+  };
+  const runOne = (name) => runSets({ halfA: oneName(name), afdb: { ...sets.afdb, list: new Map() } });
+  const byEcg = runOne('ECG');
+  ok(
+    'path: a record with one channel of the name ECG reads as with lead II',
+    byEcg.unread.length === 0 && byEcg.rows.halfA[0].base === p2.base && byEcg.rows.halfA[0].cand === p2.cand && byEcg.rows.halfA[0].baseOk
+  );
+  const both2 = summarize({ halfA: [...run.rows.halfA, ...byEcg.rows.halfA], afdb: [] }, [], { expected: { halfA: 3, afdb: 0 } });
+  const split = both2.channels;
+  ok(
+    'the split of half A by channel has its own line for each half of the rule',
+    split['lead II'].records === 2 &&
+      split['lead II'].base === 1 &&
+      split['ECG in the name'].records === 1 &&
+      split['ECG in the name'].base === 1 &&
+      /channel by ECG in the name: 1 records, 1 alarms/.test(report(both2)),
+    JSON.stringify(split)
+  );
+  const noEcg = runOne('RESP');
+  ok('path: a record with no usable channel is unread, with its reason', noEcg.rows.halfA.length === 0 && noEcg.unread.length === 1 && /no usable channel/.test(noEcg.unread[0].why));
+  const mixed = memorySet(
+    new Map([
+      ['0008.hea', Buffer.from('0008 2 1000 10\n0008.dat 16 200/mmHg 16 0 0 0 0 ART\n0008.dat 16 200/uV 16 0 0 0 0 ECG\n')],
+      ['0008.dat', Buffer.alloc(40)]
+    ])
+  );
+  ok('channel: the unit is that of the channel, not of the first line', headHalfA(mixed.io, '0008').uv === 1);
+  ok('channel: a lead II that stands first wins over an ECG after it', named('II', 'ECG').at === 0 && named('II', 'ECG').rule === 'lead II');
+  const headA =
+    (body, has = true) =>
+    () =>
+      headHalfA(memorySet(new Map([['0009.hea', Buffer.from('0009 2 1000 10\n' + body)], ...(has ? [['0009.dat', Buffer.alloc(40)]] : [])])).io, '0009');
+  const saysWhy = (f, re) => {
+    try {
+      f();
+    } catch (e) {
+      return re.test(e.message);
+    }
+    return false;
+  };
+  const lineOf = (name, format = 16) => '0009.dat ' + format + ' 200/mV 16 0 0 0 0 ' + name + '\n';
+  ok(
+    'header: a signal file that is not in the set is refused',
+    headA(lineOf('ECG') + lineOf('NIBP'))().sig.desc === 'ECG' && saysWhy(headA(lineOf('ECG') + lineOf('NIBP'), false), /signal file of the header/)
+  );
+  ok('header: two formats in one signal file are refused', saysWhy(headA(lineOf('ECG') + lineOf('NIBP', 212)), /two formats/));
+  const afdbLess = (gone) => () => headAfdb(memorySet(new Map([...both].filter(([n]) => !n.includes(gone)))).io, '04000');
+  ok(
+    'header: a record of afdb with no signal, no labels or no beats is refused',
+    ['.dat', '.atr', '.qrs'].every((x) => saysWhy(afdbLess(x), new RegExp('no file \\' + x))) && afdbLess('.none')().rule === 'signal 1'
+  );
+  ok(
+    'headers: each reason has its count',
+    censusLines({ byRule: { halfA: {}, afdb: {} }, unread: [{ why: 'a' }, { why: 'b' }, { why: 'a' }] })
+      .slice(-3)
+      .join('|') === 'headers that the tool cannot use: 3|  2 · a|  1 · b'
+  );
+  const isHead = (n) => n.endsWith('.hea');
+  const heads = tryOpen({ headersOnly: true });
+  ok(
+    'headers: the count by rule, and each reason',
+    heads.census.byRule.halfA['lead II'] === 2 && heads.census.byRule.afdb['signal 1'] === 1 && heads.census.unread.length === 1 && heads.inputs.includes('halfA headers: 2 by lead II'),
+    heads.inputs?.join('|')
+  );
+  ok(
+    'headers: no signal file is open, for its hash or for its samples',
+    heads.opened.length > 0 && heads.opened.every(isHead) && heads.reads.length > 0 && heads.reads.every(isHead),
+    heads.opened.join()
+  );
+  const tooMany = tryOpen({ maxUnread: 0.01 });
+  ok(
+    'open: over 1 % of records with no usable header stops the run, and no signal is open',
+    /the headers permit 3 records of 4/.test(why(tooMany)) && why(tooMany).startsWith('UNKNOWN') && tooMany.opened.every(isHead) && tooMany.reads.every(isHead),
+    why(tooMany)
+  );
+  ok('open: the limit of a run is 1 % when nobody names one', /the headers permit 3 records of 4/.test(why(tryOpen({ maxUnread: null }))));
+  const go = tryOpen({ viaMain: true });
+  ok(
+    'main --headers: it reads headers only, and it exits 0',
+    go.exit === 0 && /No signal was open/.test(go.said.at(-1)) && go.opened.length > 0 && go.opened.every(isHead) && go.reads.length > 0 && go.reads.every(isHead),
+    go.exit + ' ' + go.opened.join()
+  );
+  const halt = tryOpen({ viaMain: true, maxUnread: null });
+  ok(
+    'main --headers: a stop exits 2, says why, and opens no signal',
+    halt.exit === 2 && /^STOP: the headers permit 3/.test(halt.said.at(-1)) && halt.said.some((l) => /1 · sampling rate 500/.test(l)) && halt.opened.every(isHead) && halt.reads.every(isHead),
+    halt.exit + ' ' + halt.said.at(-1)
+  );
+  const noRun = tryOpen({ viaMain: 'run', maxUnread: null });
+  ok(
+    'main: a run with over 1 % of unusable headers is UNKNOWN, and no signal is open',
+    noRun.exit !== 0 && /"status":"UNKNOWN"/.test(noRun.said.at(-1)) && noRun.opened.every(isHead) && noRun.reads.every(isHead),
+    noRun.exit + ' ' + noRun.opened.join()
+  );
+  ok('open: the limit is over, not at', !tryOpen({ maxUnread: 0.25 }).stop && !!tryOpen({ maxUnread: 0.249 }).stop);
+  ok('open: a changed header stops the run before the census', /1 headers are absent or differ from the list, the first is 0002\.hea/.test(why(tryOpen({ change: '0002.hea' }))));
+  ok('headers: the census and the run agree on each unread record', JSON.stringify(headerCensus(sets).unread) === JSON.stringify(run.unread));
   ok('open: a changed signal file stops the run', /1 files are absent or differ from the list, the first is 0002\.dat/.test(why(tryOpen({ change: '0002.dat' }))));
   ok(
     'open: each module of the realm has a hash in the tool',
@@ -1067,7 +1261,7 @@ function throws(f) {
 
 /* ── command line ────────────────────────────────────────────────────────────────────────────── */
 const VALUED = ['--half-a', '--half-a-list', '--half-a-list-sha', '--ages', '--ages-sha', '--afdb', '--afdb-list', '--afdb-list-sha'];
-const BOOLEAN = ['--selftest', '--verdict-sample', '--json'];
+const BOOLEAN = ['--selftest', '--verdict-sample', '--json', '--headers'];
 
 const disk = {
   has: existsSync,
@@ -1081,7 +1275,7 @@ const disk = {
  * ages and the lines that name the input. The order counts: no file of a set is open before the
  * hash of its list and its count of records are correct.
  */
-export function openRun(val, d, { code = CODE, expected = EXPECTED } = {}) {
+export function openRun(val, d, { code = CODE, expected = EXPECTED, maxUnread = GATE.maxUnread, headersOnly = false } = {}) {
   const stop = (why) => ({ stop: stopped('UNKNOWN', why, expected) });
   const differs = Object.keys(code).filter((f) => d.sha(join(ROOT, f)) !== code[f]);
   for (const f of ['--half-a-list', '--ages', '--afdb-list']) if (!d.has(val(f)) || d.sha(val(f)) !== val(f + '-sha')) differs.push(val(f));
@@ -1107,12 +1301,22 @@ export function openRun(val, d, { code = CODE, expected = EXPECTED } = {}) {
   const known = recordIds(sets.halfA.list).filter((id) => ages.get(id) != null).length;
   if (!known) return stop('the age table gives no age group for a listed person');
   inputs.push('age group known for ' + known + ' of ' + expected.halfA + ' people');
+  /* The headers come first, alone. The first run read each signal before it knew that 256 records had no
+     channel for it. A set with too many unusable headers now stops here, and no signal is open. */
+  const headers = Object.values(sets).flatMap((s) => checkFiles(s.io, new Map([...s.list].filter(([n]) => n.endsWith('.hea')))));
+  if (headers.length) return stop(headers.length + ' headers are absent or differ from the list, the first is ' + headers[0]);
+  const census = headerCensus(sets);
+  inputs.push(...censusLines(census));
+  const wanted = expected.halfA + expected.afdb;
+  if (census.unread.length > maxUnread * wanted) return { ...stop('the headers permit ' + (wanted - census.unread.length) + ' records of ' + wanted), inputs };
+  if (headersOnly) return { census, inputs };
   const bad = Object.values(sets).flatMap((s) => checkFiles(s.io, s.list));
   if (bad.length) return stop(bad.length + ' files are absent or differ from the list, the first is ' + bad[0]);
   return { sets, ages, inputs };
 }
 
-function main(argv) {
+/** `d` and `opts` are for the self-test, which counts the files that a mode reads. */
+function main(argv, d = disk, opts = {}) {
   refuseUnknownArgvOrExit(argv, { valued: VALUED, boolean: BOOLEAN }, { tool: TOOL });
   if (argv.includes('--selftest')) return selftest();
   if (argv.includes('--verdict-sample')) {
@@ -1127,8 +1331,17 @@ function main(argv) {
   };
   const absent = VALUED.filter((f) => val(f) == null);
   if (absent.length) return finish(stopped('NOT_RUN', 'the run needs ' + absent.join(' ')), { couldNotLook: true });
-  const open = openRun(val, disk);
-  if (open.stop) return finish(open.stop);
+  if (argv.includes('--headers')) {
+    const h = openRun(val, d, { ...opts, headersOnly: true });
+    for (const l of h.inputs || []) console.log(l);
+    console.log(h.stop ? 'STOP: ' + h.stop.reason : 'the headers permit a run. No signal was open.');
+    return h.stop ? 2 : 0;
+  }
+  const open = openRun(val, d, opts);
+  if (open.stop) {
+    for (const i of open.inputs || []) console.error(i);
+    return finish(open.stop);
+  }
   const { sets, ages, inputs } = open;
   for (const i of inputs) console.error(i);
   const { rows, unread } = runSets(sets, (m) => console.error(m));
