@@ -232082,6 +232082,10 @@
         JSON.stringify([{ label: 'not determined', pct: 100, determined: false }])
       );
       T.eq('no text of the page source names a body position of the arm', (app.match(/\b(upright|lateral|supine|prone)\b|lateral_/g) || []).length, 0);
+      var cite = env.PPG_REGISTRY && env.PPG_REGISTRY.posture ? String(env.PPG_REGISTRY.posture.cite) : '';
+      T.ok('the badge says how the sensor lies, and claims no body position', /^how the sensor lies on the arm/.test(cite) && /no body position/.test(cite) && !/proxy for body/.test(cite), cite);
+      var guide = env.docs ? env.docs['PpgDex Reference.html'] || env.docs['PpgDex Reference'] || '' : '';
+      T.ok('the guide has the same text as the badge', !!cite && guide.indexOf(cite) >= 0 && guide.indexOf('proxy for body position') < 0);
       T.ok('the page says that the rows show no body position', /so they show no body position/.test(app));
       T.ok('the page draws the shares of this function, and dims the one that is not a position', /UI\.limbShares\(r\.epochs\)\s*\.map\(\(x\) => chip\(x\.label, x\.pct, !x\.determined\)\)/.test(app));
 
