@@ -760,7 +760,7 @@ main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: va
 .ch-grid > .card[hidden] { display: none; }
 #hvTrendBody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
 #hvTrendBody .mini-h { margin-top: 0 !important; }
-.hv-t thead, .hv-t thead tr { background: none; }
+.hv-t thead, .hv-t thead tr, body.light .hv-t thead tr { background: none; }
 #hvDistBody .mini-h { margin-top: 0 !important; }
 .hv-hist { display: block; width: 100%; height: auto; }
 .hv-hist .b { fill: var(--teal); }
