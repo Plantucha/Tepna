@@ -5,26 +5,26 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/* ── Workstation palette: the navy ground that the Vigil workbench uses ── */
+/* ── Workstation palette: the colours of the owner's redesign brief ── */
 :root {
-  --bg: #07131f;
-  --surface: #0d1d2c;
-  --surface2: #12283a;
-  --surface3: #183347;
-  --border: #1d3549;
-  --border2: #2c4a62;
+  --bg: #0b0f14;
+  --surface: #121821;
+  --surface2: #18202b;
+  --surface3: #202a37;
+  --border: #232d3a;
+  --border2: #364354;
   --text: #eaf4fb;
   --text2: #a9bacb;
   --text3: #8fa3b8;
   --text4: #8297ac;
   --dim: #8fa3b8;
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 18px;
-  --s: 0 14px 38px rgba(0, 0, 0, .24);
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 8px;
+  --s: none;
   --b: 1px solid var(--border);
   --b2: 1px solid var(--border2);
-  --well: #050e17;
+  --well: #0a0e13;
   --on-action: #041820;
   --lift: rgba(0, 0, 0, .13);
   --chart-grid: rgba(255, 255, 255, .07);
@@ -93,7 +93,7 @@ body.light {
 
 html { background: var(--bg); scroll-behavior: smooth; }
 body {
-  background: radial-gradient(ellipse at 78% -18%, color-mix(in srgb, var(--blue) 10%, transparent), transparent 42%), var(--bg);
+  background: var(--bg);
   color: var(--text);
   letter-spacing: -.01em;
 }
@@ -106,11 +106,11 @@ button, input, select, textarea { font: inherit; }
   background: color-mix(in srgb, var(--surface) 55%, var(--bg));
   border-right: 1px solid var(--border);
   padding: 22px 14px 18px;
-  box-shadow: 8px 0 32px var(--lift);
+  box-shadow: none;
 }
-.sidebar::before { height: 230px; background: radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--teal) 11%, transparent), transparent 68%); }
+.sidebar::before { display: none; }
 .logo { padding: 2px 8px 14px; margin-bottom: 10px; gap: 12px; }
-.logo-badge { width: 42px; height: 42px; border-radius: 13px; }
+.logo-badge { width: 42px; height: 42px; border-radius: 8px; }
 .logo-title { font-size: 16px; letter-spacing: -.035em; }
 .logo-sub { color: var(--text3); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .sidebar-logo-rule, body.light .sidebar-logo-rule { border-top-color: var(--border); margin-bottom: 18px; }
@@ -127,13 +127,13 @@ button, input, select, textarea { font: inherit; }
 }
 .sb-item.active, .sb-item.nav-active, body.light .sb-item.active, body.light .sb-item.nav-active {
   color: var(--teal); font-weight: 650;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--teal) 15%, transparent), color-mix(in srgb, var(--teal) 4%, transparent));
+  background: color-mix(in srgb, var(--teal) 11%, transparent);
   border-color: color-mix(in srgb, var(--teal) 20%, transparent);
   box-shadow: inset 3px 0 0 var(--teal);
 }
 .side-foot { padding-top: 18px; }
 .privacy-card, .loaded-card, .sidebar-readiness-badge, body.light .sidebar-readiness-badge {
-  background: var(--surface2); border: 1px solid var(--border); border-radius: 11px;
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
 }
 .srb-label { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .srb-label .ev { position: static; }
@@ -145,7 +145,7 @@ button, input, select, textarea { font: inherit; }
 .topbar { min-height: 58px; margin-bottom: 20px; padding-bottom: 17px; align-items: center; }
 .topbar-title { font-size: 23px; font-weight: 700; letter-spacing: -.045em; color: var(--text); }
 .page-sub { color: var(--text3); font-size: 12px; margin-top: 5px; }
-.topbar::after { background: linear-gradient(90deg, color-mix(in srgb, var(--teal) 40%, transparent), color-mix(in srgb, var(--blue) 22%, transparent), transparent 76%); }
+.topbar::after { background: var(--border); }
 .version-badge, .top-badge {
   background: color-mix(in srgb, var(--teal) 8%, transparent);
   border-color: color-mix(in srgb, var(--teal) 26%, transparent);
@@ -160,17 +160,17 @@ button, input, select, textarea { font: inherit; }
 
 /* ── Section hierarchy and input ── */
 .section-title { color: var(--text); font-size: 13px; font-weight: 650; margin: 25px 0 12px; gap: 9px; }
-.section-title::before { width: 5px; height: 15px; border-radius: 3px; background: linear-gradient(180deg, var(--teal), var(--blue)); }
+.section-title::before { width: 5px; height: 15px; border-radius: 3px; background: var(--teal); }
 .section-title::after, body.light .section-title::after { background: var(--border); }
 .section-title-lg { font-size: 18px; letter-spacing: -.025em; }
 .st-note { color: var(--text3); font-size: 11px; }
-.alert { border-radius: 11px; }
+.alert { border-radius: 8px; }
 .alert-info { background: var(--surface2); border-color: color-mix(in srgb, var(--blue) 28%, transparent); color: var(--text2); }
 .upload-zone, body.light .upload-zone {
   min-height: 148px; padding: 27px 24px;
   border: 1px dashed color-mix(in srgb, var(--teal) 45%, transparent);
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--surface), var(--surface2));
+  border-radius: 8px;
+  background: var(--surface);
 }
 .upload-zone:hover, .upload-zone.drag, body.light .upload-zone:hover {
   border-color: var(--teal); background: var(--surface2);
@@ -180,7 +180,7 @@ button, input, select, textarea { font: inherit; }
 .upload-zone h3 { font-size: 15px; }
 .upload-zone p { font-size: 12px; }
 .upload-btn, .btn { border-radius: 8px; font-weight: 650; transition: transform .15s, background .15s, border-color .15s; }
-.upload-btn, #exportBtn, .btn-export-main { background: linear-gradient(135deg, var(--teal), var(--blue)); color: var(--on-action); }
+.upload-btn, #exportBtn, .btn-export-main { background: var(--teal); color: var(--on-action); }
 .upload-btn:hover, .btn:hover { transform: translateY(-1px); }
 .synth-line { font-size: 12px; }
 .synth-line select, .scope-tools select {
@@ -188,7 +188,7 @@ button, input, select, textarea { font: inherit; }
   border: 1px solid var(--border2); border-radius: 7px; padding: 5px 8px; font-size: 12px;
 }
 .synth-link { font-size: 12px; }
-.xcheck { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 14px 16px; }
+.xcheck { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
 .xload { background: var(--surface2); border-color: var(--border); border-radius: 10px; }
 .xload.primary { border-color: color-mix(in srgb, var(--teal) 45%, transparent); }
 .xload.loaded, .xload.primary.loaded { border-color: var(--green); }
@@ -199,7 +199,7 @@ button, input, select, textarea { font: inherit; }
 .scope-card {
   padding: 14px 16px 13px; margin-bottom: 20px; background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--teal) 32%, transparent);
-  border-radius: 14px; box-shadow: 0 12px 34px var(--lift);
+  border-radius: 8px; box-shadow: none;
 }
 .scope-head { margin-bottom: 10px; }
 .scope-title { color: var(--text); font-size: 13px; letter-spacing: -.015em; }
@@ -236,8 +236,8 @@ body.has-data .main-content { padding-top: 14px; }
 .ov-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .ov-tile {
   position: relative; display: flex; gap: 11px; min-width: 0; padding: 10px 14px;
-  background: linear-gradient(155deg, color-mix(in srgb, var(--surface2) 55%, var(--surface)), var(--surface));
-  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px;
 }
 .ov-ti { color: var(--teal); padding-top: 1px; }
 .ov-ti .ic { width: 22px; height: 22px; }
@@ -309,8 +309,8 @@ body.has-data #aOK.show { position: fixed; z-index: 60; right: 32px; bottom: 66p
 
 /* ── Result cards and metric surfaces ── */
 .card, .demo-card, .cn-headline, .rec-item {
-  background: linear-gradient(155deg, color-mix(in srgb, var(--surface2) 45%, var(--surface)), var(--surface));
-  border: 1px solid var(--border); border-radius: 13px; box-shadow: 0 7px 22px var(--lift);
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; box-shadow: none;
 }
 .card { padding: 17px 18px; margin-bottom: 13px; }
 .card-h { color: var(--text); font-size: 13px; margin-bottom: 13px; }
@@ -318,8 +318,8 @@ body.has-data #aOK.show { position: fixed; z-index: 60; right: 32px; bottom: 66p
 .card-h > .ic { order: -1; color: var(--teal); }
 .kpi-grid { gap: 9px; }
 .kpi {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--surface2) 70%, var(--surface)), var(--surface));
-  border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; box-shadow: none;
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px; box-shadow: none;
 }
 /* The bar before the label states the status; the figure itself is ink, as on the Overview. */
 .kpi-label::before { content: ''; flex: none; display: inline-block; width: 3px; height: 11px; margin-right: 7px; border-radius: 2px; vertical-align: -1px; background: var(--blue); }
@@ -331,7 +331,7 @@ body.has-data #aOK.show { position: fixed; z-index: 60; right: 32px; bottom: 66p
 .kpi-val, .kpi-val.ok, .kpi-val.warn, .kpi-val.bad, .kpi-val.neutral { color: var(--text); font-size: 25px; font-weight: 680; letter-spacing: -.03em; line-height: 1.25; }
 .kpi-sub { color: var(--text3); font-size: 11px; }
 .q-stat, .acc-posture, .acc-stat, body.light .q-stat { background: var(--surface2); border-color: var(--border); }
-.tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: auto; }
+.tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: auto; }
 table th { color: var(--text2); background: var(--surface2); }
 table td { border-color: var(--border); color: var(--text2); }
 .gang-stream, .acc-conflict-list { background: var(--surface2); border-color: var(--border); }
@@ -341,12 +341,12 @@ table td { border-color: var(--border); color: var(--text2); }
 /* One face for all of them. Older cards name a monospace face inline, so only `!important` reaches it. */
 main :not(code, pre) { font-family: inherit !important; }
 main :is(b, td, svg text, [class*="-val"], [class*="stat"], [class*="hero"]) { font-variant-numeric: tabular-nums; }
-main :is(.kpi, .kpi.ok, .kpi.warn, .kpi.bad, .kpi.neutral) { border-color: var(--border); background: linear-gradient(155deg, color-mix(in srgb, var(--surface2) 55%, var(--surface)), var(--surface)); }
+main :is(.kpi, .kpi.ok, .kpi.warn, .kpi.bad, .kpi.neutral) { border-color: var(--border); background: var(--surface); }
 main :is(td, .gang-pill, .cn-pill, .mini-h, .hero-label, .ri-label, #medianBeatBody span) > .ev { margin-right: 6px; }
 main .card svg[viewBox] { overflow: visible; }
 main :is(.q-stat, .acc-stat, .acc-consensus-hero, .sq-scope) {
-  background: linear-gradient(155deg, color-mix(in srgb, var(--surface2) 55%, var(--surface)), var(--surface));
-  border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px;
 }
 main :is(.q-val, .q-val.ok, .q-val.warn, .q-val.bad, .q-val.neutral, .acc-stat-v) { color: var(--text); font-size: 23px; font-weight: 680; letter-spacing: -.03em; line-height: 1.25; }
 main :is(.q-lbl, .acc-stat-l, .acc-consensus-lbl) { color: var(--text2); font-size: 12px; font-weight: 550; letter-spacing: 0; text-transform: none; margin-top: 3px; }
@@ -431,10 +431,10 @@ body.has-data #ovLoad .ld-main { min-height: 0; padding: 18px; box-shadow: 0 16p
 @keyframes ld-sweep { to { transform: translateX(100%); } }
 
 /* ── Context and status language ── */
-.ctx-banner { background: linear-gradient(110deg, var(--surface2), var(--surface)); border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: 11px; }
+.ctx-banner { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: 8px; }
 .ctx-note, body.light .ctx-note { border-top-color: var(--border); }
 .progress { background: var(--surface3); border-radius: 99px; overflow: hidden; }
-.progress-bar { background: linear-gradient(90deg, var(--teal), var(--blue)); }
+.progress-bar { background: var(--teal); }
 
 /* ── No label under 11 px. The page's own block sets these between 9 and 10.5 px. ── */
 .ri-q, .ri-sub, .cn-head-label, .xcheck-h .tag, .xload-sub, .xload-status, .q-sub, .q-note code, .sq-scope-p, .sq-scope-k,
@@ -571,14 +571,14 @@ main .gang-pill > .ev { margin-right: 2px; }
 
 main .readiness-hero-label { display: flex; align-items: center; justify-content: center; gap: 7px; text-transform: none; letter-spacing: 0; }
 #heroTop { gap: 12px !important; margin: 0 0 12px !important; }
-#heroTop .readiness-hero, #heroTop .proj-card { border-radius: 13px; }
+#heroTop .readiness-hero, #heroTop .proj-card { border-radius: 8px; }
 #heroTop .proj-card { justify-content: space-between; }
 #heroTop .proj-header .ic { color: var(--teal); }
 #heroTop .proj-subline { color: var(--text3); font-size: 12px; font-weight: 400; }
 .ctx-banner { margin: 0 0 12px !important; }
 .chip { display: none; margin: 0 0 12px; }
 .chip .ic { width: 14px; height: 14px; }
-.xcheck { margin: 0 0 12px; border-radius: 13px; }
+.xcheck { margin: 0 0 12px; border-radius: 8px; }
 .xcheck-h .ic, .xload-icon .ic, .upload-zone .icon .ic { color: var(--teal); }
 .xload-icon { display: inline-flex; }
 .upload-zone .icon .ic { width: 30px; height: 30px; }
@@ -605,7 +605,7 @@ main tr.tbl-grp td span { margin-left: 10px; color: var(--text3); font-size: 11p
 /* The licence notes stand under the main column and end above the export bar. */
 @media (min-width: 1081px) {
   body > .chart-note, body > .dxl { max-width: none !important; margin: 0 clamp(20px, 2.2vw, 38px) 16px calc(232px + clamp(20px, 2.2vw, 38px)) !important; }
-  body > .dxl:last-of-type { margin-bottom: 78px !important; }
+  body > .dxl:last-of-type { margin-bottom: 24px !important; }
 }
 body > .chart-note { color: var(--text3); font-size: 11px; line-height: 1.6; }
 @media (max-width: 1240px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -615,8 +615,6 @@ body > .chart-note { color: var(--text3); font-size: 11px; line-height: 1.6; }
   #heroTop { grid-template-columns: minmax(0, 1fr) !important; }
 }
 
-/* A link to a section that this recording does not draw is not offered. */
-body:has(#crossNightSection[style*="none"]) a[href="#crossNightSection"] { display: none; }
 .pc-basis { display: block; margin-top: 3px; color: var(--text3); }
 .kpi-grid { grid-auto-rows: 1fr; }
 .acc-two { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 7fr); gap: 12px; align-items: start; }
@@ -661,4 +659,4 @@ html:has(body.light) { background: #edf2f7; }
 main span[style*="background:#FFB84D"] { background: var(--amber) !important; }
 main span[style*="color:#FFB84D"]:not([style*="background:#FFB84D"]) { color: var(--amber) !important; }
 /* The export bar and the section bar cover the foot of a narrow page. */
-@media (max-width: 1080px) { body > .dxl:last-of-type { margin: 0 12px 140px !important; } }
+@media (max-width: 1080px) { body > .dxl:last-of-type { margin: 0 12px 84px !important; } }
