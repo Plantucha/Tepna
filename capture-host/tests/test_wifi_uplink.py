@@ -551,7 +551,8 @@ def test_THE_START_JOINS_THE_NETWORK_THAT_A_PERSON_CONNECTED(tmp_path, free_radi
         assert _start(tmp_path, radio) == ((True, None), [0])
     assert radio.calls == ["status", "join"]
     assert (radio.args, radio.name_hex, radio.key) == ([], CAFE_HEX, W.derive_psk("Café", PW))
-    assert "joined" in caplog.text and "WARNING" not in caplog.text
+    said = [(r.levelname, r.getMessage()) for r in caplog.records if r.name == U.log.name]
+    assert said == [("INFO", f"wifi: joined '{CAFE_TEXT}' again after the start")]
 
 
 def test_A_START_JOIN_WITH_NO_ADDRESS_IS_A_JOIN_WITH_A_WARNING(tmp_path, free_radio, caplog):
@@ -591,7 +592,12 @@ def test_A_ROUTER_THAT_COMES_BACK_LATE_IS_TRIED_AGAIN(tmp_path, free_radio, capl
     U.save_network(str(tmp_path), SSID, PW)
     with caplog.at_level("INFO"):
         assert _start(tmp_path, Radio(join_rcs=[6, 6, 0])) == ((True, None), [0, 60, 300])
-    assert caplog.text.count(f"did not come back yet: could not join {SSID}: did not associate") == 2
+    late = f"wifi: '{SSID}' did not come back yet: could not join {SSID}: did not associate"
+    assert [r.getMessage() for r in caplog.records if r.name == U.log.name] == [
+        late,
+        late,
+        f"wifi: joined '{SSID}' again after the start",
+    ]
 
 
 def test_A_NETWORK_THAT_STAYS_AWAY_ENDS_WITH_ONE_WARNING(tmp_path, free_radio, caplog):
@@ -696,9 +702,12 @@ def test_A_WISH_THAT_CANNOT_BE_STORED_IS_A_WARNING_AND_NO_CRASH(tmp_path, monkey
         raise OSError("read-only file system")
 
     monkeypatch.setattr(U, "_write_saved", refuse)
-    assert U.set_autojoin(str(tmp_path), False) is False
-    assert "could not store that the start joins 'HotelWifi': False" in caplog.text
-    assert "read-only file system" in caplog.text
+    for wanted in (False, True):
+        caplog.clear()
+        assert U.set_autojoin(str(tmp_path), wanted) is False
+        assert [r.getMessage() for r in caplog.records] == [
+            f"wifi: could not store that the start joins 'HotelWifi': {wanted} (OSError('read-only file system'))"
+        ]
 
 
 # ── a person acts while a card harvest has the radio ──────────────────────────────────────────────
@@ -963,3 +972,29 @@ def test_THE_REJOIN_AFTER_A_HARVEST_NAMES_A_LINK_WITH_NO_ADDRESS(tmp_path):
     assert ok is True and said.endswith(f" — joined {SSID}, but the link has no address from that network yet")
     ok, said = asyncio.run(U.resume_after_harvest(str(tmp_path), True, runner=Recorder(out="wlan0 UP 192.0.2.7/24\n")))
     assert ok is True and "no address" not in said
+
+
+def test_A_HARVEST_THAT_KEEPS_THE_RADIO_IS_THE_REASON_OF_THE_START_JOIN(tmp_path, free_radio, monkeypatch):
+    U.save_network(str(tmp_path), SSID, PW)
+    monkeypatch.setattr(U, "_harvests", 1)
+    radio = Radio()
+    assert _start(tmp_path, radio) == ((False, "a card harvest has the radio"), list(U.START_JOIN_WAITS_S))
+    assert radio.calls == []
+
+
+def test_A_CONNECT_KEEPS_THE_BYTES_OF_THE_NAME_FOR_THE_END_OF_THE_HARVEST(tmp_path, free_radio):
+    radio = Named(up=True)
+    got = _harvest(tmp_path, radio, lambda: U.connect(CAFE_TEXT, PW, runner=radio, ssid_hex=CAFE_HEX))
+    assert got[0] is True
+    assert radio.joined == [("Café", W.derive_psk("Café", PW))]
+
+
+def test_A_CHOICE_THAT_IS_OVER_IS_NO_CHOICE(tmp_path, free_radio, monkeypatch):
+    """None is the one word for "a person chose nothing": after a Forget, and when the uplink is up again."""
+    monkeypatch.setattr(U, "_choice", {"ssid": SSID})
+    U.forget_network(str(tmp_path))
+    assert U._choice is None
+    U.save_network(str(tmp_path), SSID, PW)
+    monkeypatch.setattr(U, "_choice", U._OFF)
+    asyncio.run(U.suspend_for_harvest(str(tmp_path), runner=Radio(up=True)))
+    assert U._choice is None
