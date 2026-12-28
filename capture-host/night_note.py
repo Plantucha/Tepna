@@ -60,20 +60,28 @@ def place(at: _dt.datetime) -> dict:
 
 
 def clean_text(raw: Any) -> str | None:
-    """The note without outer white space, or `None` when it is no text, is empty or is too long."""
+    """The note without outer white space, or `None` when it is no text, is empty or is too long.
+
+    Half of a surrogate pair is legal in JSON and has no UTF-8 form, so no file can hold it."""
     if not isinstance(raw, str):
         return None
     text = raw.strip()
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
     return text if 0 < len(text) <= TEXT_MAX else None
 
 
 def _notes_in(raw: bytes) -> list | None:
-    """The notes of a file, or `None` when the bytes are not a note file."""
+    """The notes of a file, or `None` when the bytes are not a note file of this schema.
+
+    A file of another version can have keys that a save here would drop, so it counts as not read."""
     try:
         obj = json.loads(raw)
     except ValueError:
         return None
-    notes = obj.get("notes") if isinstance(obj, dict) else None
+    notes = obj.get("notes") if isinstance(obj, dict) and obj.get("schema") == SCHEMA else None
     return notes if isinstance(notes, list) else None
 
 
@@ -107,4 +115,10 @@ def add(captures: str, *, at: _dt.datetime, text: str, by: str = BY_MONITOR) -> 
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, path)
+        # The new name is in the folder, so a power cut after "Saved" needs the folder on the disk too.
+        dir_fd = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
     return {**where, "count": len(notes)}

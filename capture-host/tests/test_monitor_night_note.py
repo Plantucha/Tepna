@@ -29,7 +29,7 @@ const press = id => $(id).on.click({});
 const type = t => { $('#noteText').value = t; $('#noteText').on.input(); };
 const see = () => ({open: !$('#noteBox').hidden, when: $('#noteWhen').textContent, say: $('#noteSay').textContent,
   text: $('#noteText').value, canSave: !$('#noteSave').disabled && !$('#noteSave').hidden, form: !$('#noteForm').hidden,
-  close: $('#noteClose').textContent, expanded: $('#noteBtn').attrs['aria-expanded'], focused, sent});
+  expanded: $('#noteBtn').attrs['aria-expanded'], focused, sent});
 """
 
 
@@ -78,7 +78,7 @@ def test_the_save_sends_the_age_of_the_press_and_says_saved_after_the_answer():
     assert got["sent"][1:] == [
         {"url": "/api/night-note", "method": "POST", "body": {"text": "woke up", "age_ms": 42000}}
     ], "one save, one request"
-    assert got["say"] == "Saved" and got["close"] == "Close" and got["focused"] == "#noteClose"
+    assert got["say"] == "Saved" and got["focused"] == "#noteClose"
     assert got["text"] == "" and got["form"] is False and got["canSave"] is False
 
 
@@ -109,11 +109,20 @@ def test_no_night_from_the_box_means_no_save(answer):
     assert got["canSave"] is False and len(got["sent"]) == 1
 
 
-def test_escape_closes_the_box_and_gives_the_focus_back():
+def test_escape_closes_the_box_gives_the_focus_back_and_keeps_the_text():
     got = _run(
         _OPEN + "type('woke up'); $('#noteBox').on.keydown({key:'a'}); $('#noteBox').on.keydown({key:'Escape'});"
     )
-    assert (got["open"], got["focused"], got["text"], got["expanded"]) == (False, "#noteBtn", "", "false")
+    assert (got["open"], got["focused"], got["text"], got["expanded"]) == (False, "#noteBtn", "woke up", "false")
+
+
+def test_a_text_that_had_no_night_can_be_saved_after_a_new_press():
+    got = _run(
+        "answer = say(503, null); await press('#noteBtn'); type('woke up'); press('#noteClose');"
+        + _OPEN
+        + "if($('#noteText').value !== 'woke up') throw new Error('lost'); await press('#noteSave');"
+    )
+    assert got["sent"][-1]["body"]["text"] == "woke up" and got["say"] == "Saved"
 
 
 def test_an_answer_to_an_earlier_press_changes_nothing():

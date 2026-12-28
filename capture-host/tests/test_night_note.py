@@ -15,6 +15,10 @@ import pytest
 AT = dt.datetime(2031, 3, 5, 2, 14, 9)
 
 
+V1_NO_LIST = json.dumps({"schema": nn.SCHEMA, "notes": 3}).encode()
+V2 = json.dumps({"schema": {**nn.SCHEMA, "version": 2}, "notes": [], "extra": "kept"}).encode()
+
+
 def _file(tmp_path, night="2031-03-04"):
     return tmp_path / "notes" / f"{night}.json"
 
@@ -54,7 +58,7 @@ def test_a_second_note_is_added_and_the_first_stays(tmp_path):
     ]
 
 
-@pytest.mark.parametrize("junk", [b"{half", b"\xff\xfe", b"[]", b'"x"', b"{}", b'{"notes": 3}'])
+@pytest.mark.parametrize("junk", [b"{half", b"\xff\xfe", b"[]", b'"x"', b"{}", b'{"notes": 3}', V1_NO_LIST, V2])
 def test_a_file_that_is_not_notes_moves_aside_with_its_bytes(tmp_path, junk):
     (tmp_path / "notes").mkdir()
     _file(tmp_path).write_bytes(junk)
@@ -86,6 +90,19 @@ def test_a_failed_write_keeps_the_notes_that_were_there(tmp_path, monkeypatch):
         nn.add(str(tmp_path), at=AT, text="a private sentence")
     assert "private" not in str(e.value)
     assert _file(tmp_path).read_bytes() == before
+
+
+def test_a_save_syncs_the_file_and_then_the_folder(tmp_path, monkeypatch):
+    kinds = []
+    real = os.fsync
+
+    def spy(fd):
+        kinds.append((stat.S_ISDIR(os.fstat(fd).st_mode), _file(tmp_path).exists()))
+        real(fd)
+
+    monkeypatch.setattr(nn.os, "fsync", spy)
+    nn.add(str(tmp_path), at=AT, text="woke up")
+    assert kinds == [(False, False), (True, True)]
 
 
 def test_saves_at_the_same_time_lose_no_note(tmp_path):
@@ -138,6 +155,8 @@ def test_an_age_that_is_not_credible_gives_no_time(age):
         (" \n", None),
         (None, None),
         (7, None),
+        ("half \ud83d", None),
+        ("whole \U0001f634", "whole \U0001f634"),
         (["woke up"], None),
     ],
 )

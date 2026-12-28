@@ -78,6 +78,7 @@ def test_the_text_is_in_no_answer_no_log_and_no_state(tmp_path, caplog):
         ({}, "text"),
         ({"text": "", "age_ms": 0}, "text"),
         ({"text": "x" * 501, "age_ms": 0}, "500"),
+        ({"text": f"{SECRET} \ud83d", "age_ms": 0}, "whole character"),
         ({"text": "woke up"}, "age_ms"),
         ({"text": "woke up", "age_ms": -5}, "age_ms"),
         ({"text": "woke up", "age_ms": True}, "age_ms"),

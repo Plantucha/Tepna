@@ -2539,7 +2539,7 @@ def make_app(
             return _bad_body_response()
         text = _note.clean_text(body.get("text"))
         if text is None:
-            msg = f"text must be 1 to {_note.TEXT_MAX} characters"
+            msg = f"text must be 1 to {_note.TEXT_MAX} characters, each a whole character"
             return web.json_response({"ok": False, "error": msg}, status=400)
         at = _note.press_time(_time.time(), body.get("age_ms"))
         if at is None:

@@ -706,7 +706,7 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
       <div class="note-say" id="noteSay" role="status"></div>
       <div class="note-row">
         <button type="button" class="btn" id="noteSave">Save</button>
-        <button type="button" class="btn" id="noteClose">Cancel</button>
+        <button type="button" class="btn" id="noteClose">Close</button>
       </div>
     </div>
     <!-- ── NIGHT NOTE: markup (end) ── -->
@@ -3770,8 +3770,7 @@ async function openNote(){
   NOTE.pressedMs = Date.now(); NOTE.night = null;
   $('#noteBox').hidden = false; $('#noteForm').hidden = false; $('#noteSave').hidden = false;
   $('#noteBtn').setAttribute('aria-expanded', 'true');
-  $('#noteClose').textContent = 'Cancel';
-  $('#noteText').value = ''; $('#noteSay').textContent = '';
+  $('#noteSay').textContent = '';
   $('#noteWhen').textContent = 'The box looks up the night …';
   drawNoteSave();
   $('#noteText').focus();
@@ -3786,8 +3785,7 @@ async function openNote(){
 
 function closeNote(){
   if(NOTE.busy || $('#noteBox').hidden) return;
-  NOTE.press++; NOTE.night = null;
-  $('#noteText').value = '';
+  NOTE.press++; NOTE.night = null;       // the text stays in the field until a save, so no close loses it
   $('#noteBox').hidden = true;
   $('#noteBtn').setAttribute('aria-expanded', 'false');
   $('#noteBtn').focus();
@@ -3815,7 +3813,6 @@ async function saveNote(){
   $('#noteForm').hidden = true; $('#noteSave').hidden = true;
   $('#noteWhen').textContent = `Night of ${j.night} · ${j.at.slice(11,16)}`;
   $('#noteSay').textContent = 'Saved';
-  $('#noteClose').textContent = 'Close';
   $('#noteClose').focus();
 }
 
