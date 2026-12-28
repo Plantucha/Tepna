@@ -340,7 +340,9 @@ RATCHET = {
     # nightqc.py drops 4 on 2026-12-22: tests now kill the dropped and None scans at three daemon_starts calls.
     # 48 -> 47 on 2026-12-27 (#9281): a first value of `columns` is iterated before the first read of its truth,
     # so `None` there raises, and the 0-byte capture of the class-B test kills it.
-    "nightqc.py": 47,
+    # Two more on 2026-12-28: `arrival_quality` reads the resolver again by the published device name, so the
+    # default of that name is visible. A sidecar with no device column gives a KeyError under both mutants.
+    "nightqc.py": 45,
     # nightcheck.py ENTERS at 4 on 2026-11-29 (NIGHTCHECK-2026-11-01 §5 item 1, the box check moving
     # into capture-host/). All four are falsy initialisers or resets read only through a truthiness test
     # or an equality against a string already proved non-empty. The ten encoding survivors the same diff
