@@ -12,3 +12,5 @@ The first large numbers show before the sleep stages are ready. The ring shows t
 No result of one recording changes. When the browser cannot run the analysis in the background, the page does it as before.
 
 Motion, heart rate and RR files now stay with the ECG file that they came with. Before, the files of a second night also went to the night on the page. That night then lost its body positions.
+
+Before, the made-up files of a synthetic recording also went to the next real recording.
