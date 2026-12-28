@@ -52962,6 +52962,11 @@
       };
       T.ok('`analyze` finds surges in a recording with a hole of 60 s', r.cvhrEvents > 0, r.cvhrReason);
       T.eq('…and its count is the count with the holes of the kept beats', r.cvhrEvents, count(P.surgeHoles(r.tt)));
+      /* Plant of Petrel (#30169): `analyze` can count the hole as observed time, and no leg saw it. `act`
+         above has its own limit of 10 s. */
+      var hoursSec = P.cvhrFromNN(r.nn, r.tt, act, P.surgeHoles(r.tt)).denomSec;
+      T.ok('…and the hours of the index do not include the hole', Math.abs(r.cvhrDenomSec - hoursSec) < 0.5, r.cvhrDenomSec + ' and ' + hoursSec);
+      T.ok('ANTI-VACUITY · the first to the last beat is 60 s longer than the observed time', r.tt[r.tt.length - 1] - r.tt[0] - act > 59, act);
       var old = count(P.maskFromRuns(r.spansGapRuns, r.nn.length));
       T.ok('ANTI-VACUITY · the runs of the kept intervals give more surges there', old > r.cvhrEvents, old + ' and ' + r.cvhrEvents);
     });
