@@ -9895,6 +9895,16 @@
       T.eq('OFF MASK · two equal rows in one file stay two', offOf([partB(twice, 300), partB(evs([['Hypopnea', 400]]), 240)]), [2, 2, 0]);
       T.eq('OFF MASK · …and one of them stays when the index holds the other', offOf([partA(evs([['Hypopnea', 400]])), partB(twice, 300)]), [1, 1, 0]);
       T.eq('OFF MASK · one moment and two types are two events', offOf([partA(evs([['Hypopnea', 900]])), partB(evs([['RERA', 900]]), 540)]), [2, 1, 1]);
+      var twoRows = evs([
+        ['Hypopnea', 400],
+        ['Hypopnea', 400]
+      ]);
+      var oneRow = evs([['Hypopnea', 400]]);
+      T.eq('OFF MASK · two rows in the index and one row off the mask give 0 and not -1', offOf([partA(twoRows), partB(oneRow, 300)]), [0, 0, 0]);
+      var plain = evs([['Apnea', 900]]);
+      T.eq('OFF MASK · an apnea with no type counts one time too', offOf([partA(plain), partB(plain, 540)]), [1, 1, 0]);
+      var finer = evs([['Hypopnea', 900.0004]]);
+      T.eq('OFF MASK · a stamp with part of a millisecond is the same moment', offOf([partA(evs([['Hypopnea', 900]])), partB(finer, 540)]), [1, 1, 0]);
       var hourOn = evs([
         ['Hypopnea', 4500],
         ['RERA', 4550]
