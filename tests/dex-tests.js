@@ -118733,6 +118733,14 @@
           return [h.indexOf('>Good</span>') > 0, h.indexOf('>' + v + '</div>') > 0, (h.match(/proj-(?:val-)?(?:good|warn|bad)\b/g) || []).length];
         });
       T.eq(
+        'the total row of the VO₂ card has the neutral class alone, at a high and at a low number',
+        [60, 15].map((v) => (M.cards(night((n) => Object.assign(n, { vo2est: { vo2est: v } }))).match(/Estimated VO₂max<\/span><span class="([^"]*)">([\d.]+)/) || []).slice(1)),
+        [
+          ['pf-val proj-val-neutral', '60'],
+          ['pf-val proj-val-neutral', '15']
+        ]
+      );
+      T.eq(
         'the two VO₂ cards show the number and its class, and no colour of a grade',
         [50, 38, 20].map(vo2Cards),
         [0, 1, 2].map(() => [
