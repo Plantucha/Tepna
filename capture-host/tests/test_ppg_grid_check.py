@@ -775,8 +775,8 @@ def test_the_long_side_of_the_tolerance_is_inclusive_and_so_is_the_nominal_rate(
 
 
 def test_the_row_reader_gives_the_rows_as_written_and_goes_on_after_a_torn_one(tmp_path):
-    """A byte that is not UTF-8, a row with no number, an empty line, a CRLF end, a fourth column and a
-    space at the end: the count, the two end rows and the steps stay right."""
+    """A byte that is not UTF-8, a row with no number, an empty line, a CRLF end, a fourth column, and a
+    space or an X at the end: the count, the two end rows and the steps stay right."""
     p = tmp_path / "x.txt"
-    p.write_bytes(b"header\na;10;1;9 \n\nb;torn\nc;30;\xff\nd;60;1;9\r\ne;70;1;9 \nf;8")
-    assert pgc._first_and_last_row(str(p)) == ("a;10;1;9 ", "e;70;1;9 ", 5, {20: 1, 30: 1, 10: 1}, True)
+    p.write_bytes(b"header\na;10;1;9 \n\nb;torn\nc;30;\xff\nd;60;1;9\r\ne;70;1;9X\nf;8")
+    assert pgc._first_and_last_row(str(p)) == ("a;10;1;9 ", "e;70;1;9X", 5, {20: 1, 30: 1, 10: 1}, True)
