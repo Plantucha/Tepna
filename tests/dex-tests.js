@@ -2068,6 +2068,13 @@
       // cv 40 → 0.6 · mage 80 → 0.5 · dawn 30 → 0.5
       T.eq('an unmeasured dawn drops its term and the weights renormalise over 0.8', termsOf(noDawn, 80).glyVar, 0.556);
       T.eq('with no MAGE and no dawn, the score is the CV term alone', termsOf(noDawn, null).glyVar, 0.6);
+      var withCoupling = function (v) {
+        var j = ecgJson(CGM0, { durSec: 3600 });
+        j.apnea = { surgeEscalationPct: 30 };
+        if (v != null) j.cardiorespiratory = { couplingStrength: v };
+        return termsOf(flatDawn, 80, j).autoRisk;
+      };
+      T.eq('an old export with a coupling strength gives the risk of its surges alone', [withCoupling(0.1), withCoupling(0.9), withCoupling(null)], [0.5, 0.5, 0.5]);
       T.eq('CONTROL · a MEASURED absence of a rise still scores 0 at full weight', termsOf(flatDawn, 80).glyVar, 0.445);
       T.eq('CONTROL · a measured rise keeps the original weights', termsOf(riseDawn, 80).glyVar, 0.545);
       T.eq('CONTROL · a measured dawn with no MAGE still divides by 0.65', termsOf(riseDawn, null).glyVar, 0.569);
@@ -3990,7 +3997,7 @@
         FR.prototype.readAsText = function () {
           this.onerror();
         };
-        var f = new Function('FileReader', 'showErr', 'DSP', _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
+        var f = new Function('FileReader', 'showErr', 'DSP', 'var _clearGen = 0;\n' + _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
           FR,
           function (m) {
             errs.push(m);
@@ -33632,7 +33639,7 @@
       var whole = run(4, []),
         holed = run(4, [[1 * H, 3 * H]]);
       T.eq('ANTI-VACUITY · 2 h of the 4 h grid are drawn', Math.round(holed.gridGapFrac * 100), 50);
-      T.eq('with no hole each window votes', [whole.cpc.windows, whole.cpc.windowsLeftOut, whole.crcWindowsLeftOut].join(' '), '55 0 0');
+      T.eq('with no hole each window votes, but for the one at the filter edge', [whole.cpc.windows, whole.cpc.windowsLeftOut, whole.crcWindowsLeftOut].join(' '), '55 0 1');
       T.ok('a hole of 2 h leaves the high band share as it was', holed.cpc.hfcPct >= whole.cpc.hfcPct - 1, holed.cpc.hfcPct + ' against ' + whole.cpc.hfcPct);
       T.ok('…and puts nothing in the very low band', holed.cpc.vlfcPct <= 1, holed.cpc.vlfcPct);
       T.eq('…and the windows add up to the windows of the whole night', holed.cpc.windows + holed.cpc.windowsLeftOut, 55);
@@ -33660,7 +33667,7 @@
       T.eq('…and the reason names the limit', dense.reason, 'each 512 s window is more than 10 % drawn across holes in the beat series');
       T.ok('the swing of the rate reads measured cells only', Math.abs(holed.rsaAmplitudeBpm - whole.rsaAmplitudeBpm) <= 0.1, holed.rsaAmplitudeBpm + ' against ' + whole.rsaAmplitudeBpm);
       T.ok('the phase lock is that of the measured windows', Math.abs(holed.crcPLV - whole.crcPLV) <= 0.01, holed.crcPLV + ' against ' + whole.crcPLV);
-      T.eq('its windows add up also', holed.crcWindows + holed.crcWindowsLeftOut, whole.crcWindows);
+      T.eq('its windows add up also', holed.crcWindows + holed.crcWindowsLeftOut, whole.crcWindows + whole.crcWindowsLeftOut);
       T.eq('an epoch inside the hole has no value, the other 24 have one', holed.epochCRC.length, 24);
       T.ok(
         'no epoch reads low because of the hole',
@@ -33681,7 +33688,7 @@
       T.eq('no window left: the shares are null', JSON.stringify([none.cpc.windows, none.cpc.hfcPct, none.cpc.lfcPct, none.cpc.vlfcPct]), '[0,null,null,null]');
       T.eq('…and the reason names the hole', none.cpc.reason, 'each 512 s window is more than 10 % drawn across holes in the beat series');
       T.eq('the phase lock and the coupling strength are null', none.crcPLV + ' ' + none.couplingStrength, 'null null');
-      T.eq('…and the reason names the hole', none.crcPLVReason, 'each 60 s coupling window touches a hole in the beat series — phase locking not computable');
+      T.eq('…and the reason names the hole', none.crcPLVReason, 'each 60 s coupling window touches a hole, a corrected beat or an end of the record — phase locking not computable');
       T.eq(
         'no curve comes from a window that has no vote',
         none.phaseCurve.filter(function (v) {
@@ -51878,7 +51885,7 @@
       };
       /* The shim IS the realm the orchestrator was handed. `gp === null` states "this page ships no
          provenance module", and `gp === undefined` leaves the shim silent about it. */
-      function emitOpts(name, gp) {
+      function emitOpts(name, gp, doc, so) {
         var opts = null;
         function cap(_input, o) {
           opts = o || {};
@@ -51886,6 +51893,7 @@
         }
         var sh = { DexKernel: null };
         if (gp !== undefined) sh.GangliorProvenance = gp;
+        if (doc !== undefined) sh.document = doc;
         if (name === 'emitRRNodeExport') sh.PulseDex = { compute: cap };
         if (name === 'emitSpO2NodeExport') sh.OxyDex = { compute: cap };
         if (name === 'emitSummaryNodeExport') sh.HRVDex = { compute: cap };
@@ -51900,9 +51908,40 @@
             },
             buildNodeExport: cap
           };
-        SO[name](FRAME, sh);
+        (so || SO)[name](FRAME, sh);
         return opts;
       }
+      /* E8 of Tern #29119 · the two nodes with no `document` get the hashes of the page that computes. */
+      var page = function (m, c) {
+        return { documentElement: { dataset: { manifestHash: m, computeHash: c } } };
+      };
+      /* Data Unifier and OverDex hand over a shim with no `document`, so the module reads the page it runs in
+         (Swift #29667). This second copy of the module runs in a made-up page. */
+      var host = { document: page('0123456789ab', 'ba9876543210') };
+      new Function('globalThis', 'module', (env.sources || {})['signal-orchestrate.js'])(host, undefined);
+      ['emitPpgNodeExport', 'emitEcgNodeExport'].forEach(function (name) {
+        var code = function (doc) {
+          return emitOpts(name, GP, doc).code;
+        };
+        T.eq(name + ' · a shim silent about the page gives the hashes of the page it runs in', emitOpts(name, GP, undefined, host.SignalOrchestrate).code, {
+          manifestHash: '0123456789ab',
+          computeHash: 'ba9876543210'
+        });
+        T.eq(name + ' · a shim that states "no document" gives null on that same page', emitOpts(name, GP, null, host.SignalOrchestrate).code, null);
+        T.eq(name + ' · the page gives its two hashes', code(page('0123456789ab', 'ba9876543210')), { manifestHash: '0123456789ab', computeHash: 'ba9876543210' });
+        T.eq(
+          name + ' · no stamp, half a stamp or a stamp that is no hash gives null',
+          [code(null), code({}), code(page(undefined, undefined)), code(page('0123456789ab', undefined)), code(page(undefined, '0123456789ab')), code(page('0123456789abc', '0123456789ab'))],
+          [null, null, null, null, null, null]
+        );
+      });
+      [env.PPGDSP, env.ECGDSP].forEach(function (D, i) {
+        var src = (env.sources || {})[['ppgdex-dsp.js', 'ecgdex-dsp.js'][i]] || '';
+        T.ok(
+          ['PpgDex', 'ECGDex'][i] + ' · an absent identity names the caller, never a headless run',
+          !!D && /'no bundle identity: the caller passed no opts\.code/.test(src) && !/headless source-module run\) —/.test(src)
+        );
+      });
       var STAMPERS = ['emitRRNodeExport', 'emitSpO2NodeExport', 'emitSummaryNodeExport', 'emitPpgNodeExport', 'emitEcgNodeExport', 'emitCgmNodeExport', 'emitAccNodeExport'];
       STAMPERS.forEach(function (name) {
         var o = emitOpts(name, GP);
@@ -78039,6 +78078,19 @@
       );
       T.ok('the doubted record has no colour and names no age reference', /--readiness-color:var\(--text3\)/.test(bad) && !/Age reference/.test(bad), bad.slice(0, 900));
       T.ok('…it names the cause, and the number stays', /Low confidence · 61\.22%/.test(bad) && />72 ms</.test(bad), bad.slice(0, 500));
+      var badge = function (over) {
+        return (/readiness-quality-badge ?(\w*)"[^>]*>([^<]*)</.exec(hero(Object.assign({ durMin: 5 }, over))) || []).slice(1);
+      };
+      T.eq('ANALYZABLE · an unmeasured share prints a dash with no grade (was "null% analyzable" in `bad`)', badge({ analyzablePct: null }), ['', '— analyzable']);
+      T.eq(
+        'CONTROL · a measured share keeps its number and grade',
+        [badge({ analyzablePct: 97 }), badge({ analyzablePct: 0 })],
+        [
+          ['ok', '97% analyzable'],
+          ['bad', '0% analyzable']
+        ]
+      );
+      T.ok('ANALYZABLE · an unmeasured length says so', /length unmeasured/.test(hero({ durMin: null })) && !/null min/.test(hero({ durMin: null })), hero({ durMin: null }).slice(0, 600));
       T.ok('…and no subscore keeps a grade', /rs-val/.test(bad) && !/rs-val (ok|warn|bad)/.test(bad), bad.slice(0, 900));
 
       /* a subscore that FAILED keeps its chip, with a dash and the reason; one that does not exist has none */
@@ -78680,8 +78732,8 @@
       cap.renderCRC(rBoth);
       T.ok(
         'CONTROL · both windows measured ⇒ the sentence is printed',
-        /Coupling falls/.test(String(el('crcBody').innerHTML)),
-        (String(el('crcBody').innerHTML).match(/Coupling falls[^<]*/) || ['(none)'])[0]
+        /PLV is 0\.4 during CVHR surges and 0\.9 outside them/.test(String(el('crcBody').innerHTML)),
+        (String(el('crcBody').innerHTML).match(/PLV is [^<]*/) || ['(none)'])[0]
       );
 
       /* L1727 — the Ganglior summary counts impulses by name. Inverted, a one-surge night reads
@@ -78762,12 +78814,12 @@
           return (rowOf(Object.assign({}, graded, over), l) || [])[4];
         });
       };
-      T.eq('CONTROL · a clean night grades the trend, the surges and the coupling', overnight({}), ['bad', 'bad', 'bad', 'bad', 'ok']);
+      T.eq('CONTROL · a clean night grades the trend and the surges, and never the coupling', overnight({}), ['bad', 'bad', 'bad', 'bad', 'neutral']);
       T.eq('LARK-ECG2-3 · low confidence: the five rows have no grade', overnight(noise), ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']);
       T.eq(
         'LARK-ECG2-3 · …and the CR Coupling tile has none',
         [tone(tiles(Object.assign({}, graded)), 'CR Coupling'), tone(tiles(Object.assign({}, graded, noise)), 'CR Coupling')],
-        ['ok', 'neutral']
+        ['neutral', 'neutral']
       );
       var crcColour = function (over) {
         cap.renderCRC(Object.assign({}, graded, over));
@@ -78775,6 +78827,70 @@
       };
       T.ok('CONTROL · the coupling card of a clean night is green', /#0f0/.test(crcColour({})), crcColour({}));
       T.ok('LARK-ECG2-3 · …and of a doubted night is not', !/#0f0/.test(crcColour(noise)) && /#6F8096/.test(crcColour(noise)), crcColour(noise));
+      /* AN2 · with every beat covered and half of them bad, the tile said "night usable" (Tern #29221). */
+      var anSub = function (over) {
+        return (/kpi-sub">([^<]*)</.exec(tileOf(tiles(Object.assign(baseR(), { coveragePct: 100, analyzablePct: 50 }, over)), '% Analyzable')) || [])[1];
+      };
+      T.eq(
+        'ANALYZABLE · the tile reads the share of clean beats too',
+        [anSub({ cleanBeatPct: 50 }), anSub({ cleanBeatPct: 89.9 }), anSub({ cleanBeatPct: null }), anSub({ cleanBeatPct: 90 })],
+        ['covered · 50% of beats clean', 'covered · 89.9% of beats clean', 'covered · beat quality unmeasured', 'night usable']
+      );
+
+      /* #29537 · two series with no link give a PLV near 0.2, and the page called that `bad`. No value
+         has a grade now. The sweep takes both sides of the two retired limits, 0.3 and 0.5. */
+      var atPlv = function (v) {
+        return Object.assign({}, rBoth.crc, { crcPLV: v, couplingStrength: v });
+      };
+      [0.17, 0.4, 0.97].forEach(function (v) {
+        var rv = Object.assign(baseR(), { crc: atPlv(v) });
+        var kv = tiles(rv);
+        var kvAt = kv.slice(0, kv.indexOf('CR Coupling<'));
+        T.ok('COUPLING · the tile has no grade at ' + v, /^<div class="kpi neutral"/.test(kvAt.slice(kvAt.lastIndexOf('<div class="kpi '))), kvAt.slice(-160));
+        ['CRC PLV'].forEach(function (l) {
+          var row = rowOf({ crc: rv.crc }, l) || [];
+          T.eq('COUPLING · the row ' + l + ' has its value, no target and no grade at ' + v, [row[1], row[3], row[4]], [v, '—', 'neutral']);
+          T.ok('COUPLING · …and says that no link also gives a value', /with no link also give a value/.test(String(row[5])), String(row[5]));
+        });
+        cap.renderCRC(rv);
+        var cv = String(el('crcBody').innerHTML);
+        T.ok(
+          'COUPLING · the pill is dim at ' + v,
+          /border-color:#6F8096;color:#6F8096">(?:<span class="ev[^>]*>[^<]*<\/span>)?<b>CRC PLV/.test(cv),
+          (cv.match(/border-color:[^"]+">(?:<span[^>]*>[^<]*<\/span>)?<b>CRC PLV/) || ['(none)'])[0]
+        );
+        T.ok('COUPLING · the card says that no link also gives a value', /with no link also give a value/.test(cv));
+        T.ok('COUPLING · the card draws no conclusion on the surges and names no withdrawn source', !/raises confidence|explains them less|2605\.18802/.test(cv));
+      });
+      /* The words of the verdict, from the note, the tile and the pills (Tern #29628). */
+      var verdict = function (over) {
+        var rv = Object.assign(baseR(), { crc: Object.assign({}, rBoth.crc, { crcPLV: 0.6, crcShifts: 19, crcPLVChance: 0.52, crcShareAbove: 0.21 }, over) });
+        cap.renderCRC(rv);
+        return {
+          card: String(el('crcBody').innerHTML),
+          tile: tileOf(tiles(rv), 'CR Coupling'),
+          link: rowOf({ crc: rv.crc }, 'Coupling link') || [],
+          share: rowOf({ crc: rv.crc }, 'Windows above chance') || []
+        };
+      };
+      var yes = verdict({ crcLink: 'shown', crcLinkReason: null }),
+        no = verdict({ crcLink: 'not shown', crcLinkReason: null }),
+        un = verdict({ crcLink: null, crcLinkReason: 'record under 40 min', crcPLVChance: null, crcShareAbove: null });
+      var ABOVE = /The PLV is above all 19 copies/,
+        BELOW = /The PLV is not above all 19 copies/;
+      T.eq('LINK · the card gives the sentence of its verdict', [ABOVE.test(yes.card), BELOW.test(yes.card), ABOVE.test(no.card), BELOW.test(no.card)], [true, false, false, true]);
+      T.eq('LINK · …and the row does', [ABOVE.test(yes.link[5]), BELOW.test(yes.link[5]), ABOVE.test(no.link[5]), BELOW.test(no.link[5])], [true, false, false, true]);
+      T.ok('LINK · a refused verdict gives its reason, and neither sentence', /No chance level: record under 40 min/.test(un.card) && !ABOVE.test(un.card) && !BELOW.test(un.card));
+      T.eq(
+        'LINK · the tile gives the verdict of the record',
+        [yes, no, un].map(function (v) {
+          return (/PLV · ([^<]*)</.exec(v.tile) || [])[1];
+        }),
+        ['link shown', 'link not shown', 'no chance level']
+      );
+      T.ok('LINK · the share of windows is in percent on the card', /<b>21 %<\/b> of windows above chance/.test(yes.card), yes.card.slice(0, 400));
+      T.eq('LINK · …and in the row', [yes.share[1], un.share[1]], [21, 'no estimate']);
+      T.eq('COUPLING · the surge row has no target', (rowOf({ crc: rBoth.crc }, 'PLV surge vs base') || []).slice(3, 5), ['—', 'neutral']);
       var trendColour = function (over) {
         cap.renderSleep(Object.assign({}, graded, over, { longRec: false }));
         return (String(el('stabilityBody').innerHTML).match(/border-color:(#\w+)/) || [])[1];
@@ -90859,6 +90975,32 @@
       }
       T.ok('the scan text evaluates and runs on its own (this is what the Worker does)', typeof standalone === 'function' && !!standalone(), standalone ? 'ok' : 'threw');
 
+      /* THE UNIT OF THE HEADER (Tern #29186). `[mV]` was read as µV, so a beat of 1.2 mV became 1 µV. */
+      if (typeof D.parseECG === 'function') {
+        var inUnit = function (name, per) {
+          var rows = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];' + name];
+          for (var q = 0; q < 40; q++) {
+            var p2 = function (x) {
+              return (x < 10 ? '0' : '') + x;
+            };
+            rows.push('2026-01-01T22:00:' + p2(q >> 3) + '.' + (q % 8) * 125 + ';' + q * 125000000 + ';' + q * 125 + ';' + (q % 10 === 5 ? 1200 : -80) / per);
+          }
+          return Array.from(D.parseECG(rows.join('\n')).int16).slice(4, 7);
+        };
+        [
+          ['ecg [uV]', 1],
+          ['ecg', 1],
+          ['ecg [mV]', 1e3],
+          ['ecg (mV)', 1e3],
+          ['ecg [V]', 1e6],
+          ['ecg [nV]', 1e-3],
+          ['voltage [mV]', 1e3]
+        ].forEach(function (u) {
+          T.eq('ECG-UNIT · a file with the header ' + u[0] + ' gives its samples in µV', inUnit(u[0], u[1]), [-80, 1200, -80]);
+        });
+        T.eq('ECG-UNIT · both row bodies take the sample through the same conversion', [(app || '').split('scan.toUv(v)').length - 1, (D.parseECGLines + '').split('scan.toUv(v)').length - 1], [1, 1]);
+      }
+
       // ── the OUTCOME: the app lane's own tokenizer + the shared resolve ≡ headless parseECG ──
       var eq = env.equiv && env.equiv.ecgdex_rich;
       var text = eq && eq.input;
@@ -98907,6 +99049,329 @@
        indistinguishable from one backed by beats, and `cardiorespCoupling` published seven metrics
        with `nGrid` (the denominator) and no count of what was drawn. That is the reference implementation's short-gap
        hold, one layer in. The contract here is GlucoDex's, not a new one. */
+    group('ECGDex coupling chance level — the record is held against 19 copies of itself', 'ecgdex-dsp · cardiorespCoupling · crcChance · #29537 step 2', function (T) {
+      var D = env.ECGDSP;
+      if (!D || !D.crcChance || !D.plvWindows) return T.ok('the chance level is exported', false);
+      /* Made-up beats. `link` moves the rate with the breath of the same record, else with a second breath of its own.
+         `slow` adds one shared rhythm of 0.08 Hz to the height and the rate: a rhythm outside the band of the breath. */
+      var make = function (o) {
+        var seed = o.seed || 11;
+        var rnd = function () {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        var gauss = function () {
+          return Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+        };
+        var fs = 130,
+          secs = o.min * 60,
+          out = { nn: [], tt: [], ref: [], x: new Int16Array(secs * fs + 400) },
+          t = 1,
+          own = 0,
+          other = 2,
+          fa = 0.25,
+          fb = 0.25;
+        while (t < secs) {
+          if (o.hole && t >= o.hole && t < o.hole + 300) t = o.hole + 300;
+          var slow = o.slow ? o.slow * Math.sin(2 * Math.PI * 0.08 * t) : 0;
+          var rr = 60 / (60 + 1.5 * Math.sin(o.link ? own : other) + 2 * slow + (o.near ? o.near * Math.sin(2 * Math.PI * 0.14 * t) : 0) + gauss());
+          t += rr;
+          fa += 0.02 * (0.25 - fa) + 0.0025 * gauss();
+          fb += 0.02 * (0.25 - fb) + 0.0025 * gauss();
+          own += 2 * Math.PI * fa * rr;
+          other += 2 * Math.PI * fb * rr;
+          out.nn.push(rr * 1000);
+          out.tt.push(t);
+          out.ref.push(Math.round(t * fs));
+          out.x[Math.round(t * fs)] = 1000 + (o.flat ? 0 : 80 * Math.sin(own)) + 80 * slow + 20 * gauss();
+        }
+        return out;
+      };
+      var run = function (o, corrected) {
+        var r = make(o);
+        return D.cardiorespCoupling(r.nn, r.tt, r.x, r.ref, 130, null, [], corrected ? r.nn.map(corrected) : null);
+      };
+      var linked = run({ min: 60, link: true });
+      T.eq('a record with a link shows it, against 19 copies', [linked.crcLink, linked.crcLinkReason, linked.crcShifts], ['shown', null, 19]);
+      T.ok('…its PLV is above the highest copy', linked.crcPLV > linked.crcPLVChance && linked.crcShareAbove > 0.2, linked.crcPLV + ' · ' + linked.crcPLVChance + ' · ' + linked.crcShareAbove);
+      T.eq('the same record gives the same answer', JSON.stringify(run({ min: 60, link: true })), JSON.stringify(linked));
+      var loose = run({ min: 60, link: false });
+      T.eq('a record with no link does not', loose.crcLink, 'not shown');
+      T.ok('…and its chance level is a number, not 0', loose.crcPLVChance > 0.1 && loose.crcPLVChance < 0.9, String(loose.crcPLVChance));
+      var shared = run({ min: 60, link: false, slow: 1 });
+      T.eq('a slow rhythm that both signals share is outside the band of the breath', shared.crcLink, 'not shown');
+      T.ok('…so it lifts the PLV to no near-perfect lock', shared.crcPLV < 0.7, String(shared.crcPLV));
+
+      var short = run({ min: 39, link: true });
+      T.eq('a record under 40 min keeps its PLV and has no verdict', [short.crcPLV > 0.5, short.crcLink, short.crcPLVChance, short.crcShareAbove, short.crcShifts], [true, null, null, null, null]);
+      T.ok('…with its own reason', /under 40 min/.test(short.crcLinkReason), short.crcLinkReason);
+      var many = run({ min: 60, link: true }, function (_v, k) {
+        return k % 90 === 0 ? 1 : 0;
+      });
+      T.eq('corrected beats leave too few whole windows', [many.crcLink, /^too few windows/.test(many.crcLinkReason)], [null, true]);
+      var one = run({ min: 60, link: true }, function (_v, k) {
+        return k === 1200 || k === 2400 ? 1 : 0;
+      });
+      T.ok(
+        'a copy loses windows at the mark of both signals',
+        one.crcWindowsMinShift < one.crcWindows && one.crcWindows < linked.crcWindows,
+        one.crcWindowsMinShift + ' < ' + one.crcWindows + ' < ' + linked.crcWindows
+      );
+      var none = run({ min: 60, link: true, flat: true });
+      if (none.respFromEDR == null) {
+        T.eq('no breath rate: no phase lock and no verdict', [none.crcPLV, none.crcLink, none.crcWindows], [null, null, 0]);
+        T.ok('…and both say so', /^no breath rate/.test(none.crcPLVReason) && none.crcLinkReason === none.crcPLVReason, none.crcPLVReason);
+      } else T.ok('the flat record has no breath rate', false, String(none.respFromEDR));
+      T.eq('the coupling strength is retired, with its reason', [linked.couplingStrength, linked.couplingStrengthReason], [null, 'retired: its weights have no source']);
+
+      /* The two functions themselves, on phases that this test writes. */
+      var N = 3600 * 4,
+        still = { c: new Float64Array(N).fill(1), s: new Float64Array(N) },
+        mute = new Uint8Array(N),
+        real = D.plvWindows(still, still, mute, 0, 240, 120, 0, N);
+      T.eq('two fixed phases lock fully in each window', [real.win.length, real.leftOut, real.win[5].plv], [119, 0, 1]);
+      var tie = D.crcChance(still, still, mute, real.win, 240, 120, 4);
+      T.eq('a record EQUAL to its copies shows no link', [tie.crcLink, tie.crcPLVChance, tie.crcShareAbove], ['not shown', 1, 0]);
+      T.eq('a window across the seam has no vote', D.plvWindows(still, still, mute, 1300, 240, 120, 0, N).leftOut, 2);
+      mute[5000] = 1;
+      T.eq('a mark takes its two windows from the record', D.plvWindows(still, still, mute, 0, 240, 120, 0, N).leftOut, 2);
+      T.eq('…and moves with the breath, so a copy loses it twice, and the seam', D.plvWindows(still, still, mute, 2410, 240, 120, 0, N).leftOut, 6);
+
+      /* The rule of the chance level, one leg for each part of it (Tern #29628). The phases wander at random and hold no
+         link. The windows of "the record" are written here, so each limit is met from both sides. */
+      var free = new Uint8Array(N),
+        walk = function (seed) {
+          var c = new Float64Array(N),
+            s = new Float64Array(N),
+            a = 0;
+          for (var i = 0; i < N; i++) {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            a += 0.4 * (seed / 4294967296 - 0.5);
+            c[i] = Math.cos(a);
+            s[i] = Math.sin(a);
+          }
+          return { c: c, s: s };
+        },
+        wa = walk(3),
+        wb = walk(4),
+        windows = function (n, v) {
+          return Array.from({ length: n }, function () {
+            return { at: 0, plv: v };
+          });
+        },
+        chance = function (rows, marks) {
+          return D.crcChance(wa, wb, marks || free, rows, 240, 120, 4);
+        };
+      var copies = [];
+      for (var k = 1; k <= 19; k++) copies.push(D.plvWindows(wa, wb, free, Math.round((k * N) / 20), 240, 120, 0, N).win);
+      var avg = copies.map(function (w) {
+        return (
+          w.reduce(function (p, q) {
+            return p + q.plv;
+          }, 0) / w.length
+        );
+      });
+      var top = Math.max.apply(null, avg),
+        second = avg.slice().sort(function (p, q) {
+          return q - p;
+        })[1];
+      T.ok('control: the highest copy stands apart from the next one', top - second > 0.001, top + ' · ' + second);
+      T.eq(
+        'the limit is the HIGHEST copy: just over it is a link, between it and the next one is none',
+        [chance(windows(30, top + 0.0005)).crcLink, chance(windows(30, (top + second) / 2)).crcLink],
+        ['shown', 'not shown']
+      );
+      var pool = [].concat.apply([], copies);
+      var share = chance(pool).crcShareAbove;
+      T.ok('about 5 % of the windows of the copies are above the chance level of a window', share > 0.04 && share < 0.06, String(share));
+      T.eq(
+        'the record needs 20 windows',
+        [19, 20].map(function (n) {
+          var c = chance(windows(n, 1));
+          return [c.crcLink, c.crcLinkReason];
+        }),
+        [
+          [null, 'too few windows: the record keeps 19 whole windows of 60 s, and the chance level needs 20'],
+          ['shown', null]
+        ]
+      );
+      // the first half has no vote: the copy moved by one half keeps nothing, and the first and the last copy keep many
+      var half = new Uint8Array(N).fill(1, 0, N / 2),
+        starved = chance(windows(30, 1), half);
+      T.ok('control: the last copy keeps enough windows', D.plvWindows(wa, wb, half, Math.round((19 * N) / 20), 240, 120, 0, N).win.length >= 20);
+      T.eq(
+        'the copy with the FEWEST windows decides',
+        [starved.crcLink, starved.crcWindowsMinShift, starved.crcLinkReason],
+        [null, 0, 'too few windows: a shifted copy keeps 0 whole windows of 60 s, and the chance level needs 20']
+      );
+
+      /* The cells with no vote, by arithmetic: a window of 240 cells starts at each 120 cells. */
+      var left = function (M, spans) {
+        var n = 0;
+        for (var a = 0; a + 240 <= M; a += 120)
+          if (
+            spans.some(function (s) {
+              return a < s[1] && a + 240 > s[0];
+            })
+          )
+            n++;
+        return n;
+      };
+      var minutes = Array.from({ length: 12 }, function (_v, i) {
+        return { tMin: 5 * i };
+      });
+      var couple = function (r, cor) {
+        return D.cardiorespCoupling(r.nn, r.tt, r.x, r.ref, 130, null, minutes, cor || null);
+      };
+      var ends = function (M) {
+        return [
+          [0, 80],
+          [M - 80, M]
+        ];
+      };
+      var tail = make({ min: 45, link: true });
+      var seen = [0, 10, 20].map(function (cut) {
+        var n = tail.nn.length - cut;
+        var c = couple({ nn: tail.nn.slice(0, n), tt: tail.tt.slice(0, n), ref: tail.ref.slice(0, n), x: tail.x });
+        return [c.crcWindowsLeftOut, left(c.nGrid, ends(c.nGrid)), left(c.nGrid, [[0, 80]])];
+      });
+      T.eq(
+        'the first and the last 20 s have no vote',
+        seen.map(function (v) {
+          return v[0];
+        }),
+        seen.map(function (v) {
+          return v[1];
+        })
+      );
+      T.ok(
+        'control: the end of a record takes a window of its own',
+        seen.some(function (v) {
+          return v[1] > v[2];
+        }),
+        JSON.stringify(seen)
+      );
+      var holes = [1500, 1510, 1520].map(function (s) {
+        var hr = make({ min: 60, link: true, hole: s }),
+          hc = couple(hr),
+          at = hr.tt.findIndex(function (v) {
+            return v > s + 290;
+          }),
+          from = Math.floor((hr.tt[at - 1] - hr.tt[0]) * 4) + 1,
+          to = Math.floor((hr.tt[at] - hr.tt[0]) * 4) + 1,
+          want = function (a, b) {
+            return left(hc.nGrid, ends(hc.nGrid).concat([[from - a, to + b]]));
+          };
+        return { got: hc.crcWindowsLeftOut, both: want(80, 80), after: want(0, 80), before: want(80, 0) };
+      });
+      var each = function (f) {
+        return holes.map(function (h) {
+          return h[f];
+        });
+      };
+      T.eq('a hole and the 20 s on each side have no vote', each('got'), each('both'));
+      T.ok('control: 20 s on one side only gives another count', String(each('both')) !== String(each('after')) && String(each('both')) !== String(each('before')), JSON.stringify(holes));
+
+      /* A corrected beat: its span reaches from the beat before it to the beat behind it, and its value reaches nothing. */
+      var plain = make({ min: 60, link: true }),
+        cell = function (i) {
+          return (plain.tt[i] - plain.tt[0]) * 4;
+        },
+        only = function (i) {
+          return plain.nn.map(function (_v, q) {
+            return q === i ? 1 : 0;
+          });
+        },
+        before = couple(plain).crcWindowsLeftOut,
+        across = function (lo, hi) {
+          for (var i = 600; i < 3000; i++) {
+            var B = 120 * Math.ceil((cell(i + lo) + 2) / 120); // the edge lies well between the two beats, on both sides
+            if (cell(i + hi) > B + 1) return i;
+          }
+          return -1;
+        };
+      // a window edge between two beats: the mark then takes three windows, and two when its span is cut on that side
+      var early = across(-1, 0),
+        late = across(0, 1);
+      T.ok('control: both cases are in the record', early > 0 && late > 0 && early !== late, early + ' · ' + late);
+      T.eq('the span of a corrected beat starts at the beat before it', couple(plain, only(early)).crcWindowsLeftOut - before, 3);
+      T.eq('…and ends at the beat behind it', couple(plain, only(late)).crcWindowsLeftOut - before, 3);
+      var wild = Object.assign({}, plain, { nn: plain.nn.slice(), x: plain.x.slice() }),
+        marks = only(-1);
+      [500, 800, 1100, 1400, 1700, 2000, 2300, 2600, 2900, 3200].forEach(function (i) {
+        marks[i] = 1;
+        wild.nn[i] = 1200;
+        wild.x[plain.ref[i]] = 1400;
+      });
+      var tame = couple(plain, marks),
+        odd = couple(wild, marks);
+      T.eq('control: the breath rate is the same', odd.respFromEDR, tame.respFromEDR);
+      T.eq('the value of a corrected beat does not reach the windows beside it', [odd.crcPLV, odd.crcPLVChance, odd.epochCRC], [tame.crcPLV, tame.crcPLVChance, tame.epochCRC]);
+      T.ok('control: the 5 min series has its points', tame.epochCRC.length >= 10, String(tame.epochCRC.length));
+
+      var near = run({ min: 60, link: true, near: 6 });
+      T.ok('a rhythm 0.11 Hz from the breath rate stays out of the band', near.crcPLV > 0.8, String(near.crcPLV));
+      var steady = Object.assign({}, plain, {
+        nn: plain.nn.map(function () {
+          return 777.7;
+        })
+      });
+      T.eq('the rounding error of a constant rate is no phase', [couple(steady).crcPLV, /no swing/.test(String(couple(steady).crcPLVReason))], [null, true]);
+      /* The rate of this record follows the height by one beat, a quarter of a breath. So the peak of the curve on the page
+         is in the second quarter of the breath, and it is in the last one when the curve runs backward. */
+      var pc = linked.phaseCurve,
+        peak = pc.indexOf(Math.max.apply(null, pc));
+      T.ok('the curve on the page runs forward in time', peak >= 2 && peak <= 6, peak + ' of ' + pc.join(' '));
+    });
+
+    group('Coupling readers — no other app draws a conclusion from the ECGDex phase lock', 'glucodex-app · oxydex-fusion · cpapdex-coimport · #29537', function (T) {
+      var CO = env.CpapCoimport;
+      if (!CO) T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+      else {
+        var ecg = function (link) {
+          var cr = { crcPLV: 0.6, plvBaseline: 0.6, plvDuringSurges: 0.5 };
+          if (link) cr.crcLink = link;
+          return CO.normalizeEcg({ schema: { name: 'ganglior.node-export' }, node: 'ECGDex', recording: { startEpochMs: Date.UTC(2026, 5, 10, 23), durSec: 3600 }, cardiorespiratory: cr })[0];
+        };
+        T.eq('CPAPDex reads the verdict of the ECG night', [ecg('shown').crcLink, ecg('not shown').crcLink, ecg().crcLink], ['shown', 'not shown', null]);
+        var src = (env.sources || {})['cpapdex-coimport.js'] || '';
+        T.ok('…and gives a drop only on a night with a link', /var plvDrop = ecg\.crcLink === 'shown' &&/.test(src));
+      }
+      if (CO && typeof CO.autonomicCorroboration === 'function') {
+        var T0 = Date.UTC(2026, 5, 10, 23);
+        var why = function (cr) {
+          CO.reset();
+          CO.ingest(
+            {
+              schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+              recording: { startEpochMs: T0, durationMin: 480 },
+              hrv: { time: { rmssd: 42, sdnn: 76, hr: 58 } },
+              apnea: {},
+              cardiorespiratory: Object.assign({ crcPLV: 0.6, plvBaseline: 0.6, plvDuringSurges: 0.5 }, cr),
+              ganglior_events: [{ t: '23:30:00', tMs: T0 + 1800000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 }]
+            },
+            'ecg.json'
+          );
+          var o = CO.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 28800000, therapyHours: 8, sessions: [{ t0Ms: T0, endMs: T0 + 28800000, events: [{ type: 'OA', tMs: T0 + 1800000 }] }] });
+          CO.reset();
+          return o ? [o.plvDrop, o.plvReason] : null;
+        };
+        T.eq('a night with a link has its drop', why({ crcLink: 'shown' }), [0.1, null]);
+        T.eq('a night with no link says so', why({ crcLink: 'not shown' }), [null, 'the ECG shows no link between breath and heart rate above chance']);
+        T.eq('a refused chance level gives the reason of the ECG', why({ crcLink: null, crcLinkReason: 'record under 40 min' }), [
+          null,
+          'the ECG gives no chance level for the phase lock: record under 40 min'
+        ]);
+        T.eq('an old export has no such key, and only then the export is the cause', why({}), [null, 'the ECG export has no chance level for the phase lock']);
+      }
+      var g = (env.sources || {})['glucodex-app.js'] || '';
+      T.ok('control: the GlucoDex source is here', g.indexOf('function computeFusion(') > 0);
+      T.ok('GlucoDex reads the coupling strength from no export', !/\.couplingStrength|couplingRisk/.test(g));
+      var o = (env.sources || {})['oxydex-fusion.js'] || '';
+      T.ok('control: the OxyDex source is here', o.indexOf('CRC-PLV') > 0);
+      T.ok('OxyDex says nothing on the cause of the surges', !/consistent with arousal-driven|surges look non-respiratory|plvOk/.test(o) && /says nothing about the cause of the surges/.test(o));
+    });
+
     group('ECGDex coupling grid — a cell drawn across a gap is counted, and a clean night counts zero', 'ecgdex-dsp · absence-is-null · gap-coverage', function (T) {
       var E = env.ECGDSP || env.EcgDsp;
       if (!E || typeof E.cardiorespCoupling !== 'function') {
@@ -99032,7 +99497,8 @@
           })
           .join(' · ')
       );
-      T.ok('∅ · …and the measured epochs still ship, so the series is not emptied', holed.epochCRC.length >= 1, holed.epochCRC.length + ' epoch(s)');
+      // The band filter reads the whole record at once, so one such interval leaves no measured cell. A partial series would be made up.
+      T.eq('∅ · …and the series is empty, as no cell of the record has a phase', holed.epochCRC.length, 0);
       // The OTHER arm of the helper's guard: a null must stay null, never a rounded 0.
       var wide = (function () {
         var nn = [],
@@ -105810,7 +106276,7 @@
       );
       if (!parts.every(Boolean)) return;
       // a reset is its queue lines: the rest of resetAll clears cards that this realm does not have
-      var clear = (parts[9].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];/) || [null])[0];
+      var clear = (parts[9].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];\n {4}_clearGen\+\+;/) || [null])[0];
       T.ok('the queue lines of resetAll are extractable', !!clear, 'an anchor moved — re-read resetAll');
       if (!clear) return;
       var body = parts
@@ -105937,7 +106403,14 @@
             return { style: {}, textContent: '', classList: { add: function () {}, remove: function () {} } };
           },
           document: { body: { classList: { add: function () {} } } },
-          window: {},
+          window: {
+            ECGDex: {
+              loadOwnExport: function () {
+                w.shown.push('review');
+                return { ok: false };
+              }
+            }
+          },
           showChip: function () {},
           progress: function () {},
           showOK: function () {},
@@ -105985,7 +106458,7 @@
         w.api = new Function(
           keys.join(','),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0,\n' +
-            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _runsFiles = [], _seamsFiles = [], _replaceMode = false;\n' +
+            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false;\n' +
             body +
             '\nfunction reset() {' +
             clear +
@@ -106034,6 +106507,194 @@
       c.read(N(1), 'one');
       c.read(N(2), 'two');
       T.eq('control · two good files of one drop both load, in order, with no error', [c.shown, c.err, c.api.left()], [['one', 'two'], null, 0]);
+
+      /* CLEAR DURING A LOAD (Tern #29177). Clear ended the worker and the queue, but not a header read, a
+         drop that waited for it, or an analysis with no queue entry. Each one put its recording back
+         on the cleared page. */
+      var settleHead,
+        held = page();
+      held.drop({
+        name: N(1),
+        size: 10,
+        sniff: new P(function (res) {
+          settleHead = res;
+        })
+      });
+      held.drop(N(2));
+      held.api.reset();
+      settleHead('ecg');
+      held.read(N(1), 'old');
+      held.read(N(2), 'waiting');
+      T.eq('CLEAR · a header read that ends after Clear, and the drop behind it, load nothing', [held.shown, held.api.left()], [[], 0]);
+      held.drop(N(3));
+      held.read(N(3), 'next');
+      T.eq('CONTROL · a drop after Clear loads as usual', [held.shown, held.api.left()], [['next'], 0]);
+      /* The read of a dropped export is a second wait: a view that Clear ended does not come back. */
+      [true, false].forEach(function (clears) {
+        var settleJson,
+          pj = page();
+        pj.drop({
+          name: 'night.json',
+          size: 10,
+          text: function () {
+            return new P(function (res) {
+              settleJson = res;
+            });
+          }
+        });
+        if (clears) pj.api.reset();
+        settleJson('{"schema":{"name":"ganglior.node-export"}}');
+        T.eq(clears ? 'CLEAR · an export read that ends after Clear opens no view' : 'CONTROL · …and opens its view with no Clear', pj.shown, clears ? [] : ['review']);
+      });
+      /* The two generators wait for one timer turn before they make a recording. */
+      ['genSynthetic', 'genSyntheticPatient'].forEach(function (fn) {
+        var from = app.indexOf('  function ' + fn + '('),
+          body = app.slice(from, app.indexOf('\n  }\n', from) + 5);
+        T.ok('control · the source of ' + fn + ' is found', from > 0 && body.length > 200);
+        [true, false].forEach(function (clears) {
+          var timers = [],
+            ran = [],
+            rec = { deviceRR: [1], deviceHR: [1], deviceACC: [1], accFs: 50, ecg: [1], fs: 130 };
+          var no = function () {};
+          var SY = {
+            renderECGInt16: function () {
+              return rec;
+            }
+          };
+          var GEN = {
+            fromControls: function () {
+              return { profile: 'p', tls: [{ durSec: 60 }] };
+            }
+          };
+          var api = new Function(
+            'setTimeout,DSP,SYNTH,DexPatientGen,window,document,$,progress,showChip,showErr,showOK,clearAlerts,setLoad,runPipeline',
+            'var _clearGen = 0, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, RESULT = null;\n' +
+              body +
+              '\nreturn { go: ' +
+              fn +
+              ', clear: function () { _clearGen++; }, held: function () { return DEVICE_RR; } };'
+          )(
+            function (f) {
+              timers.push(f);
+            },
+            {
+              genSynthetic: function () {
+                return rec;
+              }
+            },
+            SY,
+            GEN,
+            { DexPatientGen: GEN, SYNTH: SY },
+            {
+              getElementById: function () {
+                return null;
+              }
+            },
+            function () {
+              return { value: 'overnight' };
+            },
+            no,
+            no,
+            no,
+            no,
+            no,
+            no,
+            function (r) {
+              ran.push(r === rec);
+            }
+          );
+          api.go();
+          if (clears) api.clear();
+          while (timers.length) timers.shift()();
+          T.eq(clears ? 'CLEAR · ' + fn + ' makes no recording after Clear' : 'CONTROL · ' + fn + ' makes its recording with no Clear', [ran.length, api.held()], clears ? [0, null] : [1, [1]]);
+        });
+      });
+      var bare = page();
+      bare.api.run({ text: 'synthetic' });
+      bare.api.reset();
+      bare.turn();
+      T.eq('CLEAR · an analysis with no queue entry shows nothing after Clear', bare.shown, []);
+      bare.api.run({ text: 'synthetic' });
+      bare.turn();
+      T.eq('CONTROL · …and shows its result with no Clear', bare.shown, ['synthetic']);
+
+      /* The three companion readers, each lifted and run on a read that Clear overtakes. */
+      ['RR', 'HR', 'ACC'].forEach(function (kind) {
+        var src = lift('loadDevice' + kind);
+        T.ok('CLEAR · loadDevice' + kind + ' is extractable', !!src);
+        if (!src) return;
+        var run = function (clearFirst, fail) {
+          var fr = null,
+            said = [];
+          var FRc = function () {
+            fr = this;
+          };
+          FRc.prototype.readAsText = function () {};
+          var rows = [1, 2, 3];
+          var api = new Function(
+            'FileReader,DSP,showErr,setLoad,_dropNote',
+            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null;\n' +
+              src
+                .replace('async (e)', 'function* (e)')
+                .replace('fr.onload = function* (e) =>', 'fr.onload = function* (e)')
+                .replace(/\bawait /g, 'yield ') +
+              '\nreturn { load: loadDevice' +
+              kind +
+              ', clear: function () { _clearGen++; }, held: function () { return DEVICE_' +
+              kind +
+              '; } };'
+          )(
+            FRc,
+            {
+              parseDeviceRR: function () {
+                return rows;
+              },
+              parseDeviceHR: function () {
+                return rows;
+              },
+              parseDeviceACC: function () {
+                return { acc: rows, accFs: 50, accFsSource: 'measured' };
+              },
+              fsReadable: function (v) {
+                return String(v);
+              }
+            },
+            function (m) {
+              said.push(m);
+            },
+            function (_k, m) {
+              said.push(m);
+            },
+            function () {
+              return '';
+            }
+          );
+          api.load({ name: 'x.txt' });
+          if (clearFirst) api.clear();
+          if (fail) fr.onerror();
+          else {
+            var g = fr.onload({ target: { result: '' } });
+            if (g && g.next) while (!g.next(null).done);
+          }
+          return [api.held() !== null, said.length > 0];
+        };
+        T.eq(
+          'CLEAR · the ' + kind + ' file of a cleared page is not kept and says nothing',
+          [run(true, false), run(true, true)],
+          [
+            [false, false],
+            [false, false]
+          ]
+        );
+        T.eq(
+          'CONTROL · with no Clear the ' + kind + ' file loads, and a failed read says so',
+          [run(false, false), run(false, true)],
+          [
+            [true, true],
+            [false, true]
+          ]
+        );
+      });
 
       /* a slow header read: the older drop still joins first, so the newer recording is the last one shown */
       [
@@ -130127,6 +130788,27 @@
       T.eq('the limit is inclusive and one ms over it is ok', [grade(300), grade(360), grade(361)].join(), 'warn,warn,ok');
       T.eq('the upper limits hold', [grade(450), grade(451), grade(470), grade(471)].join(), 'ok,warn,warn,bad');
       T.eq('with no second limit the grade stops at warn', U.qtcSev(600, 460), 'warn');
+      /* One pair of limits per sex, for both formulas. A man at 455 and a woman at 465 are long; a woman
+         at 455 is not. A sex that nobody entered takes the lower pair and says so. */
+      var limOf = function (sex, from) {
+        return U.qtcLimits({ sex: sex, _origins: { sex: from } });
+      };
+      var gradeAt = function (l) {
+        return [450, 451, 460, 461, 470, 471, 480, 481].map(function (v) {
+          return U.qtcSev(v, l.warn, l.bad);
+        });
+      };
+      T.eq('QTC-SEX · a man: long above 450, red above 470', gradeAt(limOf('M', 'you')), ['ok', 'warn', 'warn', 'warn', 'warn', 'bad', 'bad', 'bad']);
+      T.eq('QTC-SEX · a woman: long above 460, red above 480', gradeAt(limOf('F', 'you')), ['ok', 'ok', 'ok', 'warn', 'warn', 'warn', 'warn', 'bad']);
+      T.eq('QTC-SEX · the range that the page prints is the range that grades', [limOf('M', 'you').range, limOf('F', 'detected').range], ['>360, ≤450', '>360, ≤460']);
+      T.ok('QTC-SEX · an entered sex is named', /limits for women/.test(limOf('F', 'detected').note) && !/not entered/.test(limOf('M', 'you').note), limOf('F', 'detected').note);
+      T.ok(
+        'QTC-SEX · a sex that nobody entered, and no profile at all, say so',
+        [U.qtcLimits(null), U.qtcLimits({ sex: 'M', _origins: null }), limOf('M', 'pop')].every(function (l) {
+          return l.warn === 450 && /sex not entered/.test(l.note);
+        }),
+        U.qtcLimits(null).note
+      );
       T.eq('an absent value has no grade', [grade(null), grade(undefined), grade(NaN)].join(), 'neutral,neutral,neutral');
       T.eq('…and no note', U.qtcShortNote(null) + U.qtcShortNote(NaN) + U.qtcShortNote(361), '');
       T.ok('the note is no diagnosis, and only the Bazett one names the slow-rate bias', /not a diagnosis$/.test(U.qtcShortNote(360)) && /slow heart rate/.test(U.qtcShortNote(360, true)));
@@ -150231,13 +150913,11 @@
       T.eq('respFromEDR is NULL — no dominant EDR period, so no number is invented', c.respFromEDR, null);
       T.ok('…and the refusal NAMES its reason', typeof c.respFromEDRReason === 'string' && /no dominant EDR period/.test(c.respFromEDRReason), String(c.respFromEDRReason));
       T.ok('the value is not the old constant, and not the Lomb hint either', c.respFromEDR !== 15 && c.respFromEDR !== 11.1);
-      /* The coupling path must not INHERIT the rate refusal — f0 falls back to an analysis centre by
-         design. This committed twin holds under one 60 s coupling window, so the PLV refuses for its
-         OWN named reason (§∅, 2026-11-15); until then it published a fabricated 0 here, and this leg
-         read that 0 as proof the f0 fallback had run. The positive control for a measured PLV sits
-         in the §∅ refusal group, on a 240 s record. */
-      T.eq('crcPLV refuses for its OWN reason, never the rate refusal', c.crcPLV, null);
-      T.ok('…and the reason names the window, not the EDR period', typeof c.crcPLVReason === 'string' && /60 s/.test(c.crcPLVReason) && !/EDR/.test(c.crcPLVReason), String(c.crcPLVReason));
+      /* The phase lock compares the heart rate with the breath AT the breath rate. With no measured rate there is no
+         such band, so the PLV refuses and gives the rate as its cause. Until 2026-12-27 a 0.25 Hz centre stood in here. */
+      T.eq('crcPLV refuses with the rate: no band to compare in', c.crcPLV, null);
+      T.ok('…and the reason names the absent breath rate', /^no breath rate: no dominant EDR period/.test(String(c.crcPLVReason)), String(c.crcPLVReason));
+      T.eq('…and the link is null, never "not shown"', c.crcLink, null);
       /* ── THE EXPORT PATH, BOTH DIRECTIONS ────────────────────────────────────────────────────
          The assertions above read the `crc` object. The EXPORT emits `respFromEDRReason` only when
          there IS one — deliberately, so a measuring night is not churned with a null field — and a
@@ -156300,7 +156980,7 @@
       var asrc = (env.sources || {})['ecgdex-app.js'] || '';
       T.ok('pv() refuses a null or non-finite value with an em dash', /const pv = \(v, u\) => \(v == null \|\| !isFinite\(v\) \? '—'/.test(asrc));
       T.ok('the analyzable KPI value goes through pv', /v: pv\(r\.analyzablePct, '%'\)/.test(asrc));
-      T.ok('the KPI sub-line prints the node cause when coverage is absent', /r\.coveragePct == null \? r\.coveragePctReason/.test(asrc));
+      T.ok('the KPI sub-line prints the node cause when coverage is absent', /r\.coveragePct == null\s*\? r\.coveragePctReason/.test(asrc));
       T.ok('the correction rate grades through scLo, so a refusal is neutral', /scLo\(r\.correctionRate, 3, 8\)/.test(asrc));
     });
 
@@ -156504,7 +157184,14 @@
         T.eq('crcPLV is null when no 60 s window completed, never 0', crcS ? crcS.crcPLV : 'NO-SHAPE', null);
         T.ok('…and names the absent window', !!(crcS && typeof crcS.crcPLVReason === 'string' && /window/.test(crcS.crcPLVReason)), crcS ? String(crcS.crcPLVReason) : '');
         T.eq('couplingStrength refuses with it, rather than reading 0.35·RSA', crcS ? crcS.couplingStrength : 'NO-SHAPE', null);
-        var lng = mk(300); // 240 s — four windows
+        var flatHr = mk(300); // each interval is 800 ms: the heart rate has no swing, so it has no phase
+        var crcF = D.cardiorespCoupling(flatHr.nn, flatHr.tt, flatHr.i16, flatHr.ref, 130, null, []);
+        T.eq('a heart rate with no swing has no PLV', crcF ? crcF.crcPLV : 'NO-SHAPE', null);
+        T.ok('…and the reason names the absent swing, never a bad interval', /no swing/.test(String(crcF && crcF.crcPLVReason)), String(crcF && crcF.crcPLVReason));
+        var lng = mk(300); // 240 s, with a heart rate that swings
+        lng.nn = lng.nn.map(function (v, k) {
+          return v + 20 * Math.sin((2 * Math.PI * k) / 5);
+        });
         var crcL = D.cardiorespCoupling(lng.nn, lng.tt, lng.i16, lng.ref, 130, null, []);
         T.ok('control: a 240 s record measures a PLV and carries no reason', !!(crcL && crcL.crcPLV != null && crcL.crcPLVReason == null), crcL ? 'plv=' + crcL.crcPLV : 'NULL');
       }
@@ -185786,6 +186473,17 @@
       // headless without a bundle identity — honest, and loud
       var res0 = OD.compute({ text: input });
       var b0 = res0 && res0.nights && res0.nights[0] && res0.nights[0].measurement && res0.nights[0].measurement.odi4;
+      var withCode = Object.keys(res.nights[0].measurement).map(function (k) {
+        return res.nights[0].measurement[k];
+      });
+      T.ok(
+        'an identity → every block gives it and no block gives a reason',
+        withCode.length > 0 &&
+          withCode.every(function (b) {
+            return b.code && b.code.manifestHash === CODE.manifestHash && b.code.computeHash === CODE.computeHash && !('codeReason' in b);
+          }),
+        withCode.length + ' blocks'
+      );
       T.ok('no bundle identity → code:null WITH a reason', !!b0 && b0.code === null && typeof b0.codeReason === 'string', b0 ? b0.codeReason : 'no block');
       var v0 = b0 ? MB.validateMeasurement(b0, { resolveMetric: resolve }) : { ok: true, errors: [] };
       T.ok(
@@ -186039,6 +186737,17 @@
       // headless without a bundle identity — honest, and loud
       var res0 = ED.compute({ text: input });
       var b0 = res0 && res0.measurement && res0.measurement.rmssd;
+      var withCode = Object.keys((res && res.measurement) || {}).map(function (k) {
+        return res.measurement[k];
+      });
+      T.ok(
+        'an identity → every block gives it and no block gives a reason',
+        withCode.length > 0 &&
+          withCode.every(function (b) {
+            return b.code && b.code.manifestHash === CODE.manifestHash && b.code.computeHash === CODE.computeHash && !('codeReason' in b);
+          }),
+        withCode.length + ' blocks'
+      );
       T.ok('no bundle identity → code:null WITH a reason', !!b0 && b0.code === null && typeof b0.codeReason === 'string', b0 ? b0.codeReason : 'no block');
       var v0 = b0 ? MB.validateMeasurement(b0, { resolveMetric: resolve }) : { ok: true, errors: [] };
       T.ok(
@@ -186280,6 +186989,17 @@
         T.ok('…and the light export still has NO hrv block (the block adds lineage, not a rich payload)', !('hrv' in light));
         var res0 = PD.compute({ text: input });
         var b0 = res0 && res0.measurement && res0.measurement.rmssd;
+        var withCode = Object.keys((res && res.measurement) || {}).map(function (k) {
+          return res.measurement[k];
+        });
+        T.ok(
+          'an identity → every block gives it and no block gives a reason',
+          withCode.length > 0 &&
+            withCode.every(function (b) {
+              return b.code && b.code.manifestHash === CODE.manifestHash && b.code.computeHash === CODE.computeHash && !('codeReason' in b);
+            }),
+          withCode.length + ' blocks'
+        );
         T.ok('no bundle identity → code:null WITH a reason', !!b0 && b0.code === null && typeof b0.codeReason === 'string', b0 ? b0.codeReason : 'no block');
         var v0 = b0 ? MB.validateMeasurement(b0, { resolveMetric: resolve }) : { ok: true, errors: [] };
         T.ok(
@@ -221573,10 +222293,25 @@
       var pick = function (c) {
         return c ? [c.rsaAmplitudeBpm, c.rsaEfficiencyRatio, c.crcPLV, c.couplingStrength, c.respFromEDR] : null;
       };
-      var want = E.cardiorespCoupling(r.nn, r.tt, r.int16, kept, rec.fs, null, r.epochs);
-      var raw = E.cardiorespCoupling(r.nn, r.tt, r.int16, r.refIdx, rec.fs, null, r.epochs);
+      var want = E.cardiorespCoupling(r.nn, r.tt, r.int16, kept, rec.fs, null, r.epochs, r.nnCorrected);
+      var raw = E.cardiorespCoupling(r.nn, r.tt, r.int16, r.refIdx, rec.fs, null, r.epochs, r.nnCorrected);
       T.ok('ANTI-VACUITY · the raw-frame and kept-frame couplings differ on this night', JSON.stringify(pick(want)) !== JSON.stringify(pick(raw)), JSON.stringify(pick(want)));
       T.eq('the published crc is the coupling over the KEPT-frame sample indices', pick(r.crc), pick(want));
+      /* The export copies each field of the chance level. The values are written here, so no two of them are equal. */
+      var EXP = env.ECGDex;
+      if (EXP && typeof EXP.buildSummaryExport === 'function') {
+        var said = { crcLink: 'shown', crcLinkReason: 'why', crcPLVChance: 0.51, crcShareAbove: 0.23, crcShifts: 19, crcWindowsMinShift: 77 };
+        var cr = EXP.buildSummaryExport(Object.assign({}, r, { crc: Object.assign({}, r.crc, said) }), { kernel: null, provenance: null, generated: null }).cardiorespiratory;
+        T.eq(
+          'the export carries each field of the chance level',
+          Object.keys(said).map(function (f) {
+            return [f, cr[f]];
+          }),
+          Object.keys(said).map(function (f) {
+            return [f, said[f]];
+          })
+        );
+      } else T.ok('ECGDex.buildSummaryExport is reachable', false);
     });
 
     /* §∅ API-sweep triage row oxydex-cdi-mean-over-nulls — THE CDI THRESHOLDS READ A DROPOUT AS A

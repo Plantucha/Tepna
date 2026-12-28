@@ -1639,7 +1639,7 @@ function cpapCoimportGroup(){
   const re = CN.ingest({ schema:{ node:'ECGDex' }, recording:{ startEpochMs:t0, durationMin:360 },
     hrv:{ time:{ rmssd:34, sdnn:50 }, frequency:{ respRateEpochStats:{ median:14, sd:2.5 } } },
     apnea:{ cvhrIndex:7.0, estimatedAHI:{ value:8, band:'moderate' } },
-    cardiorespiratory:{ plvBaseline:0.6, plvDuringSurges:0.4 },
+    cardiorespiratory:{ crcLink:'shown', plvBaseline:0.6, plvDuringSurges:0.4 },
     ganglior_events:[ { impulse:'autonomic_surge', tMs:t0 + 108000 } ] }, 'ecg.json');
   add(g, 'ingests ECGDex export', re && re.node === 'ECGDex' && re.count === 1, JSON.stringify(re));
   // pairing by overlap
