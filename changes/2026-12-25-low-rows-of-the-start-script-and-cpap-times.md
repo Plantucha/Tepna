@@ -3,8 +3,9 @@ bump: patch
 type: fixed
 brief: none
 ---
-`vigil.sh` keeps one private run-time copy of the config when `VIGIL_HOST` is set. Only a start writes
-the copy, and `stop` removes it. Before, each call left one more copy in the temporary folder.
+`vigil.sh` with `VIGIL_HOST` now starts the daemon with the new option `--web-host`, on the one real
+config. Before, each call wrote a changed copy of the config to a temporary folder. The daemon then looked
+for the CPAP pairing file beside that copy, and the monitor page saved its settings into it.
 
 The CPAP live helpers refuse a time that is not a finite number. Before, such a value passed each
 comparison: a card read could start with no wait, and a harvest marker could stop the catch-up at boot.
