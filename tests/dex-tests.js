@@ -117042,6 +117042,9 @@
       T.eq('one low second before the samples stop is one event at a minimum of 0 s', raw('93x1 -x2', opt(3, { minSec: 0 })), '60-62');
 
       // the self-gate over an event of two stretches
+      T.eq('a stretch above the baseline keeps its own end, and a later event does not move it', raw('90x12 94x3 95x3 90x12 97x60', opt(4)), '60-72; 78-90');
+      T.eq('an event starts at the first low sample of its own stretch', raw('93x1 95x1 93x12 97x60', opt(4)), '60-74');
+      T.eq('five seconds with no sample do not split a fall', raw('90x12 95x1 -x5 90x12 97x60', opt(4)), '60-90');
       T.eq('two stretches that both fail the self-gate leave one event out', gated('93x11 94x10 96x1 89x10', opt(4)), ' left out 1');
       T.eq(
         'ANTI-VACUITY · that event has two stretches',
@@ -117132,6 +117135,964 @@
       T.ok('…also with an empty place in the list', without(holed, ['ssi']) === holed);
       var less = without(full, ['nsi', 'ssi']);
       T.eq('a refused finding leaves the list, and the score comes from the finding that stays', [less.ranked.map((m) => m.key), less.overallScore], [['odi4'], 2]);
+    });
+
+    /* The mutation run of #9284 left these rules of the shared profile with no test that can fail. The words of
+       a limit come from `limits()`, so a changed sentence does not red this group; a wrong branch does. */
+    group('Profile · the limits at their edges, and the lines and tiles that show them, by value', 'dex-profile · profile · absence', function (T) {
+      var P = env.DexProfile;
+      T.ok('ANTI-VACUITY · the profile engine and its panel are present', !!P && ['derive', 'limits', 'migrate', 'renderPanel', 'setManual', '_setStore'].every((k) => typeof P[k] === 'function'));
+      if (!P || typeof P.renderPanel !== 'function') return;
+      var person = function (o) {
+        return Object.assign({ age: 40, sex: 'M', weight: 80, height: 180, sbp: 120, dbp: 80, betablk: 'no', afib: 'no', ageUnder18: null, _origins: {} }, o);
+      };
+      var you = function (o) {
+        var from = {};
+        Object.keys(o).forEach(function (k) {
+          from[k] = 'you';
+        });
+        return person(Object.assign({}, o, { _origins: from }));
+      };
+
+      // the numbers
+      var act = function (o) {
+        return P.limits(o).hrMax.action;
+      };
+      T.eq(
+        'beta blocker: a highest rate that the person entered lifts the limit, and an entered 0 does not',
+        [act(you({ betablk: 'yes', hrMax: 170 })), act(you({ betablk: 'yes', hrMax: 0 }))],
+        ['keep', 'refuse']
+      );
+      var afOf = function (o) {
+        var l = P.limits(o);
+        return [l.hrMax.reasons.length, l.vo2.action];
+      };
+      T.eq(
+        'atrial fibrillation: the note on the age formula goes with an entered rate, and the VO₂ limit stays',
+        [afOf(you({ afib: 'yes' })), afOf(you({ afib: 'yes', hrMax: 170 }))],
+        [
+          [1, 'refuse'],
+          [0, 'refuse']
+        ]
+      );
+      T.eq('the age formula gives the highest rate when none is there', [P.derive(person({ hrMax: null })).hrMax, P.derive(person({ age: 60, hrMax: null })).hrMax], [180, 166]);
+      T.eq('an entered VO₂ stays with a limit, and an entered 0 is no VO₂', [P.derive(you({ afib: 'yes', vo2: 44 })).vo2, P.derive(you({ afib: 'yes', vo2: 0 })).vo2], [44, null]);
+      var katch = function (bf) {
+        return /Katch/.test(P.derive(person({ bodyfat: bf })).rmrFormula);
+      };
+      T.eq('a body fat counts above 3 % and below 60 %', [3, 4, 59, 60].map(katch), [false, true, true, false]);
+      T.eq('a waist of half the height is an elevated ratio', [P.derive(person({ waist: 90 })).whtrRisk, P.derive(person({ waist: 88 })).whtrRisk], ['elevated', 'ok']);
+      var child = { age: 12, ageUnder18: 12, weight: 50, height: 150 };
+      T.eq('below 18, an entered weight and height give a body mass index, and those of an adult population do not', [P.derive(you(child)).bmi, P.derive(person(child)).bmi], [22.2, null]);
+
+      // the store and the panel
+      var none = function () {
+        return null;
+      };
+      var mount = { innerHTML: '', contains: () => false, querySelector: none, querySelectorAll: () => [], getAttribute: none };
+      var mem = {};
+      var store = {
+        getItem: (k) => (k in mem ? mem[k] : null),
+        setItem: function (k, v) {
+          mem[k] = String(v);
+        },
+        removeItem: function (k) {
+          delete mem[k];
+        }
+      };
+      /* A new store with the given answers. `line(k)` is the text above a field and `box(k)` is its value.
+         `tile(name)` is one derived tile. */
+      var page = function (o, groups) {
+        mem = {};
+        P._setStore(store);
+        Object.keys(o).forEach(function (k) {
+          P.setManual(k, o[k]);
+        });
+        P.renderPanel({ node: 'oxydex', groups: groups || Object.keys(P.GROUP_DEFS), mount: mount });
+        var h = mount.innerHTML;
+        var at = function (k) {
+          return h.indexOf('data-k="' + k + '"');
+        };
+        return {
+          line: function (k) {
+            var head = h.slice(h.lastIndexOf('prof-field', at(k)), at(k));
+            return (head.match(/prof-sublabel[^>]*>([^<]*)</) || [])[1];
+          },
+          box: function (k) {
+            return (h.slice(at(k)).match(/value="([^"]*)"/) || [])[1];
+          },
+          tile: function (name) {
+            var i = h.indexOf('<b>' + name + '</b>');
+            return i < 0 ? null : h.slice(i, h.indexOf('</div>', i)).replace(/<[^>]*>/g, '|');
+          }
+        };
+      };
+      var has = function (text, part) {
+        return String(text).indexOf(part) >= 0;
+      };
+      try {
+        // the old records of single apps
+        var moved = function (o) {
+          mem = o;
+          P._setStore(store);
+          return [P.load().ageUnder18 ?? null, P.load().ageSet === true, P.get().age];
+        };
+        var old = function (a, b) {
+          return { oxydex_profile: JSON.stringify({ age: a }), ecgdex_profile: JSON.stringify({ ecgAge: b }) };
+        };
+        T.eq(
+          'old records: a child of 1 year counts, and the age of an adult in one record wins over a child in a later one',
+          [moved(old(1, 'x')), moved(old(50, 12))],
+          [
+            [1, false, 42],
+            [null, true, 50]
+          ]
+        );
+        mem = old('x', 'x');
+        P._setStore(store);
+        T.eq('old records with an unreadable age write no profile', [P.migrate(), Object.keys(mem).length], [false, 2]);
+
+        mem = { tepna_profile: JSON.stringify({ age: 40, ageSet: true, sex: 'F', sexSet: true }) };
+        P._setStore(store);
+        P.setManual('weight', 60);
+        T.eq('a stored record with no part for the answers takes the first answer', (JSON.parse(mem.tepna_profile).manual || {}).weight, 60);
+
+        var bb = page({ betablk: 'yes' }),
+          bbMax = page({ betablk: 'yes', hrMax: 170 }),
+          af = page({ afib: 'yes', vo2: 44 }),
+          no = page({ betablk: 'no', afib: 'no', cpap: 'yes' }),
+          child12 = page({ age: 12, weight: 50, height: 160, waist: 80, vo2: 44 }),
+          childBare = page({ age: 12, waist: 80 }),
+          adult = page({ age: 40, weight: 80, height: 180, waist: 90, vo2: 44, hrMax: 200, sbp: 130, dbp: 80 }),
+          adultLow = page({ height: 180, waist: 80, sbp: 129, dbp: 80 }),
+          empty = page({});
+        var shows = function (what, want) {
+          var bad = want
+            .filter(function (w) {
+              return !has(w[1], w[2]);
+            })
+            .map(function (w) {
+              return w[0] + ': ' + w[1];
+            });
+          T.eq(what, bad, []);
+        };
+        shows('the line above weight and height names an own value, an average, or no average for a child', [
+          ['own weight', adult.line('weight'), 'your value'],
+          ['own height', adult.line('height'), 'your value'],
+          ['average weight', empty.line('weight'), 'pop avg'],
+          ['average height', empty.line('height'), 'pop avg'],
+          ['own weight, child', child12.line('weight'), 'your value'],
+          ['own height, child', child12.line('height'), 'your value'],
+          ['no weight, child', childBare.line('weight'), 'not set'],
+          ['no height, child', childBare.line('height'), 'not set']
+        ]);
+        T.eq(
+          'the boxes of a child hold an own value and never the average of an adult',
+          [child12.box('age'), child12.box('weight'), child12.box('height'), childBare.box('weight'), childBare.box('height'), childBare.box('sbp')],
+          ['12', '50', '160', '', '', '120']
+        );
+        T.eq('…and an adult sees the average in the box', [empty.box('age'), empty.box('weight'), empty.box('height')], ['42', '89.8', '176.5']);
+        shows('the lines above the highest rate and VO₂ name the source, or the reason that there is no number', [
+          ['rate, beta blocker', bb.line('hrMax'), 'A beta blocker'],
+          ['rate, beta blocker, own', bbMax.line('hrMax'), 'your value'],
+          ['rate, none', empty.line('hrMax'), 'Tanaka'],
+          ['rate, own', adult.line('hrMax'), 'your value'],
+          ['VO₂, beta blocker', bb.line('vo2'), 'A beta blocker'],
+          ['VO₂, none', empty.line('vo2'), 'norm'],
+          ['VO₂, own', adult.line('vo2'), 'Good'],
+          ['VO₂, atrial fibrillation, own', af.line('vo2'), 'your value'],
+          ['VO₂, child, own', child12.line('vo2'), 'below 18'],
+          ['VO₂, child, none', childBare.line('vo2'), 'below 18']
+        ]);
+        T.eq('no number of the age formula stands in the box while a limit holds', [bb.box('hrMax'), bb.box('vo2'), bbMax.box('hrMax'), empty.box('hrMax')], ['', '', '170', '179']);
+        shows('the waist line gives the ratio, the risk words for an adult only, and asks a child for the height', [
+          ['adult', adult.line('waist'), '0.50 · visceral'],
+          ['adult, average height', page({ waist: 90 }).line('waist'), '0.51 · visceral'],
+          ['child, no height', childBare.line('waist'), 'needs your height']
+        ]);
+        T.ok('the waist line of a child has the ratio and no risk word', has(child12.line('waist'), '0.50') && !has(child12.line('waist'), 'risk'), child12.line('waist'));
+        shows('each health answer has its own line', [
+          ['beta blocker yes', bb.line('betablk'), 'lowers the highest'],
+          ['beta blocker no', no.line('betablk'), 'you answered: none'],
+          ['atrial fibrillation yes', af.line('afib'), 'mean nothing'],
+          ['atrial fibrillation no', no.line('afib'), 'you answered: none'],
+          ['therapy yes', no.line('cpap'), 'residual on therapy'],
+          ['therapy, no answer', empty.line('cpap'), 'not answered']
+        ]);
+        shows('the tiles', [
+          ['VO₂ class', adult.tile('VO₂ category'), 'Good'],
+          ['VO₂ class, beta blocker', bb.tile('VO₂ category'), 'not shown'],
+          ['ratio at one half', adult.tile('WHtR'), '0.5 (↑ risk)'],
+          ['ratio below one half', adultLow.tile('WHtR'), '(ok)'],
+          ['resting energy, adult', adult.tile('RMR'), '1730 kcal'],
+          ['resting energy, child', child12.tile('RMR'), 'not shown'],
+          ['VO₂ percentile', adult.tile('VO₂ percentile'), '~59th'],
+          ['highest rate, own', adult.tile('HRmax'), 'your entry'],
+          ['highest rate, formula', empty.tile('HRmax'), 'Tanaka'],
+          ['highest rate, formula, own age', page({ age: 40, sex: 'M' }).tile('HRmax'), 'Tanaka'],
+          ['pulse pressure of 50', adult.tile('Pulse pressure'), '50 mmHg|elevated'],
+          ['pulse pressure of 49', adultLow.tile('Pulse pressure'), '49 mmHg|optimal'],
+          ['pulse pressure, child', child12.tile('Pulse pressure'), 'below 18']
+        ]);
+        T.eq(
+          'no VO₂ percentile stands where a limit holds, and no other app takes a tile that it did not ask for',
+          [bb.tile('VO₂ percentile'), page({}, ['identity', 'body']).tile('VO₂ category'), page({}, ['identity', 'body']).tile('VO₂ percentile')],
+          [null, null, null]
+        );
+
+        page({ age: 40, hrMax: 200 });
+        var check = P.derive(P.get()).groundTruthChecks.filter((c) => c.field === 'hrMax')[0] || {};
+        T.eq('an entered highest rate is checked against the age formula', [check.entered, check.reference], [200, 180]);
+      } finally {
+        try {
+          P._setStore();
+        } catch (_e) {}
+      }
+    });
+
+    group('OxyDex fusion · the bands, the refusals and the notes of the ECG section and the metric table, by value', 'oxydex-fusion · limits · absence', function (T) {
+      var P = env.DexProfile,
+        shown = env.oxyShownNight,
+        table = env.buildFullMetricsTable,
+        section = env.oxyEcgFusionSection,
+        hero = env.oxyHeroBenchCard;
+      T.ok('ANTI-VACUITY · the profile and the display functions are present', !!P && [shown, table, section, hero, env.oxySeriesNight, env.oxyLimitNote].every((f) => typeof f === 'function'));
+      if (!P || ![shown, table, section, hero, env.oxySeriesNight, env.oxyLimitNote].every((f) => typeof f === 'function')) return;
+      var t0 = Date.UTC(2026, 0, 1, 22);
+      var under = function (answers, fn) {
+        var m = {};
+        P._setStore({
+          getItem: (k) => (k in m ? m[k] : null),
+          setItem: function (k, v) {
+            m[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete m[k];
+          }
+        });
+        try {
+          Object.keys(answers).forEach(function (k) {
+            P.setManual(k, answers[k]);
+          });
+          return fn();
+        } finally {
+          P._setStore(null);
+        }
+      };
+      var words = function (html) {
+        return html.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|');
+      };
+      // one tile of the section: its colour class, its value and its text
+      var tileOf = function (html, label) {
+        var hit = html.split('<div class="efz-tile">').filter((x) => x.replace(/<[^>]*>/g, '|').indexOf(label) >= 0)[0];
+        return hit ? [(hit.match(/efz-val ([a-z]*)/) || [])[1], words(hit.slice(hit.indexOf('>') + 1))] : null;
+      };
+      // one row of the table: value, unit, normal range, status, note
+      var rowOf = function (html, label) {
+        var hit = html.split('<tr>').filter(
+          (x) =>
+            x
+              .replace(/<td class="fmt-v">[\s\S]*/, '')
+              .replace(/<[^>]*>/g, '|')
+              .split('|')
+              .indexOf(label) >= 0
+        )[0];
+        if (!hit) return null;
+        return hit
+          .split('</td>')
+          .slice(1, 6)
+          .map((x) => x.replace(/<[^>]*>/g, ''));
+      };
+      var seed = 12345;
+      var falls = [];
+      for (var i = 0; i < 40; i++) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        falls.push(t0 + Math.floor((seed / 2147483648) * 478 * 60000));
+      }
+      falls.sort((a, b) => a - b);
+      var night = function (o) {
+        return Object.assign(
+          {
+            date: '2026-01-01',
+            t0Ms: t0,
+            stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91, meanHr: 58 },
+            hrv: {},
+            hb: { total: 100 },
+            desat: { events: falls.map((t) => ({ tMs: t, depth: 5 })) }
+          },
+          o
+        );
+      };
+      var ecg = function (linked, o) {
+        return Object.assign(
+          {
+            recording: { startEpochMs: t0, durationMin: 480 },
+            ganglior_events: falls.slice(0, linked).map((t) => ({ impulse: 'autonomic_surge', tMs: t + 20000 })),
+            apnea: { cvhrIndex: 7.3, cvhrEvents: 4 },
+            hrv: { time: { rmssd: 41.7 } },
+            cardiorespiratory: {}
+          },
+          o
+        );
+      };
+      var refusedAf = 'You told us that you have atrial fibrillation';
+      var cls = (html, label) => (tileOf(html, label) || [])[0];
+
+      // the section of the paired ECG
+      T.eq(
+        'the share of confirmed falls: 25 % is a warning and 50 % is bad',
+        [9, 10, 19, 20].map((k) => cls(section(night(), ecg(k)), 'Confirmed apnea')),
+        ['ok', 'warn', 'warn', 'bad']
+      );
+      T.eq(
+        'the dose for each event: up to 2 is good and up to 5 is a warning',
+        [20, 21, 50, 51].map((d) => cls(section(night({ hb: { total: d } }), ecg(10)), 'Hypoxic dose')),
+        ['ok', 'warn', 'warn', 'bad']
+      );
+      var ecgTiles = function (answer) {
+        return under({ afib: answer }, function () {
+          var s = section(shown(night()), ecg(10));
+          return ['CVHR index (ECG)', 'Real rMSSD (ECG)'].map((k) => (tileOf(s, k) || [])[1].split('|').filter(Boolean));
+        });
+      };
+      T.eq(
+        'with a regular rhythm the two ECG numbers stand in their tiles',
+        ecgTiles('no').map((t) => t[0]),
+        ['7.3', '41.7']
+      );
+      T.eq(
+        '…and with atrial fibrillation each tile gives the reason and no number',
+        ecgTiles('yes').map((t) => [t[0], t[t.length - 1].indexOf(refusedAf)]),
+        [
+          ['—', 0],
+          ['—', 0]
+        ]
+      );
+      T.eq(
+        '…and an ECG with no index has no tile for it',
+        under({ afib: 'yes' }, () => tileOf(section(shown(night()), ecg(10, { apnea: {} })), 'CVHR index (ECG)')),
+        null
+      );
+
+      // the table of all metrics
+      var status = (o, label) => (rowOf(table(night(o)), label) || [])[3];
+      T.eq(
+        'ODI-4 in the table: OK below 5, a warning below 15, and a flag above',
+        [4.9, 5.1, 14.9, 15.1].map((v) => status({ odi4: { rate: v, count: 40 } }, 'ODI-4')),
+        ['OK', 'WATCH', 'WATCH', 'FLAG']
+      );
+      T.eq(
+        'VO₂ in the table: from 42 is OK, from 35 is a warning',
+        [42, 41.9, 35, 34.9].map((v) => status({ vo2est: { vo2est: v } }, 'VO₂max estimate')),
+        ['OK', 'WATCH', 'WATCH', 'FLAG']
+      );
+      T.eq(
+        '…an absent or unreadable VO₂ has no status',
+        [null, NaN].map((v) => status({ vo2est: { vo2est: v } }, 'VO₂max estimate')),
+        ['—', '—']
+      );
+      T.eq(
+        'a row shows its unit and its normal range, and a dash where there is none',
+        [rowOf(table(night({ vo2est: { vo2est: 42 } })), 'VO₂max estimate')[1], rowOf(table(night({ vo2est: { vo2est: 42 } })), 'VO₂max estimate')[2], rowOf(table(night()), 'Date')[2]],
+        ['ml/kg/min', '≥35', '—']
+      );
+      var note = (o, label) => (rowOf(table(night(o)), label) || [])[4];
+      T.eq(
+        'the VO₂ note is the refusal, else the class, else the method',
+        [{ vo2est: null, refusedText: 'refused', vo2Category: 'Good' }, { vo2est: 40, vo2Category: 'Good' }, { vo2est: 40 }].map((v) => note({ vo2est: v }, 'VO₂max estimate')),
+        ['refused', 'Good', 'Uth–Sørensen, HRV-adj']
+      );
+      T.eq(
+        'the readiness note is the class, else the refusal, else "Not scored"',
+        [{ readiness: 60, readinessTier: 'Moderate', readinessRefusedText: 'refused' }, { readiness: null, readinessRefusedText: 'refused' }, { readiness: null }].map((v) =>
+          note({ karv: v }, 'Recovery readiness')
+        ),
+        ['Moderate', 'refused', 'Not scored']
+      );
+      var pulseRows = function (answer, o) {
+        return under({ afib: answer }, function () {
+          var h = table(shown(night(o)));
+          return ['HR-Var proxy', 'HR spikes'].map((k) => {
+            var r = rowOf(h, k);
+            return r && [r[0], r[4].indexOf(refusedAf) >= 0];
+          });
+        });
+      };
+      T.eq('no pulse numbers and no limit: no row for them', pulseRows('no', {}), [null, null]);
+      T.eq('a limit: each row stays with a dash and the reason', pulseRows('yes', { hrv: { hrSdnn: 3.8 }, spikes: [] }), [
+        ['—', true],
+        ['—', true]
+      ]);
+      T.eq('no limit: each row has its number', pulseRows('no', { hrv: { hrSdnn: 3.8 }, spikes: [] }), [
+        ['3.80', false],
+        ['0', false]
+      ]);
+      T.eq('a night with no pulse part gets no row from a limit', pulseRows('yes', { hrv: null })[0], null);
+      var ans = function (answer, composite) {
+        env.setEcgByDate({ '2026-01-01': ecg(10, { personalization: { ansAge: { composite: composite } } }) });
+        try {
+          return under({ afib: answer }, () => (rowOf(table(shown(night())), 'ANS age (ECG)') || [null])[0]);
+        } finally {
+          env.setEcgByDate({});
+        }
+      };
+      T.eq('the age of the autonomic system: shown, refused, absent', [ans('no', 44), ans('yes', 44), ans('no', null)], ['44', null, null]);
+      env.setEcgByDate({ '2026-01-01': ecg(10, { personalization: { ansAge: { composite: 44 } } }) });
+      T.eq('…and a night that no profile looked at shows it', (rowOf(table(night()), 'ANS age (ECG)') || [null])[0], '44');
+      env.setEcgByDate({});
+
+      // the night as shown
+      var zonesOff = { karv: { readiness: 60, zones: null, zonesReason: 'profile-limit' } };
+      T.eq(
+        'zones that the file left out: a live limit gives its own words, and without one the text names the file',
+        [under({}, () => shown(night(zonesOff)).karv.zonesRefusedText), under({ afib: 'yes' }, () => shown(night(zonesOff)).karv.zonesRefusedText === shown(night(zonesOff)).shownLimits.zones.text)],
+        ['A limit of the profile left this out when the file was made.', true]
+      );
+      var noteOf = (answers, o) => under(answers, () => (shown(night(o)).karv || {}).readinessNote);
+      T.eq(
+        'a beta blocker puts a note on the readiness, and no answer puts none',
+        [typeof noteOf({ betablk: 'yes' }, { karv: { readiness: 60 } }), typeof noteOf({}, { karv: { readiness: 60 } })],
+        ['string', 'undefined']
+      );
+      T.eq(
+        '…and a night with no readiness gets no part for it',
+        under({ betablk: 'yes' }, () => shown(night({ karv: null })).karv),
+        null
+      );
+      var child = (odi) => under({ age: 12 }, () => shown(night({ odi4: odi, summary: { impression: 'x' } })).summary);
+      T.eq(
+        'below 18, the summary cites only what the night measured',
+        [child({ rate: 7.9 }), child({ rate: null }), child(null)].map((s) => [s.impressionCites.join(), /ODI-4 7\.9\/hr/.test(s.impression)]),
+        [
+          ['Min SpO₂,ODI-4/hr', true],
+          ['Min SpO₂', false],
+          ['Min SpO₂', false]
+        ]
+      );
+      var series = (refused, comp) => env.oxySeriesNight(night({ comp: comp, profileLimit: refused && { refused: refused } })).comp;
+      T.eq(
+        'the block for many nights leaves out a number that the file refused, and keeps the others',
+        [series(['composite.nsi'], { nsi: 85, sfi: 6 }), series(['other'], { nsi: 85, sfi: 6 }), series(null, { nsi: 85, sfi: 6 }), series(['composite.nsi'], null)],
+        [{ nsi: null, sfi: 6 }, { nsi: 85, sfi: 6 }, { nsi: 85, sfi: 6 }, null]
+      );
+      var said = (answers, keys) =>
+        under(answers, function () {
+          var v = shown(night());
+          return [env.oxyLimitNote(v, keys), v.shownLimits];
+        });
+      var bb = said({ betablk: 'yes' }, ['hrv', 'hrvScore'])[0];
+      T.eq('two numbers with one reason give one sentence', bb.split('You take a beta blocker').length - 1, 1);
+      T.eq('the sentence for an age below 18 is not repeated in a note', said({ age: 12 }, ['vo2', 'zones', 'body', 'oximetry'])[0], '');
+
+      // the hero card
+      var card = (o) => hero(night(Object.assign({ hb: null }, o)));
+      var head = (html) => (html.match(/oxy-projcard ([a-z-]*)/) || [])[1];
+      T.eq(
+        'the hero card takes the colour of ODI-4, else of ODI-3, and none without a band',
+        [
+          card({ odi4: { rate: 1, count: 7 } }),
+          card({ odi4: { rate: 40, count: 300 } }),
+          card({ odi3: { rate: 1, count: 7 } }),
+          card({ odi3: { rate: 40, count: 300 } }),
+          card({ odi4: { rate: null }, odi3: { rate: 1, count: 7 } })
+        ].map(head),
+        ['proj-good', 'proj-bad', 'proj-good', 'proj-bad', 'proj-good']
+      );
+      if (env.swapUpClassOk) {
+        var was = env.swapUpClassOk(() => false);
+        try {
+          T.eq('…and no colour below 18', [card({ odi4: { rate: 1, count: 7 } }), card({ odi3: { rate: 1, count: 7 } })].map(head), ['proj-none', 'proj-none']);
+        } finally {
+          env.swapUpClassOk(was);
+        }
+      }
+      var lines = (html) => (html.match(/<div class="opc-row">/g) || []).length;
+      T.eq(
+        '…and has a line only for an index with a value',
+        [card({ odi4: { rate: 1 } }), card({ odi4: { rate: 1 }, odi3: { rate: 2 } }), card({ odi4: { rate: null }, odi3: { rate: 2 } }), card({ odi4: { rate: 1 }, odi3: { rate: null } })].map(lines),
+        [1, 2, 1, 1]
+      );
+    });
+
+    group('OxyDex page · one made-up night under five profiles: colours, reasons and notes, by value', 'oxydex-render · oxydex-profile · oxydex-app · limits · absence', function (T) {
+      var OXY = env.OxyDex || {},
+        bare = OXY._bare || {},
+        P = env.DexProfile,
+        text = env.sources || {};
+      var files = ['dex-escape.js', 'oxydex-util.js', 'sq-table.js', 'oxydex-profile.js', 'oxydex-fusion.js', 'oxydex-render.js', 'oxydex-app.js'];
+      T.ok('ANTI-VACUITY · the page sources, the DSP and the profile reach this lane', files.every((f) => !!text[f]) && !!bare.parseCSV && !!bare.processNight && !!P);
+      if (!files.every((f) => !!text[f]) || !bare.parseCSV || !bare.processNight || !P) return;
+      var none = function () {
+        return null;
+      };
+      var idle = function () {};
+      var els = {};
+      var el = function (id) {
+        if (!els[id])
+          els[id] = {
+            style: { setProperty: idle },
+            classList: { add: idle, remove: idle, toggle: idle },
+            dataset: {},
+            children: [],
+            innerHTML: '',
+            textContent: '',
+            title: '',
+            appendChild: idle,
+            insertBefore: idle,
+            setAttribute: idle,
+            addEventListener: idle,
+            querySelector: none,
+            querySelectorAll: () => []
+          };
+        return els[id];
+      };
+      var gone = {}; // the elements that a page does not have
+      var doc = {
+        getElementById: (id) => (gone[id] ? null : el(id)),
+        querySelector: none,
+        querySelectorAll: () => [],
+        createElement: () => el('made'),
+        addEventListener: idle,
+        body: el('body'),
+        head: el('head')
+      };
+      var ns = Object.create(OXY);
+      var hooks = {}; // the shared DSP keeps its own hooks and its own nights
+      ns.setHooks = (h) => Object.assign(hooks, h);
+      Object.defineProperty(ns, 'allNights', { value: {}, writable: true });
+      var win = { OxyDex: ns, addEventListener: idle, document: doc, allNights: {}, UP: {}, _gcWin: 999, _gcSmooth: false, _lineChartCache: {}, _hrvChartUid: 0 };
+      win.window = win.self = win.globalThis = win;
+      win.localStorage = { getItem: none, setItem: idle };
+      win.requestAnimationFrame = idle;
+      win.location = { search: '', hash: '' };
+      win.DexKernel = env.DexKernel || env.KERNEL;
+      win.MetricRegistry = env.MetricRegistry;
+      win.OxyRegistry = env.OxyRegistry;
+      win.DexProfile = P;
+      var scope = new Proxy(win, {
+        has: (o, k) => typeof k === 'string' && k in o && !(k in Object.prototype)
+      });
+      var tails = {
+        'oxydex-util.js':
+          '\nObject.assign(window, { csvSafe: csvSafe, csvNum: csvNum, csvLine: csvLine, escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname, oxyFallsLeftOut: oxyFallsLeftOut, _oxyOdiBand: _oxyOdiBand, _oxyOdiShownBand: _oxyOdiShownBand, _oxyAdult: _oxyAdult });',
+        'oxydex-profile.js':
+          '\nwindow.classAgain = function () { _upClassOk = null; }; Object.assign(window, { upLimits: upLimits, upClassOk: upClassOk, upLoad: upLoad, derivedAgain: profileDerivedUpdate, recompute: recomputeFromProfile, setAge: function (v) { UP.age = v; } });',
+        'oxydex-render.js': '\nreturn { renderAll: renderAll, row: nightRowInner, detail: nightDetail, summary: renderSmartSummary, notes: oxyOdiNotes };',
+        'oxydex-app.js': '\ndownload = function (content, name) { window.saved.push(content); }; return { json: exportJSON, csv: exportCSV };'
+      };
+      var load = function (f) {
+        var code = String(text[f])
+          .replace(/^import[\s\S]*?;\s*$/gm, '')
+          .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '');
+        return new Function('__scope', 'with (__scope) { return (function () {' + code + (tails[f] || '') + '\n})(); }')(scope);
+      };
+      var M = null,
+        fault = '';
+      try {
+        files.slice(0, -1).forEach((f) => (M = load(f) || M));
+      } catch (e) {
+        fault = String((e && e.stack) || e);
+      }
+      T.ok('the page modules load in this realm', !!M, fault);
+      if (!M) return;
+      var p2 = (v) => String(v).padStart(2, '0');
+      var csv = 'Time,Oxygen Level,Pulse Rate,Motion\n',
+        t0 = Date.UTC(2024, 2, 20, 22, 0, 0),
+        rnd = 7;
+      for (var i = 0; i < 7 * 3600; i++) {
+        rnd = (rnd * 1103515245 + 12345) % 2147483648;
+        var D = new Date(t0 + i * 1000),
+          c = i % 600;
+        var sp = 96 - (rnd / 2147483648 > 0.9 ? 1 : 0) - (c > 300 && c < 330 ? 5 : 0);
+        var hr = 58 + Math.round(4 * Math.sin(i / 700)) + (c > 325 && c < 340 ? 9 : 0);
+        csv += p2(D.getUTCHours()) + ':' + p2(D.getUTCMinutes()) + ':' + p2(D.getUTCSeconds()) + ' ' + p2(D.getUTCDate()) + '/03/2024,' + sp + ',' + hr + ',' + (i % 50 ? 0 : 9) + '\n';
+      }
+      var parsed = bare.parseCSV(csv, { name: 'made-up.csv' });
+      var made = JSON.stringify(bare.processNight(parsed.rows || parsed, 'made-up.csv'));
+      /* `fn` runs with a stored profile. `night(change)` is a fresh copy of the night, as the page shows it. */
+      var under = function (answers, fn) {
+        var m = {};
+        P._setStore({
+          getItem: (k) => (k in m ? m[k] : null),
+          setItem: function (k, v) {
+            m[k] = String(v);
+          },
+          removeItem: function (k) {
+            delete m[k];
+          }
+        });
+        try {
+          Object.keys(answers).forEach((k) => P.setManual(k, answers[k]));
+          win.classAgain();
+          return fn();
+        } finally {
+          P._setStore(null);
+          win.classAgain();
+        }
+      };
+      var night = function (change) {
+        var n = JSON.parse(made);
+        if (change) change(n);
+        return win.oxyShownNight(n);
+      };
+      var page = function (change) {
+        var n = JSON.parse(made);
+        if (change) change(n);
+        win.allNights = {};
+        win.allNights[n.date] = n;
+        el('results').innerHTML = '';
+        M.renderAll();
+        return el('results').innerHTML;
+      };
+      var words = (h) => h.replace(/<[^>]*>/g, '|').replace(/\|[\s|]*/g, '|');
+      var af = 'You told us that you have atrial fibrillation',
+        young = 'This app uses adult limits';
+
+      // the notes on the falls that were left out
+      var left = JSON.parse(made);
+      T.eq('ANTI-VACUITY · the made-up night left falls out of both indices', [M.notes(left).indexOf('ODI-4: 42 falls') >= 0, M.notes(left).indexOf(' · ODI-3: 42 falls') > 0], [true, true]);
+      T.eq(
+        'a note names only the index that has one',
+        [M.notes(null), M.notes({}), M.notes({ odi4: left.odi4 }).indexOf('ODI-4: '), M.notes({ odi4: left.odi4 }).indexOf('ODI-3'), M.notes({ odi3: left.odi3 }).indexOf('ODI-3: ')],
+        ['', '', 0, -1, 0]
+      );
+
+      // the row of a night
+      var kpi = (html, label) => {
+        var hit = html.split('<div class="nr-kpi">').filter((x) => words(x).split('|').indexOf(label) >= 0)[0] || '';
+        return (hit.match(/nr-kpi-val ([a-z-]*)/) || [])[1];
+      };
+      var odiRow = (rate) => kpi(M.row(night((n) => Object.assign(n.odi4, { rate: rate, artifactExcluded: 0, fastFall: 0 }))), 'ODI-4');
+      T.eq('the ODI-4 of the row has the colour of its band', [1, 10, 40].map(odiRow), ['ok', 'warn', 'bad']);
+      var chip = (change) => (M.row(night(change)).match(/<span class="nr-chip[^>]*title="([^"]*)"[^>]*>(?:(?!nr-chip)[\s\S])*?chip-label">RMSSD</) || [])[1] || '';
+      var noRmssd = function (n) {
+        n.hrAdv.rmssd = null;
+      };
+      T.eq(
+        'an absent RMSSD chip gives the reason of the night, or the limit of the profile',
+        [under({}, () => chip(noRmssd)).indexOf('no two still'), under({ afib: 'yes' }, () => chip()).indexOf(af)],
+        [0, 0]
+      );
+
+      // the detail of a night
+      var detail = (answers, change) => under(answers, () => M.detail(night(change), 0));
+      var card = function (html, from, to) {
+        var i = html.indexOf(from);
+        return i < 0 ? '' : words(html.slice(i, html.indexOf(to, i)));
+      };
+      var ready = (answers, change) => card(detail(answers, change), 'Recovery Readiness</span>', 'proj-waterfall');
+      T.ok('readiness: a scored night has its class and no note', /\|Low\|40\|/.test(ready({})) && ready({}).indexOf('beta blocker') < 0 && /nocturnal dip\|<div class="$/.test(ready({})), ready({}));
+      T.ok('…a beta blocker adds its note', ready({ betablk: 'yes' }).indexOf('|You take a beta blocker') > 0, ready({ betablk: 'yes' }));
+      T.ok('…atrial fibrillation gives "Not scored" and the reason', ready({ afib: 'yes' }).indexOf('|Not scored|—|') > 0 && ready({ afib: 'yes' }).indexOf('|' + af) > 0, ready({ afib: 'yes' }));
+      var zones = (answers, change) => card(detail(answers, change), 'recommended zone', '</div></div></div></div>');
+      var noZones = function (n) {
+        n.karv.zones = null;
+      };
+      T.eq(
+        'zones: absent with no reason, or refused by the profile',
+        [zones({}, noZones).indexOf('No training zones for this night.') > 0, zones({ betablk: 'yes' }).indexOf('A beta blocker lowers') > 0],
+        [true, true]
+      );
+      var spikeNote = '<p class="hrv-proxy-note">' + af;
+      T.eq(
+        'the note on pulse spikes stands under atrial fibrillation only',
+        [detail({}).indexOf('undefined</p>') < 0, detail({}).indexOf(spikeNote) < 0, detail({ afib: 'yes' }).indexOf(spikeNote) > 0],
+        [true, true, true]
+      );
+      var parts = function (keep) {
+        return function (n) {
+          if (!keep.spo2) n.spo2Adv = null;
+          if (!keep.comp) n.comp = null;
+          if (!keep.hr) n.hrAdv = null;
+          else n.hrAdv.hrIQR = keep.hr;
+        };
+      };
+      var folded = (answers, keep) => detail(answers, parts(keep)).indexOf('SpO₂ Advanced · HR Advanced') > 0;
+      T.eq('the folded section opens for each of its three parts alone', [folded({}, {}), folded({}, { spo2: 1 }), folded({}, { hr: 8 }), folded({}, { comp: 1 })], [false, true, true, true]);
+      T.eq('…and for a pulse part that the profile refused, which gives the reason', folded({ afib: 'yes' }, { hr: 8 }), true);
+      var tone = function (html, label) {
+        var hit =
+          html.split('<div class="metric ').filter(
+            (x) =>
+              words(x.slice(x.indexOf('>') + 1))
+                .split('|')
+                .map((w) => w.trim())
+                .indexOf(label) >= 0
+          )[0] || '';
+        return hit.slice(0, hit.indexOf('"')).trim();
+      };
+      var iqr = (v) =>
+        tone(
+          detail({}, (n) => {
+            n.hrAdv.hrIQR = v;
+          }),
+          'HR IQR'
+        );
+      T.eq(
+        'the pulse spread: up to 8 good, up to 15 a warning',
+        [8, 9, 15, 16].map(iqr),
+        ['good', 'warn', 'warn', 'bad'].map((c) => 'metric-secondary ' + c)
+      );
+      var stab = function (v) {
+        var h = detail({}, (n) => {
+          Object.keys(n.stab.components).forEach((k) => {
+            n.stab.components[k] = v;
+          });
+        });
+        return (h.slice(h.indexOf('Composite of 6 components')).match(/pf-bg ([a-z]*)/) || [])[1];
+      };
+      T.eq('a part of the stability score: from 80 good, from 60 a warning', [80, 79, 60, 59].map(stab), ['ok', 'warn', 'warn', 'bad']);
+      var breath = (answers) => {
+        var h = detail(answers, (n) => {
+          n.respRate = { respRateBpm: 14, respRateLabel: 'Normal range' };
+        });
+        return card(h, 'Breaths/min', 'RSA Peak Freq');
+      };
+      T.eq(
+        'the breathing rate has its class for an adult and the method for a child',
+        [breath({}).indexOf('Normal range') > 0, breath({ age: 12 }).indexOf('RSA spectral proxy') > 0, breath({ age: 12 }).indexOf('Normal range') > 0],
+        [true, true, false]
+      );
+
+      // the summary of a night
+      var tile = (html, label) =>
+        ((
+          html.split('<div class="ss-kpi ').filter(
+            (x) =>
+              words(x.slice(x.indexOf('>') + 1))
+                .split('|')
+                .indexOf(label) >= 0
+          )[0] || ''
+        ).match(/^[a-z-]*/) || [])[0];
+      var ssReady = (color, z) =>
+        under({}, () =>
+          tile(
+            M.summary(
+              night((n) => {
+                n.karv.readinessColor = color;
+                if (!z) n.karv.zones = null;
+              })
+            ),
+            'Readiness'
+          )
+        );
+      T.eq(
+        'the readiness tile has the colour of the score, with zones and without',
+        [ssReady('good', true), ssReady('good', false), ssReady(null, true), ssReady(null, false)],
+        ['good', 'good', 'neutral', 'neutral']
+      );
+
+      // the top of the page
+      var top = (answers, change) => under(answers, () => card(page(change), 'readiness-lower" data-tier', 'readiness-lower-score'));
+      T.eq(
+        'the top gives the reason for absent zones, one time',
+        [top({}).indexOf('Training zones: '), top({ betablk: 'yes' }).indexOf('Training zones: A beta blocker lowers') > 0, top({ afib: 'yes' }).indexOf('Training zones: ')],
+        [-1, true, -1]
+      );
+
+      // the profile of the page
+      var asked = function (profile) {
+        win.DexProfile = profile;
+        win.classAgain();
+        try {
+          return [win.upLimits(), win.upClassOk()];
+        } finally {
+          win.DexProfile = P;
+          win.classAgain();
+        }
+      };
+      T.eq(
+        'no shared profile, an old one and an empty answer give no limit',
+        [asked(undefined), asked({}), asked({ limits: () => null }), asked({ limits: () => ({}) })],
+        [
+          [null, true],
+          [null, true],
+          [null, true],
+          [{}, true]
+        ]
+      );
+      T.eq(
+        'the class of a person: an adult has one, a child does not',
+        [under({}, () => win.upClassOk()), under({ age: 40 }, () => win.upClassOk()), under({ age: 12 }, () => win.upClassOk())],
+        [true, true, false]
+      );
+      var chips = function (answers, without) {
+        els = {};
+        gone = without || {};
+        try {
+          return under(answers, function () {
+            win.upLoad();
+            win.derivedAgain();
+            return [el('pz1').textContent, el('pz1').title, el('profileWtHtHint').textContent, el('profileWtHtHint').innerHTML];
+          });
+        } finally {
+          gone = {};
+        }
+      };
+      T.eq('a zone chip under a beta blocker shows no zone and gives the reason', [chips({ betablk: 'yes' })[0], chips({ betablk: 'yes' })[1].indexOf('A beta blocker lowers')], ['— not shown', 0]);
+      T.eq('…and with no limit it shows the zone', [/\d/.test(chips({})[0]), chips({})[1].indexOf('beta blocker')], [true, -1]);
+      T.eq(
+        'the hint on weight and height: an average for an adult, the reason for a child',
+        [chips({})[2], chips({})[3].indexOf('Pop avg') > 0, chips({ age: 12 })[2].indexOf(young), chips({ age: 12 })[3]],
+        ['', true, 0, '']
+      );
+      T.eq('a page with no zone chip and no hint does not stop', [chips({ betablk: 'yes' }, { pz1: 1, profileWtHtHint: 1 })[0], chips({ age: 12 }, { pz1: 1, profileWtHtHint: 1 })[2]], ['', '']);
+      win.DexProfile = undefined;
+      try {
+        els = {};
+        win.classAgain();
+        win.derivedAgain();
+        T.eq('…and neither does a page with no shared profile', [/\d/.test(el('pz1').textContent), el('profileWtHtHint').innerHTML.indexOf('Pop avg') > 0], [true, true]);
+      } finally {
+        win.DexProfile = P;
+        els = {};
+      }
+
+      // an edit of the profile makes the numbers of a loaded night again
+      var again = function (answers, change, age) {
+        return under(answers, function () {
+          var n = JSON.parse(made);
+          n.vo2est = { hrRest: 50, vo2est: 40 };
+          if (change) change(n);
+          win.allNights = {};
+          win.allNights[n.date] = n;
+          win.upLoad();
+          if (age !== undefined) win.setAge(age);
+          win.recompute();
+          return n.vo2est && [n.vo2est.vo2est == null, n.vo2est.hrMax, /assumed/.test(n.vo2est.hrMaxSource), /assumed/.test(n.vo2est.label), n.vo2est.ageAssumed];
+        });
+      };
+      T.eq('an edit makes the estimate again: with no age the maximum and the label say "assumed"', again({}).slice(2), [true, true, true]);
+      T.eq('…and with an own age of 40 they do not (208 − 0.7 × 40 = 180)', again({ age: 40 }), [false, 180, false, false, false]);
+      T.eq('…and a profile that holds no age falls back to 49 (208 − 0.7 × 49 = 173.7)', again({}, null, 0)[1], 174);
+      T.eq(
+        '…a record with no estimate leaves, and an estimate that cannot be made again stays',
+        [
+          again({}, (n) => {
+            n.vo2est = { vo2est: null };
+            n.hrv = null;
+          }),
+          again({}, (n) => {
+            n.vo2est = { vo2est: 40, hrRest: 90 };
+          })[0]
+        ],
+        [null, false]
+      );
+      T.eq('the page tells the DSP if the person entered an age', [under({}, () => win.oxyProfileHooks.ageGiven()), under({ age: 50 }, () => win.oxyProfileHooks.ageGiven())], [false, true]);
+
+      // the two files that the page saves
+      Object.assign(win, { saved: [], exportName: env.exportName, OXYCross: env.OXYCross, CrossNightEnvelope: env.CrossNightEnvelope, _oxyScrub: false });
+      hooks = {};
+      var X = load('oxydex-app.js');
+      T.eq(
+        'the page gives the DSP its status line and the hooks of the profile',
+        ['setStatus', 'setProgress', 'showError', 'ageGiven'].map((k) => typeof hooks[k]),
+        ['function', 'function', 'function', 'function']
+      );
+      var file = function (kind, answers, count, change) {
+        return under(answers, function () {
+          var all = {};
+          for (var k = 0; k < count; k++) {
+            var n = JSON.parse(made);
+            n.date = '2024-03-' + (20 + k);
+            n.t0Ms += k * 864e5;
+            if (change) change(n);
+            all[n.date] = n;
+          }
+          ns.allNights = all;
+          win.saved = [];
+          X[kind]();
+          return kind === 'json' ? JSON.parse(win.saved[0]) : win.saved[0];
+        });
+      };
+      var cross = (count, answers) => file('json', answers || {}, count).crossNight;
+      T.eq('three nights give a comparison of nights, and two do not', [cross(2), cross(3).window.count], [null, 3]);
+      T.eq(
+        '…it reads the nights as the page shows them: no spike index under atrial fibrillation',
+        [cross(3).metrics.nsi.n, cross(3, { afib: 'yes' }).metrics.nsi.n, cross(3, { afib: 'yes' }).metrics.odi4.n],
+        [3, 0, 3]
+      );
+      var lacks = function (name) {
+        var kept = win[name];
+        win[name] = undefined;
+        try {
+          return cross(3);
+        } finally {
+          win[name] = kept;
+        }
+      };
+      T.eq('…and with no comparison code in the page there is none', [lacks('OXYCross'), lacks('CrossNightEnvelope')], [null, null]);
+      win._oxyReview = { crossNight: { made: 'before' } };
+      T.eq('a file that the page opened again keeps its own comparison', cross(1), { made: 'before' });
+      win._oxyReview = {};
+      T.eq('…and none stays none', cross(3), null);
+      win._oxyReview = null;
+      var limit = (answers) => (file('json', answers, 1).nights[0].profileLimit || {}).reason || null;
+      T.eq('the file names the limit of the profile, and only where one holds', [limit({}), limit({ afib: 'yes' })], [null, 'profile-limit']);
+      var lapat = function (why) {
+        var line = file('csv', {}, 1, function (n) {
+          n.ahiEst.ahiLapatA2a = null;
+          n.ahiEst.ahiLapatA2aReason = why;
+        })
+          .split('\n')
+          .filter((l) => l.indexOf('AHI est. Lapat A2a') >= 0);
+        return line.length + ' ' + line[0].slice(line[0].indexOf('refused')).trim();
+      };
+      T.eq('the CSV gives the reason of a refused rate', [lapat('a made-up reason'), lapat(null)], ['1 refused: a made-up reason', '1 refused: no reason given']);
+      var stress = (answers) => /Nocturnal Stress Index,(\d*)/.exec(file('csv', answers, 1))[1];
+      T.eq('the CSV shows the night as the page does: the spike index is empty under atrial fibrillation', [stress({}) !== '', stress({ afib: 'yes' })], [true, '']);
+      ns.setHooks = undefined;
+      var stop = ['oxydex-profile.js', 'oxydex-app.js'].map(function (f) {
+        try {
+          load(f);
+          return '';
+        } catch (e) {
+          return String(e);
+        }
+      });
+      T.eq('an older DSP that takes no hooks does not stop the page', stop, ['', '']);
+    });
+
+    group('ECGDex profile card · the source of the maximum heart rate and the BMI formula, by value', 'ecgdex-profile · dex-profile', function (T) {
+      var P = env.DexProfile,
+        code = (env.sources || {})['ecgdex-profile.js'];
+      T.ok('ANTI-VACUITY · the source and the shared profile reach this lane', !!code && !!P);
+      if (!code || !P) return;
+      var els = {},
+        page = {};
+      var doc = { getElementById: (id) => els[id] || (els[id] = { style: {}, innerHTML: '', textContent: '' }) };
+      // A page whose shared profile draws no panel draws this card itself.
+      page.DexProfile = Object.create(P, { renderPanel: { value: undefined } });
+      new Function('window', 'document', 'globalThis', code)(page, doc, page);
+      var card = function (answers) {
+        var m = {};
+        P._setStore({
+          getItem: (k) => (k in m ? m[k] : null),
+          setItem: (k, v) => {
+            m[k] = String(v);
+          },
+          removeItem: (k) => {
+            delete m[k];
+          }
+        });
+        try {
+          Object.keys(answers).forEach((k) => P.setManual(k, answers[k]));
+          page.ECGProfile.init(function () {});
+          return els.profileDerived.innerHTML;
+        } finally {
+          P._setStore(null);
+        }
+      };
+      var source = (answers) => (/<b>HRmax<\/b> ([^<]*)<span class="pdi-formula">([^<]*)</.exec(card(answers)) || []).slice(1);
+      T.eq(
+        'the maximum names the formula with no entry, and the entry where one stands',
+        [source({ age: 40 }), source({ age: 40, hrMax: 190 })],
+        [
+          ['180 bpm', 'Tanaka: 208−0.7·40'],
+          ['190 bpm', 'your entry']
+        ]
+      );
+      T.ok('the BMI shows its two terms, the height in metres', card({ weight: 80, height: 178 }).indexOf('kg ÷ m² = 80 ÷ 1.78²') > 0, card({ weight: 80, height: 178 }).slice(0, 300));
     });
 
     /* The mutation run on #9284 left 22 mutants of these four helpers alive, because no group with the tag
