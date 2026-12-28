@@ -657,7 +657,7 @@
       goodDirection: 'up',
       depth: 'research',
       evidence: 'heuristic',
-      cite: 'limb-acc orientation proxy for body position; wear-site not auto-detected, low reliability'
+      cite: 'how the sensor lies on the arm, from gravity; no body position; wear-site not auto-detected, low reliability'
     }
   };
 
