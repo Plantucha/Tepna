@@ -15,4 +15,6 @@ Motion, heart rate and RR files now stay with the ECG file that they came with. 
 
 Before, the made-up files of a synthetic recording also went to the next real recording.
 
-A file that you load on its own now goes to one recording. Its time stamps decide. When it does not overlap the night on the page, its card says that it waits for its ECG file. A file with no time stamps goes to the night on the page. A click on a night in the list no longer gives its files to the next recording.
+A file that you load on its own now goes to one recording. Its time stamps decide, unless an ECG file loads at that moment. The file then goes to that ECG. When the file does not overlap the night on the page, its card says that it waits for its ECG file. A file with no time stamps goes to the night on the page.
+
+A click on a night in the list no longer gives its files to the next recording.
