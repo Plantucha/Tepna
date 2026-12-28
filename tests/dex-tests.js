@@ -233353,14 +233353,40 @@
         'the epochs with no position have one named share, after the positions',
         JSON.stringify(U.limbShares(ep)),
         JSON.stringify([
-          { label: 'supine', pct: 50, determined: true },
-          { label: 'lateral', pct: 20, determined: true },
+          { label: 'sensor flat, face up', pct: 50, determined: true },
+          { label: 'sensor on its side', pct: 20, determined: true },
           { label: 'not determined', pct: 30, determined: false }
         ])
       );
-      T.eq('CONTROL · a night with each position known has no such share', JSON.stringify(U.limbShares([{ position: 'supine' }])), JSON.stringify([{ label: 'supine', pct: 100, determined: true }]));
+      T.eq(
+        'CONTROL · a night with each position known has no such share',
+        JSON.stringify(U.limbShares([{ position: 'supine' }])),
+        JSON.stringify([{ label: 'sensor flat, face up', pct: 100, determined: true }])
+      );
       T.eq('no epoch gives no share', U.limbShares([]).length + U.limbShares(null).length, 0);
       var app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      /* An arm shows no body position. Seven epochs hold each class that `ppgdex-dsp.js` can publish. */
+      var all = U.limbShares(
+        ['supine', 'prone', 'upright', 'lateral', 'lateral_L', 'lateral_R', 'unknown'].map(function (p) {
+          return { position: p };
+        })
+      );
+      T.eq(
+        'each class has a label for the sensor, and the three side classes are one share',
+        JSON.stringify(
+          all.map(function (x) {
+            return x.label + ' ' + x.pct;
+          })
+        ),
+        JSON.stringify(['sensor on its side 43', 'sensor flat, face up 14', 'sensor flat, face down 14', 'sensor on end 14', 'not determined 14'])
+      );
+      T.eq(
+        'a class with no label is not determined, and its raw name is not drawn',
+        JSON.stringify(U.limbShares([{ position: 'sitting' }])),
+        JSON.stringify([{ label: 'not determined', pct: 100, determined: false }])
+      );
+      T.eq('no text of the page source names a body position of the arm', (app.match(/\b(upright|lateral|supine|prone)\b|lateral_/g) || []).length, 0);
+      T.ok('the page says that the rows show no body position', /so they show no body position/.test(app));
       T.ok('the page draws the shares of this function, and dims the one that is not a position', /UI\.limbShares\(r\.epochs\)\s*\.map\(\(x\) => chip\(x\.label, x\.pct, !x\.determined\)\)/.test(app));
 
       /* 2 · THE VALUE OF A RUNS ROW. */
