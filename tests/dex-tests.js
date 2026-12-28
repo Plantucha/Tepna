@@ -136654,7 +136654,7 @@
       }
       var widths = function (svg) {
         var out = [],
-          re = /<rect [^>]*width="([0-9.]+)"/g,
+          re = /<rect x="[^>]*width="([0-9.]+)" height="6"/g, // a stage band; the hatch of a hole is another block
           m = re.exec(svg);
         while (m) {
           out.push(m[1]);
@@ -136678,6 +136678,10 @@
       var svgHoled = UI.hypnogram(holed, 5);
       T.eq('each band is one epoch wide, and the hole stays empty', widths(svgHoled).join(','), '122.4,122.4,122.4');
       T.eq('the pen lifts across the refused windows, so the line spans two strokes', moveTos(svgHoled), 2);
+      var hatched = (svgHoled.match(/<rect [^>]*fill="url\(#[^>]*>/g) || []).map(function (q) {
+        return (/ width="([0-9.]+)"/.exec(q) || [])[1];
+      });
+      T.eq('the two refused windows are one hatched block of two epochs', hatched.join(','), '244.8');
 
       /* 2 · THE LAST BAND STOPS AT ONE EPOCH PAST THE LAST STATED MINUTE, which is the right edge of
          the plot, because the axis maximum is that same minute. */
@@ -136713,6 +136717,7 @@
       var svgFull = UI.hypnogram(full, 5);
       var wFull = widths(svgFull);
       T.eq('CONTROL · a contiguous list draws one band per epoch', wFull.length, 3);
+      T.ok('CONTROL · a contiguous list has no hatch', svgFull.indexOf('url(#') < 0);
       T.eq('CONTROL · and every band is the same width', wFull.join(',').replace(/^([^,]+),\1,\1$/, 'equal'), 'equal');
       T.eq('CONTROL · and the line is one unbroken stroke', moveTos(svgFull), 1);
       T.eq('CONTROL · an empty list still draws nothing', UI.hypnogram([], 5), '');
