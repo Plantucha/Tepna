@@ -242,7 +242,10 @@ function rPeakTimesOnAxis(rec, positions, opts) {
   return t;
 }
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ──────────────────────────────
-   @port-sha b44c24b85cb0
+   @port-sha dcdcfabe9035
+   RECONCILED 2026-12-28 against that source text, for an empty confidence map. The worker returns one
+   more field, `artifactGateReason`, and no beat moves. NOT PORTED: this copy runs no artifact gate, so
+   it has no reason to give.
    RECONCILED 2026-12-27 against that source text, for the inverted lead. The worker takes its first
    beats from `ECGDSP.detectOriented`, and this copy does the same. NOT PORTED: the field `mainWave`
    of the result, which no caller of this copy reads.

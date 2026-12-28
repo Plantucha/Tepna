@@ -109,6 +109,11 @@ function quantile(a, q) {
   return lo === hi ? b[lo] : b[lo] + (b[hi] - b[lo]) * (i - lo);
 }
 
+/* ∅ Did this corner publish a per-second confidence? An empty map graded no second, so it did not. */
+function publishedConf(conf) {
+  return !!conf && conf.size > 0;
+}
+
 /* ── THE AXIS IS A REQUEST NOW, AND THE DEFAULT IS THE ONE THIS SURFACE SHIPPED ─────────────
    Row `2026-11-26-the-pat-worker-holds-a-knobless-piecewise-ecg-axis`: this leg timed every R peak on
    `rec.tMsAt`, the PIECEWISE axis, and it took no axis request, so no caller could ask for the
@@ -270,12 +275,13 @@ function ecgRpeakTimes(text, runsText, opts) {
     nRaw: nDetected,
     artifactSec: gated.artifactSec,
     artifactGate: gated.applied,
+    artifactGateReason: gated.reason || null,
     hostAxis: rec.hostAxis || null,
     /* ADDITIVE 2026-09-26 (PAT classic-vs-fused): the per-second confidence Map this function ALREADY
        computes for `dropArtifactPeaks` and then discarded. A consumer that wants to weight a PAT lag by
        how much each end was trusted had no way to get it without re-deriving `hrConfidence` — i.e.
        re-running bandpass + detect + SQI on the same bytes. `null` when the DSP has no `hrConfidence`,
-       never an empty Map: absent and "measured, all ones" are different facts (§∅). */
+       and an EMPTY Map with a `reason` when it graded no second. Read it through `publishedConf` (§∅). */
     conf: conf,
     // worker-internal, for the arrival-floor axis below: each R's (sub-sample) position and the sample count
     // the device-time column must match row for row. Never posted.
@@ -1962,7 +1968,17 @@ self.onmessage = function (e) {
           type: 'result',
           key: key,
           label: m.label,
-          ecg: { t0Ms: ecg.t0Ms, fs: ecg.fs, n: ecg.n, durSec: ecg.durSec, nRaw: ecg.nRaw, artifactSec: ecg.artifactSec, artifactGate: ecg.artifactGate, validity: ecg.validity },
+          ecg: {
+            t0Ms: ecg.t0Ms,
+            fs: ecg.fs,
+            n: ecg.n,
+            durSec: ecg.durSec,
+            nRaw: ecg.nRaw,
+            artifactSec: ecg.artifactSec,
+            artifactGate: ecg.artifactGate,
+            artifactGateReason: ecg.artifactGateReason,
+            validity: ecg.validity
+          },
           /* `polarity` travels with the stream it describes, beside `validity`, because it is the
              same kind of fact: the condition the night was read under. §∅ — only `unanimous` means
              the three LEDs agreed, and the count alone cannot say so. */
@@ -2012,7 +2028,7 @@ self.onmessage = function (e) {
                  WHY rather than showing a number that silently fell back to 1 (§∅). The O2Ring's
                  single-channel drawn-axis PPG is the corner whose confidence is UNVERIFIED — that is a
                  different claim from unusable, and the page must not upgrade it. */
-              corners: { chest: !!ecg.conf, finger: !!fin.conf, ankle: !!ppg.conf }
+              corners: { chest: publishedConf(ecg.conf), finger: publishedConf(fin.conf), ankle: publishedConf(ppg.conf) }
             };
             out.threeFused =
               lwF.ok && lwAC.ok && lwFA.ok

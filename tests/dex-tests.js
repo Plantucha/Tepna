@@ -66947,8 +66947,90 @@
       });
       T.eq('a step backwards ends a run', back.runs, 2);
 
+      /* A CLOCK STEP BACKWARDS (`night_edf.py plan_records`). Ten records, then the clock steps back.
+         A record that starts before the last kept one ends is dropped and counted, so no onset goes
+         back and none is before the start of the file. */
+      var stepped = function (backMs, n) {
+        return E.build({
+          kind: 'PPG',
+          fs: FS,
+          n: n,
+          tAtMs: function (k) {
+            return T0 + (k * 1000) / FS - (k >= 1300 ? backMs : 0);
+          },
+          channels: [{ label: 'channel 0', data: new Int16Array(n) }]
+        });
+      };
+      var onsetsOf = function (b) {
+        return R.readEDF(b.bytes.buffer).recordOnsets;
+      };
+      var rises = function (list) {
+        return list.every(function (x, q) {
+          return x != null && x >= 0 && (q === 0 || x > list[q - 1]);
+        });
+      };
+      var s3 = stepped(3000, 1300 + 8 * FS);
+      T.eq('3 s back: the three records that repeat a time are dropped', s3.records, 15);
+      T.eq('…and their samples are counted under their own name', s3.outOfOrder, 3 * FS);
+      T.eq('…and not as a tail', s3.dropped, 0);
+      T.ok('…and every onset rises', rises(onsetsOf(s3)), JSON.stringify(onsetsOf(s3)));
+      T.ok(
+        '…and the file says so',
+        R.readEDF(s3.bytes.buffer).annotations.some(function (a) {
+          return a.text === '390 samples out of time order are not in this file';
+        })
+      );
+      T.ok('…and so does the message of the page', E.doneText(s3).indexOf('390 samples out of time order left out') > 0, E.doneText(s3));
+      var s1h = stepped(3600000, 1300 + 8 * FS);
+      T.eq('1 h back: only the ten records before the step stay', s1h.records, 10);
+      T.ok('…and no onset is before the start of the file', rises(onsetsOf(s1h)), JSON.stringify(onsetsOf(s1h)));
+      T.eq('a clean file drops nothing for its order', out.outOfOrder, 0);
+      T.eq('…and its message does not name an order fault', E.doneText(out).indexOf('time order'), -1);
+      /* Half a sample is the allowance where a run starts: 3.85 ms at 130 Hz. An absent sample ends the
+         first run at the end of its tenth record, and the next run starts `early` ms before that. */
+      var early = function (ms) {
+        var data = new Float32Array(1301 + FS);
+        data[1300] = NaN;
+        return E.build({
+          kind: 'PPG',
+          fs: FS,
+          n: data.length,
+          tAtMs: function (k) {
+            return T0 + ((k > 1300 ? k - 1 : k) * 1000) / FS - (k > 1300 ? ms : 0);
+          },
+          channels: [{ label: 'channel 0', data: data }]
+        });
+      };
+      T.eq('a new run 3 ms early stays', [early(3).runs, early(3).records, early(3).outOfOrder].join(), '2,11,0');
+      T.eq('a new run 5 ms early loses its first record', [early(5).runs, early(5).records, early(5).outOfOrder].join(), '2,10,130');
+      /* Inside a run a small overlap stays: 55.4 Hz holds 55 samples in a record of 0.993 s. */
+      var slow = E.build({
+        kind: 'PPG',
+        fs: 55.4,
+        n: 554,
+        tAtMs: function (k) {
+          return T0 + (k * 1000) / 55.4;
+        },
+        channels: [{ label: 'channel 0', data: new Int16Array(554) }]
+      });
+      T.eq('a small overlap inside a run drops no record', [slow.records, slow.outOfOrder].join(), '10,0');
+      T.ok(
+        'the file states the measured rate and the samples in one record, and calls neither nominal',
+        (function () {
+          var tx = R.readEDF(slow.bytes.buffer).annotations.map(function (a) {
+            return a.text;
+          });
+          return tx.indexOf('rate 55.4 Hz measured, 55 samples in one record') >= 0 && tx.join('|').indexOf('nominal') < 0;
+        })()
+      );
+
       /* Refusals name their reason. */
       T.eq('no clock function refuses', E.build({ fs: FS, n: N, tAtMs: null, channels: [{ label: 'ecg', data: ecg }] }).reason, 'no-clock');
+      T.eq('a start time with no clock for each sample is another fact', E.build({ fs: FS, n: N, channels: [{ label: 'ecg', data: ecg }] }).reason, 'no-sample-clock');
+      T.ok('…and its text does not say that the stamp is absent', E.refusalText('no-sample-clock').indexOf('no clock stamp') < 0 && E.refusalText('no-clock').indexOf('no clock stamp') > 0);
+      var deep = new Float32Array(N).fill(-12002801);
+      T.eq('a value wider than its header field refuses, and is not cut', E.build({ fs: FS, n: N, tAtMs: clock, channels: [{ label: 'channel 0', data: deep }] }).reason, 'value-too-wide');
+      T.eq('an 8-character value still exports', E.build({ fs: FS, n: N, tAtMs: clock, channels: [{ label: 'channel 0', data: new Float32Array(N).fill(-1200280) }] }).ok, true);
       T.eq('no rate refuses', E.build({ fs: 0, n: N, tAtMs: clock, channels: [{ label: 'ecg', data: ecg }] }).reason, 'no-rate');
       T.eq('no channel refuses', E.build({ fs: FS, n: N, tAtMs: clock, channels: [] }).reason, 'no-channels');
       T.eq('a channel shorter than n refuses', E.build({ fs: FS, n: N + 1, tAtMs: clock, channels: [{ label: 'ecg', data: ecg }] }).reason, 'short-channel');
@@ -66983,6 +67065,7 @@
       T.eq('so its EDF refuses', E.build(eo).reason, 'no-clock');
       var ed = E.build(E.ecgOptions({ int16: ecg, fs: FS, t0Ms: T0, tMsAt: clock }));
       T.eq('a dated ECG recording exports', ed.records, 10);
+      T.eq('a dated ECG recording with no sample clock does not claim an absent stamp', E.build(E.ecgOptions({ int16: ecg, fs: FS, t0Ms: T0 })).reason, 'no-sample-clock');
       var relSec = new Float64Array(N);
       for (i = 0; i < N; i++) relSec[i] = (clock(i) - T0) / 1000;
       var po = E.ppgOptions({ ch: [gappy, Float32Array.from(ecg)], amb: new Float32Array(N), relSec: relSec, fs: FS, t0Ms: T0 });
@@ -66996,9 +67079,98 @@
         JSON.stringify(['channel 0', 'channel 1', 'ambient'])
       );
       T.eq('it places sample i at t0Ms + relSec * 1000', po.tAtMs(700), clock(700));
+      var fill = E.build(E.ppgOptions({ ch: [Float32Array.from(ecg)], relSec: relSec, relSecFilledRows: 40, fs: FS, t0Ms: T0 }));
+      T.eq('the count of samples with a placed clock reaches the result', fill.filled, 40);
+      T.ok(
+        '…and the file, as a count of the recording',
+        R.readEDF(fill.bytes.buffer).annotations.some(function (a) {
+          return a.text === '40 samples of the recording have a clock placed between their neighbours';
+        })
+      );
+      T.ok('…and the message of the page', E.doneText(fill).indexOf('40 samples of the recording') > 0);
+      T.eq(
+        'a recording with none does not name them',
+        E.doneText(E.build(E.ppgOptions({ ch: [Float32Array.from(ecg)], relSec: relSec, relSecFilledRows: 0, fs: FS, t0Ms: T0 }))).indexOf('placed'),
+        -1
+      );
       var pshort = E.ppgOptions({ ch: [Float32Array.from(ecg)], amb: new Float32Array(3), relSec: relSec, fs: FS, t0Ms: T0 });
       T.eq('an ambient lane that does not cover every sample stays out', pshort.channels.length, 1);
       T.eq('an undated PPG recording has no clock', E.ppgOptions({ ch: [ecg], relSec: relSec, fs: FS, t0Ms: null }).tAtMs, null);
+    });
+
+    /* THE ECGDex BUTTON REFUSED EVERY RECORDING, and the group above passed, because its ECG legs pass
+       a hand-made object that holds `tMsAt`. This group starts from the text of a file. */
+    group('The ECGDex EDF export starts from the parsed recording, and the page keeps that recording', 'edf · ecgdex-app · parsed-source', function (T) {
+      var E = env.DexEdf,
+        R = env.CpapEdf,
+        DSP = env.ECGDSP;
+      if (!E || !R || !DSP) {
+        T.skip('env.DexEdf, env.CpapEdf and env.ECGDSP available', 'one of them is not executed by this lane');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 5, 22, 0, 0);
+      var text = function (dated) {
+        var L = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+        for (var i = 0; i < 130 * 60; i++) {
+          var ms = (i * 1000) / 130 + (i >= 130 * 30 ? 20000 : 0);
+          var ph = (ms % 857) / 857;
+          var uv = Math.round(1100 * Math.exp(-0.5 * Math.pow((ph - 0.4) / 0.012, 2)) + ((i * 7919) % 21) - 10);
+          L.push((dated ? new Date(T0 + Math.round(ms)).toISOString().replace('Z', '') : '') + ';' + Math.round(8.2e17 + ms * 1e6) + ';' + ms.toFixed(3) + ';' + uv);
+        }
+        return L.join('\n');
+      };
+      var rec = DSP.parseECG(text(true));
+      var out = E.build(E.ecgOptions(E.ecgSource(rec)));
+      T.eq('a dated file exports', out.ok, true, out.reason);
+      T.eq('…every second of it, around the 20 s hole', [out.records, out.runs].join(), '60,2');
+      var f = out.ok ? R.readEDF(out.bytes.buffer) : { recordOnsets: [], startTime: null, signals: {} };
+      T.eq('…from its own start time', f.startTime, '22.00.00');
+      T.ok('…and the hole stays a hole', Math.abs(f.recordOnsets[30] - f.recordOnsets[29] - 21) < 0.02, f.recordOnsets[29] + ' → ' + f.recordOnsets[30]);
+      var sig = f.signals['ECG ecg'];
+      T.ok(
+        '…and each sample reads back',
+        !!sig &&
+          sig.data.length === rec.int16.length &&
+          Array.prototype.every.call(sig.data, function (v, i) {
+            return v === rec.int16[i];
+          })
+      );
+      T.eq('an undated file refuses for its absent start time', E.build(E.ecgOptions(E.ecgSource(DSP.parseECG(text(false))))).reason, 'no-clock');
+
+      var app = (env.sources && env.sources['ecgdex-app.js']) || '';
+      if (app.length < 1000) {
+        T.skip('ecgdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      T.ok('the page keeps the parsed recording under the key of its result', /allRecordings\[key\] = r;\s+if \(window\.DexEdf\) edfSources\[key\] = window\.DexEdf\.ecgSource\(rec\);/.test(app));
+      T.ok('a replaced recording takes its samples with it', /delete allRecordings\[activeKey\];\s+delete edfSources\[activeKey\];/.test(app));
+      T.ok('a clear of the page empties the list', /allRecordings = \{\};\s+edfSources = \{\};\s+activeKey = null;/.test(app));
+      var ppg = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('PpgDex keeps the count of samples with a placed clock', /edfSources\[key\] = \{[^}]*relSecFilledRows: recWhole\.relSecFilledRows/.test(ppg));
+      /* The button itself, over two kept recordings: it exports the one on the page. */
+      var i0 = app.indexOf('  function exportEDF() {'),
+        i1 = app.indexOf('\n  }\n', i0);
+      T.ok('the slice marker is present · exportEDF', i0 >= 0 && i1 > i0);
+      var press = function (key, sources, result) {
+        var st = { file: null, ok: '', err: '' };
+        new Function(
+          'window',
+          'RESULT',
+          'edfSources',
+          'activeKey',
+          'st',
+          'function showErr(m) { st.err = m; }\nfunction showOK(m) { st.ok = m; }\nfunction dl(b, n) { st.file = n; }\n' + app.slice(i0, i1 + 5) + '\nexportEDF();'
+        )({ DexEdf: E }, result, sources, key, st);
+        return st;
+      };
+      var later = Object.assign({}, E.ecgSource(rec), { t0Ms: T0 + 2 * 86400000 });
+      var kept = { a: E.ecgSource(rec), b: later };
+      T.eq('the button exports the recording on the page', press('a', kept, {}).file, 'ecgdex_ECG_2026-01-05.edf');
+      T.eq('…and the other one after a change', press('b', kept, {}).file, 'ecgdex_ECG_2026-01-07.edf');
+      T.ok('…and says what it wrote', press('a', kept, {}).ok.indexOf('60 one-second records in 2 run(s)') > 0);
+      var gone = press('c', kept, {});
+      T.ok('a recording with no kept samples gets a message and no file', gone.file === null && gone.err.indexOf('not on the page') > 0);
+      T.eq('an empty page does nothing', JSON.stringify(press(null, {}, null)), JSON.stringify({ file: null, ok: '', err: '' }));
     });
 
     group('The shared device frame reader answers the layout its capture host writes', 'muse · frame · known-answer', function (T) {
@@ -73228,6 +73400,11 @@
       var lwS = S.legWeights(sparse.c, sparse.cA, sparse.cB);
       T.eq('a pair with no confidence at one end is excluded from the fused count', lwS.nWeighted, 599);
       T.ok('…and the coverage says so rather than reading as complete', lwS.covered < 1, String(lwS.covered));
+      /* ∅ An empty map is not a series. The refusal names the cause that the map carries. */
+      var emptyA = Object.assign(new Map(), { reason: 'planted reason' });
+      T.eq('an empty map at one end refuses with the reason of the map', S.legWeights(sparse.c, emptyA, sparse.cB).reason, 'one end published an empty confidence series: planted reason');
+      T.eq('…also when it is the second end', S.legWeights(sparse.c, sparse.cA, emptyA).reason, 'one end published an empty confidence series: planted reason');
+      T.eq('…and two empty maps say both ends', S.legWeights(sparse.c, new Map(), new Map()).reason, 'both ends published an empty confidence series');
     });
 
     group('PAT coupling refuses times that are out of order, and says where (2026-09-28 finger legs)', 'pat · coupling · order · plant', function (T) {
@@ -88840,7 +89017,7 @@
           'self',
           'importScripts',
           'XMLHttpRequest',
-          body + '\nreturn { ecg: typeof ecgRpeakTimes === "function" ? ecgRpeakTimes : null };'
+          body + '\nreturn { ecg: typeof ecgRpeakTimes === "function" ? ecgRpeakTimes : null, published: typeof publishedConf === "function" ? publishedConf : null };'
         )(
           E,
           P,
@@ -88876,6 +89053,29 @@
         }
         return rows.join('\n');
       };
+      /* ∅ A SHORT RECORD, END TO END. Fifteen beats give no graded second, so the leg says that its
+         gate did not run and why, and the chest is not a corner with a confidence. */
+      var fullRows = mk(function (i) {
+        return T0 + (i * 1000) / FS;
+      }).split('\n');
+      var shortLeg = legs.ecg(fullRows.slice(0, 1 + 15 * FS).join('\n')),
+        longLeg = legs.ecg(fullRows.slice(0, 1 + 60 * FS).join('\n'));
+      T.ok('ANTI-VACUITY · the short record has beats, and fewer than 20', shortLeg.nRaw > 0 && shortLeg.nRaw < 20, String(shortLeg.nRaw));
+      T.ok(
+        'a short record says that its gate did not run, and why',
+        shortLeg.artifactGate === false && /fewer than 20 beats/.test(shortLeg.artifactGateReason || ''),
+        JSON.stringify([shortLeg.artifactGate, shortLeg.artifactGateReason])
+      );
+      T.ok('…and its chest corner published no confidence', !!legs.published && legs.published(shortLeg.conf) === false && legs.published(null) === false);
+      T.ok(
+        'CONTROL · 60 s of the same record run the gate and publish a confidence',
+        longLeg.artifactGate === true && longLeg.artifactGateReason === null && legs.published(longLeg.conf) === true,
+        JSON.stringify([longLeg.artifactGate, longLeg.artifactGateReason])
+      );
+      T.ok(
+        'the worker asks publishedConf for each of its three corners',
+        /corners: \{ chest: publishedConf\(ecg\.conf\), finger: publishedConf\(fin\.conf\), ankle: publishedConf\(ppg\.conf\) \}/.test(wsrc)
+      );
       /* TWO FACTS, BOTH NEEDED, MEASURED 2026-11-26 while this fixture was built. A host clock that
          drifts 2 % separates the PIECEWISE map from the other two, and nothing else does: with the
          two clocks in step `parseECG` reads `tMsCorrected` false and all three axes agree. A 10 s
@@ -98779,6 +98979,125 @@
       );
       T.eq('\u2026and the record names the label that repeats', dupRec.duplicateLabels.join('|'), 'Press.40ms');
       T.eq('control: a file whose labels are unique names none', okRec.duplicateLabels.length, 0);
+    });
+
+    group('CPAPDex EDF header — records present and not read, and a number field that is no number', 'cpapdex-edf', function (T) {
+      var E = env.CpapEdf;
+      if (!E || typeof E._buildSyntheticEDF !== 'function' || typeof E.readEDF !== 'function') {
+        T.skip('CpapEdf._buildSyntheticEDF + readEDF exposed', 'CpapEdf not co-loaded in this runner');
+        return;
+      }
+      // the same signal-header offsets as the geometry groups, for the two signals of the builder
+      var PMIN = 256 + 104 * 2,
+        PMAX = 256 + 112 * 2,
+        DUR = 244;
+      var read = function (opts, at, text) {
+        var b = E._buildSyntheticEDF(Object.assign({ records: 5 }, opts));
+        var u8 = new Uint8Array(b);
+        if (at != null) for (var i = 0; i < 8; i++) u8[at + i] = i < text.length ? text.charCodeAt(i) : 0x20;
+        return E.readEDF(b);
+      };
+      var counts = function (declared, cut) {
+        var f = read({ numRecordsField: declared, truncateBytes: cut || 0 });
+        return [f.recordsRead, f.recordsUnread, f.truncated, f.signals['Press.40ms'].data.length].join(' ');
+      };
+      T.eq('CONTROL · 5 declared, 5 present: none is left', counts(5), '5 0 false 50');
+      T.eq('CONTROL · 7 declared: the file is too short, and none is left', counts(7), '5 0 true 50');
+      T.eq('2 declared, 5 present: 3 records are named as not read', counts(2), '2 3 false 20');
+      T.eq('0 declared, 5 present: the recording is not empty', counts(0), '0 5 false 0');
+      T.eq('no declared count: all are read', counts(-1), '5 0 false 50');
+      T.eq('a partial record at the end is not counted as a whole one', counts(2, 10), '2 2 false 20');
+
+      var lane = function (at, text) {
+        var p = read({}, at, text).signals['Press.40ms'];
+        return p.calibrated + ' ' + p._scale + ' ' + p.storedMin + ' ' + p.storedMax;
+      };
+      ['25,5', '25.5x', '1e999', 'Infinity', '0x10', '1e39', '1e308', '.', ''].forEach(function (bad) {
+        T.eq('a physical maximum of "' + bad + '" calibrates nothing', lane(PMAX, bad), 'false null null null');
+      });
+      T.eq('a physical minimum of "-1e999" calibrates nothing', lane(PMIN, '-1e999'), 'false null null null');
+      /* The whole-number fields, by the same rule (Tern, board answer on `asciiInt`). A field of text
+         padded with NUL, or with NUL and then spaces, still reads. */
+      var DMIN = 256 + 120 * 2,
+        DMAX = 256 + 128 * 2,
+        SPR = 256 + 216 * 2,
+        NUL = String.fromCharCode(0);
+      ['2048x', '20 48', '2048.5', '2e3', '0x800', 'x', ''].forEach(function (bad) {
+        T.eq('a digital maximum of "' + bad + '" calibrates nothing', lane(DMAX, bad), 'false null null null');
+      });
+      var whole = lane(DMAX, '2048');
+      T.ok('CONTROL · a digital maximum of "2048" calibrates', /^true /.test(whole), whole);
+      ['2048.0', '2048.', '+2048', '02048', ' 2048', '2048' + NUL + NUL, '2048' + NUL + '  ', '2048' + NUL + 'xyz'].forEach(function (good) {
+        T.eq('a digital maximum of ' + JSON.stringify(good) + ' is 2048', lane(DMAX, good), whole);
+      });
+      T.ok('a negative digital minimum reads', /^true /.test(lane(DMIN, '-1024')) && lane(DMIN, '-1024') !== lane(DMIN, '1024'), lane(DMIN, '-1024'));
+      T.eq('a negative digital minimum with NUL padding reads the same', lane(DMIN, '-1024' + NUL), lane(DMIN, '-1024'));
+      T.eq('a physical maximum with NUL and then spaces reads', lane(PMAX, '25.5' + NUL + ' '), lane(PMAX, '25.5'));
+      var recordsOf = function (text) {
+        var f = read({}, 236, text);
+        return f.recordsRead + ' ' + f.recordsUnread;
+      };
+      T.eq('a declared count of "2" is taken', recordsOf('2'), '2 3');
+      T.eq('a declared count of "2x" is no count, so all the records are read', recordsOf('2x'), '5 0');
+      T.eq('a declared count of "-1" reads them all', recordsOf('-1'), '5 0');
+      var stride = '';
+      try {
+        read({}, SPR, '10x');
+      } catch (e) {
+        stride = e.message.slice(0, 35);
+      }
+      T.eq('a samples-per-record of "10x" refuses the file', stride, 'EDF: unreadable samples-per-record ');
+      ['25.5', '+25.5', '2.55e1', '2.55E+01', '0025.50'].forEach(function (good) {
+        T.eq('CONTROL · a maximum of "' + good + '" is a number', lane(PMAX, good), lane(PMAX, '25.5'));
+        T.ok('CONTROL · … and it calibrates', /^true /.test(lane(PMAX, good)), lane(PMAX, good));
+      });
+
+      var duration = function (text) {
+        try {
+          return 'fs ' + read({}, DUR, text).signals['Press.40ms'].fs;
+        } catch (e) {
+          return e.message.slice(0, 32);
+        }
+      };
+      ['Infinity', '1e999', '1,5', '1 s'].forEach(function (bad) {
+        T.eq('a record duration of "' + bad + '" is refused', duration(bad), 'EDF: unreadable record duration ');
+      });
+      T.eq('CONTROL · a duration of "1.0" gives the rate', duration('1.0'), 'fs 10');
+      T.eq('CONTROL · a duration of "0.00" stays legal, with no rate', duration('0.00'), 'fs null');
+    });
+
+    group('CPAPDex EDF header — the header size and a negative count refuse the file', 'cpapdex-edf', function (T) {
+      var E = env.CpapEdf;
+      if (!E || typeof E._buildSyntheticEDF !== 'function' || typeof E.readEDF !== 'function') {
+        T.skip('CpapEdf._buildSyntheticEDF + readEDF exposed', 'CpapEdf not co-loaded in this runner');
+        return;
+      }
+      // The builder writes two signals: a pressure lane and the annotations. Their header is 768 bytes.
+      var SIZE = 184,
+        SPR = 256 + 216 * 2;
+      var answer = function (at, text, cutTo) {
+        var b = E._buildSyntheticEDF({ records: 5 });
+        var u8 = new Uint8Array(b);
+        if (at != null) for (var i = 0; i < 8; i++) u8[at + i] = i < text.length ? text.charCodeAt(i) : 0x20;
+        try {
+          var f = E.readEDF(cutTo == null ? b : b.slice(0, cutTo));
+          return f.recordsRead + ' records ' + Array.from(f.signals['Press.40ms'].data).join(' ');
+        } catch (e) {
+          return e.message;
+        }
+      };
+      var whole = answer(null);
+      T.ok('CONTROL · the file as built reads its five records', /^5 records /.test(whole), whole.slice(0, 80));
+      ['768', '768.0', '', '0'].forEach(function (size) {
+        T.eq('a header size of "' + size + '" gives the same samples', answer(SIZE, size), whole);
+      });
+      ['256', '512', '767', '770', '1024', '100000', '-768'].forEach(function (size) {
+        T.eq('a header size of ' + size + ' refuses the file', answer(SIZE, size), 'EDF: the header states ' + size + ' bytes, and 2 signals need 768 — the start of the samples is unknown');
+      });
+      T.eq('a file that ends inside its signal headers refuses', answer(null, '', 767), 'EDF too short: 767 bytes (the header of 2 signals needs 768)');
+      T.eq('CONTROL · a file that ends at its header reads no record', answer(null, '', 768), '0 records ');
+      T.ok('a negative samples-per-record refuses the file', /^EDF: negative samples-per-record \(-2\) for signal 0 /.test(answer(SPR, '-2')), answer(SPR, '-2').slice(0, 90));
+      T.ok('… and so does one in the annotation lane', /^EDF: negative samples-per-record \(-1\) for signal 1 /.test(answer(SPR + 8, '-1')), answer(SPR + 8, '-1').slice(0, 90));
     });
 
     group('CPAPDex EDF geometry — ∅ a record of zero bytes, an undeclared count and a flat physical range (Tern batch 126 A1/A2/A3, batch 118 L3)', 'cpapdex-edf · absence', function (T) {
@@ -156889,6 +157208,43 @@
       T.eq('stampEpochPositions(null) is an empty list, not a crash', JSON.stringify(E.stampEpochPositions(null)), '[]');
       // (duck-typed: instanceof Map fails across the co-load realm boundary)
       T.ok('hrConfidence(null) is an EMPTY MAP — the shape consumers iterate', typeof E.hrConfidence(null).get === 'function' && E.hrConfidence(null).size === 0, 'not an empty Map');
+      /* ∅ The empty map names its cause (row 2026-12-25-hr-confidence-gives-an-empty-map-with-no-reason). */
+      var hcNull = E.hrConfidence(null),
+        hcNone = E.hrConfidence(new Int16Array(0), new Float64Array(0), [], 130, 0),
+        hc19 = E.hrConfidence(
+          new Int16Array(130 * 20),
+          new Float64Array(130 * 20),
+          Array.from({ length: 19 }, function (_, k) {
+            return k * 130;
+          }),
+          130,
+          0
+        );
+      T.ok('hrConfidence with no peak list names that, and its beat count is null', /no peak list/.test(hcNull.reason || '') && hcNull.nBeats === null, JSON.stringify([hcNull.reason, hcNull.nBeats]));
+      T.ok('…zero peaks is a count of 0, not an absent list', /fewer than 20 beats/.test(hcNone.reason || '') && hcNone.nBeats === 0, JSON.stringify([hcNone.reason, hcNone.nBeats]));
+      T.ok(
+        '…19 peaks give an EMPTY map with the reason and the count',
+        hc19.size === 0 && /fewer than 20 beats/.test(hc19.reason || '') && hc19.nBeats === 19,
+        JSON.stringify([hc19.size, hc19.reason, hc19.nBeats])
+      );
+      T.ok(
+        '…and no such map claims a calibration or an axis',
+        [hcNull, hcNone, hc19].every(function (m) {
+          return m.calibrated === false && m.axis === null;
+        }),
+        'a map with no keys named an axis or a calibration'
+      );
+      /* CONTROL: 20 peaks reach the grading, so the refusal above ends at the floor and not above it. */
+      var hc20 = E.hrConfidence(
+        new Int16Array(130 * 21),
+        new Float64Array(130 * 21),
+        Array.from({ length: 20 }, function (_, k) {
+          return k * 130;
+        }),
+        130,
+        0
+      );
+      T.ok('CONTROL · 20 peaks give a graded map', hc20.size === 20 && hc20.nBeats === 20 && !/map is empty/.test(hc20.reason || ''), JSON.stringify([hc20.size, hc20.nBeats, hc20.reason]));
       /* FIELD BY FIELD, not by whole-object equality (EA-1/A4, deliberate per §🧪): the refusal now
          carries `rowsDropped` beside the two nulls, because a caller that reads `acc: null` with no
          count cannot tell a file too short to use from one whose rows were damaged. The assertion
@@ -178413,6 +178769,18 @@
       T.ok('ANTI-VACUITY · the same beats over the WHOLE file (dropped seconds counted) are refused', scW.ok === false && scW.rateRatio > 0.2, 'rateRatio=' + scW.rateRatio.toFixed(3));
       var none = G.dropArtifactPeaks(peaks, null, fs, t0);
       T.ok('no confidence map ⇒ nothing dropped, and it SAYS the gate was not applied', none.kept.length === 100 && none.nDropped === 0 && none.applied === false);
+      /* ∅ An empty map graded no second. It kept each peak and still said that the gate ran. */
+      var emptyC = Object.assign(new Map(), { reason: 'planted reason' }),
+        gE = G.dropArtifactPeaks(peaks, emptyC, fs, t0),
+        gE2 = G.dropArtifactPeaks(peaks, new Map(), fs, t0);
+      T.ok(
+        'an EMPTY confidence map keeps each peak and says that the gate did NOT run',
+        gE.kept.length === 100 && gE.applied === false && gE.droppedSec === null,
+        JSON.stringify([gE.kept.length, gE.applied, gE.droppedSec])
+      );
+      T.eq('…with the reason of the map', gE.reason, 'planted reason');
+      T.eq('…and a sentence of its own when the map has none', gE2.reason, 'the confidence map is empty');
+      T.eq('CONTROL · a gate that ran gives no reason', g.reason, null);
     });
 
     /* ── THE HALF-AMPLITUDE FIDUCIAL (EXTERNAL-METHODS-SURVEY §1) ──────────────────────────────
