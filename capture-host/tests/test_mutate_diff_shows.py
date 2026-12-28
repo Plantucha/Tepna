@@ -100,8 +100,9 @@ def test_an_unknown_mutant_has_no_entry_and_the_run_says_so(work, here, capsys):
     assert "KeyError" in out
 
 
-def test_a_child_that_dies_keeps_the_texts_before_the_fault(monkeypatch, capsys, tmp_path):
-    done = types.SimpleNamespace(stdout='["a", "+x"]\n["b", "+', stderr="", returncode=-9)
+@pytest.mark.parametrize("cut", ['["b", "+', '["b", "+y[0]', "[1, 2, 3]", "[[], 2]", "7", '["other", "+z"]'])
+def test_a_line_that_is_no_text_is_passed_over_and_its_mutant_is_lost(monkeypatch, capsys, tmp_path, cut):
+    done = types.SimpleNamespace(stdout='["a", "+x"]\n' + cut, stderr="", returncode=-9)
     monkeypatch.setattr(gate.subprocess, "run", lambda *a, **k: done)
     assert gate.mutant_shows(tmp_path, ["a", "b", "c"]) == {"a": "+x"}
     assert "2 of 3 mutant diff(s) could not be read, first b: exit -9" in capsys.readouterr().out

@@ -364,7 +364,14 @@ def mutant_shows(work: Path, names: list[str]) -> dict[str, str]:
     r = subprocess.run(
         [str(VENV_PY), "-c", _SHOWS_CHILD], cwd=work, input=json.dumps(names), capture_output=True, text=True
     )
-    shows = dict(json.loads(ln) for ln in r.stdout.splitlines() if ln.startswith("[") and ln.endswith("]"))
+    shows = {}
+    for ln in r.stdout.splitlines():
+        try:
+            row = json.loads(ln)
+        except ValueError:
+            continue  # a killed child can cut its last line; that mutant counts as lost below
+        if isinstance(row, list) and len(row) == 2 and row[0] in names:
+            shows[row[0]] = row[1]
     lost = [n for n in names if n not in shows]
     if lost:
         why = (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1]
