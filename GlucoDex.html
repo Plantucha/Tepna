@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f6cc02ee580a" data-compute-hash="fd798cbfe252">
+<html lang="en" data-manifest-hash="cd14b680f54b" data-compute-hash="75675d079b0d">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1khus/jGar3a4huyR4rgpdYVTh5S26LH06NDv/WwUvw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OChO3Uwu9xgYExxfVsN9eTlgjGU3BBwxw9b4EuCpZLs=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dX+t1SsXKp33QiMArzilj7cW4GAp/8np4Xv2hCzKR2I=' 'sha256-efJWBNaArEuuzRL61g++I6qzZpGAMX6jyVgiCVoEnKw=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8Ix+HCqiPuuaRg/NT1T4XFR7lSQfDAHkg8U08N8rLYg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CUi0wZWiXgJT64d01Lk8WUe0712MKYuVA+++4O6jRo0=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LjfDehhzitqLgpexUpog2gTvoheiGKrvM+iSxkXNgiM=' 'sha256-SKRP+xYWZss/kBJimHHZsOoB4st0Nj7s7wmV0K72bZc=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dDVUUD8EfeHA4ryZAw+uKvsDEkGuPwwusXk/XUbD8Hg=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v5.0.0</title>
@@ -4719,6 +4719,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       'hr_spikes',
       'oscillations',
       'flags',
+      /* `profileLimit` lists the keys that the profile of the person refused, with one neutral reason. It names
+         no medicine, no diagnosis and no age (Tern #29445). */
+      'profileLimit',
       'newMetrics',
       'research',
       'ecgFusion',
@@ -6646,6 +6649,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // applied adult norms to a child; the floor is 18 (null → falls back to the population default).
     return isFinite(n) && n >= 18 && n <= 100 ? n : null;
   }
+  /* AN AGE BELOW 18 STAYS AS ENTERED (Tern #29280). `_clampAge` refuses it, because each norm here is
+     an adult norm, and the record then went back to the placeholder 42 with no word. The entry now has
+     its own field, `ageUnder18`. The field `age` stays on the placeholder with `ageSet` false: an app
+     that does not read `limits()` yet must not put the age of a child into an adult formula. */
+  function _minorAge(v) {
+    var n = parseInt(v, 10);
+    return isFinite(n) && n >= 1 && n < 18 ? n : null;
+  }
 
   // Storage seam — defaults to localStorage in the browser; falls back to an
   // in-memory shim under Node CI (no localStorage) and is swappable for tests via
@@ -6678,6 +6689,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   function _setStore(obj) {
     _storeRef = obj || _memStore;
     _rec = null;
+    _base = null;
     _runtimeDetected = {};
   }
 
@@ -6792,8 +6804,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          elevation or nothing; this is that null surviving the profile layer. */
       elevation: null,
       activity: 'light',
-      betablk: 'no',
-      afib: 'no',
+      /* §∅ — NO ANSWER IS NOT THE ANSWER "NO" (Tern #29280). Both read 'no' here, so the panel told a
+         person who answered nothing that the rhythm is regular and the HRV numbers are valid. */
+      betablk: null,
+      afib: null,
       cpap: 'no'
     };
   }
@@ -6835,6 +6849,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         _chg = true;
       }
       if (_a == null) {
+        var _um = _minorAge(_rec.age);
+        if (_um != null) {
+          _rec.ageUnder18 = _um;
+          _chg = true;
+        }
         if (_rec.age !== DEFAULT_AGE) {
           _rec.age = DEFAULT_AGE;
           _chg = true;
@@ -6864,6 +6883,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     if (!_rec.detected) _rec.detected = {};
     if (_rec.sex !== 'M' && _rec.sex !== 'F') _rec.sex = String(_rec.sex).toLowerCase().charAt(0) === 'f' ? 'F' : 'M';
+    _base = _copy(_rec);
     return _rec;
   }
   function getRecord() {
@@ -6872,12 +6892,58 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   function isPristine() {
     return !!load()._pristine;
   }
+  /* TWO OPEN PAGES SHARE ONE RECORD (Tern #29209). Page A stored a weight. Page B, opened before that,
+     then stored a height from its own old copy, and the weight was gone. So a save writes only what THIS
+     page changed: it compares the live record with `_base`, the record as this page last read or wrote
+     it, and puts the differences on the record that is in the store now.
+     Read-then-set-one-field is not enough: the PulseDex form sends every field at each save, and its old
+     fields would go back over the new ones. A field that equals `_base` is no change of this page.
+     The page keeps its own view until it loads again. Its form still shows the old values, and a view
+     that moved under the form would turn each old field into a change.
+     An age or a sex travels with its flag, so no page can join its flag to the value of the other. */
+  var _base = null; // a deep copy of the record as this page last read or stored it
+  var _GROUPS = [
+    ['age', 'ageSet', 'ageUnder18'],
+    ['sex', 'sexSet']
+  ];
+  function _copy(o) {
+    return JSON.parse(JSON.stringify(o));
+  }
+  function _isMap(o) {
+    return !!o && typeof o === 'object' && !Array.isArray(o);
+  }
+  /** Put the changes from `base` to `mine` on `theirs`. A key that `mine` dropped is dropped. */
+  function _mergeKeys(base, mine, theirs, groups) {
+    var out = _copy(theirs),
+      // The keys of the store count too: a page can change an age whose old mark stands only in the store.
+      keys = Object.keys(Object.assign({}, theirs, base, mine)),
+      same = function (k) {
+        return JSON.stringify(base[k]) === JSON.stringify(mine[k]);
+      };
+    keys.forEach(function (k) {
+      var g = (groups || []).filter(function (x) {
+        return x.indexOf(k) >= 0;
+      })[0] || [k];
+      if (g.every(same)) return;
+      if (_isMap(base[k]) && _isMap(mine[k])) {
+        out[k] = _mergeKeys(base[k], mine[k], _isMap(theirs[k]) ? theirs[k] : {}, null);
+      } else if (mine[k] === undefined) delete out[k];
+      else out[k] = _copy(mine[k]);
+    });
+    return out;
+  }
   function save(rec) {
+    load(); // sets `_base` when this page has read nothing yet
     if (rec) _rec = rec;
-    load();
     try {
-      _store().setItem(STORAGE_KEY, JSON.stringify(_rec));
-    } catch {}
+      var theirs = _readJSON(STORAGE_KEY);
+      // An empty store is a first save, or an erase in another page. Both start from a blank record, so
+      // the erased values do not come back from the memory of this page.
+      var out = _mergeKeys(_base, _rec, _isMap(theirs) ? theirs : _blank(), _GROUPS);
+      if (!_rec._pristine) delete out._pristine; // an erased store starts blank, and this page has entries
+      _store().setItem(STORAGE_KEY, JSON.stringify(out));
+      _base = _copy(_rec);
+    } catch {} // a failed write keeps `_base`, so the next save tries the same changes again
     return _rec;
   }
 
@@ -6903,9 +6969,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     if (v === false || v === 'no' || v === 'false') return 'no';
     return null;
   }
-  function _readJSON(k) {
+  function _readJSON(key) {
     try {
-      return JSON.parse(_store().getItem(k) || 'null');
+      return JSON.parse(_store().getItem(key) || 'null');
     } catch {
       return null;
     }
@@ -6917,10 +6983,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       m = rec.manual,
       touched = false;
     function setId(v) {
-      var a = _clampAge(v);
+      var a = _clampAge(v),
+        u = _minorAge(v);
       if (a != null) {
         rec.age = a;
         rec.ageSet = true;
+        delete rec.ageUnder18;
+        touched = true;
+      } else if (u != null && !rec.ageSet) {
+        rec.ageUnder18 = u;
         touched = true;
       }
     }
@@ -7111,6 +7182,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     Object.keys(p).forEach(function (k) {
       if (k.charAt(0) !== '_') p._origins[k] = resolve(k).origin;
     });
+    // The entered age of a minor, or null. `age` beside it is then the adult placeholder, origin 'pop'.
+    p.ageUnder18 = rec.ageUnder18 != null ? rec.ageUnder18 : null;
     return p;
   }
 
@@ -7119,7 +7192,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     load();
     delete _rec._pristine; // any explicit set means the record now holds real identity data
     if (field === 'age') {
-      var _sa = _clampAge(vMetric);
+      var _sa = _clampAge(vMetric),
+        _su = _minorAge(vMetric);
+      if (_su != null) _rec.ageUnder18 = _su;
+      else delete _rec.ageUnder18;
       if (_sa != null) {
         _rec.age = _sa;
         _rec.ageSet = true;
@@ -7143,6 +7219,119 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     else _rec.manual[field] = vMetric;
     save();
     return _rec;
+  }
+
+  // ════════════════════════════════════════════════════════════════════════════
+  //  LIMITS — what a beta blocker, atrial fibrillation or an age below 18 does to each number
+  //  One table for the suite (Tern #29280, section 2). The choice to keep or to refuse in each cell
+  //  is a choice of Tepna, and no source gives it. Each app asks for its rows and shows the words.
+  //    limits(profile?, { afScreen? }) → { <key>: { action, classOk, reasons:[{why, action, text}], text } }
+  //  action: 'keep' (show it) · 'note' (show it with the words) · 'refuse' (no number, only the words).
+  //  classOk: false ⇒ the value may stay, and it gets no class, no band and no goal text.
+  //  afScreen: the answer of the ECG screen for THIS night — 'possible', another string when the screen
+  //  ran and did not say so, and null when the night has no ECG. A stored "yes" does not say that this
+  //  night was in AF, so the answer `no-af` of the screen goes before it, and its words say that.
+  // ════════════════════════════════════════════════════════════════════════════
+  var LIMIT_WORDS = {
+    minor: 'This app uses adult limits. It gives no class for a person below 18.',
+    afTold: 'You told us that you have atrial fibrillation. In a night with it, this number means nothing.',
+    afScreen: 'The ECG of this night shows a possible atrial fibrillation. In that rhythm, this number means nothing.',
+    beat: 'In atrial fibrillation this number varies from beat to beat.',
+    hrMaxAf: 'The age formula was made for a regular rhythm. In atrial fibrillation the true highest rate can differ more.',
+    bbHrMax: 'A beta blocker lowers the highest heart rate, so the age formula reads too high. Enter a highest rate that a test measured.',
+    bbRate: 'The medicine lowers this.',
+    bbHrv: 'You take a beta blocker. Compare this only with your own nights on the same dose.',
+    bbLow: 'With a beta blocker this can read low.',
+    bbGlucose: 'The medicine can hide the signs of a low.'
+  };
+  // Per number: [beta blocker, atrial fibrillation, below 18]. A cell is null (no change) or
+  // [action, word key]; the word key 'af' takes the sentence of the source, told or screen.
+  var LIMIT_TABLE = {
+    hrMax: [
+      ['refuse', 'bbHrMax'],
+      ['note', 'hrMaxAf'],
+      ['refuse', 'minor']
+    ],
+    vo2: [
+      ['refuse', 'bbHrMax'],
+      ['refuse', 'af'],
+      ['refuse', 'minor']
+    ],
+    zones: [
+      ['refuse', 'bbHrMax'],
+      ['refuse', 'af'],
+      ['refuse', 'minor']
+    ],
+    heartRate: [
+      ['note', 'bbRate'],
+      ['note', 'beat'],
+      ['class', 'minor']
+    ],
+    hrv: [
+      ['note', 'bbHrv'],
+      ['refuse', 'af'],
+      ['class', 'minor']
+    ],
+    hrvScore: [
+      ['note', 'bbHrv'],
+      ['refuse', 'af'],
+      ['refuse', 'minor']
+    ],
+    hrApnea: [
+      ['note', 'bbLow'],
+      ['refuse', 'af'],
+      ['refuse', 'minor']
+    ],
+    oximetry: [null, null, ['class', 'minor']],
+    lapat: [null, null, ['refuse', 'minor']],
+    deviceAhi: [null, null, ['class', 'minor']],
+    glucose: [['note', 'bbGlucose'], null, ['class', 'minor']],
+    body: [null, null, ['class', 'minor']]
+  };
+  function limits(profile, ctx) {
+    var p = profile || get();
+    // ECGDex writes `possible-af`, `occasional-irregular`, `no-af` or `insufficient`. A screen that read
+    // nothing is no screen, so the answer of the person counts then.
+    var screen = ctx && ctx.afScreen != null && ctx.afScreen !== 'insufficient' ? String(ctx.afScreen) : null;
+    var bb = p.betablk === 'yes';
+    // With a "yes" of the person, only `no-af` lets the beat numbers stay. An occasional irregular beat does
+    // not say that the rhythm was regular (Tern #29445).
+    var af = screen === 'possible' || screen === 'possible-af' ? 'afScreen' : p.afib === 'yes' && screen !== 'no-af' ? 'afTold' : null;
+    var minor = p.ageUnder18 != null;
+    // A highest rate the person typed did not come from the age formula. The age and the medicine do
+    // not spoil it, so it also carries the VO₂ estimate and the zones of a person on a beta blocker.
+    var maxEntered = !!(p._origins && p._origins.hrMax === 'you' && +p.hrMax > 0);
+    var out = {};
+    Object.keys(LIMIT_TABLE).forEach(function (k) {
+      var row = LIMIT_TABLE[k],
+        reasons = [];
+      function add(why, cell) {
+        if (cell) reasons.push({ why: why, action: cell[0], text: LIMIT_WORDS[cell[1] === 'af' ? af : cell[1]] });
+      }
+      if (bb && !(maxEntered && row[0] && row[0][1] === 'bbHrMax')) add('beta-blocker', row[0]);
+      if (af && !(maxEntered && k === 'hrMax')) add('atrial-fibrillation', row[1]);
+      if (minor && !(maxEntered && k === 'hrMax')) add('below-18', row[2]);
+      var refused = reasons.some(function (r) {
+        return r.action === 'refuse';
+      });
+      // A refused number shows why it is absent; a note about a number that is not there says nothing.
+      var said = refused
+        ? reasons.filter(function (r) {
+            return r.action === 'refuse';
+          })
+        : reasons;
+      out[k] = {
+        action: refused ? 'refuse' : reasons.length ? 'note' : 'keep',
+        classOk: !refused && !minor,
+        reasons: reasons,
+        text: said
+          .map(function (r) {
+            return r.text;
+          })
+          .join(' ')
+      };
+    });
+    return out;
   }
 
   // ════════════════════════════════════════════════════════════════════════════
@@ -7182,6 +7371,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       dbp = +p.dbp;
     var bb = p.betablk === 'yes',
       af = p.afib === 'yes';
+    var lim = limits(p, signalCtx),
+      minor = p.ageUnder18 != null;
     var hM = H / 100;
     /* §∅ — A NON-POSITIVE BODY MEASURE IS NOT A MEASUREMENT. resolve() accepts a manual 0 (its manual
        tier tests only `!= null && !== ''`), so a height of 0 produced BMI 0.0 — which bmiLabel read
@@ -7190,8 +7381,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        single derivation choke point as null, and every tile below prints an absent value. This is the
        shape PulseDex's pxProfile adopted (`hasWH`), and it deliberately does NOT touch the pop tier: an
        UNENTERED field still resolves to its cited norm, which is labelled `pop default`. */
-    var _wOk = isFinite(W) && W > 0,
-      _hOk = isFinite(H) && H > 0;
+    /* Below 18 the population weight and height are those of an adult, so only an entered one counts. */
+    function _own(f) {
+      return !minor || ((p._origins && p._origins[f]) || resolve(f).origin) !== 'pop';
+    }
+    var _wOk = isFinite(W) && W > 0 && _own('weight'),
+      _hOk = isFinite(H) && H > 0 && _own('height');
     var bmi = _wOk && _hOk ? +(W / (hM * hM)).toFixed(1) : null;
     var bsa = _wOk && _hOk ? +(0.007184 * Math.pow(W, 0.425) * Math.pow(H, 0.725)).toFixed(2) : null; // DuBois (OxyDex canonical)
     var ibw = _hOk ? +((sex === 'M' ? 50 : 45.5) + 2.3 * Math.max(0, H / 2.54 - 60)).toFixed(1) : null;
@@ -7202,7 +7397,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var bf = +p.bodyfat;
     // §∅ — Katch needs a mass, Mifflin needs a mass and a height. With either at 0 the old arms
     // answered 370 (an all-lean 0 kg body) or `10·0 + 6.25·0 − 5·age + 5` (−240 kcal at age 49).
-    if (bf > 3 && bf < 60 && _wOk) {
+    if (minor) {
+      // Both formulas are adult formulas, and Mifflin takes the age: here that is the placeholder.
+      rmr = null;
+      rmrFormula = LIMIT_WORDS.minor;
+    } else if (bf > 3 && bf < 60 && _wOk) {
       var lean = W * (1 - bf / 100);
       rmr = Math.round(370 + 21.6 * lean);
       rmrFormula = 'Katch-McArdle 370 + 21.6·LBM (' + lean.toFixed(1) + ' kg)';
@@ -7214,11 +7413,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       rmrFormula = 'needs weight & height';
     }
     // HRmax — Tanaka, gated by β-blocker
-    var hrMax = +p.hrMax || Math.round(208 - 0.7 * age);
+    var hrMax = lim.hrMax.action === 'refuse' ? null : +p.hrMax || Math.round(208 - 0.7 * age);
     // VO₂ — resolved value or age/sex norm
-    var vo2 = +p.vo2 || vo2Norm(age, sex);
-    var vo2Cat = vo2Category(vo2, age, sex);
-    var vo2Pct = vo2Percentile(vo2, age, sex);
+    /* An entered VO₂ is a measured one and stays. The estimate from the heart rate, the norm and the
+       class go where the table refuses them. */
+    var _vo2Own = !!(p._origins && p._origins.vo2 === 'you' && +p.vo2 > 0);
+    var _vo2No = lim.vo2.action === 'refuse';
+    var vo2 = _vo2No && !_vo2Own ? null : +p.vo2 || vo2Norm(age, sex);
+    var vo2Class = vo2 != null && !minor;
+    var vo2Cat = vo2Class ? vo2Category(vo2, age, sex) : null;
+    var vo2Pct = vo2Class ? vo2Percentile(vo2, age, sex) : null;
     // WHtR — when waist known (Ashwell 2005)
     var whtr = null,
       whtrRisk = null;
@@ -7233,7 +7437,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        height: the ratio keeps computing and carries the `pop default` chip. */
     if (_hOk && waist > 40 && waist < 200) {
       whtr = +(waist / H).toFixed(2);
-      whtrRisk = whtr >= 0.5 ? 'elevated' : 'ok';
+      whtrRisk = !lim.body.classOk ? null : whtr >= 0.5 ? 'elevated' : 'ok';
     }
 
     // ── validity flags (gates) ──────────────────────────────────────────────
@@ -7275,9 +7479,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     var pd = popDefaults({ age: age, sex: sex });
     gt('hrRest', 'Resting HR', _runtimeDetected.hrRest != null ? _runtimeDetected.hrRest : pd.hrRest, _runtimeDetected.hrRest != null ? 'detected' : NORMS.hrRest.source);
-    gt('vo2', 'VO₂max', _runtimeDetected.vo2 != null ? _runtimeDetected.vo2 : pd.vo2, _runtimeDetected.vo2 != null ? 'detected' : NORMS.vo2.source);
-    gt('hrMax', 'HRmax', Math.round(208 - 0.7 * age), NORMS.hrMax.source);
-    gt('weight', 'Weight', pd.weight, NORMS.weight.source);
+    // `gt` returns on a null reference: a refused estimate or an adult norm is no reference to check against.
+    var _vo2Det = _runtimeDetected.vo2 != null;
+    gt('vo2', 'VO₂max', _vo2Det ? (_vo2No ? null : _runtimeDetected.vo2) : minor ? null : pd.vo2, _vo2Det ? 'detected' : NORMS.vo2.source);
+    gt('hrMax', 'HRmax', bb || minor ? null : Math.round(208 - 0.7 * age), NORMS.hrMax.source);
+    gt('weight', 'Weight', minor ? null : pd.weight, NORMS.weight.source);
 
     // ── PROVENANCE OF THE INPUTS (DEEP-AUDIT §19) ─────────────────────────────
     // A derived value is PERSONAL only if every input it rests on was entered ('you') or detected
@@ -7315,10 +7521,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       map: basisOf(['sbp', 'dbp']),
       pp: basisOf(['sbp', 'dbp']),
       rmr: rmr == null ? null : usedBodyFat ? basisOf(['weight', 'bodyfat']) : basisOf(['weight', 'height', 'age', 'sex']),
-      hrMax: +p.hrMax ? basisOf(['hrMax']) : basisOf(['age']),
-      vo2: +p.vo2 ? basisOf(['vo2']) : basisOf(['age', 'sex']),
-      vo2Cat: basisOf(+p.vo2 ? ['vo2', 'age', 'sex'] : ['age', 'sex']),
-      vo2Pct: basisOf(+p.vo2 ? ['vo2', 'age', 'sex'] : ['age', 'sex']),
+      hrMax: hrMax == null ? null : +p.hrMax ? basisOf(['hrMax']) : basisOf(['age']),
+      vo2: vo2 == null ? null : +p.vo2 ? basisOf(['vo2']) : basisOf(['age', 'sex']),
+      vo2Cat: vo2Cat == null ? null : basisOf(+p.vo2 ? ['vo2', 'age', 'sex'] : ['age', 'sex']),
+      vo2Pct: vo2Pct == null ? null : basisOf(+p.vo2 ? ['vo2', 'age', 'sex'] : ['age', 'sex']),
       whtr: whtr != null ? basisOf(['waist', 'height']) : null
     };
     var origins = {},
@@ -7339,7 +7545,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     return {
       bmi: bmi,
-      bmiCat: bmiLabel(bmi),
+      bmiCat: lim.body.classOk ? bmiLabel(bmi) : null,
       bsa: bsa,
       ibw: ibw,
       map: map,
@@ -7354,6 +7560,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       whtr: whtr,
       whtrRisk: whtrRisk,
       flags: flags,
+      limits: lim, // the rows of `limits()` for this profile, so a card shows the words of its own refusal
       groundTruthChecks: gtc,
       // provenance — see above. `basis[k] === 'pop'` ⇒ k is a POPULATION estimate, not your value.
       origins: origins,
@@ -7406,6 +7613,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         {
           k: 'betablk',
           label: 'Beta-blocker / HR meds',
+          unsetOption: 'Not answered',
           select: [
             ['no', 'No'],
             ['yes', 'Yes']
@@ -7415,6 +7623,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         {
           k: 'afib',
           label: 'Irregular rhythm / AF',
+          unsetOption: 'Not answered',
           select: [
             ['no', 'No'],
             ['yes', 'Yes']
@@ -7455,6 +7664,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         {
           k: 'cpap',
           label: 'CPAP / BiPAP therapy',
+          unsetOption: 'Not answered',
           select: [
             ['no', 'No'],
             ['yes', 'Yes']
@@ -7483,6 +7693,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         {
           k: 'cpap',
           label: 'CPAP / BiPAP therapy',
+          unsetOption: 'Not answered',
           select: [
             ['no', 'No'],
             ['yes', 'Yes']
@@ -7603,9 +7814,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   }
 
   function _sub(f, r) {
-    var pd = popDefaults(load());
+    var pd = popDefaults(load()),
+      lim = limits();
     switch (f.k) {
       case 'age':
+        if (load().ageUnder18 != null) return ['est', LIMIT_WORDS.minor];
         return r.origin === 'you' ? ['ok', '✓ your value — drives every age norm below'] : ['est', 'default ' + DEFAULT_AGE + ' · set your age — drives every age norm below'];
       case 'sex':
         return r.origin === 'you' ? ['ok', '✓ your value — drives BMR · IBW · VO₂ & body norms'] : ['est', 'not set · the Male default drives BMR · IBW · VO₂ & body norms'];
@@ -7613,9 +7826,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         // §∅ — a stored 0 (or below) is echoed in the input so it can be corrected, but it is never
         // affirmed as "your value": no derived tile rests on it (derive() refuses the term).
         if (r.origin === 'you' && !(+r.v > 0)) return ['est', '— 0 or below is not a measurement · derived values wait for a real weight'];
+        if (r.origin === 'pop' && load().ageUnder18 != null) return ['est', 'not set · the average of an adult does not apply'];
         return [r.origin === 'you' ? 'ok' : 'est', r.origin === 'you' ? '✓ your value' : '~ pop avg ' + toDisp('weight', pd.weight) + ' ' + unitLabel('weight')];
       case 'height':
         if (r.origin === 'you' && !(+r.v > 0)) return ['est', '— 0 or below is not a measurement · derived values wait for a real height'];
+        if (r.origin === 'pop' && load().ageUnder18 != null) return ['est', 'not set · the average of an adult does not apply'];
         return [r.origin === 'you' ? 'ok' : 'est', r.origin === 'you' ? '✓ your value' : '~ pop avg ' + toDisp('height', pd.height) + ' ' + unitLabel('height') + ' (age ' + load().age + ')'];
       case 'hrRest':
         if (r.origin === 'you') return ['ok', '✓ your value (awake)'];
@@ -7625,12 +7840,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         }
         return ['est', '~ typical ' + pd.hrRest + ' bpm · wide spread — load a recording or type yours'];
       case 'hrMax':
+        if (r.origin !== 'you' && lim.hrMax.action === 'refuse') return ['est', lim.hrMax.text];
         return r.origin === 'you' ? ['ok', '✓ your value'] : ['est', '~ Tanaka 208 − 0.7×' + load().age + ' = ' + pd.hrMax];
       case 'sbp':
         return [r.origin === 'you' ? 'ok' : '', r.origin === 'you' ? '✓ your value' : 'default 120 · type a cuff reading'];
       case 'dbp':
         return [r.origin === 'you' ? 'ok' : '', r.origin === 'you' ? '✓ your value' : 'default 80 · age/sex-independent'];
       case 'vo2':
+        if (r.origin === 'you' && load().ageUnder18 != null) return ['ok', '✓ your value · ' + LIMIT_WORDS.minor];
+        if (r.origin !== 'you' && lim.vo2.action === 'refuse') return ['est', lim.vo2.text];
         if (r.origin === 'you') return ['ok', '✓ your value · ' + vo2Category(r.v, load().age, load().sex)];
         if (r.origin === 'detected') return ['est', '~ detected ' + r.v + ' (Uth–Sørensen) · ' + vo2Category(r.v, load().age, load().sex)];
         return ['est', '~ age/sex norm ' + pd.vo2 + ' · ' + vo2Category(pd.vo2, load().age, load().sex)];
@@ -7660,15 +7878,20 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
            caption still says so and names what the ratio is missing. */
         if (r.origin !== 'you') return ['', 'optional · waist÷height (visceral / OSA risk)'];
         if (!(h > 0)) return ['est', '✓ waist set · WHtR needs a height (visceral / OSA risk)'];
+        if (!lim.body.classOk && resolve('height').origin === 'pop') return ['est', '✓ waist set · WHtR needs your height'];
+        if (!lim.body.classOk) return ['ok', '✓ WHtR ' + (r.v / h).toFixed(2)];
         return ['ok', '✓ WHtR ' + (r.v / h).toFixed(2) + ' · visceral / OSA risk'];
       }
       case 'betablk':
-        return r.v === 'yes' ? ['est', '⚠ blunts HRmax & resting HR — HR-based VO₂ / zones flagged'] : ['', '— none · HR-based calcs valid'];
+        if (r.v == null) return ['', 'not answered · the numbers from the heart rate assume no such medicine'];
+        return r.v === 'yes' ? ['est', '⚠ lowers the highest and the resting heart rate · no VO₂ estimate and no zones without a measured highest rate'] : ['', 'you answered: none'];
       case 'afib':
-        return r.v === 'yes' ? ['est', '⚠ irregular rhythm — HRV (rMSSD / SDNN) unreliable'] : ['', '— regular rhythm · HRV metrics valid'];
+        if (r.v == null) return ['', 'not answered · the HRV numbers assume a regular rhythm'];
+        return r.v === 'yes' ? ['est', '⚠ in a night with atrial fibrillation, the HRV numbers mean nothing'] : ['', 'you answered: none'];
       case 'activity':
         return ['', '— activity level · energy-budget input'];
       case 'cpap':
+        if (r.origin !== 'you') return ['', 'not answered · the page reads the night as one without therapy'];
         return ['', 'reframes apnea read as residual on therapy'];
       case 'diabetes':
         return ['', r.v && r.v !== 'none' ? '— shifts which thresholds matter & how hypo reads' : '— general-population ranges'];
@@ -7767,6 +7990,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       var _fk = _ae && _ae.getAttribute && mount.contains && mount.contains(_ae) ? _ae.getAttribute('data-k') : null;
       var _caret = _fk && _ae.selectionStart != null ? _ae.selectionStart : null;
       var _live = _fk ? _ae.value : null;
+      var _limNow = limits();
       var html = '<div class="dxp-wrap"><div class="dxp-main">';
       groups.forEach(function (gk) {
         var g = GROUP_DEFS[gk];
@@ -7798,8 +8022,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         html += '<div class="dxp-grp">' + g.label + right + '</div><div class="prof-grid">';
         g.fields.forEach(function (f) {
           var r = resolve(f.k);
+          /* What the box shows. An age below 18 shows as entered; a number that the table refuses, or an
+             adult average beside such an age, leaves the box empty, and the line above it says why. */
+          var u18 = load().ageUnder18 != null;
+          if (f.k === 'age' && u18) r = { v: load().ageUnder18, origin: 'you' };
+          else if (r.origin !== 'you') {
+            var lk = _limNow[f.k];
+            if ((lk && lk.action === 'refuse') || (u18 && r.origin === 'pop' && (f.k === 'weight' || f.k === 'height'))) r = { v: null, origin: r.origin, hidden: true };
+          }
           var sub = _sub(f, r);
-          var orgTxt = r.origin === 'you' ? 'your value' : r.origin === 'detected' ? 'detected' : r.origin === 'pop' ? f.popLabel || 'pop avg' : '';
+          var orgTxt = r.hidden ? '' : r.origin === 'you' ? 'your value' : r.origin === 'detected' ? 'detected' : r.origin === 'pop' ? f.popLabel || 'pop avg' : '';
           var orgCls = r.origin === 'you' ? 'org-you' : r.origin === 'detected' ? 'org-detected' : 'org-pop';
           var u = unitLabel(f.k);
           var labelTxt = f.label + (u ? ' (' + u + ')' : '') + (f.opt ? ' · optional' : '');
@@ -7907,24 +8139,23 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
       var items = '';
       if (hasBody) {
-        items += di('BMI', d.bmi == null ? '— needs weight & height' : d.bmi + ' (' + d.bmiCat + ')', 'kg ÷ m²', 'validated', 'bmi');
+        items += di('BMI', d.bmi == null ? '— needs weight & height' : d.bmi + (d.bmiCat ? ' (' + d.bmiCat + ')' : ''), 'kg ÷ m²', 'validated', 'bmi');
         items += di('BSA', d.bsa == null ? '— needs weight & height' : d.bsa + ' m²', 'DuBois', 'validated', 'bsa');
       }
-      if (hasFit) items += di('VO₂ category', d.vo2Cat, 'ratio vs 50th-pct norm' + (d.vo2AgedOut ? ' · norm held at 65+' : ''), 'heuristic', 'vo2Cat');
-      if (hasBody && d.whtr != null) items += di('WHtR', d.whtr + (d.whtrRisk === 'elevated' ? ' (↑ risk)' : ' (ok)'), 'waist ÷ height', 'validated', 'whtr');
-      if (hasBody) items += di('RMR', d.rmr == null ? '— needs weight & height' : d.rmr + ' kcal', d.rmrFormula, 'validated', 'rmr');
-      if (hasFit) items += di('VO₂ percentile', '~' + d.vo2Pct + 'th', 'linear proxy vs 50th-pct norm' + (d.vo2AgedOut ? ' · norm held at 65+' : ''), 'heuristic', 'vo2Pct');
-      if (hasCardio)
-        items += di(
-          'HRmax',
-          d.hrMax + ' bpm' + (d.flags.betaBlocker ? ' ⚠' : ''),
-          d.flags.betaBlocker ? 'β-blocker: Tanaka unreliable' : 'Tanaka 208−0.7·age',
-          d.flags.betaBlocker ? 'experimental' : 'validated',
-          'hrMax'
-        );
+      var no = '— not shown'; // the formula line under it carries the words of the table
+      if (hasFit && d.vo2Cat == null) items += di('VO₂ category', no, d.limits.vo2.text, 'heuristic', 'vo2Cat');
+      else if (hasFit) items += di('VO₂ category', d.vo2Cat, 'ratio vs 50th-pct norm' + (d.vo2AgedOut ? ' · norm held at 65+' : ''), 'heuristic', 'vo2Cat');
+      if (hasBody && d.whtr != null) items += di('WHtR', d.whtr + (d.whtrRisk == null ? '' : d.whtrRisk === 'elevated' ? ' (↑ risk)' : ' (ok)'), 'waist ÷ height', 'validated', 'whtr');
+      if (hasBody) items += di('RMR', !d.limits.body.classOk ? no : d.rmr == null ? '— needs weight & height' : d.rmr + ' kcal', d.rmrFormula, 'validated', 'rmr');
+      if (hasFit && d.vo2Pct != null) items += di('VO₂ percentile', '~' + d.vo2Pct + 'th', 'linear proxy vs 50th-pct norm' + (d.vo2AgedOut ? ' · norm held at 65+' : ''), 'heuristic', 'vo2Pct');
+      if (hasCardio) {
+        // An entered highest rate printed "Tanaka 208−0.7·age" under it; the line now names its source.
+        var _hmF = d.basis.hrMax === 'you' && p._origins.hrMax === 'you' ? 'your entry' : 'Tanaka 208−0.7·age';
+        items += di('HRmax', d.hrMax == null ? no : d.hrMax + ' bpm', d.hrMax == null ? d.limits.hrMax.text : _hmF + (d.limits.hrMax.text ? ' · ' + d.limits.hrMax.text : ''), 'validated', 'hrMax');
+      }
       if (hasHemo) {
         items += di('MAP', d.map + ' mmHg', 'DBP + ⅓(SBP−DBP)', 'measured', 'map');
-        items += di('Pulse pressure', d.pp + ' mmHg', d.pp < 50 ? 'optimal' : 'elevated', 'measured', 'pp');
+        items += di('Pulse pressure', d.pp + ' mmHg', !d.limits.body.classOk ? 'SBP − DBP · ' + LIMIT_WORDS.minor : d.pp < 50 ? 'optimal' : 'elevated', 'measured', 'pp');
       }
       if (!items) return '';
       var note = d.personalized ? '' : '<span class="pd-group-note">· values marked <b>pop default</b> rest on population norms, not on data you entered</span>';
@@ -7953,6 +8184,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     resolve: resolve,
     setManual: setManual,
     derive: derive,
+    limits: limits,
     _setStore: _setStore,
     isPristine: isPristine,
     setDetected: setDetected,
@@ -8261,7 +8493,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     ea1c: { label: 'Est. HbA1c', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'ADAG estimated HbA1c — (mean+46.7)/28.7' },
     cv: { label: 'CV', unit: '%', goodDirection: 'down', depth: 'basic', evidence: 'validated', cite: 'Coefficient of variation — stability threshold <36% (consensus 2019)' },
     tir: { label: 'Time in Range', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'TIR 70–180 mg/dL — primary CGM consensus metric (2019)' },
-    titr: { label: 'Tight Range', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'TITR 70–140 mg/dL — tight-range target (2023 consensus)' },
+    titr: { label: 'Tight Range', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'TITR 70–140 mg/dL — tight range (2023 consensus on trial metrics)' },
     tbr1: { label: 'TBR 54–69', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Time below range (low) — consensus metric' },
     tbr2: { label: 'TBR <54', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Time below range (very low) — consensus metric' },
     tar1: { label: 'TAR 181–250', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Time above range (high) — consensus metric' },
@@ -11169,13 +11401,42 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   /* A vendor event row that states a new sensor went on (Dexcom Clarity `Sensor Change`, `Sensor Start`). */
   const _SENSOR_CHANGE_RE = /sensor[\s_-]*(change|start|insert|replac)/i;
 
+  /* The row that names the columns: the last row above the first reading with a time word and a glucose word or
+     a glucose unit in two different cells. A title row stood above it in some exports, and the parser read the
+     title as the header, so no column had a name. With no such row the first row keeps that part. */
+  const _HEAD_TIME_RE = /time|date|stamp/i;
+  const _HEAD_GLUCOSE_RE = /gluco|mg\s*\/\s*dl|mmol\s*\/\s*l/i;
+  // a column that the file names as another quantity is never glucose, however well its numbers fit
+  const _HEAD_OTHER_RE = /insulin|carb|ketone|\brate\b|\btrend\b|duration/i;
+  // "Glucose and Trend" holds both, and the number in it is the glucose
+  const _HEAD_WITH_TREND_RE = /(\band\b|[&+])\s*trend\b|\btrend\s*(\band\b|[&+])/i;
+  const _headOther = (cell) => _HEAD_OTHER_RE.test(cell.replace(_HEAD_WITH_TREND_RE, ' '));
+  const _headGlucose = (cell) => _HEAD_GLUCOSE_RE.test(cell) && !_headOther(cell);
+  function headerCells(rows, delim) {
+    let found = null;
+    for (const line of rows) {
+      const cells = line.split(delim).map((x) => x.trim().replace(/^["']|["']$/g, ''));
+      if (cells.some((x) => isFinite(_gNumCell(x)) || _gCensorSide(x)) && cells.some((x) => isFinite(parseTimestamp(x)))) break;
+      const t = cells.findIndex((x) => _HEAD_TIME_RE.test(x));
+      if (t >= 0 && cells.some((x, c) => c !== t && _headGlucose(x))) found = cells;
+    }
+    return found || (rows[0] || '').split(delim).map((x) => x.trim().replace(/^["']|["']$/g, ''));
+  }
+
+  /* A finger-stick value that a person typed in to calibrate the sensor. Dexcom Clarity writes it in the
+     glucose column with the event type `Calibration`. Only a column whose header names a type or an event says
+     what a row is: a note with the words "finger stick" stands beside a true sensor reading. */
+  const _CALIBRATION_RE = /^(calibration|finger[\s-]?stick)$/i;
+  const _typeColumns = (head) => head.map((x, c) => (/type|event/i.test(x) && !/note|comment/i.test(x) ? c : -1)).filter((c) => c >= 0);
+  const _isCalibrationRow = (cells, typeCols) => typeCols.some((c) => _CALIBRATION_RE.test((cells[c] || '').trim().replace(/^["']|["']$/g, '')));
+
   // Find which column is the glucose value & which is the timestamp.
   function locateColumns(rows, delim) {
     // Scan up to ~40 rows; a glucose column is mostly numeric in a physiologic band,
     // a timestamp column parses as a date.
     const sample = rows.slice(0, Math.min(rows.length, 60));
     const ncol = Math.max(...sample.map((r) => r.split(delim).length));
-    const headCells = (sample[0] || '').split(delim);
+    const headCells = headerCells(sample, delim);
     let tsCol = -1,
       gCol = -1,
       gScore = -1;
@@ -11230,7 +11491,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          DECLARED the column, and the declaration cannot be outvoted by a lucky integer column —
          but only a column that is still mostly numeric may claim the bonus, so a text column
          with a glucose-ish header cannot win. */
-      const gHead = /gluco/i.test((headCells[c] || '').trim());
+      if (_headOther(headCells[c] || '')) continue;
+      const gHead = _headGlucose(headCells[c] || '');
       /* A `Low` or `High` cell is a reading (`_gCensorSide`), so it counts toward the share that makes
          a column the glucose column: a file that opens on two hours of `Low` is still a CGM file, and
          the 60 % bar over numbers alone refused it whole. Three numbers stay a floor, so a column of
@@ -11258,9 +11520,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        or this parser cannot read the file. Name the absence and let the caller refuse.
        `sample.length < 3` is its own reason, because 'no glucose column' over two rows is a verdict
        about a population too small to decide - an examined-nothing answer wearing a finding's words. */
-    if (sample.length < 3) return { tsCol, gCol, reason: 'too-few-rows-to-locate-columns' };
+    const gName = gCol < 0 ? '' : headCells[gCol] || '';
+    const typeCols = _typeColumns(headCells);
+    if (sample.length < 3) return { tsCol, gCol, gName, typeCols, reason: 'too-few-rows-to-locate-columns' };
     const miss = (tsCol < 0 ? ['timestamp'] : []).concat(gCol < 0 ? ['glucose'] : []);
-    return { tsCol, gCol, reason: miss.length ? miss.join('-and-') + '-column-not-found' : null };
+    return { tsCol, gCol, gName, typeCols, reason: miss.length ? miss.join('-and-') + '-column-not-found' : null };
   }
 
   function parseCSV(text) {
@@ -11268,8 +11532,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // drop fully blank lines
     const nonEmpty = lines.filter((l) => l.trim().length);
     if (nonEmpty.length < 2) throw new Error('File has too few rows to be a CGM export.');
-    const delim = detectDelimiter(nonEmpty[0]);
-    const { tsCol, gCol, reason: colReason } = locateColumns(nonEmpty, delim);
+    // a title with no separator in it says nothing about the separator
+    const delim = detectDelimiter(nonEmpty.find((l) => /[,;\t]/.test(l)) || nonEmpty[0]);
+    const { tsCol, gCol, gName, typeCols, reason: colReason } = locateColumns(nonEmpty, delim);
     /* A named refusal, never a borrowed column (CLAUDE.md §∅ - a discontinuity refuses). The reason
        travels on the Error, so a caller reads it without parsing prose; the message is what the reader
        sees, and it names the pair this parser needs. */
@@ -11325,7 +11590,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        in `stamp`, because the stamp is well formed and the file is what failed. `change` counts a
        sensor-change row whose stamp did not parse, for either cause (F3): that row declared a wear
        boundary, and the wear pass never hears of it. */
-    const rowsDropped = { value: 0, stamp: 0, dayOrder: 0, change: 0 };
+    const rowsDropped = /** @type {{ value: number, stamp: number, dayOrder: number, change: number, calibration?: number }} */ ({ value: 0, stamp: 0, dayOrder: 0, change: 0 });
     /* GS-1 · a sensor-change row has an empty glucose cell, like a meal row, so it used to vanish with them.
        The file DECLARES that wear boundary, so the parser keeps its stamp and `detectSessions` splits there. */
     const declaredChanges = [];
@@ -11352,6 +11617,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
           else rowsDropped.change++;
         }
         continue; // header / non-numeric / a cell that is not a number at all
+      }
+      // the field is there only in a file that holds such a row
+      if (_isCalibrationRow(cells, typeCols)) {
+        rowsDropped.calibration = (rowsDropped.calibration || 0) + 1; // absence-ok: a tally starts at 0
+        continue;
       }
       const tRaw = (cells[tsCol] || '').trim();
       const tParsed = _ckParse(tRaw, tsOpts); // file-locked order (not the per-row parseTimestamp default)
@@ -11388,6 +11658,20 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       errOrder.reason = DAY_ORDER_CONTRADICTORY;
       errOrder.rowsDropped = rowsDropped;
       throw errOrder;
+    }
+    if (T.length < 10 && rowsDropped.calibration) {
+      const errStick = /** @type {Error & { reason?: string, rowsDropped?: object }} */ (
+        new Error(
+          'This export holds ' +
+            rowsDropped.calibration +
+            ' finger-stick or calibration values, and GlucoDex does not read those as sensor readings. ' +
+            T.length +
+            ' sensor readings remain, which is under the 10 it needs (reason: finger-stick-only).'
+        )
+      );
+      errStick.reason = 'finger-stick-only';
+      errStick.rowsDropped = rowsDropped;
+      throw errStick;
     }
     if (T.length < 10) throw new Error('Parsed only ' + T.length + ' valid readings — is this a CGM CSV with a timestamp + glucose column?');
 
@@ -11428,7 +11712,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     const med = median(Vs);
     let unit = 'mg/dL',
       vals = Vs;
-    if (med < 30) {
+    /* The unit that the file declares for the column decides where the values allow both. A median of 32 is a
+       very high glucose in mmol/L; as mg/dL it is under the range of each CGM, which starts at 40. */
+    if (med < 30 || (med < 40 && /mmol/i.test(gName))) {
       unit = 'mmol/L';
       vals = Vs.map((v) => v * MGDL_PER_MMOL);
     } // normalise everything to mg/dL internally
@@ -11533,6 +11819,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   const WARMUP_MAX_MIN = 120;
   const WARMUP_POST_MIN = 120;
   const WARMUP_FLOOR_MIN = 20;
+  /* A slower stretch: six equal steps in a row are a step and not lost readings. The CGMs that this parser
+     reads store a reading at least every 15 min, so a wider spacing is a set of spot checks. */
+  const SLOW_RUN_MIN = 6;
+  const SLOW_STEP_MAX_MIN = 20;
   /* GQ-1 (report 251 M1) · a wear opens at the first cell, after a gap of WEAR_BOUNDARY_MIN, and at each
      sensor change the file DECLARES. The declared arm was absent: `detectSessions` split the session at a
      declared change, and this pass did not hear of it, so a new sensor with no gap before it kept its
@@ -11618,6 +11908,33 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       gV = new Float64Array(N),
       gF = new Int8Array(N);
 
+    /* A STRETCH WITH A SLOWER STEP IS NOT A ROW OF GAPS. One median step serves the whole grid, so a 15-min
+       stretch in a 5-min file kept one cell in three, and its hours had a third of their weight in the mean and
+       the time in range. A run of SLOW_RUN_MIN or more equal steps, each wide enough to be a long gap here and
+       none over SLOW_STEP_MAX_MIN, is the step of the sensor there: the cells between its readings are bridged
+       and are no gap (`held`). A hole between two such runs is judged against their own step. */
+    const slow = new Uint8Array(n); // by the reading that closes the hole: 1 = a slower step, 2 = a short gap in one
+    const slowStepAt = new Float64Array(n);
+    for (let a = 1; a < n; ) {
+      const d0 = (tMs[a] - tMs[a - 1]) / 60000;
+      let b = a + 1;
+      if (d0 >= gapThresh && d0 <= SLOW_STEP_MAX_MIN) {
+        while (b < n && Math.abs((tMs[b] - tMs[b - 1]) / 60000 - d0) <= d0 * 0.25) b++;
+        if (b - a >= SLOW_RUN_MIN) {
+          for (let k = a; k < b; k++) {
+            slow[k] = 1;
+            slowStepAt[k] = d0;
+          }
+        }
+      }
+      a = b;
+    }
+    for (let a = 2; a < n - 1; a++) {
+      if (!slow[a] && slow[a - 1] === 1 && slow[a + 1] === 1 && (tMs[a] - tMs[a - 1]) / 60000 < 2.5 * Math.min(slowStepAt[a - 1], slowStepAt[a + 1])) slow[a] = 2;
+    }
+    const held = new Uint8Array(N);
+    const owner = new Int32Array(N).fill(-1); // the raw reading that owns each cell
+
     // pointer walk through raw samples
     let j = 0,
       cj = 0;
@@ -11638,8 +11955,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         gapR = Math.abs(tR - t) / 60000;
       if (Math.min(gapL, gapR) <= step * 0.75) {
         gV[i] = gapL <= gapR ? vL : vR; // snap to the real reading
+        owner[i] = gapL <= gapR ? j : k;
         gF[i] = FLAG.OK;
-      } else if (t > tL && t < tR && (tR - tL) / 60000 < gapThresh) {
+      } else if (t > tL && t < tR && ((tR - tL) / 60000 < gapThresh || slow[k])) {
+        if (slow[k] === 1) held[i] = 1;
         const f = (t - tL) / (tR - tL);
         gV[i] = vL + (vR - vL) * f;
         gF[i] = FLAG.GAP; // short gap → interpolate
@@ -11658,6 +11977,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         const dC = Math.abs(cens[cj].tMs - t) / 60000;
         if (dC <= step * 0.75 && dC <= Math.min(gapL, gapR)) {
           gV[i] = NaN;
+          owner[i] = -1;
+          held[i] = 0;
           gF[i] = cens[cj].side === 'low' ? FLAG.BELOW : FLAG.ABOVE;
           censOwns[cj] = 1;
         }
@@ -11675,10 +11996,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        `truncated`, as every other reading there is. */
     const offBelow = new Uint8Array(N),
       offAbove = new Uint8Array(N);
+    const repeats = (Array.isArray(parsed.clockSeams) ? parsed.clockSeams : []).filter((sm) => sm.stepMin < 0).map((sm) => [sm.tMs, sm.tMs - sm.stepMin * 60000]);
+    const inRepeat = (ms) => repeats.some((w) => ms >= w[0] && ms < w[1]);
     for (let q = 0; q < cens.length; q++) {
       if (censOwns[q]) continue;
       const k = Math.round((cens[q].tMs - gridT0) / stepMs);
-      if (k < 0 || k >= N || gF[k] === FLAG.BELOW || gF[k] === FLAG.ABOVE) continue;
+      if (k < 0 || k >= N) continue;
+      // in an hour that the clock repeats, the second row on a censored cell is a second hour, not the same one
+      if ((gF[k] === FLAG.BELOW || gF[k] === FLAG.ABOVE) && !inRepeat(cens[q].tMs)) continue;
       if (cens[q].side === 'low') offBelow[k] = 1;
       else offAbove[k] = 1;
     }
@@ -11791,6 +12116,26 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       warmupWears++;
     }
 
+    /* THE HOUR THAT THE CLOCK REPEATS HOLDS TWO PASSES IN ONE SET OF CELLS. The grid has one cell for each
+       civil time, so one pass owned the cells and the other left every figure with no word. `second` keeps the
+       readings that own no cell there, at most one for each cell. The mean, the spread, the percentiles and the
+       time in range count them. The figures that read the order of the cells cannot. A cell that the warm-up
+       or the compression pass takes out takes its second reading out too: `secondIn` below, after both. */
+    const second = /** @type {{ i: number, v: number }[]} */ ([]);
+    if (repeats.length) {
+      const owns = new Uint8Array(n);
+      for (let i = 0; i < N; i++) if (owner[i] >= 0) owns[owner[i]] = 1;
+      const free = [];
+      for (let q = 0; q < n; q++) if (!owns[q] && inRepeat(tMs[q])) free.push(q);
+      for (let i = 0, p = 0; i < N && p < free.length; i++) {
+        while (p < free.length && tMs[free[p]] < gT[i] - step * 0.75 * 60000) p++;
+        if (p < free.length && Math.abs(tMs[free[p]] - gT[i]) <= step * 0.75 * 60000) {
+          second.push({ i, v: vMgdl[free[p]] });
+          p++;
+        }
+      }
+    }
+
     // ── compression lows (positional artifact: sleeping on the sensor) ──
     // v1.1 span detector, per critique: a SUSTAINED non-physiologic nocturnal dip
     // (≥~25 min) during sleep hours that is inconsistent with its surrounding 2-h
@@ -11880,6 +12225,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
     }
 
+    const secondIn = second.filter((x) => gF[x.i] !== FLAG.WARMUP && gF[x.i] !== FLAG.COMPRESSION);
+
     /* count gaps — BOTH gap classes count as gap/inactive time, so pctActive / gapMin keep their
        previous meaning exactly (only analyzability changes below).
        G3 (GX-1): a run of ONE cell used to count in `gapMin` and not in `gaps`, so a record of
@@ -11889,8 +12236,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       gapCells = 0,
       run = 0;
     const _isGap = (f) => f === FLAG.GAP || f === FLAG.GAP_LONG;
+    let heldCells = 0;
     for (let i = 0; i < N; i++) {
-      if (_isGap(gF[i])) {
+      if (gF[i] === FLAG.GAP && held[i]) heldCells++;
+      if (_isGap(gF[i]) && !held[i]) {
         run++;
         gapCells++;
       } else {
@@ -11934,6 +12283,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       gV,
       gF,
       N,
+      second: secondIn,
+      secondOut: second.length - secondIn.length,
+      // minutes filled between the readings of a stretch with a slower step; 0 = no such stretch
+      slowStepMin: cadence == null ? null : Math.round(heldCells * cadence),
       // §5.1 — null when the record fitted; an object naming what was dropped when it did not.
       // Absence of the field is not evidence of completeness for a consumer written before this.
       truncated,
@@ -13544,6 +13897,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        (an adapter's) stands when the caller passes none. */
     const _ow = opts.warmupMin == null || opts.warmupMin === '' ? null : +opts.warmupMin;
     const c = clean(_ow != null && isFinite(_ow) && _ow > 0 ? Object.assign({}, frame, { warmupMin: _ow }) : frame, progress);
+    const gV0 = c.second.map((x) => c.gV[x.i]);
     // sensor-bias calibration: shift the whole series by a lab-A1c-derived offset (mg/dL)
     if (biasOffset) {
       for (let i = 0; i < c.N; i++) c.gV[i] = Math.max(20, c.gV[i] + biasOffset);
@@ -13560,7 +13914,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // RAW means pre-CLEANING (warm-up, gaps, compression), not pre-absence: an absent reading is not
     // at the clip rail, and `Math.min` over a null reads 0, which is a floor no sensor reported.
     const clampSat = detectClampSaturation(frame.vMgdl);
-    const core = coreMetrics(ana.vals, _censoredIn(c, null), c.unit);
+    // the second pass of a repeated hour takes the same correction as the cell it shares
+    const secondV = c.second.map((x, q) => {
+      const d = c.gV[x.i] - gV0[q];
+      return Math.max(20, x.v + (Number.isFinite(d) ? d : biasOffset || 0)); // absence-ok: no lab calibration is a shift of nothing, and the result states the null offset
+    });
+    const core = coreMetrics(ana.vals.concat(secondV), _censoredIn(c, null), c.unit);
     /* GD-2 · a bridged short-gap cell (`FLAG.GAP`) is interpolated, and `_ana` admits it, so it sits inside
        `n`, the mean, the GMI and the TIR share. The record states how many of its `n` cells the sensor read
        and how many the bridge drew. Reduced coverage annotates: no figure changes, and a consumer reads the
@@ -13654,6 +14013,18 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          came from a producer that does not look; `[]` and a 0 count say the parser looked. */
       clockSeams: Array.isArray(frame.clockSeams) ? frame.clockSeams : null,
       duplicateStamps: frame.duplicateStamps || null,
+      // null when no hour repeats; else the readings that share a cell with the other pass
+      repeatedHour:
+        c.second.length || c.secondOut
+          ? {
+              readings: c.second.length,
+              leftOut: c.secondOut,
+              note: 'leftOut = readings on a cell that is a warm-up or a compression low. The compression detector reads one pass of the hour, so a compression low that is only in the other pass still counts.',
+              countedIn: 'mean, SD, CV, GMI, percentiles and time in range',
+              leftOutOf: 'variability, risk indices, events, day parts and the 24-h profile'
+            }
+          : null,
+      slowStepMin: c.slowStepMin,
       outOfRange:
         c.belowCells == null || c.aboveCells == null
           ? null
@@ -14356,6 +14727,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         // GZ-1 F2 · null = the producer never looked; [] = the parser found no change of stated offset
         clockSeams: r.clockSeams || null,
         duplicateStamps: r.duplicateStamps || null,
+        ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
+        ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
         outOfRangeNote:
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
@@ -14935,6 +15308,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         // GZ-1 F2 · null = the producer never looked; [] = the parser found no change of stated offset
         clockSeams: r.clockSeams || null,
         duplicateStamps: r.duplicateStamps || null,
+        ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
+        ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
         outOfRange: r.outOfRange || null,
         // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
@@ -15563,6 +15938,16 @@ window.evBadge = evBadge;
     // front of it ('cadence cadence-unmeasurable') stutters on every surface that uses it.
     return cadToken(r) || 'cadence ' + CAD_UNKNOWN;
   }
+  /* What the grid did that no count on the banner shows: two passes in one hour, and a slower step. */
+  function gridText(r) {
+    const rep = r && r.repeatedHour,
+      slow = r && r.slowStepMin;
+    return (
+      (rep
+        ? ` \u00b7 the clock repeats an hour: ${rep.readings} of its readings count in the mean and the time in range, and not in the day curve or the variability${rep.leftOut ? ` \u00b7 ${rep.leftOut} more are left out with a warm-up or a sensor artefact` : ''}`
+        : '') + (slow > 0 ? ` \u00b7 the sensor used a slower step for a part of the record: ${(slow / 60).toFixed(1)} h between its readings are filled` : '')
+    );
+  }
   function durText(r) {
     if (r && r.durDays != null) return r.durDays.toFixed(1) + ' days active';
     return 'active days withheld \u2014 ' + (cadToken(r) || CAD_UNKNOWN);
@@ -16158,7 +16543,8 @@ window.evBadge = evBadge;
     const pts = hourly.filter(agpColumnDrawn);
     if (pts.length < 4) return '<div style="padding:30px;text-align:center;color:var(--text3);font-size:12px">Not enough coverage across the 24-h clock to build an AGP envelope yet.</div>';
     const ymn = 40,
-      ymx = Math.max(260, Math.ceil((Math.max(...pts.map((b) => b.p90)) + 20) / 20) * 20);
+      // the highest edge that the chart draws; a column with no p90 gives its p75 or its median
+      ymx = Math.max(260, Math.ceil((pts.reduce((m, b) => Math.max(m, b.p90 ?? b.p75 ?? b.p50), 0) + 20) / 20) * 20);
     const sx = (h) => P.l + (h / 24) * (W - P.l - P.r);
     const sy = (v) => H - P.b - ((Math.min(ymx, Math.max(ymn, v)) - ymn) / (ymx - ymn)) * (H - P.t - P.b);
     /* R7 · a column holds the readings of its full width, so its percentiles draw at its MIDDLE. They
@@ -16166,18 +16552,24 @@ window.evBadge = evBadge;
     const mx = (b) => sx(b.h + 12 / hourly.length);
     /* A1 · a column with no median is a HOLE in the 24-h clock, and a path never crosses it: the band and
        the median break at each absent column, so no line is drawn through hours nobody measured. */
-    const runs = [];
-    let cur = [];
-    for (const b of hourly) {
-      if (agpColumnDrawn(b)) cur.push(b);
-      else if (cur.length) {
-        runs.push(cur);
-        cur = [];
+    const runsOf = (drawn) => {
+      const out = [];
+      let cur = [];
+      for (const b of hourly) {
+        if (drawn(b)) cur.push(b);
+        else if (cur.length) {
+          out.push(cur);
+          cur = [];
+        }
       }
-    }
-    if (cur.length) runs.push(cur);
+      if (cur.length) out.push(cur);
+      return out;
+    };
+    const runs = runsOf(agpColumnDrawn);
+    /* D11 · Low or High cells at an end of a column refuse its outer percentile. `sy(null)` is the floor of the
+       axis, so the band fell to 40 mg/dL there. A band breaks at each column that lacks one of its two edges. */
     const band = (key0, key1) =>
-      runs
+      runsOf((b) => agpColumnDrawn(b) && b[key0] != null && b[key1] != null)
         .map((run) => {
           const up = run.map((b) => mx(b).toFixed(1) + ' ' + sy(b[key1]).toFixed(1));
           const dn = run
@@ -16193,6 +16585,11 @@ window.evBadge = evBadge;
       .filter((run) => run.length === 1)
       .map((run) => `<circle cx="${mx(run[0]).toFixed(1)}" cy="${sy(run[0].p50).toFixed(1)}" r="2.4" fill="${C.teal}"/>`)
       .join('');
+    const noEdge = (b) => ['p10', 'p25', 'p75', 'p90'].filter((k) => b[k] == null);
+    const nCut = pts.filter((b) => noEdge(b).length).length;
+    const cutLine = nCut
+      ? `<div class="ctx-note">The band stops at ${nCut} of ${pts.length} half-hours. Low or High readings with no number fall there, so an edge of the band is not known.</div>`
+      : '';
     // Each column states its own n; an absent column is shaded and says so.
     const colW = (W - P.l - P.r) / hourly.length;
     const clock = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
@@ -16204,7 +16601,7 @@ window.evBadge = evBadge;
           ' · ' +
           (absent
             ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')'
-            : 'median ' + GluDisp.val(b.p50) + ' ' + GluDisp.label() + ' · n=' + b.n);
+            : 'median ' + GluDisp.val(b.p50) + ' ' + GluDisp.label() + ' · n=' + b.n + (noEdge(b).length ? ' · no ' + noEdge(b).join(', ') : ''));
         return `<rect x="${sx(b.h).toFixed(1)}" y="${P.t}" width="${colW.toFixed(1)}" height="${H - P.t - P.b}" fill="${absent ? C.axis : 'transparent'}" opacity="${absent ? '.14' : '1'}"><title>${tip}</title></rect>`;
       })
       .join('');
@@ -16225,7 +16622,7 @@ window.evBadge = evBadge;
       .map((v) => `<text x="${P.l - 6}" y="${(sy(v) + 3).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${GluDisp.tick(v)}</text>`)
       .join('')}
     ${[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => `<text x="${sx(h).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${xfmtHour(h)}</text>`).join('')}
-  </svg>`;
+  </svg>${cutLine}`;
   }
 
   /* A refusal states that nothing was drawn, and why. It is never an empty chart. */
@@ -16525,6 +16922,7 @@ window.evBadge = evBadge;
     REFUSED_WHY,
     cadState,
     cadText,
+    gridText,
     durText,
     activeText,
     signedText,
@@ -18907,7 +19305,7 @@ __require('glucodex-profile.js');
     }
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${r.tierLabel} recording</div>
-      <div class="ctx-why">${UI.durText(r)} · ${r.nReadings.toLocaleString()} readings${r.nBridged ? ` (${r.nBridged.toLocaleString()} of the analysed cells are bridged across short gaps)` : ''} · ${UI.cadText(r)} · ${r.pctActive}% sensor active</div></div>
+      <div class="ctx-why">${UI.durText(r)} · ${r.nReadings.toLocaleString()} readings${r.nBridged ? ` (${r.nBridged.toLocaleString()} of the analysed cells are bridged across short gaps)` : ''} · ${UI.cadText(r)} · ${r.pctActive}% sensor active${UI.gridText(r)}</div></div>
       <div class="ctx-conf ${tierColor}">${r.tierMsg}</div>
     </div>${notes}${calibNote}`;
     $('ctxBanner').style.display = 'flex';
@@ -18982,14 +19380,14 @@ __require('glucodex-profile.js');
       });
     const items = personalized.concat([
       { l: 'Mean glucose', v: window.GluDisp.val(r.mean), sub: window.GluDisp.label(), s: bandOf('mean', r.mean) },
-      { l: 'Time in Range', v: UI.pctText(r.tir.tir), sub: window.GluDisp.range(70, 180) + ' · goal >70', s: sevTIR(r.tir.tir) },
-      { l: 'Tight Range', v: UI.pctText(r.titr), sub: window.GluDisp.range(70, 140) + ' · 2023 target', s: UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')) },
+      { l: 'Time in Range', v: UI.pctText(r.tir.tir), sub: window.GluDisp.range(70, 180) + ' · standard adult goal >70', s: sevTIR(r.tir.tir) },
+      { l: 'Tight Range', v: UI.pctText(r.titr), sub: window.GluDisp.range(70, 140) + ' · colour steps are ours', s: UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')) },
       {
         l: 'Time Below',
         v: UI.pctText(below == null ? null : +below.toFixed(1)),
         /* §∅ (task 32) — the goal of the STATED therapy, or the stricter bound with "therapy not set"
            beside it. Never a therapy goal presented as one this user stated. */
-        sub: window.GluDisp.cmp('<', 70) + ' · goal <' + r.hypoGoalInForce + (r.hypoGoalBasis === 'unstated' ? ' (therapy not set)' : ''),
+        sub: window.GluDisp.cmp('<', 70) + ' · standard adult goal <' + r.hypoGoalInForce + (r.hypoGoalBasis === 'unstated' ? ' (therapy not set)' : ''),
         s: window.GlucoRegistry.belowBand(r.tir.tbr1, r.tir.tbr2, r.hypoGoalInForce)
       },
       {
@@ -19023,7 +19421,7 @@ __require('glucodex-profile.js');
       {
         l: '% Sensor active',
         v: r.pctActive + '%',
-        sub: r.nGaps ? r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's') + ' · ' + r.gapMin + ' min' : 'continuous',
+        sub: r.nGaps ? r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's') + ' · ' + (r.gapMin == null ? UI.cadText(r) : r.gapMin + ' min') : 'continuous',
         s: r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad'
       }
     ]);
@@ -19166,12 +19564,17 @@ __require('glucodex-profile.js');
 
   function renderQuality(r) {
     const agpOk = r.pctActive >= 70;
+    /* §∅ (board #29542) · with no measured rate each figure in minutes is null: a dash with no grade, and
+       the reason of the rate beside it. `null > 0` is false, so the old test graded the absence `ok`. */
+    const minGrade = (m) => (m == null ? 'neutral' : m > 0 ? 'warn' : 'ok');
+    const minText = (m) => (m == null ? '—' : m + 'm');
+    const noMin = (m) => (m == null ? ' · ' + UI.cadText(r) : '');
     $('qualityCard').innerHTML = `
     <div class="q-grid">
       <div class="q-stat">${evBadge('Sensor active')}<div class="q-val ${r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad'}">${r.pctActive}%</div><div class="q-lbl">Sensor active</div><div class="q-sub">AGP needs ≥70%</div></div>
       <div class="q-stat"><div class="q-val neutral">${UI.activeText(r)}</div><div class="q-lbl">${evBadge('Active time')}Active time</div><div class="q-sub">${r.activeMin == null ? UI.cadText(r) + ' · minutes need a measured rate' : `of ${(r.spanMin / 1440).toFixed(1)}d span${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}`}</div></div>
-      <div class="q-stat"><div class="q-val ${r.warmupMin > 0 ? 'warn' : 'ok'}">${r.warmupMin}m</div><div class="q-lbl">${evBadge('Warm-up suppressed')}Warm-up suppressed</div><div class="q-sub">declared sensor starts only</div></div>
-      <div class="q-stat"><div class="q-val ${r.compMin > 0 ? 'warn' : 'ok'}">${r.compMin}m</div><div class="q-lbl">${evBadge('Compression lows')}Compression lows</div><div class="q-sub">flagged · not deleted${r.compDayCandidates && r.compDayCandidates.count ? ` · ${r.compDayCandidates.count} daytime candidate${r.compDayCandidates.count === 1 ? '' : 's'}, still counted` : ''}</div></div>
+      <div class="q-stat"><div class="q-val ${minGrade(r.warmupMin)}">${minText(r.warmupMin)}</div><div class="q-lbl">${evBadge('Warm-up suppressed')}Warm-up suppressed</div><div class="q-sub">declared sensor starts only${noMin(r.warmupMin)}</div></div>
+      <div class="q-stat"><div class="q-val ${minGrade(r.compMin)}">${minText(r.compMin)}</div><div class="q-lbl">${evBadge('Compression lows')}Compression lows</div><div class="q-sub">flagged · not deleted${noMin(r.compMin)}${r.compDayCandidates && r.compDayCandidates.count ? ` · ${r.compDayCandidates.count} daytime candidate${r.compDayCandidates.count === 1 ? '' : 's'}, still counted` : ''}</div></div>
     </div>
     ${!agpOk ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Sensor active ${r.pctActive}%</b> — below the 70% AGP-validity floor over this period. Percentile bands and time-in-range are computed on the usable signal only; treat them as indicative.</div>` : ''}
     ${r.clampSat && r.clampSat.detected == null ? `<div class="q-note"><b>Clip check not run.</b> ${r.clampSat.reason === 'no-spread' ? 'Every reading has the same value' : 'The record has too few readings'}, so a pile-up at a device limit cannot be told from the data.</div>` : ''}
@@ -19201,7 +19604,8 @@ __require('glucodex-profile.js');
   function renderAGP(r) {
     $('tirBody').innerHTML =
       UI.tirBar(r.tir, r.nTir, r.nBridged) +
-      `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
+      `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr == null ? 'inherit' : r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${UI.pctText(r.titr)}</b> — a narrower range than the standard 70–180 (${UI.pctText(r.tir.tir)} there). This page cites no goal for it: the colour steps at 50 and 30 are from this page.</div>` +
+      `<div class="q-note" style="margin-top:10px">The goals on this page are the <b>standard adult goals</b> for type 1 and type 2 diabetes (Battelino 2019). Pregnancy, and older or high-risk adults, have other goals.</div>`;
     $('agpBody').innerHTML =
       `<div class="mini-h">Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter(UI.agpColumnDrawn).length + ' of ' + r.hourly.length + ' half-hour columns hold ' + UI.AGP_MIN_COLUMN_N + '+ readings' : ''}</span></div>` +
       UI.agpChart(r.hourly, { W: 720, H: 230 }) +
@@ -19601,6 +20005,8 @@ __require('glucodex-profile.js');
     return { hypos: kept, nInEcgNight: kept.length, nOutsideEcgNight: stamped.length - kept.length, nUnstamped: hypos.length - stamped.length, reason: null };
   }
 
+  /* The one cause of a null night risk: `computeFusion` needs more than 10 usable readings of these hours. */
+  const NO_NIGHT_RISK = '10 or fewer readings from 00:00 to 06:00';
   function computeFusion(r, json) {
     const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
     // ── pull autonomic-risk inputs (priority order, defensive across schema versions) ──
@@ -19862,6 +20268,7 @@ __require('glucodex-profile.js');
         const h = new Date(r.series.gT[i]).getUTCHours();
         if (h < 6) nv.push(r.series.gV[i]);
       }
+      // `NO_NIGHT_RISK` names this floor on the page
       if (nv.length > 10) {
         const m = DSP._mean(nv);
         nightCV = +((DSP._std(nv, m) / m) * 100).toFixed(1);
@@ -20030,7 +20437,7 @@ __require('glucodex-profile.js');
         : ''
     }
     <div class="gang-summary">
-      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ nocturnal_glucose_risk</b> ${f.nocturnalGlucoseRisk}</div>
+      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ nocturnal_glucose_risk</b> ${f.nocturnalGlucoseRisk == null ? '— · ' + NO_NIGHT_RISK : f.nocturnalGlucoseRisk}</div>
       <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> — · one ECG night gives no correlation</div>
       <div class="gang-pill">producer-side</div>
     </div>
@@ -20065,7 +20472,7 @@ __require('glucodex-profile.js');
         return `<div class="gang-ev ${cls}"><span class="ge-t">${e.t}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${meta}</span><span class="ge-conf">conf ${e.conf}</span></div>`;
       })
       .join('')}${ev.length > 160 ? `<div class="gang-more">+ ${ev.length - 160} more in JSON export</div>` : ''}</div>
-    <div class="q-note">Canonical bus shape: <code>{ "t":"${ev[0] ? ev[0].t : '02:14:31'}", "impulse":"glucose_excursion", "node":"GlucoDex", "conf":${ev[0] ? ev[0].conf : 0.8} }</code>. Glucose values in <code>meta</code> mirror the raw <code>ganglior.node-export</code> — always <b>mg/dL</b>, independent of the display toggle. GlucoDex is both <b>producer</b> (glucose events) and <b>consumer</b> (it ingests ECGDex exports) — the only node in the fleet that closes a bidirectional handshake.</div>`;
+    <div class="q-note">Canonical bus shape: <code>${ev[0] ? `{ "t":"${ev[0].t}", "impulse":"${ev[0].impulse}", "node":"GlucoDex", "conf":${ev[0].conf} }` : '{ "t":time, "impulse":name, "node":"GlucoDex", "conf":confidence }'}</code>. Glucose values in <code>meta</code> mirror the raw <code>ganglior.node-export</code> — always <b>mg/dL</b>, independent of the display toggle. GlucoDex is both <b>producer</b> (glucose events) and <b>consumer</b> (it ingests ECGDex exports) — the only node in the fleet that closes a bidirectional handshake.</div>`;
     $('gangSection').style.display = 'block';
   }
 
@@ -20079,7 +20486,14 @@ __require('glucodex-profile.js');
       // §∅ — the VALUE cell is the figure or the state word; the note cell names the node's token.
       ['Active duration', r.durDays == null ? UI.activeText(r) : r.durDays.toFixed(1), r.durDays == null ? '—' : 'days', '—', 'neutral', UI.cadText(r)],
       ['Sensor active', r.pctActive, '%', '≥70', r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad', 'AGP validity floor'],
-      ['Compression flagged', r.compMin, 'min', '—', r.compMin > 0 ? 'warn' : 'ok', 'Positional nocturnal artifact · held out of TBR'],
+      [
+        'Compression flagged',
+        r.compMin,
+        'min',
+        '—',
+        r.compMin == null ? 'neutral' : r.compMin > 0 ? 'warn' : 'ok',
+        'Positional nocturnal artifact · held out of TBR' + (r.compMin == null ? ' · ' + UI.cadText(r) : '')
+      ],
       [
         'Data confidence',
         r.dataQualityConf == null ? '—' : r.dataQualityConf,
@@ -20095,8 +20509,8 @@ __require('glucodex-profile.js');
       ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI'],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
-      ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range'],
-      ['TITR 70–140', r.titr, '%', '—', UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')), 'Time in tight range (2023 consensus)'],
+      ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range · standard adult goal'],
+      ['TITR 70–140', r.titr, '%', '—', UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')), 'Time in tight range · the colour steps are from this page'],
       /* the goal is for all time below 70, so this row takes the band of the sum, as the Time Below card does */
       [
         'TBR 54–69',
@@ -20280,7 +20694,7 @@ __require('glucodex-profile.js');
                   ]
                 ]
               : []),
-            ['→ nocturnal_glucose_risk', f.nocturnalGlucoseRisk, '0–1', '—', 'neutral', 'Producer-side value'],
+            ['→ nocturnal_glucose_risk', f.nocturnalGlucoseRisk, '0–1', '—', 'neutral', f.nocturnalGlucoseRisk == null ? 'No value: ' + NO_NIGHT_RISK : 'Producer-side value'],
             ['→ glucose_autonomic_correlation', '—', '−1..1', '—', 'neutral', 'One ECG night gives no correlation · the event carries the concordance word']
           ]
         : [])
