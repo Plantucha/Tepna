@@ -1216,7 +1216,7 @@ function buildFullMetricsTable(n) {
       _oxyFmt(n.odi4.rate, 1),
       '/h',
       '<5',
-      _oxyOdiShownBand(n.odi4) == null ? '' : _oxySev(5, 15, n.odi4.rate, true),
+      { good: 'ok', warn: 'warn', bad: 'bad' }[_oxyAdult(_oxyOdiShownBand(n.odi4), null)] || '',
       [n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop'].concat(oxyFallsLeftOut(n.odi4)).join(' · ')
     );
   }

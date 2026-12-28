@@ -118367,10 +118367,16 @@
       // the table of all metrics
       var status = (o, label) => (rowOf(table(night(o)), label) || [])[3];
       T.eq(
-        'ODI-4 in the table: OK below 5, a warning below 15, and a flag above',
-        [4.9, 5.1, 14.9, 15.1].map((v) => status({ odi4: { rate: v, count: 40 } }, 'ODI-4')),
+        'ODI-4 in the table: OK below 5, a warning from 5, and a flag from 15',
+        [4.9, 5, 14.9, 15].map((v) => status({ odi4: { rate: v, count: 40 } }, 'ODI-4')),
         ['OK', 'WATCH', 'WATCH', 'FLAG']
       );
+      var was = env.swapUpClassOk(() => false);
+      try {
+        T.eq('…and no status below 18, where the page gives no class', status({ odi4: { rate: 15, count: 40 } }, 'ODI-4'), '—');
+      } finally {
+        env.swapUpClassOk(was);
+      }
       T.eq(
         'VO₂ in the table: from 42 is OK, from 35 is a warning',
         [42, 41.9, 35, 34.9].map((v) => status({ vo2est: { vo2est: v } }, 'VO₂max estimate')),
@@ -118653,7 +118659,7 @@
         return (hit.match(/nr-kpi-val ([a-z-]*)/) || [])[1];
       };
       var odiRow = (rate) => kpi(M.row(night((n) => Object.assign(n.odi4, { rate: rate, artifactExcluded: 0, fastFall: 0 }))), 'ODI-4');
-      T.eq('the ODI-4 of the row has the colour of its band', [1, 10, 40].map(odiRow), ['ok', 'warn', 'bad']);
+      T.eq('the ODI-4 of the row has the colour of its band, at each limit', [4.9, 5, 14.9, 15].map(odiRow), ['ok', 'warn', 'warn', 'bad']);
       var chip = (change) => (M.row(night(change)).match(/<span class="nr-chip[^>]*title="([^"]*)"[^>]*>(?:(?!nr-chip)[\s\S])*?chip-label">RMSSD</) || [])[1] || '';
       var noRmssd = function (n) {
         n.hrAdv.rmssd = null;
