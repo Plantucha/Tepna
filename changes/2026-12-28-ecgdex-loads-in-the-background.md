@@ -14,3 +14,5 @@ No result of one recording changes. When the browser cannot run the analysis in 
 Motion, heart rate and RR files now stay with the ECG file that they came with. Before, the files of a second night also went to the night on the page. That night then lost its body positions.
 
 Before, the made-up files of a synthetic recording also went to the next real recording.
+
+A file that you load on its own now goes to one recording. Its time stamps decide. When it does not overlap the night on the page, its card says that it waits for its ECG file. A file with no time stamps goes to the night on the page. A click on a night in the list no longer gives its files to the next recording.

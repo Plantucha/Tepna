@@ -607,12 +607,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // floating wall-clock, a missing stamp stays null). The old app-local parseRows used a locale
   // Date-parse (viewer-timezone-dependent) and loadDeviceHR fabricated a wall-clock now() for a stampless row, both
   // diverging from the twins the Unifier/OverDex routed path already calls. ONE parser now, no fork.
-  /* WHICH RECORDING A COMPANION BELONGS TO. A file from a drop with an ECG belongs to that ECG (`job`),
-     and it ends with it when that ECG fails. A file that comes alone goes to the ECG that loads now. With
-     none it goes to the recording on the page, and it waits in the slots for the next one. `c.data` is
-     what the graft takes, and `c.attach` writes the same on a finished result. */
+  /* WHICH RECORDING A COMPANION BELONGS TO. One file belongs to one recording. A file from a drop with an
+     ECG belongs to that ECG (`job`), and it ends with it when that ECG fails. A file that comes alone goes
+     to the ECG that loads now. With none, its time stamps decide: it goes to the recording on the page, or
+     it waits in the slots for its own ECG. `c.data` is what the graft takes, `c.attach` writes the same on
+     a finished result, and `c.say` is the text of its load card. */
   /** @type {any} */
   let _running = null; // an analysis with no queue entry: a made-up recording
+  const _waitSay = new WeakMap(); // rows that wait → the text of their load card, for the time when they are taken
   function _companion(c, job) {
     c.own = !!job;
     const at = job || _loadQueue[0] || _running;
@@ -620,11 +622,24 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       (at.files = at.files || []).push(c);
       return;
     }
-    if (!at) _park(c.data);
     const r = at ? at.result : RESULT;
-    if (!r) return;
+    const rows = c.data.deviceRR || c.data.deviceHR || c.data.deviceACC;
+    if (!r || (!at && _apart(rows, r))) {
+      _park(c.data);
+      if (r) setLoad(c.say[0], c.say[1] + ' · waits for its ECG file');
+      if (r) _waitSay.set(rows, c.say);
+      return;
+    }
     _sqReady.delete(r); // the table of the worker is older than this file
     c.attach(r, r === RESULT);
+  }
+  /* true when both sides carry time stamps and no moment is in both. With no stamp there is no answer. */
+  function _apart(rows, r) {
+    const t = rows._relBase ? [] : rows.filter((o) => o.tsMs != null);
+    const end = DSP.axisEndSec(r);
+    if (!t.length || r.t0Ms == null || end == null) return false;
+    const last = Math.max(r.t0Ms + end * 1000, r.endEpochMs == null ? r.t0Ms : r.endEpochMs);
+    return t[t.length - 1].tsMs < r.t0Ms || t[0].tsMs > last;
   }
   function _park(d) {
     if (d.deviceRR) DEVICE_RR = d.deviceRR;
@@ -653,12 +668,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         showErr('No RR values parsed from file' + _dropNote(out) + '.');
         return;
       }
-      setLoad('rr', '✓ ' + out.length.toLocaleString() + ' RR beats loaded' + _dropNote(out));
+      const say = ['rr', '✓ ' + out.length.toLocaleString() + ' RR beats loaded' + _dropNote(out)];
+      setLoad(say[0], say[1]);
       const attach = (r, draw) => {
         r.deviceRR = out;
         if (draw) renderValidation(r);
       };
-      _companion({ data: { deviceRR: out }, attach }, job);
+      _companion({ data: { deviceRR: out }, attach, say }, job);
     };
     fr.readAsText(file);
   }
@@ -676,12 +692,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         showErr('No HR values parsed from file' + _dropNote(out) + '.');
         return;
       }
-      setLoad('hr', '✓ ' + out.length.toLocaleString() + ' HR samples loaded' + _dropNote(out));
+      const say = ['hr', '✓ ' + out.length.toLocaleString() + ' HR samples loaded' + _dropNote(out)];
+      setLoad(say[0], say[1]);
       const attach = (r, draw) => {
         r.deviceHR = out;
         if (draw) renderHRValidation(r);
       };
-      _companion({ data: { deviceHR: out }, attach }, job);
+      _companion({ data: { deviceHR: out }, attach, say }, job);
     };
     fr.readAsText(file);
   }
@@ -715,7 +732,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
-      setLoad('acc', '✓ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded');
+      const say = [
+        'acc',
+        '✓ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded'
+      ];
+      setLoad(say[0], say[1]);
       const attach = (r, draw) => {
         /* A STAMPLESS twin result is relative-from-0 (+_relBase); re-base onto the recording's t0Ms, as
            the old loader did (Clock Contract §2.6 — never fabricate a now() anchor). Inert when the twin
@@ -759,7 +780,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            `_sqObject` returns that object unchanged. */
         renderQuality(r);
       };
-      _companion({ data: { deviceACC: out, accFs: fs }, attach }, job);
+      _companion({ data: { deviceACC: out, accFs: fs }, attach, say }, job);
     };
     fr.readAsText(file);
   }
@@ -791,7 +812,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          DEVICE, so two nights from the same H10 share it exactly. The decision now lives in the DSP
          as a pure function (ECGDSP.planCompanionGraft) so it can be gated at all; this handler keeps
          only the DOM-side work and the re-base, then releases whatever was taken. */
-      for (const c of (at.files || []).splice(0)) _park(c.data); // what this recording already has goes before an older file
+      // a file that waits for another night stays in its slot, and what this recording already has goes first
+      const wait = {};
+      if (DEVICE_RR && _apart(DEVICE_RR, rec)) wait.deviceRR = DEVICE_RR;
+      if (DEVICE_HR && _apart(DEVICE_HR, rec)) wait.deviceHR = DEVICE_HR;
+      if (DEVICE_ACC && _apart(DEVICE_ACC, rec)) Object.assign(wait, { deviceACC: DEVICE_ACC, accFs: ACC_FS });
+      if (wait.deviceRR) DEVICE_RR = null;
+      if (wait.deviceHR) DEVICE_HR = null;
+      if (wait.deviceACC) DEVICE_ACC = ACC_FS = null;
+      for (const c of (at.files || []).splice(0)) _park(c.data);
       const _cg = DSP.planCompanionGraft({ deviceRR: DEVICE_RR, deviceHR: DEVICE_HR, deviceACC: DEVICE_ACC, accFs: ACC_FS }, rec);
       if (_cg.graft.deviceRR) rec.deviceRR = _cg.graft.deviceRR;
       if (_cg.graft.deviceHR) rec.deviceHR = _cg.graft.deviceHR;
@@ -811,6 +840,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       DEVICE_HR = _cg.remaining.deviceHR;
       DEVICE_ACC = _cg.remaining.deviceACC;
       ACC_FS = _cg.remaining.accFs;
+      _park(wait);
+      for (const rows of [_cg.graft.deviceRR, _cg.graft.deviceHR, _cg.graft.deviceACC]) {
+        const say = rows && _waitSay.get(rows);
+        if (say) setLoad(say[0], say[1]); // its card no longer says that it waits
+      }
       clearAlerts();
       const live = () => gen === _clearGen && (!job || _jobLive(job));
       const onFail = (/** @type {any} */ err) => {
@@ -3698,11 +3732,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!r) return;
     activeKey = key;
     RESULT = r;
-    // restore this recording's own device-lane attachments (per-recording, not global)
-    DEVICE_RR = r.deviceRR || null;
-    DEVICE_HR = r.deviceHR || null;
-    DEVICE_ACC = r.deviceACC || null;
-    ACC_FS = r.accFs || null;
+    // `r` holds its own device files. The slots hold only a file that waits for its ECG, so a click leaves them.
     renderAll(r);
     renderRecSwitcher();
     renderCrossNight();

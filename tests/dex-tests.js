@@ -79638,7 +79638,7 @@
       T.ok('the table re-render follows the attach, so it reads the new stream', table > attach && attach >= 0, 'attach@' + attach + ' table@' + table);
       T.ok('the table re-render follows the panel re-render, so both describe one RESULT', table > panel && panel >= 0, 'panel@' + panel + ' table@' + table);
       var ifR = body.lastIndexOf('const attach = (r, draw) => {', attach),
-        hand = body.indexOf(', attach }, job);', table);
+        hand = body.indexOf(', attach, say }, job);', table);
       T.ok('the table re-render sits inside the same `attach` as the write, and the loader hands it over', ifR >= 0 && table > ifR && hand > table, 'attach@' + ifR + ' handed@' + hand);
       T.ok('…which a page with a result calls with the drawing on', /c\.attach\(r, r === RESULT\);/.test(app));
       var sq = dsp.slice(dsp.indexOf('function ecgSignalQuality'), dsp.indexOf('function ecgSignalQuality') + 12000);
@@ -107815,11 +107815,12 @@
         c = app.indexOf('  function runPipeline('),
         d = app.indexOf('\n  }\n', c) + 5,
         fin = (app.match(/\n {2}function _jobLive\([\s\S]*?\n {2}\}\n {2}function _finishJob\([\s\S]*?\n {2}\}\n/) || [''])[0],
+        pick = (app.match(/\n {2}function selectRecording\([\s\S]*?\n {2}\}\n/) || [''])[0],
         q = app.match(/_laneStop\(\);\n( {4}_running = null;\n)/);
-      T.ok('the loaders, the pipeline and the clear lines are extractable', a > 0 && b > a && c > b && d > c && !!q && !!fin, [a, b, c, d, !!q].join());
-      if (!(a > 0 && b > a && c > b && d > c && q && fin && ECG)) return;
+      T.ok('the loaders, the pipeline and the clear lines are extractable', a > 0 && b > a && c > b && d > c && !!q && !!fin && !!pick, [a, b, c, d, !!q].join());
+      if (!(a > 0 && b > a && c > b && d > c && q && fin && pick && ECG)) return;
       var world = function () {
-        var w = { drew: [], readers: [], runs: [], sq: new WeakMap(), errs: [] };
+        var w = { drew: [], readers: [], runs: [], sq: new WeakMap(), errs: [], card: {}, at: null };
         var F = function () {
           w.readers.push(this);
         };
@@ -107829,24 +107830,35 @@
             w.drew.push(n);
           };
         };
+        // rows with real stamps, first and last; the null row stands for a stamp that did not read
+        var stamped = function () {
+          return [{ tsMs: null }, { tsMs: w.at[0] }, { tsMs: w.at[1] }];
+        };
         var deps = {
           FileReader: F,
           DSP: {
             planCompanionGraft: ECG.planCompanionGraft,
             parseDeviceRR: function () {
-              return [800, 810];
+              return w.at ? stamped() : [800, 810];
             },
             parseDeviceHR: function () {
-              return [{ tsMs: 1, hr: 60 }];
+              return w.at ? stamped() : [{ tsMs: null, hr: 60 }];
             },
             parseDeviceACC: function () {
+              if (w.at) return { acc: stamped(), accFs: 26 };
               var acc = [{ tsMs: 5, x: 0, y: 0, z: 1000 }];
               acc._relBase = true;
               return { acc: acc, accFs: 26 };
             },
+            axisEndSec: ECG.axisEndSec,
             fsReadable: String
           },
-          setLoad: function () {},
+          setLoad: function (k, m) {
+            w.card[k] = m;
+          },
+          renderAll: note('page'),
+          renderRecSwitcher: note('list'),
+          renderCrossNight: note('nights'),
           _dropNote: function () {
             return '';
           },
@@ -107882,7 +107894,8 @@
             '\n' +
             app.slice(c, d) +
             fin +
-            '\nreturn { queue: _loadQueue,  rr: loadDeviceRR, hr: loadDeviceHR, acc: loadDeviceACC, run: runPipeline, result: function () { return RESULT; }, slots: function () { return [DEVICE_RR, DEVICE_HR, DEVICE_ACC]; }, clear: function () { _clearGen++; RESULT = null; _loadQueue.length = 0; ' +
+            pick +
+            '\nreturn { select: selectRecording, queue: _loadQueue,  rr: loadDeviceRR, hr: loadDeviceHR, acc: loadDeviceACC, run: runPipeline, result: function () { return RESULT; }, slots: function () { return [DEVICE_RR, DEVICE_HR, DEVICE_ACC]; }, clear: function () { _clearGen++; RESULT = null; _loadQueue.length = 0; ' +
             q[1] +
             ' } };'
         ).apply(
@@ -108011,6 +108024,72 @@
         T.eq(n + ' · alone, during an analysis of the queue: the page does not have it yet', f in G, false);
         g.runs[1].fail(new Error('no beats'));
         T.ok(n + ' · alone, and that analysis fails: the page takes it', !!G[f]);
+
+        /* A file that comes alone, when no ECG loads: its stamps decide. Night A runs from 1,000 s to 1,100 s. */
+        var night = function (t0) {
+          return { t0Ms: t0, durSec: 100, deviceKey: null };
+        };
+        var IN_A = [1050000, 1090000],
+          IN_B = [5000000, 5090000];
+        var load = function (p, t0) {
+          var rec = night(t0),
+            r = night(t0);
+          p.api.run(rec);
+          if (rec[f]) r[f] = rec[f];
+          p.runs[p.runs.length - 1].done(r, 'page');
+          return r;
+        };
+        var first = function (r) {
+          return r[f] ? r[f][1].tsMs : null;
+        };
+        var one = function (at) {
+          var p = world();
+          p.A = load(p, 1000000);
+          p.at = at;
+          p.drew = [];
+          p.file(n);
+          return p;
+        };
+        var ov = one(IN_A);
+        T.eq(n + ' · alone, overlaps the page: the page takes it, and it does not wait', [first(ov.A), ov.drew[0], ov.api.slots()], [IN_A[0], n, [null, null, null]]);
+        T.eq(n + ' · …and the ECG of B alone has none', first(load(ov, 5000000)), null);
+        var no = one(IN_B);
+        T.eq(n + ' · alone, no overlap: the page does not change', [first(no.A), no.drew], [null, []]);
+        T.ok(n + ' · …its card says that it waits', / · waits for its ECG file$/.test(no.card[n]), no.card[n]);
+        T.eq(n + ' · …a third night does not take it', first(load(no, 9000000)), null);
+        no.api.select('1000000');
+        T.ok(n + ' · …a click on A does not lose it', no.api.result() === no.A);
+        T.eq(n + ' · …and the ECG of B takes it', first(load(no, 5000000)), IN_B[0]);
+        T.ok(n + ' · …then its card says loaded, and no longer that it waits', / loaded$/.test(no.card[n]), no.card[n]);
+        T.eq(n + ' · …and it waits no more', no.api.slots(), [null, null, null]);
+        [
+          ['just before', [900000, 999999], true],
+          ['up to the first moment', [900000, 1000000], false],
+          ['from the last moment', [1100000, 1200000], false],
+          ['just after', [1100001, 1200000], true]
+        ].forEach(function (row) {
+          T.eq(n + ' · edge · ' + row[0], first(one(row[1]).A) === null, row[2]);
+        });
+        var un = one(null);
+        T.eq(n + ' · alone, no stamp: the page takes it, and it does not wait', [!!un.A[f], un.api.slots()], [true, [null, null, null]]);
+        var ck = world(),
+          CA = night(1000000);
+        CA[f] = [{ tsMs: null }, { tsMs: IN_A[0] }, { tsMs: IN_A[1] }];
+        ck.api.run(night(1000000));
+        ck.runs[0].done(CA, 'page');
+        ck.api.select('1000000');
+        T.eq(n + ' · a click on A in the list, then the ECG of B alone: B has none', [ck.drew.indexOf('list') >= 0, first(load(ck, 5000000))], [true, null]);
+        var em = world();
+        em.at = IN_B;
+        em.file(n);
+        T.eq(n + ' · no recording on the page: the file waits for its ECG', first(load(em, 5000000)), IN_B[0]);
+        // `durSec` counts active seconds, so after a hole the recording ends later than start + `durSec`
+        var hole = world(),
+          late = Object.assign(night(1000000), { endEpochMs: 1500000 });
+        hole.at = [1400000, 1450000];
+        hole.file(n);
+        hole.api.run(late);
+        T.eq(n + ' · a file after a hole, before the end of the recording, belongs to it', first(late), 1400000);
       });
     });
     /* ══ THE LOAD QUEUE MOVES ON AFTER EACH END OF A LOAD (Shrike EQ-1; board #25869, #25883) ═════════
@@ -108041,13 +108120,14 @@
         '_jobLive',
         '_finishJob',
         '_companion',
+        '_apart',
         '_park',
         '_handBack',
         'resetAll'
       ];
       var parts = names.map(lift);
       T.ok(
-        'the thirteen functions are extractable',
+        'the fourteen functions are extractable',
         parts.every(Boolean),
         'missing: ' +
           names
@@ -108058,11 +108138,11 @@
       );
       if (!parts.every(Boolean)) return;
       // a reset is its queue lines: the rest of resetAll clears cards that this realm does not have
-      var clear = (parts[12].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];\n {4}_clearGen\+\+;/) || [null])[0];
+      var clear = (parts[13].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];\n {4}_clearGen\+\+;/) || [null])[0];
       T.ok('the queue lines of resetAll are extractable', !!clear, 'an anchor moved — re-read resetAll');
       if (!clear) return;
       var body = parts
-        .slice(0, 12)
+        .slice(0, 13)
         .join('\n')
         .replace('async function _loadDrop', 'function* _dropSteps')
         .replace(/\bawait /g, 'yield ');
@@ -108268,7 +108348,7 @@
         w.api = new Function(
           keys.join(','),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0,\n' +
-            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false, _running = null;\n' +
+            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false, _running = null, _waitSay = new WeakMap();\n' +
             body +
             '\nfunction reset() {' +
             clear +
@@ -108465,7 +108545,7 @@
           var rows = [1, 2, 3];
           var api = new Function(
             'FileReader,DSP,showErr,setLoad,_dropNote',
-            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, _loadQueue = [], _running = null;\n' +
+            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, _loadQueue = [], _running = null, _waitSay = new WeakMap();\n' +
               lift('_companion') +
               lift('_park') +
               src
