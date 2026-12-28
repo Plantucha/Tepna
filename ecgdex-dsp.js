@@ -4198,9 +4198,10 @@
        decision reads the hole. The cause is `dropout` where the span holds one, and `settling-edge` at the start of a cut record. A hole at the
        end of the night has no 72 s before it: the search treats that place as the end of the record. */
     /* The settle floor cut the start of the record, and the clock of the beats keeps running through it.
-       So the seconds before the first beat are the floor and no dropout, unless the first beat is late. */
+       So a hole that ends within 10 s of the cut is the floor. A later second of the hole gives the
+       cause, because noise or a dropout can follow the cut directly (Tern #30310). */
     const cutSec = (marks && marks.edgeSec) || 0; // absence-ok: a record with no cut start has no edge
-    const edgeTo = cutSec > 0 && tt[0] - cutSec <= GAP_S ? tt[0] : -1;
+    const edgeTo = cutSec > 0 ? cutSec + GAP_S : -1;
     /** @type {{ from: number, to: number, reason: string }[]} */
     const skipped = [];
     for (let s = 0; s < M; s++) {
@@ -4208,7 +4209,9 @@
       const last = skipped[skipped.length - 1];
       if (last && last.to === s - 1) last.to = s;
       else skipped.push({ from: s, to: s, reason: s <= edgeTo ? 'settling-edge' : 'untrusted-beats' });
-      if (lost[s] && s > edgeTo) skipped[skipped.length - 1].reason = 'dropout';
+      const now = skipped[skipped.length - 1];
+      if (s > edgeTo && lost[s]) now.reason = 'dropout';
+      else if (s > edgeTo && !covered[s] && now.reason === 'settling-edge') now.reason = 'untrusted-beats';
     }
     if (span && span[1] - tEnd > GAP_S) skipped.push({ from: M, to: Math.floor(span[1]), reason: tailSec < span[1] - tEnd ? 'dropout' : 'untrusted-beats' });
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's

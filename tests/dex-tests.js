@@ -228476,7 +228476,24 @@
       cutAt.drops.unshift([0, cutAt.span[0]]); // the analysis lists the time before the first beat with the dropouts
       T.eq('SETTLE · the cut start is the settling edge, and the hole after it is a dropout', spans(search(cutAt, null, 139.5)), '0-178 settling-edge,4928-5337 dropout');
       T.eq('SETTLE · CONTROL · with no cut the same start is a dropout', spans(search(cutAt)), '0-178 dropout,4928-5337 dropout');
-      T.eq('SETTLE · a first beat more than 10 s after the cut keeps its own cause', spans(search(cutAt, null, 129)), '0-178 dropout,4928-5337 dropout');
+      // Tern #30310 · what follows the cut directly keeps its own name
+      var afterCut = function (o, first) {
+        var x = night(Object.assign({ lead: 139.5 }, o));
+        x.drops.unshift([0, first == null ? x.span[0] : first]);
+        return spans(search(x, null, 139.5));
+      };
+      var removed = function (from, to) {
+        return function (t) {
+          return t > from && t < to;
+        };
+      };
+      T.eq('SETTLE · the cut only', afterCut({}), '0-177 settling-edge');
+      T.eq('SETTLE · beats removed from 150 s to 600 s, directly after the cut, are the cause', afterCut({ drop: removed(150, 600) }), '0-637 untrusted-beats');
+      T.eq('SETTLE · each beat removed from the cut to 440 s: no dropout', afterCut({ drop: removed(-1, 440) }), '0-477 untrusted-beats');
+      var nearDrop = night({ lead: HOLE[0] - 20, hole: true });
+      nearDrop.drops.unshift([0, nearDrop.span[0]]);
+      T.eq('SETTLE · a dropout 20 s after the cut is the cause', spans(search(nearDrop, null, HOLE[0] - 20.5)), '0-5337 dropout');
+      T.eq('SETTLE · a first beat 40 s after the cut: a dropout', spans(search(cutAt, null, 100)), '0-178 dropout,4928-5337 dropout');
       var cutRec = D.analyzeSettled(D.genSynthetic({ durationMin: 40, fs: 130, seed: 5 }));
       T.eq(
         'SETTLE · the analysis hands the cut to the search',
