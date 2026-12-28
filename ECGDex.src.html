@@ -54,10 +54,7 @@ body.has-data #aInfo{display:none}
 .cn-head-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);font-weight:700}
 .cn-head-item{font-size:13.5px;font-weight:700;color:var(--text);font-family:'IBM Plex Mono',monospace}
 .cn-head-item.dim{font-weight:500;font-family:'Inter',sans-serif;color:var(--text3)}
-/* after load: the big file selector + demo + progress disappear (replace lives in the slim strip under the hero) */
-body.has-data #sec-input,
-body.has-data .input-row,
-body.has-data .synth-line,
+/* the load panel states the progress after the first load */
 body.has-data #prog{display:none}
 
 /* hero + ANS-age projection side-by-side (mirrors PulseDex) */
@@ -334,14 +331,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 .acc-bout-tbl td{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.04);font-family:'IBM Plex Mono',monospace;color:var(--text2)}
 .acc-bout-tbl tr:last-child td{border-bottom:none}
 
-@media(max-width:1080px){.app-shell{grid-template-columns:1fr}.sidebar{display:none}#exportBar{left:0 !important}}
+@media(max-width:1080px){.app-shell{grid-template-columns:1fr}.sidebar{display:none}}
 /* PHONE NAV. The shared stylesheet hides `.sidebar` at 1080 px (ans-design.css
    §24) and already styles a bottom rail (§26.8), but it anchors that rail at
-   `left:260px` for a sidebar that is no longer on screen. These are the three
-   deltas the rail needs: `left:0`, an `#exportBar` lifted to 60 px so it sits
-   above the rail (which is what OxyDex already does), and a 124 px bottom
-   padding on the content so both bars clear the last card. */
-@media(max-width:1080px){#exportBar{bottom:60px !important}.mobile-nav{left:0 !important}.mobile-nav-item{text-decoration:none}.main-content{padding-bottom:124px}}
+   `left:260px` for a sidebar that is no longer on screen. The rail takes
+   the full width, and the content ends above it. The export buttons are a menu
+   in the header (`dex-ui.css`), so no bar covers the page. */
+@media(max-width:1080px){.mobile-nav{left:0 !important}.mobile-nav-item{text-decoration:none}.main-content{padding-bottom:24px}}
 @media print{.mobile-nav{display:none !important}}
 
 @media(max-width:768px){#ecgCanvas{height:230px}.gang-ev{grid-template-columns:64px 1fr auto;gap:7px}.gang-ev .ge-meta{display:none}}
@@ -358,6 +354,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 @media print { .hx-pop { display:block; } .hx-info-how { display:none; } }
 </style>
 <link rel="stylesheet" href="ecgdex-workstation.css">
+<link rel="stylesheet" href="dex-ui.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/ECGDex">
@@ -406,31 +403,32 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     </div>
     <hr class="sidebar-logo-rule">
 
-    <div class="sec-label">Input</div>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg>Raw ECG Input</a>
+    <nav class="dx-nav" aria-label="Pages">
+      <div class="sec-label" id="dxg-night">This Night</div>
+      <ul aria-labelledby="dxg-night">
+        <li><a class="dx-item" data-page="night" href="#scopeSection"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
+        <li><a class="dx-item" data-page="hrv" href="#chartsSection"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg><span>HR Variability</span></a></li>
+        <li><a class="dx-item" data-page="beats" href="#morphSection"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Beats &amp; Rhythm</span></a></li>
+        <li><a class="dx-item" data-page="sleep" href="#slDyn"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg><span>Sleep &amp; Surges</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-numbers">Numbers</div>
+      <ul aria-labelledby="dxg-numbers">
+        <li><a class="dx-item" data-page="numbers" href="#slTbl"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>All Numbers</span></a></li>
+        <li><a class="dx-item" data-page="nights" href="#crossNightSection"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span>Across Nights</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-quality">Can I Trust It?</div>
+      <ul aria-labelledby="dxg-quality">
+        <li><a class="dx-item" data-page="quality" href="#qualitySection"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Signal Quality</span></a></li>
+        <li><a class="dx-item" data-page="checks" href="#slXchk"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg><span>Cross-checks</span></a></li>
+        <li><a class="dx-item" data-page="clock" href="#sqDriftCard"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span>Sensor Clock</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-files">Setup</div>
+      <ul aria-labelledby="dxg-files">
+        <li><a class="dx-item" data-page="files" href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+        <li><a class="dx-item" data-page="profile" href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span><span class="dx-hint" id="dxAge" hidden>add age</span></a></li>
+      </ul>
     </nav>
     <div id="recSwitcher"></div>
-
-    <div class="sec-label">Results</div>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#scopeSection"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Overview</a>
-      <a class="sb-item" href="#scopeCard"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg>Waveform Explorer</a>
-      <a class="sb-item" href="#heroTop"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>rMSSD</a>
-      <a class="sb-item" href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg>Profile</a>
-      <a class="sb-item" href="#slKPI"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Key Metrics</a>
-      <a class="sb-item" href="#chartsSection"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg>HRV Charts</a>
-      <a class="sb-item" href="#morphSection"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg>Morphology &amp; Ectopy</a>
-      <a class="sb-item" href="#slDyn"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg>Sleep &amp; Dynamics</a>
-      <a class="sb-item" href="#crossNightSection"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg>Cross-Night Trends</a>
-      <a class="sb-item" href="#valCard"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>RR Validation</a>
-      <a class="sb-item" href="#hrCard"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>HR Cross-Check</a>
-      <a class="sb-item" href="#accCard"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>ACC Cross-Check</a>
-      <a class="sb-item" href="#gangSection"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>Ganglior Events</a>
-      <a class="sb-item" href="#slTbl"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Full Metrics</a>
-      <a class="sb-item" href="#qualitySection"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Signal Quality</a>
-      <a class="sb-item" href="#sqDriftCard"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Sensor Clock</a>
-    </nav>
 
     <div class="side-foot">
       <div class="sidebar-readiness-badge" id="sidebarReadinessBadge" style="display:none">
@@ -441,72 +439,66 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <div class="status-pill"><span class="sdot"></span>&nbsp;Data Loaded</div>
         <div style="margin-top:8px;font-size:11px;color:var(--text3);line-height:1.6" id="sidebarDataInfo">—</div>
       </div>
-      <div class="privacy-card"><strong>100% local.</strong> Your ECG is analyzed in this browser. No sample leaves the device.</div>
-      <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
-        <strong style="color:var(--blue)">Research basis</strong><br>
-        Dynamic HRV–glucose: Li &amp; Kiyono 2026, <i>Sensors</i> 26(4):1118 [CC BY 4.0]<br>
-        OSA transformer (reserved): Almarshad 2026, <i>Front. AI</i> 9:1727091 [CC BY 4.0]
+      <div class="dx-legend" aria-label="How sure is a number?">
+        <div class="sec-label">How sure is a number?</div>
+        <span><i class="ev ev-measured"></i>measured</span>
+        <span><i class="ev ev-validated"></i>validated</span>
+        <span><i class="ev ev-emerging"></i>emerging</span>
+        <span><i class="ev ev-experimental"></i>experimental</span>
+        <span><i class="ev ev-heuristic"></i>rule of thumb</span>
       </div>
+      <div class="dx-example">Example data</div>
     </div>
   </aside>
 
-  <!-- PHONE NAV. The sidebar hides at 1080 px, so this rail carries the same
-       section links. Every item anchors to the id the sidebar uses, so the rail
-       needs no script. The shared rule scrolls it horizontally at that width. -->
-  <nav class="mobile-nav" aria-label="Sections">
+  <!-- PHONE MENU. The sidebar hides at 1080 px, so this rail carries the same 11 pages. -->
+  <nav class="mobile-nav" aria-label="Pages">
     <div class="mobile-nav-items">
-      <a class="mobile-nav-item" href="#sec-input"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg></span>Input</a>
-      <a class="mobile-nav-item" href="#scopeSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Overview</a>
-      <a class="mobile-nav-item" href="#scopeCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>Waveform</a>
-      <a class="mobile-nav-item" href="#heroTop"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span>rMSSD</a>
-      <a class="mobile-nav-item" href="#sec-profile"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg></span>Profile</a>
-      <a class="mobile-nav-item" href="#slKPI"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></span>Metrics</a>
-      <a class="mobile-nav-item" href="#chartsSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg></span>Charts</a>
-      <a class="mobile-nav-item" href="#morphSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg></span>Morphology</a>
-      <a class="mobile-nav-item" href="#slDyn"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg></span>Sleep</a>
-      <a class="mobile-nav-item" href="#crossNightSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>Cross-Night</a>
-      <a class="mobile-nav-item" href="#valCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>RR</a>
-      <a class="mobile-nav-item" href="#hrCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span>HR</a>
-      <a class="mobile-nav-item" href="#accCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg></span>ACC</a>
-      <a class="mobile-nav-item" href="#gangSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg></span>Events</a>
-      <a class="mobile-nav-item" href="#slTbl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Table</a>
-      <a class="mobile-nav-item" href="#qualitySection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Quality</a>
-      <a class="mobile-nav-item" href="#sqDriftCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>Clock</a>
+      <a class="mobile-nav-item" data-page="night" href="#scopeSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Night</a>
+      <a class="mobile-nav-item" data-page="hrv" href="#chartsSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg></span>HRV</a>
+      <a class="mobile-nav-item" data-page="beats" href="#morphSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span>Beats</a>
+      <a class="mobile-nav-item" data-page="sleep" href="#slDyn"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>Sleep</a>
+      <a class="mobile-nav-item" data-page="numbers" href="#slTbl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Numbers</a>
+      <a class="mobile-nav-item" data-page="nights" href="#crossNightSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>Nights</a>
+      <a class="mobile-nav-item" data-page="quality" href="#qualitySection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Quality</a>
+      <a class="mobile-nav-item" data-page="checks" href="#slXchk"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg></span>Checks</a>
+      <a class="mobile-nav-item" data-page="clock" href="#sqDriftCard"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>Clock</a>
+      <a class="mobile-nav-item" data-page="files" href="#sec-input"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
+      <a class="mobile-nav-item" data-page="profile" href="#sec-profile"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg></span>Profile</a>
     </div>
   </nav>
-
-  <!-- STICKY EXPORT BAR -->
-  <div id="exportBar">
-    <span class="eb-label">Export</span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-json" type="button" id="btnJSON">⬇ JSON</button>
-      <button class="eb-btn eb-csv" type="button" id="btnCSV">⬇ CSV</button>
-      <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
-      <span class="eb-div"></span>
-      <button class="eb-btn eb-extra" type="button" id="btnRR">⬇ RR</button>
-      <button class="eb-btn eb-extra" type="button" id="btnEDF" title="Raw ECG as EDF+D, for sleep-scoring tools">⬇ EDF</button>
-      <button class="eb-btn eb-extra" type="button" id="btnHRV">⬇ HRVDex</button>
-    </div>
-    <span class="eb-spacer"></span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-danger" type="button" id="btnClear">✕ Clear all</button>
-    </div>
-  </div>
 
   <!-- MAIN -->
   <main class="main-content">
     <div class="topbar">
-      <div>
-        <div class="topbar-title">ECGDex <span class="version-badge">v1.0</span></div>
-        <div class="page-sub ov-only">ECG analysis workspace</div>
-        <div class="page-sub no-data-only">Raw ECG (130 Hz µV) → R-peaks → HRV · CVHR · sleep staging &middot; one signal, computed end-to-end, all local</div>
+      <div class="dx-head">
+        <h2 class="topbar-title" id="dxTitle" tabindex="-1">ECGDex</h2>
+        <p class="page-sub no-data-only">Raw ECG (130 Hz µV) → R-peaks → HRV · CVHR · sleep staging. One signal, computed on this device.</p>
+        <p class="page-sub ov-only"><span id="ovNight">—</span><span id="ovRange">—</span></p>
       </div>
       <div class="topbar-actions">
-        <span class="top-badge no-data-only">ECG → everything</span>
-        <span class="top-badge no-data-only">Ganglior node</span>
-        <span class="ov-pill ov-only"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span id="ovNight">—</span></span>
-        <span class="ov-pill ov-only"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span id="ovRange">—</span></span>
-        <span class="ov-pill ov-done ov-only"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Processed</span>
+        <div class="dx-depth"><span>Detail</span><div id="modeBar"></div></div>
+        <button class="dx-btn" type="button" data-act="clickEl" data-target="addRecBtn"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Open file</button>
+        <button class="dx-btn" type="button" id="dxReport" data-act="print" disabled>Night report</button>
+        <div class="dx-export" id="dxExport">
+          <button class="dx-btn" type="button" id="dxExportBtn" aria-expanded="false" aria-controls="exportBar" disabled>Export</button>
+          <div id="exportBar">
+            <span class="eb-label">Export</span>
+            <div class="eb-grp">
+              <button class="eb-btn eb-json" type="button" id="btnJSON">⬇ JSON</button>
+              <button class="eb-btn eb-csv" type="button" id="btnCSV">⬇ CSV</button>
+              <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
+              <span class="eb-div"></span>
+              <button class="eb-btn eb-extra" type="button" id="btnRR">⬇ RR</button>
+              <button class="eb-btn eb-extra" type="button" id="btnEDF" title="Raw ECG as EDF+D, for sleep-scoring tools">⬇ EDF</button>
+              <button class="eb-btn eb-extra" type="button" id="btnHRV">⬇ HRVDex</button>
+            </div>
+            <span class="eb-spacer"></span>
+            <div class="eb-grp">
+              <button class="eb-btn eb-danger" type="button" id="btnClear">✕ Clear all</button>
+            </div>
+          </div>
+        </div>
         <button id="themeBtn" class="theme-toggle" type="button">Light</button>
       </div>
     </div>
@@ -520,9 +512,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          `renderOverview` (ecgdex-render.js) fills it from the result that the cards below also read. -->
     <!-- The page outline and the ring that stand here while a recording is read (`loadPanel`, ecgdex-render.js). -->
     <div id="ovLoad" role="status" hidden></div>
-    <div id="scopeSection" style="display:none">
-      <div class="ov-tiles" id="ovTiles"></div>
-      <div class="ov-main">
+    <div id="scopeSection" data-view="night hrv beats quality" style="display:none">
+      <div class="ov-tiles" id="ovTiles" data-view="night"></div>
+      <div class="ov-main" data-view="night beats">
       <div class="scope-card" id="scopeCard">
         <div class="scope-head">
           <div class="scope-title" title="Raw ECG, drawn from a min/max envelope pyramid"><span class="dot"></span>ECG Signal <span class="scope-scale">grid <b id="scopeGridNote">—</b></span></div>
@@ -561,7 +553,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       </div>
       <div class="ov-panels" id="ovPanels"></div>
     </div>
-    <div class="section-title section-title-lg ov-only" id="detailsHead">All details <span class="st-note">every card of the analysis</span><div id="modeBar"></div></div>
+    <!-- The text here states why a page is empty. `dex-ui-render.js` fills and shows it. -->
+    <div class="dx-empty" id="dxEmpty" hidden></div>
+
+    <section class="dx-page" data-view="night">
+    <h2 class="dx-print-title">Whole Night</h2>
+    <div class="section-title section-title-lg ov-only" id="detailsHead">All details <span class="st-note">every figure of this night in one place is on All Numbers</span></div>
 
     <!-- HERO + SECONDARY HRV BENCH -->
     <div id="heroTop" style="display:none;gap:16px;margin:4px 0 18px">
@@ -571,6 +568,151 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- RECORDING CONTEXT (under hero) -->
     <div class="ctx-banner" id="ctxBanner"></div>
 
+    <!-- KPI -->
+    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">long recordings show the median of 5-min epochs</span></div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <!-- THE TRUST LINE. Signal Quality now sits BELOW the results, which is the right reading order and
+         the wrong place to find out that a night was barely measured. This one line carries the three
+         numbers that decide whether the panels under it mean anything, and links down to the section
+         that shows the work. Filled by `renderQuality`, which owns the only read of `signalQuality`. -->
+    <div id="kpiQuality" style="display:none"></div>
+
+    <!-- GANGLIOR -->
+    <div id="gangSection" style="display:none">
+      <div class="section-title">Ganglior Events <span class="st-note">for the Integrator · <span id="gangCount">0</span> events</span></div>
+      <div class="card" id="gangCard"><div id="gangBody"></div></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="hrv">
+    <h2 class="dx-print-title">HR Variability</h2>
+    <!-- CHARTS -->
+    <div id="chartsSection" style="display:none">
+      <div class="section-title">HRV Charts</div>
+      <div class="ch-grid ch-grid-wide">
+        <div class="card"><div class="card-h">RR Tachogram</div><div id="tachoBody"></div></div>
+        <div class="card"><div class="card-h">Poincaré Plot</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
+      </div>
+      <div class="card" id="trendCard" style="display:none"><div class="card-h">Across the Night</div><div id="trendBody"></div></div>
+    <!-- DYNAMIC HRV STABILITY (Li & Kiyono 2026) -->
+    <div class="card" id="stabilityCard" style="display:none">
+      <div class="card-h">Dynamic HRV Stability <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">nocturnal ln(RMSSD) trend · Li &amp; Kiyono 2026</span></div>
+      <div id="stabilityBody"></div>
+    </div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="beats">
+    <h2 class="dx-print-title">Beats &amp; Rhythm</h2>
+    <!-- MORPHOLOGY · ECTOPY · RHYTHM -->
+    <div id="morphSection" style="display:none">
+      <div class="section-title">Morphology · Ectopy · Rhythm <span class="st-note">beat shape, extra beats and rhythm</span></div>
+      <div class="ch-grid">
+        <div class="card">
+          <div class="card-h">Median Beat &amp; Delineation</div>
+          <div id="medianBeatBody"></div>
+          <div class="poincare-stats" id="medianBeatStats"></div>
+        </div>
+        <div class="card">
+          <div class="card-h">Ectopy &amp; Rhythm</div>
+          <div id="ectopyBody"></div>
+        </div>
+      </div>
+      <div class="card" id="morphCard"><div class="card-h">Intervals &amp; AF Screen</div><div id="morphIntervals"></div></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="sleep">
+    <h2 class="dx-print-title">Sleep &amp; Surges</h2>
+    <!-- SLEEP &amp; AUTONOMIC DYNAMICS — the cards below carried no heading of their own, so they
+         read as loose cards after the morphology grid. The heading is shown by `_syncBandTitles`
+         only when one of its four cards is visible, so an absent band leaves no empty title. -->
+    <div class="section-title" id="slDyn" style="display:none">Sleep &amp; Autonomic Dynamics <span class="st-note">heart-rate cycles, breathing, stages and HRV through the night</span></div>
+    <!-- SLEEP + CVHR -->
+    <div class="pair-grid">
+    <div class="card" id="cvhrCard" style="display:none"><div class="card-h">CVHR — Cyclic Variation of Heart Rate</div><div id="cvhrBody"></div></div>
+    <div class="card" id="crcCard" style="display:none">
+      <div class="card-h">Cardiorespiratory Coupling <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">EDR ⟷ RR · RSA efficiency · PLV</span></div>
+      <div id="crcBody"></div>
+    </div>
+    <div class="card" id="hypnoCard" style="display:none">
+      <div class="card-h">Sleep Stages</div>
+      <div id="hypnoBody"></div>
+      <div class="sleep-stats" id="sleepStats"></div>
+    </div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="numbers">
+    <h2 class="dx-print-title">All Numbers</h2>
+    <!-- FULL TABLE -->
+    <div class="section-title" id="slTbl" style="display:none">Full Metrics Table</div>
+    <div class="tbl-wrap" id="tblWrap">
+      <table><thead><tr>
+        <th>Metric</th><th>Value</th><th>Unit</th><th>Normal Range</th><th>Status</th><th>Notes</th>
+      </tr></thead><tbody id="tblBody"></tbody></table>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="nights">
+    <h2 class="dx-print-title">Across Nights</h2>
+    <!-- CROSS-NIGHT TRENDS (≥2 recordings only) -->
+    <div id="crossNightSection" style="display:none">
+      <div class="section-title">Cross-Night Trends <span class="st-note">trends over your nights, weighted by coverage</span></div>
+      <div class="cn-headline" id="crossNightHeadline"></div>
+      <div class="card"><div id="crossNightTable" style="overflow-x:auto"></div><div class="q-note" id="crossNightNote" style="margin-top:12px"></div></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="quality">
+    <h2 class="dx-print-title">Signal Quality</h2>
+    <!-- QUALITY -->
+    <div id="qualitySection" style="display:none">
+      <div class="section-title">Signal Quality <span class="st-note">how much of the recording is usable</span></div>
+      <!-- SIGNAL-QUALITY-TABLE-2026-11-14 §6: the per-channel table sits ABOVE the first result card
+           of this section, which is where the owner's direction put it (agent board entry 6514). -->
+      <div class="card" id="sqTableCard"></div>
+      <!-- THE HEADLINE OF THIS SECTION STANDS ABOVE ITS DEEPEST DETAIL. The four quality KPIs used to
+           sit under the three clock-drift panels, so a reader met the Allan deviation of the host
+           divergence before the coverage figure that decides whether to read any of it. The owner's
+           direction (agent board entry 6514) is that the per-channel table opens the section, and it
+           still does. -->
+      <div class="card" id="qualityCard"></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="checks">
+    <h2 class="dx-print-title">Cross-checks</h2>
+    <!-- DEVICE CROSS-CHECKS — agreement between this node’s own derivation and what the strap
+         firmware reported. It is a trust band, not a result band: §🎙️ forbids reading a firmware
+         summary as ground truth, so the heading says agreement. Shown by `_syncBandTitles`. -->
+    <div class="section-title" id="slXchk" style="display:none">Device Cross-Checks <span class="st-note">this analysis against the device’s own values. Agreement is not proof.</span></div>
+    <!-- VALIDATION -->
+    <div class="card val-card" id="valCard" style="display:none">
+      <div class="card-h">Device RR — HRV Validation <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">self-computed vs firmware RR</span></div>
+      <div id="valBody"></div>
+    </div>
+
+    <!-- HR CROSS-CHECK -->
+    <div class="card val-card" id="hrCard" style="display:none">
+      <div class="card-h">Device HR — Heart-Rate Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">ECG-derived vs device bpm</span></div>
+      <div id="hrBody"></div>
+    </div>
+
+    <!-- ACC CROSS-CHECK -->
+    <div class="card val-card" id="accCard" style="display:none">
+      <div class="card-h">Device ACC — Breathing &amp; Motion Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">accelerometer ⟷ EDR breathing · sleep stages</span></div>
+      <div id="accBody"></div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="clock">
+    <h2 class="dx-print-title">Sensor Clock</h2>
+      <div class="card" id="sqDriftCard"></div>
+    </section>
+
+    <section class="dx-page" data-view="files">
+    <h2 class="dx-print-title">Files</h2>
     <!-- INPUT -->
     <div class="section-title" id="sec-input">Raw ECG Input <span class="st-note">one file in · streamed &amp; analyzed locally</span></div>
     <div class="input-row">
@@ -654,6 +796,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <div class="progress" id="prog" style="margin-top:14px"><div class="progress-bar" id="progBar" style="width:0"></div></div>
     <div class="proc-status" id="proc"></div>
 
+      <div class="privacy-card"><strong>100% local.</strong> Your ECG is analyzed in this browser. No sample leaves the device.</div>
+      <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
+        <strong style="color:var(--blue)">Research basis</strong><br>
+        Dynamic HRV–glucose: Li &amp; Kiyono 2026, <i>Sensors</i> 26(4):1118 [CC BY 4.0]<br>
+        OSA transformer (reserved): Almarshad 2026, <i>Front. AI</i> 9:1727091 [CC BY 4.0]
+      </div>
+    </section>
+
+    <section class="dx-page" data-view="profile">
+    <h2 class="dx-print-title">Profile</h2>
     <!-- PROFILE PANEL -->
     <div class="section-title" id="sec-profile" style="display:none">Your Profile <span class="st-note">sets the norms for your age and sex</span></div>
     <div id="profilePanel" style="display:none">
@@ -668,125 +820,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <div id="profileSaveNote">Saved in this browser</div>
       </div>
     </div>
+    </section>
 
-    <!-- KPI -->
-    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">long recordings show the median of 5-min epochs</span></div>
-    <div class="kpi-grid" id="kpiGrid"></div>
-    <!-- THE TRUST LINE. Signal Quality now sits BELOW the results, which is the right reading order and
-         the wrong place to find out that a night was barely measured. This one line carries the three
-         numbers that decide whether the panels under it mean anything, and links down to the section
-         that shows the work. Filled by `renderQuality`, which owns the only read of `signalQuality`. -->
-    <div id="kpiQuality" style="display:none"></div>
-
-    <!-- CHARTS -->
-    <div id="chartsSection" style="display:none">
-      <div class="section-title">HRV Charts</div>
-      <div class="ch-grid ch-grid-wide">
-        <div class="card"><div class="card-h">RR Tachogram</div><div id="tachoBody"></div></div>
-        <div class="card"><div class="card-h">Poincaré Plot</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
-      </div>
-      <div class="card" id="trendCard" style="display:none"><div class="card-h">Across the Night</div><div id="trendBody"></div></div>
-    </div>
-
-    <!-- MORPHOLOGY · ECTOPY · RHYTHM -->
-    <div id="morphSection" style="display:none">
-      <div class="section-title">Morphology · Ectopy · Rhythm <span class="st-note">beat shape, extra beats and rhythm</span></div>
-      <div class="ch-grid">
-        <div class="card">
-          <div class="card-h">Median Beat &amp; Delineation</div>
-          <div id="medianBeatBody"></div>
-          <div class="poincare-stats" id="medianBeatStats"></div>
-        </div>
-        <div class="card">
-          <div class="card-h">Ectopy &amp; Rhythm</div>
-          <div id="ectopyBody"></div>
-        </div>
-      </div>
-      <div class="card" id="morphCard"><div class="card-h">Intervals &amp; AF Screen</div><div id="morphIntervals"></div></div>
-    </div>
-
-    <!-- SLEEP &amp; AUTONOMIC DYNAMICS — the four cards below carried no heading of their own, so they
-         read as loose cards after the morphology grid. The heading is shown by `_syncBandTitles`
-         only when one of its four cards is visible, so an absent band leaves no empty title. -->
-    <div class="section-title" id="slDyn" style="display:none">Sleep &amp; Autonomic Dynamics <span class="st-note">heart-rate cycles, breathing, stages and HRV through the night</span></div>
-    <!-- SLEEP + CVHR -->
-    <div class="pair-grid">
-    <div class="card" id="cvhrCard" style="display:none"><div class="card-h">CVHR — Cyclic Variation of Heart Rate</div><div id="cvhrBody"></div></div>
-    <div class="card" id="crcCard" style="display:none">
-      <div class="card-h">Cardiorespiratory Coupling <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">EDR ⟷ RR · RSA efficiency · PLV</span></div>
-      <div id="crcBody"></div>
-    </div>
-    <div class="card" id="hypnoCard" style="display:none">
-      <div class="card-h">Sleep Stages</div>
-      <div id="hypnoBody"></div>
-      <div class="sleep-stats" id="sleepStats"></div>
-    </div>
-
-    <!-- DYNAMIC HRV STABILITY (Li & Kiyono 2026) -->
-    <div class="card" id="stabilityCard" style="display:none">
-      <div class="card-h">Dynamic HRV Stability <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">nocturnal ln(RMSSD) trend · Li &amp; Kiyono 2026</span></div>
-      <div id="stabilityBody"></div>
-    </div>
-    </div>
-
-    <!-- CROSS-NIGHT TRENDS (≥2 recordings only) -->
-    <div id="crossNightSection" style="display:none">
-      <div class="section-title">Cross-Night Trends <span class="st-note">trends over your nights, weighted by coverage</span></div>
-      <div class="cn-headline" id="crossNightHeadline"></div>
-      <div class="card"><div id="crossNightTable" style="overflow-x:auto"></div><div class="q-note" id="crossNightNote" style="margin-top:12px"></div></div>
-    </div>
-
-    <!-- DEVICE CROSS-CHECKS — agreement between this node’s own derivation and what the strap
-         firmware reported. It is a trust band, not a result band: §🎙️ forbids reading a firmware
-         summary as ground truth, so the heading says agreement. Shown by `_syncBandTitles`. -->
-    <div class="section-title" id="slXchk" style="display:none">Device Cross-Checks <span class="st-note">this analysis against the device’s own values. Agreement is not proof.</span></div>
-    <!-- VALIDATION -->
-    <div class="card val-card" id="valCard" style="display:none">
-      <div class="card-h">Device RR — HRV Validation <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">self-computed vs firmware RR</span></div>
-      <div id="valBody"></div>
-    </div>
-
-    <!-- HR CROSS-CHECK -->
-    <div class="card val-card" id="hrCard" style="display:none">
-      <div class="card-h">Device HR — Heart-Rate Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">ECG-derived vs device bpm</span></div>
-      <div id="hrBody"></div>
-    </div>
-
-    <!-- ACC CROSS-CHECK -->
-    <div class="card val-card" id="accCard" style="display:none">
-      <div class="card-h">Device ACC — Breathing &amp; Motion Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">accelerometer ⟷ EDR breathing · sleep stages</span></div>
-      <div id="accBody"></div>
-    </div>
-
-    <!-- GANGLIOR -->
-    <div id="gangSection" style="display:none">
-      <div class="section-title">Ganglior Events <span class="st-note">for the Integrator · <span id="gangCount">0</span> events</span></div>
-      <div class="card" id="gangCard"><div id="gangBody"></div></div>
-    </div>
-
-    <!-- FULL TABLE -->
-    <div class="section-title" id="slTbl" style="display:none">Full Metrics Table</div>
-    <div class="tbl-wrap" id="tblWrap">
-      <table><thead><tr>
-        <th>Metric</th><th>Value</th><th>Unit</th><th>Normal Range</th><th>Status</th><th>Notes</th>
-      </tr></thead><tbody id="tblBody"></tbody></table>
-    </div>
-
-    <!-- QUALITY -->
-    <div id="qualitySection" style="display:none">
-      <div class="section-title">Signal Quality <span class="st-note">how much of the recording is usable</span></div>
-      <!-- SIGNAL-QUALITY-TABLE-2026-11-14 §6: the per-channel table sits ABOVE the first result card
-           of this section, which is where the owner's direction put it (agent board entry 6514). -->
-      <div class="card" id="sqTableCard"></div>
-      <!-- THE HEADLINE OF THIS SECTION STANDS ABOVE ITS DEEPEST DETAIL. The four quality KPIs used to
-           sit under the three clock-drift panels, so a reader met the Allan deviation of the host
-           divergence before the coverage figure that decides whether to read any of it. The owner's
-           direction (agent board entry 6514) is that the per-channel table opens the section, and it
-           still does. -->
-      <div class="card" id="qualityCard"></div>
-      <div class="card" id="sqDriftCard"></div>
-    </div>
-
+    <footer class="dx-foot"><span class="dx-ready" id="dxReady">Ready</span><span>ECGDex</span><span class="version-badge">v1.0</span></footer>
   </main>
 </div><!-- .app-shell -->
 
@@ -804,7 +840,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      one against this shell. So the names cannot drift apart and the table stays the single
      authority. MIT and CC0 1.0 ask for no notice of this kind and their sets are named anyway: a
      notice that lists only the sets that compel one tells the reader less than the truth. -->
-<p class="chart-note" style="max-width:1100px;margin:0 auto 18px">
+<p class="chart-note" data-view="sleep files" style="max-width:1100px;margin:0 auto 18px">
   <b>The built-in stage network is the Klimbat strap feature network, release v0.4.0.</b>
   &copy; 2026 Michal Planicka, used under
   <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>.
@@ -900,6 +936,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script src="ecgdex-cross.js"></script>
 <script src="dex-ingest.js"></script>
 <script type="module" src="ecgdex-app.js"></script>
+<!-- The page switch, after the app: it reads the page that the app drew. -->
+<script src="dex-ui-render.js"></script>
 <script>
 // keep the chip name element in sync (app.js sets text via showChip shim)
 function showChip(name){ document.getElementById('ecgChipName').textContent = name; document.getElementById('ecgChip').classList.add('show'); }
