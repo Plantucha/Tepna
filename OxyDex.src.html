@@ -3534,7 +3534,7 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 .ecg-xcheck-h { font-size:12.5px; font-weight:700; color:var(--text2); display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
 .ecg-xcheck-h span { font-size:10.5px; font-weight:500; color:var(--text3); }
 .ecg-xcheck-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-.ecg-xcheck-btn { font-size:12px; font-weight:600; padding:7px 14px; border-radius:9px;
+.ecg-xcheck-btn { font-family:inherit; font-size:12px; font-weight:600; padding:7px 14px; border-radius:9px;
   border:1px solid rgba(88,166,255,.25); background:rgba(88,166,255,.1); color:var(--blue); cursor:pointer; transition:background .15s; }
 .ecg-xcheck-btn:hover { background:rgba(88,166,255,.18); }
 .ecg-xcheck-status { font-size:11.5px; color:var(--text3); font-weight:600; }
@@ -3814,7 +3814,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
 <div id="ecgXcheck" class="ecg-xcheck">
   <div class="ecg-xcheck-h">⚡ Cross-check with ECGDex <span>optional · drop an ECGDex JSON export for the same night → apnea confirmation &amp; HR validation</span></div>
   <div class="ecg-xcheck-row">
-    <label for="ecgJsonInput" class="ecg-xcheck-btn">+ Load ECGDex JSON</label>
+    <button type="button" class="ecg-xcheck-btn" data-act="clickEl" data-target="ecgJsonInput">+ Load ECGDex JSON</button>
     <input type="file" id="ecgJsonInput" accept=".json" style="display:none">
     <span class="ecg-xcheck-status" id="ecgJsonStatus">No ECGDex file</span>
     <span class="ecg-xcheck-chip" id="ecgJsonChip" style="display:none"></span>
