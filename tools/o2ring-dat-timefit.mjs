@@ -182,21 +182,34 @@ export function parseMaxLag(raw) {
   return Number.isSafeInteger(v) && v >= 1 ? v : null;
 }
 
-/** Does the FITTED lag disagree with the offset the ring REPORTS? PURE.
+/** The ring's clock error at the start of a stored session, in whole seconds, positive when the ring
+ *  runs AHEAD: the instant its RTC wrote into the file name, minus the host instant the fit puts sample 0
+ *  at. The same sign as `rtc_offset_s` in `_RTCLOG.csv`. PURE.
+ *
+ *  ⚠️ `lagS` IS NOT THIS. It is how many samples the `.dat` started before the live file, and the fit
+ *  never reads the name stamp: a ring worn 120 s before the host connected fits at 120 s with a perfect
+ *  clock. null when either side is absent. */
+export function ringClockErrorS(nameStampMs, datStartHostMs) {
+  if (!Number.isFinite(nameStampMs) || !Number.isFinite(datStartHostMs)) return null;
+  return Math.round((nameStampMs - datStartHostMs) / 1000);
+}
+
+/** Does the FITTED clock error (`ringClockErrorS`) disagree with the offset the ring REPORTS? PURE.
  *  FINISHED-WORK §B4's cross-check: `rtclog`'s readback is what the ring SAYS its clock is off by;
  *  the fit is what its stored data SHOWS. Two independent measurements of one quantity, so they can
  *  check each other — and a disagreement is the finding, never something to average away.
  *
- *  The allowance is ±1 s (the .dat is second-quantised, so the fit cannot resolve finer) plus the
+ *  The allowance is `AGREE_TOL_S`, because the two columns of one true pair already differ by up to that
+ *  much, so the fit itself is no finer (Tern #23997; until 2026-12-24 it was 1 s). Added to it is the
  *  drift the readback itself observed across the night — the readback is a point measurement and the
  *  session is not, so the clock legitimately moved between them by about that much.
  *
  *  Returns null when there is nothing to compare, which is NOT agreement: a night with no `_rtclog.csv`
  *  has one measurement, not two, and must never read as corroborated. */
-export function timefitDisagrees(lagS, reportedOffsetS, driftS) {
-  if (!Number.isFinite(lagS) || !Number.isFinite(reportedOffsetS)) return null;
-  const allowance = 1 + (Number.isFinite(driftS) ? Math.abs(driftS) : 0);
-  return Math.abs(lagS - reportedOffsetS) > allowance;
+export function timefitDisagrees(offsetS, reportedOffsetS, driftS) {
+  if (!Number.isFinite(offsetS) || !Number.isFinite(reportedOffsetS)) return null;
+  const allowance = AGREE_TOL_S + (Number.isFinite(driftS) ? Math.abs(driftS) : 0);
+  return Math.abs(offsetS - reportedOffsetS) > allowance;
 }
 
 /** Do two independent fits agree to within `tol` seconds? null if either fit is missing. PURE.
@@ -324,10 +337,35 @@ function selftest() {
      machine and the comparison branch never runs. Those sidecars live on the capture box. Untested
      arithmetic behind an unreachable branch is exactly what this repo keeps finding, so the logic is
      pure, exported, and asserted against planted values instead. */
-  ok('a fitted lag matching the readback does NOT disagree', timefitDisagrees(-9, -9, 0) === false);
-  ok('…and one 2 s off with no drift DOES', timefitDisagrees(-9, -11, 0) === true);
-  ok('the observed drift widens the allowance', timefitDisagrees(-9, -11, 5) === false, 'allowance 1+5 = 6 s');
-  ok('…but not without limit', timefitDisagrees(-9, -30, 5) === true);
+  /* THE QUANTITY FIRST. The ring here starts 40 s before the live file, and its clock is wrong by a known
+     amount in each direction. The lag is 40 s in all three, so a check on the lag reads a perfect clock
+     as 40 s off and cannot see the sign of a wrong one. */
+  const host0 = Date.UTC(2026, 6, 19, 22, 0, 0);
+  const early = 40;
+  // `base` repeats every 77 samples, so its SpO₂ leg has many equal lags. This walk does not repeat.
+  let seed = 1;
+  const roll = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+  let dcS = 96;
+  let dcP = 60;
+  const dcSeries = Array.from({ length: 1200 }, () => {
+    if (roll() < 0.08) dcS = Math.max(90, Math.min(99, dcS + (roll() < 0.5 ? -1 : 1)));
+    if (roll() < 0.3) dcP = Math.max(50, Math.min(80, dcP + (roll() < 0.5 ? -2 : 1)));
+    return { spo2: dcS, pr: dcP, motion: 0 };
+  });
+  const dcCsv = dcSeries.slice(early).map((x, i) => ({ ...x, tMs: host0 + (early + i) * 1000 }));
+  const dcFit = fitDatToSpo2Csv({ dat: dcSeries, csv: dcCsv, maxLag: 120 });
+  ok('the lag is the start delay', dcFit.converged && dcFit.chosen.lagS === early, JSON.stringify(dcFit.chosen));
+  for (const err of [45, -45, 0]) ok(`a ring clock ${err} s off is read as ${err}`, ringClockErrorS(host0 + err * 1000, dcFit.datStartHostMs) === err);
+  ok('no name stamp ⇒ null, never 0', ringClockErrorS(null, dcFit.datStartHostMs) === null);
+  ok('no fitted start ⇒ null, never 0', ringClockErrorS(host0, null) === null);
+  ok('a clock error matching the readback does NOT disagree', timefitDisagrees(-9, -9, 0) === false);
+  ok('…nor one at the tolerance of the fit', timefitDisagrees(-9, -9 - AGREE_TOL_S, 0) === false);
+  ok('…and one a second past it with no drift DOES', timefitDisagrees(-9, -10 - AGREE_TOL_S, 0) === true);
+  ok('the observed drift widens the allowance', timefitDisagrees(-9, -22, 5) === false, 'allowance 8+5 = 13 s');
+  ok('…but not without limit', timefitDisagrees(-9, -23, 5) === true);
   /* NULL IS NOT AGREEMENT. A night with no readback has ONE measurement, not two corroborating
      ones, and a consumer that renders `disagrees === false` as "confirmed" would be inventing a
      second opinion out of an absence — the fabricated-green shape §B1 was raised for. */
