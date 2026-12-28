@@ -257,7 +257,12 @@ def undrained(ledger_rows: list[dict], flash_sessions) -> list[str]:
 
     A VERIFIED ROW DOES NOT RETIRE A SESSION EITHER. It says that the bytes were good in a `.part`, and
     a crash before the commit leaves them there. `oxy_restart.plan` repairs that session, but only when
-    the pass hands it over. When this function dropped it, no `new` pass repaired it at all."""
+    the pass hands it over. When this function dropped it, no `new` pass repaired it at all.
+
+    ⚠️ THE COMPARISON USES THE SESSION STAMP ALONE, with no device id. A COMMITTED row of one ring also
+    retires the session of a SECOND ring that started in the same second, when both rings write to one
+    ledger. The drain then never asks for that session. The case needs two rings, one output folder and
+    the same second, so it is accepted and stated here. One output folder for each ring removes it."""
     done = {str(r.get("session")) for r in (ledger_rows or []) if isinstance(r, dict) and r.get("state") == COMMITTED}
     return sorted({str(x) for x in (flash_sessions or [])} - done)
 

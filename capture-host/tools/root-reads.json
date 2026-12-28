@@ -440,7 +440,11 @@
     {
       "path": "tools/o2ring-dat-timefit.mjs",
       "found": [
+        "traced",
         "named"
+      ],
+      "how": [
+        "exec"
       ]
     },
     {
