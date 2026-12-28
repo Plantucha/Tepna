@@ -2882,7 +2882,7 @@ class StreamWriter:
     def flush_failures(self) -> int:
         """How many flushes and disk syncs have failed on this file. Surfaced beside `rows` in STATUS: `rows`
         counts what we were HANDED, this counts what may never have reached the disk."""
-        return sum(h.failures for h in (self._health, self._rr_health) if h)
+        return sum(h.failures for h in (self._health, self._rr_health) if h is not None)
 
     @property
     def rows_lost(self) -> int:
@@ -2903,7 +2903,8 @@ class StreamWriter:
         """The longest disk barrier of this file, in ms. It runs on the worker, off the event loop (§S2).
 
         `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
-        slowest = [h.fsync_max_ms for h in (self._health, self._rr_health) if h and h.fsync_max_ms is not None]
+        states = [h for h in (self._health, self._rr_health) if h is not None]
+        slowest = [h.fsync_max_ms for h in states if h.fsync_max_ms is not None]
         return max(slowest, default=None)
 
 
