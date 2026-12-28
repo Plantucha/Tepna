@@ -1201,11 +1201,13 @@ function buildFullMetricsTable(n) {
 
   // ── SpO₂ ──
   sec('Oxygen Saturation (SpO₂)');
-  r('Mean SpO₂', _oxyFmt(s.meanSpo2, 1), '%', '≥94', _oxySev(94, 92, s.meanSpo2), 'Whole-night average');
-  r('Min SpO₂', _oxyFmt(s.minSpo2), '%', '≥88', _oxySev(90, 85, s.minSpo2), 'Lowest sample');
+  r('Mean SpO₂', _oxyFmt(s.meanSpo2, 1), '%', '≥95', _oxySev(95, 92, s.meanSpo2), 'Whole-night average');
+  r('Min SpO₂', _oxyFmt(s.minSpo2), '%', '≥90', _oxySev(90, 85, s.minSpo2), 'Lowest sample');
   r('Max SpO₂', _oxyFmt(s.maxSpo2), '%', '—');
-  r('SpO₂ Std Dev', _oxyFmt(s.spo2Std, 2), '%', '<1.5', _oxySev(1, 1.5, s.spo2Std, true), 'Signal stability');
-  r('T95 (time <95%)', _oxyFmt(s.t95pct, 1), '%', '<10', _oxySev(5, 10, s.t95pct, true), 'Share of measured SpO₂ time below 95%');
+  r('SpO₂ Std Dev', _oxyFmt(s.spo2Std, 2), '%', '≤1', _oxySev(1, 1.5, s.spo2Std, true), 'Signal stability');
+  // The guide and the T95 cards start a warning at 5 and the bad band at 15, so the limits here are exclusive.
+  var t95 = _oxyNum(s.t95pct);
+  r('T95 (time <95%)', _oxyFmt(s.t95pct, 1), '%', '<5', t95 == null ? '' : t95 < 5 ? 'ok' : t95 < 15 ? 'warn' : 'bad', 'Share of measured SpO₂ time below 95%');
   r('T90 (time <90%)', _oxyFmt(s.t90pct, 2), '%', '—', '', 'Clinically watched threshold');
 
   // ── Desaturation index ──
@@ -1282,7 +1284,7 @@ function buildFullMetricsTable(n) {
         n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : n.karv.readinessColor === 'bad' ? 'bad' : '',
         (n.karv.readinessTier || n.karv.readinessRefusedText || 'Not scored') + (n.karv.readinessDriver ? ' · ' + n.karv.readinessDriver : '')
       );
-    if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '≥35', _oxySev(42, 35, n.vo2est.vo2est), n.vo2est.refusedText || n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
+    if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '—', '', n.vo2est.refusedText || n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
   }
 
   // ── ECG-paired (real) ──

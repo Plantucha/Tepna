@@ -118378,19 +118378,85 @@
         env.swapUpClassOk(was);
       }
       T.eq(
-        'VO₂ in the table: from 42 is OK, from 35 is a warning',
-        [42, 41.9, 35, 34.9].map((v) => status({ vo2est: { vo2est: v } }, 'VO₂max estimate')),
-        ['OK', 'WATCH', 'WATCH', 'FLAG']
-      );
-      T.eq(
-        '…an absent or unreadable VO₂ has no status',
-        [null, NaN].map((v) => status({ vo2est: { vo2est: v } }, 'VO₂max estimate')),
-        ['—', '—']
+        'VO₂ in the table has no range and no status: its class depends on age and sex, and the note holds it',
+        [60, 42, 33, 10, null, NaN].map((v) => rowOf(table(night({ vo2est: { vo2est: v } })), 'VO₂max estimate').slice(2, 4)),
+        [0, 1, 2, 3, 4, 5].map(() => ['—', '—'])
       );
       T.eq(
         'a row shows its unit and its normal range, and a dash where there is none',
-        [rowOf(table(night({ vo2est: { vo2est: 42 } })), 'VO₂max estimate')[1], rowOf(table(night({ vo2est: { vo2est: 42 } })), 'VO₂max estimate')[2], rowOf(table(night()), 'Date')[2]],
-        ['ml/kg/min', '≥35', '—']
+        [rowOf(table(night({ vo2est: { vo2est: 42 } })), 'VO₂max estimate')[1], rowOf(table(night({ stats: { meanSpo2: 96 } })), 'Mean SpO₂')[2], rowOf(table(night()), 'Date')[2]],
+        ['ml/kg/min', '≥95', '—']
+      );
+      // each row with a printed range and a status: the limits of its status, one step apart
+      var stat = (k) => (v) => ({ stats: { [k]: v } });
+      var graded = {
+        Duration: [stat('durationMin'), '≥360', [360, 359, 300, 299]],
+        'Mean SpO₂': [stat('meanSpo2'), '≥95', [95, 94.9, 92, 91.9]],
+        'Min SpO₂': [stat('minSpo2'), '≥90', [90, 89, 85, 84]],
+        'SpO₂ Std Dev': [stat('spo2Std'), '≤1', [1, 1.01, 1.5, 1.51]],
+        'T95 (time <95%)': [stat('t95pct'), '<5', [4.9, 5, 14.9, 15]],
+        'ODI-4': [(v) => ({ odi4: { rate: v, count: 40 } }), '<5', [4.9, 5, 14.9, 15]],
+        'Oscillation windows': [(v) => ({ osc: { episodeCount: v } }), '0', [0, 1, 3, 4]],
+        'Sleep stability': [(v) => ({ stab: { score: v } }), '≥80', [80, 79, 60, 59]]
+      };
+      var plain = (h) => h.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+      var rowAt = (label, v) => (rowOf(plain(table(night(graded[label][0](v)))).replace(/time <(\d+)/g, 'time below $1'), label.replace('time <', 'time below ')) || []).slice(2, 4);
+      Object.keys(graded).forEach(function (label) {
+        T.eq(
+          label + ': the printed range, and OK, WATCH, WATCH, FLAG at the limits',
+          graded[label][2].map((v) => rowAt(label, v)),
+          ['OK', 'WATCH', 'WATCH', 'FLAG'].map((x) => [graded[label][1], x])
+        );
+      });
+      var inRange = function (range, v) {
+        var m = range.match(/^([≥≤<]?)([\d.]+)$/);
+        return m[1] === '≥' ? v >= +m[2] : m[1] === '≤' ? v <= +m[2] : m[1] === '<' ? v < +m[2] : v === +m[2];
+      };
+      T.eq(
+        'a value in the printed range reads OK, and a value outside it does not, in each of these rows',
+        Object.keys(graded).filter((label) =>
+          graded[label][2].some(function (v) {
+            var r = rowAt(label, v);
+            return inRange(r[0], v) !== (r[1] === 'OK');
+          })
+        ),
+        []
+      );
+      // a new row with a range and a status must join the list above
+      var whole = table(
+        night({
+          stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91, maxSpo2: 99, spo2Std: 0.8, t95pct: 2, t90pct: 0, meanHr: 60, minHr: 50, maxHr: 80, motionPct: 2 },
+          hrv: { hrFloor: 50, hrSdnn: 2, rsaProxy: 1 },
+          odi4: { rate: 1, count: 7 },
+          odi3: { rate: 2, count: 14 },
+          spikes: [],
+          osc: { episodeCount: 0, totalCrossings: 1 },
+          motion: { arousalIndex: 1 },
+          motSleep: { sleepEff: 90 },
+          stab: { score: 90 },
+          vo2est: { vo2est: 40 },
+          karv: { readiness: 80, readinessColor: 'good' }
+        })
+      );
+      T.eq(
+        'the rows with a range and a status are the eight above and the readiness row',
+        whole
+          .split('<tr>')
+          .map((x) =>
+            plain(x)
+              .replace(/time </g, 'time &')
+              .split('</td>')
+              .map((c) =>
+                c
+                  .replace(/<[^>]*>/g, '')
+                  .replace('time &', 'time <')
+                  .trim()
+              )
+          )
+          .filter((c) => c.length > 4 && c[3] !== '—' && /^(OK|WATCH|FLAG)$/.test(c[4]))
+          .map((c) => c[0])
+          .filter((x) => !graded[x]).length,
+        1
       );
       var note = (o, label) => (rowOf(table(night(o)), label) || [])[4];
       T.eq(
@@ -118573,7 +118639,7 @@
           '\nObject.assign(window, { csvSafe: csvSafe, csvNum: csvNum, csvLine: csvLine, escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname, oxyFallsLeftOut: oxyFallsLeftOut, _oxyOdiBand: _oxyOdiBand, _oxyOdiShownBand: _oxyOdiShownBand, _oxyAdult: _oxyAdult });',
         'oxydex-profile.js':
           '\nwindow.classAgain = function () { _upClassOk = null; }; Object.assign(window, { upLimits: upLimits, upClassOk: upClassOk, upLoad: upLoad, derivedAgain: profileDerivedUpdate, recompute: recomputeFromProfile, setAge: function (v) { UP.age = v; } });',
-        'oxydex-render.js': '\nreturn { renderAll: renderAll, row: nightRowInner, detail: nightDetail, summary: renderSmartSummary, notes: oxyOdiNotes };',
+        'oxydex-render.js': '\nreturn { renderAll: renderAll, row: nightRowInner, detail: nightDetail, summary: renderSmartSummary, cards: renderProjectionCards, notes: oxyOdiNotes };',
         'oxydex-app.js': '\ndownload = function (content, name) { window.saved.push(content); }; return { json: exportJSON, csv: exportCSV };'
       };
       var load = function (f) {
@@ -118660,6 +118726,20 @@
       };
       var odiRow = (rate) => kpi(M.row(night((n) => Object.assign(n.odi4, { rate: rate, artifactExcluded: 0, fastFall: 0 }))), 'ODI-4');
       T.eq('the ODI-4 of the row has the colour of its band, at each limit', [4.9, 5, 14.9, 15].map(odiRow), ['ok', 'warn', 'warn', 'bad']);
+      var vo2Cards = (v) =>
+        [M.summary, M.cards].map(function (f) {
+          var h = f(night((n) => Object.assign(n, { vo2est: { vo2est: v, vo2Category: 'Good', hrRest: 50, hrMax: 180 } })));
+          h = h.slice(h.lastIndexOf('<div class="proj-card', h.indexOf('cat-vo2')));
+          return [h.indexOf('>Good</span>') > 0, h.indexOf('>' + v + '</div>') > 0, (h.match(/proj-(?:val-)?(?:good|warn|bad)\b/g) || []).length];
+        });
+      T.eq(
+        'the two VO₂ cards show the number and its class, and no colour of a grade',
+        [50, 38, 20].map(vo2Cards),
+        [0, 1, 2].map(() => [
+          [true, true, 0],
+          [true, true, 0]
+        ])
+      );
       var chip = (change) => (M.row(night(change)).match(/<span class="nr-chip[^>]*title="([^"]*)"[^>]*>(?:(?!nr-chip)[\s\S])*?chip-label">RMSSD</) || [])[1] || '';
       var noRmssd = function (n) {
         n.hrAdv.rmssd = null;
