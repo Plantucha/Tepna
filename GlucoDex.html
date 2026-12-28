@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="cd14b680f54b" data-compute-hash="75675d079b0d">
+<html lang="en" data-manifest-hash="c47d9a8940c3" data-compute-hash="470d3fb2f499">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8Ix+HCqiPuuaRg/NT1T4XFR7lSQfDAHkg8U08N8rLYg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CUi0wZWiXgJT64d01Lk8WUe0712MKYuVA+++4O6jRo0=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LjfDehhzitqLgpexUpog2gTvoheiGKrvM+iSxkXNgiM=' 'sha256-SKRP+xYWZss/kBJimHHZsOoB4st0Nj7s7wmV0K72bZc=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dDVUUD8EfeHA4ryZAw+uKvsDEkGuPwwusXk/XUbD8Hg=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8Ix+HCqiPuuaRg/NT1T4XFR7lSQfDAHkg8U08N8rLYg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CUi0wZWiXgJT64d01Lk8WUe0712MKYuVA+++4O6jRo0=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LjfDehhzitqLgpexUpog2gTvoheiGKrvM+iSxkXNgiM=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dDVUUD8EfeHA4ryZAw+uKvsDEkGuPwwusXk/XUbD8Hg=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v5.0.0</title>
@@ -2770,7 +2770,7 @@ body.light .upload-zone{background:#fff;border-color:rgba(61,224,208,.30)}
 .xload-icon{font-size:17px}
 .xload-name{font-size:13px;font-weight:700;color:var(--blue);letter-spacing:-.01em}
 .xload-sub{font-size:10.5px;color:var(--text3);line-height:1.5;flex:1}
-.xload-btn{font-size:11px;font-weight:600;padding:5px 12px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;align-self:flex-start;transition:all .2s}
+.xload-btn{font-family:inherit;font-size:11px;font-weight:600;padding:5px 12px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;align-self:flex-start;transition:all .2s}
 .xload-btn:hover{border-color:var(--blue);color:var(--blue)}
 .xload-status{font-size:10.5px;font-weight:600;color:var(--text3)}
 .xload-status.ok{color:var(--green)}
@@ -3161,7 +3161,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="xload" id="ecgJsonLoad">
         <div class="xload-top"><span class="xload-icon">🫀</span><span class="xload-name">ECGDex JSON</span></div>
         <div class="xload-sub">Last night's <b>autonomic-risk vector</b> (bσ-lnRMSSD slope + CVHR surge escalation + cardiorespiratory coupling) → correlated against GlucoDex's measured glucose variability + the bidirectional Ganglior handshake.</div>
-        <label for="ecgJsonInput" class="xload-btn">+ Load ECGDex export (.json)</label>
+        <button type="button" class="xload-btn" data-act="clickEl" data-target="ecgJsonInput">+ Load ECGDex export (.json)</button>
         <input type="file" id="ecgJsonInput" accept=".json" style="display:none">
         <span class="xload-status" id="ecgJsonStatus">No ECGDex JSON</span>
       </div>
@@ -3173,7 +3173,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="xload" id="nutLoad">
         <div class="xload-top"><span class="xload-icon">🍎</span><span class="xload-name">Cronometer export</span></div>
         <div class="xload-sub">A <b>daily summary</b> (Date + nutrient totals) is date-matched to GlucoDex's per-day glucose to correlate <b>net carbs / sugar / fiber</b> against daily mean, TIR &amp; CV — only where the calendar dates overlap. A <b>timestamped servings</b> export instead seeds meal markers automatically (carbs → light/medium/heavy).</div>
-        <label for="nutInput" class="xload-btn">+ Load Cronometer CSV</label>
+        <button type="button" class="xload-btn" data-act="clickEl" data-target="nutInput">+ Load Cronometer CSV</button>
         <input type="file" id="nutInput" accept=".csv,.txt" style="display:none">
         <span class="xload-status" id="nutStatus">No nutrition log</span>
       </div>
@@ -4582,6 +4582,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       'ambulatory',
       'activityScore',
       'coverage',
+      // how the recording ended: a state, a reason and a basis, each one word of a fixed form
+      'ending',
       'coveragePct',
       'channel',
       'site',

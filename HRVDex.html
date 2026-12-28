@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="969105c24e07" data-compute-hash="88c8ca967656">
+<html lang="en" data-manifest-hash="cbbb54bea604" data-compute-hash="fb62b05caa1d">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-Ct5Re8kDJWx07OlZMvQ5h5EMZMxEznTiXgkyuo0swcg=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JaKmF2By9kuumJ4FEqrwo7OTpUEYrYRPy8WAto+b83M=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvWbIJtQFkZc0mm0lGQSsSWACtgMzAsMa92Li4CZI2k=' 'sha256-SKRP+xYWZss/kBJimHHZsOoB4st0Nj7s7wmV0K72bZc=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vk7HA/Tc4RWk3dACzuoERNKgXtK6pcke+KBRGsqgLwg=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-cUvmyc41j2MPoJ+GMm8E6iMPb1LjrC9t25nYzGnKnZw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZHOxf5zQSUpmxWPkaOdgluWLcBlo4waIgNVWV/o56U=' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6Z6xQTxB8BVrVaeNeYGQCbqxifa8P1HkFxRT/xEzAXE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A+SocxNX/5Vn/1SKDFHnTKYNulWRwfCCWWocrSUZ7oY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JaKmF2By9kuumJ4FEqrwo7OTpUEYrYRPy8WAto+b83M=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-c2YzzmVhcMQqYlpE9H85N3AZ3y9JiyytazBdUsnzpVA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v5.0.0</title>
@@ -2715,6 +2715,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
    ════════════════════════════════════════════════════════════════════════ */
 </style>
 <style data-inline-src="inline:style:0">
+/* The tabs are buttons, so the keyboard reaches them. `:where` keeps this reset weaker than each rule of ans-design.css. */
+:where(button.tab,button.sb-item){margin:0;border:0;background:none;font-family:inherit;line-height:inherit;text-align:left}
 
 
 /* ──────────────────────────────────────────────────────────────────
@@ -3181,7 +3183,7 @@ body.light .prof-input:focus { background: var(--surface); }
 
 /* ════════════════════════════════════════════════════════════════════════
    READINESS HERO — ported from OxyDex so both apps open on the same
-   "headline score + subscores" composition. HRVDex variant = ANS Readiness.
+   "headline score + subscores" composition. HRVDex variant = the vendor HRV Score.
    ════════════════════════════════════════════════════════════════════════ */
 #heroWrap { display: none; }
 #heroWrap.show { display: block; }
@@ -3399,25 +3401,25 @@ body.light .topbar::after{ opacity:.25; }
 
     <div class="sec-label">Core</div>
     <div class="sb-nav">
-      <div class="sb-item active" data-act="switchTab" data-tab="overview">📈 Overview</div>
-      <div class="sb-item" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</div>
-      <div class="sb-item" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</div>
-      <div class="sb-item" data-act="switchTab" data-tab="composite">🧮 Composite &amp; ANS</div>
+      <button type="button" class="sb-item active" data-act="switchTab" data-tab="overview">📈 Overview</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="composite">🧮 Composite &amp; ANS</button>
     </div>
 
     <div class="sec-label">Analysis</div>
     <div class="sb-nav">
-      <div class="sb-item" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</div>
-      <div class="sb-item" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</div>
-      <div class="sb-item" data-act="switchTab" data-tab="poincare">🔵 Poincaré &amp; Toichi</div>
-      <div class="sb-item" data-act="switchTab" data-tab="cognitive">🧠 Cognitive &amp; Resilience</div>
-      <div class="sb-item" data-act="switchTab" data-tab="patterns">📊 Distributions &amp; Patterns</div>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="poincare">🔵 Poincaré &amp; Toichi</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="cognitive">🧠 Cognitive &amp; Resilience</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="patterns">📊 Distributions &amp; Patterns</button>
     </div>
 
     <div class="sec-label">Fitness</div>
     <div class="sb-nav">
-      <div class="sb-item" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</div>
-      <div class="sb-item" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</div>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</button>
+      <button type="button" class="sb-item" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</button>
     </div>
 
     <div class="sec-label">Detail Tier</div>
@@ -3429,7 +3431,7 @@ body.light .topbar::after{ opacity:.25; }
 
     <div class="side-foot">
       <div class="sidebar-readiness-badge" id="sidebarReadinessBadge" style="display:none">
-        <div><div class="srb-score" id="srbScore">—</div><div class="srb-label" id="srbLabel">Readiness</div></div>
+        <div><div class="srb-score" id="srbScore">—</div><div class="srb-label" id="srbLabel">HRV Score</div></div>
         <div id="srbNote" class="srb-note"></div>
       </div>
       <div class="loaded-card" id="sidebarDataCard" style="display:none">
@@ -3598,17 +3600,17 @@ body.light .topbar::after{ opacity:.25; }
   </div>
 
   <div class="tab-bar">
-    <div class="tab active" data-act="switchTab" data-tab="overview">📈 Overview</div>
-    <div class="tab" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</div>
-    <div class="tab" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</div>
-    <div class="tab" data-act="switchTab" data-tab="composite">🧮 Composite & ANS</div>
-    <div class="tab" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</div>
-    <div class="tab" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</div>
-    <div class="tab" data-act="switchTab" data-tab="poincare">🔵 Poincaré & Toichi</div>
-    <div class="tab" data-act="switchTab" data-tab="cognitive">🧠 Cognitive & Resilience</div>
-    <div class="tab" data-act="switchTab" data-tab="patterns">📊 Distributions & Patterns</div>
-    <div class="tab" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</div>
-    <div class="tab" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</div>
+    <button type="button" class="tab active" data-act="switchTab" data-tab="overview">📈 Overview</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="composite">🧮 Composite & ANS</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="poincare">🔵 Poincaré & Toichi</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="cognitive">🧠 Cognitive & Resilience</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="patterns">📊 Distributions & Patterns</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</button>
+    <button type="button" class="tab" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</button>
   </div>
 
   <!-- Which rows the all-night charts draw. hrvPaintChartRowsNote fills it; hidden when no row is left out. -->
@@ -4291,6 +4293,17 @@ body.light .topbar::after{ opacity:.25; }
   function at(c, i, d) {
     return Array.isArray(c) ? (c[i] != null ? c[i] : d) : c != null ? c : d;
   }
+  /* A loop, not `Math.min.apply`: a call with one argument for each point stops the page on a very long file. */
+  function leastOf(a) {
+    var m = Infinity;
+    for (var i = 0; i < a.length; i++) m = Math.min(m, a[i]);
+    return m;
+  }
+  function mostOf(a) {
+    var m = -Infinity;
+    for (var i = 0; i < a.length; i++) m = Math.max(m, a[i]);
+    return m;
+  }
   function get(o, path, dflt) {
     var cur = o;
     for (var i = 0; i < path.length; i++) {
@@ -4834,8 +4847,8 @@ body.light .topbar::after{ opacity:.25; }
         });
         sums.push(s);
       }
-      lo = Math.min(0, Math.min.apply(null, sums));
-      hi = Math.max(0, Math.max.apply(null, sums));
+      lo = Math.min(0, leastOf(sums));
+      hi = Math.max(0, mostOf(sums));
     } else {
       /* A bar scale always holds 0, so it needs no pad for a flat series. The pad of `range` gave a
          month of zero counts a scale from -1 to 1. */
@@ -4933,10 +4946,10 @@ body.light .topbar::after{ opacity:.25; }
       xhi = get(opts, ['scales', 'x', 'max'], null);
     var ylo = get(opts, ['scales', 'y', 'min'], null),
       yhi = get(opts, ['scales', 'y', 'max'], null);
-    xlo = xlo != null ? xlo : Math.min.apply(null, xs);
-    xhi = xhi != null ? xhi : Math.max.apply(null, xs);
-    ylo = ylo != null ? ylo : Math.min.apply(null, ys);
-    yhi = yhi != null ? yhi : Math.max.apply(null, ys);
+    xlo = xlo != null ? xlo : leastOf(xs);
+    xhi = xhi != null ? xhi : mostOf(xs);
+    ylo = ylo != null ? ylo : leastOf(ys);
+    yhi = yhi != null ? yhi : mostOf(ys);
     if (xlo === xhi) {
       xlo -= 1;
       xhi += 1;
@@ -6061,6 +6074,8 @@ body.light .topbar::after{ opacity:.25; }
       'ambulatory',
       'activityScore',
       'coverage',
+      // how the recording ended: a state, a reason and a basis, each one word of a fixed form
+      'ending',
       'coveragePct',
       'channel',
       'site',
@@ -16428,7 +16443,7 @@ function renderHero(r, prev) {
   wrap.classList.add('show');
   wrap.innerHTML =
     `<div class="readiness-hero" style="--readiness-color:${cssColor}">` +
-    `<div class="readiness-hero-label">ANS Readiness${score != null ? ' · ' + HRV_SCORE_SOURCE : ''}</div>` +
+    `<div class="readiness-hero-label">HRV Score${score != null ? ' · ' + HRV_SCORE_SOURCE : ''}</div>` +
     (dateStr ? `<div class="readiness-date-badge">${dateStr}</div>` : '') +
     `<div class="readiness-score">${score != null ? hrvShow('_hrv', score) : '—'}</div>` +
     `<div class="readiness-tier">${tier}</div>` +
@@ -16459,7 +16474,7 @@ function renderHero(r, prev) {
        hero shows. The disc rides the same `score != null` guard as the number, because a badge beside
        the em dash grades a value that this night does not hold. */
     const srbLabel = document.getElementById('srbLabel');
-    if (srbLabel) srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'Readiness';
+    if (srbLabel) srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score';
     srb.style.display = 'flex';
   }
 }
@@ -16953,7 +16968,7 @@ function _hrvProvenanceAlerts(rows) {
    §🎫's second placement (inline `.ev` before the label in dense text) is the one that fits, and it
    also lets ONE row grade two metrics, which the coherence row below does. The badge therefore
    belongs in each message, not in a per-row field. A caption with no number of its own stays bare
-   ('Optimal Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
+   ('High Coherence + Energy'), because the two numbers under it each carry one. `VLF%` is the
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
 /* ∅ — an rMSSD-vs-baseline alert names the baseline it compared against: the count of measured rMSSD
@@ -17072,9 +17087,9 @@ function renderAlerts(rows) {
     });
   if (r._coherence > 70 && hrvGrade('_energy', r._energy) === 'good')
     alerts.push({
-      type: 'green',
-      icon: '✅',
-      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy (Welltory)')}Energy (Welltory) ${r._energy}. Excellent HRV regulation on ${hrvRowWhen(r)}.`
+      type: 'blue',
+      icon: '📈',
+      msg: `<strong>High Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy (Welltory)')}Energy (Welltory) ${r._energy} on ${hrvRowWhen(r)}. Both are scores from the ${HRV_SCORE_SOURCE}. HRVDex did not calculate them.`
     });
   if (r.d_ari_line === 'high')
     alerts.push({
@@ -17783,8 +17798,9 @@ function renderHistogram() {
     if (charts['ch_hist']) charts['ch_hist'].destroy();
     return;
   }
-  const min = Math.min(...vals),
-    max = Math.max(...vals);
+  // A loop over the values: a spread of a very long file stops the page.
+  const min = vals.reduce((a, b) => Math.min(a, b), Infinity),
+    max = vals.reduce((a, b) => Math.max(a, b), -Infinity);
   const nb = Math.min(14, Math.max(6, Math.round(Math.sqrt(vals.length))));
   const w = (max - min) / nb || 1;
   const bins = new Array(nb).fill(0);
@@ -18505,7 +18521,7 @@ function inferFromData() {
   /* ∅ — NO USABLE HEART RATE MEANS NO OBSERVED MAXIMUM. The `: 0` arm printed "Max HR observed:
      0 bpm" under a banner headed "Auto-detected from your data", so a dataset carrying no heart rate at
      all reported a measured maximum of zero. */
-  const hrMax = _hrAll.length ? Math.max(..._hrAll) : null;
+  const hrMax = _hrAll.length ? _hrAll.reduce((a, b) => Math.max(a, b), -Infinity) : null;
 
   // ANS AGE composite REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴): age is not inferred from HRV.
   renderANSAgeCard();
@@ -21361,8 +21377,9 @@ function exportCSV() {
   // Span-aware filename (EXPORT-HYGIENE §2.4): CSV/JSONL export the dashboard WINDOW view, so the name
   // carries first-night + Nd span, not a single misleading export-click HHMM (EXPORT-HYGIENE-FOLLOWUPS §1).
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
-  const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
+  const _aT0 = _tms.length ? _tms.reduce((a, b) => Math.min(a, b), Infinity) : null;
+  const _aT1 = _tms.reduce((a, b) => Math.max(a, b), -Infinity);
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, _aT1) : null;
   const blob = new Blob([csvDoc(out)], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -21401,8 +21418,9 @@ function exportJSONL() {
   });
   // per-measurement ARRAY (multi-day window) → 'series'; span-aware name like the CSV view.
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
-  const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
+  const _aT0 = _tms.length ? _tms.reduce((a, b) => Math.min(a, b), Infinity) : null;
+  const _aT1 = _tms.reduce((a, b) => Math.max(a, b), -Infinity);
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, _aT1) : null;
   const blob = new Blob([JSON.stringify(lines, null, 2)], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
