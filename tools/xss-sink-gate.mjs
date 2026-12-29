@@ -300,6 +300,12 @@ export const ALLOW = [
       'the one sink helper (put) for the cards, the small tables and the summaries of the PpgDex pages. The builders print numbers through num, literal labels, clock times and badge markup. A reason or a grade text from the analysis passes esc. No file name reaches it.'
   },
   {
+    file: 'pulsedex-look-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one writer of the PulseDex pages. The charts hold literal markup, numbers and clock times. The reason of a gap passes reasonText of dex-timeline-render.js, which escapes five characters, and a group in tests/dex-tests.js gives it a reason with markup in it. A day label is a date or a count. No file name reaches it.'
+  },
+  {
     file: 'eegdex-night-render.js',
     match: 'el.innerHTML = html',
     reason:

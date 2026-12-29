@@ -470,6 +470,7 @@ function renderComparison() {
   if (!res) return;
   title.style.display = 'block';
   card.style.display = 'block';
+  if (window.PulseLook) window.PulseLook.compare(res); // before the two early exits, so no chart of an earlier file stays
   if (res.error) {
     card.innerHTML = '<div style="background:var(--surface);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:16px;color:var(--text2)">' + escapeHTML(res.error) + '</div>';
     return;
@@ -626,7 +627,6 @@ function renderComparison() {
     dc.note +
     '</div>' +
     '</div>';
-  if (window.PulseLook) window.PulseLook.compare(res);
 }
 
 // T5: derive a recording anchor from the FILENAME when the RR content has no
