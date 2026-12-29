@@ -1612,6 +1612,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* KLOPYTAT, THE SECOND PVC CALLER. It costs seconds on a clean night and minutes on a noisy one, so it
      runs in a worker after the first paint, one recording at a time, and this block shows how far it is. */
   let _klopQueue = Promise.resolve();
+  let _klopJobs = 0;
   const KLOP_WHY = {
     'rate-not-130-hz': 'it reads a signal of 130 samples per second only',
     'net-not-loaded': 'its networks are not in this page',
@@ -1637,7 +1638,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       el.querySelector('.ld-ring').style.setProperty('--ld-p', String(pct));
       el.querySelector('.ld-ring b').textContent = pct + ' %';
       // the time left is there only when this recording gave a pace
-      el.querySelector('.ld-s').textContent = pct + ' % of the beats read.' + (k.left == null ? '' : ' About ' + (k.left > 90 ? Math.ceil(k.left / 60) + ' min' : k.left + ' s') + ' left.');
+      el.querySelector('.ld-s').textContent = k.waits
+        ? 'This recording waits for the other recording.'
+        : pct + ' % of the beats read.' + (k.left == null ? '' : ' About ' + (k.left > 90 ? Math.ceil(k.left / 60) + ' min' : k.left + ' s') + ' left.');
       return;
     }
     const note = document.createElement('div');
@@ -1659,12 +1662,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const K = window.ECGKlopytat,
       m = r.morph,
       show = () => RESULT === r && renderKlopytat(r);
-    const k = { state: 'running', reason: 'not-finished', version: K.VERSION, limits: K.LIMITS, share: 0, left: null };
+    const k = { state: 'running', reason: 'not-finished', version: K.VERSION, limits: K.LIMITS, share: 0, left: null, waits: _klopJobs > 0 };
+    _klopJobs++;
     m.klopytat = k;
     show();
     _klopQueue = _klopQueue
       .then(() => new Promise((go) => setTimeout(go, 60)))
       .then(() => {
+        k.waits = false;
+        show();
         const t0 = performance.now();
         return K.run(r.int16, r.fs, r.refIdx, { cuts: m.joins, masked: m.beatMask }, (share) => {
           k.share = share;
@@ -1673,6 +1679,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         });
       })
       .then((out) => {
+        _klopJobs--;
         m.klopytat = { ...out, version: K.VERSION };
         show();
       });

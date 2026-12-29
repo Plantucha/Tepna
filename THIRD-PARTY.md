@@ -662,6 +662,7 @@ SOFTWARE.
 
 `ecgdex-klopytat.js` and `ecg-klopytat-plan15-net.json` are a second caller of PVCs. Klopytat is a
 separate project of the same author. The release is `v0.1.0`: <https://github.com/Plantucha/klopytat>.
+Planicka 2026: the DOI of all versions is `10.5281/zenodo.25683939`.
 
 - The code, `ecgdex-klopytat.js`, is Apache-2.0, © 2026 Michal Planicka.
 - The numbers, `ecg-klopytat-plan15-net.json`, are CC BY 4.0

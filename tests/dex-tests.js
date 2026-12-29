@@ -32354,8 +32354,9 @@
       var none = put({ uv: null, controlUv: null, nWindows: 0, nBeats: null, max: null, controlMaxUv: null, beatsBlanked: 0, method: 'm', reason: 'too-few-beats' });
       var busitAf = r.morph.af,
         rrOnly = Object.assign({}, busitAf.rrRule || busitAf, { windowsScored: 4, windowsTotal: 10 });
-      r.morph.af = Object.assign({}, busitAf, { engine: 'busit-0.3', rrRule: rrOnly });
+      r.morph.af = Object.assign({}, busitAf, { engine: 'busit-0.3', rrRule: rrOnly, windowCoverPct: 37 });
       var af = put(null).afScreen;
+      T.eq('the export carries the share of the time that the windows cover', af.windowCoverPct, 37);
       T.eq('the earlier rule carries the scored count and the total', JSON.stringify([af.rrRule.windowsScored, af.rrRule.windowsTotal]), '[4,10]');
       r.morph.af = rrOnly;
       af = put(null).afScreen;
@@ -91838,13 +91839,14 @@
         };
         var calls = [],
           opened = { morph: { joins: [], beatMask: [] }, refIdx: [] },
-          card = { innerHTML: '', drawn: 0, querySelector: () => null, appendChild: () => 0 },
+          card = { innerHTML: '', drawn: 0, texts: [], querySelector: () => null, appendChild: () => 0 },
           page = null;
         var ring = {
           appendChild: () => 0,
           style: { setProperty: () => 0 },
           set textContent(v) {
             card.drawn++;
+            card.texts.push(v);
           }
         };
         card.querySelector = () => ring;
@@ -91887,6 +91889,29 @@
         page.start(rec1);
         T.eq('a recording that is not open draws nothing', card.drawn, 0);
         T.eq('and its answer stays with it', rec1.morph.klopytat.reason, 'too-few-beats');
+        /* a second recording opens while the first one runs */
+        var rec2 = { int16: [], fs: 130, refIdx: [1], morph: { joins: [], beatMask: [] } },
+          waits = /waits for the other recording/,
+          second = null;
+        K2.run = function (x, fs, beats, o, tell) {
+          if (!second) {
+            T.ok('CONTROL · the first recording does not wait', card.texts.length > 0 && !card.texts.some((t) => waits.test(t)));
+            page.set(rec2);
+            card.texts = second = [];
+            page.start(rec2);
+            page.set(rec1);
+          } else tell(0.05);
+          return Now.resolve({ state: 'done', nPVC: null, reason: 'too-few-beats' });
+        };
+        page.set(rec1);
+        card.texts = [];
+        page.start(rec1);
+        T.ok('a recording behind a running one says that it waits', waits.test(second[1]), JSON.stringify(second));
+        T.eq('and it shows its own progress when its turn comes', second[second.length - 1], '5 % of the beats read.');
+        page.set(rec2);
+        card.texts = [];
+        page.start(rec2);
+        T.ok('and nothing waits when both are done', !card.texts.some((t) => waits.test(t)), JSON.stringify(card.texts));
       }
       T.ok('and that the caller failed on people of another set', /On people of another set, it failed/.test(K.LIMITS));
       T.ok('and that it failed its limit inside noise', /failed its limit for PVCs inside noise/.test(K.LIMITS));
