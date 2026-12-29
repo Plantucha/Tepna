@@ -307,7 +307,7 @@ export function suiteVersionAt(rev, run = git) {
 export function readCommit(sha) {
   const subject = git(['log', '-1', '--format=%s', sha]).trim();
   /* The raw form carries the blob id of each path, and the id of a 0-byte blob is one fixed value. So
-     the scan learns "empty" from the tree alone and opens no old file. A clone without old blobs
+     the scan learns "empty" from the tree alone and opens no old file for it. A clone without old blobs
      (`filter: blob:none`) answers as a full one does. `-z` keeps a path with a special byte as it is. */
   const files = parseRawZ(git(['show', '--raw', '--no-abbrev', '-z', '--format=', '-m', '--first-parent', sha]), emptyBlobId());
   const commit = { sha, subject, files };
