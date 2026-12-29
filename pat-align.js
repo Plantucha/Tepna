@@ -50,6 +50,24 @@
      nobody measured. A bin of genuine stillness is a LEGAL zero, so the absence travels as NaN
      instead — a value every reader below distinguishes. Spans are half-open `[t0Ms, t1Ms)`, the
      convention PpgDex's `analyzeMotion` already reads them under. */
+  /* The pairing needs beat times that are finite. `ordered` also asks for time order, for a walk with one
+     shared cursor. Returns the reason, or null. An equal pair of times is in order. */
+  function _timeFault(t, what, ordered) {
+    var bad = 0,
+      inv = 0,
+      firstBad = -1,
+      firstInv = -1;
+    for (var i = 0; i < t.length; i++) {
+      if (!Number.isFinite(t[i])) {
+        if (!bad++) firstBad = i;
+      } else if (i && t[i] < t[i - 1]) {
+        if (!inv++) firstInv = i;
+      }
+    }
+    if (bad) return what + ' times are not finite: ' + bad + ' of ' + t.length + ', the first at index ' + firstBad;
+    if (ordered && inv) return what + ' times are not in time order: ' + inv + ' inversion(s), the first at index ' + firstInv;
+    return null;
+  }
   function _mergeSpans(raw) {
     if (!raw || !raw.length) return [];
     var sp = [];
@@ -350,6 +368,34 @@
      Where the trains have equal extent (the common case, and every pre-existing test) the two are
      identical, which is why nothing caught this. */
   var PHYS = { LO_MS: 200, HI_MS: 650 };
+  /* A beat whose WHOLE pairing window lies in a hole of the foot file could not pair, because no foot could
+     be recorded there. It leaves the denominator, as a beat outside the file does. A window that is only
+     partly in the hole stays counted. `holes` is `[{ fromMs, toMs }]` in time order.
+     ⚠️ The returned predicate is a cursor: ascending beat times, single use. */
+  function windowInHole(holes, lo, hi) {
+    var h = holes || [],
+      k = 0;
+    return function (r) {
+      while (k < h.length && h[k].toMs <= r + hi) k++;
+      return k < h.length && h[k].fromMs < r + lo;
+    };
+  }
+  /* The denominator of `matchRate`, once for `coupleRtoFoot` and for `coupledPAT` in the worker. */
+  function coverableBeats(R, F, lo, hi, holes) {
+    var n = 0,
+      nInHole = 0;
+    if (F.length) {
+      var inHole = windowInHole(holes, lo, hi),
+        wLo = F[0] - hi,
+        wHi = F[F.length - 1] - lo;
+      for (var w = 0; w < R.length; w++) {
+        if (!(R[w] >= wLo && R[w] <= wHi)) continue;
+        if (inHole(R[w])) nInHole++;
+        else n++;
+      }
+    }
+    return { n: n, nInHole: nInHole };
+  }
   function coupleRtoFoot(rTimes, fTimes, opts) {
     opts = opts || {};
     var lo = opts.physLoMs != null ? opts.physLoMs : PHYS.LO_MS;
@@ -358,6 +404,10 @@
     var R = rTimes || [],
       F = fTimes || [],
       nf = F.length;
+    /* The walk below has one cursor, and the denominator reads the first and the last foot. One old foot at
+       the end gave a match rate above 1. A sort would hide the fault of the axis that made the times. */
+    var fault = _timeFault(R, 'R-peak', true) || _timeFault(F, 'pulse-foot', true);
+    if (fault) return { ok: false, reason: fault, pairs: null, nR: R.length };
     var pairs = [],
       j = 0;
     for (var i = 0; i < R.length; i++) {
@@ -387,19 +437,16 @@
     };
     /* Beats the PPG could physically have covered. A foot for beat r can only exist at r+[lo,hi], so
        the last coverable R is F[last]-lo, not F[last]. Using the raw span would still count the final
-       few beats as failures. */
-    var nCoverable = 0;
-    if (F.length) {
-      var wLo = F[0] - hi,
-        wHi = F[nf - 1] - lo;
-      for (var w = 0; w < R.length; w++) if (R[w] >= wLo && R[w] <= wHi) nCoverable++;
-    }
+       few beats as failures. `opts.holes` (OPTIONAL) names the holes of the foot file. */
+    var cov = coverableBeats(R, F, lo, hi, opts.holes),
+      nCoverable = cov.n;
     return {
       ok: true,
       pairs: pairs,
       matchRate: pairs.length / Math.max(nCoverable, 1),
       matchRateRaw: pairs.length / Math.max(R.length, 1), // pre-2026-08-04 value, kept for continuity
       nCoverable: nCoverable,
+      nInHole: cov.nInHole, // beats not counted: their whole window lies in a hole of the foot file
       medianPatMs: srt[srt.length >> 1],
       patIQRms: q(0.75) - q(0.25),
       minPatMs: srt[0],
@@ -519,6 +566,11 @@
        shadowing, same baseline, same hysteresis. A null that runs a different pipeline measures the
        difference between pipelines. */
     var F0 = fTimes || [];
+    /* A time that is not finite breaks the sort of `_nearestLags`, and every beat after it then pairs with a
+       wrong foot. It read as a noisy night. Feet out of order do NOT refuse here: the sort puts them right,
+       and a slipped foot can pass the next one (see `_nearestLags`). */
+    var fault = _timeFault(rTimes || [], 'R-peak', false) || _timeFault(F0, 'pulse-foot', false);
+    if (fault) return { ok: false, reason: fault, nPairs: null };
     if (opts.shiftFeetMs) {
       var srtF = F0.slice().sort(function (a, b) {
         return a - b;
@@ -1076,6 +1128,8 @@
     lagAtAnchor: lagAtAnchor,
     alignByAnchors: alignByAnchors,
     coupleRtoFoot: coupleRtoFoot,
+    windowInHole: windowInHole,
+    coverableBeats: coverableBeats,
     patDipEvents: patDipEvents,
     hatWindows: hatWindows,
     pairWindowValues: pairWindowValues,

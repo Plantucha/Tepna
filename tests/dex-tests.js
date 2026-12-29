@@ -48230,6 +48230,26 @@
         badged = (html.match(/<span class="ev-corner"><i class="ev">/g) || []).length;
       T.ok('every card carries a badge', cards > 30 && cards === badged, cards + ' cards, ' + badged + ' badged');
       // ── ANTI-VACUITY: the same page without a sidecar, and with a passing finger leg ──
+      var mvHtml = draw(night({ floorSync: { available: true, bufferingDiffMs: 156, movement: { n: 2, limited: true, text: 'floor windows refused as floor-moved: H10 2 of 9' } } }));
+      var mvCard = (/<div class="kpi"(?:(?!<div class="kpi").)*floor movement(?:(?!<div class="kpi").)*/s.exec(mvHtml) || [''])[0];
+      T.ok(
+        'floor-moved · the card is on the page, with its count, its text and a badge',
+        />2</.test(mvCard) && /floor-moved: H10 2 of 9/.test(mvCard) && /class="ev"/.test(mvCard),
+        mvCard.slice(0, 300) || 'no card'
+      );
+      var fpLeg = function (thin) {
+        return { windows: 9, refused: thin || 0, thin: thin };
+      };
+      var fpHtml = function (a, b) {
+        return draw(night({ floorSync: { available: true, bufferingDiffMs: 156, ecg: fpLeg(a), ppg: fpLeg(b) } }));
+      };
+      T.ok(
+        'few-packets · the anchor card names the thin windows of each device',
+        /usable: H10 6\/9 · Verity 9\/9 · too few packets: H10 3 · Verity none/.test(fpHtml(3, 0)),
+        'the text is not on the page'
+      );
+      T.ok('few-packets · no thin window, or an older payload with no count, adds no text', !/too few packets/.test(fpHtml(0, 0) + fpHtml(undefined, undefined)), 'the text is on the page');
+      T.ok('floor-moved · a payload with no movement draws no such card', !/floor movement/.test(html), 'an empty card was drawn');
       var bare = draw(night({ cpCorr: undefined, vdCorr: undefined, floorSync: { available: false, reason: 'no packet-arrival sidecar for either device' } }));
       T.ok(
         'without a sidecar the corrected row is REPLACED by the worker’s named reason',
@@ -48272,6 +48292,16 @@
       // ANTI-VACUITY: with no `threeCorr` at all the section must be ABSENT, not empty — otherwise the
       // three assertions above would pass on a page that always renders the heading.
       T.ok('ANTI-VACUITY · with no floored hat the section is absent entirely', !/three-floor hat/.test(html), 'the heading renders unconditionally, so the tests above prove nothing');
+      // ── the clock-seam line: a refused count, a solve that did not run, and no list are three different sentences ──
+      var seamLine = function (count, chest) {
+        var o = { seams: { streams: { chest: { recorded: chest } }, text: 'chest <b>' } };
+        if (count != null) o.three = Object.assign({}, night().three, { windowsRefusedAtSeam: count });
+        return draw(night(o));
+      };
+      T.ok('seam line · the count of the solve', /2 window\(s\) refused before the classic solve/.test(seamLine(2, 1)));
+      T.ok('seam line · a solve with no count does not say that nothing was refused', /did not reach its windows/.test(seamLine(null, 1)) && !/no window was refused/.test(seamLine(null, 1)));
+      T.ok('seam line · no list was read', /No seam list was read, so no window was refused/.test(seamLine(null, null)));
+      T.ok('seam line · the text is escaped', /chest &lt;b&gt;/.test(seamLine(2, 1)));
       // ── the intake: sidecars and ACC reach the worker, both or neither ──
       var I = load(),
         f = function (n) {
@@ -48310,6 +48340,41 @@
       J.P.onPick([f('Polar_H10_1_x_ECG.txt'), f('Polar_VeritySense_2_x_PPG.txt'), f('Wellue_O2Ring-S_3_x_PPG.txt'), f('Polar_H10_1_x_PMDARRIVAL.csv')]);
       J.P.run();
       var job2 = J.posted[0] || {};
+      /* The clock-seam sidecars: each to its own slot, and only from the session of its waveform. */
+      var S = load();
+      S.P.onPick(
+        [
+          'Polar_H10_1_20200101230000_ECG.txt',
+          'Polar_VeritySense_2_20200101230000_PPG.txt',
+          'Wellue_O2Ring-S_3_20200101230000_PPG.txt',
+          'Polar_H10_1_20200101230000_ECGSEAMS.txt',
+          'Polar_VeritySense_2_20200101230000_PPGSEAMS.txt',
+          'Wellue_O2Ring-S_3_20200101230000_PPGSEAMS.txt'
+        ].map(f)
+      );
+      S.P.run();
+      var js = S.posted[0] || {},
+        nm = function (x) {
+          return x ? x.name : null;
+        };
+      T.eq(
+        'each clock-seam file reaches the worker in the slot of its own device',
+        JSON.stringify([nm(js.ecgSeamsFile), nm(js.ppgSeamsFile), nm(js.fingerSeamsFile)]),
+        '["Polar_H10_1_20200101230000_ECGSEAMS.txt","Polar_VeritySense_2_20200101230000_PPGSEAMS.txt","Wellue_O2Ring-S_3_20200101230000_PPGSEAMS.txt"]'
+      );
+      var S2 = load();
+      S2.P.onPick(
+        [
+          'Polar_H10_1_20200101230000_ECG.txt',
+          'Polar_VeritySense_2_20200101230000_PPG.txt',
+          'Wellue_O2Ring-S_3_20200101230000_PPG.txt',
+          'Polar_H10_1_20200101210000_ECGSEAMS.txt',
+          'Polar_VeritySense_2_20200101230000_PPGSEAMS.txt'
+        ].map(f)
+      );
+      S2.P.run();
+      var js2 = S2.posted[0] || {};
+      T.ok('a clock-seam file of a different session is not sent, and the matching one is', js2.ecgFile && !js2.ecgSeamsFile && !!js2.ppgSeamsFile, JSON.stringify(Object.keys(js2)));
       T.ok('one device’s sidecar alone is NOT sent (the corrected axis needs both)', job2.ecgFile && !job2.ecgArrFile && !job2.ppgArrFile, JSON.stringify(Object.keys(job2)));
       T.ok('…and the picker says which device is missing its sidecar', /no arrival sidecar for the Verity/.test(J.els.picked.textContent), J.els.picked.textContent);
       /* ── THE LIVE 2026-09-26 HANDOFF, in the order the monitor sent it (measured on the served page 2026-09-28): the
@@ -52403,7 +52468,7 @@
       if (typeof src === 'string') {
         T.ok(
           'analyze() measures active seconds with the SAME gap cut as ECGDex and passes them',
-          /PPG_CVHR_GAP_S\s*=\s*10/.test(src) && /cvhrFromNN\(corr\.nn,\s*corr\.tt,\s*_cvhrActiveSec,\s*_spansGap\)/.test(src),
+          /PPG_CVHR_GAP_S\s*=\s*10/.test(src) && /cvhrFromNN\(corr\.nn,\s*corr\.tt,\s*_cvhrActiveSec,\s*surgeHoles\(corr\.tt\)\)/.test(src),
           'the call site does not pass measured seconds'
         );
         T.ok('the result carries cvhrDenomSec only when one was computed', /_cvhr\.denomSec\s*>\s*0\s*\?\s*\{\s*cvhrDenomSec/.test(src));
@@ -52638,7 +52703,7 @@
       if (typeof srcP === 'string') {
         T.ok(
           'the mask indexes the interval that ENDS at the second — the pre-gap beat would leave it inert',
-          /covered\[s\]\s*=\s*spansGap\s*&&\s*spansGap\[Math\.min\(j \+ 1, N - 1\)\]/.test(srcP),
+          /covered\[s\]\s*=\s*spansGap\s*&&\s*\(spansGap\[Math\.min\(j \+ 1, N - 1\)\]/.test(srcP),
           'the covered-mask indexing is not the ECGDex one'
         );
         T.ok('…and the event loop skips every second whose DECISION window reaches a hole', /if \(contam\[s\]\) continue;/.test(srcP));
@@ -52744,24 +52809,18 @@
         var d = gapped.tt[k] - gapped.tt[k - 1];
         if (d > 0 && d <= 10) active += d; // PPG_CVHR_GAP_S, the node's own cut
       }
-      var re = P.cvhrFromNN(gapped.nn, gapped.tt, active, dec);
-      T.eq('the published runs REPRODUCE the published event count', re.events.length, gapped.cvhrEvents);
-      /* THE CONTROL — the defect this field closes, measured. Both twins' beat axes are gap-free:
-         the hole is 95 ms, far under the 10 s rule a `tt`-based rebuild applies, so the rebuild marks
-         NOTHING while the node's own mask marks the interval that straddles it. Scoring the same
-         beats with that rebuilt mask returns MORE events than the node published — masking can only
-         remove events — so the recomputation was scoring a different detector. */
+      var re = P.cvhrFromNN(gapped.nn, gapped.tt, active, P.surgeHoles(gapped.tt));
+      T.eq('the holes of the kept beats REPRODUCE the published event count', re.events.length, gapped.cvhrEvents);
+      /* THE CONTROL. The hole is 95 ms, far under the 10 s of `surgeHoles`, so the search leaves out
+         nothing (board #30139). The published runs mark the interval that spans it, for the
+         statistics. The search with those runs leaves out 110 s around it and finds fewer events. */
       var rebuilt = new Uint8Array(gapped.tt.length);
       for (var k2 = 1; k2 < gapped.tt.length; k2++) if (gapped.tt[k2] - gapped.tt[k2 - 1] > 10) rebuilt[k2] = 1;
       var rebuiltTrues = 0;
       for (var i3 = 0; i3 < rebuilt.length; i3++) if (rebuilt[i3]) rebuiltTrues++;
-      T.eq('CONTROL · a mask rebuilt from the beat axis finds NOTHING — a 95 ms hole is invisible there', rebuiltTrues, 0);
-      var reRebuilt = P.cvhrFromNN(gapped.nn, gapped.tt, active, rebuilt);
-      T.ok(
-        'CONTROL · …so the rebuild over-counts the events the node published — that is the residue row',
-        reRebuilt.events.length > gapped.cvhrEvents,
-        'rebuilt=' + reRebuilt.events.length + ' published=' + gapped.cvhrEvents
-      );
+      T.eq('a hole of 95 ms is no hole for the surge search', rebuiltTrues, 0);
+      var reRuns = P.cvhrFromNN(gapped.nn, gapped.tt, active, dec);
+      T.ok('CONTROL · the published runs are another mask, and they remove events', reRuns.events.length < gapped.cvhrEvents, 'runs=' + reRuns.events.length + ' published=' + gapped.cvhrEvents);
       /* ── AND IT LEAVES THE NODE. The row's own words are "not reconstructible from the node
          output", so the mask rides in `timeseries.ppi`, the block that carries the series it
          indexes — under `opts.rich`, which is where that series itself lives. The assertions below
@@ -52782,11 +52841,140 @@
           var d3 = ppi.tSec[k3] - ppi.tSec[k3 - 1];
           if (d3 > 0 && d3 <= 10) exActive += d3;
         }
-        var exScore = P.cvhrFromNN(ppi.ms, ppi.tSec, exActive, exDec);
+        var exScore = P.cvhrFromNN(ppi.ms, ppi.tSec, exActive, P.surgeHoles(ppi.tSec));
         T.eq('a consumer with ONLY the export reproduces the published event count', exScore.events.length, ex.apnea.cvhrEvents);
-        var exNoMask = P.cvhrFromNN(ppi.ms, ppi.tSec, exActive, null);
-        T.ok('CONTROL · the same consumer without the mask does not', exNoMask.events.length > ex.apnea.cvhrEvents, 'noMask=' + exNoMask.events.length + ' published=' + ex.apnea.cvhrEvents);
+        var exRuns = P.cvhrFromNN(ppi.ms, ppi.tSec, exActive, exDec);
+        T.ok('CONTROL · the same consumer with the published runs does not', exRuns.events.length < ex.apnea.cvhrEvents, 'runs=' + exRuns.events.length + ' published=' + ex.apnea.cvhrEvents);
       } else T.skip('PPGDSP.compute available', 'not loaded');
+    });
+
+    group('PpgDex surge search — its holes are the stretches of more than 10 s with no KEPT beat (board #30139)', 'ppgdex-dsp · cvhrFromNN · surgeHoles · correctRR · ∅', function (T) {
+      var P = env.PPGDSP;
+      if (!(P && typeof P.surgeHoles === 'function')) {
+        T.ok('PPGDSP.surgeHoles is available', false);
+        return;
+      }
+      var HOLE = [5000, 5300];
+      /* Three hours of beats, and the rate goes up and down once in 40 s. `o.hole` stops the beats for
+         300 s. `o.every` and `o.drop` name the beats that are gone before the search. The hole goes
+         through the shipped `correctRR`, so the interval that spans it leaves as it does in `analyze`. */
+      var night = function (o) {
+        var t = 0,
+          i = 0,
+          rr = [],
+          at = [],
+          gapIn = [],
+          keep = [];
+        while (t < 10800) {
+          var d = 60 / (60 + 10 * Math.sin((2 * Math.PI * t) / 40)),
+            gap = !!o.hole && t < HOLE[0] && t + d >= HOLE[0],
+            len = d + (gap ? HOLE[1] - HOLE[0] : 0);
+          t += len;
+          rr.push(len * 1000);
+          at.push(t);
+          gapIn.push(gap ? 1 : 0);
+          keep.push(!((o.every && i % o.every === 7) || (o.drop && o.drop(t))));
+          i++;
+        }
+        var c = P.correctRR(rr, at),
+          x = { nn: [], tt: [], projected: [], act: 0, spanDropped: true };
+        c.keptIdx.forEach(function (k, j) {
+          if (gapIn[k]) x.spanDropped = false;
+          if (!keep[k]) return;
+          x.nn.push(c.nn[j]);
+          x.tt.push(c.tt[j]);
+          x.projected.push(gapIn[k]);
+        });
+        for (var k = 1; k < x.tt.length; k++) if (x.tt[k] - x.tt[k - 1] <= 10) x.act += x.tt[k] - x.tt[k - 1];
+        return x;
+      };
+      var search = function (x, mask) {
+        return P.cvhrFromNN(x.nn, x.tt, x.act, mask || P.surgeHoles(x.tt));
+      };
+      var nearHole = function (r) {
+        return r.events.filter(function (e) {
+          return e.sec >= HOLE[0] - 72 && e.sec <= HOLE[1] + 37;
+        }).length;
+      };
+      var said = function (r) {
+        return r.events.length + ' · ' + nearHole(r);
+      };
+      var whole = search(night({}));
+      T.eq('CONTROL · no hole and no removed beat: 270 surges, 90 in an hour', whole.events.length + ' · ' + whole.index, '270 · 90');
+
+      // the four rows of #30138
+      var few = search(night({ every: 300 })),
+        many = search(night({ every: 100 })),
+        hole = night({ hole: true }),
+        both = night({ hole: true, every: 300 });
+      T.eq('ROW 1 · no hole, 1 of 300 beats removed: each surge stays', few.events.length + ' · ' + few.index, '270 · 90');
+      T.eq('ROW 2 · no hole, 1 of 100 beats removed: each surge stays', many.events.length + ' · ' + many.index, '270 · 90');
+      T.eq('ROW 3 · a hole of 300 s, no beat removed: no surge close to it', said(search(hole)), '260 · 0');
+      T.eq('ROW 4 · a hole of 300 s, 1 of 300 beats removed: no surge close to it', said(search(both)), '260 · 0');
+
+      // the fault: no removed beat stands beside the hole, and `correctRR` itself drops the interval
+      T.ok('ANTI-VACUITY · `correctRR` drops the interval that spans the hole', hole.spanDropped);
+      T.eq('…so the mask of the input intervals has no mark left', hole.projected.indexOf(1), -1);
+      T.ok('…and the search with that mask counts surges close to the hole', nearHole(search(hole, hole.projected)) > 0, nearHole(search(hole, hole.projected)));
+      T.eq('the mask of the kept beats has one hole', Array.from(P.surgeHoles(hole.tt)).filter(Boolean).length, 1);
+
+      // the seconds of a hole were never in the observed time, so the index stays that of the night
+      T.ok('the index does not count the hole as searched', Math.abs(search(hole).index - whole.index) <= 0.5, search(hole).index);
+      var from = function (a, b) {
+        return search(
+          night({
+            drop: function (t) {
+              return t > a && t < b;
+            }
+          })
+        );
+      };
+      var run = from(5000, 5300),
+        start = from(-1, 600);
+      T.eq('300 s of removed beats are a hole too', said(run), '260 · 0');
+      T.ok('…with the hours of the night that has a dropout', Math.abs(run.denomSec - search(hole).denomSec) <= 2, run.denomSec);
+      T.eq(
+        '600 s of removed beats at the start are a hole: no surge before it ends, nor in the 37 s after it',
+        start.events.filter(function (e) {
+          return e.sec <= 637;
+        }).length,
+        0
+      );
+      T.ok('…and the index leaves them out', Math.abs(start.index - whole.index) <= 0.5, start.index);
+
+      T.eq('EDGE · 10 s between two kept beats is no hole, and more is', Array.from(P.surgeHoles([1, 11, 21.5])).join(), '0,0,1');
+      T.eq('EDGE · the first kept beat after more than 10 s is a hole', Array.from(P.surgeHoles([10.5, 11.5])).join(), '1,0');
+      T.eq('no beats give an empty mask', P.surgeHoles([]).length, 0);
+      /* The whole path: a made-up pulse wave of 20 minutes with 60 s of absent rows. */
+      var FS = 100,
+        A = 600,
+        B = 660;
+      var out = ['Phone timestamp;sensor timestamp [ns];channel 0'],
+        t0 = Date.UTC(2026, 6, 25, 2, 0, 0),
+        ph = 0;
+      for (var n = 0; n < 1200 * FS; n++) {
+        var s = n / FS;
+        ph += (60 + 9 * Math.sin((2 * Math.PI * s) / 40)) / 60 / FS;
+        if (s > A && s < B) continue;
+        var q = ph % 1,
+          v = 1000 + 200 * Math.exp(-Math.pow((q - 0.18) / 0.07, 2)) + 60 * Math.exp(-Math.pow((q - 0.42) / 0.11, 2));
+        out.push(new Date(t0 + Math.round(s * 1000)).toISOString().replace('Z', '') + ';' + Math.round(s * 1e9) + ';' + Math.round(v));
+      }
+      var r = P.analyze(P.parsePPG(out.join('\n') + '\n')),
+        act = 0;
+      for (var m = 1; m < r.tt.length; m++) if (r.tt[m] - r.tt[m - 1] <= 10) act += r.tt[m] - r.tt[m - 1];
+      var count = function (mask) {
+        return P.cvhrFromNN(r.nn, r.tt, act, mask).events.length;
+      };
+      T.ok('`analyze` finds surges in a recording with a hole of 60 s', r.cvhrEvents > 0, r.cvhrReason);
+      T.eq('…and its count is the count with the holes of the kept beats', r.cvhrEvents, count(P.surgeHoles(r.tt)));
+      /* Plant of Petrel (#30169): `analyze` can count the hole as observed time, and no leg saw it. `act`
+         above has its own limit of 10 s. */
+      var hoursSec = P.cvhrFromNN(r.nn, r.tt, act, P.surgeHoles(r.tt)).denomSec;
+      T.ok('…and the hours of the index do not include the hole', Math.abs(r.cvhrDenomSec - hoursSec) < 0.5, r.cvhrDenomSec + ' and ' + hoursSec);
+      T.ok('ANTI-VACUITY · the first to the last beat is 60 s longer than the observed time', r.tt[r.tt.length - 1] - r.tt[0] - act > 59, act);
+      var old = count(P.maskFromRuns(r.spansGapRuns, r.nn.length));
+      T.ok('ANTI-VACUITY · the runs of the kept intervals give more surges there', old > r.cvhrEvents, old + ' and ' + r.cvhrEvents);
     });
 
     group('OxyDex waveform SpO2 trend — self-calibrated, refuses without its pair, experimental tier', 'oxydex-dsp · oxydex-registry · spo2w', function (T) {
@@ -63037,11 +63225,12 @@
          is the series chart a′ draws. It runs here on a synthetic leg: a window under the hat's beat floor
          is ABSENT from the series (a gap in the chart), never a 0 ms point (§∅). */
       var wsrc = src['pat-feasibility-worker.js'],
-        mLW = wsrc && /\nfunction legWindows\(patAtR\) \{[\s\S]*?\n\}\n/.exec(wsrc),
+        mLW = wsrc && /\nfunction legWindows\(patAtR, seamsMs\) \{[\s\S]*?\n\}\n/.exec(wsrc),
+        mRS = wsrc && /\nfunction refuseSeams\(windows, seamsMs, startOf, winMs\) \{[\s\S]*?\n\}\n/.exec(wsrc),
         LW = null;
-      if (mLW) {
+      if (mLW && mRS) {
         try {
-          LW = new Function('PATAlign', 'median', mLW[0] + '\nreturn legWindows;')({ HAT: { winMs: 300000, minBeats: 50 } }, function (a) {
+          LW = new Function('PATAlign', 'median', mRS[0] + mLW[0] + '\nreturn legWindows;')({ HAT: { winMs: 300000, minBeats: 50 } }, function (a) {
             var b = a.slice().sort(function (x, y) {
               return x - y;
             });
@@ -63066,7 +63255,7 @@
       }
       T.ok(
         'every forehead pair carries its window series, and an uncoupled pair an empty one',
-        !!wsrc && /windows: legWindows\(c\.patAtR\)/.test(wsrc) && /reason: \(c && c\.reason\) \|\| 'not coupled', windows: \[\]/.test(wsrc),
+        !!wsrc && /windows: legWindows\(c\.patAtR, pairSeams\(keys\[a\]\)\)/.test(wsrc) && /reason: \(c && c\.reason\) \|\| 'not coupled', windows: \[\]/.test(wsrc),
         'a pair lost its windows'
       );
       var pf = src['pat-feasibility.js'] || '';
@@ -73293,7 +73482,9 @@
          `medNone`, how many windows stand behind each median and which trials had few or none. The power page
          reads all four where it adds the answers of the workers (`sensor-trio-power-analysis.js`), outside a
          handler body. Without them its pooled counts were not numbers. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 51, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* pat-feasibility-worker.js 28 -> 29 on 2026-12-25 (recorded clock seams): the payload gains `seams`, what
+         each stream's seam file says. Both PAT pages read `seams.text` in a helper. Surfaced on purpose. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 29, 'sensor-trio-worker.js': 51, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
@@ -73749,7 +73940,7 @@
       var selfStub = { postMessage: function () {} },
         evalErr = '';
       try {
-        new Function('self', 'importScripts', 'XMLHttpRequest', 'performance', 'navigator', wsrc + '\n; self.__coupledPAT = coupledPAT; self.__driftPpmWithReason = driftPpmWithReason;')(
+        new Function('self', 'importScripts', 'XMLHttpRequest', 'performance', 'navigator', 'PATAlign', wsrc + '\n; self.__coupledPAT = coupledPAT; self.__driftPpmWithReason = driftPpmWithReason;')(
           selfStub,
           function () {},
           function () {},
@@ -73758,7 +73949,8 @@
               return 0;
             }
           },
-          { hardwareConcurrency: 4 }
+          { hardwareConcurrency: 4 },
+          env.PATAlign
         );
       } catch (e) {
         evalErr = e.constructor.name + ': ' + e.message;
@@ -73875,6 +74067,49 @@
         /escHtml\(cp\.ppmReason/.test(psrc),
         /escHtml\(cp\.ppmReason/.test(psrc) ? 'rendered into the card sub-line' : 'the rate refusal is computed but never rendered — the page would still show `— ms` with nothing under it'
       );
+    });
+
+    /* A recorded hole lowered the match rate of its 5-minute bin, and the drift lost the bin. Made-up beats only. */
+    group('PAT worker · the drift keeps a bin with a recorded hole, and leaves out a bin with few beats', 'pat-feasibility-worker · pat-gate · realm', function (T) {
+      var wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '',
+        G = env.PATGate;
+      if (!wsrc || !G || !env.PATAlign) {
+        T.skip('worker source / PATGate / PATAlign not in env');
+        return;
+      }
+      function bin(b, n, nBeats) {
+        return { bin: b, med: 400, n: n, nBeats: nBeats, iqr: 10 };
+      }
+      var lim = G.BIN_BEATS_MIN;
+      T.eq('a bin of 3 beats, all paired, does not qualify', G.driftStats([bin(0, 3, 3)]).binsQualified, 0);
+      T.eq('one beat below the limit does not qualify, and the limit does', [G.driftStats([bin(0, lim - 1, lim - 1)]).binsQualified, G.driftStats([bin(0, lim, lim)]).binsQualified].join(), '0,1');
+      T.eq('many beats do not replace the match rate', G.driftStats([bin(0, 200, 300)]).binsQualified, 0);
+
+      var shim = { postMessage: function () {} };
+      shim.self = shim;
+      var couple = new Function('PATGate', 'PATAlign', 'ConsensusDissent', 'self', 'importScripts', wsrc.replace(/self\.onmessage[\s\S]*$/, '') + '\nreturn coupledPAT;')(
+        G,
+        env.PATAlign,
+        env.ConsensusDissent,
+        shim,
+        function () {}
+      );
+      // 30 minutes of one beat each second: six bins. The hole lies inside the third bin (600 to 900 s).
+      function run(fromS, toS, known) {
+        var R = [],
+          F = [];
+        for (var i = 0; i < 1800; i++) {
+          R.push(i * 1000);
+          var f = i * 1000 + 400 + (i % 5);
+          if (!(f >= fromS * 1000 && f < toS * 1000)) F.push(f);
+        }
+        return couple(R, F, null, null, known ? [{ fromMs: fromS * 1000, toMs: toS * 1000 }] : []);
+      }
+      var two = run(660, 780, true);
+      T.eq('a hole of two minutes leaves all six bins and five steps', [two.binsQualified, two.binsTotal, two.nSteps].join(), '6,6,5');
+      T.eq('the same missing feet with no recorded hole stay misses', run(660, 780, false).binsQualified, 5);
+      T.eq('a hole that leaves 30 beats takes the bin out', run(615, 885, true).binsQualified, 5);
+      T.eq('CONTROL · no hole: six bins', run(0, 0, true).binsQualified, 6);
     });
 
     /* PAT-W · An absence in the PAT worker that read as a number, or that had no reason. The group runs
@@ -74680,6 +74915,28 @@
       /* The hat carries the leg's own reason instead of "a leg did not couple". */
       var h = W.threeHat(bad, ok, ok);
       T.ok('the hat names WHICH leg refused and why', h.ok === false && /chest → finger: pulse-foot times are not in time order/.test(h.reason), h.reason);
+      /* ∅ A TIME THAT IS NOT FINITE compares false both ways, so the inversion count passed it. In the middle it
+         lost half the beats with ok true; at the start it got the reason of another fault. */
+      [0, 2000, 3999].forEach(function (at) {
+        [NaN, Infinity].forEach(function (badTime) {
+          var Fnan = F.slice();
+          Fnan[at] = badTime;
+          var rn = W.coupledPAT(R, Fnan);
+          T.ok(
+            'one foot time of ' + badTime + ' at index ' + at + ' is refused and named',
+            rn.ok === false && rn.reason.indexOf('pulse-foot times hold 1 value(s) that are not finite, the first at index ' + at + ';') === 0,
+            rn.ok ? rn.nCoupled + ' pairs' : rn.reason
+          );
+        });
+      });
+      var Rnan = R.slice();
+      Rnan[7] = NaN;
+      Rnan[9] = NaN;
+      T.ok(
+        '…on the R-peak side too, with the count and the first index',
+        /^R-peak times hold 2 value\(s\) that are not finite, the first at index 7;/.test(W.coupledPAT(Rnan, F).reason || ''),
+        W.coupledPAT(Rnan, F).reason
+      );
     });
 
     group('PAT coupling does not publish a statistic that is 1 by construction (inPhysPct)', 'pat · coupling · inPhysPct · plant', function (T) {
@@ -74889,6 +75146,721 @@
         JSON.stringify({ admitted: cp.matchRateAdmitted, coupled: cp.matchRate })
       );
       T.ok('336 A1 · and `matchRate` itself does NOT move, because COUPLING_MIN reads it', Math.abs(cp.matchRate - cp.nCoupled / Math.max(cp.nCoverable, 1)) < 1e-12, String(cp.matchRate));
+    });
+
+    /* ── PAT AFTER A HOLE (#26321 part 2, points 1 to 3) ────────────────────────────────────────────────
+       The worker body runs here on two made-up 12-min files. A row count over a rate is not a time after a
+       hole. Three figures used it: the second that keys a confidence, the end of the overlap, and the
+       denominator of the match rate. */
+    group('PAT after a hole — one time axis for the confidence, the overlap and the match rate', 'pat · pat-gate · pat-align · pat-feasibility-worker · hole · known-answer · plant', function (T) {
+      var G = env.PATGate,
+        A = env.PATAlign,
+        wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      if (!G || !A || !wsrc || !env.ECGDSP || !env.PPGDSP || !env.DexClock || !env.ConsensusDissent) {
+        T.ok('the worker source and its modules are in this lane', false, 'PATGate / PATAlign / ECGDSP / PPGDSP / DexClock / ConsensusDissent / worker source');
+        return;
+      }
+
+      /* ── the helpers ── */
+      var axis = function (i) {
+        return 1000 + i * 10 + (i >= 50 ? 5000 : 0) + (i >= 80 ? 15 : 0);
+      };
+      T.eq(
+        'timeHoles · one step above 2 sample steps is a hole, and a step of 2.5 with it',
+        JSON.stringify(G.timeHoles(axis, 100, 10)),
+        JSON.stringify([
+          { fromMs: 1490, toMs: 6500, idx: 50 },
+          { fromMs: 6790, toMs: 6815, idx: 80 }
+        ])
+      );
+      T.eq(
+        'timeHoles · a step of exactly 2 is not a hole',
+        G.timeHoles(
+          function (i) {
+            return i * 20;
+          },
+          50,
+          10
+        ).length,
+        0
+      );
+      T.eq(
+        'timeHoles · `rows` limits the look, and a row outside the file is ignored',
+        JSON.stringify(G.timeHoles(axis, 100, 10, [0, 80, 100])),
+        JSON.stringify([{ fromMs: 6790, toMs: 6815, idx: 80 }])
+      );
+
+      var M = 60000,
+        leg = function (t0, durMin, endMin, holes) {
+          return {
+            t0Ms: t0 * M,
+            durSec: durMin * 60,
+            endMs: endMin == null ? null : endMin * M,
+            holes: (holes || []).map(function (h) {
+              return { fromMs: h[0] * M, toMs: h[1] * M };
+            })
+          };
+        };
+      // the measured case: chest rows in minutes 0-5 and 25-40, ankle rows from minute 22
+      var ov = G.overlapOf(leg(0, 20, 40, [[5, 25]]), leg(22, 18, 40));
+      T.eq('overlapOf · the span runs to the last sample of both files', ov.spanMin, 18);
+      T.eq('overlapOf · the measured minutes leave out the hole', ov.min, 15);
+      T.eq('overlapOf · the window has the true edges', JSON.stringify([ov.start / M, ov.end / M]), '[22,40]');
+      T.eq('overlapOf · holes of both files that overlap are removed once', G.overlapOf(leg(0, 20, 30, [[5, 15]]), leg(0, 20, 30, [[10, 20]])).min, 15);
+      T.eq('overlapOf · a hole inside a longer one removes nothing more', G.overlapOf(leg(0, 20, 30, [[5, 20]]), leg(0, 28, 30, [[8, 10]])).min, 15);
+      T.eq('overlapOf · a hole outside the window removes nothing', G.overlapOf(leg(0, 20, 30, [[2, 4]]), leg(10, 20, 30)).min, 20);
+      T.eq('overlapOf · no shared window gives the negative span', G.overlapOf(leg(0, 10, 10), leg(15, 10, 25)).min, -5);
+      T.eq('overlapOf · a leg with no `endMs` ends at its row count, as before', G.overlapOf(leg(0, 10, null), leg(4, 10, null)).min, 6);
+      var sided = function (l) {
+        l.n = l.durSec;
+        return l;
+      };
+      T.eq('sharedClock · with no `ov` it derives the same measured minutes', G.sharedClock(sided(leg(0, 20, 40, [[5, 25]])), sided(leg(22, 18, 40))).overlapMin, 15);
+      var thin = G.sharedClock(sided(leg(0, 4, 40, [[2, 38]])), sided(leg(0, 40, 40)));
+      T.ok('sharedClock · a 40-min span with 4 measured minutes is below the floor', thin.ok === false && Math.abs(thin.overlapMin - 4) < 1e-9, JSON.stringify(thin));
+
+      var runAxis = function (i) {
+        return i * 100 + (i >= 50 ? 60000 : 0);
+      };
+      T.eq('runSeconds · with `timeAt`, a hole inside a run adds no second', JSON.stringify(Array.from(G.runSeconds([[40, 59]], 10, 0, runAxis))), '[4,65]');
+      T.eq('runSeconds · without it, the keys are the row-count keys', JSON.stringify(Array.from(G.runSeconds([[40, 59]], 10, 0))), '[4,5]');
+      var thrown = '';
+      try {
+        G.runSeconds([[1, 2]], 10, 0, function () {
+          return NaN;
+        });
+      } catch (e) {
+        thrown = e.message;
+      }
+      T.ok('runSeconds · a row with no time refuses by name', /row 1 has a time that is not finite/.test(thrown), thrown);
+
+      var cm = new Map([
+        [5, 0.1],
+        [65, 0.9]
+      ]);
+      T.eq('dropArtifactPeaks · the beat times choose the second', JSON.stringify(G.dropArtifactPeaks([50], cm, 10, 0, [65000]).kept), '[50]');
+      T.eq('dropArtifactPeaks · without them the row count does', JSON.stringify(G.dropArtifactPeaks([50], cm, 10, 0).kept), '[]');
+      var bad = G.dropArtifactPeaks([50, 60], cm, 10, 0, [65000]);
+      T.ok('dropArtifactPeaks · times of another length: the gate does not run, and says why', bad.applied === false && /do not match/.test(bad.reason), bad.reason);
+      var refused = new Map();
+      refused.reason = 'the axis refused';
+      T.eq('dropArtifactPeaks · an empty map that carries a reason keeps it', G.dropArtifactPeaks([50], refused, 10, 0, [1]).reason, 'the axis refused');
+
+      /* ── the match-rate denominator: beats each second, 200-650 ms window, hole 100-160 s ── */
+      var R = [],
+        F = [];
+      for (var i = 0; i < 300; i++) {
+        R.push(i * 1000);
+        if (!(i * 1000 + 300 > 100000 && i * 1000 + 300 < 160000)) F.push(i * 1000 + 300);
+      }
+      var holes = [{ fromMs: 100000, toMs: 160000 }],
+        c0 = A.coupleRtoFoot(R, F, {}),
+        c1 = A.coupleRtoFoot(R, F, { holes: holes });
+      T.eq('coupleRtoFoot · without the holes, 60 beats in the hole count as misses', JSON.stringify([c0.nCoverable, c0.nInHole, c0.matchRate]), JSON.stringify([300, 0, 0.8]));
+      T.eq('coupleRtoFoot · with them, they leave the denominator and are counted', JSON.stringify([c1.nCoverable, c1.nInHole, c1.matchRate]), JSON.stringify([240, 60, 1]));
+      var one = function (r) {
+        return A.windowInHole(holes, 200, 650)(r);
+      };
+      T.eq('windowInHole · a window that touches an edge stays counted', JSON.stringify([99800, 99801, 159349, 159350].map(one)), '[false,true,true,false]');
+
+      /* ── the worker itself ── */
+      var W = null,
+        mapMs = null, // the beat times the worker hands to `hrConfidence`
+        spyE = Object.create(env.ECGDSP, {
+          hrConfidence: {
+            value: function () {
+              mapMs = arguments[5];
+              return env.ECGDSP.hrConfidence.apply(env.ECGDSP, arguments);
+            }
+          }
+        }),
+        shim = { postMessage: function () {} };
+      shim.self = shim;
+      try {
+        W = new Function(
+          'ECGDSP',
+          'PPGDSP',
+          'PATGate',
+          'PATAlign',
+          'DexClock',
+          'AnalysisStats',
+          'ConsensusDissent',
+          'self',
+          'importScripts',
+          'XMLHttpRequest',
+          wsrc.replace(/self\.onmessage[\s\S]*$/, '') +
+            '\nreturn { ecg: ecgRpeakTimes, ppg: ppgFootTimes, overlap: overlap, coupledPAT: coupledPAT, sharedClock: sharedClock, floorHoles: floorHoles };'
+        )(
+          spyE,
+          env.PPGDSP,
+          G,
+          A,
+          env.DexClock,
+          env.AnalysisStats,
+          env.ConsensusDissent,
+          shim,
+          function () {},
+          function () {}
+        );
+      } catch (e) {
+        T.ok('the worker body evaluates', false, e.message);
+        return;
+      }
+      var T0 = Date.UTC(2020, 0, 1, 23, 0, 0),
+        DUR = 12 * M,
+        beats = [],
+        seed = 7;
+      for (var t = 500, k = 0; t < DUR; k++) {
+        beats.push(t);
+        t += 1000 + 60 * Math.sin(k / 4) + 17 * Math.sin(k * 1.7);
+      }
+      var rnd = function () {
+          return (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+        },
+        bell = function (x, m, w) {
+          return Math.exp(-((x - m) * (x - m)) / (2 * w * w));
+        },
+        chestAt = function (x) {
+          return 1000 * bell(x, 0, 10) - 150 * bell(x, 28, 9) + 150 * bell(x, 260, 45) + 90 * bell(x, -160, 25);
+        },
+        ankleAt = function (x) {
+          return 4000 * bell(x, 370, 60) + 1200 * bell(x, 580, 90);
+        },
+        file = function (head, hz, wave, hole, tail) {
+          var L = [head],
+            at = 0;
+          for (var i = 0; (i * 1000) / hz < DUR; i++) {
+            var ms = (i * 1000) / hz;
+            if (hole && ms >= hole[0] && ms < hole[1]) continue;
+            while (at + 1 < beats.length && beats[at + 1] <= ms) at++;
+            var v = 0;
+            for (var j = Math.max(0, at - 1); j <= Math.min(beats.length - 1, at + 1); j++) v += wave(ms - beats[j]);
+            L.push(new Date(T0 + ms).toISOString().slice(0, 23) + ';' + (6e17 + Math.round(ms * 1e6)) + ';' + tail(v, ms));
+          }
+          return L.join('\n') + '\n';
+        },
+        ecgText = function (hole, noise) {
+          return file('Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]', 130, chestAt, hole, function (v, ms) {
+            return ms.toFixed(1) + ';' + Math.round(v + rnd() * (noise && ms >= noise[0] && ms < noise[1] ? 3000 : 15));
+          });
+        },
+        ppgText = function (hole) {
+          return file('Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient', 55, ankleAt, hole, function (v) {
+            return (
+              [1, 1.1, 1.2]
+                .map(function (c) {
+                  return Math.round(300000 + v * c + rnd() * 20);
+                })
+                .join(';') + ';100'
+            );
+          });
+        },
+        secOf = function (ms) {
+          return Math.floor((ms - T0) / 1000);
+        },
+        HOLE = [3 * M, 6 * M],
+        NOISE = [8 * M, 9 * M];
+
+      var e1 = W.ecg(ecgText(HOLE, NOISE), null, null),
+        p0 = W.ppg(ppgText(null), null);
+      var lowSec = [];
+      e1.conf.forEach(function (v, s) {
+        if (v < 0.5) lowSec.push(s - T0 / 1000);
+      });
+      T.ok('CONTROL · the noise lowers the chest confidence', lowSec.length > 20, lowSec.length + ' s below 0.5');
+      T.ok(
+        'chest hole · the low seconds are the noise on the clock, not 3 min before it',
+        lowSec.every(function (s) {
+          return s >= NOISE[0] / 1000 - 40 && s <= NOISE[1] / 1000 + 40;
+        }),
+        Math.min.apply(null, lowSec) + '..' + Math.max.apply(null, lowSec) + ' s'
+      );
+      var kept = 0,
+        late = 0,
+        noisy = 0;
+      e1.times.forEach(function (ms) {
+        var s = secOf(ms);
+        if (s >= 300 + 60 && s < 440) kept++;
+        if (s >= 640 && s < 715) late++;
+        if (s >= 490 && s < 530) noisy++;
+      });
+      T.ok('chest hole · the clean minute before the noise keeps its beats', kept > 70, kept + ' beats of about 80');
+      T.ok('chest hole · the clean end of the file keeps its beats, 3 min after the noise', late > 65, late + ' beats of about 75');
+      T.ok('chest hole · the beats in the noise go out', noisy < 5, noisy + ' beats in 40 s of noise');
+      T.ok(
+        'chest hole · each kept beat finds its own second in the map, which `legWeights` reads',
+        Array.from(e1.times).every(function (ms) {
+          return e1.conf.has(Math.floor(ms / 1000));
+        })
+      );
+      T.ok(
+        'chest hole · the file ends at its last sample, and the hole is one record',
+        Math.abs(e1.endMs - T0 - DUR) < 50 && e1.holes.length === 1,
+        e1.endMs - T0 + ' ms, ' + JSON.stringify(e1.holes)
+      );
+
+      var e0 = W.ecg(ecgText(null, null), null, null),
+        p1 = W.ppg(ppgText(HOLE), null);
+      T.eq('no hole · the map gets the sub-sample times of the published beats', JSON.stringify(Array.from(mapMs || [])), JSON.stringify(Array.from(e0.times)));
+      T.ok(
+        'ankle hole · each foot finds its own second in the map',
+        p1.conf.size > 0 &&
+          Array.from(p1.times).every(function (ms) {
+            return p1.conf.has(Math.floor(ms / 1000));
+          })
+      );
+      T.ok(
+        'ankle hole · the file ends at its last sample, and the hole is one record',
+        Math.abs(p1.endMs - T0 - DUR) < 50 && p1.holes.length === 1,
+        p1.endMs - T0 + ' ms, ' + JSON.stringify(p1.holes)
+      );
+      var ov1 = W.overlap(e0, p1);
+      T.ok('ankle hole · 12 min of span, 9 min measured', Math.abs(ov1.spanMin - 12) < 0.01 && Math.abs(ov1.min - 9) < 0.01, JSON.stringify(ov1));
+      T.ok('ankle hole · the two rates still agree, so the clock leg passes', W.sharedClock(e0, p1, ov1).ok === true);
+      var bare = W.coupledPAT(e0.times, p1.times),
+        full = W.coupledPAT(e0.times, p1.times, null, null, p1.holes);
+      T.ok('ankle hole · without the hole, the match rate reads about 0.75', bare.ok && Math.abs(bare.matchRate - 0.75) < 0.03, String(bare.matchRate));
+      T.ok(
+        'ankle hole · with it, the rate reads the coupling, and about 180 beats are named',
+        full.ok && full.matchRate > 0.97 && full.matchRate <= 1 && Math.abs(full.nInHole - 180) < 6,
+        full.matchRate + ' · ' + full.nInHole
+      );
+      T.eq('ankle hole · no beat is lost: counted and not counted make the first denominator', full.nCoverable + full.nInHole, bare.nCoverable);
+      var clean = W.coupledPAT(e0.times, p0.times, null, null, p0.holes);
+      T.eq('CONTROL · two files with no hole: no hole, no beat removed', JSON.stringify([e0.holes.length, p0.holes.length, clean.nInHole]), '[0,0,0]');
+
+      var fmap = {
+        map: function (d) {
+          return d > 900 ? null : 7;
+        }
+      };
+      T.eq(
+        'floorHoles · the edges move to the floor axis, and an edge with no anchor leaves the hole out',
+        JSON.stringify(W.floorHoles([0, 100, 500, 600, 1000], [{ idx: 2 }, { idx: 4 }], fmap)),
+        JSON.stringify([{ fromMs: 107, toMs: 507, idx: 2 }])
+      );
+
+      /* ── the call sites that no leg above reaches ── */
+      var src = wsrc.replace(/\/\*[\s\S]*?\*\//g, '');
+      var runs = src.match(/PATGate\.runSeconds\([^)]*\)/g) || [];
+      T.ok(
+        'every blanked-second set in the worker is keyed on the time axis',
+        runs.length === 4 &&
+          runs.every(function (x) {
+            return /, rowMsAt\)$/.test(x);
+          }),
+        runs.join(' | ')
+      );
+      var calls = (src.match(/= coupledPAT\([\s\S]*?\);/g) || []).concat(src.match(/cpF(?:A)?Corr = coupledPAT\([\s\S]*?\)[,;]\n/g) || []);
+      T.ok(
+        'every coupling call names the holes of its foot file',
+        calls.length >= 8 &&
+          calls.every(function (x) {
+            return /\.holes|floorHoles\(/.test(x);
+          }),
+        calls.length + ' calls'
+      );
+      // The beat times of `derive-sigma-window.mjs` have their leg in tests/trio-fold-merge-tests.mjs.
+      ['pat-feasibility.js', 'pat-classic-vs-fused.js'].forEach(function (f) {
+        var p = (env.sources && env.sources[f]) || '';
+        T.ok('`' + f + '` prints the beats it does not count', /nInHole \+ '/.test(p), p.length + ' B read');
+      });
+    });
+
+    /* ── A RECORDED CLOCK SEAM REFUSES ITS WINDOW ON THE PAT PAGES (owner ruling 2026-09-17; Tern #26321) ──
+       The whole worker runs here, handler included, on three made-up 12-min files and the box's own sidecar
+       text. `Promise` is a synchronous stand-in, so the group reads the posted payload. */
+    group('PAT and a recorded clock seam — the window goes out, the pooled figures stay', 'pat · pat-gate · pat-align · pat-feasibility-worker · seam · known-answer · plant', function (T) {
+      var G = env.PATGate,
+        wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      // The browser lane binds no `env.AnalysisStats`, so the kernel comes from the helper of both lanes.
+      var KST = dexAnalysisStats(env).S;
+      if (!G || !env.PATAlign || !wsrc || !env.ECGDSP || !env.PPGDSP || !env.DexClock || !env.ConsensusDissent || !KST) {
+        T.ok('the worker source and its modules are in this lane', false, 'PATGate / PATAlign / ECGDSP / PPGDSP / DexClock / ConsensusDissent / AnalysisStats / worker source');
+        return;
+      }
+      /* ── the reader of one record ── */
+      T.eq('seamsOf · no file is unknown, with a name', JSON.stringify(G.seamsOf({})), '{"ms":null,"reason":"no-seam-sidecar","unplaced":null}');
+      T.eq('seamsOf · a file that found none is an empty list, not unknown', JSON.stringify(G.seamsOf({ recordedSeams: [] })), '{"ms":[],"reason":null,"unplaced":null,"boundMs":null}');
+      T.eq(
+        'seamsOf · ∅ only a file that counted its bad rows can say 0 of them',
+        [G.seamsOf({ recordedSeams: [], seamsSidecar: { rejected: 0, sawHeader: true } }).unplaced, G.seamsOf({ recordedSeams: [{ tMs: null }] }).unplaced].join(),
+        '0,1'
+      );
+      T.eq(
+        'seamsOf · a seam file of a different stream is unknown, with its own name',
+        JSON.stringify(G.seamsOf({ recordedSeams: [], seamsSidecar: { streamKnown: false, rejected: 2 } })),
+        '{"ms":null,"reason":"seam-foreign-stream","unplaced":2}'
+      );
+      T.eq(
+        'seamsOf · a row with no time is counted, and is never a seam at 0',
+        JSON.stringify(G.seamsOf({ recordedSeams: [{ tMs: 5 }, { tMs: null }], seamsSidecar: { rejected: 1 } })),
+        '{"ms":[5],"reason":null,"unplaced":2,"boundMs":null}'
+      );
+      var u = G.seamUnion({ chest: G.seamsOf({ recordedSeams: [{ tMs: 5 }] }), finger: null, ankle: G.seamsOf({}) });
+      T.eq(
+        'seamUnion · one known stream gives its seams, and the unknown one keeps its name',
+        JSON.stringify([u.ms, u.text]),
+        '[[5],"chest 1 (the file names no limit) · ankle unknown (no-seam-sidecar)"]'
+      );
+      T.eq(
+        'seamUnion · two streams with a seam each give both seams',
+        JSON.stringify(G.seamUnion({ chest: G.seamsOf({ recordedSeams: [{ tMs: 5 }] }), ankle: G.seamsOf({ recordedSeams: [{ tMs: 9 }] }) }).ms),
+        '[5,9]'
+      );
+      T.eq(
+        'seamsOf · one of the four marks is enough to call a file readable: a column header, a parameter line, a final line',
+        JSON.stringify(
+          [{ sawHeader: true }, { params: 'stream=ecg bound_ms=250' }, { sessions: [{}] }, {}].map(function (sc) {
+            return G.seamsOf({ recordedSeams: [], seamsSidecar: sc }).reason;
+          })
+        ),
+        '[null,null,null,"seam-sidecar-unreadable"]'
+      );
+      T.eq('seamUnion · no known stream gives null, not an empty list', JSON.stringify(G.seamUnion({ chest: G.seamsOf({}) }).ms), 'null');
+
+      /* ── the whole worker ── */
+      var posted = [],
+        shim = {
+          postMessage: function (x) {
+            posted.push(x);
+          }
+        },
+        SyncPromise = {
+          all: function (a) {
+            return {
+              then: function (f) {
+                f(a);
+                return { catch: function () {} };
+              }
+            };
+          }
+        },
+        W = null;
+      shim.self = shim;
+      try {
+        W = new Function(
+          'ECGDSP',
+          'PPGDSP',
+          'PATGate',
+          'PATAlign',
+          'DexClock',
+          'AnalysisStats',
+          'ConsensusDissent',
+          'self',
+          'importScripts',
+          'XMLHttpRequest',
+          'Promise',
+          wsrc + '\nreturn { ppg: ppgFootTimes, ecg: ecgRpeakTimes, coupledPAT: coupledPAT, threeHat: threeHat, legWindows: legWindows, foreText: foreheadSeamsText };'
+        )(
+          env.ECGDSP,
+          env.PPGDSP,
+          G,
+          env.PATAlign,
+          env.DexClock,
+          KST,
+          env.ConsensusDissent,
+          shim,
+          function () {},
+          function () {},
+          SyncPromise
+        );
+      } catch (e) {
+        T.ok('the worker body evaluates', false, e.message);
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2020, 0, 1, 23, 0, 0),
+        DUR = 12 * M,
+        beats = [],
+        seed = 11,
+        iso = function (ms) {
+          return new Date(T0 + ms).toISOString().slice(0, 23);
+        },
+        rnd = function () {
+          return (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+        },
+        bell = function (x, m, w) {
+          return Math.exp(-((x - m) * (x - m)) / (2 * w * w));
+        };
+      for (var t = 500, k = 0; t < DUR; k++) {
+        beats.push(t);
+        t += 1000 + 60 * Math.sin(k / 4) + 17 * Math.sin(k * 1.7);
+      }
+      var file = function (head, hz, wave, tail) {
+          var L = [head],
+            at = 0;
+          for (var i = 0; (i * 1000) / hz < DUR; i++) {
+            var ms = (i * 1000) / hz;
+            while (at + 1 < beats.length && beats[at + 1] <= ms) at++;
+            var v = 0;
+            for (var j = Math.max(0, at - 1); j <= Math.min(beats.length - 1, at + 1); j++) v += wave(ms - beats[j]);
+            L.push(iso(ms) + ';' + (6e17 + Math.round(ms * 1e6)) + ';' + tail(v, ms));
+          }
+          return L.join('\n') + '\n';
+        },
+        optical = function (foot, hz) {
+          return file(
+            'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient',
+            hz || 55,
+            function (x) {
+              return 4000 * bell(x, foot, 60) + 1200 * bell(x, foot + 210, 90);
+            },
+            function (v) {
+              return (
+                [1, 1.1, 1.2]
+                  .map(function (c) {
+                    return Math.round(300000 + v * c + rnd() * 20);
+                  })
+                  .join(';') + ';100'
+              );
+            }
+          );
+        },
+        chestTxt = file(
+          'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]',
+          130,
+          function (x) {
+            return 1000 * bell(x, 0, 10) - 150 * bell(x, 28, 9) + 150 * bell(x, 260, 45) + 90 * bell(x, -160, 25);
+          },
+          function (v, ms) {
+            return ms.toFixed(1) + ';' + Math.round(v + rnd() * 15);
+          }
+        ),
+        ankleTxt = optical(450),
+        fingerTxt = optical(380),
+        seamTxt = function (stream, atMs) {
+          return (
+            '# stream=' +
+            stream +
+            ' rule=clock-seam bound_ms=250 unit=ms basis=device-minus-host device_axis=device-clock host_axis=floating-civil-ms\n' +
+            'phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n' +
+            atMs
+              .map(function (ms) {
+                return iso(ms) + ';1;908.000;8.000;900.000;0.000;' + ms + '.000\n';
+              })
+              .join('') +
+            '# final stream=' +
+            stream +
+            ' seams=' +
+            atMs.length +
+            ' examined=9000 failures=0\n'
+          );
+        },
+        asFile = function (x) {
+          return {
+            text: function () {
+              return x;
+            }
+          };
+        },
+        night = function (extra) {
+          var job = { type: 'job', key: 'n', label: 'n', detail: true, ecgFile: asFile(chestTxt), ppgFile: asFile(ankleTxt), fingerFile: asFile(fingerTxt) };
+          Object.keys(extra).forEach(function (f) {
+            job[f] = asFile(extra[f]);
+          });
+          posted.length = 0;
+          shim.onmessage({ data: job });
+          return posted[0] || {};
+        };
+
+      var bare = night({});
+      T.ok(
+        'CONTROL · the made-up night couples on all three legs, with 3 bins each',
+        !bare.error &&
+          !bare.fingerError &&
+          bare.cp.ok &&
+          bare.cpF.ok &&
+          bare.cpFA.ok &&
+          [bare.cp, bare.cpF, bare.cpFA].every(function (c) {
+            return c.binMed.length === 3;
+          }),
+        String(bare.error || bare.fingerError || JSON.stringify([bare.cp && bare.cp.reason, bare.cpF && bare.cpF.reason, bare.cpFA && bare.cpFA.reason]))
+      );
+      if (bare.error || bare.fingerError || !bare.cp.ok || !bare.cpF.ok || !bare.cpFA.ok) return;
+      T.eq(
+        'no seam file · the count is null, not 0, and each stream has its reason',
+        JSON.stringify([bare.cp.binsRefusedAtSeam, bare.three.windowsRefusedAtSeam, bare.seams.text]),
+        JSON.stringify([null, null, 'chest unknown (no-seam-sidecar) · finger unknown (no-seam-sidecar) · ankle unknown (no-seam-sidecar)'])
+      );
+
+      var bins = function (c) {
+          return c.binMed
+            .map(function (b) {
+              return b.bin;
+            })
+            .join();
+        },
+        pooled = function (c) {
+          return JSON.stringify([c.med, c.p25, c.p75, c.matchRate, c.nCoupled, c.residIQR, c.censoredPct]);
+        },
+        // each figure of a payload with no seam key in it
+        plain = function (m) {
+          return JSON.stringify(m, function (key, v) {
+            return /^seams$|RefusedAtSeam$/.test(key) ? undefined : v;
+          });
+        };
+      var none = night({ ecgSeamsFile: seamTxt('ecg', []), ppgSeamsFile: seamTxt('ppg', []), fingerSeamsFile: seamTxt('ppg', []) });
+      T.eq('files with no seam in them · each figure is the same as with no file', plain(none), plain(bare));
+      T.eq(
+        'files with no seam in them · the count is a measured 0',
+        JSON.stringify([none.cp.binsRefusedAtSeam, none.three.windowsRefusedAtSeam, none.seams.text]),
+        '[0,0,"chest 0 (only steps above 0.25 s have a row) · finger 0 (only steps above 0.25 s have a row) · ankle 0 (only steps above 0.25 s have a row)"]'
+      );
+
+      // the seam at minute 7 is in the second bin, whichever file recorded it
+      var AT = [7 * M],
+        c = night({ ecgSeamsFile: seamTxt('ecg', AT) }),
+        a = night({ ppgSeamsFile: seamTxt('ppg', AT) }),
+        f = night({ fingerSeamsFile: seamTxt('ppg', AT) });
+      T.eq('a chest seam · it refuses its bin on the two chest legs only', [bins(c.cp), bins(c.cpF), bins(c.cpFA)].join(' / '), '0,2 / 0,2 / 0,1,2');
+      T.eq('an ankle seam · it refuses its bin on the two ankle legs only', [bins(a.cp), bins(a.cpF), bins(a.cpFA)].join(' / '), '0,2 / 0,1,2 / 0,2');
+      T.eq('a finger seam · it refuses its bin on the two finger legs only', [bins(f.cp), bins(f.cpF), bins(f.cpFA)].join(' / '), '0,1,2 / 0,2 / 0,2');
+      T.eq('a seam · the pooled lag and match rate keep all beats', [pooled(c.cp), pooled(a.cp), pooled(f.cpF)].join(), [pooled(bare.cp), pooled(bare.cp), pooled(bare.cpF)].join());
+      T.eq('a seam · the bins that stay keep their medians', JSON.stringify(c.cp.binMed), JSON.stringify([bare.cp.binMed[0], bare.cp.binMed[2]]));
+      T.ok(
+        'a seam · the drift has no step across the refused bin, and the slope says why it is absent',
+        c.cp.nSteps === 0 && /1 refused: clock-seam/.test(c.cp.slopeReason),
+        c.cp.nSteps + ' · ' + c.cp.slopeReason
+      );
+      T.eq(
+        'a seam in any one of the three files refuses a window of the raw hat and of the fused hat',
+        [c, a, f]
+          .map(function (m) {
+            return [m.three.windowsRefusedAtSeam, m.three.windows.length, m.threeFused.windowsRefusedAtSeam, m.threeFused.windows.length].join();
+          })
+          .join(' / '),
+        [1, bare.three.windows.length - 1, 1, bare.threeFused.windows.length - 1].join() +
+          ' / ' +
+          [1, bare.three.windows.length - 1, 1, bare.threeFused.windows.length - 1].join() +
+          ' / ' +
+          [1, bare.three.windows.length - 1, 1, bare.threeFused.windows.length - 1].join()
+      );
+      T.ok('…and the reason of the hat names the seam', /1 refused: clock-seam/.test(a.three.reason), a.three.reason);
+      T.eq('…and the page gets the count by stream', c.seams.text, 'chest 1 (only steps above 0.25 s have a row) · finger unknown (no-seam-sidecar) · ankle unknown (no-seam-sidecar)');
+
+      var wrong = night({ ppgSeamsFile: seamTxt('acc', AT) }),
+        empty = night({ ecgSeamsFile: '' });
+      T.ok('the seam file of a different stream refuses nothing and is named', bins(wrong.cp) === '0,1,2' && /ankle unknown \(seam-foreign-stream\)/.test(wrong.seams.text), wrong.seams.text);
+      var junk = night({ ecgSeamsFile: 'junk\n', ppgSeamsFile: '<html><body>404</body></html>\n', fingerSeamsFile: seamTxt('ppg', []).split('\n').slice(0, 2).join('\n') + '\n' });
+      T.eq(
+        'a seam file that nobody could read is unknown on both parsers, and a file with a header and no row is a 0',
+        junk.seams.text,
+        'chest unknown (seam-sidecar-unreadable) · finger 0 (only steps above 0.25 s have a row) · ankle unknown (seam-sidecar-unreadable)'
+      );
+      T.ok('an empty seam file is not an absent one, and refuses nothing', bins(empty.cp) === '0,1,2' && /chest unknown \(seam sidecar present and empty/.test(empty.seams.text), empty.seams.text);
+
+      /* ── the corrected axis: each device on its own arrival floor, 36 min for the 3 floor windows ── */
+      DUR = 36 * M;
+      for (; t < DUR; k++) {
+        beats.push(t);
+        t += 1000 + 60 * Math.sin(k / 4) + 17 * Math.sin(k * 1.7);
+      }
+      var packets = function (meas, stepMs, n, ring) {
+          var L = ['arrival_utc;anchor_us;meas;first_sensor_ns;last_sensor_ns;n_samples;first_sample_idx'],
+            ns = function (ms) {
+              return 6e17 + Math.round(ms * 1e6);
+            };
+          for (var q = 0; (q + 1) * stepMs <= DUR; q++) {
+            var last = (q + 1) * stepMs - (ring ? stepMs / n : 0);
+            L.push(iso(last + 40) + ';;' + meas + ';' + (ring ? ';' : ns(q * stepMs) + ';' + ns(last)) + ';' + n + ';' + q * n);
+          }
+          return L.join('\n') + '\n';
+        },
+        longFiles = {
+          ecgFile: file(
+            'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]',
+            130,
+            function (x) {
+              return 1000 * bell(x, 0, 10) - 150 * bell(x, 28, 9) + 150 * bell(x, 260, 45) + 90 * bell(x, -160, 25);
+            },
+            function (v, ms) {
+              return ms.toFixed(1) + ';' + Math.round(v + rnd() * 15);
+            }
+          ),
+          ppgFile: optical(450),
+          fingerFile: optical(380, 125),
+          ecgArrFile: packets('ecg', 1000, 130),
+          ppgArrFile: packets('ppg', 1000, 55),
+          ringArrFile: packets('PPG_FRAME', 1000, 125, true)
+        },
+        floored = function (extra) {
+          return night(Object.assign({}, longFiles, extra));
+        },
+        L0 = floored({}),
+        whole = '0,1,2,3,4,5,6,7',
+        cut = '0,1,3,4,5,6,7';
+      T.ok(
+        'CONTROL · the longer night solves on the corrected axis for all three legs',
+        !!(L0.cpCorr && L0.cpCorr.ok && L0.cpFCorr && L0.cpFCorr.ok && L0.cpFACorr && L0.cpFACorr.ok && L0.threeCorr && L0.threeSide),
+        JSON.stringify([L0.error, L0.fingerError, L0.floorSync, L0.cpCorr && L0.cpCorr.reason])
+      );
+      if (L0.cpCorr && L0.cpFCorr && L0.cpFACorr && L0.threeCorr && L0.threeSide) {
+        var legs3 = function (m) {
+          return [bins(m.cpCorr), bins(m.cpFCorr), bins(m.cpFACorr)].join(' / ');
+        };
+        T.eq('CONTROL · …with each bin present', legs3(L0), [whole, whole, whole].join(' / '));
+        var AT2 = [12 * M],
+          Lc = floored({ ecgSeamsFile: seamTxt('ecg', AT2) }),
+          La = floored({ ppgSeamsFile: seamTxt('ppg', AT2) }),
+          Lf = floored({ fingerSeamsFile: seamTxt('ppg', AT2) });
+        T.eq('corrected axis · a chest seam refuses its bin on the two chest legs', legs3(Lc), [cut, cut, whole].join(' / '));
+        T.eq('corrected axis · an ankle seam refuses its bin on the two ankle legs', legs3(La), [cut, whole, cut].join(' / '));
+        T.eq('corrected axis · a finger seam refuses its bin on the two finger legs', legs3(Lf), [whole, cut, cut].join(' / '));
+        T.eq(
+          'corrected axis · a seam in any file refuses one window of the three-floor hat and of the side-stage hat',
+          JSON.stringify(
+            [Lc, La, Lf].map(function (m) {
+              return [m.threeCorr.windowsRefusedAtSeam, L0.threeSide.windows.length - m.threeSide.windows.length];
+            })
+          ),
+          '[[1,1],[1,1],[1,1]]'
+        );
+      }
+
+      /* ── the headband: its frame file declares `stream=muse` ── */
+      var muse = seamTxt('muse', AT);
+      T.eq('the headband seam file, as it is, reads as a different stream', W.ppg(ankleTxt, null, { seamsText: muse }).seams.reason, 'seam-foreign-stream');
+      T.eq('…and the forehead leg reads it as its own', JSON.stringify(W.ppg(ankleTxt, null, { seamsText: W.foreText(muse) }).seams.ms), JSON.stringify([T0 + AT[0]]));
+      T.eq('…an absent file stays absent', W.foreText(null), null);
+
+      /* ── the solved hat and the forehead lag line, on 15 windows ── */
+      var WIN = 300000,
+        leg = function (lag) {
+          var q = [];
+          for (var w = 0; w < 15; w++) for (var b = 0; b < 60; b++) q.push({ t: w * WIN + 1000 + b * 4000, lag: lag + ((w * 7) % 5) });
+          return { ok: true, patAtR: q };
+        },
+        h0 = W.threeHat(leg(220), leg(300), leg(80)),
+        h1 = W.threeHat(leg(220), leg(300), leg(80), null, null, null, [4 * WIN]),
+        times = function (ws) {
+          return ws.map(function (w) {
+            return Math.floor(w.t / WIN);
+          });
+        };
+      T.ok(
+        'the solved hat · a seam on the first instant of window 4 takes window 4 and no other',
+        h0.ok && h1.ok && h1.windowsRefusedAtSeam === 1 && times(h1.windows).join() === '0,1,2,3,5,6,7,8,9,10,11,12,13,14',
+        String(times(h1.windows || []))
+      );
+      T.eq('the forehead lag line · the same window is a gap', times(W.legWindows(leg(120).patAtR, [4 * WIN])).join(), '0,1,2,3,5,6,7,8,9,10,11,12,13,14');
+      T.eq('the forehead lag line · with no list it keeps all 15', W.legWindows(leg(120).patAtR).length, 15);
+
+      /* ── the Feasibility page hands the files over (its intake runs only in a browser, so this is a source scan) ── */
+      var fsrc = (env.sources && env.sources['pat-feasibility.js']) || '';
+      T.ok('the Feasibility page source is in this lane', fsrc.length > 1000);
+      [
+        ['ecgSeamsFile', 'ecgSeams', 'ese', 'ecgseams', 'e'],
+        ['ppgSeamsFile', 'ppgSeams', 'pse', 'ppgseams', 'p'],
+        ['fingerSeamsFile', 'fingerSeams', 'fse', 'fingerseams', 'fg']
+      ].forEach(function (r) {
+        T.eq(r[0] + ' · both job posts of the page send it', fsrc.split(r[0] + ': nt.' + r[1] + ' || null').length - 1, 2);
+        T.ok(
+          r[0] + ' · it comes from the session of its own waveform',
+          fsrc.indexOf(r[2] + ' = sameStamp(nt.cand.' + r[3] + ', ' + r[4] + ')') > 0 && fsrc.indexOf('nt.' + r[1] + ' = ' + r[2] + ' ? ' + r[2] + '.file : null') > 0
+        );
+      });
+      T.ok('the page prints the count by stream', /seamNote\(m\)/.test(fsrc) && /m\.seams\.text/.test(fsrc));
     });
 
     group(
@@ -75172,7 +76144,7 @@
             foreSeams = null;
           Wk.setFoot(function (text, runsText, opts) {
             gotOpts = { opts: opts, runsText: runsText, text: text };
-            return { t0Ms: 0, fs: 55, n: foreT.length, durSec: NW * 300, validity: null, times: foreT, recordedSeams: foreSeams, recordedSeamsReason: foreSeams ? null : 'no sidecar was given' };
+            return { t0Ms: 0, fs: 55, n: foreT.length, durSec: NW * 300, validity: null, times: foreT, seams: env.PATGate.seamsOf({ recordedSeams: foreSeams }) };
           });
           function runFore(fin4, bare) {
             return Wk.foreheadCorner({
@@ -75237,7 +76209,7 @@
           );
           T.ok(
             'an absent seam sidecar refuses nothing and says so by name — it never passes as a seam-free stream',
-            f4.seams.recorded === null && f4.seams.refusedWindows === 0 && /sidecar/.test(f4.seams.reason),
+            f4.seams.streams.forehead.recorded === null && f4.seams.refusedWindows === null && /no-seam-sidecar/.test(f4.seams.text),
             JSON.stringify(f4.seams)
           );
           /* A DISCONTINUITY REFUSES (owner ruling 2026-09-17). One recorded seam inside window 4 takes
@@ -75247,7 +76219,7 @@
           var fS = runFore(true);
           T.ok(
             'a recorded clock seam refuses its own window before the solve, and the loss is counted',
-            fS.seams.recorded === 1 && fS.seams.refusedWindows === 1 && fS.windows === NW - 1 && fS.ok === true,
+            fS.seams.streams.forehead.recorded === 1 && fS.seams.refusedWindows === 1 && fS.windows === NW - 1 && fS.ok === true,
             JSON.stringify({ seams: fS.seams, windows: fS.windows, ok: fS.ok })
           );
           /* TWO seams in two different windows leave 11, under the 12-window floor, so the hat
@@ -78283,6 +79255,92 @@
       T.eq('🔴 a gap-spanning interval is in no run', JSON.stringify(P.sequenceRuns(5, null, [false, false, true, false, false])), '[[0,2],[3,5]]');
       T.eq('one at each end shortens the run', JSON.stringify(P.sequenceRuns(5, null, [true, false, false, false, true])), '[[1,4]]');
       T.eq('all of them leaves no run', JSON.stringify(P.sequenceRuns(2, null, [true, true])), '[]');
+    });
+
+    /* Tern #30447 and #30448. The box of the Cross-Night card said "±1σ" beside a limit of 1.2, counted the
+       newest session into its own baseline, and showed a small spread as ±0. The card of the app runs here. */
+    group('PpgDex — the Cross-Night card names its own limit, count and spread (#30447, #30448)', 'ppgdex-app · renderCrossNight · ppgdex-profile', (T) => {
+      const P = env.PPGProfile,
+        CN = env.PPGCross,
+        DK = env.DexKernel,
+        src = (env.sources || {})['ppgdex-app.js'] || '';
+      if (!P || !CN || !DK || !src) {
+        T.skip('PPGProfile, PPGCross, DexKernel and the app source are loaded', 'not co-loaded in this runner');
+        return;
+      }
+      const i = src.indexOf('  function renderCrossNight() {'),
+        j = src.indexOf('\n  }\n', i);
+      T.ok('renderCrossNight is present in ppgdex-app.js', i >= 0 && j > i, 'function not found');
+      if (i < 0 || j <= i) return;
+      const DAY = 86400000,
+        T0 = Date.UTC(2026, 0, 11, 23);
+      const draw = (sessions) => {
+        const els = {};
+        const $ = (id) => els[id] || (els[id] = { style: {}, innerHTML: '' });
+        const win = { PPGCross: CN, PPGProfile: P };
+        new Function('window', '$', 'sessionsSorted', 'UI', 'trendColor', 'evBadge', 'pctAbsent', 'DexKernel', '_pgNightSpan', 'MetricRegistry', 'DSP', src.slice(i, j + 4) + '\nrenderCrossNight();')(
+          win,
+          $,
+          () => sessions,
+          { lineChart: () => '', COLORS: {} },
+          () => '',
+          () => '',
+          (v) => v == null,
+          DK,
+          () => '',
+          { badge: () => '' },
+          env.PPGDSP
+        );
+        return { head: els.crossNightHeadline ? els.crossNightHeadline.innerHTML : '', table: els.crossNightTable.innerHTML };
+      };
+      const mk = (vals, over) => vals.map((v, k) => Object.assign({ t0Ms: T0 + k * DAY, analyzablePct: 98, rmssd: v }, over ? over(k) : null));
+
+      const NOCMP = 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
+      const two = draw(mk([30, 32]));
+      T.ok('two sessions give no baseline, and the box says what is needed', two.head.indexOf('No baseline yet. A metric needs three recordings with a value.') >= 0, two.head);
+
+      const near = draw(mk([30, 34, 32, 34.2]));
+      T.ok('a z of 1.1 is within the limit, and the box names 1.2', near.head.indexOf('In the 1 metric with a baseline, the newest recording is within ±1.2σ.') >= 0, near.head);
+      T.eq(
+        'that z is above 1, so the old sentence was false',
+        (() => {
+          const z = CN.crossNight(
+            [30, 34, 32, 34.2].map((v, k) => ({ x: k, t: T0 + k * DAY, v: v, w: 0.98 })),
+            { good: 'up' }
+          ).zLatest;
+          return z > 1 && z < DK.K.Z_HEADLINE;
+        })(),
+        true
+      );
+
+      const far = draw(mk([30, 34, 32, 60]));
+      T.ok('four sessions give a baseline of three', /rMSSD [^<]*σ vs your 3-session baseline/.test(far.head), far.head);
+
+      const old = draw(mk([30, 34, 32, 60, null], (k) => ({ dispHr: [55, 57, 56, 56, 56][k] })));
+      T.ok('a z of an older session stays out of the box', old.head.indexOf('rMSSD') < 0 && old.head.indexOf('In the 1 metric with a baseline') >= 0, old.head);
+
+      const unw = draw(mk([30, 34, 32, 60, 33], (k) => (k === 4 ? { analyzablePct: null } : null)));
+      T.ok('a newest session that leaves the fit gives no z of its own', unw.head.indexOf('vs your') < 0 && unw.head.indexOf(NOCMP) >= 0, unw.head);
+
+      const gone = draw(mk([30, 34, 32, 60, null]));
+      T.ok('a newest session with no value: the baseline is there, and the box says so', gone.head.indexOf(NOCMP) >= 0 && gone.head.indexOf('No baseline yet') < 0, gone.head);
+
+      const undated = draw(mk([30, 34, 32, 60], () => ({ t0Ms: null })));
+      T.ok('sessions with no date have no newest one, and the box says so', undated.head.indexOf(NOCMP) >= 0 && undated.head.indexOf('vs your') < 0, undated.head);
+
+      const small = draw(mk([30, 34, 32], (k) => ({ perfusionIndex: [0.3, 0.36, 0.31][k] })));
+      T.ok('a small spread is not shown as zero', small.table.indexOf('±less than 0.05') >= 0 && !/±0</.test(small.table), small.table);
+      T.eq('a spread of zero beside a CV of zero stays zero', P.spreadText({ sd: 0, cv: 0 }), '±0');
+      T.eq('a measured spread is unchanged', P.spreadText({ sd: 2.3, cv: 7.4 }), '±2.3');
+      T.eq('an absent spread is no number', P.spreadText({ sd: null, cv: null }), '±—');
+
+      T.eq(
+        'the ribbon text counts peaks, not beats',
+        P.droppedPeaksText({ nDroppedBeats: 1009 }),
+        'Peaks that only one light sensor saw are left out, and the app does not fill them in (1,009 such peaks in this session).'
+      );
+      T.eq('an absent count stays absent', P.droppedPeaksText({}), 'Peaks that only one light sensor saw are left out, and the app does not fill them in (the count is absent from this export).');
+      T.ok('the app prints that text beside the ribbon', src.indexOf('window.PPGProfile.droppedPeaksText(r)') >= 0 && src.indexOf('single-LED beats') < 0, 'the old text is there');
     });
 
     /* Tern #25755 section 2 (from the probe of Avocet). A second record, opened after a first one, showed
@@ -90604,7 +91662,17 @@
         return T0 + (i * 1000) / FS;
       }).split('\n');
       var shortLeg = legs.ecg(fullRows.slice(0, 1 + 15 * FS).join('\n')),
-        longLeg = legs.ecg(fullRows.slice(0, 1 + 60 * FS).join('\n'));
+        cleanLeg = legs.ecg(fullRows.slice(0, 1 + 60 * FS).join('\n')),
+        /* Three seconds of noise give the quality cue something to suspect, so the map is calibrated. */
+        longLeg = legs.ecg(
+          fullRows
+            .slice(0, 1 + 60 * FS)
+            .map(function (row, ri) {
+              if (ri < 1 + 30 * FS || ri >= 1 + 33 * FS) return row;
+              return row.slice(0, row.lastIndexOf(';') + 1) + Math.round(700 * Math.sin(ri * ri * 0.37));
+            })
+            .join('\n')
+        );
       T.ok('ANTI-VACUITY · the short record has beats, and fewer than 20', shortLeg.nRaw > 0 && shortLeg.nRaw < 20, String(shortLeg.nRaw));
       T.ok(
         'a short record says that its gate did not run, and why',
@@ -90613,9 +91681,19 @@
       );
       T.ok('…and its chest corner published no confidence', !!legs.published && legs.published(shortLeg.conf) === false && legs.published(null) === false);
       T.ok(
-        'CONTROL · 60 s of the same record run the gate and publish a confidence',
+        'CONTROL · 60 s of the record with a noisy stretch run the gate and publish a confidence',
         longLeg.artifactGate === true && longLeg.artifactGateReason === null && legs.published(longLeg.conf) === true,
         JSON.stringify([longLeg.artifactGate, longLeg.artifactGateReason])
+      );
+      T.ok(
+        '∅ 60 s with no noise give the quality cue nothing to suspect, so the gate says that it did not judge',
+        cleanLeg.conf.size > 0 &&
+          cleanLeg.conf.calibrated === false &&
+          cleanLeg.artifactGate === false &&
+          cleanLeg.artifactSec === null &&
+          cleanLeg.artifactGateReason === cleanLeg.conf.reason &&
+          !!cleanLeg.artifactGateReason,
+        JSON.stringify([cleanLeg.artifactGate, cleanLeg.artifactGateReason])
       );
       T.ok(
         'the worker asks publishedConf for each of its three corners',
@@ -184218,6 +185296,102 @@
       T.eq('…with the reason of the map', gE.reason, 'planted reason');
       T.eq('…and a sentence of its own when the map has none', gE2.reason, 'the confidence map is empty');
       T.eq('CONTROL · a gate that ran gives no reason', g.reason, null);
+      T.ok('∅ …with no artifact seconds rather than 0, and the reason', none.artifactSec === null && none.droppedSec === null && none.reason === 'no beat-confidence map', JSON.stringify(none.reason));
+      /* AN UNCALIBRATED MAP READS 1 EVERYWHERE: its cue found nothing to compare. */
+      var flatConf = new Map();
+      for (var fc = 5; fc < 105; fc++) flatConf.set(fc, 1);
+      flatConf.calibrated = false;
+      flatConf.reason = 'the quality cue has nothing it can suspect';
+      var unc = G.dropArtifactPeaks(peaks, flatConf, fs, t0);
+      T.ok(
+        '∅ an uncalibrated map ⇒ the gate was not applied, with the reason of the map and no zero',
+        unc.applied === false && unc.artifactSec === null && unc.droppedSec === null && unc.kept.length === 100 && unc.reason === flatConf.reason,
+        JSON.stringify({ applied: unc.applied, artifactSec: unc.artifactSec, reason: unc.reason })
+      );
+      flatConf.reason = null;
+      T.ok('…and a map with no reason of its own still gets one', /not calibrated/.test(G.dropArtifactPeaks(peaks, flatConf, fs, t0).reason || ''));
+      flatConf.calibrated = true;
+      var cal = G.dropArtifactPeaks(peaks, flatConf, fs, t0);
+      T.ok('CONTROL · the same map marked calibrated is applied and dropped a measured 0', cal.applied === true && cal.artifactSec === 0 && cal.reason === null);
+      /* THE REAL PRODUCER, in both of its unmeasured shapes. */
+      var realGate = function (nBeats) {
+        var at = [];
+        for (var rb = 1; rb <= nBeats; rb++) at.push(rb * fs);
+        var len = (nBeats + 2) * fs,
+          realConf = env.ECGDSP.hrConfidence(new Int16Array(len), new Float64Array(len), at, fs, t0);
+        return { conf: realConf, gate: G.dropArtifactPeaks(at, realConf, fs, t0) };
+      };
+      if (env.ECGDSP && env.ECGDSP.hrConfidence) {
+        var few = realGate(19),
+          flatRec = realGate(40);
+        T.ok(
+          'hrConfidence of 19 beats is an empty map ⇒ not applied, and says so',
+          few.conf.size === 0 && few.gate.applied === false && !!few.conf.reason && few.gate.reason === few.conf.reason,
+          few.gate.reason
+        );
+        T.ok(
+          'hrConfidence of a flat record is uncalibrated ⇒ not applied, with its own reason',
+          flatRec.conf.size > 0 && flatRec.conf.calibrated === false && flatRec.gate.applied === false && flatRec.gate.reason === flatRec.conf.reason && !!flatRec.gate.reason,
+          flatRec.gate.reason
+        );
+      } else T.ok('ECGDSP.hrConfidence is in this lane', false);
+      /* A START THAT IS NOT FINITE. An infinite one made `runSeconds` loop with no end. */
+      T.ok(
+        'a start that is not finite ⇒ the gate is not applied, and says why',
+        [Infinity, -Infinity, NaN].every(function (badT0) {
+          var bs = G.dropArtifactPeaks(peaks, conf, fs, badT0);
+          return bs.applied === false && bs.artifactSec === null && /start time is not finite/.test(bs.reason);
+        })
+      );
+      T.ok('CONTROL · a null start still keys from 0', G.dropArtifactPeaks(peaks, conf, fs, null).nDropped === 10 && G.runSeconds([[0, 129]], fs, null).size === 1);
+      var secErr = function (rangesIn, startIn) {
+        try {
+          G.runSeconds(rangesIn, fs, startIn);
+          return 'no refusal';
+        } catch (e) {
+          return e.message;
+        }
+      };
+      T.ok('runSeconds refuses NaN as a start by name', /start time is not finite/.test(secErr([[0, 129]], NaN)), secErr([[0, 129]], NaN));
+      T.ok(
+        'runSeconds refuses a run edge that is not finite, and names the run',
+        /run 1 has an edge/.test(
+          secErr(
+            [
+              [0, 129],
+              [130, NaN]
+            ],
+            0
+          )
+        ),
+        secErr(
+          [
+            [0, 129],
+            [130, NaN]
+          ],
+          0
+        )
+      );
+      if (/not finite/.test(secErr([[0, 129]], NaN))) T.ok('…and an infinite start, which looped with no end', /start time is not finite/.test(secErr([[0, 129]], Infinity)));
+      /* THE PAGE. */
+      var pageSrc = (env.sources || {})['pat-feasibility.js'] || '',
+        noteAt = pageSrc.indexOf('  function artifactNote(e) {');
+      T.ok('the page has the artifact note and the summary line uses it', noteAt > 0 && /artifactNote\(m\.ecg\)/.test(pageSrc));
+      if (noteAt > 0) {
+        var note = new Function('escHtml', pageSrc.slice(noteAt, pageSrc.indexOf('\n  }\n', noteAt) + 5) + 'return artifactNote;')(function (x) {
+          return String(x).replace(/</g, '&lt;');
+        });
+        T.eq('a gate that ran prints the minutes it dropped', note({ n: 90, nRaw: 100, artifactGate: true, artifactSec: 600 }), ' (of 100 detected · 10 min of artifact dropped)');
+        T.eq('…and nothing when it dropped nothing', note({ n: 100, nRaw: 100, artifactGate: true, artifactSec: 0 }), '');
+        T.eq(
+          '∅ a gate that did not run prints its reason, escaped, and no minutes',
+          note({ n: 90, nRaw: 100, artifactGate: false, artifactSec: null, artifactGateReason: 'a < b' }),
+          ' (of 100 detected · artifact seconds not measured: a &lt; b)'
+        );
+        T.eq('…also when no peak was dropped', note({ n: 100, nRaw: 100, artifactGate: false, artifactSec: null, artifactGateReason: 'x' }), ' (artifact seconds not measured: x)');
+      }
+      var wkSrc = (env.sources || {})['pat-feasibility-worker.js'] || '';
+      T.ok('the worker carries the reason from the gate to the page', /artifactGateReason: gated\.reason/.test(wkSrc) && /artifactGateReason: ecg\.artifactGateReason/.test(wkSrc));
     });
 
     /* ── THE HALF-AMPLITUDE FIDUCIAL (EXTERNAL-METHODS-SURVEY §1) ──────────────────────────────
@@ -185614,6 +186788,296 @@
       back.push(back[1]); // the counter goes backwards: one device time would map to two host times
       var fb = W.floorMap(back.join('\n'), 'ecg');
       T.ok('a counter that goes backwards ⇒ refuse (segments overlap)', !fb.ok && /overlap/.test(fb.reason), fb.reason || 'did not refuse');
+      /* A HOST-CLOCK STEP SPLITS THE FLOOR INTO TWO ADJACENT SEGMENTS. One packet a second for 2 h; the host
+         clock goes back 3600 s at 1 h and the device counter goes on. `secondSegPackets`
+         is what the second segment holds; too few give it no usable window. */
+      function seamSidecar(secondSegPackets, gapSec) {
+        var seamRows = ['Phone timestamp;device;meas;first_sensor_ns;last_sensor_ns;n_samples'];
+        for (var sk = 1; sk <= 3600 + secondSegPackets; sk++) {
+          var devS = T0 + sk * 1000 + (sk > 3600 ? gapSec * 1000 : 0);
+          seamRows.push(iso(devS + 40 - (sk > 3600 ? 3600000 : 0)) + ';X;ecg;' + (devS - 990) * 1e6 + ';' + devS * 1e6 + ';130');
+        }
+        return W.floorMap(seamRows.join('\n'), 'ecg');
+      }
+      var seam = seamSidecar(3600, 0),
+        SEAM_AT = T0 + 3600 * 1000;
+      T.ok('the step gives two segments', seam.ok && seam.segments === 2, seam.reason || seam.segments + ' segments');
+      if (seam.ok) {
+        T.eq('CONTROL · a time well inside the first segment takes the first offset', Math.round(seam.map(SEAM_AT - 60000)), 40);
+        T.eq('CONTROL · a time well inside the second segment takes the second offset', Math.round(seam.map(SEAM_AT + 60000)), 40 - 3600000);
+        T.eq('the last packet of the first segment keeps the first offset', Math.round(seam.map(SEAM_AT)), 40);
+        var seamWrong = [1, 500, 999, 1000, 1500, 3000, 4999, 5000, 5001].filter(function (ms) {
+          return Math.round(seam.map(SEAM_AT + ms)) !== 40 - 3600000;
+        });
+        T.eq('every time after the last packet of the first segment takes the SECOND offset, not the old one for 5 s', seamWrong.join(','), '');
+        T.eq('the margin still serves a time before the first packet', Math.round(seam.map(T0 - 3000)), 40);
+        T.eq('…and one after the last packet', Math.round(seam.map(T0 + 7200000 + 5000)), 40 - 3600000);
+        T.ok('…and no time beyond the 5 s margin', seam.map(T0 - 4001) === null && seam.map(T0 + 7200000 + 5001) === null, seam.map(T0 - 4001) + ' / ' + seam.map(T0 + 7200000 + 5001));
+        T.ok('a device time that is not a number is unmapped', seam.map(NaN) === null, String(seam.map(NaN)));
+      }
+      // ── FR-1 · a device clock with a rate error does not move the floor ─────────────────────────────
+      /* The offset of such a clock has a slope. The low percentile of a sloped window comes from one END of the
+         window, but the anchor is at its middle: 4 ms wrong at 20 ppm and 25 ms at 100 ppm. Made-up arrivals
+         with a known floor of 30 ms, so the true offset is known at every minute. */
+      var frRun = function (o) {
+        var MIN = 60000,
+          sd = 7919,
+          fr = function () {
+            sd = (sd * 48271) % 2147483647;
+            return sd / 2147483647;
+          },
+          fT0 = Date.UTC(2020, 0, 1, 23),
+          lines = ['h'],
+          hostStep = function (x) {
+            return o.stepAtMin && x > o.stepAtMin * MIN ? (o.stepMs == null ? 40 : o.stepMs) : 0;
+          },
+          devOf = function (x) {
+            return x * (1 + (o.ppm || 0) * 1e-6) + 16 * MIN; // a whole minute, so the minute bins of the worker start with the record
+          };
+        for (var x = 0; x < o.min * MIN; x += 560) {
+          var late = o.lateMs ? o.lateMs(x, fr) : fr() * 30;
+          if (o.keep && !o.keep(x / MIN, Math.round(x / 560))) continue;
+          lines.push(new Date(fT0 + x + 30 + hostStep(x) + late).toISOString().slice(0, 23) + ';;ecg;;' + Math.round(devOf(x) * 1e6) + ';1;0');
+        }
+        var m = W.floorMap(lines.join('\n'), 'ecg');
+        return {
+          m: m,
+          errAt: function (minute) {
+            var dev = devOf(minute * MIN);
+            var off = m.ok ? m.map(dev) : null;
+            return off == null ? NaN : off + dev - (fT0 + minute * MIN + 30 + hostStep(minute * MIN));
+          }
+        };
+      };
+      var frWorst = function (r, from, to, skip) {
+        var worst = 0;
+        for (var mi = from; mi <= to; mi++) {
+          if (skip && skip(mi)) continue;
+          var e = Math.abs(r.errAt(mi));
+          if (!(e <= worst)) worst = e; // NaN stays NaN, so a refused map cannot read as a small error
+          if (Number.isNaN(e)) return NaN;
+        }
+        return worst;
+      };
+      [0, 10, -10, 20, -20, 50, -50, 100, -100].forEach(function (ppm) {
+        var w = frWorst(frRun({ min: 90, ppm: ppm }), 0, 89);
+        T.ok('FR-1 · the floor is the true offset at ' + ppm + ' ppm', w <= 0.6, 'worst error ' + w.toFixed(2) + ' ms over the whole record, its two ends included');
+      });
+      var frBuf = frRun({
+        min: 90,
+        ppm: -100,
+        lateMs: function (x, fr) {
+          return -300 * Math.log(1 - fr());
+        }
+      });
+      T.ok(
+        'FR-1 · a rate error is not smear: a buffered stream at -100 ppm keeps all its windows',
+        frBuf.m.ok && frBuf.m.windows === 9 && frBuf.m.refused === 0,
+        frBuf.m.ok ? frBuf.m.refused + ' of ' + frBuf.m.windows + ' refused' : frBuf.m.reason
+      );
+      var frStep = frWorst(frRun({ min: 90, stepAtMin: 42 }), 6, 84, function (mi) {
+        return mi > 34 && mi < 56;
+      });
+      T.ok('FR-1 · a 40 ms host-clock step does not leak into the windows that do not hold it', frStep <= 0.6, 'worst error ' + frStep.toFixed(2) + ' ms away from the step');
+      /* The first window has no floor (one packet is 11 ms before all others, so it is smeared), so the first anchor is at minute 15.
+         The clock is 100 ppm fast, so the record goes 0.5 s past minute 90, and that tail is one thin window. Its
+         rate serves the half window that it was measured over; before minute 10 the offset is flat. */
+      var frHead = frRun({
+        min: 90,
+        ppm: 100,
+        lateMs: function (x, fr) {
+          return x < 599000 ? (x < 560 ? 0 : 11.5 + 30 * fr()) : 30 * fr();
+        }
+      });
+      var frMove = function (a, b) {
+        var da = 16 * 60000 + a * 60000 * (1 + 1e-4),
+          db = 16 * 60000 + b * 60000 * (1 + 1e-4);
+        return frHead.m.ok ? frHead.m.map(db) - frHead.m.map(da) : NaN;
+      };
+      T.ok(
+        'FR-1 · the rate of a window goes no further than half a window from its anchor',
+        frHead.m.ok && frHead.m.refused === 2 && frHead.m.thin === 1 && Math.abs(frMove(2, 9)) < 1e-6 && Math.abs(frMove(11, 14) + 18) < 1,
+        frHead.m.ok ? frHead.m.refused + ' refused; minutes 2 to 9 move ' + frMove(2, 9).toFixed(2) + ' ms, 11 to 14 move ' + frMove(11, 14).toFixed(2) + ' ms' : frHead.m.reason
+      );
+      /* The last window is 2 minutes long. Its two lowest packets are about 1 s apart across the minute edge and
+         4 ms different: a slope of 0.35 %, which is jitter. Used as a rate it smears the window. */
+      var frShort = frRun({
+        min: 62,
+        lateMs: function (x) {
+          var s = x - 61 * 60000;
+          return s > -600 && s <= 0 ? 0 : s > 560 && s <= 1120 ? 4 : x > 60 * 60000 ? 8 : 0;
+        }
+      });
+      T.ok(
+        'FR-1 · two minima that are 1 s apart give no rate: the short last window stays',
+        frShort.m.ok && frShort.m.windows === 7 && frShort.m.refused === 0 && Math.abs(frShort.errAt(61.5)) <= 8.5,
+        frShort.m.ok ? frShort.m.refused + ' of ' + frShort.m.windows + ' refused, floor error in the last window ' + frShort.errAt(61.5) + ' ms (its packets are 8 ms late)' : frShort.m.reason
+      );
+      // ── floor-moved · a host-clock step under 30 s stays in one segment and bends the floor ───────────
+      var mvLost = function (r) {
+        var out = [];
+        for (var mi = 0; mi < 90; mi++) if (Number.isNaN(r.errAt(mi))) out.push(mi);
+        return out;
+      };
+      [-2000, -300, -40, -20, 20, 40, 300, 2000].forEach(function (ms) {
+        var r = frRun({ min: 90, stepAtMin: 45, stepMs: ms }),
+          lost = mvLost(r),
+          w = frWorst(r, 0, 89, function (mi) {
+            return lost.indexOf(mi) >= 0;
+          });
+        T.ok(
+          'floor-moved · a step of ' + ms + ' ms: the time between the two good windows has no floor, and all other time has the true one',
+          r.m.ok &&
+            r.m.moved === 1 &&
+            r.m.refused === 1 &&
+            r.m.windows === 9 &&
+            lost[0] === 36 &&
+            lost[lost.length - 1] >= 54 &&
+            lost[lost.length - 1] <= 55 &&
+            lost.length === lost[lost.length - 1] - 35 &&
+            w <= 0.6,
+          r.m.ok ? r.m.moved + ' moved; no floor in minutes ' + lost[0] + ' to ' + lost[lost.length - 1] + '; worst error elsewhere ' + w.toFixed(2) + ' ms' : r.m.reason
+        );
+      });
+      // ── few-packets · a window that the floor cannot use is counted, with its reason ─────────────────
+      var fpCount = function (m) {
+        return m.ok ? [m.windows, m.refused, m.thin, m.moved].join() : m.reason;
+      };
+      var fpThin = frRun({
+        min: 90,
+        keep: function (x, i) {
+          return x < 40 || i % 20 === 0;
+        }
+      });
+      T.eq('few-packets · 40 full minutes and 50 thin ones: 9 windows, 5 refused, all 5 by name', fpCount(fpThin.m), '9,5,5,0');
+      var fpHole = frRun({
+        min: 90,
+        keep: function (x) {
+          return x < 30 || x >= 50;
+        }
+      });
+      T.eq('few-packets · a window with NO packet counts too', fpCount(fpHole.m), '9,2,2,0');
+      T.eq('few-packets · a full record has none', fpCount(frRun({ min: 90 }).m), '9,0,0,0');
+      T.ok(
+        'few-packets · the count moves no floor: the full minutes keep the true offset',
+        frWorst(fpThin, 0, 34) <= 0.6 && frWorst(fpHole, 0, 29) <= 0.6 && frWorst(fpHole, 50, 89) <= 0.6,
+        [frWorst(fpThin, 0, 34), frWorst(fpHole, 0, 29), frWorst(fpHole, 50, 89)].join(' / ')
+      );
+      var fpNone = frRun({
+        min: 90,
+        keep: function (x, i) {
+          return x < 20 || i % 20 === 0;
+        }
+      }).m;
+      T.ok(
+        'few-packets · a refused map names the thin windows, and calls none of them smeared',
+        !fpNone.ok && /2 usable .*0 refused as smeared, 0 refused: floor-moved, 7 refused: few-packets/.test(fpNone.reason),
+        fpNone.ok ? 'ok' : fpNone.reason
+      );
+      var fpStep = frRun({
+        min: 90,
+        stepAtMin: 45,
+        stepMs: 200,
+        keep: function (x) {
+          return x < 40 || x >= 49.3;
+        }
+      });
+      T.eq('few-packets · a step inside a thin window: the thin one by its own name, its neighbours as floor-moved', fpCount(fpStep.m), '9,3,1,2');
+      T.ok('few-packets · …so no line is drawn over the step', Number.isNaN(fpStep.errAt(42)) && Number.isNaN(fpStep.errAt(49.5)), [fpStep.errAt(42), fpStep.errAt(49.5)].join(' / '));
+      var mvNone = frRun({ min: 90 });
+      T.eq('floor-moved · no step ⇒ nothing goes out', JSON.stringify([mvNone.m.moved, mvLost(mvNone).length, mvNone.m.moveLimitMs]), '[0,0,15]');
+      T.eq('floor-moved · …and at least 80 minutes were judged, so that 0 is a measured 0', mvNone.m.movesJudged >= 80, true);
+      T.eq('floor-moved · a step of 10 ms is below the limit and stays in', frRun({ min: 90, stepAtMin: 45, stepMs: 10 }).m.moved, 0);
+      var mvMinute = function (add) {
+        return frRun({
+          min: 90,
+          lateMs: function (x, fr) {
+            return 60 + (x >= 45 * 60000 && x < 46 * 60000 ? add : 0) + fr() * 30;
+          }
+        }).m;
+      };
+      T.eq('floor-moved · ONE low minute sets the floor of its window, so the window goes out', mvMinute(-50).moved, 1);
+      T.eq('floor-moved · one HIGH minute cannot set a low percentile, so its window stays', mvMinute(50).moved, 0);
+      var mvNoisy = frRun({
+        min: 120,
+        lateMs: function (x, fr) {
+          return -700 * Math.log(1 - fr());
+        }
+      }).m;
+      T.ok(
+        'floor-moved · a stream with much buffering and no step: its limit goes up with the noise, and nothing goes out as moved',
+        mvNoisy.moveLimitMs > 18 && (mvNoisy.ok ? mvNoisy.moved === 0 : false),
+        JSON.stringify([mvNoisy.moveLimitMs, mvNoisy.moved, mvNoisy.reason])
+      );
+      var mvWarm = frRun({
+        min: 90,
+        lateMs: function (x, fr) {
+          return 48 * Math.exp(-x / 1200000) + fr() * 30;
+        }
+      }).m;
+      T.eq('floor-moved · a device that warms up by 40 ppm in 20 minutes has no step, and nothing goes out', mvWarm.moved, 0);
+      var mvTwo = frRun({ min: 30, stepAtMin: 15, stepMs: 300 }).m;
+      T.ok('floor-moved · too few good windows ⇒ the refusal names the reason', !mvTwo.ok && /1 refused: floor-moved/.test(mvTwo.reason), mvTwo.reason || 'did not refuse');
+      var PG = env.PATGate;
+      T.ok(
+        'floor-moved · the page card: the count, each limit, and the 14 minutes',
+        PG.floorMoveOf([
+          { name: 'H10', leg: { moved: 2, windows: 9, movesJudged: 80, moveLimitMs: 15 } },
+          { name: 'Verity', leg: { moved: 0, windows: 9, movesJudged: 80, moveLimitMs: 24.4 } }
+        ]).n === 2 &&
+          /H10 2 of 9 \(limit 15 ms\) · Verity 0 of 9 \(limit 24 ms\)/.test(
+            PG.floorMoveOf([
+              { name: 'H10', leg: { moved: 2, windows: 9, movesJudged: 80, moveLimitMs: 15 } },
+              { name: 'Verity', leg: { moved: 0, windows: 9, movesJudged: 80, moveLimitMs: 24.4 } }
+            ]).text
+          ) &&
+          /about 14 minutes/.test(PG.floorMoveOf([{ name: 'H10', leg: { moved: 0, windows: 9, movesJudged: 80, moveLimitMs: 15 } }]).text),
+        'the card text lost a part'
+      );
+      var mvLeg = function (limit) {
+        return PG.floorMoveOf([{ name: 'H10', leg: { moved: 0, windows: 9, movesJudged: 80, moveLimitMs: limit } }], 15);
+      };
+      T.ok('floor-moved · a leg whose limit went up is marked, with no window refused', mvLeg(42).limited === true && mvLeg(42).n === 0 && mvLeg(15).limited === false, JSON.stringify(mvLeg(42)));
+      T.ok(
+        'floor-moved · …and the text gives the lag error that can stay, for that leg only',
+        /for H10 up to about 29 ms/.test(mvLeg(42).text) && !/raised its limit/.test(mvLeg(15).text),
+        mvLeg(42).text
+      );
+      T.ok('floor-moved · the text says that the first and the last 5 minutes are not judged', /first or the last 5 minutes/.test(mvLeg(15).text), mvLeg(15).text);
+      var mvWs = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      T.ok(
+        'floor-moved · the worker gives the card its own limit to compare with',
+        /floorMoveOf\(\s*\[[\s\S]{0,300}?\],\s*FLOOR_MOVED_MS\s*\)/.test(mvWs),
+        'the card cannot know that a limit went up'
+      );
+      T.ok(
+        'floor-moved · a step at minute 2 stays in, and one at minute 45 does not',
+        frRun({ min: 90, stepAtMin: 2, stepMs: 200 }).m.moved === 0 && frRun({ min: 90, stepAtMin: 45, stepMs: 200 }).m.moved === 1,
+        'the text about the ends does not agree with the map'
+      );
+      var mvUn = PG.floorMoveOf([{ name: 'H10', leg: { moved: 0, windows: 3, movesJudged: 0, moveLimitMs: null } }]);
+      T.ok('floor-moved · ∅ a leg that could not be judged gives no count, and says so', mvUn.n === null && mvUn.limited && /not judged/.test(mvUn.text), JSON.stringify(mvUn));
+      T.eq(
+        'floor-moved · a payload from before this unit has no card',
+        PG.floorMoveOf([
+          { name: 'H10', leg: { windows: 9, refused: 0 } },
+          { name: 'O2Ring', leg: null }
+        ]),
+        null
+      );
+      var seamThin = seamSidecar(10, 0);
+      T.ok(
+        '∅ a time in a segment with no usable window is unmapped — the neighbour does not lend its offset',
+        seamThin.ok && seamThin.segments === 2 && seamThin.map(SEAM_AT + 1000) === null && seamThin.map(SEAM_AT + 4000) === null && seamThin.map(SEAM_AT + 500) === null,
+        seamThin.ok ? [500, 1000, 4000].map((ms) => seamThin.map(SEAM_AT + ms)).join(' / ') : seamThin.reason
+      );
+      T.eq('…and the first segment still maps its own times', seamThin.ok ? Math.round(seamThin.map(SEAM_AT - 1000)) : null, 40);
+      var seamGap = seamSidecar(3600, 20);
+      T.ok(
+        'a 21 s hole at the step: 5 s from each side is served by its own segment, the middle by none',
+        seamGap.ok && Math.round(seamGap.map(SEAM_AT + 5000)) === 40 && seamGap.map(SEAM_AT + 10000) === null && Math.round(seamGap.map(SEAM_AT + 16000)) === 40 - 3600000,
+        seamGap.ok ? [5000, 10000, 16000].map((ms) => seamGap.map(SEAM_AT + ms)).join(' / ') : seamGap.reason
+      );
       /* THE MOTION CHECK. Both accelerometers carry the same movement bursts (true time); each device's ACC
          stream has its own sidecar — the H10 in fixed 36-sample packets, the Verity in VARYING 90–130-sample
          ones, the case first-sample keying smeared. Anchored on their floors, the shared motion must align. */
@@ -224853,6 +226317,100 @@
       T.eq('the sample-count loop names the same cause', last(64, true).notchReason, 'under-four-clean-pulses');
     });
 
+    /* An empty field became 0, because `+''` is 0 and 0 is finite. Made-up rows through the real functions. */
+    group('PAT worker · an empty stamp and an empty axis field are absent, not 0', 'pat-feasibility-worker · realm · §∅', function (T) {
+      var wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      if (!wsrc || !env.PATAlign) {
+        T.skip('worker source / PATAlign not in env');
+        return;
+      }
+      var seen = [];
+      var align = Object.assign({}, env.PATAlign, {
+        envelope: function (sm) {
+          seen.push(sm);
+          return null;
+        }
+      });
+      var shim = { postMessage: function () {} };
+      shim.self = shim;
+      var W = new Function('PATAlign', 'PATGate', 'self', 'importScripts', wsrc.replace(/self\.onmessage[\s\S]*$/, '') + '\nreturn { dev: devMsColumn, floor: accFloorCheck };')(
+        align,
+        env.PATGate,
+        shim,
+        function () {}
+      );
+      var col = W.dev('Phone timestamp;sensor timestamp [ns];x\na;1000000;5\nb;;5\nc;  ;5\nd;q;5\ne;0;5\nf\ng;3000000;5');
+      T.eq('one entry for each row, so no later index moves', col.length, 7);
+      T.ok('an empty stamp, a blank stamp, a letter and a short row read NaN', isNaN(col[1]) && isNaN(col[2]) && isNaN(col[3]) && isNaN(col[5]), Array.from(col).join());
+      T.ok('a real stamp of 0 stays 0, and the others stay as they are', col[0] === 1 && col[4] === 0 && col[6] === 3, Array.from(col).join());
+
+      var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var i = 0; i < 40; i++) rows.push('t;' + i * 20000000 + ';10;0;1000');
+      rows[6] = 't;' + 5 * 20000000 + ';;0;1000';
+      rows[7] = 't;' + 6 * 20000000 + ';10;0; ';
+      rows[8] = 't;;10;0;1000';
+      var fm = {
+        map: function () {
+          return 0;
+        }
+      };
+      W.floor(rows.join('\n'), rows.join('\n'), fm, fm, 0, 800);
+      var sm = seen[0] || [];
+      T.eq('the accelerometer row with no stamp gives no sample', sm.length, 39);
+      T.ok('an empty axis field reads NaN, and an axis that rests at 0 stays 0', !!sm[6] && isNaN(sm[5].x) && isNaN(sm[6].z) && sm[5].y === 0, JSON.stringify([sm[5], sm[6]]));
+      var still = env.PATAlign.envelope(sm, 0, 800, { dtMs: 20 });
+      T.ok(
+        'a wrist at rest with two empty fields shows no movement',
+        !!still &&
+          Array.from(still).every(function (v) {
+            return !(v > 1);
+          }),
+        still && Array.from(still).join()
+      );
+    });
+
+    /* Two functions took beat times that are not finite or not in order. Made-up beats only. */
+    group('PATAlign · coupleRtoFoot and patDipEvents refuse beat times they cannot pair, with the reason', 'pat-align · dip-detector · §∅', function (T) {
+      var P = env.PATAlign;
+      if (!P || typeof P.patDipEvents !== 'function') {
+        T.skip('PATAlign not in env');
+        return;
+      }
+      var R = [],
+        F = [];
+      for (var i = 0; i < 600; i++) {
+        R.push(i * 1000 + (i % 7) * 9);
+        F.push(R[i] + 400 + (i % 5));
+      }
+      function put(a, k, v) {
+        var b = a.slice();
+        b[k] = v;
+        return b;
+      }
+      T.eq('coupling · the clean record has a match rate of 1', P.coupleRtoFoot(R, F, {}).matchRate, 1);
+      var old = P.coupleRtoFoot(R, put(F, 599, F[5]), {});
+      T.ok(
+        'coupling · an old foot at the end refuses and names the order and the index',
+        old.ok === false && /pulse-foot times are not in time order: 1 inversion.*index 599/.test(old.reason),
+        JSON.stringify(old.reason)
+      );
+      T.ok('coupling · no pair count stands beside the refusal', old.pairs === null && old.nR === 600 && !('matchRate' in old));
+      T.ok('coupling · a first foot that is not finite refuses', /pulse-foot times are not finite: 1 of 600, the first at index 0/.test(P.coupleRtoFoot(R, put(F, 0, NaN), {}).reason || ''));
+      T.ok('coupling · an R-peak out of order refuses and names the R-peak', /^R-peak times are not in time order/.test(P.coupleRtoFoot(put(R, 300, R[10]), F, {}).reason || ''));
+      T.ok('coupling · an absent R-peak refuses', /^R-peak times are not finite/.test(P.coupleRtoFoot(put(R, 300, null), F, {}).reason || ''));
+      T.ok('coupling · two equal feet are in order', P.coupleRtoFoot(R, put(F, 300, F[299]), {}).ok === true);
+
+      T.ok('dips · the clean record is read', P.patDipEvents(R, F, {}).ok === true);
+      var nan = P.patDipEvents(R, put(F, 300, NaN), {});
+      T.ok(
+        'dips · one foot that is not finite refuses with its own reason, not as noise',
+        nan.ok === false && /pulse-foot times are not finite: 1 of 600, the first at index 300/.test(nan.reason),
+        JSON.stringify(nan.reason)
+      );
+      T.ok('dips · an R-peak that is not finite refuses', /^R-peak times are not finite/.test(P.patDipEvents(put(R, 300, Infinity), F, {}).reason || ''));
+      T.ok('dips · feet out of order are put in order, as before', P.patDipEvents(R, put(put(F, 300, F[301]), 301, F[300]), {}).ok === true);
+    });
+
     group('PpgDex app · mutation-kill · the three published grading bands the lane left loose', 'ppgdex-app · mutation-kill · evidence-bands', function (T) {
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (!app) {
@@ -232422,14 +233980,64 @@
         'the epochs with no position have one named share, after the positions',
         JSON.stringify(U.limbShares(ep)),
         JSON.stringify([
-          { label: 'supine', pct: 50, determined: true },
-          { label: 'lateral', pct: 20, determined: true },
+          { label: 'sensor flat, face up', pct: 50, determined: true },
+          { label: 'sensor on its side', pct: 20, determined: true },
           { label: 'not determined', pct: 30, determined: false }
         ])
       );
-      T.eq('CONTROL · a night with each position known has no such share', JSON.stringify(U.limbShares([{ position: 'supine' }])), JSON.stringify([{ label: 'supine', pct: 100, determined: true }]));
+      T.eq(
+        'CONTROL · a night with each position known has no such share',
+        JSON.stringify(U.limbShares([{ position: 'supine' }])),
+        JSON.stringify([{ label: 'sensor flat, face up', pct: 100, determined: true }])
+      );
       T.eq('no epoch gives no share', U.limbShares([]).length + U.limbShares(null).length, 0);
       var app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      /* An arm shows no body position. Seven epochs hold each class that `ppgdex-dsp.js` can publish. */
+      var all = U.limbShares(
+        ['supine', 'prone', 'upright', 'lateral', 'lateral_L', 'lateral_R', 'unknown'].map(function (p) {
+          return { position: p };
+        })
+      );
+      T.eq(
+        'each class has a label for the sensor, and the three side classes are one share',
+        JSON.stringify(
+          all.map(function (x) {
+            return x.label + ' ' + x.pct;
+          })
+        ),
+        JSON.stringify(['sensor on its side 43', 'sensor flat, face up 14', 'sensor flat, face down 14', 'sensor on end 14', 'not determined 14'])
+      );
+      T.eq(
+        'a class with no label is not determined, and its raw name is not drawn',
+        JSON.stringify(U.limbShares([{ position: 'sitting' }])),
+        JSON.stringify([{ label: 'not determined', pct: 100, determined: false }])
+      );
+      T.eq('no text of the page source names a body position of the arm', (app.match(/\b(upright|lateral|supine|prone)\b|lateral_/g) || []).length, 0);
+      var cite = env.PPG_REGISTRY && env.PPG_REGISTRY.posture ? String(env.PPG_REGISTRY.posture.cite) : '';
+      T.ok('the badge says how the sensor lies, and claims no body position', /^how the sensor lies on the arm/.test(cite) && /no body position/.test(cite) && !/proxy for body/.test(cite), cite);
+      var guide = env.docs ? env.docs['PpgDex Reference.html'] || env.docs['PpgDex Reference'] || '' : '';
+      T.ok('the guide has the same text as the badge', !!cite && guide.indexOf(cite) >= 0 && guide.indexOf('proxy for body position') < 0);
+      T.ok('the page says that the rows show no body position', /so they show no body position/.test(app));
+      T.ok(
+        'the page says that the heading shows no side of the body, and names no left or right',
+        /The heading is that of the sensor, and it shows no side of the body\./.test(app) && /heading reference \$\{m\.refHeadingDeg/.test(app) && !/\bL\/R\b/.test(app)
+      );
+      var from = guide.indexOf('id="posture"');
+      var part = from >= 0 ? guide.slice(from, guide.indexOf('class="sec-back"', from)) : '';
+      T.ok('the posture part of the guide is present', part.length > 1000, 'length ' + part.length);
+      T.ok(
+        'the guide names the four positions of the sensor, and says that they show no body position',
+        /flat with the face up, flat with the face down, on end, or on its side\. An arm turns on its own, so this shows no body position\./.test(part)
+      );
+      T.ok(
+        'the guide says that the four class names are names of the export',
+        /The export names them <code>supine<\/code>, <code>prone<\/code>, <code>upright<\/code> and <code>lateral<\/code>, for the Integrator/.test(part)
+      );
+      T.eq('a class name stands in the guide only as code', (part.replace(/<code>[^<]*<\/code>/g, '').match(/\b(supine|prone|upright|lateral)\b/gi) || []).length, 0);
+      T.ok(
+        'the warning box and the heading card claim no body position and no side',
+        /they show no body position\./.test(part) && (part.match(/shows no side of the body/g) || []).length === 2 && !/approximate proxy|\bL\/R\b|disambiguation/.test(part)
+      );
       T.ok('the page draws the shares of this function, and dims the one that is not a position', /UI\.limbShares\(r\.epochs\)\s*\.map\(\(x\) => chip\(x\.label, x\.pct, !x\.determined\)\)/.test(app));
 
       /* 2 · THE VALUE OF A RUNS ROW. */

@@ -823,14 +823,27 @@ window.evBadge = evBadge;
 
   /* ∅ THE SHARES OF THE LIMB POSITION ADD UP TO THE WHOLE NIGHT. Each share divides by all epochs, so
      the epochs with no position (`unknown`, or no value) need a share with a name: "not determined".
-     It is last, and it is not a position. */
+     It is last, and it is not a position.
+     THE LABELS SAY HOW THE SENSOR LIES, AND NOT HOW THE BODY LIES. An arm turns on its own, so its
+     gravity vector shows no body position. The export keeps the class names, because the Integrator
+     reads them. The three `lateral` classes are one row here: the heading that splits them has no
+     known side of the body. */
+  const SENSOR_LIES = new Map([
+    ['supine', 'sensor flat, face up'],
+    ['prone', 'sensor flat, face down'],
+    ['upright', 'sensor on end'],
+    ['lateral', 'sensor on its side'],
+    ['lateral_L', 'sensor on its side'],
+    ['lateral_R', 'sensor on its side']
+  ]);
   function limbShares(epochs) {
     const list = epochs || [];
     const count = new Map();
     let none = 0;
     for (const e of list) {
-      if (!e.position || e.position === 'unknown') none++;
-      else count.set(e.position, count.has(e.position) ? count.get(e.position) + 1 : 1);
+      const label = SENSOR_LIES.get(e.position);
+      if (!label) none++;
+      else count.set(label, count.has(label) ? count.get(label) + 1 : 1);
     }
     const share = (n) => Math.round((n / list.length) * 100);
     const out = [...count].sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, pct: share(n), determined: true }));

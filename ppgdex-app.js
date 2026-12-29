@@ -900,7 +900,7 @@ import { PPGUI } from './ppgdex-render.js';
       ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">${ledLabel(r)} agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : ledSub(r, 'optical consensus')}</div></div>` : ''}
     </div>
     <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
-    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}${ledLabel(r)} agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ${r.channel == null ? 'no scored reference' : 'ref ch' + r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>${r.ledVoterCount != null ? '≥2 of ' + r.ledVoterCount : '≥2 channels'}</b> place a systolic peak within ±50 ms (optical bSQI) — single-LED beats are <b>dropped, not median-filled</b> (${r.nDroppedBeats != null ? r.nDroppedBeats + ' dropped this session' : 'the dropped count is absent from this export'}). Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
+    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}${ledLabel(r)} agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ${r.channel == null ? 'no scored reference' : 'ref ch' + r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>${r.ledVoterCount != null ? '≥2 of ' + r.ledVoterCount : '≥2 channels'}</b> place a systolic peak within ±50 ms (optical bSQI). ${window.PPGProfile.droppedPeaksText(r)} Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
     const _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
     $('qualitySection').style.display = 'block';
@@ -1099,9 +1099,9 @@ import { PPGUI } from './ppgdex-render.js';
          never ran. Report the absence and name it. */
       const magIntTxt = r.magInterferencePct != null ? `on <b>${r.magInterferencePct}%</b> of epochs` : '<b>—</b> on no epoch carrying enough samples to examine';
       const mag = m.hasMag
-        ? `<div class="q-note" style="margin-top:8px"><b>Magnetometer ✓</b> ${m.nMag != null ? m.nMag.toLocaleString() : '—'} samples @ ${m.magFs || '—'} Hz · |B| baseline ${m.magBaseG != null ? m.magBaseG : '—'} G · L/R datum ${m.refHeadingDeg != null ? m.refHeadingDeg + '°' : '—'} <span class="dim">(relative)</span>. Splits <code>lateral</code> → <code>lateral_L/R</code> via tilt-compensated heading; <code>magInterference</code> ${magIntTxt} — informational, does <b>not</b> alter SQI. <span class="dim">Earth-field-scale only · not biomagnetic HR.</span></div>`
-        : `<div class="q-note dim" style="margin-top:8px">No <code>*_MAGN.txt</code> for this session — L/R lateral merged as <code>lateral</code>. Drop the MAGN file to disambiguate sides + flag magnetic artifacts.</div>`;
-      return `<div class="mini-h" style="margin-top:12px">${typeof evBadge === 'function' ? evBadge('Limb position') : ''}Limb position <span class="mini-sub">ACC gravity${m.hasMag ? ' + MAGN heading' : ''} · per-epoch in export</span></div><div style="display:flex;flex-wrap:wrap">${rows}</div>${mag}`;
+        ? `<div class="q-note" style="margin-top:8px"><b>Magnetometer ✓</b> ${m.nMag != null ? m.nMag.toLocaleString() : '—'} samples @ ${m.magFs || '—'} Hz · |B| baseline ${m.magBaseG != null ? m.magBaseG : '—'} G · heading reference ${m.refHeadingDeg != null ? m.refHeadingDeg + '°' : '—'} <span class="dim">(relative)</span>. The heading is that of the sensor, and it shows no side of the body. <code>magInterference</code> ${magIntTxt} — informational, does <b>not</b> alter SQI. <span class="dim">Earth-field-scale only · not biomagnetic HR.</span></div>`
+        : `<div class="q-note dim" style="margin-top:8px">No <code>*_MAGN.txt</code> for this session — no heading, and no check for magnetic artifacts. Drop the MAGN file to add both.</div>`;
+      return `<div class="mini-h" style="margin-top:12px">${typeof evBadge === 'function' ? evBadge('Limb position') : ''}Limb position <span class="mini-sub">ACC gravity${m.hasMag ? ' + MAGN heading' : ''} · per-epoch in export</span></div><div style="display:flex;flex-wrap:wrap">${rows}</div><div class="q-note" style="margin-top:8px">These rows say how the sensor lies on the arm. An arm turns on its own, so they show no body position.</div>${mag}`;
     })()}`;
     $('motionSection').style.display = 'block';
   }
@@ -1594,6 +1594,11 @@ import { PPGUI } from './ppgdex-render.js';
     const cov = weightedList.map((s) => Math.max(0.05, s.analyzablePct / 100));
     let rows = '';
     const headline = [];
+    /* The box speaks of the newest session, so it takes a z only from the newest DATED session of the
+       whole list. A metric with no value there has its z on an older session. */
+    const newestMs = window.PPGProfile.newestStamp(list);
+    let ownZ = 0,
+      based = 0;
     metrics.forEach((m) => {
       const series = weightedList.map((s, i) => ({ x: i, t: s.t0Ms, v: m.get(s), w: cov[i] })).filter((p) => p.v != null && isFinite(p.v));
       if (series.length < 2) {
@@ -1610,15 +1615,20 @@ import { PPGUI } from './ppgdex-render.js';
       rows += `<tr>
       <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
       <td class="cn-spark">${spark}</td>
-      <td class="mono">${st.mean}<span class="dim"> ±${st.sd}</span></td>
+      <td class="mono">${st.mean}<span class="dim"> ${window.PPGProfile.spreadText(st)}</span></td>
       <td class="mono">${st.cv == null ? '—' : st.cv + '%'}</td>
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
       <td><span class="cn-trend ${trCol}">${window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel}</span></td>
       <td class="mono"><span class="cn-z ${zCol}">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
     </tr>`;
-      if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
-        headline.push(`${m.name || m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n}-session baseline`);
+      const zOwn = st.zLatest != null && newestMs != null && series[series.length - 1].t === newestMs;
+      if (zOwn) ownZ++;
+      if (st.n >= 3) based++;
+      if (zOwn && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
+        headline.push(
+          `${m.name || m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n - 1}-session baseline`
+        );
       if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(`${m.name || m.label} shifted ${st.deltaHalves > 0 ? '+' : ''}${st.deltaHalves}${m.unit} (95% CI excludes 0)`);
     });
     $('crossNightTable').innerHTML =
@@ -1629,7 +1639,7 @@ import { PPGUI } from './ppgdex-render.js';
           .slice(0, 3)
           .map((h) => `<div class="cn-head-item">${h}</div>`)
           .join('')
-      : `<div class="cn-head-label">Newest session vs baseline</div><div class="cn-head-item dim">No metric is beyond ±1σ of its personal baseline — a consistent stretch.</div>`;
+      : `<div class="cn-head-label">Newest session vs baseline</div><div class="cn-head-item dim">${window.PPGProfile.baselineText(ownZ, DexKernel.K.Z_HEADLINE, based)}</div>`;
     /* 🔴 F2 (item 311) · THE SLOPE'S CLOCK, NAMED ON THE CARD THAT PRINTS IT. The column above
        states a per-day slope, and the day it divides by is each session's `t0Ms`, which is a HOST
        stamp. A host axis that refused does not make the slope wrong — it leaves the slope
