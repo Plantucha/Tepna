@@ -75454,15 +75454,7 @@
           }),
         calls.length + ' calls'
       );
-      var sig = env.toolSources && env.toolSources['derive-sigma-window.mjs'];
-      if (!sig) T.skip('derive-sigma-window hands both confidence maps the beat times', 'Node-lane only (readToolSources)');
-      else {
-        ['PPGDSP', 'ECGDSP'].forEach(function (d) {
-          var at = sig.indexOf(': ' + d + '.beatConfidence('),
-            call = at < 0 ? '' : sig.slice(at, sig.indexOf(');', at));
-          T.ok('derive-sigma-window hands `' + d + '.beatConfidence` the beat times', /\(s\) => t0 \+ s \* 1000\)\s*$/.test(call), call.length + ' characters read');
-        });
-      }
+      // The beat times of `derive-sigma-window.mjs` have their leg in tests/trio-fold-merge-tests.mjs.
       ['pat-feasibility.js', 'pat-classic-vs-fused.js'].forEach(function (f) {
         var p = (env.sources && env.sources[f]) || '';
         T.ok('`' + f + '` prints the beats it does not count', /nInHole \+ '/.test(p), p.length + ' B read');
@@ -75475,7 +75467,9 @@
     group('PAT and a recorded clock seam — the window goes out, the pooled figures stay', 'pat · pat-gate · pat-align · pat-feasibility-worker · seam · known-answer · plant', function (T) {
       var G = env.PATGate,
         wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
-      if (!G || !env.PATAlign || !wsrc || !env.ECGDSP || !env.PPGDSP || !env.DexClock || !env.ConsensusDissent || !env.AnalysisStats) {
+      // The browser lane binds no `env.AnalysisStats`, so the kernel comes from the helper of both lanes.
+      var KST = dexAnalysisStats(env).S;
+      if (!G || !env.PATAlign || !wsrc || !env.ECGDSP || !env.PPGDSP || !env.DexClock || !env.ConsensusDissent || !KST) {
         T.ok('the worker source and its modules are in this lane', false, 'PATGate / PATAlign / ECGDSP / PPGDSP / DexClock / ConsensusDissent / AnalysisStats / worker source');
         return;
       }
@@ -75558,7 +75552,7 @@
           G,
           env.PATAlign,
           env.DexClock,
-          env.AnalysisStats,
+          KST,
           env.ConsensusDissent,
           shim,
           function () {},
