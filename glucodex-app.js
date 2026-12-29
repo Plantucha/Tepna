@@ -1218,7 +1218,11 @@ import './glucodex-profile.js';
     if (den === 0) return refuse('windows-at-one-time', n);
     return { slope: +(num / den).toFixed(4), nWindows: n, reason: /** @type {string|null} */ (null) };
   }
+  /* A VALUE OF THE ECGDEX FILE IS A NUMBER, OR IT IS ABSENT (board #31079). The file comes from outside, and the
+     card prints its values. `computeFusion` lists each field that holds something else in `notNumbers`. */
+  const NOT_A_NUMBER = 'The ECGDex file holds no number here.';
   const SLOPE_WHY = {
+    'not-a-number-in-file': NOT_A_NUMBER,
     'under-12-timed-epochs': 'under 12 epochs with a time',
     'under-3-windows': 'under three 30-minute windows',
     'windows-at-one-time': 'windows at one time'
@@ -1260,10 +1264,18 @@ import './glucodex-profile.js';
 
   function computeFusion(r, json) {
     const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    const notNumbers = /** @type {string[]} */ ([]);
+    // an absent value stays as it is; a value that is not a finite number becomes null, and its name goes on the list
+    const num = (name, v) => {
+      if (v == null || Number.isFinite(v)) return v;
+      notNumbers.push(name);
+      return null;
+    };
     // ── pull autonomic-risk inputs (priority order, defensive across schema versions) ──
     const hrvStab = json.hrvStability || null;
-    const epochs = (json.timeseries && json.timeseries.epochs) || json.epochs || (json.timeseries && json.timeseries.epochs) || [];
-    let slope = hrvStab && hrvStab.sigma_lnRMSSD_slope != null ? hrvStab.sigma_lnRMSSD_slope : null;
+    const epochsIn = (json.timeseries && json.timeseries.epochs) || json.epochs || [];
+    const epochs = (Array.isArray(epochsIn) ? epochsIn : []).filter((e) => e && typeof e === 'object');
+    let slope = num('slope', hrvStab && hrvStab.sigma_lnRMSSD_slope) ?? null;
     let slopeRecomputed = false,
       slopeReason = /** @type {string|null} */ (null),
       slopeWindows = /** @type {number|null} */ (null);
@@ -1273,13 +1285,13 @@ import './glucodex-profile.js';
       if (s.slope != null) {
         slope = s.slope;
         slopeRecomputed = true;
-      } else slopeReason = s.reason;
+      } else slopeReason = notNumbers.includes('slope') ? 'not-a-number-in-file' : s.reason;
     }
-    const surgeEsc = json.apnea && json.apnea.surgeEscalationPct != null ? json.apnea.surgeEscalationPct : null;
+    const surgeEsc = num('surge', json.apnea && json.apnea.surgeEscalationPct) ?? null;
     /* `couplingStrength` is not read, in no export of any age. Its weights had no source, and a record with no link
        added a high risk from chance alone (#29537, Tern #29580 point 5). */
-    const cvhrIdx = json.apnea ? json.apnea.cvhrIndex : null;
-    const ecgStartMs = (json.recording && json.recording.startEpochMs) || json.t0Ms || null;
+    const cvhrIdx = json.apnea ? num('cvhr', json.apnea.cvhrIndex) : null;
+    const ecgStartMs = num('start', json.recording && json.recording.startEpochMs) || num('start', json.t0Ms) || null;
     /* §∅ (Tern batch 134 F1) — a night verdict needs a SPAN, so the end is read here, beside the
        start, and every consumer below reads the same pair. `recording.endEpochMs` is the clock end the
        producer read from the file; `durSec` is the declared LENGTH, which places a lower bound on the
@@ -1291,11 +1303,13 @@ import './glucodex-profile.js';
 
     // ── ECG MORPHOLOGY (ECGDex 1.1+) — defensive across nestings ──
     const mInt = (json.morphology && json.morphology.intervals) || json.intervals || (json.nonlinear && json.nonlinear.intervals) || null;
-    const qtc = mInt ? (mInt.qtcBazett != null ? mInt.qtcBazett : mInt.qtcFridericia != null ? mInt.qtcFridericia : null) : null;
-    const qtcMethod = mInt && mInt.qtcBazett != null ? 'Bazett' : mInt && mInt.qtcFridericia != null ? 'Fridericia' : null;
-    const prInt = mInt ? mInt.pr : null,
-      qrsDur = mInt ? mInt.qrsDur : null,
-      stLevel = mInt ? mInt.stLevel : null;
+    const qtcB = mInt ? num('qtc', mInt.qtcBazett) : null,
+      qtcF = mInt ? num('qtc', mInt.qtcFridericia) : null;
+    const qtc = qtcB ?? qtcF ?? null;
+    const qtcMethod = qtcB != null ? 'Bazett' : qtcF != null ? 'Fridericia' : null;
+    const prInt = mInt ? num('pr', mInt.pr) : null,
+      qrsDur = mInt ? num('qrs', mInt.qrsDur) : null,
+      stLevel = mInt ? num('st', mInt.stLevel) : null;
     const sex = (r.profile && r.profile.sex) || 'M';
     /* §∅ (task 32) — `resolve('sex')` files an unentered sex under origin 'pop', so the sex-specific
        QTc bound was published as though the user had stated the sex it depends on. The identity
@@ -1392,7 +1406,7 @@ import './glucodex-profile.js';
              field ECGDex does not yet write (see the block comment above), so no shipped export reaches
              this today. The fallback path builds `tMin` from `ecgdex-dsp.js`'s `+(w0/60).toFixed(1)`,
              always finite. This closes the door before the producer exists rather than after it ships. */
-          if (!Number.isFinite(pt.tMin) || !Number.isFinite(pt.qtc)) continue;
+          if (!pt || !Number.isFinite(pt.tMin) || !Number.isFinite(pt.qtc)) continue;
           const ms = ecgStartMs + pt.tMin * 60000;
           const g = gluAt(ms);
           if (g != null) {
@@ -1414,11 +1428,11 @@ import './glucodex-profile.js';
       /* T-wave alternans (µV), if exported. The figure alone (ruling #25187, F2): it is a largest
          difference of two averages, so noise only raises it, and 47 µV has no noise floor here. The
          export keeps the key `abnormal`, and null says that this node judges nothing. */
-      const twa = mo.twa != null ? mo.twa : mInt && mInt.twa != null ? mInt.twa : null;
+      const twa = num('twa', mo.twa != null ? mo.twa : mInt && mInt.twa) ?? null;
       if (twa != null)
         morph.twa = {
           uv: twa,
-          controlUv: mo.tWaveAlternans && mo.tWaveAlternans.controlUv != null ? mo.tWaveAlternans.controlUv : null,
+          controlUv: num('controlUv', mo.tWaveAlternans && mo.tWaveAlternans.controlUv) ?? null,
           abnormal: null,
           note: 'T-wave alternans from the ECGDex export, shown as it arrived. `controlUv` is the noise control from the same beats, and null says that the export holds none. The 47 µV limit of the clinical test has no noise floor for this figure, so GlucoDex does not judge it.'
         };
@@ -1513,7 +1527,9 @@ import './glucodex-profile.js';
       }
     } else {
       alignReason = 'ecg-start-absent';
-      alignNote = 'ECG export carries no start timestamp — comparing typical-night profiles.';
+      alignNote = notNumbers.includes('start')
+        ? 'Start time of the ECG: ' + NOT_A_NUMBER + ' The page compares typical-night profiles.'
+        : 'ECG export carries no start timestamp — comparing typical-night profiles.';
     }
 
     // the spread of the glucose measured DURING this ECG night, never of the whole record's nights (Tern #24204)
@@ -1608,6 +1624,7 @@ import './glucodex-profile.js';
       glucoseAutonomicCorrelationReason,
       ecgStartMs,
       morph,
+      notNumbers,
       inputs: { usedSlope: slope != null, usedSurge: surgeEsc != null, usedMorphology: morph != null, nEpochs: epochs.length },
       events
     };
@@ -1636,12 +1653,16 @@ import './glucodex-profile.js';
     /* The point and the pill have one fixed colour. Their colour came from the risk band that
        board #25122 removed (card 19). A colour here would bring its verdict back. */
     const col = UI.COLORS.blue;
+    // a field of the file that held something other than a number: the figure is absent, and its place says why
+    const isBad = (name) => (f.notNumbers || []).includes(name);
+    const badPill = (label) => `<div class="gang-pill">${label} <b>—</b> · ${NOT_A_NUMBER}</div>`;
     // autonomic vector pills
     const vec = [];
     vec.push(
       `<div class="gang-pill"${f.slope != null ? ` style="border-color:${f.slopeRisk > 0.55 ? UI.COLORS.amber : UI.COLORS.dim}"` : ''}><b>bσ(lnRMSSD) slope</b> ${f.slope != null ? (f.slope > 0 ? '+' : '') + f.slope + '/h' : '—' + (f.slopeReason ? ' · ' + (SLOPE_WHY[f.slopeReason] || f.slopeReason) : '')}${f.slopeRecomputed ? ' · recomputed from ' + f.slopeWindows + ' windows' : ''}</div>`
     );
     if (f.surgeEsc != null) vec.push(`<div class="gang-pill">surge escalation <b>${f.surgeEsc > 0 ? '+' : ''}${f.surgeEsc}%</b></div>`);
+    else if (isBad('surge')) vec.push(badPill('surge escalation'));
     vec.push(`<div class="gang-pill" style="border-color:${col};color:${col}"><b>autonomic risk ${f.autoRisk != null ? f.autoRisk : '—'}</b></div>`);
 
     // 2D plane point (autonomic × glycemic)
@@ -1683,17 +1704,21 @@ import './glucodex-profile.js';
               const qtcCol = m.qtc == null ? UI.COLORS.dim : m.qtcProlonged ? UI.COLORS.red : UI.COLORS.green;
               return `<div class="mini-h" style="margin-top:14px">${evBadge('QTc')}ECG morphology ⟷ glucose <span class="mini-sub">ECGDex 1.1 median-beat delineation · single-lead, directional</span></div>
       <div class="gang-summary">
-        <div class="gang-pill" style="border-color:${qtcCol};color:${qtcCol}"><b>QTc ${m.qtc == null ? '—' : m.qtc + ' ms'}</b>${m.qtcMethod ? ' · ' + m.qtcMethod : ''}${m.qtcProlonged ? ' · prolonged' : ''}</div>
-        ${m.pr != null ? `<div class="gang-pill">PR <b>${m.pr} ms</b></div>` : ''}
-        ${m.qrsDur != null ? `<div class="gang-pill">QRS <b>${m.qrsDur} ms</b></div>` : ''}
-        ${m.stLevel != null ? `<div class="gang-pill">ST <b>${m.stLevel > 0 ? '+' : ''}${m.stLevel} µV</b></div>` : ''}
+        <div class="gang-pill" style="border-color:${qtcCol};color:${qtcCol}"><b>QTc ${m.qtc == null ? '—' : m.qtc + ' ms'}</b>${m.qtcMethod ? ' · ' + m.qtcMethod : ''}${m.qtcProlonged ? ' · prolonged' : ''}${m.qtc == null && isBad('qtc') ? ' · ' + NOT_A_NUMBER : ''}</div>
+        ${m.pr != null ? `<div class="gang-pill">PR <b>${m.pr} ms</b></div>` : isBad('pr') ? badPill('PR') : ''}
+        ${m.qrsDur != null ? `<div class="gang-pill">QRS <b>${m.qrsDur} ms</b></div>` : isBad('qrs') ? badPill('QRS') : ''}
+        ${m.stLevel != null ? `<div class="gang-pill">ST <b>${m.stLevel > 0 ? '+' : ''}${m.stLevel} µV</b></div>` : isBad('st') ? badPill('ST') : ''}
         <div class="gang-pill" style="border-color:${rc};color:${rc}"><b>hypo⟷QTc ${{ elevated: 'ELEVATED', ['qtc-only']: 'QTc watch', ['hypo-only']: 'hypo only', clear: 'clear', none: '—' }[m.hypoQtcRisk ?? 'none']}</b>${m.hypoPartly ? ' · ' + m.hypoPartly : ''}</div>
       </div>
       ${m.hypoQtcRisk === 'elevated' ? `<div class="q-note" style="color:var(--red);border:1px solid rgba(255,107,122,.3);background:rgba(255,107,122,.06);border-radius:8px;padding:10px 13px">🫀 <b>Hypoglycemia ⟷ QTc-prolongation pattern.</b> ${m.hypoQtcNote}</div>` : `<div class="q-note">🫀 <b>Hypoglycemia ⟷ QTc:</b> ${m.hypoQtcNote} Nocturnal hypoglycemia is a recognised QTc-prolonging trigger (sympathoadrenal + hypokalemia) — GlucoDex measures the hypos, ECGDex 1.1 now exports QTc, so the same-night coincidence becomes a cross-node arrhythmic-risk read neither node makes alone.</div>`}
       ${(() => {
         const t = m.qtcTrend,
           tw = m.twa;
-        const twaPill = tw ? `<div class="gang-pill"><b>TWA ${tw.uv} µV</b> · ${tw.controlUv == null ? 'no noise control in this export' : `noise control ${tw.controlUv} µV`}</div>` : '';
+        const twaPill = tw
+          ? `<div class="gang-pill"><b>TWA ${tw.uv} µV</b> · ${tw.controlUv != null ? `noise control ${tw.controlUv} µV` : isBad('controlUv') ? 'noise control — · ' + NOT_A_NUMBER : 'no noise control in this export'}</div>`
+          : isBad('twa')
+            ? badPill('TWA')
+            : '';
         if (t) {
           const pts = t.pairs.map((p, i) => ({ x: i, y: p.qtc }));
           const rstr = t.r == null ? '—' : t.r;
@@ -1702,7 +1727,7 @@ import './glucodex-profile.js';
             ${UI.lineChart(pts, UI.COLORS.red, { W: 680, H: 140, xfmt: (x) => 'e' + (x + 1) })}
             <div class="q-note"><b>Beat-level coupling:</b> QTc ranged ${t.qtcRange[0]}–${t.qtcRange[1]} ms across the night; correlated against same-clock glucose at <b>r = ${rstr}</b> ${t.r != null && t.r <= -0.3 ? '<b style="color:var(--red)">— QTc rises as glucose falls, the beat-level hypoglycemia⟷repolarisation signature.</b>' : '(a strong negative r would mark glucose-driven repolarisation stress).'} ${t.note}</div>`;
         }
-        return `<div class="q-note" style="opacity:.85">📈 <b>Per-epoch QTc trend:</b> this ECGDex export carries a single summary median-beat QTc, not a per-epoch series — so the beat-level QTc⟷glucose correlation can't run yet. GlucoDex is ready to consume <code>morphology.qtcTrend[]</code> (or <code>timeseries.epochs[].qtc</code>)${tw ? '' : ' and <code>morphology.twa</code>'} the moment ECGDex 1.2 exports ${tw ? 'it' : 'them'}. ${twaPill ? 'T-wave alternans was present and is shown above.' : 'No T-wave alternans in this export either.'}</div>${twaPill ? `<div class="gang-summary">${twaPill}</div>` : ''}`;
+        return `<div class="q-note" style="opacity:.85">📈 <b>Per-epoch QTc trend:</b> this ECGDex export carries a single summary median-beat QTc, not a per-epoch series — so the beat-level QTc⟷glucose correlation can't run yet. GlucoDex is ready to consume <code>morphology.qtcTrend[]</code> (or <code>timeseries.epochs[].qtc</code>)${tw ? '' : ' and <code>morphology.twa</code>'} the moment ECGDex 1.2 exports ${tw ? 'it' : 'them'}. ${tw ? 'T-wave alternans was present and is shown above.' : twaPill ? '' : 'No T-wave alternans in this export either.'}</div>${twaPill ? `<div class="gang-summary">${twaPill}</div>` : ''}`;
       })()}`;
             }
           )()

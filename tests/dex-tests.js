@@ -2127,6 +2127,145 @@
       cap.renderFusion(rR);
       T.ok('CONTROL · a measured night risk prints its number', /nocturnal_glucose_risk<\/b> 0\.41/.test(els.fusionBody ? els.fusionBody.innerHTML : els.fusionCard.innerHTML));
 
+      /* 10-0 · A VALUE OF THE ECGDEX FILE IS A NUMBER, OR IT IS ABSENT (board #31079). The file comes from outside.
+         Text in one field went through the fusion and into the page as a tag. Each leg puts a tag in one field.
+         The field must be null, the page must hold no tag, and the place of the figure must say why. */
+      var NOT_NUM = 'The ECGDex file holds no number here.';
+      var TAG = '<u class=planted>7</u>';
+      var fullEcg = function () {
+        var j = ecgJson(CGM0, { durSec: 28800 });
+        j.hrvStability = { sigma_lnRMSSD_slope: 0.01 };
+        j.apnea = { surgeEscalationPct: 30, cvhrIndex: 4 };
+        j.morphology.twa = 20;
+        j.morphology.tWaveAlternans = { controlUv: 5 };
+        return j;
+      };
+      var fuse = function (change) {
+        var j = fullEcg();
+        if (change) change(j);
+        var fx = fusionFixture();
+        fx.cv = 40;
+        fx.fusion = cap.computeFusion(fx, j);
+        cap.renderFusion(fx);
+        cap.renderTable(fx);
+        return { f: fx.fusion, html: els.fusionBody.innerHTML, table: els.tblBody.innerHTML };
+      };
+      var pillWith = function (html, word) {
+        return (
+          (html.match(/<div class="gang-pill"[^>]*>[^]*?<\/div>/g) || []).map(plain).filter(function (x) {
+            return x.indexOf(word) >= 0;
+          })[0] || 'no pill'
+        );
+      };
+      var clean = fuse();
+      T.eq(
+        'CONTROL · a correct ECGDex file keeps each figure',
+        [
+          clean.f.slope,
+          clean.f.surgeEsc,
+          clean.f.cvhrIdx,
+          clean.f.morph.qtc,
+          clean.f.morph.pr,
+          clean.f.morph.qrsDur,
+          clean.f.morph.stLevel,
+          clean.f.morph.twa.uv,
+          clean.f.morph.twa.controlUv,
+          clean.f.ecgStartMs
+        ],
+        [0.01, 30, 4, 500, 160, 90, 20, 20, 5, CGM0]
+      );
+      T.eq(
+        'CONTROL · …and the page prints each one, with no reason text',
+        [
+          pillWith(clean.html, 'slope').trim(),
+          pillWith(clean.html, 'surge').trim(),
+          pillWith(clean.html, 'PR').trim(),
+          pillWith(clean.html, 'QRS').trim(),
+          pillWith(clean.html, 'ST ').trim(),
+          pillWith(clean.html, 'TWA').trim(),
+          /QTc 500 ms/.test(clean.html),
+          clean.html.indexOf(NOT_NUM)
+        ],
+        ['bσ(lnRMSSD) slope +0.01/h', 'surge escalation +30%', 'PR 160 ms', 'QRS 90 ms', 'ST +20 µV', 'TWA 20 µV · noise control 5 µV', true, -1]
+      );
+      [
+        ['the slope', 'slope', (j, v) => (j.hrvStability.sigma_lnRMSSD_slope = v), (f) => f.slope],
+        ['the surge figure', 'surge', (j, v) => (j.apnea.surgeEscalationPct = v), (f) => f.surgeEsc],
+        ['the QTc of Bazett', 'QTc', (j, v) => (j.morphology.intervals.qtcBazett = v), (f) => f.morph.qtc],
+        [
+          'the QTc of Fridericia',
+          'QTc',
+          (j, v) => {
+            j.morphology.intervals.qtcBazett = null;
+            j.morphology.intervals.qtcFridericia = v;
+          },
+          (f) => f.morph.qtc
+        ],
+        ['PR', 'PR', (j, v) => (j.morphology.intervals.pr = v), (f) => f.morph.pr],
+        ['QRS', 'QRS', (j, v) => (j.morphology.intervals.qrsDur = v), (f) => f.morph.qrsDur],
+        ['ST', 'ST ', (j, v) => (j.morphology.intervals.stLevel = v), (f) => f.morph.stLevel],
+        ['the T-wave figure', 'TWA', (j, v) => (j.morphology.twa = v), (f) => (f.morph.twa ? f.morph.twa.uv : null)],
+        ['the noise control', 'noise control', (j, v) => (j.morphology.tWaveAlternans.controlUv = v), (f) => f.morph.twa.controlUv]
+      ].forEach(function (c) {
+        var got = fuse(function (j) {
+          c[2](j, TAG);
+        });
+        T.eq(
+          'a tag in ' + c[0] + ' gives null, no tag on the page, and the reason in its place',
+          [c[3](got.f), got.html.indexOf('<u'), got.table.indexOf('<u'), pillWith(got.html, c[1]).indexOf(NOT_NUM) >= 0],
+          [null, -1, -1, true]
+        );
+      });
+      T.eq(
+        'a tag in the CVHR index gives null in the result that the export reads',
+        fuse(function (j) {
+          j.apnea.cvhrIndex = TAG;
+        }).f.cvhrIdx,
+        null
+      );
+      var badStart = fuse(function (j) {
+        j.recording.startEpochMs = TAG;
+      });
+      T.eq(
+        'a tag in the start time gives no start, no overlap verdict, and the reason in the note',
+        [badStart.f.ecgStartMs, badStart.f.nightOverlap, badStart.f.alignNote.indexOf(NOT_NUM) >= 0, badStart.html.indexOf('<u')],
+        [null, null, true, -1]
+      );
+      T.eq(
+        'a tag in the second start field gives no start too',
+        fuse(function (j) {
+          j.recording = null;
+          j.t0Ms = TAG;
+        }).f.ecgStartMs,
+        null
+      );
+      var threw = function (change) {
+        try {
+          return fuse(change).f.inputs.nEpochs;
+        } catch (e) {
+          return 'threw: ' + e.message;
+        }
+      };
+      T.eq(
+        'text in place of the epoch list, and an empty entry in it, stop no fusion and count no epoch',
+        [
+          threw(function (j) {
+            j.timeseries = { epochs: TAG };
+          }),
+          threw(function (j) {
+            j.timeseries = { epochs: [null, TAG] };
+          })
+        ],
+        [0, 0]
+      );
+      T.eq(
+        'an empty entry in the QTc trend stops no fusion',
+        threw(function (j) {
+          j.morphology.qtcTrend = [null, null, null, null];
+        }),
+        0
+      );
+
       /* 10a · THE SPAN ITSELF. An end read from the file and an end derived from the declared length
          are different facts, so the basis travels with the number, and neither is invented. */
       var sp = cap.ecgNightSpan({ endEpochMs: CGM0 + HOUR }, CGM0);
