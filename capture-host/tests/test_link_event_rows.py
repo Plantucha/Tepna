@@ -129,6 +129,7 @@ def test_a_drop_inside_a_pause_leaves_its_two_rows(tmp_path, monkeypatch, pause)
 
     rows = _poll(tmp_path, monkeypatch, on_sleep)
     assert left == [0, 0], "the rows are written DURING the pause, not when the poller ends"
+    rows = [r for r in rows if r["event"]]  # a pause also has its timed rows (test_link_poller_pause.py)
     blank = {"rssi_dbm": "", "battery_pct": "", "battery_mv": "", "device": "Ring", "address": "AA"}
     assert [{k: v for k, v in r.items() if k != "Phone timestamp"} for r in rows] == [
         {**blank, "connected": "0", "link_epoch": "1", "event": "disconnect"},
@@ -152,7 +153,7 @@ def test_an_edge_during_the_signal_read_comes_before_the_timed_row(tmp_path, mon
 
     async def read(_a, _addr):
         capture._set("Ring", connected=False)
-        return -60
+        return -60, None
 
     monkeypatch.setattr(capture.link_rssi, "resolve_hci", hci)
     monkeypatch.setattr(capture.link_rssi, "read_rssi", read)
