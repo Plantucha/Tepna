@@ -80350,15 +80350,17 @@
         b = a >= 0 ? app.indexOf('fr.readAsText(file)', a) : -1;
       var body = a >= 0 && b > a ? app.slice(a, b) : '';
       T.ok('ANTI-VACUITY · the loadDeviceACC body was located in the source', body.length > 500, body.length + ' chars');
-      var attach = body.indexOf('RESULT.deviceACC = DEVICE_ACC'),
-        panel = body.indexOf('renderACCComparison(RESULT)'),
-        table = body.indexOf('renderQuality(RESULT)');
+      var attach = body.indexOf('r.deviceACC = out'),
+        panel = body.indexOf('renderACCComparison(r)'),
+        table = body.indexOf('renderQuality(r)');
       T.ok('loadDeviceACC attaches the motion stream to RESULT', attach >= 0);
-      T.ok('loadDeviceACC re-renders the quality table after a late motion load', table >= 0, 'no renderQuality(RESULT) call in the body');
+      T.ok('loadDeviceACC re-renders the quality table after a late motion load', table >= 0, 'no renderQuality(r) call in the body');
       T.ok('the table re-render follows the attach, so it reads the new stream', table > attach && attach >= 0, 'attach@' + attach + ' table@' + table);
       T.ok('the table re-render follows the panel re-render, so both describe one RESULT', table > panel && panel >= 0, 'panel@' + panel + ' table@' + table);
-      var ifR = body.lastIndexOf('if (RESULT)', attach);
-      T.ok('the table re-render sits inside the same `if (RESULT)` block as the attach', ifR >= 0 && table > ifR, 'if@' + ifR);
+      var ifR = body.lastIndexOf('const attach = (r, draw) => {', attach),
+        hand = body.indexOf(', attach, say }, job);', table);
+      T.ok('the table re-render sits inside the same `attach` as the write, and the loader hands it over', ifR >= 0 && table > ifR && hand > table, 'attach@' + ifR + ' handed@' + hand);
+      T.ok('…which a page with a result calls with the drawing on', /c\.attach\(r, r === RESULT\);/.test(app));
       var sq = dsp.slice(dsp.indexOf('function ecgSignalQuality'), dsp.indexOf('function ecgSignalQuality') + 12000);
       T.ok('CONTROL · ecgSignalQuality reads r.deviceACC, so a re-render can change the motion cells', /r\.deviceACC/.test(sq));
     });
@@ -92707,7 +92709,7 @@
         T.ok(
           'the small-file path delegates to ECGDSP.parseECG on BOTH branches (the third copy is deleted)',
           (app.match(/DSP\.parseECG\(e\.target\.result/g) || []).length === 2 &&
-            /runPipeline\(\s*[^;]*DSP\.parseECG\(e\.target\.result[^;]*:[^;]*DSP\.parseECG\(e\.target\.result[^;]*,\s*file\.name,\s*job,\s*files\.fileParts\s*\)/.test(app),
+            /runPipeline\(\s*[^;]*DSP\.parseECG\(e\.target\.result[^;]*:[^;]*DSP\.parseECG\(e\.target\.result[^;]*,\s*file\.name,\s*job,\s*null,\s*files\.fileParts\s*\)/.test(app),
           'the small-file branch must reach ECGDSP.parseECG with and without a sidecar, never a local parse'
         );
         T.ok('no app-local timestamp parser survives — one parse site, in the DSP', !/function parseTSfloat/.test(app), 'parseTSfloat is back; an unused parser is a mirror waiting for a caller');
@@ -108640,6 +108642,671 @@
         'no catch around the async worker body'
       );
     });
+    /* ══ THE ANALYSIS LANE ═══════════════════════════════════════════════════════════════════════════
+       The worker runs the page's own modules. A module that is not on its list changes the result with
+       no error, so the list is held against what the listed modules read. The queue, the refusals and
+       the staged drawing run here on a hand-made worker. ═══════════════════════════════════════════ */
+    group('ECGDex analysis lane — the worker holds every module, and the page takes over when it refuses', 'ecgdex-app · worker · load panel · known-answer', function (T) {
+      var src = env.sources || {},
+        app = src['ecgdex-app.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '',
+        ECG = env.ECGDSP,
+        UI = env.ECGUI;
+      if (!app.trim() || !ECG) {
+        T.skip('the ECGDex analysis lane', 'ecgdex-app.js or ECGDSP is not in this runner');
+        return;
+      }
+      var a = app.indexOf('  const LANE_SCRIPTS = ['),
+        z = app.indexOf('\n  // ═', a),
+        d0 = app.indexOf('  let _draw = null;'),
+        d1 = app.indexOf('  function renderAll(r) {', d0);
+      T.ok('the lane and the staged drawing are extractable', a > 0 && z > a && d0 > z && d1 > d0, [a, z, d0, d1].join());
+      if (!(a > 0 && z > a && d0 > z && d1 > d0)) return;
+      var world = function (opt) {
+        var w = { workers: [], timers: [], said: [], log: [] };
+        var W = function () {
+          if (opt.throwNew) throw new Error('blocked');
+          this.dead = false;
+          w.workers.push(this);
+        };
+        W.prototype.terminate = function () {
+          this.dead = true;
+        };
+        W.prototype.postMessage = function (m) {
+          if (opt.throwPost) throw new Error('cannot clone');
+          this.sent = m;
+        };
+        w.api = new Function(
+          'document,URL,Blob,Worker,DSP,progress,setTimeout,$,_loadQueue',
+          app.slice(a, z) +
+            '\n' +
+            app.slice(d0, d1).replace('drawSteps(r)', 'r.steps.slice()') +
+            '\nreturn { away: analyzeAway, stop: _laneStop, cols: _accColumns, body: _laneBody, scripts: LANE_SCRIPTS, needs: LANE_NEEDS, facts: ACC_FACTS, sq: _sqReady, draw: drawInTurns, rest: drawRest };'
+        )(
+          {
+            querySelector: function () {
+              return opt.unbuilt ? null : { textContent: 'x' };
+            },
+            getElementById: function () {
+              return null;
+            }
+          },
+          {
+            createObjectURL: function () {
+              return 'blob:x';
+            }
+          },
+          function () {},
+          W,
+          {
+            analyzeSettled: function (rec) {
+              w.log.push('page:' + rec.id);
+              if (rec.bad) throw new Error('no beats');
+              return { id: rec.id };
+            }
+          },
+          function (p, m) {
+            w.said.push([p, m]);
+          },
+          function (f) {
+            w.timers.push(f);
+          },
+          function () {
+            return { classList: { remove: function () {} }, textContent: '' };
+          },
+          []
+        );
+        w.go = function (rec, live) {
+          w.api.away(
+            rec,
+            null,
+            live ||
+              function () {
+                return true;
+              },
+            function (r, lane) {
+              w.log.push(lane + ' done:' + r.id);
+            },
+            function (e) {
+              w.log.push('fail:' + rec.id + ':' + e.message);
+            }
+          );
+        };
+        w.done = function (i, id) {
+          w.workers[i].onmessage({ data: { type: 'done', r: { id: id, int16: null }, sq: { q: id }, same: { int16: true, deviceACC: false } } });
+        };
+        return w;
+      };
+      var list = world({}).api;
+
+      // 1 · completeness: the module that sets each global a listed module reads is on the list too
+      if (html.trim()) {
+        var all = [],
+          m,
+          re = /<script (?:type="module" )?src="([^"]+)"/g;
+        while ((m = re.exec(html))) all.push(m[1]);
+        T.ok('control · the page names its modules', all.length > 25, String(all.length));
+        var maker = {};
+        all.forEach(function (f) {
+          var t = src[f] || '',
+            d,
+            r2 = /\b(?:global|root|window|w|g|self)\.([A-Z][A-Za-z]+) = /g;
+          while ((d = r2.exec(t))) if (!maker[d[1]]) maker[d[1]] = f;
+        });
+        T.ok('control · the sources of the page are readable', maker.ECGDSP === 'ecgdex-dsp.js' && maker.DexExport === 'dex-export.js', JSON.stringify(maker).slice(0, 300));
+        var out = [];
+        list.scripts.forEach(function (f) {
+          var t = (src[f] || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+          Object.keys(maker).forEach(function (n) {
+            if (list.scripts.indexOf(maker[n]) < 0 && new RegExp('\\b' + n + '\\b').test(t)) out.push(f + ' reads ' + n + ' of ' + maker[n]);
+          });
+        });
+        T.eq('each module that a listed module reads is on the list', out, []);
+        T.eq(
+          'the worker needs one global of each listed module, and names no other',
+          list.needs
+            .map(function (n) {
+              return maker[n];
+            })
+            .sort(),
+          list.scripts
+            .filter(function (f) {
+              return f !== 'tools/seqnet-infer.mjs'; // the stager reads it as a module, and it sets no global
+            })
+            .sort()
+        );
+      } else T.skip('the module list against the page source', 'ECGDex.src.html is not in this runner');
+
+      // 2 · the body of the worker, on made-up rows: same result as the page, and a refusal with a global absent
+      var realm = function (drop) {
+        var r = { posts: [] };
+        r.postMessage = function (p) {
+          r.posts.push(p);
+        };
+        list.needs.forEach(function (n) {
+          r[n] = n === drop ? undefined : n === 'ECGDSP' ? ECG : {};
+        });
+        list.body(r, list.needs);
+        return r;
+      };
+      var make = function () {
+        return ECG.genSynthetic({ durSec: 6600, scenario: 'overnight' }); // long enough for the median of the epochs
+      };
+      var rec = make(),
+        lane = realm();
+      var cols = list.cols(rec.deviceACC);
+      T.ok('the motion rows travel as four columns', !!cols && cols.x.length === rec.deviceACC.length);
+      lane.onmessage({ data: { rec: Object.assign({}, rec, { deviceACC: null }), acc: cols, scan: null, net: null } });
+      var last = lane.posts[lane.posts.length - 1],
+        page = ECG.analyzeSettled(rec);
+      T.eq('the worker ends with a result', last.type, 'done');
+      if (last.type === 'done') {
+        T.eq('…and leaves the samples and the motion rows with the page', [last.same, last.r.int16, last.r.deviceACC], [{ int16: true, deviceACC: true }, null, null]);
+        last.r.int16 = rec.int16;
+        last.r.deviceACC = rec.deviceACC;
+        T.ok('the result of the worker body is the result of the page, field for field', JSON.stringify(last.r) === JSON.stringify(page), 'the two texts differ');
+      }
+      var early = lane.posts.filter(function (p) {
+        return p.early;
+      });
+      T.eq('control · this record shows the median of its epochs', page.dispBasis, 'epoch-median');
+      T.eq('one step carries the first figures', early.length, 1);
+      if (early.length)
+        ['dispHr', 'dispRm', 'dispSd', 'dispBasis', 'hr', 'analyzablePct'].forEach(function (k) {
+          T.eq('FINAL · the early ' + k + ' is the figure of the result', early[0].early[k], page[k]);
+        });
+      // a run of blanked samples over the whole record leaves no interval, and the early card must say so
+      var dark = ECG.genSynthetic({ durSec: 300, seed: 20261206 }),
+        darkEarly = null;
+      dark.blankingSpans = [{ first: 0, n: Math.round(300 * dark.fs) }];
+      var darkR = ECG.analyze(dark, function (_p, _m, e) {
+        if (e) darkEarly = e;
+      });
+      T.eq('control · this record refuses the interval family', darkR.hrvAbsentReason, 'blanking-span');
+      T.eq('an absent early figure gives the reason of the final one', darkEarly && [darkEarly.dispHr, darkEarly.hr, darkEarly.hrvAbsentReason], [darkR.dispHr, darkR.hr, 'blanking-span']);
+      var short = realm('ECGDexStager');
+      short.onmessage({ data: { rec: rec, scan: null, acc: null, net: null } });
+      T.eq('a worker without the stager refuses and names it', [short.posts.length, short.posts[0].type, /ECGDexStager/.test(short.posts[0].message)], [1, 'cannot', true]);
+      T.eq('a row with no finite stamp does not go into a column', list.cols([{ tsMs: null, x: 1, y: 1, z: 1 }]), null);
+      T.eq('…and a row with another field does not', list.cols([{ tsMs: 1, x: 1, y: 1, z: 1, t: 2 }]), null);
+      var accText = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var i = 0; i < 60; i++) accText.push('2026-01-10T22:00:0' + Math.floor(i / 10) + '.' + (i % 10) + '00;' + (1e15 + i * 1e8) + ';10;20;' + (980 + (i % 3)));
+      var parsed = ECG.parseDeviceACC(accText.join('\n'));
+      T.ok('control · the made-up motion file parses', !!parsed.acc && parsed.acc.length === 60);
+      if (parsed.acc)
+        T.eq(
+          'each fact that the parser writes on the rows travels',
+          Object.keys(parsed.acc).filter(function (k) {
+            return !/^\d+$/.test(k) && list.facts.indexOf(k) < 0;
+          }),
+          []
+        );
+      if (parsed.acc) {
+        var c60 = list.cols(parsed.acc);
+        T.ok('the rows of a real motion file travel as columns', !!c60 && c60.x.length === 60, 'keys ' + Object.keys(parsed.acc[0]).join());
+        T.eq('…with the same numbers', c60 && [c60.t[59], c60.x[59], c60.y[59], c60.z[59]], [parsed.acc[59].tsMs, parsed.acc[59].x, parsed.acc[59].y, parsed.acc[59].z]);
+      }
+      // each fact that the parser can write, read from its source: a made-up file carries only some of them
+      var ds = src['ecgdex-dsp.js'] || '',
+        pa = ds.indexOf('function parseDeviceACC('),
+        pBody = ds.slice(pa, ds.indexOf('\n  }\n', pa)),
+        facts = {};
+      (pBody.match(/\(out\)\.\w+ =|\bout\._?[A-Za-z]\w* =/g) || []).forEach(function (m) {
+        facts[m.replace(/^.*\./, '').replace(' =', '')] = 1;
+      });
+      delete facts.length;
+      T.ok('control · the source of the parser names its facts', facts._runsSidecarReason && facts._blankSpans && facts._accFsSource, Object.keys(facts).join());
+      T.eq(
+        'each fact in the source of the parser is in the list of the worker',
+        Object.keys(facts).filter(function (k) {
+          return list.facts.indexOf(k) < 0;
+        }),
+        []
+      );
+
+      // 3 · one at a time and in order; each refusal runs the same call on the page
+      var w = world({});
+      w.go({ id: 1, int16: 7 });
+      w.go({ id: 2 });
+      T.eq('the second analysis waits for the first', w.workers.length, 1);
+      w.workers[0].onmessage({ data: { type: 'progress', pct: 100, msg: 'Done' } });
+      T.eq('the end of the analysis is not the end of the load', w.said, []);
+      w.done(0, 1);
+      w.done(1, 2);
+      T.eq('two analyses end in order, each in its own worker', [w.log, w.workers[0].dead, w.workers[1].dead], [['worker done:1', 'worker done:2'], true, true]);
+      [
+        ['a worker that cannot start', { throwNew: true }, null],
+        ['an unbuilt page', { unbuilt: true }, null],
+        ['a recording that cannot travel', { throwPost: true }, null],
+        ['a worker that refuses', {}, { data: { type: 'cannot', message: 'x' } }],
+        ['a worker that dies', {}, 'error']
+      ].forEach(function (c) {
+        var q = world(c[1]);
+        q.go({ id: 1 });
+        if (c[2] === 'error') q.workers[0].onerror({ message: 'x' });
+        else if (c[2]) q.workers[0].onmessage(c[2]);
+        T.eq('PAGE · ' + c[0] + ' leaves the analysis to the page', q.log, ['page:1', 'page done:1']);
+      });
+      var fn = world({});
+      fn.go({ id: 1, devMsAt: function () {} });
+      T.eq('PAGE · a recording with a clock function stays on the page', [fn.workers.length, fn.log], [0, ['page:1', 'page done:1']]);
+      var err = world({});
+      err.go({ id: 1 });
+      err.go({ id: 2 });
+      err.workers[0].onmessage({ data: { type: 'error', message: 'Too few R-peaks' } });
+      err.done(1, 2);
+      T.eq('a refused recording names itself, and the next one runs', err.log, ['fail:1:Too few R-peaks', 'worker done:2']);
+      var cl = world({}),
+        alive = true;
+      var isAlive = function () {
+        return alive;
+      };
+      cl.go({ id: 1 }, isAlive);
+      cl.go({ id: 2 }, isAlive);
+      alive = false;
+      cl.api.stop();
+      cl.done(0, 1);
+      T.eq('CLEAR · it ends the worker, and a late answer shows nothing', [cl.log, cl.workers.length, cl.workers[0].dead], [[], 1, true]);
+      alive = true;
+      cl.go({ id: 3 });
+      cl.done(0, 1);
+      cl.go({ id: 4 });
+      T.eq('CLEAR · a late answer does not open the lane that the next recording holds', cl.workers.length, 2);
+      cl.done(1, 3);
+      T.eq('CONTROL · the next recording runs', cl.log, ['worker done:3']);
+
+      // 4 · the drawing: one card for each turn, the page opens last
+      var dr = world({}),
+        step = function (n) {
+          return function () {
+            dr.log.push(n);
+          };
+        };
+      dr.api.draw({ steps: [step('a'), step('b')] }, step('open'));
+      T.eq('no card draws in the turn of the result', dr.log, []);
+      dr.timers.shift()();
+      T.eq('one turn draws one card', dr.log, ['a']);
+      dr.api.rest();
+      T.eq(
+        'a print draws the rest at once, and then the page opens',
+        [dr.log, dr.said[dr.said.length - 1]],
+        [
+          ['a', 'b', 'open'],
+          [100, 'Done']
+        ]
+      );
+      while (dr.timers.length) dr.timers.shift()();
+      T.eq('…and nothing draws two times', dr.log, ['a', 'b', 'open']);
+      // the print block below the app is copied between the apps and cannot see the drawing: `init` holds the hook
+      var i0 = app.indexOf('\n  function init() {'),
+        i1 = app.indexOf('\n  }\n', i0),
+        appEnd = app.indexOf('\n})();', i0),
+        hook = "window.addEventListener('beforeprint', () => drawRest());";
+      T.ok('the app hooks the print inside `init`', i0 > 0 && app.slice(i0, i1).indexOf(hook) > 0, 'init at ' + i0);
+      T.eq('…and no code after the app names the drawing', app.slice(appEnd).indexOf('drawRest'), -1);
+      dr.log = [];
+      dr.api.draw({ steps: [step('c'), step('d')] }, step('open'));
+      dr.api.stop();
+      while (dr.timers.length) dr.timers.shift()();
+      T.eq('CLEAR · a drawing that waits for its turn ends', dr.log, []);
+      dr.said = [];
+      var threw = false;
+      dr.api.draw(
+        {
+          steps: [
+            function () {
+              throw new Error('card');
+            }
+          ]
+        },
+        step('open')
+      );
+      dr.said.length = 0;
+      try {
+        dr.timers.shift()();
+      } catch (_e) {
+        threw = true;
+      }
+      T.eq('a card that throws is not hidden, and the load panel closes', [threw, dr.log], [true, []]);
+
+      // the quality table that the worker built is read once, because a companion that loads later changes the result
+      var sqA = app.indexOf('  function _sqObject(r) {'),
+        sqZ = app.indexOf('\n  }\n', sqA) + 5,
+        res = {},
+        store = new WeakMap(),
+        built = 0;
+      T.ok('control · _sqObject is extractable', sqA > 0 && sqZ > sqA);
+      var kit = {
+        buildNodeExport: function () {
+          built++;
+          return { signalQuality: { q: 'page' } };
+        }
+      };
+      var sqObject = new Function('_sqReady,window,ECGDSP', app.slice(sqA, sqZ) + '\nreturn _sqObject;')(store, { ECGDSP: kit }, kit);
+      store.set(res, { q: 'worker' });
+      T.eq('the first draw takes the table of the worker, and the next draw builds it again', [sqObject(res).sq.q, built, sqObject(res).sq.q, built], ['worker', 0, 'page', 1]);
+
+      // 5 · no time without a measured pace
+      if (UI && UI.loadLeft) {
+        var size = UI.loadSize('Streaming 40.0 MB…', 10);
+        T.eq('the size of a drop holds the motion file too', size, { kind: 'file+motion', n: 50 });
+        T.eq('a night without motion reads no pace of a night with motion', UI.loadLeft({ 'file+motion': 0.1 }, UI.loadSize('Streaming 40.0 MB…', 0), 0), null);
+        T.eq('no measured pace gives no time', UI.loadLeft({}, size, 0), null);
+        T.eq('a pace of another kind gives no time', UI.loadLeft({ synthetic: 1 }, size, 0), null);
+        T.eq('a measured pace gives the seconds that are left', UI.loadLeft({ 'file+motion': 0.1 }, size, 1.5), 4);
+        T.eq('a run that is slower than its pace shows no time', UI.loadLeft({ 'file+motion': 0.1 }, size, 5), null);
+        // the steps: every name that the analysis and the worker say, in their order
+        var said = [],
+          named = /prog\(\d+, '([^']+…)'/g,
+          m;
+        while ((m = named.exec((env.sources || {})['ecgdex-dsp.js'] || ''))) said.push(m[1]);
+        T.ok('control · the analysis names its steps', said.length > 10, said.length);
+        T.eq('the ring counts each step that the analysis names, in its order', UI.LOAD_STEPS, said.concat('Signal-quality table…'));
+        T.eq('the file read is step 1', UI.loadStep('Streaming 40.0 MB…'), { at: 1, of: said.length + 2 });
+        T.eq('the last step is the count', UI.loadStep('Signal-quality table…'), { at: said.length + 2, of: said.length + 2 });
+        var rs = (env.sources || {})['ecgdex-render.js'] || '',
+          panel = rs.slice(rs.indexOf('  function loadPanel() {'), rs.indexOf('  function loadNumbers('));
+        T.ok('control · the load panel is extractable and writes the step', /part\('ldAt', step\.at/.test(panel), panel.length);
+        T.eq('no percent stands in the load panel, because the steps do not take the same time', /%|progBar/.test(panel), false);
+      } else T.skip('the time that is left', 'ECGUI is not in this runner');
+    });
+    /* A companion file can arrive while a worker analyzes its recording. The page then holds no result, or
+       the result of another night. The shipped loaders and the shipped `runPipeline` run here. */
+    group('ECGDex companion files — one that comes during an analysis goes to that recording', 'ecgdex-app · loadDeviceRR · loadDeviceHR · loadDeviceACC', function (T) {
+      var app = (env.sources || {})['ecgdex-app.js'] || '',
+        ECG = env.ECGDSP;
+      var a = app.indexOf('  let _running = null;'),
+        b = app.indexOf('\n  }\n', app.indexOf('  function loadDeviceACC(')) + 5,
+        c = app.indexOf('  function runPipeline('),
+        d = app.indexOf('\n  }\n', c) + 5,
+        fin = (app.match(/\n {2}function _jobLive\([\s\S]*?\n {2}\}\n {2}function _finishJob\([\s\S]*?\n {2}\}\n/) || [''])[0],
+        pick = (app.match(/\n {2}function selectRecording\([\s\S]*?\n {2}\}\n/) || [''])[0],
+        q = app.match(/_laneStop\(\);\n( {4}_running = null;\n)/);
+      T.ok('the loaders, the pipeline and the clear lines are extractable', a > 0 && b > a && c > b && d > c && !!q && !!fin && !!pick, [a, b, c, d, !!q].join());
+      if (!(a > 0 && b > a && c > b && d > c && q && fin && pick && ECG)) return;
+      var world = function () {
+        var w = { drew: [], readers: [], runs: [], sq: new WeakMap(), errs: [], card: {}, at: null };
+        var F = function () {
+          w.readers.push(this);
+        };
+        F.prototype.readAsText = function () {};
+        var note = function (n) {
+          return function () {
+            w.drew.push(n);
+          };
+        };
+        // rows with real stamps, first and last; the null row stands for a stamp that did not read
+        var stamped = function () {
+          return [{ tsMs: null }, { tsMs: w.at[0] }, { tsMs: w.at[1] }];
+        };
+        var deps = {
+          FileReader: F,
+          DSP: {
+            planCompanionGraft: ECG.planCompanionGraft,
+            parseDeviceRR: function () {
+              return w.at ? stamped() : [800, 810];
+            },
+            parseDeviceHR: function () {
+              return w.at ? stamped() : [{ tsMs: null, hr: 60 }];
+            },
+            parseDeviceACC: function () {
+              if (w.at) return { acc: stamped(), accFs: 26 };
+              var acc = [{ tsMs: 5, x: 0, y: 0, z: 1000 }];
+              acc._relBase = true;
+              return { acc: acc, accFs: 26 };
+            },
+            axisEndSec: ECG.axisEndSec,
+            fsReadable: String
+          },
+          setLoad: function (k, m) {
+            w.card[k] = m;
+          },
+          renderAll: note('page'),
+          renderRecSwitcher: note('list'),
+          renderCrossNight: note('nights'),
+          _dropNote: function () {
+            return '';
+          },
+          showErr: function (m) {
+            w.errs.push(m);
+          },
+          renderValidation: note('rr'),
+          renderHRValidation: note('hr'),
+          renderACCComparison: note('acc'),
+          renderQuality: note('table'),
+          clearAlerts: function () {},
+          progress: function () {},
+          $: function () {
+            return { classList: { add: function () {}, remove: function () {} } };
+          },
+          setTimeout: function (f) {
+            f();
+          },
+          _processQueue: function () {},
+          analyzeAway: function (_rec, _scan, _live, onDone, onFail) {
+            w.runs.push({ done: onDone, fail: onFail });
+          },
+          drawInTurns: note('page'),
+          _sqReady: w.sq,
+          window: {},
+          document: {}
+        };
+        var keys = Object.keys(deps);
+        w.api = new Function(
+          keys.join(),
+          'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0, _clearGen = 0, _loadQueue = [], _queueFails = [];\n' +
+            app.slice(a, b).replace('async (e)', '(e)').replace('await readRuns', 'null') +
+            '\n' +
+            app.slice(c, d) +
+            fin +
+            pick +
+            '\nreturn { select: selectRecording, queue: _loadQueue,  rr: loadDeviceRR, hr: loadDeviceHR, acc: loadDeviceACC, run: runPipeline, result: function () { return RESULT; }, slots: function () { return [DEVICE_RR, DEVICE_HR, DEVICE_ACC]; }, clear: function () { _clearGen++; RESULT = null; _loadQueue.length = 0; ' +
+            q[1] +
+            ' } };'
+        ).apply(
+          null,
+          keys.map(function (k) {
+            return deps[k];
+          })
+        );
+        // one read, its answer in the hand of the caller; `job` is the ECG of the same drop
+        w.read = function (n, job) {
+          if (n === 'acc') w.api.acc({ name: 'acc.txt' }, null, job);
+          else w.api[n]({ name: n + '.txt' }, job);
+          var fr = w.readers.pop();
+          return function () {
+            fr.onload({ target: { result: '' } });
+          };
+        };
+        w.file = function (n, job) {
+          w.read(n, job)();
+        };
+        w.job = function (t0) {
+          var j = { t0Ms: t0 };
+          w.api.queue.push(j);
+          return j;
+        };
+        w.start = function (j) {
+          var rec = { t0Ms: j.t0Ms };
+          w.api.run(rec, null, j);
+          return rec;
+        };
+        return w;
+      };
+      var FIELD = { rr: 'deviceRR', hr: 'deviceHR', acc: 'deviceACC' };
+      Object.keys(FIELD).forEach(function (n) {
+        var f = FIELD[n],
+          w = world(),
+          A = { t0Ms: 1000, deviceKey: null },
+          B = { t0Ms: 5000, deviceKey: null };
+        w.api.run({ t0Ms: 1000 });
+        w.runs[0].done(A, 'page');
+        w.api.run({ t0Ms: 5000 });
+        w.drew = [];
+        w.sq.set(B, {});
+        w.file(n);
+        T.eq(n + ' · a file during an analysis does not touch the recording on the page', [f in A, w.drew], [false, []]);
+        w.runs[1].done(B, 'worker');
+        T.ok(n + ' · …it goes to the result of that analysis', !!B[f] && w.api.result() === B && !(f in A));
+        T.eq(n + ' · …before the page draws, and it draws no card itself', w.drew, ['page']);
+        T.eq(n + ' · …and no later recording inherits it', w.api.slots(), [null, null, null]);
+        T.eq(n + ' · …and the table that the worker built without it is gone', w.sq.has(B), false);
+        if (n === 'acc') T.eq('acc · rows with no stamp start at the time of that recording', [B.deviceACC[0].tsMs, B.accFs], [5005, 26]);
+        w.drew = [];
+        w.file(n);
+        T.ok(n + ' · CONTROL · with no analysis, a file goes to the page and draws', w.drew[0] === n && !!B[f], w.drew.join());
+
+        var x = world();
+        x.api.run({ t0Ms: 1 });
+        x.file(n);
+        x.runs[0].fail(new Error('no beats'));
+        T.eq(n + ' · after a failed analysis the file waits for the next recording', x.api.slots().filter(Boolean).length, 1);
+
+        var y = world();
+        y.api.run({ t0Ms: 1 });
+        y.file(n);
+        y.api.clear();
+        y.api.run({ t0Ms: 2 });
+        var C = { t0Ms: 2 };
+        y.runs[1].done(C, 'page');
+        T.eq(n + ' · Clear drops a file that waits', [f in C, y.api.slots()], [false, [null, null, null]]);
+
+        /* a file belongs to the ECG of its drop: before the graft, during the analysis, after the result */
+        var z = world(),
+          ja = z.job(1000),
+          jb = z.job(5000),
+          RA = { t0Ms: 1000, deviceKey: null },
+          RB = { t0Ms: 5000, deviceKey: null };
+        var lateA = z.read(n, ja);
+        z.start(ja);
+        z.runs[0].done(RA, 'page');
+        z.drew = [];
+        z.file(n, jb);
+        T.eq(n + ' · two drops · the file of B does not touch A, which is on the page', [f in RA, z.drew, z.api.slots()], [false, [], [null, null, null]]);
+        var recB = z.start(jb);
+        T.ok(n + ' · two drops · …the analysis of B has it', !!recB[f]);
+        z.runs[1].done(RB, 'page');
+        RB[f] = recB[f];
+        z.drew = [];
+        z.sq.set(RA, {});
+        lateA();
+        T.ok(n + ' · two drops · a late file of A still goes to A, after B took the page', !!RA[f] && RA[f] !== RB[f] && RB[f] === recB[f]);
+        T.eq(n + ' · two drops · …and draws nothing over B, and the table of A is built again', [z.drew, z.sq.has(RA)], [[], false]);
+
+        /* rule 2: a file that comes alone, with an ECG that still reads its bytes */
+        var u = world(),
+          U = { t0Ms: 1, deviceKey: null };
+        u.start(u.job(1));
+        u.runs[0].done(U, 'page');
+        var ju = u.job(2);
+        u.drew = [];
+        u.file(n);
+        T.eq(n + ' · alone, while an ECG loads: the page keeps its own', [f in U, u.drew], [false, []]);
+        T.ok(n + ' · alone, while an ECG loads: that ECG takes it', !!u.start(ju)[f]);
+
+        /* rule 3: the ECG of the drop fails */
+        var v = world(),
+          V = { t0Ms: 1, deviceKey: null };
+        v.start(v.job(1));
+        v.runs[0].done(V, 'page');
+        var jf = v.job(2),
+          jn = v.job(3),
+          lateF = v.read(n, jf);
+        v.drew = [];
+        v.start(jf);
+        v.file(n, jf);
+        v.runs[1].fail(new Error('no beats'));
+        lateF();
+        T.eq(n + ' · the ECG of the drop fails: its files go with it', [f in V, v.drew, v.api.slots(), f in v.start(jn)], [false, [], [null, null, null], false]);
+
+        /* …and a file that came alone during that analysis looks for a place again */
+        var g = world(),
+          G = { t0Ms: 1, deviceKey: null };
+        g.start(g.job(1));
+        g.runs[0].done(G, 'page');
+        g.start(g.job(2));
+        g.file(n);
+        T.eq(n + ' · alone, during an analysis of the queue: the page does not have it yet', f in G, false);
+        g.runs[1].fail(new Error('no beats'));
+        T.ok(n + ' · alone, and that analysis fails: the page takes it', !!G[f]);
+
+        /* A file that comes alone, when no ECG loads: its stamps decide. Night A runs from 1,000 s to 1,100 s. */
+        var night = function (t0) {
+          return { t0Ms: t0, durSec: 100, deviceKey: null };
+        };
+        var IN_A = [1050000, 1090000],
+          IN_B = [5000000, 5090000];
+        var load = function (p, t0) {
+          var rec = night(t0),
+            r = night(t0);
+          p.api.run(rec);
+          if (rec[f]) r[f] = rec[f];
+          p.runs[p.runs.length - 1].done(r, 'page');
+          return r;
+        };
+        var first = function (r) {
+          return r[f] ? r[f][1].tsMs : null;
+        };
+        var one = function (at) {
+          var p = world();
+          p.A = load(p, 1000000);
+          p.at = at;
+          p.drew = [];
+          p.file(n);
+          return p;
+        };
+        var ov = one(IN_A);
+        T.eq(n + ' · alone, overlaps the page: the page takes it, and it does not wait', [first(ov.A), ov.drew[0], ov.api.slots()], [IN_A[0], n, [null, null, null]]);
+        T.eq(n + ' · …and the ECG of B alone has none', first(load(ov, 5000000)), null);
+        var no = one(IN_B);
+        T.eq(n + ' · alone, no overlap: the page does not change', [first(no.A), no.drew], [null, []]);
+        T.ok(n + ' · …its card says that it waits', / · waits for its ECG file$/.test(no.card[n]), no.card[n]);
+        T.eq(n + ' · …a third night does not take it', first(load(no, 9000000)), null);
+        no.api.select('1000000');
+        T.ok(n + ' · …a click on A does not lose it', no.api.result() === no.A);
+        T.eq(n + ' · …and the ECG of B takes it', first(load(no, 5000000)), IN_B[0]);
+        T.ok(n + ' · …then its card says loaded, and no longer that it waits', / loaded$/.test(no.card[n]), no.card[n]);
+        T.eq(n + ' · …and it waits no more', no.api.slots(), [null, null, null]);
+        [
+          ['just before', [900000, 999999], true],
+          ['up to the first moment', [900000, 1000000], false],
+          ['from the last moment', [1100000, 1200000], false],
+          ['just after', [1100001, 1200000], true]
+        ].forEach(function (row) {
+          T.eq(n + ' · edge · ' + row[0], first(one(row[1]).A) === null, row[2]);
+        });
+        var un = one(null);
+        T.eq(n + ' · alone, no stamp: the page takes it, and it does not wait', [!!un.A[f], un.api.slots()], [true, [null, null, null]]);
+        var ck = world(),
+          CA = night(1000000);
+        CA[f] = [{ tsMs: null }, { tsMs: IN_A[0] }, { tsMs: IN_A[1] }];
+        ck.api.run(night(1000000));
+        ck.runs[0].done(CA, 'page');
+        ck.api.select('1000000');
+        T.eq(n + ' · a click on A in the list, then the ECG of B alone: B has none', [ck.drew.indexOf('list') >= 0, first(load(ck, 5000000))], [true, null]);
+        // rule 1 stands before the stamps: a file of a drop goes to the ECG of that drop, also after its result
+        var dr = world(),
+          jd = dr.job(1000000),
+          RD = night(1000000),
+          lateD = dr.read(n, jd);
+        dr.start(jd);
+        dr.runs[0].done(RD, 'page');
+        dr.at = IN_B;
+        lateD();
+        T.eq(n + ' · a file of a drop, after the result and with no overlap: that result has it, and it does not wait', [first(RD), dr.api.slots()], [IN_B[0], [null, null, null]]);
+        var em = world();
+        em.at = IN_B;
+        em.file(n);
+        T.eq(n + ' · no recording on the page: the file waits for its ECG', first(load(em, 5000000)), IN_B[0]);
+        // `durSec` counts active seconds, so after a hole the recording ends later than start + `durSec`
+        var hole = world(),
+          late = Object.assign(night(1000000), { endEpochMs: 1500000 });
+        hole.at = [1400000, 1450000];
+        hole.file(n);
+        hole.api.run(late);
+        T.eq(n + ' · a file after a hole, before the end of the recording, belongs to it', first(late), 1400000);
+      });
+    });
     /* ══ THE LOAD QUEUE MOVES ON AFTER EACH END OF A LOAD (Shrike EQ-1; board #25869, #25883) ═════════
        Only a good analysis removed the head of the queue. One unreadable or empty file then blocked
        every later file, with no message. The gap and seam texts were one list for the page, so a second
@@ -108657,10 +109324,25 @@
         var m = app.match(new RegExp('\\n {2}(?:async )?function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n {2}\\}(?=\\n)'));
         return m ? m[0] : null;
       };
-      var names = ['_pickSidecarFor', '_sidecarsFor', 'loadECGFile', 'runPipeline', 'loadFiles', '_loadDrop', '_processQueue', '_jobLive', '_finishJob', 'resetAll'];
+      var names = [
+        '_pickSidecarFor',
+        '_sidecarsFor',
+        'loadECGFile',
+        'runPipeline',
+        'loadFiles',
+        '_loadDrop',
+        '_processQueue',
+        '_jobLive',
+        '_finishJob',
+        '_companion',
+        '_apart',
+        '_park',
+        '_handBack',
+        'resetAll'
+      ];
       var parts = names.map(lift);
       T.ok(
-        'the ten functions are extractable',
+        'the fourteen functions are extractable',
         parts.every(Boolean),
         'missing: ' +
           names
@@ -108671,11 +109353,11 @@
       );
       if (!parts.every(Boolean)) return;
       // a reset is its queue lines: the rest of resetAll clears cards that this realm does not have
-      var clear = (parts[9].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];\n {4}_clearGen\+\+;/) || [null])[0];
+      var clear = (parts[13].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];\n {4}_clearGen\+\+;/) || [null])[0];
       T.ok('the queue lines of resetAll are extractable', !!clear, 'an anchor moved — re-read resetAll');
       if (!clear) return;
       var body = parts
-        .slice(0, 9)
+        .slice(0, 13)
         .join('\n')
         .replace('async function _loadDrop', 'function* _dropSteps')
         .replace(/\bawait /g, 'yield ');
@@ -108754,7 +109436,7 @@
       };
 
       var page = function () {
-        var w = { grafts: 0, errs: [], reads: {}, workers: [], timers: [], shown: [], err: null };
+        var w = { grafts: 0, errs: [], reads: {}, workers: [], timers: [], shown: [], owners: [], err: null };
         function FR() {}
         FR.prototype.readAsText = function (f) {
           this.f = f;
@@ -108803,7 +109485,7 @@
           $: function () {
             return { style: {}, textContent: '', classList: { add: function () {}, remove: function () {} } };
           },
-          document: { body: { classList: { add: function () {} } } },
+          document: { body: { dataset: {}, classList: { add: function () {} } } },
           window: {
             ECGDex: {
               loadOwnExport: function () {
@@ -108836,9 +109518,16 @@
               rej(new Error('part lost'));
             });
           },
-          loadDeviceRR: function () {},
-          loadDeviceHR: function () {},
-          loadDeviceACC: function () {},
+          loadDeviceRR: function (f, job) {
+            w.owners.push(f.name + ' > ' + (job ? job.parts[0].name : 'none'));
+          },
+          loadDeviceHR: function (f, job) {
+            deps.loadDeviceRR(f, job);
+          },
+          loadDeviceACC: function (f, _runs, job) {
+            deps.loadDeviceRR(f, job);
+          },
+          _sqReady: new WeakMap(),
           ecgDeviceKey: function () {
             return 'k';
           },
@@ -108847,6 +109536,21 @@
           },
           pv: function () {
             return '';
+          },
+          /* the shipped form asks a worker; here the same call runs at once, on the same three guards */
+          analyzeAway: function (rec, _scan, live, onDone, onFail) {
+            if (!live()) return;
+            var r;
+            try {
+              r = deps.DSP.analyzeSettled(rec);
+            } catch (e) {
+              return onFail(e);
+            }
+            onDone(r, 'page');
+          },
+          drawInTurns: function (r, done) {
+            deps.renderAll(r);
+            done();
           },
           renderAll: function (r) {
             w.shown.push(r.rec.text + (r.rec.runs ? ' runs=' + r.rec.runs : '') + (r.rec.seams ? ' seams=' + r.rec.seams : ''));
@@ -108859,7 +109563,7 @@
         w.api = new Function(
           keys.join(','),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0,\n' +
-            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false;\n' +
+            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false, _running = null, _waitSay = new WeakMap();\n' +
             body +
             '\nfunction reset() {' +
             clear +
@@ -109007,7 +109711,11 @@
           api.go();
           if (clears) api.clear();
           while (timers.length) timers.shift()();
-          T.eq(clears ? 'CLEAR · ' + fn + ' makes no recording after Clear' : 'CONTROL · ' + fn + ' makes its recording with no Clear', [ran.length, api.held()], clears ? [0, null] : [1, [1]]);
+          T.eq(
+            clears ? 'CLEAR · ' + fn + ' makes no recording after Clear' : 'CONTROL · ' + fn + ' makes its recording with no Clear, and leaves no RR for the next one',
+            [ran.length, api.held()],
+            clears ? [0, null] : [1, null]
+          );
         });
       });
       var bare = page();
@@ -109018,6 +109726,24 @@
       bare.api.run({ text: 'synthetic' });
       bare.turn();
       T.eq('CONTROL · …and shows its result with no Clear', bare.shown, ['synthetic']);
+
+      /* which ECG a companion of the drop is handed to */
+      var pair = page(),
+        M = function (day, kind) {
+          return 'Polar_H10_X_202606' + day + '_220000_' + kind + '.txt';
+        };
+      T.ok('control · the made-up names carry a stamp', ING.stampMs(M(10, 'ECG')) != null);
+      pair.drop(M(10, 'ECG'), M(10, 'RR'), M(10, 'HR'), M(10, 'ACC'));
+      T.eq(
+        'OWNER · each companion is handed to the one ECG of its drop',
+        pair.owners,
+        ['RR', 'HR', 'ACC'].map(function (x) {
+          return M(10, x) + ' > ' + M(10, 'ECG');
+        })
+      );
+      pair.owners = [];
+      pair.drop(M(11, 'ECG'), M(12, 'ECG'), M(12, 'ACC'), M(11, 'ACC'));
+      T.eq('OWNER · two ECG files and two motion files: each goes to the nearest stamp', pair.owners.sort(), [M(11, 'ACC') + ' > ' + M(11, 'ECG'), M(12, 'ACC') + ' > ' + M(12, 'ECG')]);
 
       /* The three companion readers, each lifted and run on a read that Clear overtakes. */
       ['RR', 'HR', 'ACC'].forEach(function (kind) {
@@ -109034,7 +109760,9 @@
           var rows = [1, 2, 3];
           var api = new Function(
             'FileReader,DSP,showErr,setLoad,_dropNote',
-            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null;\n' +
+            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, _loadQueue = [], _running = null, _waitSay = new WeakMap();\n' +
+              lift('_companion') +
+              lift('_park') +
               src
                 .replace('async (e)', 'function* (e)')
                 .replace('fr.onload = function* (e) =>', 'fr.onload = function* (e)')
@@ -161863,7 +162591,8 @@
           'addPartGap',
           'setTimeout',
           'queue',
-          'var _queueFails = [], _runsFiles, _seamsFiles;\n' +
+          // no motion, heart rate or RR file waits here: the group "ECGDex companion files" runs the real `_handBack`
+          'var _queueFails = [], _runsFiles, _seamsFiles;\nfunction _handBack() {}\n' +
             'var _loadQueue = queue.map(function (parts) { return { parts: parts, drop: { ready: true, runs: [], seams: [] }, started: false }; });\n' +
             src +
             '\nreturn { go: _processQueue, clear: function () { _loadQueue = []; } };'
