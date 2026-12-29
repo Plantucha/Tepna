@@ -378,6 +378,10 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
  'ecgdex-render.js',
  /* dex-ui-render.js — read as TEXT only: the badge guard lists it, so this lane needs its source too. */
  'dex-ui-render.js',
+ /* dex-parts-render.js — EVALUATED below, before ecgdex-render.js, which takes its parts. */
+ 'dex-parts-render.js',
+ /* dex-timeline-render.js — EVALUATED below too: the night legs draw their lanes with it. */
+ 'dex-timeline-render.js',
  /* ecgdex-night-render.js: read as text, for the same reason. */
  'ecgdex-night-render.js',
  'ecgdex-hrv-render.js',
@@ -432,6 +436,8 @@ async function main(){
   // global was undefined and every group reading it skipped in this lane only. Measured 2026-11-15:
   // the signal-quality render group was that skip. The registries load classically above, so
   // window.EcgRegistry is present for its badge calls.
+  { const _dp = await fetchText('dex-parts-render.js'); if(_dp) (0, eval)(esmClassicify(_dp)); }
+  { const _dt = await fetchText('dex-timeline-render.js'); if(_dt) (0, eval)(esmClassicify(_dt)); }
   { const _er = await fetchText('ecgdex-render.js'); if(_er) (0, eval)(esmClassicify(_er)); }
   // ESM-MIGRATION: ppgdex-dsp.js is a dual-mode ES module (ppgdex-morph.js loaded classically above →
   // window.PPGMorph present; the DSP carries its own local clock parser, so no clock.js dependency).
@@ -1133,6 +1139,8 @@ async function main(){
     ECG_REGISTRY: window.ECG_REGISTRY, EcgRegistry: window.EcgRegistry,
     // §RN last finding — ECGScope’s hoisted time-axis helpers (scopeAxisTick / scopeAxisLabel).
     ECGUI: window.ECGUI,
+    DexParts: window.DexParts,
+    DexTimeline: window.DexTimeline,
     PPG_REGISTRY: window.PPG_REGISTRY, PpgRegistry: window.PpgRegistry,
     CPAP_REGISTRY: window.CPAP_REGISTRY, CpapRegistry: window.CpapRegistry,
     PULSE_REGISTRY: window.PULSE_REGISTRY, PulseRegistry: window.PulseRegistry,

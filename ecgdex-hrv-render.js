@@ -203,7 +203,7 @@
   const CLOCKED = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, stabilityBody: 3600, morphIntervals: 60 },
     SIZED = [...Object.keys(CLOCKED), 'hvDistBody', 'poincareBody', 'btDots', 'btMatch'],
     STEPS = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400],
-    LABEL_PX = 12,
+    LABEL_PX = () => (typeof innerWidth === 'number' && innerWidth > 720 ? 11 : 12), // `--chart-fs` of dex-ui.css
     CHAR = 0.6; // the width of one character of the label font, in parts of its size
   /** The full clock steps between two x values. Null with no start time, or when fewer than two fit. */
   function clockTicks(t0Ms, x0, x1, unit, most) {
@@ -219,7 +219,7 @@
   }
   /** One size in screen pixels: the full size, or the largest one that fits the left margin of each chart. */
   function labelPx(charts) {
-    let px = LABEL_PX;
+    let px = LABEL_PX();
     for (const c of charts) if (c.left > 0 && c.chars > 0) px = Math.min(px, ((c.left - 8) / (c.chars * CHAR)) * c.scale);
     return px;
   }
@@ -230,7 +230,8 @@
       const host = $(id);
       if (!host) continue;
       for (const svg of host.querySelectorAll('svg[viewBox]')) {
-        const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+        const ctm = svg.getScreenCTM && svg.getScreenCTM(); // the box also holds a border and a padding
+        const scale = ctm ? ctm.d : svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
         if (!(scale > 0)) continue; // the page is closed; it comes here again when it opens
         const night = CLOCKED[id] && svg.dataset.nightX ? svg.dataset.nightX.split(' ').map(Number) : null;
         const chars = night ? Math.max(0, ...[...svg.querySelectorAll('text[text-anchor="end"]:not([class])')].filter((t) => +t.getAttribute('x') < night[2]).map((t) => t.textContent.length)) : 0;

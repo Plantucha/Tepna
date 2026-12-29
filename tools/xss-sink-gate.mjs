@@ -261,15 +261,15 @@ export const ALLOW = [
       'the first figures of a night that still loads. firstTiles is nightTiles, the same builder as the tiles of the first screen, over three medians, a rate and a share of the analysis, with one literal empty tile behind it. No file name reaches it.'
   },
   {
-    file: 'ecgdex-night-render.js',
+    file: 'dex-timeline-render.js',
     match: 'el.innerHTML = block',
     reason:
-      'the time axis of the Whole Night page. block holds literal markup, the literals of LANES, coordinates that it calculates from finite numbers, and clock times. A breathing label, a gap reason and a stage word pass esc or are literals of the file. No file name reaches it.'
+      'the shared time axis, moved out of ecgdex-night-render.js on 2026-12-29. block holds literal markup, the lane list and the texts of the app script (literals of that file), coordinates that it calculates from finite numbers, and clock times. A value passes esc, and a gap reason passes through the word list of the app or through esc. No file name reaches it. An app that gives a lane name from a file breaks this reason: its reader checks the lane list'
   },
   {
-    file: 'ecgdex-night-render.js',
-    match: "$(id + 'v-' + def.id).innerHTML = value",
-    reason: 'the value of one lane at the selected time. The value and the gap reason pass esc, which escapes five characters. The unit and the lane name are literals of LANES.'
+    file: 'dex-timeline-render.js',
+    match: "$(chart + 'v-' + def.id).innerHTML = value",
+    reason: 'the value of one lane at the selected time. The value and the gap reason pass esc, which escapes five characters. The unit and the lane name are literals of the lane list of the app.'
   },
   {
     file: 'ecgdex-night-render.js',

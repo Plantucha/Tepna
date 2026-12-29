@@ -135756,7 +135756,8 @@
         };
         win.window = win;
         /* The words of the line gaps are in the file of the Sleep & Surges page, and the page loads it. */
-        for (const f of ['ecgdex-night-render.js', 'ecgdex-sleep-render.js']) new Function('window', 'document', (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
+        for (const f of ['dex-parts-render.js', 'dex-timeline-render.js', 'ecgdex-night-render.js', 'ecgdex-sleep-render.js'])
+          new Function('window', 'document', (env.sources || {})[f] || (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
         var cap = {};
         try {
           new Function(
@@ -138419,7 +138420,8 @@
         };
         win.window = win;
         /* The words of the line gaps are in the file of the Sleep & Surges page, and the page loads it. */
-        for (const f of ['ecgdex-night-render.js', 'ecgdex-sleep-render.js']) new Function('window', 'document', (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
+        for (const f of ['dex-parts-render.js', 'dex-timeline-render.js', 'ecgdex-night-render.js', 'ecgdex-sleep-render.js'])
+          new Function('window', 'document', (env.sources || {})[f] || (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
         var cap = {};
         try {
           new Function(
@@ -150992,6 +150994,8 @@
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
         'eegdex-render.js',
         'dex-ui-render.js',
+        'dex-parts-render.js',
+        'dex-timeline-render.js',
         'ecgdex-night-render.js',
         'ecgdex-hrv-render.js',
         'ecgdex-beats-render.js',
@@ -151032,10 +151036,12 @@
          page groups hold the other marks. The text is read with its comments out: a line in a comment draws nothing. */
       var MARK_LINES = {
         'dex-ui-render.js': null, // the menu and the page switch: it prints no number
-        'ecgdex-night-render.js': {
-          'the name of a lane': /<a class="tl-name" href="#\$\{def\.to\}"><span>\$\{def\.name\} \$\{badge\(def\.ev\)\}/,
-          'a count in the list of the night': /<li><a href="#\$\{to\}"><b>[^\n]*<\/b>[^\n]* \$\{badge\(ev\)\}<\/a><\/li>/
+        'dex-parts-render.js': { 'the name on a number card': /<div class="ov-tl">\$\{name\}\$\{badge\(label\)\}<\/div>/ },
+        'dex-timeline-render.js': {
+          'the name of a lane': /<span>\$\{def\.name\} \$\{badge\(def\.ev\)\}/,
+          'a count in the counts row': /<li><a href="#\$\{c\.to\}"><b>[^\n]*<\/b>[^\n]* \$\{badge\(c\.ev\)\}<\/a><\/li>/
         },
+        'ecgdex-night-render.js': { 'the label of a count': /\{ n: m\.nPVC, [^\n]*ev: 'PVCs \(V\)'/, 'the label of a lane': /name: 'Heart rate', unit: 'bpm', ev: 'Mean HR'/ },
         'ecgdex-hrv-render.js': {
           'a row of the table': /if \(q\.badge\) name\.append\(' ', q\.badge\.cloneNode\(true\)\);/,
           'the title of the beat distribution': /<div class="mini-h">\$\{badge\('Mean RR'\)\}Beats per bin/
@@ -151061,8 +151067,8 @@
       });
       if (typeof src['ecgdex-render.js'] === 'string')
         T.ok(
-          'ecgdex-render.js · the shared tile draws the mark beside its name, for each page that calls it',
-          /class="ov-tl">\$\{name\}\$\{ovBadge\(label\)\}<\/div><div class="ov-tv">/.test(src['ecgdex-render.js'])
+          'ecgdex-render.js · its tile is the shared one, whose mark the leg above reads',
+          /tile: ovTile\b[\s\S]{0,200}\} = global\.DexParts;/.test(src['ecgdex-render.js']) && !/(?:const|let|var|function) ovTile\b/.test(src['ecgdex-render.js'])
         );
       /* Both lanes list each enforced file by name. A built page can hide an absent entry in the Node lane. */
       var INV = env.browserLaneInventories,
@@ -215735,7 +215741,9 @@
        page key that no rule knows shows everywhere, and one that no menu entry names is lost to the reader. */
     group('ECGDex page shell — each menu entry has its page, each block has an entry, and each old link has its target', 'ecgdex · shell · menu · pages', function (T) {
       var html = (env.srcHtml || {})['ECGDex.src.html'] || '';
-      var css = (env.docs || {})['dex-ui.css'] || '';
+      var ui = (env.docs || {})['dex-ui.css'] || '',
+        app = (env.docs || {})['ecgdex-workstation.css'] || '',
+        css = ui && app ? ui + '\n' + app : '';
       var js = (env.docs || {})['dex-ui-render.js'] || '';
       T.ok('control · the page, the sheet and the script were read', html.length > 5000 && css.length > 1000 && js.length > 1000, html.length + ' ' + css.length + ' ' + js.length);
       if (!html || !css || !js) return;
@@ -215783,6 +215791,15 @@
               if (KEYS.indexOf(k) < 0) out.push('unknown page key: ' + k);
             });
         });
+        /* The shared script names no page: the menu gives it the home page and the files page, and the page
+           holds one text for each cause of an empty page. A wrong name falls back in silence. */
+        ['home', 'files'].forEach(function (n) {
+          var k = (nav.match(new RegExp('data-' + n + '="([^"]*)"')) || ['', '?'])[1];
+          if (KEYS.indexOf(k) < 0) out.push('no page for data-' + n + ': ' + k);
+        });
+        ['start', 'other', 'sleep', 'nights', 'checks'].forEach(function (k) {
+          if (!new RegExp('<template data-dx-empty="' + k + '">\\s*<p>[^<]').test(h)) out.push('no empty text: ' + k);
+        });
         ['measured', 'validated', 'emerging', 'experimental', 'heuristic'].forEach(function (t) {
           if (!new RegExp('main \\.ev-' + t + '::after \\{ content: "[^"]+"').test(c)) out.push('no word: ' + t);
         });
@@ -215795,6 +215812,8 @@
         ['a phone rail that lost an entry', html.replace(/<a class="mobile-nav-item" data-page="checks"/, '<a class="mobile-nav-item"'), css, 'phone rail differs'],
         ['a target that is gone', html.replace('id="qualitySection"', 'id="qualitySect"'), css, 'no target: qualitySection'],
         ['a page with no hide rule', html, css.replace('[data-view]:not([data-view~="sleep"])', '[data-view]'), 'no rule: sleep'],
+        ['a cause with no text for the empty page', html.replace('data-dx-empty="other"', 'data-dx-empty="others"'), css, 'no empty text: other'],
+        ['a home page that no entry names', html.replace('data-home="night"', 'data-home="nite"'), css, 'no page for data-home: nite'],
         ['a tier with no word', html, css.replace('main .ev-heuristic::after', 'main .ev-heuristics::after'), 'no word: heuristic']
       ];
       plants.forEach(function (p) {
@@ -215802,13 +215821,24 @@
       });
 
       /* 2 · The hide rules are for the screen only: the printed report holds every page. */
-      var screenAt = css.indexOf('@media screen {'),
-        printAt = css.indexOf('@media print {');
+      var screenAt = app.indexOf('@media screen {'),
+        hide = app.indexOf('body[data-dx="night"] [data-view]'),
+        lastHide = app.lastIndexOf('"] [data-view]:not('),
+        screenEnd = app.indexOf('\n}', screenAt),
+        printAt = app.indexOf('@media print'),
+        uiPrint = ui.lastIndexOf('@media print {');
       T.ok(
         '2 · the hide rules stand inside the screen block',
-        screenAt >= 0 && css.indexOf('body[data-dx="night"] [data-view]') > screenAt && css.lastIndexOf('display: none !important; }\n  .dx-print-title') > screenAt
+        screenAt >= 0 && hide > screenAt && lastHide > hide && lastHide < screenEnd && /display: none !important/.test(app.slice(hide, screenEnd))
       );
-      T.ok('2 · print has its own block and it hides no page by its key', printAt > 0 && css.slice(printAt).indexOf('[data-view') < 0);
+      T.ok(
+        '2 · print has its own block and it hides no page by its key',
+        printAt > 0 &&
+          app.slice(printAt, app.indexOf('\n}', printAt)).indexOf('[data-view') < 0 &&
+          uiPrint > 0 &&
+          ui.slice(uiPrint).indexOf('[data-view') < 0 &&
+          ui.slice(uiPrint).indexOf('.dx-print-title { display: block') > 0
+      );
       T.ok('2 · the script opens all pages before print and returns after it', /'beforeprint'[\s\S]{0,200}dataset\.dx = 'all'/.test(js) && /'afterprint'[\s\S]{0,80}show\(/.test(js));
 
       /* 2a · The pages of the blocks that stand on more than one page. The rules above accept a block that
@@ -215832,10 +215862,491 @@
 
       /* 3 · Display only: the shell reads the DOM and no result, so it can change no number. */
       T.ok('3 · the shell calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|innerHTML|\bfetch\(/.test(js));
-      T.ok(
-        '3 · the shell loads after the app, and its sheet after the other sheets',
-        html.indexOf('src="dex-ui-render.js"') > html.indexOf('src="ecgdex-app.js"') && html.indexOf('href="dex-ui.css"') > html.indexOf('href="ecgdex-workstation.css"')
+      T.ok('3 · the shell loads after the app', html.indexOf('src="dex-ui-render.js"') > html.indexOf('src="ecgdex-app.js"') && html.indexOf('src="ecgdex-app.js"') > 0);
+      /* The sheet of the app comes last, so that an app can change a shared rule and the shared part names no app. */
+      T.ok('3 · the sheet of the app loads after the shared sheet', html.indexOf('href="dex-ui.css"') > 0 && html.indexOf('href="ecgdex-workstation.css"') > html.indexOf('href="dex-ui.css"'));
+
+      /* 4 · THE SHARED PARTS (2026-12-29). Each Dex app takes these three files, so none of them names a page
+         or an element of one app. The parts file is a plain script: the builder ends the last module of a page
+         with the start calls, and a module here moves the code hash. `ecgdex-render.js` reads
+         `window.DexParts` when it runs, so the parts come first. */
+      var parts = (env.sources || {})['dex-parts-render.js'] || '';
+      T.ok('4 · control · the parts file was read', parts.length > 3000, String(parts.length));
+      function bare(t) {
+        /* `named('files')` asks the menu for its files page, so it is no page name. */
+        return t
+          .replace(/\/\*[\s\S]*?\*\//g, ' ')
+          .replace(/^[ \t]*\/\/.*$/gm, ' ')
+          .replace("named('files')", '');
+      }
+      function names(t) {
+        var ids = html.match(/\bid="[^"]+"/g).map(function (x) {
+          return x.slice(4, -1);
+        });
+        var out = [];
+        if (/ecgdex|ECGDex|ECGUI|ECGDSP|ECGNight|ECGBeats|ECGSleep/.test(t)) out.push('the app');
+        KEYS.forEach(function (k) {
+          if (t.indexOf("'" + k + "'") >= 0 || t.indexOf('data-view~="' + k + '"') >= 0) out.push('page ' + k);
+        });
+        ids.forEach(function (d) {
+          if (/^(gang|ov|scope|ecg|tl|hv|bt|sl)[A-Z]/.test(d) && new RegExp('#' + d + '\\b').test(t)) out.push('#' + d);
+        });
+        return out.join(', ');
+      }
+      T.eq('4 · the shell script names no page of one app', names(bare(js)), '');
+      T.eq('4 · the parts file names no app', names(bare(parts)), '');
+      T.eq('4 · the time line names no app', names(bare((env.sources || {})['dex-timeline-render.js'] || 'ECGUI')), '');
+      T.eq('4 · the shared sheet names no page and no block of one app', names(bare(ui)), '');
+      T.ok('4 · PLANT · a page name and a block name in a shared file are found', names(bare(js) + "show('night'); $('#gangSection');") === 'page night, #gangSection');
+      T.ok('4 · the parts are a plain script', html.indexOf('<script src="dex-parts-render.js"></script>') > 0);
+      T.ok('4 · the parts load before the file that takes them', html.indexOf('src="dex-parts-render.js"') < html.indexOf('src="ecgdex-render.js"') && /= global\.DexParts;/.test(rnd));
+      T.ok('4 · the parts call no analysis part and write to no element', !/ECGDSP|DexClock|SignalOrchestrate|innerHTML|getElementById|\bfetch\(/.test(bare(parts)));
+    });
+
+    group('Shared page parts — touching left-out windows are one hatch, and all hatches lean one way', 'dex-timeline · dex-parts · dex-ui.css · shared · absence', function (T) {
+      var src = (env.sources || {})['dex-timeline-render.js'] || '',
+        css = (env.docs || {})['dex-ui.css'] || (env.sources || {})['dex-ui.css'] || '',
+        P = env.DexParts;
+      T.ok('control · the three files were read', src.length > 5000 && css.length > 5000 && !!P && typeof P.hatchDef === 'function', src.length + ' ' + css.length);
+      if (!src || !P) return;
+      function draw(code, list, view) {
+        var w = { DexParts: P };
+        new Function('window', 'document', code)(w, { getElementById: () => null, body: null });
+        return w.DexTimeline.hatches(list, view || { a: 0, b: 100 }, (c) => String(c), 'Left out');
+      }
+      var hatches = (h) => (h.match(/class="tl-hatch"/g) || []).length,
+        tips = (h) => (h.match(/title="[^"]*"/g) || []).map((t) => t.slice(17, -1)).join('|');
+      function facts(code) {
+        var same = draw(code, [
+            { a: 20, b: 30, reason: 'x' },
+            { a: 10, b: 20, reason: 'x' },
+            { a: 30.006, b: 40, reason: 'x' }
+          ]),
+          two = draw(code, [
+            { a: 10, b: 30, reason: 'x' },
+            { a: 30, b: 50, reason: 'y' }
+          ]),
+          apart = draw(code, [
+            { a: 10, b: 20, reason: 'x' },
+            { a: 20.5, b: 30, reason: 'x' }
+          ]),
+          over = draw(code, [
+            { a: 10, b: 40, reason: 'x' },
+            { a: 15, b: 20, reason: 'y' },
+            { a: 38, b: 45, reason: 'y' }
+          ]),
+          cut = draw(code, [{ a: 10, b: 30, reason: 'x' }], { a: 20, b: 40 });
+        return {
+          same: hatches(same) + ' ' + tips(same) + ' ' + /left:10\.000%;width:30\.000%/.test(same),
+          two: hatches(two) + ' ' + tips(two) + ' ' + /"tl-hatch" style="left:10\.000%;width:40\.000%"/.test(two) + ' ' + (two.match(/left:(0|50)\.000%;width:50\.000%/g) || []).length,
+          apart: hatches(apart) + ' ' + tips(apart),
+          over: hatches(over) + ' ' + tips(over) + ' ' + (over.match(/width:[\d.]+%/g) || []).join(),
+          cut: hatches(cut) + ' ' + /left:0\.000%;width:50\.000%/.test(cut)
+        };
+      }
+      var f = facts(src);
+      T.eq('touching windows of one reason are one hatch with one tip, in any order', f.same, '1 x true');
+      T.eq('touching windows of two reasons are one hatch, and each reason keeps its tip and its part', f.two, '1 x|y true 2');
+      T.eq('a reason that comes back inside a longer stretch has two tips, and none covers the time between them', f.over, '1 x|y|y width:35.000%,width:85.714%,width:14.286%,width:20.000%');
+      T.eq('CONTROL · half a second with a value between two windows keeps two hatches', f.apart, '2 x|x');
+      T.eq('CONTROL · a zoomed view cuts the hatch at its edge', f.cut, '1 true');
+      T.eq('no window gives no hatch', draw(src, []), '');
+      var plant = src.replace('if (!run || a - run.b > 0.01)', 'if (true)');
+      T.ok('PLANT · one hatch for each window is found', plant !== src && facts(plant).same !== f.same && facts(plant).two !== f.two);
+      var wide = src.replace(' && a - last.b <= 0.01', '');
+      T.ok('PLANT · a tip that covers the time between two parts is found', wide !== src && facts(wide).over !== f.over);
+      var lost = src.replace('else run.parts.push({ a, b, reason: s.reason });', '');
+      T.ok('PLANT · a second reason that is lost is found', lost !== src && facts(lost).two !== f.two);
+      /* A CSS gradient at +45deg draws stripes that lean to the left. An SVG bar needs a turn of -45 for the same. */
+      T.ok('the hatch of the time line leans to the left', /\.tl-hatch \{[^}]*repeating-linear-gradient\(45deg/.test(css));
+      T.ok('the hatch of a chart leans to the left too', /patternTransform="rotate\(-45\)"/.test(P.hatchDef('q')), P.hatchDef('q'));
+    });
+
+    /* THE SHARED TIME LINE (2026-12-29). Each Dex app draws its night with it, so these legs give it a made-up
+       app: three lanes, one hole, and a reason for the hole. */
+    group('Shared page parts — the time line hatches each hole with its reason, and each chart has a spoken label', 'dex-timeline · dex-parts · shared · absence', function (T) {
+      var src = (env.sources || {})['dex-timeline-render.js'] || '',
+        P = env.DexParts;
+      T.ok('control · the time line was read and the parts ran', src.length > 5000 && !!P && typeof P.lineChart === 'function', String(src.length));
+      if (!src || !P) return;
+      function app(code) {
+        var w = { DexParts: P, evBadge: (l) => '[' + l + ']' };
+        new Function('window', 'document', code)(w, { getElementById: () => null, body: null });
+        var hole = [{ a: 20, b: 40, reason: 'off-wrist' }];
+        var series = [];
+        for (var i = 0; i < 60; i++) series.push(i >= 20 && i < 40 ? null : 90 + (i % 3));
+        var defs = [
+          { id: 'spo2', name: 'Oxygen', unit: '%', ev: 'SpO2', to: 'oxyCard', col: 'teal', h: 60 },
+          { id: 'win', name: 'Window mean', unit: '', ev: 'Mean', h: 40 },
+          { id: 'ev', name: 'Drops', unit: '', ev: 'Drops', to: 'oxyCard', h: 30 }
+        ];
+        var data = {
+          spo2: { kind: 'line', series: series, absent: hole, value: (s) => (series[Math.floor(s)] == null ? null : String(series[Math.floor(s)])) },
+          win: {
+            kind: 'step',
+            blocks: [
+              { a: 0, b: 20, y: 0 },
+              { a: 40, b: 60, y: 5 }
+            ],
+            absent: hole,
+            value: () => null
+          },
+          ev: { kind: 'tick', events: [{ sec: 10 }, { sec: 50 }], absent: hole, value: () => null }
+        };
+        var TL = w.DexTimeline.create({ el: 'none', id: 'tl', lanes: defs, lane: (d) => data[d.id], words: { 'off-wrist': 'the sensor was <off> the wrist' } });
+        TL.open({ key: 'a', total: 60, t0Ms: Date.UTC(2026, 0, 1, 22, 0, 0), sec: 12 });
+        return { TL: TL, D: w.DexTimeline, html: TL.second('x', defs) };
+      }
+      function facts(code) {
+        var html = app(code).html,
+          rows = html.split('class="tl-row"').slice(1);
+        return {
+          hatch: rows.map((r) => (r.match(/title="Left out: [^"]*" style="left:33\.333%;width:33\.333%"/g) || []).length).join(),
+          words: /the sensor was &lt;off&gt; the wrist/.test(html) && html.indexOf('<off>') < 0,
+          pieces: ((rows[0].match(/class="l" d="([^"]*)"/) || ['', ''])[1].match(/M/g) || []).length,
+          zero: /M0\.0 [\d.]+L333\.3 /.test((rows[1].match(/class="l" d="([^"]*)"/) || ['', ''])[1]),
+          marks: ['[SpO2]', '[Mean]', '[Drops]'].filter((m) => html.indexOf(m) > 0).length,
+          spoken: rows.map((r) => (r.match(/role="img" aria-label="([^"]*)"/) || ['', '-'])[1]).join(),
+          link: rows.map((r) => (/<a class="tl-name" href="#oxyCard">/.test(r) ? 'link' : /<a class="tl-name">/.test(r) ? 'none' : '?')).join()
+        };
+      }
+      var WANT = { hatch: '1,1,1', words: true, pieces: 2, zero: true, marks: 3, spoken: 'Oxygen over time,Window mean over time,Drops over time', link: 'link,none,link' };
+      T.eq('1 · each lane hatches its hole, breaks its line there, draws a measured 0, and has its mark and its label', JSON.stringify(facts(src)), JSON.stringify(WANT));
+      [
+        ['a line over a hole', 'up = true;\n          continue;', 'continue;', 'pieces'],
+        ['a hole with no hatch', 'if (!(b > a)) continue;', 'continue;', 'hatch'],
+        ['a reason that is written as markup', 'const reasonText = (words, code) => esc(', 'const reasonText = (words, code) => String(', 'words'],
+        ['a lane with no evidence mark', '${def.name} ${badge(def.ev)}', '${def.name}', 'marks'],
+        ['a lane with no spoken label', ' over time"', '"', 'spoken']
+      ].forEach(function (p) {
+        var bad = src.replace(p[1], p[2]);
+        T.ok('1 · PLANT · ' + p[0] + ' is found', bad !== src && JSON.stringify(facts(bad)[p[3]]) !== JSON.stringify(WANT[p[3]]), bad === src ? 'no such text' : JSON.stringify(facts(bad)));
+      });
+      var a = app(src);
+      T.eq('2 · the line keeps its place when the same recording comes again', (a.TL.open({ key: 'a', total: 60, t0Ms: null, sec: 3 }), a.TL.time()), 12);
+      T.eq('2 · CONTROL · another recording moves it', (a.TL.open({ key: 'b', total: 60, t0Ms: null, sec: 3 }), a.TL.time()), 3);
+      T.eq('2 · a time that is not known moves nothing', (a.TL.setTime(NaN), a.TL.time()), 3);
+      T.eq('3 · the clock has the date of the file, or the time from the start', [a.D.clock(Date.UTC(2026, 0, 1, 22, 0, 0), 90, true), a.D.clock(null, 90, true)].join(), '22:01:30,0:01:30');
+      T.eq('3 · a clock of 0 ms is a clock', a.D.clock(0, 60, false), '00:01');
+      T.eq(
+        '4 · the counts row leaves out a count of 0 and a count that is absent',
+        a.D.counts('Counts', [
+          { n: 0, one: 'a', many: 'as', ev: 'A', to: 'p' },
+          { n: null, one: 'b', many: 'bs', ev: 'B', to: 'p' },
+          { n: 1, one: 'drop', many: 'drops', ev: 'C', to: 'p' }
+        ]),
+        '<h3>Counts</h3><ul><li><a href="#p"><b>1</b> drop [C]</a></li></ul>'
       );
+      /* 5 · A chart that speaks. The app gives the name; a chart with none still says what it is. */
+      var pts = [
+        { x: 0, y: 1 },
+        { x: 1, y: 2 }
+      ];
+      T.ok('5 · a line chart speaks its name', /role="img" aria-label="Oxygen over the night"/.test(P.lineChart(pts, '#fff', { label: 'Oxygen over the night' })));
+      T.ok('5 · a line chart with no name says that it is a chart', /role="img" aria-label="Line chart"/.test(P.lineChart(pts, '#fff', {})));
+      /* 7 · The shell runs on a page that has a title and an empty box, and none of the header buttons. */
+      var shell = (env.docs || {})['dex-ui-render.js'] || (env.sources || {})['dex-ui-render.js'] || '';
+      T.ok('control · the shell was read', shell.length > 5000, String(shell.length));
+      if (!shell) return;
+      function openPage(code) {
+        var none = function () {};
+        var link = {
+          dataset: { page: 'night' },
+          classList: { contains: () => false },
+          querySelector: () => ({ textContent: 'Whole Night' }),
+          getAttribute: () => '#s',
+          hasAttribute: () => true,
+          setAttribute: none,
+          removeAttribute: none
+        };
+        var ids = { dxTitle: { textContent: '' }, dxEmpty: { dataset: {}, hidden: false, replaceChildren: none, contains: () => false } };
+        var doc = {
+          body: { dataset: {}, classList: { contains: () => false } },
+          getElementById: (id) => ids[id] || null,
+          querySelector: (q) => (q === 'main' ? { querySelectorAll: () => [], contains: () => false } : { dataset: { home: 'night', files: 'night' } }),
+          querySelectorAll: (q) => (/data-page/.test(q) ? [link] : []),
+          addEventListener: none
+        };
+        var w = { addEventListener: none };
+        function Watch() {
+          this.observe = none;
+        }
+        try {
+          new Function('window', 'document', 'location', 'MutationObserver', code)(w, doc, { hash: '' }, Watch);
+        } catch (e) {
+          return 'stopped: ' + e.message;
+        }
+        return ids.dxTitle.textContent + ' · ' + (w.DexUI ? w.DexUI.page() : 'no shell');
+      }
+      T.eq('7 · the shell opens a page that has no export menu, no report button and no state word', openPage(shell), 'Whole Night · night');
+      var need = shell.replace("if ($('dxReady')) ", '');
+      T.ok('7 · PLANT · a shell that needs the state word stops there', need !== shell && /^stopped: /.test(openPage(need)));
+      /* 7b · The text of a chart keeps one size on the screen: the shell writes the scale of each chart. */
+      function fitted(code) {
+        var none = function () {};
+        var link = {
+          dataset: { page: 'night' },
+          classList: { contains: () => false },
+          querySelector: () => ({ textContent: 'Whole Night' }),
+          getAttribute: () => '#s',
+          hasAttribute: () => true,
+          setAttribute: none,
+          removeAttribute: none
+        };
+        var chart = function (d, words, cls) {
+          var c = {
+            k: '',
+            d: d,
+            cls: cls || '',
+            querySelector: () => (words ? {} : null),
+            getBoundingClientRect: () => ({ width: c.d * 460 }),
+            getScreenCTM: () => ({ d: c.d }),
+            viewBox: { baseVal: { width: 460 } }
+          };
+          c.classList = { contains: (x) => c.cls === x, add: (x) => (c.cls = x) };
+          c.style = { getPropertyValue: () => c.k, setProperty: (n, v) => (c.k = v) };
+          return c;
+        };
+        var charts = [chart(0.725, true), chart(1.95, true), chart(0, true), chart(1, false), chart(1, true, 'hv-one')];
+        var ring = chart(1.4, true, 'ov-ring');
+        var resized = null;
+        var calls = [];
+        var watched = [];
+        var main = { querySelectorAll: (q) => (/^svg/.test(q) ? (/:not\(\.ov-ring\)/.test(q) ? charts : charts.concat(ring)) : []), contains: () => false };
+        var ids = { dxTitle: { textContent: '' }, dxEmpty: { dataset: {}, hidden: false, replaceChildren: none, contains: () => false } };
+        var doc = {
+          body: { dataset: {}, classList: { contains: () => false } },
+          getElementById: (id) => ids[id] || null,
+          querySelector: (q) => (q === 'main' ? main : { dataset: { home: 'night', files: 'night' } }),
+          querySelectorAll: (q) => (/data-page/.test(q) ? [link] : []),
+          addEventListener: none
+        };
+        function Watch(cb) {
+          calls.push(cb);
+          this.observe = none;
+        }
+        function Size(cb) {
+          resized = cb;
+          this.observe = (c) => watched.push(charts.indexOf(c));
+        }
+        new Function('window', 'document', 'location', 'MutationObserver', 'ResizeObserver', 'setTimeout', code)({ addEventListener: none }, doc, { hash: '' }, Watch, Size, (cb) => cb());
+        calls[0]([]);
+        calls[0]([]);
+        var out = charts.map((c) => c.k || '—').join(' ') + ' · watched ' + watched.join(' ');
+        /* The page of the third chart opens: the observer calls with its new size. */
+        charts[2].d = 1.5;
+        resized([{ target: charts[2] }]);
+        return out + ' · opened ' + (charts[2].k || '—') + ' · classes ' + charts.map((c) => c.cls || '—').join(' ') + ' · ring ' + (ring.k || '—');
+      }
+      T.eq(
+        '7b · each chart with text takes its scale, and a chart on a closed page waits for its size',
+        fitted(shell),
+        '0.725 1.95 — — — · watched 0 1 2 4 · opened 1.5 · classes dx-fit dx-fit dx-fit — hv-one · ring —'
+      );
+      var fault = (a, b) => shell.indexOf(a) >= 0 && fitted(shell.replace(a, b)) !== fitted(shell);
+      T.ok('7b · PLANT · an observer that does nothing is found', fault('list.forEach((e) => fit(e.target))', 'list.length'));
+      T.ok('7b · PLANT · a chart with no class for the rule is found', fault("svg.classList.add('dx-fit');", ''));
+      T.ok('7b · PLANT · a ring that gets the size of a chart is found', fault(':not(.ov-ring)', ''));
+      var noScale = shell.replace("svg.style.setProperty('--k', text);", '');
+      T.ok('7b · PLANT · a shell that writes no scale is found', noScale !== shell && /^— — /.test(fitted(noScale)));
+      var sheet = ((env.docs || {})['dex-ui.css'] || (env.sources || {})['dex-ui.css'] || '').replace(/\/\*[\s\S]*?\*\//g, '');
+      var textRule = (t) =>
+        /:root \{ --chart-fs: 11px; \}\s*@media \(max-width: 720px\) \{ :root \{ --chart-fs: 12px; \} \}/.test(t) &&
+        /@media screen \{ main svg(?:\.dx-fit)+\[viewBox\] text \{ font-size: calc\(var\(--chart-fs\) \/ var\(--k, 1\)\) !important; \} \}/.test(t);
+      T.ok('7b · the sheet gives 11 px, and 12 px on a phone', textRule(sheet));
+      T.ok('7b · PLANT · a text rule that also holds on paper is found', !textRule(sheet.replace(/@media screen \{ (main svg\.dx-fit[^}]*\}) \}/, '$1')));
+      T.ok('7b · PLANT · a rule for another class is found', !textRule(sheet.replace(/\.dx-fit/g, '.dx-fitted')));
+      T.ok('7b · PLANT · a phone size of 9 px is found', !textRule(sheet.replace('--chart-fs: 12px', '--chart-fs: 9px')));
+      /* The evidence word: its ink on each surface that carries it, dark and light, and no fade over it. */
+      var tone = (t, name, light) => {
+        var all = t.replace(/#([0-9a-f])([0-9a-f])([0-9a-f])(?![0-9a-f])/g, '#$1$1$2$2$3$3').match(new RegExp('--' + name + ': #[0-9a-f]{6}', 'g')) || [];
+        return (all[light ? 1 : 0] || '#000000').slice(-6);
+      };
+      var lum = (h) =>
+        [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)), 0);
+      var ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+      var word = (t) =>
+        /main \.ev \{[^}]*color: var\(--text3\);[^}]*opacity: 1 !important;/.test(t) && [0, 1].every((l) => ['surface', 'surface2'].every((b) => ratio(tone(t, 'text3', l), tone(t, b, l)) >= 4.5));
+      T.ok('7b · CONTROL · the contrast of black on white is 21', Math.round(ratio('000000', 'ffffff')) === 21);
+      T.ok('7b · the evidence word has a contrast of 4.5 or more, in both themes', word(sheet));
+      T.ok('7b · PLANT · a word that the badge sheet can fade is found', !word(sheet.replace('opacity: 1 !important', 'opacity: 1')));
+      T.ok(
+        '7b · PLANT · a pale ink is found in each theme',
+        [0, 1].every((l) => !word(sheet.replace('--text3: #' + tone(sheet, 'text3', l), '--text3: #' + (l ? 'a9b4c0' : '4a5866'))))
+      );
+      var solid = (t) => /\.mobile-nav, body\.light \.mobile-nav \{[^}]*background: var\(--surface\);[^}]*border-top: 1px solid var\(--border2\);/.test(t);
+      T.ok('7b · the phone menu is solid and has a line on top', solid(sheet));
+      T.ok('7b · PLANT · a menu with no line is found', !solid(sheet.replace('border-top: 1px solid var(--border2);', '')));
+      /* The lowest value stands on the axis, and the x labels stand one line below it. */
+      var low = P.lineChart(pts, '#fff', { H: 150 });
+      var yLow = +(low.match(/y="([\d.]+)"[^>]*>1<\/text>/) || [])[1];
+      var yX = +(low.match(/class="lc-x"[^>]* y="([\d.]+)"/) || [])[1];
+      T.ok('7b · the lowest value stands clear of the first x label', yX - yLow >= 17, yLow + ' and ' + yX);
+      /* 8 · Lanes and pages that ECGDex does not have: an angle, a fixed scale, a reason that the app does not
+         give, a sensor that was off, a page with one canvas, and a card with no extra part. */
+      function lanes(code) {
+        var w = { DexParts: P, evBadge: () => '' };
+        var host = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
+        var part = { style: { setProperty: () => {} }, setAttribute: () => {} };
+        new Function('window', 'document', 'requestAnimationFrame', code)(w, { getElementById: (id) => (id === 'box' ? host : id === 'tl' ? null : part), body: null }, () => 0);
+        var draw = function (lane, more) {
+          var TL = w.DexTimeline.create(
+            Object.assign({ el: 'box', id: 'tl', lanes: [{ id: 'a', name: 'A', ev: 'A', h: 60 }], lane: () => Object.assign({ absent: [], value: () => null }, lane) }, more)
+          );
+          TL.open({ key: 'k', total: 10, t0Ms: null, sec: 1 });
+          return host.innerHTML;
+        };
+        var ends = (h) => (h.match(/<span class="t">([^<]*)<\/span><span class="b">([^<]*)<\/span>/) || []).slice(1).join(' / ');
+        var ys = (h) => ((h.match(/class="l" d="([^"]*)"/) || ['', ''])[1].match(/ -?[\d.]+/g) || []).map(Number);
+        var mark = (h) => (h.match(/<i class="tl-cut [^>]*>/g) || []).map((x) => x.replace(/^<i class="tl-cut (\w+)" title="([^"]*)" style="([^"]*)">$/, '$1 · $2 · $3')).join(' | ');
+        var angle = draw({ kind: 'line', series: [-60, -20, 0, 20, 60, 20, 0, -20, -60, 0] });
+        var neg = draw({ kind: 'line', series: [-45, -40, -35, -40, -45, -40, -35, -40, -45, -40] });
+        var dip = draw({ kind: 'line', series: [96, 96, 96, 72, 68, 96, 96, 96, 96, 96], scale: { lo: 80, hi: 100 } });
+        var both = draw({
+          kind: 'step',
+          blocks: [
+            { a: 0, b: 5, y: 12 },
+            { a: 5, b: 10, y: 2 }
+          ],
+          scale: { lo: 3.9, hi: 10.5 }
+        });
+        var inside = draw({ kind: 'line', series: [90, 91, 92, 93, 92, 91, 90, 91, 92, 93], scale: { lo: 80, hi: 100 } });
+        var bare = draw({ kind: 'tick', events: [], absent: [{ a: 2, b: 4 }] });
+        var off = draw({ kind: 'tick', events: [], absent: [{ a: 2, b: 4, reason: 'mask' }] }, { absentText: 'no value', words: { mask: 'the mask was off' } });
+        var blank = draw({
+          kind: 'step',
+          blocks: [
+            { a: 0, b: 5, y: 12 },
+            { a: 5, b: 10, y: null }
+          ]
+        });
+        return {
+          angle: ends(angle) + ' ' + ys(angle).every((y) => y >= 0 && y <= 100),
+          neg: ends(neg),
+          dip: ends(dip) + ' ' + Math.max.apply(null, ys(dip)) + ' ' + mark(dip) + ' ' + /&lt; the line is cut at the bottom/.test(dip) + ' ' + /cut at the top/.test(dip),
+          both: ends(both) + ' ' + mark(both).replace(/ · left[^|]*/g, ''),
+          inside: ends(inside) + ' ' + mark(inside) + /the line is cut/.test(inside),
+          bare: (bare.match(/title="[^"]*"/) || [''])[0],
+          off: (off.match(/title="[^"]*"/) || [''])[0] + ' ' + /<\/i>no value<\/span>/.test(off) + ' ' + /eft out/.test(off),
+          blank: ys(blank).length
+        };
+      }
+      var LANES = {
+        angle: '70 / -70 true',
+        neg: '-34 / -46',
+        dip: '100 / &lt;80 100 bottom · Off the scale, lowest 68 · left:30.000%;width:20.000% true false',
+        both: '10.5+ / &lt;3.9 top · Off the scale, highest 12| bottom · Off the scale, lowest 2',
+        inside: '100 / 80 false',
+        bare: 'title="Left out: no reason given"',
+        off: 'title="No value: the mask was off" true false',
+        blank: 2
+      };
+      var seen = lanes(src);
+      Object.keys(LANES).forEach((k) => T.eq('8 · lane · ' + k, seen[k], LANES[k]));
+      [
+        ['an axis that stops at 0', 'lo: lo < 0 ? lo - pad : Math.max(0, lo - pad)', 'lo: Math.max(0, lo - pad)', 'angle'],
+        ['a line that leaves the lane', 'Math.max(R.lo, Math.min(q, R.hi))', 'Math.min(q, R.hi)', 'dip'],
+        ['a cut with no mark', '</svg>${cutMarks(lane, v)}`', '</svg>`', 'dip'],
+        ['a scale with no digits', 'const digits = lane.scale ? Math.max(own(R.lo), own(R.hi)) :', 'const digits = lane.scale ? 0 :', 'both'],
+        ['a cause that the page does not know', "'no reason given'", "'left out of the analysis'", 'bare'],
+        ['a sensor that was off and reads as left out', "esc(opts.absentText || 'left out of the analysis')", "esc('left out of the analysis')", 'off'],
+        ['an absent block that is drawn', 'if (!fin(b.y)) continue;', '', 'blank']
+      ].forEach(function (p) {
+        var bad = src.replace(p[1], p[2]);
+        T.ok('8 · PLANT · ' + p[0] + ' is found', bad !== src && lanes(bad)[p[3]] !== LANES[p[3]], bad === src ? 'no such text' : String(lanes(bad)[p[3]]));
+      });
+      var hole = [
+        { x: 0, y: 1 },
+        { x: 1, y: 2 },
+        { x: 2, y: null },
+        { x: 3, y: 2 }
+      ];
+      T.ok(
+        '8 · the tip and the note of a chart take the text of the app',
+        /<title>The mask was off<\/title>/.test(P.lineChart(hole, '#fff', { hatchWhy: 'the mask was off' })) &&
+          /hatched: the mask was off</.test(P.lineChart(hole, '#fff', { hatchWhy: 'the mask was off' }))
+      );
+      T.ok('8 · with no text the chart keeps its own', /<title>Left out of the analysis<\/title>/.test(P.lineChart(hole, '#fff', {})));
+      T.ok('8 · a card with no unit, line or extra part writes no "undefined"', P.tile('x', 'n', 'l', '5').indexOf('undefined') < 0 && P.tile('x', 'n', 'l', '5').indexOf('<small>') < 0);
+      /* 9 · A page with one drawn canvas is not an empty page, and a hidden canvas is no content. */
+      function canvasPage(code, size) {
+        var none = function () {};
+        var link = {
+          dataset: { page: 'night' },
+          classList: { contains: () => false },
+          querySelector: () => ({ textContent: 'Whole Night' }),
+          getAttribute: () => '#s',
+          hasAttribute: () => false,
+          setAttribute: none,
+          removeAttribute: none
+        };
+        var box = { dataset: {}, hidden: false, replaceChildren: none, contains: () => false };
+        var ids = { dxTitle: { textContent: '' }, dxEmpty: box };
+        var canvas = { getClientRects: () => ({ length: size }), childNodes: { length: 0 }, matches: (q) => q === 'canvas' };
+        var sec = { dataset: { view: 'night' }, querySelectorAll: () => [canvas] };
+        var doc = {
+          body: { dataset: {}, classList: { contains: (c) => c === 'has-data' } },
+          getElementById: (id) => ids[id] || null,
+          querySelector: (q) => (q === 'main' ? { querySelectorAll: () => [sec], contains: () => false } : { dataset: { home: 'night', files: 'night' } }),
+          querySelectorAll: (q) => (/data-page/.test(q) ? [link] : []),
+          addEventListener: none
+        };
+        function Watch() {
+          this.observe = none;
+        }
+        new Function('window', 'document', 'location', 'MutationObserver', code)({ addEventListener: none }, doc, { hash: '' }, Watch);
+        return box.hidden ? 'content' : 'empty: ' + box.dataset.cause;
+      }
+      T.eq('9 · a drawn canvas is content', canvasPage(shell, 1), 'content');
+      T.eq('9 · CONTROL · a hidden canvas is none', canvasPage(shell, 0), 'empty: other');
+      var blind = shell.replace(" || n.matches('canvas')", '');
+      T.ok('9 · PLANT · a shell that wants a child in the canvas is found', blind !== shell && canvasPage(blind, 1) === 'empty: other');
+      T.ok('6 · an absent value takes no unit', P.tile('x', 'n', 'l', '—', 'ms', 'why', '').indexOf('<small>') < 0 && P.tile('x', 'n', 'l', '5', 'ms', '', '').indexOf('<small>ms</small>') > 0);
+      /* 10 · The hour lines stand behind the traces, at each time of the ruler. A long lane note goes below the plot. */
+      function layout(code) {
+        var w = { DexParts: P, evBadge: (l) => '[' + l + ']' };
+        new Function('window', 'document', code)(w, { getElementById: () => null, body: null });
+        var defs = [
+          { id: 'a', name: 'Oxygen', unit: '%', ev: 'SpO2', h: 40, note: 'from the finger' },
+          { id: 'b', name: 'Drops', unit: '', ev: 'Drops', h: 30, note: 'from the finger sensor, without the first minute' }
+        ];
+        var TL = w.DexTimeline.create({ el: 'none', id: 'tl', lanes: defs, lane: () => ({ kind: 'tick', events: [], absent: [], value: () => null }) });
+        TL.open({ key: 'a', total: 7 * 3600, t0Ms: Date.UTC(2026, 0, 1, 22, 0, 0), sec: 12 });
+        var html = TL.second('x', defs),
+          grid = html.indexOf('class="tl-grid" aria-hidden="true"'),
+          rows = html.split('class="tl-row"'),
+          foot = html.split('class="tl-foot"');
+        return {
+          lines: (
+            (
+              html
+                .slice(grid)
+                .split('</div>')[0]
+                .match(/left:[\d.]+%/g) || []
+            ).join() || 'none'
+          ).replace(/left:/g, ''),
+          behind: grid > 0 && grid < html.indexOf('class="tl-row"'),
+          short: /<small>from the finger<\/small>/.test(rows[1] || ''),
+          long: /without the first minute/.test(rows[2].split('class="tl-foot"')[0]),
+          foot: (foot[1] || '').replace(/^>|<[^>]*>/g, '')
+        };
+      }
+      var LAYOUT = {
+        lines: '14.286%,28.571%,42.857%,57.143%,71.429%,85.714%',
+        behind: true,
+        short: true,
+        long: false,
+        foot: 'Drops: from the finger sensor, without the first minute'
+      };
+      T.eq('10 · one line stands at each inner hour before the lanes, and only the long note goes below the plot', JSON.stringify(layout(src)), JSON.stringify(LAYOUT));
+      [
+        ['a time line with no hour lines', '${grid(S.t0Ms, v)}', '', 'lines'],
+        ['a long note in the label column', 'def.note && !longNote(def)', 'def.note', 'long'],
+        ['a long note that is lost', '.filter((l) => longNote(l.def))', '.filter(() => false)', 'foot']
+      ].forEach(function (p) {
+        var bad = src.replace(p[1], p[2]);
+        T.ok('10 · PLANT · ' + p[0] + ' is found', bad !== src && JSON.stringify(layout(bad)[p[3]]) !== JSON.stringify(LAYOUT[p[3]]), bad === src ? 'no such text' : JSON.stringify(layout(bad)));
+      });
     });
 
     /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is
@@ -215846,9 +216357,11 @@
         rnd = (env.sources || {})['ecgdex-render.js'] || '',
         prof = (env.sources || {})['ecgdex-profile.js'] || '';
       T.ok('control · the script, the page and the two render files were read', js.length > 5000 && html.length > 5000 && rnd.length > 5000 && prof.length > 5000);
-      if (!js || !html) return;
+      var shared = (env.sources || {})['dex-timeline-render.js'] || '';
+      T.ok('control · the shared time line was read and ran', shared.length > 5000 && !!env.DexTimeline, String(shared.length));
+      if (!js || !html || !env.DexTimeline) return;
       function load(src) {
-        var w = { ECGUI: env.ECGUI, MetricRegistry: { badge: function () {} } };
+        var w = { ECGUI: env.ECGUI, DexTimeline: env.DexTimeline, MetricRegistry: { badge: function () {} } };
         var d = { getElementById: function () {}, body: null };
         new Function('window', 'document', 'evBadge', src)(w, d, function (k) {
           return '[' + k + ']';
@@ -216124,11 +216637,22 @@
       } else T.skip('3 · env.ECGUI.lineChart', 'the render module is not co-loaded in this runner');
 
       T.eq('3 · the surge lane speaks of this time only, so it does not read as none in the night', lane(js, 'surge', held).value(4), 'no surge marked here');
-      T.ok('3 · the legend names the hatch and the red mark', /tl-hatch key"><\/i>left out of the analysis/.test(js) && /tl-bar low key"><\/i>beats of low quality/.test(js));
+      T.ok(
+        '3 · the legend names the hatch and the red mark',
+        /tl-hatch key"><\/i>\$\{absentText\}/.test(shared) &&
+          /opts\.absentText \|\| 'left out of the analysis'/.test(shared) &&
+          !/absentText/.test(js) &&
+          /tl-bar low key"><\/i>beats of low quality/.test(js)
+      );
 
       /* 4 · Place and limits of the file. */
       T.ok('4 · a plain script before the shell, so the start calls stay in the app file', html.indexOf('<script src="ecgdex-night-render.js"></script>') > html.indexOf('src="ecgdex-app.js"'));
-      T.ok('4 · the timeline calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now|new Date\(\)/.test(js));
+      T.ok('4 · the timeline calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now|new Date\(\)/.test(js + shared));
+      T.ok(
+        '4 · the shared time line loads before the lanes',
+        html.indexOf('<script src="dex-timeline-render.js"></script>') > 0 &&
+          html.indexOf('<script src="dex-timeline-render.js"></script>') < html.indexOf('<script src="ecgdex-night-render.js"></script>')
+      );
       T.ok(
         '4 · the trend line says what was measured, with no verdict and no status colour',
         /readiness-zone-chip">rMSSD was \$\{word\}, .*Math\.abs\(pc\)\} % /.test(prof) && !/recovering/.test(prof)
@@ -216515,6 +217039,22 @@
       var place = (s) => env.ECGUI.axisStops(0, 480, 620, NIGHTX(s)(night8, String))[0].x;
       T.eq('3 · the first label stands at its own minute', place(app), 29);
       T.ok('3 · PLANT · a start that moved by ten minutes is found', place(app.replace('clockTicks(r.t0Ms,', 'clockTicks(r.t0Ms + 6e5,')) !== 29);
+      /* The heart rate over the breathing phase has natural stops. The leg takes the options of the page itself. */
+      var phaseOpts = /UI\.lineChart\(pts, ratioCol, (\{ W: 680, H: 150, xt: [^\n]*\})\)/.exec(app);
+      var degrees = (o) => {
+        var svg = env.ECGUI.lineChart(
+          [0, 180, 360, 540, 720].map((x) => ({ x: x, y: 60 + (x % 360) / 90 })),
+          '#fff',
+          o
+        );
+        return (svg.match(/>\d+°</g) || []).map((t) => t.slice(1, -1)).join(' ');
+      };
+      T.ok('3 · control · the options of the breathing phase chart are found', !!phaseOpts);
+      if (phaseOpts) {
+        var PH = new Function('return ' + phaseOpts[1])();
+        T.eq('3 · the breathing phase axis keeps its own stops, two circles of 90° steps', degrees(PH), '0° 90° 180° 270° 0° 90° 180° 270° 0°');
+        T.ok('3 · PLANT · a phase chart that lost its own stops is found', degrees(Object.assign({}, PH, { xt: null })) !== degrees(PH));
+      }
       T.ok(
         '3 · a line chart writes the full hours of its night axis',
         />23:00<[^]*>00:00</.test(
@@ -216528,7 +217068,7 @@
       T.ok('3 · PLANT · a label step that forgets the unit is found', stops(app.replace('(unit || 1) * 60, most', '60, most')).join() !== stops(app).join());
       T.eq(
         '3 · the five charts of the page that draw their own axis ask for these steps',
-        [(app.match(/UI\.axisStops\(/g) || []).length, ((env.sources || {})['ecgdex-render.js'].match(/axisStops\(xmn/g) || []).length],
+        [(app.match(/UI\.axisStops\(/g) || []).length, (((env.sources || {})['ecgdex-render.js'] + (env.sources || {})['dex-parts-render.js']).match(/axisStops\(xmn/g) || []).length],
         [3, 3]
       );
       T.ok(
@@ -216628,12 +217168,13 @@
         html = (env.srcHtml || {})['ECGDex.src.html'] || '',
         app = (env.sources || {})['ecgdex-app.js'] || '',
         rnd = (env.sources || {})['ecgdex-render.js'] || '',
+        TLINE = (env.sources || {})['dex-timeline-render.js'] || '',
         U = env.ECGUI;
       T.ok('control · the two scripts, the page and the app file were read', js.length > 3000 && night.length > 5000 && html.length > 5000 && app.length > 5000);
       if (!js || !night || !U || typeof U.rhythmTile !== 'function') return T.skip('ECGUI', 'not loaded');
       function load(src, nightSrc, ids) {
         ids = ids || {};
-        var w = { ECGUI: U, evBadge: (l) => '{' + l + '}' };
+        var w = { ECGUI: U, DexTimeline: env.DexTimeline, evBadge: (l) => '{' + l + '}' };
         var d = { getElementById: (id) => ids[id] || null, body: null };
         new Function('window', 'document', nightSrc || night)(w, d);
         new Function('window', 'document', src)(w, d);
@@ -216749,12 +217290,12 @@
       T.ok('3 · the phase lock is no lane of the Whole Night page', !load(js).ECGNight.LANES.some((l) => l.id === 'lock'));
       T.ok(
         '3 · a click on this chart moves the line and opens no other page',
-        /move\(S\.second\.id, \(\) => S\.second\.view, false\)/.test(night) && /if \(open && !d\.moved && a\) a\.click\(\)/.test(night)
+        /move\(S\.second\.id, \(\) => S\.second\.view, false\)/.test(TLINE) && /if \(open && !d\.moved && a\) a\.click\(\)/.test(TLINE)
       );
 
       /* 4 · The captions name the colour that the marks have. */
       T.eq('4 · the three captions of the surge marks say purple', (app.match(/[Pp]urple ticks/g) || []).length, 3);
-      T.ok('4 · …none says red, and the marks take the one surge colour', !/[Rr]ed ticks/.test(app) && /var\(--surge/.test(rnd));
+      T.ok('4 · …none says red, and the marks take the one surge colour', !/[Rr]ed ticks/.test(app) && /var\(--surge/.test((env.sources || {})['dex-parts-render.js'] || ''));
 
       /* 4b · The gap sentence, the source of the breathing rate and the REM row are the text of the app. */
       var GAP = (s, r) => load(s).ECGSleep.gapText(r);
@@ -216805,19 +217346,19 @@
 
       /* 4d · The five faults that a reader planted and no leg saw (board #30332). */
       var DRAWN = function (s) {
-        var w = load(js, s.replace('window.ECGNight = {', 'window.ECGNight = { plot, lockLane,')).ECGNight;
-        return (/class="l" d="M[\d.]+ ([\d.]+)/.exec(w.plot(w.lockLane(full, 1200), { a: 0, b: 1200 })) || [])[1];
+        var w = load(js, s.replace('window.ECGNight = {', 'window.ECGNight = { lockLane,')).ECGNight;
+        return (/class="l" d="M[\d.]+ ([\d.]+)/.exec(env.DexTimeline.plot(w.lockLane(full, 1200), { a: 0, b: 1200 })) || [])[1];
       };
       T.ok('4d · the plot of the phase lock uses the scale 0 to 1, so 0.9 is a tenth below the top', Math.abs(DRAWN(night) - 10) < 6, DRAWN(night));
       T.ok('4d · PLANT · a plot with the range of its own values is found', DRAWN(night.replace("'plv', 2, { lo: 0, hi: 1, cut: false }", "'plv', 2")) !== DRAWN(night));
       var hid = Object.assign({}, cut, { cvhr: Object.assign({}, cut.cvhr, { events: [{ sec: 100, periodSec: 40 }] }) });
       var AT = (s, sec) => load(js, s.replace('window.ECGNight = {', 'window.ECGNight = { surgeLane,')).ECGNight.surgeLane(hid, 3600).value(sec);
       T.eq('4d · a surge inside a hatched stretch is still named', [AT(night, 110), AT(night, 60)], ['surge', null]);
-      T.ok('4d · the second chart follows the line of the first', /if \(S\.second\) point\(S\.second\.id, S\.second\.lanes, S\.second\.view\);/.test(night));
-      T.ok('4d · a new recording drops the second chart of the last one', /S\.total = window\.ECGUI\.recordedSec\(scope\);\s*S\.second = null;/.test(night));
+      T.ok('4d · the second chart follows the line of the first', /if \(S\.second\) point\(S\.second\.id, S\.second\.lanes, S\.second\.view\);/.test(TLINE));
+      T.ok('4d · a new recording drops the second chart of the last one', /S\.total = o\.total;\s*S\.second = null;/.test(TLINE));
       T.ok(
         '4d · a line at the end of the night reads the second before it',
-        /const sec = Math\.max\(0, Math\.min\(S\.sec, S\.total - 1\)\);/.test(night) && /data\.value\(sec\)/.test(night) && !/data\.value\(S\.sec\)/.test(night)
+        /const sec = Math\.max\(0, Math\.min\(S\.sec, S\.total - 1\)\);/.test(TLINE) && /data\.value\(sec\)/.test(TLINE) && !/data\.value\(S\.sec\)/.test(TLINE)
       );
       var brief = Object.assign({}, full, { longRec: false });
       T.ok(
@@ -217100,7 +217641,13 @@
       T.eq('5 · a record with no start time keeps the elapsed time', ticks(js, null, 0, 360, 60, 6), null);
       T.eq('5 · a stretch with fewer than two full steps keeps the elapsed time', ticks(js, T0, 0, 0.5, 60, 6), null);
       T.ok('5 · the leg sees a planted fault: the start time is left out', ticks(js.replace('- day) / unit', ') / unit'), T0, 0, 360, 60, 6).indexOf('30=23:00') < 0);
-      var px = load(js).H.labelPx;
+      /* The width of the window is written into the source, so the leg reads the same in Node and in a browser. */
+      var atWidth = (s, w) => load(s.replace(/\binnerWidth\b/g, String(w))).H.labelPx;
+      var px = atWidth(js, 400);
+      var fs = ((env.docs || {})['dex-ui.css'] || (env.sources || {})['dex-ui.css'] || '').match(/--chart-fs: \d+px/g) || [];
+      var both = (s) => [1680, 720].map((w) => '--chart-fs: ' + atWidth(s, w)([]) + 'px').join();
+      T.eq('5 · the label size is `--chart-fs` of the sheet, on a desktop and on a phone', both(js), fs.join());
+      T.ok('5 · PLANT · a label size of 9 px is found', both(js.replace('? 11 : 12', '? 9 : 9')) !== fs.join());
       T.eq(
         '5 · wide charts all get the full label size',
         px([
@@ -217122,9 +217669,9 @@
       );
 
       /* The same, on one chart of the page: its own elapsed labels hide, and a second run adds nothing. */
-      function axis(src, rec, page, id, range) {
+      function axis(src, rec, page, id, range, win) {
         id = id || 'tachoBody';
-        var L = load(src),
+        var L = load(src.replace(/\binnerWidth\b/g, String(win || 400))),
           on = {},
           added = [],
           props = {};
@@ -217195,6 +217742,7 @@
       T.eq('5 · the chart shows the clock once, at the place of the time', axis(js, { t0Ms: T0 }, 680), [true, ['lc-clock 112.3 23:00', 'lc-clock 213.0 00:00'], '12.00px', 6]);
       T.eq('5 · with no start time the chart keeps its own labels', axis(js, { t0Ms: null }, 680), [false, [], '12.00px', 0]);
       T.eq('5 · a wider card gets the same size on the screen', axis(js, { t0Ms: null }, 1360)[2], '6.00px');
+      T.eq('5 · in a wide window the chart letters have 11 px', axis(js, { t0Ms: null }, 680, '', '', 1680)[2], '11.00px');
       T.eq('5 · a closed page is left alone', axis(js, { t0Ms: T0 }, 0), [false, [], undefined, 0]);
       T.ok('5 · the leg sees a planted fault: the size ignores the card', axis(js.replace('px / scale', 'px'), { t0Ms: null }, 1360)[2] !== '6.00px');
       T.ok('5 · the leg sees a planted fault: old labels stay', axis(js.replace('old.remove()', 'void old'), { t0Ms: T0 }, 680)[3] !== 6);
@@ -217220,7 +217768,7 @@
       );
       T.ok(
         '5 · the QTc trend of Beats & Rhythm gets the clock and the time line, in minutes',
-        /CLOCKED = \{[^}]*morphIntervals: 60/.test(js) && /NIGHT_CHARTS = \{[^}]*morphIntervals: 60/.test((env.docs || {})['ecgdex-night-render.js'] || '')
+        /CLOCKED = \{[^}]*morphIntervals: 60/.test(js) && /\bcharts: \{[^}]*morphIntervals: 60/.test((env.docs || {})['ecgdex-night-render.js'] || '')
       );
       T.ok(
         '5 · the style hides the elapsed labels under the clock and sets the size',
