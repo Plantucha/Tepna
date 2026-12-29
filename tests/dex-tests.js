@@ -151286,7 +151286,7 @@
         'ecgdex-sleep-render.js': { 'the surge tile': /U\.ovTile\(\s*'pulse',\s*'Surges per hour',\s*'CVHR index',/, 'a stage tile': /U\.ovTile\(icon, name, label, / },
         'ecgdex-numbers-render.js': { 'the mark of an event': /at\.insertAdjacentHTML\(row \? 'beforeend' : 'beforebegin', eventMark\(name\)\)/ },
         'ecgdex-nights-render.js': {
-          'the title of a chart': /<div class="mini-h">\$\{window\.evBadge\(c\.label\)\}\$\{c\.name\}<\/div><div class="nt-now">/,
+          'the title of a chart': /<div class="mini-h">\$\{window\.evBadge\(c\.label\)\}\$\{c\.name\}<\/div>`;/,
           'the title of a table column': /window\.evBadge\(i > 2 \? CHARTS\[i - 3\]\.label : 'Coverage'\)/
         }
       };
