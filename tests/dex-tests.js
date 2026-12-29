@@ -87647,7 +87647,7 @@
         page = (env.srcHtml || {})['PulseDex.src.html'] || '',
         B = (env.PulseDex && env.PulseDex._bare) || null;
       if (!look || !parts || !B || !env.DexTimeline) {
-        T.skip('the PulseDex page file, its parts and the time line', 'Node-lane only — the browser lane runs render in iframe rigs, so the page file does not run here');
+        T.skip('the PulseDex page file, its parts and the time line', 'not loaded in this runner');
         return;
       }
       var open = function () {
