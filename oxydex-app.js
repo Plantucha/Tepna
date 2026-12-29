@@ -230,7 +230,15 @@ function exportJSON() {
   // SELF-INGEST §5 — "scrub for sharing" (default ON): strip device serial / filename / input sha256
   // while keeping the clinical summary + a coarse build stamp. OFF → byte-identical to a pre-2026-11-09
   // export.
-  var _outEnv = typeof window !== 'undefined' && window._oxyScrub && window.OxyDex && typeof OxyDex.scrubExport === 'function' ? OxyDex.scrubExport(_envelope) : _envelope;
+  var _outEnv = _envelope;
+  if (typeof window !== 'undefined' && window._oxyScrub) {
+    try {
+      _outEnv = OxyDex.scrubExport(_envelope);
+    } catch (_e) {
+      showError('Export refused: the scrub for sharing did not run.');
+      return;
+    }
+  }
   download(
     JSON.stringify(_outEnv, null, 2),
     exportName({ node: 'OxyDex', t0Ms: _aT0, kind: nights.length > 1 ? 'series' : 'summary', ext: 'json', spanDays: _aSpan }),

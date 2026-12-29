@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "b2989c2a093d",
       "oxydex-profile.js": "4708fa38b765",
-      "oxydex-dsp.js": "849d5355fc5a"
+      "oxydex-dsp.js": "9a286f5a947c"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "32deefe3292f"
+      "pulsedex-dsp.js": "1db96f89a680"
     }
   },
   "yield": {
@@ -1235,11 +1235,25 @@
       "old": "c031e99dae47",
       "new": "32deefe3292f",
       "reason": "PulseDex gives no rMSSD above one half of irregular beat pairs, and it keeps the spectrum of each window. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-29",
+      "file": "oxydex-dsp.js",
+      "old": "849d5355fc5a",
+      "new": "9a286f5a947c",
+      "reason": "The export refuses when the shared scrub did not load. The full envelope no longer leaves in its place. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-29",
+      "file": "pulsedex-dsp.js",
+      "old": "32deefe3292f",
+      "new": "1db96f89a680",
+      "reason": "The export refuses when the shared scrub did not load. The full envelope no longer leaves in its place. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-29T09:59:33.584Z",
+  "measuredAt": "2026-12-29T12:14:55.195Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "263fc0a129"
+    "commit": "e0177ecbea"
   }
 }

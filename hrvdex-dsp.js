@@ -2551,7 +2551,8 @@
   HRVDex.scrubExport = function (env) {
     if (typeof DexExport !== 'undefined' && DexExport && typeof DexExport.scrubExport === 'function') return DexExport.scrubExport(env);
     if (typeof dexScrubExport === 'function') return dexScrubExport(env);
-    return env;
+    // No scrub, no export: the full envelope must not leave under the name of a scrubbed one.
+    throw new Error('HRVDex export refused: the shared scrub did not load.');
   };
 
   // ── public namespace (always) ──
