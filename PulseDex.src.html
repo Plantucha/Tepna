@@ -2796,86 +2796,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     <div class="alert alert-green" id="aOK"><span class="alert-icon">✅</span><div class="alert-body" id="aOKmsg"></div></div>
     <div class="alert alert-red" id="aErr"><span class="alert-icon">⚠️</span><div class="alert-body" id="aErrmsg"></div></div>
 
-    <section class="dx-page" data-view="profile">
-    <!-- USER PROFILE (appears after data loads) -->
-    <div class="section-title" id="sec-profile" style="display:none">Profile <span class="st-note">personalizes VO₂, BP &amp; norms</span></div>
-    <div id="profilePanel" style="display:none">
-      <div id="profileHeader" data-act="toggleProfilePanel">
-        <h3>👤 User Profile &nbsp;<span style="font-size:11px;font-weight:400;color:var(--text2)">— personalizes all formulas &amp; norms</span></h3>
-        <button id="profileToggleBtn" type="button" data-act="toggleProfilePanel">▲ collapse</button>
-      </div>
-      <div id="profileAutoDetect"><span id="profileAutoText">Auto-estimated fields are shown with a ~ hint · override any with your real values</span></div>
-      <div id="profileBody">
-        <div id="dexProfilePanel"></div>
-        <div class="prof-derived" id="profileDerived" style="display:none"></div>
-        <div id="profileSaveNote">💾 Values auto-saved to browser</div>
-      </div>
-    </div>
-    </section>
 
-    <section class="dx-page" data-view="files">
-    <!-- RAW RR INPUT (under profile when loaded; first & only when empty) -->
-    <div class="section-title" id="sec-upload">Raw RR Input <span class="st-note">.txt / .csv · or paste below</span></div>
-    <div id="uploadBlock">
-      <div class="upload-zone" id="rawZone">
-        <div class="icon">📂</div>
-        <h3>Drop .txt file here or click</h3>
-        <p>Space / newline / comma-separated RR values — or <code>timestamp;RR</code> / <code>timestamp;PP-interval</code> exports (Polar RR &amp; PPI · PpgDex self-PPI · Welltory · Elite HRV). PPI files auto-map the interval column.</p>
-        <button class="upload-btn" type="button" data-act="clickEl" data-target="rawInput">Choose File</button>
-      </div>
-      <div class="section-title">Or paste raw data</div>
-      <textarea id="rawPaste" rows="5" placeholder="1060 1112 1139 1115 1063 1080 995 1043 …"></textarea>
-    </div>
-    <input type="file" id="rawInput" accept=".txt,.csv" multiple style="display:none">
-    <div class="synth-line">
-      <span>No device?</span>
-      <button class="synth-link" type="button" id="genBtn">Generate synthetic</button>
-      <select id="genScenario" title="synthetic patient profile">
-        <option value="baseline" selected>Untreated OSA</option>
-        <option value="severe">Severe OSA</option>
-        <option value="cpap">On CPAP</option>
-        <option value="healthy">Healthy</option>
-      </select>
-      <select id="genDays" title="days to generate">
-        <option value="1">1 day</option>
-        <option value="3" selected>3 days</option>
-        <option value="7">7 days</option>
-        <option value="14">14 days</option>
-      </select>
-    </div>
-    <div class="chip" id="rawChip">📄 <span id="rawChipName"></span></div>
-
-    <div class="action-row">
-      <button class="upload-btn" type="button" id="calcBtn">⚡ Calculate</button>
-      <button class="btn" type="button" id="replaceBtn" data-act="clickEl" data-target="rawInput">↻ Replace recording</button>
-      <label class="ctx-override">Mode
-        <select id="modeOverride" data-act-change="pulseModeOverride">
-          <option value="auto">Auto-detect</option>
-          <option value="morning">🌅 Morning spot</option>
-          <option value="exercise">🏃 Exercise</option>
-          <option value="overnight">🌙 Overnight</option>
-          <option value="continuous">🕓 24/7 Continuous</option>
-          <option value="spot">⏱ Spot reading</option>
-        </select>
-      </label>
-    </div>
-
-    <!-- COMPARE A SECOND SIGNAL (RR ↔ PPI · PRV ↔ HRV) -->
-    <div class="section-title" id="sec-compare">Optional · Compare a second signal <span class="st-note">RR ↔ PPI · beat-matched against the loaded recording</span></div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <button type="button" class="btn" data-act="clickEl" data-target="cmpInput">🔗 Load reference RR / PPI</button>
-      <input type="file" id="cmpInput" accept=".txt,.csv" style="display:none">
-      <span id="cmpStatus" style="font-size:11px;color:var(--text3)">No reference loaded — load the loaded recording first, then drop the other sensor (e.g. ECGDex RR vs PpgDex PPI)</span>
-    </div>
-
-    <!-- WELLTORY CSV -->
-    <div class="section-title">Optional · Welltory CSV <span class="st-note">compare &amp; append to your running log</span></div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <button type="button" class="btn" data-act="clickEl" data-target="wtInput">📂 Upload Welltory CSV</button>
-      <input type="file" id="wtInput" accept=".csv" style="display:none">
-      <span id="wtStatus" style="font-size:11px;color:var(--text3)">No Welltory file loaded</span>
-    </div>
-    </section>
 
     <!-- PROGRESS -->
     <div class="progress" id="prog" style="margin-top:14px"><div class="progress-bar" id="progBar" style="width:0"></div></div>
@@ -2956,6 +2877,85 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     </div>
     </section>
 
+    <section class="dx-page" data-view="files">
+    <!-- RAW RR INPUT (under profile when loaded; first & only when empty) -->
+    <div class="section-title" id="sec-upload">Raw RR Input <span class="st-note">.txt / .csv · or paste below</span></div>
+    <div id="uploadBlock">
+      <div class="upload-zone" id="rawZone">
+        <div class="icon">📂</div>
+        <h3>Drop .txt file here or click</h3>
+        <p>Space / newline / comma-separated RR values — or <code>timestamp;RR</code> / <code>timestamp;PP-interval</code> exports (Polar RR &amp; PPI · PpgDex self-PPI · Welltory · Elite HRV). PPI files auto-map the interval column.</p>
+        <button class="upload-btn" type="button" data-act="clickEl" data-target="rawInput">Choose File</button>
+      </div>
+      <div class="section-title">Or paste raw data</div>
+      <textarea id="rawPaste" rows="5" placeholder="1060 1112 1139 1115 1063 1080 995 1043 …"></textarea>
+    </div>
+    <input type="file" id="rawInput" accept=".txt,.csv" multiple style="display:none">
+    <div class="synth-line">
+      <span>No device?</span>
+      <button class="synth-link" type="button" id="genBtn">Generate synthetic</button>
+      <select id="genScenario" title="synthetic patient profile">
+        <option value="baseline" selected>Untreated OSA</option>
+        <option value="severe">Severe OSA</option>
+        <option value="cpap">On CPAP</option>
+        <option value="healthy">Healthy</option>
+      </select>
+      <select id="genDays" title="days to generate">
+        <option value="1">1 day</option>
+        <option value="3" selected>3 days</option>
+        <option value="7">7 days</option>
+        <option value="14">14 days</option>
+      </select>
+    </div>
+    <div class="chip" id="rawChip">📄 <span id="rawChipName"></span></div>
+
+    <div class="action-row">
+      <button class="upload-btn" type="button" id="calcBtn">⚡ Calculate</button>
+      <button class="btn" type="button" id="replaceBtn" data-act="clickEl" data-target="rawInput">↻ Replace recording</button>
+      <label class="ctx-override">Mode
+        <select id="modeOverride" data-act-change="pulseModeOverride">
+          <option value="auto">Auto-detect</option>
+          <option value="morning">🌅 Morning spot</option>
+          <option value="exercise">🏃 Exercise</option>
+          <option value="overnight">🌙 Overnight</option>
+          <option value="continuous">🕓 24/7 Continuous</option>
+          <option value="spot">⏱ Spot reading</option>
+        </select>
+      </label>
+    </div>
+
+    <!-- COMPARE A SECOND SIGNAL (RR ↔ PPI · PRV ↔ HRV) -->
+    <div class="section-title" id="sec-compare">Optional · Compare a second signal <span class="st-note">RR ↔ PPI · beat-matched against the loaded recording</span></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="btn" data-act="clickEl" data-target="cmpInput">🔗 Load reference RR / PPI</button>
+      <input type="file" id="cmpInput" accept=".txt,.csv" style="display:none">
+      <span id="cmpStatus" style="font-size:11px;color:var(--text3)">No reference loaded — load the loaded recording first, then drop the other sensor (e.g. ECGDex RR vs PpgDex PPI)</span>
+    </div>
+
+    <!-- WELLTORY CSV -->
+    <div class="section-title">Optional · Welltory CSV <span class="st-note">compare &amp; append to your running log</span></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="btn" data-act="clickEl" data-target="wtInput">📂 Upload Welltory CSV</button>
+      <input type="file" id="wtInput" accept=".csv" style="display:none">
+      <span id="wtStatus" style="font-size:11px;color:var(--text3)">No Welltory file loaded</span>
+    </div>
+    </section>
+    <section class="dx-page" data-view="profile">
+    <!-- USER PROFILE (appears after data loads) -->
+    <div class="section-title" id="sec-profile" style="display:none">Profile <span class="st-note">personalizes VO₂, BP &amp; norms</span></div>
+    <div id="profilePanel" style="display:none">
+      <div id="profileHeader" data-act="toggleProfilePanel">
+        <h3>👤 User Profile &nbsp;<span style="font-size:11px;font-weight:400;color:var(--text2)">— personalizes all formulas &amp; norms</span></h3>
+        <button id="profileToggleBtn" type="button" data-act="toggleProfilePanel">▲ collapse</button>
+      </div>
+      <div id="profileAutoDetect"><span id="profileAutoText">Auto-estimated fields are shown with a ~ hint · override any with your real values</span></div>
+      <div id="profileBody">
+        <div id="dexProfilePanel"></div>
+        <div class="prof-derived" id="profileDerived" style="display:none"></div>
+        <div id="profileSaveNote">💾 Values auto-saved to browser</div>
+      </div>
+    </div>
+    </section>
   </main>
 </div><!-- .app-shell -->
 

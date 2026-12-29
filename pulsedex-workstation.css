@@ -86,7 +86,7 @@
   .px-find input { display: block; margin: 6px 0 0; min-width: 0; width: 100%; box-sizing: border-box; }
 }
 @media print {
-  .px-find, #cmpNone { display: none !important; }
+  .px-find, #cmpNone, main .btn, main .upload-btn, #profileToggleBtn { display: none !important; }
   #tblBody tr[hidden] { display: table-row !important; }
   .px-g2 > .card, .px-g3 > .card { break-inside: avoid; }
 }
