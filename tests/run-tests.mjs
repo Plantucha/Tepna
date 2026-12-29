@@ -1004,6 +1004,7 @@ function readSources() {
     'night-seal.js',
     'glucodex-render.js',
     'glucodex-app.js',
+    'glucodex-fusion.js',
     'cpapdex-render.js',
     'pulsedex-overview.js',
     /* The four display files of the badge guard that a built page alone brought in (2026-12-28, board
@@ -1244,7 +1245,7 @@ async function readComputeHashProbe() {
     base: await of(mk('compute(1)', 'paint(1)')),
     render: await of(mk('compute(1)', 'paint(2)')), // display-only edit
     dsp: await of(mk('compute(2)', 'paint(1)')), // compute-path edit
-    appBuilds: { pulsedex: await ofApp('pulsedex-app.js'), ecgdex: await ofApp('ecgdex-app.js'), glucodex: await ofApp('glucodex-app.js') }
+    appBuilds: { pulsedex: await ofApp('pulsedex-app.js'), ecgdex: await ofApp('ecgdex-app.js'), glucodex: await ofApp('glucodex-app.js'), glucofusion: await ofApp('glucodex-fusion.js') }
   };
 }
 
@@ -3786,7 +3787,11 @@ async function main() {
        tick geometry is pinned through the function it now exports. */
     'integrator-render.js',
     'integrator-report.js',
-    'oxydex-fusion.js'
+    'oxydex-fusion.js',
+    /* The compute part of the ECG fusion of GlucoDex. Executed, not only read: the JSON export holds its
+       results. Its import of GLUDSP becomes a top-level `const`, which the shared realm holds already, so
+       it needs the function scope of this list. Sets env.GLUFUSION. */
+    'glucodex-fusion.js'
   ].forEach((f) => {
     try {
       const p = join(ROOT, f);
@@ -4272,6 +4277,7 @@ async function main() {
     CpapEdf: ctx.CpapEdf,
     CPAPDex: ctx.CPAPDex,
     CpapFusion: ctx.CpapFusion,
+    GLUFUSION: ctx.GLUFUSION,
     CPAPCross: ctx.CPAPCross,
     CpapCoimport: ctx.CpapCoimport,
     ECGMorph: ctx.ECGMorph,
