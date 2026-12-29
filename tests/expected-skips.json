@@ -37,6 +37,7 @@
       "CPAPDex cards — a second number carries its own badge, and an untimed surge is stated :: CpapRender, CpapCoimport and CpapRegistry wired",
       "CPAPDex cards — the coverage, the session minutes and the band share carry a badge :: CpapRender and CpapRegistry wired",
       "CPAPDex display — bars, adherence, clock chip, timeline and spark line (CRR-1 to CRR-6, CRR-8) :: CpapRender wired",
+      "CPAPDex pages: an absent recording gives a reason, and \"none\" is a finding :: the legs on the pages of CPAPDex",
       "CPAPDex recording.ending · the file header says if the recording is whole :: PARTIAL · the pill",
       "CPAPDex — the breath rate and the events read the mask-on cells (board #26395) :: CpapRender.ventCard wired",
       "Build-first checkout — each job that runs it can read the base of the change :: env.nodeFs + env.repoRoot provided to the runner",
