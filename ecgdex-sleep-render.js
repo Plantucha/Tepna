@@ -148,7 +148,7 @@
         for (const t of n.childNodes) if (t.nodeType === 3 && /red ticks/i.test(t.data)) t.data = t.data.replace('Red ticks', 'Purple ticks').replace('red ticks', 'purple ticks');
     }
   }
-  if (typeof MutationObserver === 'function') {
+  if (typeof MutationObserver === 'function' && document.body) {
     const again = new MutationObserver(words);
     for (const id of CAPTIONS) if ($(id)) again.observe($(id), { childList: true });
   }
