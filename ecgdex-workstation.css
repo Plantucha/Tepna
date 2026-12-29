@@ -58,7 +58,18 @@ body:is([data-dx="hrv"], [data-dx="quality"]) .ov-panels { grid-template-columns
 /* On paper each chart of a card takes the full width of the card. */
 body.dx-paper main :is(#trendBody, #hvTrendBody, #hypnoCard, .acc-two) { display: block !important; }
 body.dx-paper main .ck-grid { grid-template-columns: 1fr 1fr !important; }
-body.dx-paper main #hvDistBody svg { max-width: 460px !important; }
+body.dx-paper main #hvDistBody svg { max-width: 600px !important; }
+/* A canvas takes its height from the paper before the print, or its letters print flat. */
+body.dx-paper main #ecgCanvas { height: 235px; }
+/* The table of the trends keeps its last column on the paper, and its small charts keep letters of 8 points. */
+body.dx-paper main .nt-s { width: 190px; }
+body.dx-paper main .nt-s text { font-size: 15px; }
+body.dx-paper main #crossNightTable :is(td, th) { padding-left: 5px !important; padding-right: 5px !important; white-space: normal; }
+body.dx-paper main #crossNightTable :is(td, th):first-child { width: 96px; min-width: 0; }
+body.dx-paper main .nt-t + .nt-t { margin-top: 14px; }
+body.dx-paper main .nt-t { break-inside: avoid; }
+body.dx-paper main .nt-t :is(th, td):first-child, body.dx-paper main .nt-t :is(th, td):first-child * { white-space: nowrap !important; }
+body.dx-paper main .nt-t small { font-size: 10px !important; }
 body.dx-paper .readiness-scores-grid :is(.ev, .ev *) { font-size: 9px !important; }
 @media print {
   /* A page with no result prints no title. */

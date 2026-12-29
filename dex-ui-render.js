@@ -235,6 +235,8 @@
 
   /* ── Print: all pages, one after the other. A chart drawn on a hidden page has no size until now. ── */
   let screenPage = '';
+  /** @type {any} */
+  let held = null;
   /** The blocks that stand in another page for the time of the print: [the mark of the old place, the block]. */
   const lent = [];
   /** A block outside the page elements prints in the first page that shows it, below the title of that page. */
@@ -260,22 +262,48 @@
     };
     for (const el of [...main.children]) walk(el, [...pages.keys()]);
   }
+  /** The lists that open for the time of the print, and the words "show …" that leave their titles. */
+  const unfolded = [];
+  const shownWords = [];
+  /** Paper has no click: the rows of a closed list print, and no title asks the reader to open it. */
+  function unfold() {
+    for (const list of main.querySelectorAll('.acc-details:not([open])')) {
+      list.open = true;
+      unfolded.push(list);
+    }
+    for (const title of main.querySelectorAll('.acc-details > summary, .sq-sc-more > summary')) {
+      const text = title.lastChild,
+        at = text && text.nodeType === 3 ? text.data.search(/\s*[—–·,(]*\s*\bshow\b/i) : -1;
+      if (at < 1) continue;
+      shownWords.push([text, text.data]);
+      text.data = text.data.slice(0, at);
+    }
+  }
+  function fold() {
+    for (const list of unfolded.splice(0)) list.open = false;
+    for (const [text, was] of shownWords.splice(0)) text.data = was;
+  }
   window.addEventListener('beforeprint', () => {
     if (body.classList.contains('dx-paper')) return;
     screenPage = page;
+    held = doc.activeElement; // a block that moves loses the focus
     body.dataset.dx = 'all';
     /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
     body.classList.add('dx-paper');
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
     lend();
+    unfold();
     window.dispatchEvent(new Event('resize'));
     fitCharts();
   });
   window.addEventListener('afterprint', () => {
     for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
+    fold();
     body.classList.remove('dx-paper');
     show(screenPage || page);
     window.dispatchEvent(new Event('resize'));
+    if (held && held !== body && held !== doc.activeElement && held.focus) held.focus({ preventScroll: true });
+    held = null;
   });
 
   if (!follow(location.hash, true)) show(has() ? HOME : FILES);

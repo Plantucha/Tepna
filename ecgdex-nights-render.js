@@ -298,6 +298,27 @@
     draw();
   }
 
+  /** The columns that stand beside the name of the night on one width of paper. */
+  const PAPER_COLS = 6;
+  /** Paper cannot scroll sideways, so a wide table prints in parts, and each part names its nights again. @param {any} box */
+  function fold(box) {
+    const whole = box && box.querySelector('table');
+    if (!whole) return;
+    const count = whole.rows[0].cells.length - 1;
+    if (count <= PAPER_COLS) return;
+    for (let at = 0; at < count; at += PAPER_COLS) {
+      const part = whole.cloneNode(true);
+      for (const row of part.rows) {
+        const cells = [...row.cells].slice(1);
+        /* A row of absent nights is one wide cell, and it stays in each part. */
+        if (cells.length !== count) row.cells[0].colSpan = Math.min(PAPER_COLS, count - at) + 1;
+        else cells.forEach((c, i) => (i < at || i >= at + PAPER_COLS) && c.remove());
+      }
+      whole.before(part);
+    }
+    whole.remove();
+  }
+
   /* The app keeps its list of recordings to itself. The page and the export both hand it to this one engine, so the
      page reads the list there. The engine gets the same list and its answer goes back unchanged. */
   function listen(cross) {
@@ -332,6 +353,7 @@
       mine = ['ntFrom', 'ntTo', 'ntGroup'].map((id) => [id, $(id).value]);
       for (const [id] of mine) $(id).value = '';
       draw();
+      fold($('ntTable'));
     });
     window.addEventListener('afterprint', () => {
       for (const [id, v] of mine || []) $(id).value = v;
@@ -348,5 +370,5 @@
     });
   }
 
-  window.ECGNights = { CHARTS, nightOf, dateOf, within, holes, joined, axis, LONG, widths, chart, apart, digitsOf, small, trends, tiles, table, take, draw, listen };
+  window.ECGNights = { PAPER_COLS, fold, CHARTS, nightOf, dateOf, within, holes, joined, axis, LONG, widths, chart, apart, digitsOf, small, trends, tiles, table, take, draw, listen };
 })();

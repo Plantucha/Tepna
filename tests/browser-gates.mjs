@@ -966,16 +966,24 @@ async function printCensus(page) {
     page.evaluate(() =>
       [...document.querySelectorAll('main [data-view], main .dx-print-title')].map((e) => `${e.id || e.textContent.slice(0, 20)}<${e.parentElement.id || e.parentElement.dataset.view || ''}`).join('|')
     );
-  await page.setViewportSize({ width: 1280, height: 900 }); // the report is printed from a desk screen
+  await page.setViewportSize({ width: 1680, height: 1200 }); // the report is printed from a desk screen
   await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
   const before = await order();
+  const lists = () => page.evaluate(() => [...document.querySelectorAll('main details > summary')].map((s) => `${s.parentElement.open} ${s.textContent}`).join('|'));
+  const listsBefore = await lists();
+  const focusFrom = await page.evaluate(() => {
+    const e = document.querySelector('main .tl-b');
+    if (e) e.focus();
+    return document.activeElement.id;
+  });
   /* The scale is read at once: the observer corrects it after the size changes here, and a real print gives it no time. */
   await page.evaluate(() => {
     window.dispatchEvent(new Event('beforeprint'));
     window.__printK = [...document.querySelectorAll('main svg.dx-fit')].map((s) => [s, parseFloat(s.style.getPropertyValue('--k'))]);
+    window.__printH = [...document.querySelectorAll('main canvas')].map((c) => [c, c.getBoundingClientRect().height, c.getBoundingClientRect().width]);
   });
   await page.emulateMedia({ media: 'print' });
-  await page.setViewportSize({ width: 794, height: 1123 }); // A4 at 96 px per inch
+  await page.setViewportSize({ width: 718, height: 1046 }); // A4 at 96 px per inch, inside the margins of the browser
   const r = await page.evaluate(() => {
     const main = document.querySelector('main'),
       drawn = (e) => e.getClientRects().length > 0,
@@ -990,6 +998,28 @@ async function printCensus(page) {
       const m = drawn(s) ? s.getScreenCTM() : null;
       if (m && Math.abs(m.d / k - 1) > 0.05) out.push(`a chart in ${s.closest('[id]').id} was measured at ${k} and prints at ${m.d.toFixed(2)}`);
     }
+    /* The letters of a canvas are part of its picture, so a canvas that changes its shape prints flat letters. */
+    for (const [c, h, w] of window.__printH) {
+      const b = c.getBoundingClientRect();
+      if (b.height && (Math.abs(b.height / h - 1) > 0.05 || Math.abs(b.width / w - 1) > 0.05))
+        out.push(`${c.id} was drawn at ${Math.round(w)} × ${Math.round(h)} and prints at ${Math.round(b.width)} × ${Math.round(b.height)}`);
+    }
+    for (const s of main.querySelectorAll('.acc-details > summary, .sq-sc-more > summary'))
+      if (drawn(s) && /\bshow\b/i.test(s.textContent)) out.push(`a title asks the reader to open a list: ${s.textContent.trim().slice(0, 40)}`);
+    for (const d of main.querySelectorAll('.acc-details:not([open])')) if (drawn(d)) out.push('a closed list prints without its rows');
+    /* One example night draws no table of nights, so a made-up table of 14 columns and one absent night stands in. */
+    if (window.ECGNights && window.ECGNights.fold) {
+      const cols = 14,
+        max = window.ECGNights.PAPER_COLS,
+        box = document.createElement('div'),
+        row = (t) => `<tr>${Array.from({ length: cols }, (_, i) => `<${t}>${i}</${t}>`).join('')}</tr>`;
+      box.innerHTML = `<table><thead>${row('th')}</thead><tbody>${row('td')}<tr><td colspan="${cols}">no night</td></tr></tbody></table>`;
+      window.ECGNights.fold(box);
+      const parts = [...box.querySelectorAll('table')],
+        seen = parts.flatMap((p) => [...p.rows[1].cells].slice(1).map((c) => c.textContent)).join();
+      if (seen !== Array.from({ length: cols - 1 }, (_, i) => i + 1).join() || parts.some((p) => p.rows[0].cells.length > max + 1 || p.rows[1].cells[0].textContent !== '0' || p.rows.length !== 3))
+        out.push(`the table of the nights prints the columns ${seen}`);
+    }
     return { out, charts: window.__printK.length };
   });
   if (!r.charts) faults.push('no chart to measure in the print');
@@ -997,6 +1027,9 @@ async function printCensus(page) {
   await page.emulateMedia({ media: null });
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   if ((await order()) !== before) faults.push('the screen does not get its order back after the print');
+  if ((await lists()) !== listsBefore) faults.push('a list does not close again after the print');
+  const focusTo = await page.evaluate(() => document.activeElement.id);
+  if (focusTo !== focusFrom) faults.push(`the focus moves from ${focusFrom} to ${focusTo || 'nothing'} in the print`);
   await page.setViewportSize(size);
   await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
   return faults;
