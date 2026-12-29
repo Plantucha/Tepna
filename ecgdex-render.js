@@ -1462,8 +1462,9 @@ window.evBadge = evBadge;
   // median-beat with delineation markers (P-QRS-T intervals)
   function medianBeatChart(mb, del) {
     const W = chartW(680),
+      phone = W < 600, // a phone draws larger labels, so the three interval rows stand further apart
       H = 316,
-      P = { l: 48, r: 16, t: 22, b: 72 };
+      P = { l: 48, r: 16, t: 22, b: phone ? 88 : 72 };
     const beat = mb.beat,
       L = beat.length;
     let ymn = Infinity,
@@ -1503,9 +1504,9 @@ window.evBadge = evBadge;
     ${del.qt != null ? vline(m.Tend, C.amber, 'Tend', true) : ''}
     ${dot(m.R, C.teal)}${del.tPresent ? dot(m.Tpk, C.amber) : ''}
     <path d="${path}" fill="none" stroke="${C.teal}" stroke-width="1.8" stroke-linejoin="round"/>
-    ${del.pr != null ? span(m.Pon, m.Qon, C.purple, 'PR ' + del.pr + ' ms', 20) : ''}
-    ${span(m.Qon, m.Joff, C.blue, 'QRS ' + del.qrsDur + ' ms' + (del.qrsSaturated ? ' (saturated)' : ''), 41)}
-    ${del.qt != null ? span(m.Qon, m.Tend, C.amber, 'QT ' + del.qt + ' ms', 62) : ''}
+    ${del.pr != null ? span(m.Pon, m.Qon, C.purple, 'PR ' + del.pr + ' ms', phone ? 22 : 20) : ''}
+    ${span(m.Qon, m.Joff, C.blue, 'QRS ' + del.qrsDur + ' ms' + (del.qrsSaturated ? ' (saturated)' : ''), phone ? 49 : 41)}
+    ${del.qt != null ? span(m.Qon, m.Tend, C.amber, 'QT ' + del.qt + ' ms', phone ? 76 : 62) : ''}
   </svg><div class="mb-key" style="display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--text2);margin-top:4px">${del.pr != null ? `<span>${evBadge('PR interval')}PR interval</span>` : ''}<span>${evBadge('QRS duration')}QRS duration</span>${del.qt != null ? `<span>${evBadge('QT')}QT</span>` : ''}</div>`;
   }
 

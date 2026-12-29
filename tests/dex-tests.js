@@ -215731,6 +215731,72 @@
       T.eq('7 · the shell opens a page that has no export menu, no report button and no state word', openPage(shell), 'Whole Night · night');
       var need = shell.replace("if ($('dxReady')) ", '');
       T.ok('7 · PLANT · a shell that needs the state word stops there', need !== shell && /^stopped: /.test(openPage(need)));
+      /* 7b · The text of a chart keeps one size on the screen: the shell writes the scale of each chart. */
+      function fitted(code) {
+        var none = function () {};
+        var link = {
+          dataset: { page: 'night' },
+          classList: { contains: () => false },
+          querySelector: () => ({ textContent: 'Whole Night' }),
+          getAttribute: () => '#s',
+          hasAttribute: () => true,
+          setAttribute: none,
+          removeAttribute: none
+        };
+        var chart = function (d, words, cls) {
+          var c = {
+            k: '',
+            cls: cls || '',
+            querySelector: () => (words ? {} : null),
+            getBoundingClientRect: () => ({ width: d * 460 }),
+            getScreenCTM: () => ({ d: d }),
+            viewBox: { baseVal: { width: 460 } }
+          };
+          c.classList = { contains: (x) => c.cls === x, add: (x) => (c.cls = x) };
+          c.style = { getPropertyValue: () => c.k, setProperty: (n, v) => (c.k = v) };
+          return c;
+        };
+        var charts = [chart(0.725, true), chart(1.95, true), chart(0, true), chart(1, false), chart(1, true, 'hv-one')];
+        var calls = [];
+        var watched = [];
+        var main = { querySelectorAll: (q) => (/^svg/.test(q) ? charts : []), contains: () => false };
+        var ids = { dxTitle: { textContent: '' }, dxEmpty: { dataset: {}, hidden: false, replaceChildren: none, contains: () => false } };
+        var doc = {
+          body: { dataset: {}, classList: { contains: () => false } },
+          getElementById: (id) => ids[id] || null,
+          querySelector: (q) => (q === 'main' ? main : { dataset: { home: 'night', files: 'night' } }),
+          querySelectorAll: (q) => (/data-page/.test(q) ? [link] : []),
+          addEventListener: none
+        };
+        function Watch(cb) {
+          calls.push(cb);
+          this.observe = none;
+        }
+        function Size() {
+          this.observe = (c) => watched.push(charts.indexOf(c));
+        }
+        new Function('window', 'document', 'location', 'MutationObserver', 'ResizeObserver', 'setTimeout', code)({ addEventListener: none }, doc, { hash: '' }, Watch, Size, (cb) => cb());
+        calls[0]([]);
+        calls[0]([]);
+        return charts.map((c) => c.k || '—').join(' ') + ' · watched ' + watched.join(' ');
+      }
+      T.eq('7b · each chart with text takes its scale, and a chart on a closed page waits for its size', fitted(shell), '0.725 1.95 — — — · watched 0 1 2 4');
+      var noScale = shell.replace("svg.style.setProperty('--k', text);", '');
+      T.ok('7b · PLANT · a shell that writes no scale is found', noScale !== shell && /^— — /.test(fitted(noScale)));
+      var sheet = ((env.docs || {})['dex-ui.css'] || (env.sources || {})['dex-ui.css'] || '').replace(/\/\*[\s\S]*?\*\//g, '');
+      var textRule = (t) =>
+        /:root \{ --chart-fs: 11px; \}\s*@media \(max-width: 720px\) \{ :root \{ --chart-fs: 12px; \} \}/.test(t) &&
+        /text \{ font-size: calc\(var\(--chart-fs\) \/ var\(--k, 1\)\) !important; \}/.test(t);
+      T.ok('7b · the sheet gives 11 px, and 12 px on a phone', textRule(sheet));
+      T.ok('7b · PLANT · a phone size of 9 px is found', !textRule(sheet.replace('--chart-fs: 12px', '--chart-fs: 9px')));
+      var solid = (t) => /\.mobile-nav, body\.light \.mobile-nav \{[^}]*background: var\(--surface\);[^}]*border-top: 1px solid var\(--border2\);/.test(t);
+      T.ok('7b · the phone menu is solid and has a line on top', solid(sheet));
+      T.ok('7b · PLANT · a menu with no line is found', !solid(sheet.replace('border-top: 1px solid var(--border2);', '')));
+      /* The lowest value stands on the axis, and the x labels stand one line below it. */
+      var low = P.lineChart(pts, '#fff', { H: 150 });
+      var yLow = +(low.match(/y="([\d.]+)"[^>]*>1<\/text>/) || [])[1];
+      var yX = +(low.match(/class="lc-x"[^>]* y="([\d.]+)"/) || [])[1];
+      T.ok('7b · the lowest value stands clear of the first x label', yX - yLow >= 17, yLow + ' and ' + yX);
       /* 8 · Lanes and pages that ECGDex does not have: an angle, a fixed scale, a reason that the app does not
          give, a sensor that was off, a page with one canvas, and a card with no extra part. */
       function lanes(code) {
@@ -216601,7 +216667,7 @@
       T.ok('3 · PLANT · a label step that forgets the unit is found', stops(app.replace('(unit || 1) * 60, most', '60, most')).join() !== stops(app).join());
       T.eq(
         '3 · the five charts of the page that draw their own axis ask for these steps',
-        [(app.match(/UI\.axisStops\(/g) || []).length, ((env.sources || {})['ecgdex-render.js'].match(/axisStops\(xmn/g) || []).length],
+        [(app.match(/UI\.axisStops\(/g) || []).length, (((env.sources || {})['ecgdex-render.js'] + (env.sources || {})['dex-parts-render.js']).match(/axisStops\(xmn/g) || []).length],
         [3, 3]
       );
       T.ok(

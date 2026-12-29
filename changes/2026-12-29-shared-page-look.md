@@ -15,6 +15,11 @@ The look of ECGDex is now in shared files. The other apps can take the same fram
 - The number cards of a page have one height and one padding.
 - The title line also shows the analysed time.
 - The panel that follows the blue line has a thin blue border.
+- The text of each chart has one size: 11 px, and 12 px on a phone. The lowest value stands clear of the first time.
+- The phone menu has a solid background and a line on top.
+- The light theme has clearer card borders, a pale plot surface, and darker traces and cursor.
+- The header buttons have one height and stand in three groups.
+- The marks of a legend have one width. The spaces between cards and sections are even.
 
 `dex-ui.css` holds the colors, the frame, the menu, the cards, the tables and the evidence words. It also has the rules for a phone and for print. `ecgdex-workstation.css` keeps the rules that only ECGDex needs.
 

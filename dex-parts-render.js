@@ -137,7 +137,7 @@
     opts = opts || {};
     const W = chartW(opts.W || 680),
       H = opts.H || 150,
-      P = { l: opts.yfmt ? (W < 600 ? 80 : 62) : 46, r: 14, t: 14, b: 24 }, // a phone draws larger labels
+      P = { l: opts.yfmt ? (W < 600 ? 80 : 62) : 46, r: 14, t: 14, b: W < 600 ? 30 : 26 }, // a phone draws larger labels
       n = pts.length;
     if (!n) return '';
     let ymn = opts.ymn != null ? opts.ymn : Infinity,
@@ -236,7 +236,7 @@
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${COLORS.axis}"/>
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${COLORS.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymx) : ymx.toFixed(0)}</text>
-    <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${COLORS.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymn) : ymn.toFixed(0)}</text>
+    <text x="${P.l - 6}" y="${sy(ymn).toFixed(1)}" fill="${COLORS.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymn) : ymn.toFixed(0)}</text>
     ${xt.map((t) => `<text class="lc-x" x="${sx(t.x).toFixed(1)}" y="${H - 7}" fill="${COLORS.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${t.label}</text>`).join('')}
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>

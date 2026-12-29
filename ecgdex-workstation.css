@@ -66,14 +66,13 @@ svg [stroke="#6F8096"] { stroke: var(--dim); }
 svg [fill="#6F8096"] { fill: var(--dim); }
 
 main #medianBeatBody span > .ev { margin-right: 6px; }
-@media (min-width: 1081px) { main :is(#trendBody, #hvTrendBody) svg[viewBox^="0 0 6"] text { font-size: 13px; } }
 #ecgCanvas, body.light #ecgCanvas {
   height: clamp(220px, 18vw, 300px); background: var(--well);
   border: 1px solid var(--border); border-radius: 9px; cursor: crosshair;
 }
 #ecgMini { background: var(--well); border: 1px solid var(--border); border-radius: 7px; }
 /* ── The timeline of the night: its colors and its places on the page ── */
-#nightTl, #slNight { margin: 0 0 12px; padding: 12px 14px; }
+#nightTl, #slNight { margin: 0 0 20px; padding: 12px 14px; }
 #slNight .card-h { margin-bottom: 26px; }
 /* The heart rate has one color on the page. Amber stands for a warning. */
 #cvhrBody svg > path[stroke-width="1.5"], #cvhrBody svg > polyline { stroke: var(--teal); }
@@ -88,7 +87,7 @@ main #medianBeatBody span > .ev { margin-right: 6px; }
   #hypnoCard > .sleep-stats { flex-direction: column; align-content: start; gap: 14px; }
 }
 .tl-plot.c-surge { --c: var(--surge); }
-.tl-bar.surge.key { position: static; display: inline-block; width: 3px; height: 11px; margin-right: 6px; vertical-align: -1px; background: var(--surge); }
+.tl-bar.surge.key { position: static; display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px; background: linear-gradient(var(--surge), var(--surge)) center / 3px 100% no-repeat; }
 #ecgLanes { display: block; width: 100%; height: 104px; margin: 6px 0; cursor: pointer; }
 #ecgCanvas { display: block; }
 #ecgMini { height: 34px; }
@@ -184,25 +183,22 @@ body.light #heroTop span[style*="--text3"] { color: #465a70 !important; }
 body.light [id*="hip"] span { color: #465a70 !important; }
 body.light main > button { color: var(--red) !important; }
 
-/* The half-width chart, whose own label size falls under 11 px on a wide screen. */
-#medianBeatBody svg text { font-size: 14.4px; }
 #medianBeatBody svg { overflow: visible; margin-bottom: 10px; }
 @media (max-width: 720px) {
   #nightTl { padding: 10px; }
+  /* The lowest value and the first hour of the device chart share a corner. */
+  main .card svg[viewBox="0 0 460 160"] text[text-anchor="middle"] { transform: translateY(4px); }
   .ov-beat-svg { max-height: 190px; }
   #ecgCanvas, body.light #ecgCanvas { height: 235px; }
   .ov-poinc svg { overflow: visible; }
   #medianBeatBody svg text[text-anchor="middle"] { transform: none; }
-}
-@media (max-width: 720px) {
-  main #sqDriftCard svg[viewBox^="0 0 6"] text { font-size: 18px !important; }
 }
 /* The ring and its seconds stay, because they carry the time left. The sweep and the small turning rings are decoration. */
 @media (prefers-reduced-motion: reduce) {
   .ld-tile::after, .ld-c::after, .ld-spin, .ld-wait { animation: none; }
 }
 #ectopyBody .q-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#heroTop { gap: 12px !important; margin: 0 0 12px !important; }
+#heroTop { gap: 16px !important; margin: 0 0 20px !important; }
 #heroTop .readiness-hero, #heroTop .proj-card { border-radius: 8px; }
 #heroTop .proj-card { justify-content: space-between; }
 #heroTop .proj-header .ic { color: var(--teal); }
@@ -217,7 +213,7 @@ main .acc-posture-label > .ev { margin: 0; }
 }
 
 .pc-basis { display: block; margin-top: 3px; color: var(--text3); }
-.acc-two { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 7fr); gap: 12px; align-items: start; }
+.acc-two { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 7fr); gap: 16px; align-items: start; }
 .acc-two svg { display: block; padding: 6px 4px 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--well); }
 .hx-info-h .ev { margin-right: 6px; }
 #tblBody td:first-child { white-space: nowrap; }
@@ -236,7 +232,7 @@ main .acc-two svg[viewBox] text { font-size: 10px !important; }
 }
 
 /* ── HR Variability: one joined card, then the charts, then one table for each group of numbers ── */
-#heroTop { margin-bottom: 12px; }
+#heroTop { margin-bottom: 20px; }
 #heroTop .readiness-hero { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2.2fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 28px; min-height: 0; padding: 18px 20px; text-align: left; align-items: start; justify-items: start; background: var(--surface); }
 #heroTop .readiness-hero::before { display: none; }
 #heroTop .readiness-hero > * { grid-column: 1; margin: 0; }
@@ -264,7 +260,7 @@ main .acc-two svg[viewBox] text { font-size: 10px !important; }
 .hv-p { margin: 8px 0 0; color: var(--text3); font-size: 11.5px; }
 .hv-pc { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
 .hv-g { align-items: start; }
-.hv-g > div:not(.card) { display: grid; gap: 12px; min-width: 0; }
+.hv-g > div:not(.card) { display: grid; gap: 16px; min-width: 0; }
 .hv-g > div:not(.card) > .card { margin: 0; }
 
 .hv-t { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -308,7 +304,7 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
 }
 
 /* ── Beats & Rhythm: the map of the night and the beat charts ── */
-#btNight { margin: 12px 0; }
+#btNight { margin: 0 0 20px; }
 .bt-map { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
 .bt-n { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; font-weight: 600; color: var(--text2); }
 .bt-n small { flex-basis: 100%; font-weight: 400; color: var(--text3); font-size: 11px; }

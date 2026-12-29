@@ -177,6 +177,29 @@
     ageNote();
   }
 
+  /* ── Chart text. A chart is scaled to its card, so its text needs the scale to keep one size on the screen.
+     The ring keeps its own sizes, and HR Variability sizes its own charts (`hv-one`). ── */
+  function fit(svg) {
+    const m = svg.getBoundingClientRect().width > 0 ? svg.getScreenCTM() : null,
+      k = m ? m.d : 0;
+    if (!(k > 0) || svg.classList.contains('hv-one')) return; // no width on a hidden page: the observer calls again
+    const text = String(Math.round(k * 1000) / 1000);
+    if (svg.style.getPropertyValue('--k') === text) return;
+    svg.classList.add('dx-fit');
+    svg.style.setProperty('--k', text);
+  }
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver((list) => list.forEach((e) => fit(e.target))) : null;
+  const seenCharts = new WeakSet();
+  function fitCharts() {
+    for (const svg of main.querySelectorAll('svg[viewBox]:not(.ov-ring)')) {
+      if (!svg.querySelector('text')) continue;
+      fit(svg);
+      if (!sizes || seenCharts.has(svg)) continue;
+      seenCharts.add(svg);
+      sizes.observe(svg);
+    }
+  }
+
   let was = { data: has(), load: loading() };
   function changed() {
     const now = { data: has(), load: loading() };
@@ -193,6 +216,7 @@
     if (now.data && !before.data && page === FILES) show(HOME);
     if (!now.data && before.data && !now.load) show(FILES);
     refresh();
+    fitCharts();
   }
   let queued = false;
   function queue() {
@@ -216,6 +240,7 @@
     body.dataset.dx = 'all';
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
     window.dispatchEvent(new Event('resize'));
+    fitCharts();
   });
   window.addEventListener('afterprint', () => {
     show(screenPage || page);
