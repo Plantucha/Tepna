@@ -309,6 +309,7 @@ a.tl-name:hover { color: var(--text); }
   background-image: repeating-linear-gradient(45deg, var(--text4) 0 1.5px, transparent 1.5px 6px);
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
+.tl-why { position: absolute; top: 0; bottom: 0; }
 .tl-bar.low.key { position: static; display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px; }
 /* The line leaves the scale here: it stays at the edge, and the mark tells where. */
 .tl-cut { position: absolute; z-index: 1; height: 3px; min-width: 3px; background: var(--amber); }

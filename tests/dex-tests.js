@@ -215614,6 +215614,56 @@
       T.ok('4 · the parts call no analysis part and write to no element', !/ECGDSP|DexClock|SignalOrchestrate|innerHTML|getElementById|\bfetch\(/.test(bare(parts)));
     });
 
+    group('Shared page parts — touching left-out windows are one hatch, and all hatches lean one way', 'dex-timeline · dex-parts · dex-ui.css · shared · absence', function (T) {
+      var src = (env.sources || {})['dex-timeline-render.js'] || '',
+        css = (env.docs || {})['dex-ui.css'] || (env.sources || {})['dex-ui.css'] || '',
+        P = env.DexParts;
+      T.ok('control · the three files were read', src.length > 5000 && css.length > 5000 && !!P && typeof P.hatchDef === 'function', src.length + ' ' + css.length);
+      if (!src || !P) return;
+      function draw(code, list, view) {
+        var w = { DexParts: P };
+        new Function('window', 'document', code)(w, { getElementById: () => null, body: null });
+        return w.DexTimeline.hatches(list, view || { a: 0, b: 100 }, (c) => String(c), 'Left out');
+      }
+      var hatches = (h) => (h.match(/class="tl-hatch"/g) || []).length,
+        tips = (h) => (h.match(/title="[^"]*"/g) || []).map((t) => t.slice(17, -1)).join('|');
+      function facts(code) {
+        var same = draw(code, [
+            { a: 20, b: 30, reason: 'x' },
+            { a: 10, b: 20, reason: 'x' },
+            { a: 30.006, b: 40, reason: 'x' }
+          ]),
+          two = draw(code, [
+            { a: 10, b: 30, reason: 'x' },
+            { a: 30, b: 50, reason: 'y' }
+          ]),
+          apart = draw(code, [
+            { a: 10, b: 20, reason: 'x' },
+            { a: 20.5, b: 30, reason: 'x' }
+          ]),
+          cut = draw(code, [{ a: 10, b: 30, reason: 'x' }], { a: 20, b: 40 });
+        return {
+          same: hatches(same) + ' ' + tips(same) + ' ' + /left:10\.000%;width:30\.000%/.test(same),
+          two: hatches(two) + ' ' + tips(two) + ' ' + /"tl-hatch" style="left:10\.000%;width:40\.000%"/.test(two) + ' ' + (two.match(/left:(0|50)\.000%;width:50\.000%/g) || []).length,
+          apart: hatches(apart) + ' ' + tips(apart),
+          cut: hatches(cut) + ' ' + /left:0\.000%;width:50\.000%/.test(cut)
+        };
+      }
+      var f = facts(src);
+      T.eq('touching windows of one reason are one hatch with one tip, in any order', f.same, '1 x true');
+      T.eq('touching windows of two reasons are one hatch, and each reason keeps its tip and its part', f.two, '1 x|y true 2');
+      T.eq('CONTROL · half a second with a value between two windows keeps two hatches', f.apart, '2 x|x');
+      T.eq('CONTROL · a zoomed view cuts the hatch at its edge', f.cut, '1 true');
+      T.eq('no window gives no hatch', draw(src, []), '');
+      var plant = src.replace('if (!run || a - run.b > 0.01)', 'if (true)');
+      T.ok('PLANT · one hatch for each window is found', plant !== src && facts(plant).same !== f.same && facts(plant).two !== f.two);
+      var lost = src.replace('else run.parts.push({ a, b, reason: s.reason });', '');
+      T.ok('PLANT · a second reason that is lost is found', lost !== src && facts(lost).two !== f.two);
+      /* A CSS gradient at +45deg draws stripes that lean to the left. An SVG bar needs a turn of -45 for the same. */
+      T.ok('the hatch of the time line leans to the left', /\.tl-hatch \{[^}]*repeating-linear-gradient\(45deg/.test(css));
+      T.ok('the hatch of a chart leans to the left too', /patternTransform="rotate\(-45\)"/.test(P.hatchDef('q')), P.hatchDef('q'));
+    });
+
     /* THE SHARED TIME LINE (2026-12-29). Each Dex app draws its night with it, so these legs give it a made-up
        app: three lanes, one hole, and a reason for the hole. */
     group('Shared page parts — the time line hatches each hole with its reason, and each chart has a spoken label', 'dex-timeline · dex-parts · shared · absence', function (T) {

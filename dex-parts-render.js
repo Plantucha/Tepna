@@ -116,8 +116,9 @@
     }
     return out.filter((o) => o.b > o.a);
   }
+  /* The stripes lean to the left, as those of the time line (`.tl-hatch` in dex-ui.css) do. */
   const hatchDef = (id) =>
-    `<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="6" fill="${COLORS.dim}" fill-opacity=".6"/></pattern>`;
+    `<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="1.6" height="6" fill="${COLORS.dim}" fill-opacity=".6"/></pattern>`;
   const LEFT_OUT = 'left out of the analysis',
     capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   /* `why` is the text of the app for the hatching, for the tip and the note. Escape file text. */

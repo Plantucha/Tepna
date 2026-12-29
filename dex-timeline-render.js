@@ -64,15 +64,32 @@
 
   // ── drawing: these parts hold no state ───────────────────────────────────
   const pct = (f) => (f * 100).toFixed(3) + '%';
+  /** One hatch for each run of stretches that touch, so that its stripes show no seam. Each reason in it keeps its own tip.
+      A window start is kept to 0.0001 minute, so two ends that differ by less than 0.01 s touch. */
   function hatches(list, v, why, head) {
-    let h = '';
-    for (const s of list) {
+    const runs = [];
+    for (const s of list.slice().sort((x, y) => x.a - y.a)) {
       const a = Math.max(v.a, s.a),
         b = Math.min(v.b, s.b);
       if (!(b > a)) continue;
-      h += `<i class="tl-hatch" title="${head}: ${why(s.reason)}" style="left:${pct((a - v.a) / (v.b - v.a))};width:${pct((b - a) / (v.b - v.a))}"></i>`;
+      const run = runs[runs.length - 1],
+        last = run && run.parts[run.parts.length - 1];
+      if (!run || a - run.b > 0.01) runs.push({ a, b, parts: [{ a, b, reason: s.reason }] });
+      else {
+        if (last.reason === s.reason) last.b = Math.max(last.b, b);
+        else run.parts.push({ a, b, reason: s.reason });
+        run.b = Math.max(run.b, b);
+      }
     }
-    return h;
+    const at = (p, from, span) => `title="${head}: ${why(p.reason)}" style="left:${pct((p.a - from) / span)};width:${pct((p.b - p.a) / span)}"`;
+    return runs
+      .map((run) => {
+        const span = v.b - v.a;
+        if (run.parts.length === 1) return `<i class="tl-hatch" ${at(run.parts[0], v.a, span)}></i>`;
+        const tips = run.parts.map((p) => `<i class="tl-why" ${at(p, run.a, run.b - run.a)}></i>`).join('');
+        return `<i class="tl-hatch" style="left:${pct((run.a - v.a) / span)};width:${pct((run.b - run.a) / span)}">${tips}</i>`;
+      })
+      .join('');
   }
   /** The value range of a lane over the whole night, so that a zoom does not change the scale. */
   function range(ys) {
@@ -510,5 +527,5 @@
     return { open, setTime, time: () => S.sec, second, bindSecond };
   }
 
-  window.DexTimeline = { create, clock, gaps, at, counts, plot, reasonText };
+  window.DexTimeline = { create, clock, gaps, hatches, at, counts, plot, reasonText };
 })();
