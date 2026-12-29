@@ -78,7 +78,8 @@ def test_the_runtime_answer_reads_utf_8_and_prints_each_line(tmp_path, monkeypat
     p.write_bytes("# § a comment\naa>=2\n".encode())
     seen = []
     monkeypatch.setattr(D, "runtime_lines", lambda text: seen.append(text) or ["one", "two"])
-    monkeypatch.setattr(D, "open", lambda f, **kw: open(f, **{"encoding": "ascii", **kw}), raising=False)
+    # A host whose locale is ASCII: no encoding, and `None`, both mean the locale.
+    monkeypatch.setattr(D, "open", lambda f, encoding=None: open(f, encoding=encoding or "ascii"), raising=False)
     assert D.runtime_main(str(p)) == 0
     assert seen == ["# § a comment\naa>=2\n"] and capsys.readouterr().out == "one\ntwo\n"
 
