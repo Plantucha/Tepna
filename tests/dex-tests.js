@@ -216155,8 +216155,9 @@
       /* The labels stand on the full clock steps. A recording with no clock keeps even steps from edge to edge. */
       var hv = {};
       new Function('window', 'document', (env.docs || {})['ecgdex-hrv-render.js'] || '')(hv, { getElementById: () => null, body: null });
+      var NIGHTX = (s) => new Function('window', fn(s, 'function _fmtEpochClock(') + '\n' + fn(s, 'function nightX(') + '\n return nightX;')(hv);
       var STOPS = function (s, r, a, b, unit) {
-        var f = new Function('window', fn(s, 'function _fmtEpochClock(') + '\n' + fn(s, 'function nightX(') + '\n return nightX;')(hv)(r, (v) => v.toFixed(0) + 'm', unit);
+        var f = NIGHTX(s)(r, (v) => v.toFixed(0) + 'm', unit);
         return env.ECGUI.axisStops(a, b, 620, f)
           .map((t) => t.label)
           .join(' ');
@@ -216165,6 +216166,20 @@
       var stops = (s) => [STOPS(s, night8, 0, 480), STOPS(s, night8, 0, 8, 60), STOPS(s, night8, 0, 28800, 1 / 60)];
       T.eq('3 · the labels of a night stand on full hours, for each unit', stops(app), Array(3).fill('23:00 00:00 01:00 02:00 03:00 04:00 05:00 06:00'));
       T.eq('3 · a short recording keeps even steps from edge to edge', STOPS(app, { longRec: false, t0Ms: night8.t0Ms }, 0, 50), '0m 10m 20m 30m 40m 50m');
+      /* The label 23:00 stands 29 minutes after a start at 22:31. */
+      var place = (s) => env.ECGUI.axisStops(0, 480, 620, NIGHTX(s)(night8, String))[0].x;
+      T.eq('3 · the first label stands at its own minute', place(app), 29);
+      T.ok('3 · PLANT · a start that moved by ten minutes is found', place(app.replace('clockTicks(r.t0Ms,', 'clockTicks(r.t0Ms + 6e5,')) !== 29);
+      T.ok(
+        '3 · a line chart writes the full hours of its night axis',
+        />23:00<[^]*>00:00</.test(
+          env.ECGUI.lineChart(
+            [0, 240, 480].map((x) => ({ x: x, y: x })),
+            '#fff',
+            { xfmt: NIGHTX(app)(night8, String) }
+          )
+        )
+      );
       T.ok('3 · PLANT · a label step that forgets the unit is found', stops(app.replace('(unit || 1) * 60, most', '60, most')).join() !== stops(app).join());
       T.eq(
         '3 · the five charts of the page that draw their own axis ask for these steps',
