@@ -21,6 +21,7 @@ import capture
 def _link(**kw: Any) -> capture._OxyiiLink:
     """A context with every field None but the ones a test names. The handlers read what they read."""
     base: dict[str, Any] = {f.name: None for f in dataclasses.fields(capture._OxyiiLink)}
+    base["_auth_payload"] = [None]  # the ring sent no login reply
     base.update(kw)
     return capture._OxyiiLink(**base)
 
