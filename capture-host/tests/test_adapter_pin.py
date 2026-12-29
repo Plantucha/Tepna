@@ -336,8 +336,8 @@ def _spy_resolver(monkeypatch):
     """Replace `capture.resolve_adapter` and return the list of calls it saw."""
     seen = []
 
-    async def spy(spec, *, fallback=None, label="configured adapter"):
-        seen.append({"spec": spec, "fallback": fallback, "label": label})
+    async def spy(spec, *, fallback=None, label="configured adapter", spare=None):
+        seen.append({"spec": spec, "fallback": fallback, "label": label, "spare": spare})
         return "hciSPY"
 
     monkeypatch.setattr(capture, "resolve_adapter", spy)
@@ -352,10 +352,12 @@ def test_both_adapter_paths_DELEGATE_to_the_one_resolver(monkeypatch):
 
     assert _run(capture.adapter_hci()) == "hciSPY"
     assert _run(capture._resolve_cpap_adapter("hci1")) == "hciSPY"
+    assert _run(capture._resolve_cpap_adapter("hci1", capture._cpap_free_radio)) == "hciSPY"
 
     assert seen == [
-        {"spec": None, "fallback": _PIN_MAC, "label": "configured adapter"},
-        {"spec": "hci1", "fallback": None, "label": "CPAP adapter"},
+        {"spec": None, "fallback": _PIN_MAC, "label": "configured adapter", "spare": None},
+        {"spec": "hci1", "fallback": None, "label": "CPAP adapter", "spare": None},
+        {"spec": "hci1", "fallback": None, "label": "CPAP adapter", "spare": capture._cpap_free_radio},
     ], "both paths must reach `resolve_adapter`, and each must carry its own fallback and label"
 
 
