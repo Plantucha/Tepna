@@ -233,6 +233,8 @@
   const PI_ABSENT_MIN_SEC = 2;
   /* The fewest accepted pulses a perfusion index can rest on (Tern #30920, point 6). */
   const PI_MIN_PULSES = 4;
+  // The shortest left-out stretch that stops the perfusion line of the page: one window of that line.
+  const PI_LEFT_OUT_SEC = 60;
   /* THE STRETCHES WITH LIGHT AND NO ACCEPTED PULSE (Tern #30920, points 2 and 3). `feet` holds the
      start sample of each accepted pulse, in order. A stretch starts one median interval after the
      last accepted pulse, and it ends at the start of the next one. The part before the first pulse
@@ -9735,6 +9737,22 @@
       _piSkip = _piLost ? _piLost.slice() : new Uint8Array(raw.length);
       for (const sp of noPulseStretches(_piFeet, raw.length, PPG_BEAT_GAP_SEC * rec.fs)) _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
     }
+    /* The stretches of 60 s or longer that the index leaves out, in seconds of the file. The page stops its
+       perfusion line at each one (Tern #31062). The list is not in the export. */
+    /** @type {Array<{a: number, b: number}>} */
+    const perfusionLeftOut = [];
+    if (_piSkip && rec.relSec) {
+      let from = -1;
+      for (const [i, v] of _piSkip.entries()) {
+        if (v && from < 0) from = i;
+        const end = v ? (i === _piSkip.length - 1 ? i : -1) : i - 1;
+        if (from < 0 || end < 0) continue;
+        const a = rec.relSec[from],
+          b = rec.relSec[Math.min(end, rec.n - 1)];
+        if (b - a >= PI_LEFT_OUT_SEC) perfusionLeftOut.push({ a, b });
+        from = -1;
+      }
+    }
     /* The index of one span over the published mask. `out.reason` names a refusal for too few pulses:
        a noise floor has a deviation too, and it is not a pulse. */
     const perfWindow = (t0Sec, t1Sec, out) => {
@@ -10805,6 +10823,7 @@
       perfusionIndexReason: _piRec == null ? _piRecOut.reason || 'no-finite-sample' : null,
       perfusionIndexSpanSec: _piCover.spanSec,
       perfusionIndexCoveredSec: _piCover.coveredSec,
+      perfusionLeftOut,
       // MET-10a · the per-epoch perfusion-index percentiles, their population and the null's cause
       piP5Pct: piPercentileReason ? null : _piQ(0.05),
       piP50Pct: piPercentileReason ? null : _piQ(0.5),

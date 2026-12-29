@@ -984,11 +984,19 @@ import { PPGUI } from './ppgdex-render.js';
     if (el) el.innerHTML = html;
   }
 
-  /** A line stops at each hole of the recording: an empty point goes in at the middle of the hole. */
-  function holesCut(pts, r) {
-    const cuts = window.PPGNight ? window.PPGNight.holes(r).map((h) => ({ a: h.a / 60, b: h.b / 60 })) : [];
-    /* A series that already holds an empty point in the hole breaks there by itself. */
-    const add = cuts.filter((h) => !pts.some((p) => !Number.isFinite(p.y) && p.x > h.a - 2 && p.x < h.b + 2)).map((h) => ({ x: (h.a + h.b) / 2, y: null }));
+  /** A line stops at each hole of the recording: an empty point goes in at the middle of the hole.
+      `more` holds other stretches, in seconds of the file, where this line must also stop. */
+  function holesCut(pts, r, more) {
+    const cuts = (window.PPGNight ? window.PPGNight.holes(r) : []).concat(more || []);
+    /* The line crosses a hole only when the point before its middle and the point after it both have a value. */
+    const add = cuts
+      .map((h) => (h.a + h.b) / 120)
+      .filter((mid) => {
+        const before = pts.reduce((q, p) => (p.x <= mid && (!q || p.x > q.x) ? p : q), null),
+          after = pts.reduce((q, p) => (p.x > mid && (!q || p.x < q.x) ? p : q), null);
+        return before && after && Number.isFinite(before.y) && Number.isFinite(after.y);
+      })
+      .map((mid) => ({ x: mid, y: null }));
     return add.length ? pts.concat(add).sort((p, q) => p.x - q.x) : pts;
   }
 
@@ -1100,7 +1108,8 @@ import { PPGUI } from './ppgdex-render.js';
         /* A window with fewer than four clean pulses is mostly a part of a gap, and its index is the light of
            the gap. The analysis names that window, so the line takes no point there (Kestrel #30876). */
         m.perWindow.map((w) => ({ x: startMin + w.tMin, y: w.pi != null && w.reason !== 'under-four-clean-pulses' ? w.pi : null })),
-        r
+        r,
+        r.perfusionLeftOut
       );
       const nMeasured = (pts) => pts.filter((p) => Number.isFinite(p.y)).length;
       let html = '';

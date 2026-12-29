@@ -12,6 +12,7 @@ The perfusion index of PpgDex rests only on light with an accepted pulse in it.
 - The index of the record, of each 5-minute window and of the pulse shape leave out the same samples.
 - The page names the covered time when it is less than the time that was read, and it says why an index is absent.
 - The contact verdict of the ring reads the light as before.
+- The perfusion line through the night stops at each stretch of 60 seconds or longer that the index leaves out.
 - The movement grid now ends at the last analysed sample. Before, a cut start or lost signal made it end too early, and the last pulses then had a movement of 0.
 - The export names the start of its pulse-shape windows: `perWindowStartSec` is the time from `startEpochMs` to minute 0 of the windows, in seconds.
 

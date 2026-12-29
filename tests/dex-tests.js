@@ -95160,6 +95160,35 @@
       var ring = run(zero, zero, 'finger', true);
       T.eq('a finger record with no accepted pulse keeps its contact verdict', JSON.stringify([ring.perfusionIndex, ring.hrvRefusal]), '[null,"no-pulse-contact"]');
 
+      /* The page stops the perfusion line at a long stretch with no pulse, also when the two windows that share
+         the stretch both have a value (Tern #31062). */
+      var app = (env.sources || {})['ppgdex-app.js'] || '',
+        hAt = app.indexOf('  function holesCut('),
+        mAt = app.indexOf('  function renderMorph(r) {');
+      T.ok('control · holesCut and renderMorph were read', hAt > 0 && mAt > 0);
+      if (hAt > 0 && mAt > 0) {
+        var NW = { PPGNight: { holes: () => [] } },
+          lines = {},
+          els = {};
+        var cutter = new Function('window', app.slice(hAt, app.indexOf('\n  }\n', hAt) + 4) + '\nreturn holesCut;')(NW);
+        var long = run(within(250, 346, 0, 1), zero, null, true);
+        new Function('$', 'UI', 'evBadge', 'holesCut', app.slice(mAt, app.indexOf('\n  function renderMotion(', mAt)) + '\nreturn renderMorph;')(
+          (id) => els[id] || (els[id] = { style: {}, innerHTML: '' }),
+          { lineChart: (pts, _c, o) => ((lines[o.label.split(' ')[0]] = pts), ''), COLORS: {}, timeX: () => null },
+          () => '',
+          cutter
+        )({ relSec: long.relSec, perfusionLeftOut: long.perfusionLeftOut, morph: { delin: null, medianBeat: null, perWindow: long.morph.perWindow } });
+        var near = (l) => (l || []).filter((p) => p.x > 3.5 && p.x < 5.5).map((p) => (p.y == null ? 'break' : 'value'));
+        T.eq('one long stretch is on the list, with its margin', JSON.stringify(long.perfusionLeftOut.map((h) => [Math.abs(h.a - 244) < 2, Math.abs(h.b - 352) < 2])), '[[true,true]]');
+        T.eq('two windows with a value have one break between them', near(lines.Perfusion).join(), 'value,break,value');
+        T.ok('the list goes to the perfusion line only', !(lines.Augmentation || []).some((p) => p.y == null && p.x > 4 && p.x < 5), JSON.stringify(lines.Augmentation || null));
+        T.eq('a stretch under 60 s is not on the list', run(within(300, 330, 0, 1), zero, null, true).perfusionLeftOut.length, 0);
+        T.eq('a clean record has an empty list', clean.perfusionLeftOut.length, 0);
+        T.ok('the list is not in the export', !/perfusionLeftOut/.test(JSON.stringify(P.buildSummaryExport(long, { kernel: null, provenance: null, generated: null }))));
+        var pts = [2, 3, 4, 5].map((x) => ({ x: x, y: x === 2 ? null : 1 }));
+        T.eq('an empty point beside the hole, with a value between, does not hide the hole', cutter(pts, {}, [{ a: 200, b: 280 }]).filter((p) => p.y == null).length, 2);
+      }
+
       /* A strong pulse in the first 100 s and none after: the part with pulses reads above the contact limit of
          0.4, and all of the light reads below it. The verdict takes all of the light (Tern, thread 7). */
       var brief = run(within(0, 100, 2, 0), zero, 'finger', true);
