@@ -54,13 +54,43 @@ const arg = (k) => {
   return i > 0 ? process.argv[i + 1] : null;
 };
 
-/** Decode the onboard .dat → per-second [{spo2,pr,motion}]. PURE-ish (reads a path). */
+/* WHERE THE SAMPLES OF A RING BINARY END: the rule of `_o2RingDataEnd` in `oxydex-dsp.js`, held here for the
+   tools that load no DSP. `tests/trio-anchor-tests.mjs` compares the two on made-up files.
+   A finished file ends with a 48-byte trailer, which is not samples. With the trailer present, an FF FF
+   record with an SpO₂ reading behind it is one second with no reading, and the end is the first FF FF record
+   with no reading behind it. With no trailer the first FF FF record ends the data, and `unread` counts the
+   records behind it that look like readings. */
+export function ringDataEnd(bytes) {
+  const t = bytes.length - 48;
+  const finished = bytes[t + 4] === 0x48 && bytes[t + 5] === 0x12 && bytes[t + 6] === 0x5a && bytes[t + 7] === 0xda;
+  const limit = finished ? t : bytes.length;
+  let stop = null;
+  let unread = 0;
+  for (let off = 10; off + 3 <= limit; off += 3) {
+    const s = bytes[off];
+    if (s >= 50 && s <= 100) {
+      if (finished) stop = null;
+      else if (stop !== null) unread++;
+    } else if (stop === null && s === 0xff && bytes[off + 1] === 0xff) stop = off;
+  }
+  return { end: stop === null ? limit : stop, unread };
+}
+
+/** The seconds a ring binary covers, at one record a second. A second with no reading is one of them. */
+export const ringSeconds = (bytes) => Math.max(0, Math.floor((ringDataEnd(bytes).end - 10) / 3));
+
+/** The line that names the readings a decode left out, or null when it left out none. */
+export const ringUnreadNote = (name, unread) => (unread > 0 ? `${name}: ${unread} record(s) that look like readings are behind the end of the data and were not read (the file has no trailer)` : null);
+
+/** Decode the onboard .dat → per-second [{spo2,pr,motion}]. PURE-ish (reads a path).
+ *  A second with no reading keeps its place, with three nulls (§∅): the row number is the time. */
 export function readDat(path) {
   const b = fs.readFileSync(path);
   const out = [];
-  for (let off = 10; off + 2 < b.length; off += 3) {
-    if (b[off] === 0xff && b[off + 1] === 0xff) break;
-    out.push({ spo2: b[off], pr: b[off + 1], motion: b[off + 2] });
+  const { end } = ringDataEnd(b);
+  for (let off = 10; off + 3 <= end; off += 3) {
+    const absent = b[off] === 0xff && b[off + 1] === 0xff;
+    out.push(absent ? { spo2: null, pr: null, motion: null } : { spo2: b[off], pr: b[off + 1], motion: b[off + 2] });
   }
   return out;
 }
@@ -577,7 +607,10 @@ if (isCliEntry(import.meta.url)) {
     );
     process.exit(fit.ok ? 0 : 1);
   }
-  const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+  const med = (a) => {
+    const v = a.filter(Number.isFinite).sort((x, y) => x - y);
+    return v.length ? v[v.length >> 1] : 'no reading';
+  };
   console.log(`  dat : ${dat.length} s   spo2 median ${med(dat.map((r) => r.spo2))}  pulse median ${med(dat.map((r) => r.pr))}`);
   console.log(`  csv : ${csv.length} s   host-stamped ${new Date(csv[0]?.tMs).toISOString().slice(11, 19)}–${new Date(csv[csv.length - 1]?.tMs).toISOString().slice(11, 19)} (floating)`);
   process.exit(reportFit(fit));
