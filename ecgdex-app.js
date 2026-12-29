@@ -1770,7 +1770,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="gang-pill">${evBadge('AF screen')}${afv.share}</div>
     </div>
     <div class="gang-summary" style="margin-top:8px">
-      <div class="gang-pill">${evBadge('afRrRule')}Earlier RR rule: ${UI.afView(rr).tile}${rr.suspiciousPct != null ? ' · ' + rr.suspiciousPct + '% windows' : ''}${rr.windowsSpanningGap ? ' · ' + rr.windowsSpanningGap + ' refused over a dropout' : ''}${rr.windowsNoFeature ? ' · ' + rr.windowsNoFeature + ' with no readable interval change' : ''}</div>
+      <div class="gang-pill">${evBadge('afRrRule')}Earlier RR rule: ${UI.afView(rr).tile} · ${UI.afView(rr).share}${rr.windowsSpanningGap ? ' · ' + rr.windowsSpanningGap + ' refused over a dropout' : ''}${rr.windowsNoFeature ? ' · ' + rr.windowsNoFeature + ' with no readable interval change' : ''}</div>
       <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${rr.irregIndex != null ? rr.irregIndex : '—'}</div>
       <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${rr.shannon != null ? rr.shannon : '—'}</div>
     </div>

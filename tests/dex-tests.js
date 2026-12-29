@@ -216652,19 +216652,32 @@
         return i < 0 ? '' : src.slice(i, src.indexOf(to, i));
       };
       var notes = new Function(
-        part('const pv = ', '\n') +
-          part('const afCover = ', '\n') +
-          part('const afNoShare = ', '\n') +
-          part('const QT_WHY = ', '/* The reasons of the QTc') +
-          part('const QTC_WINDOW_WHY = ', 'const qtWhy = ') +
-          '; return { af: afCover, afNone: afNoShare, qtc: qtcRefusedNote };'
+        part('const pv = ', '\n') + part('const QT_WHY = ', '/* The reasons of the QTc') + part('const QTC_WINDOW_WHY = ', 'const qtWhy = ') + '; return { qtc: qtcRefusedNote };'
       )();
-      T.eq('the AF share stands beside its scored count and the total', notes.af({ windowsScored: 4, windowsTotal: 900 }), ' · 4 of 900 windows scored');
-      T.eq('an older result with no count prints none', notes.af({}), '');
-      T.eq('no share with 0 scored windows names the beats', notes.afNone({ windowsScored: 0, windowsTotal: 10 }), 'no window gave enough readable beats to screen');
-      T.eq('no share with scored windows names the interval change', notes.afNone({ windowsScored: 10, windowsTotal: 10 }), 'no window gave a readable interval change');
-      T.eq('the table takes its text from this helper', src.split('afNoShare(').length - 1, 1);
-      T.eq('each place that prints the AF share prints the counts', src.split('afCover(').length - 1, 4);
+      var afv = env.ECGUI && env.ECGUI.afView;
+      if (!afv) T.skip('ECGUI.afView available', 'not loaded');
+      else {
+        var rrShare = function (o) {
+          return afv(Object.assign({ verdict: 'no-af', suspiciousPct: 5 }, o)).share;
+        };
+        T.eq('the share of the earlier rule stands beside its scored count and the total', rrShare({ windowsScored: 4, windowsTotal: 900 }), '5% of windows irregular · 4 of 900 windows scored');
+        T.eq('an older result with no count prints none', rrShare({}), '5% of windows irregular');
+        T.eq(
+          'no share with 0 scored windows names the beats',
+          rrShare({ verdict: 'insufficient', suspiciousPct: null, windowsScored: 0, windowsTotal: 10 }),
+          'not screened: no window gave enough readable beats to screen'
+        );
+        T.eq(
+          'no share with scored windows names the interval change',
+          rrShare({ verdict: 'insufficient', suspiciousPct: null, windowsScored: 10, windowsTotal: 10 }),
+          'not screened: no window gave a readable interval change'
+        );
+      }
+      T.eq(
+        'the two pills and the table print the share with its counts',
+        [src.split('${afv.share}').length, src.split('${UI.afView(rr).share}').length, src.split('UI.afView(r.morph.af).share').length].join(),
+        '2,2,2'
+      );
       T.eq(
         'the QTc windows with no value print each reason with its count',
         notes.qtc([{ reason: 'too-few-beats' }, { reason: 'too-few-beats' }, { reason: 't-wave-absent' }]),

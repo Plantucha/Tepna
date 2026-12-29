@@ -360,7 +360,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Atrial-fibrillation screen, not diagnostic: Busit 0.3 (doi:10.5281/zenodo.25418381), a port of tenhz-af v2.2 that reads the signal in windows of 64 beats. In one blind read the original program found 96.9 % of the fibrillation windows, as a mean over 42 patients. In one held-out read it gave a false alarm for 2 of 560 people at rest without known fibrillation (data Schumann & Bär 2022). The grade stays experimental: no read used a chest strap over a night, and noise or many early beats can read as fibrillation. A clear result does not exclude atrial fibrillation.'
+      cite: 'Atrial-fibrillation screen, not diagnostic: Busit 0.3 (Planicka 2026, doi:10.5281/zenodo.25418381), a port of tenhz-af v2.2 that reads the signal in windows of 64 beats. In one blind read the original program found 96.9 % of the fibrillation windows, as a mean over 42 patients. In one held-out read it gave a false alarm for 2 of 560 people at rest without known fibrillation (data Schumann & Bär 2022). The grade stays experimental: no read used a chest strap over a night, and noise or many early beats can read as fibrillation. A clear result does not exclude atrial fibrillation.'
     },
     afRrRule: {
       label: 'AF rule on RR',
