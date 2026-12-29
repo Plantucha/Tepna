@@ -896,8 +896,8 @@ const MOBILE_OVERFLOW_BASELINE = [];
    records. The floor below is the anti-vacuity proof — a run that measured fewer bars than that
    constrained nothing. */
 const MOBILE_BAR_MAX_PX = 96;
-/* 6, and not 7: ECGDex keeps its exports in a menu, so it docks no bar. `shellCensus` opens that menu. */
-const MOBILE_BAR_SEEN_FLOOR = 6;
+/* 5, and not 7: ECGDex and PpgDex keep their exports in a menu, so they dock no bar. `shellCensus` opens each menu. */
+const MOBILE_BAR_SEEN_FLOOR = 5;
 const MOBILE_SHELL_SEEN_FLOOR = 1;
 const MOBILE_SHELL_INK_FLOOR = 500;
 /* WAIT FOR THE BAR, NEVER FOR A FIXED SPAN. The first form of this leg clicked `#genBtn` and slept
