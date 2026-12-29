@@ -155,6 +155,58 @@ def test_a_failover_inside_a_pause_writes_no_row_under_the_old_radio(rig):
     assert new[0] == RADIO_B and new[1][0][0] == "23:59:40"
 
 
+def _edges(rig):
+    """Each LINK file as (radio of its header, [(device, event, epoch)] of its event rows)."""
+    out = []
+    for p in sorted(rig.root.rglob("*_LINK.csv")):
+        head, _cols, *rows = p.read_text(encoding="utf-8").splitlines()
+        cells = [r.split(";") for r in rows]
+        out.append((head.split("adapter=")[1].split()[0], [(c[1], c[8], c[5]) for c in cells if c[8]]))
+    return out
+
+
+def _failover(end_of_x_after=True):
+    """X loses its link on radio A, and X and Y connect on radio B, all between two polls."""
+    if not end_of_x_after:
+        capture._set("X", connected=False)
+    capture.ADAPTER = RADIO_B
+    if end_of_x_after:
+        capture._set("X", connected=False)
+    capture._set("X", connected=True)
+    capture._set("Y", connected=True)
+
+
+@pytest.mark.parametrize("end_of_x_after", [True, False])
+@pytest.mark.parametrize("pause", [True, False])
+def test_the_first_edges_of_the_new_radio_go_to_the_file_of_the_new_radio(rig, monkeypatch, pause, end_of_x_after):
+    monkeypatch.setattr(capture, "_LINK_EPOCH", {})
+    rig.at[1] = lambda: capture._set("X", connected=True)
+    rig.at[2] = lambda: (pause and capture._RECOVER.set(), _failover(end_of_x_after))
+    rig.at[4] = capture._RECOVER.clear
+    rig.run(4, [X, Y])  # poll 5 is after midnight, which opens one more file
+    assert _edges(rig) == [
+        (RADIO_A, [("X", "connect", "1"), ("X", "disconnect", "1")]),
+        (RADIO_B, [("X", "connect", "2"), ("Y", "connect", "1")]),
+    ]
+    assert not capture._LINK_EVENTS
+
+
+def test_a_late_end_of_a_link_on_the_old_radio_does_not_wait_for_a_file_that_never_opens(rig, monkeypatch):
+    monkeypatch.setattr(capture, "_LINK_EPOCH", {})
+    rig.at[1] = lambda: capture._set("X", connected=True)
+    rig.at[2] = lambda: setattr(capture, "ADAPTER", RADIO_B)
+    rig.at[4] = lambda: capture._set("X", connected=False)
+    rig.run(4, [X])
+    assert _edges(rig) == [(RADIO_A, [("X", "connect", "1")]), (RADIO_B, [("X", "disconnect", "1")])]
+
+
+def test_an_edge_that_waits_is_not_lost_when_the_poller_ends_in_a_pause(rig, monkeypatch):
+    monkeypatch.setattr(capture, "_LINK_EPOCH", {})
+    rig.at[2] = lambda: (capture._RECOVER.set(), _failover())
+    rig.run(3, [X, Y])
+    assert _edges(rig) == [(RADIO_A, [("X", "connect", "1"), ("Y", "connect", "1")])]
+
+
 def test_a_pause_is_no_failed_read(rig, caplog):
     """Three failed reads stop the RSSI polls for a time. A tick that reads nothing is not one of them."""
     rig.link("X")

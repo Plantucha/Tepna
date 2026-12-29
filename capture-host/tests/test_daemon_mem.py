@@ -597,14 +597,18 @@ def test_the_window_reads_VmHWM_and_then_resets_it(tmp_path):
     assert clear.read_text() == "5", "5 resets the peak only; 1 to 4 clear page bits instead"
 
 
-def test_a_refused_reset_keeps_the_figure_and_names_what_it_now_means(tmp_path):
+def test_a_kernel_that_refuses_each_reset_gives_a_reason_on_each_line_after_the_first(tmp_path):
+    """The read comes before the reset, so the first line holds the correct peak of its own window."""
     status = _status_file(tmp_path, "VmHWM:\t    4096 kB\n")
-    hwm, why = capture.hwm_since_last_kb(status, str(tmp_path))  # a directory cannot be opened for write
-    assert hwm == 4096
-    assert why == "VmHWM reset refused (IsADirectoryError): the figure is the peak since process start"
+    got = [capture.hwm_since_last_kb(status, str(tmp_path)) for _ in range(3)]  # a directory takes no write
+    old = "VmHWM reset failed on the line before (refused, IsADirectoryError): the figure is not the peak of this line alone"
+    assert got == [(4096, None), (4096, old), (4096, old)]
 
 
-@pytest.mark.parametrize("kind", ["refused, IsADirectoryError", "not honoured"])
+@pytest.mark.parametrize(
+    "kind",
+    ["refused, IsADirectoryError", "not honoured, 900000 kB still over VmRSS 100000 kB after the write"],
+)
 def test_the_line_after_a_failed_reset_still_holds_the_old_peak_and_says_so(tmp_path, kind):
     """A made-up kernel fails one reset and does the next ones. The read comes before the reset, so the second
     figure is still the old peak. Only the third one is the peak of its own line."""
@@ -613,7 +617,7 @@ def test_the_line_after_a_failed_reset_still_holds_the_old_peak_and_says_so(tmp_
     high, low = "VmHWM:\t 900000 kB\nVmRSS:\t 100000 kB\n", "VmHWM:\t 100000 kB\nVmRSS:\t 100000 kB\n"
     status = _status_file(tmp_path, high)
     hwm, why = capture.hwm_since_last_kb(status, str(tmp_path if kind.startswith("refused") else clear))
-    assert hwm == 900000 and why.endswith("the figure is the peak since process start")
+    assert (hwm, why) == (900000, None), "the failed reset comes after the read of this line"
 
     # This reset works. A read of the status file gives the old peak until the write, and the new one after it.
     reads = iter([high, low])
@@ -638,8 +642,10 @@ def test_a_failed_reset_of_one_process_says_nothing_about_another(tmp_path):
     clear.write_text("")
     (tmp_path / "other").mkdir()
     body = "VmHWM:\t 4096 kB\nVmRSS:\t 4096 kB\n"
-    assert capture.hwm_since_last_kb(_status_file(tmp_path, body), str(tmp_path))[1] is not None
+    status = _status_file(tmp_path, body)
+    capture.hwm_since_last_kb(status, str(tmp_path))
     assert capture.hwm_since_last_kb(_status_file(tmp_path / "other", body), str(clear)) == (4096, None)
+    assert capture.hwm_since_last_kb(status, str(clear))[1] is not None
 
 
 def test_an_unreadable_peak_is_None_not_zero(tmp_path):
@@ -661,11 +667,12 @@ def test_an_accepted_write_the_kernel_ignored_is_a_named_refusal(tmp_path):
     clear = tmp_path / "clear_refs"
     clear.write_text("")
     status = _status_file(tmp_path, "VmHWM:\t  402449 kB\nVmRSS:\t  400400 kB\n")
+    assert capture.hwm_since_last_kb(status, str(clear)) == (402449, None)
     hwm, why = capture.hwm_since_last_kb(status, str(clear))
     assert hwm == 402449, "the figure still ships; what changes is what it MEANS"
     assert why == (
-        "VmHWM reset not honoured (402449 kB still over VmRSS 400400 kB after the write): "
-        "the figure is the peak since process start"
+        "VmHWM reset failed on the line before (not honoured, 402449 kB still over VmRSS 400400 kB after the "
+        "write): the figure is not the peak of this line alone"
     )
     assert clear.read_text() == "5", "the write is not the thing that failed"
 
