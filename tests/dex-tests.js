@@ -219327,6 +219327,16 @@
         ['Recording', 'Personalised', 'Morphology / Rhythm', 'Cardiac / HRV', 'Dynamic HRV (Li/Kiyono)', 'Cardiorespiratory coupling'].map((g) => (load(num).ECGNumbers.sourceOf(g) || [])[2]),
         ['quality', 'profile', 'beats', 'hrv', 'hrv', 'sleep']
       );
+      T.eq(
+        '2 · paper names the cut of the event list',
+        [12, 13, 181].map((n) => load(num).ECGNumbers.paperLine(n)),
+        ['', 'This paper copy shows the first 12 of 13 events. The JSON export has all of them.', 'This paper copy shows the first 12 of 181 events. The JSON export has all of them.']
+      );
+      T.eq(
+        '2 · the print rule of the sheet cuts at the count that the line states',
+        (((env.docs || {})['ecgdex-workstation.css'] || '').match(/\.gang-stream > :nth-child\(n \+ (\d+)\) \{ display: none; \}/) || [])[1],
+        String(load(num).ECGNumbers.PAPER_ROWS + 1)
+      );
       T.eq('2 · a breathing number opens Sleep & Surges', load(num).ECGNumbers.pageOf({ name: 'Resp rate', group: 'Cardiac / HRV' }), 'sleep');
 
       /* 3 · The line of a number card: a refused window breaks it. */

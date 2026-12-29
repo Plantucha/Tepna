@@ -63,6 +63,9 @@ body.dx-paper .readiness-scores-grid :is(.ev, .ev *) { font-size: 9px !important
 @media print {
   /* A page with no result prints no title. */
   .dx-page:has(> #crossNightSection[style*="none"]), .dx-page:has(> #sqDriftCard:empty) { display: none; }
+  /* Paper cannot scroll: PAPER_ROWS of `ecgdex-numbers-render.js` rows print, and `#gangPaper` names the cut. */
+  .gang-stream { max-height: none; overflow: visible; }
+  .gang-stream > :nth-child(n + 13) { display: none; }
 }
 
 /* ── Chart ink that ecgdex-app.js writes as a literal: that file is in the compute closure, so the

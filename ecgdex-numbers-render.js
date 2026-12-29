@@ -312,11 +312,21 @@
     apply();
   };
   let mine = null;
+  /* The event list scrolls on the screen. Paper cannot scroll, so the sheet prints the first
+     PAPER_ROWS rows and this line states the cut. The print rule in the sheet holds the same count. */
+  const PAPER_ROWS = 12;
+  const paperLine = (total) => (total > PAPER_ROWS ? `This paper copy shows the first ${PAPER_ROWS} of ${total} events. The JSON export has all of them.` : '');
   function printOn() {
+    const line = $('gangPaper');
+    if (line) {
+      line.textContent = paperLine(Number($('gangCount').textContent) || 0);
+      line.hidden = !line.textContent;
+    }
     mine = Object.fromEntries(Object.keys(BLANK).map((id) => [id, $(id).value]));
     setAll(BLANK);
   }
   function printOff() {
+    if ($('gangPaper')) $('gangPaper').hidden = true;
     if (mine) setAll(mine);
     mine = null;
   }
@@ -331,5 +341,5 @@
     if (can && $('gangBody')) new MutationObserver(marks).observe($('gangBody'), { childList: true });
   }
 
-  window.ECGNumbers = { readAll, choose, facts, asText, pageOf, sourceOf, eventMark, series, lines, render, LINES, take, apply, marks, TIERS, MEANING, SOURCES, PAGES };
+  window.ECGNumbers = { paperLine, PAPER_ROWS, readAll, choose, facts, asText, pageOf, sourceOf, eventMark, series, lines, render, LINES, take, apply, marks, TIERS, MEANING, SOURCES, PAGES };
 })();
