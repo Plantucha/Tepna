@@ -209,7 +209,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'no-csl-lane': 'the recording carries no Cheyne-Stokes channel, so no periodic breathing was scored',
     'mask-on-runs-unknown': 'the mask-on runs carry no wall clock, so a scored span cannot be placed inside them',
     'no-mask-on-second': 'the pressure lane was measured and the mask was never on, so the share has no denominator',
-    'sessions-overlap': 'two sessions of this night overlap, so the summed hours count one stretch twice',
+    'sessions-overlap': 'two sessions of this night overlap, so the recorded hours count the shared time twice',
     unstated: 'the lane refused and stated no reason'
   };
   /* The line under a periodic-breathing share: why there is none, or that its spans stand on a file with no
@@ -871,7 +871,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       metricTile('p95Pressure', fnum(nm.p95Pressure, 1)) +
       /* §∅ L2 — the DSP refuses a spread over one sample and names it. Without the reason the tile
          drew the same em dash a night with no pressure channel draws. */
-      metricTile('pressureRange', fnum(nm.pressureRange, 1), null, nm.pressureRange == null ? _cpReason(nm.pressureRangeReason) || null : null) +
+      metricTile('pressureRange', fnum(nm.pressureRange, 1), null, nm.pressureRange == null ? _cpReason(pressureReason(nm)) || null : null) +
       metricTile('eprDelta', fnum(nm.eprDelta, 1)) +
       metricTile('epap95', fnum(nm.epap95, 1)) +
       '</div></div>'
@@ -886,6 +886,36 @@ import { CpapDsp } from './cpapdex-dsp.js';
      defect `CX-2 C1` fixed one layer in (`cpapdex-dsp.js:1925`) and this layer then hid again.
      `_cpReason` already prints both tokens, so the sentence needs no new vocabulary.
      Tern batch 130 F2. */
+  /* The pair of sessions around one entry of `offMaskGaps`. */
+  function _overlapPair(night, gap) {
+    var ss = (night && night.sessions) || [];
+    return gap && gap.overlapMin > 0 ? [ss[gap.afterIdx], ss[gap.afterIdx + 1]] : [];
+  }
+  /* The leak hours count the cells of each session. When two sessions share a time and both hold leak
+     cells, that time stands in the hours twice, so the hours are no mask-on time (Tern, board #30924). */
+  function _leakSharedTwice(night) {
+    return ((night && night.offMaskGaps) || []).some(function (gap) {
+      var pair = _overlapPair(night, gap);
+      return (
+        pair.length === 2 &&
+        pair.every(function (s) {
+          var v = s && (s._pool || s).leakMaskOn;
+          return !!v && v.length > 0;
+        })
+      );
+    });
+  }
+  /* The recorded hours are a sum over the sessions. The usage hours are a union, and only of sessions
+     that hold their mask-on runs. So the second sentence needs the runs of both (Tern, board #30924). */
+  function overlapText(night, gap) {
+    var pair = _overlapPair(night, gap);
+    var both =
+      pair.length === 2 &&
+      pair.every(function (s) {
+        return s && Array.isArray(s.maskOnSpans);
+      });
+    return CP_REASON_TEXT['sessions-overlap'] + '.' + (both ? ' The usage hours count it one time.' : '');
+  }
   function _cpLeakPopulation(night) {
     var nm = (night && night.metrics) || {};
     var obs = nm.leakObservedSessions,
@@ -896,7 +926,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
        of leak lane and seven hours of it reached this sentence as the same `1 of 1 session`. The
        span the cells cover travels beside the count, and a lane that states no cadence of its own
        names that token rather than printing nothing. */
-    if (nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours)) return txt + ' \u00b7 ' + fnum(nm.leakMaskOnHours, 1) + ' h mask-on';
+    if (nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours))
+      return txt + ' \u00b7 ' + fnum(nm.leakMaskOnHours, 1) + (_leakSharedTwice(night) ? ' h of leak data, shared time counted twice' : ' h mask-on');
     if (obs > 0 && nm.leakMaskOnHoursReason) return txt + ' \u00b7 span unmeasured: ' + _cpReason(nm.leakMaskOnHoursReason);
     return txt;
   }
@@ -1153,7 +1184,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         concordOk(cross.concordance) ? 'ok' : 'warn'
       );
     } else {
-      rows += row('🔗', 'AHI ↔ ODI', esc(cross.concordanceNote || 'No oximeter this night.'), 'blue');
+      rows += row('🔗', 'AHI ↔ ODI', esc(pairNote(cross)), 'blue');
     }
     if (cross.leakImpact === 'leak-ok') {
       /* This state is a share of the night up to 10 %. The limit of the machine is a leak of 24 L/min,
@@ -1165,7 +1196,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         '💨',
         'Leak and AHI',
         cross.largeLeakPct > 0
-          ? 'Large leak in ' + evBadge('largeLeakPct') + leakShare + ' % of the mask-on time. The machine can miss events in that time.'
+          ? 'Large leak in ' + evBadge('largeLeakPct') + leakShare + ' % of the time with a leak value. The machine can miss events in that time.'
           : evBadge('largeLeakPct') + 'No large leak on this night.',
         'none'
       );
@@ -1183,6 +1214,16 @@ import { CpapDsp } from './cpapdex-dsp.js';
   /* The counts of the pill are those of the file that is cut, and the pill names that file. A header with
      no record count gives no total, so the pill then shows no share. */
   var CP_CUT_FILE = { PLD: 'pressure file', BRP: 'flow file', SA2: 'oximeter file' };
+  /* The export says that the AHI stands alone when no oximeter ran. With no AHI on the same night there is
+     nothing to stand, so the page gives its own words (Tern, board #31137). */
+  function pairNote(cross) {
+    if (!cross.oximetryAvailable && cross.ahi == null) return 'This night has no AHI and no oximeter to compare.';
+    return cross.concordanceNote || 'No oximeter this night.';
+  }
+  /* A night with no pressure channel states that under its mask-on time only, and the same fact leaves each pressure number out. */
+  function pressureReason(nm) {
+    return nm.pressureRangeReason || nm.usageReason || null;
+  }
   function _cpCutPill(s) {
     if (!s.truncated) return '';
     var c = s.cutFile || s;
@@ -1238,7 +1279,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
            beside it, so this line drew "off-mask gap — min" over a stretch that was double-counted.
            The two facts take two sentences, and a pair the DSP could not judge draws neither. */
         if (gap && gap.overlapMin != null)
-          line += '<div class="sess-gap">⟂ overlaps the next session by ' + evBadge('sessionOverlapMin') + fnum(gap.overlapMin, 1) + ' min · ' + _cpReason('sessions-overlap') + '</div>';
+          line += '<div class="sess-gap">⟂ overlaps the next session by ' + evBadge('sessionOverlapMin') + fnum(gap.overlapMin, 1) + ' min · ' + overlapText(night, gap) + '</div>';
         else if (gap && gap.gapMin != null) line += '<div class="sess-gap">⟂ off-mask gap ' + evBadge('offMaskGapMin') + fnum(gap.gapMin, 1) + ' min before next session</div>';
         return line;
       })
@@ -2031,32 +2072,42 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return '<div class="card" id="sensorCard">' + cardHead('Sensors', 'signal quality of each channel of the machine, before the key metrics') + h + '</div>';
   }
 
+  /* The rows of one page of the menu. `open` rows stand on the page. The others wait in a part that the
+     reader opens, because the page shows their main numbers and charts above them. */
+  function pagePart(view, html, open) {
+    if (!html) return '';
+    return (
+      '<section class="cx-part" data-part data-view="' +
+      view +
+      '">' +
+      (open ? html : '<details class="how cx-more"><summary>More rows and notes of this page</summary>' + html + '</details>') +
+      '</section>'
+    );
+  }
+
+  /* The table comes with the state codes of the analysis. The page writes the words of its number cards. */
+  var STATE_WORDS = { OK: 'in range', WATCH: 'watch', FLAG: 'out of range' };
+  function stateWords(html) {
+    return html.replace(/(<span class="pill pill-(?:green|yellow|red)">)(OK|WATCH|FLAG)(?=<\/span>)/g, function (_all, open, code) {
+      return open + STATE_WORDS[code];
+    });
+  }
   function renderNight(night) {
     if (!night) return '';
     var warn = global.CpapRegistry && global.CpapRegistry.WARNING ? '<div class="cpap-warning">⚠ ' + esc(global.CpapRegistry.WARNING) + '</div>' : '';
     return (
-      '' +
-      heroCard(night) +
-      sensorCard(night) +
-      '<div class="kpi-grid">' +
-      renderKPIs(night) +
-      '</div>' +
-      warn +
-      (MR && MR.legend ? '<div class="ev-legend">' + MR.legend() + '</div>' : '') +
-      '<div class="card-col">' +
-      residualCard(night) +
-      pressureCard(night) +
-      leakCard(night) +
-      ventCard(night) +
-      oximetryCard(night) +
-      crossCard(night) +
-      crossNodeCard(night) +
-      sessionsCard(night) +
-      '</div>' +
-      '<div class="card-col">' +
-      (global.CpapFusion ? '<div class="card">' + cardHead('Full Metrics', 'every metric · normal ranges · evidence tier') + global.CpapFusion.cpapFullMetricsTable(night) + '</div>' : '') +
-      eventStream(night) +
-      '</div>'
+      pagePart('home', heroCard(night) + '<div class="kpi-grid">' + renderKPIs(night) + '</div>' + sessionsCard(night)) +
+      pagePart('events', residualCard(night) + crossCard(night) + crossNodeCard(night) + eventStream(night)) +
+      pagePart('pressure', pressureCard(night) + leakCard(night)) +
+      pagePart('breathing', ventCard(night)) +
+      pagePart('oxygen', oximetryCard(night)) +
+      pagePart('quality', sensorCard(night)) +
+      pagePart(
+        'numbers',
+        global.CpapFusion ? '<div class="card">' + cardHead('Full Metrics', 'every metric · normal ranges · evidence tier') + stateWords(global.CpapFusion.cpapFullMetricsTable(night)) + '</div>' : '',
+        true
+      ) +
+      pagePart('limits', warn + (MR && MR.legend ? '<div class="ev-legend">' + MR.legend() + '</div>' : ''), true)
     );
   }
   /* draw the canvases inside a container after its HTML is in the DOM */
@@ -2127,10 +2178,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
       '.cpap-clinical .ccl-tl{display:flex;flex-direction:column;gap:0;border:1px solid var(--border);border-radius:10px;overflow:hidden}' +
       '.cpap-clinical .ccl-tlrow{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:10px;padding:8px 13px;font-size:12.5px;border-top:1px solid var(--border)}' +
       '.cpap-clinical .ccl-tlrow:first-child{border-top:none}' +
-      '.cpap-clinical .ccl-tlrow .tl-t{font-family:"IBM Plex Mono",ui-monospace,monospace;color:var(--text3);font-size:12px}' +
-      '.cpap-clinical .ccl-tlrow .tl-name{display:flex;align-items:center;gap:6px;color:var(--text)}' +
-      '.cpap-clinical .ccl-tlrow .tl-meta{color:var(--text3);font-size:11.5px}' +
-      '.cpap-clinical .ccl-tlrow .tl-conf{color:var(--text3);font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11.5px;text-align:right}' +
+      '.cpap-clinical .ccl-tlrow .ccl-ev-t{font-family:"IBM Plex Mono",ui-monospace,monospace;color:var(--text3);font-size:12px}' +
+      '.cpap-clinical .ccl-tlrow .ccl-ev-name{display:flex;align-items:center;gap:6px;color:var(--text)}' +
+      '.cpap-clinical .ccl-tlrow .ccl-ev-meta{color:var(--text3);font-size:11.5px}' +
+      '.cpap-clinical .ccl-tlrow .ccl-ev-conf{color:var(--text3);font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11.5px;text-align:right}' +
       '.cpap-clinical .ccl-tlmore{padding:8px 13px;font-size:11.5px;color:var(--text3);text-align:center}' +
       '.cpap-clinical .ccl-none{font-size:13px;color:var(--text3);font-style:italic}' +
       '.cpap-clinical .ccl-disc{margin-top:20px;padding-top:14px;border-top:1px solid var(--border);font-size:11px;line-height:1.55;color:var(--text3)}' +
@@ -2225,7 +2276,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       if (m.pct != null) bits.push(m.pct + '%');
     } else if (e.impulse === 'desat_event') {
       if (m.depthPct != null) bits.push('\u2212' + m.depthPct + '%');
-      if (m.nadir != null) bits.push('nadir ' + m.nadir + '%');
+      if (m.nadir != null) bits.push('nadir ' + (typeof m.nadir === 'number' ? fband('spo2Nadir', m.nadir, 0) : m.nadir) + '%');
       if (m.durSec != null) bits.push(m.durSec + 's');
     } else if (e.impulse === 'large_leak') {
       var llShare = m.pctSession != null ? m.pctSession : m.pctNight; // `pctNight`: an export before #23229
@@ -2294,16 +2345,16 @@ import { CpapDsp } from './cpapdex-dsp.js';
       var datePart = multiNight && e.tMs != null && D && D.fmtDate ? D.fmtDate(e.tMs).slice(5) + ' ' : '';
       h +=
         '<div class="ccl-tlrow">' +
-        '<span class="tl-t">' +
+        '<span class="ccl-ev-t">' +
         esc(datePart + when) +
         '</span>' +
-        '<span class="tl-name">' +
+        '<span class="ccl-ev-name">' +
         badge +
         esc(_cpapEventName(e)) +
-        ' <span class="tl-meta">' +
+        ' <span class="ccl-ev-meta">' +
         esc(_cpapEventMeta(e)) +
         '</span></span>' +
-        '<span class="tl-conf">' +
+        '<span class="ccl-ev-conf">' +
         (e.conf != null ? evBadge('eventConf') : '') + // a dash has no grade
         'conf ' +
         esc(e.conf != null ? e.conf : '\u2014') +
@@ -2810,6 +2861,41 @@ import { CpapDsp } from './cpapdex-dsp.js';
     // The reason vocabulary as prose. Exported pure so the suite can hold the table against the
     // tokens the DSP actually writes — an entry no reader meets is the same defect one layer out.
     reasonText: _cpReason,
+    /* The words that the pages of `cpapdex-night-render.js` share with the older cards, so that one fact
+       has one sentence. `reason` prints the sentence without its key. */
+    words: {
+      reason: function (token) {
+        return token == null ? '' : CP_REASON_TEXT[String(token)] || String(token);
+      },
+      /* A sentence that carries a key, as `text (key)` or as the bare key, becomes the sentence alone. */
+      plain: function (text) {
+        return String(text == null ? '' : text)
+          .replace(/ \(([a-z0-9]+(?:-[a-z0-9]+)+)\)/g, function (all, key) {
+            return CP_REASON_TEXT[key] ? '' : all;
+          })
+          .replace(/[a-z0-9]+(?:-[a-z0-9]+)+/g, function (key) {
+            return CP_REASON_TEXT[key] || key;
+          });
+      },
+      leakReason: _cpLeakReasonText,
+      leakPopulation: _cpLeakPopulation,
+      overlap: overlapText,
+      pairNote: pairNote,
+      pressureReason: pressureReason,
+      cut: _cpCutPill,
+      states: stateWords,
+      ahiSub: _cpAhiSub,
+      odiSub: _cpOdiSub,
+      breathSpan: _cpBreathSpan,
+      flowSignNote: _cpFlowSignNote,
+      sessionReasons: _cpSessionReasons,
+      oxiNightVal: oxiNightVal,
+      complianceSub: complianceSub,
+      usageTrendSub: usageTrendSub,
+      ahiTrendSub: ahiTrendSub
+    },
+    FULL_HOUR_MIN: CP_FULL_HOUR_MIN,
+    pagePart: pagePart,
     renderNight: renderNight,
     renderHistory: renderHistory,
     hydrate: hydrate,
