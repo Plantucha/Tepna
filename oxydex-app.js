@@ -198,7 +198,7 @@ function exportJSON() {
       provenance: _prov,
       doc: 'OxyDex SpO₂/oximetry node-export. nights[] = per-night summaries (unchanged). ganglior_events[] = desat_event (per scored desaturation) + periodic_breathing (per oscillation episode); OxyDex infers respiration from an SpO₂ proxy, not airflow. crossNight = ganglior.crossnight v1.0 aggregate (≥3 nights only, else null). tMs = floating wall-clock ms (UTC getters); null = unknown, never fabricated.'
     },
-    recording: {
+    recording: OxyDex.fileRecording(nights) || {
       startEpochMs: _aT0 != null ? _aT0 : null,
       // EDGE-SETTLE-FLOOR item 3 — the settled span is a fact of ONE night, so it follows the
       // single-night rule `coverage` follows.

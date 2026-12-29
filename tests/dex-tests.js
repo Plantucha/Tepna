@@ -170064,6 +170064,137 @@
       }
     });
 
+    /* A SAVED REVIEW HOLDS WHAT THE FILE HELD. The loader took each block by name, and its list was older
+       than the list of the writer: `research`, the clock scan, the dropped rows and the coverage came
+       back as `null`. This group compares every field, so a block that the writer gains later is red
+       here until the loader takes it. */
+    group('OxyDex export · load, save, and every field is the same', 'oxydex-dsp · self-ingest · round trip', function (T) {
+      var OD = env.OxyDex;
+      if (!(OD && OD.compute && OD.loadOwnExport && OD.buildNightElement && OD.fileRecording)) {
+        T.ok('the OxyDex export functions reach this lane', false, 'namespace not wired');
+        return;
+      }
+      var copy = function (x) {
+        return JSON.parse(JSON.stringify(x));
+      };
+      var csvOf = function (holeSec) {
+        var out = ['Time,Oxygen Level,Pulse Rate,Motion'],
+          t0 = Date.UTC(2026, 5, 12, 23, 0, 0);
+        for (var i = 0; i < 5400; i++) {
+          var c = i % 300,
+            spo2 = c < 40 ? 97 - Math.min(9, Math.round(Math.abs(20 - Math.abs(c - 20)) / 2)) : 97 - (i % 7 === 0 ? 1 : 0);
+          var at = new Date(t0 + (i + (i >= 2700 ? holeSec : 0)) * 1000).toISOString().slice(0, 19);
+          out.push(at + ',' + spo2 + ',' + (56 + (i % 11) + (c > 30 && c < 50 ? 14 : 0)) + ',' + (i % 90 === 0 ? 5 : 0));
+        }
+        return out.join('\n');
+      };
+      var differ = function (a, b, path, out) {
+        if (Object.is(a, b)) return out;
+        if (a && b && typeof a === 'object' && typeof b === 'object') {
+          var keys = Object.keys(a).concat(
+            Object.keys(b).filter(function (k) {
+              return !(k in a);
+            })
+          );
+          keys.forEach(function (k) {
+            differ(a[k], b[k], path + '.' + k, out);
+          });
+          return out;
+        }
+        out.push(path);
+        return out;
+      };
+      var leaves = function (x) {
+        return x && typeof x === 'object'
+          ? Object.keys(x).reduce(function (n, k) {
+              return n + leaves(x[k]);
+            }, 0)
+          : 1;
+      };
+      [
+        { name: 'a night with no hole', hole: 0, rich: false },
+        { name: 'a night with a hole', hole: 3600, rich: false },
+        { name: 'a night with the signal quality block', hole: 0, rich: true }
+      ].forEach(function (c) {
+        var file = copy(OD.compute({ text: csvOf(c.hole) }, { fname: 'made-up.csv', rich: c.rich, code: { manifestHash: 'aaaaaaaaaaaa', computeHash: 'bbbbbbbbbbbb' } }));
+        var el = file.nights[0];
+        T.ok('CONTROL · ' + c.name + ': the file holds the blocks', leaves(el) > 300 && !!el.research.extras && !!el.clockSeamScan && !!el.rowsDropped && !!el.measurement, leaves(el) + ' values');
+        T.eq('CONTROL · ' + c.name + ': coverage and signal quality are there when they must be', [!!el.coverage, !!el.signalQuality], [c.hole > 0, c.rich]);
+        var got = OD.loadOwnExport(copy(file));
+        var n = got.nights[0];
+        var back = copy(OD.buildNightElement(n, { provenance: el.provenance, kernel: el.kernel }));
+        T.eq(c.name + ': no field of the night differs after a load and a save', differ(el, back, 'night', []), []);
+        T.eq(c.name + ': the recording block is the same', differ(file.recording, copy(OD.fileRecording(got.nights)), 'recording', []), []);
+        T.eq(c.name + ': the time series are the same', differ(file.timeseries, copy(OD.buildTimeseriesBlock(got.nights)), 'timeseries', []), []);
+        T.eq(c.name + ': no series sits where a calculation starts from it', [n.spo2Series, n.hrSeries, n.tchEpochs], [undefined, undefined, undefined]);
+        T.eq(c.name + ': the recorded time of the night is back', n.stats.recordedMin, el.stats.recordedMin);
+      });
+      /* An ECG night that is paired after the load fills one cell of the table, and no other cell moves. */
+      var richFile = copy(OD.compute({ text: csvOf(0) }, { fname: 'made-up.csv', rich: true })),
+        richNight = OD.loadOwnExport(copy(richFile)).nights[0],
+        again = function (night, fusion) {
+          return copy(OD.buildNightElement(night, { rich: true, ecgFusion: fusion }));
+        },
+        noEcg = again(richNight, null),
+        withEcg = again(richNight, { hrCrossCheck: { deltaBpm: -2.5, oxyMeanHr: 57.5, ecgMeanHr: 60 } }),
+        cellAt = 'sq.channels.pulse.reference';
+      T.ok('CONTROL · with no ECG night the cell says so', /^no-reference/.test(noEcg.signalQuality.channels.pulse.reference.reason));
+      T.eq(
+        'a paired ECG night fills the reference cell of the pulse',
+        [withEcg.signalQuality.channels.pulse.reference.value, withEcg.signalQuality.channels.pulse.reference.signedDeltaBpm, withEcg.signalQuality.channels.pulse.reference.reason],
+        [2.5, -2.5, null]
+      );
+      T.eq(
+        'and no other cell of the file moves',
+        differ(richFile.nights[0].signalQuality, withEcg.signalQuality, 'sq', []).filter(function (p) {
+          return p.indexOf(cellAt) !== 0;
+        }),
+        []
+      );
+      T.eq('the loaded night itself does not change', differ(richFile.nights[0].signalQuality, richNight.fileSignalQuality.signalQuality, 'sq', []), []);
+      var noPulse = Object.assign({}, richNight, { fileSignalQuality: { signalQuality: { channels: { pulse: { inputNote: 'no-input: x', reference: { reason: 'no-input: x' } } } } } });
+      T.eq('a pulse column with no reading keeps its reason', again(noPulse, { hrCrossCheck: { deltaBpm: 1 } }).signalQuality.channels.pulse.reference.reason, 'no-input: x');
+      T.eq('a file with no table stays with none', again(Object.assign({}, richNight, { fileSignalQuality: { signalQuality: null } }), { hrCrossCheck: { deltaBpm: 1 } }).signalQuality, null);
+      /* A block that the file does not hold is absent, and a retired label stays away. */
+      var bare = OD._bare.parseJSONL(JSON.stringify({ date: '2026-01-01', stats: { durationMin: 60 } }))[0];
+      T.eq(
+        'a file with no research block gives null for each of its names',
+        [
+          'ct94',
+          'extras',
+          'rolling',
+          'patScore',
+          'dfa',
+          'fft',
+          'hrEnt',
+          'ssi',
+          'circHR',
+          'spo2Ent',
+          'hypLoad',
+          'recIdx',
+          'breathI',
+          'oxyCrash',
+          'hrnDip',
+          'desatAsym',
+          'slopes',
+          'pbMet',
+          'sleepArch',
+          'odi1',
+          'clockSeamScan',
+          'rowsDropped',
+          'contentId'
+        ].filter(function (k) {
+          return bare[k] !== null;
+        }),
+        []
+      );
+      T.eq('and it gets no coverage, measurement or recorded time', ['coverage' in bare, 'fileMeasurement' in bare, 'recordedMin' in bare.stats], [false, false, false]);
+      var old = OD._bare.parseJSONL(JSON.stringify({ date: '2026-01-01', stats: { durationMin: 60 }, research: { hypLoad: { hypoxicLoad: 7.9, hlLabel: 'High' } } }))[0].hypLoad;
+      T.eq('a label with no cited band does not come back from an old file, and its value does', [old.hypoxicLoad, old.hlLabel, old.hlLabelReason], [7.9, null, 'no-cited-band']);
+      T.eq('two nights from a file get no block of one recording', OD.fileRecording([{ fileRecording: {} }, { fileRecording: {} }]), null);
+      T.ok('the save button writes that recording block', /recording: OxyDex\.fileRecording\(nights\) \|\| \{/.test((env.sources || {})['oxydex-app.js'] || ''));
+    });
+
     /* ════ SELF-INGEST — loadOwnExport clinical reload (SELF-INGEST-2026-06-27 §7) ════
      Reload OxyDex's OWN v2.0 envelope back into OxyDex as a FAITHFUL, review-mode clinical view —
      never recompute, re-grade, or re-stamp. Runs LIVE in BOTH runners off OxyDex.compute() +
