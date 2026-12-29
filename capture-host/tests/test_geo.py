@@ -559,3 +559,40 @@ def test_the_bounds_of_the_two_numbers_are_inclusive_at_1_baud_and_60_seconds():
 
 def test_the_warning_names_the_range_of_the_read():
     assert geo.MAX_READ_SEC == 60.0
+
+
+def test_GGA_stands_in_the_first_seven_characters():
+    """`GGA` further on is part of another word, and field 9 of that sentence is not an altitude."""
+    assert geo.parse_gga(GGA_GOOD) is not None
+    assert geo.parse_gga(_ck(GGA_GOOD.replace("$GNGGA", "$GNXYGGA"))) is None
+
+
+def test_the_checksum_starts_at_the_FIRST_star():
+    """A second sentence end after the first one is damage, also when the last two digits agree with all before."""
+    x = 0
+    for ch in GGA_GOOD[1:]:
+        x ^= ord(ch)
+    twice = f"{GGA_GOOD}*{x:02X}"
+    assert geo.checksum_ok(GGA_GOOD) is True
+    assert geo.checksum_ok(twice) is False
+
+
+def test_the_session_keeps_the_position_only_when_the_config_asks_for_it():
+    cfg = {"geo": {"enabled": True, "port": "/dev/x"}}
+    without = geo.session_elevation(cfg, _reader=lambda *_a: [GGA_GOOD])
+    cfg["geo"]["record_position"] = True
+    with_it = geo.session_elevation(cfg, _reader=lambda *_a: [GGA_GOOD])
+    assert without == geo.session_geo([GGA_GOOD], record_position=False)
+    assert with_it == geo.session_geo([GGA_GOOD], record_position=True)
+    assert with_it != without
+
+
+def test_the_log_line_of_a_session_names_the_fix_or_the_port(caplog):
+    cfg = {"geo": {"enabled": True, "port": "/dev/x"}}
+    with caplog.at_level(logging.INFO, logger=geo.log.name):
+        geo.session_elevation(cfg, _reader=lambda *_a: [GGA_GOOD])
+        geo.session_elevation(cfg, _reader=lambda *_a: [])
+    assert [r.getMessage() for r in caplog.records] == [
+        "geo: elevation 619.7 m (quality 2, 12 sats, HDOP 0.62)",
+        "geo: no usable fix on /dev/x — elevation absent for this session (not 0 m)",
+    ]

@@ -117,7 +117,7 @@ def parse_gga(line: str) -> dict | None:
     # `best_fix` takes the lowest HDOP, so a corrupt sentence could also win over each good one.
     if not _is_gga(line) or not checksum_ok(line):
         return None
-    f = line.strip().split("*")[0].split(",")
+    f = line.split(",")  # the checksum stays in the last field, and nothing below reads that one
     if len(f) < 12:
         return None
     q = _f(f[6])
