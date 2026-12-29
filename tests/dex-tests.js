@@ -193240,6 +193240,13 @@
             Math.random = acReal;
           }
           T.eq('🔴 across-window CI · the same windows give the same interval, with no draw from Math.random', ac2, JSON.stringify(ac1));
+          /* The two numbers of a larger set, on the second call: a source that all calls share, or a seed
+             from the clock, gives other ends here. */
+          var acMany = [];
+          for (var am = 0; am < 401; am++) acMany.push(Math.sqrt(2 + am * am * 0.37));
+          acrossCI(acMany);
+          var ac3 = acrossCI(acMany);
+          T.eq('across-window CI · a second call gives the two stated numbers', ac3.lo.toFixed(6) + ' ' + ac3.hi.toFixed(6), '109.498858 133.828248');
           T.ok('across-window CI · the interval has a width and holds the median', ac1.lo < med(acVals) && med(acVals) < ac1.hi, JSON.stringify(ac1));
           T.eq('across-window CI · fewer than three windows have no interval', acrossCI([1, 2]), null);
         }

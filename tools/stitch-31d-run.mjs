@@ -658,6 +658,11 @@ async function selftest() {
     Math.random = realRandom;
   }
   ok('9b the same values give the same CI twice with no draw from Math.random, and it has a width', ciA[0] === ciB[0] && ciA[1] === ciB[1] && ciA[1] > ciA[0], `got [${ciA}] and [${ciB}]`);
+  // The two numbers of a larger set, on the second call: a source that all calls share, or a seed from the clock, gives other ends.
+  const manyVals = Array.from({ length: 401 }, (_, i) => Math.sqrt(2 + i * i * 0.37));
+  bootstrapCI(manyVals);
+  const ciC = bootstrapCI(manyVals);
+  ok('9c a second call gives the two stated numbers', ciC.map((v) => v.toFixed(6)).join(' ') === '110.107084 133.220006', `got [${ciC}]`);
   const fake = [
     { night: '2026-10-14', status: 'ok', sigma: { h10: 2.0, verity: 3.0, o2: 4.0 } },
     { night: '2026-10-15', status: 'gap' },
