@@ -3205,12 +3205,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        An undated recording now writes an EMPTY timestamp field, which is the shape PulseDex's
        handoff parser is built for — "A row with no parseable stamp yields NaN (never now())" — and
        the RR value stays the last ';'-separated field, which is what that parser reads. */
-    /* No heart gave the time across a gap, so that row stays out. The node marks the same intervals and
-       leaves them out of its own HRV. The stamp of the next row still shows the gap. */
+    /* A row is an interval that a heart gave. The first beat has no beat before it, so its value is a copy.
+       The time across a gap, a removed beat or a clock step is no interval. The node leaves the same ones
+       out of its own HRV. The stamp of the next row still shows the gap. */
     const lines = ['Phone timestamp;RR-interval [ms]'];
     let cut = 0;
     for (let i = 0; i < r.nn.length; i++) {
-      if (r.nnSpansGap && r.nnSpansGap[i]) {
+      if (i === 0 || (r.nnSpansGap && r.nnSpansGap[i]) || (r.nnSpansSeam && r.nnSpansSeam[i])) {
         cut++;
         continue;
       }
@@ -3219,11 +3220,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
     dl(lines.join('\n'), 'ecgdex_computed_RR_' + (r.t0Ms != null ? new Date(r.t0Ms).toISOString().slice(0, 10) : 'undated') + '.txt', 'text/plain');
     showOK(
-      'Computed RR exported (' +
+      'Computed RR exported: ' +
         (r.nn.length - cut) +
-        ' intervals' +
-        (cut ? ', without ' + cut + ' across a gap or a removed beat' : '') +
-        ') — drop this into PulseDex for precise HRV (Plan-B handoff).'
+        ' intervals. Left out: ' +
+        cut +
+        ' (the first beat, and the time across a gap, a removed beat or a clock step). Drop this into PulseDex for precise HRV (Plan-B handoff).'
     );
   }
   // ════════════════════════════════════════════════════════════════════════

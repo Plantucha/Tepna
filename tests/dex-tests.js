@@ -126355,15 +126355,15 @@
         );
         return got.split('\n').slice(1).join(' | ');
       };
-      T.eq('CONTROL · a dated recording stamps each RR row', rrText(t0), '2026-11-01T22:30:06.000;1000 | 2026-11-01T22:30:07.000;990');
-      T.eq('each RR row of an undated recording has an empty stamp', rrText(null), ';1000 | ;990');
+      T.eq('CONTROL · a dated recording stamps its RR row, and the first beat has none', rrText(t0), '2026-11-01T22:30:07.000;990');
+      T.eq('each RR row of an undated recording has an empty stamp', rrText(null), ';990');
 
       /* THE TIME ACROSS A GAP IS NO INTERVAL. The file held it as one row, and the page left it out of its HRV. */
       var said = '';
-      var rrGap = function (mask) {
+      var rrOf = function (r) {
         var got = null;
         new Function('RESULT', 'dl', 'showOK', rr + 'exportRR();')(
-          { t0Ms: t0, nn: [1000, 21083, 990], tt: [1, 22.083, 23.073], nnSpansGap: mask },
+          r,
           function (text) {
             got = text;
           },
@@ -126371,12 +126371,43 @@
             said = m;
           }
         );
-        return got.split('\n').slice(1).join(' | ');
+        return got.split('\n').slice(1);
       };
-      T.eq('CONTROL · with no marked interval, each of the three rows is in the file', rrGap([0, 0, 0]), '2026-11-01T22:30:06.000;1000 | 2026-11-01T22:30:27.083;21083 | 2026-11-01T22:30:28.073;990');
-      T.ok('CONTROL · …and the message counts three and names no gap', /\(3 intervals\)/.test(said), said);
-      T.eq('the row across a gap stays out, and the next stamp still shows the gap', rrGap([0, 1, 0]), '2026-11-01T22:30:06.000;1000 | 2026-11-01T22:30:28.073;990');
-      T.ok('…and the message states both counts', /\(2 intervals, without 1 across a gap or a removed beat\)/.test(said), said);
+      var rrGap = function (gap, seam) {
+        return rrOf({ t0Ms: t0, nn: [980, 1000, 21083, 990], tt: [1, 2, 23.083, 24.073], nnSpansGap: gap, nnSpansSeam: seam }).join(' | ');
+      };
+      var three = '2026-11-01T22:30:07.000;1000 | 2026-11-01T22:30:28.083;21083 | 2026-11-01T22:30:29.073;990',
+        two = '2026-11-01T22:30:07.000;1000 | 2026-11-01T22:30:29.073;990';
+      T.eq('the first beat has no interval, and with no mark each other row is in the file', rrGap([0, 0, 0, 0], []), three);
+      T.ok('…and the message counts three rows and one left out', /exported: 3 intervals\. Left out: 1 \(/.test(said), said);
+      T.eq('the row across a gap stays out, and the next stamp still shows the gap', rrGap([0, 0, 1, 0], []), two);
+      T.ok('…and the message states both counts', /exported: 2 intervals\. Left out: 2 \(/.test(said), said);
+      T.eq('the row across a clock step stays out', rrGap([0, 0, 0, 0], [0, 0, 1, 0]), two);
+
+      var E = env.ECGDSP;
+      if (!E || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function') {
+        T.ok('ECGDSP.analyze and genSynthetic are co-loaded', false, 'not loaded');
+        return;
+      }
+      var rec = E.genSynthetic({ durSec: 300 });
+      var plain = E.analyze(rec),
+        step = E.analyze(Object.assign({}, rec, { clockResyncs: [{ idx: Math.floor(rec.int16.length / 2) }] }));
+      var at = step.nnSpansSeam.indexOf(1);
+      T.eq('ANTI-VACUITY · a real analysis marks one interval at the clock step', step.nnSpansSeam.filter(Boolean).length, 1);
+      T.eq('CONTROL · a recording with no step marks none', plain.nnSpansSeam.filter(Boolean).length, 0);
+      T.eq('CONTROL · with no step, only the first beat stays out', rrOf(plain).length, plain.nn.length - 1);
+      var rows = rrOf(step);
+      T.eq('a real clock step takes one more row out of the file', rows.length, step.nn.length - 2);
+      T.ok('…and the message counts it', said.indexOf('exported: ' + rows.length + ' intervals. Left out: 2 (') >= 0, said);
+      T.ok(
+        '…and it is the row of the step',
+        at > 0 &&
+          !rows.some(function (l) {
+            return l.indexOf(new Date(step.t0Ms + step.tt[at] * 1000).toISOString().replace('Z', '')) === 0;
+          }),
+        'row ' + at
+      );
+      T.ok('no export carries the mask of the step', JSON.stringify([E.buildSummaryExport(step), E.buildNodeExport(step)]).indexOf('nnSpansSeam') < 0);
     });
 
     /* The page and its exports use the same words (Tern #31321). */
@@ -145430,6 +145461,12 @@
       );
       T.eq('the 2 h file with no usable interval is graded insufficient, never overnight', long.tier, 'insufficient');
       T.ok('…and the message prints the covered minutes beside the file length', /^0 min of beat-covered time in a 120-min file/.test(String(long.tierMsg)), String(long.tierMsg));
+      var longCut = E.analyzeSettled({ int16: sparse(15, 480), fs: FS, source: 'synthetic', t0Ms: T0, durSec: 15 * 480 });
+      T.ok(
+        '…and a file with cut edges says that they are left out',
+        longCut.settle.applied === true && /^0 min of beat-covered time in a \d+-min file \(cut edges left out\) — no interval/.test(String(longCut.tierMsg)),
+        String(longCut.tierMsg)
+      );
       T.eq('…and the long-record flag is off, so no sleep-only analysis runs on it', long.longRec, false);
       T.ok('…and no sleep stage is drawn from it', !long.stages || long.stages.length === 0, String(long.stages && long.stages.length));
       /* CONTROL · a record with usable beats keeps its grade and its wording. */

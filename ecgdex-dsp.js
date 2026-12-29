@@ -6272,7 +6272,7 @@
       /* ∅ 255 F2 — the file has a length and the beats cover none of it. The tier names that, with
          both numbers, and grades nothing from the file length. */
       tier = 'insufficient';
-      tierMsg = `0 min of beat-covered time in a ${durMin.toFixed(0)}-min file — no interval is usable, so no validity tier can be graded`;
+      tierMsg = `0 min of beat-covered time in a ${durMin.toFixed(0)}-min file${rec.indexBaseSec > 0 ? ' (cut edges left out)' : ''} — no interval is usable, so no validity tier can be graded`;
     } else if (durMin == null) {
       /* `null < 2` is true in JavaScript, so an unguarded first arm graded an untimed record
          "insufficient" and, worse, `durMin.toFixed(1)` published `0.0` min for it. The tier names
@@ -6410,6 +6410,9 @@
          export's `validation.dRMSSDPct` read 65 797.8 on 2026-09-03 (oracle-ecg-firmware-rr). Published
          so every consumer can exclude what the node itself calls a non-measurement. */
       nnSpansGap,
+      /* Aligned with `nn`: 1 where the interval holds a step of the clock. Empty when there is no step.
+         The RR file of the page reads it. No export carries it. */
+      nnSpansSeam: _seamIv,
       /* ∅ F1/F2 — the two populations the MEASURED interval set leaves out beside the dropouts, each
          under its own name. `nNoIntervalSlots` counts the kept slots holding no interval at all, and
          it is 1 whenever raw beat 0 survived the confidence filter. `nSeamIntervals` counts the
