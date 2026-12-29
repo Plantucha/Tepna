@@ -177919,7 +177919,7 @@
           if (typeof _note === 'function') {
             var _ref = _note({ hrvReason: 'clock-seam' });
             T.ok("D17 §PD · a refused record names the node's OWN reason token to the reader", _ref.indexOf('clock-seam') >= 0, JSON.stringify(_ref).slice(0, 160));
-            T.ok('D17 §PD · …and says the figures refused rather than measured low', /refused/i.test(_ref), JSON.stringify(_ref).slice(0, 160));
+            T.ok('D17 §PD · …and says the figures are absent for that reason, not measured low', /absent for that reason, not low/.test(_ref), JSON.stringify(_ref).slice(0, 160));
             /* PU-1 · THE SENTENCE FOLLOWS THE TOKEN. A clock reason refuses because the record is not
                one continuous stretch. `ectopic-run` refuses while it IS one, because a run of flagged
                beats filled the cleaner's median pool. One shared sentence would explain the absence
@@ -221156,7 +221156,7 @@
       T.eq(
         '4 · a baseline, and a newest recording with no value or no date',
         SAY(app, 0, 5),
-        'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date, or the earlier recordings all have the same value.'
+        'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.'
       );
       T.eq(
         '4 · the count of the metrics that were compared',
