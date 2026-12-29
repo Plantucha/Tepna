@@ -189,6 +189,95 @@
   }
 
   const badge = (l) => (window.evBadge ? window.evBadge(l) : '');
+
+  /* ── THE SPECTRUM ── the curve that the bands come from. The band edges are the ones of the table. */
+  const EDGES = [
+      ['VLF', 0.003, 0.04],
+      ['LF', 0.04, 0.15],
+      ['HF', 0.15, 0.4]
+    ],
+    F_END = 0.4;
+  /** The highest bin of a band as an index, or null. A highest bin at an end of the band belongs to a slope
+      that goes on in the next band, so it is no peak. `top` is the highest frequency that the beats carry. */
+  function bandPeak(s, lo, hi, top) {
+    let k = null,
+      first = null,
+      last = null;
+    for (let i = 0; i < s.psd.length; i++) {
+      const f = s.fLoHz + i * s.stepHz;
+      if (f < lo || f >= hi || f > top || !fin(s.psd[i])) continue;
+      if (first == null) first = i;
+      last = i;
+      if (k == null || s.psd[i] > s.psd[k]) k = i;
+    }
+    return k == null || k === first || k === last || !(s.psd[k] > 0) ? null : k;
+  }
+  /** One drawing of the curve in the given size, or null when the curve holds no power. */
+  function specSvg(s, kind, W, H) {
+    const L = 62,
+      RT = W - 10,
+      T = 26,
+      B = H - 34;
+    const top = fin(s.nyquistHz) && s.nyquistHz < F_END ? s.nyquistHz : F_END,
+      spread = s.q1 && s.q3;
+    let hi = 0;
+    for (const v of spread ? s.q3 : s.psd) if (v > hi) hi = v;
+    if (!(hi > 0)) return null;
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * 10 ** Math.floor(Math.log10(hi / 4))).find((q) => hi / q <= 4.5);
+    hi = Math.ceil(hi / step) * step;
+    const x = (f) => (L + (f / F_END) * (RT - L)).toFixed(1),
+      y = (v) => (B - (v / hi) * (B - T)).toFixed(1),
+      at = (i) => s.fLoHz + i * s.stepHz;
+    const path = (a) => a.map((v, i) => `${i ? 'L' : 'M'}${x(at(i))} ${y(v)}`).join('');
+    const band = spread
+      ? `<path class="q" d="${path(s.q3)}${s.q1
+          .map((v, i) => `L${x(at(i))} ${y(v)}`)
+          .reverse()
+          .join('')}Z"/>`
+      : '';
+    let grid = '';
+    for (let v = 0; v <= hi + step / 2; v += step)
+      grid += `<path class="${v ? 'g' : 'x'}" d="M${L} ${y(v)}H${RT}"/><text x="${L - 8}" y="${y(v)}" dy=".35em" text-anchor="end">${(+v.toPrecision(6)).toLocaleString('en-US')}</text>`;
+    for (const f of [0, 0.1, 0.2, 0.3, 0.4]) grid += `<text x="${x(f)}" y="${B + 20}" text-anchor="${f === F_END ? 'end' : 'middle'}">${f}</text>`;
+    const parts = EDGES.map(
+      ([name, a, b], i) => `${i ? `<path class="e" d="M${x(a)} ${T}V${B}"/>` : ''}<text class="n" x="${((+x(a) + +x(b)) / 2).toFixed(1)}" y="15" text-anchor="middle">${name}</text>`
+    ).join('');
+    const dots = EDGES.slice(1)
+      .map(([, a, b]) => bandPeak(s, a, b, top))
+      .filter((k) => k != null)
+      .map((k) => {
+        const cx = +x(at(k)),
+          left = cx > RT - 70; // the label of a point near the right end stands on its left
+        return `<circle cx="${cx}" cy="${y(s.psd[k])}" r="5"/><text class="p" x="${cx + (left ? -9 : 9)}" y="${Math.max(T + 10, +y(s.psd[k]) - 4)}"${left ? ' text-anchor="end"' : ''}>${at(k).toFixed(2)} Hz</text>`;
+      })
+      .join('');
+    const cut = top < F_END ? `<rect class="h" fill="url(#hvSpecCut-${kind})" x="${x(top)}" y="${T}" width="${(RT - +x(top)).toFixed(1)}" height="${B - T}"/>` : '';
+    return {
+      dots: !!dots,
+      cut: !!cut,
+      svg:
+        `<svg class="hv-spec ${kind}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Power density by frequency, from 0 to 0.4 Hz">` +
+        `<defs><pattern id="hvSpecCut-${kind}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V8"/></pattern></defs>` +
+        `${grid}${parts}${band}<path class="l" d="${path(s.psd)}"/>${cut}${dots}</svg>`
+    };
+  }
+  function spectrum(r) {
+    const s = r.spectrum;
+    if (!s || !s.psd || s.psd.length < 3) return `<p class="hv-p">There is no spectrum: ${window.ECGNight ? window.ECGNight.why(r.bandsAbsentReason || 'the analysis stated no reason') : ''}.</p>`;
+    /* A phone gets a drawing of its own width, so that its labels keep their size and their place. */
+    const wide = specSvg(s, 'wide', 1000, 300),
+      phone = specSvg(s, 'phone', 340, 230);
+    if (!wide) return '<p class="hv-p">There is no spectrum: the curve holds no power.</p>';
+    const one = s.basis === 'epoch-median' ? 'The curve comes from one five-minute window.' : 'The curve comes from the whole recording.';
+    const says = s.curves > 1 ? `The curve is the median of ${s.curves} five-minute windows, and the shaded area around it holds the middle half of them.` : one;
+    return (
+      `<div class="mini-h">${badge('Total power')}Power density by frequency</div>` +
+      wide.svg +
+      phone.svg +
+      `<div class="hv-key"><span>Across: frequency in Hz. Up: power density in ms² per Hz.</span>${wide.dots ? '<span><i class="d"></i>the highest point of this curve in LF and in HF</span>' : ''}${wide.cut ? '<span><i class="h"></i>Too few beats per second to show this part</span>' : ''}</div>` +
+      `<p class="hv-p">${says} It shows where the power is.${s.curves > 1 ? ' The area under it is usually smaller than the numbers below, so do not compare the two.' : ''}</p>`
+    );
+  }
   /* A value of each 5-minute window. The series of the app holds a refused window as a null point. */
   function trend(r, key, label, title, unit, digits, color) {
     const pts = window.ECGUI.epochSeries(r.epochs, r.epochsRefused)[key];
@@ -200,8 +289,8 @@
   /* ── THE TIME AXIS AND THE LABEL SIZE ── the charts come with elapsed time ("1.2h", "73m") and scale
      with their card. This part writes the clock time on them and gives all labels one size on the screen.
      The number is the seconds in one unit of the x axis of that chart. */
-  const CLOCKED = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, stabilityBody: 3600, morphIntervals: 60 },
-    SIZED = [...Object.keys(CLOCKED), 'hvDistBody', 'poincareBody', 'btDots', 'btMatch'],
+  const CLOCKED = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, stabilityBody: 3600, morphIntervals: 60, sqDriftCard: 60 },
+    SIZED = [...Object.keys(CLOCKED), 'hvDistBody', 'hvSpecBody', 'poincareBody', 'btDots', 'btMatch'],
     STEPS = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400],
     LABEL_PX = () => (typeof innerWidth === 'number' && innerWidth > 720 ? 11 : 12), // `--chart-fs` of dex-ui.css
     CHAR = 0.6; // the width of one character of the label font, in parts of its size
@@ -249,6 +338,9 @@
         own = svg.querySelector('.lc-x'),
         ticks = own && clockTicks(R.t0Ms, x0, x1, CLOCKED[id], Math.max(2, Math.floor((rt - l) / (size * CHAR * 5 * 1.6))));
       svg.classList.toggle('hv-clock', !!ticks);
+      const head = svg.previousElementSibling,
+        basis = head && head.querySelector('.lc-basis'); // the line above a drift chart names its time axis
+      if (basis) basis.textContent = ticks ? 'time of day' : 'hours from the first sample';
       for (const t of ticks || []) {
         const n = own.cloneNode(false);
         n.setAttribute('class', 'lc-clock');
@@ -278,6 +370,7 @@
       dist.innerHTML = html;
       dist.closest('.card').hidden = !html;
     }
+    if ($('hvSpecBody')) $('hvSpecBody').innerHTML = spectrum(r);
     axes();
   }
 
@@ -291,5 +384,5 @@
     window.addEventListener('resize', axes);
   }
 
-  window.ECGHrv = { render, fill, readRow, bins, histogram, bandShares, basisOf, clockTicks, labelPx, axes, GROUPS, ELSEWHERE };
+  window.ECGHrv = { render, fill, readRow, bins, histogram, bandShares, bandPeak, spectrum, basisOf, clockTicks, labelPx, axes, GROUPS, ELSEWHERE };
 })();

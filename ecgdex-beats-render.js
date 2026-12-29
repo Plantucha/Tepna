@@ -160,7 +160,7 @@
     }
     return (
       `<div class="bt-map">${rows}<div class="bt-n"></div><div class="bt-x">${axis(scope, total)}</div></div>` +
-      `<div class="ov-note">Click the map or use the arrows. The signal and the selected beat above go to that beat.${over ? ` ${count(over)} interval${over === 1 ? ' is' : 's are'} over 2.5 s and stand${over === 1 ? 's' : ''} at the top edge.` : ''}${longNote(rr, scope.data.nLongRR)}</div>`
+      `<div class="ov-note"><span class="dx-screen">Click the map or use the arrows. The signal and the selected beat above go to that beat.</span>${over ? ` ${count(over)} interval${over === 1 ? ' is' : 's are'} over 2.5 s and stand${over === 1 ? 's' : ''} at the top edge.` : ''}${longNote(rr, scope.data.nLongRR)}</div>`
     );
   }
 
