@@ -106180,6 +106180,10 @@
           oxs([Object.assign({}, ox1, { odi: null, analyzedHours: null, odiReason: 'no-session-duration' })]),
           '[null,1,88,94,"no-session-duration"]'
         );
+        var noSpan = Object.assign({}, ox1, { odi: null, analyzedHours: null, odiReason: 'no-session-duration' });
+        T.eq('an ODI from one of two sessions names the count and the reason beside the value', oxs([noSpan, ox2]), '[1.25,0.75,84,95.5,"ODI from 1 of 2 sessions: no-session-duration"]');
+        T.eq('CONTROL · both sessions with a span leave the reason empty', oxs([ox1, ox2]), '[3,0.75,84,95.5,null]');
+        T.eq('two sessions with no span leave the cell empty and name the reason once', oxs([noSpan, noSpan]), '[null,1,88,94,"no-session-duration"]');
       }
 
       /* 3 · the page wires both. */

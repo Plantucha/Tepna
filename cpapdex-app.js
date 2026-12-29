@@ -1246,11 +1246,16 @@ import { CpapRender } from './cpapdex-render.js';
         });
       var oxi = lanes.length ? nightOxiCells(n, lanes, F, R) : [null, null, null, null];
       var oWhy = [];
-      if (lanes.length && oxi[0] == null)
-        lanes.forEach(function (o) {
+      if (lanes.length) {
+        /* The same count as the pool of `cpapCrossMetrics`: a session with a count and a span. */
+        var noOdi = lanes.filter(function (o) {
+          return !(o.desatCount != null && o.analyzedHours > 0);
+        });
+        noOdi.forEach(function (o) {
           if (o.odiReason && oWhy.indexOf(o.odiReason) < 0) oWhy.push(o.odiReason);
         });
-      else if (!lanes.length)
+        if (oxi[0] != null && lanes.length > 1 && noOdi.length) oWhy = ['ODI from ' + (lanes.length - noOdi.length) + ' of ' + lanes.length + ' sessions: ' + (oWhy.join(', ') || 'unstated')];
+      } else
         (n.sessions || []).forEach(function (s) {
           var w = (s.oximetry && s.oximetry.reason) || 'no-oximetry-lane';
           if (oWhy.indexOf(w) < 0) oWhy.push(w);
