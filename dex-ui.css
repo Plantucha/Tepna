@@ -239,7 +239,9 @@ body.has-data .main-content { padding-top: 14px; }
 .ov-tb { min-width: 0; flex: 1; }
 .ov-tl { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; color: var(--text2); font-size: 12px; font-weight: 550; }
 .ov-tv { color: var(--text); font-size: 25px; font-weight: 680; line-height: 1.25; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.ov-tv small { font-size: 13px; font-weight: 500; color: var(--text2); margin-left: 4px; letter-spacing: 0; }
+/* The unit beside a value and the date in the header are words, so they wear the text face. The mono face is thin at this size. */
+.ov-tv small { font-size: 13px; font-weight: 600; color: var(--text2); margin-left: 4px; letter-spacing: 0; }
+.page-sub .dx-when { font-size: 13px; font-weight: 500; color: var(--text2); font-variant-numeric: tabular-nums; }
 .ov-ts { color: var(--text3); font-size: 11px; line-height: 1.35; }
 .ov-discs { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 7px; }
 .ov-disc { display: inline-flex; align-items: center; gap: 5px; color: var(--text3); font-size: 11px; }
@@ -713,9 +715,10 @@ main .card-h > span:not(.ev) { order: 2; }
 main .card-h > .ov-more { order: 3; }
 
 /* ── Figures and time stamps wear one monospace face, so digits line up. ── */
-main :is(.kpi-val, .q-val, .acc-stat-v, .ov-tv, .ov-row b, .val-card td:nth-child(2), #tblWrap td:nth-child(2)), .page-sub .dx-when {
+main :is(.kpi-val, .q-val, .acc-stat-v, .ov-tv, .ov-row b, .val-card td:nth-child(2), #tblWrap td:nth-child(2)) {
   font-family: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace !important; font-variant-numeric: tabular-nums;
 }
+main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif !important; }
 
 @media print, (max-width: 640px) {
   /* A narrow tile has no free corner: the mark goes on its own line. */
