@@ -227030,6 +227030,8 @@
                 'ok ' + (up ? '≥' : '≤') + b.ok + g[2] + ' | wn ' + Math.min(b.ok, b.warn) + '–' + Math.max(b.ok, b.warn) + g[2] + ' | cr ' + (up ? '<' : '>') + b.warn + g[2]
               );
             });
+            var zl = /sdz > (-[\d.]+) \? 'good' : sdz > (-[\d.]+) \? 'warn' : 'bad'/.exec((env.sources || {})['pulsedex-overview.js'] || '') || ['', '', ''];
+            T.eq('guide · the limits of SDNN Z are the limits of the page', guideRows('SDNN Z').replace(/&#x2212;/g, '-'), 'ok >' + zl[1] + ' | wn ' + zl[2] + ' to ' + zl[1] + ' | cr ≤' + zl[2]);
             T.eq('guide · the limits of LF/HF are the limits of the page', guideRows('LF/HF'), 'ok ' + bands.lfhf.ok + '–' + bands.lfhf.warn + ' | wn <' + bands.lfhf.ok + ' / >' + bands.lfhf.warn);
             T.eq(
               'guide · the limits of DFA α1 are the limits of the page',
