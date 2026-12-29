@@ -1229,6 +1229,12 @@
       "year": "2025",
       "container": "Journal of Clinical Sleep Medicine",
       "verifiedOn": "2026-12-27"
+    },
+    "10.1001/jama.2009.888": {
+      "firstAuthor": "Cheng",
+      "year": "2009",
+      "container": "JAMA",
+      "verifiedOn": "2026-12-29"
     }
   },
   "_aliasPolicy": "authorAliases: additional spellings that are CORRECT for this DOI. Needed because a Crossref surname can be a corporate name, a differently-spaced surname, or absent entirely; without them a correct citation reds and the noise buries a real finding (CITATION-ATTRIBUTION-FOLLOWUPS §3, constraint 1). EVERY entry carrying authorAliases MUST also carry aliasSource, because the two kinds are not the same evidential class: \"crossref-variant\" = the alias is a spelling or short form of the author Crossref actually recorded, so the check still rests on Crossref; \"from-paper\" = Crossref carries NO author for this record and the name was read off the paper itself, which is mildly circular (the citation being checked supplied the answer) and is therefore marked rather than hidden. Gate-enforced by tests/dex-tests.js group citation-ledger.",
@@ -1241,5 +1247,6 @@
   "_backfillNote7": "2026-12-12 — two DOIs added for the MotionDex nonparametric rest-activity set (MET-7b, Kestrel). Resolved at author time against the resolver named in _resolver: Van Someren 1999 reads first author Van Someren, Chronobiology International 16(4):505-518; Blume 2016 reads first author Blume, MethodsX 3:430-435. The IS, IV and RA formulas were read in the Blume 2016 article text (PMC4890079).",
   "_backfillNote8": "2026-12-12 — one DOI added for the MotionDex 24 h cosinor (MET-7c, Kestrel). Resolved at author time against the resolver named in _resolver: Cornelissen 2014 reads first author Cornelissen, Theoretical Biology and Medical Modelling 11:16. The single-component model and its linear form were read in the article text (PMC3991883).",
   "_backfillNote9": "2026-12-22 — one DOI added for the ECGDex short QTc limit (Ibis). Resolved at author time against the resolver named in _resolver: Zeppenfeld 2022 reads first author Zeppenfeld, European Heart Journal 43(40):3997-4126. The guideline text was not open to read. The limits of 360 ms with a supporting finding and 320 ms without one come from an open paper that restates its recommendation (Bouzon 2026, J Clin Med 15:3461, PMC13163790).",
-  "_backfillNote10": "2026-12-27 — three DOIs added for the CPAPDex text on adaptive servo-ventilation in heart failure (Grebe). Each was resolved at author time against the resolver named in _resolver: Cowie 2015, N Engl J Med 373(12):1095-1105; Bradley 2024, Lancet Respir Med 12(2):153-166; Badr 2025, J Clin Sleep Med 21(12):2181-2191. The numbers in the guide come from the abstracts; no full text was read."
+  "_backfillNote10": "2026-12-27 — three DOIs added for the CPAPDex text on adaptive servo-ventilation in heart failure (Grebe). Each was resolved at author time against the resolver named in _resolver: Cowie 2015, N Engl J Med 373(12):1095-1105; Bradley 2024, Lancet Respir Med 12(2):153-166; Badr 2025, J Clin Sleep Med 21(12):2181-2191. The numbers in the guide come from the abstracts; no full text was read.",
+  "_backfillNote11": "2026-12-29 — one DOI added for the ECGDex PR interval limit (Magpie). Resolved at author time against the resolver named in _resolver: Cheng 2009 reads first author Cheng, JAMA 301(24):2571. Tern read the limit of 200 ms in the article text (board #30518)."
 }

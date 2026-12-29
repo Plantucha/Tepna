@@ -6195,7 +6195,8 @@
            whole dead time early. The module tests them through `ECGDSP.intersectsRun`. */
         morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap, {
           blankSpans: rec.blankingSpans,
-          sqiType: _sqiTypeMorph
+          sqiType: _sqiTypeMorph,
+          times
         });
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
@@ -9186,7 +9187,7 @@
                   // only on a refusal, so an export with a figure keeps its shape
                   ...(r.morph.twa.reason ? { reason: r.morph.twa.reason } : {}),
                   method: r.morph.twa.method,
-                  note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes of signal. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
+                  note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes from the start of the recording. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
                 }
               : null,
             afScreen: {

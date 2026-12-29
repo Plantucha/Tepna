@@ -31677,6 +31677,96 @@
       );
     });
 
+    group('ECGDex QTc and alternans times are minutes of the recording across a dropout', 'ecgdex-morph · ecgdex-dsp · glucodex-app · qtc trend · dropout', function (T) {
+      var E = env.ECGDSP || env.EcgDsp,
+        M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!E || !M || typeof E.analyze !== 'function') {
+        T.skip('ECGDSP.analyze and ECGMorph exposed', 'not co-loaded in this runner');
+        return;
+      }
+      /* Made-up beats at about 1 s for 61 min of signal. The T wave of each second beat is taller after
+         minute 50 of signal. The strap loses 40 min after minute 20, so those samples do not exist. */
+      var fs = 130,
+        sec = 61 * 60,
+        x = new Float64Array(sec * fs);
+      for (var t = 1, k = 0; t < sec - 2; k++) {
+        for (var j = Math.round((t - 0.1) * fs); j < (t + 0.6) * fs; j++) {
+          var u = j / fs - t;
+          x[j] += 1000 * Math.exp(-Math.pow(u / 0.012, 2)) + (300 + (t > 3000 && k % 2 ? 60 : 0)) * Math.exp(-Math.pow((u - 0.28) / 0.045, 2));
+        }
+        t += 1 + 0.03 * Math.sin(k / 7);
+      }
+      var night = function (gaps) {
+        return E.analyze({ int16: Int16Array.from(x, Math.round), fs: fs, t0Ms: Date.UTC(2026, 0, 10, 22, 0), offsetMin: null, gaps: gaps }).morph;
+      };
+      var whole = night([]),
+        cut = night([{ idx: 20 * 60 * fs, ms: 40 * 60000 }]);
+      var at = function (m) {
+        return JSON.stringify(
+          (m.qtcTrend || []).map(function (w) {
+            return Math.round(w.tMin);
+          })
+        );
+      };
+      var qtc = function (m) {
+        return JSON.stringify(
+          (m.qtcTrend || []).map(function (w) {
+            return w.qtc;
+          })
+        );
+      };
+      T.eq('CONTROL · with no dropout the windows start each 15 min', at(whole), '[0,15,30,45,60]');
+      T.eq('after a dropout of 40 min, each later window starts 40 min later', at(cut), '[0,15,70,85,100]');
+      T.eq('…and no QTc value moves', qtc(cut), qtc(whole));
+      /* The dropout also ends a group of beats, so the groups differ. The tall beats start at minute 50 of signal. */
+      var lo = whole.twa.max.tMin,
+        hi = cut.twa.max.tMin;
+      T.ok('the largest alternans window moves with the recording too', lo >= 48 && lo <= 61 && hi >= 88 && hi <= 101, JSON.stringify([lo, hi]));
+      T.eq('…and its figure stays', cut.twa.max.uv, whole.twa.max.uv);
+      var refused = [];
+      M.qtcTrend(
+        new Int16Array(200 * fs),
+        fs,
+        [1, 2, 3].concat(Array.from({ length: 97 }, (_, i) => 100 + i)).map((s) => s * fs),
+        new Array(100).fill(1000),
+        new Array(100).fill(1),
+        new Array(100).fill('N'),
+        1,
+        null,
+        {
+          refused: refused,
+          times: [1, 2, 3].concat(Array.from({ length: 97 }, (_, i) => 700 + i))
+        }
+      );
+      T.eq(
+        'a refused window has the minute of the recording',
+        JSON.stringify(
+          refused.map(function (w) {
+            return w.tMin;
+          })
+        ),
+        '[0,11,12]'
+      );
+      // GlucoDex pairs each window with the glucose of its time, so the stamp decides the pair.
+      var src = (env.sources || {})['glucodex-app.js'] || '',
+        from = src.indexOf('for (const pt of trend) {'),
+        to = src.indexOf('\n        }', from);
+      if (from >= 0 && to > from) {
+        var pairs = new Function('trend', 'var ecgStartMs = 0, qs = [], gs = [], pairs = []; var gluAt = function (ms) { return ms / 60000; };' + src.slice(from, to + 10) + '; return pairs;')(
+          cut.qtcTrend
+        );
+        T.eq(
+          'GlucoDex reads the glucose at the true minute of each window',
+          JSON.stringify(
+            pairs.map(function (p) {
+              return Math.round(p.ms / 60000);
+            })
+          ),
+          '[0,15,70,85,100]'
+        );
+      } else T.skip('glucodex-app.js source', 'sources not provided in this runner');
+    });
+
     group('ECGDex QTc trend — each window with no value gives its reason', 'ecgdex-morph · qtc trend · refused', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!M || typeof M.qtcTrend !== 'function') {
@@ -81312,6 +81402,7 @@
         },
         /* The QTc grade and the correction cause are pure, so this page reads the real ones. */
         qtcSev: (env.ECGUI || {}).qtcSev,
+        prSev: (env.ECGUI || {}).prSev,
         qtcShortNote: (env.ECGUI || {}).qtcShortNote,
         correctionCause: (env.ECGUI || {}).correctionCause,
         medianBeatChart: function () {
@@ -134980,7 +135071,7 @@
         if (dsp)
           T.ok(
             'S2 · the caller hands the mask to the morphology analyzer, and the blanking runs beside it',
-            /ECGMorph\.analyze\(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes\.spansGap, \{\s*blankSpans: rec\.blankingSpans,\s*sqiType: _sqiTypeMorph\s*\}\)/.test(dsp),
+            /ECGMorph\.analyze\(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes\.spansGap, \{\s*blankSpans: rec\.blankingSpans,\s*sqiType: _sqiTypeMorph,\s*times\s*\}\)/.test(dsp),
             '∅ F2 (Tern batch 186) added the runs as an eighth argument, and the gap mask is still the seventh'
           );
 
@@ -136966,6 +137057,24 @@
         arm('no agreement object', null);
       }
     );
+
+    group('ECGDex — the PR interval warns above 200 ms on both pages', 'ecgdex-render · ecgdex-app · pr interval · §∅', function (T) {
+      var U = env.ECGUI;
+      if (!U || typeof U.prSev !== 'function') {
+        T.skip('ECGUI.prSev available', 'not loaded');
+        return;
+      }
+      T.eq('200 is in the range and 201 is not', [U.prSev(200), U.prSev(201)].join(), 'ok,warn');
+      T.eq('120 is in the range and 119 is not', [U.prSev(120), U.prSev(119)].join(), 'ok,warn');
+      T.eq('an absent PR has no grade', [U.prSev(null), U.prSev(undefined), U.prSev(NaN)].join(), 'neutral,neutral,neutral');
+      var app = (env.sources || {})['ecgdex-app.js'];
+      if (!app) {
+        T.skip('ecgdex-app.js source', 'sources not provided in this runner');
+        return;
+      }
+      T.eq('both tables take the grade from that function', (app.match(/UI\.prSev\([dD]\.pr\)/g) || []).length, 2);
+      T.ok('…and neither holds a limit of its own', !/\b[dD]\.pr\s*[<>]/.test(app));
+    });
 
     group('ECGDex — a short QTc and a high correction rate each say why (residue 2026-12-01)', 'ecgdex-render · qtc · §∅', function (T) {
       var U = env.ECGUI;
@@ -143547,13 +143656,10 @@
         '[410,null,413]'
       );
       T.eq('CONTROL · the one-decimal stamp of a window start is no break', EU.qtcTrendPoints([win(0, 410), win(15.4, 411)], 15).length, 2);
-      /* The stamp counts minutes of signal. A 40 min dropout after minute 20 moves each later window by 40. */
-      var late = function (m) {
-        return m > 20 ? m + 40 : m;
-      };
+      /* A 40 min dropout after minute 20: the stamps are minutes of the recording, so the line breaks. */
       T.eq(
-        'a dropout moves the windows after it to their recorded time, and the line breaks over it',
-        JSON.stringify(EU.qtcTrendPoints(full, 15, late)),
+        'a dropout between two windows breaks the line, and each later window keeps its own minute',
+        JSON.stringify(EU.qtcTrendPoints([win(0, 410), win(15, 412), win(70, 415), win(85, 413)], 15)),
         JSON.stringify([
           { x: 0, y: 410 },
           { x: 15, y: 412 },
@@ -143562,15 +143668,13 @@
           { x: 85, y: 413 }
         ])
       );
-      T.eq('CONTROL · a recording without a dropout keeps its points', JSON.stringify(EU.qtcTrendPoints(full, 15, Number)), JSON.stringify(pf));
+      T.eq('a window with no usable minute has no place on the chart', EU.qtcTrendPoints([win(null, 410), win(NaN, 410)], 15).length, 0);
       T.eq('an empty or absent trend gives no point', EU.qtcTrendPoints(null, 15).length + EU.qtcTrendPoints([], 15).length, 0);
       var app = (env.sources || {})['ecgdex-app.js'] || '';
       if (app) {
         T.ok(
           'the card builds its points through the helper and maps the list to a line no more',
-          /UI\.qtcTrendPoints\(qt, 15, window\.ECGNight \? toMin : null\)/.test(app) &&
-            /toMin = \(m\) => window\.ECGNight\.sampleToSec\(m \* 60 \* r\.fs, /.test(app) &&
-            !/qt\.map\(\(p\) => \(\{ x: p\.tMin, y: p\.qtc \}\)\)/.test(app)
+          /UI\.qtcTrendPoints\(qt, 15\)/.test(app) && !/qt\.map\(\(p\) => \(\{ x: p\.tMin, y: p\.qtc \}\)\)/.test(app)
         );
         T.ok('…and the caption counts the breaks', /where the recording has a gap or a window has no delineated beat/.test(app));
       } else {
@@ -214770,16 +214874,24 @@
           var at = src.indexOf('const twaPill = ');
           var pill = src.slice(at, src.indexOf(';', src.indexOf("evBadge('twaUv')")));
           T.ok('CONTROL · the slice holds the alternans pill with its figure', at >= 0 && pill.indexOf('${tw.uv} µV,') >= 0, pill.slice(0, 200));
-          var draw = new Function('tw', 'evBadge', src.slice(src.indexOf('const TWA_WHY = '), at) + pill + '; return twaPill;');
-          var shown = function (tw) {
-            return draw(tw, function () {
-              return '';
-            }).replace(/<[^>]*>/g, '');
+          var draw = new Function('tw', 'evBadge', 'r', src.slice(src.indexOf('const TWA_WHY = '), at) + pill + '; return twaPill;');
+          var shown = function (tw, t0Ms) {
+            return draw(
+              tw,
+              function () {
+                return '';
+              },
+              { t0Ms: t0Ms }
+            ).replace(/<[^>]*>/g, '');
           };
           T.eq(
             'a figure prints with its noise control, its windows and its largest window',
             shown({ uv: 60, controlUv: 5, nWindows: 2, nBeats: 138, max: { uv: 70, tMin: 1.8, nBeats: 128 }, controlMaxUv: 6 }),
-            'T-wave alternans: 60 µV, noise control 5 µV · median of 2 windows of 138 beats · largest 70 µV at 1.8 min of signal, noise control 6 µV'
+            'T-wave alternans: 60 µV, noise control 5 µV · median of 2 windows of 138 beats · largest 70 µV 1.8 min after the start, noise control 6 µV'
+          );
+          T.ok(
+            'with a known start, the largest window has its time of day',
+            / · largest 70 µV at 23:12, noise /.test(shown({ uv: 60, controlUv: 5, nWindows: 2, nBeats: 138, max: { uv: 70, tMin: 72.4, nBeats: 128 }, controlMaxUv: 6 }, Date.UTC(2026, 0, 10, 22, 0)))
           );
           T.eq(
             'a refused figure prints a dash and its reason, never "null µV"',
@@ -220225,7 +220337,7 @@
         ].every((p) => app.indexOf(p[0]) >= 0 && PILLS(app.split(p[0]).join(p[1])).join() !== PILLS(app).join())
       );
       /* The PR row of the table and the PR cell of the card: inside the range there is no green. */
-      T.ok('2 · the PR row has no green', /D\.pr == null \? 'neutral' : D\.pr > 200 \|\| D\.pr < 120 \? 'warn' : 'neutral'/.test(app) && !/D\.pr[^\n]*'ok'/.test(app));
+      T.ok('2 · the PR row has no green', /\['PR interval'[^\n]*noGreen\(UI\.prSev\(D\.pr\)\)/.test(app) && !/D\.pr[^\n]*'ok'/.test(app));
       /* A caption names the ticks only when the chart draws one. */
       T.ok(
         '3 · the phase-lock caption asks for a tick',
