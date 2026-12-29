@@ -30556,6 +30556,8 @@
       ['pat-feasibility-worker.js', 'sensor-trio-worker.js'].forEach(function (f) {
         if (!src[f]) return T.skip(f + ' source not in this lane');
         T.ok(f + ' calls detectOriented and no detector of its own', src[f].indexOf('ECGDSP.detectOriented(') > 0 && src[f].indexOf('ECGDSP.detectPeaks(') < 0);
+        var calls = src[f].match(/ECGDSP\.refinePeaks\([^)]*\)/g) || [];
+        T.eq(f + ' gives the samples to each refinePeaks call (' + calls.length + ')', calls.filter((c) => c.indexOf('oriented.samples') < 0).join(' '), '');
       });
     });
     group('ECGDex R placement — an inverted beat lands on its main lobe, and the usual beat does not move (synthetic)', 'ecgdex-dsp · refinePeaks · polarity', function (T) {
@@ -30620,7 +30622,7 @@
         var x16 = Int16Array.from(x, Math.round),
           bp = D.bandpass(x16, FS),
           pk = Array.from(D.detectPeaks(x16, bp, FS));
-        return { truth: truth, isP: isP, bp: bp, pk: pk, now: D.refinePeaks(bp, pk, FS).refIdx, old: old(bp, pk) };
+        return { truth: truth, isP: isP, x16: x16, bp: bp, pk: pk, now: D.refinePeaks(bp, pk, FS).refIdx, old: old(bp, pk) };
       }
       function old(bp, pk) {
         var w = Math.round(0.04 * FS);
@@ -30716,6 +30718,91 @@
 
       var change = make({ sr: 0.3, sr2: 1.6 });
       T.ok('the usual shape changes in the middle: no beat more than 15 ms off (first pass: ' + off15(change, change.old) + ')', off15(change, change.now) === 0 && off15(change, change.old) > 0);
+
+      /* Tern #31158 — a wide upright PVC with a deep second wave. The band-pass makes the second wave the larger
+         one, so rule 3 took it, about 100 ms late. With the samples as 4th argument rule 3 asks them too. */
+      function widePvc(o) {
+        var truth = [],
+          isP = [],
+          t = 3 * FS,
+          x = new Float64Array(105 * FS),
+          s = 11;
+        function rnd() {
+          s = (s * 16807) % 2147483647;
+          return s / 2147483647;
+        }
+        for (var k = 0; k < 120; k++) {
+          var p = k % 10 === 5;
+          t += (p ? o.early : isP[k - 1] ? 1.6 - o.early : 0.8) * FS;
+          truth.push(t);
+          isP.push(p);
+          var sg = o.lead || 1;
+          if (p) {
+            g(x, t, sg * o.main, 45);
+            g(x, t + 0.09 * FS, sg * o.second, 45);
+          } else {
+            g(x, t - 0.025 * FS, sg * -100, 8);
+            g(x, t, sg * 1000, 10);
+            g(x, t + 0.03 * FS, sg * -1000 * (o.sr || 0.2), 10);
+            g(x, t + 0.26 * FS, sg * 220, 55);
+          }
+        }
+        for (var i = 0; i < x.length; i++) x[i] += 10 * (rnd() + rnd() + rnd() - 1.5);
+        var x16 = Int16Array.from(x, Math.round),
+          got = D.detectOriented(x16, FS),
+          m = { truth: truth, isP: isP };
+        function part(ref, pvc) {
+          return errs(m, ref).filter(function (e) {
+            return e.pvc === pvc;
+          });
+        }
+        var now = D.refinePeaks(got.bp, got.peaks, FS, got.samples).refIdx,
+          bare = D.refinePeaks(got.bp, got.peaks, FS).refIdx;
+        return { truth: truth, isP: isP, x16: x16, got: got, pvc: part(now, true), usual: part(now, false), barePvc: part(bare, true) };
+      }
+      function worst(a) {
+        return a.reduce(function (w, e) {
+          return Math.max(w, Math.abs(e.ms));
+        }, 0);
+      }
+      [0.5, 0.8].forEach(function (early) {
+        [-700, -900].forEach(function (second) {
+          [1, -1].forEach(function (lead) {
+            var m = widePvc({ early: early, main: 1500, second: second, lead: lead }),
+              name = 'a wide PVC ' + early + ' s after the last beat, second wave ' + second + ' µV, ' + (lead > 0 ? 'upright' : 'inverted') + ' lead';
+            T.eq(name + ': the lead is read as built', m.got.wave.turnedOver, lead < 0);
+            T.ok(name + ': each PVC stays on its main wave (worst ' + worst(m.pvc).toFixed(0) + ' ms)', m.pvc.length === 12 && worst(m.pvc) <= 25);
+            T.ok(name + ': no usual beat more than 15 ms off', m.usual.length === 108 && worst(m.usual) <= 15);
+          });
+        });
+      });
+      var bare = widePvc({ early: 0.5, main: 1500, second: -900 });
+      var whole = D.analyze({ int16: bare.x16, fs: FS, t0Ms: 1700000000000, tStartMs: 1700000000000, durSec: bare.x16.length / FS, gaps: [] }, function () {}),
+        wholePvc = errs(bare, Array.from(whole.refIdxFrac)).filter((e) => e.pvc);
+      T.ok('…and `analyze` gives the samples to rule 3: each PVC of the full result stays on its main wave', wholePvc.length === 12 && worst(wholePvc) <= 25);
+      T.ok('CONTROL · without the samples each of those PVCs is more than 50 ms off', bare.barePvc.length === 12 && bare.barePvc.every((e) => Math.abs(e.ms) > 50));
+      /* Tern #31212 — an inverted PVC with an upright second wave. The lobes of `bp` name its side wave, so with the
+         samples `_rpPointsDown` decides alone. A late mark also took such a beat out of the PVC count. */
+      [0.6, 0.64].forEach(function (early) {
+        [500, 900].forEach(function (second) {
+          [1, -1].forEach(function (lead) {
+            var m = widePvc({ early: early, main: -1500, second: second, lead: lead }),
+              name = 'an inverted PVC ' + early + ' s after the last beat, second wave +' + second + ' µV, ' + (lead > 0 ? 'upright' : 'inverted') + ' lead',
+              full = D.analyze({ int16: m.x16, fs: FS, t0Ms: 1700000000000, tStartMs: 1700000000000, durSec: m.x16.length / FS, gaps: [] }, function () {});
+            T.ok(
+              name + ': each PVC is on its main wave (worst ' + worst(m.pvc).toFixed(0) + ' ms), no usual beat off',
+              m.pvc.length === 12 && worst(m.pvc) <= 25 && m.usual.length === 108 && worst(m.usual) <= 15
+            );
+            T.ok('CONTROL · ' + name + ': without the samples each is more than 50 ms off', m.barePvc.length === 12 && m.barePvc.every((e) => Math.abs(e.ms) > 50));
+            T.eq(name + ': `analyze` counts the 12 PVCs', full.morph.nPVC, 12);
+          });
+        });
+      });
+      var deepUsual = widePvc({ early: 0.5, main: 1500, second: -900, sr: 1 });
+      T.ok('…and beside usual beats with a deep S wave (S/R 1): PVC and usual beat stay', worst(deepUsual.pvc) <= 25 && worst(deepUsual.usual) <= 15);
+      var invS = D.refinePeaks(inv.bp, inv.pk, FS, inv.x16).refIdx;
+      T.eq('with the samples an inverted PVC still goes to its main wave: the places are those of the legs above', JSON.stringify(invS), JSON.stringify(inv.now));
+      T.eq('…and a deep S wave still moves no usual beat', JSON.stringify(D.refinePeaks(deep.bp, deep.pk, FS, deep.x16).refIdx), JSON.stringify(deep.now));
 
       var none = D.refinePeaks(new Float64Array(50), [], FS);
       T.eq('no detection gives empty arrays', none.refIdx.length + none.times.length, 0);
