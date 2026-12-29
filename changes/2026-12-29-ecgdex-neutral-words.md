@@ -33,3 +33,5 @@ brief: none
 - The motion trace has its own color. It has surge marks only where the recording has a surge index.
 
 No metric, limit or grade changed. The summary CSV has the same numbers. Its note column has the new words. Its status column has the new words for each row. The column is empty where a row has no grade. The other exports did not change.
+
+**A report prints again after an opened export.** After a user opened an ECGDex export file, each later print was one empty page. The report of a recording now prints without the opened export. "Save as PDF" on the opened export prints that export alone. The opened export stands on Whole Night, and a new recording or a made-up night replaces it.

@@ -494,6 +494,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   function genSynthetic() {
+    ecgClearReview(); // a made-up night replaces an opened export, as a loaded recording does
     const scn = $('genScenario').value;
     const map = {
       spot: { durSec: 330, scenario: 'spot' },
@@ -550,6 +551,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       showErr('Synthetic patient generator unavailable.');
       return;
     }
+    ecgClearReview();
     const tls = r.tls.slice(0, 3); // hard cap, mirroring the control — never trust the DOM for a size bound
     showChip('synthetic patient · ' + r.profile + ' · ' + tls.length + (tls.length === 1 ? ' night' : ' nights'));
     let i = 0;
@@ -3400,7 +3402,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       '.erv-greyed strong{display:block;color:var(--text2,#9FB0C3);font-size:13px;margin-bottom:4px}' +
       '.erv-disc{margin-top:20px;padding-top:14px;border-top:1px solid var(--border,#1f2e45);font-size:11px;line-height:1.55;color:var(--text3,#5E7187)}' +
       '.erv-disc .dxl{font-weight:700;color:var(--text2,#9FB0C3)}' +
-      '@media print{body > *:not(#ecgReviewCard){display:none !important} #ecgReviewCard .erv-print{display:none !important}}';
+      /* The review stands on Whole Night in place of the two "nothing is open" texts. Printing keeps to
+         ONE of the two: the review alone when no recording is open or its own button asked, else the
+         recording without it. The first form hid each child of `body`, `main` with this card included,
+         and it stayed after the review closed, so every later report was one empty page. */
+      'body[data-dx="night"] main:has(> #ecgReviewCard > .erv-banner) > :is(#aInfo,#dxEmpty){display:none !important}' +
+      '@media print{#ecgReviewCard .erv-print{display:none !important}' +
+      'body:not(.has-data) main:has(> #ecgReviewCard > .erv-banner) > :not(#ecgReviewCard),main:has(> #ecgReviewCard[data-only]) > :not(#ecgReviewCard){display:none !important}' +
+      'body.has-data #ecgReviewCard:not([data-only]){display:none !important}}';
     var st = document.createElement('style');
     st.id = 'ecg-selfingest-css';
     st.textContent = css;
@@ -3443,6 +3452,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     var nm = function (e) {
       var i = e.impulse || 'event';
       if (i === 'autonomic_surge') return 'Autonomic surge';
+      if (i === 'movement_onset') return 'Movement';
       if (i.indexOf('stage_') === 0) return 'Sleep stage · ' + i.slice(6);
       return i;
     };
@@ -3489,7 +3499,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       (gen ? ' on <code>' + _eesc(gen) + '</code>' : '') +
       '</span>' +
       '<span class="erv-spacer"></span>' +
-      '<button class="erv-print" type="button" data-act="print">\ud83d\udda8 Save clinical PDF</button></div>';
+      '<button class="erv-print" type="button" data-act="print">Save as PDF</button></div>';
     h += '<div class="erv-card">';
     h +=
       '<div class="erv-head"><span class="erv-title">ECGDex \u2014 ECG review</span>' +
@@ -3498,11 +3508,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       (rec.durationMin != null ? ' \u00b7 ' + Math.round(rec.durationMin) + ' min' : '') +
       (rec.beats != null ? ' \u00b7 ' + _eesc(rec.beats) + ' beats' : '') +
       '</span></div>';
-    h += '<div class="erv-sec">Impression</div>';
+    h += '<div class="erv-sec">Summary</div>';
     /* 🎫 EACH NUMBER IN THE SENTENCE TAKES ITS DISC (Tern batch 68, A8). The eight KPI labels below
        were badged and this sentence, the line a clinician prints, stated the same figures bare. */
     var impB = function (label) {
-      return typeof evBadge === 'function' ? evBadge(label) : '';
+      return typeof evBadge === 'function' ? evBadge(label) + ' ' : '';
     };
     h +=
       '<div class="erv-imp">' +
@@ -3519,7 +3529,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       _eesc(nv(t.rmssd)) +
       ' ms' +
       (q.analyzablePct != null ? ' \u00b7 ' + impB('Analyzable') + 'analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
-      '. Rendered from the export\u2019s stored values \u2014 no waveform recomputation.</div>';
+      '. These numbers come from the export file. This page calculated none of them again.</div>';
     var kpis = [
       ['Mean HR', nv(t.hr), 'bpm'],
       ['SDNN', nv(t.sdnn), 'ms'],
@@ -3534,16 +3544,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       '<div class="erv-sec">Key metrics</div><div class="erv-kpis">' +
       kpis
         .map(function (k) {
-          return (
-            '<div class="erv-kpi"><div class="k-lab">' +
-            (typeof evBadge === 'function' ? evBadge(k[0]) : '') +
-            _eesc(k[0]) +
-            '</div><div class="k-val">' +
-            _eesc(k[1]) +
-            '</div><div class="k-sub">' +
-            _eesc(k[2]) +
-            '</div></div>'
-          );
+          return '<div class="erv-kpi"><div class="k-lab">' + impB(k[0]) + _eesc(k[0]) + '</div><div class="k-val">' + _eesc(k[1]) + '</div><div class="k-sub">' + _eesc(k[2]) + '</div></div>';
         })
         .join('') +
       '</div>';
@@ -3565,11 +3566,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!host) {
       host = document.createElement('section');
       host.id = 'ecgReviewCard';
-      var m = document.querySelector('main') || document.body;
-      m.insertBefore(host, m.firstChild);
+      host.dataset.view = 'night'; // one page of the menu, like each other result block
+      var m = document.querySelector('main') || document.body,
+        at = document.getElementById('dxEmpty');
+      m.insertBefore(host, at && at.parentNode === m ? at : m.firstChild);
+      host.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('.erv-print')) host.dataset.only = '1';
+      });
+      window.addEventListener('afterprint', function () {
+        delete host.dataset.only;
+      });
     }
+    delete host.dataset.only;
     host.innerHTML = ecgReviewView(review);
     host.style.display = '';
+    if (window.DexUI) window.DexUI.show('night');
   }
   function ecgClearReview() {
     var h = document.getElementById('ecgReviewCard');

@@ -136517,11 +136517,37 @@
           var m = /<div class="erv-imp">([\s\S]*?)<\/div>/.exec(cap.ecgReviewView(rv));
           return m ? m[1] : null;
         };
-        var B = '<span class="ev">b</span>';
+        var B = '<span class="ev">b</span> ';
         T.eq(
           'review sentence · each of the four numbers follows its disc',
           impOf(review),
-          B + 'Mean HR 58 bpm \u00b7 ' + B + 'SDNN 81 ms \u00b7 ' + B + 'rMSSD 42 ms \u00b7 ' + B + 'analyzable 97%. Rendered from the export\u2019s stored values \u2014 no waveform recomputation.'
+          B + 'Mean HR 58 bpm \u00b7 ' + B + 'SDNN 81 ms \u00b7 ' + B + 'rMSSD 42 ms \u00b7 ' + B + 'analyzable 97%. These numbers come from the export file. This page calculated none of them again.'
+        );
+        var whole = cap.ecgReviewView(Object.assign({}, review, { events: [{ t: '01:00:00', impulse: 'movement_onset', conf: 0.6 }] }));
+        T.ok('review view · each card label stands one space after its evidence word', whole.indexOf('<div class="k-lab">' + B + 'Mean HR</div>') > 0, whole.slice(0, 200));
+        T.ok('review view · a movement event reads as a word, not as its code', whole.indexOf('<span>Movement</span>') > 0 && whole.indexOf('movement_onset') < 0);
+        /* The print rules of the review stay in the page after the review closes. A rule that names no open
+           review hides the report of the next recording: that print was one empty page. */
+        var printFaults = function (code) {
+          var from = code.indexOf("'@media print{#ecgReviewCard"),
+            rule = code.slice(from, code.indexOf('var st =', from)),
+            out = [];
+          if (from < 0) return ['no print rule'];
+          if (/body\s*>\s*\*/.test(code.slice(code.indexOf('function _ecgInjectReviewCSS'), from + rule.length))) out.push('hides main');
+          if (rule.indexOf('body:not(.has-data) main:has(> #ecgReviewCard > .erv-banner) > :not(#ecgReviewCard)') < 0) out.push('review alone, no recording');
+          if (rule.indexOf('main:has(> #ecgReviewCard[data-only]) > :not(#ecgReviewCard)') < 0) out.push('review alone, own button');
+          if (rule.indexOf('body.has-data #ecgReviewCard:not([data-only]){display:none') < 0) out.push('report without the review');
+          ['genSynthetic', 'genSyntheticPatient'].forEach(function (fn) {
+            var at = code.indexOf('function ' + fn + '(');
+            if (code.slice(at, code.indexOf('\n  }\n', at)).indexOf('ecgClearReview()') < 0) out.push(fn + ' keeps the review');
+          });
+          return out;
+        };
+        T.eq('review print · the rules hide the page only while a review is open', printFaults(src).join(' · '), '');
+        T.eq(
+          'review print · PLANT the old rule is caught',
+          printFaults(src.replace("'@media print{#ecgReviewCard", "'body > *:not(#ecgReviewCard){display:none}' + '@media print{#ecgReviewCard")).join(),
+          'hides main'
         );
         var noQ = impOf(Object.assign({}, review, { quality: {} }));
         T.ok('review sentence · an absent analyzable share draws no disc for it', !!noQ && noQ.split(B).length - 1 === 3 && noQ.indexOf('analyzable') < 0, String(noQ));
