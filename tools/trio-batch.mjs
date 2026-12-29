@@ -120,7 +120,7 @@ import os from 'node:os';
 import { spawn, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { fitDatToSpo2Csv, readDat, readSpo2Csv, ringClockErrorS, timefitDisagrees } from './o2ring-dat-timefit.mjs';
+import { fitDatToSpo2Csv, readDat, readSpo2Csv, ringClockErrorS, ringSeconds, ringUnreadNote, timefitDisagrees } from './o2ring-dat-timefit.mjs';
 import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
@@ -3752,18 +3752,13 @@ for (const n of nights.values()) {
 function endOf(rec) {
   /* O2Ring .dat: a binary with NO text stamps, so the tail-scan below finds nothing. It records at
      1 Hz, so tEnd = t0 + (records × 1000 ms). Read the whole file — a .dat is ~75 KB, not a waveform.
-     FRAMING ONLY (10-byte header · 3-byte records · 0xFF 0xFF trailer): the VALUE decode — SpO₂, pulse,
+     FRAMING ONLY (`ringDataEnd` in o2ring-dat-timefit.mjs says where the samples end): the VALUE decode — SpO₂, pulse,
      the motion×2 scale, the timestamps — stays single-sourced in oxydex-dsp.js decodeO2RingBinToCSV,
      which is what actually parses this file downstream. The planner never loads the DSP realm (see
      LAZY above), so it counts records rather than decoding them. */
   if (rec.kind === 'dat') {
     try {
-      const b = readFileSync(rec.full);
-      let n = 0;
-      for (let off = 10; off + 3 <= b.length; off += 3) {
-        if (b[off] === 0xff && b[off + 1] === 0xff) break;
-        n++;
-      }
+      const n = ringSeconds(readFileSync(rec.full));
       return n ? rec.t0 + n * 1000 : null;
     } catch {
       return null;
@@ -4467,7 +4462,7 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
         // Print each night's block whole, so interleaved children never shred each other's output.
         const body = out
           .split('\n')
-          .filter((l) => /^\s{4,}[✓✗⊘·⏱⚖]/.test(l)) // `{4,}`, ⏱ and ⚖: deeper-indented fit/agreement lines — an exact-4 filter silently ate the first, and a missing ⚖ ate the second
+          .filter((l) => /^\s{4,}[✓✗⊘·⏱⚖⚠]/.test(l)) // `{4,}`, ⏱, ⚖ and ⚠: deeper-indented fit/agreement lines — an exact-4 filter silently ate the first, and a missing ⚖ ate the second
           .join('\n');
         // A retry is not an (n+1)th job: counting it in the denominator printed `[4/3]`, which reads
         // as a miscount rather than as a second attempt at a job already counted.
@@ -5767,7 +5762,11 @@ for (const p of work) {
         if (f.kind === 'dat') {
           const bytes = new Uint8Array(readFileSync(f.full));
           if (!OxyDex.isO2RingBin(bytes)) throw new Error(`not an O2Ring native binary: ${f.name}`);
-          return OxyDex.decodeO2RingBinToCSV(bytes, f.name);
+          const report = {};
+          const csv = OxyDex.decodeO2RingBinToCSV(bytes, f.name, null, report);
+          const note = ringUnreadNote(f.name, report.unread);
+          if (note) console.log(`    ⚠ OxyDex  ${note}`);
+          return csv;
         }
         return readFileSync(f.full, 'utf8');
       };
