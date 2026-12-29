@@ -309,7 +309,7 @@ def stalled_protection(
     captures_dir: str,
     settle_sec: float,
     stall_after_sec: float = COPY_STALL_AFTER_SEC,
-    _now=time.time,
+    _now=None,
     _newest=nightqc.newest_data_mtime,
     _phase=None,
 ) -> list[dict]:
@@ -337,9 +337,15 @@ def stalled_protection(
     2026-11-03-a-folder-whose-band-has-not-closed-is-reported-as-a-finished-night). `_phase(dir, now)`
     reads `solid_night_inputs.band_phase` with `now` as civil local time; tests inject it.
 
+    A STEP OF THE WALL CLOCK IS NOT AN AGE. After a step ahead by more than `stall_after_sec`, a night that
+    ended a short time ago had data older than the bound, and one new line in its folder made it a stall. So
+    the time comes from `diskguard.stepped_now` for one stall bound after the step (residue
+    2026-12-26-a-clock-step-ahead-makes-a-night-that-just-ended-look-stalled). `_now` is for tests.
+
     Ages are `None`-free by construction — a night with no device data never qualifies, so no row
     carries a measurement that was not taken."""
-    now = _now()
+    wall = time.time() if _now is None else _now()
+    now = diskguard.stepped_now(stall_after_sec) if _now is None else wall
     phase = _phase or _band_phase
     rows: list[dict] = []
     for n in diskguard.list_nights(captures_dir):
@@ -353,7 +359,8 @@ def stalled_protection(
         if newest is None or any_m is None:
             continue
         data_age = now - newest
-        any_age = now - any_m
+        # A file from after the step has its stamp in the frame of the wall clock, so its age is taken there.
+        any_age = (now if any_m <= now else wall) - any_m
         if data_age >= settle_sec and any_age < settle_sec and data_age > stall_after_sec and phase(d, now) == "closed":
             rows.append({"night": n, "data_age_sec": data_age, "any_age_sec": any_age, "writers": writers})
     rows.sort(key=lambda r: -r["data_age_sec"])

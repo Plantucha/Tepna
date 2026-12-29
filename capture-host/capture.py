@@ -4310,24 +4310,37 @@ _LINK_EPOCH: dict[str, int] = {}  # device name -> count of connect edges (survi
 # Bounded, because a sensor can connect again and again while the poller is stuck: past the limit an edge is
 # counted per device and the journal says so.
 LINK_EVENTS_MAX = 512
-_LINK_EVENTS: collections.deque = collections.deque()  # (when, device name, connected, link_epoch)
+_LINK_EVENTS: collections.deque = collections.deque()  # (when, device name, connected, link_epoch, radio)
 _LINK_EVENTS_DROPPED: collections.Counter = collections.Counter()  # device name -> edges the full queue refused
+_LINK_RADIO: dict[str, str | None] = {}  # device name -> the radio that captured at its last connect
 
 
 def _queue_link_event(name: str, connected: bool, epoch) -> None:
+    # A disconnect belongs to the radio that held the link. `ADAPTER` can name the next radio by then.
+    if connected:
+        _LINK_RADIO[name] = ADAPTER
     if len(_LINK_EVENTS) >= LINK_EVENTS_MAX:
         _LINK_EVENTS_DROPPED[name] += 1
         return
-    _LINK_EVENTS.append((_now(), name, connected, epoch))
+    _LINK_EVENTS.append((_now(), name, connected, epoch, _LINK_RADIO.get(name, ADAPTER)))
 
 
-def _write_link_events(writer, addrs: dict[str, str]) -> None:
+def _write_link_events(writer, addrs: dict[str, str], file_radio: str | None) -> None:
     """Empty the queue into the LINK sidecar, for the configured devices in `addrs` ({name: address}).
 
     With no writer the queue is emptied all the same, so an old edge never lands in a later file. Signal,
-    battery and volts stay blank: at a connect, STATUS still holds the level of the link BEFORE it."""
+    battery and volts stay blank: at a connect, STATUS still holds the level of the link BEFORE it.
+
+    `file_radio` is the radio in the header of the open file. After a failover the poller opens a new file,
+    but first it empties this queue, so the first edges of the new radio went under the old header (residue
+    2026-12-26-the-first-link-edges-after-a-radio-failover-go-to-the-file-of-the-old-radio). An edge of the
+    radio that captures now therefore waits while the open file names another one. A late edge of an EARLIER
+    radio does not wait, because no later file will name that radio."""
     for _ in range(len(_LINK_EVENTS)):
-        when, name, connected, epoch = _LINK_EVENTS.popleft()
+        when, name, connected, epoch, radio = edge = _LINK_EVENTS.popleft()
+        if writer and radio == ADAPTER and file_radio != ADAPTER:
+            _LINK_EVENTS.append(edge)  # the loop takes each edge once, so the order stays
+            continue
         if writer and name in addrs:
             event = "connect" if connected else "disconnect"
             writer.write(when, name, connected, None, None, epoch, addrs[name], event=event)
@@ -11210,7 +11223,7 @@ async def rssi_poller(cfg: dict, root: str | None = None):
     try:
         while not _STOP.is_set():
             await asyncio.sleep(interval)
-            _write_link_events(writer, addrs)  # before the pause check: a pause is where the edges are
+            _write_link_events(writer, addrs, writer_radio)  # before the pause check: a pause is where the edges are
             # don't poke the radio mid-pull / mid-recovery — `resolve_hci` below is a radio call too, so a
             # new file waits for the end of the pause
             paused = _RECOVER.is_set() or _OXYII_PAUSE.is_set() or bool(_POLAR_PAUSED)
@@ -11270,7 +11283,7 @@ async def rssi_poller(cfg: dict, root: str | None = None):
                 # The header of the file names ONE radio. After a failover inside a pause the open file
                 # still names the old one, so its next row waits for the new file.
                 if writer and (not paused or writer_radio == ADAPTER):
-                    _write_link_events(writer, addrs)  # an edge during the signal read precedes this row
+                    _write_link_events(writer, addrs, writer_radio)  # an edge during the signal read precedes this row
                     st = STATUS["devices"].get(name, {})
                     # `rssi` from THIS poll, not STATUS: while idle we do not read at all, and carrying
                     # STATUS's value forward is what fabricated the run of identical readings.
@@ -11318,7 +11331,7 @@ async def rssi_poller(cfg: dict, root: str | None = None):
                     log.info("link RSSI now available — resuming %.0fs polling", interval)
                 misses, idle = 0, False
     finally:
-        _write_link_events(writer, addrs)
+        _write_link_events(writer, addrs, ADAPTER)  # the last call: no later file opens, so no edge waits
         if writer:
             writer.close()
 
@@ -12937,11 +12950,21 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             # rewriting 24 files — forever, for nights whose data had not moved in days. The
             # docstring above already promised "the night's PRIMARY files"; this is the code
             # doing what it said.
+            # A VERDICT DATED AFTER NOW PROVES NOTHING ABOUT LATER DATA. When the clock goes ahead and back,
+            # the stamp of a verdict from between the two steps is in the future, and data written after it
+            # reads as older (residue 2026-12-26-a-clock-that-goes-ahead-and-back-can-hide-late-data-from-the-
+            # loss-poller). Such a night is judged again once, from the same budget as below, and its new
+            # verdict has a stamp of the right clock. A verdict whose stamp has passed by the time of this
+            # poll is not seen here.
+            ahead: "set[str]" = set()
             fresh: "dict[str, bool]" = {}
             for night in window:
                 vpath = os.path.join(captures, night, loss_audit.VERDICT_NAME)
                 newest = _settled[night]  # measured for the eligibility test above; a float by construction
-                fresh[night] = os.path.exists(vpath) and os.path.getmtime(vpath) >= newest
+                judged = os.path.getmtime(vpath) if os.path.exists(vpath) else None
+                fresh[night] = judged is not None and judged >= newest
+                if judged is not None and judged > _t:
+                    ahead.add(night)
             # 🔴 AND THE BUDGET GOES TO THE BEST NIGHT, NEVER TO THE FIRST ONE IN THE WINDOW. The window
             # walks oldest first, so spending the budget in walk order put the NEWEST night — the one a
             # reader asks about — behind up to 30 older nights, about 14 h at a 30-minute poll (board
@@ -12953,8 +12976,12 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             for night in await asyncio.to_thread(solid_night.rejudge_order, captures, _judgeable):
                 if rejudge <= 0:
                     break
-                why = await asyncio.to_thread(
-                    solid_night.rejudge_why, os.path.join(captures, night), commit, cfg.get("devices", [])
+                why = (
+                    "the time stamp of the stored verdict is later than the clock"
+                    if night in ahead
+                    else await asyncio.to_thread(
+                        solid_night.rejudge_why, os.path.join(captures, night), commit, cfg.get("devices", [])
+                    )
                 )
                 if why:
                     rejudge -= 1
@@ -15781,20 +15808,22 @@ def hwm_since_last_kb(status_path: str = "/proc/self/status", clear_path: str = 
 
     A peak reached between the read and the reset is lost; the gap is two syscalls wide.
 
-    §∅: an unreadable `VmHWM` is `None`, never 0. A refused reset keeps the figure and names the refusal,
-    because the figure is then the peak since process start, not since the last line.
+    §∅: an unreadable `VmHWM` is `None`, never 0.
 
-    THE LINE AFTER A REFUSED RESET NEEDS A REASON AS WELL. The read comes before the reset, so its figure
-    still holds the peak from before the refusal, also when its own reset works. It gave that old peak as
-    the peak of its own minute (residue 2026-12-26-the-line-after-a-refused-peak-reset-gives-an-old-peak-
-    with-no-reason). `_HWM_NOT_RESET` keeps the refusal for that one line.
+    A REFUSED RESET SPOILS THE NEXT LINE, NOT ITS OWN. The read comes before the reset, so the figure of
+    this line is a correct peak of its own window, and the figure of the NEXT line still holds it, also when
+    the reset of that line works. `_HWM_NOT_RESET` keeps the refusal, and the next line gives it as its
+    reason (residue 2026-12-26-the-line-after-a-refused-peak-reset-gives-an-old-peak-with-no-reason). The
+    line with the refusal had a reason too, and `mem_series` dropped its correct figure (residue
+    2026-12-26-the-first-line-with-a-refused-peak-reset-loses-a-correct-peak). A kernel that refuses each
+    reset gives a reason on each line after the first one.
 
     🔴 AN ACCEPTED WRITE IS NOT AN HONOURED RESET. The write only has to reach the file; the kernel is
     free to ignore it, and then every later figure is the peak since the process started while the line
     says it is the peak of its own minute. The gate's own mutation runner showed it: the same 371004 kB
     twice across a 64 MiB spike that had already been freed (GitHub run 40224410380, 2026-10-25). So the
     reset is VERIFIED here — `VmHWM` is re-read against `VmRSS`, and a peak still standing above the
-    resident set is reported as a named refusal, exactly like an `OSError`."""
+    resident set is kept as a named refusal, exactly like an `OSError`."""
     hwm = proc_rss_kb(status_path, keys=("VmHWM",))["VmHWM"]
     before = _HWM_NOT_RESET.pop(status_path, None)
     try:
@@ -15802,15 +15831,11 @@ def hwm_since_last_kb(status_path: str = "/proc/self/status", clear_path: str = 
             fh.write("5")
     except OSError as e:
         _HWM_NOT_RESET[status_path] = f"refused, {type(e).__name__}"
-        return hwm, f"VmHWM reset refused ({type(e).__name__}): the figure is the peak since process start"
-    post = proc_rss_kb(status_path, keys=("VmHWM", "VmRSS"))
-    peak, rss = post["VmHWM"], post["VmRSS"]
-    if peak is not None and rss is not None and peak - rss > _HWM_RESET_SLACK_KB:
-        _HWM_NOT_RESET[status_path] = "not honoured"
-        return hwm, (
-            f"VmHWM reset not honoured ({peak} kB still over VmRSS {rss} kB after the write): "
-            "the figure is the peak since process start"
-        )
+    else:
+        post = proc_rss_kb(status_path, keys=("VmHWM", "VmRSS"))
+        peak, rss = post["VmHWM"], post["VmRSS"]
+        if peak is not None and rss is not None and peak - rss > _HWM_RESET_SLACK_KB:
+            _HWM_NOT_RESET[status_path] = f"not honoured, {peak} kB still over VmRSS {rss} kB after the write"
     if before is not None:
         return hwm, f"VmHWM reset failed on the line before ({before}): the figure is not the peak of this line alone"
     return hwm, None
