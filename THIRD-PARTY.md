@@ -627,7 +627,7 @@ engine is a port of the program tenhz-af v2.2, and its numbers come from the mod
 
 | artefact | source | identifier and version | licence | what this project did |
 |---|---|---|---|---|
-| `ecgdex-busit.js` | Busit, `engine3.mjs` and the answer rule of `screen.mjs` | Planicka 2026, release `v0.3.0`; the DOI of all versions is `10.5281/zenodo.25418381`; <https://github.com/Plantucha/busit> | Apache-2.0 in both, © 2026 Michal Planicka | It put the engine and its numbers in one file for the page. It splits the record at a dropout, and it counts the lost time as time with no beats |
+| `ecgdex-busit.js` | Busit, `engine3.mjs` and the answer rule of `screen.mjs` | Planicka 2026, release `v0.3.0`; the DOI of all versions is `10.5281/zenodo.25418381`; <https://github.com/Plantucha/busit> | Apache-2.0 in both, © 2026 Michal Planicka | It put the engine and its numbers in one file for the page. It splits the record at a dropout, and it counts the lost time as time with no window. The release counts the time with beats. ECGDex counts the time in windows of 64 beats, so it says "Insufficient" more often |
 | the detector, the features and the model in that file | tenhz-af v2.2, Titus Jayarathna | the copy in `third-party/tenhz-af/` of Busit | MIT | Busit wrote the Python program again in JavaScript |
 
 ECGDex states two results of Busit 0.3: 96.9 % over 42 patients, and 2 of 560 people. Both come from the

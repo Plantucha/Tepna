@@ -91534,9 +91534,14 @@
           var ep = view({ engine: 'busit-0.3', verdict: 'short-episode', flaggedTimePct: 12.5, windows: 40, flaggedWindows: 5, episodes: [{}], rrRule: { verdict: 'possible-af', suspiciousPct: 40 } });
           T.eq('a short episode reads Watch with its share and its counts', [ep.tile, ep.share], ['Watch', '12.5% of the analysed time marked · 5 of 40 windows of 64 beats · 1 episode']);
           T.eq('the earlier rule keeps its own answer', view(ep.rr).tile, 'Flag');
-          var no = view({ engine: 'busit-0.3', verdict: 'insufficient', reason: 'beats-in-under-half-of-the-record', flaggedTimePct: 0, windows: 9, flaggedWindows: 0, episodes: [] });
-          T.eq('a refusal has no share, and names its reason', [no.tile, no.pct, no.share], ['—', null, 'not screened: beats were found in under half of the recording']);
+          var no = view({ engine: 'busit-0.3', verdict: 'insufficient', reason: 'windows-in-under-half-of-the-record', flaggedTimePct: 0, windows: 9, flaggedWindows: 0, episodes: [] });
+          T.eq('a refusal has no share, and names its reason', [no.tile, no.pct, no.share], ['—', null, 'not screened: the windows of 64 beats cover under half of the recording']);
           T.eq('an absent screen has no share', view(null).pct, null);
+          var flag = function (cover) {
+            return view({ engine: 'busit-0.3', verdict: 'possible-af', flaggedTimePct: 90, windows: 10, flaggedWindows: 9, episodes: [], windowCoverPct: cover }).share;
+          };
+          T.ok('a flag on a small part of the recording states that part', / · the windows cover 12\.5 % of the recording$/.test(flag(12.5)), flag(12.5));
+          T.ok('a flag on all of it does not', flag(98).indexOf('cover') < 0, flag(98));
         }
         T.ok(
           'the export note of the rule states both limits',
@@ -91639,13 +91644,85 @@
       T.eq('fewer than 64 beats', why(B.screen(madeUpEcg(rrList(50, calm), never).x, 130, {})), ['insufficient', 'no-window-of-64-beats']);
       var long = new Int16Array(steady.x.length * 3);
       long.set(steady.x);
-      T.eq('two thirds of the record with no beat', why(B.screen(long, 130, {})), ['insufficient', 'beats-in-under-half-of-the-record']);
-      T.eq('lost time counts as time with no beat', why(B.screen(steady.x, 130, { lostSec: 900 })), ['insufficient', 'beats-in-under-half-of-the-record']);
+      T.eq('two thirds of the record with no beat', why(B.screen(long, 130, {})), ['insufficient', 'windows-in-under-half-of-the-record']);
+      T.eq('lost time counts as time with no beat', why(B.screen(steady.x, 130, { lostSec: 900 })), ['insufficient', 'windows-in-under-half-of-the-record']);
       var cuts = rrList(12, function (i) {
         return steady.P[(i + 1) * 50];
       });
       T.eq('no window reaches across a join', why(B.screen(steady.x, 130, { cuts: cuts })), ['insufficient', 'no-window-of-64-beats']);
       T.eq('ANTI-VACUITY · the same signal with no join is read', why(a), ['no-af', null]);
+
+      /* Petrel #30965: random stretches of 60 beats hold no window, so nobody read them. */
+      var mixed = madeUpEcg(
+        rrList(1300, function (i) {
+          return i < 1200 ? wild() : calm(i);
+        }),
+        never
+      );
+      var each60 = rrList(20, function (i) {
+        return mixed.P[(i + 1) * 60] - 20;
+      });
+      var chopped = B.screen(mixed.x, 130, { cuts: each60 });
+      T.eq('beats in stretches with no window do not make a clear answer', why(chopped), ['insufficient', 'windows-in-under-half-of-the-record']);
+      T.ok('the cover is the time of the windows', chopped.windows === 1 && chopped.windowCoverPct > 3 && chopped.windowCoverPct < 8, JSON.stringify([chopped.windows, chopped.windowCoverPct]));
+      T.eq('CONTROL · the same signal with no cut is a flag', B.screen(mixed.x, 130, {}).verdict, 'possible-af');
+
+      var marks = function (stretches) {
+        return B._.episodesOf(
+          stretches.map(function (s, i) {
+            return { af: true, t0: i * 60, t1: (i + 1) * 60, stretch: s };
+          })
+        ).length;
+      };
+      T.eq('four marked windows are no episode, five are one, and an episode ends at a dropout', [marks([0, 0, 0, 0]), marks([0, 0, 0, 0, 0]), marks([0, 0, 0, 1, 1])], [0, 1, 0]);
+
+      /* The connection of the page to the two engines. One recording of 27 minutes with a dropout, a run that
+         the device did not measure, and a stretch of noise. */
+      var DSP = env.ECGDSP;
+      if (!DSP || !DSP.analyzeSettled) {
+        T.skip('ECGDSP.analyzeSettled loaded', 'not loaded');
+        return;
+      }
+      var night = madeUpEcg(
+        rrList(1800, function (i) {
+          return i >= 900 && i < 1400 ? wild() : calm(i);
+        }),
+        never
+      );
+      var y = night.x,
+        jn = night.P[500] + 60,
+        hole = [night.P[600] + 50, night.P[600] + 50 + 260];
+      for (var h = hole[0]; h < hole[1]; h++) y[h] = 0;
+      for (var q = night.P[700]; q < night.P[760]; q++) y[q] += Math.round((wild() - 0.85) * 4000);
+      var seen = null,
+        real = B.screen;
+      B.screen = function (x, fs, o) {
+        seen = { o: o, n: x.length };
+        return real(x, fs, o);
+      };
+      var res;
+      try {
+        res = DSP.analyzeSettled({
+          int16: y,
+          fs: 130,
+          durSec: y.length / 130,
+          t0Ms: Date.UTC(2026, 0, 10, 22, 30),
+          gaps: [{ idx: jn, ms: 30000 }],
+          blankingSpans: [{ first: hole[0], n: 260 }]
+        });
+      } finally {
+        B.screen = real;
+      }
+      var a0 = res.settle.a;
+      T.ok('ANTI-VACUITY · the settle cut moved the start', a0 > 0 && seen.n < y.length, String(a0));
+      T.eq('the screen gets the dropout, the unmeasured run and the lost time, in the frame of the cut record', seen.o, { cuts: [jn - a0], holes: [[hole[0] - a0, hole[1] - a0]], lostSec: 30 });
+      T.eq('the joins for Klopytat are in the frame of the whole record', res.morph.joins, [jn]);
+      var ep0 = (res.morph.af.episodes[0] || {}).startSample;
+      T.ok('and so is the start of an episode', Math.abs(ep0 - night.P[900]) < 64 * 130, ep0 + ' against ' + night.P[900]);
+      var masked = Array.from(res.morph.beatMask).reduce(function (n, v) {
+        return n + v;
+      }, 0);
+      T.ok('the beat mask holds the beats that the artifact gate left out', masked > 0 && res.morph.beatMask.length === res.refIdx.length, masked + ' of ' + res.refIdx.length);
     });
 
     group('ECGDex Klopytat · the port gives the answers of the original program, and it refuses by name', 'ecgdex-klopytat · parity · absence', function (T) {
@@ -91738,6 +91815,79 @@
       T.eq('another sample rate is refused by name, with no count', [no.state, no.reason, no.nPVC === undefined], ['refused', 'rate-not-130-hz', true]);
       T.eq('and so are too few beats', K.call(r.x, 130, r.P.slice(0, 1)).reason, 'too-few-beats');
       T.ok('the text beside each count says that no blind test ran', /no blind test ran/.test(K.LIMITS));
+      /* The page gives the caller its cuts and its mask, and an old recording does not draw over a new one. */
+      var appSrc = String((env.sources || {})['ecgdex-app.js'] || ''),
+        from = appSrc.indexOf('  let _klopQueue = '),
+        to = appSrc.indexOf('  function renderMorph(r) {', from);
+      if (from < 0 || to < 0) T.skip('the Klopytat part of ecgdex-app.js', 'not found');
+      else {
+        var Now = function (f) {
+          var me = this;
+          f(function (v) {
+            me.v = v;
+          });
+        };
+        Now.resolve = function (v) {
+          return new Now(function (go) {
+            go(v);
+          });
+        };
+        Now.prototype.then = function (f) {
+          var got = f(this.v);
+          return got instanceof Now ? got : Now.resolve(got);
+        };
+        var calls = [],
+          opened = { morph: { joins: [], beatMask: [] }, refIdx: [] },
+          card = { innerHTML: '', drawn: 0, querySelector: () => null, appendChild: () => 0 },
+          page = null;
+        var ring = {
+          appendChild: () => 0,
+          style: { setProperty: () => 0 },
+          set textContent(v) {
+            card.drawn++;
+          }
+        };
+        card.querySelector = () => ring;
+        var K2 = {
+          VERSION: 'v',
+          LIMITS: 'l',
+          run: function (x, fs, beats, o, tell) {
+            calls.push(o);
+            page.set(calls.length === 1 ? rec1 : opened);
+            card.drawn = 0;
+            tell(0.05);
+            return Now.resolve({ state: 'done', nPVC: null, reason: 'too-few-beats' });
+          }
+        };
+        var rec1 = { int16: [], fs: 130, refIdx: [1, 2], morph: { joins: [7], beatMask: [1, 0] } };
+        page = new Function(
+          'window',
+          'document',
+          '$',
+          'Promise',
+          'setTimeout',
+          'performance',
+          'evBadge',
+          'pv',
+          'let RESULT = null;\n' + appSrc.slice(from, to) + '\n return { set: (r) => (RESULT = r), start: startKlopytat };'
+        )(
+          { ECGKlopytat: K2 },
+          { createElement: () => ({}) },
+          () => card,
+          Now,
+          (f) => f(),
+          { now: () => 0 },
+          () => '',
+          String
+        );
+        page.set(rec1);
+        page.start(rec1);
+        T.eq('the caller gets the joins and the beat mask of its recording', calls[0], { cuts: [7], masked: [1, 0] });
+        T.ok('CONTROL · the open recording draws its progress', card.drawn > 0);
+        page.start(rec1);
+        T.eq('a recording that is not open draws nothing', card.drawn, 0);
+        T.eq('and its answer stays with it', rec1.morph.klopytat.reason, 'too-few-beats');
+      }
       T.ok('and that the caller failed on people of another set', /On people of another set, it failed/.test(K.LIMITS));
       T.ok('and that it failed its limit inside noise', /failed its limit for PVCs inside noise/.test(K.LIMITS));
 

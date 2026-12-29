@@ -966,7 +966,7 @@ window.evBadge = evBadge;
   const AF_WHY = {
     'rate-under-100-hz': 'the signal has under 100 samples per second',
     'no-window-of-64-beats': 'no stretch held 64 beats',
-    'beats-in-under-half-of-the-record': 'beats were found in under half of the recording'
+    'windows-in-under-half-of-the-record': 'the windows of 64 beats cover under half of the recording'
   };
   function afView(af) {
     af = af || {};
@@ -980,7 +980,7 @@ window.evBadge = evBadge;
           : 'no window gave enough readable beats to screen';
     const eps = busit && af.episodes ? af.episodes.length : 0,
       share = busit
-        ? `${pct}% of the analysed time marked · ${ovNum(af.flaggedWindows)} of ${ovNum(af.windows)} windows of 64 beats${eps ? ` · ${eps} episode${eps === 1 ? '' : 's'}` : ''}`
+        ? `${pct}% of the analysed time marked · ${ovNum(af.flaggedWindows)} of ${ovNum(af.windows)} windows of 64 beats${eps ? ` · ${eps} episode${eps === 1 ? '' : 's'}` : ''}${af.windowCoverPct != null && af.windowCoverPct < 50 ? ` · the windows cover ${af.windowCoverPct} % of the recording` : ''}`
         : `${pct}% of windows irregular${af.windowsTotal != null ? ` · ${ovNum(af.windowsScored)} of ${ovNum(af.windowsTotal)} windows scored` : ''}`;
     return { ...v, pct, why: pct == null ? why : null, share: pct == null ? 'not screened: ' + why : share, rr: (busit ? af.rrRule : af) || {} };
   }

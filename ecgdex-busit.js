@@ -701,7 +701,7 @@
   const CUT = 0.3; // the record cut, as a share of the analysed time
   const EPISODE = 5; // windows of 64 beats in a row
   const GAP = 60 / 20; // seconds: a longer time between two beats counts as signal with no beats
-  const ENOUGH = 0.5; // the part of the whole record that must have beats, before the screen says no-af
+  const ENOUGH = 0.5; // the part of the whole record that the windows must cover, before the screen says no-af
   const MIN_FS = 100; // the lowest rate with a margin over the pass bands of the engine
   const MIN_SEC = 20; // a shorter stretch cannot hold 65 beats at 200 beats per minute
 
@@ -744,7 +744,7 @@
    */
   function screen(int16, fs, opts) {
     const o = opts || {},
-      no = (reason) => ({ engine: 'busit-0.3', verdict: 'insufficient', reason, flaggedTimePct: null, windows: 0, flaggedWindows: null, episodes: [], beatCoverPct: null });
+      no = (reason) => ({ engine: 'busit-0.3', verdict: 'insufficient', reason, flaggedTimePct: null, windows: 0, flaggedWindows: null, episodes: [], windowCoverPct: null });
     if (!(fs >= MIN_FS)) return no('rate-under-100-hz');
     const windows = [];
     let covered = 0;
@@ -754,7 +754,8 @@
         Float64Array.from(int16.subarray(a, b), (v) => v / 1000),
         fs
       );
-      for (let i = 1; i < r.beats.length; i++) if (r.beats[i] - r.beats[i - 1] <= GAP * fs) covered += r.beats[i] - r.beats[i - 1];
+      // Only the time inside the windows counts: a stretch of under 64 beats has beats, and nobody read them.
+      for (let i = 1; i <= r.windows.length * BEATS; i++) if (r.beats[i] - r.beats[i - 1] <= GAP * fs) covered += r.beats[i] - r.beats[i - 1];
       for (const w of r.windows) windows.push({ af: w.af, t0: w.t0 + a / fs, t1: w.t1 + a / fs, stretch });
     });
     if (!windows.length) return no('no-window-of-64-beats');
@@ -766,12 +767,12 @@
     return {
       engine: 'busit-0.3',
       verdict: few ? 'insufficient' : found,
-      reason: few ? 'beats-in-under-half-of-the-record' : null,
+      reason: few ? 'windows-in-under-half-of-the-record' : null,
       flaggedTimePct: +(100 * share).toFixed(1),
       windows: windows.length,
       flaggedWindows: windows.filter((w) => w.af).length,
       episodes,
-      beatCoverPct: +(100 * cover).toFixed(1)
+      windowCoverPct: +(100 * cover).toFixed(1)
     };
   }
   global.ECGBusit = { VERSION: '0.3', BEATS, screen, detect, _: { stretchesOf, episodesOf, beatsAndStream } };

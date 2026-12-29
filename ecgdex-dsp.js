@@ -5163,6 +5163,9 @@
     r.bp = bp;
     r.peaks = up(r.peaks);
     r.refIdx = up(r.refIdx);
+    /* What the page reads later against the whole trace: the joins for Klopytat, and the start of each episode. */
+    if (r.morph && r.morph.joins) r.morph.joins = up(r.morph.joins);
+    if (r.morph && r.morph.af && r.morph.af.episodes) r.morph.af.episodes = r.morph.af.episodes.map((e) => ({ ...e, startSample: e.startSample + p.a }));
     r.peaksIdx = r.peaks;
     r.refIdxFrac = r.refIdx;
     r.flatSpans = r.flatSpans.map((s) => ({ t0: +(s.t0 + p.a / rec.fs).toFixed(3), t1: +(s.t1 + p.a / rec.fs).toFixed(3) }));
@@ -9249,7 +9252,7 @@
                   flaggedWindows: r.morph.af.flaggedWindows,
                   /* each run of 5 or more marked windows; `startSample` indexes the joined signal */
                   episodes: r.morph.af.episodes,
-                  beatCoverPct: r.morph.af.beatCoverPct,
+                  windowCoverPct: r.morph.af.windowCoverPct,
                   rrRule: ecgRrRuleBlock(r.morph.af.rrRule),
                   note: 'Busit 0.3, a port of tenhz-af v2.2 (T. Jayarathna, MIT licence). It reads the signal in windows of 64 beats. `short-episode` is five or more marked windows in a row under the 30 % cut. Limits: bursts of noise and many early beats can read as fibrillation, atrial flutter has no answer of its own, and `no-af` does not exclude fibrillation. `rrRule` is the earlier rule on the RR intervals, with its own verdict. A screen of one lead, not a diagnosis.'
                 }
