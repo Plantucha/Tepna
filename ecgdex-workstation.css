@@ -481,6 +481,7 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 :is(#valBody, #hrBody, #accBody) .pill { color: var(--text2); background: color-mix(in srgb, var(--text3) 14%, transparent); border-color: var(--border2); }
 :is(#valBody, #hrBody) td:is(.ok, .warn, .bad) { color: inherit !important; }
 #accBody .gang-pill { border-color: var(--border2) !important; }
+@media (min-width: 1101px) { .ck-grid > .nt-c:last-child:nth-child(odd) { grid-column: auto; } }
 @media (max-width: 1100px) { .ck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) {
   .ck-grid { grid-template-columns: minmax(0, 1fr); }
