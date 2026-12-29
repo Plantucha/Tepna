@@ -522,16 +522,15 @@ def stall_rows(night_dir: str) -> dict:
     # this file. A run that reached the cap and stopped hard lost an unknown count, and the closing row
     # of another run does not answer for it. A run writes ONE capped row before its closing row.
     if any(bool(r.get("capped")) for r in rows):
-        closing: list[int] = []
-        owed = unanswered = False
+        # The count of a closing row, or None for a capped row that waits for one.
+        ends: list[int | None] = []
         for r in rows:
             if r.get("closes_cap") is True and type(r.get("dropped_before")) is int:
-                closing.append(r["dropped_before"])
-                owed = False
+                ends.append(r["dropped_before"])
             elif r.get("capped"):
-                unanswered = unanswered or owed
-                owed = True
-        dropped = None if owed or unanswered else sum(closing)
+                ends.append(None)
+        cut = any(end is None and after is None for end, after in itertools.pairwise([*ends, None]))
+        dropped = None if cut else sum(end for end in ends if end is not None)
     return {
         "present": True,
         "rows": len(rows),
