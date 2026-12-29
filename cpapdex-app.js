@@ -74,6 +74,29 @@ import { CpapRender } from './cpapdex-render.js';
     if (!el) return;
     el.textContent = msg || '';
     el.className = 'status' + (kind ? ' ' + kind : '');
+    document.body.classList.toggle('is-loading', kind === 'busy'); // the page shell shows that the app works
+  }
+  /* The pages of the new look. They draw from the same night object as the older cards, and a fault in
+     them leaves the older cards on the page and names itself. */
+  function drawPages(nowMs) {
+    var N = window.CpapNight;
+    if (!N) return;
+    try {
+      N.render(CURRENT, LOADED_NIGHTS, nowMs);
+    } catch (e) {
+      document.body.classList.add('has-data');
+      setStatus('The charts of this night could not be drawn: ' + ((e && e.message) || e), 'error');
+    }
+  }
+  /* A chart in a closed part has no width, so it is drawn when the part opens. */
+  function drawOlderCharts(host) {
+    if (!CURRENT || window._cpapReview) return;
+    CpapRender.hydrate(host, CURRENT);
+    if (LOADED_NIGHTS.length >= 2 && CpapRender.hydrateHistory) CpapRender.hydrateHistory(host, LOADED_NIGHTS, wallNow());
+  }
+  // The computer time as floating wall-clock ms (Clock Contract §1): a night dated after it leaves the 30-day tiles.
+  function wallNow() {
+    return Date.now() - new Date().getTimezoneOffset() * 60000;
   }
 
   /* filename → { prefixMs, type } (type from the _XXX suffix before .edf).
@@ -170,12 +193,21 @@ import { CpapRender } from './cpapdex-render.js';
       return a.windowDeviceEpochS[0] - b.windowDeviceEpochS[0] || a.windowDeviceEpochS[1] - b.windowDeviceEpochS[1];
     });
   }
+  /* The analysis keys each cause. The page prints words. A key with no row prints without its hyphens. */
+  var CLOCK_WHY = {
+    'no-companion': 'no clock file was loaded',
+    'no-companion-covers-session': 'no clock file covers this night',
+    'no-device-start': 'the night has no start time',
+    'offset-absent': 'the clock file states no offset',
+    'companions-overlap': 'two clock files cover this night',
+    'host-zone-absent': 'the clock file states no time zone'
+  };
   /* The night header's clock line. It names the rung on every night, aligned or not (§3: the page
      always names its source). The badge is on the offset, the number it qualifies. */
   function clockLine(ca, hostStart) {
     if (!ca) return '';
     var MR = global.MetricRegistry;
-    if (ca.shiftMs == null) return 'device clock \u2014 not aligned' + (ca.reason ? ' (' + ca.reason + ')' : '');
+    if (ca.shiftMs == null) return 'device clock \u2014 not aligned' + (ca.reason ? ' (' + (CLOCK_WHY[ca.reason] || String(ca.reason).replace(/-/g, ' ')) + ')' : '');
     /* BD-1 (Shrike 309 F1 and F2) — TWO FAULTS ON ONE LINE.
        F1: the tier was a literal here, `measured` on rung 1 and `emerging` on rung 2, which no
        registry row declared and which graded a measured number below what the DSP measured. The
@@ -231,13 +263,12 @@ import { CpapRender } from './cpapdex-render.js';
     }
     if (!CURRENT) CURRENT = LOADED_NIGHTS[LOADED_NIGHTS.length - 1] || null; // no night is dated
     if (!CURRENT) return;
-    // The computer time as floating wall-clock ms (Clock Contract §1): a night dated after it leaves the 30-day tiles.
-    var nowMs = Date.now() - new Date().getTimezoneOffset() * 60000;
+    var nowMs = wallNow();
     var history = LOADED_NIGHTS.length >= 2 && R.renderHistory ? R.renderHistory(LOADED_NIGHTS, nowMs) : '';
     // Phase C: the acquisition envelope for THIS night, when one was paired. Empty string when absent,
     // so a drop with no sidecar renders byte-identically to before (contract §19).
     var acq = R.acqEvidencePanel ? R.acqEvidencePanel(CURRENT.acquisitionEvidence) : '';
-    host.innerHTML = history + acq + R.renderNight(CURRENT);
+    host.innerHTML = R.pagePart('nights', history) + R.pagePart('quality', acq, true) + R.renderNight(CURRENT);
     R.hydrate(host, CURRENT);
     if (history && R.hydrateHistory) R.hydrateHistory(host, LOADED_NIGHTS, nowMs);
     if (global.MetricRegistry)
@@ -257,7 +288,7 @@ import { CpapRender } from './cpapdex-render.js';
         ' start · ' +
         nightHoursLine(CURRENT, {
           badge: global.CpapRegistry && global.CpapRegistry.evBadge ? global.CpapRegistry.evBadge('usageHours') : '',
-          reasonText: global.CpapRender && global.CpapRender.reasonText ? global.CpapRender.reasonText : null
+          reasonText: global.CpapRender && global.CpapRender.words ? global.CpapRender.words.reason : null
         }) +
         ' · ' +
         CURRENT.nSessions +
@@ -280,14 +311,13 @@ import { CpapRender } from './cpapdex-render.js';
     if (_bj) _bj.title = LOADED_NIGHTS.length >= 3 ? 'All ' + LOADED_NIGHTS.length + ' nights' : 'One night' + latestOnlyNote(D);
     var _bc = $('btnCSV');
     if (_bc) _bc.style.display = '';
-    var up = $('uploadCard');
-    if (up) up.style.display = 'none';
     var rv = $('resultsView');
     if (rv) rv.style.display = 'block';
     var eb = $('exportBar');
     if (eb) eb.classList.add('show');
     var addBtn = $('addNightsBtn');
     if (addBtn) addBtn.style.display = 'inline-flex';
+    drawPages(nowMs);
   }
 
   /* With two nights loaded the JSON holds one of them, so the button names which one. */
@@ -308,7 +338,9 @@ import { CpapRender } from './cpapdex-render.js';
     try {
       document.body.classList.add('cpap-review');
     } catch (_r) {}
-    host.innerHTML = R && R.renderReviewView ? R.renderReviewView(review) : '';
+    host.innerHTML = R && R.renderReviewView ? R.pagePart('home', '<div data-dx-result>' + R.renderReviewView(review) + '</div>', true) : '';
+    if (window.CpapNight) window.CpapNight.clear(); // a stored export has no curve to draw
+    document.body.classList.add('has-data');
     if (global.MetricRegistry)
       try {
         global.MetricRegistry.applyTier(global.MetricRegistry.getTier());
@@ -328,8 +360,6 @@ import { CpapRender } from './cpapdex-render.js';
         '<div class="nh-meta">Loaded from a CPAPDex node-export \u00b7 not recomputed</div>';
       hdr.style.display = 'block';
     }
-    var up = $('uploadCard');
-    if (up) up.style.display = 'none';
     var rv = $('resultsView');
     if (rv) rv.style.display = 'block';
     var eb = $('exportBar');
@@ -681,7 +711,7 @@ import { CpapRender } from './cpapdex-render.js';
       } else if (peerMsgs.length) {
         // JSON-only drop: re-render with new corroboration
         if (!LOADED_NIGHTS.length) {
-          setStatus('Loaded ' + peerMsgs.join(' + ') + '. Now drop the AirSense .edf set to pair it.', 'busy');
+          setStatus('Loaded ' + peerMsgs.join(' + ') + '. Now drop the AirSense .edf set to pair it.'); // no 'busy': this load has ended
           return;
         }
         rebuildLoaded();
@@ -1333,8 +1363,11 @@ import { CpapRender } from './cpapdex-render.js';
         try {
           document.body.classList.remove('cpap-review');
         } catch (_r) {} // SELF-INGEST: exit review
-        var up = $('uploadCard');
-        if (up) up.style.display = '';
+        if (window.CpapNight) window.CpapNight.clear();
+        ['results', 'nightHeader', 'comparatorHost'].forEach(function (id) {
+          var host = $(id);
+          if (host) host.textContent = '';
+        });
         var rv = $('resultsView');
         if (rv) rv.style.display = 'none';
         var eb = $('exportBar');
@@ -1369,6 +1402,28 @@ import { CpapRender } from './cpapdex-render.js';
       try {
         global.MetricRegistry.mountDepthSelector($('modeBar'));
       } catch {}
+    /* The older cards sit in closed parts. `toggle` does not bubble, so the listener captures it. */
+    var res = $('results');
+    if (res)
+      res.addEventListener(
+        'toggle',
+        function (e) {
+          if (e.target.open) drawOlderCharts(e.target);
+        },
+        true
+      );
+    var tb = $('themeBtn');
+    if (tb)
+      tb.addEventListener('click', function () {
+        tb.textContent = document.body.classList.toggle('light') ? 'Dark' : 'Light';
+        if (res) drawOlderCharts(res);
+      });
+    // The print opens each closed part in the light colors, and a closed part held no drawn chart.
+    ['beforeprint', 'afterprint'].forEach(function (k) {
+      window.addEventListener(k, function () {
+        if (res) drawOlderCharts(res);
+      });
+    });
     if (location.hash === '#demo') setTimeout(loadDemo, 200);
   }
 

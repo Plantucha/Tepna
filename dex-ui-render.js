@@ -239,7 +239,8 @@
   let held = null;
   /** The blocks that stand in another page for the time of the print: [the mark of the old place, the block]. */
   const lent = [];
-  /** A block outside the page elements prints in the first page that shows it, below the title of that page. */
+  /** A block outside the page elements prints in the first page that shows it: below the title of that page, or at
+      its end when the block stands after the page. So the paper keeps the order of the screen. */
   function lend() {
     const last = new Map();
     const walk = (el, keys) => {
@@ -256,8 +257,11 @@
       if (!after) return;
       const mark = doc.createComment('');
       el.before(mark);
-      after.after(el);
-      last.set(home, el);
+      if (home.compareDocumentPosition(mark) & 4) home.append(el);
+      else {
+        after.after(el);
+        last.set(home, el);
+      }
       lent.push([mark, el]);
     };
     for (const el of [...main.children]) walk(el, [...pages.keys()]);

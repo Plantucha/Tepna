@@ -565,7 +565,10 @@ function loadDsps() {
 }
 
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ─────────────────────────
-   @port-sha 6d33eb15d0b3
+   @port-sha ac6188adb84e
+   RECONCILED 2026-12-29 against that source text, for the mark of a wide PVC. The worker now gives the
+   samples before the filter (`oriented.samples`) to `refinePeaks`. This copy does not call
+   `refinePeaks`, so no beat time of it moves.
    RECONCILED 2026-12-28 against that source text, for an empty confidence map. The worker returns one
    more field, `artifactGateReason`, and no beat moves. NOT PORTED: this copy runs no artifact gate, so
    it has no reason to give.

@@ -10642,7 +10642,7 @@
             T.ok('the reader has words for `' + tok + '`', new RegExp("'" + tok + "': '").test(rndSrc), 'the token prints bare');
           }
         );
-        T.ok('the pressure tile draws the refused spread with its reason', /metricTile\('pressureRange',[\s\S]{0,160}?pressureRangeReason/.test(rndSrc), 'the tile drops the reason');
+        T.ok('the pressure tile draws the refused spread with its reason', /metricTile\('pressureRange',[\s\S]{0,160}?pressureReason\(/.test(rndSrc), 'the tile drops the reason');
       } else {
         T.skip('the render legs', 'cpapdex-render.js source not in this lane');
       }
@@ -30883,6 +30883,8 @@
       ['pat-feasibility-worker.js', 'sensor-trio-worker.js'].forEach(function (f) {
         if (!src[f]) return T.skip(f + ' source not in this lane');
         T.ok(f + ' calls detectOriented and no detector of its own', src[f].indexOf('ECGDSP.detectOriented(') > 0 && src[f].indexOf('ECGDSP.detectPeaks(') < 0);
+        var calls = src[f].match(/ECGDSP\.refinePeaks\([^)]*\)/g) || [];
+        T.eq(f + ' gives the samples to each refinePeaks call (' + calls.length + ')', calls.filter((c) => c.indexOf('oriented.samples') < 0).join(' '), '');
       });
     });
     group('ECGDex R placement — an inverted beat lands on its main lobe, and the usual beat does not move (synthetic)', 'ecgdex-dsp · refinePeaks · polarity', function (T) {
@@ -30947,7 +30949,7 @@
         var x16 = Int16Array.from(x, Math.round),
           bp = D.bandpass(x16, FS),
           pk = Array.from(D.detectPeaks(x16, bp, FS));
-        return { truth: truth, isP: isP, bp: bp, pk: pk, now: D.refinePeaks(bp, pk, FS).refIdx, old: old(bp, pk) };
+        return { truth: truth, isP: isP, x16: x16, bp: bp, pk: pk, now: D.refinePeaks(bp, pk, FS).refIdx, old: old(bp, pk) };
       }
       function old(bp, pk) {
         var w = Math.round(0.04 * FS);
@@ -31043,6 +31045,91 @@
 
       var change = make({ sr: 0.3, sr2: 1.6 });
       T.ok('the usual shape changes in the middle: no beat more than 15 ms off (first pass: ' + off15(change, change.old) + ')', off15(change, change.now) === 0 && off15(change, change.old) > 0);
+
+      /* Tern #31158 — a wide upright PVC with a deep second wave. The band-pass makes the second wave the larger
+         one, so rule 3 took it, about 100 ms late. With the samples as 4th argument rule 3 asks them too. */
+      function widePvc(o) {
+        var truth = [],
+          isP = [],
+          t = 3 * FS,
+          x = new Float64Array(105 * FS),
+          s = 11;
+        function rnd() {
+          s = (s * 16807) % 2147483647;
+          return s / 2147483647;
+        }
+        for (var k = 0; k < 120; k++) {
+          var p = k % 10 === 5;
+          t += (p ? o.early : isP[k - 1] ? 1.6 - o.early : 0.8) * FS;
+          truth.push(t);
+          isP.push(p);
+          var sg = o.lead || 1;
+          if (p) {
+            g(x, t, sg * o.main, 45);
+            g(x, t + 0.09 * FS, sg * o.second, 45);
+          } else {
+            g(x, t - 0.025 * FS, sg * -100, 8);
+            g(x, t, sg * 1000, 10);
+            g(x, t + 0.03 * FS, sg * -1000 * (o.sr || 0.2), 10);
+            g(x, t + 0.26 * FS, sg * 220, 55);
+          }
+        }
+        for (var i = 0; i < x.length; i++) x[i] += 10 * (rnd() + rnd() + rnd() - 1.5);
+        var x16 = Int16Array.from(x, Math.round),
+          got = D.detectOriented(x16, FS),
+          m = { truth: truth, isP: isP };
+        function part(ref, pvc) {
+          return errs(m, ref).filter(function (e) {
+            return e.pvc === pvc;
+          });
+        }
+        var now = D.refinePeaks(got.bp, got.peaks, FS, got.samples).refIdx,
+          bare = D.refinePeaks(got.bp, got.peaks, FS).refIdx;
+        return { truth: truth, isP: isP, x16: x16, got: got, pvc: part(now, true), usual: part(now, false), barePvc: part(bare, true) };
+      }
+      function worst(a) {
+        return a.reduce(function (w, e) {
+          return Math.max(w, Math.abs(e.ms));
+        }, 0);
+      }
+      [0.5, 0.8].forEach(function (early) {
+        [-700, -900].forEach(function (second) {
+          [1, -1].forEach(function (lead) {
+            var m = widePvc({ early: early, main: 1500, second: second, lead: lead }),
+              name = 'a wide PVC ' + early + ' s after the last beat, second wave ' + second + ' µV, ' + (lead > 0 ? 'upright' : 'inverted') + ' lead';
+            T.eq(name + ': the lead is read as built', m.got.wave.turnedOver, lead < 0);
+            T.ok(name + ': each PVC stays on its main wave (worst ' + worst(m.pvc).toFixed(0) + ' ms)', m.pvc.length === 12 && worst(m.pvc) <= 25);
+            T.ok(name + ': no usual beat more than 15 ms off', m.usual.length === 108 && worst(m.usual) <= 15);
+          });
+        });
+      });
+      var bare = widePvc({ early: 0.5, main: 1500, second: -900 });
+      var whole = D.analyze({ int16: bare.x16, fs: FS, t0Ms: 1700000000000, tStartMs: 1700000000000, durSec: bare.x16.length / FS, gaps: [] }, function () {}),
+        wholePvc = errs(bare, Array.from(whole.refIdxFrac)).filter((e) => e.pvc);
+      T.ok('…and `analyze` gives the samples to rule 3: each PVC of the full result stays on its main wave', wholePvc.length === 12 && worst(wholePvc) <= 25);
+      T.ok('CONTROL · without the samples each of those PVCs is more than 50 ms off', bare.barePvc.length === 12 && bare.barePvc.every((e) => Math.abs(e.ms) > 50));
+      /* Tern #31212 — an inverted PVC with an upright second wave. The lobes of `bp` name its side wave, so with the
+         samples `_rpPointsDown` decides alone. A late mark also took such a beat out of the PVC count. */
+      [0.6, 0.64].forEach(function (early) {
+        [500, 900].forEach(function (second) {
+          [1, -1].forEach(function (lead) {
+            var m = widePvc({ early: early, main: -1500, second: second, lead: lead }),
+              name = 'an inverted PVC ' + early + ' s after the last beat, second wave +' + second + ' µV, ' + (lead > 0 ? 'upright' : 'inverted') + ' lead',
+              full = D.analyze({ int16: m.x16, fs: FS, t0Ms: 1700000000000, tStartMs: 1700000000000, durSec: m.x16.length / FS, gaps: [] }, function () {});
+            T.ok(
+              name + ': each PVC is on its main wave (worst ' + worst(m.pvc).toFixed(0) + ' ms), no usual beat off',
+              m.pvc.length === 12 && worst(m.pvc) <= 25 && m.usual.length === 108 && worst(m.usual) <= 15
+            );
+            T.ok('CONTROL · ' + name + ': without the samples each is more than 50 ms off', m.barePvc.length === 12 && m.barePvc.every((e) => Math.abs(e.ms) > 50));
+            T.eq(name + ': `analyze` counts the 12 PVCs', full.morph.nPVC, 12);
+          });
+        });
+      });
+      var deepUsual = widePvc({ early: 0.5, main: 1500, second: -900, sr: 1 });
+      T.ok('…and beside usual beats with a deep S wave (S/R 1): PVC and usual beat stay', worst(deepUsual.pvc) <= 25 && worst(deepUsual.usual) <= 15);
+      var invS = D.refinePeaks(inv.bp, inv.pk, FS, inv.x16).refIdx;
+      T.eq('with the samples an inverted PVC still goes to its main wave: the places are those of the legs above', JSON.stringify(invS), JSON.stringify(inv.now));
+      T.eq('…and a deep S wave still moves no usual beat', JSON.stringify(D.refinePeaks(deep.bp, deep.pk, FS, deep.x16).refIdx), JSON.stringify(deep.now));
 
       var none = D.refinePeaks(new Float64Array(50), [], FS);
       T.eq('no detection gives empty arrays', none.refIdx.length + none.times.length, 0);
@@ -43216,7 +43303,7 @@
       var zoneButton = /<div id="drop">(?:\s*<div [^>]*>[^\n]*<\/div>)*\s*<button /;
       /* A button that a script wires by its id, or that sits in a drop zone whose click opens the input. */
       var byId = {
-        'CPAPDex compareInput': /<button id="compareBtn"/,
+        'CPAPDex compareInput': /<button [^>]*id="compareBtn"/,
         'Data Unifier file': zoneButton,
         'EEGDex egInput': /id="egZone" data-act="clickEl" data-target="egInput">[\s\S]{0,200}?<button /,
         'MotionDex mxInput': /id="mxZone" data-act="clickEl" data-target="mxInput">[\s\S]{0,250}?<button /,
@@ -68269,7 +68356,7 @@
       var src = (env.sources || {})['cpapdex-render.js'] || '';
       if (src) {
         var body = src.slice(src.indexOf('function renderNight('));
-        T.ok('the page draws the sensors before the key metrics', body.indexOf('sensorCard(night)') > 0 && body.indexOf('sensorCard(night)') < body.indexOf('renderKPIs(night)'), body.slice(0, 400));
+        T.ok('the Signal Quality page holds the sensors', body.indexOf("pagePart('quality', sensorCard(night))") > 0, body.slice(0, 400));
       } else T.skip('cpapdex-render.js source unavailable');
       var page = (env.srcHtml || {})['CPAPDex.src.html'] || '';
       if (page) T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="cpapdex-dsp.js"'));
@@ -68279,6 +68366,351 @@
         var at = page.indexOf('id="status"');
         T.ok('the status line stands before the upload card, so an open night does not hide it', at > 0 && at < page.indexOf('id="uploadCard"') && page.split('id="status"').length === 2, String(at));
       }
+    });
+
+    /* THE PAGES OF CPAPDEX. Each night here is made up and written out in this group. The legs hold three
+       things: a session with no such recording never reads as "none", no reason key reaches the page, and
+       the sentence on shared time follows the sessions that share it. */
+    group('CPAPDex pages: an absent recording gives a reason, and "none" is a finding', 'cpapdex-night-render · cpapdex-render · absence · words', function (T) {
+      var js = (env.sources || {})['cpapdex-night-render.js'] || '',
+        html = (env.srcHtml || {})['CPAPDex.src.html'] || '',
+        CR = env.CpapRender;
+      if (!CR) {
+        T.skip('the legs on the pages of CPAPDex', 'Node-lane only — the browser lane runs render in iframe rigs, so env.CpapRender is absent here');
+        return;
+      }
+      T.ok('control · the page script and its shared parts were read', js.length > 5000 && !!env.DexTimeline && !!env.DexParts && !!(CR && CR.words), String(js.length));
+      if (js.length < 5000 || !env.DexTimeline || !env.DexParts || !CR || !CR.words) return;
+      var w = {
+        DexTimeline: env.DexTimeline,
+        DexParts: env.DexParts,
+        CpapRender: CR,
+        CpapFusion: env.CpapFusion,
+        CpapRegistry: env.CpapRegistry,
+        CpapDsp: env.CpapDsp,
+        evBadge: () => '',
+        addEventListener: () => {}
+      };
+      new Function('window', 'document', js)(w, {
+        getElementById: () => null,
+        addEventListener: () => {},
+        querySelectorAll: () => [],
+        body: { classList: { add: () => {}, remove: () => {}, contains: () => false } }
+      });
+      var P = w.CpapNight,
+        H = 3600000,
+        T0 = Date.UTC(2026, 5, 13, 23, 0, 0);
+      function ses(fromH, toH, more) {
+        var a = T0 + fromH * H,
+          b = T0 + toH * H;
+        return Object.assign(
+          { t0Ms: a, endMs: b, maskOnSpans: [{ a: a, b: b - 2000 }], maskOnCellMs: 2000, nEvents: 0, events: [], leakRuns: [], pbSpans: [], metrics: { pbObserved: true } },
+          more || {}
+        );
+      }
+      function night(list, metrics) {
+        return { t0Ms: T0, sessions: list, nSessions: list.length, metrics: metrics || {}, offMaskGaps: [] };
+      }
+      function laneOf(id, list) {
+        return P.LANES[id].make(P.nightOf(night(list)));
+      }
+      var at = (lane, sec) => (lane.absent.filter((g) => sec >= g.a && sec < g.b)[0] || {}).reason || null;
+
+      var heard = laneOf('pb', [ses(0, 2)]);
+      T.eq('periodic breathing that the machine looked for and did not find is none', [heard.value(600), at(heard, 600)], ['none', null]);
+      var deaf = laneOf('pb', [ses(0, 2, { metrics: { pbObserved: false } })]);
+      T.eq('a night with no such marks has no value and names the reason', [deaf.value(600), at(deaf, 600)], [null, 'no-csl-lane']);
+      var bare = laneOf('pb', [ses(0, 2, { metrics: undefined })]);
+      T.eq('a session with no metrics block did not look for periodic breathing', bare.value(600), null);
+      var half = laneOf('pb', [ses(0, 1), ses(2, 3, { metrics: { pbObserved: false } })]);
+      T.eq('with one session of two, only the session that looked says none', [half.value(600), half.value(2.5 * 3600), at(half, 2.5 * 3600)], ['none', null, 'no-csl-lane']);
+      var tight = laneOf('large', [ses(0, 2)]);
+      T.eq('a leak channel with no large leak is none', tight.value(600), 'none');
+      var noLeak = laneOf('large', [ses(0, 2, { leakRuns: null, leakRunsReason: 'leak-cadence-unstated' })]);
+      T.eq('a session with no leak runs gives its own reason', [noLeak.value(600), at(noLeak, 600)], [null, 'leak-cadence-unstated']);
+      T.ok('and the page has words for that reason', !!P.WORDS['leak-cadence-unstated'] && !!P.WORDS['no-leak-lane'] && !!P.WORDS['no-csl-lane'], '');
+      var found = laneOf('large', [ses(0, 2, { leakRuns: [{ onsetSec: 60, durSec: 120 }] })]);
+      T.eq('a large leak gives its count and its time', found.value(600), '1 time, 2 min');
+
+      var apnea = [{ type: 'CA', tMs: T0 + 600000, durSec: 12 }];
+      var ca = laneOf('CA', [ses(0, 2, { events: apnea, nEvents: 1 })]);
+      T.eq('no event before the line is none, and later the event stands with its length', [ca.value(60), ca.value(700)], ['none', '12 s at 23:10']);
+      var unscored = laneOf('CA', [ses(0, 2, { nEvents: null })]);
+      T.eq('a session with no event file is no session without events', [unscored.value(60), at(unscored, 60)], [null, 'no-event-file']);
+      var gap = laneOf('CA', [ses(0, 1), ses(2, 3)]);
+      T.eq('between two sessions nobody scored, so the lane has no value there', [gap.value(1.5 * 3600), at(gap, 1.5 * 3600)], [null, 'no-session']);
+
+      var keys = ['no-spo2-channel', 'no-leak-lane', 'no-csl-lane', 'no-eve-lane'];
+      T.eq(
+        'a sentence with its key loses the key, and a bare key becomes the sentence',
+        keys.filter((k) => CR.words.plain(CR.reasonText(k)) !== CR.words.reason(k) || CR.words.plain(k) !== CR.words.reason(k) || CR.words.reason(k) === k),
+        []
+      );
+      T.eq('a word with a hyphen that is no key stays', CR.words.plain('mask-on time (co-import) of 2 h'), 'mask-on time (co-import) of 2 h');
+      T.eq('an absent text gives an empty text', CR.words.plain(null), '');
+      var lost = night([ses(0, 2, { nEvents: null, leakRuns: null, leakRunsReason: 'no-leak-lane', metrics: { pbObserved: false }, oximetry: { available: false, reason: 'no-spo2-channel' } })], {
+        residualAHI: null,
+        residualAHIReason: 'no-eve-lane',
+        periodicBreathingPct: null,
+        periodicBreathingPctReason: 'no-csl-lane',
+        leakReason: 'no-leak-lane'
+      });
+      var all = Object.keys(P.pages).map((k) => {
+        var parts = P.pages[k](P.nightOf(lost), [lost], T0);
+        return Object.keys(parts)
+          .map((id) => parts[id])
+          .join('');
+      });
+      var text = all.join('').replace(/<[^>]*>/g, ' ');
+      T.eq(
+        'no page of a night with four absent recordings prints a key',
+        keys.concat(['no-input', 'no-score']).filter((k) => text.indexOf(k) >= 0),
+        []
+      );
+      T.ok('control · those pages do print the reasons', text.indexOf('the recording carries no leak channel') >= 0 && text.indexOf('no event was scored') >= 0, text.slice(0, 120));
+      lost.metrics.residualAHIReason = '<img src=x>';
+      var hostile = P.pages.eventsPage(P.nightOf(lost), [lost], T0).evTiles;
+      T.ok('a reason with markup is printed as text', hostile.indexOf('<img') < 0 && hostile.indexOf('img src=x') >= 0, '');
+
+      /* A night with a flow file only: the same fact leaves out the mask-on time and each pressure number. */
+      var bareText = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+      var untimed = [0, 1, 2].map((many) => {
+        var evs = [{ type: 'CA', tMs: T0 + 600000, durSec: 12 }];
+        for (var i = 0; i < many; i++) evs.push({ type: 'OA', tMs: null, durSec: 12 });
+        var x = night([ses(0, 2, { events: evs, nEvents: evs.length })]);
+        return (/\d+ events? ha(s|ve) no time, so no bar shows (it|them)\./.exec(bareText(P.pages.eventsPage(P.nightOf(x), [x], T0).evCards)) || [null])[0];
+      });
+      T.eq('an event with no time has no bar, and the chart says how many there are', untimed, [null, '1 event has no time, so no bar shows it.', '2 events have no time, so no bar shows them.']);
+      var flow = night([ses(0, 2, { nEvents: null, leakRuns: null, leakRunsReason: 'no-leak-lane', maskOnSpans: null })], {
+        usageHours: null,
+        usageReason: 'no-pressure-channel',
+        residualAHI: null,
+        residualAHIReason: 'no-eve-lane',
+        leakReason: 'no-leak-lane'
+      });
+      var pr = P.pages.pressurePage(P.nightOf(flow), [flow], T0),
+        prText = bareText(pr.prTiles + pr.prCards + pr.prMore);
+      T.eq(
+        'a night with no pressure channel gives that reason on each of the six cards and in the two charts',
+        [(prText.match(/the recording carries no pressure channel/g) || []).length, /no value in this night|no minute with a value/.test(prText)],
+        [8, false]
+      );
+      T.ok(
+        'and in the summary',
+        /No pressure: the recording carries no pressure channel\./.test(bareText(P.pages.homePage(P.nightOf(flow), [flow], T0).homeSum)),
+        bareText(P.pages.homePage(P.nightOf(flow), [flow], T0).homeSum).slice(0, 300)
+      );
+      T.eq(
+        'a night with no AHI and no oximeter has nothing to compare, and a night with an AHI keeps the sentence of the analysis',
+        [CR.words.pairNote({ oximetryAvailable: false, ahi: null, concordanceNote: 'x' }), CR.words.pairNote({ oximetryAvailable: false, ahi: 3, concordanceNote: 'x' })],
+        ['This night has no AHI and no oximeter to compare.', 'x']
+      );
+
+      var scored = night([ses(0, 2, { truncated: true, cutFile: { file: 'pld', numRecords: 9, recordsRead: 4 } })], {
+        usageHours: 2,
+        residualAHI: 3,
+        medianPressure: 9,
+        largeLeakPct: 1
+      });
+      var home = P.pages.homePage(P.nightOf(scored), [scored], T0);
+      T.eq(
+        'each number of the summary follows the mark of its evidence',
+        ['usageHours', 'residualAHI', 'medianPressure', 'largeLeakPct'].filter(
+          (id) => !new RegExp(env.CpapRegistry.evBadge(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' [\\d.]+ ').test(home.homeSum)
+        ),
+        []
+      );
+      T.ok('the session table names the cut file and its share', /partial[^<]* 4\/9/.test(home.homeSes), home.homeSes.slice(0, 300));
+
+      var bars = (h, title) => {
+        var part = h.slice(h.indexOf(title));
+        return (part.split('<p class="cx-fn">')[0].match(/<b class="(cx-no|c-[a-z]+|)"[^>]*title="[^"]*"/g) || []).map((b) => /class="([^"]*)"/.exec(b)[1] + ' ' + /title="([^"]*)"/.exec(b)[1]);
+      };
+      flow.t0Ms = T0 - 24 * H;
+      var ny = P.pages.nightsPage(P.nightOf(scored), [flow, scored], T0),
+        said = 'the recording carries no event channel';
+      T.eq(
+        'a night with no index gives its reason below the chart and in the table',
+        [bareText(ny.nyCards).indexOf('— 12 Jun: ' + said) >= 0, bareText(ny.nyMore).indexOf('— ' + said) >= 0],
+        [true, true]
+      );
+      T.eq(
+        'a night below the limit of its mask-on time has the color of its card, and a night inside it has the color of the series and never green',
+        [
+          bars(
+            ((x) => P.pages.nightsPage(P.nightOf(x[0]), x, T0))([1, 3, 6].map((h, i) => Object.assign(night([ses(0, 2)], { usageHours: h }), { t0Ms: T0 + i * 24 * H }))).nyCards,
+            'Usage Hours'
+          ).slice(0, 3),
+          ny.nyCards.indexOf('c-green')
+        ],
+        [['c-red 13 Jun: 1.0', 'c-amber 14 Jun: 3.0', ' 15 Jun: 6.0'], -1]
+      );
+
+      var full = CR.words.states('<span class="pill pill-green">OK</span><span class="pill pill-yellow">WATCH</span><span class="pill pill-red">FLAG</span><td>OK</td>');
+      T.eq('the table of all numbers has the state words of the cards, and only in its state column', bareText(full.replace(/></g, '> <')).trim(), 'in range watch out of range OK');
+      T.ok(
+        'the event list shows the lowest oxygen with the decimals of its card',
+        /nadir 87%/.test(CR.cpapEventTimeline([{ tMs: T0, t: '23:00:00', impulse: 'desat_event', node: 'CPAPDex', conf: 0.9, meta: { depthPct: 9, nadir: 87.4, durSec: 31 } }], false)),
+        ''
+      );
+
+      /* Two sessions that share an hour. */
+      function pair(more) {
+        var x = night([ses(0, 2, { leakMaskOn: [1, 2] }), ses(1, 3, Object.assign({ leakMaskOn: [1, 2] }, more || {}))], { leakObservedSessions: 2, leakMaskOnHours: 4 });
+        x.offMaskGaps = [{ afterIdx: 0, gapMin: null, overlapMin: 60, reason: 'sessions-overlap', offMaskMin: null }];
+        return x;
+      }
+      var both = pair(),
+        blind = pair({ maskOnSpans: null });
+      T.ok(
+        'the usage hours count shared time once only when both sessions know their mask-on time',
+        /count it one time/.test(CR.words.overlap(both, both.offMaskGaps[0])) && !/count it one time/.test(CR.words.overlap(blind, blind.offMaskGaps[0])),
+        CR.words.overlap(both, both.offMaskGaps[0]) + ' | ' + CR.words.overlap(blind, blind.offMaskGaps[0])
+      );
+      var single = pair({ leakMaskOn: null });
+      T.ok(
+        'the leak hours say that shared time stands in them twice only when both sessions hold leak values',
+        /counted twice/.test(CR.words.leakPopulation(both)) && !/counted twice/.test(CR.words.leakPopulation(single)),
+        CR.words.leakPopulation(both) + ' | ' + CR.words.leakPopulation(single)
+      );
+
+      /* The minutes of a lane, the hours of the two charts, and the times with no value from the oximeter.
+         A 2 h session with a cell of 2000 ms and an end stamp at the last cell has 3600 cells. */
+      function cells(a, b, count, hole) {
+        var p = new Array(count).fill(8);
+        for (var i = 0; hole && i < 30; i++) p[hole * 30 + i] = null;
+        return ses(a, b, { pressureMaskOn: p });
+      }
+      var hole = laneOf('press', [cells(0, 2, 3600, 40)]);
+      T.eq(
+        'a minute with no sample in it has no value and names the reason, and its neighbours keep theirs',
+        [hole.value(39.5 * 60), hole.value(40.5 * 60), at(hole, 40.5 * 60), hole.value(41.5 * 60)],
+        ['8.0', null, 'no-samples', '8.0']
+      );
+      var astray = laneOf('press', [cells(0, 2, 3599)]);
+      T.eq('a sample count that does not fit the mask-on time is not drawn', [astray.blocks.length, astray.value(600), at(astray, 600)], [0, null, 'cells-not-placed']);
+      var twice = laneOf('press', [cells(0, 2, 3600), cells(1, 3, 3600)]);
+      T.eq(
+        'the time that two sessions share is drawn once',
+        [twice.blocks.filter((q) => q.a <= 1.5 * 3600 && q.b > 1.5 * 3600).length, twice.blocks.filter((q) => q.a <= 2.5 * 3600 && q.b > 2.5 * 3600).length],
+        [1, 1]
+      );
+      var mark = laneOf('CA', [ses(0, 2, { events: apnea.concat({ type: 'CA', tMs: T0 + 900000 }), nEvents: 2 })]);
+      T.eq(
+        'an event is drawn with its length, and an event with no length keeps a mark',
+        mark.blocks.map((q) => [q.a, q.b]),
+        [
+          [600, 612],
+          [900, 900.5]
+        ]
+      );
+
+      var hours = night([ses(0, 1), ses(1, 2, { nEvents: null })], { residualAHI: 0 });
+      T.eq(
+        'an hour that nobody scored has a dash and no bar of 0',
+        bars(P.pages.eventsPage(P.nightOf(hours), [hours], T0).evCards, 'Events in Each Hour').map((s) => s.split(' ')[0] === 'cx-no'),
+        [false, true]
+      );
+
+      function oxi(a, b, minutesOn, dipSec) {
+        return ses(a, b, {
+          pulseSeries: minutesOn.map((k) => ({ tMs: T0 + a * H + k * 60000, bpm: 60 })),
+          oximetry: { available: true, t0Ms: T0 + a * H, hours: b - a, events: (dipSec || []).map((q) => ({ startSec: q, duration: 20, depth: 4 })) }
+        });
+      }
+      var run = (from, to) => Array.from({ length: to - from }, (_v, i) => from + i);
+      var dipsOf = (list) => {
+        var x = night(list);
+        var o = P.pages.oxygenPage(P.nightOf(x), [x], T0);
+        return bars(
+          Object.keys(o)
+            .map((k) => o[k])
+            .join(''),
+          'Dips in Each Hour'
+        );
+      };
+      var none = ses(1, 2, { oximetry: { available: false, reason: 'no-spo2-channel' } });
+      T.eq('an hour of a session with no oximeter has a dash in the dips, and a read hour with no dip has 0', dipsOf([oxi(0, 1, run(0, 60)), none]), ['c-blue 23:00: 0', 'cx-no 00:00: no value']);
+      T.eq('an hour with no pulse from the oximeter has a dash, a part of an hour is gray, and a full hour is blue', dipsOf([oxi(0, 3, run(0, 90), [600, 4000])]), [
+        'c-blue 23:00: 1',
+        'c-gray 00:00: 1',
+        'cx-no 01:00: no value'
+      ]);
+      T.eq('a session with no pulse at all cannot tell, so its hours keep their count', dipsOf([oxi(0, 2, [], [600])]), ['c-blue 23:00: 1', 'c-blue 00:00: 0']);
+      var still = laneOf('pulse', [oxi(0, 3, run(0, 90))]);
+      T.eq(
+        'the pulse lane has the reason for a time with no pulse',
+        [still.value(600), still.value(2.5 * 3600), at(still, 2.5 * 3600), at(still, 600), !!P.WORDS['oximeter-silent']],
+        ['60', null, 'oximeter-silent', null, true]
+      );
+
+      var refused = night([ses(0, 2)], { usageHours: 7.7, usageReason: 'pressure-lane-no-finite-sample' });
+      var usage = P.pages.homePage(P.nightOf(refused), [refused], T0),
+        usageText = bareText(
+          Object.keys(usage)
+            .map((k) => usage[k])
+            .join(' ')
+        );
+      T.ok(
+        'mask-on hours that the analysis refuses give their reason and no number',
+        usageText.indexOf('7.7') < 0 && usageText.indexOf(CR.words.reason('pressure-lane-no-finite-sample')) >= 0,
+        usageText.slice(0, 300)
+      );
+      var faked = oxi(0, 1, run(0, 60), [600, 1200]);
+      faked.oximetry.events[1].artifact = true;
+      T.eq('a dip that the analysis marked as an artifact is in no bar', dipsOf([faked]), ['c-blue 23:00: 1']);
+
+      /* Two events in 30 minutes of mask-on time are no index of an hour, so the bar stays gray. */
+      var brief = ses(0, 1, {
+        maskOnSpans: [{ a: T0, b: T0 + 30 * 60000 - 2000 }],
+        events: [
+          { type: 'H', tMs: T0 + 600000, durSec: 12 },
+          { type: 'H', tMs: T0 + 900000, durSec: 12 }
+        ],
+        nEvents: 2
+      });
+      var colors = (s) => {
+        var x = night([s], { residualAHI: 2 });
+        return bars(P.pages.eventsPage(P.nightOf(x), [x], T0).evCards, 'Events in Each Hour');
+      };
+      T.eq(
+        'an hour with a part of the mask-on time is gray, and a full hour has the color of its band',
+        [colors(brief), colors(Object.assign({}, brief, { maskOnSpans: [{ a: T0, b: T0 + H - 2000 }] }))],
+        [['c-gray 23:00: 2'], ['c-green 23:00: 2']]
+      );
+
+      var modal = night([ses(0, 2, { mode: '<img src=y>' })], {}),
+        modeText = P.pages.homePage(P.nightOf(modal), [modal], T0).homeSes;
+      T.ok('the machine mode, which a file names, is printed as text', modeText.indexOf('<img') < 0 && modeText.indexOf('img src=y') >= 0, modeText.slice(0, 300));
+
+      var app = (env.sources || {})['cpapdex-app.js'];
+      if (app) {
+        var from = app.indexOf('  var CLOCK_WHY = {'),
+          upto = app.indexOf('\n  }\n', app.indexOf('function clockLine('));
+        var clockLine = new Function('global', app.slice(from, upto + 4) + '\nreturn clockLine;')({ MetricRegistry: env.MetricRegistry });
+        T.eq(
+          'a night with no clock of the host gives the reason in words',
+          ['no-companion', 'companions-overlap'].map((k) => clockLine({ shiftMs: null, reason: k })),
+          ['device clock \u2014 not aligned (no clock file was loaded)', 'device clock \u2014 not aligned (two clock files cover this night)']
+        );
+      }
+      if (app) T.ok('a load that ends with an outside export only says so and is no longer busy', /drop the AirSense \.edf set to pair it\.'\);/.test(app), 'the page waits for ever');
+      else T.skip('the source leg of the outside export', 'cpapdex-app.js source not in this lane');
+
+      T.ok('control · the page source was read', html.length > 5000, String(html.length));
+      var order = ['dex-parts-render.js', 'dex-timeline-render.js', 'cpapdex-night-render.js', 'dex-ui-render.js', 'cpapdex-app.js'].map((f) => html.indexOf('src="' + f + '"'));
+      T.ok(
+        'the page loads the shared parts before the page script',
+        order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])),
+        order.join()
+      );
+      var menu = Array.from(new Set((html.match(/data-page="([a-z]+)"/g) || []).map((s) => s.slice(11, -1))));
+      T.eq('each of the eleven menu entries opens a page', [menu.length, menu.filter((k) => html.indexOf('class="dx-page" data-view="' + k + '"') < 0)], [11, []]);
+      T.eq(
+        'each place that a page fills is on the page',
+        Object.keys(P.pages).reduce((out, k) => out.concat(Object.keys(P.pages[k](P.nightOf(both), [both], T0)).filter((id) => html.indexOf('id="' + id + '"') < 0)), []),
+        []
+      );
     });
 
     /* A COLUMN NAME OUT OF A FILE IS AN INJECTION SITE. The table interpolates the channel label and
@@ -104842,7 +105274,7 @@
       var over = CR.sessionsCard(overNight),
         overWords = words(overNight);
       T.ok('the row states the overlap in minutes', /overlaps the next session by 30.0 min/.test(overWords), overWords);
-      T.ok('…and names the seam token', over.indexOf('sessions-overlap') > 0, 'the overlap printed no token');
+      T.ok('…and says in words what the overlap does to the hours', over.indexOf('so the recorded hours count the shared time twice') > 0, over);
       // The card HEAD says "off-mask gaps preserved", so the leg reads the ROW's own line: a gap line always states minutes.
       T.ok('…and draws NO off-mask gap for a pair that has none', /off-mask gap \d/.test(overWords) === false, 'a null gap printed as an em-dash gap');
       var gapNight = JSON.parse(JSON.stringify(overNight));
@@ -104880,11 +105312,11 @@
             color: (/class="cross-t" style="color:([^"]*)"/.exec(r) || [])[1]
           };
         };
-        var share = /Large leak in .*% of the mask-on time\. The machine can miss events in that time\./;
+        var share = /Large leak in .*% of the time with a leak value\. The machine can miss events in that time\./;
         [
-          [6.25, /\b6\.3 % of the mask-on time/],
-          [10, /\b10(\.0)? % of the mask-on time/],
-          [0.02, /less than 0\.1 % of the mask-on time/]
+          [6.25, /\b6\.3 % of the time with a leak value/],
+          [10, /\b10(\.0)? % of the time with a leak value/],
+          [0.02, /less than 0\.1 % of the time with a leak value/]
         ].forEach(function (c) {
           var r = leakRow(c[0], 2);
           T.ok('leak row · ' + c[0] + ' % gives the share and what the machine can miss', share.test(r.text) && c[1].test(r.text), r.text);
@@ -105575,9 +106007,9 @@
         .sort()
         .join(' ');
       T.eq(
-        'exactly five curated sources mix mask-on hours with the recording envelope',
+        'exactly six curated sources mix mask-on hours with the recording envelope',
         _mixers,
-        'cpapdex-app.js cpapdex-cross.js cpapdex-dsp.js cpapdex-fusion.js cpapdex-render.js',
+        'cpapdex-app.js cpapdex-cross.js cpapdex-dsp.js cpapdex-fusion.js cpapdex-night-render.js cpapdex-render.js',
         'a new mixer owes its own legs here'
       );
       /* CTH-1 made the app the fifth mixer: its header and its summary CSV print both figures, each
@@ -105593,6 +106025,17 @@
         );
         T.ok('cpapdex-app.js · the mask-on figure is read from the night metrics', /\.usageHours/.test(_app));
       }
+
+      /* The pages of the look are the sixth mixer. The recorded hours stand there one time, under their own words. */
+      var _pages = _srcs['cpapdex-night-render.js'] || '';
+      if (_pages)
+        T.eq(
+          'cpapdex-night-render.js · the recorded hours print one time, as "h recorded"',
+          (_pages.match(/therapyHours/g) || []).length +
+            ' / ' +
+            (_pages.match(/fin\(n\.night\.therapyHours\) \? `\$\{badge\('recordedHours'\)\}\$\{num\(n\.night\.therapyHours, 2\)\} h recorded`/g) || []).length,
+          '2 / 1'
+        );
 
       /* Fusion's two call sites, pinned by shape. The envelope keeps exactly one formatter, and it
          sits in the `recordedHours` row — a bare envelope value would break the equality. */
@@ -152384,6 +152827,7 @@
         'ppgdex-app.js',
         'glucodex-app.js',
         'cpapdex-render.js',
+        'cpapdex-night-render.js',
         'pulsedex-overview.js',
         'hrvdex-app.js',
         'ecgdex-profile.js',
@@ -152443,6 +152887,7 @@
          names here statements that draw its marks, so "all badged" stands for something it read. The
          page groups hold the other marks. The text is read with its comments out: a line in a comment draws nothing. */
       var MARK_LINES = {
+        'cpapdex-night-render.js': { 'the label of a lane': /name: 'Central apnea', ev: 'centralIndex'/, 'the label of a card': /return rawTile\(ic, name, id, has \? / },
         'dex-ui-render.js': null, // the menu and the page switch: it prints no number
         'dex-parts-render.js': { 'the name on a number card': /<div class="ov-tl">\$\{name\}\$\{badge\(label\)\}<\/div>/ },
         'dex-timeline-render.js': {
@@ -179695,7 +180140,7 @@
       T.eq('CRR-6 · the latest night leads the 40 rows, and each night stays in time order', stamps, 'new0,new1,new2,old0,old1');
       T.ok('CRR-6 · the row count and the order are stated', /\+ 9 more · 49 events total \(49 apnea\/hypopnea\) · latest night first/.test(tl), tl.slice(-900));
       T.ok('CRR-6 · an event with no time stays last, behind the cap', !/unplaced/.test(tl));
-      T.ok('CRR-6 · the confidence carries its disc', /class="tl-conf"><span class="ev /.test(tl));
+      T.ok('CRR-6 · the confidence carries its disc', /class="ccl-ev-conf"><span class="ev /.test(tl));
 
       // CRR-8
       var line = function (word) {
