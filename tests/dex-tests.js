@@ -217660,6 +217660,133 @@
       T.ok('PLANT · a lost gap is found', HATCH(plant('merge(cells.filter((c) => !fin(c.y))).concat(N.holes)', 'merge(cells.filter((c) => !fin(c.y)))')) !== HATCH(js));
     });
 
+    /* The Measurement Summary states what the recording gives in one sentence for each subject. An absent
+       value names its reason and takes no tag of a measurement. */
+    group('ECGDex Whole Night — the Measurement Summary', 'ecgdex · night · summary · absence', function (T) {
+      var js = (env.docs || {})['ecgdex-night-render.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '',
+        dsp = (env.sources || {})['ecgdex-dsp.js'] || '';
+      T.ok('control · the script, the page and the analysis were read', js.length > 5000 && html.length > 5000 && dsp.length > 5000);
+      if (!js || !html || !dsp) return;
+      function rows(src, r, night) {
+        var w = {
+          ECGChecks: {
+            strapNight: function () {
+              return night;
+            }
+          },
+          evBadge: function (k) {
+            return '[' + k + ']';
+          }
+        };
+        new Function('window', 'document', src)(w, { getElementById: function () {}, body: null });
+        return w.ECGNight.summary(r)
+          .split('<div class="ms-row')
+          .slice(1)
+          .map(function (h) {
+            return h
+              .replace(/^[^>]*>/, '')
+              .replace(/<[^>]+>/g, '|')
+              .replace(/\|+/g, '|')
+              .replace(/^\||\|$/g, '');
+          });
+      }
+      function windows(n, rm) {
+        return Array.from({ length: n }, function (_, i) {
+          return { hr: 60, rmssd: i < rm ? 30 : null };
+        });
+      }
+      var full = {
+        analyzablePct: 98.1,
+        nGaps: 1,
+        gapMin: 0.9,
+        dispBasis: 'epoch-median',
+        epochs: windows(12, 12),
+        dispHr: 60.5,
+        dispRm: 30.2,
+        morph: { af: { suspiciousPct: 1.5, windowsScored: 200 }, nPAC: 1, nPVC: 0, beatsAssessed: 1234 },
+        respRate: 13.2,
+        longRec: true,
+        stageNet: {},
+        stageMin: { Wake: 61 },
+        totSleep: 119.8,
+        unstagedMin: 5,
+        deviceRR: [1, 2]
+      };
+      function but(o) {
+        return Object.assign({}, full, o);
+      }
+      var agree = { v: { dMean: 0.3 } };
+      T.eq(
+        '1 · a full night',
+        rows(js, full, agree).join('\n'),
+        [
+          'Recording quality|98.1 % of the beat span is usable. It has one gap of 0.9 min.|Usable signal [% Analyzable]|Measured',
+          'Autonomic measurements|Heart rate is 60.5 bpm. rMSSD is 30.2 ms. Each one is the median of 12 five-minute windows.|Heart rate [Mean HR]|rMSSD [rMSSD]|Measured',
+          'Rhythm analysis|The rhythm screen flagged 1.5 % of 200 windows. The beat classifier marked 1 PAC and 0 PVCs in 1,234 assessed beats.|Rhythm screen [AF screen]|PACs [PACs (S)]|PVCs [PVCs (V)]|Requires external confirmation',
+          'Respiratory measurements|The breathing rate is 13.2 per minute. It comes from the heart-rate rhythm, not from airflow.|Breathing rate [Resp rate]|Estimated',
+          'Sleep estimates|The heart-rate pattern is consistent with 2 h 00 min of sleep and 1 h 01 min awake. For 5 min there is no estimate.|Sleep [Total sleep]|Awake [Wake]|Estimated',
+          "Cross-validation|The mean RR from the ECG and from the strap's own beat times differs by 0.3 %. Both come from one strap.|Mean RR [Mean RR]|Not independently validated",
+          'Important limitations|This recording cannot rule out atrial fibrillation, count apneas or give a sleep diagnosis. The beat classifier misses most PVCs.|Insufficient evidence'
+        ].join('\n')
+      );
+      var empty = rows(js, {}, null);
+      T.eq(
+        '2 · a recording with no value gives no number and no tag of a measurement',
+        empty
+          .slice(0, 6)
+          .filter(function (t) {
+            return /\d|\[/.test(t) || !/\|Not measured$/.test(t);
+          })
+          .join('\n'),
+        ''
+      );
+      T.eq('2 · each subject keeps its row', empty.length, 7);
+      /* One field changes in each case, and the row states it. */
+      [
+        ['no gap', 0, { nGaps: 0, gapMin: 0 }, 'No gap is longer than 10 s.'],
+        ['more than one gap', 0, { nGaps: 3, gapMin: 4.2 }, 'It has 3 gaps, 4.2 min in all.'],
+        ['the reason of an absent share', 0, { analyzablePct: null, analyzablePctReason: 'no <beat>' }, 'unmeasured: no &lt;beat&gt;.'],
+        ['two counts of windows', 1, { epochs: windows(12, 9) }, '60.5 bpm, the median of 12 five-minute windows. rMSSD is 30.2 ms, the median of 9 five-minute windows.'],
+        ['the whole recording', 1, { dispBasis: 'whole-record' }, 'Both are from the whole recording.'],
+        ['an absent rMSSD beside a heart rate', 1, { dispRm: null, hrvAbsentReason: 'too short' }, 'rMSSD is unmeasured: too short.'],
+        ['low confidence', 1, { hrvLowConfidence: true, hrvLowConfidenceReason: 'few beats' }, 'Low confidence: few beats.'],
+        ['a screen with no window', 2, { morph: { af: { suspiciousPct: null, windowsScored: 0 } } }, 'gave no result: too few readable beats. No beat class was computed.|Not measured'],
+        ['the reason of an absent breathing rate', 3, { respRate: null, respRateReason: 'clock-seam' }, 'unmeasured: the clock jumps here.|Not measured'],
+        ['a recording made in motion', 4, { ambulatory: true }, 'no sleep estimate: the recording was made in motion.|Not measured'],
+        ['a short recording', 4, { longRec: false }, 'no sleep estimate: the recording is too short.|Not measured'],
+        ['no strap file', 5, { deviceRR: null }, 'no comparison: no strap interval file is loaded.|Not measured']
+      ].forEach(function (c) {
+        var got = rows(js, but(c[2]), agree)[c[1]] || '';
+        T.ok('3 · ' + c[0], got.indexOf(c[3]) >= 0, got);
+      });
+      T.ok('3 · the reason of an empty strap file', rows(js, full, { v: { dMean: null, devReason: 'no interval was finite' } })[5].indexOf('no interval was finite.|Not measured') > 0);
+      T.eq('4 · the gap length in the text is the limit of the analysis', (js.match(/GAP_SEC = (\d+);/) || [])[1], (dsp.match(/\n {2}const GAP_S = (\d+);/) || [])[1]);
+      T.ok('5 · the card is the last block of the Whole Night page', /<div class="card" id="nightSummary"><\/div>\s*<\/section>\s*<section class="dx-page" data-view="hrv">/.test(html));
+      T.ok('5 · the page fills the card', /\$\('nightSummary'\);\s*if \(sum\) sum\.innerHTML = summary\(r\);/.test(js));
+      var WANT = rows(js, full, agree).join('\n'),
+        NIL = empty.join('\n');
+      [
+        ['a number with no mark', '${badge(ev[i + 1])}', ''],
+        ['an absent value with the tag of a measurement', "${tag || 'Not measured'}", "${tag || 'Measured'}"],
+        ['an absent count read as 0', '!fin(r.nGaps) || !fin(r.gapMin)', 'false'],
+        ['an absent share read as a number', 'if (!fin(r.analyzablePct))', 'if (false)'],
+        ['a breathing rate said to be from airflow', 'It comes from the heart-rate rhythm, not from airflow.', 'It comes from airflow.'],
+        ['minutes with no estimate that are not named', 'r.unstagedMin > 0 ?', 'false ?']
+      ].forEach(function (p) {
+        var bad = js.replace(p[1], p[2]),
+          one = but({ nGaps: null });
+        function same() {
+          try {
+            return rows(bad, full, agree).join('\n') === WANT && rows(bad, {}, null).join('\n') === NIL && rows(bad, one, agree)[0] === rows(js, one, agree)[0];
+          } catch (_e) {
+            return false; // the planted fault stops the card
+          }
+        }
+        T.ok('6 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && !same(), js.split(p[1]).length - 1 + ' places');
+      });
+    });
+
     /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is
        display only, so these legs run its pure parts on a made-up night and read its text for the rest. */
     group('ECGDex Whole Night — the time cursor, the hatched stretches and the lane links', 'ecgdex · night · timeline · hatch', function (T) {

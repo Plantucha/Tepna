@@ -466,6 +466,8 @@
     el.innerHTML = html;
     el.hidden = !html;
   }
+  /** The comparison of the beat intervals with the strap, or null with no strap file. The Whole Night page reads it too. */
+  const strapNight = (r) => (r.deviceRR ? window.ECGDSP.validateNight(r) : null);
   /* The app fills the cards of this page later than the first screen, so the tiles are written again then. */
   function checks() {
     if (!cur) return;
@@ -473,7 +475,7 @@
       D = window.ECGDSP;
     const any = !!((r.deviceRR && r.deviceRR.length) || (r.deviceHR && r.deviceHR.length) || r.deviceACC);
     const hr = any && r.deviceHR ? D.validateHR(r.cvhr && r.cvhr.hrSeries, r.deviceHR, r.t0Ms) : null,
-      night = any && r.deviceRR ? D.validateNight(r) : null;
+      night = any ? strapNight(r) : null;
     put('ckTiles', any ? checkTiles(r, hr, night && night.v) : '');
     put('hrDiff', hrDiff(r, hr, cur.total));
     if ($('ckNote')) $('ckNote').hidden = !any;
@@ -521,5 +523,5 @@
     if ($('sqTableCard')) new MutationObserver(() => say($('sqTableCard'))).observe($('sqTableCard'), { childList: true });
   }
 
-  window.ECGChecks = { render, say, qualityTiles, qualityCharts, checkTiles, hrDiff, clockCharts, windows, corrected, stageSure, scoreBands, gradeRows, rateBands, timeChart, secs };
+  window.ECGChecks = { strapNight, render, say, qualityTiles, qualityCharts, checkTiles, hrDiff, clockCharts, windows, corrected, stageSure, scoreBands, gradeRows, rateBands, timeChart, secs };
 })();

@@ -88,6 +88,26 @@ main #medianBeatBody span > .ev { margin-right: 6px; }
 }
 .tl-plot.c-surge { --c: var(--surge); }
 .tl-bar.surge.key { position: static; display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px; background: linear-gradient(var(--surge), var(--surge)) center / 3px 100% no-repeat; }
+
+/* The Measurement Summary: a name, a sentence and a tag in each row. The tag is words, and its color repeats them. */
+#nightSummary { margin-top: 12px; }
+#nightSummary:empty { display: none; }
+#nightSummary h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--text); }
+#nightSummary h3 small { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text2); }
+#nightSummary dl, #nightSummary dd, #nightSummary p { margin: 0; }
+.ms-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 220px; gap: 4px 14px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 1.45; break-inside: avoid; }
+.ms-row dt { color: var(--text2); }
+.ms-row p { color: var(--text); max-width: 120ch; }
+.ms-ev { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; font-size: 11px; color: var(--text2); }
+.ms-ev span { white-space: nowrap; }
+.ms-tag > span { display: inline-block; padding: 2px 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; color: var(--text); }
+.ms-tag > .m { border-color: var(--teal); }
+.ms-tag > .e { border-color: var(--blue); }
+.ms-tag > .w { border-color: var(--amber); }
+.ms-row.limit { grid-template-columns: 167px minmax(0, 1fr) 220px; padding-left: 10px; border-left: 3px solid var(--amber); background: color-mix(in srgb, var(--amber) 8%, transparent); }
+@media (max-width: 860px) {
+  .ms-row, .ms-row.limit { grid-template-columns: minmax(0, 1fr); }
+}
 #ecgLanes { display: block; width: 100%; height: 104px; margin: 6px 0; cursor: pointer; }
 #ecgCanvas { display: block; }
 #ecgMini { height: 34px; }

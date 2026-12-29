@@ -15,6 +15,7 @@
   'use strict';
   const EPOCH_SEC = 300; // the window length of `r.epochs`
   const HOLE_SEC = 5; // a longer stretch with no beat is drawn as no signal, as in the RR tachogram
+  const GAP_SEC = 10; // `nGaps` of the analysis counts the gaps over this length (GAP_S in ecgdex-dsp.js)
   const LOW_SQI = 0.3; // the limit under which the ECG lanes draw a beat in red
   const fin = Number.isFinite;
   const $ = (id) => document.getElementById(id);
@@ -331,6 +332,101 @@
     ]);
   }
 
+  // ── Measurement Summary ──────────────────────────────────────────────────
+  const count = (n) => n.toLocaleString('en-US');
+  const some = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
+  const NONE = 'the analysis stated no reason';
+  function hours(min) {
+    const m = Math.round(min);
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+  }
+  /* Each row gives its sentence, its tag and, for each number, the name and the registry label of its grade. A row with no number
+     keeps its place, names the reason and takes the tag "Not measured". */
+  function sumQuality(r) {
+    if (!fin(r.analyzablePct)) return { say: `The usable share is unmeasured: ${esc(r.analyzablePctReason || NONE)}.` };
+    const gap =
+      !fin(r.nGaps) || !fin(r.gapMin)
+        ? ''
+        : r.nGaps === 0
+          ? ` No gap is longer than ${GAP_SEC} s.`
+          : r.nGaps === 1
+            ? ` It has one gap of ${r.gapMin} min.`
+            : ` It has ${count(r.nGaps)} gaps, ${r.gapMin} min in all.`;
+    return { say: `${r.analyzablePct} % of the beat span is usable.${gap}`, tag: 'Measured', ev: ['Usable signal', '% Analyzable'] };
+  }
+  function sumAutonomic(r) {
+    const wins = r.dispBasis === 'epoch-median',
+      n = (k) => (r.epochs || []).filter((e) => fin(e[k])).length,
+      from = (k) => (wins ? `the median of ${some(n(k), 'five-minute window', 'five-minute windows')}` : 'from the whole recording');
+    const own = fin(r.dispHr),
+      list = [
+        ['Heart rate', 'Mean HR', own ? r.dispHr : r.hr, 'bpm', own ? from('hr') : 'from the whole recording'],
+        ['rMSSD', 'rMSSD', r.dispRm, 'ms', from('rmssd')]
+      ];
+    const has = list.filter((q) => fin(q[2])),
+      same = has.length === 2 && has[0][4] === has[1][4];
+    const out = list.map(([name, , v, unit, basis]) => (fin(v) ? `${name} is ${v} ${unit}${same ? '' : `, ${basis}`}.` : `${name} is unmeasured: ${esc(r.hrvAbsentReason || NONE)}.`));
+    if (same) out.push(`${wins ? 'Each one is' : 'Both are'} ${has[0][4]}.`);
+    if (has.length && r.hrvLowConfidence) out.push(`Low confidence: ${esc(r.hrvLowConfidenceReason || NONE)}.`);
+    return { say: out.join(' '), tag: has.length ? 'Measured' : null, ev: has.flatMap((q) => [q[0], q[1]]) };
+  }
+  function sumRhythm(r) {
+    const m = r.morph || {},
+      af = m.af || {},
+      out = [],
+      ev = [];
+    if (fin(af.suspiciousPct) && af.windowsScored > 0) {
+      out.push(`The rhythm screen flagged ${af.suspiciousPct} % of ${some(af.windowsScored, 'window', 'windows')}.`);
+      ev.push('Rhythm screen', 'AF screen');
+    } else out.push('The rhythm screen gave no result: too few readable beats.');
+    if (m.beatsAssessed > 0 && fin(m.nPAC) && fin(m.nPVC)) {
+      out.push(`The beat classifier marked ${some(m.nPAC, 'PAC', 'PACs')} and ${some(m.nPVC, 'PVC', 'PVCs')} in ${some(m.beatsAssessed, 'assessed beat', 'assessed beats')}.`);
+      ev.push('PACs', 'PACs (S)', 'PVCs', 'PVCs (V)');
+    } else out.push('No beat class was computed.');
+    return { say: out.join(' '), tag: ev.length ? 'Requires external confirmation' : null, ev };
+  }
+  function sumBreath(r) {
+    if (!(r.respRate > 0)) return { say: `The breathing rate is unmeasured: ${why(r.respRateReason || NONE)}.` };
+    return { say: `The breathing rate is ${r.respRate} per minute. It comes from the heart-rate rhythm, not from airflow.`, tag: 'Estimated', ev: ['Breathing rate', 'Resp rate'] };
+  }
+  function sumSleep(r) {
+    const m = !r.ambulatory && r.longRec && r.stageNet ? r.stageMin : null;
+    if (!m || !fin(r.totSleep) || !fin(m.Wake)) {
+      const none = r.ambulatory ? 'the recording was made in motion' : r.stagesReason || (r.longRec ? NONE : 'the recording is too short');
+      return { say: `There is no sleep estimate: ${esc(none)}.` };
+    }
+    const rest = r.unstagedMin > 0 ? ` For ${hours(r.unstagedMin)} there is no estimate.` : '';
+    return { say: `The heart-rate pattern is consistent with ${hours(r.totSleep)} of sleep and ${hours(m.Wake)} awake.${rest}`, tag: 'Estimated', ev: ['Sleep', 'Total sleep', 'Awake', 'Wake'] };
+  }
+  function sumCross(r) {
+    const night = r.deviceRR && r.deviceRR.length && window.ECGChecks ? window.ECGChecks.strapNight(r) : null,
+      v = night && night.v;
+    if (!v || !fin(v.dMean)) return { say: `There is no comparison: ${esc((v && v.devReason) || (r.deviceRR ? 'the strap file holds no interval' : 'no strap interval file is loaded'))}.` };
+    return { say: `The mean RR from the ECG and from the strap's own beat times differs by ${v.dMean} %. Both come from one strap.`, tag: 'Not independently validated', ev: ['Mean RR', 'Mean RR'] };
+  }
+  const SUMMARY = [
+    ['Recording quality', sumQuality],
+    ['Autonomic measurements', sumAutonomic],
+    ['Rhythm analysis', sumRhythm],
+    ['Respiratory measurements', sumBreath],
+    ['Sleep estimates', sumSleep],
+    ['Cross-validation', sumCross],
+    [
+      'Important limitations',
+      () => ({ say: 'This recording cannot rule out atrial fibrillation, count apneas or give a sleep diagnosis. The beat classifier misses most PVCs.', tag: 'Insufficient evidence', limit: true })
+    ]
+  ];
+  const TONE = { Measured: 'm', Estimated: 'e', 'Not independently validated': 'e', 'Requires external confirmation': 'w', 'Insufficient evidence': 'w' };
+  /** The last card of the Whole Night page: what the recording gives, in one sentence for each subject. */
+  function summary(r) {
+    const rows = SUMMARY.map(([name, make]) => {
+      const { say, tag, ev = [], limit } = make(r);
+      const marks = ev.length ? `<div class="ms-ev">${ev.map((k, i) => (i % 2 ? '' : `<span>${k} ${badge(ev[i + 1])}</span>`)).join('')}</div>` : '';
+      return `<div class="ms-row${limit ? ' limit' : ''}"><dt>${name}</dt><dd><p>${say}</p>${marks}</dd><dd class="ms-tag"><span class="${TONE[tag] || 'n'}">${tag || 'Not measured'}</span></dd></div>`;
+    });
+    return `<h3>Measurement Summary <small>Made from this recording by fixed rules</small></h3><dl>${rows.join('')}</dl>`;
+  }
+
   /** Called by `renderOverview` for each recording that the page shows. */
   function render(sc) {
     const r = sc.data;
@@ -339,6 +435,8 @@
     const list = $('nightNotes');
     if (list) list.innerHTML = notes(r);
     TL.open({ key: [r.t0Ms, sc.N, sc.fs].join('|'), total: window.ECGUI.recordedSec(sc), t0Ms: r.t0Ms, sec: secAt(sc.view.start + sc.view.span / 2) });
+    const sum = $('nightSummary');
+    if (sum) sum.innerHTML = summary(r);
     if (window.ECGSleep) window.ECGSleep.render(sc);
   }
 
@@ -352,6 +450,7 @@
     epochGaps,
     signalSpans,
     notes,
+    summary,
     skipped,
     searched,
     hrGaps,
