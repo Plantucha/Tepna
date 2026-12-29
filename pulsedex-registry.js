@@ -218,7 +218,7 @@
     rsaProxy: { label: 'RSA Proxy', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'HF/MeanRR² respiratory-sinus-arrhythmia proxy' },
     respRate: { label: 'Resp Rate', unit: 'br/min', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Respiration from HF spectral peak (RSA frequency) — surrogate' },
     vagalEff: { label: 'Vagal Eff', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'Vagal efficiency (rMSSD/HR) — coupling proxy' },
-    sdnnZ: { label: 'SDNN Z', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs personal baseline' },
+    sdnnZ: { label: 'SDNN Z', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs the last 7 recordings, or vs a population norm with fewer than 3' },
     pip: { label: 'PIP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % inflection points (Costa 2017)' },
     ials: { label: 'IALS', unit: '', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — inverse average segment length' },
     pss: { label: 'PSS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in short segments' },

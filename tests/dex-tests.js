@@ -226950,6 +226950,47 @@
             });
             T.ok('#25222 · the guide has the card and the abbreviation under the new name', pdGuide.split('SNS/PSNS over pNN50').length >= 5);
 
+            // ── the guide prints the limits that the page grades with ──
+            var bands = new Function('return ' + /const PD_BANDS = (\{[\s\S]*?\n\});/.exec(env.sources['pulsedex-render.js'])[1])();
+            var guideRows = function (head) {
+              var t = pdGuide.split('<table class="nt"><tr><th>' + head + '</th><th>Read</th></tr>');
+              if (t.length !== 2) return head + ' has ' + (t.length - 1) + ' tables';
+              return [...t[1].split('</table>')[0].matchAll(/<tr class="(\w+)"><td>(.*?)<\/td>/g)]
+                .map(
+                  (x) =>
+                    x[1] +
+                    ' ' +
+                    x[2]
+                      .replace(/&#x202F;/g, '')
+                      .replace(/&#x2013;/g, '–')
+                      .replace(/&#x2265;/g, '≥')
+                      .replace(/&#x2264;/g, '≤')
+                      .replace(/&lt;/g, '<')
+                      .replace(/&gt;/g, '>')
+                )
+                .join(' | ');
+            };
+            [
+              ['SDNN (ms)', 'sdnn', ''],
+              ['rMSSD (ms)', 'rmssd', ''],
+              ['pNN50', 'pnn50', '%'],
+              ['Baevsky SI', 'si', '']
+            ].forEach(function (g) {
+              var b = bands[g[1]],
+                up = b.dir === 'up';
+              T.eq(
+                'guide · the limits of ' + g[0] + ' are the limits of the page',
+                guideRows(g[0]),
+                'ok ' + (up ? '≥' : '≤') + b.ok + g[2] + ' | wn ' + Math.min(b.ok, b.warn) + '–' + Math.max(b.ok, b.warn) + g[2] + ' | cr ' + (up ? '<' : '>') + b.warn + g[2]
+              );
+            });
+            T.eq('guide · the limits of LF/HF are the limits of the page', guideRows('LF/HF'), 'ok ' + bands.lfhf.ok + '–' + bands.lfhf.warn + ' | wn <' + bands.lfhf.ok + ' / >' + bands.lfhf.warn);
+            T.eq(
+              'guide · the limits of DFA α1 are the limits of the page',
+              guideRows('DFA &#x3B1;1') + ' : ' + [0.74, 0.75, 0.89, 0.9, 1.2, 1.21, 1.5, 1.51].map((v) => page({ dfa1: v }).row('DFA α1')[4]).join(' '),
+              'ok 0.9–1.2 | wn 0.75–0.9 / 1.2–1.5 | cr <0.75 / >1.5 : bad warn warn ok ok warn warn bad'
+            );
+
             // ── #19413 · one limit pair per metric: the table and the tile grade one value alike ──
             [
               ['sdnn', 'dispSd', 'SDNN', 'SDNN', '≥50', [50, 35, 32]],
