@@ -214205,9 +214205,13 @@
       var TILES = (s) => [full, bare, moving].map((r) => words(load(s).ECGSleep.tiles(r)));
       var got = TILES(js);
       T.ok('1 · the surges per hour stand beside their count and the hours searched', /\|17\/h\|2 surges in 5 h 43 min searched \/ not an apnea count\|/.test(got[0].replace(/ \/h/g, '/h')), got[0]);
-      T.ok('1 · light and deep sleep are one count', /3 h 07 min\|Light \+ Deep 3 h 07 min · REM 0 min \/ from heart rate, not a sleep study\|/.test(got[0]) && !/41 min/.test(got[0]), got[0]);
+      T.ok(
+        '1 · light and deep sleep are one count',
+        /3 h 07 min\|Light \+ Deep 3 h 07 min · the estimate found no REM \/ from heart rate, not a sleep study\|/.test(got[0]) && !/41 min/.test(got[0]),
+        got[0]
+      );
       T.ok('1 · 59.6 minutes read as 1 h 00 min, and the time with no stage is named', /1 h 00 min\|from heart rate, not a sleep study \/ 2 min not staged\|/.test(got[0]), got[0]);
-      T.ok('1 · the phase lock stands beside the highest chance value', /0\.94\|highest chance value 0\.4 \/ link shown, one night proves nothing\|/.test(got[0]), got[0]);
+      T.ok('1 · the phase lock stands beside the highest chance value', /0\.94\|highest value by chance: 0\.4 \/ \{Coupling link\}link shown, one night proves nothing\|/.test(got[0]), got[0]);
       T.eq('1 · with nothing measured each tile is a dash', (got[1].match(/\|—/g) || []).length, 5);
       T.eq('1 · …and each one has its reason', (got[1].match(/unmeasured · [a-z]/g) || []).length, 5);
       T.ok('1 · the reasons are words and no codes', /too much of the recording is close to a dropout/.test(got[1]) && /beat quality too low/.test(got[1]) && !/low-sqi|cvhr-/.test(got[1]), got[1]);
@@ -214219,14 +214223,16 @@
             .ECGSleep.tiles(full)
             .match(/\{[^}]*\}|\bev ev-/g) || []
         ).length,
-        5
+        6
       );
       [
         ['an absent index reads as a number', "ok ? c.index : '—'", 'c.index || 0'],
         ['the hours searched are lost', 'c.denomSec > 0 ?', 'false ?'],
         ['deep sleep stands in the tile', 'Light + Deep ${span(m.NREM)}', 'Deep ${span(m.Deep)}'],
         ['a recording in motion shows its surges', 'ok = !r.ambulatory && r.longRec', 'ok = r.longRec'],
-        ['the chance value is lost', 'highest chance value ${c.crcPLVChance}<br>', '']
+        ['a night with no REM reads as 0 min', "m.REM > 0 ? 'REM ' + span(m.REM) : NO_REM", "'REM ' + span(m.REM)"],
+        ['the link has no mark', "${window.evBadge('Coupling link')}", ''],
+        ['the chance value is lost', 'highest value by chance: ${c.crcPLVChance}<br>', '']
       ].forEach(function (p) {
         T.ok('1 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && TILES(js.replace(p[1], p[2])).join() !== got.join(), js.split(p[1]).length - 1 + ' places');
       });
@@ -214265,6 +214271,129 @@
       load(js, night, boxes).ECGSleep.words();
       T.eq('4 · the captions say purple', [cap[0].data, cap[2].data], ['Purple ticks mark a surge', 'purple ticks = CVHR surges']);
       T.ok('4 · CONTROL · the app writes these captions, and the marks take the one surge colour', /[Rr]ed ticks/.test(app) && /var\(--surge/.test(rnd));
+
+      /* 4b · The app text that this file corrects: the gap sentence, the two breathing rates and the REM row. */
+      var TXT = function (s, r, gap) {
+        var sent = node('The ECG line has a gap of ' + gap + ' s in total for dropouts, and of 40 s where most of the rate came from replaced or removed beats. '),
+          pill = [node('EDR resp '), node(' · highest chance value 0.4')],
+          gone = [],
+          b = { textContent: '0m', remove: () => gone.push('b') },
+          rem = [{ nodeType: 1 }, node('REM ')];
+        var row = { childNodes: rem, querySelector: () => b, querySelectorAll: () => [{ remove: () => gone.push('share') }] };
+        var w = load(s, night, {
+          cvhrBody: { querySelectorAll: () => [{ childNodes: [sent] }] },
+          crcBody: { querySelectorAll: (q) => (q === '.gang-pill' ? [{ childNodes: pill }] : []) },
+          sleepStats: { querySelectorAll: (q) => (q === '.sl-stat' ? [row] : []) },
+          slTiles: {},
+          slNight: {}
+        });
+        w.ECGNight.second = () => '';
+        w.ECGNight.bindSecond = () => {};
+        U.recordedSec = U.recordedSec || (() => 3600);
+        var real = U.recordedSec;
+        U.recordedSec = () => 3600;
+        try {
+          w.ECGSleep.render({ data: r });
+        } finally {
+          U.recordedSec = real;
+        }
+        return [sent.data.trim(), pill[0].data + '|' + pill[1].data, rem[1].data, gone.join()];
+      };
+      var cut = {
+        longRec: true,
+        settle: { applied: true, startSec: 180, endSec: 3390 },
+        cvhr: {
+          index: 1,
+          events: [],
+          hrSeries: Array(3390)
+            .fill(60)
+            .map((v, k) => (k < 182 || (k >= 900 && k < 916) || (k >= 2000 && k < 2040) ? null : v)),
+          hrAbsent: [
+            { from: 0, to: 181, reason: 'dropout' },
+            { from: 900, to: 915, reason: 'dropout' },
+            { from: 2000, to: 2039, reason: 'untrusted-beats' }
+          ],
+          hrAbsentSec: { dropout: 198, 'untrusted-beats': 40 },
+          skipped: [{ from: 0, to: 219, reason: 'settling-edge' }]
+        }
+      };
+      T.eq('4b · the start has its own words, and the breathing rate names its source', TXT(js, cut, 198), [
+        'The heart-rate line leaves out 182 s at the start while the sensor settles, 16 s with no beat found, 40 s where most of the rate came from replaced or removed beats.',
+        'Breathing rate from R-peak height | · highest value by chance: 0.4',
+        'The estimate found no REM',
+        'b,share'
+      ]);
+      T.ok('4b · CONTROL · a sentence of another recording is left as it is', /gap of 77 s/.test(TXT(js, cut, 77)[0]));
+      T.ok(
+        '4b · CONTROL · the app still writes the texts that this file replaces',
+        /The ECG line has a gap of \$\{n\.dropout\} s in total for dropouts, and of \$\{n\['untrusted-beats'\]\} s where most/.test(app) &&
+          /`EDR resp </.test(app) &&
+          /· highest chance value /.test(app)
+      );
+
+      /* 4c · The cut at the end is no stretch where no beat was found, on the two lanes and the count. */
+      var CUT = function (s, r) {
+        var l = load(js, s.replace('window.ECGNight = {', 'window.ECGNight = { hrLane, surgeLane,')).ECGNight;
+        var f = (a) => a.map((x) => x.a + '-' + x.b + ' ' + x.reason).join(' · ');
+        return [f(l.skipped(r, 3600)), f(l.hrLane(r, 3600).absent)];
+      };
+      var CUT_WANT = ['0-220 settling-edge · 3390-3600 end-cut', '0-182 settling-edge · 900-916 dropout · 2000-2040 untrusted-beats · 3390-3600 end-cut'];
+      T.eq('4c · the start and the end that the analysis cuts have their own cause', CUT(night, cut), CUT_WANT);
+      T.eq('4c · CONTROL · with no cut the time after the last beat is a stretch with no beat', CUT(night, Object.assign({}, cut, { settle: null }))[0], '0-220 settling-edge · 3390-3600 dropout');
+      T.ok(
+        '4c · a loss of beats before the cut keeps its own part',
+        /3000-3390 dropout · 3390-3600 end-cut$/.test(CUT(night, Object.assign({}, cut, { cvhr: Object.assign({}, cut.cvhr, { hrSeries: cut.cvhr.hrSeries.slice(0, 3000) }) }))[1])
+      );
+      T.ok('4c · PLANT · a rule that sees no cut is found', CUT(night.replace('!st.applied ||', 'st.applied ||'), cut).join() !== CUT_WANT.join());
+      T.ok('4c · the words of the end do not say that the sensor settles', load(js).ECGNight.why('end-cut') === 'end of the recording, left out as a precaution');
+
+      /* 4d · The five faults that a reader planted and no leg saw (board #30332). */
+      var DRAWN = function (s) {
+        var w = load(js, s.replace('window.ECGNight = {', 'window.ECGNight = { plot, lockLane,')).ECGNight;
+        return (/class="l" d="M[\d.]+ ([\d.]+)/.exec(w.plot(w.lockLane(full, 1200), { a: 0, b: 1200 })) || [])[1];
+      };
+      T.ok('4d · the plot of the phase lock uses the scale 0 to 1, so 0.9 is a tenth below the top', Math.abs(DRAWN(night) - 10) < 6, DRAWN(night));
+      T.ok('4d · PLANT · a plot with the range of its own values is found', DRAWN(night.replace("'plv', 2, { lo: 0, hi: 1, cut: false }", "'plv', 2")) !== DRAWN(night));
+      var hid = Object.assign({}, cut, { cvhr: Object.assign({}, cut.cvhr, { events: [{ sec: 100, periodSec: 40 }] }) });
+      var AT = (s, sec) => load(js, s.replace('window.ECGNight = {', 'window.ECGNight = { surgeLane,')).ECGNight.surgeLane(hid, 3600).value(sec);
+      T.eq('4d · a surge inside a hatched stretch is still named', [AT(night, 110), AT(night, 60)], ['surge', null]);
+      T.ok('4d · the second chart follows the line of the first', /if \(S\.second\) point\(S\.second\.id, S\.second\.lanes, S\.second\.view\);/.test(night));
+      T.ok('4d · a new recording drops the second chart of the last one', /S\.total = window\.ECGUI\.recordedSec\(scope\);\s*S\.second = null;/.test(night));
+      T.ok(
+        '4d · a line at the end of the night reads the second before it',
+        /const sec = Math\.max\(0, Math\.min\(S\.sec, S\.total - 1\)\);/.test(night) && /data\.value\(sec\)/.test(night) && !/data\.value\(S\.sec\)/.test(night)
+      );
+      var brief = Object.assign({}, full, { longRec: false });
+      T.ok(
+        '4d · a short recording shows no sleep number and no surge number',
+        !/3 h 07|1 h 00|17/.test(words(load(js).ECGSleep.tiles(brief))) && (words(load(js).ECGSleep.tiles(brief)).match(/too short/g) || []).length === 3,
+        words(load(js).ECGSleep.tiles(brief))
+      );
+      T.ok(
+        '4d · PLANT · a short recording with its sleep number is found',
+        /3 h 07/.test(words(load(js.replace('!r.ambulatory && r.longRec && r.stageNet ?', '!r.ambulatory && r.stageNet ?')).ECGSleep.tiles(brief)))
+      );
+      T.eq(
+        '4d · the entry "one surge" stands only when the search ran',
+        [full, brief, bare].map((r) => load(js).ECGNight.searched(r)),
+        [true, false, false]
+      );
+      T.ok('4d · …and the legend asks for it', /ECGNight\.searched\(r\) \? '<span><i class="tl-bar surge key">/.test(js));
+
+      /* 4e · The marker of a beat sits on the tip that the reader sees (owner, 2026-12-29). */
+      var wave = (n, c, h) => Int16Array.from({ length: n }, (_, k) => Math.round(h * Math.exp(-Math.pow((k - c) / 1.2, 2))));
+      if (typeof U.peakTip !== 'function') T.ok('4e · the page has the function for the tip', false);
+      else {
+        T.eq('4e · a beat time after the tip gives the tip', U.peakTip(wave(60, 30, 1000), 30.6, 130), 30);
+        T.eq('4e · …and a beat time before it', U.peakTip(wave(60, 30, 1000), 28.8, 130), 30);
+        T.eq('4e · a beat that points down has its tip at the bottom', U.peakTip(wave(60, 30, -1000), 30.9, 130), 30);
+        T.eq('4e · a beat at the first or the last sample stays in the record', [U.peakTip(wave(20, 0, 1000), 0.4, 130), U.peakTip(wave(20, 19, 1000), 18.6, 130)], [0, 19]);
+        T.eq('4e · no sample there gives no place', [U.peakTip(wave(20, 10, 1000), 40, 130), U.peakTip(null, 4, 130)], [null, null]);
+        var two = wave(60, 30, 1000);
+        two[36] = 5000;
+        T.eq('4e · CONTROL · a higher wave 46 ms away is not the tip of this beat', U.peakTip(two, 30.6, 130), 30);
+        T.ok('4e · the strip, the lane and the beat card use it', (rnd.match(/= peakTip\(|\? peakTip\(/g) || []).length === 3 && !/int16\[Math\.round\(p/.test(rnd));
+      }
 
       /* 5 · Place and limits of the file. */
       T.ok('5 · a plain script after the night script', html.indexOf('<script src="ecgdex-sleep-render.js"></script>') > html.indexOf('<script src="ecgdex-night-render.js"></script>'));

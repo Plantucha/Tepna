@@ -530,7 +530,9 @@ window.evBadge = evBadge;
         for (let k = 0; k < this.peakSamp.length; k++) {
           const ps = this.peakSamp[k];
           if (ps < start || ps > start + span) continue;
-          const x = padL + ((ps - start) / span) * plotW;
+          const tip = peakTip(this.data.int16, ps, this.fs);
+          if (tip == null) continue; // ∅ no sample at this place, so there is no height to mark
+          const x = padL + ((tip - start) / span) * plotW;
           const good = !this.sqi.length || this.sqi[k] >= 0.3;
           const typ = this.types ? this.types[k] : 'N';
           let col = good ? K.amber : K.red;
@@ -539,8 +541,7 @@ window.evBadge = evBadge;
           else if (typ === 'S') col = K.clsS; // PAC
           /* The window scale can put the top of a QRS past the plot box, and the clip then hid the
              marker with it. The marker stays inside the box. */
-          const uv = this.data.int16[Math.round(ps)];
-          if (uv === undefined) continue; // ∅ no sample at this place, so there is no height to mark
+          const uv = this.data.int16[tip];
           const yTop = Math.max(padT + (typ === 'N' ? 5 : 17) * dpr, sy(uv) - 6 * dpr);
           ctx.fillStyle = col;
           ctx.beginPath();
@@ -617,7 +618,8 @@ window.evBadge = evBadge;
       const low = (k) => this.sqi.length && this.sqi[k] < 0.3;
       for (const k of vis) {
         ctx.fillStyle = low(k) ? K.red : K.amber;
-        ctx.fillRect(x(P[k]) - dpr, rowH * 0.22, 2 * dpr, rowH * 0.56);
+        const tip = span < 40 * this.fs ? peakTip(this.data.int16, P[k], this.fs) : null;
+        ctx.fillRect(x(tip == null ? P[k] : tip) - dpr, rowH * 0.22, 2 * dpr, rowH * 0.56);
       }
       // rare classes last, and never under 2 px, so a wide window does not paint over them
       if (this.types)
@@ -916,6 +918,22 @@ window.evBadge = evBadge;
     return sec - times[a] <= times[lo] - sec ? Math.min(at(a), peaks[lo]) : Math.max(at(lo), peaks[a]);
   }
 
+  /* The sample at the tip of the R wave, for the marker only. A beat time comes from the band-passed signal,
+     and that filter has a delay of about 2 ms. The delay is the same for beats of one shape, so an interval
+     does not show it. A marker at the beat time stood on the falling side of the wave (owner, 2026-12-29).
+     This function moves no beat time. A beat that points down has its tip at the bottom. */
+  const TIP_S = 0.015;
+  function peakTip(raw, p, fs) {
+    const c = Math.round(p);
+    if (!raw || !Number.isFinite(raw[c])) return null;
+    const near = Array.from(raw.slice(Math.max(0, c - Math.round(0.1 * fs)), c + Math.round(0.1 * fs) + 1)).sort((a, b) => a - b);
+    const sign = raw[c] >= near[near.length >> 1] ? 1 : -1,
+      w = Math.max(1, Math.round(TIP_S * fs));
+    let tip = c;
+    for (let i = Math.max(0, c - w); i <= c + w; i++) if (sign * raw[i] > sign * raw[tip]) tip = i;
+    return tip;
+  }
+
   /* The interval that ends at beat k, or the reason that nobody measured it. The recorder's clock and
      the sample count disagree across a dropout, and an amplifier at rest hides beats. */
   const BEAT_HOLE_S = 0.1;
@@ -1074,11 +1092,12 @@ window.evBadge = evBadge;
     const at = r.t0Ms != null ? new Date(r.t0Ms + sec * 1000).toISOString().slice(11, 19) : '+' + sec.toFixed(1) + ' s';
     const prev = beatInterval(scope, k);
     const factRow = (l, v) => `<div class="ov-row"><span>${l}</span><b>${v}</b></div>`;
-    const peakV = r.int16[Math.round(p)];
+    const tip = peakTip(r.int16, p, fs),
+      peakV = tip == null ? null : r.int16[tip];
     const beatHtml =
       head +
       `<div class="ov-step"><button type="button" class="sb-btn" data-step="-1" aria-label="Previous beat"${k === 0 ? ' disabled' : ''}>‹</button><span>${(k + 1).toLocaleString('en-US')} / ${n.toLocaleString('en-US')}</span><button type="button" class="sb-btn" data-step="1" aria-label="Next beat"${k === n - 1 ? ' disabled' : ''}>›</button></div>` +
-      `<svg class="ov-beat-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="ECG of the selected beat"><path class="g" d="${grid}"/><path class="w" d="${d}"/>${Number.isFinite(peakV) ? `<circle cx="${X(p).toFixed(1)}" cy="${Y(peakV).toFixed(1)}" r="4"/>` : ''}</svg><div class="ov-cap">grid 200 ms · 0.5 mV</div>` +
+      `<svg class="ov-beat-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="ECG of the selected beat"><path class="g" d="${grid}"/><path class="w" d="${d}"/>${Number.isFinite(peakV) ? `<circle cx="${X(tip == null ? p : tip).toFixed(1)}" cy="${Y(peakV).toFixed(1)}" r="4"/>` : ''}</svg><div class="ov-cap">grid 200 ms · 0.5 mV</div>` +
       `<div class="ov-cls"><i style="background:${typ ? CLS_VAR[typ] : 'var(--cls-u)'}"></i>${typ ? CLS_NAME[typ] : 'No class computed'}${ovBadge('Ectopy')}</div>` +
       factRow('Time', at) +
       factRow('Signal quality' + ovBadge('Mean SQI'), ovNum(sq, 2)) +
@@ -1555,8 +1574,8 @@ window.evBadge = evBadge;
   // hypnogram — stepped sleep stages. `epochMin` is the real epoch width in minutes; omit it to derive one.
   function hypnogram(stages, epochMin) {
     const W = chartW(680),
-      H = 220,
-      P = { l: 54, r: 14, t: 14, b: 32 };
+      H = 230,
+      P = { l: 54, r: 14, t: 24, b: 32 }; // the top holds the line about the hatching, above the Wake row
     const n = stages.length;
     if (!n) return '';
     const lvls = ['Deep', 'Light', 'REM', 'Wake'];
@@ -2008,6 +2027,7 @@ window.evBadge = evBadge;
     qtcShortNote,
     correctionCause,
     beatMarkLabel,
+    peakTip,
     epochSeries,
     breakAtGaps,
     tachoPoints,

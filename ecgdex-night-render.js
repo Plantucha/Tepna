@@ -23,6 +23,7 @@
     dropout: 'no beat found',
     'untrusted-beats': 'mostly replaced or removed beats',
     'settling-edge': 'start of the recording while the sensor settles',
+    'end-cut': 'end of the recording, left out as a precaution',
     'cvhr-exclusion-covers-most-of-span': 'too much of the recording is close to a dropout',
     'implausible-span': 'the times of the recording are not plausible',
     'low-sqi': 'beat quality too low',
@@ -84,7 +85,7 @@
     const st = r.settle;
     if (st && st.applied && fin(st.a) && fin(st.b)) {
       if (st.a > 0) out.push({ a: 0, b: toSec(st.a), reason: 'settling time' });
-      if (toSec(st.b) < total - 1) out.push({ a: toSec(st.b), b: total, reason: 'settling time' });
+      if (toSec(st.b) < total - 1) out.push({ a: toSec(st.b), b: total, reason: 'end-cut' });
     }
     for (const f of r.flatSpans || []) if (f && f.t1 > f.t0) out.push({ a: toSec(f.t0 * r.fs), b: toSec(f.t1 * r.fs), reason: 'flat trace' });
     for (let k = 1; k < t.length; k++) if (t[k] - t[k - 1] > HOLE_SEC) out.push({ a: t[k - 1], b: t[k], reason: 'no beat found' });
@@ -97,6 +98,35 @@
     }
     return { out, low };
   }
+
+  /** The analysis cuts the start and the end of a long recording. A stretch with no beat that lies in such a
+      cut takes the cut as its cause, and only the rest is a stretch where no beat was found. Beside a cut,
+      a rest shorter than HOLE_SEC is the time to the nearest beat and no hole. */
+  function causes(list, r) {
+    const st = r.settle;
+    if (!st || !st.applied || !fin(st.startSec) || !fin(st.endSec)) return list;
+    const out = [];
+    for (const g of list) {
+      if (g.reason !== 'dropout') {
+        out.push(g);
+        continue;
+      }
+      let a = g.a < st.startSec ? Math.min(g.b, st.startSec) : g.a,
+        b = g.b > st.endSec ? Math.max(g.a, st.endSec) : g.b;
+      if (a > g.a && g.b - a < HOLE_SEC) a = g.b;
+      if (b < g.b && b - g.a < HOLE_SEC) b = g.a;
+      if (a > g.a) out.push({ a: g.a, b: a, reason: 'settling-edge' });
+      if (b > a) out.push({ a, b, reason: 'dropout' });
+      if (g.b > Math.max(a, b)) out.push({ a: Math.max(a, b), b: g.b, reason: 'end-cut' });
+    }
+    return out;
+  }
+  /** The stretches with no heart rate that the analysis names, each with its cause. */
+  const hrGaps = (r) =>
+    causes(
+      ((r.cvhr && r.cvhr.hrAbsent) || []).map((g) => ({ a: g.from, b: g.to + 1, reason: g.reason })),
+      r
+    );
 
   // ── lanes ────────────────────────────────────────────────────────────────
   const at = (list, sec) => list.find((s) => sec >= s.a && sec < s.b) || null;
@@ -120,7 +150,7 @@
     if (!s.some(fin)) return epochLane(r, total, 'hr', 0);
     /* The analysis names the cause of each absent second, so this lane does not guess it. */
     const cause = [];
-    for (const g of r.cvhr.hrAbsent || []) for (let i = g.from; i <= g.to; i++) cause[i] = g.reason;
+    for (const g of hrGaps(r)) for (let i = Math.floor(g.a); i < g.b; i++) cause[i] = g.reason;
     const absent = [];
     for (let i = 0; i < s.length; i++) {
       if (fin(s[i])) continue;
@@ -128,7 +158,7 @@
       if (last && last.b === i && last.reason === cause[i]) last.b = i + 1;
       else absent.push({ a: i, b: i + 1, reason: cause[i] });
     }
-    if (total - s.length > 1) absent.push({ a: s.length, b: total, reason: 'dropout' });
+    if (total - s.length > 1) absent.push(...causes([{ a: s.length, b: total, reason: 'dropout' }], r));
     return { kind: 'line', series: s, absent, value: (sec) => (fin(s[Math.floor(sec)]) ? s[Math.floor(sec)].toFixed(0) : null) };
   }
   const STAGE = { wake: 'Wake', rem: 'REM', light: 'Light', deep: 'Deep' };
@@ -177,13 +207,15 @@
     const c = r.cvhr;
     const out = (c.skipped || []).map((g) => ({ a: g.from, b: Math.min(total, g.to + 1), reason: g.reason })).filter((g) => g.b > g.a);
     const end = Math.max((c.hrSeries || []).length, ...out.map((g) => g.b));
-    if (end > 0 && total - end > 1) out.push({ a: end, b: total, reason: 'dropout' });
+    if (end > 0 && total - end > 1) out.push(...causes([{ a: end, b: total, reason: 'dropout' }], r));
     return out;
   }
+  /** True when the search ran and gave a result. */
+  const searched = (r) => surges(r) && (r.cvhr.index != null || (r.cvhr.events || []).length > 0);
   function surgeLane(r, total) {
     const c = r.cvhr || {},
       ev = surges(r) ? (c.events || []).filter((e) => fin(e.sec)) : [];
-    const known = surges(r) && (c.index != null || ev.length > 0);
+    const known = searched(r);
     const none = r.ambulatory
       ? 'no surge search for a recording made in motion'
       : (r.longRec && c.reason) || (r.longRec ? 'left out of the analysis' : 'the recording is too short for the surge search');
@@ -213,7 +245,7 @@
       absent: s.out,
       value: (sec) => {
         const g = at(s.out, sec);
-        if (g) return g.reason;
+        if (g) return WORDS[g.reason] || g.reason;
         return at(s.low, sec) ? 'low quality' : 'beats found';
       }
     };
@@ -457,11 +489,13 @@
     const host = $(id + 'Body');
     if (!v || !host) return;
     host.style.setProperty('--f', ((S.sec - v.a) / (v.b - v.a)).toFixed(5));
+    /* A span leaves out its own end, so a line at the end of the night reads the second before it. */
+    const sec = Math.max(0, Math.min(S.sec, S.total - 1));
     const now = clock(S.r, S.sec, true);
     $(id + 'Tag').textContent = now;
     for (const { def, data } of lanes) {
-      const val = data.value(S.sec),
-        gap = val == null ? at(data.absent, S.sec) : null;
+      const val = data.value(sec),
+        gap = val == null ? at(data.absent, sec) : null;
       const value = val == null ? `—<small>${why(gap && gap.reason)}</small>` : `<b${val === NO_SURGE ? ' class="none"' : ''}>${esc(val)}</b>${def.unit ? `<small>${def.unit}</small>` : ''}`;
       $(id + 'v-' + def.id).innerHTML = value;
     }
@@ -673,5 +707,5 @@
 
   if (typeof MutationObserver === 'function' && document.body) new MutationObserver(() => S.r && marks()).observe(document.body, { attributes: true, attributeFilter: ['data-dx'] });
 
-  window.ECGNight = { render, scopeMoved, setTime, time: () => S.sec, sampleToSec, gaps, epochGaps, signalSpans, notes, skipped, why, second, bindSecond, LANES };
+  window.ECGNight = { render, scopeMoved, setTime, time: () => S.sec, sampleToSec, gaps, epochGaps, signalSpans, notes, skipped, searched, hrGaps, why, second, bindSecond, LANES };
 })();
