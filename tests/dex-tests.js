@@ -220986,6 +220986,16 @@
       T.eq('4 · the three captions of the surge marks say purple', (app.match(/[Pp]urple ticks/g) || []).length, 3);
       T.ok('4 · …none says red, and the marks take the one surge colour', !/[Rr]ed ticks/.test(app) && /var\(--surge/.test((env.sources || {})['dex-parts-render.js'] || ''));
 
+      var rows = ((env.srcHtml || {})['ECGDex.src.html'] || '').match(/\.gang-ev\.surge[^}]*\}/g) || [];
+      T.ok(
+        '4 · the event rows take the surge colour, and none has the colour of a warning',
+        rows.length === 3 &&
+          rows.every(function (x) {
+            return /var\(--surge\)/.test(x) && !/amber|255,184,77/.test(x);
+          }),
+        rows.join(' ')
+      );
+
       /* 4b · The gap sentence, the source of the breathing rate and the REM row are the text of the app. */
       var GAP = (s, r) => load(s).ECGSleep.gapText(r);
       var cut = {
