@@ -919,8 +919,8 @@
     'no-samples': '#6F8096',
     'no-sample-rate': '#8B7FB0',
     'epoch-too-short': '#A78BFA',
-    'signal-absent': '#FF6B7A',
-    'partial-hole': '#F0A860',
+    'signal-absent': 'var(--text3)',
+    'partial-hole': 'var(--text4)',
     'flat-signal': '#FFD166',
     'no-spectrum': '#58A6FF',
     'no-band-power': '#A3E4D7',
@@ -939,6 +939,36 @@
     'not-in-given-series': '#5C7A99',
     unscorable: '#B08968'
   };
+
+  /* A MISSING PART OF THE LINK IS NO FAULT, so it takes neutral stripes and no color. An epoch with no
+     sample has one set of stripes, and an epoch with a hole has two crossed sets. */
+  var STRIPES = { 'signal-absent': ['45deg'], 'partial-hole': ['45deg', '-45deg'] };
+  function absenceBg(why) {
+    if (!STRIPES[why]) return ABSENCE_COLOR[why] || C.dim;
+    return STRIPES[why]
+      .map(function (a) {
+        return 'repeating-linear-gradient(' + a + ',var(--text3) 0 1.5px,transparent 1.5px 5px)';
+      })
+      .join(',');
+  }
+  /* The same stripes for a rect of a chart. Each chart carries its own patterns, because a pattern in a
+     chart that is not on the page paints nothing. */
+  function stripeDefs(id) {
+    function pat(why, n) {
+      return (
+        '<pattern id="' +
+        id +
+        n +
+        '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="1.6" height="6" fill="var(--text3)"/>' +
+        (STRIPES[why].length > 1 ? '<rect width="6" height="1.6" fill="var(--text3)"/>' : '') +
+        '</pattern>'
+      );
+    }
+    return '<defs>' + pat('signal-absent', 'a') + pat('partial-hole', 'h') + '</defs>';
+  }
+  function absenceFill(why, id) {
+    return STRIPES[why] ? 'url(#' + id + (why === 'signal-absent' ? 'a' : 'h') + ')' : ABSENCE_COLOR[why] || C.dim;
+  }
 
   /* Equal-width epoch groups. `cols <= n` makes every group hold at least one epoch, so no figure
      below has to carry an empty-group arm that could never run. */
@@ -1014,35 +1044,44 @@
         row = hyp && hyp[ep - last];
       return row && row.tMs != null ? row.tMs + last * (epochSec || 30) * 1000 : t0Ms + ep * (epochSec || 30) * 1000;
     }
-    /* Each label is a full hour, as on the time lines of the pages. Hour marks closer than `CH.mark`
-       units of the drawing would touch, so a long night takes each second hour. A recording with fewer
-       than three such marks keeps equal parts from its start to its end. */
+    /* Each label is a full hour, as on the time lines of the pages. Marks closer than `CH.mark` units
+       of the drawing would touch, so a long night takes each second hour. A recording with fewer than
+       three such marks takes the full quarter hours of its clock. A shorter one, or one with no clock,
+       keeps equal parts from its start to its end. */
     var out = '',
-      per = 3600 / (epochSec || 30),
+      epMs = (epochSec || 30) * 1000,
       wide = CH.W - CH.P.l - CH.P.r,
-      stepH = Math.max(1, Math.ceil((CH.mark * n) / per / wide)),
       marks = [],
-      last = null,
       parts = phone() ? 3 : 5,
       ep,
-      h,
-      ms;
-    for (ep = 0; ep <= n; ep++) {
-      ms = t0Ms == null ? ep * (epochSec || 30) * 1000 : tickMs(ep);
-      h = Math.floor(ms / 3600000);
-      /* The mark stands on the first epoch of its hour. An epoch further into the hour is a late start
-         or the end of a hole, and a full-hour label on it would be wrong. */
-      if (h !== last && ms % 3600000 < (epochSec || 30) * 1000) marks.push({ ep: ep, lab: t0Ms == null ? h + ' h' : String(clock(h * 3600000)).slice(0, 5) });
-      last = h;
+      h;
+    function marksAt(step) {
+      var list = [],
+        thin = Math.max(1, Math.ceil((CH.mark * n * epMs) / step / wide)),
+        last = null,
+        e,
+        ms,
+        k;
+      for (e = 0; e <= n; e++) {
+        /* The clock of an epoch can stand some ms before its full minute, so the mark goes to the epoch
+           that starts nearest to it. An epoch further away is a late start or the end of a hole, and the
+           label would be wrong there. */
+        ms = (t0Ms == null ? e * epMs : tickMs(e)) + epMs / 2;
+        k = Math.floor(ms / step);
+        if (k !== last && ms % step < epMs) list.push({ ep: e, lab: t0Ms == null ? k + ' h' : String(clock(k * step)).slice(0, 5) });
+        last = k;
+      }
+      return list.filter(function (m, i) {
+        return i % thin === 0;
+      });
     }
-    marks = marks.filter(function (m, k) {
-      return k % stepH === 0;
-    });
+    marks = marksAt(3600000);
+    if (marks.length < 3 && t0Ms != null) marks = marksAt(900000);
     if (marks.length < 3) {
       marks = [];
       for (h = 0; h <= parts; h++) {
         ep = Math.round((h / parts) * n);
-        marks.push({ ep: (h / parts) * n, lab: t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(tickMs(ep)) });
+        marks.push({ ep: (h / parts) * n, lab: t0Ms == null ? num((ep * epMs) / 3600000, 1) + ' h' : clock(tickMs(ep)) });
       }
     }
     marks.forEach(function (m) {
@@ -1124,7 +1163,7 @@
       H = Math.round(P.t + nb * cellH + P.b),
       bks = buckets(n, SPEC_COLS),
       cw = (CH.W - P.l - P.r) / bks.length,
-      body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
+      body = stripeDefs('egSp') + frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
       absentCols = 0,
       partialCols = 0,
       mixedCols = 0,
@@ -1174,7 +1213,7 @@
             '" height="' +
             ph.toFixed(1) +
             '" fill="' +
-            (ABSENCE_COLOR[why] || C.dim) +
+            absenceFill(why, 'egSp') +
             '" opacity=".5"><title>' +
             esc('epochs ' + from + '–' + (to - 1) + ' · ' + (parts.length > 1 ? parts[pi].n + ' of ' + (to - from) + ' · ' : '') + (ABSENCE_WHY[why] || why)) +
             '</title></rect>';
@@ -1234,7 +1273,7 @@
           absentCols +
           ' of ' +
           bks.length +
-          ' columns carry no spectrum and are drawn in the colour of each reason they hold. ' +
+          ' columns carry no spectrum and are drawn in the colour or the stripes of each reason they hold. ' +
           (mixedCols ? mixedCols + ' of them hold more than one reason, and each reason takes its share of the height. ' : '') +
           refusedEpochs +
           ' of ' +
@@ -1305,7 +1344,7 @@
         '<span class="eg-lg">' +
         evBadge('Epoch population') +
         '<span class="eg-dot" style="background:' +
-        (ABSENCE_COLOR[k] || C.dim) +
+        absenceBg(k) +
         '"></span>' +
         esc((ABSENCE_WHY[k] || k) + ' — ' + seen[k] + ' epochs') +
         '</span>';
@@ -1775,7 +1814,7 @@
         '" height="' +
         h.toFixed(1) +
         '" fill="' +
-        (ABSENCE_COLOR[why] || C.dim) +
+        absenceFill(why, 'egAb') +
         '" opacity=".78"><title>' +
         esc('epochs ' + from + '–' + (to - 1) + ' · ' + (ABSENCE_WHY[why] || why)) +
         '</title></rect>'
@@ -1788,7 +1827,7 @@
       run = i;
       cur = r;
     }
-    var body = frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms, hyp);
+    var body = stripeDefs('egAb') + frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms, hyp);
     var q = summary.quality || {};
     return (
       row('% Analyzable', pct(q.analyzablePct), analyzableSub(q, hyp.length - absent + ' of ' + hyp.length + ' epochs scored')) +

@@ -113,10 +113,21 @@ main .eg-pow { display: block; width: 100%; height: auto; }
 .eg-pow text.v { fill: var(--text); font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
 
 /* ── All Numbers: one row for each number, with its series ── */
-.eg-an { display: grid; grid-template-columns: minmax(0, 200px) 112px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
+.eg-an { display: grid; grid-template-columns: minmax(0, 9fr) 92px minmax(0, 11fr); gap: 4px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
 .eg-an > b { color: var(--text); text-align: right; overflow-wrap: anywhere; }
 .eg-an small { display: block; color: var(--text3); font-size: 12px; line-height: 1.35; }
 .eg-an .eg-sp { position: relative; height: 26px; min-height: 0; border: 0; background: none; }
+
+/* ── Measurement Summary: a name, its sentences and a tag in words ── */
+.eg-sum:empty, .eg-prt { display: none; }
+.eg-sum { margin-top: 20px; }
+.eg-sum :is(dl, dd, p) { margin: 0; }
+.eg-sum-r { display: grid; grid-template-columns: 172px minmax(0, 1fr) 150px; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.5; break-inside: avoid; }
+.eg-sum-r dt { color: var(--text2); }
+.eg-sum-r p { max-width: 110ch; color: var(--text); }
+.eg-sum-ev { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 3px; color: var(--text3); font-size: 12px; }
+.eg-sum-t { color: var(--text2); font-size: 12px; text-align: right; }
+.eg-sum-r.limit { padding-left: 10px; border-left: 3px solid var(--amber); }
 
 @media (max-width: 1100px) {
   .eg-main, .eg-two { grid-template-columns: minmax(0, 1fr); }
@@ -128,12 +139,18 @@ main .eg-pow { display: block; width: 100%; height: auto; }
   #egKpiGrid, main .sq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-tiles.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eg-block { padding: 14px 12px; }
+  .eg-sum-r { grid-template-columns: minmax(0, 1fr); }
+  .eg-sum-t { text-align: left; }
+  /* A unit stays beside its number. */
+  .eg-tl .tl-v b + small { display: inline; margin-left: 4px; }
   .eg-an { grid-template-columns: minmax(0, 1fr) auto; }
   .eg-an > div { grid-column: 1 / -1; }
   .eg-tb :is(th, td), .eg-mx :is(th, td) { padding: 7px 2px; font-size: 12px; }
   .eg-mx { border-spacing: 2px; }
 }
 @media print {
-  .ov-tile, .eg-an, .eg-line, .tl-counts { break-inside: avoid; }
+  .ov-tile, .ov-tiles, .eg-an, .eg-line, .tl-counts { break-inside: avoid; }
+  .eg-scr { display: none; }
+  .eg-prt { display: inline; }
   .eg-more:not([open]), body.has-data [data-view="files"], .tl-head button { display: none !important; }
 }

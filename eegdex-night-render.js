@@ -88,7 +88,9 @@
     let secs = hyp.map((e, i) => (t0 != null && e.tMs != null ? (e.tMs - t0) / 1000 : i * H));
     const ordered = secs.every((s, i) => i === 0 || s > secs[i - 1]);
     if (!ordered) secs = hyp.map((_, i) => i * H);
-    const ends = secs.map((s, i) => (i + 1 < secs.length ? Math.min(s + H, secs[i + 1]) : s + H));
+    /* Two neighbour stamps of a recorded clock can sit some ms apart. That is not a gap: `gaps` names none
+       under 1 s, so an epoch reaches the next one here also, and one gap stays one stretch. */
+    const ends = secs.map((s, i) => (i + 1 < secs.length && secs[i + 1] - s - H <= 1 ? secs[i + 1] : s + H));
     const total = hyp.length ? ends[ends.length - 1] : 0;
     const holes = gaps(
       secs.map((a, i) => ({ a, b: ends[i] })),
@@ -225,16 +227,20 @@
     return ticks((sp && sp.spindles) || [], none);
   }
   const plantedLane = () => ticks((N.truth && N.truth.spindles) || [], null);
-  /** The width of the night, and each bad stretch in red. */
+  /* A part with no sample is a gap of the link and no fault of the signal, so it is hatched. */
+  const LINK = ['no-samples', 'signal-absent', 'partial-hole'];
+  /** The width of the night, each gap with its hatch and each bad stretch in red. */
   function faultLane(codes) {
-    const low = merge(N.cells((e) => ({ reason: codes.includes(e.absentReason) ? e.absentReason : null })).filter((c) => c.reason));
+    const found = merge(N.cells((e) => ({ reason: codes.includes(e.absentReason) ? e.absentReason : null })).filter((c) => c.reason));
+    const low = found.filter((c) => !LINK.includes(c.reason)),
+      gap = found.filter((c) => LINK.includes(c.reason));
     return {
       kind: 'band',
       low,
-      absent: N.holes,
+      absent: gap.concat(N.holes),
       value: (sec) => {
-        if (at(N.holes, sec)) return null;
-        const l = at(low, sec);
+        if (at(N.holes, sec) || (codes.length > 1 && at(gap, sec))) return null;
+        const l = at(found, sec);
         return l ? (codes.length > 1 ? (REASON_NAME[l.reason] || l.reason).toLowerCase() : 'yes') : codes.length > 1 ? 'present' : 'no';
       }
     };
@@ -255,7 +261,9 @@
   const here = (l) => Object.assign({}, l, { to: null });
 
   // ── the five time lines. One line moves them all. ─────────────────────────
-  const HOW = 'Left: the value at the blue line. Drag to move the line.';
+  /* Paper has no line to drag: there the text says the time of the values. */
+  const scr = (t) => `<span class="eg-scr">${t}</span>`;
+  const HOW = scr('Left: the value at the blue line. Drag to move the line.') + '<span class="eg-prt">Left: the values at <b class="eg-at"></b>.</span>';
   const LOW = '<span><i class="tl-bar low key"></i>the signal gives no epoch here</span>';
   let moving = false;
   const lines = {};
@@ -272,7 +280,7 @@
       words: {},
       absentText: 'no value here, and the reason stands beside the line',
       how: HOW + ' ' + how,
-      key: key || '',
+      key: '',
       spans: [
         [null, 'Night'],
         [3600, '1 h'],
@@ -291,6 +299,7 @@
     return (o) => {
       opts.lanes = lanes();
       opts.words = words();
+      opts.key = key && opts.lanes.some((l) => (l.make().low || []).length) ? key : '';
       if (!own) own = create(opts);
       own.open(o);
       return own;
@@ -306,26 +315,26 @@
     nightTl: line(
       'nightTl',
       () => [L.stage, band('delta', 62), band('sigma'), L.swa, L.spindle, L.signal],
-      'Click a lane to open its page at that time. An event is a change of stage.',
+      scr('Click a lane to open its page at that time. An event is a change of stage.'),
       stageChanges,
       LOW
     ),
     stagesTl: line(
       'stagesTl',
       () => [here(L.stage), ...only(L.plan), L.conf, L.deep, L.signal],
-      'An event is a change of stage. Model confidence and deep score say how sure the model is. They are not the chance that the stage is correct.',
+      scr('An event is a change of stage.') + ' Model confidence and deep score say how sure the model is. They are not the chance that the stage is correct.',
       stageChanges,
       LOW
     ),
-    spectrumTl: line('spectrumTl', () => BANDS.map((k) => here(band(k))), 'An event is a change of stage. The five shares do not add to 100 %.', stageChanges),
+    spectrumTl: line('spectrumTl', () => BANDS.map((k) => here(band(k))), scr('An event is a change of stage.') + ' The five shares do not add to 100 %.', stageChanges),
     wavesTl: line(
       'wavesTl',
       () => [L.stage, here(L.spindle), ...only(L.planted), band('sigma'), band('delta'), L.signal],
-      'An event is a spindle.',
+      scr('An event is a spindle.'),
       () => spindleLane().events.map((x) => x.sec),
       LOW
     ),
-    qualityTl: line('qualityTl', () => [here(L.signal), ...faults(), L.flat, L.conf], 'An event is the start of a stretch with no stage.', absentStarts, LOW)
+    qualityTl: line('qualityTl', () => [here(L.signal), ...faults(), L.flat, L.conf], scr('An event is the start of a stretch with no stage.'), absentStarts, LOW)
   };
 
   // ── number cards ──────────────────────────────────────────────────────────
@@ -353,6 +362,7 @@
       awak: arch('awakenings', 0, '', noStage('awakenings')),
       shifts: arch('stageShifts', 0, '', noStage('stageShifts')),
       remPer: arch('remPeriods', 0, '', noStage('remPeriods')),
+      refused: refused !== '',
       usable: s.quality && s.quality.analyzablePct != null ? { v: num(s.quality.analyzablePct, 1), u: '%', sub: subs.analyzable + refused } : { v: DASH, sub: subs.analyzable }
     };
   }
@@ -542,6 +552,120 @@
       if (s.sqCensus && !s.sqCensus.railable) rows.push(row('Samples at the limit (Rail census)', 'Rail census', { v: DASH, sub: 'this input declares no limit of its range' }));
     }
     return rows.length ? block('info', 'What this input cannot give', 'each absent value shows its reason', rows.join('')) : '';
+  }
+
+  // ── Measurement Summary: fixed rules over the values of the number cards ───
+  const some = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
+  const has = (x) => x.v !== DASH;
+  const reason = (x) => String(x.sub || WORDS['no-reason-given']);
+  /** The parts of the night with no signal: the same total as in the header of the page. */
+  function silent() {
+    const cells = N.cells((e) => ({ reason: e.absentReason === 'signal-absent' || e.absentReason === 'no-samples' ? 'no-link' : null })).filter((c) => c.reason);
+    return merge(cells.concat(N.holes.map((g) => ({ a: g.a, b: g.b, reason: 'no-link' }))).sort((x, y) => x.a - y.a));
+  }
+  const total = (list) => list.reduce((n, c) => n + c.b - c.a, 0);
+  function sumQuality(s, f) {
+    const q = s.quality || {},
+      n = N.hyp.length,
+      parts = silent(),
+      min = num(total(parts) / 60, 1);
+    if (!has(f.usable)) return { say: `The usable share is unmeasured: ${reason(f.usable)}.` };
+    const gap = !parts.length ? '' : parts.length === 1 ? ` It has one gap of ${min} min.` : ` It has ${parts.length} gaps, ${min} min in all.`;
+    const first = f.refused
+      ? `The stage model refused this record, so 0 of ${n} epochs have a stage.`
+      : `${f.usable.v} % of the signal is usable: ${q.scoredEpochs == null ? DASH : q.scoredEpochs} of ${n} epochs have a stage.`;
+    return { say: first + gap, tag: 'Measured', ev: [['Usable signal', '% Analyzable']] };
+  }
+  function sumSleep(s, f) {
+    if (!has(f.tst)) return { say: `There is no sleep estimate: ${reason(f.tst)}.` };
+    const se = has(f.se) ? `Sleep efficiency is ${f.se.v} % of the epochs with a stage, and not of the time in bed.` : `There is no sleep efficiency: ${reason(f.se)}.`;
+    return { say: `The stages are consistent with ${f.tst.v} min of sleep. ${se}`, tag: 'Estimated', ev: [['Sleep', 'TST']].concat(has(f.se) ? [['Sleep efficiency', 'SE']] : []) };
+  }
+  function sumStages(s, f) {
+    const none = [f.deep, f.light, f.rem].find((x) => !has(x));
+    if (none) return { say: `${has(f.tst) ? 'There are no shares of sleep' : 'There is no sleep estimate'}: ${reason(none)}.` };
+    return {
+      say: `Of this sleep, ${f.deep.v} % is deep, ${f.light.v} % is light and ${f.rem.v} % is REM.`,
+      tag: 'Estimated',
+      ev: [
+        ['Deep', 'Deep %'],
+        ['Light', 'Light %'],
+        ['REM', 'REM %']
+      ]
+    };
+  }
+  function sumSpectrum(s, f, b) {
+    const known = BANDS.filter((k) => has(b[k])),
+      top = Math.max(...known.map((k) => Number(b[k].v))),
+      first = known.filter((k) => Number(b[k].v) === top),
+      names = first.map((k) => BAND_NAME[k]);
+    const out = [],
+      ev = [];
+    if (names.length) {
+      const list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+      out.push(names.length === 1 ? `${list} has the largest median share, ${b[first[0]].v} %.` : `${list} have the largest median share, ${b[first[0]].v} % each.`);
+      for (const k of first) ev.push([BAND_NAME[k], bandLabel(k)]);
+    } else out.push(`There are no band shares: ${reason(b.delta)}.`);
+    if (has(b.sef)) {
+      out.push(`The spectral edge is ${b.sef.v} Hz.`);
+      ev.push(['Spectral edge', 'SEF95']);
+    } else out.push(`There is no spectral edge: ${reason(b.sef)}.`);
+    return { say: out.join(' '), tag: ev.length ? 'Measured' : null, ev };
+  }
+  function sumWaves(s, f, b, w) {
+    const out = [],
+      ev = [];
+    if (has(w.found) && has(w.time) && has(w.rate)) {
+      out.push(`The app found ${some(w.found.v, 'spindle', 'spindles')} in ${w.time.v} min of NREM time, ${w.rate.v} each minute.`);
+      ev.push(['Spindles', 'Spindles'], ['NREM time', 'Hypnogram']);
+    } else out.push(`There is no spindle rate: ${reason([w.rate, w.found, w.time].find((x) => !has(x)))}.`);
+    if (has(w.decay)) {
+      out.push(`Slow-wave power changes by ${w.decay.v} % for each NREM stretch.`);
+      ev.push(['Slow-wave change', 'SWA Decay']);
+    } else out.push(`There is no slow-wave change: ${reason(w.decay)}.`);
+    return { say: out.join(' '), tag: ev.length ? 'Estimated' : null, ev };
+  }
+  const SUMMARY = [
+    ['Recording quality', sumQuality],
+    ['Sleep estimate', sumSleep],
+    ['Sleep stages', sumStages],
+    ['Spectrum', sumSpectrum],
+    ['Slow waves and spindles', sumWaves],
+    ['Cross-validation', () => ({ say: 'There is no comparison. No second EEG device reaches this app.' })],
+    [
+      'Important limitations',
+      () => ({
+        say: 'The stages come from one EEG channel and a model, and not from a sleep study. On 497 laboratory nights, none of the twelve sleep numbers met the rule of our study. No night came from a headband at home.',
+        tag: 'Insufficient evidence',
+        limit: true
+      })
+    ]
+  ];
+  function sumCard(s, f, b, w) {
+    const rows = SUMMARY.map(([name, make]) => {
+      const { say, tag, ev = [], limit } = make(s, f, b, w);
+      const marks = ev.length ? `<div class="eg-sum-ev">${ev.map((k) => `<span>${k[0]} ${badge(k[1])}</span>`).join('')}</div>` : '';
+      return `<div class="eg-sum-r${limit ? ' limit' : ''}"><dt>${name}</dt><dd><p>${esc(say)}</p>${marks}</dd><dd class="eg-sum-t"><span>${tag || 'Not measured'}</span></dd></div>`;
+    });
+    const from = s.source === 'synthetic' ? 'a simulated night' : 'this recording';
+    return `<div class="card-h">${icon('list')}Measurement Summary <span class="scope-scale">Made from ${from} by fixed rules</span></div><dl>${rows.join('')}</dl>`;
+  }
+
+  /** Puts the long texts of the signal-quality table into fold-outs. Each number stays open. */
+  function foldTexts(card) {
+    const wrap = (list, title) => {
+      if (!list.length) return;
+      const d = document.createElement('details'),
+        h = document.createElement('summary');
+      d.className = 'how eg-more';
+      h.textContent = title;
+      list[0].before(d);
+      d.append(h, ...list);
+    };
+    const all = (q) => [...card.querySelectorAll(q)];
+    wrap(all('.sq-scopes'), 'What each channel can and cannot give');
+    wrap(all('.sq-notes'), 'Notes on single numbers');
+    wrap(all('.sq-foot > .q-note:last-child:not(.sq-sc-none)'), 'How to read these numbers');
   }
 
   // ── All Numbers: each number one time, and its series beside it ────────────
@@ -741,6 +865,7 @@
     put('spectrumCards', stageBandCard(s));
     put('wavesCards', powerCard(s) + densityCard(s));
     put('qualityCards', refusedCard(s));
+    put('nightSummary', sumCard(s, f, b, w));
     put('modelNow', `<p>${esc('The stages on these pages: ' + U.modelLine(s) + '.')}</p>` + (U.positionNote(s) ? `<p>${esc(U.positionNote(s))}</p>` : ''));
     numbers(s, f, b, w);
 
@@ -752,17 +877,32 @@
   }
 
   const SLOTS =
-    'egSpectroEv nightTiles nightNote nightTl nightNotes stagesTiles stagesTl stagesNotes stagesCards stagesSim spectrumTiles spectrumTl spectrumCards wavesTiles wavesTl wavesCards egAll qualityTiles qualityTl qualityNotes qualityCards modelNow egSideInfo'.split(
+    'egSpectroEv nightSummary nightTiles nightNote nightTl nightNotes stagesTiles stagesTl stagesNotes stagesCards stagesSim spectrumTiles spectrumTl spectrumCards wavesTiles wavesTl wavesCards egAll qualityTiles qualityTl qualityNotes qualityCards modelNow egSideInfo'.split(
       ' '
     );
   /* The report goes on white paper. A dark page would print pale titles on it, so the print takes the
      light colors and the page gets its own colors back after it. */
   let wasDark = false;
+  /* The first part of the report ends with its summary, and the spectrogram belongs to a later part. */
+  let home = null;
   window.addEventListener('beforeprint', () => {
+    for (const at of document.querySelectorAll('.eg-at')) {
+      const tl = at.closest('.eg-tl'),
+        tag = tl && $(tl.id + 'LTag');
+      at.textContent = tag ? tag.textContent : '';
+    }
+    const sum = $('nightSummary'),
+      end = $('egStatusHere');
+    if (sum && end) {
+      home = sum.parentNode;
+      end.after(sum);
+    }
     wasDark = !document.body.classList.contains('light');
     if (wasDark) document.body.classList.add('light');
   });
   window.addEventListener('afterprint', () => {
+    if (home) home.append($('nightSummary'));
+    home = null;
     if (wasDark) document.body.classList.remove('light');
     wasDark = false;
   });
@@ -775,5 +915,5 @@
     delete document.body.dataset.source;
   }
 
-  window.EEGNight = { render, clear, hm };
+  window.EEGNight = { render, clear, foldTexts, hm };
 })();

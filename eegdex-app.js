@@ -604,6 +604,7 @@ import { EEGUI } from './eegdex-render.js';
     }
     var o = _sqObject(r);
     _sqSet('egSqTableCard', EEGUI.synthNote(r) + EEGUI.sqTable(o.sq, o.why));
+    if (window.EEGNight) window.EEGNight.foldTexts(card);
     card.style.display = '';
     if (title) title.style.display = '';
   }

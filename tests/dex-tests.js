@@ -217315,6 +217315,90 @@
       );
       T.ok('5 · a night with no epoch opens no time line and does not throw', Object.keys(facts(js, made({ hypnogram: [], spectra: { series: [] } })).made).length === 0);
 
+      /* The Measurement Summary: fixed rules over the cards. */
+      var full = facts(js);
+      var row = (q, name) => {
+        var h = (q.els.nightSummary.innerHTML.split('<div class="eg-sum-r').filter((x) => x.indexOf('<dt>' + name + '</dt>') > 0)[0] || '').replace(/^[^>]*>/, '');
+        return text(h.replace(/<dt>[\s\S]*?<\/dt>/, '')).trim();
+      };
+      var NAMES = ['Recording quality', 'Sleep estimate', 'Sleep stages', 'Spectrum', 'Slow waves and spindles', 'Cross-validation', 'Important limitations'];
+      T.eq(
+        '6 · the summary has its seven rows, and each has a text',
+        NAMES.filter((n) => row(full, n).length < 20),
+        []
+      );
+      T.eq(
+        '6 · the quality row agrees with its card and with the gaps of the time line',
+        row(full, NAMES[0]),
+        '96.0 % of the signal is usable: 96 of 100 epochs have a stage. It has 2 gaps, 12.0 min in all. Usable signal [% Analyzable] Measured'
+      );
+      T.ok(
+        '6 · the sleep row repeats the two sleep cards',
+        /^The stages are consistent with 1 h 15 min of sleep\. Sleep efficiency is 87\.5 % /.test(row(full, NAMES[1])) && / Estimated$/.test(row(full, NAMES[1])),
+        row(full, NAMES[1])
+      );
+      T.ok('6 · the stage row repeats the three shares', /^Of this sleep, 46\.5 % is deep, 53\.5 % is light and 0\.0 % is REM\./.test(row(full, NAMES[2])), row(full, NAMES[2]));
+      T.ok(
+        '6 · the spectrum row names the largest band and the edge',
+        /^Delta has the largest median share, 40\.5 %\. The spectral edge is 12\.25 Hz\./.test(row(full, NAMES[3])),
+        row(full, NAMES[3])
+      );
+      T.ok('6 · a night with no measured stretch gives the reason of the slow-wave change', /There is no slow-wave change: [^.—]{5,}\./.test(row(full, NAMES[4])), row(full, NAMES[4]));
+      T.ok('6 · no second device is Not measured, and the limits are Insufficient evidence', / Not measured$/.test(row(full, NAMES[5])) && / Insufficient evidence$/.test(row(full, NAMES[6])));
+      T.ok('6 · the title says that fixed rules made it', /Made from this recording by fixed rules/.test(text(full.els.nightSummary.innerHTML)));
+      T.ok('6 · a simulated night is not called a recording', /Made from a simulated night by fixed rules/.test(text(facts(js, made({ source: 'synthetic' })).els.nightSummary.innerHTML)));
+      var twin = made();
+      twin.bands.rel = { delta: 30, theta: 30, alpha: 10, sigma: 5, beta: 2 };
+      T.ok('6 · two equal bands are both named', /^Delta and Theta have the largest median share, 30\.0 % each\./.test(row(facts(js, twin), NAMES[3])), row(facts(js, twin), NAMES[3]));
+      var ref = facts(js, refusedNight());
+      T.ok('6 · a refused record says so, and no epoch has a stage', /^The stage model refused this record, so 0 of 100 epochs have a stage\./.test(row(ref, NAMES[0])), row(ref, NAMES[0]));
+      var none = made({
+        architecture: {},
+        architectureAbsence: { TST: 'no-sleep-epoch', SE: 'no-sleep-epoch', deepPct: 'no-sleep-epoch', lightPct: 'no-sleep-epoch', remPct: 'no-sleep-epoch' },
+        spindles: { spindles: [], density: null, reason: 'no-nrem', population: {} },
+        bands: { rel: {}, totalPower: null, reason: 'no-spectrum', alphaTheta: null, ratioReason: 'no-spectrum', sef95: null, population: {} }
+      });
+      none = facts(js, none);
+      T.eq(
+        '6 · an input with no answer keeps each row with a reason, no number, and Not measured',
+        [1, 2, 3, 4].map((i) => row(none, NAMES[i])).filter((t) => !/^There (is|are) no [^:]+: [^—]{5,} Not measured$/.test(t) || /undefined|null|NaN| — |\d %/.test(t)),
+        []
+      );
+
+      /* One gap stays one gap when the stamps of its epochs sit some ms apart, as on a recorded clock. */
+      var shaky = made();
+      shaky.hypnogram.forEach((e, i) => {
+        e.tMs += i > 70 ? 0 : (i % 3) * 24;
+      });
+      var GAPS = (src) => (/It has [^,]+,/.exec(row(facts(src, shaky), NAMES[0])) || [''])[0];
+      T.eq('6 · a clock with steps of some ms opens no gap of its own', GAPS(js), 'It has 2 gaps,');
+
+      /* A stretch with no recording is a neutral hatch. Red is for a signal that is there and is bad. */
+      var signal = (over) => lane(facts(js, made(over)), 'signal');
+      T.eq('7 · an absent signal is hatched, and no part of it is red', [signal().low.length, signal().absent.length], [0, 2]);
+      var flat = made();
+      flat.hypnogram[20].stage = null;
+      flat.hypnogram[20].absentReason = 'flat-signal';
+      T.eq(
+        '7 · CONTROL · a flat epoch is red',
+        lane(facts(js, flat), 'signal').low.map((g) => g.reason),
+        ['flat-signal']
+      );
+      T.ok(
+        '7 · the colors of the two gap reasons are neutral',
+        ['signal-absent', 'partial-hole'].every((r) => /^var\(--text\d\)$/.test(env.EEGUI.ABSENCE_COLOR[r])),
+        env.EEGUI.ABSENCE_COLOR['signal-absent']
+      );
+
+      /* The time axis of the earlier charts: full quarter hours for a short recording that has a clock. */
+      var labels = (n, t) => {
+        var hyp = [];
+        for (var i = 0; i < n; i++) hyp.push({ epoch: i, tMs: t == null ? null : t + i * H * 1000, stage: i % 2 ? 'light' : null, conf: 0.5, absentReason: i % 2 ? null : 'signal-absent' });
+        return (env.EEGUI.absenceHtml(made({ hypnogram: hyp, nEpochs: n, t0Ms: t })).match(/>(\d\d:\d\d(?::\d\d)?|[\d.]+ h)<\/text>/g) || []).map((x) => x.slice(1, -7));
+      };
+      T.eq('8 · a recording of 50 min that starts at 22:07 labels its quarter hours', labels(100, t0 + 7 * 60000), ['22:15', '22:30', '22:45']);
+      T.eq('8 · the same length with no clock keeps equal parts and names no clock time', labels(100, null).filter((x) => /:/.test(x)).length + ' of ' + labels(100, null).length, '0 of 6');
+
       /* Plants. Each one must change the file, and its leg must see it. */
       function plant(a, b) {
         T.ok('PLANT · the text is in the file: ' + a, js.indexOf(a) > 0);
@@ -217326,6 +217410,8 @@
         lane(facts(src), 'delta')
           .absent.map((g) => g.reason)
           .join();
+      T.ok('PLANT · a clock step read as a gap is found', GAPS(plant('secs[i + 1] - s - H <= 1', 'secs[i + 1] - s - H <= 0')) !== GAPS(js));
+      T.ok('PLANT · a summary number that leaves its card is found', !/ 46\.5 % is deep/.test(row(facts(plant('${f.deep.v} % is deep', '${f.light.v} % is deep')), NAMES[2])));
       T.ok('PLANT · a lost gap is found', HATCH(plant('merge(cells.filter((c) => !fin(c.y))).concat(N.holes)', 'merge(cells.filter((c) => !fin(c.y)))')) !== HATCH(js));
     });
 
