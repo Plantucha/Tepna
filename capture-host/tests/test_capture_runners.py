@@ -10661,9 +10661,11 @@ def _auth_key_blob(key: bytes = b"K" * 16, *, type_byte: int = 0x01, key_len: in
     return bytes(b ^ lepu[i % 16] for i, b in enumerate(plain))
 
 
-def _run_auth_session(tmp_path, monkeypatch, *, auth_reply=None, sleeps=6):
+def _run_auth_session(tmp_path, monkeypatch, *, auth_reply=None, late_reply=None, sleeps=6):
     """Drive one link whose ring answers 0xFF with `auth_reply` (None = stays silent, the real case)
-    and then streams ordinary vitals behind it."""
+    and then streams ordinary vitals behind it. `late_reply` arrives with the first live poll instead,
+    which is after the daemon has read the 0.6 s window."""
+    late = [late_reply]
     capture._OXYII_PAUSE.clear()
     capture._RECOVER.clear()
     capture._OXYII_RTC_AT.clear()
@@ -10675,6 +10677,9 @@ def _run_auth_session(tmp_path, monkeypatch, *, auth_reply=None, sleeps=6):
         if op == oxyii.OP_AUTH and auth_reply is not None:
             c.notify(0, oxyii.encode(oxyii.OP_AUTH, auth_reply))
         elif op == oxyii.OP_LIVE:
+            if late[0] is not None:
+                c.notify(0, oxyii.encode(oxyii.OP_AUTH, late[0]))
+                late[0] = None
             c.notify(0, _o2ring_live_reply(spo2=96, pr=61))
         elif op == oxyii.OP_GET_INFO:
             c.notify(0, _o2_info_reply_from("2592302100"))
@@ -10737,6 +10742,62 @@ def test_a_SHORT_auth_reply_is_answered_PLAINTEXT_and_is_not_the_same_as_silence
     assert "too short to carry a key blob" in st["auth_reason"]
     assert st.get("auth_unknown_links") is None, "an answered link is not counted as undetermined"
     assert st["spo2"] == 96 and st["pr"] == 61, "a plaintext session captures normally"
+
+
+@pytest.mark.parametrize(("type_byte", "mode", "word"), [(0x01, "encrypted", "encrypted"), (0x09, "refuse", "refused")])
+def test_a_LATE_key_reply_ends_the_session_and_no_frame_behind_it_is_read(
+    tmp_path, monkeypatch, caplog, type_byte, mode, word
+):
+    """The reply comes with the first live poll, after the one read at 0.6 s. The frame right behind it
+    arrives before the poll loop can act, so the data callback must drop it."""
+    import logging
+
+    caplog.set_level(logging.INFO, logger="tepna-capture")
+    waits = []
+
+    async def _one_link(_name, _secs, reason, _attempt):  # stop before the next link writes its own status
+        waits.append(reason)
+        capture._STOP.set()
+
+    monkeypatch.setattr(capture, "_retry_sleep", _one_link)
+    st = _run_auth_session(tmp_path, monkeypatch, late_reply=_auth_key_blob(type_byte=type_byte), sleeps=99)
+    assert waits == [f"auth: {word}"], "the wait names the login, not a flaky link"
+    assert st["auth_mode"] == mode
+    assert st.get("spo2") is None and st.get("pr") is None, "a frame behind the key reply was read as vitals"
+    assert f"auth: {word}" in str(st.get("last_error"))
+    assert st["auth_unknown_links"] is None, "the ring answered, so the link is not undetermined"
+    text = caplog.text
+    assert "the OP_AUTH reply came late" in text
+    assert text.count("Ending the session rather than reading ciphertext as vitals") == 1
+
+
+def test_a_LATE_short_reply_settles_plaintext_and_the_capture_goes_on(tmp_path, monkeypatch, caplog):
+    """The same late moment with the harmless reply. The page must stop saying "undetermined", and the
+    line that pairs the silence with the branch code must not appear, because the ring did answer."""
+    import logging
+
+    caplog.set_level(logging.INFO, logger="tepna-capture")
+    st = _run_auth_session(tmp_path, monkeypatch, late_reply=b"\x01" * 16, sleeps=8)
+    assert st["auth_mode"] == oxyii.AUTH_PLAINTEXT
+    assert "too short to carry a key blob" in st["auth_reason"]
+    assert st["auth_unknown_links"] is None
+    assert st["spo2"] == 96 and st["pr"] == 61
+    assert "auth" not in str(st.get("last_error") or "")
+    assert caplog.text.count("the OP_AUTH reply came late") == 1, "one decision, not one for each poll"
+    assert "no OP_AUTH reply" not in caplog.text
+
+
+def test_a_late_reply_gives_back_one_undetermined_link_and_keeps_the_earlier_ones(tmp_path, monkeypatch):
+    real_set = capture._set
+
+    def _seeded(name, **kw):  # two earlier links of this ring stayed silent
+        real_set(name, **kw)
+        if kw.get("auth_mode") == "unknown":
+            real_set(name, auth_unknown_links=3)
+
+    monkeypatch.setattr(capture, "_set", _seeded)
+    st = _run_auth_session(tmp_path, monkeypatch, late_reply=b"\x01" * 16, sleeps=8)
+    assert st["auth_unknown_links"] == 2
 
 
 # ── the RING file-set resume: the grid must CARRY, not restart (residue 2026-09-06-ring-fileset-never-resumes) ──

@@ -77,6 +77,7 @@ import nightqc
 import nightarchive
 import stallsampler
 import pymalloc_stats  # CPython's own arena figures for the mem line; see its docstring
+import ringlogin
 import qc_child  # the night-QC work that runs in the spawned child, never in this process
 import battery_health
 import loss_audit
@@ -7120,6 +7121,9 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
         # BLE callback is the wrong place to tear a session down.
         _auth_seen[0] = True
         _auth_payload[0] = r[1]
+        _auth_unknown[0] = False  # it answered, so the GET_INFO branch must not say that it did not
+    elif ringlogin.unreadable(_auth_payload[0]):
+        return True  # ciphertext: nothing after such a reply is a measurement (`ringlogin.unreadable`)
     if r and r[0] == oxyii.OP_GET_INFO:
         _info = oxyii.parse_get_info(r[1])
         # THE PHASE READ'S REPLY. It writes its own row and judges nothing: the reset detector, the
@@ -8422,29 +8426,11 @@ async def run_oxyii(dev: dict, root: str):
                 # classifier maps `None` to AUTH_PLAINTEXT, which is a positive claim, so it is simply
                 # NOT CALLED here unless a reply actually arrived. Silence leaves the decision unmade
                 # and the secondary signals in force — exactly the state that held before this wiring.
+                _auth_open = not _auth_seen[0]  # a silent ring can still answer: the poll loop looks again
                 if _auth_seen[0]:
-                    # `_auth_why`, not `_why`: this function already binds `_why` later, for the RTC
-                    # resync reason, and that one is `str | None`. Reusing the name here narrowed it to
-                    # `str` and broke the later assignment — one name, two meanings, in a function long
-                    # enough that nothing local made the collision visible.
-                    _auth_mode, _auth_key, _auth_why = oxyii.classify_auth_reply(_auth_payload[0])
-                    _set(name, auth_mode=_auth_mode, auth_reason=_auth_why)
-                    if _auth_mode != oxyii.AUTH_PLAINTEXT:
-                        # ENCRYPTED and REFUSE both end the session, for one reason: this build has no
-                        # decryptor on the live path, so continuing means reading ciphertext as SpO2
-                        # and pulse. A negotiated key we cannot use is no better than one we cannot
-                        # parse — `decode()` passes ciphertext (its CRC covers the envelope), so
-                        # nothing downstream would notice.
-                        auth_stop[0] = "encrypted" if _auth_mode == oxyii.AUTH_ENCRYPTED else "refused"
-                        log.error(
-                            "%s: OP_AUTH says %s — %s. Ending the session rather than reading ciphertext as vitals.",
-                            name,
-                            _auth_mode,
-                            _auth_why,
-                        )
-                        _set(name, connected=False, last_error=f"auth: {auth_stop[0]} — {_auth_why}")
+                    auth_stop[0] = ringlogin.settle(name, _auth_payload[0], _set, log)
+                    if auth_stop[0]:
                         raise RuntimeError(f"auth: {auth_stop[0]}")
-                    log.info("%s: OP_AUTH answered — %s", name, _auth_why)
                 else:
                     # UNKNOWN, and SAID SO. Every ring in this project stays silent on 0xFF, so silence
                     # is the common case and carries no information: `classify_auth_reply(None)` returns
@@ -8550,6 +8536,17 @@ async def run_oxyii(dev: dict, root: str):
                 while (
                     client.is_connected and not _STOP.is_set() and not _OXYII_PAUSE.is_set() and not _RECOVER.is_set()
                 ):  # poll live at _OXYII_POLL_PERIOD_S, on deadlines (see oxyii_next_cycle)
+                    if _auth_open and _auth_seen[0]:
+                        # THE LOGIN REPLY CAME LATE, after the 0.6 s window. It is the same evidence as a
+                        # reply in time, so it gets the same decision, before the next poll. The link was
+                        # counted as undetermined and it is not any more, so the count gives it back.
+                        _auth_open = False
+                        _left = (STATUS["devices"].get(name, {}).get("auth_unknown_links") or 1) - 1
+                        _set(name, auth_unknown_links=_left or None)
+                        log.info("%s: the OP_AUTH reply came late, after the poll started", name)
+                        auth_stop[0] = ringlogin.settle(name, _auth_payload[0], _set, log)
+                        if auth_stop[0]:
+                            raise RuntimeError(f"auth: {auth_stop[0]}")
                     if _storm_hit[0] is not None:
                         # Drop the link BEFORE the next poll or RTC write: on a storm night every frame we
                         # ask for is another buzz. The outer loop idles until _OXYII_HOLD_UNTIL[addr].
