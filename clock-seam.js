@@ -371,6 +371,12 @@
    * `continuous` is `true`, `false`, or `null` when no scan examined the span —
    * absence is never reported as a clean window (§∅).
    *
+   * A STEP THE SCAN COULD NOT SETTLE IS NOT A CLEAN WINDOW EITHER (Tern #29119, row E6). `seamScan`
+   * lists it in `unsettled`: the file ended before the recovery run did, or an off-phase gap had no
+   * established cadence on both sides. A window over it is `continuous: null` with the reason
+   * `clock-step-unsettled` and the entries in `unsettled`. Its covered span is `null` too, because
+   * nobody knows whether the clock or the signal moved. A settled seam in the same window still refuses.
+   *
    * ⚠️ MEMBERSHIP IS THE TRANSITION, NOT THE STAMP. A seam sits BETWEEN two
    * consecutive samples, and after a backward step the later sample carries the
    * EARLIER wall-clock stamp — so a test asking whether the seam's own stamp
@@ -424,6 +430,22 @@
          gap and `forwardDecidable:false` travels beside it. */
       if (spans(g)) dropoutMs += g.deltaMs - (scan.cadenceMs != null ? scan.cadenceMs : 0);
     }
+    var open = [];
+    var pending = scan.unsettled || []; // absence-ok: `seamScan` always writes the list; a hand-built scan with none names no open step
+    for (var u = 0; u < pending.length; u++) if (spans(pending[u])) open.push(pending[u]);
+    if (open.length && !inside.length)
+      return {
+        decided: false,
+        continuous: null,
+        reason: 'clock-step-unsettled',
+        seams: [],
+        unsettled: open,
+        dropoutMs: null,
+        spanMs: spanMs,
+        coveredMs: null,
+        coveragePct: null,
+        forwardDecidable: scan.forwardDecidable
+      };
     if (dropoutMs < 0) dropoutMs = 0;
     if (spanMs >= 0 && dropoutMs > spanMs) dropoutMs = spanMs; // coverage never goes negative
     var coveredMs = spanMs - dropoutMs;
