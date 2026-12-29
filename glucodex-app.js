@@ -965,7 +965,7 @@ import './glucodex-profile.js';
           .map((e) => {
             const cat = e.mealCat;
             const catCls = cat === 'heavy' ? 'bad' : cat === 'medium' ? 'surge' : '';
-            return `<div class="gang-ev ${catCls}"><span class="ge-t">${DSP.hhmm(e.startMs).slice(0, 5)}</span><span class="ge-imp">${e.annotated ? e.meal : 'unannotated'}</span><span class="ge-meta">+${window.GluDisp.val(e.rise)} ${window.GluDisp.label()} · ${UI.rateText(e.rateMgMin)} · peak ${window.GluDisp.val(e.peak)}</span><span class="ge-conf">${e.annotated ? e.mealCat : 'slope'}</span></div>`;
+            return `<div class="gang-ev ${catCls}"><span class="ge-t">${DSP.hhmm(e.startMs).slice(0, 5)}</span><span class="ge-imp">${e.annotated ? escapeHTML(e.meal) : 'unannotated'}</span><span class="ge-meta">+${window.GluDisp.val(e.rise)} ${window.GluDisp.label()} · ${UI.rateText(e.rateMgMin)} · peak ${window.GluDisp.val(e.peak)}</span><span class="ge-conf">${e.annotated ? e.mealCat : 'slope'}</span></div>`;
           })
           .join('')
       : '';
@@ -1004,7 +1004,7 @@ import './glucodex-profile.js';
         const ret = m.returnedPct;
         const peakNote = window.GLUDSP.mealPeakNote(m);
         return `<div class="q-stat" style="border-left:3px solid ${col}">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><div class="q-lbl" style="margin:0">${m.label}</div><span style="font-size:9.5px;color:var(--text4);font-family:'IBM Plex Mono',monospace">${m.basis === 'log' ? m.nDays + (m.nDays === 1 ? ' meal' : ' meals') + ' in the log' : m.nDays + 'd · assumed daily'} · ${m.category}</span></div>
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><div class="q-lbl" style="margin:0">${escapeHTML(m.label)}</div><span style="font-size:9.5px;color:var(--text4);font-family:'IBM Plex Mono',monospace">${m.basis === 'log' ? m.nDays + (m.nDays === 1 ? ' meal' : ' meals') + ' in the log' : m.nDays + 'd · assumed daily'} · ${m.category}</span></div>
       <div class="q-val ${sev}" style="margin-top:6px">${evBadge('Peak rise after meal')}${m.peakDelta == null ? '—' : '+' + window.GluDisp.val(m.peakDelta)}<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${window.GluDisp.label()} peak</span></div>
       <div class="q-sub" style="margin-top:5px;line-height:1.7">
         ${evBadge('Time to peak after meal')}peak at <b style="color:var(--text2)">${m.timeToPeakMin == null ? '—' : m.timeToPeakMin} min</b> · ${evBadge('2 h delta after meal')}+2 h Δ <b style="color:var(--text2)">${m.delta2h == null ? '—' : (m.delta2h > 0 ? '+' : '') + window.GluDisp.val(m.delta2h)}</b><br>
@@ -1738,7 +1738,7 @@ import './glucodex-profile.js';
           ? Object.entries(e.meta)
               .filter(([k, v]) => typeof v !== 'object')
               .slice(0, 2)
-              .map(([k, v]) => k + ' ' + v)
+              .map(([k, v]) => k + ' ' + escapeHTML(v))
               .join(' · ')
           : '';
         return `<div class="gang-ev ${cls}"><span class="ge-t">${e.t}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${meta}</span><span class="ge-conf">conf ${e.conf}</span></div>`;
@@ -1978,7 +1978,7 @@ import './glucodex-profile.js';
     $('tblBody').innerHTML = rows
       .map(
         ([m, v, u, nr, s, n, reg]) => `<tr>
-    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(reg || m)}${m}</td>
+    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(reg || m)}${escapeHTML(m)}</td>
     <td class="${s}">${v == null ? '—' : v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
     <td class="${s}">${{ ok: '✅ Good', warn: '⚠️ Watch', bad: '❌ Concern', neutral: '—' }[s] || s}</td>
     <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${n}</td></tr>`

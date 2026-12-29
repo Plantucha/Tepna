@@ -1358,7 +1358,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderPatterns: renderPatterns, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
       );
 
       var els = {};
@@ -1455,9 +1455,8 @@
         evBadge: function () {
           return '';
         },
-        escapeHTML: function (s) {
-          return String(s);
-        }
+        // the real one: a leg reads what the page prints for a name with a tag in it
+        escapeHTML: env.escapeHTML || (env.DexEsc && env.DexEsc.escapeHTML)
       };
       box.window = box;
       box.globalThis = box;
@@ -1940,6 +1939,31 @@
           }),
         JSON.stringify(csvMeals)
       );
+
+      /* 6b · THE MEAL NAME IS TEXT (board #31064). The name comes from the group column of a food log, a file
+         from outside, or from the typed marker. Each place that prints it shows a tag in it as text. The
+         summary CSV is no page: it keeps the name as the file gives it. */
+      var RAW_MEAL = '<u class=planted>Dinner</u>';
+      var SAFE_MEAL = '&lt;u class=planted&gt;Dinner&lt;/u&gt;';
+      var showsAsText = function (html) {
+        return { asText: html.indexOf(SAFE_MEAL) >= 0, asTag: html.indexOf('<u') >= 0 };
+      };
+      var AS_TEXT = { asText: true, asTag: false };
+      var rMeal = fixture();
+      rMeal.postprandial = [{ label: RAW_MEAL, category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 }];
+      rMeal.excursions = [{ startMs: T0, rise: 60, rateMgMin: 1.5, peak: 190, meal: RAW_MEAL, mealCat: 'heavy', annotated: true }];
+      cap.renderPPGR(rMeal);
+      T.eq('the meal card shows a tag in the meal name as text', showsAsText(els.ppgrBody.innerHTML), AS_TEXT);
+      cap.renderPatterns(rMeal);
+      T.eq('the list of fast rises shows a tag in the meal name as text', showsAsText(els.patternsBody.innerHTML), AS_TEXT);
+      cap.renderTable(rMeal);
+      T.eq('the table row shows a tag in the meal name as text', showsAsText(els.tblBody.innerHTML), AS_TEXT);
+      T.ok('CONTROL \u00b7 the summary CSV keeps the name as the file gives it', cap._summaryCSV().indexOf('PPGR \u00b7 ' + RAW_MEAL) >= 0);
+      /* The event list prints the first two plain fields. The rise and the rate stand before the name, so
+         the name comes up only when one of them is absent. */
+      rMeal.events = [{ t: '21:00:00', tMs: T0, impulse: 'glucose_excursion', node: 'GlucoDex', conf: 0.9, meta: { riseMgdl: null, rateMgMin: null, peak: 190, meal: RAW_MEAL } }];
+      cap.renderGanglior(rMeal);
+      T.eq('the event list shows a tag in the meal name as text', showsAsText(els.gangBody.innerHTML), AS_TEXT);
 
       /* 7 · THE RESULTS TABLE'S DAWN ROW (glucodex-app.js:1494). `present: null` is a dawn no day could
          measure; it is neutral, never the `ok` a measured no-rise earns. */
