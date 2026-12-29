@@ -479,6 +479,7 @@ import { PPGUI } from './ppgdex-render.js';
     if (!SCOPE) {
       SCOPE = new UI.PPGScope($('ppgCanvas'), $('ppgMini'));
       SCOPE.onView = updateScopeReadout;
+      SCOPE.onPick = (sec) => window.PPGNight && window.PPGNight.setTime(sec, true);
     }
     SCOPE.setData(r);
     updateScopeReadout(SCOPE.view, r.fs, r.n, SCOPE._secAt.bind(SCOPE));
@@ -498,6 +499,8 @@ import { PPGUI } from './ppgdex-render.js';
     renderCrossNight();
 
     document.body.classList.add('has-data');
+    document.body.dataset.source = /^Polar_Sense_synthetic_/.test(r.fname || '') ? 'synthetic' : '';
+    if (window.PPGNight) window.PPGNight.render(SCOPE, r);
     $('exportBar').classList.add('show');
     $('sidebarDataCard').style.display = 'block';
     /* #9465 defect 2 — this printed `Wrist PPG` for every non-Muse recording, so an O2Ring FINGER
@@ -528,16 +531,27 @@ import { PPGUI } from './ppgdex-render.js';
   }
 
   function updateScopeReadout(view, fs, N, secAt) {
-    const s0 = secAt(view.start),
-      s1 = secAt(view.start + view.span),
+    // The times go through the scope's own `_secAt`, so the header and the axis read one clock.
+    const s0 = secAt ? secAt(view.start) : view.start / fs,
+      s1 = secAt ? secAt(view.start + view.span) : (view.start + view.span) / fs,
       span = s1 - s0;
+    const r = activeKey ? allSessions[activeKey] : null;
+    const base = r && Number.isFinite(r.t0Ms) ? r.t0Ms : null;
+    const p2 = (x) => String(x).padStart(2, '0');
     const fmt = (s) => {
-      const m = Math.floor(s / 60),
-        sec = s % 60;
-      return (m > 0 ? m + 'm ' : '') + sec.toFixed(span < 8 ? 2 : 0) + 's';
+      if (base != null) {
+        const d = new Date(base + s * 1000);
+        return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds());
+      }
+      const t = Math.floor(s);
+      return Math.floor(t / 3600) + ':' + p2(Math.floor(t / 60) % 60) + ':' + p2(t % 60) + ' from the start';
     };
+    const n = r && r.channelScores ? r.channelScores.length : null;
+    const sensor = r && r.channel != null ? `, light sensor ${r.channel + 1}${n ? ' of ' + n : ''}` : '';
     $('scopeReadout').innerHTML =
-      `<span>window <b>${fmt(s0)} – ${fmt(s1)}</b></span><span>span ${span < 60 ? span.toFixed(span < 8 ? 2 : 0) + ' s' : (span / 60).toFixed(1) + ' min'}</span><span>${(N / fs / 60).toFixed(1)} min analysed</span>`;
+      `<span><b>${fmt(s0)} to ${fmt(s1)}</b>${sensor}</span><span>${span < 60 ? span.toFixed(span < 8 ? 2 : 0) + ' s' : (span / 60).toFixed(1) + ' min'} shown</span><span>${(N / fs / 60).toFixed(1)} min analysed</span>`;
+    for (const b of document.querySelectorAll('.scope-tools [data-span]')) b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.span) - span) < 0.05 * span));
+    if (window.PPGNight) window.PPGNight.scopeMoved(SCOPE);
   }
 
   /* ∅ — AN ABSENT METRIC IS UNGRADED, NOT THE WORST GRADE. Both helpers answer a band from a number
@@ -560,7 +574,7 @@ import { PPGUI } from './ppgdex-render.js';
      dash is the value PpgDex already uses for an absent number (the correction-rate readers), and
      `neutral` is the grade it already uses for one. */
   const pctAbsent = (v) => v == null || !isFinite(v);
-  const pctTxt = (v) => (pctAbsent(v) ? '\u2014' : v + '%');
+  const pctTxt = (v) => (pctAbsent(v) ? '\u2014' : v + ' %');
   const pctCls = (v, ok, warn) => (pctAbsent(v) ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
   /* §∅ — THE MOTION GATE IS LOWER-IS-BETTER, SO `pctCls` ABOVE CANNOT GRADE IT: that helper
      reads `v >= ok`. A raw `v < 10 ? 'ok' : …` is worse than wrong on an absence, because
@@ -695,15 +709,21 @@ import { PPGUI } from './ppgdex-render.js';
      on a present input, so each draws whatever its state: the name, or `device unknown` with the
      reason the node could not name it. The file source is NOT APPLICABLE on the demo and the frame
      route, which carry no file at all, so nothing is drawn for it there. */
+  /** A long explanation under a title. The reader opens it, and a print shows it open. */
+  const fold = (title, html) => `<details class="how"><summary>${title}</summary><div>${html}</div></details>`;
   function renderDeviceLine(r) {
     const el = $('deviceLine');
     if (!el) return;
     const id = DSP.deviceIdentity(r);
     const part = (cls, text, why) => `<span class="dev-part ${cls}">${_pgesc(text)}${why ? `<span class="dim"> — ${_pgesc(why)}</span>` : ''}</span>`;
+    const named = id.device || 'Unknown device';
+    const place = ', sensor place: ' + (id.siteLabel || 'unknown');
     let html = part('dev-name', id.device || 'device unknown', id.deviceReason);
     html += part('dev-site', id.siteLabel || 'site unknown', id.siteReason);
     // not-applicable ⇒ no part at all, and no empty separator either.
     if (id.fileSourceState !== 'not-applicable') html += part('dev-file', id.fileSource, null);
+    /* One short sentence stands open, and each part with its reason is in the fold-out (Kestrel #30876). */
+    html = `<span class="dev-line">${_pgesc(named + place)}.</span>${fold('About the device and the file', html)}`;
     // The pleth answers this session because its raw file refused, so the line names the refusal.
     if (r.ringRawRefusal) html += part('dev-raw', 'pleth file used', 'the raw file refused: ' + r.ringRawRefusal.reason);
     el.innerHTML = html;
@@ -760,7 +780,8 @@ import { PPGUI } from './ppgdex-render.js';
          carries the one verdict of #18394: a refused record names the refusal. */
       {
         l: 'Pulse HR',
-        v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
+        n: 'Pulse rate',
+        v: Number.isFinite(r.dispHr) ? r.dispHr + ' bpm' : '—',
         /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash.
            A refused record names the refusal (Tern #26204 A1). The rule is `PPGProfile.rateSub`. */
         sub: window.PPGProfile.rateSub(r),
@@ -768,6 +789,7 @@ import { PPGUI } from './ppgdex-render.js';
       },
       {
         l: 'VO₂max Est',
+        n: 'VO₂max estimate',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
         /* With no estimate the line names the absent input (Tern #26204 A2): `PPGProfile.vo2Sub`. */
         sub: window.PPGProfile.vo2Sub(r),
@@ -776,7 +798,7 @@ import { PPGUI } from './ppgdex-render.js';
       },
       {
         l: 'rMSSD',
-        v: Number.isFinite(r.rmssd) ? r.rmssd + 'ms' : '—',
+        v: Number.isFinite(r.rmssd) ? r.rmssd + ' ms' : '—',
         /* NO COLOUR FROM THE AGE VALUE (Tern #25157 section 3). `expRmssd` is a line that the app fitted,
            with no source, and the flat 30 ms limit has none either. The tile prints the value, and its
            sub-line is the text of the one rule `PPGProfile.rmssdGrade`; it grades nothing. */
@@ -785,20 +807,21 @@ import { PPGUI } from './ppgdex-render.js';
       },
       {
         l: 'SDNN',
-        v: Number.isFinite(sdV) ? sdV + 'ms' : '—',
+        v: Number.isFinite(sdV) ? sdV + ' ms' : '—',
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
-      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: (pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact') + piCover, s: pb.sev },
+      { l: 'Perfusion Idx', n: 'Perfusion index', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + ' %', sub: 'pulse part of the light' + (pb.why ? ' · ' + pb.why : '') + piCover, s: pb.sev },
       {
         l: 'Motion-rejected',
+        n: 'Strong movement',
         v: pctTxt(r.motionRejectedPct),
-        sub: r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('ACC+GYRO gate', r, 'examined'),
+        sub: r.motionRejectedPctReason ? 'the movement check did not run' : window.PPGProfile.withBeatCount('both movement sensors', r, 'examined'),
         s: pctClsDown(r.motionRejectedPct, 10, 30)
       }
     ];
     if (r.morph) {
-      items.push({ l: 'Rise time', v: r.morph.riseTimeMs == null ? '—' : r.morph.riseTimeMs + 'ms', sub: 'foot→systolic', s: 'neutral' });
+      items.push({ l: 'Rise time', v: r.morph.riseTimeMs == null ? '—' : r.morph.riseTimeMs + ' ms', sub: 'start to top of the pulse', s: 'neutral' });
       /* §∅ — THREE STATES, NOT TWO. `dicroticNotchPresent` reads true for a measured notch, false
          for a template that resolved and holds none, and null when `delineate` refused to look. The
          old `? 'Present' : '—'` drew the second and the third the same way, so a finding and a
@@ -806,28 +829,38 @@ import { PPGUI } from './ppgdex-render.js';
       const _notch = r.morph.dicroticNotchPresent;
       items.push({
         l: 'Dicrotic notch',
+        n: 'Second wave (notch)',
         v: _notch === true ? 'Present' : _notch === false ? 'Absent' : '—',
-        sub: _notch == null ? 'not resolved — ' + (r.morph.dicroticNotchReason || 'no reason given') : r.morph.augmentationIndexPct != null ? 'AI ' + r.morph.augmentationIndexPct + '%' : 'reflection',
+        sub:
+          _notch == null
+            ? 'not resolved — ' + (r.morph.dicroticNotchReason || 'no reason given')
+            : r.morph.augmentationIndexPct != null
+              ? 'augmentation index ' + r.morph.augmentationIndexPct + ' %'
+              : _notch
+                ? 'on the median pulse'
+                : 'not found on the median pulse',
         s: _notch === true ? 'ok' : 'neutral'
       });
     }
     items.push(
       {
         l: '% Analyzable',
+        n: 'Usable signal',
         v: pctTxt(r.analyzablePct),
-        sub: r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.cleanBeatPct) ? 'no beats detected' : window.PPGProfile.withBeatCount(r.cleanBeatPct + '% clean beats', r),
+        sub: r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.cleanBeatPct) ? 'no beats detected' : window.PPGProfile.withBeatCount(r.cleanBeatPct + ' % clean pulses', r),
         s: pctCls(r.analyzablePct, 90, 75)
       },
       /* §∅ — `null < 5` is `true`, so an unmeasured correction rate graded 'ok' in this KPI and
          printed `null%`. ECGDex's twin already reads `r.correctionRate == null ? '—'` (ecgdex-app.js). */
       {
         l: 'Correction',
-        v: r.correctionRate == null ? '—' : r.correctionRate + '%',
-        sub: r.correctionRate == null ? 'no intervals' : 'PPIs fixed',
+        n: 'Intervals corrected',
+        v: r.correctionRate == null ? '—' : r.correctionRate + ' %',
+        sub: r.correctionRate == null ? 'no intervals' : 'of the intervals between pulses',
         s: r.correctionRate == null ? 'neutral' : r.correctionRate < 5 ? 'ok' : r.correctionRate < 12 ? 'warn' : 'bad'
       },
-      { l: 'Mean SQI', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('0–1 · conf', r), s: sqiCls(r, 0.7, 0.5) },
-      { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: '0.9–1.2', s: r.dfa1 == null || hold || r.hrvLowConfidence ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn' }
+      { l: 'Mean SQI', n: 'Mean signal score', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('0 to 1, for each pulse', r), s: sqiCls(r, 0.7, 0.5) },
+      { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: 'app limit 0.9 to 1.2', s: r.dfa1 == null || hold || r.hrvLowConfidence ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn' }
     );
     /* PPI SELF-VALIDATION — the PpgDex analogue of ECGDex's self-RR-vs-device-RR check.
        ECGDex can validate against firmware: the H10 writes its own RR and the app tabulates
@@ -841,13 +874,14 @@ import { PPGUI } from './ppgdex-render.js';
     if (r.ppiAgreementPct != null)
       items.push({
         l: 'PPI fiducials',
-        v: r.ppiAgreementPct + '%',
+        n: 'Start and top agree',
+        v: r.ppiAgreementPct + ' %',
         /* #19528 L1 — the number is a ratio of two MEDIANS (foot intervals against peak intervals).
            It reads 99 when the peak moves 40 ms beat to beat, so it makes no claim about each beat. */
         sub:
           'agreement of the medians · ' +
-          (r.ppiSpine ? r.ppiSpine + ' spine' : 'foot vs peak') +
-          (r.ppiCorrFootPct != null && r.ppiCorrPeakPct != null ? ' · ' + r.ppiCorrFootPct + '/' + r.ppiCorrPeakPct + '% fixed' : ''),
+          (r.ppiSpine ? 'the ' + (r.ppiSpine === 'foot' ? 'start' : r.ppiSpine === 'peak' ? 'top' : r.ppiSpine) + ' gives the timing' : 'start against top') +
+          (r.ppiCorrFootPct != null && r.ppiCorrPeakPct != null ? ' · ' + 'corrected: start ' + r.ppiCorrFootPct + ' %, top ' + r.ppiCorrPeakPct + ' %' : ''),
         /* Thresholds mirror ECGDex's self-vs-device bands (within-a-few-% = good). Two fiducials on
            the SAME beats should agree far better than two devices do; anything under 90 % means the
            optical waveform is ambiguous enough that foot and peak found different beats. */
@@ -859,19 +893,21 @@ import { PPGUI } from './ppgdex-render.js';
     if (r.cadenceDoubtPct != null)
       items.push({
         l: 'Cadence doubt',
-        v: r.cadenceDoubtPct + '%',
-        sub: r.cadenceDoubtPct > 50 ? 'the rate can be two times the true one · ' + r.cadenceDoubtWindows + ' windows' : 'of ' + r.cadenceDoubtWindows + ' cadence windows',
+        n: 'Rate doubt',
+        v: r.cadenceDoubtPct + ' %',
+        sub: r.cadenceDoubtPct > 50 ? 'the rate can be two times the true one · ' + r.cadenceDoubtWindows + ' windows' : 'of ' + r.cadenceDoubtWindows + ' windows',
         s: r.cadenceDoubtPct > 50 ? 'warn' : 'ok'
       });
     if (r.ledAgreementPct != null)
       items.push({
         l: ledLabel(r) + ' agree',
-        v: r.ledAgreementPct + '%',
-        sub: r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3 LEDs' : ledSub(r, 'optical bSQI'),
+        n: 'Light sensors agree',
+        v: r.ledAgreementPct + ' %',
+        sub: 'of the pulses that the app kept · ' + (r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + ' % with all three' : ledSub(r, 'optical bSQI')),
         s: r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'
       });
     $('kpiGrid').innerHTML = items
-      .map((k) => `<div class="kpi ${k.s}"><div class="kpi-label">${k.l}${evBadge(k.l)}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${k.sub}</div></div>`)
+      .map((k) => `<div class="kpi ${k.s}"><div class="kpi-label">${k.n || k.l}${evBadge(k.l)}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${k.sub}</div></div>`)
       .join('');
     $('kpiGrid').classList.add('show');
     $('slKPI').style.display = 'flex';
@@ -889,20 +925,34 @@ import { PPGUI } from './ppgdex-render.js';
     return fallback;
   }
 
+  /* The shared table prints its scope texts and its closing text open, between the number cards. They go
+     in fold-outs here, with no change of a word. The reasons of the empty cards stay open. */
+  function foldTexts(box) {
+    if (!box || !box.querySelector || !document.createElement) return;
+    const put = (el, title) => {
+      if (!el || !el.parentNode || !el.parentNode.insertBefore) return;
+      const d = document.createElement('details'),
+        s = document.createElement('summary');
+      d.className = 'how';
+      s.textContent = title;
+      el.parentNode.insertBefore(d, el);
+      d.appendChild(s);
+      d.appendChild(el);
+    };
+    put(box.querySelector('.sq-scopes'), 'What each channel covers, and what it cannot measure');
+    const notes = box.querySelectorAll('.q-note:not(.sq-notes):not(.sq-sc-none)');
+    if (notes.length) put(notes[notes.length - 1], 'How to read these cards');
+  }
+
   function renderQuality(r) {
     const m = r.motion;
-    $('qualityCard').innerHTML = `
-    <div class="q-grid">
-      <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)}</div><div class="q-lbl">Analyzable</div><div class="q-sub">${window.PPGProfile.withBeatCount('clean-beat × motion gate', r)}</div></div>
-      <div class="q-stat"><div class="q-val ${pctCls(r.cleanBeatPct, 85, 65)}">${pctTxt(r.cleanBeatPct)}</div><div class="q-lbl">Clean pulses${evBadge('Clean pulses')}</div><div class="q-sub">${window.PPGProfile.withBeatCount('SQI ≥ 0.5', r)}</div></div>
-      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Motion-rejected${evBadge('Motion-rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('ACC+GYRO', r, 'examined')}</div></div>
-      <div class="q-stat"><div class="q-val ${sqiCls(r, 0.7, 0.5)}">${sqiTxt(r)}</div><div class="q-lbl">Mean SQI${evBadge('Mean SQI')}</div><div class="q-sub">${sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('→ Ganglior conf', r)}</div></div>
-      ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">${ledLabel(r)} agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : ledSub(r, 'optical consensus')}</div></div>` : ''}
-    </div>
-    <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
-    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}${ledLabel(r)} agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ${r.channel == null ? 'no scored reference' : 'ref ch' + r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>${r.ledVoterCount != null ? '≥2 of ' + r.ledVoterCount : '≥2 channels'}</b> place a systolic peak within ±50 ms (optical bSQI). ${window.PPGProfile.droppedPeaksText(r)} Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
+    $('qualityCard').innerHTML = `<div class="card-h">How the signal score works</div>
+    <div class="q-note">The signal score of a pulse is its likeness to the median pulse, lowered by <b>movement</b>. An interval more than 20 % off the median around it is corrected (Malik): ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} corrected. ${m && m.hasData ? `Movement lowers the signal score. rMSSD and pNN50 use only pulses with a score of 0.5 or more. SDNN and the pulse rate do not use the score. Mean movement index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no movement data)'}.` : '<b>No movement files are loaded</b>, so the movement check did not run. Add them to get it.'} The score is part of the <b>confidence</b> of each event.</div>
+    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}Light sensors agree, for each 5 min <span class="mini-sub">${r.ledVoterCount != null ? r.ledVoterCount + ' sensors voted. ' : ''}Of all peaks, also those that the app left out. Green: all three, amber: two of three (kept), red: one (left out)${window.PPGNight.holes(r).length ? ', hatched: a gap with no pulse' : ''}. ${r.channel == null ? 'No reference sensor' : 'Reference: light sensor ' + (r.channel + 1)}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 130, xfmt: UI.timeX(r.t0Ms, 60), end: window.PPGNight.totalSec(r) / 60, gaps: window.PPGNight.holes(r).map((g) => ({ a: g.a / 60, b: g.b / 60 })) })}<div class="q-note" style="margin-top:4px">The Polar Sense has 3 light sensors. A pulse is kept only when <b>${r.ledVoterCount != null ? 'at least 2 of ' + r.ledVoterCount : 'at least 2'}</b> of them place its top within ±50 ms. ${window.PPGProfile.droppedPeaksText(r)} Low agreement often goes with movement or a weak pulse.</div>` : ''}`;
     const _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
+    // A table that was not drawn gives its reason in the one text of the card, so that text stays open.
+    if (_sq.sq && _sq.sq.channels) foldTexts($('sqTableCard'));
     $('qualitySection').style.display = 'block';
   }
 
@@ -933,12 +983,20 @@ import { PPGUI } from './ppgdex-render.js';
     if (el) el.innerHTML = html;
   }
 
+  /** A line stops at each hole of the recording: an empty point goes in at the middle of the hole. */
+  function holesCut(pts, r) {
+    const cuts = window.PPGNight ? window.PPGNight.holes(r).map((h) => ({ a: h.a / 60, b: h.b / 60 })) : [];
+    /* A series that already holds an empty point in the hole breaks there by itself. */
+    const add = cuts.filter((h) => !pts.some((p) => !Number.isFinite(p.y) && p.x > h.a - 2 && p.x < h.b + 2)).map((h) => ({ x: (h.a + h.b) / 2, y: null }));
+    return add.length ? pts.concat(add).sort((p, q) => p.x - q.x) : pts;
+  }
+
   function renderCharts(r) {
     // A hole breaks the line: `gapBeforeRuns` keeps the mark of a dropped gap interval (Tern #23058).
     const tach = UI.tachoPoints(r.nn, r.tt, r.gapBeforeRuns, 1600);
     $('tachoBody').innerHTML =
       tach.filter((p) => Number.isFinite(p.y)).length > 2
-        ? UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 170, med: r.meanRR, xfmt: (x) => x.toFixed(1) + 'm' })
+        ? UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 250, med: r.meanRR, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(0) + ' ms', night: true, label: 'Intervals between pulses' })
         : `<div class="q-note" style="padding:24px 8px;text-align:center">Too few pulse intervals to plot a tachogram.</div>`;
     /* ∅ — AN ABSENT POINCARE AXIS IS NAMED, NEVER "null ms" AND NEVER A MEASURED 0 ms².
        `poincare()` in ppgdex-dsp.js refuses under 3 intervals and nulls sd1, sd2, sd1sd2 and ellArea
@@ -955,17 +1013,18 @@ import { PPGUI } from './ppgdex-render.js';
     const pcNN = (r.poincareNN || r.nn || []).filter((v) => v != null);
     $('poincareBody').innerHTML = UI.poincare(r.poincareNN || r.nn, r.sd1, r.sd2);
     $('poincareStats').innerHTML =
-      `${evBadge('SD1')}SD1 ${pcv(r.sd1)} ms · ${evBadge('SD2')}SD2 ${pcv(r.sd2)} ms · ${evBadge('SD1/SD2')}SD1/SD2 ${pcv(r.sd1sd2)} · area ${pcArea} ms²` +
+      `${evBadge('SD1')}SD1 ${pcv(r.sd1)} ms · ${evBadge('SD2')}SD2 ${pcv(r.sd2)} ms · ${evBadge('SD1/SD2')}SD1/SD2 ${pcv(r.sd1sd2)} · ${evBadge('Ellipse area')}area ${pcArea} ms²` +
       (pcOk(r.sd1) && pcOk(r.sd2) ? '' : ` <span class="dim">· no Poincaré pair${pcNN.length < 3 ? ` — ${pcNN.length} pulse interval${pcNN.length === 1 ? '' : 's'}` : ''}</span>`);
     if (r.epochs.length >= 3) {
       // Two rows more than one epoch apart break the line: an epoch in a hole has no row (Tern #23058).
-      const rmPts = UI.epochPoints(r.epochs, 'rmssd', r.epochSec),
-        hrPts = UI.epochPoints(r.epochs, 'hr', r.epochSec);
+      const rmPts = holesCut(UI.epochPoints(r.epochs, 'rmssd', r.epochSec), r),
+        hrPts = holesCut(UI.epochPoints(r.epochs, 'hr', r.epochSec), r);
       $('trendBody').innerHTML =
-        `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${numTxt(r.rmssd)} ms</span></div>` +
-        UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.rmssd, xfmt: (x) => (x / 60).toFixed(1) + 'h' }) +
-        `<div class="mini-h" style="margin-top:10px">${evBadge('Pulse HR')}Pulse rate per epoch <span class="mini-sub">median ${numTxt(r.dispHr)} bpm</span></div>` +
-        UI.lineChart(hrPts, UI.COLORS.blue, { W: 680, H: 140, med: r.dispHr, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
+        `<div><div class="mini-h">${evBadge('rMSSD')}rMSSD of each 5 min window <span class="mini-sub">dashed line: whole recording, ${numTxt(r.rmssd)} ms</span></div>` +
+        UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 150, med: r.rmssd, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(0) + ' ms', night: true, label: 'rMSSD of each 5 min window' }) +
+        `</div><div><div class="mini-h">${evBadge('Pulse HR')}Pulse rate of each 5 min window <span class="mini-sub">dashed line: ${r.dispHrEpochs != null ? 'median of the windows' : 'whole recording'}, ${numTxt(r.dispHr)} bpm</span></div>` +
+        UI.lineChart(hrPts, UI.COLORS.teal, { W: 680, H: 150, med: r.dispHr, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(0) + ' bpm', night: true, label: 'Pulse rate of each 5 min window' }) +
+        '</div>';
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';
     $('chartsSection').style.display = 'block';
@@ -993,36 +1052,31 @@ import { PPGUI } from './ppgdex-render.js';
     if (d && d.valid && m.medianBeat) {
       $('medianBeatBody').innerHTML = UI.medianPulseChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> clean pulses · ${d.riseTimeMs == null ? 'rise —' : evBadge('Rise time') + 'rise <b>' + d.riseTimeMs + '</b> ms'} · ${d.dicroticNotchPresent ? 'notch <b>present</b>' : 'notch <b>absent</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}AI <b>${d.augmentationIndexPct}%</b>` : ''}`;
+        `Median of <b>${m.medianBeat.nUsed}</b> clean pulses · ${d.riseTimeMs == null ? 'rise time —' : evBadge('Rise time') + 'rise time <b>' + d.riseTimeMs + '</b> ms'} · ${d.dicroticNotchPresent ? 'second wave <b>present</b>' : 'second wave <b>absent</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}augmentation index <b>${d.augmentationIndexPct} %</b>` : ''}`;
     } else {
-      $('medianBeatBody').innerHTML = `<div class="q-note" style="padding:24px 8px;text-align:center">Too few clean pulses for a stable median-beat template.</div>`;
+      $('medianBeatBody').innerHTML = `<div class="q-note" style="padding:24px 8px;text-align:center">Too few clean pulses for a median pulse.</div>`;
       $('medianBeatStats').innerHTML = '';
     }
+    const noWave = m.dicroticNotchPresent === false ? 'No second wave' : 'No value';
+    /* The cards of the page hold the rise time, the pulse width and the perfusion index. */
     const rows = [
-      ['Rise time', m.riseTimeMs, 'ms', 'foot → systolic peak (intersecting-tangent)'],
-      [
-        'Pulse width',
-        m.pulseWidthMs,
-        'ms',
-        m.pulseWidthMs == null && m.pulseWidthReason === 'no-half-crossing-after-the-peak' ? 'the pulse does not fall to half amplitude after the peak' : 'at half systolic amplitude'
-      ],
+      ['SDPPG b/a', m.sdppgBA, '', 'Second curve of the pulse (Takazawa)'],
+      ['Aging index', m.sdppgAGI, '', 'Second curve of the pulse: (b − c − d − e) ÷ a'],
       [
         'Dicrotic notch',
         m.dicroticNotchPresent === true ? 'present' : m.dicroticNotchPresent === false ? 'absent' : '—',
         '',
-        m.dicroticNotchPresent == null ? 'not resolved — ' + (m.dicroticNotchReason || 'no reason given') : '2nd-derivative inflection on the downslope'
+        m.dicroticNotchPresent == null ? 'Not resolved: ' + (m.dicroticNotchReason || 'no reason given') : m.dicroticNotchPresent ? 'Found on the fall of the pulse' : 'Not found on the median pulse',
+        'Second wave (notch)'
       ],
-      ['Notch time', m.notchTimeMs, 'ms', 'foot → dicrotic notch — wave-reflection timing'],
-      ['Augmentation index', m.augmentationIndexPct, '%', '(reflected − systolic) ÷ systolic — arterial stiffness/tone'],
-      ['Reflection index', m.reflectionIndex, '', 'diastolic ÷ systolic peak amplitude — wave reflection'],
-      ['SDPPG b/a', m.sdppgBA, '', '2nd-derivative b/a ratio (Takazawa) — stiffness/aging; rises toward 0 with stiffness'],
-      ['Aging index', m.sdppgAGI, '', '(b−c−d−e)/a — SDPPG vascular-aging index'],
-      ['Perfusion index', m.perfusionIndexPct, '%', 'AC ÷ DC — peripheral perfusion / contact']
+      ['Notch time', m.notchTimeMs, 'ms', m.notchTimeMs == null ? noWave : 'Start of the pulse to the second wave'],
+      ['Augmentation index', m.augmentationIndexPct, '%', m.augmentationIndexPct == null ? noWave : 'Height of the second wave against the top'],
+      ['Reflection index', m.reflectionIndex, '', m.reflectionIndex == null ? noWave : 'Second top divided by the first top']
     ];
     $('morphMetrics').innerHTML = rows
       .map(
-        ([l, v, u, d2]) =>
-          `<div class="morph-row"><div class="mr-l">${typeof evBadge === 'function' ? evBadge(l) : ''}${l}</div><div class="mr-v">${v == null ? '<span class="dim">—</span>' : v + (u ? ' ' + u : '')}</div><div class="mr-d">${d2}</div></div>`
+        ([l, v, u, d2, name]) =>
+          `<div class="morph-row"><div class="mr-l">${typeof evBadge === 'function' ? evBadge(l) : ''}${name || l}</div><div class="mr-v">${v == null ? '<span class="dim">—</span>' : String(v).replace(/^-/, '−') + (u ? ' ' + u : '')}</div><div class="mr-d">${d2}</div></div>`
       )
       .join('');
     // per-window AI / PI drift
@@ -1034,23 +1088,34 @@ import { PPGUI } from './ppgdex-render.js';
          refused window first, so `lineChart` never saw the hole and ruled one line across it.
          `lineChart` breaks the path at a non-finite point. The three-point floor counts measured
          windows only. */
-      const aiPts = m.perWindow.map((w) => ({ x: w.tMin, y: w.ai != null ? w.ai : null }));
-      const piPts = m.perWindow.map((w) => ({ x: w.tMin, y: w.pi != null ? w.pi : null }));
+      /* `tMin` of a window counts from the first analysed sample. The holes and the clock count from the start
+         of the file, so the start of the analysed part goes on each window (Kestrel #31006). */
+      const startMin = r.relSec && r.relSec.length ? r.relSec[0] / 60 : 0;
+      const aiPts = holesCut(
+        m.perWindow.map((w) => ({ x: startMin + w.tMin, y: w.ai != null ? w.ai : null })),
+        r
+      );
+      const piPts = holesCut(
+        /* A window with fewer than four clean pulses is mostly a part of a gap, and its index is the light of
+           the gap. The analysis names that window, so the line takes no point there (Kestrel #30876). */
+        m.perWindow.map((w) => ({ x: startMin + w.tMin, y: w.pi != null && w.reason !== 'under-four-clean-pulses' ? w.pi : null })),
+        r
+      );
       const nMeasured = (pts) => pts.filter((p) => Number.isFinite(p.y)).length;
       let html = '';
       if (nMeasured(aiPts) >= 3)
         html +=
-          `<div class="mini-h">${evBadge('Augmentation index')}Augmentation index drift <span class="mini-sub">vascular tone</span></div>` +
-          UI.lineChart(aiPts, UI.COLORS.amber, { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' });
+          `<div class="mini-h">${evBadge('Augmentation index')}Augmentation index through the night</div>` +
+          UI.lineChart(aiPts, UI.COLORS.amber, { W: 680, H: 140, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(0) + ' %', night: true, label: 'Augmentation index through the night' });
       if (nMeasured(piPts) >= 3)
         html +=
-          `<div class="mini-h" style="margin-top:10px">${evBadge('Perfusion index')}Perfusion index drift <span class="mini-sub">AC/DC %</span></div>` +
-          UI.lineChart(piPts, UI.COLORS.green, { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' });
+          `<div class="mini-h" style="margin-top:10px">${evBadge('Perfusion index')}Perfusion index through the night <span class="mini-sub">pulse part of the light</span></div>` +
+          UI.lineChart(piPts, UI.COLORS.blue, { W: 680, H: 140, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(2) + ' %', night: true, label: 'Perfusion index through the night' });
       $('morphTrendBody').innerHTML = html;
       $('morphTrendCard').style.display = html ? 'block' : 'none';
     } else if (m.perWindowReason === 'implausible-span') {
       // The windows were refused, so the card says why instead of hiding (Tern #23026).
-      $('morphTrendBody').innerHTML = '<div class="q-note">No drift windows: the record clock spans more than 48 h, the limit for one record, so the clock jumped.</div>';
+      $('morphTrendBody').innerHTML = '<div class="q-note">No chart through the night: the record clock spans more than 48 h, the limit for one record, so the clock jumped.</div>';
       $('morphTrendCard').style.display = 'block';
     } else $('morphTrendCard').style.display = 'none';
     $('morphSection').style.display = 'block';
@@ -1060,28 +1125,30 @@ import { PPGUI } from './ppgdex-render.js';
     const m = r.motion;
     if (!m || !m.hasData) {
       $('motionCard').innerHTML =
-        `<div class="q-note" style="padding:20px 8px">No ACC/GYRO companion files loaded. Drop the matching <code>*_ACC.txt</code> and <code>*_GYRO.txt</code> for this session to enable the motion gate — PpgDex's signature quality channel.</div>`;
+        `<div class="q-note" style="padding:20px 8px">No movement files are loaded. Add the matching <code>*_ACC.txt</code> and <code>*_GYRO.txt</code> of this session, and the app can find the pulses with strong movement.</div>`;
       $('motionSection').style.display = 'block';
       return;
     }
+    /* The chart draws one point for each stride of the movement grid, so a short movement can fall between two points. */
+    const stepSec = m.series && m.series.length > 1 ? Math.round((m.series[1].x - m.series[0].x) * 60) : null;
+    const stepText = stepSec > 1 ? `<div class="q-note">One point for each ${stepSec} s. Short movements can be absent.</div>` : '';
     const ribbon =
       m.series && m.series.length > 2
         ? UI.lineChart(
             m.series.map((p) => ({ x: p.x, y: p.y })),
             UI.COLORS.purple,
-            { W: 680, H: 140, ymn: 0, ymx: 1, xfmt: (x) => x.toFixed(0) + 'm', med: 0.5 }
+            { W: 680, H: 150, ymn: 0, ymx: 1, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(1), med: 0.5, night: true, label: 'Movement index' }
           )
-        : '<div class="q-note" style="text-align:center;padding:16px">motion index unavailable</div>';
+        : '<div class="q-note" style="text-align:center;padding:16px">no movement index</div>';
     $('motionCard').innerHTML = `
     <div class="q-grid">
-      <div class="q-stat">${evBadge('Mean motion idx')}<div class="q-val ${pctClsDown(m.meanMotionIndex, 0.2, 0.5)}">${m.meanMotionIndex != null ? m.meanMotionIndex : '—'}</div><div class="q-lbl">Mean motion idx</div><div class="q-sub">${m.meanMotionIndexReason ? 'no inertial coverage' : '0 still · 1 moving'}</div></div>
-      <div class="q-stat"><div class="q-val ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)}</div><div class="q-lbl">Pulses rejected${evBadge('Pulses rejected')}</div><div class="q-sub">${r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('idx &gt; 0.5', r, 'examined')}</div></div>
-      <div class="q-stat"><div class="q-val neutral">${m.accFs || '—'}</div><div class="q-lbl">ACC Hz${evBadge('ACC Hz')}</div><div class="q-sub">${m.nAcc != null ? m.nAcc.toLocaleString() + ' samples' : 'no ACC stream'}</div></div>
-      <div class="q-stat"><div class="q-val neutral">${m.gyroFs || '—'}</div><div class="q-lbl">GYRO Hz${evBadge('GYRO Hz')}</div><div class="q-sub">${m.nGyro != null ? m.nGyro.toLocaleString() + ' samples' : 'no GYRO stream'}</div></div>
+      <div class="q-stat">${evBadge('Mean motion idx')}<div class="q-val ${pctClsDown(m.meanMotionIndex, 0.2, 0.5)}">${m.meanMotionIndex != null ? m.meanMotionIndex : '—'}</div><div class="q-lbl">Mean movement index</div><div class="q-sub">${m.meanMotionIndexReason ? 'no movement data' : '0 still, 1 moving'}</div></div>
+      <div class="q-stat"><div class="q-val neutral">${m.accFs ? m.accFs + ' Hz' : '—'}</div><div class="q-lbl">Movement sensor${evBadge('ACC Hz')}</div><div class="q-sub">${m.nAcc != null ? m.nAcc.toLocaleString() + ' samples' : 'no movement sensor file'}</div></div>
+      <div class="q-stat"><div class="q-val neutral">${m.gyroFs ? m.gyroFs + ' Hz' : '—'}</div><div class="q-lbl">Turn sensor${evBadge('GYRO Hz')}</div><div class="q-sub">${m.nGyro != null ? m.nGyro.toLocaleString() + ' samples' : 'no turn sensor file'}</div></div>
     </div>
-    <div class="mini-h" style="margin-top:6px">${evBadge('Mean motion idx')}Motion index (ACC magnitude variance ∪ GYRO magnitude, resampled to PPG base) <span class="mini-sub">band ≥ 0.5 = rejected</span></div>
-    ${ribbon}
-    <div class="q-note">Purple bands on the waveform scope above mark these high-motion spans. Pulses inside them are down-weighted in HRV and drop the Ganglior <b>conf</b>; sustained bursts emit a <code>motion_artifact_segment</code> impulse.</div>
+    <div class="mini-h" style="margin-top:6px">${evBadge('Mean motion idx')}Movement index through the night <span class="mini-sub">from the movement and turn sensors, dashed line: limit of 0.5</span></div>
+    ${ribbon}${stepText}
+    <div class="q-note">Bands on the pulse wave mark the stretches with much movement. Movement lowers the signal score. rMSSD and pNN50 use only pulses with a score of 0.5 or more. SDNN and the pulse rate do not use the score. Movement also lowers the <b>confidence</b> of the events. A long stretch gives an event of its own, "Strong movement".</div>
     ${(() => {
       if (!m.postureAtSec && !m.hasMag && !(r.epochs && r.epochs.some((e) => e.position && e.position !== 'unknown'))) return '';
       const chip = (p, pct, interf) =>
@@ -1089,7 +1156,7 @@ import { PPGUI } from './ppgdex-render.js';
       const rows =
         UI.limbShares(r.epochs)
           .map((x) => chip(x.label, x.pct, !x.determined))
-          .join('') || '<span class="dim">insufficient coverage (&lt;30 s/epoch)</span>';
+          .join('') || '<span class="dim">too little data (under 30 s for each window)</span>';
       /* ∅ THE THREE COUNTS AND THE BASELINE REPORT THEIR OWN ABSENCE. `ppgdex-dsp.js` published
          `nAcc`, `nGyro` and `nMag` as 0 for a stream the session never carried, and a 0 G baseline
          for a magnetometer whose samples all read non-finite. Both now arrive as null, so this
@@ -1097,11 +1164,11 @@ import { PPGUI } from './ppgdex-render.js';
          ∅ A null here is `hasMag` with NO examinable epoch (`ppgdex-dsp.js` keys the percentage
          on `magKnown.length`), so printing 0 claimed the cleanest possible field on a gate that
          never ran. Report the absence and name it. */
-      const magIntTxt = r.magInterferencePct != null ? `on <b>${r.magInterferencePct}%</b> of epochs` : '<b>—</b> on no epoch carrying enough samples to examine';
+      const magIntTxt = r.magInterferencePct != null ? `in <b>${r.magInterferencePct} %</b> of the windows` : '<b>—</b>, no window has enough samples to examine';
       const mag = m.hasMag
-        ? `<div class="q-note" style="margin-top:8px"><b>Magnetometer ✓</b> ${m.nMag != null ? m.nMag.toLocaleString() : '—'} samples @ ${m.magFs || '—'} Hz · |B| baseline ${m.magBaseG != null ? m.magBaseG : '—'} G · heading reference ${m.refHeadingDeg != null ? m.refHeadingDeg + '°' : '—'} <span class="dim">(relative)</span>. The heading is that of the sensor, and it shows no side of the body. <code>magInterference</code> ${magIntTxt} — informational, does <b>not</b> alter SQI. <span class="dim">Earth-field-scale only · not biomagnetic HR.</span></div>`
-        : `<div class="q-note dim" style="margin-top:8px">No <code>*_MAGN.txt</code> for this session — no heading, and no check for magnetic artifacts. Drop the MAGN file to add both.</div>`;
-      return `<div class="mini-h" style="margin-top:12px">${typeof evBadge === 'function' ? evBadge('Limb position') : ''}Limb position <span class="mini-sub">ACC gravity${m.hasMag ? ' + MAGN heading' : ''} · per-epoch in export</span></div><div style="display:flex;flex-wrap:wrap">${rows}</div><div class="q-note" style="margin-top:8px">These rows say how the sensor lies on the arm. An arm turns on its own, so they show no body position.</div>${mag}`;
+        ? `<div class="q-note" style="margin-top:8px"><b>Magnetic sensor</b> ${m.nMag != null ? m.nMag.toLocaleString() : '—'} samples at ${m.magFs || '—'} Hz · field strength ${m.magBaseG != null ? m.magBaseG : '—'} G · reference heading ${m.refHeadingDeg != null ? m.refHeadingDeg + '°' : '—'} <span class="dim">(relative)</span>. The heading is that of the sensor, and it shows no side of the body. Magnetic interference: ${magIntTxt}. It does <b>not</b> change the signal score. <span class="dim">The sensor sees the field of the Earth. It cannot see a pulse.</span></div>`
+        : `<div class="q-note dim" style="margin-top:8px">No <code>*_MAGN.txt</code> file for this session, so there is no heading and no check for magnetic interference. Add that file to get both.</div>`;
+      return `<div class="mini-h" style="margin-top:12px">${typeof evBadge === 'function' ? evBadge('Limb position') : ''}Sensor position <span class="mini-sub">from gravity${m.hasMag ? ' and the magnetic heading' : ''}, share of the 5 min windows</span></div><div style="display:flex;flex-wrap:wrap">${rows}</div><div class="q-note" style="margin-top:8px">These rows say how the sensor lies on the arm. An arm turns on its own, so they show no body position.</div>${mag}`;
     })()}`;
     $('motionSection').style.display = 'block';
   }
@@ -1148,7 +1215,7 @@ import { PPGUI } from './ppgdex-render.js';
         <div class="q-stat"><div class="q-val ${ppiOk ? 'ok' : 'warn'}">${b.ppiDeltaMedianMs}</div><div class="q-lbl">PPI &Delta; ms${typeof evBadge === 'function' ? evBadge('Beat PPI Δ') : ''}</div><div class="q-sub">latency-invariant; the ECGDex-comparable one</div></div>
         <div class="q-stat"><div class="q-val neutral">${b.matched}</div><div class="q-lbl">paired${typeof evBadge === 'function' ? evBadge('Beat PPI Δ') : ''}</div><div class="q-sub">${b.unmatchedSelf} ours / ${b.unmatchedDevice} device unmatched</div></div>
       </div>
-      <span class="dim">Lag spread across deciles ${b.latencySpreadMs == null ? '—' : b.latencySpreadMs + ' ms'} — published rather than averaged away, because a pairing that decays with beat index leaves the whole-night median looking healthy. SAME sensor, SAME stream: a second estimator, not a second sensor, so this validates our detector's timing and is not evidence of device independence.</span></div>`;
+      <span class="dim">Lag spread across deciles ${b.latencySpreadMs == null ? '—' : b.latencySpreadMs + ' ms'}. SAME sensor, SAME stream: a second estimator, not a second sensor, so this validates our detector's timing and is not evidence of device independence.</span>${fold('Why the lag spread is shown', 'It is published rather than averaged away, because a pairing that decays with beat index leaves the whole-night median looking healthy.')}</div>`;
   }
   /* Each cause that `detectorStability` can name has its own sentence. A cause with no sentence here
      prints its name, so a new cause is never an empty block. */
@@ -1169,7 +1236,7 @@ import { PPGUI } from './ppgdex-render.js';
     if (!v.stability) {
       // Absent for a REASON, and the reason is the interesting part — say it rather than hide the row.
       return v.source === 'device-ppi'
-        ? `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available for a <code>*_PPI.txt</code> source. This measurement needs both detectors' beat TIMES on one axis; the companion file carries intervals plus the host's arrival stamps, so differencing against it would measure BLE transport jitter on top of detector jitter and report the sum as detector noise. A worse answer than none.</span></div>`
+        ? `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available for a <code>*_PPI.txt</code> source.</span>${fold('Why this source cannot give it', `This measurement needs both detectors' beat TIMES on one axis; the companion file carries intervals plus the host's arrival stamps, so differencing against it would measure BLE transport jitter on top of detector jitter and report the sum as detector noise. A worse answer than none.`)}</div>`
         : `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available. ${stabilityRefusalText(v)}</span></div>`;
     }
     const s = v.stability;
@@ -1191,7 +1258,9 @@ import { PPGUI } from './ppgdex-render.js';
         <div class="q-stat"><div class="q-val neutral">${s.atLongestPpm < 0.01 ? s.atLongestPpm.toExponential(1) : s.atLongestPpm.toFixed(1)}</div><div class="q-lbl">over ${s.tauMaxSec >= 60 ? Math.round(s.tauMaxSec / 60) + ' min' : s.tauMaxSec + ' s'}${evBadge('Detector stability')}</div><div class="q-sub">ppm &sigma;<sub>y</sub>(&tau;)</div></div>
         <div class="q-stat"><div class="q-val neutral">${s.optimalTauSec >= 60 ? Math.round(s.optimalTauSec / 60) + ' min' : s.optimalTauSec + ' s'}</div><div class="q-lbl">best averaging window${evBadge('Detector stability')}</div><div class="q-sub">${s.nPaired} beats paired</div></div>
       </div>
-      <b>What this is.</b> How much PpgDex's own beat detector and the ring's firmware detector disagree — plotted against how long you average. Both watch the <i>same heart</i> through the <i>same file</i>, so the heartbeat itself cancels out of the difference and what is left is detector noise alone. The technique is standard in clock metrology (the usual way to ask whether an oscillator's error shrinks with averaging); applying it to two <i>detectors</i> rather than two clocks is the unusual part, and it works for the same reason: a difference between two observers of one signal is exactly what the statistic is built for. It exists because a single standard deviation cannot answer the question — for several common noise types SD grows with sample count instead of settling (NIST SP&nbsp;1065).
+      ${fold(
+        'What this measures, and how to read the slope',
+        `<b>What this is.</b> How much PpgDex's own beat detector and the ring's firmware detector disagree — plotted against how long you average. Both watch the <i>same heart</i> through the <i>same file</i>, so the heartbeat itself cancels out of the difference and what is left is detector noise alone. The technique is standard in clock metrology (the usual way to ask whether an oscillator's error shrinks with averaging); applying it to two <i>detectors</i> rather than two clocks is the unusual part, and it works for the same reason: a difference between two observers of one signal is exactly what the statistic is built for. It exists because a single standard deviation cannot answer the question — for several common noise types SD grows with sample count instead of settling (NIST SP&nbsp;1065).
       <br><br><b>Why ppm and not milliseconds.</b> &sigma;<sub>y</sub> is a <i>rate</i> — how fast the two detectors drift apart per unit of averaging time — not a duration. Turning it into &ldquo;milliseconds of disagreement&rdquo; means multiplying by the averaging window, and that step is only exact once the <i>noise type</i> above is known; the factor differs between them. Quoting a millisecond figure without it would look more precise than the measurement is. Read the two numbers against each other instead: their ratio across the two averaging times <i>is</i> the slope.
       <br><br><b>How to read the slope.</b> <b>−1</b> pure jitter, averages away fast · <b>−½</b> benign · <b>0</b> a floor, more averaging buys nothing · <b>+½</b> wander · <b>+1</b> drift, must be removed not averaged through.
       <br><br><b>What this one licenses.</b> ${
@@ -1199,7 +1268,8 @@ import { PPGUI } from './ppgdex-render.js';
           ? `At ${s.slope} the disagreement is <b>jitter with no floor</b> — it keeps shrinking the longer you average, out to ${s.tauMaxSec >= 60 ? Math.round(s.tauMaxSec / 60) + ' minutes' : s.tauMaxSec + ' seconds'} here. So a <b>sustained</b> divergence between the two detectors is a <b>real fault</b> and cannot be accumulated noise, which is what makes the firmware beat a usable independent check on our own pipeline. It also explains why the rMSSD row above disagrees more than the Mean row: rMSSD is a first-difference statistic, i.e. the shortest averaging time, where this curve is at its worst.`
           : `At ${s.slope} the disagreement does <b>not</b> average away cleanly (${s.meaning}). Treat a divergence between these two detectors with caution: part of it is irreducible, so it is weaker evidence of a real fault than a −1 slope would be, and averaging past ${s.optimalTauSec >= 60 ? Math.round(s.optimalTauSec / 60) + ' min' : s.optimalTauSec + ' s'} does not help.`
       }
-      <br><span class="dim">Not a measure of the heart. Run <i>intervals</i> through this instead of the detector difference and it would report respiratory sinus arrhythmia and sleep-stage drift — HRV measured with an instrument designed to make HRV vanish.</span>
+      <br><span class="dim">Not a measure of the heart. Run <i>intervals</i> through this instead of the detector difference and it would report respiratory sinus arrhythmia and sleep-stage drift — HRV measured with an instrument designed to make HRV vanish.</span>`
+      )}
     </div>`;
   }
 
@@ -1233,22 +1303,27 @@ import { PPGUI } from './ppgdex-render.js';
       const src = v.source === 'o2ring-marker' ? `O2Ring <code>156</code> beat markers <span class="dim">(in-band, no companion file)</span>` : `device <code>*_PPI.txt</code>`;
       const cell = (d) => (d == null ? `<td class="mono dim">—</td>` : `<td class="mono ${d < 5 ? 'ok' : d < 12 ? 'warn' : 'bad'}">${d}%</td>`);
       const pill = (d, lo, hi) =>
-        d == null ? '' : d < lo ? `<span class="pill pill-green">within ${lo}%</span>` : d < hi ? `<span class="pill pill-yellow">close</span>` : `<span class="pill pill-red">off</span>`;
-      const nPill = Math.abs(v.nSelf - v.nDevice) / v.nDevice < 0.03 ? `<span class="pill pill-green">match</span>` : `<span class="pill pill-yellow">check</span>`;
-      body = `<table class="data-table">
-      <tr><th>Metric</th><th>Self (waveform)</th><th>Firmware</th><th>Δ</th><th>Verdict</th></tr>
-      <tr><td>Beats${MetricRegistry.badge('measured', 'Beat counts — self from the waveform, firmware from the device file; each a direct count')}</td><td class="mono">${v.nSelf}</td><td class="mono">${v.nDevice}</td><td class="mono dim">${((100 * Math.abs(v.nSelf - v.nDevice)) / v.nDevice).toFixed(1)}%</td><td>${nPill}</td></tr>
-      <tr><td>Mean PPI${evBadge('Mean PPI')}</td><td class="mono">${v.selfMean} ms</td><td class="mono">${v.devMean} ms</td>${cell(v.dMean)}<td>${v.dMean < 2 ? `<span class="pill pill-green">match</span>` : `<span class="pill pill-yellow">drift</span>`}</td></tr>
+        d == null ? '' : d < lo ? `<span class="pill pill-green">Within ${lo} %</span>` : d < hi ? `<span class="pill pill-yellow">Close</span>` : `<span class="pill pill-red">Off</span>`;
+      const nPill = Math.abs(v.nSelf - v.nDevice) / v.nDevice < 0.03 ? `<span class="pill pill-green">Match</span>` : `<span class="pill pill-yellow">Check</span>`;
+      body = `<div class="tbl-wrap"><table class="data-table">
+      <tr><th>Number</th><th>App</th><th>Device</th><th>Difference</th><th>Result</th></tr>
+      <tr><td>Pulses${MetricRegistry.badge('measured', 'Beat counts — self from the waveform, firmware from the device file; each a direct count')}</td><td class="mono">${v.nSelf}</td><td class="mono">${v.nDevice}</td><td class="mono dim">${((100 * Math.abs(v.nSelf - v.nDevice)) / v.nDevice).toFixed(1)}%</td><td>${nPill}</td></tr>
+      <tr><td>Mean interval${evBadge('Mean PPI')}</td><td class="mono">${v.selfMean} ms</td><td class="mono">${v.devMean} ms</td>${cell(v.dMean)}<td>${v.dMean < 2 ? `<span class="pill pill-green">Match</span>` : `<span class="pill pill-yellow">Drift</span>`}</td></tr>
       <tr><td>rMSSD${evBadge('rMSSD')}</td><td class="mono">${v.selfRMSSD} ms</td><td class="mono">${v.devRMSSD} ms</td>${cell(v.dRMSSD)}<td>${pill(v.dRMSSD, 5, 12)}</td></tr>
       <tr><td>SDNN${evBadge('SDNN')}</td><td class="mono">${v.selfSDNN} ms</td><td class="mono">${v.devSDNN} ms</td>${cell(v.dSDNN)}<td>${pill(v.dSDNN, 5, 12)}</td></tr>
-    </table>
-    <div class="q-note">Self-PPI (${v.nSelf} intervals from the optical waveform) against ${src}. <b>Both sides are artifact-corrected</b> with the same optical threshold, so the comparison measures the two detectors rather than one side's artifact rejection — ${v.devEctopyCorrected} firmware beat${v.devEctopyCorrected === 1 ? '' : 's'} corrected (raw firmware rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms) against ${v.selfEctopyCorrected} on the self side. Uncorrected, this row can invert: a firmware series carrying more artifact reads as if <i>we</i> were over-smoothing.
-    <span class="dim">Mean-only agreement ${v.deviceAgreementPct}% — that figure comes from the means alone and cannot see the rMSSD/SDNN rows above it. This is a validation lane only: self-PPI is never replaced by firmware PPI.</span></div>${
+    </table></div>
+    <div class="q-note">Pulses: Match is below 3 %, Check is 3 % or more. Mean interval: Match is below 2 %, Drift is 2 % or more. rMSSD and SDNN: Within 5 % is below 5 %, Close is from 5 % to less than 12 %, Off is 12 % or more. Both series get the same correction here. These values can thus differ from the values on the other pages.</div>
+    <div class="q-note">This is a validation lane only: self-PPI is never replaced by firmware PPI.</div>
+    ${fold(
+      'How the two series are compared',
+      `Self-PPI (${v.nSelf} intervals from the optical waveform) against ${src}. <b>Both sides are artifact-corrected</b> with the same optical threshold, so the comparison measures the two detectors rather than one side's artifact rejection — ${v.devEctopyCorrected} firmware beat${v.devEctopyCorrected === 1 ? '' : 's'} corrected (raw firmware rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms) against ${v.selfEctopyCorrected} on the self side. Uncorrected, this row can invert: a firmware series carrying more artifact reads as if <i>we</i> were over-smoothing.
+    <span class="dim">Mean-only agreement ${v.deviceAgreementPct}% — that figure comes from the means alone and cannot see the rMSSD/SDNN rows above it.</span>`
+    )}${
       /* ∅ F1 (item 319) · the count said rows left, and no surface said WHICH ARM lost them. The
          self column of this table reads the waveform's own beats, which no contact filter reached,
          so the note names the scope rather than leaving the reader to assume a record-wide filter. */
       v.nDeviceContactZero
-        ? `<div class="q-note"><b>Contact bit — device arm only.</b> The device reported no skin contact on ${v.nDeviceContactZero} row${v.nDeviceContactZero === 1 ? '' : 's'}, and those left the firmware column. The self column keeps every beat the waveform found: <span class="dim">the device rows carry the host's arrival stamps, so they place no span on this recording's beat axis (<code>${v.selfContactFilterReason || 'device-stamps-are-host-arrivals-off-the-beat-axis'}</code>).</span></div>`
+        ? `<div class="q-note"><b>Contact bit — device arm only.</b> The device reported no skin contact on ${v.nDeviceContactZero} row${v.nDeviceContactZero === 1 ? '' : 's'}, and those left the firmware column.${fold('Why the app column keeps its beats', `The self column keeps every beat the waveform found: the device rows carry the host's arrival stamps, so they place no span on this recording's beat axis (<code>${v.selfContactFilterReason || 'device-stamps-are-host-arrivals-off-the-beat-axis'}</code>).`)}</div>`
         : ''
     }${
       /* ∅ AND THE ROWS WITH NO READING AT ALL SAY SO (Shrike ABS-gate 935 S2). The note above fires
@@ -1256,7 +1331,7 @@ import { PPGUI } from './ppgdex-render.js';
          night: no count, no sentence, a clean device arm. The rows stay in the comparison, and this
          names the filter's own population so the reader can see what it examined. */
       v.nDeviceContactAbsent
-        ? `<div class="q-note"><b>Contact bit — ${v.nDeviceContactRead ? 'read on part of the night' : 'never read'}.</b> ${v.nDeviceContactAbsent} device row${v.nDeviceContactAbsent === 1 ? '' : 's'} carried no contact reading, and ${v.nDeviceContactRead} carried one. Those rows stay in the firmware column, because an absent bit accuses nothing. <span class="dim">${v.nDeviceContactRead ? 'The contact count above therefore covers part of the night only.' : 'The contact filter examined nothing on this file, so a clean device arm here is unmeasured rather than confirmed.'}</span></div>`
+        ? `<div class="q-note"><b>Contact bit — ${v.nDeviceContactRead ? 'read on part of the night' : 'never read'}.</b> ${v.nDeviceContactAbsent} device row${v.nDeviceContactAbsent === 1 ? '' : 's'} carried no contact reading, and ${v.nDeviceContactRead} carried one. <span class="dim">${v.nDeviceContactRead ? 'The contact count above therefore covers part of the night only.' : 'The contact filter examined nothing on this file, so a clean device arm here is unmeasured rather than confirmed.'}</span>${fold('What happens to those rows', 'Those rows stay in the firmware column, because an absent bit accuses nothing.')}</div>`
         : ''
     }${stabilityBlock(v)}`;
     }
@@ -1276,10 +1351,63 @@ import { PPGUI } from './ppgdex-render.js';
      form `integrator-render.js:1511` uses for a slot that carries no disc. */
   var _PG_CONF_CITE = 'Events detected directly off the measured signal \u00b7 conf = SQI \u00d7 motion gate';
   var _PG_COUNT_CITE = 'A count of the events this session emitted, by impulse \u2014 counted, not modelled.';
+  var _PG_SURGE_CITE = 'Rule of thumb: a rise of more than 8 bpm between two windows of 5 minutes. No source gives this limit.';
+  var _PG_FIXED_CITE = 'Rule of thumb: this event always has the same confidence. The app does not calculate it.';
+  function _pgThumb(cite) {
+    var R = window.MetricRegistry;
+    if (R && typeof R.badge === 'function') return R.badge('heuristic', cite);
+    return '<span class="ev-none" title="The evidence engine did not load, so this value carries no tier.">tier not stated</span> ';
+  }
   function _pgColDisc(cite) {
     var R = window.MetricRegistry;
     if (R && typeof R.badge === 'function') return R.badge('measured', cite);
     return '<span class="ev-none" title="The evidence engine did not load, so this column carries no tier.">tier not stated</span> ';
+  }
+
+  /* The page names each event in plain words. The export keeps the codes, because other apps read them. */
+  const EVENT_NAMES = {
+    hrv_drop: 'Fall of rMSSD',
+    autonomic_surge: 'Pulse rate surge',
+    cvhr_cluster: 'Group of pulse rate cycles',
+    perfusion_drop: 'Fall of perfusion',
+    motion_artifact_segment: 'Strong movement',
+    pulse_morphology_shift: 'Change of the pulse shape',
+    contact_loss: 'Contact lost',
+    movement_onset: 'Movement starts'
+  };
+  /* The events whose confidence is a rule of thumb. Each value has its own mark, because one title cannot name two grades (Tern #30917). */
+  const THUMB_CONF = {
+    autonomic_surge: _PG_SURGE_CITE,
+    motion_artifact_segment: _PG_FIXED_CITE,
+    movement_onset: _PG_FIXED_CITE
+  };
+  const plainWord = (k) =>
+    _pgesc(
+      String(k)
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/_/g, ' ')
+        .toLowerCase()
+    );
+  const eventName = (k) => (Object.hasOwn(EVENT_NAMES, k) ? EVENT_NAMES[k] : plainWord(k));
+  const SENSOR_NAMES = { acc: 'movement', gyro: 'turn', mag: 'magnetic' };
+  const META_NAMES = {
+    rmssdFrom: ['rMSSD before', ' ms'],
+    rmssdTo: ['rMSSD after', ' ms'],
+    ampBpm: ['rise', ' bpm'],
+    position: ['sensor position', ''],
+    positionConf: ['confidence of the position', ''],
+    magInterference: ['magnetic interference', ''],
+    motionIndex: ['movement index', '']
+  };
+  /** Each value of the event in words. A value with no name of its own shows its key. */
+  function eventDetail(e) {
+    const said = e.impulse === 'autonomic_surge' ? ['Pulse rate rise of more than 8 bpm between two windows of 5 minutes. The cause is not known.'] : [];
+    const list = Object.entries(e.meta || {}).map(([k, v]) => {
+      if (k === 'streams' && Array.isArray(v)) return 'sensors: ' + v.map((x) => (Object.hasOwn(SENSOR_NAMES, x) ? SENSOR_NAMES[x] : _pgesc(x))).join(', ');
+      const [name, unit] = Object.hasOwn(META_NAMES, k) ? META_NAMES[k] : [plainWord(k), ''];
+      return name + ' ' + (v == null ? '—' : v === true ? 'yes' : v === false ? 'no' : _pgesc(v) + unit);
+    });
+    return said.concat(list.length ? list.join(' · ') : []).join(' ');
   }
 
   function renderGanglior(r) {
@@ -1288,7 +1416,7 @@ import { PPGUI } from './ppgdex-render.js';
     ev.forEach((e) => {
       counts[e.impulse] = (counts[e.impulse] || 0) + 1;
     });
-    const chip = (k, col) => (counts[k] ? `<span class="g-chip ${col}">${counts[k]} ${k}</span>` : '');
+    const chip = (k, col) => (counts[k] ? `<span class="g-chip ${col}">${counts[k]} ${eventName(k)}</span>` : '');
     $('gangliorSummary').innerHTML = ev.length
       ? _pgColDisc(_PG_COUNT_CITE) +
         chip('hrv_drop', 'bad') +
@@ -1297,8 +1425,9 @@ import { PPGUI } from './ppgdex-render.js';
         chip('perfusion_drop', 'warn') +
         chip('motion_artifact_segment', 'neutral') +
         chip('pulse_morphology_shift', 'warn') +
-        chip('contact_loss', 'bad')
-      : '<span class="g-chip ok">no events — clean window</span>';
+        chip('contact_loss', 'bad') +
+        chip('movement_onset', 'neutral')
+      : '<span class="g-chip ok">No events</span>';
     /* A file with no clock holds each event's distance from its first sample, so the row prints that
        and not the word `null` (JAY-ECG-2, the PpgDex twin). */
     const elapsed = (s) => {
@@ -1311,24 +1440,31 @@ import { PPGUI } from './ppgdex-render.js';
       .slice(0, 60)
       .map(
         (e) =>
-          `<tr><td class="mono">${evTime(e)}</td><td>${e.impulse}</td><td class="mono">${e.conf}</td><td class="mono dim">${
-            e.meta
-              ? Object.entries(e.meta)
-                  .map(([k, val]) => k + ':' + val)
-                  .join(' ')
-              : ''
-          }</td></tr>`
+          `<tr><td class="mono">${evTime(e)}</td><td>${e.impulse === 'autonomic_surge' ? _pgThumb(_PG_SURGE_CITE) : ''}${eventName(e.impulse)}</td><td class="mono">${Object.hasOwn(THUMB_CONF, e.impulse) ? _pgThumb(THUMB_CONF[e.impulse]) : _pgColDisc(_PG_CONF_CITE)}${e.conf}</td><td class="dim">${eventDetail(e)}</td></tr>`
       )
       .join('');
     $('gangliorBody').innerHTML = ev.length
-      ? `<table class="data-table"><thead><tr><th>t (wall)</th><th>impulse</th><th>${_pgColDisc(_PG_CONF_CITE)}conf</th><th>meta</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">+${ev.length - 60} more in export</div>` : ''}`
-      : `<div class="q-note" style="padding:16px 8px;text-align:center">No events emitted — no HRV collapse, perfusion drop, or sustained motion this session.</div>`;
+      ? `<table class="data-table"><thead><tr><th>Time</th><th>Event</th><th>Confidence</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">${ev.length - 60} more events are in the export</div>` : ''}`
+      : `<div class="q-note" style="padding:16px 8px;text-align:center">No events: no fall of rMSSD, no fall of perfusion and no long movement in this session.</div>`;
     $('gangliorSection').style.display = 'block';
   }
 
+  /* The printed name of a row, where the name of the registry is a short code. The badge reads the registry name. */
+  const PLAIN = {
+    'Mean PPI': 'Mean interval',
+    'Dicrotic notch': 'Second wave (notch)',
+    'Clean beats': 'Clean pulses',
+    Analyzable: 'Usable signal',
+    'Mean SQI': 'Mean signal score',
+    'Motion-rejected': 'Strong movement',
+    'Correction rate': 'Intervals corrected',
+    'Amplitude LF%': 'Amplitude LF',
+    'Amplitude HF%': 'Amplitude HF'
+  };
   function renderTable(r) {
     const f = r._fmt || DSP;
     const fr = (v) => (v == null ? '<span class="dim">—</span>' : v);
+    const minus = (v) => (Number.isFinite(v) ? fr(v).toLocaleString('en-US', { maximumFractionDigits: 20 }).replace('-', '−') : fr(v));
     // status pill — mirrors OxyDex's Full Metrics Table (OK / WATCH / FLAG)
     const pill = (st) =>
       st === 'ok'
@@ -1340,11 +1476,11 @@ import { PPGUI } from './ppgdex-render.js';
             : '<span class="dim">—</span>';
     // rows: [metric, value, unit, note, status?] — status optional, '' ⇒ no pill.
     const sec = (title, rows) =>
-      `<tr class="tbl-sec"><td colspan="5">${title}</td></tr>` +
+      `<tr class="tbl-sec"><td colspan="5"><span class="tbl-in">${title}</span></td></tr>` +
       rows
         .map(
-          ([m, v, u, n, st]) =>
-            `<tr><td class="fmt-m">${evBadge(m)}${m}</td><td class="mono ${st || ''}">${fr(v)}</td><td class="dim">${u || ''}</td><td>${pill(st || '')}</td><td class="dim">${n || ''}</td></tr>`
+          ([m, v, u, n, st, name]) =>
+            `<tr><td class="fmt-m">${evBadge(m)}${name || PLAIN[m] || m}</td><td class="mono ${st || ''}">${minus(v)}</td><td class="dim">${u || ''}</td><td>${pill(st || '')}</td><td class="dim">${n || ''}</td></tr>`
         )
         .join('');
     const fq = r.freq || {};
@@ -1355,24 +1491,19 @@ import { PPGUI } from './ppgdex-render.js';
     const cut = window.PPGProfile.settleCut(r);
     let html = `<table class="data-table"><thead><tr><th>Metric</th><th>Value</th><th>Unit</th><th>Status</th><th>Note</th></tr></thead><tbody>`;
     html += sec('Recording', [
-      [
-        'Start (wall clock)',
-        f.fmtDateTime(r.t0Ms),
-        '',
-        'floating tMs · getUTC*' + (cut && cut.startSec > 0 ? ' · the file start; the analysed span starts ' + +(cut.startSec / 60).toFixed(1) + ' min later' : '')
-      ],
+      ['Start (wall clock)', f.fmtDateTime(r.t0Ms), '', 'clock time of the file' + (cut && cut.startSec > 0 ? ' · the analysed part starts ' + +(cut.startSec / 60).toFixed(1) + ' min later' : '')],
       /* The value is the analysed span. When the edge-settle floor cut the record, the note names the
          recorded span, so no reader takes 21.2 min for the length of a 30 min file. */
-      ['Duration', window.PPGProfile.durMinText(r), 'min', r.tier + (cut ? ' · ' + window.PPGProfile.durText(r) + ' (edge-settle cut)' : ''), us ? 'warn' : 'ok'],
-      ['Sample rate', r.fs, 'Hz', 'median ns delta'],
+      ['Duration', window.PPGProfile.durMinText(r), 'min', r.tier + (cut ? ' · ' + window.PPGProfile.durText(r) + ' (the ends are left out)' : ''), us ? 'warn' : 'ok'],
+      ['Sample rate', r.fs, 'Hz', 'from the median step of the sensor clock'],
       /* F1 — THE REASON IS PUBLISHED, SO NO SURFACE INVENTS ITS OWN. `channelReason` now names a
          second refusal beside the unscored one: a rank whose column the beat vote refuses. A row
          that explained the null itself read the older cause onto the newer one. */
-      ['Channel used', r.channel == null ? '—' : 'ch' + r.channel, '', r.channelReason || (r.ledVoterCount != null ? 'best SNR of ' + r.ledVoterCount + ' green' : 'best SNR')],
-      ['Pulses detected', r.nPulses, '', 'optical foot/peak']
+      ['Channel used', r.channel == null ? '—' : 'ch' + r.channel, '', r.channelReason || (r.ledVoterCount != null ? 'best signal of ' + r.ledVoterCount + ' green light sensors' : 'best signal')],
+      ['Pulses detected', r.nPulses, '', 'start and top of each pulse']
     ]);
-    html += sec('Time-domain HRV (PPI-derived)', [
-      ['Mean PPI', r.meanRR, 'ms', 'pulse-to-pulse'],
+    html += sec('Variability in time (from the pulse intervals)', [
+      ['Mean PPI', r.meanRR, 'ms', 'pulse to pulse'],
       ['Pulse rate', r.dispHr, 'bpm', '', hrStat(r.dispHr)],
       [
         'SDNN',
@@ -1383,7 +1514,7 @@ import { PPGUI } from './ppgdex-render.js';
       ],
       /* The tile above this table takes no class, and this row takes no pill: no limit of the rMSSD has
          a source (Tern #25157 section 3). The note is the text of the one rule `rmssdGrade` (#20193). */
-      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ' + rmG.text, ''],
+      ['rMSSD', r.rmssd, 'ms', rmG.text, ''],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']
@@ -1398,7 +1529,7 @@ import { PPGUI } from './ppgdex-render.js';
       ['VLF', fq.vlf, 'ms²', ''],
       ['LF', fq.lf, 'ms²', ''],
       ['HF', fq.hf, 'ms²', ''],
-      ['LF/HF', fq.lfhf, '', 'sympatho-vagal'],
+      ['LF/HF', fq.lfhf, '', 'LF power divided by HF power'],
       ['LF n.u.', fq.lfnu, 'n.u.', ''],
       ['HF n.u.', fq.hfnu, 'n.u.', ''],
       ['Total power', fq.totalPower, 'ms²', '']
@@ -1410,23 +1541,24 @@ import { PPGUI } from './ppgdex-render.js';
       const pvN =
         pv.lfhf != null
           ? 'median of ' + pv.nWindowsValid + ' of ' + pv.nWindows + ' windows of ' + pv.windowSec + ' s'
-          : (pv.reason || '') + (pv.nWindowsReadable ? ' · ' + pv.nWindowsValid + ' of ' + pv.nWindowsReadable + ' readable windows hold a wave in both bands' : '');
+          : (pv.reason === 'no-band-wave' ? 'no window holds a wave in both bands' : pv.reason || '') +
+            (pv.nWindowsReadable ? ' · ' + pv.nWindowsValid + ' of ' + pv.nWindowsReadable + ' readable windows hold a wave in both bands' : '');
       html += sec('Pulse-amplitude variability (waves above the noise)', [
         ['Amplitude LF%', r.pavLfPct, '%', pvN],
         ['Amplitude HF%', r.pavHfPct, '%', ''],
         ['Amplitude LF/HF', r.pavLfhf, '', 'not the LF/HF of the interval']
       ]);
-      html += `<tr><td colspan="5" class="dim" id="pavCaution">${pv.caution}</td></tr>`;
+      html += `<tr><td colspan="5" class="dim" id="pavCaution"><span class="tbl-in">${pv.caution}</span></td></tr>`;
     }
     html += sec('Nonlinear', [
-      ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null || hold || r.hrvLowConfidence ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
-      ['SampEn', r.sampen, '', r.sampen == null && r.sampenReason ? 'no value: ' + r.sampenReason : 'complexity']
+      ['DFA α1', r.dfa1, '', 'app limit 0.9 to 1.2', r.dfa1 == null || hold || r.hrvLowConfidence ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
+      ['SampEn', r.sampen, '', r.sampen == null && r.sampenReason ? 'no value: ' + r.sampenReason : 'how irregular the series is']
     ]);
     const morphPb = window.PPGProfile.perfusionBand(r.morph ? r.morph.perfusionIndexPct : null, r.site);
     if (r.morph)
-      html += sec('Pulse-wave morphology', [
-        ['Rise time', r.morph.riseTimeMs, 'ms', 'foot→systolic'],
-        ['Pulse width', r.morph.pulseWidthMs, 'ms', 'half-amplitude'],
+      html += sec('Pulse shape', [
+        ['Rise time', r.morph.riseTimeMs, 'ms', 'start to top of the pulse'],
+        ['Pulse width', r.morph.pulseWidthMs, 'ms', 'at half height'],
         [
           'Dicrotic notch',
           r.morph.dicroticNotchPresent === true ? 'present' : r.morph.dicroticNotchPresent === false ? 'absent' : '—',
@@ -1434,12 +1566,18 @@ import { PPGUI } from './ppgdex-render.js';
           r.morph.dicroticNotchPresent == null ? 'not resolved — ' + (r.morph.dicroticNotchReason || 'no reason given') : '',
           r.morph.dicroticNotchPresent === true ? 'ok' : ''
         ],
-        ['Notch time', r.morph.notchTimeMs, 'ms', 'foot→notch'],
-        ['Augmentation index', r.morph.augmentationIndexPct, '%', 'stiffness/tone'],
-        ['Reflection index', r.morph.reflectionIndex, '', 'wave reflection'],
-        ['SDPPG b/a', r.morph.sdppgBA, '', 'stiffness/aging (Takazawa)'],
-        ['Aging index', r.morph.sdppgAGI, '', '(b−c−d−e)/a'],
-        ['Perfusion index', r.morph.perfusionIndexPct, '%', morphPb.why ? 'AC/DC · ' + morphPb.why : 'AC/DC', r.morph.perfusionIndexPct == null || morphPb.why ? '' : morphPb.sev]
+        ['Notch time', r.morph.notchTimeMs, 'ms', 'start of the pulse to the second wave'],
+        ['Augmentation index', r.morph.augmentationIndexPct, '%', 'height of the second wave against the top'],
+        ['Reflection index', r.morph.reflectionIndex, '', 'second top divided by the first top'],
+        ['SDPPG b/a', r.morph.sdppgBA, '', 'second curve of the pulse (Takazawa)'],
+        ['Aging index', r.morph.sdppgAGI, '', 'second curve of the pulse: (b − c − d − e) ÷ a'],
+        [
+          'Perfusion index',
+          r.morph.perfusionIndexPct,
+          '%',
+          morphPb.why ? 'pulse part of the light · ' + morphPb.why : 'pulse part of the light',
+          r.morph.perfusionIndexPct == null || morphPb.why ? '' : morphPb.sev
+        ]
       ]);
     html += sec('Quality', [
       [
@@ -1449,20 +1587,20 @@ import { PPGUI } from './ppgdex-render.js';
         r.hrvRefusal ? 'no pulse contact' : pctAbsent(r.analyzablePct) ? 'no beats detected' : window.PPGProfile.withBeatCount('', r),
         pctCls(r.analyzablePct, 90, 75)
       ],
-      ['Clean beats', r.cleanBeatPct, '%', pctAbsent(r.cleanBeatPct) ? 'no beats detected' : window.PPGProfile.withBeatCount('SQI≥0.5', r), pctCls(r.cleanBeatPct, 85, 65)],
-      ['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('0–1 · conf', r), sqiCls(r, 0.7, 0.5)],
+      ['Clean beats', r.cleanBeatPct, '%', pctAbsent(r.cleanBeatPct) ? 'no beats detected' : window.PPGProfile.withBeatCount('signal score 0.5 or more', r), pctCls(r.cleanBeatPct, 85, 65)],
+      ['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount('0 to 1, for each pulse', r), sqiCls(r, 0.7, 0.5)],
       [
         'Motion-rejected',
         r.motionRejectedPct,
         '%',
-        r.motionRejectedPctReason ? 'the gate did not run' : window.PPGProfile.withBeatCount('ACC+GYRO', r, 'examined'),
+        r.motionRejectedPctReason ? 'the movement check did not run' : window.PPGProfile.withBeatCount('both movement sensors', r, 'examined'),
         pctClsDown(r.motionRejectedPct, 10, 30)
       ],
       [
         'Correction rate',
         r.correctionRate == null ? '—' : r.correctionRate,
         '%',
-        r.correctionRate == null ? 'no intervals' : 'PPIs fixed',
+        r.correctionRate == null ? 'no intervals' : 'of the intervals between pulses',
         r.correctionRate == null ? 'neutral' : r.correctionRate < 5 ? 'ok' : r.correctionRate < 12 ? 'warn' : 'bad'
       ]
     ]);
@@ -1564,6 +1702,16 @@ import { PPGUI } from './ppgdex-render.js';
     return n + ' noon-to-noon day' + (n === 1 ? '' : 's') + (undated ? ' · ' + undated + ' undated, attributed to no day' : '');
   }
 
+  const _pgDay = (tMs) => (Number.isFinite(tMs) ? new Date(tMs).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }) : 'no date');
+  /** The labels under a chart of nights: the date of a night, at most six of them. */
+  function nightStops(list) {
+    const f = (x) => (list[Math.round(x)] ? _pgDay(list[Math.round(x)].t0Ms) : '');
+    f.full = () => {
+      const step = Math.max(1, Math.ceil(list.length / 5));
+      return list.map((s, i) => ({ x: i, label: f(i) })).filter((q) => q.x % step === 0);
+    };
+    return f;
+  }
   function renderCrossNight() {
     const list = sessionsSorted();
     const card = $('crossNightSection');
@@ -1577,11 +1725,11 @@ import { PPGUI } from './ppgdex-render.js';
        every session, and the hero shows the 5-minute median, so the row names its window. */
     const metrics = [
       { k: 'rmssd', label: 'rMSSD', unit: 'ms', good: 'up', get: (s) => s.rmssd },
-      { k: 'sdnn', label: 'SDNN', name: 'SDNN · whole record', unit: 'ms', good: 'up', get: (s) => s.sdnn },
-      { k: 'hr', label: 'Pulse HR', unit: 'bpm', good: 'down', get: (s) => s.dispHr },
-      { k: 'pi', label: 'Perfusion', unit: '%', good: 'up', get: (s) => s.perfusionIndex },
-      { k: 'ai', label: 'Aug. index', unit: '%', good: 'down', get: (s) => (s.morph ? s.morph.augmentationIndexPct : null) },
-      { k: 'motion', label: 'Motion-rej', unit: '%', good: 'down', get: (s) => s.motionRejectedPct }
+      { k: 'sdnn', label: 'SDNN', name: 'SDNN, whole record', unit: 'ms', good: 'up', get: (s) => s.sdnn },
+      { k: 'hr', label: 'Pulse HR', name: 'Pulse rate', unit: 'bpm', good: 'down', get: (s) => s.dispHr },
+      { k: 'pi', label: 'Perfusion', name: 'Perfusion index', unit: '%', good: 'up', get: (s) => s.perfusionIndex },
+      { k: 'ai', label: 'Aug. index', name: 'Augmentation index', unit: '%', good: 'down', get: (s) => (s.morph ? s.morph.augmentationIndexPct : null) },
+      { k: 'motion', label: 'Motion-rej', name: 'Strong movement', unit: '%', good: 'down', get: (s) => s.motionRejectedPct }
     ];
     /* §∅ — A SESSION WHOSE COVERAGE WAS NEVER MEASURED EARNS NO WEIGHT, NOT THE FLOOR WEIGHT.
        This read `(s.analyzablePct || 0)`, so an absent share became 0 % and then took the 0.05 floor:
@@ -1593,12 +1741,15 @@ import { PPGUI } from './ppgdex-render.js';
     const unweighted = list.length - weightedList.length;
     const cov = weightedList.map((s) => Math.max(0.05, s.analyzablePct / 100));
     let rows = '';
+    const cards = [],
+      charts = [];
     const headline = [];
     /* The box speaks of the newest session, so it takes a z only from the newest DATED session of the
        whole list. A metric with no value there has its z on an older session. */
     const newestMs = window.PPGProfile.newestStamp(list);
     let ownZ = 0,
       based = 0;
+    const facts = [];
     metrics.forEach((m) => {
       const series = weightedList.map((s, i) => ({ x: i, t: s.t0Ms, v: m.get(s), w: cov[i] })).filter((p) => p.v != null && isFinite(p.v));
       if (series.length < 2) {
@@ -1608,10 +1759,13 @@ import { PPGUI } from './ppgdex-render.js';
       const spark = UI.lineChart(
         series.map((p) => ({ x: p.x, y: p.v })),
         trendColor(st.trendLabel, m.good),
-        { W: 220, H: 54, med: st.mean }
+        { W: 220, H: 84, med: st.mean, fixed: true, noX: true, yfmt: (y) => String(+y.toFixed(Math.abs(y) < 10 ? 2 : 0)) }
       );
-      const zCol = st.zLatest == null ? 'neutral' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
       const trCol = st.trendLabel === 'improving' ? 'ok' : st.trendLabel === 'declining' ? 'bad' : 'neutral';
+      // One text for the table, the cards and the comparison box.
+      const zSign = st.zLatest > 0 ? '+' : st.zLatest < 0 ? '−' : '';
+      const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ ' : '≤ ') : '') + zSign + Math.abs(st.zLatest) + 'σ';
+      const direction = window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel;
       rows += `<tr>
       <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
       <td class="cn-spark">${spark}</td>
@@ -1619,27 +1773,52 @@ import { PPGUI } from './ppgdex-render.js';
       <td class="mono">${st.cv == null ? '—' : st.cv + '%'}</td>
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
-      <td><span class="cn-trend ${trCol}">${window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel}</span></td>
-      <td class="mono"><span class="cn-z ${zCol}">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
+      <td><span class="cn-trend ${trCol}">${direction}</span></td>
+      <td class="mono"><span class="cn-z">${zText}</span></td>
     </tr>`;
+      const last = series[series.length - 1];
+      cards.push(
+        window.DexParts.tile(
+          'cal',
+          m.name || m.label,
+          m.label,
+          String(last.v),
+          m.unit,
+          `<span class="pp-r"><i>Night</i><span>${!Number.isFinite(last.t) ? 'Recording with no date' : (last.t === newestMs ? 'Newest recording' : 'Newest recording with a value') + ', ' + _pgDay(last.t)}</span></span><span class="pp-r"><i>Compared</i><span>${!Number.isFinite(last.t) ? 'no comparison, this recording has no date' : st.zLatest == null ? 'Too few recordings before' : zText + ` from the ${st.n - 1} recording${st.n === 2 ? '' : 's'} before`}</span></span>`
+        )
+      );
+      charts.push(
+        `<div class="card"><div class="card-h">${m.name || m.label}${evBadge(m.label)}</div><div class="mini-sub">${direction}, dashed line: mean of ${st.n} recordings</div>` +
+          UI.lineChart(
+            series.map((p) => ({ x: p.x, y: p.v })),
+            UI.COLORS.teal,
+            {
+              W: 330,
+              H: 170,
+              fixed: true,
+              med: st.mean,
+              xfmt: nightStops(weightedList),
+              yfmt: (y) => +y.toFixed(Math.abs(y) < 10 ? 2 : 0) + ' ' + m.unit,
+              label: (m.name || m.label) + ', one point for each recording'
+            }
+          ) +
+          '</div>'
+      );
       const zOwn = st.zLatest != null && newestMs != null && series[series.length - 1].t === newestMs;
       if (zOwn) ownZ++;
+      facts.push({ name: m.name || m.label, label: m.label, unit: m.unit, st, own: zOwn, z: zText });
       if (st.n >= 3) based++;
-      if (zOwn && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
-        headline.push(
-          `${m.name || m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n - 1}-session baseline`
-        );
-      if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(`${m.name || m.label} shifted ${st.deltaHalves > 0 ? '+' : ''}${st.deltaHalves}${m.unit} (95% CI excludes 0)`);
+      if (zOwn && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE) headline.push(`${m.name || m.label} ${zText} from the mean of the ${st.n - 1} recording${st.n === 2 ? '' : 's'} before`);
+      if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7)
+        headline.push(`${m.name || m.label} shifted ${st.deltaHalves > 0 ? '+' : '−'}${Math.abs(st.deltaHalves)}${m.unit} between the two halves. The 95 % range of this shift does not include 0.`);
     });
+    if ($('cnTiles')) $('cnTiles').innerHTML = cards.join('');
+    if ($('cnCharts')) $('cnCharts').innerHTML = charts.join('');
     $('crossNightTable').innerHTML =
-      `<table class="data-table cn-table"><thead><tr><th>Metric</th><th>Trend</th><th>Mean</th><th>CV</th><th>Slope</th><th>Mann–Kendall</th><th>Direction</th><th>Latest z</th></tr></thead><tbody>${rows}</tbody></table>`;
+      `<table class="data-table cn-table"><thead><tr><th>Number</th><th>Trend</th><th>Mean</th><th>Spread (CV)</th><th>Change each day</th><th>Mann–Kendall</th><th>Direction</th><th>Newest night</th></tr></thead><tbody>${rows}</tbody></table>`;
     $('crossNightHeadline').innerHTML = headline.length
-      ? `<div class="cn-head-label">Newest session vs baseline</div>` +
-        headline
-          .slice(0, 3)
-          .map((h) => `<div class="cn-head-item">${h}</div>`)
-          .join('')
-      : `<div class="cn-head-label">Newest session vs baseline</div><div class="cn-head-item dim">${window.PPGProfile.baselineText(ownZ, DexKernel.K.Z_HEADLINE, based)}</div>`;
+      ? `<div class="cn-head-label">How the newest night compares</div>` + headline.map((h) => `<div class="cn-head-item">${h}</div>`).join('')
+      : `<div class="cn-head-label">How the newest night compares</div><div class="cn-head-item dim">${window.PPGProfile.baselineText(ownZ, DexKernel.K.Z_HEADLINE, based)}</div>`;
     /* 🔴 F2 (item 311) · THE SLOPE'S CLOCK, NAMED ON THE CARD THAT PRINTS IT. The column above
        states a per-day slope, and the day it divides by is each session's `t0Ms`, which is a HOST
        stamp. A host axis that refused does not make the slope wrong — it leaves the slope
@@ -1662,8 +1841,20 @@ import { PPGUI } from './ppgdex-render.js';
         : '';
     const _tcUnread = _tc && _tc.unknownSource ? ` · ${_tc.unknownSource} of ${_tc.items} sessions carry no timing verdict to read` : '';
     const _tcNote = _tc && _tc.basis ? ` · the slope rides each session's <b>host</b> stamp (<code>${_tc.basis}</code>)${_tcRefused}${_tcNoTb}${_tcUnread}` : '';
+    const noDate = list.filter((s) => !Number.isFinite(s.t0Ms));
     $('crossNightNote').innerHTML =
-      `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}${_tcNote}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
+      `${list.length} sessions over ${_pgNightSpan(list)}. The change each day is the slope of a straight line through the nights. <b>Mann–Kendall</b> (τ, p) tests for a trend. The <b>σ value</b> tells how far the newest recording is from the mean of the recordings before. Each recording has the weight of its usable signal${unweighted ? ` · ${unweighted} of ${list.length} sessions are left out of the trend, because they have no usable signal value` : ''}${noDate.length ? ` · ${noDate.length === 1 ? 'this recording has' : 'these recordings have'} no date: ${noDate.map((s) => (s.fname ? '<code>' + _pgesc(s.fname) + '</code>' : 'no file name')).join(', ')}` : ''}${_tcNote}. ECGDex and OxyDex use the same method.`;
+    if ($('sumNights') && window.PPGNight) {
+      const dated = list.filter((s) => Number.isFinite(s.t0Ms));
+      window.PPGNight.nights({
+        n: list.length,
+        dates: dated.length ? [_pgDay(dated[0].t0Ms), _pgDay(dated[dated.length - 1].t0Ms)] : [],
+        undated: list.length - dated.length,
+        asked: metrics.map((m) => m.name || m.label),
+        limit: DexKernel.K.Z_HEADLINE,
+        facts
+      });
+    }
   }
   function trendColor(label, good) {
     if (label === 'improving') return UI.COLORS.green;
@@ -2026,6 +2217,9 @@ import { PPGUI } from './ppgdex-render.js';
       localStorage.removeItem('ppgdex_active');
     } catch {}
     document.body.classList.remove('has-data');
+    document.body.dataset.source = '';
+    if (window.PPGNight) window.PPGNight.clear();
+    for (const id of ['cnTiles', 'cnCharts']) if ($(id)) $(id).textContent = '';
     ['scopeSection', 'qualitySection', 'chartsSection', 'morphSection', 'motionSection', 'validationSection', 'gangliorSection', 'tableSection', 'crossNightSection', 'ctxBanner'].forEach((id) => {
       const el = $(id);
       if (el) el.style.display = 'none';
@@ -2069,7 +2263,7 @@ import { PPGUI } from './ppgdex-render.js';
       el = document.createElement('div');
       el.id = 'refusalLine';
       el.setAttribute('role', 'status');
-      const anchor = $('deviceLine');
+      const anchor = $('dxEmpty') || $('deviceLine');
       if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
       else document.body.appendChild(el);
     }
