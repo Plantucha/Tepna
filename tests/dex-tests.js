@@ -87758,6 +87758,28 @@
       var starts = (h) => ((/<path class="ln[^>]* d="([^"]*)"/.exec(h) || ['', ''])[1].match(/M/g) || []).length;
       T.eq('…and the line is broken there and not joined: three pieces, against one', starts(G.html('pxRm')) + ' ' + starts(A.html('pxRm')), '3 1');
 
+      /* The dashed line is the middle value of the windows. A value of the whole recording is not that (#31200). */
+      var BAND = { lf: 527, hf: 427, lfhf: 1.2 },
+        dash = (basis) => {
+          var p = open();
+          p.L.draw(Object.assign(made(), BAND, { specBasis: basis }));
+          return ['pxHf', 'pxLf', 'pxLfhf'].map((id) => (p.html(id).match(/class="mid"/g) || []).length).join();
+        };
+      T.eq('CONTROL · a median of the windows stands as a dashed line in each frequency chart', dash('window-median'), '1,1,1');
+      T.eq('a value of the whole recording draws no such line', dash('whole-record'), '0,0,0');
+      /* An open export with no recording behind it puts the page in its own state (#31200). */
+      var RV = open(),
+        isReview = () => RV.body.classList.contains('px-review');
+      RV.L.state();
+      T.ok('CONTROL · with nothing open the page is not in the review state', !isReview());
+      RV.els.pulseReviewCard.childNodes.push({});
+      RV.L.state();
+      T.ok('an open export with no recording sets the review state', isReview());
+      RV.L.draw(made());
+      T.ok('…a recording ends it', !isReview());
+      RV.L.clear();
+      T.ok('…and it is back when a clear takes the recording away', isReview());
+
       /* ── Six drawing rules that no leg held (#31194) ── */
       var xy = (h) => [...h.matchAll(/<circle class="[^"]*" r="[^"]*" cx="([^"]*)" cy="([^"]*)"/g)].map((m) => [+m[1], +m[2]]);
       // Across Days: a recording with no value breaks the line, and it keeps its place on the axis.
