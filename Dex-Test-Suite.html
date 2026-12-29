@@ -387,6 +387,8 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
  'dex-parts-render.js',
  /* dex-timeline-render.js — EVALUATED below too: the night legs draw their lanes with it. */
  'dex-timeline-render.js',
+ /* dex-doctor-render.js — EVALUATED below: the doctor sentence, its limits and its words. */
+ 'dex-doctor-render.js',
  /* ecgdex-night-render.js: read as text, for the same reason. */
  'ecgdex-night-render.js',
  'ecgdex-hrv-render.js',
@@ -446,6 +448,7 @@ async function main(){
   // window.EcgRegistry is present for its badge calls.
   { const _dp = await fetchText('dex-parts-render.js'); if(_dp) (0, eval)(esmClassicify(_dp)); }
   { const _dt = await fetchText('dex-timeline-render.js'); if(_dt) (0, eval)(esmClassicify(_dt)); }
+  { const _dd = await fetchText('dex-doctor-render.js'); if(_dd) (0, eval)(esmClassicify(_dd)); }
   { const _er = await fetchText('ecgdex-render.js'); if(_er) (0, eval)(esmClassicify(_er)); }
   // ESM-MIGRATION: ppgdex-dsp.js is a dual-mode ES module (ppgdex-morph.js loaded classically above →
   // window.PPGMorph present; the DSP carries its own local clock parser, so no clock.js dependency).
@@ -1149,6 +1152,7 @@ async function main(){
     ECGUI: window.ECGUI,
     DexParts: window.DexParts,
     DexTimeline: window.DexTimeline,
+    DexDoctor: window.DexDoctor,
     PPG_REGISTRY: window.PPG_REGISTRY, PpgRegistry: window.PpgRegistry,
     CPAP_REGISTRY: window.CPAP_REGISTRY, CpapRegistry: window.CpapRegistry,
     PULSE_REGISTRY: window.PULSE_REGISTRY, PulseRegistry: window.PulseRegistry,
