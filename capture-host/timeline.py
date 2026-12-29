@@ -694,7 +694,7 @@ def build(
             and earliest is not None
             and nightqc.prev_probe_window(earliest, midnight, no_night_here=_no_night_here)
         ):
-            if os.path.isdir(prev):  # a night with a date always names a previous folder
+            if prev and os.path.isdir(prev):
                 prev_data = _data_files(prev)
                 _prev_ids = {id(f) for f in prev_data}
                 _probe_seams = sorted(
@@ -717,11 +717,11 @@ def build(
                     any(id(f) in _prev_ids for f in sess[2]) and any(id(f) not in _prev_ids for f in sess[2])
                     for sess in nightqc.merge_sessions(prev_data + data, starts=_probe_seams, offset_sec=_offset)
                 )
-        if _pool and os.path.isdir(prev):
+        if _pool and prev and os.path.isdir(prev):
             if prev_data is None:
                 prev_data = _data_files(prev)
             data = prev_data + data
-            dirs = [prev, night_dir]
+            dirs.insert(0, prev)
     link = read_link_samples(dirs)
     # The sidecar's stamps come back floating; raise them into the same frame as the session bounds.
     link = {k: [(ts + _shift, c, r) for ts, c, r in v] for k, v in link.items()}
@@ -739,7 +739,7 @@ def build(
     # whole reason `merge_sessions` is shared is that the two must not disagree about what "the session"
     # is. `dirs` is exactly the set contributing to `data`, so the union is the right population.
     _seams = sorted({t for d in dirs for t in nightqc.daemon_starts(d, offset_sec=_offset)["stamps"]})
-    sessions = nightqc.merge_sessions(data, starts=_seams, offset_sec=_offset)
+    sessions = nightqc.merge_sessions(data, starts=_seams, offset_sec=_offset) if data else []
     spans: list[float] = []
     # WHAT THE CARD DRAWS, decided one time: the window below and the card at the end read the same bars.
     # Two copies of this call could drift apart, and the coverage would pass 100 % again.
@@ -847,7 +847,7 @@ def build(
                 # nobody looked, and that is not a sensor that recorded nothing.
                 "coverage_pct": (
                     round(100 * covered / (t1 - t0), 1)
-                    if ids and (iv or not unmeasured) and _offset is not None
+                    if ids and t1 > t0 and (iv or not unmeasured) and _offset is not None
                     else None
                 ),
                 # How many files with rows carry no duration this could be measured from. 0 for every
