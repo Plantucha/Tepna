@@ -1552,6 +1552,14 @@ window.evBadge = evBadge;
      stay on `ECGUI`, because the suite legs and the app read them there. */
   /* The chart text prints the night rate too, so a refused rate leaves that line with its reason. */
   const refusedNight = (dp, ax) => (dp && ax && ax.applied === false ? { ...dp, night: null, nightReason: ax.reason || 'the clock engine did not use this rate' } : dp);
+  /* A step of the recorder clock is most of the divergence, so an Allan curve over it shows the step and not
+     the sensor clock. The panel then states the step and draws no curve. The bound is the bound of the drift
+     profile, and a refusal for a short span keeps its curve. */
+  const allanAfterStep = (dp, ax) => {
+    const step = dp && ax && ax.applied === false && ax.independent !== false ? Math.abs(ax.maxStepMs) : NaN;
+    if (!(step > dp?.stepBoundMs)) return ax;
+    return { ...ax, stability: { curve: [], note: `The recorder clock stepped by ${(step / 1000).toFixed(1)} s in this recording. A curve would show that step, and not the sensor clock.` } };
+  };
   /* Two of the three drift charts have the minutes of the night on their x axis, and write them as hours. The
      Allan chart has a length of time there, so it gives up the mark of a night axis. */
   const driftChart = (pts, color, opts) => (opts.xfmt(60) === '1.0h' ? lineChart(pts, color, opts) : lineChart(pts, color, opts).replace(/ data-night-x="[^"]*"/, ''));
@@ -1560,7 +1568,7 @@ window.evBadge = evBadge;
   /* Amber means a warning on these pages, and the one amber line of the table module (Allan) is no warning. */
   var _SQ_UI = SQTable.makeTable({ badge: evBadge, lineChart: driftChart, colors: Object.assign({}, C, { amber: C.blue }) });
   var sqTable = _SQ_UI.sqTable,
-    sqDriftPanels = (dp, ax) => clockTiles(dp, ax) + driftBasis(_SQ_UI.sqDriftPanels(refusedNight(dp, ax), ax));
+    sqDriftPanels = (dp, ax) => clockTiles(dp, ax) + driftBasis(_SQ_UI.sqDriftPanels(refusedNight(dp, ax), allanAfterStep(dp, ax)));
   var SQ_ROWS = SQTable.SQ_ROWS,
     SQ_DRIFT_SERIES = SQTable.SQ_DRIFT_SERIES,
     SQ_LEDGER_ID = SQTable.SQ_LEDGER_ID;

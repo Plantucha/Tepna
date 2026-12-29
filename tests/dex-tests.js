@@ -137770,6 +137770,39 @@
         T.ok('the drift charts print no night rate that the engine refused', !/12\.1/.test(refusedDrift), refusedDrift.slice(0, 600));
         T.ok('…and they give the reason of the refusal', /no night rate[^·]*rate above the limit/.test(refusedDrift), refusedDrift.slice(0, 600));
 
+        // a step of the recorder clock against a short span: the first loses the Allan curve, the second keeps it
+        var bounded = Object.assign({}, dp, { stepBoundMs: 1000 });
+        var curve = {
+          curve: [
+            { tauSec: 4, adevPpm: 624552 },
+            { tauSec: 40, adevPpm: 200000 },
+            { tauSec: 400, adevPpm: 16158 }
+          ],
+          slope: -0.48,
+          slopeSE: 0.01,
+          nTau: 3,
+          noise: 'white/flicker-phase'
+        };
+        var allan = function (over) {
+          var html = U.sqDriftPanels(bounded, Object.assign({}, ax, { applied: false, independent: true, stability: curve }, over));
+          return html.slice(html.lastIndexOf('Allan deviation')).split('q-note')[0];
+        };
+        var stepText = /The recorder clock stepped by 180\.0 s in this recording\. A curve would show that step, and not the sensor clock\./;
+        var stepped = allan({ maxStepMs: 180000, reason: 'one anchor gap carries a step' });
+        T.ok('after a clock step the Allan panel draws no curve', !/<svg/.test(stepped), stepped);
+        T.ok('…it prints no slope', !/slope/.test(stepped), stepped);
+        T.ok('…and it states the size of the step', stepText.test(stepped), stepped);
+        T.ok('a step in the other direction reads the same', stepText.test(allan({ maxStepMs: -180000 })), allan({ maxStepMs: -180000 }));
+        var shortSpan = allan({ maxStepMs: 12, reason: 'span 900 s is too short' });
+        T.ok('a refusal for a short span keeps the Allan curve and its slope', /<svg/.test(shortSpan) && /slope -0\.48/.test(shortSpan), shortSpan);
+        T.ok('…and it states no step', !/stepped by/.test(shortSpan), shortSpan);
+        T.ok('a step at the bound keeps the curve', /<svg/.test(allan({ maxStepMs: 1000 })), allan({ maxStepMs: 1000 }));
+        T.ok('an accepted clock keeps the curve', /<svg/.test(allan({ applied: true, maxStepMs: 180000 })), allan({ applied: true, maxStepMs: 180000 }));
+        var charts = function (over) {
+          return (U.sqDriftPanels(bounded, Object.assign({}, ax, { applied: false, stability: curve }, over)).match(/<svg/g) || []).length;
+        };
+        T.eq('the step removes one chart, and the two other charts stay', charts({ maxStepMs: 12 }) - charts({ maxStepMs: 180000 }), 1);
+
         T.eq(
           'one position is named, several are named by the largest share',
           [
