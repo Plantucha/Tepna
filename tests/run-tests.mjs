@@ -3309,6 +3309,7 @@ function readDocs() {
     'dex-badges.css',
     'dex-ui.css',
     'ecgdex-workstation.css',
+    'pulsedex-workstation.css',
     'dex-ui-render.js',
     'ecgdex-night-render.js',
     'ppgdex-night-render.js',

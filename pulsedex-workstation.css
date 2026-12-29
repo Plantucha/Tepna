@@ -104,10 +104,17 @@ body.prv-reviewing:not(.px-review) #kpiGrid::before { content: "Loaded recording
 body.px-review [data-view="home"] > :not(#pulseReviewCard) { display: none !important; }
 body.px-review .topbar .page-sub.ov-only, body.px-review :is([data-view="numbers"], [data-view="quality"]), body.px-review .px-of-rec, body:not(.px-review) .px-of-exp { display: none !important; }
 
+/* One card in a row on paper. The rule stands outside `@media print`, so a chart is measured at its printed width. */
+body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
 @media print {
-  .px-g2, .px-g3 { display: block; }
   .ov-tiles > .ov-tile { break-inside: avoid; }
-  body:not(:has(#dexProfilePanel .org-you)):has(#profileDerived[style*="none"]) :is(#sec-profile, #profilePanel) { display: none !important; }
+  /* Each page starts on a new sheet, so a page with nothing on it does not print. */
+  body:not(:has(#dexProfilePanel .org-you)):has(#profileDerived[style*="none"]) .dx-page[data-view="profile"],
+  .dx-page:has(> #crossNightSectionPx[style*="none"]),
+  .dx-page:has(> #slWT[style*="none"]),
+  body:is(.px-review, :not(.has-data)) .dx-page:is([data-view="hrv"], [data-view="freq"], [data-view="numbers"], [data-view="days"], [data-view="quality"]) { display: none !important; }
+  /* The print title of the page has the same words. */
+  #slKPI, #slANS, #slTbl, #sec-profile { display: none !important; }
   .px-find, #cmpNone, main .btn, main .upload-btn, main button, #profileHeader button { display: none !important; }
   .section-title, #graphWrap > .px-key { break-after: avoid; }
   #slGraph { break-before: page; }

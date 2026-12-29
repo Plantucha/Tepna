@@ -18,3 +18,5 @@ New charts show SDNN and pNN50, the frequency bands, the breathing rate, the cor
 The box for the baseline of several recordings now names the newest recording and the limit that it uses. It gave ±1σ, and the limit is 1.2. When two files do not match, the page no longer says that no second file is open.
 
 The page has a phone layout. No measured value, limit, grade or export changed.
+
+The printed report names each page and starts it on a new sheet. A page with nothing on it does not print.

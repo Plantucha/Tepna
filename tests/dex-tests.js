@@ -87920,6 +87920,43 @@
           );
         else T.skip('PulseDex.src.html', 'its text is not in this runner');
       }
+
+      /* The printed report. The shared page file measures each chart before the print rules apply, and it starts each
+         page on a new sheet. */
+      var sheet = ((env.docs || {})['pulsedex-workstation.css'] || '').replace(/\/\*[\s\S]*?\*\//g, ''),
+        inPrint = sheet.slice(sheet.indexOf('@media print {'));
+      if (!sheet || !page) T.skip('the printed report', 'the style file or the page text is not in this runner');
+      else {
+        T.ok(
+          'print · one card in a row is set outside the print rules, so a chart is measured at its printed width',
+          /(^|\n)body\.dx-paper main :is\(\.px-g2, \.px-g3\) \{ display: block; \}/.test(sheet) && !/\.px-g2, \.px-g3 \{ display/.test(inPrint)
+        );
+        var secs = page.split('<section class="dx-page"').slice(1),
+          keys = {};
+        secs.forEach((s) => {
+          var k = (/data-view="([a-z]+)"/.exec(s) || [])[1];
+          keys[k] = (keys[k] || 0) + (/^[^>]*>\s*<h2 class="dx-print-title">[^<]+<\/h2>/.test(s) ? 1 : 0);
+        });
+        T.eq('print · each page of the menu has one print title', keys, { home: 1, freq: 1, quality: 1, days: 1, hrv: 1, numbers: 1, files: 1, profile: 1 });
+        T.ok(
+          'print · one recording prints no empty sheet for the days',
+          inPrint.indexOf('.dx-page:has(> #crossNightSectionPx[style*="none"])') > 0 &&
+            /<section class="dx-page" data-view="days">[\s\S]{0,160}<div id="crossNightSectionPx" style="display:none">/.test(page)
+        );
+        T.ok(
+          'print · no Welltory file prints no empty sheet',
+          inPrint.indexOf('.dx-page:has(> #slWT[style*="none"])') > 0 &&
+            /<section class="dx-page" data-view="quality">\s*<!--[^>]*-->\s*<div class="section-title" id="slWT" style="display:none">/.test(page)
+        );
+        T.ok('print · an empty profile prints no sheet', /:has\(#profileDerived\[style\*="none"\]\) \.dx-page\[data-view="profile"\]/.test(inPrint));
+        T.ok(
+          'print · with no recording open the pages of a recording do not print',
+          /body:is\(\.px-review, :not\(\.has-data\)\) \.dx-page:is\(\[data-view="hrv"\], \[data-view="freq"\], \[data-view="numbers"\], \[data-view="days"\], \[data-view="quality"\]\) \{ display: none !important; \}/.test(
+            inPrint
+          )
+        );
+        T.ok('print · a page title does not print two times', /#slKPI, #slANS, #slTbl, #sec-profile \{ display: none !important; \}/.test(inPrint));
+      }
     });
 
     group('PulseDex compareIntervalSeries — two signals, one heart (mutation bootstrap)', 'pulsedex-dsp · known-answer · mutation-pinned', function (T) {
@@ -128340,10 +128377,16 @@
         // every hero number in the fleet now carries a badge
         var HEROES = [
           ['hrvdex-render.js', 'HRV Score'],
-          ['pulsedex-overview.js', 'rMSSD'],
           ['oxydex-render.js', 'Recovery Readiness'],
           ['cpapdex-render.js', 'residualAHI']
         ];
+        // PulseDex has no large first card since its look of 2026-12-29: each value stands on a number card.
+        if (S['pulsedex-overview.js'])
+          T.ok(
+            '§21 · each number card of pulsedex-overview.js passes its own label to the badge',
+            /window\.DexParts\.tile\(icon, name, k\.l, v, /.test(S['pulsedex-overview.js']),
+            'a card with no badge label'
+          );
         HEROES.forEach(function (h) {
           var src = S[h[0]];
           if (!src) return;
@@ -152790,6 +152833,7 @@
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
         'eegdex-render.js',
         'eegdex-night-render.js',
+        'pulsedex-look-render.js',
         'dex-ui-render.js',
         'dex-parts-render.js',
         'dex-timeline-render.js',
@@ -152852,6 +152896,15 @@
           'a number card': /tile\(ic, name, label, f\.v, f\.u, /,
           'a row of a card': /<div class="eg-line"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}/,
           'the label of a lane': /name: 'Spindles', unit: 'in this epoch', ev: 'Spindles'/
+        },
+        'pulsedex-overview.js': {
+          'a number card': /window\.DexParts\.tile\(icon, name, k\.l, v, /,
+          'a row of the summary': /<div class="px-row"><span>\$\{name\} \$\{evBadge\(l\)\}/,
+          'a limit of the reading': /`\$\{evBadge\('Artifacts'\)\} The app corrected /
+        },
+        'pulsedex-look-render.js': {
+          'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
+          'a row of a card': /<div class="px-row"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}<\/span>/
         },
         'ecgdex-hrv-render.js': {
           'a row of the table': /if \(q\.badge\) name\.append\(' ', q\.badge\.cloneNode\(true\)\);/,
