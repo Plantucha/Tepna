@@ -1003,6 +1003,7 @@ function readSources() {
     'verdict.js',
     'night-seal.js',
     'glucodex-render.js',
+    'glucodex-pages-render.js',
     'glucodex-app.js',
     'glucodex-fusion.js',
     'cpapdex-render.js',

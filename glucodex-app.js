@@ -169,6 +169,7 @@ import './glucodex-profile.js';
   function runPipeline(parsed, fileName) {
     clearAlerts();
     LASTPARSED = parsed;
+    document.body.classList.add('is-loading');
     setTimeout(() => {
       let r;
       try {
@@ -177,6 +178,7 @@ import './glucodex-profile.js';
         showErr(err.message || String(err));
         progress(0, '');
         $('prog').classList.remove('show');
+        document.body.classList.remove('is-loading');
         return;
       }
       RESULT = r;
@@ -191,8 +193,10 @@ import './glucodex-profile.js';
         }
       }
       r.events = r.events.concat(FUSION && FUSION.events ? FUSION.events : []);
+      document.body.classList.add('has-data'); // before the pages draw: a chart measures its place
+      document.body.dataset.source = r.source === 'synthetic' ? 'synthetic' : 'file';
       renderAll(r);
-      document.body.classList.add('has-data');
+      document.body.classList.remove('is-loading');
       $('mealCard').style.display = 'block';
       $('exportBar').classList.add('show');
       showOK(
@@ -353,6 +357,7 @@ import './glucodex-profile.js';
     return {
       mean: read(gly, 'mean'),
       gmi: read(gly, 'gmi'),
+      gmiDays: read(gly, 'gmiDays').v,
       cv: read(gly, 'cv'),
       tir: range('tir', 'tir_70to180'),
       below: sum(range('tbr1', 'tbr1_54to69'), range('tbr2', 'tbr2_under54')),
@@ -398,7 +403,9 @@ import './glucodex-profile.js';
     h +=
       '<div class="grv-imp">Mean ' +
       _gesc(nv(fig.mean)) +
-      ' mg/dL \u00b7 GMI ' +
+      ' mg/dL \u00b7 ' +
+      _gesc(gmiLabel(fig)) +
+      ' ' +
       _gesc(nv(fig.gmi)) +
       '% \u00b7 TIR ' +
       _gesc(nv(fig.tir)) +
@@ -407,7 +414,7 @@ import './glucodex-profile.js';
       '%. Rendered from the export\u2019s stored glycemic summary \u2014 no re-analysis of the raw trace.</div>';
     var kpis = [
       ['Mean glucose', fig.mean, 'mg/dL'],
-      ['GMI', fig.gmi, '%'],
+      [gmiLabel(fig), fig.gmi, '%'],
       ['Time in Range', fig.tir, '% (70\u2013180)'],
       ['Time Below', fig.below, '% (<70)'],
       ['Time Above', fig.above, '% (>180)'],
@@ -554,6 +561,12 @@ import './glucodex-profile.js';
       '<br>' +
       r.pctActive +
       '% sensor active';
+    drawPages();
+  }
+
+  /* The pages of the menu: cards, charts and tables from the finished result. */
+  function drawPages() {
+    if (RESULT && window.GluPages) window.GluPages.render(RESULT, { meals: MEALS });
   }
 
   /* `stepMin` is the GRID step (the cell spacing), never the measured cadence: both figures below
@@ -1189,6 +1202,7 @@ import './glucodex-profile.js';
           renderFusion(RESULT);
           renderGanglior(RESULT);
           renderTable(RESULT);
+          drawPages();
           showOK('Fusion computed — autonomic-risk vector vs glycemic variability cross-validated.');
         } catch (err) {
           showErr('Fusion failed: ' + (err.message || err));
@@ -1573,13 +1587,14 @@ import './glucodex-profile.js';
     ];
     window.__summaryRows = rows; // structured source for the tidy CSV export (not a DOM scrape)
     $('tblBody').innerHTML = rows
-      .map(
-        ([m, v, u, nr, s, n, reg]) => `<tr>
-    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(reg || m)}${escapeHTML(m)}</td>
+      .map(([m, v, u, nr, s, n, reg]) => {
+        const w = window.GluPages ? window.GluPages.shown(m, s, n) : { name: m, note: n }; // words of the page only; the file keeps the row
+        return `<tr>
+    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(reg || m)}${escapeHTML(w.name)}</td>
     <td class="${s}">${v == null ? '—' : v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
     <td class="${s}">${{ ok: '✅ Good', warn: '⚠️ Watch', bad: '❌ Concern', neutral: '—' }[s] || s}</td>
-    <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${n}</td></tr>`
-      )
+    <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${w.note}</td></tr>`;
+      })
       .join('');
     $('tblWrap').classList.add('show');
     $('slTbl').style.display = 'flex';
@@ -1681,6 +1696,8 @@ import './glucodex-profile.js';
   function resetAll() {
     VIEW_SEQ = ++SEQ;
     document.body.classList.remove('has-data');
+    delete document.body.dataset.source;
+    if (window.GluPages) window.GluPages.clear();
     RESULT = null;
     ECGJSON = null;
     FUSION = null;
@@ -1739,6 +1756,7 @@ import './glucodex-profile.js';
     renderKPI(RESULT);
     if (RESULT.fusion) renderFusion(RESULT);
     renderTable(RESULT);
+    drawPages();
   }
 
   // ── meal markers ───────────────────────────────────────────────────────────────
@@ -1820,7 +1838,14 @@ import './glucodex-profile.js';
     if (r.fusion) renderFusion(r);
     renderGanglior(r);
     renderTable(r);
+    // a calibration or a leveled session moves these blocks too
+    renderContext(r);
+    renderSensor(r);
+    renderQuality(r);
+    renderAGP(r);
+    renderDaily(r);
     if (SCOPE) SCOPE.setData(r);
+    drawPages();
     if (silent === true) {
       if (r.calib && r.calib.applied)
         showOK('Calibrated to lab A1c — trace shifted ' + (r.calib.appliedOffset > 0 ? '+' : '') + r.calib.appliedOffset + ' mg/dL to match your lab-implied average glucose.');

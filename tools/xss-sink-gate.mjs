@@ -443,6 +443,12 @@ export const ALLOW = [
       "the one sink helper (_sqSet) for the signal-quality table card. The builder is sqTable in sq-table.js, and it interpolates the \u00a73 fact labels, the node's own pre-stated reason strings and numbers through _sqNum. EEGDex is the first adopter whose channel label and physical unit come out of a FILE rather than out of the repo, and sq-table.js escapes both through _sqEsc (dex-escape.js), which EEGDex.html carries. The only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key."
   },
   {
+    file: 'glucodex-pages-render.js',
+    match: 'host.innerHTML = html',
+    reason:
+      "the file's one sink helper (put). A name that comes from the reader or from a file (a meal, a food note, a word of the ECGDex file) goes through esc() first; the leg 'a meal name from the reader is text, not HTML' holds it. The other values are numbers, clock times and fixed words, and the only raw markup is MetricRegistry.badge() output via ev() and the shared parts."
+  },
+  {
     file: 'eegdex-render.js',
     match: 'el.innerHTML = html',
     reason:

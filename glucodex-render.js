@@ -37,6 +37,10 @@ window.evBadge = evBadge;
   const C = { teal: '#3DE0D0', blue: '#58A6FF', green: '#39D98A', amber: '#FFB84D', red: '#FF6B7A', purple: '#a78bfa', grid: 'rgba(255,255,255,.07)', axis: 'rgba(255,255,255,.14)', dim: '#6F8096' };
   // TIR band fills (consensus AGP colours, mapped into the ANS palette)
   const BAND = { vlow: '#B0454E', low: '#FF6B7A', tir: '#39D98A', high: '#FFB84D', vhigh: '#E08A3C' };
+  /* The trace explorer on a white page: the same zones in darker ink, so the line and its axis can be read.
+     Screen colors only, and a fill keeps the consensus color. */
+  const INK = { ...C, teal: '#0B6B60', dim: '#4A5B70', grid: 'rgba(20,40,60,.10)' };
+  const INK_BAND = { ...BAND, vlow: '#8E1F2B', low: '#C22F3E', high: '#965A00', vhigh: '#7A3E00' };
   const CUT = { vlow: 54, low: 70, high: 180, vhigh: 250 };
 
   // ── GluDisp — read-only DISPLAY-unit layer (DEEP-AUDIT-FIXES §3 · executes DEEP-AUDIT-FINDINGS
@@ -385,6 +389,8 @@ window.evBadge = evBadge;
     }
     draw() {
       if (!this.data && !this.gV) return;
+      const ink = this.light ? INK : C,
+        line = this.light ? INK_BAND : BAND;
       const ctx = this.ctx,
         W = this.canvas.width,
         H = this.canvas.height,
@@ -430,7 +436,7 @@ window.evBadge = evBadge;
       ctx.setLineDash([]);
 
       // y labels
-      ctx.fillStyle = C.dim;
+      ctx.fillStyle = ink.dim;
       ctx.font = 10 * dpr + 'px IBM Plex Mono, monospace';
       ctx.textAlign = 'right';
       for (const v of [54, 70, 180, 250]) {
@@ -448,12 +454,13 @@ window.evBadge = evBadge;
       const _sd = new Date(secStart),
         _step = tickMin * 60000;
       const _mid = Date.UTC(_sd.getUTCFullYear(), _sd.getUTCMonth(), _sd.getUTCDate());
+      let labelEnd = 0;
       for (let tm = _mid + Math.ceil((secStart - _mid) / _step) * _step; ; tm += _step) {
         const cell = (tm - this.gT[0]) / (this.cad * 60000);
         if (cell > start + span) break;
         if (cell < start) continue;
         const x = sxCell(cell);
-        ctx.strokeStyle = C.grid;
+        ctx.strokeStyle = ink.grid;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, padT);
@@ -464,7 +471,11 @@ window.evBadge = evBadge;
           spanMin > 1440
             ? d.getUTCMonth() + 1 + '/' + d.getUTCDate() + (tickMin >= 360 ? ' ' + String(d.getUTCHours()).padStart(2, '0') + 'h' : '')
             : String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
-        ctx.fillStyle = C.dim;
+        ctx.fillStyle = ink.dim;
+        // a label that would touch its neighbour stays away; its grid line stays
+        const half = ctx.measureText(lbl).width / 2;
+        if (x - half < labelEnd || x + half > W) continue;
+        labelEnd = x + half + 6 * dpr;
         ctx.fillText(lbl, x, H - 6 * dpr);
       }
 
@@ -510,7 +521,7 @@ window.evBadge = evBadge;
       ctx.lineJoin = 'round';
       let pen = false,
         prevCol = null;
-      const colOf = (v) => (v < CUT.vlow ? BAND.vlow : v < CUT.low ? BAND.low : v <= CUT.high ? C.teal : v <= CUT.vhigh ? BAND.high : BAND.vhigh);
+      const colOf = (v) => (v < CUT.vlow ? line.vlow : v < CUT.low ? line.low : v <= CUT.high ? ink.teal : v <= CUT.vhigh ? line.high : line.vhigh);
       /* R1 · a wide view draws the LOWEST and the HIGHEST cell of each bucket, never each k-th cell. A
          stride dropped the cells between two drawn cells, so a short low was absent from the trace at a
          part of the pan positions. A bucket sits on the absolute cell index, so a pan does not change the
