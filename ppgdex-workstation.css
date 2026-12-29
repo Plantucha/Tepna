@@ -41,7 +41,7 @@ body[data-dx="pulse"] #puNight { order: -1; }
 .pp-top { margin-bottom: 20px; }
 
 /* A block with no content takes no room. */
-:is(#ppId, #ovTiles, #hvTiles, #puTiles, #quTiles, #cnTiles, #cnCharts, #hvMore, #nightTl, #hvNight, #puNight, #quNight, #sumNight, #sumHrv, #sumPulse, #sumQuality):empty { display: none; }
+:is(#ppId, #ovTiles, #hvTiles, #puTiles, #quTiles, #cnTiles, #cnCharts, #hvMore, #nightTl, #hvNight, #puNight, #quNight, #sumNight, #sumHrv, #sumPulse, #sumQuality, #sumNights):empty { display: none; }
 
 /* The charts of a page share one grid, so two cards stand side by side and touch no other row. */
 .pp-charts { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
@@ -132,6 +132,7 @@ body[data-dx="pulse"] #puNight { order: -1; }
 :is(.pp-sumt, #_) th { width: 22%; padding-left: 10px; color: var(--text); font-weight: 600; }
 :is(.pp-sumt, #_) td:last-child { width: 190px; }
 :is(.pp-sumt, #_) tr.lim th { box-shadow: inset 3px 0 0 var(--amber); }
+#sumNights td .ev { margin: 0 0 0 5px; }
 .pp-w { display: inline-block; padding: 2px 8px; border: 1px solid currentColor; border-radius: 5px; font-size: 12px; white-space: nowrap; }
 .pp-w.t { color: var(--teal); }
 .pp-w.b { color: var(--blue); }

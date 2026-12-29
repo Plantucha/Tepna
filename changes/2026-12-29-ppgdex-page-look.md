@@ -18,3 +18,4 @@ PpgDex has the shared page look: Whole Night, HR Variability, Pulse & Movement, 
 - The pages have a layout for a phone and for print.
 - Long technical texts stand in fold-outs with a title. Print opens each fold-out.
 - The perfusion chart takes no point from a window with fewer than four clean pulses.
+- Across Nights ends with a summary made from the existing results.

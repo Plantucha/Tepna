@@ -217237,6 +217237,106 @@
       );
     });
 
+    /* The summary of the recordings together (Tern #30881). It writes sentences from the result of the real
+       cross engine over made-up series, and it calculates no value. */
+    group('PpgDex Across Nights — each sentence of the summary carries the value of its card', 'ppgdex · nights · summary', function (T) {
+      var js = (env.sources || {})['ppgdex-night-render.js'] || '',
+        CN = env.PPGCross;
+      T.ok('control · the script and the cross engine were read', js.length > 5000 && !!CN && !!env.PPGProfile);
+      if (!js || !CN || !env.DexTimeline || !env.DexParts || !env.PPGProfile) return;
+      function load(src) {
+        var w = { DexTimeline: env.DexTimeline, DexParts: env.DexParts, PPGProfile: env.PPGProfile, CrossNightEnvelope: env.CrossNightEnvelope, evBadge: (k) => '[' + k + ']' };
+        new Function('window', 'document', 'MutationObserver', src)(w, { getElementById: () => null, addEventListener: () => {}, body: null }, function () {
+          this.observe = () => {};
+        });
+        return w.PPGNight;
+      }
+      var DAY = 864e5,
+        T0 = Date.UTC(2026, 0, 11);
+      var UP = [28, 29, 30, 31, 32, 33, 40],
+        FLAT = [50, 52, 49, 51, 50, 52, 50.5];
+      function facts(n, dated) {
+        return [
+          ['rMSSD', 'ms', 'up', UP],
+          ['Pulse rate', 'bpm', 'down', FLAT]
+        ].map(function (m) {
+          var st = CN.crossNight(
+            m[3].slice(0, n).map((v, i) => ({ x: i, t: dated === false ? null : T0 + i * DAY, v: v, w: 1 })),
+            { good: m[2] }
+          );
+          var z = st.zLatest == null ? '—' : (st.zLatest > 0 ? '+' : '−') + Math.abs(st.zLatest) + 'σ';
+          return { name: m[0], label: m[0], unit: m[1], st: st, own: st.zLatest != null, z: z };
+        });
+      }
+      function rows(src, n, list, more) {
+        var html = load(src).nightsSummary(Object.assign({ n: n, dates: ['11 Jan', '17 Jan'], undated: 0, asked: 2, limit: 1.2, facts: list }, more));
+        var out = {};
+        html.replace(/<th scope="row">([^<]*)<\/th><td>(.*?)<\/td><td><span[^>]*>([^<]*)</g, function (_, a, b, c) {
+          out[a] = b + ' {' + c + '}';
+          return '';
+        });
+        return out;
+      }
+      var NAMES = 'Recordings|Newest recording|Trend|First and second half|Important limitations';
+
+      var seven = facts(7),
+        r = rows(js, 7, seven),
+        up = seven[0].st;
+      T.ok(
+        'control · the made-up series has a far value, a trend and a shift',
+        up.zLatest >= 1.2 && up.trendLabel === 'improving' && up.ci[0] > 0 && Math.abs(seven[1].st.zLatest) < 1.2,
+        JSON.stringify(up)
+      );
+      T.eq('seven recordings · the five rows stand in order', Object.keys(r).join('|'), NAMES);
+      T.eq('seven · recordings', r.Recordings, '7 recordings from 11 Jan to 17 Jan. {Measured}');
+      T.eq(
+        'seven · the newest recording takes the text of its card',
+        r['Newest recording'],
+        env.PPGProfile.baselineText(1, 1.2, 2) + ' rMSSD [rMSSD] is ' + seven[0].z + ' from the mean of the 6 recordings before. {Estimated}'
+      );
+      T.eq(
+        'seven · the trend',
+        r.Trend,
+        'rMSSD [rMSSD] went up over these recordings (Mann–Kendall ' + (up.p > 0 ? 'p = ' + up.p : 'p &lt; 0.001') + '). The other number shows no clear trend. {Estimated}'
+      );
+      T.eq('seven · the two halves', r['First and second half'], 'rMSSD [rMSSD] shifted by +' + up.deltaHalves + ' ms. The 95 % range of this shift does not include 0. {Estimated}');
+
+      r = rows(js, 5, facts(5), { asked: 3 });
+      T.eq('five · the trend counts the number with too few values', (/1 number has .*$/.exec(r.Trend) || [r.Trend])[0], '1 number has too few values. {Estimated}');
+      T.eq('five · the halves need seven', r['First and second half'], 'This comparison needs seven recordings with a value. {Not measured}');
+      r = rows(js, 3, facts(3));
+      T.eq('three · a trend needs four', r.Trend, 'A trend needs four recordings with a value. {Not measured}');
+      T.ok('three · the newest recording has a comparison', / \{Estimated\}$/.test(r['Newest recording']), r['Newest recording']);
+
+      /* A falling number of which a rise is the good direction: the word comes from the sign, not from the grade. */
+      var down = facts(7);
+      down[0].st = CN.crossNight(
+        UP.map((v, i) => ({ x: i, t: T0 + i * DAY, v: 80 - v, w: 1 })),
+        { good: 'up' }
+      );
+      r = rows(js, 7, down);
+      T.ok('a falling number went down', /^rMSSD \[rMSSD\] went down /.test(r.Trend) && !/improving|declining/.test(r.Trend), r.Trend);
+
+      r = rows(js, 2, []);
+      T.eq('no answer · each row stays', Object.keys(r).join('|'), NAMES);
+      T.eq('no answer · the newest recording gives its reason', r['Newest recording'], env.PPGProfile.baselineText(0, 1.2, 0) + ' {Not measured}');
+      T.ok('no answer · the two tests are not measured', /\{Not measured\}$/.test(r.Trend) && /\{Not measured\}$/.test(r['First and second half']), JSON.stringify(r));
+
+      var loose = facts(7, false);
+      r = rows(js, 7, loose, { dates: [], undated: 7 });
+      T.eq('no date · recordings', r.Recordings, '7 recordings. 7 have no date. {Measured}');
+      T.ok('no date · the trend names the cause', /^The order of the recordings is not known: a start time is absent\. \{Not measured\}$/.test(r.Trend), r.Trend + ' / ' + JSON.stringify(loose[0].st));
+
+      [
+        ['a direction from the grade', "f.st.tau > 0 ? 'up' : 'down'", "f.st.trendLabel === 'improving' ? 'down' : 'up'", 'Trend'],
+        ['a far value that is lost', 'Math.abs(f.st.zLatest) >= x.limit', 'false', 'Newest recording'],
+        ['a shift whose range includes 0', 'f.st.ci[0] > 0 || f.st.ci[1] < 0', 'true', 'First and second half']
+      ].forEach(function (p) {
+        var bad = js.replace(p[1], p[2]);
+        T.ok('PLANT · ' + p[0] + ' is found', bad !== js && rows(bad, 7, seven)[p[3]] !== rows(js, 7, seven)[p[3]]);
+      });
+    });
+
     /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is
        display only, so these legs run its pure parts on a made-up night and read its text for the rest. */
     group('ECGDex Whole Night — the time cursor, the hatched stretches and the lane links', 'ecgdex · night · timeline · hatch', function (T) {

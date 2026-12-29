@@ -1745,6 +1745,7 @@ import { PPGUI } from './ppgdex-render.js';
     const newestMs = window.PPGProfile.newestStamp(list);
     let ownZ = 0,
       based = 0;
+    const facts = [];
     metrics.forEach((m) => {
       const series = weightedList.map((s, i) => ({ x: i, t: s.t0Ms, v: m.get(s), w: cov[i] })).filter((p) => p.v != null && isFinite(p.v));
       if (series.length < 2) {
@@ -1799,6 +1800,7 @@ import { PPGUI } from './ppgdex-render.js';
       );
       const zOwn = st.zLatest != null && newestMs != null && series[series.length - 1].t === newestMs;
       if (zOwn) ownZ++;
+      facts.push({ name: m.name || m.label, label: m.label, unit: m.unit, st, own: zOwn, z: zText });
       if (st.n >= 3) based++;
       if (zOwn && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
         headline.push(
@@ -1842,6 +1844,17 @@ import { PPGUI } from './ppgdex-render.js';
     const _tcNote = _tc && _tc.basis ? ` · the slope rides each session's <b>host</b> stamp (<code>${_tc.basis}</code>)${_tcRefused}${_tcNoTb}${_tcUnread}` : '';
     $('crossNightNote').innerHTML =
       `${list.length} sessions over ${_pgNightSpan(list)}. The change each day is the slope of a straight line through the nights. <b>Mann–Kendall</b> (τ, p) tests for a trend. The <b>σ value</b> tells how far the newest recording is from the mean of the recordings before. Each recording has the weight of its usable signal${unweighted ? ` · ${unweighted} of ${list.length} sessions are left out of the trend, because they have no usable signal value` : ''}${_tcNote}. ECGDex and OxyDex use the same method.`;
+    if ($('sumNights') && window.PPGNight) {
+      const dated = list.filter((s) => Number.isFinite(s.t0Ms));
+      window.PPGNight.nights({
+        n: list.length,
+        dates: dated.length ? [_pgDay(dated[0].t0Ms), _pgDay(dated[dated.length - 1].t0Ms)] : [],
+        undated: list.length - dated.length,
+        asked: metrics.length,
+        limit: DexKernel.K.Z_HEADLINE,
+        facts
+      });
+    }
   }
   function trendColor(label, good) {
     if (label === 'improving') return UI.COLORS.green;
