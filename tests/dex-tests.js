@@ -177035,6 +177035,8 @@
         'cpapdex-fusion.js': 'CpapFusion',
         'glucodex-fusion.js': 'GLUFUSION',
         'ecgdex-morph.js': 'ECGMorph',
+        'ecgdex-busit.js': 'ECGBusit',
+        'ecgdex-klopytat.js': 'ECGKlopytat',
         'ppgdex-morph.js': 'PPGMorph',
         'integrator-dsp.js': 'IntegratorDSP',
         'integrator-tch.js': 'IntegratorTCH',
@@ -222635,7 +222637,13 @@
       /* 2 · An interval or an AF screen inside its range has no green. A warning keeps its colour. */
       var NOGREEN = new Function((app.match(/const noGreen = [^\n]*/) || ['var noGreen = String;'])[0] + ' return noGreen;')();
       T.eq('2 · the green goes away and each other class stays', ['ok', 'warn', 'bad', 'neutral'].map(NOGREEN), ['neutral', 'warn', 'bad', 'neutral']);
-      T.eq('2 · each map of the AF screen is neutral for Clear', [(app.match(/'no-af': 'neutral'/g) || []).length, (app.match(/'no-af': 'ok'/g) || []).length], [3, 0]);
+      /* The render file holds the one map, and each place of the app reads it through UI.afView. */
+      var rend = String((env.sources || {})['ecgdex-render.js'] || '');
+      T.eq(
+        '2 · the one map of the AF screen is neutral for Clear, and the app has no map of its own',
+        [(rend.match(/'no-af':[^\n]*sev: 'neutral'/g) || []).length, (rend.match(/'no-af':/g) || []).length, (app.match(/'no-af':/g) || []).length],
+        [1, 1, 0]
+      );
       T.ok('2 · the interval cells, the QTc card and the two QTc rows use it', (app.match(/noGreen\(/g) || []).length >= 4, String((app.match(/noGreen\(/g) || []).length));
 
       /* 3 · A night chart has the time of day. A short recording, and one with no start time, keep the elapsed time. */
