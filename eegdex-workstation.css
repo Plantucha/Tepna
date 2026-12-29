@@ -1,0 +1,139 @@
+/*
+ * eegdex-workstation.css — the parts of the look that only EEGDex has.
+ * Copyright 2026 Michal Planicka
+ * The frame, the menu, the cards and the colors are in dex-ui.css. The page loads this sheet AFTER it, so a
+ * rule here wins.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ── One page at a time: each selector names one page of the menu ── */
+@media screen {
+  body[data-dx="home"] [data-view]:not([data-view~="home"]):not(#_),
+  body[data-dx="stages"] [data-view]:not([data-view~="stages"]):not(#_),
+  body[data-dx="spectrum"] [data-view]:not([data-view~="spectrum"]):not(#_),
+  body[data-dx="waves"] [data-view]:not([data-view~="waves"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="model"] [data-view]:not([data-view~="model"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_) { display: none !important; }
+}
+
+/* ── Two lane colors that the shared time line does not name ── */
+.tl-plot.c-green { --c: var(--green); }
+.tl-plot.c-amber { --c: var(--amber); }
+.tl-plot.c-green .l { stroke: var(--green); }
+.tl-plot.c-amber .l { stroke: var(--amber); }
+.tl-plot.c-green .a { fill: var(--green); }
+.tl-plot.c-amber .a { fill: var(--amber); }
+
+/* ── Blocks ── */
+.eg-tl:empty, .eg-note:empty, .eg-gap:empty { display: none; }
+.eg-main { grid-template-columns: minmax(0, 1fr) 372px; }
+.eg-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 20px; align-items: start; }
+.eg-two > .card, .eg-two > div > .card { margin: 0; min-width: 0; }
+.eg-two > div { min-width: 0; }
+.eg-two > div > .card + .card { margin-top: 16px; }
+.eg-gap { margin-bottom: 20px; }
+.ov-tiles.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.eg-side { margin-top: 8px; color: var(--text3); font-size: 11px; line-height: 1.6; }
+.eg-nt { margin: 10px 0 0; color: var(--text3); font-size: 12px; line-height: 1.5; }
+
+body[data-dx="spectrum"] .eg-main { grid-template-columns: minmax(0, 1fr); }
+/* The number card above says the same total. */
+body[data-dx="spectrum"] #egSpectroCard > .eg-row { display: none; }
+.eg-main { align-items: start; }
+.eg-main .card-h, .eg-two .card-h { flex-wrap: wrap; }
+.eg-note, #egStatusHere { margin: 0 0 14px; }
+.eg-note > p { margin: 0 0 6px; }
+
+/* A block of the earlier page: its title and its card are one card here. A block with no answer has no box. */
+.eg-block { min-width: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius, 10px); background: var(--surface); }
+.eg-block:has(> .card[style*="none"]), body:not(.has-data) .eg-block { display: none; }
+main .eg-block > .section-title { flex-wrap: wrap; margin: 0 0 12px; }
+main .eg-block .chart-note { margin-bottom: 8px; }
+main .eg-block > .card { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.dx-page > .eg-block { margin-bottom: 20px; }
+.eg-more { margin: 4px 0 20px; }
+main .eg-more.how { max-width: none; font-size: 12px; }
+main .eg-more > summary { width: auto; white-space: normal; }
+#stagesSim { margin-bottom: 10px; }
+.eg-more > .eg-block { margin-top: 12px; }
+
+/* ── The rows of the earlier tables: name, number, then the reason below ── */
+main .eg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; color: var(--text2); }
+main .eg-row > b { color: var(--text); text-align: right; }
+main .eg-row > .kpi-sub { grid-column: 1 / -1; margin: 0; color: var(--text3); }
+
+/* ── The number cards of the earlier page and the Signal-Quality Table stand beside each other ── */
+#egKpiGrid, main .sq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+main .sq-grid > .kpi, #egKpiGrid > .kpi { margin: 0; }
+.sq-scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin: 10px 0 12px; }
+.sq-scope { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); }
+.sq-scope-k, .sq-note-k { display: block; color: var(--text2); font-size: 12px; font-weight: 600; }
+.sq-scope-p, .sq-why { max-width: 92ch; margin: 6px 0 0; color: var(--text3); font-size: 12px; line-height: 1.5; }
+.sq-val-abs, .sq-sc-r, .sq-sub-ch { color: var(--text3); }
+.sq-notes { margin-top: 14px; }
+.sq-note-row { margin: 0 0 10px; }
+.sq-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.sq-sc-h { color: var(--text2); font-size: 13px; font-weight: 600; }
+.sq-sc-h .ev { margin-right: 6px; }
+
+/* ── The model page is text to read ── */
+main [data-view="model"] .chart-note { max-width: 110ch; color: var(--text2); font-size: 13px; font-style: normal; line-height: 1.6; }
+
+/* ── Rows and small tables of the new cards ── */
+.eg-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
+.eg-line small { display: block; color: var(--text3); font-size: 12px; line-height: 1.35; }
+.eg-line b { flex: none; color: var(--text); white-space: nowrap; }
+.eg-apart { margin-top: 14px; }
+.eg-key { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; }
+.eg-stk { display: flex; height: 14px; margin: 4px 0; overflow: hidden; border-radius: 4px; background: var(--surface3); }
+.eg-stk i { height: 100%; }
+.eg-dash { display: inline-block; width: 22px; margin-right: 6px; border-top: 2px dashed var(--amber); vertical-align: middle; }
+.eg-tb, .eg-mx { width: 100%; border-collapse: collapse; color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; }
+main :is(.eg-tb, .eg-mx) td:nth-child(n) { color: var(--text); font-size: 13px; font-weight: 500; }
+main :is(.eg-tb, .eg-mx) tbody th { border: 0; font-size: 13px; }
+main .eg-tb .eg-strip td { border: 0; }
+.eg-tb :is(th, td), .eg-mx :is(th, td) { padding: 7px 4px; text-align: right; white-space: nowrap; }
+.eg-tb :is(th, td):first-child, .eg-mx th:first-child { text-align: left; }
+.eg-tb th, .eg-mx th { color: var(--text2); font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; background: none; }
+.eg-tb tbody tr:not(.eg-strip) { border-top: 1px solid var(--border); }
+.eg-tb .eg-strip td { padding: 0 0 8px; }
+.eg-tb .eg-key { margin-right: 4px; }
+.eg-mx { border-collapse: separate; border-spacing: 4px; }
+.eg-mx td, .eg-mx thead th:not(:first-child) { text-align: center; }
+.eg-mx td { border-radius: 4px; }
+.eg-den { padding: 9px 0 2px; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
+.eg-den > div:first-child { display: flex; justify-content: space-between; gap: 12px; }
+.eg-den small { color: var(--text3); font-size: 12px; }
+.eg-den b { color: var(--text); }
+.eg-ax { display: flex; justify-content: space-between; color: var(--text3); font-size: 12px; }
+main .eg-pow { display: block; width: 100%; height: auto; }
+.eg-pow text { fill: var(--text3); font-size: 11px; }
+.eg-pow text.v { fill: var(--text); font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+
+/* ── All Numbers: one row for each number, with its series ── */
+.eg-an { display: grid; grid-template-columns: minmax(0, 200px) 112px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
+.eg-an > b { color: var(--text); text-align: right; overflow-wrap: anywhere; }
+.eg-an small { display: block; color: var(--text3); font-size: 12px; line-height: 1.35; }
+.eg-an .eg-sp { position: relative; height: 26px; min-height: 0; border: 0; background: none; }
+
+@media (max-width: 1100px) {
+  .eg-main, .eg-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  /* Nine clock times do not fit below a phone chart: each second one stays. */
+  .tl-rule .tl-plot > span:nth-of-type(even) { visibility: hidden; }
+  .sq-scopes { grid-template-columns: minmax(0, 1fr); }
+  #egKpiGrid, main .sq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-tiles.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .eg-block { padding: 14px 12px; }
+  .eg-an { grid-template-columns: minmax(0, 1fr) auto; }
+  .eg-an > div { grid-column: 1 / -1; }
+  .eg-tb :is(th, td), .eg-mx :is(th, td) { padding: 7px 2px; font-size: 12px; }
+  .eg-mx { border-spacing: 2px; }
+}
+@media print {
+  .ov-tile, .eg-an, .eg-line, .tl-counts { break-inside: avoid; }
+  .eg-more:not([open]), body.has-data [data-view="files"], .tl-head button { display: none !important; }
+}

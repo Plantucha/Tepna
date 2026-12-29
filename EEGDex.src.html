@@ -55,6 +55,8 @@
 .eg-row:first-child{border-top:0}
 .eg-empty{color:var(--text2);font-size:13px;padding:26px;text-align:center}
 </style>
+<link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="eegdex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Raw EEG → band powers, hypnogram, sleep architecture. EEGDex is the local EEG analyzer for Muse: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/EEGDex">
@@ -80,93 +82,225 @@
     <p>Part of <strong>Tepna — the Dex Suite</strong> · Apache-2.0 · Personal self-quantification, not a medical device.</p>
   </div>
 </noscript>
-<button id="themeBtn" class="theme-toggle">☀️ Light</button>
-
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol><symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.500 9a1.500 1.500 0 100 3 1.500 1.500 0 000-3"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 11v6M12 7.500v.1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol></svg>
 <div class="app-shell">
+
   <aside class="sidebar">
-    <div class="sidebar-logo">EEGDex</div>
+    <div class="logo">
+      <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 50 C22 26 30 74 38 50 C44 34 50 66 56 50 C64 30 72 70 86 50"/></svg></div>
+      <div>
+        <div class="logo-title">EEGDex</div>
+        <div class="logo-sub">v1.0 · Tepna</div>
+      </div>
+    </div>
     <hr class="sidebar-logo-rule">
-    <nav class="sb-nav">
-      <a class="sb-item" href="#sec-input">📁 EEG Input</a>
+
+    <nav class="dx-nav" aria-label="Pages" data-home="home" data-files="files" data-print="Night report">
+      <div class="sec-label" id="dxg-night">This Night</div>
+      <ul aria-labelledby="dxg-night">
+        <li><a class="dx-item" data-page="home" href="#nightTl"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
+        <li><a class="dx-item" data-page="stages" href="#stagesTl"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg><span>Sleep Stages</span></a></li>
+        <li><a class="dx-item" data-page="spectrum" href="#spectrumTl"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg><span>Spectrum</span></a></li>
+        <li><a class="dx-item" data-page="waves" href="#wavesTl"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Slow Waves &amp; Spindles</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-numbers">Numbers</div>
+      <ul aria-labelledby="dxg-numbers">
+        <li><a class="dx-item" data-page="numbers" href="#egAll"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>All Numbers</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-quality">Can I Trust It?</div>
+      <ul aria-labelledby="dxg-quality">
+        <li><a class="dx-item" data-page="quality" href="#qualityTl"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Signal Quality</span></a></li>
+        <li><a class="dx-item" data-page="model" data-always href="#modelText"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>Model &amp; Limits</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-files">Setup</div>
+      <ul aria-labelledby="dxg-files">
+        <li><a class="dx-item" data-page="files" data-always href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+      </ul>
     </nav>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#egKPI">📊 Key Metrics</a>
-      <a class="sb-item" href="#egHypno">🌙 Hypnogram</a>
-      <a class="sb-item" href="#egBands">🌊 Spectral Bands</a>
-      <a class="sb-item" href="#egQuality">🛡 Signal Quality</a>
-    </nav>
+
+    <div class="side-foot">
+      <div class="loaded-card ov-only">
+        <div class="status-pill"><span class="sdot"></span>&nbsp;<span id="egSideName">Night loaded</span></div>
+        <div class="eg-side" id="egSideInfo"></div>
+      </div>
+      <div class="dx-legend" aria-label="How sure is a number?">
+        <div class="sec-label">How sure is a number?</div>
+        <span><i class="ev ev-measured"></i>measured</span>
+        <span><i class="ev ev-validated"></i>validated</span>
+        <span><i class="ev ev-emerging"></i>emerging</span>
+        <span><i class="ev ev-experimental"></i>experimental</span>
+        <span><i class="ev ev-heuristic"></i>rule of thumb</span>
+      </div>
+      <div class="dx-example">Not a recording</div>
+    </div>
   </aside>
 
-  <!-- STICKY EXPORT BAR -->
-  <div id="exportBar">
-    <span class="eb-label">Export</span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-json" type="button" id="egExport" disabled>⬇ JSON</button>
+  <nav class="mobile-nav" aria-label="Pages">
+    <div class="mobile-nav-items">
+      <a class="mobile-nav-item" data-page="home" href="#nightTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Night</a>
+      <a class="mobile-nav-item" data-page="stages" href="#stagesTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg></span>Stages</a>
+      <a class="mobile-nav-item" data-page="spectrum" href="#spectrumTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg></span>Spectrum</a>
+      <a class="mobile-nav-item" data-page="waves" href="#wavesTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>Waves</a>
+      <a class="mobile-nav-item" data-page="numbers" href="#egAll"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Numbers</a>
+      <a class="mobile-nav-item" data-page="quality" href="#qualityTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Quality</a>
+      <a class="mobile-nav-item" data-page="model" href="#modelText"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span>Model</a>
+      <a class="mobile-nav-item" data-page="files" href="#sec-input"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
     </div>
-    <span class="eb-spacer"></span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-danger" type="button" id="egClear">✕ Clear all</button>
-    </div>
-  </div>
+  </nav>
 
   <!-- MAIN -->
   <main class="main-content">
-    <div class="section-title" id="sec-input">EEG Input <span class="st-note">European Data Format <code>.edf</code>, or the Muse <code>_RAW.txt</code> files of one night — one EEG channel · parsed &amp; analyzed locally</span></div>
-    <div class="card">
-      <div class="eg-zone" id="egZone" data-act="clickEl" data-target="egInput">
-        <span>Drop one EDF recording or the Muse files of one night here.</span>
-        <button class="btn" type="button">Choose files</button>
+    <div class="topbar">
+      <div class="dx-head">
+        <h2 class="topbar-title" id="dxTitle" tabindex="-1">EEGDex</h2>
+        <p class="page-sub no-data-only">One EEG channel → sleep stages · band shares · spindles · slow waves. All on this device.</p>
+        <p class="page-sub ov-only"><span class="dx-when" id="ovNight">—</span><span class="dx-when" id="ovRange">—</span><span class="dx-cover" id="ovCover"></span></p>
       </div>
-      <input type="file" id="egInput" accept=".edf,.EDF,.json,.txt" multiple hidden>
-      <div class="controls" style="margin-top:12px">
-        <button class="btn" type="button" id="egDemo">▶ Demo</button>
+      <div class="topbar-actions">
+        <button class="dx-btn" type="button" data-act="clickEl" data-target="egInput"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Open file</button>
+        <button class="dx-btn" type="button" id="dxReport" data-act="print" disabled>Night report</button>
+        <div class="dx-export" id="dxExport">
+          <button class="dx-btn" type="button" id="dxExportBtn" aria-expanded="false" aria-controls="exportBar" disabled>Export</button>
+          <div id="exportBar">
+            <span class="eb-label">Export</span>
+            <div class="eb-grp">
+              <button class="eb-btn eb-json" type="button" id="egExport" disabled>⬇ JSON</button>
+            </div>
+          </div>
+        </div>
+        <button id="themeBtn" class="dx-btn" type="button">☀️ Light</button>
       </div>
+    </div>
+    <div id="egNotices"></div>
+    <div class="dx-empty" id="dxEmpty" hidden></div>
+    <template data-dx-empty="start"><p>No night is open. Open an EEG file, or make an example night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="egInput">Open file</button><button type="button" class="dx-btn" data-act="clickEl" data-target="egDemo">Example night</button></template>
+    <template data-dx-empty="other"><p>This recording gives no result for this page.</p></template>
+
+    <section class="dx-page" data-view="home">
+    <h2 class="dx-print-title">Whole Night</h2>
+    <div id="nightTiles"></div>
+    <div id="nightNote" class="eg-note"></div>
+    <div id="nightTl" class="card eg-tl"></div>
+    <div id="nightNotes" class="tl-counts"></div>
+    <p class="chart-note ov-only" id="egStatusHere"></p>
+    </section>
+
+    <section class="dx-page" data-view="stages">
+    <h2 class="dx-print-title">Sleep Stages</h2>
+    <div id="stagesTiles"></div>
+    <div id="stagesTl" class="card eg-tl"></div>
+    <div id="stagesSim"></div>
+    <div id="stagesNotes" class="tl-counts"></div>
+    <div id="stagesCards" class="eg-two"></div>
+    <details class="how eg-more ov-only">
+      <summary>How the stages are made, and the earlier strip</summary>
+      <div class="eg-block">
+    <div class="section-title" id="egHypno" style="display:none">Hypnogram <span class="st-note">30 s epochs · four classes: wake, light, deep, REM · unscored epochs hatched</span></div>
+    <div class="card" id="egHypnoCard" style="display:none"></div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" data-view="spectrum">
+    <h2 class="dx-print-title">Spectrum</h2>
+    <div id="spectrumTiles"></div>
+    <div id="spectrumTl" class="card eg-tl"></div>
+    </section>
+
+    <section class="dx-page" data-view="home spectrum">
+    <div class="ov-main eg-main">
+      <div class="eg-block">
+    <div class="section-title" id="egSpectro" style="display:none">Spectrogram <span class="st-note">one 1 Hz bin per cell · shade is log power inside this night, not across nights</span></div>
+    <div class="card" id="egSpectroCard" style="display:none"></div>
+      </div>
+      <div class="eg-block" data-view="home">
+    <div class="section-title" id="egBands" style="display:none">Spectral Bands <span class="st-note">relative power per epoch, summarised as a median over the epochs with a spectrum</span></div>
+    <div class="card" id="egBandsCard" style="display:none"></div>
+      </div>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="spectrum">
+    <div id="spectrumCards" class="eg-gap"></div>
+    <details class="how eg-more ov-only">
+      <summary>The five band shares in one chart</summary>
+      <div class="eg-block">
+    <div class="section-title" id="egBandTime" style="display:none">Band Power Over Time <span class="st-note">five independent shares of the same total · a line lifts over an absent stretch</span></div>
+    <div class="card" id="egBandTimeCard" style="display:none"></div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" data-view="waves">
+    <h2 class="dx-print-title">Slow Waves &amp; Spindles</h2>
+    <div id="wavesTiles"></div>
+    <div id="wavesTl" class="card eg-tl"></div>
+    <div id="wavesCards" class="ov-main eg-main"></div>
+    <details class="how eg-more ov-only">
+      <summary>How the slow waves and the spindles are measured, and the earlier charts</summary>
+      <div class="eg-block">
+    <div class="section-title" id="egSwa" style="display:none">Slow-Wave Activity <span class="st-note">one bar per NREM stretch · the dashed line is the engine's own least squares</span></div>
+    <div class="card" id="egSwaCard" style="display:none"></div>
+      </div>
+      <div class="eg-block">
+    <div class="section-title" id="egRaster" style="display:none">Spindle Raster <span class="st-note">one tick per detection over the stage staircase · no slow-wave events are detected</span></div>
+    <div class="card" id="egRasterCard" style="display:none"></div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" data-view="numbers">
+    <h2 class="dx-print-title">All Numbers</h2>
+    <div id="egAll"></div>
+    <details class="how eg-more ov-only">
+      <summary>The same numbers in the names and units of the export file</summary>
+      <div class="eg-block">
+    <div class="section-title" id="egKPI" style="display:none">Key Metrics <span class="st-note">one EEG channel, staged by a fitted model — not a polysomnogram score</span></div>
+    <div class="kpi-grid" id="egKpiGrid"></div>
+      </div>
+      <div class="eg-block">
+    <div class="section-title" id="egArch" style="display:none">Sleep Architecture <span class="st-note">twelve numbers over the staged series · each absence names its own reason</span></div>
+    <div class="card" id="egArchCard" style="display:none"></div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" data-view="quality">
+    <h2 class="dx-print-title">Signal Quality</h2>
+    <div id="qualityTiles"></div>
+    <div id="qualityTl" class="card eg-tl"></div>
+    <div id="qualityNotes" class="tl-counts"></div>
+    <div id="qualityCards" class="eg-gap"></div>
+      <div class="eg-block">
+    <div class="section-title" id="egSqTable" style="display:none">Signal-Quality Table <span class="st-note">one column per EEG channel the file carries · ten facts · each absence names its own reason</span></div>
+    <div class="card" id="egSqTableCard" style="display:none"></div>
+      </div>
+    <details class="how eg-more ov-only">
+      <summary>Each fact of the signal, and the earlier chart</summary>
+      <div class="eg-block">
+    <div class="section-title" id="egQuality" style="display:none">Signal Quality <span class="st-note">what was scored, and what this instrument refuses to measure</span></div>
+    <div class="card" id="egQualityCard" style="display:none"></div>
+      </div>
+      <div class="eg-block">
+    <div class="section-title" id="egAbsence" style="display:none">Absence Timeline <span class="st-note">every unscored stretch in its own reason's colour</span></div>
+    <div class="card" id="egAbsenceCard" style="display:none"></div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" data-view="model">
+    <h2 class="dx-print-title">Model &amp; Limits</h2>
+    <div class="card" id="modelText">
+      <div class="card-h"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>The stage model</div>
       <!-- ONE STAGER (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4b). The page carried a
            fitted formula beside the net, under a control with two settings. The owner order of
            2026-12-10 keeps one stager per Dex, so the control and the formula block left. -->
       <p class="chart-note">One fitted model ships in this page: three small recurrent nets, averaged, over 35 measurements per 30 s epoch. It is the small network of Klimbat release v0.4.0. Read the paper of that release for its measured agreement. The model has not been judged on the device that made your recording. Drop a stage net file of your own beside the recording to score that night with it instead. The hypnogram names the model that scored the night.</p>
-      <p class="chart-note" id="egStatus"></p>
+      <div class="chart-note" id="modelNow"></div>
+      <p class="chart-note">Model confidence and deep score say how sure the model is. They are not the chance that the stage is correct.</p>
     </div>
-
-    <div class="section-title" id="egKPI" style="display:none">Key Metrics <span class="st-note">one EEG channel, staged by a fitted model — not a polysomnogram score</span></div>
-    <div class="kpi-grid" id="egKpiGrid"></div>
-
-    <div class="section-title" id="egHypno" style="display:none">Hypnogram <span class="st-note">30 s epochs · four classes: wake, light, deep, REM · unscored epochs hatched</span></div>
-    <div class="card" id="egHypnoCard" style="display:none"></div>
-
-    <div class="section-title" id="egArch" style="display:none">Sleep Architecture <span class="st-note">twelve numbers over the staged series · each absence names its own reason</span></div>
-    <div class="card" id="egArchCard" style="display:none"></div>
-
-    <div class="section-title" id="egBands" style="display:none">Spectral Bands <span class="st-note">relative power per epoch, summarised as a median over the epochs with a spectrum</span></div>
-    <div class="card" id="egBandsCard" style="display:none"></div>
-
-    <div class="section-title" id="egSpectro" style="display:none">Spectrogram <span class="st-note">one 1 Hz bin per cell · shade is log power inside this night, not across nights</span></div>
-    <div class="card" id="egSpectroCard" style="display:none"></div>
-
-    <div class="section-title" id="egBandTime" style="display:none">Band Power Over Time <span class="st-note">five independent shares of the same total · a line lifts over an absent stretch</span></div>
-    <div class="card" id="egBandTimeCard" style="display:none"></div>
-
-    <div class="section-title" id="egSwa" style="display:none">Slow-Wave Activity <span class="st-note">one bar per NREM stretch · the dashed line is the engine's own least squares</span></div>
-    <div class="card" id="egSwaCard" style="display:none"></div>
-
-    <div class="section-title" id="egRaster" style="display:none">Spindle Raster <span class="st-note">one tick per detection over the stage staircase · no slow-wave events are detected</span></div>
-    <div class="card" id="egRasterCard" style="display:none"></div>
-
-    <div class="section-title" id="egAbsence" style="display:none">Absence Timeline <span class="st-note">every unscored stretch in its own reason's colour</span></div>
-    <div class="card" id="egAbsenceCard" style="display:none"></div>
-
-    <div class="section-title" id="egQuality" style="display:none">Signal Quality <span class="st-note">what was scored, and what this instrument refuses to measure</span></div>
-    <div class="card" id="egQualityCard" style="display:none"></div>
-
-    <div class="section-title" id="egSqTable" style="display:none">Signal-Quality Table <span class="st-note">one column per EEG channel the file carries · ten facts · each absence names its own reason</span></div>
-    <div class="card" id="egSqTableCard" style="display:none"></div>
-
-    <p class="chart-note" style="margin-top:30px">
-      <span class="dxl-stamp">Tepna · EEGDex</span> — <b>Not a medical device.</b> For personal
-      wellness and research use only; not for diagnosis or treatment. Sleep stages come from a
-      fitted model over one EEG channel, no read has judged the model this page
-      carries on the device that made your recording, and they are not a polysomnogram score. Apache-2.0 · © 2026 Michal Planicka.
-    </p>
+    <div class="card">
+      <div class="card-h"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>The data behind the model</div>
     <!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. The
          stage model was fitted on eight open sleep corpora, and two of the three licences ask
          for a notice wherever the fitted numbers go: CC BY 4.0 §3(a)(1) names the six elements
@@ -215,6 +349,35 @@
       <br />
       The version and the accession identifier of every set, and the fit names under each one, are
       in <code>THIRD-PARTY.md</code> of the Tepna source repository.
+    </p>
+    </div>
+    </section>
+
+    <section class="dx-page" data-view="files">
+    <h2 class="dx-print-title">Files</h2>
+    <div class="section-title" id="sec-input">EEG Input <span class="st-note">European Data Format <code>.edf</code>, or the Muse <code>_RAW.txt</code> files of one night — one EEG channel · parsed &amp; analyzed locally</span></div>
+    <div class="card">
+      <div class="eg-zone" id="egZone" data-act="clickEl" data-target="egInput">
+        <span>Drop one EDF recording or the Muse files of one night here.</span>
+        <button class="btn" type="button">Choose files</button>
+      </div>
+      <input type="file" id="egInput" accept=".edf,.EDF,.json,.txt" multiple hidden>
+      <div class="controls" style="margin-top:12px">
+        <button class="btn" type="button" id="egDemo">▶ Demo</button>
+        <button class="btn" type="button" id="egClear">✕ Clear all</button>
+      </div>
+      <p class="chart-note" id="egStatus"></p>
+    </div>
+
+    </section>
+
+    <footer class="dx-foot"><span class="dx-ready" id="dxReady">Ready</span><span>EEGDex</span><span class="version-badge">v1.0</span></footer>
+    <p class="chart-note" id="egFootNote"></p>
+    <p class="chart-note" style="margin-top:30px">
+      <span class="dxl-stamp">Tepna · EEGDex</span> — <b>Not a medical device.</b> For personal
+      wellness and research use only; not for diagnosis or treatment. Sleep stages come from a
+      fitted model over one EEG channel, no read has judged the model this page
+      carries on the device that made your recording, and they are not a polysomnogram score. Apache-2.0 · © 2026 Michal Planicka.
     </p>
   </main>
 </div>
@@ -268,6 +431,12 @@
 <!-- sq-table.js BEFORE the dsp and the render module: the DSP resolves the spine at call time,
      and eegdex-render.js reads the table slab at load (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4). -->
 <script src="sq-table.js"></script>
+<!-- THE LOOK: the shared parts, the shared time line, the pages of this app, then the menu. They are
+     classic scripts, so each one is ready before the three modules below run. -->
+<script src="dex-parts-render.js"></script>
+<script src="dex-timeline-render.js"></script>
+<script src="eegdex-night-render.js"></script>
+<script src="dex-ui-render.js"></script>
 <script type="module" src="eegdex-dsp.js"></script>
 <script type="module" src="eegdex-render.js"></script>
 <script type="module" src="eegdex-app.js"></script>

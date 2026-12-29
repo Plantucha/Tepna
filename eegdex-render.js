@@ -167,7 +167,7 @@
     var a = (summary && summary.architecture) || {};
     for (var i = 0; i < TILE_CAUTION_KEYS.length; i++) {
       if (a[TILE_CAUTION_KEYS[i]] != null) {
-        return '<p class="chart-note" style="grid-column:1/-1">TST, SE and the stage shares are estimates. The Sleep Architecture card gives the reason.</p>';
+        return '<p class="chart-note" style="grid-column:1/-1">TST, SE and the stage shares are estimates. The Sleep Architecture card on the All Numbers page gives the reason.</p>';
       }
     }
     return '';
@@ -243,6 +243,19 @@
       var t = $(SUMMARY_SLOTS[i][1]);
       if (t) t.style.display = 'none';
     }
+    pages(null);
+  }
+
+  /* THE PAGES READ THE SAME NIGHT. `body.has-data` tells the shell that a night is on the page, and
+     `eegdex-night-render.js` draws the cards and the time lines from the same summary. A host with no
+     body, as in the Node lane, has no pages. */
+  function pages(summary, truth, review) {
+    var b = typeof document !== 'undefined' && document.body;
+    if (!b || !b.classList) return;
+    b.classList[summary ? 'add' : 'remove']('has-data');
+    if (!global.EEGNight) return;
+    if (summary) global.EEGNight.render(summary, truth, review);
+    else global.EEGNight.clear();
   }
 
   function fill(cardId, titleId, html) {
@@ -825,7 +838,27 @@
      EEGDex.src.html for the same reason as STAGE_COLOR: an SVG staircase cannot read a CSS height. */
   var STAGE_DEPTH = { wake: 1, REM: 0.82, light: 0.52, deep: 0.22 };
 
-  var CH = { W: 680, P: { l: 46, r: 12, t: 12, b: 22 } };
+  /* On a phone the page keeps the letters of a chart readable, so they take more of its units. There the
+     chart has fewer units, a wider place for the names of its y axis, and hour marks farther apart. */
+  function phone() {
+    return typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches;
+  }
+  var CH = {
+    get W() {
+      return phone() ? 460 : 680;
+    },
+    get mark() {
+      return phone() ? 70 : 44;
+    },
+    P: {
+      get l() {
+        return phone() ? 64 : 46;
+      },
+      r: 12,
+      t: 12,
+      b: 22
+    }
+  };
 
   /* 240 columns is about 2.6 px each at 680 px, so a column is visible. An 8 h night then averages
      4 epochs into a column rather than drawing 960 columns under one pixel wide. */
@@ -955,7 +988,7 @@
     return '<text x="' + x + '" y="' + y + '" fill="' + C.dim + '" font-size="9" text-anchor="' + anchor + '" font-family="IBM Plex Mono,monospace">' + esc(s) + '</text>';
   }
 
-  /* Six x labels along the epoch axis: a wall clock when the recording declared a start, else the
+  /* The x labels along the epoch axis: a wall clock when the recording declared a start, else the
      elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter.
      The axis holds `n` whole epochs, so its right end is the END of the last epoch and not its start.
      The label reads the time of the epoch that it names, because an epoch behind a long hole starts later
@@ -967,17 +1000,40 @@
         row = hyp && hyp[ep - last];
       return row && row.tMs != null ? row.tMs + last * (epochSec || 30) * 1000 : t0Ms + ep * (epochSec || 30) * 1000;
     }
+    /* Each label is a full hour, as on the time lines of the pages. Hour marks closer than `CH.mark`
+       units of the drawing would touch, so a long night takes each second hour. A recording with fewer
+       than three such marks keeps equal parts from its start to its end. */
     var out = '',
-      i,
-      frac,
+      per = 3600 / (epochSec || 30),
+      wide = CH.W - CH.P.l - CH.P.r,
+      stepH = Math.max(1, Math.ceil((CH.mark * n) / per / wide)),
+      marks = [],
+      last = null,
+      parts = phone() ? 3 : 5,
       ep,
-      lab;
-    for (i = 0; i <= 5; i++) {
-      frac = i / 5;
-      ep = Math.round(frac * n);
-      lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(tickMs(ep));
-      out += tx((CH.P.l + frac * (CH.W - CH.P.l - CH.P.r)).toFixed(1), H - 6, lab, 'middle');
+      h,
+      ms;
+    for (ep = 0; ep <= n; ep++) {
+      ms = t0Ms == null ? ep * (epochSec || 30) * 1000 : tickMs(ep);
+      h = Math.floor(ms / 3600000);
+      /* The mark stands on the first epoch of its hour. An epoch further into the hour is a late start
+         or the end of a hole, and a full-hour label on it would be wrong. */
+      if (h !== last && ms % 3600000 < (epochSec || 30) * 1000) marks.push({ ep: ep, lab: t0Ms == null ? h + ' h' : String(clock(h * 3600000)).slice(0, 5) });
+      last = h;
     }
+    marks = marks.filter(function (m, k) {
+      return k % stepH === 0;
+    });
+    if (marks.length < 3) {
+      marks = [];
+      for (h = 0; h <= parts; h++) {
+        ep = Math.round((h / parts) * n);
+        marks.push({ ep: (h / parts) * n, lab: t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(tickMs(ep)) });
+      }
+    }
+    marks.forEach(function (m) {
+      out += tx((CH.P.l + (n ? m.ep / n : 0) * wide).toFixed(1), H - 6, m.lab, m.ep === 0 ? 'start' : m.ep === n ? 'end' : 'middle');
+    });
     return out;
   }
 
@@ -1539,18 +1595,21 @@
          that is not filled, and on a night with a 13 h hole it put each of them at the left edge. */
       dur = hyp.length ? hyp.length * (summary.epochSec || 30) + (tail > 0 ? tail : 0) : summary.durSec,
       P = CH.P,
-      H = 150,
+      /* The rows of ticks stand off the staircase by the height of a letter, so four row names fit. */
+      off = phone() ? 20 : 10,
+      H = phone() ? 180 : 150,
       i,
       s;
     if (!(dur > 0)) return '<p class="eg-empty">This summary states no duration, so no event has a place on a time axis.</p>';
     var span = CH.W - P.l - P.r,
-      hypTop = P.t + 16,
-      hypBot = H - P.b - 26,
+      hypTop = P.t + off + 6,
+      hypBot = H - P.b - off - 16,
       hypH = hypBot - hypTop,
       sxSec = function (sec) {
         return P.l + (sec / dur) * span;
       };
-    var body = frameOf(H, 'wake', 'deep') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms, hyp);
+    var body = frameOf(H, '', '') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms, hyp);
+    body += tx(P.l - 5, hypTop + 3, 'wake', 'end') + tx(P.l - 5, hypBot + 3, 'deep', 'end');
     /* The staircase is a STEP line and not a smoothed one: a stage holds for its whole epoch, and a
        slope between two epochs would draw a transition that took 30 s.
 
@@ -1596,8 +1655,8 @@
       kk = stageKeys[ki];
       if (stepD[kk]) body += '<path d="' + stepD[kk] + '" fill="none" stroke="' + (STAGE_COLOR[kk] || C.dim) + '" stroke-width="1.6" opacity=".45"/>';
     }
-    var plantRow = hypBot + 8,
-      detRow = hypTop - 10;
+    var plantRow = hypBot + off - 2,
+      detRow = hypTop - off;
     /* THE TICKS CARRY NO PER-EVENT HOVER, and that is a measurement rather than a saving. An 8 h
        night holds over a thousand detections across 620 px, so two ticks sit inside one pixel and
        a pointer cannot reach one of them. A title per event would weigh more than the whole
@@ -1815,6 +1874,7 @@
         ' epochs · ' +
         (summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz');
     }
+    pages(summary, truth);
   }
 
   /* ── SELF-INGEST · THE REVIEW OF THIS NODE'S OWN EXPORT ──────────────────────────────────────────
@@ -1941,13 +2001,14 @@
       return;
     }
     injectSelfIngestCSS();
-    var anchor = $('egKPI');
-    if (typeof document !== 'undefined' && anchor && anchor.parentNode) {
+    var anchor = $('egKPI'),
+      place = $('egNotices') || anchor;
+    if (typeof document !== 'undefined' && place && place.parentNode) {
       var ban = document.createElement('div');
       ban.id = REVIEW_BANNER_ID;
       ban.className = 'eeg-review-banner';
       setHTML(ban, reviewBannerHtml(review));
-      anchor.parentNode.insertBefore(ban, anchor);
+      place.parentNode.insertBefore(ban, place);
       if (document.body && document.body.classList) document.body.classList.add('eeg-review');
     }
     var arch = v.architecture || {},
@@ -2005,6 +2066,17 @@
         ' epochs' +
         reviewLossNote(v);
     }
+    pages(v, null, true);
+  }
+
+  /* The two numbers that this node refuses for each input, with the words of their reason. */
+  function refusals(summary) {
+    var ref = (summary && summary.refused) || {};
+    return REFUSAL_ORDER.filter(function (k) {
+      return ref[k];
+    }).map(function (k) {
+      return { name: k === 'contactPct' ? 'Contact (% Contact)' : 'Frontal asymmetry (FAA)', label: REFUSAL_LABEL[k], why: REFUSAL_WHY[ref[k].reason] || ref[k].reason || 'refused' };
+    });
   }
 
   /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4). The slab lives in
@@ -2023,6 +2095,8 @@
   var _SQ_UI = SQTable.makeTable({ badge: evBadge, lineChart: sqNoLineChart, colors: C });
   var sqTable = _SQ_UI.sqTable;
 
+  /* The shared parts of the look ask the page for a badge by this name. */
+  global.evBadge = evBadge;
   global.EEGUI = {
     synthNote: synthNote,
     streamLossText: streamLossText,
@@ -2049,6 +2123,16 @@
     tileCautionNote: tileCautionNote,
     bandHtml: bandHtml,
     qualityHtml: qualityHtml,
+    /* What `eegdex-night-render.js` reads, so a number and a reason have one text on every page. */
+    esc: esc,
+    num: num,
+    pow: pow,
+    resultWhy: resultWhy,
+    startStamp: startStamp,
+    archSpanNote: archSpanNote,
+    channelRuleNote: channelRuleNote,
+    refusals: refusals,
+    ARCH_WHY: ARCH_WHY,
     sqTable: sqTable,
     SQ_ROWS: SQTable.SQ_ROWS,
     SQ_LEDGER_ID: SQTable.SQ_LEDGER_ID,

@@ -328,6 +328,7 @@ import { EEGUI } from './eegdex-render.js';
           RESULT = null;
           NIGHT_NOTE = '';
           setExportReady(false);
+          loading(false);
           EEGUI.renderReview(r.review);
           return;
         }
@@ -369,8 +370,10 @@ import { EEGUI } from './eegdex-render.js';
     var ignored = ignoredNote(files.slice(1));
     if (ignored) setStatus('Reading ' + files[0].name + ' only' + ignored + '.');
     var file = files[0];
+    loading(true);
     readBuffer(file).then(function (buf) {
       if (seq < NIGHT_SEQ) return;
+      loading(false);
       if (!buf) {
         /* A failed read keeps no night: the previous export must not stay armed over a surface that no
            longer shows it, as `showFrame` already guarantees for a refused frame. */
@@ -477,12 +480,14 @@ import { EEGUI } from './eegdex-render.js';
   function ingestMuseFiles(raws, seq, ignored) {
     var label = raws.length === 1 ? raws[0].name : raws[0].name + ' + ' + (raws.length - 1) + ' more';
     setStatus('Reading ' + label + '…');
+    loading(true);
     var texts = [],
       copies = [],
       empties = [],
       k = 0;
     function next() {
       if (k === raws.length) {
+        loading(false);
         var frame = EEGDSP.ingestMuseRaw(texts);
         texts = null;
         var fr = frame && frame.frames,
@@ -504,6 +509,7 @@ import { EEGUI } from './eegdex-render.js';
       readText(file).then(function (txt) {
         if (seq < NIGHT_SEQ) return;
         if (txt == null) {
+          loading(false);
           showFrame({ ok: false, reason: 'file-unreadable: ' + file.name }, label, 'muse-unreadable', '', ignored);
           return;
         }
@@ -518,6 +524,7 @@ import { EEGUI } from './eegdex-render.js';
 
   function runDemo() {
     NIGHT_SEQ = ++SEQ;
+    loading(false);
     /* THE OVERNIGHT SIMULATOR (owner order 2026-11-14, board #6256), not a recording. Eight hours of
        authored arithmetic: about 90 min per cycle, one spectrum per segment, spindles and
        K-complexes in spindle-rich light sleep, blinks in wake, movement bursts, electrode pops and
@@ -628,8 +635,17 @@ import { EEGUI } from './eegdex-render.js';
     URL.revokeObjectURL(url);
   }
 
+  /* The line sits on the FILES page, so the first page repeats it: a note on a truncated night or an
+     ignored file must reach a reader who never opens FILES. */
   function setStatus(msg) {
     if ($('egStatus')) $('egStatus').textContent = msg;
+    if ($('egStatusHere')) $('egStatusHere').textContent = msg;
+  }
+  /* The page frame reads this class (`dex-ui-render.js`). It goes off BEFORE the calculation: the frame
+     looks at it only when the task is over, and a calculation that throws then leaves no page that waits. */
+  function loading(on) {
+    var b = typeof document === 'undefined' ? null : document.body;
+    if (b && b.classList) b.classList.toggle('is-loading', on);
   }
 
   function wire() {
@@ -668,6 +684,7 @@ import { EEGUI } from './eegdex-render.js';
     if ($('egClear'))
       $('egClear').addEventListener('click', function () {
         CLEAR_SEQ = NIGHT_SEQ = ++SEQ;
+        loading(false);
         RESULT = null;
         FRAME = null;
         MODEL = null;
