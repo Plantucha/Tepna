@@ -210289,6 +210289,20 @@
       T.eq('upright time counts in the known time of the 10 %', [smallest(200, 30) === 'one-position-only', smallest(200, 30, 100)].join(), 'false,one-position-only');
       T.eq('the limit holds for the back also', smallest(14, 100), 'one-position-only');
 
+      // 30 of 300 known minutes is 10 %, and 30 of 600 covered minutes is 5 %: only the known time counts
+      var manyUnknown = run(
+        [
+          [270, 'supine'],
+          [30, 'lateral'],
+          [300, 'unknown']
+        ],
+        [
+          [0, 270, 12],
+          [270, 30, 3]
+        ]
+      );
+      T.eq('the 10 % is of the known time, and not of the covered time', manyUnknown.hoursNoPosition + ' ' + (manyUnknown.reasonCode === 'one-position-only'), '5 false');
+
       // upright has its own row and goes into no comparison
       var up = run(
         [
@@ -210452,6 +210466,15 @@
         { mount: null }
       );
       T.eq('another mount · no answer, and the counts and hours stay', word(arm) + ' ' + arm.groups.supine.events + ' ' + arm.groups.other.hours, 'null mount-not-chest-strap 40 4');
+      var two = PR(
+        evs([
+          [0, 120, 40],
+          [120, 240, 20]
+        ]),
+        [grid([[120, 'supine']]), { oldAxis: false, mount: null, spans: [{ startMs: t0 + 120 * MIN, endMs: t0 + 360 * MIN, pos: 'lateral' }] }],
+        [[t0, t0 + 360 * MIN]]
+      );
+      T.eq('two records, and one of them has no mount · no answer', word(two) + ' ' + two.mount, 'null mount-not-chest-strap null');
       var old = run(
         [
           [120, 'supine'],
