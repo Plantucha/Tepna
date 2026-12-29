@@ -162958,7 +162958,7 @@
               return f.meta && 'position' in f.meta;
             })
         );
-        T.ok('all-supine night flags positional clustering', pos && pos.positional === true, pos && 'supine=' + pos.supine + ' rate=' + pos.supineRate);
+        T.eq('an all-supine night has a share of 1 and no finding: there is no other position to compare', pos.supineRate + ' ' + pos.positional, '1 null');
         T.ok('postureSource is chest-acc when ECGDex present', pos && pos.postureSource === 'chest-acc');
       } else T.ok('positional fusion fns present', false);
 
@@ -162981,16 +162981,10 @@
         T.ok('boundary: analysis available on hand-built posture', bPos && bPos.available === true);
         T.eq('boundary: supine/nonsupine = 6/3 as built', bPos.supine + '/' + bPos.nonsupine, '6/3');
         T.eq('boundary: supineRate = 0.67 (6 of 9)', bPos.supineRate, 0.67);
-        T.ok(
-          'boundary: a 0.67 supine fraction is NOT positional (strict ≥0.70 supine clustering required)',
-          bPos.positional === false,
-          'positional=' + (bPos && bPos.positional) + ' rate=' + (bPos && bPos.supineRate)
-        );
+        T.eq('boundary: the share decides nothing, so a night with no hours has no finding', bPos.positional + ' ' + bPos.positionalReasonCode, 'null no-shared-hours');
       } else T.ok('labelPositionalApnea present for boundary check', false);
 
-      /* #4 + #5 pins (integrator-dsp.js:~1346, the `positional` expression) — two DISTINCT scenarios so
-         each threshold mutation is caught independently. Hand-built like the #55 boundary above:
-         labelPositionalApnea reads apneaResult.findings[].tMs + ECGDex summary.posture. */
+      /* #4 + #5 — the share of the events, hand-built like the #55 boundary above. */
       if (typeof LP === 'function') {
         var mkPos = function (nSupine, nNon) {
           var tb = U(2026, 5, 7, 22, 0, 0),
@@ -163004,18 +162998,11 @@
           }
           return LP([{ node: 'ECGDex', summary: { posture: p } }], { findings: f });
         };
-        // #4 — supine FRACTION cut is ≥0.70. 6 supine / 2 non → rate 0.75 (in [0.70,0.80)); ratio 3
-        //   passes BOTH ≥2 and ≥3, so the FRACTION threshold is the sole discriminator. RED under
-        //   `rate >= 0.7` → `rate >= 0.8` (0.75 < 0.8 → positional silently flips to false).
+        // The two cuts on the share (0.70, and 2 times) are gone (#29778). The share itself stays in the export.
         var p4 = mkPos(6, 2);
-        T.eq('#4: supine/nonsupine = 6/2, supineRate = 0.75', p4.supineRate, 0.75);
-        T.ok('#4: rate in [0.70,0.80) is positional (≥0.70 cut, ratio 3 passes ≥2 and ≥3)', p4.positional === true, 'positional=' + p4.positional);
-        // #5 — supine ≥ 2× non-supine cut. 8 supine / 3 non → ratio 2.67 (in [2,3)); rate 0.727
-        //   clears ≥0.70, so the RATIO threshold is the sole discriminator. RED under
-        //   `supine/max(nonsupine,1) >= 2` → `>= 3` (2.67 < 3 → positional silently flips to false).
+        T.eq('#4: 6 supine and 2 other events: share 0.75, no finding', p4.supineRate + ' ' + p4.positional, '0.75 null');
         var p5 = mkPos(8, 3);
-        T.eq('#5: supine/nonsupine = 8/3, supineRate = 0.73', p5.supineRate, 0.73);
-        T.ok('#5: ratio in [2,3) is positional (≥2× cut, rate 0.73 clears ≥0.70)', p5.positional === true, 'positional=' + p5.positional);
+        T.eq('#5: 8 supine and 3 other events: share 0.73, no finding', p5.supineRate + ' ' + p5.positional, '0.73 null');
       }
     });
 
@@ -209363,7 +209350,7 @@
           var f = [];
           for (var i = 0; i < 10; i++) f.push({ tMs: t0 + (i < 2 ? 60000 + i * 60000 : 780000 + i * 60000), type: 'confirmed_apnea_event' });
           var r = LP([rec], { findings: f });
-          return r && r.supine + '/' + r.nonsupine + ' ' + r.positional;
+          return r && r.supine + '/' + r.nonsupine;
         };
         var mdRec = function (ex) {
           return NF(JSON.parse(JSON.stringify(ex)), 'MotionDex.node-export.json').recs[0];
@@ -209374,14 +209361,14 @@
             'ECGDex.node-export.json'
           ).recs[0];
         };
-        T.eq('Integrator · MotionDex on the strap', rate(mdRec(strapY)), '2/8 false');
-        T.eq('Integrator · MotionDex on another mount gives the same split', rate(mdRec(armY)), '2/8 false');
-        T.eq('Integrator · ECGDex on the strap', rate(ecRec(h10)), '2/8 false');
-        T.eq('Integrator · ECGDex with a mount that is not known gives the same split', rate(ecRec(bare)), '2/8 false');
+        T.eq('Integrator · MotionDex on the strap', rate(mdRec(strapY)), '2/8');
+        T.eq('Integrator · MotionDex on another mount gives the same split', rate(mdRec(armY)), '2/8');
+        T.eq('Integrator · ECGDex on the strap', rate(ecRec(h10)), '2/8');
+        T.eq('Integrator · ECGDex with a mount that is not known gives the same split', rate(ecRec(bare)), '2/8');
         var refused = bare.map(function (e) {
           return e.position === 'unknown' ? { tMin: e.tMin, position: 'unknown', positionReason: 'low-acc-coverage' } : e;
         });
-        T.ok('∅ CONTROL · an epoch without samples is no measured "not supine"', rate(ecRec(refused)) !== '2/8 false', rate(ecRec(refused)));
+        T.ok('∅ CONTROL · an epoch without samples is no measured "not supine"', rate(ecRec(refused)) !== '2/8', rate(ecRec(refused)));
 
         // the name reaches the ECGDex road of the orchestrator
         var SO = env.SignalOrchestrate;
@@ -210117,14 +210104,10 @@
       T.eq('all-refused: and the cause is named as REFUSED, not a missing sample', dead.unknownRefused + '/' + dead.unknownNoSample + '/' + dead.unknownUnrecognised, '9/0/0');
       T.eq('all-refused: supineRate REFUSES — a share over an empty population', dead.supineRate, null);
       T.eq('all-refused: positional REFUSES as null, never the false that claims we looked', dead.positional, null);
+      T.ok('all-refused: a reason stands beside the null, and the count says refused', typeof dead.positionalReason === 'string' && dead.unknownRefused === 9, String(dead.positionalReason));
       T.ok(
-        'all-refused: positionalReason names the split',
-        /no confirmed event carries a measured body position/.test(String(dead.positionalReason)) && /9 refused by the node/.test(String(dead.positionalReason)),
-        String(dead.positionalReason)
-      );
-      T.ok(
-        'all-refused: the note says unmeasured, not "no strong supine clustering"',
-        /never measured/.test(String(dead.note)) && !/No strong supine clustering/.test(String(dead.note)),
+        'all-refused: the note gives no answer, and not a "no"',
+        /No answer on positional apnea/.test(String(dead.note)) && !/less than 2 times/.test(String(dead.note)),
         String(dead.note).slice(0, 140)
       );
       T.ok('all-refused: the subtree still reports available — the series exists, the labels refuse', dead.available === true);
@@ -210133,8 +210116,6 @@
       var flip = lab(rep('supine', 6).concat(rep('unknown', 3)));
       T.eq('6 supine + 3 refused: the refused three leave the denominator', flip.supine + '/' + flip.nonsupine + '/' + flip.unknown, '6/0/3');
       T.eq('6 supine + 3 refused: supineRate is 1 over what was measured (HEAD read 0.67)', flip.supineRate, 1);
-      T.eq('6 supine + 3 refused: positional DECLARES (HEAD read false — the refused epochs vetoed it)', flip.positional, true);
-      T.eq('6 supine + 3 refused: a real verdict carries no reason', flip.positionalReason, null);
 
       /* ── 3 · NO SAMPLE IN THE WINDOW — the OTHER absence, counted apart ── */
       var far = LP([{ node: 'ECGDex', summary: { posture: [{ tMs: tb, pos: 'supine' }] } }], { findings: [{ tMs: tb + 60 * 60000 }] });
@@ -210144,23 +210125,473 @@
       /* ── 4 · A LABEL THIS LAYER CANNOT PLACE is unmeasured, never non-supine ── */
       var odd = lab(rep('zzz-not-a-posture', 9));
       T.eq('unplaceable label: 0 measured, 9 unrecognised', odd.supine + '/' + odd.nonsupine + '/' + odd.unknownUnrecognised, '0/0/9');
-      T.ok('unplaceable label: the reason says so', /9 with an unplaceable label/.test(String(odd.positionalReason)), String(odd.positionalReason));
 
       /* ── 5 · CONTROL — the measured vocabulary is untouched ── */
       var ctl = lab(rep('supine', 6).concat(rep('lateral', 3)));
       T.eq('control 6 supine + 3 lateral: counts unchanged', ctl.supine + '/' + ctl.nonsupine + '/' + ctl.unknown, '6/3/0');
       T.eq('control: supineRate still 0.67', ctl.supineRate, 0.67);
-      T.eq('control: still NOT positional at 0.67, and that false is earned', ctl.positional, false);
-      T.eq('control: an earned false carries no reason', ctl.positionalReason, null);
       var vocab = lab(['prone', 'left', 'right', 'upright', 'lateral', 'Supine', 'back']);
       T.eq('the measured vocabulary still splits 5 non-supine / 2 supine (case-insensitive)', vocab.nonsupine + '/' + vocab.supine + '/' + vocab.unknown, '5/2/0');
 
       /* ── 6 · THE RENDER HALVES — a null must not take the tone or the colour of an earned false ── */
       var rsrc = (env.sources || {})['integrator-render.js'] || '';
       T.ok('render: the KPI tone holds a null arm', /p\.positional == null \? 'neutral'/.test(rsrc));
-      T.ok('render: the KPI subtitle prints the reason when the verdict refuses', /p\.positionalReason \|\| 'body position unmeasured at every confirmed event'/.test(rsrc));
-      T.ok('render: the KPI subtitle names the unmeasured count beside the two measured ones', /p\.unknown \? ' · ' \+ p\.unknown \+ ' unmeasured'/.test(rsrc));
+      T.ok('render: the KPI subtitle prints the reason when the verdict refuses', /p\.positional == null \? p\.positionalReason \|\|/.test(rsrc));
       T.ok('render: the finding card holds a null arm before the warn/good pair', /p\.positional == null \? '#8FB8FF' : p\.positional \? '#FFB84D' : '#3DE0D0'/.test(rsrc));
+    });
+
+    /* ════ POSITIONAL APNEA IS A COMPARISON OF RATES (#29778, limits #29804 and #29805) ════
+       Made-up input only. A night is a list of [minutes, label] and events are minutes from its start.
+       The night starts on a half hour, so the 30-minute blocks are easy to count. */
+    group('Positional apnea — events per hour in each position, with a limit on both sides (synthetic)', 'integrator-dsp · positional · rate', function (T) {
+      var I = env.IntegratorDSP || {},
+        PR = I.positionalRates,
+        RR = I.rateRatioRange,
+        PG = I.postureGrid,
+        LP = env.labelPositionalApnea,
+        NF = env.normalizeFile;
+      var ready = [PR, RR, PG, LP, NF].every(function (f) {
+        return typeof f === 'function';
+      });
+      T.ok('the functions of the position finding are available', ready);
+      if (!ready) return;
+      var t0 = U(2026, 0, 5, 22, 0, 0),
+        MIN = 60000;
+      var grid = function (runs, over) {
+        var t = t0,
+          spans = runs.map(function (r) {
+            var s = { startMs: t, endMs: t + r[0] * MIN, pos: r[1] };
+            t = s.endMs;
+            return s;
+          });
+        return Object.assign({ oldAxis: false, mount: 'h10-strap', spans: spans, endMs: t }, over || {});
+      };
+      // `n` events at even distances in each run of `minutes`, from the start of the night
+      var evs = function (list) {
+        var out = [];
+        list.forEach(function (l) {
+          for (var i = 0; i < l[2]; i++) out.push({ tMs: t0 + (l[0] + ((i + 0.5) * l[1]) / l[2]) * MIN });
+        });
+        return out;
+      };
+      var run = function (runs, events, over) {
+        var g = grid(runs, over);
+        return PR(evs(events), [g], [[t0, g.endMs]]);
+      };
+      var word = function (r) {
+        return r.positional + ' ' + r.reasonCode;
+      };
+
+      // the two examples of the unit
+      var ex1 = run(
+        [
+          [120, 'supine'],
+          [240, 'lateral']
+        ],
+        [
+          [0, 120, 40],
+          [120, 240, 20]
+        ]
+      );
+      T.eq('example 1 · 40 events in 2 h and 20 in 4 h: yes', word(ex1), 'true null');
+      T.eq('example 1 · the rates and the ratio', [ex1.groups.supine.perHour, ex1.groups.other.perHour, ex1.ratio].join(), '20,5,4');
+      T.eq('example 1 · hours and counts', JSON.stringify([ex1.groups.supine, ex1.groups.other]), '[{"events":40,"hours":2,"perHour":20},{"events":20,"hours":4,"perHour":5}]');
+      var ex2 = run([[360, 'supine']], [[0, 360, 60]]);
+      T.eq(
+        'example 2 · the back for the whole night: no answer, and the reason names the empty group',
+        word(ex2) + ' ' + /0 min on the side or the front/.test(ex2.reason),
+        'null one-position-only true'
+      );
+      T.eq('∅ example 2 · a group with no hours has no rate, and not 0', ex2.groups.other.perHour, null);
+
+      // the answer on both sides
+      T.eq(
+        'equal rates over a long night: no',
+        word(
+          run(
+            [
+              [240, 'supine'],
+              [240, 'left']
+            ],
+            [
+              [0, 240, 60],
+              [240, 240, 60]
+            ]
+          )
+        ),
+        'false null'
+      );
+      T.eq(
+        'few events: not decided',
+        word(
+          run(
+            [
+              [240, 'supine'],
+              [240, 'left']
+            ],
+            [
+              [0, 240, 6],
+              [240, 240, 3]
+            ]
+          )
+        ),
+        'null not-decided'
+      );
+      // ratio limit: 2.0 is a yes and 1.95 is not, both with a low end above 1
+      var r20 = run(
+          [
+            [240, 'supine'],
+            [240, 'prone']
+          ],
+          [
+            [0, 240, 200],
+            [240, 240, 100]
+          ]
+        ),
+        r19 = run(
+          [
+            [240, 'supine'],
+            [240, 'prone']
+          ],
+          [
+            [0, 240, 195],
+            [240, 240, 100]
+          ]
+        );
+      T.eq('a ratio of 2 is a yes', r20.ratio + ' ' + word(r20) + ' ' + (r20.ratioLo > 1), '2 true null true');
+      T.eq('a ratio of 1.95 is no yes', r19.ratio + ' ' + word(r19) + ' ' + (r19.ratioLo > 1), '1.95 null not-decided true');
+      var wide = run(
+        [
+          [240, 'supine'],
+          [240, 'prone']
+        ],
+        [
+          [0, 240, 8],
+          [240, 240, 3]
+        ]
+      );
+      T.eq('a ratio above 2 with a low end below 1 is no yes', (wide.ratio > 2) + ' ' + (wide.ratioLo < 1) + ' ' + word(wide), 'true true null not-decided');
+
+      // the smallest time: 15 minutes, and 10 % of the known time
+      var smallest = function (sup, other, up) {
+        var runs = [
+          [sup, 'supine'],
+          [other, 'lateral']
+        ];
+        if (up) runs.push([up, 'upright']);
+        return run(runs, [
+          [0, sup, 12],
+          [sup, other, 3]
+        ]).reasonCode;
+      };
+      T.eq('15 minutes in a group is enough, 14 are not', [smallest(100, 15) === 'one-position-only', smallest(100, 14)].join(), 'false,one-position-only');
+      T.eq('30 of 300 minutes is enough, 29 of 300 is not', [smallest(270, 30) === 'one-position-only', smallest(271, 29)].join(), 'false,one-position-only');
+      T.eq('upright time counts in the known time of the 10 %', [smallest(200, 30) === 'one-position-only', smallest(200, 30, 100)].join(), 'false,one-position-only');
+      T.eq('the limit holds for the back also', smallest(14, 100), 'one-position-only');
+
+      // upright has its own row and goes into no comparison
+      var up = run(
+        [
+          [120, 'supine'],
+          [240, 'lateral'],
+          [120, 'upright']
+        ],
+        [
+          [0, 120, 40],
+          [120, 240, 20],
+          [360, 120, 7]
+        ]
+      );
+      T.eq('upright · its own count and hours', JSON.stringify(up.groups.upright), '{"events":7,"hours":2,"perHour":3.5}');
+      T.eq('upright · the ratio and the range do not move', [up.ratio, up.ratioLo, up.ratioHi].join(), [ex1.ratio, ex1.ratioLo, ex1.ratioHi].join());
+
+      // an event with no position of its own
+      var hole = run(
+        [
+          [120, 'supine'],
+          [30, 'unknown'],
+          [240, 'lateral']
+        ],
+        [
+          [0, 120, 40],
+          [120, 30, 9],
+          [150, 240, 20]
+        ]
+      );
+      T.eq('∅ an event in a part with no label takes no label of a neighbor', [hole.groups.supine.events, hole.groups.other.events, hole.eventsNoPosition, hole.hoursNoPosition].join(), '40,20,9,0.5');
+
+      // time outside the shared hours counts for nothing
+      var g1 = grid([
+          [120, 'supine'],
+          [240, 'lateral']
+        ]),
+        part = PR(
+          evs([
+            [60, 60, 20],
+            [120, 120, 10]
+          ]),
+          [g1],
+          [[t0 + 60 * MIN, t0 + 240 * MIN]]
+        );
+      T.eq('hours come from the shared hours only', [part.groups.supine.hours, part.groups.other.hours].join(), '1,2');
+      T.eq(
+        'two records with the same minutes count them one time',
+        PR(
+          [],
+          [
+            g1,
+            grid([
+              [120, 'supine'],
+              [240, 'lateral']
+            ])
+          ],
+          [[t0, g1.endMs]]
+        ).groups.supine.hours,
+        2
+      );
+
+      // events that come in groups: the same counts, one night even and one night in two bursts
+      var runs = [
+          [240, 'supine'],
+          [240, 'lateral']
+        ],
+        even = run(runs, [
+          [0, 240, 30],
+          [240, 240, 10]
+        ]),
+        burst = run(runs, [
+          [0, 10, 15],
+          [120, 10, 15],
+          [240, 10, 10]
+        ]);
+      T.eq('even events: yes, with no spread', word(even) + ' ' + even.spread, 'true null 1');
+      T.eq('the same counts in bursts: not decided', word(burst) + ' ' + (burst.spread > 3), 'null not-decided true');
+      T.ok('the spread makes the range wider on both sides', burst.ratioLo < even.ratioLo && burst.ratioHi > even.ratioHi, burst.ratioLo + '..' + burst.ratioHi);
+      // 2 h of 30-minute blocks: 2 cells for each group, less 2 groups = 2 degrees of freedom
+      T.eq(
+        '2 degrees of freedom are too few, 3 are enough',
+        [
+          run(
+            [
+              [60, 'supine'],
+              [60, 'lateral']
+            ],
+            [
+              [0, 60, 40],
+              [60, 60, 10]
+            ]
+          ).reasonCode,
+          run(
+            [
+              [90, 'supine'],
+              [60, 'lateral']
+            ],
+            [
+              [0, 90, 60],
+              [90, 60, 10]
+            ]
+          ).reasonCode
+        ].join(),
+        'too-few-blocks,'
+      );
+
+      // zero events
+      var none2 = run(
+        [
+          [240, 'supine'],
+          [240, 'lateral']
+        ],
+        [[0, 240, 40]]
+      );
+      T.eq('no event off the back · the low end decides, the ratio and the high end are null', [word(none2), none2.ratio, none2.ratioHi].join(), 'true null,,');
+      T.eq(
+        'no event off the back and few on it · not decided',
+        word(
+          run(
+            [
+              [240, 'supine'],
+              [240, 'lateral']
+            ],
+            [[0, 240, 3]]
+          )
+        ),
+        'null not-decided'
+      );
+      var none1 = run(
+        [
+          [240, 'supine'],
+          [240, 'lateral']
+        ],
+        [[240, 240, 40]]
+      );
+      T.eq('no event on the back · a measured ratio of 0, and no', [word(none1), none1.ratio, none1.ratioLo].join(), 'false null,0,0');
+      T.eq(
+        'no event in both · no answer',
+        word(
+          run(
+            [
+              [240, 'supine'],
+              [240, 'lateral']
+            ],
+            []
+          )
+        ),
+        'null no-events'
+      );
+
+      // the mount and the axis rule
+      var arm = run(
+        [
+          [120, 'supine'],
+          [240, 'lateral']
+        ],
+        [
+          [0, 120, 40],
+          [120, 240, 20]
+        ],
+        { mount: null }
+      );
+      T.eq('another mount · no answer, and the counts and hours stay', word(arm) + ' ' + arm.groups.supine.events + ' ' + arm.groups.other.hours, 'null mount-not-chest-strap 40 4');
+      var old = run(
+        [
+          [120, 'supine'],
+          [240, 'lateral'],
+          [60, 'prone']
+        ],
+        [
+          [0, 120, 40],
+          [120, 240, 20]
+        ],
+        { oldAxis: true }
+      );
+      T.eq(
+        'the old axis rule · no answer, side has no name, back and front stay',
+        [word(old), old.groups.supine.hours, old.groups.other.hours, old.groups.notNamed.hours].join(),
+        'null old-axis-rule,2,1,4'
+      );
+
+      // MotionDex measured the angle and cannot name the direction: its time and its events are in no compared group
+      var word0 = PG({ motion: { postureRule: 2, postureRuns: [{ startMs: t0, endMs: t0 + MIN, pos: null, reason: 'mount-unknown' }] } }, 'MotionDex', t0).spans[0].pos;
+      var nn = run(
+        [
+          [120, 'supine'],
+          [240, word0]
+        ],
+        [
+          [0, 120, 40],
+          [120, 240, 20]
+        ]
+      );
+      T.eq('a direction with no name is not the side', [nn.groups.notNamed.events, nn.groups.notNamed.hours, nn.groups.other.events, nn.reasonCode].join(), '20,4,0,one-position-only');
+
+      // the range against the F form of the same limits, 2.5 % on each side
+      var f = RR(20, 2, 10, 4);
+      T.eq('the 95 % range of 20 in 2 h over 10 in 4 h', f.lo.toFixed(2) + ' ' + f.hi.toFixed(2), '1.79 9.57');
+      T.eq('no event in group 1 gives a low end of 0, none in group 2 gives no high end', RR(0, 1, 5, 1).lo + ' ' + RR(5, 1, 0, 1).hi, '0 Infinity');
+      T.eq('5 against 0 events in equal time · the low end from 0.025^(1/5)', RR(5, 1, 0, 1).lo.toFixed(6), (Math.pow(0.025, 0.2) / (1 - Math.pow(0.025, 0.2))).toFixed(6));
+
+      // ── the readers: what each node export gives ──
+      var eps = function (labels) {
+        return labels.map(function (l, i) {
+          return { tMin: i * 5, position: l };
+        });
+      };
+      var ts = { postureRule: 2, postureMount: 'h10-strap', epochs: eps(['supine', 'unknown', 'lateral']) };
+      var ecg = PG({ timeseries: ts }, 'ECGDex', t0);
+      T.eq(
+        'ECGDex · each epoch is 5 minutes, and the mount and the rule come from the file',
+        [ecg.mount, ecg.oldAxis, ecg.spans.length, (ecg.spans[2].endMs - ecg.spans[2].startMs) / MIN, (ecg.spans[2].startMs - t0) / MIN].join(),
+        'h10-strap,false,3,5,10'
+      );
+      T.eq('ECGDex · no key of the rule means the old rule', PG({ timeseries: { epochs: ts.epochs } }, 'ECGDex', t0).oldAxis, true);
+      T.eq(
+        'PpgDex has no mount and never had the axis fault',
+        JSON.stringify(
+          [PG({ timeseries: { epochs: ts.epochs } }, 'PpgDex', t0)].map(function (g) {
+            return [g.mount, g.oldAxis];
+          })
+        ),
+        '[[null,false]]'
+      );
+      var runsOf = [
+        { startMs: t0, endMs: t0 + 60 * MIN, pos: 'supine', reason: null },
+        { startMs: t0 + 60 * MIN, endMs: t0 + 90 * MIN, pos: null, reason: 'mount-unknown' },
+        { startMs: t0 + 90 * MIN, endMs: t0 + 95 * MIN, pos: null, reason: 'no-samples' }
+      ];
+      T.eq(
+        'MotionDex · the hours come from the list of runs, and a gap is no position',
+        PG({ motion: { postureRule: 2, postureMount: null, postureRuns: runsOf } }, 'MotionDex', t0)
+          .spans.map(function (s) {
+            return s.pos;
+          })
+          .join(),
+        'supine,other,unknown'
+      );
+      T.eq(
+        '∅ MotionDex · a file with no list gives no hours',
+        PG({ motion: { postureRule: 2 }, ganglior_events: [{ tMs: t0, impulse: 'posture_change', meta: { position: 'supine' } }] }, 'MotionDex', t0),
+        null
+      );
+
+      // ── the whole road, from the exports to the finding ──
+      var night = function (o) {
+        var labels = [];
+        for (var i = 0; i < 72; i++) labels.push(i < 24 ? 'supine' : 'lateral');
+        var ev = evs([
+          [0, 120, 40],
+          [120, 240, 20]
+        ]);
+        var ecgJ = {
+          schema: { name: 'ganglior.node-export', version: '2.0', node: 'ECGDex' },
+          recording: { startEpochMs: t0 + (o.ecgShift || 0), durSec: 21600, offsetMin: o.ecgOff == null ? null : o.ecgOff },
+          timeseries: o.noKeys ? { epochs: eps(labels) } : { postureRule: 2, postureMount: o.mount === undefined ? 'h10-strap' : o.mount, epochs: eps(labels) },
+          ganglior_events: ev.map(function (e) {
+            return { t: '22:00:00', tMs: e.tMs + 5000 + (o.ecgShift || 0), impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8, meta: {} };
+          })
+        };
+        var ecgR = NF(ecgJ, 'ECGDex.node-export.json').recs[0];
+        var oxyR = {
+          node: 'OxyDex',
+          t0Ms: t0,
+          endMs: t0 + 360 * MIN,
+          dateUnknown: false,
+          offsetMin: o.oxyOff == null ? null : o.oxyOff,
+          summary: {},
+          series: {},
+          events: ev.map(function (e) {
+            return { tMs: e.tMs, impulse: 'desat_event', node: 'OxyDex', conf: 0.8, meta: { durSec: 20 } };
+          })
+        };
+        return LP([ecgR, oxyR], { findings: ev });
+      };
+      var full = night({});
+      T.eq(
+        'a strap night through the reader: yes, with the rates of the body',
+        full.positional + ' ' + full.byBodyPosition.supine.perHour + ' ' + full.byBodyPosition.other.perHour + ' ' + full.bySensorDirection,
+        'true 20 5 null'
+      );
+      // 39 of 60 and not 40: the old label comes from the nearest sample, and one event before the turn takes the next one.
+      T.eq('the old share stays under its old name', full.supineRate, 0.65);
+      var armN = night({ mount: null });
+      T.eq('another mount: the counts stand under the name of the sensor', armN.positional + ' ' + armN.byBodyPosition + ' ' + armN.bySensorDirection.supine.events, 'null null 40');
+      T.eq('an export with no key of the rule', night({ noKeys: true }).positionalReasonCode, 'old-axis-rule');
+      var zoned = night({ ecgOff: 60, ecgShift: 60 * MIN, oxyOff: 0 });
+      T.eq('two records in two declared zones meet on real time', zoned.positional + ' ' + zoned.byBodyPosition.supine.events, 'true 40');
+
+      // ── the card ──
+      var RD = env.IntegratorRender;
+      T.ok('the card functions are available', !!RD && typeof RD.posRatePair === 'function' && typeof RD.posRateDetail === 'function');
+      if (!RD || typeof RD.posRatePair !== 'function') return;
+      T.eq('the card prints both rates', RD.posRatePair(full.byBodyPosition), '20 / 5');
+      T.ok(
+        'the card prints the counts, the hours and the range',
+        /back 40 events in 2 h · side or front 20 events in 4 h/.test(RD.posRateDetail(full)) && /ratio 4, 95 % range /.test(RD.posRateDetail(full)),
+        RD.posRateDetail(full)
+      );
+      T.ok('the note says that the hours are hours of the recording', /not hours of sleep/.test(full.note));
+      T.eq('∅ the card prints a dash for a group with no hours, and not 0', RD.posRatePair(ex2.groups), '10 / —');
+      T.eq('∅ the card of another mount prints no rate of the body', RD.posRatePair(armN.byBodyPosition), '—');
+      T.ok('the card of another mount names the sensor', /sensor face up 40 events/.test(RD.posRateDetail(armN)) && !/back 40/.test(RD.posRateDetail(armN)), RD.posRateDetail(armN));
     });
 
     /* AUDIT B·3a (TOP severity — a MANUFACTURED clinical finding). The MotionDex posture leg must be
