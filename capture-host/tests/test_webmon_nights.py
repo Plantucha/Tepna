@@ -1516,6 +1516,43 @@ def test_a_coverage_figure_over_ONE_of_several_primary_files_says_which_on_BOTH_
             assert "1 of" not in out[k][i], (surface, k, "an unqualified figure wears an annotation", out[k][i])
 
 
+def test_the_pieces_of_a_device_and_the_time_between_them_reach_both_texts():
+    """Kestrel #30320: the cell says how many pieces the hours add and how long the gaps are. It EXECUTES the
+    shipped functions. The `1 of N files` text stays for the files of a second device alone."""
+    import json
+    import subprocess
+
+    node = _node_or_skip()
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
+    src = _extract_fn(html, "nPieces", "\nfunction nLost")
+    cells = [
+        {"pieces": 3, "between_s": 240.0, "primaries": 3},
+        {"pieces": 2, "between_s": 59.0, "primaries": 2},
+        {"pieces": 2, "between_s": 60.0, "primaries": 3},
+        {"pieces": 2, "between_s": 5400.0, "primaries": 2},
+        {"pieces": 2, "between_s": None, "primaries": 2},
+        {"pieces": 1, "between_s": 0.0, "primaries": 1},
+        {"pieces": None, "between_s": None, "primaries": 3},
+        None,
+    ]
+    prog = f"{src}\nconsole.log(JSON.stringify({json.dumps(cells)}.map(v => [nPieces(v), nOneOf(v)])));"
+    r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [
+        ["3 pieces · 4 min between them", ""],
+        ["2 pieces · 59 s between them", ""],
+        ["2 pieces · 1 min between them", " · 2 of 3 files"],
+        ["2 pieces · 1.5 h between them", ""],
+        ["2 pieces", ""],
+        ["", ""],
+        ["", " · 1 of 3 files"],
+        ["", ""],
+    ]
+    for fn, end in (("nDevCell", "\nfunction nFusCell"), ("nDrawer", "\nfunction renderNights")):
+        assert "nPieces(v)" in _extract_fn(html, fn, end), (fn, "the count does not reach this text")
+
+
 def test_no_nights_text_calls_the_coverage_figure_the_NIGHTS():
     """Tern L-2. The figure is ONE file's own first-to-last span, and three reader-facing texts named the
     night as its denominator: the overview sentence, the glyph legend and the drawer's device facts.

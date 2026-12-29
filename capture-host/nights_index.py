@@ -402,8 +402,8 @@ def _tail_stamp(path: str, tail_bytes: int = 4096, strict: bool = False) -> "_dt
     return None
 
 
-def span_hours(path: str, head_lines: int = 20, tail_bytes: int = 4096) -> float | None:
-    """Hours between the first and last stamped rows of a text stream, reading only the head and the
+def span_ends(path: str, head_lines: int = 20, tail_bytes: int = 4096) -> tuple[float, float] | None:
+    """The first and last stamped rows of a text stream as FLOATING seconds, reading only the head and the
     tail — a 400 MB ECG file costs two small reads. None when either end has no stamp (an empty or
     header-only file, a layout this does not know) or the span is not positive."""
     try:
@@ -424,8 +424,14 @@ def span_hours(path: str, head_lines: int = 20, tail_bytes: int = 4096) -> float
     last = _tail_stamp(path, tail_bytes)
     if last is None:
         return None
-    hours = (last - first).total_seconds() / 3600.0
-    return round(hours, 2) if hours > 0 else None
+    ends = (_floating_of(first), _floating_of(last))
+    return ends if ends[1] > ends[0] else None
+
+
+def span_hours(path: str, head_lines: int = 20, tail_bytes: int = 4096) -> float | None:
+    """Hours between the two ends that `span_ends` reads, or None where it gives none."""
+    ends = span_ends(path, head_lines, tail_bytes)
+    return round((ends[1] - ends[0]) / 3600.0, 2) if ends else None
 
 
 def edf_hours(path: str) -> float | None:
@@ -697,8 +703,8 @@ def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
         "fragments": frags,
         # 🔴 THE DENOMINATOR IS THIS FILE'S OWN FIRST→LAST SPAN, NEVER THE NIGHT. `coverage` says what
         # share of the span it measured holds rows, so a file that starts at 02:00 and ends at 04:00
-        # reads 1.0 over a 10 h night. `night_entry` publishes `span_s` beside it, and `primaries` says
-        # how many primary files the night holds — the figure describes ONE of them (Tern N-4, #10940).
+        # reads 1.0 over a 10 h night. `_pieces_stats` joins the files that
+        # one device wrote in a night and counts the time between them (Tern N-4, #10940).
         "coverage": round(max(0.0, 1.0 - gaps / span), 3),
         # the summed over-threshold gap, unrounded past 1 dp — see the docstring: `coverage` cannot be
         # inverted back to it once rounded, so it travels on its own or not at all.
@@ -1076,16 +1082,83 @@ def _primary_files(
     return _with_bytes(got)
 
 
+#: The session stamp in a file name. The name without it is the same for each piece that one device wrote.
+_NAME_STAMP = re.compile(r"\d{8}_?\d{6}")
+
+
+def _pieces(prims: list[str]) -> list[str]:
+    """The main files of ONE device: those with the name of the largest file, apart from the session stamp.
+    A device that drops its link starts a new file at the reconnect, so one night can hold several."""
+
+    def device(f: str) -> str:
+        return _NAME_STAMP.sub("", os.path.basename(f))
+
+    own = device(max(prims, key=os.path.getsize))
+    return [f for f in prims if device(f) == own]
+
+
+def _joined(ends: list[tuple[float, float]]) -> tuple[float, float]:
+    """`(recorded, between)` in seconds: the time that at least one piece spans, and the time from the first
+    row to the last row that no piece spans. An overlap counts one time. A gap stays a gap: nothing fills it."""
+    recorded = between = 0.0
+    reach = min(a for a, _ in ends)
+    for a, b in sorted(ends):
+        between += max(0.0, a - reach)
+        recorded += max(0.0, b - max(a, reach))
+        reach = max(reach, b)
+    return recorded, between
+
+
 def _primary_hours(prims: list[str]) -> tuple[float | None, int | None]:
     """`(hours, files summed)` of one primary's files. EDF files give the SUM of their headers and the number
-    of headers that gave a figure. A text stream gives the span of its largest file and no number, because
-    one file is measured and `night_entry` counts the others itself."""
+    of headers that gave a figure. A text stream gives the time that the pieces of one device span, and no
+    number, because `night_entry` counts the pieces itself."""
     f = max(prims, key=os.path.getsize)
     if not f.lower().endswith(".edf"):
-        return span_hours(f), None
+        ends = [e for p in _pieces(prims) if (e := span_ends(p))]
+        return (round(_joined(ends)[0] / 3600.0, 2) if ends else None), None
     got = [h for p in prims if (h := edf_hours(p)) is not None]
     # Each figure holds two decimals, so the sum is made in hundredths: 2.2 + 1.1 is not 3.3 in binary.
     return (sum(round(h * 100) for h in got) / 100, len(got)) if got else (None, None)
+
+
+def _pieces_stats(captures: str, pieces: list[str], deadline: float | None) -> tuple[dict | None, bool]:
+    """`(stats, pending)` of the pieces together, in the shape of `stream_stats`. One piece gives its own.
+
+    `gaps_s` is the holes in each piece plus the time between the pieces, and `span_s` goes from the first row
+    to the last row, so `coverage` counts both losses. A hole that another piece covers still counts as lost.
+    A clock that goes back in ONE piece gives no figure for the cell. A piece with no two stamped rows adds
+    nothing. A piece with rows and no measurement leaves the cell without a figure, never a smaller loss."""
+    got: list[tuple[str, dict | None]] = []
+    for p in pieces:
+        stats, pending = cached_stats(captures, p, deadline)
+        if pending:
+            return None, True
+        if len(pieces) == 1 or (stats and stats["reason"]):
+            return stats, False
+        got.append((p, stats))
+    ends: list[tuple[float, float]] = []
+    each: list[dict] = []
+    for p, stats in got:
+        e = span_ends(p)
+        if e is None:
+            continue
+        if stats is None:
+            return None, False
+        ends.append(e)
+        each.append(stats)
+    if not ends:
+        return None, False
+    span = max(b for _, b in ends) - min(a for a, _ in ends)
+    gaps = _joined(ends)[1] + sum(st["gaps_s"] for st in each)
+    return {
+        "fragments": sum(st["fragments"] for st in each),
+        "coverage": round(max(0.0, 1.0 - gaps / span), 3),
+        "gaps_s": round(gaps, 1),
+        "span_s": round(span, 1),
+        "gap_s": max(st["gap_s"] for st in each),
+        "reason": None,
+    }, False
 
 
 def _stamped(night_dir: str, pattern: str, scope: dict | None, stamps: frozenset[float] | None) -> bool:
@@ -1256,10 +1329,14 @@ def night_entry(
                 # No alternative may give hours. The first one with files is then still read, because a
                 # clock that went back past its own start gives no hours and has a reason to publish.
                 prims = prims or got
+        pieces: list[str] = []
+        ends: list[tuple[float, float]] = []
         if prims:
             f = max(prims, key=os.path.getsize)
             if not f.lower().endswith(".edf"):
-                stats, pending = cached_stats(root, f, deadline)
+                pieces = _pieces(prims)
+                ends = [e for p in pieces if (e := span_ends(p))]
+                stats, pending = _pieces_stats(root, pieces, deadline)
         reason = stats["reason"] if stats else None
         wear = None
         # Only a cell that would read as loss pays for the wear read: a full cell has nothing to explain.
@@ -1268,9 +1345,9 @@ def night_entry(
             and stats["coverage"] is not None
             and stats["coverage"] < 0.95
             and (m := _SERIAL.search(os.path.basename(f)))
-            and (end := _tail_stamp(f)) is not None
+            and ends
         ):
-            t1 = _floating_of(end)
+            t1 = max(b for _, b in ends)
             wear = worn_seconds(_scope_parts(night_dir, scope)[0], m.group(1), t1 - stats["span_s"], t1)
         out[node] = {
             "bytes": sum(os.path.getsize(f) for f in files),
@@ -1288,12 +1365,14 @@ def night_entry(
             "gaps_s": stats["gaps_s"] if stats else None,
             "gap_s": stats["gap_s"] if stats else None,
             "span_s": stats["span_s"] if stats else None,
-            # HOW MANY PRIMARY FILES THE NIGHT HOLDS, beside the ONE that `coverage` describes. Only the
-            # largest is measured, because a stats pass reads every stamp and the request holds a time
-            # budget. So on a night of three sessions the published ratio covered one of them and said
-            # nothing about the other two, and the page called the figure the night's. §∅ owner ruling
-            # 2026-09-17: reduced coverage ANNOTATES, so the count travels and the surface can say
-            # "1 of 3" (Tern N-4, #10940). `null` when nothing was measured, never 0.
+            # THE PIECES OF ONE DEVICE. The figures above describe them together, and `between_s` is the time
+            # from the first row to the last row that no piece spans. It is `null` when the clock went back or
+            # no piece has two stamped rows, never 0. An EDF primary has no pieces here.
+            "pieces": len(pieces) or None,
+            "between_s": round(_joined(ends)[1], 1) if ends and not reason else None,
+            # HOW MANY PRIMARY FILES THE NIGHT HOLDS. More than `pieces` means that a second device wrote the
+            # same kind of file, and the figures do not describe it. §∅ owner ruling 2026-09-17: reduced
+            # coverage ANNOTATES, so the count travels (Tern N-4, #10940). `null` when nothing was measured.
             #
             # An EDF primary has no stats pass. Its hours are a sum, so the count is the files in that sum.
             "primaries": len(prims) if stats else summed,

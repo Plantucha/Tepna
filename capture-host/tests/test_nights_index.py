@@ -2133,11 +2133,11 @@ def test_an_AFTER_MIDNIGHT_device_s_cell_is_MEASURED_not_just_listed(tmp_path):
     assert r["HRVDex"]["hours"] == 2.0, r["HRVDex"]
 
 
-def test_the_PRIMARY_is_the_night_s_LARGEST_stream_across_its_recordings(tmp_path):
+def test_the_night_s_hours_add_the_streams_of_each_of_its_recordings(tmp_path):
     """⏪ The morning session used to be a second row, and the night row measured its own ECG alone.
-    Under the one-row-per-night ruling (2026-11-01) both recordings are in the row, so
-    `max(…, key=getsize)` sees both and the cell measures the larger: the 90-minute morning file. Each
-    recording's own span is in `sessions`, which is where the page reads it."""
+    Under the one-row-per-night ruling (2026-11-01) both recordings are in the row, and the cell adds the two
+    files of the one strap: 60 and 90 minutes, with the time between them beside the hours. Each recording's
+    own span is in `sessions`, which is where the page reads it."""
     c = os.path.join(str(tmp_path), "captures")
     for stamp, start, minutes, end in (
         ("20261009220000", "2026-10-09T22:00", 60, "20261009230000"),
@@ -2146,7 +2146,8 @@ def test_the_PRIMARY_is_the_night_s_LARGEST_stream_across_its_recordings(tmp_pat
         _put(c, "2026-10-09", f"Polar_H10_SYNTH01_{stamp}_ECG.txt", _span_rows(start, minutes), end, stamp_end=False)
     rows = ni.index_nights(str(tmp_path), budget_s=None)
     assert len(rows) == 1, [r.get("recording_start") for r in rows]
-    assert rows[0]["ECGDex"]["hours"] == 1.5, rows[0]["ECGDex"]
+    v = rows[0]["ECGDex"]
+    assert (v["hours"], v["pieces"], v["between_s"]) == (2.5, 2, 9.5 * 3600), v
     spans = [(x["start"][11:], x["end"][11:]) for x in rows[0]["sessions"]]
     assert spans == [("22:00", "23:00"), ("08:30", "10:00")], spans
 
@@ -3113,15 +3114,10 @@ def test_a_full_stream_reads_no_wear(tmp_path):
 # ── WHICH FILE THE COVERAGE FIGURE DESCRIBES (Tern N-4, Kestrel #10940) ────────────────────────────
 
 
-def test_a_night_of_three_sessions_says_how_many_files_its_one_coverage_describes(tmp_path):
-    """`coverage` is the LARGEST primary file's own first-to-last span. Only that one file is measured,
-    because a stats pass reads every stamp and the request holds a time budget. So a night of three
-    sessions published a ratio that covered one of them and said nothing about the other two.
-
-    The shape here is the ordinary one: the long session recorded whole, and the two short reconnects
-    around it are torn. `coverage` reads 1.0, which is TRUE of the file it measured and false of the
-    night. Owner ruling 2026-09-17 (ABSENCE IS NULL): reduced coverage ANNOTATES, so the count travels
-    beside the ratio and the surface can state which file the ratio is one of."""
+def test_a_night_of_three_sessions_joins_them_and_its_coverage_counts_the_time_between(tmp_path):
+    """The figures described the LARGEST file alone, so this night read 1.0 while the two short sessions
+    were torn and hours lay between the three. The joined coverage counts both losses, and the count of
+    files travels beside it (owner ruling 2026-09-17: reduced coverage ANNOTATES)."""
     nd = tmp_path / "captures" / "2026-11-07"
     nd.mkdir(parents=True)
     pre = "Polar_VeritySense_TEST0009_20261107"
@@ -3129,9 +3125,122 @@ def test_a_night_of_three_sessions_says_how_many_files_its_one_coverage_describe
     _stream(nd / f"{pre}210000_PPG.txt", [(0, 50), (400, 50)], start="2026-11-07T21:00:00")
     _stream(nd / f"{pre}220000_PPG.txt", [(0, 50), (400, 50)], start="2026-11-07T22:00:00")
     v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]
-    assert v["primaries"] == 3, v
-    assert v["coverage"] == 1.0 and v["fragments"] == 1, (v, "the measured file is the whole one")
-    assert v["span_s"] == 599.0, (v, "and the span is that file's own, not the 4 h the three cover")
+    between = (3 * 3600 - 599) + (3600 - 449)
+    assert (v["primaries"], v["pieces"], v["between_s"]) == (3, 3, between), v
+    assert (v["fragments"], v["span_s"], v["gaps_s"]) == (5, 4 * 3600 + 449, between + 2 * 351), v
+    assert v["coverage"] == round(1 - v["gaps_s"] / v["span_s"], 3) and v["hours"] == round((599 + 2 * 449) / 3600, 2)
+
+
+# ── THE PIECES OF ONE NIGHT (owner, Kestrel #30320) ────────────────────────────────────────────────
+
+
+def _muse_night(root, pieces, name="Muse_SYNTH_TEST01", rows=None):
+    """`pieces`: (start `HHMMSS`, segments) of one made-up headband; a start before noon is the next day."""
+    nd = root / "captures" / "2026-11-07"
+    nd.mkdir(parents=True, exist_ok=True)
+    for hms, segments in pieces:
+        day = "2026-11-08" if hms < "12" else "2026-11-07"
+        at = f"{day}T{hms[:2]}:{hms[2:4]}:{hms[4:]}"
+        f = nd / f"{name}_{day.replace('-', '')}{hms}_RAW.txt"
+        if isinstance(segments, str):
+            f.write_text(segments)
+        else:
+            _stream(f, segments, start=at)
+    return nd
+
+
+def _eeg(root, nd, deadline=None):
+    return ni.night_entry(str(root / "captures"), str(nd), deadline=deadline)["EEGDex"]
+
+
+def test_the_pieces_of_a_dropped_link_give_the_hours_of_the_night_and_keep_the_gap(tmp_path):
+    """The headband drops its link and comes back in a new file. The cell gave one file: 1 h of these 3 h."""
+    nd = _muse_night(tmp_path, [("223000", [(0, 3601)]), ("233200", [(0, 3601)]), ("003400", [(0, 3601)])])
+    v = _eeg(tmp_path, nd)
+    assert (v["hours"], v["pieces"], v["between_s"], v["primaries"]) == (3.0, 3, 240.0, 3), v
+    assert (v["fragments"], v["gaps_s"], v["span_s"]) == (3, 240.0, 11040.0), v
+    assert v["coverage"] == round(1 - 240 / 11040, 3) and v["reason"] is None and v["pending"] is False
+
+
+def test_one_piece_keeps_its_own_figures_and_loses_no_time_between(tmp_path):
+    v = _eeg(tmp_path, _muse_night(tmp_path, [("223000", [(0, 100), (150, 100)])]))
+    assert (v["pieces"], v["between_s"], v["gaps_s"], v["span_s"]) == (1, 0.0, 51.0, 249.0), v
+
+
+def test_an_overlap_of_two_pieces_counts_one_time(tmp_path):
+    """Pieces of 600 s from 0, 300 and a short one inside the first: 900 s recorded and none between."""
+    ends = [(300.0, 900.0), (0.0, 600.0), (100.0, 200.0)]
+    assert ni._joined(ends) == (900.0, 0.0)
+    assert ni._joined([(0.0, 10.0), (15.0, 20.0), (40.0, 41.0)]) == (16.0, 25.0)
+    nd = _muse_night(tmp_path, [("223000", [(0, 3601)]), ("230000", [(0, 3601)])])
+    v = _eeg(tmp_path, nd)
+    assert (v["hours"], v["between_s"], v["coverage"], v["pieces"]) == (1.5, 0.0, 1.0, 2), v
+
+
+def test_a_clock_that_goes_back_in_one_piece_refuses_the_hours_of_the_cell(tmp_path):
+    rows = ["Phone timestamp;x"] + [f"2026-11-07T23:{m:02d}:00.000;1" for m in (32, 33, 34, 20, 21, 50)]
+    nd = _muse_night(tmp_path, [("223000", [(0, 3601)]), ("233200", "\n".join(rows) + "\n")])
+    v = _eeg(tmp_path, nd)
+    assert (v["hours"], v["reason"], v["pieces"], v["between_s"]) == (None, "clock-seam", 2, None), v
+    assert v["coverage"] is None and v["span_s"] is None and v["fragments"] is None and v["pending"] is False
+
+
+def test_a_piece_without_two_stamped_rows_adds_no_time_and_is_counted(tmp_path):
+    nd = _muse_night(tmp_path, [("223000", [(0, 3601)]), ("233200", "Phone timestamp;x\n")])
+    v = _eeg(tmp_path, nd)
+    assert (v["hours"], v["pieces"], v["between_s"], v["coverage"], v["fragments"]) == (1.0, 2, 0.0, 1.0, 1), v
+    empty = _muse_night(tmp_path / "b", [(t, "Phone timestamp;x\n") for t in ("223000", "233200")])
+    v = _eeg(tmp_path / "b", empty)
+    assert (v["hours"], v["pieces"], v["between_s"], v["coverage"]) == (None, 2, None, None), v
+
+
+def test_a_piece_with_rows_and_no_measurement_leaves_the_cell_without_coverage(tmp_path, monkeypatch):
+    """A failed read of one piece must not read as a smaller loss over the others."""
+    nd = _muse_night(tmp_path, [("223000", [(0, 3601)]), ("233200", [(0, 3601)])])
+    real = ni.stream_stats
+
+    def torn(path, gap_s=None):
+        if "233200" in path:
+            raise OSError("made up")
+        return real(path)
+
+    monkeypatch.setattr(ni, "stream_stats", torn)
+    v = _eeg(tmp_path, nd)
+    assert (v["hours"], v["pieces"], v["coverage"], v["fragments"], v["pending"]) == (2.0, 2, None, None, False), v
+
+
+def test_a_cell_waits_until_each_piece_is_measured(tmp_path):
+    """A spent budget gives the hours, which need the two ends alone, and no coverage of some of the pieces."""
+    nd = _muse_night(tmp_path, [("223000", [(0, 3601)]), ("233200", [(0, 3601)])])
+    ni.cached_stats(str(tmp_path / "captures"), str(nd / "Muse_SYNTH_TEST01_20261107223000_RAW.txt"), None)
+    v = _eeg(tmp_path, nd, deadline=0.0)
+    assert (v["pending"], v["coverage"], v["hours"], v["pieces"]) == (True, None, 2.0, 2), v
+    v = _eeg(tmp_path, nd)
+    assert v["pending"] is False and v["coverage"] == round(1 - 120 / 7320, 3), v
+
+
+def test_the_joined_threshold_is_the_widest_of_the_pieces(tmp_path):
+    """Each piece finds its holes by its own cadence, so the cell states the bound that holds for all."""
+    nd = _muse_night(tmp_path, [("223000", [(0, 3601)])])
+    slow = nd / "Muse_SYNTH_TEST01_20261107233200_RAW.txt"
+    _stream(slow, [(0, 1001)], step=5.0, start="2026-11-07T23:32:00")
+    assert (ni.stream_stats(str(slow))["gap_s"], _eeg(tmp_path, nd)["gap_s"]) == (25.0, 25.0)
+
+
+def test_the_files_of_a_second_device_are_no_pieces_of_the_first(tmp_path):
+    """Two headbands in one night: the figures are those of the one with the largest file."""
+    nd = _muse_night(tmp_path, [("223000", [(0, 3601)]), ("233200", [(0, 1801)])])
+    _muse_night(tmp_path, [("223000", [(0, 2401)])], name="Muse_SYNTH_TEST02")
+    v = _eeg(tmp_path, nd)
+    assert (v["hours"], v["pieces"], v["primaries"]) == (1.5, 2, 3), v
+
+
+def test_the_wear_of_a_torn_night_is_read_over_all_its_pieces(tmp_path):
+    nd = _desk_night(tmp_path, [("17:59:00", 0), ("18:04:00", 0), ("18:20:00", 0)])
+    _stream(nd / "Polar_VeritySense_TEST0009_20261107182000_PPG.txt", [(0, 61)], start="2026-11-07T18:20:00")
+    v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]
+    assert v["span_s"] == 1260.0 and v["pieces"] == 2, v
+    assert v["wear"] == _parts(0.0, 600.0, 0.0, unworn_held=660.0), v
 
 
 def test_a_single_session_night_and_an_unmeasured_one_carry_no_count_to_explain(tmp_path):
