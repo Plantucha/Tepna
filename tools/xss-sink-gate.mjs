@@ -566,9 +566,9 @@ export const ALLOW = [
   },
   {
     file: 'ecgdex-app.js',
-    match: "$('hypnoBody').innerHTML = _stageStrip(r.stageNet)",
+    match: "$('hypnoBody').innerHTML = _stageStrip(r.stageNet, r)",
     reason:
-      'the one stage card of ECGDex, read in unit KL-4c-2 when the second card left. _stageStrip (this file) sends each string of the network answer through escapeHTML: the model id, the release, the licence, the first refusal reason and each limit sentence. The other values it writes are counts and the epoch length, which the stager computes as numbers. The strip is UI.hypnogram over stage names that _stageCase maps to a fixed set, and the badge is evBadge of a registry id.'
+      'the one stage card of ECGDex, read in unit KL-4c-2 when the second card left. _stageStrip (this file) sends each string of the network answer through escapeHTML: the model id, the release, the licence, the first refusal reason and each limit sentence. The other values it writes are counts and the epoch length, which the stager computes as numbers. The strip is UI.hypnogram over stage names that _stageCase maps to a fixed set, the badge is evBadge of a registry id, and r gives the time axis its start time and its length test, which it writes as digits.'
   },
   {
     file: 'ecgdex-app.js',

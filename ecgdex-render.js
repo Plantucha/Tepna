@@ -1308,7 +1308,7 @@ window.evBadge = evBadge;
      across a dropout, holds no null at the hole, so a chart rules one straight line over it. This
      puts one empty point into each step wider than `maxStep`. With no `maxStep` the limit is 1.5 times
      the median step, so an epoch grid finds its own missing epochs. The input is not changed. */
-  function breakAtGaps(pts, maxStep) {
+  function breakAtGaps(pts, maxStep, centred) {
     const steps = [];
     for (let i = 1; i < pts.length; i++) steps.push(pts[i].x - pts[i - 1].x);
     if (!steps.length) return pts.slice();
@@ -1318,8 +1318,9 @@ window.evBadge = evBadge;
       if (steps[i - 1] > lim) out.push({ x: (pts[i - 1].x + pts[i].x) / 2, y: null });
       out.push(pts[i]);
     }
-    /* Points that carry a value are windows with the stamp of their start. */
-    if (pts[0].y !== undefined && !(maxStep > 0)) out.win = lim / 1.5;
+    /* Points that carry a value are windows with the stamp of their start. The caller says so when the stamp
+       is the middle, as in the motion trace: the hatch then reaches half a step past each neighbour. */
+    if (pts[0].y !== undefined && !(maxStep > 0) && !centred) out.win = lim / 1.5;
     return out;
   }
   /* The tachogram draws one beat in many. The hole is measured on EVERY beat, so a dropout between two
@@ -1342,6 +1343,26 @@ window.evBadge = evBadge;
       out.push({ x: tt[i] / 60, y: nn[i] });
     }
     return out;
+  }
+  /* The smallest and the largest value of a list, by a loop. `Math.max.apply` and a spread put each value
+     on the call stack, and a list of about 130,000 values ends in a RangeError. An empty list gives
+     Infinity and -Infinity, as `Math.min()` and `Math.max()` do. */
+  function extent(ys) {
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = 0; i < ys.length; i++) {
+      lo = Math.min(lo, ys[i]);
+      hi = Math.max(hi, ys[i]);
+    }
+    return [lo, hi];
+  }
+  /* The AF screen judges the rhythm and the HRV cards judge the same intervals. In an irregular rhythm a
+     high rMSSD is the rhythm and not a rested heart. Only `possible-af` speaks: Watch is common in
+     people with no known AF. */
+  function rhythmNote(afVerdict) {
+    return afVerdict === 'possible-af'
+      ? 'The AF screen reads Flag, and that can be a false alarm. If the rhythm is irregular, the HRV values (rMSSD, SDNN, pNN50, LF, HF) show the rhythm and not recovery. Then a high value is not a good sign.'
+      : '';
   }
   /* The top of an axis when one or two values stand far above all others: the largest value inside
      P90 + 2 x (P90 - P10). Null when nothing stands out, or when more than a tenth of the values do. */
@@ -1383,7 +1404,16 @@ window.evBadge = evBadge;
     `<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="6" fill="${C.dim}" fill-opacity=".6"/></pattern>`;
   const hatchRect = (id, x0, x1, y0, y1) =>
     `<rect class="lc-hatch" x="${x0.toFixed(1)}" y="${y0}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${y1 - y0}" fill="url(#${id}h)"><title>Left out of the analysis</title></rect>`;
-  const hatchNote = (x) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${C.dim}" font-size="9" text-anchor="end">hatched: left out of the analysis</text>`;
+  const hatchNote = (x, why) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${C.dim}" font-size="9" text-anchor="end">hatched: ${why || 'left out of the analysis'}</text>`;
+  /** The labels of a time axis: the full clock steps when the format has a clock, else even steps from edge to edge. */
+  function axisStops(xmn, xmx, width, xfmt) {
+    const full = xfmt && xfmt.full ? xfmt.full(xmn, xmx, Math.max(2, Math.floor(width / 56))) : null;
+    if (full) return full;
+    return [0, 1, 2, 3, 4, 5].map((i) => {
+      const x = xmn + (i * (xmx - xmn)) / 5;
+      return { x, label: xfmt ? xfmt(x) : x.toFixed(0) };
+    });
+  }
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = chartW(opts.W || 680),
@@ -1471,9 +1501,7 @@ window.evBadge = evBadge;
       .map((r) => `M${sx(r[0].x).toFixed(1)} ${H - P.b} ` + r.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(r[r.length - 1].x).toFixed(1)} ${H - P.b} Z`)
       .join(' ');
     /* `opts.xt` names the ticks of an axis with natural stops (degrees); a stop past the data is left out. */
-    const xt = opts.xt ? opts.xt.filter((x) => x >= xmn && x <= xmx) : [];
-    const xstep = (xmx - xmn) / 5;
-    if (!opts.xt) for (let i = 0; i <= 5; i++) xt.push(xmn + i * xstep);
+    const xt = opts.xt ? opts.xt.filter((x) => x >= xmn && x <= xmx).map((x) => ({ x, label: opts.xfmt ? opts.xfmt(x) : x.toFixed(0) })) : axisStops(xmn, xmx, W - P.l - P.r, opts.xfmt);
     const med = opts.med;
     const marks = (opts.marks || [])
       .map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="var(--surge,${C.purple})" stroke-width="1" opacity=".5"/>`)
@@ -1484,13 +1512,13 @@ window.evBadge = evBadge;
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/>
     </linearGradient>${hatch ? hatchDef(gid) : ''}</defs>
-    ${hatch}${hatch ? hatchNote(W - P.r) : ''}
+    ${hatch}${hatch ? hatchNote(W - P.r, opts.hatchWhy) : ''}
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymx) : ymx.toFixed(0)}</text>
     <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymn) : ymn.toFixed(0)}</text>
-    ${xt.map((x) => `<text class="lc-x" x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
+    ${xt.map((t) => `<text class="lc-x" x="${sx(t.x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${t.label}</text>`).join('')}
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>
@@ -1572,7 +1600,8 @@ window.evBadge = evBadge;
   }
 
   // hypnogram — stepped sleep stages. `epochMin` is the real epoch width in minutes; omit it to derive one.
-  function hypnogram(stages, epochMin) {
+  // `xfmt` (optional) writes the time axis; without it the axis counts hours from the start.
+  function hypnogram(stages, epochMin, xfmt) {
     const W = chartW(680),
       H = 230,
       P = { l: 54, r: 14, t: 24, b: 32 }; // the top holds the line about the hatching, above the Wake row
@@ -1632,11 +1661,8 @@ window.evBadge = evBadge;
     ${lvls.map((l, i) => `<text x="${P.l - 8}" y="${(sy(i) + 3).toFixed(1)}" fill="${C.dim}" font-size="9.5" text-anchor="end" font-family="IBM Plex Mono,monospace">${l}</text><line x1="${P.l}" y1="${sy(i).toFixed(1)}" x2="${W - P.r}" y2="${sy(i).toFixed(1)}" stroke="${C.grid}"/>`).join('')}
     <path d="${path}" fill="none" stroke="${C.dim}" stroke-opacity=".45" stroke-width="1"/>
     ${segs}
-    ${[0, 0.25, 0.5, 0.75, 1]
-      .map((f) => {
-        const x = xmn + f * (xmx - xmn);
-        return `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${(x / 60).toFixed(1)}h</text>`;
-      })
+    ${axisStops(xmn, xmx, W - P.l - P.r, xfmt || ((x) => (x / 60).toFixed(1) + 'h'))
+      .map((t) => `<text x="${sx(t.x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${t.label}</text>`)
       .join('')}
   </svg>`;
   }
@@ -2019,6 +2045,7 @@ window.evBadge = evBadge;
     overviewPanels,
     foldLong,
     chartW,
+    axisStops,
     postureName,
     postureHeadline,
     postureShares,
@@ -2032,6 +2059,8 @@ window.evBadge = evBadge;
     breakAtGaps,
     tachoPoints,
     outlierTop,
+    extent,
+    rhythmNote,
     lineChart,
     qtcTrendPoints,
     poincare,
