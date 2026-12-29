@@ -314,7 +314,7 @@
     const tr = hrvTrend(r.epochs);
     if (tr.ratio == null) return '';
     const mom = tr.ratio;
-    const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
+    const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'neutral' : 'bad';
     const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
     return `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} <span class="rs-label">(n ${tr.nEarly}→${tr.nLate} epochs)</span></div>`;
   }

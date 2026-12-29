@@ -16,3 +16,5 @@ PpgDex has the shared page look: Whole Night, HR Variability, Pulse & Movement, 
 - Two texts that claimed a validation now say what the app compares.
 - The baseline across nights counts recordings, not nights.
 - The pages have a layout for a phone and for print.
+- Long technical texts stand in fold-outs with a title. Print opens each fold-out.
+- The perfusion chart takes no point from a window with fewer than four clean pulses.

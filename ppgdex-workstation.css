@@ -140,6 +140,41 @@ body[data-dx="pulse"] #puNight { order: -1; }
 /* A wide table scrolls inside its own box. */
 .tbl-wrap { max-width: 100%; overflow-x: auto; }
 
+/* No part of a page has a detail level yet, so the three buttons do not show. */
+html body .topbar .topbar-actions .dx-depth { display: none; }
+
+/* ── The line about the device ── */
+#deviceLine { border: 1px solid var(--border); border-radius: 9px; }
+#deviceLine .dev-line { color: var(--text); font-weight: 600; }
+#deviceLine .dev-raw { display: block; }
+#deviceLine .dev-raw::before { display: none; }
+
+/* ── The side panel: a mark stands before its text and covers none of it ── */
+#sidebarDataInfo .ev { position: static; display: inline-flex; margin: 0 5px 0 0; vertical-align: -1px; }
+
+/* ── The two wide cards of All Numbers take the look of the other cards ── */
+#heroTop .readiness-hero { min-height: 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: none; animation: none; }
+#heroTop .readiness-hero::before { display: none; }
+#heroTop .readiness-score { font-size: 34px; font-weight: 650; text-shadow: none; animation: none; }
+#heroTop .readiness-hero-label { color: var(--text); font-size: 13px; text-transform: none; letter-spacing: 0; }
+#heroTop .readiness-tier { font-size: 13px; }
+#heroTop .readiness-note { font-size: 12px; }
+#heroTop .readiness-subscore { background: transparent; border: 1px solid var(--border); border-radius: 7px; }
+#heroTop :is(.rs-label, .ps-label) { font-size: 12px; text-transform: none; letter-spacing: 0; }
+#heroTop :is(.rs-val, .ps-val) { font-size: 18px; font-family: inherit; }
+#heroTop .readiness-zone-chip { border-radius: 5px; font-size: 12px; font-weight: 550; }
+#heroTop .proj-card { padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: none; }
+#heroTop .proj-icon { display: none; }
+#heroTop .proj-title { font-size: 13px; font-weight: 650; }
+#heroTop .proj-badge { border-radius: 5px; font-size: 12px; }
+#heroTop .proj-value { font-size: 34px; font-weight: 650; font-family: inherit; }
+#heroTop :is(.proj-waterfall, .proj-stat) { background: transparent; border: 1px solid var(--border); border-radius: 7px; }
+#heroTop .proj-subline { font-weight: 400; }
+
+/* The σ value has no limit with a grade, so it takes the color of the text. */
+#crossNightTable .cn-z { color: var(--text); }
+.tbl-in { display: inline-block; }
+
 @media (max-width: 1080px) {
   .pp-id { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pp-id > div { border-left: 0; border-top: 1px solid var(--border); }
@@ -161,8 +196,24 @@ body[data-dx="pulse"] #puNight { order: -1; }
   :is(.pp-sumt, #_) td:last-child { width: auto; }
   :is(.pp-sumt, #_) tr.lim { box-shadow: inset 3px 0 0 var(--amber); }
   :is(.pp-sumt, #_) tr.lim th { box-shadow: none; }
+  /* The table slides on a phone, so its charts keep the width at which their labels stay apart. */
+  #crossNightTable .cn-spark, #crossNightTable .cn-spark svg { width: 220px !important; min-width: 220px; }
 }
 @media print {
+  /* The dark scheme paints the margins of the paper black. */
+  :root { color-scheme: light; }
+  /* Paper has no measured scale, so each chart width gets the size that prints as 10 px. A chart fills the
+     width of its card, and `max-height` limits the two square ones. */
+  main svg[viewBox^="0 0 680 "] text { font-size: 10.6px !important; }
+  main svg[viewBox^="0 0 330 "] text { font-size: 11.2px !important; }
+  main svg[viewBox^="0 0 320 "] text { font-size: 11.6px !important; }
+  main svg[viewBox^="0 0 430 "] text { font-size: 9.6px !important; }
+  main svg[viewBox^="0 0 220 "] text { font-size: 14px !important; }
+  #trendBody { grid-template-columns: minmax(0, 1fr); }
+  #cnCharts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #crossNightTable .cn-spark, #crossNightTable .cn-spark svg { width: 157px !important; min-width: 157px; }
+  #crossNightTable :is(td, th) { padding-left: 4px; padding-right: 4px; }
+  main .how > summary::after { display: none; }
   .pp-charts { display: block; }
   .pp-charts .card { margin-bottom: 12px; }
   /* The pulse shape keeps the height that it has on the screen. */
@@ -183,6 +234,10 @@ body[data-dx="pulse"] #puNight { order: -1; }
   .tbl-wrap :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
   .tbl-wrap :is(tr.tbl-grp td, td[colspan]) { position: static; white-space: normal; }
   .tbl-wrap::before { content: "Slide the table to see each column."; position: sticky; left: 0; display: block; margin: 0 0 8px; color: var(--text3); font-size: 12px; }
+  .tbl-in { position: sticky; left: 10px; max-width: calc(100vw - 76px); white-space: normal; }
+  #metricsTable td.fmt-m { min-width: 128px; max-width: 150px; white-space: normal; }
+  #metricsTable td:nth-child(2) { white-space: nowrap; }
+  #metricsTable tr:not(.tbl-sec) td:nth-child(5) { min-width: 240px; }
   #crossNightTable td:first-child, #validationCard td:first-child { min-width: 104px; max-width: 124px; white-space: normal; }
 }
 #motionCard .q-lbl .ev { margin-left: 8px; }

@@ -162101,7 +162101,10 @@
       T.eq('each cause has a sentence of its own with its counts', JSON.stringify([tokens.length, bad]), '[6,[]]');
       T.eq('a cause with no sentence prints its name', text({ stabilityReason: 'new-cause' }), 'Reason: new-cause.');
       var blockSrc = app.slice(z, app.indexOf('const s = v.stability;', z)) + '}';
-      var block = new Function(app.slice(a, z) + blockSrc + '; return stabilityBlock;')();
+      // DELIBERATE UPDATE (look build of PpgDex): the card puts its method text in a fold-out, so the block takes the helper of the app.
+      var foldSrc = (/const fold = [^\n]*/.exec(app) || [''])[0];
+      T.ok('the fold-out helper is in the app', foldSrc.length > 40);
+      var block = new Function(foldSrc + app.slice(a, z) + blockSrc + '; return stabilityBlock;')();
       var html = block({ usable: true, source: 'o2ring-marker', stability: null, stabilityReason: 'too-few-pairs', stabilityCounts: counts });
       T.ok('the card of a marker file prints the refusal, where it was empty', /Detector stability/.test(html) && /Only 7 beats/.test(html), html);
       T.ok('CONTROL · the card of a companion file keeps its own text', /BLE transport jitter/.test(block({ usable: true, source: 'device-ppi', stability: null })), 'text gone');

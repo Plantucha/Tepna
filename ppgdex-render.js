@@ -416,17 +416,20 @@ window.evBadge = evBadge;
           ctx.fill();
           // foot tick
           const fsmp = this.footSamp[k];
-          if (fsmp != null && fsmp >= start && fsmp <= start + span) {
-            const fx = xAt(fsmp);
+          const foot = fsmp != null && fsmp >= start && fsmp <= start + span ? this.int16[Math.round(fsmp)] : null;
+          // No sample, no mark: a foot past the end of the wave has no height.
+          if (Number.isFinite(foot)) {
+            const fx = xAt(fsmp),
+              fy = sy(foot);
             ctx.strokeStyle = ink.blue;
             ctx.lineWidth = 1 * dpr;
             ctx.beginPath();
-            ctx.moveTo(fx, sy(this.int16[Math.round(fsmp)] || 0));
-            ctx.lineTo(fx, sy(this.int16[Math.round(fsmp)] || 0) + 8 * dpr);
+            ctx.moveTo(fx, fy);
+            ctx.lineTo(fx, fy + 8 * dpr);
             ctx.stroke();
             ctx.fillStyle = ink.blue;
             ctx.beginPath();
-            ctx.arc(fx, sy(this.int16[Math.round(fsmp)] || 0), 2.4 * dpr, 0, 2 * Math.PI);
+            ctx.arc(fx, fy, 2.4 * dpr, 0, 2 * Math.PI);
             ctx.fill();
           }
         }

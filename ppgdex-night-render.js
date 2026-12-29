@@ -263,10 +263,10 @@
   const kv = (list) => `<table class="pp-kv"><tbody>${list.map(kvRow).join('')}</tbody></table>`;
   const CHIP = { teal: 'pp-w t', blue: 'pp-w b', amber: 'pp-w a' };
   /** The summary of a page. Each row names its words from the values of this recording. */
-  function summary(list, limit) {
+  function summary(list, limit, from) {
     const row = ([a, b, w, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td><span class="${CHIP[c]}">${w}</span></td></tr>`;
     return (
-      `<div class="card-h">Measurement Summary <span class="st-note">Made from this recording by fixed rules</span></div><table class="pp-sumt"><tbody>${list.map(row).join('')}` +
+      `<div class="card-h">Measurement Summary <span class="st-note">Made from ${from || 'this recording'} by fixed rules</span></div><table class="pp-sumt"><tbody>${list.map(row).join('')}` +
       `<tr class="lim"><th scope="row">Important limitations</th><td>${limit}</td><td><span class="${CHIP.amber}">Insufficient evidence</span></td></tr></tbody></table>`
     );
   }
@@ -670,6 +670,17 @@
     };
     plain();
     b.addEventListener('click', plain);
+  });
+
+  /* Paper opens no fold-out, so each one is open while the page prints. */
+  let shut = [];
+  window.addEventListener?.('beforeprint', () => {
+    shut = [...document.querySelectorAll('main details.how:not([open])')];
+    for (const d of shut) d.open = true;
+  });
+  window.addEventListener?.('afterprint', () => {
+    for (const d of shut) d.open = false;
+    shut = [];
   });
 
   window.PPGNight = {

@@ -709,15 +709,21 @@ import { PPGUI } from './ppgdex-render.js';
      on a present input, so each draws whatever its state: the name, or `device unknown` with the
      reason the node could not name it. The file source is NOT APPLICABLE on the demo and the frame
      route, which carry no file at all, so nothing is drawn for it there. */
+  /** A long explanation under a title. The reader opens it, and a print shows it open. */
+  const fold = (title, html) => `<details class="how"><summary>${title}</summary><div>${html}</div></details>`;
   function renderDeviceLine(r) {
     const el = $('deviceLine');
     if (!el) return;
     const id = DSP.deviceIdentity(r);
     const part = (cls, text, why) => `<span class="dev-part ${cls}">${_pgesc(text)}${why ? `<span class="dim"> — ${_pgesc(why)}</span>` : ''}</span>`;
+    const named = id.device || 'Unknown device';
+    const place = ', sensor place: ' + (id.siteLabel || 'unknown');
     let html = part('dev-name', id.device || 'device unknown', id.deviceReason);
     html += part('dev-site', id.siteLabel || 'site unknown', id.siteReason);
     // not-applicable ⇒ no part at all, and no empty separator either.
     if (id.fileSourceState !== 'not-applicable') html += part('dev-file', id.fileSource, null);
+    /* One short sentence stands open, and each part with its reason is in the fold-out (Kestrel #30876). */
+    html = `<span class="dev-line">${_pgesc(named + place)}.</span>${fold('About the device and the file', html)}`;
     // The pleth answers this session because its raw file refused, so the line names the refusal.
     if (r.ringRawRefusal) html += part('dev-raw', 'pleth file used', 'the raw file refused: ' + r.ringRawRefusal.reason);
     el.innerHTML = html;
@@ -919,6 +925,25 @@ import { PPGUI } from './ppgdex-render.js';
     return fallback;
   }
 
+  /* The shared table prints its scope texts and its closing text open, between the number cards. They go
+     in fold-outs here, with no change of a word. The reasons of the empty cards stay open. */
+  function foldTexts(box) {
+    if (!box || !box.querySelector || !document.createElement) return;
+    const put = (el, title) => {
+      if (!el || !el.parentNode || !el.parentNode.insertBefore) return;
+      const d = document.createElement('details'),
+        s = document.createElement('summary');
+      d.className = 'how';
+      s.textContent = title;
+      el.parentNode.insertBefore(d, el);
+      d.appendChild(s);
+      d.appendChild(el);
+    };
+    put(box.querySelector('.sq-scopes'), 'What each channel covers, and what it cannot measure');
+    const notes = box.querySelectorAll('.q-note:not(.sq-notes):not(.sq-sc-none)');
+    if (notes.length) put(notes[notes.length - 1], 'How to read these cards');
+  }
+
   function renderQuality(r) {
     const m = r.motion;
     $('qualityCard').innerHTML = `<div class="card-h">How the signal score works</div>
@@ -926,6 +951,7 @@ import { PPGUI } from './ppgdex-render.js';
     ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}Light sensors agree, for each 5 min <span class="mini-sub">${r.ledVoterCount != null ? r.ledVoterCount + ' sensors voted. ' : ''}green: all three, amber: two of three (kept), red: one (left out). ${r.channel == null ? 'No reference sensor' : 'Reference: light sensor ' + (r.channel + 1)}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 130, xfmt: UI.timeX(r.t0Ms, 60) })}<div class="q-note" style="margin-top:4px">The Polar Sense has 3 light sensors. A pulse is kept only when <b>${r.ledVoterCount != null ? 'at least 2 of ' + r.ledVoterCount : 'at least 2'}</b> of them place its top within ±50 ms. ${window.PPGProfile.droppedPeaksText(r)} Low agreement often goes with movement or a weak pulse.</div>` : ''}`;
     const _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
+    foldTexts($('sqTableCard'));
     $('qualitySection').style.display = 'block';
   }
 
@@ -1066,7 +1092,9 @@ import { PPGUI } from './ppgdex-render.js';
         r
       );
       const piPts = holesCut(
-        m.perWindow.map((w) => ({ x: w.tMin, y: w.pi != null ? w.pi : null })),
+        /* A window with fewer than four clean pulses is mostly a part of a gap, and its index is the light of
+           the gap. The analysis names that window, so the line takes no point there (Kestrel #30876). */
+        m.perWindow.map((w) => ({ x: w.tMin, y: w.pi != null && w.reason !== 'under-four-clean-pulses' ? w.pi : null })),
         r
       );
       const nMeasured = (pts) => pts.filter((p) => Number.isFinite(p.y)).length;
@@ -1183,7 +1211,7 @@ import { PPGUI } from './ppgdex-render.js';
         <div class="q-stat"><div class="q-val ${ppiOk ? 'ok' : 'warn'}">${b.ppiDeltaMedianMs}</div><div class="q-lbl">PPI &Delta; ms${typeof evBadge === 'function' ? evBadge('Beat PPI Δ') : ''}</div><div class="q-sub">latency-invariant; the ECGDex-comparable one</div></div>
         <div class="q-stat"><div class="q-val neutral">${b.matched}</div><div class="q-lbl">paired${typeof evBadge === 'function' ? evBadge('Beat PPI Δ') : ''}</div><div class="q-sub">${b.unmatchedSelf} ours / ${b.unmatchedDevice} device unmatched</div></div>
       </div>
-      <span class="dim">Lag spread across deciles ${b.latencySpreadMs == null ? '—' : b.latencySpreadMs + ' ms'} — published rather than averaged away, because a pairing that decays with beat index leaves the whole-night median looking healthy. SAME sensor, SAME stream: a second estimator, not a second sensor, so this validates our detector's timing and is not evidence of device independence.</span></div>`;
+      <span class="dim">Lag spread across deciles ${b.latencySpreadMs == null ? '—' : b.latencySpreadMs + ' ms'}. SAME sensor, SAME stream: a second estimator, not a second sensor, so this validates our detector's timing and is not evidence of device independence.</span>${fold('Why the lag spread is shown', 'It is published rather than averaged away, because a pairing that decays with beat index leaves the whole-night median looking healthy.')}</div>`;
   }
   /* Each cause that `detectorStability` can name has its own sentence. A cause with no sentence here
      prints its name, so a new cause is never an empty block. */
@@ -1204,7 +1232,7 @@ import { PPGUI } from './ppgdex-render.js';
     if (!v.stability) {
       // Absent for a REASON, and the reason is the interesting part — say it rather than hide the row.
       return v.source === 'device-ppi'
-        ? `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available for a <code>*_PPI.txt</code> source. This measurement needs both detectors' beat TIMES on one axis; the companion file carries intervals plus the host's arrival stamps, so differencing against it would measure BLE transport jitter on top of detector jitter and report the sum as detector noise. A worse answer than none.</span></div>`
+        ? `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available for a <code>*_PPI.txt</code> source.</span>${fold('Why this source cannot give it', `This measurement needs both detectors' beat TIMES on one axis; the companion file carries intervals plus the host's arrival stamps, so differencing against it would measure BLE transport jitter on top of detector jitter and report the sum as detector noise. A worse answer than none.`)}</div>`
         : `<div class="q-note" style="margin-top:14px"><b>Detector stability</b> <span class="dim">— not available. ${stabilityRefusalText(v)}</span></div>`;
     }
     const s = v.stability;
@@ -1226,7 +1254,9 @@ import { PPGUI } from './ppgdex-render.js';
         <div class="q-stat"><div class="q-val neutral">${s.atLongestPpm < 0.01 ? s.atLongestPpm.toExponential(1) : s.atLongestPpm.toFixed(1)}</div><div class="q-lbl">over ${s.tauMaxSec >= 60 ? Math.round(s.tauMaxSec / 60) + ' min' : s.tauMaxSec + ' s'}${evBadge('Detector stability')}</div><div class="q-sub">ppm &sigma;<sub>y</sub>(&tau;)</div></div>
         <div class="q-stat"><div class="q-val neutral">${s.optimalTauSec >= 60 ? Math.round(s.optimalTauSec / 60) + ' min' : s.optimalTauSec + ' s'}</div><div class="q-lbl">best averaging window${evBadge('Detector stability')}</div><div class="q-sub">${s.nPaired} beats paired</div></div>
       </div>
-      <b>What this is.</b> How much PpgDex's own beat detector and the ring's firmware detector disagree — plotted against how long you average. Both watch the <i>same heart</i> through the <i>same file</i>, so the heartbeat itself cancels out of the difference and what is left is detector noise alone. The technique is standard in clock metrology (the usual way to ask whether an oscillator's error shrinks with averaging); applying it to two <i>detectors</i> rather than two clocks is the unusual part, and it works for the same reason: a difference between two observers of one signal is exactly what the statistic is built for. It exists because a single standard deviation cannot answer the question — for several common noise types SD grows with sample count instead of settling (NIST SP&nbsp;1065).
+      ${fold(
+        'What this measures, and how to read the slope',
+        `<b>What this is.</b> How much PpgDex's own beat detector and the ring's firmware detector disagree — plotted against how long you average. Both watch the <i>same heart</i> through the <i>same file</i>, so the heartbeat itself cancels out of the difference and what is left is detector noise alone. The technique is standard in clock metrology (the usual way to ask whether an oscillator's error shrinks with averaging); applying it to two <i>detectors</i> rather than two clocks is the unusual part, and it works for the same reason: a difference between two observers of one signal is exactly what the statistic is built for. It exists because a single standard deviation cannot answer the question — for several common noise types SD grows with sample count instead of settling (NIST SP&nbsp;1065).
       <br><br><b>Why ppm and not milliseconds.</b> &sigma;<sub>y</sub> is a <i>rate</i> — how fast the two detectors drift apart per unit of averaging time — not a duration. Turning it into &ldquo;milliseconds of disagreement&rdquo; means multiplying by the averaging window, and that step is only exact once the <i>noise type</i> above is known; the factor differs between them. Quoting a millisecond figure without it would look more precise than the measurement is. Read the two numbers against each other instead: their ratio across the two averaging times <i>is</i> the slope.
       <br><br><b>How to read the slope.</b> <b>−1</b> pure jitter, averages away fast · <b>−½</b> benign · <b>0</b> a floor, more averaging buys nothing · <b>+½</b> wander · <b>+1</b> drift, must be removed not averaged through.
       <br><br><b>What this one licenses.</b> ${
@@ -1234,7 +1264,8 @@ import { PPGUI } from './ppgdex-render.js';
           ? `At ${s.slope} the disagreement is <b>jitter with no floor</b> — it keeps shrinking the longer you average, out to ${s.tauMaxSec >= 60 ? Math.round(s.tauMaxSec / 60) + ' minutes' : s.tauMaxSec + ' seconds'} here. So a <b>sustained</b> divergence between the two detectors is a <b>real fault</b> and cannot be accumulated noise, which is what makes the firmware beat a usable independent check on our own pipeline. It also explains why the rMSSD row above disagrees more than the Mean row: rMSSD is a first-difference statistic, i.e. the shortest averaging time, where this curve is at its worst.`
           : `At ${s.slope} the disagreement does <b>not</b> average away cleanly (${s.meaning}). Treat a divergence between these two detectors with caution: part of it is irreducible, so it is weaker evidence of a real fault than a −1 slope would be, and averaging past ${s.optimalTauSec >= 60 ? Math.round(s.optimalTauSec / 60) + ' min' : s.optimalTauSec + ' s'} does not help.`
       }
-      <br><span class="dim">Not a measure of the heart. Run <i>intervals</i> through this instead of the detector difference and it would report respiratory sinus arrhythmia and sleep-stage drift — HRV measured with an instrument designed to make HRV vanish.</span>
+      <br><span class="dim">Not a measure of the heart. Run <i>intervals</i> through this instead of the detector difference and it would report respiratory sinus arrhythmia and sleep-stage drift — HRV measured with an instrument designed to make HRV vanish.</span>`
+      )}
     </div>`;
   }
 
@@ -1278,13 +1309,17 @@ import { PPGUI } from './ppgdex-render.js';
       <tr><td>SDNN${evBadge('SDNN')}</td><td class="mono">${v.selfSDNN} ms</td><td class="mono">${v.devSDNN} ms</td>${cell(v.dSDNN)}<td>${pill(v.dSDNN, 5, 12)}</td></tr>
     </table></div>
     <div class="q-note">Pulses: Match is below 3 %, Check is 3 % or more. Mean interval: Match is below 2 %, Drift is 2 % or more. rMSSD and SDNN: Within 5 % is below 5 %, Close is from 5 % to less than 12 %, Off is 12 % or more. Both series get the same correction here. These values can thus differ from the values on the other pages.</div>
-    <div class="q-note">Self-PPI (${v.nSelf} intervals from the optical waveform) against ${src}. <b>Both sides are artifact-corrected</b> with the same optical threshold, so the comparison measures the two detectors rather than one side's artifact rejection — ${v.devEctopyCorrected} firmware beat${v.devEctopyCorrected === 1 ? '' : 's'} corrected (raw firmware rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms) against ${v.selfEctopyCorrected} on the self side. Uncorrected, this row can invert: a firmware series carrying more artifact reads as if <i>we</i> were over-smoothing.
-    <span class="dim">Mean-only agreement ${v.deviceAgreementPct}% — that figure comes from the means alone and cannot see the rMSSD/SDNN rows above it. This is a validation lane only: self-PPI is never replaced by firmware PPI.</span></div>${
+    <div class="q-note">This is a validation lane only: self-PPI is never replaced by firmware PPI.</div>
+    ${fold(
+      'How the two series are compared',
+      `Self-PPI (${v.nSelf} intervals from the optical waveform) against ${src}. <b>Both sides are artifact-corrected</b> with the same optical threshold, so the comparison measures the two detectors rather than one side's artifact rejection — ${v.devEctopyCorrected} firmware beat${v.devEctopyCorrected === 1 ? '' : 's'} corrected (raw firmware rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms) against ${v.selfEctopyCorrected} on the self side. Uncorrected, this row can invert: a firmware series carrying more artifact reads as if <i>we</i> were over-smoothing.
+    <span class="dim">Mean-only agreement ${v.deviceAgreementPct}% — that figure comes from the means alone and cannot see the rMSSD/SDNN rows above it.</span>`
+    )}${
       /* ∅ F1 (item 319) · the count said rows left, and no surface said WHICH ARM lost them. The
          self column of this table reads the waveform's own beats, which no contact filter reached,
          so the note names the scope rather than leaving the reader to assume a record-wide filter. */
       v.nDeviceContactZero
-        ? `<div class="q-note"><b>Contact bit — device arm only.</b> The device reported no skin contact on ${v.nDeviceContactZero} row${v.nDeviceContactZero === 1 ? '' : 's'}, and those left the firmware column. The self column keeps every beat the waveform found: <span class="dim">the device rows carry the host's arrival stamps, so they place no span on this recording's beat axis (<code>${v.selfContactFilterReason || 'device-stamps-are-host-arrivals-off-the-beat-axis'}</code>).</span></div>`
+        ? `<div class="q-note"><b>Contact bit — device arm only.</b> The device reported no skin contact on ${v.nDeviceContactZero} row${v.nDeviceContactZero === 1 ? '' : 's'}, and those left the firmware column.${fold('Why the app column keeps its beats', `The self column keeps every beat the waveform found: the device rows carry the host's arrival stamps, so they place no span on this recording's beat axis (<code>${v.selfContactFilterReason || 'device-stamps-are-host-arrivals-off-the-beat-axis'}</code>).`)}</div>`
         : ''
     }${
       /* ∅ AND THE ROWS WITH NO READING AT ALL SAY SO (Shrike ABS-gate 935 S2). The note above fires
@@ -1292,7 +1327,7 @@ import { PPGUI } from './ppgdex-render.js';
          night: no count, no sentence, a clean device arm. The rows stay in the comparison, and this
          names the filter's own population so the reader can see what it examined. */
       v.nDeviceContactAbsent
-        ? `<div class="q-note"><b>Contact bit — ${v.nDeviceContactRead ? 'read on part of the night' : 'never read'}.</b> ${v.nDeviceContactAbsent} device row${v.nDeviceContactAbsent === 1 ? '' : 's'} carried no contact reading, and ${v.nDeviceContactRead} carried one. Those rows stay in the firmware column, because an absent bit accuses nothing. <span class="dim">${v.nDeviceContactRead ? 'The contact count above therefore covers part of the night only.' : 'The contact filter examined nothing on this file, so a clean device arm here is unmeasured rather than confirmed.'}</span></div>`
+        ? `<div class="q-note"><b>Contact bit — ${v.nDeviceContactRead ? 'read on part of the night' : 'never read'}.</b> ${v.nDeviceContactAbsent} device row${v.nDeviceContactAbsent === 1 ? '' : 's'} carried no contact reading, and ${v.nDeviceContactRead} carried one. <span class="dim">${v.nDeviceContactRead ? 'The contact count above therefore covers part of the night only.' : 'The contact filter examined nothing on this file, so a clean device arm here is unmeasured rather than confirmed.'}</span>${fold('What happens to those rows', 'Those rows stay in the firmware column, because an absent bit accuses nothing.')}</div>`
         : ''
     }${stabilityBlock(v)}`;
     }
@@ -1437,7 +1472,7 @@ import { PPGUI } from './ppgdex-render.js';
             : '<span class="dim">—</span>';
     // rows: [metric, value, unit, note, status?] — status optional, '' ⇒ no pill.
     const sec = (title, rows) =>
-      `<tr class="tbl-sec"><td colspan="5">${title}</td></tr>` +
+      `<tr class="tbl-sec"><td colspan="5"><span class="tbl-in">${title}</span></td></tr>` +
       rows
         .map(
           ([m, v, u, n, st, name]) =>
@@ -1509,7 +1544,7 @@ import { PPGUI } from './ppgdex-render.js';
         ['Amplitude HF%', r.pavHfPct, '%', ''],
         ['Amplitude LF/HF', r.pavLfhf, '', 'not the LF/HF of the interval']
       ]);
-      html += `<tr><td colspan="5" class="dim" id="pavCaution">${pv.caution}</td></tr>`;
+      html += `<tr><td colspan="5" class="dim" id="pavCaution"><span class="tbl-in">${pv.caution}</span></td></tr>`;
     }
     html += sec('Nonlinear', [
       ['DFA α1', r.dfa1, '', 'app limit 0.9 to 1.2', r.dfa1 == null || hold || r.hrvLowConfidence ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
@@ -1719,9 +1754,8 @@ import { PPGUI } from './ppgdex-render.js';
       const spark = UI.lineChart(
         series.map((p) => ({ x: p.x, y: p.v })),
         trendColor(st.trendLabel, m.good),
-        { W: 220, H: 54, med: st.mean, fixed: true, noX: true }
+        { W: 220, H: 84, med: st.mean, fixed: true, noX: true, yfmt: (y) => String(+y.toFixed(Math.abs(y) < 10 ? 2 : 0)) }
       );
-      const zCol = st.zLatest == null ? 'neutral' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
       const trCol = st.trendLabel === 'improving' ? 'ok' : st.trendLabel === 'declining' ? 'bad' : 'neutral';
       rows += `<tr>
       <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
@@ -1731,7 +1765,7 @@ import { PPGUI } from './ppgdex-render.js';
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
       <td><span class="cn-trend ${trCol}">${window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel}</span></td>
-      <td class="mono"><span class="cn-z ${zCol}">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
+      <td class="mono"><span class="cn-z">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
     </tr>`;
       const last = series[series.length - 1];
       const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '−') + Math.abs(st.zLatest)) + 'σ';
