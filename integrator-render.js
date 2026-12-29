@@ -203,7 +203,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       evidence: 'emerging',
       cite: 'Cross-signal corroboration — O\u2082 desaturation ⟷ autonomic surge in a directional window (AASM ODI framing; Azarbarzin 2019). A corroboration signal, not a scored AHI.'
     },
-    device_ahi: { evidence: 'validated', cite: 'Firmware-scored AHI on the PAP / oximeter device itself (AASM-style). Used here as the clinical reference; not re-derived.' },
+    device_ahi: { evidence: 'measured', cite: 'Firmware-scored AHI on the PAP / oximeter device itself (AASM-style). Used here as the clinical reference; not re-derived.' },
     /* ∅ N1 — the cite named ONE posture source, and `labelPositionalApnea` falls through
        three: the ECGDex chest strap, then the MotionDex IMU, then a limb-worn optical ACC. The
        card's own tag now states which one answered, so the cite states the precedence instead of
