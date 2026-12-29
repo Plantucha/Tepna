@@ -55,9 +55,28 @@ body[data-dx="quality"] #scopeSection { order: 1; }
 body[data-dx="quality"] .dx-foot { order: 2; }
 /* One of the three panels fills the row where it is alone. */
 body:is([data-dx="hrv"], [data-dx="quality"]) .ov-panels { grid-template-columns: minmax(0, 1fr); }
+/* On paper each chart of a card takes the full width of the card. */
+body.dx-paper main :is(#trendBody, #hvTrendBody, #hypnoCard, .acc-two) { display: block !important; }
+body.dx-paper main .ck-grid { grid-template-columns: 1fr 1fr !important; }
+body.dx-paper main #hvDistBody svg { max-width: 600px !important; }
+/* A canvas takes its height from the paper before the print, or its letters print flat. */
+body.dx-paper main #ecgCanvas { height: 235px; }
+/* The table of the trends keeps its last column on the paper, and its small charts keep letters of 8 points. */
+body.dx-paper main .nt-s { width: 190px; }
+body.dx-paper main .nt-s text { font-size: 15px; }
+body.dx-paper main #crossNightTable :is(td, th) { padding-left: 5px !important; padding-right: 5px !important; white-space: normal; }
+body.dx-paper main #crossNightTable :is(td, th):first-child { width: 96px; min-width: 0; }
+body.dx-paper main .nt-t + .nt-t { margin-top: 14px; }
+body.dx-paper main .nt-t { break-inside: avoid; }
+body.dx-paper main .nt-t :is(th, td):first-child, body.dx-paper main .nt-t :is(th, td):first-child * { white-space: nowrap !important; }
+body.dx-paper main .nt-t small { font-size: 10px !important; }
+body.dx-paper .readiness-scores-grid :is(.ev, .ev *) { font-size: 9px !important; }
 @media print {
   /* A page with no result prints no title. */
   .dx-page:has(> #crossNightSection[style*="none"]), .dx-page:has(> #sqDriftCard:empty) { display: none; }
+  /* Paper cannot scroll: PAPER_ROWS of `ecgdex-numbers-render.js` rows print, and `#gangPaper` names the cut. */
+  .gang-stream { max-height: none; overflow: visible; }
+  .gang-stream > :nth-child(n + 13) { display: none; }
 }
 
 /* ── Chart ink that ecgdex-app.js writes as a literal: that file is in the compute closure, so the
@@ -88,6 +107,26 @@ main #medianBeatBody span > .ev { margin-right: 6px; }
 }
 .tl-plot.c-surge { --c: var(--surge); }
 .tl-bar.surge.key { position: static; display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px; background: linear-gradient(var(--surge), var(--surge)) center / 3px 100% no-repeat; }
+
+/* The Measurement Summary: a name, a sentence and a tag in each row. The tag is words, and its color repeats them. */
+#nightSummary { margin-top: 12px; }
+#nightSummary:empty { display: none; }
+#nightSummary h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--text); }
+#nightSummary h3 small { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text2); }
+#nightSummary dl, #nightSummary dd, #nightSummary p { margin: 0; }
+.ms-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 220px; gap: 4px 14px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13.5px; line-height: 1.45; break-inside: avoid; }
+.ms-row dt { color: var(--text2); }
+.ms-row p { color: var(--text); max-width: 120ch; }
+.ms-ev { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; font-size: 11px; color: var(--text2); }
+.ms-ev span { white-space: nowrap; }
+.ms-tag > span { display: inline-block; padding: 2px 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; color: var(--text); }
+.ms-tag > .m { border-color: var(--teal); }
+.ms-tag > .e { border-color: var(--blue); }
+.ms-tag > .w { border-color: var(--amber); }
+.ms-row.limit { grid-template-columns: 167px minmax(0, 1fr) 220px; padding-left: 10px; border-left: 3px solid var(--amber); background: color-mix(in srgb, var(--amber) 8%, transparent); }
+@media (max-width: 860px) {
+  .ms-row, .ms-row.limit { grid-template-columns: minmax(0, 1fr); }
+}
 #ecgLanes { display: block; width: 100%; height: 104px; margin: 6px 0; cursor: pointer; }
 #ecgCanvas { display: block; }
 #ecgMini { height: 34px; }
@@ -128,12 +167,12 @@ main .val-card td:first-child { color: var(--text2); font-weight: 550; }
 #trendBody { display: grid; grid-template: auto auto / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; column-gap: 16px; }
 #trendBody > .mini-h { margin-top: 0 !important; }
 #trendBody > .q-note { grid-column: 1 / -1; }
-.clk-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.clk-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1080px) {
   #trendBody { display: block; }
   #trendBody > svg + .mini-h { margin-top: 14px !important; }
 }
-@media (max-width: 720px) { .clk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .clk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 @keyframes ld-turn { to { transform: rotate(360deg); } }
 @keyframes ld-sweep { to { transform: translateX(100%); } }
@@ -265,11 +304,38 @@ main .acc-two svg[viewBox] text { font-size: 10px !important; }
 .hv-hist .b { fill: var(--teal); }
 .hv-hist .x { fill: none; stroke: var(--chart-axis); }
 .hv-hist text { fill: var(--text3); font-size: 11px; }
+/* The spectrum: the median curve, the middle half of the windows behind it, and the edges of the bands. */
+.hv-spec { display: block; width: 100%; height: auto; }
+.hv-spec.phone { display: none; }
+@media screen and (max-width: 720px) {
+  .hv-spec.wide { display: none; }
+  .hv-spec.phone { display: block; }
+}
+.hv-spec text { fill: var(--text3); font-size: 12px; }
+.hv-spec :is(.n, .p) { fill: var(--text2); }
+.hv-spec .p { paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+.hv-spec path { fill: none; }
+.hv-spec .g { stroke: var(--border); }
+.hv-spec .x { stroke: var(--chart-axis); }
+.hv-spec .e { stroke: var(--text3); stroke-dasharray: 3 4; }
+.hv-spec .q { fill: color-mix(in srgb, var(--teal) 22%, transparent); }
+.hv-spec .l { stroke: var(--teal); stroke-width: 2; stroke-linejoin: round; }
+.hv-spec circle { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
+.hv-spec pattern path { stroke: var(--text3); stroke-width: 2; }
+.hv-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; color: var(--text2); font-size: 12px; }
+.hv-key i { display: inline-block; margin-right: 6px; }
+.hv-key .d { width: 9px; height: 9px; border-radius: 50%; background: var(--text); }
+.hv-key .h { width: 22px; height: 10px; border: 1px solid var(--border2); background: repeating-linear-gradient(135deg, var(--text3) 0 1px, transparent 1px 5px); }
 .hv-p { margin: 8px 0 0; color: var(--text3); font-size: 11.5px; }
 .hv-pc { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
 .hv-g { align-items: start; }
 .hv-g > div:not(.card) { display: grid; gap: 16px; min-width: 0; }
 .hv-g > div:not(.card) > .card { margin: 0; }
+/* In one column the method text stands after the tables that it describes. */
+@media (max-width: 1080px) {
+  #hvNums > div { display: contents; }
+  #hvAbout { order: 1; }
+}
 
 .hv-t { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .hv-t th, .hv-t td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; font-size: 12.5px; font-weight: 400; white-space: normal; text-transform: none; letter-spacing: 0; background: none; }
@@ -438,4 +504,55 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
   .nt-s text { font-size: 12px; }
   .nb-more dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .nb-more dd { margin-bottom: 8px; }
+}
+
+/* ── Signal Quality, Cross-checks and Sensor Clock ── */
+#qlCharts > .card, #ckClock > .card { margin-bottom: 12px; }
+#ckClock { margin-top: 12px; }
+.ck-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 26px; }
+.ck-cap { margin: 4px 0 0; color: var(--text3); font-size: 11.5px; line-height: 1.45; }
+.ck-b { fill: var(--teal); opacity: .85; }
+.ck-hit { fill: transparent; }
+.ck-hit:hover { fill: var(--text3); opacity: .22; }
+.ck-hole { fill: url(#ckHatch); }
+.ck-amb { fill: var(--amber); }
+.ck-hl { stroke: var(--text3); stroke-width: 2; opacity: .55; }
+.ck-k { display: inline-block; width: 14px; height: 9px; margin: 0 5px 0 10px; }
+.ck-k:first-child { margin-left: 0; }
+.ck-k.line { height: 2px; vertical-align: middle; background: var(--teal); }
+.ck-k.hole { background: repeating-linear-gradient(45deg, var(--text3) 0 1.5px, transparent 1.5px 4.5px); }
+.ck-k.amb { background: var(--amber); }
+.ck-bars { margin: 10px 0 8px; }
+.ck-row { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 12fr) 68px; align-items: center; gap: 10px; min-height: 25px; font-size: 12px; color: var(--text2); }
+.ck-row i { display: block; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--text3) 16%, transparent); }
+.ck-row u { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--teal); }
+.ck-row u[hidden] { display: none; }
+.ck-row b { min-width: 52px; text-align: right; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ck-limit { margin: 0 0 12px; }
+/* The four results of this card stand on the tiles above it. */
+#qualityCard .q-grid { display: none; }
+#qualityCard { margin-top: 14px; }
+#qualityCard .q-note:first-of-type { margin-top: 0; }
+#ckNote { margin-bottom: 12px; }
+/* The charts of the heart-rate card come before its table. */
+#hrCard { flex-direction: column; }
+#hrCard[style*="block"] { display: flex !important; }
+#hrBody { display: contents; }
+#hrBody > .mini-h { order: 1; }
+#hrBody > svg { order: 2; }
+#hrDiff { order: 3; margin-top: 12px; }
+#hrBody > .q-note { order: 4; }
+#hrBody > .tbl-scroll { order: 5; margin-top: 12px; }
+/* A comparison of two results of one strap shows its range in one neutral color. */
+:is(#valBody, #hrBody, #accBody) .pill { color: var(--text2); background: color-mix(in srgb, var(--text3) 14%, transparent); border-color: var(--border2); }
+:is(#valBody, #hrBody) td:is(.ok, .warn, .bad) { color: inherit !important; }
+#accBody .gang-pill { border-color: var(--border2) !important; }
+@media (min-width: 1101px) { .ck-grid > .nt-c:last-child:nth-child(odd) { grid-column: auto; } }
+@media (max-width: 1100px) { .ck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .ck-grid { grid-template-columns: minmax(0, 1fr); }
+  .val-card .tbl-scroll table { font-size: 11.5px; }
+  .val-card .tbl-scroll :is(th, td) { padding: 8px 5px; }
+  .val-card .tbl-scroll td .ev { display: flex; margin-bottom: 2px; }
+  .val-card .tbl-scroll td .pill { white-space: nowrap; padding: 2px 6px; font-size: 10.5px; }
 }
