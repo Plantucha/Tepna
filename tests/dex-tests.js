@@ -218959,13 +218959,14 @@
       T.ok('control · the script was read, and its shared parts are here', ready, String(js.length));
       if (!ready) return;
       var UNIT = env.GluDisp.isMmol() ? 'mmol' : 'mgdl';
+      var onPaper = false;
       function page(src) {
         var els = {},
           lanes = {};
         var doc = {
           readyState: 'complete',
           title: '',
-          body: { dataset: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: () => false } },
+          body: { dataset: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: (c) => onPaper && c === 'dx-paper' } },
           documentElement: { dataset: {} },
           addEventListener: function () {},
           getElementById: function (id) {
@@ -219183,6 +219184,20 @@
         var page0 = (env.srcHtml || {})['GlucoDex.src.html'] || '';
         var parts0 = page0.match(/<details class="[^"]*\bgl-more\b[^"]*"/g) || [];
         T.eq('12 · paper opens each closed part', parts0.length === 7 && parts0.every((x) => /\bacc-details\b/.test(x)), true);
+        /* The script writes one more closed part: the list of a record with more than 20 fast rises (Petrel #31299). */
+        var many17 = Object.assign({}, R, { excursions: Array.from({ length: 25 }, (_, i) => ({ startMs: T0 + 8 * 3600000 + i * 60000, rise: 61 + i, rateMgMin: 1.5, peak: 180 })) }),
+          list17 = (draw(js, many17, MEALS).els.glMeals.innerHTML.match(/<details[\s\S]*?<\/details>/g) || []).filter((h) => /Each fast rise \(25\)/.test(h));
+        T.eq('17 · more than 20 fast rises make one closed list with each row', list17.length === 1 && many17.excursions.every((e) => list17[0].indexOf('+' + e.rise + ' ') > 0), true);
+        /* The shared file opens the lists and then changes the width, so the pages draw again: the new list must be open too. */
+        T.ok(
+          '17 · on the screen that list is closed, and the print file knows it',
+          list17.length === 1 && /^<details class="[^"]*\bacc-details\b[^"]*">/.test(list17[0]),
+          (list17[0] || '').slice(0, 60)
+        );
+        onPaper = true;
+        var paper17 = (draw(js, many17, MEALS).els.glMeals.innerHTML.match(/<details[^>]*><summary>Each fast rise/) || [''])[0];
+        onPaper = false;
+        T.ok('17 · a page that draws for paper draws that list open', /^<details [^>]*\bopen\b/.test(paper17), paper17);
 
         /* PLANTS: each fault makes its leg false. */
         var plant = function (what, from, to, red) {

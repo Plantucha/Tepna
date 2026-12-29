@@ -1161,7 +1161,7 @@
               .join('')}</div>`
           : '') +
         (excRows.length > 20
-          ? `<details class="how gl-more"><summary>Each fast rise (${excRows.length})</summary><div class="gl-block">${excTable}</div></details>`
+          ? `<details class="how gl-more acc-details"${paper ? ' open' : ''}><summary>Each fast rise (${excRows.length})</summary><div class="gl-block">${excTable}</div></details>`
           : excRows.length
             ? `<div class="card gl-card"><div class="card-h">Each fast rise</div>${excTable}</div>`
             : '')
