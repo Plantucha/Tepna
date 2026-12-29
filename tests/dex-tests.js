@@ -91517,7 +91517,8 @@
       if (!app || !dsp) T.skip('ecgdex-app.js + ecgdex-dsp.js sources available', 'not loaded');
       else {
         /* Busit 0.3 is the answer now, and this rule prints beside it under its own name. */
-        T.ok('the card states the share of the rule and why it stays', app.indexOf('The earlier RR rule gave a false flag for 6.07 % of 1121 such people, so it stands here for comparison only') >= 0);
+        T.ok('the card compares the two rules on the same people', app.indexOf('for 2 of 560 people without known AF. On the same 560 people, the earlier rule gave 32.') >= 0);
+        T.ok('the card says that no study tested the short episode', app.indexOf('No study has tested the answer "short irregular episode"') >= 0);
         T.ok(
           'the card states the limits of the screen',
           app.indexOf('Nobody has measured that share over a whole night') >= 0 && app.indexOf('Bursts of noise and many early beats can read as AF') >= 0
@@ -91737,6 +91738,8 @@
       T.eq('another sample rate is refused by name, with no count', [no.state, no.reason, no.nPVC === undefined], ['refused', 'rate-not-130-hz', true]);
       T.eq('and so are too few beats', K.call(r.x, 130, r.P.slice(0, 1)).reason, 'too-few-beats');
       T.ok('the text beside each count says that no blind test ran', /no blind test ran/.test(K.LIMITS));
+      T.ok('and that the caller failed on people of another set', /On people of another set, it failed/.test(K.LIMITS));
+      T.ok('and that it failed its limit inside noise', /failed its limit for PVCs inside noise/.test(K.LIMITS));
 
       var app = String((env.sources || {})['ecgdex-app.js'] || ''),
         dsp = String((env.sources || {})['ecgdex-dsp.js'] || '');

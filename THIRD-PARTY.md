@@ -614,7 +614,8 @@ one ECG lead*, version 0.1.1. Software. Zenodo.
 blind read, and the papers behind the method. This repository holds no signal of those sets.
 
 **The false-alarm study.** `pre-statements/2026-12-19-busit-false-alarm-study.result.md` gives counts from
-three open sets, and this repository holds no signal of them. ECGDex prints two shares, from the set
+three open sets, and this repository holds no signal of them. ECGDex prints two results of the earlier rule,
+6.07 % of 1,121 people and 32 of 560 people. Both come from the set
 Autonomic Aging 1.0.0 (ODbL 1.0). Its paper: Schumann A, Bär KJ. (2022). *Autonomic aging – A dataset to
 quantify changes of cardiovascular autonomic function during healthy aging.* Scientific Data 9:95.
 doi:10.1038/s41597-022-01202-y. The plan of the study names the two other sets.
@@ -629,7 +630,8 @@ engine is a port of the program tenhz-af v2.2, and its numbers come from the mod
 | `ecgdex-busit.js` | Busit, `engine3.mjs` and the answer rule of `screen.mjs` | Planicka 2026, release `v0.3.0`; the DOI of all versions is `10.5281/zenodo.25418381`; <https://github.com/Plantucha/busit> | Apache-2.0 in both, © 2026 Michal Planicka | It put the engine and its numbers in one file for the page. It splits the record at a dropout, and it counts the lost time as time with no beats |
 | the detector, the features and the model in that file | tenhz-af v2.2, Titus Jayarathna | the copy in `third-party/tenhz-af/` of Busit | MIT | Busit wrote the Python program again in JavaScript |
 
-The three shares that ECGDex states for this screen come from the original Python program. The notice of
+ECGDex states two results of Busit 0.3: 96.9 % over 42 patients, and 2 of 560 people. Both come from the
+original Python program. The notice of
 tenhz-af:
 
 ```

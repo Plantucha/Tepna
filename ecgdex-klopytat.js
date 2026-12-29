@@ -695,7 +695,7 @@
 
     /* ── one recording ─────────────────────────────────────────────────────────────────────────── */
     const LIMITS =
-      'Experimental, a candidate and not a diagnosis. Klopytat met its limits only on the records it was built with, and no blind test ran. It failed a second line, about PVCs inside noise that it does not refuse. Later work did not pass its own limits. Read a count as a reason to look at the strips, never as a finding.';
+      'Experimental, a candidate and not a diagnosis. On people of another set, it failed: it marked far too many false PVCs. Klopytat met its limits only on the records it was built with, and no blind test ran. It also failed its limit for PVCs inside noise. Later work did not pass its own limits. Read a count as a reason to look at the strips, never as a finding.';
     /** Why the caller cannot read this recording, or null when it can. */
     function refusal(int16, fs, beats) {
       if (Math.abs(fs - FS) > 0.5) return 'rate-not-130-hz';

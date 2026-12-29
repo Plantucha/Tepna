@@ -1637,17 +1637,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       el.querySelector('.ld-ring').style.setProperty('--ld-p', String(pct));
       el.querySelector('.ld-ring b').textContent = pct + ' %';
       // the time left is there only when this recording gave a pace
-      el.querySelector('.ld-s').textContent = pct + ' % of the beats read.' + (k.left == null ? '' : ' About ' + k.left + ' s left.');
+      el.querySelector('.ld-s').textContent = pct + ' % of the beats read.' + (k.left == null ? '' : ' About ' + (k.left > 90 ? Math.ceil(k.left / 60) + ' min' : k.left + ' s') + ' left.');
       return;
     }
     const note = document.createElement('div');
     note.className = 'q-note';
     if (k.nPVC == null) {
       el.textContent = '';
-      note.textContent = 'No answer: ' + (KLOP_WHY[k.reason] || 'the caller stopped') + '. The counts of the Ectopy card do not need it.';
+      note.textContent = 'No answer: ' + (KLOP_WHY[k.reason] || 'the caller stopped') + '. The PVC card does not need it.';
     } else {
       const klopTiles = `<div class="klop-out"><div class="q-grid">
-        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.nPVC.toLocaleString('en-US')}</div><div class="q-lbl">PVCs (Klopytat)</div><div class="q-sub">${pv(k.pvcBurden, '% of its beats')} · the Ectopy card counts ${pv(r.morph.nPVC)}</div></div>
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.nPVC.toLocaleString('en-US')}</div><div class="q-lbl">PVCs (Klopytat)</div><div class="q-sub">${pv(k.pvcBurden, '% of its beats')} · the PVC card counts ${pv(r.morph.nPVC)}</div></div>
         <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${k.beatsRefused.toLocaleString('en-US')} refused, near noise or a dropout</div></div>
       </div></div>`;
       el.innerHTML = klopTiles;
@@ -1774,7 +1774,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${rr.irregIndex != null ? rr.irregIndex : '—'}</div>
       <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${rr.shannon != null ? rr.shannon : '—'}</div>
     </div>
-    <div class="q-note" style="margin-top:10px"><b>Not a diagnosis.</b> One lead at 130 Hz shows trends within one person. A clear AF screen does not exclude AF. <details class="how"><summary>Details</summary>The AF screen is Busit 0.3, which reads the signal in windows of 64 beats. In short recordings at rest it gave a false flag for 2 of 560 people without known AF. Nobody has measured that share over a whole night. Bursts of noise and many early beats can read as AF. Atrial flutter has no answer of its own. The earlier RR rule gave a false flag for 6.07 % of 1121 such people, so it stands here for comparison only.</details></div>`;
+    <div class="q-note" style="margin-top:10px"><b>Not a diagnosis.</b> One lead at 130 Hz shows trends within one person. A clear AF screen does not exclude AF. <details class="how"><summary>Details</summary>The AF screen is Busit 0.3, which reads the signal in windows of 64 beats. In short recordings at rest it gave a false flag for 2 of 560 people without known AF. On the same 560 people, the earlier rule gave 32. Nobody has measured that share over a whole night. Bursts of noise and many early beats can read as AF. Atrial flutter has no answer of its own. No study has tested the answer "short irregular episode". The earlier RR rule stands here for comparison only.</details></div>`;
     $('morphSection').style.display = 'block';
     _chartCardBadge('medianBeatBody', 'QRS duration');
     _chartCardBadge('ectopyBody', 'PVC burden');
