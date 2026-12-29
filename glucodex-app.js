@@ -992,21 +992,11 @@ import './glucodex-profile.js';
     }
     sec.style.display = 'block';
     const catCol = { light: UI.COLORS.green, medium: UI.COLORS.amber, heavy: UI.COLORS.red };
-    /* ⚠️ `evBadge(m.label, FALSE)` — the second argument is load-bearing, do not drop it.
-       `m.label` is the MEAL GROUP NAME and it comes from the user's CSV (`glucodex-dsp.js` builds
-       `label: cells[ci.group] || 'Meal'`), so it is arbitrary user text — "Breakfast", "Dinner",
-       "my weird lunch". `evBadge(label, fallback)` calls `badgeForLabel(label, fallback !== false)`,
-       so OMITTING the argument means fallback=true, and an unresolvable, non-denylisted label gets
-       the invented `experimental` disc. Measured 2026-08-31 against the real registry: every meal
-       name rendered a fabricated `experimental` grade — an evidence tier asserted about a string the
-       user typed. A deny-list cannot fix this, because the labels are unbounded.
-       `fallback=false` suppresses ONLY the invention: a label that genuinely resolves still badges
-       at its real tier (verified — "Mean glucose" reads `measured` under both settings).
-       ⚠️ NOTE the meal name is this card's SUBJECT, not a metric. The card's four measurements —
-       peak rise, time-to-peak, +2 h delta, returned-to-baseline — are absent from
-       `glucodex-registry.js` entirely and are therefore unbadged; that is a GRADING decision (a
-       metric's tier is a node fact, never invented ad hoc) and is recorded in
-       `audits/BADGE-DYNAMIC-LABEL-FINDINGS-2026-08-31.md`, not silently patched here. */
+    /* THE MEAL NAME CARRIES NO MARK. `m.label` is text of the user (the group column of a food log, or a
+       typed marker), so it has no evidence tier: with the fallback on, `badgeForLabel` invented
+       `experimental` for it, and a meal named "CV" borrowed the tier of another metric. The four figures
+       of the card ask with the registry label of their own statistic (board #30932). The table row and the
+       summary CSV ask with the same label as the peak. */
     const cards = pp
       .map((m) => {
         const col = catCol[m.category] || UI.COLORS.teal;
@@ -1014,11 +1004,11 @@ import './glucodex-profile.js';
         const ret = m.returnedPct;
         const peakNote = window.GLUDSP.mealPeakNote(m);
         return `<div class="q-stat" style="border-left:3px solid ${col}">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><div class="q-lbl" style="margin:0">${typeof evBadge === 'function' ? evBadge(m.label, false) : ''}${m.label}</div><span style="font-size:9.5px;color:var(--text4);font-family:'IBM Plex Mono',monospace">${m.basis === 'log' ? m.nDays + (m.nDays === 1 ? ' meal' : ' meals') + ' in the log' : m.nDays + 'd · assumed daily'} · ${m.category}</span></div>
-      <div class="q-val ${sev}" style="margin-top:6px">${m.peakDelta == null ? '—' : '+' + window.GluDisp.val(m.peakDelta)}<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${window.GluDisp.label()} peak</span></div>
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><div class="q-lbl" style="margin:0">${m.label}</div><span style="font-size:9.5px;color:var(--text4);font-family:'IBM Plex Mono',monospace">${m.basis === 'log' ? m.nDays + (m.nDays === 1 ? ' meal' : ' meals') + ' in the log' : m.nDays + 'd · assumed daily'} · ${m.category}</span></div>
+      <div class="q-val ${sev}" style="margin-top:6px">${evBadge('Peak rise after meal')}${m.peakDelta == null ? '—' : '+' + window.GluDisp.val(m.peakDelta)}<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${window.GluDisp.label()} peak</span></div>
       <div class="q-sub" style="margin-top:5px;line-height:1.7">
-        peak at <b style="color:var(--text2)">${m.timeToPeakMin == null ? '—' : m.timeToPeakMin} min</b> · +2 h Δ <b style="color:var(--text2)">${m.delta2h == null ? '—' : (m.delta2h > 0 ? '+' : '') + window.GluDisp.val(m.delta2h)}</b><br>
-        ${peakNote ? peakNote + '<br>' : ''}returned to baseline <b style="color:${ret == null ? 'var(--text2)' : ret >= 70 ? 'var(--green)' : ret >= 40 ? 'var(--amber)' : 'var(--red)'}">${ret == null ? '—' : ret + '%'}</b>${m.returnedOf == null ? ' of days' : ' of ' + m.returnedOf} within 3 h
+        ${evBadge('Time to peak after meal')}peak at <b style="color:var(--text2)">${m.timeToPeakMin == null ? '—' : m.timeToPeakMin} min</b> · ${evBadge('2 h delta after meal')}+2 h Δ <b style="color:var(--text2)">${m.delta2h == null ? '—' : (m.delta2h > 0 ? '+' : '') + window.GluDisp.val(m.delta2h)}</b><br>
+        ${peakNote ? peakNote + '<br>' : ''}${evBadge('Returned to baseline')}returned to baseline <b style="color:${ret == null ? 'var(--text2)' : ret >= 70 ? 'var(--green)' : ret >= 40 ? 'var(--amber)' : 'var(--red)'}">${ret == null ? '—' : ret + '%'}</b>${m.returnedOf == null ? ' of days' : ' of ' + m.returnedOf} within 3 h
       </div></div>`;
       })
       .join('');
@@ -1929,7 +1919,8 @@ import './glucodex-profile.js';
                 '% of ' +
                 (m.returnedOf == null ? m.nDays : m.returnedOf) +
                 (m.basis === 'log' ? ' logged meals' : 'd, assumed daily') +
-                (window.GLUDSP.mealPeakNote(m) ? ' · ' + window.GLUDSP.mealPeakNote(m) : '')
+                (window.GLUDSP.mealPeakNote(m) ? ' · ' + window.GLUDSP.mealPeakNote(m) : ''),
+              'Peak rise after meal' // the registry label: the row name holds text of the user
             ])
           ]
         : []),
@@ -1986,8 +1977,8 @@ import './glucodex-profile.js';
     window.__summaryRows = rows; // structured source for the tidy CSV export (not a DOM scrape)
     $('tblBody').innerHTML = rows
       .map(
-        ([m, v, u, nr, s, n]) => `<tr>
-    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(m)}${m}</td>
+        ([m, v, u, nr, s, n, reg]) => `<tr>
+    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(reg || m)}${m}</td>
     <td class="${s}">${v == null ? '—' : v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
     <td class="${s}">${{ ok: '✅ Good', warn: '⚠️ Watch', bad: '❌ Concern', neutral: '—' }[s] || s}</td>
     <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${n}</td></tr>`
@@ -2077,7 +2068,9 @@ import './glucodex-profile.js';
         .trim();
       const isSection = (row[1] === '' || row[1] == null) && (row[2] === '' || row[2] == null);
       out.push(
-        isSection ? [metric, '', '', '', '(section)', '', ''] : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[0]), dash(row[5])]
+        isSection
+          ? [metric, '', '', '', '(section)', '', '']
+          : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[6] || row[0]), dash(row[5])]
       );
     });
     return csvDoc(out);

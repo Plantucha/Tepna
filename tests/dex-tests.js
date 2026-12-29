@@ -1893,15 +1893,53 @@
       T.eq('eleven refused tiles keep their em dash and the measured 0 does not join them', (vh.match(/>\u2014</g) || []).length, 11);
       T.ok('…the GVP tile prints a measured 0 at its own severity', /<div class="q-val ok">0/.test(vh), 'html=' + JSON.stringify(vh.slice(0, 200)));
 
-      /* 6 · THE MEAL NAME'S BADGE (glucodex-app.js:838). `evBadge(label, false)` suppresses an invented
-         evidence tier for a user-typed label; dropping the argument restores the invention. */
-      badgeCalls = [];
+      /* 6 · THE MEAL MARKS (board #30932). A meal name is text of the user and has no evidence tier, so no
+         badge call carries it: not on the card, not on the table row. Each figure asks with the registry
+         label of its own statistic, so the card, the table and the CSV read one grade. The meals are named
+         "Dinner" (no registry entry: the fallback invented `experimental`) and "CV" (an entry of another
+         metric: the name would borrow its tier). */
+      var MEAL_FIGS = ['Peak rise after meal', 'Time to peak after meal', '2 h delta after meal', 'Returned to baseline'];
+      var askedFor = function () {
+        return badgeCalls.map(function (c) {
+          return c[0];
+        });
+      };
       var rP = fixture();
-      rP.postprandial = [{ label: 'Dinner', category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 }];
+      rP.postprandial = ['Dinner', 'CV'].map(function (name) {
+        return { label: name, category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 };
+      });
+      badgeCalls = [];
       cap.renderPPGR(rP);
-      var mealBadge = null;
-      for (var bi = 0; bi < badgeCalls.length; bi++) if (badgeCalls[bi][0] === 'Dinner') mealBadge = badgeCalls[bi];
-      T.ok('a user-typed meal name is badged with fallback=FALSE', !!mealBadge && mealBadge[1] === false, JSON.stringify(badgeCalls));
+      T.eq('each meal card asks one mark for each of its four figures, and none for the meal name', askedFor(), MEAL_FIGS.concat(MEAL_FIGS));
+      MEAL_FIGS.forEach(function (l) {
+        var id = env.GlucoRegistry.idForLabel(l);
+        T.eq('"' + l + '" resolves to a registry entry with the tier measured', id && env.GlucoRegistry.REGISTRY[id].evidence, 'measured');
+      });
+      badgeCalls = [];
+      cap.renderTable(rP);
+      T.eq(
+        'each meal row of the table asks for the peak rise, and no row asks with the meal name',
+        askedFor().filter(function (l) {
+          return l === 'Peak rise after meal' || /PPGR|Dinner/.test(l);
+        }),
+        ['Peak rise after meal', 'Peak rise after meal']
+      );
+      T.ok('…and the row still shows the meal name', els.tblBody.innerHTML.indexOf('PPGR \u00b7 Dinner') >= 0);
+      var csvMeals = cap
+        ._summaryCSV()
+        .split(/\r?\n/)
+        .filter(function (l) {
+          return l.indexOf('PPGR') >= 0;
+        });
+      T.eq('the summary CSV holds both meal rows', csvMeals.length, 2);
+      T.ok(
+        '…and each one names the tier measured',
+        csvMeals.length === 2 &&
+          csvMeals.every(function (l) {
+            return /,"?measured"?,/.test(l);
+          }),
+        JSON.stringify(csvMeals)
+      );
 
       /* 7 · THE RESULTS TABLE'S DAWN ROW (glucodex-app.js:1494). `present: null` is a dawn no day could
          measure; it is neutral, never the `ok` a measured no-rise earns. */
