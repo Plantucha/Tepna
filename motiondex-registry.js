@@ -491,7 +491,7 @@
       label: 'Respiration steps',
       emittedAt: 'motion.respRateSeries.length',
       unit: '',
-      goodDirection: 'up',
+      goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'measured',
       cite: 'Direct counts of steps: 30 s steps with a rate or with a reason for no rate, and 10 s steps with an effort amplitude. A count of windows that got a rate does not say that the rate is correct.'

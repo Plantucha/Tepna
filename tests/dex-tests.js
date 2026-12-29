@@ -94025,6 +94025,73 @@
           /does not say that the rate is correct/.test(MR.REGISTRY.rateCoverage.cite) && /does not say that the rate is correct/.test(MR.REGISTRY.respSteps.cite)
         );
         T.ok('the respiration rows · the confidence says that noise can score high', /Noise can also score high/.test(MR.REGISTRY.rateConfidence.cite));
+        T.eq('the respiration rows · more counted steps are not better', MR.REGISTRY.respSteps.goodDirection, 'neutral');
+
+        // #30508: the guide's table of entries with no card, held against the registry. Each function call returns the faults it finds.
+        var guideFaults = function (html) {
+          var out = [],
+            reg = MR.REGISTRY,
+            all = Object.keys(reg),
+            at = html.indexOf('Registry entries with no card</h3>'),
+            end = html.indexOf('</table>', at),
+            keys = [],
+            cards = [];
+          if (at < 0 || end < 0) return ['no table'];
+          html
+            .slice(at, end)
+            .split('<tr>')
+            .forEach(function (row) {
+              var grade = /&#x25C[0-9A-F]; (\w+)<\/span><\/td><\/tr>/.exec(row);
+              (row.match(/<code>\w+<\/code>/g) || []).forEach(function (c) {
+                var k = c.replace(/<\/?code>/g, '');
+                if (!reg[k]) out.push(k + ' is no registry key');
+                else if (!grade || grade[1].toLowerCase() !== reg[k].evidence) out.push(k + ' has the grade ' + (grade && grade[1]) + ', registry ' + reg[k].evidence);
+                if (keys.indexOf(k) >= 0) out.push(k + ' stands two times');
+                keys.push(k);
+              });
+            });
+          (html.match(/<span class="ma">[^<]*<\/span>/g) || []).forEach(function (m) {
+            var id = MR.idForLabel(m.replace(/<[^>]*>/g, ''));
+            if (!id) out.push('a card with no registry row: ' + m);
+            else cards.push(id);
+          });
+          all.forEach(function (k) {
+            if (keys.indexOf(k) >= 0 === cards.indexOf(k) >= 0) out.push(k + (keys.indexOf(k) >= 0 ? ' has a card and a table entry' : ' has no card and no table entry'));
+          });
+          // Each count that the guide writes, with the number it must be.
+          [
+            [/registry holds (\d+) entries/g, all.length],
+            [/of the (\d+) registry entries/g, all.length],
+            [/gives a card to (\d+) of/g, cards.length],
+            [/names the other (\d+)/g, keys.length]
+          ].forEach(function (c) {
+            var hits = html.match(c[0]) || [];
+            if (!hits.length) out.push('no count for ' + c[0]);
+            hits.forEach(function (h) {
+              if (+/\d+/.exec(h)[0] !== c[1]) out.push('"' + h + '", counted ' + c[1]);
+            });
+          });
+          ['It does not say that the rate is correct.', 'Noise can also score high.'].forEach(function (w) {
+            if (html.slice(end, end + 1500).indexOf(w) < 0) out.push('the text below the table lost "' + w + '"');
+          });
+          return out;
+        };
+        var guide = env.docs && env.docs['MotionDex Reference.html'];
+        if (!guide) T.skip('the MotionDex guide is readable here', 'MotionDex Reference.html is not in env.docs');
+        else {
+          T.eq('the guide table · each key, grade and count agrees with the registry', guideFaults(guide).join('; '), '');
+          [
+            ['a wrong grade', /(<code>rateConfidence<\/code>.*?&#x25C)B; Experimental/, '$1F; Measured', /^rateConfidence has the grade Measured/],
+            ['a wrong count in the paragraph', /registry holds \d+ entries/, 'registry holds 47 entries', /^"registry holds 47 entries"/],
+            ['a wrong count in the note above', /of the \d+ registry entries/, 'of the 39 registry entries', /^"of the 39 registry entries"/],
+            ['a lost warning', 'Noise can also score high.', '', /^the text below the table lost "Noise/],
+            ['a lost entry', '<code>madG</code>', '', /madG has no card and no table entry/],
+            ['an unknown key', '<code>madG</code>', '<code>madG</code> <code>madX</code>', /^madX is no registry key/]
+          ].forEach(function (p) {
+            var bad = guide.replace(p[1], p[2]);
+            T.ok('the guide table · control: ' + p[0] + ' is a fault', bad !== guide && p[3].test(guideFaults(bad).join('; ')), guideFaults(bad).join('; '));
+          });
+        }
         var unknown = MR.badgeForLabel('No Such Metric Xyzzy', true);
         T.ok('§7.8 · with the fallback engaged, an UNRESOLVED label yields a badge (never a bare number)', typeof unknown === 'string' && unknown.length > 0, JSON.stringify(unknown));
         T.ok('§7.8 · that fallback is the hollow EXPERIMENTAL disc, not a fabricated higher tier', /ev-experimental/.test(unknown), unknown.slice(0, 80));
