@@ -11710,7 +11710,8 @@
   function oxyScrubExport(envelope) {
     if (typeof DexExport !== 'undefined' && DexExport && typeof DexExport.scrubExport === 'function') return DexExport.scrubExport(envelope);
     if (typeof dexScrubExport === 'function') return dexScrubExport(envelope);
-    return envelope; // dex-export.js always ships in the OxyDex bundle, so this fallthrough is never reached
+    // No scrub, no export: the full envelope must not leave under the name of a scrubbed one.
+    throw new Error('OxyDex export refused: the shared scrub did not load.');
   }
 
   // ═══════════════════════════════════════════

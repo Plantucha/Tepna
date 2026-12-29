@@ -4666,6 +4666,12 @@
         };
         var n = 0;
         var win = {
+          /* The app sends each export through the scrub of its node; the scrub itself has its own group. */
+          MotionDex: {
+            scrubExport: function (env) {
+              return env;
+            }
+          },
           exportName: function (o) {
             st.named.push(o);
             return 'series.json';
@@ -71549,7 +71555,14 @@
               return { click: function () {} };
             }
           },
-          {},
+          {
+            /* Each export goes through the scrub of the node; the scrub itself has its own group. */
+            MotionDex: {
+              scrubExport: function (env) {
+                return env;
+              }
+            }
+          },
           { hash: '' },
           rig.Reader,
           rig.SP,
@@ -123839,7 +123852,7 @@
       );
       T.eq('the page tells the DSP if the person entered an age', [under({}, () => win.oxyProfileHooks.ageGiven()), under({ age: 50 }, () => win.oxyProfileHooks.ageGiven())], [false, true]);
 
-      // the two files that the page saves
+      // the files that the page saves
       Object.assign(win, { saved: [], exportName: env.exportName, OXYCross: env.OXYCross, CrossNightEnvelope: env.CrossNightEnvelope, _oxyScrub: false });
       hooks = {};
       var X = load('oxydex-app.js');
@@ -123870,6 +123883,25 @@
         '…it reads the nights as the page shows them: no spike index under atrial fibrillation',
         [cross(3).metrics.nsi.n, cross(3, { afib: 'yes' }).metrics.nsi.n, cross(3, { afib: 'yes' }).metrics.odi4.n],
         [3, 0, 3]
+      );
+      var realScrub = ns.scrubExport;
+      ns.scrubExport = function () {
+        throw new Error('no scrub');
+      };
+      win._oxyScrub = true;
+      var refusal = null;
+      try {
+        file('json', {}, 1);
+      } catch (_e) {
+        refusal = 'no file to read';
+      } finally {
+        ns.scrubExport = realScrub;
+        win._oxyScrub = false;
+      }
+      T.eq(
+        'a scrub that cannot run gives no file, and the page says so',
+        [win.saved.length, refusal, el('errorMsg').textContent],
+        [0, 'no file to read', '⚠ Export refused: the scrub for sharing did not run.']
       );
       var lacks = function (name) {
         var kept = win[name];
@@ -168061,7 +168093,13 @@
         var keep = JSON.stringify(raw);
         var s3 = DX.scrubExport(raw);
         var n3 = s3.nights[0];
-        T.eq('F3 · IDENTITY_KEYS are device, serial, inputRef and sha256', JSON.stringify(S.IDENTITY_KEYS), '["device","serial","inputRef","sha256"]');
+        T.eq(
+          'F3 · IDENTITY_KEYS hold device, serial, inputRef and sha256, each in its normalised spelling',
+          ['device', 'serial', 'inputref', 'sha256'].filter(function (k) {
+            return S.IDENTITY_KEYS.indexOf(k) < 0;
+          }),
+          []
+        );
         T.eq(
           'F3 · no identity key survives inside stats, measurement or event meta',
           JSON.stringify([n3.stats, n3.measurement.rmssd.evidence, s3.ganglior_events[0].meta]),
@@ -168110,6 +168148,211 @@
        calls that loss a defect: a reader could not tell one clock from nobody looked. After the five
        declarations, 27 of the 28 drop nothing, and the one that still drops names only the three
        identifier routes the scrub exists to remove. This group pins both halves. */
+    group('A scrubbed export keeps the mark of a made-up recording, and a second scrub keeps the drop list', 'dex-export · export-schema · scrub · known-answer', function (T) {
+      var DX = env.DexExport;
+      if (!DX || typeof DX.scrubExport !== 'function') {
+        T.ok('DexExport.scrubExport available', false);
+        return;
+      }
+      var mk = function (mark) {
+        return {
+          schema: { name: 'ganglior.node-export', node: 'PulseDex' },
+          recording: { source: 'rr', contentId: 'c', serial: 'S-1', synthetic: mark },
+          recordings: [{ recording: { source: 'rr', synthetic: mark, serial: 'S-1' } }]
+        };
+      };
+      var one = DX.scrubExport(mk(true));
+      T.eq('the mark stays on the recording and on each element', [one.recording.synthetic, one.recordings[0].recording.synthetic], [true, true]);
+      T.eq('CONTROL · the serial still leaves both, and both paths are named', one.schema.scrubDropped, ['recording.serial', 'recordings[].recording.serial']);
+      var text = DX.scrubExport(mk('Jane Smith'));
+      T.ok('a text in the place of the mark leaves the file', JSON.stringify(text).indexOf('Jane') < 0, JSON.stringify(text));
+      T.eq('…and the drop is named', text.schema.scrubDropped.indexOf('recording.synthetic') >= 0, true);
+      T.eq('a recording with no mark gets none', Object.prototype.hasOwnProperty.call(DX.scrubExport({ schema: {}, recording: { source: 'rr' } }).recording, 'synthetic'), false);
+
+      var two = DX.scrubExport(JSON.parse(JSON.stringify(one)));
+      T.eq('a second scrub gives the same file as the first', two, one);
+      var more = JSON.parse(JSON.stringify(one));
+      more.recording.device = 'H10';
+      T.eq('a key that came in between joins the list', DX.scrubExport(more).schema.scrubDropped, ['recording.device', 'recording.serial', 'recordings[].recording.serial']);
+      var bad = JSON.parse(JSON.stringify(one));
+      bad.schema.scrubDropped = ['recording.serial', 'signalQuality.channels.*', 'Jane Smith 1980-01-02', 7, null, 'jane@example.org'];
+      T.eq('an entry that is no path becomes one star, and its text does not pass', DX.scrubExport(bad).schema.scrubDropped, ['*', 'recording.serial', 'signalQuality.channels.*']);
+      /* Tern and Petrel, 2026-12-29: the first scrub wrote names that the second one did not read. */
+      var odd = {
+        schema: { name: 'ganglior.node-export' },
+        recording: { source: 'rr' },
+        'Jane Smith': 1,
+        'left-ear': 1,
+        '2nd': 1,
+        'aa-bb-cc-dd-ee-ff': 1,
+        hrv: { rows: [[{ 'Serial-Number': 'S-1' }]], 'Jane Smith': { serial: 'S-1' } }
+      };
+      var first = DX.scrubExport(odd);
+      T.eq('a key that is no plain name is a star in the list, and a plain one keeps its name', first.schema.scrubDropped, ['*', '2nd', 'hrv.*.serial', 'hrv.rows[][].Serial-Number', 'left-ear']);
+      T.eq('a second scrub reads each of these paths, so the file stays equal', DX.scrubExport(JSON.parse(JSON.stringify(first))), first);
+      var raw = mk(true);
+      raw.schema.scrubDropped = ['hrv.rmssd'];
+      T.eq('a file that no scrub marked brings no list', DX.scrubExport(raw).schema.scrubDropped, ['recording.serial', 'recordings[].recording.serial']);
+    });
+
+    group('A scrub takes an identity name in each spelling, and a measurement with a like name stays', 'dex-export · export-schema · scrub · known-answer', function (T) {
+      var DX = env.DexExport;
+      if (!(DX && typeof DX.scrubExport === 'function' && env.ExportSchema)) {
+        T.ok('env.DexExport.scrubExport and env.ExportSchema available', false, 'namespace not wired: the gate examined nothing');
+        return;
+      }
+      var ids = [
+        'serialNumber',
+        'serial_number',
+        'Serial-Number',
+        'device_id',
+        'deviceId',
+        'deviceName',
+        'MAC',
+        'mac_address',
+        'bdAddr',
+        'fileName',
+        'patient_id',
+        'patientName',
+        'dateOfBirth',
+        'DOB',
+        'SHA256',
+        'sn',
+        'sensorId',
+        'deviceSerialNo',
+        'firstName',
+        'last_name',
+        'phone',
+        'hostname',
+        'sourceFile',
+        'input_file'
+      ];
+      var stay = ['name', 'file', 'snr', 'deviceDrawn', 'deviceStepMs', 'deviceAgreementPct', 'filePresent', 'fileSpanMin', 'hostMs', 'inputHash', 'serialCorr'];
+      var meta = {};
+      ids.concat(stay).forEach(function (k) {
+        meta[k] = 'PLANT';
+      });
+      var out = DX.scrubExport({ schema: { name: 'ganglior.node-export' }, recording: {}, ganglior_events: [{ t: '22:00:10', impulse: 'desat', conf: 0.9, meta: { deep: [meta] } }] });
+      T.eq('only the measurements stay, two levels down', Object.keys(out.ganglior_events[0].meta.deep[0]).sort(), stay.slice().sort());
+      T.eq('the drop list names each identity key as the file wrote it', out.schema.scrubDropped.slice().sort(), ids.map((k) => 'ganglior_events[].meta.deep[].' + k).sort());
+      T.eq(
+        'each entry of the table is in the normalised spelling the match reads',
+        env.ExportSchema.IDENTITY_KEYS.filter((k) => k !== k.toLowerCase().replace(/[^a-z0-9]/g, '')),
+        []
+      );
+    });
+
+    group('A node with no shared scrub refuses the export, and never returns the full one', 'dex-export · scrub · seven nodes · known-answer', function (T) {
+      ['ECGDex', 'GlucoDex', 'MotionDex', 'PpgDex', 'HRVDex', 'PulseDex', 'OxyDex'].forEach(function (name) {
+        var fn = env[name] && env[name].scrubExport;
+        if (typeof fn !== 'function') {
+          T.ok(name + '.scrubExport available', false, 'namespace not wired: the gate examined nothing');
+          return;
+        }
+        /* The real wrapper, run in a realm where neither spelling of the shared scrub exists. */
+        var lone = new Function('global', 'DexExport', 'dexScrubExport', 'return (' + fn.toString() + ');')({}, undefined, undefined);
+        var got = null;
+        try {
+          got = { returned: lone({ recording: { serial: 'PLANT-SN' } }) };
+        } catch (e) {
+          got = String(e.message);
+        }
+        T.eq(name + ' refuses and names the cause', got, name + ' export refused: the shared scrub did not load.');
+      });
+    });
+
+    group('The pages of CPAPDex and MotionDex write no file when the scrub for sharing cannot run', 'cpapdex · motiondex · scrub · call sites · known-answer', function (T) {
+      var src = env.sources || {};
+      /* The real functions of the page, run with a made-up page around them. */
+      var cut = function (file, from, to) {
+        var s = src[file] || '';
+        var a = s.indexOf(from),
+          b = s.indexOf(to, a + 1);
+        T.ok(file + ' holds ' + from, a >= 0 && b > a, 'the function is gone: the leg examined nothing');
+        return a >= 0 && b > a ? s.slice(a, b) : 'throw new Error("absent");';
+      };
+      var body = cut('cpapdex-app.js', 'function scrubReady()', '/* ── CSV toolkit');
+      var made = { schema: { name: 'ganglior.node-export' }, recording: { startEpochMs: Date.UTC(2030, 0, 1), serial: 'PLANT-SN' } };
+      var cpap = function (review, scrubOn, shared) {
+        var files = [],
+          said = [];
+        var node = { click: function () {} };
+        new Function('window', 'global', 'setStatus', 'exportName', 'Blob', 'URL', 'document', 'setTimeout', 'LOADED_NIGHTS', 'CURRENT', body + '\nexportNight();')(
+          { _cpapScrub: scrubOn, _cpapReview: review ? { raw: made } : null },
+          { dexScrubExport: shared, CpapFusion: { cpapBuildExport: () => made } },
+          (t) => said.push(t),
+          () => 'made-up.json',
+          function (parts) {
+            files.push(parts.join(''));
+          },
+          { createObjectURL: () => 'blob:', revokeObjectURL: () => {} },
+          { createElement: () => node, body: { appendChild: () => {}, removeChild: () => {} } },
+          () => {},
+          [{ t0Ms: Date.UTC(2030, 0, 1) }],
+          { t0Ms: Date.UTC(2030, 0, 1) }
+        );
+        return [files.length, files.join('').indexOf('PLANT-SN') >= 0, said.length ? said[0] : null];
+      };
+      var refused = [0, false, 'Export refused: the scrub for sharing did not load.'];
+      [
+        ['the night export', false],
+        ['the export of an opened file', true]
+      ].forEach(function (c) {
+        T.eq('CPAPDex · ' + c[0] + ' refuses with no shared scrub, and says so', cpap(c[1], true, undefined), refused);
+        T.eq('CPAPDex · ' + c[0] + ' writes the scrubbed file', cpap(c[1], true, env.DexExport.scrubExport), [1, false, null]);
+        T.eq('CPAPDex · CONTROL · with the box off ' + c[0] + ' writes the full file', cpap(c[1], false, undefined), [1, true, null]);
+      });
+
+      var motion = function (scrub) {
+        var win = { DexKernel: null, MotionDex: { scrubExport: scrub } };
+        var build = new Function('window', 'MOTIONDSP', cut('motiondex-app.js', 'function buildEnv(', 'function dlJSON(') + '\nreturn buildEnv;')(win, { buildNodeExport: () => made });
+        try {
+          return JSON.stringify(build({})).indexOf('PLANT-SN') >= 0 ? 'full file' : 'scrubbed file';
+        } catch (e) {
+          return String(e.message);
+        }
+      };
+      T.eq(
+        'MotionDex · a scrub that cannot run stops the export',
+        motion(() => {
+          throw new Error('no scrub');
+        }),
+        'no scrub'
+      );
+      T.eq('MotionDex · with the scrub it writes the scrubbed file', motion(env.DexExport.scrubExport), 'scrubbed file');
+      var save = cut('motiondex-app.js', 'function exportJSON()', 'function setStatus(');
+      T.eq('MotionDex · each record in the file comes from buildEnv', [/buildNodeExport/.test(save), (save.match(/buildEnv/g) || []).length >= 2], [false, true]);
+    });
+
+    group('The text beside the scrub box names the profile values that stay in the file', 'oxydex · cpapdex · scrub · privacy text · known-answer', function (T) {
+      /* Owner 2026-12-27: age, sex and weight stay in a scrubbed file, and the page says so. The leg pins
+         the export AND the words, so a later scrub that drops the age cannot leave a false sentence. */
+      var src = env.sources || {};
+      var label = function (file, re) {
+        var m = re.exec(src[file] || '');
+        return m ? m[1] : null;
+      };
+      var out = env.DexExport.scrubExport({
+        schema: { name: 'ganglior.node-export' },
+        recording: {},
+        nights: [{ date: '2030-01-01', newMetrics: { karv: { ageUsed: 30, ageAssumed: false } } }]
+      });
+      T.eq('OxyDex · the scrub keeps the age behind the zones', out.nights[0].newMetrics.karv.ageUsed, 30);
+      T.eq('OxyDex · the box says so', label('oxydex-render.js', /oxySetScrub"> ([^<]*)<\/label>/), 'Scrub for sharing (your age stays in the file)');
+      var ex = env.CpapFusion.cpapBuildExport(env.CPAPDex.compute({ edfSets: [env.CpapDsp._synthEdfSet({ oxi: true, cs: true })] }));
+      var hits = [];
+      (function walk(x, at) {
+        if (!x || typeof x !== 'object') return;
+        Object.keys(x).forEach(function (k) {
+          if (/^(age|sex|gender|weight|weightKg|height|heightCm|ageUsed)$/i.test(k)) hits.push(at + k);
+          walk(x[k], at + k + '.');
+        });
+      })(ex, '');
+      T.ok('CPAPDex · the made-up night gave an export', ex && ex.schema && ex.schema.name === 'ganglior.node-export');
+      T.eq('CPAPDex · the export holds no profile value', hits, []);
+      T.ok('CPAPDex · the box says so', /lbl\.title = '[^']*holds no age, sex or weight\.'/.test(src['cpapdex-app.js'] || ''));
+    });
+
     group('EXPORT-SCRUB-ALLOWLIST — a scrubbed export keeps its timebase, its seam verdict and its measurement blocks', 'dex-export · export-schema · scrub · timebase · GATE-C', function (T) {
       var DX = env.DexExport;
       if (!(DX && typeof DX.scrubExport === 'function')) {

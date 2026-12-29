@@ -358,6 +358,12 @@
      CLAUDE.md §👥.3 is the precedent — an unguarded delegate throws, and guarding it converts the
      crash into silent disablement. Load `export-schema.js` before this file (every bundle that
      carries `dex-export.js` does; `dex-coload.js shared:` and the vm loaders in tools/ list both). */
+  /* The drop list that an earlier scrub wrote. A file can hold anything under that name, so
+     `ExportSchema.dropPath` reads each entry. */
+  function _priorDrops(S, schema) {
+    var list = schema && schema.scrubbed === true ? schema.scrubDropped : null;
+    return Array.isArray(list) ? list.map(S.dropPath) : [];
+  }
   /* Takes the allow-list as an ARGUMENT so the refusal below is reachable from a test without
      deleting a global out from under a live realm. `scrubExport` is the one-line production path. */
   /* SPN-1B · report 356 A1 — THE TYPE GATE EXAMINES WHAT AN ANNOTATION NAMES. `dex-contracts.js`
@@ -388,7 +394,7 @@
         'dex-export: scrubExport cannot project an array-shaped envelope — refusing to mark it scrubbed, because the allow-list projects nothing over an array and the mark does not survive serialization'
       );
     }
-    if (!S || typeof S.project !== 'function') {
+    if (!S || typeof S.project !== 'function' || typeof S.dropPath !== 'function') {
       throw new Error('dex-export: scrubExport needs the shared allow-list from export-schema.js — refusing to mark an export scrubbed without it');
     }
     var dropped = [];
@@ -403,7 +409,9 @@
     /* §∅ — the absence is REPORTED, never silent. Every key the allow-list removed is named here as
        a dotted block path, so a node author who adds a field reads it off the export instead of
        discovering months later that fusion never received it. */
-    sc.scrubDropped = _uniqSorted(dropped);
+    /* A second scrub finds nothing more to drop, and an empty list then said that nothing was ever
+       dropped. So the paths of the first scrub stay. `dropPath` keeps the shape of a path only. */
+    sc.scrubDropped = _uniqSorted(_priorDrops(S, envelope.schema).concat(dropped));
     _markProv(sc);
     for (var a = 0; a < S.ELEMENT_ARRAYS.length; a++) {
       var arr = out[S.ELEMENT_ARRAYS[a]];

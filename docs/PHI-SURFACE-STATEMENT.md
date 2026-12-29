@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** REFERENCE (living — re-verify when any export shape or `provenance` pipe changes) · **Created:** 2026-06-29 · **Supports:** `EXPORT-IDENTITY-FOLLOWUPS-II-2026-06-29-BRIEF.md` §4(b)
+**Status:** REFERENCE (living, last-verified 2026-12-27 — re-verify when any export shape or `provenance` pipe changes) · **Created:** 2026-06-29 · **Supports:** `EXPORT-IDENTITY-FOLLOWUPS-II-2026-06-29-BRIEF.md` §4(b)
 
 # Tepna — PHI / data-handling surface statement
 
@@ -40,8 +40,22 @@ a certified medical device — every user-facing surface carries the health inte
 
 ## 2 · What is explicitly NOT emitted
 No patient name, no device serial / MAC, no date-of-birth, no raw vendor filename, no geolocation, no
-account/login identifier, no free-text. The user profile (age/sex/height/weight, used only to derive
-VO₂/Karvonen zones) lives in the operator's local store and is **never** written into a node-export.
+account/login identifier, no free-text.
+
+**Four nodes emit values of the user profile.** The first three write them into `personalization`:
+
+- ECGDex and PpgDex write age, sex, weight, height, elevation, CPAP use, and the heart-rate and VO₂ values
+  the user entered.
+- GlucoDex writes age, sex, diabetes status, therapy and the glucose target band.
+- OxyDex writes the age behind its heart-rate zones (`newMetrics.karv.ageUsed`), with a mark when it is a default.
+
+In `personalization`, a value the user gave or a node detected stands in `profile`, and a default stands in
+`assumedDefaults`. **The scrub for sharing keeps all of these**, so a person who shares a scrubbed file shares these values. Corrected 2026-12-27: this section said
+before that no export carries the profile, and that was false.
+
+**What the scrub removes at any depth:** a key whose name is an identity name (`IDENTITY_KEYS` in
+`export-schema.js`), in each spelling, for example `serialNumber` and `serial_number`. A node that cannot
+reach the shared scrub refuses the scrubbed export and gives no file.
 
 ## 3 · Identity arc that produced this posture (traceability)
 - **Content-addressed handle** instead of a serial counter or patient/device id (`recording.contentId`,

@@ -2336,10 +2336,10 @@ function renderAll() {
       // input sha256 from the exported JSON while keeping the clinical summary + a coarse build stamp.
       var _scrubOn = !!(typeof window !== 'undefined' && window._oxyScrub);
       _ebHtml +=
-        '<label class="eb-scrub" title="Strip device serial / filename / input hash from the exported JSON — keeps the clinical summary + a coarse build stamp. For sharing with a clinician.">' +
+        '<label class="eb-scrub" title="Strip device serial / filename / input hash from the exported JSON — keeps the clinical summary, a coarse build stamp and the age behind the heart-rate zones. For sharing with a clinician.">' +
         '<input type="checkbox" ' +
         (_scrubOn ? 'checked ' : '') +
-        'data-act-change="oxySetScrub"> Scrub for sharing</label>';
+        'data-act-change="oxySetScrub"> Scrub for sharing (your age stays in the file)</label>';
       _ebHtml += '</div>';
       _ebHtml += '<span class="eb-spacer"></span>';
       _ebHtml += '<div class="eb-grp">';
