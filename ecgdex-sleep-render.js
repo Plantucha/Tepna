@@ -89,7 +89,6 @@
       top = $('slTiles'),
       host = $('slNight');
     if (!r || !top || !host || !window.ECGNight) return;
-    cur = r;
     /* A short recording has no night to show. Its page keeps the text that it had. */
     const show = !!(r.longRec || r.crc);
     top.hidden = host.hidden = !show;
@@ -101,7 +100,6 @@
       : '';
     host.innerHTML = block;
     if (show) window.ECGNight.bindSecond();
-    words();
   }
 
   /** The seconds with no heart rate, by cause. The time that the analysis cuts at the start is no dropout. */
@@ -119,39 +117,5 @@
     return say.length ? `The heart-rate line leaves out ${say.join(', ')}. ` : null;
   }
 
-  /* The app writes these captions. The surge marks have one color on all pages, and the captions name it. */
-  const CAPTIONS = ['cvhrBody', 'crcBody', 'accBody', 'sleepStats'];
-  const GAP = /The ECG line has a gap of (\d+) s in total for dropouts, and of (\d+) s where most of the rate came from replaced or removed beats\. /;
-  let cur = null;
-  function words() {
-    for (const row of ($('sleepStats') || { querySelectorAll: () => [] }).querySelectorAll('.sl-stat')) {
-      const b = row.querySelector('b'),
-        t = [...row.childNodes].find((n) => n.nodeType === 3 && n.data.trim() === 'REM');
-      if (!t || !b || b.textContent !== '0m') continue;
-      t.data = 'The estimate found no REM';
-      b.remove();
-      for (const s of row.querySelectorAll('.sl-pct')) s.remove();
-    }
-    for (const pill of ($('crcBody') || { querySelectorAll: () => [] }).querySelectorAll('.gang-pill'))
-      for (const t of pill.childNodes) if (t.nodeType === 3) t.data = t.data.replace('highest chance value ', 'highest value by chance: ').replace('EDR resp', 'Breathing rate from R-peak height');
-    for (const n of ($('cvhrBody') || { querySelectorAll: () => [] }).querySelectorAll('.q-note'))
-      for (const t of n.childNodes) {
-        const m = t.nodeType === 3 && cur && GAP.exec(t.data),
-          sec = m && cur.cvhr && cur.cvhr.hrAbsentSec;
-        /* The text can be of a newer recording than `cur`, so its two sums must be those of `cur`. */
-        if (sec && +m[1] === sec.dropout && +m[2] === sec['untrusted-beats']) t.data = t.data.replace(GAP, gapText(cur) || '');
-      }
-    for (const id of CAPTIONS) {
-      const box = $(id);
-      if (!box) continue;
-      for (const n of box.querySelectorAll('.q-note, .mini-sub'))
-        for (const t of n.childNodes) if (t.nodeType === 3 && /red ticks/i.test(t.data)) t.data = t.data.replace('Red ticks', 'Purple ticks').replace('red ticks', 'purple ticks');
-    }
-  }
-  if (typeof MutationObserver === 'function' && document.body) {
-    const again = new MutationObserver(words);
-    for (const id of CAPTIONS) if ($(id)) again.observe($(id), { childList: true });
-  }
-
-  window.ECGSleep = { render, tiles, legend, gapText, span, words, ORDER };
+  window.ECGSleep = { render, tiles, legend, gapText, span, ORDER };
 })();
