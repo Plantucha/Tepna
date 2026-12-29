@@ -19,6 +19,8 @@ The look of ECGDex is now in shared files. The other apps can take the same fram
 - The phone menu has a solid background and a line on top.
 - The light theme has clearer card borders, a pale plot surface, and darker traces and cursor.
 - The header buttons have one height and stand in three groups.
+- The evidence word on the key metrics and in the table of all numbers has its full ink. The axis text of the ECG plot is darker.
+- A print keeps the sizes of the chart text that the chart itself gives.
 - The marks of a legend have one width. The spaces between cards and sections are even.
 
 `dex-ui.css` holds the colors, the frame, the menu, the cards, the tables and the evidence words. It also has the rules for a phone and for print. `ecgdex-workstation.css` keeps the rules that only ECGDex needs.

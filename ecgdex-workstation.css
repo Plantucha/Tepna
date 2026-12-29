@@ -94,6 +94,7 @@ main #medianBeatBody span > .ev { margin-right: 6px; }
 .ov-beat { display: flex; flex-direction: column; }
 .ov-beat .card-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .ov-beat .card-h::before { display: none; }
+.ov-beat .ov-row b { white-space: nowrap; }
 .ov-beat .card-h .ic { color: var(--teal); }
 .ov-step { display: flex; align-items: center; justify-content: space-between; color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ov-step .sb-btn { width: 32px; height: 30px; border-radius: 7px; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); font-size: 17px; line-height: 1; cursor: pointer; }

@@ -271,7 +271,7 @@ body.has-data .main-content { padding-top: 14px; }
 .tl-b:hover { color: var(--text); border-color: var(--text3); }
 .tl-b[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: var(--on-action); }
 .tl-add { position: relative; }
-.tl-add summary { display: block; }
+.tl-add summary { display: flex; align-items: center; }
 .tl-add summary { list-style: none; }
 .tl-add summary::-webkit-details-marker { display: none; }
 .tl-add div {
@@ -392,6 +392,8 @@ body.has-data #aOK.show { position: fixed; z-index: 60; right: 32px; bottom: 66p
 .kpi-label { color: var(--text2); font-size: 12px; font-weight: 550; letter-spacing: 0; text-transform: none; }
 .kpi-val, .kpi-val.ok, .kpi-val.warn, .kpi-val.bad, .kpi-val.neutral { color: var(--text); font-size: 25px; font-weight: 680; letter-spacing: -.03em; line-height: 1.25; }
 .kpi-sub { color: var(--text3); font-size: 11px; }
+/* The mark stands in the corner of the card. The text keeps that corner free, or goes one line up. */
+@media screen and (min-width: 641px) { main .kpi-sub::after { content: ""; display: inline-block; width: 92px; height: 11px; } }
 .q-stat, body.light .q-stat { background: var(--surface2); border-color: var(--border); }
 .tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: auto; }
 table th { color: var(--text2); background: var(--surface2); }
@@ -429,7 +431,8 @@ main .card svg[viewBox^="0 0 6"] { display: block; padding: 6px 4px 4px; backgro
    text of each chart has one size on the screen. */
 :root { --chart-fs: 11px; }
 @media (max-width: 720px) { :root { --chart-fs: 12px; } }
-main svg.dx-fit.dx-fit.dx-fit[viewBox] text { font-size: calc(var(--chart-fs) / var(--k, 1)) !important; }
+/* The scale is measured on the screen. Paper has another width, so a print keeps the sizes of the chart itself. */
+@media screen { main svg.dx-fit.dx-fit.dx-fit[viewBox] text { font-size: calc(var(--chart-fs) / var(--k, 1)) !important; } }
 main .section-card { background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; padding: 14px 0 0; }
 main .section-card::before { display: none; }
 main .section-card-title { color: var(--text); font-size: 13px; font-weight: 650; }
@@ -720,7 +723,7 @@ html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-heigh
 /* ── Evidence mark: the disc and its word. The word is CSS text, so each card keeps its own text. ── */
 main .ev {
   display: inline-flex; align-items: center; gap: 4px; width: auto !important; height: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
-  color: var(--text3); font-size: 11px !important; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: 1;
+  color: var(--text3); font-size: 11px !important; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: 1 !important; /* the badge sheet fades a mark; a word needs its full ink */
 }
 main .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
 main .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
@@ -750,7 +753,7 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
 @media print, (max-width: 640px) {
   /* A narrow tile has no free corner: the mark goes on its own line. */
   main :is(.q-stat, .acc-stat, .kpi) .ev { position: static !important; margin: 5px 0 0 !important; }
-  main .kpi .kpi-label { display: flex; flex-wrap: wrap; align-items: center; }
+  main .kpi .kpi-label { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: 4px; }
   main .kpi .kpi-label > .ev { order: 1; margin: 0 0 0 6px !important; }
   main .q-stat { display: flex; flex-direction: column; align-items: flex-start; }
   main .q-stat > .ev { order: 1; }

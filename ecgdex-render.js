@@ -415,8 +415,8 @@ window.evBadge = evBadge;
       }
 
       // ── voltage axis, on the grid's own heavy rules ──
-      ctx.fillStyle = K.dim;
-      ctx.font = 11 * dpr + 'px IBM Plex Mono, monospace';
+      ctx.fillStyle = K.text; // a canvas draws small letters thin, so they take the stronger ink
+      ctx.font = 11 * dpr + 'px Inter, system-ui, sans-serif';
       ctx.textAlign = 'right';
       const vStep = step.vHeavy;
       if (vStep) {
@@ -449,7 +449,7 @@ window.evBadge = evBadge;
         ctx.fillStyle = K.amber;
         ctx.fillText('⚠ seconds from an assumed ' + this.fs + ' Hz', padL + plotW, H - 5 * dpr);
         ctx.textAlign = 'center';
-        ctx.fillStyle = K.dim;
+        ctx.fillStyle = K.text;
       }
 
       // ── greyed SQI-excluded spans ──
@@ -564,7 +564,7 @@ window.evBadge = evBadge;
           const _mark = beatMarkLabel(typ);
           if (_mark) {
             ctx.fillStyle = col;
-            ctx.font = 11 * dpr + 'px IBM Plex Mono, monospace';
+            ctx.font = 11 * dpr + 'px Inter, system-ui, sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText(_mark, x, yTop - 5 * dpr);
           }
@@ -671,7 +671,7 @@ window.evBadge = evBadge;
       const ev = this.eventSamples().filter((o) => o.samp >= start && o.samp <= end);
       const yE = rowH * 3.5;
       let lastText = -Infinity;
-      ctx.font = 11 * dpr + 'px IBM Plex Mono, monospace';
+      ctx.font = 11 * dpr + 'px Inter, system-ui, sans-serif';
       for (const { e, samp } of ev) {
         const ex = x(samp);
         ctx.fillStyle = K.purple;

@@ -240,7 +240,6 @@
     body.dataset.dx = 'all';
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
     window.dispatchEvent(new Event('resize'));
-    fitCharts();
   });
   window.addEventListener('afterprint', () => {
     show(screenPage || page);

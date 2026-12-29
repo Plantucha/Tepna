@@ -215746,10 +215746,11 @@
         var chart = function (d, words, cls) {
           var c = {
             k: '',
+            d: d,
             cls: cls || '',
             querySelector: () => (words ? {} : null),
-            getBoundingClientRect: () => ({ width: d * 460 }),
-            getScreenCTM: () => ({ d: d }),
+            getBoundingClientRect: () => ({ width: c.d * 460 }),
+            getScreenCTM: () => ({ d: c.d }),
             viewBox: { baseVal: { width: 460 } }
           };
           c.classList = { contains: (x) => c.cls === x, add: (x) => (c.cls = x) };
@@ -215757,9 +215758,11 @@
           return c;
         };
         var charts = [chart(0.725, true), chart(1.95, true), chart(0, true), chart(1, false), chart(1, true, 'hv-one')];
+        var ring = chart(1.4, true, 'ov-ring');
+        var resized = null;
         var calls = [];
         var watched = [];
-        var main = { querySelectorAll: (q) => (/^svg/.test(q) ? charts : []), contains: () => false };
+        var main = { querySelectorAll: (q) => (/^svg/.test(q) ? (/:not\(\.ov-ring\)/.test(q) ? charts : charts.concat(ring)) : []), contains: () => false };
         var ids = { dxTitle: { textContent: '' }, dxEmpty: { dataset: {}, hidden: false, replaceChildren: none, contains: () => false } };
         var doc = {
           body: { dataset: {}, classList: { contains: () => false } },
@@ -215772,23 +215775,55 @@
           calls.push(cb);
           this.observe = none;
         }
-        function Size() {
+        function Size(cb) {
+          resized = cb;
           this.observe = (c) => watched.push(charts.indexOf(c));
         }
         new Function('window', 'document', 'location', 'MutationObserver', 'ResizeObserver', 'setTimeout', code)({ addEventListener: none }, doc, { hash: '' }, Watch, Size, (cb) => cb());
         calls[0]([]);
         calls[0]([]);
-        return charts.map((c) => c.k || '—').join(' ') + ' · watched ' + watched.join(' ');
+        var out = charts.map((c) => c.k || '—').join(' ') + ' · watched ' + watched.join(' ');
+        /* The page of the third chart opens: the observer calls with its new size. */
+        charts[2].d = 1.5;
+        resized([{ target: charts[2] }]);
+        return out + ' · opened ' + (charts[2].k || '—') + ' · classes ' + charts.map((c) => c.cls || '—').join(' ') + ' · ring ' + (ring.k || '—');
       }
-      T.eq('7b · each chart with text takes its scale, and a chart on a closed page waits for its size', fitted(shell), '0.725 1.95 — — — · watched 0 1 2 4');
+      T.eq(
+        '7b · each chart with text takes its scale, and a chart on a closed page waits for its size',
+        fitted(shell),
+        '0.725 1.95 — — — · watched 0 1 2 4 · opened 1.5 · classes dx-fit dx-fit dx-fit — hv-one · ring —'
+      );
+      var fault = (a, b) => shell.indexOf(a) >= 0 && fitted(shell.replace(a, b)) !== fitted(shell);
+      T.ok('7b · PLANT · an observer that does nothing is found', fault('list.forEach((e) => fit(e.target))', 'list.length'));
+      T.ok('7b · PLANT · a chart with no class for the rule is found', fault("svg.classList.add('dx-fit');", ''));
+      T.ok('7b · PLANT · a ring that gets the size of a chart is found', fault(':not(.ov-ring)', ''));
       var noScale = shell.replace("svg.style.setProperty('--k', text);", '');
       T.ok('7b · PLANT · a shell that writes no scale is found', noScale !== shell && /^— — /.test(fitted(noScale)));
       var sheet = ((env.docs || {})['dex-ui.css'] || (env.sources || {})['dex-ui.css'] || '').replace(/\/\*[\s\S]*?\*\//g, '');
       var textRule = (t) =>
         /:root \{ --chart-fs: 11px; \}\s*@media \(max-width: 720px\) \{ :root \{ --chart-fs: 12px; \} \}/.test(t) &&
-        /text \{ font-size: calc\(var\(--chart-fs\) \/ var\(--k, 1\)\) !important; \}/.test(t);
+        /@media screen \{ main svg(?:\.dx-fit)+\[viewBox\] text \{ font-size: calc\(var\(--chart-fs\) \/ var\(--k, 1\)\) !important; \} \}/.test(t);
       T.ok('7b · the sheet gives 11 px, and 12 px on a phone', textRule(sheet));
+      T.ok('7b · PLANT · a text rule that also holds on paper is found', !textRule(sheet.replace(/@media screen \{ (main svg\.dx-fit[^}]*\}) \}/, '$1')));
+      T.ok('7b · PLANT · a rule for another class is found', !textRule(sheet.replace(/\.dx-fit/g, '.dx-fitted')));
       T.ok('7b · PLANT · a phone size of 9 px is found', !textRule(sheet.replace('--chart-fs: 12px', '--chart-fs: 9px')));
+      /* The evidence word: its ink on each surface that carries it, dark and light, and no fade over it. */
+      var tone = (t, name, light) => {
+        var all = t.replace(/#([0-9a-f])([0-9a-f])([0-9a-f])(?![0-9a-f])/g, '#$1$1$2$2$3$3').match(new RegExp('--' + name + ': #[0-9a-f]{6}', 'g')) || [];
+        return (all[light ? 1 : 0] || '#000000').slice(-6);
+      };
+      var lum = (h) =>
+        [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)), 0);
+      var ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+      var word = (t) =>
+        /main \.ev \{[^}]*color: var\(--text3\);[^}]*opacity: 1 !important;/.test(t) && [0, 1].every((l) => ['surface', 'surface2'].every((b) => ratio(tone(t, 'text3', l), tone(t, b, l)) >= 4.5));
+      T.ok('7b · CONTROL · the contrast of black on white is 21', Math.round(ratio('000000', 'ffffff')) === 21);
+      T.ok('7b · the evidence word has a contrast of 4.5 or more, in both themes', word(sheet));
+      T.ok('7b · PLANT · a word that the badge sheet can fade is found', !word(sheet.replace('opacity: 1 !important', 'opacity: 1')));
+      T.ok(
+        '7b · PLANT · a pale ink is found in each theme',
+        [0, 1].every((l) => !word(sheet.replace('--text3: #' + tone(sheet, 'text3', l), '--text3: #' + (l ? 'a9b4c0' : '4a5866'))))
+      );
       var solid = (t) => /\.mobile-nav, body\.light \.mobile-nav \{[^}]*background: var\(--surface\);[^}]*border-top: 1px solid var\(--border2\);/.test(t);
       T.ok('7b · the phone menu is solid and has a line on top', solid(sheet));
       T.ok('7b · PLANT · a menu with no line is found', !solid(sheet.replace('border-top: 1px solid var(--border2);', '')));
@@ -217240,7 +217275,13 @@
       T.eq('5 · a record with no start time keeps the elapsed time', ticks(js, null, 0, 360, 60, 6), null);
       T.eq('5 · a stretch with fewer than two full steps keeps the elapsed time', ticks(js, T0, 0, 0.5, 60, 6), null);
       T.ok('5 · the leg sees a planted fault: the start time is left out', ticks(js.replace('- day) / unit', ') / unit'), T0, 0, 360, 60, 6).indexOf('30=23:00') < 0);
-      var px = load(js).H.labelPx;
+      /* The width of the window is written into the source, so the leg reads the same in Node and in a browser. */
+      var atWidth = (s, w) => load(s.replace(/\binnerWidth\b/g, String(w))).H.labelPx;
+      var px = atWidth(js, 400);
+      var fs = ((env.docs || {})['dex-ui.css'] || (env.sources || {})['dex-ui.css'] || '').match(/--chart-fs: \d+px/g) || [];
+      var both = (s) => [1680, 720].map((w) => '--chart-fs: ' + atWidth(s, w)([]) + 'px').join();
+      T.eq('5 · the label size is `--chart-fs` of the sheet, on a desktop and on a phone', both(js), fs.join());
+      T.ok('5 · PLANT · a label size of 9 px is found', both(js.replace('? 11 : 12', '? 9 : 9')) !== fs.join());
       T.eq(
         '5 · wide charts all get the full label size',
         px([
