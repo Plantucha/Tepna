@@ -135603,7 +135603,8 @@
         };
         win.window = win;
         /* The words of the line gaps are in the file of the Sleep & Surges page, and the page loads it. */
-        for (const f of ['ecgdex-night-render.js', 'ecgdex-sleep-render.js']) new Function('window', 'document', (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
+        for (const f of ['dex-parts-render.js', 'dex-timeline-render.js', 'ecgdex-night-render.js', 'ecgdex-sleep-render.js'])
+          new Function('window', 'document', (env.sources || {})[f] || (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
         var cap = {};
         try {
           new Function(
@@ -138266,7 +138267,8 @@
         };
         win.window = win;
         /* The words of the line gaps are in the file of the Sleep & Surges page, and the page loads it. */
-        for (const f of ['ecgdex-night-render.js', 'ecgdex-sleep-render.js']) new Function('window', 'document', (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
+        for (const f of ['dex-parts-render.js', 'dex-timeline-render.js', 'ecgdex-night-render.js', 'ecgdex-sleep-render.js'])
+          new Function('window', 'document', (env.sources || {})[f] || (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
         var cap = {};
         try {
           new Function(
@@ -216689,6 +216691,22 @@
       var place = (s) => env.ECGUI.axisStops(0, 480, 620, NIGHTX(s)(night8, String))[0].x;
       T.eq('3 · the first label stands at its own minute', place(app), 29);
       T.ok('3 · PLANT · a start that moved by ten minutes is found', place(app.replace('clockTicks(r.t0Ms,', 'clockTicks(r.t0Ms + 6e5,')) !== 29);
+      /* The heart rate over the breathing phase has natural stops. The leg takes the options of the page itself. */
+      var phaseOpts = /UI\.lineChart\(pts, ratioCol, (\{ W: 680, H: 150, xt: [^\n]*\})\)/.exec(app);
+      var degrees = (o) => {
+        var svg = env.ECGUI.lineChart(
+          [0, 180, 360, 540, 720].map((x) => ({ x: x, y: 60 + (x % 360) / 90 })),
+          '#fff',
+          o
+        );
+        return (svg.match(/>\d+°</g) || []).map((t) => t.slice(1, -1)).join(' ');
+      };
+      T.ok('3 · control · the options of the breathing phase chart are found', !!phaseOpts);
+      if (phaseOpts) {
+        var PH = new Function('return ' + phaseOpts[1])();
+        T.eq('3 · the breathing phase axis keeps its own stops, two circles of 90° steps', degrees(PH), '0° 90° 180° 270° 0° 90° 180° 270° 0°');
+        T.ok('3 · PLANT · a phase chart that lost its own stops is found', degrees(Object.assign({}, PH, { xt: null })) !== degrees(PH));
+      }
       T.ok(
         '3 · a line chart writes the full hours of its night axis',
         />23:00<[^]*>00:00</.test(
