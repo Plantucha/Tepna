@@ -919,8 +919,8 @@ window.evBadge = evBadge;
   }
 
   /* The sample at the tip of the R wave, for the marker only. A beat time comes from the band-passed signal,
-     and that filter has a delay of about 2 ms. The delay is the same for beats of one shape, so an interval
-     does not show it. A marker at the beat time stood on the falling side of the wave (owner, 2026-12-29).
+     and that filter has a delay of up to about 2 ms. The delay is almost the same for beats of one shape, so an
+     interval hardly shows it. A marker at the beat time stood on the falling side of the wave (owner, 2026-12-29).
      This function moves no beat time. A beat that points down has its tip at the bottom. */
   const TIP_S = 0.015;
   function peakTip(raw, p, fs) {
