@@ -32292,7 +32292,7 @@
         ],
         ['rhythm', { value: true }, { value: false }, 'Your heartbeat was irregular in this recording.', DOCTOR],
         ['hrHigh', { value: 10 }, { value: 9 }, 'Your heart rate stayed above 130 at rest.', DOCTOR],
-        ['hrLow', { value: 10 }, { value: 9 }, 'Your heart rate stayed at 40 or below.', 'This can be normal in sleep and in trained persons. ' + DOCTOR],
+        ['hrLow', { value: 10 }, { value: 9 }, 'Your heart rate stayed at 40 or below.', 'A low heart rate can be normal in sleep and in trained persons. ' + DOCTOR],
         ['gluLow', { value: 15 }, { value: 14 }, 'Your glucose was below 3.0 mmol/L for 15 minutes or more.', FAULT + 'Tell your diabetes team about it, also if you felt nothing.'],
         ['gluHigh', { value: 120 }, { value: 119 }, 'Your glucose stayed at 16.7 mmol/L or above for 2 hours or more.', DOCTOR]
       ];
@@ -32327,6 +32327,16 @@
       T.eq('…and neither does an AHI with no hours of use', D.note([{ id: 'ahi', value: 40 }]), null);
       T.eq('the glucose limit takes the unit of the page', D.note([{ id: 'gluLow', value: 20, unit: 'mg/dL' }]).reasons[0], 'Your glucose was below 54 mg/dL for 15 minutes or more.');
       var two = D.note([{ id: 'ox88', value: 12.34 }, { id: 'odi4', value: 3 }, null, { id: 'hrLow', value: 11 }]);
+      T.eq('…and the sentence on the low heart rate names it, beside an oxygen reason', two.text, 'A low heart rate can be normal in sleep and in trained persons. ' + DOCTOR);
+      T.eq(
+        'the rules with a choice of ours, for "chosen by Tepna" in the guides',
+        Object.keys(D.RULES)
+          .filter(function (id) {
+            return D.RULES[id].ours !== '';
+          })
+          .join(),
+        'ox88,odi4,ahi,hrHigh,hrLow,gluHigh'
+      );
       T.eq('two values give one note with both reasons', two.reasons.join('|'), 'Your oxygen was below 88 % for 12.3 minutes.|Your heart rate stayed at 40 or below.');
       var h = D.html(two);
       T.eq('…and the common text and the last line stand one time', [h.split('A sensor fault').length, h.split('call the emergency number').length, h.split('<aside').length].join(), '2,2,2');

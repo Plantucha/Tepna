@@ -75,7 +75,7 @@
     hrLow: {
       hit: (x) => num(x.value) && x.value >= LIMITS.hrMin,
       reason: () => 'Your heart rate stayed at 40 or below.',
-      more: 'This can be normal in sleep and in trained persons.',
+      more: 'A low heart rate can be normal in sleep and in trained persons.',
       source: NEWS2 + ', the highest score of the pulse',
       ours: '10 minutes or more in one run'
     },
