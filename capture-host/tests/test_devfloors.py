@@ -310,7 +310,7 @@ def test_main_over_met_floors_prints_no_upgrade_line(capsys, monkeypatch):
 def test_an_argument_is_ignored_out_loud(capsys, monkeypatch):
     monkeypatch.setattr(D, "survey", lambda text, lookup=None: ([], []))
     D.main(["--json"])
-    assert "takes no arguments; ignored: --json" in capsys.readouterr().out
+    assert "takes --runtime alone or no argument; ignored: --json" in capsys.readouterr().out
 
 
 def test_a_declaring_file_that_cannot_be_read_compares_nothing_and_says_so(capsys, monkeypatch):
