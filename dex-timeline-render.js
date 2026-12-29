@@ -44,8 +44,9 @@
 
   /** Clock time when the file has a date, and time from the start when it has none. */
   function clock(t0Ms, sec, withSec) {
+    /* The start can hold a part of a second, so the sum is rounded and not the seconds alone: 08:00 must not read 07:59. */
+    if (t0Ms != null) return new Date(Math.round(t0Ms / 1000 + Math.max(0, sec)) * 1000).toISOString().slice(11, withSec ? 19 : 16);
     const s = Math.max(0, Math.round(sec));
-    if (t0Ms != null) return new Date(t0Ms + s * 1000).toISOString().slice(11, withSec ? 19 : 16);
     const p = (v) => String(v).padStart(2, '0');
     return Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) + (withSec ? ':' + p(s % 60) : '');
   }
