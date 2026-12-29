@@ -131,6 +131,11 @@ def coerce(key: str, value):
         if isinstance(value, str) and value.lower() in ("true", "false"):
             return value.lower() == "true"
         raise SettingsError(f"{key} expects a boolean")
+    # `int(2.9)` is 2 and `float(True)` is 1.0, so the cast below stored a value that nobody sent.
+    if isinstance(value, bool):
+        raise SettingsError(f"{key} expects {typ.__name__}, not a boolean")
+    if typ is int and isinstance(value, float) and not value.is_integer():
+        raise SettingsError(f"{key} expects int, a whole number (got {value})")
     try:
         v = typ(value)
     except (TypeError, ValueError, OverflowError):  # int(inf) overflows, and a JSON body can carry Infinity

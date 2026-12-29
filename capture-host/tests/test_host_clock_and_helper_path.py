@@ -766,6 +766,21 @@ def test_every_sudo_helper_is_named_in_ONE_place():
         assert name.endswith(".sh") and "/" not in name, name
 
 
+def test_the_list_holds_each_helper_that_a_deploy_script_grants():
+    """`tepna-sysfiles.sh` had a grant and no place in the list, so the self-test at start was silent
+    about a copy that the service user can write. The grant lines are the source of the names."""
+    import helper_path as hp
+
+    deploy = pathlib.Path(hp.__file__).resolve().parent / "deploy"
+    granted = {
+        m.group(1)
+        for script in deploy.glob("*.sh")
+        for m in re.finditer(r"^[^#\n]*NOPASSWD:\s*\S*/(tepna-[a-z0-9-]+\.sh)", script.read_text("utf-8"), re.M)
+    }
+    assert {"tepna-sysfiles.sh", "tepna-restart.sh", "tepna-clock.sh"} <= granted, "the scan found no grant lines"
+    assert granted - set(hp.SUDO_HELPERS) == set()
+
+
 def test_the_boot_self_test_ASKS_about_helper_grants():
     """It was called by nothing outside its own tests. The condition is reachable: `resolve()` falls back
     to the in-repo copy, that copy is `-rwxrwxr-x vigil` on the box, and `daemon_control.build_cmd`

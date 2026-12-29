@@ -562,13 +562,36 @@ def test_progress_reports_a_percentage_during_a_large_transfer(tmp_path, monkeyp
 
 
 # ── metadata edge cases ─────────────────────────────────────────────────────────────────────────────
-def test_a_tiny_file_reports_zero_samples_and_no_trailer(tmp_path, monkeypatch):
+def test_a_tiny_file_has_no_sample_count_and_no_trailer(tmp_path, monkeypatch):
     ring = FakeRing(["20260719010000"], b"\x01\x03tiny")
     _install(monkeypatch, ring)
     got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
     meta = json.load(open(got[0] + ".meta.json"))
-    assert meta["approx_samples"] == 0, "too short to contain samples — must not report a fabricated count"
-    assert meta["trailer"] == ""
+    assert meta["approx_samples"] is None, "no room for one sample: a 0 would state a count that nothing read"
+    assert meta["trailer"] is None, "an empty text would state a trailer that the file has no room for"
+    assert meta["finalized"] is False, "Format A was looked at, and it holds no trailer"
+
+
+@pytest.mark.parametrize(("size", "count"), [(58, None), (59, 0), (61, 1), (63, 1), (64, 2)])
+def test_the_sample_count_takes_the_header_and_the_trailer_off_a_format_a_file(tmp_path, monkeypatch, size, count):
+    """Ten bytes of header, 48 of trailer, three for each sample. The sizes sit on each side of a whole
+    sample, so an offset or a divisor that is wrong by one gives another count."""
+    blob = b"\x01\x03" + b"s" * (size - 2)
+    _install(monkeypatch, FakeRing(["20260719010000"], blob))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+    meta = json.load(open(got[0] + ".meta.json"))
+    assert (meta["bytes"], meta["approx_samples"]) == (size, count)
+
+
+def test_a_file_of_another_format_states_no_count_and_no_finalisation(tmp_path, monkeypatch):
+    """The count uses the Format-A layout and the look for the trailer is for Format A only, so for
+    another format both are unread. `false` and a number would each state a result."""
+    blob = b"\x02\x03" + b"k" * 200
+    _install(monkeypatch, FakeRing(["20260719010000"], blob))
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "latest", 0, None, "0000"))
+    meta = json.load(open(got[0] + ".meta.json"))
+    assert (meta["format_a"], meta["approx_samples"], meta["finalized"]) == (False, None, None)
+    assert meta["trailer"] == blob[-48:].hex(), "the last bytes are a fact of the file for each format"
 
 
 def test_format_a_is_false_without_the_marker(tmp_path, monkeypatch):

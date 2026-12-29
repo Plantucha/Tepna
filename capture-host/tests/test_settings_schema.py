@@ -104,6 +104,25 @@ def test_bools_reject_everything_else(bad):
         coerce("watchdog.enabled", bad)
 
 
+@pytest.mark.parametrize("bad", [2.9, 1.5, True, False])
+def test_an_integer_key_refuses_a_fraction_and_a_boolean(bad):
+    """`int(2.9)` is 2 and `int(True)` is 1, both inside the range, so the page said "saved" for a value
+    that nobody sent."""
+    with pytest.raises(SettingsError, match="watchdog.grace_checks expects int"):
+        coerce("watchdog.grace_checks", bad)
+
+
+def test_a_decimal_key_refuses_a_boolean_and_keeps_a_fraction():
+    with pytest.raises(SettingsError, match="expects float, not a boolean"):
+        coerce("link.rssi_interval_sec", True)
+    assert coerce("link.rssi_interval_sec", 25.5) == 25.5
+
+
+def test_an_integer_key_accepts_a_whole_number_that_json_wrote_with_a_point():
+    v = coerce("watchdog.grace_checks", 3.0)
+    assert v == 3 and isinstance(v, int)
+
+
 # ── nested get/set ──────────────────────────────────────────────────────────────────────────────────
 def test_get_nested_walks_and_returns_none_for_missing_or_non_dict():
     cfg = {"watchdog": {"enabled": True, "interval_sec": 60}}
