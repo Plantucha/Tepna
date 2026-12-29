@@ -15504,6 +15504,9 @@ def _stall_sink(captures: str):
         torn_tail.end_torn_line(stalls)
         with open(stalls, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, separators=(",", ":")) + "\n")
+        if "no_episode" in row:  # the mark of a night that ended at its cap: no stall, so no lag to name
+            log.info("stall sampler: %s ended at its row cap, and no stall was dropped", night)
+            return True
         log.warning(
             "stall sampler: %.0f ms stall over %d sample(s) filed in %s/%s — %s — threads: %s",
             row["lag_ms"],
