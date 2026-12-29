@@ -597,7 +597,7 @@ function renderComparison() {
       'Transit-time variability',
       refusal != null || dc.pttvMs == null ? '—' : dc.pttvMs,
       'ms',
-      refusal != null ? refusedSub : dc.pttvMs == null ? PTTV_WHY[dc.pttvReason] || 'not resolvable' : '√(PRV²−HRV²) · vascular tone surrogate',
+      refusal != null ? refusedSub : dc.pttvMs == null ? PTTV_WHY[dc.pttvReason] || 'not resolvable' : '√(PRV²−HRV²) · from PRV and HRV, no measure of blood pressure',
       refusal != null ? 'var(--text3)' : pttvCol
     ) +
     '</div>';
@@ -625,6 +625,7 @@ function renderComparison() {
     discTiles +
     '<div style="font-size:12px;color:var(--text2);margin-top:12px;line-height:1.55">' +
     dc.note +
+    ' No sensor for blood pressure is in this comparison, so no number here is a measure of it.' +
     '</div>' +
     '</div>';
 }
@@ -1394,7 +1395,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   document.getElementById('exportBar').classList.add('show');
   document.getElementById('sidebarDataCard').style.display = 'block';
   document.getElementById('sidebarDataInfo').innerHTML =
-    escapeHTML(lastResult.modeLabel) + '<br>' + N + ' beats · ' + hr + ' bpm · ' + (durSec >= 3600 ? (durSec / 3600).toFixed(1) + ' h' : Math.round(durSec / 60) + ' min');
+    escapeHTML(lastResult.modeLabel) + '<br>' + N + ' beats · ' + hr + ' bpm (whole recording) · ' + (durSec >= 3600 ? (durSec / 3600).toFixed(1) + ' h' : Math.round(durSec / 60) + ' min');
   showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + ' · ' + pdSignalLine(lastResult));
   progress(100, 'Done');
   setTimeout(() => {
@@ -1421,6 +1422,19 @@ function _pxNightKey(tMs) {
   if (d.getUTCHours() < 12) ms -= 86400000;
   const b = new Date(ms);
   return b.getUTCFullYear() + '-' + ('0' + (b.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + b.getUTCDate()).slice(-2);
+}
+/* The name of the number card. The export keeps the label of the registry. */
+function _pxLabel(l) {
+  return typeof pxName === 'function' ? pxName(l) : l;
+}
+/* The first and the last date of the recordings, for the top line of Across Days. */
+function _pxDates(list) {
+  const t = list.map((s) => s.t0Ms).filter(Number.isFinite);
+  if (!t.length) return '';
+  const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const a = day(Math.min(...t)),
+    b = day(Math.max(...t));
+  return ' · ' + (a === b ? a : a + ' to ' + b);
 }
 function _pxNightSpan(list) {
   const keys = {};
@@ -1523,7 +1537,7 @@ function selectRecordingPx(key) {
   renderCrossNightPx();
   if (cmpData) renderComparison();
   document.getElementById('sidebarDataInfo').innerHTML =
-    r.modeLabel + '<br>' + r.N + ' beats · ' + r.hr + ' bpm · ' + (r.durMin >= 60 ? (r.durMin / 60).toFixed(1) + ' h' : Math.round(r.durMin) + ' min');
+    r.modeLabel + '<br>' + r.N + ' beats · ' + r.hr + ' bpm (whole recording) · ' + (r.durMin >= 60 ? (r.durMin / 60).toFixed(1) + ' h' : Math.round(r.durMin) + ' min');
 }
 function _pxSpark(vals, color) {
   const W = 180,
@@ -1613,7 +1627,7 @@ function _pxSelectionText(sel) {
 /* `own` = metrics whose z belongs to the newest dated recording. `based` = metrics with three values or more. */
 function pxBaselineText(own, based) {
   if (!based) return 'No baseline yet. A metric needs three recordings with a value.';
-  if (!own) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
+  if (!own) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date, or the earlier recordings all have one value.';
   const some = own < based ? own + ' of the ' + based + ' metrics' : 'the ' + (own === 1 ? '1 metric' : own + ' metrics');
   return 'In ' + some + ' with a baseline, the newest recording is within ±' + DexKernel.K.Z_HEADLINE + 'σ.';
 }
@@ -1644,7 +1658,8 @@ function renderCrossNightPx() {
   if (window.PulseLook)
     window.PulseLook.days(
       card,
-      trended.map((x, i) => (x.t0Ms == null ? 'no. ' + (i + 1) : new Date(x.t0Ms).toISOString().slice(5, 10)))
+      trended.map((x, i) => (x.t0Ms == null ? 'no. ' + (i + 1) : new Date(x.t0Ms).toISOString().slice(5, 10))),
+      trended.length + ' recordings' + _pxDates(trended)
     );
   const tCol = (l) => (l === 'improving' ? 'ok' : l === 'declining' ? 'bad' : 'neutral');
   const C = { green: '#34d399', red: '#f87171', blue: '#60a5fa' };
@@ -1663,7 +1678,7 @@ function renderCrossNightPx() {
     rows +=
       '<tr><td class="cn-metric-px">' +
       (typeof evBadge === 'function' ? evBadge(m.label) : '') +
-      m.label +
+      _pxLabel(m.label) +
       '<span style="opacity:.5"> ' +
       m.unit +
       '</span></td>' +
@@ -1714,9 +1729,14 @@ function renderCrossNightPx() {
     if (st.zNewest) nOwn++;
     if (st.zNewest && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
       headline.push(
-        m.label + ' ' + (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ vs your ' + (st.n - 1) + '-recording baseline'
+        _pxLabel(m.label) +
+          ' ' +
+          (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) +
+          'σ vs your ' +
+          (st.n - 1) +
+          '-recording baseline'
       );
-    if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(m.label + ' shifted ' + (st.deltaHalves > 0 ? '+' : '') + st.deltaHalves + m.unit + ' (95% CI excludes 0)');
+    if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(_pxLabel(m.label) + ' shifted ' + (st.deltaHalves > 0 ? '+' : '') + st.deltaHalves + m.unit + ' (95% CI excludes 0)');
   });
   document.getElementById('crossNightTablePx').innerHTML =
     '<table class="cn-table-px"><thead><tr>' +
@@ -1740,7 +1760,7 @@ function renderCrossNightPx() {
        carried its coverage. The old string printed nothing for both. */
     (covAbsentPx == null ? ' · the count of recordings without coverage is absent' : covAbsentPx ? ' · ' + covAbsentPx + ' without coverage (weighted at the floor)' : '') +
     (plan.refused ? ' · ' + plan.refused + ' refused (no metric measured)' : '') +
-    ' · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) · personal-baseline <b>z-scores</b> · coverage-weighted. Same <code>crossNight()</code> engine as PpgDex/ECGDex/OxyDex.';
+    ' · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) · personal-baseline <b>z-scores</b> · coverage-weighted. ECGDex, OxyDex and PpgDex use the same calculation.';
 }
 
 // ─── EXPORT ───────────────────────────────────────────────────────────────────
@@ -1955,6 +1975,8 @@ function resetAll() {
     const c = document.getElementById('crossNightSectionPx');
     if (c) c.style.display = 'none';
   }
+  if (typeof pulseClearReview === 'function') pulseClearReview();
+  if (window.PulseLook) window.PulseLook.clear();
 }
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────

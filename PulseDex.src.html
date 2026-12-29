@@ -2757,7 +2757,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       <div class="dx-head">
         <h2 class="topbar-title" id="dxTitle" tabindex="-1">PulseDex</h2>
         <p class="page-sub no-data-only">Beat intervals → heart-rate variability. All on this device.</p>
-        <p class="page-sub ov-only"><span class="dx-when" id="ovNight">—</span><span class="dx-when" id="ovRange">—</span><span class="dx-cover" id="ovCover"></span></p>
+        <p class="page-sub ov-only"><span class="dx-when" id="ovNight">—</span><span class="dx-when" id="ovRange">—</span><span class="dx-when" id="ovDays"></span><span class="dx-cover" id="ovCover"></span></p>
       </div>
       <div class="topbar-actions">
         <button class="dx-btn" type="button" data-act="clickEl" data-target="rawInput"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Open file</button>
@@ -2808,13 +2808,13 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     <div class="ov-tiles" id="kpiGrid"></div>
     <div class="card ov-only" id="pxTime"></div>
     <div class="px-g3" id="pxNightCards"></div>
-    <div class="card ov-only" id="pxSummary"></div>
     <!-- RECORDING CONTEXT -->
     <div class="ctx-banner" id="ctxBanner"></div>
     <!-- NOTES ABOUT THIS READING -->
     <div id="heroTop" style="display:none">
       <div id="heroWrap"></div>
     </div>
+    <div class="card ov-only" id="pxSummary"></div>
     </section>
 
     <section class="dx-page" id="secFreq" data-view="freq">
@@ -2838,7 +2838,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     <section class="dx-page" data-view="days">
     <!-- CROSS-DAY TRENDS (≥2 recordings only) -->
     <div id="crossNightSectionPx" style="display:none">
-      <div class="section-title">Cross-Day Trends <span class="st-note">shared crossNight() engine · OLS · Mann–Kendall · z-scores · coverage-weighted</span></div>
+      <div class="section-title">Cross-Day Trends <span class="st-note">trend line · Mann–Kendall · z-scores · weighted by the coverage</span></div>
       <div class="cn-headline-px" id="crossNightHeadlinePx"></div>
       <div id="daysCharts"></div>
       <div class="cn-card-px"><div id="crossNightTablePx" style="overflow-x:auto"></div><div class="cn-note-px" id="crossNightNotePx"></div></div>

@@ -14,12 +14,16 @@
 
   /* THE STATE OF THE PAGE. The app shows its progress bar and its export buttons, and the shell reads two classes
      on <body>. This part copies the first into the second, so the app file stays as it is. */
+  let N = null; // the finished result that the pages show
   const prog = $('prog'),
     bar = $('exportBar');
   function state() {
     const review = $('pulseReviewCard');
     body.classList.toggle('is-loading', !!prog && prog.classList.contains('show'));
-    body.classList.toggle('has-data', (!!bar && bar.classList.contains('show')) || !!(review && review.childNodes.length && review.style.display !== 'none'));
+    const open = !!(review && review.childNodes.length && review.style.display !== 'none');
+    body.classList.toggle('has-data', (!!bar && bar.classList.contains('show')) || open);
+    // An opened export with no recording behind it: the blocks of a recording are empty then, so they do not show.
+    body.classList.toggle('px-review', open && !N);
   }
   const watch = new MutationObserver(state);
   for (const el of [prog, bar]) if (el) watch.observe(el, { attributes: true, attributeFilter: ['class'] });
@@ -78,7 +82,6 @@
   }
 
   // ── the recording that the pages show ───────────────────────────────────
-  let N = null;
   function read(r) {
     const tr = window.PulseDex._bare.pdTrendSeries(r),
       rows = [],
@@ -533,10 +536,14 @@
 
   // ── Across Days ─────────────────────────────────────────────────────────
   /** One chart for each metric of the finished day block. A recording with no value keeps its place. */
-  function days(card0, names) {
+  function days(card0, names, when) {
+    if ($('ovDays')) $('ovDays').textContent = when || '';
     const list = ((card0 && card0.metrics) || []).filter((m) => m.values.filter(fin).length > 1);
     if (!list.length) return put('daysCharts', '');
-    put('daysCharts', `<div class="px-g2">${list.map((m, i) => card('pxDay' + i, m.label + (m.unit ? ` <small>${m.unit}</small>` : ''), m.label, '')).join('')}</div>`);
+    put(
+      'daysCharts',
+      `<div class="px-g2">${list.map((m, i) => card('pxDay' + i, (window.pxName ? window.pxName(m.label) : m.label) + (m.unit ? ` <small>${m.unit}</small>` : ''), m.label, '')).join('')}</div>`
+    );
     list.forEach((m, i) => {
       const W = wide(),
         H = 180,
@@ -583,6 +590,7 @@
     freqPage();
     qualityPage();
     if (!$('cmpCard') || !$('cmpCard').childNodes.length) compare(null);
+    state();
   }
   /* A phone chart has other units than a desktop chart, so a turned screen draws the charts again. */
   if (typeof matchMedia === 'function')
@@ -607,5 +615,18 @@
   }
   if (find) find.addEventListener('input', filter);
 
-  window.PulseLook = { draw, compare, days, filter: () => find && filter(), KEY };
+  /* CLEAR ALL. Each block that this part or the card file fills becomes empty, so no value of a cleared night can
+     stand above the next file. */
+  const FILLED =
+    'pxTime pxNightCards pxSummary heroWrap ctxBanner freqTiles freqCharts qualTiles qualCharts cmpCharts hrvTiles pxBeats numTiles daysCharts crossNightHeadlinePx crossNightTablePx crossNightNotePx profileDerived';
+  function clear() {
+    N = null;
+    last = null;
+    for (const id of FILLED.split(' ')) put(id, '');
+    for (const id of ['ovNight', 'ovRange', 'ovCover', 'ovDays', 'sidebarDataInfo']) if ($(id)) $(id).textContent = '';
+    if ($('cmpNone')) $('cmpNone').style.display = '';
+    state();
+  }
+
+  window.PulseLook = { draw, compare, days, clear, state, filter: () => find && filter(), KEY };
 })();

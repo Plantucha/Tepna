@@ -94,10 +94,12 @@ function seamContextNote(r) {
      join in a fixed order, and the UNKNOWN-sidecar line keeps its old precedence: it prints only
      when no refusal already explains the em-dashes below. */
   const parts = [];
+  // The words of the cards. With no card file loaded, the code stands as it is.
+  const words = (c) => (typeof pxWhy === 'function' ? pxWhy(c) : escapeHTML(String(c)));
   if (r.hrvReason) {
     /* THE SENTENCE MUST MATCH THE TOKEN (PU-1). `PD_REFUSAL` holds one entry for each reason. */
     const _ref = pdRefusalWhy(r.hrvReason);
-    parts.push(_ref.glyph + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures that read “—” are absent for that reason, not low. ' + _ref.why);
+    parts.push(_ref.glyph + ' <b>No whole-record HRV</b>: ' + words(r.hrvReason) + '. The figures that read “—” are absent for that reason, not low. ' + _ref.why);
     /* A3 — THE REFUSAL COVERS THE RESEARCH ROWS, AND THE BANNER NAMES THE ONES THAT SURVIVE. The
        fragmentation indices, the two PRSA capacities and the triangular index integrate over the
        whole refused series, so they refuse with it. DFA α1 and SampEn read the representative 5-min
@@ -110,14 +112,11 @@ function seamContextNote(r) {
             ? 'DFA α1 and SampEn stay, and so does the Baevsky SI: they read the representative 5-min window, which the window pass published.' +
               (r.hrvReason === 'ectopic-run' ? '' : ' SDANN, the SDNN index, the breathing rate and the periodic-breathing index read every window, so they refuse.')
             : 'DFA α1 and SampEn refuse too, and so does the Baevsky SI, because ' +
-              (r.repReason === 'zero-variance'
-                ? 'every interval in the stretch they read is the same number — <code>zero-variance</code>.'
-                : 'no 5-min window was adopted and the representative window IS the whole record.'))
+              (r.repReason === 'zero-variance' ? 'every interval in the stretch they read is the same number.' : 'no 5-min window was adopted and the representative window IS the whole record.'))
       );
   }
   /* PR-3 — a record can stand while the one window that these rows read is constant. */
-  if (!r.researchReason && r.repReason === 'zero-variance')
-    parts.push('∅ DFA α1, DFA α2, SampEn and the Baevsky SI refuse — <code>zero-variance</code>. Every interval in the representative 5-min window is the same number.');
+  if (!r.researchReason && r.repReason === 'zero-variance') parts.push('∅ DFA α1, DFA α2, SampEn and the Baevsky SI refuse. Every interval in the representative 5-min window is the same number.');
   /* MSX-32 — REDUCED COVERAGE ANNOTATES. The figures publish over the beats outside the runs, and the line
      states how many beats they did not read. */
   if (!r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns) {
@@ -133,7 +132,7 @@ function seamContextNote(r) {
         ' %). The cleaner could not correct ' +
         (_er.runs === 1 ? '1 run' : _er.runs + ' runs') +
         ' of flagged beats, so the figures read the other beats.' +
-        (r.freqReason ? ' The spectrum, DFA and SampEn need one unbroken stretch, so they refuse — <code>' + escapeHTML(String(r.freqReason)) + '</code>.' : '')
+        (r.freqReason ? ' The spectrum, DFA and SampEn need one unbroken stretch, so they show no value: ' + words(r.freqReason) + '.' : '')
     );
   }
   /* The beat pairs beside an early beat: above one half the figures refuse, and below it the count stands here. */
@@ -141,9 +140,7 @@ function seamContextNote(r) {
     const n = evBadge('Beat pairs left out') + r.diffsPremature.toLocaleString('en-US') + ' of ' + (r.diffsKept + r.diffsPremature).toLocaleString('en-US') + ' beat pairs';
     parts.push(
       r.diffReason
-        ? '∅ <b>No whole-record rMSSD: the rhythm is too irregular</b> — <code>' +
-            escapeHTML(String(r.diffReason)) +
-            '</code>. An early beat stands beside ' +
+        ? '∅ <b>No whole-record rMSSD: the rhythm is too irregular</b>. An early beat stands beside ' +
             n +
             '. ' +
             (r.longRec && r.dispRm != null
@@ -158,9 +155,9 @@ function seamContextNote(r) {
   /* A9 — a measured zero, named. The scale's endpoint is not a reading about the heart. */
   if (r.scoreReason)
     parts.push(
-      '∅ <b>The coherence estimate refused</b> — <code>' +
-        escapeHTML(String(r.scoreReason)) +
-        '</code>. The series holds no dispersion, and this estimate reads the end of its own scale there, 0. The variability rows keep the measured zero, which is a real answer about a real series.'
+      '∅ <b>The coherence estimate refused</b>: ' +
+        words(r.scoreReason) +
+        '. The series holds no dispersion, and this estimate reads the end of its own scale there, 0. The variability rows keep the measured zero, which is a real answer about a real series.'
     );
   const st = r.seamState;
   if (!parts.length && st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
@@ -235,7 +232,7 @@ function renderContext(r) {
     .map((n) => `<div class="ctx-note">${n}</div>`)
     .join('');
   el.innerHTML = `<div class="ctx-main">
-      <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(r.modeWhy)}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
+      <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(pdModeWhy(r))}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
       <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto'}</div>
     </div>${notes}`;
   el.style.display = 'block';
@@ -491,6 +488,46 @@ function pdSignalLine(r) {
   return parts.join(' · ');
 }
 
+/* The recording line from the first beat. The text of the analysis holds the hour alone ("from 22:00"), and the
+   export keeps that text. */
+function pdModeWhy(r) {
+  const at = Number.isFinite(r.t0Ms) ? new Date(r.t0Ms).toISOString().slice(11, 16) : '';
+  return at ? String(r.modeWhy).replace(/\b(from|at) \d\d:00\b/, '$1 ' + at) : String(r.modeWhy);
+}
+/* A long recording has two values for one name: the cards show the middle value of the windows, and these rows
+   read the whole recording. So the basis stands beside the value. */
+const PD_WHOLE_ROWS = ['HR', 'Mean RR', 'Median RR', 'SDNN', 'rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area'];
+const PD_WINDOW_ROWS = ['HF Power', 'LF Power', 'LF/HF', 'HF nu', 'LF nu', 'ln(rMSSD)'];
+function pdRowBasis(r, name) {
+  if (!r.longRec) return '';
+  if (PD_WHOLE_ROWS.includes(name)) return 'whole recording';
+  if (name !== 'ln(rMSSD)' && r.specBasis !== 'window-median') return '';
+  return PD_WINDOW_ROWS.includes(name) ? 'middle value of the windows' : '';
+}
+/* What the page says for one row: the state in words, its colour and the note. The rows themselves feed the CSV
+   file, so this changes none of them. */
+function pdRowText(r, row, cards) {
+  const name = row[0],
+    out = { cls: row[4], state: { ok: 'in range', warn: 'outside the range', bad: 'far outside the range', neutral: '—' }[row[4]] || row[4], note: row[5] };
+  if (name === 'Recording') out.note = out.note.replace(String(r.modeWhy), () => escapeHTML(pdModeWhy(r)));
+  if (name === 'LF/HF' || name === 'SD1/SD2') {
+    // The card and the row print one number, so the row takes the grade of the card.
+    const k = cards.find((x) => x.l === name);
+    const cls = k && !k.none && !k.w ? { good: 'ok', warn: 'warn', bad: 'bad' }[k.c] : '';
+    if (cls) Object.assign(out, { cls, state: { ok: 'in range', warn: 'outside the range', bad: 'far outside the range' }[cls] });
+  }
+  if (name === 'Clean signal' && (row[4] === 'warn' || row[4] === 'bad')) {
+    // The number counts the corrected beats only, and the state also reads the part of the recording that was kept.
+    const far = row[4] === 'bad' ? 'far ' : '';
+    if (pdKeptGrade(r) === row[4]) {
+      const cover = Number.isFinite(r.coverage) && pdKeptPct(r) === r.coverage;
+      out.state = (cover ? 'coverage ' : 'kept part ') + far + 'below its range';
+      out.note += cover ? ` · The status also counts the coverage of ${r.coverage} %.` : ` · The status also counts the kept part of ${pdKeptPct(r)} %.`;
+    } else out.state = 'corrected beats ' + far + 'above their range';
+  }
+  return out;
+}
+
 // ─── RENDER FULL TABLE ────────────────────────────────────────────────────────
 function renderTable(r) {
   const sc = (v, ok, warn) => (v == null ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
@@ -720,17 +757,21 @@ function renderTable(r) {
   const spark = { rMSSD: 'rmssd', HR: 'hr', 'HF Power': 'hf', 'LF Power': 'lf', 'LF/HF': 'lfhf', 'Resp Rate': 'respRate' };
   const trend = (m) =>
     window.DexParts && _winTally && _winTally.published >= 3 && Object.hasOwn(spark, m) ? window.DexParts.sparkline(_winTally.rows.map((w) => ({ x: w.tMin, y: w[spark[m]] }))) : '';
+  const cards = typeof pxKpiList === 'function' ? pxKpiList(r) : [];
+  const basis = (m, v) => (v == null || v === '—' || !pdRowBasis(r, m) ? '' : `<small class="px-basis">${pdRowBasis(r, m)}</small>`);
   body.innerHTML = rows
-    .map(
-      ([m, v, u, nr, s, n]) => `<tr data-old="${escapeHTML(m)}">
+    .map((row) => {
+      const [m, v, u, nr] = row,
+        t = pdRowText(r, row, cards);
+      return `<tr data-old="${escapeHTML(m)}">
     <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(m)}${typeof pxName === 'function' ? pxName(m) : m}</td>
-    <td class="${s}">${v == null ? '—' : v}${trend(m)}</td>
+    <td class="${t.cls}">${v == null ? '—' : v}${trend(m)}${basis(m, v)}</td>
     <td style="color:var(--text3)">${u}</td>
     <td style="color:var(--text3)">${nr}</td>
-    <td class="${s}">${{ ok: 'in range', warn: 'outside the range', bad: 'far outside the range', neutral: '—' }[s] || s}</td>
-    <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${n}</td>
-  </tr>`
-    )
+    <td class="${t.cls}">${t.state}</td>
+    <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${t.note}</td>
+  </tr>`;
+    })
     .join('');
   if (window.PulseLook) window.PulseLook.filter(); // a search stays when the table is drawn again
   document.getElementById('tblWrap').classList.add('show');
@@ -1157,7 +1198,9 @@ function pulseRenderReview(review) {
   if (!host) {
     host = document.createElement('section');
     host.id = 'pulseReviewCard';
-    var anchor = document.getElementById('ctxBanner');
+    if (host.setAttribute) host.setAttribute('data-dx-result', ''); // the shell reads this mark: the page is not empty
+    // Above the blocks of a loaded recording, so no date and no chart of that recording stands over this card.
+    var anchor = document.getElementById('slKPI') || document.getElementById('ctxBanner');
     if (anchor && anchor.parentNode) {
       anchor.parentNode.insertBefore(host, anchor);
     } else {
@@ -1170,6 +1213,7 @@ function pulseRenderReview(review) {
   _pulseMarkPrintChain(host);
   try {
     document.body.classList.add('has-data');
+    if (window.PulseLook) window.PulseLook.state(); // with no recording behind the card, its empty blocks do not show
   } catch {}
 }
 function pulseClearReview() {

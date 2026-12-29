@@ -230,7 +230,7 @@ const pxVsBaseline = (r, hist) => {
 };
 const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad');
 
-// ── WHAT NO CARD HOLDS (it closes the home page) ────────────────────────────────
+// ── WHAT NO CARD HOLDS (it stands above the summary) ────────────────────────────────
 /* This block was a large card of its own (the hero). Its values stand on the cards now, with their grades, so
    it keeps the parts that no card holds: why a value is absent or has no grade, the share that was kept, and
    two trends of the log. It gives no advice and no score (#19919). An empty block stays hidden. */
@@ -558,7 +558,7 @@ function pxKpiList(r) {
       ref: pxRef('resp'),
       c: r.respRate == null ? 'neutral' : _triCls(pdRespGrade(r)),
       w: pbStrong ? 'not reliable: the heart rate shows a sign of periodic breathing' : '',
-      why: r.respReason || spec,
+      why: spec || 'no-breath-peak',
       u: '/min'
     },
     { l: 'pNN50', v: _kn(_kpn), s: mid, ref: pxRef('pnn50', '%'), c: _triCls(pdBand('pnn50', _kpn)), why: pair, u: '%' },
@@ -568,7 +568,7 @@ function pxKpiList(r) {
       s: nWin ? left + ' of ' + (nWin + left) + ' windows left out' : '',
       ref: 'from 95 %',
       c: r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'good' : r.coverage >= 85 ? 'warn' : 'bad',
-      why: 'no-clock',
+      why: 'no-span',
       u: '%'
     },
     {
@@ -614,10 +614,11 @@ const PX_WHY = {
   'record-discontinuous': 'a long hole in the beats splits the recording',
   'ectopic-run': 'the app could not correct runs of beats',
   'irregular-rhythm': 'the rhythm is too irregular',
-  'premature-beats': 'the rhythm is too irregular',
+  'premature-beats': 'an early beat stands beside each pair',
   'zero-variance': 'each beat interval is the same number',
   'constant-train': 'each beat interval is the same number',
-  'no-clock': 'the file holds no clock time',
+  'no-span': 'the first or the last beat has no usable clock time',
+  'no-breath-peak': 'the frequency result has no clear breathing peak',
   'no-profile': 'the profile holds no heart rates'
 };
 function pxWhy(code) {
@@ -681,7 +682,10 @@ const PX_OTHER = {
   'DFA α1': 'Short-term scaling, DFA α1',
   'DFA α2': 'Long-term scaling, DFA α2',
   'SDNN index': 'SDNN index',
-  DateTime: 'Date and time'
+  DateTime: 'Date and time',
+  'SNS bal': 'SNS balance, LF ÷ HF',
+  'PSNS bal': 'PSNS balance, HF ÷ LF',
+  'Pulse HR': 'Mean heart rate'
 };
 /** The name that a reader sees for a registry label. The exports keep the label. */
 const pxName = (label) => (Object.hasOwn(PX_CARD, label) ? PX_CARD[label][1] : Object.hasOwn(PX_OTHER, label) ? PX_OTHER[label] : label);
@@ -725,6 +729,11 @@ function renderKpiGridPx(r) {
    the card cannot differ. A value that is absent, held or not reliable goes to the third part with its cause. */
 const PX_SUM = ['rMSSD', 'SDNN', 'pNN50', 'SDANN', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'SD1/SD2', 'Coherence'];
 const PX_LEFT = { 'no-beats': 'no beats', 'short-window': 'too few beats', 'clock-seam': 'a break in the clock', 'ectopic-run': 'runs of beats that the app could not correct' };
+/** Why the list holds no SDANN card. A split recording comes first: its reason also stands on the other cards. */
+function pxNoSdann(r) {
+  if (r.hrvReason) return ': ' + pxWhy(r.hrvReason);
+  return r.longRec ? '' : ': it needs a long recording';
+}
 function renderSummaryPx(r, K) {
   const el = document.getElementById('pxSummary');
   if (!el) return;
@@ -735,7 +744,7 @@ function renderSummaryPx(r, K) {
     const k = K.find((x) => x.l === l),
       name = PX_CARD[l][1];
     if (!k || k.none) {
-      const why = k && k.why ? ': ' + pxWhy(k.why) : '';
+      const why = k && k.why ? ': ' + pxWhy(k.why) : !k && l === 'SDANN' ? pxNoSdann(r) : '';
       if (!none.has(why)) none.set(why, []);
       none.get(why).push(name);
     } else if (k.w) part.lim.push(`${name}: not compared. The heart rate shows a sign of periodic breathing, so this rate is not reliable.`);
@@ -745,13 +754,14 @@ function renderSummaryPx(r, K) {
       part[k.c === 'good' ? 'ok' : 'out'].push(`<div class="px-row"><span>${name} ${evBadge(l)}<small>${far}range ${k.ref}</small></span><b>${k.v}${k.u ? ' ' + k.u : ''}</b></div>`);
     }
   }
-  const lost = {};
-  for (const q of ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows']) for (const w of Array.isArray(r[q]) ? r[q] : []) lost[w.reason] = (lost[w.reason] || 0) + 1;
-  const nLost = Object.values(lost).reduce((a, b) => a + b, 0);
+  // Each lost window gives its reason, and equal reasons stand together.
+  const lost = [];
+  for (const q of ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows']) for (const w of Array.isArray(r[q]) ? r[q] : []) lost.push(w.reason);
+  const nLost = lost.length;
   const lim = [];
   if (hold) lim.push(`The app compares no value with a range: ${hold.note}.`);
   if (nLost) {
-    const why = Object.keys(lost).map((c) => lost[c] + ' with ' + (PX_LEFT[c] || pxWhy(c)));
+    const why = [...new Set(lost)].map((c) => lost.filter((x) => x === c).length + ' with ' + (PX_LEFT[c] || pxWhy(c)));
     lim.push(`${nLost} of ${nLost + r.windows.length} windows ${nLost === 1 ? 'has' : 'have'} no values: ${why.join(', ')}.`);
   }
   if (Number.isFinite(r.artifactPct)) lim.push(`${evBadge('Artifacts')} The app corrected ${r.artifactPct} % of the beats.`);
@@ -759,8 +769,8 @@ function renderSummaryPx(r, K) {
   lim.push(...part.lim, 'The ranges are general limits of the app. They do not use your age or sex.', 'Other numbers also have a range. See <a href="#slTbl">All Numbers</a>.');
   const html =
     `<div class="card-h">Measurement Summary</div><div class="px-sum">` +
-    `<div><h4>In the reference range</h4>${part.ok.join('') || '<p>No value.</p>'}</div>` +
-    `<div><h4>Outside the reference range</h4>${part.out.join('') || '<p>No value.</p>'}</div>` +
+    `<div><h4>In the reference range</h4>${part.ok.join('') || '<p>None.</p>'}</div>` +
+    `<div><h4>Outside the reference range</h4>${part.out.join('') || '<p>None.</p>'}</div>` +
     `<div><h4>Limits of this reading</h4>${lim.map((t) => `<p>${t}</p>`).join('')}</div></div>`;
   el.innerHTML = html;
 }
@@ -895,6 +905,8 @@ function toggleProfilePanel() {
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
   pxName,
+  pxWhy,
+  pxKpiList,
   PXKPI: { _kc, _kn, pdBand, pxMomentum },
   onProfileInput,
   toggleProfilePanel,

@@ -303,7 +303,7 @@ export const ALLOW = [
     file: 'pulsedex-overview.js',
     match: 'wrap.innerHTML = html',
     reason:
-      'the notes at the end of the PulseDex home page. The tier and the note of a refusal pass escapeHTML. The rest is literal text, counts, day spans and registry badges. No file name and no cell of a file reaches it.'
+      'the notes above the summary of the PulseDex home page. The tier and the note of a refusal pass escapeHTML. The rest is literal text, counts, day spans and registry badges. No file name and no cell of a file reaches it.'
   },
   {
     file: 'pulsedex-overview.js',
