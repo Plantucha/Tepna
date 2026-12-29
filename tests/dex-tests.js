@@ -79490,8 +79490,9 @@
       const draw = (sessions) => {
         const els = {};
         const $ = (id) => els[id] || (els[id] = { style: {}, innerHTML: '' });
-        const win = { PPGCross: CN, PPGProfile: P, DexParts: { tile: (icon, name) => '[tile ' + name + ']' } };
+        const win = { PPGCross: CN, PPGProfile: P, DexParts: { tile: (icon, name, label, v, unit, body) => '[tile ' + name + ' ' + body + ']' } };
         new Function(
+          '_pgesc',
           '_pgDay',
           'nightStops',
           'window',
@@ -79507,6 +79508,7 @@
           'DSP',
           src.slice(i, j + 4) + '\nrenderCrossNight();'
         )(
+          (t) => String(t).replace(/</g, '&lt;'),
           () => '',
           () => null,
           win,
@@ -79521,7 +79523,7 @@
           { badge: () => '' },
           env.PPGDSP
         );
-        return { head: els.crossNightHeadline ? els.crossNightHeadline.innerHTML : '', table: els.crossNightTable.innerHTML };
+        return { head: els.crossNightHeadline ? els.crossNightHeadline.innerHTML : '', table: els.crossNightTable.innerHTML, cards: els.cnTiles.innerHTML, note: els.crossNightNote.innerHTML };
       };
       const mk = (vals, over) => vals.map((v, k) => Object.assign({ t0Ms: T0 + k * DAY, analyzablePct: 98, rmssd: v }, over ? over(k) : null));
 
@@ -79562,6 +79564,15 @@
 
       const undated = draw(mk([30, 34, 32, 60], () => ({ t0Ms: null })));
       T.ok('sessions with no date have no newest one, and the box says so', undated.head.indexOf(NOCMP) >= 0 && undated.head.indexOf('recordings before') < 0, undated.head);
+
+      /* Petrel #30925, words of Tern #30931: one recording with no date sorts last, and no text calls it the newest. */
+      const lone = draw(mk([30, 34, 32, 31, 60], (k) => (k === 4 ? { t0Ms: null, fname: 'a<b.txt' } : null)));
+      T.ok('the card of a recording with no date says so', /Night<\/i><span>Recording with no date<.*Compared<\/i><span>no comparison, this recording has no date</.test(lone.cards), lone.cards);
+      T.ok('…and it does not call that recording the newest', !/Newest recording|recordings before/.test(lone.cards), lone.cards);
+      T.ok('…the σ value stays in the table', /cn-z">[^<—]*σ</.test(lone.table), lone.table);
+      T.ok('…the note names the recording', lone.note.indexOf('this recording has no date: <code>a&lt;b.txt</code>') > 0, lone.note);
+      const dated = draw(mk([30, 34, 32, 60]));
+      T.ok('CONTROL · a dated recording keeps its comparison', /Newest recording,.*σ from the 3 recordings before/.test(dated.cards) && dated.note.indexOf('no date') < 0, dated.cards + dated.note);
 
       const small = draw(mk([30, 34, 32], (k) => ({ perfusionIndex: [0.3, 0.36, 0.31][k] })));
       T.ok('a small spread is not shown as zero', small.table.indexOf('±less than 0.05') >= 0 && !/±0</.test(small.table), small.table);
@@ -217260,6 +217271,37 @@
         'the bars count all peaks, and they get the gaps',
         app.indexOf('Of all peaks, also those that the app left out.') > 0 && /ledRibbon\(r\.ledSeries, \{[^\n]*gaps: window\.PPGNight\.holes\(r\)/.test(app)
       );
+      /* A line stops at each hole (Petrel #30925). */
+      var cutAt = app.indexOf('  function holesCut('),
+        cutter = (src, holes) => new Function('window', src + '\nreturn holesCut;')({ PPGNight: { holes: () => holes } });
+      var body = cutAt < 0 ? '' : app.slice(cutAt, app.indexOf('\n  }\n', cutAt) + 4);
+      T.ok('control · holesCut was read', body.length > 200);
+      if (body) {
+        var line = [1, 6, 11, 16].map((x) => ({ x: x, y: 5 })),
+          show = (l) => l.map((p) => p.x + (p.y == null ? ' empty' : '')).join();
+        T.eq('a hole puts one empty point in the line', show(cutter(body, [{ a: 420, b: 540 }])(line, {})), '1,6,8 empty,11,16');
+        T.eq('no hole changes no point', show(cutter(body, [])(line, {})), '1,6,11,16');
+        T.eq('an empty point in the hole is enough', show(cutter(body, [{ a: 420, b: 540 }])(line.concat({ x: 8.5, y: null }), {})), '1,6,11,16,8.5 empty');
+      }
+      /* The reason of a table that was not drawn is the one text of its card, and it stays open (Petrel #30925). */
+      var qAt = app.indexOf('  function renderQuality(r) {'),
+        qBody = app.slice(qAt, app.indexOf('\n  }\n', qAt) + 4);
+      var folds = function (sq) {
+        var n = 0;
+        new Function('$', 'MetricRegistry', 'evBadge', 'UI', 'window', '_sqObject', '_sqSet', 'foldTexts', qBody + '\nrenderQuality({ nCorrected: 0, nPulses: 0 });')(
+          () => ({ style: {} }),
+          { badge: () => '' },
+          () => '',
+          { sqTable: () => '' },
+          {},
+          () => sq,
+          () => {},
+          () => n++
+        );
+        return n;
+      };
+      T.eq('a refused table folds no text', folds({ sq: null, why: 'the export threw' }), 0);
+      T.eq('CONTROL · a table that was drawn folds its texts', folds({ sq: { channels: {} }, why: null }), 1);
       /* The words of Tern #30854. The movement share is a count, and the app leaves out no pulse for it alone. */
       var prof = (env.sources || {})['ppgdex-profile.js'] || '',
         html = (env.srcHtml || {})['PpgDex.src.html'] || '';
@@ -217362,16 +217404,45 @@
       var loose = facts(7, false);
       r = rows(js, 7, loose, { dates: [], undated: 7 });
       T.eq('no date · recordings', r.Recordings, '7 recordings. 7 have no date. {Measured}');
-      T.ok('no date · the trend names the cause', /^The order of the recordings is not known: a start time is absent\. \{Not measured\}$/.test(r.Trend), r.Trend + ' / ' + JSON.stringify(loose[0].st));
+      T.ok('no date · the trend names the cause', /^2 numbers have no trend, because a recording has no date\. \{Not measured\}$/.test(r.Trend), r.Trend + ' / ' + JSON.stringify(loose[0].st));
+      T.eq('no date · the two halves name the cause', r['First and second half'], '2 numbers have no comparison, because a recording has no date. {Not measured}');
+
+      /* Petrel #30925: an undated recording and too few values are two causes. */
+      var mixed = [facts(7)[0], facts(7, false)[1]];
+      r = rows(js, 7, mixed, { asked: ['rMSSD', 'Pulse rate', 'Augmentation index'] });
+      T.ok('two causes · the trend', / 1 number has no trend, because a recording has no date\. Augmentation index has too few values\. \{Estimated\}$/.test(r.Trend), r.Trend);
+      T.ok(
+        'two causes · the two halves',
+        / 1 number has no comparison, because a recording has no date\. Augmentation index has too few values\. \{Estimated\}$/.test(r['First and second half']),
+        r['First and second half']
+      );
+      r = rows(js, 7, [facts(7)[0], facts(3, false)[1]]);
+      T.ok('three undated values are too few, and the date is not the cause', / Pulse rate has too few values\. \{/.test(r.Trend) && !/no date/.test(r.Trend), r.Trend);
+
+      /* A number with a σ value on an older recording is no fact about the newest one. */
+      var older = facts(7);
+      older[0].own = false;
+      r = rows(js, 7, older);
+      T.eq('a σ value of an older recording stays out', r['Newest recording'], 'In 1 of the 2 metrics with a baseline, the newest recording is within ±1.2σ. {Estimated}');
+      var fall = facts(7);
+      fall[0].st = CN.crossNight(
+        UP.map((v, i) => ({ x: i, t: T0 + i * DAY, v: 80 - v, w: 1 })),
+        { good: 'up' }
+      );
+      r = rows(js, 7, fall);
+      T.ok('a negative shift has its minus sign', fall[0].st.deltaHalves < 0 && r['First and second half'].indexOf('shifted by −' + -fall[0].st.deltaHalves + ' ms') > 0, r['First and second half']);
 
       [
         ['a direction from the grade', "f.st.tau > 0 ? 'up' : 'down'", "f.st.trendLabel === 'improving' ? 'down' : 'up'", 'Trend'],
         ['a far value that is lost', 'Math.abs(f.st.zLatest) >= x.limit', 'false', 'Newest recording'],
-        ['a number with no answer that has no name', 'list.some((f) => f.name === n)', 'false', 'Trend'],
+        ['a number with no answer that has no name', 'list.concat(held).some((f) => f.name === n)', 'false', 'Trend'],
+        ['a σ value of an older recording', 'facts.filter((f) => f.own)', 'facts.filter((f) => f.st.zLatest != null)', 'Newest recording', older],
+        ['a date that counts as too few values', 'f.st.n >= min && f.st.trendLabelReason', 'false', 'Trend', mixed],
         ['a shift whose range includes 0', 'f.st.ci[0] > 0 || f.st.ci[1] < 0', 'true', 'First and second half']
       ].forEach(function (p) {
         var bad = js.replace(p[1], p[2]);
-        T.ok('PLANT · ' + p[0] + ' is found', bad !== js && rows(bad, 7, seven)[p[3]] !== rows(js, 7, seven)[p[3]]);
+        var on = p[4] || seven;
+        T.ok('PLANT · ' + p[0] + ' is found', bad !== js && rows(bad, 7, on)[p[3]] !== rows(js, 7, on)[p[3]]);
       });
     });
 

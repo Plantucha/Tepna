@@ -951,7 +951,8 @@ import { PPGUI } from './ppgdex-render.js';
     ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}Light sensors agree, for each 5 min <span class="mini-sub">${r.ledVoterCount != null ? r.ledVoterCount + ' sensors voted. ' : ''}Of all peaks, also those that the app left out. Green: all three, amber: two of three (kept), red: one (left out)${window.PPGNight.holes(r).length ? ', hatched: a gap with no pulse' : ''}. ${r.channel == null ? 'No reference sensor' : 'Reference: light sensor ' + (r.channel + 1)}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 130, xfmt: UI.timeX(r.t0Ms, 60), end: window.PPGNight.totalSec(r) / 60, gaps: window.PPGNight.holes(r).map((g) => ({ a: g.a / 60, b: g.b / 60 })) })}<div class="q-note" style="margin-top:4px">The Polar Sense has 3 light sensors. A pulse is kept only when <b>${r.ledVoterCount != null ? 'at least 2 of ' + r.ledVoterCount : 'at least 2'}</b> of them place its top within ±50 ms. ${window.PPGProfile.droppedPeaksText(r)} Low agreement often goes with movement or a weak pulse.</div>` : ''}`;
     const _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
-    foldTexts($('sqTableCard'));
+    // A table that was not drawn gives its reason in the one text of the card, so that text stays open.
+    if (_sq.sq && _sq.sq.channels) foldTexts($('sqTableCard'));
     $('qualitySection').style.display = 'block';
   }
 
@@ -1778,7 +1779,7 @@ import { PPGUI } from './ppgdex-render.js';
           m.label,
           String(last.v),
           m.unit,
-          `<span class="pp-r"><i>Night</i><span>${last.t === newestMs ? 'Newest recording' : 'Newest recording with a value'}, ${_pgDay(last.t)}</span></span><span class="pp-r"><i>Compared</i><span>${st.zLatest == null ? 'Too few recordings before' : zText + ` from the ${st.n - 1} recording${st.n === 2 ? '' : 's'} before`}</span></span>`
+          `<span class="pp-r"><i>Night</i><span>${!Number.isFinite(last.t) ? 'Recording with no date' : (last.t === newestMs ? 'Newest recording' : 'Newest recording with a value') + ', ' + _pgDay(last.t)}</span></span><span class="pp-r"><i>Compared</i><span>${!Number.isFinite(last.t) ? 'no comparison, this recording has no date' : st.zLatest == null ? 'Too few recordings before' : zText + ` from the ${st.n - 1} recording${st.n === 2 ? '' : 's'} before`}</span></span>`
         )
       );
       charts.push(
@@ -1838,8 +1839,9 @@ import { PPGUI } from './ppgdex-render.js';
         : '';
     const _tcUnread = _tc && _tc.unknownSource ? ` · ${_tc.unknownSource} of ${_tc.items} sessions carry no timing verdict to read` : '';
     const _tcNote = _tc && _tc.basis ? ` · the slope rides each session's <b>host</b> stamp (<code>${_tc.basis}</code>)${_tcRefused}${_tcNoTb}${_tcUnread}` : '';
+    const noDate = list.filter((s) => !Number.isFinite(s.t0Ms));
     $('crossNightNote').innerHTML =
-      `${list.length} sessions over ${_pgNightSpan(list)}. The change each day is the slope of a straight line through the nights. <b>Mann–Kendall</b> (τ, p) tests for a trend. The <b>σ value</b> tells how far the newest recording is from the mean of the recordings before. Each recording has the weight of its usable signal${unweighted ? ` · ${unweighted} of ${list.length} sessions are left out of the trend, because they have no usable signal value` : ''}${_tcNote}. ECGDex and OxyDex use the same method.`;
+      `${list.length} sessions over ${_pgNightSpan(list)}. The change each day is the slope of a straight line through the nights. <b>Mann–Kendall</b> (τ, p) tests for a trend. The <b>σ value</b> tells how far the newest recording is from the mean of the recordings before. Each recording has the weight of its usable signal${unweighted ? ` · ${unweighted} of ${list.length} sessions are left out of the trend, because they have no usable signal value` : ''}${noDate.length ? ` · ${noDate.length === 1 ? 'this recording has' : 'these recordings have'} no date: ${noDate.map((s) => (s.fname ? '<code>' + _pgesc(s.fname) + '</code>' : 'no file name')).join(', ')}` : ''}${_tcNote}. ECGDex and OxyDex use the same method.`;
     if ($('sumNights') && window.PPGNight) {
       const dated = list.filter((s) => Number.isFinite(s.t0Ms));
       window.PPGNight.nights({
