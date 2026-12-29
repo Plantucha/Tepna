@@ -474,3 +474,10 @@ def test_the_rows_of_the_edges_and_the_counter_count_one_reconnect_once(tmp_path
     (d / "Tepna_20260726220000_LINK.csv").write_text(head + body)
     h = adapter_ab.night_profile(str(d), DEV)["devices"]["H10"]
     assert (h["samples"], h["reconnects_per_h"], h["reconnects_note"]) == (2, 1.0, None)
+
+
+def test_a_row_that_ends_before_the_counter_has_no_counter(tmp_path):
+    p = tmp_path / "Tepna_20260726220000_LINK.csv"
+    p.write_text("Phone timestamp;device;connected;rssi_dbm;link_epoch\n2026-07-26T22:00:00.000;H10;1;-60\n")
+    ts = dt.datetime(2026, 7, 26, 22, 0, tzinfo=dt.timezone.utc).timestamp()
+    assert timeline.read_link_rows(str(tmp_path)) == {"H10": [(ts, 1, -60.0, None, str(p))]}

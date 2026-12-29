@@ -365,3 +365,24 @@ def test_the_mode_that_answered_is_kept_and_tried_FIRST_on_the_next_poll(monkeyp
     assert tried == [link_rssi._HELPER, "sudo"] and link_rssi._MODE == "sudo"
     assert _run(link_rssi.read_rssi(None, "AA:BB:CC:DD:EE:01")).dbm == -61
     assert tried[2:] == ["sudo"], "the remembered mode goes first, so one subprocess answers"
+
+
+def test_a_command_has_four_seconds_and_its_error_text_is_the_reason(monkeypatch):
+    """A helper writes its reason to stderr. Both runners give a command the same time."""
+    limits = []
+    real = link_rssi.proc_util.communicate
+
+    async def communicate(proc, timeout):
+        limits.append(timeout)
+        return await real(proc, timeout)
+
+    monkeypatch.setattr(link_rssi.proc_util, "communicate", communicate)
+    cmd = ["sh", "-c", "echo first; echo second; echo the reason >&2; exit 77"]
+    assert asyncio.run(link_rssi._run_why(cmd)) == (None, "exit 77, the reason")
+    assert asyncio.run(link_rssi._run(cmd)) is None
+    assert asyncio.run(link_rssi._run(["true"], timeout=9.0)) == ""
+    assert limits == [4.0, 4.0, 9.0]
+
+
+def test_an_answer_that_is_not_text_is_read_and_ends_no_poll():
+    assert asyncio.run(link_rssi._run_why(["printf", r"rssi\377 -60"])) == ("rssi\ufffd -60", None)
