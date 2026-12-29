@@ -189,6 +189,8 @@
       'longBeats',
       'clockAlignment',
       'source',
+      /* The mark of a made-up recording (PulseDex). A file that lost it read as a real night. */
+      'synthetic',
       'startEpochMs',
       'endEpochMs',
       'offsetMin',
@@ -451,6 +453,7 @@
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
       'source',
+      'synthetic',
       'startEpochMs',
       'offsetMin',
       'contentId',
@@ -614,7 +617,7 @@
           'rtcVerifiedAtMs'
         ]
       ],
-      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect']],
+      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect', 'synthetic']],
       [_tokenOrNull, ['spanReason', 'hrvReason', 'durSecReason', 't0Source', 'coverageBasis', 'sampleRateSource']],
       [_sentenceOrNull, ['deviceReason', 'activityScoreReason']]
     ];
@@ -664,6 +667,26 @@
      absent fact is null and never 0 (§∅). A part that no shape names is dropped and named, as an
      undeclared key of a block is. */
   var REFUSED = {};
+  /* THE PATHS OF THE DROP REPORT. The report travels with the file, and a key can hold an identity: a
+     space is in the name of a person, and a hardware address is a legal key. So only a plain name is
+     written: letters, digits, `_`, `$` and a hyphen inside. Each other key becomes `*`, as in `_counts`. */
+  function _plainName(k) {
+    return k.length <= 64 && /^[\w$]+(-[\w$]+)*$/.test(k) && !_MARK_RE.test(k);
+  }
+  function _at(path, k) {
+    var step = _plainName(k) ? k : '*';
+    return path ? path + '.' + step : step;
+  }
+  /** One entry of an earlier report, read with the rule that wrote it. Any other entry becomes `*`,
+   *  so the list never says that less left than the truth. */
+  function dropPath(p) {
+    if (typeof p !== 'string') return '*';
+    var ok = p.split('.').every(function (step) {
+      var name = step.replace(/(\[\])+$/, '');
+      return name === '*' || _plainName(name);
+    });
+    return ok ? p : '*';
+  }
   function _leaf(guard) {
     return function (v) {
       return v === undefined || guard(v) ? v : REFUSED;
@@ -675,9 +698,9 @@
       if (typeof v !== 'object' || Array.isArray(v)) return REFUSED;
       var out = {};
       Object.keys(v).forEach(function (k) {
-        var r = Object.prototype.hasOwnProperty.call(parts, k) ? parts[k](v[k], path + '.' + k, dropped) : REFUSED;
+        var r = Object.prototype.hasOwnProperty.call(parts, k) ? parts[k](v[k], _at(path, k), dropped) : REFUSED;
         if (r !== REFUSED) out[k] = r;
-        else if (dropped) dropped.push(path + '.' + k);
+        else if (dropped) dropped.push(_at(path, k));
       });
       return out;
     };
@@ -1026,9 +1049,9 @@
           sidecarEffect: _SQ_EFFECT
         })
       );
-      var kept = shape(v[name], path + '.' + name, dropped);
+      var kept = shape(v[name], _at(path, name), dropped);
       if (kept !== REFUSED) out[name] = kept;
-      else if (dropped) dropped.push(path + '.' + name);
+      else if (dropped) dropped.push(_at(path, name));
     });
     return out;
   }
@@ -1067,9 +1090,58 @@
   var SCHEMA_PRESENCE = { required: ['name', 'node'], warnIfAbsent: ['version'] };
 
   /* ES-1 F3 — the keys that leave a declared LEAF at any depth (see the file header). */
-  var IDENTITY_KEYS = ['device', 'serial', 'inputRef', 'sha256'];
+  /* Each entry is a NORMALISED name: lower case, letters and digits only. So `serialNumber`,
+     `serial_number` and `Serial-Number` are one entry. The match is on the whole name, because
+     `deviceDrawn`, `deviceStepMs` and `filePresent` are measurements and must stay. */
+  var IDENTITY_KEYS = [
+    'device',
+    'deviceid',
+    'devicename',
+    'deviceaddress',
+    'devicemac',
+    'deviceserial',
+    'deviceserialnumber',
+    'deviceserialno',
+    'sensorid',
+    'sn',
+    'hostname',
+    'serial',
+    'serialno',
+    'serialnumber',
+    'mac',
+    'macaddress',
+    'bdaddr',
+    'bluetoothaddress',
+    'uuid',
+    'imei',
+    'inputref',
+    'sha256',
+    'filename',
+    'fname',
+    'filepath',
+    'sourcefile',
+    'inputfile',
+    'patientid',
+    'patientname',
+    'subjectid',
+    'subjectname',
+    'userid',
+    'username',
+    'email',
+    'phonenumber',
+    'phone',
+    'firstname',
+    'lastname',
+    'dateofbirth',
+    'birthdate',
+    'dob'
+  ];
   var _identitySet = {};
   for (var _ik = 0; _ik < IDENTITY_KEYS.length; _ik++) _identitySet[IDENTITY_KEYS[_ik]] = true;
+
+  function _isIdentityKey(k) {
+    return _identitySet[k.toLowerCase().replace(/[^a-z0-9]/g, '')] === true;
+  }
 
   function _shallow(o) {
     var c = {};
@@ -1099,15 +1171,15 @@
     var keys = Object.keys(v);
     for (i = 0; i < keys.length; i++) {
       var k = keys[i];
-      if (_identitySet[k] === true) {
-        if (dropped) dropped.push(path + '.' + k);
+      if (_isIdentityKey(k)) {
+        if (dropped) dropped.push(_at(path, k));
         if (out === v) out = _shallow(v);
         delete out[k];
         continue;
       }
       var c = v[k];
       if (!c || typeof c !== 'object') continue;
-      var y = _stripIdentity(c, path + '.' + k, dropped);
+      var y = _stripIdentity(c, _at(path, k), dropped);
       if (y !== c) {
         if (out === v) out = _shallow(v);
         out[k] = y;
@@ -1160,7 +1232,7 @@
     var keys = Object.keys(obj);
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      var here = path ? path + '.' + k : k;
+      var here = _at(path, k);
       if (!allows(block, k)) {
         if (dropped) dropped.push(here);
         continue;
@@ -1225,6 +1297,7 @@
     SQ_STREAMS: SQ_STREAMS,
     SQ_HEADBAND: SQ_HEADBAND,
     allows: allows,
+    dropPath: dropPath,
     project: project
   };
   root.ExportSchema = ExportSchema;

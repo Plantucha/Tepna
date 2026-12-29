@@ -382,8 +382,7 @@ import { MOTIONUI } from './motiondex-render.js';
   // one session -> one envelope, scrubbed exactly as the single-session export has always scrubbed it
   function buildEnv(summary) {
     var env = MOTIONDSP.buildNodeExport(summary, { kernel: window.DexKernel || null });
-    if (MOTIONDSP && window.MotionDex && typeof window.MotionDex.scrubExport === 'function') env = window.MotionDex.scrubExport(env);
-    return env;
+    return window.MotionDex.scrubExport(env); // it throws when the shared scrub is absent; exportJSON says so
   }
   function dlJSON(text, name) {
     var blob = new Blob([text], { type: 'application/json;charset=utf-8;' });
@@ -473,7 +472,14 @@ import { MOTIONUI } from './motiondex-render.js';
       });
     }
     if ($('mxDemo')) $('mxDemo').addEventListener('click', runDemo);
-    if ($('mxExport')) $('mxExport').addEventListener('click', exportJSON);
+    if ($('mxExport'))
+      $('mxExport').addEventListener('click', function () {
+        try {
+          exportJSON();
+        } catch (e) {
+          setStatus('Export refused: ' + ((e && e.message) || 'the export did not finish.'));
+        }
+      });
     // theme toggle — the shared fleet control (wired here, NOT via an inline script, so the
     // strict script-src CSP keeps an empty hash list). Mirrors ecgdex-app.js.
     var tb = $('themeBtn');

@@ -4777,7 +4777,8 @@
   PulseDex.scrubExport = function (env) {
     if (typeof DexExport !== 'undefined' && DexExport && typeof DexExport.scrubExport === 'function') return DexExport.scrubExport(env);
     if (typeof dexScrubExport === 'function') return dexScrubExport(env);
-    return env;
+    // No scrub, no export: the full envelope must not leave under the name of a scrubbed one.
+    throw new Error('PulseDex export refused: the shared scrub did not load.');
   };
   // Pure RR parser exposed on the namespace so the co-load host (signal-orchestrate §3)
   // can hand it to the polar/coospo/wahoo RR adapters via ctx.parseRRInput WITHOUT a
