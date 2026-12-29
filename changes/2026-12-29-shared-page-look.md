@@ -10,7 +10,7 @@ The look of ECGDex is now in shared files. The other apps can take the same fram
 - The unit beside a card value and the date in the header are easier to read.
 - A peak above the scale of a lane now has an amber mark.
 - The tip of the motion hatching now says "No motion data".
-- Faint vertical lines mark the hours of the time line. They stand behind each trace.
+- Faint vertical lines mark the times that the ruler of the time line names. They stand behind each trace.
 - The lane names stand in one wider column on a wide screen. A long note stands below the plot.
 - The number cards of a page have one height and one padding.
 - The title line also shows the analysed time.
