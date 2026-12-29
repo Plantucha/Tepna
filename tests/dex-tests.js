@@ -214277,11 +214277,11 @@
       T.ok('4 · CONTROL · the app writes these captions, and the marks take the one surge colour', /[Rr]ed ticks/.test(app) && /var\(--surge/.test(rnd));
 
       /* 4b · The app text that this file corrects: the gap sentence, the two breathing rates and the REM row. */
-      var TXT = function (s, r, gap) {
+      var TXT = function (s, r, gap, remText) {
         var sent = node('The ECG line has a gap of ' + gap + ' s in total for dropouts, and of 40 s where most of the rate came from replaced or removed beats. '),
           pill = [node('EDR resp '), node(' · highest chance value 0.4')],
           gone = [],
-          b = { textContent: '0m', remove: () => gone.push('b') },
+          b = { textContent: remText || '0m', remove: () => gone.push('b') },
           rem = [{ nodeType: 1 }, node('REM ')];
         var row = { childNodes: rem, querySelector: () => b, querySelectorAll: () => [{ remove: () => gone.push('share') }] };
         var w = load(s, night, {
@@ -214327,6 +214327,8 @@
         'The estimate found no REM',
         'b,share'
       ]);
+      T.eq('4b · a night with REM keeps its REM time and its share', TXT(js, cut, 198, '41m').slice(2), ['REM ', '']);
+      T.ok('4b · CONTROL · without the test for 0m, that night loses its REM time', TXT(js.replace(" || b.textContent !== '0m'", ''), cut, 198, '41m')[3] === 'b,share');
       T.ok('4b · CONTROL · a sentence of another recording is left as it is', /gap of 77 s/.test(TXT(js, cut, 77)[0]));
       T.ok(
         '4b · CONTROL · the app still writes the texts that this file replaces',
