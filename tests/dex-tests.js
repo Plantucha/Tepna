@@ -110209,6 +110209,9 @@
       if (parsed.acc) {
         var c60 = list.cols(parsed.acc);
         T.ok('the rows of a real motion file travel as columns', !!c60 && c60.x.length === 60, 'keys ' + Object.keys(parsed.acc[0]).join());
+        // the page writes the mount after the parse, so the parser legs above cannot see it
+        parsed.acc._mount = ECG.accMount('Polar_H10_AAAA_20260110_220000_ACC.txt');
+        T.eq('the mount of the sensor travels, so a long night keeps its posture', (list.cols(parsed.acc) || { facts: {} }).facts._mount, 'h10-strap');
         T.eq('…with the same numbers', c60 && [c60.t[59], c60.x[59], c60.y[59], c60.z[59]], [parsed.acc[59].tsMs, parsed.acc[59].x, parsed.acc[59].y, parsed.acc[59].z]);
       }
       // each fact that the parser can write, read from its source: a made-up file carries only some of them
@@ -208678,7 +208681,10 @@
         var srcOf = function (f) {
           return (env.sources && env.sources[f]) || '';
         };
-        T.ok('the page of ECGDex sets the mount before it keeps the rows', /out\._mount = DSP\.accMount\(file\.name\);\s*DEVICE_ACC = out;/.test(srcOf('ecgdex-app.js')));
+        T.ok(
+          'the page of ECGDex sets the mount before it keeps the rows',
+          /const out = parsed\.acc,[^;]*;\s*out\._mount = DSP\.accMount\(file\.name\);[\s\S]*?_companion\(\{ data: \{ deviceACC: out,/.test(srcOf('ecgdex-app.js'))
+        );
         T.ok('the batch tool sets it on the joined grid', /grid\._mount = 'h10-strap';[^\n]*\n\s*rec\.deviceACC = grid;/.test(srcOf('tools/trio-batch.mjs')));
         T.ok('the batch tool sets it on a single session', /best\.acc\._mount = 'h10-strap';\s*rec\.deviceACC = best\.acc;/.test(srcOf('tools/trio-batch.mjs')));
 
