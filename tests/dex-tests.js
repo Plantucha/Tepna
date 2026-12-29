@@ -217802,6 +217802,7 @@
       if (!js || !html || !dsp) return;
       function rows(src, r, night) {
         var w = {
+          DexTimeline: env.DexTimeline,
           ECGChecks: {
             strapNight: function () {
               return night;
