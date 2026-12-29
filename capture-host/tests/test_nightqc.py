@@ -3281,15 +3281,14 @@ def test_a_muse_night_with_NO_raw_file_still_reports_eeg_missing(tmp_path, _tz):
     assert s["missing"] == ["Muse:eeg"]
 
 
-def test_rate_reality_reads_the_muse_frame_rate_out_of_a_RAW_file(tmp_path):
+def test_rate_reality_finds_the_muse_RAW_file_and_gives_its_packets_no_rate(tmp_path):
     """The SILENT half of the same cause, as `acc` had it. With `eeg` absent from the tag table this
     function found no candidate file and emitted NO ROW, so the Muse rate was never checked at all and
     an absent row reads exactly like a stream nobody configured.
 
-    The rate asserted here is the FRAME cadence this fixture writes, never an EEG sample rate: the Muse
-    frame file carries one row per BLE frame. `matches_config` is None because no reference rate for
-    this device exists - `_NOMINAL_HZ` holds no Muse and this fixture configures none, which
-    `rate_reality` names as the right answer for a sensor the suite has never seen."""
+    The row is there and its rate is None: the file carries one row per BLE packet, the packets come
+    unevenly, and no source declares their number per second. The median step of bunched packets is
+    no speed (#31052). The packet counter gives the coverage instead (`packet_signal_s`)."""
     step = int(1e9 / 10.0)
     p = os.path.join(tmp_path, "Muse_S-Athena_TEST0001_20260905220000_RAW.txt")
     with open(p, "w") as fh:
@@ -3298,8 +3297,8 @@ def test_rate_reality_reads_the_muse_frame_rate_out_of_a_RAW_file(tmp_path):
             fh.write(f"2026-09-05T22:00:00.000;{500_000_000_000 + i * step};{i + 1};9;09\n")
     dev = {"name": "Muse", "device_id": "TEST0001", "streams": ["eeg"]}
     rows = nightqc.rate_reality(str(tmp_path), [dev])
-    assert len(rows) == 1, "no row at all is the silent failure - the frame rate was never checked"
-    assert abs(rows[0]["measured_hz"] - 10.0) < 0.5, rows[0]
+    assert len(rows) == 1, "no row at all is the silent failure - the file was never found"
+    assert rows[0]["measured_hz"] is None, rows[0]
     assert rows[0]["matches_config"] is None, rows[0]
 
 
