@@ -36,7 +36,11 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { makeRerecord, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
+/* A run with no flag WRITES, so a flag that nobody reads must stop here, before the first read. The
+   dispatcher imports this file and checks its own command line. */
+if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--check', '--list-owned'] }, { tool: 'regen-integrator-goldens' });
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Committed fixtures are TRACKED artifacts of this checkout — never redirected (see resolveCorpus).
 const UP = path.join(REPO, 'uploads');
