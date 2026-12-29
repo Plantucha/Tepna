@@ -1308,7 +1308,7 @@ window.evBadge = evBadge;
      across a dropout, holds no null at the hole, so a chart rules one straight line over it. This
      puts one empty point into each step wider than `maxStep`. With no `maxStep` the limit is 1.5 times
      the median step, so an epoch grid finds its own missing epochs. The input is not changed. */
-  function breakAtGaps(pts, maxStep) {
+  function breakAtGaps(pts, maxStep, centred) {
     const steps = [];
     for (let i = 1; i < pts.length; i++) steps.push(pts[i].x - pts[i - 1].x);
     if (!steps.length) return pts.slice();
@@ -1318,8 +1318,9 @@ window.evBadge = evBadge;
       if (steps[i - 1] > lim) out.push({ x: (pts[i - 1].x + pts[i].x) / 2, y: null });
       out.push(pts[i]);
     }
-    /* Points that carry a value are windows with the stamp of their start. */
-    if (pts[0].y !== undefined && !(maxStep > 0)) out.win = lim / 1.5;
+    /* Points that carry a value are windows with the stamp of their start. The caller says so when the stamp
+       is the middle, as in the motion trace: the hatch then reaches half a step past each neighbour. */
+    if (pts[0].y !== undefined && !(maxStep > 0) && !centred) out.win = lim / 1.5;
     return out;
   }
   /* The tachogram draws one beat in many. The hole is measured on EVERY beat, so a dropout between two
@@ -1342,6 +1343,26 @@ window.evBadge = evBadge;
       out.push({ x: tt[i] / 60, y: nn[i] });
     }
     return out;
+  }
+  /* The smallest and the largest value of a list, by a loop. `Math.max.apply` and a spread put each value
+     on the call stack, and a list of about 130,000 values ends in a RangeError. An empty list gives
+     Infinity and -Infinity, as `Math.min()` and `Math.max()` do. */
+  function extent(ys) {
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = 0; i < ys.length; i++) {
+      lo = Math.min(lo, ys[i]);
+      hi = Math.max(hi, ys[i]);
+    }
+    return [lo, hi];
+  }
+  /* The AF screen judges the rhythm and the HRV cards judge the same intervals. In an irregular rhythm a
+     high rMSSD is the rhythm and not a rested heart. Only `possible-af` speaks: Watch is common in
+     people with no known AF. */
+  function rhythmNote(afVerdict) {
+    return afVerdict === 'possible-af'
+      ? 'The AF screen reads Flag. In an irregular rhythm, the HRV values (rMSSD, SDNN, pNN50, LF, HF) show the rhythm and not recovery. A high value here is not a good sign.'
+      : '';
   }
   /* The top of an axis when one or two values stand far above all others: the largest value inside
      P90 + 2 x (P90 - P10). Null when nothing stands out, or when more than a tenth of the values do. */
@@ -2032,6 +2053,8 @@ window.evBadge = evBadge;
     breakAtGaps,
     tachoPoints,
     outlierTop,
+    extent,
+    rhythmNote,
     lineChart,
     qtcTrendPoints,
     poincare,

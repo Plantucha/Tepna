@@ -1056,6 +1056,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       notes = '<div class="ctx-note">⚠ Ultra-short recording: SDNN, LF, VLF and LF:HF need ≥5 min and are withheld or flagged. rMSSD, pNN50, SD1 and HF stay valid.</div>';
     else if (r.tier === 'overnight') notes = '<div class="ctx-note">The values are medians of 5-min epochs. CVHR and sleep staging need this length and are on.</div>';
     else if (r.tier === 'short') notes = '<div class="ctx-note">A standard 5-min window: all short-term HRV is valid (Task Force 1996). VLF, DFA α1, CVHR and staging need ≥90 min.</div>';
+    const rhythm = UI.rhythmNote(r.morph && r.morph.af ? r.morph.af.verdict : null);
+    if (rhythm) notes += `<div class="ctx-note">${rhythm}</div>`;
     const modeName = r.modeLabel || { insufficient: 'Insufficient', ['ultra-short']: 'Ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier];
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${modeName.replace(/^[^A-Za-z0-9]+/, '')}</div>
@@ -1671,8 +1673,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js). */
         const pts = UI.qtcTrendPoints(qt, 15);
         const nBreaks = pts.filter((p) => p.y == null).length;
-        const lo = Math.min(...qt.map((p) => p.qtc)),
-          hi = Math.max(...qt.map((p) => p.qtc));
+        const [lo, hi] = UI.extent(qt.map((p) => p.qtc));
         chart =
           `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''}</span></div>` +
           UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
@@ -2125,7 +2126,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const span = a.durMin;
       motionChart =
         `<div class="mini-h" style="margin-top:14px">Motion / movement trace <span class="mini-sub">de-gravitated accel · ${a.nSamples.toLocaleString()} samples @ ${_fsReadable(a.accFs)} Hz${surgeMin.length ? ' · red ticks = CVHR clusters' : ''}</span></div>` +
-        UI.lineChart(a.motionSeries, UI.COLORS.purple, {
+        UI.lineChart(UI.breakAtGaps(a.motionSeries, 0, true), UI.COLORS.purple, {
           W: 680,
           H: 140,
           ymn: 0,
@@ -2235,9 +2236,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       H = 120,
       P = { l: 42, r: 12, t: 12, b: 22 },
       pts = ex.rracc;
-    const xs = pts.map((p) => p.tStartMin),
-      xmn = Math.min.apply(null, xs),
-      xmx = Math.max.apply(null, xs) || xmn + 1,
+    const xExt = UI.extent(pts.map((p) => p.tStartMin)),
+      xmn = xExt[0],
+      xmx = xExt[1] || xmn + 1,
       ymn = 6,
       ymx = 30;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn || 1)) * (W - P.l - P.r);
@@ -2340,10 +2341,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       if (p.acc != null) vals.push(p.acc);
     });
     if (rows.length < 3 || vals.length < 3) return '';
-    const xmn = rows[0].t,
+    const yExt = UI.extent(vals),
+      xmn = rows[0].t,
       xmx = rows[rows.length - 1].t || xmn + 1,
-      ymn = Math.floor(Math.min.apply(null, vals)) - 1,
-      ymx = Math.ceil(Math.max.apply(null, vals)) + 1;
+      ymn = Math.floor(yExt[0]) - 1,
+      ymx = Math.ceil(yExt[1]) + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn || 1)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn || 1)) * (H - P.t - P.b);
     // an absent epoch breaks the line: a gap is drawn as a gap, also when a refused epoch has no row
@@ -2392,9 +2394,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       P = { l: 44, r: 14, t: 14, b: 28 };
     const ms = ag.ba.map((p) => p.mean),
       ds = ag.ba.map((p) => p.diff);
-    const xmn = Math.min.apply(null, ms) - 1,
-      xmx = Math.max.apply(null, ms) + 1;
-    const dmax = Math.max(3, Math.ceil(Math.max(Math.abs(Math.min.apply(null, ds)), Math.abs(Math.max.apply(null, ds)), Math.abs(ag.loa[0]), Math.abs(ag.loa[1])) + 0.5));
+    const msExt = UI.extent(ms),
+      dsExt = UI.extent(ds),
+      xmn = msExt[0] - 1,
+      xmx = msExt[1] + 1;
+    const dmax = Math.max(3, Math.ceil(Math.max(Math.abs(dsExt[0]), Math.abs(dsExt[1]), Math.abs(ag.loa[0]), Math.abs(ag.loa[1])) + 0.5));
     const ymn = -dmax,
       ymx = dmax;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn || 1)) * (W - P.l - P.r);
@@ -3880,8 +3884,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     } else {
       // span-aware series filename: anchor = earliest recording, span = first→last (days).
       const _ts = list.map((x) => x.t0Ms).filter((v) => v != null);
-      const _aT0 = _ts.length ? Math.min.apply(null, _ts) : null;
-      const _aSpan = _ts.length > 1 ? Math.round((Math.max.apply(null, _ts) - Math.min.apply(null, _ts)) / 864e5) : null;
+      const _tsExt = UI.extent(_ts);
+      const _aT0 = _ts.length ? _tsExt[0] : null;
+      const _aSpan = _ts.length > 1 ? Math.round((_tsExt[1] - _tsExt[0]) / 864e5) : null;
       /* ONE ROAD — `ecgdex-dsp.js ecgBuildSeriesExport` builds the envelope and maps the
          per-recording builder over the SAME sorted list. It also reads one `generated` stamp,
          where this road read two. */

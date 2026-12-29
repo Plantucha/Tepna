@@ -45091,6 +45091,9 @@
             var bad = parse(words.slice(0, at).concat('--no-such-flag', words.slice(at + 1)));
             if (!bad || !bad.error) faults.push('an unknown flag in the place of ' + w + ' is taken');
           });
+          /* The line above can fail for the flag that it lost. This one loses nothing (Tern #29301). */
+          var extra = parse(words.concat('--no-such-flag'));
+          if (!extra || !extra.error) faults.push('an unknown flag at the end is taken');
         });
         return faults;
       };
@@ -45178,7 +45181,17 @@
           },
           [' --in <dir>']
         ).join(),
-        'an unknown flag in the place of --in is taken'
+        'an unknown flag in the place of --in is taken,an unknown flag at the end is taken'
+      );
+      T.eq(
+        'PLANT · a parser that takes an unknown flag but asks for its folder is a fault',
+        parserFaults(
+          function (w) {
+            return w.indexOf('--in') >= 0 ? {} : { error: 'no folder' };
+          },
+          [' --in <dir>']
+        ).join(),
+        'an unknown flag at the end is taken'
       );
       T.ok(
         'the undecidable set has not grown',
@@ -136231,6 +136244,42 @@
           )
       );
       T.ok('the rMSSD chart asks for the off-scale marker', /UI\.lineChart\(rmPts,[^;]*offScale: true/.test(app));
+
+      /* The motion trace: bins of 30 s with the stamp of their middle, and no bin for 10 minutes. */
+      var bins = [];
+      for (var m = 0; m < 60; m++) if (m < 20 || m >= 40) bins.push({ x: m * 0.5 + 0.25, y: 5 + (m % 3) });
+      var moved = U.breakAtGaps(bins, 0, true);
+      T.eq('the motion trace breaks where no bin was measured', subpaths(U.lineChart(moved, '#fff', {})), 2);
+      T.eq('CONTROL · the same bins with no break give one line', subpaths(U.lineChart(bins, '#fff', {})), 1);
+      T.eq(
+        'its hatch covers the time with no bin, from minute 10 to minute 20',
+        U.leftOut(moved).map((o) => [o.a, o.b]),
+        [[10, 20]]
+      );
+      T.eq(
+        'PLANT · a stamp in the middle that is read as a start moves the hatch',
+        U.leftOut(U.breakAtGaps(bins)).map((o) => [o.a, o.b]),
+        [[10.25, 20.25]]
+      );
+      T.ok('the page draws the motion trace this way', /UI\.lineChart\(UI\.breakAtGaps\(a\.motionSeries, 0, true\),/.test(app));
+
+      /* The range of a list by a loop: a spread puts each value on the call stack. */
+      var many = [];
+      for (var v = 0; v < 200000; v++) many.push(40 + (v % 60));
+      many[123456] = 7;
+      T.eq('the range of 200,000 values', U.extent(many), [7, 99]);
+      T.eq('the range of an empty list is that of Math.min and Math.max', U.extent([]), [Infinity, -Infinity]);
+      T.eq('the range of values under zero', U.extent([-3, -9, -1]), [-9, -1]);
+      T.eq('the page puts no list on the call stack for its range', (app.replace(/\/\*[\s\S]*?\*\//g, ' ').match(/Math\.(?:min|max)(?:\.apply|\(\s*\.\.\.)/g) || []).length, 0);
+
+      /* The note beside the HRV values: it speaks for a flagged rhythm only. */
+      T.ok('a flagged rhythm has a note that names the HRV values', /AF screen reads Flag\b.*rMSSD.*not recovery/.test(U.rhythmNote('possible-af')));
+      T.eq(
+        'no other answer of the screen has a note',
+        ['occasional-irregular', 'no-af', 'insufficient', '', null, undefined].map((q) => U.rhythmNote(q)),
+        ['', '', '', '', '', '']
+      );
+      T.ok('the page puts the note in its banner', /UI\.rhythmNote\(r\.morph && r\.morph\.af \? r\.morph\.af\.verdict : null\);\s*if \(rhythm\) notes \+=/.test(app));
     });
 
     group(
