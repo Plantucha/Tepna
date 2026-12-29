@@ -814,7 +814,13 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     and the four night pages `breathing-rate-night.html` (2.59 MB), `clock-agreement-night.html` (0.25 MB),
     `event-response-night.html` (0.60 MB) and `mask-leak-night.html` (0.60 MB). The trace of this day opened
     them, so a scratch owes them. The rest of the distance to 2026-11-29's 15.85 / 27.19 MB is files that
-    grew since, summed over the entries on both days and not attributed here."""
+    grew since, summed over the entries on both days and not attributed here.
+
+    Re-measured 2026-12-29: 39 static, 77 declared, 77 staged. ELEVEN paths arrive, all traced and none of
+    them named: the other workflows in `.github/workflows/` (0.08 MB together), beside the two that were
+    here. `tests/test_ci_workflow_pins.py` opens each workflow to hold the commit hash of each action and
+    the read-only token. Only that file was traced on this day, and its reads were added to the manifest. The sums are now
+    24.29 MB static / 43.59 MB union, and the rest of the distance to 2026-12-26 is files that grew."""
     from pathlib import Path
     import pytest
 
@@ -826,7 +832,7 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     staged = mutation_diff.staged_root_reads(here)
     assert set(staged) == static | declared
     counts = (len(static), len(declared), len(staged))
-    assert counts == (39, 66, 66), counts
+    assert counts == (39, 77, 77), counts
     # A static read the manifest omits means the manifest is stale: re-run the trace and re-fold it.
     assert static - declared == set(), static - declared
     assert ".github/workflows/capture-host-ci.yml" in staged, staged

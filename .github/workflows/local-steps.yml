@@ -68,7 +68,7 @@ jobs:
     outputs:
       reused: ${{ steps.pick.outputs.reused }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             tools/ci-tree-reuse.mjs
@@ -89,7 +89,7 @@ jobs:
     if: ${{ !cancelled() && needs.reuse.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0            # `gate:subject` and the residue gates read git history
           filter: blob:none         # …without the old file contents, which was most of a 79 s checkout
@@ -97,7 +97,7 @@ jobs:
       # the base". This step brings those contents, and it is a red when git cannot (board #20303).
       - name: The file contents of the base, for the checks that compare with it
         run: bash tools/fetch-compared-trees.sh
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
       - name: Install dependencies (ast-grep and the other devDependencies the steps drive)
