@@ -377,7 +377,7 @@ def _tail_stamp(path: str, tail_bytes: int = 4096, strict: bool = False) -> "_dt
     `strict=True` raises the `OSError` of a file that cannot be read, for the caller that would keep the
     None: a failed read is not a file without a stamp.
 
-    ONE TAIL WALK, TWO CALLERS: `span_hours` differences it against the head, and `cached_row_end` takes
+    ONE TAIL WALK, TWO CALLERS: `span_ends` differences it against the head, and `cached_row_end` takes
     it as the session's end when the file has no host column. A second copy of a backward walk is the
     thing this module already refused for `floating_stamp_s`.
 
@@ -426,12 +426,6 @@ def span_ends(path: str, head_lines: int = 20, tail_bytes: int = 4096) -> tuple[
     if last is None or last < first:
         return None
     return _floating_of(first), _floating_of(last)
-
-
-def span_hours(path: str, head_lines: int = 20, tail_bytes: int = 4096) -> float | None:
-    """Hours between the two ends that `span_ends` reads, or None where it gives none."""
-    ends = span_ends(path, head_lines, tail_bytes)
-    return round((ends[1] - ends[0]) / 3600.0, 2) if ends and ends[1] > ends[0] else None
 
 
 def edf_hours(path: str) -> float | None:
@@ -849,7 +843,7 @@ def cached_row_end(captures: str, path: str, read: bool = True) -> float | None:
 # CLASSIFIED THE NIGHT'S OWN POLAR SETS AS DAYTIME, because the ring started 21:25 and the H10 at 01:50,
 # 4 h 22 m later, while the Polar sessions begin INSIDE the ring's 5.8 h recording. A wear gap is
 # END-to-START, and this module has no session end: `session_epoch` reads the start from the NAME, and an
-# end would need each file's last row stamp (`span_hours`, I/O per file against this function's deadline)
+# end would need each file's last row stamp (`span_ends`, I/O per file against this function's deadline)
 # or its mtime, which `in_band`'s own docstring warns is the last write and may fall in the next band.
 # So the morning session's bytes still merge into the night's cells here, visibly — its files are named in
 # the cell's `files` list, and the primary pick is `max(..., key=getsize)`, so the night's own file still
@@ -1419,7 +1413,7 @@ def night_entry(
     scope = _si.recording_scope(night_dir)
 
     # STEP 1 — gather what the band admits, per node, WITHOUT computing anything expensive. The daytime
-    # chain has to be removed BEFORE `span_hours`/`cached_stats` run, or the night's cells would carry a
+    # chain has to be removed BEFORE `span_ends`/`cached_stats` run, or the night's cells would carry a
     # recording the night does not contain.
     cells = _cell_files(root, night_dir, scope, stamps)
 

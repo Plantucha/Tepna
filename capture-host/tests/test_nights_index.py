@@ -91,23 +91,29 @@ def test_parse_stamp_reads_iso_and_the_o2ring_dmy_layout_and_refuses_the_rest():
     assert ni.parse_stamp("22:45:27 99/99/2026,91") is None, "an impossible calendar date is not a stamp"
 
 
-def test_span_hours_reads_only_head_and_tail_and_nulls_what_it_cannot_read(tmp_path):
+def _span_s(path, **kw):
+    """The seconds between the two ends that `span_ends` reads, or None where it reads none."""
+    ends = ni.span_ends(path, **kw)
+    return ends[1] - ends[0] if ends else None
+
+
+def test_span_ends_reads_only_head_and_tail_and_nulls_what_it_cannot_read(tmp_path):
     p = str(tmp_path / "s.txt")
     _w(p, ISO_ROWS)
-    assert ni.span_hours(p) == round(39 / 3600, 2)
+    assert _span_s(p) == 39.0
     _w(str(tmp_path / "hdr.txt"), "Phone timestamp;x\n")
-    assert ni.span_hours(str(tmp_path / "hdr.txt")) is None, "header-only → no span, not 0"
+    assert _span_s(str(tmp_path / "hdr.txt")) is None, "header-only → no span, not 0"
     _w(str(tmp_path / "one.txt"), "2026-09-19T22:00:00.000;1\n")
-    assert ni.span_hours(str(tmp_path / "one.txt")) is None, "one stamp → no positive span"
+    assert _span_s(str(tmp_path / "one.txt")) == 0.0, "one stamp → two equal ends"
     _w(str(tmp_path / "o2.csv"), "Time,x\n22:45:27 19/09/2026,1\n05:45:27 20/09/2026,1\n")
-    assert ni.span_hours(str(tmp_path / "o2.csv")) == 7.0
-    assert ni.span_hours(str(tmp_path / "absent.txt")) is None
+    assert _span_s(str(tmp_path / "o2.csv")) == 25200.0
+    assert _span_s(str(tmp_path / "absent.txt")) is None
     # a head stamp with a tail that carries none within the window it reads: no span, not a guess
     _w(str(tmp_path / "tailless.txt"), "2026-09-19T22:00:00.000;1\n" + "not a stamp\n" * 600)
-    assert ni.span_hours(str(tmp_path / "tailless.txt")) is None
+    assert _span_s(str(tmp_path / "tailless.txt")) is None
     # twenty unstamped lines then a stamp: the head window is bounded, so this reads as unstamped
     _w(str(tmp_path / "late.txt"), "x\n" * 25 + "2026-09-19T22:00:00.000;1\n2026-09-19T23:00:00.000;1\n")
-    assert ni.span_hours(str(tmp_path / "late.txt")) is None
+    assert _span_s(str(tmp_path / "late.txt")) is None
 
 
 def test_edf_hours_is_records_times_duration_from_the_header(tmp_path):
@@ -2714,7 +2720,7 @@ def test_a_STAMP_FLOATS_whatever_zone_READS_it(tmp_path, monkeypatch):
 def test_a_TAIL_WITH_NO_STAMP_and_an_UNREADABLE_PATH_both_decline(tmp_path):
     """Two `None`s that a single `except` would blur. A tail that parses no stamp is a measurement that
     found nothing; a path that cannot be opened was never measured at all. Both leave the end absent,
-    which is the only answer either one supports — and `span_hours` reads the same walk, so a stampless
+    which is the only answer either one supports — and `span_ends` reads the same walk, so a stampless
     tail must not be reported as a span of zero."""
     f = os.path.join(str(tmp_path), "x.txt")
     _w(f, "t\n1\n2\n")
@@ -2883,31 +2889,33 @@ def test_a_TRUNCATED_MULTI_BYTE_WRITE_does_not_take_the_READ_DOWN(tmp_path):
 
 
 def test_a_TRUNCATED_MULTI_BYTE_WRITE_in_the_HEAD_does_not_take_the_SPAN_DOWN(tmp_path):
-    """The same byte in the other read. `span_hours` scans the head for the first stamp, and a stream
+    """The same byte in the other read. `span_ends` scans the head for the first stamp, and a stream
     whose first line is a partial write must still report its span from the second."""
     f = os.path.join(str(tmp_path), "h.txt")
     with open(f, "wb") as fh:
         fh.write(b"\xff\xfe\n2026-10-09T22:00:00.000;1\n2026-10-09T23:00:00.000;2\n")
-    assert ni.span_hours(f) == 1.0
+    assert _span_s(f) == 3600.0
 
 
-def test_span_hours_READS_THE_TAIL_WINDOW_IT_IS_GIVEN(tmp_path):
+def test_span_ends_READS_THE_TAIL_WINDOW_IT_IS_GIVEN(tmp_path):
     """`tail_bytes` reaches `_tail_stamp` rather than being dropped on the way. The caller that passes a
     small window gets a small window — which is the only reason the parameter exists, and a 400 MB ECG
     file is why it is not simply the whole file."""
     f = os.path.join(str(tmp_path), "w.txt")
     _w(f, "2026-10-09T22:00:00.000;1\n2026-10-09T23:00:00.000;2\n" + "x" * 200 + "\n")
-    assert ni.span_hours(f, tail_bytes=64) is None
-    assert ni.span_hours(f) == 1.0
+    assert _span_s(f, tail_bytes=64) is None
+    assert _span_s(f) == 3600.0
 
 
-def test_span_hours_DIVIDES_BY_AN_HOUR_and_the_fixture_is_long_enough_to_see_it(tmp_path):
+def test_the_hours_DIVIDE_BY_AN_HOUR_and_the_fixture_is_long_enough_to_see_it(tmp_path):
     """⚠️ A ONE-HOUR FIXTURE CANNOT SEE THE DIVISOR. The error a wrong divisor makes is proportional, so
     3601 s instead of 3600 moves a 1 h span by 0.3 ms and rounds to the same two decimals. A 20 h span
     moves by 0.006 h and does not. The fixture's length is therefore part of the assertion."""
     f = os.path.join(str(tmp_path), "d.txt")
-    _w(f, "2026-10-09T03:00:00.000;1\n2026-10-09T23:00:00.000;2\n")
-    assert ni.span_hours(f) == 20.0
+    _w(f, "".join(f"2026-10-09T{m // 60:02d}:{m % 60:02d}:00.000;1\n" for m in range(180, 1381)))
+    figures, pending, _parts_of = ni._cell_figures(str(tmp_path), [f], None)
+    assert (figures["hours"], figures["coverage"], pending) == (20.0, 1.0, False)
+    assert ni._figures([(0.0, 72000.0)])[0]["hours"] == 20.0
 
 
 def test_the_HEAD_SCAN_READS_TWENTY_LINES(tmp_path):
@@ -2916,8 +2924,8 @@ def test_the_HEAD_SCAN_READS_TWENTY_LINES(tmp_path):
     header in a line or two; one that buries the first row deeper is a layout this does not know."""
     f = os.path.join(str(tmp_path), "n.txt")
     _w(f, "junk\n" * 20 + "2026-10-09T22:00:00.000;1\n2026-10-09T23:00:00.000;2\n")
-    assert ni.span_hours(f) is None
-    assert ni.span_hours(f, head_lines=21) == 1.0
+    assert _span_s(f) is None
+    assert _span_s(f, head_lines=21) == 3600.0
 
 
 def test_the_TAIL_WINDOW_IS_EXACTLY_ITS_OWN_SIZE(tmp_path):
@@ -2935,7 +2943,7 @@ def test_the_TAIL_WINDOW_IS_EXACTLY_ITS_OWN_SIZE(tmp_path):
     assert os.path.getsize(exact) == len(head) + 4096 and os.path.getsize(short) == len(head) + 4097
     assert ni._tail_stamp(exact) == _dt.datetime(2026, 10, 9, 23, 0, 0), "the last byte of the window is its first"
     assert ni._tail_stamp(short) is None, "one byte further out and the window holds a fragment"
-    assert ni.span_hours(short) is None, "span_hours reads the same 4096-byte window by default"
+    assert _span_s(short) is None, "span_ends reads the same 4096-byte window by default"
 
 
 def test_a_HEAD_SCAN_OF_ZERO_LINES_reports_no_span_rather_than_raising(tmp_path):
@@ -2944,8 +2952,8 @@ def test_a_HEAD_SCAN_OF_ZERO_LINES_reports_no_span_rather_than_raising(tmp_path)
     the wrong TYPE passes it and then reaches the subtraction, where a str meets a datetime."""
     f = os.path.join(str(tmp_path), "z.txt")
     _w(f, "2026-10-09T22:00:00.000;1\n2026-10-09T23:00:00.000;2\n")
-    assert ni.span_hours(f, head_lines=0) is None
-    assert ni.span_hours(f) == 1.0
+    assert _span_s(f, head_lines=0) is None
+    assert _span_s(f) == 3600.0
 
 
 # ── the date-keyed CPAP trees are read by sleep day, not by folder (owner, 2026-11-07) ──────────────
@@ -3934,7 +3942,7 @@ def test_an_iso_stamp_out_of_range_is_no_stamp_and_the_row_before_it_ends_the_fi
     p = str(tmp_path / "bad_tail.txt")
     _w(p, "x;v\n2026-09-19T22:00:00.000;1\n2026-09-19T23:00:00.000;1\n2026-09-19T23:61:00.000;1\n")
     assert ni._tail_stamp(p) == _dt.datetime(2026, 9, 19, 23, 0, 0)
-    assert ni.span_hours(p) == 1.0
+    assert _span_s(p) == 3600.0
 
 
 def test_a_file_of_0_bytes_is_in_no_cell_and_a_file_of_1_byte_is(tmp_path):

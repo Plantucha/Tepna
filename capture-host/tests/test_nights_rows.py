@@ -565,7 +565,7 @@ def quiet(root):
 
 def _shut_streams(monkeypatch):
     """Each function that opens a stream of a night, or writes, fails the test."""
-    for name in ("cached_stats", "cached_row_end", "span_hours", "_tail_stamp", "_cache_save"):
+    for name in ("cached_stats", "cached_row_end", "span_ends", "_tail_stamp", "_cache_save"):
         assert callable(getattr(N, name))
         monkeypatch.setattr(N, name, lambda *a, _n=name, **k: pytest.fail(f"{_n} was called"))
     monkeypatch.setattr(R, "_save", lambda *a: pytest.fail("the reader wrote the rows"))
