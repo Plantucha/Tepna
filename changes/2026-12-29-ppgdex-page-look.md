@@ -19,3 +19,5 @@ PpgDex has the shared page look: Whole Night, HR Variability, Pulse & Movement, 
 - Long technical texts stand in fold-outs with a title. Print opens each fold-out.
 - The perfusion chart takes no point from a window with fewer than four clean pulses.
 - Across Nights ends with a summary made from the existing results.
+- The bars of the light sensors mark a gap at its true time. Each surface says which peaks it counts.
+- The list of the frequency bands gives the share of each band.

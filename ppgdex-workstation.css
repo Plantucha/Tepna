@@ -98,7 +98,10 @@ body[data-dx="pulse"] #puNight { order: -1; }
 :is(.pp-kv, #_) td:nth-child(2) { white-space: nowrap; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 :is(.pp-kv, #_) small { color: var(--text3); font-weight: 400; }
 .pp-bands { display: flex; height: 28px; margin-bottom: 10px; overflow: hidden; border-radius: 6px; }
-.pp-bands > i { overflow: hidden; padding: 0 8px; color: var(--bg); background: var(--c); font-size: 12px; font-style: normal; font-weight: 600; line-height: 28px; white-space: nowrap; }
+.pp-bands > i { container-type: inline-size; overflow: hidden; color: var(--bg); background: var(--c); font-size: 12px; font-style: normal; font-weight: 600; line-height: 28px; white-space: nowrap; }
+.pp-bands b { display: block; padding: 0 8px; font-weight: 600; }
+/* A name that has no room in its band is not cut. The list under the bar has each share. */
+@container (max-width: 72px) { .pp-bands b { display: none; } }
 .pp-key { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 2px; background: var(--c); }
 .c-teal { --c: var(--teal); }
 .c-blue { --c: var(--blue); }
@@ -219,7 +222,9 @@ html body .topbar .topbar-actions .dx-depth { display: none; }
   .pp-charts .card { margin-bottom: 12px; }
   /* The pulse shape keeps the height that it has on the screen. */
   main .card svg[viewBox="0 0 430 260"] { max-height: 270px; }
-  .pp-top { grid-auto-rows: auto; }
+  /* A heading keeps its cards, and the pulse wave keeps its own heading, buttons and small chart. */
+  .pp-top { grid-auto-rows: auto; break-inside: avoid; }
+  .scope-card { break-inside: avoid; }
   /* The report holds the cards of three pages in one flow, so each group says its page. */
   .pp-top::before { grid-column: 1 / -1; color: var(--text); font-size: 14px; font-weight: 650; }
   #hvTiles::before { content: "HR Variability"; }
@@ -230,7 +235,6 @@ html body .topbar .topbar-actions .dx-depth { display: none; }
   .dx-print-title:has(+ #crossNightSection[style*="none"]) { display: none; }
 }
 @media (max-width: 720px) {
-  .pp-bands > i { padding: 0 4px; font-size: 11px; }
   /* A wide table slides sideways under a name that stays. The part that shows at the edge tells it. */
   .tbl-wrap :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
   .tbl-wrap :is(tr.tbl-grp td, td[colspan]) { position: static; white-space: normal; }

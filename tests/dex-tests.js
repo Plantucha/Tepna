@@ -217232,6 +217232,34 @@
         var out = bad === js ? 'no such text' : facts(bad)[p[3]];
         T.ok('PLANT · ' + p[0] + ' is found', bad !== js && out !== WANT[p[3]], out);
       });
+      /* The bars of the light sensors (#30919, #30920): each bar stands at its own 5 min, a gap has a hatch at
+         its true time, and each surface says which peaks it counts. */
+      var ribbon = (env.sources || {})['ppgdex-render.js'] || '';
+      T.ok('control · the ribbon is loaded', !!(env.PPGUI && env.PPGUI.ledRibbon) && ribbon.length > 5000);
+      if (env.PPGUI && env.PPGUI.ledRibbon) {
+        var bin = (t) => ({ tMin: t, f3: 1, f2: 0, f1: 0, n: 300 });
+        var draw = function (gaps, end) {
+          var svg = env.PPGUI.ledRibbon([bin(0), bin(5), bin(10)], { W: 680, H: 130, gaps: gaps, end: end });
+          var pick = (re) => (svg.match(re) || []).map((t) => [+/ x="([\d.]+)"/.exec(t)[1], +/ width="([\d.]+)"/.exec(t)[1]]);
+          return { bars: pick(/<rect x="[^>]*fill="#39D98A"[^>]*>/g), gaps: pick(/<rect class="led-gap"[^>]*>/g) };
+        };
+        var d = draw([{ a: 6, b: 8 }], 15),
+          five = d.bars[1] ? d.bars[1][0] - d.bars[0][0] : NaN,
+          zero = d.bars[0] ? d.bars[0][0] + d.bars[0][1] / 2 - five / 2 : NaN;
+        T.eq('ribbon · three bars and one gap', d.bars.length + ' ' + d.gaps.length, '3 1');
+        T.ok('ribbon · the gap starts at its true minute', d.gaps.length === 1 && Math.abs((d.gaps[0][0] - zero) / five - 6 / 5) < 0.01, JSON.stringify(d));
+        T.ok('ribbon · the gap is as wide as its 2 min', d.gaps.length === 1 && Math.abs(d.gaps[0][1] / five - 2 / 5) < 0.01, JSON.stringify(d));
+        T.eq('ribbon · no gap draws no hatch', draw([], 15).gaps.length, 0);
+        T.eq('ribbon · a gap after the last bar draws no hatch', draw([{ a: 20, b: 22 }], 15).gaps.length, 0);
+        var part = draw([], 12);
+        T.ok('ribbon · the last bar stops at the end of the recording', part.bars.length === 3 && Math.abs(part.bars[2][1] / part.bars[1][1] - 2 / 5) < 0.02, JSON.stringify(part));
+      }
+      T.ok('the card and the lane count the pulses kept', js.indexOf("'Of the pulses that the app kept'") > 0 && js.indexOf("note: 'of the pulses that the app kept'") > 0);
+      T.ok('the tile counts the pulses kept', app.indexOf("'of the pulses that the app kept · '") > 0);
+      T.ok(
+        'the bars count all peaks, and they get the gaps',
+        app.indexOf('Of all peaks, also those that the app left out.') > 0 && /ledRibbon\(r\.ledSeries, \{[^\n]*gaps: window\.PPGNight\.holes\(r\)/.test(app)
+      );
       /* The words of Tern #30854. The movement share is a count, and the app leaves out no pulse for it alone. */
       var prof = (env.sources || {})['ppgdex-profile.js'] || '',
         html = (env.srcHtml || {})['PpgDex.src.html'] || '';

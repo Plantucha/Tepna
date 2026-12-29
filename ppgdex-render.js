@@ -898,6 +898,9 @@ window.evBadge = evBadge;
   //  LED carried it — the low-agreement spans line up with high correction / low-
   //  analyzable windows. Hidden when there is no per-channel data (single-channel
   //  legacy export → series null/empty → '' → app hides the card).
+  //  Each bar covers its own 5 min on a true time axis. `opts.gaps` ([{ a, b }], in minutes) are the
+  //  stretches with no pulse: each one has a hatch at its own time. `opts.end` is the end of the
+  //  recording in minutes, where the last bar stops.
   // ════════════════════════════════════════════════════════════════════════
   function ledRibbon(series, opts) {
     opts = opts || {};
@@ -913,13 +916,14 @@ window.evBadge = evBadge;
       if (s.tMin < xmn) xmn = s.tMin;
       if (s.tMin > xmx) xmx = s.tMin;
     }
-    if (xmx === xmn) xmx = xmn + 5;
-    const span = xmx - xmn || 5;
-    const bw = Math.max(3, Math.min(plotW * 0.9, (plotW / (span / 5 + 1)) * 0.82)); // 5-min epochs
-    const sx = (x) => P.l + ((x - xmn) / span) * (plotW - bw) + bw / 2;
+    xmx = opts.end > xmx && opts.end < xmx + 5 ? opts.end : xmx + 5; // the last bar covers its own 5 min
+    const span = xmx - xmn;
+    const sx = (x) => P.l + ((Math.min(xmx, Math.max(xmn, x)) - xmn) / span) * plotW;
     const bars = series
       .map((s) => {
-        const x0 = sx(s.tMin) - bw / 2;
+        const wide = sx(s.tMin + 5) - sx(s.tMin),
+          bw = Math.max(0.5, wide * 0.86),
+          x0 = sx(s.tMin) + (wide - bw) / 2;
         let y = P.t + plotH;
         const out = [];
         const seg = (frac, col) => {
@@ -934,6 +938,13 @@ window.evBadge = evBadge;
         return out.join('');
       })
       .join('');
+    const gaps = (opts.gaps || [])
+      .filter((g) => g.b > xmn && g.a < xmx)
+      .map((g) => {
+        const box = `x="${sx(g.a).toFixed(1)}" y="${P.t}" width="${Math.max(1.5, sx(g.b) - sx(g.a)).toFixed(1)}" height="${plotH}"`;
+        return `<rect ${box} style="fill:var(--surface)"/><rect class="led-gap" ${box} fill="url(#ledGap)"><title>No pulse here: a gap in the recording</title></rect>`;
+      })
+      .join('');
     const xt = axisStops(xmn, xmx, plotW, opts.xfmt || ((x) => (span > 120 ? (x / 60).toFixed(1) + ' h' : x.toFixed(0) + ' min')));
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" style="width:100%;height:auto">
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
@@ -941,6 +952,7 @@ window.evBadge = evBadge;
     <text x="${P.l - 6}" y="${P.t + 8}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">100%</text>
     <text x="${P.l - 6}" y="${H - P.b}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">0</text>
     ${bars}
+    ${gaps ? `<defs><pattern id="ledGap" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="${C.dim}" stroke-width="2.4"/></pattern></defs>${gaps}` : ''}
     ${xt.map((t) => `<text class="lc-x" x="${sx(t.x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="ui-monospace,monospace">${t.label}</text>`).join('')}
   </svg>`;
   }

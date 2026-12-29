@@ -174,7 +174,17 @@
     pi: { id: 'pi', name: 'Perfusion index', unit: '%', ev: 'Perfusion Idx', to: 'morphSection', col: 'blue', h: 54, make: (r, t) => epochLane(r, t, 'pi', 2, 0.2) },
     mi: { id: 'mi', name: 'Movement index', unit: '', ev: 'Mean motion idx', to: 'motionCard', col: 'gray', h: 54, make: (r, t) => epochLane(r, t, 'motionIndex', 2, 0.1) },
     mot: { id: 'mot', name: 'Strong movement', unit: '', ev: 'Motion-rejected', to: 'motionCard', col: 'amber', h: 34, make: movementLane },
-    led: { id: 'led', name: 'Light sensors agree', unit: '%', ev: 'LED agreement', to: 'qualitySection', col: 'teal', h: 54, make: (r, t) => epochLane(r, t, 'ledAgreementPct', 0, 50, 100) },
+    led: {
+      id: 'led',
+      name: 'Light sensors agree',
+      unit: '%',
+      ev: 'LED agreement',
+      to: 'qualitySection',
+      col: 'teal',
+      h: 54,
+      note: 'of the pulses that the app kept',
+      make: (r, t) => epochLane(r, t, 'ledAgreementPct', 0, 50, 100)
+    },
     beats: { id: 'beats', name: 'Pulses found', unit: '', ev: 'Coverage', to: 'qualitySection', col: 'blue', h: 54, make: (r, t) => epochLane(r, t, 'beats', 0, 100) }
   };
   const lanes = (...ids) => ids.map((k) => LANES[k]);
@@ -425,14 +435,15 @@
   function bandsCard(r) {
     const f = r.freq || {},
       sum = BANDS.reduce((s, [, k]) => s + (fin(f[k]) ? f[k] : 0), 0);
+    const share = (k) => (f[k] / sum > 0 && f[k] / sum < 0.01 ? 'under 1\u00a0%' : `${((f[k] / sum) * 100).toFixed(0)}\u00a0%`);
     const bar =
       sum > 0
         ? `<div class="pp-bands" role="img" aria-label="Share of each frequency band">${BANDS.map(([n, k, , c]) => {
             const p = (f[k] / sum) * 100;
-            return fin(p) ? `<i class="c-${c}" style="width:${p.toFixed(2)}%">${p >= 9 ? `${n} ${p.toFixed(0)} %` : ''}</i>` : '';
+            return fin(p) ? `<i class="c-${c}" style="width:${p.toFixed(2)}%"><b>${n} ${share(k)}</b></i>` : '';
           }).join('')}</div>`
         : '';
-    const list = BANDS.map(([n, k, t, c]) => [n, n, num(f[k]), 'ms²', t, `<i class="pp-key c-${c}"></i>`]);
+    const list = BANDS.map(([n, k, t, c]) => [n, n, num(f[k]), 'ms²', sum > 0 && fin(f[k]) ? `${t}, ${share(k)}` : t, `<i class="pp-key c-${c}"></i>`]);
     return `<div class="card"><div class="card-h">Frequency bands <span class="st-note">Share of the total power</span></div>${bar}${kv(list)}</div>`;
   }
   function hrvPage(r) {
@@ -568,7 +579,8 @@
           num(r.ledAgreementPct),
           '%',
           !fin(r.ledAgreementPct) ? 'One light sensor only, or no pulses' : fin(r.ledAgree3of3Pct) ? `${num(r.ledAgree3of3Pct)} % with all three` : `${num(voters)} light sensors`,
-          voters === 3 ? 'Two of three' : 'None set'
+          voters === 3 ? 'Two of three' : 'None set',
+          fin(r.ledAgreementPct) ? 'Of the pulses that the app kept' : ''
         ) +
         card(
           'check',
@@ -601,8 +613,8 @@
             !fin(r.ledAgreementPct)
               ? 'The light sensors have no agreement value.'
               : all
-                ? 'The light sensors agree on 100 % of the pulses, rounded' + (holes(r).length ? `, except in the ${holes(r).length === 1 ? 'gap' : 'gaps'}.` : '.')
-                : 'The light sensors do not agree on each pulse.',
+                ? 'The light sensors agree on 100 % of the pulses that the app kept, rounded' + (holes(r).length ? `, except in the ${holes(r).length === 1 ? 'gap' : 'gaps'}.` : '.')
+                : 'The light sensors do not agree on each pulse that the app kept.',
             fin(r.ledAgreementPct) ? 'Measured' : 'No value',
             fin(r.ledAgreementPct) ? 'teal' : 'amber'
           ],
@@ -762,6 +774,7 @@
     setTime: TL.setTime,
     time: TL.time,
     holes,
+    totalSec,
     ends,
     outside,
     epochLane,
