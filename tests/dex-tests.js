@@ -8868,7 +8868,13 @@
         JSON.stringify([unstampedOut.rateBrpm, unstampedOut.nBreaths, unstampedOut.respRateMethod, unstampedOut.respRateReason]),
         '[null,null,null,"chest-stamps-absent"]'
       );
-      T.eq('…and its rate series is empty, with no coverage', JSON.stringify([unstampedOut.rateSeries, unstampedOut.rateCoverage, unstampedOut.rateCoverageReason]), '[[],null,"no-rate-series"]');
+      T.eq(
+        '…and its rate series is empty, with no coverage, for the reason of the rate',
+        JSON.stringify([unstampedOut.rateSeries, unstampedOut.rateCoverage, unstampedOut.rateCoverageReason]),
+        '[[],null,"chest-stamps-absent"]'
+      );
+      T.eq('…so the two reasons of one refusal are one reason', unstampedOut.rateCoverageReason, unstampedOut.respRateReason);
+      T.eq('control: a stream with no effort at all keeps its own coverage reason', [flatEff.rateCoverage, flatEff.rateCoverageReason], [null, 'no-respiratory-effort']);
 
       /* 7 · chestEffortMeasure:1873 — an epoch holding fewer than three samples has no amplitude. */
       var sparse = mk(200, function (i) {
@@ -94005,6 +94011,87 @@
         // (`badgeForLabel(label, fallback !== false)`). So §7.8 is a RENDER-layer defect and is gated at
         // that layer below. Making the registry default fail-closed is the stronger fix but touches all
         // 8 registries and re-bundles the fleet — recorded as a follow-up, not smuggled in here.
+        // #30431: the respiration numbers of the page have a row, and the two that can mislead say what they do not show.
+        T.eq(
+          'the respiration rows · each label finds its row and its grade',
+          ['Rate coverage', 'Rate confidence', 'Steps with a rate', 'Steps with no periodic signal', 'Steps with low confidence', 'Steps with an effort amplitude'].map(function (l) {
+            var id = MR.idForLabel(l);
+            return id + ' ' + (id && MR.REGISTRY[id].evidence);
+          }),
+          ['rateCoverage measured', 'rateConfidence experimental', 'respSteps measured', 'respSteps measured', 'respSteps measured', 'respSteps measured']
+        );
+        T.ok(
+          'the respiration rows · the coverage does not claim a correct rate',
+          /does not say that the rate is correct/.test(MR.REGISTRY.rateCoverage.cite) && /does not say that the rate is correct/.test(MR.REGISTRY.respSteps.cite)
+        );
+        T.ok('the respiration rows · the confidence says that noise can score high', /Noise can also score high/.test(MR.REGISTRY.rateConfidence.cite));
+        T.eq('the respiration rows · more counted steps are not better', MR.REGISTRY.respSteps.goodDirection, 'neutral');
+
+        // #30508: the guide's table of entries with no card, held against the registry. Each function call returns the faults it finds.
+        var guideFaults = function (html) {
+          var out = [],
+            reg = MR.REGISTRY,
+            all = Object.keys(reg),
+            at = html.indexOf('Registry entries with no card</h3>'),
+            end = html.indexOf('</table>', at),
+            keys = [],
+            cards = [];
+          if (at < 0 || end < 0) return ['no table'];
+          html
+            .slice(at, end)
+            .split('<tr>')
+            .forEach(function (row) {
+              var grade = /&#x25C[0-9A-F]; (\w+)<\/span><\/td><\/tr>/.exec(row);
+              (row.match(/<code>\w+<\/code>/g) || []).forEach(function (c) {
+                var k = c.replace(/<\/?code>/g, '');
+                if (!reg[k]) out.push(k + ' is no registry key');
+                else if (!grade || grade[1].toLowerCase() !== reg[k].evidence) out.push(k + ' has the grade ' + (grade && grade[1]) + ', registry ' + reg[k].evidence);
+                if (keys.indexOf(k) >= 0) out.push(k + ' stands two times');
+                keys.push(k);
+              });
+            });
+          (html.match(/<span class="ma">[^<]*<\/span>/g) || []).forEach(function (m) {
+            var id = MR.idForLabel(m.replace(/<[^>]*>/g, ''));
+            if (!id) out.push('a card with no registry row: ' + m);
+            else cards.push(id);
+          });
+          all.forEach(function (k) {
+            if (keys.indexOf(k) >= 0 === cards.indexOf(k) >= 0) out.push(k + (keys.indexOf(k) >= 0 ? ' has a card and a table entry' : ' has no card and no table entry'));
+          });
+          // Each count that the guide writes, with the number it must be.
+          [
+            [/registry holds (\d+) entries/g, all.length],
+            [/of the (\d+) registry entries/g, all.length],
+            [/gives a card to (\d+) of/g, cards.length],
+            [/names the other (\d+)/g, keys.length]
+          ].forEach(function (c) {
+            var hits = html.match(c[0]) || [];
+            if (!hits.length) out.push('no count for ' + c[0]);
+            hits.forEach(function (h) {
+              if (+/\d+/.exec(h)[0] !== c[1]) out.push('"' + h + '", counted ' + c[1]);
+            });
+          });
+          ['It does not say that the rate is correct.', 'Noise can also score high.'].forEach(function (w) {
+            if (html.slice(end, end + 1500).indexOf(w) < 0) out.push('the text below the table lost "' + w + '"');
+          });
+          return out;
+        };
+        var guide = env.docs && env.docs['MotionDex Reference.html'];
+        if (!guide) T.skip('the MotionDex guide is readable here', 'MotionDex Reference.html is not in env.docs');
+        else {
+          T.eq('the guide table · each key, grade and count agrees with the registry', guideFaults(guide).join('; '), '');
+          [
+            ['a wrong grade', /(<code>rateConfidence<\/code>.*?&#x25C)B; Experimental/, '$1F; Measured', /^rateConfidence has the grade Measured/],
+            ['a wrong count in the paragraph', /registry holds \d+ entries/, 'registry holds 47 entries', /^"registry holds 47 entries"/],
+            ['a wrong count in the note above', /of the \d+ registry entries/, 'of the 39 registry entries', /^"of the 39 registry entries"/],
+            ['a lost warning', 'Noise can also score high.', '', /^the text below the table lost "Noise/],
+            ['a lost entry', '<code>madG</code>', '', /madG has no card and no table entry/],
+            ['an unknown key', '<code>madG</code>', '<code>madG</code> <code>madX</code>', /^madX is no registry key/]
+          ].forEach(function (p) {
+            var bad = guide.replace(p[1], p[2]);
+            T.ok('the guide table · control: ' + p[0] + ' is a fault', bad !== guide && p[3].test(guideFaults(bad).join('; ')), guideFaults(bad).join('; '));
+          });
+        }
         var unknown = MR.badgeForLabel('No Such Metric Xyzzy', true);
         T.ok('§7.8 · with the fallback engaged, an UNRESOLVED label yields a badge (never a bare number)', typeof unknown === 'string' && unknown.length > 0, JSON.stringify(unknown));
         T.ok('§7.8 · that fallback is the hollow EXPERIMENTAL disc, not a fabricated higher tier', /ev-experimental/.test(unknown), unknown.slice(0, 80));
@@ -97022,6 +97109,27 @@
       T.ok('BDG-3 · with one list of two the banner prints the count and the missing session', /\d posture-change events are stored\. 1 of the 2 sessions carry no event list/.test(partBan), partBan);
       m1.ganglior_events = [];
       T.ok('BDG-3 · CONTROL · a stored empty list still counts 0', /0 posture-change events are stored\. The export/.test(U.reviewBannerText(D.loadOwnExport(m1))), 'the measured zero is gone');
+      if (typeof U.reviewBannerHtml !== 'function') T.ok('the banner builds its counts with a badge', false, 'reviewBannerHtml is missing');
+      else {
+        var partHtml = U.reviewBannerHtml(part);
+        T.eq(
+          'each count of the banner carries a badge before its sentence',
+          JSON.stringify([
+            /class="ev[^>]*>(?:<[^>]*>|[^<])*?<\/span> The file stores 2 sessions/.test(partHtml),
+            /<\/span> \d posture-change events are stored/.test(partHtml),
+            /<\/span> 1 of the 2 sessions carry/.test(partHtml),
+            (partHtml.match(/class="ev[ -]/g) || []).length
+          ]),
+          JSON.stringify([true, true, true, 3])
+        );
+        T.eq('CONTROL · a banner with no count carries no badge', /class="ev/.test(U.reviewBannerHtml(none)), false);
+        T.ok(
+          'the banner escapes the text that the file stores',
+          /&lt;img/.test(U.reviewBannerHtml({ provenance: { buildHash: '<img src=x>' }, events: [], elements: [1], view: {} })) &&
+            !/<img/.test(U.reviewBannerHtml({ provenance: { buildHash: '<img src=x>' }, events: [], elements: [1], view: {} })),
+          'the stored build stamp reaches the page as markup'
+        );
+      }
       var wb = U.reviewBannerText(wrap);
       T.ok('a wrapper names its session count and the stamp on screen', /stores 3 sessions/.test(wb) && /starts 1970-01-01 00:00\./.test(wb), wb);
       T.eq(
@@ -99952,6 +100060,15 @@
       var back = M.reviewSummary({ recording: {}, motion: gx(RULE + LONG + BAD) }).activity;
       T.eq('MX-3 · a stored export gives the page the same two numbers', [back.blankedEpochs, back.unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 1]);
       T.ok('MX-3 control · a stream with no gap file has no such key', !('unreadableGapRows' in gx(null)));
+      // A gap in an epoch that lost most of its rows blanks no more epoch. The count is 0, so the state of the file decides between 0 and null.
+      var holed = accText
+        .split('\n')
+        .filter(function (l, li) {
+          return li === 0 || li - 1 < hzS * 62 || li - 1 >= hzS * 88;
+        })
+        .join('\n');
+      var IN_HOLE = GOOD.replace(new Date(t0S + 30000).toISOString().replace('Z', ''), new Date(t0S + 70000).toISOString().replace('Z', '')).replace(';30000;', ';5000;');
+      T.eq('MX-3 · one bad row beside a good one that blanks no epoch: a measured 0, and the file stays usable', bk(RULE + IN_HOLE + BAD, holed), [0, null]);
       T.eq('MX-3 F1 control · one bad row beside a good one keeps the count', bk(RULE + GOOD + BAD), bk(RULE + GOOD));
       T.eq('MX-3 F1 control · a sidecar that states its rule and found no run: a measured 0', bk('# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR), [0, null]);
       T.eq(
@@ -127374,6 +127491,276 @@
        it aside and MotionDex reached the Integrator only from a hand-exported JSON. The ACC routes to
        `polar-acc` (signalType 'acc'), a chest frame and an arm frame of one night become ONE MotionDex
        run, and the sidecar/IMU files stay companions, never primaries. ════ */
+    group('MotionDex coverage — a change of the sample rate does not hide a loss', 'motiondex-dsp · signal quality · coverage · absence', function (T) {
+      /* One median step for the whole file expects too few rows in a faster part. 25 Hz with a hole of 3
+         minutes and 50 Hz after it gave 33000 rows of 30001 expected, and the limit of 100 % hid both. */
+      var MD = env.MotionDex;
+      if (!(MD && MD.sqCensus && MD.signalQuality)) {
+        T.ok('the census and the table are in this lane', false, 'MotionDex.sqCensus or signalQuality missing');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 22);
+      // parts: [Hz, seconds]; a Hz of 0 is a hole. keep(i) answers whether row i arrived.
+      var stream = function (parts, keep) {
+        var rows = [],
+          t = 0,
+          at = 0;
+        parts.forEach(function (p) {
+          var n = Math.round(p[0] * p[1]);
+          for (var i = 0; i < n; i++, at++) {
+            var ns = Math.round((t + i / p[0]) * 1e9);
+            if (!keep || at === 0 || keep(at)) rows.push({ relNs: ns, tMs: T0 + ns / 1e6, x: at % 7, y: at % 11, z: 1000 });
+          }
+          t += p[1];
+        });
+        return rows;
+      };
+      var cellOf = function (rows) {
+        var q = MD.sqCensus([{ name: 'chestAcc', rows: rows }], { activity: 'chestAcc', position: 'chestAcc' }, T0);
+        return MD.signalQuality({ sqCensus: q }).channels.chestAcc.coverage;
+      };
+      var cell = function (parts, keep) {
+        return cellOf(stream(parts, keep));
+      };
+      var pct = function (c) {
+        return c.value == null ? c.value : Math.round(c.value * 10) / 10;
+      };
+      var seed = 7;
+      var lose = function (share, from) {
+        seed = 7;
+        return function (i) {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          return i < (from || 0) || seed / 2147483648 >= share;
+        };
+      };
+
+      /* STAMPS THAT ARE NOT EVEN (Petrel #27912). A row with a host stamp only can arrive early or late. The
+         short steps then say nothing about the rate, and a complete stream may not read as a loss.
+         `part` is the largest shift as a share of one step, so no stamp runs backwards. */
+      var uneven = function (parts, part, keep) {
+        var s = 7,
+          rows = stream(parts, keep),
+          out = rows.map(function (r, i) {
+            s = (s + 0x6d2b79f5) | 0;
+            var h = Math.imul(s ^ (s >>> 15), 1 | s);
+            h = (h ^ (h >>> 14)) >>> 0;
+            var gap = i + 1 < rows.length ? rows[i + 1].relNs - r.relNs : 4e7,
+              step = Math.min(gap, 4e7) / 1e6;
+            return { relNs: NaN, tMs: r.tMs + (i ? part * step * ((2 * h) / 4294967296 - 1) : 0), x: r.x, y: r.y, z: r.z };
+          });
+        return cellOf(out);
+      };
+      [0.2, 0.3, 0.4].forEach(function (part) {
+        T.approx('a complete stream with uneven host stamps reads 100 %: shift ' + part, uneven([[25, 1200]], part).value, 100, 0.3);
+      });
+      T.eq('…and one rate keeps one step in the cell', uneven([[25, 1200]], 0.3).stepRangeSec, undefined);
+      /* The limit: uneven steps give no step for a block, so the share keeps the one median of the file. */
+      T.eq(
+        'LIMIT · uneven stamps with a change of the rate keep the one median step',
+        uneven(
+          [
+            [25, 720],
+            [0, 180],
+            [50, 300]
+          ],
+          0.3
+        ).stepRangeSec,
+        undefined
+      );
+
+      /* LATE STAMPS THAT KEEP THEIR ORDER (Tern #28001). After a late stamp the next ones come close
+         together, and the step of a block fell to almost zero: a complete stream read 0 %. */
+      var late = function (hz, meanMs) {
+        var s = 7,
+          at = -1,
+          out = [];
+        for (var i = 0; i < 90000; i++) {
+          s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+          at = Math.max(at + 0.001, (i * 1000) / hz - Math.log((s + 0.5) / 0x7fffffff) * meanMs);
+          out.push({ relNs: NaN, tMs: T0 + at, x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        }
+        return cellOf(out);
+      };
+      T.approx('a complete stream at 25 Hz with a mean delay of 20 ms reads 97 %, and not 0', late(25, 20).value, 97, 0.5);
+      T.approx('a complete stream at 50 Hz with a mean delay of 12 ms reads 95 %, and not 0', late(50, 12).value, 94.7, 0.5);
+      T.approx('a complete stream at 50 Hz with a mean delay of 8 ms reads 99 %, and not 61', late(50, 8).value, 98.6, 0.5);
+      /* A STALL. The rows of `n` instants from row `at` on arrive together at the end, 1 ms apart. From row
+         4000 on, `lost` rows are absent, so a true loss stays in the share. */
+      var stalled = function (at, n, lost, gone, apart) {
+        var out = [];
+        for (var i = 0; i < 6000; i++) {
+          if ((i >= 4000 && i < 4000 + lost) || (i >= at && i < at + (gone || 0))) continue;
+          var ms = i >= at && i < at + n ? (at + n) * 40 - (at + n - i) * (apart || 1) : i * 40;
+          out.push({ relNs: NaN, tMs: T0 + ms, x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        }
+        return cellOf(out);
+      };
+      T.approx('a complete stream with 200 late rows after a stall reads 100 %', stalled(532, 200, 0).value, 100, 0.3);
+      T.approx('…also when the late rows lie across three blocks', stalled(700, 700, 0).value, 100, 0.3);
+      T.approx('…also when the late rows come 8 ms apart, with a true loss of 600 rows', stalled(700, 700, 600, 0, 8).value, 90, 0.5);
+      T.approx('…and a loss of 600 rows beside the stall still reads 90 %', stalled(700, 700, 600).value, 90, 0.5);
+      /* A STALL THAT ALSO LOST ROWS (Petrel #28064). Its rows do not fill its own time, and the share fell
+         to 46 %. The gap of a stall can also be the last step of the block before it (row 768 = 3 x 256). */
+      T.approx('a stall whose gap lies in the block before reads 100 %', stalled(768, 200, 0).value, 100, 0.3);
+      T.eq(
+        'a change from 25 to 208 Hz beside a hole stays a change of the rate',
+        pct(
+          cell([
+            [25, 720],
+            [0, 180],
+            [208, 300]
+          ])
+        ),
+        79.3
+      );
+      T.approx('a stall of 700 rows that lost 70 of them reads 99 %, and not 46', stalled(700, 700, 0, 70).value, 98.8, 0.3);
+      T.approx('…and a stall of 1,500 rows that lost 100 reads 98 %, and not 28', stalled(700, 1500, 0, 100).value, 98.3, 0.3);
+      var lateThenHole = function (n) {
+        var s = 11,
+          at = -1,
+          out = [];
+        var next = function () {
+          s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+          return (s + 0.5) / 0x7fffffff;
+        };
+        for (var i = 0; i < 12000; i++) {
+          var ms = i * 40 + (i >= 5220 + n ? 60000 : 0);
+          if (i >= 5120 && i < 5120 + n) {
+            if (next() < 0.05) continue;
+            ms -= Math.log(next()) * 20;
+          }
+          at = Math.max(at + 0.001, ms);
+          out.push({ relNs: NaN, tMs: T0 + at, x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        }
+        return cellOf(out).value - (100 * out.length) / 13500;
+      };
+      [256, 512, 768].forEach(function (n) {
+        T.approx(n + ' late rows in order with a loss of 5 %, and then a hole of 60 s, read the true share', lateThenHole(n), 0, 0.5);
+      });
+      /* A BURST AT THE START (Petrel #28134): the first `n` rows arrive together, and 60 s are absent from row `at`. */
+      [
+        [300, 700],
+        [100, 350]
+      ].forEach(function (c) {
+        var out = [];
+        for (var i = 0; i < 12000; i++) out.push({ relNs: NaN, tMs: T0 + (i < c[0] ? c[0] * 40 - (c[0] - i) : i * 40) + (i >= c[1] ? 60000 : 0), x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        T.approx('a burst of ' + c[0] + ' rows at the start and a hole at row ' + c[1] + ' read 89 %, and not 28', cellOf(out).value, 88.9, 0.3);
+      });
+      /* An uneven stretch of 768 rows at 25 Hz, `back` even rows, a hole of 180 s, and then 50 Hz. */
+      var unevenThenFaster = function (back) {
+        var s = 7,
+          slow = 5888 + back,
+          out = [];
+        for (var i = 0; i < slow + 12000; i++) {
+          var ms = i < slow ? i * 40 : slow * 40 + 180000 + (i - slow) * 20;
+          if (i >= 5120 && i < 5888) {
+            s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+            ms += ((s + 0.5) / 0x7fffffff - 0.5) * 24;
+          }
+          out.push({ relNs: NaN, tMs: T0 + ms, x: (i * 7) % 13, y: (i * 11) % 17, z: 1000 });
+        }
+        return cellOf(out);
+      };
+      T.approx('an uneven stretch inside the slow part hides no hole before the fast part: 73 %, and not 54', unevenThenFaster(768).value, 73.4, 0.3);
+      T.eq('LIMIT · an uneven stretch at the change of the rate keeps the one median step', unevenThenFaster(0).stepRangeSec, undefined);
+
+      var hole = cell([
+        [25, 720],
+        [0, 180],
+        [50, 300]
+      ]);
+      T.eq('a hole between a slow and a fast part expects half its rows at each rate', [hole.stamps, hole.expected], [33000, 39750]);
+      T.eq('…so the share is 83 %, and not 100', pct(hole), 83);
+      T.approx('…and the cell names the two steps', hole.stepRangeSec && hole.stepRangeSec.lo * hole.stepRangeSec.hi, 0.02 * 0.04, 1e-6);
+      T.eq(
+        'a hole inside the slow part expects its rows at the slow rate',
+        cell([
+          [25, 300],
+          [0, 180],
+          [25, 420],
+          [50, 300]
+        ]).expected,
+        37500
+      );
+      [
+        ['50 Hz and then 25 Hz', [50, 25]],
+        ['50 Hz and then 35 Hz', [50, 35]],
+        ['25 Hz, 50 Hz and 25 Hz', [25, 50, 25]]
+      ].forEach(function (c) {
+        T.eq(
+          'a change with no loss reads 100 %: ' + c[0],
+          pct(
+            cell(
+              c[1].map(function (hz) {
+                return [hz, 400];
+              })
+            )
+          ),
+          100
+        );
+      });
+      T.approx(
+        'a random loss of 30 % shows across a change of the rate',
+        cell(
+          [
+            [25, 600],
+            [50, 600]
+          ],
+          lose(0.3)
+        ).value,
+        70,
+        1.5
+      );
+      T.approx('a random loss of 60 % in one half shows, and does not read as a slower rate', cell([[25, 1200]], lose(0.6, 15000)).value, 70, 1.5);
+      T.approx('a random loss of 60 % over the whole file shows', cell([[25, 1200]], lose(0.6)).value, 40, 1.5);
+
+      var one = cell([
+        [25, 720],
+        [0, 180],
+        [25, 300]
+      ]);
+      T.eq('control: one rate with a hole keeps its count, its share and its keys', [one.stamps, one.expected, pct(one), 'stepRangeSec' in one], [25500, 30000, 85, false]);
+      T.approx('control: one rate with a random loss of 30 % still shows it', cell([[25, 1200]], lose(0.3)).value, 70, 1.5);
+
+      // Too short for two blocks, so one step stands for the file, and the excess has a name.
+      var few = cell([
+        [25, 10],
+        [50, 5]
+      ]);
+      T.eq('a short stream with more rows than expected has no share', [few.value, few.stamps > few.expected], [null, true]);
+      T.ok('…and the reason names the excess', /^more-rows-than-expected: /.test(few.reason || ''), JSON.stringify(few));
+    });
+
+    group('A motion file whose name does not say Polar has no vendor', 'polar-acc · signal-adapters · absence · provenance', function (T) {
+      var SA = env.SignalAdapters,
+        MD = env.MotionDex;
+      if (!(SA && SA.byId && SA.byId('polar-acc') && MD && MD.parseSensorXYZ)) {
+        T.ok('the adapter and MotionDex are in this lane', false, 'polar-acc or MotionDex missing');
+        return;
+      }
+      var lines = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+      for (var i = 0; i < 26 * 60; i++)
+        lines.push(new Date(Date.UTC(2026, 5, 10, 22) + Math.round((i * 1000) / 26)).toISOString().slice(0, 23) + ';' + Math.round((i * 1e9) / 26) + ';' + (i % 9) + ';40;1000');
+      var text = lines.join('\n') + '\n';
+      var read = function (name) {
+        var hit = SA.detectAdapters({ name: name }, text.slice(0, 4096))[0];
+        var f = SA.runAdapter(hit.adapter, text, { files: [name], parseSensorXYZ: MD.parseSensorXYZ });
+        return { id: hit.id, routeVendor: hit.vendor, usable: f.usable, vendor: f.provenance.vendor, device: f.provenance.device, warn: f.provenance.warnings.join(' '), site: f.site };
+      };
+      var bare = read('strap_ACC.csv');
+      T.eq('the file still routes to MotionDex and is read', [bare.id, bare.usable], ['polar-acc', true]);
+      T.eq('…its vendor and its device are unknown, in the frame and in the route', [bare.vendor, bare.device, bare.routeVendor], [null, null, null]);
+      T.ok('…and a warning says so', /vendor and the device are unknown/.test(bare.warn), bare.warn);
+      [
+        ['Polar_H10_AAAA_20260617_010000_ACC.txt', 'H10', 'chest'],
+        ['Polar_Sense_BBBB_20260617_010000_ACC.txt', 'Verity Sense', 'arm']
+      ].forEach(function (c) {
+        var r = read(c[0]);
+        T.eq('control: ' + c[0] + ' keeps its names and its site', [r.vendor, r.routeVendor, r.device, r.site], ['Polar (Polar Sensor Logger)', 'Polar (Polar Sensor Logger)', c[1], c[2]]);
+        T.eq('control: …with no warning on its name', /unknown/.test(r.warn), false);
+      });
+    });
+
     group('ACC routes to MotionDex — polar-acc adapter, chest + arm pairing, one MotionDex export', 'polar-acc · signal-orchestrate · motiondex-dsp', function (T) {
       var SA = env.SignalAdapters,
         SF = env.SignalFrame,
@@ -174228,7 +174615,7 @@
           var _mxProv = null;
           if (!_mxAbsent.length) {
             try {
-              _mxProv = new Function(_mxParts.join('\n') + '\nreturn _mxProvenanceNote;')();
+              _mxProv = new Function('function evBadge(l) { return "<i>" + l + "</i>"; }\n' + _mxParts.join('\n') + '\nreturn _mxProvenanceNote;')();
             } catch (_e2) {
               _mxProv = null;
             }
@@ -174265,6 +174652,21 @@
             var _mxSays = function (html) {
               return [html.indexOf('is a minimum') >= 0, html.indexOf('no count of blanked epochs') >= 0];
             };
+            var _mxOut = [_mxGap({ blankedEpochs: null }, { usable: false, reason: 'sidecar-outside-record' }), _mxGap({ blankedEpochs: null, blankedEpochsReason: 'sidecar-outside-record' })];
+            T.eq(
+              'D17 §MX · a gap file outside the recording: live and stored, the note says so, claims no gap in the signal, and has no count',
+              _mxOut.map(function (h) {
+                return [h.indexOf('outside this recording') >= 0, h.indexOf('stay in the signal') >= 0].concat(_mxSays(h));
+              }),
+              [
+                [true, false, false, true],
+                [true, false, false, true]
+              ]
+            );
+            T.ok(
+              'D17 §MX control · an unreadable gap file of this recording still says that the gaps stay in the signal',
+              _mxGap({ blankedEpochs: null }, { usable: false, reason: 'sidecar-rows-unreadable' }).indexOf('stay in the signal') >= 0
+            );
             T.eq('D17 §MX · no readable gap row: the note says that the page has no count', _mxSays(_mxGap({ blankedEpochs: null }, { usable: false, reason: 'sidecar-rows-unreadable' })), [
               false,
               true
@@ -206766,13 +207168,34 @@
         }
         return '';
       };
-      var note = new Function(['esc', 'mxNote', 'mxSpan', 'num', '_mxProvenanceNote'].map(lift).join('\n') + '\nreturn _mxProvenanceNote;')();
+      var note = new Function('function evBadge(l) { return "<i>" + l + "</i>"; }\n' + ['esc', 'mxNote', 'mxSpan', 'num', '_mxProvenanceNote'].map(lift).join('\n') + '\nreturn _mxProvenanceNote;')();
       var said = note(mixed);
       T.ok(
         'the page names the stream, the token and the time',
         /Device counter lost time · acc/.test(said) && said.indexOf('counter-lost-time') >= 0 && /for 4 min that/.test(said),
         said.slice(0, 400)
       );
+      /* Row 2026-12-25-motiondex-prints-parser-and-event-counts-with-no-badge. */
+      var graded = note({ clockResyncs: 2, seams: { seams: 3, placed: 1 }, counterLoss: [{ stream: 'acc', lostMs: 240000 }], activity: { hzRange: { lo: 25, hi: 50 }, blankedEpochs: 4 } });
+      var labels = (graded.match(/<i>[^<]*<\/i> /g) || []).map(function (x) {
+        return x.slice(3, -5);
+      });
+      T.eq(
+        'each note with a number carries a badge before its label',
+        JSON.stringify(labels),
+        JSON.stringify(['Recorded seams', 'Lost device-counter time', 'Sample rate range', 'Device-clock steps', 'Blanked epochs'])
+      );
+      T.eq('CONTROL · a note with no number carries none', /<i>/.test(note({ position: { reason: 'unit-unknown' }, activity: { reason: 'unit-unknown' } })), false);
+      var RG = env.MotionRegistry;
+      if (!RG || typeof RG.badgeForLabel !== 'function') T.skip('the registry grades each label', 'MotionRegistry is not loaded in this lane');
+      else
+        T.eq(
+          'the registry has an entry for each label, so no badge is a fallback',
+          labels.concat(['Stored sessions', 'Stored posture-change events']).filter(function (l) {
+            return !RG.badgeForLabel(l, false);
+          }),
+          []
+        );
       T.ok('the page names a changed rate', /Sample rate changed · 25\.0 to 50\.0 Hz/.test(note({ activity: act, seams: { seams: 0 } })), note({ activity: act, seams: { seams: 0 } }).slice(0, 300));
     });
 
