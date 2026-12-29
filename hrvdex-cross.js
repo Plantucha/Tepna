@@ -390,6 +390,13 @@
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
+    /* A LABEL NEEDS A MEASURED ORDER. Items with one stamp, or with no stamp, stand in the order of
+       arrival, so a trend label and a change between the halves describe the list and not the nights.
+       The envelope refuses both (`_shapeMetric`). The engine gives the same refusal here, because the
+       fallback arm and two pages read this answer with no envelope between. tau, p and the slope per
+       recording stay, and `slopeBasis` names their axis. */
+    const noOrder = n >= MK_MIN_N && slopeBasis !== 'day';
+    if (noOrder) trendLabel = 'insufficient';
     return {
       n,
       mean: r2(m),
@@ -412,8 +419,9 @@
       zSaturated,
       baselineMean,
       baselineSd,
-      deltaHalves: boot.delta,
-      ci: boot.ci,
+      deltaHalves: noOrder ? null : boot.delta,
+      ci: noOrder ? null : boot.ci,
+      ...(noOrder ? { trendLabelReason: haveT ? 'no-day-rate' : 'undated-item' } : {}),
       trendLabel
     };
   }

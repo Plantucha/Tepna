@@ -3776,6 +3776,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         tau: M.trend.mannKendall.tau,
         p: M.trend.mannKendall.p,
         trendLabel: M.trend.label,
+        trendLabelReason: M.trend.labelReason,
         zLatest: M.baseline.zLatest,
         zSaturated: !!M.baseline.zSaturated
       };
@@ -3826,7 +3827,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         '<td><span class="cn-trend ' +
         tCol(st.trendLabel) +
         '">' +
-        st.trendLabel +
+        (window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel) +
         '</span></td>' +
         '<td class="mono"><span class="cn-z ' +
         zCol +
