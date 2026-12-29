@@ -2333,3 +2333,209 @@ def test_a_night_stamps_its_switch_at_the_minute_its_writer_wrote(tmp_path, monk
     w.close()
     ep = nightqc.arrival_quality(str(tmp_path))[0]["device_epoch"]
     assert (ep["switched_to"], ep["switched_at"]) == ("plausible", "22:00"), ep
+
+
+# ── F4 of read 15: a sidecar that stops AFTER its first row (two polls) ─────────────────────────────
+
+
+def _polar(rows_ecg, arr, **more):
+    return {"connected": True, "rows_0": rows_ecg, "arrival_rows": arr, **more}
+
+
+def test_canary_fires_when_samples_grow_and_the_sidecar_does_not():
+    import alerts
+
+    got = alerts.arrival_canary({}, {"Polar H10": _polar(1500, 40)}, {"Polar H10": (1000, 40)})
+    assert got == ["Polar H10 — writing samples but the arrival sidecar stopped at 40 rows"], got
+
+
+def test_canary_fires_on_one_more_sample_row():
+    import alerts
+
+    got = alerts.arrival_canary({}, {"Polar H10": _polar(1001, 40)}, {"Polar H10": (1000, 40)})
+    assert len(got) == 1 and "stopped at 40 rows" in got[0], got
+
+
+def test_canary_is_silent_when_the_sidecar_grows_with_the_samples():
+    import alerts
+
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(1500, 41)}, {"Polar H10": (1000, 40)}) == []
+
+
+def test_canary_is_silent_when_the_samples_do_not_grow():
+    import alerts
+
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(1000, 40)}, {"Polar H10": (1000, 40)}) == []
+
+
+def test_canary_reads_a_lower_count_as_a_new_session():
+    import alerts
+
+    prev = {"Polar H10": (1000, 40)}
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(200, 40)}, prev) == []
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(1500, 3)}, prev) == []
+
+
+def test_canary_needs_the_poll_before_for_the_second_test():
+    import alerts
+
+    live = {"Polar H10": _polar(1500, 40)}
+    assert alerts.arrival_canary({}, live) == []
+    assert alerts.arrival_canary({}, live, {}) == []
+    assert alerts.arrival_canary({}, live, {"Other": (1000, 40)}) == []
+    assert alerts.arrival_canary({}, live, {"Polar H10": (None, 40)}) == []
+    assert alerts.arrival_canary({}, live, {"Polar H10": (1000, None)}) == []
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(1500, None)}, {"Polar H10": (1000, 40)}) == []
+    assert alerts.arrival_canary({}, {"COOSPO": {"connected": True}}, {"COOSPO": (1000, 40)}) == []
+
+
+def test_canary_gives_one_message_for_a_sidecar_with_no_rows_at_two_polls():
+    import alerts
+
+    got = alerts.arrival_canary({}, {"Polar H10": _polar(1500, 0)}, {"Polar H10": (1000, 0)})
+    assert got == ["Polar H10 — writing samples but the arrival sidecar has no rows"], got
+
+
+def test_canary_keeps_scanning_after_a_device_with_no_poll_before():
+    import alerts
+
+    live = {"Ring": {"connected": True, "rows": 9, "arrival_rows": 9}, "Polar H10": _polar(1500, 40)}
+    got = alerts.arrival_canary({}, live, {"Polar H10": (1000, 40)})
+    assert len(got) == 1 and got[0].startswith("Polar H10"), got
+
+
+def test_canary_reads_the_stream_rows_of_a_polar_device():
+    """A Polar status holds `rows_<measurement number>` and no `rows`, so the first test read no samples."""
+    import alerts
+
+    got = alerts.arrival_canary({}, {"Polar H10": _polar(500, 0, rows_2=10)})
+    assert got == ["Polar H10 — writing samples but the arrival sidecar has no rows"], got
+
+
+def test_sample_rows_adds_the_sample_counts_only():
+    import alerts
+
+    st = {"rows": 5, "rows_0": 2, "rows_lost": 9, "arrival_rows": 7, "rows_x": 4, "rows_1": True, "rows_2": -1, 3: 1}
+    assert alerts.sample_rows(st) == 7
+    assert alerts.sample_rows({"rows_lost": 9, "arrival_rows": 7}) is None
+    assert alerts.sample_rows({"rows": 0}) == 0
+    assert alerts.sample_rows({"rows": 2.0, "rows_": 4}) is None
+
+
+def test_arrival_snapshot_holds_the_connected_devices_only():
+    import alerts
+
+    live = {
+        "Polar H10": _polar(1500, 40, rows_2=10),
+        "Ring": {"connected": True, "rows": 9, "arrival_rows": True},
+        "Down": {"connected": False, "rows": 4, "arrival_rows": 4},
+        "Unknown": None,
+        "Bad": "connected",
+    }
+    assert alerts.arrival_snapshot(live) == {"Polar H10": (1510, 40), "Ring": (9, None)}
+    assert alerts.arrival_snapshot(None) == {}
+
+
+def _two_streams(ecg, ecg_arr, acc, acc_arr):
+    return {
+        "connected": True,
+        "rows_0": ecg,
+        "arrival_rows_0": ecg_arr,
+        "rows_2": acc,
+        "arrival_rows_2": acc_arr,
+        "arrival_rows": ecg_arr + acc_arr,
+    }
+
+
+def test_canary_finds_a_stop_of_one_stream_while_a_second_stream_adds_rows():
+    import alerts
+
+    prev = alerts.arrival_snapshot({"H10": _two_streams(1000, 40, 500, 20)})
+    live = {"H10": _two_streams(2000, 80, 600, 20)}
+    got = alerts.arrival_canary({}, live, prev)
+    assert got == ["H10 — writing ACC samples but its arrival sidecar stopped at 20 rows"], got
+
+
+def test_canary_finds_one_stream_with_no_sidecar_row_at_the_first_poll():
+    import alerts
+
+    got = alerts.arrival_canary({}, {"H10": _two_streams(1000, 40, 500, 0)})
+    assert got == ["H10 — writing ACC samples but its arrival sidecar has no rows"], got
+
+
+def test_canary_names_each_stream_that_stopped_while_a_third_adds_rows():
+    import alerts
+
+    prev = alerts.arrival_snapshot({"S": {**_two_streams(10, 4, 10, 5), "rows_1": 7, "arrival_rows_1": 1}})
+    live = {"S": {**_two_streams(20, 4, 20, 5), "rows_1": 9, "arrival_rows_1": 3, "arrival_rows": 12}}
+    assert alerts.arrival_canary({}, live, prev) == [
+        "S — writing ECG samples but its arrival sidecar stopped at 4 rows",
+        "S — writing ACC samples but its arrival sidecar stopped at 5 rows",
+    ]
+
+
+def test_canary_gives_one_message_when_the_whole_sidecar_stops_and_still_reads_the_next_device():
+    import alerts
+
+    before = {"H10": _two_streams(1000, 40, 500, 20), "Sense": _two_streams(1000, 40, 500, 20)}
+    live = {"H10": _two_streams(2000, 40, 600, 20), "Sense": _two_streams(2000, 80, 600, 20)}
+    assert alerts.arrival_canary({}, live, alerts.arrival_snapshot(before)) == [
+        "H10 — writing samples but the arrival sidecar stopped at 60 rows",
+        "Sense — writing ACC samples but its arrival sidecar stopped at 20 rows",
+    ]
+
+
+def test_canary_is_silent_for_streams_that_add_rows_pause_or_start_again():
+    import alerts
+
+    prev = alerts.arrival_snapshot({"H10": _two_streams(1000, 40, 500, 20)})
+    for acc, acc_arr in ((600, 21), (500, 20), (30, 2)):
+        live = {"H10": _two_streams(2000, 80, acc, acc_arr)}
+        assert alerts.arrival_canary({}, live, prev) == [], (acc, acc_arr)
+
+
+def test_canary_is_silent_for_a_stream_with_no_sample_row_yet():
+    import alerts
+
+    assert alerts.arrival_canary({}, {"H10": _two_streams(1000, 40, 0, 0)}) == []
+    assert alerts.arrival_canary({}, {"H10": _two_streams(0, 0, 0, 0)}) == []
+
+
+def test_canary_reads_no_stop_from_a_count_that_is_absent():
+    import alerts
+
+    prev = {"H10": (1000, 40), "Ring": (1000, None)}
+    live = {"H10": {"connected": True, "arrival_rows": 40}, "Ring": {"connected": True, "rows": 1500}}
+    assert alerts.arrival_canary({}, live, prev) == []
+
+
+def test_a_stream_that_the_measurement_table_does_not_hold_keeps_its_number():
+    import alerts
+
+    st = {"connected": True, "rows_77": 5, "arrival_rows_77": 0, "rows_x": 5, "arrival_rows_x": 0}
+    assert alerts.arrival_canary({}, {"D": {**st, "arrival_rows": 9}}) == [
+        "D — writing 77 samples but its arrival sidecar has no rows",
+        "D — writing x samples but its arrival sidecar has no rows",
+    ]
+
+
+def test_arrival_snapshot_holds_each_stream_beside_its_device():
+    import alerts
+
+    live = {"H10": {**_two_streams(1000, 40, 500, 20), 3: "no text key", "arrival_rows_1": True}}
+    assert alerts.arrival_snapshot(live) == {
+        "H10": (1500, 60),
+        ("H10", "0"): (1000, 40),
+        ("H10", "2"): (500, 20),
+        ("H10", "1"): (None, None),
+    }
+
+
+def test_the_writer_counts_each_measurement_and_a_refused_row_counts_nowhere(tmp_path):
+    w = PmdArrivalLogWriter(str(tmp_path / "a.csv"), fsync=False)
+    for meas in ("ecg", "acc", "ecg"):
+        w.write(_dt.datetime(2026, 8, 11, 22, 0, 0), "H10", meas, 1, 2, 3)
+    assert (w.rows, w.rows_by) == (3, {"ecg": 2, "acc": 1})
+    w._fh.close()  # a write that does not land
+    w.write(_dt.datetime(2026, 8, 11, 22, 0, 1), "H10", "acc", 1, 2, 3)
+    assert (w.rows, w.rows_by) == (3, {"ecg": 2, "acc": 1})

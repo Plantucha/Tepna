@@ -274,6 +274,24 @@ def test_TWO_closing_rows_in_one_file_lost_their_SUM(tmp_path):
     assert loss_audit.stall_rows(night)["dropped_past_cap"] == 9
 
 
+def test_each_CAPPED_RUN_of_a_night_owes_its_own_closing_row(tmp_path):
+    """A daemon that starts again in the same night appends to the file. A run with a hard stop at the cap
+    lost an unknown count, and the closing row of the other run gave its own count as the full loss."""
+    cap, end = _row(capped=True, dropped_before=0), _row(capped=True, closes_cap=True, dropped_before=7)
+    runs = {
+        "2026-09-01": ([cap, end, _row(), cap], None),
+        "2026-09-02": ([cap, _row(), cap, end], None),
+        "2026-09-03": ([cap, end, _row(), cap, end], 14),
+        "2026-09-04": ([cap, end, _row()], 7),
+        "2026-09-05": ([cap, _row()], None),
+    }
+    got = {}
+    for name, (rows, _) in runs.items():
+        _jsonl(str(tmp_path / name), *rows)
+        got[name] = loss_audit.stall_rows(str(tmp_path / name))["dropped_past_cap"]
+    assert got == {name: want for name, (_, want) in runs.items()}
+
+
 def test_WXT13_an_UNCAPPED_file_keeps_its_count(tmp_path):
     night = str(tmp_path / "2026-09-25")
     _jsonl(night, _row(dropped_before=0), _row(dropped_before=0))

@@ -58,6 +58,7 @@ def test_more_bytes_than_declared_is_not_called_PARTIAL():
 def test_a_declared_count_that_is_not_a_whole_number_decides_nothing(declared):
     ev = o2.assemble_dat(_row(records=1200), trailer=dict(_TRAILER, total_seconds=declared))
     assert ev.completeness == ae.COMPLETE
+    assert ev.expected_sample_count == ae.UNKNOWN
 
 
 def test_a_size_that_is_a_flag_decides_nothing():
@@ -73,6 +74,23 @@ def test_a_trailer_that_declares_no_record_over_an_empty_body_is_COMPLETE():
 def test_the_observed_duration_still_decides_first():
     ev = o2.assemble_dat(_row(), trailer=_TRAILER, observed_duration_s=DECLARED + 600)
     assert ev.completeness == ae.PARTIAL and ev.duration_check.agrees is False
+
+
+@pytest.mark.parametrize(
+    "longer_s, word, agrees",
+    [
+        (600, ae.COMPLETE, False),
+        (2, ae.COMPLETE, False),
+        (1, ae.COMPLETE, True),
+        (-1, ae.COMPLETE, True),
+        (-2, ae.PARTIAL, False),
+    ],
+)
+def test_only_a_file_SHORTER_than_the_observed_session_is_partial(longer_s, word, agrees):
+    """A file that is longer lost nothing: the live path saw only a part of the session. The difference and
+    its sign stay in `duration_check`."""
+    ev = o2.assemble_dat(_row(), trailer=_TRAILER, observed_duration_s=DECLARED - longer_s)
+    assert (ev.completeness, ev.duration_check.agrees, ev.duration_check.delta_s) == (word, agrees, longer_s)
 
 
 # ── A2: no trailer was read ────────────────────────────────────────────────────────────────────────

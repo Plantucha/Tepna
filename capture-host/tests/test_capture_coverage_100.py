@@ -3407,3 +3407,28 @@ def test_a_RESUMED_set_that_receives_nothing_is_KEPT_not_discarded(tmp_path, mon
         "appended to bytes it did not write, then discarded the whole file on teardown"
     )
     assert open(seeded).read().startswith(prior), "the earlier session's bytes must be intact"
+
+
+def test_a_sidecar_that_STOPS_between_two_polls_warns_once(tmp_path, monkeypatch, caplog):
+    """F4 of read 15: the sample rows grow at each poll and the sidecar stays at 40 rows.
+
+    The status has the keys of a Polar device (`rows_0`, no `rows`). The poller keeps the counts of the
+    poll before, so the second poll finds the stop and each later poll gives the same message."""
+    os.makedirs(str(tmp_path / "captures" / "2026-08-14"), exist_ok=True)
+    monkeypatch.setattr(capture, "_current_night", lambda captures, settle: "2026-08-14")
+    st = {"connected": True, "charging": False, "rows_0": 1000, "arrival_rows": 40}
+    capture.STATUS["devices"]["H10"] = st
+
+    def summarize(night, devices):
+        st["rows_0"] += 500
+        return {"night": "2026-08-14", "missing": [], "devices": []}
+
+    monkeypatch.setattr(capture.nightqc, "summarize", summarize)
+    _stop_after(monkeypatch, 4)
+    cfg = {"qc": {"poll_sec": 1, "frozen_after_sec": 600}, "devices": []}
+    with caplog.at_level("WARNING"):
+        _run(capture.qc_poller(cfg, str(tmp_path), None))
+    dead = [r.getMessage() for r in caplog.records if "arrival sidecar" in r.getMessage()]
+    capture.STATUS["devices"].pop("H10", None)
+    assert st["rows_0"] >= 2500, "the poller must run three polls or more for this test"
+    assert len(dead) == 1 and "H10" in dead[0] and "stopped at 40 rows" in dead[0], dead
