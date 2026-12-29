@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4c7c886305d0" data-compute-hash="647948bedcee"><head>
+<html lang="en" data-manifest-hash="82eeaa6ceb67" data-compute-hash="b2b9baa0cc46"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3+e/xVCqOhQvCPYqCI4zJbKbW2VEAdYXU7/mI3c9+E8=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-YLonU/a/1XcPee1+Uswe5PQZ353W2nKTRszqDm/GfQQ=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-smgrn6pgzBohlyZF2RPOltAlNN/+yyFeenK46zKTQl4=' 'sha256-yLHqPI7JAtj8Xib4dRv1y8+8lVrgA/9HdcTmhbgdUlU='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5JXvTnuKeXMSUi7eu4+iYQtldUbXqcrtvHYCqpYGTbE=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-YLonU/a/1XcPee1+Uswe5PQZ353W2nKTRszqDm/GfQQ=' 'sha256-b6/0oPx2HgCrw7uzfSKEg/axEXTJpJNKFp+fKzdwky8=' 'sha256-gQVRrE73H0K+pJobsqtPgwSu/WPV8ZlpMSJNqVsETAc=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v5.1.0</title>
@@ -9639,6 +9639,7 @@ function adaptEnvelopeNode(json, node, filename) {
     summary.rmssdEpochMedian = _ht.rmssd != null ? _ht.rmssd : null;
     // body-position / posture series (ACC) → array of {tMs, pos}
     summary.posture = _ecgPostureSeries(json, t0Ms);
+    summary.postureGrid = _postureGrid(json, node, t0Ms);
     // T2: single-signal sleep-stage fractions for cross-node consistency checking.
     // (Absent when staging was suppressed for an ambulatory recording — never folded as 0.)
     if (!_sleepSuppressed && json.sleep && json.sleep.stageMinutes && json.sleep.totalSleepMin > 0) {
@@ -9855,6 +9856,7 @@ function adaptEnvelopeNode(json, node, filename) {
     // ECGDex chest-ACC is present. Tagged via postureSource so the fusion down-weights it.
     if (node === 'PpgDex') {
       summary.posture = _ecgPostureSeries(json, t0Ms);
+      summary.postureGrid = _postureGrid(json, node, t0Ms);
       summary.postureSource = 'limb-acc';
       // OXYDEX-PULSE-RESOURCING §Phase 2: the optical site + the WAVEFORM-derived pulse HR. Only a
       // `site:'finger'` PpgDex export is the O2Ring's own pleth — the honest leg fusePulseCrossCheck
@@ -9991,6 +9993,7 @@ function adaptEnvelopeNode(json, node, filename) {
     // (§1.2. This previously called _ecgPostureSeries, which reads json.acc / json.timeseries.acc —
     // fields a MotionDex export does not carry — so it silently produced an empty series.)
     summary.posture = _motionPostureSeries(json, t0Ms);
+    summary.postureGrid = _postureGrid(json, node, t0Ms);
     if (summary.posture && summary.posture.length) summary.postureSource = 'motion-acc';
   }
   // TCH (INTEGRATOR-THREE-CORNERED-HAT §1): carry the per-epoch HRV/HR SERIES so the
@@ -10664,6 +10667,37 @@ function _ecgPostureSeries(json, t0Ms) {
     return a.tMs - b.tMs;
   });
   return out;
+}
+
+/* THE TIME IN EACH POSITION (#29778). `summary.posture` holds points for a nearest-point lookup and holds
+   a label for up to 60 minutes, so no hours can come from it. This list holds only the spans that the node
+   measured: the 5-minute epochs of ECGDex and PpgDex, and `motion.postureRuns` of MotionDex. A span with no
+   label counts as no position. `mount` is what the node wrote, and null when it wrote nothing. `oldAxis` is
+   true for a chest or motion export with no axis rule 2; PpgDex has its own rule and never had that fault. */
+var _POSTURE_EPOCH_MS = 300000;
+function _postureGrid(json, node, t0Ms) {
+  var at = (node === 'MotionDex' ? json && json.motion : json && json.timeseries) || {};
+  var out = {
+    oldAxis: node !== 'PpgDex' && at.postureRule !== POSRATE_AXIS_RULE,
+    mount: typeof at.postureMount === 'string' && at.postureMount ? at.postureMount : null,
+    spans: /** @type {any[]} */ ([])
+  };
+  function add(startMs, endMs, pos, reason) {
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || !(endMs > startMs)) return;
+    out.spans.push({ startMs: startMs, endMs: endMs, pos: _postureWord(pos == null ? 'unknown' : pos, reason) });
+  }
+  if (node === 'MotionDex') {
+    (Array.isArray(at.postureRuns) ? at.postureRuns : []).forEach(function (r) {
+      if (r) add(r.startMs, r.endMs, r.pos, r.reason);
+    });
+  } else {
+    (Array.isArray(at.epochs) ? at.epochs : []).forEach(function (e) {
+      if (!e || !e.position) return;
+      var start = Number.isFinite(e.tMs) ? e.tMs : t0Ms != null && Number.isFinite(e.tMin) ? t0Ms + e.tMin * 60000 : null;
+      if (start != null) add(start, start + _POSTURE_EPOCH_MS, e.position, e.positionReason);
+    });
+  }
+  return out.spans.length ? out : null;
 }
 
 /* OxyDex summary export = ARRAY of nights. Each night → its own NodeRec.
@@ -12785,6 +12819,253 @@ function _postureClass(pos) {
   return 'unrecognised';
 }
 
+/* ── THE RATE IN EACH POSITION (#29778, limits #29804 and #29805) ───────────────────────────────────
+   The share of the events that are supine cannot show a position effect: a person who lies on the back all
+   night has a share of 1. So the finding compares events PER HOUR on the back with events per hour in the
+   other lying positions, inside the hours that both sources of the events cover.
+   Sources: 15 minutes in each group, PMC9435326 · 10 % of the time and the ratio of 2 (Cartwright),
+   PMC4850175. The spread from 30-minute blocks and the 95 % range are choices of this suite. */
+var POSRATE_MIN_GROUP_MS = 15 * 60000;
+var POSRATE_MIN_SHARE = 0.1;
+var POSRATE_RATIO = 2;
+var POSRATE_BLOCK_MS = 30 * 60000;
+var POSRATE_MIN_DF = 3;
+var POSRATE_AXIS_RULE = 2;
+var POSRATE_MOUNT = 'h10-strap';
+
+function _lnGamma(x) {
+  var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.001208650973866179, -0.000005395239384953];
+  var t = x + 5.5 - (x + 0.5) * Math.log(x + 5.5),
+    sum = 1.000000000190015;
+  for (var i = 0; i < 6; i++) sum += c[i] / (x + 1 + i);
+  return -t + Math.log((2.5066282746310005 * sum) / x);
+}
+/* The regularized incomplete beta function (Lentz continued fraction). */
+function _betaCdf(x, a, b) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  if (x > (a + 1) / (a + b + 2)) return 1 - _betaCdf(1 - x, b, a);
+  var tiny = 1e-300,
+    c = 1,
+    d = 1 - ((a + b) * x) / (a + 1);
+  d = 1 / (Math.abs(d) < tiny ? tiny : d);
+  var h = d;
+  for (var m = 1; m <= 500; m++) {
+    var up = (m * (b - m) * x) / ((a + 2 * m - 1) * (a + 2 * m)),
+      dn = (-(a + m) * (a + b + m) * x) / ((a + 2 * m) * (a + 2 * m + 1)),
+      step = 1;
+    [up, dn].forEach(function (k) {
+      d = 1 + k * d;
+      d = 1 / (Math.abs(d) < tiny ? tiny : d);
+      c = 1 + k / c;
+      if (Math.abs(c) < tiny) c = tiny;
+      step = d * c;
+      h *= step;
+    });
+    if (Math.abs(step - 1) < 1e-13) break;
+  }
+  return (Math.exp(_lnGamma(a + b) - _lnGamma(a) - _lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x)) * h) / a;
+}
+function _betaQuantile(p, a, b) {
+  var lo = 0,
+    hi = 1;
+  for (var i = 0; i < 100; i++) {
+    var mid = (lo + hi) / 2;
+    if (_betaCdf(mid, a, b) < p) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+/* The exact 95 % range of rate 1 over rate 2, from the split of the events by time (Clopper-Pearson in the
+   beta form, because a count divided by the spread is not a whole number). `hi` is Infinity with no event
+   in group 2. */
+function _rateRatioRange(x1, h1, x2, h2) {
+  var pLo = x1 > 0 ? _betaQuantile(0.025, x1, x2 + 1) : 0,
+    pHi = x2 > 0 ? _betaQuantile(0.975, x1 + 1, x2) : 1;
+  return { lo: (pLo / (1 - pLo)) * (h2 / h1), hi: pHi < 1 ? (pHi / (1 - pHi)) * (h2 / h1) : Infinity };
+}
+/* `supine` · `other` (the lying positions that are not the back) · `upright` · `notNamed` (measured, and the
+   node cannot say which direction) · null (no position). The first axis rule had upright and side the other
+   way round, so its two labels name nothing here. */
+function _posRateGroup(pos, oldAxis) {
+  var cls = _postureClass(pos);
+  if (cls === 'supine') return 'supine';
+  if (cls !== 'nonsupine') return null;
+  var s = String(pos).trim().toLowerCase();
+  if (s === _POS_NOT_NAMED) return 'notNamed';
+  if (/prone|front/.test(s)) return 'other';
+  if (oldAxis) return 'notNamed';
+  return /upright|sitting|standing/.test(s) ? 'upright' : 'other';
+}
+/* `events` = confirmed events (tMs) · `grids` = the `postureGrid` of each record of ONE source ·
+   `covered` = the merged intervals that the events come from. */
+function positionalRates(events, grids, covered) {
+  var KEYS = ['supine', 'other', 'upright', 'notNamed'];
+  var out = {
+    positional: /** @type {boolean|null} */ (null),
+    reasonCode: /** @type {string|null} */ (null),
+    reason: /** @type {string|null} */ (null),
+    mount: /** @type {string|null} */ (null),
+    groups: /** @type {any} */ (null),
+    eventsNoPosition: /** @type {number|null} */ (null),
+    hoursNoPosition: /** @type {number|null} */ (null),
+    ratio: /** @type {number|null} */ (null),
+    ratioLo: /** @type {number|null} */ (null),
+    ratioHi: /** @type {number|null} */ (null),
+    spread: /** @type {number|null} */ (null)
+  };
+  function refuse(code, text) {
+    out.reasonCode = code;
+    out.reason = text;
+    return out;
+  }
+  if (!covered || !covered.length) return refuse('no-shared-hours', 'the oxygen record and the heart record share no time');
+  // Each measured minute counts one time, also when two records of one source hold it.
+  var cut = [];
+  (grids || []).forEach(function (g) {
+    if (!g) return;
+    g.spans.forEach(function (sp) {
+      covered.forEach(function (iv) {
+        var a = Math.max(sp.startMs, iv[0]),
+          b = Math.min(sp.endMs, iv[1]),
+          grp = _posRateGroup(sp.pos, g.oldAxis);
+        if (b > a) cut.push({ a: a, b: b, grp: grp, grid: g });
+      });
+    });
+  });
+  if (!cut.length) return refuse('no-position-hours', 'the file holds no list of the time in each position');
+  var known = cut
+    .filter(function (c) {
+      return c.grp != null;
+    })
+    .sort(function (x, y) {
+      return x.a - y.a || x.b - y.b;
+    });
+  var spans = [],
+    end = -Infinity;
+  known.forEach(function (c) {
+    var a = Math.max(c.a, end);
+    if (c.b > a) spans.push({ a: a, b: c.b, grp: c.grp, grid: c.grid });
+    end = Math.max(end, c.b);
+  });
+  var ms = { supine: 0, other: 0, upright: 0, notNamed: 0 },
+    n = { supine: 0, other: 0, upright: 0, notNamed: 0 },
+    nNone = 0,
+    cells = {};
+  function cell(grp, t) {
+    var k = grp + '@' + Math.floor(t / POSRATE_BLOCK_MS);
+    return (cells[k] = cells[k] || { grp: grp, ms: 0, n: 0 });
+  }
+  spans.forEach(function (s) {
+    ms[s.grp] += s.b - s.a;
+    for (var t = s.a; t < s.b; ) {
+      var next = Math.min(s.b, (Math.floor(t / POSRATE_BLOCK_MS) + 1) * POSRATE_BLOCK_MS);
+      cell(s.grp, t).ms += next - t;
+      t = next;
+    }
+  });
+  events.forEach(function (e) {
+    var hit = spans.filter(function (s) {
+      return e.tMs >= s.a && e.tMs < s.b;
+    })[0];
+    if (!hit) {
+      nNone++;
+      return;
+    }
+    n[hit.grp]++;
+    cell(hit.grp, e.tMs).n++;
+  });
+  var coveredMs = covered.reduce(function (t, iv) {
+    return t + (iv[1] - iv[0]);
+  }, 0);
+  var sumMs = ms.supine + ms.other + ms.upright + ms.notNamed;
+  out.groups = {};
+  KEYS.forEach(function (k) {
+    var h = ms[k] / 3600000;
+    out.groups[k] = { events: n[k], hours: +h.toFixed(2), perHour: ms[k] > 0 ? +(n[k] / h).toFixed(1) : null };
+  });
+  out.eventsNoPosition = nNone;
+  out.hoursNoPosition = +((coveredMs - sumMs) / 3600000).toFixed(2);
+  var used = cut
+    .map(function (c) {
+      return c.grid;
+    })
+    .filter(function (g, i, all) {
+      return all.indexOf(g) === i;
+    });
+  var strap = used.every(function (g) {
+    return g.mount === POSRATE_MOUNT;
+  });
+  out.mount = strap ? POSRATE_MOUNT : null;
+  if (
+    used.some(function (g) {
+      return g.oldAxis;
+    })
+  )
+    return refuse('old-axis-rule', 'the file has the old axis rule, which can exchange upright and side. Export the night again');
+  if (!strap) return refuse('mount-not-chest-strap', 'the file does not say that the sensor was on an H10 chest strap, so its position is not the position of the body');
+  var knownMs = ms.supine + ms.other + ms.upright,
+    short = ['supine', 'other'].filter(function (k) {
+      return ms[k] < POSRATE_MIN_GROUP_MS || ms[k] < POSRATE_MIN_SHARE * knownMs;
+    });
+  if (short.length)
+    return refuse(
+      'one-position-only',
+      'too little time to compare: ' +
+        short
+          .map(function (k) {
+            return Math.round(ms[k] / 60000) + ' min ' + (k === 'supine' ? 'on the back' : 'on the side or the front');
+          })
+          .join(' and ') +
+        '. The limit is 15 min and 10 % of the time with a known position'
+    );
+  if (n.supine + n.other === 0) return refuse('no-events', 'no confirmed event has a lying position');
+  var h1 = ms.supine / 3600000,
+    h2 = ms.other / 3600000;
+  if (n.other > 0) out.ratio = +(n.supine / h1 / (n.other / h2)).toFixed(2);
+  // Events come in groups. The spread of the counts over the blocks makes the range wider, never narrower.
+  var chi = 0,
+    nCells = 0,
+    nGroups = 0;
+  ['supine', 'other'].forEach(function (k) {
+    if (n[k] > 0) nGroups++;
+  });
+  Object.keys(cells).forEach(function (key) {
+    var c = cells[key];
+    if ((c.grp !== 'supine' && c.grp !== 'other') || n[c.grp] === 0) return;
+    var expected = (n[c.grp] * c.ms) / ms[c.grp];
+    nCells++;
+    chi += ((c.n - expected) * (c.n - expected)) / expected;
+  });
+  var df = nCells - nGroups;
+  if (df < POSRATE_MIN_DF) return refuse('too-few-blocks', 'too few 30-minute blocks to measure how the events come in groups');
+  var spread = Math.max(1, chi / df),
+    range = _rateRatioRange(n.supine / spread, h1, n.other / spread, h2);
+  out.spread = +spread.toFixed(2);
+  out.ratioLo = +range.lo.toFixed(2);
+  out.ratioHi = isFinite(range.hi) ? +range.hi.toFixed(2) : null;
+  // With no event in the other positions the ratio has no value, and the low end alone decides.
+  var big = n.other === 0 || n.supine / h1 / (n.other / h2) >= POSRATE_RATIO;
+  if (big && range.lo > 1) out.positional = true;
+  else if (range.hi < POSRATE_RATIO) out.positional = false;
+  else return refuse('not-decided', 'the events do not decide it (' + n.supine + ' on the back and ' + n.other + ' on the side or the front)');
+  return out;
+}
+
+/* The events carry the clock of the oxygen record. Two records with two declared zones meet on real time. */
+function _gridInFrameOf(r, ref) {
+  var g = r.summary && r.summary.postureGrid;
+  if (!g || !ref || r.offsetMin == null || ref.offsetMin == null || r.offsetMin === ref.offsetMin) return g || null;
+  var shift = (ref.offsetMin - r.offsetMin) * 60000;
+  return {
+    oldAxis: g.oldAxis,
+    mount: g.mount,
+    spans: g.spans.map(function (s) {
+      return { startMs: s.startMs + shift, endMs: s.endMs + shift, pos: s.pos };
+    })
+  };
+}
+
 /* 2 — positional apnea via ECGDex ACC body-position lookup at each confirmed event. */
 function labelPositionalApnea(recs, apneaResult) {
   if (!apneaResult || !apneaResult.findings.length) return null;
@@ -12865,22 +13146,25 @@ function labelPositionalApnea(recs, apneaResult) {
   var unknown = unknownNoSample + unknownRefused + unknownUnrecognised;
   var measured = supine + nonsupine;
   var rate = measured > 0 ? supine / measured : null;
-  /* `positional` is a CLAIM about posture, so it refuses when no confirmed event carries a measured
-     one. The old expression evaluated to `false` there, which reads as "we looked and the events do
-     not cluster supine" — the one thing the data cannot say. */
-  var positional = rate == null ? null : supine >= 3 && rate >= 0.7 && (nonsupine === 0 || supine / Math.max(nonsupine, 1) >= 2);
-  var positionalReason =
-    positional != null
-      ? null
-      : unknown > 0
-        ? 'no confirmed event carries a measured body position (' +
-          unknownRefused +
-          ' refused by the node, ' +
-          unknownNoSample +
-          ' with no posture sample inside the 10-min window, ' +
-          unknownUnrecognised +
-          ' with an unplaceable label) — nothing to cluster'
-        : 'no confirmed events to place against a body position';
+  /* THE FINDING IS A COMPARISON OF RATES (`positionalRates`). The share below stays in the export under its
+     old name, and it decides nothing. The grids come from the ONE source that placed the events. */
+  var srcNode = src === 'chest-acc' ? 'ECGDex' : src === 'motion-acc' ? 'MotionDex' : 'PpgDex';
+  var desatRecs = recs.filter(function (r) {
+    return r && !r.dateUnknown && Array.isArray(r.events) && _eventsOfType(r, APNEA_DESAT_TYPES).length;
+  });
+  var cardiac = ecg.concat(_byNode(recs, 'PpgDex')),
+    observer = desatRecs.length && cardiac.length ? pickDesatObserver(desatRecs, cardiac) : null,
+    observerRecs = observer ? observer.recs : desatRecs;
+  var rates = positionalRates(
+    apneaResult.findings,
+    _byNode(recs, srcNode).map(function (r) {
+      return _gridInFrameOf(r, observerRecs[0]);
+    }),
+    _desatUnion(observerRecs, cardiac).merged
+  );
+  var onBody = rates.mount === POSRATE_MOUNT;
+  var positional = rates.positional,
+    positionalReason = rates.reason;
   return {
     available: true,
     supine: supine,
@@ -12893,6 +13177,16 @@ function labelPositionalApnea(recs, apneaResult) {
     supineRate: rate != null ? +rate.toFixed(2) : null,
     positional: positional,
     positionalReason: positionalReason,
+    positionalReasonCode: rates.reasonCode,
+    // Events, hours and rate for each position: of the BODY on a chest strap, of the SENSOR on any other mount.
+    byBodyPosition: onBody ? rates.groups : null,
+    bySensorDirection: onBody ? null : rates.groups,
+    eventsNoPosition: rates.eventsNoPosition,
+    hoursNoPosition: rates.hoursNoPosition,
+    rateRatio: rates.ratio,
+    rateRatioLo: rates.ratioLo,
+    rateRatioHi: rates.ratioHi, // null beside a `rateRatioLo` = no upper limit: no event in the other positions
+    eventSpread: rates.spread,
     postureSource: src,
     note:
       'Provisional — body position is ' +
@@ -12903,10 +13197,12 @@ function labelPositionalApnea(recs, apneaResult) {
           : 'chest-ACC-derived') +
       ', not PSG. ' +
       (positional == null
-        ? 'Body position was never measured at a confirmed event, so positional clustering is unmeasured, not absent: ' + positionalReason + '.'
+        ? 'No answer on positional apnea: ' + positionalReason + '.'
         : positional
-          ? 'Confirmed events cluster supine (provisional positional apnea).'
-          : 'No strong supine clustering of confirmed events.')
+          ? 'The rate on the back is at least 2 times the rate in the other lying positions (provisional positional apnea).'
+          : 'The rate on the back is less than 2 times the rate in the other lying positions.') +
+      (rates.groups ? ' Hours are hours of the recording, not hours of sleep.' : '') +
+      (rates.ratioLo != null ? ' Events come in groups. The range allows for that by an estimate, so the true range can be wider.' : '')
   };
 }
 
@@ -20819,6 +21115,10 @@ function hrStatMixed(stats) {
 
 /* expose to other page scripts (plain global scope, but be explicit) */
 window.IntegratorDSP = {
+  /* The rate in each position, and its two numeric parts, for the suite (#29778). */
+  positionalRates: positionalRates,
+  postureGrid: _postureGrid,
+  rateRatioRange: _rateRatioRange,
   minOf: _minOf,
   maxOf: _maxOf,
   /* The order-statistic selector the clock fit reads its median and quartiles with — exported so the
@@ -24738,7 +25038,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
        a single node. The tier is unchanged — the weakest source in that chain sets it. */
     positional_apnea: {
       evidence: 'experimental',
-      cite: 'Supine vs non-supine event rate from body-position samples: an ECGDex chest ACC first, else a MotionDex IMU, else a limb-worn PpgDex ACC. Directional, small-n.'
+      cite: 'Events per hour on the back against the other lying positions (ratio of 2: Cartwright). Position comes from an ECGDex chest ACC first, else a MotionDex IMU, else a limb-worn PpgDex ACC. Only an H10 chest strap gives an answer. Directional, small-n.'
     },
     auto_glycemic: { evidence: 'heuristic', cite: 'Directional night-to-night association between glucose variability and autonomic load. Hypothesis-generating, not causal.' },
     hrv_consensus: { evidence: 'emerging', cite: 'Cross-device consensus of time-domain HRV (rMSSD / SDNN; Task Force 1996). Divergence flags a QC conflict, not a disease state.' },
@@ -25334,11 +25634,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
          measured no posture at all read exactly like one measured and found not positional. */
       k.push(
         kpi(
-          'Supine event rate',
-          p.supineRate != null ? Math.round(p.supineRate * 100) + '%' : '—',
-          p.positional == null
-            ? p.positionalReason || 'body position unmeasured at every confirmed event'
-            : p.supine + ' supine · ' + p.nonsupine + ' non-supine' + (p.unknown ? ' · ' + p.unknown + ' unmeasured' : ''),
+          'Events per hour, back / other',
+          _posRatePair(p.byBodyPosition),
+          p.positional == null ? p.positionalReason || 'no answer on positional apnea' : _posRatioText(p) + (p.eventsNoPosition ? ' · ' + p.eventsNoPosition + ' events with no position' : ''),
           p.positional == null ? 'neutral' : p.positional ? 'warn' : 'good',
           'positional_apnea'
         )
@@ -25964,9 +26262,20 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           // the informational hue this file already uses, for the state that measured nothing
           p.positional == null ? '#8FB8FF' : p.positional ? '#FFB84D' : '#3DE0D0',
           p.available
-            ? '<div class="fc-big">' + (p.supineRate != null ? Math.round(p.supineRate * 100) + '%' + '<span class="fc-unit"> supine</span>' : '—') + '</div>'
+            ? '<div class="fc-big">' + _posRatePair(p.byBodyPosition) + (p.byBodyPosition ? '<span class="fc-unit"> events/h, back / other</span>' : '') + '</div>'
             : '<div class="fc-big fc-na">N/A</div>',
-          p.note,
+          p.note +
+            _posRateDetail({
+              byBodyPosition: p.byBodyPosition,
+              bySensorDirection: p.bySensorDirection,
+              eventsNoPosition: p.eventsNoPosition,
+              hoursNoPosition: p.hoursNoPosition,
+              rateRatio: p.rateRatio,
+              rateRatioLo: p.rateRatioLo,
+              rateRatioHi: p.rateRatioHi,
+              eventSpread: p.eventSpread,
+              supineRate: p.supineRate
+            }),
           /* ∅ N1 — THE TAG FOLLOWS THE SOURCE THE DSP ACTUALLY READ. The literal said
              `ECGDex (ACC)` on every night, and `labelPositionalApnea` falls through a precedence of
              three nodes: the chest strap, then the MotionDex IMU, then a limb-worn optical ACC. A
@@ -26154,6 +26463,37 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'motion-acc': 'MotionDex (IMU)',
     'limb-acc': 'PpgDex (ACC)'
   };
+  /* The rate in each position (#29778). An absent rate prints a dash, never a 0. */
+  function _posRateOf(g) {
+    return g && g.perHour != null ? String(g.perHour) : '—';
+  }
+  function _posRatePair(groups) {
+    return groups ? _posRateOf(groups.supine) + ' / ' + _posRateOf(groups.other) : '—';
+  }
+  function _posRatioText(p) {
+    if (p.rateRatioLo == null) return 'ratio not measured';
+    var range = p.rateRatioHi != null ? '95 % range ' + p.rateRatioLo + ' to ' + p.rateRatioHi : '95 % range from ' + p.rateRatioLo + ', no upper limit';
+    return (p.rateRatio != null ? 'ratio ' + p.rateRatio + ', ' : '') + range;
+  }
+  function _posRateDetail(p) {
+    var g = p.byBodyPosition || p.bySensorDirection;
+    if (!g) return '';
+    var one = function (name, x) {
+      return x.events || x.hours ? name + ' ' + x.events + ' events in ' + x.hours + ' h' : '';
+    };
+    var parts = [
+      one(p.byBodyPosition ? 'back' : 'sensor face up', g.supine),
+      one(p.byBodyPosition ? 'side or front' : 'sensor on its side or face down', g.other),
+      one(p.byBodyPosition ? 'upright (not compared)' : 'sensor upright', g.upright),
+      one('direction not named', g.notNamed),
+      p.eventsNoPosition || p.hoursNoPosition ? 'no position ' + p.eventsNoPosition + ' events in ' + p.hoursNoPosition + ' h' : ''
+    ].filter(Boolean);
+    return (
+      (p.rateRatioLo != null ? ' Rate on the back over the other rate: ' + _posRatioText(p) + ' (spread of the events ' + p.eventSpread + ').' : '') +
+      (parts.length ? ' Counts: ' + parts.join(' · ') + '.' : '') +
+      (p.supineRate != null ? ' Share of the events that are supine: ' + Math.round(p.supineRate * 100) + '%. It decides nothing.' : '')
+    );
+  }
   /* IC-1b F1 (Tern batch 206, report 258) — THE CARD PRINTED A DASH AND THE WORD "directional".
      A reader could not tell which of the three absences the fusion met, and the prose note carried
      that distinction in a form no consumer can read. `fuseAutonomicGlycemic` publishes a `reason`
@@ -27410,6 +27750,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     tchBars,
     tchNote,
     apneaGapText: _apneaGapText,
+    posRatePair: _posRatePair,
+    posRateDetail: _posRateDetail,
     ahiGrade: _ahiGrade,
     leftOutText: _leftOutText,
     chipDrops: _chipDrops,
@@ -29504,7 +29846,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var lastCV = gluRows[gluRows.length - 1].values.glucoseCV;
     // body-position (ACC) series so positional-apnea fusion has trunk posture to read
     // (was N/A: "No ACC / body-position series in any node export"). Deterministic +
-    // supine-dominant (typical OSA) so confirmed desats cluster supine.
+    // supine-dominant. The events do not depend on the position, so the finding is measured, not arranged.
     var accSeed = (last.seed || 1) >>> 0 || 12345;
     function accRnd() {
       accSeed = (accSeed * 1664525 + 1013904223) >>> 0;
@@ -29523,7 +29865,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       recording: rec,
       hrv: { time: { rmssd: lastRmssd, sdnn: lastSdnn } },
       hrvStability: { mean_lnRMSSD_slope: autoSlope },
-      acc: posAcc,
+      timeseries: { postureRule: 2, postureMount: 'h10-strap', epochs: posAcc },
       apnea: { cvhrIndex: +Math.min(35, Math.max(0, lastOdi4 * 0.8)).toFixed(1) },
       ganglior_events: ecgEvents,
       crossNight: env('ECGDex', hrvDefs, ecgRows)
