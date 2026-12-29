@@ -20835,10 +20835,9 @@ const OxyDex = window.OxyDex;
  *   · Each kernel is a BYTE-FAITHFUL copy of the page variant it replaces. Where two
  *     pages genuinely differed (bare-r `pearson` vs the Fisher-CI `pearsonCI`), BOTH
  *     variants are exposed under distinct names — never silently merged.
- *   · Deterministic only. The stochastic bootstrap-CI helpers (Math.random) stay in
- *     sigma-no-reference-analysis.js; there is no known-answer for a random resample.
- *     `pearsonClusterCI` resamples from `seededRng` with a stated seed, so the same input gives
- *     the same interval and a test can pin it.
+ *   · Deterministic only. Each bootstrap here draws from a generator with a stated seed, so the
+ *     same input gives the same interval on every run and a test can pin it. A caller can pass
+ *     its own `rand` or `seed`. Nothing in this file reads the random source of the browser.
  */
 (function (root) {
   'use strict';
@@ -21481,7 +21480,8 @@ const OxyDex = window.OxyDex;
      arrays are supplied they are resampled in LOCKSTEP with the same block indices and every
      replicate runs tchSigmasFused — the same estimator as the point; without them every replicate
      runs the classic tchSigmas, which is what the committed-TRIOS path pairs with its classic
-     point. `rand` is injectable so a test can pin the resampling exactly. */
+     point. `rand` is injectable. The default is `seededRng(opts.seed)`, seed 1 when none is given:
+     one window always gets one interval. */
   function tchBlockBootstrapCI(hh, vv, oo, opts) {
     opts = opts || {};
     var cH = opts.cH || null,
@@ -21489,7 +21489,7 @@ const OxyDex = window.OxyDex;
       cO = opts.cO || null;
     var fused = !!(cH && cV && cO);
     var B = opts.B || 200,
-      rand = opts.rand || Math.random;
+      rand = opts.rand || seededRng(opts.seed == null ? 1 : opts.seed);
     var n = hh.length,
       bl = Math.min(n, opts.blockS || 300),
       nb = Math.ceil(n / bl);
