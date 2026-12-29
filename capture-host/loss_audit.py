@@ -457,6 +457,9 @@ def stall_rows(night_dir: str) -> dict:
         out = dict.fromkeys(stall_rows_keys(), None)
         out["present"] = False
         return out
+    # THE MARK OF A CLEAN END IS NO STALL. A night that reached its cap and dropped nothing ends with a
+    # closing row that holds no episode. It answers for the count past the cap below, and for nothing else.
+    stalls = [r for r in rows if r.get("no_episode") is not True]
     # A tally, never an absence reading: `Counter` keeps the zero default out of the code the
     # astgrep rule reads, and a thread with no stall simply has no key.
     threads: collections.Counter[str] = collections.Counter()
@@ -471,7 +474,7 @@ def stall_rows(night_dir: str) -> dict:
     # EVERY BAR THIS NIGHT APPLIED. A daemon that restarted across a cadence change writes rows under two
     # periods, so one summary number would name a bar that half the rows never met.
     bars: set[float] = set()
-    for r in rows:
+    for r in stalls:
         stacks = r.get("stacks")
         over = _stack_lateness_ms(r)
         bar = stack_bar_ms(r)
@@ -507,7 +510,7 @@ def stall_rows(night_dir: str) -> dict:
             late += 1
     # §∅ PER FIELD. A row with no readable `lag_ms` (a torn or older-shaped record) measured no lag, so
     # rows that ALL lack one publish no worst lag, never the 0.0 a calm night reads.
-    lags = [float(r["lag_ms"]) for r in rows if isinstance(r.get("lag_ms"), (int, float))]
+    lags = [float(r["lag_ms"]) for r in stalls if isinstance(r.get("lag_ms"), (int, float))]
     # What the sampler says it dropped past its own row cap. Every sampler build writes `dropped_before`
     # on every row, so rows that ALL lack it come from no sampler and say nothing: None. An EMPTY file
     # stays a measured 0, because the sampler drops nothing until it has written its cap of rows.
@@ -533,7 +536,7 @@ def stall_rows(night_dir: str) -> dict:
         dropped = None if cut else sum(end for end in ends if end is not None)
     return {
         "present": True,
-        "rows": len(rows),
+        "rows": len(stalls),
         "torn_lines": torn,
         "worst_lag_ms": round(max(lags), 1) if lags else None,
         "threads": dict(threads),

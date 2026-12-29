@@ -217,6 +217,17 @@ def test_a_CLOSING_row_goes_to_the_night_that_LOST_the_rows_and_not_to_the_curre
     assert not (captures / "2026-10-13" / "STALLS.jsonl").exists()
 
 
+def test_the_MARK_of_a_night_at_its_cap_is_filed_and_the_journal_calls_it_no_stall(tmp_path, caplog):
+    night = tmp_path / "2026-10-12"
+    night.mkdir()
+    mark = {"night": night.name, "no_episode": True, "capped": True, "dropped_before": 0, "closes_cap": True}
+    with caplog.at_level("INFO"):
+        assert capture._stall_sink(str(tmp_path))(mark) is True
+    assert [json.loads(ln) for ln in (night / "STALLS.jsonl").read_text().splitlines()] == [mark]
+    said = [(r.levelname, r.getMessage()) for r in caplog.records]
+    assert said == [("INFO", "stall sampler: 2026-10-12 ended at its row cap, and no stall was dropped")]
+
+
 @pytest.mark.sets_capture_events
 @pytest.mark.parametrize("storage, night", [({"settle_sec": 60}, None), ({}, "2026-10-12"), (None, "2026-10-12")])
 def test_the_daemon_hands_the_sampler_the_CAPTURING_night_under_its_own_settle_time(
