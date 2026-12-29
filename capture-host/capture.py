@@ -13281,19 +13281,35 @@ async def seal_poller(cfg: dict, root: str):
     key_dir = scfg.get("key_dir") or os.path.join(root, "keys")
     outbox = sealbox.outbox_from_cfg(cfg, root)
     box_id = sealbox.box_id_of(cfg)
-    try:
-        signing_key, made_key = await asyncio.to_thread(sealbox.load_or_create_signing_key, key_dir)
-        store, made_card = await asyncio.to_thread(sealbox.load_or_create_card_store, key_dir)
-        card_folder = sealbox.card_dir(root)
-        card_path = os.path.join(card_folder, sealbox.card_name(box_id, store["keyId"]))
-        if made_card or not os.path.exists(card_path):
-            card_path = await asyncio.to_thread(
-                sealbox.write_card, card_folder, box_id=box_id, store=store, signing_key=signing_key
-            )
-    except sealbox.SealBoxError as e:
-        log.error("seal: REFUSED — %s; sealing is OFF until an operator fixes it", e)
-        STATUS["seal"] = {"armed": False, "error": str(e)}
-        return
+    interval = float(scfg.get("poll_sec", 600))
+    # A FAULT OF THE DISK CAN PASS, AND A BAD KEY CANNOT. Both ended this task, so one failed read at the start
+    # kept the seal off until a restart (residue 2026-12-27-a-failed-start-of-the-night-seal-gets-no-second-
+    # try). An `OSError`, also one that `sealbox` gives as the cause of its refusal, gets a new try at each
+    # poll. Each other refusal is about the CONTENT of a key file or a lost one, and it stays final.
+    failed = None
+    while True:
+        try:
+            signing_key, made_key = await asyncio.to_thread(sealbox.load_or_create_signing_key, key_dir)
+            store, made_card = await asyncio.to_thread(sealbox.load_or_create_card_store, key_dir)
+            card_folder = sealbox.card_dir(root)
+            card_path = os.path.join(card_folder, sealbox.card_name(box_id, store["keyId"]))
+            if made_card or not os.path.exists(card_path):
+                card_path = await asyncio.to_thread(
+                    sealbox.write_card, card_folder, box_id=box_id, store=store, signing_key=signing_key
+                )
+            break
+        except (sealbox.SealBoxError, OSError) as e:
+            if not isinstance(e, OSError) and not isinstance(e.__cause__, OSError):
+                log.error("seal: REFUSED — %s; sealing is OFF until an operator fixes it", e)
+                STATUS["seal"] = {"armed": False, "error": str(e)}
+                return
+            if str(e) != failed:  # once for each fault, not once for each poll
+                log.warning("seal: NOT ARMED — %s; a new try comes every %.0f s", e, interval)
+            failed = str(e)
+            STATUS["seal"] = {"armed": False, "error": f"{e}; a new try comes every {interval:.0f} s"}
+        await asyncio.sleep(interval)
+        if _STOP.is_set():
+            return
     # A card that an earlier version wrote beside the seals. Deleting it is the operator's, so it is said.
     stray_cards = await asyncio.to_thread(sealbox.cards_in_outbox, outbox)
     if stray_cards:
@@ -13332,7 +13348,6 @@ async def seal_poller(cfg: dict, root: str):
         "consent_error": consent_error,
         "nights": {},
     }
-    interval = float(scfg.get("poll_sec", 600))
     settle = float(scfg.get("settle_sec", (cfg.get("storage") or {}).get("settle_sec", _NIGHT_SETTLE_S)))
     retry_sec = float(scfg.get("retry_sec", 6 * 3600))
     captures = os.path.join(root, "captures")
