@@ -176471,7 +176471,7 @@
       var has = function (html, part) {
         return String(html).indexOf(part) >= 0;
       };
-      ['oxiCoverage', 'maskOffMin', 'offMaskGapMin', 'sessionOverlapMin', 'cmpExcursion'].forEach(function (id) {
+      ['oxiCoverage', 'maskOffMin', 'offMaskGapMin', 'sessionOverlapMin', 'cmpExcursion', 'artifactDips', 'levelChangeDips', 'offMaskEvents', 'unknownMarks'].forEach(function (id) {
         T.eq('the registry grades ' + id + ' as measured', [(REG.REGISTRY[id] || {}).evidence, /class="ev/.test(B(id))], ['measured', true]);
       });
 
