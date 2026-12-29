@@ -775,7 +775,7 @@ def _decode_delta_ex(payload: bytes, channels: int, ref_bits: int) -> tuple[list
         if deltas is None:
             return out, True  # truncated block — stop, don't fabricate
         for at in range(0, count * channels, channels):
-            cur = [c + d for c, d in zip(cur, deltas[at : at + channels], strict=True)]
+            cur = [c + deltas[at + ch] for ch, c in enumerate(cur)]
             # A running sample outside its own ref_bits range is physically impossible (the device's ADC
             # cannot output it), so it is corruption, not signal. Stop here rather than emit a garbage row
             # — a downstream node with no outlier clamp otherwise blows up (MotionDex movement index 1.5e34).
