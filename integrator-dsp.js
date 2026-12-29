@@ -2680,22 +2680,24 @@ function overlapIntervals(a, b) {
    coverage on either side this returns the interval of before, unchanged.
    `segments` holds the recorded stretches, and the bounds are the first start and the last end.
    A POINT segment (`durSec` null) in the recorded time of the other file is shared time of unknown
-   length: `overlapMin` is null then, never 0. */
+   length: `overlapMin` is null then, never 0. A file with ONE point has a window of no length, so
+   `overlapInterval` gives null for it; the points are examined all the same (Petrel #31120). */
 function pairOverlap(a, b) {
   var sa = recSegments(a),
-    sb = recSegments(b),
-    env = overlapInterval(a, b);
-  if (!env || (!sa && !sb)) return env;
+    sb = recSegments(b);
+  if (!sa && !sb) return overlapInterval(a, b);
+  if (!recWindow(a) || !recWindow(b)) return null;
+  var utc = a.offsetMin != null && b.offsetMin != null && a.offsetMin !== b.offsetMin,
+    basis = utc ? 'utc-instant' : 'wall-clock';
   var ivs = _mergeIvs(overlapIntervals(a, b));
   if (ivs.length) {
-    return { startMs: ivs[0][0], endMs: ivs[ivs.length - 1][1], overlapMin: +(_mergeMs(ivs) / 60000).toFixed(1), basis: env.basis, segments: ivs };
+    return { startMs: ivs[0][0], endMs: ivs[ivs.length - 1][1], overlapMin: +(_mergeMs(ivs) / 60000).toFixed(1), basis: basis, segments: ivs };
   }
-  var utc = env.basis === 'utc-instant',
-    shift = function (segs, r, back) {
-      return segs.map(function (g) {
-        return utc ? [g[0] - r.offsetMin * 60000 + back, g[1] - r.offsetMin * 60000 + back] : [g[0], g[1]];
-      });
-    };
+  var shift = function (segs, r, back) {
+    return segs.map(function (g) {
+      return utc ? [g[0] - r.offsetMin * 60000 + back, g[1] - r.offsetMin * 60000 + back] : [g[0], g[1]];
+    });
+  };
   var back = utc ? a.offsetMin * 60000 : 0,
     whole = function (r) {
       var w = recWindow(r);
@@ -2721,7 +2723,7 @@ function pairOverlap(a, b) {
   hits.sort(function (x, y) {
     return x - y;
   });
-  return { startMs: hits[0], endMs: hits[hits.length - 1], overlapMin: null, basis: env.basis, segments: [] };
+  return { startMs: hits[0], endMs: hits[hits.length - 1], overlapMin: null, basis: basis, segments: [] };
 }
 
 /* "Could these two have been recorded together?" — for the fusion rules that publish a ONE-SESSION
@@ -11485,7 +11487,7 @@ function runFusion(recs, opts) {
 
   // ── R3: TRUE overlap geometry, not a sum of pairwise overlaps. ────────────
   //   overlapUnionMin      = minutes covered by ANY CROSS-NODE pair (merged union — no double count)
-  //   intersectionMin      = minutes where every dated NODE has coverage (null below 2 dated nodes, or when a dated record has no end)
+  //   intersectionMin      = minutes where every dated NODE has coverage (null below 2 dated nodes, when a dated record has no end, or when only readings with no length are shared)
   //   intersectionSegments = how many separate stretches those minutes are (1 = one continuous stretch)
   //   pairwiseSumMin       = the OLD (mislabeled) number, kept only for transparency
   //   nodesExcluded        = dated nodes that overlap no OTHER node (e.g. GlucoDex 66 days off)
@@ -11517,6 +11519,7 @@ function runFusion(recs, opts) {
      BOUND, carried over unchanged from the record-wise form: the intersection is taken in wall-clock
      with no `offsetMin` alignment, so a night whose nodes carry DIFFERENT real zones is outside it. */
   var byNodeIvs = {},
+    interPoints = [],
     nodeKeys = [],
     interIncomplete = false;
   dated.forEach(function (r) {
@@ -11525,7 +11528,11 @@ function runFusion(recs, opts) {
       interIncomplete = true;
       return;
     }
-    var segs = recSegments(r) || [[w.startMs, w.endMs]];
+    var named = recSegments(r),
+      segs = named || [[w.startMs, w.endMs]];
+    (named || []).forEach(function (g) {
+      if (g[1] <= g[0]) interPoints.push({ node: r.node, ms: g[0] });
+    });
     if (!byNodeIvs[r.node]) {
       byNodeIvs[r.node] = [];
       nodeKeys.push(r.node);
@@ -11542,8 +11549,24 @@ function runFusion(recs, opts) {
   /* ∅ The intersection is computed only over two or more dated nodes that each declare their end. A dated
      record with no declared end, or fewer than two dated nodes, leaves it never computed: null, never a
      measured 0 minutes. `nodesEndUnknown` below names the end-unknown record. */
-  var intersectionMin = interIvs ? intersectionMs / 60000 : null;
-  var intersectionSegments = interIvs ? interIvs.length : null;
+  /* ∅ A reading with no length, in time that every other node covers, is shared time of unknown length.
+     With no measured stretch beside it the answer is null, as in the pair list, and never 0. */
+  var interLengthUnknown =
+    !!interIvs &&
+    !interIvs.length &&
+    interPoints.some(function (pt) {
+      return nodeKeys.every(function (k) {
+        return (
+          k === pt.node ||
+          byNodeIvs[k].some(function (g) {
+            return pt.ms >= g[0] && pt.ms <= g[1];
+          })
+        );
+      });
+    });
+  var interKnown = !!interIvs && !interLengthUnknown;
+  var intersectionMin = interKnown ? intersectionMs / 60000 : null;
+  var intersectionSegments = interIvs && interKnown ? interIvs.length : null;
   /* ── ∅ M1 · "NO OVERLAP" IS A MEASUREMENT, AND AN UNKNOWN END IS NOT ONE (Tern #11745) ───────────
      `nodesExcluded` means "measured against every other node and shares no minute". A record whose end
      the input never declared was measured against nothing, so naming it here published an absence as a

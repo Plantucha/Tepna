@@ -222385,7 +222385,46 @@
         ])
       ]);
       T.eq('points · the length of the shared time is unknown', l6.pairs[0].overlap, { startMs: t0 + 100 * M, endMs: t0 + 300 * M, overlapMin: null, basis: 'wall-clock', segments: [] });
-      T.eq('points · no total reads 0', [l6.window.overlapMin, l6.window.overlapUnionMin, l6.window.pairwiseSumMin], [null, null, null]);
+      T.eq('points · no total reads 0', mins(l6.window).concat(l6.window.intersectionSegments), [null, null, null, null, null]);
+      var swapped = PO(
+        rec('ECGDex', 0, 480, [
+          [0, 200],
+          [220, 480]
+        ]),
+        rec('HRVDex', 0, 480, [
+          [100, null],
+          [300, null]
+        ])
+      );
+      T.eq('points · the file of readings in second place gives the same answer', swapped, l6.pairs[0].overlap);
+
+      // one reading: its window has no length, and the reading is still shared time
+      var l7 = one([rec('HRVDex', 100, 100, [[100, null]]), rec('ECGDex', 0, 480)]);
+      T.eq('one reading · the pair shares time of unknown length', l7.pairs[0].overlap, { startMs: t0 + 100 * M, endMs: t0 + 100 * M, overlapMin: null, basis: 'wall-clock', segments: [] });
+      T.eq('one reading · the two files corroborate and no total reads 0', [l7.anyOverlap].concat(mins(l7.window)), [true, null, null, null, null]);
+      var l8 = one([rec('HRVDex', 500, 500, [[500, null]]), rec('ECGDex', 0, 480)]);
+      T.eq('one reading outside · nothing is shared, a measured 0', [l8.anyOverlap].concat(mins(l8.window)), [false, 0, 0, 0, 0]);
+
+      // three sources: a reading that one of them does not cover is no shared time of all three
+      var tri = function (from) {
+        return mins(one([rec('HRVDex', 100, 100, [[100, null]]), rec('ECGDex', 0, 480), rec('OxyDex', from, 700)]).window)[3];
+      };
+      T.eq('three sources · the reading is outside one of them', tri(490), 0);
+      T.eq(
+        'three sources · the reading is in both, and the two others share no more',
+        mins(one([rec('HRVDex', 100, 100, [[100, null]]), rec('ECGDex', 0, 100), rec('OxyDex', 100, 480)]).window)[3],
+        null
+      );
+
+      // two stretches of one file that overlap are one stretch
+      var twice = PO(
+        rec('OxyDex', 0, 480),
+        rec('ECGDex', 0, 480, [
+          [0, 200],
+          [150, 400]
+        ])
+      );
+      T.eq('stretches that overlap · one stretch, and its minutes count once', [twice.overlapMin, twice.segments], [400, [[t0, t0 + 400 * M]]]);
       T.eq(
         'points · a point in the hole of the other file is not shared',
         PO(
@@ -222440,7 +222479,7 @@
       var draw = function (recs) {
         var box = {};
         doc.getElementById = function (id) {
-          if (id !== 'pairs' && id !== 'timeline') return null;
+          if (id !== 'pairs' && id !== 'timeline' && id !== 'hero') return null;
           return (box[id] = box[id] || {
             innerHTML: '',
             classList: { add: function () {}, remove: function () {} },
@@ -222459,7 +222498,11 @@
           if (hadOwn) doc.getElementById = realGet;
           else delete doc.getElementById;
         }
-        return { pairs: box.pairs ? box.pairs.innerHTML : '', shades: box.timeline ? box.timeline.innerHTML.split('fill="rgba(61,224,208,.045)"').length - 1 : -1 };
+        return {
+          hero: box.hero ? box.hero.innerHTML : '',
+          pairs: box.pairs ? box.pairs.innerHTML : '',
+          shades: box.timeline ? box.timeline.innerHTML.split('fill="rgba(61,224,208,.045)"').length - 1 : -1
+        };
       };
       var p1 = draw([
         rec('OxyDex', 0, 480),
@@ -222480,6 +222523,30 @@
       ]);
       T.ok('the page · points read "length unknown"', p6.pairs.indexOf('length unknown') > 0, p6.pairs.slice(-300));
       T.eq('the page · points draw no shade', p6.shades, 0);
+      T.ok(
+        'the page · the main line of points says why it has no number',
+        p6.hero.indexOf('2 recordings share time of unknown length') > 0 && p6.hero.indexOf('of overlap across') < 0 && p6.hero.indexOf('ev-corner') < 0,
+        p6.hero.slice(0, 400)
+      );
+      T.ok('the page · the main line of a known length keeps its number', p1.hero.indexOf('460 min of overlap across 2 recordings') > 0 && p1.hero.indexOf('ev-corner') > 0, p1.hero.slice(0, 400));
+      var inGap = draw([
+        rec('OxyDex', 205, 215),
+        rec('ECGDex', 0, 480, [
+          [0, 200],
+          [220, 480]
+        ])
+      ]);
+      T.ok(
+        'the page · common time only in the hole reads "share no recorded time"',
+        inGap.hero.indexOf('share no recorded time') > 0 && inGap.hero.indexOf('No shared recorded time') > 0 && inGap.hero.indexOf('do not overlap') < 0,
+        inGap.hero.slice(0, 600)
+      );
+      var apart = draw([rec('OxyDex', 0, 60), rec('ECGDex', 90, 120)]);
+      T.ok(
+        'the page · two files apart keep "do not overlap"',
+        apart.hero.indexOf('do not overlap on the shared clock') > 0 && apart.hero.indexOf('share no recorded time') < 0,
+        apart.hero.slice(0, 600)
+      );
     });
 
     /* INTEGRATOR-GAP-AWARE-OVERLAP part 2 — THE EMITTERS.
