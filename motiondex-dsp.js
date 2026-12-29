@@ -519,6 +519,88 @@
     return rows;
   }
 
+  /* The host stamps go back by 287 ms at most with no step of the clock, so 1 s back is a step.
+     LIMIT: steps back that are each smaller are not counted, and their sum stays in the axis. */
+  var MOTION_HOST_BACK_MS = 1000;
+
+  /* HOW FAR THE HOST IS BEHIND THE AXIS AT A DEVICE STEP, in ms, 0 or less. The axis goes on at the host stamp
+     less this value. The host gives the place, because the counter before the step is another clock state.
+     But a host clock that was set back reads less than the axis already holds, and the axis would run back
+     over its own samples. Two values can show that, and the one nearer to 0 is right:
+       · the stamp less the axis. A small forward step of the counter also makes it negative;
+       · `hostBackMs`, the sum of the steps back of the host stamps. A later forward step does not end it.
+     So a small forward device step alone gives 0, and the axis goes back to the host. */
+  function _seamShiftMs(curMs, prevMs, prevRelMs, hostBackMs) {
+    return Math.min(0, Math.max(prevMs - prevRelMs + Math.min(0, curMs - prevMs), hostBackMs));
+  }
+
+  /* One mark for one row: a counter step in the row of a host step takes the mark over. */
+  function _markClock(marks, idx, tMs, dev, stepMs) {
+    if (marks.length && marks[marks.length - 1].idx === idx) marks.pop();
+    marks.push({ idx: idx, tMs: tMs, dev: dev, stepMs: stepMs });
+  }
+
+  /* THE PLACE OF EACH CLOCK MARK ON THE FINISHED AXIS. A mark is a row where the counter or the host stamp
+     stepped. The box writes a row only for a step over 60 s, so a smaller host step is known here alone. */
+  function _clockPlaces(marks, t0Ms, relMsAt) {
+    var out = [];
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i];
+      var rel = relMsAt(m.idx);
+      if (t0Ms != null && rel != null && isFinite(rel)) out.push({ idx: m.idx, tMs: m.tMs, axisMs: t0Ms + rel, dev: m.dev, stepMs: m.stepMs });
+    }
+    return out;
+  }
+
+  /* THE SEAM READER USES THE SHIFT OF THE AXIS. A sidecar row whose stamp and kind are those of a mark sits where
+     the axis put that mark. Before a row with no mark, each small host step that came first gives its shift. */
+  function _placeOnAxis(row, places, st) {
+    var dev = row.deviceStepMs,
+      pd = row.phoneDeltaMs;
+    if (!places || typeof dev !== 'number' || typeof pd !== 'number') return null;
+    var isDev = dev < -MOTION_RESYNC_BOUND_MS || dev - Math.max(0, pd) > MOTION_RESYNC_BOUND_MS;
+    for (var j = st.next; j < places.length; j++) {
+      var p = places[j];
+      if (p.dev !== isDev || Math.abs(p.tMs - row.tMs) > 1) continue;
+      st.next = j + 1;
+      st.shift = row.tMs - p.axisMs;
+      return p;
+    }
+    var before = row.tMs - Math.max(0, pd);
+    while (st.next < places.length && places[st.next].tMs <= before && (places[st.next].dev || places[st.next].stepMs >= -MOTION_RESYNC_BOUND_MS)) {
+      st.shift = places[st.next].tMs - places[st.next].axisMs;
+      st.next++;
+    }
+    return null;
+  }
+
+  /* A HOST STEP MOVES THE STAMP AND NOT THE AXIS. `relNs` follows the device counter through it.
+     `row` holds both steps of its interval. When the device step is sane and the host step is not, the host clock was set, and
+     the stamp of this row and of each later row is off the axis by the same amount. `shift` is that
+     amount, summed in file order; the position is the stamp less the shift.
+     A row whose stamp is before the record can also belong to an earlier stretch of the stream, and
+     the stamps cannot tell the two apart. Then the row is moved only when `at_rel_ms`, its device time
+     from the start of the stream, agrees. A row with a step missing keeps its stamp.
+     At a device step the parser puts the axis back on the host, so the shift ends there. After a backward
+     host step it does not: the axis goes on, and the shift stays (`_seamShiftMs`).
+     This is the rule for a row that `_placeOnAxis` cannot place. */
+  function _accSeamPos(row, shift, startMs) {
+    var pos = row.tMs - shift,
+      dev = row.deviceStepMs,
+      pd = row.phoneDeltaMs;
+    if (typeof dev !== 'number' || typeof pd !== 'number') return { pos: pos, shift: shift };
+    if (dev < -MOTION_RESYNC_BOUND_MS || dev - Math.max(0, pd) > MOTION_RESYNC_BOUND_MS) {
+      // as `_seamShiftMs` does: after a backward host step the axis did not go back to the host
+      var after = shift < -MOTION_RESYNC_BOUND_MS || pd < -MOTION_RESYNC_BOUND_MS ? shift + Math.min(0, pd) : 0;
+      return { pos: row.tMs - after, shift: after };
+    }
+    var step = pd - dev,
+      moved = pos - step;
+    if (Math.abs(step) <= MOTION_RESYNC_BOUND_MS || startMs == null || !isFinite(startMs) || moved < startMs) return { pos: pos, shift: shift };
+    if (pos < startMs && !(typeof row.atRelMs === 'number' && Math.abs(row.atRelMs - (moved - startMs)) <= MOTION_RESYNC_BOUND_MS)) return { pos: pos, shift: shift };
+    return { pos: moved, shift: shift + step };
+  }
+
   /* PLACES THE SEAMS THE BOX RECORDED ON THIS NODE'S OWN SAMPLE AXIS. Pure and exported, so the
      placement is testable without a synthetic overnight recording. A seam lands on the FIRST ROW AT
      OR AFTER its host stamp, the rule `placeRecordedSeams` (ECGDex) and `placeRecordedPpgSeams`
@@ -545,6 +627,8 @@
     for (var f = 0; f < N && startSec == null; f++) startSec = relSecOf(rows[f], t0Ms, baseMs);
     var startMs = startSec == null ? null : t0Ms + startSec * 1000;
     var stamps = [];
+    var st = { shift: 0, next: 0 };
+    var places = rows && rows._clockPlaces;
     for (var i = 0; i < recordedSeams.length; i++) {
       var tMs = recordedSeams[i] && recordedSeams[i].tMs;
       if (t0Ms == null || !isFinite(t0Ms) || tMs == null || !isFinite(tMs) || !(N > 0)) {
@@ -556,12 +640,26 @@
          file landed on row 0 and refused a good immobile fraction. Such a stamp is unplaced and has
          its own count. A stamp equal to the first row is placed and gives no index: no row is before
          it, so the record is one stretch. */
+      var onAxis = _placeOnAxis(recordedSeams[i], places, st);
+      if (onAxis) tMs = onAxis.axisMs;
+      else {
+        var at = _accSeamPos(recordedSeams[i], st.shift, startMs);
+        tMs = at.pos;
+        st.shift = at.shift;
+      }
       if (startMs != null && tMs < startMs) {
         out.unplaced++;
         out.beforeStart++;
         continue;
       }
       if (startMs != null && tMs === startMs) {
+        out.placed++;
+        continue;
+      }
+      /* The row itself, when it is known. After a small forward counter step the axis goes back at the next
+         device step, and the first row at or after that place is then too early. */
+      if (onAxis && onAxis.idx > 0 && onAxis.idx < N) {
+        out.seamIdx.push(onAxis.idx);
         out.placed++;
         continue;
       }
@@ -584,6 +682,9 @@
       out.seamIdx.push(k);
       out.placed++;
     }
+    out.seamIdx.sort(function (a, b) {
+      return a - b;
+    });
     return out;
   }
 
@@ -1029,7 +1130,9 @@
     // the CURRENT clock segment: null until a resync starts a new one (see the re-anchor below)
     var segNs0 = null,
       segBaseNs = 0,
+      hostBackMs = 0, // how far the host stamps went back, see `_seamShiftMs`
       prevRelNs = NaN;
+    var clockMarks = [];
     var resyncs = [];
     var watch = _mdCounterWatch();
     var headerKind = null;
@@ -1082,6 +1185,11 @@
         continue;
       }
       var ts = parseTimestamp(p[c.phone >= 0 ? c.phone : 0]);
+      var hostBack = ts && ts.tMs != null && prevRowTMs != null ? ts.tMs - prevRowTMs : 0;
+      if (ts && hostBack < -MOTION_HOST_BACK_MS) {
+        hostBackMs += hostBack;
+        _markClock(clockMarks, out.length, ts.tMs, false, hostBack);
+      }
       var relNs = NaN;
       /* §∅ — A HEADER THAT NAMED NO COUNTER HAS NO COUNTER. `xyzColsFromHeader` answers `ns: -1`
          when the header carried no `sensor timestamp` column, and this read used to fall back to
@@ -1143,7 +1251,11 @@
                    PREVIOUS row's position: an unmeasured gap contributes nothing rather than a
                    fabricated duration (§2.6), which is exactly what F1 does on the ECG side — the
                    resync is recorded with `phoneDeltaMs: null` and NO gap entry. */
-                segBaseNs = firstRowTMs != null && ts && ts.tMs != null ? (ts.tMs - firstRowTMs) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
+                if (firstRowTMs != null && ts && ts.tMs != null) {
+                  if (prevRowTMs != null && isFinite(prevRelNs)) hostBackMs = _seamShiftMs(ts.tMs - firstRowTMs, prevRowTMs - firstRowTMs, prevRelNs / 1e6, hostBackMs);
+                  _markClock(clockMarks, out.length, ts.tMs, true, devDeltaMs);
+                }
+                segBaseNs = firstRowTMs != null && ts && ts.tMs != null ? (ts.tMs - firstRowTMs - hostBackMs) * 1e6 : isFinite(prevRelNs) ? prevRelNs : Number(b - ns0);
                 segNs0 = b;
                 resyncs.push({ idx: out.length, deviceStepMs: Math.round(devDeltaMs), phoneDeltaMs: phoneDeltaMs == null ? null : Math.round(phoneDeltaMs) });
               }
@@ -1180,6 +1292,10 @@
        (`relSecOf` is the only position in this node and it reads nothing else). See
        `_mdHostDiscipline` for what is consumed and what is refused. */
     _mdHostDiscipline(out, resyncs);
+    if (clockMarks.length)
+      out._clockPlaces = _clockPlaces(clockMarks, firstRowTMs, function (i) {
+        return out[i] ? out[i].relNs / 1e6 : null;
+      });
     /* Same idiom as the seam list: hung on the row array, so no consumer signature changes and a
        stream without a sidecar keeps today's bytes exactly. */
     var _runs = parseAccRuns(opts && opts.runsText);
