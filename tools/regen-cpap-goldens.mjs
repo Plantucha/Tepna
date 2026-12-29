@@ -28,7 +28,11 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { makeRerecord, recipeInputPath, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
+/* A run with no flag WRITES, so a flag that nobody reads must stop here, before the first read. The
+   dispatcher imports this file and checks its own command line. */
+if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(process.argv.slice(2), { boolean: ['--check', '--list-owned'] }, { tool: 'regen-cpap-goldens' });
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // ESM-MIGRATION: cpapdex-dsp.js is a dual-mode ES module — shed its top-level export/import via the
 // single classicify source before vm-loading. No-op on the classic co-load files.

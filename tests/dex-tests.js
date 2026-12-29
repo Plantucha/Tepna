@@ -199573,6 +199573,44 @@
      EXECUTED, not scanned, because the defect and the fix are indistinguishable in the source: both
      name the token in their output. The difference is the EXIT CODE (2 = you typed it wrong, 1 = the
      thing you asked about is broken, 0 = it became data) and whether anything was written. */
+    /* THE TEN REGENERATION TOOLS WRITE BY DEFAULT, and each looked only for `--check`. So `--help` or a
+       slip in `--check` ran a full regeneration over the committed fixtures (board #31014, #31015).
+       The probe runs in a temp directory, where the write-root check refuses also with exit 2. So the
+       exit code alone proves nothing here, and each leg asks for the words of the argument check. */
+    group('argv — each golden regeneration tool refuses a flag that it does not read', 'tools · argv · regen · execution', function (T) {
+      var probe = env.probeToolArgv;
+      if (!probe) {
+        T.skip('env.probeToolArgv provided to the runner (regeneration tools)', 'Node-lane only (spawns a tool in a temp cwd) — the browser lane cannot spawn');
+        return;
+      }
+      var RECIPES = ['cpap', 'ecgdex', 'eegdex', 'glucodex', 'hrvdex', 'integrator', 'motiondex', 'oxydex', 'ppgdex', 'pulsedex'];
+      function refuses(rel, args, token) {
+        var r = probe(rel, args),
+          out = String(r.out),
+          label = rel.replace('tools/', '') + ' ' + args.join(' ');
+        T.eq(label + ' · exits 2', r.status, 2);
+        T.ok(label + ' · names the flag and says that nothing was read', out.indexOf('unknown flag ' + token) >= 0 && /nothing was read and nothing was written/.test(out), out.slice(0, 220));
+        T.eq(label + ' · writes nothing', r.wrote, []);
+      }
+      RECIPES.forEach(function (n) {
+        var rel = 'tools/regen-' + n + '-goldens.mjs';
+        refuses(rel, ['--no-such-flag-9f3'], '--no-such-flag-9f3');
+        refuses(rel, ['--check', '--help'], '--help');
+        /* CONTROL · a flag that the tool reads gets past the check. */
+        var owned = probe(rel, ['--list-owned']);
+        T.eq('CONTROL · ' + n + ' --list-owned still answers', owned.status, 0);
+        T.ok('CONTROL · ' + n + ' --list-owned names a fixture', /uploads\//.test(String(owned.out)), String(owned.out).slice(0, 220));
+        var check = probe(rel, ['--check']);
+        T.ok('CONTROL · ' + n + ' --check is not an unknown flag', !/unknown flag/.test(String(check.out)), String(check.out).slice(0, 220));
+      });
+      refuses('tools/regen-goldens.mjs', ['--node', 'HRVDex', '--chek'], '--chek');
+      refuses('tools/regen-goldens.mjs', ['--all', '--no-such-flag-9f3'], '--no-such-flag-9f3');
+      /* The dispatcher imports a recipe, and the recipe must accept the command line of the dispatcher. */
+      var via = probe('tools/regen-goldens.mjs', ['--node', 'HRVDex', '--list-owned']);
+      T.eq('CONTROL · the dispatcher still reaches a recipe', via.status, 0);
+      T.ok('CONTROL · and that recipe answers', /uploads\//.test(String(via.out)), String(via.out).slice(0, 220));
+    });
+
     group('argv — the six swallowers refuse an unknown token by name, at exit 2, writing nothing', 'tools · argv · execution', function (T) {
       var probe = env.probeToolArgv;
       if (!probe) {
