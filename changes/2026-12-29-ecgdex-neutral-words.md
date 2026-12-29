@@ -27,6 +27,8 @@ brief: none
 - A count of 0 beats says that it does not prove that none occurred.
 - A night with no REM in the estimate says so.
 - The breathing rate names its source, the R-peak height.
+- The breathing rates of the motion card name the stretch that each one covers.
+- The ectopy card says "No ventricular run of 3 or more found".
 - The note on HRV stability names one study that linked a rising trend to glucose metabolism. ECGDex has not tested the link.
 - The motion trace has its own color. It has surge marks only where the recording has a surge index.
 

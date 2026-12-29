@@ -216112,6 +216112,19 @@
         null
       );
       T.eq('1 · no text of the app says that this recording is validated', app.match(/✓ (?:Self-RR|Beat detection)[^<]*|supports full HRV/g), null);
+      /* Four breathing numbers of one card have four bases, so each one names its own (Kestrel, 2026-12-29). */
+      var accCard = fn(app, 'function renderACCComparison(r)'),
+        rrCard = fn(app, 'function _accCardRR(ex, r)');
+      T.eq(
+        '1 · each breathing rate of the motion card names its basis',
+        [
+          accCard.split("' · quietest stretch, axis ' + a.respAxis").length - 1,
+          accCard.split("from the ${edrSource}${r.crc && r.crc.respFromEDR ? ', whole recording' : ''}").length - 1,
+          rrCard.split('Mean of the high-confidence epochs <b>').length - 1
+        ],
+        [1, 1, 1]
+      );
+      T.eq('1 · no run found is not a proof that none occurred', [app.split('No ventricular run of 3 or more found.').length - 1, app.split('No ventricular runs').length - 1], [1, 0]);
       T.eq('1 · the age rows say "no age entered" and no population default', app.match(/population default, age not entered/g), null);
 
       /* 2 · An interval or an AF screen inside its range has no green. A warning keeps its colour. */

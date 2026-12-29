@@ -1642,7 +1642,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ${eb('Couplets', pv(m.couplets), pv(m.runsGE3) + ' run(s) ≥3', m.couplets == null ? 'neutral' : m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
       ${eb('Bigeminy', pv(m.bigeminyCycles), 'N-V cycles', m.bigeminyCycles == null ? 'neutral' : m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
-    <div class="q-note">PVCs are pink and PACs are blue on the waveform. A beat marked <b>?</b> could not be assessed. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : m.runsGE3 == null ? 'No beat was assessed, so no run was looked for.' : 'No ventricular runs ≥3.'} <details class="how"><summary>Details</summary>The class comes from three things: how early the beat is, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) and its match with a template from the first 400 good beats.</details></div>`;
+    <div class="q-note">PVCs are pink and PACs are blue on the waveform. A beat marked <b>?</b> could not be assessed. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : m.runsGE3 == null ? 'No beat was assessed, so no run was looked for.' : 'No ventricular run of 3 or more found.'} <details class="how"><summary>Details</summary>The class comes from three things: how early the beat is, the width of the main lobe of the filtered beat (${m.medW != null ? 'median ' + m.medW + ' ms, about half of a QRS duration' : 'no plausible width measured'}) and its match with a template from the first 400 good beats.</details></div>`;
 
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
@@ -2180,8 +2180,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ${longPosture ? `<div class="gang-summary" style="margin:0">${posturePills}</div>` : ''}
     </div>
     <div class="gang-summary">
-      <div class="gang-pill">${evBadge('ACC breathing')}<b>ACC breathing ${accResp != null ? accResp + ' br/min' : '—'}</b>${accResp != null ? ' · axis ' + a.respAxis : ' (motion-limited)'}</div>
-      ${edrResp != null ? `<div class="gang-pill">${evBadge('ECG/EDR breathing')}ECG/EDR breathing <b>${edrResp}</b> br/min · from the ${edrSource}</div>` : ''}
+      <div class="gang-pill">${evBadge('ACC breathing')}<b>ACC breathing ${accResp != null ? accResp + ' br/min' : '—'}</b>${accResp != null ? ' · quietest stretch, axis ' + a.respAxis : ' (motion-limited)'}</div>
+      ${edrResp != null ? `<div class="gang-pill">${evBadge('ECG/EDR breathing')}ECG/EDR breathing <b>${edrResp}</b> br/min · from the ${edrSource}${r.crc && r.crc.respFromEDR ? ', whole recording' : ''}</div>` : ''}
       ${dResp != null ? `<div class="gang-pill" style="border-color:${dResp < 2 ? UI.COLORS.green : dResp < 4 ? UI.COLORS.amber : UI.COLORS.red}">${evBadge('Δ br/min')}Δ ${dResp} br/min ${respPill}</div>` : ''}
     </div>
     ${motionChart}
@@ -2246,7 +2246,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const chart = ex.rracc.length >= 3 ? _accRRChart(ex, r) : '<div class="q-note">Recording too short to plot per-epoch RRacc.</div>';
     const summary = s
       ? `<div class="gang-summary" style="margin-top:10px">
-      <div class="gang-pill">${evBadge('ACC Respiratory Rate (RRacc)')}Mean <b>${s.mean != null ? s.mean : '—'}${s.sd != null ? ' ± ' + s.sd : ''}</b> br/min</div>
+      <div class="gang-pill">${evBadge('ACC Respiratory Rate (RRacc)')}Mean of the high-confidence epochs <b>${s.mean != null ? s.mean : '—'}${s.sd != null ? ' ± ' + s.sd : ''}</b> br/min</div>
       <div class="gang-pill">${evBadge('ACC Respiratory Rate (RRacc)')}High-confidence <b>${s.highPct}%</b> of ${s.nEpochs} epochs</div>
       <div class="gang-pill">30-s epochs · band <b>0.15–0.45 Hz</b></div>
     </div>`
