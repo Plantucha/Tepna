@@ -68048,6 +68048,10 @@
       var js = (env.sources || {})['cpapdex-night-render.js'] || '',
         html = (env.srcHtml || {})['CPAPDex.src.html'] || '',
         CR = env.CpapRender;
+      if (!CR) {
+        T.skip('the legs on the pages of CPAPDex', 'Node-lane only — the browser lane runs render in iframe rigs, so env.CpapRender is absent here');
+        return;
+      }
       T.ok('control · the page script and its shared parts were read', js.length > 5000 && !!env.DexTimeline && !!env.DexParts && !!(CR && CR.words), String(js.length));
       if (js.length < 5000 || !env.DexTimeline || !env.DexParts || !CR || !CR.words) return;
       var w = {
