@@ -324,6 +324,29 @@ export const ALLOW = [
       'the night chart of the Sleep & Surges page. It is literal markup, the rows that ecgdex-night-render.js builds for its own page, and the causes of the surge search, which pass esc, with their time. No file name reaches it.'
   },
   {
+    file: 'ecgdex-nights-render.js',
+    match: "$('ntTiles').innerHTML = tiles(kept, undated, gaps)",
+    reason: 'the tiles of the Across Nights page. tiles prints literal names, evBadge markup of literal labels, dates made from finite times and numbers. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-nights-render.js',
+    match: 'box.innerHTML = kept.length ? groups.map(card).join(\'\') : \'<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>\'',
+    reason:
+      'the charts of the Across Nights page. chart prints literal names and units, coordinates and values that it calculates from finite numbers, and dates made from finite times. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-nights-render.js',
+    match: 'td.innerHTML = small(BLOCK, rows[i])',
+    reason:
+      'the small charts of the trend table on the Across Nights page. small prints the literal names and units of the cross-night engine, coordinates and values that it calculates from finite numbers, and dates made from finite times. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-nights-render.js',
+    match: "$('ntTable').innerHTML = kept.length || undated.length ? table(kept, undated, gaps) : ''",
+    reason:
+      'the night table. table prints literal names, finite numbers and dates. The key of a recording can hold a file name, and it passes esc, which escapes five characters, into a quoted attribute.'
+  },
+  {
     file: 'hrvdex-render.js',
     match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'HRV Score'",
     reason:
