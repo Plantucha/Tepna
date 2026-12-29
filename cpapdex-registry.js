@@ -558,6 +558,40 @@
       depth: 'advanced',
       evidence: 'measured',
       cite: 'Minutes that two sessions of one night share on the clock. Two sessions of one device cannot run at the same time, so an overlap is a fault of the stamps.'
+    },
+    /* Four counts of what the app did or read (Tern, board #30436). The first two say "left out by a
+       rule", because nobody tested that each dip was an artifact or a change of level. */
+    artifactDips: {
+      label: 'Dips left out as artifact',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Number of oxygen dips that a rule left out as artifact. ODI does not hold them. The count is of what the rule did: nobody tested that each of them was an artifact.'
+    },
+    levelChangeDips: {
+      label: 'Dips left out as a change of level',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Number of oxygen dips that a rule left out as a change of level, because the value did not come back up. ODI does not hold them. Nobody tested the choice on each of them.'
+    },
+    offMaskEvents: {
+      label: 'Events with the mask off',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Number of scored events of the machine that fall outside the mask-on time. No index holds them.'
+    },
+    unknownMarks: {
+      label: 'Unknown marks of the machine',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Number of marks in the event file whose text this app does not know. No index holds them.'
     }
   };
 

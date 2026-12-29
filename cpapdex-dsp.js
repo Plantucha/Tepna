@@ -812,6 +812,90 @@
       });
     return out;
   }
+  /* The mask-on hours that two or more sessions hold together, each counted one time less than it was
+     given. One night has each second once. Sessions that do not overlap give exactly 0. */
+  function _cpSharedHours(sessions) {
+    var runs = [],
+      end = -Infinity,
+      ms = 0;
+    sessions.forEach(function (s) {
+      (s.maskOnSpans || []).forEach(function (v) {
+        runs.push({ a: v.a, b: v.b + (s.maskOnCellMs > 0 ? s.maskOnCellMs : 0) });
+      });
+    });
+    runs.sort(function (x, y) {
+      return x.a - y.a;
+    });
+    runs.forEach(function (v) {
+      if (v.a < end) ms += Math.min(end, v.b) - v.a;
+      if (v.b > end) end = v.b;
+    });
+    return ms / 3600000;
+  }
+  /* The events that a second session gives again: one type at one moment. The moment is the one that
+     places an event on the mask (`_cpEventMs`), so an event file with no clock has twins too. Two equal
+     rows in ONE session stay two, because that file wrote both. A session with no runs shares no hours
+     (`_cpSharedHours`), so it shares no events. */
+  function _cpRepeatedEvents(sessions) {
+    var most = {},
+      extra = {};
+    sessions.forEach(function (s) {
+      if (!s.maskOnSpans) return;
+      var here = {};
+      ((s._pool && s._pool.eventsOnMask) || []).forEach(function (e) {
+        var at = _cpEventMs(e, s.t0Ms);
+        if (at == null) return;
+        var k = e.type + '|' + Math.round(at);
+        here[k] = (here[k] || 0) + 1; // absence-ok: a tally, and a key not yet seen has 0
+      });
+      Object.keys(here).forEach(function (k) {
+        var t = k.split('|')[0],
+          before = most[k] || 0; // absence-ok: a tally, and no earlier session gave this event
+        extra[t] = (extra[t] || 0) + Math.min(before, here[k]); // absence-ok: a tally of repeats for one type
+        most[k] = Math.max(before, here[k]);
+      });
+    });
+    return function (t) {
+      return extra[t] || 0; // absence-ok: a tally, and a type with no repeat has 0
+    };
+  }
+  /* What the off-mask counts of the sessions hold too much. The count of the night is the events that no
+     index holds, so an event that another copy has on its mask leaves the count: the AHI holds it. A
+     moment inside the mask time of another copy is not enough, because that copy can lack the event, and
+     then no count would show it. An event that two copies have off the mask counts one time. */
+  function _cpRepeatedOffMask(sessions) {
+    var on = /** @type {Record<string, number>} */ ({}),
+      off = /** @type {Record<string, number>} */ ({}),
+      cut = { all: 0, ahi: 0, rera: 0 };
+    function tally(list, t0Ms, most, sum) {
+      var here = /** @type {Record<string, number>} */ ({});
+      (list || []).forEach(function (e) {
+        var at = _cpEventMs(e, t0Ms);
+        if (at == null) return;
+        var k = e.type + '|' + Math.round(at);
+        here[k] = (here[k] || 0) + 1; // absence-ok: a tally, and a key not yet seen has 0
+      });
+      Object.keys(here).forEach(function (k) {
+        most[k] = Math.max(most[k] || 0, here[k]); // absence-ok: a tally, and no earlier session gave this event
+        if (sum) sum[k] = (sum[k] || 0) + here[k]; // absence-ok: a tally, and no earlier session gave this event
+      });
+    }
+    var given = /** @type {Record<string, number>} */ ({});
+    sessions.forEach(function (s) {
+      if (!s.maskOnSpans || !s._pool) return;
+      tally(s._pool.eventsOnMask, s.t0Ms, on, null);
+      tally(s._pool.eventsOffMask, s.t0Ms, off, given);
+    });
+    Object.keys(given).forEach(function (k) {
+      var inIndex = on[k] || 0, // absence-ok: a tally, and no session has this event on its mask
+        n = given[k] - Math.max(0, off[k] - inIndex),
+        type = k.split('|')[0];
+      cut.all += n;
+      if (type === 'RE') cut.rera += n;
+      else if (type === 'OA' || type === 'CA' || type === 'H' || type === 'UA') cut.ahi += n;
+    });
+    return cut;
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
     var iv = _cpUnion(intervals || []),
@@ -831,6 +915,10 @@
     return { sec: +on.toFixed(3), offSec: +Math.max(0, tot - on).toFixed(3), known: true };
   }
 
+  function _cpEventMs(e, t0Ms) {
+    if (e && e.tMs != null && isFinite(e.tMs)) return e.tMs;
+    return e && typeof t0Ms === 'number' && isFinite(t0Ms) && e.timeSec != null && isFinite(e.timeSec) ? t0Ms + e.timeSec * 1000 : null;
+  }
   function _cpEventsInSpans(events, spans, t0Ms, fs) {
     var all = events || [];
     if (!spans) return { inside: all, outside: [], unplaced: [], known: false };
@@ -839,7 +927,7 @@
       unplaced = [];
     for (var i = 0; i < all.length; i++) {
       var e = all[i],
-        tMs = e && e.tMs != null && isFinite(e.tMs) ? e.tMs : e && typeof t0Ms === 'number' && isFinite(t0Ms) && e.timeSec != null && isFinite(e.timeSec) ? t0Ms + e.timeSec * 1000 : null;
+        tMs = _cpEventMs(e, t0Ms);
       if (tMs == null) {
         unplaced.push(e);
         continue;
@@ -3370,6 +3458,9 @@
            read a diluted rate as a measurement (#11412 row 3). */
         eveObserved: eveObserved,
         eveReason: eveWhy,
+        // the events behind the counts below, so the night can see one event that two sessions hold
+        eventsOnMask: eventsOnMask,
+        eventsOffMask: evePart.outside,
         nApnea: nApnea,
         nOA: aCount('OA'),
         nCA: aCount('CA'),
@@ -3958,6 +4049,28 @@
         ieW += p.usageHours;
       }
     });
+    /* Row `2026-12-27-two-copies-of-one-cpap-night-add-their-hours`. Two sessions that overlap share
+       hours AND events. Both leave together: hours alone would double the AHI of a night that has
+       two copies. The pooled shares and medians still read each cell of both copies. */
+    var scored = sessions.filter(function (s) {
+      return s._pool && s._pool.eveObserved && s._pool.usageHours > 0;
+    });
+    var again = _cpRepeatedEvents(scored);
+    totHours -= _cpSharedHours(
+      sessions.filter(function (s) {
+        return s._pool && s._pool.usageHours != null;
+      })
+    );
+    eveHours -= _cpSharedHours(scored);
+    nOA -= again('OA');
+    nCA -= again('CA');
+    nH -= again('H');
+    nRE -= again('RE');
+    nA -= again('OA') + again('CA') + again('H') + again('UA');
+    var offAgain = _cpRepeatedOffMask(sessions);
+    offMaskEvents -= offAgain.all;
+    offMaskAhi -= offAgain.ahi;
+    offMaskRera -= offAgain.rera;
     /* F8 — a night is only as known as its sessions. If ANY session's usage is unknown, the sum of
        the others is a LOWER BOUND, and publishing a lower bound as the usage lets a ≥ 4 h night read
        as non-compliant. The night's usage is then null, with the session count that made it so;

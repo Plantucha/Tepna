@@ -791,6 +791,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     if (!(n > 0)) return '';
     return (
       '<div class="legend-row">⚠ ' +
+      evBadge('unknownMarks') +
       n +
       (n === 1 ? ' annotation has' : ' annotations have') +
       ' a text that CPAPDex does not know, and no index counts ' +
@@ -809,9 +810,12 @@ import { CpapDsp } from './cpapdex-dsp.js';
       return n + (n === 1 ? ' event' : ' events');
     };
     if (B.offMask)
-      out.push(one(B.offMask) + ' fell outside the mask-on time. The index does not count ' + (B.offMask === 1 ? 'it' : 'them') + '; an hour with some mask-on time shows all its events.');
-    if (B.outside) out.push(one(B.outside) + ' fell outside the hours of this chart, so no bar shows ' + (B.outside === 1 ? 'it' : 'them') + '.');
-    return out.length ? '<div class="legend-row">' + esc(out.join(' ')) + '</div>' : '';
+      out.push(
+        evBadge('offMaskEvents') +
+          esc(one(B.offMask) + ' fell outside the mask-on time. The index does not count ' + (B.offMask === 1 ? 'it' : 'them') + '; an hour with some mask-on time shows all its events.')
+      );
+    if (B.outside) out.push(esc(one(B.outside) + ' fell outside the hours of this chart, so no bar shows ' + (B.outside === 1 ? 'it' : 'them') + '.'));
+    return out.length ? '<div class="legend-row">' + out.join(' ') + '</div>' : '';
   }
   function residualCard(night) {
     var nm = night.metrics || {};
@@ -1090,7 +1094,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
       '</div>' +
       '<div class="qc-note">🛡 ' +
       (nArt > 0
-        ? '<b>' +
+        ? evBadge('artifactDips') +
+          '<b>' +
           nArt +
           ' desaturation' +
           (nArt === 1 ? '' : 's') +
@@ -1105,7 +1110,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       (noPulseTxt ? (nArt > 0 ? ' · ' : '') + noPulseTxt : '') +
       (nUntested ? ' · <b>' + nUntested + ' counted desaturation' + (nUntested === 1 ? '' : 's') + ' had no pulse check</b>: no measured pulse near the event.' : '') +
       /* DESAT-SIDES — a reader must see that the two-sides rule removed events; 0 prints nothing. */
-      (nLev > 0 ? ' · <b>' + nLev + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
+      (nLev > 0 ? ' · ' + evBadge('levelChangeDips') + '<b>' + nLev + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
       '</div></div>'
     );
   }
@@ -1114,7 +1119,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var cross = global.CpapFusion ? global.CpapFusion.cpapCrossMetrics(night) : null;
     if (!cross) return '';
     function row(icon, title, body, tone) {
-      var col = tone === 'ok' ? 'var(--green)' : tone === 'warn' ? 'var(--amber)' : tone === 'bad' ? 'var(--red)' : 'var(--blue)';
+      var col = tone === 'ok' ? 'var(--green)' : tone === 'warn' ? 'var(--amber)' : tone === 'bad' ? 'var(--red)' : tone === 'none' ? 'inherit' : 'var(--blue)';
       return (
         '<div class="cross-row"><span class="cross-ic">' +
         icon +
@@ -1150,12 +1155,26 @@ import { CpapDsp } from './cpapdex-dsp.js';
     } else {
       rows += row('🔗', 'AHI ↔ ODI', esc(cross.concordanceNote || 'No oximeter this night.'), 'blue');
     }
-    if (cross.leakImpact) {
+    if (cross.leakImpact === 'leak-ok') {
+      /* This state is a share of the night up to 10 %. The limit of the machine is a leak of 24 L/min,
+         and above it the machine can miss events. So a small share does not make the AHI trustworthy,
+         and the row gives the share with no colour of approval. The export keeps its own sentence. */
+      var leakShare = fband('largeLeakPct', cross.largeLeakPct, 1);
+      if (cross.largeLeakPct > 0 && !(parseFloat(leakShare) > 0)) leakShare = 'less than 0.1';
       rows += row(
         '💨',
-        'Leak ↔ AHI: ' + (cross.leakImpact === 'leak-confounded' ? 'treat the leak first' : cross.leakImpact === 'leak-ok' ? 'leak not confounding' : 'watch the seal'),
+        'Leak and AHI',
+        cross.largeLeakPct > 0
+          ? 'Large leak in ' + evBadge('largeLeakPct') + leakShare + ' % of the mask-on time. The machine can miss events in that time.'
+          : evBadge('largeLeakPct') + 'No large leak on this night.',
+        'none'
+      );
+    } else if (cross.leakImpact) {
+      rows += row(
+        '💨',
+        'Leak ↔ AHI: ' + (cross.leakImpact === 'leak-confounded' ? 'treat the leak first' : 'watch the seal'),
         esc(cross.leakNote) + ' (large-leak ' + evBadge('largeLeakPct') + fband('largeLeakPct', cross.largeLeakPct, 1) + '% of therapy).',
-        cross.leakImpact === 'leak-confounded' ? 'bad' : cross.leakImpact === 'leak-high-ahi-ok' ? 'warn' : 'ok'
+        cross.leakImpact === 'leak-confounded' ? 'bad' : 'warn'
       );
     }
     return '<div class="card">' + cardHead('Cross-Metric Read', 'does the story hang together?', 'residualAHI') + rows + '</div>';
