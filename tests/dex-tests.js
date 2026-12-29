@@ -143299,14 +143299,32 @@
         '[410,null,413]'
       );
       T.eq('CONTROL · the one-decimal stamp of a window start is no break', EU.qtcTrendPoints([win(0, 410), win(15.4, 411)], 15).length, 2);
+      /* The stamp counts minutes of signal. A 40 min dropout after minute 20 moves each later window by 40. */
+      var late = function (m) {
+        return m > 20 ? m + 40 : m;
+      };
+      T.eq(
+        'a dropout moves the windows after it to their recorded time, and the line breaks over it',
+        JSON.stringify(EU.qtcTrendPoints(full, 15, late)),
+        JSON.stringify([
+          { x: 0, y: 410 },
+          { x: 15, y: 412 },
+          { x: 42.5, y: null },
+          { x: 70, y: 415 },
+          { x: 85, y: 413 }
+        ])
+      );
+      T.eq('CONTROL · a recording without a dropout keeps its points', JSON.stringify(EU.qtcTrendPoints(full, 15, Number)), JSON.stringify(pf));
       T.eq('an empty or absent trend gives no point', EU.qtcTrendPoints(null, 15).length + EU.qtcTrendPoints([], 15).length, 0);
       var app = (env.sources || {})['ecgdex-app.js'] || '';
       if (app) {
         T.ok(
           'the card builds its points through the helper and maps the list to a line no more',
-          /UI\.qtcTrendPoints\(qt, 15\)/.test(app) && !/qt\.map\(\(p\) => \(\{ x: p\.tMin, y: p\.qtc \}\)\)/.test(app)
+          /UI\.qtcTrendPoints\(qt, 15, window\.ECGNight \? toMin : null\)/.test(app) &&
+            /toMin = \(m\) => window\.ECGNight\.sampleToSec\(m \* 60 \* r\.fs, /.test(app) &&
+            !/qt\.map\(\(p\) => \(\{ x: p\.tMin, y: p\.qtc \}\)\)/.test(app)
         );
-        T.ok('…and the caption counts the breaks', /where a window has no delineated beat/.test(app));
+        T.ok('…and the caption counts the breaks', /where the recording has a gap or a window has no delineated beat/.test(app));
       } else {
         T.skip('the card source was read', 'ecgdex-app.js is not readable in this lane');
       }

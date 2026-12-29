@@ -1700,12 +1700,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
-        /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js). */
-        const pts = UI.qtcTrendPoints(qt, 15);
+        /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js).
+           The axis is time of the recording, as on each other chart: a stamp in minutes of signal
+           goes through the beat times, so a dropout opens a gap and moves no later window. */
+        const peaks = r.refIdx || r.peaks || [];
+        const toMin = (m) => window.ECGNight.sampleToSec(m * 60 * r.fs, r.times || [], peaks, r.fs) / 60;
+        const pts = UI.qtcTrendPoints(qt, 15, window.ECGNight ? toMin : null);
         const nBreaks = pts.filter((p) => p.y == null).length;
         const [lo, hi] = UI.extent(qt.map((p) => p.qtc));
         chart =
-          `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''}</span></div>` +
+          `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where the recording has a gap or a window has no delineated beat` : ''}</span></div>` +
           UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       }
       if (!qt && !tw && !(m.qtcTrendRefused || []).length) return '';
