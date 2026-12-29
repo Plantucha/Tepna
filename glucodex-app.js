@@ -325,18 +325,51 @@ import './glucodex-profile.js';
     if (evs.length > CAP) h += '<div class="grv-none">+ ' + (evs.length - CAP) + ' more events</div>';
     return h;
   }
+  /* THE NINE FIGURES OF THE REVIEW PAGE, FROM EITHER EXPORT (board #31079). The export for the Integrator holds them in
+     `glucose`. The JSON button writes `glycemic`, `variability` and `patterns`, with other names. Each figure is { v, why }:
+     `why` is null beside a value. A key that is not there and a key that holds null are two different reasons. */
+  function glucoReviewFigures(review) {
+    var raw = review.raw || {},
+      g = review.glucose || raw.glucose || null,
+      gly = g || raw.glycemic,
+      spread = g || raw.variability,
+      ranges = g ? g.tir : gly && gly.timeInRanges,
+      dawn = g ? g.dawn : raw.patterns && raw.patterns.dawnPhenomenon;
+    var read = function (o, key) {
+      var v = o ? o[key] : undefined;
+      return Number.isFinite(v) ? { v: v, why: null } : { v: null, why: v === null ? 'not measured' : 'not in this export' };
+    };
+    // a sum needs both parts: an absent part is not a 0
+    var sum = function (a, b) {
+      return a.why || b.why ? { v: null, why: a.why || b.why } : { v: +(a.v + b.v).toFixed(1), why: null };
+    };
+    var range = function (node, button) {
+      return read(ranges, g ? node : button);
+    };
+    var rise = read(dawn, g ? 'medianDelta' : 'medianRiseMgdl');
+    return {
+      mean: read(gly, 'mean'),
+      gmi: read(gly, 'gmi'),
+      cv: read(gly, 'cv'),
+      tir: range('tir', 'tir_70to180'),
+      below: sum(range('tbr1', 'tbr1_54to69'), range('tbr2', 'tbr2_under54')),
+      above: sum(range('tar1', 'tar1_181to250'), range('tar2', 'tar2_over250')),
+      modd: read(spread, 'modd'),
+      adrr: read(spread, 'adrr'),
+      // `present: false` is a measured answer: the median rise is under the limit of the app
+      dawn: dawn && dawn.present === false ? { v: 'none', why: null, sub: 'under 20 mg/dL' } : rise.why ? rise : { v: '+' + rise.v, why: null }
+    };
+  }
   function glucoReviewView(review) {
     var g = review.glucose || {},
       rec = review.recording || {},
-      tir = g.tir || {};
+      fig = glucoReviewFigures(review);
     var prov = review.provenance || {},
       bh = prov.buildHash || (review.derivedFrom && review.derivedFrom.buildHash) || null,
       gen = _glucoFmtGen(prov.generated || review.generated);
-    var nv = function (v, d) {
-      return v == null || Number.isNaN(v) ? d || '\u2014' : v;
+    var nv = function (f) {
+      return f.why ? '\u2014' : f.v;
     };
-    var below = tir.tbr1 != null || tir.tbr2 != null ? +((tir.tbr1 || 0) + (tir.tbr2 || 0)).toFixed(1) : null;
-    var above = tir.tar1 != null || tir.tar2 != null ? +((tir.tar1 || 0) + (tir.tar2 || 0)).toFixed(1) : null;
     var h =
       '<div class="grv-banner" role="status">' +
       '<span class="grv-tag"><span class="grv-dot"></span>Review mode</span>' +
@@ -353,30 +386,30 @@ import './glucodex-profile.js';
     h +=
       '<div class="grv-head"><span class="grv-title">GlucoDex \u2014 CGM review</span>' +
       '<span class="grv-sub">' +
-      _gesc(g.tier || rec.source || 'recording') +
+      _gesc(g.tier || rec.tier || rec.source || 'recording') +
       (rec.events != null ? ' \u00b7 ' + _gesc(rec.events) + ' events' : '') +
       '</span></div>';
     h += '<div class="grv-sec">Impression</div>';
     h +=
       '<div class="grv-imp">Mean ' +
-      _gesc(nv(g.mean)) +
+      _gesc(nv(fig.mean)) +
       ' mg/dL \u00b7 GMI ' +
-      _gesc(nv(g.gmi)) +
+      _gesc(nv(fig.gmi)) +
       '% \u00b7 TIR ' +
-      _gesc(nv(tir.tir)) +
+      _gesc(nv(fig.tir)) +
       '% \u00b7 CV ' +
-      _gesc(nv(g.cv)) +
+      _gesc(nv(fig.cv)) +
       '%. Rendered from the export\u2019s stored glycemic summary \u2014 no re-analysis of the raw trace.</div>';
     var kpis = [
-      ['Mean glucose', nv(g.mean), 'mg/dL'],
-      ['GMI', nv(g.gmi), '%'],
-      ['Time in Range', nv(tir.tir), '% (70\u2013180)'],
-      ['Time Below', nv(below), '% (<70)'],
-      ['Time Above', nv(above), '% (>180)'],
-      ['CV', nv(g.cv), '%'],
-      ['MODD', nv(g.modd), 'mg/dL'],
-      ['ADRR', nv(g.adrr), 'risk'],
-      ['Dawn rise', g.dawn && g.dawn.present ? '+' + nv(g.dawn.medianDelta) : '\u2014', 'mg/dL']
+      ['Mean glucose', fig.mean, 'mg/dL'],
+      ['GMI', fig.gmi, '%'],
+      ['Time in Range', fig.tir, '% (70\u2013180)'],
+      ['Time Below', fig.below, '% (<70)'],
+      ['Time Above', fig.above, '% (>180)'],
+      ['CV', fig.cv, '%'],
+      ['MODD', fig.modd, 'mg/dL'],
+      ['ADRR', fig.adrr, 'risk'],
+      ['Dawn rise', fig.dawn, 'mg/dL']
     ];
     h +=
       '<div class="grv-sec">Key metrics</div><div class="grv-kpis">' +
@@ -387,9 +420,9 @@ import './glucodex-profile.js';
             (typeof evBadge === 'function' ? evBadge(k[0]) : '') +
             _gesc(k[0]) +
             '</div><div class="k-val">' +
-            _gesc(k[1]) +
+            _gesc(nv(k[1])) +
             '</div><div class="k-sub">' +
-            _gesc(k[2]) +
+            _gesc(k[1].why || k[1].sub || k[2]) +
             '</div></div>'
           );
         })

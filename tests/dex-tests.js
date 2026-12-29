@@ -1996,6 +1996,121 @@
       T.ok('a measured +0 dawn rise keeps its number', rh.indexOf('+0') >= 0, 'html=' + JSON.stringify(rh.slice(0, 400)));
       T.ok('a measured 0 confidence prints 0, not an em dash', rh.indexOf('conf 0') >= 0);
 
+      /* 8b · BOTH EXPORTS OF GLUCODEX OPEN IN REVIEW (board #31079). The JSON button writes `glycemic`, `variability` and
+         `patterns`. The export for the Integrator writes `glucose`. The review page read `glucose` only, so a file of the
+         JSON button showed nine dashes. Each leg writes a real export, loads it, and compares all nine cards. */
+      var rvCards = function (json) {
+        var loaded = env.GlucoDex.loadOwnExport(JSON.parse(JSON.stringify(json)));
+        var out = {};
+        cap.glucoReviewView(loaded).replace(/<div class="k-lab">([^]*?)<\/div><div class="k-val">([^]*?)<\/div><div class="k-sub">([^]*?)<\/div>/g, function (_, lab, val, sub) {
+          out[lab.replace(/<span[^]*<\/span>/, '').trim()] = [val, sub];
+          return '';
+        });
+        return out;
+      };
+      // four made-up days at 5 min, with a rise each morning, one low and one high
+      var rvT = [],
+        rvV = [];
+      for (var rvI = 0; rvI < 4 * 288; rvI++) {
+        var rvH = (rvI % 288) / 12;
+        var rvG = 110 + 12 * Math.sin(rvI / 9) + (rvH >= 6 && rvH < 9 ? 45 : 0) + (rvH >= 13 && rvH < 14.5 ? 90 : 0) - (rvH >= 22 && rvH < 23 ? 55 : 0);
+        rvT.push(Date.UTC(2026, 4, 1) + rvI * 300000);
+        rvV.push(Math.round(rvG + (rvI % 3)));
+      }
+      var rvR = env.GlucoDex.computeResult({ tMs: rvT, vMgdl: rvV, unit: 'mg/dL', t0Ms: rvT[0] });
+      var rvSum = env.GlucoDex.buildSummaryExport(rvR, {});
+      var rvNode = env.GlucoDex.compute({ tMs: rvT, vMgdl: rvV, unit: 'mg/dL', t0Ms: rvT[0] });
+      var rvWant = {
+        'Mean glucose': [String(rvR.mean), 'mg/dL'],
+        GMI: [String(rvR.gmi), '%'],
+        'Time in Range': [String(rvR.tir.tir), '% (70\u2013180)'],
+        'Time Below': [String(+(rvR.tir.tbr1 + rvR.tir.tbr2).toFixed(1)), '% (&lt;70)'],
+        'Time Above': [String(+(rvR.tir.tar1 + rvR.tir.tar2).toFixed(1)), '% (&gt;180)'],
+        CV: [String(rvR.cv), '%'],
+        MODD: [String(rvR.modd), 'mg/dL'],
+        ADRR: [String(rvR.adrr), 'risk'],
+        'Dawn rise': ['+' + rvR.dawn.medianDelta, 'mg/dL']
+      };
+      T.ok(
+        'ANTI-VACUITY · the made-up record gives a finite value above 0 to each of the nine cards',
+        rvR.dawn.present === true &&
+          Object.keys(rvWant).every(function (k) {
+            return Number(rvWant[k][0]) > 0;
+          }),
+        JSON.stringify(rvWant)
+      );
+      T.eq('the file of the JSON button gives all nine cards the values of the result', rvCards(rvSum), rvWant);
+      T.eq('the export for the Integrator gives all nine cards the values of the result', rvCards(rvNode), rvWant);
+      T.ok(
+        'the line above the cards holds the same values for the file of the JSON button',
+        cap.glucoReviewView(env.GlucoDex.loadOwnExport(rvSum)).indexOf('Mean ' + rvR.mean + ' mg/dL \u00b7 GMI ' + rvR.gmi + '% \u00b7 TIR ' + rvR.tir.tir + '% \u00b7 CV ' + rvR.cv + '%') >= 0
+      );
+      var rvEdit = function (json, change) {
+        var j = JSON.parse(JSON.stringify(json));
+        change(j);
+        return rvCards(j);
+      };
+      var NOT_IN = ['\u2014', 'not in this export'],
+        NOT_MEAS = ['\u2014', 'not measured'];
+      [
+        [
+          'JSON button',
+          rvSum,
+          function (j) {
+            delete j.glycemic.timeInRanges.tbr2_under54;
+            delete j.glycemic.timeInRanges.tar1_181to250;
+            delete j.variability.modd;
+            delete j.patterns.dawnPhenomenon;
+          },
+          function (j) {
+            j.glycemic.timeInRanges.tbr2_under54 = null;
+            j.glycemic.timeInRanges.tar1_181to250 = null;
+            j.variability.modd = null;
+            j.patterns.dawnPhenomenon = { present: null, medianRiseMgdl: null };
+          },
+          function (j) {
+            j.patterns.dawnPhenomenon = { present: false, medianRiseMgdl: 4 };
+          }
+        ],
+        [
+          'Integrator',
+          rvNode,
+          function (j) {
+            delete j.glucose.tir.tbr2;
+            delete j.glucose.tir.tar1;
+            delete j.glucose.modd;
+            delete j.glucose.dawn;
+          },
+          function (j) {
+            j.glucose.tir.tbr2 = null;
+            j.glucose.tir.tar1 = null;
+            j.glucose.modd = null;
+            j.glucose.dawn = { present: null, medianDelta: null };
+          },
+          function (j) {
+            j.glucose.dawn = { present: false };
+          }
+        ]
+      ].forEach(function (c) {
+        var four = function (o) {
+          return [o['Time Below'], o['Time Above'], o.MODD, o['Dawn rise']];
+        };
+        T.eq(c[0] + ' · a value that the file does not hold is a dash with that reason, and one absent part is no 0', four(rvEdit(c[1], c[2])), [NOT_IN, NOT_IN, NOT_IN, NOT_IN]);
+        T.eq(c[0] + ' · a value that the file holds as null is a dash that says not measured', four(rvEdit(c[1], c[3])), [NOT_MEAS, NOT_MEAS, NOT_MEAS, NOT_MEAS]);
+        T.eq(c[0] + ' · a measured morning with no rise says none, not a dash', rvEdit(c[1], c[4])['Dawn rise'], ['none', 'under 20 mg/dL']);
+      });
+      T.eq(
+        'an export that holds only events gives nine dashes, each with the reason',
+        Object.values(
+          rvEdit(rvSum, function (j) {
+            delete j.glycemic;
+            delete j.variability;
+            delete j.patterns;
+          })
+        ),
+        [NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN]
+      );
+
       /* 9 · THE GANGLIOR FOOTER (glucodex-app.js:1411). The hidden-row count is `total - 160`, never
          the total the same card already printed. */
       var rG = fixture();
