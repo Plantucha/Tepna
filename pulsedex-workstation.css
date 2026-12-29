@@ -37,6 +37,7 @@
 #modeBar { width: fit-content; margin-bottom: 12px; }
 .topbar .topbar-actions .theme-toggle { margin-left: 0; }
 .ctx-banner .ev { margin-right: 5px; }
+.prv-imp .ev, .prv-sub .ev { margin-right: 5px; }
 #crossNightSectionPx .cn-card-px { margin-top: 12px; }
 .px-key { margin: 12px 2px 0; }
 #graphWrap .px-g2 { margin-top: 0; }

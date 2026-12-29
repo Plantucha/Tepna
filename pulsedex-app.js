@@ -1947,7 +1947,7 @@ function resetAll() {
   cmpData = null;
   {
     const cs = document.getElementById('cmpStatus');
-    if (cs) cs.textContent = 'No reference loaded — load the loaded recording first, then drop the other sensor (e.g. ECGDex RR vs PpgDex PPI)';
+    if (cs) cs.textContent = 'No reference loaded — open the recording first, then drop the other sensor (e.g. ECGDex RR vs PpgDex PPI)';
   }
   {
     const ci = document.getElementById('cmpInput');
