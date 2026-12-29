@@ -17,6 +17,7 @@ import json
 import os
 import re
 import struct
+import itertools
 import sys
 
 import pytest
@@ -32,6 +33,14 @@ def _fresh_session():
     o2ring.SESSION.reset()
     yield
     o2ring.SESSION.reset()
+
+
+@pytest.fixture(autouse=True)
+def _a_clock_that_moves_on_at_each_look(monkeypatch):
+    """The login waits up to 90 s for a hello. A fake ring answers at once, so a wait only occurs when the
+    reader is broken, and the test must then fail in a moment and not after 90 s."""
+    real, looks = o2ring.time.time, itertools.count()
+    monkeypatch.setattr(o2ring.time, "time", lambda: real() + 0.004 * next(looks))
 
 
 class FakeDev:
@@ -491,6 +500,53 @@ def test_read_reply_reassembles_multi_report_frame():
     dev = FakeDev(_frame_reports(o2ring.OP_FILE_DATA, payload))
     msg = o2ring.read_reply(dev, want_op=o2ring.OP_FILE_DATA)
     assert msg["payload"] == payload
+
+
+class _Timed(FakeDev):
+    """A device that keeps the timeout of each read."""
+
+    def read(self, size, timeout_ms=0):
+        self.waits = [*getattr(self, "waits", []), timeout_ms]
+        return super().read(size, timeout_ms)
+
+
+def test_read_reply_waits_2_s_twelve_times_and_passes_the_time_of_its_caller():
+    silent = _Timed()
+    assert o2ring.read_reply(silent) is None
+    assert silent.waits == [2000] * 12
+    long = _Timed(_frame_reports(o2ring.OP_FILE_DATA, bytes(100)))
+    assert o2ring.read_reply(long, timeout_ms=30)["payload"] == bytes(100)
+    assert long.waits == [30, 30]
+
+
+def test_read_reply_goes_on_after_a_read_with_nothing():
+    dev = FakeDev([b"", reply(o2ring.OP_HELLO)])
+    assert o2ring.read_reply(dev, tries=2)["op"] == o2ring.OP_HELLO
+
+
+def test_read_reply_steps_over_a_marker_quietly_and_names_a_frame_with_no_payload(capsys):
+    """A short report and a report with another first byte are no frames. Seven bytes are a frame with no
+    check byte, and the tool says so."""
+    good = reply(o2ring.OP_HELLO)
+    short = (bytes([6]) + good[1:7]).ljust(64, b"\x00")
+    status = (bytes([8, 171]) + good[2:9]).ljust(64, b"\x00")
+    assert o2ring.read_reply(FakeDev([short, status, good]))["op"] == o2ring.OP_HELLO
+    assert capsys.readouterr().out == ""
+    bare = (bytes([7]) + good[1:8]).ljust(64, b"\x00")
+    assert o2ring.read_reply(FakeDev([bare, good]))["op"] == o2ring.OP_HELLO
+    assert capsys.readouterr().out == "  a reply of the ring was refused: the reply states 8 bytes and holds 7\n"
+
+
+def test_read_reply_takes_both_first_bytes_of_a_frame():
+    body = bytes([0xAA]) + _content(reply(o2ring.OP_HELLO))[1:7]
+    other = (bytes([8]) + body + bytes([o2ring.crc8_smbus(body)])).ljust(64, b"\x00")
+    assert o2ring.read_reply(FakeDev([other]))["magic"] == 0xAA
+
+
+def test_read_reply_refuses_a_long_frame_whose_next_report_is_absent(capsys):
+    first = _frame_reports(o2ring.OP_FILE_DATA, bytes(100))[0]
+    assert o2ring.read_reply(FakeDev([first]), tries=1) is None
+    assert capsys.readouterr().out == "  a reply of the ring was refused: the reply states 108 bytes and holds 63\n"
 
 
 def test_read_reply_refuses_a_damaged_frame_and_reads_the_next(capsys):

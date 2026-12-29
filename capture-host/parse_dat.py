@@ -52,12 +52,10 @@ def _end_of_data(records: list, has_trailer: bool) -> "tuple[int, int]":
     reading behind it. WITHOUT a trailer the bytes behind that record can be a trailer that an over-read
     scrambled, and some of them look like readings. Nothing in the file separates the two cases. The first
     no-reading record then ends the data as before, and the count says what stays unread."""
-    marks = [i for i, r in enumerate(records) if r[:2] == _NO_READING]
     readings = [i for i, r in enumerate(records) if 50 <= r[0] <= 100]
-    if has_trailer and readings:
-        marks = [i for i in marks if i > readings[-1]]
-    stop = marks[0] if marks else len(records)
-    return stop, sum(i > stop for i in readings)
+    last = readings[-1] if has_trailer and readings else 0
+    stop = next((i for i, r in enumerate(records) if i >= last and r[:2] == _NO_READING), len(records))
+    return stop, sum(50 <= r[0] <= 100 for r in records[stop:])
 
 
 def parse_oxy_dat(data: bytes):
@@ -318,15 +316,7 @@ def write_csv(path, samples, start_dt, interval_s=1.0):
             sec = s["sec"] * interval_s
             sec = int(sec) if float(sec).is_integer() else sec
             t = (start_dt + datetime.timedelta(seconds=sec)).isoformat() if start_dt else ""
-            w.writerow(
-                [
-                    sec,
-                    t,
-                    "" if s["spo2"] is None else s["spo2"],
-                    "" if s["pulse"] is None else s["pulse"],
-                    "" if s["motion"] is None else s["motion"],
-                ]
-            )
+            w.writerow([sec, t, s["spo2"], s["pulse"], s["motion"]])  # csv writes None as an empty field
 
 
 def _build_synthetic_dat():

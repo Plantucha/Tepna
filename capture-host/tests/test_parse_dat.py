@@ -127,6 +127,11 @@ def test_with_no_trailer_the_first_marker_ends_the_data_and_the_later_readings_a
     assert (meta["no_reading"], meta["readings_after_end"]) == (0, unread)
 
 
+def test_a_file_that_starts_with_the_marker_holds_no_sample():
+    meta, samples, _t = parse_dat.parse_oxy_dat(_samples(NO_READING, (97, 60, 1)))
+    assert samples == [] and meta["readings_after_end"] == 1
+
+
 def test_only_both_bytes_make_a_no_reading_record():
     meta, samples, _t = parse_dat.parse_oxy_dat(_samples((0xFF, 60, 1), (97, 0xFF, 1), (97, 60, 1)))
     assert len(samples) == 3 and meta["no_reading"] == 0
@@ -141,6 +146,23 @@ def test_the_csv_leaves_a_no_reading_second_blank_and_the_clock_goes_on(tmp_path
     rows = [line.split(",") for line in out.read_text().splitlines()]
     assert [r[0] for r in rows[-3:]] == ["0", "1", "2"]
     assert rows[-2][2:] == ["", "", ""] and rows[-1][2:] == ["95", "61", "4"]
+
+
+def test_the_csv_is_opened_so_that_no_host_adds_a_second_carriage_return(tmp_path, monkeypatch):
+    """The csv module ends each row with CR LF itself. On Windows, where the USB tool also runs, any other
+    `newline` gives CR CR LF. A Linux run cannot show that in the bytes, so this reads the call."""
+    import builtins
+
+    seen = []
+    real = builtins.open
+
+    def spy(*a, **k):
+        seen.append(k.get("newline"))
+        return real(*a, **k)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    parse_dat.write_csv(str(tmp_path / "x.csv"), [], None)
+    assert seen == [""]
 
 
 def test_end_notes_are_empty_for_an_ordinary_file_and_name_each_count():
@@ -571,6 +593,13 @@ def test_csv_times_are_scaled_by_the_interval(tmp_path):
     assert rows[1].startswith("0,2026-08-30T13:20:00,")
     assert rows[2].startswith("2,2026-08-30T13:20:02,")
     assert rows[3].startswith("4,2026-08-30T13:20:04,")
+
+
+def test_csv_keeps_a_part_of_a_second(tmp_path):
+    out = tmp_path / "o.csv"
+    samples = [{"sec": i, "spo2": 97, "pulse": 64, "motion": 0} for i in range(3)]
+    parse_dat.write_csv(str(out), samples, None, 1.5)
+    assert [line.split(",")[0] for line in out.read_text().splitlines()[1:]] == ["0", "1.5", "3"]
 
 
 def test_csv_default_is_unchanged_at_one_second(tmp_path):

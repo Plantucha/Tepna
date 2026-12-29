@@ -422,13 +422,13 @@ def read_reply(dev, want_op=None, timeout_ms=2000, tries=12):
         n = rep[0]
         if n < 7 or rep[1] not in (0xA5, 0xAA):  # marker / 05.. status — not a frame start
             continue
-        buf = bytearray(rep[1 : 1 + n])
+        buf = bytearray(rep[1:][:n])
         while n == 0x3F:  # continued: append raw payload from next reports
             cont = read_report(dev, timeout_ms)
             if not cont:
                 break
             n = cont[0]
-            buf += cont[1 : 1 + n]
+            buf += cont[1:][:n]
         msg = decode(bytes(buf))
         if msg["op"] is None:
             print(f"  a reply of the ring was refused: {msg['fault']}")
