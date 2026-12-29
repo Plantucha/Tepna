@@ -159875,7 +159875,10 @@
       var b = src.indexOf('\n  function _pulseOrNull', a);
       T.ok('readFile is cut from oxydex-dsp.js', a >= 0 && b > a, a + '/' + b);
       if (!(a >= 0 && b > a)) return;
-      function drop(bytes) {
+      var esc = env.escapeHTML || (env.DexEsc && env.DexEsc.escapeHTML);
+      T.ok('the shared escaper is readable', typeof esc === 'function', typeof esc);
+      if (typeof esc !== 'function') return;
+      function drop(bytes, name) {
         var win = {},
           seen = null;
         function FR() {}
@@ -159889,7 +159892,7 @@
           win,
           FR,
           P,
-          String,
+          esc,
           B.isO2RingBin,
           function () {
             return { tMs: 0, source: 'filename-stamp' };
@@ -159900,12 +159903,14 @@
             seen = r.length;
             return {};
           }
-        )({ name: NAME });
+        )({ name: name || NAME });
         return { errs: win._csvParseErrors || [], rows: seen };
       }
       var cut = drop(file([70], []));
       T.eq('the page builds the night from the 70 seconds it read', cut.rows, 70);
       T.eq('…and names the records that it did not read', cut.errs.join('|'), NAME + ': the file has no trailer, and 29 record(s) after its end mark look like readings. OxyDex did not read them.');
+      var tagged = drop(file([70], []), '<b>x</b>.dat').errs.join('|');
+      T.eq('…with the name of the file escaped', tagged.slice(0, tagged.indexOf(':')), '&lt;b&gt;x&lt;/b&gt;.dat');
       var whole = drop(file([70], END.concat(TRAILER)));
       T.eq('a finished file opens in full with no warning', JSON.stringify([whole.rows, whole.errs.length]), '[100,0]');
     });
