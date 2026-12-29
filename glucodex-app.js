@@ -580,7 +580,7 @@ import './glucodex-profile.js';
     const spanH = (view.span * cad) / 60;
     const fmt = (ms) => {
       const d = new Date(ms);
-      return d.getUTCMonth() + 1 + '/' + d.getUTCDate() + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+      return UI.dayText(ms) + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
     };
     $('scopeReadout').innerHTML =
       `<span>window <b>${fmt(t0)} – ${fmt(t1)}</b></span><span>span ${spanH < 24 ? spanH.toFixed(1) + ' h' : (spanH / 24).toFixed(1) + ' d'}</span><span>${((N * cad) / 1440).toFixed(1)} d total</span>`;
@@ -756,7 +756,7 @@ import './glucodex-profile.js';
       .map(
         (s) => `<tr>
     <td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600" title="${s.boundarySource === 'declared' ? 'Opened by a sensor change the file declares' : s.boundarySource === 'gap' ? 'Opened after a data gap of 90 min or more' : s.boundarySource === 'warm-up' ? 'Opened by a sensor warm-up block' : 'First wear in the file'}">#${s.idx}</td>
-    <td class="mono">${new Date(s.startMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}–${new Date(s.endMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</td>
+    <td class="mono">${UI.dayText(s.startMs)}–${UI.dayText(s.endMs)}</td>
     <td class="mono">${s.days == null ? '—' : s.days + 'd'}</td>
     <td class="mono">${s.median == null ? '—' : window.GluDisp.val(s.median)}</td>
     <td class="mono ${driftSev(s.driftPerDay)}">${s.driftPerDay == null ? '—' : (s.driftPerDay > 0 ? '+' : '') + window.GluDisp.spread(s.driftPerDay)}</td>
@@ -851,7 +851,7 @@ import './glucodex-profile.js';
       .sort((a, b) => a.ms - b.ms)
       .map(
         (m) => `<tr>
-    <td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600">${new Date(m.ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</td>
+    <td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600">${UI.dayText(m.ms)}</td>
     <td class="mono">${m[n.carbsKey] == null ? '—' : m[n.carbsKey] + 'g'}</td><td class="mono">${m.sugars == null ? '—' : m.sugars + 'g'}</td><td class="mono">${m.fiber == null ? '—' : m.fiber + 'g'}</td>
     <td class="mono">${m.mean == null ? '—' : window.GluDisp.val(m.mean)}</td><td class="mono ${UI.sevHigh(m.tir, 70, 50)}">${m.tir == null ? '—' : m.tir + '%'}</td><td class="mono">${m.cv == null ? '—' : m.cv + '%'}</td></tr>`
       )
@@ -1104,7 +1104,7 @@ import './glucodex-profile.js';
     const rows = r.daily
       .map((d) => {
         const s = sevTIR(d.tir);
-        return `<tr><td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600">${new Date(d.startMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</td>
+        return `<tr><td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600">${UI.dayText(d.startMs)}</td>
       <td class="mono">${window.GluDisp.val(d.mean)}</td><td class="mono ${s}">${d.tir}%</td><td class="mono ${d.tbr <= r.hypoGoalInForce ? 'ok' : 'warn'}">${d.tbr}%</td><td class="mono">${d.tar}%</td><td class="mono">${d.cv}%</td><td class="mono">${d.gmi}%</td></tr>`;
       })
       .join('');
@@ -1192,7 +1192,7 @@ import './glucodex-profile.js';
       $('ecgJsonStatus').textContent =
         '✅ ' +
         (json.schema ? 'schema ' + json.schema.version : json.version ? 'v' + json.version : 'loaded') +
-        (json.recording && json.recording.startEpochMs ? ' · ' + new Date(json.recording.startEpochMs).toLocaleDateString(undefined, { timeZone: 'UTC' }) : '');
+        (json.recording && json.recording.startEpochMs ? ' · ' + UI.dayText(json.recording.startEpochMs) : '');
       $('ecgJsonStatus').classList.add('ok');
       $('ecgJsonLoad').classList.add('loaded');
       if (RESULT) {
@@ -1255,6 +1255,7 @@ import './glucodex-profile.js';
 
     // 2D plane point (autonomic × glycemic)
     const scatter = UI.fusionScatter([{ x: f.autoRisk, y: f.glyVar, label: 'this night', col }], {
+      axisCol: 'var(--text3)',
       absentMsg: 'No point drawn — the autonomic risk of this night was not measured, so it has no place on the x axis.',
       xmn: 0,
       xmx: 1,
@@ -1273,7 +1274,7 @@ import './glucodex-profile.js';
     }[f.concordance];
 
     $('fusionBody').innerHTML = `
-    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? (f.alignReason === 'no-glucose-in-ecg-span' ? '⚠ <b>No glucose during the ECG.</b> ' : '⚠ <b>Overlap not measured.</b> ') + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat this comparison as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${UI.alignedText(f.overlapMs, f.ecgEndMs != null && f.ecgStartMs != null ? f.ecgEndMs - f.ecgStartMs : null)}${f.glucoseCoverage && !f.glucoseCoverage.all.full ? ` Glucose was measured for ${f.glucoseCoverage.all.measuredMin} of ${f.glucoseCoverage.all.spanMin} min of the ECG recording.` : ''}</div>`}
+    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? (f.alignReason === 'no-glucose-in-ecg-span' ? '⚠ <b>No glucose during the ECG.</b> ' : '⚠ <b>Overlap not measured.</b> ') + UI.alignText(f) + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat this comparison as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${UI.alignedText(f.overlapMs, f.ecgEndMs != null && f.ecgStartMs != null ? f.ecgEndMs - f.ecgStartMs : null)}${f.glucoseCoverage && !f.glucoseCoverage.all.full ? ` Glucose was measured for ${f.glucoseCoverage.all.measuredMin} of ${f.glucoseCoverage.all.spanMin} min of the ECG recording.` : ''}</div>`}
     <div>
       <div>
         <div class="mini-h">Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
@@ -1326,7 +1327,7 @@ import './glucodex-profile.js';
       <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> — · one ECG night gives no correlation</div>
       <div class="gang-pill">producer-side</div>
     </div>
-    <div class="q-note" style="margin-top:10px">${concTxt} ${f.alignNote} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed from this export's epochs as the trend of the SD of ln RMSSD in each 30-minute window</b>, because the export carried no slope" : ''}${f.surgeEsc != null ? ', corroborated by late-night CVHR surge escalation' : ''}.
+    <div class="q-note" style="margin-top:10px">${concTxt} ${UI.alignText(f)} The autonomic-risk vector weights the <b>bσ(lnRMSSD) slope</b> highest (Li &amp; Kiyono 2026 — rising overnight instability tracks glucose metabolism, |d|&gt;1.1)${f.slopeRecomputed ? ", here <b>recomputed from this export's epochs as the trend of the SD of ln RMSSD in each 30-minute window</b>, because the export carried no slope" : ''}${f.surgeEsc != null ? ', corroborated by late-night CVHR surge escalation' : ''}.
     <b>The handshake is bidirectional:</b> GlucoDex emits <code>nocturnal_glucose_risk</code> and <code>glucose_autonomic_correlation</code> back onto the bus. The second event carries the concordance word and no correlation, because one ECG night has none. <span style="opacity:.7">Directional, not diagnostic — the same honesty bar as ECGDex's est-AHI. No insulin-dosing advice.</span></div>`;
     $('fusionCard').className = 'card';
   }

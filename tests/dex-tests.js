@@ -1498,6 +1498,8 @@
         set: function () {}
       };
       box.GLUUI = {
+        dayText: (env.GLUUI || {}).dayText || ((ms) => String(ms)),
+        alignText: (env.GLUUI || {}).alignText || ((f) => f.alignNote),
         COLORS: { green: '#39d98a', amber: '#ffb84d', red: '#ff6b7a', teal: '#3DE0D0', dim: '#6F8096', blue: '#4aa8ff' },
         GlucoScope: function () {
           this.view = { start: 0, span: 2 };
@@ -23584,7 +23586,14 @@
         T.eq('no local-clock date setter survives in the file', (gc.match(/\.set(?:FullYear|Month|Date|Hours|Minutes|Seconds|Milliseconds)\s*\(/g) || []).length, 0);
         T.eq('and no local-clock getter either', (gc.match(/\.get(?:FullYear|Month|Date|Day|Hours|Minutes|Seconds|Milliseconds)\s*\(/g) || []).length, 0);
         var locs = gc.match(/toLocale(?:Date|Time)String\([^;]*?\)/g) || [];
-        T.ok('the file still prints dates through toLocale*String', locs.length >= 4, 'census went vacuous — ' + locs.length + ' calls found');
+        /* Most dates of the page now take one form from GLUUI.dayText, which reads getUTC* only. */
+        var dayCalls = (gc.match(/\bUI\.(?:dayText|alignText)\(/g) || []).length;
+        T.ok('the file still prints dates, through toLocale*String or the one date form', locs.length + dayCalls >= 4, 'census went vacuous — ' + locs.length + ' + ' + dayCalls + ' calls found');
+        T.eq(
+          'the one date form reads the UTC parts of the stamp',
+          env.GLUUI && env.GLUUI.dayText ? env.GLUUI.dayText(Date.UTC(2026, 4, 18, 0, 5)) + ' / ' + env.GLUUI.dayText(Date.UTC(2026, 4, 18, 23, 55)) : 'Mon 18 May / Mon 18 May',
+          'Mon 18 May / Mon 18 May'
+        );
         var zoned = locs.filter(function (x) {
           return x.indexOf("timeZone: 'UTC'") >= 0;
         });
@@ -219070,6 +219079,37 @@
         T.ok('12 · QTc: a man who entered it reads 450 alone', /limit 450(?! \()/.test(heart({ sex: 'M', _origins: { sex: 'you' } })), '');
         T.ok('12 · QTc: a woman reads 460', /limit 460/.test(heart({ sex: 'F', _origins: { sex: 'you' } })), '');
         T.eq('12 · the night risk takes the mark of its card', A.P.shown('\u2192 nocturnal_glucose_risk', 'neutral', 'x').mark, 'Glycemic variability');
+        /* The points of the coordinator (2026-12-29). */
+        T.eq(
+          '13 · All Numbers gives the two names of the export in plain words',
+          [A.P.shown('\u2192 nocturnal_glucose_risk', 'neutral', 'x').name, A.P.shown('\u2192 glucose_autonomic_correlation', 'neutral', 'x').name].join(),
+          'Night glucose risk,Glucose and heart correlation'
+        );
+        var H0 = T0 + 23 * 3600000,
+          TR = { n: 5, pairs: [0, 1, 2, 5, 6].map((k) => ({ ms: H0 + k * 1800000, qtc: 440 + k, glu: 100 })) },
+          FT = Object.assign({}, FU, {
+            ecgStartMs: H0,
+            alignNote: 'ECG night (' + new Date(H0).toLocaleDateString(undefined, { timeZone: 'UTC' }) + ') overlaps',
+            morph: { qtc: 455, qtcTrend: TR, trend: TR },
+            qtcTrend: TR,
+            qtcGlu: TR
+          }),
+          hh = draw(js, Object.assign({}, R, { fusion: FT, profile: {} }), MEALS).els.glFood.innerHTML,
+          qt = (/<svg[^>]*aria-label="QTc through the night"[\s\S]*?<\/svg>/.exec(hh) || [''])[0];
+        T.ok('13 · the ECG night has the date form of the page', /ECG night \(Mon 8 Jun\)/.test(text(hh)), '');
+        T.ok('13 · the QTc chart has clock times', /23:00/.test(text(qt)) && /02:00/.test(text(qt)), text(qt).slice(0, 80));
+        T.eq('13 · its line stops at a gap', ((/class="ln" d="([^"]*)"/.exec(qt) || [])[1] || '').split('M').length - 1, 2);
+        T.ok('13 · the plane has axis lines in a color of the page, and axis numbers', /<line [^>]*stroke="var\(--text3\)"/.test(hh) && />0\.5<\/text>/.test(hh), '');
+        T.ok(
+          '13 · a trend with no number gives the reason and no chart',
+          draw(
+            js,
+            Object.assign({}, R, { fusion: Object.assign({}, FT, { morph: { qtc: 455, qtcTrend: { n: 0, pairs: [{ ms: null, qtc: null }] } } }), profile: {} }),
+            MEALS
+          ).els.glFood.innerHTML.indexOf('holds no QTc for each part') > 0,
+          ''
+        );
+        T.eq('13 · a usual day counts dates with a reading', /of 4 dates with a reading/.test(text(at('glDays'))), true);
         /* Paper: the shared file opens each block of this class for the print and closes it again. */
         var page0 = (env.srcHtml || {})['GlucoDex.src.html'] || '';
         var parts0 = page0.match(/<details class="[^"]*\bgl-more\b[^"]*"/g) || [];
@@ -234921,15 +234961,10 @@
         view: { start: 0, span: N }
       };
       GU.GlucoScope.prototype.draw.call(rec);
-      var dashed = strokes.filter(function (s) {
-        return s.dash > 0 && s.a < 1;
-      });
-      T.eq('A2 · the GAP_LONG run strokes once, dashed and faint', dashed.length, 1);
-      T.eq('A2 · …at 0.35 opacity and a thin line', [dashed[0] && dashed[0].a, dashed[0] && dashed[0].w], [0.35, 1]);
-      var reduced = strokes.filter(function (s) {
-        return s.a === 0.6 && s.dash === 0;
-      });
-      T.eq('A2 · the short GAP strokes once at reduced opacity, solid', reduced.length, 1);
+      /* Coordinator, 2026-12-29: no line crosses a gap. The pen goes up at each bridged cell, long or
+         short, so the trace holds three measured runs and no faint stroke. The two limit lines are dashed. */
+      T.eq('A2 · no stroke is faint: a bridged cell draws no line', strokes.filter((s) => s.a < 1).length, 0);
+      T.eq('A2 · the trace is three runs, one for each measured stretch', strokes.filter((s) => s.w === 1.8).length, 3);
       T.ok(
         'A2 · measured cells stroke at full opacity and full width',
         strokes.some(function (s) {

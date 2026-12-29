@@ -241,7 +241,8 @@
     TOP = 0,
     TL = null,
     T0 = null;
-  let phone = false,
+  let paper = false,
+    phone = false,
     W1 = 980,
     W2 = 660;
   const W3 = 430;
@@ -398,14 +399,20 @@
       Y = (v) => 8 + ((M.hi - v) / (M.hi - M.lo)) * (H - 34),
       sel = M.days[SEL],
       every = Math.ceil(M.nd / (phone ? 4 : 14));
+    let lastX = -1e9;
     let s = `<rect class="rng" x="${L}" width="${W - L - 6}" y="${Y(HIGH).toFixed(1)}" height="${(Y(LOW) - Y(HIGH)).toFixed(1)}"/><rect class="band2" x="${X(sel.t).toFixed(1)}" width="${(X(sel.t + DAY) - X(sel.t)).toFixed(1)}" y="8" height="${H - 34}"/>`,
       line = '';
     for (const d of M.days) {
       if (M.nd <= 60) s += `<path class="grid" d="M${X(d.t).toFixed(1)} 8V${H - 26}"/>`;
       if (d.k % every === (M.nd > every ? Math.floor(every / 2) : 0)) {
         const x = X(d.t + DAY / 2),
-          last = x > W - (phone ? 50 : 36);
-        s += `<text x="${(last ? W - 6 : x).toFixed(1)}" y="${H - 8}" text-anchor="${last ? 'end' : 'middle'}">${dayName(d.t)}</text>`;
+          last = x > W - (phone ? 50 : 36),
+          at = last ? W - 6 - (phone ? 40 : 30) : x;
+        // a label that touches the one before it is left out
+        if (at - lastX >= (phone ? 84 : 62)) {
+          s += `<text x="${(last ? W - 6 : x).toFixed(1)}" y="${H - 8}" text-anchor="${last ? 'end' : 'middle'}">${dayName(d.t)}</text>`;
+          lastX = at;
+        }
       }
       for (const o of d.holes)
         if (!EDGE[o.reason]) s += `<rect class="hat" x="${X(d.t + o.a * 1000).toFixed(1)}" y="8" width="${Math.max(1, X(o.b * 1000) - X(o.a * 1000)).toFixed(1)}" height="${H - 34}"/>`;
@@ -431,7 +438,7 @@
       $('glDays'),
       tiles(dayCards()) +
         `<div id="glRowsHost">${rowsHtml()}</div><div id="glStripHost">${stripHtml()}</div>` +
-        `<div class="gl-g3">${card('A usual day', 'AGP median band', u.ok ? clock24(W3, 200, glScale(), u.draw, 'A usual day') : nothing(NOBAND), u.ok ? `Line: middle value at each half hour of ${M.nd} dates. Dark band: the middle half. Light band: 10 to 90 %.` : '')}` +
+        `<div class="gl-g3">${card('A usual day', 'AGP median band', u.ok ? clock24(W3, 200, glScale(), u.draw, 'A usual day') : nothing(NOBAND), u.ok ? `Line: middle value at each half hour of ${M.days.filter((d) => d.pts.length).length} dates with a reading. Dark band: the middle half. Light band: 10 to 90 %.` : '')}` +
         card(
           'Time in range, each day',
           'Time in Range',
@@ -546,7 +553,8 @@
     let s = `<path class="none" d="M44 ${Y(LOW).toFixed(1)}H${W - 16}"/>`;
     const step = phone ? 3600 : 1800;
     for (let q = Math.ceil(a / step) * step; q <= b; q += step) s += `<text x="${X(q).toFixed(1)}" y="${H - 8}" text-anchor="middle">${hm(q)}</text>`;
-    for (const v of new Set([hi, LOW, lo])) s += `<text x="36" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v === LOW ? G().tick(v) : G().axis(v)}</text>`;
+    for (const v of new Set([hi, LOW, lo]))
+      if (v === LOW || Math.abs(Y(v) - Y(LOW)) >= 16) s += `<text x="36" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v === LOW ? G().tick(v) : G().axis(v)}</text>`;
     for (const o of d.holes)
       if (o.b > a && o.a < b && !EDGE[o.reason])
         s += `<rect class="hat" x="${X(Math.max(a, o.a)).toFixed(1)}" width="${(X(Math.min(b, o.b)) - X(Math.max(a, o.a))).toFixed(1)}" y="12" height="${H - 44}"/>`;
@@ -1205,6 +1213,29 @@
       o = p._origins && p._origins.sex;
     return p.sex === 'F' ? ', limit 460' : `, limit 450${o === 'you' || o === 'detected' ? '' : ' (sex not set, limit for men)'}`;
   }
+  /** QTc by clock time. The line stops where the time between two parts is more than 1.5 times the usual step. */
+  function qtcLine(pairs) {
+    const W = W2,
+      H = 200,
+      ps = pairs.filter((q) => fin(q.ms) && fin(q.qtc)),
+      gaps = ps
+        .slice(1)
+        .map((q, i) => q.ms - ps[i].ms)
+        .sort((a, b) => a - b),
+      step = gaps[gaps.length >> 1] || 1,
+      ys = ps.map((q) => q.qtc),
+      lo = Math.floor(Math.min(...ys) / 10) * 10,
+      hi = Math.max(lo + 10, Math.ceil(Math.max(...ys) / 10) * 10),
+      a = ps[0].ms,
+      b = Math.max(a + 1, ps[ps.length - 1].ms),
+      X = (t) => 44 + ((t - a) / (b - a)) * (W - 70),
+      Y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 44);
+    let s = '';
+    for (const v of [lo, (lo + hi) / 2, hi]) s += `<path class="grid" d="M40 ${Y(v).toFixed(1)}H${W}"/><text x="34" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text>`;
+    for (let i = 0; i < 4; i++) s += `<text x="${X(a + ((b - a) * i) / 3).toFixed(1)}" y="${H - 8}" text-anchor="${i === 3 ? 'end' : i ? 'middle' : 'start'}">${clockOf(a + ((b - a) * i) / 3)}</text>`;
+    const d = ps.map((q, i) => `${i && q.ms - ps[i - 1].ms <= 1.5 * step ? 'L' : 'M'}${X(q.ms).toFixed(1)} ${Y(q.qtc).toFixed(1)}`).join('');
+    return svg(W, H, `${s}<path class="ln" d="${d}"/>${ps.map((q) => `<circle r="2.8" cx="${X(q.ms).toFixed(1)}" cy="${Y(q.qtc).toFixed(1)}"/>`).join('')}`, 'QTc through the night');
+  }
   function heartPanel(f) {
     if (!f)
       return `<div class="card gl-card"><div class="card-h">Heart and glucose, one night</div>${nothing('No result. Load an ECGDex file of a night in this record to compare the two. <a href="#ecgJsonLoad">Open files</a>')}</div>`;
@@ -1235,6 +1266,7 @@
       U && U.fusionScatter
         ? U.fusionScatter([{ x: f.autoRisk, y: f.glyVar, label: 'this night', col: 'var(--blue)' }], {
             absentMsg: 'No point. The autonomic risk of this night was not measured.',
+            axisCol: 'var(--text3)',
             xmn: 0,
             xmx: 1,
             ymn: 0,
@@ -1243,16 +1275,9 @@
             ylab: 'glucose swing score →'
           })
         : '';
-    const line =
-      tr && tr.pairs && tr.pairs.length
-        ? global.DexParts.lineChart(
-            tr.pairs.map((p, i) => ({ x: i, y: p.qtc })),
-            'var(--red)',
-            { W: W2, H: 200, xfmt: (x) => String(Math.round(x) + 1) }
-          )
-        : nothing('The file holds no QTc for each part of the night.');
+    const line = tr && tr.pairs && tr.pairs.some((q) => fin(q.ms) && fin(q.qtc)) ? qtcLine(tr.pairs) : nothing('The file holds no QTc for each part of the night.');
     return (
-      `<div class="card gl-card"><div class="card-h">Heart and glucose, one night</div>${rows}<p class="tl-foot">${esc(f.alignNote || '')} The notes on this night are below, in the part with the earlier charts.</p></div>` +
+      `<div class="card gl-card"><div class="card-h">Heart and glucose, one night</div>${rows}<p class="tl-foot">${esc(U && U.alignText ? U.alignText(f) : f.alignNote || '')} The notes on this night are below, in the part with the earlier charts.</p></div>` +
       `<div class="gl-g22">${card('Heart and glucose on one plane', 'Autonomic risk', plane, 'Both scores go from 0 to 1. One dot for this night.')}${card('QTc through the night', 'QTc (ECGDex)', line, tr ? `ms. ${tr.n} parts of the night with glucose at the same time, r = ${tr.r == null ? '—' : tr.r}.` : '')}</div>`
     );
   }
@@ -1340,9 +1365,9 @@
         fc('Fiber and range', 'fiberVsTIR'),
         ...heartCards(f)
       ]) +
-        `<div class="gl-g22">${card(`${carb} and mean glucose`, 'Mean glucose', dots('mean', g, `${carb} and mean glucose`), `${n ? `One dot for each of ${n} matched days, which both files hold. ` : ''}Up: mean in ${u}. Across: ${carb.toLowerCase()} in g. A link is not a cause.`)}${card(
+        `<div class="gl-g22">${card(`${carb} and mean glucose`, 'Diet vs glucose r', dots('mean', g, `${carb} and mean glucose`), `${n ? `One dot for each of ${n} matched days, which both files hold. ` : ''}Up: mean in ${u}. Across: ${carb.toLowerCase()} in g. A link is not a cause.`)}${card(
           `${carb} and variation (CV)`,
-          'CV',
+          'Diet vs glucose r',
           dots('cv', (v) => v, `${carb} and CV`),
           `${n ? `The same ${n} matched days. ` : ''}Up: CV in percent. Across: ${carb.toLowerCase()} in g. A link is not a cause.`
         )}</div>` +
@@ -1407,8 +1432,8 @@
     const cw = W1 * (phone ? 1 : 1.35),
       rh = M.nd > 45 ? 9 : 17,
       bh = M.nd > 45 ? 6 : 11,
-      L = 74,
-      lab = M.nd > 45 ? 7 : 1,
+      L = paper ? 104 : 74,
+      lab = M.nd > 45 ? 7 : paper ? 2 : 1,
       x = (s) => L + (s / 86400) * (cw - L - 6);
     let c = '';
     for (const d of M.days) {
@@ -1512,6 +1537,8 @@
   // ── All Numbers: the words of the table on the page ───────────────────────
   /* The rows also make the CSV file, so they keep their names. Only the page shows the names of the cards. */
   const SHOWN = {
+    '→ nocturnal_glucose_risk': 'Night glucose risk',
+    '→ glucose_autonomic_correlation': 'Glucose and heart correlation',
     Excursions: 'Fast rises',
     'Nocturnal hypos': 'Lows at night',
     'Compression flagged': 'Pressure lows',
@@ -1530,8 +1557,9 @@
     const b = BAND_ID[name] && global.GlucoRegistry.BANDS[BAND_ID[name]];
     if (b && state !== 'neutral') n += ` · app limit: ${name === 'GVP' ? `${b.good} and ${b.warn} %` : `${g(b.good)} and ${g(b.warn)} ${G().label()}${name === 'MAG' ? '/h' : ''}`}`;
     if (/^PPGR · /.test(name) && state !== 'neutral') n += ` · app limit: ${g(40)} and ${g(70)} ${G().label()}`;
-    if (name === '→ nocturnal_glucose_risk') return { name, note: n, mark: 'Glycemic variability' };
-    return SHOWN[name] ? { name: SHOWN[name], note: name + (n ? ' · ' + n : '') } : { name, note: n };
+    if (/^— Fusion/.test(name) && R && R.fusion && global.GLUUI && global.GLUUI.alignText) n = global.GLUUI.alignText(R.fusion);
+    const out = SHOWN[name] ? { name: SHOWN[name], note: name.replace(/^→ /, '') + (n ? ' · ' + n : '') } : { name, note: n };
+    return name === '→ nocturnal_glucose_risk' ? Object.assign(out, { mark: 'Glycemic variability' }) : out;
   }
 
   // ── the header ─────────────────────────────────────────────────────────────
@@ -1560,7 +1588,8 @@
 
   function drawAll() {
     put($('glSideMark'), ev('Stability Score'));
-    phone = global.innerWidth < 600 && !document.body.classList.contains('dx-paper');
+    paper = document.body.classList.contains('dx-paper');
+    phone = global.innerWidth < 600 && !paper;
     W1 = phone ? 430 : 980;
     W2 = phone ? 430 : 660;
     pageDays();
@@ -1647,7 +1676,8 @@
         if (R && rowsOld && document.body.dataset.dx === 'days') rowsNow();
       }).observe(document.body, { attributes: true, attributeFilter: ['data-dx'] });
     global.addEventListener('resize', () => {
-      if (R && phone !== (global.innerWidth < 600 && !document.body.classList.contains('dx-paper'))) drawAll();
+      const onPaper = document.body.classList.contains('dx-paper');
+      if (R && (paper !== onPaper || phone !== (global.innerWidth < 600 && !onPaper))) drawAll();
     });
   }
 
