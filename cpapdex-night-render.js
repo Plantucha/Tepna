@@ -650,7 +650,7 @@
         least: 4,
         foot: [
           'The last hour can hold less time.',
-          items.some((q) => q.part && q.v != null) ? 'Gray: no pulse from the oximeter in a part of this hour, so a dip there is not counted.' : '',
+          items.some((q) => q.part && q.v != null) ? 'Gray: no pulse from the oximeter in a part of this hour, so the count can be too low.' : '',
           items.some((q) => q.v == null) ? '— no pulse from the oximeter in this hour' : ''
         ]
       })
