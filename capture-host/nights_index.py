@@ -1219,7 +1219,7 @@ def _cell_figures(
     early = _figures(known)[0]
     between = None
     if len(pieces) > 1 and len(known) == len(pieces):
-        between = round(sum(b - a for a, b in _joined(known)[1] if b - a < nightqc._SESSION_GAP_SEC), 1)
+        between = sum(b - a for a, b in _joined(known)[1] if b - a < nightqc._SESSION_GAP_SEC)
     # The two ends of each piece give these before a pass over its rows finds the holes.
     first = {**_NO_FIGURE, "hours": early.get("hours"), "between_s": between, "break_s": early.get("break_s")}
 
@@ -1237,8 +1237,7 @@ def _cell_figures(
             return {**first, **stats, "hours": hours, "break_s": 0.0}, False, known
 
     stretches: list[tuple[float, float]] = []
-    bounds: list[float] = []
-    unread = False
+    bounds: list[float | None] = []  # one entry for each piece that gave its stretches
     for p in pieces:
         got, pending = cached_stretches(captures, p, deadline)
         if pending:
@@ -1247,21 +1246,19 @@ def _cell_figures(
         if stats and stats["reason"]:
             return {**_NO_FIGURE, "reason": stats["reason"]}, False, []
         if got is None or e is None:
-            unread = True
             continue
         cuts = [e[0], *itertools.chain(*got["holes"]), e[1]]
         stretches += zip(cuts[::2], cuts[1::2])
-        if stats:
-            bounds.append(stats["gap_s"])
+        bounds.append(stats["gap_s"] if stats else None)
     figures, parts = _figures(stretches)
-    if unread:
+    if len(bounds) < len(pieces):
         if not known and all(_no_time(p) for p in pieces):
             return {**_NO_FIGURE, "reason": "no-readable-time"}, False, []
         hours = figures.get("hours")
         return {**_NO_FIGURE, "hours": hours, "reason": "piece-unread" if hours is not None else None}, False, []
     if not figures:
         return first, False, []
-    return {**first, **figures, "gap_s": max(bounds, default=None)}, False, parts
+    return {**first, **figures, "gap_s": max((b for b in bounds if b), default=None)}, False, parts
 
 
 def _wear(dirs: list[str], serial: str, parts: list[tuple[float, float]]) -> dict | None:
@@ -1277,8 +1274,7 @@ def _primary_hours(prims: list[str]) -> tuple[float | None, int | None]:
     """`(hours, files summed)` of one primary's files. EDF files give the SUM of their headers and the number
     of headers that gave a figure. A text stream gives the time that the pieces of one device span, and no
     number, because `night_entry` counts the pieces itself."""
-    f = max(prims, key=os.path.getsize)
-    if not f.lower().endswith(".edf"):
+    if not prims[0].lower().endswith(".edf"):
         return _figures([e for p in _pieces(prims) if (e := span_ends(p))])[0].get("hours"), None
     got = [h for p in prims if (h := edf_hours(p)) is not None]
     # Each figure holds two decimals, so the sum is made in hundredths: 2.2 + 1.1 is not 3.3 in binary.
@@ -1422,7 +1418,6 @@ def night_entry(
         if not files:
             out[node] = None
             continue
-        hours = None
         pending = names_only and primary is not None
         # 🔴 THE PRIMARY IS ENUMERATED BY THE SAME RULE AS THE FILES — scope AND chain — or a cell lists
         # bytes it never measures. Without the scope this re-read saw the evening folder alone, so a
@@ -1454,7 +1449,6 @@ def night_entry(
                 prims = prims or got
         figures = dict(_NO_FIGURE)
         pieces: list[str] = []
-        parts: list[tuple[float, float]] = []
         if prims:
             if prims[0].lower().endswith(".edf"):
                 figures["hours"] = hours

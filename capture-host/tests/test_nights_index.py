@@ -3289,7 +3289,7 @@ def test_one_good_row_or_a_failed_read_is_not_a_night_without_a_readable_time(tm
 
 def test_a_piece_that_cannot_be_read_leaves_the_cell_without_coverage(tmp_path, monkeypatch):
     """A failed read of one piece must not read as a smaller loss over the others, and nothing keeps it."""
-    nd = _muse_night(tmp_path, [("223000", [(0, 3601)]), ("233200", [(0, 3601)])])
+    nd = _muse_night(tmp_path, [("223000", [(0, 3601)]), ("233200", [(0, 3601)]), ("003400", [(0, 1801)])])
     real = ni.stream_stats
 
     def torn(path, *a, **k):
@@ -3299,10 +3299,10 @@ def test_a_piece_that_cannot_be_read_leaves_the_cell_without_coverage(tmp_path, 
 
     monkeypatch.setattr(ni, "stream_stats", torn)
     v = _eeg(tmp_path, nd)
-    assert (v["hours"], v["reason"], v["coverage"], v["pending"]) == (1.0, "piece-unread", None, False), v
+    assert (v["hours"], v["reason"], v["coverage"], v["pending"]) == (1.5, "piece-unread", None, False), v
     monkeypatch.setattr(ni, "stream_stats", real)
     v = _eeg(tmp_path, nd)
-    assert (v["hours"], v["reason"], v["coverage"]) == (2.0, None, round(7200 / 7320, 3)), v
+    assert (v["hours"], v["reason"], v["coverage"]) == (2.5, None, round(9000 / 9240, 3)), v
     assert ni.cached_stretches(str(tmp_path / "captures"), str(nd / "gone.txt"), None) == (None, False)
 
 
@@ -3330,6 +3330,72 @@ def test_the_pieces_come_in_the_order_of_their_first_rows(tmp_path):
     nd = _muse_night(tmp_path, [("223000", [(0, 11)]), unread, ("234000", [(0, 11)])])
     a, u, b = (str(nd / f"Muse_SYNTH_TEST01_20261107{t}_RAW.txt") for t in ("223000", "223500", "234000"))
     assert ni._pieces([u, b, a]) == [a, b, u] and ni._pieces([]) == []
+
+
+def test_a_waiting_cell_states_the_break_and_a_refused_one_does_not_wait(tmp_path):
+    """The two ends of each piece give the break, so it needs no pass over the rows."""
+    nd = _muse_night(tmp_path, [("200000", [(0, 601)]), ("221000", [(0, 601)])])
+    v = _eeg(tmp_path, nd, deadline=0.0)
+    assert (v["pending"], v["break_s"], v["between_s"], v["coverage"]) == (True, 7200.0, 0.0, None), v
+    nd = _muse_night(tmp_path / "b", [("223000", [(0, 3601)]), ("230000", [(0, 3601)])])
+    v = _eeg(tmp_path / "b", nd, deadline=0.0)
+    assert (v["reason"], v["pending"]) == ("pieces-overlap", False), v
+
+
+def test_one_piece_with_a_long_head_has_its_figures_and_no_break(tmp_path):
+    """The head window finds no first stamp, and the pass over the rows does."""
+    rows = "".join(f"2026-11-07T20:{m:02d}:00.000;1\n" for m in range(31))
+    v = _eeg(tmp_path, _muse_night(tmp_path, [("200000", "Phone timestamp;x\n" + "no stamp;1\n" * 30 + rows)]))
+    assert (v["hours"], v["coverage"], v["break_s"], v["pending"]) == (0.5, 1.0, 0.0, False), v
+
+
+def test_the_figures_keep_one_decimal_of_a_second_and_a_stream_under_one_second(tmp_path):
+    f = ni._figures([(0.0, 10.02), (15.26, 20.0), (4000.52, 4001.0)])[0]
+    assert (f["gaps_s"], f["span_s"], f["break_s"]) == (5.2, 20.5, 3980.5), f
+    f = ni._figures([(0.0, 0.5)])[0]
+    assert (f["hours"], f["coverage"], f["span_s"], f["fragments"]) == (0.0, 1.0, 0.5, 1), f
+
+
+def test_the_wear_of_the_parts_keeps_one_decimal(monkeypatch):
+    said = iter([_parts(1.12, 2.0, 0.0), _parts(1.12, 0.26, 0.0)])
+    monkeypatch.setattr(ni, "worn_seconds", lambda *a: next(said))
+    w = ni._wear([], "S", [(0.0, 1.0)] * 2)
+    assert (w["worn_s"], w["unworn_s"], w["reason"]) == (2.2, 2.3, None), w
+
+
+def test_a_damaged_byte_or_an_empty_file_does_not_stop_the_row_checks(tmp_path):
+    f = tmp_path / "f.txt"
+    f.write_bytes(b"Phone timestamp;x\n\xff\xfe;1\n")
+    assert ni._has_rows(str(f)) is True and ni._no_time(str(f)) is True
+    f.write_bytes(b"")
+    assert ni._has_rows(str(f)) is False
+
+
+def test_the_device_with_the_most_recorded_time_wins_over_the_one_with_more_files(tmp_path):
+    nd = _muse_night(tmp_path, [("223000", [(0, 601)]), ("224500", [(0, 601)])])
+    _muse_night(tmp_path, [("223000", [(0, 3601)])], name="Muse_SYNTH_TEST02")
+    v = _eeg(tmp_path, nd)
+    assert (v["hours"], v["pieces"], v["primaries"]) == (1.0, 1, 3), v
+
+
+def test_the_stretches_of_a_file_are_read_one_time_under_their_own_entry(tmp_path, monkeypatch):
+    nd = _muse_night(tmp_path, [("223000", [(0, 11), (400, 11)])])
+    cap, f = str(tmp_path / "captures"), str(nd / "Muse_SYNTH_TEST01_20261107223000_RAW.txt")
+    monkeypatch.setattr(ni.time, "monotonic", lambda: 5.0)
+    got, pending = ni.cached_stretches(cap, f, 5.0)
+    assert pending is False and [b - a for a, b in got["holes"]] == [390.0], "the budget ends after its last instant"
+    monkeypatch.setattr(ni, "stream_stats", lambda *a, **k: pytest.fail("a second read of the same file"))
+    assert ni.cached_stretches(cap, f, 0.0) == (got, False)
+    assert ni._cache["holes:" + os.path.relpath(f, cap)] == got
+    os.utime(f, (1, 1))
+    assert ni.cached_stretches(cap, f, 0.0) == (None, True), "a changed file is not the one that was read"
+
+
+def test_the_wear_of_a_folder_that_names_no_night_is_read_from_that_folder(tmp_path):
+    nd = _desk_night(tmp_path, [("17:59:00", 0), ("18:04:00", 0)])
+    nd = nd.rename(nd.parent / "spare")
+    v = ni.night_entry(str(tmp_path), str(nd), deadline=None)["PPGDex"]
+    assert v["span_s"] == 499.0 and v["wear"] == _parts(0.0, 499.0, 0.0), v
 
 
 def test_the_joined_threshold_is_the_widest_of_the_pieces(tmp_path):
