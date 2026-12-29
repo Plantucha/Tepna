@@ -25,6 +25,7 @@ import os
 import capture
 import nightqc
 import polar_pmd
+import pytest
 import writers
 
 WHEN = dt.datetime(2026, 9, 22, 23, 5, 1)
@@ -69,18 +70,32 @@ def test_the_range_menu_and_the_range_of_the_command_are_the_last_two_columns(tm
     assert [ln.split(";")[12:] for ln in lines[1:]] == [["2,4,8", "2"], ["none", ""], ["", ""]]
 
 
-def test_the_append_names_its_encoding_and_its_line_end(tmp_path, monkeypatch):
-    """Neither may come from the host: a box with another locale would write a file that no reader opens
-    as UTF-8, and a translated line end would put a stray byte into the last column."""
+@pytest.mark.parametrize(
+    "name, append",
+    [
+        (writers.PMDNEG_NAME, _row),
+        (
+            writers.CLOCKSYNC_NAME,
+            lambda root: writers.append_clock_sync_event(root, WHEN, "Polar H10", "AA:BB:CC:DD:EE:FF", "synced"),
+        ),
+        (
+            writers.STARTS_NAME,
+            lambda root: writers.append_daemon_start(root, WHEN, pid=1, git="abc", dirty=False, adapter="hci0"),
+        ),
+    ],
+)
+def test_the_append_names_its_encoding_and_its_line_end(tmp_path, monkeypatch, name, append):
+    """An append in the encoding of the locale would write a file that no reader opens as UTF-8, and a
+    translated line end would put a stray byte into the last column. The three sidecars share the line."""
     real, seen = builtins.open, []
 
     def spy(path, *a, **kw):
-        if str(path).endswith("PMDNEG.csv") and a[:1] == ("a",):
+        if str(path).endswith(name) and a[:1] == ("a",):
             seen.append(kw)
         return real(path, *a, **kw)
 
     monkeypatch.setattr(builtins, "open", spy)
-    _row(tmp_path)
+    append(tmp_path)
     assert seen == [{"encoding": "utf-8", "newline": "\n"}]
 
 

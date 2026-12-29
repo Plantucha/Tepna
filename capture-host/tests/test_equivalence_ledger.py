@@ -282,6 +282,8 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # the entries over its two readers said that no test sees `encoding=`. The spy test on `open` fails on all four.
 # cpap_live.py goes 1 -> 0 on 2026-12-28: its entry excused the None test of `detector_age_s`. That test is gone,
 # because `finite_number` refuses None and the answer is the same None.
+# writers.py goes 89 -> 85 on 2026-12-29 (#9487): four entries said that no input tells the `encoding=` or the
+# `newline=` of an append apart. A spy on `open` does, in each of the three sidecar appends that share the line.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -415,7 +417,7 @@ RATCHET = {
     # `wh[n] = wh.get(n, 0) + 1` in `_RunSidecar._emit`, survived as `- 1` and as `+ 2`.
     # `_decide` is its only reader and reads it only as ratios, so a UNIFORM scale on every
     # count cancels in each one. The shift mutant `wh.get(n, 1) + 1` is killed by a test here.
-    "writers.py": 89,
+    "writers.py": 85,
 }
 
 
