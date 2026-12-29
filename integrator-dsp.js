@@ -11498,12 +11498,13 @@ function runFusion(recs, opts) {
       ivs.push(g);
     });
   });
-  // Pairs that share only points: the shared time is real and its length is unknown, so no total is 0.
-  var overlapLengthUnknown =
-    !ivs.length &&
-    crossPairs.some(function (p) {
-      return p.overlap && p.overlap.overlapMin == null;
-    });
+  /* Pairs that share only points: the shared time is real and its length is unknown. With no known pair
+     beside them the totals are null and never 0. With one, the totals count the known pairs only, and
+     `pairsLengthUnknown` says how many pairs they leave out (Tern #31121). */
+  var pairsLengthUnknown = crossPairs.filter(function (p) {
+    return p.overlap && p.overlap.overlapMin == null;
+  }).length;
+  var overlapLengthUnknown = !ivs.length && pairsLengthUnknown > 0;
   var overlapUnionMs = _mergeMs(ivs);
   var pairwiseSumMin = crossPairs.reduce(function (s, p) {
     return s + (p.overlap && p.overlap.overlapMin != null ? p.overlap.overlapMin : 0);
@@ -11812,6 +11813,7 @@ function runFusion(recs, opts) {
       intersectionSegments: intersectionSegments,
       pairwiseSumMin: overlapLengthUnknown ? null : +pairwiseSumMin.toFixed(1),
       samePairsExcluded: samePairsExcluded,
+      ...(pairsLengthUnknown > 0 ? { pairsLengthUnknown: pairsLengthUnknown } : {}),
       nodesExcluded: nodesExcluded,
       // M1 — dated records whose end the input never declared, each with its reason. Always an array:
       // an empty one says every dated record carried a window.
@@ -11951,6 +11953,9 @@ function buildFusionExport(recs, fusion) {
       intersectionSegments: fusion.window.intersectionSegments,
       pairwiseSumMin: fusion.window.pairwiseSumMin,
       samePairsExcluded: fusion.window.samePairsExcluded,
+      // pairs that share only readings with no length: the reason beside a null total, and the count that
+      // a known total leaves out. The key is absent when there is none.
+      ...(fusion.window.pairsLengthUnknown > 0 ? { pairsLengthUnknown: fusion.window.pairsLengthUnknown } : {}),
       nodesExcluded: fusion.window.nodesExcluded,
       // M1 — the hand-picked projection reaches no consumer unless the key is named here.
       nodesEndUnknown: fusion.window.nodesEndUnknown,

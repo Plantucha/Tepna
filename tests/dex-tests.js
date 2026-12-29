@@ -222405,6 +222405,29 @@
       var l8 = one([rec('HRVDex', 500, 500, [[500, null]]), rec('ECGDex', 0, 480)]);
       T.eq('one reading outside · nothing is shared, a measured 0', [l8.anyOverlap].concat(mins(l8.window)), [false, 0, 0, 0, 0]);
 
+      // `overlapInterval` keeps its answer for one reading, so no joint finding starts from it (Tern #31121)
+      var OI = env.overlapInterval || env.IntegratorDSP.overlapInterval,
+        ev = function (r, at, impulse) {
+          r.events.push({ t: '', tMs: t0 + at * M, impulse: impulse, node: r.node, conf: 0.8, meta: {} });
+          r.nEvents = r.events.length;
+          return r;
+        };
+      T.eq('one reading · overlapInterval still gives null', OI(rec('OxyDex', 100, 100, [[100, null]]), rec('ECGDex', 0, 480)), null);
+      var l9 = one([ev(rec('OxyDex', 100, 100, [[100, null]]), 100, 'desat_event'), ev(rec('ECGDex', 0, 480), 100.3, 'autonomic_surge')]);
+      T.eq(
+        'one reading · a desat and a surge beside it make no joint finding and no rate',
+        [l9.anyOverlap, l9.apnea.findings.length, l9.apnea.confirmedAHI, l9.autonomicGlycemic || null, l9.hrvConsensus || null],
+        [true, 0, null, null, null]
+      );
+
+      // the count of the pairs that a total leaves out: the reason beside null, and the note beside a value
+      var mixed = [rec('HRVDex', 100, 100, [[100, null]]), rec('ECGDex', 0, 480), rec('OxyDex', 60, 480)],
+        l10 = one(mixed);
+      T.eq('a known pair and two unknown pairs · the total keeps the known pair and the count is beside it', [l10.window.overlapMin, l10.window.pairsLengthUnknown], [420, 2]);
+      T.eq('the export carries the count', BFE(mixed, l10).window.pairsLengthUnknown, 2);
+      T.eq('a null total has its count as the reason', l7.window.pairsLengthUnknown, 1);
+      T.eq('only known pairs · no new key in the window or in the export', ['pairsLengthUnknown' in l2.window, 'pairsLengthUnknown' in x2], [false, false]);
+
       // three sources: a reading that one of them does not cover is no shared time of all three
       var tri = function (from) {
         return mins(one([rec('HRVDex', 100, 100, [[100, null]]), rec('ECGDex', 0, 480), rec('OxyDex', from, 700)]).window)[3];
@@ -222529,6 +222552,12 @@
         p6.hero.slice(0, 400)
       );
       T.ok('the page · the main line of a known length keeps its number', p1.hero.indexOf('460 min of overlap across 2 recordings') > 0 && p1.hero.indexOf('ev-corner') > 0, p1.hero.slice(0, 400));
+      T.ok('the page · a null total does not say the same thing twice', p6.hero.indexOf('not counted') < 0, p6.hero.slice(0, 600));
+      var pm = draw(mixed);
+      T.ok('the page · a known total names the pairs it leaves out', pm.hero.indexOf('2 pairs share time of unknown length, not counted') > 0, pm.hero.slice(0, 600));
+      var pOne = draw([rec('HRVDex', 100, 100, [[100, null]]), rec('ECGDex', 0, 480), rec('OxyDex', 200, 480)]);
+      T.ok('the page · one pair reads in the singular', pOne.hero.indexOf('1 pair shares time of unknown length, not counted') > 0, pOne.hero.slice(0, 600));
+      T.ok('the page · only known pairs have no such line', p1.hero.indexOf('not counted') < 0, p1.hero.slice(0, 600));
       var inGap = draw([
         rec('OxyDex', 205, 215),
         rec('ECGDex', 0, 480, [

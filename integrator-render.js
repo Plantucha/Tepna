@@ -569,6 +569,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           : '';
       /* M1 (Tern #11745) — a record whose end the input never declared was measured against nothing,
          so the hero names the reason instead of listing it beside the records that WERE measured. */
+      if (ov != null && w.pairsLengthUnknown > 0) {
+        excl += '<div class="hero-sub" style="opacity:.7">' + w.pairsLengthUnknown + (w.pairsLengthUnknown === 1 ? ' pair shares' : ' pairs share') + ' time of unknown length, not counted.</div>';
+      }
       var unkNames = (w.nodesEndUnknown || []).map(function (u) {
         return u.node;
       });

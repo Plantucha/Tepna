@@ -13,6 +13,8 @@ A file such as an HRVDex export can hold readings with no length. For such a pai
 
 `window.intersectionMin` and `window.intersectionSegments` were 0 when the sources shared only readings with no length. They are now `null`. A true absence of common time stays 0.
 
+The export has a new key, `window.pairsLengthUnknown`. It counts the pairs that share only readings with no length. The key is there only when the count is above 0. When a total leaves out such pairs, the main line of the page says so.
+
 When the times of two files cross but one file has a gap there, the page now says that they share no recorded time.
 
 The time line shades each shared stretch and leaves the gap clear. A file that names no gap keeps its values.
