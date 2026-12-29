@@ -1025,9 +1025,12 @@ async function printCensus(page, reducedMotion = null) {
       if (seen !== Array.from({ length: cols - 1 }, (_, i) => i + 1).join() || parts.some((p) => p.rows[0].cells.length > max + 1 || p.rows[1].cells[0].textContent !== '0' || p.rows.length !== 3))
         out.push(`the table of the nights prints the columns ${seen}`);
     }
-    return { out, charts: window.__printK.length };
+    /* CPAPDex writes its labels as page text over a chart, so no chart of it has a scale to measure. Such an
+       app passes only when a chart prints and no chart holds letters. */
+    const plain = [...main.querySelectorAll('.dx-page svg:not(.ic)')].filter(drawn);
+    return { out, charts: window.__printK.length, plain: plain.length, letters: plain.filter((v) => v.querySelector('text')).length };
   });
-  if (!r.charts) faults.push('no chart to measure in the print');
+  if (!r.charts && (!r.plain || r.letters)) faults.push(`no chart to measure in the print: ${r.plain} chart(s) print, and ${r.letters} of them hold letters`);
   faults.push(...new Set(r.out));
   await page.emulateMedia({ media: null, reducedMotion: null });
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
