@@ -2576,7 +2576,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     transition:opacity .26s ease;
   }
   #navBackdrop.show{ opacity:1; pointer-events:auto; }
-  .main-content .topbar{ padding-left:60px; }
+  .main-content .topbar{ padding-left:0; }
 }
 </style>
 <style>
@@ -2680,7 +2680,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
 </template>
 
 
-<button id="themeBtn" class="theme-toggle">☀️ Light</button>
 <button id="navToggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
 <div id="navBackdrop"></div>
 
@@ -2784,6 +2783,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
             </div>
           </div>
         </div>
+        <button id="themeBtn" class="theme-toggle" type="button">☀️ Light</button>
       </div>
     </div>
     <div id="dxEmpty" class="card dx-empty" hidden></div>
@@ -2795,16 +2795,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     <div class="alert alert-info show" id="aInfo"><span class="alert-icon">ℹ️</span><div class="alert-body">Upload or paste raw RR-intervals (ms). Optionally also upload a Welltory CSV to compare side-by-side.</div></div>
     <div class="alert alert-green" id="aOK"><span class="alert-icon">✅</span><div class="alert-body" id="aOKmsg"></div></div>
     <div class="alert alert-red" id="aErr"><span class="alert-icon">⚠️</span><div class="alert-body" id="aErrmsg"></div></div>
-
-    <section class="dx-page" data-view="home">
-    <!-- HERO + PROJECTED ANS AGE (first result) -->
-    <div id="heroTop" style="display:none">
-      <div id="heroWrap"></div>
-    </div>
-
-    <!-- RECORDING CONTEXT (under hero) -->
-    <div class="ctx-banner" id="ctxBanner"></div>
-    </section>
 
     <section class="dx-page" data-view="profile">
     <!-- USER PROFILE (appears after data loads) -->
@@ -2893,20 +2883,35 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
 
     <section class="dx-page" data-view="home">
     <!-- KPI STRIP -->
-    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">vs previous Welltory reading where available</span></div>
-    <div class="kpi-grid" id="kpiGrid"></div>
+    <div class="section-title" id="slKPI" style="display:none">Whole Night</div>
+    <div class="ov-tiles" id="kpiGrid"></div>
+    <div class="card ov-only" id="pxTime"></div>
+    <div class="px-g3" id="pxNightCards"></div>
+    <div class="card ov-only" id="pxSummary"></div>
+    <!-- RECORDING CONTEXT -->
+    <div class="ctx-banner" id="ctxBanner"></div>
+    <!-- NOTES ABOUT THIS READING -->
+    <div id="heroTop" style="display:none">
+      <div id="heroWrap"></div>
+    </div>
     </section>
 
-    <section class="dx-page" data-view="freq">
+    <section class="dx-page" id="secFreq" data-view="freq">
     <!-- ANS BARS -->
-    <div class="section-title" id="slANS" style="display:none">ANS Balance</div>
-    <div class="ans-wrap" id="ansWrap"></div>
+    <div class="section-title" id="slANS" style="display:none">Frequency &amp; Balance</div>
+    <div class="ov-tiles" id="freqTiles"></div>
+    <div class="ans-wrap px-g2" id="ansWrap"></div>
+    <div id="freqCharts"></div>
     </section>
 
-    <section class="dx-page" data-view="quality">
+    <section class="dx-page" id="secQuality" data-view="quality">
+    <div class="ov-tiles" id="qualTiles"></div>
+    <div id="qualCharts"></div>
+    <div class="card ov-only" id="cmpNone"><div class="card-h">Second signal</div><p class="tl-foot">No second file is open, so there is no comparison. Add a file of the same recording from a second sensor.</p><button class="dx-btn" type="button" data-act="clickEl" data-target="cmpInput">Add a second file</button></div>
     <!-- SIGNAL COMPARISON (RR ↔ PPI · appears when a reference is loaded) -->
     <div class="section-title" id="slCmp" style="display:none">Signal Comparison <span class="st-note">PRV ↔ HRV · beat-matched agreement &amp; transit-time variability</span></div>
     <div id="cmpCard" style="display:none"></div>
+    <div id="cmpCharts"></div>
     </section>
 
     <section class="dx-page" data-view="days">
@@ -2914,23 +2919,29 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     <div id="crossNightSectionPx" style="display:none">
       <div class="section-title">Cross-Day Trends <span class="st-note">shared crossNight() engine · OLS · Mann–Kendall · z-scores · coverage-weighted</span></div>
       <div class="cn-headline-px" id="crossNightHeadlinePx"></div>
+      <div id="daysCharts"></div>
       <div class="cn-card-px"><div id="crossNightTablePx" style="overflow-x:auto"></div><div class="cn-note-px" id="crossNightNotePx"></div></div>
     </div>
     </section>
 
-    <section class="dx-page" data-view="hrv">
+    <section class="dx-page" id="secHrv" data-view="hrv">
+    <div class="ov-tiles" id="hrvTiles"></div>
     <!-- NIGHT-TREND GRAPHS (overnight / long recordings) -->
-    <div class="section-title" id="slGraph" style="display:none">Night Trend <span class="st-note">per 5-min window</span></div>
+    <div class="section-title" id="slGraph" style="display:none">Each 5 minutes</div>
     <div class="graph-wrap" id="graphWrap"></div>
+    <div class="px-g2" id="pxBeats"></div>
     </section>
 
     <section class="dx-page" data-view="numbers">
     <!-- FULL METRICS TABLE -->
         <div class="mode-bar" id="modeBar" role="group" aria-label="Detail level"></div>
-    <div class="section-title" id="slTbl" style="display:none">Full Metrics Table</div>
+    <div class="section-title" id="slTbl" style="display:none">All Numbers</div>
+    <div class="ov-tiles" id="numTiles"></div>
+    <label class="px-find ov-only">Find a number <input type="search" id="numFind" placeholder="name, for example SDNN" autocomplete="off"></label>
+    <p class="tl-foot" id="numNone" hidden>No number has this name.</p>
     <div class="tbl-wrap" id="tblWrap">
       <table><thead><tr>
-        <th>Metric</th><th>Value</th><th>Unit</th><th>Normal Range</th><th>Status</th><th>Notes</th>
+        <th>Metric</th><th>Value</th><th>Unit</th><th>Reference range</th><th>Status</th><th>Notes</th>
       </tr></thead>
       <tbody id="tblBody"></tbody></table>
     </div>

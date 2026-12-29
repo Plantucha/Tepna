@@ -230,89 +230,45 @@ const pxVsBaseline = (r, hist) => {
 };
 const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad');
 
-// ── HERO: rMSSD ───────────────────────────────────────────────────────────────
-/* The hero showed the HRV Score and a training advice that read that score alone. The owner removed the
-   score (2026-12-23, #19919), so the advice has no input. The card shows the measured rMSSD, its badge and
-   its band, and it gives no advice. */
+// ── WHAT THE READER MUST KNOW BEFORE THE CARDS ────────────────────────────────
+/* This block was a large card of its own (the hero). Its values stand on the cards now, with their grades, so
+   it keeps the parts that no card holds: why a value is absent or has no grade, the share that was kept, and
+   two trends of the log. It gives no advice and no score (#19919). An empty block stays hidden. */
 function renderHeroPx(r) {
   const wrap = document.getElementById('heroWrap');
   if (!wrap || !r) return;
-  const rm = r.dispRm;
   /* ∅ A refused whole record (`hrvReason`, `pulsedex-app.js`) has no rMSSD, and absence earns no band. */
-  const _noValue = rm == null || !isFinite(rm);
+  const _noValue = r.dispRm == null || !isFinite(r.dispRm);
   const hold = pdGradeHold(r);
-  const band = _noValue || hold ? 'neutral' : pdBand('rmssd', rm);
-  const color = band === 'ok' ? 'good' : band;
   /* The tier NAMES the fault, and the faults are different (PU-1). `pdNotScored` owns both the tier
      and the sentence under it, so the two cannot name different causes (368 B1). */
   const refusal = _noValue ? pdNotScored(r.hrvReason || r.diffReason) : null;
-  const tier = refusal ? refusal.tier : hold ? hold.tier : 'Reference band ' + pdNorm('rmssd') + ' ms';
-  const cssColor = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text3)' : 'var(--status-concern)';
-
-  const hist = pxHistory();
-  const vsBase = pxVsBaseline(r, hist);
-
-  const note = refusal
-    ? refusal.note
-    : hold
-      ? 'The numbers stand, but the bands do not apply to this reading: ' + hold.note + '.'
-      : 'Beat-to-beat variability of this reading. Compare it with your own earlier readings, taken at the same time of day.';
-
-  const subs = [
-    { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => pdBand('sdnn', v) },
-    { v: vsBase.rmssdVsBaseline, fmt: (v) => v.toFixed(2), label: 'rMSSD vs baseline', cls: pxVsBaselineBand }
-  ];
-  let subsHtml = '';
-  subs.forEach((s) => {
-    if (s.v == null || isNaN(s.v)) return;
-    subsHtml += `<div class="readiness-subscore"><div class="rs-val ${hold ? 'neutral' : s.cls(s.v)}">${evBadge(s.label)}${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
-  });
+  const tier = refusal ? refusal.tier : hold ? hold.tier : '';
+  const note = refusal ? refusal.note : hold ? 'The numbers stand, but the ranges do not apply to this reading: ' + hold.note + '.' : '';
+  let html = tier ? `<p><b>${tier}</b></p><p>${note}</p>` : '';
+  /* JAY-PULSE-4 — a reduced coverage ANNOTATES the value (§∅), so the share that reached the analysis
+     stands beside it whenever the Coverage row does not grade it ok. */
+  if (['warn', 'bad'].includes(pdKeptGrade(r))) html += `<p data-kept-share="1">${evBadge('Coverage')} Recording kept: ${pdKeptPct(r)} %</p>`;
 
   // trend chips from history
-  let chips = '';
+  const hist = pxHistory();
   if (hist && hist.rows.length >= 4) {
+    let chips = '';
     const mo = pxMomentum(hist.rows.slice(-14));
     if (mo) {
-      const c = mo.dir === 1 ? 'ok' : mo.dir === -1 ? 'bad' : 'neutral';
-      const a = mo.dir === 1 ? '↗' : mo.dir === -1 ? '↘' : '→';
-      const t = mo.dir === 1 ? 'HRV trending up' : mo.dir === -1 ? 'HRV trending down' : 'No clear HRV trend';
-      chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
+      const t = mo.dir === 1 ? '↗ The rMSSD of your log goes up' : mo.dir === -1 ? '↘ The rMSSD of your log goes down' : '→ No clear trend in the rMSSD of your log';
+      chips += `<span>${evBadge('rMSSD')}${t} · ${mo.n} readings in ${mo.spanDays} days</span>`;
     }
     /* Measurements in the last 14 rows under 90 % of the mean of the whole log, over the span those rows
        cover. The chip was "Recovery debt", a state that nobody measured (#20029 F6). */
     const last14 = hist.rows.slice(-14);
     const base = pxMean(hist.rows.map((x) => x.rmssd));
-    const debt = last14.filter((x) => x.rmssd < base * 0.9).length;
-    const dc = debt < 3 ? 'ok' : debt < 7 ? 'warn' : 'bad';
-    chips += `<div class="readiness-zone-chip ${dc}">rMSSD under 90 % of the log mean ${debt}/${pxSpanTxt(last14)}</div>`;
+    const low = last14.filter((x) => x.rmssd < base * 0.9).length;
+    chips += `<span>${evBadge('rMSSD')}rMSSD under 90 % of the log mean ${low}/${pxSpanTxt(last14)}</span>`;
+    html += `<p class="px-chips">${chips}</p>`;
   }
-
-  const dateStr = r.t0Ms != null ? new Date(r.t0Ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-
-  wrap.classList.add('show');
-  wrap.innerHTML =
-    `<div class="readiness-hero" style="--readiness-color:${escapeHTML(cssColor)}">` +
-    `<div class="readiness-hero-label">rMSSD</div>` +
-    (dateStr ? `<div class="readiness-date-badge">${escapeHTML(dateStr)} · ${escapeHTML(r.modeLabel || '')}</div>` : '') +
-    `<div class="readiness-score" style="color:${cssColor}">${_noValue ? '—' : rm.toFixed(0) + ' ms'}</div>` +
-    `<div class="readiness-tier">${tier}${pdMedianShare(r)}</div>` +
-    (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
-    `<div class="readiness-note">${note}</div>` +
-    /* PZ-1 (257 F3) — THE HERO STATES THE SHARE OF BEATS THE CLEANER WROTE. A value over a night
-       with a fifth of its beats corrected read exactly like a value over a clean night. The line
-       is absent when no step measured the share (§∅), and the registry disc sits before its label. */
-    (typeof r.artifactPct === 'number' && isFinite(r.artifactPct)
-      ? `<div class="readiness-note" data-pz1="artifact-share">${evBadge('Artifacts')} Corrected beats: ${escapeHTML(String(r.artifactPct))} %` +
-        (typeof r.nArtifact === 'number' ? ` (${escapeHTML(String(r.nArtifact))} of ${escapeHTML(String(r.N != null ? r.N : '—'))})` : '') +
-        `</div>`
-      : '') +
-    /* JAY-PULSE-4 — a reduced coverage ANNOTATES the value (§∅), so the share that reached the analysis
-       stands beside it whenever the Coverage row does not grade it ok. */
-    (['warn', 'bad'].includes(pdKeptGrade(r)) ? `<div class="readiness-note" data-kept-share="1">${evBadge('Coverage')} Recording kept: ${pdKeptPct(r)} %</div>` : '') +
-    (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
-    // DEEP-AUDIT §21 — the hero number carries the disc of the metric it prints.
-    `<span class="ev-corner">${evBadge('rMSSD')}</span>` +
-    `</div>`;
+  wrap.innerHTML = html;
+  wrap.classList.toggle('show', !!html);
 }
 
 // ── PROJECTED ANS AGE + projected-BP card REMOVED 2026-06-21 (external-review WP-A):
@@ -321,57 +277,6 @@ function renderHeroPx(r) {
 //    is NOT: pxAnsAge has no call site anywhere in the tree, and line 70 of this same file already
 //    says the tile and its composite are deleted. Two comments in one file asserting opposite
 //    things about the same removed function is a trap for the next reader (FOLLOWUPS-II §2.3).
-
-// ── SECONDARY HERO: VALIDATED HRV BENCH (time-domain) ─────────────────────────
-//    Replaces the removed ANS-age card in the #heroTop secondary slot with the
-//    node's validated bench — RMSSD/SDNN/pNN50 (Task Force 1996) against their
-//    population reference ranges. Reuses the .proj-card heroTop styling.
-function renderHrvBenchPx(r) {
-  const top = document.getElementById('heroTop');
-  if (!top || !r) return;
-  let host = document.getElementById('heroBenchPx');
-  if (!host) {
-    host = document.createElement('div');
-    host.id = 'heroBenchPx';
-    host.className = 'proj-grid';
-    top.appendChild(host);
-  }
-  const rm = r.dispRm,
-    sd = r.dispSd,
-    pn = r.longRec ? r.dispPn : r.pnn50,
-    hr = r.dispHr,
-    tri = r.triIdx;
-  /* ∅ A refused rMSSD graded the whole card red. An ungraded card carries no status class at all,
-     which is what absence looks like here — the `cv-neutral` value class does the same below. */
-  const hold = pdGradeHold(r);
-  const rmC = hold ? 'neutral' : _triCls(pdBand('rmssd', rm));
-  const sev = rmC === 'neutral' ? '' : 'proj-' + rmC;
-  const vc = rmC === 'neutral' ? '' : 'proj-val-' + rmC;
-  const f = (lbl, sub, val, unit, cls) =>
-    `<div class="proj-factor"><span>${evBadge(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
-  const sdC = hold ? 'neutral' : _triCls(pdBand('sdnn', sd));
-  const pnC = hold ? 'neutral' : _triCls(pdBand('pnn50', pn));
-  const st = (lbl, val, unit, cls) =>
-    `<div class="proj-stat ps-${cls}"><span class="ps-label">${evBadge(lbl)}${lbl}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
-  host.innerHTML =
-    `<div class="proj-card ${sev}">` +
-    // DEEP-AUDIT §21 — the same counterfeit ladder pill HRVDex carried: the word "validated" typed
-    // as markup into a status-HUE pill. The ladder is never a hue and never hand-written; every
-    // metric on this card already carries its real registry badge via evBadge(...).
-    `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span></div>` +
-    `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${evBadge('rMSSD')}rMSSD (vagal tone)${pdMedianShare(r)}</div></div>` +
-    `<div class="proj-waterfall">` +
-    f('rMSSD', 'norm ' + pdNorm('rmssd') + ' ms', rm, 'ms', rmC) +
-    f('SDNN', 'norm ' + pdNorm('sdnn') + ' ms', sd, 'ms', sdC) +
-    f('pNN50', 'norm ' + pdNorm('pnn50') + ' %', pn, '%', pnC) +
-    `</div>` +
-    `<div class="proj-extra">` +
-    st('Mean HR', hr != null && !isNaN(hr) ? Math.round(hr) : null, 'bpm', 'good') +
-    st('Tri Index', tri, '', hold ? 'neutral' : _triCls(triIdxGrade(tri, r.triIdxSpanMin))) +
-    `</div>` +
-    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · pNN50 (Task Force 1996). The reference-grade autonomic summary for this reading.${hold ? ' Not graded: ' + hold.note + '.' : ''}${pdCutNote(r, 'Tri Index') && (r.longRec ? ' Tri Index' : ' HRV') + pdCutNote(r, 'Tri Index')}</div>` +
-    `</div>`;
-}
 
 // ── PROFILE body-composition derivations ───────────────────────────────────────
 function renderProfileDerivedPx() {
@@ -538,10 +443,11 @@ function renderProfileDerivedPx() {
     );
 }
 
-// ── KEY METRICS grid (HRVDex-style, fed by PulseDex metrics) ───────────────────
-function renderKpiGridPx(r) {
-  const g = document.getElementById('kpiGrid');
-  if (!g || !r) return;
+// ── THE NUMBER CARDS ───────────────────────────────────────────────────────────
+/* One list holds each card with its grade, and the pages of the menu draw their cards from it. `l` is the
+   registry label, which gives the badge. `ref` is the range that the grade reads, `w` replaces the words of a
+   grade, `why` is the reason code of an absent value. */
+function pxKpiList(r) {
   const hist = pxHistory();
   const prev = hist ? hist.prev : null;
   const vsBase = pxVsBaseline(r, hist);
@@ -575,55 +481,287 @@ function renderKpiGridPx(r) {
   const _kpn = r.longRec ? r.dispPn : r.pnn50;
   // MSX-32 — on a long record these three tiles print window medians, and those read no run window.
   const _kcut = (l) => (r.longRec && (l === 'SDNN' || l === 'rMSSD' || l === 'pNN50') ? '' : pdCutNote(r, l));
+  const pair = r.diffReason || r.hrvReason,
+    spec = r.freqReason || r.hrvReason,
+    rep = r.repReason || r.hrvReason,
+    whole = r.researchReason || r.hrvReason;
+  const nWin = Array.isArray(r.windows) ? r.windows.length : 0; // absence-ok: a count of windows that exist
+  const mid = r.longRec && nWin ? 'middle value of ' + nWin + ' windows' : 'whole reading';
+  const share = pdMedianShare(r).replace(' · ', '');
+  const left = ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows'].reduce((n, q) => n + (Array.isArray(r[q]) ? r[q].length : 0), 0);
+  const pbStrong = !!(r.pb && r.pb.strong);
   const K = [
-    { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _triCls(pdBand('sdnn', r.dispSd)), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
-    { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.' + pdMedianShare(r), c: _triCls(pdBand('rmssd', r.dispRm)), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
-    { l: 'Baevsky SI', v: r.si, s: pdNorm('si') + ' normal', c: _triCls(pdBand('si', r.si)) },
-    { l: 'LF/HF', v: r.lfhf, s: pdNorm('lfhf') + ' optimal', c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)) },
-    { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
-    { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _triCls(pdBand('coherence', r.coherence)) },
-    { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad' },
-    { l: 'SD1/SD2', v: r.sd1sd2, s: pdNorm('sd1sd2') + ' typical', c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)) },
-    { l: 'HF n.u.', v: r.hfnu, s: 'parasympathetic %', c: _kc(r.hfnu, 35, 20) },
-    { l: 'VO₂max Est', v: r.vo2adj, s: 'ml/kg/min', c: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'good' : r.vo2adj >= 40 ? 'warn' : 'bad' },
+    { l: 'SDNN', v: _kn(r.dispSd), s: mid, ref: pxRef('sdnn', 'ms'), c: _triCls(pdBand('sdnn', r.dispSd)), why: r.hrvReason, delta: D(r.dispSd, 'sdnn'), u: 'ms' },
+    { l: 'rMSSD', v: _kn(r.dispRm), s: share || mid, ref: pxRef('rmssd', 'ms'), c: _triCls(pdBand('rmssd', r.dispRm)), why: pair, delta: D(r.dispRm, 'rmssd'), u: 'ms' },
+    { l: 'Baevsky SI', v: r.si, s: '', ref: pxRef('si'), c: _triCls(pdBand('si', r.si)), why: rep },
+    { l: 'LF/HF', v: r.lfhf, s: '', ref: pxRef('lfhf'), c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)), why: spec },
+    { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, ref: 'above 1', c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
+    {
+      l: 'Coherence',
+      v: r.coherence,
+      s: '0 to 100, called “Coherence” in the export' + (share ? ' · ' + share : ''),
+      ref: pxRef('coherence'),
+      c: _triCls(pdBand('coherence', r.coherence)),
+      why: r.scoreReason || pair
+    },
+    { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, ref: 'above −0.5', c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad', why: r.hrvReason },
+    {
+      l: 'SD1/SD2',
+      v: r.sd1sd2,
+      s: 'whole reading' + (r.sd1 != null && r.sd2 != null ? ': ' + r.sd1 + ' ms ÷ ' + r.sd2 + ' ms' : ''),
+      ref: pxRef('sd1sd2'),
+      c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)),
+      why: pair
+    },
+    { l: 'HF n.u.', v: r.hfnu, s: r.lfnu == null ? '' : 'LF share ' + r.lfnu + ' %', ref: 'above 35 %', c: _kc(r.hfnu, 35, 20), why: spec, u: '%' },
+    {
+      l: 'VO₂max Est',
+      v: r.vo2adj,
+      s: 'from the heart rates of the profile',
+      ref: 'from 45',
+      c: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'good' : r.vo2adj >= 40 ? 'warn' : 'bad',
+      why: r.vo2base == null ? 'no-profile' : pair,
+      u: 'ml/kg/min'
+    },
     /* SBP Est / DBP Est rows REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from HRV. */
-    { l: 'ABS', v: r.abs, s: '−1=SNS +1=PSNS', c: _triCls(pdAbsGrade(r.abs)) },
-    { l: 'Vagal Eff', v: vei, s: 'rMSSD/HR', c: _kc(vei, 0.55, 0.4) },
-    { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, s: 'fractal scaling', c: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'good' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
-    { l: 'SampEn', v: r.sampen == null ? '—' : r.sampen, s: 'complexity', c: r.sampen == null ? 'neutral' : r.sampen >= 1 ? 'good' : r.sampen >= 0.6 ? 'warn' : 'bad' },
-    { l: 'Tri Index', v: r.triIdx, s: r.triIdxNorm === true ? 'geometric HRV' : 'geometric HRV · span < 20 min, ungraded', c: _triCls(triIdxGrade(r.triIdx, r.triIdxSpanMin)) },
-    { l: 'Decel Cap', v: r.dc == null ? '—' : r.dc, s: 'ms · vagal', c: r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'good' : r.dc >= 2.5 ? 'warn' : 'bad', u: 'ms' },
-    { l: 'Resp Rate', v: r.respRate, s: 'br/min (RSA)', c: r.respRate == null ? 'neutral' : _triCls(pdRespGrade(r)) },
-    { l: 'pNN50', v: _kn(_kpn), s: 'beat-pair %', c: _triCls(pdBand('pnn50', _kpn)), u: '%' },
-    { l: 'Coverage', v: _kn(r.coverage), s: 'data captured', c: r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'good' : r.coverage >= 85 ? 'warn' : 'bad', u: '%' },
-    { l: 'Artifacts', v: _kn(r.artifactPct), s: 'corrected', c: r.artifactPct == null ? 'neutral' : r.artifactPct < 2 ? 'good' : r.artifactPct < 8 ? 'warn' : 'bad', u: '%' }
+    { l: 'ABS', v: r.abs, s: '−1 sympathetic, +1 parasympathetic', ref: '−0.3 to 0.3', c: _triCls(pdAbsGrade(r.abs)), why: spec },
+    { l: 'Vagal Eff', v: vei, s: '', ref: 'above 0.55', c: _kc(vei, 0.55, 0.4), why: pair, u: 'ms per bpm' },
+    {
+      l: 'DFA α1',
+      v: r.dfa1 == null ? '—' : r.dfa1,
+      s: 'fractal scaling',
+      ref: '0.9–1.2',
+      c: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'good' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn',
+      why: r.dfa1Reason || spec || rep
+    },
+    {
+      l: 'SampEn',
+      v: r.sampen == null ? '—' : r.sampen,
+      s: 'how irregular the beat intervals are',
+      ref: 'from 1',
+      c: r.sampen == null ? 'neutral' : r.sampen >= 1 ? 'good' : r.sampen >= 0.6 ? 'warn' : 'bad',
+      why: spec || rep
+    },
+    {
+      l: 'Tri Index',
+      v: r.triIdx,
+      s: r.triIdxNorm === true ? 'from the shape of the distribution' : 'from the shape of the distribution · under 20 min, so not graded',
+      ref: r.triIdxNorm === true ? 'from 15' : '',
+      c: _triCls(triIdxGrade(r.triIdx, r.triIdxSpanMin)),
+      why: whole
+    },
+    { l: 'Decel Cap', v: r.dc == null ? '—' : r.dc, s: '', ref: 'from 4.5 ms', c: r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'good' : r.dc >= 2.5 ? 'warn' : 'bad', why: whole, u: 'ms' },
+    {
+      l: 'Resp Rate',
+      v: r.respRate,
+      s: 'from the beat intervals',
+      ref: pxRef('resp'),
+      c: r.respRate == null ? 'neutral' : _triCls(pdRespGrade(r)),
+      w: pbStrong ? 'not reliable: the heart rate shows a sign of periodic breathing' : '',
+      why: r.respReason || spec,
+      u: '/min'
+    },
+    { l: 'pNN50', v: _kn(_kpn), s: mid, ref: pxRef('pnn50', '%'), c: _triCls(pdBand('pnn50', _kpn)), why: pair, u: '%' },
+    {
+      l: 'Coverage',
+      v: _kn(r.coverage),
+      s: nWin ? left + ' of ' + (nWin + left) + ' windows left out' : '',
+      ref: 'from 95 %',
+      c: r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'good' : r.coverage >= 85 ? 'warn' : 'bad',
+      why: 'no-clock',
+      u: '%'
+    },
+    {
+      l: 'Artifacts',
+      v: _kn(r.artifactPct),
+      s: r.nArtifact != null && r.N != null ? Number(r.nArtifact).toLocaleString('en-US') + ' of ' + Number(r.N).toLocaleString('en-US') + ' beats' : '',
+      ref: 'below 2 %',
+      c: r.artifactPct == null ? 'neutral' : r.artifactPct < 2 ? 'good' : r.artifactPct < 8 ? 'warn' : 'bad',
+      u: '%'
+    },
+    /* These carry no grade on a card. The table of all numbers holds the range of each one that has a range. */
+    { l: 'Mean HR', v: r.dispHr, s: mid, c: 'neutral', u: 'bpm' },
+    { l: 'HF Power', v: r.hf, s: mid, c: 'neutral', why: spec, u: 'ms²' },
+    { l: 'LF Power', v: r.lf, s: mid, c: 'neutral', why: spec, u: 'ms²' },
+    { l: 'Total Power', v: r.tp == null ? null : _tpTxt(r.tp), s: 'VLF, LF and HF together', c: 'neutral', why: spec, u: 'ms²' },
+    { l: 'ANS SNS', v: r.sns, s: 'from LF/HF, 0 to 100', c: 'neutral', why: spec },
+    { l: 'ANS PSNS', v: r.psns, s: 'from LF/HF, 0 to 100' + (r.satP ? ' · at the top of its scale' : ''), c: 'neutral', why: spec },
+    { l: 'N (beats)', v: r.N == null ? null : Number(r.N).toLocaleString('en-US'), s: 'after the cleaning', c: 'neutral' },
+    { l: 'Clean signal', v: r.health, s: 'from the corrected beats only, not from the gaps. About the data, not your health.', c: 'neutral', u: '/100' }
   ];
-  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'long-recording', c: _triCls(pdBand('sdann', r.sdann)), u: 'ms' });
+  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'spread of the 5-minute means', ref: pxRef('sdann', 'ms'), c: _triCls(pdBand('sdann', r.sdann)), u: 'ms' });
 
-  // One pass over the built tiles, so a tile a later unit adds inherits the hold (the table's shape).
+  // One pass over the built cards, so a card that a later unit adds inherits the hold (the table's shape).
   const hold = pdGradeHold(r);
-  if (hold)
-    for (const k of K) {
-      if (k.l === 'Coverage' || k.l === 'Artifacts') continue;
-      if (k.c !== 'neutral') k.s += ' · ' + hold.note;
+  for (const k of K) {
+    k.none = k.v === undefined || k.v === null || k.v === '' || k.v === '—' || k.v === 'NaN' || (typeof k.v === 'number' && isNaN(k.v));
+    if (hold && k.l !== 'Coverage' && k.l !== 'Artifacts') {
+      if (k.c !== 'neutral') k.held = hold.note;
       k.c = 'neutral';
     }
-
-  g.innerHTML = K.map((k) => {
-    let dH = '';
-    if (k.delta) {
-      const v = k.delta.d;
-      const good = k.delta.inv ? v < 0 : v > 0;
-      const cls = hold || Math.abs(v) < 0.05 ? 'neutral' : good ? 'up' : 'down';
-      const ar = Math.abs(v) < 0.05 ? '→' : v > 0 ? '↑' : '↓';
-      dH = `<div class="kpi-delta ${cls}">${ar} ${Math.abs(v).toFixed(1)}${k.u || ''} vs prev</div>`;
-    }
-    const col = k.c === 'good' ? 'green' : k.c === 'warn' ? 'yellow' : k.c === 'bad' ? 'red' : 'blue';
-    const val = k.v === undefined || k.v === null || k.v === '' || k.v === 'NaN' || (typeof k.v === 'number' && isNaN(k.v)) ? '—' : k.v;
-    return `<div class="kpi ${k.c}"><div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val" style="color:var(--${col})">${val}</div>${dH}<div class="kpi-sub">${k.s}${val === '—' ? '' : _kcut(k.l)}</div></div>`;
-  }).join('');
+    k.cut = k.none ? '' : _kcut(k.l);
+  }
+  return K;
+}
+/** The range of a band in words: "from 35 ms", "to 150", "0.5–2". */
+function pxRef(id, unit) {
+  return pdNorm(id).replace('≥', 'from ').replace('≤', 'to ') + (unit ? ' ' + unit : '');
+}
+/** Why a card shows no value. A code with no words here is read as it stands. */
+const PX_WHY = {
+  'clock-seam': 'a break in the clock splits the recording',
+  'clock-gap': 'a break in the clock splits the recording',
+  'record-discontinuous': 'a long hole in the beats splits the recording',
+  'ectopic-run': 'the app could not correct runs of beats',
+  'irregular-rhythm': 'the rhythm is too irregular',
+  'premature-beats': 'the rhythm is too irregular',
+  'zero-variance': 'each beat interval is the same number',
+  'constant-train': 'each beat interval is the same number',
+  'no-clock': 'the file holds no clock time',
+  'no-profile': 'the profile holds no heart rates'
+};
+function pxWhy(code) {
+  if (!code) return '';
+  const k = String(code);
+  return Object.prototype.hasOwnProperty.call(PX_WHY, k) ? PX_WHY[k] : escapeHTML(k.replace(/-/g, ' '));
+}
+/** The line below the value: the grade in words with its range, then what the value is, then the limits. */
+function pxCardSub(k) {
+  if (k.none) return [k.why ? 'no value: ' + pxWhy(k.why) : 'no value', k.why ? '' : k.s].filter(Boolean).join(' · ');
+  const words = { good: 'in range', warn: 'outside the range', bad: 'far outside the range' }[k.c];
+  const grade = k.w || (words ? words + ' (' + k.ref + ')' : k.ref ? 'reference range ' + k.ref : '');
+  return [grade, k.held ? 'not graded: ' + k.held : '', k.s].filter(Boolean).join(' · ') + k.cut;
+}
+/* Icon and name of each card. The registry, the export and the CSV files keep their own names. */
+const PX_CARD = {
+  rMSSD: ['pulse', 'rMSSD'],
+  SDNN: ['wave', 'SDNN'],
+  pNN50: ['bars', 'pNN50'],
+  'Mean HR': ['pulse', 'Mean heart rate'],
+  'LF/HF': ['bars', 'LF/HF'],
+  'Baevsky SI': ['list', 'Baevsky stress index'],
+  'Resp Rate': ['wave', 'Breathing rate'],
+  Coverage: ['shield', 'Coverage'],
+  Artifacts: ['check', 'Corrected beats'],
+  'rMSSD vs baseline': ['arrow', 'rMSSD vs baseline'],
+  SDANN: ['clock', 'SDANN'],
+  'Tri Index': ['bars', 'Triangular index'],
+  'SDNN Z': ['arrow', 'SDNN z-score'],
+  'SD1/SD2': ['wave', 'SD1/SD2'],
+  'DFA α1': ['list', 'Short-term scaling, DFA α1'],
+  SampEn: ['bars', 'Sample entropy'],
+  'Decel Cap': ['pulse', 'Deceleration capacity'],
+  'HF Power': ['bars', 'HF power'],
+  'LF Power': ['bars', 'LF power'],
+  'Total Power': ['list', 'Total power'],
+  'HF n.u.': ['bars', 'HF share of LF + HF'],
+  'ANS SNS': ['arrow', 'Sympathetic score'],
+  'ANS PSNS': ['arrow', 'Parasympathetic score'],
+  ABS: ['arrow', 'Autonomic balance score'],
+  'Vagal Eff': ['pulse', 'rMSSD ÷ heart rate'],
+  Coherence: ['list', 'rMSSD to SDNN score'],
+  'N (beats)': ['pulse', 'Beats'],
+  'Clean signal': ['check', 'Clean signal'],
+  'VO₂max Est': ['pulse', 'VO₂max, estimated']
+};
+/* The names of the full table that no card has. */
+const PX_OTHER = {
+  HR: 'Heart rate',
+  'Mean RR': 'Mean beat interval',
+  'Median RR': 'Median beat interval',
+  'Min RR': 'Shortest beat interval',
+  'Max RR': 'Longest beat interval',
+  'VLF Power': 'VLF power',
+  'HF nu': 'HF share of LF + HF',
+  'LF nu': 'LF share of LF + HF',
+  'VO₂ base': 'VO₂max, estimated from the heart rate',
+  'VO₂ adj': 'VO₂max, estimated',
+  'VO₂ GT': 'VO₂max from a laboratory',
+  'Accel Cap': 'Acceleration capacity',
+  'DFA α1': 'Short-term scaling, DFA α1',
+  'DFA α2': 'Long-term scaling, DFA α2',
+  'SDNN index': 'SDNN index',
+  DateTime: 'Date and time'
+};
+/** The name that a reader sees for a registry label. The exports keep the label. */
+const pxName = (label) => (Object.hasOwn(PX_CARD, label) ? PX_CARD[label][1] : Object.hasOwn(PX_OTHER, label) ? PX_OTHER[label] : label);
+/* The cards of each page, in the order of the approved pictures. */
+const PX_PAGES = {
+  kpiGrid: ['rMSSD', 'SDNN', 'pNN50', 'Mean HR', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'Coverage', 'Artifacts', 'rMSSD vs baseline'],
+  hrvTiles: ['rMSSD', 'SDNN', 'SDANN', 'pNN50', 'Tri Index', 'SDNN Z', 'SD1/SD2', 'DFA α1', 'SampEn', 'Decel Cap'],
+  freqTiles: ['HF Power', 'LF Power', 'Total Power', 'LF/HF', 'HF n.u.', 'ANS SNS', 'ANS PSNS', 'ABS', 'Vagal Eff', 'Coherence'],
+  qualTiles: ['Coverage', 'Artifacts', 'N (beats)', 'Clean signal'],
+  numTiles: ['VO₂max Est']
+};
+function pxCard(k) {
+  const [icon, name] = PX_CARD[k.l];
+  let more = '';
+  if (k.delta && !k.none) {
+    const v = k.delta.d;
+    more = ` · ${Math.abs(v) < 0.05 ? '→' : v > 0 ? '↑' : '↓'} ${Math.abs(v).toFixed(1)}${k.u ? ' ' + k.u : ''} from the last entry in the log`;
+  }
+  const v = k.none ? '—' : typeof k.v === 'number' || /^-/.test(String(k.v)) ? String(k.v).replace('-', '−') : k.v;
+  return window.DexParts.tile(icon, name, k.l, v, k.u, pxCardSub(k) + more).replace('class="ov-tile"', `class="ov-tile" data-k="${k.l}" data-grade="${k.c}"`);
+}
+function renderKpiGridPx(r) {
+  const g = document.getElementById('kpiGrid');
+  if (!g || !r) return;
+  const K = pxKpiList(r);
+  for (const id in PX_PAGES) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.innerHTML = PX_PAGES[id]
+      .map((l) => K.find((k) => k.l === l))
+      .filter(Boolean)
+      .map(pxCard)
+      .join('');
+  }
   g.classList.add('show');
-  document.getElementById('slKPI').style.display = 'flex';
+  renderSummaryPx(r, K);
+}
+
+// ── MEASUREMENT SUMMARY ────────────────────────────────────────────────────────
+/* Nine values against the ranges of `PD_BANDS`. The words come from the grade of the card, so the summary and
+   the card cannot differ. A value that is absent, held or not reliable goes to the third part with its cause. */
+const PX_SUM = ['rMSSD', 'SDNN', 'pNN50', 'SDANN', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'SD1/SD2', 'Coherence'];
+const PX_LEFT = { 'no-beats': 'no beats', 'short-window': 'too few beats', 'clock-seam': 'a break in the clock', 'ectopic-run': 'runs of beats that the app could not correct' };
+function renderSummaryPx(r, K) {
+  const el = document.getElementById('pxSummary');
+  if (!el) return;
+  const part = { ok: [], out: [], lim: [] };
+  const none = new Map(); // the names that share one cause stand in one sentence
+  const hold = pdGradeHold(r);
+  for (const l of PX_SUM) {
+    const k = K.find((x) => x.l === l),
+      name = PX_CARD[l][1];
+    if (!k || k.none) {
+      const why = k && k.why ? ': ' + pxWhy(k.why) : '';
+      if (!none.has(why)) none.set(why, []);
+      none.get(why).push(name);
+    } else if (k.w) part.lim.push(`${name}: not compared. The heart rate shows a sign of periodic breathing, so this rate is not reliable.`);
+    else if (k.c === 'neutral') continue;
+    else {
+      const far = k.c === 'bad' ? 'far outside, ' : '';
+      part[k.c === 'good' ? 'ok' : 'out'].push(`<div class="px-row"><span>${name} ${evBadge(l)}<small>${far}range ${k.ref}</small></span><b>${k.v}${k.u ? ' ' + k.u : ''}</b></div>`);
+    }
+  }
+  const lost = {};
+  for (const q of ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows']) for (const w of Array.isArray(r[q]) ? r[q] : []) lost[w.reason] = (lost[w.reason] || 0) + 1;
+  const nLost = Object.values(lost).reduce((a, b) => a + b, 0);
+  const lim = [];
+  if (hold) lim.push(`The app compares no value with a range: ${hold.note}.`);
+  if (nLost) {
+    const why = Object.keys(lost).map((c) => lost[c] + ' with ' + (PX_LEFT[c] || pxWhy(c)));
+    lim.push(`${nLost} of ${nLost + r.windows.length} windows ${nLost === 1 ? 'has' : 'have'} no values: ${why.join(', ')}.`);
+  }
+  if (Number.isFinite(r.artifactPct)) lim.push(`${evBadge('Artifacts')} The app corrected ${r.artifactPct} % of the beats.`);
+  for (const [why, names] of none) lim.push(`No value for ${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' : ''}${names[names.length - 1]}${why}.`);
+  lim.push(...part.lim, 'The ranges are general limits of the app. They do not use your age or sex.', 'Other numbers also have a range. See <a href="#slTbl">All Numbers</a>.');
+  el.innerHTML =
+    `<div class="card-h">Measurement Summary</div><div class="px-sum">` +
+    `<div><h4>In the reference range</h4>${part.ok.join('') || '<p>No value.</p>'}</div>` +
+    `<div><h4>Outside the reference range</h4>${part.out.join('') || '<p>No value.</p>'}</div>` +
+    `<div><h4>Limits of this reading</h4>${lim.map((t) => `<p>${t}</p>`).join('')}</div></div>`;
 }
 
 // ── orchestrator (called from calculate) ──────────────────────────────────────
@@ -632,7 +770,6 @@ function renderOverviewPx(r) {
   document.getElementById('sec-profile').style.display = 'block';
   document.getElementById('profilePanel').style.display = 'block';
   renderHeroPx(r);
-  renderHrvBenchPx(r);
   renderProfileDerivedPx();
   renderKpiGridPx(r);
 }
@@ -756,6 +893,7 @@ function toggleProfilePanel() {
 // expose for inline handlers + the cross-file surface (ESM-MIGRATION deep-3: overview is now an
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
+  pxName,
   PXKPI: { _kc, _kn, pdBand, pxMomentum },
   onProfileInput,
   toggleProfilePanel,

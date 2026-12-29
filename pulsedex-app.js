@@ -447,129 +447,20 @@ const _CMP_ID = {
   'rMSSD ratio': 'cmpRmssdRatio',
   'Transit-time variability': 'cmpPttv'
 };
+/* The name and the icon of each tile. The registry label stays the key of the grade and of the metric id. */
+const _CMP_NAME = {
+  Bias: ['arrow', 'Mean difference'],
+  'Limits of agreement': ['wave', 'Limits of agreement'],
+  'Mean abs diff': ['arrow', 'Mean size of a difference'],
+  'Within 25 ms': ['bars', 'Pairs within 25 ms'],
+  Correlation: ['check', 'Correlation'],
+  'Δ rMSSD': ['pulse', 'Difference in rMSSD'],
+  'rMSSD ratio': ['pulse', 'rMSSD ratio'],
+  'Transit-time variability': ['clock', 'Transit-time variability']
+};
 function _cmpTile(label, val, unit, sub, col) {
-  return (
-    '<div style="background:var(--surface2);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:13px 14px">' +
-    '<div class="cmp-tile-l" data-metric-id="' +
-    (_CMP_ID[label] || '') +
-    '" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin-bottom:6px">' +
-    (typeof evBadge === 'function' ? evBadge(label) : '') +
-    label +
-    '</div>' +
-    "<div style=\"font-family:'IBM Plex Mono',monospace;font-size:24px;font-weight:700;color:" +
-    (col || 'var(--text)') +
-    ';line-height:1">' +
-    val +
-    (unit ? '<span style="font-size:12px;color:var(--text3);font-weight:500"> ' + unit + '</span>' : '') +
-    '</div>' +
-    (sub ? '<div style="font-size:11px;color:var(--text2);margin-top:5px;line-height:1.4">' + sub + '</div>' : '') +
-    '</div>'
-  );
-}
-function _pdBASVG(pairs, bias, loLo, loHi) {
-  if (!pairs || pairs.length < 2) return '';
-  const W = 680,
-    H = 210,
-    P = { l: 54, r: 80, t: 14, b: 30 };
-  let xmn = Infinity,
-    xmx = -Infinity,
-    ymn = Infinity,
-    ymx = -Infinity;
-  for (const pr of pairs) {
-    const x = pr[0],
-      y = pr[1];
-    if (x < xmn) xmn = x;
-    if (x > xmx) xmx = x;
-    if (y < ymn) ymn = y;
-    if (y > ymx) ymx = y;
-  }
-  ymn = Math.min(ymn, loLo);
-  ymx = Math.max(ymx, loHi);
-  if (xmx === xmn) xmx = xmn + 1;
-  if (ymx === ymn) ymx = ymn + 1;
-  const padY = (ymx - ymn) * 0.14;
-  ymn -= padY;
-  ymx += padY;
-  const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
-  const sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-  const dots = pairs.map((pr) => '<circle cx="' + sx(pr[0]).toFixed(1) + '" cy="' + sy(pr[1]).toFixed(1) + '" r="1.8" fill="var(--teal)" opacity=".45"/>').join('');
-  const hl = (v, col, dash, lab) =>
-    '<line x1="' +
-    P.l +
-    '" y1="' +
-    sy(v).toFixed(1) +
-    '" x2="' +
-    (W - P.r) +
-    '" y2="' +
-    sy(v).toFixed(1) +
-    '" stroke="' +
-    col +
-    '" stroke-dasharray="' +
-    dash +
-    '" opacity=".75"/>' +
-    '<text x="' +
-    (W - P.r + 5) +
-    '" y="' +
-    (sy(v) + 3).toFixed(1) +
-    '" fill="' +
-    col +
-    '" font-size="9" font-family="IBM Plex Mono,monospace">' +
-    lab +
-    '</text>';
-  return (
-    '<svg viewBox="0 0 ' +
-    W +
-    ' ' +
-    H +
-    '" preserveAspectRatio="none" style="width:100%;height:auto" role="img">' +
-    '<line x1="' +
-    P.l +
-    '" y1="' +
-    P.t +
-    '" x2="' +
-    P.l +
-    '" y2="' +
-    (H - P.b) +
-    '" stroke="rgba(255,255,255,.12)"/>' +
-    '<line x1="' +
-    P.l +
-    '" y1="' +
-    (H - P.b) +
-    '" x2="' +
-    (W - P.r) +
-    '" y2="' +
-    (H - P.b) +
-    '" stroke="rgba(255,255,255,.12)"/>' +
-    dots +
-    hl(loHi, 'var(--amber)', '3 4', '+1.96σ ' + loHi.toFixed(0)) +
-    hl(bias, 'var(--blue)', '6 4', 'bias ' + bias.toFixed(1)) +
-    hl(loLo, 'var(--amber)', '3 4', '−1.96σ ' + loLo.toFixed(0)) +
-    '<text x="' +
-    (P.l - 6) +
-    '" y="' +
-    (sy(ymx) + 9).toFixed(1) +
-    '" fill="#6F8096" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">' +
-    ymx.toFixed(0) +
-    '</text>' +
-    '<text x="' +
-    (P.l - 6) +
-    '" y="' +
-    sy(ymn).toFixed(1) +
-    '" fill="#6F8096" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">' +
-    ymn.toFixed(0) +
-    '</text>' +
-    '<text x="' +
-    ((P.l + W - P.r) / 2).toFixed(0) +
-    '" y="' +
-    (H - 6) +
-    '" fill="#6F8096" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">mean of the two paired intervals (ms)</text>' +
-    '<text x="14" y="' +
-    ((P.t + H - P.b) / 2).toFixed(0) +
-    '" fill="#6F8096" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace" transform="rotate(-90 14 ' +
-    ((P.t + H - P.b) / 2).toFixed(0) +
-    ')">ref − primary (ms)</text>' +
-    '</svg>'
-  );
+  const [icon, name] = _CMP_NAME[label];
+  return `<div class="cmp-tile" data-metric-id="${_CMP_ID[label] || ''}" style="--cmp:${col || 'var(--text)'}">${window.DexParts.tile(icon, name, label, val, unit, sub || '')}</div>`;
 }
 function renderComparison() {
   const card = document.getElementById('cmpCard'),
@@ -620,7 +511,7 @@ function renderComparison() {
   const tbl =
     '<table style="width:100%;border-collapse:collapse;font-size:13px">' +
     '<thead><tr style="color:var(--text3);text-align:right">' +
-    '<th style="text-align:left;padding:8px 10px;font-weight:600">Metric</th>' +
+    '<th style="text-align:left;padding:8px 10px;font-weight:600">Measurement</th>' +
     '<th style="padding:8px 10px;font-weight:600;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
     escapeHTML(priLab) +
     '</th>' + // F2: escape filename-derived label
@@ -674,7 +565,7 @@ function renderComparison() {
   /* CS-3 — the grade colours two tiles from the matched beats alone, so each says how many those are. */
   const nOf = res.matched + ' of ' + res.beatsCompared + ' beats of the shorter file';
   const agTiles =
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px">' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:14px">' +
     _cmpTile('Bias', (ag.biasMs > 0 ? '+' : '') + ag.biasMs, 'ms', 'mean ref−primary · ' + nOf, _CMP_COL[ag.grade]) +
     _cmpTile('Limits of agreement', ag.loaLoMs + ' … ' + ag.loaHiMs, 'ms', '95% (bias ±1.96σ)', 'var(--text)') +
     _cmpTile('Mean abs diff', ag.madMs, 'ms', 'beat-to-beat · ' + nOf, _CMP_COL[ag.grade]) +
@@ -692,7 +583,7 @@ function renderComparison() {
     'kind-not-stated': 'not resolvable — the kind of one signal is not known'
   };
   const discTiles =
-    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px">' +
     _cmpTile(
       'Δ rMSSD',
       refusal != null ? '—' : (dc.dRMSSD > 0 ? '+' : '') + dc.dRMSSD,
@@ -729,15 +620,13 @@ function renderComparison() {
     tbl +
     '<div style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin:18px 0 2px">Beat-level agreement</div>' +
     agTiles +
-    '<div style="margin-top:14px">' +
-    _pdBASVG(res.blandAltman, ag.biasMs, ag.loaLoMs, ag.loaHiMs) +
-    '</div>' +
     '<div style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin:18px 0 2px">PRV ↔ HRV discrepancy</div>' +
     discTiles +
     '<div style="font-size:12px;color:var(--text2);margin-top:12px;line-height:1.55">' +
     dc.note +
     '</div>' +
     '</div>';
+  if (window.PulseLook) window.PulseLook.compare(res);
 }
 
 // T5: derive a recording anchor from the FILENAME when the RR content has no
@@ -1752,6 +1641,11 @@ function renderCrossNightPx() {
   }
   sec.style.display = 'block';
   const covAbsentPx = card.weightAbsentCount;
+  if (window.PulseLook)
+    window.PulseLook.days(
+      card,
+      trended.map((x, i) => (x.t0Ms == null ? 'no. ' + (i + 1) : new Date(x.t0Ms).toISOString().slice(5, 10)))
+    );
   const tCol = (l) => (l === 'improving' ? 'ok' : l === 'declining' ? 'bad' : 'neutral');
   const C = { green: '#34d399', red: '#f87171', blue: '#60a5fa' };
   let rows = '';

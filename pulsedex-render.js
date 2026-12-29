@@ -12,7 +12,7 @@
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, pdMedianShare, triIdxGrade, pdCutNote } = window.PulseDex._bare;
+const { fmtClock, vo2Adj, altitudeVO2, pdTrendSeries, pdMedianShare, triIdxGrade, pdCutNote } = window.PulseDex._bare;
 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via PulseRegistry (pulsedex-registry.js). Zero-touch; safe no-op if the
@@ -97,9 +97,7 @@ function seamContextNote(r) {
   if (r.hrvReason) {
     /* THE SENTENCE MUST MATCH THE TOKEN (PU-1). `PD_REFUSAL` holds one entry for each reason. */
     const _ref = pdRefusalWhy(r.hrvReason);
-    parts.push(
-      _ref.glyph + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures below that read “—” are absent for that reason, not low. ' + _ref.why
-    );
+    parts.push(_ref.glyph + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures that read “—” are absent for that reason, not low. ' + _ref.why);
     /* A3 — THE REFUSAL COVERS THE RESEARCH ROWS, AND THE BANNER NAMES THE ONES THAT SURVIVE. The
        fragmentation indices, the two PRSA capacities and the triangular index integrate over the
        whole refused series, so they refuse with it. DFA α1 and SampEn read the representative 5-min
@@ -134,7 +132,7 @@ function seamContextNote(r) {
         _er.runSharePct +
         ' %). The cleaner could not correct ' +
         (_er.runs === 1 ? '1 run' : _er.runs + ' runs') +
-        ' of flagged beats, so the figures below read the other beats.' +
+        ' of flagged beats, so the figures read the other beats.' +
         (r.freqReason ? ' The spectrum, DFA and SampEn need one unbroken stretch, so they refuse — <code>' + escapeHTML(String(r.freqReason)) + '</code>.' : '')
     );
   }
@@ -162,7 +160,7 @@ function seamContextNote(r) {
     parts.push(
       '∅ <b>The coherence estimate refused</b> — <code>' +
         escapeHTML(String(r.scoreReason)) +
-        '</code>. The series holds no dispersion, and this estimate reads the end of its own scale there, 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
+        '</code>. The series holds no dispersion, and this estimate reads the end of its own scale there, 0. The variability rows keep the measured zero, which is a real answer about a real series.'
     );
   const st = r.seamState;
   if (!parts.length && st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
@@ -184,7 +182,7 @@ function renderContext(r) {
   if (r.mode === 'exercise') note = '⚠ Non-stationary recording — time- and frequency-domain averages are unreliable here; watch the trajectory, not the mean.';
   else if (pdShortReading(r))
     note =
-      '⚠ Short reading — the published norms are stated for 5-min records, so no row below carries a grade except the duration, the coverage, the artifact load and the rate. SDNN, rMSSD, pNN50, the Poincaré pair (SD1/SD2), VLF, DFA α1, SampEn and every estimate score need ≥5 min; each one names the gate in its note.';
+      '⚠ Short reading — the published norms are stated for 5-min records, so no row carries a grade except the duration, the coverage, the artifact load and the rate. SDNN, rMSSD, pNN50, the Poincaré pair (SD1/SD2), VLF, DFA α1, SampEn and every estimate score need ≥5 min; each one names the gate in its note.';
   else if (r.longRec) note = 'Per-window medians are the representative "daily" value; whole-night figures are shown too and feed the long-recording indices (SDANN, SDNN-index).';
   // ── altitude caveats ──
   /* M18 — THE BANNER SURFACES NUMBERS, SO THE BANNER CARRIES BADGES. The elevation and the
@@ -208,7 +206,7 @@ function renderContext(r) {
       '🏔 <b>High altitude (' +
       elevBadge +
       r.elev.toLocaleString() +
-      ' m).</b> HRV reference ranges below are <b>sea-level norms</b> — chronic hypoxia legitimately lowers HRV, raises HR and shifts LF/HF sympathetic, so red flags here may be adaptive, not pathological. VO₂max is altitude-corrected (' +
+      ' m).</b> The HRV reference ranges are <b>sea-level norms</b> — chronic hypoxia legitimately lowers HRV, raises HR and shifts LF/HF sympathetic, so red flags here may be adaptive, not pathological. VO₂max is altitude-corrected (' +
       factorBadge +
       '×' +
       r.altFactor +
@@ -288,6 +286,10 @@ function pdTrendCaption(tr) {
 }
 
 function renderGraphs(r) {
+  renderNightTrend(r);
+  if (window.PulseLook) window.PulseLook.draw(r); // the charts of each page, over the finished result
+}
+function renderNightTrend(r) {
   const wrap = document.getElementById('graphWrap'),
     sl = document.getElementById('slGraph');
   if (!r.windows || r.windows.length < 3) {
@@ -299,16 +301,14 @@ function renderGraphs(r) {
   /* A4: a refused window stays on the axis as a point with no value, so the line breaks there, and
      the caption states the published windows against all of them and names each refusal. */
   const tr = pdTrendSeries(r);
-  const rmPts = tr.rows.map((w) => ({ x: w.tMin, y: w.rmssd }));
-  const hrPts = tr.rows.map((w) => ({ x: w.tMin, y: w.hr }));
-  wrap.innerHTML = `
-    <div class="graph-card">
-      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm == null ? '—' : `${r.dispRm} ms`} · ${pdTrendCaption(tr)}</span></h4>
-      ${lineChartSVG(rmPts, '#3DE0D0', r.dispRm)}
-    </div>
-    <div class="graph-card">
-      <h4>${evBadge('Mean HR')}Heart rate across the night <span class="gc-sub">median ${r.dispHr} bpm</span></h4>
-      ${lineChartSVG(hrPts, '#58A6FF', r.dispHr)}
+  const plot = (id, title, label, foot) => `<div class="card"><div class="card-h">${title} ${evBadge(label)}</div><div id="${id}"></div>${foot}</div>`;
+  /* `pulsedex-look-render.js` draws the four charts into these cards. */
+  wrap.innerHTML = `<p class="tl-foot px-key"><span><i class="tl-hatch key"></i>no value</span><span>Dashed line: the middle value of the windows. One value for each 5 minutes.</span></p>
+    <div class="px-g2">
+    ${plot('pxRm', 'rMSSD in ms, each 5 minutes', 'rMSSD', `<p class="tl-foot"><span class="gc-sub">median ${r.dispRm == null ? '—' : `${r.dispRm} ms`} · ${pdTrendCaption(tr)}</span></p>`)}
+    ${plot('pxHr', 'Heart rate in bpm, each 5 minutes', 'Mean HR', '')}
+    ${plot('pxSd', 'SDNN in ms, each 5 minutes', 'SDNN', '')}
+    ${plot('pxPn', 'pNN50 in %, each 5 minutes', 'pNN50', '')}
     </div>`;
   wrap.classList.add('show');
   sl.style.display = 'flex';
@@ -360,27 +360,23 @@ function reRender() {
 // ─── RENDER ANS BARS ──────────────────────────────────────────────────────────
 function renderANS(r) {
   const wrap = document.getElementById('ansWrap');
+  /* One row for a band: the bar is its share of the three bands together. */
+  const band = (label, name, v, col) =>
+    `<div class="bar-row"><div class="bar-lbl">${name} ${evBadge(label)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${_bandPct(v, r.tp)}%;background:var(--${col})"></div></div>
+      <div class="bar-v">${_ansTxt(v)}</div></div>`;
+  const part = (v, col) => (v > 0 ? `<div style="width:${_ansPct(v)}%;background:var(--${col})">${_ansTxt(v)}</div>` : '');
   wrap.innerHTML = `
-  <div class="ans-card">
-    <div class="ans-title">ANS Activation</div>
-    <div class="bar-row"><div class="bar-lbl" style="color:var(--red)">${evBadge('SNS')}SNS</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${_ansPct(r.sns)}%;background:var(--red)"></div></div>
-      <div class="bar-v" style="color:var(--red)">${_ansTxt(r.sns)}</div></div>
-    <div class="bar-row"><div class="bar-lbl" style="color:var(--green)">${evBadge('PSNS')}PSNS</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${_ansPct(r.psns)}%;background:var(--green)"></div></div>
-      <div class="bar-v" style="color:var(--green)">${_ansTxt(r.psns)}</div></div>
+  <div class="card">
+    <div class="card-h">Power of each band</div>
+    ${band('VLF Power', 'VLF', r.vlf, 'text4')}${band('LF', 'LF', r.lf, 'blue')}${band('HF', 'HF', r.hf, 'teal')}
+    <p class="tl-foot"><span>In ms². The three bands together hold ${_ansTxt(_tpTxt(r.tp))}${r.tp == null ? '' : ' ms²'} ${evBadge('Total Power')}, and each bar is a share of that.</span></p>
   </div>
-  <div class="ans-card">
-    <div class="ans-title">Spectral Power</div>
-    <div class="bar-row"><div class="bar-lbl">${evBadge('HF')}HF</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${_bandPct(r.hf, r.tp)}%;background:var(--teal)"></div></div>
-      <div class="bar-v" style="color:var(--teal)">${_ansTxt(r.hf)}</div></div>
-    <div class="bar-row"><div class="bar-lbl">${evBadge('LF')}LF</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${_bandPct(r.lf, r.tp)}%;background:var(--blue)"></div></div>
-      <div class="bar-v" style="color:var(--blue)">${_ansTxt(r.lf)}</div></div>
-    <div class="bar-row"><div class="bar-lbl">${evBadge('Total Power')}Total</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${r.tp == null ? 0 : 100}%;background:var(--surface3)"></div></div>
-      <div class="bar-v">${_ansTxt(_tpTxt(r.tp))}</div></div>
+  <div class="card">
+    <div class="card-h">Sympathetic and parasympathetic score</div>
+    <div class="px-two-l"><span>Sympathetic ${evBadge('SNS')} <b>${_ansTxt(r.sns)}</b></span><span>Parasympathetic ${evBadge('PSNS')} <b>${_ansTxt(r.psns)}</b></span></div>
+    <div class="px-two" aria-hidden="true">${part(r.sns, 'blue')}${part(r.psns, 'teal')}</div>
+    <p class="tl-foot">The sympathetic score, the parasympathetic score and the balance score all come from LF/HF. They are one result in three forms. The app does not measure the activity of a nerve.</p>
   </div>`;
   wrap.classList.add('show');
   document.getElementById('slANS').style.display = 'flex';
@@ -719,18 +715,23 @@ function renderTable(r) {
   for (const row of rows) if (row[1] != null && row[1] !== '—') row[5] += pdCutNote(r, row[0]);
   window.__summaryRows = rows; // structured source for the tidy CSV export (not a DOM scrape)
   const body = document.getElementById('tblBody');
+  /* A row whose value has one value for each window shows it as a small trend. */
+  const spark = { rMSSD: 'rmssd', HR: 'hr', 'HF Power': 'hf', 'LF Power': 'lf', 'LF/HF': 'lfhf', 'Resp Rate': 'respRate' };
+  const trend = (m) =>
+    window.DexParts && _winTally && _winTally.published >= 3 && Object.hasOwn(spark, m) ? window.DexParts.sparkline(_winTally.rows.map((w) => ({ x: w.tMin, y: w[spark[m]] }))) : '';
   body.innerHTML = rows
     .map(
-      ([m, v, u, nr, s, n]) => `<tr>
-    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(m)}${m}</td>
-    <td class="${s}">${v == null ? '—' : v}</td>
+      ([m, v, u, nr, s, n]) => `<tr data-old="${escapeHTML(m)}">
+    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(m)}${typeof pxName === 'function' ? pxName(m) : m}</td>
+    <td class="${s}">${v == null ? '—' : v}${trend(m)}</td>
     <td style="color:var(--text3)">${u}</td>
     <td style="color:var(--text3)">${nr}</td>
-    <td class="${s}">${{ ok: '✅ Good', warn: '⚠️ Watch', bad: '❌ Concern', neutral: '—' }[s] || s}</td>
+    <td class="${s}">${{ ok: 'in range', warn: 'outside the range', bad: 'far outside the range', neutral: '—' }[s] || s}</td>
     <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${n}</td>
   </tr>`
     )
     .join('');
+  if (window.PulseLook) window.PulseLook.filter(); // a search stays when the table is drawn again
   document.getElementById('tblWrap').classList.add('show');
   document.getElementById('slTbl').style.display = 'flex';
 }
@@ -1211,6 +1212,7 @@ Object.assign(window, {
   pdIntegrityGrade,
   pdSignalLine,
   evBadge,
+  _tpTxt,
   tierBadge, // the compare card in pulsedex-app.js calls it by its bare name
   reRender,
   renderContext,

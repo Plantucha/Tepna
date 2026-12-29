@@ -20,3 +20,73 @@
 
 /* The menu of the frame replaces the drawer of the earlier page. */
 #navToggle, #navBackdrop { display: none !important; }
+
+/* ── The cards and the charts of each page ── */
+.px-g2, .px-g3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.px-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.px-g2:empty, .px-g3:empty { display: none; }
+.px-g2 > .card, .px-g3 > .card { margin: 0; min-width: 0; }
+#pxTime, #pxSummary, #cmpNone { margin-top: 12px; }
+/* The top bar already states the name of the page. */
+@media screen { #slKPI, #slANS, #slTbl { display: none !important; } }
+#numNone[hidden], #cmpNone[hidden] { display: none !important; }
+#cmpNone .tl-foot { margin: 0 0 10px; }
+#kpiGrid, #hrvTiles, #freqTiles, #qualTiles, #numTiles { grid-auto-rows: auto; }
+#pxTime > .tl-foot:only-child { margin: 0; }
+.ctx-banner { margin-top: 12px; }
+#modeBar { width: fit-content; margin-bottom: 12px; }
+.topbar .topbar-actions .theme-toggle { margin-left: 0; }
+.ctx-banner .ev { margin-right: 5px; }
+#crossNightSectionPx .cn-card-px { margin-top: 12px; }
+.px-key { margin: 12px 2px 0; }
+#graphWrap .px-g2 { margin-top: 0; }
+.ans-wrap.px-g2:not(.show) { display: none; }
+.ans-wrap.px-g2.show { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.px-svg { display: block; }
+.px-svg text { fill: var(--text3); font-size: 11px; }
+.px-svg path { stroke: var(--border2); fill: none; }
+.px-svg > rect:not(.lc-hatch) { fill: var(--teal); }
+.px-svg > rect.b:not(.lc-hatch) { fill: var(--blue); }
+.px-svg > rect.band:not(.lc-hatch) { fill: var(--blue); opacity: .35; }
+.px-svg .ln { stroke: var(--teal); stroke-width: 1.8; }
+.px-svg .ln.b { stroke: var(--blue); }
+.px-svg .mid { stroke: var(--text3); stroke-dasharray: 4 4; }
+.px-svg circle { fill: var(--teal); opacity: .32; }
+.px-svg circle.b { fill: var(--blue); opacity: .5; }
+.px-svg .el { stroke: var(--text2); stroke-width: 1.4; fill: none; }
+
+.px-row { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--text2); }
+.px-row b { color: var(--text); text-align: right; }
+.px-row small { display: block; color: var(--text3); font-size: 11.5px; margin-top: 2px; }
+.px-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.px-sum h4 { margin: 4px 0 8px; font-size: 13px; color: var(--text); }
+.px-sum p { margin: 0 0 10px; font-size: 13px; color: var(--text2); line-height: 1.5; }
+.px-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The two scores are two parts of one result, so one bar holds both. */
+.px-two { display: flex; height: 34px; gap: 2px; border-radius: 6px; overflow: hidden; }
+.px-two > div { color: var(--bg); font-size: 12px; font-weight: 600; line-height: 34px; padding: 0 10px; min-width: 0; overflow: hidden; box-sizing: border-box; }
+.px-two > div + div { text-align: right; }
+.px-two-l { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 8px; font-size: 13px; color: var(--text2); }
+.px-two-l b { color: var(--text); }
+#ansWrap .bar-lbl { width: 104px; color: var(--text2); }
+#ansWrap .bar-v { width: 62px; color: var(--text); }
+
+.cmp-tile > .ov-tile { height: 100%; box-sizing: border-box; }
+.cmp-tile .ov-tv { color: var(--cmp, var(--text)); }
+.px-find { display: block; margin: 0 0 12px; color: var(--text2); font-size: 13px; }
+.px-find input { margin-left: 8px; padding: 8px 11px; min-width: 240px; border: 1px solid var(--border2); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+#tblBody .ov-spark { display: inline-block; position: static; width: 86px; height: 22px; margin-left: 8px; vertical-align: middle; }
+
+@media (max-width: 900px) {
+  .px-g2, .px-g3, .px-sum, .ans-wrap.px-g2.show { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .px-find input { display: block; margin: 6px 0 0; min-width: 0; width: 100%; box-sizing: border-box; }
+}
+@media print {
+  .px-find, #cmpNone { display: none !important; }
+  #tblBody tr[hidden] { display: table-row !important; }
+  .px-g2 > .card, .px-g3 > .card { break-inside: avoid; }
+}
