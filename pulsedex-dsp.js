@@ -593,6 +593,21 @@
     for (let i = 1; i < n; i++) if (!(brk && brk[i])) k++;
     return k;
   };
+  /* AN IRREGULAR RHYTHM REFUSES THE SUCCESSIVE-DIFFERENCE METRICS (Kestrel #29286, on Tern #29280).
+     `pdPrematureBreak` leaves out each difference beside an early beat. In atrial fibrillation most beats
+     look early, so rMSSD then reads the few pairs that happened to agree. Above this share the metrics
+     refuse, and at or below it the page states the count. The limit of one half is our own choice:
+     no source gives it and no data set has tested it. */
+  const PD_DIFF_MAX_PREMATURE_SHARE = 0.5;
+  const PD_DIFF_REASONS = ['premature-beats', 'irregular-rhythm'];
+  /** One census for both roads. @param {number} n @param {any} brk @param {any} brkD the same mask with the early beats
+   *  @returns {{kept:number, premature:number, reason:string|null}} */
+  const pdDiffCensus = (n, brk, brkD) => {
+    const all = _pdDiffsKept(n, brk),
+      kept = _pdDiffsKept(n, brkD),
+      premature = all - kept;
+    return { kept, premature, reason: !(premature > 0) ? null : kept === 0 ? PD_DIFF_REASONS[0] : premature > PD_DIFF_MAX_PREMATURE_SHARE * all ? PD_DIFF_REASONS[1] : null };
+  };
   // ∅ fewer than three values yield fewer than two successive differences, so there is no SD to take.
   // PZ-1: the same straddle rule as `rmssd` — a pair across a removed member is no difference.
   const sdsd = (a, brk) => {
@@ -2357,7 +2372,20 @@
     return l.split(/[;\t]/);
   }
   function _pdSplitComma(l) {
-    const cells = l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
+    /* A comma divides two cells when an even number of quotes stands after it. One walk counts them: a
+       search to the end of the line at each comma took seconds on one long line. */
+    let after = l.split('"').length - 1,
+      from = 0;
+    const cells = [];
+    for (const m of l.matchAll(/[",]/g)) {
+      if (m[0] === '"') after--;
+      else if (after % 2 === 0) {
+        cells.push(l.slice(from, m.index));
+        from = m.index + 1;
+      }
+    }
+    cells.push(l.slice(from));
+    for (const [i, c] of cells.entries()) cells[i] = c.trim().replace(/^"(.*)"$/, '$1');
     while (cells.length > 1 && cells[cells.length - 1] === '') cells.pop(); // a comma at the end opens no column
     return cells;
   }
@@ -3192,16 +3220,16 @@
         if (_flags) for (let k = _i0; k < i; k++) _nRep += _flags[k] ? 1 : 0;
         const _sb = _brk ? _brk.subarray(_i0, i) : null,
           _sbD = _brkD ? _brkD.subarray(_i0, i) : null,
-          _dk = _pdDiffsKept(seg.length, _sbD);
+          _dc = pdDiffCensus(seg.length, _sb, _sbD); // the limit of the whole record holds for a window too
         wins.push({
           tMin: +(w0 / 60).toFixed(1),
           hr: +(60000 / m).toFixed(1),
-          rmssd: _pdOrNull(rmssd(seg, _sbD), 1),
+          rmssd: _dc.reason ? null : _pdOrNull(rmssd(seg, _sbD), 1),
           sdnn: _pdOrNull(std(seg), 1),
-          pnn: _pdOrNull(pnn50(seg, _sbD), 1),
-          // The differences that RMSSD and pNN50 read, and the reason when a premature beat took them all.
-          diffsKept: _dk,
-          diffReason: _dk === 0 && _pdDiffsKept(seg.length, _sb) > 0 ? 'premature-beats' : null,
+          pnn: _dc.reason ? null : _pdOrNull(pnn50(seg, _sbD), 1),
+          // The differences that RMSSD and pNN50 read, and the reason when early beats took too many of them.
+          diffsKept: _dc.kept,
+          diffReason: _dc.reason,
           meanRR: +m.toFixed(1),
           measuredSec: +(_ms / 1000).toFixed(1),
           beats: seg.length, // A3: a refused window states its beat count, and a published one does too
@@ -3283,6 +3311,24 @@
   </svg>`;
   }
 
+  /* THE SPECTRUM OF ONE WINDOW, for a graph across the night. `w` is the answer of `lombScargle` that
+     the night medians read, so no number here is new. A window outside those medians shows no band and
+     no ratio, and names its reason. The breathing rate has its own reason, because a window can hold
+     bands and no peak. */
+  function pdWindowSpectrum(tMin, w) {
+    const ok = w.lfhf != null && isFinite(w.lfhf),
+      rate = ok && w.respRate != null && w.respRate > 0;
+    return {
+      tMin,
+      lf: ok ? w.lf : null,
+      hf: ok ? w.hf : null,
+      lfhf: ok ? w.lfhf : null,
+      respRate: rate ? w.respRate : null,
+      reason: ok ? null : w.specReason || 'no-hf-power',
+      respReason: rate ? null : (ok && w.hfPeakReason) || w.specReason || 'no-hf-power'
+    };
+  }
+
   /* D5 — THE NIGHT MEDIANS READ THE WINDOWS THAT HOLD AN rMSSD, AND NO OTHER. A window where a
      premature beat stands beside every difference has `rmssd: null` and keeps its SDNN. Both roads
      gave the whole column to `medianOf`, whose sort ranks null as 0. Measured on a made-up night with
@@ -3316,20 +3362,33 @@
   function pdTrendSeries(r) {
     if (!r || !Array.isArray(r.windows)) return null;
     const rows = [];
-    for (const w of r.windows) rows.push({ tMin: w.tMin, reason: null, rmssd: w.rmssd, hr: w.hr });
+    const none = { lf: null, hf: null, lfhf: null, respRate: null };
+    const spec = new Map((r.windowSpectra || []).map((s) => [s.tMin, s]));
+    for (const w of r.windows) {
+      const s = spec.get(w.tMin) || none;
+      rows.push({ tMin: w.tMin, reason: null, rmssd: w.rmssd, hr: w.hr, lf: s.lf, hf: s.hf, lfhf: s.lfhf, respRate: s.respRate });
+    }
     const byReason = {};
     let refused = 0;
     for (const k of ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows']) {
       const list = Array.isArray(r[k]) ? r[k] : [];
       for (const w of list) {
         if (!w || w.tMin == null || !isFinite(w.tMin) || !w.reason) continue;
-        rows.push({ tMin: w.tMin, reason: String(w.reason), rmssd: null, hr: null });
+        rows.push({ tMin: w.tMin, reason: String(w.reason), rmssd: null, hr: null, ...none });
         byReason[w.reason] = (byReason[w.reason] || 0) + 1; // absence-ok: a tally starts at zero
         refused++;
       }
     }
     rows.sort((a, b) => a.tMin - b.tMin);
-    return { rows, published: r.windows.length, refused, total: r.windows.length + refused, byReason, noRmssd: r.windows.filter((w) => w.rmssd == null).length };
+    return {
+      rows,
+      published: r.windows.length,
+      refused,
+      total: r.windows.length + refused,
+      byReason,
+      noRmssd: r.windows.filter((w) => w.rmssd == null).length,
+      tooIrregular: r.windows.filter((w) => w.diffReason).length
+    };
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -3710,7 +3769,9 @@
     const _pdFlat = _pdFlatRunStats(a);
     const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: _runEx.refuses, zeroVariance: _pdZeroVariance(_hv) });
     const _refuses = _drop.refuses;
+    const _diff = pdDiffCensus(_hv.length, _hb, _hbD);
     return {
+      diff: _diff,
       cleanR,
       a,
       N,
@@ -3726,7 +3787,7 @@
       drop: _drop,
       meanRR: mean(a),
       sdnn: _refuses ? null : std(_hv),
-      rmssd: _refuses ? null : rmssd(_hv, _hbD)
+      rmssd: _refuses || _diff.reason ? null : rmssd(_hv, _hbD)
     };
   }
   /* The same rule over any input `computeResult` takes, with the reason beside the values. */
@@ -3741,7 +3802,8 @@
       meanRR: m.meanRR,
       sdnn: m.sdnn,
       rmssd: m.rmssd,
-      hrvReason: m.drop.reason
+      hrvReason: m.drop.reason,
+      rmssdReason: m.drop.refuses ? null : m.diff.reason
     };
   }
 
@@ -3749,7 +3811,7 @@
     const f = _pdNormalizeRRInput(input);
     const _fam = _pdBeatFamily(f);
     if (!_fam) return null;
-    const { cleanR, a, N, brk: _brk, made: _made, runEx: _runEx, hv: _hv, hb: _hb, pairs: _pairs, brkP: _brkP, hbD: _hbD, flat: _pdFlat, drop: _drop } = _fam;
+    const { cleanR, a, N, brk: _brk, made: _made, runEx: _runEx, hv: _hv, hb: _hb, pairs: _pairs, brkP: _brkP, hbD: _hbD, flat: _pdFlat, drop: _drop, diff: _diff } = _fam;
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
        RR. So `durSec` silently changed meaning between branches, and `coverage` was initialised to
@@ -3828,6 +3890,8 @@
        contaminated correction each get their own name, so a reader never reads an attribution out of
        an absence. */
     const _pdRefuses = _drop.refuses;
+    // The successive-difference family refuses with the record, and alone when the rhythm is too irregular.
+    const _pdNoDiff = _pdRefuses || !!_diff.reason;
     /* `meanRR`/`hr` are PER-BEAT averages, not window statistics over the axis, and they are kept
        deliberately: `classifyRecording` and `adaptEnvelopeNode` consume the duration immediately, and
        collapsing them is the DEEP-AUDIT-III §6.2 regression the envelope comment above already
@@ -3837,9 +3901,9 @@
     const meanRR = _fam.meanRR,
       sdnn = _fam.sdnn,
       rm = _fam.rmssd,
-      pn = _pdRefuses ? null : pnn50(_hv, _hbD),
-      pn20 = _pdRefuses ? null : pnn20(_hv, _hbD),
-      hra = _pdRefuses ? null : hraIndices(_hv, _hbD);
+      pn = _pdNoDiff ? null : pnn50(_hv, _hbD),
+      pn20 = _pdNoDiff ? null : pnn20(_hv, _hbD),
+      hra = _pdNoDiff ? null : hraIndices(_hv, _hbD);
     const hr = +(60000 / meanRR).toFixed(1);
 
     let win = null,
@@ -3850,6 +3914,7 @@
       repTMin = null,
       rmssdWindows = null,
       winSpec = null;
+    const winSpectra = [];
     /* THE TRIPWIRE RUNS ON THE STAMPS THE FRAME CARRIES, every input path included. A bare interval
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
     const _seamScan = _drop.scan;
@@ -3900,8 +3965,9 @@
            `tp 0`, `hf 0` beside `lfhf 75.556`. A window whose spectrum refused now carries `null`
            bands and no ratio, so one test governs both, and `specWindows` publishes how many
            windows the medians summarise. */
-        for (const seg of win.segs) {
+        for (const [i, seg] of win.segs.entries()) {
           const w = lombScargle(seg, 256);
+          winSpectra.push(pdWindowSpectrum(win.wins[i].tMin, w));
           if (!(w.lfhf != null && isFinite(w.lfhf))) continue; // the admission test for BOTH the bands and the ratio
           sh.push(w.hf);
           sl.push(w.lf);
@@ -3999,7 +4065,7 @@
        below) explains it. */
     const _hrvRefused = cRm == null || cSd == null;
     const coh = _hrvRefused ? null : cohEst(cRm, cSd);
-    const sdsdv = sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
+    const sdsdv = _pdNoDiff ? null : sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
        the app road. The refusal then carries the record's own reason. */
@@ -4022,7 +4088,7 @@
        `null.toFixed` throws. The app road carries the same two lines. */
     const _lnRm = lnR(cRm);
     const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
-    const lnrmReason = lnRReason(cRm, rm);
+    const lnrmReason = lnRReason(cRm, rm) ?? (cRm == null && !_pdRefuses ? _diff.reason : null);
     // 198 S2 — the ratio is drawn from the same spectrum, so it refuses with the bands above.
     const lfhfv = _specRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
 
@@ -4102,6 +4168,7 @@
       blockerColumnAbsent: f.blockerColumnAbsent != null ? f.blockerColumnAbsent : null,
       nCellUnread: f.nCellUnread != null ? f.nCellUnread : null,
       windows: win ? win.wins : null,
+      windowSpectra: winSpectra.length && !_specRefuses ? winSpectra : null,
       meanRR: +meanRR.toFixed(1),
       hr,
       /* ∅ null, with the reason NAMED beside them — an absent HRV figure a reader cannot explain is
@@ -4112,9 +4179,9 @@
       /* Residue row 2026-12-20-pulsedex-sdsd-high-with-many-premature-beats — the successive
          differences that RMSSD, SDSD, pNN50, pNN20 and HRA read, and the count that a premature beat
          took out. A record whose every difference stood beside a premature beat names that reason. */
-      diffsKept: _pdRefuses ? null : _pdDiffsKept(_hv.length, _hbD),
-      diffsPremature: _pdRefuses ? null : _pdDiffsKept(_hv.length, _hb) - _pdDiffsKept(_hv.length, _hbD),
-      diffReason: !_pdRefuses && _pdDiffsKept(_hv.length, _hbD) === 0 && _pdDiffsKept(_hv.length, _hb) > 0 ? 'premature-beats' : null,
+      diffsKept: _pdRefuses ? null : _diff.kept,
+      diffsPremature: _pdRefuses ? null : _diff.premature,
+      diffReason: _pdRefuses ? null : _diff.reason,
       pnn50: pn == null ? null : +pn.toFixed(1),
       pnn20: pn20 == null ? null : +pn20.toFixed(1),
       /* PZ-1 (220 F1, F3) — the pairs `rmssd` and `pnn50` read, and the pairs they skipped because
@@ -4494,6 +4561,8 @@
           sdnn: r.sdnn,
           pnn50: r.pnn50,
           pnn20: r.pnn20 ?? null,
+          // Present only when the successive-difference metrics refused alone: too few pairs stand clear of an early beat.
+          ...(r.diffReason ? { rmssdReason: r.diffReason, diffsKept: r.diffsKept ?? null, diffsPremature: r.diffsPremature ?? null } : {}),
           hr: r.hr,
           meanRR: r.meanRR,
           lnRMSSD: r.lnrmssd,
@@ -4657,12 +4726,16 @@
        opts.kernel     — the DexKernel namespace | null
        opts.provenance — GangliorProvenance.stamp() | null   (key always present)
        opts.generated  — ISO string (defaults to now at call time)
-     ONE recording returns that recording's own object UNCHANGED, which is what the app shipped;
+     ONE recording returns that recording's own object, less `windowSpectra`: those rows serve the graphs of the page only;
      an empty list returns null, because there is no recording to describe. Field ORDER matches
      the app's historical payload byte-for-byte. */
   function pdBuildSummaryExport(list, opts) {
     opts = opts || {};
-    const recs = Array.isArray(list) ? list : [];
+    const recs = (Array.isArray(list) ? list : []).map((r) => {
+      if (!r || !('windowSpectra' in r)) return r;
+      const { windowSpectra, ...rest } = r;
+      return rest;
+    });
     if (recs.length === 0) return null;
     if (recs.length === 1) return recs[0];
     const generated = opts.generated || new Date().toISOString();
@@ -4741,10 +4814,14 @@
     nn50c,
     sdsd,
     pdWindowMedians,
+    pdWindowSpectrum,
+    _pdSplitComma,
     pdMedianShare,
     _pdPairs,
     _pdBreakMask,
     pdPrematureBreak,
+    pdDiffCensus,
+    PD_DIFF_MAX_PREMATURE_SHARE,
     _pdMadeMask,
     _pdLongBeats,
     _pdRemovedCount,

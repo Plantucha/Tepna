@@ -7565,19 +7565,77 @@
       var rows = [
         [4, 0.85],
         [3, 0.75],
-        [5, 0.85]
+        [5, 0.85],
+        [6, 0.85],
+        [10, 0.75]
       ];
       for (var r = 0; r < rows.length; r++) {
-        var res = P.pdComputeResult({ intervals: ectopy(rows[r][0], rows[r][1]) });
-        T.ok(
-          'a premature beat every ' + rows[r][0] + ' beats, ' + rows[r][1] * 100 + ' % early: SDSD and RMSSD stay within 3 % of the sinus value',
-          Math.abs(res.sdsd / 9.25 - 1) < 0.03 && Math.abs(res.rmssd / 9.25 - 1) < 0.03,
-          J([res.sdsd, res.rmssd])
-        );
+        var ev = ectopy(rows[r][0], rows[r][1]),
+          em = P.pdPrematureBreak(null, ev),
+          es = P.sdsd(ev, em),
+          er = P.rmssd(ev, em),
+          at = 'a premature beat every ' + rows[r][0] + ' beats, ' + rows[r][1] * 100 + ' % early: ';
+        T.ok(at + 'SDSD and RMSSD of the pairs that stay are within 3 % of the sinus value', Math.abs(es / 9.25 - 1) < 0.03 && Math.abs(er / 9.25 - 1) < 0.03, J([es, er]));
+        // 3 pairs leave for each premature beat, so every 5 beats is above one half and every 6 beats is below it
+        var res = P.pdComputeResult({ intervals: ev });
+        if (rows[r][0] >= 6)
+          T.eq(at + 'the record is below the limit and gives both figures', J([res.diffReason, res.rmssd != null, res.sdsd != null, res.pnn50 != null, res.sd1 != null]), '[null,true,true,true,true]');
+        else
+          T.eq(
+            at + 'the record is above the limit, so each figure of the pairs refuses and SDNN stays',
+            J([res.diffReason, res.rmssd, res.sdsd, res.pnn50, res.pnn20, res.sd1, res.sd2, res.dispRm, res.sdnn != null, res.hrvReason]),
+            '["irregular-rhythm",null,null,null,null,null,null,null,true,null]'
+          );
       }
+      // the limit itself, one pair on each side
+      if (typeof P.pdDiffCensus === 'function') {
+        var half = function (k) {
+          var d = new Uint8Array(101);
+          for (var q = 1; q <= k; q++) d[q] = 1;
+          return J(P.pdDiffCensus(101, null, d));
+        };
+        T.eq('exactly one half of 100 pairs left out: the record passes', half(50), '{"kept":50,"premature":50,"reason":null}');
+        T.eq('…and one pair more refuses', half(51), '{"kept":49,"premature":51,"reason":"irregular-rhythm"}');
+        T.eq('…and no pair left keeps its own reason', half(100), '{"kept":0,"premature":100,"reason":"premature-beats"}');
+      } else T.ok('PulseDex._bare.pdDiffCensus is exposed', false);
+      // ── the page and the export say why, and a record below the limit gives the count
+      var rsrc = (env.sources || {})['pulsedex-render.js'] || '',
+        asrc = (env.sources || {})['pulsedex-app.js'] || '',
+        dsrc = (env.sources || {})['pulsedex-dsp.js'] || '';
+      if (rsrc && asrc && dsrc) {
+        var lift = function (name) {
+            var k = rsrc.indexOf('function ' + name + '('),
+              e = rsrc.indexOf('\n}', k);
+            return k < 0 ? '' : rsrc.slice(k, e + 2);
+          },
+          refAt = rsrc.indexOf('const PD_REFUSAL = {'),
+          made = new Function(
+            'escapeHTML',
+            'evBadge',
+            rsrc.slice(refAt, rsrc.indexOf('function pdRefusalWhy(')) + lift('pdRefusalWhy') + lift('pdNotScored') + lift('seamContextNote') + '; return { PD_REFUSAL, pdNotScored, seamContextNote };'
+          )(String, function (l) {
+            return '[' + l + ']';
+          }),
+          named = (dsrc.match(/PD_DIFF_REASONS = \[([^\]]*)\]/) || ['', ''])[1].match(/'[^']+'/g) || [];
+        T.eq('the census names two reasons', named.join(''), "'premature-beats''irregular-rhythm'");
+        named.forEach(function (q) {
+          var key = q.slice(1, -1);
+          T.ok('the page explains the reason ' + key, !!made.PD_REFUSAL[key] && /too irregular/.test(made.pdNotScored(key).tier));
+        });
+        var up = made.seamContextNote({ hrvReason: null, diffsKept: 400, diffsPremature: 1600, diffReason: 'irregular-rhythm' });
+        T.ok('above the limit the banner gives the reason and the count', /the rhythm is too irregular/.test(up) && /\[Beat pairs left out\]1,600 of 2,000 beat pairs/.test(up), up);
+        var lo = made.seamContextNote({ hrvReason: null, diffsKept: 1600, diffsPremature: 400, diffReason: null });
+        T.ok('below the limit the banner gives the count alone', /400 of 2,000 beat pairs/.test(lo) && !/too irregular/.test(lo), lo);
+        T.eq('CONTROL · a record with no pair left out has no line', String(made.seamContextNote({ hrvReason: null, diffsKept: 2000, diffsPremature: 0, diffReason: null }) || ''), '');
+        T.ok('the page road asks the same census', /_diff = pdDiffCensus\(_hv\.length, _hb, _hbD\)/.test(asrc) && /rm = _pdNoDiff \? null/.test(asrc) && /pn = _pdNoDiff \? null/.test(asrc));
+      } else T.skip('the page text of the two reasons', 'the sources are not loaded in this runner');
       var pv = P.pdComputeResult({ intervals: ectopy(4, 0.85) });
       T.ok('the premature beats cut no stretch: the entropy reason still counts all 600 intervals', /holds 600 intervals/.test(pv.mseReason || ''), pv.mseReason);
-      T.eq('the record counts the differences that the mask kept and dropped', J([pv.diffsKept, pv.diffsPremature, pv.diffReason]), J([599 - pv.diffsPremature, pv.diffsPremature, null]));
+      T.eq(
+        'the record counts the differences that the mask kept and dropped',
+        J([pv.diffsKept, pv.diffsPremature, pv.diffReason]),
+        J([599 - pv.diffsPremature, pv.diffsPremature, 'irregular-rhythm'])
+      );
       T.ok('…and the dropped count is 3 for each premature beat', pv.diffsPremature === 3 * 144, J(pv.diffsPremature));
       // ── the windows read the same mask (Kestrel #18270)
       if (typeof P.windowAnalysis === 'function' && typeof P.beatTimes === 'function') {
@@ -7585,6 +7643,10 @@
           wt = P.beatTimes(w, null),
           all = new Uint8Array(w.length).fill(1);
         all[0] = 0;
+        var wi = P.windowAnalysis(w, wt, 300, { brkD: P.pdPrematureBreak(null, w) }).wins[0];
+        T.eq('a window above one half refuses its two figures and keeps SDNN', J([wi.rmssd, wi.pnn, wi.diffReason, wi.sdnn != null]), '[null,null,"irregular-rhythm",true]');
+        w = ectopy(6, 0.85);
+        wt = P.beatTimes(w, null);
         var wa = P.windowAnalysis(w, wt, 300, { brkD: P.pdPrematureBreak(null, w) }).wins[0];
         T.ok('a window RMSSD skips the differences beside a premature beat', Math.abs(wa.rmssd / 9.25 - 1) < 0.05 && wa.diffsKept > 0 && wa.diffReason === null, J(wa));
         var wz = P.windowAnalysis(w, wt, 300, { brkD: all }).wins[0];
@@ -11459,7 +11521,10 @@
       );
       T.ok(
         'the whole-record trio refuses on that read',
-        /sdnn = _pdRefuses \? null : std\(_hv\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(_hv, _hbD?\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(_hv, _hbD?\)/.test(app),
+        /sdnn = _pdRefuses \? null : std\(_hv\)/.test(app) &&
+          /_pdNoDiff = _pdRefuses \|\| /.test(app) &&
+          /rm = _pdNoDiff \? null : rmssd\(_hv, _hbD?\)/.test(app) &&
+          /pn = _pdNoDiff \? null : pnn50\(_hv, _hbD?\)/.test(app),
         'one of sdnn / rmssd / pnn50 still publishes over a seam'
       );
       /* PU-1 widened this parity. The export road now names THREE reasons — `clock-seam`,
@@ -11531,7 +11596,7 @@
       );
       T.ok(
         'the overview hero says why no score stands, rather than scoring zero',
-        /_noValue/.test(ovw) && /pdNotScored\(r\.hrvReason\)/.test(ovw) && /not one continuous stretch/.test(rnd),
+        /_noValue/.test(ovw) && /pdNotScored\(r\.hrvReason \|\| r\.diffReason\)/.test(ovw) && /not one continuous stretch/.test(rnd),
         'the readiness hero still renders a score over a refused record'
       );
     });
@@ -60754,7 +60819,7 @@
          A title attribute is a sink of its own: an imported `hrvReason` is untrusted text. */
       T.ok(
         'pulsedex-render · review-mode impression values escaped',
-        /vh\(t\.rmssd, hrvWhy\)/.test(pulseRender) && /return escapeHTML\(String\(v\)\);/.test(pulseRender),
+        /vh\(t\.rmssd, difWhy\)/.test(pulseRender) && /return escapeHTML\(String\(v\)\);/.test(pulseRender),
         'a review-mode impression value reaches the markup with no escapeHTML (user JSON is not trusted numeric)'
       );
       T.ok(
@@ -86225,6 +86290,75 @@
           { read: 15, of: 36 }
         ])
       );
+      // ── the spectrum of each window: the medians of the kept rows ARE the numbers of the night
+      var med = function (r, k) {
+        var v = r.windowSpectra
+          .map(function (w) {
+            return w[k];
+          })
+          .filter(function (x) {
+            return x !== null;
+          })
+          .sort(function (x, y) {
+            return x - y;
+          });
+        return v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+      };
+      var beats = [];
+      for (var bi = 0; bi < 24 * 375; bi++) beats.push(bi >= 3750 && bi < 7500 ? 800 : Math.round(800 + (15 + bi / 500) * Math.sin(bi * 1.3) + 25 * Math.sin(bi * 0.5)));
+      var part = B.pdComputeResult({ intervals: beats }),
+        held = part.windowSpectra.filter(function (w) {
+          return w.lfhf !== null;
+        });
+      T.ok('CONTROL · the made-up night has windows with a spectrum and flat windows', held.length >= 10 && part.windowSpectra.length - held.length >= 5, J([held.length, part.windowSpectra.length]));
+      T.eq('each window has one spectrum row, at its own minute', J(part.windowSpectra.map((w) => w.tMin)), J(part.windows.map((w) => w.tMin)));
+      T.eq(
+        'the medians of the kept rows are LF, HF and LF/HF of the night',
+        J([Math.round(med(part, 'lf')), Math.round(med(part, 'hf')), +med(part, 'lfhf').toFixed(3), held.length]),
+        J([part.lf, part.hf, part.lfhf, part.specWindows])
+      );
+      T.ok(
+        'a flat window has four absent values and its reasons, and never a 0',
+        part.windowSpectra.filter((w) => w.lfhf === null).every((w) => w.lf === null && w.hf === null && w.respRate === null && w.reason === 'below-variance-floor' && w.respReason !== null),
+        J(part.windowSpectra.find((w) => w.lfhf === null))
+      );
+      T.ok(
+        '…and a kept window names no reason',
+        held.every((w) => w.reason === null && (w.respRate === null) === (w.respReason !== null)),
+        J(held[0])
+      );
+      T.eq(
+        'bands with no peak keep the bands, and the breathing rate names its own reason',
+        J(B.pdWindowSpectrum(5, { lf: 10, hf: 5, lfhf: 2, respRate: 0, hfPeakReason: 'edge', specReason: null })),
+        J({ tMin: 5, lf: 10, hf: 5, lfhf: 2, respRate: null, reason: null, respReason: 'edge' })
+      );
+      var tr = B.pdTrendSeries(Object.assign({}, part, { shortWindows: [{ tMin: 52.5, reason: 'short-window' }] }));
+      T.eq(
+        'the trend carries the spectrum, and a refused window breaks the line there',
+        J([tr.rows.length, tr.rows.find((w) => w.tMin === 52.5).lf, tr.rows[0].lf === part.windowSpectra[0].lf]),
+        J([part.windows.length + 1, null, true])
+      );
+      T.ok(
+        'no export carries the new rows',
+        part.windowSpectra.length > 0 && (J(B.pdBuildNodeExport(part)) + J(env.PulseDex.buildSummaryExport([part])) + J(env.PulseDex.buildSummaryExport([part, part]))).indexOf('windowSpectra') < 0,
+        'windowSpectra stands in the export'
+      );
+      T.ok(
+        'the page road keeps the same rows',
+        /winSpectra\.push\(pdWindowSpectrum\(win\.wins\[i\]\.tMin, w\)\);/.test((env.sources || {})['pulsedex-app.js'] || '') || !(env.sources || {})['pulsedex-app.js'],
+        'pulsedex-app.js does not keep the spectrum of a window'
+      );
+      // ── the comma split: one walk along the line, with the answers of the search that it replaces
+      var OLD = function (l) {
+        var c = l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((x) => x.trim().replace(/^"(.*)"$/, '$1'));
+        while (c.length > 1 && c[c.length - 1] === '') c.pop();
+        return c;
+      };
+      var LINES = ['', ',', 'a', 'a,b', 'a,b,,', ',a', '"a,b",c', 'a,"b,c",d', '"a""b,c",d', 'a",b', 'a,b",c', '"a,b', ' "x" , y ', '800,"1,5",', '"",""', 'a,"b"c,d"e",f'];
+      T.eq('the comma split gives the cells that it gave before', J(LINES.map(B._pdSplitComma)), J(LINES.map(OLD)));
+      var t0 = Date.now(),
+        wide = B._pdSplitComma(new Array(60000).fill('800').join(','));
+      T.ok('…and a line of 60,000 cells takes less than 2 seconds', wide.length === 60000 && Date.now() - t0 < 2000, wide.length + ' cells in ' + (Date.now() - t0) + ' ms');
       // a flat record refuses its medians, so it has no share of windows to state
       var flat = B.pdComputeResult({ intervals: new Array(36 * 375).fill(800) });
       T.eq('a flat record with 5-min windows refuses the medians, and states no share', J([flat.windows.length >= 3, flat.lnrmssd, flat.rmssdWindows, B.pdMedianShare(flat)]), '[true,null,null,""]');
@@ -86251,12 +86385,12 @@
       };
       T.ok('the export note carries the share, and a full night keeps its note', note(most).indexOf('15 of 36 windows') > 0 && note(clean).indexOf(' of 36 windows') < 0, note(most).slice(-120));
       if (typeof caption === 'function') {
-        T.eq('the trend caption counts the windows with no rMSSD', caption(B.pdTrendSeries(most)), '36 × 5-min windows · 21 with no rMSSD');
+        T.eq('the trend caption counts the windows with no rMSSD', caption(B.pdTrendSeries(most)), '36 × 5-min windows · 21 too irregular for rMSSD');
         T.eq('CONTROL · …and a full night keeps its caption', caption(B.pdTrendSeries(clean)), '36 × 5-min windows');
       } else T.skip('the trend caption counts the windows with no rMSSD', 'Node-lane only: the browser lane runs pulsedex-render.js in iframe rigs');
       var rnd = (env.sources || {})['pulsedex-render.js'];
       if (rnd) {
-        T.eq('the ln rMSSD row and the coherence row both print the share', (rnd.match(/pdMedianShare\(r\)/g) || []).length, 2);
+        T.eq('the ln rMSSD row, the coherence row and the banner print the share', (rnd.match(/pdMedianShare\(r\)/g) || []).length, 3);
         T.ok('the ln rMSSD row has words for the new reason', /'no-window-rmssd'/.test(rnd));
       } else T.skip('pulsedex-render.js source readable', 'env.sources entry missing in this lane');
     });
@@ -226523,6 +226657,11 @@
             var CUT = Object.assign({}, LONG, { hrvReason: null, beatsExcluded: 11, ectopicRuns: { runSharePct: 1.1 } });
             T.ok('pulsedex MSX-32 · the rMSSD row states the share of beats it did not read', / · 1\.1 % of beats left out$/.test(rowIn(CUT, 'rMSSD')[5]), JSON.stringify(rowIn(CUT, 'rMSSD')));
             T.ok('pulsedex MSX-32 · …and the HR row, which reads every beat, states none', !/left out/.test(rowIn(CUT, 'HR')[5]), JSON.stringify(rowIn(CUT, 'HR')));
+            var IRR = Object.assign({}, CUT, { rmssd: null, diffReason: 'irregular-rhythm' });
+            T.ok('pulsedex · a refused rMSSD row names the cause', / · no value: early beats stand beside more than half of the beat pairs$/.test(rowIn(IRR, 'rMSSD')[5]), rowIn(IRR, 'rMSSD')[5]);
+            T.ok('pulsedex · …and a row with a value names none', !/no value/.test(rowIn(IRR, 'pNN50')[5] + rowIn(IRR, 'SDNN')[5]), rowIn(IRR, 'pNN50')[5]);
+            P.sb.__tr = { published: 9, total: 9, refused: 0, byReason: {}, noRmssd: 5, tooIrregular: 3 };
+            T.eq('pulsedex · the trend caption counts the irregular windows apart', P.run('pdTrendCaption(__tr)'), '9 × 5-min windows · 3 too irregular for rMSSD · 2 with no rMSSD');
             T.ok('pulsedex MSX-32 · …and an absent value carries no share', !/left out/.test(rowIn(Object.assign({}, CUT, { rmssd: null }), 'rMSSD')[5]), 'a share stands beside an absent value');
           } else T.skip('pulsedex MSX-32 · the share note on the table row', 'PulseDex not co-loaded in this runner');
           var _sdShort = rowIn(SHORT, 'SDNN'),
@@ -226686,6 +226825,52 @@
             T.eq('PULSE-1 · the KPI tiles are neutral, and Coverage keeps its grade', [brief.tile('SDNN'), brief.tile('rMSSD'), brief.tile('Coverage')].join(' '), 'neutral neutral good');
             T.ok('PULSE-1 · a neutral tile names the reason', /needs ≥5 min/.test(brief.kpi));
 
+            // ── a night median names its windows beside each headline rMSSD (Tern #30778) ──
+            var SHARE = 'median of the 4 of 31 windows that hold an rMSSD';
+            var headline = function (o) {
+              var g = page(o),
+                bench = Q.doc.els.heroBenchPx ? Q.doc.els.heroBenchPx.innerHTML : '',
+                at = g.kpi.indexOf('ms · parasymp.'),
+                ban = Q.run('seamContextNote(__r)');
+              return [g.hero, bench, g.kpi.slice(at, at + 120), String(ban || '')].map(function (h) {
+                return h.indexOf(SHARE) >= 0;
+              });
+            };
+            var NIGHT = { mode: 'overnight', longRec: true, durMin: 155, diffsKept: 400, diffsPremature: 3600, diffReason: 'irregular-rhythm' };
+            T.eq(
+              'the hero, the bench, the tile and the banner name the 4 of 31 windows',
+              JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 4, of: 31 } }, NIGHT))),
+              '[true,true,true,true]'
+            );
+            T.eq(
+              'CONTROL · with all windows in the median, none of them has the text',
+              JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 31, of: 31 } }, NIGHT))),
+              '[false,false,false,false]'
+            );
+            var baseSub = function (o) {
+              var k = page(o).kpi;
+              return [/no rMSSD in this recording/.test(k), /needs 3 measurements in the log/.test(k)].join(' ');
+            };
+            T.eq('with no rMSSD, the baseline tile names the recording and not the log', baseSub({ dispRm: null, diffReason: 'irregular-rhythm' }), 'true false');
+            T.eq('CONTROL · with an rMSSD and no log, the tile names the log', baseSub({}), 'false true');
+
+            // On the page each file is a module of its own, and this realm is one scope. So the imports have a leg.
+            // `minmax(` in these files is the grid function of CSS.
+            ['pulsedex-render.js', 'pulsedex-overview.js'].forEach(function (f) {
+              var txt = (env.sources || {})[f] || '',
+                line = /const \{([^}]*)\} = window\.PulseDex\._bare;/.exec(txt),
+                has = line ? line[1].split(',').map((x) => x.trim()) : [];
+              var absentNames = Object.keys(env.PulseDex._bare).filter(function (n) {
+                return (
+                  n !== 'minmax' &&
+                  new RegExp('(^|[^.\\w])' + n + '\\(').test(txt.replace(/\/\*[^]*?\*\/|\/\/.*/g, '')) &&
+                  has.indexOf(n) < 0 &&
+                  !new RegExp('(function|const|let|var) ' + n + '\\b').test(txt)
+                );
+              });
+              T.ok(f + ' imports each function of the calculation file that it calls', has.length > 2 && !absentNames.length, absentNames.join(', '));
+            });
+
             // ── #19919 · the HRV Score and the Stress score left the node, and the advice went with them ──
             var PS1 = env.PulseDex;
             var ADVICE = /higher-intensity|training|easy aerobic|prioritise rest|Primed|Train as planned|Keep it easy|readiness score/i;
@@ -226810,6 +226995,49 @@
               T.eq('#25222 · the ' + d[0] + ' names no training load', (/[Oo]ver-?train|[Oo]ver-?reach|\bOTR\b/.exec(d[1]) || [''])[0], '');
             });
             T.ok('#25222 · the guide has the card and the abbreviation under the new name', pdGuide.split('SNS/PSNS over pNN50').length >= 5);
+
+            // ── the guide prints the limits that the page grades with ──
+            var bands = new Function('return ' + /const PD_BANDS = (\{[\s\S]*?\n\});/.exec(env.sources['pulsedex-render.js'])[1])();
+            var guideRows = function (head) {
+              var t = pdGuide.split('<table class="nt"><tr><th>' + head + '</th><th>Read</th></tr>');
+              if (t.length !== 2) return head + ' has ' + (t.length - 1) + ' tables';
+              return [...t[1].split('</table>')[0].matchAll(/<tr class="(\w+)"><td>(.*?)<\/td>/g)]
+                .map(
+                  (x) =>
+                    x[1] +
+                    ' ' +
+                    x[2]
+                      .replace(/&#x202F;/g, '')
+                      .replace(/&#x2013;/g, '–')
+                      .replace(/&#x2265;/g, '≥')
+                      .replace(/&#x2264;/g, '≤')
+                      .replace(/&lt;/g, '<')
+                      .replace(/&gt;/g, '>')
+                )
+                .join(' | ');
+            };
+            [
+              ['SDNN (ms)', 'sdnn', ''],
+              ['rMSSD (ms)', 'rmssd', ''],
+              ['pNN50', 'pnn50', '%'],
+              ['Baevsky SI', 'si', '']
+            ].forEach(function (g) {
+              var b = bands[g[1]],
+                up = b.dir === 'up';
+              T.eq(
+                'guide · the limits of ' + g[0] + ' are the limits of the page',
+                guideRows(g[0]),
+                'ok ' + (up ? '≥' : '≤') + b.ok + g[2] + ' | wn ' + Math.min(b.ok, b.warn) + '–' + Math.max(b.ok, b.warn) + g[2] + ' | cr ' + (up ? '<' : '>') + b.warn + g[2]
+              );
+            });
+            var zl = /sdz > (-[\d.]+) \? 'good' : sdz > (-[\d.]+) \? 'warn' : 'bad'/.exec((env.sources || {})['pulsedex-overview.js'] || '') || ['', '', ''];
+            T.eq('guide · the limits of SDNN Z are the limits of the page', guideRows('SDNN Z').replace(/&#x2212;/g, '-'), 'ok >' + zl[1] + ' | wn ' + zl[2] + ' to ' + zl[1] + ' | cr ≤' + zl[2]);
+            T.eq('guide · the limits of LF/HF are the limits of the page', guideRows('LF/HF'), 'ok ' + bands.lfhf.ok + '–' + bands.lfhf.warn + ' | wn <' + bands.lfhf.ok + ' / >' + bands.lfhf.warn);
+            T.eq(
+              'guide · the limits of DFA α1 are the limits of the page',
+              guideRows('DFA &#x3B1;1') + ' : ' + [0.74, 0.75, 0.89, 0.9, 1.2, 1.21, 1.5, 1.51].map((v) => page({ dfa1: v }).row('DFA α1')[4]).join(' '),
+              'ok 0.9–1.2 | wn 0.75–0.9 / 1.2–1.5 | cr <0.75 / >1.5 : bad warn warn ok ok warn warn bad'
+            );
 
             // ── #19413 · one limit pair per metric: the table and the tile grade one value alike ──
             [

@@ -8,7 +8,7 @@
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { parseTimestamp, triIdxGrade, pdCutNote } = window.PulseDex._bare;
+const { parseTimestamp, triIdxGrade, pdCutNote, pdMedianShare } = window.PulseDex._bare;
 // This surface spells the OK band 'good'; the shared owner returns the fleet 'ok'. Adapt the
 // vocabulary here rather than re-deriving the cut-points, so there is still exactly one decision.
 const _triCls = (g) => (g === 'ok' ? 'good' : g);
@@ -224,7 +224,8 @@ const pxVsBaseline = (r, hist) => {
   const r7 = hist ? hist.rows.slice(-7) : [];
   const rm7 = r7.map((x) => x.rmssd).filter(Number.isFinite);
   const rm7m = rm7.length >= 3 ? pxMean(rm7) : null;
-  if (r.dispRm == null || !(rm7m > 0)) return { rmssdVsBaseline: null, sub: 'needs 3 measurements in the log' };
+  if (r.dispRm == null) return { rmssdVsBaseline: null, sub: 'no rMSSD in this recording' };
+  if (!(rm7m > 0)) return { rmssdVsBaseline: null, sub: 'needs 3 measurements in the log' };
   return { rmssdVsBaseline: +(r.dispRm / rm7m).toFixed(2), sub: '>1.05 = above ' + pxSpanTxt(r7) + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '') };
 };
 const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad');
@@ -244,7 +245,7 @@ function renderHeroPx(r) {
   const color = band === 'ok' ? 'good' : band;
   /* The tier NAMES the fault, and the faults are different (PU-1). `pdNotScored` owns both the tier
      and the sentence under it, so the two cannot name different causes (368 B1). */
-  const refusal = _noValue ? pdNotScored(r.hrvReason) : null;
+  const refusal = _noValue ? pdNotScored(r.hrvReason || r.diffReason) : null;
   const tier = refusal ? refusal.tier : hold ? hold.tier : 'Reference band ' + pdNorm('rmssd') + ' ms';
   const cssColor = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text3)' : 'var(--status-concern)';
 
@@ -294,7 +295,7 @@ function renderHeroPx(r) {
     `<div class="readiness-hero-label">rMSSD</div>` +
     (dateStr ? `<div class="readiness-date-badge">${escapeHTML(dateStr)} · ${escapeHTML(r.modeLabel || '')}</div>` : '') +
     `<div class="readiness-score" style="color:${cssColor}">${_noValue ? '—' : rm.toFixed(0) + ' ms'}</div>` +
-    `<div class="readiness-tier">${tier}</div>` +
+    `<div class="readiness-tier">${tier}${pdMedianShare(r)}</div>` +
     (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
     `<div class="readiness-note">${note}</div>` +
     /* PZ-1 (257 F3) — THE HERO STATES THE SHARE OF BEATS THE CLEANER WROTE. A value over a night
@@ -358,7 +359,7 @@ function renderHrvBenchPx(r) {
     // as markup into a status-HUE pill. The ladder is never a hue and never hand-written; every
     // metric on this card already carries its real registry badge via evBadge(...).
     `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span></div>` +
-    `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${evBadge('rMSSD')}rMSSD (vagal tone)</div></div>` +
+    `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${evBadge('rMSSD')}rMSSD (vagal tone)${pdMedianShare(r)}</div></div>` +
     `<div class="proj-waterfall">` +
     f('rMSSD', 'norm ' + pdNorm('rmssd') + ' ms', rm, 'ms', rmC) +
     f('SDNN', 'norm ' + pdNorm('sdnn') + ' ms', sd, 'ms', sdC) +
@@ -576,7 +577,7 @@ function renderKpiGridPx(r) {
   const _kcut = (l) => (r.longRec && (l === 'SDNN' || l === 'rMSSD' || l === 'pNN50') ? '' : pdCutNote(r, l));
   const K = [
     { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _triCls(pdBand('sdnn', r.dispSd)), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
-    { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.', c: _triCls(pdBand('rmssd', r.dispRm)), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
+    { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.' + pdMedianShare(r), c: _triCls(pdBand('rmssd', r.dispRm)), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
     { l: 'Baevsky SI', v: r.si, s: pdNorm('si') + ' normal', c: _triCls(pdBand('si', r.si)) },
     { l: 'LF/HF', v: r.lfhf, s: pdNorm('lfhf') + ' optimal', c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)) },
     { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
