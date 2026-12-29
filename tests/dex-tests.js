@@ -4666,6 +4666,12 @@
         };
         var n = 0;
         var win = {
+          /* The app sends each export through the scrub of its node; the scrub itself has its own group. */
+          MotionDex: {
+            scrubExport: function (env) {
+              return env;
+            }
+          },
           exportName: function (o) {
             st.named.push(o);
             return 'series.json';
@@ -71549,7 +71555,14 @@
               return { click: function () {} };
             }
           },
-          {},
+          {
+            /* Each export goes through the scrub of the node; the scrub itself has its own group. */
+            MotionDex: {
+              scrubExport: function (env) {
+                return env;
+              }
+            }
+          },
           { hash: '' },
           rig.Reader,
           rig.SP,
