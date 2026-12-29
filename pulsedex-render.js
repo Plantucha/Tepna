@@ -282,6 +282,15 @@ function pdTrendCaption(tr) {
   return tr.published + ' of ' + tr.total + ' × 5-min windows · ' + tr.refused + ' refused (' + why + ')' + bare;
 }
 
+/** The same caption in the words of the summary. For the page only: the CSV row keeps the text above. */
+function pdCaptionWords(text) {
+  if (typeof pxLeft !== 'function') return text;
+  return text.replace(/(\d+) refused \(([^)]*)\)/, (_, n, why) => {
+    const each = why.split(', ').map((w) => w.replace(/^(\d+) (.*)$/, (_w, k, code) => k + ' with ' + pxLeft(code)));
+    return n + ' with no values: ' + each.join(', ');
+  });
+}
+
 function renderGraphs(r) {
   renderNightTrend(r);
   if (window.PulseLook) window.PulseLook.draw(r); // the charts of each page, over the finished result
@@ -302,7 +311,7 @@ function renderNightTrend(r) {
   /* `pulsedex-look-render.js` draws the four charts into these cards. */
   const html = `<p class="tl-foot px-key"><span><i class="tl-hatch key"></i>no value</span><span>Dashed line: the middle value of the windows. One value for each 5 minutes.</span></p>
     <div class="px-g2">
-    ${plot('pxRm', 'rMSSD in ms, each 5 minutes', 'rMSSD', `<p class="tl-foot"><span class="gc-sub">median ${r.dispRm == null ? '—' : `${r.dispRm} ms`} · ${pdTrendCaption(tr)}</span></p>`)}
+    ${plot('pxRm', 'rMSSD in ms, each 5 minutes', 'rMSSD', `<p class="tl-foot"><span class="gc-sub">median ${r.dispRm == null ? '—' : `${r.dispRm} ms`} · ${pdCaptionWords(pdTrendCaption(tr))}</span></p>`)}
     ${plot('pxHr', 'Heart rate in bpm, each 5 minutes', 'Mean HR', '')}
     ${plot('pxSd', 'SDNN in ms, each 5 minutes', 'SDNN', '')}
     ${plot('pxPn', 'pNN50 in %, each 5 minutes', 'pNN50', '')}
@@ -510,6 +519,8 @@ function pdRowText(r, row, cards) {
   const name = row[0],
     out = { cls: row[4], state: { ok: 'in range', warn: 'outside the range', bad: 'far outside the range', neutral: '—' }[row[4]] || row[4], note: row[5] };
   if (name === 'Recording') out.note = out.note.replace(String(r.modeWhy), () => escapeHTML(pdModeWhy(r)));
+  if (name === 'Duration') out.note = pdCaptionWords(out.note);
+  if (name === 'ln(rMSSD)' && pdRowBasis(r, name)) out.note = out.note.replace(' · rep. window', ''); // the value names its basis
   if (name === 'LF/HF' || name === 'SD1/SD2') {
     // The card and the row print one number, so the row takes the grade of the card.
     const k = cards.find((x) => x.l === name);
@@ -1263,6 +1274,7 @@ Object.assign(window, {
   renderContext,
   renderGraphs,
   pdTrendCaption,
+  pdCaptionWords,
   renderANS,
   renderTable,
   wtRowObj,

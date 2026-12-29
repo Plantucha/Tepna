@@ -1627,7 +1627,7 @@ function _pxSelectionText(sel) {
 /* `own` = metrics whose z belongs to the newest dated recording. `based` = metrics with three values or more. */
 function pxBaselineText(own, based) {
   if (!based) return 'No baseline yet. A metric needs three recordings with a value.';
-  if (!own) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date, or the earlier recordings all have one value.';
+  if (!own) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date, or the earlier recordings all have the same value.';
   const some = own < based ? own + ' of the ' + based + ' metrics' : 'the ' + (own === 1 ? '1 metric' : own + ' metrics');
   return 'In ' + some + ' with a baseline, the newest recording is within ±' + DexKernel.K.Z_HEADLINE + 'σ.';
 }

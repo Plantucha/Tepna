@@ -481,7 +481,7 @@ function pxKpiList(r) {
   const _kpn = r.longRec ? r.dispPn : r.pnn50;
   // MSX-32 — on a long record these three tiles print window medians, and those read no run window.
   const _kcut = (l) => (r.longRec && (l === 'SDNN' || l === 'rMSSD' || l === 'pNN50') ? '' : pdCutNote(r, l));
-  const pair = r.diffReason || r.hrvReason,
+  const pair = r.diffReason || r.hrvReason || (r.pairs === 0 ? 'no-pairs' : null),
     spec = r.freqReason || r.hrvReason,
     rep = r.repReason || r.hrvReason,
     whole = r.researchReason || r.hrvReason;
@@ -615,6 +615,7 @@ const PX_WHY = {
   'ectopic-run': 'the app could not correct runs of beats',
   'irregular-rhythm': 'the rhythm is too irregular',
   'premature-beats': 'an early beat stands beside each pair',
+  'no-pairs': 'no two kept beats stand side by side',
   'zero-variance': 'each beat interval is the same number',
   'constant-train': 'each beat interval is the same number',
   'no-span': 'the first or the last beat has no usable clock time',
@@ -729,6 +730,8 @@ function renderKpiGridPx(r) {
    the card cannot differ. A value that is absent, held or not reliable goes to the third part with its cause. */
 const PX_SUM = ['rMSSD', 'SDNN', 'pNN50', 'SDANN', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'SD1/SD2', 'Coherence'];
 const PX_LEFT = { 'no-beats': 'no beats', 'short-window': 'too few beats', 'clock-seam': 'a break in the clock', 'ectopic-run': 'runs of beats that the app could not correct' };
+/** Why a window has no values, in words that follow "with". */
+const pxLeft = (c) => PX_LEFT[c] || pxWhy(c);
 /** Why the list holds no SDANN card. A split recording comes first: its reason also stands on the other cards. */
 function pxNoSdann(r) {
   if (r.hrvReason) return ': ' + pxWhy(r.hrvReason);
@@ -761,7 +764,7 @@ function renderSummaryPx(r, K) {
   const lim = [];
   if (hold) lim.push(`The app compares no value with a range: ${hold.note}.`);
   if (nLost) {
-    const why = [...new Set(lost)].map((c) => lost.filter((x) => x === c).length + ' with ' + (PX_LEFT[c] || pxWhy(c)));
+    const why = [...new Set(lost)].map((c) => lost.filter((x) => x === c).length + ' with ' + pxLeft(c));
     lim.push(`${nLost} of ${nLost + r.windows.length} windows ${nLost === 1 ? 'has' : 'have'} no values: ${why.join(', ')}.`);
   }
   if (Number.isFinite(r.artifactPct)) lim.push(`${evBadge('Artifacts')} The app corrected ${r.artifactPct} % of the beats.`);
@@ -906,6 +909,7 @@ function toggleProfilePanel() {
 Object.assign(window, {
   pxName,
   pxWhy,
+  pxLeft,
   pxKpiList,
   PXKPI: { _kc, _kn, pdBand, pxMomentum },
   onProfileInput,

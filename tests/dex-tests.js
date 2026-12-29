@@ -87407,7 +87407,7 @@
           return k < 0 ? '' : ren.slice(k, ren.indexOf(end, k));
         };
       var say = function (rr) {
-        return new Function('r', 'pdTrendCaption', 'tr', 'return `' + cap + '`;')(rr, String, 'W');
+        return new Function('r', 'pdTrendCaption', 'pdCaptionWords', 'tr', 'return `' + cap + '`;')(rr, String, String, 'W');
       };
       T.eq('the trend caption prints a dash for an absent median', cap ? say(r) + ' | ' + say({ dispRm: 21 }) : 'anchor moved', 'median — · W | median 21 ms · W');
       T.ok('…the SDNN row names SDANN only when it is there', /r\.sdann == null \? '' : ' — use SDANN/.test(rowOf("'Whole-night spread'", 'Total HRV')), rowOf("'Whole-night spread'", 'Total HRV'));
@@ -135667,7 +135667,7 @@
             (env.sources || {})['pulsedex-look-render.js'] || ''
           )
         );
-        T.ok('the caption of the trend card is the counted one', /\$\{pdTrendCaption\(tr\)\}/.test(rnd) && !/r\.windows\.length\} × 5-min windows/.test(rnd));
+        T.ok('the caption of the trend card is the counted one', /\$\{pdCaptionWords\(pdTrendCaption\(tr\)\)\}/.test(rnd) && !/r\.windows\.length\} × 5-min windows/.test(rnd));
         T.ok('the app road lists its seam windows on the result', /clockSeamWindows: win && win\.seamWins && win\.seamWins\.length \? win\.seamWins : null,/.test(app));
       } else T.skip('pulsedex-render.js / pulsedex-app.js source unavailable');
     });
@@ -216020,7 +216020,7 @@
           var D0 = Date.UTC(2026, 5, 10, 22, 0, 0);
           var recs = (vals, over) => vals.map((v, k) => Object.assign({ t0Ms: D0 + k * 86400000, coverage: 90, durSec: 28800, dispRm: v }, over ? over(k) : null));
           var NONE = 'No baseline yet. A metric needs three recordings with a value.',
-            NOCMP = 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date, or the earlier recordings all have one value.';
+            NOCMP = 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date, or the earlier recordings all have the same value.';
           T.ok('box · two recordings give no baseline', boxOf(appSrc, recs([30, 32])).indexOf(NONE) >= 0, boxOf(appSrc, recs([30, 32])));
           var near = boxOf(appSrc, recs([30, 34, 32, 34.2]));
           T.ok(
@@ -221018,7 +221018,7 @@
       T.eq(
         '4 · a baseline, and a newest recording with no value or no date',
         SAY(app, 0, 5),
-        'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date, or the earlier recordings all have one value.'
+        'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date, or the earlier recordings all have the same value.'
       );
       T.eq(
         '4 · the count of the metrics that were compared',
@@ -230611,6 +230611,19 @@
               /no value: the frequency result has no clear breathing peak/.test(page({ respRate: null, freqReason: null }).card('Resp Rate')),
               page({ respRate: null, freqReason: null }).card('Resp Rate')
             );
+            var alone = page({ dispRm: null, dispPn: null, sd1sd2: null, diffReason: null, hrvReason: null, pairs: 0 });
+            T.eq(
+              'kept beats with no pair · each card of a pair number gives that cause',
+              ['rMSSD', 'pNN50', 'SD1/SD2'].filter((l) => !/no value: no two kept beats stand side by side/.test(alone.card(l))).join(),
+              ''
+            );
+            T.ok('CONTROL · a recording with pairs does not give that cause', !/no two kept beats/.test(page({ dispRm: null, diffReason: null, hrvReason: null, pairs: 9 }).card('rMSSD')));
+            T.eq(
+              'the window caption gives words on the page, and each count stays',
+              Q.run("pdCaptionWords('78 of 86 × 5-min windows · 8 refused (7 no-beats, 1 short-window) · 2 too irregular for rMSSD')"),
+              '78 of 86 × 5-min windows · 8 with no values: 7 with no beats, 1 with too few beats · 2 too irregular for rMSSD'
+            );
+            T.eq('CONTROL · a caption with no refused window stands as it is', Q.run("pdCaptionWords('36 × 5-min windows')"), '36 × 5-min windows');
             T.ok(
               'an absent coverage names the two end beats',
               /no value: the first or the last beat has no usable clock time/.test(page({ coverage: null }).card('Coverage')),
