@@ -79547,6 +79547,15 @@
 
       const low = draw(mk([30, 34, 32, 20]));
       T.ok('the box writes the same minus sign as the card', /rMSSD (≤ )?−[\d.]+σ from the mean/.test(low.head), low.head);
+      // Petrel #30997: a distance of zero has no sign, in the table and on the card.
+      const zero = draw(mk([40, 42, 44, 42]));
+      T.eq(
+        'a distance of zero has no sign',
+        [/<span class="cn-z">0σ<\/span>/.test(zero.table), /<span>0σ from the 3 recordings before/.test(zero.cards), /[−+]0σ/.test(zero.table + zero.cards + zero.head)],
+        [true, true, false]
+      );
+      const fall = draw(mk([60, 59, 61, 60, 40, 41, 39, 40])).head;
+      T.ok('a shift down has a minus sign in the box', /rMSSD shifted −[\d.]+ms between the two halves/.test(fall), fall);
       const far = draw(mk([30, 34, 32, 60]));
       T.ok('four sessions give a baseline of three', /rMSSD [^<]*σ from the mean of the 3 recordings before/.test(far.head), far.head);
 
@@ -85744,8 +85753,7 @@
           if (fname === 'ppgdex-app.js') {
             /* DELIBERATE UPDATE (PpgDex look, #30749): the page makes the text once, with a minus sign, and the
                table, the card and the comparison box print that one text. */
-            var once =
-              "const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '−') + Math.abs(st.zLatest)) + 'σ';";
+            var once = "const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ ' : '≤ ') : '') + zSign + Math.abs(st.zLatest) + 'σ';";
             T.eq(
               fname + ' makes the inequality text once, and the cell, the card and the headline print it',
               [

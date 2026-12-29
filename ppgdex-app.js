@@ -1760,7 +1760,8 @@ import { PPGUI } from './ppgdex-render.js';
       );
       const trCol = st.trendLabel === 'improving' ? 'ok' : st.trendLabel === 'declining' ? 'bad' : 'neutral';
       // One text for the table, the cards and the comparison box.
-      const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '−') + Math.abs(st.zLatest)) + 'σ';
+      const zSign = st.zLatest > 0 ? '+' : st.zLatest < 0 ? '−' : '';
+      const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ ' : '≤ ') : '') + zSign + Math.abs(st.zLatest) + 'σ';
       const direction = window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel;
       rows += `<tr>
       <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
