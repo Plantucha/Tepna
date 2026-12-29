@@ -232,6 +232,8 @@ html body .topbar .topbar-actions .dx-depth { display: none; }
   #sumNight .card-h::before { content: "Whole Night: "; }
   #sumHrv .card-h::before { content: "HR Variability: "; }
   #sumPulse .card-h::before { content: "Pulse & Movement: "; }
+  /* Paper has no buttons and no pointer. The axis and the text of each chart name the time that it shows. */
+  .scope-tools, #nightTl .tl-tools, .pp-hint, #tlChip span { display: none !important; }
   .dx-print-title:has(+ #crossNightSection[style*="none"]) { display: none; }
 }
 @media (max-width: 720px) {

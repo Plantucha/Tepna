@@ -219,7 +219,7 @@
     lane: (def) => def.make(rec, totalSec(rec)),
     words: WORDS,
     absentText: 'left out or no value',
-    how: '<b class="pp-tl-title">The night at a glance</b> Drag to move the blue line, and the pulse wave follows. Click a name to open its chart.',
+    how: '<b class="pp-tl-title">The night at a glance</b> <span class="pp-hint">Drag to move the blue line, and the pulse wave follows. Click a name to open its chart.</span>',
     key: '<span>rMSSD, perfusion, movement: each step is one 5 min window</span><span>Movement index: 0 still, 1 moving</span><span><i class="pp-tick"></i>Start of a stretch with strong movement</span>',
     spans: [
       [null, 'Night'],
