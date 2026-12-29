@@ -42,6 +42,7 @@ def _reply(first: int, n: int) -> Any:
 
 def _link(**kw: Any) -> capture._OxyiiLink:
     base: dict[str, Any] = {f.name: None for f in dataclasses.fields(capture._OxyiiLink)}
+    base["_auth_payload"] = [None]  # the ring sent no login reply
     base.update(kw)
     return capture._OxyiiLink(**base)
 
