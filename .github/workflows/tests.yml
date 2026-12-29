@@ -228,8 +228,6 @@ jobs:
         run: node tools/absence-regression.mjs --base origin/main
       - name: Absence backlog — the whole-tree fabrication count may only fall (shrink-only ratchet)
         run: node tools/absence-regression.mjs --full-tree
-      - name: XSS sink gate — no unescaped innerHTML sinks added
-        run: node tools/xss-sink-gate.mjs --base origin/main
       - name: Docs constants — documented numbers match code
         run: node tools/docs-constants.mjs
       - name: No third-party project names (owner ruling 2026-10-10; baseline 0)
@@ -329,8 +327,10 @@ jobs:
       # says "examined nothing" is not a pass. A tool that counts 0 assertions gets a warning, not a red.
       # It needs the devDependencies, because flag-exit-scan and flag-exit-drive parse with acorn. The
       # loop skipped those two on each push.
-      - name: Install dependencies (acorn, for two of the tool selftests)
+      - name: Install dependencies (acorn, for the XSS sink gate and two of the tool selftests)
         run: npm ci
+      - name: XSS sink gate — no unescaped HTML sink added
+        run: node tools/xss-sink-gate.mjs --base origin/main
       - name: Analysis-tool selftests (planted-truth known answers)
         run: |
           # A tool quietly LOSING its --selftest must not read as success, so the count is a GROW-ONLY

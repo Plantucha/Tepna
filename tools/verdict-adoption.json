@@ -4360,6 +4360,8 @@
     "cmd": [
      "node",
      "tools/xss-sink-gate.mjs",
+     "--base",
+     "HEAD",
      "--json"
     ]
    },
