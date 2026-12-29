@@ -68184,6 +68184,10 @@
       );
       T.ok('the session table names the cut file and its share', /partial[^<]* 4\/9/.test(home.homeSes), home.homeSes.slice(0, 300));
 
+      var bars = (h, title) => {
+        var part = h.slice(h.indexOf(title));
+        return (part.split('<p class="cx-fn">')[0].match(/<b class="(cx-no|c-[a-z]+|)"[^>]*title="[^"]*"/g) || []).map((b) => /class="([^"]*)"/.exec(b)[1] + ' ' + /title="([^"]*)"/.exec(b)[1]);
+      };
       flow.t0Ms = T0 - 24 * H;
       var ny = P.pages.nightsPage(P.nightOf(scored), [flow, scored], T0),
         said = 'the recording carries no event channel';
@@ -68192,7 +68196,17 @@
         [bareText(ny.nyCards).indexOf('— 12 Jun: ' + said) >= 0, bareText(ny.nyMore).indexOf('— ' + said) >= 0],
         [true, true]
       );
-      T.ok('the mask-on bars have the color of the series and never the green of a value in range', ny.nyCards.indexOf('c-green') < 0, '');
+      T.eq(
+        'a night below the limit of its mask-on time has the color of its card, and a night inside it has the color of the series and never green',
+        [
+          bars(
+            ((x) => P.pages.nightsPage(P.nightOf(x[0]), x, T0))([1, 3, 6].map((h, i) => Object.assign(night([ses(0, 2)], { usageHours: h }), { t0Ms: T0 + i * 24 * H }))).nyCards,
+            'Usage Hours'
+          ).slice(0, 3),
+          ny.nyCards.indexOf('c-green')
+        ],
+        [['c-red 13 Jun: 1.0', 'c-amber 14 Jun: 3.0', ' 15 Jun: 6.0'], -1]
+      );
 
       var full = CR.words.states('<span class="pill pill-green">OK</span><span class="pill pill-yellow">WATCH</span><span class="pill pill-red">FLAG</span><td>OK</td>');
       T.eq('the table of all numbers has the state words of the cards, and only in its state column', bareText(full.replace(/></g, '> <')).trim(), 'in range watch out of range OK');
@@ -68253,10 +68267,6 @@
         ]
       );
 
-      var bars = (h, title) => {
-        var part = h.slice(h.indexOf(title));
-        return (part.split('<p class="cx-fn">')[0].match(/<b class="(cx-no|c-[a-z]+)[^>]*title="[^"]*"/g) || []).map((b) => /class="([^"]*)"/.exec(b)[1] + ' ' + /title="([^"]*)"/.exec(b)[1]);
-      };
       var hours = night([ses(0, 1), ses(1, 2, { nEvents: null })], { residualAHI: 0 });
       T.eq(
         'an hour that nobody scored has a dash and no bar of 0',

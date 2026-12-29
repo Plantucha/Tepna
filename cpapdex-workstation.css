@@ -108,6 +108,11 @@ body.light main .chart { background: var(--surface2); }
 body:not(.cpap-review) #nightHeader .nh-date { font-size: 14px; }
 main .dxl-ribbon { max-width: none !important; }
 main .page-sub:empty { display: none; }
+/* This note of the shared strip speaks to a builder. */
+.ev-legend .lg-note { display: none; }
+/* The line of the time goes behind the hours below it, so each hour stays readable. */
+.tl-rule .tl-plot { position: relative; z-index: 4; }
+.tl-rule .tl-plot span { padding: 0 3px; background: var(--surface); }
 
 /* ── The frame of a small chart: values left, times or steps below ── */
 .cx-fr { display: grid; grid-template-columns: 44px minmax(0, 1fr); margin: 18px 14px 0 0; }
@@ -119,7 +124,7 @@ main .page-sub:empty { display: none; }
 .cx-fp > i.cx-lim { z-index: 1; height: 2px; margin-bottom: -1px; border-top: 0; background: repeating-linear-gradient(90deg, var(--red) 0 5px, var(--surface) 5px 9px); box-shadow: 0 0 0 2px var(--surface); }
 .cx-fp > b { position: absolute; bottom: 0; box-sizing: border-box; border: 0 solid transparent; border-width: 0 max(1px, 6%); background: var(--teal); background-clip: padding-box; }
 .cx-fp > b { border-inline-width: 1px; }
-.cx-fp > b u { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 2px; color: var(--text2); font-size: 11px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.cx-fp > b u { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 2px; color: var(--text2); font-size: 11px; font-weight: 500; line-height: 1.2; text-decoration: none; white-space: nowrap; background: var(--surface); }
 .cx-fp > b.cx-no { height: 0; background: none; }
 .cx-fp > b.c-blue { background-color: var(--blue); }
 .cx-fp > b.c-green { background-color: var(--green); }
@@ -196,4 +201,5 @@ main .ev-legend .ev::after { content: none; }
   .cx-cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.has-data [data-view="files"], body.has-data [data-view="compare"]:not(:has(#comparatorHost > *)), .tl-head button, .tl-head details { display: none !important; }
   .cx-t.cx-t th { color: var(--text); }
+  main table.cx-t.cx-t tbody th { white-space: nowrap !important; } /* a date stays on one line */
 }

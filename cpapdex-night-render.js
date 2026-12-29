@@ -600,6 +600,8 @@
       : noCard(ic, title, id, o.why || 'no minute with a value and a place in time');
   };
   const BAND = { ok: 'c-green', warn: 'c-amber', bad: 'c-red' };
+  /* A night below the limit of its mask-on time has the color of its card. A night inside the limit keeps the color of the series. */
+  const BELOW = { warn: BAND.warn, bad: BAND.bad };
   /** The hours come from the function that draws the older chart, so both count the same events. */
   function eventsByHour(n) {
     const B = window.CpapRender.ahiByHourBuckets(n.night);
@@ -696,7 +698,12 @@
     if (!list.some((x) => fin(get(x)))) return noCard(ic, name + (last ? ' of the Last Nights' : ''), id, 'no night has a value');
     const b = REG().BANDS[id],
       limit = b && fin(b.good) ? b.good : null;
-    const items = list.map((x) => ({ l: dayText(x.t0Ms), v: fin(get(x)) ? get(x) : null, t: fin(get(x)) ? REG().fmtBand(id, get(x), d) : '—', col }));
+    const items = list.map((x) => ({
+      l: dayText(x.t0Ms),
+      v: fin(get(x)) ? get(x) : null,
+      t: fin(get(x)) ? REG().fmtBand(id, get(x), d) : '—',
+      col: (id === 'usageHours' && BELOW[REG().bandOf(id, get(x))]) || col
+    }));
     return card(
       ic,
       name + (last ? ' of the Last Nights' : ''),
