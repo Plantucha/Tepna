@@ -14,3 +14,5 @@ The sensor-trio night page prints a limit for each pair. In 400 made-up nights, 
 No σ that the solver gave before has changed.
 
 **Limits:** two of the 963 give another σ triple that also fits the variances, and one is still refused. The search for the limit can also move to a second answer, so a limit can be too near or too far. It was too far in 29 of the 1,746 cases, and in 23 before.
+
+The self-test of `tools/tch-firmware-reference.mjs` held the old refusals as correct. At a correlation of 0.36 the old solver refused 33 of 40 made-up nights. The new one gives the σ of each of the 40, inside the band. The test now holds that, and it holds the refusal at 0.44, where two answers fit.
