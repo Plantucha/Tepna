@@ -7565,19 +7565,77 @@
       var rows = [
         [4, 0.85],
         [3, 0.75],
-        [5, 0.85]
+        [5, 0.85],
+        [6, 0.85],
+        [10, 0.75]
       ];
       for (var r = 0; r < rows.length; r++) {
-        var res = P.pdComputeResult({ intervals: ectopy(rows[r][0], rows[r][1]) });
-        T.ok(
-          'a premature beat every ' + rows[r][0] + ' beats, ' + rows[r][1] * 100 + ' % early: SDSD and RMSSD stay within 3 % of the sinus value',
-          Math.abs(res.sdsd / 9.25 - 1) < 0.03 && Math.abs(res.rmssd / 9.25 - 1) < 0.03,
-          J([res.sdsd, res.rmssd])
-        );
+        var ev = ectopy(rows[r][0], rows[r][1]),
+          em = P.pdPrematureBreak(null, ev),
+          es = P.sdsd(ev, em),
+          er = P.rmssd(ev, em),
+          at = 'a premature beat every ' + rows[r][0] + ' beats, ' + rows[r][1] * 100 + ' % early: ';
+        T.ok(at + 'SDSD and RMSSD of the pairs that stay are within 3 % of the sinus value', Math.abs(es / 9.25 - 1) < 0.03 && Math.abs(er / 9.25 - 1) < 0.03, J([es, er]));
+        // 3 pairs leave for each premature beat, so every 5 beats is above one half and every 6 beats is below it
+        var res = P.pdComputeResult({ intervals: ev });
+        if (rows[r][0] >= 6)
+          T.eq(at + 'the record is below the limit and gives both figures', J([res.diffReason, res.rmssd != null, res.sdsd != null, res.pnn50 != null, res.sd1 != null]), '[null,true,true,true,true]');
+        else
+          T.eq(
+            at + 'the record is above the limit, so each figure of the pairs refuses and SDNN stays',
+            J([res.diffReason, res.rmssd, res.sdsd, res.pnn50, res.pnn20, res.sd1, res.sd2, res.dispRm, res.sdnn != null, res.hrvReason]),
+            '["irregular-rhythm",null,null,null,null,null,null,null,true,null]'
+          );
       }
+      // the limit itself, one pair on each side
+      if (typeof P.pdDiffCensus === 'function') {
+        var half = function (k) {
+          var d = new Uint8Array(101);
+          for (var q = 1; q <= k; q++) d[q] = 1;
+          return J(P.pdDiffCensus(101, null, d));
+        };
+        T.eq('exactly one half of 100 pairs left out: the record passes', half(50), '{"kept":50,"premature":50,"reason":null}');
+        T.eq('…and one pair more refuses', half(51), '{"kept":49,"premature":51,"reason":"irregular-rhythm"}');
+        T.eq('…and no pair left keeps its own reason', half(100), '{"kept":0,"premature":100,"reason":"premature-beats"}');
+      } else T.ok('PulseDex._bare.pdDiffCensus is exposed', false);
+      // ── the page and the export say why, and a record below the limit gives the count
+      var rsrc = (env.sources || {})['pulsedex-render.js'] || '',
+        asrc = (env.sources || {})['pulsedex-app.js'] || '',
+        dsrc = (env.sources || {})['pulsedex-dsp.js'] || '';
+      if (rsrc && asrc && dsrc) {
+        var lift = function (name) {
+            var k = rsrc.indexOf('function ' + name + '('),
+              e = rsrc.indexOf('\n}', k);
+            return k < 0 ? '' : rsrc.slice(k, e + 2);
+          },
+          refAt = rsrc.indexOf('const PD_REFUSAL = {'),
+          made = new Function(
+            'escapeHTML',
+            'evBadge',
+            rsrc.slice(refAt, rsrc.indexOf('function pdRefusalWhy(')) + lift('pdRefusalWhy') + lift('pdNotScored') + lift('seamContextNote') + '; return { PD_REFUSAL, pdNotScored, seamContextNote };'
+          )(String, function (l) {
+            return '[' + l + ']';
+          }),
+          named = (dsrc.match(/PD_DIFF_REASONS = \[([^\]]*)\]/) || ['', ''])[1].match(/'[^']+'/g) || [];
+        T.eq('the census names two reasons', named.join(''), "'premature-beats''irregular-rhythm'");
+        named.forEach(function (q) {
+          var key = q.slice(1, -1);
+          T.ok('the page explains the reason ' + key, !!made.PD_REFUSAL[key] && /too irregular/.test(made.pdNotScored(key).tier));
+        });
+        var up = made.seamContextNote({ hrvReason: null, diffsKept: 400, diffsPremature: 1600, diffReason: 'irregular-rhythm' });
+        T.ok('above the limit the banner gives the reason and the count', /the rhythm is too irregular/.test(up) && /\[Beat pairs left out\]1,600 of 2,000 beat pairs/.test(up), up);
+        var lo = made.seamContextNote({ hrvReason: null, diffsKept: 1600, diffsPremature: 400, diffReason: null });
+        T.ok('below the limit the banner gives the count alone', /400 of 2,000 beat pairs/.test(lo) && !/too irregular/.test(lo), lo);
+        T.eq('CONTROL · a record with no pair left out has no line', String(made.seamContextNote({ hrvReason: null, diffsKept: 2000, diffsPremature: 0, diffReason: null }) || ''), '');
+        T.ok('the page road asks the same census', /_diff = pdDiffCensus\(_hv\.length, _hb, _hbD\)/.test(asrc) && /rm = _pdNoDiff \? null/.test(asrc) && /pn = _pdNoDiff \? null/.test(asrc));
+      } else T.skip('the page text of the two reasons', 'the sources are not loaded in this runner');
       var pv = P.pdComputeResult({ intervals: ectopy(4, 0.85) });
       T.ok('the premature beats cut no stretch: the entropy reason still counts all 600 intervals', /holds 600 intervals/.test(pv.mseReason || ''), pv.mseReason);
-      T.eq('the record counts the differences that the mask kept and dropped', J([pv.diffsKept, pv.diffsPremature, pv.diffReason]), J([599 - pv.diffsPremature, pv.diffsPremature, null]));
+      T.eq(
+        'the record counts the differences that the mask kept and dropped',
+        J([pv.diffsKept, pv.diffsPremature, pv.diffReason]),
+        J([599 - pv.diffsPremature, pv.diffsPremature, 'irregular-rhythm'])
+      );
       T.ok('…and the dropped count is 3 for each premature beat', pv.diffsPremature === 3 * 144, J(pv.diffsPremature));
       // ── the windows read the same mask (Kestrel #18270)
       if (typeof P.windowAnalysis === 'function' && typeof P.beatTimes === 'function') {
@@ -7585,6 +7643,10 @@
           wt = P.beatTimes(w, null),
           all = new Uint8Array(w.length).fill(1);
         all[0] = 0;
+        var wi = P.windowAnalysis(w, wt, 300, { brkD: P.pdPrematureBreak(null, w) }).wins[0];
+        T.eq('a window above one half refuses its two figures and keeps SDNN', J([wi.rmssd, wi.pnn, wi.diffReason, wi.sdnn != null]), '[null,null,"irregular-rhythm",true]');
+        w = ectopy(6, 0.85);
+        wt = P.beatTimes(w, null);
         var wa = P.windowAnalysis(w, wt, 300, { brkD: P.pdPrematureBreak(null, w) }).wins[0];
         T.ok('a window RMSSD skips the differences beside a premature beat', Math.abs(wa.rmssd / 9.25 - 1) < 0.05 && wa.diffsKept > 0 && wa.diffReason === null, J(wa));
         var wz = P.windowAnalysis(w, wt, 300, { brkD: all }).wins[0];
@@ -11459,7 +11521,10 @@
       );
       T.ok(
         'the whole-record trio refuses on that read',
-        /sdnn = _pdRefuses \? null : std\(_hv\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(_hv, _hbD?\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(_hv, _hbD?\)/.test(app),
+        /sdnn = _pdRefuses \? null : std\(_hv\)/.test(app) &&
+          /_pdNoDiff = _pdRefuses \|\| /.test(app) &&
+          /rm = _pdNoDiff \? null : rmssd\(_hv, _hbD?\)/.test(app) &&
+          /pn = _pdNoDiff \? null : pnn50\(_hv, _hbD?\)/.test(app),
         'one of sdnn / rmssd / pnn50 still publishes over a seam'
       );
       /* PU-1 widened this parity. The export road now names THREE reasons — `clock-seam`,
@@ -11531,7 +11596,7 @@
       );
       T.ok(
         'the overview hero says why no score stands, rather than scoring zero',
-        /_noValue/.test(ovw) && /pdNotScored\(r\.hrvReason\)/.test(ovw) && /not one continuous stretch/.test(rnd),
+        /_noValue/.test(ovw) && /pdNotScored\(r\.hrvReason \|\| r\.diffReason\)/.test(ovw) && /not one continuous stretch/.test(rnd),
         'the readiness hero still renders a score over a refused record'
       );
     });
@@ -86251,7 +86316,7 @@
       };
       T.ok('the export note carries the share, and a full night keeps its note', note(most).indexOf('15 of 36 windows') > 0 && note(clean).indexOf(' of 36 windows') < 0, note(most).slice(-120));
       if (typeof caption === 'function') {
-        T.eq('the trend caption counts the windows with no rMSSD', caption(B.pdTrendSeries(most)), '36 × 5-min windows · 21 with no rMSSD');
+        T.eq('the trend caption counts the windows with no rMSSD', caption(B.pdTrendSeries(most)), '36 × 5-min windows · 21 too irregular for rMSSD');
         T.eq('CONTROL · …and a full night keeps its caption', caption(B.pdTrendSeries(clean)), '36 × 5-min windows');
       } else T.skip('the trend caption counts the windows with no rMSSD', 'Node-lane only: the browser lane runs pulsedex-render.js in iframe rigs');
       var rnd = (env.sources || {})['pulsedex-render.js'];
@@ -226523,6 +226588,11 @@
             var CUT = Object.assign({}, LONG, { hrvReason: null, beatsExcluded: 11, ectopicRuns: { runSharePct: 1.1 } });
             T.ok('pulsedex MSX-32 · the rMSSD row states the share of beats it did not read', / · 1\.1 % of beats left out$/.test(rowIn(CUT, 'rMSSD')[5]), JSON.stringify(rowIn(CUT, 'rMSSD')));
             T.ok('pulsedex MSX-32 · …and the HR row, which reads every beat, states none', !/left out/.test(rowIn(CUT, 'HR')[5]), JSON.stringify(rowIn(CUT, 'HR')));
+            var IRR = Object.assign({}, CUT, { rmssd: null, diffReason: 'irregular-rhythm' });
+            T.ok('pulsedex · a refused rMSSD row names the cause', / · no value: early beats stand beside more than half of the beat pairs$/.test(rowIn(IRR, 'rMSSD')[5]), rowIn(IRR, 'rMSSD')[5]);
+            T.ok('pulsedex · …and a row with a value names none', !/no value/.test(rowIn(IRR, 'pNN50')[5] + rowIn(IRR, 'SDNN')[5]), rowIn(IRR, 'pNN50')[5]);
+            P.sb.__tr = { published: 9, total: 9, refused: 0, byReason: {}, noRmssd: 5, tooIrregular: 3 };
+            T.eq('pulsedex · the trend caption counts the irregular windows apart', P.run('pdTrendCaption(__tr)'), '9 × 5-min windows · 3 too irregular for rMSSD · 2 with no rMSSD');
             T.ok('pulsedex MSX-32 · …and an absent value carries no share', !/left out/.test(rowIn(Object.assign({}, CUT, { rmssd: null }), 'rMSSD')[5]), 'a share stands beside an absent value');
           } else T.skip('pulsedex MSX-32 · the share note on the table row', 'PulseDex not co-loaded in this runner');
           var _sdShort = rowIn(SHORT, 'SDNN'),

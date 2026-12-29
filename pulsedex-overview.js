@@ -244,7 +244,7 @@ function renderHeroPx(r) {
   const color = band === 'ok' ? 'good' : band;
   /* The tier NAMES the fault, and the faults are different (PU-1). `pdNotScored` owns both the tier
      and the sentence under it, so the two cannot name different causes (368 B1). */
-  const refusal = _noValue ? pdNotScored(r.hrvReason) : null;
+  const refusal = _noValue ? pdNotScored(r.hrvReason || r.diffReason) : null;
   const tier = refusal ? refusal.tier : hold ? hold.tier : 'Reference band ' + pdNorm('rmssd') + ' ms';
   const cssColor = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text3)' : 'var(--status-concern)';
 

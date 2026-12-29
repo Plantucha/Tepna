@@ -25,6 +25,7 @@ const {
   _pdPairs,
   _pdBreakMask,
   pdPrematureBreak,
+  pdDiffCensus,
   pdWindowMedians,
   _pdMadeMask,
   _pdRemovedCount,
@@ -633,7 +634,7 @@ function renderComparison() {
         const a = A[r[1]],
           b = B[r[1]],
           d = +(b - a).toFixed(1),
-          refused = refusal != null && SPREAD.includes(r[1]);
+          refused = (refusal != null && SPREAD.includes(r[1])) || (lastResult.diffReason != null && (r[1] === 'rmssd' || r[1] === 'pnn50'));
         const dcol = refused ? 'var(--text3)' : Math.abs(d) < (r[1] === 'meanRR' ? 12 : r[1] === 'hr' ? 2 : r[1] === 'pnn50' ? 5 : 6) ? 'var(--green)' : 'var(--amber)';
         return (
           '<tr style="border-top:1px solid rgba(255,255,255,.05);font-family:\'IBM Plex Mono\',monospace;text-align:right">' +
@@ -969,13 +970,16 @@ function calculate() {
      variability here. `pdDropVerdict` owns all three instruments and both roads call it. */
   const _ectopicRun = _drop.ectopicRun;
   const _pdRefuses = _drop.refuses;
+  // The successive-difference family also refuses alone, when the rhythm is too irregular.
+  const _diff = pdDiffCensus(_hv.length, _hb, _hbD),
+    _pdNoDiff = _pdRefuses || !!_diff.reason;
 
   // ── whole-record metrics ──
   const meanRR = mean(a),
     sdnn = _pdRefuses ? null : std(_hv),
-    rm = _pdRefuses ? null : rmssd(_hv, _hbD),
-    pn = _pdRefuses ? null : pnn50(_hv, _hbD),
-    nn50 = nn50c(_hv, _hbD);
+    rm = _pdNoDiff ? null : rmssd(_hv, _hbD),
+    pn = _pdNoDiff ? null : pnn50(_hv, _hbD),
+    nn50 = _diff.reason ? null : nn50c(_hv, _hbD);
   const hr = +(60000 / meanRR).toFixed(1),
     cv = sdnn == null ? null : +((sdnn / meanRR) * 100).toFixed(2);
   /* Tern #24191 — the range and AMo50 of the whole record describe its spread, so they refuse with it.
@@ -1169,7 +1173,7 @@ function calculate() {
      rounding: `null.toFixed` throws. The DSP road carries the same two lines. */
   const _lnRm = lnR(cRm);
   const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
-  const lnrmReason = lnRReason(cRm, rm);
+  const lnrmReason = lnRReason(cRm, rm) ?? (cRm == null && !_pdRefuses ? _diff.reason : null);
   // 198 S2 — and the ratio with them.
   const lfhfv = _specRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
   /* ∅ N1-35: `nu` answers null over a zero denominator, and `.toFixed` on null throws, so the
@@ -1323,6 +1327,10 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        compares the two roads of this node reads one token, never two verdicts. 142 F1 added the
        fourth, `zero-variance`. */
     hrvReason: _drop.reason,
+    // The census of the successive differences, as the export road publishes it.
+    diffsKept: _pdRefuses ? null : _diff.kept,
+    diffsPremature: _pdRefuses ? null : _diff.premature,
+    diffReason: _pdRefuses ? null : _diff.reason,
     /* 142 F1 — the run-length tripwire and the refusal it feeds, in the shape the export road
        publishes. A clean night reads a measured `maxRun` of 1 or 2 and `nRuns` 0. */
     flatRuns: { minRun: _pdFlat.minRun, maxRun: _pdFlat.maxRun, nRuns: _pdFlat.nRuns, beats: _pdFlat.beats, pct: _pdFlat.pct },

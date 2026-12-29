@@ -391,6 +391,10 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <div class="mh"><div class="mi"><span class="ma">Beats left out</span><span class="mf">% Beats In Uncorrectable Runs</span></div><span class="mt tc">Core</span></div>
   <p class="md">A run of 11 or more flagged beats has no clean neighbour to correct from. Its beats leave the whole-record HRV, and the share stands beside each value. Above 3 % the HRV refuses as <code>ectopic-run</code>. The spectrum, DFA and SampEn need one unbroken stretch, so a short record with a cut refuses them.</p><p class="md">The limit comes from 18 records of one data set (nsrdb), and no other data tested it. Below the limit the rMSSD error was &#x2212;21 % to +28 %. The records with no such run had &#x2212;29 % to +0.4 %.</p>
 <span class="ev-corner ev-measured" title="Measured &#x2014; share of beats in uncorrectable flagged runs"></span></div>
+<div class="mc">
+  <div class="mh"><div class="mi"><span class="ma">Beat pairs left out</span><span class="mf">Pairs Beside An Early Beat</span></div><span class="mt tc">Core</span></div>
+  <p class="md">An early beat makes two or three large differences that are not heart rate variability. So rMSSD and pNN50 do not read a pair beside an early beat, and the page states the count. When more than half of the pairs leave, the rhythm is too irregular. Then rMSSD, pNN50, SD1, SD2, HRA and the coherence estimate show no value, and SDNN and the spectrum stay. The limit holds for each 5-minute window too, so the median of a night reads only the windows below it.</p><p class="md">Tepna chose the limit of one half. No study gives it, and no data tested it.</p>
+<span class="ev-corner ev-measured" title="Measured &#x2014; direct count of beat pairs"></span></div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
 </div>
