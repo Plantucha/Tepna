@@ -1436,7 +1436,18 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           p.available
             ? '<div class="fc-big">' + _posRatePair(p.byBodyPosition) + (p.byBodyPosition ? '<span class="fc-unit"> events/h, back / other</span>' : '') + '</div>'
             : '<div class="fc-big fc-na">N/A</div>',
-          p.note + _posRateDetail(p),
+          p.note +
+            _posRateDetail({
+              byBodyPosition: p.byBodyPosition,
+              bySensorDirection: p.bySensorDirection,
+              eventsNoPosition: p.eventsNoPosition,
+              hoursNoPosition: p.hoursNoPosition,
+              rateRatio: p.rateRatio,
+              rateRatioLo: p.rateRatioLo,
+              rateRatioHi: p.rateRatioHi,
+              eventSpread: p.eventSpread,
+              supineRate: p.supineRate
+            }),
           /* ∅ N1 — THE TAG FOLLOWS THE SOURCE THE DSP ACTUALLY READ. The literal said
              `ECGDex (ACC)` on every night, and `labelPositionalApnea` falls through a precedence of
              three nodes: the chest strap, then the MotionDex IMU, then a limb-worn optical ACC. A
