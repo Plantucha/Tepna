@@ -1803,12 +1803,9 @@ import { PPGUI } from './ppgdex-render.js';
       if (zOwn) ownZ++;
       facts.push({ name: m.name || m.label, label: m.label, unit: m.unit, st, own: zOwn, z: zText });
       if (st.n >= 3) based++;
-      if (zOwn && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
-        headline.push(
-          `${m.name || m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ from the mean of the ${st.n - 1} recording${st.n === 2 ? '' : 's'} before`
-        );
+      if (zOwn && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE) headline.push(`${m.name || m.label} ${zText} from the mean of the ${st.n - 1} recording${st.n === 2 ? '' : 's'} before`);
       if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7)
-        headline.push(`${m.name || m.label} shifted ${st.deltaHalves > 0 ? '+' : ''}${st.deltaHalves}${m.unit} between the two halves. The 95 % range of this shift does not include 0.`);
+        headline.push(`${m.name || m.label} shifted ${st.deltaHalves > 0 ? '+' : '−'}${Math.abs(st.deltaHalves)}${m.unit} between the two halves. The 95 % range of this shift does not include 0.`);
     });
     if ($('cnTiles')) $('cnTiles').innerHTML = cards.join('');
     if ($('cnCharts')) $('cnCharts').innerHTML = charts.join('');

@@ -79545,6 +79545,8 @@
         true
       );
 
+      const low = draw(mk([30, 34, 32, 20]));
+      T.ok('the box writes the same minus sign as the card', /rMSSD (≤ )?−[\d.]+σ from the mean/.test(low.head), low.head);
       const far = draw(mk([30, 34, 32, 60]));
       T.ok('four sessions give a baseline of three', /rMSSD [^<]*σ from the mean of the 3 recordings before/.test(far.head), far.head);
 
@@ -217269,7 +217271,8 @@
       T.ok('the tile counts the pulses kept', app.indexOf("'of the pulses that the app kept · '") > 0);
       T.ok(
         'the bars count all peaks, and they get the gaps',
-        app.indexOf('Of all peaks, also those that the app left out.') > 0 && /ledRibbon\(r\.ledSeries, \{[^\n]*gaps: window\.PPGNight\.holes\(r\)/.test(app)
+        app.indexOf('Of all peaks, also those that the app left out.') > 0 &&
+          /ledRibbon\(r\.ledSeries, \{[^\n]*gaps: window\.PPGNight\.holes\(r\)\.map\(\(g\) => \(\{ a: g\.a \/ 60, b: g\.b \/ 60 \}\)\)/.test(app)
       );
       /* A line stops at each hole (Petrel #30925). */
       var cutAt = app.indexOf('  function holesCut('),
@@ -217418,6 +217421,9 @@
       );
       r = rows(js, 7, [facts(7)[0], facts(3, false)[1]]);
       T.ok('three undated values are too few, and the date is not the cause', / Pulse rate has too few values\. \{/.test(r.Trend) && !/no date/.test(r.Trend), r.Trend);
+
+      r = rows(js, 6, facts(6));
+      T.eq('six recordings are too few for the two halves', r['First and second half'], 'This comparison needs seven recordings with a value. {Not measured}');
 
       /* A number with a σ value on an older recording is no fact about the newest one. */
       var older = facts(7);
