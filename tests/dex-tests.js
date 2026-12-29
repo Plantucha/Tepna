@@ -174982,6 +174982,7 @@
            one namespaced global and a compute surface, classified like the EDF reader. */
         'edf-writer.js': 'DexEdf',
         'cpapdex-fusion.js': 'CpapFusion',
+        'glucodex-fusion.js': 'GLUFUSION',
         'ecgdex-morph.js': 'ECGMorph',
         'ppgdex-morph.js': 'PPGMorph',
         'integrator-dsp.js': 'IntegratorDSP',

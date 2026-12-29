@@ -421,6 +421,8 @@ async function main(){
   // sync test realm has window.GlucoDex / window.GLUDSP before any group runs (it replaces the two
   // former `<script src="glucodex-dsp.js">` tags; the DSP is __DEX_NAMESPACED__-independent).
   { const _dsp = await fetchText('glucodex-dsp.js'); if(_dsp) (0, eval)(esmClassicify(_dsp)); }
+  // glucodex-fusion.js reads GLUDSP at load, so it follows the DSP. Sets window.GLUFUSION.
+  { const _fus = await fetchText('glucodex-fusion.js'); if(_fus) (0, eval)(esmClassicify(_fus)); }
   // ESM-MIGRATION: cpapdex-dsp.js + cpapdex-render.js are dual-mode ES modules too — classic-load them
   // here (dsp FIRST: render's `import { CpapDsp }` classicifies to `const { CpapDsp } = window`, so
   // window.CpapDsp must exist first). Replaces their former `<script src>` tags above. cpapdex-edf.js /
@@ -1150,7 +1152,7 @@ async function main(){
     MOTION_REGISTRY: window.MOTION_REGISTRY, MotionRegistry: window.MotionRegistry,
     EEG_REGISTRY: window.EEG_REGISTRY, EegRegistry: window.EegRegistry,
     CpapDsp: window.CpapDsp, CpapEdf: window.CpapEdf,
-    CPAPDex: window.CPAPDex, CpapFusion: window.CpapFusion,
+    CPAPDex: window.CPAPDex, CpapFusion: window.CpapFusion, GLUFUSION: window.GLUFUSION,
     CPAPCross: window.CPAPCross, CpapCoimport: window.CpapCoimport,
     ECGMorph: window.ECGMorph, PPGMorph: window.PPGMorph,
     /* ∅ — one group must prove that an ABSENT optional module is reported with a named reason,

@@ -3785,7 +3785,11 @@ async function main() {
        tick geometry is pinned through the function it now exports. */
     'integrator-render.js',
     'integrator-report.js',
-    'oxydex-fusion.js'
+    'oxydex-fusion.js',
+    /* The compute part of the ECG fusion of GlucoDex. Executed, not only read: the JSON export holds its
+       results. Its import of GLUDSP becomes a top-level `const`, which the shared realm holds already, so
+       it needs the function scope of this list. Sets env.GLUFUSION. */
+    'glucodex-fusion.js'
   ].forEach((f) => {
     try {
       const p = join(ROOT, f);
@@ -4271,6 +4275,7 @@ async function main() {
     CpapEdf: ctx.CpapEdf,
     CPAPDex: ctx.CPAPDex,
     CpapFusion: ctx.CpapFusion,
+    GLUFUSION: ctx.GLUFUSION,
     CPAPCross: ctx.CPAPCross,
     CpapCoimport: ctx.CpapCoimport,
     ECGMorph: ctx.ECGMorph,
