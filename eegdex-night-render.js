@@ -187,7 +187,7 @@
             .filter((b) => !fin(b.y))
             .map((b) => ({ a: b.a, b: b.b, reason: 'no-stretch-power' }))
             .concat(N.holes)
-        : whole(N.review ? 'not-in-export' : (N.s.swa && N.s.swa.reason) || 'no-reason-given'),
+        : whole(N.review ? 'not-in-export' : ui().swaReason(N.s) || 'no-reason-given'),
       none: 'no NREM stretch here',
       value: (sec) => {
         if (!periods.length || at(all, sec) !== at(blocks, sec)) return null;
@@ -337,6 +337,8 @@
       subs = U.scoredSubs(s, s.epochSec),
       why = (k) => (ab[k] ? U.ARCH_WHY[ab[k]] || ab[k] : 'absent, with no reason given');
     const arch = (key, digits, unit, sub) => (a[key] == null ? { v: DASH, u: unit, sub: why(key) } : { v: num(a[key], digits), u: unit, sub });
+    const none = N.hyp.length > 0 && N.hyp.every((e) => e.stage == null),
+      refused = none && N.hyp.some((e) => /^stage-(net|model)-refused$/.test(e.absentReason || '')) ? '. The stage model refused this record.' : '';
     const noStage = (key) => U.archSpanNote(key, s.architectureUnscoredSpans);
     return {
       tst: a.TST == null ? { v: DASH, sub: why('TST') } : { v: hm(a.TST).replace(/ min$/, ''), u: 'min', sub: subs.TST },
@@ -345,13 +347,13 @@
       light: arch('lightPct', 1, '%', 'of total sleep time'),
       rem: arch('remPct', 1, '%', 'of total sleep time'),
       wake: arch('wakePct', 1, '%', 'of all scored epochs'),
-      sol: arch('latencySleepMin', 1, 'min', noStage('latencySleepMin')),
-      remLat: arch('latencyRemMin', 1, 'min', noStage('latencyRemMin')),
+      sol: arch('latencySleepMin', 1, 'min', ['from the start of the recording', noStage('latencySleepMin')].filter(Boolean).join(' · ')),
+      remLat: arch('latencyRemMin', 1, 'min', 'from the first sleep epoch'),
       waso: arch('wasoMin', 1, 'min', noStage('wasoMin')),
       awak: arch('awakenings', 0, '', noStage('awakenings')),
       shifts: arch('stageShifts', 0, '', noStage('stageShifts')),
       remPer: arch('remPeriods', 0, '', noStage('remPeriods')),
-      usable: s.quality && s.quality.analyzablePct != null ? { v: num(s.quality.analyzablePct, 1), u: '%', sub: subs.analyzable } : { v: DASH, sub: subs.analyzable }
+      usable: s.quality && s.quality.analyzablePct != null ? { v: num(s.quality.analyzablePct, 1), u: '%', sub: subs.analyzable + refused } : { v: DASH, sub: subs.analyzable }
     };
   }
   const card = (ic, name, label, f, lead) => tile(ic, name, label, f.v, f.u, [lead, esc(f.sub)].filter(Boolean).join(' · '), f.extra);
@@ -388,7 +390,7 @@
       swp = (sw && sw.population) || {},
       why = (r, no) => ui().resultWhy(r, no);
     const noSp = why(sp && sp.reason, 'no spindle answer'),
-      noSw = why(sw && sw.reason, N.review ? 'the export does not carry it' : 'no slow-wave answer');
+      noSw = why(ui().swaReason(s), N.review ? 'the export does not carry it' : 'no slow-wave answer');
     const known = sp && sp.density != null;
     return {
       rate: known ? { v: num(sp.density, 2), u: '/min', sub: 'in the NREM time used' } : { v: DASH, sub: noSp },
@@ -462,7 +464,8 @@
     const sw = s.swa || {},
       ps = sw.periods || [];
     const small = `one bar for each NREM stretch · unit ${s.unit ? esc(s.unit) + '²' : 'not declared'} ${badge('NREM delta power')}`;
-    if (!ps.some((p) => fin(p.deltaPower))) return block('wave', 'NREM delta power', small, note(esc(N.review ? WORDS['not-in-export'] : ui().resultWhy(sw.reason, 'no NREM stretch has a power'))));
+    if (!ps.some((p) => fin(p.deltaPower)))
+      return block('wave', 'NREM delta power', small, note(esc(N.review ? WORDS['not-in-export'] : ui().resultWhy(ui().swaReason(s), 'no NREM stretch has a power'))));
     const W = chartW(700),
       HT = 240,
       left = 46,
@@ -499,7 +502,7 @@
     }
     const text = fit
       ? `<i class="eg-dash"></i>least squares over ${esc((sw.population || {}).measured)} stretches, slope ${esc(ui().pow(fit.slope).replace('-', '−'))} for each stretch ${badge('SWA Decay')}`
-      : esc('No line: ' + ui().resultWhy(sw.reason, 'this night has no fit'));
+      : esc('No line: ' + ui().resultWhy(ui().swaReason(s), 'this night has no fit'));
     return block(
       'wave',
       'NREM delta power',
@@ -570,7 +573,8 @@
           an('Awake after sleep onset (WASO)', 'WASO', f.waso) +
           an('Awakenings (Awak)', 'Awak', f.awak) +
           an('Stage shifts (Shifts)', 'Shifts', f.shifts) +
-          an('REM periods (REM Per)', 'REM Per', f.remPer)
+          an('REM periods (REM Per)', 'REM Per', f.remPer) +
+          U.archCautionNote(s)
       ) +
       block(
         'file',
@@ -677,6 +681,7 @@
       card('pulse', 'REM sleep', 'REM %', f.rem),
       card('check', 'Usable signal', '% Analyzable', usable)
     ]);
+    put('egSpectroEv', badge('Total Power'));
     put('nightNote', U.tileCautionNote(s) + U.longRecordNote(s));
     tiles('stagesTiles', [
       card('bed', 'Sleep, estimated', 'TST', f.tst, 'TST'),
@@ -747,7 +752,7 @@
   }
 
   const SLOTS =
-    'nightTiles nightNote nightTl nightNotes stagesTiles stagesTl stagesNotes stagesCards stagesSim spectrumTiles spectrumTl spectrumCards wavesTiles wavesTl wavesCards egAll qualityTiles qualityTl qualityNotes qualityCards modelNow egSideInfo'.split(
+    'egSpectroEv nightTiles nightNote nightTl nightNotes stagesTiles stagesTl stagesNotes stagesCards stagesSim spectrumTiles spectrumTl spectrumCards wavesTiles wavesTl wavesCards egAll qualityTiles qualityTl qualityNotes qualityCards modelNow egSideInfo'.split(
       ' '
     );
   /* The report goes on white paper. A dark page would print pale titles on it, so the print takes the

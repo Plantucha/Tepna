@@ -49,8 +49,8 @@
 /* relative band-power bar */
 .eg-bar{display:flex;height:20px;border-radius:8px;overflow:hidden;margin-bottom:10px;background:rgba(255,255,255,.06)}
 .eg-seg{display:block;min-width:2px}
-.eg-seg-delta{background:#5EC8B0}.eg-seg-theta{background:#3DE0D0}.eg-seg-alpha{background:#58A6FF}
-.eg-seg-sigma{background:#A78BFA}.eg-seg-beta{background:#F0A860}
+.eg-seg-delta{background:var(--blue)}.eg-seg-theta{background:var(--teal)}.eg-seg-alpha{background:var(--green)}
+.eg-seg-sigma{background:var(--purple)}.eg-seg-beta{background:var(--amber)}
 .eg-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:7px 0;border-top:1px solid var(--line,rgba(255,255,255,.07))}
 .eg-row:first-child{border-top:0}
 .eg-empty{color:var(--text2);font-size:13px;padding:26px;text-align:center}
@@ -210,7 +210,7 @@
     <section class="dx-page" data-view="home spectrum">
     <div class="ov-main eg-main">
       <div class="eg-block">
-    <div class="section-title" id="egSpectro" style="display:none">Spectrogram <span class="st-note">one 1 Hz bin per cell · shade is log power inside this night, not across nights</span></div>
+    <div class="section-title" id="egSpectro" style="display:none">Spectrogram <span id="egSpectroEv"></span> <span class="st-note">one 1 Hz bin per cell · shade is log power inside this night, not across nights</span></div>
     <div class="card" id="egSpectroCard" style="display:none"></div>
       </div>
       <div class="eg-block" data-view="home">

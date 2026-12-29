@@ -72302,7 +72302,7 @@
       }
       var CARD =
           '<p class="chart-note">On a pool of 497 laboratory nights, none of these twelve summaries met the agreement rule of our study of December 2026. No night came from a headband at home. Read these values as estimates.</p>',
-        TILE = 'TST, SE and the stage shares are estimates. The Sleep Architecture card on the All Numbers page gives the reason.',
+        TILE = 'Sleep time, sleep efficiency and the stage shares are estimates. The All Numbers page gives the reason.',
         night = { nEpochs: 960, epochSec: 30, architecture: { TST: 6.5, SE: 81 }, architectureAbsence: {} };
       T.eq('the caution names twelve summaries, and the card has twelve rows', U.ARCH_ROWS.length, 12);
       T.ok('the caution is the first line of the card', U.archHtml(night).indexOf(CARD) === 0, U.archHtml(night).slice(0, 300));
@@ -217209,6 +217209,10 @@
         p.P.render(s || made(), null, false);
         return p;
       }
+      var all = (q) =>
+        Object.keys(q.els)
+          .map((k) => q.els[k].innerHTML)
+          .join('\n');
       var p = facts(js),
         night = text(p.els.nightTiles.innerHTML);
       T.ok('1 · the whole-night cards print the numbers of the summary', /\b1 h 15 min/.test(night) && /87\.5/.test(night) && /46\.5/.test(night) && /96\.0/.test(night), night);
@@ -217270,12 +217274,36 @@
       );
       T.eq('3 · a lane of the simulator is on the page only with its plan', p.made.stagesTl.lanes.filter((l) => l.id === 'plan').length, 0);
 
+      /* A record that the stage model refuses: no epoch has a stage, and nobody knows if sleep began. */
+      function refusedNight() {
+        var s = made({ swa: { periods: [], reason: 'no-sleep-onset' }, quality: { analyzablePct: 0, nUnscorable: 100, scoredEpochs: 0 } });
+        s.hypnogram.forEach((e) => {
+          e.stage = null;
+          e.absentReason = e.absentReason || 'stage-net-refused';
+        });
+        return s;
+      }
+      var REF = (src) => {
+        var q = facts(src, refusedNight());
+        return [
+          lane(q, 'swa')
+            .absent.map((g) => g.reason)
+            .join(),
+          /Slow-wave decay\[SWA Decay\] — SWA Decay · no epoch has a stage/.test(text(q.els.wavesTiles.innerHTML)),
+          /sleep never began/.test(all(q)),
+          /0 of 100 epochs scored\. The stage model refused this record\./.test(text(q.els.nightTiles.innerHTML))
+        ].join(' · ');
+      };
+      T.eq('4 · a refused record names the absent stages at each place, and not a night with no sleep', REF(js), 'no-stage-at-all · true · false · true');
+      T.eq('4 · a night with stages and no sleep keeps the reason of the engine', env.EEGUI.swaReason({ hypnogram: [{ stage: 'wake' }], swa: { reason: 'no-sleep-onset' } }), 'no-sleep-onset');
+      T.ok('4 · the earlier slow-wave card says the same', /no epoch has a stage/.test(env.EEGUI.swaHtml(refusedNight())) && !/sleep never began/.test(env.EEGUI.swaHtml(refusedNight())));
+      T.ok('4 · a scored night names no refusal', !/refused this record/.test(all(p)));
+      T.ok('4 · the limit of the sleep numbers stands open on All Numbers', /497 laboratory nights/.test(p.els.egAll.innerHTML));
+      T.ok('4 · each of the two times says where it starts', /5\.0 min SOL · from the start of the recording/.test(stages), stages);
+      T.eq('4 · the title of the spectrogram has its evidence mark', p.els.egSpectroEv.innerHTML, '[Total Power]');
+
       /* The channel label comes from the file. */
       var bad = facts(js, made({ channel: '<img src=x onerror=1>', unit: '<b>u' }));
-      var all = (q) =>
-        Object.keys(q.els)
-          .map((k) => q.els[k].innerHTML)
-          .join('\n');
       T.ok('4 · a channel label with markup is text', all(bad).indexOf('<img') < 0 && all(bad).indexOf('&lt;img src=x') > 0);
       T.ok('4 · a unit with markup is text', all(bad).indexOf('<b>u') < 0);
 

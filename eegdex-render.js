@@ -77,6 +77,7 @@
     'no-sample-rate': 'the record states no sample rate',
     'no-hypnogram': 'the night has no stage series, so no epoch was searched',
     'no-staged-epoch': 'no epoch has a stage, so no epoch was searched',
+    'no-stage-at-all': 'no epoch has a stage',
     'no-staged-nrem-epoch': 'no epoch was scored light or deep, so no epoch was searched',
     'no-baseline-in-any-staged-epoch': 'no light or deep epoch has a signal level to compare with',
     'every-staged-epoch-too-short': 'every light or deep epoch is too short to hold a spindle',
@@ -94,6 +95,19 @@
   };
   function resultWhy(key, absent) {
     return key ? RESULT_WHY[key] || key : absent || 'absent, with no reason given';
+  }
+
+  /* The engine gives `no-sleep-onset` also when no epoch has a stage. Nobody knows then if sleep began,
+     so the page names the absent stages. The export keeps the reason of the engine. */
+  function swaReason(summary) {
+    var r = summary && summary.swa && summary.swa.reason,
+      hyp = (summary && summary.hypnogram) || [];
+    var none =
+      hyp.length > 0 &&
+      hyp.every(function (e) {
+        return e.stage == null;
+      });
+    return r === 'no-sleep-onset' && none ? 'no-stage-at-all' : r;
   }
 
   /* The minutes a spindle rate divides by. The engine divides by the COVERED minutes, so the page
@@ -167,7 +181,7 @@
     var a = (summary && summary.architecture) || {};
     for (var i = 0; i < TILE_CAUTION_KEYS.length; i++) {
       if (a[TILE_CAUTION_KEYS[i]] != null) {
-        return '<p class="chart-note" style="grid-column:1/-1">TST, SE and the stage shares are estimates. The Sleep Architecture card on the All Numbers page gives the reason.</p>';
+        return '<p class="chart-note" style="grid-column:1/-1">Sleep time, sleep efficiency and the stage shares are estimates. The All Numbers page gives the reason.</p>';
       }
     }
     return '';
@@ -755,7 +769,7 @@
           (sp.byStage ? ' · ' + spindleStage(sp.byStage, 'light') + ' · ' + spindleStage(sp.byStage, 'deep') : '')
       );
     if (!sw) out += row('SWA Decay', '—', 'this summary carries no slow-wave trend');
-    else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', resultWhy(sw.reason));
+    else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', resultWhy(swaReason(summary)));
     else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, ' + swaAgainst(sw));
     return out + '<p class="chart-note">Every number here comes from the staged series, so each one inherits the stager and none of them is a polysomnogram score. A dash carries its own reason.</p>';
   }
@@ -830,9 +844,9 @@
   */
   var C = { axis: 'rgba(255,255,255,.16)', grid: 'rgba(255,255,255,.07)', dim: '#6F8096' };
 
-  /* The band hexes mirror `.eg-seg-*` in EEGDex.src.html, which stays the authority: an SVG stroke
+  /* The band colors are those of `.eg-seg-*` in EEGDex.src.html and of the lanes of the pages: an SVG stroke
      cannot carry a CSS class that also sets a segment width. */
-  var BAND_COLOR = { delta: '#5EC8B0', theta: '#3DE0D0', alpha: '#58A6FF', sigma: '#A78BFA', beta: '#F0A860' };
+  var BAND_COLOR = { delta: 'var(--blue)', theta: 'var(--teal)', alpha: 'var(--green)', sigma: 'var(--purple)', beta: 'var(--amber)' };
 
   /* Stage DEPTH as a fraction of the plot height, mirroring the `.eg-ep-*` heights in
      EEGDex.src.html for the same reason as STAGE_COLOR: an SVG staircase cannot read a CSS height. */
@@ -1442,7 +1456,7 @@
     var sw = summary && summary.swa;
     if (!sw) return '<p class="eg-empty">This summary carries no slow-wave trend.</p>';
     var per = sw.periods || [];
-    if (!per.length) return '<p class="eg-empty">' + esc('No NREM stretch to draw — ' + resultWhy(sw.reason, 'no reason given')) + '</p>';
+    if (!per.length) return '<p class="eg-empty">' + esc('No NREM stretch to draw — ' + resultWhy(swaReason(summary), 'no reason given')) + '</p>';
     var P = CH.P,
       H = 170,
       ymx = 0,
@@ -1507,7 +1521,7 @@
     }
     var pop = sw.population || {};
     return (
-      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? resultWhy(sw.reason) : swaAgainst(sw)) +
+      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? resultWhy(swaReason(summary)) : swaAgainst(sw)) +
       svg(H, body) +
       /* EGB-1 F4 · the bars are absolute delta power, a measured series. The only disc on this card
          graded the slope, which is the dashed line. Each series now carries its own disc. */
@@ -1542,7 +1556,7 @@
                   ? 'The fit goes below zero in this night, and power cannot, so the line stops at zero. '
                   : '')
           )
-        : esc('No line is drawn, because this summary carries no fit — ' + resultWhy(sw.reason, 'no reason given') + '. ')) +
+        : esc('No line is drawn, because this summary carries no fit — ' + resultWhy(swaReason(summary), 'no reason given') + '. ')) +
       esc(
         'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch, and a span of wake alone between two REM periods is not one. The x axis counts stretches and not hours.'
       ) +
@@ -1934,7 +1948,10 @@
       (n == null ? '' : evBadge('Hypnogram')) +
       ' ' +
       /* A list that the export does not carry is named. `0` is the count of a stored, empty list. */
-      esc((n == null ? 'The export carries no stage-change event list. ' : n + ' stage-change events are stored. ') + 'The export carries no raw samples, so the figures over them are greyed below.') +
+      esc(
+        (n == null ? 'The export carries no stage-change event list. ' : n + ' stage-change events are stored. ') +
+          'The export carries no raw samples, so the figures over them are gray on the other pages.'
+      ) +
       '</span>'
     );
   }
@@ -2107,6 +2124,7 @@
     renderReview: renderReview,
     reviewBannerHtml: reviewBannerHtml,
     greyedHtml: greyedHtml,
+    swaReason: swaReason,
     injectSelfIngestCSS: injectSelfIngestCSS,
     REVIEW_GREYED: REVIEW_GREYED,
     SUMMARY_SLOTS: SUMMARY_SLOTS,
