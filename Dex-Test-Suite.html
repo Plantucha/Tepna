@@ -2281,6 +2281,11 @@ async function exportBarProbe(g, win, doc, add, spec){
   const bar = doc.getElementById('exportBar');
   add(g, 'export bar exists', !!bar);
   if(!bar) return;
+  /* The pages with the workstation look hold the bar in a menu that starts closed. The probe opens it
+     with a press of its button, as a user does. A disabled button ignores the press, so a page that
+     shows a result and keeps its export shut still fails here. */
+  const menuBtn = bar.closest('.dx-export') && doc.getElementById('dxExportBtn');
+  if(menuBtn) menuBtn.click();
   const disp = win.getComputedStyle(bar).display;
   add(g, 'export bar is DISPLAYED after a committed result', disp!=='none', 'display:'+disp);
   if(disp==='none') return;

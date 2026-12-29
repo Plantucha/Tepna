@@ -203,25 +203,21 @@ html body .topbar .topbar-actions .dx-depth { display: none; }
   /* The table slides on a phone, so its charts keep the width at which their labels stay apart. */
   #crossNightTable .cn-spark, #crossNightTable .cn-spark svg { width: 220px !important; min-width: 220px; }
 }
+/* The size of each chart on paper. These rules stand outside `@media print`: `dex-ui-render.js` sets the
+   class `dx-paper` first and measures each chart after it, so a chart has its paper size when it is measured. */
+body.dx-paper main #trendBody { grid-template-columns: minmax(0, 1fr); }
+body.dx-paper main #cnCharts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.dx-paper main #crossNightTable :is(.cn-spark, .cn-spark svg) { width: 157px !important; min-width: 157px; }
+body.dx-paper main #crossNightTable :is(td, th) { padding-left: 4px !important; padding-right: 4px !important; }
+body.dx-paper main .pp-charts { display: block; }
+body.dx-paper main .pp-charts .card { margin-bottom: 12px; }
+body.dx-paper main #ppgCanvas { height: 220px; }
+/* The pulse shape keeps the height that it has on the screen. */
+body.dx-paper main .card svg[viewBox="0 0 430 260"] { max-height: 270px; }
 @media print {
   /* The dark scheme paints the margins of the paper black. */
   :root { color-scheme: light; }
-  /* Paper has no measured scale, so each chart width gets the size that prints as 10 px. A chart fills the
-     width of its card, and `max-height` limits the two square ones. */
-  main svg[viewBox^="0 0 680 "] text { font-size: 10.6px !important; }
-  main svg[viewBox^="0 0 330 "] text { font-size: 11.2px !important; }
-  main svg[viewBox^="0 0 320 "] text { font-size: 11.6px !important; }
-  main svg[viewBox^="0 0 430 "] text { font-size: 9.6px !important; }
-  main svg[viewBox^="0 0 220 "] text { font-size: 14px !important; }
-  #trendBody { grid-template-columns: minmax(0, 1fr); }
-  #cnCharts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #crossNightTable .cn-spark, #crossNightTable .cn-spark svg { width: 157px !important; min-width: 157px; }
-  #crossNightTable :is(td, th) { padding-left: 4px; padding-right: 4px; }
   main .how > summary::after { display: none; }
-  .pp-charts { display: block; }
-  .pp-charts .card { margin-bottom: 12px; }
-  /* The pulse shape keeps the height that it has on the screen. */
-  main .card svg[viewBox="0 0 430 260"] { max-height: 270px; }
   /* A heading keeps its cards, and the pulse wave keeps its own heading, buttons and small chart. */
   .pp-top { grid-auto-rows: auto; break-inside: avoid; }
   .scope-card { break-inside: avoid; }
