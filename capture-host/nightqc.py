@@ -25,6 +25,7 @@ import subprocess
 
 import allan
 import clock_offset
+import muse_athena
 import polar_pmd
 import writers
 from collections.abc import Callable, Sequence
@@ -844,6 +845,53 @@ _RATE_MIN_ROWS = 200  # below this the span is too short to divide by
 _RATE_MISMATCH_TOL = 0.10  # 10 % — wider than crystal error, far narrower than a rate SWAP
 
 
+#: The longest step from one packet to the next that still counts as signal. The Muse sends many packets
+#: a second, so a longer step is a silence. It also stops a loss of 256 packets, which the counter cannot show.
+_PACKET_STEP_MAX_S = 1.0
+
+
+#: The header of a file with one row per radio packet: the raw file of the Muse.
+_PACKET_HEAD = writers.StreamWriter.HEADERS["muse"]
+
+
+def _above_100(share: float) -> str:
+    """The reason that stands in place of a coverage of more than 100 %."""
+    return f"above-100-percent: {share:.0%} of the time, so the rate or the span is wrong"
+
+
+def packet_signal_s(path: str) -> float | None:
+    """The seconds of signal in a file of numbered packets, or None for each other layout.
+
+    THESE ROWS HAVE NO RATE. A packet holds a varying number of records, so the packets of one second
+    depend on the preset and the radio: 96.7 in the evidence capture of MUSE-ATHENA-PROTOCOL §2, and
+    other speeds elsewhere. No source declares one. The packets come in bunches, so the median step of the
+    first rows gives different rates for one and the same speed, and the coverage could pass 100 %.
+
+    THE DECLARED VALUE IS THE PACKET COUNTER (§2.1). The device adds 1 for each packet that it sends, so a
+    step of `n` means that `n - 1` packets are lost, and one part in `n` of that time arrived."""
+    try:
+        with open(path, "rb") as fh:
+            if fh.readline().strip() != _PACKET_HEAD.encode():
+                return None
+            got = 0.0
+            prev: tuple[int, int] | None = None
+            for line in fh:
+                parts = line.split(b";")
+                try:
+                    at, count = int(parts[1]), int(parts[2])
+                except (IndexError, ValueError):
+                    continue  # no trusted counter or no device time: the next row steps over it, as over a loss
+                if prev is not None:
+                    step = (at - prev[0]) / 1e9 / (muse_athena.lost_between(prev[1], count) + 1)
+                    # A small step back counts as itself, so a pair of packets out of order adds nothing.
+                    if abs(step) <= _PACKET_STEP_MAX_S:
+                        got += step
+                prev = (at, count)
+    except OSError:
+        return None
+    return got
+
+
 def measured_hz(path: str, max_rows: int = _RATE_SAMPLE_ROWS):
     """The rate a stream file ACTUALLY carries, read off its device timestamps. None when unsayable.
 
@@ -890,6 +938,8 @@ def measured_hz(path: str, max_rows: int = _RATE_SAMPLE_ROWS):
             head = fh.readline()
             if "sensor timestamp" not in head:
                 return None  # not a PMD stream layout — say nothing rather than guess
+            if head.strip() == _PACKET_HEAD:
+                return None  # one row per packet at uneven steps: see `packet_signal_s`
             for i, line in enumerate(fh):
                 if i >= max_rows:
                     break
@@ -4633,7 +4683,10 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
         #: keep it. When the early stop has a REASON (`stopped_early_reason`), `degraded` moves to
         #: coverage plus an unexplained early stop, and this stays as the reader's cross-check.
         session_coverage: dict[str, float] = {}
-        #: Per stream: "measured" when its rate was observed off the file, "expected" when the
+        #: Per stream: why the session figure is refused (`_above_100`).
+        session_coverage_absent: dict[str, str] = {}
+        #: Per stream: "counter" when the packet counter of the device gave the expected packets
+        #: (`packet_signal_s`), "measured" when its rate was observed off the file, "expected" when the
         #: configured rate was substituted because none could be measured. The coverage number is
         #: worth exactly what its rate is worth, and before this the two were indistinguishable.
         coverage_basis: dict[str, str] = {}
@@ -4706,15 +4759,22 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # EACH FILE'S ROWS AGAINST THE RATE OF ITS OWN FOLDER, summed as seconds of signal. The basis
             # is "measured" only when each folder that gave rows has a measured rate.
             basis = "measured"
-            _signal_s: float | None = 0.0
+            _signal_s: float | None = None
+            _sum_s = 0.0
             for _f in (f for f in _mine if f["rows"]):
-                hz = _measured_hz_of.get((_f["dir"], _rate_key(d), s))
-                if hz is None:
-                    hz, basis = _expected_hz(d, s), "expected"
-                if hz is None:
-                    _signal_s = None
-                    break
-                _signal_s += _f["rows"] / hz
+                _got_s = packet_signal_s(os.path.join(_f["dir"], _f["file"]))
+                if _got_s is not None:
+                    basis = "counter" if basis == "measured" else basis
+                else:
+                    hz = _measured_hz_of.get((_f["dir"], _rate_key(d), s))
+                    if hz is None:
+                        hz, basis = _expected_hz(d, s), "expected"
+                    if hz is None:
+                        break
+                    _got_s = _f["rows"] / hz
+                _sum_s += _got_s
+            else:
+                _signal_s = _sum_s
             # 🔴 ROWS AND NO RATE IS NOT A SILENT OMISSION. `_expected_hz` answers None for a stream
             # whose device configures no rate when `_recognised_model` finds no marker, so this arm
             # covers every UNRECOGNISED model and not one device. Both writes below sat under
@@ -4739,21 +4799,30 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
                 )
                 continue
             _span, _sbasis = (dev_span, "device") if dev_span else (span, "session")
+            # MORE SIGNAL THAN TIME IS NOT A COVERAGE. The rate or the span is wrong, and the figure cannot say
+            # which, so it is refused by name. A capped 1.00 would hide a loss. EACH FIGURE IS JUDGED ON ITS OWN
+            # SPAN: a session span that is too short says nothing about the device figure, nor the other way.
             if _span:
                 cov = round(_signal_s / _span, 2)
-                coverage[s] = cov
-                coverage_basis[s] = basis
-                span_basis[s] = _sbasis
+                if cov > 1:
+                    coverage_absent[s] = _above_100(cov)
+                else:
+                    coverage[s] = cov
+                    coverage_basis[s] = basis
+                    span_basis[s] = _sbasis
             # The session-span ratio is computed whenever the session span exists, INDEPENDENTLY of
             # whether the device's own span could be bounded — so the alert does not quietly depend on a
             # file carrying a device clock. `degraded` keys on this one, unchanged.
             if span:
                 scov = round(_signal_s / span, 2)
-                session_coverage[s] = scov
+                if scov > 1:
+                    session_coverage_absent[s] = _above_100(scov)
+                else:
+                    session_coverage[s] = scov
                 if scov < _DEGRADED_BELOW:
                     degraded.append(
                         # `:.0%`, not `int(scov * 100)`: the float product TRUNCATES, so 0.29 printed as 28 %.
-                        f"{name}:{s} {scov:.0%}" + ("" if basis == "measured" else " (rate assumed)")
+                        f"{name}:{s} {scov:.0%}" + (" (rate assumed)" if basis == "expected" else "")
                     )
         # SECONDS SINCE THIS DEVICE LAST WROTE, measured against the night's NEWEST write rather
         # than wall-clock now(). Two reasons: reading an old night back must not report every
@@ -4828,6 +4897,7 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
                 "coverage_absent": coverage_absent,
                 "span_basis": span_basis,
                 "session_coverage": session_coverage,
+                "session_coverage_absent": session_coverage_absent,
                 "span_sec": round(dev_span) if dev_span else None,
                 "stopped_early_s": stopped_early_s,
                 "session_end": (round(_cur_end) if (_cur_end is not None and span is not None) else None),
@@ -5060,6 +5130,7 @@ def qc_verdict(summary: dict, devices: list[dict], *, night_dir: str = "") -> di
         cov_session: dict[str, float] = {}
         cov_unknown: dict[str, float] = {}
         cov_none: dict[str, str] = {}
+        session_none: dict[str, str] = {}
         for _d in summary.get("devices") or []:
             _sb = _d.get("span_basis") or {}
             for _s, _c in (_d.get("coverage") or {}).items():
@@ -5075,6 +5146,8 @@ def qc_verdict(summary: dict, devices: list[dict], *, night_dir: str = "") -> di
             # verdict object alone must not have to infer an absence from a key that is not there (∅).
             for _s, _why in (_d.get("coverage_absent") or {}).items():
                 cov_none[f"{_d['name']}:{_s}"] = _why
+            for _s, _why in (_d.get("session_coverage_absent") or {}).items():
+                session_none[f"{_d['name']}:{_s}"] = _why
         # Heterogeneous by construction (lists, dicts and counts under one roof), so the value type
         # is annotated once HERE rather than narrowed at each of its readers. Without it mypy infers
         # a union carrying None and every `set(result["missing"])` downstream reads as a possible
@@ -5084,6 +5157,7 @@ def qc_verdict(summary: dict, devices: list[dict], *, night_dir: str = "") -> di
             "coverage_session_basis": cov_session,
             "coverage_basis_unknown": cov_unknown,
             "coverage_absent": cov_none,
+            "session_coverage_absent": session_none,
             "missing": list(summary.get("missing") or []),
             "degraded": list(summary.get("degraded") or []),
             "gaps_in_night": list(summary.get("gaps_in_night") or []),
