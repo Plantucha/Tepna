@@ -130,10 +130,10 @@ def test_seal_poller_refuses_on_a_bad_key_store_and_survives_a_failing_poll(tmp_
 
 @pytest.mark.parametrize("fault", ["key", "store", "card"])
 def test_a_read_or_write_fault_at_the_start_gets_a_new_try_at_each_poll(tmp_path, monkeypatch, caplog, fault):
-    """The disk fails two starts with one text and the third with another one, and then it works."""
+    """The disk fails two starts with one text and two with another one, and then it works."""
     keys = tmp_path / "keys"
     capture.sealbox.load_or_create_signing_key(str(keys))
-    left = ["EIO", "EIO", "ESTALE"]
+    left = ["EIO", "EIO", "ESTALE", "ESTALE"]
     slept = []
     real_open, real_write = open, capture.sealbox.write_card
 
@@ -153,7 +153,7 @@ def test_a_read_or_write_fault_at_the_start_gets_a_new_try_at_each_poll(tmp_path
     async def sleep(sec):
         slept.append(sec)
         seen.append(dict(capture.STATUS["seal"]))
-        if len(slept) == 4:
+        if len(slept) == 5:
             capture._STOP.set()
 
     monkeypatch.setattr(capture.sealbox, "open", failing_open, raising=False)
@@ -164,7 +164,7 @@ def test_a_read_or_write_fault_at_the_start_gets_a_new_try_at_each_poll(tmp_path
     with caplog.at_level("WARNING"):
         _run(capture.seal_poller({"seal": {"enabled": True, "poll_sec": 60}}, str(tmp_path)))
     capture._STOP.clear()
-    assert slept == [60.0] * 4 and [s["armed"] for s in seen] == [False, False, False, True]
+    assert slept == [60.0] * 5 and [s["armed"] for s in seen] == [False] * 4 + [True]
     assert "EIO" in seen[0]["error"] and seen[0]["error"].endswith("; a new try comes every 60 s")
     said = [r.getMessage() for r in caplog.records if "NOT ARMED" in r.getMessage()]
     assert len(said) == 2 and "EIO" in said[0] and "ESTALE" in said[1], "one line for each fault"
