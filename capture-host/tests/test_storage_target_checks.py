@@ -23,6 +23,7 @@ import storage_targets as st  # noqa: E402
 
 HOST = "nas.example"
 MP = "/srv/tepna/archive"
+NO_KEY = " — ssh did not name the host key"
 RSYNC = {"protocol": "rsync", "host": HOST, "user": "tepna", "share": "/vol/tepna"}
 NFS = {"protocol": "nfs", "host": HOST, "share": "/vol/tepna", "mountpoint": MP}
 SMB = {"protocol": "smb", "host": HOST, "share": "tepna", "mountpoint": MP}
@@ -215,12 +216,13 @@ def test_the_text_of_the_remote_stays_in_the_answer_for_exit_1(monkeypatch):
     _answers(monkeypatch, [(0, "rsync 3.2.7"), (1, "This account is restricted.\n")])
     assert _run(st.test_target(st.validate(RSYNC))) == {
         "ok": False,
-        "detail": "connected, but /vol/tepna is not a directory there — the remote said: This account is restricted.",
+        "detail": "connected, but /vol/tepna is not a directory there — the remote said: This account is restricted."
+        + NO_KEY,
     }
     _answers(monkeypatch, [(0, "rsync 3.2.7"), (1, " \n")])
     assert _run(st.test_target(st.validate(RSYNC))) == {
         "ok": False,
-        "detail": "connected, but /vol/tepna is not a directory there",
+        "detail": "connected, but /vol/tepna is not a directory there" + NO_KEY,
     }
 
 
@@ -236,7 +238,7 @@ def test_the_answer_holds_the_last_400_characters_of_the_output(monkeypatch):
     _answers(monkeypatch, [(5, long)])
     assert _run(st.test_target(st.validate(RSYNC)))["detail"] == "b" * 400
     _answers(monkeypatch, [(0, "rsync 3.2.7"), (1, long)])
-    assert _run(st.test_target(st.validate(RSYNC)))["detail"].endswith(" — the remote said: " + "b" * 400)
+    assert _run(st.test_target(st.validate(RSYNC)))["detail"].endswith(" — the remote said: " + "b" * 400 + NO_KEY)
     _answers(monkeypatch, [(0, "rsync 3.2.7"), (255, long)])
     assert _run(st.test_target(st.validate(RSYNC)))["detail"] == "b" * 400
 
@@ -309,7 +311,8 @@ def test_the_ssh_probe_gets_an_ipv6_host_with_no_brackets(monkeypatch):
     assert calls[1][-5:] == ["--", "tepna@2001:db8::1", "test", "-d", "/vol/tepna"]
     assert res == {
         "ok": True,
-        "detail": "tepna@[2001:db8::1]:/vol/tepna is reachable and is a directory there — no write was attempted",
+        "detail": "tepna@[2001:db8::1]:/vol/tepna is reachable and is a directory there — no write was attempted"
+        + NO_KEY,
     }
     assert "tepna@[2001:db8::1]:/vol/tepna/" in " ".join(st.rsync_argv("/srv/x", target)), "rsync keeps the brackets"
 
