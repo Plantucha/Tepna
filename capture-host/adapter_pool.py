@@ -75,18 +75,16 @@ def assign(devices, pool, prior=None, reserved_pool=(), movable=None):
     # on this box that happens constantly. So balance arrives without anyone deliberately dropping a
     # link. `None` means "move nobody who has a home", which is the conservative default.
     freeable = {d for d in (movable or ())}
-    out, load = {}, {a: 0 for a in usable}
+    out = {}
     for dev in sorted(devices or []):
         home = prior.get(dev)
-        if home in load and dev not in freeable:
+        if home in usable and dev not in freeable:
             out[dev] = home
-            load[home] += 1
     for dev in sorted(devices or []):
         if dev in out:
             continue
-        target = min(usable, key=lambda a: (load[a], a))
-        out[dev] = target
-        load[target] += 1
+        # The radio with the fewest devices so far, then the lowest address.
+        out[dev] = min(usable, key=lambda a: (list(out.values()).count(a), a))
     return out
 
 

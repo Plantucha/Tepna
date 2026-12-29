@@ -371,3 +371,23 @@ def test_the_report_states_the_limit_of_the_stamp():
     txt = adapter_ab.render(adapter_ab.compare(_A, _B))
     assert "The stamp names the radio of the box when each LINK file opened." in txt
     assert "a change of adapter after that, is not in it." in txt
+
+
+def test_each_difference_of_a_row_comes_from_its_own_field_with_two_decimals():
+    a = _profile("2026-07-25", "A", {"H10": _cells(-70.0, -80.0)})
+    b = _profile(
+        "2026-07-26",
+        "B",
+        {"H10": {"rssi_median": -66.004, "rssi_p10": -79.0, "frac_below_85": 0.25, "reconnects_per_h": 1.0}},
+    )
+    (row,) = adapter_ab.compare(a, b)["rows"]
+    assert {k: v for k, v in row.items() if k.startswith("d_")} == {
+        "d_rssi_median": 4.0,
+        "d_rssi_p10": 1.0,
+        "d_frac_below_85": 0.12,
+        "d_reconnects_per_h": -0.5,
+    }
+
+
+def test_the_name_of_a_radio_is_all_text_after_the_first_equals_sign():
+    assert adapter_ab._radios({"adapter": ["adapter=AA=01 hci=hci0"]}) == {"AA=01"}
