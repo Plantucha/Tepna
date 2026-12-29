@@ -68143,6 +68143,13 @@
 
       /* A night with a flow file only: the same fact leaves out the mask-on time and each pressure number. */
       var bareText = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+      var untimed = [0, 1, 2].map((many) => {
+        var evs = [{ type: 'CA', tMs: T0 + 600000, durSec: 12 }];
+        for (var i = 0; i < many; i++) evs.push({ type: 'OA', tMs: null, durSec: 12 });
+        var x = night([ses(0, 2, { events: evs, nEvents: evs.length })]);
+        return (/\d+ events? ha(s|ve) no time, so no bar shows (it|them)\./.exec(bareText(P.pages.eventsPage(P.nightOf(x), [x], T0).evCards)) || [null])[0];
+      });
+      T.eq('an event with no time has no bar, and the chart says how many there are', untimed, [null, '1 event has no time, so no bar shows it.', '2 events have no time, so no bar shows them.']);
       var flow = night([ses(0, 2, { nEvents: null, leakRuns: null, leakRunsReason: 'no-leak-lane', maskOnSpans: null })], {
         usageHours: null,
         usageReason: 'no-pressure-channel',
