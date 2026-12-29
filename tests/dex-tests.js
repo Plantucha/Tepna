@@ -216502,6 +216502,11 @@
       T.eq('2 · a time that is not known moves nothing', (a.TL.setTime(NaN), a.TL.time()), 3);
       T.eq('3 · the clock has the date of the file, or the time from the start', [a.D.clock(Date.UTC(2026, 0, 1, 22, 0, 0), 90, true), a.D.clock(null, 90, true)].join(), '22:01:30,0:01:30');
       T.eq('3 · a clock of 0 ms is a clock', a.D.clock(0, 60, false), '00:01');
+      /* A start with a part of a second: the ruler asks for 5399.3 s, and that is a full clock hour. */
+      var PART = (c) => app(c).D.clock(Date.UTC(2026, 0, 1, 22, 30, 0, 700), 5399.3, false),
+        ROUNDS = 'Math.round(t0Ms / 1000 + Math.max(0, sec)) * 1000';
+      T.eq('3 · a start with a part of a second keeps the full hour on the ruler', PART(src), '00:00');
+      T.ok('3 · PLANT · the seconds rounded alone give the minute before', src.indexOf(ROUNDS) > 0 && PART(src.replace(ROUNDS, 't0Ms + Math.max(0, Math.round(sec)) * 1000')) === '23:59');
       T.eq(
         '4 · the counts row leaves out a count of 0 and a count that is absent',
         a.D.counts('Counts', [
