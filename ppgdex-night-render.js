@@ -741,7 +741,7 @@
       moved = ruled.filter((f) => f.st.trendLabel !== 'stable'),
       still = ruled.length - moved.length;
     const way = (f) => `${named(f)} went ${f.st.tau > 0 ? 'up' : 'down'}`;
-    const p = (f) => (f.st.p > 0 ? `p = ${f.st.p}` : 'p < 0.001').replace('<', '&lt;');
+    const p = (f) => (f.st.p > 0 ? `p = ${f.st.p}` : 'p &lt; 0.001');
     const noTrend = absent(x, ruled, 4, 'trend');
     const trend = !ruled.length
       ? (noTrend.held && noTrend.text) || 'A trend needs four recordings with a value.'
