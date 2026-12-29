@@ -17,6 +17,7 @@ import json
 import os
 import re
 import struct
+import itertools
 import sys
 
 import pytest
@@ -32,6 +33,14 @@ def _fresh_session():
     o2ring.SESSION.reset()
     yield
     o2ring.SESSION.reset()
+
+
+@pytest.fixture(autouse=True)
+def _a_clock_that_moves_on_at_each_look(monkeypatch):
+    """The login waits up to 90 s for a hello. A fake ring answers at once, so a wait only occurs when the
+    reader is broken, and the test must then fail in a moment and not after 90 s."""
+    real, looks = o2ring.time.time, itertools.count()
+    monkeypatch.setattr(o2ring.time, "time", lambda: real() + 0.004 * next(looks))
 
 
 class FakeDev:
@@ -203,15 +212,37 @@ def test_encode_too_long_raises():
         o2ring.encode(0x01, b"\x00" * 56)
 
 
-def test_decode_short_body_returns_none_op():
-    rep = bytes([4, 1, 2, 3]).ljust(64, b"\x00")
-    assert o2ring.decode(rep)["op"] is None
+def _content(report):
+    """The reply with no length byte and no padding: what `read_reply` gives to `decode`."""
+    return report[1 : 1 + report[0]]
 
 
 def test_decode_full_frame():
-    msg = o2ring.decode(reply(o2ring.OP_GET_INFO, b"\xaa\xbb"))
+    msg = o2ring.decode(_content(reply(o2ring.OP_GET_INFO, b"\xaa\xbb")))
     assert msg["op"] == o2ring.OP_GET_INFO
     assert msg["payload"] == b"\xaa\xbb"
+    assert "fault" not in msg
+
+
+def test_a_reply_that_a_real_ring_sent_passes_every_check():
+    hello = bytes.fromhex("a5e01f0100000034")
+    assert o2ring.reply_fault(hello) is None
+    assert o2ring.decode(hello) == {"magic": 0xA5, "op": 0xE0, "flag": 1, "seq": 0, "payload": b""}
+
+
+def test_each_damaged_reply_is_named():
+    good = _content(reply(o2ring.OP_FILE_DATA, b"\x61\x3c\x01"))
+    assert o2ring.reply_fault(good) is None
+    assert o2ring.reply_fault(good + b"\x00") is None, "bytes behind the check byte are not a fault"
+    assert o2ring.reply_fault(good[:6]) == "6 byte(s) are too few for a header"
+    assert o2ring.reply_fault(good[:7]) == "the reply states 11 bytes and holds 7"
+    assert o2ring.reply_fault(good[:-1]) == "the reply states 11 bytes and holds 10"
+    assert o2ring.reply_fault(good[:6] + b"\x01" + good[7:]) == "the reply states 267 bytes and holds 11"
+    swapped = good[:1] + bytes([good[1] ^ 1]) + good[2:]
+    assert o2ring.reply_fault(swapped) == "the inverted command byte does not match the command byte"
+    for i in (0, 3, 4, 7, 8, 9, 10):
+        bad = good[:i] + bytes([good[i] ^ 1]) + good[i + 1 :]
+        assert o2ring.decode(bad) == {"op": None, "fault": "the check byte is wrong"}, i
 
 
 def test_auth_reproduces_captured_aa_variant():
@@ -469,6 +500,63 @@ def test_read_reply_reassembles_multi_report_frame():
     dev = FakeDev(_frame_reports(o2ring.OP_FILE_DATA, payload))
     msg = o2ring.read_reply(dev, want_op=o2ring.OP_FILE_DATA)
     assert msg["payload"] == payload
+
+
+class _Timed(FakeDev):
+    """A device that keeps the timeout of each read."""
+
+    def read(self, size, timeout_ms=0):
+        self.waits = [*getattr(self, "waits", []), timeout_ms]
+        return super().read(size, timeout_ms)
+
+
+def test_read_reply_waits_2_s_twelve_times_and_passes_the_time_of_its_caller():
+    silent = _Timed()
+    assert o2ring.read_reply(silent) is None
+    assert silent.waits == [2000] * 12
+    long = _Timed(_frame_reports(o2ring.OP_FILE_DATA, bytes(100)))
+    assert o2ring.read_reply(long, timeout_ms=30)["payload"] == bytes(100)
+    assert long.waits == [30, 30]
+
+
+def test_read_reply_goes_on_after_a_read_with_nothing():
+    dev = FakeDev([b"", reply(o2ring.OP_HELLO)])
+    assert o2ring.read_reply(dev, tries=2)["op"] == o2ring.OP_HELLO
+
+
+def test_read_reply_steps_over_a_marker_quietly_and_names_a_frame_with_no_payload(capsys):
+    """A short report and a report with another first byte are no frames. Seven bytes are a frame with no
+    check byte, and the tool says so."""
+    good = reply(o2ring.OP_HELLO)
+    short = (bytes([6]) + good[1:7]).ljust(64, b"\x00")
+    status = (bytes([8, 171]) + good[2:9]).ljust(64, b"\x00")
+    assert o2ring.read_reply(FakeDev([short, status, good]))["op"] == o2ring.OP_HELLO
+    assert capsys.readouterr().out == ""
+    bare = (bytes([7]) + good[1:8]).ljust(64, b"\x00")
+    assert o2ring.read_reply(FakeDev([bare, good]))["op"] == o2ring.OP_HELLO
+    assert capsys.readouterr().out == "  a reply of the ring was refused: the reply states 8 bytes and holds 7\n"
+
+
+def test_read_reply_takes_both_first_bytes_of_a_frame():
+    body = bytes([0xAA]) + _content(reply(o2ring.OP_HELLO))[1:7]
+    other = (bytes([8]) + body + bytes([o2ring.crc8_smbus(body)])).ljust(64, b"\x00")
+    assert o2ring.read_reply(FakeDev([other]))["magic"] == 0xAA
+
+
+def test_read_reply_refuses_a_long_frame_whose_next_report_is_absent(capsys):
+    first = _frame_reports(o2ring.OP_FILE_DATA, bytes(100))[0]
+    assert o2ring.read_reply(FakeDev([first]), tries=1) is None
+    assert capsys.readouterr().out == "  a reply of the ring was refused: the reply states 108 bytes and holds 63\n"
+
+
+def test_read_reply_refuses_a_damaged_frame_and_reads_the_next(capsys):
+    """THE DEFECT: the tool read past the check byte, so a changed SpO₂ byte went into the saved file."""
+    good = reply(o2ring.OP_FILE_DATA, b"\x61\x3c\x01")
+    bad = good[:8] + bytes([good[8] ^ 0x08]) + good[9:]
+    msg = o2ring.read_reply(FakeDev([bad, good]), want_op=o2ring.OP_FILE_DATA)
+    assert msg["payload"] == b"\x61\x3c\x01"
+    assert capsys.readouterr().out == "  a reply of the ring was refused: the check byte is wrong\n"
+    assert o2ring.read_reply(FakeDev([bad]), want_op=o2ring.OP_FILE_DATA, tries=3) is None
 
 
 def test_read_reply_decrypts_when_keyed():
@@ -824,6 +912,13 @@ def test_emit_csv_with_and_without_trailer(tmp_path, capsys):
     p2.write_bytes(b"\x00" * 10 + b"\x5f\x3c\x00")
     o2ring._emit_csv(str(p2))
     assert (tmp_path / "20260830132000_b.csv").exists()
+
+
+def test_emit_csv_prints_the_notes_on_the_end_of_the_file(tmp_path, capsys):
+    p = tmp_path / "ring.dat"
+    p.write_bytes(b"\x00" * 10 + b"\x5f\x3c\x00" + b"\xff\xff\x00" + b"\x5e\x3c\x00")
+    o2ring._emit_csv(str(p))
+    assert "\n  WARNING: 1 record(s) after the end marker" in capsys.readouterr().out
 
 
 def test_emit_csv_cuts_only_the_last_suffix_of_the_name(tmp_path):
