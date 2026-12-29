@@ -92,6 +92,9 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
   # ── reuse (identical tree): skip the heavy jobs when the merge queue already tested this tree green ──
   # tools/ci-tree-reuse.mjs holds the rule and its evidence (board #9312, #9314, #9407). A push to main only;
@@ -108,7 +111,7 @@ jobs:
     outputs:
       reused: ${{ steps.pick.outputs.reused }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             tools/ci-tree-reuse.mjs
@@ -136,13 +139,13 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The build-first step reads the base of the change, the first parent of this merge commit.
           # The default depth of 1 leaves it out, and the step then refuses each PR that leaves
           # `provenance/<App>.json` to the regeneration pass (#8466).
           fetch-depth: 2
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
       - name: Build every generated tree from source, and refuse a stale provenance fragment (GENERATED-OUT-OF-PRS stage 1)
@@ -164,7 +167,7 @@ jobs:
       # shallow clone it would see one commit, find nothing, and report green forever.
       # `filter: blob:none` keeps every commit and every tree, and leaves out the old file contents. Git
       # fetches the few old files that a step reads. The full checkout was 64 s of this job (2026-12-23).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
@@ -175,7 +178,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: bash tools/fetch-compared-trees.sh origin/main "$PR_BASE_SHA" "$PR_HEAD_SHA"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
       # THE load-bearing check for sharding: prove the 6 shards partition the suite, so no
