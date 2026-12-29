@@ -71637,7 +71637,7 @@
       }
       var mk = function () {
         var rig = _dropRig(),
-          st = { shown: null, chip: null, err: '', review: null, rig: rig };
+          st = { shown: null, chip: null, err: '', review: null, pages: null, cls: {}, load: 0, rig: rig };
         st.api = new Function(
           '$',
           'document',
@@ -71654,7 +71654,7 @@
             'function clearAlertsExceptInfo() {}\n' +
             'function glucoClearReview() { st.review = null; }\nfunction glucoRenderReview() { st.review = "shown"; }\n' +
             'function analyzeWithProfile(p) { if (p.id === "hollow") throw new Error("no reading"); return { id: p.id, nReadings: 1, events: [] }; }\n' +
-            'function renderAll(r) { st.shown = r.id; }\n' +
+            'function renderAll(r) { st.shown = st.pages = r.id; }\n' +
             ['loadCSV', 'genSynthetic', 'runPipeline', 'resetAll']
               .map(function (n) {
                 return _appSlice(T, src, n);
@@ -71664,7 +71664,18 @@
         )(
           rig.el,
           {
-            body: Object.assign(rig.el('body'), { dataset: {} }),
+            body: Object.assign(rig.el('body'), {
+              dataset: {},
+              classList: {
+                add: function (c) {
+                  st.cls[c] = 1;
+                  if (c === 'is-loading') st.load++;
+                },
+                remove: function (c) {
+                  delete st.cls[c];
+                }
+              }
+            }),
             getElementById: rig.el,
             querySelectorAll: function () {
               return [];
@@ -71673,9 +71684,17 @@
           {
             DexPatientGen: 1,
             SYNTH: 1,
+            GluPages: {
+              clear: function () {
+                st.pages = null;
+              },
+              review: function (rec) {
+                st.pages = 'review ' + rec.startEpochMs;
+              }
+            },
             GlucoDex: {
               loadOwnExport: function () {
-                return { ok: true };
+                return { ok: true, recording: { startEpochMs: 7 } };
               }
             }
           },
@@ -71768,6 +71787,52 @@
       s.api.clear();
       r.end('slow.csv');
       T.eq('after Clear all an older read shows nothing', s.shown + ' ' + s.chip, 'null null');
+
+      /* The faults of the second reader (board #31284, #31285). */
+      var OWN = '{"schema":{"name":"ganglior.node-export"}}';
+      s = mk();
+      r = s.rig;
+      s.api.load(r.file('a.csv', 'a'));
+      r.end('a.csv');
+      T.eq('a load ends with no loading state', s.load + ' ' + !!s.cls['is-loading'] + ' ' + !!s.cls['has-data'], '1 false true');
+      s.api.load(r.file('own.json', OWN));
+      r.end('own.json');
+      T.eq('a review after a record leaves no page of the record', s.review + ' | ' + s.pages + ' | ' + s.chip, 'shown | review 7 | own.json');
+      s.api.load(r.file('bad.csv', 'bad'));
+      r.end('bad.csv');
+      T.eq('a file that is refused leaves the review on the page', s.review + ' | ' + s.pages, 'shown | review 7');
+      s.api.load(r.file('b.csv', 'b'));
+      r.end('b.csv');
+      T.eq('a record after a review takes the page', s.review + ' | ' + s.pages + ' | ' + s.chip, 'null | b | b.csv');
+      s.api.load(r.file('own.json', OWN));
+      r.end('own.json');
+      s.api.demo();
+      r.tick();
+      T.eq('a synthetic record after a review takes the page', s.review + ' | ' + s.pages, 'null | demo');
+      s.api.clear();
+      T.eq('Clear all clears the pages', s.pages + ' ' + !!s.cls['has-data'], 'null false');
+      s.api.load(r.file('own.json', OWN));
+      r.end('own.json');
+      s.api.clear();
+      T.eq('Clear all after a review leaves no review card', s.review + ' ' + s.pages, 'null null');
+      s.api.load(r.file('h.csv', 'hollow'));
+      r.end('h.csv');
+      T.eq('a record that the analysis refuses ends the loading state too', !!s.cls['is-loading'], false);
+
+      /* The line of the ECGDex file names the year, as before the new date form (board #31289). */
+      var rigE = _dropRig(),
+        errE = '';
+      new Function('$', 'UI', 'FileReader', 'showErr', 'showOK', 'var RESULT = null, ECGJSON = null, FUSION = null;\n' + _appSlice(T, src, 'loadECGJSON') + '\nreturn loadECGJSON;')(
+        rigE.el,
+        env.GLUUI,
+        rigE.Reader,
+        function (m) {
+          errE = m;
+        },
+        function () {}
+      )(rigE.file('ecg.json', JSON.stringify({ schema: { node: 'ECGDex', version: '2.1' }, recording: { startEpochMs: Date.UTC(2026, 4, 21, 23, 0) } })));
+      rigE.end('ecg.json');
+      T.eq('the line of the ECGDex file gives the day and the year', errE + rigE.el('ecgJsonStatus').textContent, '✅ schema 2.1 · Thu 21 May 2026');
     });
 
     /* X1 to X3 (Tern #24204): the export of a frame-file night. */
@@ -219064,7 +219129,11 @@
         T.ok('10 · no meal: the cards say so', /you entered no meal/.test(text(C.els.glMeals.innerHTML)), '');
         T.ok('10 · no food log: the page says so, with no 0 in its place', /food/i.test(text(C.els.glFood.innerHTML)) && !/<b>0<\/b> ?g/.test(C.els.glFood.innerHTML), '');
         C.P.clear();
-        T.eq('10 · a cleared page holds nothing', ['glDays', 'glDayCards', 'glSwings', 'glMeals', 'glFood', 'glQuality'].map((id) => C.els[id].innerHTML).join(''), '');
+        T.eq(
+          '10 · a cleared page holds nothing',
+          ['glDays', 'glDayCards', 'glDayNear', 'glDayCharts', 'glDayTables', 'glSwings', 'glMeals', 'glFood', 'glQuality'].map((id) => C.els[id].innerHTML).join(''),
+          ''
+        );
 
         /* The words of the second reader (2026-12-29). Each leg was red on the page before the repair. */
         var foodC = text(draw(js, D.analyze(rec, null, { mealMarkers: [] }), []).els.glFood.innerHTML);
@@ -219130,6 +219199,118 @@
         );
         plant('a GMI with the strong name', "(days == null || days >= 14 ? 'GMI'", "(true ? 'GMI'", (p) => p.els.glDays.innerHTML.indexOf('[GMI (under 14 d)]') < 0);
         plant('a hole that is lost', 'if (reason) {', 'if (false) {', (p) => p.P.model(R).days[1].holes.filter((h) => h.reason === 'none' && h.a === 36000 && h.b === 46800).length === 0);
+
+        /* 14 · Each check runs on the page and then on a page with one planted fault. The plants are the ones of the second
+           reader (board #31284): the tests above let each of them pass. */
+        var tileOf = (h, name) => {
+          var x = String(h)
+            .split('<div class="ov-tile">')
+            .find(
+              (q) =>
+                text(q.split('class="ov-tl">')[1] || '')
+                  .trim()
+                  .indexOf(name) === 0
+            );
+          return x ? text(x).trim() : 'no such card';
+        };
+        var F14 = R.series.FLAG,
+          gF14 = R.series.gF.slice(),
+          gV14 = R.series.gV.slice();
+        for (var q14 = 3 * 288 + 40; q14 < 3 * 288 + 46; q14++) {
+          gF14[q14] = F14.BELOW;
+          gF14[q14 + 30] = F14.COMPRESSION;
+          gV14[q14 + 30] = 41;
+        }
+        var R14 = Object.assign({}, R, {
+            series: Object.assign({}, R.series, { gF: gF14, gV: gV14 }),
+            tir: Object.assign({}, R.tir, { tbr1: 2.1, tbr2: 1.3 }),
+            magRate: 77,
+            sd: 33,
+            nocturnalHypo: null,
+            nocturnalNightsCovered: null,
+            daily: R.daily.slice(1).map((d) => Object.assign({}, d, { tir: 12.3 })),
+            fusion: Object.assign({}, FU, { morph: { qtc: 455, qtcMethod: '<img src=y>' } }),
+            profile: {}
+          }),
+          d14 = (p) => p.P.model(R14).days[3];
+        T.ok('14 · control · the made-up result has four days, and one of them has no result', R.daily.length === 4 && R14.daily.length === 3, '');
+        var leg = function (what, good, from, to) {
+          T.ok('14 · ' + what, good(draw(js, R14, MEALS)), '');
+          var bad = js.replace(from, to);
+          T.ok('14 · PLANT · without it the leg is red · ' + what, bad !== js && !good(draw(bad, R14, MEALS)), bad === js ? 'no such text' : '');
+        };
+        leg('Time below range adds its two parts', (p) => /\b3\.4\b/.test(tileOf(p.els.glDays.innerHTML, 'Time below range')), "'Time Below', sum2(t.tbr1, t.tbr2)", "'Time Below', t.tbr1");
+        leg(
+          'a day with no result has a dashed place and no bar of 0',
+          (p) => (/<svg[^>]*aria-label="Time in range[^"]*"[\s\S]*?<\/svg>/.exec(p.els.glDays.innerHTML) || [''])[0].split('class="none"').length === 2,
+          'v: v == null ? null : v,',
+          'v: v == null ? 0 : v,'
+        );
+        leg('the QTc method of the file is escaped', (p) => p.els.glFood.innerHTML.indexOf('&lt;img src=y') > 0 && p.els.glFood.innerHTML.indexOf('<img src=y') < 0, 'esc(m.qtcMethod)', 'm.qtcMethod');
+        leg('a stretch of the word Low keeps its own reason', (p) => d14(p).holes.some((h) => h.reason === 'low' && h.a === 12000 && h.b === 13800), "[F.BELOW]: 'low'", "[F.BELOW]: 'none'");
+        leg(
+          '…and a row of All Days says so',
+          (p) => p.els.glDays.innerHTML.indexOf('the sensor said Low, with no number') > 0,
+          "low: 'the sensor said Low, with no number'",
+          "low: 'the sensor gave no reading'"
+        );
+        leg(
+          'a possible pressure low is left out, with its reason',
+          (p) => d14(p).holes.some((h) => h.reason === 'press' && h.a === 21000 && h.b === 22800) && !d14(p).pts.some((q) => q.v === 41),
+          "[F.COMPRESSION]: 'press', ",
+          ''
+        );
+        leg('Rate of change shows the rate', (p) => /\b77\b/.test(tileOf(p.els.glSwings.innerHTML, 'Rate of change')), "'MAG', g(R.magRate)", "'MAG', g(R.sd)");
+        leg(
+          'Time in range of one day is the value of that day',
+          (p) => /\b12\.3\b/.test(tileOf(p.els.glDayCards.innerHTML, 'Time in range')),
+          "'Time in Range', x && x.tir",
+          "'Time in Range', R.tir.tir"
+        );
+        leg(
+          'Lows at night has no 0 when no night has data',
+          (p) => /—/.test(tileOf(p.els.glDayCards.innerHTML, 'Lows at night')) && /no night with readings/.test(tileOf(p.els.glDayCards.innerHTML, 'Lows at night')),
+          "'Nocturnal hypo', R.nocturnalHypo ? lows.length : null",
+          "'Nocturnal hypo', lows.length"
+        );
+        leg('Clear all empties the tables of One Day', (p) => (p.P.clear(), p.els.glDayTables.innerHTML === ''), "'glDayTables', 'glSwings'", "'glSwings'");
+        leg(
+          'Fast rises names its three rules',
+          (p) => /45 mg\/dL or more/.test(tileOf(p.els.glDayCards.innerHTML, 'Fast rises')) && /starts below 160/.test(tileOf(p.els.glDayCards.innerHTML, 'Fast rises')),
+          ', starts below ${G().tick(160)}',
+          ''
+        );
+        env.GluDisp.set('mmol');
+        T.ok(
+          '14 · in mmol/L the rise rules use the factor of the app',
+          new RegExp((1 / D.MGDL_PER_MMOL).toFixed(2).replace('.', '\\.') + ' or more in a minute').test(tileOf(draw(js, R14, MEALS).els.glDayCards.innerHTML, 'Fast rises')),
+          ''
+        );
+        T.eq('14 · the pages type no unit factor', /18\.01[68]/.test(js), false);
+        env.GluDisp.set('mgdl');
+
+        /* 15 · An export that the reader opens in review holds a summary only (board #31284, GA-1). */
+        var REVIEW = ['glDayCards', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glQuality'],
+          v15 = draw(js, R, MEALS),
+          full15 = v15.els.glSwings.innerHTML;
+        v15.P.review({ startEpochMs: T0, spanMin: 4 * 1440 });
+        T.eq('15 · a review empties the pages of the earlier record', ['glDays', 'glDayNear', 'glDayCharts', 'glDayTables'].map((id) => v15.els[id].innerHTML).join(''), '');
+        T.eq('15 · each page with no data gives the reason', REVIEW.filter((id) => /holds a summary/.test(v15.els[id].innerHTML) && /class="card/.test(v15.els[id].innerHTML)).length, REVIEW.length);
+        T.eq('15 · the header gives the dates of the export', v15.els.glWhen.textContent, 'Mon 8 Jun – Thu 11 Jun 2026');
+        v15.P.review({ startEpochMs: T0 });
+        T.eq('15 · an export with no length gives its start', v15.els.glWhen.textContent, 'From Mon 8 Jun 2026');
+        v15.P.review(null);
+        T.ok('15 · an export with no date says so', v15.els.glWhen.textContent === '' && /no date/.test(v15.els.glCover.textContent), v15.els.glCover.textContent);
+        v15.P.render(R, { meals: MEALS });
+        T.eq('15 · a record after a review draws its pages again', v15.els.glSwings.innerHTML === full15 && v15.els.glNumNote.innerHTML === '', true);
+        v15.P.review({ startEpochMs: T0 });
+        v15.P.clear();
+        T.eq('15 · Clear all after a review leaves nothing', REVIEW.map((id) => v15.els[id].innerHTML).join('') + v15.els.glWhen.textContent + v15.els.glCover.textContent, '');
+        T.ok(
+          '15 · in a review the page hides the closed parts and the empty explorer',
+          /body\.grv-reviewing[^{]*\.gl-more[^{]*#glDayTl[^{]*\{\s*display:\s*none/.test((env.docs || {})['glucodex-workstation.css'] || ''),
+          ''
+        );
       } finally {
         env.GluDisp.set(UNIT);
       }

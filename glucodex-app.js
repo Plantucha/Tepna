@@ -81,9 +81,6 @@ import './glucodex-profile.js';
         var _txt = e.target.result;
         // SELF-INGEST: a GlucoDex ganglior.node-export among the input → review mode (a faithful VIEW of the
         // stored glucose summary, no recompute); a foreign export shows the redirect message.
-        try {
-          if (typeof glucoClearReview === 'function') glucoClearReview();
-        } catch (_gc) {}
         var _j = null;
         try {
           _j = JSON.parse(_txt);
@@ -91,6 +88,10 @@ import './glucodex-profile.js';
         if (_j && _j.schema && _j.schema.name === 'ganglior.node-export') {
           var _res = window.GlucoDex && typeof window.GlucoDex.loadOwnExport === 'function' ? window.GlucoDex.loadOwnExport(_j) : null;
           if (_res && _res.ok) {
+            // The page holds one record. The earlier one leaves each page, as with Clear all.
+            resetAll();
+            $('aInfo').classList.remove('show');
+            if (window.GluPages) window.GluPages.review(_res.recording);
             VIEW_SEQ = seq;
             showChip(file.name);
             if (typeof glucoRenderReview === 'function') glucoRenderReview(_res);
@@ -182,6 +183,7 @@ import './glucodex-profile.js';
         return;
       }
       RESULT = r;
+      glucoClearReview();
       if (fileName) showChip(fileName);
       // if a fusion JSON was already loaded, recompute against this recording
       if (ECGJSON) {
@@ -1192,7 +1194,7 @@ import './glucodex-profile.js';
       $('ecgJsonStatus').textContent =
         '✅ ' +
         (json.schema ? 'schema ' + json.schema.version : json.version ? 'v' + json.version : 'loaded') +
-        (json.recording && json.recording.startEpochMs ? ' · ' + UI.dayText(json.recording.startEpochMs) : '');
+        (json.recording && json.recording.startEpochMs ? ' · ' + UI.dayText(json.recording.startEpochMs) + ' ' + new Date(json.recording.startEpochMs).getUTCFullYear() : '');
       $('ecgJsonStatus').classList.add('ok');
       $('ecgJsonLoad').classList.add('loaded');
       if (RESULT) {
@@ -1701,6 +1703,7 @@ import './glucodex-profile.js';
     document.body.classList.remove('has-data');
     delete document.body.dataset.source;
     if (window.GluPages) window.GluPages.clear();
+    glucoClearReview();
     RESULT = null;
     ECGJSON = null;
     FUSION = null;

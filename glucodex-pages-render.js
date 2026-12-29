@@ -236,6 +236,7 @@
   let R = null,
     M = null,
     MEALS = [],
+    REV = null, // the "recording" block of an export in review
     SEL = 0,
     SEC = 43200,
     TOP = 0,
@@ -767,7 +768,9 @@
             'Excursions',
             R.excursions ? rises.length : null,
             '',
-            R.excursions ? `${G().tick(45)} ${G().label()} or more, ${G().isMmol() ? (1 / 18.016).toFixed(2) + ' or more in a minute' : '1 mg/dL a minute or faster'}` : 'no result in this record'
+            R.excursions
+              ? `${G().tick(45)} ${G().label()} or more, ${G().isMmol() ? (1 / global.GLUDSP.MGDL_PER_MMOL).toFixed(2) + ' or more in a minute' : '1 mg/dL a minute or faster'}, starts below ${G().tick(160)}`
+              : 'no result in this record'
           ],
           ['clock', 'Day covered', 'Coverage', x && x.coveragePct, '%', no || (x.coveragePct == null ? 'the time between readings is not known' : `${x.nMeasured} of ${x.coverageOf} readings`)]
         ])
@@ -1567,13 +1570,15 @@
     const a = $('glWhen'),
       b = $('glCover');
     if (!a || !b) return;
+    const y = (ms) => new Date(ms).getUTCFullYear(),
+      span = (from, to) => (dayName(from) === dayName(to) && y(from) === y(to) ? '' : dayName(from) + (y(from) === y(to) ? '' : ' ' + y(from)) + ' – ') + dayName(to) + ' ' + y(to);
     if (!R) {
-      a.textContent = '';
-      b.textContent = '';
+      const from = REV && fin(REV.startEpochMs) ? REV.startEpochMs : null,
+        to = from != null && REV.spanMin > 0 ? from + REV.spanMin * 60000 - 1 : null;
+      a.textContent = from == null ? '' : to == null ? 'From ' + dayName(from) + ' ' + y(from) : span(from, to);
+      b.textContent = !REV ? '' : from == null ? 'from an export with no date' : 'from an export';
       return;
     }
-    const y = (ms) => new Date(ms).getUTCFullYear(),
-      last = M.days[M.nd - 1].t;
     if (document.body.dataset.dx === 'day') {
       const d = M.days[SEL],
         rec = (d.pts.length * M.step) / 60,
@@ -1581,7 +1586,7 @@
       a.textContent = dayName(d.t) + ' ' + y(d.t);
       b.textContent = dur(rec) + ' recorded, ' + dur(gap) + ' with no value';
     } else {
-      a.textContent = (M.nd > 1 ? dayName(M.d0) + (y(M.d0) === y(last) ? '' : ' ' + y(M.d0)) + ' – ' : '') + dayName(last) + ' ' + y(last);
+      a.textContent = span(M.d0, M.days[M.nd - 1].t);
       b.textContent = (fin(R.activeMin) ? dur(R.activeMin) + ' recorded, ' : '') + gapText() + ' with no reading';
     }
   }
@@ -1613,6 +1618,8 @@
   /** Draws each page. A new record opens at its first day; a changed unit or a changed meal keeps the day and the time. */
   function render(r, o) {
     if (!r || !r.series || !r.series.N) return clear();
+    REV = null;
+    put($('glNumNote'), '');
     R = r;
     MEALS = ((o && o.meals) || [])
       .filter((m) => fin(m.minOfDay))
@@ -1635,11 +1642,25 @@
     }
     drawAll();
   }
+  /* An export holds the summary of a record, so these pages have nothing to draw. */
+  const IN_REVIEW = ['glDayCards', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glQuality'];
+  /** The state of a review: no record, the dates of the export, and the reason on each page with no data. */
+  function review(rec) {
+    clear();
+    REV = rec || {};
+    for (const id of IN_REVIEW)
+      put(
+        $(id),
+        '<div class="card gl-card"><p>This file is an export. It holds a summary of the record and not each reading. The summary is on All Days. To see this page, open the glucose file.</p></div>'
+      );
+    head();
+  }
   function clear() {
     R = null;
+    REV = null;
     M = null;
     T0 = null;
-    for (const id of ['glDays', 'glDayCards', 'glDayNear', 'glDayCharts', 'glDayTables', 'glSwings', 'glMeals', 'glFood', 'glQuality']) put($(id), '');
+    for (const id of ['glDays', 'glDayCards', 'glDayNear', 'glDayCharts', 'glDayTables', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glQuality']) put($(id), '');
     head();
   }
 
@@ -1681,5 +1702,5 @@
     });
   }
 
-  global.GluPages = { render, clear, model, select, shown };
+  global.GluPages = { render, review, clear, model, select, shown };
 })(typeof window !== 'undefined' ? window : globalThis);

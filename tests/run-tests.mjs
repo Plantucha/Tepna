@@ -3307,6 +3307,7 @@ function readDocs() {
     'dex-badges.css',
     'dex-ui.css',
     'ecgdex-workstation.css',
+    'glucodex-workstation.css',
     'dex-ui-render.js',
     'ecgdex-night-render.js',
     'ecgdex-hrv-render.js',

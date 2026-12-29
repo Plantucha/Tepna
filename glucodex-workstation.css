@@ -99,6 +99,8 @@ body.light .unit-btn.on { color: #fff; }
 #glDayTl .tl-word[title="high"] { background: var(--amber); }
 
 /* ── A block of the earlier page, in a closed part of its new page ── */
+/* An export in review holds no reading, so these parts have nothing to show. */
+body.grv-reviewing main .gl-more, body.grv-reviewing #glDayTl { display: none; }
 .gl-more { margin: 14px 0 6px; }
 main .gl-more.how { max-width: none; font-size: 12px; }
 main .gl-more > summary { width: auto; white-space: normal; }
@@ -149,4 +151,10 @@ body.dx-paper .gl-g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gl-rows .tl-cur, #glDayTl .tl-cur { bottom: 30px; }
 main a:not([class]), main a:not([class]):visited { color: var(--teal); }
 /* The Profile page is a little smaller on paper, so the foot of the page needs no sheet of its own. */
-body.dx-paper #dexProfilePanel { zoom: .84; }
+/* The report must hold on A4 and on US Letter, which is 18 mm shorter. */
+body.dx-paper #dexProfilePanel { zoom: .79; }
+body.dx-paper .dx-foot { display: none; }
+body.dx-paper main .gl-more > .gl-block { margin-top: 4px; zoom: .92; }
+body.dx-paper main .gl-more .card { padding-top: 11px; padding-bottom: 9px; margin-bottom: 8px; }
+body.dx-paper main .gl-more .section-title { margin-top: 8px; margin-bottom: 8px; }
+body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
