@@ -1541,3 +1541,11 @@ def test_refuses_hands_over_the_arguments():
 @pytest.mark.parametrize("probe", [p1, p3])
 def test_the_help_names_replace(capsys, probe):
     assert "write over an existing result file" in _help(capsys, probe.main)
+
+
+def test_a_label_loses_a_serial_number_in_lower_case_also_and_keeps_a_model_number():
+    assert box.label("Polar H10 0123abcd") == "Polar H10"  # a made-up serial number, lower case
+    assert box.label("Polar H10 0123ABCD") == "Polar H10"  # the control, upper case as before
+    assert box.label("  Polar H10 0a1B2c  ") == "Polar H10"
+    assert box.label("Ring 1234") == "Ring 1234"  # 4 digits can be a model number
+    assert box.label("Ring 12345") == "Ring 12345"  # the limit is 6
