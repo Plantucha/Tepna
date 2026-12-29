@@ -896,9 +896,10 @@ const MOBILE_OVERFLOW_BASELINE = [];
    records. The floor below is the anti-vacuity proof — a run that measured fewer bars than that
    constrained nothing. */
 const MOBILE_BAR_MAX_PX = 96;
-/* 5, and not 7: ECGDex and PpgDex keep their exports in a menu, so they dock no bar. `shellCensus` opens each menu. */
+/* 5, and not 7: ECGDex, PpgDex and CPAPDex keep their exports in a menu, so they dock no bar. EEGDex has such
+   a menu too. `shellCensus` opens each menu. */
 const MOBILE_BAR_SEEN_FLOOR = 5;
-const MOBILE_SHELL_SEEN_FLOOR = 1;
+const MOBILE_SHELL_SEEN_FLOOR = 4;
 const MOBILE_SHELL_INK_FLOOR = 500;
 /* WAIT FOR THE BAR, NEVER FOR A FIXED SPAN. The first form of this leg clicked `#genBtn` and slept
    1500 ms. The rig drew all 7 bars inside that span and the CI runner drew 6, so the leg reded on
@@ -981,7 +982,12 @@ async function printCensus(page, reducedMotion = null) {
   });
   /* The scale is read at once: the observer corrects it after the size changes here, and a real print gives it no time. */
   await page.evaluate(() => {
+    /* A block that stands after its page on the screen prints after the own blocks of that page. */
+    const loose = [...document.querySelectorAll('main [data-view]')].filter((e) => !e.closest('.dx-page') && !e.querySelector('[data-view]')),
+      ends = [...document.querySelectorAll('main .dx-page')].map((s) => [s, s.lastElementChild]);
+    const behind = new Map(loose.map((e) => [e, ends.filter(([s]) => s.compareDocumentPosition(e) & 4)]));
     window.dispatchEvent(new Event('beforeprint'));
+    window.__printEarly = loose.filter((e) => behind.get(e).some(([s, end]) => s.contains(e) && !(end.compareDocumentPosition(e) & 4))).map((e) => e.id || `${e.className} ${e.dataset.view}`);
     window.__printK = [...document.querySelectorAll('main svg.dx-fit')].map((s) => [s, parseFloat(s.style.getPropertyValue('--k'))]);
     window.__printH = [...document.querySelectorAll('main canvas')].map((c) => [c, c.getBoundingClientRect().height, c.getBoundingClientRect().width]);
   });
@@ -991,7 +997,7 @@ async function printCensus(page, reducedMotion = null) {
     const main = document.querySelector('main'),
       drawn = (e) => e.getClientRects().length > 0,
       right = main.getBoundingClientRect().right + 1,
-      out = [];
+      out = window.__printEarly.map((n) => `${n} prints before the blocks of its page, and it stands after them on the screen`);
     for (const e of main.querySelectorAll('[data-view]'))
       if (!e.matches('.dx-page') && !e.querySelector('[data-view]') && e.matches('.card, :has(.card, .ov-tile, svg, table), #nightNotes') && drawn(e) && !e.closest('.dx-page'))
         out.push(`${e.id || e.className} prints outside each page`);
@@ -1024,9 +1030,12 @@ async function printCensus(page, reducedMotion = null) {
       if (seen !== Array.from({ length: cols - 1 }, (_, i) => i + 1).join() || parts.some((p) => p.rows[0].cells.length > max + 1 || p.rows[1].cells[0].textContent !== '0' || p.rows.length !== 3))
         out.push(`the table of the nights prints the columns ${seen}`);
     }
-    return { out, charts: window.__printK.length };
+    /* CPAPDex writes its labels as page text over a chart, so no chart of it has a scale to measure. Such an
+       app passes only when a chart prints and no chart holds letters. */
+    const plain = [...main.querySelectorAll('.dx-page svg:not(.ic)')].filter(drawn);
+    return { out, charts: window.__printK.length, plain: plain.length, letters: plain.filter((v) => v.querySelector('text')).length };
   });
-  if (!r.charts) faults.push('no chart to measure in the print');
+  if (!r.charts && (!r.plain || r.letters)) faults.push(`no chart to measure in the print: ${r.plain} chart(s) print, and ${r.letters} of them hold letters`);
   faults.push(...new Set(r.out));
   await page.emulateMedia({ media: null, reducedMotion: null });
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
@@ -1172,12 +1181,12 @@ async function gateMobileViewport() {
         /* POPULATE, THEN MEASURE. `#genBtn` draws the synthetic night most apps ship, and EEGDex names
            the same button `#egDemo`; a page without either is named in the absent list below rather than skipped. */
         const populated = await page.evaluate(() => {
-          const g = document.querySelector('#genBtn, #egDemo');
+          const g = document.querySelector('#genBtn, #egDemo, #demoBtn');
           if (!g) return false;
           g.click();
           return true;
         });
-        if (!populated) barWhy = 'it ships no #genBtn to draw a synthetic night';
+        if (!populated) barWhy = 'it ships no #genBtn or #demoBtn to draw a synthetic night';
         const menu = await page.evaluate(() => !!document.querySelector('a[data-page]'));
         if (menu) {
           shell = await shellCensus(page);
