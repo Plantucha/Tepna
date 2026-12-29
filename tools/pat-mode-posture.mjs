@@ -124,20 +124,18 @@ export function parseAcc(text) {
 }
 
 /* ── posture class from a gravity vector ──────────────────────────────────────────────────────────
-   BYTE-FOR-BYTE the fixed-threshold, Z-first scheme of `motiondex-dsp.js classifyGravity` (which
-   itself mirrors ECGDex `_posture` and PPGDex `_posturePPG` — three siblings reading the same torso
-   ACC). gz > 0 ⇒ SUPINE (owner-confirmed on a real night, chest Z +973 mg; POSTURE-SIGN-AND-NADIR-
+   The fixed-threshold, Z-first scheme of `motiondex-dsp.js postureOf` for the H10 on its strap, the one
+   device this tool reads (the `_ACC` sibling of an H10 ECG file). X is the long axis of the body, so
+   |x| ≥ 0.55 is upright in both signs and the rest is lateral, with no left or right. gz > 0 ⇒ SUPINE (owner-confirmed on a real night, chest Z +973 mg; POSTURE-SIGN-AND-NADIR-
    LABELS 2026-07-20). MotionDex is a browser IIFE, not importable here; the selftest plants the
    documented cases so a drift between the copies reds. */
 export function classifyGravity(gx, gy, gz) {
   const mag = Math.sqrt(gx * gx + gy * gy + gz * gz);
   if (!(mag > 0.4) || mag > 2.0) return 'unknown';
   const ux = gx / mag;
-  const uy = gy / mag;
   const uz = gz / mag;
   if (Math.abs(uz) >= 0.7) return uz > 0 ? 'supine' : 'prone';
-  if (Math.abs(uy) >= 0.55) return 'upright';
-  return ux < 0 ? 'left' : 'right';
+  return Math.abs(ux) >= 0.55 ? 'upright' : 'lateral';
 }
 
 const median = (a) => {
@@ -326,15 +324,15 @@ function gitCommitShort() {
 
 /* ── synthetic nights for the selftest and the corpus-free sample ─────────────────────────────────
    Two plants that DIFFER under the two hypotheses (signal-must-differ-under-both-hypotheses): the same
-   posture sequence supine→left→supine→left→supine, R at 1 Hz, feet = R + lag(t) + jitter, and only the
+   posture sequence supine→lateral→supine→lateral→supine, R at 1 Hz, feet = R + lag(t) + jitter, and only the
    lag model changes. Under a model neither plant assumes, a constant lag, the ratio sits near 1. */
 export function synthNight(model, { jitterMs = 8, seed = 3 } = {}) {
   const rnd = lcg(seed);
   const t0 = Date.UTC(2026, 0, 1, 23, 0, 0);
   const SEG = 20 * 60 * 1000; // 20-minute posture segments
-  const classes = ['supine', 'left', 'supine', 'left', 'supine'];
-  const gz = { supine: 0.97, left: 0.1 };
-  const gx = { supine: 0.05, left: -0.95 };
+  const classes = ['supine', 'lateral', 'supine', 'lateral', 'supine'];
+  const gz = { supine: 0.97, lateral: 0.1 };
+  const gy = { supine: 0.05, lateral: -0.95 };
   const acc = { t: [], x: [], y: [], z: [] };
   const r = [];
   const f = [];
@@ -343,8 +341,8 @@ export function synthNight(model, { jitterMs = 8, seed = 3 } = {}) {
       // 25 Hz
       const t = t0 + k * SEG + ms;
       acc.t.push(t);
-      acc.x.push(gx[cls] + (rnd() - 0.5) * 0.02);
-      acc.y.push((rnd() - 0.5) * 0.02);
+      acc.x.push(0.05 + (rnd() - 0.5) * 0.02);
+      acc.y.push(gy[cls] + (rnd() - 0.5) * 0.02);
       acc.z.push(gz[cls] + (rnd() - 0.5) * 0.02);
     }
     for (let ms = 0; ms < SEG; ms += 1000) {
@@ -399,8 +397,9 @@ async function selftest() {
   const fns = await oracleFns();
   /* the three siblings' documented cases — a drift between the copies reds here */
   ok(classifyGravity(0.05, 0.02, 0.97) === 'supine' && classifyGravity(0.05, 0.02, -0.97) === 'prone', 'gz>0 ⇒ supine, gz<0 ⇒ prone (owner-confirmed sign)');
-  ok(classifyGravity(0.46, 0.6, 0.65) === 'upright', 'the intermediate-tilt case g=(0.46,0.6,0.65) is UPRIGHT under the threshold scheme (deep-audit H), not supine by argmax');
-  ok(classifyGravity(-0.9, 0.1, 0.2) === 'left' && classifyGravity(0.9, 0.1, 0.2) === 'right', 'lateral by x sign');
+  ok(classifyGravity(0.6, 0.46, 0.65) === 'upright', 'the intermediate-tilt case g=(0.6,0.46,0.65) is UPRIGHT under the threshold scheme (deep-audit H), not supine by argmax');
+  ok(classifyGravity(-0.9, 0.1, 0.2) === 'upright' && classifyGravity(0.9, 0.1, 0.2) === 'upright', 'gravity along x is upright in both signs, because a strap can sit upside down');
+  ok(classifyGravity(0.1, -0.9, 0.2) === 'lateral' && classifyGravity(0.1, 0.9, 0.2) === 'lateral', 'gravity along y is lateral in both signs, with no left or right');
   ok(classifyGravity(0.1, 0.1, 0.1) === 'unknown' && classifyGravity(2, 2, 2) === 'unknown', 'off-magnitude ⇒ unknown, never a posture');
   /* parse: the capture-host layout line, ms kept, mg → g */
   const a = parseAcc('Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n2026-08-04T22:48:10.115;599616068360302728;-733;115;51\n2026-08-04T22:48:10.155;5996;-700;100;60\n');

@@ -262,7 +262,7 @@ export function judge(s, { refShare }) {
 }
 
 /* ── the splits and the decision. PURE ─────────────────────────────────────────────────────────── */
-const POSTURES = ['supine', 'left', 'right', 'prone', 'upright'];
+const POSTURES = ['supine', 'lateral', 'prone', 'upright'];
 export const PARTS = [
   { name: 'still', keep: (r) => r.moved === false },
   { name: 'moved', keep: (r) => r.moved === true },
@@ -358,7 +358,7 @@ export function madeUpNights(n, of, { seed = 3, windows = 80, absent = () => fal
     let rate = 14 + 3 * g();
     const rows = Array.from({ length: windows }, (_x, w) => {
       rate = Math.min(26, Math.max(7, rate + 0.8 * g()));
-      const row = { w, ref: rate, why: null, moved: w % 4 === 0, pos: w < windows / 2 ? 'left' : 'supine', ...state(w, k) };
+      const row = { w, ref: rate, why: null, moved: w % 4 === 0, pos: w < windows / 2 ? 'lateral' : 'supine', ...state(w, k) };
       row.v = Object.fromEntries(Object.keys(SOURCES).map((s) => [s, Object.hasOwn(of, s) ? of[s](rate, g, row) : 15 + 6 * g()]));
       return row;
     });
@@ -709,12 +709,12 @@ function selftest() {
 
   /* the rows */
   const rows = nightRows(
-    { 'chest-acc': { 5: { v: 14, cover: 1 }, 6: { v: null, cover: 0.2 } }, motion: { 5: { moved: true, cover: 1 } }, posture: { 5: { pos: 'left', cover: 1 } } },
+    { 'chest-acc': { 5: { v: 14, cover: 1 }, 6: { v: null, cover: 0.2 } }, motion: { 5: { moved: true, cover: 1 } }, posture: { 5: { pos: 'lateral', cover: 1 } } },
     new Map([5, 6].map((w) => [w, { rate: 13, why: null }]))
   );
   ok(
     'a row holds each source, and an absent value is null',
-    rows[0].v[CHEST] === 14 && rows[0].v['ecg-rsa'] === null && rows[1].v[CHEST] === null && rows[1].moved === null && rows[0].pos === 'left',
+    rows[0].v[CHEST] === 14 && rows[0].v['ecg-rsa'] === null && rows[1].v[CHEST] === null && rows[1].moved === null && rows[0].pos === 'lateral',
     rows
   );
 
@@ -750,7 +750,7 @@ function selftest() {
   ok('line 2: the chest fails in moved windows and the ECG holds the rate there', d2.step2 === 'recommend' && d2.reason.includes('ecg-rsa in moved'), d2);
   ok('line 3: the chest fails there and nothing else holds the rate', d3.step2 === 'do-not-recommend', d3);
   ok('line 4: too few nights give no decision', scoreAll(madeUpNights(20, { [CHEST]: clean }), { boot }).decision.step2 === 'no-decision');
-  const thin = run({ [CHEST]: clean }, { state: (w, k) => ({ pos: k < 6 && w < 60 ? 'prone' : 'left' }) });
+  const thin = run({ [CHEST]: clean }, { state: (w, k) => ({ pos: k < 6 && w < 60 ? 'prone' : 'lateral' }) });
   ok('line 4: a part that leads with too few nights gives no decision', thin.step2 === 'no-decision' && thin.reason.includes('prone'), thin);
   const noise = scoreAll(madeUpNights(40, {}), { boot }).parts.find((p) => p.name === 'rate under 8' || p.name === 'rate 8 to 12');
   ok(

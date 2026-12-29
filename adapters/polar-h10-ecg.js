@@ -212,6 +212,8 @@
                 for (var ai = 0; ai < da.acc.length; ai++) da.acc[ai].tsMs += frame.t0Ms;
                 da.acc._relBase = false;
               }
+              // the mount comes from the file name; without a name the postures that need it stay unknown
+              if (typeof ecg.accMount === 'function') da.acc._mount = ecg.accMount(comp.accName);
               frame.deviceACC = da.acc;
               frame.accFs = da.accFs;
             }

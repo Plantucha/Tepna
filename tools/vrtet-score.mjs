@@ -464,16 +464,25 @@ export function postureAgreement(realm, rows, R) {
     if (r.ref == null || !r.g.every(Number.isFinite)) continue;
     const v = rotate(r.g, R);
     n++;
-    if (realm.MOTIONDSP.classifyGravity(v[0], v[1], v[2]) === r.ref) same++;
+    if (realm.MOTIONDSP.classifyGravity(v[0], v[1], v[2], 'h10-strap') === r.ref) same++;
   }
   return { same, n, share: n ? same / n : null };
 }
+/* The rule names no left and no right, and upright takes both signs of X. So a half turn about Z changes
+   no label, and each map has one twin that agrees with it on every vector. The twin is no second answer. */
+const isTwin = (a, b) => a.perm.every((p, i) => p === b.perm[i]) && a.sign[0] === -b.sign[0] && a.sign[1] === -b.sign[1] && a.sign[2] === b.sign[2];
+/* The names that the shipped rule gives to a strap. Another reference name, for example `left`, can agree
+   with no vector, so it would lower the share with no reason. The search refuses it. */
+export const POSTURE_NAMES = ['supine', 'prone', 'lateral', 'upright'];
 export function bestRotation(realm, rows) {
+  const foreign = [...new Set(rows.map((r) => r.ref).filter((ref) => ref != null && !POSTURE_NAMES.includes(ref)))];
+  if (foreign.length) return { refused: `the rule has no posture with the name ${foreign.join(', ')}`, best: null, ties: [], all: [] };
   const all = ROTATIONS.map((R, i) => ({ i, name: rotationName(R), ...postureAgreement(realm, rows, R) }));
   if (!all.some((r) => r.n > 0)) return { refused: 'no epoch has a posture reference and three axes', all };
   const top = Math.max(...all.map((r) => r.share ?? -1));
   const ties = all.filter((r) => r.share === top);
-  return { refused: ties.length > 1 ? `${ties.length} rotations give the same agreement` : null, best: ties[0], ties: ties.map((t) => t.name), all };
+  const one = ties.length === 1 || (ties.length === 2 && isTwin(ROTATIONS[ties[0].i], ROTATIONS[ties[1].i]));
+  return { refused: !one ? `${ties.length} rotations give the same agreement` : null, best: ties[0], ties: ties.map((t) => t.name), all };
 }
 
 /* ── the gates ──────────────────────────────────────────────────────────────────────────────── */
@@ -1320,8 +1329,8 @@ export function selftest() {
     [0.3, 0.2, 0.93],
     [-0.9, 0.3, 0.3]
   ];
-  const named = postures.map((g) => ({ g, ref: realm.MOTIONDSP.classifyGravity(g[0], g[1], g[2]) }));
-  ok('the five postures of the shipped function occur in the made-up set', new Set(named.map((n) => n.ref)).size === 5, [...new Set(named.map((n) => n.ref))].join(','));
+  const named = postures.map((g) => ({ g, ref: realm.MOTIONDSP.classifyGravity(g[0], g[1], g[2], 'h10-strap') }));
+  ok('the four postures of the shipped function occur in the made-up set', new Set(named.map((n) => n.ref)).size === 4, [...new Set(named.map((n) => n.ref))].join(','));
   const R0 = ROTATIONS[13];
   /* The recorder frame holds each vector under the inverse of R0, so R0 is the map to find. */
   const inv = ROTATIONS.find((R) => postures.every((g) => rotate(rotate(g, R), R0).every((c, i) => near(c, g[i]))));
@@ -1330,9 +1339,20 @@ export function selftest() {
     realm,
     named.map((n) => ({ g: rotate(n.g, inv), ref: n.ref }))
   );
-  ok('the tool finds the known rotation', br.refused === null && br.best.name === rotationName(R0) && br.best.share === 1, `${br.refused} ${br.best && br.best.name} want ${rotationName(R0)}`);
+  ok(
+    'the tool finds the known rotation and its twin, a half turn about Z',
+    br.refused === null && br.ties.length === 2 && br.ties.includes(rotationName(R0)) && br.best.share === 1,
+    `${br.refused} ${br.best && br.best.name} want ${rotationName(R0)}`
+  );
   ok('…and it states the agreement of each of the 24', br.all.length === 24 && br.all.every((r) => r.n === named.length));
+  ok(
+    'each of the 24 maps has one twin, and no map is its own twin',
+    ROTATIONS.every((a) => ROTATIONS.filter((b) => isTwin(a, b)).length === 1 && !isTwin(a, a))
+  );
   ok('a set with one posture only gives a tie, and the tool refuses the map', /rotations give the same agreement/.test(bestRotation(realm, [{ g: [0, 0, 1], ref: 'supine' }]).refused || ''));
+  const left = bestRotation(realm, [...named.map((n) => ({ g: rotate(n.g, inv), ref: n.ref })), { g: [0, 1, 0], ref: 'left' }]);
+  ok('a reference with the name left is refused by name, and it gives no share', /no posture with the name left$/.test(left.refused || '') && left.best === null, String(left.refused));
+  ok('the list of names is the set that the shipped function gives', [...new Set(named.map((n) => n.ref))].sort().join() === [...POSTURE_NAMES].sort().join());
   ok('a set with no reference is refused', /no epoch/.test(bestRotation(realm, [{ g: [0, 0, 1], ref: null }]).refused || ''));
 
   return { pass, fails };

@@ -353,7 +353,8 @@
         "hf": 766,
         "lfhf": 0.012,
         "respRate": 13.2,
-        "position": "unknown"
+        "position": "unknown",
+        "positionReason": "no-acc-stream"
       }
     ],
     "sleepStages": null

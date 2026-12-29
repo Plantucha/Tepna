@@ -852,13 +852,13 @@
       const Macc = Math.max(1, Math.floor(durSec * ACCfs));
       devACC = new Array(Macc);
       // realistic sleep postures as gravity vectors (mg). Chest-strap convention: +z anterior.
-      // supine z-up, prone z-down, left/right side gravity along ±x, brief upright at wake.
+      // supine z-up, prone z-down, the two sides along ±y. X is the long axis of the body.
       const POSTURES = [
         [25, -18, 990],
-        [970, -40, 90],
-        [-965, 30, 70],
+        [-40, 970, 90],
+        [30, -965, 70],
         [60, 35, -985]
-      ]; // supine, left, right, prone
+      ]; // supine, one side, the other side, prone
       let posture = POSTURES[0];
       for (let i = 0; i < Macc; i++) {
         const ti = i / ACCfs,
@@ -891,6 +891,7 @@
       }
     }
 
+    if (devACC) /** @type {any} */ (devACC)._mount = 'h10-strap'; // the generator draws the H10 on its strap
     return {
       int16,
       fs,
@@ -4312,7 +4313,7 @@
       if (Number.isFinite(a) && Number.isFinite(b) && b - a > minMs) {
         if (!out) {
           out = acc.slice(0, i);
-          for (const k of ['_blankSpans', '_accFsSource']) if (acc[k] !== undefined) out[k] = acc[k];
+          for (const k of ['_blankSpans', '_accFsSource', '_mount']) if (acc[k] !== undefined) out[k] = acc[k];
         }
         if (b - a > CVHR_MAX_SPAN_S * 1000) break;
         for (let n = Math.round(((b - a) * fs) / 1000) - 1; n > 0; n--) out.push(_ACC_HOLE_ROW);
@@ -4361,7 +4362,7 @@
       out.push(acc[i]);
     }
     if (!added && !leftOut) return acc;
-    for (const k of ['_blankSpans', '_accFsSource']) if (acc[k] !== undefined) out[k] = acc[k];
+    for (const k of ['_blankSpans', '_accFsSource', '_mount']) if (acc[k] !== undefined) out[k] = acc[k];
     /** @type {any} */ (out)._gridSum = { rowsAdded: added, rowsLeftOut: leftOut };
     return out;
   }
@@ -7491,35 +7492,49 @@
     for (let i = 0; i < x.length; i++) o[i] = lp[i] - base[i];
     return o;
   }
-  function _posture(gx, gy, gz) {
+  /* The version of the posture rule, for `timeseries.postureRule`. An export with no such key holds the labels
+     of the first rule, which had upright and side the other way round. MotionDex writes the same number at `motion.postureRule`.
+     The key is present only when the rule read an epoch. */
+  const POSTURE_RULE = 2;
+  function postureRuleKey(r) {
+    const read = (r.epochs || []).some((e) => (e.position && e.position !== 'unknown') || e.positionReason === 'mount-unknown');
+    // The mount travels beside it: supine and prone alone do not say if the sensor was on the strap.
+    return read ? { postureRule: POSTURE_RULE, postureMount: r.epochs._postureMount || null } : {};
+  }
+  /* THE MOUNT DECIDES WHICH POSTURES HAVE A NAME. Only the Polar H10 on its strap has a source for
+     its axes, and the file name is the one place that says H10. Any other name gives null. */
+  function accMount(name) {
+    return /(^|[_\s])H10([_\s]|$)|Polar_H10/i.test(String(name || '')) ? 'h10-strap' : null;
+  }
+  function _posture(gx, gy, gz, mount) {
     // classify body position from the gravity (DC) vector. Orientation depends on how the
     // strap sensor is mounted; tilt from horizontal is the robust, mount-independent figure
     // (supine/prone ≈ 0°, upright ≈ 90°). Chest-strap convention: +z = anterior (chest-up).
+    // X is the long axis of the body and Y the side axis, the rule of MotionDex `postureOf`, which
+    // names the two sources. A strap can sit upside down, so both signs of X are upright, there is no
+    // head-down label, and no side is named left or right.
     const g = Math.hypot(gx, gy, gz) || 1,
       ux = gx / g,
-      uy = gy / g,
       uz = gz / g;
     const tiltDeg = +((Math.acos(Math.min(1, Math.abs(uz))) * 180) / Math.PI).toFixed(0);
     let label;
     if (Math.abs(uz) >= 0.7) label = uz > 0 ? 'Supine' : 'Prone';
-    else if (Math.abs(uy) >= 0.55) label = uy > 0 ? 'Upright' : 'Head-down';
-    else label = ux > 0 ? 'Left side' : 'Right side';
+    else if (mount !== 'h10-strap') label = 'Unknown';
+    else label = Math.abs(ux) >= 0.55 ? 'Upright' : 'Side';
     return { label, tiltDeg };
   }
   // canonical sleep-position vocabulary shared across nodes (epoch.position + event meta.position).
   // Supine posture worsens OSA → consumers (Integrator) can weight osaConf/AHI by position.
-  // 'Head-down' is sensor-mount noise; folds into 'upright'. Left/Right side → 'lateral'.
+  // 'Side' → 'lateral'. 'Unknown' is a direction that a device without a known mount cannot name.
   function _normPosition(label) {
     switch (label) {
       case 'Supine':
         return 'supine';
       case 'Prone':
         return 'prone';
-      case 'Left side':
-      case 'Right side':
+      case 'Side':
         return 'lateral';
       case 'Upright':
-      case 'Head-down':
         return 'upright';
       default:
         return 'unknown';
@@ -7547,6 +7562,7 @@
 
   function stampEpochPositions(epochs, deviceACC, accFs, ecgT0Ms, durSec, accFsSource) {
     if (!epochs || !epochs.length) return [];
+    /** @type {any} */ (epochs)._postureMount = (deviceACC && deviceACC._mount) || null; // for `postureRuleKey`
     const fs = accFs || 4;
     /* ∅ — `acc-rate-assumed` joins the two absences named below, because posture is read off a
        seconds axis built from the rate. No parseable stamp means no rate, so every posture this
@@ -7611,14 +7627,14 @@
          an absence the box recorded from one we merely lacked samples for. */
       const _blanked = _blankMs.length > 0 && _epochTouchesBlank(e, ecgT0Ms, _blankMs);
       const _thin = !_blanked && ex.length <= fs * 30;
-      const pos = _blanked || _thin ? 'unknown' : _normPosition(_posture(median(ex), median(ey), median(ez)).label);
+      const pos = _blanked || _thin ? 'unknown' : _normPosition(_posture(median(ex), median(ey), median(ez), deviceACC._mount).label);
       /* Three states share the 'unknown' spelling and only the reason separates them: a run the box
-         recorded, a window this node lacked samples for, and a gravity vector scored against every
-         class and matched to none. The third names nothing, because a scored vector is a
-         measurement. The key is DELETED on a measured epoch rather than left in place: a late
+         recorded, a window this node lacked samples for, and a gravity vector that is neither supine
+         nor prone on a device whose mount is not known. The third IS a measurement of not supine,
+         and the Integrator counts it as one. The key is DELETED on a measured epoch rather than left in place: a late
          companion re-stamps these same epoch objects (ecgdex-app.js), so a reason from the ACC-less
          first pass would otherwise outlive the state that earned it. */
-      const why = _blanked ? 'blanking-run' : _thin ? 'low-acc-coverage' : null;
+      const why = _blanked ? 'blanking-run' : _thin ? 'low-acc-coverage' : pos === 'unknown' ? 'mount-unknown' : null;
       e.position = pos;
       if (why) e.positionReason = why;
       else delete e.positionReason;
@@ -7649,7 +7665,7 @@
     const off = _placed ? _pl.offSec : 0;
     // posture — robust gravity vector (per-axis median) → body position + tilt
     const _seen = (a) => a.filter(Number.isFinite);
-    const overall = _posture(median(_seen(xs)), median(_seen(ys)), median(_seen(zs)));
+    const overall = _posture(median(_seen(xs)), median(_seen(ys)), median(_seen(zs)), deviceACC._mount);
     // respiration: breathing is only cleanly visible when STILL, so locate the quietest
     // ~2-min window (lowest motion) and estimate the dominant respiratory period there.
     const winN = Math.min(vm.length, Math.round(Math.min(durSec, 120) * fs));
@@ -7747,7 +7763,7 @@
         }
         if (seg.length > fs * 30) {
           actSeries.push({ tMin: e.tMin, act: +(/** @type {number} */ (std(seg)).toFixed(1)), resp: e.resp || null }); // seg.length > fs * 30
-          const pp = _posture(median(ex), median(ey), median(ez));
+          const pp = _posture(median(ex), median(ey), median(ez), deviceACC._mount);
           postureSeries.push({ tMin: e.tMin, label: pp.label, tilt: pp.tiltDeg });
         }
       }
@@ -9311,6 +9327,7 @@
           }
         : null,
       timeseries: {
+        ...postureRuleKey(r),
         doc: 'Per-5-min-epoch aggregates — the primary cross-node feed. GlucoDex regresses epochRMSSD/epochHR for nocturnal autonomic-instability → IR-risk; epoch.qtc (when present, nearest 15-min windowed QTc) lets it line QTc up against overnight glucose.',
         epochs: r.epochs.map((e) => {
           const o = {
@@ -9336,6 +9353,8 @@
             respRate: e.resp,
             position: e.position || 'unknown'
           };
+          // `mount-unknown` is a measured "not supine", so a reader needs the reason here too.
+          if (e.positionReason) o.positionReason = e.positionReason;
           if (r.morph && r.morph.qtcTrend) {
             let best = null,
               bd = 1e9;
@@ -9444,6 +9463,7 @@
        WHERE a row was placed. Same reason the two HRV-geometry helpers below are exposed. */
     _alignDevSeconds,
     accAnalyze,
+    accMount,
     accExtras,
     accMotionVote,
     epochMotionVote,
@@ -13683,6 +13703,7 @@
          PPI) and exported none of them, which is why its alignment work has been fighting +/-45 s
          plateaus. */
       out.timeseries = {
+        ...postureRuleKey(r),
         // The share of the night that the strap rows cover. Present only when rows are absent.
         ...(r._accEx && r._accEx.motionCoverage ? { motionObservedPct: r._accEx.motionCoverage.observedPct } : {}),
         // The rows that the sum of the stamps added or left out. Present only when that test acted.
@@ -14105,6 +14126,7 @@
     parseDeviceRR: parseDeviceRR,
     parseDeviceHR: parseDeviceHR,
     parseDeviceACC: parseDeviceACC,
+    accMount: global.ECGDSP.accMount, // the adapter `polar-h10-ecg` reads it here
     coverage: ecgCoverage, // INTEGRATOR-GAP-AWARE-OVERLAP part 2 — pure, so the segment derivation is gateable
     planCompanionGraft: planCompanionGraft // §10.4 — pure, so the graft rule is gateable
   };
