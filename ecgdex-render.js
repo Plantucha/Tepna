@@ -1548,7 +1548,8 @@ window.evBadge = evBadge;
      stay on `ECGUI`, because the suite legs and the app read them there. */
   /* The chart text prints the night rate too, so a refused rate leaves that line with its reason. */
   const refusedNight = (dp, ax) => (dp && ax && ax.applied === false ? { ...dp, night: null, nightReason: ax.reason || 'the clock engine did not use this rate' } : dp);
-  var _SQ_UI = SQTable.makeTable({ badge: evBadge, lineChart: lineChart, colors: C });
+  /* Amber means a warning on these pages, and the one amber line of the table module (Allan) is no warning. */
+  var _SQ_UI = SQTable.makeTable({ badge: evBadge, lineChart: lineChart, colors: Object.assign({}, C, { amber: C.blue }) });
   var sqTable = _SQ_UI.sqTable,
     sqDriftPanels = (dp, ax) => clockTiles(dp, ax) + _SQ_UI.sqDriftPanels(refusedNight(dp, ax), ax);
   var SQ_ROWS = SQTable.SQ_ROWS,

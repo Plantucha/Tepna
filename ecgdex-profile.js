@@ -515,7 +515,7 @@
       srbScore.textContent = shown;
       srbScore.style.setProperty('--srb-color', css);
     }
-    if (srbNote) srbNote.textContent = hero.tier.split(' · ')[0];
+    if (srbNote) srbNote.textContent = `${hero.tier.split(' · ')[0]} · ${r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording'}`;
     const srbLabel = $('srbLabel');
     if (srbLabel) srbLabel.innerHTML = (typeof evBadge === 'function' ? evBadge('rMSSD') : '') + 'rMSSD';
     if (srb) srb.style.display = 'flex';

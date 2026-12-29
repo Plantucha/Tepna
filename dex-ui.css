@@ -545,7 +545,7 @@ main .how { font-size: 11.5px; }
 
 .side-foot { display: grid; gap: 10px; }
 .side-foot > * { margin: 0 !important; }
-.srb-score { font-family: inherit !important; font-variant-numeric: tabular-nums; }
+.srb-score { white-space: nowrap; font-family: inherit !important; font-variant-numeric: tabular-nums; }
 .srb-label { text-transform: none; letter-spacing: 0; }
 
 .pair-grid, .ch-grid { align-items: stretch; }

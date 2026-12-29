@@ -465,6 +465,7 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 .ck-limit { margin: 0 0 12px; }
 /* The four results of this card stand on the tiles above it. */
 #qualityCard .q-grid { display: none; }
+#qualityCard { margin-top: 14px; }
 #qualityCard .q-note:first-of-type { margin-top: 0; }
 #ckNote { margin-bottom: 12px; }
 /* The charts of the heart-rate card come before its table. */

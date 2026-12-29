@@ -56,12 +56,15 @@
     return list;
   }
 
-  /** The probability that the sleep network gives to the stage that it chose, for each 30 s. */
+  /** The probability that the sleep network gives to the stage that it chose, for each 30 s. It has a value
+      only where the stage lane of the first page draws a stage: a refused five-minute window is a gap. */
   function stageSure(r) {
     const net = r.stageNet;
-    if (r.ambulatory || !r.longRec || !net || !Array.isArray(net.epochs)) return [];
-    const step = net.epochSec;
-    return net.epochs.map((e, i) => ({ a: i * step, b: (i + 1) * step, y: Array.isArray(e.posterior) ? Math.max(...e.posterior) : null }));
+    if (r.ambulatory || !r.longRec || !r.stageMin || !net || !Array.isArray(net.epochs)) return [];
+    const step = net.epochSec,
+      cut = new Set();
+    for (const w of r.epochsRefused || []) for (let i = Math.round((w.tMin * 60) / step), k = 0; k < Math.round(WINDOW / step); i++, k++) cut.add(i);
+    return net.epochs.map((e, i) => ({ a: i * step, b: (i + 1) * step, y: e.stage && !cut.has(i) && Array.isArray(e.posterior) ? Math.max(...e.posterior) : null }));
   }
   function median(ys) {
     const s = ys.filter(fin).sort((a, b) => a - b);
@@ -140,7 +143,7 @@
     const xs = ticks(c.total, c.t0Ms, c.wide && !phone ? 12 : 5);
     const axis = xs.map((t) => `<text x="${n1(sx(t.s))}" y="${H - 6}" text-anchor="${sx(t.s) < P.l + 14 ? 'start' : sx(t.s) > W - 30 ? 'end' : 'middle'}">${t.t}</text>`).join('');
     const said = `${c.name}: ${num(have.length)} values from ${f(Math.min(...ys))} to ${f(Math.max(...ys))} ${c.unit}`.trim();
-    return `<div class="nt-c ck-c">${head}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(said)}"><defs><pattern id="ckHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="ck-hl" d="M0 0V6"/></pattern></defs>${holes}${grid}${mark}${axis}</svg><p class="ck-cap">${c.cap}</p></div>`;
+    return `<div class="nt-c ck-c">${head}<svg viewBox="0,0,${W},${H}" role="img" aria-label="${esc(said)}"><defs><pattern id="ckHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="ck-hl" d="M0 0V6"/></pattern></defs>${holes}${grid}${mark}${axis}</svg><p class="ck-cap">${c.cap}</p></div>`;
   }
   function clock(sec, t0Ms) {
     if (t0Ms != null) return new Date(t0Ms + sec * 1000).toISOString().slice(11, 16);
@@ -208,7 +211,7 @@
         `in ${out.length} part${out.length === 1 ? '' : 's'} of the recording`,
         'no heart-rate line for this recording'
       ) +
-      tile('wave', 'Flat signal', 'Flatline share', fin(r.flatSec) ? secs(r.flatSec) : null, '', 'the trace does not move', '') +
+      tile('wave', 'Flat signal', 'Flatline share', fin(r.flatSec) ? secs(r.flatSec) : null, '', 'total time with a flat trace', '') +
       tile('grid', 'Windows used', 'Epoch population', ep + ref ? num(ep) : null, '', `of ${num(ep + ref)} five-minute windows`, 'the recording is too short for a window') +
       tile(
         'bed',
@@ -317,6 +320,13 @@
 
   // ── Cross-checks ───────────────────────────────────────────────────────
 
+  /* The words of the card below each tile (`_accCardConsensus` in the app). */
+  const NOPLACE = 'the motion file has no place on the ECG clock',
+    NOVOTE = {
+      'no-motion-range': 'no movement range: too few windows moved, or most of them did',
+      'no-motion-data': 'no window holds enough motion samples to vote',
+      'too-few-votes': 'fewer than three windows hold a stage and a clear motion vote'
+    };
   function checkTiles(r, hr, rr) {
     const D = r.driftProfile && r.driftProfile.night,
       ax = r.hostAxis,
@@ -324,7 +334,8 @@
       ag = ex && ex.agreement,
       co = ex && ex.consensus,
       sign = (v) => (v > 0 ? '+' : '') + v.toFixed(1),
-      noAcc = r.deviceACC ? 'too few windows for this comparison' : 'no chest motion file is loaded';
+      noAcc = 'no chest motion file is loaded',
+      place = ex && ex.off == null;
     const refused = ax && ax.applied === false;
     return (
       tile(
@@ -336,8 +347,24 @@
         hr ? `mean of single seconds, largest ${hr.maxErr}<br>${num(hr.n)} of ${num(hr.comparableSec)} s` : '',
         r.deviceHR ? 'no second holds both values' : 'no strap heart-rate file is loaded'
       ) +
-      tile('list', 'Beats compared', 'Beats', rr ? num(rr.nSelf) : null, '', rr ? `the strap gave ${num(rr.nDev)}` : '', r.deviceRR ? '' : 'no strap interval file is loaded') +
-      tile('wave', 'Breathing difference', 'Mean Δ (bias)', ag && fin(ag.meanDelta) ? sign(ag.meanDelta) : null, '/min', ag ? `motion minus ECG, ${ag.n} windows` : '', noAcc) +
+      tile(
+        'list',
+        'Intervals used here',
+        'Beats',
+        rr ? num(rr.nSelf) : null,
+        '',
+        rr ? `the strap gave ${num(rr.nDev)} after the same cleaning` : '',
+        r.deviceRR ? 'no interval of this ECG to compare' : 'no strap interval file is loaded'
+      ) +
+      tile(
+        'wave',
+        'Breathing difference',
+        'Mean Δ (bias)',
+        ag && fin(ag.meanDelta) ? sign(ag.meanDelta) : null,
+        '/min',
+        ag ? `chest motion minus heart rhythm, ${ag.n} windows` : '',
+        !r.deviceACC ? noAcc : place ? NOPLACE : 'too few windows hold both breathing rates'
+      ) +
       tile(
         'bed',
         'Sleep against motion',
@@ -345,7 +372,7 @@
         co && fin(co.rate) ? co.rate : null,
         '%',
         co ? `the two agree in ${co.nVoted - co.nConflict} of ${co.nVoted} windows` : '',
-        noAcc
+        !r.deviceACC ? noAcc : NOVOTE[ex && ex.consensusReason] || (place ? NOPLACE : 'no sleep estimate to compare')
       ) +
       tile(
         'clock',
@@ -354,7 +381,7 @@
         D && !refused ? val(D.ppm, 1) : null,
         'ppm',
         D && fin(D.spanMs) ? `${Math.abs((D.ppm * D.spanMs) / 1e9).toFixed(2)} s over ${(D.spanMs / 3.6e6).toFixed(1)} h` : '',
-        refused ? ax.reason || 'the clock engine did not use this rate' : 'the file has no second clock'
+        refused ? ax.reason || 'the clock engine did not use this rate' : (r.driftProfile && r.driftProfile.nightReason) || 'the file has no second clock'
       )
     );
   }
@@ -459,60 +486,40 @@
     put('qlCharts', qualityCharts(r, cur.total));
     put('ckClock', clockCharts(r, cur.total));
     checks();
-    words();
+    say($('sqTableCard'));
   }
 
-  /* The app writes these texts. A page that compares two results of one strap says the limit that it used,
-     and not a word of praise. The limits are those of the app. */
-  const PILLS = {
-    valBody: { 'within %': 'below 5 %', close: '5 to 12 %', off: '12 % or more', check: '3 % or more', drift: '2 % or more' },
-    hrBody: { excellent: 'r 0.95 or more', good: 'r 0.85 to 0.95', weak: 'r below 0.85', tight: 'below 2 bpm', close: '2 to 5 bpm', off: '5 bpm or more' },
-    accBody: {
-      agree: 'below 2 br/min',
-      close: '2 to 4 br/min',
-      diverge: '4 br/min or more',
-      'Strong agreement': 'mean error up to 1.5 br/min',
-      'Poor — check sensor contact': 'mean error above 3 br/min: check the sensor contact',
-      'Strong consensus': '85 % or more',
-      'Weak — review staging': 'below 70 %: review the sleep estimate'
+  /** A channel tile with no value names its reason. The table prints the reason in its closed notes. */
+  function say(box) {
+    if (!box) return;
+    const why = {};
+    for (const n of box.querySelectorAll('.sq-note-row')) {
+      const k = n.querySelector('.sq-note-k'),
+        w = n.querySelector('.sq-why');
+      if (k && w) why[k.textContent] = short(w.textContent);
     }
-  };
-  /* One word has two meanings in this card, so its place decides. */
-  const MODERATE = { accAgreementCard: 'mean error 1.5 to 3 br/min', accStagingCard: '70 to 85 %' };
-  const TEXTS = [
-    ['✓ Self-RR validated: this ECG supports full HRV.', 'rMSSD and SDNN from this ECG agree with the device RR. Both come from the same strap, so a fault of the strap can be in both.'],
-    ['✓ Beat detection tracks the device firmware.', 'The heart rate from this ECG follows the value of the strap.'],
-    ['Device RR validation', 'Device RR comparison'],
-    ['Δ / verdict', 'Difference'],
-    ['Verdict', 'Range']
-  ];
-  function words() {
-    for (const id of BODIES) {
-      const box = $(id);
-      if (!box || !box.querySelectorAll) continue;
-      for (const p of box.querySelectorAll('.pill')) {
-        const t = p.textContent.trim();
-        const card = t === 'Moderate' && p.closest('.section-card');
-        /* `match` stands on two rows with two limits. */
-        const row = t === 'match' && p.closest('tr');
-        const now = card ? MODERATE[card.id] : row ? (/Beats/.test(row.cells[0].textContent) ? 'below 3 %' : 'below 2 %') : PILLS[id][t];
-        if (now) p.textContent = now;
-      }
-      for (const el of box.querySelectorAll('b, a, th'))
-        for (const [was, now] of TEXTS)
-          if (el.textContent === was) {
-            el.textContent = now;
-            if (el.tagName === 'B') el.style.color = '';
-          }
+    for (const t of box.querySelectorAll('.sq-stat')) {
+      if (!t.querySelector('.sq-val-abs') || t.querySelector('.ck-why')) continue;
+      const [name, chan] = ['.q-lbl', '.sq-sub-ch'].map((q) => (t.querySelector(q) || {}).textContent);
+      const p = doc.createElement('div');
+      p.className = 'q-sub ck-why';
+      p.textContent = 'unmeasured · ' + (why[`${name} \u00b7 ${chan}`] || 'the scope note of this channel gives the reason');
+      t.appendChild(p);
     }
   }
-  if (typeof MutationObserver === 'function') {
-    const again = new MutationObserver(() => {
-      checks();
-      words();
-    });
+  /** The first sentence of a reason, with no code word in front. */
+  const short = (t) =>
+    t
+      .replace(/^[a-z-]+: |`/g, '')
+      .split(/\. |Details/)[0]
+      .trim();
+
+  if (typeof MutationObserver === 'function' && doc.body) {
+    const again = new MutationObserver(checks);
     for (const id of BODIES) if ($(id)) again.observe($(id), { childList: true });
+    /* The app writes the channel table again after a late file. */
+    if ($('sqTableCard')) new MutationObserver(() => say($('sqTableCard'))).observe($('sqTableCard'), { childList: true });
   }
 
-  window.ECGChecks = { render, words, qualityTiles, qualityCharts, checkTiles, hrDiff, clockCharts, windows, corrected, stageSure, scoreBands, gradeRows, rateBands, timeChart, secs, PILLS, TEXTS };
+  window.ECGChecks = { render, say, qualityTiles, qualityCharts, checkTiles, hrDiff, clockCharts, windows, corrected, stageSure, scoreBands, gradeRows, rateBands, timeChart, secs };
 })();

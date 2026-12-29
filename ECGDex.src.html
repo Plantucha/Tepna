@@ -712,8 +712,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
            on the tiles, so the card shows its note only. The table for each channel closes the section. -->
       <div class="ov-tiles" id="qlTiles"></div>
       <div id="qlCharts"></div>
-      <div class="card" id="sqTableCard"></div>
-      <div class="card" id="qualityCard"></div>
+      <div class="card"><div id="sqTableCard"></div><div id="qualityCard"></div></div>
     </div>
     </section>
 
@@ -740,7 +739,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     <!-- VALIDATION -->
     <div class="card val-card" id="valCard" style="display:none">
-      <div class="card-h">Device RR: HRV comparison <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">from this ECG and from the strap</span></div>
+      <div class="card-h">Device RR: HRV comparison <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">whole recording, from this ECG and from the strap</span></div>
       <div id="valBody"></div>
     </div>
     </section>

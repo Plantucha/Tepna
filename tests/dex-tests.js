@@ -218690,14 +218690,14 @@
         U = env.ECGUI;
       T.ok('control · the script, the page and the app were read', src.length > 5000 && html.length > 5000 && rnd.length > 5000 && app.length > 5000);
       if (!src || !U || typeof U.ovTile !== 'function') return T.skip('ECGUI', 'not loaded');
-      function load(s, byId) {
+      function load(s) {
         var w = {
           ECGUI: U,
           evBadge: (l) => '{' + l + '}',
           ECGNight: { hrGaps: (r) => r.gaps || [], why: (k) => 'why-' + k },
           ECG_REGISTRY: {}
         };
-        new Function('window', 'document', s)(w, { getElementById: (id) => (byId || {})[id] || null });
+        new Function('window', 'document', s)(w, { getElementById: () => null, createElement: () => ({}), body: null });
         return w.ECGChecks;
       }
       var C = load(src);
@@ -218822,30 +218822,100 @@
       T.eq('5 · no strap heart rate, no chart', C.hrDiff({}, null, 10), '');
       T.eq('5 · no clock windows, no charts', C.clockCharts({ driftProfile: null }, 10), '');
 
-      /* 6 · Words: the app still writes each text that this file replaces, and one word has the limit of its row. */
-      var lost = [];
-      Object.keys(C.PILLS).forEach((id) => Object.keys(C.PILLS[id]).forEach((w) => app.indexOf(w) < 0 && rnd.indexOf(w) < 0 && lost.push(w)));
-      C.TEXTS.forEach((t) => app.indexOf(t[0]) < 0 && html.indexOf(t[0]) < 0 && lost.push(t[0]));
-      T.eq('6 · each replaced text is a text of the app', lost.join(' | '), '');
-      var pill = (t, rowName, card) => ({ textContent: t, closest: (s) => (s === 'tr' ? { cells: [{ textContent: rowName }] } : { id: card }) });
-      var say = (K0, box, pills) => {
-        var by = {};
-        by[box] = { querySelectorAll: (s) => (s === '.pill' ? pills : []) };
-        load(K0, by).words();
-        return pills.map((p) => p.textContent).join(' | ');
-      };
-      T.eq('6 · match has the limit of its row', say(src, 'valBody', [pill('match', 'Beats'), pill('match', 'Mean RR')]), 'below 3 % | below 2 %');
-      T.eq(
-        '6 · Moderate has the limit of its card',
-        say(src, 'accBody', [pill('Moderate', '', 'accAgreementCard'), pill('Moderate', '', 'accStagingCard')]),
-        'mean error 1.5 to 3 br/min | 70 to 85 %'
-      );
+      /* 6 · The confidence line has a value only where the stage lane draws a stage. */
+      var net = (o) =>
+        Object.assign(
+          { longRec: true, stageMin: { rem: 1 }, stageNet: { epochSec: 30, epochs: Array.from({ length: 30 }, (_, i) => ({ stage: i === 25 ? null : 'light', posterior: [0.1, 0.2, 0.6, 0.1] })) } },
+          o
+        );
+      var cutNight = net({ epochsRefused: [{ tMin: 5, reason: 'clock-seam' }] });
+      var known = (K) => K.stageSure(cutNight).filter((p) => p.y != null).length;
+      T.eq('6 · a refused window and an epoch with no stage are gaps', [C.stageSure(cutNight).length, known(C), C.stageSure(cutNight)[10].y, C.stageSure(cutNight)[25].y], [30, 19, null, null]);
+      T.eq('6 · no stage minutes, no line', [C.stageSure(net({ stageMin: null })).length, C.stageSure(net({ ambulatory: true })).length, C.stageSure(net({ longRec: false })).length], [0, 0, 0]);
+      plant('a confidence inside a refused window', '!cut.has(i) && ', '', known);
+      plant('a confidence with no stage minutes', '|| !r.stageMin ', '', (K) => K.stageSure(net({ stageMin: null })).length);
 
-      /* 7 · The page. */
-      ['qlTiles', 'qlCharts', 'ckTiles', 'hrDiff', 'ckClock', 'qualityCard', 'sqTableCard', 'hrCard', 'accCard', 'valCard'].forEach((id) =>
-        T.eq('7 · the page holds one ' + id, html.split('id="' + id + '"').length - 1, 1)
+      /* 7 · The five tiles of Cross-checks, with a full input and with each cause of an absent one. */
+      var acc = { off: 0, consensus: { rate: 78, nVoted: 58, nConflict: 13 }, agreement: { n: 67, meanDelta: 0.6 } };
+      var fullIn = { deviceACC: [1], deviceHR: [1], deviceRR: [1], _accEx: acc, driftProfile: { night: { ppm: -12.11, spanMs: 2.16e7 } }, hostAxis: { applied: true } };
+      var tiles = (K) => K.checkTiles(fullIn, { mae: 0.5, maxErr: 11, n: 21017, comparableSec: 21328 }, { nSelf: 19782, nDev: 20378 });
+      [
+        ['the agree count leaves the conflicts out', 'agree in 45 of 58 windows'],
+        ['the breathing difference has its sign, its two sources and its count', '+0.6'],
+        ['… the sources', 'chest motion minus heart rhythm, 67 windows'],
+        ['the largest error is named as the largest', 'mean of single seconds, largest 11'],
+        ['the strap count names the cleaning', 'the strap gave 20,378 after the same cleaning'],
+        ['the seconds with both values and the seconds that could have them', '21,017 of 21,328 s']
+      ].forEach((x) => T.ok('7 · ' + x[0], tiles(C).indexOf(x[1]) > 0, x[1]));
+      T.ok('7 · the mean error is the figure of the tile', />0\.5</.test(tiles(C)));
+      plant('an agree count with the conflicts', 'co.nVoted - co.nConflict', 'co.nVoted', tiles);
+      plant('a turned sign', "(v > 0 ? '+' : '') + v.toFixed(1),\n      noAcc", "(v > 0 ? '-' : '') + v.toFixed(1),\n      noAcc", tiles);
+      plant('a largest error in the place of the mean', 'hr ? val(hr.mae) : null', 'hr ? val(hr.maxErr) : null', tiles);
+      var why = (r0) => (C.checkTiles(r0, null, null).match(/unmeasured · [^<]*/g) || []).map((t) => t.slice(13));
+      T.eq('7 · no companion file: each tile names the file', why({}), [
+        'no strap heart-rate file is loaded',
+        'no strap interval file is loaded',
+        'no chest motion file is loaded',
+        'no chest motion file is loaded',
+        'the file has no second clock'
+      ]);
+      T.eq('7 · a motion file with no place on the ECG clock is not "too few windows"', why({ deviceACC: [1], _accEx: { off: null, consensusReason: 'x' } }).slice(2, 4), [
+        'the motion file has no place on the ECG clock',
+        'the motion file has no place on the ECG clock'
+      ]);
+      T.eq(
+        '7 · a still night names the movement range, and the clock names its own cause',
+        why({ deviceACC: [1], _accEx: { off: 0, consensusReason: 'no-motion-range' }, driftProfile: { nightReason: 'two anchors <3' } }).slice(2),
+        ['too few windows hold both breathing rates', 'no movement range: too few windows moved, or most of them did', 'two anchors &lt;3']
       );
-      T.ok('7 · the renderer calls this file', /ECGChecks\.render\(scope\)/.test(rnd));
+      ['no-motion-range', 'no-motion-data', 'too-few-votes'].forEach((k) => T.ok('7 · the app and the analysis know the cause ' + k, app.indexOf("'" + k + "'") > 0 && src.indexOf("'" + k + "'") > 0));
+
+      /* 8 · A line joins two rows that touch, and it does not cross a short refused row. */
+      var joins = (K) => K.timeChart({ name: 'N', label: 'L', unit: '', digits: 0, total: 1000, t0Ms: null, cap: '', pts: [0, 100, 250, 401].map((a) => ({ a: a, b: a + 100, y: a })) });
+      T.eq(
+        '8 · touching rows join over a hole of up to half a row, and a longer hole breaks the line',
+        joins(C)
+          .match(/class="nt-l" d="([^"]*)"/)[1]
+          .match(/M/g).length,
+        2
+      );
+      plant('a line that never joins', 'const join = last && ', 'const join = false && ', joins);
+
+      /* 9 · A channel tile with no value names its reason, once. */
+      var node = (o) => ({ querySelector: (q) => (o[q] ? { textContent: o[q] } : null) });
+      var stat = (o) =>
+        Object.assign(node(o), {
+          added: [],
+          appendChild: function (n) {
+            this.added.push(n.textContent);
+            o['.ck-why'] = n.textContent;
+          }
+        });
+      var sayAll = (K0) => {
+        var K = load(K0),
+          abs = stat({ '.sq-val-abs': '—', '.q-lbl': 'Rail census', '.sq-sub-ch': 'H10:ecg' }),
+          other = stat({ '.sq-val-abs': '—', '.q-lbl': 'Coverage', '.sq-sub-ch': 'H10:acc' }),
+          good = stat({ '.q-lbl': 'Mean SQI', '.sq-sub-ch': 'H10:ecg' });
+        var box = {
+          querySelectorAll: (q) =>
+            q === '.sq-stat' ? [abs, other, good] : [node({ '.sq-note-k': 'Rail census · H10:ecg', '.sq-why': 'no-rail: this file holds no saturation rail, so no sample can sit at one. Details' })]
+        };
+        K.say(box);
+        K.say(box);
+        return [abs.added, other.added, good.added];
+      };
+      T.eq('9 · the reason, the pointer and no text on a tile with a value', sayAll(src), [
+        ['unmeasured · this file holds no saturation rail, so no sample can sit at one'],
+        ['unmeasured · the scope note of this channel gives the reason'],
+        []
+      ]);
+      T.ok('PLANT · a reason of another channel is found', JSON.stringify(sayAll(src.replace('`${name} \\u00b7 ${chan}`', 'Object.keys(why)[0]'))) !== JSON.stringify(sayAll(src)));
+
+      /* 10 · The page. */
+      ['qlTiles', 'qlCharts', 'ckTiles', 'hrDiff', 'ckClock', 'qualityCard', 'sqTableCard', 'hrCard', 'accCard', 'valCard'].forEach((id) =>
+        T.eq('10 · the page holds one ' + id, html.split('id="' + id + '"').length - 1, 1)
+      );
+      T.ok('10 · the renderer calls this file', /ECGChecks\.render\(scope\)/.test(rnd));
     });
 
     /* ECGDex redesign step 7 (2026-12-29): All Numbers reads the finished rows, and Across Nights draws one point
