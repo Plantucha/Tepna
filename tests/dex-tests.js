@@ -99979,6 +99979,15 @@
       var back = M.reviewSummary({ recording: {}, motion: gx(RULE + LONG + BAD) }).activity;
       T.eq('MX-3 · a stored export gives the page the same two numbers', [back.blankedEpochs, back.unreadableGapRows], [gx(RULE + LONG + BAD).blankedEpochs, 1]);
       T.ok('MX-3 control · a stream with no gap file has no such key', !('unreadableGapRows' in gx(null)));
+      // A gap in an epoch that lost most of its rows blanks no more epoch. The count is 0, so the state of the file decides between 0 and null.
+      var holed = accText
+        .split('\n')
+        .filter(function (l, li) {
+          return li === 0 || li - 1 < hzS * 62 || li - 1 >= hzS * 88;
+        })
+        .join('\n');
+      var IN_HOLE = GOOD.replace(new Date(t0S + 30000).toISOString().replace('Z', ''), new Date(t0S + 70000).toISOString().replace('Z', '')).replace(';30000;', ';5000;');
+      T.eq('MX-3 · one bad row beside a good one that blanks no epoch: a measured 0, and the file stays usable', bk(RULE + IN_HOLE + BAD, holed), [0, null]);
       T.eq('MX-3 F1 control · one bad row beside a good one keeps the count', bk(RULE + GOOD + BAD), bk(RULE + GOOD));
       T.eq('MX-3 F1 control · a sidecar that states its rule and found no run: a measured 0', bk('# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR), [0, null]);
       T.eq(
@@ -174560,6 +174569,21 @@
             var _mxSays = function (html) {
               return [html.indexOf('is a minimum') >= 0, html.indexOf('no count of blanked epochs') >= 0];
             };
+            var _mxOut = [_mxGap({ blankedEpochs: null }, { usable: false, reason: 'sidecar-outside-record' }), _mxGap({ blankedEpochs: null, blankedEpochsReason: 'sidecar-outside-record' })];
+            T.eq(
+              'D17 §MX · a gap file outside the recording: live and stored, the note says so, claims no gap in the signal, and has no count',
+              _mxOut.map(function (h) {
+                return [h.indexOf('outside this recording') >= 0, h.indexOf('stay in the signal') >= 0].concat(_mxSays(h));
+              }),
+              [
+                [true, false, false, true],
+                [true, false, false, true]
+              ]
+            );
+            T.ok(
+              'D17 §MX control · an unreadable gap file of this recording still says that the gaps stay in the signal',
+              _mxGap({ blankedEpochs: null }, { usable: false, reason: 'sidecar-rows-unreadable' }).indexOf('stay in the signal') >= 0
+            );
             T.eq('D17 §MX · no readable gap row: the note says that the page has no count', _mxSays(_mxGap({ blankedEpochs: null }, { usable: false, reason: 'sidecar-rows-unreadable' })), [
               false,
               true

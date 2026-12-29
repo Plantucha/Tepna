@@ -449,12 +449,16 @@
       out += mxNote('📄 Blanked epochs · ' + act.blankedEpochs, null, 'The box called these epochs absent. The recorded-epoch counts above cover less of the night than its span.', 'Blanked epochs');
     // The engine writes no `blankedEpochs` key when a usable gap file blanked nothing, so the file state gives the 0.
     var hasBlankCount = typeof act.blankedEpochs === 'number' || (act.hasData !== false && !!(summary.runsSidecar && summary.runsSidecar.usable));
+    // A file outside the recording tells nothing about the gaps here. A live summary holds the reason of the file, a stored one the reason of the count.
+    var gapsOutside = ((summary.runsSidecar && summary.runsSidecar.reason) || act.blankedEpochsReason) === 'sidecar-outside-record';
     if (act.unreadableGapRows > 0)
       out += mxNote(
         '📄 Unreadable gap rows · ' + act.unreadableGapRows,
         null,
-        'The gap file of the box has rows that name no time span. Their gaps stay in the signal, ' +
-          (hasBlankCount ? 'so the number of blanked epochs is a minimum.' : 'and this page has no count of blanked epochs.'),
+        'The gap file of the box has rows that name no time span. ' +
+          (gapsOutside
+            ? 'Its other rows lie outside this recording, so this page has no count of blanked epochs.'
+            : 'Their gaps stay in the signal, ' + (hasBlankCount ? 'so the number of blanked epochs is a minimum.' : 'and this page has no count of blanked epochs.')),
         'Unreadable gap rows'
       );
 
