@@ -581,8 +581,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       </div>
       <div class="card" id="hvSpecCard"><div class="card-h">Frequency Spectrum</div><div id="hvSpecBody"></div></div>
       <div class="section-title">HRV Numbers <span class="st-note">of the whole recording, unless a row names another basis</span></div>
-      <div class="ch-grid hv-g">
-        <div class="card" hidden><div class="card-h">Time Domain</div><div id="hvTime"></div></div>
+      <div class="ch-grid hv-g" id="hvNums">
+        <div>
+          <div class="card" hidden><div class="card-h">Time Domain</div><div id="hvTime"></div></div>
+          <div class="card" id="hvAbout"><div class="card-h">Method and Limits</div>
+            <p>The rMSSD range is an estimate from the age in your profile. With no age there is no range and no grade. Only the Decel cap range has a checked source here. Read the other ranges as a guide. Some rows show a range and a dash. The app does not compare those values with their range, because we have no checked source that says a value outside it is worse. The Decel cap range comes from Bauer 2006. That study used 24-hour recordings of patients after a heart attack. One night of another person is not the same case. A value outside a range is no diagnosis.</p>
+            <details class="how"><summary>Where each metric comes from</summary><ul id="hvCites"></ul></details>
+          </div>
+        </div>
         <div>
           <div class="card" hidden><div class="card-h">Frequency Domain</div><div id="hvFreq"></div></div>
           <div class="card" hidden><div class="card-h">Nonlinear</div><div id="hvNonlin"></div></div>
@@ -593,10 +599,6 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="card-h">Dynamic HRV Stability <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">nocturnal ln(RMSSD) trend · Li &amp; Kiyono 2026</span></div>
       <div id="stabilityBody"></div>
     </div>
-      <div class="card" id="hvAbout"><div class="card-h">Method and Limits</div>
-        <p>The rMSSD range is an estimate from the age in your profile. With no age there is no range and no grade. Only the Decel cap range has a checked source here. Read the other ranges as a guide. Some rows show a range and a dash. The app does not compare those values with their range, because we have no checked source that says a value outside it is worse. The Decel cap range comes from Bauer 2006. That study used 24-hour recordings of patients after a heart attack. One night of another person is not the same case. A value outside a range is no diagnosis.</p>
-        <details class="how"><summary>Where each metric comes from</summary><ul id="hvCites"></ul></details>
-      </div>
     </div>
     </section>
 
