@@ -451,8 +451,11 @@ a `Date` or a string as truth. Per record `tMs`; per recording `t0Ms` = first va
 `tzOffset(instantMs) = new Date(instantMs).getTimezoneOffset()*60000`; everything else is `Date.UTC` + regex.
 
 ### 3. DMY vs MDY
-Any row with day > 12 locks the order for the whole file; else `opts.preferDMY` (default true;
-GlucoDex CGM false). Never switch mid-file.
+Any row with day > 12 locks the order for the whole file; else a midnight crossing locks it (GlucoDex
+only; `clock.js` does not read it); else `opts.preferDMY` (default true; GlucoDex CGM false). Never
+switch mid-file. A crossing is two neighbour rows on two dates that one order puts ≤ 1 h apart; the other
+order puts them a month apart. In GlucoDex, a file that proves both orders refuses its ambiguous stamps
+by name.
 
 ### 4. Anchors
 `dateAnchorMs` = start date 00:00, from (1) a full date in the data, (2) a 14-digit stamp in the
