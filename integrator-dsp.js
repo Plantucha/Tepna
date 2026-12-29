@@ -2674,6 +2674,56 @@ function overlapIntervals(a, b) {
   return out;
 }
 
+/* The shared time of ONE pair in the pair list, without the holes that a file names (Tern #31105).
+   The list used `overlapInterval`, so a 20 min hole in the ECG stayed in the minutes of each pair, in
+   the union and in the sum, while `intersectionMin` took it off: one page, two totals. With no named
+   coverage on either side this returns the interval of before, unchanged.
+   `segments` holds the recorded stretches, and the bounds are the first start and the last end.
+   A POINT segment (`durSec` null) in the recorded time of the other file is shared time of unknown
+   length: `overlapMin` is null then, never 0. */
+function pairOverlap(a, b) {
+  var sa = recSegments(a),
+    sb = recSegments(b),
+    env = overlapInterval(a, b);
+  if (!env || (!sa && !sb)) return env;
+  var ivs = _mergeIvs(overlapIntervals(a, b));
+  if (ivs.length) {
+    return { startMs: ivs[0][0], endMs: ivs[ivs.length - 1][1], overlapMin: +(_mergeMs(ivs) / 60000).toFixed(1), basis: env.basis, segments: ivs };
+  }
+  var utc = env.basis === 'utc-instant',
+    shift = function (segs, r, back) {
+      return segs.map(function (g) {
+        return utc ? [g[0] - r.offsetMin * 60000 + back, g[1] - r.offsetMin * 60000 + back] : [g[0], g[1]];
+      });
+    };
+  var back = utc ? a.offsetMin * 60000 : 0,
+    whole = function (r) {
+      var w = recWindow(r);
+      return w ? [[w.startMs, w.endMs]] : [];
+    },
+    pa = shift(sa || whole(a), a, back),
+    pb = shift(sb || whole(b), b, back);
+  var hits = [],
+    pointsIn = function (pts, spans) {
+      pts.forEach(function (g) {
+        if (g[1] > g[0]) return;
+        for (const q of spans) {
+          if (g[0] >= q[0] && g[0] <= q[1]) {
+            hits.push(g[0]);
+            return;
+          }
+        }
+      });
+    };
+  pointsIn(pa, pb);
+  pointsIn(pb, pa);
+  if (!hits.length) return null;
+  hits.sort(function (x, y) {
+    return x - y;
+  });
+  return { startMs: hits[0], endMs: hits[hits.length - 1], overlapMin: null, basis: env.basis, segments: [] };
+}
+
 /* "Could these two have been recorded together?" — for the fusion rules that publish a ONE-SESSION
    claim (§3.4, §3.5). A proven-disjoint pair must never be fused. But a record whose WINDOW IS
    UNKNOWN is not a disjoint record: §6.2 of the same audit shows HRVDex and GlucoDex declare no
@@ -11406,7 +11456,7 @@ function runFusion(recs, opts) {
   var pairs = [];
   for (var i = 0; i < dated.length; i++)
     for (var j = i + 1; j < dated.length; j++) {
-      var ov = overlapInterval(dated[i], dated[j]);
+      var ov = pairOverlap(dated[i], dated[j]);
       pairs.push({
         a: dated[i].label,
         an: dated[i].node,
@@ -11441,11 +11491,20 @@ function runFusion(recs, opts) {
   //   nodesExcluded        = dated nodes that overlap no OTHER node (e.g. GlucoDex 66 days off)
   var ivs = [];
   crossPairs.forEach(function (p) {
-    if (p.overlap) ivs.push([p.overlap.startMs, p.overlap.endMs]);
+    if (!p.overlap) return;
+    (p.overlap.segments || [[p.overlap.startMs, p.overlap.endMs]]).forEach(function (g) {
+      ivs.push(g);
+    });
   });
+  // Pairs that share only points: the shared time is real and its length is unknown, so no total is 0.
+  var overlapLengthUnknown =
+    !ivs.length &&
+    crossPairs.some(function (p) {
+      return p.overlap && p.overlap.overlapMin == null;
+    });
   var overlapUnionMs = _mergeMs(ivs);
   var pairwiseSumMin = crossPairs.reduce(function (s, p) {
-    return s + (p.overlap ? p.overlap.overlapMin : 0);
+    return s + (p.overlap && p.overlap.overlapMin != null ? p.overlap.overlapMin : 0);
   }, 0);
   /* Per-NODE coverage first, then the intersection ACROSS nodes. Intersecting the RECORDS published
      an all-node overlap of 0 for a whole night as soon as one node dropped a second, disjoint record,
@@ -11724,11 +11783,11 @@ function runFusion(recs, opts) {
       nEventsInWindow: nEventsInWindow,
       spanMin: startMs != null && endMs != null ? +(/** @type {any} */ ((endMs - /** @type {any} */ (startMs)) / 60000).toFixed(1)) : null,
       // overlapMin now = TRUE merged-union minutes (was: sum of pairwise — see R3)
-      overlapMin: +(overlapUnionMs / 60000).toFixed(1),
-      overlapUnionMin: +(overlapUnionMs / 60000).toFixed(1),
+      overlapMin: overlapLengthUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
+      overlapUnionMin: overlapLengthUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
       intersectionMin: intersectionMin == null ? null : +intersectionMin.toFixed(1),
       intersectionSegments: intersectionSegments,
-      pairwiseSumMin: +pairwiseSumMin.toFixed(1),
+      pairwiseSumMin: overlapLengthUnknown ? null : +pairwiseSumMin.toFixed(1),
       samePairsExcluded: samePairsExcluded,
       nodesExcluded: nodesExcluded,
       // M1 — dated records whose end the input never declared, each with its reason. Always an array:
@@ -12118,6 +12177,7 @@ window.IntegratorDSP = {
   SUMMARY_RANGE,
   recWindow,
   overlapInterval,
+  pairOverlap,
   runFusion,
   buildFusionExport,
   /* VERDICT-CONTRIBUTIONS §2's Integrator figure — exported so the suite and the gate harness can

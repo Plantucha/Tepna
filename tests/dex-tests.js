@@ -222268,6 +222268,220 @@
       }
     });
 
+    /* The pair list takes off the hole that a file names (Tern #31105, repair B). The plant for this
+       group is `overlapInterval` in the pair list of `runFusion`. */
+    group('Integrator · the minutes of a pair do not count a named hole', 'integrator-dsp.js', function (T) {
+      var RF = env.runFusion || (env.IntegratorDSP && env.IntegratorDSP.runFusion),
+        PO = env.pairOverlap || (env.IntegratorDSP && env.IntegratorDSP.pairOverlap),
+        BFE = env.buildFusionExport || (env.IntegratorDSP && env.IntegratorDSP.buildFusionExport);
+      T.ok('runFusion, pairOverlap and buildFusionExport are available', typeof RF === 'function' && typeof PO === 'function' && typeof BFE === 'function');
+      if (typeof RF !== 'function' || typeof PO !== 'function' || typeof BFE !== 'function') return;
+      var M = 60000,
+        t0 = U(2026, 5, 7, 22, 0, 0);
+      // `parts` are [start, end] in minutes after t0; an end of null is a point
+      function rec(node, a, b, parts, offsetMin) {
+        var r = {
+          node: node,
+          label: node + ' ' + a,
+          uid: node + a,
+          dateStr: '2026-06-07',
+          t0Ms: t0 + a * M,
+          endMs: b == null ? null : t0 + b * M,
+          dateUnknown: false,
+          offsetMin: offsetMin == null ? null : offsetMin,
+          events: [],
+          nEvents: 0,
+          summary: {},
+          series: {}
+        };
+        if (parts) {
+          r.coverage = {
+            segments: parts.map(function (q) {
+              return { startMs: t0 + q[0] * M, durSec: q[1] == null ? null : (q[1] - q[0]) * 60 };
+            })
+          };
+        }
+        return r;
+      }
+      var one = function (l) {
+        return RF(l, {});
+      };
+      var mins = function (w) {
+        return [w.overlapMin, w.overlapUnionMin, w.pairwiseSumMin, w.intersectionMin];
+      };
+
+      // leg 1 · one file names a hole of 20 min
+      var l1 = one([
+        rec('OxyDex', 0, 480),
+        rec('ECGDex', 0, 480, [
+          [0, 200],
+          [220, 480]
+        ])
+      ]);
+      T.eq('one hole · the pair shares 460 min and not 480', l1.pairs[0].overlap.overlapMin, 460);
+      T.eq('one hole · the four totals of the window agree', mins(l1.window), [460, 460, 460, 460]);
+      T.eq('one hole · the bounds stay the first start and the last end', [l1.pairs[0].overlap.startMs, l1.pairs[0].overlap.endMs], [t0, t0 + 480 * M]);
+      T.eq('one hole · the pair names its two stretches', l1.pairs[0].overlap.segments, [
+        [t0, t0 + 200 * M],
+        [t0 + 220 * M, t0 + 480 * M]
+      ]);
+
+      // leg 2 · a hole in each file, and the holes overlap in part: 200-220 and 210-240 take off 40 min
+      var two = [
+        rec('OxyDex', 0, 480, [
+          [0, 210],
+          [240, 480]
+        ]),
+        rec('ECGDex', 0, 480, [
+          [0, 200],
+          [220, 480]
+        ])
+      ];
+      var l2 = one(two);
+      T.eq('two holes · the shared part of the holes comes off once', l2.pairs[0].overlap.overlapMin, 440);
+      T.eq('two holes · the four totals of the window agree', mins(l2.window), [440, 440, 440, 440]);
+      var x2 = BFE(two, l2).window;
+      T.eq('two holes · the export carries the same minutes', [x2.overlapMin, x2.overlapUnionMin, x2.pairwiseSumMin], [440, 440, 440]);
+
+      // leg 3 · the only common time is in the hole
+      var l3 = one([
+        rec('OxyDex', 205, 215),
+        rec('ECGDex', 0, 480, [
+          [0, 200],
+          [220, 480]
+        ])
+      ]);
+      T.eq('only in the hole · the pair shares nothing', l3.pairs[0].overlap, null);
+      T.eq('only in the hole · no source corroborates another', l3.anyOverlap, false);
+      T.eq('only in the hole · the minutes are a measured 0', mins(l3.window), [0, 0, 0, 0]);
+      T.eq('only in the hole · each file is named as one with no shared time', l3.window.nodesExcluded.length, 2);
+
+      // leg 4 · no file names a hole: the answer is the answer of `overlapInterval`, with no new key
+      var pa = rec('OxyDex', 0, 480),
+        pb = rec('ECGDex', 60, 500);
+      T.eq('no named hole · the pair keeps its old value', one([pa, pb]).pairs[0].overlap, { startMs: t0 + 60 * M, endMs: t0 + 480 * M, overlapMin: 420, basis: 'wall-clock' });
+      T.eq('no named hole · two files apart share nothing', PO(rec('OxyDex', 0, 60), rec('ECGDex', 90, 120)), null);
+
+      // an end that no file states stays unknown
+      var l5 = one([
+        rec('OxyDex', 0, null),
+        rec('ECGDex', 0, 480, [
+          [0, 200],
+          [220, 480]
+        ])
+      ]);
+      T.eq('unknown end · the pair has no overlap value', l5.pairs[0].overlap, null);
+      T.eq('unknown end · the file is named with its reason', l5.window.nodesEndUnknown.length, 1);
+
+      // a point is shared time of unknown length: null and never 0
+      var l6 = one([
+        rec('HRVDex', 0, 480, [
+          [100, null],
+          [300, null]
+        ]),
+        rec('ECGDex', 0, 480, [
+          [0, 200],
+          [220, 480]
+        ])
+      ]);
+      T.eq('points · the length of the shared time is unknown', l6.pairs[0].overlap, { startMs: t0 + 100 * M, endMs: t0 + 300 * M, overlapMin: null, basis: 'wall-clock', segments: [] });
+      T.eq('points · no total reads 0', [l6.window.overlapMin, l6.window.overlapUnionMin, l6.window.pairwiseSumMin], [null, null, null]);
+      T.eq(
+        'points · a point in the hole of the other file is not shared',
+        PO(
+          rec('HRVDex', 0, 480, [[210, null]]),
+          rec('ECGDex', 0, 480, [
+            [0, 200],
+            [220, 480]
+          ])
+        ),
+        null
+      );
+
+      // two zones: 22:00 at +60 and 21:00 at 0 are one instant, and the hole comes off in that frame
+      var z = PO(
+        rec('OxyDex', 0, 480, null, 60),
+        rec(
+          'ECGDex',
+          -60,
+          420,
+          [
+            [-60, 140],
+            [160, 420]
+          ],
+          0
+        )
+      );
+      T.eq('two zones · the minutes come off on real instants', [z.overlapMin, z.basis, z.startMs], [460, 'utc-instant', t0]);
+      var zp = PO(
+        rec('HRVDex', 0, 480, [[210, null]], 60),
+        rec(
+          'ECGDex',
+          -60,
+          420,
+          [
+            [-60, 140],
+            [160, 420]
+          ],
+          0
+        )
+      );
+      T.eq('two zones · a point in the hole is found on real instants', zp, null);
+
+      // The page: one shade for each shared stretch, and an unknown length in words.
+      var R = env.IntegratorRender,
+        doc = (env.realmGlobal || globalThis).document;
+      if (!R || !doc) {
+        T.skip('the page draws the pair without the hole', 'no page in this lane');
+        return;
+      }
+      var hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+        realGet = doc.getElementById;
+      var draw = function (recs) {
+        var box = {};
+        doc.getElementById = function (id) {
+          if (id !== 'pairs' && id !== 'timeline') return null;
+          return (box[id] = box[id] || {
+            innerHTML: '',
+            classList: { add: function () {}, remove: function () {} },
+            querySelectorAll: function () {
+              return [];
+            },
+            querySelector: function () {
+              return null;
+            },
+            addEventListener: function () {}
+          });
+        };
+        try {
+          R.renderAll(recs, one(recs), []);
+        } finally {
+          if (hadOwn) doc.getElementById = realGet;
+          else delete doc.getElementById;
+        }
+        return { pairs: box.pairs ? box.pairs.innerHTML : '', shades: box.timeline ? box.timeline.innerHTML.split('fill="rgba(61,224,208,.045)"').length - 1 : -1 };
+      };
+      var p1 = draw([
+        rec('OxyDex', 0, 480),
+        rec('ECGDex', 0, 480, [
+          [0, 200],
+          [220, 480]
+        ])
+      ]);
+      T.ok('the page · the pair card reads 460 min', p1.pairs.indexOf('460 min') > 0, p1.pairs.slice(-300));
+      T.eq('the page · the time line shades two stretches', p1.shades, 2);
+      T.eq('the page · a pair with no named hole has one shade', draw([pa, pb]).shades, 1);
+      var p6 = draw([
+        rec('HRVDex', 0, 480, [
+          [100, null],
+          [300, null]
+        ]),
+        rec('ECGDex', 0, 480)
+      ]);
+      T.ok('the page · points read "length unknown"', p6.pairs.indexOf('length unknown') > 0, p6.pairs.slice(-300));
+      T.eq('the page · points draw no shade', p6.shades, 0);
+    });
+
     /* INTEGRATOR-GAP-AWARE-OVERLAP part 2 — THE EMITTERS.
        Part 1 (the group above) made the Integrator HONOUR `recording.coverage`. It changed nothing on
        the real corpus, because no node emitted the block: `integrator-dsp.js` said so in a comment —

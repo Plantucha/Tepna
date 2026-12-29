@@ -1054,10 +1054,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var drewBand = false;
     (fusion.pairs || []).forEach(function (p) {
       if (!p.overlap || p.sameNode) return;
-      drewOverlap = true;
-      var ox = X(p.overlap.startMs),
-        ow = X(p.overlap.endMs) - ox;
-      svg += '<rect x="' + ox.toFixed(1) + '" y="' + padT + '" width="' + Math.max(ow, 1).toFixed(1) + '" height="' + (H - axisH - padT) + '" fill="rgba(61,224,208,.045)"/>';
+      // A named hole is not shared time, so each recorded stretch has its own shade.
+      (p.overlap.segments || [[p.overlap.startMs, p.overlap.endMs]]).forEach(function (g) {
+        drewOverlap = true;
+        var ox = X(g[0]),
+          ow = X(g[1]) - ox;
+        svg += '<rect x="' + ox.toFixed(1) + '" y="' + padT + '" width="' + Math.max(ow, 1).toFixed(1) + '" height="' + (H - axisH - padT) + '" fill="rgba(61,224,208,.045)"/>';
+      });
     });
 
     // fused finding bands (vertical, spanning all lanes)
@@ -2048,7 +2051,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           '"><span>' +
           mrBadge('measured', "Overlap of the two recordings' windows on the shared clock — a counted quantity.") +
           'Overlap</span><b class="mono">' +
-          (ov ? _fmtMin(ov.overlapMin) + (p.sameNode ? ' · one node, two files' : '') + (ov.basis === 'utc-instant' ? ' · UTC-aligned' : '') : ovUnknown ? 'unknown' : 'none') +
+          (ov
+            ? (ov.overlapMin == null ? 'length unknown' : _fmtMin(ov.overlapMin)) + (p.sameNode ? ' · one node, two files' : '') + (ov.basis === 'utc-instant' ? ' · UTC-aligned' : '')
+            : ovUnknown
+              ? 'unknown'
+              : 'none') +
           '</b></div></div>' +
           '</div>'
         );
