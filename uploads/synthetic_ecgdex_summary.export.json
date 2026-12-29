@@ -319,7 +319,7 @@
       },
       "controlMaxUv": 35,
       "method": "MMA (modified moving average, ST-T window), mean odd-even difference of each window",
-      "note": "Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes of signal. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies."
+      "note": "Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes from the start of the recording. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies."
     },
     "afScreen": {
       "verdict": "no-af",

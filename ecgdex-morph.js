@@ -530,6 +530,25 @@
     return { beat: null, pre, post, L, fs, nUsed: 0, medRR: +medRR.toFixed(0), valid: false };
   }
 
+  /* THE MINUTE OF THE RECORDING FOR A SAMPLE (#30573). A dropout has no samples, so `sample / fs`
+     counts minutes of signal and stamps each window after a dropout too early. `times` holds the second
+     of each beat, and the nearest beat places the sample. A caller with no times keeps the old count. */
+  function _minuteOf(samp, fs, refIdx, times) {
+    let sec = samp / fs;
+    const n = times ? Math.min(times.length, refIdx.length) : 0;
+    if (n) {
+      let lo = 0,
+        hi = n;
+      while (lo < hi) {
+        const m = (lo + hi) >> 1;
+        if (refIdx[m] <= samp) lo = m + 1;
+        else hi = m;
+      }
+      const k = lo === 0 ? 0 : lo === n || samp - refIdx[lo - 1] <= refIdx[lo] - samp ? lo - 1 : lo;
+      sec = times[k] + (samp - refIdx[k]) / fs;
+    }
+    return +(sec / 60).toFixed(1);
+  }
   // ════════════════════════════════════════════════════════════════════════
   //  NOCTURNAL QTc TREND  — windowed median-beat delineation across the record.
   //  Per ~15-min window: build a median beat from that window's clean normal beats,
@@ -542,6 +561,7 @@
   function qtcTrend(int16, fs, refIdx, rr, sqi, types, winMin, _retired, opts) {
     const _blank = _blankSpans(opts && opts.blankSpans);
     const _refused = opts && Array.isArray(opts.refused) ? opts.refused : [];
+    const at = (sec) => _minuteOf(sec * fs, fs, refIdx, opts && opts.times);
     winMin = winMin || 15;
     const n = refIdx.length;
     if (n < 60) return null;
@@ -566,19 +586,19 @@
          The end of the record cuts the last window, and a cut window with few beats is no refusal. */
       const _ws0 = Math.round(w0 * fs);
       if ((idxs.length >= 40 || w1 <= tN) && _runHit(_blank, _ws0, Math.round(w1 * fs) - _ws0)) {
-        _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'blanking-run' });
+        _refused.push({ tMin: at(w0), nBeats: idxs.length, reason: 'blanking-run' });
         continue;
       }
       if (idxs.length >= 40) {
         const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs, _blank);
         const d = delineate(mb);
         // each window with no QT gives its reason. `nBeats` is the used beats, or all of them with no template
-        if (d.qtReason) _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: mb.valid ? mb.nUsed : idxs.length, reason: d.qtReason });
+        if (d.qtReason) _refused.push({ tMin: at(w0), nBeats: mb.valid ? mb.nUsed : idxs.length, reason: d.qtReason });
         if (d.valid && d.qtcBazett != null) {
-          out.push({ tMin: +(w0 / 60).toFixed(1), qtc: d.qtcBazett, qtcFridericia: d.qtcFrid, qt: d.qt, qrsDur: d.qrsDur, qrsSaturated: !!d.qrsSaturated, nBeats: mb.nUsed });
+          out.push({ tMin: at(w0), qtc: d.qtcBazett, qtcFridericia: d.qtcFrid, qt: d.qt, qrsDur: d.qrsDur, qrsSaturated: !!d.qrsSaturated, nBeats: mb.nUsed });
         }
       } else if (w1 <= tN) {
-        _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'too-few-beats' });
+        _refused.push({ tMin: at(w0), nBeats: idxs.length, reason: 'too-few-beats' });
       }
     }
     if (out.length < 2) return null;
@@ -657,7 +677,7 @@
     for (let j = 0; j < L; j++) top = Math.max(top, Math.abs(sum[j] / beats.length));
     return top;
   }
-  function tWaveAlternans(int16, fs, refIdx, rr, sqi, types, blankSpans) {
+  function tWaveAlternans(int16, fs, refIdx, rr, sqi, types, blankSpans, times) {
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
     const n = refIdx.length;
@@ -683,7 +703,7 @@
       const uv = _twaWindow(part, (t) => t % 2),
         controlUv = _twaWindow(part, (t) => (t >> 1) % 2);
       if (uv == null || controlUv == null) oneTurn = true;
-      else wins.push({ uv, controlUv, nBeats: part.length, tMin: +(part[0].i / fs / 60).toFixed(1) });
+      else wins.push({ uv, controlUv, nBeats: part.length, tMin: _minuteOf(part[0].i, fs, refIdx, times) });
     };
     for (let k = 2; k < n - 2; k++) {
       if (rr[k] > 0) since += rr[k];
@@ -1141,12 +1161,12 @@
     let qtcTr = null,
       twa = null;
     try {
-      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, tmplTypes, 15, null, { blankSpans: _blank, refused: _qtcRefused });
+      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, tmplTypes, 15, null, { blankSpans: _blank, refused: _qtcRefused, times: opts && opts.times });
     } catch {
       qtcTr = null;
     }
     try {
-      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank);
+      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank, opts && opts.times);
     } catch {
       twa = null;
     }
