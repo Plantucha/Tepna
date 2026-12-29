@@ -298,7 +298,9 @@ class StallSampler:
         #: THE WORST EPISODE PAST THE CAP of each night, and whether the watch ended inside it (WXT-13,
         #: Shrike 847 S3). The row that reached the cap said `dropped_before: 0`, and every later drop
         #: lived only in this object. `run` writes this episode as ONE closing row, which carries the count.
-        self._held: dict[str, tuple[dict, bool]] = {}
+        #: `None` is a night at its cap that dropped nothing yet. It owes a closing row too: without one, a
+        #: clean end reads the same as a hard stop, and the reader must call the count unknown.
+        self._held: dict[str, tuple[dict, bool] | None] = {}
         #: The monotonic instant of the next look at the nights that owe a closing row.
         self._close_due = 0.0
         #: The counter reader, injected so every branch of a row is testable without a `/proc`.
@@ -391,6 +393,8 @@ class StallSampler:
                     self._held[night] = (ep, truncated)
                 return None
             self._filed[night] += 1
+            if self._filed[night] >= self.max_rows:
+                self._held[night] = None
         self.rows_written += 1
         return self._fields(ep, night, truncated=truncated, closes_cap=False)
 
@@ -510,17 +514,35 @@ class StallSampler:
     def _close_cap(self, sink, night: str) -> None:
         """Write the worst episode past the cap of `night` as its closing row, with the count of the others.
 
-        WXT-13 (Shrike 847 S3). A file grows by one row past the cap each time its night ends, so the cap
-        still bounds the disk. The episode in the row leaves the dropped count. The count of the night then
-        starts again at 0, so the closing rows of one file add up."""
-        ep, truncated = self._held.pop(night)
-        self.rows_dropped -= 1
-        self.rows_written += 1
-        self._dropped[night] -= 1
+        WXT-13 (Shrike 847 S3). The episode in the row leaves the dropped count. The count of the night then
+        starts again at 0, so the closing rows of one file add up.
+
+        A night that dropped nothing gets a MARK: a closing row with no episode in it. It is no stall, so
+        `rows_written` does not count it.
+
+        The night can start again after this row. Its next episode then gets a row of its own, which is at
+        the cap and owes a new closing row. Without it, a hard stop after that would leave the count of the
+        first closing row as the last word. A file grows by two rows at most each time its night ends, so
+        the cap still bounds the disk."""
+        held = self._held.pop(night)
+        if held is None:
+            row = {
+                "schema": "tepna.stall/1",
+                "night": night,
+                "no_episode": True,
+                "capped": True,
+                "dropped_before": 0,
+                "closes_cap": True,
+            }
+        else:
+            self.rows_dropped -= 1
+            self.rows_written += 1
+            self._dropped[night] -= 1
+            row = self._fields(held[0], night, truncated=held[1], closes_cap=True)
         try:
-            row = self._fields(ep, night, truncated=truncated, closes_cap=True)
             if sink(row) is False:
                 self.rows_unfiled += 1
         except Exception:  # noqa: BLE001 — see `run`'s docstring: never take the capture down
             self.errors += 1
         del self._dropped[night]
+        self._filed[night] -= 1

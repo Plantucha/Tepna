@@ -292,6 +292,70 @@ def test_each_CAPPED_RUN_of_a_night_owes_its_own_closing_row(tmp_path):
     assert got == {name: want for name, (_, want) in runs.items()}
 
 
+def _watched_night(tmp_path, lags, cap, *, hard_stop_after=None):
+    """The real sampler and the real sink on made-up stalls, 10 s apart, read back by `stall_rows`.
+
+    `hard_stop_after` is a count of rows: the sink takes no row after it, as after a power cut."""
+    name = "2026-09-25"
+    (tmp_path / name).mkdir()
+    ticks = []
+    for k, lag in enumerate(lags):
+        beat = 100.0 + 10 * k
+        ticks += [(beat + lag / 1000, beat), (beat + lag / 1000 + 0.1, beat + lag / 1000 + 0.05)]
+    at = iter(ticks)
+    left = [len(ticks)]
+    here = [0.0]
+    filed = []
+    real = capture._stall_sink(str(tmp_path))
+
+    def now():
+        here[0], beat[0] = next(at)
+        left[0] -= 1
+        return here[0]
+
+    def sink(row):
+        if hard_stop_after is None or len(filed) < hard_stop_after:
+            filed.append(row)
+            return real(row)
+        return True
+
+    beat = [0.0]
+    s = stallsampler.StallSampler(500.0, cap, night=lambda: name)
+    s.run(lambda: beat[0], sink, lambda: left[0] == 0, interval_s=0, now=now, sleep=lambda _s: None)
+    return loss_audit.stall_rows(str(tmp_path / name))
+
+
+@pytest.mark.parametrize(
+    "stalls, stop, want",
+    [
+        (1, None, (1, False, 0)),
+        (2, None, (2, True, 0)),  # at the cap, and nothing dropped: this read as an unknown loss
+        (2, 2, (2, True, None)),  # the same rows with a hard stop
+        (3, None, (3, True, 0)),  # the closing row holds the only stall past the cap
+        (5, None, (3, True, 2)),
+    ],
+)
+def test_a_night_AT_ITS_CAP_reads_a_clean_end_apart_from_a_hard_stop(tmp_path, stalls, stop, want):
+    got = _watched_night(tmp_path, [600 + 10 * k for k in range(stalls)], 2, hard_stop_after=stop)
+    assert (got["rows"], got["capped"], got["dropped_past_cap"]) == want
+
+
+def test_the_MARK_of_a_clean_end_is_no_STALL_in_any_tally(tmp_path):
+    """Only the literal `true` makes a row a mark. A row with another value there is a stall."""
+    cap = _row(capped=True, dropped_before=0)
+    mark = {"no_episode": True, "capped": True, "dropped_before": 0, "closes_cap": True}
+    _jsonl(str(tmp_path / "a"), cap)
+    _jsonl(str(tmp_path / "b"), cap, mark)
+    _jsonl(str(tmp_path / "c"), cap, {**mark, "no_episode": None})
+    bare, marked, other = (loss_audit.stall_rows(str(tmp_path / d)) for d in "abc")
+    assert bare["dropped_past_cap"] is None and marked["dropped_past_cap"] == 0
+    assert {**marked, "dropped_past_cap": None} == bare
+    assert (other["rows"], other["rows_without_stacks"], other["rows_with_an_ungraded_stack"]) == (2, 1, 1)
+    # A lag on a mark is no lag of the night.
+    _jsonl(str(tmp_path / "d"), cap, {**mark, "lag_ms": 9000.0})
+    assert loss_audit.stall_rows(str(tmp_path / "d"))["worst_lag_ms"] == 1500.0
+
+
 def test_WXT13_an_UNCAPPED_file_keeps_its_count(tmp_path):
     night = str(tmp_path / "2026-09-25")
     _jsonl(night, _row(dropped_before=0), _row(dropped_before=0))

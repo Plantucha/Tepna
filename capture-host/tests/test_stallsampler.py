@@ -1142,7 +1142,7 @@ def _watch(seq, nights, **kw):
 
 
 def _seen(rows):
-    return [(r["night"], r["lag_ms"], r["capped"], r["closes_cap"], r["dropped_before"]) for r in rows]
+    return [(r["night"], r.get("lag_ms"), r["capped"], r["closes_cap"], r["dropped_before"]) for r in rows]
 
 
 def test_a_STORM_in_one_night_leaves_the_NEXT_night_its_own_cap_and_the_closing_row_goes_HOME():
@@ -1155,6 +1155,7 @@ def test_a_STORM_in_one_night_leaves_the_NEXT_night_its_own_cap_and_the_closing_
         ("A", 900.0, True, True, 2),  # at the first look after night A, and not at the end of the watch
         ("B", 700.0, False, False, 0),
         ("B", 710.0, True, False, 0),
+        ("B", None, True, True, 0),  # night B dropped nothing, and its mark says so
     ]
     assert (s.episodes, s.rows_written, s.rows_dropped, s.rows_unfiled, s.errors) == (7, 5, 2, 0, 0)
 
@@ -1169,12 +1170,14 @@ def test_a_JOURNAL_ONLY_row_uses_none_of_the_cap():
         (None, 620.0, False, False, 0),
         ("B", 700.0, False, False, 0),
         ("B", 710.0, True, False, 0),
+        ("B", None, True, True, 0),
     ]
     assert (s.rows_written, s.rows_unfiled, s.rows_dropped) == (5, 3, 0)
 
 
 def test_a_night_that_ENDS_TWICE_closes_twice_and_the_two_counts_ADD_UP():
-    """Night A stops, starts again and stops. Each closing row counts from the one before it."""
+    """Night A stops, starts again and stops. Each closing row counts from the one before it, and the first
+    stall after a closing row has a row of its own."""
     seq = (
         _stalls([600, 610, 620])
         + _stalls([600], start=1000.0)  # no night: the closing row of A goes out
@@ -1186,8 +1189,46 @@ def test_a_night_that_ENDS_TWICE_closes_twice_and_the_two_counts_ADD_UP():
         ("A", 600.0, True, False, 0),
         ("A", 620.0, True, True, 1),
         (None, 600.0, False, False, 0),
-        ("A", 660.0, True, True, 3),
+        ("A", 630.0, True, False, 0),
+        ("A", 660.0, True, True, 2),
     ]
+
+
+def test_a_night_that_ends_AT_ITS_CAP_and_dropped_nothing_gets_a_MARK_with_no_episode():
+    """Without the mark, the capped row is the last one, and a clean end reads the same as a hard stop."""
+    s, rows = _watch(_stalls([600, 610]), lambda t: "A", max_rows=2)
+    assert rows[2:] == [
+        {
+            "schema": "tepna.stall/1",
+            "night": "A",
+            "no_episode": True,
+            "capped": True,
+            "dropped_before": 0,
+            "closes_cap": True,
+        }
+    ]
+    assert (s.episodes, s.rows_written, s.rows_dropped, s.rows_unfiled, s.errors) == (2, 2, 0, 0, 0)
+    assert all("no_episode" not in r for r in rows[:2])
+
+
+def test_a_night_with_a_mark_that_starts_AGAIN_owes_a_new_closing_row():
+    """The night stops at its cap, then it starts again with three stalls."""
+    seq = _stalls([600]) + [(1000.0, 999.99)] + _stalls([630, 640, 650], start=2000.0)
+    s, rows = _watch(seq, lambda t: "A" if t < 900 or t > 1900 else None, max_rows=1)
+    assert _seen(rows) == [
+        ("A", 600.0, True, False, 0),
+        ("A", None, True, True, 0),
+        ("A", 630.0, True, False, 0),
+        ("A", 650.0, True, True, 1),
+    ]
+    assert (s.episodes, s.rows_written, s.rows_dropped) == (4, 3, 1)
+
+
+def test_a_stall_that_is_OPEN_at_the_stop_and_reaches_the_cap_gets_its_mark_too():
+    """The flush at the end of the watch writes the capped row, so the mark comes after the flush."""
+    _s2, rows = _watch([(100.6, 100.0)], lambda t: "A", max_rows=1)
+    assert _seen(rows) == [("A", 600.0, True, False, 0), ("A", None, True, True, 0)]
+    assert rows[0]["truncated"] is True
 
 
 def test_TWO_nights_that_owe_a_closing_row_at_the_end_each_get_their_own():
@@ -1207,12 +1248,12 @@ def test_a_look_at_the_nights_happens_ONCE_A_MINUTE_and_only_while_a_closing_row
         return "A"
 
     quiet = [(200.0 + k * 10, 199.99 + k * 10) for k in range(13)]
-    _watch(_stalls([600]) + quiet, nights, max_rows=1)
+    _watch(_stalls([600]) + quiet, nights, max_rows=2)
     assert asked == [100.7], "one row, nothing owed, no look"
     asked.clear()
     _watch(_stalls([600, 610]) + quiet, nights, max_rows=1)
-    # Two rows ask. The drop asks for the first look, and the next ones come 60 s apart.
-    assert asked == [100.7, 110.7, 110.7, 200.0, 260.0, 320.0]
+    # Two rows ask. The row at the cap asks for the first look, and the next ones come 60 s apart.
+    assert asked == [100.7, 100.7, 110.7, 200.0, 260.0, 320.0]
     assert ss.CLOSE_CHECK_S == 60.0
 
 
@@ -1236,7 +1277,7 @@ def test_the_FIRST_look_waits_for_nothing_on_a_clock_that_has_just_started():
         return "A"
 
     _watch(_stalls([150, 160], start=0.0, step=0.5), nights, max_rows=1, threshold_ms=100)
-    assert asked == [0.25, 0.76, 0.76], "two rows ask, and the drop asks for the look at once"
+    assert asked == [0.25, 0.25, 0.76], "two rows ask, and the row at the cap asks for the look at once"
 
 
 # ── The walk reads frames and no source file (Tern #23630, S2) ───────────────────────────────────
