@@ -217313,6 +217313,63 @@
         T.eq('no hole changes no point', show(cutter(body, [])(line, {})), '1,6,11,16');
         T.eq('an empty point in the hole is enough', show(cutter(body, [{ a: 420, b: 540 }])(line.concat({ x: 8.5, y: null }), {})), '1,6,11,16,8.5 empty');
       }
+      /* The two pulse-shape lines stand on the clock of the file (Kestrel #31006). A made-up record loses its
+         start to the edge cut and has one gap of 90 s. Each line breaks one time, inside that gap. */
+      var P = env.PPGDSP,
+        mAt = app.indexOf('  function renderMorph(r) {'),
+        mBody = mAt < 0 ? '' : app.slice(mAt, app.indexOf('\n  function renderMotion(', mAt));
+      T.ok('control · renderMorph was read', !!P && !!env.PPGMorph && mBody.length > 200 && body.length > 200);
+      if (P && env.PPGMorph && mBody && body) {
+        var GAP = [900, 990],
+          FS = 25,
+          file = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 1500 * FS; i++) {
+          var sec = i / FS;
+          if (sec >= GAP[0] && sec < GAP[1]) continue;
+          var ph = sec % 1,
+            wave = 3e5 - 3000 * (Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2)));
+          file.push(
+            new Date(Date.UTC(2026, 6, 1) + Math.round(sec * 1000)).toISOString().slice(0, 23) +
+              ';' +
+              Math.round(sec * 1000) * 1e6 +
+              ';' +
+              [1, 1.02, 1.04].map((g) => Math.round(wave * g + ((i * 7919) % 13))).join(';') +
+              ';' +
+              (1000 + (i % 3))
+          );
+        }
+        var rec = P.analyze(P.settleRecord(P.parsePPG(file.join('\n'), undefined), null), null),
+          lines = [],
+          els = {};
+        var NW = { DexTimeline: env.DexTimeline, DexParts: env.DexParts, PPGProfile: env.PPGProfile, evBadge: () => '' };
+        new Function('window', 'document', 'MutationObserver', js)(NW, { getElementById: () => null, addEventListener: () => {}, body: null }, function () {
+          this.observe = () => {};
+        });
+        var realCut = new Function('window', body + '\nreturn holesCut;')(NW);
+        new Function('$', 'UI', 'evBadge', 'holesCut', mBody + '\nreturn renderMorph;')(
+          (id) => els[id] || (els[id] = { style: {}, innerHTML: '' }),
+          { lineChart: (pts, _c, o) => (lines.push({ name: o.label, pts: pts }), ''), COLORS: {}, timeX: () => null },
+          () => '',
+          realCut
+        )({ relSec: rec.relSec, nn: rec.nn, tt: rec.tt, gapBeforeRuns: rec.gapBeforeRuns, morph: { delin: null, medianBeat: null, perWindow: rec.morph.perWindow } });
+        T.ok('control · the edge cut took the start of the record', rec.relSec[0] > 200 && rec.settle.applied === true, String(rec.relSec[0]));
+        T.eq(
+          'control · the record has one hole, at its true time',
+          NW.PPGNight.holes(rec).map((h) => Math.abs(h.a - GAP[0]) < 2 && Math.abs(h.b - GAP[1]) < 2),
+          [true]
+        );
+        T.eq('control · the page draws the two lines', lines.map((l) => l.name.split(' ')[0]).join(), 'Augmentation,Perfusion');
+        lines.forEach((l) => {
+          var empty =
+            l.pts
+              .map((p) => (Number.isFinite(p.y) ? 'v' : 'x'))
+              .join('')
+              .match(/x+/g) || [];
+          var at = l.pts.filter((p) => !Number.isFinite(p.y)).map((p) => p.x * 60);
+          T.ok(l.name + ' · one break, at the true time of the gap', empty.length === 1 && at.every((t) => t >= GAP[0] - 60 && t <= GAP[1]), JSON.stringify(at));
+          T.ok(l.name + ' · the first window stands at the start of the analysed part', Math.abs(l.pts[0].x * 60 - rec.relSec[0]) < 1, String(l.pts[0].x * 60));
+        });
+      }
       /* The reason of a table that was not drawn is the one text of its card, and it stays open (Petrel #30925). */
       var qAt = app.indexOf('  function renderQuality(r) {'),
         qBody = app.slice(qAt, app.indexOf('\n  }\n', qAt) + 4);

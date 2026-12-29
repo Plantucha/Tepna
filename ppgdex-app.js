@@ -1088,14 +1088,17 @@ import { PPGUI } from './ppgdex-render.js';
          refused window first, so `lineChart` never saw the hole and ruled one line across it.
          `lineChart` breaks the path at a non-finite point. The three-point floor counts measured
          windows only. */
+      /* `tMin` of a window counts from the first analysed sample. The holes and the clock count from the start
+         of the file, so the start of the analysed part goes on each window (Kestrel #31006). */
+      const startMin = r.relSec && r.relSec.length ? r.relSec[0] / 60 : 0;
       const aiPts = holesCut(
-        m.perWindow.map((w) => ({ x: w.tMin, y: w.ai != null ? w.ai : null })),
+        m.perWindow.map((w) => ({ x: startMin + w.tMin, y: w.ai != null ? w.ai : null })),
         r
       );
       const piPts = holesCut(
         /* A window with fewer than four clean pulses is mostly a part of a gap, and its index is the light of
            the gap. The analysis names that window, so the line takes no point there (Kestrel #30876). */
-        m.perWindow.map((w) => ({ x: w.tMin, y: w.pi != null && w.reason !== 'under-four-clean-pulses' ? w.pi : null })),
+        m.perWindow.map((w) => ({ x: startMin + w.tMin, y: w.pi != null && w.reason !== 'under-four-clean-pulses' ? w.pi : null })),
         r
       );
       const nMeasured = (pts) => pts.filter((p) => Number.isFinite(p.y)).length;
