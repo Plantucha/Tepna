@@ -766,6 +766,7 @@ import { PPGUI } from './ppgdex-render.js';
        `PPGProfile.perfusionBand`, which the hero chip and the morphology row read too. */
     const pb = window.PPGProfile.perfusionBand(r.perfusionIndex, r.site);
     const piCover = window.PPGProfile.perfCoverText(r);
+    const piText = window.PPGProfile.perfAbsentText(r.perfusionIndex, r.perfusionIndexReason) || 'pulse part of the light';
     /* ONE RULE PER GRADE, held in `ppgdex-profile.js` and read here and on the hero: a record under
        5 min takes no grade (`gradeHold`), an SDNN over beats the page refused takes none (`sdnnGrade`),
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
@@ -811,13 +812,7 @@ import { PPGUI } from './ppgdex-render.js';
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
-      {
-        l: 'Perfusion Idx',
-        n: 'Perfusion index',
-        v: r.perfusionIndex == null ? '—' : r.perfusionIndex + ' %',
-        sub: (window.PPGProfile.perfAbsentText(r.perfusionIndex, r.perfusionIndexReason) || 'pulse part of the light') + (pb.why ? ' · ' + pb.why : '') + piCover,
-        s: pb.sev
-      },
+      { l: 'Perfusion Idx', n: 'Perfusion index', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + ' %', sub: piText + (pb.why ? ' · ' + pb.why : '') + piCover, s: pb.sev },
       {
         l: 'Motion-rejected',
         n: 'Strong movement',

@@ -95182,13 +95182,16 @@
          edge on each side: 14.6 s. A run of 300 s leaves 312 s. The value stays and the span says so.
          The rates are 50 and 125 Hz, because the stamps of this file are whole ms: 20 ms and 8 ms
          are exact, and 18.18 ms is not, so the node reads the 55 Hz file as 55.56 Hz. */
+      /* DELIBERATE UPDATE (#30920): the run of 300 s left 312 s out. The app keeps no pulse
+         beside the run: the last one is at 147.3 s and the next at 454.3 s. The stretch with no accepted
+         pulse is then 306 s, and the edge of 6 s on each side gives 318 s. */
       [50, 125].forEach(function (fs) {
         var w = cover(fs, null);
         var c26 = cover(fs, [300, 302.6]);
         var c300 = cover(fs, [150, 450]);
         T.ok(fs + ' Hz · a record with no loss is covered in full', Number.isFinite(w[0]) && Math.abs(w[0] - 600) <= 0.1 && w[1] === w[0], JSON.stringify(w));
         T.ok(fs + ' Hz · a lost run of 2.6 s leaves 14.6 s out of the covered span', Math.abs(c26[0] - 600) <= 0.1 && Math.abs(c26[0] - c26[1] - 14.6) <= 0.1, JSON.stringify(c26));
-        T.ok(fs + ' Hz · a lost run of 300 s leaves 312 s out of the covered span', Math.abs(c300[0] - c300[1] - 312) <= 0.1, JSON.stringify(c300));
+        T.ok(fs + ' Hz · a lost run of 300 s leaves 318 s out of the covered span', Math.abs(c300[0] - c300[1] - 318) <= 0.1, JSON.stringify(c300));
       });
       var CT = env.PPGProfile && env.PPGProfile.perfCoverText;
       if (typeof CT !== 'function') T.skip('the tile text of the covered span', 'PPGProfile.perfCoverText not loaded');
@@ -232103,11 +232106,7 @@
         /* `morphPb` is built one line above the table, so the row is held in two halves: the call that
            builds the band, and the class expression that reads it. */
         var a5k = site('A5 · KPI tile', /const pb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
-        var a5t = site(
-          'A5 · KPI tile fields',
-          /l: 'Perfusion Idx', n: 'Perfusion index', v: [^\n]*?, sub: ('pulse part of the light' \+ \(pb\.why [^\n]*?\) \+ piCover), s: pb\.sev \},/,
-          'pb,piCover'
-        );
+        var a5t = site('A5 · KPI tile fields', /l: 'Perfusion Idx', n: 'Perfusion index', v: [^\n]*?, sub: (piText \+ \(pb\.why [^\n]*?\) \+ piCover), s: pb\.sev \},/, 'piText,pb,piCover');
         var a5b = site('A5 · morphology band', /const morphPb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
         var a5m = site('A5 · morphology row', /(r\.morph\.perfusionIndexPct == null \|\| morphPb\.why \? '' : morphPb\.sev)/, 'r,morphPb');
         var kpi = function (v, where) {
@@ -232162,7 +232161,7 @@
         T.eq('🔴 A5w · the morphology row passes the site of the record', morph(0.3, 'wrist') + '|' + morph(0.3, 'finger'), '|bad');
         T.eq(
           'A5w · the KPI tile names the reason',
-          a5t.one(bandOf(0.3, 'wrist'), '') + ' | ' + a5t.one(band(0.3), ' · 585 of 600 s'),
+          a5t.one('pulse part of the light', bandOf(0.3, 'wrist'), '') + ' | ' + a5t.one('pulse part of the light', band(0.3), ' · 585 of 600 s'),
           'pulse part of the light · no published wrist band | pulse part of the light · 585 of 600 s'
         );
         T.eq(
