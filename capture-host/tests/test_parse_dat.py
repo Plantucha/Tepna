@@ -112,6 +112,12 @@ def test_a_finger_off_stretch_before_the_end_run_is_not_a_reading():
     assert len(samples) == 1 and meta["no_reading"] == 0 and meta["readings_after_end"] == 0
 
 
+@pytest.mark.parametrize("last, n", [(49, 1), (50, 3), (100, 3), (101, 1)])
+def test_the_last_reading_of_a_finished_file_is_an_spo2_from_50_to_100(last, n):
+    data = _samples((97, 60, 1), NO_READING, (last, 60, 1), NO_READING) + _trailer(4)
+    assert len(parse_dat.parse_oxy_dat(data)[1]) == n
+
+
 def test_a_finished_file_with_no_reading_at_all_ends_at_its_first_marker():
     data = _samples((0, 0, 3), NO_READING, (0, 0, 3), NO_READING) + _trailer(4)
     meta, samples, _trailer_read = parse_dat.parse_oxy_dat(data)
@@ -781,6 +787,7 @@ def test_the_sample_object_is_printed_with_an_indent_of_one(monkeypatch, capsys)
         _command(monkeypatch, "--verdict-sample")
     out = capsys.readouterr().out
     assert end.value.code == 0 and out == json.dumps(json.loads(out), indent=1) + "\n"
+    assert json.loads(out)["schema"] == "tepna.verdict/1"
 
 
 def test_the_command_names_what_it_needs_and_explains_each_option(monkeypatch, capsys):
