@@ -1007,6 +1007,8 @@ function readSources() {
     'glucodex-app.js',
     'glucodex-fusion.js',
     'cpapdex-render.js',
+    'cpapdex-night-render.js',
+    'cpapdex-workstation.css',
     'pulsedex-overview.js',
     /* The four display files of the badge guard that a built page alone brought in (2026-12-28, board
        #30164). The union below reads the pages on disk, and main holds a page from before a new file
@@ -1015,6 +1017,7 @@ function readSources() {
     'dex-parts-render.js',
     'dex-timeline-render.js',
     'ecgdex-night-render.js',
+    'ppgdex-night-render.js',
     'ecgdex-hrv-render.js',
     'ecgdex-beats-render.js',
     'ecgdex-sleep-render.js',
@@ -3310,6 +3313,7 @@ function readDocs() {
     'glucodex-workstation.css',
     'dex-ui-render.js',
     'ecgdex-night-render.js',
+    'ppgdex-night-render.js',
     'ecgdex-hrv-render.js',
     'ecgdex-beats-render.js',
     'ecgdex-sleep-render.js',

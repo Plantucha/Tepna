@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { anchoredRec, startOf, utc } from '../tools/trio-anchor.mjs';
 // A namespace import, so an ABSENT export reads as a failed assertion below rather than a link error.
 import * as Anchor from '../tools/trio-anchor.mjs';
+import * as Fit from '../tools/o2ring-dat-timefit.mjs';
 
 let pass = 0;
 const fails = [];
@@ -241,6 +242,48 @@ try {
     eq(isRingBinary(put('h.dat', ringBytes(60))), true, 'a ring binary is one');
     eq(isRingBinary(join(D, 'absent.dat')), false, 'an unreadable file is not one');
 
+    /* WHERE THE SAMPLES END (residue 2026-12-29-two-tools-end-a-ring-file-at-the-first-ff-ff-record).
+       `absent` are the seconds with no reading; `tail` is what follows the records. */
+    const ringFile = (seconds, absent, tail) => {
+      const b = Buffer.alloc(10 + seconds * 3);
+      Buffer.from(HEAD).copy(b);
+      for (let i = 0; i < seconds; i++) b.set(absent.includes(i) ? [0xff, 0xff, 7] : [96 + (i % 2), 60, 1], 10 + i * 3);
+      return Buffer.concat([b, Buffer.from(tail)]);
+    };
+    const MARK = [0xff, 0xff, 0];
+    // Each byte outside the mark reads as a sample when a reader takes the trailer for data.
+    const TRAILER = Array(48).fill(90);
+    TRAILER.splice(4, 4, 0x48, 0x12, 0x5a, 0xda);
+    const cases = [
+      ['A: one empty second at 10 min of 3 h', ringFile(10800, [600], [...MARK, ...TRAILER]), 10800, 0],
+      ['B: a trailer and no end mark', ringFile(10800, [], TRAILER), 10800, 0],
+      ['C: no trailer', ringFile(10800, [], MARK), 10800, 0],
+      ['no trailer and an empty second', ringFile(10800, [600], MARK), 600, 10199],
+      ['a trailer with an empty second at each end', ringFile(100, [0, 99], [...MARK, ...TRAILER]), 99, 0],
+      ['a reading of 50 behind an end mark', ringFile(100, [], [...MARK, 50, 60, 1, ...TRAILER]), 102, 0],
+      ['a reading of 100 behind an end mark', ringFile(100, [], [...MARK, 100, 60, 1, ...TRAILER]), 102, 0],
+      ['a value outside the range is no reading', ringFile(100, [], [...MARK, 49, 60, 1, 101, 60, 1, ...TRAILER]), 100, 0],
+      ['a finished file with no reading', ringFile(5, [0, 1, 2, 3, 4], TRAILER), 0, 0],
+      ['a head and nothing else', Buffer.from(HEAD), 0, 0],
+      ['a cut last record', ringFile(60, [], [96, 60]), 60, 0]
+    ];
+    const pageBody = /\n {2}function _o2RingDataEnd\(bytes\) \{\n([\s\S]*?)\n {2}\}\n/.exec(dsp);
+    ok(!!pageBody, 'oxydex-dsp.js still defines _o2RingDataEnd');
+    const pageEnd = new Function('bytes', pageBody ? pageBody[1] : 'return null;');
+    for (const [what, bytes, seconds, unread] of cases) {
+      eq(Fit.ringSeconds?.(bytes), seconds, `${what}: its length in seconds`);
+      eq(Fit.ringDataEnd?.(bytes).unread, unread, `${what}: the readings left out`);
+      eq(JSON.stringify(Fit.ringDataEnd?.(bytes)), JSON.stringify(pageEnd(new Uint8Array(bytes))), `${what}: the page ends it at the same byte`);
+      eq(Fit.readDat(put('t.dat', bytes)).length, seconds, `${what}: the clock fit reads as many seconds`);
+    }
+    {
+      const rows = Fit.readDat(put('t.dat', cases[0][1]));
+      eq(JSON.stringify(rows[600]), '{"spo2":null,"pr":null,"motion":null}', 'a second with no reading is null for the clock fit');
+      eq(JSON.stringify(rows[601]), '{"spo2":97,"pr":60,"motion":1}', 'and the next second keeps its own place');
+    }
+    eq(Fit.ringUnreadNote?.('x.dat', 0), null, 'a decode that left nothing out has no line');
+    ok(/^x\.dat: 3 record\(s\)/.test(Fit.ringUnreadNote?.('x.dat', 3) ?? ''), 'and one that left readings out names the file and the count');
+
     const csv = (id, iv) => ({ id, kind: 'csv', iv });
     const dat = (id, iv, stored = true) => ({ id, kind: 'dat', stored, iv });
     const split = (recs, csvs, readable = () => true) => splitStoredRing(recs, csvs, (r) => r.iv, readable);
@@ -309,6 +352,21 @@ try {
         .join('\n')
         .replaceAll(join(D, root), '<src>');
     eq(rest(both, 'both'), rest(csvOnly, 'csvonly'), 'and its plan is otherwise the plan of the night with no stored file');
+
+    /* The plan states the length of the recording it left out, so the length that `endOf` gives is read there. */
+    const gapPlan = planOf(night('gap', { csvFrom: '23:00:05', stored: [['stored', STAMP, ringFile(4 * 3600, [600], [...MARK, ...TRAILER])]] }));
+    ok(/_STORED\.dat left out — a ring CSV covers 4\.0 h of its 4\.0 h/.test(gapPlan), 'an empty second at 10 min does not cut the recording in the plan');
+
+    /* THE FOLD NAMES WHAT THE DECODE LEFT OUT. A split night prints through its parent, which passes on
+       only the lines whose first mark it knows, so the line is read at the parent. */
+    const foldOf = (src) => {
+      const r = spawnSync(process.execPath, ['tools/trio-batch.mjs', '--src', src, '--out', join(D, 'fold-out')], { cwd: repo, encoding: 'utf8' });
+      return `${r.stdout}${r.stderr}`;
+    };
+    const cut = foldOf(night('cut', { stored: [['stored', STAMP, ringFile(4 * 3600, [12600], MARK)]] }));
+    ok(/^ {4}⚠ OxyDex {2}Wellue_O2Ring-S_20260110225800_STORED\.dat: 1799 record\(s\)/m.test(cut), 'the fold prints the count of the readings it did not read');
+    const whole = foldOf(night('whole', { stored: [['stored', STAMP, ringFile(4 * 3600, [12600], [...MARK, ...TRAILER])]] }));
+    ok(/^ {4}✓ OxyDex/m.test(whole) && !/that look like readings/.test(whole), 'and a finished file folds with no such line');
 
     const twoSizes = planOf(
       night('twosizes', {

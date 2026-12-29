@@ -2728,7 +2728,8 @@ function selftest() {
   }
   // Regeneration pass (GENERATED-OUT-OF-PRS §5.3 stage 3).
   {
-    const gen = { files: new Set(['OxyDex.html', 'docs/OxyDex.html', 'provenance/OxyDex.json']), dirs: [] };
+    // The stand-in has the type that `generatedSet` returns. Its legs run each time, so a wrong type shows with git readable too.
+    const gen = new Set(['OxyDex.html', 'docs/OxyDex.html', 'provenance/OxyDex.json']);
     let genReal = null;
     try {
       genReal = generatedSet();
@@ -2737,13 +2738,17 @@ function selftest() {
     }
     eq(planRegen('', gen).verdict, 'current', 'regen: a clean build is current');
     eq(planRegen(' M OxyDex.html\n', null).verdict, 'refused', 'regen: an unreadable set refuses');
-    eq(planRegen(' M oxydex-dsp.js\n', genReal || gen).verdict, 'refused', 'regen: a source path refuses');
-    eq(planRegen(' M provenance/OxyDex.json\n', genReal || gen).verdict, 'refused', 'regen: a provenance fragment is no build output');
-    if (genReal) {
-      const r = planRegen(' M OxyDex.html\n M docs/OxyDex.html\n', genReal);
-      eq(r.verdict, 'stale', 'regen: a moved bundle is stale');
-      eq(r.paths.join(','), 'OxyDex.html,docs/OxyDex.html', 'regen: it carries exactly the moved outputs');
-      eq(planRegen('R  OxyDex.html -> X.html\n', genReal).verdict, 'refused', 'regen: a rename refuses');
+    for (const [what, g] of [
+      ['stand-in', gen],
+      ['this tree', genReal]
+    ]) {
+      if (!g) continue; // git cannot answer here, and the stand-in legs still run
+      eq(planRegen(' M oxydex-dsp.js\n', g).verdict, 'refused', `regen: a source path refuses (${what})`);
+      eq(planRegen(' M provenance/OxyDex.json\n', g).verdict, 'refused', `regen: a provenance fragment is no build output (${what})`);
+      const r = planRegen(' M OxyDex.html\n M docs/OxyDex.html\n', g);
+      eq(r.verdict, 'stale', `regen: a moved bundle is stale (${what})`);
+      eq(r.paths.join(','), 'OxyDex.html,docs/OxyDex.html', `regen: it carries exactly the moved outputs (${what})`);
+      eq(planRegen('R  OxyDex.html -> X.html\n', g).verdict, 'refused', `regen: a rename refuses (${what})`);
     }
     /* §6.4 step 4 — the pass carries the identity of the code, and never an answer. */
     {

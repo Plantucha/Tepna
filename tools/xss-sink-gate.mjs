@@ -272,6 +272,34 @@ export const ALLOW = [
     reason: 'the value of one lane at the selected time. The value and the gap reason pass esc, which escapes five characters. The unit and the lane name are literals of the lane list of the app.'
   },
   {
+    file: 'ppgdex-app.js',
+    match: '$(\'qualityCard\').innerHTML = `<div class="card-h">How the signal score works</div>',
+    reason:
+      'the card of the signal score. It prints literal text, badge markup of literal labels, counts, and the sensor ribbon that is drawn from finite numbers. No file name and no text of a file reaches it.'
+  },
+  {
+    file: 'ppgdex-app.js',
+    match: "$('cnTiles').innerHTML = cards.join('')",
+    reason: 'the cards of the Across Nights page. They print the literal names and units of the metric list, finite numbers, and dates made from finite times. No file name reaches them.'
+  },
+  {
+    file: 'ppgdex-app.js',
+    match: "$('cnCharts').innerHTML = charts.join('')",
+    reason:
+      'the charts of the Across Nights page. They print the literal names and units of the metric list, the trend words of crossnight-envelope.js, coordinates made from finite numbers, and dates. No file name reaches them.'
+  },
+  {
+    file: 'ppgdex-night-render.js',
+    match: '$(now.id).innerHTML = `<div class="card-h">${now.title} <span class="st-note">${now.note}</span></div>` + TL.second(now.id, now.lanes)',
+    reason: 'the second time chart of a page. The title, the note and the lanes are literals of CHARTS in that file, and the shared time axis draws the lanes. No file name reaches it.'
+  },
+  {
+    file: 'ppgdex-night-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one sink helper (put) for the cards, the small tables and the summaries of the PpgDex pages. The builders print numbers through num, literal labels, clock times and badge markup. A reason or a grade text from the analysis passes esc. No file name reaches it.'
+  },
+  {
     file: 'eegdex-night-render.js',
     match: 'el.innerHTML = html',
     reason:
@@ -294,6 +322,24 @@ export const ALLOW = [
     match: "$('hvSpecBody').innerHTML = spectrum(r)",
     reason:
       'the frequency spectrum of the HR Variability page. spectrum prints literal text, evBadge markup of a literal label, and coordinates, axis values and frequencies that it calculates from finite numbers. The absent reason passes why, which escapes it. No file name reaches it.'
+  },
+  {
+    file: 'cpapdex-app.js',
+    match: "host.innerHTML = R.pagePart('nights', history) + R.pagePart('quality', acq, true) + R.renderNight(CURRENT)",
+    reason:
+      'the rows of the night, as before the pages. pagePart puts literal markup around a body that cpapdex-render.js built, and that file escapes each text of a file through its esc. Markup in each text and number field of an export, and in file names, put no element in the page (2026-12-29).'
+  },
+  {
+    file: 'cpapdex-app.js',
+    match: "host.innerHTML = R && R.renderReviewView ? R.pagePart('home', '<div data-dx-result>' + R.renderReviewView(review) + '</div>', true) : ''",
+    reason:
+      'the review of a saved export, as before the pages. pagePart adds literal markup, and renderReviewView escapes each text of the export. The same test with markup in each field put no element in the page (2026-12-29).'
+  },
+  {
+    file: 'cpapdex-night-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one writer of the CPAPDex pages. Each page is literal markup, badge markup of registry ids, and numbers: fmtBand or toFixed formats a measured value, and a count such as the sessions of a night prints as a number of the analysis. The mode of the machine passes through esc. A reason from a file or an export passes through the word list and then through esc, and so does the note of the fusion. A test gives it a reason with an img tag and reads the escaped text.'
   },
   {
     file: 'ecgdex-hrv-render.js',

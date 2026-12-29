@@ -406,6 +406,33 @@
       ]
     },
     {
+      "path": "oxydex-dsp.js",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": "oxydex-fusion.js",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": "oxydex-profile.js",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": "pat-feasibility.js",
       "found": [
         "traced",

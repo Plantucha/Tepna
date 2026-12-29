@@ -1299,19 +1299,14 @@ window.evBadge = evBadge;
      delineated beat stands behind. This builds the chart's points and puts a null between two
      kept windows that are more than one window apart. `lineChart` breaks its path at a null.
      `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp.
-     The stamp counts minutes of signal, and a dropout has no samples. `toMin` turns a stamp into
-     minutes of the recording, so a gap opens on the chart and the clock labels are true. */
-  function qtcTrendPoints(trend, winMin, toMin) {
+     Each stamp is a minute of the recording, so a dropout opens a gap too. */
+  function qtcTrendPoints(trend, winMin) {
     const w = winMin > 0 ? winMin : 15;
-    const at = (m) => {
-      const x = typeof toMin === 'function' ? toMin(m) : m;
-      return Number.isFinite(x) ? x : null;
-    };
     const pts = Object.assign([], { win: w });
     let last = null;
     for (const p of trend || []) {
-      const x = at(p.tMin);
-      if (x == null) continue;
+      const x = p.tMin;
+      if (!Number.isFinite(x)) continue;
       if (last != null && x - last > w + 0.5) pts.push({ x: (x + last) / 2, y: null });
       pts.push({ x, y: p.qtc });
       last = x;
@@ -1581,6 +1576,14 @@ window.evBadge = evBadge;
     if (typeof v !== 'number' || !isFinite(v)) return 'neutral';
     if (badOver != null && v > badOver) return 'bad';
     return v > warnOver || v <= QTC_SHORT_MS ? 'warn' : 'ok';
+  }
+  /* THE PR RANGE IS 120-200 ms ON EACH SURFACE. One table printed that range and warned only above 220.
+     A PR above 200 ms is the conventional limit for first-degree atrioventricular block (Cheng S et al.,
+     JAMA 2009;301(24):2571, doi:10.1001/jama.2009.888), measured from the start of the P wave to the
+     QRS in one lead, as here. 200 itself is in the range. An absent value has no grade. */
+  function prSev(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return 'neutral';
+    return v > 200 || v < 120 ? 'warn' : 'ok';
   }
   /* ONE PAIR OF QTc LIMITS PER SEX, FOR BOTH FORMULAS. The page printed 450 for men and 460 for women
      and graded every person at 450 and 470. The Fridericia value warned only above 460 and was never
@@ -1870,6 +1873,7 @@ window.evBadge = evBadge;
     postureHeadline,
     postureShares,
     qtcSev,
+    prSev,
     qtcLimits,
     qtcShortNote,
     correctionCause,
