@@ -135730,8 +135730,8 @@
           '["ok 0%","ok 0%","ok 0%"]'
         );
         T.ok(
-          'CONTROL · …with its three pills and the validation claim',
-          (good.html.match(/pill-green/g) || []).length === 4 && /✓ Self-RR validated/.test(good.html),
+          'CONTROL · …with its four pills and the sentence that both series come from one strap',
+          (good.html.match(/pill-green/g) || []).length === 4 && /agree with the device RR\.<\/b> Both come from the same strap/.test(good.html) && !/validated/.test(good.html),
           String((good.html.match(/pill-green/g) || []).length)
         );
         T.ok('CONTROL · …and no em dash stands in a verdict cell', good.html.indexOf('class="neutral"') < 0);
@@ -135762,7 +135762,7 @@
           return c;
         };
         var full = withV({});
-        T.ok('planted CONTROL · every comparison measured: the claim stands', /✓ Self-RR validated/.test(full.html) && !/validates nothing/.test(full.html));
+        T.ok('planted CONTROL · every comparison measured: the card says that the two agree', /agree with the device RR\./.test(full.html) && !/compares nothing/.test(full.html));
         var noRm = withV({ devRMSSD: null, dRMSSD: null });
         T.eq(
           'null RMSSD difference · an em dash in the neutral class, and no pill',
@@ -135770,15 +135770,18 @@
           JSON.stringify(['neutral', '—', '<span class="neutral" style="color:var(--text3)">—</span>'])
         );
         T.ok('null RMSSD difference · the device cell is an em dash, never the word null', noRm.html.indexOf('null') < 0, noRm.html.slice(0, 200));
-        T.ok('null RMSSD difference · no validation claim, and the note says why', !/validated/.test(noRm.html) && /A comparison is unmeasured, so this card validates nothing\./.test(noRm.html));
-        T.eq('null RMSSD difference · the SDNN row keeps its grade and pill', JSON.stringify(row(noRm.html, 'SDNN')), JSON.stringify(['ok', '1.3%', '<span class="pill pill-green">within %</span>']));
+        T.ok(
+          'null RMSSD difference · no validation claim, and the note says why',
+          !/agree with the device/.test(noRm.html) && /A comparison is unmeasured, so this card compares nothing\./.test(noRm.html)
+        );
+        T.eq('null RMSSD difference · the SDNN row keeps its grade and pill', JSON.stringify(row(noRm.html, 'SDNN')), JSON.stringify(['ok', '1.3%', '<span class="pill pill-green">below 5 %</span>']));
         var noSd = withV({ devSDNN: null, dSDNN: null });
         T.eq(
           'null SDNN difference · an em dash in the neutral class, and no pill',
           JSON.stringify(row(noSd.html, 'SDNN')),
           JSON.stringify(['neutral', '—', '<span class="neutral" style="color:var(--text3)">—</span>'])
         );
-        T.ok('null SDNN difference · no validation claim either (the note needs BOTH)', !/validated/.test(noSd.html) && /validates nothing/.test(noSd.html));
+        T.ok('null SDNN difference · no validation claim either (the note needs BOTH)', !/agree with the device/.test(noSd.html) && /compares nothing/.test(noSd.html));
         var noMean = withV({ devMean: null, dMean: null });
         T.eq(
           'null mean difference · an em dash in the neutral class, and no pill',
@@ -135790,12 +135793,12 @@
           'CONTROL · measured differences keep the three grades and their pills',
           JSON.stringify([row(mid.html, 'Mean RR'), row(mid.html, 'RMSSD'), row(mid.html, 'SDNN')]),
           JSON.stringify([
-            ['ok', '3%', '<span class="pill pill-yellow">drift</span>'],
-            ['warn', '7%', '<span class="pill pill-yellow">close</span>'],
-            ['bad', '14%', '<span class="pill pill-red">off</span>']
+            ['ok', '3%', '<span class="pill pill-yellow">2 % or more</span>'],
+            ['warn', '7%', '<span class="pill pill-yellow">5 to 12 %</span>'],
+            ['bad', '14%', '<span class="pill pill-red">12 % or more</span>']
           ])
         );
-        T.ok('CONTROL · …and the note takes the arm of a poor match, not the refusal', /differ more than expected/.test(mid.html) && !/validates nothing/.test(mid.html));
+        T.ok('CONTROL · …and the note takes the arm of a poor match, not the refusal', /differ more than expected/.test(mid.html) && !/compares nothing/.test(mid.html));
 
         // ── 3 · A7 · the HR card badges the two agreement rows ──
         EP.validateHR = function () {
@@ -141799,7 +141802,7 @@
          is the 30 s answer of the stage network, so the width is the `epochSec` of that answer. */
       var aSrc2 = (env.sources && env.sources['ecgdex-app.js']) || '';
       if (aSrc2) {
-        T.ok('the card passes the epoch width of the answer at the call', /var mins = out\.epochSec \/ 60;[\s\S]{0,3000}UI\.hypnogram\(series, mins\)/.test(aSrc2));
+        T.ok('the card passes the epoch width of the answer at the call', /var mins = out\.epochSec \/ 60;[\s\S]{0,3000}UI\.hypnogram\(series, mins, nightX\(r, null\)\)/.test(aSrc2));
         T.ok('…and no call draws the 5 min series as the strip', aSrc2.indexOf('UI.hypnogram(r.stages') < 0);
       } else T.skip('ecgdex-app.js source unavailable');
     });
@@ -216042,44 +216045,109 @@
       T.eq('6 · with no start time there is no clock time', CLOCK(rnd, null).slice(0, 2), [null, null]);
       T.ok('6 · the plot draws these marks', /marks\.push\(\{ t, elapsed: scopeAxisLabel\(t, secSpan\), clock: /.test(rnd) && /ctx\.fillText\(lab\.text\[i\], x,/.test(rnd));
 
-      /* 7 · The words beside the figures of the app: each one is added one time. */
-      var WORDS = function (s, zero, assumed) {
-        var L = load(s, { scopeClock: (sc, samp) => 'T' + samp }),
-          t = { nodeType: 3, data: '19,795 beats · 56 bpm' },
-          b = {
-            dataset: {},
-            textContent: '2m 20s – 2m 30s',
-            more: [],
-            after: function (x) {
-              this.more.push(x);
-            }
-          },
-          sub = {
-            dataset: {},
-            more: [],
-            append: function (a, x) {
-              this.more.push(x);
-            }
-          };
-        L.ids.sidebarDataInfo = { childNodes: [t] };
-        L.ids.scopeReadout = { querySelector: () => b };
-        L.ids.ectopyBody = { querySelectorAll: () => [{ querySelector: (q) => (q === '.q-sub' ? sub : { textContent: zero }) }] };
-        L.H.render(Object.assign({}, scope, { view: { start: 100, span: 1000 }, fsSource: assumed ? 'assumed' : 'file' }));
-        L.H.words();
-        L.H.words();
-        return [t.data, b.textContent, b.more, sub.more];
+      var app = (env.sources || {})['ecgdex-app.js'] || '';
+      /* 7 · The app writes these words itself. No file changes them after the app wrote them. */
+      T.ok('7 · the side panel names its count', /r\.nBeats\.toLocaleString\(\) \+\s*' beats used for HRV · '/.test(app));
+      T.ok('7 · a count of 0 says that it is no proof', /String\(val\) === '0' \? '<br>0 found does not prove that none occurred' : ''/.test(app));
+      T.ok('7 · no observer changes the text of the app', !/MutationObserver/.test(js) && H.words === undefined);
+      var READOUT = function (s, assumed) {
+        var i = s.indexOf('const win = `${fmt(s0)}'),
+          j = s.indexOf('span ${span < 60', i);
+        if (i < 0 || j < 0) return 'NO CODE';
+        var box = {};
+        new Function('$', 'fmt', 's0', 's1', 'SCOPE', 'view', 'span', 'UI', s.slice(i, j) + '</span>`;')(
+          () => box,
+          (x) => x + 's',
+          140,
+          150,
+          { fsSource: assumed ? 'assumed' : 'file' },
+          { start: 100, span: 1000 },
+          10,
+          { scopeClock: (sc, n) => 'T' + n }
+        );
+        return box.innerHTML.replace(/<[^>]*>/g, '');
       };
-      var beside = ['19,795 beats used for HRV · 56 bpm', 'T100 – T1100', [' · 2m 20s – 2m 30s of signal'], ['0 found does not prove that none occurred']];
-      T.eq('7 · the side panel names its count, the plot has the clock time, and a 0 says that it is no proof', WORDS(js, '0'), beside);
-      T.eq('7 · a count over 0 has no such line, and an assumed rate gives no clock time', WORDS(js, '3', true).slice(1), ['2m 20s – 2m 30s', [], []]);
-      [
-        ['the count has no name', "' beats used for HRV · '", "' beats · '"],
-        ['the signal time is lost', "b.after(' · ' + span + ' of signal');", ''],
-        ['the zero loses its limit', "doc.createElement('br'), PROOF", "doc.createElement('br'), ''"]
-      ].forEach(function (f) {
-        T.ok('7 · the leg sees a planted fault: ' + f[0], js.indexOf(f[1]) > 0 && JSON.stringify(WORDS(js.replace(f[1], f[2]), '0')) !== JSON.stringify(beside));
-      });
-      T.ok('7 · the words come again after each new text of the app', /for \(const id of \['sidebarDataInfo', 'scopeReadout', 'ectopyBody'\]\) if \(\$\(id\)\) again\.observe/.test(js));
+      T.eq('7 · the plot has the clock time beside the signal time', READOUT(app), 'window T100 – T1100 · 140s – 150s of signal');
+      T.eq('7 · an assumed rate gives no clock time', READOUT(app, true), 'window 140s – 150s');
+      T.ok('7 · PLANT · a clock time over an assumed rate is found', READOUT(app.replace("SCOPE.fsSource === 'assumed' ? []", 'false ? []'), true) !== 'window 140s – 150s');
+    });
+
+    /* The words of the ECGDex cards (Tern, 2026-12-29): a range and no praise, a time of day on a night, and what a baseline can say. */
+    group('ECGDex words — ranges, the time of day and the baseline sentence', 'ecgdex · words · baseline · time axis', function (T) {
+      var app = (env.sources || {})['ecgdex-app.js'] || '';
+      T.ok('control · the app file was read', app.length > 5000);
+      if (app.length <= 5000) return;
+      /* The text of one function of the app, up to its closing brace at the same indent. */
+      var fn = function (s, head) {
+        var i = s.indexOf('  ' + head);
+        return i < 0 ? '' : s.slice(i, s.indexOf('\n  }\n', i) + 4);
+      };
+
+      /* 1 · A pill gives the range that holds the value. It does not praise or blame the value. */
+      T.eq(
+        '1 · no pill has a word of praise',
+        app.match(/pill-(?:green|yellow|red)">(?:match|check|drift|close|off|excellent|good|weak|tight|agree|diverge|within %|Strong[^<]*|Moderate|Weak[^<]*|Poor[^<]*)</g),
+        null
+      );
+      T.eq('1 · no text of the app says that this recording is validated', app.match(/✓ (?:Self-RR|Beat detection)[^<]*|supports full HRV/g), null);
+      T.eq('1 · the age rows say "no age entered" and no population default', app.match(/population default, age not entered/g), null);
+
+      /* 2 · An interval or an AF screen inside its range has no green. A warning keeps its colour. */
+      var NOGREEN = new Function((app.match(/const noGreen = [^\n]*/) || ['var noGreen = String;'])[0] + ' return noGreen;')();
+      T.eq('2 · the green goes away and each other class stays', ['ok', 'warn', 'bad', 'neutral'].map(NOGREEN), ['neutral', 'warn', 'bad', 'neutral']);
+      T.eq('2 · each map of the AF screen is neutral for Clear', [(app.match(/'no-af': 'neutral'/g) || []).length, (app.match(/'no-af': 'ok'/g) || []).length], [3, 0]);
+      T.ok('2 · the interval cells, the QTc card and the two QTc rows use it', (app.match(/noGreen\(/g) || []).length >= 4, String((app.match(/noGreen\(/g) || []).length));
+
+      /* 3 · A night chart has the time of day. A short recording, and one with no start time, keep the elapsed time. */
+      var AXIS = function (s, r, x, unit) {
+        return new Function(fn(s, 'function _fmtEpochClock(') + '\n' + fn(s, 'function nightX(') + '\n return nightX;')()(r, (v) => v + ' old', unit)(x);
+      };
+      var t0 = Date.UTC(2026, 0, 1, 22, 30, 0);
+      var axes = (s) => [
+        AXIS(s, { longRec: true, t0Ms: t0 }, 120),
+        AXIS(s, { longRec: true, t0Ms: t0 }, 2, 60),
+        AXIS(s, { longRec: true, t0Ms: t0 }, 7200, 1 / 60),
+        AXIS(s, { longRec: false, t0Ms: t0 }, 120),
+        AXIS(s, { longRec: true, t0Ms: null }, 120)
+      ];
+      T.eq('3 · minutes, hours and seconds give one clock time', axes(app), ['00:30', '00:30', '00:30', '120 old', '120 old']);
+      T.ok('3 · PLANT · a lost unit is found', axes(app.replace('x * (unit || 1)', 'x')).join() !== axes(app).join());
+      T.ok(
+        '3 · PLANT · a clock time with no start time is found',
+        (function () {
+          try {
+            return axes(app.replace('r.longRec && r.t0Ms != null ?', 'r.longRec ?')).join() !== axes(app).join();
+          } catch (_e) {
+            return true;
+          }
+        })()
+      );
+      T.eq('3 · ten charts take it', (app.match(/[^.\w]nightX\(r, /g) || []).length, 11);
+      T.ok(
+        '3 · the strip of the sleep stages writes the axis that it gets, and hours without one',
+        (function () {
+          var st = [0, 30, 60].map((t) => ({ tMin: t, stage: 'NREM' }));
+          return />T45</.test(env.ECGUI.hypnogram(st, 30, (x) => 'T' + x)) && />0\.8h</.test(env.ECGUI.hypnogram(st, 30)) && />T90</.test(env.ECGUI.hypnogram(st, 30, (x) => 'T' + x));
+        })()
+      );
+
+      /* 4 · What the page says when no metric is far from its baseline. */
+      var SAY = (s, own, based) => new Function('DexKernel', fn(s, 'function baselineText(') + '\n return baselineText;')({ K: { Z_HEADLINE: 2 } })(own, based);
+      T.eq('4 · no metric has three values', SAY(app, 0, 0), 'No baseline yet. A metric needs three recordings with a value.');
+      T.eq(
+        '4 · a baseline, and a newest recording with no value or no date',
+        SAY(app, 0, 5),
+        'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.'
+      );
+      T.eq(
+        '4 · the count of the metrics that were compared',
+        [SAY(app, 1, 5), SAY(app, 4, 5)],
+        ['In the 1 metric with a baseline, the newest recording is within ±2σ.', 'In the 4 metrics with a baseline, the newest recording is within ±2σ.']
+      );
+      T.ok('4 · only a z of the newest dated recording counts', /zItem === newest/.test(fn(app, 'function renderCrossNight(')) && /row\.t0Ms != null \? i/.test(fn(app, 'function renderCrossNight(')));
+
+      /* 5 · The motion trace has surge marks only where the recording has a surge index. */
+      T.eq('5 · both charts ask for a long recording at rest', (app.match(/r\.longRec && !r\.ambulatory && r\.cvhr && r\.cvhr\.events \? r\.cvhr\.events\.map/g) || []).length, 2);
     });
 
     /* ECGDex-redesign step 6 (2026-12-29): the Sleep & Surges page. The file draws and calculates no metric. */
@@ -216214,40 +216282,11 @@
       );
 
       /* 4 · The captions name the colour that the marks have. */
-      var node = (t) => ({ nodeType: 3, data: t }),
-        cap = [node('Red ticks mark a surge'), { nodeType: 1 }, node('red ticks = CVHR surges')],
-        boxes = { cvhrBody: { querySelectorAll: () => [{ childNodes: cap }] } };
-      load(js, night, boxes).ECGSleep.words();
-      T.eq('4 · the captions say purple', [cap[0].data, cap[2].data], ['Purple ticks mark a surge', 'purple ticks = CVHR surges']);
-      T.ok('4 · CONTROL · the app writes these captions, and the marks take the one surge colour', /[Rr]ed ticks/.test(app) && /var\(--surge/.test(rnd));
+      T.eq('4 · the three captions of the surge marks say purple', (app.match(/[Pp]urple ticks/g) || []).length, 3);
+      T.ok('4 · …none says red, and the marks take the one surge colour', !/[Rr]ed ticks/.test(app) && /var\(--surge/.test(rnd));
 
-      /* 4b · The app text that this file corrects: the gap sentence, the two breathing rates and the REM row. */
-      var TXT = function (s, r, gap, remText) {
-        var sent = node('The ECG line has a gap of ' + gap + ' s in total for dropouts, and of 40 s where most of the rate came from replaced or removed beats. '),
-          pill = [node('EDR resp '), node(' · highest chance value 0.4')],
-          gone = [],
-          b = { textContent: remText || '0m', remove: () => gone.push('b') },
-          rem = [{ nodeType: 1 }, node('REM ')];
-        var row = { childNodes: rem, querySelector: () => b, querySelectorAll: () => [{ remove: () => gone.push('share') }] };
-        var w = load(s, night, {
-          cvhrBody: { querySelectorAll: () => [{ childNodes: [sent] }] },
-          crcBody: { querySelectorAll: (q) => (q === '.gang-pill' ? [{ childNodes: pill }] : []) },
-          sleepStats: { querySelectorAll: (q) => (q === '.sl-stat' ? [row] : []) },
-          slTiles: {},
-          slNight: {}
-        });
-        w.ECGNight.second = () => '';
-        w.ECGNight.bindSecond = () => {};
-        U.recordedSec = U.recordedSec || (() => 3600);
-        var real = U.recordedSec;
-        U.recordedSec = () => 3600;
-        try {
-          w.ECGSleep.render({ data: r });
-        } finally {
-          U.recordedSec = real;
-        }
-        return [sent.data.trim(), pill[0].data + '|' + pill[1].data, rem[1].data, gone.join()];
-      };
+      /* 4b · The gap sentence, the source of the breathing rate and the REM row are the text of the app. */
+      var GAP = (s, r) => load(s).ECGSleep.gapText(r);
       var cut = {
         longRec: true,
         settle: { applied: true, startSec: 180, endSec: 3390 },
@@ -216266,21 +216305,16 @@
           skipped: [{ from: 0, to: 219, reason: 'settling-edge' }]
         }
       };
-      T.eq('4b · the start has its own words, and the breathing rate names its source', TXT(js, cut, 198), [
-        'The heart-rate line leaves out 182 s at the start while the sensor settles, 16 s with no beat found, 40 s where most of the rate came from replaced or removed beats.',
-        'Breathing rate from R-peak height | · highest value by chance: 0.4',
-        'The estimate found no REM',
-        'b,share'
-      ]);
-      T.eq('4b · a night with REM keeps its REM time and its share', TXT(js, cut, 198, '41m').slice(2), ['REM ', '']);
-      T.ok('4b · CONTROL · without the test for 0m, that night loses its REM time', TXT(js.replace(" || b.textContent !== '0m'", ''), cut, 198, '41m')[3] === 'b,share');
-      T.ok('4b · CONTROL · a sentence of another recording is left as it is', /gap of 77 s/.test(TXT(js, cut, 77)[0]));
+      var GAP_WANT = 'The heart-rate line leaves out 182 s at the start while the sensor settles, 16 s with no beat found, 40 s where most of the rate came from replaced or removed beats. ';
+      T.eq('4b · each cause has its own words, and the start is no dropout', GAP(js, cut), GAP_WANT);
+      T.ok('4b · PLANT · a start that reads as time with no beat is found', GAP(js.replace("['settling-edge', 'at the start while the sensor settles'],", ''), cut) !== GAP_WANT);
       T.ok(
-        '4b · CONTROL · the app still writes the texts that this file replaces',
-        /The ECG line has a gap of \$\{n\.dropout\} s in total for dropouts, and of \$\{n\['untrusted-beats'\]\} s where most/.test(app) &&
-          /`EDR resp </.test(app) &&
-          /· highest chance value /.test(app)
+        '4b · both heart-rate cards of the app take this one sentence',
+        /hrAbsentNote = \(r\) => window\.ECGSleep\.gapText\(r\) \|\| ''/.test(app) && (app.match(/\$\{hrAbsentNote\(r\)\}/g) || []).length === 2
       );
+      T.ok('4b · the breathing rate names its source, with a value and with none', (app.match(/Breathing rate from R-peak height (?:<b>\$|— <b>no)/g) || []).length === 2 && !/`EDR resp </.test(app));
+      T.ok('4b · a night with no REM says that the estimate found none', /st === 'REM' && sm\.REM === 0\) return [^\n]*The estimate found no REM</.test(app));
+      T.ok('4b · no file changes the text of the app after the app wrote it', load(js).ECGSleep.words === undefined);
 
       /* 4c · The cut at the end is no stretch where no beat was found, on the two lanes and the count. */
       var CUT = function (s, r) {

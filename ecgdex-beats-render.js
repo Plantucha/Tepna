@@ -286,43 +286,7 @@
     }
   }
 
-  /* The app writes these three texts. The words below stand beside its figures and change none of them. */
-  let shown = null;
-  function words() {
-    const side = $('sidebarDataInfo'),
-      read = $('scopeReadout'),
-      ect = $('ectopyBody');
-    /* This count holds the beats that the HRV figures use. The tile counts each beat that was found. */
-    for (const t of side ? side.childNodes : []) if (t.nodeType === 3 && / beats · /.test(t.data)) t.data = t.data.replace(' beats · ', ' beats used for HRV · ');
-    const b = read && read.querySelector('span > b');
-    if (b && shown && shown.fsSource !== 'assumed' && !b.dataset.clock) {
-      const v = shown.view,
-        short = v.span / shown.fs < 8,
-        at = [v.start, v.start + v.span].map((s) => window.ECGUI.scopeClock(shown, s, short));
-      if (at[0] && at[1]) {
-        /* Signal time: after a dropout it is less than the time since the start. */
-        const span = b.textContent;
-        b.dataset.clock = '1';
-        b.textContent = at.join(' – ');
-        b.after(' · ' + span + ' of signal');
-      }
-    }
-    for (const q of ect ? ect.querySelectorAll('.q-stat') : []) {
-      const sub = q.querySelector('.q-sub'),
-        val = q.querySelector('.q-val');
-      if (sub && val && val.textContent.trim() === '0' && !sub.dataset.zero) {
-        sub.dataset.zero = '1';
-        sub.append(doc.createElement('br'), PROOF);
-      }
-    }
-  }
-  if (typeof MutationObserver === 'function') {
-    const again = new MutationObserver(words);
-    for (const id of ['sidebarDataInfo', 'scopeReadout', 'ectopyBody']) if ($(id)) again.observe($(id), { childList: true });
-  }
-
   function render(scope) {
-    shown = scope;
     const r = scope.data,
       top = $('btTiles'),
       host = $('btNight');
@@ -361,5 +325,5 @@
     mark(scope);
   }
 
-  window.ECGBeats = { render, mark, tiles, night, intervals, envelope, findBeat, nearestAt, axis, words, dots, scatter, matchBins, match };
+  window.ECGBeats = { render, mark, tiles, night, intervals, envelope, findBeat, nearestAt, axis, dots, scatter, matchBins, match };
 })();

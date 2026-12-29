@@ -1593,7 +1593,8 @@ window.evBadge = evBadge;
   }
 
   // hypnogram — stepped sleep stages. `epochMin` is the real epoch width in minutes; omit it to derive one.
-  function hypnogram(stages, epochMin) {
+  // `xfmt` (optional) writes the time axis; without it the axis counts hours from the start.
+  function hypnogram(stages, epochMin, xfmt) {
     const W = chartW(680),
       H = 230,
       P = { l: 54, r: 14, t: 24, b: 32 }; // the top holds the line about the hatching, above the Wake row
@@ -1656,7 +1657,7 @@ window.evBadge = evBadge;
     ${[0, 0.25, 0.5, 0.75, 1]
       .map((f) => {
         const x = xmn + f * (xmx - xmn);
-        return `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${(x / 60).toFixed(1)}h</text>`;
+        return `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${xfmt ? xfmt(x) : (x / 60).toFixed(1) + 'h'}</text>`;
       })
       .join('')}
   </svg>`;
