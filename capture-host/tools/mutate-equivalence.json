@@ -3292,13 +3292,6 @@
     {
       "brief": "E10′ / NIGHT-0928-ERRORS-2026-09-29",
       "class": "no-distinguishing-input",
-      "key": "- stats: dict | None = None | + stats: dict | None = \"\"",
-      "probe": "`stats` is written ONLY by `stats, pending = cached_stats(...)` and read ONLY through the falsy tests `stats[\"fragments\"] if stats else None` / `stats[\"coverage\"] if stats else None`. Ran the suite against the mutant: `\"\"` and `None` are both falsy, so every read takes the same branch. The initialiser's VALUE is unobservable; only its falsiness is. Confirmed no `is None` / `== None` test of `stats` exists: `grep -n 'stats is' nights_index.py` returns nothing for this local.",
-      "why": "The mutant swaps one falsy sentinel for another in a local that is only ever truth-tested. `test_the_night_payload_carries_the_measured_values_not_just_the_keys` pins the populated branch and `test_a_node_with_no_primary_yields_no_fragments_rather_than_asking_for_one` pins the unpopulated one — both already green, and neither can separate `None` from `\"\"` because the code never asks which falsy value it is. It becomes killable only if a reader starts distinguishing them (an `is None`), which would be a real change."
-    },
-    {
-      "brief": "E10′ / NIGHT-0928-ERRORS-2026-09-29",
-      "class": "no-distinguishing-input",
       "key": "- if first is None or prev is None or prev <= first: | + if first is None and prev is None or prev <= first:",
       "probe": "State reachability read off the loop rather than sampled: `first` is assigned ONLY inside the `if prev is None` branch, and `prev` is assigned on every iteration that reaches it, so the two are None together or neither. The distinguishing state — exactly one of them None — is unreachable by construction.",
       "why": "`or` and `and` differ only when exactly one operand is True. With both None the mutant reads `True and True` → True and returns None as before; with neither None it reads `False and False` → False and the `prev <= first` arm decides in both versions. No input reaches the difference."

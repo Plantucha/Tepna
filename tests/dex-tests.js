@@ -69306,6 +69306,20 @@
       /* A file with no row adds no seam, and a night of empty files is a night with no row. */
       T.eq('an empty file in the night changes nothing', D.ingestMuseRaw([txt, '']).samples.length, whole.samples.length);
       T.eq('a night of empty files refuses', D.ingestMuseRaw(['', '']).reason, 'no-row');
+      /* A LINK THAT DROPS FOR 127 S STARTS A SECOND FILE (Tern #30325). The join keeps the time and gives
+         no sample: each place of the hole is NaN in each channel, and a 0 there would be a measured value. */
+      var LOST = 127 * 128,
+        apart = buildMuseRawText({ records: 600, gapLen: 0, base0: 6634441000, event: (i) => (i === cut ? { lose: LOST } : {}) }).split('\n'),
+        files = [apart.slice(0, cut).join('\n') + '\n', apart.slice(cut).join('\n')],
+        torn = D.ingestMuseRaw(files),
+        perRec = whole.samples.length / 600,
+        from = cut * perRec,
+        to = from + LOST * perRec,
+        chans = torn.channels.map((k) => Array.from(D.ingestMuseRaw(files, { channel: k }).samples));
+      T.eq('two files 127 s apart keep the 127 s', JSON.stringify([torn.ok, torn.samples.length]), JSON.stringify([true, whole.samples.length + LOST * perRec]));
+      T.ok('…and each place of the hole is NaN, never a 0', to > from && chans.length > 1 && chans.every((c) => c.slice(from, to).every((x) => Number.isNaN(x))));
+      T.eq('…and the samples of the second file follow the hole', JSON.stringify(Array.from(torn.samples.slice(to))), JSON.stringify(Array.from(whole.samples.slice(from))));
+      T.eq('…and the read states what the hole cost', JSON.stringify([torn.frames.files, torn.frames.gapCount, torn.frames.lostRecords]), JSON.stringify([2, 1, LOST]));
       T.eq('an empty night refuses', D.ingestMuseRaw([]).reason, 'no-row');
 
       /* EACH FILE STARTS WITH THE HEADER OF THE RECORDER (Tern #24654). It counted as a damaged row, so

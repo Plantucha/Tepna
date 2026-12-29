@@ -163,7 +163,7 @@ def test_the_lists_of_a_night_open_no_stream(tmp_path, monkeypatch):
     def read(*a, **k):
         raise AssertionError("a stream was read")
 
-    for name in ("stream_stats", "span_hours", "edf_hours", "cached_row_end", "worn_seconds", "_tail_stamp"):
+    for name in ("stream_stats", "span_ends", "edf_hours", "cached_row_end", "worn_seconds", "_tail_stamp"):
         monkeypatch.setattr(N, name, read)
     assert N.night_lists(str(tmp_path), "2026-09-19")["nodes"]["ECGDex"]
 
