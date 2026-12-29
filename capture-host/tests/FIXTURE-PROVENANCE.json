@@ -649,6 +649,12 @@
       "source": "written by tools/mutation-draft-py.mjs — every input is a capture built in the test under tmp_path, and every asserted value is the real nightqc module's own output over that input; the ISO stamp in the section banner is the generation time, not captured data",
       "sha256": null
     },
+    "test_nightqc_packets.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "packet rows, counters and stamps built in the test under tmp_path; no provenance claim in the file",
+      "sha256": null
+    },
     "test_nightqc_pooled_and_constant.py": {
       "class": "authored",
       "kind": "constructed-stamps",
