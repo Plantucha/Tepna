@@ -290,24 +290,29 @@ def extra_info(cfg: dict, *, version: str | None, commit: str | None, revision: 
             ident = " ".join(str(d.get(k)) for k in ("vendor", "model", "device_id") if d.get(k))
             if ident:
                 devs.append(ident)
-    consent = (cfg.get("seal") or {}).get("research_consent")
+    consent = consent_value(cfg)
     return {
         "Tepna-Capture-Host-Version": version if version else "null",
         "Tepna-Capture-Host-Commit": commit if commit else "null",
         "Tepna-Device-Inventory": "; ".join(devs) if devs else "null",
-        "Tepna-Research-Consent": "null"
-        if consent is None
-        else ("yes" if consent is True or consent == "yes" else "no"),
+        "Tepna-Research-Consent": "null" if consent is None else consent,
         "Tepna-Seal-Revision": str(int(revision)),
     }
 
 
 def consent_value(cfg: dict) -> str | None:
-    """`seal.research_consent` as the header/bag value: 'yes' | 'no' | None (not asked — never a default)."""
+    """`seal.research_consent` as the header/bag value: 'yes' | 'no' | None (not asked — never a default).
+
+    Any other word raises. A `no` for `Yes` is a refusal that nobody gave, in a signed header, and a null
+    says that nobody asked (Heron, read 30 B3; Tern #24884)."""
     c = (cfg.get("seal") or {}).get("research_consent")
     if c is None:
         return None
-    return "yes" if c is True or c == "yes" else "no"
+    if c is True or c == "yes":
+        return "yes"
+    if c is False or c == "no":
+        return "no"
+    raise SealBoxError(f"seal.research_consent is {repr(c)[:60]}, and the config takes true, false or null")
 
 
 def box_id_of(cfg: dict) -> str:
@@ -452,7 +457,8 @@ def seal_or_reissue(
                       seal (if any) is kept, and the reason is the reader's refusal kind
       NOT_RUN         a precondition is missing (the night has no files; the night's keyId is not in
                       the store); the record of a standing seal stays in place, as for NOT_APPLICABLE
-      UNKNOWN         the sealer raised
+      UNKNOWN         the sealer raised, the standing seal or the night cannot be judged, or the config
+                      holds a consent word that is no answer
     """
     final = os.path.join(outbox, f"{box_id}-{night}.tepna")
     vpath = final + ".verdict.json"
@@ -485,6 +491,7 @@ def seal_or_reissue(
             result = {**(result or {}), "standing": standing}
         obj = _obj(status, result, reason, checked)
         try:
+            os.makedirs(outbox, exist_ok=True)  # a refusal before the first seal has a place for its record too
             _verdict.write(vpath, obj)
         except OSError:
             log.warning("seal: could not write %s", vpath, exc_info=True)
@@ -555,6 +562,11 @@ def seal_or_reissue(
             None,
             f"seal revision {header.get('revision')} still matches the directory ({n_files} files, {n_bytes} bytes)",
         )
+    # Before any key is touched. The night stays as it is and gets its seal after a person corrects the word.
+    try:
+        consent = consent_value(cfg)
+    except SealBoxError as e:
+        return _emit("UNKNOWN", None, f"{e} — no seal is written until a person corrects the word", checked=0)
     revision = 1 if header is None else int(header["revision"]) + 1
     if header is None:
         key_id, card_key = current_card_key(store)
@@ -596,7 +608,7 @@ def seal_or_reissue(
             card_key=card_key,
             key_id=key_id,
             signing_key=signing_key,
-            consent=consent_value(cfg),
+            consent=consent,
             revision=revision,
             closed_at_ms=closed,
             now=now or _dt.datetime.now(),

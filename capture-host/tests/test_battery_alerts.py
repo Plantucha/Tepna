@@ -336,6 +336,9 @@ def test_an_ntfy_topic_is_published_at_the_root_so_the_body_is_not_shown_as_json
     p = {"title": "T", "message": "M"}
     assert alerts.ntfy_publish("https://ntfy.example/t", p) == ("https://ntfy.example/", {**p, "topic": "t"})
     assert alerts.ntfy_publish("https://h:8080/t/?auth=x", p) == ("https://h:8080/?auth=x", {**p, "topic": "t"})
+    # The field holds the topic, not its percent codes.
+    assert alerts.ntfy_publish("https://h/my%20topic", p) == ("https://h/", {**p, "topic": "my topic"})
+    assert alerts.ntfy_publish("https://h/XtX", p) == ("https://h/", {**p, "topic": "XtX"}), "only the slashes go"
     # Anything that is not one path segment is not an ntfy topic, so it posts unchanged.
     for url in ("https://hook", "https://hook/", "https://discord.example/api/webhooks/1/tok"):
         assert alerts.ntfy_publish(url, p) == (url, p), url
@@ -573,9 +576,22 @@ def test_build_reads_the_lowest_reading_per_hour_and_the_24h_change(tmp_path):
     out = battery_history.build(str(cap))
     h = out["devices"]["H10-01"]
     assert [p for _, p in h["points"]] == [80, 60]
-    assert h["last"] == 60 and h["d24"] == -20
-    assert out["devices"]["RING-01"]["d24"] is None, "less than 24 h of history"
+    assert h["last"] == 60 and h["d24"] == -40, "60 now, and 100 was the newest reading of that hour"
+    assert h["d24_h"] == 25, "the change names the time it covers"
+    ring = out["devices"]["RING-01"]
+    assert (ring["d24"], ring["d24_h"]) == (None, None), "less than 24 h of history"
     assert h["points"][0][0] == 1767261600000, "floating tMs of 2026-01-01 10:00"
+
+
+def test_the_change_over_an_unworn_gap_says_how_long_the_gap_was(tmp_path):
+    """The page called each change a change over 24 h. Here the device lay unworn for four days."""
+    cap = tmp_path / "captures"
+    _link(cap / "2026-01-01", "Tepna_1_LINK.csv", [_row("2026-01-01T22:00:00.000", "RING-01", 90)])
+    _link(cap / "2026-01-02", "Tepna_3_LINK.csv", [_row("2026-01-02T22:00:00.000", "RING-01", 85)])
+    _link(cap / "2026-01-06", "Tepna_2_LINK.csv", [_row("2026-01-06T22:00:00.000", "RING-01", 40)])
+    ring = battery_history.build(str(cap))["devices"]["RING-01"]
+    assert (ring["d24"], ring["d24_h"]) == (-45, 96), "from the newest point that is old enough"
+    assert isinstance(ring["d24_h"], int), "whole hours: the page prints the value as it is"
 
 
 def test_build_skips_the_level_a_disconnected_device_repeats(tmp_path):
@@ -752,6 +768,28 @@ def test_read_link_skips_a_bad_or_torn_row_and_keeps_reading(tmp_path):
     assert lows == {"H10-01": {1767229200000: 50}}
 
 
+def test_the_last_level_is_the_newest_reading_and_not_the_low_of_its_hour(tmp_path):
+    """A charge inside the last hour: 20 % and then 90 %. The low outlived the charge, so the card showed
+    20 % and a fall of 70 % for a full device. The point of the hour stays the low."""
+    cap = tmp_path / "captures"
+    day1 = [_row("2026-01-01T10:05:00.000", "RING-01", 95), _row("2026-01-01T10:40:00.000", "RING-01", 88)]
+    _link(cap / "2026-01-01", "Tepna_1_LINK.csv", day1 + [_row("2026-01-01T10:20:00.000", "RING-01", 60)])
+    # Two files of one hour, and the file that sorts second holds the OLDER rows.
+    _link(cap / "2026-01-02", "Tepna_2_LINK.csv", [_row("2026-01-02T10:50:00.000", "RING-01", 90)])
+    _link(cap / "2026-01-02", "Tepna_3_LINK.csv", [_row("2026-01-02T10:10:00.000", "RING-01", 20)])
+    ring = battery_history.build(str(cap))["devices"]["RING-01"]
+    assert [p for _, p in ring["points"]] == [60, 20], "a point is the low of its hour"
+    assert ring["last"] == 90
+    assert ring["d24"] == 2, "reading against reading: 90 now, 88 the day before"
+
+
+def test_two_rows_of_one_stamp_give_the_row_written_last(tmp_path):
+    cap = tmp_path / "captures"
+    rows = [_row("2026-01-01T10:05:00.000", "RING-01", 40), _row("2026-01-01T10:05:00.000", "RING-01", 41)]
+    _link(cap / "2026-01-01", "Tepna_1_LINK.csv", rows)
+    assert battery_history.build(str(cap))["devices"]["RING-01"]["last"] == 41
+
+
 def test_read_link_replaces_undecodable_bytes_instead_of_raising(tmp_path):
     night = tmp_path / "captures" / "2026-01-01"
     _link(night, "Tepna_1_LINK.csv", [_row("2026-01-01T01:00:00.000", "H10-01", 40)])
@@ -905,3 +943,11 @@ def test_the_latch_of_the_missing_mail_topic_line_is_false_at_the_start_and_for_
     assert n._no_mail_topic_logged is True
     n.configure(url + "2", True)
     assert n._no_mail_topic_logged is False
+
+
+def test_the_last_cell_of_a_battery_row_loses_its_line_end_only(tmp_path):
+    """The device name stands last here, and it ends in a letter that a wider strip would take."""
+    cap = tmp_path / "captures"
+    head = "Phone timestamp;connected;battery_pct;device\n"
+    _link(cap / "2026-01-01", "Tepna_1_LINK.csv", ["2026-01-01T10:00:00.000;1;80;RING-X\n"], header=head)
+    assert list(battery_history.build(str(cap))["devices"]) == ["RING-X"]

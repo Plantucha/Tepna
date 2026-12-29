@@ -152,6 +152,27 @@ def test_a_level_with_no_logged_hour_says_that(h):
     assert _as_of({"connected": False, "battery": 30}, h) == "not connected · time of this reading not recorded"
 
 
+@pytest.mark.parametrize(
+    ("hours", "text"),
+    [(24, "-20 % / 24 h"), (47, "-20 % / 47 h"), (48, "-20 % / 2 d"), (120, "-20 % / 5 d"), (None, "-20 % / ≥ 24 h")],
+)
+def test_the_battery_change_names_the_time_it_covers(hours, text):
+    prog = (
+        "let BH = {devices:{'H10-01':" + json.dumps({**H, "d24": -20, "d24_h": hours}) + "}};"
+        "const DEVICES = [], battChip = p => 'CHIP'+p, battSpark = () => '';"
+    )
+    out = _node(
+        prog
+        + BATT
+        + "\n"
+        + _fn("battSpan")
+        + "\n"
+        + _fn("renderBatt")
+        + "\nrenderBatt(); console.log(JSON.stringify($('#battList').innerHTML));"
+    )
+    assert f"</span>{text}</span>" in out
+
+
 def test_the_stamp_is_drawn_in_the_row_and_escaped():
     prog = (
         "let BH = {devices:{'H10-01':" + json.dumps({**H, "d24": None}) + "}};"
