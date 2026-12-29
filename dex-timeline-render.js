@@ -76,7 +76,7 @@
         last = run && run.parts[run.parts.length - 1];
       if (!run || a - run.b > 0.01) runs.push({ a, b, parts: [{ a, b, reason: s.reason }] });
       else {
-        if (last.reason === s.reason) last.b = Math.max(last.b, b);
+        if (last.reason === s.reason && a - last.b <= 0.01) last.b = Math.max(last.b, b);
         else run.parts.push({ a, b, reason: s.reason });
         run.b = Math.max(run.b, b);
       }

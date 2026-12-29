@@ -215641,22 +215641,31 @@
             { a: 10, b: 20, reason: 'x' },
             { a: 20.5, b: 30, reason: 'x' }
           ]),
+          over = draw(code, [
+            { a: 10, b: 40, reason: 'x' },
+            { a: 15, b: 20, reason: 'y' },
+            { a: 38, b: 45, reason: 'y' }
+          ]),
           cut = draw(code, [{ a: 10, b: 30, reason: 'x' }], { a: 20, b: 40 });
         return {
           same: hatches(same) + ' ' + tips(same) + ' ' + /left:10\.000%;width:30\.000%/.test(same),
           two: hatches(two) + ' ' + tips(two) + ' ' + /"tl-hatch" style="left:10\.000%;width:40\.000%"/.test(two) + ' ' + (two.match(/left:(0|50)\.000%;width:50\.000%/g) || []).length,
           apart: hatches(apart) + ' ' + tips(apart),
+          over: hatches(over) + ' ' + tips(over) + ' ' + (over.match(/width:[\d.]+%/g) || []).join(),
           cut: hatches(cut) + ' ' + /left:0\.000%;width:50\.000%/.test(cut)
         };
       }
       var f = facts(src);
       T.eq('touching windows of one reason are one hatch with one tip, in any order', f.same, '1 x true');
       T.eq('touching windows of two reasons are one hatch, and each reason keeps its tip and its part', f.two, '1 x|y true 2');
+      T.eq('a reason that comes back inside a longer stretch has two tips, and none covers the time between them', f.over, '1 x|y|y width:35.000%,width:85.714%,width:14.286%,width:20.000%');
       T.eq('CONTROL · half a second with a value between two windows keeps two hatches', f.apart, '2 x|x');
       T.eq('CONTROL · a zoomed view cuts the hatch at its edge', f.cut, '1 true');
       T.eq('no window gives no hatch', draw(src, []), '');
       var plant = src.replace('if (!run || a - run.b > 0.01)', 'if (true)');
       T.ok('PLANT · one hatch for each window is found', plant !== src && facts(plant).same !== f.same && facts(plant).two !== f.two);
+      var wide = src.replace(' && a - last.b <= 0.01', '');
+      T.ok('PLANT · a tip that covers the time between two parts is found', wide !== src && facts(wide).over !== f.over);
       var lost = src.replace('else run.parts.push({ a, b, reason: s.reason });', '');
       T.ok('PLANT · a second reason that is lost is found', lost !== src && facts(lost).two !== f.two);
       /* A CSS gradient at +45deg draws stripes that lean to the left. An SVG bar needs a turn of -45 for the same. */
