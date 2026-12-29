@@ -2789,7 +2789,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     <div id="dxEmpty" class="card dx-empty" hidden></div>
     <template data-dx-empty="start"><p>No recording is open. Open a file with beat intervals, or make an example night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="rawInput">Open file</button><button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make an example</button></template>
     <template data-dx-empty="days"><p>This page compares two or more recordings. Open them together on the Files page.</p><a class="dx-btn" href="#sec-upload">Files</a></template>
-    <template data-dx-empty="other"><p>This recording has no result for this page.</p></template>
+    <template data-dx-empty="other"><p class="px-of-rec">This recording has no result for this page.</p><p class="px-of-exp">An export is open, and it has values for the Whole Night page only. Open the file with the beat intervals to fill this page.</p></template>
 
     <!-- ALERTS -->
     <div class="alert alert-info show" id="aInfo"><span class="alert-icon">ℹ️</span><div class="alert-body">Upload or paste raw RR-intervals (ms). Optionally also upload a Welltory CSV to compare side-by-side.</div></div>

@@ -96,11 +96,12 @@
 /* Across Days speaks of all recordings, so its top line gives their count and dates and not one night. */
 body:not([data-dx="days"]) #ovDays, body[data-dx="days"] #ovNight, body[data-dx="days"] #ovRange, body[data-dx="days"] #ovCover { display: none; }
 
-/* An export is open and no recording is: the header of a recording and its blocks have nothing to show. */
 /* The header names the loaded recording. An opened export is another recording, so on this page its card stands first and alone at the top. */
 body.prv-reviewing[data-dx="home"] .topbar .page-sub.ov-only { display: none !important; }
 body.prv-reviewing:not(.px-review) #kpiGrid::before { content: "Loaded recording"; grid-column: 1 / -1; display: block; font-weight: 600; }
+/* An export is open and no recording is: the header of a recording and its blocks have nothing to show. */
 body.px-review [data-view="home"] > :not(#pulseReviewCard) { display: none !important; }
+body.px-review .topbar .page-sub.ov-only, body.px-review :is([data-view="numbers"], [data-view="quality"]), body.px-review .px-of-rec, body:not(.px-review) .px-of-exp { display: none !important; }
 
 @media print {
   .px-g2, .px-g3 { display: block; }
