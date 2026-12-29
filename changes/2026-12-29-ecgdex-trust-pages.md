@@ -14,3 +14,5 @@ Cross-checks has five cards and a new chart of the heart-rate difference. The pa
 Sensor Clock has ten cards and three new charts. An absent figure gives its reason. No number, export or limit changed.
 
 A channel tile with no value now shows its reason on the tile. The side panel says which stretch the rMSSD covers. The confidence line of the sleep estimate is empty where the analysis refused a window.
+
+The code hash of the ECGDex analysis moves once. The cause is the text and the axis ends of one chart in `ecgdex-app.js`, a file that the hash covers. Each ECGDex fixture ran again and gave the same output.
