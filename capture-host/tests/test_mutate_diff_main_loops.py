@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -57,7 +58,9 @@ also_copy = ["tests"]
 pytest_add_cli_args_test_selection = ["tests/test_mod.py"]
 """
 # The part of `tools/mutate.py` that `main` calls. The folder is made before, by the real mutmut.
+# A run of one mutant alone gives it the code of `late.json`, if a test wrote that file.
 STUB = """\
+import json
 import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -72,6 +75,12 @@ def clean_run_seconds(tests, cap_sec=None):
 
 
 def run_one(module, **kwargs):
+    late = HERE / "late.json"
+    if kwargs.get("reuse") and late.exists():
+        meta = HERE / "mutants" / (module + ".meta")
+        doc = json.loads(meta.read_text(encoding="utf-8"))
+        doc["exit_code_by_key"][kwargs["only"]] = json.loads(late.read_text(encoding="utf-8"))[kwargs["only"]]
+        meta.write_text(json.dumps(doc), encoding="utf-8")
     return {"module": module, "work": str(HERE), "results": (HERE / "results.txt").read_text(encoding="utf-8")}
 """
 RUNNER = r"""
@@ -178,6 +187,7 @@ def test_each_survivor_carries_the_key_and_the_text_of_its_own_mutant(project, m
     live = _names(mutants, 0)
     assert [(s["mutant"], s["key"]) for s in verdict["survivors"]] == [(n, mutants[n][0]) for n in live]
     assert [s["diff"].splitlines()[0] for s in verdict["survivors"]] == [f"# {n}: survived" for n in live]
+    assert [s["file_line"] for s in verdict["survivors"]] == [4, 4]
     assert (verdict["status"], verdict["result"]["survived"], proc.returncode) == ("FAIL", 2, 1)
 
 
@@ -197,6 +207,78 @@ def test_a_survivor_whose_text_is_lost_stays_required(project, mutants, tmp_path
 
 def test_a_kill_whose_text_is_lost_refutes_nothing(project, mutants, tmp_path):
     dead = _names(mutants, 1)
-    proc, verdict = _run(project, tmp_path, [_claim(mutants[n][0]) for n in dead], lose=dead[0])
+    claims = [_claim(mutants[n][0]) for n in dead] + [_claim("")]
+    proc, verdict = _run(project, tmp_path, claims, lose=dead[0])
     assert sorted(_again(proc)) == sorted(dead[1:])
     assert verdict["result"]["refuted"] == len(dead) - 1
+
+
+def _with_code(project, tmp_path, name, code):
+    """A copy of the project where the sweep recorded `code` for the mutant `name`."""
+    root = tmp_path / "copy" / "capture-host"
+    shutil.copytree(project.parent, root.parent, symlinks=True)
+    path = root / "mutants" / "mod.py.meta"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta["exit_code_by_key"][name] = code
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    listed = [sys.executable, "-m", "mutmut", "results"]
+    results = subprocess.run(listed, cwd=root, env=_env(), capture_output=True, text=True, check=True)
+    (root / "results.txt").write_text(results.stdout, encoding="utf-8")
+    return root
+
+
+def _with_no_result(project, tmp_path, name, late):
+    """A copy where `name` has no exit code. `late` is the code that a run alone gives."""
+    root = _with_code(project, tmp_path, name, None)
+    assert f"{name}: not checked" in (root / "results.txt").read_text(encoding="utf-8")
+    if late is not None:
+        (root / "late.json").write_text(json.dumps({name: late}), encoding="utf-8")
+    return root
+
+
+def _alone(proc) -> list[str]:
+    """The mutants that the gate ran alone, because a claim on them has no result."""
+    return re.findall(r"a recorded claim has no result — running (\S+) alone", proc.stdout)
+
+
+@pytest.mark.parametrize(("code", "which"), [(0, 0), (1, 2)], ids=["a survivor", "a kill"])
+def test_a_claimed_mutant_with_no_result_runs_alone_and_gets_its_own_code(project, mutants, tmp_path, code, which):
+    """The first and the last mutant have a code. A table that takes theirs would call this one settled."""
+    name = _names(mutants, code)[which]
+    assert name not in (list(mutants)[0], list(mutants)[-1])
+    root = _with_no_result(project, tmp_path, name, code)
+    proc, verdict = _run(root, tmp_path, [_claim(mutants[name][0])])
+    assert _alone(proc) == [name]
+    assert f"settled in isolation: exit {code}\n" in proc.stdout
+    late = [(s["mutant"], s["key"], s["module"]) for s in verdict["survivors"] if s["mutant"] == name]
+    assert late == ([(name, mutants[name][0], "mod.py")] if code == 0 else [])
+    # The sweep left one mutant undecided, so the gate cannot pass and cannot fail.
+    assert (verdict["status"], verdict["result"]["undecided"], proc.returncode) == ("UNKNOWN", 1, 2)
+
+
+def test_a_claimed_mutant_that_never_gets_a_result_stays_unchecked(project, mutants, tmp_path):
+    name = _names(mutants, 0)[0]
+    root = _with_no_result(project, tmp_path, name, None)
+    proc, verdict = _run(root, tmp_path, [_claim(mutants[name][0])])
+    assert _alone(proc) == [name]
+    assert "1 recorded claim(s) are CLAIMED-UNCHECKED" in proc.stdout
+    assert f"    ⊘ {mutants[name][0]}\n" in proc.stdout
+    assert name not in [s["mutant"] for s in verdict["survivors"]]
+    assert (verdict["status"], verdict["result"]["refuted"], proc.returncode) == ("UNKNOWN", 0, 2)
+
+
+def test_a_claim_whose_mutant_was_not_made_is_not_run_alone(project, mutants, tmp_path):
+    name = _names(mutants, 0)[0]
+    root = _with_no_result(project, tmp_path, name, 0)
+    proc, _verdict = _run(root, tmp_path, [_claim("- return n | + return None")])
+    assert _alone(proc) == []
+
+
+def test_a_kill_that_a_second_run_does_not_confirm_leaves_the_claim_undecided(project, mutants, tmp_path):
+    """The sweep says killed and the run alone says alive. The module made this mutant, so its claim has a subject."""
+    name = _names(mutants, 0)[0]
+    root = _with_code(project, tmp_path, name, 1)
+    proc, verdict = _run(root, tmp_path, [_claim(mutants[name][0])])
+    assert _again(proc) == [name]
+    assert f"  ⊘ mod.py  {mutants[name][0]}\n     mutant not decided in this run" in proc.stdout
+    assert (verdict["status"], verdict["result"]["refuted"], proc.returncode) == ("UNKNOWN", 0, 2)
