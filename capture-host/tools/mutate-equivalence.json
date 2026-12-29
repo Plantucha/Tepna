@@ -1611,6 +1611,14 @@
       "op": "dropped argument in a call whose default IS that argument",
       "probe": "`inspect` reports `dict.fromkeys(iterable, value=None, /)` — the omitted argument is the DEFAULT, so the two calls are the same call. Confirmed empirically as well rather than argued from the docs alone: 20,000 random key sets (0–8 keys, 0–6 chars from `string.printable`, so empty sets, duplicate keys and non-ascii included) compared equal in 20,000/20,000, and the empty case separately.",
       "why": "`dict.fromkeys(codes, None)` and `dict.fromkeys(codes)` are the same expression: CPython's signature gives `value` a default of `None`. No input can distinguish them, because there is no input — the difference is in the source text only. NOT MY LINE: it is pre-existing and unchanged by #3171, in scope only because the gate mutates whole FUNCTIONS and that PR edits this one. Recorded rather than left, so the next person to touch `refresh_caches_if_tests_changed` does not re-derive it. FALSIFY THIS if a Python release ever changes `fromkeys`' default, which would be a language break, not a test gap."
+    },
+    {
+      "brief": "Join part 13, planted faults, 2026-12-29",
+      "class": "no-distinguishing-input",
+      "function": "refresh_caches_if_tests_changed",
+      "key": "- meta.write_text(json.dumps(data), encoding=\"utf-8\") | + meta.write_text(json.dumps(data), encoding=\"UTF-8\")",
+      "probe": "`codecs.lookup(\"utf-8\") is codecs.lookup(\"UTF-8\")` is True on the Python of the gate, and both give the name `utf-8`. The rule of the gate requires this literal because it stands in a call that writes a record, but the changed text is the codec name and not a part of the record.",
+      "why": "The codec registry looks up a name without regard to upper and lower case. The two names give one codec object, so the same data gives the same bytes in the file."
     }
   ],
   "motiondex-dsp.js": [
@@ -6747,6 +6755,16 @@
       "key": "- else (None if _dispersion_us is None else round(_dispersion_us / 1000.0, 4)) | + else (None if _dispersion_us is None else round(_dispersion_us / 1000.0, 5))",
       "probe": "round(k / 10 / 1000.0, 4) equals round(k / 10 / 1000.0, 5) for each k from 0 to 3,000,000 and for 3,000,000 random k below 655,360,000,000 (65,536 s, the end of the 16.16 field). No k differs.",
       "why": "`_span_us` returns microseconds rounded to 0.1, so the milliseconds have at most four decimals. The fifth decimal is always 0, and the round removes only the noise of the division."
+    }
+  ],
+  "gattmap.py": [
+    {
+      "brief": "Join part 13, planted faults, 2026-12-29",
+      "class": "no-distinguishing-input",
+      "function": "record",
+      "key": "- if isinstance(kept, dict) and table.items() < kept.items(): | + if isinstance(kept, dict) and table.items() <= kept.items():",
+      "probe": "Two calls of `record`, each with one of 27 tables of at most three characteristics, one of three hashes and `hash_unread` on or off: 26,244 pairs, run on the original and on the mutant. The answers and the stored row are equal for each pair. The control `>` in place of `<` differs for 1,152 pairs, so the probe can fail.",
+      "why": "The two operators differ only for `table == kept`. This line runs only when the stored hash equals the hash that was read. For that hash and an equal table, the statement above it has already returned \"same\"."
     }
   ]
 }

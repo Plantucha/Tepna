@@ -207,6 +207,14 @@ def record(addr, db_hash, chars, *, source: str, now=None, hash_unread: bool = F
             prev = _MAPS.get(_norm(addr))
             if isinstance(prev, dict) and prev.get("chars") == table and (hash_unread or prev.get("db_hash") == h):
                 return "same"  # nothing written — see the docstring
+            # A STRICT SUBSET UNDER THE SAME READ HASH IS A PARTIAL WALK. The hash names one table, so two
+            # different tables cannot both be whole under it, and the larger one is the whole one. A stored
+            # partial table made `missing()` answer `[]` for the next partial tree. Only a hash that was
+            # READ and is equal proves this: with a null hash, a shorter table can be a new layout.
+            if h is not None and isinstance(prev, dict) and prev.get("db_hash") == h:
+                kept = prev.get("chars")
+                if isinstance(kept, dict) and table.items() < kept.items():
+                    return ""  # refused — the caller derives nothing from a partial table
             outcome = "changed" if isinstance(prev, dict) else "new"
             _MAPS[_norm(addr)] = {
                 "db_hash": h,
