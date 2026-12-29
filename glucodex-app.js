@@ -557,6 +557,8 @@ import './glucodex-profile.js';
       ' readings · ' +
       UI.cadText(r) +
       ' · GMI ' +
+      evBadge(gmiLabel(r)) +
+      ' ' +
       UI.pctText(r.gmi) +
       '<br>' +
       r.pctActive +
@@ -1590,7 +1592,7 @@ import './glucodex-profile.js';
       .map(([m, v, u, nr, s, n, reg]) => {
         const w = window.GluPages ? window.GluPages.shown(m, s, n) : { name: m, note: n }; // words of the page only; the file keeps the row
         return `<tr>
-    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(reg || m)}${escapeHTML(w.name)}</td>
+    <td class="fmt-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(reg || w.mark || m)}${escapeHTML(w.name)}</td>
     <td class="${s}">${v == null ? '—' : v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
     <td class="${s}">${{ ok: '✅ Good', warn: '⚠️ Watch', bad: '❌ Concern', neutral: '—' }[s] || s}</td>
     <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${w.note}</td></tr>`;

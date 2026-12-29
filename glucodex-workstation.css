@@ -129,10 +129,15 @@ main .gl-block .section-title { flex-wrap: wrap; margin: 0 0 12px; }
 /* ── Paper: one card in a row, so a chart has the width of the sheet. The class comes before the shared file
       measures the charts; a print rule comes after it. ── */
 body.dx-paper :is(.gl-g2, .gl-g22) { grid-template-columns: minmax(0, 1fr); }
+/* Paper cannot scroll: an event list shows each row, and a long earlier card goes on to the next sheet. */
+body.dx-paper main .gang-stream { max-height: none !important; overflow: visible !important; }
+body.dx-paper main .gl-more .card:has(.gang-stream, table) { break-inside: auto !important; }
+body.dx-paper main .gang-ev { break-inside: avoid; }
+body.dx-paper main .gl-more > summary { break-after: avoid; }
 body.dx-paper .gl-g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media print {
   .gl-card, .gl-s7, .ov-tile { break-inside: avoid; }
-  .gl-more:not([open]), body.has-data [data-view="files"], .tl-head button, .gl-pick button { display: none !important; }
+  body.has-data [data-view="files"], .tl-head button, .gl-pick button { display: none !important; }
   .gl-side { overflow: visible; }
   .unit-toggle { display: none !important; }
   main .gl-table.gl-table.gl-table td:first-child { white-space: nowrap !important; }

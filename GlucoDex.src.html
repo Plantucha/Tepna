@@ -348,7 +348,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <div class="side-foot">
       <div class="sidebar-readiness-badge" id="sidebarReadinessBadge" style="display:none">
         <div class="srb-score" id="srbScore">—</div>
-        <div><div class="srb-label">Glycemic Stability</div><div class="srb-note" id="srbNote">—</div></div>
+        <div><div class="srb-label">Stability Score <span id="glSideMark"></span></div><div class="srb-note" id="srbNote">—</div></div>
       </div>
       <div class="loaded-card" id="sidebarDataCard" style="display:none">
         <div class="status-pill"><span class="sdot"></span>&nbsp;Data Loaded</div>
@@ -425,7 +425,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- A GlucoDex export that the reader opens again shows here. -->
     <div id="glucoReviewCard" style="display:none"></div>
     <div id="glDays"></div>
-    <details class="how gl-more ov-only">
+    <details class="how gl-more acc-details ov-only">
       <summary>About this recording, and the earlier charts of all days</summary>
       <div class="gl-block">
     <!-- RECORDING CONTEXT -->
@@ -484,7 +484,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       </div>
     </div>
     <div id="glDayTables"></div>
-    <details class="how gl-more ov-only">
+    <details class="how gl-more acc-details ov-only">
       <summary>The earlier charts and table of the days</summary>
       <div class="gl-block">
     <!-- DAILY -->
@@ -499,7 +499,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <section class="dx-page" id="gl-swings" data-view="swings">
     <h2 class="dx-print-title">Swings</h2>
     <div id="glSwings"></div>
-    <details class="how gl-more ov-only">
+    <details class="how gl-more acc-details ov-only">
       <summary>The same numbers in their short names</summary>
       <div class="gl-block">
     <!-- VARIABILITY -->
@@ -514,7 +514,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <section class="dx-page" id="gl-meals" data-view="meals">
     <h2 class="dx-print-title">Night &amp; Meals</h2>
     <div id="glMeals"></div>
-    <details class="how gl-more ov-only">
+    <details class="how gl-more acc-details ov-only">
       <summary>The earlier chart of the mornings, the list of the rises, and the table of the meals</summary>
       <div class="gl-block">
     <!-- PATTERNS -->
@@ -536,7 +536,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <section class="dx-page" id="gl-food" data-view="food">
     <h2 class="dx-print-title">Food &amp; Heart</h2>
     <div id="glFood"></div>
-    <details class="how gl-more ov-only">
+    <details class="how gl-more acc-details ov-only">
       <summary>The earlier charts of food and heart, and the events of the export</summary>
       <div class="gl-block">
     <!-- NUTRITION -->
@@ -571,7 +571,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="section-title">Sensor <span class="st-note">signal quality of the glucose stream, before any result</span></div>
       <div class="card" id="sensorCard"></div>
     </div>
-    <details class="how gl-more ov-only">
+    <details class="how gl-more acc-details ov-only">
       <summary>The same facts in the earlier form, and the settings of the sessions</summary>
       <div class="gl-block">
     <!-- QUALITY -->
@@ -593,7 +593,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <th>Metric</th><th>Value</th><th>Unit</th><th>Target</th><th>Status</th><th>Notes</th>
       </tr></thead><tbody id="tblBody"></tbody></table>
     </div>
-    <details class="how gl-more ov-only">
+    <details class="how gl-more acc-details ov-only">
       <summary>Key numbers in the earlier cards</summary>
       <div class="gl-block">
     <!-- HERO + METABOLIC AGE -->
@@ -686,6 +686,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- PROGRESS -->
     <div class="progress" id="prog" style="margin-top:14px"><div class="progress-bar" id="progBar" style="width:0"></div></div>
     <div class="proc-status" id="proc"></div>
+      <p class="tl-foot ov-only">Does the file hold more than one sensor? The two switches that level the sensors are on the page <a href="#gl-quality">Signal Quality</a>, in its closed part.</p>
       <div class="privacy-card"><strong>🔒 100% local.</strong> Your CGM CSV is parsed &amp; analyzed in your browser — no readings leave your device.</div>
       <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
         <strong style="color:var(--blue)">Research basis</strong><br>

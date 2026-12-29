@@ -165,7 +165,7 @@
   const dayRows = () => (M.nd <= 16 ? 16 : ROWS);
   const row = (name, label, v) => `<div class="gl-row"><span>${name} ${ev(label)}</span><b>${v}</b></div>`;
   const about = (list) =>
-    `<div class="card gl-card"><div class="card-h">About these numbers</div><div class="gl-about">${list.map(([h, v, t]) => `<div><div class="gl-row"><span>${h}</span><b>${v}</b></div><p>${t}</p></div>`).join('')}</div></div>`;
+    `<div class="card gl-card"><div class="card-h">About these numbers</div><div class="gl-about">${list.map(([h, v, t, l]) => `<div><div class="gl-row"><span>${h} ${ev(l)}</span><b>${v}</b></div><p>${t}</p></div>`).join('')}</div></div>`;
   const nothing = (t) => `<p class="gl-none">${t}</p>`;
   /** A table that fits a phone when it is small, and says that it moves to the side when it is wide. */
   function table(head, rows, wide) {
@@ -759,7 +759,7 @@
             'Excursions',
             R.excursions ? rises.length : null,
             '',
-            R.excursions ? `${G().tick(45)} ${G().label()} or more, ${G().isMmol() ? G().axis(1) + ' or more in a minute' : '1 mg/dL a minute or faster'}` : 'no result in this record'
+            R.excursions ? `${G().tick(45)} ${G().label()} or more, ${G().isMmol() ? (1 / 18.016).toFixed(2) + ' or more in a minute' : '1 mg/dL a minute or faster'}` : 'no result in this record'
           ],
           ['clock', 'Day covered', 'Coverage', x && x.coveragePct, '%', no || (x.coveragePct == null ? 'the time between readings is not known' : `${x.nMeasured} of ${x.coverageOf} readings`)]
         ])
@@ -866,8 +866,8 @@
         ['clock', 'Spread of 4 h changes', 'CONGA', g(R.conga4), u, s(R.conga4, 'CONGA-4h')],
         ['bars', 'J-index', 'J-index', R.jIndex, '', s(R.jIndex, 'from mean and SD')],
         ['list', 'GRADE', 'GRADE', gr.score, '', s(gr.score, 'glycaemic risk score')],
-        ['bell', 'Low risk', 'LBGI', R.lbgi, '', s(R.lbgi, 'LBGI, index of low values')],
-        ['bell', 'High risk', 'HBGI', R.hbgi, '', s(R.hbgi, 'HBGI, index of high values')],
+        ['bell', 'Risk of lows', 'LBGI', R.lbgi, '', s(R.lbgi, 'LBGI, index of low values')],
+        ['bell', 'Risk of highs', 'HBGI', R.hbgi, '', s(R.hbgi, 'HBGI, index of high values')],
         ['cal', 'Daily risk range', 'ADRR', R.adrr, '', s(R.adrr, `ADRR${R.adrrDays == null ? '' : `, ${R.adrrDays} of ${R.adrrDaysOf} days`}`)]
       ]) +
         `<div class="gl-g22">${card(
@@ -922,9 +922,9 @@
           'How much of the score comes from low, in-range and high values.'
         )}</div>` +
         about([
-          ['Total variation (CV)', pc(R.cv), 'The limit for stable glucose is below 36 %.'],
+          ['Total variation (CV)', pc(R.cv), 'The limit for stable glucose is below 36 %.', 'CV'],
           ['Step', stepMin == null ? '—' : stepMin + ' min', 'MAG and GVP change with the step, so compare only records with the same step.'],
-          ['Days with no result', String(refused), refused ? 'They have no bar in the chart of each day.' : 'Each date has a result.']
+          ['Days with no result', String(refused), refused ? 'They have no bar in the chart of each day.' : 'Each date has a result.', 'Active duration']
         ])
     );
   }
@@ -1195,9 +1195,15 @@
         'QTc (ECGDex)',
         m ? m.qtc : null,
         'ms',
-        m && m.qtc != null ? (m.qtcMethod ? esc(m.qtcMethod) : 'from the ECGDex file') + (m.qtcProlonged ? ', long' : '') : why('qtc', 'the file holds no QTc')
+        m && m.qtc != null ? (m.qtcMethod ? esc(m.qtcMethod) : 'from the ECGDex file') + (m.qtcProlonged ? ', long' : '') + qtcLimit() : why('qtc', 'the file holds no QTc')
       ]
     ];
+  }
+  /** The limit of the fusion file: 450 ms, and 460 ms for a woman. A sex that nobody entered takes the limit for men. */
+  function qtcLimit() {
+    const p = R.profile || {},
+      o = p._origins && p._origins.sex;
+    return p.sex === 'F' ? ', limit 460' : `, limit 450${o === 'you' || o === 'detected' ? '' : ' (sex not set, limit for men)'}`;
   }
   function heartPanel(f) {
     if (!f)
@@ -1246,7 +1252,7 @@
           )
         : nothing('The file holds no QTc for each part of the night.');
     return (
-      `<div class="card gl-card"><div class="card-h">Heart and glucose, one night</div>${rows}<p class="tl-foot">${esc(f.alignNote || '')} The notes on this night are in the closed part below.</p></div>` +
+      `<div class="card gl-card"><div class="card-h">Heart and glucose, one night</div>${rows}<p class="tl-foot">${esc(f.alignNote || '')} The notes on this night are below, in the part with the earlier charts.</p></div>` +
       `<div class="gl-g22">${card('Heart and glucose on one plane', 'Autonomic risk', plane, 'Both scores go from 0 to 1. One dot for this night.')}${card('QTc through the night', 'QTc (ECGDex)', line, tr ? `ms. ${tr.n} parts of the night with glucose at the same time, r = ${tr.r == null ? '—' : tr.r}.` : '')}</div>`
     );
   }
@@ -1334,11 +1340,11 @@
         fc('Fiber and range', 'fiberVsTIR'),
         ...heartCards(f)
       ]) +
-        `<div class="gl-g22">${card(`${carb} and mean glucose`, 'Mean glucose', dots('mean', g, `${carb} and mean glucose`), `One dot for each of ${n} matched days, which both files hold. Up: mean in ${u}. Across: ${carb.toLowerCase()} in g. A link is not a cause.`)}${card(
+        `<div class="gl-g22">${card(`${carb} and mean glucose`, 'Mean glucose', dots('mean', g, `${carb} and mean glucose`), `${n ? `One dot for each of ${n} matched days, which both files hold. ` : ''}Up: mean in ${u}. Across: ${carb.toLowerCase()} in g. A link is not a cause.`)}${card(
           `${carb} and variation (CV)`,
           'CV',
           dots('cv', (v) => v, `${carb} and CV`),
-          `The same ${n} matched days. Up: CV in percent. Across: ${carb.toLowerCase()} in g. A link is not a cause.`
+          `${n ? `The same ${n} matched days. ` : ''}Up: CV in percent. Across: ${carb.toLowerCase()} in g. A link is not a cause.`
         )}</div>` +
         `<div class="gl-g3">${card(`${carb}, each day`, FOOD, fbar(ck, `${carb}, each day`), 'g, from your food log. Dashed: the two files do not share that day, or the log holds no amount.')}${card('Sugars, each day', FOOD, fbar('sugars', 'Sugars, each day'), 'g, from your food log.')}${card('Fiber, each day', FOOD, fbar('fiber', 'Fiber, each day'), 'g, from your food log.')}</div>` +
         `<div class="gl-g2"><div class="card gl-card"><div class="card-h">Events by day and clock time</div><div class="gl-keys">${key}</div>${svg(W1, show.length * rh + 26, c, 'Events by day and clock time')}<p class="tl-foot">One dot for each event of the export. Hatched: no value.${show.length < M.nd ? ` Days ${show[0].k + 1} to ${show[show.length - 1].k + 1} of ${M.nd}, as in All Days.` : ''}</p></div>` +
@@ -1346,8 +1352,8 @@
           'Events for the Integrator',
           null,
           KINDS.map(([k, w, l]) => row(w, l, count(k))).join('') +
-            (other ? `<div class="gl-row"><span>With the ECGDex file</span><b>${other}</b></div>` : '') +
-            `<div class="gl-row"><span>All</span><b>${(R.events || []).length}</b></div>`,
+            (other ? `<div class="gl-row"><span>With the ECGDex file ${ev('Excursions')}</span><b>${other}</b></div>` : '') +
+            `<div class="gl-row"><span>All ${ev('Excursions')}</span><b>${(R.events || []).length}</b></div>`,
           `A morning rise is an event at ${G().axis(20)} ${u} or more.`
         ) +
         `</div>${heartPanel(f)}` +
@@ -1367,7 +1373,7 @@
             )}</div>`
           : '') +
         about([
-          ['Shared days', String(n), 'A day counts when the glucose file and the food log both hold it.'],
+          ['Shared days', String(n), 'A day counts when the glucose file and the food log both hold it.', 'Active duration'],
           ['r', '−1 to +1', 'It shows if two numbers move together. It does not show a cause. The page tests five relations, so one can stand out by chance.'],
           ['No clear relation', '5 % limit', 'The app gives no word when chance alone can explain the relation.']
         ])
@@ -1524,6 +1530,7 @@
     const b = BAND_ID[name] && global.GlucoRegistry.BANDS[BAND_ID[name]];
     if (b && state !== 'neutral') n += ` · app limit: ${name === 'GVP' ? `${b.good} and ${b.warn} %` : `${g(b.good)} and ${g(b.warn)} ${G().label()}${name === 'MAG' ? '/h' : ''}`}`;
     if (/^PPGR · /.test(name) && state !== 'neutral') n += ` · app limit: ${g(40)} and ${g(70)} ${G().label()}`;
+    if (name === '→ nocturnal_glucose_risk') return { name, note: n, mark: 'Glycemic variability' };
     return SHOWN[name] ? { name: SHOWN[name], note: name + (n ? ' · ' + n : '') } : { name, note: n };
   }
 
@@ -1552,6 +1559,7 @@
   }
 
   function drawAll() {
+    put($('glSideMark'), ev('Stability Score'));
     phone = global.innerWidth < 600 && !document.body.classList.contains('dx-paper');
     W1 = phone ? 430 : 980;
     W2 = phone ? 430 : 660;

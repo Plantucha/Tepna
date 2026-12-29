@@ -219057,6 +219057,24 @@
         C.P.clear();
         T.eq('10 · a cleared page holds nothing', ['glDays', 'glDayCards', 'glSwings', 'glMeals', 'glFood', 'glQuality'].map((id) => C.els[id].innerHTML).join(''), '');
 
+        /* The words of the second reader (2026-12-29). Each leg was red on the page before the repair. */
+        var foodC = text(draw(js, D.analyze(rec, null, { mealMarkers: [] }), []).els.glFood.innerHTML);
+        T.eq('12 · with no food log no text counts matched days', /\b0 matched days/.test(foodC), false);
+        T.eq('12 · the two risk cards do not say that the risk is low or high', /Low risk|High risk/.test(text(at('glSwings'))), false);
+        T.ok('12 · they name the risk of lows and of highs', /Risk of lows/.test(text(at('glSwings'))) && /Risk of highs/.test(text(at('glSwings'))), '');
+        T.ok('12 · the rate of a fast rise keeps two decimals in mmol/L', /0\.06 or more in a minute/.test(text(B.els.glDayCards.innerHTML)), '');
+        T.eq('12 · the score beside the menu has its mark', at('glSideMark').indexOf('[Stability Score]') >= 0, true);
+        var FU = { autoRisk: 0.4, glyVar: 0.3, concordance: 'discordant', notNumbers: [], morph: { qtc: 455 } };
+        var heart = (profile) => text(draw(js, Object.assign({}, R, { fusion: FU, profile: profile }), MEALS).els.glFood.innerHTML);
+        T.ok('12 · QTc: no sex entered, the limit for men, and the card says so', /limit 450 \(sex not set, limit for men\)/.test(heart({ sex: 'M', _origins: {} })), '');
+        T.ok('12 · QTc: a man who entered it reads 450 alone', /limit 450(?! \()/.test(heart({ sex: 'M', _origins: { sex: 'you' } })), '');
+        T.ok('12 · QTc: a woman reads 460', /limit 460/.test(heart({ sex: 'F', _origins: { sex: 'you' } })), '');
+        T.eq('12 · the night risk takes the mark of its card', A.P.shown('\u2192 nocturnal_glucose_risk', 'neutral', 'x').mark, 'Glycemic variability');
+        /* Paper: the shared file opens each block of this class for the print and closes it again. */
+        var page0 = (env.srcHtml || {})['GlucoDex.src.html'] || '';
+        var parts0 = page0.match(/<details class="[^"]*\bgl-more\b[^"]*"/g) || [];
+        T.eq('12 · paper opens each closed part', parts0.length === 7 && parts0.every((x) => /\bacc-details\b/.test(x)), true);
+
         /* PLANTS: each fault makes its leg false. */
         var plant = function (what, from, to, red) {
           var bad = js.replace(from, to);
