@@ -7,6 +7,7 @@
        node tools/trio-to-nas.mjs                    # THE OWNER'S RUN: copy, re-read, write manifest
        node tools/trio-to-nas.mjs --verify           # re-hash the NAS snapshot against the manifest
        node tools/trio-to-nas.mjs --manifest-only    # write the manifest from git; NAS not touched
+       node tools/trio-to-nas.mjs --folder <dir>     # THE FOLD TIMER: copy a fold folder, move LATEST
        node tools/trio-to-nas.mjs --json             # the verdict alone (any mode)
        node tools/trio-to-nas.mjs --selftest
        node tools/trio-to-nas.mjs --verdict-sample
@@ -34,6 +35,15 @@
    that `--manifest-only` writes is byte-identical to the one the owner's run writes at the same
    commit.
 
+   THE FOLDER MODE (`--folder`, brief §9). When the folds leave git there is no commit to read, so the
+   fold timer copies its own fold folder. The snapshot name is `fold-<digest12>`, a digest of the path,
+   size and SHA-256 of each file of a night: the same folds give the same name, and a run with no new
+   fold writes nothing. A run record beside the nights (`trio-batch-verdicts.json`) holds a time, so it
+   is copied with a new snapshot and does not make one. A file that the last snapshot also holds becomes a hard link to it, so one new night costs
+   one night on the disk. `LATEST.json` at `--dest` names the newest complete snapshot. It does not move
+   when the folder holds fewer nights than that snapshot: a fold folder that lost nights reads as
+   SHORTFALL, exit 1. `--allow-fewer-nights` accepts the loss. This mode writes no file in a checkout.
+
    EXIT: 0 PASS (or manifest written) · 1 FAIL (a hash mismatch) · 2 could not look (NAS parent absent
    or empty, a non-blob entry, a git or I/O error). An unmounted NFS mount point reads as an EMPTY
    directory, so the parent of `--dest` must exist and hold at least one entry.
@@ -44,6 +54,8 @@ import {
   closeSync,
   existsSync,
   fsyncSync,
+  linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -62,6 +74,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { dropCallerGitEnv } from './git-env.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
@@ -73,6 +86,8 @@ export const SRC_PATH = 'uploads/trio';
 export const DEFAULT_DEST = '/mnt/nas/tepna-corpus/trio-folds';
 export const DEFAULT_OUT = 'analysis/trio-nas-manifest.json';
 export const MANIFEST_SCHEMA = 'tepna.trio-nas-manifest/1';
+export const LATEST_SCHEMA = 'tepna.trio-nas-latest/1';
+const NIGHT = /^\d{4}-\d{2}-\d{2}$/;
 const CRITERION = { name: 'nas_sha256_mismatches', threshold: 0, unit: 'files', direction: 'lte' };
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -206,7 +221,7 @@ function toolCommit() {
   }
 }
 
-function verdictOf({ status, eligible = 0, checked = 0, result = null, reason = null }) {
+function verdictOf({ status, eligible = 0, checked = 0, result = null, reason = null, manifestAt = DEFAULT_OUT }) {
   const v = Verdict.make({
     gate: GATE,
     status,
@@ -214,12 +229,174 @@ function verdictOf({ status, eligible = 0, checked = 0, result = null, reason = 
     criterion: CRITERION,
     result,
     reason,
-    evidence: [TOOL, DEFAULT_OUT],
+    evidence: [TOOL, manifestAt],
     producedBy: { tool: TOOL, ...toolCommit() }
   });
   const ok = Verdict.validate(v);
   if (ok && ok.ok === false) throw new Error(`invalid verdict: ${ok.errors || ok.reason}`);
   return v;
+}
+
+/** Each regular file under a fold folder, as `{ path, size }`. A symlink or a device refuses. */
+export function listFolder(dir, sub = '') {
+  const out = [];
+  for (const name of readdirSync(join(dir, sub)).sort()) {
+    const path = sub ? `${sub}/${name}` : name;
+    const st = lstatSync(join(dir, path));
+    if (st.isDirectory()) out.push(...listFolder(dir, path));
+    else if (st.isFile()) out.push({ path, size: st.size });
+    else throw new Error(`${path}: only regular files are copied`);
+  }
+  return out;
+}
+
+/** A file of one night, and not a run record beside the nights. */
+const ofNight = (f) => f.path.includes('/') && NIGHT.test(f.path.split('/')[0]);
+
+/** The manifest of a fold folder. It names no host path, and the same folds give the same bytes. */
+export function buildFolderManifest(dir) {
+  const files = listFolder(dir).map((e) => {
+    const buf = readFileSync(join(dir, e.path));
+    return { path: e.path, size: buf.length, sha256: sha256(buf) };
+  });
+  /* A night counts when its stamp is there: `trio-batch` writes the stamp last. */
+  const nights = files
+    .map((f) => f.path.split('/'))
+    .filter((p) => p.length === 2 && NIGHT.test(p[0]) && p[1] === '.trio-stamp')
+    .map((p) => p[0]);
+  const digest = sha256(
+    files
+      .filter(ofNight)
+      .map((f) => `${f.path}\0${f.size}\0${f.sha256}\n`)
+      .join('')
+  );
+  return {
+    schema: MANIFEST_SCHEMA,
+    ruling: 'owner 2026-11-29, board #10208: trio folds on the local NAS only (briefs/TRIO-OUT-OF-GIT-2026-11-28-BRIEF.md §9)',
+    source: { kind: 'fold-folder', digest, nights },
+    snapshot: `fold-${digest.slice(0, 12)}`,
+    totals: { files: files.length, bytes: files.reduce((a, f) => a + f.size, 0) },
+    files
+  };
+}
+
+/** `LATEST.json` and the manifest it names. → null when no snapshot is named yet; throws on a bad one. */
+export function readLatest(dest) {
+  const p = join(dest, 'LATEST.json');
+  if (!existsSync(p)) return null;
+  const latest = JSON.parse(readFileSync(p, 'utf8'));
+  if (latest.schema !== LATEST_SCHEMA || !/^fold-[0-9a-f]{12}$/.test(latest.snapshot)) throw new Error('LATEST.json names no fold snapshot');
+  const text = readFileSync(join(dest, latest.snapshot, 'MANIFEST.json'), 'utf8');
+  if (sha256(text) !== latest.manifestSha256) throw new Error(`the manifest of ${latest.snapshot} differs from the one LATEST.json names`);
+  return { snapshot: latest.snapshot, manifest: JSON.parse(text) };
+}
+
+/** Copy one fold folder to its snapshot. A file the last snapshot holds becomes a hard link. */
+function syncFolder(dir, fresh, dest, last) {
+  const snap = join(dest, fresh.snapshot);
+  /* A complete snapshot of these folds keeps its own run records: judge it by its own manifest. */
+  const done = join(snap, 'MANIFEST.json');
+  const manifest = existsSync(done) ? JSON.parse(readFileSync(done, 'utf8')) : fresh;
+  if (JSON.stringify(manifest.files.filter(ofNight)) !== JSON.stringify(fresh.files.filter(ofNight))) throw new Error(`the manifest of ${fresh.snapshot} does not hold these folds`);
+  const res = { checked: 0, mismatches: [], missing: [], written: 0, linked: 0, present: 0 };
+  const held = new Map(last ? last.manifest.files.map((f) => [f.path, f.sha256]) : []);
+  for (const row of manifest.files) {
+    const file = join(snap, row.path);
+    let state = checkFile(file, row);
+    if (state === 'ok') res.present++;
+    if (state === 'missing' && held.get(row.path) === row.sha256) {
+      mkdirSync(dirname(file), { recursive: true });
+      try {
+        linkSync(join(dest, last.snapshot, row.path), file);
+        state = checkFile(file, row);
+        if (state === 'ok') res.linked++;
+        else state = 'missing'; /* the old copy is damaged: the write below replaces this name only */
+      } catch {
+        state = 'missing'; /* the share gives no hard link, so the copy below writes the file */
+      }
+    }
+    if (state === 'missing') {
+      const buf = readFileSync(join(dir, row.path));
+      if (sha256(buf) !== row.sha256) throw new Error(`${row.path} is not the file that the manifest names`);
+      writeOnce(file, buf);
+      res.written++;
+      state = checkFile(file, row); // the re-read IS the measurement
+    }
+    if (state === 'ok') res.checked++;
+    else if (state === 'missing') res.missing.push(row.path);
+    else res.mismatches.push(row.path);
+  }
+  /* THE MANIFEST GOES LAST, and only over a complete copy: a snapshot without one is an unfinished run. */
+  if (!res.missing.length && !res.mismatches.length && !existsSync(done)) writeOnce(done, Buffer.from(manifestText(manifest)));
+  return { ...res, manifest };
+}
+
+/** One folder run. Prints nothing and writes under `dest` only. → { verdict, exit, lines } */
+export function runFolder({ folder, dest = DEFAULT_DEST, allowFewer = false }) {
+  const lines = [];
+  const stop = (status, reason, eligible = 0) => ({ exit: 2, lines, verdict: verdictOf({ status, eligible, reason, manifestAt: join(dest, 'LATEST.json') }) });
+  let manifest;
+  try {
+    manifest = buildFolderManifest(folder);
+  } catch (err) {
+    return stop('NOT_RUN', `could not read the fold folder: ${err.message}`);
+  }
+  let eligible = manifest.files.length;
+  const nights = manifest.source.nights;
+  const before = snapshotNights(folder);
+  if (!nights.length) return stop('NOT_RUN', 'the fold folder holds no stamped night, so there is nothing to copy', eligible);
+  const why = nasReady(dest);
+  if (why) return stop('NOT_RUN', why, eligible);
+  let last;
+  let r;
+  try {
+    last = readLatest(dest);
+    r = syncFolder(folder, manifest, dest, last);
+    manifest = r.manifest;
+    eligible = manifest.files.length;
+  } catch (err) {
+    return stop('UNKNOWN', `the copy stopped: ${err.message}`, eligible);
+  }
+  const now = new Set(nights);
+  const lost = last ? last.manifest.source.nights.filter((n) => !now.has(n)) : [];
+  const bad = r.mismatches.length + r.missing.length;
+  const moves = !bad && (!lost.length || allowFewer);
+  if (moves && (!last || last.snapshot !== manifest.snapshot)) {
+    const latest = { schema: LATEST_SCHEMA, snapshot: manifest.snapshot, nights: nights.length, files: eligible, manifestSha256: sha256(manifestText(manifest)) };
+    writeOnce(join(dest, 'LATEST.json'), Buffer.from(JSON.stringify(latest, null, 1) + '\n'));
+  }
+  /* The nights this run walked, held against the folder as it is now: a fold that runs during the copy shows here. */
+  const population = populationVerdict(before, snapshotNights(folder), { tool: 'tools/trio-to-nas.mjs', evidence: ['tools/trio-to-nas.mjs'] });
+  const rule = ruleLine(population);
+  if (rule) lines.push(rule);
+  lines.push(`POPULATION ${JSON.stringify(population)}`);
+  const result = {
+    snapshot: join(dest, manifest.snapshot),
+    nights: nights.length,
+    nightsLost: lost.length,
+    written: r.written,
+    linked: r.linked,
+    present: r.present,
+    mismatches: r.mismatches.length,
+    missing: r.missing.length,
+    latestMoved: moves
+  };
+  for (const p of r.mismatches.slice(0, 10)) lines.push(`✗ hash differs: ${p}`);
+  for (const p of r.missing.slice(0, 10)) lines.push(`✗ absent on the NAS: ${p}`);
+  let status = 'PASS';
+  let reason = null;
+  if (bad) {
+    status = 'FAIL';
+    reason = `${bad} NAS file(s) differ from the fold folder or are absent; none was overwritten`;
+  } else if (!moves) {
+    status = 'SHORTFALL';
+    reason = `the fold folder holds ${lost.length} night(s) fewer than ${last.snapshot}, so LATEST.json did not move`;
+  }
+  lines.push(
+    `${status === 'PASS' ? '✓' : '✗'} ${status}: ${r.checked}/${eligible} files of ${nights.length} nights re-read from ${result.snapshot} match` +
+      ` (written ${r.written}, linked ${r.linked}, already present ${r.present})`
+  );
+  return { exit: status === 'PASS' ? 0 : 1, lines, verdict: verdictOf({ status, eligible, checked: r.checked, result, reason, manifestAt: join(result.snapshot, 'MANIFEST.json') }) };
 }
 
 /** One run. Pure over its arguments; prints nothing. → { verdict, exit, lines } */
@@ -363,6 +540,67 @@ function selftest() {
     ok(s1.exit === 2 && /only regular files/.test(s1.verdict.reason), 'symlink in the tree → exit 2');
 
     ok(Verdict.validate(c1.verdict).ok !== false, 'the PASS verdict validates');
+
+    /* ── the folder mode ── */
+    const fold = join(base, 'fold');
+    const night = (n, body) => {
+      mkdirSync(join(fold, n), { recursive: true });
+      writeFileSync(join(fold, n, `ECGDex_${n}.node-export.json`), body);
+      writeFileSync(join(fold, n, '.trio-stamp'), `stamp ${body}`);
+    };
+    const fdest = join(nas, 'fold-copies');
+    const go = (extra) => runFolder({ folder: fold, dest: fdest, ...extra });
+    const latest = () => JSON.parse(readFileSync(join(fdest, 'LATEST.json'), 'utf8'));
+    mkdirSync(join(fold, '2026-06-12'), { recursive: true });
+    writeFileSync(join(fold, '2026-06-12', 'ECGDex_2026-06-12.node-export.json'), 'x');
+    const f0 = go();
+    ok(f0.exit === 2 && f0.verdict.status === 'NOT_RUN' && !existsSync(fdest), 'folder: no stamped night → NOT_RUN, nothing written');
+    night('2026-06-12', 'one');
+    night('2026-06-13', 'two');
+    const f1 = go();
+    ok(f1.exit === 0 && f1.verdict.result.written === 4 && f1.verdict.result.nights === 2, 'folder: first copy writes each file');
+    const snap1 = latest().snapshot;
+    const pop1 = JSON.parse(f1.lines.find((l) => l.startsWith('POPULATION ')).slice(11));
+    ok(pop1.status === 'PASS' && pop1.population.eligible === 2, 'folder: the run reports the nights that it walked');
+    ok(f1.verdict.evidence[1] === join(fdest, snap1, 'MANIFEST.json') && latest().nights === 2 && existsSync(join(fdest, snap1, 'MANIFEST.json')), 'folder: LATEST.json names the snapshot');
+    ok(!readFileSync(join(fdest, snap1, 'MANIFEST.json'), 'utf8').includes(base), 'folder: the manifest names no host path');
+    const f2 = go();
+    ok(f2.exit === 0 && f2.verdict.result.present === 4 && f2.verdict.result.written + f2.verdict.result.linked === 0, 'folder: no change → nothing written');
+    writeFileSync(join(fold, 'trio-batch-verdicts.json'), 'run 2');
+    const f2b = go();
+    ok(f2b.exit === 0 && f2b.verdict.population.checked === 4 && latest().snapshot === snap1, 'folder: a new run record alone makes no snapshot');
+    night('2026-06-14', 'three');
+    const f3 = go();
+    const snap2 = latest().snapshot;
+    ok(f3.exit === 0 && f3.verdict.result.linked === 4 && f3.verdict.result.written === 3, 'folder: a new night costs only its own files');
+    ok(snap2 !== snap1 && existsSync(join(fdest, snap1, '2026-06-12', '.trio-stamp')), 'folder: a new snapshot, and the old one stays');
+
+    // PLANT 3: a damaged file in the last snapshot must not reach the next one through a link.
+    writeFileSync(join(fdest, snap2, '2026-06-12', '.trio-stamp'), 'damaged');
+    night('2026-06-15', 'four');
+    const f4 = go();
+    ok(f4.exit === 0 && f4.verdict.result.written === 3, 'plant: a damaged old file is copied again, not linked');
+    ok(readFileSync(join(fdest, snap2, '2026-06-12', '.trio-stamp'), 'utf8') === 'damaged', 'plant: the old snapshot is not edited');
+
+    // PLANT 4: a fold folder that lost a night does not become LATEST, unless the caller accepts it.
+    const snap3 = latest().snapshot;
+    rmSync(join(fold, '2026-06-13'), { recursive: true });
+    const f5 = go();
+    ok(f5.exit === 1 && f5.verdict.status === 'SHORTFALL' && f5.verdict.result.nightsLost === 1 && latest().snapshot === snap3, 'plant: a lost night → SHORTFALL, LATEST stays');
+    ok(go({ allowFewer: true }).exit === 0 && latest().nights === 3, '--allow-fewer-nights moves LATEST');
+
+    // PLANT 5: a manifest that no longer matches LATEST.json stops the run before a copy.
+    const cur = join(fdest, latest().snapshot, 'MANIFEST.json');
+    writeFileSync(cur, readFileSync(cur, 'utf8') + ' ');
+    const f6 = go();
+    ok(f6.exit === 2 && f6.verdict.status === 'UNKNOWN' && /differs from the one/.test(f6.verdict.reason), 'plant: an edited manifest → exit 2');
+    writeFileSync(cur, readFileSync(cur, 'utf8').trimEnd() + '\n');
+    ok(go().exit === 0, 'control: the manifest put back → PASS');
+
+    ok(/not mounted/.test(runFolder({ folder: fold, dest: join(empty, 'x') }).verdict.reason), 'folder: an unmounted share → NOT_RUN by name');
+    execFileSync('ln', ['-s', '.trio-stamp', join(fold, '2026-06-12', 'link')]);
+    ok(go().verdict.status === 'NOT_RUN', 'folder: a symlink → NOT_RUN');
+    ok(runFolder({ folder: join(base, 'nowhere'), dest: fdest }).exit === 2, 'folder: an absent folder → exit 2');
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
@@ -375,8 +613,8 @@ if (isCliEntry(import.meta.url)) {
   refuseUnknownArgvOrExit(
     argv,
     {
-      valued: ['--commit', '--dest', '--out'],
-      boolean: ['--verify', '--manifest-only', '--json', '--selftest', '--verdict-sample']
+      valued: ['--commit', '--dest', '--out', '--folder'],
+      boolean: ['--allow-fewer-nights', '--verify', '--manifest-only', '--json', '--selftest', '--verdict-sample']
     },
     { tool: TOOL }
   );
@@ -396,16 +634,24 @@ if (isCliEntry(import.meta.url)) {
     console.error(`✗ ${TOOL}: --verify and --manifest-only exclude each other`);
     process.exit(2);
   }
+  /* Each mode refuses the flags of the other, so a flag that does nothing never reads as obeyed. */
+  const folderOnly = ['--allow-fewer-nights'].filter(has);
+  const commitOnly = ['--verify', '--manifest-only', '--commit', '--out'].filter(has);
+  if (has('--folder') ? commitOnly.length : folderOnly.length) {
+    console.error(has('--folder') ? `✗ ${TOOL}: --folder does not take ${commitOnly.join(', ')}` : `✗ ${TOOL}: ${folderOnly[0]} needs --folder`);
+    process.exit(2);
+  }
   const mode = has('--verify') ? 'verify' : has('--manifest-only') ? 'manifest-only' : 'copy';
   /* The manifest lands in the checkout this run stands in, never in the tree the tool file came from. */
-  const repo = mode === 'verify' ? ROOT : writeRootOrDie(import.meta.url);
-  const r = run({
-    repo,
-    commit: val('--commit', 'origin/main'),
-    dest: val('--dest', DEFAULT_DEST),
-    out: val('--out', DEFAULT_OUT),
-    mode
-  });
+  const commitRun = () =>
+    run({
+      repo: mode === 'verify' ? ROOT : writeRootOrDie(import.meta.url),
+      commit: val('--commit', 'origin/main'),
+      dest: val('--dest', DEFAULT_DEST),
+      out: val('--out', DEFAULT_OUT),
+      mode
+    });
+  const r = has('--folder') ? runFolder({ folder: resolve(val('--folder')), dest: val('--dest', DEFAULT_DEST), allowFewer: has('--allow-fewer-nights') }) : commitRun();
   if (has('--json')) console.log(JSON.stringify(r.verdict));
   else {
     for (const l of r.lines) console.log(l);
