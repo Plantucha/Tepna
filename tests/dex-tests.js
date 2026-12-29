@@ -58505,7 +58505,7 @@
          over a silent default, and the return named no age, so no surface could say so. */
       var kzAssumed = B.computeKarvonenZones(null, { rmssd: 1.4 }, { hrRest: 55 }, null, null, null, null, undefined, 480);
       T.eq('N1-13 · an unentered age is named as an assumption', kzAssumed && kzAssumed.ageAssumed, true);
-      T.eq('N1-13 · and the age the zones used travels with them', kzAssumed && kzAssumed.ageUsed, 49);
+      T.eq('N1-13 · and the age the zones used travels with them', kzAssumed && kzAssumed.ageUsed, 42);
       T.ok(
         'N1-13 · the method line says the age was not entered',
         !!(kzAssumed && kzAssumed.method && kzAssumed.method.indexOf('ASSUMED') >= 0),
@@ -125091,12 +125091,12 @@
       var rows = Array(2000).fill({ hr: 60, motion: 0, spo2: 96 }),
         hrv = { rmssd: 2, hrFloor: 60, hrSlope: -0.6 };
       var vo2 = B.computeVO2maxEstimate(rows, hrv, null, null, 0, true),
-        vo2At49 = B.computeVO2maxEstimate(rows, hrv, null, null, 49, true);
-      T.eq('an age of 0 is the assumed age of 49, and the estimate says so', [vo2.vo2est, vo2.ageAssumed, vo2At49.ageAssumed], [vo2At49.vo2est, true, false]);
+        vo2At42 = B.computeVO2maxEstimate(rows, hrv, null, null, 42, true);
+      T.eq('an age of 0 is the assumed age of 42, and the estimate says so', [vo2.vo2est, vo2.ageAssumed, vo2At42.ageAssumed], [vo2At42.vo2est, true, false]);
       var zones = function (age) {
-        return B.computeKarvonenZones(rows, hrv, vo2At49, null, null, null, null, age, null, true);
+        return B.computeKarvonenZones(rows, hrv, vo2At42, null, null, null, null, age, null, true);
       };
-      T.eq('…and the zones say so', [zones(0).hrMax, zones(0).ageAssumed, zones(49).ageAssumed], [zones(49).hrMax, true, false]);
+      T.eq('…and the zones say so', [zones(0).hrMax, zones(0).ageAssumed, zones(42).ageAssumed], [zones(42).hrMax, true, false]);
 
       // a copy of the night with null at each refused path
       var night = {
@@ -126087,7 +126087,7 @@
       };
       T.eq('an edit makes the estimate again: with no age the maximum and the label say "assumed"', again({}).slice(2), [true, true, true]);
       T.eq('…and with an own age of 40 they do not (208 − 0.7 × 40 = 180)', again({ age: 40 }), [false, 180, false, false, false]);
-      T.eq('…and a profile that holds no age falls back to 49 (208 − 0.7 × 49 = 173.7)', again({}, null, 0)[1], 174);
+      T.eq('…and a profile that holds no age falls back to 42 (208 − 0.7 × 42 = 178.6)', again({}, null, 0)[1], 179);
       T.eq(
         '…a record with no estimate leaves, and an estimate that cannot be made again stays',
         [
@@ -127280,6 +127280,72 @@
         })
       );
       T.eq('B1 · a stampless night names its span as assumed', unstamped.gapSpanSource, 'assumed-1Hz');
+    });
+
+    group('OxyDex export · the default age and the count of the gaps', 'oxydex-dsp · oxydex-profile · known-answer', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!(B && typeof B.computeDataGaps === 'function' && typeof env.OxyDex.coverage === 'function')) {
+        T.skip('OxyDex._bare.computeDataGaps / OxyDex.coverage exposed', 'not on the bare surface');
+        return;
+      }
+      // ── one default age in the shared profile and in both files of OxyDex ──
+      var src = env.sources || {},
+        ageOf = function (file, re) {
+          var m = re.exec(src[file] || '');
+          return m ? +m[1] : null;
+        };
+      if (src['dex-profile.js'] && src['oxydex-dsp.js'] && src['oxydex-profile.js']) {
+        var shared = ageOf('dex-profile.js', /\bDEFAULT_AGE = (\d+)/);
+        T.ok('the shared profile states one default age', shared > 0, String(shared));
+        T.eq('the calculation of OxyDex has the default age of the shared profile', ageOf('oxydex-dsp.js', /\bOX_DEFAULT_AGE = (\d+)/), shared);
+        T.eq('the profile of OxyDex has the default age of the shared profile', ageOf('oxydex-profile.js', /\bUP_DEFAULT_AGE = (\d+)/), shared);
+        T.eq(
+          'no other fixed age stands behind a missing one',
+          [src['oxydex-dsp.js'], src['oxydex-profile.js']].map(function (s) {
+            return (s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').match(/(?:\bage|'profAge'\), 10\)) *(?:\|\||=|:) *\d+/gi) || []).join();
+          }),
+          ['', '']
+        );
+      } else T.skip('the source of the three files is here', 'no source text in this runner');
+      var rows60 = Array(2000).fill({ hr: 60, motion: 0, spo2: 96 }),
+        hrv = { rmssd: 2, hrFloor: 60, hrSlope: -0.6 },
+        noAge = B.computeVO2maxEstimate(rows60, hrv, null, null, null, false),
+        kv = B.computeKarvonenZones(rows60, hrv, noAge, null, null, null, null, null, null, false);
+      T.ok('with no age, the estimate and the zones name 42 and say assumed', /age 42 assumed/.test(noAge.hrMaxSource) && /age 42 ASSUMED/.test(kv.method), noAge.hrMaxSource + ' | ' + kv.method);
+
+      // ── a run of empty readings is a gap ──
+      var T0 = Date.UTC(2026, 0, 1, 0, 0, 0),
+        mk = function (n, emptyFrom, emptyTo) {
+          var out = [];
+          for (var i = 0; i < n; i++) out.push({ t: T0 + i * 1000, spo2: i >= emptyFrom && i < emptyTo ? null : 96 });
+          return out;
+        },
+        pick = function (g) {
+          return g && [g.gapCount, g.maxGapSec, g.gapPct];
+        };
+      T.eq('CONTROL · a full hour has no gap', pick(B.computeDataGaps(mk(3601, 0, 0))), [0, 0, 0]);
+      // readings at 899 s and at 1800 s: the step is 901 s, and 901 of 3600 s is 25.0 %
+      var holed = mk(3601, 900, 1800);
+      T.eq('900 empty readings in a row are one gap of 901 s', pick(B.computeDataGaps(holed)), [1, 901, 25]);
+      T.eq(
+        'the same 900 rows absent from the file give the same gap',
+        pick(
+          B.computeDataGaps(
+            holed.filter(function (r) {
+              return r.spo2 !== null;
+            })
+          )
+        ),
+        [1, 901, 25]
+      );
+      T.eq('one empty reading is a step of 2 s, and that is no gap', pick(B.computeDataGaps(mk(3601, 900, 901))), [0, 0, 0]);
+      T.eq('two empty readings are a step of 3 s, and that is a gap', pick(B.computeDataGaps(mk(3601, 900, 902))), [1, 3, 0.1]);
+      T.eq('a reading that is not a number is empty also', pick(B.computeDataGaps(mk(3601, 900, 1800).map((r) => (r.spo2 === null ? { t: r.t, spo2: NaN } : r)))), [1, 901, 25]);
+      T.eq('a row with no reading key counts as recorded', pick(B.computeDataGaps(mk(3601, 900, 1800).map((r) => ({ t: r.t })))), [0, 0, 0]);
+      T.eq('a file with no reading at all has no count, and it is not called clean', B.computeDataGaps(mk(600, 0, 600)), null);
+      var cov = env.OxyDex.coverage(holed, T0),
+        segs = cov && (cov.segments || cov.segs);
+      T.eq('the coverage finds the same hole', segs && segs.length, 2);
     });
 
     group('OxyDex parseJSONL round-trips every field, and tells ABSENT from ZERO', 'oxydex-dsp · parse · known-answer · mutation-pinned', function (T) {
@@ -187134,7 +187200,7 @@
       var as = B.computeVO2maxEstimate(rows, HRV, null, null, 49, false),
         ka = B.computeKarvonenZones(rows, HRV, as, null, null, null, null, 49, null, false);
       T.ok(
-        '🔴 the default age 49 is called assumed',
+        '🔴 an age of 49 that nobody entered is called assumed',
         as.ageAssumed === true && /age 49 assumed/.test(as.hrMaxSource) && ka.ageAssumed === true && /age 49 ASSUMED/.test(ka.method),
         as.hrMaxSource + ' | ' + ka.method
       );
@@ -214787,7 +214853,7 @@
       }
       // d465645b6edd — an unentered age is ASSUMED, named, and costs confidence
       var vA = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, undefined);
-      var vE = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 49);
+      var vE = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 42);
       /* The tier hook names the facts that nobody entered, and the night record carries them. */
       var hooks0 = env.OxyDex.getHooks();
       try {
@@ -214905,10 +214971,10 @@
       T.eq('a night measured on 12.5 % comes before both', quiet6(struck6, 85, 100), 'Not fully assessed');
       T.eq('B6 · a burden found on 12.5 % keeps its word', word6(imp6(10, 800, 100)), 'Significant burden');
       T.ok('B6 · …and carries the share too', /SpO₂ measured on 12\.5% of the recording/.test(imp6(10, 800, 100)));
-      // the assumption fires at 0 too (`age > 0`, not `>= 0`), and assumes exactly the 49 an entered 49 gives
+      // the assumption fires at 0 too (`age > 0`, not `>= 0`), and assumes exactly the 42 an entered 42 gives
       var v0 = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 0);
       T.eq('B2 · an age of 0 is not an age ⇒ assumed', v0 && v0.ageAssumed, true);
-      T.eq('B2 · the assumed age is 49: same estimate as an entered 49', vA && vE && vA.vo2est, vE && vE.vo2est);
+      T.eq('B2 · the assumed age is 42: same estimate as an entered 42', vA && vE && vA.vo2est, vE && vE.vo2est);
       // the label ladder at both sides of each rung (inputs found by search; vo2est asserted first so a drift reds here)
       var vo2At = function (hr, rmssd) {
         var rr = [];
@@ -215438,7 +215504,7 @@
           T.eq('profile · a manual 30 is out of range (> 30 is strict) ⇒ not manual', RH().source, 'estimate');
           R.set('UP', { hrRestOverride: 0 });
           R.set('_upHRrest', null);
-          T.eq('profile · no age ⇒ the 49 the rest of the file assumes ⇒ 71 − 12.25 = 59', RH().hrRest, 59);
+          T.eq('profile · no age ⇒ the 42 the rest of the file assumes ⇒ 71 − 10.5 = 60.5, which rounds to 61', RH().hrRest, 61);
           R.set('UP', { age: 400 });
           T.eq('profile · the estimate is clamped at 45', RH().hrRest, 45);
           R.set('UP', { age: -100 });

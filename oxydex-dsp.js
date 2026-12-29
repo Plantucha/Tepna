@@ -8969,14 +8969,22 @@
     var n = rows.length;
     if (n < 2) return null;
     var gaps = [],
-      maxGap = 0;
-    for (var i = 1; i < n; i++) {
-      var dt = rows[i].t != null && rows[i - 1].t != null ? (rows[i].t - rows[i - 1].t) / 1000 : 0;
+      maxGap = 0,
+      last = null;
+    /* A ROW WITH AN EMPTY READING IS NO RECORDED SECOND. The parser keeps such a row, so its stamps have
+       no hole, and this count said "0 gaps, Clean" beside a coverage of 90 of 120 minutes. The step runs
+       from one reading to the next one, with the limit of `oxyCoverage`. As there, a row with no `spo2`
+       key makes no claim about the reading, and it counts as recorded. */
+    for (var i = 0; i < n; i++) {
+      if (Object.prototype.hasOwnProperty.call(rows[i], 'spo2') && !_has(rows[i].spo2)) continue;
+      var dt = last != null && rows[i].t != null && rows[last].t != null ? (rows[i].t - rows[last].t) / 1000 : 0;
+      last = i;
       if (dt > GAP_STEP_SEC) {
         gaps.push(dt);
         if (dt > maxGap) maxGap = dt;
       }
     }
+    if (last === null) return null; // no reading at all: there is no step to measure, and "Clean" is not true
     var totalGap = gaps.reduce(function (a, b) {
       return a + b;
     }, 0);
@@ -10435,6 +10443,10 @@
     });
     return ranked.length === s.ranked.length ? s : _oxySummaryOf(v, ranked);
   }
+  /* The default age is the one of the shared profile (`DEFAULT_AGE` in dex-profile.js). It is a
+     placeholder with no source of its own, so each number from it says "assumed". The value was 49,
+     and nobody could name a source for that. A leg holds the values equal. */
+  var OX_DEFAULT_AGE = 42;
   /* ONE HIGHEST RATE. A rate that the user entered (above 100) comes first, and the age formula is second. The
      load of a night and the zones used the age formula also when a measured rate stood in the profile. */
   function oxyHrMaxOf(age, ageAssumed) {
@@ -10456,7 +10468,7 @@
     // ∅ ABSENCE-SURVEY d465645b6edd: an unentered age is an ASSUMPTION, not a measurement. The estimate is kept
     // (reduced coverage annotates) but names the assumed age, carries `ageAssumed`, and loses confidence.
     var ageAssumed = !(age > 0) || ageGiven === false;
-    if (!(age > 0)) age = 49; // default to space profile age
+    if (!(age > 0)) age = OX_DEFAULT_AGE;
 
     // ── Step 1: HRrest proxy = nocturnal HR floor ──────────────────
     // Use 5th percentile of motion-free HR as proxy (more robust than absolute min)
@@ -10602,7 +10614,7 @@
        above: the estimate is KEPT (reduced coverage annotates), it names the age it used and it
        carries `ageAssumed`. */
     var ageAssumed = !(age > 0) || ageGiven === false;
-    if (!(age > 0)) age = 49; // default to space profile age
+    if (!(age > 0)) age = OX_DEFAULT_AGE;
 
     // ── HRrest: prefer manual entry, then vo2est, then recompute ──
     var hrRest;
