@@ -38,6 +38,7 @@
     { group: 'Signal quality', name: 'Beat coverage', label: 'Coverage', unit: '%', digits: 1, get: (r) => r.coveragePct },
     { group: 'Signal quality', name: 'Corrected beats', label: 'Correction', unit: '%', digits: 2, get: (r) => r.correctionRate }
   ];
+  const NOTES = { 'Heart rate and HRV': 'heart rate, rMSSD and SDNN of a long recording are medians of its 5-minute windows' };
   const valueOf = (c, r) => {
     const v = c.get(r);
     return fin(v) ? v : null;
@@ -74,60 +75,108 @@
 
   /** The place of each night on the axis. A run of absent nights that is longer than LONG takes the room of LONG nights. */
   const LONG = 4;
-  function axis(kept, gaps) {
-    const first = nightOf(kept[0].t0Ms),
-      last = nightOf(kept[kept.length - 1].t0Ms) + 1;
+  function axis(first, last, gaps) {
     const at = (x) => x - first - gaps.reduce((s, g) => s + (g.n > LONG && x > g.a ? Math.min(1, (x - g.a) / g.n) * (g.n - LONG) : 0), 0);
-    return { at, total: at(last) };
+    return { at, total: at(last + 1) };
   }
 
-  const W = 400,
-    H = 150,
-    P = { l: 46, r: 14, t: 12, b: 26 };
-  function chart(c, kept, gaps) {
-    const pts = kept.map((r) => ({ night: nightOf(r.t0Ms), x: r.t0Ms / DAY - 0.5, y: valueOf(c, r), r }));
-    const ys = pts.map((p) => p.y).filter(fin);
-    if (!ys.length) return `<div class="nt-c"><div class="mini-h">${window.evBadge(c.label)}${c.name}</div><p class="nt-no">No recording in this period holds a value.</p></div>`;
-    const first = pts[0].night,
+  /* A chart is drawn at the width that the page has for it, so its text keeps one size. */
+  const ROOM = { w: 580, h: 190, l: 52, r: 14, t: 14, b: 28 },
+    SMALL = { w: 260, h: 84, l: 44, r: 8, t: 10, b: 20 };
+  /** One line over the nights. `pts` holds { night, x, y } in the order of time, and an absent `y` is null. */
+  function plot(pts, gaps, f, B, o) {
+    const ys = pts.map((p) => p.y).filter(fin),
+      top = Math.max(...ys),
+      low = Math.min(...ys),
+      first = pts[0].night,
       last = pts[pts.length - 1].night,
-      ax = axis(kept, gaps);
-    let lo = Math.min(...ys),
-      hi = Math.max(...ys);
-    const pad = (hi - lo) * 0.12 || Math.abs(hi) * 0.05 || 1;
-    lo -= pad;
-    hi += pad;
-    const sx = (x) => P.l + (ax.at(x) / ax.total) * (W - P.l - P.r),
-      sy = (y) => P.t + (1 - (y - lo) / (hi - lo)) * (H - P.t - P.b);
-    const f = (v) => v.toFixed(c.digits);
+      ax = axis(first, last, gaps),
+      foot = B.h - B.b;
+    const pad = (top - low) * 0.12 || Math.abs(top) * 0.05 || 1,
+      lo = low - pad,
+      hi = top + pad;
+    const sx = (x) => B.l + (ax.at(x) / ax.total) * (B.w - B.l - B.r),
+      sy = (y) => B.t + (1 - (y - lo) / (hi - lo)) * (foot - B.t);
     const band = gaps
       .map((g) => {
         const x = sx(g.a),
           w = Math.max(1, sx(g.b + 1) - x),
-          say = g.n > LONG ? `<text class="nt-n" x="${(x + w / 2).toFixed(1)}" y="${H - P.b - 8}" text-anchor="middle">${g.n.toLocaleString('en-US')} nights</text>` : '';
-        return `<rect class="nt-gap" x="${x.toFixed(1)}" y="${P.t}" width="${w.toFixed(1)}" height="${H - P.t - P.b}"><title>${holeWord(g.n)}</title></rect>${w > 60 ? say : ''}`;
+          say = g.n > LONG && w > 60 ? `<text class="nt-n" x="${(x + w / 2).toFixed(1)}" y="${foot - 8}" text-anchor="middle">${g.n.toLocaleString('en-US')} nights</text>` : '';
+        return `<rect class="nt-gap" x="${x.toFixed(1)}" y="${B.t}" width="${w.toFixed(1)}" height="${foot - B.t}"><title>${holeWord(g.n)}</title></rect>${say}`;
       })
       .join('');
+    const mean = fin(o.mean) ? `<path class="nt-m" d="M${B.l} ${sy(o.mean).toFixed(1)}H${B.w - B.r}"><title>mean ${o.mean}</title></path>` : '';
     const none = pts
       .filter((p) => !fin(p.y))
-      .map((p) => `<path class="nt-x" d="M${(sx(p.x) - 4).toFixed(1)} ${H - P.b - 9}l8 8m0 -8l-8 8"><title>${dateOf(p.night)}: no value</title></path>`)
+      .map((p) => `<path class="nt-x" d="M${(sx(p.x) - 4).toFixed(1)} ${foot - 9}l8 8m0 -8l-8 8"><title>${dateOf(p.night)}: no value</title></path>`)
       .join('');
     const line = joined(pts)
-      .map(([a, b]) => `<path class="nt-l" d="M${sx(a.x).toFixed(1)} ${sy(a.y).toFixed(1)}L${sx(b.x).toFixed(1)} ${sy(b.y).toFixed(1)}"/>`)
+      .map(([p, q]) => `<path class="nt-l" d="M${sx(p.x).toFixed(1)} ${sy(p.y).toFixed(1)}L${sx(q.x).toFixed(1)} ${sy(q.y).toFixed(1)}"/>`)
       .join('');
     const dots = pts
       .filter((p) => fin(p.y))
-      .map((p) => `<circle class="nt-d" cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="4"><title>${dateOf(p.night)}: ${f(p.y)} ${c.unit}</title></circle>`)
+      .map((p) => `<circle class="nt-d" cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="${o.dot}"><title>${dateOf(p.night)}: ${f(p.y)} ${o.unit}</title></circle>`)
       .join('');
-    const top = Math.max(...ys),
-      low = Math.min(...ys);
-    const yText = [...new Set([top, low])].map((v) => `<text x="${P.l - 7}" y="${(sy(v) + 4).toFixed(1)}" text-anchor="end">${f(v)}</text>`).join('');
+    const yText = [...new Set([top, low])].map((v) => `<text x="${B.l - 7}" y="${(sy(v) + 4).toFixed(1)}" text-anchor="end">${f(v)}</text>`).join('');
     const a = dateOf(first),
       z = dateOf(last);
-    const xText = `<text x="${P.l}" y="${H - 7}">${a}</text>` + (a === z ? '' : `<text x="${W - P.r}" y="${H - 7}" text-anchor="end">${z}</text>`);
-    const end = [...pts].reverse().find((p) => fin(p.y));
+    const xText = `<text x="${B.l}" y="${B.h - 6}">${a}</text>` + (a === z ? '' : `<text x="${B.w - B.r}" y="${B.h - 6}" text-anchor="end">${z}</text>`);
+    const said = `${o.name}: ${ys.length} of ${pts.length} recordings hold a value, from ${f(low)} to ${f(top)} ${o.unit}`;
+    /* The commas keep this chart out of the style rules for the charts whose view box begins with "0 0 6". */
+    return `<svg viewBox="0,0,${B.w},${B.h}" role="img" aria-label="${esc(said.trim())}">${band}<path class="nt-ax" d="M${B.l} ${foot}H${B.w - B.r}"/>${mean}${line}${dots}${none}${yText}${xText}</svg>`;
+  }
+  /** The digits of a chart. The highest and the lowest value get more digits while they read the same, up to four. */
+  function apart(ys, d) {
+    const lo = Math.min(...ys),
+      hi = Math.max(...ys);
+    while (d < 4 && hi !== lo && hi.toFixed(d) === lo.toFixed(d)) d++;
+    return d;
+  }
+  /* A recording stands at its start, and its night starts at noon. */
+  const point = (t0Ms, y) => ({ night: nightOf(t0Ms), x: t0Ms / DAY - 0.5, y });
+  function chart(c, kept, gaps, w) {
+    const pts = kept.map((r) => point(r.t0Ms, valueOf(c, r))),
+      end = [...pts].reverse().find((p) => fin(p.y)),
+      d = apart(pts.map((p) => p.y).filter(fin), c.digits),
+      f = (v) => v.toFixed(d),
+      name = `<div class="mini-h">${window.evBadge(c.label)}${c.name}</div>`;
+    if (!end) return `<div class="nt-c">${name}<p class="nt-no">No recording in this period holds a value.</p></div>`;
     const now = `<b>${f(end.y)}</b>${c.unit ? ' ' + c.unit : ''} <span>on ${dateOf(end.night)}</span>`;
-    const said = `${c.name}: ${ys.length} of ${pts.length} recordings hold a value, from ${f(low)} to ${f(top)} ${c.unit}`;
-    return `<div class="nt-c"><div class="mini-h">${window.evBadge(c.label)}${c.name}</div><div class="nt-now">${now}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(said.trim())}">${band}<path class="nt-ax" d="M${P.l} ${H - P.b}H${W - P.r}"/>${line}${dots}${none}${yText}${xText}</svg></div>`;
+    return `<div class="nt-c">${name}<div class="nt-now">${now}</div>${plot(pts, gaps, f, { ...ROOM, w: w || ROOM.w }, { name: c.name, unit: c.unit, dot: 4 })}</div>`;
+  }
+
+  /* ── THE TREND TABLE ── the app writes the rows and their numbers. Its small line has no dates and joins recordings
+     with absent nights between them, so this file draws the same values over the dates. */
+  /** The fewest digits that keep two different values apart, up to three. */
+  function digitsOf(ys) {
+    const lo = Math.min(...ys),
+      hi = Math.max(...ys);
+    for (let d = 0; d < 3; d++) if (hi - lo >= 3 * 10 ** -d) return d;
+    return hi === lo ? 1 : 3;
+  }
+  function small(block, m) {
+    const kept = block.series.filter((s) => fin(s.t0Ms)).sort((p, q) => p.t0Ms - q.t0Ms),
+      off = block.series.length - kept.length,
+      M = block.metrics[m.id],
+      pts = kept.map((s) => point(s.t0Ms, fin(s.values[m.id]) ? s.values[m.id] : null)),
+      ys = pts.map((p) => p.y).filter(fin);
+    if (!ys.length) return '<span class="nt-none">no value with a date</span>';
+    const d = digitsOf(ys),
+      way = M.trend.label === 'improving' ? ' up' : M.trend.label === 'declining' ? ' down' : '';
+    const svg = plot(pts, holes(kept), (v) => v.toFixed(d), SMALL, { name: m.label, unit: m.unit, dot: 3, mean: M.central.mean });
+    return `<div class="nt-s${way}">${svg}${off ? `<span class="nt-none">${off} with no date, not drawn</span>` : ''}</div>`;
+  }
+  let BLOCK = null;
+  function trends() {
+    const box = $('crossNightTable');
+    if (!box || !BLOCK) return;
+    const rows = window.ECGCross.METRICS.filter((m) => BLOCK.metrics[m.id] && BLOCK.metrics[m.id].n >= 2),
+      cells = [...box.querySelectorAll('td.cn-spark')];
+    /* One cell for each metric, in the order of the app. With another count, the lines of the app stay. */
+    if (cells.length !== rows.length) return;
+    cells.forEach((td, i) => {
+      td.innerHTML = small(BLOCK, rows[i]);
+    });
   }
 
   function tiles(kept, undated, gaps) {
@@ -181,12 +230,14 @@
           `<th scope="col">${i > 1 ? window.evBadge(i > 2 ? CHARTS[i - 3].label : 'Coverage') + '<br>' : ''}${h}${i > 2 && CHARTS[i - 3].unit ? ` <small>${CHARTS[i - 3].unit}</small>` : ''}</th>`
       )
       .join('');
+    /* A column has the digits of its chart. */
+    const digits = CHARTS.map((c) => apart(kept.map((r) => valueOf(c, r)).filter(fin), c.digits));
     const one = (r) => {
       const d = fin(r.t0Ms) ? dateOf(nightOf(r.t0Ms)) : 'No date';
       const name = r._key == null ? d : `<button type="button" class="nb-open" data-night-key="${esc(r._key)}">${d}</button>`;
-      const cells = CHARTS.map((c) => {
+      const cells = CHARTS.map((c, i) => {
         const v = valueOf(c, r);
-        return `<td>${v == null ? '<span class="nt-none">no value</span>' : v.toFixed(c.digits)}</td>`;
+        return `<td>${v == null ? '<span class="nt-none">no value</span>' : v.toFixed(digits[i])}</td>`;
       });
       return `<tr><th scope="row">${name}</th><td>${fin(r.t0Ms) ? new Date(r.t0Ms).toISOString().slice(11, 16) : '—'}</td><td>${fin(r.durMin) ? span(r.durMin) : '<span class="nt-none">no value</span>'}</td>${cells.join('')}</tr>`;
     };
@@ -198,7 +249,13 @@
     return `<table class="hv-t nt-t"><thead><tr>${th}</tr></thead><tbody>${body.concat(undated.map(one)).join('')}</tbody></table>`;
   }
 
-  let LIST = [];
+  let LIST = [],
+    wide = 0;
+  /** The widths of the panels: two in a row, and one alone on a narrow page. The last one of an odd count takes the full row. */
+  function widths(n, w) {
+    const one = w < 700 ? w : (w - 24) / 2;
+    return Array.from({ length: n }, (_, i) => Math.round(i === n - 1 && n % 2 ? w : one));
+  }
   function draw() {
     const box = $('ntCharts');
     if (!box || LIST.length < 2) return;
@@ -213,19 +270,18 @@
           (LIST.length > dated ? `, and ${LIST.length - dated} with no date ${LIST.length - dated === 1 ? 'is' : 'are'} left out` : '') +
           '. '
         : '';
-    $('ntSaid').textContent = cut + 'A night runs from noon to noon. A hatched part has no recording, and no line crosses it. More than 4 absent nights are drawn as 4.';
+    $('ntSaid').textContent =
+      cut +
+      'A night runs from noon to noon and has the date of its evening. In the charts below, a hatched part has no recording, and no line crosses it. More than 4 absent nights are drawn as 4. Each chart has its own scale.';
     $('ntTiles').innerHTML = tiles(kept, undated, gaps);
     const groups = [...new Set(CHARTS.map((c) => c.group))].filter((g) => !pick || g === pick);
-    box.innerHTML = kept.length
-      ? groups
-          .map(
-            (g) =>
-              `<div class="card"><div class="card-h">${g}</div><div class="nt-grid">${CHARTS.filter((c) => c.group === g)
-                .map((c) => chart(c, kept, gaps))
-                .join('')}</div></div>`
-          )
-          .join('')
-      : '<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>';
+    wide = box.clientWidth;
+    const card = (g) => {
+      const own = CHARTS.filter((c) => c.group === g),
+        w = widths(own.length, wide > 80 ? wide - 38 : 2 * ROOM.w + 24);
+      return `<div class="card"><div class="card-h">${g}${NOTES[g] ? ` <span class="st-note">${NOTES[g]}</span>` : ''}</div><div class="nt-grid">${own.map((c, i) => chart(c, kept, gaps, w[i])).join('')}</div></div>`;
+    };
+    box.innerHTML = kept.length ? groups.map(card).join('') : '<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>';
     $('ntTable').innerHTML = kept.length || undated.length ? table(kept, undated, gaps) : '';
     $('ntTableCard').hidden = !(kept.length || undated.length);
   }
@@ -249,6 +305,7 @@
     const engine = cross.crossNightBlock;
     cross.crossNightBlock = function (list) {
       const block = engine.apply(this, arguments);
+      BLOCK = block;
       take(list);
       return block;
     };
@@ -258,6 +315,27 @@
     for (const id of ['ntFrom', 'ntTo', 'ntGroup']) $(id).addEventListener('input', draw);
     $('ntAll').addEventListener('click', () => {
       $('ntFrom').value = $('ntTo').value = $('ntGroup').value = '';
+      draw();
+    });
+    const can = typeof MutationObserver === 'function' && doc.body;
+    /* The app writes the trend table after the engine answers. The new cells are deeper, so they start no second run. */
+    if (can && $('crossNightTable')) new MutationObserver(trends).observe($('crossNightTable'), { childList: true });
+    /* The page is hidden while a night loads, and it has no width until a reader opens it. */
+    if (can && typeof ResizeObserver === 'function')
+      new ResizeObserver(() => {
+        const w = $('ntCharts').clientWidth;
+        if (w && Math.abs(w - wide) > 20) draw();
+      }).observe($('ntCharts'));
+    /* The printed report shows all nights. The choice of the reader comes back after it. */
+    let mine = null;
+    window.addEventListener('beforeprint', () => {
+      mine = ['ntFrom', 'ntTo', 'ntGroup'].map((id) => [id, $(id).value]);
+      for (const [id] of mine) $(id).value = '';
+      draw();
+    });
+    window.addEventListener('afterprint', () => {
+      for (const [id, v] of mine || []) $(id).value = v;
+      mine = null;
       draw();
     });
     /* A night in the table opens its recording, as its entry in the side bar does. */
@@ -270,5 +348,5 @@
     });
   }
 
-  window.ECGNights = { CHARTS, nightOf, dateOf, within, holes, joined, axis, LONG, chart, tiles, table, take, draw, listen };
+  window.ECGNights = { CHARTS, nightOf, dateOf, within, holes, joined, axis, LONG, widths, chart, apart, digitsOf, small, trends, tiles, table, take, draw, listen };
 })();

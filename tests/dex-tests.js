@@ -218029,10 +218029,52 @@
       );
       T.ok('5 · the cross and the hatched part say what they are', /2026-01-02: no value/.test(v.svg) && /7 nights without a recording/.test(v.svg));
       T.ok('5 · the number above the chart is the newest one with its date', /<b>30\.0<\/b> ms <span>on 2026-01-12/.test(v.svg), v.svg.slice(0, 200));
-      var room = (s) => view(s).N.axis(v.w.kept, v.h).total;
+      var room = (s) => {
+        var N = load(s).ECGNights;
+        return N.axis(N.nightOf(at(1, 23)), N.nightOf(at(12, 23)), v.h).total;
+      };
       T.eq('5 · seven absent nights take the room of four', room(nig), 9);
       plant('a long gap in its full width', nig, 'g.n > LONG && x > g.a', 'false', room);
       T.ok('5 · a chart with no value says so', /No recording in this period holds a value/.test(v.N.chart(v.N.CHARTS[4], v.w.kept, v.h)));
+
+      var digits = (s) => {
+        var N = load(s).ECGNights;
+        return [N.apart([0.286, 0.294], 2), N.apart([30, 40], 1), N.apart([5, 5], 1), N.apart([1, 1.0000001], 1)];
+      };
+      T.eq('5 · the two ends of an axis get more digits while they read the same, up to four', digits(nig), [3, 1, 1, 4]);
+      plant('two ends that read the same', nig, 'while (d < 4 && hi !== lo && hi.toFixed(d) === lo.toFixed(d)) d++;', '', digits);
+      T.eq(
+        '5 · the digits of a small chart follow the distance between its values',
+        [
+          [10, 14],
+          [1, 1.4],
+          [0.2, 0.21],
+          [7, 7]
+        ].map((y) => v.N.digitsOf(y)),
+        [0, 1, 3, 1]
+      );
+      var wides = (s) => {
+        var N = load(s).ECGNights;
+        return [N.widths(3, 1024), N.widths(2, 1024), N.widths(3, 320)];
+      };
+      T.eq('5 · two panels stand in a row, and the last one of an odd count takes the full row', wides(nig), [
+        [500, 500, 1024],
+        [500, 500],
+        [320, 320, 320]
+      ]);
+      plant('two panels in a row on a phone', nig, 'w < 700 ? w : (w - 24) / 2', '(w - 24) / 2', wides);
+      /* The small chart of the trend table stands over the dates too. */
+      var block5 = {
+        series: list.map((r) => ({ t0Ms: r.t0Ms, values: { rm: r.dispRm } })),
+        metrics: { rm: { trend: { label: 'improving' }, central: { mean: 50 } } }
+      };
+      var small = (s) => {
+        var h = load(s).ECGNights.small(block5, { id: 'rm', label: 'rMSSD', unit: 'ms' });
+        return [/class="nt-l"/g, /class="nt-d"/g, /class="nt-gap"/g, /class="nt-x"/g, /class="nt-m"/g, /nt-s up/g, /1 with no date, not drawn/g].map((r) => (h.match(r) || []).length);
+      };
+      T.eq('5 · a trend chart breaks at the gap, shows its mean, and names the recording that it cannot place', small(nig), [1, 4, 1, 1, 1, 1, 1]);
+      plant('a trend line across the absent nights', nig, 'b.night - a.night <= 1', 'true', small);
+      plant('a trend chart that hides its gaps', nig, 'plot(pts, holes(kept), (v)', 'plot(pts, [], (v)', small);
 
       /* 6 · The table and the tiles. */
       T.ok(
@@ -218040,6 +218082,13 @@
         (v.table.match(/<tr>/g) || []).length === 7 && /2026-01-05 to 2026-01-11 · 7 nights without a recording/.test(v.table) && /No date/.test(v.table),
         v.table.slice(-600)
       );
+      var plv = (s) => {
+        var N = load(s).ECGNights,
+          two = [0.286, 0.294].map((y, i) => Object.assign(rec(1 + i, 23, 40), { crc: { crcPLV: y } }));
+        return N.table(two, [], []).match(/0\.2\d+/g);
+      };
+      T.eq('6 · a column of the table has the digits of its chart', plv(nig), ['0.286', '0.294']);
+      plant('a column with fixed digits', nig, 'v.toFixed(digits[i])', 'v.toFixed(c.digits)', plv);
       T.ok('6 · an absent value reads "no value" and not zero', /class="nt-none">no value/.test(v.table) && !/<td>0(\.0+)?<\/td>/.test(v.table));
       T.ok('6 · the first tile counts nights and names the one with no date', /5<small>of 12<\/small>/.test(v.tiles) && /1 with no date/.test(v.tiles), v.tiles);
       T.ok('6 · a recording with no share is named', /1 of 6 recordings hold no share/.test(v.tiles));
@@ -218056,6 +218105,142 @@
         '6 · each chart has the name of a graded number',
         v.N.CHARTS.length === 13 && (!env.EcgRegistry || v.N.CHARTS.every((c) => (env.EcgRegistry.labelTier ? env.EcgRegistry.labelTier(c.label) : true)))
       );
+
+      /* 6b · The rows on the page: the filter hides a row, the count says so, and the print shows each row. */
+      function page(src) {
+        function Node(tag) {
+          this.tag = tag;
+          this.childNodes = [];
+          this.dataset = {};
+          this.attr = {};
+          this.on = {};
+          this.value = '';
+          this.className = '';
+          this.classList = { contains: (c) => (' ' + this.className + ' ').indexOf(' ' + c + ' ') >= 0 };
+        }
+        Node.prototype = {
+          append: function () {
+            for (var i = 0; i < arguments.length; i++) {
+              arguments[i].remove();
+              arguments[i].up = this;
+              this.childNodes.push(arguments[i]);
+            }
+          },
+          replaceChildren: function () {
+            this.childNodes = [];
+            this.append.apply(this, arguments);
+          },
+          remove: function () {
+            if (this.up) this.up.childNodes = this.up.childNodes.filter((n) => n !== this);
+            this.up = null;
+          },
+          contains: function (n) {
+            for (; n; n = n.up) if (n === this) return true;
+            return false;
+          },
+          insertCell: function () {
+            var n = new Node('td');
+            this.append(n);
+            return n;
+          },
+          setAttribute: function (k, t) {
+            this.attr[k] = t;
+          },
+          addEventListener: function (k, f) {
+            this.on[k] = f;
+          }
+        };
+        ['cells', 'rows'].forEach((k) =>
+          Object.defineProperty(Node.prototype, k, {
+            get: function () {
+              return this.childNodes;
+            }
+          })
+        );
+        Object.defineProperty(Node.prototype, 'firstChild', {
+          get: function () {
+            return this.childNodes[0] || null;
+          }
+        });
+        Object.defineProperty(Node.prototype, 'textContent', {
+          get: function () {
+            return this.text != null ? this.text : this.childNodes.map((n) => n.textContent).join('');
+          },
+          set: function (t) {
+            var n = new Node('#text');
+            n.text = String(t);
+            this.childNodes = [];
+            this.append(n);
+          }
+        });
+        var ids = {},
+          on = {};
+        ['tblBody', 'nbBar', 'nbFind', 'nbGroup', 'nbTier', 'nbValue', 'nbSort', 'nbCount', 'nbNone', 'nbSaid', 'nbCopy', 'nbClear'].forEach((i) => {
+          ids[i] = new Node('div');
+        });
+        ids.nbSort.value = 'table';
+        body.rows.forEach((r) => {
+          if (r.dataset.nb) return;
+          var tr = new Node('tr'),
+            td = tr.insertCell();
+          tr.q = r.q;
+          td.textContent = r.q ? r.q.name : r.cells[0].firstChild.textContent;
+          if (!r.q) tr.className = 'tbl-grp';
+          ids.tblBody.append(tr);
+        });
+        var w = { ECGUI: U, evBadge: () => '', ECGHrv: { ELSEWHERE: [], readRow: (tr) => tr.q }, addEventListener: (k, f) => (on[k] = f) };
+        new Function('window', 'document', src)(w, { getElementById: (i) => ids[i] || null, createElement: (t) => new Node(t), body: null, activeElement: null });
+        w.ECGNumbers.take();
+        return {
+          ids: ids,
+          print: on,
+          seen: () => ids.tblBody.rows.filter((r) => !r.hidden).map((r) => r.textContent.trim()),
+          set: (id, t) => {
+            ids[id].value = t;
+            ids[id].on.input();
+          }
+        };
+      }
+      var full = ['Recording', 'Source', 'Cardiac / HRV', 'rMSSD', 'Ĉ index', 'Resp rate', 'Personalised', 'Age rule'];
+      var walk = (s) => {
+        var P = page(s),
+          out = [P.seen(), P.ids.nbCount.textContent];
+        P.set('nbValue', 'no');
+        out.push(P.seen(), P.ids.nbCount.textContent);
+        P.print.beforeprint();
+        out.push(P.seen());
+        P.print.afterprint();
+        out.push(P.seen(), P.ids.nbValue.value);
+        P.set('nbFind', 'zzz');
+        out.push(P.seen(), P.ids.nbNone.hidden);
+        return out;
+      };
+      T.eq('6 · the filter hides the other rows and their titles, and the print shows them all', walk(num), [
+        full,
+        '5 of 5 rows · 1 with no value',
+        ['Cardiac / HRV', 'Ĉ index'],
+        '1 of 5 rows · 1 with no value',
+        full,
+        ['Cardiac / HRV', 'Ĉ index'],
+        'no',
+        [],
+        false
+      ]);
+      plant('a filter that hides no row', num, ' : !set.has(q);', ' : false;', walk);
+      plant('a title that stays with no row below it', num, '!grouped || !shown.some((k) => k.group === q.group)', '!grouped', walk);
+      plant('a count that counts the titles', num, 'ROWS.filter((q) => !q.head).length', 'ROWS.length', walk);
+      plant('a print that keeps the filter', num, 'setAll(BLANK);\n  }\n  function printOff', '}\n  function printOff', walk);
+      plant('a print that forgets the filter', num, 'if (mine) setAll(mine);', '', walk);
+      var openOne = (s) => {
+        var P = page(s),
+          btn = P.ids.tblBody.rows.filter((r) => r.textContent === 'rMSSD')[0].cells[0].firstChild;
+        btn.on.click();
+        var a = P.ids.tblBody.rows.map((r) => r.dataset.nb || '').indexOf('more'),
+          b = btn.attr['aria-expanded'];
+        btn.on.click();
+        return [a, b, P.ids.tblBody.rows.length, btn.attr['aria-expanded']];
+      };
+      T.eq('6 · a click opens the detail below its row, and the next click closes it', openOne(num), [4, 'true', 8, 'false']);
 
       /* 7 · The engine keeps its input and its answer. */
       var seen = null,

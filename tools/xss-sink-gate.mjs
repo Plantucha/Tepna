@@ -330,9 +330,15 @@ export const ALLOW = [
   },
   {
     file: 'ecgdex-nights-render.js',
-    match: 'box.innerHTML = kept.length',
+    match: 'box.innerHTML = kept.length ? groups.map(card).join(\'\') : \'<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>\'',
     reason:
       'the charts of the Across Nights page. chart prints literal names and units, coordinates and values that it calculates from finite numbers, and dates made from finite times. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-nights-render.js',
+    match: 'td.innerHTML = small(BLOCK, rows[i])',
+    reason:
+      'the small charts of the trend table on the Across Nights page. small prints the literal names and units of the cross-night engine, coordinates and values that it calculates from finite numbers, and dates made from finite times. No file name reaches it.'
   },
   {
     file: 'ecgdex-nights-render.js',

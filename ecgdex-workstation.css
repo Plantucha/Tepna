@@ -370,7 +370,26 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 .gang-ev .ge-imp > .ev { margin-left: 8px; }
 .nt-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #ntCharts > .card { margin-bottom: 12px; }
-.nt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px 22px; }
+.nt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+.nt-c:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.nt-m { stroke: var(--text4); stroke-width: 1; stroke-dasharray: 4 4; fill: none; }
+.nt-s { width: 260px; }
+.nt-s svg { display: block; width: 100%; height: auto; }
+.nt-s text { fill: var(--text3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.nt-s .nt-l { stroke: var(--blue); }
+.nt-s .nt-d { fill: var(--blue); stroke-width: 1; }
+.nt-s.up .nt-l { stroke: var(--green); }
+.nt-s.up .nt-d { fill: var(--green); }
+.nt-s.down .nt-l { stroke: var(--red); }
+.nt-s.down .nt-d { fill: var(--red); }
+.cn-table td.cn-spark { width: 280px; }
+.nb-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--text2); font-size: 12.5px; }
+@media (min-width: 721px) {
+  main #tblWrap tbody tr:not(.tbl-grp, .nb-more) td { padding-block: 11px; }
+  main #tblWrap :is(th, td):nth-child(2) { text-align: right; }
+  main #tblWrap td:nth-child(2) { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  main #tblWrap tr.tbl-grp td { padding: 24px 14px 9px; font-weight: 550; color: var(--text2) !important; }
+}
 .nt-c { min-width: 0; }
 .nt-c svg { display: block; width: 100%; height: auto; }
 .nt-c text { fill: var(--text3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
@@ -395,7 +414,7 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
   .nb-bar label { flex: 1 1 45%; }
   .nb-bar :is(input, select) { flex: 1; min-width: 0; min-height: 40px; }
   #nbFind { width: auto; }
-  .nt-tiles { grid-template-columns: minmax(0, 1fr); }
+  .nt-tiles, .nt-grid { grid-template-columns: minmax(0, 1fr); }
   .nb-more dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .nb-more dd { margin-bottom: 8px; }
 }

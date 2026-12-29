@@ -13,8 +13,8 @@
     $ = (id) => doc.getElementById(id);
   const TIERS = ['measured', 'validated', 'emerging', 'experimental', 'heuristic'];
   const MEANING = {
-    measured: 'Read directly from the signal.',
-    validated: 'An established method with published support.',
+    measured: 'Read or counted directly from the recording.',
+    validated: 'An established method with published support. The word is about the method. It does not say that Tepna tested its own result.',
     emerging: 'Published support is growing or mixed.',
     experimental: 'Tepna’s own method, or a method with little testing.',
     heuristic: 'A simple rule, only a guide.'
@@ -283,6 +283,11 @@
   function marks() {
     const box = $('gangBody');
     if (!box || !window.evBadge || !window.MetricRegistry) return;
+    const rule = $('gangRule');
+    if (rule && !rule.firstChild) {
+      rule.textContent = 'conf is a score from a simple rule. It is not the chance that the event is real.';
+      rule.insertAdjacentHTML('afterbegin', window.MetricRegistry.badge('heuristic', 'A simple rule gives the score'));
+    }
     for (const n of box.querySelectorAll('.gang-summary .gang-pill, .gang-stream .gang-ev')) {
       if (n.querySelector('.ev')) continue;
       const row = n.classList.contains('gang-ev'),
@@ -298,16 +303,29 @@
     }
   }
 
-  const can = typeof MutationObserver === 'function';
+  const can = typeof MutationObserver === 'function' && doc.body;
   const watch = can ? new MutationObserver(take) : { observe() {}, disconnect() {} };
+  /* The printed report shows each row in the order of the table. The choice of the reader comes back after it. */
+  const BLANK = { nbFind: '', nbGroup: '', nbTier: '', nbValue: '', nbSort: 'table' };
+  const setAll = (v) => {
+    for (const id of Object.keys(BLANK)) $(id).value = v[id];
+    apply();
+  };
+  let mine = null;
+  function printOn() {
+    mine = Object.fromEntries(Object.keys(BLANK).map((id) => [id, $(id).value]));
+    setAll(BLANK);
+  }
+  function printOff() {
+    if (mine) setAll(mine);
+    mine = null;
+  }
   if ($('nbBar')) {
+    window.addEventListener('beforeprint', printOn);
+    window.addEventListener('afterprint', printOff);
     for (const id of ['nbFind', 'nbGroup', 'nbTier', 'nbValue', 'nbSort']) $(id).addEventListener('input', apply);
     $('nbCopy').addEventListener('click', copy);
-    $('nbClear').addEventListener('click', () => {
-      $('nbFind').value = $('nbGroup').value = $('nbTier').value = $('nbValue').value = '';
-      $('nbSort').value = 'table';
-      apply();
-    });
+    $('nbClear').addEventListener('click', () => setAll(BLANK));
     if ($('tblBody')) watch.observe($('tblBody'), { childList: true });
     if (can && $('kpiGrid')) new MutationObserver(lines).observe($('kpiGrid'), { childList: true });
     if (can && $('gangBody')) new MutationObserver(marks).observe($('gangBody'), { childList: true });
