@@ -202518,7 +202518,7 @@
           /limits of agreement[\s\S]{0,200}disagreeRate/.test(accFn),
           'the note no longer quotes what it actually measured'
         );
-        T.ok('…and it still says the whole-night Δ is not an agreement statistic', /compares two averages, not agreement/.test(accFn));
+        T.ok('…and it still says the whole-night Δ is not an agreement statistic', /This is thus no test of agreement/.test(accFn));
       } else T.skip('ecgdex-app.js source in env.sources', 'not available in this runner');
       // ── the grade the badge now carries ──
       T.eq('rraccRate is `heuristic` — the owner lowered it on 2026-12-19', REG.rraccRate.evidence, 'heuristic');
