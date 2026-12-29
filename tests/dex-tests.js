@@ -2242,6 +2242,31 @@
       T.eq('an ECG hour with no low inside it reads qtc-only, not elevated', fLate.morph.hypoQtcRisk, 'qtc-only');
       T.eq('CONTROL · the ECG hour that holds the low still reads elevated', fNear.morph.hypoQtcRisk, 'elevated');
 
+      /* An ECG export with intervals and no QTc: the reason goes from the read to the page and to the
+         export, and the page never prints the word `null`. */
+      if (realHypoQtcRead) {
+        var noQtc = ecgJson(Date.UTC(2026, 5, 10, 2, 0, 0), { durSec: 3600 });
+        delete noQtc.morphology.intervals.qtcBazett;
+        var rNoQ = fusionFixture();
+        rNoQ.fusion = cap.computeFusion(rNoQ, noQtc);
+        T.eq('an ECG export with no QTc gives a null risk and its reason', JSON.stringify([rNoQ.fusion.morph.hypoQtcRisk, rNoQ.fusion.morph.hypoQtcReason]), '[null,"qtc-absent"]');
+        cap.renderFusion(rNoQ);
+        var pageNoQ = plain(els.fusionBody ? els.fusionBody.innerHTML : els.fusionCard.innerHTML);
+        T.ok('…the page prints a dash for it', /hypo⟷QTc \u2014/.test(pageNoQ), pageNoQ.slice(-900));
+        T.ok('…and says that the pattern is not assessed', pageNoQ.indexOf('carries no QTc, so the hypo⟷QTc pattern is not assessed') >= 0 && !/QTc: null/.test(pageNoQ), pageNoQ.slice(-900));
+        var fx = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: CGM0, source: 'synthetic' };
+        for (var fi = 0; fi < 288; fi++) {
+          fx.tMs.push(CGM0 + fi * 300000);
+          fx.vMgdl.push(110 + 8 * Math.sin(fi / 20));
+        }
+        var rx = env.GLUDSP.analyze(fx, null, {});
+        rx.fusion = rNoQ.fusion;
+        var outNoQ = JSON.stringify(env.GLUDSP.glucoBuildSummaryExport(rx, {}));
+        T.ok('…and the export carries the null beside the reason', outNoQ.indexOf('"hypoQtcRisk":null,"hypoQtcRiskReason":"qtc-absent"') >= 0);
+        rx.fusion = fNear;
+        T.ok('CONTROL · an assessed pair exports its word and no reason', JSON.stringify(env.GLUDSP.glucoBuildSummaryExport(rx, {})).indexOf('"hypoQtcRisk":"elevated","hypoQtcRiskReason":null') >= 0);
+      }
+
       /* 10h · F3 · the impulse is a SAME-NIGHT claim. The reader is held at `elevated` here, so the
          leg tests the guard on the event and nothing else. */
       box.GLUDSP.hypoQtcRead = function () {
@@ -2426,7 +2451,11 @@
         var gapPage = pageOf(gapFx, ecgOf(1, 7, 420));
         var fGap = gapFx.fusion;
         T.eq('no glucose on the ECG night · no overlap verdict, with its own reason', JSON.stringify([fGap.nightOverlap, fGap.alignReason]), '[null,"no-glucose-in-ecg-span"]');
-        T.eq('…and no hypo count, with its own reason', JSON.stringify([fGap.morph.nNocturnalHypo, fGap.morph.hypoScopeReason, fGap.morph.hypoQtcRisk]), '[null,"no-glucose-on-ecg-night","none"]');
+        T.eq(
+          '…and no hypo count, with its own reason',
+          JSON.stringify([fGap.morph.nNocturnalHypo, fGap.morph.hypoScopeReason, fGap.morph.hypoQtcRisk, fGap.morph.hypoQtcReason]),
+          '[null,"no-glucose-on-ecg-night",null,"no-glucose-on-ecg-night"]'
+        );
         T.ok(
           '…and the page claims neither a shared time nor a clear one',
           gapPage.indexOf('shared time') < 0 && gapPage.indexOf('no nocturnal hypos') < 0 && gapPage.indexOf('No glucose during the ECG') >= 0,
@@ -2444,8 +2473,8 @@
         var fThin = thinFx.fusion;
         T.eq(
           '10 min of glucose on the ECG night · no hypo count, with its own reason',
-          JSON.stringify([fThin.morph.nNocturnalHypo, fThin.morph.hypoScopeReason, fThin.morph.hypoQtcRisk]),
-          '[null,"ecg-night-glucose-under-15-min","none"]'
+          JSON.stringify([fThin.morph.nNocturnalHypo, fThin.morph.hypoScopeReason, fThin.morph.hypoQtcRisk, fThin.morph.hypoQtcReason]),
+          '[null,"ecg-night-glucose-under-15-min",null,"ecg-night-glucose-under-15-min"]'
         );
         T.ok(
           '…the note names the 15 min, and the page does not clear the night',
@@ -94920,6 +94949,331 @@
       var gap = run({ holeMin: 120 });
       T.eq('a 120-min hole opens the second wear as a gap', JSON.stringify(sources(gap.r)), '[null,"gap"]');
     });
+    /* C1 and C2 of #27539, conditions in Tern #27550. LibreView writes the date with hyphens or slashes and
+       the time in 12 or 24 hours, by the settings of the account. GlucoDex read slashes in 24 hours only and
+       refused the rest. A hyphen date now follows the slash rule: the scan, the lock and the refusal of a file
+       that proves both orders. A file that proves no order still reads month first, and it now says so. */
+    group('GlucoDex — the date forms of LibreView parse under one day-order rule, and an assumed order is named (LV-1)', 'glucodex-dsp · clock · libre-cgm · lv1', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.parseCSV !== 'function' || typeof G._ckParse !== 'function' || typeof G.parseNutrition !== 'function') {
+        T.skip('GlucoDex parseCSV, _ckParse and parseNutrition available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      function p2(n) {
+        return (n < 10 ? '0' : '') + n;
+      }
+      function h12(h, i) {
+        return (h % 12 || 12) + ':' + p2(i) + (h < 12 ? ' AM' : ' PM');
+      }
+      function h24(h, i) {
+        return p2(h) + ':' + p2(i);
+      }
+      function dmy(sep) {
+        return function (y, m, d) {
+          return p2(d) + sep + p2(m) + sep + y;
+        };
+      }
+      function mdy(sep) {
+        return function (y, m, d) {
+          return p2(m) + sep + p2(d) + sep + y;
+        };
+      }
+      function ymd(sep) {
+        return function (y, m, d) {
+          return y + sep + p2(m) + sep + p2(d);
+        };
+      }
+      // three days at 15 minutes from `day` April 2026, under the header of a LibreView export (made-up values)
+      function libre(date, time, day) {
+        var out = ['Device,Serial Number,Device Timestamp,Record Type,Historic Glucose mg/dL'];
+        for (var k = 0; k < 288; k++) {
+          var t = new Date(Date.UTC(2026, 3, day) + k * 900000);
+          out.push(['Reader', 'X1', date(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()) + ' ' + time(t.getUTCHours(), t.getUTCMinutes()), '0', 100 + (k % 40)].join(','));
+        }
+        return out;
+      }
+      function iso(ms) {
+        return new Date(ms).toISOString().slice(0, 16);
+      }
+      function span(r) {
+        return r.tMs.length + ' ' + iso(r.tMs[0]) + ' ' + iso(r.tMs[r.tMs.length - 1]);
+      }
+      function thrown(fn) {
+        try {
+          fn();
+          return null;
+        } catch (e) {
+          return e;
+        }
+      }
+      var APR13 = '288 2026-04-13T00:00 2026-04-15T23:45';
+
+      // ── each form, in a file whose days are above 12: the file proves its order
+      [
+        ['DD-MM-YYYY, 24 h', dmy('-'), h24],
+        ['MM-DD-YYYY, 24 h', mdy('-'), h24],
+        ['DD-MM-YYYY, AM/PM', dmy('-'), h12],
+        ['MM-DD-YYYY, AM/PM', mdy('-'), h12],
+        ['DD/MM/YYYY, AM/PM', dmy('/'), h12],
+        ['MM/DD/YYYY, AM/PM', mdy('/'), h12],
+        ['YYYY-MM-DD, AM/PM', ymd('-'), h12],
+        ['YYYY/MM/DD, AM/PM', ymd('/'), h12],
+        ['control DD/MM/YYYY, 24 h', dmy('/'), h24],
+        ['control YYYY-MM-DD, 24 h', ymd('-'), h24]
+      ].forEach(function (f) {
+        var r = null;
+        var e = thrown(function () {
+          r = G.parseCSV(libre(f[1], f[2], 13).join('\n'));
+        });
+        T.eq('form ' + f[0] + ' · 288 readings on 13 to 15 April', r ? span(r) : e && e.reason, APR13);
+        T.eq('…and a proven or single order is not called an assumption', r && r.dayOrderAssumed, null);
+      });
+
+      // ── the 12-hour clock
+      function at(s) {
+        var p = G._ckParse(s, { preferDMY: false });
+        return p ? iso(p.tMs) : null;
+      }
+      T.eq('12 AM is hour 0', at('04-13-2026 12:05 AM'), '2026-04-13T00:05');
+      T.eq('12 PM is hour 12', at('04-13-2026 12:05 PM'), '2026-04-13T12:05');
+      T.eq('1 PM is hour 13, in small letters and with seconds', at('04/13/2026 1:05:09 pm'), '2026-04-13T13:05');
+      T.eq('11 AM stays hour 11, year first', at('2026-04-13 11:05 AM'), '2026-04-13T11:05');
+      T.eq('hour 0 beside AM is no time', at('04-13-2026 0:05 AM'), null);
+      T.eq('hour 13 beside PM is no time', at('04-13-2026 13:05 PM'), null);
+      T.eq('…and neither is it on a year-first date', at('2026-04-13 13:05 PM'), null);
+      T.eq('two different separators are no date', at('04-13/2026 01:05'), null);
+      T.eq('a day that no month holds is no date', at('02-30-2026 01:05'), null);
+
+      // ── one order for the whole file, and the refusal
+      var full = libre(dmy('-'), h24, 10); // 10 to 12 April, day first: each date is real in both orders
+      // the same three days with no reading from 22:30 to 01:15, so no pair of neighbours crosses midnight
+      function noNights(rows) {
+        return rows.filter(function (l) {
+          var t = / (\d{2}):(\d{2}),/.exec(l);
+          return !t || (+t[1] * 60 + +t[2] >= 90 && +t[1] * 60 + +t[2] < 1350);
+        });
+      }
+      var amb = noNights(full);
+      var proven = G.parseCSV(amb.concat(['Reader,X1,13-04-2026 00:00,0,100']).join('\n'));
+      T.eq('one hyphen stamp with a first field above 12 locks the file to day first', iso(proven.tMs[0]) + ' ' + proven.dayOrderAssumed, '2026-04-10T01:30 null');
+      var both = amb.concat(['Reader,X1,13-04-2026 00:00,0,100', 'Reader,X1,04-13-2026 00:15,0,100']);
+      var eb = thrown(function () {
+        G.parseCSV(both.join('\n'));
+      });
+      T.eq('a hyphen file that proves both orders refuses by name', eb && eb.reason, 'day-order-contradictory');
+      T.eq('…and counts the readings under `dayOrder`, not under `stamp`', eb && eb.rowsDropped && [eb.rowsDropped.dayOrder, eb.rowsDropped.stamp].join(), '254,0');
+
+      // ── a file that proves nothing: month first, named as an assumption
+      var pa = G.parseCSV(amb.join('\n'));
+      T.eq('a file that proves no order reads month first (Clock Contract §3)', iso(pa.tMs[0]), '2026-10-04T01:30');
+      T.eq('…and names the order as an assumption, with its count', JSON.stringify(pa.dayOrderAssumed), '{"order":"month/day","assumed":true,"nStamps":252}');
+      var same = G.parseCSV(libre(dmy('/'), h24, 4).slice(0, 97).join('\n')); // 4 April only: 04/04 in both orders
+      T.eq('a date that reads the same in both orders assumes nothing', same.dayOrderAssumed, null);
+
+      // ── the fact travels: analysis, both exports, the adapter
+      var GD = env.GlucoDex;
+      if (GD && typeof GD.compute === 'function' && typeof G.glucoBuildSummaryExport === 'function') {
+        T.eq('the node export carries the assumed order', (GD.compute(amb.join('\n')).recording.dayOrderAssumed || {}).order, 'month/day');
+        T.eq('…and has no such key when the file proved its order', 'dayOrderAssumed' in GD.compute(libre(dmy('-'), h24, 13).join('\n')).recording, false);
+        T.ok(
+          'the summary export carries it too',
+          /"dayOrderAssumed":\{"order":"month\/day"/.test(JSON.stringify(G.glucoBuildSummaryExport(G.analyze(pa), {}))),
+          'no dayOrderAssumed in the summary export'
+        );
+      } else T.skip('GlucoDex.compute and the summary export reachable', 'not on this surface');
+      var ad = env.SignalAdapters && typeof env.SignalAdapters.byId === 'function' ? env.SignalAdapters.byId('libre-cgm') : null;
+      if (ad && typeof ad.parse === 'function') {
+        var fr = ad.parse(libre(mdy('-'), h12, 13).join('\n'), {});
+        T.eq('adapter · a hyphen AM/PM file gives 288 samples', fr.samples && fr.samples.length + ' ' + iso(fr.samples[0].tMs), '288 2026-04-13T00:00');
+        var fa = ad.parse(amb.join('\n'), {});
+        T.eq('adapter · the assumed order rides on the frame', fa.dayOrderAssumed && fa.dayOrderAssumed.order, 'month/day');
+        if (GD && typeof GD.compute === 'function') T.eq('adapter · …and reaches the export through it', (GD.compute(fa).recording.dayOrderAssumed || {}).nStamps, 252);
+      } else T.skip('adapter · libre-cgm reachable', 'adapters/libre-cgm.js not loaded in this runner');
+
+      // ── the food log shares the shapes and the rule
+      var food = function (d) {
+        return G.parseNutrition(['Date,Energy (kcal),Carbs (g)', d + ',2000,200'].join('\n'));
+      };
+      T.eq('food log · a date that both orders can read names the assumption', (food('04/03/2026').dayOrderAssumed || {}).order, 'month/day');
+      T.eq('food log · a year-first date assumes nothing', food('2026-04-03').dayOrderAssumed, null);
+    });
+
+    /* THE MIDNIGHT RULE (Clock Contract §3, owner 2026-12-26). A file of days 1 to 12 holds no day above 12,
+       but two neighbour readings across midnight are minutes apart in one order and a month apart in the
+       other. Every value and date here is made up. */
+    group('GlucoDex — a midnight crossing proves the day order of a file with no day above 12', 'glucodex-dsp · clock · day-order · absence', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.parseCSV !== 'function' || typeof G.parseNutrition !== 'function') {
+        T.skip('GlucoDex parseCSV and parseNutrition available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      function p2(n) {
+        return (n < 10 ? '0' : '') + n;
+      }
+      // the rows of a file; `write(y, m, d, h, i)` gives the stamp of one instant
+      function rows(write, startMs, stepMin, n) {
+        var out = [];
+        for (var k = 0; k < n; k++) {
+          var t = new Date(startMs + k * stepMin * 60000);
+          out.push(write(t.getUTCFullYear(), p2(t.getUTCMonth() + 1), p2(t.getUTCDate()), t.getUTCHours(), p2(t.getUTCMinutes())));
+        }
+        return out;
+      }
+      function csv(stamps) {
+        return ['Device Timestamp,Historic Glucose mg/dL']
+          .concat(
+            stamps.map(function (s, k) {
+              return s + ',' + (100 + (k % 40));
+            })
+          )
+          .join('\n');
+      }
+      function read(stamps) {
+        try {
+          var r = G.parseCSV(csv(stamps));
+          return [
+            r.tMs.length,
+            new Date(r.tMs[0]).toISOString().slice(0, 16),
+            new Date(r.tMs[r.tMs.length - 1]).toISOString().slice(0, 16),
+            r.dayOrderAssumed ? 'assumed ' + r.dayOrderAssumed.order : 'proven'
+          ].join(' ');
+        } catch (e) {
+          return 'refused ' + e.reason + ' ' + (e.rowsDropped ? e.rowsDropped.dayOrder : '');
+        }
+      }
+      function dmy(y, m, d, h, i) {
+        return d + '-' + m + '-' + y + ' ' + p2(h) + ':' + i;
+      }
+      function mdy(y, m, d, h, i) {
+        return m + '-' + d + '-' + y + ' ' + p2(h) + ':' + i;
+      }
+      function half(h, i) {
+        return (h % 12 || 12) + ':' + i + (h < 12 ? ' AM' : ' PM');
+      }
+      var APR10 = Date.UTC(2026, 3, 10),
+        THREE = '288 2026-04-10T00:00 2026-04-12T23:45 proven';
+
+      // ── each form that carries a date and a time, in both orders
+      [
+        ['DD-MM-YYYY, 24 h', dmy],
+        ['MM-DD-YYYY, 24 h', mdy],
+        [
+          'DD/MM/YYYY, AM/PM',
+          function (y, m, d, h, i) {
+            return d + '/' + m + '/' + y + ' ' + half(h, i);
+          }
+        ],
+        [
+          'MM/DD/YYYY, AM/PM',
+          function (y, m, d, h, i) {
+            return m + '/' + d + '/' + y + ' ' + half(h, i);
+          }
+        ],
+        [
+          'HH:MM:SS DD/MM/YYYY',
+          function (y, m, d, h, i) {
+            return p2(h) + ':' + i + ':00 ' + d + '/' + m + '/' + y;
+          }
+        ],
+        [
+          'HH:MM:SS MM/DD/YYYY',
+          function (y, m, d, h, i) {
+            return p2(h) + ':' + i + ':00 ' + m + '/' + d + '/' + y;
+          }
+        ]
+      ].forEach(function (f) {
+        T.eq('form ' + f[0] + ' · 10 to 12 April stay three days', read(rows(f[1], APR10, 15, 288)), THREE);
+      });
+      T.eq('a file that is newest first proves its order too', read(rows(dmy, APR10, 15, 288).reverse()), THREE);
+
+      // ── one crossing is enough, and the pause has a limit
+      function pause(min) {
+        // 48 readings that end at 23:30 on 10 April, then 48 that start `min` minutes later
+        var end = Date.UTC(2026, 3, 10, 23, 30);
+        return rows(dmy, end - 47 * 5 * 60000, 5, 48).concat(rows(dmy, end + min * 60000, 5, 48));
+      }
+      T.eq('a pause of 60 minutes across midnight proves the order', read(pause(60)), '96 2026-04-10T19:35 2026-04-11T04:25 proven');
+      T.eq('a pause of 61 minutes proves nothing: month first, and named', read(pause(61)), '96 2026-10-04T19:35 2026-11-04T04:26 assumed month/day');
+      T.eq('one day alone has no midnight', read(rows(dmy, APR10, 15, 96)), '96 2026-10-04T00:00 2026-10-04T23:45 assumed month/day');
+
+      // ── only neighbours vote
+      var cut = rows(dmy, APR10 + 12 * 3600000, 15, 96);
+      cut.splice(48, 0, '2026-04-11T00:00:00');
+      T.eq('a stamp of another form between the two breaks the pair', read(cut).split(' ').slice(3).join(' '), 'assumed month/day');
+
+      // ── a file that proves both orders has none
+      var both = rows(dmy, APR10 + 20 * 3600000, 15, 32).concat(rows(mdy, Date.UTC(2026, 3, 10, 20), 15, 32));
+      T.eq('two midnights that prove two orders refuse by name, and each reading is counted', read(both), 'refused day-order-contradictory 64');
+
+      // ── a calibration row is not a reading, so its stamp proves no order (Tern #29950)
+      function withCalibration(readings, stamp) {
+        var lines = ['Timestamp,Event Type,Glucose Value (mg/dL)'].concat(
+          readings.map(function (s, k) {
+            return s + ',EGV,' + (100 + (k % 40));
+          })
+        );
+        lines.push(stamp + ',Calibration,120');
+        try {
+          var r = G.parseCSV(lines.join('\n'));
+          return [
+            r.tMs.length,
+            new Date(r.tMs[0]).toISOString().slice(0, 16),
+            new Date(r.tMs[r.tMs.length - 1]).toISOString().slice(0, 16),
+            r.dayOrderAssumed ? 'assumed ' + r.dayOrderAssumed.order : 'proven',
+            'calibration ' + r.rowsDropped.calibration
+          ].join(' ');
+        } catch (e) {
+          return 'refused ' + e.reason;
+        }
+      }
+      T.eq(
+        'one day month first, then a calibration row 25 minutes past its midnight in the other order: no order is proven, and that is named',
+        withCalibration(rows(mdy, APR10, 15, 96), '05-10-2026 00:10'),
+        '96 2026-04-10T00:00 2026-04-10T23:45 assumed month/day calibration 1'
+      );
+      T.eq(
+        'two days month first prove the order, and the same calibration row does not contradict them',
+        withCalibration(rows(mdy, APR10 - 86400000, 15, 192), '05-10-2026 00:10'),
+        '192 2026-04-09T00:00 2026-04-10T23:45 proven calibration 1'
+      );
+      T.eq(
+        'a calibration row with a first field above 12 does not turn the file to day first',
+        withCalibration(rows(mdy, APR10, 15, 96), '13-05-2026 09:00'),
+        '96 2026-04-10T00:00 2026-04-10T23:45 assumed month/day calibration 1'
+      );
+
+      // ── a day above 12 is the first rule: the crossing is not read beside it
+      T.eq(
+        'a day above 12 decides before a midnight does',
+        read(rows(mdy, APR10, 15, 288).concat(['13-05-2026 00:00']))
+          .split(' ')
+          .pop(),
+        'proven'
+      );
+      T.eq('…and the order is the one that the day proves', read(rows(mdy, APR10, 15, 288).concat(['13-05-2026 00:00'])).split(' ')[2], '2026-12-04T23:45');
+
+      // ── the food log: a time is necessary
+      function food(stamps) {
+        return G.parseNutrition(
+          ['Date,Time,Food Name,Energy (kcal),Carbs (g)']
+            .concat(
+              stamps.map(function (s) {
+                return s.replace(' ', ',') + ',Rice,200,40';
+              })
+            )
+            .join('\n')
+        );
+      }
+      T.eq('food log · a late meal and one after midnight prove the order', food(['10/04/2026 23:40', '11/04/2026 00:20']).dayOrderAssumed, null);
+      var ampm = G.parseNutrition('Date,Time,Food Name,Energy (kcal),Carbs (g)\n10/04/2026,11:40 p.m.,Rice,200,40\n11/04/2026,12:20 a.m.,Rice,200,40');
+      T.eq(
+        'food log · a.m. and p.m. cross midnight too, so the meal is on 10 April',
+        JSON.stringify([ampm.dayOrderAssumed, ampm.rowsRead, new Date(ampm.mealMarkers[0].events[0]).toISOString().slice(0, 16)]),
+        '[null,2,"2026-04-10T23:40"]'
+      );
+      var daily = G.parseNutrition(['Date,Energy (kcal),Carbs (g)', '10/04/2026,2000,200', '11/04/2026,2100,210'].join('\n'));
+      T.eq('food log · dates with no time cross no midnight, so the order stays an assumption', (daily.dayOrderAssumed || {}).nStamps, 2);
+    });
     /* GQ-1 (Tern batches 201 and 218) — six GlucoDex items in one unit.
        F1: a file that proved both day orders dropped the `contradictory` flag, so each ambiguous row fell
        to the month/day preference while a row with a day above 12 read as day/month. The slash stamps of
@@ -97152,7 +97506,7 @@
 
       // The QTc read beside it: a night nobody searched is never `clear`
       var q = G.hypoQtcRead;
-      T.eq('no count and a QTc in range → not assessed', q(null, 420, 450, 470, 'M').hypoQtcRisk, 'none');
+      T.eq('no count and a QTc in range → not assessed', q(null, 420, 450, 470, 'M').hypoQtcRisk, null);
       T.ok('…and the note says why', /could not be counted/.test(q(null, 420, 450, 470, 'M').hypoQtcNote), String(q(null, 420, 450, 470, 'M').hypoQtcNote));
       T.eq('…with a null count, not 0', JSON.stringify(q(null, 420, 450, 470, 'M').nNocturnalHypo), 'null');
       T.eq('no count and a long QTc → the QTc alone', q(null, 480, 450, 470, 'M').hypoQtcRisk, 'qtc-only');
@@ -97161,8 +97515,168 @@
       T.ok('CONTROL · a searched night with none and a long QTc says so', /no nocturnal hypos were measured/.test(q([], 480, 450, 470, 'M').hypoQtcNote), '');
       T.eq('CONTROL · a low beside a long QTc is elevated', q([{ min: 52 }], 480, 450, 470, 'M').hypoQtcRisk, 'elevated');
       T.eq('CONTROL · a low beside a QTc in range is hypo-only', q([{ min: 52 }], 420, 450, 470, 'M').hypoQtcRisk, 'hypo-only');
-      T.eq('CONTROL · no QTc reads nothing', JSON.stringify([q([{ min: 52 }], null, 450, 470, 'M').hypoQtcRisk, q([{ min: 52 }], null, 450, 470, 'M').hypoQtcNote]), '["none",null]');
+      T.eq(
+        'no QTc is no answer, and the reason names the QTc',
+        JSON.stringify([q([{ min: 52 }], null, 450, 470, 'M').hypoQtcRisk, q([{ min: 52 }], null, 450, 470, 'M').hypoQtcReason]),
+        '[null,"qtc-absent"]'
+      );
       T.eq('CONTROL · the nadir is the lowest episode', q([{ min: 60 }, { min: 52 }], 480, 450, 470, 'M').minNightGlucose, 52);
+    });
+
+    /* Residue `2026-12-28-three-absent-glucodex-values-read-as-an-answer`: a check that did not run,
+       a wear with no median and a QTc that never came each published a value a reader takes for a
+       finding. Each one is null here, with its reason beside it. */
+    group('GlucoDex — a check that did not run, a wear with no median and an absent QTc are null with a reason', 'glucodex-dsp · glucodex-app · absence · §∅', function (T) {
+      var G = env.GLUDSP;
+      if (!G || typeof G.analyze !== 'function' || !G.sqCensus) {
+        T.skip('GLUDSP.analyze available', 'glucodex-dsp.js is not executed by this lane');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 0, 0, 0);
+      // `wears` = [{ n, level }], 60 min apart inside a wear, 24 h between two wears: a wear of 8 readings is kept and has no median
+      function rec(wears) {
+        var f = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' },
+          t = T0;
+        wears.forEach(function (w) {
+          for (var i = 0; i < w.n; i++) {
+            f.tMs.push(t);
+            f.vMgdl.push(w.level + 8 * Math.sin((2 * Math.PI * i) / 24));
+            t += 3600000;
+          }
+          t += 24 * 3600000;
+        });
+        return f;
+      }
+      var J = JSON.stringify;
+
+      // 1 · THE FLAT CHECK. At one reading in 60 min it does not run, so it has no count.
+      function flat(stepMin) {
+        var f = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' };
+        for (var i = 0; i < 300; i++) {
+          f.tMs.push(T0 + i * stepMin * 60000);
+          f.vMgdl.push(110);
+        }
+        return G.sqCensus(f, stepMin, { detected: false, floor: { saturated: false }, ceiling: { saturated: false } });
+      }
+      var coarse = flat(60),
+        fine = flat(5);
+      T.eq('a flat check that did not run has no run count and no reading count', J([coarse.flatRuns, coarse.flatReadings]), '[null,null]');
+      T.eq('CONTROL · the same 300 equal readings at 5 min are one run of 300', J([fine.flatRuns, fine.flatReadings]), '[1,300]');
+      if (G.signalQuality) {
+        var cell = G.signalQuality({ daily: [], sqCensus: coarse }).channels.cgm.flatline;
+        T.eq('the cell carries the two nulls', J([cell.value, cell.runs, cell.readings]), '[null,null,null]');
+        T.ok('…with the reason beside them', /^cadence-too-coarse/.test(cell.reason || ''), cell.reason);
+      }
+
+      // 2 · LEVELING. A wear under 10 readings has no median, so nothing moves it.
+      var LEV = { levelSessions: true };
+      var mixed = G.analyze(
+        rec([
+          { n: 120, level: 100 },
+          { n: 8, level: 160 },
+          { n: 120, level: 140 }
+        ]),
+        null,
+        LEV
+      );
+      T.eq('ANTI-VACUITY · three wears, and the middle one has no median', J([mixed.nSessions, mixed.sessions[1].median]), '[3,null]');
+      T.eq('the wear with no median has no offset', J(mixed.sessionCorr.offsets[1]), 'null');
+      T.ok('…and the two others keep a signed one', mixed.sessionCorr.offsets[0] > 0 && mixed.sessionCorr.offsets[2] < 0, J(mixed.sessionCorr.offsets));
+      T.eq('…so the record was leveled', mixed.sessionCorr.leveled, true);
+      T.ok('…with a reason that counts the wear left alone', /^no-median: 1 of 3 wears/.test(mixed.sessionCorr.offsetsReason || ''), String(mixed.sessionCorr.offsetsReason));
+      var brief = G.analyze(
+        rec([
+          { n: 8, level: 100 },
+          { n: 8, level: 120 },
+          { n: 8, level: 140 }
+        ]),
+        null,
+        LEV
+      );
+      T.eq(
+        'ANTI-VACUITY · no wear of the short record has a median',
+        J(
+          brief.sessions.map(function (s) {
+            return s.median;
+          })
+        ),
+        '[null,null,null]'
+      );
+      T.eq('a record where no wear moved was not leveled', brief.sessionCorr.leveled, false);
+      T.eq('…and holds no offset', J(brief.sessionCorr.offsets), '[null,null,null]');
+      T.ok('…with the reason', /^no-median: 3 of 3 wears/.test(brief.sessionCorr.offsetsReason || ''), String(brief.sessionCorr.offsetsReason));
+      var whole = G.analyze(
+        rec([
+          { n: 120, level: 100 },
+          { n: 120, level: 140 }
+        ]),
+        null,
+        LEV
+      );
+      T.eq('CONTROL · a record whose wears all have a median gives no reason', J([whole.sessionCorr.leveled, whole.sessionCorr.offsetsReason]), '[true,null]');
+      var level = G.analyze(rec([{ n: 120, level: 100 }]), null, LEV);
+      T.eq('CONTROL · a wear already at the global median keeps a measured 0', J([level.sessionCorr.leveled, level.sessionCorr.offsets]), '[true,[0]]');
+      var drift = G.analyze(
+        rec([
+          { n: 120, level: 100 },
+          { n: 8, level: 160 }
+        ]),
+        null,
+        { deDrift: true }
+      );
+      T.eq('CONTROL · with leveling off no wear is shifted, so 0 is the shift of each', J(drift.sessionCorr.offsets), '[0,0]');
+      T.eq(
+        '…and a wear with no median is no reason there, because no one asked to level it',
+        J([drift.sessions[1].median, drift.sessionCorr.deDrifted, drift.sessionCorr.offsetsReason]),
+        '[null,true,null]'
+      );
+      function corrOf(r) {
+        var x = G.glucoBuildSummaryExport(r, {}),
+          hit = null;
+        Object.keys(x).forEach(function (k) {
+          if (x[k] && x[k].sessionCorrections) hit = x[k].sessionCorrections;
+        });
+        return hit || {};
+      }
+      var xs = corrOf(brief);
+      T.eq('the export carries the refusal', J([xs.leveled, xs.offsetsMgdl]), '[false,[null,null,null]]');
+      T.ok('…and its reason', /^no-median/.test(xs.offsetsReason || ''), J(xs));
+      T.eq('CONTROL · a whole record exports no reason key', J([corrOf(whole).leveled, 'offsetsReason' in corrOf(whole)]), '[true,false]');
+
+      // 3 · THE HYPO AND QTc READ. No QTc is no answer, and neither is a night nobody searched.
+      var q = G.hypoQtcRead,
+        none = q([{ min: 52 }], null, 450, 470, 'M', { reason: null }),
+        noSpan = q(null, 420, 450, 470, 'M', { reason: 'ecg-span-unknown' });
+      T.eq('an absent QTc has no risk word', none.hypoQtcRisk, null);
+      T.eq('…and a reason', none.hypoQtcReason, 'qtc-absent');
+      T.ok('…and a note that says so', /carries no QTc/.test(none.hypoQtcNote || '') && /not assessed/.test(none.hypoQtcNote || ''), String(none.hypoQtcNote));
+      T.eq('…and it keeps the lows it did count', none.nNocturnalHypo, 1);
+      T.eq('an ECG night with no span is named by its own reason', J([noSpan.hypoQtcRisk, noSpan.hypoQtcReason]), '[null,"ecg-span-unknown"]');
+      T.eq('a caller with no scope gets the cadence reason', q(null, 420, 450, 470, 'M').hypoQtcReason, 'hypo-cadence-unmeasured');
+      T.eq('CONTROL · a searched night in range reads clear, with no reason', J([q([], 420, 450, 470, 'M').hypoQtcRisk, q([], 420, 450, 470, 'M').hypoQtcReason]), '["clear",null]');
+      T.eq('CONTROL · a long QTc with no count still answers for the QTc', J([q(null, 480, 450, 470, 'M').hypoQtcRisk, q(null, 480, 450, 470, 'M').hypoQtcReason]), '["qtc-only",null]');
+
+      // 4 · THE PAGE. Private to the app, so it is pinned as source text.
+      var src = (env.sources || {})['glucodex-app.js'] || '';
+      if (!src.trim()) T.skip('glucodex-app.js in env.sources', 'sources not provided in this runner');
+      else {
+        T.eq('each risk word on the page is read through the null-safe key', (src.match(/\}\[(?:m|f\.morph)\.hypoQtcRisk \?\? 'none'\]/g) || []).length, 3);
+        T.eq('…and no lookup takes the bare value', (src.match(/\}\[(?:m|f\.morph)\.hypoQtcRisk\]/g) || []).length, 0);
+        T.ok('an absent risk is neutral in the table, not a warning', src.indexOf("(f.morph.hypoQtcRisk ?? 'none') === 'none' ? 'neutral'") >= 0);
+        T.ok('the wear card counts the wears that leveling left alone', src.indexOf('(sc.offsets || []).filter((o) => o == null).length') >= 0);
+        T.ok('…and never says "Both off" while leveling is on', /nUnleveled\s*\? 'Leveling is on, but no wear carries a median/.test(src));
+        // the sentence itself, run from the source: its total is the wears of the card
+        var part = /\$\{nUnleveled \? (`[^`]*`) : ''\}/.exec(src),
+          said = 'the sentence is not in the source';
+        if (part) {
+          try {
+            said = new Function('nUnleveled', 'ss', 'sc', 'return ' + part[1])(1, mixed.sessions, mixed.sessionCorr);
+          } catch (e) {
+            said = String(e);
+          }
+        }
+        T.eq('…and with 3 wears and 1 without a median it says so', said, ' 1 of 3 wears carry no median, so leveling did not move them.');
+      }
     });
 
     group('GlucoDex GH-2/G4 — a day row names its coverage', 'glucodex-dsp · absence · coverage', function (T) {
@@ -152369,6 +152883,11 @@
             '{"ok":false,"text":"Nothing to use in the nutrition log: 1 row(s) had a date, but no daily total and no meal of 8 g of carbohydrate or more"}'
           );
         });
+        T.eq(
+          'food log · the status line names an assumed day order, after the refused rows',
+          JSON.stringify(stat(pn('Date,Carbs (g)\n04/05/2026,45\nsoon,45'))),
+          '{"ok":true,"text":"✅ 1-day daily summary · 1 row(s) refused: the date or the time could not be read · dates assumed month/day: the file does not prove the order"}'
+        );
         T.eq('food log control · a clean daily log names no refusal', JSON.stringify(stat(pn('Date,Carbs (g)\n2026-07-13,45'))), '{"ok":true,"text":"✅ 1-day daily summary"}');
         var zeroAdded = pn('Date,Energy (kcal),Carbs (g),Added Sugar (g)\n2026-07-13,2100,200,0\n2026-07-14,1950,180,');
         T.eq('F2 · a MEASURED 0 g added sugar answers 0, never null (a day with no added sugar is a real reading)', JSON.stringify(zeroAdded.daily[0].added), '0');
