@@ -247,7 +247,11 @@ def test_run_shadow_hands_every_seam_its_own_argument_and_the_detector_its_inter
         seen["rpc_id"] = rpc_id
         return {"FGState": "Therapy", "MachineMetrics": {"LastTherapyUseDateTime": "2026-08-24T21:00:00Z"}}
 
+    ticks = iter(range(5))
+
     async def sleep(interval):
+        # The answers here never run out, so a fault in the count of the polls would loop for ever.
+        assert next(ticks, None) is not None, "the run did not stop at its count"
         seen["slept"] = interval
 
     def make_writer(path):
