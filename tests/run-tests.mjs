@@ -1004,6 +1004,7 @@ function readSources() {
     'night-seal.js',
     'glucodex-render.js',
     'glucodex-app.js',
+    'glucodex-fusion.js',
     'cpapdex-render.js',
     'pulsedex-overview.js',
     /* The four display files of the badge guard that a built page alone brought in (2026-12-28, board
@@ -1243,7 +1244,7 @@ async function readComputeHashProbe() {
     base: await of(mk('compute(1)', 'paint(1)')),
     render: await of(mk('compute(1)', 'paint(2)')), // display-only edit
     dsp: await of(mk('compute(2)', 'paint(1)')), // compute-path edit
-    appBuilds: { pulsedex: await ofApp('pulsedex-app.js'), ecgdex: await ofApp('ecgdex-app.js'), glucodex: await ofApp('glucodex-app.js') }
+    appBuilds: { pulsedex: await ofApp('pulsedex-app.js'), ecgdex: await ofApp('ecgdex-app.js'), glucodex: await ofApp('glucodex-app.js'), glucofusion: await ofApp('glucodex-fusion.js') }
   };
 }
 

@@ -1339,12 +1339,14 @@
 
     group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['glucodex-app.js'] || '';
-      if (src.length < 1000) {
-        T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+      var fusionSrc = (env.sources || {})['glucodex-fusion.js'] || '';
+      if (src.length < 1000 || fusionSrc.length < 1000) {
+        T.skip('glucodex-app.js and glucodex-fusion.js readable', 'env.sources entry missing in this lane');
         return;
       }
       var INIT = "if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);\n  else init();";
-      var body = src
+      // the app imports the fusion module, so its text stands first here, as in the built page
+      var body = (fusionSrc.replace(/^export const /gm, 'var ') + '\n' + src)
         .split('\n')
         .filter(function (l) {
           return !/^\s*import\s/.test(l);
@@ -1358,7 +1360,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderPatterns: renderPatterns, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderPatterns: renderPatterns, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: GLUFUSION.ecgNightSpan, ecgNightHypos: GLUFUSION.ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
       );
 
       var els = {};
@@ -23562,7 +23564,7 @@
          `tMs` that is midnight in the VIEWER's zone, so the obvious next edit would have made the
          "same calendar night?" verdict differ by whole hours between two readers of one export, while
          the date printed beside it stays UTC. The dead value is deleted; these legs hold the file. */
-      var gsrc = SRC['glucodex-app.js'] || '';
+      var gsrc = SRC['glucodex-app.js'] ? SRC['glucodex-app.js'] + '\n' + (SRC['glucodex-fusion.js'] || '') : '';
       T.ok('glucodex-app.js is readable in this lane', !!gsrc, 'not in env.sources — list it in BOTH LANES');
       if (gsrc) {
         var gc = stripC(gsrc);
@@ -103797,7 +103799,7 @@
         ]);
         T.eq('an old export has no such key, and only then the export is the cause', why({}), [null, 'the ECG export has no chance level for the phase lock']);
       }
-      var g = (env.sources || {})['glucodex-app.js'] || '';
+      var g = ((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || '');
       T.ok('control: the GlucoDex source is here', g.indexOf('function computeFusion(') > 0);
       T.ok('GlucoDex reads the coupling strength from no export', !/\.couplingStrength|couplingRisk/.test(g));
       var o = (env.sources || {})['oxydex-fusion.js'] || '';
@@ -150896,6 +150898,8 @@
           paC.before.m !== paC.after.m && paC.before.c === paC.after.c,
           paC.before.c + ' vs ' + paC.after.c
         );
+        var pf = probe.appBuilds.glucofusion;
+        T.ok('self-test · an edit in glucodex-fusion.js MOVES computeHash (the JSON export holds its results)', pf.before.c !== pf.after.c, pf.before.c + ' → ' + pf.after.c);
       }
       if (!MG || typeof MG.isComputeAsset !== 'function') {
         T.skip('§1 · the compute closure is inspectable', 'ManifestGate not co-loaded');
@@ -150947,6 +150951,29 @@
         /* The `-app.js` entries are names for the same reason. The source legs below hold the two facts
            that keep pulsedex-app.js and ecgdex-app.js in the closure. If one goes red, the app gave its
            part to the DSP, and the entry can come back deliberately. */
+        /* GlucoDex keeps its app on the list, so the part of the app that computes for the export has its own
+           file (board #31099). The leg reads the script list of the page, as the bundle does, and it holds
+           the function out of the app: a copy there would be blind again. */
+        var gPage = (env.srcHtml || {})['GlucoDex.src.html'] || '';
+        if (!gPage) T.skip('app closure · the GlucoDex page loads its fusion file', 'GlucoDex.src.html not in env.srcHtml');
+        else {
+          var gList = (gPage.match(/<script[^>]* src="[^"]+"/g) || []).map(function (t) {
+            return t.replace(/^.* src="|"$/g, '');
+          });
+          T.ok('app closure · CONTROL · the script list of the GlucoDex page is read', gList.indexOf('glucodex-dsp.js') >= 0 && gList.indexOf('glucodex-app.js') >= 0, gList.join(' '));
+          T.ok(
+            'app closure · glucodex-fusion.js is in the closure list of the GlucoDex page',
+            gList.filter(MG.isComputeAsset).indexOf('glucodex-fusion.js') >= 0,
+            gList.filter(MG.isComputeAsset).join(' ')
+          );
+        }
+        var gApp = S14['glucodex-app.js'],
+          gFus = S14['glucodex-fusion.js'];
+        if (typeof gApp !== 'string' || typeof gFus !== 'string') T.skip('app closure · computeFusion has one home', 'glucodex-app.js / glucodex-fusion.js not in env.sources');
+        else {
+          T.ok('app closure · glucodex-fusion.js defines computeFusion', /\bfunction computeFusion\(/.test(gFus));
+          T.ok('app closure · glucodex-app.js imports it and holds no copy', !/\bfunction computeFusion\(/.test(gApp) && /import \{ GLUFUSION \} from '\.\/glucodex-fusion\.js'/.test(gApp));
+        }
         T.ok('app closure · an app that is not on the list fails CLOSED', MG.isComputeAsset('newdex-app.js'));
         [
           ['pulsedex-app.js', /\blastResult = \{/, /\bpdBuildNodeExport\(lastResult\b/, 'it builds the result that pdBuildNodeExport receives'],
@@ -156233,7 +156260,7 @@
          because the ∅ comment explaining the defect QUOTES `r.mage || 50` verbatim — a source scan
          that counts comment text reports the defect it just documented. Every assertion below reads
          a comment-stripped copy. */
-      var app = ((env.sources || {})['glucodex-app.js'] || '')
+      var app = (((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || ''))
         .split('\n')
         .filter(function (ln) {
           var t = ln.trim();
@@ -156267,9 +156294,9 @@
        idiom used at glucodex-app.js:931 would admit two of the very shapes this rejects. Only
        `Number.isFinite` refuses them, and only an execution demonstrates the difference. */
     group('a QTc trend point with no usable time is dropped, not placed at t0', 'glucodex-app · qtc-trend · ∅', function (T) {
-      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var src = (env.sources || {})['glucodex-fusion.js'] || '';
       if (!src.trim()) {
-        T.skip('glucodex-app.js source', 'sources not provided in this runner');
+        T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
         return;
       }
       var start = src.indexOf('for (const pt of trend) {');
@@ -156334,9 +156361,9 @@
        Executed over the SHIPPED function rather than scanned, for the reason the neighbouring groups
        record: a comment quoting the defect defeats a text gate, and this comment quotes it. */
     group('an epoch with no usable time is left out of the lnRMSSD regression', 'glucodex-app · lnrmssd · ∅', function (T) {
-      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var src = (env.sources || {})['glucodex-fusion.js'] || '';
       if (!src.trim()) {
-        T.skip('glucodex-app.js source', 'sources not provided in this runner');
+        T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
         return;
       }
       /* 2026-12-25 · the fallback is now `lnRmssdSdSlope`: the trend of the SD of ln RMSSD in each
@@ -156737,11 +156764,11 @@
         });
         T.ok('no build flag reaches the page', guide.indexOf('_m:true') < 0);
         /* The QTc and excursion limits live in code, not in the band table, so each is read from its source. */
-        var qs = /const qtcBorderline = sex === 'F' \? (\d+) : (\d+),\s*qtcLong = sex === 'F' \? (\d+) : (\d+);/.exec((env.sources || {})['glucodex-app.js'] || '');
+        var qs = /const qtcBorderline = sex === 'F' \? (\d+) : (\d+),\s*qtcLong = sex === 'F' \? (\d+) : (\d+);/.exec((env.sources || {})['glucodex-fusion.js'] || '');
         var qAt = guide.indexOf('class="ma">QTc (ECGDex)<');
         var qCard = qAt < 0 ? '' : guide.slice(qAt, guide.indexOf('</table>', qAt));
         var qg = /<tr class="wn"><td>&gt;&#x202F;(\d+) to (\d+)<\/td><td>&gt;&#x202F;(\d+) to (\d+)<\/td>/.exec(qCard);
-        if (!(env.sources || {})['glucodex-app.js']) T.skip('glucodex-app.js readable for the QTc limits', 'env.sources entry missing in this lane');
+        if (!(env.sources || {})['glucodex-fusion.js']) T.skip('glucodex-fusion.js readable for the QTc limits', 'env.sources entry missing in this lane');
         else T.eq('the guide prints the QTc limits of the app, male then female', qg && [+qg[1], +qg[2], +qg[3], +qg[4]], qs && [+qs[2], +qs[4], +qs[1], +qs[3]]);
         var dsrc = (env.sources || {})['glucodex-dsp.js'] || '';
         var es = /rise >= (\d+) && rate >= ([\d.]+) && c\.gV\[i\] < (\d+)/.exec(dsrc);
@@ -214751,10 +214778,10 @@
         T.ok(c[0] + ' carries the ' + c[2] + ' grade', E.badgeForLabel(c[0], false).indexOf('ev-' + c[2]) >= 0, E.badgeForLabel(c[0], false));
       });
       /* The GlucoDex page draws the same figure from an ECGDex export (Tern #25780, the open part of F2). */
-      var gsrc = (env.sources || {})['glucodex-app.js'] || '';
+      var gsrc = ((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || '');
       var gAt = gsrc.indexOf('if (twa != null)'),
         gPill = gsrc.indexOf('const twaPill = ');
-      if (!gsrc) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+      if (!gsrc.trim()) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
       else {
         T.ok('CONTROL · GlucoDex · both sites are found', gAt >= 0 && gPill >= 0);
         var gNum = gsrc.slice(gsrc.indexOf('const num = (name, v) =>'), gsrc.indexOf('\n    };', gsrc.indexOf('const num = (name, v) =>')) + 7);
@@ -235066,7 +235093,7 @@
        while the glucose terms describe the full record. A3: a fall printed `+-10`. Four more points
        printed mg/dL numbers in mmol/L mode, or gave an absent value the worst colour or a 0. */
     group('GlucoDex fusion — the fallback slope is the slope of the window SD, and the words match the values', 'glucodex-app · glucodex-render · fusion · ∅', function (T) {
-      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var src = ((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || '');
       var GU = env.GLUUI;
       if (!src.trim()) T.skip('glucodex-app.js source', 'sources not provided in this runner');
       else {
@@ -235311,7 +235338,7 @@
       }
 
       /* The page text. Node lane only: `glucodexAppSource` is a run-tests.mjs seam. */
-      var app = env.glucodexAppSource;
+      var app = env.glucodexAppSource && env.glucodexAppSource + '\n' + (env.sources['glucodex-fusion.js'] || '');
       if (typeof app === 'string' && app.length > 1000) {
         T.ok('CONTROL · the app source still computes the fusion', app.indexOf('glucose_autonomic_correlation') > 0);
         T.ok(

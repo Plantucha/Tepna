@@ -298,7 +298,7 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
     closes all seven group skips and the four delegation skips together. */
  'analysis-stats.js','hrvdex-render.js',/* hrvdex-chartbadges.js — BOTH LANES OR NEITHER, listed here with readSources()'s own entry. The `hrvdex · chartbadges · ABSENCE-SURVEY` group runs this text in a `new Function` realm, so TEXT is all it needs and the group runs in this lane instead of skipping. */'hrvdex-chartbadges.js','hrvdex-chart.js','pat-gate.js','pat-align.js','consensus-dissent.js','trio-reference.js','tools/oracle-ecg-firmware-rr.mjs','manifest-gate.js','tools/build.mjs','tools/verify-fixtures.mjs','tools/regen-goldens.mjs','tools/regen-goldens-core.mjs','tools/regen-oxydex-goldens.mjs','tools/regen-ecgdex-goldens.mjs','tools/regen-ppgdex-goldens.mjs','tools/regen-pulsedex-goldens.mjs','tools/regen-hrvdex-goldens.mjs','tools/regen-glucodex-goldens.mjs','tools/regen-cpap-goldens.mjs','tools/regen-motiondex-goldens.mjs','signal-orchestrate.js','dex-ingest.js',
   'muse-frame.js','edf-writer.js','cpapdex-dsp.js','cpapdex-cross.js','cpapdex-edf.js','cpapdex-app.js','index.html','cpapdex-fusion.js','ecgdex-morph.js','ppgdex-morph.js','export-schema.js','dex-export.js',
-  'ganglior-provenance.js','signal-frame.js','measurement-block.js','verdict.js','night-seal.js','glucodex-render.js','glucodex-app.js',
+  'ganglior-provenance.js','signal-frame.js','measurement-block.js','verdict.js','night-seal.js','glucodex-render.js','glucodex-app.js','glucodex-fusion.js',
   'cpapdex-render.js','pulsedex-overview.js','ecgdex-profile.js','glucodex-profile.js','ppgdex-profile.js',
  // motiondex-dsp.js is EVAL'd into the realm above (line ~239) but its TEXT was never in env.sources,
  // so every source-mirror assertion about MotionDex silently had nothing to read in this lane. The
@@ -984,7 +984,7 @@ async function main(){
         base: await of(mk('compute(1)', 'paint(1)')),
         render: await of(mk('compute(1)', 'paint(2)')), // display-only edit
         dsp: await of(mk('compute(2)', 'paint(1)')), // compute-path edit
-        appBuilds: { pulsedex: await ofApp('pulsedex-app.js'), ecgdex: await ofApp('ecgdex-app.js'), glucodex: await ofApp('glucodex-app.js') }
+        appBuilds: { pulsedex: await ofApp('pulsedex-app.js'), ecgdex: await ofApp('ecgdex-app.js'), glucodex: await ofApp('glucodex-app.js'), glucofusion: await ofApp('glucodex-fusion.js') }
       };
     }
   } catch(e) { /* probe unavailable → group skips */ }
