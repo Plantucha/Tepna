@@ -81236,6 +81236,7 @@
         },
         /* The QTc grade and the correction cause are pure, so this page reads the real ones. */
         qtcSev: (env.ECGUI || {}).qtcSev,
+        prSev: (env.ECGUI || {}).prSev,
         qtcShortNote: (env.ECGUI || {}).qtcShortNote,
         correctionCause: (env.ECGUI || {}).correctionCause,
         medianBeatChart: function () {
@@ -136850,6 +136851,24 @@
         arm('no agreement object', null);
       }
     );
+
+    group('ECGDex — the PR interval warns above 200 ms on both pages', 'ecgdex-render · ecgdex-app · pr interval · §∅', function (T) {
+      var U = env.ECGUI;
+      if (!U || typeof U.prSev !== 'function') {
+        T.skip('ECGUI.prSev available', 'not loaded');
+        return;
+      }
+      T.eq('200 is in the range and 201 is not', [U.prSev(200), U.prSev(201)].join(), 'ok,warn');
+      T.eq('120 is in the range and 119 is not', [U.prSev(120), U.prSev(119)].join(), 'ok,warn');
+      T.eq('an absent PR has no grade', [U.prSev(null), U.prSev(undefined), U.prSev(NaN)].join(), 'neutral,neutral,neutral');
+      var app = (env.sources || {})['ecgdex-app.js'];
+      if (!app) {
+        T.skip('ecgdex-app.js source', 'sources not provided in this runner');
+        return;
+      }
+      T.eq('both tables take the grade from that function', (app.match(/UI\.prSev\([dD]\.pr\)/g) || []).length, 2);
+      T.ok('…and neither holds a limit of its own', !/\b[dD]\.pr\s*[<>]/.test(app));
+    });
 
     group('ECGDex — a short QTc and a high correction rate each say why (residue 2026-12-01)', 'ecgdex-render · qtc · §∅', function (T) {
       var U = env.ECGUI;

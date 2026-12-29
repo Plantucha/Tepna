@@ -1667,7 +1667,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const qtcRange = qtcLim.range.replaceAll('>', '&gt;');
     const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, qtcLim.warn, qtcLim.bad);
     const qrsSev = !delinOK || d.qrsDur == null ? 'neutral' : d.qrsDur > 120 ? 'bad' : d.qrsDur > 110 ? 'warn' : 'ok';
-    const prSev = !delinOK || d.pr == null ? 'neutral' : d.pr > 220 ? 'warn' : d.pr < 120 ? 'warn' : 'ok';
+    const prSev = !delinOK ? 'neutral' : UI.prSev(d.pr);
     const afColor = { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af.verdict];
     const afLabel = { 'no-af': 'Clear', 'occasional-irregular': 'Watch: occasional irregularity', 'possible-af': 'Flag: possible AF, confirm with a 12-lead ECG', insufficient: 'Insufficient' }[
       af.verdict
@@ -2780,14 +2780,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     noGreen(UI.qtcSev(D.qtcFrid, UI.qtcLimits(r.profile).warn, UI.qtcLimits(r.profile).bad)),
                     'Less rate-biased' + UI.qtcLimits(r.profile).note + UI.qtcShortNote(D.qtcFrid) + qtWhyNote(D)
                   ],
-                  [
-                    'PR interval',
-                    D.pr == null ? '—' : D.pr,
-                    'ms',
-                    '120–200',
-                    D.pr == null ? 'neutral' : D.pr > 200 || D.pr < 120 ? 'warn' : 'neutral',
-                    D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'
-                  ],
+                  ['PR interval', D.pr == null ? '—' : D.pr, 'ms', '120–200', noGreen(UI.prSev(D.pr)), D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'],
                   ['ST level', D.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline'],
                   ['R amplitude', D.Ramp, 'µV', '—', 'neutral', 'Median-beat R height' + mainWaveNote(r)],
                   ['T amplitude', D.Tamp, 'µV', '—', 'neutral', 'Median-beat T height']

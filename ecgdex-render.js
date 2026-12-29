@@ -1577,6 +1577,14 @@ window.evBadge = evBadge;
     if (badOver != null && v > badOver) return 'bad';
     return v > warnOver || v <= QTC_SHORT_MS ? 'warn' : 'ok';
   }
+  /* THE PR RANGE IS 120-200 ms ON EACH SURFACE. One table printed that range and warned only above 220.
+     A PR above 200 ms is the conventional limit for first-degree atrioventricular block (Cheng S et al.,
+     JAMA 2009;301(24):2571, doi:10.1001/jama.2009.888), measured from the start of the P wave to the
+     QRS in one lead, as here. 200 itself is in the range. An absent value has no grade. */
+  function prSev(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return 'neutral';
+    return v > 200 || v < 120 ? 'warn' : 'ok';
+  }
   /* ONE PAIR OF QTc LIMITS PER SEX, FOR BOTH FORMULAS. The page printed 450 for men and 460 for women
      and graded every person at 450 and 470. The Fridericia value warned only above 460 and was never
      `bad`. These are the pairs that GlucoDex reads (`glucodex-app.js`, qtcBorderline and qtcLong). A
@@ -1865,6 +1873,7 @@ window.evBadge = evBadge;
     postureHeadline,
     postureShares,
     qtcSev,
+    prSev,
     qtcLimits,
     qtcShortNote,
     correctionCause,
