@@ -728,6 +728,18 @@ def test_a_clocked_file_of_a_stream_nobody_configured_still_sets_the_window(tmp_
     assert out["devices"][0]["streams"]["ecg"]["coverage_pct"] == 25.0
 
 
+def test_a_file_without_a_start_does_not_hide_the_length_of_the_next_file(tmp_path):
+    """The first file of the session states no start. The second one still sets the end of the window."""
+    first = _capture_file(tmp_path, "20260710215900", "ecg", 130, 130)
+    p = _capture_file(tmp_path, "20260710220000", "acc", 50 * 240, 50)
+    start = dt.datetime(2026, 7, 10, 22).timestamp()
+    _os.utime(first, (start - 10, start - 10))
+    first.rename(tmp_path / "Polar_H10_02849638_ECG.txt")
+    _os.utime(p, (start + 30, start + 30))
+    out = _build(str(tmp_path), [_dev(["ecg"])], buckets=4)
+    assert round(out["t1"] - out["t0"]) == 250
+
+
 def test_two_overlapping_files_count_each_bucket_second_once():
     """Two files of one stream that hold the same 40 % of a bucket hold 40 % of it, not 80 %."""
     twice = [(0.0, 4.0), (0.0, 4.0)]
@@ -782,6 +794,7 @@ def test_a_night_that_recorded_nothing_still_renders_from_the_sidecar(tmp_path):
     )
     out = timeline.build(str(tmp_path), [_dev([])], buckets=12)
     assert round(out["t1"] - out["t0"]) == 4 * 3600
+    assert out["t0"] == 1783645200.0, "with no known offset the stamp is kept as it was written"
     assert [r for r in out["devices"][0]["rssi"] if r is not None]
 
 
@@ -1237,3 +1250,67 @@ def test_a_file_that_cannot_be_read_is_named_and_the_next_one_is_read(tmp_path, 
     got = timeline.read_link_samples(_link_file(tmp_path, _LINK_ROW, name="b_LINK.csv"))
     assert len(got["AA"]) == 1
     assert _one_warning(caplog) == f"timeline: {bad} is unreadable, so its samples are missing from the link history"
+
+
+def test_a_device_with_no_id_has_no_coverage_figure_and_says_why(tmp_path):
+    """No filename can name such a device, so nobody looked for its files: 0 % would be a measurement
+    that no one made. The control beside it HAS an id and no file, and its 0 % is a true zero."""
+    _capture_file(tmp_path, "20260726230000", "ecg", 130 * 600, 130)
+    nameless = [_dev(["ecg"], did=None), _dev(["ecg"], did="  ")]
+    out = _build(str(tmp_path), [*nameless, _dev(["ecg"], did="09999999"), _dev(["ecg"])], buckets=12)
+    got = [[d["streams"]["ecg"][k] for k in ("coverage_pct", "covered_sec", "coverage_reason")] for d in out["devices"]]
+    assert got == [[None, None, "no-device-id"]] * 2 + [[0.0, 0, None], [100.0, 600, None]]
+    # With no writer offset either, the id is the reason to name: the offset would not have helped it.
+    unframed = timeline.build(str(tmp_path), nameless[:1], buckets=12)["devices"][0]["streams"]["ecg"]
+    assert unframed["coverage_reason"] == "no-device-id", unframed
+
+
+def test_a_past_id_alone_is_enough_to_find_the_files(tmp_path):
+    """The rule asks for any id the files can carry, so a device known by an alias keeps its figure."""
+    _capture_file(tmp_path, "20260726230000", "ecg", 130 * 600, 130)
+    dev = {**_dev(["ecg"], did=None), "device_id_aliases": ["02849638"]}
+    st = _build(str(tmp_path), [dev], buckets=12)["devices"][0]["streams"]["ecg"]
+    assert (st["coverage_pct"], st["coverage_reason"]) == (100.0, None), st
+
+
+def test_two_link_samples_of_one_millisecond_do_not_stop_the_sort(tmp_path):
+    """One of the two rows has no RSSI. A sort on the whole sample compares None with a number and
+    raises; on the time alone the rows of one instant keep the order in which they were written."""
+    row = "2026-07-26T01:00:00.000;H10;1;{};80;;;1;AA\n"
+    early = "2026-07-26T00:59:00.000;H10;1;-60;80;;;1;AA\n"
+    _link_csv(tmp_path, [row.format("-70"), row.format(""), early])
+    got = timeline.read_link_samples(str(tmp_path))["AA"]
+    assert [(c, r) for _, c, r in got] == [(1, -60.0), (1, -70.0), (1, None)]
+    assert got[0][0] == got[1][0] - 60
+
+    link = {"AA": [(5.0, 1, -70.0)], "H10": [(5.0, 1, None), (4.0, 0, None)]}
+    assert timeline.merge_link_samples(link, ["AA", "H10"]) == [(4.0, 0, None), (5.0, 1, -70.0), (5.0, 1, None)]
+
+
+def test_a_link_story_shorter_than_the_strip_leaves_the_rest_as_it_is():
+    assert timeline.apply_link_states(["idle", "gap"], [0], []) == ["nosignal", "gap"]
+    assert timeline.apply_link_states(["idle", "gap"], [], [True]) == ["wedged", "gap"]
+
+
+def test_an_empty_key_and_a_repeated_key_do_not_end_the_merge():
+    link = {"AA": [(1.0, 1, None)], "H10": [(2.0, 1, None)]}
+    assert timeline.merge_link_samples(link, ["", "AA", "AA", "H10"]) == [(1.0, 1, None), (2.0, 1, None)]
+
+
+def test_a_row_that_gives_no_sample_does_not_end_the_file(tmp_path):
+    """A short row, a row whose stamp cannot be read, and then a good row."""
+    rows = ["2026-08-20T23:00:00;Ring", _LINK_ROW.replace("2026-08-20", "2026-13-20"), _LINK_ROW]
+    assert [r for _t, _c, r in timeline.read_link_samples(_link_file(tmp_path, *rows))["AA"]] == [-60]
+
+
+def test_a_signal_strength_that_is_no_number_is_absent(tmp_path):
+    got = timeline.read_link_samples(_link_file(tmp_path, _LINK_ROW.replace("-60", "weak")))
+    assert [r for _t, _c, r in got["AA"]] == [None]
+
+
+def test_a_folder_whose_only_file_states_no_start_still_gives_a_timeline(tmp_path):
+    p = _capture_file(tmp_path, "20260710220000", "ecg", 130, 130)
+    p.rename(tmp_path / "Polar_H10_02849638_ECG.txt")
+    assert [f["session"] for f in timeline._data_files(str(tmp_path))] == [None], "the case under test"
+    out = _build(str(tmp_path), [_dev(["ecg"], rates={"ecg": 130})], buckets=4)
+    assert set(out["devices"][0]["streams"]) == {"ecg"}

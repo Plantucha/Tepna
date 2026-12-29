@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+from fractions import Fraction
 
 #: `_RunSidecar.close` writes this line once per writer, last. A resumed file holds one per episode.
 _CLOSE = re.compile(rb"^# runs=\d+ errors=(\d+) examined=(\d+) channels=(\d+)$")
@@ -31,6 +32,10 @@ def fault(path: str, rows: int | None) -> str | None:
         resumed carries a close line, and only the count shows the episode that has none. M reads
         `unknown` when `rows` is None: the rows of the stream could not be counted.
 
+    Each episode states its own channel count, so the rows it accounts for are its own `examined / channels`.
+    Where two episodes differ in that count, no one product is the count owed, and the fault is stated in
+    rows: `errors=E rows=R of N`. An episode that was fed nothing reports 0 channels and accounts for no row.
+
     Measured on the mirror, nights 2026-11-20 to 2026-12-22: 354 stream/sidecar pairs of the streams the
     night check reads, 0 without a close line and 0 where the counts differ."""
     if not os.path.exists(path):
@@ -39,9 +44,13 @@ def fault(path: str, rows: int | None) -> str | None:
     if not found:
         return "no-close-line"
     errors, examined = sum(c[0] for c in found), sum(c[1] for c in found)
-    owed = None if rows is None else rows * max(c[2] for c in found)
-    if not errors and examined == owed:
+    seen = sum(Fraction(c[1], c[2] or 1) for c in found)
+    if not errors and seen == rows:
         return None
+    counts = {c[2] for c in found if c[2]} or {1}
+    if len(counts) > 1:
+        return f"errors={errors} rows={seen} of {'unknown' if rows is None else rows}"
+    owed = None if rows is None else rows * max(counts)
     return f"errors={errors} examined={examined} of {'unknown' if owed is None else owed}"
 
 
