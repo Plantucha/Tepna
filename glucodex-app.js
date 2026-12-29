@@ -357,7 +357,7 @@ import './glucodex-profile.js';
       modd: read(spread, 'modd'),
       adrr: read(spread, 'adrr'),
       // `present: false` is a measured answer: the median rise is under the limit of the app
-      dawn: dawn && dawn.present === false ? { v: 'none', why: null, sub: 'under 20 mg/dL' } : rise.why ? rise : { v: '+' + rise.v, why: null }
+      dawn: dawn && dawn.present === false ? { v: 'none', why: null, sub: 'the median rise is under 20 mg/dL' } : rise.why ? rise : { v: '+' + rise.v, why: null }
     };
   }
   function glucoReviewView(review) {

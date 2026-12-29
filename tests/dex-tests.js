@@ -2097,7 +2097,7 @@
         };
         T.eq(c[0] + ' · a value that the file does not hold is a dash with that reason, and one absent part is no 0', four(rvEdit(c[1], c[2])), [NOT_IN, NOT_IN, NOT_IN, NOT_IN]);
         T.eq(c[0] + ' · a value that the file holds as null is a dash that says not measured', four(rvEdit(c[1], c[3])), [NOT_MEAS, NOT_MEAS, NOT_MEAS, NOT_MEAS]);
-        T.eq(c[0] + ' · a measured morning with no rise says none, not a dash', rvEdit(c[1], c[4])['Dawn rise'], ['none', 'under 20 mg/dL']);
+        T.eq(c[0] + ' · a measured morning with no rise says none, not a dash', rvEdit(c[1], c[4])['Dawn rise'], ['none', 'the median rise is under 20 mg/dL']);
       });
       T.eq(
         'an export that holds only events gives nine dashes, each with the reason',
@@ -61202,7 +61202,7 @@
           /* A KPI row `[label, value, unit]` is escaped where the row renders (`esc(k[1])`), so it is exempt. */
           return /^\s*nv\([^)]*\)\s*\+\s*$/.test(l) || (/\+\s*nv\(/.test(l) && !/^\s*\[/.test(l));
         });
-        T.ok(c[0] + ' · defines the review nv() helper', /var nv = function \(v, d\)/.test(text), 'nv() not found; the prose check examined nothing');
+        T.ok(c[0] + ' · defines the review nv() helper', /var nv = function \((?:v, d|f)\)/.test(text), 'nv() not found; the prose check examined nothing');
         T.ok(c[0] + ' · no prose or table site concatenates nv() unescaped', rawNv.length === 0, rawNv.join(' | '));
       });
       var hrv = src['hrvdex-app.js'] || '';
@@ -214757,13 +214757,15 @@
       if (!gsrc) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
       else {
         T.ok('CONTROL · GlucoDex · both sites are found', gAt >= 0 && gPill >= 0);
-        var gRead = new Function('twa', 'mo', 'var morph = {};' + gsrc.slice(gAt, gsrc.indexOf('morph.trendAvailable', gAt)) + 'return morph.twa;');
+        var gNum = gsrc.slice(gsrc.indexOf('const num = (name, v) =>'), gsrc.indexOf('\n    };', gsrc.indexOf('const num = (name, v) =>')) + 7);
+        T.ok('CONTROL · GlucoDex · the number check of the fusion is found', gNum.indexOf('const num = (name, v) =>') === 0 && gNum.length < 900, gNum.slice(0, 80));
+        var gRead = new Function('twa', 'mo', 'var morph = {}, notNumbers = [];' + gNum + gsrc.slice(gAt, gsrc.indexOf('morph.trendAvailable', gAt)) + 'return morph.twa;');
         var gTwa = gRead(60, { tWaveAlternans: { uv: 60, controlUv: 41 } });
         T.eq('GlucoDex · the noise control of the export is carried', gTwa.controlUv, 41);
         T.eq('GlucoDex · an older export has no control, and that reads null', [gRead(60, { tWaveAlternans: { uv: 60 } }).controlUv, gRead(60, {}).controlUv], [null, null]);
         T.eq('GlucoDex · a control of 0 µV is a value', gRead(60, { tWaveAlternans: { controlUv: 0 } }).controlUv, 0);
         T.eq('GlucoDex · 60 µV is carried, and the node judges nothing', [gTwa.uv, gTwa.abnormal, /flags|instability/.test(gTwa.note)], [60, null, false]);
-        var gDraw = new Function('tw', 'UI', gsrc.slice(gPill, gsrc.indexOf("'';", gPill) + 3) + 'return twaPill;');
+        var gDraw = new Function('tw', 'UI', 'var NOT_A_NUMBER = "", isBad = function () { return false; }, badPill = String;' + gsrc.slice(gPill, gsrc.indexOf("'';", gPill) + 3) + 'return twaPill;');
         var gUi = { COLORS: { red: 'red', green: 'green' } };
         T.eq(
           'GlucoDex · the pill has the figure and its control, no colour and no verdict word',
