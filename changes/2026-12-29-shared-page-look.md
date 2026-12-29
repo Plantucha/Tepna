@@ -12,3 +12,5 @@ The look of ECGDex is now in shared files. The other apps can take the same fram
 `dex-parts-render.js` draws the number card and the line chart. `dex-timeline-render.js` draws the night on one time axis. `dex-ui-render.js` names no app: the page gives each word and each page name.
 
 Each line chart and each lane of the time line now has a name for a screen reader. Hatching marks each stretch with no value, and its reason stands beside it.
+
+A value outside the scale of a lane stays at the edge, and a mark there tells how far it went. A stretch whose cause the page does not know says "no reason given".

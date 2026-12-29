@@ -181,6 +181,8 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [dat
 .acc-stat-l, .acc-zone-seg, .acc-zone-legend, .acc-bout-tbl th { font-size: 11px; }
 #kpiQuality span[style*="9.5px"], #qualitySection span[style*="9.5px"] { font-size: var(--ws-small, 11px) !important; }
 body.light #heroTop span[style*="--text3"] { color: #465a70 !important; }
+body.light [id*="hip"] span { color: #465a70 !important; }
+body.light main > button { color: var(--red) !important; }
 
 /* The half-width chart, whose own label size falls under 11 px on a wide screen. */
 #medianBeatBody svg text { font-size: 14.4px; }

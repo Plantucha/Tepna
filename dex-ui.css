@@ -296,6 +296,10 @@ a.tl-name:hover { color: var(--text); }
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 .tl-bar.low.key { position: static; display: inline-block; width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; }
+/* The line leaves the scale here: it stays at the edge, and the mark tells where. */
+.tl-cut { position: absolute; z-index: 1; height: 3px; min-width: 3px; background: var(--amber); }
+.tl-cut.top { top: 0; }
+.tl-cut.bottom { bottom: 0; }
 .tl-hatch.key { position: relative; display: inline-block; width: 26px; height: 11px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--border2); }
 .tl-cur { position: absolute; z-index: 3; top: -4px; bottom: 0; left: calc(var(--lw) + (100% - var(--lw)) * var(--f)); width: 0; border-left: 2px solid var(--blue); margin-left: -1px; pointer-events: none; }
 .tl-cur b { position: absolute; bottom: 100%; left: 0; transform: translateX(calc(-100% * var(--f))); padding: 2px 7px; border-radius: 9px; background: var(--blue); color: var(--on-action); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -453,8 +457,8 @@ body.light .privacy-card a, body.light .dxl a, body.light a:not([class]) { color
 body.light #dexProfilePanel button:not(.ut) { color: var(--red); }
 body.light .loaded-card { color: #465a70 !important; }
 body.light #dex-forget-btn { color: #a3182c !important; border-color: #a3182c80 !important; }
-body.light .loaded-card, body.light main > span, body.light [id*="hip"] span { color: #465a70 !important; }
-body.light main > button, body.light button[style*="#"] { color: var(--red) !important; }
+body.light .loaded-card, body.light main > span { color: #465a70 !important; }
+body.light button[style*="#"] { color: var(--red) !important; }
 body.light #exportBar .eb-json { color: var(--blue); }
 body.light #exportBar .eb-csv { color: #0b5f2d; }
 body.light #exportBar .eb-pdf { color: #7a4700; }

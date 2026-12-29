@@ -118,9 +118,12 @@
   }
   const hatchDef = (id) =>
     `<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="6" fill="${COLORS.dim}" fill-opacity=".6"/></pattern>`;
-  const hatchRect = (id, x0, x1, y0, y1) =>
-    `<rect class="lc-hatch" x="${x0.toFixed(1)}" y="${y0}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${y1 - y0}" fill="url(#${id}h)"><title>Left out of the analysis</title></rect>`;
-  const hatchNote = (x, why) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${COLORS.dim}" font-size="9" text-anchor="end">hatched: ${why || 'left out of the analysis'}</text>`;
+  const LEFT_OUT = 'left out of the analysis',
+    capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  /* `why` is the text of the app for the hatching, for the tip and the note. Escape file text. */
+  const hatchRect = (id, x0, x1, y0, y1, why) =>
+    `<rect class="lc-hatch" x="${x0.toFixed(1)}" y="${y0}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${y1 - y0}" fill="url(#${id}h)"><title>${capital(why || LEFT_OUT)}</title></rect>`;
+  const hatchNote = (x, why) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${COLORS.dim}" font-size="9" text-anchor="end">hatched: ${why || LEFT_OUT}</text>`;
   /** The labels of a time axis: the full clock steps when the format has a clock, else even steps from edge to edge. */
   function axisStops(xmn, xmx, width, xfmt) {
     const full = xfmt && xfmt.full ? xfmt.full(xmn, xmx, Math.max(2, Math.floor(width / 56))) : null;
@@ -223,7 +226,7 @@
       .map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="var(--surge,${COLORS.purple})" stroke-width="1" opacity=".5"/>`)
       .join('');
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
-    const hatch = holes.map((o) => hatchRect(gid, sx(Math.max(xmn, o.a)), sx(Math.min(xmx, o.b)), P.t, H - P.b)).join('');
+    const hatch = holes.map((o) => hatchRect(gid, sx(Math.max(xmn, o.a)), sx(Math.min(xmx, o.b)), P.t, H - P.b, opts.hatchWhy)).join('');
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${opts.label || 'Line chart'}"${opts.xt ? '' : ` data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}"`} style="width:100%;height:auto">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/>
@@ -267,9 +270,9 @@
   }
 
   /* One number card: icon, name, evidence mark, value, unit, line below. "—" takes no unit. `extra` is markup
-     after the text, for example a small trend. The caller escapes each text that comes from a file. */
+     after the text, for example a small trend. A part that the caller leaves out is empty text. The caller escapes each text that comes from a file. */
   const tile = (iconName, name, label, v, unit, sub, extra) =>
-    `<div class="ov-tile"><div class="ov-ti">${icon(iconName)}</div><div class="ov-tb"><div class="ov-tl">${name}${badge(label)}</div><div class="ov-tv">${v}${v === '—' ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub}</div></div>${extra}</div>`;
+    `<div class="ov-tile"><div class="ov-ti">${icon(iconName)}</div><div class="ov-tb"><div class="ov-tl">${name}${badge(label)}</div><div class="ov-tv">${v}${v === '—' || unit == null ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub ?? ''}</div></div>${extra ?? ''}</div>`;
 
   global.DexParts = { COLORS, chartW, breakAtGaps, outlierTop, leftOut, hatchDef, hatchRect, hatchNote, extent, axisStops, lineChart, sparkline, num, icon, badge, tile, arrMinL, arrMaxL };
 })(window);

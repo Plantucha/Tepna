@@ -14,6 +14,10 @@
  *                                               for one page, or for each page that has no text of its own
  *   <section class="dx-page" data-view="KEY">   the blocks of a page; a page whose sections show no result is empty
  *   data-dx-result                              a block that counts as a result and is no card, table or chart
+ * THE APP SETS TWO CLASSES ON <body>, and the shell only reads them:
+ *   has-data     while a result is on the page. Without it each page that is not `data-always` stays empty, and
+ *                the report and export buttons stay off
+ *   is-loading   from the start of a load to its end, also when the load fails
  * The page also holds #dxTitle and #dxEmpty. #dxExport with #dxExportBtn, #dxReport and #dxReady are optional.
  */
 (() => {
@@ -141,7 +145,8 @@
   function pageHasContent() {
     for (const sec of main.querySelectorAll('.dx-page')) {
       if (!views(sec).includes(page)) continue;
-      for (const n of sec.querySelectorAll('.card, table, .kpi, [data-dx-result], canvas, svg')) if (n.getClientRects().length && n.childNodes.length) return true;
+      /* A canvas has no child when it is drawn, so its size alone counts. */
+      for (const n of sec.querySelectorAll('.card, table, .kpi, [data-dx-result], canvas, svg')) if (n.getClientRects().length && (n.childNodes.length || n.matches('canvas'))) return true;
     }
     return false;
   }

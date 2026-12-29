@@ -215731,6 +215731,125 @@
       T.eq('7 · the shell opens a page that has no export menu, no report button and no state word', openPage(shell), 'Whole Night · night');
       var need = shell.replace("if ($('dxReady')) ", '');
       T.ok('7 · PLANT · a shell that needs the state word stops there', need !== shell && /^stopped: /.test(openPage(need)));
+      /* 8 · Lanes and pages that ECGDex does not have: an angle, a fixed scale, a reason that the app does not
+         give, a sensor that was off, a page with one canvas, and a card with no extra part. */
+      function lanes(code) {
+        var w = { DexParts: P, evBadge: () => '' };
+        var host = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
+        var part = { style: { setProperty: () => {} }, setAttribute: () => {} };
+        new Function('window', 'document', 'requestAnimationFrame', code)(w, { getElementById: (id) => (id === 'box' ? host : id === 'tl' ? null : part), body: null }, () => 0);
+        var draw = function (lane, more) {
+          var TL = w.DexTimeline.create(
+            Object.assign({ el: 'box', id: 'tl', lanes: [{ id: 'a', name: 'A', ev: 'A', h: 60 }], lane: () => Object.assign({ absent: [], value: () => null }, lane) }, more)
+          );
+          TL.open({ key: 'k', total: 10, t0Ms: null, sec: 1 });
+          return host.innerHTML;
+        };
+        var ends = (h) => (h.match(/<span class="t">([^<]*)<\/span><span class="b">([^<]*)<\/span>/) || []).slice(1).join(' / ');
+        var ys = (h) => ((h.match(/class="l" d="([^"]*)"/) || ['', ''])[1].match(/ -?[\d.]+/g) || []).map(Number);
+        var mark = (h) => (h.match(/<i class="tl-cut [^>]*>/g) || []).map((x) => x.replace(/^<i class="tl-cut (\w+)" title="([^"]*)" style="([^"]*)">$/, '$1 · $2 · $3')).join(' | ');
+        var angle = draw({ kind: 'line', series: [-60, -20, 0, 20, 60, 20, 0, -20, -60, 0] });
+        var neg = draw({ kind: 'line', series: [-45, -40, -35, -40, -45, -40, -35, -40, -45, -40] });
+        var dip = draw({ kind: 'line', series: [96, 96, 96, 72, 68, 96, 96, 96, 96, 96], scale: { lo: 80, hi: 100 } });
+        var both = draw({
+          kind: 'step',
+          blocks: [
+            { a: 0, b: 5, y: 12 },
+            { a: 5, b: 10, y: 2 }
+          ],
+          scale: { lo: 3.9, hi: 10.5 }
+        });
+        var inside = draw({ kind: 'line', series: [90, 91, 92, 93, 92, 91, 90, 91, 92, 93], scale: { lo: 80, hi: 100 } });
+        var bare = draw({ kind: 'tick', events: [], absent: [{ a: 2, b: 4 }] });
+        var off = draw({ kind: 'tick', events: [], absent: [{ a: 2, b: 4, reason: 'mask' }] }, { absentText: 'no value', words: { mask: 'the mask was off' } });
+        var blank = draw({
+          kind: 'step',
+          blocks: [
+            { a: 0, b: 5, y: 12 },
+            { a: 5, b: 10, y: null }
+          ]
+        });
+        return {
+          angle: ends(angle) + ' ' + ys(angle).every((y) => y >= 0 && y <= 100),
+          neg: ends(neg),
+          dip: ends(dip) + ' ' + Math.max.apply(null, ys(dip)) + ' ' + mark(dip) + ' ' + /&lt; the line is cut at the bottom/.test(dip) + ' ' + /cut at the top/.test(dip),
+          both: ends(both) + ' ' + mark(both).replace(/ · left[^|]*/g, ''),
+          inside: ends(inside) + ' ' + mark(inside) + /the line is cut/.test(inside),
+          bare: (bare.match(/title="[^"]*"/) || [''])[0],
+          off: (off.match(/title="[^"]*"/) || [''])[0] + ' ' + /<\/i>no value<\/span>/.test(off) + ' ' + /eft out/.test(off),
+          blank: ys(blank).length
+        };
+      }
+      var LANES = {
+        angle: '70 / -70 true',
+        neg: '-34 / -46',
+        dip: '100 / &lt;80 100 bottom · Off the scale, lowest 68 · left:30.000%;width:20.000% true false',
+        both: '10.5+ / &lt;3.9 top · Off the scale, highest 12| bottom · Off the scale, lowest 2',
+        inside: '100 / 80 false',
+        bare: 'title="Left out: no reason given"',
+        off: 'title="No value: the mask was off" true false',
+        blank: 2
+      };
+      var seen = lanes(src);
+      Object.keys(LANES).forEach((k) => T.eq('8 · lane · ' + k, seen[k], LANES[k]));
+      [
+        ['an axis that stops at 0', 'lo: lo < 0 ? lo - pad : Math.max(0, lo - pad)', 'lo: Math.max(0, lo - pad)', 'angle'],
+        ['a line that leaves the lane', 'Math.max(R.lo, Math.min(q, R.hi))', 'Math.min(q, R.hi)', 'dip'],
+        ['a cut with no mark', '</svg>${cutMarks(lane, v)}`', '</svg>`', 'dip'],
+        ['a scale with no digits', 'const digits = lane.scale ? Math.max(own(R.lo), own(R.hi)) :', 'const digits = lane.scale ? 0 :', 'both'],
+        ['a cause that the page does not know', "'no reason given'", "'left out of the analysis'", 'bare'],
+        ['a sensor that was off and reads as left out', "esc(opts.absentText || 'left out of the analysis')", "esc('left out of the analysis')", 'off'],
+        ['an absent block that is drawn', 'if (!fin(b.y)) continue;', '', 'blank']
+      ].forEach(function (p) {
+        var bad = src.replace(p[1], p[2]);
+        T.ok('8 · PLANT · ' + p[0] + ' is found', bad !== src && lanes(bad)[p[3]] !== LANES[p[3]], bad === src ? 'no such text' : String(lanes(bad)[p[3]]));
+      });
+      var hole = [
+        { x: 0, y: 1 },
+        { x: 1, y: 2 },
+        { x: 2, y: null },
+        { x: 3, y: 2 }
+      ];
+      T.ok(
+        '8 · the tip and the note of a chart take the text of the app',
+        /<title>The mask was off<\/title>/.test(P.lineChart(hole, '#fff', { hatchWhy: 'the mask was off' })) &&
+          /hatched: the mask was off</.test(P.lineChart(hole, '#fff', { hatchWhy: 'the mask was off' }))
+      );
+      T.ok('8 · with no text the chart keeps its own', /<title>Left out of the analysis<\/title>/.test(P.lineChart(hole, '#fff', {})));
+      T.ok('8 · a card with no unit, line or extra part writes no "undefined"', P.tile('x', 'n', 'l', '5').indexOf('undefined') < 0 && P.tile('x', 'n', 'l', '5').indexOf('<small>') < 0);
+      /* 9 · A page with one drawn canvas is not an empty page, and a hidden canvas is no content. */
+      function canvasPage(code, size) {
+        var none = function () {};
+        var link = {
+          dataset: { page: 'night' },
+          classList: { contains: () => false },
+          querySelector: () => ({ textContent: 'Whole Night' }),
+          getAttribute: () => '#s',
+          hasAttribute: () => false,
+          setAttribute: none,
+          removeAttribute: none
+        };
+        var box = { dataset: {}, hidden: false, replaceChildren: none, contains: () => false };
+        var ids = { dxTitle: { textContent: '' }, dxEmpty: box };
+        var canvas = { getClientRects: () => ({ length: size }), childNodes: { length: 0 }, matches: (q) => q === 'canvas' };
+        var sec = { dataset: { view: 'night' }, querySelectorAll: () => [canvas] };
+        var doc = {
+          body: { dataset: {}, classList: { contains: (c) => c === 'has-data' } },
+          getElementById: (id) => ids[id] || null,
+          querySelector: (q) => (q === 'main' ? { querySelectorAll: () => [sec], contains: () => false } : { dataset: { home: 'night', files: 'night' } }),
+          querySelectorAll: (q) => (/data-page/.test(q) ? [link] : []),
+          addEventListener: none
+        };
+        function Watch() {
+          this.observe = none;
+        }
+        new Function('window', 'document', 'location', 'MutationObserver', code)({ addEventListener: none }, doc, { hash: '' }, Watch);
+        return box.hidden ? 'content' : 'empty: ' + box.dataset.cause;
+      }
+      T.eq('9 · a drawn canvas is content', canvasPage(shell, 1), 'content');
+      T.eq('9 · CONTROL · a hidden canvas is none', canvasPage(shell, 0), 'empty: other');
+      var blind = shell.replace(" || n.matches('canvas')", '');
+      T.ok('9 · PLANT · a shell that wants a child in the canvas is found', blind !== shell && canvasPage(blind, 1) === 'empty: other');
       T.ok('6 · an absent value takes no unit', P.tile('x', 'n', 'l', '—', 'ms', 'why', '').indexOf('<small>') < 0 && P.tile('x', 'n', 'l', '5', 'ms', '', '').indexOf('<small>ms</small>') > 0);
     });
 
@@ -216022,7 +216141,13 @@
       } else T.skip('3 · env.ECGUI.lineChart', 'the render module is not co-loaded in this runner');
 
       T.eq('3 · the surge lane speaks of this time only, so it does not read as none in the night', lane(js, 'surge', held).value(4), 'no surge marked here');
-      T.ok('3 · the legend names the hatch and the red mark', /tl-hatch key"><\/i>left out of the analysis/.test(shared) && /tl-bar low key"><\/i>beats of low quality/.test(js));
+      T.ok(
+        '3 · the legend names the hatch and the red mark',
+        /tl-hatch key"><\/i>\$\{absentText\}/.test(shared) &&
+          /opts\.absentText \|\| 'left out of the analysis'/.test(shared) &&
+          !/absentText/.test(js) &&
+          /tl-bar low key"><\/i>beats of low quality/.test(js)
+      );
 
       /* 4 · Place and limits of the file. */
       T.ok('4 · a plain script before the shell, so the start calls stay in the app file', html.indexOf('<script src="ecgdex-night-render.js"></script>') > html.indexOf('src="ecgdex-app.js"'));

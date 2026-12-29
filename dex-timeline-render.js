@@ -15,8 +15,13 @@
  *                    line: series, one value for each second · step: blocks [{ a, b, y }] · tick: events [{ sec }]
  *                    stage: blocks [{ a, b, s }] with s one of Wake, REM, Light, Deep · text: blocks [{ a, b, s }]
  *                    band: low [{ a, b }]. `value` gives a text or null, `scale` fixes the axis { lo, hi, cut },
- *                    and `none` is the value that is shown in gray
- *     words,         { code: text } for the reasons; a code with no text is read with spaces
+ *                    and `none` is the value that is shown in gray. A value outside the scale stays at the edge
+ *                    with a mark there. With no scale, a peak far above the rest is cut and marked the same way:
+ *                    give the lane a scale when that peak is the finding
+ *     words,         { code: text } for the reasons; a code with no text is read with spaces, and a stretch
+ *                    with no code says "no reason given"
+ *     absentText,    optional: what the hatching means, for the legend and the tips. The default is
+ *                    "left out of the analysis"; a sensor that was off needs its own text, such as "no value"
  *     how, key,      the line above the lanes, and the legend below them
  *     spans,         [[seconds or null, name]], the zoom buttons; null is the whole recording
  *     events(),      optional: the seconds that the two Event buttons go to
@@ -24,6 +29,7 @@
  *                    true, `onTime` runs again
  *     chip, charts   optional: the id of a block that shows the time (in its <b> when it has one), and { id: seconds in one unit of the x axis }
  *   });
+ *   ONE NIGHT. The ruler shows clock times and no date, so an axis of many days needs a chart of its own.
  *   TL.open({ key, total, t0Ms, sec });   the names, notes, `how` and `key` are markup of the app: escape file text
  */
 (() => {
@@ -34,7 +40,7 @@
   const badge = (label) => (window.evBadge ? window.evBadge(label) : '');
   const at = (list, sec) => list.find((s) => sec >= s.a && sec < s.b) || null;
   /** The text of a reason. `words` belongs to the app. */
-  const reasonText = (words, code) => esc((words && words[code]) || String(code || 'left out of the analysis').replace(/-/g, ' '));
+  const reasonText = (words, code) => esc((words && words[code]) || String(code || 'no reason given').replace(/-/g, ' '));
 
   /** Clock time when the file has a date, and time from the start when it has none. */
   function clock(t0Ms, sec, withSec) {
@@ -58,13 +64,13 @@
 
   // ── drawing: these parts hold no state ───────────────────────────────────
   const pct = (f) => (f * 100).toFixed(3) + '%';
-  function hatches(list, v, why) {
+  function hatches(list, v, why, head) {
     let h = '';
     for (const s of list) {
       const a = Math.max(v.a, s.a),
         b = Math.min(v.b, s.b);
       if (!(b > a)) continue;
-      h += `<i class="tl-hatch" title="Left out: ${why(s.reason)}" style="left:${pct((a - v.a) / (v.b - v.a))};width:${pct((b - a) / (v.b - v.a))}"></i>`;
+      h += `<i class="tl-hatch" title="${head}: ${why(s.reason)}" style="left:${pct((a - v.a) / (v.b - v.a))};width:${pct((b - a) / (v.b - v.a))}"></i>`;
     }
     return h;
   }
@@ -81,24 +87,55 @@
     const top = window.DexParts ? window.DexParts.outlierTop(ok) : null;
     if (top != null) hi = top;
     const pad = (hi - lo) * 0.08 || 1;
-    return { lo: Math.max(0, lo - pad), hi: hi + pad, cut: top != null };
+    return { lo: lo < 0 ? lo - pad : Math.max(0, lo - pad), hi: hi + pad, cut: top != null };
   }
   /** A lane with values but no scale of its own takes the range of its values. */
   function scaleOf(lane) {
     const own = range(lane.kind === 'step' ? lane.blocks.map((b) => b.y) : lane.series);
     return own && lane.scale ? lane.scale : own;
   }
+  /** The stretches where the line leaves the scale: `top` above it and `bottom` below it, each with its farthest value. */
+  function cuts(lane) {
+    const R = scaleOf(lane),
+      out = { top: [], bottom: [] };
+    if (!R) return out;
+    const see = (a, b, y) => {
+      const side = !fin(y) ? null : y > R.hi ? 'top' : y < R.lo ? 'bottom' : null;
+      if (!side) return;
+      const last = out[side][out[side].length - 1];
+      if (last && a - last.b <= 1) {
+        last.b = b;
+        last.y = side === 'top' ? Math.max(last.y, y) : Math.min(last.y, y);
+      } else out[side].push({ a, b, y });
+    };
+    if (lane.kind === 'step') for (const b of lane.blocks) see(b.a, b.b, b.y);
+    else lane.series.forEach((y, i) => see(i, i + 1, y));
+    return out;
+  }
+  function cutMarks(lane, v) {
+    const c = cuts(lane);
+    let h = '';
+    for (const side of ['top', 'bottom'])
+      for (const s of c[side]) {
+        const a = Math.max(v.a, s.a),
+          b = Math.min(v.b, s.b);
+        if (b > a)
+          h += `<i class="tl-cut ${side}" title="Off the scale, ${side === 'top' ? 'highest' : 'lowest'} ${Math.round(s.y * 100) / 100}" style="left:${pct((a - v.a) / (v.b - v.a))};width:${pct((b - a) / (v.b - v.a))}"></i>`;
+      }
+    return h;
+  }
   function curve(lane, v) {
     const step = lane.kind === 'step';
     const R = scaleOf(lane);
     if (!R) return '';
     const x = (s) => ((s - v.a) / (v.b - v.a)) * 1000,
-      y = (q) => 100 - ((Math.min(q, R.hi) - R.lo) / (R.hi - R.lo)) * 100;
+      y = (q) => 100 - ((Math.max(R.lo, Math.min(q, R.hi)) - R.lo) / (R.hi - R.lo)) * 100;
     let d = '',
       area = '';
     if (step) {
       let end = null;
       for (const b of lane.blocks) {
+        if (!fin(b.y)) continue;
         const a0 = x(b.a).toFixed(1),
           a1 = x(b.b).toFixed(1),
           h = y(b.y).toFixed(1);
@@ -131,17 +168,20 @@
         }
       }
     }
-    return `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${area ? `<path class="a" d="${area}"/>` : ''}<path class="l" d="${d}"/></svg>`;
+    return `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${area ? `<path class="a" d="${area}"/>` : ''}<path class="l" d="${d}"/></svg>${cutMarks(lane, v)}`;
   }
   const ROWS = ['Wake', 'REM', 'Light', 'Deep'];
-  /** The labels beside a plot: the two ends of its scale, or the four sleep stages. A `+` marks a cut top. */
+  /** The labels beside a plot: the two ends of its scale, or the four sleep stages. A `+` marks a cut top, and a `<` a cut bottom. */
   function axis(lane) {
     if (lane.kind === 'stage') return lane.blocks.length ? ROWS.map((s, i) => `<span style="top:${3 + i * 24}%">${s}</span>`).join('') : '';
     if (lane.kind !== 'step' && lane.kind !== 'line') return '';
     const R = scaleOf(lane);
     if (!R) return '';
-    const lab = (q) => q.toFixed(R.hi - R.lo < 4 && !lane.scale ? 1 : 0);
-    return `<span class="t">${lab(R.hi)}${R.cut ? '+' : ''}</span><span class="b">${lab(R.lo)}</span>`;
+    /* A scale that the app gives keeps its own digits, and both ends show the same number of them. */
+    const own = (q) => (String(Math.round(q * 1000) / 1000).split('.')[1] || '').length;
+    const digits = lane.scale ? Math.max(own(R.lo), own(R.hi)) : R.hi - R.lo < 4 ? 1 : 0;
+    const c = cuts(lane);
+    return `<span class="t">${R.hi.toFixed(digits)}${R.cut || c.top.length ? '+' : ''}</span><span class="b">${c.bottom.length ? '&lt;' : ''}${R.lo.toFixed(digits)}</span>`;
   }
   function bars(list, v, cls, top, height) {
     let h = '';
@@ -218,6 +258,8 @@
       charts = opts.charts || {};
     const SPANS = opts.spans || [[null, 'Night']];
     const why = (code) => reasonText(opts.words, code);
+    const absentText = esc(opts.absentText || 'left out of the analysis'),
+      head = opts.absentText ? absentText.charAt(0).toUpperCase() + absentText.slice(1) : 'Left out';
     const S = { open: false, t0Ms: null, total: 0, sec: 0, span: null, view: null, lanes: [], second: null, extra: new Set(), key: null };
 
     function setView() {
@@ -237,7 +279,7 @@
           .map(
             ({ def, data }) =>
               `<div class="tl-row" data-lane="${def.id}" style="--h:${def.h}px"><a class="tl-name"${def.to ? ` href="#${def.to}"` : ''}><span>${def.name} ${badge(def.ev)}${def.note ? ` <small>${def.note}</small>` : ''}</span>` +
-              `<span class="tl-v" id="${chart}v-${def.id}"></span></a><div class="tl-y" aria-hidden="true">${axis(data)}</div><div class="tl-plot${def.col ? ' c-' + def.col : ''}" role="img" aria-label="${esc(def.name)} over time">${plot(data, v)}${hatches(data.absent, v, why)}</div></div>`
+              `<span class="tl-v" id="${chart}v-${def.id}"></span></a><div class="tl-y" aria-hidden="true">${axis(data)}</div><div class="tl-plot${def.col ? ' c-' + def.col : ''}" role="img" aria-label="${esc(def.name)} over time">${plot(data, v)}${hatches(data.absent, v, why, head)}</div></div>`
           )
           .join('') +
         `<div class="tl-row tl-rule"><span class="tl-name">Time</span><div class="tl-y"></div><div class="tl-plot" id="${chart}Rule" role="slider" tabindex="0" aria-label="Selected time">${ruler(S.t0Ms, v)}</div></div></div>`
@@ -260,7 +302,7 @@
         (add ? `<details class="tl-add"${wasOpen ? ' open' : ''}><summary class="tl-b">+ Add a lane</summary><div>${add}</div></details>` : '') +
         '</div></div>' +
         body(id, S.lanes, v) +
-        `<div class="tl-foot"><span><i class="tl-hatch key"></i>left out of the analysis</span>${opts.key || ''}${S.lanes.some(({ data }) => axis(data).indexOf('+</span>') > 0) ? '<span>+ the line is cut at the top</span>' : ''}</div>`;
+        `<div class="tl-foot"><span><i class="tl-hatch key"></i>${absentText}</span>${opts.key || ''}${S.lanes.some(({ data }) => axis(data).indexOf('+</span>') > 0) ? '<span>+ the line is cut at the top</span>' : ''}${S.lanes.some(({ data }) => axis(data).indexOf('&lt;') > 0) ? '<span>&lt; the line is cut at the bottom</span>' : ''}</div>`;
       el.innerHTML = block;
       bind(el);
       cursor();
