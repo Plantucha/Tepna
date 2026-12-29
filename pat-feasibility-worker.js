@@ -203,7 +203,7 @@ function ecgRpeakTimes(text, runsText, opts) {
   var rowMsAt = function (i) {
       return ecgAxisTimeMs(rec, i, axisUsed);
     },
-    rawPos = typeof ECGDSP.refinePeaks === 'function' ? ECGDSP.refinePeaks(bp, raw, rec.fs).refIdx : null,
+    rawPos = typeof ECGDSP.refinePeaks === 'function' ? ECGDSP.refinePeaks(bp, raw, rec.fs, oriented.samples).refIdx : null,
     rawMs = Float64Array.from(raw, function (p, k) {
       return rowMsAt(rawPos && isFinite(rawPos[k]) ? rawPos[k] : p);
     });
@@ -250,7 +250,7 @@ function ecgRpeakTimes(text, runsText, opts) {
      is a DIFFERENCE of two legs, so the two quantisations do not cancel.
      `refinePeaks` needed exporting from ECGDSP to reach it; it was unreachable, which is why this
      read as a choice rather than a limitation. */
-  var refined = typeof ECGDSP.refinePeaks === 'function' ? ECGDSP.refinePeaks(bp, peaks, rec.fs).refIdx : null;
+  var refined = typeof ECGDSP.refinePeaks === 'function' ? ECGDSP.refinePeaks(bp, peaks, rec.fs, oriented.samples).refIdx : null;
   var posAt = function (k) {
     var p = refined && isFinite(refined[k]) ? refined[k] : peaks[k];
     return p;
