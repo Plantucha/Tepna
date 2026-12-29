@@ -964,7 +964,9 @@ async function printCensus(page, reducedMotion = null) {
     size = page.viewportSize();
   const order = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('main [data-view], main .dx-print-title')].map((e) => `${e.id || e.textContent.slice(0, 20)}<${e.parentElement.id || e.parentElement.dataset.view || ''}`).join('|')
+      [...document.querySelectorAll('main [data-view], main .dx-print-title')]
+        .map((e) => `${e.id || e.textContent.trim().slice(0, 20)}<${e.parentElement.id || e.parentElement.dataset.view || ''}`)
+        .join('|')
     );
   await page.emulateMedia({ reducedMotion }); // with "reduce", each size has a transition of 0.01 ms on the screen
   await page.setViewportSize({ width: 1680, height: 1200 }); // the report is printed from a desk screen
