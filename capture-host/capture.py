@@ -7074,6 +7074,7 @@ class _OxyiiLink:
     _storm_hit: list[float | None]
     _acc_unexpected: list[bool]
     _wave_a_short: list[int]
+    _rt_short: dict[str, list[int]]
     _auth_seen: list[bool]
     _auth_payload: list[bytes | None]
     _auth_unknown: list[bool]
@@ -7331,6 +7332,7 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
     if r and r[0] == oxyii.OP_RT_ACC:
         if "acc" in (dev.get("streams") or []):
             _acc = oxyii.parse_rt_acc(r[1])
+            oxyii.tally_short(cx._rt_short["accelerometer"], r[1], len(_acc))
             if _acc:
                 BUS.push("acc_o2", [list(a) for a in _acc])
                 # `pragma: no branch` — the False arm is UNREACHABLE, not untested.
@@ -7423,6 +7425,7 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
             BUS.push("o2pletha", [[_v] for _v, _ in _recs])
     if r and r[0] == oxyii.OP_RT_PPG and ppg2wr:
         recs = oxyii.parse_rt_ppg(r[1])
+        oxyii.tally_short(cx._rt_short["two-channel"], r[1], len(recs))
         if recs:
             # Every record takes the ARRIVAL of its reply — the ring stamps nothing, so a
             # device time does not exist to use. No rate is known here (see
@@ -8090,6 +8093,7 @@ async def run_oxyii(dev: dict, root: str):
         frames = [0]
         # Beside `frames` and not beside the reassembler: the finally reads it, and the connect can raise first.
         _wave_a_short = [0, 0]  # 0x03 replies with a short body · the samples they did not deliver
+        _rt_short = {"accelerometer": [0, 0], "two-channel": [0, 0]}  # the same pair for 0x14 and 0x05
         identity_seen = [False]
         # An OP_AUTH verdict that ENDS the session is not a link fault, and must not be paid for like
         # one: the exponential backoff exists for a radio that keeps dropping, and an encrypted ring is
@@ -8312,6 +8316,7 @@ async def run_oxyii(dev: dict, root: str):
                     _storm_hit=_storm_hit,
                     _acc_unexpected=_acc_unexpected,
                     _wave_a_short=_wave_a_short,
+                    _rt_short=_rt_short,
                     _auth_seen=_auth_seen,
                     _auth_payload=_auth_payload,
                     _auth_unknown=_auth_unknown,
@@ -8802,6 +8807,15 @@ async def run_oxyii(dev: dict, root: str):
                     name,
                     *_wave_a_short,
                 )
+            for _what, (_replies, _absent) in _rt_short.items():
+                if _replies:
+                    log.warning(
+                        "%s: %d %s reply(ies) of the ring declared more samples than they held (%d absent)",
+                        name,
+                        _replies,
+                        _what,
+                        _absent,
+                    )
             if ppgwr and ppg_grid[0].idx:
                 # Phrased as what was MEASURED (a grid advance), not as a conclusion about the link. The
                 # old wording asserted "%% of the session's real time was lost by the link" — which the

@@ -50,7 +50,7 @@ def test_each_reply_is_a_run_of_its_arrival_and_the_runs_stay_monotonic(monkeypa
     arrivals = iter([T, T + 500 * MS, T + 1000 * MS, T + 1500 * MS])
     monkeypatch.setattr(capture, "_now", lambda: next(arrivals))
     rows = _Rows()
-    cx = _link(ppg2wr=rows, _ring_gate=types.SimpleNamespace(recording=True))
+    cx = _link(ppg2wr=rows, _rt_short={"two-channel": [0, 0]}, _ring_gate=types.SimpleNamespace(recording=True))
     assert capture._oxyii_nonlive_frame(cx, _reply(0, 4)) is True
     assert capture._oxyii_nonlive_frame(cx, _reply(4, 4)) is True
     # An empty reply writes no row and reads no clock.

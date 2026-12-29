@@ -10,7 +10,9 @@ oxyii.parse_oxy_trailer, and VERIFIED against a real USB 0xF3 pull):
              time -> start instant comes from the 14-digit filename stamp YYYYMMDDhhmmss; if absent,
              the recording stays UNDATED (no fabricated time, per house rule #2).
   SAMPLES  : 3 bytes each at 1 Hz from offset 10: [spo2 u8][pulse u8][motion u8].
-  TERMINATOR: a record with spo2==0xFF AND pulse==0xFF ends the sample stream.
+  NO READING: a record with spo2==0xFF AND pulse==0xFF. A finished file ends with a run of about 10 of
+             them, and total_seconds counts that run (measured, `oxy_transfer` geometry). The run ends the
+             sample stream. The same record EARLIER is one second with no reading, and it keeps its place.
   TRAILER  : last 48 bytes, valid only if data[-48:][4:8] == 48 12 5a da. A CLEAN USB pull (stopped
              at the FILE_START size) DOES include it; only an over-read pull scrambles it. Optional.
 
@@ -39,6 +41,25 @@ _TRAILER_LEN = 48
 _SUBMAGIC = b"\x48\x12\x5a\xda"
 
 
+_NO_READING = b"\xff\xff"
+
+
+def _end_of_data(records: list, has_trailer: bool) -> "tuple[int, int]":
+    """(index of the first record that is not data, count of SpO₂ readings behind it).
+
+    The first no-reading record used to end every file, so one of them at 01:00 cut the rest of the night.
+    With a trailer the data has a known last byte, so the end is the first no-reading record with no SpO₂
+    reading behind it. WITHOUT a trailer the bytes behind that record can be a trailer that an over-read
+    scrambled, and some of them look like readings. Nothing in the file separates the two cases. The first
+    no-reading record then ends the data as before, and the count says what stays unread."""
+    marks = [i for i, r in enumerate(records) if r[:2] == _NO_READING]
+    readings = [i for i, r in enumerate(records) if 50 <= r[0] <= 100]
+    if has_trailer and readings:
+        marks = [i for i in marks if i > readings[-1]]
+    stop = marks[0] if marks else len(records)
+    return stop, sum(i > stop for i in readings)
+
+
 def parse_oxy_dat(data: bytes):
     """Raw Format-A .dat -> (meta, samples, trailer). samples are 1 Hz."""
     samples: list = []
@@ -47,16 +68,18 @@ def parse_oxy_dat(data: bytes):
     # The trailer is not samples. A file with a trailer and no end-of-data marker gave 16 false ones,
     # and the 2 % band of the count check hid them in a recording of more than 800 s.
     end = n - _TRAILER_LEN if has_trailer else n
-    for off in range(HEADER_LEN, end - 2, 3):
-        s, h, mo = data[off], data[off + 1], data[off + 2]
-        if s == 0xFF and h == 0xFF:  # end-of-data marker
-            break
+    records = [data[off : off + 3] for off in range(HEADER_LEN, end - 2, 3)]
+    stop, unread = _end_of_data(records, has_trailer)
+    for s, h, mo in records[:stop]:
+        gap = s == 0xFF and h == 0xFF
         samples.append(
             {
                 "sec": len(samples),  # 1 Hz: seconds from start
                 "spo2": s if 50 <= s <= 100 else None,  # 0/<50 = finger off / invalid
                 "pulse": h if 0 < h < 0xFF else None,
-                "motion": mo * 2,  # OxyDex CSV scaling (raw byte = mo)
+                # OxyDex CSV scaling (raw byte = mo). Nobody knows what the third byte of a no-reading
+                # record means, so it is not a motion.
+                "motion": None if gap else mo * 2,
             }
         )
     trailer = None
@@ -75,8 +98,28 @@ def parse_oxy_dat(data: bytes):
             "o2_score_x10": None if score == 0xFF else score,
             "avg_hr": oxyii.trailer_vital(t[47]),
         }
-    meta = {"header_len": HEADER_LEN, "sample_hz": 1, "n_samples": len(samples), "finalized": trailer is not None}
+    meta = {
+        "header_len": HEADER_LEN,
+        "sample_hz": 1,
+        "n_samples": len(samples),
+        "finalized": trailer is not None,
+        "no_reading": sum(r[:2] == _NO_READING for r in records[:stop]),
+        "readings_after_end": unread,
+    }
     return meta, samples, trailer
+
+
+def end_notes(meta: dict) -> list:
+    """What a reader of the CSV must know about its end and its holes; empty for an ordinary file."""
+    notes = []
+    if meta["no_reading"]:
+        notes.append(f"note: {meta['no_reading']} s inside the recording have no reading (blank in the CSV)")
+    if meta["readings_after_end"]:
+        notes.append(
+            f"WARNING: {meta['readings_after_end']} record(s) after the end marker look like SpO₂ readings, "
+            "and the file has no trailer to say whether they are. They are NOT in the CSV."
+        )
+    return notes
 
 
 def oxy_start_dt(fname):
@@ -276,7 +319,13 @@ def write_csv(path, samples, start_dt, interval_s=1.0):
             sec = int(sec) if float(sec).is_integer() else sec
             t = (start_dt + datetime.timedelta(seconds=sec)).isoformat() if start_dt else ""
             w.writerow(
-                [sec, t, "" if s["spo2"] is None else s["spo2"], "" if s["pulse"] is None else s["pulse"], s["motion"]]
+                [
+                    sec,
+                    t,
+                    "" if s["spo2"] is None else s["spo2"],
+                    "" if s["pulse"] is None else s["pulse"],
+                    "" if s["motion"] is None else s["motion"],
+                ]
             )
 
 
@@ -387,6 +436,8 @@ def main():
         else f"{interval_s:g} s/sample, from the trailer"
     )
     print(f"decoded {meta['n_samples']} samples ({cadence}) -> {out}")
+    for note in end_notes(meta):
+        print(note)
     if trailer:
         print("trailer stats:")
         for k, v in trailer.items():

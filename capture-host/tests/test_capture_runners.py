@@ -12296,3 +12296,36 @@ def test_run_oxyii_reports_a_wave_reply_that_holds_less_than_it_declares(
     assert ("declared more wave samples" in caplog.text) is (held < declared)
     rows = "".join(p.read_text() for p in (tmp_path / "captures").rglob("*_PMDARRIVAL.csv"))
     assert ("PPG_FRAME_A" in rows) is n_rows
+
+
+@pytest.mark.parametrize("held", [5, 3])
+@pytest.mark.parametrize(
+    "stream, op, size, what",
+    [("acc", oxyii.OP_RT_ACC, 6, "accelerometer"), ("ppg2w", oxyii.OP_RT_PPG, oxyii.RT_PPG_REC, "two-channel")],
+)
+def test_run_oxyii_reports_a_raw_reply_that_holds_less_than_it_declares(
+    tmp_path, monkeypatch, caplog, stream, op, size, what, held
+):
+    """The accelerometer and the two-channel replies had no count of the samples that did not arrive."""
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    c = FakeGattClient()
+    sent = []
+
+    def on_live(data):
+        if data[1] == oxyii.OP_LIVE:
+            c.notify(0, _o2ring_live_reply())
+        # The ring pushes the accelerometer packet by itself; the tool asks for the two-channel one.
+        if data[1] == (oxyii.OP_LIVE if op == oxyii.OP_RT_ACC else op):
+            sent.append(1)
+            c.notify(0, oxyii.encode(op, (5).to_bytes(2, "little") + bytes(held * size)))
+
+    c.on_live = on_live
+    _inject_connect_scan(monkeypatch, c)
+    _stop_after(monkeypatch, 8)
+    _run(capture.run_oxyii(_o2dev(name="Ring", streams=["spo2", stream]), str(tmp_path)))
+    assert len(sent) >= 2
+    lines = [r.getMessage() for r in caplog.records if "declared more samples than they held" in r.getMessage()]
+    want = f"Ring: {len(sent)} {what} reply(ies) of the ring declared more samples than they held"
+    assert lines == ([] if held == 5 else [f"{want} ({len(sent) * 2} absent)"])

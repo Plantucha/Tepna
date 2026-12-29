@@ -78,11 +78,88 @@ def _trailer(total_seconds=3, avg_spo2=97, score=78, avg_hr=64, min_spo2=95):
 def test_samples_decode_at_1hz_with_motion_scaled():
     """`sec` is the 1 Hz index and `motion` is the raw byte doubled (the OxyDex CSV scaling)."""
     meta, samples, trailer = parse_dat.parse_oxy_dat(_samples((97, 64, 3), (96, 65, 0)))
-    assert meta == {"header_len": 10, "sample_hz": 1, "n_samples": 2, "finalized": False}
+    assert meta == {
+        "header_len": 10,
+        "sample_hz": 1,
+        "n_samples": 2,
+        "finalized": False,
+        "no_reading": 0,
+        "readings_after_end": 0,
+    }
     assert [s["sec"] for s in samples] == [0, 1]
     assert [s["spo2"] for s in samples] == [97, 96]
     assert [s["motion"] for s in samples] == [6, 0]
     assert trailer is None
+
+
+NO_READING = (0xFF, 0xFF, 7)
+
+
+def test_a_no_reading_record_inside_a_finished_file_keeps_its_second():
+    """THE DEFECT: one such record at sample 50 of 100 ended the file there, and the rest went unread."""
+    night = [(97, 60, 1)] * 50 + [NO_READING] + [(95, 61, 2)] * 49
+    meta, samples, trailer = parse_dat.parse_oxy_dat(_samples(*night, *[NO_READING] * 10) + _trailer(110))
+    assert trailer is not None and len(samples) == 100
+    assert samples[50] == {"sec": 50, "spo2": None, "pulse": None, "motion": None}
+    assert samples[51] == {"sec": 51, "spo2": 95, "pulse": 61, "motion": 4}
+    assert (meta["no_reading"], meta["readings_after_end"]) == (1, 0)
+
+
+def test_a_finger_off_stretch_before_the_end_run_is_not_a_reading():
+    """The end is the first no-reading record behind the LAST reading; `0` is finger-off and counts for none."""
+    data = _samples((97, 60, 1), NO_READING, (0, 0, 3), NO_READING) + _trailer(4)
+    meta, samples, _trailer_read = parse_dat.parse_oxy_dat(data)
+    assert len(samples) == 1 and meta["no_reading"] == 0 and meta["readings_after_end"] == 0
+
+
+def test_a_finished_file_with_no_reading_at_all_ends_at_its_first_marker():
+    data = _samples((0, 0, 3), NO_READING, (0, 0, 3), NO_READING) + _trailer(4)
+    meta, samples, _trailer_read = parse_dat.parse_oxy_dat(data)
+    assert len(samples) == 1 and meta["readings_after_end"] == 0
+
+
+@pytest.mark.parametrize("low, high, unread", [(50, 100, 2), (49, 101, 0)])
+def test_with_no_trailer_the_first_marker_ends_the_data_and_the_later_readings_are_counted(low, high, unread):
+    """The bytes behind the marker can be a scrambled trailer, so they are not samples. They are not silent."""
+    data = _samples((97, 60, 1), (96, 60, 1), NO_READING, (low, 60, 1), (high, 60, 1))
+    meta, samples, trailer = parse_dat.parse_oxy_dat(data)
+    assert trailer is None and [s["spo2"] for s in samples] == [97, 96]
+    assert (meta["no_reading"], meta["readings_after_end"]) == (0, unread)
+
+
+def test_only_both_bytes_make_a_no_reading_record():
+    meta, samples, _t = parse_dat.parse_oxy_dat(_samples((0xFF, 60, 1), (97, 0xFF, 1), (97, 60, 1)))
+    assert len(samples) == 3 and meta["no_reading"] == 0
+    assert [s["motion"] for s in samples] == [2, 2, 2]
+
+
+def test_the_csv_leaves_a_no_reading_second_blank_and_the_clock_goes_on(tmp_path):
+    data = _samples((97, 60, 1), NO_READING, (95, 61, 2), NO_READING) + _trailer(4)
+    _m, samples, _t = parse_dat.parse_oxy_dat(data)
+    out = tmp_path / "x.csv"
+    parse_dat.write_csv(str(out), samples, datetime.datetime(2026, 1, 2, 3, 4, 5))
+    rows = [line.split(",") for line in out.read_text().splitlines()]
+    assert [r[0] for r in rows[-3:]] == ["0", "1", "2"]
+    assert rows[-2][2:] == ["", "", ""] and rows[-1][2:] == ["95", "61", "4"]
+
+
+def test_end_notes_are_empty_for_an_ordinary_file_and_name_each_count():
+    assert parse_dat.end_notes({"no_reading": 0, "readings_after_end": 0}) == []
+    assert parse_dat.end_notes({"no_reading": 3, "readings_after_end": 0}) == [
+        "note: 3 s inside the recording have no reading (blank in the CSV)"
+    ]
+    assert parse_dat.end_notes({"no_reading": 0, "readings_after_end": 4}) == [
+        "WARNING: 4 record(s) after the end marker look like SpO₂ readings, "
+        "and the file has no trailer to say whether they are. They are NOT in the CSV."
+    ]
+
+
+def test_main_prints_the_end_notes(tmp_path, capsys, monkeypatch):
+    p = tmp_path / "20260102030405.dat"
+    p.write_bytes(_samples((97, 60, 1), NO_READING, (96, 60, 1)))
+    monkeypatch.setattr(sys, "argv", ["parse_dat.py", str(p)])
+    parse_dat.main()
+    assert "WARNING: 1 record(s) after the end marker" in capsys.readouterr().out
 
 
 def test_the_terminator_ends_the_stream_and_is_not_a_sample():
