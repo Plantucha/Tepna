@@ -5067,6 +5067,15 @@ body.fn-page .kpis.wide {
     return { first: span(points.slice(0, half)), second: span(points.slice(n - half)) };
   }
 
+  /* The trend word for a page. `insufficient` has two meanings: too few recordings, and recordings with
+     no measured order. Without the reason, a reader can think that the page needs more nights. A label
+     with no reason, or with a reason that this list does not hold, stands as it is. */
+  const LABEL_REASONS = { 'no-day-rate': 'no spread in the start times', 'undated-item': 'a start time is absent' };
+  function trendText(label, reason) {
+    const why = Object.prototype.hasOwnProperty.call(LABEL_REASONS, reason) ? LABEL_REASONS[reason] : null;
+    return why ? label + ' · ' + why : label;
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
   function _shapeMetric(m, st, refused, last, zSt, zReason, points) {
     st = st || {};
@@ -5257,7 +5266,7 @@ body.fn-page .kpis.wide {
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
+  global.CrossNightEnvelope = { build, trendText, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
 })(window);
 
 </script>
@@ -23400,7 +23409,17 @@ const MotionDex = window.MotionDex;
        record and the whole record otherwise. */
     const sd2Base = _pcRep ? 'representative-5min-gaps-removed' : 'whole-record-gaps-removed';
 
-    prog(92, 'CVHR / apnea detection…');
+    /* The four figures below are final here. The page shows them while the rest of the analysis runs. */
+    prog(92, 'Heart rate swings (CVHR)…', {
+      dispHr: _dw(dispHr),
+      dispRm: _zs(dispRm),
+      dispSd: _dw(dispSd),
+      dispBasis,
+      hr: _iv(hr),
+      hrvAbsentReason: zeroSpan ? 'zero-span' : noIntervalReason,
+      analyzablePct: nnRes.analyzablePct,
+      analyzablePctReason: nnRes.analyzablePctReason
+    });
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
     /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
     const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
@@ -23419,7 +23438,7 @@ const MotionDex = window.MotionDex;
        never the file's nominal duration. `stages` is the 5 min series; the 30 s answer rides the
        result as `stageNet`. No network in the realm, or a night it refuses whole, leaves `stages`
        empty and the reason in `stagesReason`. */
-    if (longRec) prog(93, 'Sleep stages (built-in network)…');
+    if (longRec) prog(93, 'Sleep stages (estimate from heart rate)…');
     const _net = longRec ? netStageNight(stageBeats, tt.length ? tt[tt.length - 1] - tt[0] : null) : { answer: null, reason: null };
     const stages = _net.answer ? stagesOnEpochGrid(_net.answer, epochs) : [];
 

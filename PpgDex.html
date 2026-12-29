@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a5d8db4d5b48" data-compute-hash="912d231d3de7">
+<html lang="en" data-manifest-hash="000c8e033acc" data-compute-hash="2ddf0dd3a321">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8+C6ibvNTqIRpkDYAeF7SZEzyaXn5zsQZ1Lr0nC1Kr0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CL8nD0KWaYHDvZ8W0j68zEJXjwPtbw5VZq09d03qSOE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MaVE+G18OujzdNTuzJmmb6GsVikwyU6HFPfSQPlhRYg=' 'sha256-SdYwbyTBukD+asjr0vr9YgtvrZQGWetffvbEOkGnp+U=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-UsruV2Ty2F0h/UYIsdaEdk/AZdr5j8XRDiyBGaylNcM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-duPWRzGvu0LUnaE53A4OBAW9lXOJjWbIKr+kLGzr8nw=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-smeQwsbDEZIvps6VT+jgH0QV07aUiTw7hp3dKz4/lUw=' 'sha256-z/mEysno0enAn/feOCpgSIHZLGahnxF8NVRRUBNVr4Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CL8nD0KWaYHDvZ8W0j68zEJXjwPtbw5VZq09d03qSOE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H4jjububKPCa9XusA6+6s085i2znJg1tspFvUejb7u8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MaVE+G18OujzdNTuzJmmb6GsVikwyU6HFPfSQPlhRYg=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-UsruV2Ty2F0h/UYIsdaEdk/AZdr5j8XRDiyBGaylNcM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-duPWRzGvu0LUnaE53A4OBAW9lXOJjWbIKr+kLGzr8nw=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-z/mEysno0enAn/feOCpgSIHZLGahnxF8NVRRUBNVr4Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v5.1.0</title>
@@ -5621,6 +5621,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
  * leaf, so the rule moves no committed value. It exists so that a serial a node
  * writes into a bag next month does not reach a shared file with an empty report.
  *
+ * A declared key whose value has PARTS does not pass by value when STRUCTURES names it: each part has
+ * its own guard, and a part that nobody declared is dropped and named (2026-12-26).
+ *
  * WHICH `schema` KEYS MUST BE PRESENT (ES-1 F2). Fourteen keys are declared
  * in `ALLOW.schema`, and a declared key is a key that may SURVIVE, not one that must
  * EXIST. SCHEMA_PRESENCE below states what `CrossNightEnvelope.validateNodeExport`
@@ -5657,6 +5660,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       'node',
       'bus',
       'recording',
+      /* The signal-quality table, and why a node wrote none. STRUCTURES below declares each leaf. */
+      'signalQuality',
+      'signalQualityReason',
+      /* Two structures of PpgDex, walked leaf by leaf by STRUCTURES below. */
+      'channelStability',
+      'pulseAmplitudeVariability',
       'kernel',
       'measurement',
       /* Why the node published no `measurement` (§∅): an authored text of `ppgdex-dsp.js` with two
@@ -5704,13 +5713,29 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        that dropped it turned a two-session export into one record with no events. */
     schema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'bus', 'multiNight', 'multiRecording', 'multiSession', 'provenance', 'scrubbed', 'scrubDropped'],
     /* COARSE build stamp kept (integrity, not identity); `inputs[]` recursed to the byte count. */
-    provenance: ['buildHash', 'generated', 'scrubbed', 'inputs'],
+    /* `inputsNotCompared` is a count of files, written by ganglior-provenance.js. GUARDS holds it to a
+       number or null, so a file name in its place does not pass. */
+    provenance: ['buildHash', 'generated', 'scrubbed', 'inputs', 'inputsNotCompared'],
     /* The byte count is non-identifying integrity. `name`, `sha256` and `lastModifiedMs` are the
        three routes #3344 and the F13 pass found, and none of them is declared. */
     provenanceInput: ['bytes'],
     /* No `device`, no `serial`, no `model`, no `source` — see the file header on `source`.
        `contentId` IS declared: EXPORT-IDENTITY's handle is identity-FREE and deterministic. */
     recording: [
+      /* Thirteen structures (2026-12-26). STRUCTURES below declares each leaf of each one. */
+      'clockSeams',
+      'clockGaps',
+      'clockSeamWindows',
+      'warmupWindow',
+      'warmupSuspect',
+      'duplicateStamps',
+      'outOfRange',
+      'warmedOver',
+      'columnsAbsent',
+      'counterLoss',
+      'flatRuns',
+      'longBeats',
+      'clockAlignment',
       'source',
       'startEpochMs',
       'endEpochMs',
@@ -5758,9 +5783,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          count, a rate, an enum or an authored sentence — the twelve `timing` keys are
          `timingSource`/`independent`/`anchors`/`spanMs`/`ppm`/`spanPpm`/`resyncs`/`seams`/`rate`/
          `rateRaw`/`rateApplied`/`reason`, and `validity` adds seam counts plus `upstreamNodes`,
-         which names nodes, never devices. The per-seam DETAIL lists (`clockSeams`,
-         `clockSeamRefusals`) stay undeclared: the summary carries the counts, and the detail is
-         unmeasured against the corpus, so it is named in `scrubDropped` rather than waved through. */
+         which names nodes, never devices. The per-seam DETAIL list `clockSeamRefusals` stays
+         undeclared: the summary carries the counts, and the detail is unmeasured against the corpus,
+         so it is named in `scrubDropped`. `clockSeams` has its own shape in STRUCTURES since 2026-12-26. */
       'timing',
       'validity',
       'clockSeamScan',
@@ -5778,8 +5803,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          carry no wall clock, `anchors`/`spanS` are counts, `flatOffsetMs`/`residualRmsMs`/`jitterMs`/
          `ppm` are measurements, `rate` is an enum, and `rateReason` is built in
          `ppgdex-dsp.js` from numbers and named constants alone, so it holds no path and no serial.
-         `clockSeams` and `clockSeamRefusals` stay undeclared: this declaration rests on a corpus
-         measurement of THIS field, and neither of those has one. */
+         `clockSeamRefusals` stays undeclared: this declaration rests on a corpus measurement of THIS
+         field, and that list has none. */
       'offsetSegments',
       'deviceEpoch',
       'unit',
@@ -5826,15 +5851,56 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          and 11 ring exports. Every leaf is a number: a sample index, a step, a delta and an offset in ms.
          A reader who loses it takes two fused device epochs for one. */
       'clockResyncs',
+      /* THE COUNTS AND THE REASONS THE BUILDERS WRITE (declared 2026-12-25; ES-B, Tern #26425). Each
+         key below left every scrubbed export with its value, so a reader of a shared file saw a
+         null span or an absent HRV with no reason, and a cleaned record with no count of the
+         cleaning. Each one carries a guard in GUARDS: a count is a finite number, a flag is a
+         boolean, a reason is an authored token or an authored sentence. A value of another shape
+         is dropped and named, so no structure passes under a count's name. */
+      'spanReason',
+      'hrvReason',
+      'durSecReason',
+      'deviceReason',
+      'activityScoreReason',
+      't0Source',
+      'coverageBasis',
+      'sampleRateSource',
+      'artifactPct',
+      'nArtifact',
+      'nReplaced',
+      'replacedPct',
+      'repairedSec',
+      'repairedMaxSec',
+      'correctedSec',
+      'nBlocked',
+      'nCellUnread',
+      'nAbsent',
+      'nZero',
+      'untimedBeats',
+      'nAbsentIn',
+      'nNonPositiveIn',
+      'rowsRepeated',
+      'blockerColumnAbsent',
+      'rtcOffsetS',
+      'rtcVerifiedAtMs',
+      'rtcResetSuspect',
       /* THE PARTS OF A SPLIT RECORDING (declared 2026-12-26). `{ got, total, absent[], refused[] }`:
          two counts, part numbers and one enum reason. It holds no file name. Without it a recording
          with an absent part reads as a complete one (§∅). */
-      'fileParts'
+      'fileParts',
+      /* GlucoDex: the file proves no day order, so its dates stand on an assumed one. */
+      'dayOrderAssumed'
     ],
     /* A per-element block is a small envelope: its own schema/recording/provenance recurse, and
        its metric bags are listed by name. `file` is NOT here — `nights[].file` carried the upload
        name verbatim and is the route the F13 measurement caught. */
     element: [
+      /* The signal-quality table, and why a node wrote none. STRUCTURES below declares each leaf. */
+      'signalQuality',
+      'signalQualityReason',
+      /* Two structures of PpgDex, walked leaf by leaf by STRUCTURES below. */
+      'channelStability',
+      'pulseAmplitudeVariability',
       'source',
       'schema',
       'recording',
@@ -5908,6 +5974,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          identity-free three blocks up. */
       'clockSeamScan',
       'measurement',
+      /* The twin of the envelope's key (ES-A, 2026-12-25). An element with a null `measurement`
+         lost its reason in the scrub, and the envelope of one night kept it. */
+      'measurementReason',
       /* `rowsDropped` on the night element, declared with the `recording` twin above and on the
          same measurement. OxyDex publishes the count per night, HRVDex and GlucoDex publish it per
          recording, so one key needs declaring in both sets. */
@@ -5964,7 +6033,60 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       'epochGridStartMs',
       'epochGridSource',
       'clockResyncs',
-      'fileParts'
+      /* The same counts and reasons as `recording` above (ES-B, 2026-12-25), under the same guards.
+         A two-record PulseDex summary lost each of them inside `recordings[].recording`. */
+      'spanReason',
+      'hrvReason',
+      'durSecReason',
+      'deviceReason',
+      'activityScoreReason',
+      't0Source',
+      'coverageBasis',
+      'sampleRateSource',
+      'artifactPct',
+      'nArtifact',
+      'nReplaced',
+      'replacedPct',
+      'repairedSec',
+      'repairedMaxSec',
+      'correctedSec',
+      'nBlocked',
+      'nCellUnread',
+      'nAbsent',
+      'nZero',
+      'untimedBeats',
+      'nAbsentIn',
+      'nNonPositiveIn',
+      'rowsRepeated',
+      'blockerColumnAbsent',
+      'rtcOffsetS',
+      'rtcVerifiedAtMs',
+      'rtcResetSuspect',
+      /* ES-C (Tern #26554, 2026-12-25). One record and two records must give the same block. Each of
+         the five is declared for the envelope, and a two-record PulseDex summary lost them in each
+         element. The guards for them stand on the element only. */
+      'coveragePct',
+      'recordedMin',
+      'spanMin',
+      'windows',
+      'durationBasis',
+      /* The same structures as in `recording`, walked leaf by leaf by STRUCTURES below. */
+      'clockSeams',
+      'clockGaps',
+      'clockSeamWindows',
+      'warmupWindow',
+      'warmupSuspect',
+      'duplicateStamps',
+      'outOfRange',
+      'warmedOver',
+      'columnsAbsent',
+      'counterLoss',
+      'flatRuns',
+      'longBeats',
+      'clockAlignment',
+      'fileParts',
+      /* GlucoDex: the file proves no day order, so its dates stand on an assumed one. */
+      'dayOrderAssumed'
     ]
   };
 
@@ -5998,10 +6120,491 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
   /* block → key → predicate. A DECLARED key whose VALUE fails its guard is dropped and named, so a
      guard reads in the report exactly like an undeclared key: one list of what did not survive. */
+  /* ES-B — the value shapes of the counts and the reasons declared on 2026-12-25. `null` passes each
+     one, because an absent count is null and never 0 (§∅). An authored TOKEN is lower-case words
+     joined by hyphens ('clock-seam', 'ns-counter'). An authored SENTENCE holds no path separator
+     and no file extension at its end, the same test `source` takes. */
+  function _numOrNull(v) {
+    return v === null || (typeof v === 'number' && isFinite(v));
+  }
+  function _boolOrNull(v) {
+    return v === null || typeof v === 'boolean';
+  }
+  var _TOKEN_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+  function _tokenOrNull(v) {
+    return v === null || (typeof v === 'string' && v.length <= 64 && _TOKEN_RE.test(v));
+  }
+  function _sentenceOrNull(v) {
+    return v === null || (typeof v === 'string' && v.length <= 400 && !_FILE_SHAPE_RE.test(v));
+  }
+  var _REC_GUARDS = { source: _tagNotPath };
+  (function () {
+    var by = [
+      [
+        _numOrNull,
+        [
+          'artifactPct',
+          'nArtifact',
+          'nReplaced',
+          'replacedPct',
+          'repairedSec',
+          'repairedMaxSec',
+          'correctedSec',
+          'nBlocked',
+          'nCellUnread',
+          'nAbsent',
+          'nZero',
+          'untimedBeats',
+          'nAbsentIn',
+          'nNonPositiveIn',
+          'rowsRepeated',
+          'rtcOffsetS',
+          'rtcVerifiedAtMs'
+        ]
+      ],
+      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect']],
+      [_tokenOrNull, ['spanReason', 'hrvReason', 'durSecReason', 't0Source', 'coverageBasis', 'sampleRateSource']],
+      [_sentenceOrNull, ['deviceReason', 'activityScoreReason']]
+    ];
+    for (var a = 0; a < by.length; a++) for (var b = 0; b < by[a][1].length; b++) _REC_GUARDS[by[a][1][b]] = by[a][0];
+  })();
+
+  /* THE `recording` KEYS THAT DO NOT SURVIVE, AND WHY (ES-B). A gate in the suite runs each node's
+     export builder on made-up input and holds every dropped `recording` key to these two lists,
+     so a key that a builder adds tomorrow reds there and does not leave in silence.
+     - `intended`: the key names the instrument or the file. It must not survive.
+     - `open`: the value is a structure and nobody read its leaves for identity. It stays
+       dropped and named until a reader declares it in STRUCTURES. The list became empty on
+       2026-12-26, when the leaves of its 13 keys were read.
+     - `elementOpen`: a key declared in `recording` and NOT in `elementRecording`. It survives in
+       the export of one record and leaves the element of a multi-record one. ES-C emptied the
+       list on 2026-12-25, and the gate holds it empty. */
+  var RECORDING_DROPS = {
+    intended: ['device', 'fname'],
+    open: [],
+    elementOpen: []
+  };
+
+  /* The same list for the envelope and its elements. It is empty: `signalQuality` was the last entry,
+     and _SIGNAL_QUALITY below declares each of its leaves (2026-12-26). */
+  var ENVELOPE_DROPS = { open: [] };
+
+  /* ES-C — the element has its own object, because the five keys below take a guard on the element
+     only. The envelope has no guard on them: nobody read each envelope writer of `windows`. */
+  var _ELEM_REC_GUARDS = {};
+  (function () {
+    for (var k in _REC_GUARDS) if (Object.prototype.hasOwnProperty.call(_REC_GUARDS, k)) _ELEM_REC_GUARDS[k] = _REC_GUARDS[k];
+    var nums = ['coveragePct', 'recordedMin', 'spanMin', 'windows'];
+    for (var n = 0; n < nums.length; n++) _ELEM_REC_GUARDS[nums[n]] = _numOrNull;
+    _ELEM_REC_GUARDS.durationBasis = _tokenOrNull;
+  })();
+
   var GUARDS = {
-    recording: { source: _tagNotPath },
-    elementRecording: { source: _tagNotPath },
-    element: { source: _tagNotPath }
+    recording: _REC_GUARDS,
+    elementRecording: _ELEM_REC_GUARDS,
+    element: { source: _tagNotPath },
+    provenance: { inputsNotCompared: _numOrNull }
+  };
+
+  /* STRUCTURES (2026-12-26) — a declared key whose value has parts, with a declaration for each part.
+     A shape is a function `(value, path, dropped)`. It gives back the value to keep, or REFUSED, and
+     the caller then drops the value and names its path. `null` passes at each level, because an
+     absent fact is null and never 0 (§∅). A part that no shape names is dropped and named, as an
+     undeclared key of a block is. */
+  var REFUSED = {};
+  function _leaf(guard) {
+    return function (v) {
+      return v === undefined || guard(v) ? v : REFUSED;
+    };
+  }
+  function _rec(parts) {
+    return function (v, path, dropped) {
+      if (v == null) return v;
+      if (typeof v !== 'object' || Array.isArray(v)) return REFUSED;
+      var out = {};
+      Object.keys(v).forEach(function (k) {
+        var r = Object.prototype.hasOwnProperty.call(parts, k) ? parts[k](v[k], path + '.' + k, dropped) : REFUSED;
+        if (r !== REFUSED) out[k] = r;
+        else if (dropped) dropped.push(path + '.' + k);
+      });
+      return out;
+    };
+  }
+  /* A refused element keeps its POSITION as `null`, as in `project`. */
+  function _list(each) {
+    return function (v, path, dropped) {
+      if (v == null) return v;
+      if (!Array.isArray(v)) return REFUSED;
+      return v.map(function (x) {
+        var r = each(x, path + '[]', dropped);
+        if (r !== REFUSED) return r;
+        if (dropped) dropped.push(path + '[]');
+        return null;
+      });
+    };
+  }
+  /* Counts under names. The name is data too, so it takes a test. A refused name is NOT printed:
+     the report travels with the file, and the name can be the identity. */
+  function _counts(nameOk) {
+    return function (v, path, dropped) {
+      if (v == null) return v;
+      if (typeof v !== 'object' || Array.isArray(v)) return REFUSED;
+      var out = {};
+      Object.keys(v).forEach(function (k) {
+        if (nameOk(k) && _numOrNull(v[k])) out[k] = v[k];
+        else if (dropped) dropped.push(path + '.*');
+      });
+      return out;
+    };
+  }
+  /* One key, two writers: a list from one node and a record from another. */
+  function _listOrRec(list, rec) {
+    return function (v, path, dropped) {
+      return (Array.isArray(v) ? list : rec)(v, path, dropped);
+    };
+  }
+  function _oneOf(words) {
+    return _leaf(function (v) {
+      return v === null || words.indexOf(v) >= 0;
+    });
+  }
+  /* Three marks of a person or a device that no authored sentence needs: an at sign, a hardware address,
+     and ten digits in a row, which is the stamp or the serial number in the name of a user file. */
+  var _MARK_RE = /@|(?:^|[^0-9a-f])[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}(?![0-9a-f])|\d{10}/i;
+  /* An authored paragraph. It may hold 'LF/HF' and '1/2', and no other slash. A file name in the
+     MIDDLE of it refuses it too. */
+  function _proseOrNull(v) {
+    if (v === null) return true;
+    if (typeof v !== 'string' || v.length > 600) return false;
+    var rest = v.replace(/\b(?:LF\/HF|1\/2)\b/g, '');
+    return !_MARK_RE.test(v) && !/[\\/]|\.[A-Za-z0-9]{1,5}(?=\s|$)/.test(rest);
+  }
+  function _dayOrNull(v) {
+    return v === null || (typeof v === 'string' && /^\d{4}(-?)\d{2}\1\d{2}$/.test(v));
+  }
+  var _NUM = _leaf(_numOrNull);
+  var _BOOL = _leaf(_boolOrNull);
+  var _TOKEN = _leaf(_tokenOrNull);
+  var _PROSE = _leaf(_proseOrNull);
+  function _nums(names) {
+    var parts = {};
+    for (var i = 0; i < names.length; i++) parts[names[i]] = _NUM;
+    return parts;
+  }
+  function _with(parts, more) {
+    for (var k in more) if (Object.prototype.hasOwnProperty.call(more, k)) parts[k] = more[k];
+    return parts;
+  }
+  /* The metric columns of a Welltory table, by the names `hrvdex-dsp.js` authors
+     (HRV_METRIC_COLUMNS). A test holds this list to that one. */
+  var HRV_COLUMN_NAMES = ['Measurement HR', 'Mean RR', 'SDNN', 'rMSSD', 'MxDMn', 'pNN50', 'AMo50', 'Mode', 'Total power', 'HF', 'LF', 'VLF'];
+
+  var _REC_STRUCTURES = {
+    /* PulseDex: one record of the scan. GlucoDex: one entry for each change of the zone. */
+    clockSeams: _listOrRec(_list(_rec(_with(_nums(['tMs', 'fromOffsetMin', 'toOffsetMin', 'stepMin']), { reason: _TOKEN }))), _rec(_nums(['n', 'maxDisagreeMs', 'boundMs']))),
+    /* PulseDex, PpgDex and ECGDex: the parts of a split recording. Part numbers and one reason. */
+    fileParts: _rec(_with(_nums(['got', 'total']), { absent: _list(_NUM), refused: _list(_rec({ part: _NUM, reason: _oneOf(['part-conflict']) })) })),
+    /* GlucoDex: the day order that the file does not prove, and the number of stamps it decides. */
+    dayOrderAssumed: _rec(_with(_nums(['nStamps']), { order: _oneOf(['day/month', 'month/day']), assumed: _BOOL })),
+    clockGaps: _rec(_with(_nums(['n', 'maxMs', 'totalMs', 'boundMs', 'limitMs']), { refuses: _BOOL })),
+    clockSeamWindows: _list(_rec(_with(_nums(['tMin', 'seams', 'beats']), { reason: _TOKEN }))),
+    warmupWindow: _rec(_with(_nums(['min', 'maxMin']), { source: _oneOf(['declared', 'default']) })),
+    warmupSuspect: _list(_rec(_with(_nums(['startMs', 'min', 'lowMin']), { at: _oneOf(['file-start', 'after-gap']) }))),
+    duplicateStamps: _rec(_nums(['total', 'atSeam', 'unexplained'])),
+    outOfRange: _rec(_with(_nums(['below', 'above', 'belowMin', 'aboveMin']), { offGrid: _rec(_nums(['below', 'above'])) })),
+    warmedOver: _rec(_nums(['below', 'above', 'belowMin', 'aboveMin'])),
+    columnsAbsent: _rec({
+      files: _NUM,
+      columns: _counts(function (name) {
+        return HRV_COLUMN_NAMES.indexOf(name) >= 0;
+      })
+    }),
+    counterLoss: _list(_rec(_with(_nums(['lostMs', 'boundMs']), { stream: _oneOf(['acc', 'chestAcc', 'gyro', 'mag']) }))),
+    flatRuns: _rec(_nums(['minRun', 'maxRun', 'nRuns', 'beats', 'pct'])),
+    longBeats: _rec(_nums(['mult', 'medianMs', 'n', 'excessSec', 'maxSec', 'pct'])),
+    clockAlignment: _rec(
+      _with(_nums(['rungLevel', 'offsetSec', 'zoneShiftMin', 'shiftMs', 'anchors', 'spanS', 'measuredAtMs']), {
+        rung: _TOKEN,
+        reason: _TOKEN,
+        mixed: _BOOL,
+        night: _leaf(_dayOrNull),
+        /* The one file name that this list lets through: a constant of `cpapdex-dsp.js`. */
+        source: _oneOf(['Tepna_CPAPCLOCK.json']),
+        /* CPAPDex copies this record WHOLE from the companion file. `references` names the time
+           servers of the network, so it is not declared. */
+        hostSync: _rec(_with(_nums(['rows', 'absoluteOkRows', 'stratumMax', 'rootDispersionMsMax', 'absorbedUnknownRows']), { held: _BOOL }))
+      })
+    )
+  };
+  var _ENV_STRUCTURES = {
+    channelStability: _rec(
+      _with(_nums(['beatsTripled', 'triplePct', 'tau0Sec', 'negativeVarianceTaus']), {
+        channels: _list(_rec(_nums(['sigmaShortestMs', 'sigmaLongestMs', 'slope']))),
+        independent: _BOOL,
+        polarity: _list(_NUM),
+        polarityFlipped: _BOOL,
+        scope: _PROSE,
+        method: _PROSE
+      })
+    ),
+    pulseAmplitudeVariability: _rec(
+      _with(_nums(['lfPct', 'hfPct', 'lfhf', 'windowSec', 'stepSec', 'minBeats', 'nWindows', 'nWindowsReadable', 'nWindowsValid', 'nBeats', 'nBeatsRejected']), {
+        reason: _TOKEN,
+        method: _PROSE,
+        caution: _PROSE,
+        refusals: _counts(function (name) {
+          return _tokenOrNull(name);
+        }),
+        windows: _list(_rec(_with(_nums(['tSec', 'lfPct', 'hfPct', 'lfhf', 'n', 'nRejected', 'coveredSpanSec']), { reason: _TOKEN })))
+      })
+    )
+  };
+  /* THE SIGNAL-QUALITY TABLE (`sq-table.js`), written by seven nodes. The writers build each text from
+     constants and numbers, with two exceptions that come from the header of the input file: the
+     channel label of EEGDex and the unit of an EDF channel. A stored export that the user loads
+     again can hold any text, so each text leaf has a guard as well.
+     LIMIT: _SQ_TEXT refuses a path, a file name and an address. It cannot refuse a plain word. */
+
+  /* The names in the ledger of companion files. Each one is a constant of a writer. A test holds this
+     list to the ledgers. */
+  var SQ_FILES = [
+    '_ACCRAWRUNS.txt',
+    '_ACCRUNS.txt',
+    '_ACCSEAMS.txt',
+    '_CLOCK.csv',
+    '_ECGRUNS.txt',
+    '_ECGSEAMS.txt',
+    '_HRSEAMS.txt',
+    '_LINK.csv',
+    '_OXYFRAME.txt',
+    '_PMDARRIVAL.csv',
+    '_PPG2WRUNS.txt',
+    '_PPGRUNS.txt',
+    '_PPGSEAMS.txt',
+    '_PPISEAMS.txt',
+    '_RADIOCLOCK.csv',
+    '_RTCLOG.csv',
+    'ADAPTERHCI.csv',
+    'AS11CLOCK.csv',
+    'CLOCKSYNC.csv',
+    'OXYLIFE.csv',
+    'PMDNEG.csv',
+    'SESSIONDETECT.csv',
+    'STARTS.csv',
+    'Tepna_CPAPCLOCK.json',
+    'WEDGEFIRE.csv',
+    'WORN.csv'
+  ];
+  /* What a sentence of the table may quote. A longer name that ends in one of these is no match, so
+     the file name of a recording stays refused. */
+  var SQ_QUOTES = SQ_FILES.concat([
+    '_ACC.txt',
+    '_HR.txt',
+    '_PPG.txt',
+    'host/device',
+    'radio-clock.js',
+    'tools/sidecar-census.mjs',
+    'recording.epochGridStartMs',
+    'mg/dL',
+    'mmol/L',
+    'L/min',
+    'LF/HF',
+    '1/2'
+  ]);
+  var _SQ_QUOTE_RE = new RegExp(
+    '(^|[^A-Za-z0-9_./\\\\-])(?:' +
+      SQ_QUOTES.map(function (q) {
+        return q.replace(/[.]/g, '\\.');
+      }).join('|') +
+      ')(?![A-Za-z0-9_/\\\\-]|\\.[A-Za-z0-9])',
+    'g'
+  );
+  function _sqTextOrNull(v) {
+    if (v === null) return true;
+    if (typeof v !== 'string' || v.length > 600) return false;
+    var rest = v.replace(_SQ_QUOTE_RE, '$1');
+    return !_MARK_RE.test(v) && !/[\\/]|\.[A-Za-z][A-Za-z0-9]{0,4}(?![A-Za-z0-9])|\d+\.\d+\.\d+/.test(rest);
+  }
+  /* The physical dimension of an EDF header is free text. The three spellings of the microvolt are
+     the letter u, U+00B5 and U+03BC. A leak takes each spelling that `leakToLpm` of CPAPDex reads. */
+  var SQ_UNITS = ['uv', '\u00b5v', '\u03bcv', 'nv', 'mv', 'v', 'cmh2o', 'hpa', 'mbar', '%', 'bpm'];
+  function _sqUnitOrNull(v) {
+    if (v === null) return true;
+    if (typeof v !== 'string') return false;
+    var u = v.replace(/\s+/g, '').toLowerCase();
+    return SQ_UNITS.indexOf(u) >= 0 || /^l\/(s(ec(ond)?s?)?|m(in(ute)?s?)?)$/.test(u);
+  }
+  /* An EEG label is one position of the 10-10 system, or two, with 'EEG ' before them or not. The
+     second one can be a common reference. The headband has
+     four names of its own, and EEGDex writes 'unidentified-<n>' for a channel with no name. */
+  var SQ_ELECTRODES = (
+    'NZ FPZ FP1 FP2 AFZ AF1 AF2 AF3 AF4 AF5 AF6 AF7 AF8 FZ F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 ' +
+    'FCZ FC1 FC2 FC3 FC4 FC5 FC6 FT7 FT8 FT9 FT10 CZ C1 C2 C3 C4 C5 C6 T3 T4 T5 T6 T7 T8 T9 T10 ' +
+    'CPZ CP1 CP2 CP3 CP4 CP5 CP6 TP7 TP8 TP9 TP10 PZ P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 ' +
+    'POZ PO3 PO4 PO7 PO8 OZ O1 O2 IZ A1 A2 M1 M2'
+  ).split(' ');
+  var SQ_HEADBAND = ['left-ear', 'left-forehead', 'right-forehead', 'right-ear'];
+  function _sqElectrode(label) {
+    if (SQ_HEADBAND.indexOf(label) >= 0 || /^unidentified-\d{1,2}$/.test(label)) return true;
+    var parts = label
+      .replace(/^EEG[ _-]?/i, '')
+      .toUpperCase()
+      .split(/[-:]/);
+    if (parts.length > 2 || SQ_ELECTRODES.indexOf(parts[0]) < 0) return false;
+    return parts.length === 1 || SQ_ELECTRODES.indexOf(parts[1]) >= 0 || ['REF', 'LE', 'AVG'].indexOf(parts[1]) >= 0;
+  }
+  var SQ_CHANNELS = ['ecg', 'acc', 'ppg', 'spo2', 'pulse', 'motion', 'cgm', 'chestAcc', 'gyro', 'mag', 'flow', 'maskPressure', 'pressure', 'leak'];
+  var SQ_STREAMS = [
+    'H10:ecg',
+    'H10:acc',
+    'optical:ppg',
+    'optical:acc',
+    'oximetry:spo2',
+    'oximetry:pulse',
+    'oximetry:motion',
+    'glucose:cgm',
+    'motion:acc',
+    'motion:chest',
+    'motion:gyro',
+    'motion:mag',
+    'airflow:flow',
+    'airflow:leak',
+    'pressure:mask',
+    'pressure:delivered'
+  ];
+  var SQ_FACTS = ['nodeSqi', 'coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains'];
+  var _SQ_TEXT = _leaf(_sqTextOrNull);
+  var _SQ_UNIT = _leaf(_sqUnitOrNull);
+  /* A token, or two joined by a plus: `timingSource` can be 'device+host'. */
+  var _SQ_SOURCE = _leaf(function (v) {
+    return _tokenOrNull(typeof v === 'string' ? v.replace('+', '-') : v);
+  });
+  var _SQ_BY_REASON = _counts(function (name) {
+    return _tokenOrNull(name);
+  });
+  function _each(names, shape) {
+    var parts = {};
+    for (var i = 0; i < names.length; i++) parts[names[i]] = shape;
+    return parts;
+  }
+  /* A key with a number from one node and a structure from another. */
+  function _numOr(shape) {
+    return function (v, path, dropped) {
+      return _numOrNull(v) ? v : shape(v, path, dropped);
+    };
+  }
+  var _SQ_EPOCHS = _rec(_with(_nums(['analysed', 'refused']), { byReason: _SQ_BY_REASON }));
+  var _SQ_RANGE = _rec(_with(_nums(['physMin', 'physMax']), { unit: _SQ_UNIT }));
+  /* One cell. The ten facts share one list of leaves, because a leaf has one meaning in each fact. */
+  var _SQ_CELL = _rec(
+    [
+      _nums(
+        (
+          'value heldSec ofSec sessionsWithLane sessions of runs samples runLimitSec longestSteadySec atTop atBottom top bottom ' +
+          'assessedSessions gaps activeMin gapMin spanMin analyzablePct lo hi mirrorLo mirrorHi n cleanBeatPct spreadMs anchors spanMs ' +
+          'ppmUncertainty spanPpm maxStepMs resyncs fsRaw fs beatsCompared biasPct gapCutBeats mae loa refused epochSec ' +
+          'stepsExamined stepBoundMs blankMs magMedian magSampled magStride nodeFlatPct nodeFlatSamples nodeFlatMinSamples ' +
+          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare readings ' +
+          'stamps expected cadenceMin seams runLimitMin longestSteadyMin atFloor atCeiling floorMgdl ceilingMgdl censoredLow censoredHigh ' +
+          'stepSec spanSec recordedSeams windowSec lowCoverage blanked runLimitSamples rows resolutionPpm readsBeforeLastSet plateauRuns ' +
+          'plateauSamples splitBySeam signedDeltaBpm ringMeanBpm ecgMeanBpm beats channel segments durSec samplesAbsent ofSamples nSelf ' +
+          'nDevice selfMean devMean pinnedSamples stuckSamples spans railLo railHi winSec epochsWithMotion epochs rateHz real unscorable ' +
+          'pastDeclared nAnchorsAbsent nDeviceRepeats nDeviceContradictions'
+        ).split(' ')
+      ),
+      _each(['absent', 'independent', 'applied', 'sidecarsApplied', 'censoredChecked', 'deviceDrawn', 'pairingDecays', 'longRecord', 'drawn'], _BOOL),
+      _each(['timingSource', 'fsSource', 'ppmEstimator'], _SQ_SOURCE),
+      _each(
+        (
+          'unit reason source weights basis sign scale railUnit magUnit magUnitReason gridBasis stepBasis nodeFlatSource maeReason loaReason ' +
+          'beforeReason afterReason referenceReason uncertaintyReason stepsReason timingSourceReason beatsReason'
+        ).split(' '),
+        _SQ_TEXT
+      ),
+      {
+        state: _oneOf(['measured', 'failed', 'not-applicable']),
+        dim: _SQ_UNIT,
+        complementOf: _oneOf(SQ_FACTS),
+        walk: _oneOf(['movement', 'posture']),
+        flags: _list(_TOKEN),
+        stuckAxes: _list(_oneOf(['x', 'y', 'z'])),
+        terms: _rec(_nums(['n', 'kSQI', 'bSQI', 'rrPlaus', 'ampOK'])),
+        placed: _rec(_nums(['blankingRuns', 'recordedSeams', 'unplacedSeams'])),
+        before: _SQ_EPOCHS,
+        after: _SQ_EPOCHS,
+        byReason: _SQ_BY_REASON,
+        movedByReason: _SQ_BY_REASON,
+        reference: _rec({ name: _oneOf(['host-arrival-stamps']), basis: _SQ_TEXT, tier: _SQ_TEXT }),
+        referencesAbsent: _list(_rec({ name: _TOKEN, why: _SQ_TEXT })),
+        /* ECGDex: the strip of the drift profile. PpgDex: a count. */
+        windows: _numOr(_list(_rec(_with(_nums(['tMin', 'anchors', 'ppm', 'residFirstMs', 'residLastMs', 'residRangeMs']), { reason: _SQ_TEXT })))),
+        coverage: _rec(_nums(['firstAnchorRelMs', 'lastAnchorRelMs', 'anchors'])),
+        steps: _list(_rec(_nums(['atRelMs', 'tMs', 'deltaMs', 'residMs', 'prevResidMs']))),
+        bound: _SQ_RANGE,
+        declared: _SQ_RANGE
+      }
+    ].reduce(_with, {})
+  );
+  var _SQ_FACT_LIST = _list(_oneOf(SQ_FACTS));
+  var _SQ_EFFECT = _rec(
+    _with(_each(['how', 'population', 'measured', 'undeterminedReason'], _SQ_TEXT), {
+      changed: _SQ_FACT_LIST,
+      unchanged: _SQ_FACT_LIST,
+      undetermined: _SQ_FACT_LIST,
+      measuredOn: _leaf(_dayOrNull)
+    })
+  );
+  /* The key of a channel is data too. A refused key is NOT printed (see _counts), and its whole
+     channel leaves with it. The stream of an EEG channel must repeat that key. */
+  function _sqChannels(v, path, dropped) {
+    if (v == null) return v;
+    if (typeof v !== 'object' || Array.isArray(v)) return REFUSED;
+    var out = {};
+    Object.keys(v).forEach(function (name) {
+      var eeg = _sqElectrode(name);
+      if (!eeg && SQ_CHANNELS.indexOf(name) < 0) {
+        if (dropped) dropped.push(path + '.*');
+        return;
+      }
+      var shape = _rec(
+        _with(_each(SQ_FACTS, _SQ_CELL), {
+          stream: _oneOf(eeg ? ['eeg:' + name] : SQ_STREAMS),
+          scopeNote: _SQ_TEXT,
+          inputNote: _SQ_TEXT,
+          sidecarEffect: _SQ_EFFECT
+        })
+      );
+      var kept = shape(v[name], path + '.' + name, dropped);
+      if (kept !== REFUSED) out[name] = kept;
+      else if (dropped) dropped.push(path + '.' + name);
+    });
+    return out;
+  }
+  _ENV_STRUCTURES.signalQuality = _rec({
+    epochSec: _NUM,
+    channels: _sqChannels,
+    sidecars: _list(
+      _rec({
+        key: _leaf(function (v) {
+          return v === null || (typeof v === 'string' && /^[A-Z0-9]{1,16}$/.test(v));
+        }),
+        file: _oneOf(SQ_FILES),
+        label: _SQ_TEXT,
+        state: _oneOf(['read', 'absent', 'not-read', 'not-applicable']),
+        reason: _SQ_TEXT
+      })
+    ),
+    sidecarsReason: _SQ_TEXT
+  });
+  _ENV_STRUCTURES.signalQualityReason = _SQ_TEXT;
+
+  /* block → key → shape. The element has the shapes of the envelope, because one record and two
+     records must give the same block. */
+  var STRUCTURES = {
+    recording: _REC_STRUCTURES,
+    elementRecording: _REC_STRUCTURES,
+    envelope: _ENV_STRUCTURES,
+    element: _ENV_STRUCTURES
   };
 
   /* ES-1 F2 — what `validateNodeExport` (crossnight-envelope.js) needs in `schema`. `required`
@@ -6115,6 +6718,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         if (dropped) dropped.push(here);
         continue;
       }
+      var shape = (STRUCTURES[block] || {})[k];
+      if (shape) {
+        var kept = shape(obj[k], here, dropped);
+        if (kept !== REFUSED) out[k] = kept;
+        else if (dropped) dropped.push(here);
+        continue;
+      }
       if (childArrays[k]) {
         /* A declared array of blocks. A non-array value under an array key is NOT coerced — it is
            dropped and named, because a shape nobody declared is exactly what fail-closed means. */
@@ -6155,6 +6765,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     GUARDS: GUARDS,
     SCHEMA_PRESENCE: SCHEMA_PRESENCE,
     IDENTITY_KEYS: IDENTITY_KEYS,
+    RECORDING_DROPS: RECORDING_DROPS,
+    ENVELOPE_DROPS: ENVELOPE_DROPS,
+    STRUCTURES: STRUCTURES,
+    HRV_COLUMN_NAMES: HRV_COLUMN_NAMES,
+    SQ_FILES: SQ_FILES,
+    SQ_STREAMS: SQ_STREAMS,
+    SQ_HEADBAND: SQ_HEADBAND,
     allows: allows,
     project: project
   };
@@ -27052,6 +27669,15 @@ __exports.PpgDex = window.PpgDex;
     return { first: span(points.slice(0, half)), second: span(points.slice(n - half)) };
   }
 
+  /* The trend word for a page. `insufficient` has two meanings: too few recordings, and recordings with
+     no measured order. Without the reason, a reader can think that the page needs more nights. A label
+     with no reason, or with a reason that this list does not hold, stands as it is. */
+  const LABEL_REASONS = { 'no-day-rate': 'no spread in the start times', 'undated-item': 'a start time is absent' };
+  function trendText(label, reason) {
+    const why = Object.prototype.hasOwnProperty.call(LABEL_REASONS, reason) ? LABEL_REASONS[reason] : null;
+    return why ? label + ' · ' + why : label;
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
   function _shapeMetric(m, st, refused, last, zSt, zReason, points) {
     st = st || {};
@@ -27242,7 +27868,7 @@ __exports.PpgDex = window.PpgDex;
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
+  global.CrossNightEnvelope = { build, trendText, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="ppgdex-cross.js">/* ════════════════════════════════════════════════════════════════════════
@@ -27647,6 +28273,13 @@ __exports.PpgDex = window.PpgDex;
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
+    /* A LABEL NEEDS A MEASURED ORDER. Items with one stamp, or with no stamp, stand in the order of
+       arrival, so a trend label and a change between the halves describe the list and not the nights.
+       The envelope refuses both (`_shapeMetric`). The engine gives the same refusal here, because the
+       fallback arm and two pages read this answer with no envelope between. tau, p and the slope per
+       recording stay, and `slopeBasis` names their axis. */
+    const noOrder = n >= MK_MIN_N && slopeBasis !== 'day';
+    if (noOrder) trendLabel = 'insufficient';
     return {
       n,
       mean: r2(m),
@@ -27669,8 +28302,9 @@ __exports.PpgDex = window.PpgDex;
       zSaturated,
       baselineMean,
       baselineSd,
-      deltaHalves: boot.delta,
-      ci: boot.ci,
+      deltaHalves: noOrder ? null : boot.delta,
+      ci: noOrder ? null : boot.ci,
+      ...(noOrder ? { trendLabelReason: haveT ? 'no-day-rate' : 'undated-item' } : {}),
       trendLabel
     };
   }
@@ -33284,7 +33918,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       <td class="mono">${st.cv == null ? '—' : st.cv + '%'}</td>
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
-      <td><span class="cn-trend ${trCol}">${st.trendLabel}</span></td>
+      <td><span class="cn-trend ${trCol}">${window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel}</span></td>
       <td class="mono"><span class="cn-z ${zCol}">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
     </tr>`;
       if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
