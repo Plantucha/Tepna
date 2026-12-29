@@ -195,8 +195,8 @@ main .ev-legend .ev::after { content: none; }
   #dxTitle::before { content: "CPAPDex"; font-size: 22px; }
   #modeBar.mode-bar.mode-bar, .cx-screen { display: none !important; }
   main * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .cx-card, .cx-tl, .cx-more .kpi, .ov-tile, .ov-tiles, .tl-counts, .cx-t.cx-t tr { break-inside: avoid; }
-  .card-h, .dx-print-title { break-after: avoid; }
+  .cx-card, .cx-tl, .cx-more .readiness-hero, .cx-more .kpi, .ov-tile, .ov-tiles, .tl-counts, .cx-t.cx-t tr { break-inside: avoid; }
+  .card-h, .dx-print-title, .cx-more > summary { break-after: avoid; }
   .ov-tiles.n6, .ov-tiles.n7, .ov-tiles.n8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .cx-cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.has-data [data-view="files"], body.has-data [data-view="compare"]:not(:has(#comparatorHost > *)), .tl-head button, .tl-head details { display: none !important; }

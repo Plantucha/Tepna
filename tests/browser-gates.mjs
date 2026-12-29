@@ -982,7 +982,12 @@ async function printCensus(page, reducedMotion = null) {
   });
   /* The scale is read at once: the observer corrects it after the size changes here, and a real print gives it no time. */
   await page.evaluate(() => {
+    /* A block that stands after its page on the screen prints after the own blocks of that page. */
+    const loose = [...document.querySelectorAll('main [data-view]')].filter((e) => !e.closest('.dx-page') && !e.querySelector('[data-view]')),
+      ends = [...document.querySelectorAll('main .dx-page')].map((s) => [s, s.lastElementChild]);
+    const behind = new Map(loose.map((e) => [e, ends.filter(([s]) => s.compareDocumentPosition(e) & 4)]));
     window.dispatchEvent(new Event('beforeprint'));
+    window.__printEarly = loose.filter((e) => behind.get(e).some(([s, end]) => s.contains(e) && !(end.compareDocumentPosition(e) & 4))).map((e) => e.id || `${e.className} ${e.dataset.view}`);
     window.__printK = [...document.querySelectorAll('main svg.dx-fit')].map((s) => [s, parseFloat(s.style.getPropertyValue('--k'))]);
     window.__printH = [...document.querySelectorAll('main canvas')].map((c) => [c, c.getBoundingClientRect().height, c.getBoundingClientRect().width]);
   });
@@ -992,7 +997,7 @@ async function printCensus(page, reducedMotion = null) {
     const main = document.querySelector('main'),
       drawn = (e) => e.getClientRects().length > 0,
       right = main.getBoundingClientRect().right + 1,
-      out = [];
+      out = window.__printEarly.map((n) => `${n} prints before the blocks of its page, and it stands after them on the screen`);
     for (const e of main.querySelectorAll('[data-view]'))
       if (!e.matches('.dx-page') && !e.querySelector('[data-view]') && e.matches('.card, :has(.card, .ov-tile, svg, table), #nightNotes') && drawn(e) && !e.closest('.dx-page'))
         out.push(`${e.id || e.className} prints outside each page`);
