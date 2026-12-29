@@ -323,7 +323,7 @@ jobs:
       # push through `test:tools`, in a median of 111 s. That second run is gone, and this step carries it.
       # The runner starts one tool per processor, ends each at 120 s, and holds two rules that the loop
       # did not: a tool that prints no assertion count must stand in UNPARSEABLE_RATCHET, and a run that
-      # examined nothing is not a pass.
+      # says "examined nothing" is not a pass. A tool that counts 0 assertions gets a warning, not a red.
       # It needs the devDependencies, because flag-exit-scan and flag-exit-drive parse with acorn. The
       # loop skipped those two on each push.
       - name: Install dependencies (acorn, for two of the tool selftests)
