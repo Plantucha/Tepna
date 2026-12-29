@@ -460,7 +460,7 @@
   function changeCard(s) {
     const t = s.stageTransitions;
     if (!t || !t.counts) return block('list', 'From one stage to the next', '', note(esc(N.review ? WORDS['not-in-export'] : ui().resultWhy(t && t.reason, 'no count of stage pairs'))));
-    const cell = (a, b) => (t.counts[a] && t.counts[a][b]) || 0;
+    const cell = (a, b) => (t.counts[a] && t.counts[a][b] != null ? t.counts[a][b] : null);
     const shade = (a, n) => (n ? Math.round(8 + 22 * Math.log10(1 + n)) : 0);
     return block(
       'list',
@@ -468,7 +468,7 @@
       `${esc(t.pairs)} pairs of neighbour epochs ${badge('Transitions')}`,
       `<table class="eg-mx"><thead><tr><th scope="col">From</th>${STAGES.map((k) => `<th scope="col">to ${WORD[k]}</th>`).join('')}</tr></thead><tbody>${STAGES.map(
         (a) =>
-          `<tr><th scope="row">${WORD[a]}</th>${STAGES.map((b) => `<td style="background:color-mix(in srgb,${STAGE_COL[a]} ${shade(a, cell(a, b))}%,var(--surface3))">${esc(cell(a, b))}</td>`).join('')}</tr>`
+          `<tr><th scope="row">${WORD[a]}</th>${STAGES.map((b) => `<td style="background:color-mix(in srgb,${STAGE_COL[a]} ${shade(a, cell(a, b))}%,var(--surface3))">${cell(a, b) == null ? DASH : esc(cell(a, b))}</td>`).join('')}</tr>`
       ).join('')}</tbody></table>${note('Each cell is a count. The shade follows the logarithm of the count.')}`
     );
   }
@@ -505,7 +505,7 @@
       top = 18,
       fit = sw.fit,
       at = (i) => fit.intercept + i * fit.slope;
-    const max = Math.max(...ps.map((p) => p.deltaPower || 0), fit ? at(0) : 0) || 1;
+    const max = Math.max(...ps.map((p) => p.deltaPower).filter(fin), fit ? at(0) : 0) || 1;
     const mag = 10 ** Math.floor(Math.log10(max / 3)),
       step = [1, 2, 5, 10].map((k) => k * mag).find((k) => max / k <= 4) || max;
     const hi = Math.ceil(max / step) * step;
@@ -868,7 +868,7 @@
     put('nightNotes', counts(T, [{ n: found, one: 'spindle detection', many: 'spindle detections', ev: 'Spindles', to: 'wavesTl' }].concat(changes)));
     put('stagesNotes', counts(T, changes));
     const by = {};
-    for (const e of N.hyp) if (e.stage == null) by[e.absentReason || 'no-reason-given'] = (by[e.absentReason || 'no-reason-given'] || 0) + 1;
+    for (const e of N.hyp) if (e.stage == null) by[e.absentReason || 'no-reason-given'] = (by[e.absentReason || 'no-reason-given'] || 0) + 1; // absence-ok: a tally starts at zero occurrences
     put(
       'qualityNotes',
       counts(

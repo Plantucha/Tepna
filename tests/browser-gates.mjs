@@ -1069,10 +1069,10 @@ async function gateMobileViewport() {
           };
           return { iw: window.innerWidth, nOver: over.length, wide: leaves.slice(0, 3).map((o) => `${name(o.el)}(${Math.round(o.w)})`) };
         }, MOBILE_W);
-        /* POPULATE, THEN MEASURE. `#genBtn` draws the synthetic night every app ships; a page
-           without that button is named in the absent list below rather than skipped. */
+        /* POPULATE, THEN MEASURE. `#genBtn` draws the synthetic night most apps ship, and EEGDex names
+           the same button `#egDemo`; a page without either is named in the absent list below rather than skipped. */
         const populated = await page.evaluate(() => {
-          const g = document.querySelector('#genBtn');
+          const g = document.querySelector('#genBtn, #egDemo');
           if (!g) return false;
           g.click();
           return true;
