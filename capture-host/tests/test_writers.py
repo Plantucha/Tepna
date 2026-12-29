@@ -335,7 +335,7 @@ def test_the_remember_api_gates_on_identity_before_it_persists():
     body = src[src.index("async def remember(") :]
     body = body[: body.index("\n    async def ")]
     assert "missing_identity(" in body, "Remember API no longer validates device identity"
-    assert body.index("missing_identity(") < body.index("_save()"), (
+    assert body.index("missing_identity(") < body.index("_save("), (
         "identity is checked AFTER the config write — the bad entry is already persisted"
     )
     assert "status=400" in body, "a rejected device must fail loudly, not return a success shape"

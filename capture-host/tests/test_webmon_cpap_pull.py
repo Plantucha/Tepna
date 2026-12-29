@@ -223,7 +223,7 @@ def test_a_second_concurrent_pull_is_refused_not_queued(tmp_path, monkeypatch):
         return second
 
     status, body = _serve(app, go)
-    assert status == 409 and "already running" in body["error"]
+    assert status == 409 and body["error"] == "a manual pull already reads the card"
 
 
 def test_a_reachable_card_is_pulled_without_associating(tmp_path, monkeypatch):
@@ -387,3 +387,120 @@ def test_a_run_limit_that_is_no_number_is_named_and_no_radio_work_starts(tmp_pat
         {"ok": False, "error": "cpap.max_run_sec='long' is not a number of seconds from 0.1 to 86400"},
     )
     assert seen == []
+
+
+# ── one reader of the card ──────────────────────────────────────────────────────────────────────────
+def test_the_card_has_one_holder_and_only_the_holder_releases_it():
+    assert cpap_harvest.card_holder() is None
+    assert cpap_harvest.claim_card(cpap_harvest.CARD_SCHEDULED) is None
+    assert cpap_harvest.card_holder() == "the scheduled harvest"
+    assert cpap_harvest.claim_card(cpap_harvest.CARD_MANUAL) == "the scheduled harvest"
+    cpap_harvest.release_card(cpap_harvest.CARD_MANUAL)
+    assert cpap_harvest.card_holder() == "the scheduled harvest", "a release by the other task did nothing"
+    cpap_harvest.release_card(cpap_harvest.CARD_SCHEDULED)
+    assert cpap_harvest.card_holder() is None
+    assert cpap_harvest.claim_card(cpap_harvest.CARD_MANUAL) is None
+    assert cpap_harvest.card_holder() == "a manual pull"
+
+
+def test_a_manual_pull_is_refused_while_the_scheduled_harvest_reads_the_card(tmp_path, monkeypatch):
+    """Each of the two ends with `wifi_down`, so the first to finish cut the transfer of the other."""
+    calls = []
+    _stub(monkeypatch, calls=calls)
+    app, cfg, st, *_ = _mk(tmp_path)
+    cfg["cpap"] = dict(CFG)
+    st["cpap"] = {"state": "running", "detail": "nightly"}
+    cpap_harvest.claim_card(cpap_harvest.CARD_SCHEDULED)
+    code, body = _post(app, {"scope": "last"})
+    assert code == 409 and body == {"ok": False, "error": "the scheduled harvest already reads the card"}
+    assert calls == [], "a refused pull touched no radio"
+    assert cpap_harvest.card_holder() == "the scheduled harvest", "a refused pull kept the claim of the other"
+    assert st["cpap"] == {"state": "running", "detail": "nightly"}
+
+
+@pytest.mark.parametrize("how", ["good", "raises", "no association"])
+def test_each_end_of_a_manual_pull_gives_the_card_back(tmp_path, monkeypatch, how):
+    def boom(*a, **k):
+        raise RuntimeError("card vanished")
+
+    _stub(monkeypatch, harvest=boom if how == "raises" else None, up=how != "no association")
+    _post(_app(tmp_path), {"scope": "last"})
+    assert cpap_harvest.card_holder() is None
+
+
+def _pull_and_look(tmp_path, monkeypatch, before, harvest=None, during=None):
+    """One pull. Returns what the harvest saw, and the status block after the answer."""
+    app, cfg, st, *_ = _mk(tmp_path)
+    cfg["cpap"] = dict(CFG)
+    if before is not None:
+        st["cpap"] = dict(before)
+    seen = {}
+
+    def spy(*a, **k):
+        seen.update(during=dict(st["cpap"]), holder=cpap_harvest.card_holder())
+        if during is not None:
+            during(st)
+        return (harvest or _res)()
+
+    _stub(monkeypatch, harvest=spy)
+    seen["code"], _body = _post(app, {"scope": "last"})
+    return seen, st["cpap"]
+
+
+def _boom():
+    raise RuntimeError("card vanished")
+
+
+def test_a_manual_pull_publishes_running_and_keeps_the_other_keys(tmp_path, monkeypatch):
+    """`daemon_post` and the deploy script read this word before they end the daemon."""
+    seen, after = _pull_and_look(tmp_path, monkeypatch, {"state": "ok", "live": {"seq": 3}})
+    assert seen["during"] == {"state": "running", "live": {"seq": 3}}
+    assert seen["holder"] == "a manual pull"
+    assert after["state"] == "ok" and after["files"] == 5 and after["live"] == {"seq": 3}
+
+
+@pytest.mark.parametrize("before", [{"state": "waiting", "detail": "x"}, {"detail": "x"}, None])
+def test_a_pull_that_failed_puts_the_old_word_back(tmp_path, monkeypatch, before):
+    seen, after = _pull_and_look(tmp_path, monkeypatch, before, harvest=_boom)
+    assert seen["code"] == 500 and seen["during"]["state"] == "running"
+    assert after == (before or {}), "a stale `running` would block each deploy"
+
+
+def test_a_block_that_another_task_replaced_keeps_its_own_word(tmp_path, monkeypatch):
+    """A restart of the poller replaces the block during the pull."""
+    _seen, after = _pull_and_look(
+        tmp_path,
+        monkeypatch,
+        {"state": "waiting"},
+        harvest=_boom,
+        during=lambda st: st.__setitem__("cpap", {"state": "idle"}),
+    )
+    assert after == {"state": "idle"}
+
+
+def test_the_card_is_given_back_after_the_uplink_and_also_when_the_uplink_fails(tmp_path, monkeypatch):
+    """The uplink uses the same radio, so a second pull must not start before the uplink is back."""
+    import webmon
+
+    held = []
+
+    async def suspend(*a, **k):
+        return "uplink", "made up"
+
+    async def resume(*a, **k):
+        held.append(cpap_harvest.card_holder())
+        raise RuntimeError("no uplink")
+
+    _stub(monkeypatch)
+    monkeypatch.setattr(webmon.wifi_uplink, "suspend_for_harvest", suspend)
+    monkeypatch.setattr(webmon.wifi_uplink, "resume_after_harvest", resume)
+    app, cfg, st, *_ = _mk(tmp_path)
+    cfg["cpap"] = dict(CFG)
+
+    async def go(c):
+        return (await c.post("/api/cpap/pull", json={"scope": "last"})).status
+
+    assert _serve(app, go) == 500
+    assert held == ["a manual pull"]
+    assert cpap_harvest.card_holder() is None
+    assert "state" not in st["cpap"]

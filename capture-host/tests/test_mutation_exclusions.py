@@ -804,7 +804,10 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # 405 → 407 on 2026-12-25 (a free spare goes before the BlueZ default, owner, board #25469):
     # `_cpap_free_radio` names the radio and `_cpap_pin_is_gone` reads both views of the box.
     # tests/test_ble_discovery.py judges both. +2, which is the whole delta.
-    assert n == 407, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 407 → 408 on 2026-12-24 (the poller cut a manual pull, board #24204): the closure `_radio_down` in
+    # `cpap_poller`, because two calls share it and `tests/test_cpap_poller.py` drives both. +1, the whole
+    # delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 408, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

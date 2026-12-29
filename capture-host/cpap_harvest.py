@@ -426,6 +426,35 @@ def blocking_devices(status_devices: "dict | None") -> list[str]:
     return sorted(out)
 
 
+# ── ONE READER OF THE CARD ──────────────────────────────────────────────────────────────────────────
+# Two tasks of one daemon read the card: the scheduled harvest (`capture._cpap_loop`) and the manual pull
+# of the monitor (`webmon.cpap_pull`). Each tears the card's Wi-Fi down when it ends, so the first to
+# finish cut the other. One claim for both, taken and released on the event loop. The published `state`
+# cannot be that claim: the scheduled harvest writes `error` before it has released the radio.
+CARD_SCHEDULED = "the scheduled harvest"
+CARD_MANUAL = "a manual pull"
+_card: dict[str, str | None] = {"holder": None}
+
+
+def card_holder() -> str | None:
+    """The name of the task that reads the card now, or None."""
+    return _card["holder"]
+
+
+def claim_card(who: str) -> str | None:
+    """Take the card for `who`. None means it is taken; else the answer names who already holds it."""
+    held = _card["holder"]
+    if held is None:
+        _card["holder"] = who
+    return held
+
+
+def release_card(who: str) -> None:
+    """Give the card back. A task releases its own claim only, never the claim of the other one."""
+    if _card["holder"] == who:
+        _card["holder"] = None
+
+
 # ── IO ──────────────────────────────────────────────────────────────────────────────────────────────
 class ShortRead(RuntimeError):
     """A download smaller than the listing promised. Its own type so the harvester can tell a truncated

@@ -17,6 +17,7 @@ import pytest
 import webmon
 
 from tests.test_webmon_api import H10, RING, _mk, _serve
+from tests.test_webmon_endpoints import _mk_token
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MONITOR = os.path.join(HERE, "monitor.html")
@@ -161,3 +162,109 @@ def test_the_cost_the_page_renders_is_the_cost_the_server_measured():
 def test_the_constant_is_the_only_place_the_numbers_live():
     assert webmon.TIMESYNC_COST["gaps_sec"]["Polar H10"] == [21.0, 11.0]
     assert webmon.TIMESYNC_COST["gaps_sec"]["Polar Verity Sense"] == [44.0, 13.0]
+
+
+# ── the three Polar memory endpoints ────────────────────────────────────────────────────────────────
+# Each one goes through `_polar_run`, which pauses the live capture of the device.
+_POLAR = [
+    ("/api/polar/recordings", {}),
+    ("/api/polar/pull", {"session": "/U/0/1/"}),
+    ("/api/polar/recording", {"action": "start"}),
+]
+
+
+def _polar_stubs(monkeypatch):
+    """The three device calls, each recorded. None of them opens a link."""
+    ran = []
+
+    async def bonded(*a, **k):
+        return True
+
+    async def listing(address, **k):
+        ran.append("/api/polar/recordings")
+        return [], {"complete": True}
+
+    async def pull(*a, **k):
+        ran.append("/api/polar/pull")
+        return {"files": [], "total_bytes": 0}
+
+    async def control(*a, **k):
+        ran.append("/api/polar/recording")
+        return {"ok": True}
+
+    monkeypatch.setattr(webmon.bonding, "ensure_bonded", bonded)
+    monkeypatch.setattr(webmon.polar_psftp, "list_recordings_ex", listing)
+    monkeypatch.setattr(webmon.polar_psftp, "pull_recording", pull)
+    monkeypatch.setattr(webmon.polar_psftp, "recording_control", control)
+    return ran
+
+
+@pytest.mark.parametrize("path,extra", _POLAR)
+def test_a_worn_polar_is_not_paused_for_a_look_at_its_memory(tmp_path, monkeypatch, path, extra):
+    ran = _polar_stubs(monkeypatch)
+    st, body = _post(_app(tmp_path, {"H10": WORN}), path, {"address": H10["address"], **extra})
+    assert st == 409 and body["ok"] is False and body["worn"] == ["H10"]
+    assert body["error"] == (
+        "refusing to pause H10 — it is recording on-body, and this request pauses its live capture. "
+        "Re-send with force:true if you mean it."
+    )
+    assert ran == []
+
+
+@pytest.mark.parametrize("path,extra", _POLAR)
+@pytest.mark.parametrize(
+    "status,force",
+    [({"H10": WORN}, True), ({"H10": DOCKED}, False), ({}, False), ({"Other": WORN}, False)],
+    ids=["force", "docked", "not seen", "another device is worn"],
+)
+def test_the_polar_request_goes_on_when_it_costs_no_recording(tmp_path, monkeypatch, path, extra, status, force):
+    ran = _polar_stubs(monkeypatch)
+    st, body = _post(_app(tmp_path, status), path, {"address": H10["address"], "force": force, **extra})
+    assert ran == [path], (st, body)
+
+
+@pytest.mark.parametrize("path,extra", _POLAR)
+def test_a_polar_request_in_the_other_case_pauses_the_runner_of_the_config(tmp_path, monkeypatch, path, extra):
+    """The pause is keyed by the text of config.yaml. BlueZ gets the one form."""
+    ran, low, bonded, paused = _polar_stubs(monkeypatch), H10["address"].lower(), [], []
+
+    async def bond(address, adapter):
+        bonded.append(address)
+        return True
+
+    async def pause(address, op):
+        paused.append(address)
+        return await op()
+
+    monkeypatch.setattr(webmon.bonding, "ensure_bonded", bond)
+    app = _mk(tmp_path, devices=[{**H10, "address": low}], polar_pause=pause)[0]
+    _post(app, path, {"address": H10["address"], **extra})
+    assert (ran, paused, bonded) == ([path], [low], [H10["address"]])
+
+
+def test_the_recordings_list_is_a_control_request(tmp_path, monkeypatch):
+    """As a GET it passed the token check, so a page load could pause a recording."""
+    ran = _polar_stubs(monkeypatch)
+    app = _mk_token(tmp_path, "made-up-token")
+    path, payload = "/api/polar/recordings", {"address": H10["address"]}
+
+    async def go(c):
+        return [
+            (await c.get(path, params=payload)).status,
+            (await c.post(path, json=payload)).status,
+            (await c.post(path, data=b"not json", headers={"X-Tepna-Token": "made-up-token"})).status,
+            (await c.post(path, json=payload, headers={"X-Tepna-Token": "made-up-token"})).status,
+        ]
+
+    assert _serve(app, go) == [405, 401, 400, 200]
+    assert ran == [path]
+
+
+def test_the_page_asks_before_it_forces_a_polar_request():
+    page = open(MONITOR, encoding="utf-8").read()
+    ask = page[page.index("async function polarAsk(") : page.index("async function pullRec(")]
+    assert "confirm(" in ask and "r.worn" in ask
+    assert ask.index("confirm(") < ask.index("force:true"), "the page asks first"
+    assert "polarAsk('/api/polar/recordings', {address})" in page
+    assert "polarAsk('/api/polar/pull', {address, session})" in page
+    assert "/api/polar/recordings?" not in page, "the list is a POST"

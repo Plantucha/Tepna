@@ -87,8 +87,8 @@ def test_the_page_of_the_box_and_a_program_still_reach_the_handler(tmp_path):
 
     async def go(c):
         own = {"Origin": f"http://{c.host}:{c.port}"}
-        path = "/api/polar/recordings?address=99:99:99:99:99:99"
-        return [(await c.post(path, headers=h)).status for h in (own, {}, OTHER)]
+        ask = {"address": "99:99:99:99:99:99"}
+        return [(await c.post("/api/polar/recordings", json=ask, headers=h)).status for h in (own, {}, OTHER)]
 
     assert _serve(app, go) == [400, 400, 403], "400 is the answer of the handler to an unknown address"
 
@@ -98,9 +98,12 @@ def test_a_page_of_another_site_can_not_use_a_token(tmp_path):
     app = webmon.make_app(telemetry.TelemetryBus(), cfg, str(tmp_path / "config.yaml"), "", {"devices": {}}, None)
 
     async def go(c):
-        path = "/api/polar/recordings?address=99:99:99:99:99:99"
+        ask = {"address": "99:99:99:99:99:99"}
         token = {"X-Tepna-Token": "s3cret"}
-        return [(await c.post(path, headers=h)).status for h in ({**token, **OTHER}, OTHER, {}, token)]
+        return [
+            (await c.post("/api/polar/recordings", json=ask, headers=h)).status
+            for h in ({**token, **OTHER}, OTHER, {}, token)
+        ]
 
     assert _serve(app, go) == [403, 403, 401, 400]
 
@@ -122,4 +125,5 @@ def test_the_example_config_opens_the_port_to_this_machine_only():
 def test_the_monitor_lists_the_recordings_with_a_POST():
     with open(os.path.join(HERE, "monitor.html"), encoding="utf-8") as fh:
         page = fh.read()
-    assert "api('/api/polar/recordings?address='+encodeURIComponent(address),{method:'POST'})" in page
+    assert "polarAsk('/api/polar/recordings', {address})" in page
+    assert "const post = b => api(path,{method:'POST'" in page

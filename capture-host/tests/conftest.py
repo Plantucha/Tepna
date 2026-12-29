@@ -367,6 +367,17 @@ def _runner_state_is_not_leaked():
 
 
 @_pytest.fixture(autouse=True)
+def _the_cpap_card_is_free():
+    """The claim on the card is module state of `cpap_harvest`. A test that calls `_cpap_loop` directly, and
+    lets an error escape it, skips the release in `cpap_poller`. The next test would then see a held card."""
+    import cpap_harvest as _ch
+
+    _ch._card["holder"] = None
+    yield
+    _ch._card["holder"] = None
+
+
+@_pytest.fixture(autouse=True)
 def _sample_writer_count_is_not_leaked(request):
     """`writers._open_sample_writers` is a PROCESS-GLOBAL counter (residue
     2026-09-20-open-writer-counter-leaks-across-tests). A test that opens a StreamWriter and never closes

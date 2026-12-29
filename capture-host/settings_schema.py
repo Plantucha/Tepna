@@ -12,6 +12,12 @@
 # OF TRUTH — it is the same value the daemon falls back to, so the UI can never advertise a
 # default that differs from what actually happens when the key is absent from config.yaml. `needs_restart` drives the UI's "reconnect needed"
 # hint — stream changes only take effect when the device's PMD session is re-negotiated.
+#
+# EVERY KEY HERE NEEDS A RESTART TODAY. `adapter_watchdog`, the link log task and `clock_watchdog` each
+# read their keys one time, before their loop, and `clock_watchdog` does not start at all when
+# `time.auto_sync_devices` is false at the start. The ten keys of those tasks said `False`, so the page
+# showed "saved" and no restart button while the daemon continued with the old value. Set a key to
+# `False` only together with a reader that looks at the live value in each loop.
 from __future__ import annotations
 
 from typing import Any
@@ -26,13 +32,13 @@ SETTINGS: dict[str, tuple] = {
         True,
         "Write the LINK provenance sidecar (connection/RSSI/battery per night)",
     ),
-    "link.rssi_enabled": (bool, None, None, False, True, "Poll connection RSSI (needs the privileged helper)"),
-    "link.rssi_interval_sec": (float, 5, 600, False, 25, "How often to read RSSI while it is working"),
-    "link.rssi_retry_sec": (float, 60, 3600, False, 600, "Slow re-probe when RSSI is unavailable"),
+    "link.rssi_enabled": (bool, None, None, True, True, "Poll connection RSSI (needs the privileged helper)"),
+    "link.rssi_interval_sec": (float, 5, 600, True, 25, "How often to read RSSI while it is working"),
+    "link.rssi_retry_sec": (float, 60, 3600, True, 600, "Slow re-probe when RSSI is unavailable"),
     # device clocks
-    "time.auto_sync_devices": (bool, None, None, False, True, "Set device clocks from the host on connect"),
-    "time.drift_check_sec": (float, 60, 3600, False, 300, "How often to check for a device-clock jump"),
-    "time.resync_jump_sec": (float, 5, 600, False, 30, "Skew change that triggers a re-sync"),
+    "time.auto_sync_devices": (bool, None, None, True, True, "Set device clocks from the host on connect"),
+    "time.drift_check_sec": (float, 60, 3600, True, 300, "How often to check for a device-clock jump"),
+    "time.resync_jump_sec": (float, 5, 600, True, 30, "Skew change that triggers a re-sync"),
     # BLE adapter watchdog
     # The heap probe (#2999). Advertised so the window can be set without editing code, and so its
     # defaults are compared against capture.py by the source scan — the check this section lost when it
@@ -67,10 +73,10 @@ SETTINGS: dict[str, tuple] = {
         60,
         "Seconds between memory lines in the journal (RSS, glibc arenas, gc counters); 0 logs none",
     ),
-    "watchdog.enabled": (bool, None, None, False, True, "Auto-recover a wedged BLE controller"),
-    "watchdog.interval_sec": (float, 15, 600, False, 60, "Watchdog check interval"),
-    "watchdog.grace_checks": (int, 1, 10, False, 2, "Consecutive wedged checks before a power-cycle"),
-    "watchdog.max_adapter_cycles": (int, 1, 10, False, 3, "Hard cap on controller power-cycles"),
+    "watchdog.enabled": (bool, None, None, True, True, "Auto-recover a wedged BLE controller"),
+    "watchdog.interval_sec": (float, 15, 600, True, 60, "Watchdog check interval"),
+    "watchdog.grace_checks": (int, 1, 10, True, 2, "Consecutive wedged checks before a power-cycle"),
+    "watchdog.max_adapter_cycles": (int, 1, 10, True, 3, "Hard cap on controller power-cycles"),
     # O2Ring
     "o2ring.ppg_fs": (
         float,
