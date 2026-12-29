@@ -1,0 +1,22 @@
+/*
+ * pulsedex-workstation.css — the parts of the look that only PulseDex has.
+ * Copyright 2026 Michal Planicka
+ * The frame, the menu, the cards and the colors are in dex-ui.css. The page loads this sheet AFTER it, so a
+ * rule here wins.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ── One page at a time: each selector names one page of the menu ── */
+@media screen {
+  body[data-dx="home"] [data-view]:not([data-view~="home"]):not(#_),
+  body[data-dx="hrv"] [data-view]:not([data-view~="hrv"]):not(#_),
+  body[data-dx="freq"] [data-view]:not([data-view~="freq"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="days"] [data-view]:not([data-view~="days"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_),
+  body[data-dx="profile"] [data-view]:not([data-view~="profile"]):not(#_) { display: none !important; }
+}
+
+/* The menu of the frame replaces the drawer of the earlier page. */
+#navToggle, #navBackdrop { display: none !important; }
