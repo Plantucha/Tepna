@@ -67325,6 +67325,29 @@
       T.eq('a road that declares no range publishes no rail number', rawCh.rail && rawCh.rail.value, null);
       T.eq('…as not-applicable, because no input of this road can ever fill it', rawCh.rail && rawCh.rail.state, 'not-applicable');
       T.ok('…and it names the missing declaration, not a missing signal', !!(rawCh.rail && /no-declared-range/.test(rawCh.rail.reason)), rawCh.rail && rawCh.rail.reason);
+      /* A reader of the page has no board, so a post number in a reason names nothing (#30882). The first
+         leg reads the reasons that the export publishes, and the second reads each text of the app. */
+      var boardNo = /\bboard\b[^'"`]{0,12}#\d|#\d{4,}\b/i;
+      var said = JSON.stringify([sq, sqRaw]).match(boardNo);
+      T.eq('no reason of the quality table names a board post', said && said[0], null);
+      var appFiles = Object.keys(env.sources || {}).filter(function (f) {
+        return /^eegdex-.*\.js$/.test(f);
+      });
+      if (appFiles.indexOf('eegdex-dsp.js') >= 0) {
+        var bare = function (t) {
+          return t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1');
+        };
+        T.ok('control · a board number in a text is found, and one in a comment is not', boardNo.test(bare("x = 'a rule, board #9467';")) && !boardNo.test(bare('x = 1; // board #9467\n/* #9467 */')));
+        T.eq(
+          'no text of the EEGDex sources names a board post',
+          appFiles
+            .filter(function (f) {
+              return boardNo.test(bare(env.sources[f]));
+            })
+            .join(', '),
+          ''
+        );
+      } else T.skip('eegdex-dsp.js source unavailable');
       /* THE TIMING CELL IS THE SECOND ROAD FACT, and it is `failed`, not `not-applicable`: the input
          is present and the measurement cannot be made, which is the ruling's second row. */
       T.eq('an input carrying one clock publishes no rate', mine.timing && mine.timing.value, null);
