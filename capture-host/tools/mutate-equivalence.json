@@ -1611,6 +1611,14 @@
       "op": "dropped argument in a call whose default IS that argument",
       "probe": "`inspect` reports `dict.fromkeys(iterable, value=None, /)` — the omitted argument is the DEFAULT, so the two calls are the same call. Confirmed empirically as well rather than argued from the docs alone: 20,000 random key sets (0–8 keys, 0–6 chars from `string.printable`, so empty sets, duplicate keys and non-ascii included) compared equal in 20,000/20,000, and the empty case separately.",
       "why": "`dict.fromkeys(codes, None)` and `dict.fromkeys(codes)` are the same expression: CPython's signature gives `value` a default of `None`. No input can distinguish them, because there is no input — the difference is in the source text only. NOT MY LINE: it is pre-existing and unchanged by #3171, in scope only because the gate mutates whole FUNCTIONS and that PR edits this one. Recorded rather than left, so the next person to touch `refresh_caches_if_tests_changed` does not re-derive it. FALSIFY THIS if a Python release ever changes `fromkeys`' default, which would be a language break, not a test gap."
+    },
+    {
+      "brief": "Join part 13, planted faults, 2026-12-29",
+      "class": "no-distinguishing-input",
+      "function": "refresh_caches_if_tests_changed",
+      "key": "- meta.write_text(json.dumps(data), encoding=\"utf-8\") | + meta.write_text(json.dumps(data), encoding=\"UTF-8\")",
+      "probe": "`codecs.lookup(\"utf-8\") is codecs.lookup(\"UTF-8\")` is True on the Python of the gate, and both give the name `utf-8`. The rule of the gate requires this literal because it stands in a call that writes a record, but the changed text is the codec name and not a part of the record.",
+      "why": "The codec registry looks up a name without regard to upper and lower case. The two names give one codec object, so the same data gives the same bytes in the file."
     }
   ],
   "motiondex-dsp.js": [

@@ -330,7 +330,8 @@ RATCHET = {
     # killable. A last column `HR [bpm]X` becomes the named column under the mutant, and the file then
     # reads as worn. `test_a_column_that_only_BEGINS_with_the_named_column_is_not_worn_evidence` kills it.
     "loss_audit.py": 17,
-    "mmeta.py": 9,
+    # mmeta.py goes 9 -> 10 on 2026-12-29: `"UTF-8"` in the write of the meta names the same codec.
+    "mmeta.py": 10,
     "motiondex-dsp.js": 100,
     # muse_athena.py is NEW at 1 on 2026-11-29 (#6194): the gravity check compares `abs(norm - 1.0)`
     # against a tolerance of 0.02, and `<=` -> `<` can only differ where the two are EQUAL. 0.02 is
