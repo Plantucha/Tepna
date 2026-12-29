@@ -4682,12 +4682,23 @@ async function pullStored(btn){
 }
 // ── Polar onboard offline-recording pull (PS-FTP, PR #153) — lists device flash + downloads to captures/stored ──
 function recPanelId(addr){ return 'rec-'+(addr||'').replace(/[^0-9A-Za-z]/g,''); }
+// A LOOK AT THE DEVICE'S MEMORY PAUSES ITS LIVE CAPTURE (one BLE link). While the device is on a body the
+// server answers 409 with the `worn` names, and this asks before it sends the request again with force.
+async function polarAsk(path, body){
+  const post = b => api(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
+  const r = await post(body);
+  if(r.ok || !Array.isArray(r.worn) || !r.worn.length) return r;
+  if(!confirm('RECORDING ON-BODY: ' + r.worn.join(', ') +
+              '\n\nThis request PAUSES its live capture and leaves a gap in the recording.\n\nGo on?'))
+    return {ok:false, error:'cancelled — the recording goes on'};
+  return post({...body, force:true});
+}
 async function pullRec(address, btn){
   const panel = $('#'+recPanelId(address));
   const t0 = btn.textContent; btn.disabled = true; btn.textContent = 'reading…';
   panel.innerHTML = '<span class="hint">reading device flash (pause live capture first — one BLE link)…</span>';
   try{
-    const r = await api('/api/polar/recordings?address='+encodeURIComponent(address),{method:'POST'});
+    const r = await polarAsk('/api/polar/recordings', {address});
     if(!r.ok){ panel.innerHTML = r.busy
       ? '<span class="hint">⏳ '+esc(r.busy)+' is downloading — one device at a time, try again when it finishes.</span>'
       : '<span class="hint">error: '+esc(r.error||'failed')+'</span>'; return; }
@@ -4724,7 +4735,7 @@ async function pullRec(address, btn){
 async function doPull(address, session, btn){
   btn.disabled = true; btn.textContent = 'downloading…';
   try{
-    const r = await api('/api/polar/pull',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({address, session})});
+    const r = await polarAsk('/api/polar/pull', {address, session});
     if(r.ok){ const m=r.manifest, bad=m.files.filter(f=>!f.ok).length;
       btn.textContent = '✓ '+m.files.length+' files · '+(m.total_bytes/1024).toFixed(1)+' KB'+(bad?(' · '+bad+' mismatch!'):''); }
     else if(r.manifest){ const m=r.manifest, n=a=>(a||[]).length;   // the pull ran, and its verdict is "not whole"

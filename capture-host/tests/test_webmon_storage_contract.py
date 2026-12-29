@@ -13,8 +13,10 @@ Losing either does not error — it changes when, or whether, data is mirrored, 
 looking correct.
 """
 
+import asyncio
 import os
 import sys
+import threading
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import storage_targets  # noqa: E402
@@ -153,3 +155,45 @@ def test_a_refused_target_reports_the_reason_instead_of_raising(tmp_path):
     assert body["ready"]["ready"] is False
     assert body["ready"]["path"] is None
     assert "allowed" in body["ready"]["reason"] or "root" in body["ready"]["reason"]
+
+
+def test_a_dead_share_does_not_hold_the_page_or_the_loop(tmp_path, monkeypatch):
+    """`ismount` on a share whose server is gone does not return. It ran on the loop that also carries each
+    sensor, so an open Storage page stopped the capture. Made-up `dest_status`, no real share."""
+    gate, ticks = threading.Event(), []
+    monkeypatch.setattr(storage_targets, "dest_status", lambda _t: gate.wait(20))
+    monkeypatch.setattr(storage_targets, "_open_calls", {})
+    monkeypatch.setattr(storage_targets, "DEST_ANSWER_S", 0.3)
+    target = storage_targets.validate(dict(MOUNT))
+    cfg = {
+        "root": str(tmp_path),
+        "clock": {"sudo": False},
+        "devices": [],
+        "archive": {"enabled": True, "target": target},
+    }
+    app = webmon.make_app(
+        telemetry.TelemetryBus(), cfg, str(tmp_path / "config.yaml"), "AA:AA:AA:AA:AA:AA", {"devices": {}}, None
+    )
+
+    async def beat():
+        while True:
+            ticks.append(1)
+            await asyncio.sleep(0.01)
+
+    async def go(c):
+        t = asyncio.create_task(beat())
+        try:
+            got = await (await c.get("/api/storage")).json()
+            put = await (await c.post("/api/storage", json={"target": dict(MOUNT)})).json()
+            return got, put
+        finally:
+            t.cancel()
+
+    try:
+        got, put = _serve(app, go)
+    finally:
+        gate.set()
+    late = {"ready": None, "path": MOUNT["mountpoint"], "checked": None, "reason": "the share did not answer in 0.3 s"}
+    assert got["ready"] == late == put["ready"] and put["ok"] is True
+    assert "mount_unit" in got, "the unit text does not depend on the share"
+    assert len(ticks) > 10, "the loop went on while the share was silent"

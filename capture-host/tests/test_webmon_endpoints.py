@@ -7,6 +7,7 @@
 # or root privilege is touched. Driven with the same TestServer pattern as test_webmon_api.
 
 import asyncio
+import yaml
 
 import bonding
 import muse_athena
@@ -168,7 +169,7 @@ def test_polar_recordings_lists_via_the_offline_path(tmp_path, monkeypatch):
     app, *_ = _mk(tmp_path, polar_pause=pause)
 
     async def go(c):
-        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", json={"address": H10["address"]})
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -189,7 +190,7 @@ def test_polar_recordings_says_so_when_the_walk_came_back_CUT(tmp_path, monkeypa
     app, *_ = _mk(tmp_path, polar_pause=None)
 
     async def go(c):
-        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", json={"address": H10["address"]})
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -277,7 +278,7 @@ def test_polar_run_without_a_pause_hook_runs_directly(tmp_path, monkeypatch):
     app, *_ = _mk(tmp_path, polar_pause=None)
 
     async def go(c):
-        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", json={"address": H10["address"]})
         return r.status
 
     assert _serve(app, go) == 200
@@ -329,7 +330,7 @@ def test_polar_recordings_surfaces_a_generic_error_as_502(tmp_path, monkeypatch)
     app, *_ = _mk(tmp_path, polar_pause=None)  # direct path, no pause wrapper
 
     async def go(c):
-        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", json={"address": H10["address"]})
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -419,7 +420,7 @@ def test_polar_recordings_surfaces_a_busy_slot_as_409(tmp_path, monkeypatch):
     app, *_ = _mk(tmp_path, polar_pause=None)
 
     async def go(c):
-        r = await c.post("/api/polar/recordings", params={"address": H10["address"]})
+        r = await c.post("/api/polar/recordings", json={"address": H10["address"]})
         return r.status, await r.json()
 
     status, body = _serve(app, go)
@@ -888,3 +889,246 @@ def test_a_bad_preset_request_is_refused_before_the_config_moves(tmp_path, devic
 )
 def test_preset_name_reads_the_ps_reply_and_nulls_what_is_not_a_preset(ps, name):
     assert muse_athena.preset_name(ps) == name
+
+
+# ── #23980 WM3 · a token that is not plain ASCII text ────────────────────────────────────────────────
+def _token_statuses(app, *headers, get="/api/state"):
+    async def go(c):
+        out = [(await c.post("/api/settings", json=_GOOD_BODY, headers=h)).status for h in headers]
+        return [*out, (await c.get(get)).status]
+
+    return _serve(app, go)
+
+
+def test_a_token_with_letters_outside_ascii_admits_its_owner_and_refuses_others(tmp_path):
+    """`hmac.compare_digest` refuses text that is not ASCII, so each control request answered 500."""
+    good = {"X-Tepna-Token": "hesló-ž"}
+    bearer = {"Authorization": "Bearer hesló-ž"}
+    assert _token_statuses(_mk_token(tmp_path, "hesló-ž"), good, bearer, {"X-Tepna-Token": "heslo-z"}) == [
+        200,
+        200,
+        401,
+        200,
+    ]
+    assert _token_statuses(_mk_token(tmp_path, "s3cret"), {"X-Tepna-Token": "hesló"}) == [401, 200]
+
+
+def test_a_header_that_is_not_utf_8_is_a_wrong_token_and_not_a_fault():
+    """aiohttp hands the byte 0xE9 to the handler as a lone surrogate."""
+    assert webmon._token_bytes("caf\udce9") == (b"caf\xed\xb3\xa9", None)
+    assert webmon._token_bytes("é") == ("é".encode(), None)
+
+
+@pytest.mark.parametrize("raw", [0, False, 83, True, ["s3cret"], b"s3cret", {}], ids=repr)
+def test_a_token_that_is_not_text_closes_the_control_surface_and_says_why(tmp_path, caplog, raw):
+    """`0` and `false` read as "no token", so they left each control request open. No text form of the value
+    is accepted either: YAML reads `0123` as 83, and the operator never wrote 83."""
+    with caplog.at_level("ERROR", logger=webmon._log.name):
+        app = _mk_token(tmp_path, raw)
+    why = "web.token in config.yaml is not text, so each control request is refused: put it in quotes"
+    assert [r.getMessage() for r in caplog.records] == [why]
+
+    async def go(c):
+        r = await c.post("/api/settings", json=_GOOD_BODY, headers={"X-Tepna-Token": str(raw)})
+        card = await c.get("/api/seal/card")
+        return r.status, await r.json(), card.status, (await c.get("/api/state")).status
+
+    assert _serve(app, go) == (401, {"ok": False, "error": why}, 401, 200)
+
+
+@pytest.mark.parametrize("raw", [None, ""])
+def test_an_absent_or_empty_token_is_no_token(tmp_path, caplog, raw):
+    assert _token_statuses(_mk_token(tmp_path, raw), {}) == [200, 200]
+    assert [r for r in caplog.records if "web.token" in r.getMessage()] == []
+
+
+# ── #23980 WM4 · one form of an address ──────────────────────────────────────────────────────────────
+_LOW = str(H10["address"]).lower()
+
+
+def test_entry_of_prefers_the_exact_spelling_and_finds_the_other_case():
+    a, b = {"address": _LOW, "name": "low"}, {"address": H10["address"], "name": "up"}
+    mixed = H10["address"][:8] + _LOW[8:]
+    assert webmon._entry_of([a, b], H10["address"]) is b
+    assert webmon._entry_of([b, a], _LOW) is a
+    assert webmon._entry_of([a, b], mixed) is a, "no exact spelling: the first entry of the device"
+    assert webmon._entry_of([{"name": "no address"}, a], H10["address"]) is a
+    assert webmon._entry_of([{"name": "no address"}, a], None) is None
+    assert webmon._entry_of([{"name": "no address"}], "not an address") is None
+    assert webmon._entry_of(None, _LOW) is None
+
+
+def test_the_radio_gets_an_address_in_upper_case(tmp_path, monkeypatch):
+    """bluetoothctl prints upper case, so a request in lower case found no line of its own device."""
+    got = []
+
+    async def fake(address, adapter):
+        got.append((address, adapter))
+        return {"ok": True}
+
+    async def fake_scan(adapter):
+        got.append(("scan", adapter))
+        return []
+
+    async def pair(action, **kw):
+        got.append((action, kw["ble_addr"], kw["adapter"]))
+        return {"ok": True}
+
+    monkeypatch.setattr(webmon.bonding, "bond", fake)
+    monkeypatch.setattr(webmon.bonding, "forget", fake)
+    monkeypatch.setattr(webmon.bonding, "scan", fake_scan)
+    app, *_ = _mk(tmp_path, cpap_pair=pair)
+
+    async def go(c):
+        for path, body in (
+            ("/api/bond", {"address": _LOW}),
+            ("/api/unbond", {"address": _LOW}),
+            ("/api/scan", {"adapter": _LOW}),
+            ("/api/scan", {}),
+            ("/api/cpap/pair", {"action": "start", "ble_addr": _LOW, "adapter": _LOW}),
+            ("/api/cpap/pair", {"action": "start", "adapter": "hci1"}),
+        ):
+            assert (await c.post(path, json=body)).status == 200, path
+
+    _serve(app, go)
+    up, own = H10["address"], "AA:AA:AA:AA:AA:AA"
+    assert got == [
+        (up, own),
+        (up, own),
+        ("scan", up),
+        ("scan", own),
+        ("start", up, up),
+        ("start", "", "hci1"),
+    ]
+
+
+@pytest.mark.parametrize("held,sent", [(_LOW, H10["address"]), (H10["address"], _LOW)], ids=["low", "up"])
+def test_a_request_reaches_the_daemon_in_the_spelling_of_the_config(tmp_path, held, sent):
+    """The runners and the ring queues are keyed by the text of config.yaml. A buzz in the other case
+    answered `queued` and no poll ever read it."""
+    got = []
+
+    async def sync(address):
+        got.append(("sync", address))
+        return {"ok": True}
+
+    app, cfg, *_ = _mk(
+        tmp_path,
+        devices=[{**H10, "address": held}],
+        ring_buzz=lambda a: got.append(("buzz", a)),
+        ring_config=lambda a, f, v: got.append(("ring", a, f, v)),
+        sync_time=sync,
+    )
+
+    async def go(c):
+        for path, body in (
+            ("/api/ring/buzz", {}),
+            ("/api/ring/config", {"field": "brightness", "value": 1}),
+            ("/api/timesync", {}),
+            ("/api/settings", {"streams": {sent: ["ecg", "hr"]}, "rates": {sent: {"ecg": 130}}}),
+            ("/api/settings", {"sdk_mode": {sent: True}}),
+        ):
+            r = await c.post(path, json={"address": sent, **body})
+            assert r.status == 200, (path, await r.text())
+
+    _serve(app, go)
+    assert got == [("buzz", held), ("ring", held, "brightness", 1), ("sync", held)]
+    (dev,) = cfg["devices"]
+    assert (dev["address"], dev["streams"], dev["rates"], dev["sdk_mode"]) == (held, ["ecg", "hr"], {"ecg": 130}, True)
+
+
+def test_a_ring_command_for_a_device_that_is_not_in_the_config_uses_the_one_form(tmp_path):
+    got = []
+    app, *_ = _mk(tmp_path, devices=[], ring_buzz=got.append)
+
+    async def go(c):
+        return (await c.post("/api/ring/buzz", json={"address": _LOW})).status
+
+    assert _serve(app, go) == 200 and got == [H10["address"]]
+
+
+def test_a_muse_preset_finds_its_device_in_either_case(tmp_path):
+    muse = {**H10, "name": "Muse", "vendor": "Muse", "protocol": "athena"}
+    app, cfg, *_ = _mk(tmp_path, devices=[muse])
+    want = next(p for p in webmon.muse_athena.PRESETS if p != webmon.muse_athena.DEFAULT_PRESET)
+
+    async def go(c):
+        return (await c.post("/api/settings", json={"muse_preset": {_LOW: want}})).status
+
+    assert _serve(app, go) == 200 and cfg["devices"][0]["preset"] == want
+
+
+# ── #23980 WM5 · the write comes before the change ───────────────────────────────────────────────────
+def _forget_app(tmp_path, monkeypatch, devices):
+    done = []
+
+    async def fake(address, adapter):
+        done.append(("bond", address))
+        return {"ok": True}
+
+    monkeypatch.setattr(webmon.bonding, "forget", fake)
+    app, cfg, _st, path, _bus = _mk(tmp_path, devices=devices, forget_device=lambda a: done.append(("runner", a)))
+
+    async def go(c):
+        r = await c.post("/api/forget", json={"address": H10["address"]})
+        return r.status
+
+    return app, cfg, path, done, go
+
+
+def test_forget_removes_each_spelling_of_the_device_and_keeps_the_rest(tmp_path, monkeypatch):
+    app, cfg, path, done, go = _forget_app(tmp_path, monkeypatch, [{**H10, "address": _LOW}, dict(RING), H10])
+    assert _serve(app, go) == 200
+    assert [d["name"] for d in cfg["devices"]] == [d["name"] for d in yaml.safe_load(open(path))["devices"]] == ["Ring"]
+    assert done == [("runner", _LOW), ("runner", H10["address"]), ("bond", H10["address"])]
+
+
+def test_forget_of_a_device_that_is_not_in_the_config_still_stops_its_runner(tmp_path, monkeypatch):
+    app, _cfg, _path, done, go = _forget_app(tmp_path, monkeypatch, [])
+    assert _serve(app, go) == 200
+    assert done == [("runner", H10["address"]), ("bond", H10["address"])]
+
+
+def test_a_failed_write_of_a_forget_changes_nothing(tmp_path, monkeypatch):
+    """The bond went first, so a full disk left a device in the config that had no bond."""
+    app, cfg, _path, done, go = _forget_app(tmp_path, monkeypatch, [H10, RING])
+    monkeypatch.setattr(webmon.os, "replace", _no_space)
+    assert _serve(app, go) == 500
+    assert [d["name"] for d in cfg["devices"]] == ["H10", "Ring"] and done == []
+
+
+def _no_space(*_a):
+    raise OSError(28, "No space left on device")
+
+
+@pytest.mark.parametrize("devices", [[], [H10]], ids=["new", "known"])
+def test_a_failed_write_of_a_remember_changes_nothing(tmp_path, monkeypatch, devices):
+    spawned = []
+    app, cfg, *_ = _mk(tmp_path, devices=devices, spawn_device=spawned.append)
+    before = [dict(d) for d in cfg["devices"]]
+    monkeypatch.setattr(webmon.os, "replace", _no_space)
+
+    async def go(c):
+        return (await c.post("/api/remember", json={**H10, "name": "Strap"})).status
+
+    assert _serve(app, go) == 500
+    assert cfg["devices"] == before and spawned == []
+
+
+def test_remember_knows_its_device_in_either_case(tmp_path):
+    """A second entry for one device starts a second runner on the one BLE link."""
+    spawned = []
+    app, cfg, _st, path, _bus = _mk(
+        tmp_path, devices=[{**H10, "address": _LOW, "rates": {"acc": 50}}], spawn_device=spawned.append
+    )
+
+    async def go(c):
+        a = await (await c.post("/api/remember", json=H10)).json()
+        b = await (await c.post("/api/remember", json={**RING, "address": str(RING["address"]).lower()})).json()
+        return a, b
+
+    a, b = _serve(app, go)
+    assert (a["remembered"], b["remembered"]) == (1, 2)
+    assert [d["address"] for d in cfg["devices"]] == [_LOW, RING["address"]] == [d["address"] for d in spawned]
+    assert cfg["devices"][0]["rates"] == {"acc": 50}
+    assert yaml.safe_load(open(path))["devices"] == cfg["devices"]

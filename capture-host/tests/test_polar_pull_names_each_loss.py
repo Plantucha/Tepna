@@ -145,11 +145,14 @@ def _button(name, call, answer):
     if node is None:
         pytest.skip("node is not installed — the browser-lane extraction cannot run here")
     src = open(MON, encoding="utf-8").read()
-    m = re.search(r"^async function " + name + r"\(.*?\n\}$", src, re.M | re.S)
-    assert m, f"{name}() is gone or reshaped in monitor.html — this test is stale, fix it"
+    code = []
+    for fn in ("polarAsk", name):  # the button sends its request through `polarAsk`
+        m = re.search(r"^async function " + fn + r"\(.*?\n\}$", src, re.M | re.S)
+        assert m, f"{fn}() is gone or reshaped in monitor.html — this test is stale, fix it"
+        code.append(m.group(0))
     prog = (
         "const esc=s=>String(s); const setTimeout=()=>{}; const btn={textContent:'pull',disabled:false};\n"
-        f"const api=async()=>({json.dumps(answer)});\n{m.group(0)}\n"
+        f"const api=async()=>({json.dumps(answer)});\n" + "\n".join(code) + "\n"
         f"(async()=>{{ await {call}; console.log(JSON.stringify(btn.textContent)); }})();"
     )
     r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)

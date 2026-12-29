@@ -9,6 +9,7 @@ False whenever the second copy is unproven.
 import asyncio
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -461,3 +462,87 @@ def test_a_mount_unit_holds_no_newline_from_a_host():
     assert "\nWhat=nas.local:/x\nWhere=/mnt/nas\n" in stg.mount_unit(t)["unit"]
     with pytest.raises(stg.StorageError, match="^invalid host 'nas\\\\nlocal' — a hostname, IPv4, or \\[IPv6\\]$"):
         stg.mount_unit({**t, "host": "nas\nlocal"})
+
+
+# ── dest_status_in_time (#23980 WM7) ─────────────────────────────────────────────────────────────────
+NFS = {"kind": "mount", "protocol": "nfs", "mountpoint": "/mnt/x"}
+_LATE = {"ready": None, "path": "/mnt/x", "checked": None, "reason": "the share did not answer in 0.05 s"}
+
+
+@pytest.fixture
+def dead_share(monkeypatch):
+    """A made-up `dest_status` that blocks until the test opens the gate. No real share is asked."""
+    gate, asked = threading.Event(), []
+
+    def blocked(target):
+        asked.append((target["mountpoint"], threading.current_thread()))
+        assert gate.wait(20)
+        return {"ready": True, "path": target["mountpoint"], "checked": stg.CHECK_ISMOUNT, "reason": None}
+
+    monkeypatch.setattr(stg, "dest_status", blocked)
+    monkeypatch.setattr(stg, "_open_calls", {})
+    yield gate, asked
+    gate.set()
+    for _mp, th in asked:
+        th.join(20)
+
+
+def test_a_dead_share_gives_null_in_time_and_holds_one_thread(dead_share):
+    gate, asked = dead_share
+
+    async def go():
+        first = await stg.dest_status_in_time(NFS, 0.05)
+        both = await asyncio.gather(*(stg.dest_status_in_time(dict(NFS), 0.05) for _ in range(3)))
+        return [first, *both]
+
+    assert _run(go()) == [_LATE] * 4
+    assert [m for m, _t in asked] == ["/mnt/x"], "one open call for one target"
+    th = asked[0][1]
+    assert th.daemon and th.name == "dest-status" and th is not threading.main_thread()
+
+
+def test_another_target_does_not_wait_for_the_dead_one(dead_share):
+    _gate, asked = dead_share
+
+    async def go():
+        for other in ({"mountpoint": "/mnt/y"}, {"protocol": "smb"}, {"kind": "transfer"}):
+            await stg.dest_status_in_time({**NFS, **other}, 0.05)
+        return await stg.dest_status_in_time(NFS, 0.05)
+
+    assert _run(go()) == _LATE
+    assert len(asked) == 4
+
+
+def test_a_share_that_comes_back_answers_the_next_question(dead_share):
+    """The call that a request gave up on is still the open one, and it must not be cancelled."""
+    gate, asked = dead_share
+
+    async def go():
+        late = await stg.dest_status_in_time(NFS, 0.05)
+        gate.set()
+        joined = await stg.dest_status_in_time(NFS)
+        asked[0][1].join(20)
+        return late, joined, await stg.dest_status_in_time(NFS)
+
+    late, joined, fresh = _run(go())
+    assert late == _LATE and joined["ready"] is True and fresh["ready"] is True
+    assert len(asked) == 2, "a finished call is not the answer to a later question"
+
+
+def test_the_default_limit_is_the_named_one(dead_share, monkeypatch):
+    monkeypatch.setattr(stg, "DEST_ANSWER_S", 0.05)
+    assert _run(stg.dest_status_in_time(NFS)) == _LATE
+    assert _run(stg.test_target(NFS)) == {"ok": None, "detail": "the share did not answer in 0.05 s"}
+
+
+def test_the_limit_is_short_enough_for_a_page():
+    assert stg.DEST_ANSWER_S == 5.0
+
+
+def test_a_refusal_of_dest_status_reaches_the_caller(monkeypatch):
+    def refuse(_t):
+        raise stg.StorageError("made-up refusal")
+
+    monkeypatch.setattr(stg, "dest_status", refuse)
+    with pytest.raises(stg.StorageError, match="made-up refusal"):
+        _run(stg.dest_status_in_time(NFS))

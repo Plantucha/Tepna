@@ -1475,3 +1475,138 @@ def test_a_new_therapy_end_ignores_the_wait_of_the_old_job(tmp_path, monkeypatch
     monkeypatch.setattr(cpap_live, "observe", lambda watch, *_a: watch)
     _run(capture.cpap_poller(CFG, str(tmp_path)))
     assert at == ["26 06:00", "26 06:05", "26 06:20", "26 06:50", "26 06:55", "26 07:10"]
+
+
+# ── one reader of the card ──────────────────────────────────────────────────────────────────────────
+def test_the_scheduled_harvest_waits_while_a_manual_pull_reads_the_card(tmp_path, monkeypatch):
+    """The two tasks tear down one Wi-Fi link. The job stays on disk with the reason, the day is not used up,
+    and the published word stays the one of the manual pull."""
+    spy = _Spy()
+    spy.install(monkeypatch)
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    whys = []
+    real = capture._cpap_defer_job
+    monkeypatch.setattr(capture, "_cpap_defer_job", lambda r, j, w: (whys.append(w), real(r, j, w))[1])
+    words = []
+
+    async def tick(_secs):
+        block = capture.STATUS.get("cpap") or {}
+        words.append(block.get("state"))
+        if len(words) == 1:
+            cpap_harvest.claim_card(cpap_harvest.CARD_MANUAL)
+            capture.STATUS.setdefault("cpap", {})["state"] = "running"
+        elif len(words) == 2:
+            assert spy.up == 0
+            cpap_harvest.release_card(cpap_harvest.CARD_MANUAL)
+        else:
+            capture._STOP.set()
+
+    monkeypatch.setattr(capture.asyncio, "sleep", tick)
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert whys == ["a manual pull reads the card"]
+    assert words[1] == "running", "the deferred harvest wrote over the word of the manual pull"
+    assert spy.up == 1, "the harvest ran on the tick after the manual pull ended"
+
+
+@pytest.mark.parametrize("how", ["good", "raises", "no association"])
+def test_the_scheduled_harvest_holds_the_card_and_gives_it_back(tmp_path, monkeypatch, how):
+    """Read BEFORE the poller ends, because its own `finally` releases too."""
+    held, after = [], []
+
+    def harvest(*a, **k):
+        held.append(cpap_harvest.card_holder())
+        if how == "raises":
+            raise RuntimeError("card vanished")
+        return _res()
+
+    spy = _Spy()
+    spy.install(monkeypatch, harvest=harvest, up_ok=how != "no association")
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+
+    async def tick(_secs):
+        after.append(cpap_harvest.card_holder())
+        if len(after) >= 2:
+            capture._STOP.set()
+
+    monkeypatch.setattr(capture.asyncio, "sleep", tick)
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert spy.up == 1
+    assert held == ([] if how == "no association" else ["the scheduled harvest"])
+    assert after == [None, None]
+
+
+def test_an_error_that_escapes_the_loop_does_not_keep_the_card(tmp_path, monkeypatch):
+    async def boom(*a, **k):
+        cpap_harvest.claim_card(cpap_harvest.CARD_SCHEDULED)
+        raise RuntimeError("made up")
+
+    _Spy().install(monkeypatch)
+    monkeypatch.setattr(capture, "_cpap_loop", boom)
+    with pytest.raises(RuntimeError, match="made up"):
+        _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert cpap_harvest.card_holder() is None
+
+
+def test_the_end_of_the_poller_leaves_the_claim_of_a_manual_pull(tmp_path, monkeypatch):
+    _Spy().install(monkeypatch)
+    cpap_harvest.claim_card(cpap_harvest.CARD_MANUAL)
+    capture._STOP.set()
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert cpap_harvest.card_holder() == "a manual pull"
+
+
+def test_a_poller_that_ends_and_starts_again_under_a_manual_pull_leaves_its_wifi_up(tmp_path, monkeypatch, caplog):
+    """THE DEFECT: the poller took the radio down at its end and again at its restart. Each call cut the
+    transfer of the manual pull that then held the card."""
+    spy = _Spy()
+    spy.install(monkeypatch)
+    during = []
+
+    async def ends(*a, **k):
+        during.append(spy.down)
+        cpap_harvest.claim_card(cpap_harvest.CARD_MANUAL)
+        raise RuntimeError("made up")
+
+    monkeypatch.setattr(capture, "_cpap_loop", ends)
+    with caplog.at_level("INFO"), pytest.raises(RuntimeError, match="made up"):
+        _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert during == [1] and spy.down == 1, "the sweep at the start ran, and the end took nothing down"
+    with pytest.raises(RuntimeError, match="made up"):
+        _run(capture.cpap_poller(CFG, str(tmp_path)))  # the restart: the pull still holds the card
+    assert spy.down == 1 and cpap_harvest.card_holder() == cpap_harvest.CARD_MANUAL
+    said = "cpap: a manual pull reads the card — its Wi-Fi stays up, and that pull ends it"
+    assert said in [r.getMessage() for r in caplog.records]
+
+
+def test_no_manual_pull_starts_while_the_poller_takes_the_radio_down(tmp_path, monkeypatch):
+    """The other order: a pull that starts under the call would lose its new association to it."""
+    _Spy().install(monkeypatch)
+    held = []
+    monkeypatch.setattr(cpap_harvest, "wifi_down", lambda *a, **k: held.append(cpap_harvest.card_holder()))
+    capture._STOP.set()
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert held == [cpap_harvest.CARD_SCHEDULED] * 2
+    assert cpap_harvest.card_holder() is None
+
+
+def test_a_claim_that_the_harvest_itself_left_does_not_stop_the_teardown(tmp_path, monkeypatch):
+    spy = _Spy()
+    spy.install(monkeypatch)
+
+    async def ends(*a, **k):
+        cpap_harvest.claim_card(cpap_harvest.CARD_SCHEDULED)
+
+    monkeypatch.setattr(capture, "_cpap_loop", ends)
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert spy.down == 2 and cpap_harvest.card_holder() is None
+
+
+def test_a_teardown_that_fails_at_the_start_does_not_keep_the_card(tmp_path, monkeypatch):
+    def boom(*a, **k):
+        raise OSError("made up")
+
+    _Spy().install(monkeypatch)
+    monkeypatch.setattr(cpap_harvest, "wifi_down", boom)
+    with pytest.raises(OSError, match="made up"):
+        _run(capture.cpap_poller(CFG, str(tmp_path)))
+    assert cpap_harvest.card_holder() is None

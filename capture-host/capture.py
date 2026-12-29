@@ -14323,12 +14323,24 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
     def _st(**kv):
         STATUS.setdefault("cpap", {}).update(kv)
 
+    async def _radio_down():
+        # NEVER UNDER A MANUAL PULL. A poller that ended on an error ran this one time at its end and one
+        # time at its restart, and each cut the pull that then held the card. That pull does its own
+        # teardown. The claim stays for the length of the call, so no pull starts under it either.
+        if cpap_harvest.claim_card(cpap_harvest.CARD_SCHEDULED) == cpap_harvest.CARD_MANUAL:
+            log.info("cpap: %s reads the card — its Wi-Fi stays up, and that pull ends it", cpap_harvest.CARD_MANUAL)
+            return
+        try:
+            # `wifi_release` and not `wifi_down`: on a box with Wi-Fi as its uplink there is no card to release
+            # here, and a bare teardown took the box off the network at each start of the daemon.
+            await asyncio.shield(asyncio.to_thread(cpap_harvest.wifi_release, profile, 30.0, wifi_iface, root))
+        finally:
+            cpap_harvest.release_card(cpap_harvest.CARD_SCHEDULED)
+
     # Release any association left over from a run that died mid-transfer (SIGKILL, OOM, power cut).
     # `keep_running` restarts this task on any escaping exception, so without this the box could sit
     # associated to a routeless card indefinitely with nothing to explain why Wi-Fi looked occupied.
-    # `wifi_release` and not `wifi_down`: on a box with Wi-Fi as its uplink there is no card to release
-    # here, and a bare teardown took the box off the network at each start of the daemon.
-    await asyncio.to_thread(cpap_harvest.wifi_release, profile, 30.0, wifi_iface, root)
+    await _radio_down()
     try:
         await _cpap_loop(
             at_hour,
@@ -14373,7 +14385,10 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
         # await is what carries the guarantee. `suppress(Exception)` leaves the `CancelledError` alone
         # either way, because a `BaseException` is outside its reach.
         with contextlib.suppress(Exception):
-            await asyncio.shield(asyncio.to_thread(cpap_harvest.wifi_release, profile, 30.0, wifi_iface, root))
+            await _radio_down()
+        # The loop releases its claim on each path it expects. An error that escapes it ends here, and a
+        # claim that stayed would refuse each later harvest and each manual pull until a restart.
+        cpap_harvest.release_card(cpap_harvest.CARD_SCHEDULED)
 
 
 _CPAP_FIRED_MARKER = "cpap-therapy-end-fired.json"
@@ -14742,6 +14757,12 @@ async def _cpap_loop(
             # the next boot — picks it up. Nothing here may look like completion.
             job = _cpap_defer_job(root, job, "adapter mid-recovery")
             continue  # adapter mid-recovery — do not add radio traffic
+        card_held = cpap_harvest.card_holder()
+        if card_held is not None:
+            # A manual pull reads the card. The job waits on disk and the next tick asks again. No `_st`
+            # here: the manual pull has published `running`, and a deploy or a restart reads that word.
+            job = _cpap_defer_job(root, job, f"{card_held} reads the card")
+            continue
         busy = cpap_harvest.blocking_devices(STATUS["devices"])
         if busy:
             # Do NOT consume today's slot: leave last_run_date unchanged so it retries next minute once
@@ -14798,6 +14819,8 @@ async def _cpap_loop(
             job = cpap_job.transition(job, cpap_job.HARVEST_ATTEMPTED, _time.time() * 1000.0)
             _cpap_write_job(root, job)
             log.info("[HARVEST] ATTEMPT started id=%s attempt=%s", job["job_id"], job["retry_count"])
+        # No `await` between the `card_holder` check above and this line, so the claim cannot fail here.
+        cpap_harvest.claim_card(cpap_harvest.CARD_SCHEDULED)
         _st(state="running", detail=None, last_run=now.isoformat(timespec="seconds"))
         # Note the box's lifeline BEFORE associating, and hand it to wifi_up as a guard. If the default
         # route moves to the card — a routeless dead end — wifi_up tears the association down and fails,
@@ -14874,6 +14897,7 @@ async def _cpap_loop(
                         "consulted": False,
                     }
                 )
+                cpap_harvest.release_card(cpap_harvest.CARD_SCHEDULED)
                 continue
         try:
             res = await asyncio.to_thread(
@@ -14943,6 +14967,7 @@ async def _cpap_loop(
                 # whether the harvest succeeded, failed, or raised — see wifi_join.should_resume.
                 _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended)
                 log.info("cpap: %s", rwhy)
+                cpap_harvest.release_card(cpap_harvest.CARD_SCHEDULED)
 
         dur = _time.monotonic() - started
         # One reading of the blob, shared with the manual pull in webmon.py (Tern batch 42, H2).

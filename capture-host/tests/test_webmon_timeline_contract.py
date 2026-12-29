@@ -15,6 +15,7 @@ called with `None` for devices draws an empty chart. Both look like a quiet nigh
 
 import os
 import sys
+import threading
 
 import pytest
 
@@ -165,3 +166,17 @@ def test_a_different_bucket_count_is_a_different_cache_entry(tmp_path):
 
     a, b = _serve(app, go)
     assert seen == [100, 200] and a["buckets"] == 100 and b["buckets"] == 200
+
+
+def test_the_newest_night_is_looked_up_off_the_event_loop(tmp_path, monkeypatch):
+    """It lists the captures directory, and the loop of the daemon also carries each sensor."""
+    threads = []
+
+    def newest(captures):
+        threads.append(threading.current_thread() is threading.main_thread())
+        return NIGHT
+
+    monkeypatch.setattr(webmon, "newest_night", newest)
+    out = []
+    _get(_app_with_night(tmp_path), capture=out)
+    assert threads == [False] and out[0]["path"].endswith(NIGHT)
