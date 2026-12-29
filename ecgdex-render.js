@@ -1556,7 +1556,7 @@ window.evBadge = evBadge;
      the sensor clock. The panel then states the step and draws no curve. The bound is the bound of the drift
      profile, and a refusal for a short span keeps its curve. */
   const allanAfterStep = (dp, ax) => {
-    const step = dp && ax && ax.applied === false && ax.independent !== false ? Math.abs(ax.maxStepMs) : NaN;
+    const step = dp && ax && ax.applied === false ? Math.abs(ax.maxStepMs) : NaN;
     if (!(step > dp?.stepBoundMs)) return ax;
     return { ...ax, stability: { curve: [], note: `The recorder clock stepped by ${(step / 1000).toFixed(1)} s in this recording. A curve would show that step, and not the sensor clock.` } };
   };

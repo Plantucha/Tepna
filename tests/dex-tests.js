@@ -137797,6 +137797,12 @@
         T.ok('a refusal for a short span keeps the Allan curve and its slope', /<svg/.test(shortSpan) && /slope -0\.48/.test(shortSpan), shortSpan);
         T.ok('…and it states no step', !/stepped by/.test(shortSpan), shortSpan);
         T.ok('a step at the bound keeps the curve', /<svg/.test(allan({ maxStepMs: 1000 })), allan({ maxStepMs: 1000 }));
+        // the reason there is the host column, which is no second clock, and not the step
+        T.ok(
+          'a clock that is not independent gives its own reason, and no step sentence',
+          /one clock/.test(allan({ independent: false, maxStepMs: 180000, stability: null, inertReason: 'one clock' })) &&
+            !/stepped by/.test(allan({ independent: false, maxStepMs: 180000, stability: null, inertReason: 'one clock' }))
+        );
         T.ok('an accepted clock keeps the curve', /<svg/.test(allan({ applied: true, maxStepMs: 180000 })), allan({ applied: true, maxStepMs: 180000 }));
         var charts = function (over) {
           return (U.sqDriftPanels(bounded, Object.assign({}, ax, { applied: false, stability: curve }, over)).match(/<svg/g) || []).length;
