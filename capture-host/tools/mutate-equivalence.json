@@ -6748,5 +6748,15 @@
       "probe": "round(k / 10 / 1000.0, 4) equals round(k / 10 / 1000.0, 5) for each k from 0 to 3,000,000 and for 3,000,000 random k below 655,360,000,000 (65,536 s, the end of the 16.16 field). No k differs.",
       "why": "`_span_us` returns microseconds rounded to 0.1, so the milliseconds have at most four decimals. The fifth decimal is always 0, and the round removes only the noise of the division."
     }
+  ],
+  "gattmap.py": [
+    {
+      "brief": "Join part 13, planted faults, 2026-12-29",
+      "class": "no-distinguishing-input",
+      "function": "record",
+      "key": "- if isinstance(kept, dict) and table.items() < kept.items(): | + if isinstance(kept, dict) and table.items() <= kept.items():",
+      "probe": "Two calls of `record`, each with one of 27 tables of at most three characteristics, one of three hashes and `hash_unread` on or off: 26,244 pairs, run on the original and on the mutant. The answers and the stored row are equal for each pair. The control `>` in place of `<` differs for 1,152 pairs, so the probe can fail.",
+      "why": "The two operators differ only for `table == kept`. This line runs only when the stored hash equals the hash that was read. For that hash and an equal table, the statement above it has already returned \"same\"."
+    }
   ]
 }

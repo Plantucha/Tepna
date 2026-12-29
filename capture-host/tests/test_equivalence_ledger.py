@@ -402,6 +402,8 @@ RATCHET = {
     # wifi_join.py enters on 2026-12-15 with the one stand-in that no input tells apart.
     "wifi_join.py": 1,
     "host_clock.py": 1,
+    # gattmap.py enters on 2026-12-29: `<` and `<=` differ only for an equal table, and that one has returned.
+    "gattmap.py": 1,
     # writers.py RISES to 92 on 2026-12-04 (#6943): the ring's SpO2 clock-gap companion added three
     # sites whose mutants have no distinguishing input. `self.unexamined += 1` runs at most once per
     # sidecar object, measured over 1554 stamp sequences. `int(gap_ms // 1000.0)` sits under a
