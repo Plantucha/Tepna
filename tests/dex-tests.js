@@ -1339,12 +1339,14 @@
 
     group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['glucodex-app.js'] || '';
-      if (src.length < 1000) {
-        T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+      var fusionSrc = (env.sources || {})['glucodex-fusion.js'] || '';
+      if (src.length < 1000 || fusionSrc.length < 1000) {
+        T.skip('glucodex-app.js and glucodex-fusion.js readable', 'env.sources entry missing in this lane');
         return;
       }
       var INIT = "if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);\n  else init();";
-      var body = src
+      // the app imports the fusion module, so its text stands first here, as in the built page
+      var body = (fusionSrc.replace(/^export const /gm, 'var ') + '\n' + src)
         .split('\n')
         .filter(function (l) {
           return !/^\s*import\s/.test(l);
@@ -1358,7 +1360,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderPatterns: renderPatterns, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: GLUFUSION.ecgNightSpan, ecgNightHypos: GLUFUSION.ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
       );
 
       var els = {};
@@ -1455,9 +1457,8 @@
         evBadge: function () {
           return '';
         },
-        escapeHTML: function (s) {
-          return String(s);
-        }
+        // the real one: a leg reads what the page prints for a name with a tag in it
+        escapeHTML: env.escapeHTML || (env.DexEsc && env.DexEsc.escapeHTML)
       };
       box.window = box;
       box.globalThis = box;
@@ -1893,15 +1894,78 @@
       T.eq('eleven refused tiles keep their em dash and the measured 0 does not join them', (vh.match(/>\u2014</g) || []).length, 11);
       T.ok('…the GVP tile prints a measured 0 at its own severity', /<div class="q-val ok">0/.test(vh), 'html=' + JSON.stringify(vh.slice(0, 200)));
 
-      /* 6 · THE MEAL NAME'S BADGE (glucodex-app.js:838). `evBadge(label, false)` suppresses an invented
-         evidence tier for a user-typed label; dropping the argument restores the invention. */
-      badgeCalls = [];
+      /* 6 · THE MEAL MARKS (board #30932). A meal name is text of the user and has no evidence tier, so no
+         badge call carries it: not on the card, not on the table row. Each figure asks with the registry
+         label of its own statistic, so the card, the table and the CSV read one grade. The meals are named
+         "Dinner" (no registry entry: the fallback invented `experimental`) and "CV" (an entry of another
+         metric: the name would borrow its tier). */
+      var MEAL_FIGS = ['Peak rise after meal', 'Time to peak after meal', '2 h delta after meal', 'Returned to baseline'];
+      var askedFor = function () {
+        return badgeCalls.map(function (c) {
+          return c[0];
+        });
+      };
       var rP = fixture();
-      rP.postprandial = [{ label: 'Dinner', category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 }];
+      rP.postprandial = ['Dinner', 'CV'].map(function (name) {
+        return { label: name, category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 };
+      });
+      badgeCalls = [];
       cap.renderPPGR(rP);
-      var mealBadge = null;
-      for (var bi = 0; bi < badgeCalls.length; bi++) if (badgeCalls[bi][0] === 'Dinner') mealBadge = badgeCalls[bi];
-      T.ok('a user-typed meal name is badged with fallback=FALSE', !!mealBadge && mealBadge[1] === false, JSON.stringify(badgeCalls));
+      T.eq('each meal card asks one mark for each of its four figures, and none for the meal name', askedFor(), MEAL_FIGS.concat(MEAL_FIGS));
+      MEAL_FIGS.forEach(function (l) {
+        var id = env.GlucoRegistry.idForLabel(l);
+        T.eq('"' + l + '" resolves to a registry entry with the tier measured', id && env.GlucoRegistry.REGISTRY[id].evidence, 'measured');
+      });
+      badgeCalls = [];
+      cap.renderTable(rP);
+      T.eq(
+        'each meal row of the table asks for the peak rise, and no row asks with the meal name',
+        askedFor().filter(function (l) {
+          return l === 'Peak rise after meal' || /PPGR|Dinner/.test(l);
+        }),
+        ['Peak rise after meal', 'Peak rise after meal']
+      );
+      T.ok('…and the row still shows the meal name', els.tblBody.innerHTML.indexOf('PPGR \u00b7 Dinner') >= 0);
+      var csvMeals = cap
+        ._summaryCSV()
+        .split(/\r?\n/)
+        .filter(function (l) {
+          return l.indexOf('PPGR') >= 0;
+        });
+      T.eq('the summary CSV holds both meal rows', csvMeals.length, 2);
+      T.ok(
+        '…and each one names the tier measured',
+        csvMeals.length === 2 &&
+          csvMeals.every(function (l) {
+            return /,"?measured"?,/.test(l);
+          }),
+        JSON.stringify(csvMeals)
+      );
+
+      /* 6b · THE MEAL NAME IS TEXT (board #31064). The name comes from the group column of a food log, a file
+         from outside, or from the typed marker. Each place that prints it shows a tag in it as text. The
+         summary CSV is no page: it keeps the name as the file gives it. */
+      var RAW_MEAL = '<u class=planted>Dinner</u>';
+      var SAFE_MEAL = '&lt;u class=planted&gt;Dinner&lt;/u&gt;';
+      var showsAsText = function (html) {
+        return { asText: html.indexOf(SAFE_MEAL) >= 0, asTag: html.indexOf('<u') >= 0 };
+      };
+      var AS_TEXT = { asText: true, asTag: false };
+      var rMeal = fixture();
+      rMeal.postprandial = [{ label: RAW_MEAL, category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 }];
+      rMeal.excursions = [{ startMs: T0, rise: 60, rateMgMin: 1.5, peak: 190, meal: RAW_MEAL, mealCat: 'heavy', annotated: true }];
+      cap.renderPPGR(rMeal);
+      T.eq('the meal card shows a tag in the meal name as text', showsAsText(els.ppgrBody.innerHTML), AS_TEXT);
+      cap.renderPatterns(rMeal);
+      T.eq('the list of fast rises shows a tag in the meal name as text', showsAsText(els.patternsBody.innerHTML), AS_TEXT);
+      cap.renderTable(rMeal);
+      T.eq('the table row shows a tag in the meal name as text', showsAsText(els.tblBody.innerHTML), AS_TEXT);
+      T.ok('CONTROL \u00b7 the summary CSV keeps the name as the file gives it', cap._summaryCSV().indexOf('PPGR \u00b7 ' + RAW_MEAL) >= 0);
+      /* The event list prints the first two plain fields. The rise and the rate stand before the name, so
+         the name comes up only when one of them is absent. */
+      rMeal.events = [{ t: '21:00:00', tMs: T0, impulse: 'glucose_excursion', node: 'GlucoDex', conf: 0.9, meta: { riseMgdl: null, rateMgMin: null, peak: 190, meal: RAW_MEAL } }];
+      cap.renderGanglior(rMeal);
+      T.eq('the event list shows a tag in the meal name as text', showsAsText(els.gangBody.innerHTML), AS_TEXT);
 
       /* 7 · THE RESULTS TABLE'S DAWN ROW (glucodex-app.js:1494). `present: null` is a dawn no day could
          measure; it is neutral, never the `ok` a measured no-rise earns. */
@@ -1933,6 +1997,130 @@
       T.eq('two withheld keys are em dashes — the measured 0 % below-range is NOT a third', (rh.match(/k-val">\u2014</g) || []).length, 2);
       T.ok('a measured +0 dawn rise keeps its number', rh.indexOf('+0') >= 0, 'html=' + JSON.stringify(rh.slice(0, 400)));
       T.ok('a measured 0 confidence prints 0, not an em dash', rh.indexOf('conf 0') >= 0);
+
+      /* 8b · BOTH EXPORTS OF GLUCODEX OPEN IN REVIEW (board #31079). The JSON button writes `glycemic`, `variability` and
+         `patterns`. The export for the Integrator writes `glucose`. The review page read `glucose` only, so a file of the
+         JSON button showed nine dashes. Each leg writes a real export, loads it, and compares all nine cards. */
+      var rvCards = function (json) {
+        var loaded = env.GlucoDex.loadOwnExport(JSON.parse(JSON.stringify(json)));
+        var out = {};
+        cap.glucoReviewView(loaded).replace(/<div class="k-lab">([^]*?)<\/div><div class="k-val">([^]*?)<\/div><div class="k-sub">([^]*?)<\/div>/g, function (_, lab, val, sub) {
+          out[lab.replace(/<span[^]*<\/span>/, '').trim()] = [val, sub];
+          return '';
+        });
+        return out;
+      };
+      // four made-up days at 5 min, with a rise each morning, one low and one high
+      var rvT = [],
+        rvV = [];
+      for (var rvI = 0; rvI < 4 * 288; rvI++) {
+        var rvH = (rvI % 288) / 12;
+        var rvG = 110 + 12 * Math.sin(rvI / 9) + (rvH >= 6 && rvH < 9 ? 45 : 0) + (rvH >= 13 && rvH < 14.5 ? 90 : 0) - (rvH >= 22 && rvH < 23 ? 55 : 0);
+        rvT.push(Date.UTC(2026, 4, 1) + rvI * 300000);
+        rvV.push(Math.round(rvG + (rvI % 3)));
+      }
+      var rvR = env.GlucoDex.computeResult({ tMs: rvT, vMgdl: rvV, unit: 'mg/dL', t0Ms: rvT[0] });
+      var rvSum = env.GlucoDex.buildSummaryExport(rvR, {});
+      var rvNode = env.GlucoDex.compute({ tMs: rvT, vMgdl: rvV, unit: 'mg/dL', t0Ms: rvT[0] });
+      var rvWant = {
+        'Mean glucose': [String(rvR.mean), 'mg/dL'],
+        GMI: [String(rvR.gmi), '%'],
+        'Time in Range': [String(rvR.tir.tir), '% (70\u2013180)'],
+        'Time Below': [String(+(rvR.tir.tbr1 + rvR.tir.tbr2).toFixed(1)), '% (&lt;70)'],
+        'Time Above': [String(+(rvR.tir.tar1 + rvR.tir.tar2).toFixed(1)), '% (&gt;180)'],
+        CV: [String(rvR.cv), '%'],
+        MODD: [String(rvR.modd), 'mg/dL'],
+        ADRR: [String(rvR.adrr), 'risk'],
+        'Dawn rise': ['+' + rvR.dawn.medianDelta, 'mg/dL']
+      };
+      T.ok(
+        'ANTI-VACUITY · the made-up record gives a finite value above 0 to each of the nine cards',
+        rvR.dawn.present === true &&
+          Object.keys(rvWant).every(function (k) {
+            return Number(rvWant[k][0]) > 0;
+          }),
+        JSON.stringify(rvWant)
+      );
+      T.eq('the file of the JSON button gives all nine cards the values of the result', rvCards(rvSum), rvWant);
+      T.eq('the export for the Integrator gives all nine cards the values of the result', rvCards(rvNode), rvWant);
+      T.ok(
+        'the line above the cards holds the same values for the file of the JSON button',
+        cap.glucoReviewView(env.GlucoDex.loadOwnExport(rvSum)).indexOf('Mean ' + rvR.mean + ' mg/dL \u00b7 GMI ' + rvR.gmi + '% \u00b7 TIR ' + rvR.tir.tir + '% \u00b7 CV ' + rvR.cv + '%') >= 0
+      );
+      var rvEdit = function (json, change) {
+        var j = JSON.parse(JSON.stringify(json));
+        change(j);
+        return rvCards(j);
+      };
+      var NOT_IN = ['\u2014', 'not in this export'],
+        NOT_MEAS = ['\u2014', 'not measured'];
+      [
+        [
+          'JSON button',
+          rvSum,
+          function (j) {
+            delete j.glycemic.timeInRanges.tbr2_under54;
+            delete j.glycemic.timeInRanges.tar1_181to250;
+            delete j.variability.modd;
+            delete j.patterns.dawnPhenomenon;
+          },
+          function (j) {
+            j.glycemic.timeInRanges.tbr2_under54 = null;
+            j.glycemic.timeInRanges.tar1_181to250 = null;
+            j.variability.modd = null;
+            j.patterns.dawnPhenomenon = { present: null, medianRiseMgdl: null };
+          },
+          function (j) {
+            j.patterns.dawnPhenomenon = { present: false, medianRiseMgdl: 4 };
+          }
+        ],
+        [
+          'Integrator',
+          rvNode,
+          function (j) {
+            delete j.glucose.tir.tbr2;
+            delete j.glucose.tir.tar1;
+            delete j.glucose.modd;
+            delete j.glucose.dawn;
+          },
+          function (j) {
+            j.glucose.tir.tbr2 = null;
+            j.glucose.tir.tar1 = null;
+            j.glucose.modd = null;
+            j.glucose.dawn = { present: null, medianDelta: null };
+          },
+          function (j) {
+            j.glucose.dawn = { present: false };
+          }
+        ]
+      ].forEach(function (c) {
+        var four = function (o) {
+          return [o['Time Below'], o['Time Above'], o.MODD, o['Dawn rise']];
+        };
+        T.eq(c[0] + ' · a value that the file does not hold is a dash with that reason, and one absent part is no 0', four(rvEdit(c[1], c[2])), [NOT_IN, NOT_IN, NOT_IN, NOT_IN]);
+        T.eq(c[0] + ' · a value that the file holds as null is a dash that says not measured', four(rvEdit(c[1], c[3])), [NOT_MEAS, NOT_MEAS, NOT_MEAS, NOT_MEAS]);
+        T.eq(c[0] + ' · a measured morning with no rise says none, not a dash', rvEdit(c[1], c[4])['Dawn rise'], ['none', 'the median rise is under 20 mg/dL']);
+      });
+      /* An export of the JSON button from before 2026-11-18 holds `present: false` beside a null rise for a
+         record with no usable day. The Integrator form holds no number in either state, so it has no such leg. */
+      T.eq(
+        'JSON button · an older file that says "no rise" with no number is not measured, never none',
+        rvEdit(rvSum, function (j) {
+          j.patterns.dawnPhenomenon = { present: false, medianRiseMgdl: null };
+        })['Dawn rise'],
+        NOT_MEAS
+      );
+      T.eq(
+        'an export that holds only events gives nine dashes, each with the reason',
+        Object.values(
+          rvEdit(rvSum, function (j) {
+            delete j.glycemic;
+            delete j.variability;
+            delete j.patterns;
+          })
+        ),
+        [NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN]
+      );
 
       /* 9 · THE GANGLIOR FOOTER (glucodex-app.js:1411). The hidden-row count is `total - 160`, never
          the total the same card already printed. */
@@ -2064,6 +2252,145 @@
       rR.fusion.nocturnalGlucoseRisk = 0.41;
       cap.renderFusion(rR);
       T.ok('CONTROL · a measured night risk prints its number', /nocturnal_glucose_risk<\/b> 0\.41/.test(els.fusionBody ? els.fusionBody.innerHTML : els.fusionCard.innerHTML));
+
+      /* 10-0 · A VALUE OF THE ECGDEX FILE IS A NUMBER, OR IT IS ABSENT (board #31079). The file comes from outside.
+         Text in one field went through the fusion and into the page as a tag. Each leg puts a tag in one field.
+         The field must be null, the page must hold no tag, and the place of the figure must say why. */
+      var NOT_NUM = 'The ECGDex file holds no number here.';
+      var TAG = '<u class=planted>7</u>';
+      var fullEcg = function () {
+        var j = ecgJson(CGM0, { durSec: 28800 });
+        j.hrvStability = { sigma_lnRMSSD_slope: 0.01 };
+        j.apnea = { surgeEscalationPct: 30, cvhrIndex: 4 };
+        j.morphology.twa = 20;
+        j.morphology.tWaveAlternans = { controlUv: 5 };
+        return j;
+      };
+      var fuse = function (change) {
+        var j = fullEcg();
+        if (change) change(j);
+        var fx = fusionFixture();
+        fx.cv = 40;
+        fx.fusion = cap.computeFusion(fx, j);
+        cap.renderFusion(fx);
+        cap.renderTable(fx);
+        return { f: fx.fusion, html: els.fusionBody.innerHTML, table: els.tblBody.innerHTML };
+      };
+      var pillWith = function (html, word) {
+        return (
+          (html.match(/<div class="gang-pill"[^>]*>[^]*?<\/div>/g) || []).map(plain).filter(function (x) {
+            return x.indexOf(word) >= 0;
+          })[0] || 'no pill'
+        );
+      };
+      var clean = fuse();
+      T.eq(
+        'CONTROL · a correct ECGDex file keeps each figure',
+        [
+          clean.f.slope,
+          clean.f.surgeEsc,
+          clean.f.cvhrIdx,
+          clean.f.morph.qtc,
+          clean.f.morph.pr,
+          clean.f.morph.qrsDur,
+          clean.f.morph.stLevel,
+          clean.f.morph.twa.uv,
+          clean.f.morph.twa.controlUv,
+          clean.f.ecgStartMs
+        ],
+        [0.01, 30, 4, 500, 160, 90, 20, 20, 5, CGM0]
+      );
+      T.eq(
+        'CONTROL · …and the page prints each one, with no reason text',
+        [
+          pillWith(clean.html, 'slope').trim(),
+          pillWith(clean.html, 'surge').trim(),
+          pillWith(clean.html, 'PR').trim(),
+          pillWith(clean.html, 'QRS').trim(),
+          pillWith(clean.html, 'ST ').trim(),
+          pillWith(clean.html, 'TWA').trim(),
+          /QTc 500 ms/.test(clean.html),
+          clean.html.indexOf(NOT_NUM)
+        ],
+        ['bσ(lnRMSSD) slope +0.01/h', 'surge escalation +30%', 'PR 160 ms', 'QRS 90 ms', 'ST +20 µV', 'TWA 20 µV · noise control 5 µV', true, -1]
+      );
+      [
+        ['the slope', 'slope', (j, v) => (j.hrvStability.sigma_lnRMSSD_slope = v), (f) => f.slope],
+        ['the surge figure', 'surge', (j, v) => (j.apnea.surgeEscalationPct = v), (f) => f.surgeEsc],
+        ['the QTc of Bazett', 'QTc', (j, v) => (j.morphology.intervals.qtcBazett = v), (f) => f.morph.qtc],
+        [
+          'the QTc of Fridericia',
+          'QTc',
+          (j, v) => {
+            j.morphology.intervals.qtcBazett = null;
+            j.morphology.intervals.qtcFridericia = v;
+          },
+          (f) => f.morph.qtc
+        ],
+        ['PR', 'PR', (j, v) => (j.morphology.intervals.pr = v), (f) => f.morph.pr],
+        ['QRS', 'QRS', (j, v) => (j.morphology.intervals.qrsDur = v), (f) => f.morph.qrsDur],
+        ['ST', 'ST ', (j, v) => (j.morphology.intervals.stLevel = v), (f) => f.morph.stLevel],
+        ['the T-wave figure', 'TWA', (j, v) => (j.morphology.twa = v), (f) => (f.morph.twa ? f.morph.twa.uv : null)],
+        ['the noise control', 'noise control', (j, v) => (j.morphology.tWaveAlternans.controlUv = v), (f) => f.morph.twa.controlUv]
+      ].forEach(function (c) {
+        var got = fuse(function (j) {
+          c[2](j, TAG);
+        });
+        T.eq(
+          'a tag in ' + c[0] + ' gives null, no tag on the page, and the reason in its place',
+          [c[3](got.f), got.html.indexOf('<u'), got.table.indexOf('<u'), pillWith(got.html, c[1]).indexOf(NOT_NUM) >= 0],
+          [null, -1, -1, true]
+        );
+      });
+      T.eq(
+        'a tag in the CVHR index gives null in the result that the export reads',
+        fuse(function (j) {
+          j.apnea.cvhrIndex = TAG;
+        }).f.cvhrIdx,
+        null
+      );
+      var badStart = fuse(function (j) {
+        j.recording.startEpochMs = TAG;
+      });
+      T.eq(
+        'a tag in the start time gives no start, no overlap verdict, and the reason in the note',
+        [badStart.f.ecgStartMs, badStart.f.nightOverlap, badStart.f.alignNote.indexOf(NOT_NUM) >= 0, badStart.html.indexOf('<u')],
+        [null, null, true, -1]
+      );
+      T.eq(
+        'a tag in the second start field gives no start too',
+        fuse(function (j) {
+          j.recording = null;
+          j.t0Ms = TAG;
+        }).f.ecgStartMs,
+        null
+      );
+      var threw = function (change) {
+        try {
+          return fuse(change).f.inputs.nEpochs;
+        } catch (e) {
+          return 'threw: ' + e.message;
+        }
+      };
+      T.eq(
+        'text in place of the epoch list, and an empty entry in it, stop no fusion and count no epoch',
+        [
+          threw(function (j) {
+            j.timeseries = { epochs: TAG };
+          }),
+          threw(function (j) {
+            j.timeseries = { epochs: [null, TAG] };
+          })
+        ],
+        [0, 0]
+      );
+      T.eq(
+        'an empty entry in the QTc trend stops no fusion',
+        threw(function (j) {
+          j.morphology.qtcTrend = [null, null, null, null];
+        }),
+        0
+      );
 
       /* 10a · THE SPAN ITSELF. An end read from the file and an end derived from the declared length
          are different facts, so the basis travels with the number, and neither is invented. */
@@ -23246,7 +23573,7 @@
          `tMs` that is midnight in the VIEWER's zone, so the obvious next edit would have made the
          "same calendar night?" verdict differ by whole hours between two readers of one export, while
          the date printed beside it stays UTC. The dead value is deleted; these legs hold the file. */
-      var gsrc = SRC['glucodex-app.js'] || '';
+      var gsrc = SRC['glucodex-app.js'] ? SRC['glucodex-app.js'] + '\n' + (SRC['glucodex-fusion.js'] || '') : '';
       T.ok('glucodex-app.js is readable in this lane', !!gsrc, 'not in env.sources — list it in BOTH LANES');
       if (gsrc) {
         var gc = stripC(gsrc);
@@ -60976,7 +61303,7 @@
           /* A KPI row `[label, value, unit]` is escaped where the row renders (`esc(k[1])`), so it is exempt. */
           return /^\s*nv\([^)]*\)\s*\+\s*$/.test(l) || (/\+\s*nv\(/.test(l) && !/^\s*\[/.test(l));
         });
-        T.ok(c[0] + ' · defines the review nv() helper', /var nv = function \(v, d\)/.test(text), 'nv() not found; the prose check examined nothing');
+        T.ok(c[0] + ' · defines the review nv() helper', /var nv = function \((?:v, d|f)\)/.test(text), 'nv() not found; the prose check examined nothing');
         T.ok(c[0] + ' · no prose or table site concatenates nv() unescaped', rawNv.length === 0, rawNv.join(' | '));
       });
       var hrv = src['hrvdex-app.js'] || '';
@@ -103681,7 +104008,7 @@
         ]);
         T.eq('an old export has no such key, and only then the export is the cause', why({}), [null, 'the ECG export has no chance level for the phase lock']);
       }
-      var g = (env.sources || {})['glucodex-app.js'] || '';
+      var g = ((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || '');
       T.ok('control: the GlucoDex source is here', g.indexOf('function computeFusion(') > 0);
       T.ok('GlucoDex reads the coupling strength from no export', !/\.couplingStrength|couplingRisk/.test(g));
       var o = (env.sources || {})['oxydex-fusion.js'] || '';
@@ -150793,6 +151120,8 @@
           paC.before.m !== paC.after.m && paC.before.c === paC.after.c,
           paC.before.c + ' vs ' + paC.after.c
         );
+        var pf = probe.appBuilds.glucofusion;
+        T.ok('self-test · an edit in glucodex-fusion.js MOVES computeHash (the JSON export holds its results)', pf.before.c !== pf.after.c, pf.before.c + ' → ' + pf.after.c);
       }
       if (!MG || typeof MG.isComputeAsset !== 'function') {
         T.skip('§1 · the compute closure is inspectable', 'ManifestGate not co-loaded');
@@ -150844,6 +151173,29 @@
         /* The `-app.js` entries are names for the same reason. The source legs below hold the two facts
            that keep pulsedex-app.js and ecgdex-app.js in the closure. If one goes red, the app gave its
            part to the DSP, and the entry can come back deliberately. */
+        /* GlucoDex keeps its app on the list, so the part of the app that computes for the export has its own
+           file (board #31099). The leg reads the script list of the page, as the bundle does, and it holds
+           the function out of the app: a copy there would be blind again. */
+        var gPage = (env.srcHtml || {})['GlucoDex.src.html'] || '';
+        if (!gPage) T.skip('app closure · the GlucoDex page loads its fusion file', 'GlucoDex.src.html not in env.srcHtml');
+        else {
+          var gList = (gPage.match(/<script[^>]* src="[^"]+"/g) || []).map(function (t) {
+            return t.replace(/^.* src="|"$/g, '');
+          });
+          T.ok('app closure · CONTROL · the script list of the GlucoDex page is read', gList.indexOf('glucodex-dsp.js') >= 0 && gList.indexOf('glucodex-app.js') >= 0, gList.join(' '));
+          T.ok(
+            'app closure · glucodex-fusion.js is in the closure list of the GlucoDex page',
+            gList.filter(MG.isComputeAsset).indexOf('glucodex-fusion.js') >= 0,
+            gList.filter(MG.isComputeAsset).join(' ')
+          );
+        }
+        var gApp = S14['glucodex-app.js'],
+          gFus = S14['glucodex-fusion.js'];
+        if (typeof gApp !== 'string' || typeof gFus !== 'string') T.skip('app closure · computeFusion has one home', 'glucodex-app.js / glucodex-fusion.js not in env.sources');
+        else {
+          T.ok('app closure · glucodex-fusion.js defines computeFusion', /\bfunction computeFusion\(/.test(gFus));
+          T.ok('app closure · glucodex-app.js imports it and holds no copy', !/\bfunction computeFusion\(/.test(gApp) && /import \{ GLUFUSION \} from '\.\/glucodex-fusion\.js'/.test(gApp));
+        }
         T.ok('app closure · an app that is not on the list fails CLOSED', MG.isComputeAsset('newdex-app.js'));
         [
           ['pulsedex-app.js', /\blastResult = \{/, /\bpdBuildNodeExport\(lastResult\b/, 'it builds the result that pdBuildNodeExport receives'],
@@ -156130,7 +156482,7 @@
          because the ∅ comment explaining the defect QUOTES `r.mage || 50` verbatim — a source scan
          that counts comment text reports the defect it just documented. Every assertion below reads
          a comment-stripped copy. */
-      var app = ((env.sources || {})['glucodex-app.js'] || '')
+      var app = (((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || ''))
         .split('\n')
         .filter(function (ln) {
           var t = ln.trim();
@@ -156164,9 +156516,9 @@
        idiom used at glucodex-app.js:931 would admit two of the very shapes this rejects. Only
        `Number.isFinite` refuses them, and only an execution demonstrates the difference. */
     group('a QTc trend point with no usable time is dropped, not placed at t0', 'glucodex-app · qtc-trend · ∅', function (T) {
-      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var src = (env.sources || {})['glucodex-fusion.js'] || '';
       if (!src.trim()) {
-        T.skip('glucodex-app.js source', 'sources not provided in this runner');
+        T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
         return;
       }
       var start = src.indexOf('for (const pt of trend) {');
@@ -156231,9 +156583,9 @@
        Executed over the SHIPPED function rather than scanned, for the reason the neighbouring groups
        record: a comment quoting the defect defeats a text gate, and this comment quotes it. */
     group('an epoch with no usable time is left out of the lnRMSSD regression', 'glucodex-app · lnrmssd · ∅', function (T) {
-      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var src = (env.sources || {})['glucodex-fusion.js'] || '';
       if (!src.trim()) {
-        T.skip('glucodex-app.js source', 'sources not provided in this runner');
+        T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
         return;
       }
       /* 2026-12-25 · the fallback is now `lnRmssdSdSlope`: the trend of the SD of ln RMSSD in each
@@ -156634,11 +156986,11 @@
         });
         T.ok('no build flag reaches the page', guide.indexOf('_m:true') < 0);
         /* The QTc and excursion limits live in code, not in the band table, so each is read from its source. */
-        var qs = /const qtcBorderline = sex === 'F' \? (\d+) : (\d+),\s*qtcLong = sex === 'F' \? (\d+) : (\d+);/.exec((env.sources || {})['glucodex-app.js'] || '');
+        var qs = /const qtcBorderline = sex === 'F' \? (\d+) : (\d+),\s*qtcLong = sex === 'F' \? (\d+) : (\d+);/.exec((env.sources || {})['glucodex-fusion.js'] || '');
         var qAt = guide.indexOf('class="ma">QTc (ECGDex)<');
         var qCard = qAt < 0 ? '' : guide.slice(qAt, guide.indexOf('</table>', qAt));
         var qg = /<tr class="wn"><td>&gt;&#x202F;(\d+) to (\d+)<\/td><td>&gt;&#x202F;(\d+) to (\d+)<\/td>/.exec(qCard);
-        if (!(env.sources || {})['glucodex-app.js']) T.skip('glucodex-app.js readable for the QTc limits', 'env.sources entry missing in this lane');
+        if (!(env.sources || {})['glucodex-fusion.js']) T.skip('glucodex-fusion.js readable for the QTc limits', 'env.sources entry missing in this lane');
         else T.eq('the guide prints the QTc limits of the app, male then female', qg && [+qg[1], +qg[2], +qg[3], +qg[4]], qs && [+qs[2], +qs[4], +qs[1], +qs[3]]);
         var dsrc = (env.sources || {})['glucodex-dsp.js'] || '';
         var es = /rise >= (\d+) && rate >= ([\d.]+) && c\.gV\[i\] < (\d+)/.exec(dsrc);
@@ -174935,6 +175287,7 @@
            one namespaced global and a compute surface, classified like the EDF reader. */
         'edf-writer.js': 'DexEdf',
         'cpapdex-fusion.js': 'CpapFusion',
+        'glucodex-fusion.js': 'GLUFUSION',
         'ecgdex-morph.js': 'ECGMorph',
         'ppgdex-morph.js': 'PPGMorph',
         'integrator-dsp.js': 'IntegratorDSP',
@@ -214786,19 +215139,21 @@
         T.ok(c[0] + ' carries the ' + c[2] + ' grade', E.badgeForLabel(c[0], false).indexOf('ev-' + c[2]) >= 0, E.badgeForLabel(c[0], false));
       });
       /* The GlucoDex page draws the same figure from an ECGDex export (Tern #25780, the open part of F2). */
-      var gsrc = (env.sources || {})['glucodex-app.js'] || '';
+      var gsrc = ((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || '');
       var gAt = gsrc.indexOf('if (twa != null)'),
         gPill = gsrc.indexOf('const twaPill = ');
-      if (!gsrc) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+      if (!gsrc.trim()) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
       else {
         T.ok('CONTROL · GlucoDex · both sites are found', gAt >= 0 && gPill >= 0);
-        var gRead = new Function('twa', 'mo', 'var morph = {};' + gsrc.slice(gAt, gsrc.indexOf('morph.trendAvailable', gAt)) + 'return morph.twa;');
+        var gNum = gsrc.slice(gsrc.indexOf('const num = (name, v) =>'), gsrc.indexOf('\n    };', gsrc.indexOf('const num = (name, v) =>')) + 7);
+        T.ok('CONTROL · GlucoDex · the number check of the fusion is found', gNum.indexOf('const num = (name, v) =>') === 0 && gNum.length < 900, gNum.slice(0, 80));
+        var gRead = new Function('twa', 'mo', 'var morph = {}, notNumbers = [];' + gNum + gsrc.slice(gAt, gsrc.indexOf('morph.trendAvailable', gAt)) + 'return morph.twa;');
         var gTwa = gRead(60, { tWaveAlternans: { uv: 60, controlUv: 41 } });
         T.eq('GlucoDex · the noise control of the export is carried', gTwa.controlUv, 41);
         T.eq('GlucoDex · an older export has no control, and that reads null', [gRead(60, { tWaveAlternans: { uv: 60 } }).controlUv, gRead(60, {}).controlUv], [null, null]);
         T.eq('GlucoDex · a control of 0 µV is a value', gRead(60, { tWaveAlternans: { controlUv: 0 } }).controlUv, 0);
         T.eq('GlucoDex · 60 µV is carried, and the node judges nothing', [gTwa.uv, gTwa.abnormal, /flags|instability/.test(gTwa.note)], [60, null, false]);
-        var gDraw = new Function('tw', 'UI', gsrc.slice(gPill, gsrc.indexOf("'';", gPill) + 3) + 'return twaPill;');
+        var gDraw = new Function('tw', 'UI', 'var NOT_A_NUMBER = "", isBad = function () { return false; }, badPill = String;' + gsrc.slice(gPill, gsrc.indexOf("'';", gPill) + 3) + 'return twaPill;');
         var gUi = { COLORS: { red: 'red', green: 'green' } };
         T.eq(
           'GlucoDex · the pill has the figure and its control, no colour and no verdict word',
@@ -235099,7 +235454,7 @@
        while the glucose terms describe the full record. A3: a fall printed `+-10`. Four more points
        printed mg/dL numbers in mmol/L mode, or gave an absent value the worst colour or a 0. */
     group('GlucoDex fusion — the fallback slope is the slope of the window SD, and the words match the values', 'glucodex-app · glucodex-render · fusion · ∅', function (T) {
-      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var src = ((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || '');
       var GU = env.GLUUI;
       if (!src.trim()) T.skip('glucodex-app.js source', 'sources not provided in this runner');
       else {
@@ -235344,7 +235699,7 @@
       }
 
       /* The page text. Node lane only: `glucodexAppSource` is a run-tests.mjs seam. */
-      var app = env.glucodexAppSource;
+      var app = env.glucodexAppSource && env.glucodexAppSource + '\n' + (env.sources['glucodex-fusion.js'] || '');
       if (typeof app === 'string' && app.length > 1000) {
         T.ok('CONTROL · the app source still computes the fusion', app.indexOf('glucose_autonomic_correlation') > 0);
         T.ok(
