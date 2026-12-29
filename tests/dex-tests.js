@@ -219648,7 +219648,7 @@
         ].every((p) => app.indexOf(p[0]) >= 0 && PILLS(app.split(p[0]).join(p[1])).join() !== PILLS(app).join())
       );
       /* The PR row of the table and the PR cell of the card: inside the range there is no green. */
-      T.ok('2 · the PR row has no green', /D\.pr == null \? 'neutral' : D\.pr > 200 \|\| D\.pr < 120 \? 'warn' : 'neutral'/.test(app) && !/D\.pr[^\n]*'ok'/.test(app));
+      T.ok('2 · the PR row has no green', /\['PR interval'[^\n]*noGreen\(UI\.prSev\(D\.pr\)\)/.test(app) && !/D\.pr[^\n]*'ok'/.test(app));
       /* A caption names the ticks only when the chart draws one. */
       T.ok(
         '3 · the phase-lock caption asks for a tick',
