@@ -747,20 +747,20 @@ def _decode_delta_ex(payload: bytes, channels: int, ref_bits: int) -> tuple[list
     if channels * ref_bits > nbits_total:  # truncated frame: not even one full reference sample
         return [], False  # (VIGIL-DEEP-ANALYSIS §2C) — never IndexError into the callback
 
-    def read(nbits: int, signed: bool) -> int:
+    def read(nbits: int) -> int:  # signed
         nonlocal pos
         v = 0
         for i in range(nbits):
             v |= ((payload[pos >> 3] >> (pos & 7)) & 1) << i
             pos += 1
-        if signed and nbits and (v >> (nbits - 1)) & 1:
+        if (v >> (nbits - 1)) & 1:
             v -= 1 << nbits
         return v
 
     limit = 1 << (ref_bits - 1)  # a decoded sample can never exceed its own ADC resolution (see below)
-    cur = [read(ref_bits, True) for _ in range(channels)]
+    cur = [read(ref_bits) for _ in range(channels)]
     out: list[tuple] = [tuple(cur)]
-    while pos + 16 <= nbits_total:
+    while True:
         # Each block HEADER is byte-aligned; a block's deltas (count × channels × deltaSize bits) need
         # not end on a byte boundary, so skip the padding before reading the next header. Without this we
         # read the next deltaSize/count from a mid-byte offset, get garbage (usually 0 → break) and
@@ -768,13 +768,15 @@ def _decode_delta_ex(payload: bytes, channels: int, ref_bits: int) -> tuple[list
         # multiple of 8: 4-channel PPG happened to stay aligned and decoded correctly, while every
         # 3-channel stream lost most of each frame — measured 2026-07-18 on real Verity frames as
         # ACC 67%, GYRO 38%, MAG 32% of nominal, all restored to ~100% by this alignment (PPG unchanged).
-        if pos % 8:
-            pos += 8 - (pos % 8)
-        if pos + 16 > nbits_total:  # pragma: no cover — unreachable: the `while pos+16<=nbits_total`
-            return out, True  # guard plus a realign that only rounds pos UP toward N-16 means
-            # pos+16 can never exceed N here. Kept as a defensive belt.
-        delta_size = read(8, False)
-        count = read(8, False)
+        pos += -pos % 8
+        # Up to 7 bits of padding end a whole frame. One whole byte left is the cut header of a block that
+        # did not arrive, and the frame stamp belongs to the last sample of that block. The four Verity
+        # frames recorded in tests/test_pmd_delta.py end 0, 0, 2 and 4 bits after their last block.
+        left = nbits_total - pos
+        if left in (0, 8):
+            return out, left == 8
+        delta_size, count = payload[pos >> 3 : (pos >> 3) + 2]
+        pos += 16
         # deltaSize > ref_bits is IMPOSSIBLE for valid data — Polar delta-compresses toward SMALL steps,
         # so a delta is never wider than the reference sample it refines. A larger value means the header
         # was misread (a corrupt/misaligned Verity frame), and reading e.g. a 200-bit "delta" is exactly
@@ -785,17 +787,13 @@ def _decode_delta_ex(payload: bytes, channels: int, ref_bits: int) -> tuple[list
             return out, True  # truncated block — stop, don't fabricate
         for _ in range(count):
             for ch in range(channels):
-                cur[ch] += read(delta_size, True)
+                cur[ch] += read(delta_size)
             # A running sample outside its own ref_bits range is physically impossible (the device's ADC
             # cannot output it), so it is corruption, not signal. Stop here rather than emit a garbage row
             # — a downstream node with no outlier clamp otherwise blows up (MotionDex movement index 1.5e34).
             if any(c < -limit or c >= limit for c in cur):
                 return out, True
             out.append(tuple(cur))
-    # Up to 7 bits of padding end a whole frame. One whole byte left is the cut header of a block that did
-    # not arrive, and the frame stamp belongs to the last sample of that block. The four Verity frames
-    # recorded in tests/test_pmd_delta.py end 0, 0, 2 and 4 bits after their last block.
-    return out, nbits_total - pos >= 8
 
 
 def _whole_delta(meas: int, payload: bytes, channels: int, ref_bits: int) -> list[tuple]:

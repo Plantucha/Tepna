@@ -200,6 +200,28 @@ def test_each_recorded_frame_ends_with_its_last_block(name, channels, ref_bits):
     assert pmd._decode_delta_ex(frame[10:], channels=channels, ref_bits=ref_bits)[1] is False
 
 
+def test_a_frame_of_one_reference_sample_is_whole():
+    assert pmd._decode_delta_ex(b"\x01\x00\x02\x00\xff\xff", channels=3, ref_bits=16) == ([(1, 2, -1)], False)
+
+
+def test_a_block_of_more_than_127_samples_is_read_whole():
+    """The two header bytes are counts. Read as signed numbers, 200 samples were a block of none."""
+    frame = _enc_delta(pmd.GYRO, _LAST, 1, 16, (0,), [(2, 200, [1] * 200)])
+    assert pmd._decode_delta_ex(frame[10:], channels=1, ref_bits=16) == ([(i,) for i in range(201)], False)
+    wide = _enc_delta(pmd.GYRO, _LAST, 1, 16, (0,), [(200, 1, [1])])
+    assert pmd._decode_delta_ex(wide[10:], channels=1, ref_bits=16) == ([(0,)], True)
+
+
+@pytest.mark.parametrize(
+    "ref, step, kept",
+    [(-32767, -1, True), (-32768, -1, False), (32766, 1, True), (32767, 1, False)],
+)
+def test_a_running_sample_may_reach_the_two_ends_of_its_range_and_not_pass_them(ref, step, kept):
+    frame = _enc_delta(pmd.GYRO, _LAST, 1, 16, (ref,), [(2, 1, [step])])
+    want = ([(ref,), (ref + step,)], False) if kept else ([(ref,)], True)
+    assert pmd._decode_delta_ex(frame[10:], channels=1, ref_bits=16) == want
+
+
 def test_a_frame_yielding_nothing_is_not_flagged_truncated():
     """Nothing decoded ⇒ nothing to mis-place ⇒ already a gap; it must not raise."""
     out, trunc = pmd._decode_delta_ex(b"\x01\x02", channels=3, ref_bits=16)
