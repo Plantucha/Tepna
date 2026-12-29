@@ -1299,19 +1299,14 @@ window.evBadge = evBadge;
      delineated beat stands behind. This builds the chart's points and puts a null between two
      kept windows that are more than one window apart. `lineChart` breaks its path at a null.
      `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp.
-     The stamp counts minutes of signal, and a dropout has no samples. `toMin` turns a stamp into
-     minutes of the recording, so a gap opens on the chart and the clock labels are true. */
-  function qtcTrendPoints(trend, winMin, toMin) {
+     Each stamp is a minute of the recording, so a dropout opens a gap too. */
+  function qtcTrendPoints(trend, winMin) {
     const w = winMin > 0 ? winMin : 15;
-    const at = (m) => {
-      const x = typeof toMin === 'function' ? toMin(m) : m;
-      return Number.isFinite(x) ? x : null;
-    };
     const pts = Object.assign([], { win: w });
     let last = null;
     for (const p of trend || []) {
-      const x = at(p.tMin);
-      if (x == null) continue;
+      const x = p.tMin;
+      if (!Number.isFinite(x)) continue;
       if (last != null && x - last > w + 0.5) pts.push({ x: (x + last) / 2, y: null });
       pts.push({ x, y: p.qtc });
       last = x;

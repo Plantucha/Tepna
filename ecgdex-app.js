@@ -1689,23 +1689,23 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const qt = m.qtcTrend,
         tw = m.twa;
       /* The figure and its noise control, with no colour, no limit and no verdict (rulings #25187, #25780).
-         The time is minutes of signal: the samples that a strap lost are not in it. */
+         `tMin` counts from the start of the recording. The pill gives the time of day, or the minutes
+         when the start is absent. */
       const TWA_WHY = {
         'too-few-beats': 'under 40 normal beats',
         'no-stretch-with-a-known-turn': 'no run of 40 normal beats without a long gap',
         'beats-of-one-turn-only': 'each second beat is out, so there is nothing to compare'
       };
+      const twaAt = (min) => (r.t0Ms != null ? 'at ' + new Date(r.t0Ms + min * 60000).toISOString().slice(11, 16) : min + ' min after the start');
       const twaPill = tw
-        ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV, noise control ${tw.controlUv} µV · median of ${tw.nWindows} window${tw.nWindows === 1 ? '' : 's'} of ${tw.nBeats} beats · largest ${tw.max.uv} µV at ${tw.max.tMin} min of signal, noise control ${tw.controlMaxUv} µV`}</div>`
+        ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV, noise control ${tw.controlUv} µV · median of ${tw.nWindows} window${tw.nWindows === 1 ? '' : 's'} of ${tw.nBeats} beats · largest ${tw.max.uv} µV ${twaAt(tw.max.tMin)}, noise control ${tw.controlMaxUv} µV`}</div>`
         : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
         /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js).
-           The axis is time of the recording, as on each other chart: a stamp in minutes of signal
-           goes through the beat times, so a dropout opens a gap and moves no later window. */
-        const peaks = r.refIdx || r.peaks || [];
-        const toMin = (m) => window.ECGNight.sampleToSec(m * 60 * r.fs, r.times || [], peaks, r.fs) / 60;
-        const pts = UI.qtcTrendPoints(qt, 15, window.ECGNight ? toMin : null);
+           Each stamp is a minute of the recording (`_minuteOf`, ecgdex-morph.js), so a dropout opens a
+           gap and moves no later window. */
+        const pts = UI.qtcTrendPoints(qt, 15);
         const nBreaks = pts.filter((p) => p.y == null).length;
         const [lo, hi] = UI.extent(qt.map((p) => p.qtc));
         chart =
