@@ -149,7 +149,9 @@ function seamContextNote(r) {
             n +
             '. ' +
             (r.longRec && r.dispRm != null
-              ? 'So the whole-record rMSSD, pNN50, SD1 and SD2 show no value. The medians stay: they read only the 5-min windows below the same limit.'
+              ? 'So the whole-record rMSSD, pNN50, SD1 and SD2 show no value. The medians stay: they read only the 5-min windows at or below the same limit' +
+                pdMedianShare(r).replace(' · ', ': ') +
+                '.'
               : 'So rMSSD, pNN50, SD1, SD2 and the coherence estimate show no value.') +
             ' SDNN and the spectrum read each beat, so they stay, and the early beats are in them.'
         : '∅ ' + n + ' stand beside an early beat, so rMSSD and pNN50 do not read them.'

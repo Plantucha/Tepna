@@ -86390,7 +86390,7 @@
       } else T.skip('the trend caption counts the windows with no rMSSD', 'Node-lane only: the browser lane runs pulsedex-render.js in iframe rigs');
       var rnd = (env.sources || {})['pulsedex-render.js'];
       if (rnd) {
-        T.eq('the ln rMSSD row and the coherence row both print the share', (rnd.match(/pdMedianShare\(r\)/g) || []).length, 2);
+        T.eq('the ln rMSSD row, the coherence row and the banner print the share', (rnd.match(/pdMedianShare\(r\)/g) || []).length, 3);
         T.ok('the ln rMSSD row has words for the new reason', /'no-window-rmssd'/.test(rnd));
       } else T.skip('pulsedex-render.js source readable', 'env.sources entry missing in this lane');
     });
@@ -226824,6 +226824,52 @@
             T.eq('PULSE-1 · every subscore is neutral', subs(brief.hero), 'rs-val neutral');
             T.eq('PULSE-1 · the KPI tiles are neutral, and Coverage keeps its grade', [brief.tile('SDNN'), brief.tile('rMSSD'), brief.tile('Coverage')].join(' '), 'neutral neutral good');
             T.ok('PULSE-1 · a neutral tile names the reason', /needs ≥5 min/.test(brief.kpi));
+
+            // ── a night median names its windows beside each headline rMSSD (Tern #30778) ──
+            var SHARE = 'median of the 4 of 31 windows that hold an rMSSD';
+            var headline = function (o) {
+              var g = page(o),
+                bench = Q.doc.els.heroBenchPx ? Q.doc.els.heroBenchPx.innerHTML : '',
+                at = g.kpi.indexOf('ms · parasymp.'),
+                ban = Q.run('seamContextNote(__r)');
+              return [g.hero, bench, g.kpi.slice(at, at + 120), String(ban || '')].map(function (h) {
+                return h.indexOf(SHARE) >= 0;
+              });
+            };
+            var NIGHT = { mode: 'overnight', longRec: true, durMin: 155, diffsKept: 400, diffsPremature: 3600, diffReason: 'irregular-rhythm' };
+            T.eq(
+              'the hero, the bench, the tile and the banner name the 4 of 31 windows',
+              JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 4, of: 31 } }, NIGHT))),
+              '[true,true,true,true]'
+            );
+            T.eq(
+              'CONTROL · with all windows in the median, none of them has the text',
+              JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 31, of: 31 } }, NIGHT))),
+              '[false,false,false,false]'
+            );
+            var baseSub = function (o) {
+              var k = page(o).kpi;
+              return [/no rMSSD in this recording/.test(k), /needs 3 measurements in the log/.test(k)].join(' ');
+            };
+            T.eq('with no rMSSD, the baseline tile names the recording and not the log', baseSub({ dispRm: null, diffReason: 'irregular-rhythm' }), 'true false');
+            T.eq('CONTROL · with an rMSSD and no log, the tile names the log', baseSub({}), 'false true');
+
+            // On the page each file is a module of its own, and this realm is one scope. So the imports have a leg.
+            // `minmax(` in these files is the grid function of CSS.
+            ['pulsedex-render.js', 'pulsedex-overview.js'].forEach(function (f) {
+              var txt = (env.sources || {})[f] || '',
+                line = /const \{([^}]*)\} = window\.PulseDex\._bare;/.exec(txt),
+                has = line ? line[1].split(',').map((x) => x.trim()) : [];
+              var absentNames = Object.keys(env.PulseDex._bare).filter(function (n) {
+                return (
+                  n !== 'minmax' &&
+                  new RegExp('(^|[^.\\w])' + n + '\\(').test(txt.replace(/\/\*[^]*?\*\/|\/\/.*/g, '')) &&
+                  has.indexOf(n) < 0 &&
+                  !new RegExp('(function|const|let|var) ' + n + '\\b').test(txt)
+                );
+              });
+              T.ok(f + ' imports each function of the calculation file that it calls', has.length > 2 && !absentNames.length, absentNames.join(', '));
+            });
 
             // ── #19919 · the HRV Score and the Stress score left the node, and the advice went with them ──
             var PS1 = env.PulseDex;
