@@ -430,6 +430,12 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
   .nb-bar :is(input, select) { flex: 1; min-width: 0; min-height: 40px; }
   #nbFind { width: auto; }
   .nt-tiles, .nt-grid { grid-template-columns: minmax(0, 1fr); }
+  /* The evidence word stands above the name, so the chart shows its newest nights without a sideways scroll. */
+  #crossNightTable :is(td, th):first-child { width: 88px; min-width: 0; padding-left: 0; padding-right: 8px; white-space: normal; }
+  #crossNightTable td:first-child .ev { display: flex; margin: 0 0 3px; }
+  #crossNightTable :is(td, th).cn-spark, #crossNightTable th:nth-child(2) { padding-left: 0; padding-right: 0; }
+  .nt-s { width: 242px; }
+  .nt-s text { font-size: 12px; }
   .nb-more dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .nb-more dd { margin-bottom: 8px; }
 }
