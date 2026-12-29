@@ -802,6 +802,30 @@ def _said(out: str) -> str:
     return out.strip()[-400:]
 
 
+# What `ssh -v` adds about its own work. The probe asks for `-v` to read ONE line, the key of the server,
+# and the rest must not push the error of the far end out of the 400 characters of `_said`.
+_SSH_CHATTER = ("debug1: ", "OpenSSH_", "Authenticated to ", "Transferred: ", "Bytes per second: ")
+_SSH_HOST_KEY = re.compile(r"^debug1: Server host key: (\S+ \S+)", re.M)
+_SSH_NEW_HOST = re.compile(r"^Warning: Permanently added ", re.M)
+
+
+def _host_key_said(out: str) -> tuple[str | None, str]:
+    """`(key, rest)` of an `ssh -v` run: the key the server showed, in words for the page, and the output
+    without the lines of `-v`. `key` is None when ssh named no key: the connection ended before that point,
+    or a shared connection of the user's own ssh config was already open.
+
+    THE FIRST CONTACT IS THE ONE THAT MATTERS. `accept-new` trusts whatever host answers then, and a
+    changed key is refused only later. So a new key says that it is new, and what to compare it with.
+    The FIRST line counts: ssh writes it before the far end can print anything of its own."""
+    rest = "\n".join(ln for ln in out.splitlines() if not ln.startswith(_SSH_CHATTER))
+    m = _SSH_HOST_KEY.search(out)
+    if m is None:
+        return None, rest
+    if _SSH_NEW_HOST.search(out):
+        return f"NEW host key {m[1]}: this box trusts it from now on, so check that the server has the same key", rest
+    return f"host key {m[1]}", rest
+
+
 async def test_target(target: dict, timeout: float = 25.0) -> dict:
     """Probe a target without moving a night. Mount kinds are a filesystem question; rsync actually
     talks to the server so a wrong key or path fails HERE rather than at 03:00."""
@@ -847,7 +871,11 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
     # The brackets are rsync's and the display's, so `who` keeps them for the text below.
     bare = target["host"].removeprefix("[").removesuffix("]")
     dest = f"{target['user']}@{bare}" if target.get("user") else bare
-    rc, out = await _run(ssh + ["--", dest, "test", "-d", target["share"]], timeout)
+    rc, out = await _run(ssh + ["-v", "--", dest, "test", "-d", target["share"]], timeout)
+    key, out = _host_key_said(out)
+    if rc in (0, 1) and key is None:  # it connected, so there WAS a key: say that nobody saw it
+        key = "ssh did not name the host key"
+    tail = f" — {key}" if key else ""
     if rc == 0:
         # THE SAME OVERSTATEMENT AS THE MOUNT ARM, one branch down, and the row that named the mount arm
         # (`2026-11-28-test-target-claims-writable-without-a-write-probe`) did not reach it. The command
@@ -855,7 +883,7 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
         # ssh user's write permission on it stays unmeasured, and a full filesystem answers the same.
         return {
             "ok": True,
-            "detail": f"{who}:{target['share']} is reachable and is a directory there — no write was attempted",
+            "detail": f"{who}:{target['share']} is reachable and is a directory there — no write was attempted{tail}",
         }
     if rc == 1:
         # `test -d` said no. What the remote printed stays in the answer: a login shell that refuses the
@@ -864,6 +892,7 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
         return {
             "ok": False,
             "detail": f"connected, but {target['share']} is not a directory there"
-            + (f" — the remote said: {said}" if said else ""),
+            + (f" — the remote said: {said}" if said else "")
+            + tail,
         }
-    return {"ok": False, "detail": _said(out) or f"ssh exit {rc}"}
+    return {"ok": False, "detail": (_said(out) or f"ssh exit {rc}") + tail}
