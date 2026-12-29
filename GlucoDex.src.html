@@ -341,7 +341,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="sec-label" id="dxg-files">Setup</div>
       <ul aria-labelledby="dxg-files">
         <li><a class="dx-item" data-page="files" data-always href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
-        <li><a class="dx-item" data-page="profile" data-always href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span></a></li>
+        <li><a class="dx-item" data-page="profile" href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span></a></li>
       </ul>
     </nav>
 
@@ -700,7 +700,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <h2 class="dx-print-title">Profile</h2>
     <!-- PROFILE -->
     <div class="section-title" id="sec-profile" style="display:none">Your Profile <span class="st-note">diabetes status &amp; therapy change which thresholds matter</span></div>
-    <div id="profilePanel" style="display:none">
+    <div id="glProfNote"></div>
+    <div id="profilePanel" data-dx-result style="display:none">
       <div id="profileHeader">
         <h3>👤 Profile &amp; personalisation</h3>
         <button type="button" id="profileToggleBtn" data-act="gluProfileToggle">▲ collapse</button>

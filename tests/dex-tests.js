@@ -219290,7 +219290,7 @@
         env.GluDisp.set('mgdl');
 
         /* 15 · An export that the reader opens in review holds a summary only (board #31284, GA-1). */
-        var REVIEW = ['glDayCards', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glQuality'],
+        var REVIEW = ['glDayCards', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glProfNote', 'glQuality'],
           v15 = draw(js, R, MEALS),
           full15 = v15.els.glSwings.innerHTML;
         v15.P.review({ startEpochMs: T0, spanMin: 4 * 1440 });
@@ -219302,7 +219302,12 @@
         v15.P.review(null);
         T.ok('15 · an export with no date says so', v15.els.glWhen.textContent === '' && /no date/.test(v15.els.glCover.textContent), v15.els.glCover.textContent);
         v15.P.render(R, { meals: MEALS });
-        T.eq('15 · a record after a review draws its pages again', v15.els.glSwings.innerHTML === full15 && v15.els.glNumNote.innerHTML === '', true);
+        T.eq('15 · a record after a review draws its pages again', v15.els.glSwings.innerHTML === full15 && v15.els.glNumNote.innerHTML + v15.els.glProfNote.innerHTML === '', true);
+        /* 16 · The Profile page shows its panel for a recording only, so it needs the reason in the other states (Tern #31304). */
+        var prof16 = (page0.match(/<a class="dx-item" data-page="profile"[^>]*>/) || [''])[0];
+        T.eq('16 · with no recording the Profile page gives the offer of an empty page', prof16 !== '' && !/data-always/.test(prof16), true);
+        T.ok('16 · the profile panel counts as the result of its page', /<div id="profilePanel"[^>]*data-dx-result/.test(page0), '');
+        T.ok('16 · the reason of a review stands on the Profile page', /data-view="profile">(?:(?!<\/section>)[\s\S])*id="glProfNote"/.test(page0), '');
         v15.P.review({ startEpochMs: T0 });
         v15.P.clear();
         T.eq('15 · Clear all after a review leaves nothing', REVIEW.map((id) => v15.els[id].innerHTML).join('') + v15.els.glWhen.textContent + v15.els.glCover.textContent, '');

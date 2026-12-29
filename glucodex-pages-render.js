@@ -1620,6 +1620,7 @@
     if (!r || !r.series || !r.series.N) return clear();
     REV = null;
     put($('glNumNote'), '');
+    put($('glProfNote'), '');
     R = r;
     MEALS = ((o && o.meals) || [])
       .filter((m) => fin(m.minOfDay))
@@ -1643,7 +1644,7 @@
     drawAll();
   }
   /* An export holds the summary of a record, so these pages have nothing to draw. */
-  const IN_REVIEW = ['glDayCards', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glQuality'];
+  const IN_REVIEW = ['glDayCards', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glProfNote', 'glQuality'];
   /** The state of a review: no record, the dates of the export, and the reason on each page with no data. */
   function review(rec) {
     clear();
@@ -1660,7 +1661,7 @@
     REV = null;
     M = null;
     T0 = null;
-    for (const id of ['glDays', 'glDayCards', 'glDayNear', 'glDayCharts', 'glDayTables', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glQuality']) put($(id), '');
+    for (const id of ['glDays', 'glDayCards', 'glDayNear', 'glDayCharts', 'glDayTables', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glProfNote', 'glQuality']) put($(id), '');
     head();
   }
 
