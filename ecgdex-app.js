@@ -1629,7 +1629,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return;
     }
     if (k.state === 'running') {
-      const pct = Math.floor(100 * (k.share || 0));
+      const pct = Math.floor(100 * k.share);
       if (!el.querySelector('.klop-run')) {
         const klopRun =
           '<div class="klop-run"><div class="ld-ring" aria-hidden="true"><div class="ld-spin"></div><b></b></div><div><div class="ld-t">Klopytat reads the beats</div><div class="ld-s"></div><div class="ld-s">The rest of the page is ready.</div></div></div>';
