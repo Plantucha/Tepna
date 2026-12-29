@@ -217230,6 +217230,26 @@
       var blind = shell.replace(" || n.matches('canvas')", '');
       T.ok('9 · PLANT · a shell that wants a child in the canvas is found', blind !== shell && canvasPage(blind, 1) === 'empty: other');
       T.ok('6 · an absent value takes no unit', P.tile('x', 'n', 'l', '—', 'ms', 'why', '').indexOf('<small>') < 0 && P.tile('x', 'n', 'l', '5', 'ms', '', '').indexOf('<small>ms</small>') > 0);
+      /* 11 · A phone names each second hour when the ruler has more than 5 names, and each hour keeps its line. */
+      function hourNames(code, hours) {
+        var w = { DexParts: P, evBadge: () => '' };
+        new Function('window', 'document', code)(w, { getElementById: () => null, body: null });
+        var defs = [{ id: 'a', name: 'Oxygen', unit: '%', ev: 'SpO2', h: 40, note: '' }];
+        var TL = w.DexTimeline.create({ el: 'none', id: 'tl', lanes: defs, lane: () => ({ kind: 'tick', events: [], absent: [], value: () => null }) });
+        TL.open({ key: 'a', total: hours * 3600, t0Ms: Date.UTC(2026, 0, 1, 22, 30, 0), sec: 12 });
+        var html = TL.second('x', defs),
+          all = html.match(/<span[^>]*>\d\d:\d\d<\/span>/g) || [];
+        var text = (list) => list.map((x) => x.replace(/<[^>]*>/g, '')).join(' ');
+        return [text(all), text(all.filter((x) => x.indexOf('tl-2nd') < 0)), (html.split('class="tl-grid"')[1] || '').split('</div>')[0].split('<i ').length - 1];
+      }
+      var nine = ['00:00 01:00 02:00 03:00 04:00 05:00 06:00', '00:00 02:00 04:00 06:00', 9];
+      T.eq('11 · nine hours: all names on a desktop, the even hours on a phone, a line for each hour', hourNames(src, 9), nine);
+      T.eq('11 · five names stay on a phone too', hourNames(src, 5), ['23:00 00:00 01:00 02:00 03:00', '23:00 00:00 01:00 02:00 03:00', 5]);
+      T.ok('11 · PLANT · a ruler that marks no name is found', hourNames(src.replace('odd: k % 2 !== 0', 'odd: false'), 9).join() !== nine.join());
+      var phoneRule = (css) => /@media \(max-width: 480px\) \{ \.tl-rule \.tl-plot \.tl-2nd \{ display: none; \} \}/.test(css);
+      var lookSheet = (env.docs || {})['dex-ui.css'] || (env.sources || {})['dex-ui.css'] || '';
+      T.ok('11 · the sheet hides those names on a phone only', phoneRule(lookSheet));
+      T.ok('11 · PLANT · a rule that hides them on each screen is found', !phoneRule(lookSheet.replace('@media (max-width: 480px) { .tl-rule', '@media screen { .tl-rule')));
       /* 10 · The hour lines stand behind the traces, at each time of the ruler. A long lane note goes below the plot. */
       function layout(code) {
         var w = { DexParts: P, evBadge: (l) => '[' + l + ']' };

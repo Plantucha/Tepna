@@ -320,6 +320,7 @@ a.tl-name:hover { color: var(--text); }
 .tl-cur b { position: absolute; bottom: 100%; left: 0; transform: translateX(calc(-100% * var(--f))); padding: 2px 7px; border-radius: 9px; background: var(--blue); color: var(--on-action); font-size: 11px; font-variant-numeric: tabular-nums; }
 .tl-rule .tl-plot { height: 24px; color: var(--text3); font-size: 11px; }
 .tl-rule .tl-plot span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+@media (max-width: 480px) { .tl-rule .tl-plot .tl-2nd { display: none; } }
 .tl-foot { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; margin-top: 8px; color: var(--text3); font-size: 11px; }
 .tl-mark { fill: none; stroke: var(--blue); stroke-width: 1.5; }
 /* The counts row above the time line, and the block that shows the selected time on another page. */
