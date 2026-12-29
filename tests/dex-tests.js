@@ -87758,6 +87758,69 @@
       var starts = (h) => ((/<path class="ln[^>]* d="([^"]*)"/.exec(h) || ['', ''])[1].match(/M/g) || []).length;
       T.eq('…and the line is broken there and not joined: three pieces, against one', starts(G.html('pxRm')) + ' ' + starts(A.html('pxRm')), '3 1');
 
+      /* ── Six drawing rules that no leg held (#31194) ── */
+      var xy = (h) => [...h.matchAll(/<circle class="[^"]*" r="[^"]*" cx="([^"]*)" cy="([^"]*)"/g)].map((m) => [+m[1], +m[2]]);
+      // Across Days: a recording with no value breaks the line, and it keeps its place on the axis.
+      var DY = open();
+      DY.L.days(
+        {
+          metrics: [
+            { label: 'rMSSD', unit: 'ms', values: [30, 32, null, 31, 35] },
+            { label: 'SDNN', unit: 'ms', values: [50, 52, 51, 53, 54] }
+          ]
+        },
+        ['1', '2', '3', '4', '5'],
+        ''
+      );
+      T.eq('Across Days · a recording with no value breaks the line in two pieces, and a full row has one', starts(DY.html('pxDay0')) + ' ' + starts(DY.html('pxDay1')), '2 1');
+      // The beats of the minutes 20 to 24 leave the recording: a hatch stands there, and no pair of beats joins its two sides.
+      var hollow = made(),
+        whole = open(),
+        cut = open(),
+        keep = hollow._series.tsMs.map((t) => t < T0 + 1200000 || t >= T0 + 1500000);
+      whole.L.draw(made());
+      hollow._series.vals = hollow._series.vals.filter((_, i) => keep[i]);
+      hollow._series.tsMs = hollow._series.tsMs.filter((_, i) => keep[i]);
+      cut.L.draw(hollow);
+      var hatches = (h) => (h.match(/<rect[^>]*url\(#/g) || []).length;
+      T.eq('a hole of five minutes in the beats has one hatch more than the full recording', hatches(cut.html('pxRr')) - hatches(whole.html('pxRr')), 1);
+      T.eq('…and one break more in its line', starts(cut.html('pxRr')) - starts(whole.html('pxRr')), 1);
+      T.eq('the scatter has each pair of neighbour beats', xy(whole.html('pxPair')).length, 3499);
+      T.eq('…and no pair across the hole', xy(cut.html('pxPair')).length, keep.filter(Boolean).length - 2);
+      var oval = made();
+      Object.assign(oval, { sd1: 10, sd2: 40, meanRR: 1000 });
+      var OV = open();
+      OV.L.draw(oval);
+      var el = /<ellipse[^>]* rx="([^"]*)" ry="([^"]*)" transform="rotate\(([^ ]*) /.exec(OV.html('pxPair')) || [];
+      T.ok('the long half of the oval is SD2, and it lies along the line where both beats are equal', +el[1] > +el[2] && el[3] === '-45', el.join(' '));
+      // One value far outside the chart: the chart leaves it out and counts it.
+      var far = made();
+      far._series.vals[1700] = 9000;
+      far._series.vals[1800] = 200;
+      var FR = open();
+      FR.L.draw(far);
+      T.ok(
+        'the values outside the histogram are counted, with the full range',
+        /2 of 3,500 values are outside this chart: the range is 200 to 9000 ms\./.test(FR.all()),
+        (/[^>]*outside this chart[^<]*/.exec(FR.all()) || ['no sentence'])[0]
+      );
+      T.ok('CONTROL · with each value inside, no such sentence stands', !/outside this chart/.test(whole.all()));
+      // The second signal runs up: with the mean m and the difference d (second minus first), the point is (m − d/2, m + d/2).
+      var AB = open();
+      AB.L.compare({
+        matched: 3,
+        agreement: { biasMs: 10, loaLoMs: 0, loaHiMs: 20 },
+        blandAltman: [
+          [1000, 0],
+          [1100, 0],
+          [1050, 60]
+        ]
+      });
+      var q = xy(AB.html('pxAb')),
+        diag = (p) => p[0] - q[0][0] + (p[1] - q[0][1]); // 0 on the line of equal values; the vertical axis of a picture runs down
+      T.ok('One signal against the other · equal signals lie on the line', q.length === 3 && Math.abs(diag(q[1])) < 0.3, JSON.stringify(q));
+      T.ok('…and a larger second signal stands above it', q.length === 3 && diag(q[2]) < -5, JSON.stringify(q));
+
       /* "Clear all" (#31148): the next file may be an export, and no number of the cleared night may stand above it. */
       var PXAPP = (env.sources && env.sources['pulsedex-app.js']) || '';
       var K = open(),
@@ -230624,6 +230687,12 @@
               '78 of 86 × 5-min windows · 8 with no values: 7 with no beats, 1 with too few beats · 2 too irregular for rMSSD'
             );
             T.eq('CONTROL · a caption with no refused window stands as it is', Q.run("pdCaptionWords('36 × 5-min windows')"), '36 × 5-min windows');
+            var gone = limits({ longRec: true, windows: [{}, {}, {}], clockSeamWindows: [{ reason: 'clock-seam' }, { reason: 'clock-seam' }], shortWindows: [{ reason: 'no-beats' }] });
+            T.ok('the summary counts the windows with no values, for each reason', gone.includes('3 of 6 windows have no values: 2 with a break in the clock, 1 with no beats.'), gone);
+            T.ok(
+              'CONTROL · with no window left out, the summary has no such sentence',
+              !/have no values|has no values/.test(limits({ longRec: true, windows: [{}, {}, {}], clockSeamWindows: [], ectopicRunWindows: [], shortWindows: [] }))
+            );
             T.ok(
               'an absent coverage names the two end beats',
               /no value: the first or the last beat has no usable clock time/.test(page({ coverage: null }).card('Coverage')),
