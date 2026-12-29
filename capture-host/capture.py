@@ -70,6 +70,7 @@ import cpap_continuity
 import geo as _geo  # OPTIONAL GNSS elevation; no-ops entirely when unconfigured
 import offline_lock
 import diskguard
+import daemonlock
 import sdnotify
 import alerts
 import clock_offset
@@ -19409,6 +19410,8 @@ async def main():
     for _a in canonical_devices(cfg):  # before anything reads an address
         log.warning("config: more than one device entry names %s; only the last one records", _a)
     root = cfg["root"]
+    # Before this process reads or writes a file of the root, and before it opens a radio.
+    daemonlock.take(root, args.instance)
     # BLE-TRANSPORT-REDESIGN §1.3: load the per-unit capability record and write through from here.
     # Beside status.json by the same convention, because it is the same class of thing — box state
     # a reader consults. It must survive a restart: the daemon restarts on every deploy (measured
