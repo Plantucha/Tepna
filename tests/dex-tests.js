@@ -223434,6 +223434,93 @@
       T.ok('10 · the renderer calls this file', /ECGChecks\.render\(scope\)/.test(rnd));
     });
 
+    /* The owner asked on 2026-12-29 for a visible notice when the app turns a signal. The page reads `mainWave` only. */
+    group('ECGDex main wave — a notice at each PVC count says when the app turned the signal', 'ecgdex · main wave · notice', function (T) {
+      var U = env.ECGUI,
+        D = env.ECGDSP,
+        src = (env.docs || {})['ecgdex-checks-render.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      if (!U || typeof U.waveNotice !== 'function' || !D || !src || !html) {
+        T.skip('ECGUI.waveNotice, the script and the page are available');
+        return;
+      }
+      /* Made-up beats of one direction, or of two halves with two directions. The answer comes from the real function. */
+      function wave(down, up, mix) {
+        var x = new Int16Array(130 * 1300),
+          at = [];
+        for (var i = 130; i < x.length - 130; i += 110) {
+          var turn = mix && i > x.length / 2;
+          x[i] = turn ? -up : up;
+          x[i + 2] = turn ? down : -down;
+          at.push(i);
+        }
+        return D.mainWaveDirection(x, at, 130);
+      }
+      var turned = wave(1000, 100),
+        usual = wave(100, 1000),
+        unclear = wave(1000, 600),
+        both = wave(1000, 100, true),
+        none = D.mainWaveDirection(new Int16Array(1000), [100], 130);
+      T.eq(
+        'control · the five made-up records give the five answers',
+        [turned, usual, unclear, both, none].map((w) => w.turnedOver + ' ' + w.reason).join(' | '),
+        'true null | false null | false main-wave-direction-not-clear | false main-wave-direction-changes | false no-beat-to-read'
+      );
+      var say = (w, p) => U.waveNotice(w, p).replace(/<[^>]+>/g, ''),
+        kind = (w) => ['full', 'short', 'klopytat'].map((p) => (/^<div class="([\w-]+)">/.exec(U.waveNotice(w, p)) || [])[1] || '').join(' ');
+      T.eq('a turned signal gets a notice in each place', kind(turned), 'ov-warn ov-warn ov-warn');
+      T.ok(
+        '… the text says that the app turned it, and gives no fault as the cause',
+        /points down in this recording\. The app turned the signal/.test(say(turned, 'full')) && /deep S wave looks the same, and then nothing is wrong/.test(say(turned, 'full'))
+      );
+      T.ok(
+        '… only the Klopytat card says that Klopytat reads the signal as recorded',
+        /reads the signal as recorded/.test(say(turned, 'klopytat')) && !/Klopytat/.test(say(turned, 'full') + say(turned, 'short'))
+      );
+      T.eq('a direction that changes gets a notice in each place', kind(both), 'ov-warn ov-warn ov-warn');
+      T.ok('… the text says that the app did not turn it', /up in some parts of this recording and down in others\. The app did not turn the signal\./.test(say(both, 'short')));
+      T.eq('a direction that is not clear gets a plain line and no alarm', kind(unclear), 'ov-note ov-note ov-note');
+      T.ok('… the text says so', /is not clear, so the app did not turn the signal\. Many normal leads look like this\./.test(say(unclear, 'full')));
+      T.eq('a usual signal, a record with no beat and a result with no answer get no notice', [usual, none, null, undefined].map(kind).join('').trim(), '');
+
+      /* The page: each place gets the answer of the recording that is open, and a second recording takes it away. */
+      function places(text) {
+        var el = {},
+          w = { ECGUI: { waveNotice: U.waveNotice, recordedSec: () => 1300 } };
+        ['wvQuality', 'wvEctopy', 'wvKlopytat', 'qlTiles'].forEach((id) => (el[id] = { innerHTML: '', hidden: true }));
+        new Function('window', 'document', text)(w, { getElementById: (id) => el[id] || null, createElement: () => ({}), body: null });
+        return [turned, usual].map(function (mw) {
+          try {
+            w.ECGChecks.render({ data: { mainWave: mw } });
+          } catch (_) {
+            /* the tiles need a whole result; the three places are written before them */
+          }
+          return ['wvQuality', 'wvEctopy', 'wvKlopytat']
+            .map((id) => (el[id].hidden ? '-' : /nothing is wrong/.test(el[id].innerHTML) ? 'full' : /as recorded/.test(el[id].innerHTML) ? 'klopytat' : 'short'))
+            .join(' ');
+        });
+      }
+      var want = JSON.stringify(['full short klopytat', '- - -']);
+      T.eq('the three places take the answer, and a usual recording takes it away', JSON.stringify(places(src)), want);
+      ["['wvQuality', 'full'],", "['wvEctopy', 'short'],", "['wvKlopytat', 'klopytat']"].forEach((line) =>
+        T.ok('PLANT · a place that gets no notice is found: ' + line, src.split(line).length === 2 && JSON.stringify(places(src.replace(line, ''))) !== want)
+      );
+      ['wvQuality', 'wvEctopy', 'wvKlopytat'].forEach((id) => T.eq('the page holds one ' + id, html.split('id="' + id + '"').length - 1, 1));
+      T.ok(
+        '… beside the counts',
+        html.indexOf('id="ectopyBody"') < html.indexOf('id="wvEctopy"') &&
+          html.indexOf('id="wvEctopy"') < html.indexOf('id="klopytatBody"') &&
+          html.indexOf('id="klopytatBody"') < html.indexOf('id="wvKlopytat"') &&
+          html.indexOf('id="qualitySection"') < html.indexOf('id="wvQuality"')
+      );
+
+      /* The card "Beat statistics" stands on two pages and counts PVCs. */
+      var r = { nn: [], durSec: 600, fs: 130, morph: { beatsAssessed: 100, beatsUnassessed: 0, nPVC: 2, nPAC: 1 } },
+        panel = (mw) => (U.overviewPanels(Object.assign({}, r, { mainWave: mw })).split('Beat statistics')[1] || '').split('Evidence and provenance')[0];
+      T.ok('the card with the beat counts holds the whole text', panel(turned).indexOf(U.waveNotice(turned, 'full')) > 0 && panel(turned).indexOf('PVC') > 0);
+      T.ok('… and not for a usual signal', panel(usual).indexOf('PVC') > 0 && !/main wave/.test(panel(usual)));
+    });
+
     /* ECGDex redesign step 7 (2026-12-29): All Numbers reads the finished rows, and Across Nights draws one point
        for each recording. Neither file calculates a metric. */
     group('ECGDex All Numbers and Across Nights — the choice of rows, the lines and the gaps', 'ecgdex · numbers · nights · filter · gap', function (T) {
