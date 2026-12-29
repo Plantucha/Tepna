@@ -314,7 +314,7 @@
     const tr = hrvTrend(r.epochs);
     if (tr.ratio == null) return '';
     const mom = tr.ratio;
-    const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
+    const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'neutral' : 'bad';
     const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
     return `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} <span class="rs-label">(n ${tr.nEarly}→${tr.nLate} epochs)</span></div>`;
   }
@@ -326,7 +326,7 @@
     /* A long record shows the median of its epochs. When some of them have no rate, the line names the
        share that the median rests on (metric audit D6). */
     const share = r.dispHrEpochs != null && r.epochs && r.dispHrEpochs < r.epochs.length ? r.dispHrEpochs + ' of ' + r.epochs.length + ' epochs' : '';
-    return r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' + (share && ' · ' + share) : share ? 'median of ' + share : 'mean';
+    return r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' + (share && ' · ' + share) : share ? 'median of ' + share : r.dispHrEpochs != null ? 'median of the 5 min windows' : 'mean';
   }
   /* THE SUB-LINE OF THE VO₂max TILE (Tern #26204 A2). With no estimate the line names the input
      that is absent. "Enter your age or HRmax" stays only where that entry gives an estimate: a
@@ -528,7 +528,7 @@
       /* The note names why the value takes no grade of its own (Jay, #20193 item 3). */
       ageNote = `rMSSD ${r.dispRm} ms takes no grade: ${rg.reason === 'short-record' ? 'this record ' + rg.text : rg.reason === 'low-confidence' ? 'the whole-record HRV has low confidence' : 'the value is ' + rg.text}. The app estimate for age ${p.age} is ~${r.expRmssd} ms.`;
     else ageNote = `rMSSD ${r.dispRm} ms. The app estimate for age ${p.age} is ~${r.expRmssd} ms.`;
-    ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR — validated against the device's own PP-intervals.</span>`;
+    ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR. The app compares them only with the intervals of the same device.</span>`;
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
       /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
@@ -554,7 +554,7 @@
     });
     let chips = trendChip(r);
     chips += `<div class="readiness-zone-chip ${pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
-    chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
+    chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} strong movement</div>`;
     chips += r.hrvRefusal
       ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
       : `<div class="readiness-zone-chip ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)} analyzable</div>`;
@@ -621,7 +621,7 @@
        section 3). So the limits 20 and 10 of SD1, and 40 and 25 of SD2, left the card. */
     const sdG = sdnnGrade(r);
     const sdHold = sdG.hold;
-    const sdSub = [sdG.basis, sdHold || 'norm 50–100 ms'].filter(Boolean).join(' · ');
+    const sdSub = [sdG.basis, sdHold || 'app limit 50–100 ms'].filter(Boolean).join(' · ');
     const sevShown = '';
     const vcShown = '';
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
@@ -653,7 +653,7 @@
       st('pNN50', pn, '%', pnn50Sev(r)) +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
-      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). The reference-grade autonomic summary.</div>` +
+      `<div class="proj-subline" style="margin-top:auto;opacity:.8">HRV numbers from the light pulse, not from an ECG (Task Force 1996; Schäfer 2013).</div>` +
       `</div>`;
   }
 
@@ -780,9 +780,9 @@
     const total = scored + unc;
     if (which === 'examined') {
       const ex = pick('nBeatsMotionExamined', 'beatsMotionExamined');
-      return Number.isFinite(ex) ? ex + ' of ' + total + ' beats examined' : '';
+      return Number.isFinite(ex) ? ex.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' pulses examined' : '';
     }
-    return scored + ' of ' + total + ' beats scored';
+    return scored.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' pulses have a score';
   }
   // The one join for all the places that draw the four values: the text, then the count.
   function withBeatCount(text, r, which) {
@@ -811,12 +811,12 @@
     });
     return ms;
   }
-  // `k` = the metrics whose z belongs to the newest session, with none at the limit.
+  // `k` = the metrics whose z belongs to the newest session and is inside the limit.
   // `based` = the metrics with three values or more, on any session.
   function baselineText(k, limit, based) {
     if (!k && based) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
     if (!k) return 'No baseline yet. A metric needs three recordings with a value.';
-    return 'In the ' + (k === 1 ? '1 metric' : k + ' metrics') + ' with a baseline, the newest recording is within ±' + limit + 'σ.';
+    return 'In ' + (k < based ? k + ' of the ' + based + ' metrics' : 'the ' + (k === 1 ? '1 metric' : k + ' metrics')) + ' with a baseline, the newest recording is within ±' + limit + 'σ.';
   }
 
   global.PPGProfile = {
