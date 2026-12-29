@@ -7908,6 +7908,49 @@ def test_run_polar_swallows_a_raising_arrival_writer(tmp_path, monkeypatch):
     assert list((tmp_path / "captures").rglob("*_ECG.txt")), "a raising sidecar cost the ECG capture"
 
 
+def test_run_polar_publishes_the_sidecar_count_of_each_stream(tmp_path, monkeypatch):
+    """The sidecar write of one measurement fails and that of a second one lands.
+
+    The count of the device cannot show it, so each stream has a count of its own."""
+    _polar_common(monkeypatch)
+    real = capture.PmdArrivalLogWriter.write
+
+    def write(self, arrival, device, meas, *a):
+        if meas == "acc":
+            raise RuntimeError("one measurement is refused")
+        real(self, arrival, device, meas, *a)
+
+    monkeypatch.setattr(capture.PmdArrivalLogWriter, "write", write)
+    capture.STATUS["devices"].pop("H10", None)
+    _inject_connect(monkeypatch, FlexPolarClient(data_frames=[_ecg_frame(), _acc_frame()], start_status=0x00))
+    _stop_after(monkeypatch, 1)
+    _run(capture.run_polar(_pdev(streams=["ecg", "acc"]), str(tmp_path)))
+    st = capture.STATUS["devices"]["H10"]
+    counts = {k: v for k, v in st.items() if k.startswith("arrival_rows")}
+    assert counts == {"arrival_rows": 1, "arrival_rows_0": 1, "arrival_rows_2": 0}
+    assert st["rows_2"] > 0
+    st["connected"] = True
+    assert capture.alerts.arrival_canary({}, {"H10": st}) == [
+        "H10 — writing ACC samples but its arrival sidecar has no rows"
+    ]
+
+
+def test_a_frame_with_no_device_time_still_publishes_its_sidecar_count(tmp_path, monkeypatch):
+    """A PPI frame has no device time, and an unset clock gives a stamp of 0. Each adds a sidecar row.
+
+    The count was set with the clock fields, which those frames never reach. The sample rows grew beside
+    a count that stood still, and the check read a live sidecar as a stopped one."""
+    _polar_common(monkeypatch)
+    capture.STATUS["devices"].pop("H10", None)
+    frames = [_ecg_frame(), _ecg_frame(ns=0), _ppi_frame()]
+    _inject_connect(monkeypatch, FlexPolarClient(data_frames=frames, start_status=0x00))
+    _stop_after(monkeypatch, 1)
+    _run(capture.run_polar(_pdev(streams=["ecg", "ppi"]), str(tmp_path)))
+    st = capture.STATUS["devices"]["H10"]
+    counts = {k: v for k, v in st.items() if k.startswith("arrival_rows")}
+    assert counts == {"arrival_rows": 3, "arrival_rows_0": 2, "arrival_rows_3": 1}
+
+
 def test_run_polar_writes_the_arrival_sidecar(tmp_path, monkeypatch):
     """The happy path: one PMD frame yields one arrival row carrying the packet's own device stamps."""
     _polar_common(monkeypatch)
