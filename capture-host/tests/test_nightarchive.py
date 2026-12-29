@@ -1022,6 +1022,43 @@ def test_stalled_protection_reports_the_same_folder_once_its_band_has_closed(tmp
     assert [r["night"] for r in rows] == ["2026-11-03"], rows
 
 
+def _after_a_step(monkeypatch, tmp_path, *, data_age, line_age, hours, waited=0.0):
+    """The rows for a night whose data is `data_age` old, when the clock goes ahead by `hours` h and one line
+    gets into the folder `line_age` before the question. `waited` is the time from the step to the question."""
+    cap, d = _today_folder(tmp_path)
+    before = _local(2026, 11, 4, 10, 30)
+    t = {"wall": before, "mono": 50.0}
+    monkeypatch.setattr(diskguard, "_CLOCK", diskguard.SteppedClock(lambda: t["wall"], lambda: t["mono"]))
+    monkeypatch.setattr(nightarchive.time, "time", lambda: t["wall"])
+    t["wall"] += hours * 3600.0
+    diskguard.stepped_now(60.0)  # another reader sees the step
+    t["wall"], t["mono"] = t["wall"] + waited, t["mono"] + waited
+    _touch(os.path.join(d, _DEV), before - data_age)
+    _touch(os.path.join(d, _SIDE), t["wall"] - line_age)
+    return nightarchive.stalled_protection(cap, 60.0)
+
+
+def test_a_step_ahead_does_not_make_a_night_that_just_ended_a_stall(monkeypatch, tmp_path):
+    assert _after_a_step(monkeypatch, tmp_path, data_age=1800.0, line_age=17.0, hours=7) == []
+
+
+def test_a_true_stall_is_reported_after_a_step_with_the_ages_of_each_frame(monkeypatch, tmp_path):
+    (r,) = _after_a_step(monkeypatch, tmp_path, data_age=8 * 3600.0, line_age=17.0, hours=7)
+    assert (r["data_age_sec"], r["any_age_sec"]) == (8 * 3600.0, 17.0), "the line was written after the step"
+
+
+def test_the_correction_ends_one_stall_bound_after_the_step(monkeypatch, tmp_path):
+    bound = nightarchive.COPY_STALL_AFTER_SEC
+    assert _after_a_step(monkeypatch, tmp_path, data_age=1800.0, line_age=17.0, hours=7, waited=bound - 1801.0) == []
+    (r,) = _after_a_step(monkeypatch, tmp_path, data_age=1800.0, line_age=17.0, hours=7, waited=bound)
+    assert r["data_age_sec"] == bound + 1800.0 + 7 * 3600.0
+
+
+def test_a_line_as_old_as_the_corrected_time_has_no_age(monkeypatch, tmp_path):
+    (r,) = _after_a_step(monkeypatch, tmp_path, data_age=8 * 3600.0, line_age=3600.0 * 7, hours=7)
+    assert r["any_age_sec"] == 0.0
+
+
 def test_the_refusal_names_the_ERRNO_and_not_only_the_number(tmp_path):
     """An operator reading a status card acts differently on EACCES than on EIO, and the number alone
     sends them to a table. An errno this build does not name must still produce the message rather

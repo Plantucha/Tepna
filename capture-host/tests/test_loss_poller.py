@@ -198,7 +198,10 @@ def _audit_writer(calls, write_file=True):
     def fake_write(nd, devices, commit=None):
         calls.append(os.path.basename(nd))
         if write_file:
-            open(os.path.join(nd, capture.loss_audit.VERDICT_NAME), "w").write("{}")
+            v = os.path.join(nd, capture.loss_audit.VERDICT_NAME)
+            open(v, "w").write("{}")
+            t = capture.device_clock_now().timestamp()  # the box dates the file with the clock that a test sets
+            os.utime(v, (t, t))
         return {"status": "UNKNOWN", "at": "x", "result": {"daemon_caused_min": 0.0}, "reason": "no bar"}
 
     return fake_write
@@ -672,6 +675,12 @@ def _at(monkeypatch, *ymdhm):
     return now
 
 
+def _ts(*ymdhm):
+    import datetime as dt
+
+    return dt.datetime(*ymdhm).timestamp()
+
+
 def _aged(d, *ymdhm):
     import datetime as dt
 
@@ -710,6 +719,56 @@ def test_a_morning_only_folder_is_not_judged_before_its_band_opens(tmp_path, mon
     _at(monkeypatch, 2026, 10, 4, 10, 0)  # CONTROL: once its own band closes, the folder is judged
     _poll_once(monkeypatch, tmp_path)
     assert calls == ["2026-10-02", "2026-10-03"]
+
+
+def test_a_verdict_dated_after_now_is_judged_again_once_and_newest_first(tmp_path, monkeypatch, caplog):
+    """The clock goes 3 h ahead, the poller judges two nights, and the clock goes back. Data that comes then
+    is older than the stamp of the verdict, so the verdict looked fresh and the data stayed unseen."""
+    _aged(_night(tmp_path, "2026-10-01"), 2026, 10, 2, 6, 0)
+    late = _night(tmp_path, "2026-10-02")
+    _aged(late, 2026, 10, 3, 6, 0)
+    calls = []
+    monkeypatch.setattr(capture.loss_audit, "write_night", _audit_writer(calls))
+    _at(monkeypatch, 2026, 10, 3, 15, 0)  # 3 h ahead of the true time
+    _poll_once(monkeypatch, tmp_path)
+    assert calls == ["2026-10-01", "2026-10-02"]
+    _at(monkeypatch, 2026, 10, 3, 14, 0)
+    t = _ts(2026, 10, 3, 12, 30)
+    os.utime(late / "Polar_H10_0284_20260920220000_ECG.txt", (t, t))
+    calls.clear()
+    with caplog.at_level("INFO"):
+        _poll_once(monkeypatch, tmp_path)
+        assert calls == ["2026-10-02"], "one night for each poll, the newest one first"
+        _poll_once(monkeypatch, tmp_path)
+        assert calls == ["2026-10-02", "2026-10-01"]
+        _poll_once(monkeypatch, tmp_path)
+    assert calls == ["2026-10-02", "2026-10-01"], "each night has a verdict of the right clock now"
+    said = "the time stamp of the stored verdict is later than the clock"
+    assert [m for m in caplog.messages if said in m] == [
+        f"solid-night: 2026-10-02 — {said}",
+        f"solid-night: 2026-10-01 — {said}",
+    ]
+
+
+def test_a_verdict_with_the_stamp_of_the_newest_data_is_not_judged_again(tmp_path, monkeypatch):
+    d = _night(tmp_path, "2026-10-02")
+    calls = []
+    monkeypatch.setattr(capture.loss_audit, "write_night", _audit_writer(calls))
+    (d / capture.loss_audit.VERDICT_NAME).write_text("{}")
+    _aged(d, 2026, 10, 3, 6, 0)  # the data and the verdict
+    _at(monkeypatch, 2026, 10, 3, 14, 0)
+    _poll_once(monkeypatch, tmp_path)
+    assert calls == []
+
+
+def test_a_verdict_dated_exactly_now_is_not_judged_again(tmp_path, monkeypatch):
+    _aged(_night(tmp_path, "2026-10-02"), 2026, 10, 3, 6, 0)
+    calls = []
+    monkeypatch.setattr(capture.loss_audit, "write_night", _audit_writer(calls))
+    _at(monkeypatch, 2026, 10, 3, 14, 0)
+    _poll_once(monkeypatch, tmp_path)
+    _poll_once(monkeypatch, tmp_path)
+    assert calls == ["2026-10-02"]
 
 
 def test_a_settled_night_whose_band_is_open_is_pending_not_judged(tmp_path, monkeypatch):

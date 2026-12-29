@@ -146,6 +146,11 @@ class SteppedClock:
 _CLOCK = SteppedClock()
 
 
+def stepped_now(window_sec: float) -> float:
+    """The time for a file age that a test compares with `window_sec` (see `SteppedClock`)."""
+    return _CLOCK.now(window_sec)
+
+
 def active_nights(captures_dir: str, settle_sec: float, _now: Callable[[], float] | None = None) -> set[str]:
     """Night dirs still being WRITTEN — any file modified within `settle_sec`. This is the anchor a
     24/7 daemon needs at midnight: a session that started before midnight keeps appending to its
@@ -161,7 +166,7 @@ def active_nights(captures_dir: str, settle_sec: float, _now: Callable[[], float
     is `settle_sec` old (`nightqc.data_settled`), seen on the next loss-poller tick. Night N+1's first write
     is not consulted, and any device still writing into N — worn past the next night's first file — holds N
     open until its last write plus the settle window. This set answers a wider question (any file at all)."""
-    now = _CLOCK.now(settle_sec) if _now is None else _now()
+    now = stepped_now(settle_sec) if _now is None else _now()
     out: set[str] = set()
     for n in list_nights(captures_dir):
         d = os.path.join(captures_dir, n)

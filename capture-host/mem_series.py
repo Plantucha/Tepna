@@ -18,11 +18,11 @@ THE DECISION THE ROW ASKED FOR — which shape each key is:
 So the series is split into one SEGMENT PER DAEMON PID, and no point carries a value from another PID.
 
 A REFUSED RESET IS NOT A WINDOW. `hwm_since_last_kb` resets the kernel's peak after each read. When the
-kernel refuses the reset, or accepts the write and does not act on it, the writer keeps the figure and
-appends the reason, because the figure is then the peak since the process started. Such a figure under
-the key of a window is a value that nobody measured, so `hwm_kb` is `None` on that line and
-`hwm_reason` carries the writer's own words. The figure itself stays in the journal line. The line after
-such a line holds the same old peak, because each read comes before its reset, so it carries a reason too.
+kernel refuses the reset, or accepts the write and does not act on it, the figure of the NEXT line still
+holds the old peak, and the writer appends the reason to that line. Such a figure under the key of a
+window is a value that nobody measured, so `hwm_kb` is `None` on that line and `hwm_reason` carries the
+writer's own words. The figure itself stays in the journal line. An older journal has the reason on the
+line of the refusal too. That figure was correct, but the reader cannot tell it from an old peak.
 
 §∅: a figure the line printed as `null`, or a segment an older line does not carry (`VmSwap`, the
 windowed VmHWM, the pymalloc figures), is `None` — never 0. `read_mem_series` returns `None`, never an empty series, when the

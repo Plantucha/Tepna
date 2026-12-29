@@ -87,6 +87,10 @@ def _refusal(tmp_path, kind):
     clear.write_text("")
     # `refused`: the write itself fails. `not honoured`: the write lands and the peak does not move.
     clear_path = str(tmp_path / "no-such-dir" / "clear_refs") if kind == "refused" else str(clear)
+    # The line of the failed reset is a correct window, and the line after it is not.
+    first = HEAD + capture.mem_log_line(_snap(), *capture.hwm_since_last_kb(str(status), clear_path))
+    row = mem_series.parse_mem_line(first)
+    assert (row["hwm_kb"], row["hwm_reason"]) == (900000, None)
     return capture.hwm_since_last_kb(str(status), clear_path)
 
 
@@ -108,10 +112,10 @@ def test_the_line_after_a_refused_reset_gives_no_window_peak_either(tmp_path):
 
 @pytest.mark.parametrize("kind", ["refused", "not honoured"])
 def test_PLANT_a_reset_the_kernel_did_not_do_gives_no_window_peak_and_the_writers_reason(tmp_path, kind):
-    """The writer keeps the figure and says it is the peak since process start. Under the key of a
-    window that figure is a value nobody measured, so the key is None and the reason has its own key."""
+    """The writer keeps the figure and says that it is an old peak. Under the key of a window that
+    figure is a value nobody measured, so the key is None and the reason has its own key."""
     hwm, reason = _refusal(tmp_path, kind)
-    assert hwm == 900000 and reason.startswith(f"VmHWM reset {kind} (")
+    assert hwm == 900000 and reason.startswith(f"VmHWM reset failed on the line before ({kind}, ")
     # The reason as the LAST segment, then with another reason after it: it ends at its own segment.
     for pymalloc in (None, PYMALLOC | {"reason": "pymalloc said no"}):
         line = HEAD + capture.mem_log_line(_snap(), hwm, reason, pymalloc)
