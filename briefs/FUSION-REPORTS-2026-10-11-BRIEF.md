@@ -199,16 +199,17 @@ and 35 obstructive apneas.
 - The two separate weakly: AUC 0.69, with an interval of 0.58 to 0.81.
 - The corpus holds 35 obstructive apneas in 94 nights, so one night cannot test a type at all.
 
-**Events by body position (2026-12-20).** The same kind of rule asked for 20 nights with two postures, and 1 of 101
-nights has them. The chest strap reads 603.7 h supine and 7.1 h upright with the mask on. It reads no lateral and no
-prone hour.
+**Events by body position (2026-12-20, corrected 2026-12-29).** The same kind of rule asked for 20 nights with two
+postures, and 1 of 101 nights had them. The chest strap reads 603.7 h supine, no prone hour and 7.1 h in another
+position, with the mask on.
 
-- Of 1,071 events, 955 lie in supine time and 7 in upright time. Another 14 have no clear posture, and 95 lie
+- The first text called the 7.1 h "upright". The posture rule had two axes of the strap the wrong way round (#9474).
+  These hours can be side sleep. Nobody read the nights again, so the brief gives no split.
+- The new rule can divide only the 7.1 h, so the answer stays: no column.
+- Of 1,071 events, 955 lie in supine time and 7 in the other position. Another 14 have no clear posture, and 95 lie
   where the chest data is absent.
-- The trunk rolls by 12° in the median, and 30° or more in 0.14 % of the time. So the absence of a lateral class is
-  the sleeper and not the class limit.
-- A rate per posture needs a second posture. The Integrator already labels positional apnea from a session that has
-  one (`labelPositionalApnea`), so a sleeper who turns gets the answer there.
+- The first text also gave a roll of the trunk. Its axis is not known, so this text withdraws the figure.
+- A rate per posture needs a second posture.
 
 **CPAP ↔ SpO₂ coupling.** `event-coupling.js` refuses a night below 3 hits expected by chance. Of 143 nights with
 both event types, none reaches 3 in a window of 30, 60 or 90 s. The median night expects 0.01 to 0.05. A column with
