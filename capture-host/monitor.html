@@ -1125,7 +1125,7 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
         <div class="section-title" id="nightsTitle">Every night</div>
         <p class="nwhy" id="nightsWhy"></p>
         <div class="nights-wrap"><table class="nights" id="nightsTable"></table></div>
-        <div class="hint" id="nightsHint">Each device cell is that device's main stream on disk for the night: the hours it spans, how many contiguous <b>fragments</b> it holds, and the share of the span lost to holes (a link that drops and reconnects keeps its span and loses coverage). The bar is the coverage. A device that dropped its link and came back wrote more than one file: the hours add those pieces, and the cell shows how many there are and the time <b>between them</b>. Every share is of the device's own first→last span, never of the night; a night that holds the files of a second device says how many files the figure describes. Click a cell to open its analyzer with every file that analyzer reads for the night, loaded and processed (PPGDex gets the Verity, the O2Ring and the Muse PPG together); click the date for each device's solid-night result and every analyzer that reads it. A background job computes these figures after a night closes, and this page only reads them: "not computed yet" = the job has not reached that night, "recording now" and "not closed yet" = the night is still open, so it has files and no coverage. Integrator opens OverDex with the night's raw files: OverDex runs each analyzer and fuses the results with the Integrator's engine.</div>
+        <div class="hint" id="nightsHint">Each device cell is that device's main stream on disk for the night: the hours it recorded, without its holes, how many contiguous <b>fragments</b> it holds, and the share of the span lost to holes (a link that drops and reconnects keeps its span and loses hours and coverage). The bar is the coverage. A device that dropped its link and came back wrote more than one file: the hours are the recorded time of all pieces, and the cell shows how many there are and the time <b>between them</b>. A <b>break</b> of one hour or more is not in the share, because a file cannot tell a lost link from a device on the table: the cell names the break and gets no grade. Every share is of the device's own first→last span, never of the night; a night that holds the files of a second device says how many files the figure describes. Click a cell to open its analyzer with every file that analyzer reads for the night, loaded and processed (PPGDex gets the Verity, the O2Ring and the Muse PPG together); click the date for each device's solid-night result and every analyzer that reads it. A background job computes these figures after a night closes, and this page only reads them: "not computed yet" = the job has not reached that night, "recording now" and "not closed yet" = the night is still open, so it has files and no coverage. Integrator opens OverDex with the night's raw files: OverDex runs each analyzer and fuses the results with the Integrator's engine.</div>
       </div>
     </section>
 
@@ -1752,8 +1752,9 @@ function nCls(n, d){
   if(nIsErr(n)) return 'unk';
   if(!v || !nHas(n, d.k)) return 'none';
   if(v.pending) return 'unk';
-  if(v.coverage==null) return v.hours ? 'rec' : 'unk';
+  if(v.coverage==null) return v.hours || v.break_s>0 ? 'rec' : 'unk';
   if(nUnworn(v)) return 'unworn';
+  if(v.break_s>0) return 'rec';
   return v.coverage>=0.95 ? 'ok' : v.coverage>=0.6 ? 'part' : 'low';
 }
 /* NOT WORN IS NOT LOSS (2026-11-07): an unworn Verity on a desk streamed all evening, and its holes read
@@ -1774,13 +1775,28 @@ function nUnworn(v){
 }
 /* THE PIECES OF ONE DEVICE. A link that drops ends the file, and the reconnect starts the next one. The hours
    and the coverage describe the pieces together, and the time between them stays in view: no figure fills it.
-   One piece, or an absent count, says nothing. */
-function nPieces(v){
-  if(!v || typeof v.pieces !== 'number' || !(v.pieces > 1)) return '';
-  const s = v.between_s;
-  const gap = !Number.isFinite(s) ? '' : ` \u00b7 ${s<60 ? Math.round(s)+' s' : s<5400 ? Math.round(s/60)+' min' : (s/3600).toFixed(1)+' h'} between them`;
-  return `${v.pieces} pieces${gap}`;
+   A BREAK of one hour or more is not in the coverage, because a file cannot tell a lost link from a device on
+   the table (Tern #30327). So the text names it and `nCls` gives no grade. An absent count says nothing. */
+function nDur(s){
+  if(s<59.5) return Math.round(s)+' s';
+  const m = Math.round(s/60);
+  return m<60 ? m+' min' : Math.floor(m/60)+' h'+(m%60 ? ' '+(m%60)+' min' : '');
 }
+function nPieces(v){
+  if(!v || typeof v.pieces !== 'number') return '';
+  return (v.pieces===1 ? 'one piece' : v.pieces+' pieces')
+    + (v.between_s>0 ? ` \u00b7 ${nDur(v.between_s)} between them` : '')
+    + (v.break_s>0 ? ` \u00b7 a break of ${nDur(v.break_s)}` : '');
+}
+/* WHY A CELL HAS NO COVERAGE: [the cell, the drawer]. "not measured yet" would say that a later count gives it
+   (Tern NI-2, #27555). */
+const N_REASON = {
+  'clock-seam': ['clock seam', 'the clock went back: no hours, no coverage'],
+  'pieces-overlap': ['pieces overlap', 'two pieces overlap: no hours, no coverage'],
+  'piece-unread': ['a piece has no readable time', 'a piece has no readable time: the hours are a minimum, no coverage'],
+};
+function nWhy(v, i){ return (N_REASON[v && v.reason] || [])[i] || ''; }
+function nAtLeast(v){ return v && v.reason==='piece-unread' ? 'at least ' : ''; }
 /* WHICH FILES THE FIGURES DESCRIBE, when a second device wrote the same kind of file. §∅ owner ruling
    2026-09-17: reduced coverage ANNOTATES, so the surface says "1 of 3" rather than implying the night
    (Tern N-4, #10940). An absent count says nothing — never "1 of 1". */
@@ -1839,9 +1855,9 @@ function nDevCell(n, d){
   const w = v.coverage!=null ? Math.round(100*v.coverage) : Math.round(100*Math.min(1,(v.hours||0)/nSpan(n)));
   /* A clock that went back inside the stream leaves no hours and no coverage, with a named reason. "not
      measured yet" would say that a later count gives them (Tern NI-2, #27555). */
-  const sub = v.pending ? (nWaits(n)||N_WAITS.due) : c==='unworn' ? `not worn · ${Math.round(v.wear.unworn_s/60)} min` : v.fragments!=null ? `${nPieces(v)||v.fragments+' frag'} · ${nLost(v)}${nOneOf(v)}` : v.reason==='clock-seam' ? `clock seam${nOneOf(v)}` : (c==='rec' ? 'recorded' : 'not measured yet');
+  const sub = v.pending ? (nWaits(n)||N_WAITS.due) : c==='unworn' ? `not worn · ${Math.round(v.wear.unworn_s/60)} min` : v.fragments!=null ? `${nPieces(v)}${v.pieces>1?'':(nPieces(v)?' · ':'')+v.fragments+' frag'} · ${nLost(v)}${nOneOf(v)}` : nWhy(v,0) ? `${nWhy(v,0)}${nOneOf(v)}` : (c==='rec' ? (v.pieces ? 'holes not counted yet' : 'recorded') : 'not measured yet');
   const tag = v.loadable ? `data-night="${esc(nRowKey(n))}" data-node="${esc(d.node)}" title="open ${esc(d.node)} with this night loaded"` : `title="${esc(NIGHT_WHY_NOT[d.node]||'shown, not offered')}"`;
-  return `<td><button type="button" class="ncell${v.loadable?'':' off'}" ${tag}><span class="top"><i class="ng ${c}">${NIGHT_GLYPH[c]}</i>${esc(nHrs(v.hours))}</span><span class="sub ${c==='part'||c==='low'?c:''}">${esc(sub)}</span><span class="nbar"><i class="${c}" style="width:${w}%"></i></span></button></td>`;
+  return `<td><button type="button" class="ncell${v.loadable?'':' off'}" ${tag}><span class="top"><i class="ng ${c}">${NIGHT_GLYPH[c]}</i>${esc(nAtLeast(v)+nHrs(v.hours))}</span><span class="sub ${c==='part'||c==='low'?c:''}">${esc(sub)}</span><span class="nbar"><i class="${c}" style="width:${w}%"></i></span></button></td>`;
 }
 function nFusCell(n, f){
   if(f.dev) return nDevCell(n, nFusDev(f));
@@ -1976,7 +1992,7 @@ function nDrawer(n){
   return nSolidBlock(n) + NIGHT_DEVICES.map(d=>{
     const files = nDevFiles(n, d), v = n[d.node];
     if(!files.length) return `<div><b>${esc(d.name)}</b><br>${nNone(n,'not recorded this night')}</div>`;
-    const facts = v && nHas(n, d.k) ? `${nMB(v.bytes||0)} · ${v.coverage!=null?Math.round(100*v.coverage)+' % of its span':v.reason==='clock-seam'?'the clock went back: no hours, no coverage':v.pending?esc(nWaits(n)):'coverage not measured'}`
+    const facts = v && nHas(n, d.k) ? `${nMB(v.bytes||0)} · ${v.coverage!=null?Math.round(100*v.coverage)+' % of its span':nWhy(v,1)?esc(nWhy(v,1)):v.pending?esc(nWaits(n)):'coverage not measured'}`
       + (v.fragments!=null ? `<br>${nPieces(v)?esc(nPieces(v))+' · ':''}${v.fragments} fragment${v.fragments===1?'':'s'}${v.gaps_s!=null?' · '+esc(nLost(v)):''}${esc(nOneOf(v))}` : '') : '';
     const chips = NIGHT_COLS.filter(c=>c!=='Integrator' && n[c] && Array.isArray(n[c].files) && n[c].files.some(f=>typeof f==='string' && d.match.test(f))).map(c=>{
       const suf = [...new Set(n[c].files.filter(f=>typeof f==='string' && d.match.test(f)).map(f=>(nBase(f).match(/_([A-Z0-9]+)\.(txt|csv)$/)||[,'EDF'])[1]))].join(' ');
@@ -1984,7 +2000,7 @@ function nDrawer(n){
         ? `<button type="button" class="nchip" data-night="${esc(nRowKey(n))}" data-node="${esc(c)}" data-dev="${esc(d.k)}" title="${esc('open '+c+' with the '+d.name+"'s files for this night")}">${esc(c)}<small>${esc(suf)}</small></button>`
         : `<span class="nchip static" title="${esc(NIGHT_WHY_NOT[c]||'shown, not offered')}">${esc(c)}<small>${esc(suf)}</small></span>`;
     }).join('');
-    return `<div><b>${esc(d.name)}${v&&nHas(n,d.k)?' · '+esc(nHrs(v.hours)):''}</b><br>${facts}<div class="nchips">${chips}</div></div>`;
+    return `<div><b>${esc(d.name)}${v&&nHas(n,d.k)?' · '+esc(nAtLeast(v)+nHrs(v.hours)):''}</b><br>${facts}<div class="nchips">${chips}</div></div>`;
   }).join('');
 }
 /* ── TRENDS ACROSS THE NIGHTS. `tools/night-trends.mjs` decides every figure here and writes the file after
@@ -2137,7 +2153,7 @@ function renderNights(){
     ? 'One square per device per night, coloured by how much of its OWN recorded span that device covered, which is not the night; the first row is the box\'s solid-night verdict. Click a square to jump to its row.'
     : 'One square per tool per night: green when every input it needs was recorded. Click a square to jump to its row.';
   $('#nightsLegend').innerHTML = '<span><b>Solid night:</b></span><span><i class="ng ok">✓</i>solid</span><span><i class="ng low">✕</i>not solid</span><span><i class="ng unk">?</i>unknown</span><span><i class="ng probe">◔</i>probe night</span><span><i class="ng none">–</i>not judged</span><span style="flex-basis:100%;height:0"></span>'
-    + (dev ? '<span><i class="ng ok">✓</i>≥ 95 % of its span</span><span><i class="ng part">◐</i>60–95 %</span><span><i class="ng low">✕</i>&lt; 60 %</span><span><i class="ng rec">●</i>recorded, coverage not measured</span><span><i class="ng unworn">○</i>not worn</span><span><i class="ng unk">?</i>no figure yet</span><span><i class="ng none">–</i>not recorded, or no file yet</span>'
+    + (dev ? '<span><i class="ng ok">✓</i>≥ 95 % of its span</span><span><i class="ng part">◐</i>60–95 %</span><span><i class="ng low">✕</i>&lt; 60 %</span><span><i class="ng rec">●</i>recorded, no grade: coverage not measured, or a break of 1 h or more</span><span><i class="ng unworn">○</i>not worn</span><span><i class="ng unk">?</i>no figure yet</span><span><i class="ng none">–</i>not recorded, or no file yet</span>'
            : '<span><i class="ng ok">✓</i>every input on disk</span><span><i class="ng rec">●</i>inputs on disk, opens on rig</span><span><i class="ng none">–</i>an input is missing</span><span><i class="ng none">–</i>Muse: not recorded</span>');
   $('#nightsTitle').textContent = dev ? 'Every night, by device' : 'Every night, fused and derived';
   $('#nightsWhy').textContent = dev

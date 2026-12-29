@@ -12,7 +12,12 @@ import webmon
 from tests._srcscan import split_segment, until_anchor
 from tests.test_webmon_api import _mk, _serve
 
-ROWS = "Phone timestamp;x\n2026-09-19T22:00:00.000;1\n2026-09-19T23:00:00.000;1\n"
+# One row each minute. Two rows an hour apart would be one hole with no recorded time.
+ROWS = (
+    "Phone timestamp;x\n"
+    + "".join(f"2026-09-19T22:{m:02d}:00.000;1\n" for m in range(60))
+    + "2026-09-19T23:00:00.000;1\n"
+)
 
 
 def _night(tmp_path, night="2026-09-19"):
@@ -55,8 +60,8 @@ def test_api_nights_reports_how_many_nights_wait_for_the_job(tmp_path):
     status, j = _serve(app, go)
     (n,) = j["nights"]
     assert j["pending"] == 0 and 0 <= j["rows_age_s"] < 60
-    assert n["ECGDex"]["pending"] is False and n["ECGDex"]["fragments"] == 2
-    assert n["ECGDex"]["coverage"] == 0.0  # two rows an hour apart: one hole, the whole span
+    assert n["ECGDex"]["pending"] is False and n["ECGDex"]["fragments"] == 1
+    assert n["ECGDex"]["coverage"] == 1.0
 
 
 def test_api_nights_indexes_the_box_root_and_names_its_columns(tmp_path):
@@ -943,7 +948,7 @@ def test_the_nights_view_is_the_owner_approved_design():
     # a 404 is "not judged"; a folder this page cannot reach is "unavailable here" — never collapsed
     assert "r.status===404" in html and "'unavailable here'" in html and "'not judged'" in html
     # the CPAP's EDF carries no coverage: it reads RECORDED, never a coverage it was not measured to have
-    assert "v.coverage==null) return v.hours ? 'rec' : 'unk'" in html
+    assert "v.coverage==null) return v.hours || v.break_s>0 ? 'rec' : 'unk'" in html
 
 
 def test_a_night_row_LISTS_EACH_RECORDING_with_its_own_start_and_end():
@@ -1413,6 +1418,7 @@ def test_every_drawer_chip_carries_the_device_it_sits_under():
             _extract_fn(html, "nDevFiles", "\nfunction nHas"),
             _extract_fn(html, "nHas", "\n/* The device's state"),
             _NDEV,
+            _extract_fn(html, "nDur", "\nfunction nLost"),
             _extract_fn(html, "nDrawer", "\nfunction renderNights"),
         ]
     )
@@ -1517,40 +1523,50 @@ def test_a_coverage_figure_over_ONE_of_several_primary_files_says_which_on_BOTH_
 
 
 def test_the_pieces_of_a_device_and_the_time_between_them_reach_both_texts():
-    """Kestrel #30320: the cell says how many pieces the hours add and how long the gaps are. It EXECUTES the
-    shipped functions. The `1 of N files` text stays for the files of a second device alone."""
+    """Kestrel #30320, Tern #30325 and #30327. It EXECUTES the shipped functions: the texts, the grade and the
+    refusals. The `1 of N files` text stays for the files of a second device alone."""
     import json
     import subprocess
 
     node = _node_or_skip()
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     html = open(os.path.join(here, "monitor.html"), encoding="utf-8").read()
-    src = _extract_fn(html, "nPieces", "\nfunction nLost")
+    src = "const nHas = () => true, nIsErr = () => false;\n" + _extract_fn(html, "nCls", "\nfunction nLost")
     cells = [
-        {"pieces": 3, "between_s": 240.0, "primaries": 3},
-        {"pieces": 2, "between_s": 59.0, "primaries": 2},
-        {"pieces": 2, "between_s": 60.0, "primaries": 3},
-        {"pieces": 2, "between_s": 5400.0, "primaries": 2},
-        {"pieces": 2, "between_s": None, "primaries": 2},
-        {"pieces": 1, "between_s": 0.0, "primaries": 1},
-        {"pieces": None, "between_s": None, "primaries": 3},
-        None,
+        {"pieces": 3, "between_s": 240.0, "break_s": 0.0, "primaries": 3, "coverage": 0.97},
+        {"pieces": 2, "between_s": 59.4, "break_s": 0.0, "primaries": 2, "coverage": 0.7},
+        {"pieces": 2, "between_s": 59.5, "break_s": 0.0, "primaries": 3, "coverage": 0.1},
+        {"pieces": 3, "between_s": 240.0, "break_s": 10200.0, "primaries": 3, "coverage": 0.99},
+        {"pieces": 2, "between_s": 0.0, "break_s": 7200.0, "primaries": 2, "coverage": 0.1},
+        {"pieces": 1, "between_s": None, "break_s": 3600.0, "primaries": 1, "coverage": None, "hours": 0.0},
+        {"pieces": 1, "between_s": None, "break_s": 0.0, "primaries": 1, "coverage": 1.0},
+        {"pieces": 3, "between_s": None, "break_s": None, "primaries": 3, "coverage": None, "hours": 1.5},
+        {"primaries": 3, "coverage": None},
     ]
-    prog = f"{src}\nconsole.log(JSON.stringify({json.dumps(cells)}.map(v => [nPieces(v), nOneOf(v)])));"
+    for c, why in ((cells[7], "piece-unread"), (cells[8], "pieces-overlap")):
+        c["reason"] = why
+    prog = (
+        f"{src}\nconsole.log(JSON.stringify({json.dumps(cells)}.map(v => "
+        "[nPieces(v), nOneOf(v), nCls({X: v}, {node: 'X'}), nWhy(v, 0), nAtLeast(v)])"
+        ".concat([[nPieces(null), nOneOf(null), '', nWhy(null, 1), nAtLeast(null)]])));"
+    )
     r = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == [
-        ["3 pieces · 4 min between them", ""],
-        ["2 pieces · 59 s between them", ""],
-        ["2 pieces · 1 min between them", " · 2 of 3 files"],
-        ["2 pieces · 1.5 h between them", ""],
-        ["2 pieces", ""],
-        ["", ""],
-        ["", " · 1 of 3 files"],
-        ["", ""],
+        ["3 pieces · 4 min between them", "", "ok", "", ""],
+        ["2 pieces · 59 s between them", "", "part", "", ""],
+        ["2 pieces · 1 min between them", " · 2 of 3 files", "low", "", ""],
+        ["3 pieces · 4 min between them · a break of 2 h 50 min", "", "rec", "", ""],
+        ["2 pieces · a break of 2 h", "", "rec", "", ""],
+        ["one piece · a break of 1 h", "", "rec", "", ""],
+        ["one piece", "", "ok", "", ""],
+        ["3 pieces", "", "rec", "a piece has no readable time", "at least "],
+        ["", " · 1 of 3 files", "unk", "pieces overlap", ""],
+        ["", "", "", "", ""],
     ]
     for fn, end in (("nDevCell", "\nfunction nFusCell"), ("nDrawer", "\nfunction renderNights")):
-        assert "nPieces(v)" in _extract_fn(html, fn, end), (fn, "the count does not reach this text")
+        body = _extract_fn(html, fn, end)
+        assert "nPieces(v)" in body and "nWhy(v" in body and "nAtLeast(v)" in body, (fn, "a text is not used here")
 
 
 def test_no_nights_text_calls_the_coverage_figure_the_NIGHTS():
@@ -1625,6 +1641,7 @@ def test_a_device_column_on_the_fused_tab_reads_not_recorded_without_its_file():
             _extract_fn(html, "nCls", "\n/* NOT WORN"),
             _extract_fn(html, "nDevCell", "\nfunction nFusCell"),
             _extract_fn(html, "nFusCell", "\n/* ── SOLID NIGHT"),
+            _extract_fn(html, "nDur", "\nfunction nLost"),
             _extract_fn(html, "nDrawer", "\nfunction renderNights"),
         ]
     )
