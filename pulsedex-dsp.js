@@ -3298,6 +3298,24 @@
   </svg>`;
   }
 
+  /* THE SPECTRUM OF ONE WINDOW, for a graph across the night. `w` is the answer of `lombScargle` that
+     the night medians read, so no number here is new. A window outside those medians shows no band and
+     no ratio, and names its reason. The breathing rate has its own reason, because a window can hold
+     bands and no peak. */
+  function pdWindowSpectrum(tMin, w) {
+    const ok = w.lfhf != null && isFinite(w.lfhf),
+      rate = ok && w.respRate != null && w.respRate > 0;
+    return {
+      tMin,
+      lf: ok ? w.lf : null,
+      hf: ok ? w.hf : null,
+      lfhf: ok ? w.lfhf : null,
+      respRate: rate ? w.respRate : null,
+      reason: ok ? null : w.specReason || 'no-hf-power',
+      respReason: rate ? null : (ok && w.hfPeakReason) || w.specReason || 'no-hf-power'
+    };
+  }
+
   /* D5 — THE NIGHT MEDIANS READ THE WINDOWS THAT HOLD AN rMSSD, AND NO OTHER. A window where a
      premature beat stands beside every difference has `rmssd: null` and keeps its SDNN. Both roads
      gave the whole column to `medianOf`, whose sort ranks null as 0. Measured on a made-up night with
@@ -3331,14 +3349,19 @@
   function pdTrendSeries(r) {
     if (!r || !Array.isArray(r.windows)) return null;
     const rows = [];
-    for (const w of r.windows) rows.push({ tMin: w.tMin, reason: null, rmssd: w.rmssd, hr: w.hr });
+    const none = { lf: null, hf: null, lfhf: null, respRate: null };
+    const spec = new Map((r.windowSpectra || []).map((s) => [s.tMin, s]));
+    for (const w of r.windows) {
+      const s = spec.get(w.tMin) || none;
+      rows.push({ tMin: w.tMin, reason: null, rmssd: w.rmssd, hr: w.hr, lf: s.lf, hf: s.hf, lfhf: s.lfhf, respRate: s.respRate });
+    }
     const byReason = {};
     let refused = 0;
     for (const k of ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows']) {
       const list = Array.isArray(r[k]) ? r[k] : [];
       for (const w of list) {
         if (!w || w.tMin == null || !isFinite(w.tMin) || !w.reason) continue;
-        rows.push({ tMin: w.tMin, reason: String(w.reason), rmssd: null, hr: null });
+        rows.push({ tMin: w.tMin, reason: String(w.reason), rmssd: null, hr: null, ...none });
         byReason[w.reason] = (byReason[w.reason] || 0) + 1; // absence-ok: a tally starts at zero
         refused++;
       }
@@ -3878,6 +3901,7 @@
       repTMin = null,
       rmssdWindows = null,
       winSpec = null;
+    const winSpectra = [];
     /* THE TRIPWIRE RUNS ON THE STAMPS THE FRAME CARRIES, every input path included. A bare interval
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
     const _seamScan = _drop.scan;
@@ -3928,8 +3952,9 @@
            `tp 0`, `hf 0` beside `lfhf 75.556`. A window whose spectrum refused now carries `null`
            bands and no ratio, so one test governs both, and `specWindows` publishes how many
            windows the medians summarise. */
-        for (const seg of win.segs) {
+        for (const [i, seg] of win.segs.entries()) {
           const w = lombScargle(seg, 256);
+          winSpectra.push(pdWindowSpectrum(win.wins[i].tMin, w));
           if (!(w.lfhf != null && isFinite(w.lfhf))) continue; // the admission test for BOTH the bands and the ratio
           sh.push(w.hf);
           sl.push(w.lf);
@@ -4130,6 +4155,7 @@
       blockerColumnAbsent: f.blockerColumnAbsent != null ? f.blockerColumnAbsent : null,
       nCellUnread: f.nCellUnread != null ? f.nCellUnread : null,
       windows: win ? win.wins : null,
+      windowSpectra: winSpectra.length && !_specRefuses ? winSpectra : null,
       meanRR: +meanRR.toFixed(1),
       hr,
       /* ∅ null, with the reason NAMED beside them — an absent HRV figure a reader cannot explain is
@@ -4687,12 +4713,16 @@
        opts.kernel     — the DexKernel namespace | null
        opts.provenance — GangliorProvenance.stamp() | null   (key always present)
        opts.generated  — ISO string (defaults to now at call time)
-     ONE recording returns that recording's own object UNCHANGED, which is what the app shipped;
+     ONE recording returns that recording's own object, less `windowSpectra`: those rows serve the graphs of the page only;
      an empty list returns null, because there is no recording to describe. Field ORDER matches
      the app's historical payload byte-for-byte. */
   function pdBuildSummaryExport(list, opts) {
     opts = opts || {};
-    const recs = Array.isArray(list) ? list : [];
+    const recs = (Array.isArray(list) ? list : []).map((r) => {
+      if (!r || !('windowSpectra' in r)) return r;
+      const { windowSpectra, ...rest } = r;
+      return rest;
+    });
     if (recs.length === 0) return null;
     if (recs.length === 1) return recs[0];
     const generated = opts.generated || new Date().toISOString();
@@ -4771,6 +4801,7 @@
     nn50c,
     sdsd,
     pdWindowMedians,
+    pdWindowSpectrum,
     pdMedianShare,
     _pdPairs,
     _pdBreakMask,

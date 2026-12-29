@@ -27,6 +27,7 @@ const {
   pdPrematureBreak,
   pdDiffCensus,
   pdWindowMedians,
+  pdWindowSpectrum,
   _pdMadeMask,
   _pdRemovedCount,
   mxdmn,
@@ -995,6 +996,7 @@ function calculate() {
     repSeg = _hv,
     repTMin = null,
     winSpec = null;
+  const winSpectra = [];
   // The two causes that refuse a figure drawn from ALL windows. An `ectopic-run` keeps the windows it left.
   const _pdDiscont = _drop.discontinuous === true,
     _pdNoMedian = _pdZeroVar || _pdDiscont;
@@ -1057,8 +1059,9 @@ function calculate() {
          `tp 0`, `hf 0` beside `lfhf 75.556`. A window whose spectrum refused now carries `null`
          bands and no ratio, so one test governs both, and `specWindows` publishes how many
          windows the medians summarise. */
-      for (const seg of win.segs) {
+      for (const [i, seg] of win.segs.entries()) {
         const w = lombScargle(seg, 256);
+        winSpectra.push(pdWindowSpectrum(win.wins[i].tMin, w));
         if (!(w.lfhf != null && isFinite(w.lfhf))) continue; // the admission test for BOTH the bands and the ratio
         sh.push(w.hf);
         sl.push(w.lf);
@@ -1316,6 +1319,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     health,
     nWindows: win ? win.wins.length : 0,
     windows: win ? win.wins : null,
+    windowSpectra: winSpectra.length && !_specRefuses ? winSpectra : null,
     sdann,
     sdnnIdx,
     /* THE SEAM CHANNEL for `pdBuildNodeExport`, which publishes it unconditionally — without this the

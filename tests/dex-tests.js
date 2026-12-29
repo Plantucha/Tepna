@@ -86290,6 +86290,64 @@
           { read: 15, of: 36 }
         ])
       );
+      // ── the spectrum of each window: the medians of the kept rows ARE the numbers of the night
+      var med = function (r, k) {
+        var v = r.windowSpectra
+          .map(function (w) {
+            return w[k];
+          })
+          .filter(function (x) {
+            return x !== null;
+          })
+          .sort(function (x, y) {
+            return x - y;
+          });
+        return v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+      };
+      var beats = [];
+      for (var bi = 0; bi < 24 * 375; bi++) beats.push(bi >= 3750 && bi < 7500 ? 800 : Math.round(800 + (15 + bi / 500) * Math.sin(bi * 1.3) + 25 * Math.sin(bi * 0.5)));
+      var part = B.pdComputeResult({ intervals: beats }),
+        held = part.windowSpectra.filter(function (w) {
+          return w.lfhf !== null;
+        });
+      T.ok('CONTROL · the made-up night has windows with a spectrum and flat windows', held.length >= 10 && part.windowSpectra.length - held.length >= 5, J([held.length, part.windowSpectra.length]));
+      T.eq('each window has one spectrum row, at its own minute', J(part.windowSpectra.map((w) => w.tMin)), J(part.windows.map((w) => w.tMin)));
+      T.eq(
+        'the medians of the kept rows are LF, HF and LF/HF of the night',
+        J([Math.round(med(part, 'lf')), Math.round(med(part, 'hf')), +med(part, 'lfhf').toFixed(3), held.length]),
+        J([part.lf, part.hf, part.lfhf, part.specWindows])
+      );
+      T.ok(
+        'a flat window has four absent values and its reasons, and never a 0',
+        part.windowSpectra.filter((w) => w.lfhf === null).every((w) => w.lf === null && w.hf === null && w.respRate === null && w.reason === 'below-variance-floor' && w.respReason !== null),
+        J(part.windowSpectra.find((w) => w.lfhf === null))
+      );
+      T.ok(
+        '…and a kept window names no reason',
+        held.every((w) => w.reason === null && (w.respRate === null) === (w.respReason !== null)),
+        J(held[0])
+      );
+      T.eq(
+        'bands with no peak keep the bands, and the breathing rate names its own reason',
+        J(B.pdWindowSpectrum(5, { lf: 10, hf: 5, lfhf: 2, respRate: 0, hfPeakReason: 'edge', specReason: null })),
+        J({ tMin: 5, lf: 10, hf: 5, lfhf: 2, respRate: null, reason: null, respReason: 'edge' })
+      );
+      var tr = B.pdTrendSeries(Object.assign({}, part, { shortWindows: [{ tMin: 52.5, reason: 'short-window' }] }));
+      T.eq(
+        'the trend carries the spectrum, and a refused window breaks the line there',
+        J([tr.rows.length, tr.rows.find((w) => w.tMin === 52.5).lf, tr.rows[0].lf === part.windowSpectra[0].lf]),
+        J([part.windows.length + 1, null, true])
+      );
+      T.ok(
+        'no export carries the new rows',
+        part.windowSpectra.length > 0 && (J(B.pdBuildNodeExport(part)) + J(env.PulseDex.buildSummaryExport([part])) + J(env.PulseDex.buildSummaryExport([part, part]))).indexOf('windowSpectra') < 0,
+        'windowSpectra stands in the export'
+      );
+      T.ok(
+        'the page road keeps the same rows',
+        /winSpectra\.push\(pdWindowSpectrum\(win\.wins\[i\]\.tMin, w\)\);/.test((env.sources || {})['pulsedex-app.js'] || '') || !(env.sources || {})['pulsedex-app.js'],
+        'pulsedex-app.js does not keep the spectrum of a window'
+      );
       // a flat record refuses its medians, so it has no share of windows to state
       var flat = B.pdComputeResult({ intervals: new Array(36 * 375).fill(800) });
       T.eq('a flat record with 5-min windows refuses the medians, and states no share', J([flat.windows.length >= 3, flat.lnrmssd, flat.rmssdWindows, B.pdMedianShare(flat)]), '[true,null,null,""]');
