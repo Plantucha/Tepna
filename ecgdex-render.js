@@ -1456,7 +1456,9 @@ window.evBadge = evBadge;
     const xstep = (xmx - xmn) / 5;
     if (!opts.xt) for (let i = 0; i <= 5; i++) xt.push(xmn + i * xstep);
     const med = opts.med;
-    const marks = (opts.marks || []).map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="${C.red}" stroke-width="1" opacity=".5"/>`).join('');
+    const marks = (opts.marks || [])
+      .map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="var(--surge,${C.purple})" stroke-width="1" opacity=".5"/>`)
+      .join('');
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
     const hatch = holes.map((o) => hatchRect(gid, sx(Math.max(xmn, o.a)), sx(Math.min(xmx, o.b)), P.t, H - P.b)).join('');
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"${opts.xt ? '' : ` data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}"`} style="width:100%;height:auto">

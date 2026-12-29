@@ -253,7 +253,15 @@ body.has-data .main-content { padding-top: 14px; }
 .ov-meter { position: absolute; right: 16px; top: 36px; width: 7px; height: 24px; border-radius: 4px; background: var(--surface3); overflow: hidden; display: flex; align-items: flex-end; }
 .ov-meter i { width: 100%; background: var(--green); }
 /* ── The timeline of the night (ecgdex-night-render.js) ── */
-#nightTl { margin: 0 0 12px; padding: 12px 14px; }
+#nightTl, #slNight { margin: 0 0 12px; padding: 12px 14px; }
+#slNight .card-h { margin-bottom: 26px; }
+/* The third card of the page takes both columns: the strip on the left and its totals on the right. */
+@media (min-width: 1100px) {
+  #hypnoCard { grid-column: 1 / -1; display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; }
+  #hypnoCard[style*="none"] { display: none !important; }
+  #hypnoCard > .card-h { grid-column: 1 / -1; }
+  #hypnoCard > .sleep-stats { flex-direction: column; align-content: start; gap: 14px; }
+}
 .tl-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 26px; }
 .tl-how { flex: 1 1 300px; margin: 0; color: var(--text3); font-size: 12px; line-height: 1.4; }
 .tl-tools, .tl-g { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -283,6 +291,10 @@ a.tl-name:hover { color: var(--text); }
 .tl-plot { position: relative; height: var(--h, 24px); margin: 4px 0; overflow: hidden; cursor: ew-resize; touch-action: pan-y; user-select: none; --c: var(--teal); }
 .tl-plot.c-blue { --c: var(--blue); }
 .tl-plot.c-purple { --c: var(--purple); }
+/* One color for a heart-rate surge: the lane, the ticks in the charts and the legend read it here. */
+body { --surge: var(--purple); }
+.tl-plot.c-surge { --c: var(--surge); }
+.tl-bar.surge.key { position: static; display: inline-block; width: 3px; height: 11px; margin-right: 6px; vertical-align: -1px; background: var(--surge); }
 .tl-plot svg { display: block; width: 100%; height: 100%; }
 .tl-plot .l { fill: none; stroke: var(--c); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .tl-plot .a { fill: var(--c); fill-opacity: .13; }
