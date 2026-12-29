@@ -1267,10 +1267,10 @@
     const bp = bandpass(int16, fs),
       peaks = detectPeaks(int16, bp, fs),
       wave = mainWaveDirection(int16, peaks, fs);
-    if (!wave.turnedOver) return { bp, peaks, wave };
+    if (!wave.turnedOver) return { bp, peaks, wave, samples: int16 };
     const copy = oppositeSamples(int16),
       bpCopy = bandpass(copy, fs);
-    return { bp: bpCopy, peaks: detectPeaks(copy, bpCopy, fs), wave };
+    return { bp: bpCopy, peaks: detectPeaks(copy, bpCopy, fs), wave, samples: copy };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -1288,8 +1288,9 @@
           EC_RP_MATCH_R there and the lag exceeds EC_RP_LAG_MS — this repairs the jump between the two
           side lobes of an inverted lead without choosing a polarity, which the shape cannot give: the
           band-pass is linear, so an inverted lead of shape X IS an upright lead of shape −X;
-       3. else, a beat whose negative lobe in ±100 ms of its detection is more than EC_RP_OPP_MARGIN
-          times its positive lobe takes the negative extremum.
+       3. else, a beat takes the negative extremum in ±100 ms of its detection when the samples before the
+          band-pass reach further down than up there (`_rpPointsDown`). A call without the samples asks
+          instead if the negative lobe of `bp` is more than EC_RP_OPP_MARGIN times the positive one.
      Limits fixed by Tern #23093 before the count; on made-up ECG no noise level placed more beats
      >15 ms off than the first pass alone. Known limit: an upright bigeminy at no noise — the median
      beat is a mix that both shapes match — keeps the first-pass places. */
@@ -1349,7 +1350,20 @@
     }
     return x / Math.sqrt(y * z || 1);
   }
-  function refinePeaks(bp, peaks, fs) {
+  /* The band-pass can make a deep and wide second wave larger than the main wave of a PVC, so the lobes of `bp` name
+     the wrong wave, up to 110 ms late: the second wave of an upright PVC (Tern #31158) and the side wave of an
+     inverted one (Tern #31212). The samples before the filter still show which wave is larger. The
+     median comes from twice the window: a wide PVC fills ±100 ms, and the median of that part lies on the wave. */
+  function _rpPointsDown(samples, c, h) {
+    const part = (w) => Float64Array.from(samples.slice(Math.max(0, c - w), Math.min(samples.length, c + w + 1))).sort(),
+      near = part(h),
+      m = median(part(2 * h));
+    return m - near[0] > near[near.length - 1] - m;
+  }
+  /** @param {ArrayLike<number>} bp @param {ArrayLike<number>} peaks @param {number} fs
+      @param {Int16Array|Float32Array|Float64Array} [samples] the samples that gave `bp`, with the same sign (`detectOriented().samples`);
+        without them rule 3 reads the filtered signal alone */
+  function refinePeaks(bp, peaks, fs, samples) {
     const n = peaks.length;
     const times = new Float64Array(n);
     const refIdx = new Float64Array(n);
@@ -1392,7 +1406,7 @@
         const c = peaks[k],
           neg = _rpExt(bp, c - h, c + h, -1),
           pos = _rpExt(bp, c - h, c + h, 1);
-        if (neg[1] > EC_RP_OPP_MARGIN * pos[1]) refIdx[k] = _rpVertex(bp, neg[0]);
+        if (samples ? _rpPointsDown(samples, c, h) : neg[1] > EC_RP_OPP_MARGIN * pos[1]) refIdx[k] = _rpVertex(bp, neg[0]);
       }
     }
     for (let k = 0; k < n; k++) times[k] = refIdx[k] / fs;
@@ -5201,12 +5215,12 @@
     /* The record's second at which `int16[0]` stands. An uncut record opens at its own second 0. */
     const _axisBaseSec = rec.indexBaseSec > 0 ? rec.indexBaseSec : 0;
     prog(8, 'Band-passing 5–15 Hz…');
-    const { bp, peaks, wave: mainWave } = detectOriented(int16, fs);
+    const { bp, peaks, wave: mainWave, samples: oriented } = detectOriented(int16, fs);
     prog(20, 'Pan-Tompkins R-peak detection…');
     if (peaks.length < 12) throw new Error('Too few R-peaks detected — signal may be flat or not ECG.');
     const peaksB = detectPeaksB(bp, fs);
     prog(34, 'Sub-sample peak refinement…');
-    const { times, refIdx } = refinePeaks(bp, peaks, fs);
+    const { times, refIdx } = refinePeaks(bp, peaks, fs, oriented);
     /* ── THE BEAT CLOCK RIDES THE DEVICE COUNTER WHERE THERE IS ONE ─────────────────────────────────
        `refinePeaks` returns `idx / fs`: one mean rate spent as a position. The file's own ns counter
        records where each sample actually sat, and `parseECG` now exposes it as `devMsAt` (see the
