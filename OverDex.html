@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="339835d31a3a" data-compute-hash="41f9ef545a38"><head>
+<html lang="en" data-manifest-hash="7c1297d541c8" data-compute-hash="7ffd7a1d0927"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+0EnL+YKRC/Mjy9AxNoDemb+c6yh4IjpnEx2hCHwAcw=' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-COD77TTgtPBiKLz7MZ2jem8rk+MGSmrHGGpHH4fpjg0=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-TzpQ6bUkPAmAhwyIMyAV3V9uFZP1TWOEyMEAoCCXOls=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W+hhiPYugug9IRXU7D6XogR0h/mNqDPULkpMCVVCUN0=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cOS/NvqXscCj19X45Te7QMmV3lxzM9/TGtBeFa9KNaU=' 'sha256-duPWRzGvu0LUnaE53A4OBAW9lXOJjWbIKr+kLGzr8nw=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jDbc9vOv1gwFfGxh8lMOtuH1Cw78Vx6T70GhReteAxE=' 'sha256-jFA3RNbniFSgc3i0tq60K5VEY2bHRvSlURL90DT8TCM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-o/rN3jB1zPiE4WdMb4Zfh28lfZfbFIxjIU5q35/+9T8=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-zifZVUtwqt8zYR6EbAQnbk5n4kcyrsFSgtdVrHKziu8=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+0EnL+YKRC/Mjy9AxNoDemb+c6yh4IjpnEx2hCHwAcw=' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-2xljq5ahdVsgPBxgZGB6f4yVkiQ/AZ0MLzCCmVVWYkk=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-COD77TTgtPBiKLz7MZ2jem8rk+MGSmrHGGpHH4fpjg0=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-TzpQ6bUkPAmAhwyIMyAV3V9uFZP1TWOEyMEAoCCXOls=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W+hhiPYugug9IRXU7D6XogR0h/mNqDPULkpMCVVCUN0=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cOS/NvqXscCj19X45Te7QMmV3lxzM9/TGtBeFa9KNaU=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jDbc9vOv1gwFfGxh8lMOtuH1Cw78Vx6T70GhReteAxE=' 'sha256-jFA3RNbniFSgc3i0tq60K5VEY2bHRvSlURL90DT8TCM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-o/rN3jB1zPiE4WdMb4Zfh28lfZfbFIxjIU5q35/+9T8=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-uuDJhq2P9VzatQV16Kt33CaAjkL2F9j/hE+PBA5oG8w=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-zifZVUtwqt8zYR6EbAQnbk5n4kcyrsFSgtdVrHKziu8=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -21554,6 +21554,11 @@ window.IntegratorDSP = {
     return null; // unknown device: no slot is guessed (MotionDex reads it as the wrist/arm ACC)
   }
 
+  // Does the file name say Polar? A bare `_ACC` name with an `[mg]` column still routes here, and it names no maker.
+  function namesPolar(name) {
+    return /polar|verity|h10/i.test(name);
+  }
+
   function parserOf(ctx) {
     if (ctx && typeof ctx.parseSensorXYZ === 'function') return ctx.parseSensorXYZ;
     var M = root.MotionDex;
@@ -21589,12 +21594,16 @@ window.IntegratorDSP = {
     signalType: 'acc',
     vendor: VENDOR,
     device: 'H10 / Verity Sense',
+    // The maker of THIS file, for the route list: null when the name does not say.
+    vendorOf: function (file) {
+      return namesPolar(((file && file.name) || '') + '') ? VENDOR : null;
+    },
     detect: function (file, headText) {
       var name = ((file && file.name) || '') + '';
       var head = headText || '';
       // the ACC stream only: the validity sidecar and the other IMU streams are companions, never primaries.
       if (!/_ACC\b|_ACC\./i.test(name) || /_ACCRUNS|_ACCRAW/i.test(name)) return 0;
-      var polar = /polar|verity|h10/i.test(name);
+      var polar = namesPolar(name);
       var mg = /\[\s*mg\s*\]|X\s*\[mg\]/i.test(head);
       if (polar && mg) return 0.97;
       if (polar) return 0.85;
@@ -21603,14 +21612,16 @@ window.IntegratorDSP = {
     parse: function (text, ctx) {
       ctx = ctx || {};
       var name = (ctx.files && ctx.files[0]) || '';
-      var site = siteOf(name);
+      var site = siteOf(name),
+        known = namesPolar(name);
       var prov = {
         adapter: 'polar-acc',
-        vendor: VENDOR,
-        device: site === 'chest' ? 'H10' : site === 'arm' ? 'Verity Sense' : 'Polar',
+        vendor: known ? VENDOR : null,
+        device: !known ? null : site === 'chest' ? 'H10' : site === 'arm' ? 'Verity Sense' : 'Polar',
         files: ctx.files || null,
         warnings: /** @type {string[]} */ ([])
       };
+      if (!known) prov.warnings.push('the file name does not say which device made it, so the vendor and the device are unknown');
       var parse = parserOf(ctx);
       if (!parse) return root.SignalFrame.toSignalFrame('acc', { usable: false, reason: 'polar-acc: no parseSensorXYZ in scope (co-load motiondex-dsp.js)' }, prov);
       var comp = ctx.companions && typeof ctx.companions === 'object' ? ctx.companions : {};
@@ -57426,10 +57437,9 @@ __exports.GlucoDex = window.GlucoDex;
      `tools/cvhr-gap-edge.mjs`: 3 of 51 cases disagreed by one event — a 20-25 s hole with a rate
      step across it stamps an event on a second the hole itself spans, which ECGDex dropped and this
      node kept. Absent, nothing is excluded and the function behaves exactly as before. */
-  /* ── §∅ · THE MASK THE DETECTOR RAN ON, PUBLISHED AS RUN LENGTHS ───────────────────────────────
-     Residue `2026-10-19-the-cvhr-gap-mask-does-not-leave-the-node`. `cvhrFromNN` takes `spansGap`
-     and skips an event on a second a gap spans, so a consumer that recomputes the detector needs
-     that exact mask. `analyze` published a COUNT (`quality.nGapSpanIntervals`) and kept the mask
+  /* ── §∅ · THE MASK OF THE KEPT INTERVALS THAT SPAN A GAP, PUBLISHED AS RUN LENGTHS ─────────────
+     Residue `2026-10-19-the-cvhr-gap-mask-does-not-leave-the-node`. The surge search ran on this mask
+     until 2026-12-28. It reads `surgeHoles` now, and the statistics still read this one. `analyze` published a COUNT (`quality.nGapSpanIntervals`) and kept the mask
      internal, so an outside recomputation rebuilt the time-gap half from the BEAT axis with a
      `> GAP_S` rule and could not recover the bridged half at all. Measured 2026-10-19 by
      `tools/cvhr-edge-widen.mjs`: 68 of 418 eligible streams refused, because the recomputed event
@@ -57473,6 +57483,20 @@ __exports.GlucoDex = window.GlucoDex;
     }
     return mask;
   }
+  /* ── WHICH STRETCH IS A HOLE FOR THE SURGE SEARCH (board #30138, #30139) ────────────────────────
+     The search walks the KEPT intervals. `correctRR` drops the interval that spans a hole, so a mask
+     projected from the input intervals lost the mark of each such hole, and the search counted surges
+     beside it. The rule is the rule of ECGDex `surgeHoles`: a stretch of more than PPG_CVHR_GAP_S with
+     no kept beat is a hole, whatever the cause was. The search holds one interval through it, so it
+     cannot see a surge there. Entry 0 is the stretch before the first kept beat. A shorter gap is no
+     hole here. It stays in `spansGapRuns`, which the beat-to-beat statistics read.
+     A consumer that runs the detector again takes this mask from `tt`. */
+  const PPG_CVHR_GAP_S = 10; // the `GAP_S` of ECGDex; `analyze` counts the observed seconds with it too
+  function surgeHoles(tt) {
+    const mask = new Uint8Array(tt.length);
+    for (let k = 0; k < tt.length; k++) if (tt[k] - (k ? tt[k - 1] : 0) > PPG_CVHR_GAP_S) mask[k] = 1;
+    return mask;
+  }
   const PPG_CVHR_MIN_REC_S = 90 * 60; // the overnight tier of `analyze`, the length the app note and the guide state
   function cvhrFromNN(nn, tt, activeSec, spansGap) {
     const N = nn.length;
@@ -57511,7 +57535,7 @@ __exports.GlucoDex = window.GlucoDex;
        as the ECGDex original, because this is its port.
        `spansGap` is nn-ALIGNED and marks the interval ENDING at beat k: `buildPPI` sets
        nn[k] = footSec[k+1] − footSec[k] and tt[k] = footSec[k+1], and the caller's mask comes from
-       `intervalsSpanningTimeGap`, which indexes that same interval. Second `s` sits between beats j
+       `surgeHoles`, which indexes that same interval. Second `s` sits between beats j
        and j+1, so the entry that describes it is `spansGap[j + 1]`, not `spansGap[j]` — indexing the
        pre-gap beat would mark the dropout COVERED and leave this port inert, which is the trap the
        ECGDex comment names. Both indexings were run against the planted battery. */
@@ -57520,7 +57544,7 @@ __exports.GlucoDex = window.GlucoDex;
     for (let s = 0; s < M; s++) {
       while (j < N - 1 && tt[j + 1] < s) j++;
       hr[s] = 60000 / nn[Math.min(j, N - 1)];
-      covered[s] = spansGap && spansGap[Math.min(j + 1, N - 1)] ? 0 : 1;
+      covered[s] = spansGap && (spansGap[Math.min(j + 1, N - 1)] || (spansGap[0] && s <= tt[0])) ? 0 : 1;
     }
     let coveredSec = 0;
     for (let s = 0; s < M; s++) coveredSec += covered[s];
@@ -61527,11 +61551,7 @@ __exports.GlucoDex = window.GlucoDex;
        is absent from both. */
     const spansOmit = kIdx.map((i) => spansGapIn[i] || spansPinIn[i]);
     const cleanMask = kIdx.map((i) => cleanIn[i]);
-    /* ⚠️ THE CVHR CALL SITS HERE, after `_spansGap`, and that placement is the point of the move.
-       `cvhrFromNN` now takes the gap mask (§4 item 2 treatment (3)), and the mask is only in scope
-       once `spansGapIn` has been projected onto the kept frame above. Nothing between the old site
-       and this one reads `_cvhr` — its first consumer is the export block — so the move is a
-       reordering and not a change of inputs. */
+    /* The surge search takes its mask from the kept beats, never `_spansGap`: see `surgeHoles`. */
     // OXYDEX-PULSE-RESOURCING §Phase 4: whole-record CVHR from the corrected NN series (autonomic
     // apnea correlate). Emitted for every PPG record; the Integrator only corroborates the FINGER one
     // (the O2Ring's own pleth) against ECGDex cardiac CVHR. index = events/hour (0 = none detected).
@@ -61552,7 +61572,6 @@ __exports.GlucoDex = window.GlucoDex;
        POPULATION: those 23 nights pair the H10 against the Verity, which `deriveSiteFromLayout` reads as
        `site: 'wrist'`. The Integrator's `fuseCvhrCorroboration` reads `site: 'finger'`, the ring's own
        pleth, so the sweep measures none of the nights that fusion sees. Neither direction transfers. */
-    const PPG_CVHR_GAP_S = 10;
     let _cvhrActiveSec = 0;
     for (let k = 1; k < corr.tt.length; k++) {
       const _d = corr.tt[k] - corr.tt[k - 1];
@@ -61561,7 +61580,7 @@ __exports.GlucoDex = window.GlucoDex;
     /* Same seam refusal as F10's above. `cvhrFromNN` takes no record, so it cannot see the seam and
        the gate belongs at the caller — it counts apnea-band events per hour of observed recording, and
        an hour that spans a clock discontinuity is not an hour it observed. */
-    const _cvhr = _clockSeam ? { events: [], index: null, reason: 'clock-seam' } : cvhrFromNN(corr.nn, corr.tt, _cvhrActiveSec, _spansGap);
+    const _cvhr = _clockSeam ? { events: [], index: null, reason: 'clock-seam' } : cvhrFromNN(corr.nn, corr.tt, _cvhrActiveSec, surgeHoles(corr.tt));
     /* Pair adjacency in the kept frame: `adj[j]` is false when nn[j-1] and nn[j] were NOT input
        neighbours, i.e. correctRR dropped ≥1 interval between them. Their successive difference then
        spans an unaccepted beat — the very pair the pre-#2333 in-place fill excluded through its own
@@ -62477,11 +62496,10 @@ __exports.GlucoDex = window.GlucoDex;
       sdnnRobustBasis,
       cvhrIndex: _cvhr.index, // §Phase 4 — CVHR events/hour from the finger PPI NN series (autonomic apnea correlate)
       cvhrEvents: _cvhr.events.length,
-      /* The mask `cvhrFromNN` ran on, as `[first, n]` runs over the `nn` index space, so an outside
-         recomputation scores the detector that shipped these numbers rather than one rebuilt from
-         the beat axis. `PPGDSP.maskFromRuns(runs, nn.length)` is the decoder. Published on the
-         refusal paths too: the mask describes the series whether or not the detector consumed it,
-         and `cvhrReason` already names a refusal. */
+      /* The kept intervals that span a gap, as `[first, n]` runs over the `nn` index space. The surge
+         search does not run on it: `PPGDSP.surgeHoles(tt)` gives that mask.
+         `PPGDSP.maskFromRuns(runs, nn.length)` is the decoder. Published on the refusal paths too: the
+         mask describes the series, and `cvhrReason` names a refusal on its own. */
       spansGapRuns: _spansGapRuns,
       /* For the page only, not the export: the kept-frame mark of a gap that a DROPPED interval spanned
          (see `_gapBefore`), and the epoch length, so the charts break their lines at a hole. */
@@ -63368,6 +63386,7 @@ __exports.GlucoDex = window.GlucoDex;
     polarityVote,
     distinctChannelIdx,
     intervalsSpanningTimeGap,
+    surgeHoles,
     hrvShapeViolates,
     gapBeats,
     stepAbsentBeats,
@@ -65087,8 +65106,8 @@ __exports.GlucoDex = window.GlucoDex;
              ECGDex's twin, NO beat is dropped on this value here — the full spine ships and the
              consumer weights it, so a low-c stretch stays visible rather than becoming a silent gap. */
           conf: r.ppiConf && r.ppiConf.length === r.nn.length ? r.ppiConf.slice() : null,
-          /* WHICH INTERVALS STRADDLE A GAP — the mask `cvhrFromNN` ran on, as `[first, n]` runs over
-             THIS series' index space, decoded by `PPGDSP.maskFromRuns(runs, n)`. It travels here, in
+          /* WHICH INTERVALS STRADDLE A GAP — as `[first, n]` runs over THIS series' index
+             space. The surge search takes its own mask from `tSec` (`PPGDSP.surgeHoles`) since 2026-12-28, decoded by `PPGDSP.maskFromRuns(runs, n)`. It travels here, in
              the block that carries the series it indexes, rather than beside `apnea.cvhrEvents`:
              the runs are meaningless without `tSec`/`ms`, and two homes for one index space is how
              an off-by-one gets published.
@@ -83253,7 +83272,7 @@ __exports.ECGDex = window.ECGDex;
     if ((spec.hasData || (refused && spec.series)) && !noEffort) {
       if (spec.coverage != null) rateCov = Math.round(spec.coverage * 1e3) / 1e3;
       else rateCovReason = spec.coverageReason || 'no-recorded-window';
-    } else rateCovReason = noEffort ? 'no-respiratory-effort' : 'no-rate-series';
+    } else rateCovReason = noEffort ? 'no-respiratory-effort' : (refused && spec.reason) || 'no-rate-series'; // the cause that `respRateReason` names
     return {
       hasData: (spec.hasData && outRate != null) || (breaths >= 3 && isFinite(rate)),
       hz: hz,
@@ -83904,6 +83923,119 @@ __exports.ECGDex = window.ECGDex;
        triples at least one second long at the rate of this file. One repeated triple is ordinary at
        rest, and a second of them is a frozen sensor or a repeated radio frame. */
   var MD_SQ_FLAT_SEC = 1;
+  /* THE EXPECTED COUNT WHEN THE SAMPLE RATE CHANGES IN THE FILE. One median step for the whole file
+     expects too few rows in a faster part, and the excess hid a hole: 25 Hz, a hole of 3 minutes and
+     50 Hz gave 33000 rows of 30001 expected, shown as 100 %. So each block of 256 steps has its own step.
+     · The step of a block starts at its 10th percentile. It then moves to the mean of the steps from half to
+       1.5 times itself, until it stays. A block that lost most of its rows at random still holds single
+       steps, so its loss does not read as a slower rate. Host stamps that are not even have short steps that
+       are no rate, and the moves take the answer from there to the middle of the single steps. A mean also
+       reads a stamp grid of whole ms, where a median jumps from 8 to 9.
+     · Within 10 % over all blocks the rate is one rate: the answer is null and the caller keeps its median.
+       The exception is a median of two steps or more, which a file has when it lost over half its rows.
+     · Else a step that is one step of its own block or of a neighbour expects one row. A longer one is a gap,
+       and it expects half its rows at the rate before it and half at the rate after it. A step under half a
+       step expects none: the late stamp before it already expected two.
+     · THE STEPS MUST BE EVEN (Tern #28001). A host stamp can arrive late and keep its order; the next ones
+       then come close together, and the step of the block falls to almost zero. So each step is held against
+       the nearest whole number of block steps, from 1 up. It is even within a fifth of a step and 1 ms. When
+       under 90 % of any block is even, the answer is null and the caller keeps its one median. The block
+       that holds a change of the rate is the exception: it mixes two steps, and the block on each side is even.
+     · A STALL IS NO FASTER RATE. After a radio stall the late rows can arrive together, 1 ms apart. Blocks with
+       a shorter step than the blocks beside them take the step of those blocks when their rows fill their own
+       time at it, within 2 %. A stall can lose rows too (Petrel #28064), and its gap can lie in the block
+       before. So a block takes that step also when its own step is under a tenth of it. A change from 25 to
+       208 Hz is a ratio of 8.3, so it stays a change of the rate. A burst at the
+       start has no block before it, so a hole beside it is held against the longer step (Petrel #28134).
+     · UNEVEN BLOCKS BETWEEN TWO EVEN BLOCKS OF ONE STEP hold no change of the rate. They take that step.
+     LIMITS: a change of the rate in a stream with uneven stamps reads with the one median, so it can hide a
+     hole. A part that lost each second row, with no single step left, looks the same as a slower rate. A hole can
+     fill the time that a faster part then misses at the slow rate. It reads as a stall, and the share keeps
+     the one median: 25 Hz, a hole of 360 s, then 50 Hz for 360 s reads 50 % and not 71 %. */
+  var MD_SQ_BLOCK = 256,
+    MD_SQ_ONE_RATE = 1.1,
+    MD_SQ_PASSES = 30,
+    MD_SQ_EVEN_STEP = 0.2,
+    MD_SQ_EVEN_SEC = 0.001,
+    MD_SQ_EVEN_SHARE = 0.9,
+    MD_SQ_STALL_FILL = 0.02,
+    MD_SQ_STALL_STEP = 0.1;
+  function _mdExpectedByBlock(steps, stepSec) {
+    var nB = Math.floor(steps.length / MD_SQ_BLOCK);
+    if (nB < 2) return null;
+    var level = [],
+      isEven = [],
+      lo = Infinity,
+      hi = 0,
+      b;
+    for (b = 0; b < nB; b++) {
+      var part = steps.slice(b * MD_SQ_BLOCK, b === nB - 1 ? steps.length : (b + 1) * MD_SQ_BLOCK).sort();
+      var step = part[Math.floor(part.length / 10)];
+      for (var pass = 0; pass < MD_SQ_PASSES; pass++) {
+        var sum = 0,
+          k = 0;
+        for (var j = 0; j < part.length; j++)
+          if (part[j] >= 0.5 * step && part[j] <= 1.5 * step) {
+            sum += part[j];
+            k++;
+          }
+        if (sum / k === step) break;
+        step = sum / k;
+      }
+      var even = 0,
+        within = MD_SQ_EVEN_STEP * step + Math.min(MD_SQ_EVEN_SEC, MD_SQ_EVEN_STEP * step);
+      for (j = 0; j < part.length; j++) if (Math.abs(part[j] - Math.max(1, Math.round(part[j] / step)) * step) <= within) even++;
+      isEven.push(even >= MD_SQ_EVEN_SHARE * part.length);
+      level.push(step);
+    }
+    for (b = 1; b < nB; b++) {
+      if (level[b] * MD_SQ_ONE_RATE >= level[b - 1]) continue;
+      var beside = level[b - 1],
+        end = b;
+      while (end < nB && level[end] * MD_SQ_ONE_RATE < beside) end++;
+      var from = b * MD_SQ_BLOCK,
+        to = end === nB ? steps.length : end * MD_SQ_BLOCK,
+        time = 0;
+      for (var m = from; m < to; m++) time += steps[m];
+      var full = Math.abs(time / beside - (to - from)) <= MD_SQ_STALL_FILL * (to - from);
+      for (var f = b; f < end; f++)
+        if (full || level[f] < MD_SQ_STALL_STEP * beside) {
+          level[f] = beside;
+          isEven[f] = true;
+        }
+      b = end;
+    }
+    for (b = 1; b < nB; b++) {
+      if (isEven[b] || !isEven[b - 1]) continue;
+      var next = b;
+      while (next < nB && !isEven[next]) next++;
+      if (next < nB && Math.max(level[b - 1], level[next]) <= MD_SQ_ONE_RATE * Math.min(level[b - 1], level[next]))
+        for (; b < next; b++) {
+          level[b] = level[b - 1];
+          isEven[b] = true;
+        }
+    }
+    for (b = 0; b < nB; b++) {
+      if (level[b] < lo) lo = level[b];
+      if (level[b] > hi) hi = level[b];
+    }
+    if (hi <= MD_SQ_ONE_RATE * lo && stepSec < 1.5 * hi) return null;
+    for (b = 0; b < nB; b++) {
+      if (isEven[b]) continue;
+      if (!(b > 0 && b < nB - 1 && isEven[b - 1] && isEven[b + 1])) return null;
+    }
+    var expected = 1;
+    for (var i = 0; i < steps.length; i++) {
+      b = Math.min(nB - 1, Math.floor(i / MD_SQ_BLOCK));
+      var d = steps[i],
+        before = level[Math.max(0, b - 1)],
+        after = level[Math.min(nB - 1, b + 1)];
+      if (before < MD_SQ_STALL_STEP * after) before = after;
+      if (d >= 1.5 * Math.max(level[b], before, after)) expected += Math.round((d / before + d / after) / 2);
+      else if (d >= 0.5 * Math.min(level[b], before, after)) expected++;
+    }
+    return { expected: Math.round(expected), stepLoSec: lo, stepHiSec: hi };
+  }
   function mdSqStream(rows, t0Ms) {
     if (!rows || !rows.length) return null;
     var base = streamBaseMs(rows),
@@ -83927,8 +84059,10 @@ __exports.ECGDex = window.ECGDex;
       } else if (t < prev) backwards = true;
       prev = t;
     }
-    var sorted = steps.subarray(0, nSteps).sort();
+    var whole = !backwards && !_counterLost(rows);
+    var sorted = steps.slice(0, nSteps).sort();
     var stepSec = nSteps ? sorted[nSteps >> 1] : null;
+    var byBlock = whole && stepSec ? _mdExpectedByBlock(steps.subarray(0, nSteps), stepSec) : null;
     var flatMin = stepSec ? Math.max(2, Math.ceil(MD_SQ_FLAT_SEC / stepSec - 1e-6)) : null;
     var flatSamples = 0,
       flatRuns = 0,
@@ -83953,8 +84087,9 @@ __exports.ECGDex = window.ECGDex;
       samples: n,
       stamps: stamps,
       stepSec: stepSec,
-      spanSec: first != null && !backwards && !_counterLost(rows) ? prev - first : null,
-      expected: stepSec && !backwards && !_counterLost(rows) ? Math.round((prev - first) / stepSec) + 1 : null,
+      spanSec: first != null && whole ? prev - first : null,
+      expected: byBlock ? byBlock.expected : stepSec && whole ? Math.round((prev - first) / stepSec) + 1 : null,
+      stepRangeSec: byBlock ? { lo: byBlock.stepLoSec, hi: byBlock.stepHiSec } : null,
       backwards: backwards,
       counterLost: _counterLost(rows),
       resyncs: rows._clockResyncs ? rows._clockResyncs.length : 0, // absence-ok: the parser hangs the list only when it found a step, so no list is a count of none
@@ -84072,7 +84207,10 @@ __exports.ECGDex = window.ECGDex;
     }
     function coverageCell(c) {
       var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards || c.counterLost;
-      var ok = !seam && c.expected != null && c.expected > 1;
+      /* More rows than the envelope can hold is a fault of the count, and a limit of 100 hid it. A stamp
+         grid of whole ms gives a small excess on a complete stream, so the limit stays up to 5 %. */
+      var tooMany = !seam && c.expected != null && c.stamps > 1.05 * c.expected;
+      var ok = !seam && !tooMany && c.expected != null && c.expected > 1;
       return _sqCell(
         ok ? Math.min(100, (100 * c.stamps) / c.expected) : NaN,
         U.coverage,
@@ -84086,8 +84224,19 @@ __exports.ECGDex = window.ECGDex;
                     ? 'the stamps of this stream run backwards'
                     : 'the device counter of this stream stood still or ran slow while rows arrived') +
               ', so its envelope is not one continuous stretch'
-          : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
-        { samples: c.samples, stamps: c.stamps, expected: c.expected, stepSec: c.stepSec, spanSec: c.spanSec, resyncs: c.resyncs, recordedSeams: c.recordedSeams }
+          : tooMany
+            ? 'more-rows-than-expected: this stream holds ' + c.stamps + ' stamps and one step for the whole file expects ' + c.expected + ', so its rate changed and no share is known'
+            : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
+        {
+          samples: c.samples,
+          stamps: c.stamps,
+          expected: c.expected,
+          stepSec: c.stepSec,
+          ...(c.stepRangeSec ? { stepRangeSec: c.stepRangeSec } : {}), // only where the expected count is not the span over `stepSec`
+          spanSec: c.spanSec,
+          resyncs: c.resyncs,
+          recordedSeams: c.recordedSeams
+        }
       );
     }
     function epochCell(name) {

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="000c8e033acc" data-compute-hash="2ddf0dd3a321">
+<html lang="en" data-manifest-hash="e5ad5e509bf4" data-compute-hash="bee352c9fa22">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CL8nD0KWaYHDvZ8W0j68zEJXjwPtbw5VZq09d03qSOE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H4jjububKPCa9XusA6+6s085i2znJg1tspFvUejb7u8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MaVE+G18OujzdNTuzJmmb6GsVikwyU6HFPfSQPlhRYg=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-UsruV2Ty2F0h/UYIsdaEdk/AZdr5j8XRDiyBGaylNcM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-duPWRzGvu0LUnaE53A4OBAW9lXOJjWbIKr+kLGzr8nw=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-z/mEysno0enAn/feOCpgSIHZLGahnxF8NVRRUBNVr4Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3vfIIx9rVL3w2TsxN+Wrd2HCvsQ4lo25ibwZ074pkB0=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CL8nD0KWaYHDvZ8W0j68zEJXjwPtbw5VZq09d03qSOE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FpgYNXGg869Zb/UIWwSQT4I91jTFne3P4ozzX25jvW4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OO59lz2JGBGYUtD6ZlcoQ8xty1ZdkzfPhQjCIrHwER4=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-oQfoJf2pcRWedDcybiCbJS1DMdfT0wCI9Tr0GngXax4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uuDJhq2P9VzatQV16Kt33CaAjkL2F9j/hE+PBA5oG8w='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v5.1.0</title>
@@ -10681,7 +10681,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       goodDirection: 'up',
       depth: 'research',
       evidence: 'heuristic',
-      cite: 'limb-acc orientation proxy for body position; wear-site not auto-detected, low reliability'
+      cite: 'how the sensor lies on the arm, from gravity; no body position; wear-site not auto-detected, low reliability'
     }
   };
 
@@ -18366,10 +18366,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      `tools/cvhr-gap-edge.mjs`: 3 of 51 cases disagreed by one event — a 20-25 s hole with a rate
      step across it stamps an event on a second the hole itself spans, which ECGDex dropped and this
      node kept. Absent, nothing is excluded and the function behaves exactly as before. */
-  /* ── §∅ · THE MASK THE DETECTOR RAN ON, PUBLISHED AS RUN LENGTHS ───────────────────────────────
-     Residue `2026-10-19-the-cvhr-gap-mask-does-not-leave-the-node`. `cvhrFromNN` takes `spansGap`
-     and skips an event on a second a gap spans, so a consumer that recomputes the detector needs
-     that exact mask. `analyze` published a COUNT (`quality.nGapSpanIntervals`) and kept the mask
+  /* ── §∅ · THE MASK OF THE KEPT INTERVALS THAT SPAN A GAP, PUBLISHED AS RUN LENGTHS ─────────────
+     Residue `2026-10-19-the-cvhr-gap-mask-does-not-leave-the-node`. The surge search ran on this mask
+     until 2026-12-28. It reads `surgeHoles` now, and the statistics still read this one. `analyze` published a COUNT (`quality.nGapSpanIntervals`) and kept the mask
      internal, so an outside recomputation rebuilt the time-gap half from the BEAT axis with a
      `> GAP_S` rule and could not recover the bridged half at all. Measured 2026-10-19 by
      `tools/cvhr-edge-widen.mjs`: 68 of 418 eligible streams refused, because the recomputed event
@@ -18413,6 +18412,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     return mask;
   }
+  /* ── WHICH STRETCH IS A HOLE FOR THE SURGE SEARCH (board #30138, #30139) ────────────────────────
+     The search walks the KEPT intervals. `correctRR` drops the interval that spans a hole, so a mask
+     projected from the input intervals lost the mark of each such hole, and the search counted surges
+     beside it. The rule is the rule of ECGDex `surgeHoles`: a stretch of more than PPG_CVHR_GAP_S with
+     no kept beat is a hole, whatever the cause was. The search holds one interval through it, so it
+     cannot see a surge there. Entry 0 is the stretch before the first kept beat. A shorter gap is no
+     hole here. It stays in `spansGapRuns`, which the beat-to-beat statistics read.
+     A consumer that runs the detector again takes this mask from `tt`. */
+  const PPG_CVHR_GAP_S = 10; // the `GAP_S` of ECGDex; `analyze` counts the observed seconds with it too
+  function surgeHoles(tt) {
+    const mask = new Uint8Array(tt.length);
+    for (let k = 0; k < tt.length; k++) if (tt[k] - (k ? tt[k - 1] : 0) > PPG_CVHR_GAP_S) mask[k] = 1;
+    return mask;
+  }
   const PPG_CVHR_MIN_REC_S = 90 * 60; // the overnight tier of `analyze`, the length the app note and the guide state
   function cvhrFromNN(nn, tt, activeSec, spansGap) {
     const N = nn.length;
@@ -18451,7 +18464,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        as the ECGDex original, because this is its port.
        `spansGap` is nn-ALIGNED and marks the interval ENDING at beat k: `buildPPI` sets
        nn[k] = footSec[k+1] − footSec[k] and tt[k] = footSec[k+1], and the caller's mask comes from
-       `intervalsSpanningTimeGap`, which indexes that same interval. Second `s` sits between beats j
+       `surgeHoles`, which indexes that same interval. Second `s` sits between beats j
        and j+1, so the entry that describes it is `spansGap[j + 1]`, not `spansGap[j]` — indexing the
        pre-gap beat would mark the dropout COVERED and leave this port inert, which is the trap the
        ECGDex comment names. Both indexings were run against the planted battery. */
@@ -18460,7 +18473,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     for (let s = 0; s < M; s++) {
       while (j < N - 1 && tt[j + 1] < s) j++;
       hr[s] = 60000 / nn[Math.min(j, N - 1)];
-      covered[s] = spansGap && spansGap[Math.min(j + 1, N - 1)] ? 0 : 1;
+      covered[s] = spansGap && (spansGap[Math.min(j + 1, N - 1)] || (spansGap[0] && s <= tt[0])) ? 0 : 1;
     }
     let coveredSec = 0;
     for (let s = 0; s < M; s++) coveredSec += covered[s];
@@ -22467,11 +22480,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        is absent from both. */
     const spansOmit = kIdx.map((i) => spansGapIn[i] || spansPinIn[i]);
     const cleanMask = kIdx.map((i) => cleanIn[i]);
-    /* ⚠️ THE CVHR CALL SITS HERE, after `_spansGap`, and that placement is the point of the move.
-       `cvhrFromNN` now takes the gap mask (§4 item 2 treatment (3)), and the mask is only in scope
-       once `spansGapIn` has been projected onto the kept frame above. Nothing between the old site
-       and this one reads `_cvhr` — its first consumer is the export block — so the move is a
-       reordering and not a change of inputs. */
+    /* The surge search takes its mask from the kept beats, never `_spansGap`: see `surgeHoles`. */
     // OXYDEX-PULSE-RESOURCING §Phase 4: whole-record CVHR from the corrected NN series (autonomic
     // apnea correlate). Emitted for every PPG record; the Integrator only corroborates the FINGER one
     // (the O2Ring's own pleth) against ECGDex cardiac CVHR. index = events/hour (0 = none detected).
@@ -22492,7 +22501,6 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        POPULATION: those 23 nights pair the H10 against the Verity, which `deriveSiteFromLayout` reads as
        `site: 'wrist'`. The Integrator's `fuseCvhrCorroboration` reads `site: 'finger'`, the ring's own
        pleth, so the sweep measures none of the nights that fusion sees. Neither direction transfers. */
-    const PPG_CVHR_GAP_S = 10;
     let _cvhrActiveSec = 0;
     for (let k = 1; k < corr.tt.length; k++) {
       const _d = corr.tt[k] - corr.tt[k - 1];
@@ -22501,7 +22509,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* Same seam refusal as F10's above. `cvhrFromNN` takes no record, so it cannot see the seam and
        the gate belongs at the caller — it counts apnea-band events per hour of observed recording, and
        an hour that spans a clock discontinuity is not an hour it observed. */
-    const _cvhr = _clockSeam ? { events: [], index: null, reason: 'clock-seam' } : cvhrFromNN(corr.nn, corr.tt, _cvhrActiveSec, _spansGap);
+    const _cvhr = _clockSeam ? { events: [], index: null, reason: 'clock-seam' } : cvhrFromNN(corr.nn, corr.tt, _cvhrActiveSec, surgeHoles(corr.tt));
     /* Pair adjacency in the kept frame: `adj[j]` is false when nn[j-1] and nn[j] were NOT input
        neighbours, i.e. correctRR dropped ≥1 interval between them. Their successive difference then
        spans an unaccepted beat — the very pair the pre-#2333 in-place fill excluded through its own
@@ -23417,11 +23425,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       sdnnRobustBasis,
       cvhrIndex: _cvhr.index, // §Phase 4 — CVHR events/hour from the finger PPI NN series (autonomic apnea correlate)
       cvhrEvents: _cvhr.events.length,
-      /* The mask `cvhrFromNN` ran on, as `[first, n]` runs over the `nn` index space, so an outside
-         recomputation scores the detector that shipped these numbers rather than one rebuilt from
-         the beat axis. `PPGDSP.maskFromRuns(runs, nn.length)` is the decoder. Published on the
-         refusal paths too: the mask describes the series whether or not the detector consumed it,
-         and `cvhrReason` already names a refusal. */
+      /* The kept intervals that span a gap, as `[first, n]` runs over the `nn` index space. The surge
+         search does not run on it: `PPGDSP.surgeHoles(tt)` gives that mask.
+         `PPGDSP.maskFromRuns(runs, nn.length)` is the decoder. Published on the refusal paths too: the
+         mask describes the series, and `cvhrReason` names a refusal on its own. */
       spansGapRuns: _spansGapRuns,
       /* For the page only, not the export: the kept-frame mark of a gap that a DROPPED interval spanned
          (see `_gapBefore`), and the epoch length, so the charts break their lines at a hole. */
@@ -24308,6 +24315,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     polarityVote,
     distinctChannelIdx,
     intervalsSpanningTimeGap,
+    surgeHoles,
     hrvShapeViolates,
     gapBeats,
     stepAbsentBeats,
@@ -26027,8 +26035,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
              ECGDex's twin, NO beat is dropped on this value here — the full spine ships and the
              consumer weights it, so a low-c stretch stays visible rather than becoming a silent gap. */
           conf: r.ppiConf && r.ppiConf.length === r.nn.length ? r.ppiConf.slice() : null,
-          /* WHICH INTERVALS STRADDLE A GAP — the mask `cvhrFromNN` ran on, as `[first, n]` runs over
-             THIS series' index space, decoded by `PPGDSP.maskFromRuns(runs, n)`. It travels here, in
+          /* WHICH INTERVALS STRADDLE A GAP — as `[first, n]` runs over THIS series' index
+             space. The surge search takes its own mask from `tSec` (`PPGDSP.surgeHoles`) since 2026-12-28, decoded by `PPGDSP.maskFromRuns(runs, n)`. It travels here, in
              the block that carries the series it indexes, rather than beside `apnea.cvhrEvents`:
              the runs are meaningless without `tSec`/`ms`, and two homes for one index space is how
              an off-by-one gets published.
@@ -29458,14 +29466,27 @@ window.evBadge = evBadge;
 
   /* ∅ THE SHARES OF THE LIMB POSITION ADD UP TO THE WHOLE NIGHT. Each share divides by all epochs, so
      the epochs with no position (`unknown`, or no value) need a share with a name: "not determined".
-     It is last, and it is not a position. */
+     It is last, and it is not a position.
+     THE LABELS SAY HOW THE SENSOR LIES, AND NOT HOW THE BODY LIES. An arm turns on its own, so its
+     gravity vector shows no body position. The export keeps the class names, because the Integrator
+     reads them. The three `lateral` classes are one row here: the heading that splits them has no
+     known side of the body. */
+  const SENSOR_LIES = new Map([
+    ['supine', 'sensor flat, face up'],
+    ['prone', 'sensor flat, face down'],
+    ['upright', 'sensor on end'],
+    ['lateral', 'sensor on its side'],
+    ['lateral_L', 'sensor on its side'],
+    ['lateral_R', 'sensor on its side']
+  ]);
   function limbShares(epochs) {
     const list = epochs || [];
     const count = new Map();
     let none = 0;
     for (const e of list) {
-      if (!e.position || e.position === 'unknown') none++;
-      else count.set(e.position, count.has(e.position) ? count.get(e.position) + 1 : 1);
+      const label = SENSOR_LIES.get(e.position);
+      if (!label) none++;
+      else count.set(label, count.has(label) ? count.get(label) + 1 : 1);
     }
     const share = (n) => Math.round((n / list.length) * 100);
     const out = [...count].sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, pct: share(n), determined: true }));
@@ -30290,6 +30311,35 @@ __exports.PPGUI = window.PPGUI;
     return note ? (text ? text + ' \u00b7 ' + note : note) : text;
   }
 
+  // The count is of peak groups, not of beats: a group that one light sensor alone saw is no pulse.
+  function droppedPeaksText(r) {
+    const n = r ? r.nDroppedBeats : null;
+    const count = n == null ? 'the count is absent from this export' : n.toLocaleString('en-US') + (n === 1 ? ' such peak' : ' such peaks') + ' in this session';
+    return 'Peaks that only one light sensor saw are left out, and the app does not fill them in (' + count + ').';
+  }
+
+  /* ── The words of the Cross-Night card ── */
+  // The engine rounds the spread to one digit, so a small one arrives as 0 beside a CV above 0.
+  function spreadText(st) {
+    if (st.sd == null) return '±—';
+    return st.sd === 0 && st.cv > 0 ? '±less than 0.05' : '±' + st.sd;
+  }
+  // The newest stamp of a list of sessions, or null when no session has one.
+  function newestStamp(list) {
+    let ms = null;
+    (list || []).forEach((s) => {
+      if (Number.isFinite(s.t0Ms) && (ms == null || s.t0Ms > ms)) ms = s.t0Ms;
+    });
+    return ms;
+  }
+  // `k` = the metrics whose z belongs to the newest session, with none at the limit.
+  // `based` = the metrics with three values or more, on any session.
+  function baselineText(k, limit, based) {
+    if (!k && based) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
+    if (!k) return 'No baseline yet. A metric needs three recordings with a value.';
+    return 'In the ' + (k === 1 ? '1 metric' : k + ' metrics') + ' with a baseline, the newest recording is within ±' + limit + 'σ.';
+  }
+
   global.PPGProfile = {
     init,
     render,
@@ -30319,7 +30369,11 @@ __exports.PPGUI = window.PPGUI;
     hoursText,
     minOf,
     beatCountNote,
-    withBeatCount
+    withBeatCount,
+    droppedPeaksText,
+    spreadText,
+    newestStamp,
+    baselineText
   };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
@@ -33239,7 +33293,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       ${r.ledAgreementPct != null ? `<div class="q-stat"><div class="q-val ${r.ledAgreementPct >= 90 ? 'ok' : r.ledAgreementPct >= 75 ? 'warn' : 'bad'}">${r.ledAgreementPct}%</div><div class="q-lbl">${ledLabel(r)} agree${evBadge('LED agreement')}</div><div class="q-sub">${r.ledAgree3of3Pct != null ? r.ledAgree3of3Pct + '% all-3' : ledSub(r, 'optical consensus')}</div></div>` : ''}
     </div>
     <div class="q-note">Per-pulse SQI = template cross-correlation against the median pulse × the <b>ACC+GYRO motion gate</b>. PPIs &gt;20% off the local median (Malik) are corrected; ${MetricRegistry.badge('measured', 'Malik-corrected pulse intervals — a direct count over the detected pulses')}${r.nCorrected} of ${r.nPulses.toLocaleString()} fixed. ${m && m.hasData ? `Motion bursts (accel-magnitude variance + gyro magnitude, resampled to the PPG base) <b>down-weight</b> pulses — wrist PPG's signature quality channel that OxyDex/ECGDex don't have. Mean motion index ${m.meanMotionIndex != null ? evBadge('Mean motion idx') : ''}${m.meanMotionIndex != null ? m.meanMotionIndex : '— (no inertial coverage)'}.` : '<b>No ACC/GYRO loaded</b> — motion gating skipped; load the companion files for the full quality channel.'} SQI feeds the <b>conf</b> of every Ganglior event.</div>
-    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}${ledLabel(r)} agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ${r.channel == null ? 'no scored reference' : 'ref ch' + r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>${r.ledVoterCount != null ? '≥2 of ' + r.ledVoterCount : '≥2 channels'}</b> place a systolic peak within ±50 ms (optical bSQI) — single-LED beats are <b>dropped, not median-filled</b> (${r.nDroppedBeats != null ? r.nDroppedBeats + ' dropped this session' : 'the dropped count is absent from this export'}). Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
+    ${r.ledSeries && r.ledSeries.length && UI.ledRibbon ? `<div class="mini-h" style="margin-top:14px">${evBadge('LED agreement')}${ledLabel(r)} agreement ribbon <span class="mini-sub">green 3/3 · amber 2/3 (kept) · red 1/3 (dropped) · ${r.channel == null ? 'no scored reference' : 'ref ch' + r.channel}</span></div>${UI.ledRibbon(r.ledSeries, { W: 680, H: 120 })}<div class="q-note" style="margin-top:4px">The Polar Sense streams 3 optical channels; a beat is kept only when <b>${r.ledVoterCount != null ? '≥2 of ' + r.ledVoterCount : '≥2 channels'}</b> place a systolic peak within ±50 ms (optical bSQI). ${window.PPGProfile.droppedPeaksText(r)} Low-agreement spans line up with the motion / poor-perfusion windows.</div>` : ''}`;
     const _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
     $('qualitySection').style.display = 'block';
@@ -33438,9 +33492,9 @@ const { PPGUI } = __require('ppgdex-render.js');
          never ran. Report the absence and name it. */
       const magIntTxt = r.magInterferencePct != null ? `on <b>${r.magInterferencePct}%</b> of epochs` : '<b>—</b> on no epoch carrying enough samples to examine';
       const mag = m.hasMag
-        ? `<div class="q-note" style="margin-top:8px"><b>Magnetometer ✓</b> ${m.nMag != null ? m.nMag.toLocaleString() : '—'} samples @ ${m.magFs || '—'} Hz · |B| baseline ${m.magBaseG != null ? m.magBaseG : '—'} G · L/R datum ${m.refHeadingDeg != null ? m.refHeadingDeg + '°' : '—'} <span class="dim">(relative)</span>. Splits <code>lateral</code> → <code>lateral_L/R</code> via tilt-compensated heading; <code>magInterference</code> ${magIntTxt} — informational, does <b>not</b> alter SQI. <span class="dim">Earth-field-scale only · not biomagnetic HR.</span></div>`
-        : `<div class="q-note dim" style="margin-top:8px">No <code>*_MAGN.txt</code> for this session — L/R lateral merged as <code>lateral</code>. Drop the MAGN file to disambiguate sides + flag magnetic artifacts.</div>`;
-      return `<div class="mini-h" style="margin-top:12px">${typeof evBadge === 'function' ? evBadge('Limb position') : ''}Limb position <span class="mini-sub">ACC gravity${m.hasMag ? ' + MAGN heading' : ''} · per-epoch in export</span></div><div style="display:flex;flex-wrap:wrap">${rows}</div>${mag}`;
+        ? `<div class="q-note" style="margin-top:8px"><b>Magnetometer ✓</b> ${m.nMag != null ? m.nMag.toLocaleString() : '—'} samples @ ${m.magFs || '—'} Hz · |B| baseline ${m.magBaseG != null ? m.magBaseG : '—'} G · heading reference ${m.refHeadingDeg != null ? m.refHeadingDeg + '°' : '—'} <span class="dim">(relative)</span>. The heading is that of the sensor, and it shows no side of the body. <code>magInterference</code> ${magIntTxt} — informational, does <b>not</b> alter SQI. <span class="dim">Earth-field-scale only · not biomagnetic HR.</span></div>`
+        : `<div class="q-note dim" style="margin-top:8px">No <code>*_MAGN.txt</code> for this session — no heading, and no check for magnetic artifacts. Drop the MAGN file to add both.</div>`;
+      return `<div class="mini-h" style="margin-top:12px">${typeof evBadge === 'function' ? evBadge('Limb position') : ''}Limb position <span class="mini-sub">ACC gravity${m.hasMag ? ' + MAGN heading' : ''} · per-epoch in export</span></div><div style="display:flex;flex-wrap:wrap">${rows}</div><div class="q-note" style="margin-top:8px">These rows say how the sensor lies on the arm. An arm turns on its own, so they show no body position.</div>${mag}`;
     })()}`;
     $('motionSection').style.display = 'block';
   }
@@ -33933,6 +33987,11 @@ const { PPGUI } = __require('ppgdex-render.js');
     const cov = weightedList.map((s) => Math.max(0.05, s.analyzablePct / 100));
     let rows = '';
     const headline = [];
+    /* The box speaks of the newest session, so it takes a z only from the newest DATED session of the
+       whole list. A metric with no value there has its z on an older session. */
+    const newestMs = window.PPGProfile.newestStamp(list);
+    let ownZ = 0,
+      based = 0;
     metrics.forEach((m) => {
       const series = weightedList.map((s, i) => ({ x: i, t: s.t0Ms, v: m.get(s), w: cov[i] })).filter((p) => p.v != null && isFinite(p.v));
       if (series.length < 2) {
@@ -33949,15 +34008,20 @@ const { PPGUI } = __require('ppgdex-render.js');
       rows += `<tr>
       <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
       <td class="cn-spark">${spark}</td>
-      <td class="mono">${st.mean}<span class="dim"> ±${st.sd}</span></td>
+      <td class="mono">${st.mean}<span class="dim"> ${window.PPGProfile.spreadText(st)}</span></td>
       <td class="mono">${st.cv == null ? '—' : st.cv + '%'}</td>
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
       <td><span class="cn-trend ${trCol}">${window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel}</span></td>
       <td class="mono"><span class="cn-z ${zCol}">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
     </tr>`;
-      if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
-        headline.push(`${m.name || m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n}-session baseline`);
+      const zOwn = st.zLatest != null && newestMs != null && series[series.length - 1].t === newestMs;
+      if (zOwn) ownZ++;
+      if (st.n >= 3) based++;
+      if (zOwn && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
+        headline.push(
+          `${m.name || m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n - 1}-session baseline`
+        );
       if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(`${m.name || m.label} shifted ${st.deltaHalves > 0 ? '+' : ''}${st.deltaHalves}${m.unit} (95% CI excludes 0)`);
     });
     $('crossNightTable').innerHTML =
@@ -33968,7 +34032,7 @@ const { PPGUI } = __require('ppgdex-render.js');
           .slice(0, 3)
           .map((h) => `<div class="cn-head-item">${h}</div>`)
           .join('')
-      : `<div class="cn-head-label">Newest session vs baseline</div><div class="cn-head-item dim">No metric is beyond ±1σ of its personal baseline — a consistent stretch.</div>`;
+      : `<div class="cn-head-label">Newest session vs baseline</div><div class="cn-head-item dim">${window.PPGProfile.baselineText(ownZ, DexKernel.K.Z_HEADLINE, based)}</div>`;
     /* 🔴 F2 (item 311) · THE SLOPE'S CLOCK, NAMED ON THE CARD THAT PRINTS IT. The column above
        states a per-day slope, and the day it divides by is each session's `t0Ms`, which is a HOST
        stamp. A host axis that refused does not make the slope wrong — it leaves the slope

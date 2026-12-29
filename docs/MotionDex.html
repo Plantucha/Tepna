@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5fbfaa118d03" data-compute-hash="7afbc44d2f92">
+<html lang="en" data-manifest-hash="beb51a31dd5d" data-compute-hash="1c62552ee500">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-K7YKf05lAUIye7yIZKhoE07IgYz2mNRT6pEqbNxQwSA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WDFLp6cn7Rot+8NX/Cr4R9rSruo5miqNUD3lPSiHEY4=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-edELRB1kpzFNI5c2IoZCjHp/I5IMIczgWaHrmF1OV6o=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-2xljq5ahdVsgPBxgZGB6f4yVkiQ/AZ0MLzCCmVVWYkk=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-K7YKf05lAUIye7yIZKhoE07IgYz2mNRT6pEqbNxQwSA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-U4f9mY2YiUt4CzKmf0fyBTZiIqnDBiabIGm7VYKQvHk=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jtruBkzOV2ENN8vtZ3vtGyP99Ox9ys3Vf02h6pXmSa0=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v5.1.0</title>
@@ -6867,7 +6867,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       goodDirection: 'up',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Stamps with a sample against the instants the recorded envelope holds at its median step — direct count'
+      cite: 'Stamps with a sample against the instants the recorded envelope holds at the step of each part — direct count'
     },
     sqEpochs: {
       label: 'Epoch population',
@@ -7130,6 +7130,64 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       evidence: 'measured',
       cite: 'First to last kept sample — a direct span, never a scheduled or requested duration'
     },
+    /* The counts that the quality card notes and the review banner print. Each one is a number on the page, so
+       each one carries a grade (row 2026-12-25-motiondex-prints-parser-and-event-counts-with-no-badge). */
+    recordedSeams: {
+      label: 'Recorded seams',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Gaps in the arrival stamps that the box recorded — a direct count from its sidecar'
+    },
+    clockResyncs: {
+      label: 'Device-clock steps',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Steps of the device clock that the parser found and re-anchored — a direct count'
+    },
+    counterLoss: {
+      label: 'Lost device-counter time',
+      unit: 's',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Time that the arrival stamps passed and the device counter did not count — a direct difference'
+    },
+    hzRange: {
+      label: 'Sample rate range',
+      unit: 'Hz',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Lowest and highest sample rate of the parts of the recording — a direct read'
+    },
+    blankedEpochs: {
+      label: 'Blanked epochs',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Epochs that the box called absent — a direct count'
+    },
+    elements: {
+      label: 'Stored sessions',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Sessions in the export file, and those with no event list — a direct count'
+    },
+    events: {
+      label: 'Stored posture-change events',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Entries in the event list of the export file. The count is direct, and each entry comes from the experimental posture classes'
+    },
     /* 🔗 EMITTED AT A NESTED PATH, not under this id's name — so it is NOT dormant: a compute site
        exists and its value reaches the export. `motionSQI()` computes it (motiondex-dsp.js:1314,
        `clamp(1 − clipFrac·5 − flatFrac − offFrac·2, 0, 1)`) and the node export surfaces it at
@@ -7233,6 +7291,33 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       evidence: 'emerging',
       cite: 'Chest-ACC spectral ridge tracking (Viterbi) validated against CPAP flow, 49 nights — MAE 1.10 br/min; time-domain blend per Charlton 2016, Physiol Meas 37(4):610'
     },
+    rateCoverage: {
+      label: 'Rate coverage',
+      emittedAt: 'motion.respRateCoverage',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Windows with a rate, of the recorded windows. It counts the windows that got a rate. It does not say that the rate is correct.'
+    },
+    rateConfidence: {
+      label: 'Rate confidence',
+      emittedAt: 'motion.respRateSeries.0.conf',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Share of the spectrum near the tracked rate, 0 to 1. Agreement of the method with itself. Noise can also score high.'
+    },
+    respSteps: {
+      label: 'Respiration steps',
+      emittedAt: 'motion.respRateSeries.length',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Direct counts of steps: 30 s steps with a rate or with a reason for no rate, and 10 s steps with an effort amplitude. A count of windows that got a rate does not say that the rate is correct.'
+    },
     effortAmp: {
       label: 'Effort amplitude',
       unit: 'g',
@@ -7297,6 +7382,12 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
     lateral: 'lateralFrac',
     'respiratory rate': 'respRate',
     'resp rate': 'respRate',
+    'rate coverage': 'rateCoverage',
+    'rate confidence': 'rateConfidence',
+    'steps with a rate': 'respSteps',
+    'steps with no periodic signal': 'respSteps',
+    'steps with low confidence': 'respSteps',
+    'steps with an effort amplitude': 'respSteps',
     'effort amplitude': 'effortAmp',
     'effort present': 'effortPresent',
     'recording span': 'durSec',
@@ -14285,7 +14376,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
     if ((spec.hasData || (refused && spec.series)) && !noEffort) {
       if (spec.coverage != null) rateCov = Math.round(spec.coverage * 1e3) / 1e3;
       else rateCovReason = spec.coverageReason || 'no-recorded-window';
-    } else rateCovReason = noEffort ? 'no-respiratory-effort' : 'no-rate-series';
+    } else rateCovReason = noEffort ? 'no-respiratory-effort' : (refused && spec.reason) || 'no-rate-series'; // the cause that `respRateReason` names
     return {
       hasData: (spec.hasData && outRate != null) || (breaths >= 3 && isFinite(rate)),
       hz: hz,
@@ -14936,6 +15027,119 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
        triples at least one second long at the rate of this file. One repeated triple is ordinary at
        rest, and a second of them is a frozen sensor or a repeated radio frame. */
   var MD_SQ_FLAT_SEC = 1;
+  /* THE EXPECTED COUNT WHEN THE SAMPLE RATE CHANGES IN THE FILE. One median step for the whole file
+     expects too few rows in a faster part, and the excess hid a hole: 25 Hz, a hole of 3 minutes and
+     50 Hz gave 33000 rows of 30001 expected, shown as 100 %. So each block of 256 steps has its own step.
+     · The step of a block starts at its 10th percentile. It then moves to the mean of the steps from half to
+       1.5 times itself, until it stays. A block that lost most of its rows at random still holds single
+       steps, so its loss does not read as a slower rate. Host stamps that are not even have short steps that
+       are no rate, and the moves take the answer from there to the middle of the single steps. A mean also
+       reads a stamp grid of whole ms, where a median jumps from 8 to 9.
+     · Within 10 % over all blocks the rate is one rate: the answer is null and the caller keeps its median.
+       The exception is a median of two steps or more, which a file has when it lost over half its rows.
+     · Else a step that is one step of its own block or of a neighbour expects one row. A longer one is a gap,
+       and it expects half its rows at the rate before it and half at the rate after it. A step under half a
+       step expects none: the late stamp before it already expected two.
+     · THE STEPS MUST BE EVEN (Tern #28001). A host stamp can arrive late and keep its order; the next ones
+       then come close together, and the step of the block falls to almost zero. So each step is held against
+       the nearest whole number of block steps, from 1 up. It is even within a fifth of a step and 1 ms. When
+       under 90 % of any block is even, the answer is null and the caller keeps its one median. The block
+       that holds a change of the rate is the exception: it mixes two steps, and the block on each side is even.
+     · A STALL IS NO FASTER RATE. After a radio stall the late rows can arrive together, 1 ms apart. Blocks with
+       a shorter step than the blocks beside them take the step of those blocks when their rows fill their own
+       time at it, within 2 %. A stall can lose rows too (Petrel #28064), and its gap can lie in the block
+       before. So a block takes that step also when its own step is under a tenth of it. A change from 25 to
+       208 Hz is a ratio of 8.3, so it stays a change of the rate. A burst at the
+       start has no block before it, so a hole beside it is held against the longer step (Petrel #28134).
+     · UNEVEN BLOCKS BETWEEN TWO EVEN BLOCKS OF ONE STEP hold no change of the rate. They take that step.
+     LIMITS: a change of the rate in a stream with uneven stamps reads with the one median, so it can hide a
+     hole. A part that lost each second row, with no single step left, looks the same as a slower rate. A hole can
+     fill the time that a faster part then misses at the slow rate. It reads as a stall, and the share keeps
+     the one median: 25 Hz, a hole of 360 s, then 50 Hz for 360 s reads 50 % and not 71 %. */
+  var MD_SQ_BLOCK = 256,
+    MD_SQ_ONE_RATE = 1.1,
+    MD_SQ_PASSES = 30,
+    MD_SQ_EVEN_STEP = 0.2,
+    MD_SQ_EVEN_SEC = 0.001,
+    MD_SQ_EVEN_SHARE = 0.9,
+    MD_SQ_STALL_FILL = 0.02,
+    MD_SQ_STALL_STEP = 0.1;
+  function _mdExpectedByBlock(steps, stepSec) {
+    var nB = Math.floor(steps.length / MD_SQ_BLOCK);
+    if (nB < 2) return null;
+    var level = [],
+      isEven = [],
+      lo = Infinity,
+      hi = 0,
+      b;
+    for (b = 0; b < nB; b++) {
+      var part = steps.slice(b * MD_SQ_BLOCK, b === nB - 1 ? steps.length : (b + 1) * MD_SQ_BLOCK).sort();
+      var step = part[Math.floor(part.length / 10)];
+      for (var pass = 0; pass < MD_SQ_PASSES; pass++) {
+        var sum = 0,
+          k = 0;
+        for (var j = 0; j < part.length; j++)
+          if (part[j] >= 0.5 * step && part[j] <= 1.5 * step) {
+            sum += part[j];
+            k++;
+          }
+        if (sum / k === step) break;
+        step = sum / k;
+      }
+      var even = 0,
+        within = MD_SQ_EVEN_STEP * step + Math.min(MD_SQ_EVEN_SEC, MD_SQ_EVEN_STEP * step);
+      for (j = 0; j < part.length; j++) if (Math.abs(part[j] - Math.max(1, Math.round(part[j] / step)) * step) <= within) even++;
+      isEven.push(even >= MD_SQ_EVEN_SHARE * part.length);
+      level.push(step);
+    }
+    for (b = 1; b < nB; b++) {
+      if (level[b] * MD_SQ_ONE_RATE >= level[b - 1]) continue;
+      var beside = level[b - 1],
+        end = b;
+      while (end < nB && level[end] * MD_SQ_ONE_RATE < beside) end++;
+      var from = b * MD_SQ_BLOCK,
+        to = end === nB ? steps.length : end * MD_SQ_BLOCK,
+        time = 0;
+      for (var m = from; m < to; m++) time += steps[m];
+      var full = Math.abs(time / beside - (to - from)) <= MD_SQ_STALL_FILL * (to - from);
+      for (var f = b; f < end; f++)
+        if (full || level[f] < MD_SQ_STALL_STEP * beside) {
+          level[f] = beside;
+          isEven[f] = true;
+        }
+      b = end;
+    }
+    for (b = 1; b < nB; b++) {
+      if (isEven[b] || !isEven[b - 1]) continue;
+      var next = b;
+      while (next < nB && !isEven[next]) next++;
+      if (next < nB && Math.max(level[b - 1], level[next]) <= MD_SQ_ONE_RATE * Math.min(level[b - 1], level[next]))
+        for (; b < next; b++) {
+          level[b] = level[b - 1];
+          isEven[b] = true;
+        }
+    }
+    for (b = 0; b < nB; b++) {
+      if (level[b] < lo) lo = level[b];
+      if (level[b] > hi) hi = level[b];
+    }
+    if (hi <= MD_SQ_ONE_RATE * lo && stepSec < 1.5 * hi) return null;
+    for (b = 0; b < nB; b++) {
+      if (isEven[b]) continue;
+      if (!(b > 0 && b < nB - 1 && isEven[b - 1] && isEven[b + 1])) return null;
+    }
+    var expected = 1;
+    for (var i = 0; i < steps.length; i++) {
+      b = Math.min(nB - 1, Math.floor(i / MD_SQ_BLOCK));
+      var d = steps[i],
+        before = level[Math.max(0, b - 1)],
+        after = level[Math.min(nB - 1, b + 1)];
+      if (before < MD_SQ_STALL_STEP * after) before = after;
+      if (d >= 1.5 * Math.max(level[b], before, after)) expected += Math.round((d / before + d / after) / 2);
+      else if (d >= 0.5 * Math.min(level[b], before, after)) expected++;
+    }
+    return { expected: Math.round(expected), stepLoSec: lo, stepHiSec: hi };
+  }
   function mdSqStream(rows, t0Ms) {
     if (!rows || !rows.length) return null;
     var base = streamBaseMs(rows),
@@ -14959,8 +15163,10 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       } else if (t < prev) backwards = true;
       prev = t;
     }
-    var sorted = steps.subarray(0, nSteps).sort();
+    var whole = !backwards && !_counterLost(rows);
+    var sorted = steps.slice(0, nSteps).sort();
     var stepSec = nSteps ? sorted[nSteps >> 1] : null;
+    var byBlock = whole && stepSec ? _mdExpectedByBlock(steps.subarray(0, nSteps), stepSec) : null;
     var flatMin = stepSec ? Math.max(2, Math.ceil(MD_SQ_FLAT_SEC / stepSec - 1e-6)) : null;
     var flatSamples = 0,
       flatRuns = 0,
@@ -14985,8 +15191,9 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
       samples: n,
       stamps: stamps,
       stepSec: stepSec,
-      spanSec: first != null && !backwards && !_counterLost(rows) ? prev - first : null,
-      expected: stepSec && !backwards && !_counterLost(rows) ? Math.round((prev - first) / stepSec) + 1 : null,
+      spanSec: first != null && whole ? prev - first : null,
+      expected: byBlock ? byBlock.expected : stepSec && whole ? Math.round((prev - first) / stepSec) + 1 : null,
+      stepRangeSec: byBlock ? { lo: byBlock.stepLoSec, hi: byBlock.stepHiSec } : null,
       backwards: backwards,
       counterLost: _counterLost(rows),
       resyncs: rows._clockResyncs ? rows._clockResyncs.length : 0, // absence-ok: the parser hangs the list only when it found a step, so no list is a count of none
@@ -15104,7 +15311,10 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
     }
     function coverageCell(c) {
       var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards || c.counterLost;
-      var ok = !seam && c.expected != null && c.expected > 1;
+      /* More rows than the envelope can hold is a fault of the count, and a limit of 100 hid it. A stamp
+         grid of whole ms gives a small excess on a complete stream, so the limit stays up to 5 %. */
+      var tooMany = !seam && c.expected != null && c.stamps > 1.05 * c.expected;
+      var ok = !seam && !tooMany && c.expected != null && c.expected > 1;
       return _sqCell(
         ok ? Math.min(100, (100 * c.stamps) / c.expected) : NaN,
         U.coverage,
@@ -15118,8 +15328,19 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
                     ? 'the stamps of this stream run backwards'
                     : 'the device counter of this stream stood still or ran slow while rows arrived') +
               ', so its envelope is not one continuous stretch'
-          : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
-        { samples: c.samples, stamps: c.stamps, expected: c.expected, stepSec: c.stepSec, spanSec: c.spanSec, resyncs: c.resyncs, recordedSeams: c.recordedSeams }
+          : tooMany
+            ? 'more-rows-than-expected: this stream holds ' + c.stamps + ' stamps and one step for the whole file expects ' + c.expected + ', so its rate changed and no share is known'
+            : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
+        {
+          samples: c.samples,
+          stamps: c.stamps,
+          expected: c.expected,
+          stepSec: c.stepSec,
+          ...(c.stepRangeSec ? { stepRangeSec: c.stepRangeSec } : {}), // only where the expected count is not the span over `stepSec`
+          spanSec: c.spanSec,
+          resyncs: c.resyncs,
+          recordedSeams: c.recordedSeams
+        }
       );
     }
     function epochCell(name) {
@@ -16202,9 +16423,20 @@ __exports.MotionDex = window.MotionDex;
      noise. Every token is the node's OWN spelling, never a borrowed word standing in for it.
      Decision mine under CLAUDE.md §7, posted to the board as #4090. */
   /* A state with no token renders NO value element: an empty `<b>` is a container standing where a
-     value would go, and the count such a state carries already sits in its own label. */
-  function mxNote(label, value, sentence) {
-    return '<div class="mx-row"><span>' + esc(label) + '</span>' + (value == null ? '' : '<b><code>' + esc(value) + '</code></b>') + '</div>' + '<div class="kpi-sub">' + esc(sentence) + '</div>';
+     value would go, and the count such a state carries already sits in its own label.
+     `graded` is the registry label of a number in this line. A line with no number has none, and no badge. */
+  function mxNote(label, value, sentence, graded) {
+    return (
+      '<div class="mx-row"><span>' +
+      (graded ? evBadge(graded) + ' ' : '') +
+      esc(label) +
+      '</span>' +
+      (value == null ? '' : '<b><code>' + esc(value) + '</code></b>') +
+      '</div>' +
+      '<div class="kpi-sub">' +
+      esc(sentence) +
+      '</div>'
+    );
   }
 
   function _mxProvenanceNote(summary) {
@@ -16247,7 +16479,8 @@ __exports.MotionDex = window.MotionDex;
         'The box recorded a gap in the arrival stamps. ' +
           (typeof s.placed === 'number'
             ? s.placed + ' of them ' + (s.placed === 1 ? 'lands' : 'land') + ' on this axis.'
-            : 'The reader published no placement for them, so how many land on this axis is UNKNOWN.')
+            : 'The reader published no placement for them, so how many land on this axis is UNKNOWN.'),
+        'Recorded seams'
       );
     }
 
@@ -16256,29 +16489,40 @@ __exports.MotionDex = window.MotionDex;
       out += mxNote(
         '⏱ Device counter lost time · ' + c.stream,
         'counter-lost-time',
-        'Rows kept arriving for ' + mxSpan(c.lostMs / 1000) + ' that the device counter did not count. This stream has no duration and no epochs, because its rows cannot be placed.'
+        'Rows kept arriving for ' + mxSpan(c.lostMs / 1000) + ' that the device counter did not count. This stream has no duration and no epochs, because its rows cannot be placed.',
+        'Lost device-counter time'
       );
     });
     if (act.hzRange)
       out += mxNote(
         '📄 Sample rate changed · ' + num(act.hzRange.lo, 1) + ' to ' + num(act.hzRange.hi, 1) + ' Hz',
         null,
-        'The activity window has one length for the whole recording, set from the median rate.'
+        'The activity window has one length for the whole recording, set from the median rate.',
+        'Sample rate range'
       );
     if (typeof summary.clockResyncs === 'number' && summary.clockResyncs > 0)
-      out += mxNote('📄 Device-clock steps · ' + summary.clockResyncs, null, 'The parser re-anchored the axis at each step, so an epoch index either side of one describes a different clock.');
+      out += mxNote(
+        '📄 Device-clock steps · ' + summary.clockResyncs,
+        null,
+        'The parser re-anchored the axis at each step, so an epoch index either side of one describes a different clock.',
+        'Device-clock steps'
+      );
 
     // ── reduced COVERAGE annotates (owner ruling 2026-09-17), so the epoch counts above read honestly ──
     if (typeof act.blankedEpochs === 'number' && act.blankedEpochs > 0)
-      out += mxNote('📄 Blanked epochs · ' + act.blankedEpochs, null, 'The box called these epochs absent. The recorded-epoch counts above cover less of the night than its span.');
+      out += mxNote('📄 Blanked epochs · ' + act.blankedEpochs, null, 'The box called these epochs absent. The recorded-epoch counts above cover less of the night than its span.', 'Blanked epochs');
     // The engine writes no `blankedEpochs` key when a usable gap file blanked nothing, so the file state gives the 0.
     var hasBlankCount = typeof act.blankedEpochs === 'number' || (act.hasData !== false && !!(summary.runsSidecar && summary.runsSidecar.usable));
+    // A file outside the recording tells nothing about the gaps here. A live summary holds the reason of the file, a stored one the reason of the count.
+    var gapsOutside = ((summary.runsSidecar && summary.runsSidecar.reason) || act.blankedEpochsReason) === 'sidecar-outside-record';
     if (act.unreadableGapRows > 0)
       out += mxNote(
         '📄 Unreadable gap rows · ' + act.unreadableGapRows,
         null,
-        'The gap file of the box has rows that name no time span. Their gaps stay in the signal, ' +
-          (hasBlankCount ? 'so the number of blanked epochs is a minimum.' : 'and this page has no count of blanked epochs.'),
+        'The gap file of the box has rows that name no time span. ' +
+          (gapsOutside
+            ? 'Its other rows lie outside this recording, so this page has no count of blanked epochs.'
+            : 'Their gaps stay in the signal, ' + (hasBlankCount ? 'so the number of blanked epochs is a minimum.' : 'and this page has no count of blanked epochs.')),
         'Unreadable gap rows'
       );
 
@@ -16421,28 +16665,41 @@ __exports.MotionDex = window.MotionDex;
   }
 
   /* The banner names the build that MADE the export, never this page's own build. A field the
-     export does not carry is named as absent. Plain text: the caller sets it as `textContent`. */
-  function reviewBannerText(review) {
+     export does not carry is named as absent. A part with a count names the registry label of its badge. */
+  function reviewBannerParts(review) {
     var p = (review && review.provenance) || null,
       made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
       els = review && review.elements ? review.elements.length : 0,
       noList = review ? review.eventsAbsentIn : null,
       n = review && Array.isArray(review.events) && !(noList && noList >= els) ? review.events.length : null,
       at = mxStamp(review && review.view ? review.view.t0Ms : null);
-    return (
+    return [
       'This is MotionDex’s own export, shown as stored and not recomputed on load. ' +
-      (made ? 'The build that made it: ' + made + '. ' : 'The export names no build stamp. ') +
-      (review && review.generated ? 'Written ' + review.generated + '. ' : '') +
-      (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : '') +
-      (els > 1 ? 'The file stores ' + els + ' sessions, and the page shows the latest dated one. ' : '') +
-      (at ? 'The session on screen starts ' + at + '. ' : 'The session on screen carries no start stamp. ') +
+        (made ? 'The build that made it: ' + made + '. ' : 'The export names no build stamp. ') +
+        (review && review.generated ? 'Written ' + review.generated + '. ' : '') +
+        (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : ''),
+      els > 1 ? { graded: 'Stored sessions', text: 'The file stores ' + els + ' sessions, and the page shows the latest dated one. ' } : '',
+      at ? 'The session on screen starts ' + at + '. ' : 'The session on screen carries no start stamp. ',
       /* A list that no session carries is named. `0` is the count of stored, empty lists. */
-      (n == null ? 'The export carries no posture-change event list.' : n + ' posture-change events are stored.') +
-      (n != null && noList ? ' ' + noList + ' of the ' + els + ' sessions carry no event list.' : '') +
-      ' The export carries no raw samples, so a figure over them reads “' +
-      NOT_STORED +
-      '”.'
-    );
+      n == null ? 'The export carries no posture-change event list. ' : { graded: 'Stored posture-change events', text: n + ' posture-change events are stored. ' },
+      n != null && noList ? { graded: 'Stored sessions', text: noList + ' of the ' + els + ' sessions carry no event list. ' } : '',
+      'The export carries no raw samples, so a figure over them reads “' + NOT_STORED + '”.'
+    ];
+  }
+  function reviewBannerText(review) {
+    return reviewBannerParts(review)
+      .map(function (p) {
+        return p.text || p;
+      })
+      .join('');
+  }
+  /* A count in the banner carries its badge before the sentence. The stored text is escaped. */
+  function reviewBannerHtml(review) {
+    return reviewBannerParts(review)
+      .map(function (p) {
+        return p.graded ? evBadge(p.graded) + ' ' + esc(p.text) : esc(p);
+      })
+      .join('');
   }
 
   // the share of the activity grid the node recorded, as stored; the count itself did not leave the node
@@ -16535,7 +16792,7 @@ __exports.MotionDex = window.MotionDex;
       dot.className = 'mrb-dot';
       tag.appendChild(dot);
       tag.appendChild(document.createTextNode('Review mode'));
-      txt.textContent = reviewBannerText(review);
+      txt.innerHTML = reviewBannerHtml(review);
       ban.appendChild(tag);
       ban.appendChild(txt);
       kt.parentNode.insertBefore(ban, kt);
@@ -16711,6 +16968,7 @@ __exports.MotionDex = window.MotionDex;
     liveQualityCard: liveQualityCard,
     renderReview: renderReview,
     reviewBannerText: reviewBannerText,
+    reviewBannerHtml: reviewBannerHtml,
     reviewKpiHtml: reviewKpiHtml,
     reviewCardsHtml: reviewCardsHtml,
     injectSelfIngestCSS: injectSelfIngestCSS,
