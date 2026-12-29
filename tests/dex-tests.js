@@ -142468,6 +142468,15 @@
       T.ok('ANTI-VACUITY · the card starts with its figure tiles', tilesH.length > 0 && dh.indexOf(tilesH) === 0);
       T.eq('each of the three series carries its own disc', (dh.slice(tilesH.length).match(/class="ev ev-measured/g) || []).length, 3);
       T.eq('…and three charts are drawn, one per series', (dh.match(/<svg/g) || []).length, 3);
+      /* The two charts over the night have a night axis and a named basis. The Allan chart has neither. */
+      T.eq(
+        '…and only the two charts over the night take the clock time',
+        dh
+          .split('class="mini-h"')
+          .filter((x) => x.indexOf('<svg') >= 0)
+          .map((x) => (x.indexOf('data-night-x="') >= 0) + ' ' + (x.indexOf('<span class="lc-basis">hours from the first sample</span> on the x axis') >= 0)),
+        ['true true', 'true true', 'false false']
+      );
 
       // 4b · THE REFUSALS. Each one prints the axis's OWN reason, never a borrowed one (§∅).
       T.ok('no axis at all says so', /no host axis/.test(UI.sqDriftPanels(dp, null)));
@@ -219617,7 +219626,7 @@
       );
 
       /* The same, on one chart of the page: its own elapsed labels hide, and a second run adds nothing. */
-      function axis(src, rec, page, id, range, win) {
+      function axis(src, rec, page, id, range, win, head) {
         id = id || 'tachoBody';
         var L = load(src.replace(/\binnerWidth\b/g, String(win || 400))),
           on = {},
@@ -219643,6 +219652,7 @@
           };
         }
         var svg = {
+          previousElementSibling: head || null,
           dataset: { nightX: (range || '0 360') + ' 62 666 14 116' },
           viewBox: { baseVal: { width: 680 } },
           getBoundingClientRect: function () {
@@ -219695,7 +219705,7 @@
       T.ok('5 · the leg sees a planted fault: the size ignores the card', axis(js.replace('px / scale', 'px'), { t0Ms: null }, 1360)[2] !== '6.00px');
       T.ok('5 · the leg sees a planted fault: old labels stay', axis(js.replace('old.remove()', 'void old'), { t0Ms: T0 }, 680)[3] !== 6);
       /* Six hours on each chart, in the unit that the chart is drawn in: each gets the same clock. */
-      var UNITS = { tachoBody: '0 360', trendBody: '0 360', hvTrendBody: '0 360', stabilityBody: '0 6', morphIntervals: '0 360' };
+      var UNITS = { tachoBody: '0 360', trendBody: '0 360', hvTrendBody: '0 360', stabilityBody: '0 6', morphIntervals: '0 360', sqDriftCard: '0 360' };
       function clocks(src) {
         return Object.keys(UNITS).filter(function (id) {
           var got = axis(src, { t0Ms: T0 }, 680, id, UNITS[id]);
@@ -219718,6 +219728,16 @@
         '5 · the QTc trend of Beats & Rhythm gets the clock and the time line, in minutes',
         /CLOCKED = \{[^}]*morphIntervals: 60/.test(js) && /\bcharts: \{[^}]*morphIntervals: 60/.test((env.docs || {})['ecgdex-night-render.js'] || '')
       );
+      /* Sensor Clock: the line above a drift chart names the axis that the chart shows. */
+      var named = (s, t0) => {
+        var span = { textContent: 'hours from the first sample' };
+        axis(s, { t0Ms: t0 }, 680, 'sqDriftCard', '0 360', 400, { querySelector: (q) => (q === '.lc-basis' ? span : null) });
+        return span.textContent;
+      };
+      T.eq('5 · with the clock on it, a drift chart says "time of day"', named(js, T0), 'time of day');
+      T.eq('5 · with no start time, a drift chart keeps its hours and says so', named(js, null), 'hours from the first sample');
+      T.ok('5 · PLANT · a line that keeps the old basis is found', named(js.replace("ticks ? 'time of day'", "!ticks ? 'time of day'"), T0) !== 'time of day');
+      T.ok('5 · PLANT · a line that names a clock the chart does not show is found', named(js.replace("ticks ? 'time of day'", "true ? 'time of day'"), null) !== 'hours from the first sample');
       T.ok(
         '5 · the style hides the elapsed labels under the clock and sets the size',
         /\.hv-clock \.lc-x \{ display: none; \}/.test(css5) && /main \.card svg\.hv-one\[viewBox\] text \{ font-size: var\(--hv-fs\) !important; \}/.test(css5)

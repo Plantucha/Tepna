@@ -200,7 +200,7 @@
   /* ── THE TIME AXIS AND THE LABEL SIZE ── the charts come with elapsed time ("1.2h", "73m") and scale
      with their card. This part writes the clock time on them and gives all labels one size on the screen.
      The number is the seconds in one unit of the x axis of that chart. */
-  const CLOCKED = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, stabilityBody: 3600, morphIntervals: 60 },
+  const CLOCKED = { tachoBody: 60, trendBody: 60, hvTrendBody: 60, stabilityBody: 3600, morphIntervals: 60, sqDriftCard: 60 },
     SIZED = [...Object.keys(CLOCKED), 'hvDistBody', 'poincareBody', 'btDots', 'btMatch'],
     STEPS = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400],
     LABEL_PX = () => (typeof innerWidth === 'number' && innerWidth > 720 ? 11 : 12), // `--chart-fs` of dex-ui.css
@@ -249,6 +249,9 @@
         own = svg.querySelector('.lc-x'),
         ticks = own && clockTicks(R.t0Ms, x0, x1, CLOCKED[id], Math.max(2, Math.floor((rt - l) / (size * CHAR * 5 * 1.6))));
       svg.classList.toggle('hv-clock', !!ticks);
+      const head = svg.previousElementSibling,
+        basis = head && head.querySelector('.lc-basis'); // the line above a drift chart names its time axis
+      if (basis) basis.textContent = ticks ? 'time of day' : 'hours from the first sample';
       for (const t of ticks || []) {
         const n = own.cloneNode(false);
         n.setAttribute('class', 'lc-clock');
