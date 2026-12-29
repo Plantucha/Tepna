@@ -356,7 +356,8 @@ RATCHET = {
     # 4 → 2 on 2026-12-22: `check_update_restart` keeps `links` and `idle` in a record for each
     # update run, so the two initialisers that two rows named are gone and those rows excused nothing.
     "nightcheck.py": 2,
-    "nights_index.py": 7,
+    # 2026-12-28 · 7 → 6. `night_entry` holds no `stats` initialiser now, so its row excused nothing.
+    "nights_index.py": 6,
     "oxy_inventory.py": 2,
     "oxy_transfer.py": 1,
     "o2ring.py": 3,

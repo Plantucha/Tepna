@@ -25,6 +25,7 @@ import hashlib
 import glob
 import itertools
 import json
+import math
 import os
 import re
 import threading
@@ -376,7 +377,7 @@ def _tail_stamp(path: str, tail_bytes: int = 4096, strict: bool = False) -> "_dt
     `strict=True` raises the `OSError` of a file that cannot be read, for the caller that would keep the
     None: a failed read is not a file without a stamp.
 
-    ONE TAIL WALK, TWO CALLERS: `span_hours` differences it against the head, and `cached_row_end` takes
+    ONE TAIL WALK, TWO CALLERS: `span_ends` differences it against the head, and `cached_row_end` takes
     it as the session's end when the file has no host column. A second copy of a backward walk is the
     thing this module already refused for `floating_stamp_s`.
 
@@ -402,10 +403,10 @@ def _tail_stamp(path: str, tail_bytes: int = 4096, strict: bool = False) -> "_dt
     return None
 
 
-def span_hours(path: str, head_lines: int = 20, tail_bytes: int = 4096) -> float | None:
-    """Hours between the first and last stamped rows of a text stream, reading only the head and the
+def span_ends(path: str, head_lines: int = 20, tail_bytes: int = 4096) -> tuple[float, float] | None:
+    """The first and last stamped rows of a text stream as FLOATING seconds, reading only the head and the
     tail — a 400 MB ECG file costs two small reads. None when either end has no stamp (an empty or
-    header-only file, a layout this does not know) or the span is not positive."""
+    header-only file, a layout this does not know) or the last row is earlier than the first one."""
     try:
         with open(path, "rb") as fh:
             first = None
@@ -422,10 +423,9 @@ def span_hours(path: str, head_lines: int = 20, tail_bytes: int = 4096) -> float
     except OSError:
         return None
     last = _tail_stamp(path, tail_bytes)
-    if last is None:
+    if last is None or last < first:
         return None
-    hours = (last - first).total_seconds() / 3600.0
-    return round(hours, 2) if hours > 0 else None
+    return _floating_of(first), _floating_of(last)
 
 
 def edf_hours(path: str) -> float | None:
@@ -502,6 +502,8 @@ _cache_lock = threading.Lock()
 # The span-end cache lives in the same file under its own prefix, because `cached_stats` writes a
 # relpath's WHOLE entry and would drop a second payload parked inside it.
 _END_PREFIX = "end:"
+#: The holes of a file that a cell joins (`cached_stretches`), beside its `cached_stats` entry.
+_HOLES_PREFIX = "holes:"
 
 
 def _cache_path(captures: str) -> str:
@@ -632,7 +634,7 @@ def _cadence_gap(path: str, head_rows: int = 2000, floor: float = GAP_S) -> floa
     return max(floor, 5.0 * kept[int(0.95 * len(kept))])
 
 
-def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
+def stream_stats(path: str, gap_s: float | None = None, holes: list[list[float]] | None = None) -> dict | None:
     """{fragments, coverage, gaps_s, span_s, gap_s, reason} for a stamped text stream — one pass over its
     stamps. None when the stream has no readable stamps. Each row counts from the midnight of its OWN date,
     so a night over midnight, a hole of any length and a file of two days need no wrap rule. `gap_s`
@@ -648,7 +650,9 @@ def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
     seconds actually lost. A consumer then has a count with no magnitude — "2 fragments" reads as damage
     where "2 fragments, 11 s of 6.77 h" reads as the non-finding it is. The seconds were measured in this
     same loop and discarded by the rounding; returning them costs nothing and is the only way the surface
-    can state a bound beside its count."""
+    can state a bound beside its count.
+
+    `holes` receives the two ends of each hole, for `cached_stretches`."""
     if gap_s is None:
         gap_s = _cadence_gap(path)
     frags = 1
@@ -689,6 +693,8 @@ def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
             elif t - prev > gap_s:
                 frags += 1
                 gaps += t - prev
+                if holes is not None:
+                    holes.append([prev, t])
             prev = t
     if first is None or prev is None or prev <= first:
         return None
@@ -697,8 +703,8 @@ def stream_stats(path: str, gap_s: float | None = None) -> dict | None:
         "fragments": frags,
         # 🔴 THE DENOMINATOR IS THIS FILE'S OWN FIRST→LAST SPAN, NEVER THE NIGHT. `coverage` says what
         # share of the span it measured holds rows, so a file that starts at 02:00 and ends at 04:00
-        # reads 1.0 over a 10 h night. `night_entry` publishes `span_s` beside it, and `primaries` says
-        # how many primary files the night holds — the figure describes ONE of them (Tern N-4, #10940).
+        # reads 1.0 over a 10 h night. `_cell_figures` joins the files that
+        # one device wrote in a night and counts the time between them (Tern N-4, #10940).
         "coverage": round(max(0.0, 1.0 - gaps / span), 3),
         # the summed over-threshold gap, unrounded past 1 dp — see the docstring: `coverage` cannot be
         # inverted back to it once rounded, so it travels on its own or not at all.
@@ -733,6 +739,33 @@ def cached_stats(captures: str, path: str, deadline: float | None) -> tuple[dict
     _cache[rel] = {"key": key, "stats": stats}
     _cache_save(captures)
     return stats, False
+
+
+def cached_stretches(captures: str, path: str, deadline: float | None) -> tuple[dict | None, bool]:
+    """`({stats, holes}, pending)`: `cached_stats` with the two ends of each hole, for the files that a cell
+    must join. It has its own entry, so the finished files that no join needs keep the one they have. None
+    with no pending is a file that cannot be read, and it is not kept."""
+    _cache_load(captures)
+    rel = _HOLES_PREFIX + os.path.relpath(path, captures)
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None, False
+    key = f"{st.st_size}:{st.st_mtime_ns}:{_STATS_SHAPE}"
+    hit = _cache.get(rel)
+    if hit and hit.get("key") == key:
+        return hit, False
+    if deadline is not None and time.monotonic() > deadline:
+        return None, True
+    holes: list[list[float]] = []
+    try:
+        stats = stream_stats(path, holes=holes)
+    except OSError:
+        return None, False
+    entry = {"key": key, "stats": stats, "holes": holes}
+    _cache[rel] = entry
+    _cache_save(captures)
+    return entry, False
 
 
 def cached_row_end(captures: str, path: str, read: bool = True) -> float | None:
@@ -810,7 +843,7 @@ def cached_row_end(captures: str, path: str, read: bool = True) -> float | None:
 # CLASSIFIED THE NIGHT'S OWN POLAR SETS AS DAYTIME, because the ring started 21:25 and the H10 at 01:50,
 # 4 h 22 m later, while the Polar sessions begin INSIDE the ring's 5.8 h recording. A wear gap is
 # END-to-START, and this module has no session end: `session_epoch` reads the start from the NAME, and an
-# end would need each file's last row stamp (`span_hours`, I/O per file against this function's deadline)
+# end would need each file's last row stamp (`span_ends`, I/O per file against this function's deadline)
 # or its mtime, which `in_band`'s own docstring warns is the last write and may fall in the next band.
 # So the morning session's bytes still merge into the night's cells here, visibly — its files are named in
 # the cell's `files` list, and the primary pick is `max(..., key=getsize)`, so the night's own file still
@@ -1076,13 +1109,173 @@ def _primary_files(
     return _with_bytes(got)
 
 
+#: The session stamp in a file name. The name without it is the same for each piece that one device wrote.
+_NAME_STAMP = re.compile(r"\d{8}_?\d{6}")
+
+
+def _has_rows(path: str) -> bool:
+    """True when one line follows the header. A file with a header alone holds no piece of a night."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = (ln for ln in fh if ln.strip() and not ln.startswith("#"))
+            first = next(lines, "")
+            return parse_stamp(first) is not None or next(lines, None) is not None
+    except OSError:
+        return True  # a file that cannot be read is not a file without rows
+
+
+def _no_time(path: str) -> bool:
+    """True when no row of the file has a time that can be read. A failed read is no answer, so it is False."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return not any(parse_stamp(ln) for ln in fh)
+    except OSError:
+        return False
+
+
+def _joined(stretches: list[tuple[float, float]]) -> tuple[float, list[tuple[float, float]]]:
+    """`(recorded seconds, gaps)` of the time that at least one stretch covers. An overlap counts one time. A
+    gap stays a gap: nothing fills it."""
+    recorded = 0.0
+    gaps: list[tuple[float, float]] = []
+    reach: float | None = None
+    for a, b in sorted(stretches):
+        if reach is None:
+            reach = a
+        if a > reach:
+            gaps.append((reach, a))
+            reach = a
+        recorded += max(0.0, b - reach)
+        reach = max(reach, b)
+    return recorded, gaps
+
+
+def _pieces(prims: list[str]) -> list[str]:
+    """The main files of ONE device that hold a row, in the order of their first rows. A device that drops its
+    link starts a new file at the reconnect, so one night can hold several. The device is the file name without
+    its session stamp. With two of them the cell shows the one with the most recorded time (Tern #30325)."""
+    of: dict[str, list[str]] = collections.defaultdict(list)
+    for f in prims:
+        if _has_rows(f):
+            of[_NAME_STAMP.sub("", os.path.basename(f))].append(f)
+    ends = {f: span_ends(f) for files in of.values() for f in files}
+
+    def most(files: list[str]) -> tuple[float, int]:
+        known = [e for f in files if (e := ends[f])]
+        return _joined(known)[0], sum(os.path.getsize(f) for f in files)
+
+    best = max(of.values(), key=most, default=[])
+    return sorted(best, key=lambda f: (ends[f] or (math.inf, math.inf), f))
+
+
+#: A cell with no figure. `between_s` is the time between two pieces and `break_s` the breaks of one recording
+#: gap or more; each one is `null` where nothing measured it, never 0.
+_NO_FIGURE = dict.fromkeys(
+    ("hours", "reason", "fragments", "coverage", "gaps_s", "gap_s", "span_s", "between_s", "break_s")
+)
+
+
+def _figures(stretches: list[tuple[float, float]]) -> tuple[dict, list[tuple[float, float]]]:
+    """The figures of these stretches of signal, and the parts of the clock between two breaks.
+
+    ONE BASE FOR EACH FIGURE (Tern #30325): `hours` is the recorded time, `span_s` is first row to last row,
+    and `coverage` is the first over the second. A BREAK of `nightqc._SESSION_GAP_SEC` or more is in neither,
+    because a file cannot tell a lost link from a device on the table. `break_s` states it (#30327)."""
+    recorded, gaps = _joined(stretches)
+    if recorded <= 0 and not gaps:
+        return {}, []  # no row, or one: there is no span
+    breaks = [g for g in gaps if g[1] - g[0] >= nightqc._SESSION_GAP_SEC]
+    lost = sum(b - a for a, b in gaps) - sum(b - a for a, b in breaks)
+    cuts = [min(a for a, _ in stretches), *itertools.chain(*breaks), max(b for _, b in stretches)]
+    return {
+        "hours": round(recorded / 3600.0, 2),
+        "fragments": len(gaps) + 1,
+        "coverage": round(recorded / (recorded + lost), 3) if recorded + lost > 0 else None,
+        "gaps_s": round(lost, 1),
+        "span_s": round(recorded + lost, 1),
+        "break_s": round(sum(b - a for a, b in breaks), 1),
+    }, list(zip(cuts[::2], cuts[1::2]))
+
+
+def _cell_figures(
+    captures: str, pieces: list[str], deadline: float | None
+) -> tuple[dict, bool, list[tuple[float, float]]]:
+    """`(figures, pending, parts)` of the pieces of one device together; `parts` are the spans for the wear.
+
+    `reason` refuses or limits the figures by name:
+      · `clock-seam`: the clock went back inside one piece. No hours.
+      · `pieces-overlap`: two pieces overlap by more than `SEAM_BACK_S`. One device writes one file at a time,
+        so the clock went back between them. No hours.
+      · `piece-unread`: one piece has rows and no time that can be read. The hours are those of the others, so
+        they are a minimum, and there is no coverage.
+      · `no-readable-time`: each piece has rows and none has such a time. No later count gives a figure."""
+    ends = {p: span_ends(p) for p in pieces}
+    known = [e for p in pieces if (e := ends[p])]
+    reach = -math.inf
+    for a, b in known:
+        if min(reach, b) - a > SEAM_BACK_S:
+            return {**_NO_FIGURE, "reason": "pieces-overlap"}, False, []
+        reach = max(reach, b)
+    early = _figures(known)[0]
+    between = None
+    if len(pieces) > 1 and len(known) == len(pieces):
+        between = sum(b - a for a, b in _joined(known)[1] if b - a < nightqc._SESSION_GAP_SEC)
+    # The two ends of each piece give these before a pass over its rows finds the holes.
+    first = {**_NO_FIGURE, "hours": early.get("hours"), "between_s": between, "break_s": early.get("break_s")}
+
+    if len(pieces) == 1:
+        # The entry that a finished night holds is enough, unless a hole can be a break.
+        stats, pending = cached_stats(captures, pieces[0], deadline)
+        if stats is None and not pending and _no_time(pieces[0]):
+            return {**_NO_FIGURE, "reason": "no-readable-time"}, False, []
+        if pending or stats is None:
+            return first, pending, []
+        if stats["reason"]:
+            return {**_NO_FIGURE, "reason": stats["reason"]}, False, []
+        if stats["gaps_s"] < nightqc._SESSION_GAP_SEC:
+            hours = round((stats["span_s"] - stats["gaps_s"]) / 3600.0, 2)
+            return {**first, **stats, "hours": hours, "break_s": 0.0}, False, known
+
+    stretches: list[tuple[float, float]] = []
+    bounds: list[float | None] = []  # one entry for each piece that gave its stretches
+    for p in pieces:
+        got, pending = cached_stretches(captures, p, deadline)
+        if pending:
+            return first, True, []
+        stats, e = got["stats"] if got else None, ends[p]
+        if stats and stats["reason"]:
+            return {**_NO_FIGURE, "reason": stats["reason"]}, False, []
+        if got is None or e is None:
+            continue
+        cuts = [e[0], *itertools.chain(*got["holes"]), e[1]]
+        stretches += zip(cuts[::2], cuts[1::2])
+        bounds.append(stats["gap_s"] if stats else None)
+    figures, parts = _figures(stretches)
+    if len(bounds) < len(pieces):
+        if not known and all(_no_time(p) for p in pieces):
+            return {**_NO_FIGURE, "reason": "no-readable-time"}, False, []
+        hours = figures.get("hours")
+        return {**_NO_FIGURE, "hours": hours, "reason": "piece-unread" if hours is not None else None}, False, []
+    if not figures:
+        return first, False, []
+    return {**first, **figures, "gap_s": max((b for b in bounds if b), default=None)}, False, parts
+
+
+def _wear(dirs: list[str], serial: str, parts: list[tuple[float, float]]) -> dict | None:
+    """`worn_seconds` over each part of the recording, added. A break is no part, so no wear state fills it."""
+    got = [w for a, b in parts if (w := worn_seconds(dirs, serial, a, b))]
+    refused = [w for w in got if w["reason"]]
+    if refused or not got:
+        return refused[0] if refused else None
+    return {**{k: round(sum(w[k] for w in got), 1) for k in _WEAR_PARTS}, "reason": None}
+
+
 def _primary_hours(prims: list[str]) -> tuple[float | None, int | None]:
     """`(hours, files summed)` of one primary's files. EDF files give the SUM of their headers and the number
-    of headers that gave a figure. A text stream gives the span of its largest file and no number, because
-    one file is measured and `night_entry` counts the others itself."""
-    f = max(prims, key=os.path.getsize)
-    if not f.lower().endswith(".edf"):
-        return span_hours(f), None
+    of headers that gave a figure. A text stream gives the time that the pieces of one device span, and no
+    number, because `night_entry` counts the pieces itself."""
+    if not prims[0].lower().endswith(".edf"):
+        return _figures([e for p in _pieces(prims) if (e := span_ends(p))])[0].get("hours"), None
     got = [h for p in prims if (h := edf_hours(p)) is not None]
     # Each figure holds two decimals, so the sum is made in hundredths: 2.2 + 1.1 is not 3.3 in binary.
     return (sum(round(h * 100) for h in got) / 100, len(got)) if got else (None, None)
@@ -1216,7 +1409,7 @@ def night_entry(
     scope = _si.recording_scope(night_dir)
 
     # STEP 1 — gather what the band admits, per node, WITHOUT computing anything expensive. The daytime
-    # chain has to be removed BEFORE `span_hours`/`cached_stats` run, or the night's cells would carry a
+    # chain has to be removed BEFORE `span_ends`/`cached_stats` run, or the night's cells would carry a
     # recording the night does not contain.
     cells = _cell_files(root, night_dir, scope, stamps)
 
@@ -1225,8 +1418,6 @@ def night_entry(
         if not files:
             out[node] = None
             continue
-        hours = None
-        stats: dict | None = None
         pending = names_only and primary is not None
         # 🔴 THE PRIMARY IS ENUMERATED BY THE SAME RULE AS THE FILES — scope AND chain — or a cell lists
         # bytes it never measures. Without the scope this re-read saw the evening folder alone, so a
@@ -1256,47 +1447,38 @@ def night_entry(
                 # No alternative may give hours. The first one with files is then still read, because a
                 # clock that went back past its own start gives no hours and has a reason to publish.
                 prims = prims or got
+        figures = dict(_NO_FIGURE)
+        pieces: list[str] = []
         if prims:
-            f = max(prims, key=os.path.getsize)
-            if not f.lower().endswith(".edf"):
-                stats, pending = cached_stats(root, f, deadline)
-        reason = stats["reason"] if stats else None
+            if prims[0].lower().endswith(".edf"):
+                figures["hours"] = hours
+            elif pieces := _pieces(prims):
+                figures, pending, parts = _cell_figures(root, pieces, deadline)
+        measured = figures["span_s"] is not None or figures["reason"] is not None
         wear = None
         # Only a cell that would read as loss pays for the wear read: a full cell has nothing to explain.
         if (
-            stats
-            and stats["coverage"] is not None
-            and stats["coverage"] < 0.95
-            and (m := _SERIAL.search(os.path.basename(f)))
-            and (end := _tail_stamp(f)) is not None
+            figures["coverage"] is not None
+            and figures["coverage"] < 0.95
+            and (m := _SERIAL.search(os.path.basename(pieces[0])))
         ):
-            t1 = _floating_of(end)
-            wear = worn_seconds(_scope_parts(night_dir, scope)[0], m.group(1), t1 - stats["span_s"], t1)
+            wear = _wear(_scope_parts(night_dir, scope)[0], m.group(1), parts)
         out[node] = {
             "bytes": sum(os.path.getsize(f) for f in files),
-            # The two ends of a stream with a clock seam are on two axes, so their difference is no duration.
-            "hours": None if reason else hours,
-            "reason": reason,
-            "fragments": stats["fragments"] if stats else None,
-            "coverage": stats["coverage"] if stats else None,
             # A COUNT TRAVELS WITH ITS BOUND AND ITS MAGNITUDE, or the surface cannot state either.
-            # `fragments` counts row-to-row holes wider than `gap_s` IN ONE FILE; QC's `gaps_in_night` is
-            # a different question over the judged session, and the two disagreed on 09-28 (no gaps in
+            # `fragments` counts the holes wider than `gap_s` in the pieces of ONE DEVICE; QC's `gaps_in_night`
+            # is a different question over the judged session, and the two disagreed on 09-28 (no gaps in
             # the night, 2 fragments on ECGDex) with nothing on either surface saying they measure
             # different things. Publishing the threshold and the seconds lost is what lets the monitor
             # say which question it answered (residue 2026-09-29-two-gap-measures-one-surface).
-            "gaps_s": stats["gaps_s"] if stats else None,
-            "gap_s": stats["gap_s"] if stats else None,
-            "span_s": stats["span_s"] if stats else None,
-            # HOW MANY PRIMARY FILES THE NIGHT HOLDS, beside the ONE that `coverage` describes. Only the
-            # largest is measured, because a stats pass reads every stamp and the request holds a time
-            # budget. So on a night of three sessions the published ratio covered one of them and said
-            # nothing about the other two, and the page called the figure the night's. §∅ owner ruling
-            # 2026-09-17: reduced coverage ANNOTATES, so the count travels and the surface can say
-            # "1 of 3" (Tern N-4, #10940). `null` when nothing was measured, never 0.
-            #
-            # An EDF primary has no stats pass. Its hours are a sum, so the count is the files in that sum.
-            "primaries": len(prims) if stats else summed,
+            **figures,
+            # How many files the figures describe. A file with a header alone is no piece. `null` for an EDF.
+            "pieces": len(pieces) or None,
+            # HOW MANY PRIMARY FILES WITH ROWS THE NIGHT HOLDS. More than `pieces` means that a second device
+            # wrote the same kind of file, and the figures do not describe it. §∅ owner ruling 2026-09-17:
+            # reduced coverage ANNOTATES, so the count travels (Tern N-4, #10940). `null` when nothing was
+            # measured. An EDF primary gives the number of files in its sum.
+            "primaries": sum(map(_has_rows, prims)) if pieces and measured else summed,
             "pending": pending,
             "files": [os.path.relpath(f, root) for f in files],
             "loadable": node not in NOT_LOADABLE,
