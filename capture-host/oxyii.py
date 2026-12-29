@@ -139,6 +139,19 @@ def setup_frame(push: int = 0x00) -> bytes:
     return encode(OP_SETUP, bytes([push]))
 
 
+def tally_short(tally: "list[int]", payload: bytes, parsed: int) -> None:
+    """Add a 0x14 or 0x05 reply that holds fewer samples than it declares (`[0:2]`, u16 LE) to `tally`,
+    `[short replies, samples they did not hold]`.
+
+    `parse_rt_acc` and `parse_rt_ppg` cut the count to the bytes present, so their result alone cannot show
+    the loss. The other two opcodes have `ppg_sample_count` and `samples_a_declared` for it. A payload with
+    no count declares nothing."""
+    absent = int.from_bytes(payload[:2], "little") - parsed if len(payload) >= 2 else 0
+    if absent > 0:
+        tally[0] += 1
+        tally[1] += absent
+
+
 def parse_rt_acc(payload: bytes) -> list[tuple[int, int, int]]:
     """cmd=0x14 reply → [(x, y, z), ...] as SIGNED 16-bit counts, or [] when there are no records.
 
