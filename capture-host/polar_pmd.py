@@ -32,7 +32,7 @@
 #    few frames raw and diff against PSL output before relying on a night.
 
 from __future__ import annotations
-import math, struct, datetime as _dt
+import io, math, struct, datetime as _dt
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -742,58 +742,50 @@ def _decode_delta_ex(payload: bytes, channels: int, ref_bits: int) -> tuple[list
 
     True ONLY when samples were decoded AND the frame ended early — a frame that yields nothing is
     already a gap and needs no special handling."""
-    pos = 0
-    nbits_total = len(payload) * 8
-    if channels * ref_bits > nbits_total:  # truncated frame: not even one full reference sample
-        return [], False  # (VIGIL-DEEP-ANALYSIS §2C) — never IndexError into the callback
+    stream = io.BytesIO(payload)  # it only goes forward, so the loop below ends on every payload
 
-    def read(nbits: int) -> int:  # signed
-        nonlocal pos
-        v = 0
-        for i in range(nbits):
-            v |= ((payload[pos >> 3] >> (pos & 7)) & 1) << i
-            pos += 1
-        if (v >> (nbits - 1)) & 1:
-            v -= 1 << nbits
-        return v
+    def read(n: int, nbits: int) -> list[int] | None:  # the next n signed numbers; None: the frame ends first
+        need = (n * nbits + 7) // 8
+        raw = stream.read(need)
+        if len(raw) < need:
+            return None
+        word, sign = int.from_bytes(raw, "little"), 1 << (nbits - 1)
+        return [((word >> at) & (2 * sign - 1) ^ sign) - sign for at in range(0, n * nbits, nbits)]
 
     limit = 1 << (ref_bits - 1)  # a decoded sample can never exceed its own ADC resolution (see below)
-    cur = [read(ref_bits) for _ in range(channels)]
+    cur = read(channels, ref_bits)
+    if cur is None:  # truncated frame: not even one full reference sample
+        return [], False  # (VIGIL-DEEP-ANALYSIS §2C) — never IndexError into the callback
     out: list[tuple] = [tuple(cur)]
-    while True:
-        # Each block HEADER is byte-aligned; a block's deltas (count × channels × deltaSize bits) need
-        # not end on a byte boundary, so skip the padding before reading the next header. Without this we
-        # read the next deltaSize/count from a mid-byte offset, get garbage (usually 0 → break) and
-        # silently discard the rest of the frame. It only bites when channels × deltaSize isn't a
-        # multiple of 8: 4-channel PPG happened to stay aligned and decoded correctly, while every
-        # 3-channel stream lost most of each frame — measured 2026-07-18 on real Verity frames as
-        # ACC 67%, GYRO 38%, MAG 32% of nominal, all restored to ~100% by this alignment (PPG unchanged).
-        pos += -pos % 8
-        # Up to 7 bits of padding end a whole frame. One whole byte left is the cut header of a block that
-        # did not arrive, and the frame stamp belongs to the last sample of that block. The four Verity
-        # frames recorded in tests/test_pmd_delta.py end 0, 0, 2 and 4 bits after their last block.
-        left = nbits_total - pos
-        if left in (0, 8):
-            return out, left == 8
-        delta_size, count = payload[pos >> 3 : (pos >> 3) + 2]
-        pos += 16
+    # Each block HEADER is byte-aligned; a block's deltas (count × channels × deltaSize bits) need not end
+    # on a byte boundary, so `read` takes whole bytes and drops the padding. Without this the next
+    # deltaSize/count come from a mid-byte offset, read as garbage (usually 0) and lose the rest of the frame.
+    # It only bites when channels × deltaSize is no multiple of 8: 4-channel PPG stayed aligned, while every
+    # 3-channel stream lost most of each frame — measured 2026-07-18 on real Verity frames as ACC 67%,
+    # GYRO 38%, MAG 32% of nominal, all restored to ~100% by this alignment (PPG unchanged).
+    while len(head := stream.read(2)) == 2:
+        delta_size, count = head
         # deltaSize > ref_bits is IMPOSSIBLE for valid data — Polar delta-compresses toward SMALL steps,
         # so a delta is never wider than the reference sample it refines. A larger value means the header
         # was misread (a corrupt/misaligned Verity frame), and reading e.g. a 200-bit "delta" is exactly
         # what produced the sparse 1e38 float-garbage rows downstream (0.41% of MAG, measured 2026-07-18).
         if delta_size == 0 or count == 0 or delta_size > ref_bits:
             return out, True
-        if pos + count * channels * delta_size > nbits_total:
+        deltas = read(count * channels, delta_size)
+        if deltas is None:
             return out, True  # truncated block — stop, don't fabricate
-        for _ in range(count):
-            for ch in range(channels):
-                cur[ch] += read(delta_size)
+        for at in range(0, count * channels, channels):
+            cur = [c + d for c, d in zip(cur, deltas[at : at + channels], strict=True)]
             # A running sample outside its own ref_bits range is physically impossible (the device's ADC
             # cannot output it), so it is corruption, not signal. Stop here rather than emit a garbage row
             # — a downstream node with no outlier clamp otherwise blows up (MotionDex movement index 1.5e34).
             if any(c < -limit or c >= limit for c in cur):
                 return out, True
             out.append(tuple(cur))
+    # Up to 7 bits of padding end a whole frame. One whole byte left is the cut header of a block that did
+    # not arrive, and the frame stamp belongs to the last sample of that block. The four Verity frames
+    # recorded in tests/test_pmd_delta.py end 0, 0, 2 and 4 bits after their last block.
+    return out, len(head) == 1
 
 
 def _whole_delta(meas: int, payload: bytes, channels: int, ref_bits: int) -> list[tuple]:
