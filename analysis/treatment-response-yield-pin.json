@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "c031e99dae47"
+      "pulsedex-dsp.js": "32deefe3292f"
     }
   },
   "yield": {
@@ -1228,11 +1228,18 @@
       "old": "51b68db3fa06",
       "new": "c031e99dae47",
       "reason": "A window with no rMSSD leaves the night medians and never ranks as 0. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-29",
+      "file": "pulsedex-dsp.js",
+      "old": "c031e99dae47",
+      "new": "32deefe3292f",
+      "reason": "PulseDex gives no rMSSD above one half of irregular beat pairs, and it keeps the spectrum of each window. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-29T06:38:22.953Z",
+  "measuredAt": "2026-12-29T09:59:33.584Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "a400294a08"
+    "commit": "263fc0a129"
   }
 }

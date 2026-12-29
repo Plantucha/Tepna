@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="02542311a08e" data-compute-hash="3004deed1f91"><head>
+<html lang="en" data-manifest-hash="4c7c886305d0" data-compute-hash="647948bedcee"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-COD77TTgtPBiKLz7MZ2jem8rk+MGSmrHGGpHH4fpjg0=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ObGw/2jd5yue5gRmHzmL/Iqu8o0uXkvUVafMiZ/RTXw=' 'sha256-YLonU/a/1XcPee1+Uswe5PQZ353W2nKTRszqDm/GfQQ=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-k4noA0irFNbtUxvyYl63GHSL2FizZN9mSeF8XzVaZwU=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3+e/xVCqOhQvCPYqCI4zJbKbW2VEAdYXU7/mI3c9+E8=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-YLonU/a/1XcPee1+Uswe5PQZ353W2nKTRszqDm/GfQQ=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-smgrn6pgzBohlyZF2RPOltAlNN/+yyFeenK46zKTQl4=' 'sha256-yLHqPI7JAtj8Xib4dRv1y8+8lVrgA/9HdcTmhbgdUlU='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v5.1.0</title>
@@ -10257,7 +10257,8 @@ function _beatIntervalSeries(json, node) {
    point holds one class, or null with a reason. A record that gives none holds the reason alone.
      stage       sleep stage of the node: `cls` is wake, nrem or rem; the ring knows only wake and sleep
      motionVote  the vote of the chest accelerometer, taken by ECGDex: wake, sleep, or null when it abstains
-     posture     supine, prone, lateral or upright. MotionDex tells left from right, and ECGDex does not. */
+     posture     supine, prone, lateral or upright. No record gives the
+                 sign of the side axis, so `left` and `right` of an older export read as lateral. */
 var STAGE_CLS = { wake: 'wake', nrem: 'nrem', light: 'nrem', deep: 'nrem', rem: 'rem', asleep: 'sleep' };
 var POSTURE_CLS = { supine: 'supine', prone: 'prone', lateral: 'lateral', left: 'lateral', right: 'lateral', upright: 'upright' };
 /* The reason of a source with no answer at all: the reason that most of its windows give, and the first
@@ -10571,6 +10572,14 @@ function _motionEffortSeries(json, t0Ms) {
 var _MOTION_POS_CAD_MS = 60000; // expansion cadence — well inside posAt()'s 10-min match window
 var _MOTION_POS_MAX = 5000; // hard cap so a pathological export can't blow up memory
 var _MOTION_POS_MAX_HOLD_MS = 3600000; // 60 min — max span a single posture snapshot is trusted without a refresh
+/* A `mount-unknown` epoch is a measurement: the body is neither supine nor prone, and the node cannot name
+   the direction, because the file does not say how the sensor sat. So it keeps its place in the share as
+   not supine, under a word that names no posture. A node that gives any other reason saw nothing. */
+var _POS_NOT_NAMED = 'other';
+function _postureWord(pos, reason) {
+  var s = String(pos).toLowerCase();
+  return s === 'unknown' && reason === 'mount-unknown' ? _POS_NOT_NAMED : s;
+}
 function _motionPostureSeries(json, t0Ms) {
   var evs = (json && (json.ganglior_events || json.events)) || [];
   var steps = [];
@@ -10578,7 +10587,7 @@ function _motionPostureSeries(json, t0Ms) {
     var e = evs[i];
     if (!e || e.impulse !== 'posture_change') continue;
     var tMs = e.tMs != null ? e.tMs : t0Ms != null && e.t ? reconstructEventTMs(e, t0Ms) : null;
-    var pos = e.meta && e.meta.position ? String(e.meta.position).toLowerCase() : null;
+    var pos = e.meta && e.meta.position ? _postureWord(e.meta.position, e.meta.positionReason) : null;
     if (tMs != null && pos && pos !== 'unknown') steps.push({ tMs: tMs, pos: pos });
   }
   if (!steps.length) return [];
@@ -10634,7 +10643,8 @@ function _ecgPostureSeries(json, t0Ms) {
   var eps = json.timeseries && json.timeseries.epochs;
   if (Array.isArray(eps)) {
     eps.forEach(function (e) {
-      if (e && e.position && e.position !== 'unknown') push(e.tMin, e.position);
+      var w = e && e.position ? _postureWord(e.position, e.positionReason) : 'unknown';
+      if (w !== 'unknown') push(e.tMin, w);
     });
   }
   // also accept position events embedded in ganglior_events meta
@@ -10643,7 +10653,7 @@ function _ecgPostureSeries(json, t0Ms) {
       var p = e.meta && (e.meta.position || e.meta.pos || e.meta.bodyPosition);
       if (p) {
         var tMs = reconstructEventTMs(e, t0Ms);
-        if (tMs != null) out.push({ tMs: tMs, pos: String(p).toLowerCase() });
+        if (tMs != null) out.push({ tMs: tMs, pos: _postureWord(p, e.meta.positionReason) });
       }
     });
   }
@@ -12769,6 +12779,7 @@ function _postureClass(pos) {
   var s = pos.trim().toLowerCase();
   if (!s) return 'no-sample';
   if (s === 'unknown') return 'refused';
+  if (s === _POS_NOT_NAMED) return 'nonsupine';
   if (_POS_SUPINE_RE.test(s)) return 'supine';
   if (_POS_NONSUPINE_RE.test(s)) return 'nonsupine';
   return 'unrecognised';
@@ -27346,7 +27357,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       _clsSourceLegend(c.sources) +
       _clsLanes(c.sources, CLS_ORDER.posture, c.cellSec, 'Posture over the night, one lane for each source') +
       (where ? '<p class="fc-note">' + esc(where) + '</p>' : '') +
-      '<p class="fc-note">ECGDex does not tell the left side from the right side, so both count as one posture here.</p>' +
+      '<p class="fc-note">No app tells the left side from the right side, so both count as one posture here. Upright and side need the chest strap.</p>' +
       '</div>'
     );
   }
@@ -29502,7 +29513,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var posAcc = [];
     for (var pm = 0; pm < durMin; pm += 5) {
       var u = accRnd();
-      posAcc.push({ tMin: pm, position: u < 0.72 ? 'supine' : u < 0.87 ? 'left' : u < 0.98 ? 'right' : 'prone' });
+      posAcc.push({ tMin: pm, position: u < 0.72 ? 'supine' : u < 0.98 ? 'lateral' : 'prone' });
     }
     var scenEl = $('genScenario');
     var scenario = scenEl ? scenEl.value : r.profile || '';

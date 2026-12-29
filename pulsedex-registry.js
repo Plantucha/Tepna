@@ -53,6 +53,14 @@
       evidence: 'measured',
       cite: 'Beats of flagged runs that the cleaner could not correct, as a share of the record. At or below 3 % the HRV publishes without them, and above 3 % it refuses. The limit comes from 18 records of one data set (nsrdb), and no other data tested it. Below it the rMSSD error was −21 % to +28 %, near the −29 % to +0.4 % of the records with no such run'
     },
+    diffsPremature: {
+      label: 'Beat pairs left out',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'basic',
+      evidence: 'measured',
+      cite: 'Pairs of neighbouring beats beside an early beat — direct count. Above one half of all pairs, rMSSD and the metrics of the same pairs refuse. Tepna chose the limit of one half, and no data tested it'
+    },
 
     /* ── VALIDATED — established RR-based HRV (Task Force 1996 & co.) ───────── */
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
@@ -210,7 +218,7 @@
     rsaProxy: { label: 'RSA Proxy', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'HF/MeanRR² respiratory-sinus-arrhythmia proxy' },
     respRate: { label: 'Resp Rate', unit: 'br/min', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Respiration from HF spectral peak (RSA frequency) — surrogate' },
     vagalEff: { label: 'Vagal Eff', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'Vagal efficiency (rMSSD/HR) — coupling proxy' },
-    sdnnZ: { label: 'SDNN Z', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs personal baseline' },
+    sdnnZ: { label: 'SDNN Z', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs the last 7 recordings, or vs a population norm with fewer than 3' },
     pip: { label: 'PIP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % inflection points (Costa 2017)' },
     ials: { label: 'IALS', unit: '', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — inverse average segment length' },
     pss: { label: 'PSS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in short segments' },
@@ -384,6 +392,7 @@
     coverage: 'coverage',
     artifacts: 'artifacts',
     'beats left out': 'beatsExcluded',
+    'beat pairs left out': 'diffsPremature',
     sdnn: 'sdnn',
     'sdnn (med)': 'sdnn',
     rmssd: 'rmssd',

@@ -77,6 +77,7 @@
     'no-sample-rate': 'the record states no sample rate',
     'no-hypnogram': 'the night has no stage series, so no epoch was searched',
     'no-staged-epoch': 'no epoch has a stage, so no epoch was searched',
+    'no-stage-at-all': 'no epoch has a stage',
     'no-staged-nrem-epoch': 'no epoch was scored light or deep, so no epoch was searched',
     'no-baseline-in-any-staged-epoch': 'no light or deep epoch has a signal level to compare with',
     'every-staged-epoch-too-short': 'every light or deep epoch is too short to hold a spindle',
@@ -94,6 +95,19 @@
   };
   function resultWhy(key, absent) {
     return key ? RESULT_WHY[key] || key : absent || 'absent, with no reason given';
+  }
+
+  /* The engine gives `no-sleep-onset` also when no epoch has a stage. Nobody knows then if sleep began,
+     so the page names the absent stages. The export keeps the reason of the engine. */
+  function swaReason(summary) {
+    var r = summary && summary.swa && summary.swa.reason,
+      hyp = (summary && summary.hypnogram) || [];
+    var none =
+      hyp.length > 0 &&
+      hyp.every(function (e) {
+        return e.stage == null;
+      });
+    return r === 'no-sleep-onset' && none ? 'no-stage-at-all' : r;
   }
 
   /* The minutes a spindle rate divides by. The engine divides by the COVERED minutes, so the page
@@ -167,7 +181,7 @@
     var a = (summary && summary.architecture) || {};
     for (var i = 0; i < TILE_CAUTION_KEYS.length; i++) {
       if (a[TILE_CAUTION_KEYS[i]] != null) {
-        return '<p class="chart-note" style="grid-column:1/-1">TST, SE and the stage shares are estimates. The Sleep Architecture card gives the reason.</p>';
+        return '<p class="chart-note" style="grid-column:1/-1">Sleep time, sleep efficiency and the stage shares are estimates. The All Numbers page gives the reason.</p>';
       }
     }
     return '';
@@ -243,6 +257,19 @@
       var t = $(SUMMARY_SLOTS[i][1]);
       if (t) t.style.display = 'none';
     }
+    pages(null);
+  }
+
+  /* THE PAGES READ THE SAME NIGHT. `body.has-data` tells the shell that a night is on the page, and
+     `eegdex-night-render.js` draws the cards and the time lines from the same summary. A host with no
+     body, as in the Node lane, has no pages. */
+  function pages(summary, truth, review) {
+    var b = typeof document !== 'undefined' && document.body;
+    if (!b || !b.classList) return;
+    b.classList[summary ? 'add' : 'remove']('has-data');
+    if (!global.EEGNight) return;
+    if (summary) global.EEGNight.render(summary, truth, review);
+    else global.EEGNight.clear();
   }
 
   function fill(cardId, titleId, html) {
@@ -611,7 +638,7 @@
         '</p>';
     }
     return (
-      row('Hypnogram', hyp.length + ' epochs', ep + ' s each · ' + modelLine(summary)) +
+      row('Hypnogram', hyp.length + (hyp.length === 1 ? ' epoch' : ' epochs'), ep + ' s each · ' + modelLine(summary)) +
       '<div class="eg-hyp">' +
       eps +
       '</div><div class="eg-legend">' +
@@ -742,7 +769,7 @@
           (sp.byStage ? ' · ' + spindleStage(sp.byStage, 'light') + ' · ' + spindleStage(sp.byStage, 'deep') : '')
       );
     if (!sw) out += row('SWA Decay', '—', 'this summary carries no slow-wave trend');
-    else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', resultWhy(sw.reason));
+    else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', resultWhy(swaReason(summary)));
     else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, ' + swaAgainst(sw));
     return out + '<p class="chart-note">Every number here comes from the staged series, so each one inherits the stager and none of them is a polysomnogram score. A dash carries its own reason.</p>';
   }
@@ -817,15 +844,35 @@
   */
   var C = { axis: 'rgba(255,255,255,.16)', grid: 'rgba(255,255,255,.07)', dim: '#6F8096' };
 
-  /* The band hexes mirror `.eg-seg-*` in EEGDex.src.html, which stays the authority: an SVG stroke
+  /* The band colors are those of `.eg-seg-*` in EEGDex.src.html and of the lanes of the pages: an SVG stroke
      cannot carry a CSS class that also sets a segment width. */
-  var BAND_COLOR = { delta: '#5EC8B0', theta: '#3DE0D0', alpha: '#58A6FF', sigma: '#A78BFA', beta: '#F0A860' };
+  var BAND_COLOR = { delta: 'var(--blue)', theta: 'var(--teal)', alpha: 'var(--green)', sigma: 'var(--purple)', beta: 'var(--amber)' };
 
   /* Stage DEPTH as a fraction of the plot height, mirroring the `.eg-ep-*` heights in
      EEGDex.src.html for the same reason as STAGE_COLOR: an SVG staircase cannot read a CSS height. */
   var STAGE_DEPTH = { wake: 1, REM: 0.82, light: 0.52, deep: 0.22 };
 
-  var CH = { W: 680, P: { l: 46, r: 12, t: 12, b: 22 } };
+  /* On a phone the page keeps the letters of a chart readable, so they take more of its units. There the
+     chart has fewer units, a wider place for the names of its y axis, and hour marks farther apart. */
+  function phone() {
+    return typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches;
+  }
+  var CH = {
+    get W() {
+      return phone() ? 460 : 680;
+    },
+    get mark() {
+      return phone() ? 70 : 44;
+    },
+    P: {
+      get l() {
+        return phone() ? 64 : 46;
+      },
+      r: 12,
+      t: 12,
+      b: 22
+    }
+  };
 
   /* 240 columns is about 2.6 px each at 680 px, so a column is visible. An 8 h night then averages
      4 epochs into a column rather than drawing 960 columns under one pixel wide. */
@@ -872,8 +919,8 @@
     'no-samples': '#6F8096',
     'no-sample-rate': '#8B7FB0',
     'epoch-too-short': '#A78BFA',
-    'signal-absent': '#FF6B7A',
-    'partial-hole': '#F0A860',
+    'signal-absent': 'var(--text3)',
+    'partial-hole': 'var(--text4)',
     'flat-signal': '#FFD166',
     'no-spectrum': '#58A6FF',
     'no-band-power': '#A3E4D7',
@@ -892,6 +939,36 @@
     'not-in-given-series': '#5C7A99',
     unscorable: '#B08968'
   };
+
+  /* A MISSING PART OF THE LINK IS NO FAULT, so it takes neutral stripes and no color. An epoch with no
+     sample has one set of stripes, and an epoch with a hole has two crossed sets. */
+  var STRIPES = { 'signal-absent': ['45deg'], 'partial-hole': ['45deg', '-45deg'] };
+  function absenceBg(why) {
+    if (!STRIPES[why]) return ABSENCE_COLOR[why] || C.dim;
+    return STRIPES[why]
+      .map(function (a) {
+        return 'repeating-linear-gradient(' + a + ',var(--text3) 0 1.5px,transparent 1.5px 5px)';
+      })
+      .join(',');
+  }
+  /* The same stripes for a rect of a chart. Each chart carries its own patterns, because a pattern in a
+     chart that is not on the page paints nothing. */
+  function stripeDefs(id) {
+    function pat(why, n) {
+      return (
+        '<pattern id="' +
+        id +
+        n +
+        '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="1.6" height="6" fill="var(--text3)"/>' +
+        (STRIPES[why].length > 1 ? '<rect width="6" height="1.6" fill="var(--text3)"/>' : '') +
+        '</pattern>'
+      );
+    }
+    return '<defs>' + pat('signal-absent', 'a') + pat('partial-hole', 'h') + '</defs>';
+  }
+  function absenceFill(why, id) {
+    return STRIPES[why] ? 'url(#' + id + (why === 'signal-absent' ? 'a' : 'h') + ')' : ABSENCE_COLOR[why] || C.dim;
+  }
 
   /* Equal-width epoch groups. `cols <= n` makes every group hold at least one epoch, so no figure
      below has to carry an empty-group arm that could never run. */
@@ -955,7 +1032,7 @@
     return '<text x="' + x + '" y="' + y + '" fill="' + C.dim + '" font-size="9" text-anchor="' + anchor + '" font-family="IBM Plex Mono,monospace">' + esc(s) + '</text>';
   }
 
-  /* Six x labels along the epoch axis: a wall clock when the recording declared a start, else the
+  /* The x labels along the epoch axis: a wall clock when the recording declared a start, else the
      elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter.
      The axis holds `n` whole epochs, so its right end is the END of the last epoch and not its start.
      The label reads the time of the epoch that it names, because an epoch behind a long hole starts later
@@ -967,17 +1044,49 @@
         row = hyp && hyp[ep - last];
       return row && row.tMs != null ? row.tMs + last * (epochSec || 30) * 1000 : t0Ms + ep * (epochSec || 30) * 1000;
     }
+    /* Each label is a full hour, as on the time lines of the pages. Marks closer than `CH.mark` units
+       of the drawing would touch, so a long night takes each second hour. A recording with fewer than
+       three such marks takes the full quarter hours of its clock. A shorter one, or one with no clock,
+       keeps equal parts from its start to its end. */
     var out = '',
-      i,
-      frac,
+      epMs = (epochSec || 30) * 1000,
+      wide = CH.W - CH.P.l - CH.P.r,
+      marks = [],
+      parts = phone() ? 3 : 5,
       ep,
-      lab;
-    for (i = 0; i <= 5; i++) {
-      frac = i / 5;
-      ep = Math.round(frac * n);
-      lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(tickMs(ep));
-      out += tx((CH.P.l + frac * (CH.W - CH.P.l - CH.P.r)).toFixed(1), H - 6, lab, 'middle');
+      h;
+    function marksAt(step) {
+      var list = [],
+        thin = Math.max(1, Math.ceil((CH.mark * n * epMs) / step / wide)),
+        last = null,
+        e,
+        ms,
+        k;
+      for (e = 0; e <= n; e++) {
+        /* The clock of an epoch can stand some ms before its full minute, so the mark goes to the epoch
+           that starts nearest to it. An epoch further away is a late start or the end of a hole, and the
+           label would be wrong there. */
+        ms = (t0Ms == null ? e * epMs : tickMs(e)) + epMs / 2;
+        k = Math.floor(ms / step);
+        if (k !== last && ms % step < epMs) list.push({ ep: e, lab: t0Ms == null ? k + ' h' : String(clock(k * step)).slice(0, 5) });
+        last = k;
+      }
+      return list.filter(function (m, i) {
+        return i % thin === 0;
+      });
     }
+    marks = marksAt(3600000);
+    if (marks.length < 3 && t0Ms != null) marks = marksAt(900000);
+    if (marks.length < 3) {
+      marks = [];
+      for (h = 0; h <= parts; h++) {
+        ep = Math.round((h / parts) * n);
+        marks.push({ ep: (h / parts) * n, lab: t0Ms == null ? num((ep * epMs) / 3600000, 1) + ' h' : clock(tickMs(ep)) });
+      }
+    }
+    marks.forEach(function (m) {
+      out += tx((CH.P.l + (n ? m.ep / n : 0) * wide).toFixed(1), H - 6, m.lab, m.ep === 0 ? 'start' : m.ep === n ? 'end' : 'middle');
+    });
     return out;
   }
 
@@ -1054,7 +1163,7 @@
       H = Math.round(P.t + nb * cellH + P.b),
       bks = buckets(n, SPEC_COLS),
       cw = (CH.W - P.l - P.r) / bks.length,
-      body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
+      body = stripeDefs('egSp') + frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
       absentCols = 0,
       partialCols = 0,
       mixedCols = 0,
@@ -1066,6 +1175,21 @@
     var byLevel = [],
       lvi;
     for (lvi = 0; lvi <= SPEC_LEVELS; lvi++) byLevel.push('');
+    /* A column averages some epochs, and the average hides a short gap. So each epoch with no spectrum in
+       a painted column has a mark at its own place, over the shade. A gap of the clock holds no epoch, so
+       its mark stands between two of them. No mark is thinner than two units. */
+    var gapMarks = '',
+      epW = (CH.W - P.l - P.r) / n,
+      hypn = summary.hypnogram || [];
+    function specMark(at, len, why, say) {
+      var w = Math.max(2, len * epW),
+        box = '<rect x="' + Math.min(P.l + at * epW, CH.W - P.r - w).toFixed(1) + '" y="' + P.t + '" width="' + w.toFixed(1) + '" height="' + (nb * cellH).toFixed(1) + '" ';
+      return '<g class="eg-gap">' + box + 'fill="var(--bg)"/>' + box + 'fill="' + absenceFill(why, 'egSp') + '"><title>' + esc(say || ABSENCE_WHY[why] || why) + '</title></rect></g>';
+    }
+    for (i = 1; i < n; i++) {
+      if (hypn[i] && hypn[i - 1] && hypn[i].tMs != null && hypn[i - 1].tMs != null && hypn[i].tMs - hypn[i - 1].tMs > (sp.epochSec || 30) * 1000 + 1000)
+        gapMarks += specMark(i, 0, 'signal-absent', 'no recording here: the file has a gap');
+    }
     /* The 30 Hz line marks where the five bands stop while the total runs to the ceiling, so a
        reader can see that the top of this figure is outside every band. */
     var y30 = P.t + (nb - 30) * cellH;
@@ -1081,7 +1205,15 @@
       /* F1 (Tern batch 128) — a column with one refused epoch of eight still paints, so the note counts
          the refused EPOCHS and the columns that average over a refusal, beside the column count. */
       refusedEpochs += to - from - withBins;
-      if (withBins && withBins < to - from) partialCols++;
+      if (withBins && withBins < to - from) {
+        partialCols++;
+        for (e = from; e < to; e++) {
+          if (rows[e].bins) continue;
+          for (j = e + 1; j < to && !rows[j].bins && rows[j].reason === rows[e].reason; j++);
+          gapMarks += specMark(e, j - e, rows[e].reason || 'no-spectrum', '');
+          e = j - 1;
+        }
+      }
       if (!withBins) {
         /* D (Tern #24090) — the column once took the reason of its FIRST epoch, so one flat epoch beside
            seven absent ones read as eight flat epochs. Each reason now takes the share of the column
@@ -1104,7 +1236,7 @@
             '" height="' +
             ph.toFixed(1) +
             '" fill="' +
-            (ABSENCE_COLOR[why] || C.dim) +
+            absenceFill(why, 'egSp') +
             '" opacity=".5"><title>' +
             esc('epochs ' + from + '–' + (to - 1) + ' · ' + (parts.length > 1 ? parts[pi].n + ' of ' + (to - from) + ' · ' : '') + (ABSENCE_WHY[why] || why)) +
             '</title></rect>';
@@ -1147,7 +1279,7 @@
     }
     return (
       row('Total Power', pow(summary.bands ? summary.bands.totalPower : null), powerSub(summary)) +
-      svg(H, body) +
+      svg(H, body + gapMarks) +
       '<p class="chart-note">' +
       esc(
         'Each column is ' +
@@ -1164,7 +1296,7 @@
           absentCols +
           ' of ' +
           bks.length +
-          ' columns carry no spectrum and are drawn in the colour of each reason they hold. ' +
+          ' columns carry no spectrum and are drawn in the colour or the stripes of each reason they hold. ' +
           (mixedCols ? mixedCols + ' of them hold more than one reason, and each reason takes its share of the height. ' : '') +
           refusedEpochs +
           ' of ' +
@@ -1172,6 +1304,7 @@
           ' epochs carry no spectrum; ' +
           partialCols +
           ' painted columns average over at least one of them. ' +
+          (partialCols ? 'Each of those epochs has a mark at its own time. ' : '') +
           cells +
           ' rects paint the rest, merged from ' +
           (bks.length - absentCols) * nb +
@@ -1235,9 +1368,9 @@
         '<span class="eg-lg">' +
         evBadge('Epoch population') +
         '<span class="eg-dot" style="background:' +
-        (ABSENCE_COLOR[k] || C.dim) +
+        absenceBg(k) +
         '"></span>' +
-        esc((ABSENCE_WHY[k] || k) + ' — ' + seen[k] + ' epochs') +
+        esc((ABSENCE_WHY[k] || k) + ' — ' + seen[k] + (seen[k] === 1 ? ' epoch' : ' epochs')) +
         '</span>';
     }
     return '<div class="eg-legend">' + out + '</div>';
@@ -1386,7 +1519,7 @@
     var sw = summary && summary.swa;
     if (!sw) return '<p class="eg-empty">This summary carries no slow-wave trend.</p>';
     var per = sw.periods || [];
-    if (!per.length) return '<p class="eg-empty">' + esc('No NREM stretch to draw — ' + resultWhy(sw.reason, 'no reason given')) + '</p>';
+    if (!per.length) return '<p class="eg-empty">' + esc('No NREM stretch to draw — ' + resultWhy(swaReason(summary), 'no reason given')) + '</p>';
     var P = CH.P,
       H = 170,
       ymx = 0,
@@ -1451,7 +1584,7 @@
     }
     var pop = sw.population || {};
     return (
-      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? resultWhy(sw.reason) : swaAgainst(sw)) +
+      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? resultWhy(swaReason(summary)) : swaAgainst(sw)) +
       svg(H, body) +
       /* EGB-1 F4 · the bars are absolute delta power, a measured series. The only disc on this card
          graded the slope, which is the dashed line. Each series now carries its own disc. */
@@ -1486,7 +1619,7 @@
                   ? 'The fit goes below zero in this night, and power cannot, so the line stops at zero. '
                   : '')
           )
-        : esc('No line is drawn, because this summary carries no fit — ' + resultWhy(sw.reason, 'no reason given') + '. ')) +
+        : esc('No line is drawn, because this summary carries no fit — ' + resultWhy(swaReason(summary), 'no reason given') + '. ')) +
       esc(
         'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch, and a span of wake alone between two REM periods is not one. The x axis counts stretches and not hours.'
       ) +
@@ -1539,18 +1672,21 @@
          that is not filled, and on a night with a 13 h hole it put each of them at the left edge. */
       dur = hyp.length ? hyp.length * (summary.epochSec || 30) + (tail > 0 ? tail : 0) : summary.durSec,
       P = CH.P,
-      H = 150,
+      /* The rows of ticks stand off the staircase by the height of a letter, so four row names fit. */
+      off = phone() ? 20 : 10,
+      H = phone() ? 180 : 150,
       i,
       s;
     if (!(dur > 0)) return '<p class="eg-empty">This summary states no duration, so no event has a place on a time axis.</p>';
     var span = CH.W - P.l - P.r,
-      hypTop = P.t + 16,
-      hypBot = H - P.b - 26,
+      hypTop = P.t + off + 6,
+      hypBot = H - P.b - off - 16,
       hypH = hypBot - hypTop,
       sxSec = function (sec) {
         return P.l + (sec / dur) * span;
       };
-    var body = frameOf(H, 'wake', 'deep') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms, hyp);
+    var body = frameOf(H, '', '') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms, hyp);
+    body += tx(P.l - 5, hypTop + 3, 'wake', 'end') + tx(P.l - 5, hypBot + 3, 'deep', 'end');
     /* The staircase is a STEP line and not a smoothed one: a stage holds for its whole epoch, and a
        slope between two epochs would draw a transition that took 30 s.
 
@@ -1596,8 +1732,8 @@
       kk = stageKeys[ki];
       if (stepD[kk]) body += '<path d="' + stepD[kk] + '" fill="none" stroke="' + (STAGE_COLOR[kk] || C.dim) + '" stroke-width="1.6" opacity=".45"/>';
     }
-    var plantRow = hypBot + 8,
-      detRow = hypTop - 10;
+    var plantRow = hypBot + off - 2,
+      detRow = hypTop - off;
     /* THE TICKS CARRY NO PER-EVENT HOVER, and that is a measurement rather than a saving. An 8 h
        night holds over a thousand detections across 620 px, so two ticks sit inside one pixel and
        a pointer cannot reach one of them. A title per event would weigh more than the whole
@@ -1702,7 +1838,7 @@
         '" height="' +
         h.toFixed(1) +
         '" fill="' +
-        (ABSENCE_COLOR[why] || C.dim) +
+        absenceFill(why, 'egAb') +
         '" opacity=".78"><title>' +
         esc('epochs ' + from + '–' + (to - 1) + ' · ' + (ABSENCE_WHY[why] || why)) +
         '</title></rect>'
@@ -1715,7 +1851,7 @@
       run = i;
       cur = r;
     }
-    var body = frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms, hyp);
+    var body = stripeDefs('egAb') + frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms, hyp);
     var q = summary.quality || {};
     return (
       row('% Analyzable', pct(q.analyzablePct), analyzableSub(q, hyp.length - absent + ' of ' + hyp.length + ' epochs scored')) +
@@ -1815,6 +1951,7 @@
         ' epochs · ' +
         (summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz');
     }
+    pages(summary, truth);
   }
 
   /* ── SELF-INGEST · THE REVIEW OF THIS NODE'S OWN EXPORT ──────────────────────────────────────────
@@ -1874,7 +2011,10 @@
       (n == null ? '' : evBadge('Hypnogram')) +
       ' ' +
       /* A list that the export does not carry is named. `0` is the count of a stored, empty list. */
-      esc((n == null ? 'The export carries no stage-change event list. ' : n + ' stage-change events are stored. ') + 'The export carries no raw samples, so the figures over them are greyed below.') +
+      esc(
+        (n == null ? 'The export carries no stage-change event list. ' : n + ' stage-change events are stored. ') +
+          'The export carries no raw samples, so the figures over them are gray on the other pages.'
+      ) +
       '</span>'
     );
   }
@@ -1941,13 +2081,14 @@
       return;
     }
     injectSelfIngestCSS();
-    var anchor = $('egKPI');
-    if (typeof document !== 'undefined' && anchor && anchor.parentNode) {
+    var anchor = $('egKPI'),
+      place = $('egNotices') || anchor;
+    if (typeof document !== 'undefined' && place && place.parentNode) {
       var ban = document.createElement('div');
       ban.id = REVIEW_BANNER_ID;
       ban.className = 'eeg-review-banner';
       setHTML(ban, reviewBannerHtml(review));
-      anchor.parentNode.insertBefore(ban, anchor);
+      place.parentNode.insertBefore(ban, place);
       if (document.body && document.body.classList) document.body.classList.add('eeg-review');
     }
     var arch = v.architecture || {},
@@ -2005,6 +2146,17 @@
         ' epochs' +
         reviewLossNote(v);
     }
+    pages(v, null, true);
+  }
+
+  /* The two numbers that this node refuses for each input, with the words of their reason. */
+  function refusals(summary) {
+    var ref = (summary && summary.refused) || {};
+    return REFUSAL_ORDER.filter(function (k) {
+      return ref[k];
+    }).map(function (k) {
+      return { name: k === 'contactPct' ? 'Contact (% Contact)' : 'Frontal asymmetry (FAA)', label: REFUSAL_LABEL[k], why: REFUSAL_WHY[ref[k].reason] || ref[k].reason || 'refused' };
+    });
   }
 
   /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4). The slab lives in
@@ -2023,6 +2175,8 @@
   var _SQ_UI = SQTable.makeTable({ badge: evBadge, lineChart: sqNoLineChart, colors: C });
   var sqTable = _SQ_UI.sqTable;
 
+  /* The shared parts of the look ask the page for a badge by this name. */
+  global.evBadge = evBadge;
   global.EEGUI = {
     synthNote: synthNote,
     streamLossText: streamLossText,
@@ -2033,6 +2187,7 @@
     renderReview: renderReview,
     reviewBannerHtml: reviewBannerHtml,
     greyedHtml: greyedHtml,
+    swaReason: swaReason,
     injectSelfIngestCSS: injectSelfIngestCSS,
     REVIEW_GREYED: REVIEW_GREYED,
     SUMMARY_SLOTS: SUMMARY_SLOTS,
@@ -2049,6 +2204,16 @@
     tileCautionNote: tileCautionNote,
     bandHtml: bandHtml,
     qualityHtml: qualityHtml,
+    /* What `eegdex-night-render.js` reads, so a number and a reason have one text on every page. */
+    esc: esc,
+    num: num,
+    pow: pow,
+    resultWhy: resultWhy,
+    startStamp: startStamp,
+    archSpanNote: archSpanNote,
+    channelRuleNote: channelRuleNote,
+    refusals: refusals,
+    ARCH_WHY: ARCH_WHY,
     sqTable: sqTable,
     SQ_ROWS: SQTable.SQ_ROWS,
     SQ_LEDGER_ID: SQTable.SQ_LEDGER_ID,

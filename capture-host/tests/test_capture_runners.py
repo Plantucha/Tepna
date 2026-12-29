@@ -2377,7 +2377,7 @@ def test_run_polar_records_the_FACTOR_the_device_states_and_does_not_apply_it(tm
         _run(capture.run_polar(_pdev(streams=["acc", "gyro"]), str(tmp_path)))
     (neg,) = (tmp_path / "captures").rglob("PMDNEG.csv")
     rows = {r[3]: r[9:] for r in (ln.split(";") for ln in neg.read_text().splitlines()[1:])}
-    assert rows == {"acc": ["", "", ""], "gyro": ["0.00856950041", blocks.hex(), "00"]}
+    assert rows == {"acc": ["", "", "", "", ""], "gyro": ["0.00856950041", blocks.hex(), "00", "", ""]}
     said = {m.split(" raw-to-physical")[0].split()[-1]: m for m in caplog.messages if "raw-to-physical" in m}
     assert said["gyro"].endswith("; the device states 0.0085695 per LSB, which is not applied")
     assert said["acc"].endswith("; the device states no factor")
@@ -2397,7 +2397,7 @@ def test_run_polar_says_when_a_START_reply_has_more_frames_that_nothing_reads(tm
     with caplog.at_level(logging.INFO):
         _run(capture.run_polar(_pdev(streams=["gyro"]), str(tmp_path)))
     (neg,) = (tmp_path / "captures").rglob("PMDNEG.csv")
-    assert neg.read_text().splitlines()[1].split(";")[9:] == ["", "", "01"]
+    assert neg.read_text().splitlines()[1].split(";")[9:] == ["", "", "01", "", ""]
     (said,) = [m for m in caplog.messages if "raw-to-physical" in m]
     assert said.endswith(
         "; the device states no factor in its first reply frame, and more frames follow that nothing reads"

@@ -977,7 +977,9 @@ async function shellCensus(page) {
     }, key);
     await page.waitForTimeout(MOBILE_BAR_POLL_MS);
     const iw = await page.evaluate(() => window.innerWidth);
-    if (r.dx !== key || r.shown.join() !== key) faults.push(`the entry ${key} opens ${r.dx} and shows [${r.shown.join(', ')}]`);
+    /* A page can have more than one section, and a section can stand on more than one page. */
+    const own = r.shown.length > 0 && r.shown.every((v) => (v || '').split(/\s+/).includes(key));
+    if (r.dx !== key || !own) faults.push(`the entry ${key} opens ${r.dx} and shows [${r.shown.join(', ')}]`);
     if (!r.title || r.current !== 'page') faults.push(`the entry ${key} is not marked as the open page`);
     if (!r.drawn) faults.push(`the entry ${key} is hidden`);
     if (iw !== MOBILE_W) faults.push(`the page ${key} needs ${iw} px`);
@@ -989,8 +991,23 @@ async function shellCensus(page) {
   await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
   await page.setViewportSize(size);
   await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
-  await page.evaluate(() => document.querySelector('.mobile-nav a[data-page="night"]').click());
+  const canvas = await page.evaluate(() => !!document.getElementById('ecgCanvas'));
+  const chartPage = canvas ? 'night' : keys[0];
+  await page.evaluate((k) => document.querySelector(`.mobile-nav a[data-page="${k}"]`).click(), chartPage);
   await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  /* An app that draws in SVG has no pixels to count, so its first page must show a chart with drawn
+     shapes and a size of its own. The icons are not charts. */
+  const vector = canvas
+    ? null
+    : await page.evaluate(
+        (floor) =>
+          [...document.querySelectorAll('.dx-page svg:not(.ic)')].filter((v) => {
+            const b = v.getBoundingClientRect();
+            return b.width >= floor && b.height > 0 && [...v.querySelectorAll('path,rect,line,polyline,circle')].some((n) => n.getBoundingClientRect().width > 0);
+          }).length,
+        MOBILE_W / 2
+      );
+  if (vector === 0) faults.push(`the page ${chartPage} has no drawn chart after a size change on another page`);
   const ink = await page.evaluate(() => {
     const c = document.getElementById('ecgCanvas');
     if (!c || !c.width || !c.height) return 0;
@@ -999,7 +1016,7 @@ async function shellCensus(page) {
     for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
     return n;
   });
-  if (!(ink > MOBILE_SHELL_INK_FLOOR)) faults.push(`the ECG chart has ${ink} drawn pixel(s) after a size change on another page`);
+  if (canvas && !(ink > MOBILE_SHELL_INK_FLOOR)) faults.push(`the ECG chart has ${ink} drawn pixel(s) after a size change on another page`);
   /* A broken escape in the address names no section. The menu must still start. */
   const broken = await page.context().newPage();
   await broken.goto(`${page.url().split('#')[0]}#%`, { waitUntil: 'load', timeout: 60000 });
@@ -1069,10 +1086,10 @@ async function gateMobileViewport() {
           };
           return { iw: window.innerWidth, nOver: over.length, wide: leaves.slice(0, 3).map((o) => `${name(o.el)}(${Math.round(o.w)})`) };
         }, MOBILE_W);
-        /* POPULATE, THEN MEASURE. `#genBtn` draws the synthetic night every app ships; a page
-           without that button is named in the absent list below rather than skipped. */
+        /* POPULATE, THEN MEASURE. `#genBtn` draws the synthetic night most apps ship, and EEGDex names
+           the same button `#egDemo`; a page without either is named in the absent list below rather than skipped. */
         const populated = await page.evaluate(() => {
-          const g = document.querySelector('#genBtn');
+          const g = document.querySelector('#genBtn, #egDemo');
           if (!g) return false;
           g.click();
           return true;

@@ -3349,7 +3349,7 @@ def host_zone_name(localtime_link: str = _LOCALTIME_LINK, zone_file: str = _ZONE
 PMDNEG_NAME = "PMDNEG.csv"
 # WHAT THE DEVICE AGREED TO, in the night it agreed to it. Columns, in order:
 #   Phone timestamp · device · address · stream · requested_hz · offered_hz · chosen_hz · ack · how ·
-#   device_factor · start_params · reply_more
+#   device_factor · start_params · reply_more · offered_range · chosen_range
 # `offered_hz` is the device's OWN menu, comma-joined; `none` when the device reported a settings
 # block with no rate list (a real answer — `build_start` then sends no rate TLV and the vendor default
 # stands); BLANK when no settings were read at all. Those are different facts and the file keeps them
@@ -3359,10 +3359,15 @@ PMDNEG_NAME = "PMDNEG.csv"
 # `reply_more` is byte 4 of the reply in hex: `00` when the reply is whole, another value when the device
 # has more frames to send, and blank when the reply held no such byte. The daemon reads one frame, so a
 # blank factor beside a `reply_more` that is not `00` is a factor nobody read, not one the device omits.
-# The three joined at the END: every reader takes columns by position.
+# `offered_range` is the device's own list of full-scale ranges, with the same blank and `none` as
+# `offered_hz`. `chosen_range` is the range that the START command asked for, blank when it named none. The
+# START takes the FIRST range of the list, and a movement beyond that range is cut, so a reader of a night
+# must see that a wider one was there (row
+# `2026-12-27-the-polar-start-takes-the-first-range-and-a-reply-matches-by-command-only`).
+# All five joined at the END: every reader takes columns by position.
 _PMDNEG_HEADER = (
     "Phone timestamp;device;address;stream;requested_hz;offered_hz;chosen_hz;ack;how;"
-    "device_factor;start_params;reply_more\n"
+    "device_factor;start_params;reply_more;offered_range;chosen_range\n"
 )
 CLOCKSYNC_NAME = "CLOCKSYNC.csv"
 _CLOCKSYNC_HEADER = "Phone timestamp;device;address;event;skew_sec;detail\n"
@@ -3626,6 +3631,8 @@ def append_pmd_negotiation(
     device_factor: float | None = None,
     start_params: bytes = b"",
     reply_more: bytes = b"",
+    offered_range=None,
+    chosen_range: int | None = None,
 ) -> bool:
     """Append ONE PMD START negotiation to the night's own `PMDNEG.csv` sidecar.
 
@@ -3651,10 +3658,8 @@ def append_pmd_negotiation(
         return False
     path = ""
     try:
-        if offered is None:
-            offered_s = ""  # nothing was read — not an empty menu (§∅)
-        else:
-            offered_s = ",".join(str(int(r)) for r in offered) or "none"
+        # None is nothing read, not an empty menu (§∅)
+        menus = ["" if m is None else ",".join(str(int(r)) for r in m) or "none" for m in (offered, offered_range)]
         path = os.path.join(night_dir(root, when), PMDNEG_NAME)
         fresh = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with this one
         with open(path, "a", encoding="utf-8", newline="\n") as fh:
@@ -3668,13 +3673,15 @@ def append_pmd_negotiation(
                         str(address or ""),
                         str(stream or ""),
                         "" if requested is None else str(int(requested)),
-                        offered_s,
+                        menus[0],
                         "" if chosen is None else str(int(chosen)),
                         str(ack or "").replace(";", ",").replace("\n", " "),
                         str(how or "").replace(";", ",").replace("\n", " "),
                         "" if device_factor is None else f"{device_factor:.9g}",
                         start_params.hex(),
                         reply_more.hex(),
+                        menus[1],
+                        "" if chosen_range is None else str(int(chosen_range)),
                     )
                 )
                 + "\n"

@@ -300,6 +300,12 @@ export const ALLOW = [
       'the one sink helper (put) for the cards, the small tables and the summaries of the PpgDex pages. The builders print numbers through num, literal labels, clock times and badge markup. A reason or a grade text from the analysis passes esc. No file name reaches it.'
   },
   {
+    file: 'eegdex-night-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one writer of the EEGDex pages. The number cards, counts and tables hold literal markup, numbers from Number.toFixed, and reasons. A reason, a unit and the channel label of the file pass esc, which escapes five characters. A group in tests/dex-tests.js gives it a channel label with markup in it. No file name reaches it.'
+  },
+  {
     file: 'ecgdex-night-render.js',
     match: 'list.innerHTML = notes(r)',
     reason: 'the counts below the time axis. notes prints counts as escaped numbers, literal labels, literal page names and badge markup. No file name reaches it.'

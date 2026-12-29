@@ -138,6 +138,25 @@ function seamContextNote(r) {
         (r.freqReason ? ' The spectrum, DFA and SampEn need one unbroken stretch, so they refuse — <code>' + escapeHTML(String(r.freqReason)) + '</code>.' : '')
     );
   }
+  /* The beat pairs beside an early beat: above one half the figures refuse, and below it the count stands here. */
+  if (!r.hrvReason && r.diffsPremature > 0) {
+    const n = evBadge('Beat pairs left out') + r.diffsPremature.toLocaleString('en-US') + ' of ' + (r.diffsKept + r.diffsPremature).toLocaleString('en-US') + ' beat pairs';
+    parts.push(
+      r.diffReason
+        ? '∅ <b>No whole-record rMSSD: the rhythm is too irregular</b> — <code>' +
+            escapeHTML(String(r.diffReason)) +
+            '</code>. An early beat stands beside ' +
+            n +
+            '. ' +
+            (r.longRec && r.dispRm != null
+              ? 'So the whole-record rMSSD, pNN50, SD1 and SD2 show no value. The medians stay: they read only the 5-min windows at or below the same limit' +
+                pdMedianShare(r).replace(' · ', ': ') +
+                '.'
+              : 'So rMSSD, pNN50, SD1, SD2 and the coherence estimate show no value.') +
+            ' SDNN and the spectrum read each beat, so they stay, and the early beats are in them.'
+        : '∅ ' + n + ' stand beside an early beat, so rMSSD and pNN50 do not read them.'
+    );
+  }
   /* A9 — a measured zero, named. The scale's endpoint is not a reading about the heart. */
   if (r.scoreReason)
     parts.push(
@@ -236,6 +255,11 @@ const PD_REFUSAL = {
     glyph: '∅',
     why: 'Runs of flagged beats that the cleaner could not correct hold too much of the record, so an average over the rest would still read them as real variability.'
   },
+  'irregular-rhythm': {
+    glyph: '∅',
+    why: 'Early beats stand beside more than half of the beat pairs, so the rhythm is too irregular for rMSSD.'
+  },
+  'premature-beats': { glyph: '∅', why: 'Each beat pair stands beside an early beat, so no pair is left for rMSSD to read.' },
   'zero-variance': {
     glyph: '∅',
     why: 'Every interval in this reading is the same number, so the record carries no beat-to-beat variability to summarise, and a 0 would read as a measurement of a heart rather than of the file.'
@@ -248,11 +272,14 @@ function pdRefusalWhy(reason) {
 }
 
 // ─── RENDER NIGHT-TREND GRAPHS ─────────────────────────────────────────────────
+const PX_PAIR_ROWS = ['rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area', 'ln(rMSSD)', 'Coherence', 'PNS Effic', 'SNS/PSNS over pNN50'];
 /* The window count of the trend caption. With no refused window it reads "36 × 5-min windows", the
    text it always had. With one it reads "34 of 36 × 5-min windows · 2 refused (1 clock-seam,
    1 ectopic-run)", so a reader sees that the line has gaps and why. */
 function pdTrendCaption(tr) {
-  const bare = tr.noRmssd ? ' · ' + tr.noRmssd + ' with no rMSSD' : '';
+  const irr = tr.tooIrregular || 0, // absence-ok: a tally of windows
+    other = tr.noRmssd - irr;
+  const bare = (irr ? ' · ' + irr + ' too irregular for rMSSD' : '') + (other > 0 ? ' · ' + other + ' with no rMSSD' : '');
   if (!tr.refused) return tr.published + ' × 5-min windows' + bare;
   const why = Object.keys(tr.byReason)
     .map((k) => tr.byReason[k] + ' ' + escapeHTML(k))
@@ -393,6 +420,7 @@ function pdNotScored(reason) {
       tier: 'No value · runs of flagged beats hold too much of the recording',
       note: 'Runs of beats that could not be corrected hold too much of this recording, so no whole-record variability stands.'
     };
+  if (reason === 'irregular-rhythm' || reason === 'premature-beats') return { tier: 'No value · the rhythm is too irregular', note: pdRefusalWhy(reason).why };
   if (reason === 'zero-variance')
     return { tier: 'No value · every interval in this reading is the same number', note: 'Every interval in this reading is the same number, so there is no variability to report.' };
   if (reason === 'clock-seam')
@@ -685,6 +713,8 @@ function renderTable(r) {
       row[4] = 'neutral';
       row[5] = row[5] + ' · ' + hold.note;
     }
+  // A row of the beat-pair family that shows no value names the cause. Both reasons have the one limit.
+  if (r.diffReason) for (const row of rows) if (PX_PAIR_ROWS.includes(row[0]) && (row[1] == null || row[1] === '—')) row[5] += ' · no value: early beats stand beside more than half of the beat pairs';
   // MSX-32 — the excluded share stands beside each value that did not read every beat.
   for (const row of rows) if (row[1] != null && row[1] !== '—') row[5] += pdCutNote(r, row[0]);
   window.__summaryRows = rows; // structured source for the tidy CSV export (not a DOM scrape)
@@ -1006,6 +1036,8 @@ function pulseReviewView(review) {
   /* `coveragePct` is null when the stream carried no wall clock, because then the record has no
      envelope for the beats to cover (`pulsedex-dsp.js` ties the two nulls together through
      `spanMin`). That absence is the envelope's, not the HRV refusal's. */
+  // The successive-difference figures can refuse alone, with their own reason in `hrv.time`.
+  var difWhy = hrvWhy || (t.rmssdReason ? 'Absent — ' + pdRefusalWhy(t.rmssdReason).why : null);
   var covWhy = rec.spanMin == null ? 'Absent — the stream carries no wall clock, so the record has no envelope for its beats to cover.' : null;
   var NO_WHY = 'Absent — the export carries no value for this figure and names no reason for it.';
   var vh = function (v, why) {
@@ -1038,7 +1070,7 @@ function pulseReviewView(review) {
     '<div class="prv-imp">' +
     evBadge('rMSSD') +
     'rMSSD ' +
-    vh(t.rmssd, hrvWhy) +
+    vh(t.rmssd, difWhy) +
     ' ms · ' +
     evBadge('SDNN') +
     'SDNN ' +
@@ -1052,13 +1084,13 @@ function pulseReviewView(review) {
     '. Rendered from the export\u2019s stored values — no waveform recomputation.</div>';
   h += pulseReviewRefusal(rec);
   var kpis = [
-    ['rMSSD', t.rmssd, 'ms', hrvWhy],
+    ['rMSSD', t.rmssd, 'ms', difWhy],
     ['SDNN', t.sdnn, 'ms', hrvWhy],
     ['Mean HR', t.hr, 'bpm', null],
     ['Mean RR', t.meanRR, 'ms', null],
-    ['SD1', pc.sd1, 'ms', hrvWhy],
-    ['SD2', pc.sd2, 'ms', hrvWhy],
-    ['pNN50', t.pnn50, '%', hrvWhy],
+    ['SD1', pc.sd1, 'ms', difWhy],
+    ['SD2', pc.sd2, 'ms', difWhy],
+    ['pNN50', t.pnn50, '%', difWhy],
     ['Coverage', rec.coveragePct, '%', covWhy]
   ];
   h +=

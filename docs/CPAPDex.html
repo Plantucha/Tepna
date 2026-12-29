@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8c3614cc9cff" data-compute-hash="d3c7da1752ac">
+<html lang="en" data-manifest-hash="b22e0de6ebd1" data-compute-hash="5d82083b8b61">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Gue129ABRamhirX2matWQ6OcxnqXUylSPTywu6kHSg=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3ODbXl/Rr3JaWxEcKV4UL1XZx0yAMz8qGYydKZtLSbE=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6Q/1OdPZchGVQlKOansfx3rct4tcKMM1hX0QhzbruIU=' 'sha256-80wK7R0AOQLq+9Le7FIU6e8bLDBFnaQpgOHCk2W6kwc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-80wK7R0AOQLq+9Le7FIU6e8bLDBFnaQpgOHCk2W6kwc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9JFb0HEI4Aq6GzNK4Ax/Wmw/jv41RzC0rBF7e8PIVfI=' 'sha256-Bb07weFyGEgmRsYEJc702+O9jY+t6fiTTmGncf7L3XI=' 'sha256-Etn1DtgEds2KjLM0TQsFEKPYxMTOBlA6Sh+pIg9GMpM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v5.1.0</title>
@@ -7680,6 +7680,40 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       depth: 'advanced',
       evidence: 'measured',
       cite: 'Minutes that two sessions of one night share on the clock. Two sessions of one device cannot run at the same time, so an overlap is a fault of the stamps.'
+    },
+    /* Four counts of what the app did or read (Tern, board #30436). The first two say "left out by a
+       rule", because nobody tested that each dip was an artifact or a change of level. */
+    artifactDips: {
+      label: 'Dips left out as artifact',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Number of oxygen dips that a rule left out as artifact. ODI does not hold them. The count is of what the rule did: nobody tested that each of them was an artifact.'
+    },
+    levelChangeDips: {
+      label: 'Dips left out as a change of level',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Number of oxygen dips that a rule left out as a change of level, because the value did not come back up. ODI does not hold them. Nobody tested the choice on each of them.'
+    },
+    offMaskEvents: {
+      label: 'Events with the mask off',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Number of scored events of the machine that fall outside the mask-on time. No index holds them.'
+    },
+    unknownMarks: {
+      label: 'Unknown marks of the machine',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Number of marks in the event file whose text this app does not know. No index holds them.'
     }
   };
 
@@ -10714,6 +10748,90 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       });
     return out;
   }
+  /* The mask-on hours that two or more sessions hold together, each counted one time less than it was
+     given. One night has each second once. Sessions that do not overlap give exactly 0. */
+  function _cpSharedHours(sessions) {
+    var runs = [],
+      end = -Infinity,
+      ms = 0;
+    sessions.forEach(function (s) {
+      (s.maskOnSpans || []).forEach(function (v) {
+        runs.push({ a: v.a, b: v.b + (s.maskOnCellMs > 0 ? s.maskOnCellMs : 0) });
+      });
+    });
+    runs.sort(function (x, y) {
+      return x.a - y.a;
+    });
+    runs.forEach(function (v) {
+      if (v.a < end) ms += Math.min(end, v.b) - v.a;
+      if (v.b > end) end = v.b;
+    });
+    return ms / 3600000;
+  }
+  /* The events that a second session gives again: one type at one moment. The moment is the one that
+     places an event on the mask (`_cpEventMs`), so an event file with no clock has twins too. Two equal
+     rows in ONE session stay two, because that file wrote both. A session with no runs shares no hours
+     (`_cpSharedHours`), so it shares no events. */
+  function _cpRepeatedEvents(sessions) {
+    var most = {},
+      extra = {};
+    sessions.forEach(function (s) {
+      if (!s.maskOnSpans) return;
+      var here = {};
+      ((s._pool && s._pool.eventsOnMask) || []).forEach(function (e) {
+        var at = _cpEventMs(e, s.t0Ms);
+        if (at == null) return;
+        var k = e.type + '|' + Math.round(at);
+        here[k] = (here[k] || 0) + 1; // absence-ok: a tally, and a key not yet seen has 0
+      });
+      Object.keys(here).forEach(function (k) {
+        var t = k.split('|')[0],
+          before = most[k] || 0; // absence-ok: a tally, and no earlier session gave this event
+        extra[t] = (extra[t] || 0) + Math.min(before, here[k]); // absence-ok: a tally of repeats for one type
+        most[k] = Math.max(before, here[k]);
+      });
+    });
+    return function (t) {
+      return extra[t] || 0; // absence-ok: a tally, and a type with no repeat has 0
+    };
+  }
+  /* What the off-mask counts of the sessions hold too much. The count of the night is the events that no
+     index holds, so an event that another copy has on its mask leaves the count: the AHI holds it. A
+     moment inside the mask time of another copy is not enough, because that copy can lack the event, and
+     then no count would show it. An event that two copies have off the mask counts one time. */
+  function _cpRepeatedOffMask(sessions) {
+    var on = /** @type {Record<string, number>} */ ({}),
+      off = /** @type {Record<string, number>} */ ({}),
+      cut = { all: 0, ahi: 0, rera: 0 };
+    function tally(list, t0Ms, most, sum) {
+      var here = /** @type {Record<string, number>} */ ({});
+      (list || []).forEach(function (e) {
+        var at = _cpEventMs(e, t0Ms);
+        if (at == null) return;
+        var k = e.type + '|' + Math.round(at);
+        here[k] = (here[k] || 0) + 1; // absence-ok: a tally, and a key not yet seen has 0
+      });
+      Object.keys(here).forEach(function (k) {
+        most[k] = Math.max(most[k] || 0, here[k]); // absence-ok: a tally, and no earlier session gave this event
+        if (sum) sum[k] = (sum[k] || 0) + here[k]; // absence-ok: a tally, and no earlier session gave this event
+      });
+    }
+    var given = /** @type {Record<string, number>} */ ({});
+    sessions.forEach(function (s) {
+      if (!s.maskOnSpans || !s._pool) return;
+      tally(s._pool.eventsOnMask, s.t0Ms, on, null);
+      tally(s._pool.eventsOffMask, s.t0Ms, off, given);
+    });
+    Object.keys(given).forEach(function (k) {
+      var inIndex = on[k] || 0, // absence-ok: a tally, and no session has this event on its mask
+        n = given[k] - Math.max(0, off[k] - inIndex),
+        type = k.split('|')[0];
+      cut.all += n;
+      if (type === 'RE') cut.rera += n;
+      else if (type === 'OA' || type === 'CA' || type === 'H' || type === 'UA') cut.ahi += n;
+    });
+    return cut;
+  }
   function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
     if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
     var iv = _cpUnion(intervals || []),
@@ -10733,6 +10851,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return { sec: +on.toFixed(3), offSec: +Math.max(0, tot - on).toFixed(3), known: true };
   }
 
+  function _cpEventMs(e, t0Ms) {
+    if (e && e.tMs != null && isFinite(e.tMs)) return e.tMs;
+    return e && typeof t0Ms === 'number' && isFinite(t0Ms) && e.timeSec != null && isFinite(e.timeSec) ? t0Ms + e.timeSec * 1000 : null;
+  }
   function _cpEventsInSpans(events, spans, t0Ms, fs) {
     var all = events || [];
     if (!spans) return { inside: all, outside: [], unplaced: [], known: false };
@@ -10741,7 +10863,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       unplaced = [];
     for (var i = 0; i < all.length; i++) {
       var e = all[i],
-        tMs = e && e.tMs != null && isFinite(e.tMs) ? e.tMs : e && typeof t0Ms === 'number' && isFinite(t0Ms) && e.timeSec != null && isFinite(e.timeSec) ? t0Ms + e.timeSec * 1000 : null;
+        tMs = _cpEventMs(e, t0Ms);
       if (tMs == null) {
         unplaced.push(e);
         continue;
@@ -13272,6 +13394,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            read a diluted rate as a measurement (#11412 row 3). */
         eveObserved: eveObserved,
         eveReason: eveWhy,
+        // the events behind the counts below, so the night can see one event that two sessions hold
+        eventsOnMask: eventsOnMask,
+        eventsOffMask: evePart.outside,
         nApnea: nApnea,
         nOA: aCount('OA'),
         nCA: aCount('CA'),
@@ -13860,6 +13985,28 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         ieW += p.usageHours;
       }
     });
+    /* Row `2026-12-27-two-copies-of-one-cpap-night-add-their-hours`. Two sessions that overlap share
+       hours AND events. Both leave together: hours alone would double the AHI of a night that has
+       two copies. The pooled shares and medians still read each cell of both copies. */
+    var scored = sessions.filter(function (s) {
+      return s._pool && s._pool.eveObserved && s._pool.usageHours > 0;
+    });
+    var again = _cpRepeatedEvents(scored);
+    totHours -= _cpSharedHours(
+      sessions.filter(function (s) {
+        return s._pool && s._pool.usageHours != null;
+      })
+    );
+    eveHours -= _cpSharedHours(scored);
+    nOA -= again('OA');
+    nCA -= again('CA');
+    nH -= again('H');
+    nRE -= again('RE');
+    nA -= again('OA') + again('CA') + again('H') + again('UA');
+    var offAgain = _cpRepeatedOffMask(sessions);
+    offMaskEvents -= offAgain.all;
+    offMaskAhi -= offAgain.ahi;
+    offMaskRera -= offAgain.rera;
     /* F8 — a night is only as known as its sessions. If ANY session's usage is unknown, the sum of
        the others is a LOWER BOUND, and publishing a lower bound as the usage lets a ≥ 4 h night read
        as non-compliant. The night's usage is then null, with the session count that made it so;
@@ -17679,6 +17826,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     if (!(n > 0)) return '';
     return (
       '<div class="legend-row">⚠ ' +
+      evBadge('unknownMarks') +
       n +
       (n === 1 ? ' annotation has' : ' annotations have') +
       ' a text that CPAPDex does not know, and no index counts ' +
@@ -17697,9 +17845,12 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       return n + (n === 1 ? ' event' : ' events');
     };
     if (B.offMask)
-      out.push(one(B.offMask) + ' fell outside the mask-on time. The index does not count ' + (B.offMask === 1 ? 'it' : 'them') + '; an hour with some mask-on time shows all its events.');
-    if (B.outside) out.push(one(B.outside) + ' fell outside the hours of this chart, so no bar shows ' + (B.outside === 1 ? 'it' : 'them') + '.');
-    return out.length ? '<div class="legend-row">' + esc(out.join(' ')) + '</div>' : '';
+      out.push(
+        evBadge('offMaskEvents') +
+          esc(one(B.offMask) + ' fell outside the mask-on time. The index does not count ' + (B.offMask === 1 ? 'it' : 'them') + '; an hour with some mask-on time shows all its events.')
+      );
+    if (B.outside) out.push(esc(one(B.outside) + ' fell outside the hours of this chart, so no bar shows ' + (B.outside === 1 ? 'it' : 'them') + '.'));
+    return out.length ? '<div class="legend-row">' + out.join(' ') + '</div>' : '';
   }
   function residualCard(night) {
     var nm = night.metrics || {};
@@ -17978,7 +18129,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       '</div>' +
       '<div class="qc-note">🛡 ' +
       (nArt > 0
-        ? '<b>' +
+        ? evBadge('artifactDips') +
+          '<b>' +
           nArt +
           ' desaturation' +
           (nArt === 1 ? '' : 's') +
@@ -17993,7 +18145,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       (noPulseTxt ? (nArt > 0 ? ' · ' : '') + noPulseTxt : '') +
       (nUntested ? ' · <b>' + nUntested + ' counted desaturation' + (nUntested === 1 ? '' : 's') + ' had no pulse check</b>: no measured pulse near the event.' : '') +
       /* DESAT-SIDES — a reader must see that the two-sides rule removed events; 0 prints nothing. */
-      (nLev > 0 ? ' · <b>' + nLev + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
+      (nLev > 0 ? ' · ' + evBadge('levelChangeDips') + '<b>' + nLev + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
       '</div></div>'
     );
   }
@@ -18002,7 +18154,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var cross = global.CpapFusion ? global.CpapFusion.cpapCrossMetrics(night) : null;
     if (!cross) return '';
     function row(icon, title, body, tone) {
-      var col = tone === 'ok' ? 'var(--green)' : tone === 'warn' ? 'var(--amber)' : tone === 'bad' ? 'var(--red)' : 'var(--blue)';
+      var col = tone === 'ok' ? 'var(--green)' : tone === 'warn' ? 'var(--amber)' : tone === 'bad' ? 'var(--red)' : tone === 'none' ? 'inherit' : 'var(--blue)';
       return (
         '<div class="cross-row"><span class="cross-ic">' +
         icon +
@@ -18038,12 +18190,26 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     } else {
       rows += row('🔗', 'AHI ↔ ODI', esc(cross.concordanceNote || 'No oximeter this night.'), 'blue');
     }
-    if (cross.leakImpact) {
+    if (cross.leakImpact === 'leak-ok') {
+      /* This state is a share of the night up to 10 %. The limit of the machine is a leak of 24 L/min,
+         and above it the machine can miss events. So a small share does not make the AHI trustworthy,
+         and the row gives the share with no colour of approval. The export keeps its own sentence. */
+      var leakShare = fband('largeLeakPct', cross.largeLeakPct, 1);
+      if (cross.largeLeakPct > 0 && !(parseFloat(leakShare) > 0)) leakShare = 'less than 0.1';
       rows += row(
         '💨',
-        'Leak ↔ AHI: ' + (cross.leakImpact === 'leak-confounded' ? 'treat the leak first' : cross.leakImpact === 'leak-ok' ? 'leak not confounding' : 'watch the seal'),
+        'Leak and AHI',
+        cross.largeLeakPct > 0
+          ? 'Large leak in ' + evBadge('largeLeakPct') + leakShare + ' % of the mask-on time. The machine can miss events in that time.'
+          : evBadge('largeLeakPct') + 'No large leak on this night.',
+        'none'
+      );
+    } else if (cross.leakImpact) {
+      rows += row(
+        '💨',
+        'Leak ↔ AHI: ' + (cross.leakImpact === 'leak-confounded' ? 'treat the leak first' : 'watch the seal'),
         esc(cross.leakNote) + ' (large-leak ' + evBadge('largeLeakPct') + fband('largeLeakPct', cross.largeLeakPct, 1) + '% of therapy).',
-        cross.leakImpact === 'leak-confounded' ? 'bad' : cross.leakImpact === 'leak-high-ahi-ok' ? 'warn' : 'ok'
+        cross.leakImpact === 'leak-confounded' ? 'bad' : 'warn'
       );
     }
     return '<div class="card">' + cardHead('Cross-Metric Read', 'does the story hang together?', 'residualAHI') + rows + '</div>';

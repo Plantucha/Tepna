@@ -4987,7 +4987,8 @@
           '_sqSet',
           'renderSqTable',
           'setExportReady',
-          'setStatus'
+          'setStatus',
+          'loading'
         ]
           .map(sl)
           .join('\n') +
@@ -7565,19 +7566,77 @@
       var rows = [
         [4, 0.85],
         [3, 0.75],
-        [5, 0.85]
+        [5, 0.85],
+        [6, 0.85],
+        [10, 0.75]
       ];
       for (var r = 0; r < rows.length; r++) {
-        var res = P.pdComputeResult({ intervals: ectopy(rows[r][0], rows[r][1]) });
-        T.ok(
-          'a premature beat every ' + rows[r][0] + ' beats, ' + rows[r][1] * 100 + ' % early: SDSD and RMSSD stay within 3 % of the sinus value',
-          Math.abs(res.sdsd / 9.25 - 1) < 0.03 && Math.abs(res.rmssd / 9.25 - 1) < 0.03,
-          J([res.sdsd, res.rmssd])
-        );
+        var ev = ectopy(rows[r][0], rows[r][1]),
+          em = P.pdPrematureBreak(null, ev),
+          es = P.sdsd(ev, em),
+          er = P.rmssd(ev, em),
+          at = 'a premature beat every ' + rows[r][0] + ' beats, ' + rows[r][1] * 100 + ' % early: ';
+        T.ok(at + 'SDSD and RMSSD of the pairs that stay are within 3 % of the sinus value', Math.abs(es / 9.25 - 1) < 0.03 && Math.abs(er / 9.25 - 1) < 0.03, J([es, er]));
+        // 3 pairs leave for each premature beat, so every 5 beats is above one half and every 6 beats is below it
+        var res = P.pdComputeResult({ intervals: ev });
+        if (rows[r][0] >= 6)
+          T.eq(at + 'the record is below the limit and gives both figures', J([res.diffReason, res.rmssd != null, res.sdsd != null, res.pnn50 != null, res.sd1 != null]), '[null,true,true,true,true]');
+        else
+          T.eq(
+            at + 'the record is above the limit, so each figure of the pairs refuses and SDNN stays',
+            J([res.diffReason, res.rmssd, res.sdsd, res.pnn50, res.pnn20, res.sd1, res.sd2, res.dispRm, res.sdnn != null, res.hrvReason]),
+            '["irregular-rhythm",null,null,null,null,null,null,null,true,null]'
+          );
       }
+      // the limit itself, one pair on each side
+      if (typeof P.pdDiffCensus === 'function') {
+        var half = function (k) {
+          var d = new Uint8Array(101);
+          for (var q = 1; q <= k; q++) d[q] = 1;
+          return J(P.pdDiffCensus(101, null, d));
+        };
+        T.eq('exactly one half of 100 pairs left out: the record passes', half(50), '{"kept":50,"premature":50,"reason":null}');
+        T.eq('…and one pair more refuses', half(51), '{"kept":49,"premature":51,"reason":"irregular-rhythm"}');
+        T.eq('…and no pair left keeps its own reason', half(100), '{"kept":0,"premature":100,"reason":"premature-beats"}');
+      } else T.ok('PulseDex._bare.pdDiffCensus is exposed', false);
+      // ── the page and the export say why, and a record below the limit gives the count
+      var rsrc = (env.sources || {})['pulsedex-render.js'] || '',
+        asrc = (env.sources || {})['pulsedex-app.js'] || '',
+        dsrc = (env.sources || {})['pulsedex-dsp.js'] || '';
+      if (rsrc && asrc && dsrc) {
+        var lift = function (name) {
+            var k = rsrc.indexOf('function ' + name + '('),
+              e = rsrc.indexOf('\n}', k);
+            return k < 0 ? '' : rsrc.slice(k, e + 2);
+          },
+          refAt = rsrc.indexOf('const PD_REFUSAL = {'),
+          made = new Function(
+            'escapeHTML',
+            'evBadge',
+            rsrc.slice(refAt, rsrc.indexOf('function pdRefusalWhy(')) + lift('pdRefusalWhy') + lift('pdNotScored') + lift('seamContextNote') + '; return { PD_REFUSAL, pdNotScored, seamContextNote };'
+          )(String, function (l) {
+            return '[' + l + ']';
+          }),
+          named = (dsrc.match(/PD_DIFF_REASONS = \[([^\]]*)\]/) || ['', ''])[1].match(/'[^']+'/g) || [];
+        T.eq('the census names two reasons', named.join(''), "'premature-beats''irregular-rhythm'");
+        named.forEach(function (q) {
+          var key = q.slice(1, -1);
+          T.ok('the page explains the reason ' + key, !!made.PD_REFUSAL[key] && /too irregular/.test(made.pdNotScored(key).tier));
+        });
+        var up = made.seamContextNote({ hrvReason: null, diffsKept: 400, diffsPremature: 1600, diffReason: 'irregular-rhythm' });
+        T.ok('above the limit the banner gives the reason and the count', /the rhythm is too irregular/.test(up) && /\[Beat pairs left out\]1,600 of 2,000 beat pairs/.test(up), up);
+        var lo = made.seamContextNote({ hrvReason: null, diffsKept: 1600, diffsPremature: 400, diffReason: null });
+        T.ok('below the limit the banner gives the count alone', /400 of 2,000 beat pairs/.test(lo) && !/too irregular/.test(lo), lo);
+        T.eq('CONTROL · a record with no pair left out has no line', String(made.seamContextNote({ hrvReason: null, diffsKept: 2000, diffsPremature: 0, diffReason: null }) || ''), '');
+        T.ok('the page road asks the same census', /_diff = pdDiffCensus\(_hv\.length, _hb, _hbD\)/.test(asrc) && /rm = _pdNoDiff \? null/.test(asrc) && /pn = _pdNoDiff \? null/.test(asrc));
+      } else T.skip('the page text of the two reasons', 'the sources are not loaded in this runner');
       var pv = P.pdComputeResult({ intervals: ectopy(4, 0.85) });
       T.ok('the premature beats cut no stretch: the entropy reason still counts all 600 intervals', /holds 600 intervals/.test(pv.mseReason || ''), pv.mseReason);
-      T.eq('the record counts the differences that the mask kept and dropped', J([pv.diffsKept, pv.diffsPremature, pv.diffReason]), J([599 - pv.diffsPremature, pv.diffsPremature, null]));
+      T.eq(
+        'the record counts the differences that the mask kept and dropped',
+        J([pv.diffsKept, pv.diffsPremature, pv.diffReason]),
+        J([599 - pv.diffsPremature, pv.diffsPremature, 'irregular-rhythm'])
+      );
       T.ok('…and the dropped count is 3 for each premature beat', pv.diffsPremature === 3 * 144, J(pv.diffsPremature));
       // ── the windows read the same mask (Kestrel #18270)
       if (typeof P.windowAnalysis === 'function' && typeof P.beatTimes === 'function') {
@@ -7585,6 +7644,10 @@
           wt = P.beatTimes(w, null),
           all = new Uint8Array(w.length).fill(1);
         all[0] = 0;
+        var wi = P.windowAnalysis(w, wt, 300, { brkD: P.pdPrematureBreak(null, w) }).wins[0];
+        T.eq('a window above one half refuses its two figures and keeps SDNN', J([wi.rmssd, wi.pnn, wi.diffReason, wi.sdnn != null]), '[null,null,"irregular-rhythm",true]');
+        w = ectopy(6, 0.85);
+        wt = P.beatTimes(w, null);
         var wa = P.windowAnalysis(w, wt, 300, { brkD: P.pdPrematureBreak(null, w) }).wins[0];
         T.ok('a window RMSSD skips the differences beside a premature beat', Math.abs(wa.rmssd / 9.25 - 1) < 0.05 && wa.diffsKept > 0 && wa.diffReason === null, J(wa));
         var wz = P.windowAnalysis(w, wt, 300, { brkD: all }).wins[0];
@@ -11459,7 +11522,10 @@
       );
       T.ok(
         'the whole-record trio refuses on that read',
-        /sdnn = _pdRefuses \? null : std\(_hv\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(_hv, _hbD?\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(_hv, _hbD?\)/.test(app),
+        /sdnn = _pdRefuses \? null : std\(_hv\)/.test(app) &&
+          /_pdNoDiff = _pdRefuses \|\| /.test(app) &&
+          /rm = _pdNoDiff \? null : rmssd\(_hv, _hbD?\)/.test(app) &&
+          /pn = _pdNoDiff \? null : pnn50\(_hv, _hbD?\)/.test(app),
         'one of sdnn / rmssd / pnn50 still publishes over a seam'
       );
       /* PU-1 widened this parity. The export road now names THREE reasons — `clock-seam`,
@@ -11531,7 +11597,7 @@
       );
       T.ok(
         'the overview hero says why no score stands, rather than scoring zero',
-        /_noValue/.test(ovw) && /pdNotScored\(r\.hrvReason\)/.test(ovw) && /not one continuous stretch/.test(rnd),
+        /_noValue/.test(ovw) && /pdNotScored\(r\.hrvReason \|\| r\.diffReason\)/.test(ovw) && /not one continuous stretch/.test(rnd),
         'the readiness hero still renders a score over a refused record'
       );
     });
@@ -60767,7 +60833,7 @@
          A title attribute is a sink of its own: an imported `hrvReason` is untrusted text. */
       T.ok(
         'pulsedex-render · review-mode impression values escaped',
-        /vh\(t\.rmssd, hrvWhy\)/.test(pulseRender) && /return escapeHTML\(String\(v\)\);/.test(pulseRender),
+        /vh\(t\.rmssd, difWhy\)/.test(pulseRender) && /return escapeHTML\(String\(v\)\);/.test(pulseRender),
         'a review-mode impression value reaches the markup with no escapeHTML (user JSON is not trusted numeric)'
       );
       T.ok(
@@ -71648,7 +71714,7 @@
       }
       var body =
         'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = null, NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
-        ['activeModel', 'rescore', 'modelScores', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        ['activeModel', 'rescore', 'modelScores', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus', 'loading'].map(sl).join('\n') +
         '\nreturn {ingest:ingestFiles};';
       function mk(frame, modelWhy) {
         var st = { els: { egStatus: {}, egExport: {}, exportBar: { classList: { toggle: function () {} } } } };
@@ -72314,7 +72380,7 @@
       }
       var CARD =
           '<p class="chart-note">On a pool of 497 laboratory nights, none of these twelve summaries met the agreement rule of our study of December 2026. No night came from a headband at home. Read these values as estimates.</p>',
-        TILE = 'TST, SE and the stage shares are estimates. The Sleep Architecture card gives the reason.',
+        TILE = 'Sleep time, sleep efficiency and the stage shares are estimates. The All Numbers page gives the reason.',
         night = { nEpochs: 960, epochSec: 30, architecture: { TST: 6.5, SE: 81 }, architectureAbsence: {} };
       T.eq('the caution names twelve summaries, and the card has twelve rows', U.ARCH_ROWS.length, 12);
       T.ok('the caution is the first line of the card', U.archHtml(night).indexOf(CARD) === 0, U.archHtml(night).slice(0, 300));
@@ -72745,7 +72811,7 @@
       /* F3 · each per-reason count is a part of the epoch population. */
       var leg = U.absenceLegend([{ reason: 'flatline' }, { reason: 'flatline' }, { reason: 'rail' }, {}], 'none');
       T.eq('F3 · two reasons draw two measured discs', count(leg, 'measured'), 2);
-      T.ok('F3 · the counts are the ones the discs grade', /2 epochs/.test(leg) && /1 epochs/.test(leg), leg.slice(0, 160));
+      T.ok('F3 · the counts are the ones the discs grade', /2 epochs/.test(leg) && /1 epoch</.test(leg), leg.slice(0, 160));
       T.eq('F3 · CONTROL — no absent epoch draws no disc', count(U.absenceLegend([{}], 'none'), 'measured'), 0);
 
       /* F2 · the five tallies of the staged series. */
@@ -72838,7 +72904,7 @@
       /* EGB-1: each absence legend entry carries its own disc, and the slow-wave figure badges its bars
          and its fitted line. Each count below is the power or share disc plus one disc per legend entry. */
       var reasonsIn = function (html) {
-        return (html.match(/ epochs<\/span>/g) || []).length;
+        return (html.match(/ epochs?<\/span>/g) || []).length;
       };
       T.ok('the planted absences give each absence legend an entry', reasonsIn(figs.spectro) >= 1 && reasonsIn(figs.absence) >= 1, reasonsIn(figs.spectro) + ' and ' + reasonsIn(figs.absence));
       T.eq('the spectrogram badges the power it draws and each absence count', (figs.spectro.match(/class="ev /g) || []).length, 1 + reasonsIn(figs.spectro));
@@ -72874,7 +72940,10 @@
         figs.absence.indexOf('every sample in the epoch is absent — ' + res.absentReasons['signal-absent'] + ' epochs') >= 0,
         figs.absence.slice(-420)
       );
-      T.ok('and a hole inside an epoch reads as its own reason', figs.absence.indexOf('a hole inside an otherwise present epoch — ' + res.absentReasons['partial-hole'] + ' epochs') >= 0);
+      T.ok(
+        'and a hole inside an epoch reads as its own reason',
+        figs.absence.indexOf('a hole inside an otherwise present epoch — ' + res.absentReasons['partial-hole'] + (res.absentReasons['partial-hole'] === 1 ? ' epoch<' : ' epochs<')) >= 0
+      );
       T.ok('the note states the epochs the shading covers', figs.absence.indexOf(absent.length + ' of 180 epochs') >= 0, figs.absence.slice(-300));
 
       /* THE SLOW-WAVE LINE IS THE ENGINE’S OWN FIT. A renderer fitting its own least squares would
@@ -86302,6 +86371,75 @@
           { read: 15, of: 36 }
         ])
       );
+      // ── the spectrum of each window: the medians of the kept rows ARE the numbers of the night
+      var med = function (r, k) {
+        var v = r.windowSpectra
+          .map(function (w) {
+            return w[k];
+          })
+          .filter(function (x) {
+            return x !== null;
+          })
+          .sort(function (x, y) {
+            return x - y;
+          });
+        return v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+      };
+      var beats = [];
+      for (var bi = 0; bi < 24 * 375; bi++) beats.push(bi >= 3750 && bi < 7500 ? 800 : Math.round(800 + (15 + bi / 500) * Math.sin(bi * 1.3) + 25 * Math.sin(bi * 0.5)));
+      var part = B.pdComputeResult({ intervals: beats }),
+        held = part.windowSpectra.filter(function (w) {
+          return w.lfhf !== null;
+        });
+      T.ok('CONTROL · the made-up night has windows with a spectrum and flat windows', held.length >= 10 && part.windowSpectra.length - held.length >= 5, J([held.length, part.windowSpectra.length]));
+      T.eq('each window has one spectrum row, at its own minute', J(part.windowSpectra.map((w) => w.tMin)), J(part.windows.map((w) => w.tMin)));
+      T.eq(
+        'the medians of the kept rows are LF, HF and LF/HF of the night',
+        J([Math.round(med(part, 'lf')), Math.round(med(part, 'hf')), +med(part, 'lfhf').toFixed(3), held.length]),
+        J([part.lf, part.hf, part.lfhf, part.specWindows])
+      );
+      T.ok(
+        'a flat window has four absent values and its reasons, and never a 0',
+        part.windowSpectra.filter((w) => w.lfhf === null).every((w) => w.lf === null && w.hf === null && w.respRate === null && w.reason === 'below-variance-floor' && w.respReason !== null),
+        J(part.windowSpectra.find((w) => w.lfhf === null))
+      );
+      T.ok(
+        '…and a kept window names no reason',
+        held.every((w) => w.reason === null && (w.respRate === null) === (w.respReason !== null)),
+        J(held[0])
+      );
+      T.eq(
+        'bands with no peak keep the bands, and the breathing rate names its own reason',
+        J(B.pdWindowSpectrum(5, { lf: 10, hf: 5, lfhf: 2, respRate: 0, hfPeakReason: 'edge', specReason: null })),
+        J({ tMin: 5, lf: 10, hf: 5, lfhf: 2, respRate: null, reason: null, respReason: 'edge' })
+      );
+      var tr = B.pdTrendSeries(Object.assign({}, part, { shortWindows: [{ tMin: 52.5, reason: 'short-window' }] }));
+      T.eq(
+        'the trend carries the spectrum, and a refused window breaks the line there',
+        J([tr.rows.length, tr.rows.find((w) => w.tMin === 52.5).lf, tr.rows[0].lf === part.windowSpectra[0].lf]),
+        J([part.windows.length + 1, null, true])
+      );
+      T.ok(
+        'no export carries the new rows',
+        part.windowSpectra.length > 0 && (J(B.pdBuildNodeExport(part)) + J(env.PulseDex.buildSummaryExport([part])) + J(env.PulseDex.buildSummaryExport([part, part]))).indexOf('windowSpectra') < 0,
+        'windowSpectra stands in the export'
+      );
+      T.ok(
+        'the page road keeps the same rows',
+        /winSpectra\.push\(pdWindowSpectrum\(win\.wins\[i\]\.tMin, w\)\);/.test((env.sources || {})['pulsedex-app.js'] || '') || !(env.sources || {})['pulsedex-app.js'],
+        'pulsedex-app.js does not keep the spectrum of a window'
+      );
+      // ── the comma split: one walk along the line, with the answers of the search that it replaces
+      var OLD = function (l) {
+        var c = l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((x) => x.trim().replace(/^"(.*)"$/, '$1'));
+        while (c.length > 1 && c[c.length - 1] === '') c.pop();
+        return c;
+      };
+      var LINES = ['', ',', 'a', 'a,b', 'a,b,,', ',a', '"a,b",c', 'a,"b,c",d', '"a""b,c",d', 'a",b', 'a,b",c', '"a,b', ' "x" , y ', '800,"1,5",', '"",""', 'a,"b"c,d"e",f'];
+      T.eq('the comma split gives the cells that it gave before', J(LINES.map(B._pdSplitComma)), J(LINES.map(OLD)));
+      var t0 = Date.now(),
+        wide = B._pdSplitComma(new Array(60000).fill('800').join(','));
+      T.ok('…and a line of 60,000 cells takes less than 2 seconds', wide.length === 60000 && Date.now() - t0 < 2000, wide.length + ' cells in ' + (Date.now() - t0) + ' ms');
       // a flat record refuses its medians, so it has no share of windows to state
       var flat = B.pdComputeResult({ intervals: new Array(36 * 375).fill(800) });
       T.eq('a flat record with 5-min windows refuses the medians, and states no share', J([flat.windows.length >= 3, flat.lnrmssd, flat.rmssdWindows, B.pdMedianShare(flat)]), '[true,null,null,""]');
@@ -86328,12 +86466,12 @@
       };
       T.ok('the export note carries the share, and a full night keeps its note', note(most).indexOf('15 of 36 windows') > 0 && note(clean).indexOf(' of 36 windows') < 0, note(most).slice(-120));
       if (typeof caption === 'function') {
-        T.eq('the trend caption counts the windows with no rMSSD', caption(B.pdTrendSeries(most)), '36 × 5-min windows · 21 with no rMSSD');
+        T.eq('the trend caption counts the windows with no rMSSD', caption(B.pdTrendSeries(most)), '36 × 5-min windows · 21 too irregular for rMSSD');
         T.eq('CONTROL · …and a full night keeps its caption', caption(B.pdTrendSeries(clean)), '36 × 5-min windows');
       } else T.skip('the trend caption counts the windows with no rMSSD', 'Node-lane only: the browser lane runs pulsedex-render.js in iframe rigs');
       var rnd = (env.sources || {})['pulsedex-render.js'];
       if (rnd) {
-        T.eq('the ln rMSSD row and the coherence row both print the share', (rnd.match(/pdMedianShare\(r\)/g) || []).length, 2);
+        T.eq('the ln rMSSD row, the coherence row and the banner print the share', (rnd.match(/pdMedianShare\(r\)/g) || []).length, 3);
         T.ok('the ln rMSSD row has words for the new reason', /'no-window-rmssd'/.test(rnd));
       } else T.skip('pulsedex-render.js source readable', 'env.sources entry missing in this lane');
     });
@@ -97479,20 +97617,31 @@
       T.ok('a fit that is below zero at each stretch draws no line', under.line === null);
       T.ok('…and the note says so, and names no dashed line', under.html.indexOf('so no line is drawn') >= 0 && under.html.indexOf('The dashed line') < 0);
 
-      /* The six time labels, in order. */
+      /* The time labels, in order: full hours, or six equal parts of a record with fewer than three of them. */
       function labels(n, t0Ms) {
         var hyp = [];
         for (var i = 0; i < n; i++) hyp.push({ stage: 'light', tMs: t0Ms == null ? null : t0Ms + i * 30000 });
-        return (U.absenceHtml({ hypnogram: hyp, epochSec: 30, t0Ms: t0Ms, quality: {} }).match(/text-anchor="middle"[^>]*>[^<]+</g) || []).map(function (q) {
+        return (U.absenceHtml({ hypnogram: hyp, epochSec: 30, t0Ms: t0Ms, quality: {} }).match(/text-anchor="(start|middle|end)" font[^>]*>[^<]+</g) || []).map(function (q) {
           return q.replace(/^.*>([^<]+)<$/, '$1');
         });
       }
       var eight = labels(960, Date.UTC(2026, 0, 1, 22, 0, 0));
-      T.eq('six labels are read', eight.length, 6);
-      T.eq('a night of 8 h from 22:00 ends at 06:00', eight[5], '06:00:00');
-      T.eq('…and starts at 22:00', eight[0], '22:00:00');
+      T.eq('a night of 8 h from 22:00 ends at 06:00', eight[eight.length - 1], '06:00');
+      T.eq('…and starts at 22:00', eight[0], '22:00');
+      T.eq('…with each full hour between them', eight.join(' '), '22:00 23:00 00:00 01:00 02:00 03:00 04:00 05:00 06:00');
+      var late = labels(960, Date.UTC(2026, 0, 1, 22, 31, 0));
+      T.eq('a start at 22:31 has its first mark on 23:00', late[0] + ' ' + late.length, '23:00 8');
+      T.eq('a record with fewer than three hour marks keeps six labels', labels(66, Date.UTC(2026, 0, 1, 22, 0, 30)).length, 6);
+      /* A hole of 90 min ends at 02:20. That epoch is not a full hour, so it gets no full-hour label. */
+      var holed = [];
+      for (var hk = 0; hk < 960; hk++) holed.push({ epoch: hk, tMs: Date.UTC(2026, 0, 1, 22, 0, 0) + hk * 30000 + (hk >= 340 ? 5400000 : 0), stage: 'light', absentReason: null });
+      T.eq(
+        'behind a hole the first label is the next full hour',
+        (U.absenceHtml({ hypnogram: holed, epochSec: 30, t0Ms: holed[0].tMs, quality: {} }).match(/>\d\d:\d\d</g) || []).join(' '),
+        '>22:00< >23:00< >00:00< >03:00< >04:00< >05:00< >06:00< >07:00<'
+      );
       T.eq('a record with no clock gives the hours, and 66 epochs are 0.55 h', labels(66, null)[5], '0.6 h');
-      T.eq('…and 8 h without a clock ends at 8.0 h', labels(960, null).join(' '), '0.0 h 1.6 h 3.2 h 4.8 h 6.4 h 8.0 h');
+      T.eq('…and 8 h without a clock ends at 8 h', labels(960, null).join(' '), '0 h 1 h 2 h 3 h 4 h 5 h 6 h 7 h 8 h');
     });
     group('EEGDex mains · an open lead carrying only a line tone is not staged as sleep', 'eegdex-dsp · absence · mains', function (T) {
       var D = env.EEGDSP || env.EegDex || env.EEGDex;
@@ -97713,7 +97862,7 @@
       );
       T.approx('D · the second share starts where the first one ends', cells[1][0] - cells[0][0], 1.7, 0.051);
       T.ok('D · the note counts the mixed column', /\b2 of 120 columns carry no spectrum/.test(mixHtml) && /\b1 of them hold more than one reason/.test(mixHtml));
-      T.ok('D · the legend counts the epochs', mixHtml.indexOf(U.ABSENCE_WHY['flat-signal'] + ' — 1 epochs') > 0 && mixHtml.indexOf(U.ABSENCE_WHY['signal-absent'] + ' — 15 epochs') > 0);
+      T.ok('D · the legend counts the epochs', mixHtml.indexOf(U.ABSENCE_WHY['flat-signal'] + ' — 1 epoch<') > 0 && mixHtml.indexOf(U.ABSENCE_WHY['signal-absent'] + ' — 15 epochs') > 0);
       // R4
       function dur(s) {
         return (U.qualityHtml({ durSec: s, quality: {} }).match(/>(\d+ (?:s|min))</) || [])[1];
@@ -151582,6 +151731,7 @@
         // eegdex-render.js joins AT BIRTH (2026-11-09) rather than as unmigrated debt: it was written
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
         'eegdex-render.js',
+        'eegdex-night-render.js',
         'dex-ui-render.js',
         'dex-parts-render.js',
         'dex-timeline-render.js',
@@ -151638,6 +151788,11 @@
           'the label of a lane': /name: 'Pulse rate', unit: 'bpm', ev: 'Pulse HR'/
         },
         'ecgdex-night-render.js': { 'the label of a count': /\{ n: m\.nPVC, [^\n]*ev: 'PVCs \(V\)'/, 'the label of a lane': /name: 'Heart rate', unit: 'bpm', ev: 'Mean HR'/ },
+        'eegdex-night-render.js': {
+          'a number card': /tile\(ic, name, label, f\.v, f\.u, /,
+          'a row of a card': /<div class="eg-line"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}/,
+          'the label of a lane': /name: 'Spindles', unit: 'in this epoch', ev: 'Spindles'/
+        },
         'ecgdex-hrv-render.js': {
           'a row of the table': /if \(q\.badge\) name\.append\(' ', q\.badge\.cloneNode\(true\)\);/,
           'the title of the beat distribution': /<div class="mini-h">\$\{badge\('Mean RR'\)\}Beats per bin/
@@ -217536,6 +217691,360 @@
       });
     });
 
+    /* EEGDex redesign (2026-12-29): the pages of EEGDex are a display of `EEGDSP.compute`. These legs run
+       the file on a made-up night and read what it writes and what it gives to the shared time line. */
+    group('EEGDex pages — each number card agrees with the summary, and an absent value names its reason', 'eegdex · pages · time line · absence', function (T) {
+      var js = (env.sources || {})['eegdex-night-render.js'] || '',
+        parts = (env.sources || {})['dex-parts-render.js'] || '';
+      T.ok('control · the script was read, and the shared parts ran', js.length > 5000 && !!env.EEGUI && !!env.DexTimeline && parts.length > 1000, String(js.length));
+      if (js.length <= 5000 || !env.EEGUI || !env.DexTimeline || parts.length <= 1000) return;
+      function page(src) {
+        var els = {},
+          made = {};
+        var doc = {
+          body: { dataset: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {} } },
+          getElementById: function (id) {
+            return (els[id] = els[id] || { id: id, innerHTML: '', textContent: '', addEventListener: function () {}, querySelector: () => null, querySelectorAll: () => [] });
+          },
+          querySelector: () => null,
+          querySelectorAll: () => []
+        };
+        var TL = Object.assign({}, env.DexTimeline, {
+          create: function (opts) {
+            var o = {
+              open: function (x) {
+                made[opts.el] = { night: x, lanes: opts.lanes, words: opts.words, events: opts.events };
+              },
+              setTime: function () {},
+              clear: function () {}
+            };
+            return o;
+          }
+        });
+        var w = {
+          EEGUI: env.EEGUI,
+          DexTimeline: TL,
+          evBadge: (l) => '[' + l + ']',
+          addEventListener: function () {},
+          matchMedia: () => ({ matches: false, addEventListener: function () {} })
+        };
+        new Function('window', 'document', parts)(w, doc); // it takes the mark of this window
+        new Function('window', 'document', src)(w, doc);
+        return { P: w.EEGNight, els: els, made: made };
+      }
+      var H = 30,
+        t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      /* 100 epochs. Epochs 40 to 43 carry no signal, and the clock jumps by 600 s behind epoch 70. */
+      function made(over) {
+        var hyp = [],
+          i;
+        for (i = 0; i < 100; i++)
+          hyp.push({
+            epoch: i,
+            tMs: t0 + (i * H + (i > 70 ? 600 : 0)) * 1000,
+            stage: i >= 40 && i < 44 ? null : i < 10 ? 'wake' : i < 60 ? 'light' : 'deep',
+            conf: i >= 40 && i < 44 ? null : 0.5,
+            deepScore: i >= 40 && i < 44 ? null : 0.25,
+            absentReason: i >= 40 && i < 44 ? 'signal-absent' : null,
+            flatShare: 0
+          });
+        return Object.assign(
+          {
+            fs: 100,
+            epochSec: H,
+            nEpochs: 100,
+            t0Ms: t0,
+            channel: 'C4',
+            unit: null,
+            hypnogram: hyp,
+            architecture: {
+              TST: 1.25,
+              SE: 87.5,
+              lightPct: 53.5,
+              deepPct: 46.5,
+              remPct: 0,
+              wakePct: 10.4,
+              latencySleepMin: 5,
+              latencyRemMin: null,
+              wasoMin: 0,
+              awakenings: 0,
+              stageShifts: 2,
+              remPeriods: 0
+            },
+            architectureAbsence: { latencyRemMin: 'no-rem-epoch' },
+            architectureUnscoredSpans: null,
+            stageTransitions: null,
+            stageBands: null,
+            swa: { periods: [], reason: 'no-nrem' },
+            spindles: { spindles: [{ atSec: 45 * H + 3 }, { atSec: 45 * H + 9 }, { atSec: 80 * H + 1 }], density: 1.5, reason: null, population: { detections: 3 } },
+            quality: { analyzablePct: 96, nUnscorable: 4, scoredEpochs: 96 },
+            bands: { rel: { delta: 40.5, theta: 20, alpha: 10, sigma: 5, beta: 2 }, totalPower: null, reason: null, alphaTheta: null, ratioReason: 'no-spectrum', sef95: 12.25, population: {} },
+            spectra: { series: hyp.map((e) => (e.stage == null ? { reason: 'signal-absent', rel: null } : { reason: null, rel: { delta: 0.4, theta: 0.2, alpha: 0.1, sigma: 0.05, beta: 0.02 } })) },
+            sqCensus: null,
+            refused: {}
+          },
+          over
+        );
+      }
+      var text = (h) =>
+        String(h)
+          .replace(/<svg[\s\S]*?<\/svg>/g, '')
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/\s+/g, ' ');
+      function facts(src, s) {
+        var p = page(src);
+        p.P.render(s || made(), null, false);
+        return p;
+      }
+      var all = (q) =>
+        Object.keys(q.els)
+          .map((k) => q.els[k].innerHTML)
+          .join('\n');
+      var p = facts(js),
+        night = text(p.els.nightTiles.innerHTML);
+      T.ok('1 · the whole-night cards print the numbers of the summary', /\b1 h 15 min/.test(night) && /87\.5/.test(night) && /46\.5/.test(night) && /96\.0/.test(night), night);
+      T.ok('1 · a measured share of 0 prints 0, not a dash', /REM sleep\[REM %\] 0\.0/.test(night), night);
+      T.eq(
+        '1 · each card of each page carries its evidence mark',
+        ['nightTiles', 'stagesTiles', 'spectrumTiles', 'wavesTiles', 'qualityTiles'].filter((id) => {
+          var h = p.els[id].innerHTML;
+          return !h || (h.match(/class="ov-tl"/g) || []).length !== (h.match(/class="ov-tl">[^<]*\[[^\]]+\]<\/div>/g) || []).length;
+        }),
+        []
+      );
+      var stages = text(p.els.stagesTiles.innerHTML);
+      T.ok('2 · an absent time to REM is a dash with its reason', /Time to first REM\[REM Lat\] — /.test(stages) && stages.indexOf('no epoch was scored REM') > 0, stages);
+      var bare = text(facts(js, made({ architectureAbsence: {} })).els.stagesTiles.innerHTML);
+      T.ok('2 · an absent value with no reason says so', /absent, with no reason given/.test(bare), bare);
+
+      /* The time line. A stretch with no value is hatched, and it reads as no number. */
+      var lane = (q, id) => {
+        var d = q.made.nightTl.lanes.filter((l) => l.id === id)[0];
+        return d.make();
+      };
+      T.eq('3 · the axis ends behind the gap of the clock', p.made.nightTl.night.total, 100 * H + 600);
+      var FIVE = (src) => {
+        var q = facts(src);
+        return ['stage', 'delta', 'sigma', 'spindle']
+          .map((id) => {
+            var l = lane(q, id);
+            return id + ' ' + l.value(41 * H + 5) + '/' + l.value(71 * H + 100);
+          })
+          .join(' · ');
+      };
+      T.eq('3 · no lane gives a number in the lost epochs or in the gap', FIVE(js), 'stage null/null · delta null/null · sigma null/null · spindle null/null');
+      T.eq(
+        '3 · each stretch keeps its cause',
+        lane(p, 'delta')
+          .absent.map((g) => g.a / H + '-' + g.b / H + ' ' + g.reason)
+          .join(' · '),
+        '40-44 signal-absent · 71-91 no-link'
+      );
+      T.eq('3 · the spindle count is the count of its epoch, and 0 is a count', [lane(p, 'spindle').value(45 * H + 5), lane(p, 'spindle').value(46 * H + 5)], ['2', '0']);
+      T.eq('3 · an event behind the gap moves with its epoch', lane(p, 'spindle').events[2].sec, 80 * H + 1 + 600);
+      T.eq(
+        '3 · a clock that steps back gives the epoch number, and no clock time',
+        (function () {
+          var s = made();
+          s.hypnogram[50].tMs = t0;
+          var n = facts(js, s).made.nightTl.night;
+          return [n.total, n.t0Ms];
+        })(),
+        [100 * H, null]
+      );
+      T.eq(
+        '3 · each reason of a hatched stretch has words',
+        lane(p, 'delta')
+          .absent.map((g) => g.reason)
+          .filter((r) => !p.made.nightTl.words[r]),
+        []
+      );
+      T.eq('3 · a lane of the simulator is on the page only with its plan', p.made.stagesTl.lanes.filter((l) => l.id === 'plan').length, 0);
+
+      /* A record that the stage model refuses: no epoch has a stage, and nobody knows if sleep began. */
+      function refusedNight() {
+        var s = made({ swa: { periods: [], reason: 'no-sleep-onset' }, quality: { analyzablePct: 0, nUnscorable: 100, scoredEpochs: 0 } });
+        s.hypnogram.forEach((e) => {
+          e.stage = null;
+          e.absentReason = e.absentReason || 'stage-net-refused';
+        });
+        return s;
+      }
+      var REF = (src) => {
+        var q = facts(src, refusedNight());
+        return [
+          lane(q, 'swa')
+            .absent.map((g) => g.reason)
+            .join(),
+          /Slow-wave decay\[SWA Decay\] — SWA Decay · no epoch has a stage/.test(text(q.els.wavesTiles.innerHTML)),
+          /sleep never began/.test(all(q)),
+          /0 of 100 epochs scored\. The stage model refused this record\./.test(text(q.els.nightTiles.innerHTML))
+        ].join(' · ');
+      };
+      T.eq('4 · a refused record names the absent stages at each place, and not a night with no sleep', REF(js), 'no-stage-at-all · true · false · true');
+      T.eq('4 · a night with stages and no sleep keeps the reason of the engine', env.EEGUI.swaReason({ hypnogram: [{ stage: 'wake' }], swa: { reason: 'no-sleep-onset' } }), 'no-sleep-onset');
+      T.ok('4 · the earlier slow-wave card says the same', /no epoch has a stage/.test(env.EEGUI.swaHtml(refusedNight())) && !/sleep never began/.test(env.EEGUI.swaHtml(refusedNight())));
+      T.ok('4 · a scored night names no refusal', !/refused this record/.test(all(p)));
+      T.ok('4 · the limit of the sleep numbers stands open on All Numbers', /497 laboratory nights/.test(p.els.egAll.innerHTML));
+      T.ok('4 · each of the two times says where it starts', /5\.0 min SOL · from the start of the recording/.test(stages), stages);
+      T.eq('4 · the title of the spectrogram has its evidence mark', p.els.egSpectroEv.innerHTML, '[Total Power]');
+
+      /* The channel label comes from the file. */
+      var bad = facts(js, made({ channel: '<img src=x onerror=1>', unit: '<b>u' }));
+      T.ok('4 · a channel label with markup is text', all(bad).indexOf('<img') < 0 && all(bad).indexOf('&lt;img src=x') > 0);
+      T.ok('4 · a unit with markup is text', all(bad).indexOf('<b>u') < 0);
+
+      p.P.clear();
+      T.eq(
+        '5 · clear empties each page',
+        Object.keys(p.els).filter((k) => p.els[k].innerHTML),
+        []
+      );
+      T.ok('5 · a night with no epoch opens no time line and does not throw', Object.keys(facts(js, made({ hypnogram: [], spectra: { series: [] } })).made).length === 0);
+
+      /* The Measurement Summary: fixed rules over the cards. */
+      var full = facts(js);
+      var row = (q, name) => {
+        var h = (q.els.nightSummary.innerHTML.split('<div class="eg-sum-r').filter((x) => x.indexOf('<dt>' + name + '</dt>') > 0)[0] || '').replace(/^[^>]*>/, '');
+        return text(h.replace(/<dt>[\s\S]*?<\/dt>/, '')).trim();
+      };
+      var NAMES = ['Recording quality', 'Sleep estimate', 'Sleep stages', 'Spectrum', 'Slow waves and spindles', 'Cross-validation', 'Important limitations'];
+      T.eq(
+        '6 · the summary has its seven rows, and each has a text',
+        NAMES.filter((n) => row(full, n).length < 20),
+        []
+      );
+      T.eq(
+        '6 · the quality row agrees with its card and with the gaps of the time line',
+        row(full, NAMES[0]),
+        '96.0 % of the signal is usable: 96 of 100 epochs have a stage. It has 2 gaps, 12.0 min in all. Usable signal [% Analyzable] Measured'
+      );
+      T.ok(
+        '6 · the sleep row repeats the two sleep cards',
+        /^The stages are consistent with 1 h 15 min of sleep\. Sleep efficiency is 87\.5 % /.test(row(full, NAMES[1])) && / Estimated$/.test(row(full, NAMES[1])),
+        row(full, NAMES[1])
+      );
+      T.ok('6 · the stage row repeats the three shares', /^Of this sleep, 46\.5 % is deep, 53\.5 % is light and 0\.0 % is REM\./.test(row(full, NAMES[2])), row(full, NAMES[2]));
+      T.ok(
+        '6 · the spectrum row names the largest band and the edge',
+        /^Delta has the largest median share, 40\.5 %\. The spectral edge is 12\.25 Hz\./.test(row(full, NAMES[3])),
+        row(full, NAMES[3])
+      );
+      T.ok('6 · a night with no measured stretch gives the reason of the slow-wave change', /There is no slow-wave change: [^.—]{5,}\./.test(row(full, NAMES[4])), row(full, NAMES[4]));
+      T.ok('6 · no second device is Not measured, and the limits are Insufficient evidence', / Not measured$/.test(row(full, NAMES[5])) && / Insufficient evidence$/.test(row(full, NAMES[6])));
+      T.ok('6 · the title says that fixed rules made it', /Made from this recording by fixed rules/.test(text(full.els.nightSummary.innerHTML)));
+      T.ok('6 · a simulated night is not called a recording', /Made from a simulated night by fixed rules/.test(text(facts(js, made({ source: 'synthetic' })).els.nightSummary.innerHTML)));
+      var twin = made();
+      twin.bands.rel = { delta: 30, theta: 30, alpha: 10, sigma: 5, beta: 2 };
+      T.ok('6 · two equal bands are both named', /^Delta and Theta have the largest median share, 30\.0 % each\./.test(row(facts(js, twin), NAMES[3])), row(facts(js, twin), NAMES[3]));
+      var ref = facts(js, refusedNight());
+      T.ok('6 · a refused record says so, and no epoch has a stage', /^The stage model refused this record, so 0 of 100 epochs have a stage\./.test(row(ref, NAMES[0])), row(ref, NAMES[0]));
+      var none = made({
+        architecture: {},
+        architectureAbsence: { TST: 'no-sleep-epoch', SE: 'no-sleep-epoch', deepPct: 'no-sleep-epoch', lightPct: 'no-sleep-epoch', remPct: 'no-sleep-epoch' },
+        spindles: { spindles: [], density: null, reason: 'no-nrem', population: {} },
+        bands: { rel: {}, totalPower: null, reason: 'no-spectrum', alphaTheta: null, ratioReason: 'no-spectrum', sef95: null, population: {} }
+      });
+      none = facts(js, none);
+      T.eq(
+        '6 · an input with no answer keeps each row with a reason, no number, and Not measured',
+        [1, 2, 3, 4].map((i) => row(none, NAMES[i])).filter((t) => !/^There (is|are) no [^:]+: [^—]{5,} Not measured$/.test(t) || /undefined|null|NaN| — |\d %/.test(t)),
+        []
+      );
+
+      /* One gap stays one gap when the stamps of its epochs sit some ms apart, as on a recorded clock. */
+      var shaky = made();
+      shaky.hypnogram.forEach((e, i) => {
+        e.tMs += i > 70 ? 0 : (i % 3) * 24;
+      });
+      var GAPS = (src) => (/It has [^,]+,/.exec(row(facts(src, shaky), NAMES[0])) || [''])[0];
+      T.eq('6 · a clock with steps of some ms opens no gap of its own', GAPS(js), 'It has 2 gaps,');
+
+      /* A stretch with no recording is a neutral hatch. Red is for a signal that is there and is bad. */
+      var signal = (over) => lane(facts(js, made(over)), 'signal');
+      T.eq('7 · an absent signal is hatched, and no part of it is red', [signal().low.length, signal().absent.length], [0, 2]);
+      var flat = made();
+      flat.hypnogram[20].stage = null;
+      flat.hypnogram[20].absentReason = 'flat-signal';
+      T.eq(
+        '7 · CONTROL · a flat epoch is red',
+        lane(facts(js, flat), 'signal').low.map((g) => g.reason),
+        ['flat-signal']
+      );
+      T.ok(
+        '7 · the colors of the two gap reasons are neutral',
+        ['signal-absent', 'partial-hole'].every((r) => /^var\(--text\d\)$/.test(env.EEGUI.ABSENCE_COLOR[r])),
+        env.EEGUI.ABSENCE_COLOR['signal-absent']
+      );
+
+      /* The time axis of the earlier charts: full quarter hours for a short recording that has a clock. */
+      var labels = (n, t) => {
+        var hyp = [];
+        for (var i = 0; i < n; i++) hyp.push({ epoch: i, tMs: t == null ? null : t + i * H * 1000, stage: i % 2 ? 'light' : null, conf: 0.5, absentReason: i % 2 ? null : 'signal-absent' });
+        return (env.EEGUI.absenceHtml(made({ hypnogram: hyp, nEpochs: n, t0Ms: t })).match(/>(\d\d:\d\d(?::\d\d)?|[\d.]+ h)<\/text>/g) || []).map((x) => x.slice(1, -7));
+      };
+      T.eq('8 · a recording of 50 min that starts at 22:07 labels its quarter hours', labels(100, t0 + 7 * 60000), ['22:15', '22:30', '22:45']);
+      T.eq('8 · the same length with no clock keeps equal parts and names no clock time', labels(100, null).filter((x) => /:/.test(x)).length + ' of ' + labels(100, null).length, '0 of 6');
+
+      /* One bar for a NREM stretch, cut where the signal or the recording has a gap. */
+      var bars = (src) => {
+        var l = lane(
+          facts(
+            src,
+            made({
+              swa: {
+                periods: [
+                  { fromEpoch: 10, toEpoch: 90, deltaPower: 50 },
+                  { fromEpoch: 95, toEpoch: 98, deltaPower: null }
+                ],
+                reason: null
+              }
+            })
+          ),
+          'swa'
+        );
+        return [l.blocks.map((b) => b.a / H + '-' + b.b / H).join(), l.absent.map((g) => g.a / H + '-' + g.b / H + ' ' + g.reason).join(), l.value(41 * H + 5), l.value(45 * H + 5)].join(' | ');
+      };
+      T.eq('9 · the bar of a stretch stops at each gap, and the line reads no number there', bars(js), '10-40,44-71,91-110 | 115-118 no-stretch-power,40-44 signal-absent,71-91 no-link |  | 50.0');
+
+      /* The spectrogram: a column averages some epochs, so a short gap needs its own mark. */
+      var spectro = (gapAt, len, jump) => {
+        var hyp = [],
+          series = [];
+        for (var i = 0; i < 960; i++) {
+          var off = i >= gapAt && i < gapAt + len;
+          hyp.push({ epoch: i, tMs: t0 + i * H * 1000 + (jump && i >= jump ? 600000 : 0), stage: off ? null : 'light', absentReason: off ? 'signal-absent' : null });
+          series.push(off ? { bins: null, reason: 'signal-absent' } : { bins: [4 + (i % 3), 2, 1], reason: null });
+        }
+        return env.EEGUI.spectroHtml(made({ hypnogram: hyp, nEpochs: 960, spectra: { series: series, ceilHz: 3, binHz: 1, epochSec: H } }));
+      };
+      var marksOf = (h) => (h.match(/<g class="eg-gap">/g) || []).length;
+      T.eq(
+        '10 · a gap shorter than a column has one mark, a clock gap has one, and a full night has none',
+        [marksOf(spectro(484, 3)), marksOf(spectro(-9, 0, 300)), marksOf(spectro(-9, 0))],
+        [1, 1, 0]
+      );
+      T.ok('10 · the mark names its reason', /<g class="eg-gap">[\s\S]*?<title>[^<]*absent/.test(spectro(484, 3)));
+      T.eq('10 · one epoch is "1 epoch"', [/ 1 epochs/.test(text(spectro(484, 1))), / 1 epoch /.test(text(spectro(484, 1)) + ' ')], [false, true]);
+      T.ok('10 · the usable card has no bar without a word', full.els.nightTiles.innerHTML.indexOf('ov-meter') < 0);
+
+      /* Plants. Each one must change the file, and its leg must see it. */
+      function plant(a, b) {
+        T.ok('PLANT · the text is in the file: ' + a, js.indexOf(a) > 0);
+        return js.replace(a, b);
+      }
+      T.ok('PLANT · a card with the wrong value is found', !/87\.5/.test(text(facts(plant("se: arch('SE', 1", "se: arch('wakePct', 1")).els.nightTiles.innerHTML)));
+      T.ok('PLANT · an unescaped sub line is found', all(facts(plant('[lead, esc(f.sub)]', '[lead, f.sub]'), made({ channel: '<img src=x>' }))).indexOf('<img') >= 0);
+      var HATCH = (src) =>
+        lane(facts(src), 'delta')
+          .absent.map((g) => g.reason)
+          .join();
+      T.ok('PLANT · a bar that runs over a gap is found', bars(plant('flatMap((b) => without(b, out))', 'flatMap((b) => [b])')) !== bars(js));
+      T.ok('PLANT · a clock step read as a gap is found', GAPS(plant('secs[i + 1] - s - H <= 1', 'secs[i + 1] - s - H <= 0')) !== GAPS(js));
+      T.ok('PLANT · a summary number that leaves its card is found', !/ 46\.5 % is deep/.test(row(facts(plant('${f.deep.v} % is deep', '${f.light.v} % is deep')), NAMES[2])));
+      T.ok('PLANT · a lost gap is found', HATCH(plant('merge(cells.filter((c) => !fin(c.y))).concat(N.holes)', 'merge(cells.filter((c) => !fin(c.y)))')) !== HATCH(js));
+    });
+
     /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is
        display only, so these legs run its pure parts on a made-up night and read its text for the rest. */
     group('ECGDex Whole Night — the time cursor, the hatched stretches and the lane links', 'ecgdex · night · timeline · hatch', function (T) {
@@ -226973,6 +227482,11 @@
             var CUT = Object.assign({}, LONG, { hrvReason: null, beatsExcluded: 11, ectopicRuns: { runSharePct: 1.1 } });
             T.ok('pulsedex MSX-32 · the rMSSD row states the share of beats it did not read', / · 1\.1 % of beats left out$/.test(rowIn(CUT, 'rMSSD')[5]), JSON.stringify(rowIn(CUT, 'rMSSD')));
             T.ok('pulsedex MSX-32 · …and the HR row, which reads every beat, states none', !/left out/.test(rowIn(CUT, 'HR')[5]), JSON.stringify(rowIn(CUT, 'HR')));
+            var IRR = Object.assign({}, CUT, { rmssd: null, diffReason: 'irregular-rhythm' });
+            T.ok('pulsedex · a refused rMSSD row names the cause', / · no value: early beats stand beside more than half of the beat pairs$/.test(rowIn(IRR, 'rMSSD')[5]), rowIn(IRR, 'rMSSD')[5]);
+            T.ok('pulsedex · …and a row with a value names none', !/no value/.test(rowIn(IRR, 'pNN50')[5] + rowIn(IRR, 'SDNN')[5]), rowIn(IRR, 'pNN50')[5]);
+            P.sb.__tr = { published: 9, total: 9, refused: 0, byReason: {}, noRmssd: 5, tooIrregular: 3 };
+            T.eq('pulsedex · the trend caption counts the irregular windows apart', P.run('pdTrendCaption(__tr)'), '9 × 5-min windows · 3 too irregular for rMSSD · 2 with no rMSSD');
             T.ok('pulsedex MSX-32 · …and an absent value carries no share', !/left out/.test(rowIn(Object.assign({}, CUT, { rmssd: null }), 'rMSSD')[5]), 'a share stands beside an absent value');
           } else T.skip('pulsedex MSX-32 · the share note on the table row', 'PulseDex not co-loaded in this runner');
           var _sdShort = rowIn(SHORT, 'SDNN'),
@@ -227136,6 +227650,52 @@
             T.eq('PULSE-1 · the KPI tiles are neutral, and Coverage keeps its grade', [brief.tile('SDNN'), brief.tile('rMSSD'), brief.tile('Coverage')].join(' '), 'neutral neutral good');
             T.ok('PULSE-1 · a neutral tile names the reason', /needs ≥5 min/.test(brief.kpi));
 
+            // ── a night median names its windows beside each headline rMSSD (Tern #30778) ──
+            var SHARE = 'median of the 4 of 31 windows that hold an rMSSD';
+            var headline = function (o) {
+              var g = page(o),
+                bench = Q.doc.els.heroBenchPx ? Q.doc.els.heroBenchPx.innerHTML : '',
+                at = g.kpi.indexOf('ms · parasymp.'),
+                ban = Q.run('seamContextNote(__r)');
+              return [g.hero, bench, g.kpi.slice(at, at + 120), String(ban || '')].map(function (h) {
+                return h.indexOf(SHARE) >= 0;
+              });
+            };
+            var NIGHT = { mode: 'overnight', longRec: true, durMin: 155, diffsKept: 400, diffsPremature: 3600, diffReason: 'irregular-rhythm' };
+            T.eq(
+              'the hero, the bench, the tile and the banner name the 4 of 31 windows',
+              JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 4, of: 31 } }, NIGHT))),
+              '[true,true,true,true]'
+            );
+            T.eq(
+              'CONTROL · with all windows in the median, none of them has the text',
+              JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 31, of: 31 } }, NIGHT))),
+              '[false,false,false,false]'
+            );
+            var baseSub = function (o) {
+              var k = page(o).kpi;
+              return [/no rMSSD in this recording/.test(k), /needs 3 measurements in the log/.test(k)].join(' ');
+            };
+            T.eq('with no rMSSD, the baseline tile names the recording and not the log', baseSub({ dispRm: null, diffReason: 'irregular-rhythm' }), 'true false');
+            T.eq('CONTROL · with an rMSSD and no log, the tile names the log', baseSub({}), 'false true');
+
+            // On the page each file is a module of its own, and this realm is one scope. So the imports have a leg.
+            // `minmax(` in these files is the grid function of CSS.
+            ['pulsedex-render.js', 'pulsedex-overview.js'].forEach(function (f) {
+              var txt = (env.sources || {})[f] || '',
+                line = /const \{([^}]*)\} = window\.PulseDex\._bare;/.exec(txt),
+                has = line ? line[1].split(',').map((x) => x.trim()) : [];
+              var absentNames = Object.keys(env.PulseDex._bare).filter(function (n) {
+                return (
+                  n !== 'minmax' &&
+                  new RegExp('(^|[^.\\w])' + n + '\\(').test(txt.replace(/\/\*[^]*?\*\/|\/\/.*/g, '')) &&
+                  has.indexOf(n) < 0 &&
+                  !new RegExp('(function|const|let|var) ' + n + '\\b').test(txt)
+                );
+              });
+              T.ok(f + ' imports each function of the calculation file that it calls', has.length > 2 && !absentNames.length, absentNames.join(', '));
+            });
+
             // ── #19919 · the HRV Score and the Stress score left the node, and the advice went with them ──
             var PS1 = env.PulseDex;
             var ADVICE = /higher-intensity|training|easy aerobic|prioritise rest|Primed|Train as planned|Keep it easy|readiness score/i;
@@ -227260,6 +227820,49 @@
               T.eq('#25222 · the ' + d[0] + ' names no training load', (/[Oo]ver-?train|[Oo]ver-?reach|\bOTR\b/.exec(d[1]) || [''])[0], '');
             });
             T.ok('#25222 · the guide has the card and the abbreviation under the new name', pdGuide.split('SNS/PSNS over pNN50').length >= 5);
+
+            // ── the guide prints the limits that the page grades with ──
+            var bands = new Function('return ' + /const PD_BANDS = (\{[\s\S]*?\n\});/.exec(env.sources['pulsedex-render.js'])[1])();
+            var guideRows = function (head) {
+              var t = pdGuide.split('<table class="nt"><tr><th>' + head + '</th><th>Read</th></tr>');
+              if (t.length !== 2) return head + ' has ' + (t.length - 1) + ' tables';
+              return [...t[1].split('</table>')[0].matchAll(/<tr class="(\w+)"><td>(.*?)<\/td>/g)]
+                .map(
+                  (x) =>
+                    x[1] +
+                    ' ' +
+                    x[2]
+                      .replace(/&#x202F;/g, '')
+                      .replace(/&#x2013;/g, '–')
+                      .replace(/&#x2265;/g, '≥')
+                      .replace(/&#x2264;/g, '≤')
+                      .replace(/&lt;/g, '<')
+                      .replace(/&gt;/g, '>')
+                )
+                .join(' | ');
+            };
+            [
+              ['SDNN (ms)', 'sdnn', ''],
+              ['rMSSD (ms)', 'rmssd', ''],
+              ['pNN50', 'pnn50', '%'],
+              ['Baevsky SI', 'si', '']
+            ].forEach(function (g) {
+              var b = bands[g[1]],
+                up = b.dir === 'up';
+              T.eq(
+                'guide · the limits of ' + g[0] + ' are the limits of the page',
+                guideRows(g[0]),
+                'ok ' + (up ? '≥' : '≤') + b.ok + g[2] + ' | wn ' + Math.min(b.ok, b.warn) + '–' + Math.max(b.ok, b.warn) + g[2] + ' | cr ' + (up ? '<' : '>') + b.warn + g[2]
+              );
+            });
+            var zl = /sdz > (-[\d.]+) \? 'good' : sdz > (-[\d.]+) \? 'warn' : 'bad'/.exec((env.sources || {})['pulsedex-overview.js'] || '') || ['', '', ''];
+            T.eq('guide · the limits of SDNN Z are the limits of the page', guideRows('SDNN Z').replace(/&#x2212;/g, '-'), 'ok >' + zl[1] + ' | wn ' + zl[2] + ' to ' + zl[1] + ' | cr ≤' + zl[2]);
+            T.eq('guide · the limits of LF/HF are the limits of the page', guideRows('LF/HF'), 'ok ' + bands.lfhf.ok + '–' + bands.lfhf.warn + ' | wn <' + bands.lfhf.ok + ' / >' + bands.lfhf.warn);
+            T.eq(
+              'guide · the limits of DFA α1 are the limits of the page',
+              guideRows('DFA &#x3B1;1') + ' : ' + [0.74, 0.75, 0.89, 0.9, 1.2, 1.21, 1.5, 1.51].map((v) => page({ dfa1: v }).row('DFA α1')[4]).join(' '),
+              'ok 0.9–1.2 | wn 0.75–0.9 / 1.2–1.5 | cr <0.75 / >1.5 : bad warn warn ok ok warn warn bad'
+            );
 
             // ── #19413 · one limit pair per metric: the table and the tile grade one value alike ──
             [

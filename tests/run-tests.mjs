@@ -841,6 +841,7 @@ function readSources() {
        node's `*-render.js` / `*-app.js` is in both, and `motiondex-app.js` measured what one lane
        buys: a source-mirror assertion about the node read nothing anywhere and passed VACUOUSLY. */
     'eegdex-render.js',
+    'eegdex-night-render.js',
     'eegdex-app.js',
     /* EEGDex's stage-formula FEATURE BLOCK, listed in BOTH lanes with the file itself. It is a port
        whose only guarantee is that it reproduces the numbers the coefficients were fitted on, so the
