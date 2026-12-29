@@ -80,7 +80,7 @@ def test_a_step_of_the_counter_counts_as_one_packet_of_the_steps(tmp_path):
 
 def test_a_step_of_more_than_one_second_for_each_packet_is_a_silence(tmp_path):
     second = 1_000_000_000
-    assert _signal(tmp_path, [(0, 0), (second, 1)]) == pytest.approx(1.0)
+    assert _signal(tmp_path, [(0, 0), (second, 1)]) == 1.0  # exact: the limit is inside, and no unit is off by a part
     assert _signal(tmp_path, [(0, 0), (second * 3 // 2, 1)]) == 0.0
     # 256 lost packets give a counter that shows no loss at all.
     assert _signal(tmp_path, [(0, 7), (256 * STEP, 7 + 1)]) == 0.0

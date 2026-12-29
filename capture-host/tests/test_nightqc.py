@@ -1419,6 +1419,50 @@ def test_dev_matches_falls_back_from_id_to_alias_to_model():
     assert nightqc._dev_matches("Polar_H10_02849638_x_ECG.txt", dev_noid) is False
 
 
+def _hz_edge_file(tmp_path, steps):
+    """A stream file of two columns: the first device time, then one more row for each step in ns."""
+    at, lines = 0, ["Phone timestamp;sensor timestamp [ns]", "2026-07-19T22:00:00.000;0"]
+    for step in steps:
+        at += step
+        lines.append(f"2026-07-19T22:00:00.000;{at}")
+    path = tmp_path / "edge.txt"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def test_measured_hz_edge_reads_exactly_max_rows_and_needs_exactly_the_minimum(tmp_path):
+    path = _hz_edge_file(tmp_path, [10_000_000] * 300)
+    assert nightqc._RATE_MIN_ROWS == 200
+    assert nightqc.measured_hz(path, max_rows=200) == 100.0
+    assert nightqc.measured_hz(path, max_rows=199) is None
+
+
+def test_measured_hz_edge_takes_the_median_over_each_step_and_no_other(tmp_path):
+    # 100 long steps and 100 short ones, a long step first. One step less, or one more that no two
+    # neighbour rows made, moves the middle to a short step.
+    long, short = 10_000_000, 5_000_000
+    path = _hz_edge_file(tmp_path, [long] + [short] * 100 + [long] * 99)
+    assert nightqc.measured_hz(path) == 100.0
+
+
+def test_measured_hz_edge_a_step_of_one_ns_is_still_a_step(tmp_path):
+    assert nightqc.measured_hz(_hz_edge_file(tmp_path, [1] * 250)) == 1e9
+    assert nightqc.measured_hz(_hz_edge_file(tmp_path, [0] * 250)) is None
+
+
+def test_measured_hz_edge_names_its_encoding_and_does_not_take_that_of_the_host(tmp_path, monkeypatch):
+    path, seen, real = _hz_edge_file(tmp_path, [10_000_000] * 250), [], open
+
+    def spy(file, *args, **kwargs):
+        if file == path:
+            seen.append(kwargs.get("encoding"))
+        return real(file, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", spy)
+    assert nightqc.measured_hz(path) == 100.0
+    assert seen == ["utf-8"]
+
+
 def test_measured_hz_never_judges_the_o2ring_row_rate_as_a_sample_rate(tmp_path):
     """THE O2RING TRAP, pinned. Its pleth file writes one row per sample PLUS one per inserted `156`
     beat marker, so a row count yields ~125.7 for a 125.000 Hz ADC — a row rate wearing a sample
