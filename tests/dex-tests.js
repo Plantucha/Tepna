@@ -216789,7 +216789,7 @@
           ui.slice(uiPrint).indexOf('[data-view') < 0 &&
           ui.slice(uiPrint).indexOf('.dx-print-title { display: block') > 0
       );
-      T.ok('2 · the script opens all pages before print and returns after it', /'beforeprint'[\s\S]{0,200}dataset\.dx = 'all'/.test(js) && /'afterprint'[\s\S]{0,80}show\(/.test(js));
+      T.ok('2 · the script opens all pages before print and returns after it', /'beforeprint'[\s\S]{0,200}dataset\.dx = 'all'/.test(js) && /'afterprint'[\s\S]{0,200}show\(/.test(js));
 
       /* 2a · The pages of the blocks that stand on more than one page. The rules above accept a block that
          left a page, because its key is still a known one, so the sets are pinned here. */
@@ -217110,6 +217110,16 @@
         /@media screen \{ main svg(?:\.dx-fit)+\[viewBox\] text \{ font-size: calc\(var\(--chart-fs\) \/ var\(--k, 1\)\) !important; \} \}/.test(t);
       T.ok('7b · the sheet gives 11 px, and 12 px on a phone', textRule(sheet));
       T.ok('7b · PLANT · a text rule that also holds on paper is found', !textRule(sheet.replace(/@media screen \{ (main svg\.dx-fit[^}]*\}) \}/, '$1')));
+      var paperRule = (css2, js2) => {
+        var pre = (js2.split("addEventListener('beforeprint'")[1] || '').split('addEventListener')[0];
+        return (
+          /body\.dx-paper main svg(?:\.dx-fit)+\[viewBox\] text \{ font-size: calc\(var\(--chart-fs\) \/ var\(--k, 1\)\) !important; \}/.test(css2) &&
+          /body\.dx-paper main \{ width: \d+px !important;/.test(css2) &&
+          /classList\.add\('dx-paper'\)[\s\S]*fitCharts\(\)/.test(pre)
+        );
+      };
+      T.ok('7b · a print measures each chart at the width of the paper, and only then the rule holds there', paperRule(sheet, shell));
+      T.ok('7b · PLANT · a print that measures no chart is found', !paperRule(sheet, shell.replace(/(classList\.add\('dx-paper'\)[\s\S]*?)fitCharts\(\);/, '$1')));
       T.ok('7b · PLANT · a rule for another class is found', !textRule(sheet.replace(/\.dx-fit/g, '.dx-fitted')));
       T.ok('7b · PLANT · a phone size of 9 px is found', !textRule(sheet.replace('--chart-fs: 12px', '--chart-fs: 9px')));
       /* The evidence word: its ink on each surface that carries it, dark and light, and no fade over it. */

@@ -430,11 +430,13 @@ main .mini-h:first-child { margin-top: 0; }
 main .card > .q-note, main .card [id$="Body"] > .q-note { color: var(--text3); font-size: 11px; line-height: 1.55; margin-top: 10px; }
 main .card svg[viewBox^="0 0 6"] { display: block; padding: 6px 4px 4px; background: var(--well); border: 1px solid var(--border); border-radius: 9px; }
 /* A chart is drawn at a fixed width and scaled to its card. `dex-ui-render.js` writes that scale to `--k`, so the
-   text of each chart has one size on the screen. */
+   text of each chart has one size on the screen and on paper. */
 :root { --chart-fs: 11px; }
 @media (max-width: 720px) { :root { --chart-fs: 12px; } }
-/* The scale is measured on the screen. Paper has another width, so a print keeps the sizes of the chart itself. */
+/* The scale of the screen is wrong on paper, so the first rule stops there. The second one holds in a print that
+   `dex-ui-render.js` has measured at the width of the paper. */
 @media screen { main svg.dx-fit.dx-fit.dx-fit[viewBox] text { font-size: calc(var(--chart-fs) / var(--k, 1)) !important; } }
+body.dx-paper main svg.dx-fit.dx-fit.dx-fit[viewBox] text { font-size: calc(var(--chart-fs) / var(--k, 1)) !important; }
 main .section-card { background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; padding: 14px 0 0; }
 main .section-card::before { display: none; }
 main .section-card-title { color: var(--text); font-size: 13px; font-weight: 650; }
@@ -776,17 +778,29 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
   .topbar .topbar-actions :is(.dx-btn, .theme-toggle, .mode-bar) { height: 44px; min-height: 44px; }
 }
 
+/* The width of an A4 page inside its margins. `dex-ui-render.js` sets the class for the time of the print. */
+body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
+body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels) { display: block !important; }
+
 @media print {
   .dx-print-title { display: block; margin: 18px 0 8px; font-size: 18px; break-after: avoid; }
   .dx-export, .dx-btn, .dx-depth, .dx-empty, #aOK { display: none !important; }
+  /* The margin of the paper takes the color of the scheme, so the scheme is light here. */
+  :root { color-scheme: light; }
   html, body { background: #fff !important; }
-  .section-title { break-after: avoid; }
+  body::before { display: none; }
+  .dx-page ~ .dx-page { break-before: page; }
+  /* A control does nothing on paper. A button that holds a result stays: the name of a row or of a night, and a mark on the timeline. */
+  main :is(.tl-b, .sb-btn, .hx-btn, .xload-btn, .ut, .nb-bar, #profileToggleBtn, #dex-forget-btn), .tl-chip, .tl-how, .ov-more, #spanSel, .dx-screen, main .how:not([open]) { display: none !important; }
+  .section-title, .section-card-title, .mini-h { break-after: avoid; }
   /* The report holds results. The controls that load a file stay on the screen. */
   body.has-data :is(#sec-input, .input-row, .synth-line, .action-row) { display: none !important; }
-  /* The report is as wide as the paper: one card in a row, and a table that wraps. */
-  main .ch-grid, main .pair-grid { display: block !important; }
-  main .card { break-inside: avoid; margin-bottom: 12px; }
+  /* A table wraps, and a card or a tile stays on one page when the page has room for it. */
+  main :is(.card, .section-card, .ov-tile, .gang-pill, .tl-counts, .q-grid > *) { break-inside: avoid; }
+  main .card, main :is(.ch-grid, .pair-grid, .ov-panels) > .card { margin-bottom: 12px; }
   main table { width: 100% !important; min-width: 0 !important; }
+  main .dxp-matrix { table-layout: fixed; }
   main table :is(th, td) { padding: 4px 6px !important; font-size: 10px !important; white-space: normal !important; overflow-wrap: break-word; }
   main .tbl-wrap { overflow: visible !important; }
 }

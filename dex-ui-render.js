@@ -235,13 +235,45 @@
 
   /* ── Print: all pages, one after the other. A chart drawn on a hidden page has no size until now. ── */
   let screenPage = '';
+  /** The blocks that stand in another page for the time of the print: [the mark of the old place, the block]. */
+  const lent = [];
+  /** A block outside the page elements prints in the first page that shows it, below the title of that page. */
+  function lend() {
+    const last = new Map();
+    const walk = (el, keys) => {
+      if (el.matches('.dx-page') || !el.getClientRects().length) return;
+      const own = views(el),
+        fit = own.length ? keys.filter((k) => own.includes(k)) : keys;
+      if (el.querySelector('[data-view]')) {
+        for (const kid of [...el.children]) walk(kid, fit);
+        return;
+      }
+      if (fit.length === pages.size || !fit.length) return;
+      const home = [...main.querySelectorAll('.dx-page')].find((s) => views(s).includes(fit[0])),
+        after = last.get(home) || (home && home.querySelector('.dx-print-title'));
+      if (!after) return;
+      const mark = doc.createComment('');
+      el.before(mark);
+      after.after(el);
+      last.set(home, el);
+      lent.push([mark, el]);
+    };
+    for (const el of [...main.children]) walk(el, [...pages.keys()]);
+  }
   window.addEventListener('beforeprint', () => {
+    if (body.classList.contains('dx-paper')) return;
     screenPage = page;
     body.dataset.dx = 'all';
+    /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
+    body.classList.add('dx-paper');
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
+    lend();
     window.dispatchEvent(new Event('resize'));
+    fitCharts();
   });
   window.addEventListener('afterprint', () => {
+    for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
+    body.classList.remove('dx-paper');
     show(screenPage || page);
     window.dispatchEvent(new Event('resize'));
   });
