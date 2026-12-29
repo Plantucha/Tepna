@@ -12715,7 +12715,18 @@
       late[60] -= 7200;
       var ro = DS.seamScan(late);
       T.eq('PRECONDITION · the way back of a re-ordered packet is listed, with its mark', JSON.stringify([ro.reorders.length, ro.unsettled.map((q) => q.reorderReturn)]), '[1,[true]]');
-      T.eq('a window over a re-ordered packet stays continuous', DS.windowVerdict(ro, t0, end).continuous, true);
+      T.eq('a window over one late row stays continuous, with nothing lost', say(DS.windowVerdict(ro, t0, end)), '[true,true,null,100,480000,0]');
+      // The same late row, and 160 s of rows are lost behind it: the loss is that of the dropout alone.
+      var alone = DS.windowVerdict(DS.seamScan(mk(120, [[61, 160000]])), t0, end + 160000);
+      var lateLost = mk(120, [[61, 160000]]);
+      lateLost[60] -= 7200;
+      T.eq('CONTROL · the dropout alone loses 160 s', alone.dropoutMs, 160000);
+      T.eq('a dropout on the way back of a late row costs the same coverage as the dropout alone', say(DS.windowVerdict(DS.seamScan(lateLost), t0, end + 160000)), say(alone));
+      // The limit of the rule: two late rows together are not told from a short clock fault.
+      var two = mk(120, []);
+      two[60] -= 7200;
+      two[61] -= 7200;
+      T.eq('LIMIT · two late rows together have no verdict', DS.windowVerdict(DS.seamScan(two), t0, end).continuous, null);
       // The same packet, and the clock also jumps forward while it comes back.
       var hid = mk(120, [[61, 138000]]);
       hid[60] -= 7200;
