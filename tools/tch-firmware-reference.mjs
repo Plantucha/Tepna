@@ -550,10 +550,13 @@ function selftest() {
   // 4 · where σ is identifiable (ρ well below σ_small/σ_large = 0.7/1.7 ≈ 0.41), the reference ρ fixes the hat
   const P = pool(syntheticRows(12, 0.3));
   ok(P.correlated.frac >= PASS_FRAC && P.correlated.frac > P.classic.frac, 'correlated hat (ρ from the reference) passes where the classic hat fails, ρ = 0.3');
-  // 4b · NEAR ρ ≈ σ_small/σ_large THE SMALL CORNER IS NOT IDENTIFIABLE: ∂vVO/∂σV = 2(σV − ρσO) ≈ 0, so the
-  //      difference variances barely move with σV. The solve must mostly REFUSE there, never pass by luck.
-  const Pe = pool(syntheticRows(12, 0.4));
-  ok(Pe.correlated.refused >= 6 && Pe.correlated.frac < PASS_FRAC, 'at ρ ≈ σV/σO the correlated solve refuses most nights and does not PASS (' + Pe.correlated.refused + ' refused)');
+  // 4b · PAST ρ = σ_small/σ_large (0.41 here) TWO σ TRIPLES FIT, and the solve must mostly REFUSE, never pass by luck.
+  //      Up to that edge one triple fits. A refusal there was a failed first start of the solver and no property of
+  //      the data: the solver of 2026-09-26 refused 33 of 40 made-up nights at ρ = 0.36, and each had its answer.
+  const Pn = pool(syntheticRows(12, 0.36));
+  ok(Pn.correlated.refused === 0 && Pn.correlated.frac >= PASS_FRAC, 'before the edge the correlated solve finds the triple of each night, ρ = 0.36 (' + Pn.correlated.refused + ' refused)');
+  const Pe = pool(syntheticRows(12, 0.44));
+  ok(Pe.correlated.refused >= 6 && Pe.correlated.frac < PASS_FRAC, 'past ρ = σV/σO the correlated solve refuses most nights and does not PASS, ρ = 0.44 (' + Pe.correlated.refused + ' refused)');
   // 5 · band + verdict contract
   ok(withinBand(1.0, 1.25) && withinBand(2.0, 2.5) && !withinBand(0.41, 0.73), 'band: ±0.3 bpm or ±30 %; the measured Verity miss fails it');
   const vs = verdictSample();
