@@ -223,8 +223,8 @@
   // ═══════════════════════════════════════════
   // The O2Ring stores its recording as a compact binary: a 10-byte header
   // (01 03 00 00 00 00 00 00 04 00) followed by one 3-byte record PER SECOND —
-  // [SpO2, PulseRate, Motion]. An 'ff ff xx' record marks the end-of-data / gap
-  // trailer. This holds the SAME 1Hz data the device's CSV export contains (no
+  // [SpO2, PulseRate, Motion]. An 'ff ff xx' record holds no reading; `_o2RingDataEnd`
+  // says whether it is a gap or the end of the data. This holds the SAME 1Hz data the device's CSV export contains (no
   // extra optical/PPG waveform). We decode it to the standard O2Ring CSV text and
   // hand it to parseCSV() so every downstream metric is computed identically.
   function isO2RingBin(bytes) {
@@ -538,17 +538,40 @@
       }
     }
   }
-  function decodeO2RingBinToCSV(bytes, fname, file) {
+  /* WHERE THE SAMPLES OF A STORED RING FILE END (twin of capture-host/parse_dat.py:_end_of_data).
+     A finished file ends with a 48-byte trailer, which is not samples. With the trailer present the data
+     has a known last byte, so an FF FF record with an SpO₂ reading behind it is one second with no reading,
+     and the end is the first FF FF record with no reading behind it. WITHOUT a trailer nothing separates a
+     later reading from a damaged trailer: the first FF FF record ends the data, and `unread` counts the
+     records behind it that look like readings. */
+  function _o2RingDataEnd(bytes) {
+    var t = bytes.length - 48;
+    var finished = bytes[t + 4] === 0x48 && bytes[t + 5] === 0x12 && bytes[t + 6] === 0x5a && bytes[t + 7] === 0xda;
+    var limit = finished ? t : bytes.length;
+    var stop = null;
+    var unread = 0;
+    for (var off = 10; off + 3 <= limit; off += 3) {
+      var s = bytes[off];
+      if (s >= 50 && s <= 100) {
+        if (finished) stop = null;
+        else if (stop !== null) unread++;
+      } else if (stop === null && s === 0xff && bytes[off + 1] === 0xff) stop = off;
+    }
+    return { end: stop === null ? limit : stop, unread: unread };
+  }
+  /* `report` is optional: the decoder writes `unread` on it, because the CSV text has no place for it. */
+  function decodeO2RingBinToCSV(bytes, fname, file, report) {
     var _binStart = _o2BinAnchor(fname, file); // { tMs, source }, or null when the date is unknown
     var tMs = _binStart ? _binStart.tMs : null; // floating wall-clock ms
     var dated = tMs != null;
     var relS = 0; // relative seconds from record 0, used when the absolute date is unknown
     var out = ['Time,Oxygen Level,Pulse Rate,Motion'];
-    for (var off = 10; off + 3 <= bytes.length; off += 3) {
+    var data = _o2RingDataEnd(bytes);
+    if (report) report.unread = data.unread;
+    for (var off = 10; off + 3 <= data.end; off += 3) {
       var s = bytes[off],
         h = bytes[off + 1],
         mo = bytes[off + 2];
-      if (s === 0xff && h === 0xff) break; // end-of-data / trailer
       var stamp;
       if (dated) {
         // ISO timestamp built from floating ms via UTC getters → parseTimestamp step 3
@@ -567,7 +590,8 @@
         stamp = _o2p2(Math.floor(relS / 3600) % 24) + ':' + _o2p2(Math.floor(relS / 60) % 60) + ':' + _o2p2(relS % 60);
         relS += 1;
       }
-      out.push(stamp + ',' + s + ',' + h + ',' + mo * 2);
+      // ∅ a second with no reading keeps its time and has blank cells; its third byte is not a motion
+      out.push(stamp + (s === 0xff && h === 0xff ? ',,,' : ',' + s + ',' + h + ',' + mo * 2));
     }
     return out.join('\n');
   }
@@ -808,7 +832,12 @@
               resolve(null);
               return;
             }
-            var _binCsv = decodeO2RingBinToCSV(_bytes, file.name, file);
+            var _binReport = { unread: 0 };
+            var _binCsv = decodeO2RingBinToCSV(_bytes, file.name, file, _binReport);
+            if (_binReport.unread > 0) {
+              if (!window._csvParseErrors) window._csvParseErrors = [];
+              window._csvParseErrors.push(escHTML(file.name) + ': the file has no trailer, and ' + _binReport.unread + ' record(s) after its end mark look like readings. OxyDex did not read them.');
+            }
             var _binRows = parseCSV(_binCsv, { fname: file.name, file: file });
             if (!_binRows || _binRows.length < 60) {
               if (!window._csvParseErrors) window._csvParseErrors = [];
