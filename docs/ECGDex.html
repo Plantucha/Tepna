@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9ea77eb5ebf6" data-compute-hash="1c494eac1b5d">
+<html lang="en" data-manifest-hash="05c9228f49b9" data-compute-hash="a8de37619cce">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+0EnL+YKRC/Mjy9AxNoDemb+c6yh4IjpnEx2hCHwAcw=' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-2vVHDg1hjBWge0kVYpFWQPnKpVfD3UUgcRVl15cg8GE=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4YsishXkVtXh7jpwioo3AlZYeOIGgRCiXhQ9+ygyqfc=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Gz1y5jXMXPtJ+Kn5IPi9wpYCUlYFgw9jji57CXdYgTI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Xl18bGacPeNyJ8ZTo/ihfZxpy9OcTvBEQHEW4G7j01Y=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zd7naWtiqnuu+kIOAjumlJgrv55s8Fz+hc61YNGvYHU=' 'sha256-aXjlkHPeEvG0y4PcCjpRSSs8b2h2HOmJruGbP68tMFc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dejCGFwMFQDuVvfj1017s2nKGEMqqStldHDRj47F8wA=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iWKzsxlhbHGRoxVFg7itADvqizzXTKvKwy5vB//Ez4I=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-iyar3LunMDInzW3JF0Fs06crVSw3oS3+P5cC3a/WYMM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mSmDGiwyO+poqCXSzsoHKpvRZAKNFLxKWApfYmxvmLQ=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-2vVHDg1hjBWge0kVYpFWQPnKpVfD3UUgcRVl15cg8GE=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4YsishXkVtXh7jpwioo3AlZYeOIGgRCiXhQ9+ygyqfc=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-Aq0RdBfeEjkzfx/xYeX8APR0NlsTQxqp09YTwAf7HdA=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JFMct0o45QbF45ZNT2+A0uNfxewV4L+mF2USUl0o8uU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OUslNyt+xRgF9udguWT9iTr3HsQM4Ju2cHqKIRiQsC8=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Xl18bGacPeNyJ8ZTo/ihfZxpy9OcTvBEQHEW4G7j01Y=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zd7naWtiqnuu+kIOAjumlJgrv55s8Fz+hc61YNGvYHU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dHq2lGdNfWULDQpm0WYtP4wq/0KAwV6QNHVsV3GSj68=' 'sha256-dejCGFwMFQDuVvfj1017s2nKGEMqqStldHDRj47F8wA=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-iyar3LunMDInzW3JF0Fs06crVSw3oS3+P5cC3a/WYMM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mHNgw7Op2fvCAUfHrHU3uNIrSijOsPsBfQi5gKrqDP8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qg4HKegpnlS8yCuM1VMiuzBqLID87cOpF+sHgF3e83w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-wA5xtml52/DR5kJg7al8PzAcp8e+oE4jLUGsM/KgmcE='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v5.1.0</title>
@@ -4051,12 +4051,19 @@ main .acc-two svg[viewBox] text { font-size: 10px !important; }
 @media (max-width: 720px) {
   main .acc-two svg[viewBox] text { font-size: 13px !important; }
   .acc-stat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-  /* the wide table keeps one line per row and scrolls sideways under a name that stays */
-  #tblWrap td, #tblWrap th { white-space: nowrap; }
-  #tblWrap :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
-  #tblWrap td:nth-child(2) { white-space: normal; max-width: 130px; }
-  #tblWrap td:last-child { min-width: 440px; white-space: normal; }
-  #tblWrap tr.tbl-grp td { position: static; }
+  /* on a phone each row of the full table is a block, so no column stands past the edge */
+  #tblWrap thead { display: none; }
+  #tblWrap table, #tblWrap tbody { display: block; }
+  #tblWrap tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 1px 6px; align-items: baseline; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  #tblWrap tbody tr[hidden] { display: none; }
+  #tblWrap tbody td { padding: 0; border: 0; white-space: normal; }
+  #tblWrap td:nth-child(2) { font-size: 14px; font-weight: 650; text-align: right; }
+  #tblWrap td:nth-child(4) { grid-row: 2; grid-column: 1; }
+  #tblWrap td:nth-child(4)::before { content: "Reference: "; }
+  #tblWrap td:nth-child(5) { grid-row: 2; grid-column: 2 / 4; text-align: right; }
+  #tblWrap td:nth-child(6), #tblWrap tr:is(.tbl-grp, .nb-more) td { grid-column: 1 / -1; }
+  /* the head of a group ends with its limit, so its text wraps */
+  #tblWrap tbody tr.tbl-grp td:first-child { white-space: normal; }
 }
 
 /* ── HR Variability: one joined card, then the charts, then one table for each group of numbers ── */
@@ -4129,6 +4136,19 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
   #hvAbout ul { columns: 1; }
   .hv-t th, .hv-t td { padding-left: 5px; padding-right: 5px; }
   .hv-t td { white-space: normal; }
+  /* on a phone the description of a row stands below it at the full width of the card. The table of the nights has the same class and keeps its columns. */
+  [data-view="hrv"] .hv-t, [data-view="hrv"] .hv-t :is(thead, tbody) { display: block; }
+  [data-view="hrv"] .hv-t tr { display: grid; grid-template-columns: minmax(0, 13fr) minmax(0, 8fr) minmax(0, 7fr) minmax(0, 8fr); gap: 1px 8px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  [data-view="hrv"] .hv-t tbody tr:last-child { border-bottom: 0; }
+  [data-view="hrv"] .hv-t th, [data-view="hrv"] .hv-t td { padding: 0; border: 0; white-space: normal; }
+  [data-view="hrv"] .hv-t .hv-n { display: contents; }
+  [data-view="hrv"] .hv-t .hv-l { grid-area: 1 / 1; margin: 0; }
+  [data-view="hrv"] .hv-t .hv-n > .ev { grid-area: 2 / 1; justify-self: start; }
+  [data-view="hrv"] .hv-t .hv-n small { grid-area: 3 / 1 / auto / -1; }
+  [data-view="hrv"] .hv-t .hv-bar { grid-area: 4 / 1 / auto / -1; }
+  [data-view="hrv"] .hv-t td:nth-child(2) { grid-area: 1 / 2; }
+  [data-view="hrv"] .hv-t td:nth-child(3) { grid-area: 1 / 3 / span 2 / auto; }
+  [data-view="hrv"] .hv-t td:nth-child(4) { grid-area: 1 / 4 / span 2 / auto; }
 }
 
 /* ── Beats & Rhythm: the map of the night and the beat charts ── */
@@ -4171,6 +4191,81 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
 }
 /* On a phone the notes of the intervals keep a readable width; the table slides sideways. */
 @media (max-width: 720px) { #morphIntervals td:last-child { min-width: 230px; } }
+
+/* ── All Numbers and Across Nights: the bar of choices, the open row, the charts over dates ── */
+.nb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 12px; margin: 0 0 12px; }
+.nb-bar[hidden] { display: none; }
+.nb-bar label { display: inline-flex; align-items: center; gap: 6px; color: var(--text3); font-size: 12px; }
+.nb-bar :is(input, select) { min-height: 32px; padding: 0 9px; border: 1px solid var(--border2); border-radius: 6px; background: var(--surface2); color: var(--text); font: inherit; font-size: 12.5px; color-scheme: dark; }
+body.light .nb-bar :is(input, select) { color-scheme: light; }
+#nbFind { width: 200px; }
+.nb-count { flex: 1 1 200px; color: var(--text2); font-size: 12px; }
+.nb-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border2); text-underline-offset: 3px; }
+.nb-open:hover, .nb-open[aria-expanded="true"] { color: var(--teal); text-decoration-color: currentColor; }
+#tblWrap tr[hidden] { display: none; }
+main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface2); white-space: normal; }
+.nb-more dl { display: grid; grid-template-columns: max-content minmax(0, 80ch); gap: 6px 16px; margin: 0 0 11px; font-size: 12.5px; line-height: 1.5; }
+.nb-more dt { color: var(--text3); }
+.kpi .ov-spark { display: block; right: auto; left: 14px; top: auto; bottom: 8px; width: 44%; }
+@media (max-width: 720px) { .kpi .ov-spark { position: static; width: 100%; margin-top: 8px; } }
+.nb-more dd { margin: 0; color: var(--text); font-weight: 400; }
+.gang-ev .ge-imp > .ev { margin-left: 8px; }
+.nt-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#ntCharts > .card { margin-bottom: 12px; }
+.nt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+.nt-c:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.nt-m { stroke: var(--text4); stroke-width: 1; stroke-dasharray: 4 4; fill: none; }
+.nt-s { width: 260px; }
+.nt-s svg { display: block; width: 100%; height: auto; }
+.nt-s text { fill: var(--text3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.nt-s .nt-l { stroke: var(--blue); }
+.nt-s .nt-d { fill: var(--blue); stroke-width: 1; }
+.nt-s.up .nt-l { stroke: var(--green); }
+.nt-s.up .nt-d { fill: var(--green); }
+.nt-s.down .nt-l { stroke: var(--red); }
+.nt-s.down .nt-d { fill: var(--red); }
+.cn-table td.cn-spark { width: 280px; }
+.nb-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--text2); font-size: 12.5px; }
+@media (min-width: 721px) {
+  main #tblWrap tbody tr:not(.tbl-grp, .nb-more) td { padding-block: 11px; }
+  main #tblWrap :is(th, td):nth-child(2) { text-align: right; }
+  main #tblWrap td:nth-child(2) { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  main #tblWrap tr.tbl-grp td { padding: 24px 14px 9px; font-weight: 550; color: var(--text2) !important; }
+}
+.nt-c { min-width: 0; }
+.nt-c svg { display: block; width: 100%; height: auto; }
+.nt-c text { fill: var(--text3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.nt-now { margin: 2px 0 4px; color: var(--text3); font-size: 11.5px; }
+.nt-now b { color: var(--text); font-size: 17px; font-weight: 650; }
+.nt-ax { stroke: var(--border2); fill: none; }
+.nt-l { stroke: var(--teal); stroke-width: 2; fill: none; }
+.nt-d { fill: var(--teal); stroke: var(--surface); stroke-width: 2; }
+.nt-x { stroke: var(--amber); stroke-width: 2; fill: none; }
+.nt-c .nt-n { fill: var(--text); stroke: var(--surface); stroke-width: 4; paint-order: stroke; }
+.nt-gap { fill: url(#ntHatch); }
+.nt-hl { stroke: var(--text3); stroke-width: 2; opacity: .55; }
+.nt-no, .nt-none { color: var(--text3); }
+.nt-no { font-size: 12.5px; margin: 8px 0; }
+#ntTableCard { margin-top: 12px; }
+.nt-scroll { overflow-x: auto; }
+.nt-t th, .nt-t td { white-space: nowrap; padding: 8px 12px; }
+.nt-t thead th { vertical-align: bottom; }
+.nt-t th:first-child { position: sticky; left: 0; background: var(--surface); }
+.nt-t .nt-hole td { color: var(--text3); background: repeating-linear-gradient(135deg, transparent 0 6px, var(--border) 6px 7px); }
+@media (max-width: 720px) {
+  .nb-bar label { flex: 1 1 45%; }
+  .nb-bar :is(input, select) { flex: 1; min-width: 0; min-height: 40px; }
+  #nbFind { width: auto; }
+  .nt-tiles, .nt-grid { grid-template-columns: minmax(0, 1fr); }
+  /* The evidence word stands above the name, so the chart shows its newest nights without a sideways scroll. */
+  #crossNightTable :is(td, th):first-child { width: 88px; min-width: 0; padding-left: 0; padding-right: 8px; white-space: normal; }
+  #crossNightTable td:first-child .ev { display: flex; margin: 0 0 3px; }
+  #crossNightTable :is(td, th).cn-spark, #crossNightTable th:nth-child(2) { padding-left: 0; padding-right: 0; }
+  .nt-s { width: 242px; }
+  .nt-s text { font-size: 12px; }
+  .nb-more dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .nb-more dd { margin-bottom: 8px; }
+}
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -4224,7 +4319,7 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
 <!-- /ld:app -->
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 3 0-1 1-3 3-3 5 0 7 8-3 15z"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol><symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.500 9a1.500 1.500 0 100 3 1.500 1.500 0 000-3"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><path d="M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-9 16-9 16 0"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l3-3a4 4 0 016 6l-3 3M15 16l-3 3a4 4 0 01-6-6l3-3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 11v6M12 7.500v.1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><pattern id="ntHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V8" class="nt-hl"/></pattern><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 3 0-1 1-3 3-3 5 0 7 8-3 15z"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol><symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.500 9a1.500 1.500 0 100 3 1.500 1.500 0 000-3"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><path d="M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-9 16-9 16 0"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l3-3a4 4 0 016 6l-3 3M15 16l-3 3a4 4 0 01-6-6l3-3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 11v6M12 7.500v.1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol></svg>
 <noscript>
   <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#0b0f14;background:#fff">
     <h1>ECGDex — Raw ECG Analyzer</h1>
@@ -4366,7 +4461,7 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
     <div id="ovLoad" role="status" hidden></div>
     <a id="tlChip" class="tl-chip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
     <div id="scopeSection" data-view="night beats quality" style="display:none">
-      <div class="ov-tiles" id="ovTiles" data-view="night"></div>
+      <div class="ov-tiles" id="ovTiles" data-view="night" data-part></div>
       <div class="ov-tiles" id="btTiles" data-view="beats"></div>
       <!-- The timeline of the night: `ecgdex-night-render.js` fills it from the same result as the cards. -->
       <div class="card" id="nightTl" data-view="night"></div>
@@ -4421,22 +4516,8 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
 
     <section class="dx-page" data-view="night">
     <h2 class="dx-print-title">Whole Night</h2>
-    <div class="section-title section-title-lg ov-only" id="detailsHead">All details <span class="st-note">every figure of this night in one place is on All Numbers</span></div>
 
-    <!-- KPI -->
-    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">long recordings show the median of 5-min epochs</span></div>
-    <div class="kpi-grid" id="kpiGrid"></div>
-    <!-- THE TRUST LINE. Signal Quality now sits BELOW the results, which is the right reading order and
-         the wrong place to find out that a night was barely measured. This one line carries the three
-         numbers that decide whether the panels under it mean anything, and links down to the section
-         that shows the work. Filled by `renderQuality`, which owns the only read of `signalQuality`. -->
-    <div id="kpiQuality" style="display:none"></div>
 
-    <!-- GANGLIOR -->
-    <div id="gangSection" data-dx-result style="display:none">
-      <div class="section-title">Ganglior Events <span class="st-note">for the Integrator · <span id="gangCount">0</span> events</span></div>
-      <div class="card" id="gangCard"><div id="gangBody"></div></div>
-    </div>
     </section>
 
     <section class="dx-page" data-view="hrv">
@@ -4475,7 +4556,7 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
       <div id="stabilityBody"></div>
     </div>
       <div class="card" id="hvAbout"><div class="card-h">Method and Limits</div>
-        <p>The rMSSD range is an estimate from the age in your profile. With no age there is no range and no grade. Only the Decel cap range has a checked source here. Read the other ranges as a guide. The Decel cap range comes from Bauer 2006. That study used 24-hour recordings of patients after a heart attack. One night of another person is not the same case. A value outside a range is no diagnosis.</p>
+        <p>The rMSSD range is an estimate from the age in your profile. With no age there is no range and no grade. Only the Decel cap range has a checked source here. Read the other ranges as a guide. Some rows show a range and a dash. The app does not compare those values with their range, because we have no checked source that says a value outside it is worse. The Decel cap range comes from Bauer 2006. That study used 24-hour recordings of patients after a heart attack. One night of another person is not the same case. A value outside a range is no diagnosis.</p>
         <details class="how"><summary>Where each metric comes from</summary><ul id="hvCites"></ul></details>
       </div>
     </div>
@@ -4528,12 +4609,38 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
 
     <section class="dx-page" data-view="numbers">
     <h2 class="dx-print-title">All Numbers</h2>
+    <span id="detailsHead"></span><!-- an old link to "All details" opens this page -->
+    <!-- THE TRUST LINE. Signal Quality now sits BELOW the results, which is the right reading order and
+         the wrong place to find out that a night was barely measured. This one line carries the three
+         numbers that decide whether the panels under it mean anything, and links down to the section
+         that shows the work. Filled by `renderQuality`, which owns the only read of `signalQuality`. -->
+    <div id="kpiQuality" style="display:none"></div>
+    <!-- KPI -->
+    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">long recordings show the median of 5-min epochs, and the line shows the night</span></div>
+    <div class="kpi-grid" id="kpiGrid"></div>
     <!-- FULL TABLE -->
-    <div class="section-title" id="slTbl" style="display:none">Full Metrics Table</div>
+    <div class="section-title" id="slTbl" style="display:none">Full Metrics Table <span class="st-note">click a name for its method, limits and source</span></div>
+    <!-- `ecgdex-numbers-render.js` finds, sorts and copies the rows of the table. -->
+    <div class="nb-bar" id="nbBar" hidden>
+      <label>Find <input type="search" id="nbFind" placeholder="name, note or method" autocomplete="off"></label>
+      <label>Group <select id="nbGroup"><option value="">All groups</option></select></label>
+      <label>Evidence <select id="nbTier"><option value="">All</option><option value="measured">measured</option><option value="validated">validated</option><option value="emerging">emerging</option><option value="experimental">experimental</option><option value="heuristic">rule of thumb</option><option value="none">no grade</option></select></label>
+      <label>Value <select id="nbValue"><option value="">All</option><option value="yes">With a value</option><option value="no">No value</option></select></label>
+      <label>Order <select id="nbSort"><option value="table">By group</option><option value="name">By name</option><option value="tier">By evidence</option></select></label>
+      <button type="button" class="tl-b" id="nbClear">Show all</button>
+      <button type="button" class="tl-b" id="nbCopy">Copy these rows</button>
+      <span class="nb-count"><span id="nbCount" role="status"></span> <span id="nbSaid" role="status"></span></span>
+    </div>
     <div class="tbl-wrap" id="tblWrap">
       <table><thead><tr>
         <th>Metric</th><th>Value</th><th>Unit</th><th>Reference range</th><th>Status</th><th>Notes</th>
       </tr></thead><tbody id="tblBody"></tbody></table>
+    </div>
+    <p class="nt-no" id="nbNone" hidden>No row fits this choice.</p>
+    <!-- GANGLIOR -->
+    <div id="gangSection" data-dx-result style="display:none">
+      <div class="section-title">Ganglior Events <span class="st-note">for the Integrator · <span id="gangCount">0</span> events</span></div>
+      <div class="card" id="gangCard"><p class="nb-rule" id="gangRule"></p><div id="gangBody"></div></div>
     </div>
     </section>
 
@@ -4541,9 +4648,20 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
     <h2 class="dx-print-title">Across Nights</h2>
     <!-- CROSS-NIGHT TRENDS (≥2 recordings only) -->
     <div id="crossNightSection" style="display:none">
-      <div class="section-title">Cross-Night Trends <span class="st-note">trends over your nights, weighted by coverage</span></div>
+      <!-- `ecgdex-nights-render.js` fills the tiles, the charts and the night table. -->
+      <div class="nb-bar" id="ntBar">
+        <label>From <input type="date" id="ntFrom"></label>
+        <label>To <input type="date" id="ntTo"></label>
+        <label>Charts <select id="ntGroup"><option value="">All</option><option>Heart rate and HRV</option><option>Sleep, estimated</option><option>Breathing and surges</option><option>Signal quality</option></select></label>
+        <button type="button" class="tl-b" id="ntAll">All dates</button>
+        <span class="nb-count" id="ntSaid" role="status"></span>
+      </div>
+      <div class="ov-tiles nt-tiles" id="ntTiles"></div>
+      <div id="ntCharts"></div>
+      <div class="section-title">Cross-Night Trends <span class="st-note">all loaded recordings, weighted by coverage</span></div>
       <div class="cn-headline" id="crossNightHeadline"></div>
       <div class="card"><div id="crossNightTable" style="overflow-x:auto"></div><div class="q-note" id="crossNightNote" style="margin-top:12px"></div></div>
+      <div class="card" id="ntTableCard"><div class="card-h">Each Night <span class="st-note">click a night to open its recording</span></div><div class="nt-scroll" id="ntTable"></div></div>
     </div>
     </section>
 
@@ -17959,13 +18077,13 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       const Macc = Math.max(1, Math.floor(durSec * ACCfs));
       devACC = new Array(Macc);
       // realistic sleep postures as gravity vectors (mg). Chest-strap convention: +z anterior.
-      // supine z-up, prone z-down, left/right side gravity along ±x, brief upright at wake.
+      // supine z-up, prone z-down, the two sides along ±y. X is the long axis of the body.
       const POSTURES = [
         [25, -18, 990],
-        [970, -40, 90],
-        [-965, 30, 70],
+        [-40, 970, 90],
+        [30, -965, 70],
         [60, 35, -985]
-      ]; // supine, left, right, prone
+      ]; // supine, one side, the other side, prone
       let posture = POSTURES[0];
       for (let i = 0; i < Macc; i++) {
         const ti = i / ACCfs,
@@ -17998,6 +18116,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       }
     }
 
+    if (devACC) /** @type {any} */ (devACC)._mount = 'h10-strap'; // the generator draws the H10 on its strap
     return {
       int16,
       fs,
@@ -21419,7 +21538,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       if (Number.isFinite(a) && Number.isFinite(b) && b - a > minMs) {
         if (!out) {
           out = acc.slice(0, i);
-          for (const k of ['_blankSpans', '_accFsSource']) if (acc[k] !== undefined) out[k] = acc[k];
+          for (const k of ['_blankSpans', '_accFsSource', '_mount']) if (acc[k] !== undefined) out[k] = acc[k];
         }
         if (b - a > CVHR_MAX_SPAN_S * 1000) break;
         for (let n = Math.round(((b - a) * fs) / 1000) - 1; n > 0; n--) out.push(_ACC_HOLE_ROW);
@@ -21468,7 +21587,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       out.push(acc[i]);
     }
     if (!added && !leftOut) return acc;
-    for (const k of ['_blankSpans', '_accFsSource']) if (acc[k] !== undefined) out[k] = acc[k];
+    for (const k of ['_blankSpans', '_accFsSource', '_mount']) if (acc[k] !== undefined) out[k] = acc[k];
     /** @type {any} */ (out)._gridSum = { rowsAdded: added, rowsLeftOut: leftOut };
     return out;
   }
@@ -24598,35 +24717,49 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     for (let i = 0; i < x.length; i++) o[i] = lp[i] - base[i];
     return o;
   }
-  function _posture(gx, gy, gz) {
+  /* The version of the posture rule, for `timeseries.postureRule`. An export with no such key holds the labels
+     of the first rule, which had upright and side the other way round. MotionDex writes the same number at `motion.postureRule`.
+     The key is present only when the rule read an epoch. */
+  const POSTURE_RULE = 2;
+  function postureRuleKey(r) {
+    const read = (r.epochs || []).some((e) => (e.position && e.position !== 'unknown') || e.positionReason === 'mount-unknown');
+    // The mount travels beside it: supine and prone alone do not say if the sensor was on the strap.
+    return read ? { postureRule: POSTURE_RULE, postureMount: r.epochs._postureMount || null } : {};
+  }
+  /* THE MOUNT DECIDES WHICH POSTURES HAVE A NAME. Only the Polar H10 on its strap has a source for
+     its axes, and the file name is the one place that says H10. Any other name gives null. */
+  function accMount(name) {
+    return /(^|[_\s])H10([_\s]|$)|Polar_H10/i.test(String(name || '')) ? 'h10-strap' : null;
+  }
+  function _posture(gx, gy, gz, mount) {
     // classify body position from the gravity (DC) vector. Orientation depends on how the
     // strap sensor is mounted; tilt from horizontal is the robust, mount-independent figure
     // (supine/prone ≈ 0°, upright ≈ 90°). Chest-strap convention: +z = anterior (chest-up).
+    // X is the long axis of the body and Y the side axis, the rule of MotionDex `postureOf`, which
+    // names the two sources. A strap can sit upside down, so both signs of X are upright, there is no
+    // head-down label, and no side is named left or right.
     const g = Math.hypot(gx, gy, gz) || 1,
       ux = gx / g,
-      uy = gy / g,
       uz = gz / g;
     const tiltDeg = +((Math.acos(Math.min(1, Math.abs(uz))) * 180) / Math.PI).toFixed(0);
     let label;
     if (Math.abs(uz) >= 0.7) label = uz > 0 ? 'Supine' : 'Prone';
-    else if (Math.abs(uy) >= 0.55) label = uy > 0 ? 'Upright' : 'Head-down';
-    else label = ux > 0 ? 'Left side' : 'Right side';
+    else if (mount !== 'h10-strap') label = 'Unknown';
+    else label = Math.abs(ux) >= 0.55 ? 'Upright' : 'Side';
     return { label, tiltDeg };
   }
   // canonical sleep-position vocabulary shared across nodes (epoch.position + event meta.position).
   // Supine posture worsens OSA → consumers (Integrator) can weight osaConf/AHI by position.
-  // 'Head-down' is sensor-mount noise; folds into 'upright'. Left/Right side → 'lateral'.
+  // 'Side' → 'lateral'. 'Unknown' is a direction that a device without a known mount cannot name.
   function _normPosition(label) {
     switch (label) {
       case 'Supine':
         return 'supine';
       case 'Prone':
         return 'prone';
-      case 'Left side':
-      case 'Right side':
+      case 'Side':
         return 'lateral';
       case 'Upright':
-      case 'Head-down':
         return 'upright';
       default:
         return 'unknown';
@@ -24654,6 +24787,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
 
   function stampEpochPositions(epochs, deviceACC, accFs, ecgT0Ms, durSec, accFsSource) {
     if (!epochs || !epochs.length) return [];
+    /** @type {any} */ (epochs)._postureMount = (deviceACC && deviceACC._mount) || null; // for `postureRuleKey`
     const fs = accFs || 4;
     /* ∅ — `acc-rate-assumed` joins the two absences named below, because posture is read off a
        seconds axis built from the rate. No parseable stamp means no rate, so every posture this
@@ -24718,14 +24852,14 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          an absence the box recorded from one we merely lacked samples for. */
       const _blanked = _blankMs.length > 0 && _epochTouchesBlank(e, ecgT0Ms, _blankMs);
       const _thin = !_blanked && ex.length <= fs * 30;
-      const pos = _blanked || _thin ? 'unknown' : _normPosition(_posture(median(ex), median(ey), median(ez)).label);
+      const pos = _blanked || _thin ? 'unknown' : _normPosition(_posture(median(ex), median(ey), median(ez), deviceACC._mount).label);
       /* Three states share the 'unknown' spelling and only the reason separates them: a run the box
-         recorded, a window this node lacked samples for, and a gravity vector scored against every
-         class and matched to none. The third names nothing, because a scored vector is a
-         measurement. The key is DELETED on a measured epoch rather than left in place: a late
+         recorded, a window this node lacked samples for, and a gravity vector that is neither supine
+         nor prone on a device whose mount is not known. The third IS a measurement of not supine,
+         and the Integrator counts it as one. The key is DELETED on a measured epoch rather than left in place: a late
          companion re-stamps these same epoch objects (ecgdex-app.js), so a reason from the ACC-less
          first pass would otherwise outlive the state that earned it. */
-      const why = _blanked ? 'blanking-run' : _thin ? 'low-acc-coverage' : null;
+      const why = _blanked ? 'blanking-run' : _thin ? 'low-acc-coverage' : pos === 'unknown' ? 'mount-unknown' : null;
       e.position = pos;
       if (why) e.positionReason = why;
       else delete e.positionReason;
@@ -24756,7 +24890,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const off = _placed ? _pl.offSec : 0;
     // posture — robust gravity vector (per-axis median) → body position + tilt
     const _seen = (a) => a.filter(Number.isFinite);
-    const overall = _posture(median(_seen(xs)), median(_seen(ys)), median(_seen(zs)));
+    const overall = _posture(median(_seen(xs)), median(_seen(ys)), median(_seen(zs)), deviceACC._mount);
     // respiration: breathing is only cleanly visible when STILL, so locate the quietest
     // ~2-min window (lowest motion) and estimate the dominant respiratory period there.
     const winN = Math.min(vm.length, Math.round(Math.min(durSec, 120) * fs));
@@ -24854,7 +24988,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         }
         if (seg.length > fs * 30) {
           actSeries.push({ tMin: e.tMin, act: +(/** @type {number} */ (std(seg)).toFixed(1)), resp: e.resp || null }); // seg.length > fs * 30
-          const pp = _posture(median(ex), median(ey), median(ez));
+          const pp = _posture(median(ex), median(ey), median(ez), deviceACC._mount);
           postureSeries.push({ tMin: e.tMin, label: pp.label, tilt: pp.tiltDeg });
         }
       }
@@ -26418,6 +26552,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           }
         : null,
       timeseries: {
+        ...postureRuleKey(r),
         doc: 'Per-5-min-epoch aggregates — the primary cross-node feed. GlucoDex regresses epochRMSSD/epochHR for nocturnal autonomic-instability → IR-risk; epoch.qtc (when present, nearest 15-min windowed QTc) lets it line QTc up against overnight glucose.',
         epochs: r.epochs.map((e) => {
           const o = {
@@ -26443,6 +26578,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
             respRate: e.resp,
             position: e.position || 'unknown'
           };
+          // `mount-unknown` is a measured "not supine", so a reader needs the reason here too.
+          if (e.positionReason) o.positionReason = e.positionReason;
           if (r.morph && r.morph.qtcTrend) {
             let best = null,
               bd = 1e9;
@@ -26551,6 +26688,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        WHERE a row was placed. Same reason the two HRV-geometry helpers below are exposed. */
     _alignDevSeconds,
     accAnalyze,
+    accMount,
     accExtras,
     accMotionVote,
     epochMotionVote,
@@ -30790,6 +30928,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          PPI) and exported none of them, which is why its alignment work has been fighting +/-45 s
          plateaus. */
       out.timeseries = {
+        ...postureRuleKey(r),
         // The share of the night that the strap rows cover. Present only when rows are absent.
         ...(r._accEx && r._accEx.motionCoverage ? { motionObservedPct: r._accEx.motionCoverage.observedPct } : {}),
         // The rows that the sum of the stamps added or left out. Present only when that test acted.
@@ -31212,6 +31351,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     parseDeviceRR: parseDeviceRR,
     parseDeviceHR: parseDeviceHR,
     parseDeviceACC: parseDeviceACC,
+    accMount: global.ECGDSP.accMount, // the adapter `polar-h10-ecg` reads it here
     coverage: ecgCoverage, // INTEGRATOR-GAP-AWARE-OVERLAP part 2 — pure, so the segment derivation is gateable
     planCompanionGraft: planCompanionGraft // §10.4 — pure, so the graft rule is gateable
   };
@@ -32716,6 +32856,7 @@ window.evBadge = evBadge;
     if (global.ECGBeats) global.ECGBeats.render(scope);
     if (global.ECGHrv) global.ECGHrv.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
+    if (global.ECGNumbers) global.ECGNumbers.render(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     const cover = ovEl('ovCover');
@@ -33126,9 +33267,8 @@ window.evBadge = evBadge;
       }
     }
   }
-  /* THE PAGE NAMES NO LEFT AND NO RIGHT (ruling #25187, F3). For the same gravity on +x ECGDex says
-     left and MotionDex says right, and no record gives the sign. So the page says "Side" for both,
-     and their shares add up. The export keeps its own values. */
+  /* THE PAGE NAMES NO LEFT AND NO RIGHT (ruling #25187, F3), because no record gives the sign of the
+     side axis. The analysis says "Side" since 2026-12-27. The two older names still map to it. */
 
   function postureName(label) {
     return label === 'Left side' || label === 'Right side' ? 'Side' : label;
@@ -33333,6 +33473,7 @@ window.evBadge = evBadge;
     scopeGridNote,
     overviewTiles,
     ovTile,
+    sparkline,
     ovIcon,
     rhythmTile,
     overviewPanels,
@@ -37446,7 +37587,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   ];
   const LANE_NEEDS = ['DexKernel', 'SignalFrame', 'ExportSchema', 'DexExport', 'MetricRegistry', 'EcgRegistry', 'DexClock', 'SQTable', 'ECGFEAT', 'ECGDexStager', 'ECGDSP', 'ECGMorph'];
   /* The facts that the motion parser writes on the row array itself. The rows travel as four columns. */
-  const ACC_FACTS = ['_relBase', '_relBaseReason', '_relBaseSource', '_accFsSource', '_accTiming', '_accQuality', '_blankSpans', '_runsSidecar', '_runsSidecarReason', 'rowsDropped', 'rowsOutOfBand'];
+  const ACC_FACTS = [
+    '_relBase',
+    '_relBaseReason',
+    '_relBaseSource',
+    '_accFsSource',
+    '_mount',
+    '_accTiming',
+    '_accQuality',
+    '_blankSpans',
+    '_runsSidecar',
+    '_runsSidecarReason',
+    'rowsDropped',
+    'rowsOutOfBand'
+  ];
 
   /* The body of the worker. Its text travels, so it reads nothing of this file. */
   function _laneBody(/** @type {any} */ w, /** @type {string[]} */ needs) {
@@ -37989,6 +38143,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const out = parsed.acc,
         fs = parsed.accFs,
         fsSrc = parsed.accFsSource;
+      out._mount = DSP.accMount(file.name);
       /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
@@ -41639,8 +41794,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 
   /** Clock time when the file has a date, and time from the start when it has none. */
   function clock(t0Ms, sec, withSec) {
+    /* The start can hold a part of a second, so the sum is rounded and not the seconds alone: 08:00 must not read 07:59. */
+    if (t0Ms != null) return new Date(Math.round(t0Ms / 1000 + Math.max(0, sec)) * 1000).toISOString().slice(11, withSec ? 19 : 16);
     const s = Math.max(0, Math.round(sec));
-    if (t0Ms != null) return new Date(t0Ms + s * 1000).toISOString().slice(11, withSec ? 19 : 16);
     const p = (v) => String(v).padStart(2, '0');
     return Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) + (withSec ? ':' + p(s % 60) : '');
   }
@@ -43237,6 +43393,695 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   window.ECGSleep = { render, tiles, legend, gapText, span, ORDER };
 })();
 </script>
+<script data-inline-src="ecgdex-numbers-render.js">/*
+ * ecgdex-numbers-render.js: find, filter, sort, copy and open the rows of the All Numbers page
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. The app writes the full metrics table. This file moves, hides and opens the finished rows, and
+ * changes no value, range or status in them. The exports read the source of the table and not these rows, so a
+ * filter does not change a file.
+ */
+(() => {
+  'use strict';
+  const doc = document,
+    $ = (id) => doc.getElementById(id);
+  const TIERS = ['measured', 'validated', 'emerging', 'experimental', 'heuristic'];
+  const MEANING = {
+    measured: 'Read or counted directly from the recording.',
+    validated: 'An established method with published support. The word is about the method. It does not say that Tepna tested its own result.',
+    emerging: 'Published support is growing or mixed.',
+    experimental: 'Tepna’s own method, or a method with little testing.',
+    heuristic: 'A simple rule, only a guide.'
+  };
+  const WORD = { heuristic: 'rule of thumb' }; // the word that the mark shows
+  /* The rows above the first title of the table describe the recording. */
+  const FIRST = 'Recording';
+  /* What each group reads, and the page that draws it. The key is the start of the title in the table. */
+  const SOURCES = [
+    [FIRST, 'The file and the beats that ECGDex found in it.', 'quality'],
+    ['Personalised', 'The heart rate and rMSSD of this night, with the values on the Profile page.', 'profile'],
+    ['Morphology', 'The ECG trace and its beats, from one lead.', 'beats'],
+    ['Cardiac', 'The accepted beat intervals of the ECG.', 'hrv'],
+    ['Dynamic HRV', 'The 5-minute windows of the accepted beat intervals.', 'hrv'],
+    ['Cardiorespiratory', 'The beat intervals, and the breathing that the ECG shows.', 'sleep']
+  ];
+  const PAGES = { quality: 'Signal Quality', profile: 'Profile', beats: 'Beats & Rhythm', hrv: 'HR Variability', sleep: 'Sleep & Surges' };
+
+  const el = (tag, cls, text) => {
+    const n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const absent = (v) => v === '' || v === '—' || v === '–';
+  const fold = (s) =>
+    String(s)
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
+  /** The rows of the finished table, each with its group and its place. Rows that this file added are left out. */
+  function readAll(body) {
+    const out = [];
+    let group = FIRST;
+    for (const tr of body.rows) {
+      if (tr.dataset.nb) continue;
+      if (tr.classList.contains('tbl-grp')) {
+        group = tr.cells[0].firstChild ? tr.cells[0].firstChild.textContent.trim() : '';
+        out.push({ tr, head: true, group });
+        continue;
+      }
+      const q = window.ECGHrv.readRow(tr);
+      if (!q) continue;
+      const tier = q.badge ? TIERS.find((t) => q.badge.classList.contains('ev-' + t)) : null;
+      out.push({ ...q, tr, group, tier: tier || null, find: fold([q.name, group, q.note, q.cite].join(' ')) });
+    }
+    return out.map((q, i) => ({ ...q, i }));
+  }
+
+  /** The rows that the reader asked for, in the order that the reader asked for. */
+  function choose(rows, want) {
+    const words = fold(want.text || '')
+      .split(/\s+/)
+      .filter(Boolean);
+    const kept = rows.filter(
+      (q) =>
+        !q.head &&
+        (!want.group || q.group === want.group) &&
+        (!want.tier || (want.tier === 'none' ? !q.tier : q.tier === want.tier)) &&
+        (!want.value || (want.value === 'no') === absent(q.value)) &&
+        words.every((w) => q.find.includes(w))
+    );
+    /* A row with no evidence word goes last. The place in the table decides between equal rows. */
+    const rank = (q) => (q.tier ? TIERS.indexOf(q.tier) : TIERS.length);
+    if (want.sort === 'name') kept.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.i - b.i);
+    if (want.sort === 'tier') kept.sort((a, b) => rank(a) - rank(b) || a.i - b.i);
+    return kept;
+  }
+
+  const sourceOf = (group) => SOURCES.find(([k]) => group.startsWith(k)) || null;
+  /** The page that draws a number. A few rows of the HRV group stand on Sleep & Surges. */
+  const pageOf = (q) => {
+    const s = sourceOf(q.group);
+    if (!s) return null;
+    return s[2] === 'hrv' && window.ECGHrv.ELSEWHERE.includes(q.name) ? 'sleep' : s[2];
+  };
+
+  /** The facts of one row as pairs of a word and a sentence. */
+  function facts(q) {
+    const none = absent(q.value),
+      s = sourceOf(q.group);
+    const unit = absent(q.unit) ? '' : ' ' + q.unit;
+    const out = [['Value', none ? 'No value' : q.value + unit]];
+    if (q.note) out.push([none ? 'Reason' : 'Note', q.note]);
+    out.push(['Reference', absent(q.range) ? 'None set' : q.range]);
+    out.push(['Evidence', q.tier ? (WORD[q.tier] || q.tier) + '. ' + MEANING[q.tier] : 'This row describes the recording and has no grade.']);
+    if (q.cite) out.push(['Method and limits', q.cite]);
+    if (s) out.push(['Source data', s[1]]);
+    return out;
+  }
+
+  /** The shown rows as text with tabs, for a spreadsheet. A tab or a line break in a cell becomes a space. */
+  function asText(rows) {
+    const line = (cells) => cells.map((c) => String(c).replace(/\s+/g, ' ').trim()).join('\t');
+    return [line(['Metric', 'Value', 'Unit', 'Reference range', 'Status', 'Evidence', 'Notes', 'Group'])]
+      .concat(
+        rows.map((q) => line([q.name, absent(q.value) ? '' : q.value, absent(q.unit) ? '' : q.unit, absent(q.range) ? '' : q.range, absent(q.status) ? '' : q.status, q.tier || '', q.note, q.group]))
+      )
+      .join('\n');
+  }
+
+  let ROWS = [],
+    shown = [],
+    open = null;
+  const want = () => ({ text: $('nbFind').value, group: $('nbGroup').value, tier: $('nbTier').value, value: $('nbValue').value, sort: $('nbSort').value });
+
+  function closeRow() {
+    if (!open) return;
+    open.row.remove();
+    open.btn.setAttribute('aria-expanded', 'false');
+    open = null;
+  }
+  function openRow(q, btn) {
+    const same = open && open.btn === btn;
+    closeRow();
+    if (same) {
+      apply();
+      return;
+    }
+    const row = el('tr', 'nb-more'),
+      cell = row.insertCell(),
+      dl = el('dl');
+    row.dataset.nb = 'more';
+    row.id = 'nbMore';
+    cell.colSpan = 6;
+    for (const [k, v] of facts(q)) dl.append(el('dt', '', k), el('dd', '', v));
+    cell.append(dl);
+    const page = pageOf(q);
+    if (page) {
+      const go = el('button', 'tl-b', 'Open ' + PAGES[page]);
+      go.type = 'button';
+      go.addEventListener('click', () => window.DexUI && window.DexUI.show(page));
+      cell.append(go);
+    }
+    btn.setAttribute('aria-expanded', 'true');
+    open = { row, btn };
+    apply();
+  }
+
+  /** Puts the rows in their order, hides the others, and writes the count. The watcher rests during the work. */
+  function apply() {
+    const body = $('tblBody');
+    if (!body || !ROWS.length) return;
+    const w = want();
+    shown = choose(ROWS, w);
+    const set = new Set(shown),
+      grouped = w.sort === 'table';
+    if (open && !shown.some((q) => q.tr.contains(open.btn))) closeRow();
+    watch.disconnect();
+    /* `append` moves a node, and that takes the focus from a button in it. */
+    const focus = doc.activeElement;
+    const list = grouped ? ROWS : shown.concat(ROWS.filter((q) => !set.has(q)));
+    for (const q of list) {
+      q.tr.hidden = q.head ? !grouped || !shown.some((k) => k.group === q.group) : !set.has(q);
+      body.append(q.tr);
+      if (open && q.tr.contains(open.btn)) body.append(open.row);
+    }
+    if (focus && body.contains(focus)) focus.focus({ preventScroll: true });
+    watch.observe(body, { childList: true });
+    const all = ROWS.filter((q) => !q.head).length,
+      no = shown.filter((q) => absent(q.value)).length;
+    $('nbCount').textContent = `${shown.length} of ${all} rows` + (no ? ` · ${no} with no value` : '');
+    $('nbNone').hidden = shown.length > 0;
+    $('nbSaid').textContent = '';
+  }
+
+  /** Runs after the app drew the table. The choices of the reader stay. */
+  function take() {
+    const body = $('tblBody');
+    if (!body || !$('nbBar') || !window.ECGHrv) return;
+    open = null;
+    ROWS = readAll(body);
+    $('nbBar').hidden = !ROWS.length;
+    if (!ROWS.length) return;
+    if (!ROWS[0].head) {
+      const tr = el('tr', 'tbl-grp'),
+        td = tr.insertCell();
+      td.colSpan = 6;
+      td.textContent = FIRST;
+      tr.dataset.nb = 'head';
+      ROWS.unshift({ tr, head: true, group: FIRST, i: -1 });
+    }
+    const pick = $('nbGroup'),
+      old = pick.value,
+      names = ROWS.filter((q) => q.head).map((q) => q.group);
+    pick.replaceChildren(
+      ...[['', 'All groups'], ...names.map((n) => [n, n])].map(([v, t]) => {
+        const o = el('option', '', t);
+        o.value = v;
+        return o;
+      })
+    );
+    pick.value = names.includes(old) ? old : '';
+    for (const q of ROWS) {
+      if (q.head) continue;
+      const cell = q.tr.cells[0],
+        btn = el('button', 'nb-open', q.name);
+      btn.type = 'button';
+      btn.setAttribute('aria-expanded', 'false');
+      for (const n of [...cell.childNodes]) if (n !== q.badge) n.remove();
+      cell.append(btn);
+      btn.addEventListener('click', () => openRow(q, btn));
+    }
+    apply();
+  }
+
+  async function copy() {
+    const n = shown.length,
+      text = asText(shown);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      /* A browser can refuse the new way for a page that was opened as a file, so the old way comes next. */
+      const box = el('textarea', '', text);
+      box.style.cssText = 'position:fixed;opacity:0';
+      doc.body.append(box);
+      box.select();
+      ok = doc.execCommand('copy');
+      box.remove();
+      $('nbCopy').focus({ preventScroll: true });
+    }
+    $('nbSaid').textContent = ok ? `Copied ${n} row${n === 1 ? '' : 's'}.` : 'The browser refused the copy. The summary CSV holds all rows.';
+  }
+
+  /* ── THE NUMBER CARDS ── a card whose number has a value for each 5-minute window also shows those values as a line.
+     A refused window breaks the line. The key is the evidence name of the card, without its basis. */
+  const LINES = { 'Mean HR': 'hr', rMSSD: 'rmssd', SDNN: 'sdnn', 'Resp Rate': 'resp', 'LF/HF': 'lfhf', 'Mean SQI': 'sqi' };
+  let NIGHT = null;
+  function series(r, key) {
+    return (r.epochs || [])
+      .map((e) => ({ x: e.tMin, y: e[key] }))
+      .concat((r.epochsRefused || []).map((e) => ({ x: e.tMin, y: null })))
+      .sort((a, b) => a.x - b.x);
+  }
+  function lines() {
+    const grid = $('kpiGrid');
+    if (!grid || !NIGHT) return;
+    for (const card of grid.querySelectorAll('.kpi')) {
+      const old = card.querySelector('.ov-spark');
+      if (old) old.remove();
+      const name = [...card.querySelector('.kpi-label').childNodes]
+        .filter((x) => x.nodeType === 3)
+        .map((x) => x.data)
+        .join('')
+        .replace(/\(.*/, '')
+        .trim();
+      const val = card.querySelector('.kpi-val');
+      if (Object.hasOwn(LINES, name) && !absent(val.textContent.trim())) card.insertAdjacentHTML('beforeend', window.ECGUI.sparkline(series(NIGHT, LINES[name])));
+    }
+  }
+  /** The app draws the trace before it writes the cards, and the new cards then ask for their lines. */
+  function render(scope) {
+    NIGHT = scope.data;
+  }
+
+  /* ── THE EVENT LIST ── the app writes the counts and the rows. Each count and each `conf` gets the mark of its rule. */
+  function eventMark(name) {
+    if (/^autonomic_surge$/.test(name)) return window.evBadge('CVHR events');
+    if (/^stage/.test(name)) return window.evBadge('Total sleep');
+    if (name === 'movement_onset') return window.MetricRegistry.badge('heuristic', 'Movement of the chest sensor above a fixed limit; no test against marked movements yet');
+    return '';
+  }
+  function marks() {
+    const box = $('gangBody');
+    if (!box || !window.evBadge || !window.MetricRegistry) return;
+    const rule = $('gangRule');
+    if (rule && !rule.firstChild) {
+      rule.textContent = 'conf is a score from a simple rule. It is not the chance that the event is real.';
+      rule.insertAdjacentHTML('afterbegin', window.MetricRegistry.badge('heuristic', 'A simple rule gives the score'));
+    }
+    for (const n of box.querySelectorAll('.gang-summary .gang-pill, .gang-stream .gang-ev')) {
+      if (n.querySelector('.ev')) continue;
+      const row = n.classList.contains('gang-ev'),
+        at = row ? n.querySelector('.ge-imp') : n.querySelector('b');
+      const name = row
+        ? at && at.textContent.trim()
+        : [...n.childNodes]
+            .filter((x) => x.nodeType === 3)
+            .map((x) => x.data)
+            .join('')
+            .trim();
+      if (at && name) at.insertAdjacentHTML(row ? 'beforeend' : 'beforebegin', eventMark(name));
+    }
+  }
+
+  const can = typeof MutationObserver === 'function' && doc.body;
+  const watch = can ? new MutationObserver(take) : { observe() {}, disconnect() {} };
+  /* The printed report shows each row in the order of the table. The choice of the reader comes back after it. */
+  const BLANK = { nbFind: '', nbGroup: '', nbTier: '', nbValue: '', nbSort: 'table' };
+  const setAll = (v) => {
+    for (const id of Object.keys(BLANK)) $(id).value = v[id];
+    apply();
+  };
+  let mine = null;
+  function printOn() {
+    mine = Object.fromEntries(Object.keys(BLANK).map((id) => [id, $(id).value]));
+    setAll(BLANK);
+  }
+  function printOff() {
+    if (mine) setAll(mine);
+    mine = null;
+  }
+  if ($('nbBar')) {
+    window.addEventListener('beforeprint', printOn);
+    window.addEventListener('afterprint', printOff);
+    for (const id of ['nbFind', 'nbGroup', 'nbTier', 'nbValue', 'nbSort']) $(id).addEventListener('input', apply);
+    $('nbCopy').addEventListener('click', copy);
+    $('nbClear').addEventListener('click', () => setAll(BLANK));
+    if ($('tblBody')) watch.observe($('tblBody'), { childList: true });
+    if (can && $('kpiGrid')) new MutationObserver(lines).observe($('kpiGrid'), { childList: true });
+    if (can && $('gangBody')) new MutationObserver(marks).observe($('gangBody'), { childList: true });
+  }
+
+  window.ECGNumbers = { readAll, choose, facts, asText, pageOf, sourceOf, eventMark, series, lines, render, LINES, take, apply, marks, TIERS, MEANING, SOURCES, PAGES };
+})();
+</script>
+<script data-inline-src="ecgdex-nights-render.js">/*
+ * ecgdex-nights-render.js: the tiles, the charts and the night table of the Across Nights page
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. Each point is a value that the analysis of that recording holds. No value is filled in: a night
+ * without a recording, and a recording without the value, stay a gap. The means, slopes and z-scores come from
+ * the cross-night engine, in the table that the app writes.
+ */
+(() => {
+  'use strict';
+  const doc = document,
+    $ = (id) => doc.getElementById(id),
+    fin = Number.isFinite,
+    DAY = 864e5;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const span = (min) => window.ECGSleep.span(min);
+
+  /** A night runs from noon to noon, and it has the date of its evening. */
+  const nightOf = (t0Ms) => (fin(t0Ms) ? Math.floor((t0Ms - DAY / 2) / DAY) : null);
+  const dateOf = (night) => new Date(night * DAY).toISOString().slice(0, 10);
+
+  const rested = (r) => !r.ambulatory && r.longRec;
+  const staged = (r, k) => (rested(r) && r.stageNet && r.stageMin ? (k === 'sleep' ? r.totSleep : r.stageMin[k]) : null);
+  /* `label` is the name in the registry, so each chart has the evidence word of its number. */
+  const CHARTS = [
+    { group: 'Heart rate and HRV', name: 'Heart rate', label: 'Mean HR', unit: 'bpm', digits: 1, get: (r) => r.dispHr },
+    { group: 'Heart rate and HRV', name: 'rMSSD', label: 'rMSSD', unit: 'ms', digits: 1, get: (r) => r.dispRm },
+    { group: 'Heart rate and HRV', name: 'SDNN', label: 'SDNN', unit: 'ms', digits: 1, get: (r) => r.dispSd },
+    { group: 'Heart rate and HRV', name: 'DFA α1', label: 'DFA α1', unit: '', digits: 2, get: (r) => r.dfa1 },
+    { group: 'Sleep, estimated', name: 'Sleep, estimated', label: 'Total sleep', unit: 'min', digits: 0, get: (r) => staged(r, 'sleep') },
+    { group: 'Sleep, estimated', name: 'REM, estimated', label: 'REM', unit: 'min', digits: 0, get: (r) => staged(r, 'REM') },
+    { group: 'Sleep, estimated', name: 'Awake, estimated', label: 'Wake', unit: 'min', digits: 0, get: (r) => staged(r, 'Wake') },
+    { group: 'Breathing and surges', name: 'Breathing rate', label: 'Resp rate', unit: '/min', digits: 1, get: (r) => (r.respRate > 0 ? r.respRate : null) },
+    { group: 'Breathing and surges', name: 'Surges per hour', label: 'CVHR index', unit: '/h', digits: 1, get: (r) => (rested(r) && r.cvhr ? r.cvhr.index : null) },
+    { group: 'Breathing and surges', name: 'Phase lock', label: 'CRC PLV', unit: '', digits: 2, get: (r) => (r.crc ? r.crc.crcPLV : null) },
+    { group: 'Signal quality', name: 'Usable signal', label: '% Analyzable', unit: '%', digits: 1, get: (r) => r.analyzablePct },
+    { group: 'Signal quality', name: 'Beat coverage', label: 'Coverage', unit: '%', digits: 1, get: (r) => r.coveragePct },
+    { group: 'Signal quality', name: 'Corrected beats', label: 'Correction', unit: '%', digits: 2, get: (r) => r.correctionRate }
+  ];
+  const NOTES = { 'Heart rate and HRV': 'heart rate, rMSSD and SDNN of a long recording are medians of its 5-minute windows' };
+  const valueOf = (c, r) => {
+    const v = c.get(r);
+    return fin(v) ? v : null;
+  };
+
+  /** The recordings between two dates, and the number that has no date. A recording with no date fits no choice of dates. */
+  function within(list, from, to) {
+    const dated = list.filter((r) => fin(r.t0Ms)).sort((a, b) => a.t0Ms - b.t0Ms);
+    const kept = dated.filter((r) => (!from || dateOf(nightOf(r.t0Ms)) >= from) && (!to || dateOf(nightOf(r.t0Ms)) <= to));
+    return { kept, undated: from || to ? [] : list.filter((r) => !fin(r.t0Ms)), dated: dated.length };
+  }
+  /** The runs of nights without a recording between the first night and the last one. */
+  function holes(kept) {
+    const out = [];
+    for (let i = 1; i < kept.length; i++) {
+      const a = nightOf(kept[i - 1].t0Ms),
+        b = nightOf(kept[i].t0Ms);
+      if (b - a > 1) out.push({ a: a + 1, b: b - 1, n: b - a - 1, after: i - 1 });
+    }
+    return out;
+  }
+  const holeWord = (n) => `${n.toLocaleString('en-US')} night${n === 1 ? '' : 's'} without a recording`;
+
+  /** Pairs of neighbours that a line may join: two nights in a row, both with a value. */
+  function joined(pts) {
+    const out = [];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i];
+      if (fin(a.y) && fin(b.y) && b.night - a.night <= 1) out.push([a, b]);
+    }
+    return out;
+  }
+
+  /** The place of each night on the axis. A run of absent nights that is longer than LONG takes the room of LONG nights. */
+  const LONG = 4;
+  function axis(first, last, gaps) {
+    const at = (x) => x - first - gaps.reduce((s, g) => s + (g.n > LONG && x > g.a ? Math.min(1, (x - g.a) / g.n) * (g.n - LONG) : 0), 0);
+    return { at, total: at(last + 1) };
+  }
+
+  /* A chart is drawn at the width that the page has for it, so its text keeps one size. */
+  const ROOM = { w: 580, h: 190, l: 52, r: 14, t: 14, b: 28 },
+    SMALL = { w: 260, h: 84, l: 44, r: 8, t: 10, b: 20 };
+  /** One line over the nights. `pts` holds { night, x, y } in the order of time, and an absent `y` is null. */
+  function plot(pts, gaps, f, B, o) {
+    const ys = pts.map((p) => p.y).filter(fin),
+      top = Math.max(...ys),
+      low = Math.min(...ys),
+      first = pts[0].night,
+      last = pts[pts.length - 1].night,
+      ax = axis(first, last, gaps),
+      foot = B.h - B.b;
+    const pad = (top - low) * 0.12 || Math.abs(top) * 0.05 || 1,
+      lo = low - pad,
+      hi = top + pad;
+    const sx = (x) => B.l + (ax.at(x) / ax.total) * (B.w - B.l - B.r),
+      sy = (y) => B.t + (1 - (y - lo) / (hi - lo)) * (foot - B.t);
+    const band = gaps
+      .map((g) => {
+        const x = sx(g.a),
+          w = Math.max(1, sx(g.b + 1) - x),
+          say = g.n > LONG && w > 60 ? `<text class="nt-n" x="${(x + w / 2).toFixed(1)}" y="${foot - 8}" text-anchor="middle">${g.n.toLocaleString('en-US')} nights</text>` : '';
+        return `<rect class="nt-gap" x="${x.toFixed(1)}" y="${B.t}" width="${w.toFixed(1)}" height="${foot - B.t}"><title>${holeWord(g.n)}</title></rect>${say}`;
+      })
+      .join('');
+    const mean = fin(o.mean) ? `<path class="nt-m" d="M${B.l} ${sy(o.mean).toFixed(1)}H${B.w - B.r}"><title>mean ${o.mean}</title></path>` : '';
+    const none = pts
+      .filter((p) => !fin(p.y))
+      .map((p) => `<path class="nt-x" d="M${(sx(p.x) - 4).toFixed(1)} ${foot - 9}l8 8m0 -8l-8 8"><title>${dateOf(p.night)}: no value</title></path>`)
+      .join('');
+    const line = joined(pts)
+      .map(([p, q]) => `<path class="nt-l" d="M${sx(p.x).toFixed(1)} ${sy(p.y).toFixed(1)}L${sx(q.x).toFixed(1)} ${sy(q.y).toFixed(1)}"/>`)
+      .join('');
+    const dots = pts
+      .filter((p) => fin(p.y))
+      .map((p) => `<circle class="nt-d" cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="${o.dot}"><title>${dateOf(p.night)}: ${f(p.y)} ${o.unit}</title></circle>`)
+      .join('');
+    const yText = [...new Set([top, low])].map((v) => `<text x="${B.l - 7}" y="${(sy(v) + 4).toFixed(1)}" text-anchor="end">${f(v)}</text>`).join('');
+    const a = dateOf(first),
+      z = dateOf(last);
+    const xText = `<text x="${B.l}" y="${B.h - 6}">${a}</text>` + (a === z ? '' : `<text x="${B.w - B.r}" y="${B.h - 6}" text-anchor="end">${z}</text>`);
+    const said = `${o.name}: ${ys.length} of ${pts.length} recordings hold a value, from ${f(low)} to ${f(top)} ${o.unit}`;
+    /* The commas keep this chart out of the style rules for the charts whose view box begins with "0 0 6". */
+    return `<svg viewBox="0,0,${B.w},${B.h}" role="img" aria-label="${esc(said.trim())}">${band}<path class="nt-ax" d="M${B.l} ${foot}H${B.w - B.r}"/>${mean}${line}${dots}${none}${yText}${xText}</svg>`;
+  }
+  /** The digits of a chart. The highest and the lowest value get more digits while they read the same, up to four. */
+  function apart(ys, d) {
+    const lo = Math.min(...ys),
+      hi = Math.max(...ys);
+    while (d < 4 && hi !== lo && hi.toFixed(d) === lo.toFixed(d)) d++;
+    return d;
+  }
+  /* A recording stands at its start, and its night starts at noon. */
+  const point = (t0Ms, y) => ({ night: nightOf(t0Ms), x: t0Ms / DAY - 0.5, y });
+  function chart(c, kept, gaps, w) {
+    const pts = kept.map((r) => point(r.t0Ms, valueOf(c, r))),
+      end = [...pts].reverse().find((p) => fin(p.y)),
+      d = apart(pts.map((p) => p.y).filter(fin), c.digits),
+      f = (v) => v.toFixed(d),
+      name = `<div class="mini-h">${window.evBadge(c.label)}${c.name}</div>`;
+    if (!end) return `<div class="nt-c">${name}<p class="nt-no">No recording in this period holds a value.</p></div>`;
+    const now = `<b>${f(end.y)}</b>${c.unit ? ' ' + c.unit : ''} <span>on ${dateOf(end.night)}</span>`;
+    return `<div class="nt-c">${name}<div class="nt-now">${now}</div>${plot(pts, gaps, f, { ...ROOM, w: w || ROOM.w }, { name: c.name, unit: c.unit, dot: 4 })}</div>`;
+  }
+
+  /* ── THE TREND TABLE ── the app writes the rows and their numbers. Its small line has no dates and joins recordings
+     with absent nights between them, so this file draws the same values over the dates. */
+  /** The fewest digits that keep two different values apart, up to three. */
+  function digitsOf(ys) {
+    const lo = Math.min(...ys),
+      hi = Math.max(...ys);
+    for (let d = 0; d < 3; d++) if (hi - lo >= 3 * 10 ** -d) return d;
+    return hi === lo ? 1 : 3;
+  }
+  function small(block, m) {
+    const kept = block.series.filter((s) => fin(s.t0Ms)).sort((p, q) => p.t0Ms - q.t0Ms),
+      off = block.series.length - kept.length,
+      M = block.metrics[m.id],
+      pts = kept.map((s) => point(s.t0Ms, fin(s.values[m.id]) ? s.values[m.id] : null)),
+      ys = pts.map((p) => p.y).filter(fin);
+    if (!ys.length) return '<span class="nt-none">no value with a date</span>';
+    const d = digitsOf(ys),
+      way = M.trend.label === 'improving' ? ' up' : M.trend.label === 'declining' ? ' down' : '';
+    const svg = plot(pts, holes(kept), (v) => v.toFixed(d), SMALL, { name: m.label, unit: m.unit, dot: 3, mean: M.central.mean });
+    return `<div class="nt-s${way}">${svg}${off ? `<span class="nt-none">${off} with no date, not drawn</span>` : ''}</div>`;
+  }
+  let BLOCK = null;
+  function trends() {
+    const box = $('crossNightTable');
+    if (!box || !BLOCK) return;
+    const rows = window.ECGCross.METRICS.filter((m) => BLOCK.metrics[m.id] && BLOCK.metrics[m.id].n >= 2),
+      cells = [...box.querySelectorAll('td.cn-spark')];
+    /* One cell for each metric, in the order of the app. With another count, the lines of the app stay. */
+    if (cells.length !== rows.length) return;
+    cells.forEach((td, i) => {
+      td.innerHTML = small(BLOCK, rows[i]);
+    });
+  }
+
+  function tiles(kept, undated, gaps) {
+    const U = window.ECGUI,
+      all = kept.concat(undated),
+      cover = all.map((r) => r.durMin).filter(fin),
+      use = all.map((r) => r.analyzablePct).filter(fin),
+      nights = new Set(kept.map((r) => nightOf(r.t0Ms))).size,
+      off = gaps.reduce((s, g) => s + g.n, 0);
+    const period = kept.length ? `${dateOf(nightOf(kept[0].t0Ms))} to ${dateOf(nightOf(kept[kept.length - 1].t0Ms))}` : 'no recording has a date';
+    const part = (n, m, what) => (n === m ? '' : `<br>${m - n} of ${m} recordings ${what}`);
+    return (
+      U.ovTile(
+        'cal',
+        'Nights recorded',
+        'Coverage',
+        kept.length ? nights : '—',
+        kept.length ? `of ${(nights + off).toLocaleString('en-US')}` : '',
+        `${period}${undated.length ? `<br>${undated.length} with no date` : ''}`,
+        ''
+      ) +
+      U.ovTile(
+        'clock',
+        'Time with beats',
+        'Coverage',
+        cover.length ? span(cover.reduce((s, v) => s + v, 0)) : '—',
+        '',
+        cover.length
+          ? `from ${span(Math.min(...cover))} to ${span(Math.max(...cover))} in one recording${part(cover.length, all.length, 'hold no length')}`
+          : 'unmeasured · no recording holds its length',
+        ''
+      ) +
+      U.ovTile(
+        'check',
+        'Lowest usable signal',
+        '% Analyzable',
+        use.length ? Math.min(...use) : '—',
+        '%',
+        use.length ? `highest ${Math.max(...use)} %${part(use.length, all.length, 'hold no share')}` : 'unmeasured · no recording holds its share',
+        ''
+      )
+    );
+  }
+
+  /** One row for each recording, and one row for each run of nights without a recording. */
+  function table(kept, undated, gaps) {
+    const head = ['Night', 'Start', 'Time with beats', ...CHARTS.map((c) => c.name)];
+    const th = head
+      .map(
+        (h, i) =>
+          `<th scope="col">${i > 1 ? window.evBadge(i > 2 ? CHARTS[i - 3].label : 'Coverage') + '<br>' : ''}${h}${i > 2 && CHARTS[i - 3].unit ? ` <small>${CHARTS[i - 3].unit}</small>` : ''}</th>`
+      )
+      .join('');
+    /* A column has the digits of its chart. */
+    const digits = CHARTS.map((c) => apart(kept.map((r) => valueOf(c, r)).filter(fin), c.digits));
+    const one = (r) => {
+      const d = fin(r.t0Ms) ? dateOf(nightOf(r.t0Ms)) : 'No date';
+      const name = r._key == null ? d : `<button type="button" class="nb-open" data-night-key="${esc(r._key)}">${d}</button>`;
+      const cells = CHARTS.map((c, i) => {
+        const v = valueOf(c, r);
+        return `<td>${v == null ? '<span class="nt-none">no value</span>' : v.toFixed(digits[i])}</td>`;
+      });
+      return `<tr><th scope="row">${name}</th><td>${fin(r.t0Ms) ? new Date(r.t0Ms).toISOString().slice(11, 16) : '—'}</td><td>${fin(r.durMin) ? span(r.durMin) : '<span class="nt-none">no value</span>'}</td>${cells.join('')}</tr>`;
+    };
+    const body = [];
+    kept.forEach((r, i) => {
+      body.push(one(r));
+      for (const g of gaps) if (g.after === i) body.push(`<tr class="nt-hole"><td colspan="${head.length}">${dateOf(g.a)}${g.n > 1 ? ' to ' + dateOf(g.b) : ''} · ${holeWord(g.n)}</td></tr>`);
+    });
+    return `<table class="hv-t nt-t"><thead><tr>${th}</tr></thead><tbody>${body.concat(undated.map(one)).join('')}</tbody></table>`;
+  }
+
+  let LIST = [],
+    wide = 0;
+  /** The widths of the panels: two in a row, and one alone on a narrow page. The last one of an odd count takes the full row. */
+  function widths(n, w) {
+    const one = w < 700 ? w : (w - 24) / 2;
+    return Array.from({ length: n }, (_, i) => Math.round(i === n - 1 && n % 2 ? w : one));
+  }
+  function draw() {
+    const box = $('ntCharts');
+    if (!box || LIST.length < 2) return;
+    const from = $('ntFrom').value,
+      to = $('ntTo').value,
+      pick = $('ntGroup').value;
+    const { kept, undated, dated } = within(LIST, from, to),
+      gaps = holes(kept);
+    const cut =
+      from || to
+        ? `${kept.length} of ${LIST.length} recordings are in these dates` +
+          (LIST.length > dated ? `, and ${LIST.length - dated} with no date ${LIST.length - dated === 1 ? 'is' : 'are'} left out` : '') +
+          '. '
+        : '';
+    $('ntSaid').textContent =
+      cut +
+      'A night runs from noon to noon and has the date of its evening. In the charts below, a hatched part has no recording, and no line crosses it. More than 4 absent nights are drawn as 4. Each chart has its own scale.';
+    $('ntTiles').innerHTML = tiles(kept, undated, gaps);
+    const groups = [...new Set(CHARTS.map((c) => c.group))].filter((g) => !pick || g === pick);
+    wide = box.clientWidth;
+    const card = (g) => {
+      const own = CHARTS.filter((c) => c.group === g),
+        w = widths(own.length, wide > 80 ? wide - 38 : 2 * ROOM.w + 24);
+      return `<div class="card"><div class="card-h">${g}${NOTES[g] ? ` <span class="st-note">${NOTES[g]}</span>` : ''}</div><div class="nt-grid">${own.map((c, i) => chart(c, kept, gaps, w[i])).join('')}</div></div>`;
+    };
+    box.innerHTML = kept.length ? groups.map(card).join('') : '<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>';
+    $('ntTable').innerHTML = kept.length || undated.length ? table(kept, undated, gaps) : '';
+    $('ntTableCard').hidden = !(kept.length || undated.length);
+  }
+
+  /** `list` is the list that the app gives to the cross-night engine. */
+  function take(list) {
+    LIST = (list || []).slice();
+    if (!$('ntBar') || LIST.length < 2) return;
+    const days = LIST.map((r) => nightOf(r.t0Ms)).filter((n) => n != null);
+    for (const id of ['ntFrom', 'ntTo']) {
+      $(id).min = days.length ? dateOf(days.reduce((a, b) => Math.min(a, b))) : '';
+      $(id).max = days.length ? dateOf(days.reduce((a, b) => Math.max(a, b))) : '';
+    }
+    draw();
+  }
+
+  /* The app keeps its list of recordings to itself. The page and the export both hand it to this one engine, so the
+     page reads the list there. The engine gets the same list and its answer goes back unchanged. */
+  function listen(cross) {
+    if (!cross || typeof cross.crossNightBlock !== 'function') return;
+    const engine = cross.crossNightBlock;
+    cross.crossNightBlock = function (list) {
+      const block = engine.apply(this, arguments);
+      BLOCK = block;
+      take(list);
+      return block;
+    };
+  }
+  if ($('ntBar')) {
+    listen(window.ECGCross);
+    for (const id of ['ntFrom', 'ntTo', 'ntGroup']) $(id).addEventListener('input', draw);
+    $('ntAll').addEventListener('click', () => {
+      $('ntFrom').value = $('ntTo').value = $('ntGroup').value = '';
+      draw();
+    });
+    const can = typeof MutationObserver === 'function' && doc.body;
+    /* The app writes the trend table after the engine answers. The new cells are deeper, so they start no second run. */
+    if (can && $('crossNightTable')) new MutationObserver(trends).observe($('crossNightTable'), { childList: true });
+    /* The page is hidden while a night loads, and it has no width until a reader opens it. */
+    if (can && typeof ResizeObserver === 'function')
+      new ResizeObserver(() => {
+        const w = $('ntCharts').clientWidth;
+        if (w && Math.abs(w - wide) > 20) draw();
+      }).observe($('ntCharts'));
+    /* The printed report shows all nights. The choice of the reader comes back after it. */
+    let mine = null;
+    window.addEventListener('beforeprint', () => {
+      mine = ['ntFrom', 'ntTo', 'ntGroup'].map((id) => [id, $(id).value]);
+      for (const [id] of mine) $(id).value = '';
+      draw();
+    });
+    window.addEventListener('afterprint', () => {
+      for (const [id, v] of mine || []) $(id).value = v;
+      mine = null;
+      draw();
+    });
+    /* A night in the table opens its recording, as its entry in the side bar does. */
+    $('ntTable').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-night-key]'),
+        item = b && [...doc.querySelectorAll('.rec-item')].find((n) => n.dataset.key === b.dataset.nightKey);
+      if (!item) return;
+      item.click();
+      if (window.DexUI) window.DexUI.show('night');
+    });
+  }
+
+  window.ECGNights = { CHARTS, nightOf, dateOf, within, holes, joined, axis, LONG, widths, chart, apart, digitsOf, small, trends, tiles, table, take, draw, listen };
+})();
+</script>
 <script data-inline-src="dex-ui-render.js">/*
  * dex-ui-render.js: the page shell of a Dex app (menu, page switch, export menu, empty pages, print)
  * Copyright 2026 Michal Planicka
@@ -43380,12 +44225,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   /* ── State that the app changes: a recording, the load panel, a section with no result ── */
-  /** True when the page shows a result block and not only its headings. */
+  /** True when the page shows a result block and not only its headings. `data-part` marks a block of a page that stands outside the page element. */
   function pageHasContent() {
-    for (const sec of main.querySelectorAll('.dx-page')) {
+    for (const sec of main.querySelectorAll('.dx-page, [data-part]')) {
       if (!views(sec).includes(page)) continue;
       /* A canvas has no child when it is drawn, so its size alone counts. */
-      for (const n of sec.querySelectorAll('.card, table, .kpi, [data-dx-result], canvas, svg')) if (n.getClientRects().length && (n.childNodes.length || n.matches('canvas'))) return true;
+      for (const n of sec.querySelectorAll('.card, table, .kpi, .ov-tile, [data-dx-result], canvas, svg')) if (n.getClientRects().length && (n.childNodes.length || n.matches('canvas'))) return true;
     }
     return false;
   }
