@@ -173433,6 +173433,135 @@
         T.ok('a builder above wrote `' + k + '` with a value, and it survived whole', wrote[k] === true, Object.keys(wrote).join(','));
       });
 
+      /* THE KEYS OF AN ELEMENT (Tern #31237, 2026-12-29). Each builder of a series runs with two records.
+         The legs above read `recording` only, so a key of the night itself left the file in silence. */
+      var twoOf = function (one) {
+        return [one, clone(one)];
+      };
+      var oxyTwo = function (over) {
+        var ex = O.compute({ text: oxyText() });
+        var el = Object.assign(clone(ex.nights[0]), over || {});
+        return Object.assign(clone(ex), { nights: twoOf(el) });
+      };
+      var cpapNight = function () {
+        return env.CPAPDex.compute({ edfSets: [C._synthEdfSet({ oxi: true, cs: true })] });
+      };
+      var SERIES = [
+        [
+          'PulseDex',
+          'recordings',
+          function () {
+            return P._bare.pdBuildSummaryExport(twoOf(P._bare.pdBuildNodeExport(pulseResult(), { provenance: null, kernel: null })), { provenance: null, kernel: null });
+          }
+        ],
+        [
+          'ECGDex',
+          'recordings',
+          function () {
+            var r = E.analyze(E.genSynthetic({ durSec: 300, seed: 7 }));
+            return E.buildSeriesExport([r, r], {});
+          }
+        ],
+        [
+          'PpgDex',
+          'sessions',
+          function () {
+            return PP.buildSeriesExport([sparsePpg, sparsePpg], {});
+          }
+        ],
+        [
+          'CPAPDex',
+          'nights',
+          function () {
+            return CF.cpapBuildMultiNightExport([cpapNight(), cpapNight()]);
+          }
+        ],
+        [
+          'OxyDex',
+          'nights',
+          function () {
+            return oxyTwo();
+          }
+        ]
+      ];
+      var elemListed = ES.ENVELOPE_DROPS.elementIntended.concat(ES.ENVELOPE_DROPS.elementOpen);
+      /* The keys that the elements of one series lose, each once, by their path inside the element. */
+      var elemLost = function (ex, arr) {
+        var out = {};
+        ((DX.scrubExport(clone(ex)).schema || {}).scrubDropped || []).forEach(function (d) {
+          if (d.indexOf(arr + '[]') === 0) out[d.slice(arr.length + 3)] = true;
+        });
+        return Object.keys(out).sort();
+      };
+      var unlisted = function (names) {
+        return names.filter(function (k) {
+          return elemListed.indexOf(k) < 0;
+        });
+      };
+      var lostSomewhere = {};
+      SERIES.forEach(function (c) {
+        var ex = c[2]();
+        T.eq(c[0] + ' series · the builder wrote two elements', ex && Array.isArray(ex[c[1]]) ? ex[c[1]].length : null, 2);
+        var lost = elemLost(ex, c[1]);
+        lost.forEach(function (k) {
+          lostSomewhere[k] = true;
+        });
+        T.eq(c[0] + ' series · each element key that the scrub drops is in a list', unlisted(lost).join(','), '');
+        ex[c[1]][1].zzNew = 1;
+        T.eq(c[0] + ' series · PLANT · a new key of the second element is found', unlisted(elemLost(ex, c[1])).join(','), 'zzNew');
+      });
+      T.eq('no listed element key is dead: a builder above loses each one', elemListed.filter((k) => !lostSomewhere[k]).join(','), '');
+
+      /* OxyDex: a night keeps the reason beside each null. CPAPDex: a night keeps how it ended. */
+      var WHY = { absentReasons: { odi4: 'under-60-measured-seconds', sleepEff: 'motion-column-absent', nsi: 'profile-limit' }, sleepWakeReason: 'motion-column-absent' };
+      var oxyKept = DX.scrubExport(oxyTwo(WHY)).nights[1];
+      T.eq('OxyDex · a night keeps `absentReasons`', JSON.stringify(oxyKept.absentReasons), JSON.stringify(WHY.absentReasons));
+      T.eq('OxyDex · a night keeps `sleepWakeReason`', oxyKept.sleepWakeReason, WHY.sleepWakeReason);
+      var oxyNull = DX.scrubExport(oxyTwo({ absentReasons: null, sleepWakeReason: null })).nights[1];
+      T.ok('OxyDex · ∅ · null stays null', oxyNull.absentReasons === null && oxyNull.sleepWakeReason === null, JSON.stringify([oxyNull.absentReasons, oxyNull.sleepWakeReason]));
+      var oxyBad = oxyTwo({ absentReasons: { odi4: 'Jane Smith', 'Jane Smith': 'no-measured-spo2', nsi: 'profile-limit', t90: 'motion-colum' }, sleepWakeReason: 'Jane' });
+      T.eq(
+        'OxyDex · PLANT · a word or a metric outside the lists leaves the file, and the report names its place',
+        JSON.stringify([DX.scrubExport(clone(oxyBad)).nights[1].absentReasons, unlisted(elemLost(oxyBad, 'nights'))]),
+        JSON.stringify([{ nsi: 'profile-limit' }, ['absentReasons.*', 'absentReasons.odi4', 'absentReasons.t90', 'sleepWakeReason']])
+      );
+      T.ok('OxyDex · PLANT · …and no part of the name stays', JSON.stringify(DX.scrubExport(clone(oxyBad))).indexOf('Jane') < 0, '');
+      var cpapTwo = CF.cpapBuildMultiNightExport([cpapNight(), cpapNight()]);
+      T.eq('CPAPDex · a night keeps `recording.ending`', JSON.stringify(DX.scrubExport(clone(cpapTwo)).nights[1].recording.ending), JSON.stringify(cpapTwo.nights[1].recording.ending));
+      T.ok('CPAPDex · …and the builder wrote one', !!cpapTwo.nights[1].recording.ending, JSON.stringify(cpapTwo.nights[1].recording.ending));
+
+      /* The lists of words are the words of the nodes. A reason that a node adds turns this red. */
+      var oxySrc = String((env.sources || {})['oxydex-dsp.js'] || ''),
+        fusSrc = String((env.sources || {})['oxydex-fusion.js'] || ''),
+        edfSrc = String((env.sources || {})['cpapdex-edf.js'] || '');
+      if (oxySrc && fusSrc && edfSrc) {
+        var uniq = function (a) {
+          return a.filter((x, n) => a.indexOf(x) === n).sort();
+        };
+        var all = function (src, re) {
+          return Array.from(src.matchAll(re), (m) => m[1]);
+        };
+        var body = oxySrc.slice(oxySrc.indexOf('function oxyAbsentReasons(n)'));
+        body = body.slice(0, body.indexOf('\n  }\n'));
+        var motionLine = (oxySrc.match(/night_obj\.sleepWakeReason = [^\n]*/) || [''])[0];
+        var limit = all(fusSrc, /absentReasons, \{ \w+: '([a-z0-9-]+)' \}/g);
+        T.eq('the metrics are those of oxyAbsentReasons', uniq(all(body, /\bout\.(\w+) = /g)).join(','), ES.OXY_ABSENT_METRICS.slice().sort().join(','));
+        T.eq(
+          'the reasons are those that OxyDex writes',
+          uniq(
+            all(body, /\bout\.\w+ = '([a-z0-9-]+)'/g)
+              .concat(all(motionLine, /'([a-z0-9-]+)'/g))
+              .concat(limit)
+          ).join(','),
+          ES.OXY_ABSENT_REASONS.slice().sort().join(',')
+        );
+        var end = edfSrc.slice(edfSrc.indexOf('var ending = truncated'));
+        end = end.slice(0, end.indexOf(';'));
+        T.eq('the states of an ending are those of the EDF reader', uniq(all(end, /state: '([a-z-]+)'/g)).join(','), ES.ENDING_WORDS.state.slice().sort().join(','));
+        T.eq('the reasons of an ending are those of the EDF reader', uniq(all(end, /reason: '([a-z-]+)'/g)).join(','), ES.ENDING_WORDS.reason.slice().sort().join(','));
+        T.eq('the bases of an ending are those of the EDF reader', uniq(all(end, /'(device-header|file-size|[a-z]+-count)'/g)).join(','), ES.ENDING_WORDS.basis.slice().sort().join(','));
+      } else T.skip('the lists of words against the source of the nodes', 'the sources are not in this realm');
+
       /* THE ELEMENT TWIN (ES-C, Tern #26554). One record and two records give the same block: the
          element of a two-record summary loses the open structures and nothing else. */
       T.eq('the element of a two-record summary loses nothing', Object.keys(seenElem).sort().join(','), '');
@@ -173572,6 +173701,7 @@
       var REC = {
         'clockSeams of PulseDex': ['clockSeams', { n: 1, maxDisagreeMs: 90000, boundMs: 60000 }],
         'clockSeams of GlucoDex': ['clockSeams', [{ tMs: T0, fromOffsetMin: 120, toOffsetMin: 60, stepMin: -60, reason: 'clock-seam' }]],
+        ending: ['ending', { state: 'interrupted', reason: 'file-cut-short', basis: 'file-size' }],
         dayOrderAssumed: ['dayOrderAssumed', { order: 'month/day', assumed: true, nStamps: 12 }],
         fileParts: ['fileParts', { got: 2, total: 4, absent: [3], refused: [{ part: 4, reason: 'part-conflict' }] }],
         clockGaps: ['clockGaps', { n: 2, maxMs: 65000, totalMs: 130000, boundMs: 60000, limitMs: 72000000, refuses: false }],
