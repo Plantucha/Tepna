@@ -95185,6 +95185,16 @@
         T.eq('a stretch under 60 s is not on the list', run(within(300, 330, 0, 1), zero, null, true).perfusionLeftOut.length, 0);
         T.eq('a clean record has an empty list', clean.perfusionLeftOut.length, 0);
         T.ok('the list is not in the export', !/perfusionLeftOut/.test(JSON.stringify(P.buildSummaryExport(long, { kernel: null, provenance: null, generated: null }))));
+        /* A point stands at the start of its window. The middle of this stretch comes after the point of 300 s, and
+           the break must stand before that point (Tern #31091). */
+        var late = run(within(270, 350, 0, 1), zero, null, true),
+          drawn = cutter(
+            late.morph.perWindow.map((w) => ({ x: w.tMin, y: w.pi })),
+            late,
+            late.perfusionLeftOut
+          ),
+          empties = drawn.filter((p) => p.y == null).map((p) => p.x * 60);
+        T.ok('a stretch from 270 s to 350 s has its one break between 240 s and 300 s', empties.length === 1 && empties[0] > 240 && empties[0] < 300, JSON.stringify(empties));
         var pts = [2, 3, 4, 5].map((x) => ({ x: x, y: x === 2 ? null : 1 }));
         T.eq('an empty point beside the hole, with a value between, does not hide the hole', cutter(pts, {}, [{ a: 200, b: 280 }]).filter((p) => p.y == null).length, 2);
       }
@@ -219060,7 +219070,7 @@
       if (body) {
         var line = [1, 6, 11, 16].map((x) => ({ x: x, y: 5 })),
           show = (l) => l.map((p) => p.x + (p.y == null ? ' empty' : '')).join();
-        T.eq('a hole puts one empty point in the line', show(cutter(body, [{ a: 420, b: 540 }])(line, {})), '1,6,8 empty,11,16');
+        T.eq('a hole puts one empty point in the line', show(cutter(body, [{ a: 420, b: 540 }])(line, {})), '1,6,8.5 empty,11,16');
         T.eq('no hole changes no point', show(cutter(body, [])(line, {})), '1,6,11,16');
         T.eq('an empty point in the hole is enough', show(cutter(body, [{ a: 420, b: 540 }])(line.concat({ x: 8.5, y: null }), {})), '1,6,11,16,8.5 empty');
       }

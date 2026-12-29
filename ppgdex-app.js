@@ -984,19 +984,19 @@ import { PPGUI } from './ppgdex-render.js';
     if (el) el.innerHTML = html;
   }
 
-  /** A line stops at each hole of the recording: an empty point goes in at the middle of the hole.
+  /** A line stops at each hole of the recording: an empty point goes between the two points beside the hole.
       `more` holds other stretches, in seconds of the file, where this line must also stop. */
   function holesCut(pts, r, more) {
     const cuts = (window.PPGNight ? window.PPGNight.holes(r) : []).concat(more || []);
-    /* The line crosses a hole only when the point before its middle and the point after it both have a value. */
-    const add = cuts
-      .map((h) => (h.a + h.b) / 120)
-      .filter((mid) => {
-        const before = pts.reduce((q, p) => (p.x <= mid && (!q || p.x > q.x) ? p : q), null),
-          after = pts.reduce((q, p) => (p.x > mid && (!q || p.x < q.x) ? p : q), null);
-        return before && after && Number.isFinite(before.y) && Number.isFinite(after.y);
-      })
-      .map((mid) => ({ x: mid, y: null }));
+    const add = [];
+    for (const h of cuts) {
+      /* A point stands at the start of its window. So the line crosses the hole from the last point at or
+         before the start of the hole to the point after it, when both have a value (Tern #31091). */
+      const at = h.a / 60,
+        before = pts.reduce((q, p) => (p.x <= at && (!q || p.x > q.x) ? p : q), null),
+        after = pts.reduce((q, p) => (p.x > at && (!q || p.x < q.x) ? p : q), null);
+      if (before && after && Number.isFinite(before.y) && Number.isFinite(after.y)) add.push({ x: (before.x + after.x) / 2, y: null });
+    }
     return add.length ? pts.concat(add).sort((p, q) => p.x - q.x) : pts;
   }
 
