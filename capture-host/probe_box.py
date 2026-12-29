@@ -50,8 +50,10 @@ def up_s() -> float:
 
 
 def label(name: str) -> str:
-    """The sensor name without the serial number at its end."""
-    return re.sub(r"\s+[0-9A-F]{6,}$", "", name.strip())
+    """The sensor name without the serial number at its end, in upper or lower case.
+
+    A suffix of 4 digits stays: it can be a model number."""
+    return re.sub(r"\s+[0-9A-Fa-f]{6,}$", "", name.strip())
 
 
 def load_status(path: str) -> dict:
