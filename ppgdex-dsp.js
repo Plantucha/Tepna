@@ -9184,7 +9184,13 @@
     const det = { peaks: cons.peaks, feet: cons.feet, T: 0 };
 
     P(62, 'Motion gate (ACC + GYRO)…');
-    const motion = analyzeMotion(rec.acc, rec.gyro, rec.t0Ms, rec.durSec, rec.magn);
+    /* The movement grid starts at `t0Ms` and ends at the time of the last analysed sample. `rec.durSec`
+       counts the kept samples, so after a cut start or lost signal it ends too early, and the last pulses
+       then read a movement of 0 (Kestrel #31006, Tern #31011). A clock jump of years would make a grid
+       that takes all memory, so the end has the limit of one record. */
+    const _lastSec = rec.relSec && rec.n > 0 ? rec.relSec[rec.n - 1] : NaN;
+    const _gridEndSec = Number.isFinite(_lastSec) && _lastSec > 0 ? Math.min(_lastSec, PPG_MAX_SPAN_S) : rec.durSec;
+    const motion = analyzeMotion(rec.acc, rec.gyro, rec.t0Ms, _gridEndSec, rec.magn);
     const motionAt = motion.hasData ? (samp) => /** @type {any} */ (motion).motionAtSec(rec.relSec[Math.max(0, Math.min(rec.n - 1, Math.round(samp)))]) : null;
 
     P(68, 'Per-beat SQI (× 3-LED agreement)…');
@@ -13571,7 +13577,10 @@
                 }
               : null,
             perWindow: m.perWindow || [],
-            perWindowReason: m.perWindowReason != null ? m.perWindowReason : null
+            perWindowReason: m.perWindowReason != null ? m.perWindowReason : null,
+            /* `tMin` of a window counts from the first analysed sample, and `tMin` of an epoch counts from
+               `startEpochMs`. This is the second of the file at minute 0 of the windows (Tern #31011). */
+            perWindowStartSec: m.perWindow && m.perWindow.length && r.relSec && Number.isFinite(r.relSec[0]) ? +r.relSec[0].toFixed(3) : null
           }
         : null,
       morphologyReason: r.morphReason != null ? r.morphReason : null,

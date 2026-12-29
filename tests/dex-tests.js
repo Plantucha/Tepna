@@ -95001,6 +95001,75 @@
        The census of `envelopeAbsent` takes a held run at 200 samples, which is 3.6 s at 55 Hz. A lost
        run of 2.6 s was in no census, so the step into it and out of it stayed in the index. Each
        record here is made up. */
+    group('PpgDex — the movement grid ends at the last analysed sample, and the export names the zero of its windows (#31011)', 'ppgdex-dsp · motion · clock · export · known-answer', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.settleRecord !== 'function' || !env.PPGMorph) {
+        T.skip('the movement grid', 'PPGDSP.settleRecord or PPGMorph not loaded');
+        return;
+      }
+      var T0 = Date.UTC(2026, 6, 1),
+        FS = 25,
+        stamp = (ms) => new Date(T0 + ms).toISOString().slice(0, 23) + ';' + ms * 1e6 + ';';
+      /** A made-up record. `lost` is a stretch with no rows, and `shake` is a movement. */
+      var record = function (secs, o) {
+        var light = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'],
+          acc = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < secs * FS; i++) {
+          var t = i / FS,
+            ms = Math.round(t * 1000);
+          if (o.lost && t >= o.lost[0] && t < o.lost[1]) continue;
+          var ph = t % 1,
+            v = 3e5 - 3000 * (Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2)));
+          light.push(stamp(ms) + [1, 1.02, 1.04].map((g) => Math.round(v * g + ((i * 7919) % 13))).join(';') + ';' + (1000 + (i % 3)));
+          var on = o.shake && t >= o.shake[0] && t < o.shake[1];
+          acc.push(stamp(ms) + (on ? (i % 2 ? 900 : -900) : i % 2) + ';' + (on ? (i % 3) * 400 : 0) + ';1000');
+        }
+        var rec = P.parsePPG(light.join('\n'), undefined);
+        rec.acc = P.parseSensorXYZ(acc.join('\n'));
+        return P.settleRecord(rec, null);
+      };
+      var LOST = [900, 990],
+        SHAKE = [1180, 1220];
+      var rec = record(1500, { lost: LOST, shake: SHAKE }),
+        r = P.analyze(rec, null);
+      T.ok(
+        'control · the edge cut took the start, and the count of samples ends before the movement',
+        rec.relSec[0] === 270 && rec.durSec < SHAKE[0] && rec.relSec[rec.n - 1] > SHAKE[1],
+        JSON.stringify([rec.relSec[0], rec.durSec, rec.relSec[rec.n - 1]])
+      );
+      T.eq('the movement near the end is read and covered', [r.motion.motionAtSec(1200) > 0.5, r.motion.motionCoveredAtSec(1200), r.motion.motionCoveredAtSec(1235)], [true, true, true]);
+      T.ok('each pulse has a movement score', r.nBeats > 800 && r.nBeatsMotionExamined === r.nBeats, r.nBeatsMotionExamined + ' of ' + r.nBeats);
+      T.ok('the movement gate rejects the pulses of that movement', r.motionRejectedPct > 3 && r.motionRejectedPct < 6, String(r.motionRejectedPct));
+
+      /* A step of 3 days, not of years: the leg must stay small when the limit is absent. The movement rows
+         step with the light, so a grid with no limit has cover at the end. */
+      var jump = record(300, {}),
+        STEP = 3 * 86400;
+      for (var j = 280 * FS; j < jump.n; j++) jump.relSec[j] += STEP;
+      jump.acc.forEach(function (row, k) {
+        if (k < 280 * FS) return;
+        if (row.tMs != null) row.tMs += STEP * 1000;
+        if (row.relNs != null) row.relNs += STEP * 1e9;
+      });
+      var far = P.analyze(jump, null).motion,
+        open = P.analyzeMotion(jump.acc, null, jump.t0Ms, STEP + 300);
+      T.eq('CONTROL · a grid with no limit covers the rows after the step', [open.motionCoveredAtSec(100), open.motionCoveredAtSec(STEP + 290)], [true, true]);
+      T.eq('a clock jump gives an answer, and the grid stops at 48 h', [far.motionCoveredAtSec(100), far.motionCoveredAtSec(STEP + 290)], [true, false]);
+
+      var whole = record(400, { shake: [100, 120] }),
+        same = JSON.stringify(P.analyzeMotion(whole.acc, whole.gyro, whole.t0Ms, whole.durSec, whole.magn));
+      T.ok('control · the whole record has no cut and a movement block', whole.settle.applied === false && same.length > 200);
+      T.eq('a whole record keeps its movement block', JSON.stringify(P.analyze(whole, null).motion), same);
+
+      /* The time of a window is the start of the file, plus `perWindowStartSec`, plus `tMin`. */
+      var exp = (x) => P.buildSummaryExport(x, { kernel: null, provenance: null, generated: null }).morphology,
+        mo = exp(r);
+      T.eq('the export names the second of the file at minute 0 of its windows', mo.perWindowStartSec, 270);
+      var hole = mo.perWindow.filter((w) => w.reason === 'window-in-a-hole').map((w) => mo.perWindowStartSec + w.tMin * 60);
+      T.ok('the window in the gap reads back at the true time of the gap', hole.length === 1 && hole[0] >= LOST[0] && hole[0] + 60 <= LOST[1], JSON.stringify(hole));
+      T.eq('an export with no window has no start', exp(Object.assign({}, r, { morph: Object.assign({}, r.morph, { perWindow: [] }) })).perWindowStartSec, null);
+      T.eq('an export with no clock has no start', exp(Object.assign({}, r, { relSec: null })).perWindowStartSec, null);
+    });
     group('PpgDex — the perfusion index leaves out each stretch of light with no accepted pulse (#30920)', 'ppgdex-dsp · ppgdex-morph · ppgdex-profile · absence · known-answer · §∅', function (T) {
       var P = env.PPGDSP;
       if (!P || typeof P.noPulseStretches !== 'function' || !env.PPGMorph) {
@@ -95090,6 +95159,18 @@
       /* The contact verdict of the ring reads the light, not the pulses: with no pulse it must stay. */
       var ring = run(zero, zero, 'finger', true);
       T.eq('a finger record with no accepted pulse keeps its contact verdict', JSON.stringify([ring.perfusionIndex, ring.hrvRefusal]), '[null,"no-pulse-contact"]');
+
+      /* A strong pulse in the first 100 s and none after: the part with pulses reads above the contact limit of
+         0.4, and all of the light reads below it. The verdict takes all of the light (Tern, thread 7). */
+      var brief = run(within(0, 100, 2, 0), zero, 'finger', true);
+      T.eq('a pulse in one part does not lift the contact verdict of the whole light', JSON.stringify([brief.perfusionIndex > 0.4, brief.hrvRefusal]), '[true,"no-pulse-contact"]');
+      T.ok('CONTROL · the same pulse in all of the record has contact', run(within(0, 600, 2, 0), zero, 'finger').hrvRefusal !== 'no-pulse-contact');
+      var sum = P.buildSummaryExport(half, { kernel: null, provenance: null, generated: null });
+      T.eq(
+        'the export carries the reason of the refused epoch, and only of that one',
+        JSON.stringify(sum.timeseries.epochs.map((e) => [e.pi == null, e.piReason || null])),
+        '[[false,null],[true,"too-few-pulses"]]'
+      );
 
       [half, move, weak, clean].forEach(function (r, i) {
         T.eq(
