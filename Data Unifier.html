@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d2bd838f316a" data-compute-hash="06cc6b09e497"><head>
+<html lang="en" data-manifest-hash="fb62b76be728" data-compute-hash="a74b1d29330b"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IqH20YYgBfz9vYqs7HobRlEW9CQo68PEcH/jISuxcu8=' 'sha256-KeDW7n6jqOgi85Nw4erN9E0GD8AxothuckMcCku9rWY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W+hhiPYugug9IRXU7D6XogR0h/mNqDPULkpMCVVCUN0=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cOS/NvqXscCj19X45Te7QMmV3lxzM9/TGtBeFa9KNaU=' 'sha256-duPWRzGvu0LUnaE53A4OBAW9lXOJjWbIKr+kLGzr8nw=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jDbc9vOv1gwFfGxh8lMOtuH1Cw78Vx6T70GhReteAxE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-o/rN3jB1zPiE4WdMb4Zfh28lfZfbFIxjIU5q35/+9T8=' 'sha256-oSDcl3urRjf9zot0C0kxfNw4Zu9DO6a0gstTZRnNbAA=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-rSPHbqeVs3/MDZKoOai+/HhF5p7I65NYp+Erw73Vk0Y=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KeDW7n6jqOgi85Nw4erN9E0GD8AxothuckMcCku9rWY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W+hhiPYugug9IRXU7D6XogR0h/mNqDPULkpMCVVCUN0=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aVLVSKdFSkKty8ML1E0ycFoc3d4R5JsMf4TXw1PGHsY=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cOS/NvqXscCj19X45Te7QMmV3lxzM9/TGtBeFa9KNaU=' 'sha256-duPWRzGvu0LUnaE53A4OBAW9lXOJjWbIKr+kLGzr8nw=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jDbc9vOv1gwFfGxh8lMOtuH1Cw78Vx6T70GhReteAxE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-o/rN3jB1zPiE4WdMb4Zfh28lfZfbFIxjIU5q35/+9T8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-zifZVUtwqt8zYR6EbAQnbk5n4kcyrsFSgtdVrHKziu8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -2279,8 +2279,9 @@
  *
  * Clock Contract: parseCSV takes the text and no options. It scans the timestamp column
  * once and locks the day order for the file: a stamp with a first field above 12 proves
- * day/month, and one with a second field above 12 proves month/day. With no proof it reads
- * month/day (the Libre/Dexcom default). A file that proves both orders refuses its slash
+ * day/month, and one with a second field above 12 proves month/day. If no field is
+ * above 12, two neighbour readings that cross midnight prove it. With no proof it reads
+ * month/day (the Libre/Dexcom default), and `dayOrderAssumed` says so when that changes a date. A file that proves both orders refuses its slash
  * stamps, and `rowsDropped.dayOrder` counts them. No caller can pass a `preferDMY` option.
  * DO NOT alter parseTimestamp; apply vendor quirks at the ingest boundary in parse() only.
  *
@@ -2304,7 +2305,7 @@
   /* The fields of the `parseCSV` result that `toSignalFrame` does not carry. The frame branch of
      `GlucoDex.compute` reads each one. A new field of `parseCSV` goes into this list and into that
      branch; the test "each field of parseCSV reaches the frame" fails until it does. */
-  var BESIDE = ['censored', 'rowsDropped', 'unit', 'clockSeams', 'duplicateStamps', 'declaredChanges', 'dayOrderReason', 'nStatedOffsets'];
+  var BESIDE = ['censored', 'rowsDropped', 'unit', 'clockSeams', 'duplicateStamps', 'declaredChanges', 'dayOrderReason', 'dayOrderAssumed', 'nStatedOffsets'];
   var VENDOR = 'Abbott / Dexcom';
   var DEVICE = 'FreeStyle Libre / LibreLinkUp / Dexcom';
 
@@ -31973,52 +31974,102 @@ __exports.PulseDex = window.PulseDex;
     if (b > 12) return { d: b, mo: a };
     return preferDMY ? { d: a, mo: b } : { d: b, mo: a };
   }
+  /* The two shapes whose first two fields are a day and a month in an order the file must prove: a date
+     with a time, and a bare date. LibreView writes the date with hyphens or slashes and the time in 12 or
+     24 hours, by the settings of the account, so the separator is either one, the same on both sides.
+     `_ckResolveDMY`, `_ckParse`, `_ckDateOnly` and `_ckIsSlashOrder` all read these two, so a form that
+     parses is always a form that votes on the order and that a contradictory file refuses. */
+  var _CK_DAY_TIME_RE = /^(\d{1,2})([/-])(\d{1,2})\2(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AP])M)?$/i;
+  var _CK_DAY_RE = /^(\d{1,2})([/-])(\d{1,2})\2(\d{4})$/;
+  /* A 12-hour clock: 12 AM is hour 0 and 12 PM is hour 12. An hour outside 1 to 12 beside AM or PM is no
+     time, so it returns -1, which `_ckMk` refuses. With no AM or PM the hour passes as written. */
+  function _ckHour(h, half) {
+    if (!half) return h;
+    if (h < 1 || h > 12) return -1;
+    return (h % 12) + (half.toUpperCase() === 'P' ? 12 : 0);
+  }
   /* Contract §3, the FILE-LEVEL lock: "Any row with day-component > 12 ⇒ file is unambiguous; lock that
      order for the whole file … Never switch order mid-file." Scan every stamp ONCE: a 1st field > 12
      PROVES DMY, a 2nd field > 12 PROVES MDY; both ⇒ the file contradicts itself ⇒ `contradictory`,
      and the caller passes that on as `dmyContradictory` so each slash stamp refuses (GQ-1 F1);
      neither ⇒ genuinely ambiguous ⇒ pref, unlocked. Only the two
-     ambiguous CGM slash shapes carry DMY/MDY ambiguity. Local port of clock.js resolveDMY. */
+     ambiguous CGM slash shapes carry DMY/MDY ambiguity. Local port of clock.js resolveDMY.
+     `nOpen` is the count of stamps that the two orders read as two different dates. It is above 0 only
+     when the file does not prove the order, so it is the count of dates that rest on the preference alone.
+
+     THE MIDNIGHT RULE (Contract §3, owner 2026-12-26). When no day is above 12, two neighbour stamps on
+     two dates can still prove the order: in one order they are minutes apart across midnight, and in the
+     other they are a month apart. A file whose crossings prove both orders is `contradictory` too. A stamp
+     with no time never votes, because it has no midnight to cross. */
   function _ckResolveDMY(rawStamps, preferDMY) {
     var pref = preferDMY !== false,
       sawDMY = false,
-      sawMDY = false;
+      sawMDY = false,
+      crossDMY = false,
+      crossMDY = false,
+      prev = /** @type {{ s: string, a: number, b: number } | null} */ (null),
+      nOpen = 0;
     var RE_A = /^(\d{1,2}):(\d{2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
-    var RE_C = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
     /* DEEP-AUDIT-II §5.5 — a BARE date carries the same day/month evidence as a stamped one, and the
        nutrition date column has no time at all (Cronometer's daily-summary export). Without this the
        resolver saw ZERO evidence on such a file and returned unlocked, leaving every row to guess its
        own order. Adding a pattern can only ADD evidence — it can never unlock a file the timed
        patterns already locked — and CGM stamps always carry a time, so that path is untouched. */
-    var RE_D = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
     var list = rawStamps || [];
     for (var i = 0; i < list.length; i++) {
       var s = list[i];
+      var before = prev;
+      prev = null; // a cell that is no slash stamp breaks the pair: only neighbours may vote
       if (typeof s !== 'string') continue;
       s = s.trim().replace(/^["']|["']$/g, '');
       var a = null,
         b = null;
       var mA = s.match(RE_A);
-      var mC = mA ? null : s.match(RE_C);
-      var mD = mA || mC ? null : s.match(RE_D); // §5.5 — bare date (nutrition daily rows)
+      var mC = mA ? null : s.match(_CK_DAY_TIME_RE);
+      var mD = mA || mC ? null : s.match(_CK_DAY_RE); // §5.5 — bare date (nutrition daily rows)
       if (mA) {
         a = +mA[4];
         b = +mA[5];
       } else if (mC) {
         a = +mC[1];
-        b = +mC[2];
+        b = +mC[3];
       } else if (mD) {
         a = +mD[1];
-        b = +mD[2];
+        b = +mD[3];
       } else continue;
       if (a > 12) sawDMY = true;
       if (b > 12) sawMDY = true;
+      if (a !== b && a >= 1 && a <= 12 && b >= 1 && b <= 12) nOpen++;
       if (sawDMY && sawMDY) break;
+      prev = { s: s, a: a, b: b };
+      if (before && (before.a !== a || before.b !== b)) {
+        if (_ckCrossesMidnight(before.s, s, true)) crossDMY = true;
+        if (_ckCrossesMidnight(before.s, s, false)) crossMDY = true;
+      }
     }
-    if (sawDMY && sawMDY) return { dmy: pref, locked: false, contradictory: true };
-    if (sawDMY) return { dmy: true, locked: true, contradictory: false };
-    if (sawMDY) return { dmy: false, locked: true, contradictory: false };
-    return { dmy: pref, locked: false, contradictory: false };
+    if (sawDMY && sawMDY) return { dmy: pref, locked: false, contradictory: true, nOpen: 0 };
+    if (sawDMY) return { dmy: true, locked: true, contradictory: false, nOpen: 0 };
+    if (sawMDY) return { dmy: false, locked: true, contradictory: false, nOpen: 0 };
+    if (crossDMY && crossMDY) return { dmy: pref, locked: false, contradictory: true, nOpen: 0 };
+    if (crossDMY || crossMDY) return { dmy: crossDMY, locked: true, contradictory: false, nOpen: 0 };
+    return { dmy: pref, locked: false, contradictory: false, nOpen };
+  }
+  /* Two neighbour stamps on two dates, read in ONE order: are they at most an hour apart? The export can
+     be newest first, so the sign does not count. An hour is four steps of the slowest history a CGM app
+     writes (15 min). A longer pause at midnight proves nothing, and the order stays an assumption. In the
+     other order the same pair is about a month apart, so one pair can never prove both. */
+  var _CK_MIDNIGHT_GAP_MS = 3600000;
+  function _ckCrossesMidnight(s0, s1, dmy) {
+    var o = { preferDMY: dmy, dmyLocked: true };
+    var p0 = _ckParse(s0, o),
+      p1 = _ckParse(s1, o);
+    return !!p0 && !!p1 && Math.abs(p1.tMs - p0.tMs) <= _CK_MIDNIGHT_GAP_MS;
+  }
+  /* The order of a file that proves none is an ASSUMPTION, and the reader must see it: 10, 11 and 12 April
+     in a day-first file read as 4 October, 4 November and 4 December (Tern #27550). `null` when a stamp
+     or a midnight proved the order, when no stamp needs one, and when each date reads the same in both orders. */
+  function _ckAssumedOrder(order) {
+    return order.nOpen > 0 ? { order: order.dmy ? 'day/month' : 'month/day', assumed: true, nStamps: order.nOpen } : null;
   }
   // Clock Contract §2.7 (DEEP-AUDIT-II §12.3) — Date.UTC SILENTLY ROLLS out-of-range components onto a
   // plausible WRONG instant (month 13 → next January, day 45/Feb 30/Apr 31 → next month, 25:99 → +1 day
@@ -32067,6 +32118,12 @@ __exports.PulseDex = window.PulseDex;
       var _ti = _ckMk(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], m[6] ? +m[6] : 0, m[7] ? +(m[7] + '00').slice(0, 3) : 0);
       return _ti == null ? null : { tMs: _ti, offsetMin: null };
     }
+    // year first with a 12-hour clock, either separator: one date order, so the file has none to prove
+    m = s.match(/^(\d{4})([/-])(\d{1,2})\2(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP])M$/i);
+    if (m) {
+      var _th = _ckMk(+m[1], +m[3] - 1, +m[4], _ckHour(+m[5], m[8]), +m[6], m[7] ? +m[7] : 0);
+      return _th == null ? null : { tMs: _th, offsetMin: null };
+    }
     m = s.match(/^(\d{1,2}):(\d{2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if (m) {
       if (dmyContradictory) return null; // GQ-1 F1 — the file's day order cannot be resolved
@@ -32075,12 +32132,12 @@ __exports.PulseDex = window.PulseDex;
       var _to = _ckMk(+m[6], dm.mo - 1, dm.d, +m[1], +m[2], +m[3]);
       return _to == null ? null : { tMs: _to, offsetMin: null };
     }
-    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    m = s.match(_CK_DAY_TIME_RE);
     if (m) {
       if (dmyContradictory) return null; // GQ-1 F1 — the file's day order cannot be resolved
-      var dm2 = _ckDMY(+m[1], +m[2], preferDMY, dmyLocked);
+      var dm2 = _ckDMY(+m[1], +m[3], preferDMY, dmyLocked);
       if (!dm2) return null; // row contradicts the file's proven order → honest null
-      var _tw = _ckMk(+m[3], dm2.mo - 1, dm2.d, +m[4], +m[5], m[6] ? +m[6] : 0);
+      var _tw = _ckMk(+m[4], dm2.mo - 1, dm2.d, _ckHour(+m[5], m[8]), +m[6], m[7] ? +m[7] : 0);
       return _tw == null ? null : { tMs: _tw, offsetMin: null };
     }
     m = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
@@ -32100,7 +32157,7 @@ __exports.PulseDex = window.PulseDex;
   function _ckIsSlashOrder(raw) {
     if (typeof raw !== 'string') return false;
     var s = raw.trim().replace(/^["']|["']$/g, '');
-    return /^(\d{1,2}:\d{2}:\d{2}\s+)?\d{1,2}\/\d{1,2}\/\d{4}(\s+\d{1,2}:\d{2}(:\d{2})?)?$/.test(s);
+    return _CK_DAY_TIME_RE.test(s) || _CK_DAY_RE.test(s) || /^\d{1,2}:\d{2}:\d{2}\s+\d{1,2}\/\d{1,2}\/\d{4}$/.test(s);
   }
 
   /* DATE-ONLY → midnight UTC. DEEP-AUDIT-II §5.5.
@@ -32123,13 +32180,13 @@ __exports.PulseDex = window.PulseDex;
       var mk = _ckMk(+m[1], +m[2] - 1, +m[3], 0, 0, 0, 0);
       return mk == null ? NaN : mk;
     }
-    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    m = s.match(_CK_DAY_RE);
     if (m) {
       var o = opts || {};
       if (o.dmyContradictory === true) return NaN; // GQ-1 F1 — the file's day order cannot be resolved
-      var dm = _ckDMY(+m[1], +m[2], o.preferDMY, o.dmyLocked);
+      var dm = _ckDMY(+m[1], +m[3], o.preferDMY, o.dmyLocked);
       if (!dm) return NaN; // row contradicts the file's proven order → honest NaN, never a guess
-      var mk2 = _ckMk(+m[3], dm.mo - 1, dm.d, 0, 0, 0, 0); // same §2.7 round-trip on the MDY/DMY branch
+      var mk2 = _ckMk(+m[4], dm.mo - 1, dm.d, 0, 0, 0, 0); // same §2.7 round-trip on the MDY/DMY branch
       return mk2 == null ? NaN : mk2;
     }
     return NaN;
@@ -32345,13 +32402,15 @@ __exports.PulseDex = window.PulseDex;
        a sample: a note, a metadata cell, a text row. One such line with a first field above 12
        locked the file to DMY, moved every ambiguous reading by up to 11 months, and left all four
        `rowsDropped` counters at 0. The vote now belongs to the two row types the loop places: a
-       reading (a number or Low/High) and a declared sensor change. */
+       reading (a number or Low/High) and a declared sensor change.
+       A calibration row holds a number too, but the loop leaves it out, so it has no vote (Tern #29950).
+       One such row past a midnight could turn the file to the other order, or make it contradict itself. */
     const tsStamps = [];
     for (const line of nonEmpty) {
       const cells = line.split(delim);
       if (gCol >= cells.length || tsCol >= cells.length) continue;
       const gRaw0 = (cells[gCol] || '').trim().replace(/^["']|["']$/g, '');
-      const isReading = isFinite(_gNumCell(gRaw0)) || !!_gCensorSide(gRaw0);
+      const isReading = (isFinite(_gNumCell(gRaw0)) || !!_gCensorSide(gRaw0)) && !_isCalibrationRow(cells, typeCols);
       if (isReading || (!gRaw0 && _SENSOR_CHANGE_RE.test(line))) tsStamps.push((cells[tsCol] || '').trim());
     }
     const dmyOrder = _ckResolveDMY(tsStamps, false);
@@ -32426,7 +32485,7 @@ __exports.PulseDex = window.PulseDex;
     if (T.length < 10 && rowsDropped.dayOrder > 0) {
       const errOrder = /** @type {Error & { reason?: string, rowsDropped?: object }} */ (
         new Error(
-          'This export proves both day orders: one stamp can only be day/month and another can only be month/day. GlucoDex refused ' +
+          'This export proves both day orders: one part can only be day/month and another part can only be month/day. GlucoDex refused ' +
             rowsDropped.dayOrder +
             ' reading(s) whose date it cannot order, and ' +
             T.length +
@@ -32508,6 +32567,8 @@ __exports.PulseDex = window.PulseDex;
       rowsDropped,
       // GQ-1 F1 · null unless the file proved both day orders; then the reason `rowsDropped.dayOrder` was refused under.
       dayOrderReason: dmyContradictory ? DAY_ORDER_CONTRADICTORY : null,
+      // null = the file proved its day order or needs none; else the order this parser ASSUMED, and for how many stamps
+      dayOrderAssumed: _ckAssumedOrder(dmyOrder),
       declaredChanges: declaredChanges.sort((a, b) => a - b),
       // GZ-1 F2 · [] when no stated offset changed; a file that states no offset can prove no seam.
       clockSeams,
@@ -33309,9 +33370,14 @@ __exports.PulseDex = window.PulseDex;
     /* Whether the correction ACTUALLY ran, not whether it was asked for: a wear with no measured span
        has no midpoint, so it is skipped below and the report must not claim the series de-drifted. */
     let didDrift = false;
+    /* §∅ · the same rule for leveling. A wear with no median is not moved, so its offset is null and
+       never a 0, which is the offset of a wear that already sits at the global median. `leveled` is
+       true only when a wear had a median to align. */
+    let nNoMedian = 0;
     for (const sess of sessions) {
       if (sess.median == null) {
-        offsets.push(0);
+        nNoMedian++;
+        offsets.push(levelSessions ? null : 0); // absence-ok: with leveling off no wear is shifted, and that shift is 0
         continue;
       }
       let off = levelSessions ? allMed - sess.median : 0;
@@ -33334,7 +33400,9 @@ __exports.PulseDex = window.PulseDex;
         c.gV[p] = Math.max(20, v);
       }
     }
-    return { leveled: !!levelSessions, deDrifted: didDrift, offsets, globalMedian: Math.round(allMed) };
+    const offsetsReason =
+      levelSessions && nNoMedian ? 'no-median: ' + nNoMedian + ' of ' + sessions.length + ' wears hold under 10 usable readings, so each of them has no median and leveling did not move it' : null;
+    return { leveled: !!levelSessions && nNoMedian < sessions.length, deDrifted: didDrift, offsets, offsetsReason, globalMedian: Math.round(allMed) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -34247,9 +34315,15 @@ __exports.PulseDex = window.PulseDex;
     const nNocturnalHypo = hypos ? hypos.length : null;
     // an episode that left the sensor range has no nadir, so the night has no minimum either
     const minNightGlucose = hypos && hypos.length && hypos.every((h) => h.min != null) ? Math.min(...hypos.map((h) => h.min)) : null;
-    let hypoQtcRisk = 'none',
+    /* §∅ · the risk word is null when the pair was not assessed, and `hypoQtcReason` says why. The old
+       word was 'none', which a reader of the export takes for "no risk"; the true negative is 'clear'. */
+    let hypoQtcRisk = /** @type {string|null} */ (null),
+      hypoQtcReason = /** @type {string|null} */ (null),
       hypoQtcNote = /** @type {string|null} */ (null);
-    if (qtc != null) {
+    if (qtc == null) {
+      hypoQtcReason = 'qtc-absent';
+      hypoQtcNote = 'The ECG export carries no QTc, so the hypo⟷QTc pattern is not assessed.';
+    } else {
       if (nNocturnalHypo > 0 && qtcProlonged) {
         hypoQtcRisk = 'elevated';
         hypoQtcNote =
@@ -34284,13 +34358,14 @@ __exports.PulseDex = window.PulseDex;
           (scoped ? 'on the ECG night. The pair is watched on the same night.' : 'on this (possibly different) night. Keep aligned-night data to watch the pair.') +
           partlyNote;
       } else if (nNocturnalHypo == null) {
+        hypoQtcReason = scopeReason || 'hypo-cadence-unmeasured';
         hypoQtcNote = 'QTc ' + qtc + ' ms within range. ' + noCount.charAt(0).toUpperCase() + noCount.slice(1) + ', so the hypo⟷QTc pattern is not assessed.';
       } else {
         hypoQtcRisk = 'clear';
         hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos ' + window_ + (partly ? ' — the rest of the night was not measured.' : ' — the hypo⟷QTc arrhythmic pattern is absent.');
       }
     }
-    return { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote };
+    return { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcReason, hypoQtcNote };
   }
 
   // ─── daypart variability (CV by time-of-day) — mirrors Lingo's overnight/morning/
@@ -34900,6 +34975,7 @@ __exports.PulseDex = window.PulseDex;
             }
           : null,
       slowStepMin: c.slowStepMin,
+      dayOrderAssumed: frame.dayOrderAssumed || null,
       outOfRange:
         c.belowCells == null || c.aboveCells == null
           ? null
@@ -35206,7 +35282,8 @@ __exports.PulseDex = window.PulseDex;
       };
     }
     const what = nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary';
-    return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost).join(' · ') };
+    const assumed = nut.dayOrderAssumed ? ['dates assumed ' + nut.dayOrderAssumed.order + ': the file does not prove the order'] : [];
+    return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost, assumed).join(' · ') };
   }
   function parseNutrition(text) {
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length);
@@ -35441,7 +35518,8 @@ __exports.PulseDex = window.PulseDex;
       // GQ-1 F1 · `dayOrder` = refused because the file proved both day orders (the reason is null when it did
       // not); `stamp` = refused because the date or the time could not be read.
       rowsDropped: { dayOrder: nutDayOrderDropped, stamp: nutStampDropped },
-      dayOrderReason: nutContradictory ? DAY_ORDER_CONTRADICTORY : null
+      dayOrderReason: nutContradictory ? DAY_ORDER_CONTRADICTORY : null,
+      dayOrderAssumed: _ckAssumedOrder(nutOrder)
     };
   }
 
@@ -35654,6 +35732,8 @@ __exports.PulseDex = window.PulseDex;
         duplicateStamps: r.duplicateStamps || null,
         ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
         ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
+        // present only when `parseCSV` assumed the day order (`_ckAssumedOrder`). Absent = none assumed, or the producer never looked.
+        ...(r.dayOrderAssumed ? { dayOrderAssumed: r.dayOrderAssumed } : {}),
         outOfRangeNote:
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
@@ -35673,6 +35753,8 @@ __exports.PulseDex = window.PulseDex;
           leveled: r.sessionCorr && r.sessionCorr.leveled,
           deDrifted: r.sessionCorr && r.sessionCorr.deDrifted,
           offsetsMgdl: r.sessionCorr ? r.sessionCorr.offsets : [],
+          // a null offset is a wear with no median; the reason ships only beside one
+          ...(r.sessionCorr && r.sessionCorr.offsetsReason ? { offsetsReason: r.sessionCorr.offsetsReason } : {}),
           globalMedian: r.sessionCorr ? r.sessionCorr.globalMedian : null,
           note: 'leveling aligns each wear median to the global median (between-sensor step removal); de-drift removes the within-wear linear trend (experimental). Both reference-free, off unless enabled.'
         },
@@ -35897,6 +35979,8 @@ __exports.PulseDex = window.PulseDex;
                   qrsDurMs: f.morph.qrsDur,
                   stLevelUv: f.morph.stLevel,
                   hypoQtcRisk: f.morph.hypoQtcRisk,
+                  // null = assessed; otherwise the reason why the risk above is null
+                  hypoQtcRiskReason: f.morph.hypoQtcReason == null ? null : f.morph.hypoQtcReason,
                   nocturnalHypos: f.morph.nNocturnalHypo,
                   nadirMgdl: f.morph.minNightGlucose,
                   /* §∅ F2 — `nocturnalHypos` above counts the ECG night only. The two lines below say what
@@ -36051,6 +36135,7 @@ __exports.PulseDex = window.PulseDex;
       flatRuns = 0,
       longestMin = 0,
       from = 0;
+    // a check that did not run counted nothing: the two counts leave as null below, never as 0
     if (flatJudged)
       for (let i = 1; i <= T.length; i++) {
         if (i < T.length && V[i] === V[i - 1] && (T[i] - T[i - 1]) / 60000 <= gapMin) continue;
@@ -36073,8 +36158,8 @@ __exports.PulseDex = window.PulseDex;
       cadenceMin: cad,
       expected: cad == null ? null : Math.round(spanMin / cad) + 1,
       flatJudged: flatJudged,
-      flatReadings: flatReadings,
-      flatRuns: flatRuns,
+      flatReadings: flatJudged ? flatReadings : null,
+      flatRuns: flatJudged ? flatRuns : null,
       longestSteadyMin: flatJudged ? Math.round(longestMin) : null,
       // `detected: null` is a record the clip test could not judge, and it carries the reason
       railReason: cs.detected == null ? cs.reason || 'clip-test-not-run' : null,
@@ -36250,6 +36335,8 @@ __exports.PulseDex = window.PulseDex;
         duplicateStamps: r.duplicateStamps || null,
         ...(r.repeatedHour ? { repeatedHour: r.repeatedHour } : {}),
         ...(r.slowStepMin ? { slowStepMin: r.slowStepMin } : {}),
+        // present only when `parseCSV` assumed the day order (`_ckAssumedOrder`). Absent = none assumed, or the producer never looked.
+        ...(r.dayOrderAssumed ? { dayOrderAssumed: r.dayOrderAssumed } : {}),
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
         outOfRange: r.outOfRange || null,
         // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
@@ -36531,6 +36618,7 @@ __exports.PulseDex = window.PulseDex;
            warm-up on this road. The day-order reason and the count of stated offsets go with it. */
         declaredChanges: Array.isArray(input.declaredChanges) ? input.declaredChanges : undefined,
         dayOrderReason: input.dayOrderReason != null ? input.dayOrderReason : undefined,
+        dayOrderAssumed: input.dayOrderAssumed != null ? input.dayOrderAssumed : undefined,
         nStatedOffsets: input.nStatedOffsets != null ? input.nStatedOffsets : undefined,
         // B3 — the device's declared warm-up length, when the producer knows it
         warmupMin: input.warmupMin != null ? input.warmupMin : undefined
@@ -53079,8 +53167,49 @@ __exports.PpgDex = window.PpgDex;
       respRate: _hfNo == null ? +(peakF * 60).toFixed(1) : null,
       respRateReason: _hfNo == null ? null : peakP > 0 ? _hfNo : 'no spectral peak in the 0.15–0.4 Hz band — respiration not recoverable from this RR series',
       hfAboveNyquist: fNyq < fHi,
-      nyquistHz: +fNyq.toFixed(3)
+      nyquistHz: +fNyq.toFixed(3),
+      psd: _bandPsd(_pw, variance < RR_VAR_MIN_MS2 ? 0 : sc, fLo, df, fHi, +fNyq.toFixed(3))
     };
+  }
+  /* THE CURVE BEHIND THE BANDS. The power density of each bin, in ms² per Hz, over the bins that the
+     three bands add up. So the sum of `p` times `stepHz` is VLF + LF + HF of this transform, before
+     the bands are rounded. The scale is the one of the bands, and no second transform runs. */
+  /** @param {number[]} P power per bin @param {number} k ms²/Hz per unit of power
+      @param {number} fLo first bin, Hz @param {number} df bin step, Hz @param {number} fHi end of HF, Hz
+      @param {number} nyquistHz the beats carry nothing above it */
+  function _bandPsd(P, k, fLo, df, fHi, nyquistHz) {
+    /** @type {number[]} */
+    const p = [];
+    for (let i = 0; i < P.length && fLo + i * df < fHi; i++) p.push(P[i] * k);
+    return { fLoHz: fLo, stepHz: df, nyquistHz, p };
+  }
+  /** The curve of a night: the median and the quartiles of each bin over the scored 5-min windows.
+      One window gives its own curve and no quartiles, because it holds no spread.
+      The area under a median curve is below the median band power, as a rule, also when all windows
+      are alike. The power of one bin varies much from window to window, so its median is below its
+      mean. A band adds many bins and does not lose that part. Do not compare the two.
+      `nyquistHz` is the median limit of the windows. Above it, a real peak and a false
+      peak look the same.
+      @param {Array<{fLoHz: number, stepHz: number, nyquistHz: number, p: number[]}>} curves @param {string | null} basis */
+  function nightSpectrum(curves, basis) {
+    if (!curves.length) return null;
+    const { fLoHz, stepHz } = curves[0];
+    const sig = (v) => +v.toPrecision(4);
+    /** @type {number[]} */
+    const mid = [],
+      lo = [],
+      hi = [];
+    for (let i = 0; i < curves[0].p.length; i++) {
+      const v = curves.map((c) => c.p[i]);
+      mid.push(sig(quant(v, 0.5)));
+      lo.push(sig(quant(v, 0.25)));
+      hi.push(sig(quant(v, 0.75)));
+    }
+    const nyquistHz = quant(
+      curves.map((c) => c.nyquistHz),
+      0.5
+    );
+    return { fLoHz, stepHz, nyquistHz, psd: mid, q1: curves.length > 1 ? lo : null, q3: curves.length > 1 ? hi : null, curves: curves.length, basis };
   }
 
   /* §∅ EC-7 — THE CUMULATIVE PROFILE MUST NOT CROSS A SPLICE. `a` reaches this function with the
@@ -53506,7 +53635,7 @@ __exports.PpgDex = window.PpgDex;
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid) {
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid, psdOut) {
     winSec = winSec || 300;
     /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
        opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
@@ -53584,6 +53713,7 @@ __exports.PpgDex = window.PpgDex;
       {
         const m = mean(seg);
         const ls = lombScargle(seg, segT, 160);
+        if (psdOut && ls.psd) psdOut.push(ls.psd); // the curves stay out of the epochs, which are exported
         epochs.push({
           tMin: +(w0 / 60).toFixed(4),
           startSec: w0,
@@ -54339,9 +54469,26 @@ __exports.PpgDex = window.PpgDex;
      BEFORE beat k, so it is read at the next beat. `dropouts` holds `[from, to]` spans in seconds. `marks` is OPTIONAL and LAST:
      without it `hrSeries` is as before. The band-pass keeps the held values, so events and index do
      not move. */
+  /* ── WHICH STRETCH IS A HOLE FOR THE SURGE SEARCH (board #29918 to #29920) ─────────────────────
+     The search walks the KEPT beats, so its mask has one entry for each kept beat. `nnRes.spansGap` has
+     one entry for each beat BEFORE the confidence filter, so one removed beat moved every later hole to
+     the wrong beat. `nnSpansGap` is in the right frame and is still the wrong mask: it is 1 after each
+     single removed beat, and the search then leaves out 110 s for a hole of two seconds.
+     A hole is a stretch of more than `GAP_S` with no KEPT beat. That is each dropout, because the kept
+     beats around it are at least as far apart. It is also a long run of removed beats: the search holds
+     one interval through that run, so it cannot see a surge there, whatever the cause was. Entry 0 is
+     the stretch before the first kept beat. */
+  /** @param {ArrayLike<number>} tt @returns {Uint8Array} */
+  function surgeHoles(tt) {
+    const mask = new Uint8Array(tt.length);
+    for (let k = 0; k < tt.length; k++) if (tt[k] - (k ? tt[k - 1] : 0) > GAP_S) mask[k] = 1;
+    return mask;
+  }
+  /* `marks.span` holds the first and the last beat BEFORE the filter, in seconds. `activeSec` counts the
+     beats between those two, so the index needs them to leave out a run of removed beats at an end. */
   /** @param {any} nn @param {any} tt @param {any} [activeSec] @param {any} [spansGap]
       @param {{ corrected: ArrayLike<number>, noTrust: ArrayLike<number>,
-      dropouts?: number[][], removed?: ArrayLike<number> } | null} [marks] */
+      dropouts?: number[][], removed?: ArrayLike<number>, span?: number[], edgeSec?: number } | null} [marks] */
   function detectCVHR(nn, tt, activeSec, spansGap, marks) {
     const N = nn.length;
     /* REFUSE (§2.6). `index: 0` IS the exported `cvhrIndex`, and 0 reads as "we looked for cyclic
@@ -54388,8 +54535,11 @@ __exports.PpgDex = window.PpgDex;
          `if (times[k] - times[k-1] > GAP_S) spansGap[k] = 1`). Second `s` sits between beats j and
          j+1, so the entry that describes it is `spansGap[j + 1]`, not `spansGap[j]` — indexing the
          pre-gap beat would have marked the dropout COVERED and left the fix inert. */
-      covered[s] = spansGap && spansGap[Math.min(j + 1, N - 1)] ? 0 : 1;
+      covered[s] = spansGap && (spansGap[Math.min(j + 1, N - 1)] || (spansGap[0] && s <= tt[0])) ? 0 : 1;
     }
+    /* A second inside a real dropout. Without `marks.dropouts` each hole is one. */
+    const lost = new Uint8Array(M);
+    for (let s = 0; s < M; s++) lost[s] = (marks && marks.dropouts ? marks.dropouts.some((d) => s > d[0] && s <= d[1]) : !covered[s]) ? 1 : 0;
     let coveredSec = 0;
     for (let s = 0; s < M; s++) coveredSec += covered[s];
     /* ── §∅ · THE EXCLUSION IS THE MIRROR OF THE DECISION WINDOW ─────────────────────────────────
@@ -54557,7 +54707,18 @@ __exports.PpgDex = window.PpgDex;
        hardest on the records where the exclusion is widest. `activeSec` is beat-covered time, and
        the seconds this widen adds to the holes are beat-covered seconds beside them, so the two are
        one population and the subtraction is sound. */
-    const excludedSec = Math.max(0, contamSec - (M - coveredSec));
+    /* `activeSec` never held the seconds of a dropout, so they are not subtracted again. It DOES hold a
+       long run of removed beats: those beats are in the list that it was summed over. */
+    const span = marks && marks.span ? marks.span : null;
+    let neverActiveSec = 0;
+    for (let s = 0; s < M; s++) if (!covered[s] && (lost[s] || (span && s <= span[0]))) neverActiveSec++;
+    /* The grid ends at the last kept beat. A long run of removed beats after it was not searched. */
+    let tailSec = 0;
+    if (span && span[1] - tEnd > GAP_S) {
+      tailSec = span[1] - tEnd;
+      for (const d of (marks && marks.dropouts) || []) tailSec -= Math.max(0, Math.min(d[1], span[1]) - Math.max(d[0], tEnd));
+    }
+    const excludedSec = Math.max(0, contamSec - neverActiveSec) + Math.max(0, tailSec);
     const baseSec = activeSec > 0 ? activeSec : tEnd;
     const denomSec = Math.max(0, baseSec - excludedSec);
     /* A RECORD THE EXCLUSION SWALLOWS OWES A NAMED REFUSAL, NOT A LOW NUMBER. Measured over 350
@@ -54603,8 +54764,7 @@ __exports.PpgDex = window.PpgDex;
     const hrAbsent = [];
     const hrAbsentSec = { dropout: 0, 'untrusted-beats': 0 };
     for (let s = 0; s < M; s++) {
-      const lost = marks && marks.dropouts ? marks.dropouts.some((d) => s > d[0] && s <= d[1]) : !covered[s];
-      const why = lost ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
+      const why = lost[s] ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
       hrOut[s] = why ? null : sm[s];
       if (!why) continue;
       hrAbsentSec[why]++;
@@ -54612,6 +54772,27 @@ __exports.PpgDex = window.PpgDex;
       if (last && last.reason === why && last.to === s - 1) last.to = s;
       else hrAbsent.push({ from: s, to: s, reason: why });
     }
+    /* THE SECONDS THAT THE SEARCH LEFT OUT, as spans, so the surge lane can show them. "No surge" and
+       "not searched" look the same without them. Each span holds a hole and the seconds beside it whose
+       decision reads the hole. The cause is `dropout` where the span holds one, and `settling-edge` at the start of a cut record. A hole at the
+       end of the night has no 72 s before it: the search treats that place as the end of the record. */
+    /* The settle floor cut the start of the record, and the clock of the beats keeps running through it.
+       So a hole that ends within 10 s of the cut is the floor. A later second of the hole gives the
+       cause, because noise or a dropout can follow the cut directly (Tern #30310). */
+    const cutSec = (marks && marks.edgeSec) || 0; // absence-ok: a record with no cut start has no edge
+    const edgeTo = cutSec > 0 ? cutSec + GAP_S : -1;
+    /** @type {{ from: number, to: number, reason: string }[]} */
+    const skipped = [];
+    for (let s = 0; s < M; s++) {
+      if (!contam[s]) continue;
+      const last = skipped[skipped.length - 1];
+      if (last && last.to === s - 1) last.to = s;
+      else skipped.push({ from: s, to: s, reason: s <= edgeTo ? 'settling-edge' : 'untrusted-beats' });
+      const now = skipped[skipped.length - 1];
+      if (s > edgeTo && lost[s]) now.reason = 'dropout';
+      else if (s > edgeTo && !covered[s] && now.reason === 'settling-edge') now.reason = 'untrusted-beats';
+    }
+    if (span && span[1] - tEnd > GAP_S) skipped.push({ from: M, to: Math.floor(span[1]), reason: tailSec < span[1] - tEnd ? 'dropout' : 'untrusted-beats' });
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
        own tsc pin: an OPTIONAL property on this return blocks TypeScript's subtype reduction, so
        every refusal return above becomes a live union member and `.denomSec` stops existing. The
@@ -54627,7 +54808,8 @@ __exports.PpgDex = window.PpgDex;
       excludedSec,
       reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null,
       hrAbsent,
-      hrAbsentSec
+      hrAbsentSec,
+      skipped
     };
   }
 
@@ -56057,7 +56239,9 @@ __exports.PpgDex = window.PpgDex;
 
     prog(72, '5-min epoch engine…');
     const epochsRefused = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid);
+    /** @type {any[]} */
+    const _epPsd = [];
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, _epPsd);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -56311,6 +56495,7 @@ __exports.PpgDex = window.PpgDex;
         window: 'epochMedian5min',
         basis: 'epoch-median',
         windows: epochs.length,
+        curve: nightSpectrum(_epPsd, 'epoch-median'),
         refusedWindows: epochsRefused.length,
         bandsAbsentReason: null
       };
@@ -56365,6 +56550,7 @@ __exports.PpgDex = window.PpgDex;
       spec.window = repIdx != null ? 'representative5min' : 'wholeRecord';
       spec.basis = repIdx != null ? 'representative-window' : 'whole-record';
       spec.windows = repIdx != null ? 1 : 0;
+      spec.curve = spec.psd ? nightSpectrum([spec.psd], spec.basis) : null;
       spec.refusedWindows = epochsRefused.length;
     }
 
@@ -56462,9 +56648,15 @@ __exports.PpgDex = window.PpgDex;
 
     prog(92, 'CVHR / apnea detection…');
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
-    /* §∅ — `nnRes.spansGap` was already on hand here and simply not passed; `epochEngine` takes
-       the same mask a thousand lines up. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved });
+    /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
+      corrected: nnCorr,
+      noTrust: nnNoTrust,
+      dropouts: dropoutSpans,
+      removed: nnRemoved,
+      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined,
+      edgeSec: rec.indexBaseSec
+    });
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
@@ -56911,6 +57103,9 @@ __exports.PpgDex = window.PpgDex;
       respStats,
       // §10 names the scale, and ∅ S3 makes the name the transform that RAN (see the three arms above).
       specWindow: /** @type {any} */ (spec).window || null,
+      /* The curve for the spectrum chart (`nightSpectrum`). It is null when the bands are null, and
+         `bandsAbsentReason` names why. It is a page field: no export reads it. */
+      spectrum: _zs((spec.tp != null && /** @type {any} */ (spec).curve) || null),
       specBasis: /** @type {any} */ (spec).basis || null,
       specWindows: /** @type {any} */ (spec).windows != null ? /** @type {any} */ (spec).windows : null,
       specRefusedWindows: /** @type {any} */ (spec).refusedWindows != null ? /** @type {any} */ (spec).refusedWindows : null,
@@ -56985,7 +57180,7 @@ __exports.PpgDex = window.PpgDex;
         resSeries: cvhr.resSeries,
         denomSec: cvhr.denomSec,
         // absent on a refusal: that series is empty, so it has no second to give a cause for
-        ...(cvhrRaw.hrAbsentSec ? { hrAbsent: cvhrRaw.hrAbsent, hrAbsentSec: cvhrRaw.hrAbsentSec } : {}),
+        ...(cvhrRaw.hrAbsentSec ? { hrAbsent: cvhrRaw.hrAbsent, hrAbsentSec: cvhrRaw.hrAbsentSec, skipped: cvhrRaw.skipped } : {}),
         ...(cvhr.reason ? { reason: cvhr.reason } : {})
       },
       hrvStab,
@@ -59911,6 +60106,7 @@ __exports.PpgDex = window.PpgDex;
     mergeMultipart,
     lombScargle,
     nightBands,
+    nightSpectrum,
     nuOf,
     /* Exported so their refusal guards are directly assertable. Additive only — no existing caller
        reaches them through this surface, and the internal call sites are unchanged. */
@@ -59923,6 +60119,7 @@ __exports.PpgDex = window.PpgDex;
     ecgCaptureOrigin: _ecgCaptureOrigin, // which writer produced a file, decided from its name alone — the text of the two is identical
     attachEcgSidecars, // the one attach body for `_ECGRUNS` / `_ECGSEAMS` — the app's worker road calls it
     detectCVHR,
+    surgeHoles,
     beatHeights,
     mainWaveDirection,
     detectOriented,
