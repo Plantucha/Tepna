@@ -1014,7 +1014,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        after a dropout it is less than the time since the start. */
     const at = SCOPE.fsSource === 'assumed' ? [] : [view.start, view.start + view.span].map((n) => UI.scopeClock(SCOPE, n, span < 8));
     $('scopeReadout').innerHTML =
-      `<span>window <b>${at[0] && at[1] ? at.join(' – ') + '</b> · ' + win + ' of signal' : win + '</b>'}</span><span>span ${span < 60 ? span.toFixed(span < 8 ? 2 : 0) + ' s' : (span / 60).toFixed(1) + ' min'}</span><span>${(N / fs / 3600).toFixed(2)} h total</span>`;
+      `<span>window <b>${at[0] && at[1] ? at.join(' – ') + '</b> · ' + win + ' of signal' : win + '</b>'}</span><span>span ${span < 60 ? span.toFixed(span < 8 ? 2 : 0) + ' s' : (span / 60).toFixed(1) + ' min'}</span><span>${(N / fs / 3600).toFixed(2)} h of signal</span>`;
   }
 
   /* ∅ A GRADE OVER AN ABSENCE IS A FABRICATED JUDGEMENT. `null >= ok` and `null >= warn` are both
@@ -1246,7 +1246,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               sub:
                 r.coveragePct != null && r.coveragePct < 80
                   ? r.gapMin + ' min off-body · ' + r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's')
-                  : r.uncoveredEdgeMin + ' min of a ' + r.fileSpanMin + ' min file carry no beat',
+                  : r.uncoveredEdgeMin + ' min of a ' + _fileWord(r) + ' carry no beat',
               s: 'bad'
             }
           ]
@@ -1299,7 +1299,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       bits.push(`beats span ${r.spanMin} min but only ${r.activeMin} min is continuously covered — ${r.gapMin} min of off-body / dropout across ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}.`);
     if (r.fileCoveragePct != null && r.fileCoveragePct < 80 && r.fileSpanMin != null)
       bits.push(
-        `the file runs ${r.fileSpanMin} min and ${r.activeMin} min of it carries beats (${r.fileCoveragePct}%) — ${r.uncoveredEdgeMin} min at the edges produced no interval at all, so no gap counter saw them.`
+        `the file runs ${r.fileSpanMin} min${_cutWord(r)} and ${r.activeMin} min of it carries beats (${r.fileCoveragePct}%) — ${r.uncoveredEdgeMin} min at the edges produced no interval at all, so no gap counter saw them.`
       );
     return bits.length ? bits.join(' ') : 'coverage fell below its cut.';
   }
@@ -1308,7 +1308,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('qualityCard').innerHTML = `
     <div class="q-grid">
       <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${sc(r.analyzablePct, 90, 75)}">${pv(r.analyzablePct, '%')}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × coverage</div></div>
-      <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min beat span'}${r.fileSpanMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ` · ${r.fileSpanMin} min file, ${r.uncoveredEdgeMin} min with no beat` : ''}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
+      <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min beat span'}${r.fileSpanMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ` · ${_fileWord(r)}, ${r.uncoveredEdgeMin} min with no beat` : ''}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
       <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl" title="The interval filter's own count of corrected intervals that looked ectopic (a jump from the local median). The Ectopy card counts beats the N / PVC / PAC classifier labelled, so the two counts measure different things and are not expected to agree.">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} replaced, as a share of all found intervals${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' interval-filter ectopy' : ''}${UI.correctionCause(r) ? '<br>' + UI.correctionCause(r) : ''}</div></div>
       <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
     </div>
@@ -2685,8 +2685,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      "20 min" beside a 60-min trace. It printed `fs` the same way, with no sign that 130 Hz was a
      fallback. Both helpers return the EMPTY STRING when the node published nothing to add, so a
      clean record keeps today's text byte for byte. */
+  /* `fileSpanMin` leaves out the settling edges that the analysis cuts, so the text names them. */
+  function _cutWord(r) {
+    return r.settle && r.settle.applied ? ' (cut edges left out)' : '';
+  }
+  function _fileWord(r) {
+    return r.fileSpanMin + ' min file' + _cutWord(r);
+  }
   function _fileSpanWhy(r) {
-    return r.fileSpanMin != null && r.durMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ' of a ' + r.fileSpanMin + ' min file' : '';
+    return r.fileSpanMin != null && r.durMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ' of a ' + _fileWord(r) : '';
   }
   function _rateSrcWhy(r) {
     return r.fsSource === 'assumed' ? ' (assumed)' : '';
@@ -2733,14 +2740,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic ECG (demo)' : 'Raw ECG file', '—', '—', 'neutral', 'Single signal in — RR computed from ECG'],
       ['Tier', r.tier, '—', '—', 'neutral', tierText(r)],
-      [
-        'Duration',
-        r.durMin == null ? '—' : r.durMin,
-        'min',
-        '—',
-        'neutral',
-        r.epochs.length + ' × 5-min epochs' + (r.fileSpanMin != null ? ' · beat-covered minutes inside a ' + r.fileSpanMin + ' min file' : '')
-      ],
+      ['Duration', r.durMin == null ? '—' : r.durMin, 'min', '—', 'neutral', r.epochs.length + ' × 5-min epochs' + (r.fileSpanMin != null ? ' · beat-covered minutes inside a ' + _fileWord(r) : '')],
       [
         'Sample rate',
         _fsReadable(r.fs),
@@ -2855,8 +2855,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average NN interval'],
       ['Median RR', r.medianRR, 'ms', '—', 'neutral', '50th percentile'],
       ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '≥50', r.longRec ? 'neutral' : sdGrade(r, r.sdnn), r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
-      ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Parasympathetic HRV · ' + _rmRow.tier],
-      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), r.pnn50 == null ? 'No successive pair entered the population' : 'Beat-to-beat variability'],
+      ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Whole record · parasympathetic HRV · ' + _rmRow.tier],
+      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), r.pnn50 == null ? 'No successive pair entered the population' : 'Whole record · beat-to-beat variability'],
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
         ? [
@@ -3205,13 +3205,26 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        An undated recording now writes an EMPTY timestamp field, which is the shape PulseDex's
        handoff parser is built for — "A row with no parseable stamp yields NaN (never now())" — and
        the RR value stays the last ';'-separated field, which is what that parser reads. */
+    /* No heart gave the time across a gap, so that row stays out. The node marks the same intervals and
+       leaves them out of its own HRV. The stamp of the next row still shows the gap. */
     const lines = ['Phone timestamp;RR-interval [ms]'];
+    let cut = 0;
     for (let i = 0; i < r.nn.length; i++) {
+      if (r.nnSpansGap && r.nnSpansGap[i]) {
+        cut++;
+        continue;
+      }
       const ts = r.t0Ms != null ? new Date(r.t0Ms + r.tt[i] * 1000).toISOString().replace('Z', '') : '';
       lines.push(ts + ';' + Math.round(r.nn[i]));
     }
     dl(lines.join('\n'), 'ecgdex_computed_RR_' + (r.t0Ms != null ? new Date(r.t0Ms).toISOString().slice(0, 10) : 'undated') + '.txt', 'text/plain');
-    showOK('Computed RR exported (' + r.nn.length + ' beats) — drop this into PulseDex for precise HRV (Plan-B handoff).');
+    showOK(
+      'Computed RR exported (' +
+        (r.nn.length - cut) +
+        ' intervals' +
+        (cut ? ', without ' + cut + ' across a gap or a removed beat' : '') +
+        ') — drop this into PulseDex for precise HRV (Plan-B handoff).'
+    );
   }
   // ════════════════════════════════════════════════════════════════════════
   //  MULTI-RECORDING (§1b) — append loader · switcher · cross-night · arrayed export
@@ -3858,6 +3871,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!r) return;
     activeKey = key;
     RESULT = r;
+    $('aOK').classList.remove('show'); // the message names the recording before this one
     // `r` holds its own device files. The slots hold only a file that waits for its ECG, so a click leaves them.
     renderAll(r);
     renderRecSwitcher();

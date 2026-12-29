@@ -4912,7 +4912,7 @@
   //  duration/time heuristic cannot override it. Low-activity records keep the existing
   //  overnight / nap / short-reading classes. Decision is recorded transparently in modeWhy.
   // ════════════════════════════════════════════════════════════════════════
-  function classifyMode(durSec, t0Ms, accEx, longRec, fileSpanSec) {
+  function classifyMode(durSec, t0Ms, accEx, longRec, fileSpanSec, edgesCut) {
     const durMin = durSec == null ? null : durSec / 60;
     const _p = (x) => String(x).padStart(2, '0');
     let clockStr = '—';
@@ -4933,7 +4933,8 @@
        stated before the data — 1 min AND 5 % of the file. */
     const _fileMin = typeof fileSpanSec === 'number' && fileSpanSec > 0 ? fileSpanSec / 60 : null;
     const _edgeMin = _fileMin != null && durMin != null ? _fileMin - durMin : null;
-    const _fileWhy = _edgeMin != null && _fileMin != null && _edgeMin >= 1 && _edgeMin / _fileMin >= 0.05 ? ' — inside a ' + Math.round(_fileMin) + '-min file' : '';
+    const _fileWhy =
+      _edgeMin != null && _fileMin != null && _edgeMin >= 1 && _edgeMin / _fileMin >= 0.05 ? ' — inside a ' + Math.round(_fileMin) + '-min file' + (edgesCut ? ' (cut edges left out)' : '') : '';
 
     // ── activity evidence (all from ACC the node already computes) ──
     /* ∅ ABSENCE IS NULL. `accEx` is null whenever the record carried no usable ACC stream
@@ -6126,7 +6127,7 @@
       rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 && accExtras
         ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, _axisEndSec, epochs, stages)
         : null;
-    const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec);
+    const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec, rec.indexBaseSec > 0);
     const ambulatory = modeInfo.ambulatory;
 
     // suppress-with-reason (NOT delete): a walk is not a sleep study, but consumers must
@@ -6303,7 +6304,7 @@
        continuous stretch, so the tier still grades the usable signal — the file is what carries
        less than the grade describes, and the grade says so rather than hiding it. */
     if (edgeMaterial && durMin != null && fileSpanSec != null && uncoveredEdgeSec != null) {
-      tierMsg += ` · ⚠ graded over ${durMin.toFixed(0)} min of beats inside a ${(fileSpanSec / 60).toFixed(0)}-min file — ${(uncoveredEdgeSec / 60).toFixed(0)} min of it carry no beat, so this tier describes the usable signal and not the recording`;
+      tierMsg += ` · ⚠ graded over ${durMin.toFixed(0)} min of beats inside a ${(fileSpanSec / 60).toFixed(0)}-min file${rec.indexBaseSec > 0 ? ' (cut edges left out)' : ''} — ${(uncoveredEdgeSec / 60).toFixed(0)} min of it carry no beat, so this tier describes the usable signal and not the recording`;
     }
 
     prog(100, 'Done');
@@ -8792,6 +8793,19 @@
       windowsNoFeature: _rr.windowsNoFeature == null ? null : _rr.windowsNoFeature
     };
   }
+  /* The 5-min windows that the epoch engine refused, each with its reason. The export of the page and
+     the node-export both write this list. No refused window gives no key. */
+  /** @param {any} r @returns {any} */
+  function epochsRefusedKeys(r) {
+    if (!Array.isArray(r.epochsRefused) || !r.epochsRefused.length) return {};
+    return {
+      epochsRefused: r.epochsRefused.map(function (/** @type {any} */ e) {
+        const row = { tMin: e.tMin, n: e.n, reason: e.reason };
+        if (e.sqi != null) Object.assign(row, { sqi: e.sqi });
+        return row;
+      })
+    };
+  }
   function ecgBuildSummaryExport(r, opts) {
     opts = opts || {};
     const p = r.profile || {};
@@ -8862,6 +8876,7 @@
         ...filePartsKeys(r),
         beats: r.nBeats,
         epochs5min: r.epochs.length,
+        ...epochsRefusedKeys(r),
         longRecording: r.longRec,
         timing: ecgTimingBlock(r) // the SAME block the node-export writes — see `ecgTimingBlock`
       },
@@ -8899,7 +8914,7 @@
            is the division that would show a file edge carrying no beat; `coveragePct` divides by the
            beat span. Each number names its own divisor now. */
         coverageNote:
-          'analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. Stray beats after strap-off do not inflate either one.'
+          'analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. When edgeSettle.applied is true, fileSpanMin leaves out the cut edges at the start and at the end of the file. Stray beats after strap-off do not inflate either one.'
       },
       hrv: {
         /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
@@ -8932,6 +8947,7 @@
           wholeRecordHR: r.hr,
           wholeRecordSDNN: r.sdnn,
           wholeRecordRMSSD: r.rmssd,
+          wholeRecordPNN50: r.pnn50 ?? null,
           amo50: _geom.amo50,
           mode: _geom.mode,
           mxDMn: _geom.mxDMn,
@@ -8939,7 +8955,7 @@
           geometricNote:
             'Baevsky-SI inputs (Brennan/Welltory convention): amo50 = amplitude of the modal RR (%), mode = modal RR (ms), mxDMn = RR variation range (SECONDS). Same values as the ⬇ HRVDex CSV columns; null when the NN series is empty.',
           windowNote:
-            'sdnn/rmssd/pnn50 here are DISPLAY values = representative 5-min epoch median on overnight recordings (short recs: whole-record). For CROSS-NODE comparison use wholeRecordSDNN/wholeRecordRMSSD (whole-record) or sdnnIndex (mean of per-5-min SDNN).'
+            'sdnn/rmssd/pnn50 here are DISPLAY values = representative 5-min epoch median on overnight recordings (short recs: whole-record). For CROSS-NODE comparison use wholeRecordSDNN/wholeRecordRMSSD/wholeRecordPNN50 (whole-record) or sdnnIndex (mean of per-5-min SDNN).'
         },
         poincare: {
           sd1: r.sd1,
@@ -13517,12 +13533,7 @@
        floor; the `low-sqi` row carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
        fixtures keep today's bytes. A consumer counting `timeseries.epochs` against the span now has
        the holes named rather than inferred. */
-    if (Array.isArray(r.epochsRefused) && r.epochsRefused.length)
-      out.recording.epochsRefused = r.epochsRefused.map(function (e) {
-        const row = { tMin: e.tMin, n: e.n, reason: e.reason };
-        if (e.sqi != null) Object.assign(row, { sqi: e.sqi });
-        return row;
-      });
+    Object.assign(out.recording, epochsRefusedKeys(r));
     if (r.deviceRR && r.deviceRR.length) {
       /* AN OUTPUT COMPUTED OVER ABSENT INPUT REPORTS THE ABSENCE (§∅). The self train handed to the
          cross-check excludes the intervals `analyze` marked as straddling a dropout — the same

@@ -90568,6 +90568,35 @@
         /BEAT span/.test(exH.quality.coverageNote) && /fileCoveragePct/.test(exH.quality.coverageNote),
         exH.quality.coverageNote.slice(0, 80)
       );
+      T.ok('A1 export · the note says that the cut edges are not in the file length', /When edgeSettle\.applied is true, fileSpanMin leaves out/.test(exH.quality.coverageNote));
+
+      // ── the page export names each refused window, with the words of the node-export (Tern #31321) ─
+      T.ok('ANTI-VACUITY · the head plant has refused windows', rH.epochsRefused.length > 0, String(rH.epochsRefused.length));
+      T.eq('the page export counts each refused window', (exH.recording.epochsRefused || []).length, rH.epochsRefused.length);
+      T.ok(
+        '…each with its time and its reason',
+        (exH.recording.epochsRefused || []).every(function (e) {
+          return Number.isFinite(e.tMin) && typeof e.reason === 'string' && e.reason.length > 0;
+        }),
+        JSON.stringify((exH.recording.epochsRefused || [])[0])
+      );
+      T.eq('…and the two exports write one list', JSON.stringify(exH.recording.epochsRefused), JSON.stringify(D.buildNodeExport(rH).recording.epochsRefused));
+      T.ok('CONTROL · a recording with no refused window has no such key', !('epochsRefused' in D.buildSummaryExport(Object.assign({}, rC, { epochsRefused: [] })).recording));
+      T.eq('the page export has the pNN50 of the whole record', D.buildSummaryExport(rC).hrv.time.wholeRecordPNN50, rC.pnn50);
+      T.eq('…and an absent one is null', D.buildSummaryExport(Object.assign({}, rC, { pnn50: undefined })).hrv.time.wholeRecordPNN50, null);
+      T.ok(
+        'the mode sentence names the cut edges only when there is a cut',
+        /-min file \(cut edges left out\)/.test(D.classifyMode(600, null, null, false, 1200, true).modeWhy) && /-min file$/.test(D.classifyMode(600, null, null, false, 1200).modeWhy),
+        D.classifyMode(600, null, null, false, 1200, true).modeWhy
+      );
+      var rS = D.analyzeSettled(head);
+      T.ok('ANTI-VACUITY · the settled analysis cut the edges of the head plant', !!rS && rS.settle.applied === true && rS.fileSpanMin < 20, String(rS && rS.fileSpanMin));
+      T.ok(
+        'the mode sentence and the tier note of a settled analysis both name the cut edges',
+        /cut edges left out/.test(rS.modeWhy) && /cut edges left out/.test(rS.tierMsg),
+        rS.modeWhy + ' / ' + rS.tierMsg
+      );
+      T.ok('CONTROL · the analysis with no cut names none', !/cut edges/.test(rH.modeWhy + rH.tierMsg));
       T.ok('A1 export · the tier note reaches the consumer that reads `recording` alone', /carry no beat/.test(exH.recording.tierNote), String(exH.recording.tierNote).slice(-110));
 
       // ── A2 · where the published rate came from ──────────────────────────────────────────────
@@ -126328,6 +126357,59 @@
       };
       T.eq('CONTROL · a dated recording stamps each RR row', rrText(t0), '2026-11-01T22:30:06.000;1000 | 2026-11-01T22:30:07.000;990');
       T.eq('each RR row of an undated recording has an empty stamp', rrText(null), ';1000 | ;990');
+
+      /* THE TIME ACROSS A GAP IS NO INTERVAL. The file held it as one row, and the page left it out of its HRV. */
+      var said = '';
+      var rrGap = function (mask) {
+        var got = null;
+        new Function('RESULT', 'dl', 'showOK', rr + 'exportRR();')(
+          { t0Ms: t0, nn: [1000, 21083, 990], tt: [1, 22.083, 23.073], nnSpansGap: mask },
+          function (text) {
+            got = text;
+          },
+          function (m) {
+            said = m;
+          }
+        );
+        return got.split('\n').slice(1).join(' | ');
+      };
+      T.eq('CONTROL · with no marked interval, each of the three rows is in the file', rrGap([0, 0, 0]), '2026-11-01T22:30:06.000;1000 | 2026-11-01T22:30:27.083;21083 | 2026-11-01T22:30:28.073;990');
+      T.ok('CONTROL · …and the message counts three and names no gap', /\(3 intervals\)/.test(said), said);
+      T.eq('the row across a gap stays out, and the next stamp still shows the gap', rrGap([0, 1, 0]), '2026-11-01T22:30:06.000;1000 | 2026-11-01T22:30:28.073;990');
+      T.ok('…and the message states both counts', /\(2 intervals, without 1 across a gap or a removed beat\)/.test(said), said);
+    });
+
+    /* The page and its exports use the same words (Tern #31321). */
+    group('ECGDex page against export — the message, the file length and the CSV notes', 'ecgdex-app · export words', function (T) {
+      var src = String((env.sources || {})['ecgdex-app.js'] || '');
+      var cut = function (name) {
+        var m = src.match(new RegExp('\\n  function ' + name + '\\([^]*?\\n  }\\n'));
+        return m ? m[0] : '';
+      };
+      var sel = cut('selectRecording'),
+        words = cut('_cutWord') + cut('_fileWord') + cut('_fileSpanWhy');
+      T.ok('ANTI-VACUITY · the functions were cut from ecgdex-app.js', sel.length > 100 && words.length > 200, sel.length + ' / ' + words.length);
+      if (!sel || !words) return;
+      var log = [];
+      new Function(
+        'log',
+        'var allRecordings = { b: { id: 2 } }, activeKey = "a", RESULT = null;' +
+          'var $ = function (id) { return { classList: { remove: function (c) { log.push(id + " " + c); } } }; };' +
+          'var renderAll = function (r) { log.push("draw " + r.id); }, renderRecSwitcher = function () {}, renderCrossNight = function () {};' +
+          sel +
+          'selectRecording("none"); selectRecording("b");'
+      )(log);
+      T.eq('another night takes the old message away before it draws', log.join(' | '), 'aOK show | draw 2');
+      var why = new Function(words + 'return _fileSpanWhy;')();
+      var rec = function (settle) {
+        return { fileSpanMin: 435.1, durMin: 400, uncoveredEdgeMin: 30, settle: settle };
+      };
+      T.eq('a file with cut edges says that they are left out', why(rec({ applied: true })), ' of a 435.1 min file (cut edges left out)');
+      T.eq('CONTROL · a file with no cut keeps its text', why(rec({ applied: false })) + why(rec(null)), ' of a 435.1 min file of a 435.1 min file');
+      T.eq('no place on the page names the file length without the shared words', (src.match(/fileSpanMin \+ ' min file'|fileSpanMin} min file/g) || []).length, 1);
+      T.ok('the CSV note of rMSSD names the whole record', /\['rMSSD', r\.rmssd[^\n]*'Whole record · /.test(src));
+      T.ok('the CSV note of pNN50 names the whole record', /\['pNN50', r\.pnn50[^\n]*'Whole record · /.test(src));
+      T.ok('the ECG strip counts hours of signal', src.indexOf('} h of signal</span>') > 0 && src.indexOf(' h total</span>') < 0);
     });
 
     /* ════ MUTATION-KILL · the REAL survivors of the 2026-11-30 OxyDex render sweep ═══════════════
@@ -137665,7 +137747,7 @@
             who = age ? ' (age entered)' : ' (no age)';
           T.eq('page at 300 ms · no place has a colour' + who, pg.colour, ['--text3', 'neutral', 'neutral', 'neutral']);
           T.eq('page at 300 ms · each place keeps the value' + who, pg.value, ['300 ms', '300 ms', '300']);
-          T.eq('page at 300 ms · each place names the limit' + who, pg.note, [why250, why250, 'Parasympathetic HRV · ' + why250, 'Natural log of rMSSD · ' + why250]);
+          T.eq('page at 300 ms · each place names the limit' + who, pg.note, [why250, why250, 'Whole record · parasympathetic HRV · ' + why250, 'Natural log of rMSSD · ' + why250]);
           T.eq('page at 300 ms · the badge stays in each place' + who, pg.badge, [true, true, true]);
         });
         T.eq('CONTROL · page at 45 ms with an age has one colour in all four places', rmPage(45, true).colour, ['--status-ok', 'ok', 'ok', 'ok']);
