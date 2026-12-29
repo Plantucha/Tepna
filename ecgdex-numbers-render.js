@@ -319,7 +319,7 @@
   function printOn() {
     const line = $('gangPaper');
     if (line) {
-      line.textContent = paperLine(Number($('gangCount').textContent) || 0);
+      line.textContent = paperLine(Number($('gangCount').textContent));
       line.hidden = !line.textContent;
     }
     mine = Object.fromEntries(Object.keys(BLANK).map((id) => [id, $(id).value]));
