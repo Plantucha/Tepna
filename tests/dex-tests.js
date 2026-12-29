@@ -110424,7 +110424,8 @@
               return { acc: acc, accFs: 26 };
             },
             axisEndSec: ECG.axisEndSec,
-            fsReadable: String
+            fsReadable: String,
+            accMount: ECG.accMount
           },
           setLoad: function (k, m) {
             w.card[k] = m;
@@ -111154,7 +111155,8 @@
               },
               fsReadable: function (v) {
                 return String(v);
-              }
+              },
+              accMount: env.ECGDSP.accMount
             },
             function (m) {
               said.push(m);
