@@ -78546,7 +78546,7 @@
            argument", which is what F3 actually asserts. A guard that tests spelling fails on every
            correct change that passes near it. */
         T.ok('analyze() calls detectCVHR with nnRes.activeSec — the same seconds durSec is built from', /detectCVHR\(nn,\s*tt,\s*nnRes\.activeSec\s*[,)]/.test(src));
-        T.ok('…and hands it nnRes.spansGap, the mask epochEngine already takes', /detectCVHR\(nn,\s*tt,\s*nnRes\.activeSec,\s*nnRes\.spansGap\s*[,)]/.test(src));
+        T.ok('…and hands it a mask in the frame of the kept beats, never nnRes.spansGap', /detectCVHR\(nn,\s*tt,\s*nnRes\.activeSec,\s*surgeHoles\(tt\)\s*[,)]/.test(src));
         T.ok('the export attaches apnea.cvhrHours from cvhr.denomSec, only when the index was computed', /out\.apnea\.cvhrIndex\s*!=\s*null[^\n]*denomSec\s*>\s*0[^\n]*cvhrHours\s*=/.test(src));
       } else T.skip('ecgdex-dsp.js source in env.sources', 'not available in this runner');
       /* End-to-end through analyze() on the real synthetic. NOTE the geometry: a `rec.gaps` entry is
@@ -78557,7 +78557,9 @@
       if (typeof D.analyze === 'function' && typeof D.genSynthetic === 'function') {
         var rec = D.genSynthetic({ durSec: 3 * HOUR });
         var rB = D.analyze(rec, function () {});
-        var mid = Math.floor(rec.int16.length / 2);
+        /* The fold stands far from the noise of this record. That noise is a hole too, and two holes
+           side by side share a part of their mirror windows. */
+        var mid = Math.floor(rec.int16.length * 0.4);
         var rG = D.analyze(Object.assign({}, rec, { gaps: [{ idx: mid, ms: 1.5 * HOUR * 1000 }] }), function () {});
         var spanG = rG.tt && rG.tt[rG.tt.length - 1];
         var spanB = rB.tt && rB.tt[rB.tt.length - 1];
@@ -78598,14 +78600,16 @@
           var xB = build(rB, { rich: true }) || {};
           var xG = build(rG, { rich: true }) || {};
           var xPlain = build(rG, {}) || {};
+          /* The record holds noise, and the search leaves that out (Tern #29919). The hours are 2.83 and
+             2.82 of 3 for that reason, so the floor is 2.75. */
           T.ok(
             'export · apnea.cvhrHours REACHES the rich export on a long night (≈ 3 observed hours)',
-            xB.apnea && xB.apnea.cvhrHours > 2.8 && xB.apnea.cvhrHours <= 3.05,
+            xB.apnea && xB.apnea.cvhrHours > 2.75 && xB.apnea.cvhrHours <= 3.05,
             'cvhrHours ' + (xB.apnea && xB.apnea.cvhrHours)
           );
           T.ok(
             'export · …and still reads the OBSERVED ≈ 3 h on the gap night whose span is 4.5 h',
-            xG.apnea && xG.apnea.cvhrHours > 2.8 && xG.apnea.cvhrHours <= 3.05,
+            xG.apnea && xG.apnea.cvhrHours > 2.75 && xG.apnea.cvhrHours <= 3.05,
             'cvhrHours ' + (xG.apnea && xG.apnea.cvhrHours)
           );
           T.ok(
@@ -131556,6 +131560,207 @@
        `epochMedian5min`. Morphology took the gap mask and nothing else, so a median beat and a QTc
        window were built over samples the device never measured. One 91-min record carries all four
        arms, and only the blanking runs differ between them. */
+    group('ECGDex publishes the curve of its frequency spectrum, on the scale of its bands', 'ecgdex-dsp · lombScargle · epochEngine · nightSpectrum · §∅', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      if (!E || typeof E.analyze !== 'function' || typeof E.nightSpectrum !== 'function') {
+        T.skip('ECGDSP.analyze + nightSpectrum available', 'not loaded');
+        return;
+      }
+      var beats = function (n, hz, amp) {
+        var nn = [],
+          tt = [],
+          t = 0;
+        for (var i = 0; i < n; i++) {
+          var v = 900 + amp * Math.sin(2 * Math.PI * hz * t) + (amp ? 12 * Math.sin(2 * Math.PI * 0.27 * t) : 0);
+          t += v / 1000;
+          nn.push(v);
+          tt.push(t);
+        }
+        return { nn: nn, tt: tt };
+      };
+      var area = function (c) {
+        return (
+          c.p.reduce(function (s, v) {
+            return s + v;
+          }, 0) * c.stepHz
+        );
+      };
+
+      // ── one transform ──
+      [160, 300].forEach(function (nf) {
+        var b = beats(330, 0.1, 40),
+          ls = E.lombScargle(b.nn, b.tt, nf),
+          c = ls.psd;
+        T.ok('at ' + nf + ' bins the area of the curve is VLF + LF + HF', ls.tp > 500 && Math.abs(area(c) - ls.tp) <= 1.5, area(c).toFixed(2) + ' against ' + ls.tp);
+        var k = c.p.indexOf(Math.max.apply(null, c.p));
+        T.ok('at ' + nf + ' bins the top of the curve is at the 0.1 Hz tone', Math.abs(c.fLoHz + k * c.stepHz - 0.1) <= c.stepHz, c.fLoHz + k * c.stepHz);
+        var end = c.fLoHz + (c.p.length - 1) * c.stepHz;
+        T.ok('at ' + nf + ' bins the curve starts at 0.003 Hz and stops below 0.4 Hz', c.fLoHz === 0.003 && end < 0.4 && end + 2 * c.stepHz >= 0.4, c.fLoHz + ' to ' + end);
+      });
+      var fb = beats(330, 0.1, 0),
+        fl = E.lombScargle(fb.nn, fb.tt, 160);
+      T.ok(
+        'a series with no change of interval has a curve of zeros, as its bands are zero',
+        fl.tp === 0 &&
+          fl.psd.p.length > 100 &&
+          fl.psd.p.every(function (v) {
+            return v === 0;
+          }),
+        fl.tp
+      );
+      var rn = fb.nn.map(function (v, k) {
+          return v + 5e-4 * Math.sin(2 * Math.PI * 0.1 * fb.tt[k]);
+        }),
+        rs = E.lombScargle(rn, fb.tt, 160);
+      T.ok(
+        'a residue below the floor of the bands gives a curve of zeros too',
+        rs.tp === 0 &&
+          rn[0] !== rn[3] &&
+          rs.psd.p.every(function (v) {
+            return v === 0;
+          }),
+        JSON.stringify([rs.tp, Math.max.apply(null, rs.psd.p)])
+      );
+      var few = beats(11, 0.1, 40),
+        no = E.lombScargle(few.nn, few.tt, 160);
+      T.ok('eleven intervals have no bands and no curve', no.tp === null && no.psd == null, JSON.stringify(no.psd));
+
+      // ── the curve of several windows ──
+      var mk = function (p) {
+        return { fLoHz: 0.003, stepHz: 0.01, nyquistHz: p[0] / 10, p: p };
+      };
+      T.eq(
+        'each bin takes its own median and quartiles',
+        JSON.stringify(E.nightSpectrum([mk([1, 50]), mk([5, 10]), mk([3, 30]), mk([9, 20]), mk([7, 40])], 'epoch-median')),
+        '{"fLoHz":0.003,"stepHz":0.01,"nyquistHz":0.5,"psd":[5,30],"q1":[3,20],"q3":[7,40],"curves":5,"basis":"epoch-median"}'
+      );
+      var one = E.nightSpectrum([mk([1, 50])], 'epoch-median');
+      T.eq('one window gives its own curve and no quartiles', JSON.stringify([one.psd, one.q1, one.q3, one.curves]), '[[1,50],null,null,1]');
+      T.eq('no window gives no curve', E.nightSpectrum([], 'epoch-median'), null);
+
+      // ── noise: the median curve holds less than the bands ──
+      var seed = 20261228,
+        rnd = function () {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        },
+        wins = [];
+      for (var w = 0; w < 41; w++) {
+        var nn = [],
+          tt = [],
+          t = 0;
+        for (var i = 0; i < 330; i++) {
+          var v = 900 + 40 * (rnd() + rnd() + rnd() + rnd() - 2);
+          t += v / 1000;
+          nn.push(v);
+          tt.push(t);
+        }
+        wins.push(E.lombScargle(nn, tt, 160));
+      }
+      var nc = E.nightSpectrum(
+          wins.map(function (x) {
+            return x.psd;
+          }),
+          'epoch-median'
+        ),
+        ntp = wins
+          .map(function (x) {
+            return x.tp;
+          })
+          .sort(function (a, b) {
+            return a - b;
+          })[20],
+        share = area({ p: nc.psd, stepHz: nc.stepHz }) / ntp;
+      T.ok('over windows of noise the area of the median curve is clearly below the total power', share > 0.5 && share < 0.85, share.toFixed(3));
+
+      // ── the limit of the beats ──
+      var slow = [],
+        st = [],
+        sx = 0;
+      for (var j = 0; j < 210; j++) {
+        var sv = 1400 + 40 * Math.sin(2 * Math.PI * 0.1 * sx);
+        sx += sv / 1000;
+        slow.push(sv);
+        st.push(sx);
+      }
+      var sl = E.lombScargle(slow, st, 160);
+      T.ok(
+        'a slow heart names the limit of its curve, below the end of HF',
+        sl.psd.nyquistHz === sl.nyquistHz && Math.abs(sl.psd.nyquistHz - 0.357) <= 0.002 && E.nightSpectrum([sl.psd], 'x').nyquistHz === sl.nyquistHz,
+        sl.psd.nyquistHz
+      );
+
+      // ── the record ──
+      var FS = 100,
+        T0 = Date.UTC(2026, 6, 31, 0, 0, 0),
+        L = E.genSynthetic({ durSec: 91 * 60, fs: FS, scenario: 'overnight' }),
+        N = L.int16.length,
+        run = function (spans) {
+          return E.analyze({ int16: L.int16, fs: FS, source: 'synthetic', t0Ms: T0, blankingSpans: spans });
+        };
+      var long = run(undefined),
+        sp = long.spectrum;
+      T.eq('a long record names the count of its windows and its basis', JSON.stringify([sp && sp.curves, sp && sp.basis]), JSON.stringify([long.specWindows, long.specBasis]));
+      T.ok('and the count is over one', long.specWindows > 1, long.specWindows);
+      T.ok(
+        'each bin has its quartiles in order, and some bin has a spread',
+        sp.psd.every(function (v, i) {
+          return sp.q1[i] <= v && v <= sp.q3[i];
+        }) &&
+          sp.psd.some(function (v, i) {
+            return sp.q1[i] < sp.q3[i];
+          }),
+        sp.psd.length + ' bins'
+      );
+      T.ok(
+        'no epoch carries a curve',
+        long.epochs.every(function (e) {
+          return !('psd' in e);
+        }),
+        long.epochs.length
+      );
+      var k0 = Math.round(40 * 60 * FS),
+        k1 = Math.round(45 * 60 * FS),
+        solo = run([
+          { first: 0, n: k0, value: 0 },
+          { first: k1, n: N - k1, value: 0 }
+        ]);
+      T.ok(
+        'a night of one scored window shows that window: its area is the total power, and it has no quartiles',
+        solo.specWindows === 1 && solo.spectrum.curves === 1 && solo.spectrum.q1 === null && Math.abs(area({ p: solo.spectrum.psd, stepHz: solo.spectrum.stepHz }) - solo.tp) <= 1.5 + solo.tp * 0.001,
+        solo.tp
+      );
+      var none = run([{ first: 0, n: N, value: 0 }]);
+      T.ok('a long record with no scored window has no curve, and a reason', none.spectrum === null && none.tp === null && !!none.bandsAbsentReason, none.bandsAbsentReason);
+
+      var short = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261228 })),
+        s1 = short.spectrum;
+      T.ok(
+        'a short record shows its one whole transform under its own basis',
+        s1 && s1.curves === 1 && s1.q1 === null && s1.basis === short.specBasis && Math.abs(area({ p: s1.psd, stepHz: s1.stepHz }) - short.tp) <= 1.5 + short.tp * 0.001,
+        JSON.stringify([short.specBasis, short.tp])
+      );
+      var cut = E.genSynthetic({ durSec: 120, seed: 20261225 });
+      cut.clockResyncs = E.analyze(E.genSynthetic({ durSec: 120, seed: 20261225 })).stageBeats.t.map(function (v) {
+        return { idx: Math.round(v * cut.fs) };
+      });
+      var c1 = E.analyze(cut);
+      T.eq('a clock seam on each beat leaves no curve, by the name of the seam', JSON.stringify([c1.spectrum, c1.tp, c1.bandsAbsentReason]), '[null,null,"clock-seam"]');
+
+      // ── the export ──
+      var ex = E.buildNodeExport(short, {}),
+        bare = {};
+      Object.keys(short).forEach(function (k) {
+        if (k !== 'spectrum') bare[k] = short[k];
+      });
+      var strip = function (o) {
+        return JSON.stringify(o, function (k, v) {
+          return /^(generated|exportedAt|createdAt)/.test(k) ? undefined : v;
+        });
+      };
+      T.eq('the export is the same with the curve and without it', strip(ex) === strip(E.buildNodeExport(bare, {})) && !/"stepHz"/.test(strip(ex)), true);
+    });
+
     group(
       'ECGDex the spectrum names its own basis and population, and a blanking run leaves the median beat (EQ-2, Tern batch 194 S3 · 186 F2)',
       'ecgdex-dsp · ecgdex-morph · ecgdex-app · absence · §∅',
@@ -161196,7 +161401,7 @@
          index, its event count and the HOURS the index divides by — and neither retired field. The
          fixture pinned the first two and nothing pinned the absence of the other two, so the block
          read correct only because a current ECGDex export happens to carry no such key. */
-      T.eq('…with the hours the index divides by, carried from ECGDex', shipped.ecgApnea.cvhrHours, 1.88);
+      T.eq('…with the hours the index divides by, carried from ECGDex', shipped.ecgApnea.cvhrHours, 1.87);
       T.ok('the retired estimatedAHI is not even a key on the screen (§10)', !('estimatedAHI' in shipped.ecgApnea), 'ecgApnea = ' + JSON.stringify(shipped.ecgApnea));
       T.ok('…nor is the retired riskCategory', !('riskCategory' in shipped.ecgApnea), 'ecgApnea = ' + JSON.stringify(shipped.ecgApnea));
 
@@ -228123,6 +228328,182 @@
       T.eq('a flat start of 30 s is absent as a dropout', absentIn(flat, 0, 30) + ' · ' + JSON.stringify(flat.hrAbsent && flat.hrAbsent[0]), '30 · {"from":0,"to":30,"reason":"dropout"}');
       var mixed = night({ noise: [200, 260], gap: [262, 290] });
       T.ok('noise beside a dropout: the count has both causes', !!mixed.hrAbsentSec && mixed.hrAbsentSec.dropout >= 20 && mixed.hrAbsentSec['untrusted-beats'] >= 55, causes(mixed));
+      // the call in `analyze` gives the surge search the holes of the KEPT beats
+      var over = function (c, from, to) {
+        return (c.skipped || []).filter(function (h) {
+          return h.from <= from && h.to >= to;
+        });
+      };
+      T.eq('a clean recording leaves out no second of the surge search', JSON.stringify(clean.skipped), '[]');
+      T.eq('60 s of noise is a hole for the surge search, and the result names its cause', (over(noise, 200, 259)[0] || {}).reason, 'untrusted-beats');
+      T.eq('a flat start of 30 s is a hole for it, as a dropout', (over(flat, 0, 29)[0] || {}).reason, 'dropout');
+      T.eq('noise beside a dropout is one hole, and the dropout names it', (over(mixed, 200, 289)[0] || {}).reason, 'dropout');
+      var late = night({ hz: 50, noise: [300, 420] });
+      T.eq('noise at the end is a hole for it', (over(late, 310, 415)[0] || {}).reason, 'untrusted-beats');
+      T.ok('…and its seconds leave the hours of the index', late.denomSec > 150 && late.denomSec < 320, late.denomSec);
+    });
+
+    group('ECGDex surge search — its holes are the stretches of more than 10 s with no KEPT beat (Tern #29919)', 'ecgdex-dsp · detectCVHR · surgeHoles · ∅', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.surgeHoles === 'function')) {
+        T.ok('ECGDSP.surgeHoles is available', false);
+        return;
+      }
+      var HOLE = [5000, 5300];
+      /* Three hours of beats, and the rate goes up and down once in 40 s. `o.hole` stops the beats for
+         300 s. `o.every` and `o.drop` name the beats that the confidence filter removes. */
+      var night = function (o) {
+        var t = o.lead || 0,
+          last = -1,
+          act = 0,
+          prev = null,
+          i = 0,
+          x = { nn: [], tt: [], raw: [], splice: [], drops: [], act: 0, span: null };
+        while (t < 10800) {
+          var d = 60 / (60 + 10 * Math.sin((2 * Math.PI * t) / 40)),
+            gap = !!o.hole && t < HOLE[0] && t + d >= HOLE[0];
+          t += d + (gap ? HOLE[1] - HOLE[0] : 0);
+          x.raw.push(gap ? 1 : 0);
+          if (gap) x.drops.push([prev, t]);
+          else if (prev != null) act += t - prev;
+          if (!x.span) x.span = [t, t];
+          x.span[1] = t;
+          if (!((o.every && i % o.every === 7) || (o.drop && o.drop(t, gap)))) {
+            x.nn.push(d * 1000);
+            x.tt.push(t);
+            x.splice.push(x.nn.length > 1 && (gap || i !== last + 1) ? 1 : 0);
+            last = i;
+          }
+          prev = t;
+          i++;
+        }
+        x.act = act;
+        return x;
+      };
+      var search = function (x, mask, edgeSec) {
+        var zero = x.nn.map(function () {
+          return 0;
+        });
+        return D.detectCVHR(x.nn, x.tt, x.act, mask || D.surgeHoles(x.tt), { corrected: zero, noTrust: zero, dropouts: x.drops, span: x.span, edgeSec: edgeSec });
+      };
+      var nearHole = function (r) {
+        return r.events.filter(function (e) {
+          return e.sec >= HOLE[0] - 72 && e.sec <= HOLE[1] + 37;
+        }).length;
+      };
+      var spans = function (r) {
+        return r.skipped
+          .map(function (h) {
+            return h.from + '-' + h.to + ' ' + h.reason;
+          })
+          .join();
+      };
+      var whole = search(night({}));
+      T.eq('CONTROL · no hole and no removed beat: 270 surges, 90 in an hour', whole.events.length + ' · ' + whole.index + ' · ' + spans(whole), '270 · 90 · ');
+
+      // the four rows of the table in #29919
+      var few = night({ every: 300 }),
+        many = night({ every: 100 }),
+        hole = night({ hole: true }),
+        both = night({ hole: true, every: 300 });
+      T.eq('ROW 1 · no hole, 1 of 300 beats removed: each surge stays', search(few).events.length + ' · ' + search(few).index, '270 · 90');
+      T.eq('ROW 2 · no hole, 1 of 100 beats removed: each surge stays', search(many).events.length + ' · ' + search(many).index, '270 · 90');
+      T.eq('ROW 2 · ANTI-VACUITY · a mask that is 1 at each removed beat leaves no index', search(many, many.splice).index, null);
+      T.eq('ROW 3 · a hole of 300 s, no beat removed', search(hole).events.length + ' · ' + nearHole(search(hole)) + ' · ' + spans(search(hole)), '260 · 0 · 4928-5337 dropout');
+      T.eq(
+        'ROW 4 · a hole of 300 s, 1 of 300 beats removed: no surge close to the hole',
+        search(both).events.length + ' · ' + nearHole(search(both)) + ' · ' + spans(search(both)),
+        '260 · 0 · 4928-5337 dropout'
+      );
+      T.ok('ROW 4 · ANTI-VACUITY · the mask of all beats counts surges close to the hole', nearHole(search(both, both.raw)) > 0, nearHole(search(both, both.raw)));
+
+      // the filter can remove the first beat after a hole, and the hole stays
+      var first = search(
+        night({
+          hole: true,
+          drop: function (t, gap) {
+            return gap;
+          }
+        })
+      );
+      T.eq('the first beat after the hole is removed: the hole stays', first.events.length + ' · ' + nearHole(first), '260 · 0');
+
+      // a long run of removed beats is a hole, and its seconds leave the hours of the index
+      var cut = function (from, to) {
+        return search(
+          night({
+            drop: function (t) {
+              return t > from && t < to;
+            }
+          })
+        );
+      };
+      var run = cut(5000, 5300);
+      T.eq('300 s of removed beats are a hole, and the beats are the cause', run.events.length + ' · ' + spans(run), '260 · 4928-5337 untrusted-beats');
+      T.ok('…and the index does not count those seconds as searched', Math.abs(run.index - whole.index) <= 0.2, run.index);
+      T.ok('…so its hours are those of the night with a dropout', Math.abs(run.denomSec - search(hole).denomSec) <= 2, run.denomSec);
+      var start = cut(-1, 600),
+        end = cut(10200, 10801);
+      T.eq('600 s of removed beats at the start are a hole', spans(start), '0-637 untrusted-beats');
+      T.ok('…and the index leaves them out', Math.abs(start.index - whole.index) <= 0.5, start.index);
+      T.eq('600 s of removed beats at the end are a hole', spans(end), '10199-10800 untrusted-beats');
+      T.ok('…and the index leaves them out too', Math.abs(end.index - whole.index) <= 0.5, end.index);
+
+      /* The first beat comes some seconds after the start, and the filter removes the first ten minutes.
+         `activeSec` starts at that first beat, so the seconds before it leave the hours no second time. */
+      var lead = night({
+        lead: 8,
+        drop: function (t) {
+          return t < 600;
+        }
+      });
+      T.ok('ANTI-VACUITY · the first beat comes between 8 s and 10 s', lead.span[0] > 8 && lead.span[0] < 10, lead.span[0]);
+      T.ok('the seconds before the first beat are not subtracted a second time', Math.abs(search(lead).denomSec - (lead.span[1] - 638)) <= 2, search(lead).denomSec + ' of ' + (lead.span[1] - 638));
+
+      /* A dropout inside the removed run at the end: `activeSec` never held those 300 s, so they leave
+         the hours one time only. */
+      var tail = night({
+        hole: true,
+        drop: function (t) {
+          return t > 4900;
+        }
+      });
+      T.ok('a dropout inside the removed end leaves the hours one time', Math.abs(search(tail).denomSec - 4900) <= 2, search(tail).denomSec);
+      T.eq('…and the search names the whole end as left out', spans(search(tail)), '4899-10800 dropout');
+
+      /* The settle floor cuts the start of each long record, and the beats keep the clock of the record. */
+      var cutAt = night({ lead: 140, hole: true });
+      cutAt.drops.unshift([0, cutAt.span[0]]); // the analysis lists the time before the first beat with the dropouts
+      T.eq('SETTLE · the cut start is the settling edge, and the hole after it is a dropout', spans(search(cutAt, null, 139.5)), '0-178 settling-edge,4928-5337 dropout');
+      T.eq('SETTLE · CONTROL · with no cut the same start is a dropout', spans(search(cutAt)), '0-178 dropout,4928-5337 dropout');
+      // Tern #30310 · what follows the cut directly keeps its own name
+      var afterCut = function (o, first) {
+        var x = night(Object.assign({ lead: 139.5 }, o));
+        x.drops.unshift([0, first == null ? x.span[0] : first]);
+        return spans(search(x, null, 139.5));
+      };
+      var removed = function (from, to) {
+        return function (t) {
+          return t > from && t < to;
+        };
+      };
+      T.eq('SETTLE · the cut only', afterCut({}), '0-177 settling-edge');
+      T.eq('SETTLE · beats removed from 150 s to 600 s, directly after the cut, are the cause', afterCut({ drop: removed(150, 600) }), '0-637 untrusted-beats');
+      T.eq('SETTLE · each beat removed from the cut to 440 s: no dropout', afterCut({ drop: removed(-1, 440) }), '0-477 untrusted-beats');
+      var nearDrop = night({ lead: HOLE[0] - 20, hole: true });
+      nearDrop.drops.unshift([0, nearDrop.span[0]]);
+      T.eq('SETTLE · a dropout 20 s after the cut is the cause', spans(search(nearDrop, null, HOLE[0] - 20.5)), '0-5337 dropout');
+      T.eq('SETTLE · a first beat 40 s after the cut: a dropout', spans(search(cutAt, null, 100)), '0-178 dropout,4928-5337 dropout');
+      var cutRec = D.analyzeSettled(D.genSynthetic({ durationMin: 40, fs: 130, seed: 5 }));
+      T.eq(
+        'SETTLE · the analysis hands the cut to the search',
+        cutRec.settle.applied + ' ' + (cutRec.cvhr.skipped[0] || {}).from + ' ' + (cutRec.cvhr.skipped[0] || {}).reason,
+        'true 0 settling-edge'
+      );
+
+      T.eq('EDGE · 10 s between two kept beats is no hole, and more is', Array.from(D.surgeHoles([1, 11, 21.5])).join(), '0,0,1');
+      T.eq('EDGE · the first kept beat after more than 10 s is a hole', Array.from(D.surgeHoles([10.5, 11.5])).join(), '1,0');
+      T.eq('no beats give an empty mask', D.surgeHoles([]).length, 0);
     });
 
     group('ECGDex synthetic — a PVC drops its P wave at the template centre (API sweep F046)', 'ecgdex-dsp · synthetic · morphology', function (T) {

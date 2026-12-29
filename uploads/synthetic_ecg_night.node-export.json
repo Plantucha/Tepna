@@ -6,7 +6,7 @@
     "node": "ECGDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-28T04:13:04.061Z",
+    "generated": "2026-12-28T23:23:31.826Z",
     "provenance": null,
     "doc": "ECGDex beat-derived events → Ganglior bus. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated."
   },
@@ -28021,7 +28021,7 @@
       "method": "CPC — coherence x cross-power of HR vs EDR (Thomas 2005), 512 s windows, 50 % overlap"
     },
     "surgeEscalationPct": 100,
-    "cvhrHours": 1.88
+    "cvhrHours": 1.87
   },
   "hrvStability": {
     "sigma_lnRMSSD_slope": -0.0176,
