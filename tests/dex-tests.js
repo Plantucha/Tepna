@@ -21978,11 +21978,15 @@
       var pulse = [0, 0.5, 1, 0.6, 0.3, 0.1];
       var svgNull = U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: null, sysI: 2, notchI: null, diaI: null }, riseTimeMs: null });
       T.eq('null marks draw one dot, the systolic one', (svgNull.match(/<circle/g) || []).length, 1);
-      T.ok('…and no label of foot, notch or reflected wave', !/>foot<|>notch<|>reflected</.test(svgNull), 'a label of an absent mark');
+      T.ok('…and no label of foot, notch or reflected wave', !/>start<|>notch<|>second wave</.test(svgNull), 'a label of an absent mark');
       T.ok('…and no rise bar or notch line', !/rise |stroke-dasharray="3 3"/.test(svgNull), 'a bar or a line of an absent mark');
       var svgAll = U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2, notchI: 3, diaI: 4 }, riseTimeMs: 20 });
       T.eq('finite marks draw four dots', (svgAll.match(/<circle/g) || []).length, 4);
-      T.ok('…with the rise bar and the notch line', /rise 20ms/.test(svgAll) && /stroke-dasharray="3 3"/.test(svgAll), 'bar or line absent');
+      T.ok(
+        '…with the rise bar and the notch line',
+        /rise time 20 ms/.test(svgAll) && />start<[\s\S]*>notch<[\s\S]*>second wave</.test(svgAll) && /stroke-dasharray="3 3"/.test(svgAll),
+        'bar or line absent'
+      );
       var svgNone = U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2, notchI: -1, diaI: -1 }, riseTimeMs: 20 });
       T.eq('a mark of -1 still draws nothing', (svgNone.match(/<circle/g) || []).length, 2);
     });
@@ -32660,8 +32664,11 @@
         return;
       }
       T.ok('no card hard-codes a third LED any more', app.indexOf("l: '3-LED agree'") < 0 && app.indexOf('3-LED agree${') < 0, 'a hard-coded label survives');
-      T.eq('the KPI, the quality stat and the ribbon header all label by the voter count', (app.match(/ledLabel\(r\)(?! \{)/g) || []).length, 3); // the declaration itself reads `ledLabel(r) {`
-      T.ok('the kept-beat rule reads the voter count too', app.indexOf("'≥2 of ' + r.ledVoterCount") > 0, 'the rule still says 2 of 3');
+      /* DELIBERATE UPDATE (PpgDex look, #30749, #30854): the page has one name, "Light sensors agree", and the count stands beside it */
+      T.eq('the KPI keys its badge by the voter count', (app.match(/ledLabel\(r\)(?! \{)/g) || []).length, 1); // the declaration itself reads `ledLabel(r) {`
+      T.ok('the ribbon header names the count of the voters', app.indexOf("r.ledVoterCount + ' sensors voted. '") > 0, 'no count');
+      T.ok('the KPI names a vote of fewer than three', /ledAgree3of3Pct \+ ' % with all three' : ledSub\(r,/.test(app), 'no count');
+      T.ok('the kept-beat rule reads the voter count too', app.indexOf("'at least 2 of ' + r.ledVoterCount") > 0, 'the rule still says 2 of 3');
       T.ok('the channel row reads the PUBLISHED reason rather than inventing one', app.indexOf('r.channelReason ||') > 0, 'the row still explains the null itself');
     });
 
@@ -32699,8 +32706,8 @@
       var riseOf = function (ms) {
         return U.medianPulseChart({ beat: pulse }, { beat: pulse, marks: { footI: 0, sysI: 2 }, riseTimeMs: ms });
       };
-      T.ok('BDG-3 · an absent rise time draws a dash, never "nullms"', /rise —<\/text>/.test(riseOf(null)) && !/null/.test(riseOf(null)), riseOf(null).slice(-600));
-      T.ok('BDG-3 · CONTROL · a measured rise time still prints in ms', /rise 180ms<\/text>/.test(riseOf(180)), riseOf(180).slice(-600));
+      T.ok('BDG-3 · an absent rise time draws a dash, never "nullms"', /rise time —<\/text>/.test(riseOf(null)) && !/null/.test(riseOf(null)), riseOf(null).slice(-600));
+      T.ok('BDG-3 · CONTROL · a measured rise time still prints in ms', /rise time 180 ms<\/text>/.test(riseOf(180)), riseOf(180).slice(-600));
       var cnt = function (s, re) {
         return (String(s).match(re) || []).length;
       };
@@ -32775,8 +32782,8 @@
         JSON.stringify({ subpaths: cnt(pathOf(twoRuns), /M/g), joins: cnt(pathOf(twoRuns), /L/g), dots: cnt(twoRuns, /<circle/g) })
       );
       T.ok(
-        '...and the gradient area closes once per drawn stretch, so it fills no absent span',
-        cnt(areaOf(twoRuns), /Z/g) === 2 && cnt(areaOf(okSvg), /Z/g) === 1,
+        '...and an axis that does not start at 0 draws no gradient area, so nothing fills an absent span',
+        cnt(areaOf(twoRuns), /Z/g) === 0 && cnt(areaOf(okSvg), /Z/g) === 0,
         JSON.stringify({ gapped: cnt(areaOf(twoRuns), /Z/g), whole: cnt(areaOf(okSvg), /Z/g) })
       );
       T.ok(
@@ -32910,8 +32917,9 @@
 
       /* ── THE READERS (DOM-bound, so read as text) ─────────────────────────────────────────────── */
       T.ok('the mean SQI has ONE vocabulary in this layer', /const sqiAbsent = /.test(app) && /const sqiTxt = /.test(app) && /const sqiCls = /.test(app));
-      T.eq('all three mean-SQI readers route the value through it', cnt(app, /sqiTxt\(r\)/g), 3);
-      T.eq('...and the grade through it too', cnt(app, /sqiCls\(r, 0\.7, 0\.5\)/g), 3);
+      /* DELIBERATE UPDATE (PpgDex look, #30749, #30854): the quality card moved to `ppgdex-night-render.js` */
+      T.eq('both mean-SQI readers route the value through it', cnt(app, /sqiTxt\(r\)/g), 2);
+      T.eq('...and the grade through it too', cnt(app, /sqiCls\(r, 0\.7, 0\.5\)/g), 2);
       T.ok('no band test reads the raw mean any more', !/r\.meanSQI >= 0\.7/.test(app), 'a bare band test survives');
       T.ok(
         'the session switcher names an absent HR / rMSSD instead of interpolating it',
@@ -33368,8 +33376,13 @@
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       T.ok('ppgdex-app.js is readable in this lane', !!app, 'not in env.sources');
       T.ok('the app carries ONE absent-percentage vocabulary (dash value, neutral grade)', /const pctAbsent = /.test(app) && /const pctTxt = /.test(app) && /const pctCls = /.test(app));
-      T.ok('the Analyzable KPI reads it', /l: '% Analyzable',\s*v: pctTxt\(r\.analyzablePct\)/.test(app) && /s: pctCls\(r\.analyzablePct, 90, 75\)/.test(app));
-      T.ok('both quality-card stats read it', /q-val \$\{pctCls\(r\.analyzablePct, 90, 75\)\}/.test(app) && /q-val \$\{pctCls\(r\.cleanBeatPct, 85, 65\)\}/.test(app));
+      T.ok('the Analyzable KPI reads it', /l: '% Analyzable',\s*n: 'Usable signal',\s*v: pctTxt\(r\.analyzablePct\)/.test(app) && /s: pctCls\(r\.analyzablePct, 90, 75\)/.test(app));
+      /* DELIBERATE UPDATE (PpgDex look, #30749, #30854): the two cards of the quality page show an empty value with its reason, and no colour */
+      var night = (env.sources || {})['ppgdex-night-render.js'] || '';
+      T.ok(
+        'both quality cards name an absence',
+        /fin\(r\.analyzablePct\) \? [^\n]* : noHrv\(r\) \|\| 'No pulses found'/.test(night) && /fin\(r\.cleanBeatPct\) \? [^\n]* : 'No pulses found'/.test(night)
+      );
       T.ok('both metrics-table rows read it', /pctCls\(r\.analyzablePct, 90, 75\)\s*\]/.test(app) && /pctCls\(r\.cleanBeatPct, 85, 65\)\s*\]/.test(app));
       T.ok('the session switcher reads it', /const q = pctCls\(s\.analyzablePct, 90, 75\)/.test(app) && /pctTxt\(s\.analyzablePct\)/.test(app));
       T.ok('the sidebar sentence names the absence instead of printing "null%"', /analyzable not scored/.test(app));
@@ -71049,7 +71062,7 @@
               }
             }
           },
-          { body: rig.el('body') },
+          { body: Object.assign(rig.el('body'), { dataset: {} }) },
           { setItem: function () {}, removeItem: function () {} },
           rig.timer,
           st,
@@ -79569,8 +79582,27 @@
       const draw = (sessions) => {
         const els = {};
         const $ = (id) => els[id] || (els[id] = { style: {}, innerHTML: '' });
-        const win = { PPGCross: CN, PPGProfile: P };
-        new Function('window', '$', 'sessionsSorted', 'UI', 'trendColor', 'evBadge', 'pctAbsent', 'DexKernel', '_pgNightSpan', 'MetricRegistry', 'DSP', src.slice(i, j + 4) + '\nrenderCrossNight();')(
+        const win = { PPGCross: CN, PPGProfile: P, DexParts: { tile: (icon, name, label, v, unit, body) => '[tile ' + name + ' ' + body + ']' } };
+        new Function(
+          '_pgesc',
+          '_pgDay',
+          'nightStops',
+          'window',
+          '$',
+          'sessionsSorted',
+          'UI',
+          'trendColor',
+          'evBadge',
+          'pctAbsent',
+          'DexKernel',
+          '_pgNightSpan',
+          'MetricRegistry',
+          'DSP',
+          src.slice(i, j + 4) + '\nrenderCrossNight();'
+        )(
+          (t) => String(t).replace(/</g, '&lt;'),
+          () => '',
+          () => null,
           win,
           $,
           () => sessions,
@@ -79583,7 +79615,7 @@
           { badge: () => '' },
           env.PPGDSP
         );
-        return { head: els.crossNightHeadline ? els.crossNightHeadline.innerHTML : '', table: els.crossNightTable.innerHTML };
+        return { head: els.crossNightHeadline ? els.crossNightHeadline.innerHTML : '', table: els.crossNightTable.innerHTML, cards: els.cnTiles.innerHTML, note: els.crossNightNote.innerHTML };
       };
       const mk = (vals, over) => vals.map((v, k) => Object.assign({ t0Ms: T0 + k * DAY, analyzablePct: 98, rmssd: v }, over ? over(k) : null));
 
@@ -79605,20 +79637,45 @@
         true
       );
 
+      const low = draw(mk([30, 34, 32, 20]));
+      T.ok('the box writes the same minus sign as the card', /rMSSD (≤ )?−[\d.]+σ from the mean/.test(low.head), low.head);
+      // Petrel #30997: a distance of zero has no sign, in the table and on the card.
+      const zero = draw(mk([40, 42, 44, 42]));
+      T.eq(
+        'a distance of zero has no sign',
+        [/<span class="cn-z">0σ<\/span>/.test(zero.table), /<span>0σ from the 3 recordings before/.test(zero.cards), /[−+]0σ/.test(zero.table + zero.cards + zero.head)],
+        [true, true, false]
+      );
+      const fall = draw(mk([60, 59, 61, 60, 40, 41, 39, 40])).head;
+      T.ok('a shift down has a minus sign in the box', /rMSSD shifted −[\d.]+ms between the two halves/.test(fall), fall);
       const far = draw(mk([30, 34, 32, 60]));
-      T.ok('four sessions give a baseline of three', /rMSSD [^<]*σ vs your 3-session baseline/.test(far.head), far.head);
+      T.ok('four sessions give a baseline of three', /rMSSD [^<]*σ from the mean of the 3 recordings before/.test(far.head), far.head);
 
       const old = draw(mk([30, 34, 32, 60, null], (k) => ({ dispHr: [55, 57, 56, 56, 56][k] })));
-      T.ok('a z of an older session stays out of the box', old.head.indexOf('rMSSD') < 0 && old.head.indexOf('In the 1 metric with a baseline') >= 0, old.head);
+      // DELIBERATE UPDATE (Tern #30917): two metrics have a baseline and one of them is compared, so the box says 1 of 2.
+      T.ok('a z of an older session stays out of the box', old.head.indexOf('rMSSD') < 0 && old.head.indexOf('In 1 of the 2 metrics with a baseline') >= 0, old.head);
+      T.eq('all metrics inside the limit read without a share', P.baselineText(5, 1.2, 5), 'In the 5 metrics with a baseline, the newest recording is within ±1.2σ.');
+      T.eq('a part of the metrics reads as a share', P.baselineText(2, 1.2, 5), 'In 2 of the 5 metrics with a baseline, the newest recording is within ±1.2σ.');
+      const four = draw(mk([30, 34, 32, 60], (k) => ({ sdnn: [50, 54, 52, 90][k], dispHr: [55, 57, 56, 80][k], perfusionIndex: [0.3, 0.36, 0.33, 0.9][k] })));
+      T.eq('the box shows each number at the limit, and not the first three only', (four.head.match(/σ from the mean of the/g) || []).length, 4);
 
       const unw = draw(mk([30, 34, 32, 60, 33], (k) => (k === 4 ? { analyzablePct: null } : null)));
-      T.ok('a newest session that leaves the fit gives no z of its own', unw.head.indexOf('vs your') < 0 && unw.head.indexOf(NOCMP) >= 0, unw.head);
+      T.ok('a newest session that leaves the fit gives no z of its own', unw.head.indexOf('recordings before') < 0 && unw.head.indexOf(NOCMP) >= 0, unw.head);
 
       const gone = draw(mk([30, 34, 32, 60, null]));
       T.ok('a newest session with no value: the baseline is there, and the box says so', gone.head.indexOf(NOCMP) >= 0 && gone.head.indexOf('No baseline yet') < 0, gone.head);
 
       const undated = draw(mk([30, 34, 32, 60], () => ({ t0Ms: null })));
-      T.ok('sessions with no date have no newest one, and the box says so', undated.head.indexOf(NOCMP) >= 0 && undated.head.indexOf('vs your') < 0, undated.head);
+      T.ok('sessions with no date have no newest one, and the box says so', undated.head.indexOf(NOCMP) >= 0 && undated.head.indexOf('recordings before') < 0, undated.head);
+
+      /* Petrel #30925, words of Tern #30931: one recording with no date sorts last, and no text calls it the newest. */
+      const lone = draw(mk([30, 34, 32, 31, 60], (k) => (k === 4 ? { t0Ms: null, fname: 'a<b.txt' } : null)));
+      T.ok('the card of a recording with no date says so', /Night<\/i><span>Recording with no date<.*Compared<\/i><span>no comparison, this recording has no date</.test(lone.cards), lone.cards);
+      T.ok('…and it does not call that recording the newest', !/Newest recording|recordings before/.test(lone.cards), lone.cards);
+      T.ok('…the σ value stays in the table', /cn-z">[^<—]*σ</.test(lone.table), lone.table);
+      T.ok('…the note names the recording', lone.note.indexOf('this recording has no date: <code>a&lt;b.txt</code>') > 0, lone.note);
+      const dated = draw(mk([30, 34, 32, 60]));
+      T.ok('CONTROL · a dated recording keeps its comparison', /Newest recording,.*σ from the 3 recordings before/.test(dated.cards) && dated.note.indexOf('no date') < 0, dated.cards + dated.note);
 
       const small = draw(mk([30, 34, 32], (k) => ({ perfusionIndex: [0.3, 0.36, 0.31][k] })));
       T.ok('a small spread is not shown as zero', small.table.indexOf('±less than 0.05') >= 0 && !/±0</.test(small.table), small.table);
@@ -80010,7 +80067,7 @@
         T.eq('tile · no VO₂max limit is left in the app file', (aSrc.match(/vo2adj >= \d+/g) || []).length, 0);
         pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
         /* DELIBERATE UPDATE (Tern #25157 section 3): the row takes no pill at all. */
-        pin('table · the rMSSD row takes no pill, and its note is the text of the one rule', aSrc, /\['rMSSD', r\.rmssd, 'ms', 'parasympathetic · ' \+ rmG\.text, ''\],/g);
+        pin('table · the rMSSD row takes no pill, and its note is the text of the one rule', aSrc, /\['rMSSD', r\.rmssd, 'ms', rmG\.text, ''\],/g);
         pin('table · the DFA α1 row takes no pill under the hold or the flag', aSrc, /r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? '' :/g);
         // S4 · one pair draws no cloud. The draw lives in the browser lane, so the leg pins its source.
         const rSrc = (env.sources && env.sources['ppgdex-render.js']) || '';
@@ -80051,7 +80108,7 @@
       const has = (txt) => app.split(txt).length - 1;
       T.eq('Pulse HR · the card grader reads the limits of the table', has('v < ' + B.hr.badBelow + " ? 'bad' : v <= " + B.hr.okHi + " ? 'ok' : v <= " + B.hr.warnHi + " ? 'warn' : 'bad'"), 1);
       const nAn = (app.match(/pctCls\((?:r|s)\.analyzablePct, \d+, \d+\)/g) || []).length;
-      T.ok('CONTROL · the app grades % Analyzable at 4 sites', nAn === 4, 'n=' + nAn);
+      T.ok('CONTROL · the app grades % Analyzable at 3 sites', nAn === 3, 'n=' + nAn);
       const anTail = '.analyzablePct, ' + B.analyzablePct.ok + ', ' + B.analyzablePct.warn + ')';
       T.eq('% Analyzable · each site reads the limits of the table', has('pctCls(r' + anTail) + has('pctCls(s' + anTail), nAn);
       const nCo = (app.match(/r\.correctionRate < \d+ \? 'ok' : r\.correctionRate < \d+ \? 'warn' : 'bad'/g) || []).length;
@@ -80154,18 +80211,18 @@
         var hRob = hTwo({ sdnnRobust: 41.2, sdnnRobustBasis: 'gated' });
         T.eq('SDNN · the hero prints and grades the 5-minute median, as the tile does', hRob.hero, 'warn 41.2');
         T.eq('SDNN · the bench card prints and grades the same value', hRob.bench, 'warn 41.2 ms');
-        T.eq('SDNN · the bench card names the window of the value', hRob.sub, 'robust · per-5-min median · norm 50–100 ms');
+        T.eq('SDNN · the bench card names the window of the value', hRob.sub, 'robust · per-5-min median · app limit 50–100 ms');
         T.eq('SD2 · the bench card names its own window beside that SDNN', hRob.sd2, 'Poincaré long-axis · whole record');
         var hWhole = hTwo({ sdnnRobust: null, sdnnRobustBasis: null });
         T.eq('SDNN · CONTROL · with no median, both print the whole-record value', hWhole.hero + ' | ' + hWhole.bench, 'ok 62.0 | good 62 ms');
-        T.eq('SDNN · CONTROL · and the captions name no median', hWhole.sub + ' | ' + hWhole.sd2, 'norm 50–100 ms | Poincaré long-axis');
+        T.eq('SDNN · CONTROL · and the captions name no median', hWhole.sub + ' | ' + hWhole.sd2, 'app limit 50–100 ms | Poincaré long-axis');
         var hUng = hTwo({ sdnnRobust: 41.2, sdnnRobustBasis: 'ungated-fallback', rmssd: null });
         T.eq('SDNN · a held grade keeps the value and takes no colour at the two places', hUng.hero + ' | ' + hUng.bench, 'neutral 41.2 | neutral 41.2 ms');
         var hShown = hSb.PPGProfile.sdnnShown;
         T.eq('SDNN · an absent value stays absent', [hShown({ sdnnRobust: null, dispSd: null, sdnn: null }), hShown({ sdnnRobust: null, sdnn: 50 })].join(), ',50');
         T.eq('SDNN · the tile, the row and its grade read the one function', has('window.PPGProfile.sdnnShown(r)'), 3);
-        T.eq('SDNN · the cross-night row reads the whole-record value and names it', has("label: 'SDNN', name: 'SDNN · whole record', unit: 'ms', good: 'up', get: (s) => s.sdnn }"), 1);
-        T.eq('SDNN · the cross-night row and its two headlines print that name', has('${m.name || m.label}'), 3);
+        T.eq('SDNN · the cross-night row reads the whole-record value and names it', has("label: 'SDNN', name: 'SDNN, whole record', unit: 'ms', good: 'up', get: (s) => s.sdnn }"), 1);
+        T.eq('SDNN · the cross-night row, its chart and its two headlines print that name', has('${m.name || m.label}'), 4);
         T.eq('SDNN · the cross-night badge still reads the label', has('evBadge(m.label)}${m.name'), 1);
         T.eq('SDNN · the page picks the value at no other place', has('r.sdnnRobust != null ? r.sdnnRobust : r.sdnn'), 0);
       }
@@ -83448,10 +83505,14 @@
       T.ok('314 F2 · the matched-beat line carries the tier of a count', /tierBadge\('measured', 'Counted beats/.test(pdApp));
 
       /* ── 317 · PpgDex · one disc per column, never one per cell ─────────────────────────── */
-      T.ok('317 F1 · the event table grades its conf column', /\$\{_pgColDisc\(_PG_CONF_CITE\)\}conf<\/th>/.test(pgApp));
+      // DELIBERATE UPDATE (Tern #30917): this column holds two grades, so its title has none and each value has its own.
+      T.ok(
+        '317 F1 · each confidence of the event table has its grade, and the title has none',
+        /<th>Confidence<\/th>/.test(pgApp) && /_pgThumb\(THUMB_CONF\[e\.impulse\]\) : _pgColDisc\(_PG_CONF_CITE\)\}\$\{e\.conf\}/.test(pgApp)
+      );
       T.ok('317 F1 · the summary chips grade the count they are', /_pgColDisc\(_PG_COUNT_CITE\)/.test(pgApp));
       T.ok('317 F1 · the review timeline grades its conf column too', /_pgColDisc\(_PG_CONF_CITE\) \+\n\s*'conf<\/span>/.test(pgApp));
-      T.eq('317 F1 · …and never one disc per row, which would draw a disc per event', (pgApp.match(/_pgColDisc\(/g) || []).length, 4);
+      T.eq('317 F1 · …and no other column has a disc for each row', (pgApp.match(/_pgColDisc\(/g) || []).length, 4);
       T.ok('317 F1 · an absent engine names the untiered column', /function _pgColDisc[\s\S]{0,260}ev-none[^\n]*tier not stated/.test(pgApp));
 
       /* ── 323 · the spine hook and the chart decorator ───────────────────────────────────── */
@@ -85781,6 +85842,22 @@
           T.ok('ANTI-VACUITY · ' + fname + ' is readable as source', txt.length > 0, 'empty source');
           /* The ECGDex page prints the headline of the block (XN-1), and the envelope leg below holds that line. */
           var fromBlock = /block\.headline\.map\(/.test(txt);
+          if (fname === 'ppgdex-app.js') {
+            /* DELIBERATE UPDATE (PpgDex look, #30749): the page makes the text once, with a minus sign, and the
+               table, the card and the comparison box print that one text. */
+            var once = "const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ ' : '≤ ') : '') + zSign + Math.abs(st.zLatest) + 'σ';";
+            T.eq(
+              fname + ' makes the inequality text once, and the cell, the card and the headline print it',
+              [
+                txt.split(once).length - 1,
+                txt.indexOf('<span class="cn-z">${zText}</span>') > 0,
+                txt.indexOf(': zText + ` from the') > 0,
+                /headline\.push\(`\$\{m\.name \|\| m\.label\} \$\{zText\}/.test(txt)
+              ],
+              [1, true, true, true]
+            );
+            return;
+          }
           T.eq(fname + ' prints the inequality at the cell AND the headline', [txt.split(_cnZ).length - 1, fromBlock], fname === 'ecgdex-app.js' ? [1, true] : [2, false]);
         });
         var _env = _cnSrc['crossnight-envelope.js'] || '';
@@ -112328,8 +112405,14 @@
       // ── EVERY READER GRADES THROUGH THE INVERTED HELPER ──
       T.eq('no reader grades the rate with a raw lower-is-better ternary', (app.match(/motionRejectedPct < 10/g) || []).length, 0);
       T.eq('the profile chip drops its raw ternary too', (prof.match(/motionRejectedPct < 10/g) || []).length, 0);
-      T.eq('four app readers grade through the inverted helper', (app.match(/pctClsDown\(r\.motionRejectedPct, 10, 30\)/g) || []).length, 4);
-      T.eq('four app readers name the cause from the producer', (app.match(/r\.motionRejectedPctReason \? /g) || []).length, 4);
+      /* DELIBERATE UPDATE (PpgDex look, #30749, #30854): the quality and motion cards that repeated this share are one card of `ppgdex-night-render.js`, which prints the value with no colour */
+      T.eq('two app readers grade through the inverted helper', (app.match(/pctClsDown\(r\.motionRejectedPct, 10, 30\)/g) || []).length, 2);
+      T.eq('two app readers name the cause from the producer', (app.match(/r\.motionRejectedPctReason \? /g) || []).length, 2);
+      T.eq('…with one text', (app.match(/r\.motionRejectedPctReason \? 'the movement check did not run'/g) || []).length, 2);
+      T.ok(
+        'the card of the page names the cause of an absent share',
+        /fin\(r\.motionRejectedPct\) \? `Of the [^`]*` : r\.motion \? 'The movement check did not run' : 'No movement data'/.test((env.sources || {})['ppgdex-night-render.js'] || '')
+      );
       T.ok('the KPI prints the em dash through pctTxt', /v: pctTxt\(r\.motionRejectedPct\),/.test(app), 'KPI value reads pctTxt');
       T.ok(
         'the profile chip grades and prints through the two helpers',
@@ -112407,7 +112490,7 @@
       T.eq('no reader grades the index with a raw lower-is-better ternary', (app.match(/meanMotionIndex < 0\.2/g) || []).length, 0);
       T.ok('the KPI grades through the inverted helper', /pctClsDown\(m\.meanMotionIndex, 0\.2, 0\.5\)/.test(app), 'KPI migrated');
       T.eq('both value readers print an em dash on an absence', (app.match(/m\.meanMotionIndex != null \? m\.meanMotionIndex :/g) || []).length, 2);
-      T.ok('the KPI sub-label names the cause', /m\.meanMotionIndexReason \? 'no inertial coverage'/.test(app), 'sub-label migrated');
+      T.ok('the KPI sub-label names the cause', /m\.meanMotionIndexReason \? 'no movement data'/.test(app), 'sub-label migrated');
       /* The SUMMARY export forwards it too. That payload moved from `ppgdex-app.js buildV2` into
          `ppgdex-dsp.js ppgBuildSummaryExport`, so the pin follows it; the reader legs above stay on
          the app, because the KPI and the two value readers stayed there. */
@@ -112445,7 +112528,7 @@
         var txt = function (v) {
           return new Function('r', noteBlock + '\nreturn magIntTxt;')({ magInterferencePct: v });
         };
-        T.ok('a measured 7 percent still names the epochs', /on <b>7%<\/b> of epochs/.test(txt(7)), txt(7));
+        T.ok('a measured 7 percent still names the epochs', /in <b>7 %<\/b> of the windows/.test(txt(7)), txt(7));
         T.ok('an unexamined gate prints an em dash', /<b>—<\/b>/.test(txt(null)), txt(null));
         T.ok('and it names why nothing was examined', /enough samples to examine/.test(txt(null)), txt(null));
         T.eq('CONTROL · the retired expression published 0 percent, the cleanest possible field', new Function('v', "return (v != null ? v : 0) + '%';")(null), '0%');
@@ -118908,8 +118991,22 @@
            that stops folding reds this — with a naive civil-date key as the control. */
         var snSrc = env.sources || {};
         var snApps = [
-          { name: 'pulsedex-app.js', src: snSrc['pulsedex-app.js'] || '', fn: /function _pxNightKey\(tMs\) \{([\s\S]*?)\n\}/, unit: 'recording', retired: /st\.n \+ '-day baseline'/ },
-          { name: 'ppgdex-app.js', src: snSrc['ppgdex-app.js'] || '', fn: /function _pgNightKey\(tMs\) \{([\s\S]*?)\n  \}/, unit: 'session', retired: /\$\{st\.n\}-night baseline/ }
+          {
+            name: 'pulsedex-app.js',
+            src: snSrc['pulsedex-app.js'] || '',
+            fn: /function _pxNightKey\(tMs\) \{([\s\S]*?)\n\}/,
+            unit: 'recording',
+            says: '-recording baseline',
+            retired: /st\.n \+ '-day baseline'/
+          },
+          {
+            name: 'ppgdex-app.js',
+            src: snSrc['ppgdex-app.js'] || '',
+            fn: /function _pgNightKey\(tMs\) \{([\s\S]*?)\n  \}/,
+            unit: 'recording',
+            says: "recording${st.n === 2 ? '' : 's'} before",
+            retired: /\$\{st\.n\}-night baseline|nights? before/
+          }
         ];
         var snRan = 0;
         snApps.forEach(function (a) {
@@ -118918,7 +119015,7 @@
             return;
           }
           snRan++;
-          T.ok(a.name + ' · the baseline count is named in ' + a.unit + 's — the unit it actually counts', a.src.indexOf('-' + a.unit + ' baseline') !== -1);
+          T.ok(a.name + ' · the baseline count is named in ' + a.unit + 's — the unit it actually counts', a.src.indexOf(a.says) !== -1);
           T.ok(a.name + ' · the retired FILE-counted day/night baseline wording is gone', !a.retired.test(a.src));
           T.ok(a.name + ' · the span is reported over the noon-to-noon fold', /noon-to-noon day/.test(a.src));
           T.ok(a.name + ' · an undated item is attributed to no day, never folded into the span', /undated, attributed to no day/.test(a.src));
@@ -130339,7 +130436,7 @@
         /m\.meanMotionIndex != null \? evBadge\('Mean motion idx'\) : ''\}\$\{m\.meanMotionIndex != null \? m\.meanMotionIndex :/.test(app),
         'no disc before m.meanMotionIndex'
       );
-      T.ok('the validation Beats row carries a measured disc', /<td>Beats\$\{MetricRegistry\.badge\('measured', '[^']+'\)\}<\/td>/.test(app), 'the Beats cell is bare');
+      T.ok('the validation Beats row carries a measured disc', /<td>Pulses\$\{MetricRegistry\.badge\('measured', '[^']+'\)\}<\/td>/.test(app), 'the Beats cell is bare');
       var R = env.PpgRegistry;
       if (R && env.MetricRegistry) {
         ['Pulse HR', '% Analyzable', 'Mean motion idx'].forEach(function (l) {
@@ -151744,7 +151841,8 @@
         'ecgdex-sleep-render.js',
         'ecgdex-nights-render.js',
         'ecgdex-numbers-render.js',
-        'ecgdex-checks-render.js'
+        'ecgdex-checks-render.js',
+        'ppgdex-night-render.js'
       ]; // render files opt in as they migrate (Part C, one at a time; seeded 2026-07-05; the 9 added 2026-07-07 close the remaining bare-tile set — badge leads the value/tile; oxydex+hrvdex rs-val migrated 2026-07-05; integrator-render.js added 2026-07-06 — already compliant, its kpi() leads with evBadge(), locked test-only w/ NO re-bundle)
       var src = env.sources || {};
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /
@@ -151785,6 +151883,10 @@
         'dex-timeline-render.js': {
           'the name of a lane': /<span>\$\{def\.name\} \$\{badge\(def\.ev\)\}/,
           'a count in the counts row': /<li><a href="#\$\{c\.to\}"><b>[^\n]*<\/b>[^\n]* \$\{badge\(c\.ev\)\}<\/a><\/li>/
+        },
+        'ppgdex-night-render.js': {
+          'the label of a card': /tile\(ic, name, label, v, unit, rows\(basis, ref, more\)\)/,
+          'the label of a lane': /name: 'Pulse rate', unit: 'bpm', ev: 'Pulse HR'/
         },
         'ecgdex-night-render.js': { 'the label of a count': /\{ n: m\.nPVC, [^\n]*ev: 'PVCs \(V\)'/, 'the label of a lane': /name: 'Heart rate', unit: 'bpm', ev: 'Mean HR'/ },
         'eegdex-night-render.js': {
@@ -158515,13 +158617,14 @@
       if (prof && prof.rateSub) {
         T.eq('🔴 D6 · the tile names the share that carried a rate', prof.rateSub(half), 'median of 10 of 20 epochs');
         T.eq('D6 · …also beside the estimate of the app', prof.rateSub(Object.assign({}, half, { ageEntered: true, expRHR: 62 })), 'app estimate ~62 bpm · 10 of 20 epochs');
-        T.eq('D6 · a full record keeps its line', prof.rateSub({ dispHr: 60, dispHrEpochs: 20, epochs: new Array(20) }), 'mean');
+        T.eq('D6 · a full record keeps its line', prof.rateSub({ dispHr: 60, dispHrEpochs: 20, epochs: new Array(20) }), 'median of the 5 min windows');
+        T.eq('CONTROL · a record with no median of windows says mean', prof.rateSub({ dispHr: 60, dispHrEpochs: null, epochs: [] }), 'mean');
         T.eq('D6 · no rate is no "median"', prof.rateSub(none).indexOf('median'), -1);
       } else {
         T.ok('PPGProfile.rateSub available', false, 'not loaded');
       }
       var app = env.sources && env.sources['ppgdex-app.js'];
-      if (app) T.ok('D6 · the caption of the epoch chart prints a dash for an absent rate', app.indexOf('median ${numTxt(r.dispHr)} bpm') > 0 && app.indexOf('median ${r.dispHr} bpm') < 0);
+      if (app) T.ok('D6 · the caption of the epoch chart prints a dash for an absent rate', app.indexOf("'whole recording'}, ${numTxt(r.dispHr)} bpm") > 0 && app.indexOf('${r.dispHr} bpm') < 0);
       else T.ok('ppgdex-app.js source available (env.sources)', false, 'add it to both runners');
     });
 
@@ -158814,7 +158917,10 @@
         app = env.sources && env.sources['ppgdex-app.js'];
       if (prof && app) {
         T.eq('the hero draws the chip of this function', (prof.match(/chips = trendChip\(r\)/g) || []).length, 1);
-        T.ok('the caption of the rMSSD chart prints a dash for an absent value', app.indexOf('median ${numTxt(r.rmssd)} ms') > 0 && app.indexOf('median ${r.rmssd} ms') < 0);
+        T.ok(
+          'the caption of the rMSSD chart prints a dash for an absent value',
+          app.indexOf('dashed line: whole recording, ${numTxt(r.rmssd)} ms') > 0 && app.indexOf('whole recording, ${r.rmssd} ms') < 0
+        );
       } else T.ok('ppgdex-profile.js and ppgdex-app.js sources available (env.sources)', false, 'add them to both runners');
     });
 
@@ -162302,7 +162408,10 @@
       T.eq('each cause has a sentence of its own with its counts', JSON.stringify([tokens.length, bad]), '[6,[]]');
       T.eq('a cause with no sentence prints its name', text({ stabilityReason: 'new-cause' }), 'Reason: new-cause.');
       var blockSrc = app.slice(z, app.indexOf('const s = v.stability;', z)) + '}';
-      var block = new Function(app.slice(a, z) + blockSrc + '; return stabilityBlock;')();
+      // DELIBERATE UPDATE (look build of PpgDex): the card puts its method text in a fold-out, so the block takes the helper of the app.
+      var foldSrc = (/const fold = [^\n]*/.exec(app) || [''])[0];
+      T.ok('the fold-out helper is in the app', foldSrc.length > 40);
+      var block = new Function(foldSrc + app.slice(a, z) + blockSrc + '; return stabilityBlock;')();
       var html = block({ usable: true, source: 'o2ring-marker', stability: null, stabilityReason: 'too-few-pairs', stabilityCounts: counts });
       T.ok('the card of a marker file prints the refusal, where it was empty', /Detector stability/.test(html) && /Only 7 beats/.test(html), html);
       T.ok('CONTROL · the card of a companion file keeps its own text', /BLE transport jitter/.test(block({ usable: true, source: 'device-ppi', stability: null })), 'text gone');
@@ -162370,12 +162479,12 @@
         return;
       }
       var few = { nBeatsScored: 5, nBeatsMotionUncovered: 325, nBeatsMotionExamined: 5 };
-      T.eq('5 scored beats of 330 read as a count', PF.beatCountNote(few), '5 of 330 beats scored');
-      T.eq('the motion share reads the examined count', PF.beatCountNote({ nBeatsScored: 5, nBeatsMotionUncovered: 325, nBeatsMotionExamined: 4 }, 'examined'), '4 of 330 beats examined');
-      T.eq('the count goes behind the text', PF.withBeatCount('100% clean beats', few), '100% clean beats \u00b7 5 of 330 beats scored');
-      T.eq('an empty text gives the count alone', PF.withBeatCount('', few), '5 of 330 beats scored');
-      T.eq('the export names are read also', PF.beatCountNote({ beatsScored: 5, beatsMotionUncovered: 325, beatsMotionExamined: 5 }), '5 of 330 beats scored');
-      T.eq('a measured 0 scored beats is a count, not an absence', PF.beatCountNote({ nBeatsScored: 0, nBeatsMotionUncovered: 330 }), '0 of 330 beats scored');
+      T.eq('5 scored beats of 330 read as a count', PF.beatCountNote(few), '5 of 330 pulses have a score');
+      T.eq('the motion share reads the examined count', PF.beatCountNote({ nBeatsScored: 5, nBeatsMotionUncovered: 325, nBeatsMotionExamined: 4 }, 'examined'), '4 of 330 pulses examined');
+      T.eq('the count goes behind the text', PF.withBeatCount('100% clean beats', few), '100% clean beats \u00b7 5 of 330 pulses have a score');
+      T.eq('an empty text gives the count alone', PF.withBeatCount('', few), '5 of 330 pulses have a score');
+      T.eq('the export names are read also', PF.beatCountNote({ beatsScored: 5, beatsMotionUncovered: 325, beatsMotionExamined: 5 }), '5 of 330 pulses have a score');
+      T.eq('a measured 0 scored beats is a count, not an absence', PF.beatCountNote({ nBeatsScored: 0, nBeatsMotionUncovered: 330 }), '0 of 330 pulses have a score');
       T.eq('CONTROL · a fully covered record draws as before', PF.withBeatCount('SQI \u2265 0.5', { nBeatsScored: 330, nBeatsMotionUncovered: 0, nBeatsMotionExamined: 330 }), 'SQI \u2265 0.5');
       T.eq('CONTROL · a record with no inertial file has no counts and draws as before', PF.withBeatCount('ACC+GYRO', {}, 'examined'), 'ACC+GYRO');
       T.eq('an absent record gives no note', PF.beatCountNote(null), '');
@@ -162385,15 +162494,17 @@
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       T.ok('ANTI-VACUITY · the page source is loaded', app.length > 10000, 'length ' + app.length);
       var calls = app.split('PPGProfile.withBeatCount(').length - 1;
-      T.eq('the page calls the helper at its 15 places', calls, 15);
-      T.eq('…4 of them with the examined count, for the motion-rejected share', app.split(", r, 'examined')").length - 1, 4);
+      T.eq('the page calls the helper at its 10 places', calls, 10);
+      /* The page file draws the four shares in its cards, and it calls the same helper. */
+      var nightSrc = (env.sources || {})['ppgdex-night-render.js'] || '';
+      T.eq('…and the cards of the pages call it at 3', nightSrc.split('scored(r) : ').length - 1, 3);
+      T.ok('…through the one helper', nightSrc.indexOf("PROF().withBeatCount('', r)") > 0);
+      T.eq('…2 of them with the examined count, for the motion-rejected share', app.split(", r, 'examined')").length - 1, 2);
       [
         ['the status line draws the analyzable share', "r.analyzablePct + window.PPGProfile.withBeatCount('% analyzable', r)"],
-        ['the tile draws the clean-beat share', "withBeatCount(r.cleanBeatPct + '% clean beats', r)"],
-        ['the tile draws the mean SQI', "{ l: 'Mean SQI', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount("],
-        ['the tile draws the motion-rejected share', "withBeatCount('ACC+GYRO gate', r, 'examined')"],
-        ['the quality card draws the analyzable share', "withBeatCount('clean-beat × motion gate', r)"],
-        ['the motion card draws the rejected share', "withBeatCount('idx &gt; 0.5', r, 'examined')"],
+        ['the tile draws the clean-beat share', "withBeatCount(r.cleanBeatPct + ' % clean pulses', r)"],
+        ['the tile draws the mean SQI', "{ l: 'Mean SQI', n: 'Mean signal score', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount("],
+        ['the tile draws the motion-rejected share', "withBeatCount('both movement sensors', r, 'examined')"],
         ['the table draws the mean SQI', "['Mean SQI', sqiTxt(r), '', sqiAbsent(r) ? 'no beats detected' : window.PPGProfile.withBeatCount("],
         ['the export review draws the analyzable share', "withBeatCount(q.analyzablePct + '%', q)"]
       ].forEach(function (c) {
@@ -163150,7 +163261,9 @@
         if (!s[f]) return;
         T.ok(
           f + ' headline z + z-color via DexKernel.K.Z_*',
-          (f === 'ecgdex-app.js' ? /block\.headline\.map\(/ : /DexKernel\.K\.Z_HEADLINE/).test(s[f]) && /DexKernel\.K\.Z_BAD/.test(s[f]) && /DexKernel\.K\.Z_WARN/.test(s[f])
+          /* DELIBERATE UPDATE (PpgDex look, #30749): PpgDex prints the z with no colour, so it reads no colour limit. */
+          (f === 'ecgdex-app.js' ? /block\.headline\.map\(/ : /DexKernel\.K\.Z_HEADLINE/).test(s[f]) &&
+            (f === 'ppgdex-app.js' ? !/zCol|Z_BAD|Z_WARN/.test(s[f]) : /DexKernel\.K\.Z_BAD/.test(s[f]) && /DexKernel\.K\.Z_WARN/.test(s[f]))
         );
       });
       if (s['crossnight-envelope.js']) T.ok('crossnight-envelope headline via DexKernel.K.Z_HEADLINE', /DexKernel\.K\.Z_HEADLINE/.test(s['crossnight-envelope.js']));
@@ -176317,14 +176430,21 @@
         var $ = function (id) {
           return els[id] || (els[id] = { style: {}, innerHTML: '' });
         };
-        var renderMorph = new Function('$', 'UI', 'evBadge', appSrc.slice(a0, a1) + '\nreturn renderMorph;')($, U, function () {
-          return '';
-        });
+        var renderMorph = new Function('$', 'UI', 'evBadge', 'holesCut', appSrc.slice(a0, a1) + '\nreturn renderMorph;')(
+          $,
+          U,
+          function () {
+            return '';
+          },
+          function (pts) {
+            return pts; // the record of this leg has no hole
+          }
+        );
         var win = [];
         for (i = 0; i < 6; i++) win.push({ tMin: i * 5, ai: i === 3 ? null : 10 + i, pi: i === 3 ? null : 2 + (i * i) / 10 });
         renderMorph({ morph: { delin: null, medianBeat: null, perWindow: win } });
         /* The AI chart alone: the panel draws the PI chart after it. */
-        var html = (els.morphTrendBody ? els.morphTrendBody.innerHTML : '').split('Perfusion index drift')[0];
+        var html = (els.morphTrendBody ? els.morphTrendBody.innerHTML : '').split('Perfusion index through the night')[0];
         /* `lineChart` stamps a random gradient id per call, so the legs compare the path geometry. */
         var geom = function (h) {
           return (h.match(/ d="[^"]*"/g) || []).join('|');
@@ -176332,13 +176452,13 @@
         var expect = U.lineChart(
           win.map((w) => ({ x: w.tMin, y: w.ai })),
           U.COLORS.amber,
-          { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' }
+          { W: 680, H: 140, xfmt: U.timeX(null, 60), yfmt: (y) => y.toFixed(0) + ' %', night: true }
         );
         T.ok('A3 · the AI drift chart is the chart of every window, the refused one included', !!geom(expect) && geom(html).indexOf(geom(expect)) >= 0, 'chart geometry not found in the panel');
         var joined = U.lineChart(
           win.filter((w) => w.ai != null).map((w) => ({ x: w.tMin, y: w.ai })),
           U.COLORS.amber,
-          { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' }
+          { W: 680, H: 140, xfmt: U.timeX(null, 60), yfmt: (y) => y.toFixed(0) + ' %', night: true }
         );
         T.ok('CONTROL · the chart of the filtered windows differs, so the leg can fail', geom(joined) !== geom(expect) && geom(html).indexOf(geom(joined)) < 0, geom(joined).slice(0, 80));
         els = {};
@@ -197995,7 +198115,7 @@
         T.eq('CPAPDex ' + k + ' is graded emerging', m && m[1], 'emerging');
       });
       ['ecgdex-app.js', 'ppgdex-app.js'].forEach(function (f) {
-        T.ok(f + ' draws the VO₂max card only over an entered age or HRmax', /l: 'VO₂max Est',\s*v: r\.vo2Personal && /.test(nbSrc[f] || ''), f);
+        T.ok(f + ' draws the VO₂max card only over an entered age or HRmax', /l: 'VO₂max Est',\s*(?:n: 'VO₂max estimate',\s*)?v: r\.vo2Personal && /.test(nbSrc[f] || ''), f);
       });
       T.eq('no VO₂max row of ECGDex prints without that test', ((nbSrc['ecgdex-app.js'] || '').match(/!r\.vo2Personal \|\| r\.vo2(base|adj) == null \? '—'/g) || []).length, 2);
       T.ok('PpgDex hands on no estimate over an assumed age', /vo2: r\.vo2Personal \? vo2a : null/.test(nbSrc['ppgdex-profile.js'] || ''), 'ppgdex-profile.js');
@@ -218155,6 +218275,336 @@
       });
     });
 
+    /* The PpgDex look (#30749, #30854): the pages draw the night on one time axis. The file is display only,
+       so these legs run its lanes on a made-up recording and read the rest. */
+    group('PpgDex Whole Night — the lanes stop at each hole, and an absent value keeps its reason', 'ppgdex · night · timeline · hatch', function (T) {
+      var js = (env.sources || {})['ppgdex-night-render.js'] || '',
+        app = (env.sources || {})['ppgdex-app.js'] || '';
+      T.ok('control · the script and the app file were read', js.length > 5000 && app.length > 5000);
+      if (!js || !env.DexTimeline || !env.DexParts || !env.PPGProfile) {
+        T.ok('control · the shared parts ran', false, 'DexTimeline, DexParts or PPGProfile is absent');
+        return;
+      }
+      function load(src) {
+        var w = { DexTimeline: env.DexTimeline, DexParts: env.DexParts, PPGProfile: env.PPGProfile, evBadge: (k) => '[' + k + ']' };
+        new Function('window', 'document', 'MutationObserver', src)(w, { getElementById: () => null, addEventListener: () => {}, body: null }, function () {
+          this.observe = () => {};
+        });
+        return w.PPGNight;
+      }
+      /* 900 s, one pulse each second, and a hole of 100 s from 400 s to 500 s. The first 10 s are left out. */
+      var tt = [],
+        nn = [];
+      for (var i = 10; i <= 400; i++) tt.push(i), nn.push(1000);
+      var cut = tt.length;
+      for (i = 501; i <= 900; i++) tt.push(i), nn.push(1000);
+      var rec = {
+        durSec: 890,
+        settle: { applied: true, recordedDurSec: 900, startSec: 10, endSec: 900 },
+        tt: tt,
+        nn: nn,
+        gapBeforeRuns: [[cut, 1]],
+        epochSec: 300,
+        epochs: [
+          { startSec: 0, tMin: 0, rmssd: 30 },
+          { startSec: 300, tMin: 5, rmssd: 40 },
+          { startSec: 600, tMin: 10, rmssd: null }
+        ]
+      };
+      var list = (l) => l.map((g) => g.a + '-' + g.b + (g.reason ? ' ' + g.reason : ' = ' + g.y)).join(' | ');
+      function facts(src) {
+        var N = load(src);
+        var e = N.epochLane(rec, 900, 'rmssd', 1, 20),
+          h = N.rateLane(rec, 900);
+        return {
+          blocks: list(e.blocks),
+          absent: list(e.absent),
+          rate: h.blocks.some((b) => b.a < 500 && b.b > 400) ? 'crosses' : 'stops',
+          at: [e.value(100), e.value(450), e.value(700)].join()
+        };
+      }
+      var WANT = {
+        blocks: '0-300 = 30 | 300-400 = 40 | 500-600 = 40',
+        absent: '0-10 settling-edge | 400-500 gap | 600-900 no-value',
+        rate: 'stops',
+        at: '30.0,,'
+      };
+      var got = facts(js);
+      Object.keys(WANT).forEach(function (k) {
+        T.eq('the made-up recording · ' + k, got[k], WANT[k]);
+      });
+      [
+        ['a hole that no lane reads', "if (b > a) out.push({ a, b, reason: 'gap' });", '', 'blocks'],
+        ['an absent value drawn as 0', 'if (!fin(e[key])) {', 'if (false) {', 'blocks']
+      ].forEach(function (p) {
+        var bad = js.replace(p[1], p[2]);
+        var out = bad === js ? 'no such text' : facts(bad)[p[3]];
+        T.ok('PLANT · ' + p[0] + ' is found', bad !== js && out !== WANT[p[3]], out);
+      });
+      /* The bars of the light sensors (#30919, #30920): each bar stands at its own 5 min, a gap has a hatch at
+         its true time, and each surface says which peaks it counts. */
+      var ribbon = (env.sources || {})['ppgdex-render.js'] || '';
+      T.ok('control · the ribbon is loaded', !!(env.PPGUI && env.PPGUI.ledRibbon) && ribbon.length > 5000);
+      if (env.PPGUI && env.PPGUI.ledRibbon) {
+        var bin = (t) => ({ tMin: t, f3: 1, f2: 0, f1: 0, n: 300 });
+        var draw = function (gaps, end) {
+          var svg = env.PPGUI.ledRibbon([bin(0), bin(5), bin(10)], { W: 680, H: 130, gaps: gaps, end: end });
+          var pick = (re) => (svg.match(re) || []).map((t) => [+/ x="([\d.]+)"/.exec(t)[1], +/ width="([\d.]+)"/.exec(t)[1]]);
+          return { bars: pick(/<rect x="[^>]*fill="#39D98A"[^>]*>/g), gaps: pick(/<rect class="led-gap"[^>]*>/g) };
+        };
+        var d = draw([{ a: 6, b: 8 }], 15),
+          five = d.bars[1] ? d.bars[1][0] - d.bars[0][0] : NaN,
+          zero = d.bars[0] ? d.bars[0][0] + d.bars[0][1] / 2 - five / 2 : NaN;
+        T.eq('ribbon · three bars and one gap', d.bars.length + ' ' + d.gaps.length, '3 1');
+        T.ok('ribbon · the gap starts at its true minute', d.gaps.length === 1 && Math.abs((d.gaps[0][0] - zero) / five - 6 / 5) < 0.01, JSON.stringify(d));
+        T.ok('ribbon · the gap is as wide as its 2 min', d.gaps.length === 1 && Math.abs(d.gaps[0][1] / five - 2 / 5) < 0.01, JSON.stringify(d));
+        T.eq('ribbon · no gap draws no hatch', draw([], 15).gaps.length, 0);
+        T.eq('ribbon · a gap after the last bar draws no hatch', draw([{ a: 20, b: 22 }], 15).gaps.length, 0);
+        var part = draw([], 12);
+        T.ok('ribbon · the last bar stops at the end of the recording', part.bars.length === 3 && Math.abs(part.bars[2][1] / part.bars[1][1] - 2 / 5) < 0.02, JSON.stringify(part));
+      }
+      T.ok('the card and the lane count the pulses kept', js.indexOf("'Of the pulses that the app kept'") > 0 && js.indexOf("note: 'of the pulses that the app kept'") > 0);
+      T.ok('the tile counts the pulses kept', app.indexOf("'of the pulses that the app kept · '") > 0);
+      T.ok(
+        'the bars count all peaks, and they get the gaps',
+        app.indexOf('Of all peaks, also those that the app left out.') > 0 &&
+          /ledRibbon\(r\.ledSeries, \{[^\n]*gaps: window\.PPGNight\.holes\(r\)\.map\(\(g\) => \(\{ a: g\.a \/ 60, b: g\.b \/ 60 \}\)\)/.test(app)
+      );
+      /* A line stops at each hole (Petrel #30925). */
+      var cutAt = app.indexOf('  function holesCut('),
+        cutter = (src, holes) => new Function('window', src + '\nreturn holesCut;')({ PPGNight: { holes: () => holes } });
+      var body = cutAt < 0 ? '' : app.slice(cutAt, app.indexOf('\n  }\n', cutAt) + 4);
+      T.ok('control · holesCut was read', body.length > 200);
+      if (body) {
+        var line = [1, 6, 11, 16].map((x) => ({ x: x, y: 5 })),
+          show = (l) => l.map((p) => p.x + (p.y == null ? ' empty' : '')).join();
+        T.eq('a hole puts one empty point in the line', show(cutter(body, [{ a: 420, b: 540 }])(line, {})), '1,6,8 empty,11,16');
+        T.eq('no hole changes no point', show(cutter(body, [])(line, {})), '1,6,11,16');
+        T.eq('an empty point in the hole is enough', show(cutter(body, [{ a: 420, b: 540 }])(line.concat({ x: 8.5, y: null }), {})), '1,6,11,16,8.5 empty');
+      }
+      /* The two pulse-shape lines stand on the clock of the file (Kestrel #31006). A made-up record loses its
+         start to the edge cut and has one gap of 90 s. Each line breaks one time, inside that gap. */
+      var P = env.PPGDSP,
+        mAt = app.indexOf('  function renderMorph(r) {'),
+        mBody = mAt < 0 ? '' : app.slice(mAt, app.indexOf('\n  function renderMotion(', mAt));
+      T.ok('control · renderMorph was read', !!P && !!env.PPGMorph && mBody.length > 200 && body.length > 200);
+      if (P && env.PPGMorph && mBody && body) {
+        var GAP = [900, 990],
+          FS = 25,
+          file = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 1500 * FS; i++) {
+          var sec = i / FS;
+          if (sec >= GAP[0] && sec < GAP[1]) continue;
+          var ph = sec % 1,
+            wave = 3e5 - 3000 * (Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2)));
+          file.push(
+            new Date(Date.UTC(2026, 6, 1) + Math.round(sec * 1000)).toISOString().slice(0, 23) +
+              ';' +
+              Math.round(sec * 1000) * 1e6 +
+              ';' +
+              [1, 1.02, 1.04].map((g) => Math.round(wave * g + ((i * 7919) % 13))).join(';') +
+              ';' +
+              (1000 + (i % 3))
+          );
+        }
+        var rec = P.analyze(P.settleRecord(P.parsePPG(file.join('\n'), undefined), null), null),
+          lines = [],
+          els = {};
+        var NW = { DexTimeline: env.DexTimeline, DexParts: env.DexParts, PPGProfile: env.PPGProfile, evBadge: () => '' };
+        new Function('window', 'document', 'MutationObserver', js)(NW, { getElementById: () => null, addEventListener: () => {}, body: null }, function () {
+          this.observe = () => {};
+        });
+        var realCut = new Function('window', body + '\nreturn holesCut;')(NW);
+        new Function('$', 'UI', 'evBadge', 'holesCut', mBody + '\nreturn renderMorph;')(
+          (id) => els[id] || (els[id] = { style: {}, innerHTML: '' }),
+          { lineChart: (pts, _c, o) => (lines.push({ name: o.label, pts: pts }), ''), COLORS: {}, timeX: () => null },
+          () => '',
+          realCut
+        )({ relSec: rec.relSec, nn: rec.nn, tt: rec.tt, gapBeforeRuns: rec.gapBeforeRuns, morph: { delin: null, medianBeat: null, perWindow: rec.morph.perWindow } });
+        T.ok('control · the edge cut took the start of the record', rec.relSec[0] > 200 && rec.settle.applied === true, String(rec.relSec[0]));
+        T.eq(
+          'control · the record has one hole, at its true time',
+          NW.PPGNight.holes(rec).map((h) => Math.abs(h.a - GAP[0]) < 2 && Math.abs(h.b - GAP[1]) < 2),
+          [true]
+        );
+        T.eq('control · the page draws the two lines', lines.map((l) => l.name.split(' ')[0]).join(), 'Augmentation,Perfusion');
+        lines.forEach((l) => {
+          var empty =
+            l.pts
+              .map((p) => (Number.isFinite(p.y) ? 'v' : 'x'))
+              .join('')
+              .match(/x+/g) || [];
+          var at = l.pts.filter((p) => !Number.isFinite(p.y)).map((p) => p.x * 60);
+          T.ok(l.name + ' · one break, at the true time of the gap', empty.length === 1 && at.every((t) => t >= GAP[0] - 60 && t <= GAP[1]), JSON.stringify(at));
+          T.ok(l.name + ' · the first window stands at the start of the analysed part', Math.abs(l.pts[0].x * 60 - rec.relSec[0]) < 1, String(l.pts[0].x * 60));
+        });
+      }
+      /* The reason of a table that was not drawn is the one text of its card, and it stays open (Petrel #30925). */
+      var qAt = app.indexOf('  function renderQuality(r) {'),
+        qBody = app.slice(qAt, app.indexOf('\n  }\n', qAt) + 4);
+      var folds = function (sq) {
+        var n = 0;
+        new Function('$', 'MetricRegistry', 'evBadge', 'UI', 'window', '_sqObject', '_sqSet', 'foldTexts', qBody + '\nrenderQuality({ nCorrected: 0, nPulses: 0 });')(
+          () => ({ style: {} }),
+          { badge: () => '' },
+          () => '',
+          { sqTable: () => '' },
+          {},
+          () => sq,
+          () => {},
+          () => n++
+        );
+        return n;
+      };
+      T.eq('a refused table folds no text', folds({ sq: null, why: 'the export threw' }), 0);
+      T.eq('CONTROL · a table that was drawn folds its texts', folds({ sq: { channels: {} }, why: null }), 1);
+      /* The words of Tern #30854. The movement share is a count, and the app leaves out no pulse for it alone. */
+      var prof = (env.sources || {})['ppgdex-profile.js'] || '',
+        html = (env.srcHtml || {})['PpgDex.src.html'] || '';
+      T.ok('control · the page was read', html.length > 5000 && prof.length > 5000);
+      T.ok('no page says that the app leaves out pulses for movement', !/[Ll]eft out for movement|count less<|count less in|leave out (?:bad )?pulses/.test(js + app + html));
+      T.ok('the page says what movement does', app.split('SDNN and the pulse rate do not use the score.').length === 3);
+      T.ok('no text claims a validation', !/Validated HRV bench|reference-grade autonomic|validated against the device/.test(prof));
+      T.ok(
+        'a rule of thumb has its own mark in the event table',
+        /const THUMB_CONF = \{\s*autonomic_surge: _PG_SURGE_CITE,\s*motion_artifact_segment: _PG_FIXED_CITE,\s*movement_onset: _PG_FIXED_CITE\s*\}/.test(app) &&
+          /R\.badge\('heuristic', cite\)/.test(app)
+      );
+    });
+
+    /* The summary of the recordings together (Tern #30881). It writes sentences from the result of the real
+       cross engine over made-up series, and it calculates no value. */
+    group('PpgDex Across Nights — each sentence of the summary carries the value of its card', 'ppgdex · nights · summary', function (T) {
+      var js = (env.sources || {})['ppgdex-night-render.js'] || '',
+        CN = env.PPGCross;
+      T.ok('control · the script and the cross engine were read', js.length > 5000 && !!CN && !!env.PPGProfile);
+      if (!js || !CN || !env.DexTimeline || !env.DexParts || !env.PPGProfile) return;
+      function load(src) {
+        var w = { DexTimeline: env.DexTimeline, DexParts: env.DexParts, PPGProfile: env.PPGProfile, CrossNightEnvelope: env.CrossNightEnvelope, evBadge: (k) => '[' + k + ']' };
+        new Function('window', 'document', 'MutationObserver', src)(w, { getElementById: () => null, addEventListener: () => {}, body: null }, function () {
+          this.observe = () => {};
+        });
+        return w.PPGNight;
+      }
+      var DAY = 864e5,
+        T0 = Date.UTC(2026, 0, 11);
+      var UP = [28, 29, 30, 31, 32, 33, 40],
+        FLAT = [50, 52, 49, 51, 50, 52, 50.5];
+      function facts(n, dated) {
+        return [
+          ['rMSSD', 'ms', 'up', UP],
+          ['Pulse rate', 'bpm', 'down', FLAT]
+        ].map(function (m) {
+          var st = CN.crossNight(
+            m[3].slice(0, n).map((v, i) => ({ x: i, t: dated === false ? null : T0 + i * DAY, v: v, w: 1 })),
+            { good: m[2] }
+          );
+          var z = st.zLatest == null ? '—' : (st.zLatest > 0 ? '+' : '−') + Math.abs(st.zLatest) + 'σ';
+          return { name: m[0], label: m[0], unit: m[1], st: st, own: st.zLatest != null, z: z };
+        });
+      }
+      function rows(src, n, list, more) {
+        var html = load(src).nightsSummary(Object.assign({ n: n, dates: ['11 Jan', '17 Jan'], undated: 0, asked: ['rMSSD', 'Pulse rate'], limit: 1.2, facts: list }, more));
+        var out = {};
+        html.replace(/<th scope="row">([^<]*)<\/th><td>(.*?)<\/td><td><span[^>]*>([^<]*)</g, function (_, a, b, c) {
+          out[a] = b + ' {' + c + '}';
+          return '';
+        });
+        return out;
+      }
+      var NAMES = 'Recordings|Newest recording|Trend|First and second half|Important limitations';
+
+      var seven = facts(7),
+        r = rows(js, 7, seven),
+        up = seven[0].st;
+      T.ok(
+        'control · the made-up series has a far value, a trend and a shift',
+        up.zLatest >= 1.2 && up.trendLabel === 'improving' && up.ci[0] > 0 && Math.abs(seven[1].st.zLatest) < 1.2,
+        JSON.stringify(up)
+      );
+      T.eq('seven recordings · the five rows stand in order', Object.keys(r).join('|'), NAMES);
+      T.eq('seven · recordings', r.Recordings, '7 recordings from 11 Jan to 17 Jan. {Measured}');
+      T.eq(
+        'seven · the newest recording takes the text of its card',
+        r['Newest recording'],
+        'In 1 of the 2 metrics with a baseline, the newest recording is within ±1.2σ. rMSSD [rMSSD] is ' + seven[0].z + ' from the mean of the 6 recordings before. {Estimated}'
+      );
+      T.eq(
+        'seven · the trend',
+        r.Trend,
+        'rMSSD [rMSSD] went up over these recordings (Mann–Kendall ' + (up.p > 0 ? 'p = ' + up.p : 'p &lt; 0.001') + '). The other number shows no clear trend. {Estimated}'
+      );
+      T.eq('seven · the two halves', r['First and second half'], 'rMSSD [rMSSD] shifted by +' + up.deltaHalves + ' ms. The 95 % range of this shift does not include 0. {Estimated}');
+
+      r = rows(js, 5, facts(5), { asked: ['rMSSD', 'Pulse rate', 'Augmentation index'] });
+      T.eq('five · the trend names the number with too few values', (/Aug.*$/.exec(r.Trend) || [r.Trend])[0], 'Augmentation index has too few values. {Estimated}');
+      T.eq('five · the halves need seven', r['First and second half'], 'This comparison needs seven recordings with a value. {Not measured}');
+      r = rows(js, 3, facts(3));
+      T.eq('three · a trend needs four', r.Trend, 'A trend needs four recordings with a value. {Not measured}');
+      T.ok('three · the newest recording has a comparison', / \{Estimated\}$/.test(r['Newest recording']), r['Newest recording']);
+
+      /* A falling number of which a rise is the good direction: the word comes from the sign, not from the grade. */
+      var down = facts(7);
+      down[0].st = CN.crossNight(
+        UP.map((v, i) => ({ x: i, t: T0 + i * DAY, v: 80 - v, w: 1 })),
+        { good: 'up' }
+      );
+      r = rows(js, 7, down);
+      T.ok('a falling number went down', /^rMSSD \[rMSSD\] went down /.test(r.Trend) && !/improving|declining/.test(r.Trend), r.Trend);
+
+      r = rows(js, 2, []);
+      T.eq('no answer · each row stays', Object.keys(r).join('|'), NAMES);
+      T.eq('no answer · the newest recording gives its reason', r['Newest recording'], env.PPGProfile.baselineText(0, 1.2, 0) + ' {Not measured}');
+      T.ok('no answer · the two tests are not measured', /\{Not measured\}$/.test(r.Trend) && /\{Not measured\}$/.test(r['First and second half']), JSON.stringify(r));
+
+      var loose = facts(7, false);
+      r = rows(js, 7, loose, { dates: [], undated: 7 });
+      T.eq('no date · recordings', r.Recordings, '7 recordings. 7 have no date. {Measured}');
+      T.ok('no date · the trend names the cause', /^2 numbers have no trend, because a recording has no date\. \{Not measured\}$/.test(r.Trend), r.Trend + ' / ' + JSON.stringify(loose[0].st));
+      T.eq('no date · the two halves name the cause', r['First and second half'], '2 numbers have no comparison, because a recording has no date. {Not measured}');
+
+      /* Petrel #30925: an undated recording and too few values are two causes. */
+      var mixed = [facts(7)[0], facts(7, false)[1]];
+      r = rows(js, 7, mixed, { asked: ['rMSSD', 'Pulse rate', 'Augmentation index'] });
+      T.ok('two causes · the trend', / 1 number has no trend, because a recording has no date\. Augmentation index has too few values\. \{Estimated\}$/.test(r.Trend), r.Trend);
+      T.ok(
+        'two causes · the two halves',
+        / 1 number has no comparison, because a recording has no date\. Augmentation index has too few values\. \{Estimated\}$/.test(r['First and second half']),
+        r['First and second half']
+      );
+      r = rows(js, 7, [facts(7)[0], facts(3, false)[1]]);
+      T.ok('three undated values are too few, and the date is not the cause', / Pulse rate has too few values\. \{/.test(r.Trend) && !/no date/.test(r.Trend), r.Trend);
+
+      r = rows(js, 6, facts(6));
+      T.eq('six recordings are too few for the two halves', r['First and second half'], 'This comparison needs seven recordings with a value. {Not measured}');
+
+      /* A number with a σ value on an older recording is no fact about the newest one. */
+      var older = facts(7);
+      older[0].own = false;
+      r = rows(js, 7, older);
+      T.eq('a σ value of an older recording stays out', r['Newest recording'], 'In 1 of the 2 metrics with a baseline, the newest recording is within ±1.2σ. {Estimated}');
+      var fall = facts(7);
+      fall[0].st = CN.crossNight(
+        UP.map((v, i) => ({ x: i, t: T0 + i * DAY, v: 80 - v, w: 1 })),
+        { good: 'up' }
+      );
+      r = rows(js, 7, fall);
+      T.ok('a negative shift has its minus sign', fall[0].st.deltaHalves < 0 && r['First and second half'].indexOf('shifted by −' + -fall[0].st.deltaHalves + ' ms') > 0, r['First and second half']);
+
+      [
+        ['a direction from the grade', "f.st.tau > 0 ? 'up' : 'down'", "f.st.trendLabel === 'improving' ? 'down' : 'up'", 'Trend'],
+        ['a far value that is lost', 'Math.abs(f.st.zLatest) >= x.limit', 'false', 'Newest recording'],
+        ['a number with no answer that has no name', 'list.concat(held).some((f) => f.name === n)', 'false', 'Trend'],
+        ['a σ value of an older recording', 'facts.filter((f) => f.own)', 'facts.filter((f) => f.st.zLatest != null)', 'Newest recording', older],
+        ['a date that counts as too few values', 'f.st.n >= min && f.st.trendLabelReason', 'false', 'Trend', mixed],
+        ['a shift whose range includes 0', 'f.st.ci[0] > 0 || f.st.ci[1] < 0', 'true', 'First and second half']
+      ].forEach(function (p) {
+        var bad = js.replace(p[1], p[2]);
+        var on = p[4] || seven;
+        T.ok('PLANT · ' + p[0] + ' is found', bad !== js && rows(bad, 7, on)[p[3]] !== rows(js, 7, on)[p[3]]);
+      });
+    });
+
     /* EEGDex redesign (2026-12-29): the pages of EEGDex are a display of `EEGDSP.compute`. These legs run
        the file on a made-up night and read what it writes and what it gives to the shared time line. */
     group('EEGDex pages — each number card agrees with the summary, and an absent value names its reason', 'eegdex · pages · time line · absence', function (T) {
@@ -230730,7 +231180,11 @@
         /* `morphPb` is built one line above the table, so the row is held in two halves: the call that
            builds the band, and the class expression that reads it. */
         var a5k = site('A5 · KPI tile', /const pb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
-        var a5t = site('A5 · KPI tile fields', /l: 'Perfusion Idx', v: [^\n]*?, sub: (\(pb\.why [^\n]*?\) \+ piCover), s: pb\.sev \},/, 'pb,piCover');
+        var a5t = site(
+          'A5 · KPI tile fields',
+          /l: 'Perfusion Idx', n: 'Perfusion index', v: [^\n]*?, sub: ('pulse part of the light' \+ \(pb\.why [^\n]*?\) \+ piCover), s: pb\.sev \},/,
+          'pb,piCover'
+        );
         var a5b = site('A5 · morphology band', /const morphPb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
         var a5m = site('A5 · morphology row', /(r\.morph\.perfusionIndexPct == null \|\| morphPb\.why \? '' : morphPb\.sev)/, 'r,morphPb');
         var kpi = function (v, where) {
@@ -230786,7 +231240,7 @@
         T.eq(
           'A5w · the KPI tile names the reason',
           a5t.one(bandOf(0.3, 'wrist'), '') + ' | ' + a5t.one(band(0.3), ' · 585 of 600 s'),
-          'AC/DC · no published wrist band | AC/DC · contact · 585 of 600 s'
+          'pulse part of the light · no published wrist band | pulse part of the light · 585 of 600 s'
         );
         T.eq(
           '🔴 A5w · the hero chip keeps the wrist value and names the reason, in the neutral class',
@@ -238303,7 +238757,7 @@
       T.ok('the page says that the rows show no body position', /so they show no body position/.test(app));
       T.ok(
         'the page says that the heading shows no side of the body, and names no left or right',
-        /The heading is that of the sensor, and it shows no side of the body\./.test(app) && /heading reference \$\{m\.refHeadingDeg/.test(app) && !/\bL\/R\b/.test(app)
+        /The heading is that of the sensor, and it shows no side of the body\./.test(app) && /reference heading \$\{m\.refHeadingDeg/.test(app) && !/\bL\/R\b/.test(app)
       );
       var from = guide.indexOf('id="posture"');
       var part = from >= 0 ? guide.slice(from, guide.indexOf('class="sec-back"', from)) : '';
