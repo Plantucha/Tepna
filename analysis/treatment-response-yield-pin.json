@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "51b68db3fa06"
+      "pulsedex-dsp.js": "c031e99dae47"
     }
   },
   "yield": {
@@ -1221,11 +1221,18 @@
       "old": "e1615bb9ff2d",
       "new": "51b68db3fa06",
       "reason": "The PulseDex units of S6 land as one change: a refused record keeps no spread figure, a median of an even count is the mean of the two middle values, and an unknown count of seam rows stays absent. The paper-scale rerun of 2026-12-28 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-29",
+      "file": "pulsedex-dsp.js",
+      "old": "51b68db3fa06",
+      "new": "c031e99dae47",
+      "reason": "A window with no rMSSD leaves the night medians and never ranks as 0. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-28T18:36:48.224Z",
+  "measuredAt": "2026-12-29T06:38:22.953Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "055c94f358"
+    "commit": "a400294a08"
   }
 }
