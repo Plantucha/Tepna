@@ -1005,6 +1005,8 @@ window.evBadge = evBadge;
     if (!st || !night) return '';
     const S = SQ_DRIFT_SERIES;
     const div = (dp.windows || []).map((w) => w.residFirstMs).filter(Number.isFinite);
+    const rates = (dp.windows || []).map((w) => w.ppm).filter(Number.isFinite),
+      all = (dp.windows || []).length;
     /* A rate that the engine measured and declined to use is no result (Clock Contract §7). */
     const refused = ax.applied === false ? ax.reason || 'the clock engine did not use this rate' : null;
     const curve = (refused ? [] : st.curve || []).filter((c) => c && c.tauSec > 0 && c.adevPpm > 0);
@@ -1024,6 +1026,31 @@ window.evBadge = evBadge;
         'ppm',
         end ? `averaged over ${(end.tauSec / 60).toFixed(0)} min` : refused ? 'the clock rate was refused' : 'no curve for this recording'
       ) +
+      tile(
+        'Difference at the end',
+        S.divergence,
+        refused ? '—' : ovNum(ax.totalMs, 0),
+        'ms',
+        refused ? 'refused · ' + refused : Number.isFinite(ax.totalMs) ? 'the correction that the page applies' : 'the analysis stated no reason'
+      ) +
+      tile('Windows with a rate', S.rate, all ? String(rates.length) : '—', '', all ? `of ${all} five-minute windows` : 'no window was examined') +
+      tile('Slowest window', S.rate, rates.length ? arrMinL(rates).toFixed(1) : '—', 'ppm', rates.length ? 'lowest rate of one window' : 'no window has a rate') +
+      tile('Fastest window', S.rate, rates.length ? arrMaxL(rates).toFixed(1) : '—', 'ppm', rates.length ? 'highest rate of one window' : 'no window has a rate') +
+      tile(
+        'Largest step',
+        S.divergence,
+        refused || !Number.isFinite(ax.maxStepMs) ? '—' : ax.maxStepMs.toFixed(1),
+        'ms',
+        refused ? 'refused · ' + refused : Number.isFinite(ax.maxStepMs) ? 'between two points of the smoothed difference' : 'the analysis stated no reason'
+      ) +
+      tile(
+        'Clock jumps',
+        S.divergence,
+        Array.isArray(dp.steps) && dp.stepsExamined > 0 ? String(dp.steps.length) : '—',
+        '',
+        Array.isArray(dp.steps) && dp.stepsExamined > 0 ? `of ${dp.stepsExamined.toLocaleString('en-US')} steps, limit ${dp.stepBoundMs / 1000} s` : dp.stepsReason || 'no step was examined'
+      ) +
+      tile('Noise at the shortest time', S.allan, curve[0] ? curve[0].adevPpm.toFixed(0) : '—', 'ppm', curve[0] ? `averaged over ${curve[0].tauSec.toFixed(1)} s` : 'no curve for this recording') +
       '</div>'
     );
   }
@@ -1200,6 +1227,7 @@ window.evBadge = evBadge;
     if (global.ECGHrv) global.ECGHrv.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
     if (global.ECGNumbers) global.ECGNumbers.render(scope);
+    if (global.ECGChecks) global.ECGChecks.render(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     const cover = ovEl('ovCover');
@@ -1270,14 +1298,23 @@ window.evBadge = evBadge;
      across every window the list left out: a ruled segment over 15 minutes or more that no
      delineated beat stands behind. This builds the chart's points and puts a null between two
      kept windows that are more than one window apart. `lineChart` breaks its path at a null.
-     `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp. */
-  function qtcTrendPoints(trend, winMin) {
+     `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp.
+     The stamp counts minutes of signal, and a dropout has no samples. `toMin` turns a stamp into
+     minutes of the recording, so a gap opens on the chart and the clock labels are true. */
+  function qtcTrendPoints(trend, winMin, toMin) {
     const w = winMin > 0 ? winMin : 15;
+    const at = (m) => {
+      const x = typeof toMin === 'function' ? toMin(m) : m;
+      return Number.isFinite(x) ? x : null;
+    };
     const pts = Object.assign([], { win: w });
-    for (let i = 0; i < (trend ? trend.length : 0); i++) {
-      const p = trend[i];
-      if (i > 0 && p.tMin - trend[i - 1].tMin > w + 0.5) pts.push({ x: (p.tMin + trend[i - 1].tMin) / 2, y: null });
-      pts.push({ x: p.tMin, y: p.qtc });
+    let last = null;
+    for (const p of trend || []) {
+      const x = at(p.tMin);
+      if (x == null) continue;
+      if (last != null && x - last > w + 0.5) pts.push({ x: (x + last) / 2, y: null });
+      pts.push({ x, y: p.qtc });
+      last = x;
     }
     return pts;
   }
@@ -1520,9 +1557,15 @@ window.evBadge = evBadge;
      stay on `ECGUI`, because the suite legs and the app read them there. */
   /* The chart text prints the night rate too, so a refused rate leaves that line with its reason. */
   const refusedNight = (dp, ax) => (dp && ax && ax.applied === false ? { ...dp, night: null, nightReason: ax.reason || 'the clock engine did not use this rate' } : dp);
-  var _SQ_UI = SQTable.makeTable({ badge: evBadge, lineChart: lineChart, colors: C });
+  /* Two of the three drift charts have the minutes of the night on their x axis, and write them as hours. The
+     Allan chart has a length of time there, so it gives up the mark of a night axis. */
+  const driftChart = (pts, color, opts) => (opts.xfmt(60) === '1.0h' ? lineChart(pts, color, opts) : lineChart(pts, color, opts).replace(/ data-night-x="[^"]*"/, ''));
+  /* HR Variability writes the clock time on these charts, and then this part of the line above changes too. */
+  const driftBasis = (html) => html.replace(/hours from the first sample(?= on the x axis)/g, '<span class="lc-basis">$&</span>');
+  /* Amber means a warning on these pages, and the one amber line of the table module (Allan) is no warning. */
+  var _SQ_UI = SQTable.makeTable({ badge: evBadge, lineChart: driftChart, colors: Object.assign({}, C, { amber: C.blue }) });
   var sqTable = _SQ_UI.sqTable,
-    sqDriftPanels = (dp, ax) => clockTiles(dp, ax) + _SQ_UI.sqDriftPanels(refusedNight(dp, ax), ax);
+    sqDriftPanels = (dp, ax) => clockTiles(dp, ax) + driftBasis(_SQ_UI.sqDriftPanels(refusedNight(dp, ax), ax));
   var SQ_ROWS = SQTable.SQ_ROWS,
     SQ_DRIFT_SERIES = SQTable.SQ_DRIFT_SERIES,
     SQ_LEDGER_ID = SQTable.SQ_LEDGER_ID;

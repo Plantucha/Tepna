@@ -1700,12 +1700,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
-        /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js). */
-        const pts = UI.qtcTrendPoints(qt, 15);
+        /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js).
+           The axis is time of the recording, as on each other chart: a stamp in minutes of signal
+           goes through the beat times, so a dropout opens a gap and moves no later window. */
+        const peaks = r.refIdx || r.peaks || [];
+        const toMin = (m) => window.ECGNight.sampleToSec(m * 60 * r.fs, r.times || [], peaks, r.fs) / 60;
+        const pts = UI.qtcTrendPoints(qt, 15, window.ECGNight ? toMin : null);
         const nBreaks = pts.filter((p) => p.y == null).length;
         const [lo, hi] = UI.extent(qt.map((p) => p.qtc));
         chart =
-          `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''}</span></div>` +
+          `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where the recording has a gap or a window has no delineated beat` : ''}</span></div>` +
           UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       }
       if (!qt && !tw && !(m.qtcTrendRefused || []).length) return '';
@@ -2462,7 +2466,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           `<line x1="${P.l}" y1="${sy(l).toFixed(1)}" x2="${W - P.r}" y2="${sy(l).toFixed(1)}" stroke="${C.dim}" stroke-dasharray="3 4" opacity=".6"/><text x="${W - P.r}" y="${(sy(l) - 3).toFixed(1)}" fill="${C.dim}" font-size="8" text-anchor="end" font-family="IBM Plex Mono,monospace">${l > 0 ? '+' : ''}${l}</text>`
       )
       .join('');
-    return `<div class="acc-pill-note" style="margin:10px 0 2px"><b>Difference against the mean</b> · dashed lines are the limits of agreement</div>
+    return `<div class="acc-pill-note" style="margin:10px 0 2px"><b>Difference against the mean</b> · blue dashed line: mean difference · grey dashed lines: limits of agreement</div>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Difference of RRacc and EDR against their mean" style="width:100%;height:auto">
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${sy(0).toFixed(1)}" x2="${W - P.r}" y2="${sy(0).toFixed(1)}" stroke="${C.axis}"/>
@@ -2473,6 +2477,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     <text x="${P.l - 6}" y="${(sy(ymn) + 3).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">−${dmax}</text>
     <text x="${P.l - 6}" y="${(sy(0) + 3).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">0</text>
     <text x="${((P.l + W - P.r) / 2).toFixed(0)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">mean of RRacc &amp; EDR (br/min) · Δ on y</text>
+    <text class="ba-x" x="${P.l}" y="${H - 7}" fill="${C.dim}" font-size="9" font-family="IBM Plex Mono,monospace">${xmn.toFixed(1)}</text>
+    <text class="ba-x" x="${W - P.r}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${xmx.toFixed(1)}</text>
   </svg>`;
   }
   // Feature 3 card
