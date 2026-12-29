@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="cce59bc96537" data-compute-hash="e1ca1ea00b47">
+<html lang="en" data-manifest-hash="3f180e660c48" data-compute-hash="bfef88d87662">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-37UL3IHCnCmuNG+SwkZcimIFxttLmZvYPXz89XTZtPE=' 'sha256-4YsishXkVtXh7jpwioo3AlZYeOIGgRCiXhQ9+ygyqfc=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-71VcucI5l5gg+phNbWOhvDbvF6LdFUq2fzUMyNeGxAU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-BN8e86B4fNxCu1Dv2U3U9ffsTiDhGM4IHfATHDVp3Xs=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-J6prj8h0hRgN3gakV/rkqgXqMXBDbeHjoG9gheqs6aY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-YMQIXTdbeRQxP0N8JXyPSeKymKNssgs7CT5K9mj2meI=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dejCGFwMFQDuVvfj1017s2nKGEMqqStldHDRj47F8wA=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-fM7zxjyf0RDcSY4cukX51GGm2WWE5jNvOeVUTpk6S7Y=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p4HeHpBBIDJY4hoWs/lCtLTzPIzh1dOy0exQ/YeLlzQ=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-toIN+2rk+7U5LZVAD88NFyV7jqvB8/oTtcEID957XEU=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-wsCDbUBC/qdpjcRXTUmRUELWR6q/E18F0btq1AovfEs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-37UL3IHCnCmuNG+SwkZcimIFxttLmZvYPXz89XTZtPE=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-71VcucI5l5gg+phNbWOhvDbvF6LdFUq2fzUMyNeGxAU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9eRIKW2Y85+VoNq9d3yHuyUrxK/E0t8WyECN+FVX/4I=' 'sha256-BN8e86B4fNxCu1Dv2U3U9ffsTiDhGM4IHfATHDVp3Xs=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-YMQIXTdbeRQxP0N8JXyPSeKymKNssgs7CT5K9mj2meI=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dejCGFwMFQDuVvfj1017s2nKGEMqqStldHDRj47F8wA=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-dhD7Zaw6G95vvpxi50xChR0BzLLl8aJvlbXUn+MQJjA=' 'sha256-fM7zxjyf0RDcSY4cukX51GGm2WWE5jNvOeVUTpk6S7Y=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-u4TtY50K7VaBuGMuCaxy6mC/Zd6kzAAJXQBGMRjKQlc=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v5.1.0</title>
@@ -18713,10 +18713,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const bp = bandpass(int16, fs),
       peaks = detectPeaks(int16, bp, fs),
       wave = mainWaveDirection(int16, peaks, fs);
-    if (!wave.turnedOver) return { bp, peaks, wave };
+    if (!wave.turnedOver) return { bp, peaks, wave, samples: int16 };
     const copy = oppositeSamples(int16),
       bpCopy = bandpass(copy, fs);
-    return { bp: bpCopy, peaks: detectPeaks(copy, bpCopy, fs), wave };
+    return { bp: bpCopy, peaks: detectPeaks(copy, bpCopy, fs), wave, samples: copy };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -18734,8 +18734,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           EC_RP_MATCH_R there and the lag exceeds EC_RP_LAG_MS — this repairs the jump between the two
           side lobes of an inverted lead without choosing a polarity, which the shape cannot give: the
           band-pass is linear, so an inverted lead of shape X IS an upright lead of shape −X;
-       3. else, a beat whose negative lobe in ±100 ms of its detection is more than EC_RP_OPP_MARGIN
-          times its positive lobe takes the negative extremum.
+       3. else, a beat takes the negative extremum in ±100 ms of its detection when the samples before the
+          band-pass reach further down than up there (`_rpPointsDown`). A call without the samples asks
+          instead if the negative lobe of `bp` is more than EC_RP_OPP_MARGIN times the positive one.
      Limits fixed by Tern #23093 before the count; on made-up ECG no noise level placed more beats
      >15 ms off than the first pass alone. Known limit: an upright bigeminy at no noise — the median
      beat is a mix that both shapes match — keeps the first-pass places. */
@@ -18795,7 +18796,20 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     }
     return x / Math.sqrt(y * z || 1);
   }
-  function refinePeaks(bp, peaks, fs) {
+  /* The band-pass can make a deep and wide second wave larger than the main wave of a PVC, so the lobes of `bp` name
+     the wrong wave, up to 110 ms late: the second wave of an upright PVC (Tern #31158) and the side wave of an
+     inverted one (Tern #31212). The samples before the filter still show which wave is larger. The
+     median comes from twice the window: a wide PVC fills ±100 ms, and the median of that part lies on the wave. */
+  function _rpPointsDown(samples, c, h) {
+    const part = (w) => Float64Array.from(samples.slice(Math.max(0, c - w), Math.min(samples.length, c + w + 1))).sort(),
+      near = part(h),
+      m = median(part(2 * h));
+    return m - near[0] > near[near.length - 1] - m;
+  }
+  /** @param {ArrayLike<number>} bp @param {ArrayLike<number>} peaks @param {number} fs
+      @param {Int16Array|Float32Array|Float64Array} [samples] the samples that gave `bp`, with the same sign (`detectOriented().samples`);
+        without them rule 3 reads the filtered signal alone */
+  function refinePeaks(bp, peaks, fs, samples) {
     const n = peaks.length;
     const times = new Float64Array(n);
     const refIdx = new Float64Array(n);
@@ -18838,7 +18852,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         const c = peaks[k],
           neg = _rpExt(bp, c - h, c + h, -1),
           pos = _rpExt(bp, c - h, c + h, 1);
-        if (neg[1] > EC_RP_OPP_MARGIN * pos[1]) refIdx[k] = _rpVertex(bp, neg[0]);
+        if (samples ? _rpPointsDown(samples, c, h) : neg[1] > EC_RP_OPP_MARGIN * pos[1]) refIdx[k] = _rpVertex(bp, neg[0]);
       }
     }
     for (let k = 0; k < n; k++) times[k] = refIdx[k] / fs;
@@ -22647,12 +22661,12 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     /* The record's second at which `int16[0]` stands. An uncut record opens at its own second 0. */
     const _axisBaseSec = rec.indexBaseSec > 0 ? rec.indexBaseSec : 0;
     prog(8, 'Band-passing 5–15 Hz…');
-    const { bp, peaks, wave: mainWave } = detectOriented(int16, fs);
+    const { bp, peaks, wave: mainWave, samples: oriented } = detectOriented(int16, fs);
     prog(20, 'Pan-Tompkins R-peak detection…');
     if (peaks.length < 12) throw new Error('Too few R-peaks detected — signal may be flat or not ECG.');
     const peaksB = detectPeaksB(bp, fs);
     prog(34, 'Sub-sample peak refinement…');
-    const { times, refIdx } = refinePeaks(bp, peaks, fs);
+    const { times, refIdx } = refinePeaks(bp, peaks, fs, oriented);
     /* ── THE BEAT CLOCK RIDES THE DEVICE COUNTER WHERE THERE IS ONE ─────────────────────────────────
        `refinePeaks` returns `idx / fs`: one mean rate spent as a position. The file's own ns counter
        records where each sample actually sat, and `parseECG` now exposes it as `devMsAt` (see the
@@ -23641,7 +23655,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            whole dead time early. The module tests them through `ECGDSP.intersectsRun`. */
         morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap, {
           blankSpans: rec.blankingSpans,
-          sqiType: _sqiTypeMorph
+          sqiType: _sqiTypeMorph,
+          times
         });
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
@@ -26632,7 +26647,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                   // only on a refusal, so an export with a figure keeps its shape
                   ...(r.morph.twa.reason ? { reason: r.morph.twa.reason } : {}),
                   method: r.morph.twa.method,
-                  note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes of signal. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
+                  note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes from the start of the recording. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
                 }
               : null,
             afScreen: {
@@ -33178,19 +33193,14 @@ window.evBadge = evBadge;
      delineated beat stands behind. This builds the chart's points and puts a null between two
      kept windows that are more than one window apart. `lineChart` breaks its path at a null.
      `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp.
-     The stamp counts minutes of signal, and a dropout has no samples. `toMin` turns a stamp into
-     minutes of the recording, so a gap opens on the chart and the clock labels are true. */
-  function qtcTrendPoints(trend, winMin, toMin) {
+     Each stamp is a minute of the recording, so a dropout opens a gap too. */
+  function qtcTrendPoints(trend, winMin) {
     const w = winMin > 0 ? winMin : 15;
-    const at = (m) => {
-      const x = typeof toMin === 'function' ? toMin(m) : m;
-      return Number.isFinite(x) ? x : null;
-    };
     const pts = Object.assign([], { win: w });
     let last = null;
     for (const p of trend || []) {
-      const x = at(p.tMin);
-      if (x == null) continue;
+      const x = p.tMin;
+      if (!Number.isFinite(x)) continue;
       if (last != null && x - last > w + 0.5) pts.push({ x: (x + last) / 2, y: null });
       pts.push({ x, y: p.qtc });
       last = x;
@@ -33460,6 +33470,14 @@ window.evBadge = evBadge;
     if (typeof v !== 'number' || !isFinite(v)) return 'neutral';
     if (badOver != null && v > badOver) return 'bad';
     return v > warnOver || v <= QTC_SHORT_MS ? 'warn' : 'ok';
+  }
+  /* THE PR RANGE IS 120-200 ms ON EACH SURFACE. One table printed that range and warned only above 220.
+     A PR above 200 ms is the conventional limit for first-degree atrioventricular block (Cheng S et al.,
+     JAMA 2009;301(24):2571, doi:10.1001/jama.2009.888), measured from the start of the P wave to the
+     QRS in one lead, as here. 200 itself is in the range. An absent value has no grade. */
+  function prSev(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return 'neutral';
+    return v > 200 || v < 120 ? 'warn' : 'ok';
   }
   /* ONE PAIR OF QTc LIMITS PER SEX, FOR BOTH FORMULAS. The page printed 450 for men and 460 for women
      and graded every person at 450 and 470. The Fridericia value warned only above 460 and was never
@@ -33749,6 +33767,7 @@ window.evBadge = evBadge;
     postureHeadline,
     postureShares,
     qtcSev,
+    prSev,
     qtcLimits,
     qtcShortNote,
     correctionCause,
@@ -34603,6 +34622,25 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     return { beat: null, pre, post, L, fs, nUsed: 0, medRR: +medRR.toFixed(0), valid: false };
   }
 
+  /* THE MINUTE OF THE RECORDING FOR A SAMPLE (#30573). A dropout has no samples, so `sample / fs`
+     counts minutes of signal and stamps each window after a dropout too early. `times` holds the second
+     of each beat, and the nearest beat places the sample. A caller with no times keeps the old count. */
+  function _minuteOf(samp, fs, refIdx, times) {
+    let sec = samp / fs;
+    const n = times ? Math.min(times.length, refIdx.length) : 0;
+    if (n) {
+      let lo = 0,
+        hi = n;
+      while (lo < hi) {
+        const m = (lo + hi) >> 1;
+        if (refIdx[m] <= samp) lo = m + 1;
+        else hi = m;
+      }
+      const k = lo === 0 ? 0 : lo === n || samp - refIdx[lo - 1] <= refIdx[lo] - samp ? lo - 1 : lo;
+      sec = times[k] + (samp - refIdx[k]) / fs;
+    }
+    return +(sec / 60).toFixed(1);
+  }
   // ════════════════════════════════════════════════════════════════════════
   //  NOCTURNAL QTc TREND  — windowed median-beat delineation across the record.
   //  Per ~15-min window: build a median beat from that window's clean normal beats,
@@ -34615,6 +34653,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
   function qtcTrend(int16, fs, refIdx, rr, sqi, types, winMin, _retired, opts) {
     const _blank = _blankSpans(opts && opts.blankSpans);
     const _refused = opts && Array.isArray(opts.refused) ? opts.refused : [];
+    const at = (sec) => _minuteOf(sec * fs, fs, refIdx, opts && opts.times);
     winMin = winMin || 15;
     const n = refIdx.length;
     if (n < 60) return null;
@@ -34639,19 +34678,19 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
          The end of the record cuts the last window, and a cut window with few beats is no refusal. */
       const _ws0 = Math.round(w0 * fs);
       if ((idxs.length >= 40 || w1 <= tN) && _runHit(_blank, _ws0, Math.round(w1 * fs) - _ws0)) {
-        _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'blanking-run' });
+        _refused.push({ tMin: at(w0), nBeats: idxs.length, reason: 'blanking-run' });
         continue;
       }
       if (idxs.length >= 40) {
         const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs, _blank);
         const d = delineate(mb);
         // each window with no QT gives its reason. `nBeats` is the used beats, or all of them with no template
-        if (d.qtReason) _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: mb.valid ? mb.nUsed : idxs.length, reason: d.qtReason });
+        if (d.qtReason) _refused.push({ tMin: at(w0), nBeats: mb.valid ? mb.nUsed : idxs.length, reason: d.qtReason });
         if (d.valid && d.qtcBazett != null) {
-          out.push({ tMin: +(w0 / 60).toFixed(1), qtc: d.qtcBazett, qtcFridericia: d.qtcFrid, qt: d.qt, qrsDur: d.qrsDur, qrsSaturated: !!d.qrsSaturated, nBeats: mb.nUsed });
+          out.push({ tMin: at(w0), qtc: d.qtcBazett, qtcFridericia: d.qtcFrid, qt: d.qt, qrsDur: d.qrsDur, qrsSaturated: !!d.qrsSaturated, nBeats: mb.nUsed });
         }
       } else if (w1 <= tN) {
-        _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'too-few-beats' });
+        _refused.push({ tMin: at(w0), nBeats: idxs.length, reason: 'too-few-beats' });
       }
     }
     if (out.length < 2) return null;
@@ -34730,7 +34769,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     for (let j = 0; j < L; j++) top = Math.max(top, Math.abs(sum[j] / beats.length));
     return top;
   }
-  function tWaveAlternans(int16, fs, refIdx, rr, sqi, types, blankSpans) {
+  function tWaveAlternans(int16, fs, refIdx, rr, sqi, types, blankSpans, times) {
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
     const n = refIdx.length;
@@ -34756,7 +34795,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       const uv = _twaWindow(part, (t) => t % 2),
         controlUv = _twaWindow(part, (t) => (t >> 1) % 2);
       if (uv == null || controlUv == null) oneTurn = true;
-      else wins.push({ uv, controlUv, nBeats: part.length, tMin: +(part[0].i / fs / 60).toFixed(1) });
+      else wins.push({ uv, controlUv, nBeats: part.length, tMin: _minuteOf(part[0].i, fs, refIdx, times) });
     };
     for (let k = 2; k < n - 2; k++) {
       if (rr[k] > 0) since += rr[k];
@@ -35214,12 +35253,12 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     let qtcTr = null,
       twa = null;
     try {
-      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, tmplTypes, 15, null, { blankSpans: _blank, refused: _qtcRefused });
+      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, tmplTypes, 15, null, { blankSpans: _blank, refused: _qtcRefused, times: opts && opts.times });
     } catch {
       qtcTr = null;
     }
     try {
-      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank);
+      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank, opts && opts.times);
     } catch {
       twa = null;
     }
@@ -39335,7 +39374,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const qtcRange = qtcLim.range.replaceAll('>', '&gt;');
     const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, qtcLim.warn, qtcLim.bad);
     const qrsSev = !delinOK || d.qrsDur == null ? 'neutral' : d.qrsDur > 120 ? 'bad' : d.qrsDur > 110 ? 'warn' : 'ok';
-    const prSev = !delinOK || d.pr == null ? 'neutral' : d.pr > 220 ? 'warn' : d.pr < 120 ? 'warn' : 'ok';
+    const prSev = !delinOK ? 'neutral' : UI.prSev(d.pr);
     const afColor = { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af.verdict];
     const afLabel = { 'no-af': 'Clear', 'occasional-irregular': 'Watch: occasional irregularity', 'possible-af': 'Flag: possible AF, confirm with a 12-lead ECG', insufficient: 'Insufficient' }[
       af.verdict
@@ -39357,23 +39396,23 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const qt = m.qtcTrend,
         tw = m.twa;
       /* The figure and its noise control, with no colour, no limit and no verdict (rulings #25187, #25780).
-         The time is minutes of signal: the samples that a strap lost are not in it. */
+         `tMin` counts from the start of the recording. The pill gives the time of day, or the minutes
+         when the start is absent. */
       const TWA_WHY = {
         'too-few-beats': 'under 40 normal beats',
         'no-stretch-with-a-known-turn': 'no run of 40 normal beats without a long gap',
         'beats-of-one-turn-only': 'each second beat is out, so there is nothing to compare'
       };
+      const twaAt = (min) => (r.t0Ms != null ? 'at ' + new Date(r.t0Ms + min * 60000).toISOString().slice(11, 16) : min + ' min after the start');
       const twaPill = tw
-        ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV, noise control ${tw.controlUv} µV · median of ${tw.nWindows} window${tw.nWindows === 1 ? '' : 's'} of ${tw.nBeats} beats · largest ${tw.max.uv} µV at ${tw.max.tMin} min of signal, noise control ${tw.controlMaxUv} µV`}</div>`
+        ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV, noise control ${tw.controlUv} µV · median of ${tw.nWindows} window${tw.nWindows === 1 ? '' : 's'} of ${tw.nBeats} beats · largest ${tw.max.uv} µV ${twaAt(tw.max.tMin)}, noise control ${tw.controlMaxUv} µV`}</div>`
         : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
         /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js).
-           The axis is time of the recording, as on each other chart: a stamp in minutes of signal
-           goes through the beat times, so a dropout opens a gap and moves no later window. */
-        const peaks = r.refIdx || r.peaks || [];
-        const toMin = (m) => window.ECGNight.sampleToSec(m * 60 * r.fs, r.times || [], peaks, r.fs) / 60;
-        const pts = UI.qtcTrendPoints(qt, 15, window.ECGNight ? toMin : null);
+           Each stamp is a minute of the recording (`_minuteOf`, ecgdex-morph.js), so a dropout opens a
+           gap and moves no later window. */
+        const pts = UI.qtcTrendPoints(qt, 15);
         const nBreaks = pts.filter((p) => p.y == null).length;
         const [lo, hi] = UI.extent(qt.map((p) => p.qtc));
         chart =
@@ -40448,14 +40487,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     noGreen(UI.qtcSev(D.qtcFrid, UI.qtcLimits(r.profile).warn, UI.qtcLimits(r.profile).bad)),
                     'Less rate-biased' + UI.qtcLimits(r.profile).note + UI.qtcShortNote(D.qtcFrid) + qtWhyNote(D)
                   ],
-                  [
-                    'PR interval',
-                    D.pr == null ? '—' : D.pr,
-                    'ms',
-                    '120–200',
-                    D.pr == null ? 'neutral' : D.pr > 200 || D.pr < 120 ? 'warn' : 'neutral',
-                    D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'
-                  ],
+                  ['PR interval', D.pr == null ? '—' : D.pr, 'ms', '120–200', noGreen(UI.prSev(D.pr)), D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'],
                   ['ST level', D.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline'],
                   ['R amplitude', D.Ramp, 'µV', '—', 'neutral', 'Median-beat R height' + mainWaveNote(r)],
                   ['T amplitude', D.Tamp, 'µV', '—', 'neutral', 'Median-beat T height']
@@ -45356,7 +45388,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   let held = null;
   /** The blocks that stand in another page for the time of the print: [the mark of the old place, the block]. */
   const lent = [];
-  /** A block outside the page elements prints in the first page that shows it, below the title of that page. */
+  /** A block outside the page elements prints in the first page that shows it: below the title of that page, or at
+      its end when the block stands after the page. So the paper keeps the order of the screen. */
   function lend() {
     const last = new Map();
     const walk = (el, keys) => {
@@ -45373,8 +45406,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       if (!after) return;
       const mark = doc.createComment('');
       el.before(mark);
-      after.after(el);
-      last.set(home, el);
+      if (home.compareDocumentPosition(mark) & 4) home.append(el);
+      else {
+        after.after(el);
+        last.set(home, el);
+      }
       lent.push([mark, el]);
     };
     for (const el of [...main.children]) walk(el, [...pages.keys()]);
