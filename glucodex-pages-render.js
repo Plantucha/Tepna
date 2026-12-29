@@ -1574,7 +1574,8 @@
       span = (from, to) => (dayName(from) === dayName(to) && y(from) === y(to) ? '' : dayName(from) + (y(from) === y(to) ? '' : ' ' + y(from)) + ' – ') + dayName(to) + ' ' + y(to);
     if (!R) {
       const from = REV && fin(REV.startEpochMs) ? REV.startEpochMs : null,
-        to = from != null && REV.spanMin > 0 ? from + REV.spanMin * 60000 - 1 : null;
+        sec = REV && REV.coverage ? REV.coverage.spanSec : null, // first reading to last reading
+        to = from == null ? null : REV.spanMin > 0 ? from + REV.spanMin * 60000 - 1 : fin(sec) && sec >= 0 ? from + sec * 1000 : null;
       a.textContent = from == null ? '' : to == null ? 'From ' + dayName(from) + ' ' + y(from) : span(from, to);
       b.textContent = !REV ? '' : from == null ? 'from an export with no date' : 'from an export';
       return;

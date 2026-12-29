@@ -71660,7 +71660,7 @@
                 return _appSlice(T, src, n);
               })
               .join('\n') +
-            '\nreturn { load: loadCSV, demo: genSynthetic, clear: resetAll };'
+            '\nreturn { load: loadCSV, demo: genSynthetic, clear: resetAll, record: function () { return RESULT; } };'
         )(
           rig.el,
           {
@@ -71795,8 +71795,11 @@
       s.api.load(r.file('a.csv', 'a'));
       r.end('a.csv');
       T.eq('a load ends with no loading state', s.load + ' ' + !!s.cls['is-loading'] + ' ' + !!s.cls['has-data'], '1 false true');
+      r.el('tblBody').innerHTML = '<tr><td>a</td></tr>';
+      T.eq('control · the app holds the record before the review', s.api.record() && s.api.record().id, 'a');
       s.api.load(r.file('own.json', OWN));
       r.end('own.json');
+      T.eq('a review leaves no record in the app and no row in All Numbers', s.api.record() + ' | ' + r.el('tblBody').innerHTML, 'null | ');
       T.eq('a review after a record leaves no page of the record', s.review + ' | ' + s.pages + ' | ' + s.chip, 'shown | review 7 | own.json');
       s.api.load(r.file('bad.csv', 'bad'));
       r.end('bad.csv');
@@ -219288,6 +219291,12 @@
           "'Nocturnal hypo', R.nocturnalHypo ? lows.length : null",
           "'Nocturnal hypo', lows.length"
         );
+        leg(
+          'Lows at night on Night & Meals has no 0 when no night has data',
+          (p) => /—/.test(tileOf(p.els.glMeals.innerHTML, 'Lows at night')) && /no night with readings/.test(tileOf(p.els.glMeals.innerHTML, 'Lows at night')),
+          'lows ? lows.length : null',
+          'lows ? lows.length : 0'
+        );
         leg('Clear all empties the tables of One Day', (p) => (p.P.clear(), p.els.glDayTables.innerHTML === ''), "'glDayTables', 'glSwings'", "'glSwings'");
         leg(
           'Fast rises names its three rules',
@@ -219314,6 +219323,15 @@
         T.eq('15 · the header gives the dates of the export', v15.els.glWhen.textContent, 'Mon 8 Jun – Thu 11 Jun 2026');
         v15.P.review({ startEpochMs: T0 });
         T.eq('15 · an export with no length gives its start', v15.els.glWhen.textContent, 'From Mon 8 Jun 2026');
+        v15.P.review({ startEpochMs: T0, coverage: { spanSec: null } });
+        T.eq('15 · an absent span gives the start only', v15.els.glWhen.textContent, 'From Mon 8 Jun 2026');
+        /* An export of the app itself has no spanMin: its span is in the coverage block (board #31323). */
+        var own15 = env.equiv && env.equiv.glucodex_synth && env.equiv.glucodex_synth.fixture;
+        if (own15) {
+          T.eq('15 · control · the export of the app has no spanMin', own15.recording.spanMin, undefined);
+          v15.P.review(own15.recording);
+          T.eq('15 · the header gives the last date of an export of the app', v15.els.glWhen.textContent, 'Sun 3 May – Tue 5 May 2026');
+        } else T.skip('15 · the committed export of the app', 'env.equiv.glucodex_synth.fixture absent');
         v15.P.review(null);
         T.ok('15 · an export with no date says so', v15.els.glWhen.textContent === '' && /no date/.test(v15.els.glCover.textContent), v15.els.glCover.textContent);
         v15.P.render(R, { meals: MEALS });
