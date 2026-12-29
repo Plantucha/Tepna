@@ -825,6 +825,8 @@ function readSources() {
        SOURCE_FILES together; both lanes or neither. */
     'motiondex-app.js',
     'motiondex-render.js',
+    'motiondex-night-render.js',
+    'motiondex-workstation.css',
     /* EEGDex's staging engine. Added with the file itself: the `no NEW unscannable source layer`
        ratchet exists precisely so a new runtime source cannot ship invisible to every lane, and it
        caught this one on its first build. */

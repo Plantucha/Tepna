@@ -682,6 +682,12 @@ export const ALLOW = [
       'the ECGDex cross-night table, read when the page began to print the exported block. nRows is a counter, and with no row the sink gets an empty string. Each row holds a label and a unit from ECGCross.METRICS, numbers of crossNightBlock, the trend word of the envelope engine, and an SVG from lineChart over numbers. No recording name and no other text of a file enters a row.'
   },
   {
+    file: 'motiondex-night-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one writer of the MotionDex pages. Each page is literal markup, badge markup of label literals, and numbers that toFixed or toLocaleString formats. A reason from a stored export passes through the word list or through esc, and so does the label of a validity file. A test gives it a reason with an img tag and reads the escaped text.'
+  },
+  {
     file: 'motiondex-render.js',
     match: 'txt.innerHTML = reviewBannerHtml(review)',
     reason:
