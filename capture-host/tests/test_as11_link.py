@@ -397,6 +397,28 @@ def test_the_quiet_range_ends_where_the_length_of_the_bad_frame_ends():
     assert seen == ["payload", "header", "payload"]
 
 
+def test_noise_does_not_add_up_in_the_reader():
+    """No octet that cannot be a part of a later frame stays, so the reader holds one frame at most."""
+    good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
+    sync = L.struct.pack("<I", L.FIG_SYNC)
+    reader = L.FigReader()
+    for noise in (bytes(244), sync[:3] * 80, _corrupt(good, 5) + bytes(20), _corrupt(good, 16) + bytes(20)):
+        for _ in range(50):
+            assert reader.feed(noise) == []
+            assert len(reader._buffer) == 3
+    # A frame that is not complete stays from its sync word on, and the noise before it goes.
+    for held in (good[:10], good[:-1]):
+        assert reader.feed(bytes(99) + held) == []
+        assert reader._buffer == held
+        reader = L.FigReader()
+    # A sync word cut in two by the parts is still found, after noise of any length.
+    for n in range(6):
+        for cut in range(1, 4):
+            reader = L.FigReader()
+            assert reader.feed(bytes(n) + good[:cut]) == []
+            assert reader.feed(good[cut:]) == [(L.VCID_PLAIN_TX, b"hello")]
+
+
 def test_a_reader_with_no_callback_still_skips_the_bad_frame():
     good = L.fig_frame(L.VCID_PLAIN_TX, b"hello")
     reader = L.FigReader()
