@@ -217380,9 +217380,9 @@
       );
 
       /* The same, on one chart of the page: its own elapsed labels hide, and a second run adds nothing. */
-      function axis(src, rec, page, id, range) {
+      function axis(src, rec, page, id, range, win) {
         id = id || 'tachoBody';
-        var L = load(src),
+        var L = load(src.replace(/\binnerWidth\b/g, String(win || 400))),
           on = {},
           added = [],
           props = {};
@@ -217453,6 +217453,7 @@
       T.eq('5 · the chart shows the clock once, at the place of the time', axis(js, { t0Ms: T0 }, 680), [true, ['lc-clock 112.3 23:00', 'lc-clock 213.0 00:00'], '12.00px', 6]);
       T.eq('5 · with no start time the chart keeps its own labels', axis(js, { t0Ms: null }, 680), [false, [], '12.00px', 0]);
       T.eq('5 · a wider card gets the same size on the screen', axis(js, { t0Ms: null }, 1360)[2], '6.00px');
+      T.eq('5 · in a wide window the chart letters have 11 px', axis(js, { t0Ms: null }, 680, '', '', 1680)[2], '11.00px');
       T.eq('5 · a closed page is left alone', axis(js, { t0Ms: T0 }, 0), [false, [], undefined, 0]);
       T.ok('5 · the leg sees a planted fault: the size ignores the card', axis(js.replace('px / scale', 'px'), { t0Ms: null }, 1360)[2] !== '6.00px');
       T.ok('5 · the leg sees a planted fault: old labels stay', axis(js.replace('old.remove()', 'void old'), { t0Ms: T0 }, 680)[3] !== 6);
