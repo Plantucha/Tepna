@@ -16752,7 +16752,7 @@ window.IntegratorDSP = {
     if ((spec.hasData || (refused && spec.series)) && !noEffort) {
       if (spec.coverage != null) rateCov = Math.round(spec.coverage * 1e3) / 1e3;
       else rateCovReason = spec.coverageReason || 'no-recorded-window';
-    } else rateCovReason = noEffort ? 'no-respiratory-effort' : 'no-rate-series';
+    } else rateCovReason = noEffort ? 'no-respiratory-effort' : (refused && spec.reason) || 'no-rate-series'; // the cause that `respRateReason` names
     return {
       hasData: (spec.hasData && outRate != null) || (breaths >= 3 && isFinite(rate)),
       hz: hz,
@@ -17403,6 +17403,119 @@ window.IntegratorDSP = {
        triples at least one second long at the rate of this file. One repeated triple is ordinary at
        rest, and a second of them is a frozen sensor or a repeated radio frame. */
   var MD_SQ_FLAT_SEC = 1;
+  /* THE EXPECTED COUNT WHEN THE SAMPLE RATE CHANGES IN THE FILE. One median step for the whole file
+     expects too few rows in a faster part, and the excess hid a hole: 25 Hz, a hole of 3 minutes and
+     50 Hz gave 33000 rows of 30001 expected, shown as 100 %. So each block of 256 steps has its own step.
+     · The step of a block starts at its 10th percentile. It then moves to the mean of the steps from half to
+       1.5 times itself, until it stays. A block that lost most of its rows at random still holds single
+       steps, so its loss does not read as a slower rate. Host stamps that are not even have short steps that
+       are no rate, and the moves take the answer from there to the middle of the single steps. A mean also
+       reads a stamp grid of whole ms, where a median jumps from 8 to 9.
+     · Within 10 % over all blocks the rate is one rate: the answer is null and the caller keeps its median.
+       The exception is a median of two steps or more, which a file has when it lost over half its rows.
+     · Else a step that is one step of its own block or of a neighbour expects one row. A longer one is a gap,
+       and it expects half its rows at the rate before it and half at the rate after it. A step under half a
+       step expects none: the late stamp before it already expected two.
+     · THE STEPS MUST BE EVEN (Tern #28001). A host stamp can arrive late and keep its order; the next ones
+       then come close together, and the step of the block falls to almost zero. So each step is held against
+       the nearest whole number of block steps, from 1 up. It is even within a fifth of a step and 1 ms. When
+       under 90 % of any block is even, the answer is null and the caller keeps its one median. The block
+       that holds a change of the rate is the exception: it mixes two steps, and the block on each side is even.
+     · A STALL IS NO FASTER RATE. After a radio stall the late rows can arrive together, 1 ms apart. Blocks with
+       a shorter step than the blocks beside them take the step of those blocks when their rows fill their own
+       time at it, within 2 %. A stall can lose rows too (Petrel #28064), and its gap can lie in the block
+       before. So a block takes that step also when its own step is under a tenth of it. A change from 25 to
+       208 Hz is a ratio of 8.3, so it stays a change of the rate. A burst at the
+       start has no block before it, so a hole beside it is held against the longer step (Petrel #28134).
+     · UNEVEN BLOCKS BETWEEN TWO EVEN BLOCKS OF ONE STEP hold no change of the rate. They take that step.
+     LIMITS: a change of the rate in a stream with uneven stamps reads with the one median, so it can hide a
+     hole. A part that lost each second row, with no single step left, looks the same as a slower rate. A hole can
+     fill the time that a faster part then misses at the slow rate. It reads as a stall, and the share keeps
+     the one median: 25 Hz, a hole of 360 s, then 50 Hz for 360 s reads 50 % and not 71 %. */
+  var MD_SQ_BLOCK = 256,
+    MD_SQ_ONE_RATE = 1.1,
+    MD_SQ_PASSES = 30,
+    MD_SQ_EVEN_STEP = 0.2,
+    MD_SQ_EVEN_SEC = 0.001,
+    MD_SQ_EVEN_SHARE = 0.9,
+    MD_SQ_STALL_FILL = 0.02,
+    MD_SQ_STALL_STEP = 0.1;
+  function _mdExpectedByBlock(steps, stepSec) {
+    var nB = Math.floor(steps.length / MD_SQ_BLOCK);
+    if (nB < 2) return null;
+    var level = [],
+      isEven = [],
+      lo = Infinity,
+      hi = 0,
+      b;
+    for (b = 0; b < nB; b++) {
+      var part = steps.slice(b * MD_SQ_BLOCK, b === nB - 1 ? steps.length : (b + 1) * MD_SQ_BLOCK).sort();
+      var step = part[Math.floor(part.length / 10)];
+      for (var pass = 0; pass < MD_SQ_PASSES; pass++) {
+        var sum = 0,
+          k = 0;
+        for (var j = 0; j < part.length; j++)
+          if (part[j] >= 0.5 * step && part[j] <= 1.5 * step) {
+            sum += part[j];
+            k++;
+          }
+        if (sum / k === step) break;
+        step = sum / k;
+      }
+      var even = 0,
+        within = MD_SQ_EVEN_STEP * step + Math.min(MD_SQ_EVEN_SEC, MD_SQ_EVEN_STEP * step);
+      for (j = 0; j < part.length; j++) if (Math.abs(part[j] - Math.max(1, Math.round(part[j] / step)) * step) <= within) even++;
+      isEven.push(even >= MD_SQ_EVEN_SHARE * part.length);
+      level.push(step);
+    }
+    for (b = 1; b < nB; b++) {
+      if (level[b] * MD_SQ_ONE_RATE >= level[b - 1]) continue;
+      var beside = level[b - 1],
+        end = b;
+      while (end < nB && level[end] * MD_SQ_ONE_RATE < beside) end++;
+      var from = b * MD_SQ_BLOCK,
+        to = end === nB ? steps.length : end * MD_SQ_BLOCK,
+        time = 0;
+      for (var m = from; m < to; m++) time += steps[m];
+      var full = Math.abs(time / beside - (to - from)) <= MD_SQ_STALL_FILL * (to - from);
+      for (var f = b; f < end; f++)
+        if (full || level[f] < MD_SQ_STALL_STEP * beside) {
+          level[f] = beside;
+          isEven[f] = true;
+        }
+      b = end;
+    }
+    for (b = 1; b < nB; b++) {
+      if (isEven[b] || !isEven[b - 1]) continue;
+      var next = b;
+      while (next < nB && !isEven[next]) next++;
+      if (next < nB && Math.max(level[b - 1], level[next]) <= MD_SQ_ONE_RATE * Math.min(level[b - 1], level[next]))
+        for (; b < next; b++) {
+          level[b] = level[b - 1];
+          isEven[b] = true;
+        }
+    }
+    for (b = 0; b < nB; b++) {
+      if (level[b] < lo) lo = level[b];
+      if (level[b] > hi) hi = level[b];
+    }
+    if (hi <= MD_SQ_ONE_RATE * lo && stepSec < 1.5 * hi) return null;
+    for (b = 0; b < nB; b++) {
+      if (isEven[b]) continue;
+      if (!(b > 0 && b < nB - 1 && isEven[b - 1] && isEven[b + 1])) return null;
+    }
+    var expected = 1;
+    for (var i = 0; i < steps.length; i++) {
+      b = Math.min(nB - 1, Math.floor(i / MD_SQ_BLOCK));
+      var d = steps[i],
+        before = level[Math.max(0, b - 1)],
+        after = level[Math.min(nB - 1, b + 1)];
+      if (before < MD_SQ_STALL_STEP * after) before = after;
+      if (d >= 1.5 * Math.max(level[b], before, after)) expected += Math.round((d / before + d / after) / 2);
+      else if (d >= 0.5 * Math.min(level[b], before, after)) expected++;
+    }
+    return { expected: Math.round(expected), stepLoSec: lo, stepHiSec: hi };
+  }
   function mdSqStream(rows, t0Ms) {
     if (!rows || !rows.length) return null;
     var base = streamBaseMs(rows),
@@ -17426,8 +17539,10 @@ window.IntegratorDSP = {
       } else if (t < prev) backwards = true;
       prev = t;
     }
-    var sorted = steps.subarray(0, nSteps).sort();
+    var whole = !backwards && !_counterLost(rows);
+    var sorted = steps.slice(0, nSteps).sort();
     var stepSec = nSteps ? sorted[nSteps >> 1] : null;
+    var byBlock = whole && stepSec ? _mdExpectedByBlock(steps.subarray(0, nSteps), stepSec) : null;
     var flatMin = stepSec ? Math.max(2, Math.ceil(MD_SQ_FLAT_SEC / stepSec - 1e-6)) : null;
     var flatSamples = 0,
       flatRuns = 0,
@@ -17452,8 +17567,9 @@ window.IntegratorDSP = {
       samples: n,
       stamps: stamps,
       stepSec: stepSec,
-      spanSec: first != null && !backwards && !_counterLost(rows) ? prev - first : null,
-      expected: stepSec && !backwards && !_counterLost(rows) ? Math.round((prev - first) / stepSec) + 1 : null,
+      spanSec: first != null && whole ? prev - first : null,
+      expected: byBlock ? byBlock.expected : stepSec && whole ? Math.round((prev - first) / stepSec) + 1 : null,
+      stepRangeSec: byBlock ? { lo: byBlock.stepLoSec, hi: byBlock.stepHiSec } : null,
       backwards: backwards,
       counterLost: _counterLost(rows),
       resyncs: rows._clockResyncs ? rows._clockResyncs.length : 0, // absence-ok: the parser hangs the list only when it found a step, so no list is a count of none
@@ -17571,7 +17687,10 @@ window.IntegratorDSP = {
     }
     function coverageCell(c) {
       var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards || c.counterLost;
-      var ok = !seam && c.expected != null && c.expected > 1;
+      /* More rows than the envelope can hold is a fault of the count, and a limit of 100 hid it. A stamp
+         grid of whole ms gives a small excess on a complete stream, so the limit stays up to 5 %. */
+      var tooMany = !seam && c.expected != null && c.stamps > 1.05 * c.expected;
+      var ok = !seam && !tooMany && c.expected != null && c.expected > 1;
       return _sqCell(
         ok ? Math.min(100, (100 * c.stamps) / c.expected) : NaN,
         U.coverage,
@@ -17585,8 +17704,19 @@ window.IntegratorDSP = {
                     ? 'the stamps of this stream run backwards'
                     : 'the device counter of this stream stood still or ran slow while rows arrived') +
               ', so its envelope is not one continuous stretch'
-          : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
-        { samples: c.samples, stamps: c.stamps, expected: c.expected, stepSec: c.stepSec, spanSec: c.spanSec, resyncs: c.resyncs, recordedSeams: c.recordedSeams }
+          : tooMany
+            ? 'more-rows-than-expected: this stream holds ' + c.stamps + ' stamps and one step for the whole file expects ' + c.expected + ', so its rate changed and no share is known'
+            : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
+        {
+          samples: c.samples,
+          stamps: c.stamps,
+          expected: c.expected,
+          stepSec: c.stepSec,
+          ...(c.stepRangeSec ? { stepRangeSec: c.stepRangeSec } : {}), // only where the expected count is not the span over `stepSec`
+          spanSec: c.spanSec,
+          resyncs: c.resyncs,
+          recordedSeams: c.recordedSeams
+        }
       );
     }
     function epochCell(name) {
