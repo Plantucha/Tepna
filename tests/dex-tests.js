@@ -213657,6 +213657,7 @@
           .join(' · ');
       }
       var held = {
+        longRec: true,
         cvhr: {
           index: 3,
           events: [{ sec: 6, periodSec: 1 }],
@@ -213683,11 +213684,31 @@
         }),
         [null, 'no surge marked here', 'surge', null]
       );
-      var early = { cvhr: { index: 3, events: [], hrSeries: [60, 60, 60, 60, 60, 60], skipped: [] } };
+      var early = { longRec: true, cvhr: { index: 3, events: [], hrSeries: [60, 60, 60, 60, 60, 60], skipped: [] } };
       T.eq('1a · the time after the last beat is left out too', spans(lane(js, 'surge', early)), '6-10 dropout');
-      T.eq('1a · CONTROL · a search over the whole night has no hatch', spans(lane(js, 'surge', { cvhr: { index: 0, events: [], hrSeries: Array(10).fill(60), skipped: [] } })), '');
+      T.eq('1a · CONTROL · a search over the whole night has no hatch', spans(lane(js, 'surge', { longRec: true, cvhr: { index: 0, events: [], hrSeries: Array(10).fill(60), skipped: [] } })), '');
       T.eq('1a · a recording in motion names the motion, not its length', spans(lane(js, 'surge', moving)), '0-10 no surge search for a recording made in motion');
       T.eq('1a · CONTROL · a short recording names its length', spans(lane(js, 'surge', { cvhr: {} })), '0-10 the recording is too short for the surge search');
+      /* The analysis holds an index for a short recording too, and no page shows it. */
+      var SHORT = Object.assign({}, held, { longRec: false }),
+        SHORT_WANT = '0-10 the recording is too short for the surge search|0|0';
+      function short(src) {
+        return [
+          spans(lane(src, 'surge', SHORT)),
+          lane(src, 'surge', SHORT).events.length,
+          (
+            load(src)
+              .notes(SHORT)
+              .match(/heart-rate surge/g) || []
+          ).length
+        ].join('|');
+      }
+      T.eq('1a · a short recording shows no surge in the lane and none in the counts', short(js), SHORT_WANT);
+      T.ok('1a · CONTROL · the same surges in a long recording stand in both', lane(js, 'surge', held).events.length === 1 && /heart-rate surge/.test(load(js).notes(held)));
+      T.ok(
+        '1a · PLANT · a rule that forgets the length is found',
+        js.split('!!(r.longRec && !r.ambulatory').length === 2 && short(js.replace('!!(r.longRec && !r.ambulatory', '!!(!r.ambulatory')) !== SHORT_WANT
+      );
       T.ok(
         '1a · PLANT · one cause for all absent seconds is found',
         js.split('reason: cause[i] }').length === 2 && spans(lane(js.replace('reason: cause[i] }', "reason: 'dropout' }"), 'hr', held)) !== '1-3 dropout · 5-8 untrusted-beats'
@@ -214213,7 +214234,7 @@
       /* 2 · The legend names each cause one time with its sum. */
       var LEGEND = (s, r) => words(load(s).ECGSleep.legend(r, 3600));
       T.ok('2 · two dropouts are one entry with their sum', /left out: start of the recording while the sensor settles: 1 min · no beat found: 7 min\./.test(LEGEND(js, full)), LEGEND(js, full));
-      T.eq('2 · CONTROL · with nothing left out there is no such line', LEGEND(js, { cvhr: { index: 1, events: [], skipped: [], hrSeries: Array(3600).fill(60) } }), '');
+      T.eq('2 · CONTROL · with nothing left out there is no such line', LEGEND(js, { longRec: true, cvhr: { index: 1, events: [], skipped: [], hrSeries: Array(3600).fill(60) } }), '');
       T.ok('2 · PLANT · a sum that keeps the last part only is found', LEGEND(js.replace('(by.get(g.reason) || 0) + g.b - g.a', 'g.b - g.a'), full) !== LEGEND(js, full));
       /* The two figures of the line are those of the analysis: a quarter of the smoothing window and the search reach. */
       T.ok('2 · the line gives the reach of a cause in seconds', /up to 72 s before and 37 s after the cause/.test(LEGEND(js, full)));

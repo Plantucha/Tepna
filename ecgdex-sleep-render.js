@@ -28,7 +28,7 @@
       c = r.cvhr || {},
       ok = !r.ambulatory && r.longRec && fin(c.index);
     const n = (c.events || []).length;
-    const why = r.ambulatory ? 'no surge search for a recording made in motion' : c.reason ? reason(c.reason) : r.longRec ? NONE : 'the recording is too short for the surge search';
+    const why = r.ambulatory ? 'no surge search for a recording made in motion' : !r.longRec ? 'the recording is too short for the surge search' : reason(c.reason);
     const over = c.denomSec > 0 ? ` in ${span(c.denomSec / 60)} searched` : '';
     return U.ovTile(
       'pulse',

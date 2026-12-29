@@ -153,7 +153,9 @@
         if (last && last.b === a && last.s === s && last.reason === (s ? undefined : reason)) last.b = b;
         else list.push(s ? { a, b, s } : { a, b, s, reason });
       });
-    const none = r.ambulatory ? 'no sleep estimate for a recording made in motion' : r.stagesReason || 'no sleep estimate for this recording';
+    const none = r.ambulatory
+      ? 'no sleep estimate for a recording made in motion'
+      : r.stagesReason || (r.longRec ? 'no sleep estimate for this recording' : 'the recording is too short for a sleep estimate');
     return {
       kind: 'stage',
       blocks,
@@ -166,10 +168,13 @@
   }
   /* About this time only. A second that the search left out is hatched, so it does not read as "no surge". */
   const NO_SURGE = 'no surge marked here';
+  /** The app shows surges for a long recording that was not made in motion. Each part of this file asks here. */
+  const surges = (r) => !!(r.longRec && !r.ambulatory && r.cvhr);
   /** The seconds that the surge search left out, each with its cause. A span ends at the end of the night,
       and the time after the last beat is left out too. */
   function skipped(r, total) {
-    const c = r.cvhr || {};
+    if (!surges(r)) return [];
+    const c = r.cvhr;
     const out = (c.skipped || []).map((g) => ({ a: g.from, b: Math.min(total, g.to + 1), reason: g.reason })).filter((g) => g.b > g.a);
     const end = Math.max((c.hrSeries || []).length, ...out.map((g) => g.b));
     if (end > 0 && total - end > 1) out.push({ a: end, b: total, reason: 'dropout' });
@@ -177,9 +182,11 @@
   }
   function surgeLane(r, total) {
     const c = r.cvhr || {},
-      ev = (c.events || []).filter((e) => fin(e.sec));
-    const known = c.index != null || ev.length > 0;
-    const none = r.ambulatory ? 'no surge search for a recording made in motion' : c.reason || 'the recording is too short for the surge search';
+      ev = surges(r) ? (c.events || []).filter((e) => fin(e.sec)) : [];
+    const known = surges(r) && (c.index != null || ev.length > 0);
+    const none = r.ambulatory
+      ? 'no surge search for a recording made in motion'
+      : (r.longRec && c.reason) || (r.longRec ? 'left out of the analysis' : 'the recording is too short for the surge search');
     const absent = known ? skipped(r, total) : [{ a: 0, b: total, reason: none }];
     return {
       kind: 'tick',
@@ -633,7 +640,7 @@
     };
     add(m.nPVC, 'PVC', 'PVCs', 'PVCs (V)', 'morphSection');
     add(m.nPAC, 'PAC', 'PACs', 'PACs (S)', 'morphSection');
-    add(((r.cvhr && r.cvhr.events) || []).length, 'heart-rate surge', 'heart-rate surges', 'CVHR events', 'cvhrCard');
+    add(surges(r) ? (r.cvhr.events || []).length : 0, 'heart-rate surge', 'heart-rate surges', 'CVHR events', 'cvhrCard');
     add((r.epochsRefused || []).length, '5-minute window left out', '5-minute windows left out', 'Beat coverage', 'qualitySection');
     add((r.flatSpans || []).length, 'stretch with a flat trace', 'stretches with a flat trace', 'Beat coverage', 'qualitySection');
     return out.length ? `<h3>Counts of this night</h3><ul>${out.join('')}</ul>` : '';
