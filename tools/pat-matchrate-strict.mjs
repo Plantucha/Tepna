@@ -242,13 +242,20 @@ function rPeakTimesOnAxis(rec, positions, opts) {
   return t;
 }
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ──────────────────────────────
-   @port-sha dcdcfabe9035
+   @port-sha 6d33eb15d0b3
    RECONCILED 2026-12-28 against that source text, for an empty confidence map. The worker returns one
    more field, `artifactGateReason`, and no beat moves. NOT PORTED: this copy runs no artifact gate, so
    it has no reason to give.
+   RECONCILED 2026-12-28 against that source text, for holes and recorded seams. The worker now counts
+   its confidence, its artifact seconds and its blanked seconds on the time axis of the beats, and it
+   publishes `endMs`, `holes` and `seams`. This copy counts no such second. The rule that
+   times a beat did not change, so no beat time of this copy changes.
    RECONCILED 2026-12-27 against that source text, for the inverted lead. The worker takes its first
    beats from `ECGDSP.detectOriented`, and this copy does the same. NOT PORTED: the field `mainWave`
    of the result, which no caller of this copy reads.
+   RECONCILED 2026-12-24 against that source text. The worker's leg now publishes the reason of an
+   artifact gate that did not run (`artifactGateReason`) and `null` seconds for it. This copy runs no
+   artifact gate, so no line of it changes and no number it publishes moves.
    RECONCILED 2026-12-02 against that source text, for Tern batch 12 row P-1. The worker's leg asked
    `ecgAxisAvailable` before it timed a beat: a record with no `tMsAt` or no `devMsAt` falls to the
    mean rate, and the leg now publishes the axis it USED, the axis the caller asked for, a named
@@ -355,7 +362,11 @@ function ecgRpeakTimes(text, runsTextOrOpts, optsThird) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
-   @port-sha 498d9e117e66
+   @port-sha e8a7c8c6ae83
+   RECONCILED 2026-12-28 against that source text, for holes and recorded seams. The worker now counts
+   its confidence and its unmeasured seconds on the time axis of the feet, and it publishes `endMs`,
+   `holes` and `seams`. This copy counts no such second. The rule that times a foot did not change,
+   so no foot time of this copy changes.
    RECONCILED 2026-12-27 against that source text. The worker now reads the beat quality at whole
    samples, and with one voting channel it reads it on the voter. This copy reads no beat quality,
    so no line of it changes.

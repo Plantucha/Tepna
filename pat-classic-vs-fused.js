@@ -323,6 +323,10 @@
     var r = Math.round(x);
     return r > 0 ? '+' + r : r < 0 ? String(r) : '0';
   }
+  // The beats the rate leaves out, because their whole window lies in a gap of the foot file.
+  function holeNote(c) {
+    return c.nInHole ? ' · ' + c.nInHole + ' in a gap of the foot file not counted' : '';
+  }
   function pct(x) {
     return typeof x === 'number' && isFinite(x) ? (100 * x).toFixed(0) : '—';
   }
@@ -377,6 +381,7 @@
     var fsy = m.floorSync,
       cc = m.cpCorr;
     if (!fsy) return '';
+    var fmv = fsy.movement;
     if (!fsy.available || !(cc && cc.ok))
       return '<div class="note"><b>Buffering-corrected chest → ankle:</b> not computed — ' + esc(fsy.reason || (cc && cc.reason) || 'no corrected coupling') + '.</div>';
     /* THE CORRECTION'S OWN CHECKS, beside it (2026-11-11 review). On 2026-11-10 the motion check read −440 ms over
@@ -393,6 +398,7 @@
         thin: uE / fsy.ecg.windows < 0.5 || uP / fsy.ppg.windows < 0.5,
         sub: 'usable: H10 ' + uE + '/' + fsy.ecg.windows + ' · Verity ' + uP + '/' + fsy.ppg.windows
       };
+      if (fsy.ecg.thin || fsy.ppg.thin) anc.sub += ' · too few packets: H10 ' + (fsy.ecg.thin || 'none') + ' · Verity ' + (fsy.ppg.thin || 'none');
       if (anc.thin) anc.sub += ' · under half of one device’s windows anchor the floor';
     }
     return (
@@ -407,7 +413,7 @@
       ) +
       card('buffering removed', num(fsy.bufferingDiffMs), 'ms', 'raw − corrected median: the Verity’s link buffering minus the H10’s', C.ink, 'buffer') +
       card('gate (corrected)', m.vdCorr ? m.vdCorr.label : '—', '', m.vdCorr ? gateWhy(m.vdCorr) : 'not run', m.vdCorr && m.vdCorr.tier === 'go' ? C.green : C.amber, 'verdict') +
-      card('coupled', pct(cc.matchRate), '%', 'of the beats that could couple', C.ink, 'match') +
+      card('coupled', pct(cc.matchRate), '%', 'of the beats that could couple' + holeNote(cc), C.ink, 'match') +
       (ck && ck.ok
         ? card(
             'motion check',
@@ -419,6 +425,7 @@
           )
         : card('motion check', '—', '', (ck && ck.reason) || 'no ACC files', C.mut, 'acc')) +
       (anc ? card('floor anchors', anc.text, 'windows', anc.sub, anc.thin ? C.amber : C.ink, 'count') : '') +
+      (fmv ? card('floor movement', fmv.n == null ? '—' : fmv.n, 'windows', fmv.text, fmv.limited ? C.amber : C.ink, 'count') : '') +
       '</div>' +
       /* ── THE OTHER TWO LEGS, ONCE THE FINGER HAS A FLOOR (E11, #3267) ────────────────────────────
          Until the ring had an arrival sidecar only chest → ankle could be corrected, so this section was
@@ -730,6 +737,20 @@
           ['fused', C.green, 'lagF']
         ])
       );
+      if (m.seams)
+        out.push(
+          '<div class="note"><b>Recorded clock seams.</b> ' +
+            esc(m.seams.text) +
+            '. ' +
+            (m.three && m.three.windowsRefusedAtSeam != null
+              ? m.three.windowsRefusedAtSeam + ' window(s) refused before the classic solve.'
+              : Object.keys(m.seams.streams || {}).some(function (k) {
+                    return m.seams.streams[k].recorded != null;
+                  })
+                ? 'The three-site solve did not reach its windows, so it has no refused count.'
+                : 'No seam list was read, so no window was refused.') +
+            ' The lag medians and the coupling below keep all beats.</div>'
+        );
       out.push(hatAxesNote(m));
       /* ── THE THREE-FLOOR HAT: ITS OWN ROW, BOTH σ SETS, NEVER A DELTA ────────────────────────────
        The same rule the drift-removed row below states, for the same reason: re-timing every leg onto its
@@ -798,7 +819,7 @@
         out.push(
           card('gate', vd ? vd.label : 'NOT GATED', '', vd ? gateWhy(vd) : 'not gated — finger → ankle is pulse-to-pulse, not a PAT', vd ? (vd.tier === 'go' ? C.green : C.amber) : C.mut, 'verdict')
         );
-        out.push(card('coupled', pct(c.matchRate), '%', 'of the beats that could couple', C.ink, 'match'));
+        out.push(card('coupled', pct(c.matchRate), '%', 'of the beats that could couple' + holeNote(c), C.ink, 'match'));
         out.push(card('beat-to-beat spread', num(c.residIQR), 'ms', 'IQR of each lag minus its local median', C.ink, 'resid'));
         out.push(card('drift, p95 step (gated)', num(c.stepP95), 'ms', 'p95 step between 5-min bins, which the gate reads · range ' + num(c.driftRange) + ' ms', C.ink, 'drift'));
         out.push(
@@ -873,7 +894,22 @@
      question about one night, and the monitor's night-derived link hands it exactly one night's files
      (`NIGHT_INPUT` → `#fileInput`, `NIGHT_RUN` → `#run`). A second copy of that page's night grouping
      would be a second copy of its ingest, which is the thing this page exists NOT to do. */
-  var PICK = { ecg: null, verity: null, ring: null, ecgArr: null, ppgArr: null, ringArr: null, ecgAcc: null, ppgAcc: null, forehead: null, foreheadRuns: null, foreheadSeams: null };
+  var PICK = {
+    ecg: null,
+    verity: null,
+    ring: null,
+    ecgArr: null,
+    ppgArr: null,
+    ringArr: null,
+    ecgAcc: null,
+    ppgAcc: null,
+    forehead: null,
+    foreheadRuns: null,
+    foreheadSeams: null,
+    ecgSeams: null,
+    veritySeams: null,
+    ringSeams: null
+  };
   function classify(f) {
     var n = String(f.name || '');
     if (/_ECG\.txt$/i.test(n)) return 'ecg';
@@ -887,6 +923,9 @@
     if (/_PMDARRIVAL\.csv$/i.test(n)) return /Polar_H10/i.test(n) ? 'ecgArr' : /VeritySense/i.test(n) ? 'ppgArr' : /O2Ring/i.test(n) ? 'ringArr' : null;
     if (/_ACC\.txt$/i.test(n)) return /Polar_H10/i.test(n) ? 'ecgAcc' : /VeritySense/i.test(n) ? 'ppgAcc' : null;
     if (/_PPG\.txt$/i.test(n)) return /wellue|o2ring|viatom|checkme/i.test(n) ? 'ring' : 'verity';
+    // the clock-seam sidecars of the three waveforms, with the same vendor rule
+    if (/_ECGSEAMS\.txt$/i.test(n)) return 'ecgSeams';
+    if (/_PPGSEAMS\.txt$/i.test(n)) return /wellue|o2ring|viatom|checkme/i.test(n) ? 'ringSeams' : 'veritySeams';
     /* THE FOURTH CORNER, OPTIONAL (owner, 2026-11-29: "Introduce 4th corner"). The Muse headband's raw
        optical stream and its two sidecars, told apart by VENDOR as PAT Feasibility does (`roleOf`). This
        page ignored them before, so a four-device night drew three corners and said nothing of the fourth. */
@@ -920,8 +959,35 @@
       return x.t != null && (b.t == null || Math.abs(x.t - anchor) < Math.abs(b.t - anchor)) ? x : b;
     }).file;
   }
+  /* A SEAM FILE BELONGS TO ONE SESSION, so it pairs by the same stamp or not at all: the seams of a different
+     session would refuse good windows and pass the bad ones. */
+  function sameSession(c, wave) {
+    var t = wave ? stampOf(wave.name) : null,
+      hit =
+        t == null
+          ? []
+          : (c || []).filter(function (x) {
+              return x.t === t;
+            });
+    return hit.length ? hit[0].file : null;
+  }
   function onPick(files) {
-    PICK = { ecg: null, verity: null, ring: null, ecgArr: null, ppgArr: null, ringArr: null, ecgAcc: null, ppgAcc: null, forehead: null, foreheadRuns: null, foreheadSeams: null };
+    PICK = {
+      ecg: null,
+      verity: null,
+      ring: null,
+      ecgArr: null,
+      ppgArr: null,
+      ringArr: null,
+      ecgAcc: null,
+      ppgAcc: null,
+      forehead: null,
+      foreheadRuns: null,
+      foreheadSeams: null,
+      ecgSeams: null,
+      veritySeams: null,
+      ringSeams: null
+    };
     var cand = {};
     for (var i = 0; i < files.length; i++) {
       var k = classify(files[i]);
@@ -948,7 +1014,10 @@
     PICK.forehead = nearest(cand.forehead, tE);
     var tF = PICK.forehead ? stampOf(PICK.forehead.name) : tE;
     PICK.foreheadRuns = nearest(cand.foreheadRuns, tF);
-    PICK.foreheadSeams = nearest(cand.foreheadSeams, tF);
+    PICK.foreheadSeams = sameSession(cand.foreheadSeams, PICK.forehead);
+    PICK.ecgSeams = sameSession(cand.ecgSeams, PICK.ecg);
+    PICK.veritySeams = sameSession(cand.veritySeams, PICK.verity);
+    PICK.ringSeams = sameSession(cand.ringSeams, PICK.ring);
     var have = Object.keys(PICK).filter(function (k) {
       return PICK[k];
     });
@@ -1005,6 +1074,9 @@
       job.foreheadRunsFile = PICK.foreheadRuns;
       job.foreheadSeamsFile = PICK.foreheadSeams;
     }
+    if (PICK.ecgSeams) job.ecgSeamsFile = PICK.ecgSeams;
+    if (PICK.veritySeams) job.ppgSeamsFile = PICK.veritySeams;
+    if (PICK.ringSeams) job.fingerSeamsFile = PICK.ringSeams;
     worker.postMessage(job);
   }
   if (el('fileInput'))
