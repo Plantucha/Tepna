@@ -141,12 +141,12 @@
   }
 
   /* ── State that the app changes: a recording, the load panel, a section with no result ── */
-  /** True when the page shows a result block and not only its headings. */
+  /** True when the page shows a result block and not only its headings. `data-part` marks a block of a page that stands outside the page element. */
   function pageHasContent() {
-    for (const sec of main.querySelectorAll('.dx-page')) {
+    for (const sec of main.querySelectorAll('.dx-page, [data-part]')) {
       if (!views(sec).includes(page)) continue;
       /* A canvas has no child when it is drawn, so its size alone counts. */
-      for (const n of sec.querySelectorAll('.card, table, .kpi, [data-dx-result], canvas, svg')) if (n.getClientRects().length && (n.childNodes.length || n.matches('canvas'))) return true;
+      for (const n of sec.querySelectorAll('.card, table, .kpi, .ov-tile, [data-dx-result], canvas, svg')) if (n.getClientRects().length && (n.childNodes.length || n.matches('canvas'))) return true;
     }
     return false;
   }

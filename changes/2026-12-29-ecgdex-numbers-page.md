@@ -1,0 +1,12 @@
+---
+bump: minor
+type: added
+apps: [ECGDex]
+brief: none
+---
+
+The All Numbers page of ECGDex now holds the number cards, the full table and the event list. The reader can search the table and choose a group or an evidence word. The reader can also show the rows with no value, change the order and copy the rows. A click on a name opens its note, its reference, its evidence word, its method and its source. Six number cards also show their number through the night. On a phone, each row of the table is a block, so nothing runs past the edge.
+
+The Across Nights page now has three number cards, 13 charts by date and a table with a row for each recording. A night with no recording stays a hatched gap, and no line crosses it. The reader can choose dates and a group of charts. A click on a night opens its recording.
+
+The Whole Night page now ends with its three cards, because its number cards and its event list moved to All Numbers. Each event has its evidence word. No number, export or limit changed.

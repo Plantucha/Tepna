@@ -1199,6 +1199,7 @@ window.evBadge = evBadge;
     if (global.ECGBeats) global.ECGBeats.render(scope);
     if (global.ECGHrv) global.ECGHrv.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
+    if (global.ECGNumbers) global.ECGNumbers.render(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     const cover = ovEl('ovCover');
@@ -1815,6 +1816,7 @@ window.evBadge = evBadge;
     scopeGridNote,
     overviewTiles,
     ovTile,
+    sparkline,
     ovIcon,
     rhythmTile,
     overviewPanels,

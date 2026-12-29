@@ -224,12 +224,17 @@ main .acc-two svg[viewBox] text { font-size: 10px !important; }
 @media (max-width: 720px) {
   main .acc-two svg[viewBox] text { font-size: 13px !important; }
   .acc-stat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-  /* the wide table keeps one line per row and scrolls sideways under a name that stays */
-  #tblWrap td, #tblWrap th { white-space: nowrap; }
-  #tblWrap :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
-  #tblWrap td:nth-child(2) { white-space: normal; max-width: 130px; }
-  #tblWrap td:last-child { min-width: 440px; white-space: normal; }
-  #tblWrap tr.tbl-grp td { position: static; }
+  /* on a phone each row of the full table is a block, so no column stands past the edge */
+  #tblWrap thead { display: none; }
+  #tblWrap table, #tblWrap tbody { display: block; }
+  #tblWrap tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 1px 6px; align-items: baseline; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  #tblWrap tbody tr[hidden] { display: none; }
+  #tblWrap tbody td { padding: 0; border: 0; white-space: normal; }
+  #tblWrap td:nth-child(2) { font-size: 14px; font-weight: 650; text-align: right; }
+  #tblWrap td:nth-child(4) { grid-row: 2; grid-column: 1; }
+  #tblWrap td:nth-child(4)::before { content: "Reference: "; }
+  #tblWrap td:nth-child(5) { grid-row: 2; grid-column: 2 / 4; text-align: right; }
+  #tblWrap td:nth-child(6), #tblWrap tr:is(.tbl-grp, .nb-more) td { grid-column: 1 / -1; }
 }
 
 /* ── HR Variability: one joined card, then the charts, then one table for each group of numbers ── */
@@ -344,3 +349,53 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
 }
 /* On a phone the notes of the intervals keep a readable width; the table slides sideways. */
 @media (max-width: 720px) { #morphIntervals td:last-child { min-width: 230px; } }
+
+/* ── All Numbers and Across Nights: the bar of choices, the open row, the charts over dates ── */
+.nb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 12px; margin: 0 0 12px; }
+.nb-bar[hidden] { display: none; }
+.nb-bar label { display: inline-flex; align-items: center; gap: 6px; color: var(--text3); font-size: 12px; }
+.nb-bar :is(input, select) { min-height: 32px; padding: 0 9px; border: 1px solid var(--border2); border-radius: 6px; background: var(--surface2); color: var(--text); font: inherit; font-size: 12.5px; color-scheme: dark; }
+body.light .nb-bar :is(input, select) { color-scheme: light; }
+#nbFind { width: 200px; }
+.nb-count { flex: 1 1 200px; color: var(--text2); font-size: 12px; }
+.nb-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border2); text-underline-offset: 3px; }
+.nb-open:hover, .nb-open[aria-expanded="true"] { color: var(--teal); text-decoration-color: currentColor; }
+#tblWrap tr[hidden] { display: none; }
+main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface2); white-space: normal; }
+.nb-more dl { display: grid; grid-template-columns: max-content minmax(0, 80ch); gap: 6px 16px; margin: 0 0 11px; font-size: 12.5px; line-height: 1.5; }
+.nb-more dt { color: var(--text3); }
+.kpi .ov-spark { display: block; right: auto; left: 14px; top: auto; bottom: 8px; width: 44%; }
+@media (max-width: 720px) { .kpi .ov-spark { position: static; width: 100%; margin-top: 8px; } }
+.nb-more dd { margin: 0; color: var(--text); font-weight: 400; }
+.gang-ev .ge-imp > .ev { margin-left: 8px; }
+.nt-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#ntCharts > .card { margin-bottom: 12px; }
+.nt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px 22px; }
+.nt-c { min-width: 0; }
+.nt-c svg { display: block; width: 100%; height: auto; }
+.nt-c text { fill: var(--text3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.nt-now { margin: 2px 0 4px; color: var(--text3); font-size: 11.5px; }
+.nt-now b { color: var(--text); font-size: 17px; font-weight: 650; }
+.nt-ax { stroke: var(--border2); fill: none; }
+.nt-l { stroke: var(--teal); stroke-width: 2; fill: none; }
+.nt-d { fill: var(--teal); stroke: var(--surface); stroke-width: 2; }
+.nt-x { stroke: var(--amber); stroke-width: 2; fill: none; }
+.nt-c .nt-n { fill: var(--text); stroke: var(--surface); stroke-width: 4; paint-order: stroke; }
+.nt-gap { fill: url(#ntHatch); }
+.nt-hl { stroke: var(--text3); stroke-width: 2; opacity: .55; }
+.nt-no, .nt-none { color: var(--text3); }
+.nt-no { font-size: 12.5px; margin: 8px 0; }
+#ntTableCard { margin-top: 12px; }
+.nt-scroll { overflow-x: auto; }
+.nt-t th, .nt-t td { white-space: nowrap; padding: 8px 12px; }
+.nt-t thead th { vertical-align: bottom; }
+.nt-t th:first-child { position: sticky; left: 0; background: var(--surface); }
+.nt-t .nt-hole td { color: var(--text3); background: repeating-linear-gradient(135deg, transparent 0 6px, var(--border) 6px 7px); }
+@media (max-width: 720px) {
+  .nb-bar label { flex: 1 1 45%; }
+  .nb-bar :is(input, select) { flex: 1; min-width: 0; min-height: 40px; }
+  #nbFind { width: auto; }
+  .nt-tiles { grid-template-columns: minmax(0, 1fr); }
+  .nb-more dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .nb-more dd { margin-bottom: 8px; }
+}

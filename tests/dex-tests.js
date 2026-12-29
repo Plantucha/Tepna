@@ -151233,7 +151233,9 @@
         'ecgdex-night-render.js',
         'ecgdex-hrv-render.js',
         'ecgdex-beats-render.js',
-        'ecgdex-sleep-render.js'
+        'ecgdex-sleep-render.js',
+        'ecgdex-nights-render.js',
+        'ecgdex-numbers-render.js'
       ]; // render files opt in as they migrate (Part C, one at a time; seeded 2026-07-05; the 9 added 2026-07-07 close the remaining bare-tile set — badge leads the value/tile; oxydex+hrvdex rs-val migrated 2026-07-05; integrator-render.js added 2026-07-06 — already compliant, its kpi() leads with evBadge(), locked test-only w/ NO re-bundle)
       var src = env.sources || {};
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /
@@ -151281,7 +151283,12 @@
           'the title of the beat distribution': /<div class="mini-h">\$\{badge\('Mean RR'\)\}Beats per bin/
         },
         'ecgdex-beats-render.js': { 'a count tile': /U\.ovTile\('pulse', name, label, / },
-        'ecgdex-sleep-render.js': { 'the surge tile': /U\.ovTile\(\s*'pulse',\s*'Surges per hour',\s*'CVHR index',/, 'a stage tile': /U\.ovTile\(icon, name, label, / }
+        'ecgdex-sleep-render.js': { 'the surge tile': /U\.ovTile\(\s*'pulse',\s*'Surges per hour',\s*'CVHR index',/, 'a stage tile': /U\.ovTile\(icon, name, label, / },
+        'ecgdex-numbers-render.js': { 'the mark of an event': /at\.insertAdjacentHTML\(row \? 'beforeend' : 'beforebegin', eventMark\(name\)\)/ },
+        'ecgdex-nights-render.js': {
+          'the title of a chart': /<div class="mini-h">\$\{window\.evBadge\(c\.label\)\}\$\{c\.name\}<\/div><div class="nt-now">/,
+          'the title of a table column': /window\.evBadge\(i > 2 \? CHARTS\[i - 3\]\.label : 'Coverage'\)/
+        }
       };
       var uncommented = function (s) {
         return s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^[ \t]*\/\/.*$/gm, ' ');
@@ -151289,7 +151296,7 @@
       var unread = BADGE_ENFORCED.filter(function (f) {
         return typeof src[f] === 'string' && valueTiles(src[f]).length === 0;
       });
-      T.eq('the files with no tile that the guard can read are the five named ones', unread.slice().sort().join(' '), Object.keys(MARK_LINES).sort().join(' '));
+      T.eq('the files with no tile that the guard can read are the named ones', unread.slice().sort().join(' '), Object.keys(MARK_LINES).sort().join(' '));
       Object.keys(MARK_LINES).forEach(function (f) {
         if (typeof src[f] !== 'string') return; // the leg above names it
         var marks = MARK_LINES[f];
@@ -217867,6 +217874,221 @@
       );
       T.ok('5 · it calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now|new Date\(/.test(js));
       T.ok('5 · no text gives a verdict', !/apnea (found|risk)|no apnea|healthy|normal|excellent|poor/i.test(words(got.join('')) + js));
+    });
+
+    /* ECGDex redesign step 7 (2026-12-29): All Numbers reads the finished rows, and Across Nights draws one point
+       for each recording. Neither file calculates a metric. */
+    group('ECGDex All Numbers and Across Nights — the choice of rows, the lines and the gaps', 'ecgdex · numbers · nights · filter · gap', function (T) {
+      var num = (env.docs || {})['ecgdex-numbers-render.js'] || '',
+        nig = (env.docs || {})['ecgdex-nights-render.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '',
+        app = (env.sources || {})['ecgdex-app.js'] || '',
+        rnd = (env.sources || {})['ecgdex-render.js'] || '',
+        U = env.ECGUI;
+      T.ok('control · the two scripts, the page and the app were read', num.length > 5000 && nig.length > 5000 && html.length > 5000 && app.length > 5000 && rnd.length > 5000);
+      if (!num || !nig || !U || typeof U.ovTile !== 'function') return T.skip('ECGUI', 'not loaded');
+      function load(src, more) {
+        var w = Object.assign(
+          {
+            ECGUI: U,
+            evBadge: (l) => '{' + l + '}',
+            ECGHrv: { ELSEWHERE: ['Resp rate'], readRow: (tr) => tr.q },
+            ECGSleep: { span: (m) => Math.floor(m / 60) + ' h ' + Math.round(m % 60) + ' min' }
+          },
+          more || {}
+        );
+        new Function('window', 'document', src)(w, { getElementById: () => null, body: null });
+        return w;
+      }
+      /* A plant is one place in the file, and the leg's reading must change with it. */
+      function plant(what, src, from, to, read) {
+        var n = src.split(from).length - 1;
+        T.ok('PLANT · ' + what + ' is found', n === 1 && JSON.stringify(read(src.replace(from, to))) !== JSON.stringify(read(src)), n + ' places');
+      }
+
+      /* 1 · The rows: group, search, evidence word, absent value and order. */
+      var cls = (t) => ({ classList: { contains: (c) => c === 'ev-' + t } });
+      var row = (name, value, tier, note, cite) => ({
+        dataset: {},
+        classList: { contains: () => false },
+        q: { name: name, value: value, unit: 'ms', range: '—', status: '—', note: note || '', cite: cite || '', badge: tier ? cls(tier) : null }
+      });
+      var title = (t) => ({ dataset: {}, classList: { contains: (c) => c === 'tbl-grp' }, cells: [{ firstChild: { textContent: t + ' ' } }] });
+      var body = {
+        rows: [
+          row('Source', 'Raw ECG file', null),
+          title('Cardiac / HRV'),
+          row('rMSSD', '33.2', 'validated', 'Beat to beat', 'Root mean square'),
+          row('Ĉ index', '—', 'emerging', 'too few beats'),
+          Object.assign(row('Added detail', '1', null), { dataset: { nb: 'more' } }),
+          row('Resp rate', '12.9', 'emerging'),
+          title('Personalised'),
+          row('Age rule', '40', 'heuristic')
+        ]
+      };
+      var pick = (w) => (s) => {
+        var N = load(s).ECGNumbers;
+        return N.choose(N.readAll(body), w).map((q) => q.name);
+      };
+      T.eq('1 · no choice shows each row of the app, and no row that this file added', pick({ sort: 'table' })(num), ['Source', 'rMSSD', 'Ĉ index', 'Resp rate', 'Age rule']);
+      T.eq('1 · the search reads name, group, note and method, and each word must fit', [pick({ text: 'square BEAT' })(num), pick({ text: 'square age' })(num)], [['rMSSD'], []]);
+      T.eq('1 · the search reads a letter without its accent', pick({ text: 'c index' })(num), ['Ĉ index']);
+      T.eq('1 · a group keeps its own rows', pick({ group: 'Cardiac / HRV' })(num), ['rMSSD', 'Ĉ index', 'Resp rate']);
+      T.eq('1 · an evidence word, and the rows with none', [pick({ tier: 'emerging' })(num), pick({ tier: 'none' })(num)], [['Ĉ index', 'Resp rate'], ['Source']]);
+      T.eq('1 · the rows with no value', [pick({ value: 'no' })(num), pick({ value: 'yes' })(num).length], [['Ĉ index'], 4]);
+      T.eq('1 · the order by evidence puts a row with no grade last', pick({ sort: 'tier' })(num), ['rMSSD', 'Ĉ index', 'Resp rate', 'Age rule', 'Source']);
+      T.eq('1 · the order by name', pick({ sort: 'name' })(num), ['Age rule', 'Ĉ index', 'Resp rate', 'rMSSD', 'Source']);
+      plant('a filter that ignores the evidence word', num, "(want.tier === 'none' ? !q.tier : q.tier === want.tier)", 'true', pick({ tier: 'emerging' }));
+      plant('a search that accepts one word of two', num, 'words.every(', 'words.some(', pick({ text: 'square age' }));
+      plant('a row that this file added counts as a number', num, 'if (tr.dataset.nb) continue;', '', pick({}));
+
+      /* 2 · The detail of a row and the copied text. */
+      var facts = (name) => (s) => {
+        var N = load(s).ECGNumbers;
+        return N.facts(N.readAll(body).find((q) => q.name === name)).map((f) => f.join(': '));
+      };
+      T.eq('2 · an absent value reads "No value" and its note is the reason', facts('Ĉ index')(num).slice(0, 3), ['Value: No value', 'Reason: too few beats', 'Reference: None set']);
+      T.ok(
+        '2 · a value keeps its unit, and the evidence word has its meaning',
+        facts('rMSSD')(num)[0] === 'Value: 33.2 ms' && /^Evidence: validated\. An established/.test(facts('rMSSD')(num)[3]),
+        facts('rMSSD')(num)
+      );
+      T.ok('2 · the word is the one that the mark shows', /^Evidence: rule of thumb\. /.test(facts('Age rule')(num)[2]), facts('Age rule')(num));
+      plant('an absent value with a unit', num, "none ? 'No value' : q.value + unit", 'q.value + unit', facts('Ĉ index'));
+      var copy = (s) => {
+        var N = load(s).ECGNumbers;
+        return N.asText(N.choose(N.readAll(body), { sort: 'table' })).split('\n');
+      };
+      T.eq('2 · the copy leaves an absent value empty', copy(num)[3], 'Ĉ index\t\tms\t\t\temerging\ttoo few beats\tCardiac / HRV');
+      T.ok('2 · each copied line has eight cells', copy(num).length === 6 && copy(num).every((l) => l.split('\t').length === 8));
+      T.eq(
+        '2 · each title of the app has a source and a page',
+        ['Recording', 'Personalised', 'Morphology / Rhythm', 'Cardiac / HRV', 'Dynamic HRV (Li/Kiyono)', 'Cardiorespiratory coupling'].map((g) => (load(num).ECGNumbers.sourceOf(g) || [])[2]),
+        ['quality', 'profile', 'beats', 'hrv', 'hrv', 'sleep']
+      );
+      T.eq('2 · a breathing number opens Sleep & Surges', load(num).ECGNumbers.pageOf({ name: 'Resp rate', group: 'Cardiac / HRV' }), 'sleep');
+
+      /* 3 · The line of a number card: a refused window breaks it. */
+      var night = {
+        epochs: [
+          { tMin: 0, hr: 60 },
+          { tMin: 10, hr: 62 }
+        ],
+        epochsRefused: [{ tMin: 5, reason: 'dropout' }]
+      };
+      var ser = (s) =>
+        load(s)
+          .ECGNumbers.series(night, 'hr')
+          .map((p) => p.y);
+      T.eq('3 · a refused window is an empty place between its neighbours', ser(num), [60, null, 62]);
+      plant('a refused window that reads zero', num, 'x: e.tMin, y: null', 'x: e.tMin, y: 0', ser);
+      T.ok('3 · …and the line starts again after it', (U.sparkline(load(num).ECGNumbers.series(night, 'hr')).match(/M/g) || []).length === 2);
+      var cards = Object.keys(load(num).ECGNumbers.LINES);
+      T.ok(
+        '3 · each card that gets a line is a card of the app',
+        cards.length === 6 && cards.every((c) => app.indexOf("l: '" + c) > 0),
+        cards.filter((c) => app.indexOf("l: '" + c) < 0)
+      );
+      T.ok('3 · the page tells this file which night is open', /if \(global\.ECGNumbers\) global\.ECGNumbers\.render\(scope\);/.test(rnd));
+
+      /* 4 · The nights: noon to noon, the runs with no recording, and the choice of dates. */
+      var at = (d, h) => Date.UTC(2026, 0, d, h);
+      var rec = (d, h, v) => ({ _key: 'k' + d, t0Ms: at(d, h), dispRm: v, durMin: 60, analyzablePct: 90, longRec: true, cvhr: { index: v } });
+      var dateOfStart = (h) => (s) => {
+        var N = load(s).ECGNights;
+        return N.dateOf(N.nightOf(at(10, h)));
+      };
+      T.eq('4 · a start after midnight belongs to the evening before', [dateOfStart(1)(nig), dateOfStart(23)(nig), dateOfStart(12)(nig)], ['2026-01-09', '2026-01-10', '2026-01-10']);
+      plant('a night that runs from midnight', nig, '(t0Ms - DAY / 2) / DAY', 't0Ms / DAY', dateOfStart(1));
+      T.eq('4 · a recording with no start has no night', load(nig).ECGNights.nightOf(null), null);
+      var list = [rec(12, 23, 30), rec(1, 23, 40), rec(2, 23, null), rec(3, 23, 50), rec(4, 23, 60), { _key: 'u', t0Ms: null, dispRm: 70, durMin: 30 }];
+      var view = (s) => {
+        var N = load(s).ECGNights,
+          w = N.within(list, '', ''),
+          h = N.holes(w.kept);
+        return { N: N, w: w, h: h, svg: N.chart(N.CHARTS[1], w.kept, h), table: N.table(w.kept, w.undated, h), tiles: N.tiles(w.kept, w.undated, h) };
+      };
+      var v = view(nig);
+      T.eq('4 · one run of seven nights has no recording', v.h, [{ a: Date.UTC(2026, 0, 5) / 864e5, b: Date.UTC(2026, 0, 11) / 864e5, n: 7, after: 3 }]);
+      T.eq('4 · the recordings stand in the order of their dates, and the one with no date is not lost', [v.w.kept.map((r) => r._key), v.w.undated.length], [['k1', 'k2', 'k3', 'k4', 'k12'], 1]);
+      var cut = (s) => {
+        var w = load(s).ECGNights.within(list, '2026-01-02', '2026-01-04');
+        return [w.kept.map((r) => r._key), w.undated.length, w.dated];
+      };
+      T.eq('4 · both chosen dates belong to the period, and a recording with no date fits none', cut(nig), [['k2', 'k3', 'k4'], 0, 5]);
+      plant('a period that loses its last day', nig, 'nightOf(r.t0Ms)) <= to', 'nightOf(r.t0Ms)) < to', cut);
+
+      /* 5 · A chart joins two nights in a row with a value. Nothing is drawn across a gap. */
+      var lines = (s) => (view(s).svg.match(/class="nt-l"/g) || []).length;
+      T.eq('5 · five recordings, one with no value and one after a gap, give one line', lines(nig), 1);
+      plant('a line across the absent nights', nig, 'b.night - a.night <= 1', 'true', lines);
+      T.eq(
+        '5 · four points, one cross and one hatched part',
+        [/class="nt-d"/g, /class="nt-x"/g, /class="nt-gap"/g].map((r) => (v.svg.match(r) || []).length),
+        [4, 1, 1]
+      );
+      T.ok('5 · the cross and the hatched part say what they are', /2026-01-02: no value/.test(v.svg) && /7 nights without a recording/.test(v.svg));
+      T.ok('5 · the number above the chart is the newest one with its date', /<b>30\.0<\/b> ms <span>on 2026-01-12/.test(v.svg), v.svg.slice(0, 200));
+      var room = (s) => view(s).N.axis(v.w.kept, v.h).total;
+      T.eq('5 · seven absent nights take the room of four', room(nig), 9);
+      plant('a long gap in its full width', nig, 'g.n > LONG && x > g.a', 'false', room);
+      T.ok('5 · a chart with no value says so', /No recording in this period holds a value/.test(v.N.chart(v.N.CHARTS[4], v.w.kept, v.h)));
+
+      /* 6 · The table and the tiles. */
+      T.ok(
+        '6 · six recordings and the row of the gap',
+        (v.table.match(/<tr>/g) || []).length === 7 && /2026-01-05 to 2026-01-11 · 7 nights without a recording/.test(v.table) && /No date/.test(v.table),
+        v.table.slice(-600)
+      );
+      T.ok('6 · an absent value reads "no value" and not zero', /class="nt-none">no value/.test(v.table) && !/<td>0(\.0+)?<\/td>/.test(v.table));
+      T.ok('6 · the first tile counts nights and names the one with no date', /5<small>of 12<\/small>/.test(v.tiles) && /1 with no date/.test(v.tiles), v.tiles);
+      T.ok('6 · a recording with no share is named', /1 of 6 recordings hold no share/.test(v.tiles));
+      var sharp = Object.assign({}, rec(3, 23, 50), { _key: '"><img>' });
+      T.ok('6 · the key of a recording cannot leave its attribute', !/<img>/.test(v.N.table([sharp], [], [])) && /&quot;&gt;&lt;img&gt;/.test(v.N.table([sharp], [], [])));
+      var amb = Object.assign({}, rec(3, 23, 50), { ambulatory: true, stageNet: {}, stageMin: { REM: 5, Wake: 5 }, totSleep: 9 });
+      var asleep = (s) => {
+        var N = load(s).ECGNights;
+        return N.CHARTS.filter((c) => /Sleep, |REM|Awake|Surges/.test(c.name)).map((c) => c.get(amb));
+      };
+      T.eq('6 · a moving recording gives no sleep and no surge count', asleep(nig), [null, null, null, null]);
+      plant('a moving recording with its sleep numbers', nig, '!r.ambulatory && r.longRec', 'r.longRec', asleep);
+      T.ok(
+        '6 · each chart has the name of a graded number',
+        v.N.CHARTS.length === 13 && (!env.EcgRegistry || v.N.CHARTS.every((c) => (env.EcgRegistry.labelTier ? env.EcgRegistry.labelTier(c.label) : true)))
+      );
+
+      /* 7 · The engine keeps its input and its answer. */
+      var seen = null,
+        block = { series: [] },
+        cross = {
+          crossNightBlock: function (l, o) {
+            seen = [this === cross, l, o];
+            return block;
+          }
+        };
+      v.N.listen(cross);
+      var opt = {};
+      T.ok('7 · the call gives the same list and the same answer', cross.crossNightBlock(list, opt) === block && seen[0] && seen[1] === list && seen[2] === opt);
+
+      /* 8 · The page. */
+      var view7 = (n) => (html.split('<section class="dx-page" data-view="' + n + '">')[1] || '').split('<section class="dx-page"')[0];
+      T.ok(
+        '8 · All Numbers has the cards, then the table, then the events',
+        ['kpiQuality', 'slKPI', 'kpiGrid', 'slTbl', 'nbBar', 'tblWrap', 'gangSection'].map((i) => view7('numbers').indexOf('id="' + i + '"')).every((x, i, a) => x > 0 && (!i || x > a[i - 1]))
+      );
+      T.ok(
+        '8 · Across Nights has the tiles, the charts, the trends and the table',
+        ['ntBar', 'ntTiles', 'ntCharts', 'crossNightTable', 'ntTable'].map((i) => view7('nights').indexOf('id="' + i + '"')).every((x, i, a) => x > 0 && (!i || x > a[i - 1]))
+      );
+      T.ok(
+        '8 · Whole Night keeps none of the moved blocks, and it still counts as a page with content',
+        !/id="(kpiGrid|gangSection)"/.test(view7('night')) && /id="ovTiles" data-view="night" data-part>/.test(html)
+      );
+      T.ok(
+        '8 · both scripts stand after the script that they read',
+        ['sleep', 'numbers', 'nights'].map((n) => html.indexOf('<script src="ecgdex-' + n + '-render.js"></script>')).every((x, i, a) => x > 0 && (!i || x > a[i - 1]))
+      );
+      T.ok('8 · neither file calls an analysis part or the present time', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now|new Date\(\)/.test(num + nig));
     });
 
     /* ECGDex-redesign step 4 (2026-12-28): the HR Variability page copies its numbers from the finished table.
