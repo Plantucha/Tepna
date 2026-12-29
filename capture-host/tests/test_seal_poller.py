@@ -128,6 +128,61 @@ def test_seal_poller_refuses_on_a_bad_key_store_and_survives_a_failing_poll(tmp_
     capture._STOP.clear()
 
 
+@pytest.mark.parametrize("fault", ["key", "store", "card"])
+def test_a_read_or_write_fault_at_the_start_gets_a_new_try_at_each_poll(tmp_path, monkeypatch, caplog, fault):
+    """The disk fails two starts with one text and the third with another one, and then it works."""
+    keys = tmp_path / "keys"
+    capture.sealbox.load_or_create_signing_key(str(keys))
+    left = ["EIO", "EIO", "ESTALE"]
+    slept = []
+    real_open, real_write = open, capture.sealbox.write_card
+
+    def failing_open(path, *a, **k):
+        name = {"key": capture.sealbox.SIGNING_NAME, "store": capture.sealbox.CARD_STORE_NAME}.get(fault)
+        if name and str(path).endswith(name) and left:
+            raise OSError(left.pop(0))
+        return real_open(path, *a, **k)
+
+    def failing_write(*a, **k):
+        if fault == "card" and left:
+            raise OSError(left.pop(0))
+        return real_write(*a, **k)
+
+    seen = []
+
+    async def sleep(sec):
+        slept.append(sec)
+        seen.append(dict(capture.STATUS["seal"]))
+        if len(slept) == 4:
+            capture._STOP.set()
+
+    monkeypatch.setattr(capture.sealbox, "open", failing_open, raising=False)
+    monkeypatch.setattr(capture.sealbox, "write_card", failing_write)
+    monkeypatch.setattr(capture.asyncio, "sleep", sleep)
+    monkeypatch.setattr(capture.diskguard, "list_nights", lambda _c: [])
+    capture._STOP = asyncio.Event()
+    with caplog.at_level("WARNING"):
+        _run(capture.seal_poller({"seal": {"enabled": True, "poll_sec": 60}}, str(tmp_path)))
+    capture._STOP.clear()
+    assert slept == [60.0] * 4 and [s["armed"] for s in seen] == [False, False, False, True]
+    assert "EIO" in seen[0]["error"] and seen[0]["error"].endswith("; a new try comes every 60 s")
+    said = [r.getMessage() for r in caplog.records if "NOT ARMED" in r.getMessage()]
+    assert len(said) == 2 and "EIO" in said[0] and "ESTALE" in said[1], "one line for each fault"
+    assert "REFUSED" not in caplog.text
+
+
+def test_a_stop_ends_the_wait_for_the_next_try(tmp_path, monkeypatch):
+    def fails(_key_dir):
+        raise OSError("EIO")
+
+    monkeypatch.setattr(capture.sealbox, "load_or_create_signing_key", fails)
+    capture._STOP = asyncio.Event()
+    _stop_after(monkeypatch, 1)
+    _run(capture.seal_poller({"seal": {"enabled": True}}, str(tmp_path)))
+    capture._STOP.clear()
+    assert capture.STATUS["seal"] == {"armed": False, "error": "EIO; a new try comes every 600 s"}
+
+
 def test_seal_poller_logs_a_fail_verdict(tmp_path, monkeypatch, caplog):
     root = tmp_path
     d = root / "captures" / "2026-09-18"

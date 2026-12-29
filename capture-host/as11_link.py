@@ -115,6 +115,10 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None, told: int = 0, on_wait=None):
     THIS CALL HAS NO MEMORY: with the same bytes it reports the same corrupt frames again. A stream of
     notifications goes through `FigReader`, which reports each one once. For that, `on_wait(spent, told)`
     is called when no frame is complete. The first `spent` octets can never be a part of a later frame.
+    These are the octets before a frame that is not complete yet. With no such frame they are all octets but
+    the last three, which can be the start of a sync word. So a caller that drops them keeps one frame at
+    most, and noise with no sync word in it does not add up (residue
+    2026-12-27-the-cpap-link-buffer-has-no-upper-limit).
     `told` is an index, and a failure before it lies in the length of a frame that was reported already;
     the caller gives it back with the octets that it kept.
     """
@@ -123,6 +127,7 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None, told: int = 0, on_wait=None):
     for found in _SYNC_WORD.finditer(buffer):
         start = found.start()
         if len(buffer) - start < FIG_HEADER_LEN:
+            spent = start
             break
         header = buffer[start + 4 : start + 12]
         (hcrc,) = struct.unpack_from("<I", buffer, start + 12)
@@ -134,6 +139,7 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None, told: int = 0, on_wait=None):
         vcid, length, pcrc = struct.unpack_from("<HHI", buffer, start + 4)
         end = start + FIG_HEADER_LEN + length
         if len(buffer) < end:
+            spent = start
             break  # genuinely incomplete: wait for bytes, do not resync
         payload = buffer[start + FIG_HEADER_LEN : end]
         if zlib.crc32(payload) & 0xFFFFFFFF != pcrc:
@@ -143,6 +149,8 @@ def fig_unframe(buffer: bytes, *, on_bad_crc=None, told: int = 0, on_wait=None):
             spent = found.end()
             continue
         return vcid, payload, buffer[end:]
+    else:
+        spent = max(spent, len(buffer) - 3)
     if on_wait is not None:
         on_wait(spent, told)
     return None
