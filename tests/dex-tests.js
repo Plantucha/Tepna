@@ -72733,7 +72733,7 @@
       /* F3 · each per-reason count is a part of the epoch population. */
       var leg = U.absenceLegend([{ reason: 'flatline' }, { reason: 'flatline' }, { reason: 'rail' }, {}], 'none');
       T.eq('F3 · two reasons draw two measured discs', count(leg, 'measured'), 2);
-      T.ok('F3 · the counts are the ones the discs grade', /2 epochs/.test(leg) && /1 epochs/.test(leg), leg.slice(0, 160));
+      T.ok('F3 · the counts are the ones the discs grade', /2 epochs/.test(leg) && /1 epoch</.test(leg), leg.slice(0, 160));
       T.eq('F3 · CONTROL — no absent epoch draws no disc', count(U.absenceLegend([{}], 'none'), 'measured'), 0);
 
       /* F2 · the five tallies of the staged series. */
@@ -72826,7 +72826,7 @@
       /* EGB-1: each absence legend entry carries its own disc, and the slow-wave figure badges its bars
          and its fitted line. Each count below is the power or share disc plus one disc per legend entry. */
       var reasonsIn = function (html) {
-        return (html.match(/ epochs<\/span>/g) || []).length;
+        return (html.match(/ epochs?<\/span>/g) || []).length;
       };
       T.ok('the planted absences give each absence legend an entry', reasonsIn(figs.spectro) >= 1 && reasonsIn(figs.absence) >= 1, reasonsIn(figs.spectro) + ' and ' + reasonsIn(figs.absence));
       T.eq('the spectrogram badges the power it draws and each absence count', (figs.spectro.match(/class="ev /g) || []).length, 1 + reasonsIn(figs.spectro));
@@ -72862,7 +72862,10 @@
         figs.absence.indexOf('every sample in the epoch is absent — ' + res.absentReasons['signal-absent'] + ' epochs') >= 0,
         figs.absence.slice(-420)
       );
-      T.ok('and a hole inside an epoch reads as its own reason', figs.absence.indexOf('a hole inside an otherwise present epoch — ' + res.absentReasons['partial-hole'] + ' epochs') >= 0);
+      T.ok(
+        'and a hole inside an epoch reads as its own reason',
+        figs.absence.indexOf('a hole inside an otherwise present epoch — ' + res.absentReasons['partial-hole'] + (res.absentReasons['partial-hole'] === 1 ? ' epoch<' : ' epochs<')) >= 0
+      );
       T.ok('the note states the epochs the shading covers', figs.absence.indexOf(absent.length + ' of 180 epochs') >= 0, figs.absence.slice(-300));
 
       /* THE SLOW-WAVE LINE IS THE ENGINE’S OWN FIT. A renderer fitting its own least squares would
@@ -97648,7 +97651,7 @@
       );
       T.approx('D · the second share starts where the first one ends', cells[1][0] - cells[0][0], 1.7, 0.051);
       T.ok('D · the note counts the mixed column', /\b2 of 120 columns carry no spectrum/.test(mixHtml) && /\b1 of them hold more than one reason/.test(mixHtml));
-      T.ok('D · the legend counts the epochs', mixHtml.indexOf(U.ABSENCE_WHY['flat-signal'] + ' — 1 epochs') > 0 && mixHtml.indexOf(U.ABSENCE_WHY['signal-absent'] + ' — 15 epochs') > 0);
+      T.ok('D · the legend counts the epochs', mixHtml.indexOf(U.ABSENCE_WHY['flat-signal'] + ' — 1 epoch<') > 0 && mixHtml.indexOf(U.ABSENCE_WHY['signal-absent'] + ' — 15 epochs') > 0);
       // R4
       function dur(s) {
         return (U.qualityHtml({ durSec: s, quality: {} }).match(/>(\d+ (?:s|min))</) || [])[1];
@@ -217399,6 +217402,48 @@
       T.eq('8 · a recording of 50 min that starts at 22:07 labels its quarter hours', labels(100, t0 + 7 * 60000), ['22:15', '22:30', '22:45']);
       T.eq('8 · the same length with no clock keeps equal parts and names no clock time', labels(100, null).filter((x) => /:/.test(x)).length + ' of ' + labels(100, null).length, '0 of 6');
 
+      /* One bar for a NREM stretch, cut where the signal or the recording has a gap. */
+      var bars = (src) => {
+        var l = lane(
+          facts(
+            src,
+            made({
+              swa: {
+                periods: [
+                  { fromEpoch: 10, toEpoch: 90, deltaPower: 50 },
+                  { fromEpoch: 95, toEpoch: 98, deltaPower: null }
+                ],
+                reason: null
+              }
+            })
+          ),
+          'swa'
+        );
+        return [l.blocks.map((b) => b.a / H + '-' + b.b / H).join(), l.absent.map((g) => g.a / H + '-' + g.b / H + ' ' + g.reason).join(), l.value(41 * H + 5), l.value(45 * H + 5)].join(' | ');
+      };
+      T.eq('9 · the bar of a stretch stops at each gap, and the line reads no number there', bars(js), '10-40,44-71,91-110 | 115-118 no-stretch-power,40-44 signal-absent,71-91 no-link |  | 50.0');
+
+      /* The spectrogram: a column averages some epochs, so a short gap needs its own mark. */
+      var spectro = (gapAt, len, jump) => {
+        var hyp = [],
+          series = [];
+        for (var i = 0; i < 960; i++) {
+          var off = i >= gapAt && i < gapAt + len;
+          hyp.push({ epoch: i, tMs: t0 + i * H * 1000 + (jump && i >= jump ? 600000 : 0), stage: off ? null : 'light', absentReason: off ? 'signal-absent' : null });
+          series.push(off ? { bins: null, reason: 'signal-absent' } : { bins: [4 + (i % 3), 2, 1], reason: null });
+        }
+        return env.EEGUI.spectroHtml(made({ hypnogram: hyp, nEpochs: 960, spectra: { series: series, ceilHz: 3, binHz: 1, epochSec: H } }));
+      };
+      var marksOf = (h) => (h.match(/<g class="eg-gap">/g) || []).length;
+      T.eq(
+        '10 · a gap shorter than a column has one mark, a clock gap has one, and a full night has none',
+        [marksOf(spectro(484, 3)), marksOf(spectro(-9, 0, 300)), marksOf(spectro(-9, 0))],
+        [1, 1, 0]
+      );
+      T.ok('10 · the mark names its reason', /<g class="eg-gap">[\s\S]*?<title>[^<]*absent/.test(spectro(484, 3)));
+      T.eq('10 · one epoch is "1 epoch"', [/ 1 epochs/.test(text(spectro(484, 1))), / 1 epoch /.test(text(spectro(484, 1)) + ' ')], [false, true]);
+      T.ok('10 · the usable card has no bar without a word', full.els.nightTiles.innerHTML.indexOf('ov-meter') < 0);
+
       /* Plants. Each one must change the file, and its leg must see it. */
       function plant(a, b) {
         T.ok('PLANT · the text is in the file: ' + a, js.indexOf(a) > 0);
@@ -217410,6 +217455,7 @@
         lane(facts(src), 'delta')
           .absent.map((g) => g.reason)
           .join();
+      T.ok('PLANT · a bar that runs over a gap is found', bars(plant('flatMap((b) => without(b, out))', 'flatMap((b) => [b])')) !== bars(js));
       T.ok('PLANT · a clock step read as a gap is found', GAPS(plant('secs[i + 1] - s - H <= 1', 'secs[i + 1] - s - H <= 0')) !== GAPS(js));
       T.ok('PLANT · a summary number that leaves its card is found', !/ 46\.5 % is deep/.test(row(facts(plant('${f.deep.v} % is deep', '${f.light.v} % is deep')), NAMES[2])));
       T.ok('PLANT · a lost gap is found', HATCH(plant('merge(cells.filter((c) => !fin(c.y))).concat(N.holes)', 'merge(cells.filter((c) => !fin(c.y)))')) !== HATCH(js));

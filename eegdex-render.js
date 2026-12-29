@@ -638,7 +638,7 @@
         '</p>';
     }
     return (
-      row('Hypnogram', hyp.length + ' epochs', ep + ' s each · ' + modelLine(summary)) +
+      row('Hypnogram', hyp.length + (hyp.length === 1 ? ' epoch' : ' epochs'), ep + ' s each · ' + modelLine(summary)) +
       '<div class="eg-hyp">' +
       eps +
       '</div><div class="eg-legend">' +
@@ -1175,6 +1175,21 @@
     var byLevel = [],
       lvi;
     for (lvi = 0; lvi <= SPEC_LEVELS; lvi++) byLevel.push('');
+    /* A column averages some epochs, and the average hides a short gap. So each epoch with no spectrum in
+       a painted column has a mark at its own place, over the shade. A gap of the clock holds no epoch, so
+       its mark stands between two of them. No mark is thinner than two units. */
+    var gapMarks = '',
+      epW = (CH.W - P.l - P.r) / n,
+      hypn = summary.hypnogram || [];
+    function specMark(at, len, why, say) {
+      var w = Math.max(2, len * epW),
+        box = '<rect x="' + Math.min(P.l + at * epW, CH.W - P.r - w).toFixed(1) + '" y="' + P.t + '" width="' + w.toFixed(1) + '" height="' + (nb * cellH).toFixed(1) + '" ';
+      return '<g class="eg-gap">' + box + 'fill="var(--bg)"/>' + box + 'fill="' + absenceFill(why, 'egSp') + '"><title>' + esc(say || ABSENCE_WHY[why] || why) + '</title></rect></g>';
+    }
+    for (i = 1; i < n; i++) {
+      if (hypn[i] && hypn[i - 1] && hypn[i].tMs != null && hypn[i - 1].tMs != null && hypn[i].tMs - hypn[i - 1].tMs > (sp.epochSec || 30) * 1000 + 1000)
+        gapMarks += specMark(i, 0, 'signal-absent', 'no recording here: the file has a gap');
+    }
     /* The 30 Hz line marks where the five bands stop while the total runs to the ceiling, so a
        reader can see that the top of this figure is outside every band. */
     var y30 = P.t + (nb - 30) * cellH;
@@ -1190,7 +1205,15 @@
       /* F1 (Tern batch 128) — a column with one refused epoch of eight still paints, so the note counts
          the refused EPOCHS and the columns that average over a refusal, beside the column count. */
       refusedEpochs += to - from - withBins;
-      if (withBins && withBins < to - from) partialCols++;
+      if (withBins && withBins < to - from) {
+        partialCols++;
+        for (e = from; e < to; e++) {
+          if (rows[e].bins) continue;
+          for (j = e + 1; j < to && !rows[j].bins && rows[j].reason === rows[e].reason; j++);
+          gapMarks += specMark(e, j - e, rows[e].reason || 'no-spectrum', '');
+          e = j - 1;
+        }
+      }
       if (!withBins) {
         /* D (Tern #24090) — the column once took the reason of its FIRST epoch, so one flat epoch beside
            seven absent ones read as eight flat epochs. Each reason now takes the share of the column
@@ -1256,7 +1279,7 @@
     }
     return (
       row('Total Power', pow(summary.bands ? summary.bands.totalPower : null), powerSub(summary)) +
-      svg(H, body) +
+      svg(H, body + gapMarks) +
       '<p class="chart-note">' +
       esc(
         'Each column is ' +
@@ -1281,6 +1304,7 @@
           ' epochs carry no spectrum; ' +
           partialCols +
           ' painted columns average over at least one of them. ' +
+          (partialCols ? 'Each of those epochs has a mark at its own time. ' : '') +
           cells +
           ' rects paint the rest, merged from ' +
           (bks.length - absentCols) * nb +
@@ -1346,7 +1370,7 @@
         '<span class="eg-dot" style="background:' +
         absenceBg(k) +
         '"></span>' +
-        esc((ABSENCE_WHY[k] || k) + ' — ' + seen[k] + ' epochs') +
+        esc((ABSENCE_WHY[k] || k) + ' — ' + seen[k] + (seen[k] === 1 ? ' epoch' : ' epochs')) +
         '</span>';
     }
     return '<div class="eg-legend">' + out + '</div>';

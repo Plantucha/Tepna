@@ -175,10 +175,30 @@
       );
     };
   }
+  /** Each stretch where the signal gives no epoch, with its reason. */
+  const lost = () => merge(N.cells((e) => ({ reason: SIGNAL.includes(e.absentReason) ? e.absentReason : null })).filter((c) => c.reason));
+  /** The parts of one block outside the stretches of `list`. */
+  function without(block, list) {
+    const parts = [];
+    let from = block.a;
+    for (const g of list) {
+      if (g.b <= from || g.a >= block.b) continue;
+      if (g.a > from) parts.push(Object.assign({}, block, { a: from, b: g.a }));
+      from = Math.max(from, g.b);
+    }
+    if (from < block.b) parts.push(Object.assign({}, block, { a: from }));
+    return parts;
+  }
   function swaLane() {
     const periods = (N.s.swa && N.s.swa.periods) || [];
     const all = periods.map((p) => ({ a: N.secAt(p.fromEpoch), b: N.secAt(p.toEpoch), y: p.deltaPower }));
-    const blocks = all.filter((b) => fin(b.y)),
+    /* The bar of a stretch is one number, but the part with no signal gave nothing to it. So the bar
+       stops there, and the hatch takes its place. */
+    const out = lost()
+        .concat(N.holes)
+        .sort((x, y) => x.a - y.a)
+        .filter((g) => all.some((b) => b.a < g.b && g.a < b.b)),
+      blocks = all.filter((b) => fin(b.y)).flatMap((b) => without(b, out)),
       top = Math.max(0, ...blocks.map((b) => b.y));
     return {
       kind: 'step',
@@ -187,12 +207,15 @@
       absent: periods.length
         ? all
             .filter((b) => !fin(b.y))
-            .map((b) => ({ a: b.a, b: b.b, reason: 'no-stretch-power' }))
-            .concat(N.holes)
+            .flatMap((b) => without({ a: b.a, b: b.b, reason: 'no-stretch-power' }, out))
+            .concat(
+              out,
+              N.holes.filter((g) => !out.includes(g))
+            )
         : whole(N.review ? 'not-in-export' : ui().swaReason(N.s) || 'no-reason-given'),
       none: 'no NREM stretch here',
       value: (sec) => {
-        if (!periods.length || at(all, sec) !== at(blocks, sec)) return null;
+        if (!periods.length || at(out, sec) || (at(all, sec) && !at(blocks, sec))) return null;
         const b = at(blocks, sec);
         return b ? num(b.y, 1) : 'no NREM stretch here';
       }
@@ -208,8 +231,7 @@
       .map((x) => ({ sec: place(x) }))
       .filter((x) => x.sec != null)
       .sort((a, b) => a.sec - b.sec);
-    const out = merge(N.cells((e) => ({ reason: SIGNAL.includes(e.absentReason) ? e.absentReason : null })).filter((c) => c.reason));
-    const absent = noAnswer ? whole(noAnswer) : out.concat(N.holes);
+    const absent = noAnswer ? whole(noAnswer) : lost().concat(N.holes);
     return {
       kind: 'tick',
       events,
@@ -366,7 +388,7 @@
       usable: s.quality && s.quality.analyzablePct != null ? { v: num(s.quality.analyzablePct, 1), u: '%', sub: subs.analyzable + refused } : { v: DASH, sub: subs.analyzable }
     };
   }
-  const card = (ic, name, label, f, lead) => tile(ic, name, label, f.v, f.u, [lead, esc(f.sub)].filter(Boolean).join(' · '), f.extra);
+  const card = (ic, name, label, f, lead) => tile(ic, name, label, f.v, f.u, [lead, esc(f.sub)].filter(Boolean).join(' · '));
   const tiles = (id, list, four) => put(id, `<div class="ov-tiles${four ? ' n4' : ''}">${list.join('')}</div>`);
   function put(id, html) {
     const el = $(id);
@@ -685,7 +707,7 @@
         'bed',
         'Sleep',
         'stages from one EEG channel, not a sleep study',
-        an('Hypnogram', 'Hypnogram', { v: N.hyp.length ? N.hyp.length + ' epochs' : DASH }, spark(L.stage)) +
+        an('Hypnogram', 'Hypnogram', { v: N.hyp.length ? some(N.hyp.length, 'epoch', 'epochs') : DASH }, spark(L.stage)) +
           an('Sleep, estimated (TST)', 'TST', f.tst) +
           an('Sleep efficiency (SE)', 'SE', f.se) +
           an('Deep sleep (Deep %)', 'Deep %', f.deep, share(f.deep, STAGE_COL.deep)) +
@@ -797,13 +819,12 @@
       w = wavesOf(s),
       U = ui();
     head(s);
-    const usable = f.usable.v === DASH ? f.usable : Object.assign({ extra: `<div class="ov-meter"><i style="height:${Math.min(100, s.quality.analyzablePct)}%"></i></div>` }, f.usable);
     tiles('nightTiles', [
       card('bed', 'Sleep, estimated', 'TST', f.tst, 'TST'),
       card('moon', 'Sleep efficiency', 'SE', f.se, 'SE'),
       card('wave', 'Deep sleep', 'Deep %', f.deep),
       card('pulse', 'REM sleep', 'REM %', f.rem),
-      card('check', 'Usable signal', '% Analyzable', usable)
+      card('check', 'Usable signal', '% Analyzable', f.usable)
     ]);
     put('egSpectroEv', badge('Total Power'));
     put('nightNote', U.tileCautionNote(s) + U.longRecordNote(s));
@@ -830,7 +851,7 @@
     ]);
     const c = census(s);
     tiles('qualityTiles', [
-      card('check', 'Usable signal', '% Analyzable', usable),
+      card('check', 'Usable signal', '% Analyzable', f.usable),
       ...c.map((x, i) => card(i ? 'wave' : 'pulse', x.name.split(' (')[0], x.label, x)),
       card('list', 'Epochs', 'Epoch population', { v: N.hyp.length ? N.hyp.length.toLocaleString('en-US') : DASH, u: '', sub: `of ${N.H} s` }),
       card('file', 'Sample rate', 'Sample rate', { v: s.fs == null ? DASH : num(s.fs, 0), u: 'Hz', sub: 'Channel ' + (s.channel || 'not named') })
