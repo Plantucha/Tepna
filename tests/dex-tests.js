@@ -110884,7 +110884,7 @@
           };
           var api = new Function(
             'setTimeout,DSP,SYNTH,DexPatientGen,window,document,$,progress,showChip,showErr,showOK,clearAlerts,setLoad,runPipeline',
-            'var _clearGen = 0, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, RESULT = null;\n' +
+            'var _clearGen = 0, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, RESULT = null, ecgClearReview = function () {};\n' +
               body +
               '\nreturn { go: ' +
               fn +

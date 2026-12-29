@@ -3511,24 +3511,24 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     h += '<div class="erv-sec">Summary</div>';
     /* 🎫 EACH NUMBER IN THE SENTENCE TAKES ITS DISC (Tern batch 68, A8). The eight KPI labels below
        were badged and this sentence, the line a clinician prints, stated the same figures bare. */
-    var impB = function (label) {
+    var _evBadge = function (label) {
       return typeof evBadge === 'function' ? evBadge(label) + ' ' : '';
     };
     h +=
       '<div class="erv-imp">' +
-      impB('Mean HR') +
+      _evBadge('Mean HR') +
       'Mean HR ' +
       _eesc(nv(t.hr)) +
       ' bpm \u00b7 ' +
-      impB('SDNN') +
+      _evBadge('SDNN') +
       'SDNN ' +
       _eesc(nv(t.sdnn)) +
       ' ms \u00b7 ' +
-      impB('rMSSD') +
+      _evBadge('rMSSD') +
       'rMSSD ' +
       _eesc(nv(t.rmssd)) +
       ' ms' +
-      (q.analyzablePct != null ? ' \u00b7 ' + impB('Analyzable') + 'analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
+      (q.analyzablePct != null ? ' \u00b7 ' + _evBadge('Analyzable') + 'analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
       '. These numbers come from the export file. This page calculated none of them again.</div>';
     var kpis = [
       ['Mean HR', nv(t.hr), 'bpm'],
@@ -3544,7 +3544,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       '<div class="erv-sec">Key metrics</div><div class="erv-kpis">' +
       kpis
         .map(function (k) {
-          return '<div class="erv-kpi"><div class="k-lab">' + impB(k[0]) + _eesc(k[0]) + '</div><div class="k-val">' + _eesc(k[1]) + '</div><div class="k-sub">' + _eesc(k[2]) + '</div></div>';
+          return '<div class="erv-kpi"><div class="k-lab">' + _evBadge(k[0]) + _eesc(k[0]) + '</div><div class="k-val">' + _eesc(k[1]) + '</div><div class="k-sub">' + _eesc(k[2]) + '</div></div>';
         })
         .join('') +
       '</div>';
