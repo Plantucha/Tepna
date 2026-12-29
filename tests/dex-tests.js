@@ -159792,7 +159792,6 @@
       T.ok('isO2RingBin checks 04 00 at bytes[8..9]', /bytes\[8\]\s*!==\s*0x04\s*\|\|\s*bytes\[9\]\s*!==\s*0x00/.test(src));
       // decode: 10-byte header skip, 3-byte stride, 0xFF 0xFF trailer break, 1Hz step
       T.ok('decoder starts at offset 10, 3-byte stride', /for\s*\(\s*var\s+off\s*=\s*10\s*;[^;]*;\s*off\s*\+=\s*3\s*\)/.test(src));
-      T.ok('decoder breaks on 0xFF 0xFF end-of-data trailer', /s\s*===\s*0xff\s*&&\s*h\s*===\s*0xff/.test(src));
       T.ok('decoder advances clock by 1000ms per record (1Hz)', /tMs\s*\+=\s*1000/.test(src));
       // extension-agnostic: every upload is read as an ArrayBuffer, then header-detected
       T.ok('readFile reads ArrayBuffer (header-detect, not extension)', /reader\.readAsArrayBuffer\(file\)/.test(src) && /if\s*\(\s*isO2RingBin\(_bytes\)\s*\)/.test(src));
@@ -159823,6 +159822,94 @@
     });
 
     /* ════ 15 · INTEGRATOR CORRELATION INTEGRITY (P10) ════ */
+    /* Row 2026-12-29-the-oxydex-reader-of-a-stored-ring-file-stops-at-one-ff-ff-record-and-reads-the-trailer.
+       Made-up files: a 10-byte header, 100 records, and the end that each case names. */
+    group('O2Ring stored file — where its samples end', 'oxydex-dsp · decodeO2RingBinToCSV · end-of-data · trailer', function (T) {
+      var OD = env.OxyDex;
+      var B = (OD && OD._bare) || OD;
+      var HEAD = [1, 3, 0, 0, 0, 0, 0, 0, 4, 0];
+      var NAME = '20260612222819.dat';
+      // `gaps` are the seconds with no reading; `tail` is what follows the 100 records
+      function file(gaps, tail) {
+        var b = HEAD.slice();
+        for (var i = 0; i < 100; i++) b.push.apply(b, gaps.indexOf(i) >= 0 ? [0xff, 0xff, 7] : [96, 60, 1]);
+        return new Uint8Array(b.concat(tail));
+      }
+      // Each byte outside the mark reads as a sample when a reader takes the trailer for data.
+      var TRAILER = [];
+      for (var k = 0; k < 48; k++) TRAILER.push(90);
+      TRAILER.splice(4, 4, 0x48, 0x12, 0x5a, 0xda);
+      var END = [];
+      for (var e = 0; e < 10; e++) END.push(0xff, 0xff, 0);
+      function rows(bytes, report) {
+        return B.decodeO2RingBinToCSV(bytes, NAME, null, report).split('\n').slice(1);
+      }
+      T.eq('CONTROL · a finished file gives its 100 seconds', rows(file([], END.concat(TRAILER))).length, 100);
+      T.eq('a trailer with no end mark before it is not samples', rows(file([], TRAILER)).length, 100);
+
+      var gap = rows(file([50, 99], END.concat(TRAILER)));
+      T.eq('a second with no reading inside a finished file does not end it, and one at its end does', gap.length, 99);
+      T.eq('…that second keeps its time and has blank cells', gap[50], '2026-06-12T22:29:09,,,');
+      T.eq('…and the next one follows it', gap[51], '2026-06-12T22:29:10,96,60,2');
+      var parsed = B.parseCSV('Time,Oxygen Level,Pulse Rate,Motion\n' + gap.join('\n'), { fname: NAME });
+      T.eq('…the parser keeps it as an absent reading', JSON.stringify([parsed.length, parsed[50].spo2, parsed[50].hr, parsed[50].motion]), '[99,null,null,null]');
+
+      var rep = {};
+      T.eq('with no trailer the first record with no reading still ends the data', rows(file([50], []), rep).length, 50);
+      T.eq('…and the report counts the readings behind it', rep.unread, 49);
+      T.eq('…a finished file reports none', (rows(file([50], END.concat(TRAILER)), rep), rep.unread), 0);
+      T.eq('…and so does a file that ends at its mark', (rows(file([], END), rep), rep.unread), 0);
+      T.eq('a finished file with no reading at all gives no rows', rows(new Uint8Array(HEAD.concat(END, TRAILER))).length, 0);
+      T.eq('SpO₂ of 50 and of 100 are readings, 49 and 101 are not', (rows(file([50], [50, 60, 0, 100, 60, 0, 49, 60, 0, 101, 60, 0]), rep), rep.unread), 51);
+      T.eq('SpO₂ of 255 with a pulse is not the end mark', rows(new Uint8Array(HEAD.concat([0xff, 60, 0, 96, 60, 1]))).length, 2);
+      T.eq('…and neither is a pulse of 255 with SpO₂ of 0', rows(new Uint8Array(HEAD.concat([0, 0xff, 0, 96, 60, 1]))).length, 2);
+      for (var m = 4; m < 8; m++) {
+        var bad = TRAILER.slice();
+        bad[m] ^= 1;
+        T.eq('a trailer mark with a wrong byte ' + (m - 4) + ' is no trailer', rows(file([], bad)).length, 116);
+      }
+
+      // The REAL file reader, cut from the source, on a stub FileReader that answers at once.
+      var src = (env.sources && env.sources['oxydex-dsp.js']) || '';
+      var a = src.indexOf('function readFile(file) {');
+      var b = src.indexOf('\n  function _pulseOrNull', a);
+      T.ok('readFile is cut from oxydex-dsp.js', a >= 0 && b > a, a + '/' + b);
+      if (!(a >= 0 && b > a)) return;
+      function drop(bytes) {
+        var win = {},
+          seen = null;
+        function FR() {}
+        FR.prototype.readAsArrayBuffer = function () {
+          this.onload({ target: { result: bytes.buffer } });
+        };
+        function P(ex) {
+          ex(function () {});
+        }
+        new Function('window', 'FileReader', 'Promise', 'escHTML', 'isO2RingBin', '_o2BinAnchor', 'decodeO2RingBinToCSV', 'parseCSV', 'processNight', src.slice(a, b) + '\nreturn readFile;')(
+          win,
+          FR,
+          P,
+          String,
+          B.isO2RingBin,
+          function () {
+            return { tMs: 0, source: 'filename-stamp' };
+          },
+          B.decodeO2RingBinToCSV,
+          B.parseCSV,
+          function (r) {
+            seen = r.length;
+            return {};
+          }
+        )({ name: NAME });
+        return { errs: win._csvParseErrors || [], rows: seen };
+      }
+      var cut = drop(file([70], []));
+      T.eq('the page builds the night from the 70 seconds it read', cut.rows, 70);
+      T.eq('…and names the records that it did not read', cut.errs.join('|'), NAME + ': the file has no trailer, and 29 record(s) after its end mark look like readings. OxyDex did not read them.');
+      var whole = drop(file([70], END.concat(TRAILER)));
+      T.eq('a finished file opens in full with no warning', JSON.stringify([whole.rows, whole.errs.length]), '[100,0]');
+    });
+
     group('Integrator correlation integrity (P10)', 'integrator-dsp', function (T) {
       var RT = env.reconstructEventTMs,
         RF = env.runFusion;
