@@ -136261,6 +136261,10 @@
         U.leftOut(U.breakAtGaps(bins)).map((o) => [o.a, o.b]),
         [[10.25, 20.25]]
       );
+      var label = (o) => (/>(hatched: [^<]*)<\/text>/.exec(U.lineChart(moved, '#fff', o)) || [])[1];
+      T.eq('the label of the hatch gives the cause of this chart', label({ hatchWhy: 'no motion data' }), 'hatched: no motion data');
+      T.eq('CONTROL · the other charts keep their label', label({}), 'hatched: left out of the analysis');
+      T.ok('the page names the cause for the motion trace', /UI\.breakAtGaps\(a\.motionSeries, 0, true\),[^;]*hatchWhy: 'no motion data'/.test(app));
       T.ok('the page draws the motion trace this way', /UI\.lineChart\(UI\.breakAtGaps\(a\.motionSeries, 0, true\),/.test(app));
 
       /* The range of a list by a loop: a spread puts each value on the call stack. */
@@ -136273,7 +136277,12 @@
       T.eq('the page puts no list on the call stack for its range', (app.replace(/\/\*[\s\S]*?\*\//g, ' ').match(/Math\.(?:min|max)(?:\.apply|\(\s*\.\.\.)/g) || []).length, 0);
 
       /* The note beside the HRV values: it speaks for a flagged rhythm only. */
-      T.ok('a flagged rhythm has a note that names the HRV values', /AF screen reads Flag\b.*rMSSD.*not recovery/.test(U.rhythmNote('possible-af')));
+      T.ok(
+        'a flagged rhythm has a note that says Flag can be a false alarm, and speaks of the HRV values under an if',
+        U.rhythmNote('possible-af').includes(
+          'The AF screen reads Flag, and that can be a false alarm. If the rhythm is irregular, the HRV values (rMSSD, SDNN, pNN50, LF, HF) show the rhythm and not recovery. Then a high value is not a good sign.'
+        )
+      );
       T.eq(
         'no other answer of the screen has a note',
         ['occasional-irregular', 'no-af', 'insufficient', '', null, undefined].map((q) => U.rhythmNote(q)),

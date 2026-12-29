@@ -2131,6 +2131,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           H: 140,
           ymn: 0,
           med: a.motionMedian,
+          hatchWhy: 'no motion data',
           marks: surgeMin.map((m) => m),
           xfmt: (x) => (span > 90 ? (x / 60).toFixed(1) + 'h' : x.toFixed(0) + 'm')
         });

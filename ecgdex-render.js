@@ -1361,7 +1361,7 @@ window.evBadge = evBadge;
      people with no known AF. */
   function rhythmNote(afVerdict) {
     return afVerdict === 'possible-af'
-      ? 'The AF screen reads Flag. In an irregular rhythm, the HRV values (rMSSD, SDNN, pNN50, LF, HF) show the rhythm and not recovery. A high value here is not a good sign.'
+      ? 'The AF screen reads Flag, and that can be a false alarm. If the rhythm is irregular, the HRV values (rMSSD, SDNN, pNN50, LF, HF) show the rhythm and not recovery. Then a high value is not a good sign.'
       : '';
   }
   /* The top of an axis when one or two values stand far above all others: the largest value inside
@@ -1404,7 +1404,7 @@ window.evBadge = evBadge;
     `<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="6" fill="${C.dim}" fill-opacity=".6"/></pattern>`;
   const hatchRect = (id, x0, x1, y0, y1) =>
     `<rect class="lc-hatch" x="${x0.toFixed(1)}" y="${y0}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${y1 - y0}" fill="url(#${id}h)"><title>Left out of the analysis</title></rect>`;
-  const hatchNote = (x) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${C.dim}" font-size="9" text-anchor="end">hatched: left out of the analysis</text>`;
+  const hatchNote = (x, why) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${C.dim}" font-size="9" text-anchor="end">hatched: ${why || 'left out of the analysis'}</text>`;
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = chartW(opts.W || 680),
@@ -1505,7 +1505,7 @@ window.evBadge = evBadge;
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/>
     </linearGradient>${hatch ? hatchDef(gid) : ''}</defs>
-    ${hatch}${hatch ? hatchNote(W - P.r) : ''}
+    ${hatch}${hatch ? hatchNote(W - P.r, opts.hatchWhy) : ''}
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
