@@ -248,9 +248,52 @@ def render(rows, unreadable, req: str) -> list[str]:
     return lines
 
 
+# ── THE ANSWER FOR THE UPDATER OF THE BOX (board #25616, #25641) ─────────────────────────────────────
+# `tepna-update.sh` merges code and installs no package, so a floor that moves leaves the venv of the
+# daemon below it. Two packages stayed below their floor for weeks and nothing on the box said so.
+RUNTIME_TOKEN = "runtime-floors"
+RUNTIME_SHORT = (BELOW, OFF_PIN, ABSENT)
+
+
+def runtime_lines(text: str, lookup=None) -> list[str]:
+    """The runtime floors as lines that a shell reads, `runtime-floors=<STATE> <detail>`.
+
+    `BELOW <key> <detail>` names each package that does not meet its floor. The key holds the packages
+    and the floors, never the installed versions, so one alert covers one set. `NOT_COMPARED <detail>`
+    names what nobody could compare. The two can stand together. `MET` stands alone."""
+    rows, unreadable = survey(text, lookup)
+    short = [r for r in rows if r[4] in RUNTIME_SHORT]
+    unknown = [f"{n} {have} (needs {op}{floor})" for n, op, floor, have, token in rows if token == NOT_COMPARABLE]
+    unknown += unreadable
+    if not rows and not unreadable:
+        unknown = [f"{RUNTIME_REQ} declares no floor"]
+    lines = []
+    if short:
+        key = ",".join(sorted(f"{n}{op}{floor}" for n, op, floor, _have, _token in short))
+        named = ", ".join(f"{n} {have or 'absent'} (needs {op}{floor})" for n, op, floor, have, _token in short)
+        lines.append(f"{RUNTIME_TOKEN}=BELOW {key} {named}")
+    if unknown:
+        lines.append(f"{RUNTIME_TOKEN}=NOT_COMPARED {'; '.join(unknown)}")
+    return lines or [f"{RUNTIME_TOKEN}=MET {len(rows)} floor(s)"]
+
+
+def runtime_main(path: str) -> int:
+    """Print the runtime answer. Exit 0 means that the question got an answer, whatever it is."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError as exc:
+        print(f"{RUNTIME_TOKEN}=NOT_COMPARED {RUNTIME_REQ} could not be read: {exc.strerror}")
+        return 0
+    print("\n".join(runtime_lines(text)))
+    return 0
+
+
 def main(argv) -> int:
+    if argv == ["--runtime"]:
+        return runtime_main(os.path.join(os.path.dirname(os.path.abspath(__file__)), RUNTIME_REQ))
     if argv:
-        print(f"  devfloors.py takes no arguments; ignored: {' '.join(argv)}")
+        print(f"  devfloors.py takes --runtime alone or no argument; ignored: {' '.join(argv)}")
     here = os.path.dirname(os.path.abspath(__file__))
     print(f"  interpreter : {sys.executable}")
     rows: list[tuple[str, str, str, str | None, str]] = []
