@@ -1597,7 +1597,8 @@ import { PPGUI } from './ppgdex-render.js';
     /* The box speaks of the newest session, so it takes a z only from the newest DATED session of the
        whole list. A metric with no value there has its z on an older session. */
     const newestMs = window.PPGProfile.newestStamp(list);
-    let ownZ = 0;
+    let ownZ = 0,
+      based = 0;
     metrics.forEach((m) => {
       const series = weightedList.map((s, i) => ({ x: i, t: s.t0Ms, v: m.get(s), w: cov[i] })).filter((p) => p.v != null && isFinite(p.v));
       if (series.length < 2) {
@@ -1623,6 +1624,7 @@ import { PPGUI } from './ppgdex-render.js';
     </tr>`;
       const zOwn = st.zLatest != null && newestMs != null && series[series.length - 1].t === newestMs;
       if (zOwn) ownZ++;
+      if (st.n >= 3) based++;
       if (zOwn && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
         headline.push(
           `${m.name || m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n - 1}-session baseline`
@@ -1637,7 +1639,7 @@ import { PPGUI } from './ppgdex-render.js';
           .slice(0, 3)
           .map((h) => `<div class="cn-head-item">${h}</div>`)
           .join('')
-      : `<div class="cn-head-label">Newest session vs baseline</div><div class="cn-head-item dim">${window.PPGProfile.baselineText(ownZ, DexKernel.K.Z_HEADLINE)}</div>`;
+      : `<div class="cn-head-label">Newest session vs baseline</div><div class="cn-head-item dim">${window.PPGProfile.baselineText(ownZ, DexKernel.K.Z_HEADLINE, based)}</div>`;
     /* 🔴 F2 (item 311) · THE SLOPE'S CLOCK, NAMED ON THE CARD THAT PRINTS IT. The column above
        states a per-day slope, and the day it divides by is each session's `t0Ms`, which is a HOST
        stamp. A host axis that refused does not make the slope wrong — it leaves the slope
