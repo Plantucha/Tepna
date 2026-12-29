@@ -193224,9 +193224,22 @@
         if (acrossCI) {
           var acVals = [];
           for (var ac = 0; ac < 41; ac++) acVals.push(Math.sqrt(2 + ac * ac * 0.37));
-          var ac1 = acrossCI(acVals),
-            ac2 = acrossCI(acVals);
-          T.eq('🔴 across-window CI · the same windows give the same interval', JSON.stringify(ac1), JSON.stringify(ac2));
+          var ac1 = acrossCI(acVals);
+          /* Two random draws often agree on the ends of a median, so the comparison alone misses the fault.
+             The source of the browser throws during the second call: a draw from it cannot pass. */
+          var acReal = Math.random,
+            ac2;
+          Math.random = function () {
+            throw new Error('the interval read Math.random');
+          };
+          try {
+            ac2 = JSON.stringify(acrossCI(acVals));
+          } catch (e) {
+            ac2 = e.message;
+          } finally {
+            Math.random = acReal;
+          }
+          T.eq('🔴 across-window CI · the same windows give the same interval, with no draw from Math.random', ac2, JSON.stringify(ac1));
           T.ok('across-window CI · the interval has a width and holds the median', ac1.lo < med(acVals) && med(acVals) < ac1.hi, JSON.stringify(ac1));
           T.eq('across-window CI · fewer than three windows have no interval', acrossCI([1, 2]), null);
         }
