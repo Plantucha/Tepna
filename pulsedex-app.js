@@ -1721,6 +1721,13 @@ function _pxSelectionText(sel) {
     (sel.generatedExcluded ? ' (' + sel.generatedExcluded + ' generated left out)' : '')
   );
 }
+/* `own` = metrics whose z belongs to the newest dated recording. `based` = metrics with three values or more. */
+function pxBaselineText(own, based) {
+  if (!based) return 'No baseline yet. A metric needs three recordings with a value.';
+  if (!own) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
+  const some = own < based ? own + ' of the ' + based + ' metrics' : 'the ' + (own === 1 ? '1 metric' : own + ' metrics');
+  return 'In ' + some + ' with a baseline, the newest recording is within ±' + DexKernel.K.Z_HEADLINE + 'σ.';
+}
 function renderCrossNightPx() {
   const sec = document.getElementById('crossNightSectionPx');
   if (!sec) return;
@@ -1749,6 +1756,8 @@ function renderCrossNightPx() {
   const C = { green: '#34d399', red: '#f87171', blue: '#60a5fa' };
   let rows = '';
   const headline = [];
+  let nOwn = 0,
+    nBased = 0;
   card.metrics.forEach((m) => {
     const st = m.st;
     /* A metric the engine could not summarise draws no row. The count is the engine's own, over the
@@ -1807,7 +1816,9 @@ function renderCrossNightPx() {
        one kernel threshold, and a suite-wide drift gate compares the four. So the card reads the
        block for its metrics, its stats and its weights, and it keeps the two callout rules beside
        its peers. The population now carries `ln rMSSD`, which the hand-written list omitted. */
-    if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
+    if (st.n >= 3) nBased++;
+    if (st.zNewest) nOwn++;
+    if (st.zNewest && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
       headline.push(
         m.label + ' ' + (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ vs your ' + (st.n - 1) + '-recording baseline'
       );
@@ -1826,7 +1837,7 @@ function renderCrossNightPx() {
           .slice(0, 3)
           .map((h) => '<div class="cn-head-item-px">' + h + '</div>')
           .join('')
-      : '<div class="cn-head-item-px dim">No metric is beyond ±1σ of its personal baseline. ' + plan.reached + ' of ' + plan.of + ' metrics hold two measured recordings.</div>');
+      : '<div class="cn-head-item-px dim">' + pxBaselineText(nOwn, nBased) + ' ' + plan.reached + ' of ' + plan.of + ' metrics hold two measured recordings.</div>');
   document.getElementById('crossNightNotePx').innerHTML =
     _pxSelectionText(card.rowSelection) +
     ' over ' +

@@ -215765,6 +215765,45 @@
             /covAbsentPx == null/.test(appSrc) && /count of recordings without coverage is absent/.test(appSrc),
             'pulsedex-app.js prints a named absence for a null count'
           );
+          /* The box of the card has three cases, and it speaks of the newest dated recording only. */
+          var boxOf = function (src, recs) {
+            var i = src.indexOf('function _pxNightKey('),
+              j = src.indexOf('\n}\n', src.indexOf('function renderCrossNightPx() {'));
+            var els = {};
+            var doc = {
+              getElementById: (id) => {
+                if (!els[id]) els[id] = { style: {}, innerHTML: '' };
+                return els[id];
+              }
+            };
+            new Function('window', 'document', 'allRecordings', 'DexKernel', src.slice(i, j + 3) + '\nrenderCrossNightPx();')({ PulseCross: CN }, doc, recs, env.DexKernel);
+            return (els.crossNightHeadlinePx || { innerHTML: 'absent' }).innerHTML;
+          };
+          var D0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+          var recs = (vals, over) => vals.map((v, k) => Object.assign({ t0Ms: D0 + k * 86400000, coverage: 90, durSec: 28800, dispRm: v }, over ? over(k) : null));
+          var NONE = 'No baseline yet. A metric needs three recordings with a value.',
+            NOCMP = 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
+          T.ok('box · two recordings give no baseline', boxOf(appSrc, recs([30, 32])).indexOf(NONE) >= 0, boxOf(appSrc, recs([30, 32])));
+          var near = boxOf(appSrc, recs([30, 34, 32, 34.2]));
+          T.ok(
+            'box · a z below the limit names the limit of the kernel',
+            near.indexOf('In the 1 metric with a baseline, the newest recording is within ±' + env.DexKernel.K.Z_HEADLINE + 'σ.') >= 0,
+            near
+          );
+          var far = boxOf(appSrc, recs([30, 34, 32, 60]));
+          T.ok('box · a z above the limit is named with its baseline of three', /rMSSD [^<]*σ vs your 3-recording baseline/.test(far), far);
+          var older = recs([30, 34, 32, 60, null], (k) => ({ dispSd: [50, 54, null, null, 52][k] }));
+          var old = boxOf(appSrc, older);
+          T.ok('box · a high z of an older recording stays out, and only the compared metric counts', !/σ vs/.test(old) && old.indexOf('In 1 of the 2 metrics with a baseline') >= 0, old);
+          var gone = boxOf(appSrc, recs([30, 34, 32, 33, null]));
+          T.ok('box · the newest recording has no value', gone.indexOf(NOCMP) >= 0, gone);
+          var noDate = boxOf(
+            appSrc,
+            recs([30, 34, 32, 33], () => ({ t0Ms: null }))
+          );
+          T.ok('box · no recording has a date', noDate.indexOf(NOCMP) >= 0, noDate);
+          var plant = appSrc.replace('if (st.zNewest) nOwn++;', 'if (st.zLatest != null) nOwn++;');
+          T.ok('box · PLANT · a count of each z is found', plant !== appSrc && boxOf(plant, recs([30, 34, 32, 33, null])).indexOf(NOCMP) < 0, 'the plant did not change the box');
         }
       }
     });
