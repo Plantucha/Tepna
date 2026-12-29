@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="fb62b76be728" data-compute-hash="a74b1d29330b"><head>
+<html lang="en" data-manifest-hash="2a0fa7fce5c9" data-compute-hash="75d62ff6d312"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-EGdJ5HLgEb9iRNHpH+nxOYbXVCcv/moC+VfUEAOMkR4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KeDW7n6jqOgi85Nw4erN9E0GD8AxothuckMcCku9rWY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W+hhiPYugug9IRXU7D6XogR0h/mNqDPULkpMCVVCUN0=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aVLVSKdFSkKty8ML1E0ycFoc3d4R5JsMf4TXw1PGHsY=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cOS/NvqXscCj19X45Te7QMmV3lxzM9/TGtBeFa9KNaU=' 'sha256-duPWRzGvu0LUnaE53A4OBAW9lXOJjWbIKr+kLGzr8nw=' 'sha256-g2j3DJtZNWvMr1UkKIho/Eq6fJt6JQoXochKgVBk8pA=' 'sha256-g4Ih/cT77pAHm7qAC7SyyILbmzi/M61t8y/FN7HbJXk=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jDbc9vOv1gwFfGxh8lMOtuH1Cw78Vx6T70GhReteAxE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-o/rN3jB1zPiE4WdMb4Zfh28lfZfbFIxjIU5q35/+9T8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-zifZVUtwqt8zYR6EbAQnbk5n4kcyrsFSgtdVrHKziu8='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+0EnL+YKRC/Mjy9AxNoDemb+c6yh4IjpnEx2hCHwAcw=' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-3cZCQyNwTEQCoQmnyr9JXP+lA0QJGHad+8qMhpnsbUM=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-DLOvn9kZ+sQDb2XrggD6XDSQlXpUsVf0P7tlxe7pppA=' 'sha256-EDTL8oZyEYKadcccQLUy+7oOOzvWzj3iKYwhY93dXRk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KeDW7n6jqOgi85Nw4erN9E0GD8AxothuckMcCku9rWY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-TzpQ6bUkPAmAhwyIMyAV3V9uFZP1TWOEyMEAoCCXOls=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W+hhiPYugug9IRXU7D6XogR0h/mNqDPULkpMCVVCUN0=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cOS/NvqXscCj19X45Te7QMmV3lxzM9/TGtBeFa9KNaU=' 'sha256-duPWRzGvu0LUnaE53A4OBAW9lXOJjWbIKr+kLGzr8nw=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jDbc9vOv1gwFfGxh8lMOtuH1Cw78Vx6T70GhReteAxE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-o/rN3jB1zPiE4WdMb4Zfh28lfZfbFIxjIU5q35/+9T8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-zifZVUtwqt8zYR6EbAQnbk5n4kcyrsFSgtdVrHKziu8=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -22131,6 +22131,15 @@ __exports.OxyDex = window.OxyDex;
     return { first: span(points.slice(0, half)), second: span(points.slice(n - half)) };
   }
 
+  /* The trend word for a page. `insufficient` has two meanings: too few recordings, and recordings with
+     no measured order. Without the reason, a reader can think that the page needs more nights. A label
+     with no reason, or with a reason that this list does not hold, stands as it is. */
+  const LABEL_REASONS = { 'no-day-rate': 'no spread in the start times', 'undated-item': 'a start time is absent' };
+  function trendText(label, reason) {
+    const why = Object.prototype.hasOwnProperty.call(LABEL_REASONS, reason) ? LABEL_REASONS[reason] : null;
+    return why ? label + ' · ' + why : label;
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
   function _shapeMetric(m, st, refused, last, zSt, zReason, points) {
     st = st || {};
@@ -22321,7 +22330,7 @@ __exports.OxyDex = window.OxyDex;
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
+  global.CrossNightEnvelope = { build, trendText, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="hrvdex-cross.js">/* ═════════════════════════════════════════════════════════════════════════
@@ -22716,6 +22725,13 @@ __exports.OxyDex = window.OxyDex;
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
+    /* A LABEL NEEDS A MEASURED ORDER. Items with one stamp, or with no stamp, stand in the order of
+       arrival, so a trend label and a change between the halves describe the list and not the nights.
+       The envelope refuses both (`_shapeMetric`). The engine gives the same refusal here, because the
+       fallback arm and two pages read this answer with no envelope between. tau, p and the slope per
+       recording stay, and `slopeBasis` names their axis. */
+    const noOrder = n >= MK_MIN_N && slopeBasis !== 'day';
+    if (noOrder) trendLabel = 'insufficient';
     return {
       n,
       mean: r2(m),
@@ -22738,8 +22754,9 @@ __exports.OxyDex = window.OxyDex;
       zSaturated,
       baselineMean,
       baselineSd,
-      deltaHalves: boot.delta,
-      ci: boot.ci,
+      deltaHalves: noOrder ? null : boot.delta,
+      ci: noOrder ? null : boot.ci,
+      ...(noOrder ? { trendLabelReason: haveT ? 'no-day-rate' : 'undated-item' } : {}),
       trendLabel
     };
   }
@@ -23379,6 +23396,13 @@ __exports.OxyDex = window.OxyDex;
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
+    /* A LABEL NEEDS A MEASURED ORDER. Items with one stamp, or with no stamp, stand in the order of
+       arrival, so a trend label and a change between the halves describe the list and not the nights.
+       The envelope refuses both (`_shapeMetric`). The engine gives the same refusal here, because the
+       fallback arm and two pages read this answer with no envelope between. tau, p and the slope per
+       recording stay, and `slopeBasis` names their axis. */
+    const noOrder = n >= MK_MIN_N && slopeBasis !== 'day';
+    if (noOrder) trendLabel = 'insufficient';
     return {
       n,
       mean: r2(m),
@@ -23401,8 +23425,9 @@ __exports.OxyDex = window.OxyDex;
       zSaturated,
       baselineMean,
       baselineSd,
-      deltaHalves: boot.delta,
-      ci: boot.ci,
+      deltaHalves: noOrder ? null : boot.delta,
+      ci: noOrder ? null : boot.ci,
+      ...(noOrder ? { trendLabelReason: haveT ? 'no-day-rate' : 'undated-item' } : {}),
       trendLabel
     };
   }
@@ -24004,6 +24029,13 @@ __exports.OxyDex = window.OxyDex;
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
+    /* A LABEL NEEDS A MEASURED ORDER. Items with one stamp, or with no stamp, stand in the order of
+       arrival, so a trend label and a change between the halves describe the list and not the nights.
+       The envelope refuses both (`_shapeMetric`). The engine gives the same refusal here, because the
+       fallback arm and two pages read this answer with no envelope between. tau, p and the slope per
+       recording stay, and `slopeBasis` names their axis. */
+    const noOrder = n >= MK_MIN_N && slopeBasis !== 'day';
+    if (noOrder) trendLabel = 'insufficient';
     return {
       n,
       mean: r2(m),
@@ -24026,8 +24058,9 @@ __exports.OxyDex = window.OxyDex;
       zSaturated,
       baselineMean,
       baselineSd,
-      deltaHalves: boot.delta,
-      ci: boot.ci,
+      deltaHalves: noOrder ? null : boot.delta,
+      ci: noOrder ? null : boot.ci,
+      ...(noOrder ? { trendLabelReason: haveT ? 'no-day-rate' : 'undated-item' } : {}),
       trendLabel
     };
   }
@@ -56646,7 +56679,17 @@ __exports.PpgDex = window.PpgDex;
        record and the whole record otherwise. */
     const sd2Base = _pcRep ? 'representative-5min-gaps-removed' : 'whole-record-gaps-removed';
 
-    prog(92, 'CVHR / apnea detection…');
+    /* The four figures below are final here. The page shows them while the rest of the analysis runs. */
+    prog(92, 'Heart rate swings (CVHR)…', {
+      dispHr: _dw(dispHr),
+      dispRm: _zs(dispRm),
+      dispSd: _dw(dispSd),
+      dispBasis,
+      hr: _iv(hr),
+      hrvAbsentReason: zeroSpan ? 'zero-span' : noIntervalReason,
+      analyzablePct: nnRes.analyzablePct,
+      analyzablePctReason: nnRes.analyzablePctReason
+    });
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
     /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
     const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
@@ -56665,7 +56708,7 @@ __exports.PpgDex = window.PpgDex;
        never the file's nominal duration. `stages` is the 5 min series; the 30 s answer rides the
        result as `stageNet`. No network in the realm, or a night it refuses whole, leaves `stages`
        empty and the reason in `stagesReason`. */
-    if (longRec) prog(93, 'Sleep stages (built-in network)…');
+    if (longRec) prog(93, 'Sleep stages (estimate from heart rate)…');
     const _net = longRec ? netStageNight(stageBeats, tt.length ? tt[tt.length - 1] - tt[0] : null) : { answer: null, reason: null };
     const stages = _net.answer ? stagesOnEpochGrid(_net.answer, epochs) : [];
 
