@@ -8791,8 +8791,8 @@
 
       /* 1 · classifyGravity:1013 — the gravity cuts are INCLUSIVE at 0.70 and 0.55. */
       T.eq('a gravity vector whose |z| fraction is exactly 0.70 is supine', M.classifyGravity(Math.sqrt(1 - 0.49), 0, 0.7), 'supine');
-      T.eq('…and one whose |y| fraction is exactly 0.55 is upright', M.classifyGravity(Math.sqrt(1 - 0.3025), 0.55, 0), 'upright');
-      T.eq('CONTROL · a 2.0 g vector is still ~static enough to classify', M.classifyGravity(2, 0, 0), 'right');
+      T.eq('…and one whose |x| fraction is exactly 0.55 is upright on the H10 strap', M.classifyGravity(0.55, Math.sqrt(1 - 0.3025), 0, 'h10-strap'), 'upright');
+      T.eq('CONTROL · a 2.0 g vector is still ~static enough to classify', M.classifyGravity(0, 2, 0, 'h10-strap'), 'lateral');
 
       /* 2 · motionSQI:2011/2012/2013 — the three flag fractions are strictly ABOVE their cuts, and a
          fraction of exactly the cut is not a flag. Each stream is built so the other two stay clean. */
@@ -23714,8 +23714,8 @@
           position: {
             track: [
               { pos: 'supine', tStartMs: T0 },
-              { pos: 'left', tStartMs: T0 + 3600000 },
-              { pos: 'right', tStartMs: T0 + 7200000 },
+              { pos: 'lateral', tStartMs: T0 + 3600000 },
+              { pos: 'upright', tStartMs: T0 + 7200000 },
               { pos: 'prone', tStartMs: null } // no time ⇒ null, never a fabricated stamp (§2.6)
             ]
           }
@@ -30190,8 +30190,8 @@
        The classifier is pure geometry on the gravity vector, so every case here is derived rather
        than recorded: normalise (gx,gy,gz), then tilt = acos(|uz|) in degrees, and
          |uz| ≥ 0.70 → Supine (uz>0) / Prone (uz<0)
-         else |uy| ≥ 0.55 → Upright (uy>0) / Head-down (uy<0)
-         else → Left side (ux>0) / Right side
+         else |ux| ≥ 0.55 → Upright, in both signs (H10 strap; another mount gives Unknown)
+         else → Side, in both signs
        Chest-strap convention: +z anterior, so lying face-up puts gravity on +z. */
     group('ECGDex beat typing — the rhythm of a PVC does not refuse the PVC, and an unmatched false peak stays refused (synthetic)', 'ecgdex-morph · ecgdex-dsp · sqi type floor', function (T) {
       /* Row 2026-12-20-ecgdex-types-a-real-pvc-as-a-pac, step 1 (Tern #20391 part 8, #22957). `computeSQI`
@@ -34308,6 +34308,7 @@
         var hold = function (x, y, z, n) {
           var out = [];
           for (var i = 0; i < (n || 240); i++) out.push({ x: x, y: y, z: z, tsMs: i * (1000 / FS) });
+          out._mount = 'h10-strap'; // the loader sets it from the file name
           return out;
         };
         var P = function (x, y, z) {
@@ -34317,24 +34318,24 @@
 
         T.eq('gravity on +z ⇒ Supine, 0° from horizontal', P(0, 0, 1), 'Supine/0');
         T.eq('gravity on −z ⇒ Prone, still 0° (tilt is unsigned)', P(0, 0, -1), 'Prone/0');
-        T.eq('gravity on +y ⇒ Upright, 90°', P(0, 1, 0), 'Upright/90');
-        T.eq('gravity on −y ⇒ Head-down, 90°', P(0, -1, 0), 'Head-down/90');
-        T.eq('gravity on +x ⇒ Left side, 90°', P(1, 0, 0), 'Left side/90');
-        T.eq('gravity on −x ⇒ Right side, 90°', P(-1, 0, 0), 'Right side/90');
+        T.eq('gravity on +x ⇒ Upright, 90°', P(1, 0, 0), 'Upright/90');
+        T.eq('gravity on −x ⇒ Upright too, because a strap can sit upside down', P(-1, 0, 0), 'Upright/90');
+        T.eq('gravity on +y ⇒ Side, 90°', P(0, 1, 0), 'Side/90');
+        T.eq('gravity on −y ⇒ Side too, with no left or right', P(0, -1, 0), 'Side/90');
 
         /* THE TWO THRESHOLDS, each at its own edge. |uz| = 0.70 exactly is still Supine —
-           acos(0.7) = 45.57° ⇒ 46 — and one hundredth below it falls through to the y-test. */
+           acos(0.7) = 45.57° ⇒ 46 — and one hundredth below it falls through to the x-test. */
         T.eq('|uz| exactly 0.70 ⇒ still Supine (inclusive), tilt 46°', P(0, Math.sqrt(1 - 0.49), 0.7), 'Supine/46');
-        T.eq('|uz| 0.69 falls THROUGH to the y-test ⇒ Upright', P(0, Math.sqrt(1 - 0.4761), 0.69), 'Upright/46');
-        /* ⚠ THE 0.55 EDGE IS NOT CONSTRUCTIBLE, unlike the 0.70 one above. `uy` is `gy / hypot(...)`,
-           and for gy = 0.55 the magnitude lands a bit either side of 1, so the normalised value comes
-           out 0.5499999999999999 rather than 0.55 — the assertion written for it read `Left side`.
+        T.eq('|uz| 0.69 falls THROUGH to the x-test ⇒ Upright', P(Math.sqrt(1 - 0.4761), 0, 0.69), 'Upright/46');
+        /* ⚠ THE 0.55 EDGE IS NOT CONSTRUCTIBLE, unlike the 0.70 one above. `ux` is `gx / hypot(...)`,
+           and for gx = 0.55 the magnitude lands a bit either side of 1, so the normalised value comes
+           out 0.5499999999999999 rather than 0.55 — the assertion written for it read `Side`.
            Same trap the CPAPDex self-test records for `near(10, 10.2, 0.2)`: a boundary case proves
            nothing unless the boundary value is exactly representable AFTER the arithmetic that
            reaches it. Bracketed instead, and the `>=` vs `>` distinction is recorded below as
            unreachable rather than papered over with a case that only appears to test it. */
-        T.eq('|uy| just above 0.55 ⇒ Upright', P(Math.sqrt(1 - 0.3136), 0.56, 0), 'Upright/90');
-        T.eq('|uy| 0.54 falls through to the x-test ⇒ Left side', P(Math.sqrt(1 - 0.2916), 0.54, 0), 'Left side/90');
+        T.eq('|ux| just above 0.55 ⇒ Upright', P(0.56, Math.sqrt(1 - 0.3136), 0), 'Upright/90');
+        T.eq('|ux| 0.54 is the rest ⇒ Side', P(0.54, Math.sqrt(1 - 0.2916), 0), 'Side/90');
 
         /* The classifier NORMALISES, so magnitude must not matter — a sensor reporting in g and one
            reporting in milli-g must land on the same posture. */
@@ -34342,8 +34343,8 @@
            A 1000× vector proves nothing: `tilt` clamps with `Math.min(1, |uz|)` and 1000 is already
            past every threshold, so skipping the divide changes no answer — measured, that mutant
            survived it. A vector SMALLER than 1 g does show it. At (0, 0, 0.5) the normalised uz is
-           1.0 ⇒ Supine at 0°, while an unnormalised 0.5 fails the 0.7 test, falls past the y-test,
-           and lands on `Right side` at acos(0.5) = 60°. Both the label and the tilt move. */
+           1.0 ⇒ Supine at 0°, while an unnormalised 0.5 fails the 0.7 test, falls past the x-test,
+           and lands on `Side` at acos(0.5) = 60°. Both the label and the tilt move. */
         T.eq('a 1000× larger vector is the same posture', P(0, 0, 1000), 'Supine/0');
         T.eq('a vector SMALLER than 1 g is normalised too — 0.5 g on +z is still Supine/0°', P(0, 0, 0.5), 'Supine/0');
 
@@ -102115,9 +102116,9 @@
         // absent unit did, so this assertion's outcome is bit-for-bit what it was.
         out = M.bodyPosition(posRows, 0, 50, 'g');
         T.eq(
-          'the dwell table has EXACTLY the six positions — one extra loop pass mints an "undefined" position',
+          'the dwell table has EXACTLY the five positions and the two old keys — one extra loop pass mints an "undefined" position',
           JSON.stringify(Object.keys(out.dwellFrac)),
-          '["supine","prone","left","right","upright","unknown"]'
+          '["supine","prone","lateral","upright","unknown","left","right"]'
         );
 
         /* ── ROUND 2 (2026-08-25 bank) — 4 of 4 candidates. NOTE, because it is not a verbatim adoption:
@@ -110425,6 +110426,9 @@
       if (parsed.acc) {
         var c60 = list.cols(parsed.acc);
         T.ok('the rows of a real motion file travel as columns', !!c60 && c60.x.length === 60, 'keys ' + Object.keys(parsed.acc[0]).join());
+        // the page writes the mount after the parse, so the parser legs above cannot see it
+        parsed.acc._mount = ECG.accMount('Polar_H10_AAAA_20260110_220000_ACC.txt');
+        T.eq('the mount of the sensor travels, so a long night keeps its posture', (list.cols(parsed.acc) || { facts: {} }).facts._mount, 'h10-strap');
         T.eq('…with the same numbers', c60 && [c60.t[59], c60.x[59], c60.y[59], c60.z[59]], [parsed.acc[59].tsMs, parsed.acc[59].x, parsed.acc[59].y, parsed.acc[59].z]);
       }
       // each fact that the parser can write, read from its source: a made-up file carries only some of them
@@ -110637,7 +110641,8 @@
               return { acc: acc, accFs: 26 };
             },
             axisEndSec: ECG.axisEndSec,
-            fsReadable: String
+            fsReadable: String,
+            accMount: ECG.accMount
           },
           setLoad: function (k, m) {
             w.card[k] = m;
@@ -111367,7 +111372,8 @@
               },
               fsReadable: function (v) {
                 return String(v);
-              }
+              },
+              accMount: env.ECGDSP.accMount
             },
             function (m) {
               said.push(m);
@@ -140316,11 +140322,12 @@
           acc.push({
             tsMs: t0 + Math.round(ss * 1000),
             relNs: Math.round(ss * 1e9),
-            x: held ? 1000 : Math.round(30 * Math.sin(ss / 7)),
-            y: held ? 0 : Math.round(20 * Math.cos(ss / 9)),
+            x: held ? 0 : Math.round(30 * Math.sin(ss / 7)),
+            y: held ? 1000 : Math.round(20 * Math.cos(ss / 9)),
             z: held ? 0 : 1000
           });
         }
+        acc._mount = 'h10-strap';
         var mk = function () {
           return [0, 5, 10, 15].map(function (m) {
             return { tMin: m };
@@ -140342,6 +140349,7 @@
           (function () {
             var c = mk();
             var acc2 = acc.slice();
+            acc2._mount = 'h10-strap';
             acc2._blankSpans = [{ t0Ms: t0 + 300000, t1Ms: t0 + 300000 }];
             E.stampEpochPositions(c, acc2, fs, t0, 1200);
             return c[1].position === 'lateral';
@@ -159608,30 +159616,31 @@
         T.ok('ECGDSP.stampEpochPositions available', false);
         return;
       }
-      // 3 epochs × 5 min at 4 Hz: chest-up (+z, supine) · chest-down (−z, prone) · left-side (+x, lateral control).
+      // 3 epochs × 5 min at 4 Hz: chest-up (+z, supine) · chest-down (−z, prone) · on the side (+y, lateral control).
       var fs = 4,
         durSec = 900,
         N = fs * durSec,
         acc = [];
       for (var i = 0; i < N; i++) {
         var sec = i / fs,
-          x = 0,
+          y = 0,
           z = 0;
         if (sec < 300) {
           z = 1000; // epoch 0: gravity on +z → chest anterior up → Supine
         } else if (sec < 600) {
           z = -1000; // epoch 1: gravity on −z → chest down → Prone
         } else {
-          x = 1000; // epoch 2: gravity on +x → Left side → lateral (control; sign-flip must NOT touch this)
+          y = 1000; // epoch 2: gravity on +y → on the side → lateral (control; sign-flip must NOT touch this)
         }
-        acc.push({ x: x, y: 0, z: z, tsMs: (i / fs) * 1000 });
+        acc.push({ x: 0, y: y, z: z, tsMs: (i / fs) * 1000 });
       }
+      acc._mount = 'h10-strap';
       var epochs = [{ tMin: 0 }, { tMin: 5 }, { tMin: 10 }];
       var pos = D.stampEpochPositions(epochs, acc, fs, 0, durSec);
       T.ok('stampEpochPositions returns one entry per epoch', Array.isArray(pos) && pos.length === 3, 'len=' + (pos && pos.length));
       T.eq('+z gravity (chest anterior up) → supine', pos[0] && pos[0].position, 'supine');
       T.eq('−z gravity (chest down) → prone', pos[1] && pos[1].position, 'prone');
-      T.eq('control · +x gravity → lateral (unaffected by the supine/prone z-sign)', pos[2] && pos[2].position, 'lateral');
+      T.eq('control · +y gravity → lateral (unaffected by the supine/prone z-sign)', pos[2] && pos[2].position, 'lateral');
       // stampEpochPositions mutates epochs in place too — the epoch grid the Integrator reads must agree.
       T.eq('epoch grid mutated in place: epochs[0].position === supine', epochs[0].position, 'supine');
       T.eq('epoch grid mutated in place: epochs[1].position === prone', epochs[1].position, 'prone');
@@ -208250,7 +208259,7 @@
       var nulls = 0,
         keys = Object.keys(posN.dwellFrac || {});
       for (var k = 0; k < keys.length; k++) if (posN.dwellFrac[keys[k]] === null) nulls++;
-      T.ok('every posture fraction is null', keys.length === 6 && nulls === 6, 'keys=' + keys.length + ' nulls=' + nulls);
+      T.ok('every posture fraction is null', keys.length === 7 && nulls === 7, 'keys=' + keys.length + ' nulls=' + nulls);
       T.eq('and the reason is NAMED, never borrowed', posN.dwellFracReason, 'no-covered-epoch');
       T.eq('the dwell COUNTS stay counts — each one has `coveredEpochs: 0` beside it', posN.dwellEpochs.supine, 0);
 
@@ -208710,48 +208719,258 @@
         T.skip('MOTIONDSP.classifyGravity available', 'motiondex-dsp not wired in this lane');
         return;
       }
-      // Byte-for-byte mirror of ECGDex `_posture` / PPGDex `_posturePPG` (fixed-threshold, Z-first), reduced to the
+      // Mirror of ECGDex `_posture` for the H10 strap (fixed-threshold, Z-first, X = long axis), reduced to the
       // canonical supine/prone/upright/lateral vocabulary. This is the sibling SCHEME under test.
       function sibling(gx, gy, gz) {
         var g = Math.hypot(gx, gy, gz) || 1,
-          uy = gy / g,
+          ux = gx / g,
           uz = gz / g;
         if (Math.abs(uz) >= 0.7) return uz > 0 ? 'supine' : 'prone';
-        if (Math.abs(uy) >= 0.55) return 'upright';
+        if (Math.abs(ux) >= 0.55) return 'upright';
         return 'lateral';
       }
-      // MotionDex keeps 'left'/'right'; fold to 'lateral' for cross-scheme comparison (supineFrac is L/R-independent).
-      function canon(p) {
-        return p === 'left' || p === 'right' ? 'lateral' : p;
-      }
       // The finding's headline vector: 'upright' under both threshold siblings, 'supine' under the old argmax.
-      T.eq('g=(0.46,0.6,0.65) is upright (was supine under the retired argmax scheme)', canon(MD.classifyGravity(0.46, 0.6, 0.65)), 'upright');
+      T.eq('g=(0.6,0.46,0.65) is upright (was supine under the retired argmax scheme)', MD.classifyGravity(0.6, 0.46, 0.65, 'h10-strap'), 'upright');
       // Agreement across the intermediate-tilt band + cardinals.
       var cases = [
-        [0.46, 0.6, 0.65], // headline intermediate tilt
+        [0.6, 0.46, 0.65], // headline intermediate tilt
+        [0.46, 0.6, 0.65],
         [0.3, 0.62, 0.6], // another tilt where argmax≠threshold
         [0.5, 0.58, 0.55],
         [0, 0, 1], // cardinal supine
         [0, 0, -1], // cardinal prone
-        [0, 1, 0], // cardinal upright
-        [0, -0.9, 0.1], // head-down → upright (threshold folds it)
-        [1, 0, 0], // cardinal lateral (+x)
-        [-1, 0, 0], // cardinal lateral (−x)
+        [1, 0, 0], // cardinal upright
+        [-0.9, 0, 0.1], // a strap upside down → upright
+        [0, 1, 0], // cardinal lateral (+y)
+        [0, -1, 0], // cardinal lateral (−y)
         [0.1, 0.2, 0.75] // just past the supine threshold
       ];
       for (var i = 0; i < cases.length; i++) {
         var c = cases[i];
-        var md = canon(MD.classifyGravity(c[0], c[1], c[2]));
+        var md = MD.classifyGravity(c[0], c[1], c[2], 'h10-strap');
         var sib = sibling(c[0], c[1], c[2]);
         T.eq('classifyGravity agrees with the threshold sibling scheme @ (' + c.join(',') + ')', md, sib);
       }
       // Cardinal postures unchanged (regression guard for the port).
       T.eq('cardinal supine unchanged', MD.classifyGravity(0, 0, 1), 'supine');
       T.eq('cardinal prone unchanged', MD.classifyGravity(0, 0, -1), 'prone');
-      T.eq('cardinal upright unchanged', MD.classifyGravity(0, 1, 0), 'upright');
+      T.eq('cardinal upright is on X', MD.classifyGravity(1, 0, 0, 'h10-strap'), 'upright');
       // Non-~1g magnitude still guards to 'unknown' (scheme change did not touch the magnitude gate).
       T.eq('sub-0.4g magnitude stays unknown', MD.classifyGravity(0.1, 0.1, 0.1), 'unknown');
     });
+
+    /* ════ THE MOUNT DECIDES WHICH POSTURES HAVE A NAME (unit #29757, verdict #29758) ════
+       Made-up rows only. X is the long axis of the body on the strap of a Polar H10. For another device
+       the axes have no source, so a direction that is not supine or prone stays without a name. It is
+       still a measured "not supine", and the Integrator counts it as one. */
+    group(
+      'Body position — only an H10 strap gets upright and side, and another mount counts as not supine (synthetic)',
+      'motiondex-dsp · ecgdex-dsp · integrator-dsp · position · mount',
+      function (T) {
+        var MD = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare),
+          E = env.ECGDSP,
+          LP = env.labelPositionalApnea,
+          NF = env.normalizeFile;
+        if (!(MD && MD.compute && E && E.accMount && typeof LP === 'function' && typeof NF === 'function')) {
+          T.skip('MOTIONDSP, ECGDSP, labelPositionalApnea and normalizeFile available', 'not wired in this lane');
+          return;
+        }
+        var t0 = Date.UTC(2026, 0, 5, 23, 0, 0);
+        // supine for 10 min, then `side` for 20 min, at 4 Hz with a small noise
+        var night = function (side) {
+          var a = [];
+          for (var i = 0; i < 4 * 1800; i++) {
+            var v = i < 4 * 600 ? [0, 0, 1000] : side;
+            a.push({ tMs: t0 + i * 250, tsMs: t0 + i * 250, x: v[0] + (i % 7), y: v[1] + (i % 5), z: v[2] + (i % 3) });
+          }
+          a._unit = 'mg';
+          return a;
+        };
+        var md = function (slot, side) {
+          var input = {};
+          input[slot] = night(side);
+          return MD.buildNodeExport(MD.compute(input));
+        };
+        var share = function (ex) {
+          var d = ex.motion.dwellFrac;
+          return ['supine', 'lateral', 'upright', 'unknown', 'left', 'right']
+            .map(function (k) {
+              return d[k] == null ? 'null' : d[k].toFixed(2);
+            })
+            .join(' ');
+        };
+        var strapY = md('chestAcc', [0, 1000, 0]),
+          strapX = md('chestAcc', [-1000, 0, 0]),
+          armY = md('acc', [0, 1000, 0]),
+          armX = md('acc', [-1000, 0, 0]);
+        T.eq('H10 strap · gravity on Y is the side share, and left and right are null, not 0', share(strapY), '0.33 0.67 0.00 0.00 null null');
+        T.eq('H10 strap · gravity on −X is upright', share(strapX), '0.33 0.00 0.67 0.00 null null');
+        T.eq('∅ another mount · no upright share and no side share, on Y', share(armY), '0.33 null null 0.67 null null');
+        T.eq('∅ another mount · the same on X', share(armX), '0.33 null null 0.67 null null');
+        T.eq('the supine share does not depend on the mount', armY.motion.supineFrac, strapY.motion.supineFrac);
+        T.eq('∅ the run of epochs without a name states its reason', armY.motion.postureRuns[1].pos + ' ' + armY.motion.postureRuns[1].reason, 'null mount-unknown');
+        var allSide = night([0, 1000, 0]).slice(2400);
+        allSide._unit = 'mg';
+        var never = MD.compute({ acc: allSide }).position;
+        T.eq('a night that is never supine has a measured share of 0', never.supineFrac + ' ' + never.supineFracReason, '0 null');
+        var off = night([0, 0, 100]).slice(2400);
+        off._unit = 'mg';
+        T.eq('∅ CONTROL · a sensor that reads no gravity still has no supine share', MD.compute({ acc: off }).position.supineFracReason, 'no-known-posture');
+
+        // a record of 200,000 samples gives a result and no error (#29270)
+        var long = [];
+        for (var li = 0; li < 200000; li++) long.push({ tMs: t0 + li * 40, x: li % 7, y: 1000 + (li % 5), z: li % 3 });
+        long._unit = 'mg';
+        T.eq('a record of 200,000 samples gives its side share', MD.buildNodeExport(MD.compute({ chestAcc: long })).motion.dwellFrac.lateral, 1);
+
+        // ECGDex
+        var ecg = function (name, side) {
+          var a = night(side);
+          a._mount = E.accMount(name);
+          var eps = [0, 5, 10, 15, 20, 25].map(function (m) {
+            return { tMin: m };
+          });
+          E.stampEpochPositions(eps, a, 4, t0, 1800);
+          return eps;
+        };
+        T.eq(
+          'the file name gives the mount',
+          [E.accMount('Polar_H10_AAAA_20260105_230000_ACC.txt'), E.accMount('Polar_Sense_BBBB_ACC.txt'), E.accMount('night_ACC.txt'), E.accMount(undefined)].join(),
+          'h10-strap,,,'
+        );
+        var h10 = ecg('Polar_H10_AAAA_20260105_230000_ACC.txt', [0, 1000, 0]),
+          bare = ecg('night_ACC.txt', [0, 1000, 0]);
+        T.eq('ECGDex · H10 strap', h10[0].position + ' ' + h10[4].position + ' ' + ('positionReason' in h10[4]), 'supine lateral false');
+        T.eq('∅ ECGDex · a file that names no device', bare[0].position + ' ' + bare[4].position + ' ' + bare[4].positionReason, 'supine unknown mount-unknown');
+
+        // The version of the rule travels with the labels, so a reader can tell the exports of the first rule.
+        var ver = function (ex) {
+          var at = ex.motion || ex.timeseries;
+          return 'postureRule' in at ? at.postureRule + ' ' + at.postureMount : 'absent';
+        };
+        T.eq('MotionDex names the version of the posture rule, for a strap and for another mount', [ver(strapY), ver(armY)].join(), '2 h10-strap,2 null');
+        T.eq('MotionDex · a night with no posture input has no such key', ver(MD.buildNodeExport(MD.compute({ gyro: night([0, 1000, 0]) }))), 'absent');
+        var reload = function (drop) {
+          var j = JSON.parse(JSON.stringify(strapY));
+          if (drop) {
+            delete j.motion.postureRule;
+            delete j.motion.postureMount;
+          }
+          var p = MD.loadOwnExport(j).view.position;
+          return p.postureRule + ' ' + p.mount;
+        };
+        T.eq('∅ MotionDex · a loaded export keeps its own version, and an old one gets null', [reload(false), reload(true)].join(), '2 h10-strap,null null');
+        var er = E.analyze(E.genSynthetic({ durSec: 600 }));
+        var stamped = function (position, why) {
+          er.epochs.forEach(function (e) {
+            e.position = position;
+            if (why) e.positionReason = why;
+            else delete e.positionReason;
+          });
+          return [E.buildNodeExport(er, { rich: true }), E.buildSummaryExport(er)].map(ver).join();
+        };
+        T.eq(
+          'ECGDex names the version in both exports when the rule read an epoch',
+          [stamped('lateral'), stamped('unknown', 'mount-unknown'), stamped('unknown', 'no-acc-stream')].join(' '),
+          '2 h10-strap,2 h10-strap 2 h10-strap,2 h10-strap absent,absent'
+        );
+        stamped('unknown', 'mount-unknown');
+        T.eq('ECGDex · the summary export gives the reason beside the position', E.buildSummaryExport(er).timeseries.epochs[0].positionReason, 'mount-unknown');
+
+        // Each place that hands the mount over (Tern #29801): without it a strap night loses upright and side.
+        var six = function () {
+          return [0, 5, 10, 15, 20, 25].map(function (m) {
+            return { tMin: m };
+          });
+        };
+        var lastPos = function (rows) {
+          rows._mount = 'h10-strap';
+          var eps = six();
+          E.stampEpochPositions(eps, rows, 4, t0, 1800);
+          return eps[5].position + ' ' + E.accAnalyze(rows, 4, t0, 1800, six()).posture;
+        };
+        var whole = night([0, 1000, 0]),
+          hole = whole.filter(function (_, i) {
+            return i < 1000 || i >= 1020;
+          }),
+          slow = whole.map(function (r, i) {
+            return { tMs: t0 + i * 255, tsMs: t0 + i * 255, x: r.x, y: r.y, z: r.z };
+          });
+        T.eq('the mount stays on a record with a hole of 5 s', lastPos(hole), 'lateral Side');
+        T.eq('the mount stays on a record whose stamps add rows', lastPos(slow), 'lateral Side');
+        whole._mount = 'h10-strap';
+        var an = E.accAnalyze(whole, 4, t0, 1800, six());
+        whole._mount = null;
+        var an0 = E.accAnalyze(whole, 4, t0, 1800, six());
+        T.eq('the whole-night posture reads the mount', an.posture + ' | ' + an0.posture, 'Side | Unknown');
+        T.eq(
+          'the posture shares read the mount',
+          JSON.stringify(an.postureBreakdown) + ' | ' + JSON.stringify(an0.postureBreakdown),
+          '[{"label":"Side","pct":67},{"label":"Supine","pct":33}] | [{"label":"Unknown","pct":67},{"label":"Supine","pct":33}]'
+        );
+        T.eq('the generator draws a strap', E.genSynthetic({ durSec: 60 }).deviceACC._mount, 'h10-strap');
+        var arm = E.analyze(E.genSynthetic({ durSec: 600 })),
+          armRows = night([0, 0, 1000]).map(function (r, i) {
+            return { tsMs: arm.t0Ms + i * 250, x: r.x, y: r.y, z: r.z };
+          });
+        E.stampEpochPositions(arm.epochs, armRows, 4, arm.t0Ms, 600);
+        T.eq('ECGDex · supine on another mount says so in the export', ver(E.buildSummaryExport(arm)), '2 null');
+        var SA = env.SignalAdapters,
+          at = function (ms) {
+            return new Date(t0 + ms).toISOString().slice(0, 23);
+          },
+          eLines = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'],
+          aLines = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var ei = 0; ei < 1300; ei++) eLines.push(at((ei * 1000) / 130) + ';0;' + ((ei * 1000) / 130).toFixed(3) + ';' + (ei % 104 === 40 ? 1200 : ei % 7));
+        for (var ai = 0; ai < 400; ai++) aLines.push(at(ai * 25) + ';' + ai * 25000000 + ';' + (ai % 7) + ';1000;' + (ai % 3));
+        var viaAdapter = function (name) {
+          var fr = SA.runAdapter(SA.byId('polar-h10-ecg'), eLines.join('\n'), { companions: { acc: aLines.join('\n'), accName: name } });
+          return fr && fr.deviceACC ? String(fr.deviceACC._mount) : 'no accelerometer';
+        };
+        T.eq('the adapter reads the mount from the name of the companion', viaAdapter('Polar_H10_AAAA_20260105_230000_ACC.txt') + ' ' + viaAdapter('night_ACC.txt'), 'h10-strap null');
+        var srcOf = function (f) {
+          return (env.sources && env.sources[f]) || '';
+        };
+        T.ok(
+          'the page of ECGDex sets the mount before it keeps the rows',
+          /const out = parsed\.acc,[^;]*;\s*out\._mount = DSP\.accMount\(file\.name\);[\s\S]*?_companion\(\{ data: \{ deviceACC: out,/.test(srcOf('ecgdex-app.js'))
+        );
+        T.ok('the batch tool sets it on the joined grid', /grid\._mount = 'h10-strap';[^\n]*\n\s*rec\.deviceACC = grid;/.test(srcOf('tools/trio-batch.mjs')));
+        T.ok('the batch tool sets it on a single session', /best\.acc\._mount = 'h10-strap';\s*rec\.deviceACC = best\.acc;/.test(srcOf('tools/trio-batch.mjs')));
+
+        // Integrator: ten events, two while supine and eight after the turn
+        var rate = function (rec, node) {
+          var f = [];
+          for (var i = 0; i < 10; i++) f.push({ tMs: t0 + (i < 2 ? 60000 + i * 60000 : 780000 + i * 60000), type: 'confirmed_apnea_event' });
+          var r = LP([rec], { findings: f });
+          return r && r.supine + '/' + r.nonsupine + ' ' + r.positional;
+        };
+        var mdRec = function (ex) {
+          return NF(JSON.parse(JSON.stringify(ex)), 'MotionDex.node-export.json').recs[0];
+        };
+        var ecRec = function (eps) {
+          return NF(
+            { schema: { name: 'ganglior.node-export', version: '2.0', node: 'ECGDex' }, recording: { startEpochMs: t0, durSec: 1800 }, timeseries: { epochs: eps }, ganglior_events: [] },
+            'ECGDex.node-export.json'
+          ).recs[0];
+        };
+        T.eq('Integrator · MotionDex on the strap', rate(mdRec(strapY)), '2/8 false');
+        T.eq('Integrator · MotionDex on another mount gives the same split', rate(mdRec(armY)), '2/8 false');
+        T.eq('Integrator · ECGDex on the strap', rate(ecRec(h10)), '2/8 false');
+        T.eq('Integrator · ECGDex with a mount that is not known gives the same split', rate(ecRec(bare)), '2/8 false');
+        var refused = bare.map(function (e) {
+          return e.position === 'unknown' ? { tMin: e.tMin, position: 'unknown', positionReason: 'low-acc-coverage' } : e;
+        });
+        T.ok('∅ CONTROL · an epoch without samples is no measured "not supine"', rate(ecRec(refused)) !== '2/8 false', rate(ecRec(refused)));
+
+        // the name reaches the ECGDex road of the orchestrator
+        var SO = env.SignalOrchestrate;
+        if (SO && SO.pairCompanions) {
+          var pc = SO.pairCompanions('ecg', 'Polar_H10_AAAA_20260105_230000_ECG.txt', [{ name: 'Polar_H10_AAAA_20260105_230000_ACC.txt', text: 'x' }]);
+          T.eq('the pairing hands over the name of the accelerometer file', E.accMount(pc && pc.accName), 'h10-strap');
+        }
+      }
+    );
 
     /* ════ MotionDex unit taxonomy — Gauss is magnetic, not gravity; mg is case-insensitive (DEEP-AUDIT-II §7.9) ════
      Two defects in the ACC unit pair: (1) the acc-branch regex `/mg|(^g$)|G/` matched a Gauss `[G]` MAGN

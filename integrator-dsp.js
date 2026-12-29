@@ -1214,7 +1214,8 @@ function _beatIntervalSeries(json, node) {
    point holds one class, or null with a reason. A record that gives none holds the reason alone.
      stage       sleep stage of the node: `cls` is wake, nrem or rem; the ring knows only wake and sleep
      motionVote  the vote of the chest accelerometer, taken by ECGDex: wake, sleep, or null when it abstains
-     posture     supine, prone, lateral or upright. MotionDex tells left from right, and ECGDex does not. */
+     posture     supine, prone, lateral or upright. No record gives the
+                 sign of the side axis, so `left` and `right` of an older export read as lateral. */
 var STAGE_CLS = { wake: 'wake', nrem: 'nrem', light: 'nrem', deep: 'nrem', rem: 'rem', asleep: 'sleep' };
 var POSTURE_CLS = { supine: 'supine', prone: 'prone', lateral: 'lateral', left: 'lateral', right: 'lateral', upright: 'upright' };
 /* The reason of a source with no answer at all: the reason that most of its windows give, and the first
@@ -1528,6 +1529,14 @@ function _motionEffortSeries(json, t0Ms) {
 var _MOTION_POS_CAD_MS = 60000; // expansion cadence — well inside posAt()'s 10-min match window
 var _MOTION_POS_MAX = 5000; // hard cap so a pathological export can't blow up memory
 var _MOTION_POS_MAX_HOLD_MS = 3600000; // 60 min — max span a single posture snapshot is trusted without a refresh
+/* A `mount-unknown` epoch is a measurement: the body is neither supine nor prone, and the node cannot name
+   the direction, because the file does not say how the sensor sat. So it keeps its place in the share as
+   not supine, under a word that names no posture. A node that gives any other reason saw nothing. */
+var _POS_NOT_NAMED = 'other';
+function _postureWord(pos, reason) {
+  var s = String(pos).toLowerCase();
+  return s === 'unknown' && reason === 'mount-unknown' ? _POS_NOT_NAMED : s;
+}
 function _motionPostureSeries(json, t0Ms) {
   var evs = (json && (json.ganglior_events || json.events)) || [];
   var steps = [];
@@ -1535,7 +1544,7 @@ function _motionPostureSeries(json, t0Ms) {
     var e = evs[i];
     if (!e || e.impulse !== 'posture_change') continue;
     var tMs = e.tMs != null ? e.tMs : t0Ms != null && e.t ? reconstructEventTMs(e, t0Ms) : null;
-    var pos = e.meta && e.meta.position ? String(e.meta.position).toLowerCase() : null;
+    var pos = e.meta && e.meta.position ? _postureWord(e.meta.position, e.meta.positionReason) : null;
     if (tMs != null && pos && pos !== 'unknown') steps.push({ tMs: tMs, pos: pos });
   }
   if (!steps.length) return [];
@@ -1591,7 +1600,8 @@ function _ecgPostureSeries(json, t0Ms) {
   var eps = json.timeseries && json.timeseries.epochs;
   if (Array.isArray(eps)) {
     eps.forEach(function (e) {
-      if (e && e.position && e.position !== 'unknown') push(e.tMin, e.position);
+      var w = e && e.position ? _postureWord(e.position, e.positionReason) : 'unknown';
+      if (w !== 'unknown') push(e.tMin, w);
     });
   }
   // also accept position events embedded in ganglior_events meta
@@ -1600,7 +1610,7 @@ function _ecgPostureSeries(json, t0Ms) {
       var p = e.meta && (e.meta.position || e.meta.pos || e.meta.bodyPosition);
       if (p) {
         var tMs = reconstructEventTMs(e, t0Ms);
-        if (tMs != null) out.push({ tMs: tMs, pos: String(p).toLowerCase() });
+        if (tMs != null) out.push({ tMs: tMs, pos: _postureWord(p, e.meta.positionReason) });
       }
     });
   }
@@ -3726,6 +3736,7 @@ function _postureClass(pos) {
   var s = pos.trim().toLowerCase();
   if (!s) return 'no-sample';
   if (s === 'unknown') return 'refused';
+  if (s === _POS_NOT_NAMED) return 'nonsupine';
   if (_POS_SUPINE_RE.test(s)) return 'supine';
   if (_POS_NONSUPINE_RE.test(s)) return 'nonsupine';
   return 'unrecognised';

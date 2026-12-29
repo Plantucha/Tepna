@@ -1609,9 +1609,8 @@ window.evBadge = evBadge;
       }
     }
   }
-  /* THE PAGE NAMES NO LEFT AND NO RIGHT (ruling #25187, F3). For the same gravity on +x ECGDex says
-     left and MotionDex says right, and no record gives the sign. So the page says "Side" for both,
-     and their shares add up. The export keeps its own values. */
+  /* THE PAGE NAMES NO LEFT AND NO RIGHT (ruling #25187, F3), because no record gives the sign of the
+     side axis. The analysis says "Side" since 2026-12-27. The two older names still map to it. */
 
   function postureName(label) {
     return label === 'Left side' || label === 'Right side' ? 'Side' : label;

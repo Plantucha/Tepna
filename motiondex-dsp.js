@@ -1481,10 +1481,18 @@
   // ════════════════════════════════════════════════════════════════════════
   //  BODY POSITION — gravity-vector decomposition (Rocha et al. 2026 [Ro26])
   //  Device-frame convention (documented, uncalibrated → the LABEL is
-  //  experimental-tier; the gravity ANGLES are measured). For a torso/chest
-  //  sensor: Y ≈ superior-inferior, Z ≈ antero-posterior, X ≈ medio-lateral.
-  //    upright  |gy| dominant           supine   gz > 0     prone   gz < 0
-  //    lateral  |gx| dominant (sign → L/R)
+  //  experimental-tier; the gravity ANGLES are measured). For the Polar H10 on its
+  //  strap: X ≈ the long axis of the body, Y ≈ medio-lateral, Z ≈ antero-posterior.
+  //    supine   gz > 0     prone   gz < 0     upright  |gx|     lateral  the rest
+  //  Two sources outside this suite give the X axis. The README of
+  //  kr4ckhe4d/polar-ble-dashboard reads about −1000 mg on X for an upright wearer.
+  //  openholter/posture.py of JoonasFI/OpenHolter puts the long axis of the body near
+  //  sensor X. No axis drawing of Polar was found. Until 2026-12-27 this text and the
+  //  rule below had X and Y the other way round, so a person on the side read upright.
+  //  A strap can sit upside down, which turns the signs of X and Y. So both signs of X
+  //  are upright, and no side is named left or right.
+  //  THE MOUNT DECIDES. A device whose mount is not known (an armband, a wrist device)
+  //  keeps supine and prone, and each other direction is `unknown` · `mount-unknown`.
   //  ⚠️ THE Z SIGN IS FLEET-WIDE, NOT NODE-LOCAL. An accelerometer at rest reads
   //  +1 g on the axis pointing UP, so a chest sensor worn anterior-face-out reads
   //  gz > 0 when the wearer is SUPINE. ECGDex (`uz > 0 ? 'Supine' : 'Prone'`) and
@@ -1495,25 +1503,23 @@
   //  the golden agreed with the bug and never caught it — see
   //  briefs/POSTURE-SIGN-AND-NADIR-LABELS-2026-07-20-BRIEF.md.
   // ════════════════════════════════════════════════════════════════════════
-  var POSITIONS = ['supine', 'prone', 'left', 'right', 'upright', 'unknown'];
-  function classifyGravity(gx, gy, gz) {
+  var POSITIONS = ['supine', 'prone', 'lateral', 'upright', 'unknown'];
+  var MOUNT_H10 = 'h10-strap'; // the one mount whose axes have a source
+  /* The version of the posture rule, for `motion.postureRule`. An export with no such key holds the labels
+     of the first rule, which had upright and side the other way round. ECGDex writes the same number at `timeseries.postureRule`. */
+  var POSTURE_RULE = 2;
+  function postureOf(gx, gy, gz, mount) {
     var mag = Math.sqrt(gx * gx + gy * gy + gz * gz);
-    if (!(mag > 0.4) || mag > 2.0) return 'unknown'; // not ~1g static → moving / off
-    gx /= mag;
-    gy /= mag;
-    gz /= mag;
-    var ay = Math.abs(gy),
-      az = Math.abs(gz);
-    // Fixed-THRESHOLD, Z-first scheme — byte-for-byte the axis order + cutoffs of the two siblings
-    // that read the SAME torso ACC (ECGDex `_posture`, PPGDex `_posturePPG`): |uz|>=0.7 ⇒ supine/prone
-    // by z-sign; else |uy|>=0.55 ⇒ upright; else lateral. Replaces the old ARGMAX/Y-priority scheme,
-    // which over-reported supine across the intermediate-tilt band (e.g. g=(0.46,0.6,0.65) argmax⇒supine
-    // but both threshold siblings ⇒ upright). Deep-audit finding H (2026-07-22). The Z-SIGN convention
-    // (gz>0 ⇒ supine) is the already-correct 2026-07-20 fix and is preserved; the L/R X-sign is kept as
-    // MotionDex's own — supineFrac is L/R-independent and the uncalibrated X axis has no grounded sign.
-    if (az >= 0.7) return gz > 0 ? 'supine' : 'prone';
-    if (ay >= 0.55) return 'upright';
-    return gx < 0 ? 'left' : 'right';
+    if (!(mag > 0.4) || mag > 2.0) return { pos: 'unknown', reason: null }; // not ~1g static → moving / off
+    // Fixed-THRESHOLD, Z-first scheme, with the cutoffs of ECGDex `_posture`: |uz|>=0.7 ⇒ supine/prone
+    // by the z sign; else |ux|>=0.55 ⇒ upright; else lateral. It replaced an ARGMAX scheme that
+    // over-reported supine in the intermediate-tilt band. Deep-audit finding H (2026-07-22).
+    if (Math.abs(gz / mag) >= 0.7) return { pos: gz > 0 ? 'supine' : 'prone', reason: null };
+    if (mount !== MOUNT_H10) return { pos: 'unknown', reason: 'mount-unknown' };
+    return { pos: Math.abs(gx / mag) >= 0.55 ? 'upright' : 'lateral', reason: null };
+  }
+  function classifyGravity(gx, gy, gz, mount) {
+    return postureOf(gx, gy, gz, mount).pos;
   }
   /* MZ-1 (residue 2026-12-03-motiondex-constant-zero-axis-reads-as-posture) — AN AXIS THAT NEVER
      MOVES IS NOT A MEASURED AXIS. `classifyGravity` asks only for a magnitude over 0.4 g, so with Z
@@ -1592,7 +1598,7 @@
     }
     return runs;
   }
-  function bodyPosition(accRows, t0Ms, durSec, unit) {
+  function bodyPosition(accRows, t0Ms, durSec, unit, mount) {
     if (!accRows || accRows.length < 10) return { hasData: false };
     // ∅ no unit ⇒ no magnitude means anything; `toG` would read the stream as already-in-g
     if (!unit) return { hasData: false, reason: 'unit-unknown' };
@@ -1641,7 +1647,8 @@
     var nLowCovPos = 0;
     var track = [],
       covered = 0, // epochs that HAD accelerometer samples — the dwell-fraction denominator
-      dwell = { supine: 0, prone: 0, left: 0, right: 0, upright: 0, unknown: 0 };
+      nMountUnknown = 0, // read, and neither supine nor prone, on a device whose mount is not known
+      dwell = { supine: 0, prone: 0, lateral: 0, upright: 0, unknown: 0 };
     for (e = 0; e < nE; e++) {
       if (!bx[e].length) {
         // NOT RECORDING this epoch (gap / before the sensor started). It leaves the denominator
@@ -1664,9 +1671,12 @@
         continue;
       }
       covered++;
-      var pos = classifyGravity(median(bx[e]), median(by[e]), median(bz[e]));
-      dwell[pos]++;
-      track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: pos });
+      var got = postureOf(median(bx[e]), median(by[e]), median(bz[e]), mount);
+      dwell[got.pos]++;
+      if (got.reason === 'mount-unknown') nMountUnknown++;
+      var seg = { tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: got.pos };
+      if (got.reason) seg.reason = got.reason;
+      track.push(seg);
     }
     /* §∅ — A DISTRIBUTION OVER NO COVERED EPOCH IS NOT A DISTRIBUTION. `covered` counts only the
        epochs that HELD samples (§7.4 above), so a wholly gapped stream reaches here with
@@ -1678,11 +1688,22 @@
     var noCover = covered === 0;
     var frac = {};
     for (var k = 0; k < POSITIONS.length; k++) frac[POSITIONS[k]] = noCover ? null : dwell[POSITIONS[k]] / covered;
+    /* ∅ NO RULE LOOKED, SO THE SHARE IS NULL AND NOT 0. No record gives the sign of the side axis, so
+       `left` and `right` are never measured. The two keys stay for the readers of older exports. On a
+       device whose mount is not known, nobody measures upright or lateral either. */
+    frac.left = null;
+    frac.right = null;
+    if (mount !== MOUNT_H10) {
+      frac.upright = null;
+      frac.lateral = null;
+    }
     /* A SHARE OF KNOWN POSTURES NEEDS ONE (Jay MOT-1). A strap that is off, noise, or a stream in the
        wrong unit classifies every covered epoch `unknown`. `frac.supine` is then 0 of N, and the KPI
        drew `Supine time 0%`, the best answer it can give. `dwellFrac` stays: `unknown 1` is measured.
-       With some known epochs the share stays over the covered ones and `unknownFrac` goes beside it. */
-    var noPosture = !noCover && dwell.unknown === covered;
+       With some known epochs the share stays over the covered ones and `unknownFrac` goes beside it.
+       A `mount-unknown` epoch was read as neither supine nor prone, so it answers the supine question:
+       a night of such epochs has a measured supine share of 0. */
+    var noPosture = !noCover && dwell.unknown - nMountUnknown === covered;
     var supineFrac = noPosture ? null : frac.supine;
     return {
       hasData: true,
@@ -1693,6 +1714,9 @@
       coveredEpochs: covered,
       lowCoverageEpochs: nLowCovPos,
       dwellFrac: frac,
+      mount: mount || null,
+      mountUnknownEpochs: nMountUnknown,
+      postureRule: covered > 0 ? POSTURE_RULE : null,
       supineFrac: supineFrac,
       supineFracReason: noCover ? 'no-covered-epoch' : noPosture ? 'no-known-posture' : null,
       unknownFrac: frac.unknown,
@@ -3624,7 +3648,8 @@
       if (_counterLost(s.rows)) _lost.push({ stream: s.name, lostMs: s.rows._counterLoss.lostMs, boundMs: s.rows._counterLoss.boundMs });
     });
 
-    var position = bodyPosition(posSrc, t0Ms, durSec, posUnit);
+    // the chest slot takes a file of the H10 alone (`slotFor`, adapters/polar-acc.js), so the slot is the mount
+    var position = bodyPosition(posSrc, t0Ms, durSec, posUnit, posSrc && posSrc === chest ? MOUNT_H10 : null);
     var activity = actigraphy(actiSrc, t0Ms, durSec, actiUnit);
     /* The rows of the gap file that name no span. Their gaps stay in the signal, so `blankedEpochs` is a
        minimum. Present only with a gap file, and 0 is then a measured 0. The parser counted these rows,
@@ -4430,7 +4455,21 @@
       var prev = null;
       for (var i = 0; i < track.length; i++) {
         var seg = track[i];
-        if (seg.pos !== prev && seg.pos !== 'unknown') {
+        /* A `mount-unknown` epoch goes out as an event of its own. A reader of the events that saw only
+           the supine part of such a night would count each apnea as supine. */
+        if (seg.pos === 'unknown' && seg.reason === 'mount-unknown') {
+          if (prev !== 'mount-unknown') {
+            events.push({
+              t: seg.tStartMs != null ? fmtClock(seg.tStartMs) : null,
+              tMs: seg.tStartMs,
+              impulse: 'posture_change',
+              node: 'MotionDex',
+              conf: sqiPos.value,
+              meta: { position: 'unknown', positionReason: 'mount-unknown' }
+            });
+            prev = 'mount-unknown';
+          }
+        } else if (seg.pos !== prev && seg.pos !== 'unknown') {
           events.push({
             t: seg.tStartMs != null ? fmtClock(seg.tStartMs) : null,
             tMs: seg.tStartMs,
@@ -4507,6 +4546,8 @@
            that stopped. One run covers equal neighbours, and a run without a posture is null with a reason. */
         postureRuns: postureRuns(summary.position),
         postureStream: summary.positionStream || null,
+        // Present only when the rule read an epoch.
+        ...(summary.position && summary.position.postureRule != null ? { postureRule: summary.position.postureRule, postureMount: summary.position.mount || null } : {}),
         dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
         /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
            posture block can read the chest while the activity block reads the wrist, so
@@ -4775,6 +4816,8 @@
       positionStream: motionKeep(m.postureStream),
       position: {
         hasData: hasPos,
+        mount: motionKeep(m.postureMount),
+        postureRule: motionKeep(m.postureRule), // null for an export of the first rule
         supineFrac: motionKeep(m.supineFrac),
         supineFracReason: motionKeep(m.supineFracReason),
         unknownFrac: m.dwellFrac ? motionKeep(m.dwellFrac.unknown) : null,

@@ -5588,6 +5588,7 @@ for (const p of work) {
               if (grid[i]) filled++;
               else grid[i] = { x: NaN, y: NaN, z: NaN, tsMs: t0Acc + (i / fsAcc) * 1000 };
             }
+            grid._mount = 'h10-strap'; // `accH10` holds files of the H10 alone
             rec.deviceACC = grid;
             rec.accFs = fsAcc;
             const pct = ((filled / nGrid) * 100).toFixed(0);
@@ -5595,6 +5596,7 @@ for (const p of work) {
             console.log(`    \u00b7 ${p.key}: H10 ACC \u2014 ${accRecs.length} session(s) on one grid, ${pct}% of ${hrs} h covered (rest padded as holes)`);
           } else {
             const best = accRecs.reduce((b, r) => (r.acc.length > b.acc.length ? r : b), accRecs[0]);
+            best.acc._mount = 'h10-strap';
             rec.deviceACC = best.acc;
             rec.accFs = best.accFs;
           }

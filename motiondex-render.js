@@ -17,9 +17,9 @@
 
   var POS_LABEL = { supine: 'Supine', prone: 'Prone', side: 'Side', upright: 'Upright', unknown: 'Unknown' };
   var POS_ORDER = ['supine', 'side', 'prone', 'upright', 'unknown'];
-  /* `side` is the sum of the `left` and the `right` share (ruling #25187, F3). For the same gravity on
-     +x MotionDex says right and ECGDex says left, and no record gives the sign, so the page names no
-     side. The export keeps its two keys. */
+  /* `side` is the `lateral` share. A record from before 2026-12-27 has a `left` and a `right` share in
+     its place, and the page adds them up (ruling #25187, F3). No record gives the sign of the side
+     axis, so the page names no side. */
   /* §🎫 — the legend IS the series, so a posture share carries the grade of its LIVE registry row,
      and EVERY share printed below now has one. Four did not: `lateralFrac` and `uprightFrac` carried
      `dormant: true` while this legend printed their numbers, and Prone and Unknown had no row at all,
@@ -111,6 +111,7 @@
   var NO_REASON = 'no reason stated';
   var ABSENT_WHY = {
     'no-known-posture': 'no epoch has a known posture',
+    'mount-unknown': 'the file does not say how the sensor sat on the body',
     'no-covered-epoch': 'no epoch holds a recorded sample',
     'unit-unknown': 'ACC unit unknown',
     'no-acc-rows': 'too few ACC rows'
@@ -291,7 +292,7 @@
       var p = POS_ORDER[i],
         f = null;
       // Side is the two lateral shares together. A share that is not in the record adds nothing and draws nothing.
-      (p === 'side' ? ['left', 'right'] : [p]).forEach(function (k) {
+      (p === 'side' ? ['lateral', 'left', 'right'] : [p]).forEach(function (k) {
         if (dwellFrac[k] != null) f = f == null ? dwellFrac[k] : f + dwellFrac[k];
       });
       if (f == null || f <= 0) continue;
