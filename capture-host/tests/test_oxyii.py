@@ -1270,3 +1270,15 @@ def test_a_file_that_is_only_a_trailer_is_read_and_its_seconds_below_90_use_two_
     whole = _fmt_a_file([(96, 50, 0)] * 300, {39: 0x04, 40: 0x03})
     tr = oxyii.parse_oxy_trailer(whole[-48:])
     assert tr is not None and tr["seconds_below_90"] == 0x0304
+
+
+def test_tally_short_counts_a_reply_that_holds_less_than_it_declares():
+    """`parse_rt_acc` and `parse_rt_ppg` cut the count to the bytes present, so their result hides the loss."""
+    tally = [0, 0]
+    for payload, parsed in ((b"\x05\x00", 5), (b"\x05\x00", 6), (b"", 0), (b"\x05", 0), (b"\x00\x00", 0)):
+        oxyii.tally_short(tally, payload, parsed)
+    assert tally == [0, 0]
+    oxyii.tally_short(tally, b"\x05\x00", 4)
+    assert tally == [1, 1]
+    oxyii.tally_short(tally, b"\x02\x01rest", 200)
+    assert tally == [2, 59]

@@ -139,15 +139,32 @@ def encode(op: int, payload: bytes = b"", magic: int = 0xA5, flag: int = 0, seq:
     return frame.ljust(REPORT_LEN, b"\x00")
 
 
-def decode(report: bytes):
-    """Parse a reply report -> dict(op, flag, payload). Reply mirrors the envelope."""
-    ln = report[0]
-    body = report[1 : 1 + ln - 1]  # drop trailing crc
-    if len(body) < 7:
-        return {"op": None, "flag": None, "payload": body, "raw": report[: 1 + ln]}
-    magic, op, _nop, flag, seq, lo, hi = body[:7]
-    plen = lo | (hi << 8)
-    return {"magic": magic, "op": op, "flag": flag, "seq": seq, "payload": body[7 : 7 + plen], "raw": report[: 1 + ln]}
+def reply_fault(content: bytes) -> "str | None":
+    """The name of the first check that a reassembled reply fails, or None for a good one.
+
+    `content` is the frame with no length prefix: magic, op, ~op, flag, seq, len16, payload, check byte. The
+    check byte covers everything before it, and an encrypted payload is covered as it travels. The rule for a
+    reply is the one for a request: a HELLO reply of a real ring (`a5 e0 1f 01 00 00 00 34`) passes it."""
+    if len(content) < 7:
+        return f"{len(content)} byte(s) are too few for a header"
+    if content[2] != (~content[1]) & 0xFF:
+        return "the inverted command byte does not match the command byte"
+    end = 7 + (content[5] | (content[6] << 8))
+    if len(content) <= end:
+        return f"the reply states {end + 1} bytes and holds {len(content)}"
+    if crc8_smbus(content[:end]) != content[end]:
+        return "the check byte is wrong"
+    return None
+
+
+def decode(content: bytes) -> dict:
+    """A reassembled reply -> dict(magic, op, flag, seq, payload), or op None with the failed check in `fault`."""
+    fault = reply_fault(content)
+    if fault:
+        return {"op": None, "fault": fault}
+    magic, op, _inv, flag, seq, lo, hi = content[:7]
+    payload = bytes(content[7 : 7 + (lo | (hi << 8))])
+    return {"magic": magic, "op": op, "flag": flag, "seq": seq, "payload": payload}
 
 
 def auth_payload(serial: bytes = b"0000", ts: int | None = None) -> bytes:
@@ -395,9 +412,9 @@ def read_reply(dev, want_op=None, timeout_ms=2000, tries=12):
     consecutive reports while report[0]==0x3f (63 = a full report's worth of content); ONLY the first
     report carries the a5/op header, continuation reports are raw payload bytes, so the frame is
     concat(report[1:1+report[0]]). Skips 1-byte markers and the non-a5/aa "05.." status frames the ring
-    interleaves. Parses the reassembled frame directly because a large FILE_DATA payload (u16 len, up to
-    512 B) overflows decode()'s single-byte length. The payload is decrypted here when the session has
-    a key, so callers only ever see plaintext (and plaintext lengths)."""
+    interleaves. A frame that fails a check of `decode` is refused, and the failed check is printed: its
+    bytes went into the saved recording before. The payload is decrypted here when the session has a key, so
+    callers only ever see plaintext (and plaintext lengths)."""
     for _ in range(tries):
         rep = read_report(dev, timeout_ms)
         if not rep:
@@ -405,25 +422,19 @@ def read_reply(dev, want_op=None, timeout_ms=2000, tries=12):
         n = rep[0]
         if n < 7 or rep[1] not in (0xA5, 0xAA):  # marker / 05.. status — not a frame start
             continue
-        buf = bytearray(rep[1 : 1 + n])
+        buf = bytearray(rep[1:][:n])
         while n == 0x3F:  # continued: append raw payload from next reports
             cont = read_report(dev, timeout_ms)
             if not cont:
                 break
             n = cont[0]
-            buf += cont[1 : 1 + n]
-        if len(buf) < 7:
+            buf += cont[1:][:n]
+        msg = decode(bytes(buf))
+        if msg["op"] is None:
+            print(f"  a reply of the ring was refused: {msg['fault']}")
             continue
-        op = buf[1]
-        plen = buf[5] | (buf[6] << 8)
-        msg = {
-            "magic": buf[0],
-            "op": op,
-            "flag": buf[3],
-            "seq": buf[4],
-            "payload": SESSION.unwrap(op, bytes(buf[7 : 7 + plen])),
-        }
-        if want_op is None or op == want_op:
+        msg["payload"] = SESSION.unwrap(msg["op"], msg["payload"])
+        if want_op is None or msg["op"] == want_op:
             return msg
     return None
 
@@ -559,6 +570,8 @@ def _emit_csv(dat_path: str):
     interval_s = parse_dat.csv_interval_s(samples, trailer)
     parse_dat.write_csv(csv_path, samples, start_dt, interval_s)
     print(f"  CSV: {csv_path}  ({meta['n_samples']} samples, {interval_s:g} s each)")
+    for note in parse_dat.end_notes(meta):
+        print("  " + note)
     if trailer:
         ok, _ = parse_dat.self_consistency(samples, trailer)
         print(
