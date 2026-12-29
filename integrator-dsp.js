@@ -2674,6 +2674,20 @@ function overlapIntervals(a, b) {
   return out;
 }
 
+/* A CONTINUOUS record whose recorded stretches nobody could find. GlucoDex writes one start with no
+   length when it does not know the interval of its rows. That start stands for the whole record, and
+   not for a short reading, so its window is time that MAY be recorded (Petrel #31128). */
+function _gapsUnknown(r) {
+  var segs = recSegments(r);
+  return (
+    !!segs &&
+    r.coverage.kind === 'continuous' &&
+    segs.every(function (g) {
+      return g[1] <= g[0];
+    })
+  );
+}
+
 /* The shared time of ONE pair in the pair list, without the holes that a file names (Tern #31105).
    The list used `overlapInterval`, so a 20 min hole in the ECG stayed in the minutes of each pair, in
    the union and in the sum, while `intersectionMin` took it off: one page, two totals. With no named
@@ -2681,7 +2695,8 @@ function overlapIntervals(a, b) {
    `segments` holds the recorded stretches, and the bounds are the first start and the last end.
    A POINT segment (`durSec` null) in the recorded time of the other file is shared time of unknown
    length: `overlapMin` is null then, never 0. A file with ONE point has a window of no length, so
-   `overlapInterval` gives null for it; the points are examined all the same (Petrel #31120). */
+   `overlapInterval` gives null for it; the points are examined all the same (Petrel #31120).
+   A record with unknown gaps shares time of unknown length with each stretch its window crosses. */
 function pairOverlap(a, b) {
   var sa = recSegments(a),
     sb = recSegments(b);
@@ -2703,8 +2718,11 @@ function pairOverlap(a, b) {
       var w = recWindow(r);
       return w ? [[w.startMs, w.endMs]] : [];
     },
-    pa = shift(sa || whole(a), a, back),
-    pb = shift(sb || whole(b), b, back);
+    pa = shift(sa && !_gapsUnknown(a) ? sa : whole(a), a, back),
+    pb = shift(sb && !_gapsUnknown(b) ? sb : whole(b), b, back);
+  // Any crossing left here has an open side: a crossing of two known stretches returned above.
+  var may = _intersectIvs(_mergeIvs(pa), _mergeIvs(pb));
+  if (may.length) return { startMs: may[0][0], endMs: may[may.length - 1][1], overlapMin: null, basis: basis, segments: [] };
   var hits = [],
     pointsIn = function (pts, spans) {
       pts.forEach(function (g) {
@@ -11520,6 +11538,7 @@ function runFusion(recs, opts) {
      BOUND, carried over unchanged from the record-wise form: the intersection is taken in wall-clock
      with no `offsetMin` alignment, so a night whose nodes carry DIFFERENT real zones is outside it. */
   var byNodeIvs = {},
+    byNodeMay = {}, // the same, with the window of a record whose gaps are unknown
     interPoints = [],
     nodeKeys = [],
     interIncomplete = false;
@@ -11530,41 +11549,48 @@ function runFusion(recs, opts) {
       return;
     }
     var named = recSegments(r),
-      segs = named || [[w.startMs, w.endMs]];
+      open = _gapsUnknown(r),
+      segs = named || [[w.startMs, w.endMs]],
+      may = open ? [[w.startMs, w.endMs]] : segs;
     (named || []).forEach(function (g) {
-      if (g[1] <= g[0]) interPoints.push({ node: r.node, ms: g[0] });
+      if (!open && g[1] <= g[0]) interPoints.push({ node: r.node, ms: g[0] });
     });
     if (!byNodeIvs[r.node]) {
       byNodeIvs[r.node] = [];
+      byNodeMay[r.node] = [];
       nodeKeys.push(r.node);
     }
     for (var si = 0; si < segs.length; si++) byNodeIvs[r.node].push([segs[si][0], segs[si][1]]);
+    for (var mi = 0; mi < may.length; mi++) byNodeMay[r.node].push([may[mi][0], may[mi][1]]);
   });
-  var interIvs = null;
-  if (!interIncomplete && nodeKeys.length >= 2) {
-    interIvs = _mergeIvs(byNodeIvs[nodeKeys[0]]);
-    for (var nk = 1; nk < nodeKeys.length && interIvs.length; nk++) interIvs = _intersectIvs(interIvs, _mergeIvs(byNodeIvs[nodeKeys[nk]]));
-  }
+  var _allNodes = function (byNode) {
+    var acc = _mergeIvs(byNode[nodeKeys[0]]);
+    for (var nk = 1; nk < nodeKeys.length && acc.length; nk++) acc = _intersectIvs(acc, _mergeIvs(byNode[nodeKeys[nk]]));
+    return acc;
+  };
+  var interIvs = !interIncomplete && nodeKeys.length >= 2 ? _allNodes(byNodeIvs) : null;
   var intersectionMs = 0;
   if (interIvs) for (var ii = 0; ii < interIvs.length; ii++) intersectionMs += interIvs[ii][1] - interIvs[ii][0];
   /* ∅ The intersection is computed only over two or more dated nodes that each declare their end. A dated
      record with no declared end, or fewer than two dated nodes, leaves it never computed: null, never a
      measured 0 minutes. `nodesEndUnknown` below names the end-unknown record. */
   /* ∅ A reading with no length, in time that every other node covers, is shared time of unknown length.
+     So is a crossing that needs the window of a record whose gaps are unknown.
      With no measured stretch beside it the answer is null, as in the pair list, and never 0. */
   var interLengthUnknown =
     !!interIvs &&
     !interIvs.length &&
-    interPoints.some(function (pt) {
-      return nodeKeys.every(function (k) {
-        return (
-          k === pt.node ||
-          byNodeIvs[k].some(function (g) {
-            return pt.ms >= g[0] && pt.ms <= g[1];
-          })
-        );
-      });
-    });
+    (_allNodes(byNodeMay).length > 0 ||
+      interPoints.some(function (pt) {
+        return nodeKeys.every(function (k) {
+          return (
+            k === pt.node ||
+            byNodeMay[k].some(function (g) {
+              return pt.ms >= g[0] && pt.ms <= g[1];
+            })
+          );
+        });
+      }));
   var interKnown = !!interIvs && !interLengthUnknown;
   var intersectionMin = interKnown ? intersectionMs / 60000 : null;
   var intersectionSegments = interIvs && interKnown ? interIvs.length : null;

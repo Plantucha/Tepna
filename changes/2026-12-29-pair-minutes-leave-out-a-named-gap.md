@@ -17,4 +17,6 @@ The export has a new key, `window.pairsLengthUnknown`. It counts the pairs that 
 
 When the times of two files cross but one file has a gap there, the page now says that they share no recorded time.
 
+A GlucoDex file can say that its gaps are unknown. A pair with such a file now shares time of unknown length when the times of the two files cross.
+
 The time line shades each shared stretch and leaves the gap clear. A file that names no gap keeps its values.

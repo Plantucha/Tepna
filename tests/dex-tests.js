@@ -222405,6 +222405,50 @@
       var l8 = one([rec('HRVDex', 500, 500, [[500, null]]), rec('ECGDex', 0, 480)]);
       T.eq('one reading outside · nothing is shared, a measured 0', [l8.anyOverlap].concat(mins(l8.window)), [false, 0, 0, 0, 0]);
 
+      // a continuous record whose gaps nobody could find: one start with no length, and a window of hours
+      var glu = function (a, b, kind) {
+        var g = rec('GlucoDex', a, b, [[a, null]]);
+        g.coverage.kind = kind || 'continuous';
+        return g;
+      };
+      var unknown = [true, null, null, null, null, 1];
+      var ans = function (recs) {
+        var f = one(recs);
+        return [f.anyOverlap].concat(mins(f.window), [f.window.pairsLengthUnknown == null ? null : f.window.pairsLengthUnknown]);
+      };
+      T.eq('gaps unknown · an ECG that starts later shares time of unknown length', ans([glu(-600, 1500), rec('ECGDex', 0, 480)]), unknown);
+      T.eq('gaps unknown · the same answer in the second place', ans([rec('ECGDex', 0, 480), glu(-600, 1500)]), unknown);
+      T.eq('gaps unknown · the pair has the bounds of the crossing and no stretch', PO(glu(-600, 300), rec('ECGDex', 0, 480)), {
+        startMs: t0,
+        endMs: t0 + 300 * M,
+        overlapMin: null,
+        basis: 'wall-clock',
+        segments: []
+      });
+      T.eq('gaps unknown · two windows apart share nothing, a measured 0', ans([glu(-600, -10), rec('ECGDex', 0, 480)]), [false, 0, 0, 0, 0, null]);
+      T.eq(
+        'gaps unknown · a crossing only in the named hole of the other file is not shared',
+        ans([
+          glu(205, 215),
+          rec('ECGDex', 0, 480, [
+            [0, 200],
+            [220, 480]
+          ])
+        ]),
+        [false, 0, 0, 0, 0, null]
+      );
+      T.eq('gaps unknown · a reading in the window is shared time', ans([glu(-600, 1500), rec('HRVDex', 100, 100, [[100, null]])]), unknown);
+      T.eq('gaps unknown · a sparse start stays one short reading', ans([glu(-600, 1500, 'sparse'), rec('ECGDex', 0, 480)]), [false, 0, 0, 0, 0, null]);
+      var gKnown = rec('GlucoDex', 0, 600, [
+        [0, 100],
+        [160, 600]
+      ]);
+      gKnown.coverage.kind = 'continuous';
+      T.eq('gaps known · a continuous record keeps its minutes', ans([gKnown, rec('ECGDex', 0, 480)]), [true, 420, 420, 420, 420, null]);
+      T.eq('gaps known · a crossing only in its own hole is not shared', ans([gKnown, rec('ECGDex', 110, 150)]), [false, 0, 0, 0, 0, null]);
+      T.eq('gaps unknown · a window that only touches the other file shares nothing', ans([glu(480, 1500), rec('ECGDex', 0, 480)]), [false, 0, 0, 0, 0, null]);
+      T.eq('gaps unknown · three sources, and the known pair keeps its minutes', ans([glu(-600, 1500), rec('ECGDex', 0, 480), rec('OxyDex', 60, 480)]), [true, 420, 420, 420, null, 2]);
+
       // `overlapInterval` keeps its answer for one reading, so no joint finding starts from it (Tern #31121)
       var OI = env.overlapInterval || env.IntegratorDSP.overlapInterval,
         ev = function (r, at, impulse) {
