@@ -264,7 +264,8 @@ body.has-data .main-content { padding-top: 14px; }
 @media (min-width: 1100px) {
   #hypnoCard { grid-column: 1 / -1; display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; }
   #hypnoCard[style*="none"] { display: none !important; }
-  #hypnoCard > .card-h { grid-column: 1 / -1; }
+  #hypnoCard > .card-h, #hypnoCard > .st-note { grid-column: 1 / -1; }
+  #hypnoCard > .st-note { margin: -9px 0 12px; }
   #hypnoCard > .sleep-stats { flex-direction: column; align-content: start; gap: 14px; }
 }
 .tl-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 26px; }

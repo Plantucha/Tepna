@@ -213268,6 +213268,10 @@
            epoch are in the block that opens on hover or focus, and the notice at the foot of the page
            names the network. */
         T.ok('1 · …and the heading of that card is its name alone', html.indexOf('<div class="card-h">Sleep Stages</div>') > 0);
+        T.ok(
+          '1 · …and the line below that name says what the stages are read from',
+          html.indexOf('<div class="card-h">Sleep Stages</div>\n      <div class="st-note">estimate from heart rate</div>') > 0
+        );
         T.ok('1 · …with no model name and no epoch length beside it', html.indexOf('Klimbat strap feature network v0.4.0 · 30 s epochs') < 0 && html.indexOf('scored inside the analysis') < 0);
         T.ok(
           '1 · …because the block that opens holds the model, the release and the epoch',
