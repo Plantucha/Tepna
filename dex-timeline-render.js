@@ -259,14 +259,16 @@
     const out = [];
     for (let k = Math.ceil((v.a + off) / step); k * step - off <= v.b; k++) {
       const s = k * step - off;
-      out.push({ f: (s - v.a) / span, text: clock(t0Ms, s, step < 60) });
+      out.push({ f: (s - v.a) / span, text: clock(t0Ms, s, step < 60), odd: k % 2 !== 0 });
     }
     return out;
   }
+  /* A phone has room for PHONE_LABELS names. With more of them, each second one has a class that hides it there. */
+  const PHONE_LABELS = 5;
   function ruler(t0Ms, v) {
-    let h = '';
-    for (const t of ticks(t0Ms, v)) if (t.f > 0.07 && t.f < 0.93) h += `<span style="left:${pct(t.f)}">${t.text}</span>`; // no label cut at an end
-    return h;
+    const named = ticks(t0Ms, v).filter((t) => t.f > 0.07 && t.f < 0.93); // no label cut at an end
+    const many = named.length > PHONE_LABELS;
+    return named.map((t) => `<span${many && t.odd ? ' class="tl-2nd"' : ''} style="left:${pct(t.f)}">${t.text}</span>`).join('');
   }
   function grid(t0Ms, v) {
     let h = '';
