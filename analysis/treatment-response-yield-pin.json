@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "b2989c2a093d",
       "oxydex-profile.js": "4708fa38b765",
-      "oxydex-dsp.js": "9a286f5a947c"
+      "oxydex-dsp.js": "56720c52f62f"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1249,11 +1249,18 @@
       "old": "32deefe3292f",
       "new": "1db96f89a680",
       "reason": "The export refuses when the shared scrub did not load. The full envelope no longer leaves in its place. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-29",
+      "file": "oxydex-dsp.js",
+      "old": "9a286f5a947c",
+      "new": "56720c52f62f",
+      "reason": "The reader of a stored ring file finds the end of its samples from the trailer, and one second with no reading does not end them. The cohort does not use that reader. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-29T12:14:55.195Z",
+  "measuredAt": "2026-12-29T18:16:00.945Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "e0177ecbea"
+    "commit": "022b2f31be"
   }
 }
