@@ -136700,6 +136700,9 @@
         ];
         var plot = cap._blandAltman({ ba: BA, loa: [-3, 4], meanDelta: 0.5 });
         T.ok('Bland–Altman CONTROL · a measured agreement draws two dots and no NaN', (plot.match(/<circle/g) || []).length === 2 && plot.indexOf('NaN') < 0);
+        /* The mean difference is dashed too, so the line above the plot names each dashed line by its colour. */
+        T.ok('Bland–Altman · the caption names the mean line and the limit lines', /blue dashed line: mean difference · grey dashed lines: limits of agreement/.test(plot));
+        T.eq('Bland–Altman · the horizontal axis names its two ends', (plot.match(/class="ba-x"[^>]*>[^<]+/g) || []).map((t) => t.split('>')[1]).join(' '), '13.0 17.0');
         var arm = function (label, ag) {
           var out;
           try {
