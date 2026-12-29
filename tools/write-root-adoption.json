@@ -247,6 +247,7 @@
     }
    },
    "exempt": {
+    "tools/pat-movement-level.mjs": "its one `writeFileSync` sits in `plantNight`, which the selftest alone calls; it plants one made-up night under `mkdtempSync(tmpdir())` and removes it. The tool writes no tracked artifact and nothing under any checkout",
     "tools/absence-regression.mjs": "its writes sit in its selftest, which builds a two-branch git fixture repo under `mkdtempSync(tmpdir())` and removes it, so the write regex reads its own test data; the gate writes no tracked artifact and nothing under the checkout",
     "tools/battery-quality-study.mjs": "both writes sit in its selftest, which plants two night folders and one LINK file under `mkdtempSync(tmpdir())` and removes the root, so the write regex reads its own test data; the study writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
     "tools/cohort-fit.mjs": "its one `writeFileSync` sits in its selftest, which plants a scored-record list under `mkdtempSync(tmpdir())` and removes the root, so the write regex reads its own test data; the fit writes no tracked artifact, writes nothing under any checkout, and calls no write wrapper",
