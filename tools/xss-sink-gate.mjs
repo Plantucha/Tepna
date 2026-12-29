@@ -272,6 +272,28 @@ export const ALLOW = [
     reason: 'the value of one lane at the selected time. The value and the gap reason pass esc, which escapes five characters. The unit and the lane name are literals of the lane list of the app.'
   },
   {
+    file: 'ppgdex-app.js',
+    match: '$(\'qualityCard\').innerHTML = `<div class="card-h">How the signal score works</div>',
+    reason:
+      'the card of the signal score. It prints literal text, badge markup of literal labels, counts, and the sensor ribbon that is drawn from finite numbers. No file name and no text of a file reaches it.'
+  },
+  {
+    file: 'ppgdex-app.js',
+    match: "$('cnTiles').innerHTML = cards.join('')",
+    reason: 'the cards of the Across Nights page. They print the literal names and units of the metric list, finite numbers, and dates made from finite times. No file name reaches them.'
+  },
+  {
+    file: 'ppgdex-app.js',
+    match: "$('cnCharts').innerHTML = charts.join('')",
+    reason:
+      'the charts of the Across Nights page. They print the literal names and units of the metric list, the trend words of crossnight-envelope.js, coordinates made from finite numbers, and dates. No file name reaches them.'
+  },
+  {
+    file: 'ppgdex-night-render.js',
+    match: '$(now.id).innerHTML = `<div class="card-h">${now.title} <span class="st-note">${now.note}</span></div>` + TL.second(now.id, now.lanes)',
+    reason: 'the second time chart of a page. The title, the note and the lanes are literals of CHARTS in that file, and the shared time axis draws the lanes. No file name reaches it.'
+  },
+  {
     file: 'ppgdex-night-render.js',
     match: 'el.innerHTML = html',
     reason:

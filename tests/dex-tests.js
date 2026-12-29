@@ -85741,6 +85741,23 @@
           T.ok('ANTI-VACUITY · ' + fname + ' is readable as source', txt.length > 0, 'empty source');
           /* The ECGDex page prints the headline of the block (XN-1), and the envelope leg below holds that line. */
           var fromBlock = /block\.headline\.map\(/.test(txt);
+          if (fname === 'ppgdex-app.js') {
+            /* DELIBERATE UPDATE (PpgDex look, #30749): the page makes the text once, with a minus sign, and the
+               table, the card and the comparison box print that one text. */
+            var once =
+              "const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '−') + Math.abs(st.zLatest)) + 'σ';";
+            T.eq(
+              fname + ' makes the inequality text once, and the cell, the card and the headline print it',
+              [
+                txt.split(once).length - 1,
+                txt.indexOf('<span class="cn-z">${zText}</span>') > 0,
+                txt.indexOf(': zText + ` from the') > 0,
+                /headline\.push\(`\$\{m\.name \|\| m\.label\} \$\{zText\}/.test(txt)
+              ],
+              [1, true, true, true]
+            );
+            return;
+          }
           T.eq(fname + ' prints the inequality at the cell AND the headline', [txt.split(_cnZ).length - 1, fromBlock], fname === 'ecgdex-app.js' ? [1, true] : [2, false]);
         });
         var _env = _cnSrc['crossnight-envelope.js'] || '';
@@ -162989,7 +163006,9 @@
         if (!s[f]) return;
         T.ok(
           f + ' headline z + z-color via DexKernel.K.Z_*',
-          (f === 'ecgdex-app.js' ? /block\.headline\.map\(/ : /DexKernel\.K\.Z_HEADLINE/).test(s[f]) && /DexKernel\.K\.Z_BAD/.test(s[f]) && /DexKernel\.K\.Z_WARN/.test(s[f])
+          /* DELIBERATE UPDATE (PpgDex look, #30749): PpgDex prints the z with no colour, so it reads no colour limit. */
+          (f === 'ecgdex-app.js' ? /block\.headline\.map\(/ : /DexKernel\.K\.Z_HEADLINE/).test(s[f]) &&
+            (f === 'ppgdex-app.js' ? !/zCol|Z_BAD|Z_WARN/.test(s[f]) : /DexKernel\.K\.Z_BAD/.test(s[f]) && /DexKernel\.K\.Z_WARN/.test(s[f]))
         );
       });
       if (s['crossnight-envelope.js']) T.ok('crossnight-envelope headline via DexKernel.K.Z_HEADLINE', /DexKernel\.K\.Z_HEADLINE/.test(s['crossnight-envelope.js']));
@@ -197580,7 +197599,7 @@
         T.eq('CPAPDex ' + k + ' is graded emerging', m && m[1], 'emerging');
       });
       ['ecgdex-app.js', 'ppgdex-app.js'].forEach(function (f) {
-        T.ok(f + ' draws the VO₂max card only over an entered age or HRmax', /l: 'VO₂max Est',\s*v: r\.vo2Personal && /.test(nbSrc[f] || ''), f);
+        T.ok(f + ' draws the VO₂max card only over an entered age or HRmax', /l: 'VO₂max Est',\s*(?:n: 'VO₂max estimate',\s*)?v: r\.vo2Personal && /.test(nbSrc[f] || ''), f);
       });
       T.eq('no VO₂max row of ECGDex prints without that test', ((nbSrc['ecgdex-app.js'] || '').match(/!r\.vo2Personal \|\| r\.vo2(base|adj) == null \? '—'/g) || []).length, 2);
       T.ok('PpgDex hands on no estimate over an assumed age', /vo2: r\.vo2Personal \? vo2a : null/.test(nbSrc['ppgdex-profile.js'] || ''), 'ppgdex-profile.js');

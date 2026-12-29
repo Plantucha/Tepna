@@ -1759,6 +1759,9 @@ import { PPGUI } from './ppgdex-render.js';
         { W: 220, H: 84, med: st.mean, fixed: true, noX: true, yfmt: (y) => String(+y.toFixed(Math.abs(y) < 10 ? 2 : 0)) }
       );
       const trCol = st.trendLabel === 'improving' ? 'ok' : st.trendLabel === 'declining' ? 'bad' : 'neutral';
+      // One text for the table, the cards and the comparison box.
+      const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '−') + Math.abs(st.zLatest)) + 'σ';
+      const direction = window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel;
       rows += `<tr>
       <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
       <td class="cn-spark">${spark}</td>
@@ -1766,12 +1769,10 @@ import { PPGUI } from './ppgdex-render.js';
       <td class="mono">${st.cv == null ? '—' : st.cv + '%'}</td>
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
-      <td><span class="cn-trend ${trCol}">${window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel}</span></td>
-      <td class="mono"><span class="cn-z">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
+      <td><span class="cn-trend ${trCol}">${direction}</span></td>
+      <td class="mono"><span class="cn-z">${zText}</span></td>
     </tr>`;
       const last = series[series.length - 1];
-      const zText = st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '−') + Math.abs(st.zLatest)) + 'σ';
-      const direction = window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel;
       cards.push(
         window.DexParts.tile(
           'cal',
