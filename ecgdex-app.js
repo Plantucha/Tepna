@@ -2191,7 +2191,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         ag
           ? `Across <b>${ag.n}</b> paired 5-min epochs the 95% limits of agreement are <b>${ag.loa[0]} … ${ag.loa[1] >= 0 ? '+' : ''}${ag.loa[1]}</b> br/min (bias ${ag.meanDelta > 0 ? '+' : ''}${ag.meanDelta}), and <b>${ag.disagreeRate}%</b> of epochs differ by more than 3 br/min. Over 45 real nights this comparison does not establish agreement (median r 0.07, limits −4 … +7.5 br/min), so neither rate confirms the other.`
           : 'Too few paired epochs to state agreement — no agreement claim is made.'
-      }${dResp != null ? ` The whole-night means differ by ${dResp} br/min. That compares two averages, not agreement; the ECG mean comes from the ${edrSource}.` : ''}</details></div>` + extraCards;
+      }${dResp != null ? ` The two rates above differ by ${dResp} br/min. The chest rate covers only the quietest two minutes. This is thus no test of agreement. The ECG rate comes from the ${edrSource}.` : ''}</details></div>` +
+      extraCards;
     $('accCard').style.display = 'block';
   }
 
@@ -3925,7 +3926,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       '</div>';
     $('crossNightNote').innerHTML =
       list.length +
-      " recordings · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each night's analyzable %. The same <code>crossNight()</code> engine powers PpgDex &amp; OxyDex trends." +
+      " recordings · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each night's analyzable %. The dashed line is the mean. The same <code>crossNight()</code> engine powers PpgDex &amp; OxyDex trends." +
       (nUndated ? ` <b>${nUndated} of ${list.length} recordings carry no date</b> — a metric that holds one has no slope per day and no direction, and its z reads the newest dated recording.` : '') +
       (nWeightAbsent ? ` <b>${nWeightAbsent} of ${list.length} recordings carry no measured analyzable share</b> — unmeasured, held at the 0.05 weight floor, not measured at 5 %.` : '');
   }

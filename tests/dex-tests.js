@@ -216124,6 +216124,11 @@
         ],
         [1, 1, 1]
       );
+      T.eq(
+        '1 · the details do not name the chest rate as a mean of the night, and the trend note names its dashed line',
+        [accCard.split('The chest rate covers only the quietest two minutes.').length - 1, /whole-night means/.test(accCard), app.split('The dashed line is the mean.').length - 1],
+        [1, false, 1]
+      );
       T.eq('1 · no run found is not a proof that none occurred', [app.split('No ventricular run of 3 or more found.').length - 1, app.split('No ventricular runs').length - 1], [1, 0]);
       T.eq('1 · the age rows say "no age entered" and no population default', app.match(/population default, age not entered/g), null);
 
