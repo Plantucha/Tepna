@@ -5380,10 +5380,9 @@
      `tools/cvhr-gap-edge.mjs`: 3 of 51 cases disagreed by one event — a 20-25 s hole with a rate
      step across it stamps an event on a second the hole itself spans, which ECGDex dropped and this
      node kept. Absent, nothing is excluded and the function behaves exactly as before. */
-  /* ── §∅ · THE MASK THE DETECTOR RAN ON, PUBLISHED AS RUN LENGTHS ───────────────────────────────
-     Residue `2026-10-19-the-cvhr-gap-mask-does-not-leave-the-node`. `cvhrFromNN` takes `spansGap`
-     and skips an event on a second a gap spans, so a consumer that recomputes the detector needs
-     that exact mask. `analyze` published a COUNT (`quality.nGapSpanIntervals`) and kept the mask
+  /* ── §∅ · THE MASK OF THE KEPT INTERVALS THAT SPAN A GAP, PUBLISHED AS RUN LENGTHS ─────────────
+     Residue `2026-10-19-the-cvhr-gap-mask-does-not-leave-the-node`. The surge search ran on this mask
+     until 2026-12-28. It reads `surgeHoles` now, and the statistics still read this one. `analyze` published a COUNT (`quality.nGapSpanIntervals`) and kept the mask
      internal, so an outside recomputation rebuilt the time-gap half from the BEAT axis with a
      `> GAP_S` rule and could not recover the bridged half at all. Measured 2026-10-19 by
      `tools/cvhr-edge-widen.mjs`: 68 of 418 eligible streams refused, because the recomputed event
@@ -5427,6 +5426,20 @@
     }
     return mask;
   }
+  /* ── WHICH STRETCH IS A HOLE FOR THE SURGE SEARCH (board #30138, #30139) ────────────────────────
+     The search walks the KEPT intervals. `correctRR` drops the interval that spans a hole, so a mask
+     projected from the input intervals lost the mark of each such hole, and the search counted surges
+     beside it. The rule is the rule of ECGDex `surgeHoles`: a stretch of more than PPG_CVHR_GAP_S with
+     no kept beat is a hole, whatever the cause was. The search holds one interval through it, so it
+     cannot see a surge there. Entry 0 is the stretch before the first kept beat. A shorter gap is no
+     hole here. It stays in `spansGapRuns`, which the beat-to-beat statistics read.
+     A consumer that runs the detector again takes this mask from `tt`. */
+  const PPG_CVHR_GAP_S = 10; // the `GAP_S` of ECGDex; `analyze` counts the observed seconds with it too
+  function surgeHoles(tt) {
+    const mask = new Uint8Array(tt.length);
+    for (let k = 0; k < tt.length; k++) if (tt[k] - (k ? tt[k - 1] : 0) > PPG_CVHR_GAP_S) mask[k] = 1;
+    return mask;
+  }
   const PPG_CVHR_MIN_REC_S = 90 * 60; // the overnight tier of `analyze`, the length the app note and the guide state
   function cvhrFromNN(nn, tt, activeSec, spansGap) {
     const N = nn.length;
@@ -5465,7 +5478,7 @@
        as the ECGDex original, because this is its port.
        `spansGap` is nn-ALIGNED and marks the interval ENDING at beat k: `buildPPI` sets
        nn[k] = footSec[k+1] − footSec[k] and tt[k] = footSec[k+1], and the caller's mask comes from
-       `intervalsSpanningTimeGap`, which indexes that same interval. Second `s` sits between beats j
+       `surgeHoles`, which indexes that same interval. Second `s` sits between beats j
        and j+1, so the entry that describes it is `spansGap[j + 1]`, not `spansGap[j]` — indexing the
        pre-gap beat would mark the dropout COVERED and leave this port inert, which is the trap the
        ECGDex comment names. Both indexings were run against the planted battery. */
@@ -5474,7 +5487,7 @@
     for (let s = 0; s < M; s++) {
       while (j < N - 1 && tt[j + 1] < s) j++;
       hr[s] = 60000 / nn[Math.min(j, N - 1)];
-      covered[s] = spansGap && spansGap[Math.min(j + 1, N - 1)] ? 0 : 1;
+      covered[s] = spansGap && (spansGap[Math.min(j + 1, N - 1)] || (spansGap[0] && s <= tt[0])) ? 0 : 1;
     }
     let coveredSec = 0;
     for (let s = 0; s < M; s++) coveredSec += covered[s];
@@ -9481,11 +9494,7 @@
        is absent from both. */
     const spansOmit = kIdx.map((i) => spansGapIn[i] || spansPinIn[i]);
     const cleanMask = kIdx.map((i) => cleanIn[i]);
-    /* ⚠️ THE CVHR CALL SITS HERE, after `_spansGap`, and that placement is the point of the move.
-       `cvhrFromNN` now takes the gap mask (§4 item 2 treatment (3)), and the mask is only in scope
-       once `spansGapIn` has been projected onto the kept frame above. Nothing between the old site
-       and this one reads `_cvhr` — its first consumer is the export block — so the move is a
-       reordering and not a change of inputs. */
+    /* The surge search takes its mask from the kept beats, never `_spansGap`: see `surgeHoles`. */
     // OXYDEX-PULSE-RESOURCING §Phase 4: whole-record CVHR from the corrected NN series (autonomic
     // apnea correlate). Emitted for every PPG record; the Integrator only corroborates the FINGER one
     // (the O2Ring's own pleth) against ECGDex cardiac CVHR. index = events/hour (0 = none detected).
@@ -9506,7 +9515,6 @@
        POPULATION: those 23 nights pair the H10 against the Verity, which `deriveSiteFromLayout` reads as
        `site: 'wrist'`. The Integrator's `fuseCvhrCorroboration` reads `site: 'finger'`, the ring's own
        pleth, so the sweep measures none of the nights that fusion sees. Neither direction transfers. */
-    const PPG_CVHR_GAP_S = 10;
     let _cvhrActiveSec = 0;
     for (let k = 1; k < corr.tt.length; k++) {
       const _d = corr.tt[k] - corr.tt[k - 1];
@@ -9515,7 +9523,7 @@
     /* Same seam refusal as F10's above. `cvhrFromNN` takes no record, so it cannot see the seam and
        the gate belongs at the caller — it counts apnea-band events per hour of observed recording, and
        an hour that spans a clock discontinuity is not an hour it observed. */
-    const _cvhr = _clockSeam ? { events: [], index: null, reason: 'clock-seam' } : cvhrFromNN(corr.nn, corr.tt, _cvhrActiveSec, _spansGap);
+    const _cvhr = _clockSeam ? { events: [], index: null, reason: 'clock-seam' } : cvhrFromNN(corr.nn, corr.tt, _cvhrActiveSec, surgeHoles(corr.tt));
     /* Pair adjacency in the kept frame: `adj[j]` is false when nn[j-1] and nn[j] were NOT input
        neighbours, i.e. correctRR dropped ≥1 interval between them. Their successive difference then
        spans an unaccepted beat — the very pair the pre-#2333 in-place fill excluded through its own
@@ -10431,11 +10439,10 @@
       sdnnRobustBasis,
       cvhrIndex: _cvhr.index, // §Phase 4 — CVHR events/hour from the finger PPI NN series (autonomic apnea correlate)
       cvhrEvents: _cvhr.events.length,
-      /* The mask `cvhrFromNN` ran on, as `[first, n]` runs over the `nn` index space, so an outside
-         recomputation scores the detector that shipped these numbers rather than one rebuilt from
-         the beat axis. `PPGDSP.maskFromRuns(runs, nn.length)` is the decoder. Published on the
-         refusal paths too: the mask describes the series whether or not the detector consumed it,
-         and `cvhrReason` already names a refusal. */
+      /* The kept intervals that span a gap, as `[first, n]` runs over the `nn` index space. The surge
+         search does not run on it: `PPGDSP.surgeHoles(tt)` gives that mask.
+         `PPGDSP.maskFromRuns(runs, nn.length)` is the decoder. Published on the refusal paths too: the
+         mask describes the series, and `cvhrReason` names a refusal on its own. */
       spansGapRuns: _spansGapRuns,
       /* For the page only, not the export: the kept-frame mark of a gap that a DROPPED interval spanned
          (see `_gapBefore`), and the epoch length, so the charts break their lines at a hole. */
@@ -11322,6 +11329,7 @@
     polarityVote,
     distinctChannelIdx,
     intervalsSpanningTimeGap,
+    surgeHoles,
     hrvShapeViolates,
     gapBeats,
     stepAbsentBeats,
@@ -13041,8 +13049,8 @@
              ECGDex's twin, NO beat is dropped on this value here — the full spine ships and the
              consumer weights it, so a low-c stretch stays visible rather than becoming a silent gap. */
           conf: r.ppiConf && r.ppiConf.length === r.nn.length ? r.ppiConf.slice() : null,
-          /* WHICH INTERVALS STRADDLE A GAP — the mask `cvhrFromNN` ran on, as `[first, n]` runs over
-             THIS series' index space, decoded by `PPGDSP.maskFromRuns(runs, n)`. It travels here, in
+          /* WHICH INTERVALS STRADDLE A GAP — as `[first, n]` runs over THIS series' index
+             space. The surge search takes its own mask from `tSec` (`PPGDSP.surgeHoles`) since 2026-12-28, decoded by `PPGDSP.maskFromRuns(runs, n)`. It travels here, in
              the block that carries the series it indexes, rather than beside `apnea.cvhrEvents`:
              the runs are meaningless without `tSec`/`ms`, and two homes for one index space is how
              an off-by-one gets published.

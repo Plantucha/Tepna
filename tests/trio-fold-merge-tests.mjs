@@ -491,7 +491,13 @@ ok(/readRunsSidecar\(path, stream/.test(dsw), 'each part’s validity sidecar is
 /* A seam is a change of clock, so the weight over it is OMITTED rather than defaulted to 1 (§∅). The
    local parser could not see a seam, which is why this leg wrote a weight over a changed clock. */
 ok(/const ecgSeam = !!\(rec\.clockResyncs && rec\.clockResyncs\.length\)/.test(dsw), 'the ECG leg reads the seams the production parse reports');
-ok(/ecgSeam \? null : ECGDSP\.beatConfidence\(/.test(dsw), 'and omits the `c` column across one, as the PPG leg beside it already did');
+ok(/ecgSeam\s*\? null\s*: ECGDSP\.beatConfidence\(/.test(dsw), 'and omits the `c` column across one, as the PPG leg beside it already did');
+/* The map's seconds must come from the beat times. An index over the rate is early after a hole. */
+for (const d of ['PPGDSP', 'ECGDSP']) {
+  const at = dsw.indexOf(`: ${d}.beatConfidence(`);
+  const call = at < 0 ? '' : dsw.slice(at, dsw.indexOf(');', at));
+  ok(/\(s\) => t0 \+ s \* 1000\)\s*$/.test(call), `derive-sigma-window hands \`${d}.beatConfidence\` the beat times (${call.length} characters read)`);
+}
 
 /* ── A FRAGMENT WITH NO FINITE START, AND A HOLE WITH NO VALID PLACE ───────────────────────────────
    Residue 2026-12-24-the-ecg-merge-accepts-a-fragment-with-a-start-of-nan. Two good fragments of 10 s,

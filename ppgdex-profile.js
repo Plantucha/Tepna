@@ -790,6 +790,35 @@
     return note ? (text ? text + ' \u00b7 ' + note : note) : text;
   }
 
+  // The count is of peak groups, not of beats: a group that one light sensor alone saw is no pulse.
+  function droppedPeaksText(r) {
+    const n = r ? r.nDroppedBeats : null;
+    const count = n == null ? 'the count is absent from this export' : n.toLocaleString('en-US') + (n === 1 ? ' such peak' : ' such peaks') + ' in this session';
+    return 'Peaks that only one light sensor saw are left out, and the app does not fill them in (' + count + ').';
+  }
+
+  /* ── The words of the Cross-Night card ── */
+  // The engine rounds the spread to one digit, so a small one arrives as 0 beside a CV above 0.
+  function spreadText(st) {
+    if (st.sd == null) return '±—';
+    return st.sd === 0 && st.cv > 0 ? '±less than 0.05' : '±' + st.sd;
+  }
+  // The newest stamp of a list of sessions, or null when no session has one.
+  function newestStamp(list) {
+    let ms = null;
+    (list || []).forEach((s) => {
+      if (Number.isFinite(s.t0Ms) && (ms == null || s.t0Ms > ms)) ms = s.t0Ms;
+    });
+    return ms;
+  }
+  // `k` = the metrics whose z belongs to the newest session, with none at the limit.
+  // `based` = the metrics with three values or more, on any session.
+  function baselineText(k, limit, based) {
+    if (!k && based) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
+    if (!k) return 'No baseline yet. A metric needs three recordings with a value.';
+    return 'In the ' + (k === 1 ? '1 metric' : k + ' metrics') + ' with a baseline, the newest recording is within ±' + limit + 'σ.';
+  }
+
   global.PPGProfile = {
     init,
     render,
@@ -819,7 +848,11 @@
     hoursText,
     minOf,
     beatCountNote,
-    withBeatCount
+    withBeatCount,
+    droppedPeaksText,
+    spreadText,
+    newestStamp,
+    baselineText
   };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
