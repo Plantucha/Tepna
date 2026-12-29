@@ -12710,6 +12710,19 @@
       var vBoth = DS.windowVerdict(both, t0, end);
       T.eq('a settled seam still refuses, under its own reason', JSON.stringify([vBoth.decided, vBoth.continuous, vBoth.reason, vBoth.seams.length]), '[true,false,"clock-seam",1]');
 
+      // A re-ordered packet: its way back is off-phase and listed, and it is no open step.
+      var late = mk(120, []);
+      late[60] -= 7200;
+      var ro = DS.seamScan(late);
+      T.eq('PRECONDITION · the way back of a re-ordered packet is listed, with its mark', JSON.stringify([ro.reorders.length, ro.unsettled.map((q) => q.reorderReturn)]), '[1,[true]]');
+      T.eq('a window over a re-ordered packet stays continuous', DS.windowVerdict(ro, t0, end).continuous, true);
+      // The same packet, and the clock also jumps forward while it comes back.
+      var hid = mk(120, [[61, 138000]]);
+      hid[60] -= 7200;
+      var hs = DS.seamScan(hid);
+      T.eq('PRECONDITION · a jump inside the way back has no such mark', JSON.stringify([hs.reorders.length, hs.unsettled.map((q) => q.reorderReturn)]), '[1,[false]]');
+      T.eq('a jump inside the way back of a packet has no verdict', DS.windowVerdict(hs, t0, end + 138000).continuous, null);
+
       // CONTROL · a dropout near the end is reduced coverage, and keeps its verdict.
       var drop = DS.windowVerdict(DS.seamScan(mk(120, [[115, 160000]])), t0, end + 160000);
       T.ok('CONTROL · a dropout in the last rows stays continuous with reduced coverage', drop.continuous === true && drop.coveragePct < 100, say(drop));
