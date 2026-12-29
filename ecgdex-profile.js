@@ -447,7 +447,7 @@
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
-        label: r.hrFloor != null && !(r.profile && r.profile.rhr > 0) ? 'Rest HR · p5 of ' + r.hrFloorEpochs : 'Rest HR',
+        label: restHrLabel(r),
         cls: r.ageEntered ? (v) => (v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') : () => 'neutral'
       },
       /* Label was 'Apnea/h' with a severity colour from `apneaRisk` — both asserted these events ARE
@@ -608,6 +608,10 @@
   }
 
   // ── handlers ─────────────────────────────────────────────────────────────────────
+  /** The name of the resting heart rate: a value from the night floor is that floor plus 8. */
+  function restHrLabel(r) {
+    return r.hrFloor != null && !(r.profile && r.profile.rhr > 0) ? 'Rest HR, awake est. · p5 of ' + r.hrFloorEpochs + ' + 8' : 'Rest HR';
+  }
   function onInput(lblId) {
     saveProfile();
     if (lblId) {
@@ -642,6 +646,6 @@
     }
   }
 
-  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, rmssdGrade, sdnnGrade, hrvTrend };
+  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, rmssdGrade, sdnnGrade, hrvTrend, restHrLabel };
   Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle });
 })(window);

@@ -184950,6 +184950,10 @@
       T.eq('ECG · Tanaka rounds half-up (age 55 ⇒ 169.5→170)', b.tanaka, 170);
       T.eq('ECG · nocturnal HR floor = p5 of epoch HR', b.hrFloor, 50);
       T.eq('ECG · overnight resting HR = nocturnal floor + 8', b.autoRHR, 58);
+      var name = env.ECGProfile.restHrLabel;
+      T.eq('ECG · the card names the floor and the 8 that it adds', name({ hrFloor: 50, hrFloorEpochs: 35, profile: {} }), 'Rest HR, awake est. · p5 of 35 + 8');
+      T.eq('ECG · an entered value keeps the plain name', name({ hrFloor: 50, hrFloorEpochs: 35, profile: { rhr: 52 } }), 'Rest HR');
+      T.eq('ECG · a rate with no night floor keeps the plain name', name({ hrFloor: null, hrFloorEpochs: 0, profile: {} }), 'Rest HR');
       T.eq('ECG · a VALID manual HRmax (≥140, >RHR+45) is honored over Tanaka', b.hrmaxEff, 170);
       T.approx('ECG · altitude VO₂ factor at 2500 m', b.altFactor, 0.967, 1e-6);
       T.approx('ECG · VO₂max base carries the altitude derate', b.vo2base, 43.4, 0.05);
