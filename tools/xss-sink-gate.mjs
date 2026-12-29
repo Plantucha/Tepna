@@ -268,7 +268,7 @@ export const ALLOW = [
   },
   {
     file: 'ecgdex-night-render.js',
-    match: "$('tlv-' + def.id).innerHTML = value",
+    match: "$(id + 'v-' + def.id).innerHTML = value",
     reason: 'the value of one lane at the selected time. The value and the gap reason pass esc, which escapes five characters. The unit and the lane name are literals of LANES.'
   },
   {
@@ -310,6 +310,18 @@ export const ALLOW = [
     file: 'ecgdex-beats-render.js',
     match: 'shape.innerHTML = html',
     reason: 'the distribution of the match to the typical beat. match prints coordinates and counts that it calculates from finite numbers, and literal markup.'
+  },
+  {
+    file: 'ecgdex-sleep-render.js',
+    match: 'top.innerHTML = row',
+    reason:
+      'the tiles of the Sleep & Surges page. tiles prints literal names, evBadge markup of literal labels, and numbers of the analysis. Each reason and the word of the link pass esc, which escapes five characters. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-sleep-render.js',
+    match: 'host.innerHTML = block',
+    reason:
+      'the night chart of the Sleep & Surges page. It is literal markup, the rows that ecgdex-night-render.js builds for its own page, and the causes of the surge search, which pass esc, with their time. No file name reaches it.'
   },
   {
     file: 'hrvdex-render.js',

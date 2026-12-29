@@ -645,6 +645,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          read as loose cards after the morphology grid. The heading is shown by `_syncBandTitles`
          only when one of its four cards is visible, so an absent band leaves no empty title. -->
     <div class="section-title" id="slDyn" style="display:none">Sleep &amp; Autonomic Dynamics <span class="st-note">heart-rate cycles, breathing, stages and HRV through the night</span></div>
+    <!-- `ecgdex-sleep-render.js` fills these two: the tiles, and the lanes of the night on one time axis. -->
+    <div class="ov-tiles" id="slTiles" hidden></div>
+    <div class="card" id="slNight" hidden></div>
     <!-- SLEEP + CVHR -->
     <div class="pair-grid">
     <div class="card" id="cvhrCard" style="display:none"><div class="card-h">CVHR — Cyclic Variation of Heart Rate</div><div id="cvhrBody"></div></div>
@@ -654,6 +657,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     </div>
     <div class="card" id="hypnoCard" style="display:none">
       <div class="card-h">Sleep Stages</div>
+      <div class="st-note">estimate from heart rate</div>
       <div id="hypnoBody"></div>
       <div class="sleep-stats" id="sleepStats"></div>
     </div>
@@ -957,6 +961,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script src="ecgdex-night-render.js"></script>
 <script src="ecgdex-hrv-render.js"></script>
 <script src="ecgdex-beats-render.js"></script>
+<script src="ecgdex-sleep-render.js"></script>
 <script src="dex-ui-render.js"></script>
 <script>
 // keep the chip name element in sync (app.js sets text via showChip shim)

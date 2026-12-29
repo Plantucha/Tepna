@@ -149255,7 +149255,8 @@
         'dex-ui-render.js',
         'ecgdex-night-render.js',
         'ecgdex-hrv-render.js',
-        'ecgdex-beats-render.js'
+        'ecgdex-beats-render.js',
+        'ecgdex-sleep-render.js'
       ]; // render files opt in as they migrate (Part C, one at a time; seeded 2026-07-05; the 9 added 2026-07-07 close the remaining bare-tile set — badge leads the value/tile; oxydex+hrvdex rs-val migrated 2026-07-05; integrator-render.js added 2026-07-06 — already compliant, its kpi() leads with evBadge(), locked test-only w/ NO re-bundle)
       var src = env.sources || {};
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /
@@ -149300,7 +149301,8 @@
           'a row of the table': /if \(q\.badge\) name\.append\(' ', q\.badge\.cloneNode\(true\)\);/,
           'the title of the beat distribution': /<div class="mini-h">\$\{badge\('Mean RR'\)\}Beats per bin/
         },
-        'ecgdex-beats-render.js': { 'a count tile': /U\.ovTile\('pulse', name, label, / }
+        'ecgdex-beats-render.js': { 'a count tile': /U\.ovTile\('pulse', name, label, / },
+        'ecgdex-sleep-render.js': { 'the surge tile': /U\.ovTile\(\s*'pulse',\s*'Surges per hour',\s*'CVHR index',/, 'a stage tile': /U\.ovTile\(icon, name, label, / }
       };
       var uncommented = function (s) {
         return s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^[ \t]*\/\/.*$/gm, ' ');
@@ -149308,7 +149310,7 @@
       var unread = BADGE_ENFORCED.filter(function (f) {
         return typeof src[f] === 'string' && valueTiles(src[f]).length === 0;
       });
-      T.eq('the files with no tile that the guard can read are the four named ones', unread.slice().sort().join(' '), Object.keys(MARK_LINES).sort().join(' '));
+      T.eq('the files with no tile that the guard can read are the five named ones', unread.slice().sort().join(' '), Object.keys(MARK_LINES).sort().join(' '));
       Object.keys(MARK_LINES).forEach(function (f) {
         if (typeof src[f] !== 'string') return; // the leg above names it
         var marks = MARK_LINES[f];
@@ -213266,6 +213268,10 @@
            epoch are in the block that opens on hover or focus, and the notice at the foot of the page
            names the network. */
         T.ok('1 · …and the heading of that card is its name alone', html.indexOf('<div class="card-h">Sleep Stages</div>') > 0);
+        T.ok(
+          '1 · …and the line below that name says what the stages are read from',
+          html.indexOf('<div class="card-h">Sleep Stages</div>\n      <div class="st-note">estimate from heart rate</div>') > 0
+        );
         T.ok('1 · …with no model name and no epoch length beside it', html.indexOf('Klimbat strap feature network v0.4.0 · 30 s epochs') < 0 && html.indexOf('scored inside the analysis') < 0);
         T.ok(
           '1 · …because the block that opens holds the model, the release and the epoch',
@@ -213655,9 +213661,15 @@
           .join(' · ');
       }
       var held = {
+        longRec: true,
         cvhr: {
           index: 3,
-          events: [{ sec: 6, periodSec: 2 }],
+          events: [{ sec: 6, periodSec: 1 }],
+          skipped: [
+            { from: 0, to: 0, reason: 'settling-edge' },
+            { from: 1, to: 3, reason: 'dropout' },
+            { from: 8, to: 20, reason: 'untrusted-beats' }
+          ],
           hrSeries: [60, null, null, 60, 60, null, null, null, 60, 60],
           hrAbsent: [
             { from: 1, to: 2, reason: 'dropout' },
@@ -213667,21 +213679,54 @@
       };
       var moving = { ambulatory: true, cvhr: { index: null, events: [] } };
       T.eq('1a · the heart rate lane takes each cause from the analysis', spans(lane(js, 'hr', held)), '1-3 dropout · 5-8 untrusted-beats');
-      T.eq('1a · the surge lane hatches the dropout only', spans(lane(js, 'surge', held)), '1-3 dropout');
-      T.eq('1a · a surge over replaced beats keeps its value', lane(js, 'surge', held).value(6), 'surge');
+      var SKIPPED = '0-1 settling-edge · 1-4 dropout · 8-10 untrusted-beats';
+      T.eq('1a · the surge lane hatches each stretch that the search left out, to the end of the night', spans(lane(js, 'surge', held)), SKIPPED);
+      T.eq(
+        '1a · a left-out second is no "no surge", and a surge keeps its value',
+        [2, 5, 6, 9].map(function (x) {
+          return lane(js, 'surge', held).value(x);
+        }),
+        [null, 'no surge marked here', 'surge', null]
+      );
+      var early = { longRec: true, cvhr: { index: 3, events: [], hrSeries: [60, 60, 60, 60, 60, 60], skipped: [] } };
+      T.eq('1a · the time after the last beat is left out too', spans(lane(js, 'surge', early)), '6-10 dropout');
+      T.eq('1a · CONTROL · a search over the whole night has no hatch', spans(lane(js, 'surge', { longRec: true, cvhr: { index: 0, events: [], hrSeries: Array(10).fill(60), skipped: [] } })), '');
       T.eq('1a · a recording in motion names the motion, not its length', spans(lane(js, 'surge', moving)), '0-10 no surge search for a recording made in motion');
       T.eq('1a · CONTROL · a short recording names its length', spans(lane(js, 'surge', { cvhr: {} })), '0-10 the recording is too short for the surge search');
+      /* The analysis holds an index for a short recording too, and no page shows it. */
+      var SHORT = Object.assign({}, held, { longRec: false }),
+        SHORT_WANT = '0-10 the recording is too short for the surge search|0|0';
+      function short(src) {
+        return [
+          spans(lane(src, 'surge', SHORT)),
+          lane(src, 'surge', SHORT).events.length,
+          (
+            load(src)
+              .notes(SHORT)
+              .match(/heart-rate surge/g) || []
+          ).length
+        ].join('|');
+      }
+      T.eq('1a · a short recording shows no surge in the lane and none in the counts', short(js), SHORT_WANT);
+      T.ok('1a · CONTROL · the same surges in a long recording stand in both', lane(js, 'surge', held).events.length === 1 && /heart-rate surge/.test(load(js).notes(held)));
+      T.ok(
+        '1a · PLANT · a rule that forgets the length is found',
+        js.split('!!(r.longRec && !r.ambulatory').length === 2 && short(js.replace('!!(r.longRec && !r.ambulatory', '!!(!r.ambulatory')) !== SHORT_WANT
+      );
       T.ok(
         '1a · PLANT · one cause for all absent seconds is found',
         js.split('reason: cause[i] }').length === 2 && spans(lane(js.replace('reason: cause[i] }', "reason: 'dropout' }"), 'hr', held)) !== '1-3 dropout · 5-8 untrusted-beats'
       );
-      T.ok(
-        '1a · PLANT · a surge lane that hatches replaced beats is found',
-        js.split(".filter((g) => g.reason === 'dropout')").length === 2 && lane(js.replace(".filter((g) => g.reason === 'dropout')", ''), 'surge', held).value(6) === null
-      );
+      [
+        ['the last second of a stretch is not hatched', 'Math.min(total, g.to + 1)', 'Math.min(total, g.to)', held, SKIPPED],
+        ['a stretch runs over the end of the night', 'Math.min(total, g.to + 1)', 'g.to + 1', held, SKIPPED],
+        ['the end of the night reads as searched', 'end > 0 && total - end > 1', 'false', early, '6-10 dropout']
+      ].forEach(function (p) {
+        T.ok('1a · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && spans(lane(js.replace(p[1], p[2]), 'surge', p[3])) !== p[4], js.split(p[1]).length - 1 + ' places');
+      });
       T.ok(
         '1a · each code of the analysis has its words',
-        ['dropout', 'untrusted-beats', 'cvhr-exclusion-covers-most-of-span', 'implausible-span', 'low-sqi', 'clock-seam'].every(function (c) {
+        ['dropout', 'untrusted-beats', 'settling-edge', 'cvhr-exclusion-covers-most-of-span', 'implausible-span', 'low-sqi', 'clock-seam'].every(function (c) {
           return new RegExp("(^|\\s)'?" + c + "'?: '[a-z ]+'", 'm').test(js);
         })
       );
@@ -214090,6 +214135,280 @@
         T.ok('7 · the leg sees a planted fault: ' + f[0], js.indexOf(f[1]) > 0 && JSON.stringify(WORDS(js.replace(f[1], f[2]), '0')) !== JSON.stringify(beside));
       });
       T.ok('7 · the words come again after each new text of the app', /for \(const id of \['sidebarDataInfo', 'scopeReadout', 'ectopyBody'\]\) if \(\$\(id\)\) again\.observe/.test(js));
+    });
+
+    /* ECGDex-redesign step 6 (2026-12-29): the Sleep & Surges page. The file draws and calculates no metric. */
+    group('ECGDex Sleep & Surges — the tiles, the night chart and the causes', 'ecgdex · sleep · surge · phase lock', function (T) {
+      var js = (env.docs || {})['ecgdex-sleep-render.js'] || '',
+        night = (env.docs || {})['ecgdex-night-render.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '',
+        app = (env.sources || {})['ecgdex-app.js'] || '',
+        rnd = (env.sources || {})['ecgdex-render.js'] || '',
+        U = env.ECGUI;
+      T.ok('control · the two scripts, the page and the app file were read', js.length > 3000 && night.length > 5000 && html.length > 5000 && app.length > 5000);
+      if (!js || !night || !U || typeof U.rhythmTile !== 'function') return T.skip('ECGUI', 'not loaded');
+      function load(src, nightSrc, ids) {
+        ids = ids || {};
+        var w = { ECGUI: U, evBadge: (l) => '{' + l + '}' };
+        var d = { getElementById: (id) => ids[id] || null, body: null };
+        new Function('window', 'document', nightSrc || night)(w, d);
+        new Function('window', 'document', src)(w, d);
+        return w;
+      }
+      var words = (s) =>
+        s
+          .replace(/<svg.*?<\/svg>/g, '')
+          .replace(/<br>/g, ' / ')
+          .replace(/<\/div>/g, '|')
+          .replace(/<[^>]*>/g, '')
+          .replace(/\|+/g, '|');
+      var full = {
+        longRec: true,
+        cvhr: {
+          index: 17,
+          events: [
+            { sec: 100, periodSec: 40 },
+            { sec: 200, periodSec: 40 }
+          ],
+          denomSec: 20580,
+          skipped: [
+            { from: 0, to: 59, reason: 'settling-edge' },
+            { from: 600, to: 899, reason: 'dropout' },
+            { from: 1200, to: 1319, reason: 'dropout' }
+          ],
+          hrSeries: Array(3600).fill(60)
+        },
+        stageNet: { epochSec: 30, epochs: [] },
+        stageMin: { Wake: 59.6, NREM: 187, REM: 0, Deep: 41 },
+        totSleep: 187,
+        unstagedMin: 2,
+        respRate: 14.1,
+        crc: {
+          crcPLV: 0.94,
+          crcPLVChance: 0.4,
+          crcLink: 'shown',
+          epochCRC: [
+            { tMin: 0, plv: 0.9 },
+            { tMin: 10, plv: 0.2 }
+          ]
+        },
+        epochs: [{ tMin: 0 }, { tMin: 5 }, { tMin: 10 }],
+        epochsRefused: [{ tMin: 15, reason: 'clock-seam' }]
+      };
+      var bare = {
+        longRec: true,
+        cvhr: { index: null, events: [], reason: 'cvhr-exclusion-covers-most-of-span' },
+        stageNet: null,
+        stagesReason: 'too few beats',
+        respRate: null,
+        crc: { crcPLV: null, crcLinkReason: 'low-sqi' }
+      };
+      var moving = Object.assign({}, full, { ambulatory: true });
+
+      /* 1 · Each number stands beside what it rests on, and an absent one is a dash with its reason. */
+      var TILES = (s) => [full, bare, moving].map((r) => words(load(s).ECGSleep.tiles(r)));
+      var got = TILES(js);
+      T.ok('1 · the surges per hour stand beside their count and the hours searched', /\|17\/h\|2 surges in 5 h 43 min searched \/ not an apnea count\|/.test(got[0].replace(/ \/h/g, '/h')), got[0]);
+      T.ok(
+        '1 · light and deep sleep are one count',
+        /3 h 07 min\|Light \+ Deep 3 h 07 min · the estimate found no REM \/ from heart rate, not a sleep study\|/.test(got[0]) && !/41 min/.test(got[0]),
+        got[0]
+      );
+      T.ok('1 · 59.6 minutes read as 1 h 00 min, and the time with no stage is named', /1 h 00 min\|from heart rate, not a sleep study \/ 2 min not staged\|/.test(got[0]), got[0]);
+      T.ok('1 · the phase lock stands beside the highest chance value', /0\.94\|highest value by chance: 0\.4 \/ \{Coupling link\}link shown, one night proves nothing\|/.test(got[0]), got[0]);
+      T.eq('1 · with nothing measured each tile is a dash', (got[1].match(/\|—/g) || []).length, 5);
+      T.eq('1 · …and each one has its reason', (got[1].match(/unmeasured · [a-z]/g) || []).length, 5);
+      T.ok('1 · the reasons are words and no codes', /too much of the recording is close to a dropout/.test(got[1]) && /beat quality too low/.test(got[1]) && !/low-sqi|cvhr-/.test(got[1]), got[1]);
+      T.eq('1 · a recording in motion has no surge and no sleep number', (got[2].match(/recording made in motion/g) || []).length, 3);
+      T.eq(
+        '1 · each tile carries its evidence mark',
+        (
+          load(js)
+            .ECGSleep.tiles(full)
+            .match(/\{[^}]*\}|\bev ev-/g) || []
+        ).length,
+        6
+      );
+      [
+        ['an absent index reads as a number', "ok ? c.index : '—'", 'c.index || 0'],
+        ['the hours searched are lost', 'c.denomSec > 0 ?', 'false ?'],
+        ['deep sleep stands in the tile', 'Light + Deep ${span(m.NREM)}', 'Deep ${span(m.Deep)}'],
+        ['a recording in motion shows its surges', 'ok = !r.ambulatory && r.longRec', 'ok = r.longRec'],
+        ['a night with no REM reads as 0 min', "m.REM > 0 ? 'REM ' + span(m.REM) : NO_REM", "'REM ' + span(m.REM)"],
+        ['the link has no mark', "${window.evBadge('Coupling link')}", ''],
+        ['the chance value is lost', 'highest value by chance: ${c.crcPLVChance}<br>', '']
+      ].forEach(function (p) {
+        T.ok('1 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && TILES(js.replace(p[1], p[2])).join() !== got.join(), js.split(p[1]).length - 1 + ' places');
+      });
+
+      /* 2 · The legend names each cause one time with its sum. */
+      var LEGEND = (s, r) => words(load(s).ECGSleep.legend(r, 3600));
+      T.ok('2 · two dropouts are one entry with their sum', /left out: start of the recording while the sensor settles: 1 min · no beat found: 7 min\./.test(LEGEND(js, full)), LEGEND(js, full));
+      T.eq('2 · CONTROL · with nothing left out there is no such line', LEGEND(js, { longRec: true, cvhr: { index: 1, events: [], skipped: [], hrSeries: Array(3600).fill(60) } }), '');
+      T.ok('2 · PLANT · a sum that keeps the last part only is found', LEGEND(js.replace('(by.get(g.reason) || 0) + g.b - g.a', 'g.b - g.a'), full) !== LEGEND(js, full));
+      /* The two figures of the line are those of the analysis: a quarter of the smoothing window and the search reach. */
+      T.ok('2 · the line gives the reach of a cause in seconds', /up to 72 s before and 37 s after the cause/.test(LEGEND(js, full)));
+
+      /* 3 · The night chart: five lanes, each with its mark, and a window with no phase lock is hatched. */
+      T.eq('3 · the lanes in their order', load(js).ECGSleep.ORDER, ['hr', 'surge', 'stage', 'resp', 'lock']);
+      var LOCKED = function (s) {
+        var src = s.replace('window.ECGNight = {', 'window.ECGNight = { lockLane,');
+        var l = load(js, src).ECGNight.lockLane(full, 1200);
+        return [100, 400, 700, 1000].map((x) => l.value(x) || '-').join() + ' ' + l.absent.map((g) => g.a + '-' + g.b + ' ' + g.reason).join(' · ') + ' ' + l.scale.lo + '-' + l.scale.hi;
+      };
+      var LOCK_WANT = '0.90,-,0.20,- 300-600 no value for this window · 900-1200 clock-seam 0-1';
+      T.eq('3 · the phase lock has its value, its hatch and a scale of 0 to 1', LOCKED(night), LOCK_WANT);
+      T.ok(
+        '3 · PLANT · a window with no phase lock that reads as "no full window" is found',
+        LOCKED(night.replace('const epochs = (r.epochs || []).map(', 'const epochs = ((r.crc || {}).epochCRC || []).map(')) !== LOCK_WANT
+      );
+      T.ok('3 · the phase lock is no lane of the Whole Night page', !load(js).ECGNight.LANES.some((l) => l.id === 'lock'));
+      T.ok(
+        '3 · a click on this chart moves the line and opens no other page',
+        /move\(S\.second\.id, \(\) => S\.second\.view, false\)/.test(night) && /if \(open && !d\.moved && a\) a\.click\(\)/.test(night)
+      );
+
+      /* 4 · The captions name the colour that the marks have. */
+      var node = (t) => ({ nodeType: 3, data: t }),
+        cap = [node('Red ticks mark a surge'), { nodeType: 1 }, node('red ticks = CVHR surges')],
+        boxes = { cvhrBody: { querySelectorAll: () => [{ childNodes: cap }] } };
+      load(js, night, boxes).ECGSleep.words();
+      T.eq('4 · the captions say purple', [cap[0].data, cap[2].data], ['Purple ticks mark a surge', 'purple ticks = CVHR surges']);
+      T.ok('4 · CONTROL · the app writes these captions, and the marks take the one surge colour', /[Rr]ed ticks/.test(app) && /var\(--surge/.test(rnd));
+
+      /* 4b · The app text that this file corrects: the gap sentence, the two breathing rates and the REM row. */
+      var TXT = function (s, r, gap, remText) {
+        var sent = node('The ECG line has a gap of ' + gap + ' s in total for dropouts, and of 40 s where most of the rate came from replaced or removed beats. '),
+          pill = [node('EDR resp '), node(' · highest chance value 0.4')],
+          gone = [],
+          b = { textContent: remText || '0m', remove: () => gone.push('b') },
+          rem = [{ nodeType: 1 }, node('REM ')];
+        var row = { childNodes: rem, querySelector: () => b, querySelectorAll: () => [{ remove: () => gone.push('share') }] };
+        var w = load(s, night, {
+          cvhrBody: { querySelectorAll: () => [{ childNodes: [sent] }] },
+          crcBody: { querySelectorAll: (q) => (q === '.gang-pill' ? [{ childNodes: pill }] : []) },
+          sleepStats: { querySelectorAll: (q) => (q === '.sl-stat' ? [row] : []) },
+          slTiles: {},
+          slNight: {}
+        });
+        w.ECGNight.second = () => '';
+        w.ECGNight.bindSecond = () => {};
+        U.recordedSec = U.recordedSec || (() => 3600);
+        var real = U.recordedSec;
+        U.recordedSec = () => 3600;
+        try {
+          w.ECGSleep.render({ data: r });
+        } finally {
+          U.recordedSec = real;
+        }
+        return [sent.data.trim(), pill[0].data + '|' + pill[1].data, rem[1].data, gone.join()];
+      };
+      var cut = {
+        longRec: true,
+        settle: { applied: true, startSec: 180, endSec: 3390 },
+        cvhr: {
+          index: 1,
+          events: [],
+          hrSeries: Array(3390)
+            .fill(60)
+            .map((v, k) => (k < 182 || (k >= 900 && k < 916) || (k >= 2000 && k < 2040) ? null : v)),
+          hrAbsent: [
+            { from: 0, to: 181, reason: 'dropout' },
+            { from: 900, to: 915, reason: 'dropout' },
+            { from: 2000, to: 2039, reason: 'untrusted-beats' }
+          ],
+          hrAbsentSec: { dropout: 198, 'untrusted-beats': 40 },
+          skipped: [{ from: 0, to: 219, reason: 'settling-edge' }]
+        }
+      };
+      T.eq('4b · the start has its own words, and the breathing rate names its source', TXT(js, cut, 198), [
+        'The heart-rate line leaves out 182 s at the start while the sensor settles, 16 s with no beat found, 40 s where most of the rate came from replaced or removed beats.',
+        'Breathing rate from R-peak height | · highest value by chance: 0.4',
+        'The estimate found no REM',
+        'b,share'
+      ]);
+      T.eq('4b · a night with REM keeps its REM time and its share', TXT(js, cut, 198, '41m').slice(2), ['REM ', '']);
+      T.ok('4b · CONTROL · without the test for 0m, that night loses its REM time', TXT(js.replace(" || b.textContent !== '0m'", ''), cut, 198, '41m')[3] === 'b,share');
+      T.ok('4b · CONTROL · a sentence of another recording is left as it is', /gap of 77 s/.test(TXT(js, cut, 77)[0]));
+      T.ok(
+        '4b · CONTROL · the app still writes the texts that this file replaces',
+        /The ECG line has a gap of \$\{n\.dropout\} s in total for dropouts, and of \$\{n\['untrusted-beats'\]\} s where most/.test(app) &&
+          /`EDR resp </.test(app) &&
+          /· highest chance value /.test(app)
+      );
+
+      /* 4c · The cut at the end is no stretch where no beat was found, on the two lanes and the count. */
+      var CUT = function (s, r) {
+        var l = load(js, s.replace('window.ECGNight = {', 'window.ECGNight = { hrLane, surgeLane,')).ECGNight;
+        var f = (a) => a.map((x) => x.a + '-' + x.b + ' ' + x.reason).join(' · ');
+        return [f(l.skipped(r, 3600)), f(l.hrLane(r, 3600).absent)];
+      };
+      var CUT_WANT = ['0-220 settling-edge · 3390-3600 end-cut', '0-182 settling-edge · 900-916 dropout · 2000-2040 untrusted-beats · 3390-3600 end-cut'];
+      T.eq('4c · the start and the end that the analysis cuts have their own cause', CUT(night, cut), CUT_WANT);
+      T.eq('4c · CONTROL · with no cut the time after the last beat is a stretch with no beat', CUT(night, Object.assign({}, cut, { settle: null }))[0], '0-220 settling-edge · 3390-3600 dropout');
+      T.ok(
+        '4c · a loss of beats before the cut keeps its own part',
+        /3000-3390 dropout · 3390-3600 end-cut$/.test(CUT(night, Object.assign({}, cut, { cvhr: Object.assign({}, cut.cvhr, { hrSeries: cut.cvhr.hrSeries.slice(0, 3000) }) }))[1])
+      );
+      T.ok('4c · PLANT · a rule that sees no cut is found', CUT(night.replace('!st.applied ||', 'st.applied ||'), cut).join() !== CUT_WANT.join());
+      T.ok('4c · the words of the end do not say that the sensor settles', load(js).ECGNight.why('end-cut') === 'end of the recording, left out as a precaution');
+
+      /* 4d · The five faults that a reader planted and no leg saw (board #30332). */
+      var DRAWN = function (s) {
+        var w = load(js, s.replace('window.ECGNight = {', 'window.ECGNight = { plot, lockLane,')).ECGNight;
+        return (/class="l" d="M[\d.]+ ([\d.]+)/.exec(w.plot(w.lockLane(full, 1200), { a: 0, b: 1200 })) || [])[1];
+      };
+      T.ok('4d · the plot of the phase lock uses the scale 0 to 1, so 0.9 is a tenth below the top', Math.abs(DRAWN(night) - 10) < 6, DRAWN(night));
+      T.ok('4d · PLANT · a plot with the range of its own values is found', DRAWN(night.replace("'plv', 2, { lo: 0, hi: 1, cut: false }", "'plv', 2")) !== DRAWN(night));
+      var hid = Object.assign({}, cut, { cvhr: Object.assign({}, cut.cvhr, { events: [{ sec: 100, periodSec: 40 }] }) });
+      var AT = (s, sec) => load(js, s.replace('window.ECGNight = {', 'window.ECGNight = { surgeLane,')).ECGNight.surgeLane(hid, 3600).value(sec);
+      T.eq('4d · a surge inside a hatched stretch is still named', [AT(night, 110), AT(night, 60)], ['surge', null]);
+      T.ok('4d · the second chart follows the line of the first', /if \(S\.second\) point\(S\.second\.id, S\.second\.lanes, S\.second\.view\);/.test(night));
+      T.ok('4d · a new recording drops the second chart of the last one', /S\.total = window\.ECGUI\.recordedSec\(scope\);\s*S\.second = null;/.test(night));
+      T.ok(
+        '4d · a line at the end of the night reads the second before it',
+        /const sec = Math\.max\(0, Math\.min\(S\.sec, S\.total - 1\)\);/.test(night) && /data\.value\(sec\)/.test(night) && !/data\.value\(S\.sec\)/.test(night)
+      );
+      var brief = Object.assign({}, full, { longRec: false });
+      T.ok(
+        '4d · a short recording shows no sleep number and no surge number',
+        !/3 h 07|1 h 00|17/.test(words(load(js).ECGSleep.tiles(brief))) && (words(load(js).ECGSleep.tiles(brief)).match(/too short/g) || []).length === 3,
+        words(load(js).ECGSleep.tiles(brief))
+      );
+      T.ok(
+        '4d · PLANT · a short recording with its sleep number is found',
+        /3 h 07/.test(words(load(js.replace('!r.ambulatory && r.longRec && r.stageNet ?', '!r.ambulatory && r.stageNet ?')).ECGSleep.tiles(brief)))
+      );
+      T.eq(
+        '4d · the entry "one surge" stands only when the search ran',
+        [full, brief, bare].map((r) => load(js).ECGNight.searched(r)),
+        [true, false, false]
+      );
+      T.ok('4d · …and the legend asks for it', /ECGNight\.searched\(r\) \? '<span><i class="tl-bar surge key">/.test(js));
+
+      /* 4e · The marker of a beat sits on the tip that the reader sees (owner, 2026-12-29). */
+      var wave = (n, c, h) => Int16Array.from({ length: n }, (_, k) => Math.round(h * Math.exp(-Math.pow((k - c) / 1.2, 2))));
+      if (typeof U.peakTip !== 'function') T.ok('4e · the page has the function for the tip', false);
+      else {
+        T.eq('4e · a beat time after the tip gives the tip', U.peakTip(wave(60, 30, 1000), 30.6, 130), 30);
+        T.eq('4e · …and a beat time before it', U.peakTip(wave(60, 30, 1000), 28.8, 130), 30);
+        T.eq('4e · a beat that points down has its tip at the bottom', U.peakTip(wave(60, 30, -1000), 30.9, 130), 30);
+        T.eq('4e · a beat at the first or the last sample stays in the record', [U.peakTip(wave(20, 0, 1000), 0.4, 130), U.peakTip(wave(20, 19, 1000), 18.6, 130)], [0, 19]);
+        T.eq('4e · no sample there gives no place', [U.peakTip(wave(20, 10, 1000), 40, 130), U.peakTip(null, 4, 130)], [null, null]);
+        var two = wave(60, 30, 1000);
+        two[36] = 5000;
+        T.eq('4e · CONTROL · a higher wave 46 ms away is not the tip of this beat', U.peakTip(two, 30.6, 130), 30);
+        T.ok('4e · the strip, the lane and the beat card use it', (rnd.match(/= peakTip\(|\? peakTip\(/g) || []).length === 3 && !/int16\[Math\.round\(p/.test(rnd));
+      }
+
+      /* 5 · Place and limits of the file. */
+      T.ok('5 · a plain script after the night script', html.indexOf('<script src="ecgdex-sleep-render.js"></script>') > html.indexOf('<script src="ecgdex-night-render.js"></script>'));
+      T.ok(
+        '5 · the tiles and the chart stand before the cards, and each card is still there',
+        ['slTiles', 'slNight', 'cvhrCard', 'crcCard', 'hypnoCard'].map((i) => html.indexOf('id="' + i + '"')).every((v, i, a) => v > 0 && (!i || v > a[i - 1]))
+      );
+      T.ok('5 · it calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now|new Date\(/.test(js));
+      T.ok('5 · no text gives a verdict', !/apnea (found|risk)|no apnea|healthy|normal|excellent|poor/i.test(words(got.join('')) + js));
     });
 
     /* ECGDex-redesign step 4 (2026-12-28): the HR Variability page copies its numbers from the finished table.

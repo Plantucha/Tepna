@@ -22,6 +22,8 @@
   const WORDS = {
     dropout: 'no beat found',
     'untrusted-beats': 'mostly replaced or removed beats',
+    'settling-edge': 'start of the recording while the sensor settles',
+    'end-cut': 'end of the recording, left out as a precaution',
     'cvhr-exclusion-covers-most-of-span': 'too much of the recording is close to a dropout',
     'implausible-span': 'the times of the recording are not plausible',
     'low-sqi': 'beat quality too low',
@@ -83,7 +85,7 @@
     const st = r.settle;
     if (st && st.applied && fin(st.a) && fin(st.b)) {
       if (st.a > 0) out.push({ a: 0, b: toSec(st.a), reason: 'settling time' });
-      if (toSec(st.b) < total - 1) out.push({ a: toSec(st.b), b: total, reason: 'settling time' });
+      if (toSec(st.b) < total - 1) out.push({ a: toSec(st.b), b: total, reason: 'end-cut' });
     }
     for (const f of r.flatSpans || []) if (f && f.t1 > f.t0) out.push({ a: toSec(f.t0 * r.fs), b: toSec(f.t1 * r.fs), reason: 'flat trace' });
     for (let k = 1; k < t.length; k++) if (t[k] - t[k - 1] > HOLE_SEC) out.push({ a: t[k - 1], b: t[k], reason: 'no beat found' });
@@ -97,14 +99,44 @@
     return { out, low };
   }
 
+  /** The analysis cuts the start and the end of a long recording. A stretch with no beat that lies in such a
+      cut takes the cut as its cause, and only the rest is a stretch where no beat was found. Beside a cut,
+      a rest shorter than HOLE_SEC is the time to the nearest beat and no hole. */
+  function causes(list, r) {
+    const st = r.settle;
+    if (!st || !st.applied || !fin(st.startSec) || !fin(st.endSec)) return list;
+    const out = [];
+    for (const g of list) {
+      if (g.reason !== 'dropout') {
+        out.push(g);
+        continue;
+      }
+      let a = g.a < st.startSec ? Math.min(g.b, st.startSec) : g.a,
+        b = g.b > st.endSec ? Math.max(g.a, st.endSec) : g.b;
+      if (a > g.a && g.b - a < HOLE_SEC) a = g.b;
+      if (b < g.b && b - g.a < HOLE_SEC) b = g.a;
+      if (a > g.a) out.push({ a: g.a, b: a, reason: 'settling-edge' });
+      if (b > a) out.push({ a, b, reason: 'dropout' });
+      if (g.b > Math.max(a, b)) out.push({ a: Math.max(a, b), b: g.b, reason: 'end-cut' });
+    }
+    return out;
+  }
+  /** The stretches with no heart rate that the analysis names, each with its cause. */
+  const hrGaps = (r) =>
+    causes(
+      ((r.cvhr && r.cvhr.hrAbsent) || []).map((g) => ({ a: g.from, b: g.to + 1, reason: g.reason })),
+      r
+    );
+
   // ── lanes ────────────────────────────────────────────────────────────────
   const at = (list, sec) => list.find((s) => sec >= s.a && sec < s.b) || null;
   /** A lane of 5-minute windows. The value belongs to the whole window, so the line is a step. */
-  function epochLane(r, total, key, digits) {
+  function epochLane(r, total, key, digits, scale) {
     const blocks = (r.epochs || []).filter((e) => fin(e[key])).map((e) => ({ a: e.tMin * 60, b: Math.min(total, e.tMin * 60 + EPOCH_SEC), y: e[key] }));
     return {
       kind: 'step',
       blocks,
+      scale,
       absent: epochGaps(r, total, key),
       value: (sec) => {
         const b = at(blocks, sec);
@@ -118,7 +150,7 @@
     if (!s.some(fin)) return epochLane(r, total, 'hr', 0);
     /* The analysis names the cause of each absent second, so this lane does not guess it. */
     const cause = [];
-    for (const g of r.cvhr.hrAbsent || []) for (let i = g.from; i <= g.to; i++) cause[i] = g.reason;
+    for (const g of hrGaps(r)) for (let i = Math.floor(g.a); i < g.b; i++) cause[i] = g.reason;
     const absent = [];
     for (let i = 0; i < s.length; i++) {
       if (fin(s[i])) continue;
@@ -126,7 +158,7 @@
       if (last && last.b === i && last.reason === cause[i]) last.b = i + 1;
       else absent.push({ a: i, b: i + 1, reason: cause[i] });
     }
-    if (total - s.length > 1) absent.push({ a: s.length, b: total, reason: 'dropout' });
+    if (total - s.length > 1) absent.push(...causes([{ a: s.length, b: total, reason: 'dropout' }], r));
     return { kind: 'line', series: s, absent, value: (sec) => (fin(s[Math.floor(sec)]) ? s[Math.floor(sec)].toFixed(0) : null) };
   }
   const STAGE = { wake: 'Wake', rem: 'REM', light: 'Light', deep: 'Deep' };
@@ -151,7 +183,9 @@
         if (last && last.b === a && last.s === s && last.reason === (s ? undefined : reason)) last.b = b;
         else list.push(s ? { a, b, s } : { a, b, s, reason });
       });
-    const none = r.ambulatory ? 'no sleep estimate for a recording made in motion' : r.stagesReason || 'no sleep estimate for this recording';
+    const none = r.ambulatory
+      ? 'no sleep estimate for a recording made in motion'
+      : r.stagesReason || (r.longRec ? 'no sleep estimate for this recording' : 'the recording is too short for a sleep estimate');
     return {
       kind: 'stage',
       blocks,
@@ -162,25 +196,46 @@
       }
     };
   }
-  /* About this time only: the search also skips the seconds close to a dropout, and the result does not name them. */
+  /* About this time only. A second that the search left out is hatched, so it does not read as "no surge". */
   const NO_SURGE = 'no surge marked here';
+  /** The app shows surges for a long recording that was not made in motion. Each part of this file asks here. */
+  const surges = (r) => !!(r.longRec && !r.ambulatory && r.cvhr);
+  /** The seconds that the surge search left out, each with its cause. A span ends at the end of the night,
+      and the time after the last beat is left out too. */
+  function skipped(r, total) {
+    if (!surges(r)) return [];
+    const c = r.cvhr;
+    const out = (c.skipped || []).map((g) => ({ a: g.from, b: Math.min(total, g.to + 1), reason: g.reason })).filter((g) => g.b > g.a);
+    const end = Math.max((c.hrSeries || []).length, ...out.map((g) => g.b));
+    if (end > 0 && total - end > 1) out.push(...causes([{ a: end, b: total, reason: 'dropout' }], r));
+    return out;
+  }
+  /** True when the search ran and gave a result. */
+  const searched = (r) => surges(r) && (r.cvhr.index != null || (r.cvhr.events || []).length > 0);
   function surgeLane(r, total) {
     const c = r.cvhr || {},
-      ev = (c.events || []).filter((e) => fin(e.sec));
-    const known = c.index != null || ev.length > 0;
-    /* The search uses the seconds with replaced beats, so only a dropout is hatched here. */
-    const none = r.ambulatory ? 'no surge search for a recording made in motion' : c.reason || 'the recording is too short for the surge search';
-    const absent = known ? hrLane(r, total).absent.filter((g) => g.reason === 'dropout') : [{ a: 0, b: total, reason: none }];
+      ev = surges(r) ? (c.events || []).filter((e) => fin(e.sec)) : [];
+    const known = searched(r);
+    const none = r.ambulatory
+      ? 'no surge search for a recording made in motion'
+      : (r.longRec && c.reason) || (r.longRec ? 'left out of the analysis' : 'the recording is too short for the surge search');
+    const absent = known ? skipped(r, total) : [{ a: 0, b: total, reason: none }];
     return {
       kind: 'tick',
       events: ev,
       absent,
       value: (sec) => {
-        if (at(absent, sec)) return null;
         /* `sec` is the slow point of a cycle, and the fast point follows inside one period. */
-        return ev.some((e) => sec >= e.sec && sec <= e.sec + (e.periodSec || 1)) ? 'surge' : NO_SURGE;
+        if (ev.some((e) => sec >= e.sec && sec <= e.sec + (e.periodSec || 1))) return 'surge';
+        return at(absent, sec) ? null : NO_SURGE;
       }
     };
+  }
+  /** The phase lock of heart rate and breath in each 5-minute window. Its scale is always 0 to 1. */
+  function lockLane(r, total) {
+    const plv = new Map(((r.crc && r.crc.epochCRC) || []).map((e) => [e.tMin, e.plv]));
+    const epochs = (r.epochs || []).map((e) => ({ tMin: e.tMin, plv: plv.get(e.tMin) }));
+    return epochLane({ epochs, epochsRefused: r.epochsRefused }, total, 'plv', 2, { lo: 0, hi: 1, cut: false });
   }
   function signalLane(r, total, toSec) {
     const s = signalSpans(r, total, toSec);
@@ -190,7 +245,7 @@
       absent: s.out,
       value: (sec) => {
         const g = at(s.out, sec);
-        if (g) return g.reason;
+        if (g) return WORDS[g.reason] || g.reason;
         return at(s.low, sec) ? 'low quality' : 'beats found';
       }
     };
@@ -217,10 +272,13 @@
     { id: 'lfhf', name: 'LF/HF', unit: '', ev: 'LF/HF', to: 'hvTrendCard', col: 'purple', h: 64, more: true, make: (r, t) => epochLane(r, t, 'lfhf', 2) },
     { id: 'resp', name: 'Breathing', unit: '/min', ev: 'Resp rate', to: 'crcCard', col: 'blue', h: 54, make: (r, t) => epochLane(r, t, 'resp', 1), note: 'from the ECG' },
     { id: 'stage', name: 'Sleep estimate', unit: '', ev: 'built-in stage network', to: 'hypnoCard', h: 62, make: stageLane, note: 'from heart rate' },
-    { id: 'surge', name: 'Heart-rate surges', unit: '', ev: 'CVHR events', to: 'cvhrCard', col: 'purple', h: 34, make: surgeLane },
+    { id: 'surge', name: 'Heart-rate surges', unit: '', ev: 'CVHR events', to: 'cvhrCard', col: 'surge', h: 34, make: surgeLane },
     { id: 'posture', name: 'Body position', unit: '', ev: 'Body position', to: 'accCard', h: 34, more: true, make: postureLane },
     { id: 'signal', name: 'Signal', unit: '', ev: 'Mean SQI', to: 'qualitySection', h: 26, make: signalLane }
   ];
+
+  /* Lanes of other pages. The list above is the timeline of the Whole Night page. */
+  const LOCK = { id: 'lock', name: 'Phase lock', unit: '', ev: 'CRC PLV', to: 'crcCard', col: 'blue', h: 54, make: lockLane, note: 'heart rate and breath' };
 
   // ── drawing ──────────────────────────────────────────────────────────────
   const pct = (f) => (f * 100).toFixed(3) + '%';
@@ -249,9 +307,14 @@
     const pad = (hi - lo) * 0.08 || 1;
     return { lo: Math.max(0, lo - pad), hi: hi + pad, cut: top != null };
   }
+  /** A lane with values but no scale of its own takes the range of its values. */
+  function scaleOf(lane) {
+    const own = range(lane.kind === 'step' ? lane.blocks.map((b) => b.y) : lane.series);
+    return own && lane.scale ? lane.scale : own;
+  }
   function curve(lane, v) {
     const step = lane.kind === 'step';
-    const R = range(step ? lane.blocks.map((b) => b.y) : lane.series);
+    const R = scaleOf(lane);
     if (!R) return '';
     const x = (s) => ((s - v.a) / (v.b - v.a)) * 1000,
       y = (q) => 100 - ((Math.min(q, R.hi) - R.lo) / (R.hi - R.lo)) * 100;
@@ -299,9 +362,9 @@
   function axis(lane) {
     if (lane.kind === 'stage') return lane.blocks.length ? ROWS.map((s, i) => `<span style="top:${3 + i * 24}%">${s}</span>`).join('') : '';
     if (lane.kind !== 'step' && lane.kind !== 'line') return '';
-    const R = range(lane.kind === 'step' ? lane.blocks.map((b) => b.y) : lane.series);
+    const R = scaleOf(lane);
     if (!R) return '';
-    const lab = (q) => q.toFixed(R.hi - R.lo < 4 ? 1 : 0);
+    const lab = (q) => q.toFixed(R.hi - R.lo < 4 && !lane.scale ? 1 : 0);
     return `<span class="t">${lab(R.hi)}${R.cut ? '+' : ''}</span><span class="b">${lab(R.lo)}</span>`;
   }
   function bars(list, v, cls, top, height) {
@@ -367,7 +430,7 @@
   }
 
   // ── the block on the page ────────────────────────────────────────────────
-  const S = { scope: null, r: null, total: 0, sec: 0, span: null, view: null, lanes: [], extra: new Set(), key: '' };
+  const S = { scope: null, r: null, total: 0, sec: 0, span: null, view: null, lanes: [], second: null, extra: new Set(), key: '' };
   const SPANS = [
     [null, 'Night'],
     [3600, '1 h'],
@@ -387,6 +450,20 @@
       toSec = (n) => sampleToSec(n, S.scope.times, S.scope.peakSamp, S.scope.fs);
     S.lanes = LANES.filter((l) => !l.more || S.extra.has(l.id)).map((l) => ({ def: l, data: l.make(r, S.total, toSec) }));
   }
+  /** The rows of a chart with its line and its time axis. `id` starts the name of each part, so two charts can stand on one page. */
+  function body(id, r, lanes, v) {
+    return (
+      `<div class="tl-body" id="${id}Body"><div class="tl-cur" aria-hidden="true"><b id="${id}Tag"></b></div>` +
+      lanes
+        .map(
+          ({ def, data }) =>
+            `<div class="tl-row" data-lane="${def.id}" style="--h:${def.h}px"><a class="tl-name" href="#${def.to}"><span>${def.name} ${badge(def.ev)}${def.note ? ` <small>${def.note}</small>` : ''}</span>` +
+            `<span class="tl-v" id="${id}v-${def.id}"></span></a><div class="tl-y" aria-hidden="true">${axis(data)}</div><div class="tl-plot${def.col ? ' c-' + def.col : ''}">${plot(data, v)}${hatches(data.absent, v)}</div></div>`
+        )
+        .join('') +
+      `<div class="tl-row tl-rule"><span class="tl-name">Time</span><div class="tl-y"></div><div class="tl-plot" id="${id}Rule" role="slider" tabindex="0" aria-label="Selected time">${ruler(r, v)}</div></div></div>`
+    );
+  }
   function draw() {
     const el = $('nightTl'),
       v = S.view;
@@ -401,44 +478,55 @@
       `<div class="tl-tools"><span class="tl-g"><button type="button" class="tl-b" id="tlPrev">◂ Event</button><button type="button" class="tl-b" id="tlNext">Event ▸</button></span>` +
       `<span class="tl-g" role="group" aria-label="Time span">${spans}</span>` +
       `<details class="tl-add"${open ? ' open' : ''}><summary class="tl-b">+ Add a lane</summary><div>${add}</div></details></div></div>` +
-      `<div class="tl-body" id="tlBody"><div class="tl-cur" aria-hidden="true"><b id="tlTag"></b></div>` +
-      S.lanes
-        .map(
-          ({ def, data }) =>
-            `<div class="tl-row" data-lane="${def.id}" style="--h:${def.h}px"><a class="tl-name" href="#${def.to}"><span>${def.name} ${badge(def.ev)}${def.note ? ` <small>${def.note}</small>` : ''}</span>` +
-            `<span class="tl-v" id="tlv-${def.id}"></span></a><div class="tl-y" aria-hidden="true">${axis(data)}</div><div class="tl-plot${def.col ? ' c-' + def.col : ''}">${plot(data, v)}${hatches(data.absent, v)}</div></div>`
-        )
-        .join('') +
-      `<div class="tl-row tl-rule"><span class="tl-name">Time</span><div class="tl-y"></div><div class="tl-plot" id="tlRule" role="slider" tabindex="0" aria-label="Selected time">${ruler(S.r, v)}</div></div></div>` +
+      body('tl', S.r, S.lanes, v) +
       `<div class="tl-foot"><span><i class="tl-hatch key"></i>left out of the analysis</span><span><i class="tl-bar low key"></i>beats of low quality</span>${S.lanes.some(({ data }) => axis(data).indexOf('+</span>') > 0) ? '<span>+ the line is cut at the top</span>' : ''}</div>`;
     el.innerHTML = block;
     bind(el);
     cursor();
   }
-  function cursor() {
-    const v = S.view,
-      body = $('tlBody');
-    if (!v || !body) return;
-    body.style.setProperty('--f', ((S.sec - v.a) / (v.b - v.a)).toFixed(5));
+  /** Puts the line and the values of one chart at the selected time. */
+  function point(id, lanes, v) {
+    const host = $(id + 'Body');
+    if (!v || !host) return;
+    host.style.setProperty('--f', ((S.sec - v.a) / (v.b - v.a)).toFixed(5));
+    /* A span leaves out its own end, so a line at the end of the night reads the second before it. */
+    const sec = Math.max(0, Math.min(S.sec, S.total - 1));
     const now = clock(S.r, S.sec, true);
-    $('tlTag').textContent = now;
-    for (const { def, data } of S.lanes) {
-      const val = data.value(S.sec),
-        gap = val == null ? at(data.absent, S.sec) : null;
+    $(id + 'Tag').textContent = now;
+    for (const { def, data } of lanes) {
+      const val = data.value(sec),
+        gap = val == null ? at(data.absent, sec) : null;
       const value = val == null ? `—<small>${why(gap && gap.reason)}</small>` : `<b${val === NO_SURGE ? ' class="none"' : ''}>${esc(val)}</b>${def.unit ? `<small>${def.unit}</small>` : ''}`;
-      $('tlv-' + def.id).innerHTML = value;
+      $(id + 'v-' + def.id).innerHTML = value;
     }
-    const rule = $('tlRule');
+    const rule = $(id + 'Rule');
     rule.setAttribute('aria-valuemin', '0');
     rule.setAttribute('aria-valuemax', String(Math.round(S.total)));
     rule.setAttribute('aria-valuenow', String(Math.round(S.sec)));
     rule.setAttribute('aria-valuetext', now);
+  }
+  function cursor() {
+    if (!S.view || !$('tlBody')) return;
+    point('tl', S.lanes, S.view);
+    if (S.second) point(S.second.id, S.second.lanes, S.second.view);
     const chip = $('tlChip');
     if (chip) {
       chip.hidden = false;
-      chip.querySelector('b').textContent = now;
+      chip.querySelector('b').textContent = clock(S.r, S.sec, true);
     }
     marks();
+  }
+  /** A chart of the whole night for another page, with the same line. `ids` names its lanes in their order. */
+  function second(id, ids) {
+    const all = LANES.concat(LOCK),
+      lanes = ids.map((k) => all.find((l) => l.id === k)).map((def) => ({ def, data: def.make(S.r, S.total, () => 0) }));
+    S.second = { id, lanes, view: { a: 0, b: S.total } };
+    return body(id, S.r, lanes, S.second.view);
+  }
+  function bindSecond() {
+    if (!S.second) return;
+    move(S.second.id, () => S.second.view, false);
+    cursor();
   }
 
   /* The other pages keep the time: a line at the selected time on each chart that has a night axis.
@@ -533,42 +621,46 @@
         const again = el.querySelector(`[data-lane-add="${c.dataset.laneAdd}"]`);
         if (again) again.focus();
       };
-    const rule = $('tlRule'),
-      body = $('tlBody');
+    move('tl', () => S.view, true);
+  }
+  /** The pointer and the keys that move the line of one chart. `open` makes a click also open the page of the lane. */
+  function move(id, view, open) {
+    const rule = $(id + 'Rule'),
+      host = $(id + 'Body');
     const secAt = (e) => {
       const q = rule.getBoundingClientRect();
-      return S.view.a + Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)) * (S.view.b - S.view.a);
+      return view().a + Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)) * (view().b - view().a);
     };
     let down = null;
-    body.onpointerdown = (e) => {
+    host.onpointerdown = (e) => {
       const p = e.target.closest('.tl-plot');
       if (!p || e.button) return;
       down = { x: e.clientX, moved: false, row: p.parentElement };
-      body.setPointerCapture(e.pointerId);
+      host.setPointerCapture(e.pointerId);
     };
-    body.onpointermove = (e) => {
+    host.onpointermove = (e) => {
       if (!down) return;
       if (Math.abs(e.clientX - down.x) > 3) down.moved = true;
       if (down.moved) setTime(secAt(e));
     };
-    body.onpointerup = (e) => {
+    host.onpointerup = (e) => {
       if (!down) return;
       const d = down;
       down = null;
       setTime(secAt(e));
       const a = d.row.querySelector('a.tl-name');
-      if (!d.moved && a) a.click();
+      if (open && !d.moved && a) a.click();
     };
-    body.onpointercancel = () => {
+    host.onpointercancel = () => {
       down = null;
     };
     rule.onkeydown = (e) => {
-      const w = S.view.b - S.view.a;
+      const w = view().b - view().a;
       const to = { ArrowLeft: S.sec - w / 100, ArrowRight: S.sec + w / 100, PageUp: S.sec + w / 10, PageDown: S.sec - w / 10, Home: 0, End: S.total }[e.key];
       if (to == null) return;
       e.preventDefault();
       setTime(to);
-      $('tlRule').focus();
+      $(id + 'Rule').focus();
     };
   }
 
@@ -582,7 +674,7 @@
     };
     add(m.nPVC, 'PVC', 'PVCs', 'PVCs (V)', 'morphSection');
     add(m.nPAC, 'PAC', 'PACs', 'PACs (S)', 'morphSection');
-    add(((r.cvhr && r.cvhr.events) || []).length, 'heart-rate surge', 'heart-rate surges', 'CVHR events', 'cvhrCard');
+    add(surges(r) ? (r.cvhr.events || []).length : 0, 'heart-rate surge', 'heart-rate surges', 'CVHR events', 'cvhrCard');
     add((r.epochsRefused || []).length, '5-minute window left out', '5-minute windows left out', 'Beat coverage', 'qualitySection');
     add((r.flatSpans || []).length, 'stretch with a flat trace', 'stretches with a flat trace', 'Beat coverage', 'qualitySection');
     return out.length ? `<h3>Counts of this night</h3><ul>${out.join('')}</ul>` : '';
@@ -596,6 +688,7 @@
     S.scope = scope;
     S.r = r;
     S.total = window.ECGUI.recordedSec(scope);
+    S.second = null;
     const key = [r.t0Ms, scope.N, scope.fs].join('|');
     /* The same recording comes again when a second sensor file is added: the line keeps its place. */
     if (key !== S.key) {
@@ -609,9 +702,10 @@
     setView();
     draw();
     setTime(S.sec);
+    if (window.ECGSleep) window.ECGSleep.render(scope);
   }
 
   if (typeof MutationObserver === 'function' && document.body) new MutationObserver(() => S.r && marks()).observe(document.body, { attributes: true, attributeFilter: ['data-dx'] });
 
-  window.ECGNight = { render, scopeMoved, setTime, time: () => S.sec, sampleToSec, gaps, epochGaps, signalSpans, notes, LANES };
+  window.ECGNight = { render, scopeMoved, setTime, time: () => S.sec, sampleToSec, gaps, epochGaps, signalSpans, notes, skipped, searched, hrGaps, why, second, bindSecond, LANES };
 })();
