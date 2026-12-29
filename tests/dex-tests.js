@@ -215851,6 +215851,51 @@
       var blind = shell.replace(" || n.matches('canvas')", '');
       T.ok('9 · PLANT · a shell that wants a child in the canvas is found', blind !== shell && canvasPage(blind, 1) === 'empty: other');
       T.ok('6 · an absent value takes no unit', P.tile('x', 'n', 'l', '—', 'ms', 'why', '').indexOf('<small>') < 0 && P.tile('x', 'n', 'l', '5', 'ms', '', '').indexOf('<small>ms</small>') > 0);
+      /* 10 · The hour lines stand behind the traces, at each time of the ruler. A long lane note goes below the plot. */
+      function layout(code) {
+        var w = { DexParts: P, evBadge: (l) => '[' + l + ']' };
+        new Function('window', 'document', code)(w, { getElementById: () => null, body: null });
+        var defs = [
+          { id: 'a', name: 'Oxygen', unit: '%', ev: 'SpO2', h: 40, note: 'from the finger' },
+          { id: 'b', name: 'Drops', unit: '', ev: 'Drops', h: 30, note: 'from the finger sensor, without the first minute' }
+        ];
+        var TL = w.DexTimeline.create({ el: 'none', id: 'tl', lanes: defs, lane: () => ({ kind: 'tick', events: [], absent: [], value: () => null }) });
+        TL.open({ key: 'a', total: 7 * 3600, t0Ms: Date.UTC(2026, 0, 1, 22, 0, 0), sec: 12 });
+        var html = TL.second('x', defs),
+          grid = html.indexOf('class="tl-grid" aria-hidden="true"'),
+          rows = html.split('class="tl-row"'),
+          foot = html.split('class="tl-foot"');
+        return {
+          lines: (
+            (
+              html
+                .slice(grid)
+                .split('</div>')[0]
+                .match(/left:[\d.]+%/g) || []
+            ).join() || 'none'
+          ).replace(/left:/g, ''),
+          behind: grid > 0 && grid < html.indexOf('class="tl-row"'),
+          short: /<small>from the finger<\/small>/.test(rows[1] || ''),
+          long: /without the first minute/.test(rows[2].split('class="tl-foot"')[0]),
+          foot: (foot[1] || '').replace(/^>|<[^>]*>/g, '')
+        };
+      }
+      var LAYOUT = {
+        lines: '14.286%,28.571%,42.857%,57.143%,71.429%,85.714%',
+        behind: true,
+        short: true,
+        long: false,
+        foot: 'Drops: from the finger sensor, without the first minute'
+      };
+      T.eq('10 · one line stands at each inner hour before the lanes, and only the long note goes below the plot', JSON.stringify(layout(src)), JSON.stringify(LAYOUT));
+      [
+        ['a time line with no hour lines', '${grid(S.t0Ms, v)}', '', 'lines'],
+        ['a long note in the label column', 'def.note && !longNote(def)', 'def.note', 'long'],
+        ['a long note that is lost', '.filter((l) => longNote(l.def))', '.filter(() => false)', 'foot']
+      ].forEach(function (p) {
+        var bad = src.replace(p[1], p[2]);
+        T.ok('10 · PLANT · ' + p[0] + ' is found', bad !== src && JSON.stringify(layout(bad)[p[3]]) !== JSON.stringify(LAYOUT[p[3]]), bad === src ? 'no such text' : JSON.stringify(layout(bad)));
+      });
     });
 
     /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is

@@ -233,18 +233,36 @@
     );
   }
   const TICKS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600, 7200];
-  function ruler(t0Ms, v) {
+  /** The times that the ruler names, each with its place `f` from 0 to 1. A faint line runs down from each of them. */
+  function ticks(t0Ms, v) {
     const span = v.b - v.a,
       step = TICKS.find((s) => span / s <= 9) || 14400;
     const off = t0Ms != null ? (t0Ms / 1000) % 86400 : 0;
-    let h = '';
+    const out = [];
     for (let k = Math.ceil((v.a + off) / step); k * step - off <= v.b; k++) {
       const s = k * step - off;
-      const f = (s - v.a) / span;
-      if (f > 0.07 && f < 0.93) h += `<span style="left:${pct(f)}">${clock(t0Ms, s, step < 60)}</span>`; // no label cut at an end
+      out.push({ f: (s - v.a) / span, text: clock(t0Ms, s, step < 60) });
     }
+    return out;
+  }
+  function ruler(t0Ms, v) {
+    let h = '';
+    for (const t of ticks(t0Ms, v)) if (t.f > 0.07 && t.f < 0.93) h += `<span style="left:${pct(t.f)}">${t.text}</span>`; // no label cut at an end
     return h;
   }
+  function grid(t0Ms, v) {
+    let h = '';
+    for (const t of ticks(t0Ms, v)) if (t.f > 0 && t.f < 1) h += `<i style="left:${pct(t.f)}"></i>`;
+    return `<div class="tl-grid" aria-hidden="true">${h}</div>`;
+  }
+  /* A note of more than NOTE letters makes a third line in the label column, so it stands below the plot with the name of its lane. */
+  const NOTE = 22;
+  const longNote = (def) => (def.note || '').length > NOTE;
+  const noteList = (lanes) =>
+    lanes
+      .filter((l) => longNote(l.def))
+      .map((l) => `<span>${l.def.name}: ${l.def.note}</span>`)
+      .join('');
 
   /** The row of counts above the time line. A count of zero or no count gives no entry. The row grades nothing. */
   function counts(title, list) {
@@ -274,11 +292,11 @@
     /** The rows of a chart with its line and its time axis. `chart` starts the name of each part, so two charts can stand on one page. */
     function body(chart, lanes, v) {
       return (
-        `<div class="tl-body" id="${chart}Body"><div class="tl-cur" aria-hidden="true"><b id="${chart}Tag"></b></div>` +
+        `<div class="tl-body" id="${chart}Body"><div class="tl-cur" aria-hidden="true"><b id="${chart}Tag"></b></div>${grid(S.t0Ms, v)}` +
         lanes
           .map(
             ({ def, data }) =>
-              `<div class="tl-row" data-lane="${def.id}" style="--h:${def.h}px"><a class="tl-name"${def.to ? ` href="#${def.to}"` : ''}><span>${def.name} ${badge(def.ev)}${def.note ? ` <small>${def.note}</small>` : ''}</span>` +
+              `<div class="tl-row" data-lane="${def.id}" style="--h:${def.h}px"><a class="tl-name"${def.to ? ` href="#${def.to}"` : ''}><span>${def.name} ${badge(def.ev)}${def.note && !longNote(def) ? ` <small>${def.note}</small>` : ''}</span>` +
               `<span class="tl-v" id="${chart}v-${def.id}"></span></a><div class="tl-y" aria-hidden="true">${axis(data)}</div><div class="tl-plot${def.col ? ' c-' + def.col : ''}" role="img" aria-label="${esc(def.name)} over time">${plot(data, v)}${hatches(data.absent, v, why, head)}</div></div>`
           )
           .join('') +
@@ -302,7 +320,7 @@
         (add ? `<details class="tl-add"${wasOpen ? ' open' : ''}><summary class="tl-b">+ Add a lane</summary><div>${add}</div></details>` : '') +
         '</div></div>' +
         body(id, S.lanes, v) +
-        `<div class="tl-foot"><span><i class="tl-hatch key"></i>${absentText}</span>${opts.key || ''}${S.lanes.some(({ data }) => axis(data).indexOf('+</span>') > 0) ? '<span>+ the line is cut at the top</span>' : ''}${S.lanes.some(({ data }) => axis(data).indexOf('&lt;') > 0) ? '<span>&lt; the line is cut at the bottom</span>' : ''}</div>`;
+        `<div class="tl-foot"><span><i class="tl-hatch key"></i>${absentText}</span>${opts.key || ''}${noteList(S.lanes)}${S.lanes.some(({ data }) => axis(data).indexOf('+</span>') > 0) ? '<span>+ the line is cut at the top</span>' : ''}${S.lanes.some(({ data }) => axis(data).indexOf('&lt;') > 0) ? '<span>&lt; the line is cut at the bottom</span>' : ''}</div>`;
       el.innerHTML = block;
       bind(el);
       cursor();
@@ -345,7 +363,8 @@
     /** A chart of the whole recording for another page, with the same line. `lanes` are its lanes in order. */
     function second(chart, lanes) {
       S.second = { id: chart, lanes: lanes.map((def) => ({ def, data: opts.lane(def) })), view: { a: 0, b: S.total } };
-      return body(chart, S.second.lanes, S.second.view);
+      const notes = noteList(S.second.lanes);
+      return body(chart, S.second.lanes, S.second.view) + (notes ? `<div class="tl-foot">${notes}</div>` : '');
     }
     function bindSecond() {
       if (!S.second) return;

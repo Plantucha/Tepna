@@ -458,7 +458,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="dx-head">
         <h2 class="topbar-title" id="dxTitle" tabindex="-1">ECGDex</h2>
         <p class="page-sub no-data-only">Raw ECG (130 Hz µV) → R-peaks → HRV · CVHR · sleep staging. One signal, computed on this device.</p>
-        <p class="page-sub ov-only"><span class="dx-when" id="ovNight">—</span><span class="dx-when" id="ovRange">—</span></p>
+        <p class="page-sub ov-only"><span class="dx-when" id="ovNight">—</span><span class="dx-when" id="ovRange">—</span><span class="dx-cover" id="ovCover"></span></p>
       </div>
       <div class="topbar-actions">
         <div class="dx-depth"><span>Detail</span><div id="modeBar"></div></div>
@@ -504,7 +504,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="card" id="nightTl" data-view="night"></div>
       <div id="nightNotes" class="tl-counts" data-view="night"></div>
       <div class="ov-main" data-view="night beats">
-      <div class="scope-card" id="scopeCard">
+      <div class="scope-card dx-follow" id="scopeCard">
         <div class="scope-head">
           <div class="scope-title" title="Raw ECG, drawn from a min/max envelope pyramid"><span class="dot"></span>ECG Signal <span class="scope-scale">grid <b id="scopeGridNote">—</b></span></div>
           <div class="scope-readout" id="scopeReadout"></div>

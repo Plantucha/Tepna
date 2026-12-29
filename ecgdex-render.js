@@ -1159,7 +1159,7 @@ window.evBadge = evBadge;
     const stats = `<div class="card ov-panel" data-view="night beats"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
 
     const verEl = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.version-badge') : null;
-    const dur = Number.isFinite(r.durSec) ? (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : Math.round(r.durSec / 60) + ' min') : 'duration unmeasured';
+    const dur = analysedText(r) || 'duration unmeasured';
     const rate = Math.round(r.fs * 100) / 100 + ' Hz' + (r.fsSource === 'assumed' ? ' (assumed)' : '');
     const prov =
       `<div class="card ov-panel" data-view="night quality"><div class="card-h">${ovIcon('file')}Evidence and provenance${more('slTbl', 'Full metrics')}</div>` +
@@ -1183,6 +1183,8 @@ window.evBadge = evBadge;
     const tail = n && Number.isFinite(scope.times[n - 1]) ? scope.times[n - 1] + (scope.N - scope.peakSamp[n - 1]) / scope.fs : null;
     return tail != null ? tail : scope.N / scope.fs;
   }
+  /** The analysed time as the page prints it, or '' when the engine measured none. */
+  const analysedText = (r) => (Number.isFinite(r.durSec) ? (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : Math.round(r.durSec / 60) + ' min') : '');
   function renderOverview(scope) {
     const r = scope.data,
       tiles = ovEl('ovTiles'),
@@ -1199,6 +1201,8 @@ window.evBadge = evBadge;
     if (global.ECGNight) global.ECGNight.render(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
+    const cover = ovEl('ovCover');
+    if (cover) cover.textContent = analysedText(r) ? analysedText(r) + ' analysed' : '';
     if (!night || !range) return;
     if (r.t0Ms == null) {
       night.textContent = 'No date in the file';
