@@ -216791,6 +216791,65 @@
       );
       T.ok('2 · the script opens all pages before print and returns after it', /'beforeprint'[\s\S]{0,200}dataset\.dx = 'all'/.test(js) && /'afterprint'[\s\S]{0,200}show\(/.test(js));
 
+      /* 2 · A dark page prints light and is dark again after it, together with the print code of the app. The order of
+         the events is the order of Chromium: `beforeprint`, the media query, `afterprint`, the media query. The
+         listeners of a window run in the order of the scripts there, also with `capture`. */
+      var appPrint = (/\(function \(\) \{\n {2}if \(window\.__dexPrintWired\)[\s\S]*?\n\}\)\(\);/.exec((env.sources || {})['ecgdex-app.js'] || '') || [])[0] || '';
+      var ownPrint = (/ {2}let dark = !body[\s\S]*?(?=\n {2}window\.addEventListener\('beforeprint', \(\) => \{\n {4}if)/.exec(js) || [])[0] || '';
+      function theme(own, start, appFirst) {
+        var light = start === 'light',
+          list = [],
+          media = [],
+          watch = [],
+          timers = [],
+          seen = [];
+        var put = (v) => {
+          if (light !== v) {
+            light = v;
+            watch.forEach((f) => f());
+          }
+        };
+        var bodyEl = { classList: { contains: () => light, add: () => put(true), remove: () => put(false) } };
+        var w = { addEventListener: (k, f) => list.push([k, f]), matchMedia: () => ({ addEventListener: (k, f) => media.push(f) }) };
+        var d = { body: bodyEl, head: { appendChild: () => {} }, createElement: () => ({}) };
+        function Watch(f) {
+          this.observe = () => watch.push(f);
+        }
+        var parts = [() => new Function('window', 'body', 'MutationObserver', 'setTimeout', own)(w, bodyEl, Watch, (f) => timers.push(f)), () => new Function('window', 'document', appPrint)(w, d)];
+        if (appFirst) parts.reverse();
+        parts.forEach((f) => f());
+        var fire = (k, on) => {
+          list.filter((l) => l[0] === k).forEach((l) => l[1]());
+          media.forEach((f) => f({ matches: on }));
+          timers.splice(0).forEach((f) => f());
+          seen.push(light ? 'light' : 'dark');
+        };
+        for (var i = 0; i < 2; i++) {
+          fire('beforeprint', true);
+          fire('afterprint', false);
+        }
+        put(!light); // the user changes the theme, and prints again
+        timers.splice(0).forEach((f) => f());
+        fire('beforeprint', true);
+        fire('afterprint', false);
+        return seen.join(' ');
+      }
+      var DARK = 'light dark light dark light light',
+        LIGHT = 'light light light light light dark';
+      T.ok('2 · CONTROL · the print code of the app and of the shared look are both read', appPrint.length > 500 && ownPrint.length > 300);
+      T.eq('2 · a dark page prints light and is dark again, before and after the script of the app', [theme(ownPrint, 'dark', false), theme(ownPrint, 'dark', true)], [DARK, DARK]);
+      T.eq('2 · a light page stays light, and a change of the theme counts', [theme(ownPrint, 'light', false), theme(ownPrint, 'light', true)], [LIGHT, LIGHT]);
+      T.ok('2 · CONTROL · the app alone leaves a dark page light', theme('', 'dark', false).indexOf('light light') === 0);
+      [
+        ['a theme that is read between two listeners', 'if (!paper) dark', 'dark'],
+        ['a print that keeps the light theme', "if (dark) body.classList.remove('light');", ''],
+        ['a print that makes a light page dark', 'if (dark) body', 'body'],
+        ['a change of the theme that is not seen', 'if (!paper) dark = ', 'if (!paper) ']
+      ].forEach(function (q) {
+        var bad = ownPrint.replace(q[1], q[2]);
+        T.ok('2 · PLANT · ' + q[0] + ' is found', bad !== ownPrint && [theme(bad, 'dark', true), theme(bad, 'light', true)].join() !== [DARK, LIGHT].join());
+      });
+
       /* 2a · The pages of the blocks that stand on more than one page. The rules above accept a block that
          left a page, because its key is still a known one, so the sets are pinned here. */
       var rnd = (env.sources || {})['ecgdex-render.js'] || '';
@@ -217111,7 +217170,12 @@
       T.ok('7b · the sheet gives 11 px, and 12 px on a phone', textRule(sheet));
       T.ok('7b · PLANT · a text rule that also holds on paper is found', !textRule(sheet.replace(/@media screen \{ (main svg\.dx-fit[^}]*\}) \}/, '$1')));
       var paperRule = (css2, js2) => {
-        var pre = (js2.split("addEventListener('beforeprint'")[1] || '').split('addEventListener')[0];
+        var pre = (
+          js2
+            .split("addEventListener('beforeprint'")
+            .slice(1)
+            .find((x) => x.split('addEventListener')[0].indexOf('dx-paper') >= 0) || ''
+        ).split('addEventListener')[0];
         return (
           /body\.dx-paper main svg(?:\.dx-fit)+\[viewBox\] text \{ font-size: calc\(var\(--chart-fs\) \/ var\(--k, 1\)\) !important; \}/.test(css2) &&
           /body\.dx-paper main \{ width: \d+px !important;/.test(css2) &&

@@ -283,6 +283,25 @@
     for (const list of unfolded.splice(0)) list.open = false;
     for (const [text, was] of shownWords.splice(0)) text.data = was;
   }
+  /* Paper is white, so a dark page prints in the light theme and is dark again after it. An app that has its own
+     print code asks for the light theme two times and then forgets that it was dark. The listeners of a window run in
+     the order of the scripts, so this part can come second and find a page that is already light. It keeps the theme
+     of the screen instead: the last one that stood when a timer ran, because no timer runs between two listeners. */
+  let dark = !body.classList.contains('light'),
+    paper = false;
+  new MutationObserver(() => {
+    setTimeout(() => {
+      if (!paper) dark = !body.classList.contains('light');
+    }, 0);
+  }).observe(body, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('beforeprint', () => {
+    paper = true;
+    body.classList.add('light');
+  });
+  window.addEventListener('afterprint', () => {
+    paper = false;
+    if (dark) body.classList.remove('light');
+  });
   window.addEventListener('beforeprint', () => {
     if (body.classList.contains('dx-paper')) return;
     screenPage = page;
