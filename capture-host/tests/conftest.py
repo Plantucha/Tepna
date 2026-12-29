@@ -698,3 +698,4 @@ def _no_link_event_from_another_test():
     if capture is not None and hasattr(capture, "_LINK_EVENTS"):
         capture._LINK_EVENTS.clear()
         capture._LINK_EVENTS_DROPPED.clear()
+        capture._LINK_RADIO.clear()

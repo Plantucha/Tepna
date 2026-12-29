@@ -72,20 +72,22 @@ def _stop_at(last, first=lambda: None):
 
 
 # ── the queue ────────────────────────────────────────────────────────────────────────────────────────
-def test_only_a_CHANGE_of_connected_is_queued():
+def test_only_a_CHANGE_of_connected_is_queued(monkeypatch):
+    monkeypatch.setattr(capture, "ADAPTER", "radio A")
     capture._set("Ring", connected=False)  # never connected: no link ended
     capture._set("Ring", connected=True)
     capture._set("Ring", connected=True, battery=88)
     capture._set("Ring", battery=87)
+    monkeypatch.setattr(capture, "ADAPTER", "radio B")  # the failover comes before the end of the old link
     capture._set("Ring", connected=False)
     capture._set("Ring", connected=False)
     capture._set("Ring", connected=True)
     s = dt.timedelta(seconds=1)
     assert list(capture._LINK_EVENTS) == [
-        (T0 + s, "Ring", True, 1),
-        (T0 + 2 * s, "Ring", False, 1),
-        (T0 + 3 * s, "Ring", True, 2),
-    ]
+        (T0 + s, "Ring", True, 1, "radio A"),
+        (T0 + 2 * s, "Ring", False, 1, "radio A"),
+        (T0 + 3 * s, "Ring", True, 2, "radio B"),
+    ], "a disconnect names the radio that held the link"
 
 
 def test_a_full_queue_counts_each_lost_edge_and_the_journal_says_so_once(monkeypatch, caplog):
@@ -94,8 +96,8 @@ def test_a_full_queue_counts_each_lost_edge_and_the_journal_says_so_once(monkeyp
         capture._set("Ring", connected=connected)
     assert [(e[2], e[3]) for e in capture._LINK_EVENTS] == [(True, 1), (False, 1)], "the oldest edges stay"
     with caplog.at_level("WARNING"):
-        capture._write_link_events(None, {})
-        capture._write_link_events(None, {})
+        capture._write_link_events(None, {}, None)
+        capture._write_link_events(None, {}, None)
     assert [r.getMessage() for r in caplog.records] == [
         "link log: the event queue was full, so these rows are lost: {'Ring': 2}"
     ]
@@ -210,6 +212,13 @@ def test_the_timeline_reads_the_timed_rows_only(tmp_path):
 def test_a_row_torn_before_the_event_column_is_still_read(tmp_path):
     torn = _line(0, 1, -60).rsplit(";", 2)[0]
     assert len(timeline.read_link_samples(_night(tmp_path, [torn]))["AA"]) == 1
+
+
+def test_with_no_open_file_no_edge_waits_for_one(monkeypatch):
+    monkeypatch.setattr(capture, "ADAPTER", "radio B")
+    capture._set("Ring", connected=True)
+    capture._write_link_events(None, {"Ring": "AA"}, None)
+    assert not capture._LINK_EVENTS
 
 
 def test_the_adapter_comparison_does_not_change_with_event_rows(tmp_path):
