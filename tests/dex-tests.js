@@ -77348,6 +77348,115 @@
             JSON.stringify(r6s)
           );
 
+          /* HAT-8 · residue 2026-12-26-the-pairwise-hat-says-no-triple-exists-when-one-does. Each planted σ
+             has an exact answer that the first start of the solver does not reach. */
+          var plant8 = function (w, r, k) {
+            var q = { ab: r[0], ac: r[1], bc: r[2] },
+              v = function (i, j, rho) {
+                return (w[i] * w[i] + w[j] * w[j] - 2 * rho * w[i] * w[j]) * k;
+              };
+            return { v: [v(0, 1, r[0]), v(0, 2, r[1]), v(1, 2, r[2])], rho: q };
+          };
+          var solve8 = function (p) {
+            return S.tchSigmasPairwiseFromVars(p.v[0], p.v[1], p.v[2], p.rho);
+          };
+          [
+            [
+              [2.21, 1.266, 2.995],
+              [0.227, -0.033, 0.151]
+            ],
+            [
+              [1.5, 4, 2],
+              [0.35, -0.1, -0.05]
+            ],
+            [
+              [3, 4, 4],
+              [-0.03, 0.76, 0.22]
+            ]
+          ].forEach(function (c) {
+            [1, 1e-5].forEach(function (k) {
+              var o8 = solve8(plant8(c[0], c[1], k)),
+                u8 = Math.sqrt(k);
+              T.ok(
+                '🔴 HAT-8 · planted σ ' + c[0].join('/') + ' comes back, with the variances times ' + k,
+                o8.ok === true && near(o8.a / u8, c[0][0], 1e-6) && near(o8.b / u8, c[0][1], 1e-6) && near(o8.c / u8, c[0][2], 1e-6),
+                JSON.stringify([o8.ok, o8.a, o8.b, o8.c, o8.reason])
+              );
+            });
+          });
+          var amb8 = solve8(plant8([2.3, 3.9, 3.4], [0.1, 0.6, 0.1], 1));
+          T.eq('HAT-8 · an answer from a later start is refused when a second root exists', JSON.stringify([amb8.ok, (amb8.roots || []).length]), '[false,2]');
+          /* The legs of the second read (#28745). Each row turns red for its own cut in the list of starts. */
+          [
+            { w: [4.6, 0.6, 2.6], r: [0.8, 0, 0], one: true, cut: 'the equal start alone' },
+            { w: [0.8, 4.581, 5.128], r: [-0.657, 0.607, 0.789], cut: 'no scaled first start, no factor 0.25, no second-root search' },
+            { w: [3.046, 3.561, 0.969], r: [0.758, -0.472, 0.722], cut: 'no scaled equal start' },
+            { w: [0.723, 4.662, 0.568], r: [0.726, -0.244, -0.639], cut: 'no factor 4' }
+          ].forEach(function (c) {
+            var got = solve8(plant8(c.w, c.r, 1));
+            if (c.one)
+              T.ok(
+                'HAT-8 · planted σ ' + c.w.join('/') + ' comes back (cut: ' + c.cut + ')',
+                got.ok === true && near(got.a, c.w[0], 1e-6) && near(got.b, c.w[1], 1e-6) && near(got.c, c.w[2], 1e-6),
+                JSON.stringify([got.ok, got.a, got.b, got.c, got.reason])
+              );
+            else T.eq('HAT-8 · planted σ ' + c.w.join('/') + ' has two roots and is refused (cut: ' + c.cut + ')', JSON.stringify([got.ok, (got.roots || []).length]), '[false,2]');
+          });
+          var limits8 = function (w, r, k8) {
+            var q = plant8(w, r, k8 || 1),
+              p = S.tchRhoCrit(q.v[0], q.v[1], q.v[2], q.rho).pairs;
+            return ['ab', 'ac', 'bc']
+              .map(function (k) {
+                return ['down', 'up']
+                  .filter(function (d) {
+                    return p[k] && p[k][d];
+                  })
+                  .map(function (d) {
+                    return k + ' ' + d + ' ' + p[k][d].at.toFixed(3);
+                  })
+                  .join(', ');
+              })
+              .join('; ');
+          };
+          T.eq('HAT-8 · each pair has its one limit (cut: the near start of another sign or another pair)', limits8([1.74, 1.97, 4.69], [0.33, 0.12, -0.08]), 'ab up 0.911; ac up 0.396; bc up 0.056');
+          T.ok(
+            'HAT-8 · the pair ac has its lower limit at 0.018 (cut: no near start)',
+            /ac down 0\.018/.test(limits8([4.115, 1.105, 1.376], [0.342, 0.078, -0.009])),
+            limits8([4.115, 1.105, 1.376], [0.342, 0.078, -0.009])
+          );
+          /* These two rows need variances times 0.01: at a mean variance near 1 the unit of the near start
+             changes nothing. */
+          T.ok(
+            'HAT-8 · the pair bc has no upper limit (cut: the near start in the wrong unit)',
+            /(^|; )bc down [\d.]+$/.test(limits8([1.71, 4.11, 0.93], [0.22, 0.3, 0.14], 0.01)),
+            limits8([1.71, 4.11, 0.93], [0.22, 0.3, 0.14], 0.01)
+          );
+          T.ok(
+            'HAT-8 · the pair ab has its lower limit at 0.148 (cut: the near start is never updated)',
+            /ab down 0\.148/.test(limits8([4.47, 0.91, 1.73], [0.28, 0.4, -0.13], 0.01)),
+            limits8([4.47, 0.91, 1.73], [0.28, 0.4, -0.13], 0.01)
+          );
+          /* Two cuts have no leg, because no input that we tried reaches them: the first weak root taken, and
+             the weak root lost (9,000 triples each). */
+          var none8 = S.tchSigmasPairwiseFromVars(1, 1, 100, { bc: 0.2 });
+          T.eq('HAT-8 · variances that no σ makes are refused after all the starts', JSON.stringify([none8.ok, none8.code, none8.starts]), '[false,"no-triple-found",18]');
+          T.ok(
+            'HAT-8 · that refusal says what the solver found, and not that no triple exists',
+            /the solver found no σ triple/.test(none8.reason) && !/admits no/.test(none8.reason) && none8.a === undefined,
+            none8.reason
+          );
+          /* The critical ρ. The first start fails at ρbc 0.16, and the same σ goes on to a higher ρ. */
+          var p8 = plant8([2.2, 1.3, 3], [0.23, -0.03, 0.15], 1),
+            crit8 = S.tchRhoCrit(p8.v[0], p8.v[1], p8.v[2], p8.rho),
+            on8 = S.tchSigmasPairwiseFromVars(p8.v[0], p8.v[1], p8.v[2], { ab: 0.23, ac: -0.03, bc: 0.17, _noCrit: true });
+          T.ok('HAT-8 · CONTROL · the hat still solves at ρbc 0.17', on8.ok === true && near(on8.a, 2.2, 0.1) && near(on8.b, 1.3, 0.1), JSON.stringify(on8));
+          T.ok(
+            '🔴 HAT-8 · so the critical ρbc is above 0.17, and a failed start is no limit',
+            !!(crit8.pairs.bc && (!crit8.pairs.bc.up || crit8.pairs.bc.up.at > 0.17)),
+            JSON.stringify(crit8.pairs.bc)
+          );
+          T.ok('HAT-8 · the nearest limit is then ρac, at 0.0687', crit8.nearest.pair === 'ac' && near(crit8.nearest.at, 0.0687, 1e-3), JSON.stringify(crit8.nearest));
+
           // HAT-7 · the pairwise hat takes the same rule (review of Swift, board #20008 F2).
           var pwClean = S.tchSigmasPairwise(fH, fV, fO),
             pwNull = S.tchSigmasPairwise(fNull, fV, fO),
@@ -199707,6 +199816,44 @@
      EXECUTED, not scanned, because the defect and the fix are indistinguishable in the source: both
      name the token in their output. The difference is the EXIT CODE (2 = you typed it wrong, 1 = the
      thing you asked about is broken, 0 = it became data) and whether anything was written. */
+    /* THE TEN REGENERATION TOOLS WRITE BY DEFAULT, and each looked only for `--check`. So `--help` or a
+       slip in `--check` ran a full regeneration over the committed fixtures (board #31014, #31015).
+       The probe runs in a temp directory, where the write-root check refuses also with exit 2. So the
+       exit code alone proves nothing here, and each leg asks for the words of the argument check. */
+    group('argv — each golden regeneration tool refuses a flag that it does not read', 'tools · argv · regen · execution', function (T) {
+      var probe = env.probeToolArgv;
+      if (!probe) {
+        T.skip('env.probeToolArgv provided to the runner (regeneration tools)', 'Node-lane only (spawns a tool in a temp cwd) — the browser lane cannot spawn');
+        return;
+      }
+      var RECIPES = ['cpap', 'ecgdex', 'eegdex', 'glucodex', 'hrvdex', 'integrator', 'motiondex', 'oxydex', 'ppgdex', 'pulsedex'];
+      function refuses(rel, args, token) {
+        var r = probe(rel, args),
+          out = String(r.out),
+          label = rel.replace('tools/', '') + ' ' + args.join(' ');
+        T.eq(label + ' · exits 2', r.status, 2);
+        T.ok(label + ' · names the flag and says that nothing was read', out.indexOf('unknown flag ' + token) >= 0 && /nothing was read and nothing was written/.test(out), out.slice(0, 220));
+        T.eq(label + ' · writes nothing', r.wrote, []);
+      }
+      RECIPES.forEach(function (n) {
+        var rel = 'tools/regen-' + n + '-goldens.mjs';
+        refuses(rel, ['--no-such-flag-9f3'], '--no-such-flag-9f3');
+        refuses(rel, ['--check', '--help'], '--help');
+        /* CONTROL · a flag that the tool reads gets past the check. */
+        var owned = probe(rel, ['--list-owned']);
+        T.eq('CONTROL · ' + n + ' --list-owned still answers', owned.status, 0);
+        T.ok('CONTROL · ' + n + ' --list-owned names a fixture', /uploads\//.test(String(owned.out)), String(owned.out).slice(0, 220));
+        var check = probe(rel, ['--check']);
+        T.ok('CONTROL · ' + n + ' --check is not an unknown flag', !/unknown flag/.test(String(check.out)), String(check.out).slice(0, 220));
+      });
+      refuses('tools/regen-goldens.mjs', ['--node', 'HRVDex', '--chek'], '--chek');
+      refuses('tools/regen-goldens.mjs', ['--all', '--no-such-flag-9f3'], '--no-such-flag-9f3');
+      /* The dispatcher imports a recipe, and the recipe must accept the command line of the dispatcher. */
+      var via = probe('tools/regen-goldens.mjs', ['--node', 'HRVDex', '--list-owned']);
+      T.eq('CONTROL · the dispatcher still reaches a recipe', via.status, 0);
+      T.ok('CONTROL · and that recipe answers', /uploads\//.test(String(via.out)), String(via.out).slice(0, 220));
+    });
+
     group('argv — the six swallowers refuse an unknown token by name, at exit 2, writing nothing', 'tools · argv · execution', function (T) {
       var probe = env.probeToolArgv;
       if (!probe) {
