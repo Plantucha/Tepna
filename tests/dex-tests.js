@@ -173513,17 +173513,26 @@
       T.eq('no listed element key is dead: a builder above loses each one', elemListed.filter((k) => !lostSomewhere[k]).join(','), '');
 
       /* OxyDex: a night keeps the reason beside each null. CPAPDex: a night keeps how it ended. */
-      var WHY = { absentReasons: { odi4: 'under-60-measured-seconds', sleepEff: 'motion-column-absent', nsi: 'profile-limit' }, sleepWakeReason: 'motion-column-absent' };
-      var oxyKept = DX.scrubExport(oxyTwo(WHY)).nights[1];
-      T.eq('OxyDex · a night keeps `absentReasons`', JSON.stringify(oxyKept.absentReasons), JSON.stringify(WHY.absentReasons));
-      T.eq('OxyDex · a night keeps `sleepWakeReason`', oxyKept.sleepWakeReason, WHY.sleepWakeReason);
-      var oxyNull = DX.scrubExport(oxyTwo({ absentReasons: null, sleepWakeReason: null })).nights[1];
-      T.ok('OxyDex · ∅ · null stays null', oxyNull.absentReasons === null && oxyNull.sleepWakeReason === null, JSON.stringify([oxyNull.absentReasons, oxyNull.sleepWakeReason]));
-      var oxyBad = oxyTwo({ absentReasons: { odi4: 'Jane Smith', 'Jane Smith': 'no-measured-spo2', nsi: 'profile-limit', t90: 'motion-colum' }, sleepWakeReason: 'Jane' });
+      var noMotion = oxyText()
+        .split('\n')
+        .map((line) => line.replace(/,[^,]*$/, ''))
+        .join('\n');
+      var oxyWhy = O.compute({ text: noMotion });
+      oxyWhy.nights = twoOf(oxyWhy.nights[0]);
+      var oxyKept = DX.scrubExport(clone(oxyWhy)).nights[1];
+      T.eq(
+        'OxyDex · CONTROL · a text with no motion column gives both reasons',
+        JSON.stringify([(oxyWhy.nights[1].absentReasons || {}).sleepEff, (oxyWhy.nights[1].newMetrics || {}).sleepWakeReason]),
+        '["motion-column-absent","motion-column-absent"]'
+      );
+      T.eq('OxyDex · a night keeps `absentReasons`', JSON.stringify(oxyKept.absentReasons), JSON.stringify(oxyWhy.nights[1].absentReasons));
+      T.eq('OxyDex · a night keeps `newMetrics.sleepWakeReason`', (oxyKept.newMetrics || {}).sleepWakeReason, 'motion-column-absent');
+      T.eq('OxyDex · ∅ · null stays null', DX.scrubExport(oxyTwo({ absentReasons: null })).nights[1].absentReasons, null);
+      var oxyBad = oxyTwo({ absentReasons: { odi4: 'Jane Smith', 'Jane Smith': 'no-measured-spo2', nsi: 'profile-limit', t90: 'motion-colum' } });
       T.eq(
         'OxyDex · PLANT · a word or a metric outside the lists leaves the file, and the report names its place',
         JSON.stringify([DX.scrubExport(clone(oxyBad)).nights[1].absentReasons, unlisted(elemLost(oxyBad, 'nights'))]),
-        JSON.stringify([{ nsi: 'profile-limit' }, ['absentReasons.*', 'absentReasons.odi4', 'absentReasons.t90', 'sleepWakeReason']])
+        JSON.stringify([{ nsi: 'profile-limit' }, ['absentReasons.*', 'absentReasons.odi4', 'absentReasons.t90']])
       );
       T.ok('OxyDex · PLANT · …and no part of the name stays', JSON.stringify(DX.scrubExport(clone(oxyBad))).indexOf('Jane') < 0, '');
       var cpapTwo = CF.cpapBuildMultiNightExport([cpapNight(), cpapNight()]);

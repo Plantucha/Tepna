@@ -449,10 +449,9 @@
          enums. Without it a refused epoch reads as one the ring never recorded (§∅). Measured on the refold
          of 2026-12-19: 1 of 127 nights carries it, and the scrub dropped it there. */
       'clockSeamRefusals',
-      /* OxyDex: why a value of the night is absent (Tern #31237, 2026-12-29). `oxydex-cross.js` reads both.
+      /* OxyDex: why a value of the night is absent (Tern #31237, 2026-12-29). `oxydex-cross.js` reads it.
          The scrub kept the null and dropped its reason. STRUCTURES below declares each word. */
-      'absentReasons',
-      'sleepWakeReason'
+      'absentReasons'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -802,8 +801,16 @@
   /* The metric ids of `oxydex-cross.js`, and each reason that OxyDex writes for one of them. A test holds
      both lists to the source of the node. */
   var OXY_ABSENT_METRICS = ['odi4', 'meanSpo2', 't90', 'nsi', 'sleepEff', 'meanHr', 'pbIndex'];
-  var OXY_MOTION_REASONS = ['motion-column-absent', 'motion-column-stuck'];
-  var OXY_ABSENT_REASONS = OXY_MOTION_REASONS.concat(['no-measured-spo2', 'under-60-measured-seconds', 'no-measured-component', 'no-measured-pulse', 'no-recorded-minutes', 'profile-limit']);
+  var OXY_ABSENT_REASONS = [
+    'motion-column-absent',
+    'motion-column-stuck',
+    'no-measured-spo2',
+    'under-60-measured-seconds',
+    'no-measured-component',
+    'no-measured-pulse',
+    'no-recorded-minutes',
+    'profile-limit'
+  ];
   /* How a CPAP recording ended, in the words of `cpapdex-edf.js`. */
   var ENDING_WORDS = { state: ['complete', 'interrupted', 'unknown'], reason: ['file-cut-short'], basis: ['device-header', 'file-size'] };
   var _REC_STRUCTURES = {
@@ -1108,15 +1115,14 @@
 
   /* block → key → shape. The element has the shapes of the envelope, because one record and two
      records must give the same block. */
-  /* An element takes each structure of the envelope, and the two reasons of an OxyDex night. */
+  /* An element takes each structure of the envelope, and the reasons of an OxyDex night. */
   var _ELEM_STRUCTURES = _with(_with({}, _ENV_STRUCTURES), {
     absentReasons: _rec(
       OXY_ABSENT_METRICS.reduce(function (parts, id) {
         parts[id] = _oneOf(OXY_ABSENT_REASONS);
         return parts;
       }, {})
-    ),
-    sleepWakeReason: _oneOf(OXY_MOTION_REASONS)
+    )
   });
   var STRUCTURES = {
     recording: _REC_STRUCTURES,
