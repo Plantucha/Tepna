@@ -104088,6 +104088,40 @@
           })
         : '';
       if (CR.crossCard) T.ok('266 S1 · the cross-metric card badges its numbers and its head', discs(cross) >= 2, 'discs: ' + discs(cross));
+      /* The page said "leak within validity threshold — AHI is trustworthy" up to 10 % of large leak. The
+         limit of the machine is a leak of 24 L/min, and it is no share of the night. */
+      if (CR.crossCard) {
+        var leakRow = function (leak, ahi) {
+          var h = CR.crossCard({ metrics: { residualAHI: ahi, largeLeakPct: leak }, sessions: [] }),
+            r = h.slice(h.indexOf('💨'));
+          return {
+            html: r,
+            text: r
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim(),
+            color: (/class="cross-t" style="color:([^"]*)"/.exec(r) || [])[1]
+          };
+        };
+        var share = /Large leak in .*% of the mask-on time\. The machine can miss events in that time\./;
+        [
+          [6.25, /\b6\.3 % of the mask-on time/],
+          [10, /\b10(\.0)? % of the mask-on time/],
+          [0.02, /less than 0\.1 % of the mask-on time/]
+        ].forEach(function (c) {
+          var r = leakRow(c[0], 2);
+          T.ok('leak row · ' + c[0] + ' % gives the share and what the machine can miss', share.test(r.text) && c[1].test(r.text), r.text);
+          T.ok('leak row · ' + c[0] + ' % calls no AHI trustworthy and no leak harmless', !/trustworthy|validity|not confounding/.test(r.text), r.text);
+          T.eq('leak row · ' + c[0] + ' % has no colour of approval', r.color, 'inherit');
+          T.ok('leak row · ' + c[0] + ' % keeps the evidence mark', discs(r.html) >= 1, r.html);
+        });
+        var none = leakRow(0, 2);
+        T.ok('leak row · 0 % says that the night has no large leak', /No large leak on this night\./.test(none.text) && !/miss events|trustworthy/.test(none.text), none.text);
+        T.eq('leak row · 0 % has no colour of approval', none.color, 'inherit');
+        T.ok('leak row · above 10 % keeps the warning', /watch the seal/.test(leakRow(10.1, 2).text) && leakRow(10.1, 2).color === 'var(--amber)', leakRow(10.1, 2).text);
+        T.ok('leak row · above 10 % with an AHI of 5 keeps the red row', /treat the leak first/.test(leakRow(10.1, 5).text) && leakRow(10.1, 5).color === 'var(--red)', leakRow(10.1, 5).text);
+        T.eq('leak row · a night with no leak number has no leak row', CR.crossCard({ metrics: { residualAHI: 2 }, sessions: [] }).indexOf('💨'), -1);
+      }
       var sum = CR.cpapClinicalSummary
         ? CR.cpapClinicalSummary({
             elements: [{ recording: { startEpochMs: T0, therapyHours: 3 }, metrics: { residualAHI: 20, largeLeakPct: 12, centralIndex: 7 } }]

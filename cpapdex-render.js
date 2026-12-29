@@ -1114,7 +1114,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var cross = global.CpapFusion ? global.CpapFusion.cpapCrossMetrics(night) : null;
     if (!cross) return '';
     function row(icon, title, body, tone) {
-      var col = tone === 'ok' ? 'var(--green)' : tone === 'warn' ? 'var(--amber)' : tone === 'bad' ? 'var(--red)' : 'var(--blue)';
+      var col = tone === 'ok' ? 'var(--green)' : tone === 'warn' ? 'var(--amber)' : tone === 'bad' ? 'var(--red)' : tone === 'none' ? 'inherit' : 'var(--blue)';
       return (
         '<div class="cross-row"><span class="cross-ic">' +
         icon +
@@ -1150,12 +1150,26 @@ import { CpapDsp } from './cpapdex-dsp.js';
     } else {
       rows += row('🔗', 'AHI ↔ ODI', esc(cross.concordanceNote || 'No oximeter this night.'), 'blue');
     }
-    if (cross.leakImpact) {
+    if (cross.leakImpact === 'leak-ok') {
+      /* This state is a share of the night up to 10 %. The limit of the machine is a leak of 24 L/min,
+         and above it the machine can miss events. So a small share does not make the AHI trustworthy,
+         and the row gives the share with no colour of approval. The export keeps its own sentence. */
+      var leakShare = fband('largeLeakPct', cross.largeLeakPct, 1);
+      if (cross.largeLeakPct > 0 && !(parseFloat(leakShare) > 0)) leakShare = 'less than 0.1';
       rows += row(
         '💨',
-        'Leak ↔ AHI: ' + (cross.leakImpact === 'leak-confounded' ? 'treat the leak first' : cross.leakImpact === 'leak-ok' ? 'leak not confounding' : 'watch the seal'),
+        'Leak and AHI',
+        cross.largeLeakPct > 0
+          ? 'Large leak in ' + evBadge('largeLeakPct') + leakShare + ' % of the mask-on time. The machine can miss events in that time.'
+          : evBadge('largeLeakPct') + 'No large leak on this night.',
+        'none'
+      );
+    } else if (cross.leakImpact) {
+      rows += row(
+        '💨',
+        'Leak ↔ AHI: ' + (cross.leakImpact === 'leak-confounded' ? 'treat the leak first' : 'watch the seal'),
         esc(cross.leakNote) + ' (large-leak ' + evBadge('largeLeakPct') + fband('largeLeakPct', cross.largeLeakPct, 1) + '% of therapy).',
-        cross.leakImpact === 'leak-confounded' ? 'bad' : cross.leakImpact === 'leak-high-ahi-ok' ? 'warn' : 'ok'
+        cross.leakImpact === 'leak-confounded' ? 'bad' : 'warn'
       );
     }
     return '<div class="card">' + cardHead('Cross-Metric Read', 'does the story hang together?', 'residualAHI') + rows + '</div>';
