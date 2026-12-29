@@ -6542,7 +6542,9 @@
         var nmTwo = C.nightMetrics([evMixed, zeroHours]);
         T.eq('S3 · two sessions, and the 0-hour one adds neither events nor hours', nmTwo.residualAHI, 9);
         T.eq('S3 · …the EVE-scored population names the one session that carried hours', JSON.stringify([nmTwo.eveObservedHours, nmTwo.eveObservedSessions]), '[0.111,1]');
-        T.eq('S3 · …and the off-run count sums both sessions, which both could state one', nmTwo.nEventsOffMaskOn, 2);
+        T.eq('S3 · …and its event is the one that the index holds, so the off-run count does not add it', nmTwo.nEventsOffMaskOn, 1);
+        var zeroOther = mk({}, [{ ...inside, tMs: inside.tMs + 1000 }], pressOff);
+        T.eq('S3 · …an event of its own goes in the off-run count', C.nightMetrics([evMixed, zeroOther]).nEventsOffMaskOn, 2);
 
         /* ── S2 · the night states the SET of lane absences it met ──────────────────────────────────
          Two sessions, each missing a different lane, is not one story. The pooled share refuses, the
@@ -9491,6 +9493,7 @@
         });
         var set = { PLD: { clock: { t0Ms: T0 + (o.shift || 0) }, recordsRead: 20, recDurSec: 60, numRecords: 20, truncated: false, signals: sig } };
         if (o.pressFs === null) sig['Press.2s'].fs = null;
+        if (o.noStart) set.PLD.clock = { t0Ms: null };
         if (o.sa2) set.SA2 = o.sa2;
         if (o.csl) set.CSL = o.csl;
         if (o.eve) set.EVE = o.eve;
@@ -9727,6 +9730,186 @@
       T.eq('a leak lane of 200,000 cells gives its largest value', big.metrics.maxLeak, 30);
       T.eq('…and the night gives it too', C.buildNight([big]).metrics.maxLeak, 30);
       T.eq('D10.4 · a copy with the event file stays beside a longer copy with none', C.buildNight([longer, a]).nSessions, 2);
+
+      // Row two-copies-of-one-cpap-night · both copies stay, so the night counts what they share one time.
+      var evs = function (list) {
+        return file(
+          1,
+          list.map(function (x) {
+            return { class: x[0], durSec: 20, onsetSec: x[1], tMs: T0 + x[1] * 1000 };
+          })
+        );
+      };
+      var partA = function (e) {
+        return mk({ eve: e, lanes: { 'RespRate.2s': full['RespRate.2s'] } });
+      };
+      var partB = function (e, on) {
+        var x = mk({ eve: e, csl: file(1, []), lanes: full, on: on });
+        x.durMin = 10;
+        return x;
+      };
+      var nightOf = function (x, y) {
+        var n = C.buildNight([x, y]);
+        return [n.nSessions, n.metrics.usageHours, n.metrics.eveObservedHours, n.metrics.residualAHI];
+      };
+      T.eq('SHARED · ten minutes beside nine of the same is ten minutes, and one event is one', nightOf(partA(ev), partB(ev, 540)), [2, 0.167, 0.167, 6]);
+      T.eq('SHARED · …in the other order', nightOf(partB(ev, 540), partA(ev)), [2, 0.167, 0.167, 6]);
+      var kinds = evs([
+        ['Obstructive Apnea', 60],
+        ['Central Apnea', 120],
+        ['Hypopnea', 180],
+        ['Apnea', 240],
+        ['RERA', 300]
+      ]);
+      var km = C.buildNight([partA(kinds), partB(kinds, 540)]).metrics;
+      var k1 = partA(kinds).metrics;
+      T.eq(
+        'SHARED · each index of two copies is the index of one',
+        [km.residualAHI, km.obstructiveIndex, km.centralIndex, km.hypopneaIndex, km.reraIndex],
+        [k1.residualAHI, k1.obstructiveIndex, k1.centralIndex, k1.hypopneaIndex, k1.reraIndex]
+      );
+      T.ok(
+        'SHARED · ANTI-VACUITY · one copy holds an event of each kind',
+        k1.obstructiveIndex > 0 && k1.centralIndex > 0 && k1.hypopneaIndex > 0 && k1.reraIndex > 0 && k1.residualAHI > k1.obstructiveIndex + k1.centralIndex + k1.hypopneaIndex,
+        JSON.stringify([k1.residualAHI, k1.reraIndex])
+      );
+      T.eq(
+        'SHARED · an event that one copy alone holds still counts',
+        nightOf(
+          partA(evs([['Hypopnea', 100]])),
+          partB(
+            evs([
+              ['Hypopnea', 100],
+              ['Hypopnea', 200]
+            ]),
+            540
+          )
+        )[3],
+        12
+      );
+      T.eq(
+        'SHARED · two equal rows in one file stay two',
+        nightOf(
+          partA(
+            evs([
+              ['Hypopnea', 100],
+              ['Hypopnea', 100]
+            ])
+          ),
+          partB(evs([['Hypopnea', 100]]), 540)
+        )[3],
+        12
+      );
+      T.eq('SHARED · two events at two times are two events', nightOf(partA(evs([['Hypopnea', 100]])), partB(evs([['Hypopnea', 200]]), 540))[3], 12);
+      var pair = evs([
+        ['Hypopnea', 100],
+        ['Hypopnea', 100]
+      ]);
+      T.eq('SHARED · …and stay two when both copies hold both', nightOf(partA(pair), partB(pair, 540))[3], 12);
+      var mid = C.buildNight([partA(pair), partB(evs([['Hypopnea', 100]]), 540), mk({ eve: pair, shift: 30000 })]);
+      T.eq('SHARED · …and when a copy between them holds one', [mid.nSessions, mid.metrics.usageHours, mid.metrics.residualAHI], [3, 0.175, 11.43]);
+      T.eq(
+        'SHARED · a short copy inside a long one does not hide the long one from the next session',
+        C.buildNight([partA(ev), partB(ev, 300), mk({ eve: ev, shift: 300000 })]).metrics.usageHours,
+        0.25
+      );
+      // Petrel #30206 · the twin search reads the moment that places the event on the mask
+      var bare = function (x) {
+        return {
+          clock: null,
+          recordsRead: 1,
+          annotations: x.annotations.map(function (v) {
+            return { class: v.class, durSec: v.durSec, onsetSec: v.onsetSec };
+          })
+        };
+      };
+      var hyp = evs([
+        ['Hypopnea', 100.1],
+        ['Hypopnea', 200]
+      ]);
+      T.eq('SHARED · ANTI-VACUITY · events with no stamp of their own count in one copy', partA(bare(hyp)).metrics.residualAHI, 12);
+      T.eq('SHARED · two copies whose event files have no clock', nightOf(partA(bare(hyp)), partB(bare(hyp), 540)), [2, 0.167, 0.167, 12]);
+      T.eq('SHARED · one copy with stamps and one with none', nightOf(partA(hyp), partB(bare(hyp), 540)), [2, 0.167, 0.167, 12]);
+      T.eq('SHARED · …in the other order', nightOf(partA(bare(hyp)), partB(hyp, 540)), [2, 0.167, 0.167, 12]);
+      var fine = evs([['Hypopnea', 100.1234]]);
+      fine.annotations[0].tMs = T0 + 100123; // a stamp in whole milliseconds
+      T.eq('SHARED · a stamp in whole milliseconds and an onset with more digits are one moment', nightOf(partA(fine), partB(bare(fine), 540)), [2, 0.167, 0.167, 6]);
+      var lengthless = evs([
+        ['Hypopnea', 100.1],
+        ['Hypopnea', 200]
+      ]);
+      lengthless.annotations.forEach(function (v) {
+        v.durSec = null;
+      });
+      T.eq('SHARED · a copy with no length for its events holds the same events', nightOf(partA(hyp), partB(lengthless, 540)), [2, 0.167, 0.167, 12]);
+      var noStart = function (on, l) {
+        var x = mk({ eve: hyp, noStart: true, on: on, lanes: l });
+        x.durMin = on / 60;
+        return x;
+      };
+      var ns = C.buildNight([noStart(600, {}), noStart(540, full)]);
+      T.eq('SHARED · sessions with no start time share nothing: hours and events both stay', [ns.nSessions, ns.metrics.usageHours, ns.metrics.residualAHI], [2, 0.317, 12.63]);
+      var holed = mk({
+        eve: ev,
+        press: function (t) {
+          return t >= 200 && t < 400 ? 0 : 10;
+        },
+        lanes: { 'RespRate.2s': full['RespRate.2s'] }
+      });
+      T.eq('SHARED · ANTI-VACUITY · the mask is off in the middle of this copy', [holed.maskOnSpans.length, holed.metrics.usageHours], [2, 0.111]);
+      T.eq('SHARED · a copy with a mask-off part shares its two runs only', nightOf(holed, partB(ev, 540)).slice(0, 2), [2, 0.167]);
+      T.eq('SHARED · a copy that nobody scored gives no hours to the index', nightOf(partA(ev), partB(undefined, 540)), [2, 0.167, 0.167, 6]);
+      var three = C.buildNight([partA(ev), partB(ev, 540), partB(ev, 300)]);
+      T.eq('SHARED · a third copy adds nothing too', [three.metrics.usageHours, three.metrics.residualAHI], [0.167, 6]);
+      var later = C.buildNight([partA(ev), mk({ eve: ev, shift: 300000 })]);
+      T.eq('SHARED · a session that starts five minutes later adds its last five minutes', later.metrics.usageHours, 0.25);
+      var apart = C.buildNight([a, mk({ eve: ev, shift: 3600000 })]).metrics;
+      T.eq('SHARED · CONTROL · sessions that share no time add their hours', apart.usageHours, 0.333);
+      // Row two-copies-of-one-cpap-night-add-their-off-mask-events · the count is the events that no index holds.
+      var offOf = function (list) {
+        var m = C.buildNight(list).metrics;
+        return [m.nEventsOffMaskOn, m.nAhiOffMaskOn, m.nReraOffMaskOn];
+      };
+      var late = evs([
+        ['Hypopnea', 100],
+        ['Hypopnea', 900],
+        ['RERA', 950]
+      ]);
+      T.eq('OFF MASK · ANTI-VACUITY · one copy has two events after its mask time', offOf([partA(late)]), [2, 1, 1]);
+      T.eq('OFF MASK · two copies have the same two', offOf([partA(late), partB(late, 540)]), [2, 1, 1]);
+      T.eq('OFF MASK · three copies have the same two', offOf([partA(late), partB(late, 540), partB(late, 300)]), [2, 1, 1]);
+      T.eq('OFF MASK · a copy with no event clock has the same two', offOf([partA(late), partB(bare(late), 540)]), [2, 1, 1]);
+      var mid4 = evs([
+        ['Hypopnea', 400],
+        ['RERA', 420]
+      ]);
+      T.eq('OFF MASK · ANTI-VACUITY · a copy of five minutes has both events off its mask', offOf([partB(mid4, 300)]), [2, 1, 1]);
+      T.eq('OFF MASK · an event on the mask of the long copy is not off the mask', offOf([partA(mid4), partB(mid4, 300)]), [0, 0, 0]);
+      T.eq('OFF MASK · …in the other order', offOf([partB(mid4, 300), partA(mid4)]), [0, 0, 0]);
+      T.eq('OFF MASK · …and the AHI holds it one time', nightOf(partA(mid4), partB(mid4, 300))[3], 6);
+      T.eq('OFF MASK · an event that only the short copy holds stays in the count, for no index has it', offOf([partA(ev), partB(evs([['Hypopnea', 400]]), 300)]), [1, 1, 0]);
+      var twice = evs([
+        ['Hypopnea', 400],
+        ['Hypopnea', 400]
+      ]);
+      T.eq('OFF MASK · two equal rows in one file stay two', offOf([partB(twice, 300), partB(evs([['Hypopnea', 400]]), 240)]), [2, 2, 0]);
+      T.eq('OFF MASK · …and one of them stays when the index holds the other', offOf([partA(evs([['Hypopnea', 400]])), partB(twice, 300)]), [1, 1, 0]);
+      T.eq('OFF MASK · one moment and two types are two events', offOf([partA(evs([['Hypopnea', 900]])), partB(evs([['RERA', 900]]), 540)]), [2, 1, 1]);
+      var twoRows = evs([
+        ['Hypopnea', 400],
+        ['Hypopnea', 400]
+      ]);
+      var oneRow = evs([['Hypopnea', 400]]);
+      T.eq('OFF MASK · two rows in the index and one row off the mask give 0 and not -1', offOf([partA(twoRows), partB(oneRow, 300)]), [0, 0, 0]);
+      var plain = evs([['Apnea', 900]]);
+      T.eq('OFF MASK · an apnea with no type counts one time too', offOf([partA(plain), partB(plain, 540)]), [1, 1, 0]);
+      var finer = evs([['Hypopnea', 900.0004]]);
+      T.eq('OFF MASK · a stamp with part of a millisecond is the same moment', offOf([partA(evs([['Hypopnea', 900]])), partB(finer, 540)]), [1, 1, 0]);
+      var hourOn = evs([
+        ['Hypopnea', 4500],
+        ['RERA', 4550]
+      ]);
+      T.eq('OFF MASK · CONTROL · two sessions at two times add their counts', offOf([partA(late), mk({ eve: hourOn, shift: 3600000 })]), [4, 2, 2]);
     });
 
     /* ══ Audit 10 S1 and audit 11 — sets of two evenings are two nights, and the sessions of one night
@@ -103905,6 +104088,40 @@
           })
         : '';
       if (CR.crossCard) T.ok('266 S1 · the cross-metric card badges its numbers and its head', discs(cross) >= 2, 'discs: ' + discs(cross));
+      /* The page said "leak within validity threshold — AHI is trustworthy" up to 10 % of large leak. The
+         limit of the machine is a leak of 24 L/min, and it is no share of the night. */
+      if (CR.crossCard) {
+        var leakRow = function (leak, ahi) {
+          var h = CR.crossCard({ metrics: { residualAHI: ahi, largeLeakPct: leak }, sessions: [] }),
+            r = h.slice(h.indexOf('💨'));
+          return {
+            html: r,
+            text: r
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim(),
+            color: (/class="cross-t" style="color:([^"]*)"/.exec(r) || [])[1]
+          };
+        };
+        var share = /Large leak in .*% of the mask-on time\. The machine can miss events in that time\./;
+        [
+          [6.25, /\b6\.3 % of the mask-on time/],
+          [10, /\b10(\.0)? % of the mask-on time/],
+          [0.02, /less than 0\.1 % of the mask-on time/]
+        ].forEach(function (c) {
+          var r = leakRow(c[0], 2);
+          T.ok('leak row · ' + c[0] + ' % gives the share and what the machine can miss', share.test(r.text) && c[1].test(r.text), r.text);
+          T.ok('leak row · ' + c[0] + ' % calls no AHI trustworthy and no leak harmless', !/trustworthy|validity|not confounding/.test(r.text), r.text);
+          T.eq('leak row · ' + c[0] + ' % has no colour of approval', r.color, 'inherit');
+          T.ok('leak row · ' + c[0] + ' % keeps the evidence mark', discs(r.html) >= 1, r.html);
+        });
+        var none = leakRow(0, 2);
+        T.ok('leak row · 0 % says that the night has no large leak', /No large leak on this night\./.test(none.text) && !/miss events|trustworthy/.test(none.text), none.text);
+        T.eq('leak row · 0 % has no colour of approval', none.color, 'inherit');
+        T.ok('leak row · above 10 % keeps the warning', /watch the seal/.test(leakRow(10.1, 2).text) && leakRow(10.1, 2).color === 'var(--amber)', leakRow(10.1, 2).text);
+        T.ok('leak row · above 10 % with an AHI of 5 keeps the red row', /treat the leak first/.test(leakRow(10.1, 5).text) && leakRow(10.1, 5).color === 'var(--red)', leakRow(10.1, 5).text);
+        T.eq('leak row · a night with no leak number has no leak row', CR.crossCard({ metrics: { residualAHI: 2 }, sessions: [] }).indexOf('💨'), -1);
+      }
       var sum = CR.cpapClinicalSummary
         ? CR.cpapClinicalSummary({
             elements: [{ recording: { startEpochMs: T0, therapyHours: 3 }, metrics: { residualAHI: 20, largeLeakPct: 12, centralIndex: 7 } }]
@@ -127586,7 +127803,7 @@
       T.eq('CD-3 · an event on the mask counts, and the three off it split 2 and 1', idx(both.metrics), [1, null, 3, 2, 1]);
       var part = D.nightMetrics([both.sessions[0], { ...both.sessions[0], _pool: { ...both.sessions[0]._pool, nAhiOffMaskOn: null } }]);
       if (both.sessions[0]._pool)
-        T.eq('CD-3 · a session that cannot split its count leaves the split of the night unknown', [part.nEventsOffMaskOn, part.nAhiOffMaskOn, part.nReraOffMaskOn], [6, null, null]);
+        T.eq('CD-3 · a session that cannot split its count leaves the split of the night unknown', [part.nEventsOffMaskOn, part.nAhiOffMaskOn, part.nReraOffMaskOn], [3, null, null]);
       T.eq('CD-3 · the CSV road splits the same way', [csv.nAhiOffMaskOn, csv.nReraOffMaskOn], [1, 0]);
 
       var F = env.CpapFusion;
@@ -128281,7 +128498,16 @@
       // NIGHT pooling: one unknown session makes the night's total a LOWER BOUND, so the night is null too.
       // Each second session starts one hour later: two sessions with one start are copies of one recording.
       var later = function (x) {
-        return Object.assign({}, x, { t0Ms: x.t0Ms + 3600000, endMs: x.endMs == null ? null : x.endMs + 3600000 });
+        return Object.assign({}, x, {
+          t0Ms: x.t0Ms + 3600000,
+          endMs: x.endMs == null ? null : x.endMs + 3600000,
+          // the mask-on runs move with the session, or the night reads one hour that both sessions share
+          maskOnSpans:
+            x.maskOnSpans &&
+            x.maskOnSpans.map(function (v) {
+              return { a: v.a + 3600000, b: v.b + 3600000 };
+            })
+        });
       };
       var nMixed = D.buildNight([sFull, later(sNone)]).metrics || {};
       T.eq('night with one unknown session → usageHours null (a lower bound is not a usage)', nMixed.usageHours, null);
@@ -176251,7 +176477,7 @@
       var has = function (html, part) {
         return String(html).indexOf(part) >= 0;
       };
-      ['oxiCoverage', 'maskOffMin', 'offMaskGapMin', 'sessionOverlapMin', 'cmpExcursion'].forEach(function (id) {
+      ['oxiCoverage', 'maskOffMin', 'offMaskGapMin', 'sessionOverlapMin', 'cmpExcursion', 'artifactDips', 'levelChangeDips', 'offMaskEvents', 'unknownMarks'].forEach(function (id) {
         T.eq('the registry grades ' + id + ' as measured', [(REG.REGISTRY[id] || {}).evidence, /class="ev/.test(B(id))], ['measured', true]);
       });
 
@@ -176265,6 +176491,19 @@
       T.ok('coverage · one badge grades the list of the sessions', has(oxi([0.98, 0.72]), 'SA2 · ' + B('oxiCoverage') + '98% / 72% coverage by session'));
       T.eq('coverage · an absent share prints a dash with no badge, never 0%', [has(oxi([null]), 'SA2 · — coverage'), has(oxi([null]), B('oxiCoverage'))], [true, false]);
       T.eq('coverage · one absent share of two keeps the badge', [has(oxi([null, 0.72]), '— / 72% coverage by session'), has(oxi([null, 0.72]), B('oxiCoverage'))], [true, true]);
+
+      var counts = function (art, lev) {
+        var l = lane(0.98);
+        l.oximetry.artifactCount = art;
+        l.oximetry.levelChangeCount = lev;
+        return CR.oximetryCard({ nSessions: 1, metrics: {}, offMaskGaps: [], sessions: [l] });
+      };
+      T.eq(
+        'oximetry · each count that a rule left out carries its own badge',
+        [has(counts(4, 0), B('artifactDips') + '<b>4 desaturations'), has(counts(0, 6), B('levelChangeDips') + '<b>6 removed as a change of level')],
+        [true, true]
+      );
+      T.eq('oximetry · a count of 0 prints no badge', [has(counts(0, 0), B('artifactDips')), has(counts(0, 0), B('levelChangeDips'))], [false, false]);
 
       var strip = function (off, gap) {
         return CR.sessionsCard({
@@ -177486,6 +177725,9 @@
       if (CR) {
         var page = CR.renderNight(night(nm));
         T.ok('the page names the texts, escaped', page.indexOf('3 annotations have a text that CPAPDex does not know') > 0 && page.indexOf('&lt;b&gt;New') > 0 && page.indexOf('<b>New') < 0);
+        var RG = env.CpapRegistry;
+        if (!RG || typeof RG.evBadge !== 'function') T.skip('CpapRegistry.evBadge available', 'not loaded in this lane');
+        else T.ok('the count of the unknown marks carries its badge', page.indexOf(RG.evBadge('unknownMarks') + '3 annotations have') > 0);
       }
 
       var src = (env.sources || {})['cpapdex-render.js'];
@@ -177898,6 +178140,12 @@
         pc.slice(0, 1200)
       );
       T.eq('CRR-3 · with no stated runs nothing is called off mask', CR.ahiByHourBuckets({ t0Ms: T0, sessions: [{ t0Ms: T0, endMs: T0 + H, events: evs(0, 2) }] }).offMask, 0);
+      var RG = env.CpapRegistry;
+      if (!RG || typeof RG.evBadge !== 'function') T.skip('CpapRegistry.evBadge available', 'not loaded in this lane');
+      else {
+        T.ok('CRR-3 · the count of events with the mask off carries its badge', pc.indexOf(RG.evBadge('offMaskEvents') + '3 events fell outside the mask-on time') >= 0);
+        T.ok('CRR-3 · control: with no such event the badge does not print', CR.residualCard(half).indexOf(RG.evBadge('offMaskEvents')) < 0);
+      }
       T.ok('CRR-3 · control: with no such event the card has no note', !/fell outside/.test(CR.residualCard(half)));
 
       // CRR-4

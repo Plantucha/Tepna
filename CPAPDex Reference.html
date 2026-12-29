@@ -685,6 +685,10 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">maskOffMin</td><td>Mask-off time in a session (min)</td><td>Measured</td><td>Advanced</td><td>Minutes inside the span of one session with the mask off. The gap between two sessions is not in it.</td></tr>
     <tr><td class="fmt-m">offMaskGapMin</td><td>Off-mask gap (min)</td><td>Measured</td><td>Advanced</td><td>Minutes from the end of one session to the start of the next session of the night.</td></tr>
     <tr><td class="fmt-m">sessionOverlapMin</td><td>Session overlap (min)</td><td>Measured</td><td>Advanced</td><td>Minutes that two sessions of one night share on the clock. Two sessions of one device cannot run at the same time, so an overlap is a fault of the stamps.</td></tr>
+    <tr><td class="fmt-m">artifactDips</td><td>Dips left out as artifact</td><td>Measured</td><td>Advanced</td><td>Number of oxygen dips that a rule left out as artifact. ODI does not hold them. The count is of what the rule did: nobody tested that each of them was an artifact.</td></tr>
+    <tr><td class="fmt-m">levelChangeDips</td><td>Dips left out as a change of level</td><td>Measured</td><td>Advanced</td><td>Number of oxygen dips that a rule left out as a change of level, because the value did not come back up. ODI does not hold them. Nobody tested the choice on each of them.</td></tr>
+    <tr><td class="fmt-m">offMaskEvents</td><td>Events with the mask off</td><td>Measured</td><td>Advanced</td><td>Number of scored events of the machine that fall outside the mask-on time. No index holds them.</td></tr>
+    <tr><td class="fmt-m">unknownMarks</td><td>Unknown marks of the machine</td><td>Measured</td><td>Advanced</td><td>Number of marks in the event file whose text this app does not know. No index holds them.</td></tr>
     </tbody>
   </table></div>
 </div>
