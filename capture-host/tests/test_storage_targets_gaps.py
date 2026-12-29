@@ -344,7 +344,10 @@ def test_test_target_over_SSH_claims_no_more_than_test_d_measured(monkeypatch):
     _fake_run(monkeypatch, [(0, "rsync 3.2.7"), (0, "")])
     r = _run(stg.test_target(stg.validate(RSYNC)))
     assert r["ok"] is True
-    assert r["detail"] == "tepna@nas:/vol/tepna is reachable and is a directory there — no write was attempted"
+    assert (
+        r["detail"]
+        == "tepna@nas:/vol/tepna is reachable and is a directory there — no write was attempted — ssh did not name the host key"
+    )
     assert "writable" not in r["detail"], "nothing in this path wrote anything"
 
 
