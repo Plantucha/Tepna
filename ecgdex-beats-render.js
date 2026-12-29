@@ -248,7 +248,7 @@
     if (!h) return '';
     const W = 340,
       H = 340,
-      B = 34,
+      B = 38,
       T = 24,
       L = 50,
       R = 12,
@@ -269,7 +269,7 @@
     });
     return (
       `<svg class="bt-match" viewBox="0 0 ${W} ${H}" role="img" aria-label="Beats by their match to the typical beat">${marks}<path class="b" d="${d}"/><path class="x" d="M${L} ${T}V${H - B}H${W - R}"/>${n}` +
-      `<text x="${L}" y="${H - B + 14}">0</text><text x="${(L + W - R) / 2}" y="${H - B + 14}" text-anchor="middle">0.5</text><text x="${W - R}" y="${H - B + 14}" text-anchor="end">1</text><text x="${(L + W - R) / 2}" y="${H - 5}" text-anchor="middle">match to the typical beat</text><text x="10" y="${(H - B + T) / 2}" text-anchor="middle" transform="rotate(-90 10 ${(H - B + T) / 2})">beats, log scale</text></svg>` +
+      `<text x="${L}" y="${H - B + 14}">0</text><text x="${(L + W - R) / 2}" y="${H - B + 14}" text-anchor="middle">0.5</text><text x="${W - R}" y="${H - B + 14}" text-anchor="end">1</text><text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">match to the typical beat</text><text x="10" y="${(H - B + T) / 2}" text-anchor="middle" transform="rotate(-90 10 ${(H - B + T) / 2})">beats, log scale</text></svg>` +
       `<div class="ov-note">${count(h.n)} beats. A match of 1 is the shape of the typical beat.${h.below ? ' The first bar also holds a match below 0.' : ''}</div>`
     );
   }
