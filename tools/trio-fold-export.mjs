@@ -30,12 +30,7 @@ export function stateUncutSettle(key, ex, analyzeUncut) {
    and said nothing. A dropped key that is not in this table is a defect until a person decides it. */
 export const DELIBERATE_DROPS = {
   'recording.device': 'names the instrument, and the scrub keeps no device identity',
-  'recording.deviceReason': 'explains a null in `recording.device`, which the scrub removes',
-  'nights[].file': 'the name of the uploaded file, which can hold a device serial or a name',
-  signalQuality: 'a table for the reader inside the app, about 14 kB a night of free text that nobody has read for identifiers',
-  'nights[].signalQuality': 'the same table for the reader, one per night of the oximeter',
-  'nights[].clockSeams': 'the detail of each seam; `clockSeamScan` keeps the verdict and the count',
-  'recording.clockSeams': 'the detail of each seam; `clockSeamScan` keeps the verdict and the count'
+  'nights[].file': 'the name of the uploaded file, which can hold a device serial or a name'
 };
 
 /** The keys a scrub dropped that nobody decided to drop. */

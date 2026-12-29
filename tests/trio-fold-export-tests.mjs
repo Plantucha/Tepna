@@ -104,9 +104,9 @@ const NODES = {
 };
 const WINDOW = ['computeStartMs', 'computeEndMs', 'edgeSettle', 'epochGridStartMs', 'epochGridSource'];
 const DROPS = {
-  ecg: ['signalQuality'],
-  ppg: ['recording.device', 'recording.deviceReason', 'signalQuality'],
-  oxy: ['nights[].file', 'nights[].signalQuality']
+  ecg: [],
+  ppg: ['recording.device'],
+  oxy: ['nights[].file']
 };
 for (const key of Object.keys(NODES)) {
   const floor = ctx.DexKernel.EDGE_SETTLE[key].startSec;

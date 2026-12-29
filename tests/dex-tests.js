@@ -166074,7 +166074,7 @@
        node-exports named the key in `scrubDropped`.
        THIS IS A SEPARATE GROUP WITH ITS OWN CONTROL, never another leg in the group above, because
        the group above asserts its `scrubDropped` array by exact value — a planted sibling there would
-       red a passing assertion for the wrong reason. The control is `clockSeams`, the detail list that
+       red a passing assertion for the wrong reason. The control is `clockSeamRefusals`, the detail list that
        comment deliberately leaves undeclared. RED on main. */
     group('EXPORT-SCRUB-ALLOWLIST · a scrubbed export keeps its per-segment offset detail', 'dex-export · export-schema · scrub · timebase · plant', function (T) {
       var DX = env.DexExport;
@@ -166104,7 +166104,7 @@
             }
           ],
           /* THE CONTROL · the per-seam detail list that export-schema.js leaves undeclared. */
-          clockSeams: [{ idx: 7, deviceStepMs: 20000, phoneDeltaMs: null }]
+          clockSeamRefusals: [{ idx: 7, deviceStepMs: 20000, phoneDeltaMs: null }]
         },
         sessions: [{ date: '2026-08-17', stats: { meanHr: 58.2 } }]
       };
@@ -166127,8 +166127,8 @@
       T.eq('…and names the test that refused it', segs[1].rateReason, '2 anchor(s) — below the 3 a rate needs');
 
       /* ── ANTI-VACUITY · the allow-list did not turn into everything ── */
-      T.eq('the undeclared per-seam detail list is still dropped', 'clockSeams' in scr.recording, false);
-      T.eq('…and the report names the drop', (scr.schema.scrubDropped || []).indexOf('recording.clockSeams') >= 0, true);
+      T.eq('the undeclared per-seam detail list is still dropped', 'clockSeamRefusals' in scr.recording, false);
+      T.eq('…and the report names the drop', (scr.schema.scrubDropped || []).indexOf('recording.clockSeamRefusals') >= 0, true);
       T.eq('…while it does NOT name the key this row is about', (scr.schema.scrubDropped || []).indexOf('recording.offsetSegments') >= 0, false);
     });
 
@@ -166173,7 +166173,7 @@
           contentId: 'cid',
           coverage: cov(1778541000000, 1778553766000),
           /* THE CONTROL · the per-seam detail list the allow-list leaves undeclared. */
-          clockSeams: [{ idx: 7, deviceStepMs: 20000, phoneDeltaMs: null }]
+          clockSeamRefusals: [{ idx: 7, deviceStepMs: 20000, phoneDeltaMs: null }]
         },
         nights: [
           { date: '2026-06-10', t0Ms: 1778541000000, coverage: cov(1778541000000, 1778553766000), stats: { meanSpo2: 94.1 } },
@@ -166196,8 +166196,8 @@
       T.ok('the envelope twin survives too, so a single-night reader is unchanged', !!scr.recording.coverage && scr.recording.coverage.recordedSec === 27528);
 
       /* ── ANTI-VACUITY · the allow-list did not turn into everything ── */
-      T.eq('the undeclared per-seam detail list is still dropped', 'clockSeams' in scr.recording, false);
-      T.eq('…and the report names that drop', (scr.schema.scrubDropped || []).indexOf('recording.clockSeams') >= 0, true);
+      T.eq('the undeclared per-seam detail list is still dropped', 'clockSeamRefusals' in scr.recording, false);
+      T.eq('…and the report names that drop', (scr.schema.scrubDropped || []).indexOf('recording.clockSeamRefusals') >= 0, true);
       T.eq('the document states it was scrubbed', scr.schema.scrubbed, true);
     });
 
@@ -166261,6 +166261,864 @@
         T.eq('control · ' + key + '[0] keeps the coarse buildHash', prov && prov.buildHash, 'abc123');
       });
       T.eq('the TOP-level envelope is still scrubbed (no regression)', JSON.stringify(sc.schema.provenance.inputs[0]), '{"bytes":918273}');
+    });
+    /* ── ES-A + ES-B (2026-12-25, Tern #26425) ── THE GATE READS THE OUTPUT OF EACH BUILDER ─────────
+       The allow-list of `recording` was held only by hand-written envelopes, so a key that a builder
+       added left every scrubbed export in silence: the scrub named it in `scrubDropped`, and no test
+       read that list. This group calls each node's real export builder on made-up input, scrubs the
+       result, and holds every dropped `recording` key to `ExportSchema.RECORDING_DROPS`. It reads the
+       OUTPUT, so a key that arrives by assignment or by a spread is seen as well as a literal one.
+       LIMIT: a builder writes some keys only for some inputs. The gate sees the keys of the inputs
+       below and of no other; the count of cases is in the first leg. */
+    group('EXPORT-SCRUB-ALLOWLIST · ES-B · each builder is run, and each dropped recording key is a declared drop', 'dex-export · export-schema · scrub · builders · plant', function (T) {
+      var DX = env.DexExport;
+      var ES = env.ExportSchema || (typeof globalThis !== 'undefined' && /** @type {any} */ (globalThis).ExportSchema) || null;
+      if (!(DX && typeof DX.scrubExport === 'function' && ES && ES.RECORDING_DROPS)) {
+        T.ok('env.DexExport.scrubExport and ExportSchema.RECORDING_DROPS available', false, 'namespace not wired: the gate examined nothing');
+        return;
+      }
+      var DROPS = ES.RECORDING_DROPS;
+      var known = {};
+      DROPS.intended.concat(DROPS.open).forEach(function (k) {
+        known[k] = true;
+      });
+      var elemKnown = {};
+      DROPS.elementOpen.forEach(function (k) {
+        elemKnown[k] = true;
+      });
+      var clone = function (o) {
+        return JSON.parse(JSON.stringify(o));
+      };
+      /* The dropped `recording.<key>` and `<array>[].recording.<key>` names of one export, and those that no list declares. */
+      var droppedOf = function (ex) {
+        var sc = DX.scrubExport(clone(ex));
+        var all = (sc && sc.schema && sc.schema.scrubDropped) || [];
+        var rec = [],
+          elem = [];
+        all.forEach(function (d) {
+          /* The tail names a PART of a declared structure. A builder that writes a new part reds here. */
+          var m = /^recording\.([A-Za-z0-9_]+.*)$/.exec(d);
+          if (m) rec.push(m[1]);
+          var me = /^[A-Za-z0-9_]+\[\]\.recording\.([A-Za-z0-9_]+.*)$/.exec(d);
+          if (me) elem.push(me[1]);
+        });
+        return {
+          scrubbed: sc,
+          rec: rec,
+          elem: elem,
+          unknown: rec
+            .filter(function (k) {
+              return !known[k];
+            })
+            .concat(
+              elem
+                .filter(function (k) {
+                  return !known[k] && !elemKnown[k];
+                })
+                .map(function (k) {
+                  return '[].' + k;
+                })
+            )
+        };
+      };
+
+      var P = env.PulseDex,
+        H = env.HRVDex,
+        G = env.GlucoDex,
+        E = env.ECGDSP,
+        EE = env.EEGDSP,
+        C = env.CpapDsp,
+        CF = env.CpapFusion,
+        M = env.MOTIONDSP,
+        PP = env.PPGDSP,
+        O = env.OxyDex;
+      var T0 = Date.UTC(2031, 0, 5, 22, 0, 0);
+      var pulseResult = function () {
+        var rr = [],
+          ts = [T0];
+        for (var i = 0; i < 900; i++) rr.push(800 + ((i * 37) % 60));
+        for (var j = 0; j < rr.length - 1; j++) ts.push(ts[j] + rr[j]);
+        return P._bare.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: T0 });
+      };
+      var oxyText = function () {
+        var two = function (v) {
+          return (v < 10 ? '0' : '') + v;
+        };
+        var out = ['Time,Oxygen Level,Pulse Rate,Motion'];
+        for (var i = 0; i < 3600; i++) {
+          var d = new Date(T0 + i * 1000);
+          out.push(
+            two(d.getUTCHours()) +
+              ':' +
+              two(d.getUTCMinutes()) +
+              ':' +
+              two(d.getUTCSeconds()) +
+              ' ' +
+              two(d.getUTCDate()) +
+              '/' +
+              two(d.getUTCMonth() + 1) +
+              '/' +
+              d.getUTCFullYear() +
+              ',' +
+              (96 + ((i >> 5) % 2)) +
+              ',' +
+              (56 + ((i >> 2) % 5)) +
+              ',0'
+          );
+        }
+        return out.join('\n') + '\n';
+      };
+      var sparsePpg = { nn: [], tt: [], epochs: [], events: [], fs: 55, n: 10, durSec: 1, t0Ms: 0 };
+      /* name → a call of the REAL builder on made-up input. Two inputs for a node where the first
+         leaves a conditional key unwritten. */
+      var CASES = [
+        [
+          'PulseDex node · a result with no beat',
+          function () {
+            return P.buildNodeExport({ t0Ms: null, windows: [], rmssd: 15, stress: 80 }, {});
+          }
+        ],
+        [
+          'PulseDex node · 900 stamped beats',
+          function () {
+            return P._bare.pdBuildNodeExport(pulseResult(), { provenance: null, kernel: null });
+          }
+        ],
+        [
+          'PulseDex node · the same beats with a seam, a gap and a seam window',
+          function () {
+            var r = Object.assign({}, pulseResult(), {
+              clockSeams: { n: 1, maxDisagreeMs: 900, boundMs: 400 },
+              clockGaps: { n: 1, maxMs: 65000, totalMs: 65000, boundMs: 60000, limitMs: 72000000, refuses: false },
+              clockSeamWindows: [{ tMin: 5, reason: 'clock-seam', seams: 1, beats: 300 }]
+            });
+            return P._bare.pdBuildNodeExport(r, { provenance: null, kernel: null });
+          }
+        ],
+        [
+          'PulseDex summary · two records of 900 stamped beats',
+          function () {
+            var one = P._bare.pdBuildNodeExport(pulseResult(), { provenance: null, kernel: null });
+            var ex2 = P._bare.pdBuildSummaryExport([one, clone(one)], { provenance: null, kernel: null });
+            return ex2;
+          }
+        ],
+        [
+          'HRVDex · no row',
+          function () {
+            return H.buildNodeExport([], {});
+          }
+        ],
+        [
+          'HRVDex · one row',
+          function () {
+            return H.buildNodeExport([{ tMs: Date.UTC(2031, 0, 5, 7, 0, 0), rmssd: 40, sdnn: 50, hr: 60 }], {});
+          }
+        ],
+        [
+          'GlucoDex node · the synthetic record',
+          function () {
+            return G.buildNodeExport(G.analyze(G.genSynthetic()), {});
+          }
+        ],
+        [
+          'GlucoDex summary · the synthetic record',
+          function () {
+            return G.buildSummaryExport(G.analyze(G.genSynthetic()), {});
+          }
+        ],
+        [
+          'ECGDex node · 300 s synthetic',
+          function () {
+            return E.buildNodeExport(E.analyze(E.genSynthetic({ durSec: 300, seed: 7 })), { rich: true });
+          }
+        ],
+        [
+          'ECGDex summary · 300 s synthetic',
+          function () {
+            return E.buildSummaryExport(E.analyze(E.genSynthetic({ durSec: 300, seed: 7 })), {});
+          }
+        ],
+        [
+          'EEGDex · the synthetic record',
+          function () {
+            return EE.buildNodeExport(EE.analyze(EE.genSynthetic()), {});
+          }
+        ],
+        [
+          'CPAPDex · a night with no session',
+          function () {
+            return CF.cpapBuildExport(C.buildNight([]));
+          }
+        ],
+        [
+          'CPAPDex · one synthetic EDF set',
+          function () {
+            return CF.cpapBuildExport(env.CPAPDex.compute({ edfSets: [C._synthEdfSet({ oxi: true, cs: true })] }));
+          }
+        ],
+        [
+          'MotionDex · no stream',
+          function () {
+            return M.buildNodeExport(M.compute({}), {});
+          }
+        ],
+        [
+          'MotionDex · the synthetic record',
+          function () {
+            return M.buildNodeExport(M.compute(M.genSynthetic()), {});
+          }
+        ],
+        [
+          'MotionDex · the same record with a lost counter',
+          function () {
+            var s = Object.assign({}, M.compute(M.genSynthetic()), { counterLoss: [{ stream: 'acc', lostMs: 120, boundMs: 40 }], durSec: null });
+            return M.buildNodeExport(s, {});
+          }
+        ],
+        [
+          'PpgDex node · a record with no beat',
+          function () {
+            return PP.buildNodeExport(sparsePpg, {});
+          }
+        ],
+        [
+          'PpgDex summary · a record with no beat',
+          function () {
+            return PP.buildSummaryExport(sparsePpg, {});
+          }
+        ],
+        [
+          'OxyDex · one hour of made-up ring rows',
+          function () {
+            return O.compute({ text: oxyText() });
+          }
+        ]
+      ];
+
+      var ran = 0,
+        withRecording = 0,
+        seen = {},
+        wrote = {},
+        seenElem = {};
+      CASES.forEach(function (c) {
+        var ex = null,
+          why = '';
+        try {
+          ex = c[1]();
+        } catch (e) {
+          why = String(e && /** @type {any} */ (e).message);
+        }
+        /* A builder that threw or returned no object was NOT examined, and that is a red, not a pass. */
+        var elems = ex && typeof ex === 'object' ? ex.recordings || ex.nights || ex.sessions : null;
+        var recBlock = ex && typeof ex === 'object' ? ex.recording || (Array.isArray(elems) && elems[0] && elems[0].recording) : null;
+        var examined = !!recBlock && typeof recBlock === 'object';
+        T.ok(c[0] + ' · the builder returns an envelope', examined, why || 'no recording block, keys: ' + (ex && typeof ex === 'object' ? Object.keys(ex).join(',') : typeof ex));
+        if (!examined) return;
+        ran++;
+        if (Object.keys(recBlock).length) withRecording++;
+        var d = droppedOf(ex);
+        var after = (d.scrubbed && d.scrubbed.recording) || {};
+        var before = clone(ex).recording || {};
+        Object.keys(ES.STRUCTURES.recording).forEach(function (k) {
+          if (before[k] != null && JSON.stringify(after[k]) === JSON.stringify(before[k])) wrote[k] = true;
+        });
+        d.rec.forEach(function (k) {
+          seen[k] = true;
+        });
+        d.elem.forEach(function (k) {
+          seenElem[k] = true;
+        });
+        T.eq(c[0] + ' · no dropped recording key is undeclared', d.unknown.join(','), '');
+      });
+      T.eq('each of the ' + CASES.length + ' cases was examined', ran, CASES.length);
+      T.eq('…and each one wrote a recording block with keys', withRecording, CASES.length);
+
+      /* The lists hold no dead name and no contradiction. */
+      DROPS.intended.forEach(function (k) {
+        T.ok('intended drop `' + k + '` is not declared in ALLOW.recording', ES.ALLOW.recording.indexOf(k) < 0);
+      });
+      DROPS.open.forEach(function (k) {
+        T.ok('open key `' + k + '` is not declared in ALLOW.recording', ES.ALLOW.recording.indexOf(k) < 0);
+      });
+      T.eq('the open list is empty: each structure of `recording` is declared', DROPS.open.join(','), '');
+      T.eq(
+        'the builders above lose the instrument and the file name, and nothing else',
+        Object.keys(seen)
+          .sort()
+          .filter(function (k) {
+            return DROPS.intended.indexOf(k) < 0;
+          })
+          .join(','),
+        ''
+      );
+      /* The gate sees a structure only when a builder writes it, so the written ones are named. */
+      ['clockSeams', 'clockGaps', 'clockSeamWindows', 'warmupWindow', 'counterLoss', 'flatRuns', 'longBeats'].forEach(function (k) {
+        T.ok('a builder above wrote `' + k + '` with a value, and it survived whole', wrote[k] === true, Object.keys(wrote).join(','));
+      });
+
+      /* THE ELEMENT TWIN (ES-C, Tern #26554). One record and two records give the same block: the
+         element of a two-record summary loses the open structures and nothing else. */
+      T.eq('the element of a two-record summary loses nothing', Object.keys(seenElem).sort().join(','), '');
+      T.eq('`elementOpen` is empty', DROPS.elementOpen.length, 0);
+      var one = P._bare.pdBuildNodeExport(pulseResult(), { provenance: null, kernel: null });
+      var two = DX.scrubExport(clone(P._bare.pdBuildSummaryExport([one, clone(one)], { provenance: null, kernel: null })));
+      var elRec = (two.recordings && two.recordings[0] && two.recordings[0].recording) || {};
+      ['coveragePct', 'recordedMin', 'spanMin', 'windows', 'durationBasis', 'nZero', 'artifactPct', 'spanReason', 'hrvReason'].forEach(function (k) {
+        T.ok(
+          'the element keeps `' + k + '` with the value of the one-record export',
+          k in elRec && JSON.stringify(elRec[k]) === JSON.stringify(one.recording[k]),
+          JSON.stringify(elRec[k]) + ' against ' + JSON.stringify(one.recording[k])
+        );
+      });
+      var elGuard = DX.scrubExport({
+        schema: { name: 'ganglior.node-export', node: 'PulseDex', multiRecording: true },
+        recordings: [
+          { recording: { coveragePct: '97', recordedMin: { a: 1 }, spanMin: 12, windows: [1, 2], durationBasis: 'night of Jane Smith' } },
+          { recording: { coveragePct: null, recordedMin: 11.5, spanMin: null, windows: 0, durationBasis: 'beat-sum' } }
+        ]
+      });
+      T.eq(
+        'GUARD · on the element, a text, a structure and a sentence under the five names are dropped and named',
+        (elGuard.schema.scrubDropped || []).join(','),
+        'recordings[].recording.coveragePct,recordings[].recording.durationBasis,recordings[].recording.recordedMin,recordings[].recording.windows'
+      );
+      T.eq('GUARD · the number beside them survives', elGuard.recordings[0].recording.spanMin, 12);
+      T.eq(
+        '∅ · null, 0 and a token pass on the element',
+        JSON.stringify(elGuard.recordings[1].recording),
+        JSON.stringify({ coveragePct: null, recordedMin: 11.5, spanMin: null, windows: 0, durationBasis: 'beat-sum' })
+      );
+      var envWin = DX.scrubExport({ schema: { name: 'ganglior.node-export', node: 'PulseDex' }, recording: { windows: [1, 2] } });
+      T.ok('the envelope has no guard on `windows`, as before', Array.isArray(envWin.recording.windows) && !(envWin.schema.scrubDropped || []).length, JSON.stringify(envWin.schema.scrubDropped));
+
+      /* PLANTS. A key that reaches `recording` by assignment, and one by a spread, are both caught. */
+      var base = P._bare.pdBuildNodeExport(pulseResult(), { provenance: null, kernel: null });
+      var byAssign = clone(base);
+      byAssign.recording.zzNewCount = 3;
+      T.eq('PLANT · a key added by assignment is named as undeclared', droppedOf(byAssign).unknown.join(','), 'zzNewCount');
+      var bySpread = clone(base);
+      bySpread.recording = Object.assign({}, bySpread.recording, { zzNewReason: 'made-up-reason' });
+      T.eq('PLANT · a key added by a spread is named as undeclared', droppedOf(bySpread).unknown.join(','), 'zzNewReason');
+      T.eq('CONTROL · the export with no plant names none', droppedOf(base).unknown.join(','), '');
+
+      /* THE VALUES SURVIVE. A declared count keeps its number, 0 included, and null stays null. */
+      var kept = droppedOf(base).scrubbed.recording;
+      [
+        'artifactPct',
+        'nArtifact',
+        'nReplaced',
+        'replacedPct',
+        'repairedSec',
+        'repairedMaxSec',
+        'correctedSec',
+        'nAbsent',
+        'nZero',
+        'untimedBeats',
+        'nBlocked',
+        'nCellUnread',
+        'spanReason',
+        'hrvReason',
+        't0Source',
+        'coverageBasis',
+        'blockerColumnAbsent'
+      ].forEach(function (k) {
+        T.ok(
+          'PulseDex `' + k + '` survives the scrub with its value',
+          k in kept && JSON.stringify(kept[k]) === JSON.stringify(base.recording[k]),
+          JSON.stringify(kept[k]) + ' against ' + JSON.stringify(base.recording[k])
+        );
+      });
+      T.ok('∅ · a measured 0 survives as 0, not as null', kept.nZero === 0 && kept.artifactPct === 0, JSON.stringify([kept.nZero, kept.artifactPct]));
+      T.ok('∅ · an unmeasured count survives as null, not as 0', kept.nBlocked === null && kept.nCellUnread === null, JSON.stringify([kept.nBlocked, kept.nCellUnread]));
+
+      /* THE GUARDS. A declared name does not carry a value of another shape. */
+      var guardCase = function (rec) {
+        var d = droppedOf({ schema: { name: 'ganglior.node-export', node: 'PulseDex' }, recording: rec });
+        return { rec: d.scrubbed.recording || {}, dropped: d.rec.join(',') };
+      };
+      var g1 = guardCase({ nZero: { rows: [1, 2] }, nAbsent: '3', rowsRepeated: true, untimedBeats: 4 });
+      T.eq('GUARD · a structure, a text and a non-number under a count name are dropped and named', g1.dropped, 'nAbsent,nZero,rowsRepeated');
+      T.eq('GUARD · the number beside them survives', g1.rec.untimedBeats, 4);
+      var g2 = guardCase({ spanReason: 'stamp-span-under-beat-sum', hrvReason: 'night of Jane Smith', sampleRateSource: 'PLANT_PATH/x.csv', t0Source: 'ns-counter' });
+      T.eq('GUARD · a reason that is no authored token is dropped and named', g2.dropped, 'hrvReason,sampleRateSource');
+      T.ok('GUARD · the two authored tokens survive', g2.rec.spanReason === 'stamp-span-under-beat-sum' && g2.rec.t0Source === 'ns-counter', JSON.stringify(g2.rec));
+      var g3 = guardCase({
+        deviceReason: 'nothing in this input names the instrument',
+        activityScoreReason: 'read from Jane_Smith_H10_20260612230016_ACC.txt',
+        blockerColumnAbsent: 'yes',
+        rtcResetSuspect: true,
+        rtcOffsetS: -1.25,
+        rtcVerifiedAtMs: 1925416800000
+      });
+      T.eq('GUARD · a sentence that ends in a file name, and a text under a flag name, are dropped and named', g3.dropped, 'activityScoreReason,blockerColumnAbsent');
+      T.ok(
+        'GUARD · the authored sentence and the three ring-clock keys survive',
+        g3.rec.deviceReason === 'nothing in this input names the instrument' && g3.rec.rtcResetSuspect === true && g3.rec.rtcOffsetS === -1.25 && g3.rec.rtcVerifiedAtMs === 1925416800000,
+        JSON.stringify(g3.rec)
+      );
+      var g4 = guardCase({ nZero: null, spanReason: null, blockerColumnAbsent: null, deviceReason: null });
+      T.ok(
+        '∅ · null passes each guard and stays null',
+        g4.dropped === '' && g4.rec.nZero === null && g4.rec.spanReason === null && g4.rec.blockerColumnAbsent === null && g4.rec.deviceReason === null,
+        g4.dropped + ' ' + JSON.stringify(g4.rec)
+      );
+
+      /* ES-A. An element with no measurement keeps its reason, as the envelope of one night does. */
+      var multi = DX.scrubExport({
+        schema: { name: 'ganglior.node-export', node: 'OxyDex', multiNight: true },
+        recording: { startEpochMs: T0 },
+        nights: [
+          { date: '2031-01-05', measurement: null, measurementReason: 'no-scored-span' },
+          { date: '2031-01-06', measurement: null, measurementReason: 'no-scored-span', zzNotDeclared: 1 }
+        ]
+      });
+      T.eq('ES-A · an element keeps `measurementReason` beside a null measurement', multi.nights[0] && multi.nights[0].measurementReason, 'no-scored-span');
+      T.eq('ES-A · CONTROL · an undeclared element key is still dropped and named', (multi.schema.scrubDropped || []).join(','), 'nights[].zzNotDeclared');
+    });
+
+    /* ── THE STRUCTURES (2026-12-26) ── row 2026-12-25-the-export-scrub-drops-sixteen-structures-nobody-has-read.
+       One entry for each structure, with a value of the shape its writer gives. Each entry is held four
+       ways: the value survives whole on the envelope and on the element, null stays null, a part that
+       nobody declared is dropped and named, and an identity in the place of any text leaves the file. */
+    group('EXPORT-SCRUB-ALLOWLIST · each declared structure keeps its parts and lets no name through', 'dex-export · export-schema · scrub · structures · plant', function (T) {
+      var DX = env.DexExport;
+      var ES = env.ExportSchema || (typeof globalThis !== 'undefined' && /** @type {any} */ (globalThis).ExportSchema) || null;
+      if (!(DX && ES && ES.STRUCTURES)) {
+        T.ok('ExportSchema.STRUCTURES available', false, 'namespace not wired: the group examined nothing');
+        return;
+      }
+      var T0 = Date.UTC(2031, 0, 5, 22, 0, 0);
+      var NAME = 'Jane_Smith_H10_20260612230016.csv';
+      var clone = function (o) {
+        return JSON.parse(JSON.stringify(o));
+      };
+      var REC = {
+        'clockSeams of PulseDex': ['clockSeams', { n: 1, maxDisagreeMs: 90000, boundMs: 60000 }],
+        'clockSeams of GlucoDex': ['clockSeams', [{ tMs: T0, fromOffsetMin: 120, toOffsetMin: 60, stepMin: -60, reason: 'clock-seam' }]],
+        dayOrderAssumed: ['dayOrderAssumed', { order: 'month/day', assumed: true, nStamps: 12 }],
+        fileParts: ['fileParts', { got: 2, total: 4, absent: [3], refused: [{ part: 4, reason: 'part-conflict' }] }],
+        clockGaps: ['clockGaps', { n: 2, maxMs: 65000, totalMs: 130000, boundMs: 60000, limitMs: 72000000, refuses: false }],
+        clockSeamWindows: ['clockSeamWindows', [{ tMin: 5, reason: 'clock-seam', seams: 1, beats: 300 }]],
+        warmupWindow: ['warmupWindow', { min: 60, maxMin: 1440, source: 'default' }],
+        warmupSuspect: ['warmupSuspect', [{ startMs: T0, min: 60, lowMin: 0, at: 'after-gap' }]],
+        duplicateStamps: ['duplicateStamps', { total: 3, atSeam: 2, unexplained: 1 }],
+        outOfRange: ['outOfRange', { below: 0, above: 4, belowMin: 0, aboveMin: null, offGrid: { below: 0, above: 1 } }],
+        warmedOver: ['warmedOver', { below: 1, above: 0, belowMin: 5, aboveMin: 0 }],
+        columnsAbsent: ['columnsAbsent', { files: 2, columns: { 'Mean RR': 1, VLF: 2 } }],
+        counterLoss: ['counterLoss', [{ stream: 'chestAcc', lostMs: 120, boundMs: 40 }]],
+        flatRuns: ['flatRuns', { minRun: 8, maxRun: 12, nRuns: 1, beats: 12, pct: 1.3 }],
+        longBeats: ['longBeats', { mult: 3, medianMs: 900, n: 1, excessSec: 4.1, maxSec: 5, pct: 0.1 }],
+        clockAlignment: [
+          'clockAlignment',
+          {
+            rung: 'measured-disciplined',
+            rungLevel: 1,
+            offsetSec: 1310.5,
+            zoneShiftMin: 0,
+            shiftMs: -1310500,
+            source: 'Tepna_CPAPCLOCK.json',
+            night: '20310105',
+            anchors: 40,
+            spanS: 28000,
+            measuredAtMs: T0,
+            hostSync: { rows: 300, absoluteOkRows: 300, held: true, stratumMax: 1, rootDispersionMsMax: 0.3, absorbedUnknownRows: 0 },
+            reason: 'host-sync-not-held',
+            mixed: true
+          }
+        ]
+      };
+      var ENV = {
+        channelStability: [
+          'channelStability',
+          {
+            channels: [
+              { sigmaShortestMs: 2.1, sigmaLongestMs: 0.4, slope: -0.5 },
+              { sigmaShortestMs: null, sigmaLongestMs: null, slope: null }
+            ],
+            beatsTripled: 900,
+            triplePct: 97.2,
+            tau0Sec: 0.9,
+            negativeVarianceTaus: 0,
+            independent: true,
+            polarity: [1, 1, -1],
+            polarityFlipped: false,
+            scope: 'per-channel detector NOISE (independent residual only); says nothing about whether all three channels are reading the correct waveform feature',
+            method:
+              'three-cornered hat: sigma_i(tau)^2 = 1/2(AVAR(i-j)+AVAR(i-k)-AVAR(j-k)) over the pairwise beat-time differences; reference-free, and a negative split means the channels are not independent at that tau'
+          }
+        ],
+        pulseAmplitudeVariability: [
+          'pulseAmplitudeVariability',
+          Object.assign(
+            (function () {
+              /* The method and the caution come from the REAL writer, so a new wording that the guard refuses reds here. */
+              var p = env.PPGDSP.pulseAmpVariability([], [], [], {});
+              return { method: p.method, caution: p.caution, windowSec: p.windowSec, stepSec: p.stepSec, minBeats: p.minBeats };
+            })(),
+            {
+              lfPct: 12.5,
+              hfPct: 3,
+              lfhf: 4.17,
+              reason: 'too-few-windows',
+              nWindows: 2,
+              nWindowsReadable: 2,
+              nWindowsValid: 1,
+              nBeats: 200,
+              nBeatsRejected: 4,
+              refusals: { 'no-hf-wave': 1 },
+              windows: [{ tSec: 0, lfPct: null, hfPct: null, lfhf: null, n: 100, nRejected: 2, coveredSpanSec: 118.5, reason: 'no-hf-wave' }]
+            }
+          )
+        ]
+      };
+      /* One export with the value under `key`, on the envelope and on one element. */
+      var scrub = function (inRecording, key, value) {
+        var part = function () {
+          var o = {};
+          o[key] = clone(value);
+          return o;
+        };
+        var base = { schema: { name: 'ganglior.node-export', node: 'PulseDex', multiRecording: true } };
+        var ex = inRecording ? Object.assign(base, { recording: part(), recordings: [{ recording: part() }] }) : Object.assign(base, part(), { recordings: [part()] });
+        var out = DX.scrubExport(ex);
+        return {
+          text: JSON.stringify(out),
+          dropped: (out.schema.scrubDropped || []).slice().sort(),
+          top: (inRecording ? out.recording : out)[key],
+          elem: (inRecording ? out.recordings[0].recording : out.recordings[0])[key]
+        };
+      };
+      /* Every record of a value takes one more part. */
+      var withPart = function (v) {
+        if (Array.isArray(v)) return v.map(withPart);
+        if (!v || typeof v !== 'object') return v;
+        var o = {};
+        Object.keys(v).forEach(function (k) {
+          o[k] = withPart(v[k]);
+        });
+        o.zzNote = 'Jane Smith';
+        return o;
+      };
+      /* Every leaf becomes `by`, one at a time. Gives the list of variants. */
+      var leafVariants = function (v, by) {
+        if (!v || typeof v !== 'object') return [by];
+        var out = [];
+        Object.keys(v).forEach(function (k) {
+          leafVariants(v[k], by).forEach(function (x) {
+            var c = clone(v);
+            c[k] = x;
+            out.push(c);
+          });
+        });
+        return out;
+      };
+      var covered = {};
+      var run = function (table, inRecording) {
+        Object.keys(table).forEach(function (label) {
+          var key = table[label][0],
+            value = table[label][1];
+          covered[key] = true;
+          var good = scrub(inRecording, key, value);
+          T.eq(label + ' · the envelope keeps each part', JSON.stringify(good.top), JSON.stringify(value));
+          T.eq(label + ' · the element keeps each part', JSON.stringify(good.elem), JSON.stringify(value));
+          T.eq(label + ' · nothing is named as dropped', good.dropped.join(','), '');
+          var none = scrub(inRecording, key, null);
+          T.ok(label + ' · ∅ · null stays null and is no drop', none.top === null && none.elem === null && none.dropped.length === 0, none.text);
+          var extra = scrub(inRecording, key, withPart(value));
+          T.ok(label + ' · PLANT · a part nobody declared leaves the file and is named', extra.text.indexOf('Jane') < 0 && extra.dropped.length >= 2, extra.text);
+          T.eq(label + ' · …and the declared parts stay', JSON.stringify(extra.top), JSON.stringify(value));
+          var variants = leafVariants(value, NAME).concat(leafVariants(value, 'Jane Smith'), leafVariants(value, { who: 'Jane' }), ['Jane', 7, true]);
+          var bad = variants.filter(function (x) {
+            var r = scrub(inRecording, key, x);
+            return r.text.indexOf('Jane') >= 0 || r.dropped.length < 2;
+          });
+          /* An authored paragraph may hold any words, so two plain words are not refused there. */
+          var prose = bad.filter(function (x) {
+            return x && (x.scope === 'Jane Smith' || x.method === 'Jane Smith' || x.caution === 'Jane Smith');
+          });
+          T.eq(
+            label + ' · PLANT · a name in the place of any leaf leaves the file (' + variants.length + ' variants)',
+            JSON.stringify(
+              bad.filter(function (x) {
+                return prose.indexOf(x) < 0;
+              })
+            ),
+            '[]'
+          );
+        });
+      };
+      run(REC, true);
+      run(ENV, false);
+      T.eq(
+        'each declared structure has an entry above, or a group of its own below',
+        Object.keys(ES.STRUCTURES.recording)
+          .concat(Object.keys(ES.STRUCTURES.envelope).filter((k) => k.indexOf('signalQuality') < 0))
+          .sort()
+          .join(','),
+        Object.keys(covered).sort().join(',')
+      );
+      ['recording', 'elementRecording', 'envelope', 'element'].forEach(function (b) {
+        T.eq(
+          'each structure of `' + b + '` is a declared key',
+          Object.keys(ES.STRUCTURES[b])
+            .filter(function (k) {
+              return !ES.allows(b, k);
+            })
+            .join(','),
+          ''
+        );
+      });
+
+      /* Counts under names. The refused name is not printed, because the report travels with the file. */
+      var col = scrub(true, 'columnsAbsent', { files: 1, columns: { SDNN: 1, 'Jane Smith': 1, HF: 'x' } });
+      T.eq('columnsAbsent · a name outside the metric columns is dropped, and so is a text count', JSON.stringify(col.top), '{"files":1,"columns":{"SDNN":1}}');
+      T.ok('columnsAbsent · the report names the place and not the name', col.text.indexOf('Jane') < 0 && col.dropped.indexOf('recording.columnsAbsent.columns.*') >= 0, col.dropped.join(','));
+      var HB = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      var bare = HB._hrvParseSummaryRows('Date,Time,Stress\n2031-01-05,07:00:00,1\n');
+      T.eq('columnsAbsent · the declared names are the names HRVDex writes', Object.keys(bare.columnsAbsent.columns).join(','), ES.HRV_COLUMN_NAMES.join(','));
+
+      /* The count of files that nobody compared, on the two routes to a provenance block. */
+      var prov = function (v) {
+        var p = { buildHash: 'abc123', generated: null, inputs: [], inputsNotCompared: v };
+        var el = { schema: { name: 'ganglior.node-export', provenance: clone(p) }, recording: {} };
+        var o = DX.scrubExport({ schema: { name: 'ganglior.node-export', provenance: p }, recording: {}, recordings: [el] });
+        return { text: JSON.stringify(o), dropped: o.schema.scrubDropped || [], got: [o.schema.provenance, o.recordings[0].schema.provenance] };
+      };
+      var kept = prov(2);
+      T.eq('provenance · the count of files not compared stays, in the file and in each element', kept.got[0].inputsNotCompared + ',' + kept.got[1].inputsNotCompared, '2,2');
+      T.ok('provenance · an absent count stays null', prov(null).got[0].inputsNotCompared === null, String(prov(null).got[0].inputsNotCompared));
+      var named = prov(NAME);
+      T.ok(
+        'provenance · a file name in the place of the count leaves the file, and the drop is named',
+        named.text.indexOf(NAME) < 0 && named.dropped.indexOf('schema.provenance.inputsNotCompared') >= 0,
+        named.dropped.join(',')
+      );
+
+      /* The time servers of the box stay home. */
+      var hs = clone(REC.clockAlignment[1]);
+      hs.hostSync.references = ['192.0.2.7', 'PPS'];
+      var h = scrub(true, 'clockAlignment', hs);
+      T.ok(
+        'clockAlignment · the names of the time servers leave the file and the drop is named',
+        h.text.indexOf('192.0.2.7') < 0 && h.dropped.indexOf('recording.clockAlignment.hostSync.references') >= 0,
+        h.dropped.join(',')
+      );
+      T.eq('clockAlignment · the held mark stays beside them', h.top.hostSync.held, true);
+      hs.night = '2031-01-05';
+      T.eq('clockAlignment · a night with hyphens stays', scrub(true, 'clockAlignment', hs).top.night, '2031-01-05');
+
+      /* A refused element of a list keeps its place. */
+      var place = scrub(true, 'clockSeamWindows', ['Jane', { tMin: 5, reason: 'clock-seam', seams: 1, beats: 300 }]);
+      T.eq('clockSeamWindows · a refused element is null at its own index', JSON.stringify(place.top), '[null,{"tMin":5,"reason":"clock-seam","seams":1,"beats":300}]');
+      T.ok('…and it is null itself, not a hole that only the file writes as null', place.top[0] === null, String(place.top[0]));
+      var long = scrub(false, 'channelStability', { scope: new Array(602).join('a'), method: new Array(601).join('a') });
+      T.eq('channelStability · a paragraph over 600 characters is refused, and one of 600 stays', Object.keys(long.top).join(','), 'method');
+      var prose = scrub(false, 'channelStability', { scope: 'read from ' + NAME + ' in this run', method: 'a/b' });
+      T.eq('channelStability · a file name inside a paragraph, and a path, are dropped and named', JSON.stringify(prose.top), '{}');
+
+      T.eq('no structure of the envelope stays out: the list of open drops is empty', ES.ENVELOPE_DROPS.open.join(','), '');
+    });
+
+    /* ── THE SIGNAL-QUALITY TABLE IN A SCRUBBED EXPORT (Rook #27961, leaf list #28461) ───────────────
+       Seven nodes write the table. This group runs each writer on made-up input, scrubs the export and
+       holds the result to the input. It then puts a name in the place of each leaf, one at a time.
+       LIMIT: a leaf that no input below writes is not seen here. */
+    group('EXPORT-SCRUB-ALLOWLIST · the signal-quality table of seven writers survives, and no name does', 'dex-export · export-schema · sq-table · scrub · plant', function (T) {
+      var DX = env.DexExport;
+      var ES = env.ExportSchema || (typeof globalThis !== 'undefined' && /** @type {any} */ (globalThis).ExportSchema) || null;
+      if (!(DX && ES && ES.STRUCTURES && ES.STRUCTURES.envelope.signalQuality)) {
+        T.ok('the declaration of signalQuality is available', false, 'namespace not wired: the group examined nothing');
+        return;
+      }
+      var T0 = Date.UTC(2031, 0, 5, 22, 0, 0);
+      var NAME = 'Jane_Smith_H10_20260612230016.csv';
+      var clone = function (o) {
+        return JSON.parse(JSON.stringify(o));
+      };
+      var shape = function (table) {
+        var dropped = [];
+        return { kept: ES.STRUCTURES.envelope.signalQuality(table, 'signalQuality', dropped), dropped: dropped };
+      };
+      var rows = [];
+      for (var i = 0; i < 3600; i++) rows.push({ tMs: T0 + i * 1000, spo2: 96 + ((i >> 5) % 2), hr: 56 + ((i >> 2) % 5), motion: 0 });
+      var eegSummary = env.EEGDSP.analyze(env.EEGDSP.genSynthetic());
+      var eegTable = function (more) {
+        return env.EEGDSP.buildNodeExport(Object.assign({}, eegSummary, more || {}), { rich: true }).signalQuality;
+      };
+      var cpapTable = function (dim) {
+        var sq = env.CpapDsp.sqCensus(env.CpapDsp._synthEdfSet({ oxi: true }), 600);
+        if (dim) sq = JSON.parse(JSON.stringify(sq).replace(/"dim":(null|"[^"]*")/g, '"dim":' + JSON.stringify(dim)));
+        return env.CpapDsp.signalQuality({ sessions: [{ _pool: { sq: sq } }] });
+      };
+      var TABLES = {
+        ECGDex: env.ECGDSP.buildNodeExport(env.ECGDSP.analyze(env.ECGDSP.genSynthetic({ durSec: 300, seed: 7 })), { rich: true }).signalQuality,
+        PpgDex: env.PPGDSP.buildNodeExport({ nn: [], tt: [], epochs: [], events: [], fs: 55, n: 10, durSec: 1, t0Ms: 0 }, { rich: true }).signalQuality,
+        OxyDex: env.OxyDex.signalQuality({ sqCensus: env.OxyDex.sqCensus(rows) }, {}),
+        CPAPDex: cpapTable(null),
+        GlucoDex: env.GlucoDex.buildNodeExport(env.GlucoDex.analyze(env.GlucoDex.genSynthetic()), { rich: true }).signalQuality,
+        MotionDex: env.MOTIONDSP.buildNodeExport(env.MOTIONDSP.compute(env.MOTIONDSP.genSynthetic()), { rich: true }).signalQuality,
+        EEGDex: eegTable({ channel: 'EEG Fpz-Cz', channels: ['EEG Fpz-Cz', 'TP9', 'left-ear', 'unidentified-4'] })
+      };
+      var nodes = Object.keys(TABLES);
+      T.eq('seven writers were run', nodes.length, 7);
+      var leaves = 0,
+        leaked = [];
+      /* The value of one leaf becomes `by`, one leaf at a time, in place. */
+      var eachLeaf = function (v, f) {
+        Object.keys(v).forEach(function (k) {
+          if (v[k] && typeof v[k] === 'object') return eachLeaf(v[k], f);
+          var was = v[k];
+          v[k] = NAME;
+          f(k);
+          v[k] = was;
+        });
+      };
+      nodes.forEach(function (node) {
+        T.ok(node + ' · the writer gave a table with a channel', !!(TABLES[node] && Object.keys(TABLES[node].channels || {}).length), JSON.stringify(TABLES[node]).slice(0, 120));
+        if (!TABLES[node]) return;
+        var table = clone(TABLES[node]);
+        var out = DX.scrubExport({
+          schema: { name: 'ganglior.node-export', node: node, multiRecording: true },
+          signalQuality: clone(table),
+          recordings: [{ signalQuality: clone(table) }]
+        });
+        T.eq(node + ' · no leaf drops', (out.schema.scrubDropped || []).join(','), '');
+        T.eq(node + ' · the table is the same after the scrub', JSON.stringify(out.signalQuality), JSON.stringify(table));
+        T.eq(node + ' · the table of an element is the same too', JSON.stringify(out.recordings[0].signalQuality), JSON.stringify(table));
+        eachLeaf(table, function (k) {
+          leaves++;
+          var g = shape(table);
+          if (JSON.stringify(g.kept).indexOf(NAME) >= 0 || !g.dropped.length || g.dropped.join().indexOf(NAME) >= 0) leaked.push(node + '.' + k);
+        });
+      });
+      T.ok('PLANT · more than 500 leaves were tried', leaves > 500, String(leaves));
+      T.eq('PLANT · a file name in the place of any leaf leaves the file, and the drop is named', leaked.join(','), '');
+
+      /* The two texts that come from the header of an input file. */
+      var who = shape(eegTable({ channel: 'Jane Smith', channels: ['Jane Smith', 'C4-M1'] }));
+      T.eq('EEGDex · a channel whose label is no electrode leaves whole, and the others stay', Object.keys(who.kept.channels).join(','), 'C4-M1');
+      T.eq('…and the report does not print the label', who.dropped.join(','), 'signalQuality.channels.*');
+      T.ok('…and the label is nowhere in the table', JSON.stringify(who.kept).indexOf('Jane') < 0);
+      var other = clone(TABLES.EEGDex);
+      other.channels.TP9.stream = 'eeg:Jane Smith';
+      T.eq('EEGDex · a stream that does not repeat its own label drops', shape(other).dropped.join(','), 'signalQuality.channels.TP9.stream');
+      var labels = {};
+      ['EEG Fpz-Cz', 'EEG C3-A2', 'F4:A1', 'O2', 'right-ear', 'C4-REF', 'Smith', 'Channel 1', 'EEG', 'EEG1', 'C4-Smith', 'C4-M1-Smith', 'P11', '__proto__x', 'left-ear Smith'].forEach(function (l) {
+        labels[l] = {};
+      });
+      T.eq('only labels made of known positions pass', Object.keys(shape({ channels: labels }).kept.channels).join(','), 'EEG Fpz-Cz,EEG C3-A2,F4:A1,O2,right-ear,C4-REF');
+
+      var railed = function (unit) {
+        var r = { physMin: -250, physMax: 250, unit: unit };
+        return shape(
+          eegTable({
+            channel: 'TP9',
+            channels: ['TP9'],
+            sqCensus: Object.assign({}, eegSummary.sqCensus, { railable: true, railPct: 0, railBasis: 'declared', railBound: r, railDeclared: r })
+          })
+        );
+      };
+      T.eq(
+        'EEGDex · a unit outside the list drops at both rail leaves',
+        railed('J Smith').dropped.join(','),
+        'signalQuality.channels.TP9.rail.bound.unit,signalQuality.channels.TP9.rail.declared.unit'
+      );
+      T.eq('…and the numbers beside it stay', JSON.stringify(railed('J Smith').kept.channels.TP9.rail.bound), '{"physMin":-250,"physMax":250}');
+      ['uV', '\u00b5V', '\u03bcV'].forEach(function (u, n) {
+        T.eq('EEGDex · spelling ' + (n + 1) + ' of the microvolt stays', railed(u).kept.channels.TP9.rail.bound.unit, u);
+      });
+      var odd = shape(cpapTable('J Smith'));
+      T.ok(
+        'CPAPDex · a unit outside the list drops, and nothing else does',
+        odd.dropped.length > 0 &&
+          odd.dropped.every(function (d) {
+            return /\.rail\.dim$/.test(d);
+          }) &&
+          JSON.stringify(odd.kept).indexOf('J Smith') < 0,
+        odd.dropped.join(',')
+      );
+
+      var dims = function (list) {
+        return list.filter(function (u) {
+          return shape({ channels: { leak: { rail: { dim: u } } } }).kept.channels.leak.rail.dim === u;
+        });
+      };
+      var leakUnits = ['L/s', 'l / sec', 'L/seconds', 'L/min', 'L/minutes', 'L/m'];
+      T.eq('CPAPDex · each spelling of a leak unit stays', dims(leakUnits).join(','), leakUnits.join(','));
+      T.eq(
+        '…and the reader of the leak knows each one',
+        leakUnits.filter(function (u) {
+          return !env.CpapDsp.leakToLpm({ data: Float32Array.from([1]), dim: u });
+        }).length,
+        0
+      );
+      T.eq('CPAPDex · a text with a unit in it drops', dims(['L/s Smith', 'Smith L/s', 'L/Smith', '']).join(','), '');
+
+      /* The sentences. The guard passes the names that the writers quote, and no longer name. */
+      var says = function (text) {
+        return shape({ sidecarsReason: text }).kept.sidecarsReason === text;
+      };
+      ['no `_ECGRUNS.txt` reached this node', 'a rate of 0.75, in mg/dL', 'ends in _PPGSEAMS.txt', 'leak in L/min, 1/2 of the night.'].forEach(function (t) {
+        T.ok('TEXT passes · ' + t, says(t));
+      });
+      [
+        'read ' + NAME + ', then stopped',
+        'no `Jane_ECGRUNS.txt` here',
+        'no `Jane-_ECGRUNS.txt` here',
+        '`/srv/jane/_ECGRUNS.txt`',
+        '_ECGRUNS.txt.bak',
+        'host 192.0.2.7 answered',
+        'C:\\jane',
+        'sent by jane@localhost today',
+        'the device aa:bb:cc:dd:ee:ff stopped',
+        'O2Ring S 2100 20260612230016',
+        new Array(602).join('a')
+      ].forEach(function (t) {
+        T.ok('TEXT refused · ' + t.slice(0, 40), !says(t));
+      });
+
+      /* An authored paragraph of another structure refuses the same three marks. */
+      var tells = function (text) {
+        return ES.STRUCTURES.envelope.channelStability({ method: text }, 'channelStability', []).method === text;
+      };
+      T.ok('PROSE passes · 09:30:15 on 2026-06-12, 123456789 samples', tells('09:30:15 on 2026-06-12, 123456789 samples'));
+      ['sent by jane@localhost today', 'the device AA-BB-CC-DD-EE-FF stopped', 'O2Ring S 2100 20260612230016'].forEach(function (t) {
+        T.ok('PROSE refused · ' + t, !tells(t));
+      });
+
+      var clocks = clone(TABLES.ECGDex);
+      clocks.channels.ecg.timing.timingSource = 'device+host';
+      T.eq('a timing source of two clocks stays', shape(clocks).dropped.join(','), '');
+
+      /* The closed lists agree with the writers. */
+      var ledger = {},
+        streams = {};
+      nodes.forEach(function (node) {
+        (TABLES[node].sidecars || []).forEach(function (r) {
+          ledger[r.file] = true;
+        });
+        Object.keys(TABLES[node].channels).forEach(function (c) {
+          var st = TABLES[node].channels[c].stream;
+          if (st.indexOf('eeg:') !== 0) streams[st] = true;
+        });
+      });
+      T.eq('SQ_FILES holds the file names of the ledgers and no other', Object.keys(ledger).sort().join(','), ES.SQ_FILES.slice().sort().join(','));
+      T.eq(
+        'each stream of the writers is in SQ_STREAMS',
+        Object.keys(streams)
+          .filter(function (x) {
+            return ES.SQ_STREAMS.indexOf(x) < 0;
+          })
+          .join(','),
+        ''
+      );
+      if (env.MuseFrame && env.MuseFrame.EEG_ELECTRODES) T.eq('SQ_HEADBAND holds the names of the headband', ES.SQ_HEADBAND.join(','), env.MuseFrame.EEG_ELECTRODES.join(','));
+      else T.skip('MuseFrame.EEG_ELECTRODES unavailable');
+
+      /* The reason of a node that wrote no table. */
+      var none = DX.scrubExport({ schema: { name: 'ganglior.node-export', node: 'OxyDex' }, signalQuality: null, signalQualityReason: env.OxyDex.SQ_NO_CENSUS });
+      T.ok('an absent table keeps its null and its reason', none.signalQuality === null && !!none.signalQualityReason && !(none.schema.scrubDropped || []).length, JSON.stringify(none));
     });
 
     /* ════ SELF-INGEST (CPAPDex) — cpapLoadOwnExport clinical reload (SELF-INGEST-FOLLOWUPS-2026-07-03 · CPAPDex pass) ════
