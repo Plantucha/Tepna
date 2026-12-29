@@ -23,7 +23,7 @@
 /* ════════════════════════════════════════════════════════════════════════
    MotionDex — APP-SPECIFIC STYLES. Everything structural now comes from the
    SHARED fleet design system in ans-design.css (.app-shell / .sidebar /
-   .sb-nav / .main-content / .section-title / .kpi-grid / .kpi / .card / .btn /
+   .dx-nav / .main-content / .section-title / .kpi-grid / .kpi / .card / .btn /
    #exportBar / .eb-* / .theme-toggle), so MotionDex reads as a fleet member.
    Only the motion-specific visuals below have no shared equivalent.
    ════════════════════════════════════════════════════════════════════════ */
@@ -46,14 +46,6 @@
 .mx-row:first-child{border-top:0}
 .mx-empty{color:var(--text2);font-size:13px;padding:26px;text-align:center}
 
-/* PHONE NAV. The shared stylesheet hides `.sidebar` at 1080 px (ans-design.css
-   §24) and already styles a bottom rail (§26.8), but it anchors that rail at
-   `left:260px` for a sidebar that is no longer on screen. These are the three
-   deltas the rail needs: `left:0`, an `#exportBar` lifted to 60 px so it sits
-   above the rail (which is what OxyDex already does), and a 124 px bottom
-   padding on the content so both bars clear the last card. */
-@media(max-width:1080px){#exportBar{bottom:60px !important}.mobile-nav{left:0 !important}.mobile-nav-item{text-decoration:none}.main-content{padding-bottom:124px}}
-@media print{.mobile-nav{display:none !important}}
 /* ── SIGNAL QUALITY TABLE — the tile idiom of sq-table.js, the same rules ECGDex.src.html carries
    (SIGNAL-QUALITY-TABLE-2026-11-14 §7). Every colour is a token, so both themes resolve as a set. */
 .q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
@@ -112,6 +104,8 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
 .sq-sc-more>summary:hover{color:var(--text2)}
 .sq-sc-more>summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:3px}
 </style>
+<link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="motiondex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Raw IMU → body position, actigraphy, motion quality. MotionDex is the local IMU analyzer for Polar Verity Sense · H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/MotionDex">
@@ -137,85 +131,181 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
     <p>Part of <strong>Tepna — the Dex Suite</strong> · Apache-2.0 · Personal self-quantification, not a medical device.</p>
   </div>
 </noscript>
-<button id="themeBtn" class="theme-toggle">☀️ Light</button>
-
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol><symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.500 9a1.500 1.500 0 100 3 1.500 1.500 0 000-3"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 11v6M12 7.500v.1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><path d="M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-9 16-9 16 0"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol></svg>
 <div class="app-shell">
   <aside class="sidebar">
-    <div class="sidebar-logo">MotionDex</div>
+    <div class="logo">
+      <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 62 L34 40 L46 58 L62 28 L74 50 L84 38"/></svg></div>
+      <div>
+        <div class="logo-title">MotionDex</div>
+        <div class="logo-sub">v1.0 · Tepna</div>
+      </div>
+    </div>
     <hr class="sidebar-logo-rule">
-    <nav class="sb-nav">
-      <a class="sb-item" href="#sec-input">📁 IMU Input</a>
+
+    <nav class="dx-nav" aria-label="Pages" data-home="home" data-files="files">
+      <div class="sec-label" id="dxg-night">This Night</div>
+      <ul aria-labelledby="dxg-night">
+        <li><a class="dx-item" data-page="home" href="#nightTl"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
+        <li><a class="dx-item" data-page="body" href="#bodyTl"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg><span>Position &amp; Movement</span></a></li>
+        <li><a class="dx-item" data-page="resp" href="#respTl"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Respiration</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-quality">Can I Trust It?</div>
+      <ul aria-labelledby="dxg-quality">
+        <li><a class="dx-item" data-page="quality" href="#qualityTl"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Signal Quality</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-files">Setup</div>
+      <ul aria-labelledby="dxg-files">
+        <li><a class="dx-item" data-page="files" data-always href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files &amp; Limits</span></a></li>
+      </ul>
     </nav>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#mxSensor">📡 Sensors</a>
-      <a class="sb-item" href="#mxKPI">📊 Key Metrics</a>
-      <a class="sb-item" href="#mxPosition">🛏 Body Position</a>
-      <a class="sb-item" href="#mxEffort">🫁 Respiratory Effort</a>
-      <a class="sb-item" href="#mxActivity">🚶 Actigraphy</a>
-      <a class="sb-item" href="#mxQuality">🛡 Signal Quality</a>
-    </nav>
+
+    <div class="side-foot">
+      <div class="loaded-card ov-only">
+        <div class="status-pill"><span class="sdot"></span>&nbsp;<span id="mxSideName">Night loaded</span></div>
+        <div class="mx-side" id="mxSideInfo"></div>
+      </div>
+      <div class="dx-legend" aria-label="How sure is a number?">
+        <div class="sec-label">How sure is a number?</div>
+        <span><i class="ev ev-measured"></i>measured</span>
+        <span><i class="ev ev-validated"></i>validated</span>
+        <span><i class="ev ev-emerging"></i>emerging</span>
+        <span><i class="ev ev-experimental"></i>experimental</span>
+        <span><i class="ev ev-heuristic"></i>rule of thumb</span>
+      </div>
+      <div class="dx-example">Not a recording</div>
+    </div>
   </aside>
 
-  <!-- PHONE NAV. The sidebar hides at 1080 px, so this rail carries the same
-       section links. Every item anchors to the id the sidebar uses, so the rail
-       needs no script. The shared rule scrolls it horizontally at that width. -->
-  <nav class="mobile-nav" aria-label="Sections">
+  <nav class="mobile-nav" aria-label="Pages">
     <div class="mobile-nav-items">
-      <a class="mobile-nav-item" href="#sec-input"><span class="mobile-nav-icon">📁</span>Input</a>
-      <a class="mobile-nav-item" href="#mxSensor"><span class="mobile-nav-icon">📡</span>Sensors</a>
-      <a class="mobile-nav-item" href="#mxKPI"><span class="mobile-nav-icon">📊</span>Metrics</a>
-      <a class="mobile-nav-item" href="#mxPosition"><span class="mobile-nav-icon">🛏</span>Position</a>
-      <a class="mobile-nav-item" href="#mxEffort"><span class="mobile-nav-icon">🫁</span>Effort</a>
-      <a class="mobile-nav-item" href="#mxActivity"><span class="mobile-nav-icon">🚶</span>Activity</a>
-      <a class="mobile-nav-item" href="#mxQuality"><span class="mobile-nav-icon">🛡</span>Quality</a>
+      <a class="mobile-nav-item" data-page="home" href="#nightTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Night</a>
+      <a class="mobile-nav-item" data-page="body" href="#bodyTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg></span>Position</a>
+      <a class="mobile-nav-item" data-page="resp" href="#respTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>Respiration</a>
+      <a class="mobile-nav-item" data-page="quality" href="#qualityTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Quality</a>
+      <a class="mobile-nav-item" data-page="files" href="#sec-input"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
     </div>
   </nav>
 
-  <!-- STICKY EXPORT BAR -->
-  <div id="exportBar">
-    <span class="eb-label">Export</span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-json" type="button" id="mxExport" disabled>⬇ JSON</button>
-    </div>
-    <span class="eb-spacer"></span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-danger" type="button" id="mxClear">✕ Clear all</button>
-    </div>
-  </div>
-
-  <!-- MAIN -->
   <main class="main-content">
-    <div class="section-title" id="sec-input">IMU Input <span class="st-note">Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> (Verity + H10) · parsed &amp; analyzed locally</span></div>
-    <div class="card">
+    <div class="topbar">
+      <div class="dx-head">
+        <h2 class="topbar-title" id="dxTitle" tabindex="-1">MotionDex</h2>
+        <p class="page-sub no-data-only">Raw motion streams → body position · movement · chest effort. All on this device.</p>
+        <p class="page-sub ov-only"><span class="dx-when" id="ovNight">—</span><span class="dx-when" id="ovRange">—</span><span class="dx-cover" id="ovCover"></span></p>
+      </div>
+      <div class="topbar-actions">
+        <button class="dx-btn" type="button" data-act="clickEl" data-target="mxInput"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Open files</button>
+        <button class="dx-btn" type="button" id="mxDemo">Demo</button>
+        <button class="dx-btn" type="button" id="mxClear">Clear all</button>
+        <div class="dx-export" id="dxExport">
+          <button class="dx-btn" type="button" id="dxExportBtn" aria-expanded="false" aria-controls="exportBar" disabled>Export</button>
+          <div id="exportBar">
+            <span class="eb-label">Export</span>
+            <div class="eb-grp">
+              <button class="eb-btn eb-json" type="button" id="mxExport" disabled>⬇ JSON</button>
+            </div>
+          </div>
+        </div>
+        <button id="themeBtn" class="dx-btn" type="button">Light</button>
+      </div>
+    </div>
+    <div id="mxNotices"></div>
+    <p class="chart-note" id="mxStatusHere"></p>
+    <div class="dx-empty" id="dxEmpty" hidden></div>
+    <template data-dx-empty="start"><p>No night is open. Open motion files, or make an example night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="mxInput">Open files</button><button type="button" class="dx-btn" data-act="clickEl" data-target="mxDemo">Example night</button></template>
+    <template data-dx-empty="other"><p>This recording gives no result for this page.</p></template>
+
+    <section class="dx-page" data-view="home">
+      <h2 class="dx-print-title">Whole Night</h2>
+      <div id="homeTiles"></div>
+      <div id="nightTl" class="card mx-tl"></div>
+      <div id="homeCounts" class="tl-counts"></div>
+      <div id="homeCards" class="mx-cards three"></div>
+      <div id="homeSum" class="mx-sum"></div>
+      <details class="how mx-more ov-only"><summary>The key metrics as cards</summary>
+        <div class="mx-block">
+          <div class="section-title" id="mxKPI" style="display:none">Key Metrics <span class="st-note">single-signal motion — position · actigraphy · effort</span></div>
+          <div class="kpi-grid" id="mxKpiGrid"></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="dx-page" data-view="body">
+      <h2 class="dx-print-title">Position &amp; Movement</h2>
+      <div id="bodyTiles"></div>
+      <div id="bodyTl" class="card mx-tl"></div>
+      <div id="bodyCounts" class="tl-counts"></div>
+      <div id="bodyCards" class="mx-cards two"></div>
+      <div id="bodySum" class="mx-sum"></div>
+      <details class="how mx-more ov-only"><summary>More rows and notes of this page</summary>
+        <div class="mx-block">
+          <div class="section-title" id="mxPosition" style="display:none">Body Position <span class="st-note">gravity-vector dwell · uncalibrated device frame</span></div>
+          <div class="card" id="mxPositionCard" style="display:none"></div>
+        </div>
+        <div class="mx-block">
+          <div class="section-title" id="mxActivity" style="display:none">Actigraphy <span class="st-note">de-gravitated activity counts · movement / immobility</span></div>
+          <div class="card" id="mxActivityCard" style="display:none"></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="dx-page" data-view="resp">
+      <h2 class="dx-print-title">Respiration</h2>
+      <div id="respTiles"></div>
+      <div id="respTl" class="card mx-tl"></div>
+      <div id="respCounts" class="tl-counts"></div>
+      <div id="respCards" class="mx-cards two"></div>
+      <div id="respSum" class="mx-sum"></div>
+      <details class="how mx-more ov-only"><summary>More rows and notes of this page</summary>
+        <div class="mx-block">
+          <div class="section-title" id="mxEffort" style="display:none">Respiratory Effort <span class="st-note">chest-ACC thoraco-abdominal surrogate (Ryser 2022)</span></div>
+          <div class="card" id="mxEffortCard" style="display:none"></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="dx-page" data-view="quality">
+      <h2 class="dx-print-title">Signal Quality</h2>
+      <div id="qualityTiles"></div>
+      <div id="qualityTl" class="card mx-tl"></div>
+      <div id="qualityCards" class="mx-cards two"></div>
+      <div id="qualitySum" class="mx-sum"></div>
+      <details class="how mx-more ov-only"><summary>All sensor notes, for each stream</summary>
+        <div class="mx-block">
+          <div class="section-title" id="mxSensor" style="display:none">Sensors <span class="st-note">signal quality of each stream, before any result</span></div>
+          <div class="card" id="mxSensorCard" style="display:none"></div>
+        </div>
+        <div class="mx-block">
+          <div class="section-title" id="mxQuality" style="display:none">Signal Quality <span class="st-note">motion SQI → Ganglior <code>conf</code></span></div>
+          <div class="card" id="mxQualityCard" style="display:none"></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="dx-page" data-view="files">
+      <h2 class="dx-print-title">Files &amp; Limits</h2>
+      <div class="section-title" id="sec-input">IMU Input <span class="st-note">Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> (Verity + H10) · parsed &amp; analyzed locally</span></div>
+      <div class="card">
       <div class="mx-zone" id="mxZone" data-act="clickEl" data-target="mxInput">
         <span>Drop your IMU files here. A MotionDex <code>.json</code> export opens as a review of the stored session.</span>
         <button class="btn" type="button">Choose files</button>
       </div>
       <input type="file" id="mxInput" multiple accept=".txt,.csv,.json" hidden>
-      <div class="controls" style="margin-top:12px">
-        <button class="btn" type="button" id="mxDemo">▶ Demo</button>
+        <p class="chart-note" id="mxStatus"></p>
       </div>
-      <p class="chart-note" id="mxStatus"></p>
-    </div>
+      <div class="card">
+        <div class="card-h">What this app cannot say</div>
+        <ul class="mx-limits">
+          <li>It does not measure airflow. It cannot count apneas, show sleep or give a diagnosis.</li>
+          <li>The name of a position comes from an uncalibrated device frame. The left side and the right side are not told apart.</li>
+          <li>Respiratory effort is a movement of the chest. A low value can come from the position of the strap.</li>
+          <li>A value that was not measured shows “—” and its reason.</li>
+        </ul>
+      </div>
+    </section>
 
-    <div class="section-title" id="mxSensor" style="display:none">Sensors <span class="st-note">signal quality of each stream, before any result</span></div>
-    <div class="card" id="mxSensorCard" style="display:none"></div>
-
-    <div class="section-title" id="mxKPI" style="display:none">Key Metrics <span class="st-note">single-signal motion — position · actigraphy · effort</span></div>
-    <div class="kpi-grid" id="mxKpiGrid"></div>
-
-    <div class="section-title" id="mxPosition" style="display:none">Body Position <span class="st-note">gravity-vector dwell · uncalibrated device frame</span></div>
-    <div class="card" id="mxPositionCard" style="display:none"></div>
-
-    <div class="section-title" id="mxEffort" style="display:none">Respiratory Effort <span class="st-note">chest-ACC thoraco-abdominal surrogate (Ryser 2022)</span></div>
-    <div class="card" id="mxEffortCard" style="display:none"></div>
-
-    <div class="section-title" id="mxActivity" style="display:none">Actigraphy <span class="st-note">de-gravitated activity counts · movement / immobility</span></div>
-    <div class="card" id="mxActivityCard" style="display:none"></div>
-
-    <div class="section-title" id="mxQuality" style="display:none">Signal Quality <span class="st-note">motion SQI → Ganglior <code>conf</code></span></div>
-    <div class="card" id="mxQualityCard" style="display:none"></div>
-
+    <footer class="dx-foot"><span class="dx-ready" id="dxReady">Ready</span><span>MotionDex</span><span class="version-badge">v1.0</span></footer>
     <p class="chart-note" style="margin-top:30px">
       <span class="dxl-stamp">Tepna · MotionDex</span> — <b>Not a medical device.</b> For personal
       wellness and research use only; not for diagnosis or treatment. Body-position labels use an
@@ -242,6 +332,11 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
 <script src="crossnight-envelope.js"></script>
 <script src="motiondex-cross.js"></script>
 <script src="sq-table.js"></script>
+<!-- The look (DOM only): shared drawing parts and time line, the pages of this app, then the menu. -->
+<script src="dex-parts-render.js"></script>
+<script src="dex-timeline-render.js"></script>
+<script src="motiondex-night-render.js"></script>
+<script src="dex-ui-render.js"></script>
 <script type="module" src="motiondex-dsp.js"></script>
 <script type="module" src="motiondex-render.js"></script>
 <script type="module" src="motiondex-app.js"></script>

@@ -309,6 +309,8 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
     both, so the node's drop lane was unreadable everywhere and its source-mirror passed vacuously.
     run-tests.mjs lists it too; both lanes or neither. */
  'motiondex-app.js',
+ 'motiondex-night-render.js',
+ 'motiondex-workstation.css',
  /* EEGDex's three runtime sources — dsp / render / app — listed in BOTH lanes from birth. The root
     inventory counts every root `*.js`, so a new runtime layer in neither list is unscannable BY
     CONSTRUCTION and reds the source-visibility ratchet. run-tests.mjs lists all three too. */
@@ -2237,13 +2239,14 @@ const APP_COVERAGE = [
     prep:(doc,win)=>{
       const bar=doc.getElementById('exportBar'), gen=win.MOTIONDSP.genSynthetic;
       doc.getElementById('mxDemo').click();
-      win.__mxDemoBar={ drawn:/^Demo/.test(doc.getElementById('mxStatus').textContent), display:win.getComputedStyle(bar).display };
+      /* The bar is in the Export menu, which hides it when closed. So the leg reads the armed state and the button itself. */
+      win.__mxDemoBar={ drawn:/^Demo/.test(doc.getElementById('mxStatus').textContent), armed:bar.classList.contains('show') || !doc.getElementById('mxExport').disabled };
       return injectFiles(win,doc,'mxInput',[
         {name:'Polar_Sense_VERITY-01_20260610_220000_ACC.txt',text:gen({ sec:300, hz:26, brpm:15, seed:7 })},
         {name:'Polar_H10_H10-01_20260610_220000_ACC.txt',text:gen({ sec:300, hz:26, brpm:15, seed:21 })}]); },
     extraProbe:async (g,win,doc,add)=>{
       const d=win.__mxDemoBar||{};
-      add(g, 'the demo alone arms no export', d.drawn===true && d.display==='none', JSON.stringify(d)); },
+      add(g, 'the demo alone arms no export', d.drawn===true && d.armed===false, JSON.stringify(d)); },
     exportBar:{ want:['JSON'] }, profileProbe:false, minChars:600 },
   { name:'PpgDex', file:'PpgDex.html', waitMs:6500, labels:['rMSSD','SDNN','pulse','HRV'], minNums:12, exportBar:{ want:['JSON','CSV'] },
     review:{ node:'PpgDex', card:'ppgReviewCard' },
@@ -2281,11 +2284,12 @@ async function exportBarProbe(g, win, doc, add, spec){
   const bar = doc.getElementById('exportBar');
   add(g, 'export bar exists', !!bar);
   if(!bar) return;
-  /* The pages with the workstation look hold the bar in a menu that starts closed. The probe opens it
-     with a press of its button, as a user does. A disabled button ignores the press, so a page that
-     shows a result and keeps its export shut still fails here. */
-  const menuBtn = bar.closest('.dx-export') && doc.getElementById('dxExportBtn');
-  if(menuBtn) menuBtn.click();
+  /* An app with a page menu keeps its bar inside the Export menu: the user opens it, so the probe does. */
+  const menu = bar.closest('.dx-export'), opener = menu && doc.getElementById('dxExportBtn');
+  if(menu){
+    add(g, 'the Export button is on after a committed result', !!opener && !opener.disabled);
+    if(opener && !menu.classList.contains('open')) opener.click();
+  }
   const disp = win.getComputedStyle(bar).display;
   add(g, 'export bar is DISPLAYED after a committed result', disp!=='none', 'display:'+disp);
   if(disp==='none') return;

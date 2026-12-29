@@ -896,9 +896,9 @@ const MOBILE_OVERFLOW_BASELINE = [];
    records. The floor below is the anti-vacuity proof — a run that measured fewer bars than that
    constrained nothing. */
 const MOBILE_BAR_MAX_PX = 96;
-/* 5, and not 7: ECGDex and PpgDex keep their exports in a menu, so they dock no bar. `shellCensus` opens each menu. */
+/* 5, and not 7: ECGDex and PpgDex keep their exports in a menu, so they dock no bar. MotionDex has such a menu too. `shellCensus` opens each menu. */
 const MOBILE_BAR_SEEN_FLOOR = 5;
-const MOBILE_SHELL_SEEN_FLOOR = 1;
+const MOBILE_SHELL_SEEN_FLOOR = 4;
 const MOBILE_SHELL_INK_FLOOR = 500;
 /* WAIT FOR THE BAR, NEVER FOR A FIXED SPAN. The first form of this leg clicked `#genBtn` and slept
    1500 ms. The rig drew all 7 bars inside that span and the CI runner drew 6, so the leg reded on
@@ -1024,7 +1024,14 @@ async function printCensus(page, reducedMotion = null) {
       if (seen !== Array.from({ length: cols - 1 }, (_, i) => i + 1).join() || parts.some((p) => p.rows[0].cells.length > max + 1 || p.rows[1].cells[0].textContent !== '0' || p.rows.length !== 3))
         out.push(`the table of the nights prints the columns ${seen}`);
     }
-    return { out, charts: window.__printK.length };
+    /* MotionDex draws its charts with boxes and not with SVG, so nothing sets a scale. Each one must stand on the paper with its shapes. */
+    const boxes = [...main.querySelectorAll('.mx-fr')].filter(drawn);
+    for (const e of boxes) {
+      const name = e.getAttribute('aria-label');
+      if (e.getBoundingClientRect().right > right) out.push(`the chart ${name} is wider than the paper`);
+      if (![...e.querySelectorAll('.mx-fp b, .mx-fp svg path')].some((n) => n.getBoundingClientRect().width > 0)) out.push(`the chart ${name} prints with no shape`);
+    }
+    return { out, charts: window.__printK.length + boxes.length };
   });
   if (!r.charts) faults.push('no chart to measure in the print');
   faults.push(...new Set(r.out));
@@ -1172,12 +1179,12 @@ async function gateMobileViewport() {
         /* POPULATE, THEN MEASURE. `#genBtn` draws the synthetic night most apps ship, and EEGDex names
            the same button `#egDemo`; a page without either is named in the absent list below rather than skipped. */
         const populated = await page.evaluate(() => {
-          const g = document.querySelector('#genBtn, #egDemo');
+          const g = document.querySelector('#genBtn, #egDemo, #mxDemo');
           if (!g) return false;
           g.click();
           return true;
         });
-        if (!populated) barWhy = 'it ships no #genBtn to draw a synthetic night';
+        if (!populated) barWhy = 'it ships no #genBtn or #mxDemo to draw a synthetic night';
         const menu = await page.evaluate(() => !!document.querySelector('a[data-page]'));
         if (menu) {
           shell = await shellCensus(page);
