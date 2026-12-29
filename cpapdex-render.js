@@ -791,6 +791,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     if (!(n > 0)) return '';
     return (
       '<div class="legend-row">⚠ ' +
+      evBadge('unknownMarks') +
       n +
       (n === 1 ? ' annotation has' : ' annotations have') +
       ' a text that CPAPDex does not know, and no index counts ' +
@@ -809,9 +810,12 @@ import { CpapDsp } from './cpapdex-dsp.js';
       return n + (n === 1 ? ' event' : ' events');
     };
     if (B.offMask)
-      out.push(one(B.offMask) + ' fell outside the mask-on time. The index does not count ' + (B.offMask === 1 ? 'it' : 'them') + '; an hour with some mask-on time shows all its events.');
-    if (B.outside) out.push(one(B.outside) + ' fell outside the hours of this chart, so no bar shows ' + (B.outside === 1 ? 'it' : 'them') + '.');
-    return out.length ? '<div class="legend-row">' + esc(out.join(' ')) + '</div>' : '';
+      out.push(
+        evBadge('offMaskEvents') +
+          esc(one(B.offMask) + ' fell outside the mask-on time. The index does not count ' + (B.offMask === 1 ? 'it' : 'them') + '; an hour with some mask-on time shows all its events.')
+      );
+    if (B.outside) out.push(esc(one(B.outside) + ' fell outside the hours of this chart, so no bar shows ' + (B.outside === 1 ? 'it' : 'them') + '.'));
+    return out.length ? '<div class="legend-row">' + out.join(' ') + '</div>' : '';
   }
   function residualCard(night) {
     var nm = night.metrics || {};
@@ -1090,7 +1094,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
       '</div>' +
       '<div class="qc-note">🛡 ' +
       (nArt > 0
-        ? '<b>' +
+        ? evBadge('artifactDips') +
+          '<b>' +
           nArt +
           ' desaturation' +
           (nArt === 1 ? '' : 's') +
@@ -1105,7 +1110,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       (noPulseTxt ? (nArt > 0 ? ' · ' : '') + noPulseTxt : '') +
       (nUntested ? ' · <b>' + nUntested + ' counted desaturation' + (nUntested === 1 ? '' : 's') + ' had no pulse check</b>: no measured pulse near the event.' : '') +
       /* DESAT-SIDES — a reader must see that the two-sides rule removed events; 0 prints nothing. */
-      (nLev > 0 ? ' · <b>' + nLev + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
+      (nLev > 0 ? ' · ' + evBadge('levelChangeDips') + '<b>' + nLev + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
       '</div></div>'
     );
   }

@@ -176486,6 +176486,19 @@
       T.eq('coverage · an absent share prints a dash with no badge, never 0%', [has(oxi([null]), 'SA2 · — coverage'), has(oxi([null]), B('oxiCoverage'))], [true, false]);
       T.eq('coverage · one absent share of two keeps the badge', [has(oxi([null, 0.72]), '— / 72% coverage by session'), has(oxi([null, 0.72]), B('oxiCoverage'))], [true, true]);
 
+      var counts = function (art, lev) {
+        var l = lane(0.98);
+        l.oximetry.artifactCount = art;
+        l.oximetry.levelChangeCount = lev;
+        return CR.oximetryCard({ nSessions: 1, metrics: {}, offMaskGaps: [], sessions: [l] });
+      };
+      T.eq(
+        'oximetry · each count that a rule left out carries its own badge',
+        [has(counts(4, 0), B('artifactDips') + '<b>4 desaturations'), has(counts(0, 6), B('levelChangeDips') + '<b>6 removed as a change of level')],
+        [true, true]
+      );
+      T.eq('oximetry · a count of 0 prints no badge', [has(counts(0, 0), B('artifactDips')), has(counts(0, 0), B('levelChangeDips'))], [false, false]);
+
       var strip = function (off, gap) {
         return CR.sessionsCard({
           nSessions: 2,
@@ -177706,6 +177719,9 @@
       if (CR) {
         var page = CR.renderNight(night(nm));
         T.ok('the page names the texts, escaped', page.indexOf('3 annotations have a text that CPAPDex does not know') > 0 && page.indexOf('&lt;b&gt;New') > 0 && page.indexOf('<b>New') < 0);
+        var RG = env.CpapRegistry;
+        if (!RG || typeof RG.evBadge !== 'function') T.skip('CpapRegistry.evBadge available', 'not loaded in this lane');
+        else T.ok('the count of the unknown marks carries its badge', page.indexOf(RG.evBadge('unknownMarks') + '3 annotations have') > 0);
       }
 
       var src = (env.sources || {})['cpapdex-render.js'];
@@ -178118,6 +178134,12 @@
         pc.slice(0, 1200)
       );
       T.eq('CRR-3 · with no stated runs nothing is called off mask', CR.ahiByHourBuckets({ t0Ms: T0, sessions: [{ t0Ms: T0, endMs: T0 + H, events: evs(0, 2) }] }).offMask, 0);
+      var RG = env.CpapRegistry;
+      if (!RG || typeof RG.evBadge !== 'function') T.skip('CpapRegistry.evBadge available', 'not loaded in this lane');
+      else {
+        T.ok('CRR-3 · the count of events with the mask off carries its badge', pc.indexOf(RG.evBadge('offMaskEvents') + '3 events fell outside the mask-on time') >= 0);
+        T.ok('CRR-3 · control: with no such event the badge does not print', CR.residualCard(half).indexOf(RG.evBadge('offMaskEvents')) < 0);
+      }
       T.ok('CRR-3 · control: with no such event the card has no note', !/fell outside/.test(CR.residualCard(half)));
 
       // CRR-4
