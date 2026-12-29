@@ -164,6 +164,8 @@
     if (global.MotionRegistry && global.MetricRegistry) return global.MotionRegistry.badgeForLabel(label, fallback !== false);
     return '<span class="ev-none" title="The evidence engine did not load, so this number carries no tier.">tier not stated</span>';
   }
+  // the shared drawing parts (dex-parts-render.js, dex-timeline-render.js) ask the page for its badge by this name
+  global.evBadge = evBadge;
   // fleet .kpi tile — badge LEADS the label inside .kpi-label > .kpi-ev (the cohesion-gated pattern)
   function kpi(label, val, sub) {
     var b = evBadge(label);
@@ -586,6 +588,8 @@
 
   function clearReviewChrome() {
     if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    if ($('mxNotices')) $('mxNotices').textContent = '';
+    if (global.MotionNight) global.MotionNight.clear(); // the pages of the look hold the same result
     var b = document.getElementById(REVIEW_BANNER_ID);
     if (b && b.parentNode) b.parentNode.removeChild(b);
     if (document.body && document.body.classList) document.body.classList.remove('motion-review');
@@ -708,12 +712,21 @@
     return out;
   }
 
+  /* No night to show. The words for that are in the grid, and the grid is on a page that shows only with a
+     night, so they stand above the pages too. */
+  function sayNothing() {
+    var top = $('mxNotices'),
+      grid = $('mxKpiGrid');
+    if (top && grid) top.textContent = grid.textContent;
+  }
+
   function renderReview(review) {
     hidePanels();
     var grid = $('mxKpiGrid'),
       v = review && review.ok ? review.view : null;
     if (!v) {
       if (grid) grid.textContent = (review && review.message) || 'nothing to review';
+      sayNothing();
       return;
     }
     var kt = $('mxKPI');
@@ -732,7 +745,10 @@
       txt.innerHTML = reviewBannerHtml(review);
       ban.appendChild(tag);
       ban.appendChild(txt);
-      kt.parentNode.insertBefore(ban, kt);
+      /* The banner is for each page, so it stands above them. A page without that place keeps the old one. */
+      var top = $('mxNotices');
+      if (top) top.appendChild(ban);
+      else kt.parentNode.insertBefore(ban, kt);
       if (document.body && document.body.classList) document.body.classList.add('motion-review');
     }
     fillSensor(null);
@@ -742,6 +758,7 @@
     if (cards.effort != null) fill('mxEffortCard', 'mxEffort', cards.effort);
     if (cards.activity != null) fill('mxActivityCard', 'mxActivity', cards.activity);
     fill('mxQualityCard', 'mxQuality', cards.quality);
+    if (global.MotionNight) global.MotionNight.render(v);
   }
 
   /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7). The slab lives in
@@ -783,6 +800,7 @@
     var grid = $('mxKpiGrid');
     if (!summary || !summary.streams || (!summary.streams.acc && !summary.streams.chestAcc)) {
       if (grid) grid.innerHTML = '<div class="mx-empty">' + esc(emptyNote(summary)) + ' Drop Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> files (Verity or H10).</div>';
+      sayNothing();
       return;
     }
     var pos = summary.position || {},
@@ -844,6 +862,7 @@
     // ── quality ──
     var qCard = liveQualityCard(summary);
     if (qCard) fill('mxQualityCard', 'mxQuality', qCard);
+    if (global.MotionNight) global.MotionNight.render(summary);
   }
 
   /* The node's refusals LEAD this card, because they qualify every figure above them. A card that

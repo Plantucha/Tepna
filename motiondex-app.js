@@ -363,6 +363,7 @@ import { MOTIONUI } from './motiondex-render.js';
     NIGHT_SEQ = ++SEQ;
     RESULT = null;
     MOTIONUI.renderSummary(MOTIONDSP.compute({ acc: acc, chestAcc: chest }));
+    if (document.body && document.body.dataset) document.body.dataset.source = 'synthetic';
     setStatus('Demo — deterministic synthetic (supine, 15 br/min). Not kept as a session, and not exported' + heldNote());
     setExportReady(Object.keys(SESSIONS).length > 0);
   }
@@ -446,6 +447,9 @@ import { MOTIONUI } from './motiondex-render.js';
 
   function setStatus(msg) {
     if ($('mxStatus')) $('mxStatus').textContent = msg;
+    if ($('mxStatusHere')) $('mxStatusHere').textContent = msg; // the same words above each page
+    /* Each path of a drop ends in a status, also when it fails, so the first and the last one bound the load. */
+    if (document.body && document.body.classList) document.body.classList.toggle('is-loading', msg.indexOf('Reading ') === 0);
   }
 
   function wire() {
@@ -486,7 +490,7 @@ import { MOTIONUI } from './motiondex-render.js';
     if (tb)
       tb.addEventListener('click', function () {
         document.body.classList.toggle('light');
-        tb.textContent = document.body.classList.contains('light') ? '🌙 Dark' : '☀️ Light';
+        tb.textContent = document.body.classList.contains('light') ? 'Dark' : 'Light';
       });
     // clear-all — drop the result + collapse every section back to its empty state
     if ($('mxClear'))
