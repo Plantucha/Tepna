@@ -19,6 +19,8 @@
   const LOW_SQI = 0.3; // the limit under which the ECG lanes draw a beat in red
   const fin = Number.isFinite;
   const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const badge = (label) => (window.evBadge ? window.evBadge(label) : '');
   const { gaps, at, counts, reasonText, create } = window.DexTimeline;
   /* The codes of the analysis in words. A code with no entry here is read with spaces. */
   const WORDS = {
