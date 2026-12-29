@@ -26,6 +26,7 @@
     'end-cut': 'the end of the recording, left out as a precaution',
     gap: 'no signal here',
     'no-value': 'no value for this window',
+    'too-few-pulses': 'fewer than 4 clean pulses',
     'no-window': 'no full 5-minute window',
     'no-interval': 'no interval between pulses here',
     'no-pulse-contact': 'no pulse contact',
@@ -107,7 +108,7 @@
     let none = 'no-window';
     for (const e of r.epochs || []) {
       if (!fin(e[key])) {
-        none = 'no-value';
+        none = (key === 'pi' && e.piReason) || 'no-value';
         continue;
       }
       const a = fin(e.startSec) ? e.startSec : e.tMin * 60;
@@ -324,7 +325,16 @@
       b = PROF().perfusionBand(pi, r.site),
       cover = PROF().perfCoverText(r).replace(/^ · /, '');
     const ref = pi == null ? 'None set' : b.why ? (r.site ? `None published for the ${esc(siteName(r))}` : 'Place of the sensor unknown') : b.txt.charAt(0).toUpperCase() + b.txt.slice(1);
-    return card('bars', 'Perfusion index', 'Perfusion Idx', num(pi), '%', 'Pulse part of the light', ref, cover ? 'Covers ' + cover : '');
+    return card(
+      'bars',
+      'Perfusion index',
+      'Perfusion Idx',
+      num(pi),
+      '%',
+      'Pulse part of the light',
+      ref,
+      [PROF().perfAbsentText(pi, r.perfusionIndexReason), cover ? 'Covers ' + cover : ''].filter(Boolean).join(' · ')
+    );
   }
   /** The count of the scored pulses, from the one helper of the profile file. */
   const scored = (r) => PROF().withBeatCount('', r).replace(/^ · /, '');

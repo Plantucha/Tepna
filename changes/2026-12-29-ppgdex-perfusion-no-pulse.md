@@ -1,0 +1,16 @@
+---
+bump: patch
+type: fixed
+apps: [PpgDex]
+brief: none
+---
+
+The perfusion index of PpgDex rests only on light with an accepted pulse in it.
+
+- A stretch of more than 5 seconds with no accepted pulse stays out of the index, with 6 seconds of filter edge on each side. One lost pulse changes nothing.
+- An index needs four accepted pulses in the part that stays. Without them it is absent, and the reason is `too-few-pulses`.
+- The index of the record, of each 5-minute window and of the pulse shape leave out the same samples.
+- The page names the covered time when it is less than the time that was read, and it says why an index is absent.
+- The contact verdict of the ring reads the light as before.
+
+These export fields can move on a record with such a stretch: `piP5Pct`, `piP50Pct`, `piP95Pct`, `piEpochs`, `piPercentileReason`, the `pi` of each epoch, `perfusionIndexPct`, `perfusionIndexCoveredAc`, `perfusionIndexCoveredDc` and `perfusionIndexReason` of the pulse shape, and the `pi` of each of its windows. An epoch or a window with a refused index has the new key `piReason`.

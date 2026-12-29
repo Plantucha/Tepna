@@ -811,7 +811,13 @@ import { PPGUI } from './ppgdex-render.js';
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
-      { l: 'Perfusion Idx', n: 'Perfusion index', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + ' %', sub: 'pulse part of the light' + (pb.why ? ' · ' + pb.why : '') + piCover, s: pb.sev },
+      {
+        l: 'Perfusion Idx',
+        n: 'Perfusion index',
+        v: r.perfusionIndex == null ? '—' : r.perfusionIndex + ' %',
+        sub: (window.PPGProfile.perfAbsentText(r.perfusionIndex, r.perfusionIndexReason) || 'pulse part of the light') + (pb.why ? ' · ' + pb.why : '') + piCover,
+        s: pb.sev
+      },
       {
         l: 'Motion-rejected',
         n: 'Strong movement',
@@ -1575,7 +1581,7 @@ import { PPGUI } from './ppgdex-render.js';
           'Perfusion index',
           r.morph.perfusionIndexPct,
           '%',
-          morphPb.why ? 'pulse part of the light · ' + morphPb.why : 'pulse part of the light',
+          window.PPGProfile.perfAbsentText(r.morph.perfusionIndexPct, r.morph.perfusionIndexReason) || (morphPb.why ? 'pulse part of the light · ' + morphPb.why : 'pulse part of the light'),
           r.morph.perfusionIndexPct == null || morphPb.why ? '' : morphPb.sev
         ]
       ]);
