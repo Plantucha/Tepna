@@ -86348,6 +86348,17 @@
         /winSpectra\.push\(pdWindowSpectrum\(win\.wins\[i\]\.tMin, w\)\);/.test((env.sources || {})['pulsedex-app.js'] || '') || !(env.sources || {})['pulsedex-app.js'],
         'pulsedex-app.js does not keep the spectrum of a window'
       );
+      // ── the comma split: one walk along the line, with the answers of the search that it replaces
+      var OLD = function (l) {
+        var c = l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((x) => x.trim().replace(/^"(.*)"$/, '$1'));
+        while (c.length > 1 && c[c.length - 1] === '') c.pop();
+        return c;
+      };
+      var LINES = ['', ',', 'a', 'a,b', 'a,b,,', ',a', '"a,b",c', 'a,"b,c",d', '"a""b,c",d', 'a",b', 'a,b",c', '"a,b', ' "x" , y ', '800,"1,5",', '"",""', 'a,"b"c,d"e",f'];
+      T.eq('the comma split gives the cells that it gave before', J(LINES.map(B._pdSplitComma)), J(LINES.map(OLD)));
+      var t0 = Date.now(),
+        wide = B._pdSplitComma(new Array(60000).fill('800').join(','));
+      T.ok('…and a line of 60,000 cells takes less than 2 seconds', wide.length === 60000 && Date.now() - t0 < 2000, wide.length + ' cells in ' + (Date.now() - t0) + ' ms');
       // a flat record refuses its medians, so it has no share of windows to state
       var flat = B.pdComputeResult({ intervals: new Array(36 * 375).fill(800) });
       T.eq('a flat record with 5-min windows refuses the medians, and states no share', J([flat.windows.length >= 3, flat.lnrmssd, flat.rmssdWindows, B.pdMedianShare(flat)]), '[true,null,null,""]');

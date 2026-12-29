@@ -2372,7 +2372,20 @@
     return l.split(/[;\t]/);
   }
   function _pdSplitComma(l) {
-    const cells = l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
+    /* A comma divides two cells when an even number of quotes stands after it. One walk counts them: a
+       search to the end of the line at each comma took seconds on one long line. */
+    let after = l.split('"').length - 1,
+      from = 0;
+    const cells = [];
+    for (const m of l.matchAll(/[",]/g)) {
+      if (m[0] === '"') after--;
+      else if (after % 2 === 0) {
+        cells.push(l.slice(from, m.index));
+        from = m.index + 1;
+      }
+    }
+    cells.push(l.slice(from));
+    for (const [i, c] of cells.entries()) cells[i] = c.trim().replace(/^"(.*)"$/, '$1');
     while (cells.length > 1 && cells[cells.length - 1] === '') cells.pop(); // a comma at the end opens no column
     return cells;
   }
@@ -4802,6 +4815,7 @@
     sdsd,
     pdWindowMedians,
     pdWindowSpectrum,
+    _pdSplitComma,
     pdMedianShare,
     _pdPairs,
     _pdBreakMask,

@@ -1645,8 +1645,8 @@ function _pxSpark(vals, color) {
      there, so the spark never joins the two neighbours of an absent recording. */
   const got = vals.filter((v) => typeof v === 'number' && isFinite(v));
   if (n < 2 || got.length < 2) return '';
-  let mn = Math.min(...got),
-    mx = Math.max(...got);
+  let mn = got.reduce((a, b) => Math.min(a, b)),
+    mx = got.reduce((a, b) => Math.max(a, b));
   if (mx === mn) mx = mn + 1;
   const sx = (i) => P + (i / (n - 1)) * (W - 2 * P),
     sy = (v) => H - P - ((v - mn) / (mx - mn)) * (H - 2 * P);
