@@ -811,12 +811,12 @@
     });
     return ms;
   }
-  // `k` = the metrics whose z belongs to the newest session, with none at the limit.
+  // `k` = the metrics whose z belongs to the newest session and is inside the limit.
   // `based` = the metrics with three values or more, on any session.
   function baselineText(k, limit, based) {
     if (!k && based) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
     if (!k) return 'No baseline yet. A metric needs three recordings with a value.';
-    return 'In the ' + (k === 1 ? '1 metric' : k + ' metrics') + ' with a baseline, the newest recording is within ±' + limit + 'σ.';
+    return 'In ' + (k < based ? k + ' of the ' + based + ' metrics' : 'the ' + (k === 1 ? '1 metric' : k + ' metrics')) + ' with a baseline, the newest recording is within ±' + limit + 'σ.';
   }
 
   global.PPGProfile = {

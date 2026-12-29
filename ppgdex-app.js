@@ -1371,7 +1371,7 @@ import { PPGUI } from './ppgdex-render.js';
     contact_loss: 'Contact lost',
     movement_onset: 'Movement starts'
   };
-  /* The events whose confidence is a rule of thumb. The mark of the column is that of the other events (Tern #30854). */
+  /* The events whose confidence is a rule of thumb. Each value has its own mark, because one title cannot name two grades (Tern #30917). */
   const THUMB_CONF = {
     autonomic_surge: _PG_SURGE_CITE,
     motion_artifact_segment: _PG_FIXED_CITE,
@@ -1436,11 +1436,11 @@ import { PPGUI } from './ppgdex-render.js';
       .slice(0, 60)
       .map(
         (e) =>
-          `<tr><td class="mono">${evTime(e)}</td><td>${e.impulse === 'autonomic_surge' ? _pgThumb(_PG_SURGE_CITE) : ''}${eventName(e.impulse)}</td><td class="mono">${Object.hasOwn(THUMB_CONF, e.impulse) ? _pgThumb(THUMB_CONF[e.impulse]) : ''}${e.conf}</td><td class="dim">${eventDetail(e)}</td></tr>`
+          `<tr><td class="mono">${evTime(e)}</td><td>${e.impulse === 'autonomic_surge' ? _pgThumb(_PG_SURGE_CITE) : ''}${eventName(e.impulse)}</td><td class="mono">${Object.hasOwn(THUMB_CONF, e.impulse) ? _pgThumb(THUMB_CONF[e.impulse]) : _pgColDisc(_PG_CONF_CITE)}${e.conf}</td><td class="dim">${eventDetail(e)}</td></tr>`
       )
       .join('');
     $('gangliorBody').innerHTML = ev.length
-      ? `<table class="data-table"><thead><tr><th>Time</th><th>Event</th><th>${_pgColDisc(_PG_CONF_CITE)}Confidence</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">${ev.length - 60} more events are in the export</div>` : ''}`
+      ? `<table class="data-table"><thead><tr><th>Time</th><th>Event</th><th>Confidence</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">${ev.length - 60} more events are in the export</div>` : ''}`
       : `<div class="q-note" style="padding:16px 8px;text-align:center">No events: no fall of rMSSD, no fall of perfusion and no long movement in this session.</div>`;
     $('gangliorSection').style.display = 'block';
   }
@@ -1814,11 +1814,7 @@ import { PPGUI } from './ppgdex-render.js';
     $('crossNightTable').innerHTML =
       `<table class="data-table cn-table"><thead><tr><th>Number</th><th>Trend</th><th>Mean</th><th>Spread (CV)</th><th>Change each day</th><th>Mann–Kendall</th><th>Direction</th><th>Newest night</th></tr></thead><tbody>${rows}</tbody></table>`;
     $('crossNightHeadline').innerHTML = headline.length
-      ? `<div class="cn-head-label">How the newest night compares</div>` +
-        headline
-          .slice(0, 3)
-          .map((h) => `<div class="cn-head-item">${h}</div>`)
-          .join('')
+      ? `<div class="cn-head-label">How the newest night compares</div>` + headline.map((h) => `<div class="cn-head-item">${h}</div>`).join('')
       : `<div class="cn-head-label">How the newest night compares</div><div class="cn-head-item dim">${window.PPGProfile.baselineText(ownZ, DexKernel.K.Z_HEADLINE, based)}</div>`;
     /* 🔴 F2 (item 311) · THE SLOPE'S CLOCK, NAMED ON THE CARD THAT PRINTS IT. The column above
        states a per-day slope, and the day it divides by is each session's `t0Ms`, which is a HOST
@@ -1850,7 +1846,7 @@ import { PPGUI } from './ppgdex-render.js';
         n: list.length,
         dates: dated.length ? [_pgDay(dated[0].t0Ms), _pgDay(dated[dated.length - 1].t0Ms)] : [],
         undated: list.length - dated.length,
-        asked: metrics.length,
+        asked: metrics.map((m) => m.name || m.label),
         limit: DexKernel.K.Z_HEADLINE,
         facts
       });

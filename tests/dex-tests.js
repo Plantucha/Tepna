@@ -79547,7 +79547,12 @@
       T.ok('four sessions give a baseline of three', /rMSSD [^<]*σ from the mean of the 3 recordings before/.test(far.head), far.head);
 
       const old = draw(mk([30, 34, 32, 60, null], (k) => ({ dispHr: [55, 57, 56, 56, 56][k] })));
-      T.ok('a z of an older session stays out of the box', old.head.indexOf('rMSSD') < 0 && old.head.indexOf('In the 1 metric with a baseline') >= 0, old.head);
+      // DELIBERATE UPDATE (Tern #30917): two metrics have a baseline and one of them is compared, so the box says 1 of 2.
+      T.ok('a z of an older session stays out of the box', old.head.indexOf('rMSSD') < 0 && old.head.indexOf('In 1 of the 2 metrics with a baseline') >= 0, old.head);
+      T.eq('all metrics inside the limit read without a share', P.baselineText(5, 1.2, 5), 'In the 5 metrics with a baseline, the newest recording is within ±1.2σ.');
+      T.eq('a part of the metrics reads as a share', P.baselineText(2, 1.2, 5), 'In 2 of the 5 metrics with a baseline, the newest recording is within ±1.2σ.');
+      const four = draw(mk([30, 34, 32, 60], (k) => ({ sdnn: [50, 54, 52, 90][k], dispHr: [55, 57, 56, 80][k], perfusionIndex: [0.3, 0.36, 0.33, 0.9][k] })));
+      T.eq('the box shows each number at the limit, and not the first three only', (four.head.match(/σ from the mean of the/g) || []).length, 4);
 
       const unw = draw(mk([30, 34, 32, 60, 33], (k) => (k === 4 ? { analyzablePct: null } : null)));
       T.ok('a newest session that leaves the fit gives no z of its own', unw.head.indexOf('recordings before') < 0 && unw.head.indexOf(NOCMP) >= 0, unw.head);
@@ -83386,10 +83391,14 @@
       T.ok('314 F2 · the matched-beat line carries the tier of a count', /tierBadge\('measured', 'Counted beats/.test(pdApp));
 
       /* ── 317 · PpgDex · one disc per column, never one per cell ─────────────────────────── */
-      T.ok('317 F1 · the event table grades its conf column', /\$\{_pgColDisc\(_PG_CONF_CITE\)\}Confidence<\/th>/.test(pgApp));
+      // DELIBERATE UPDATE (Tern #30917): this column holds two grades, so its title has none and each value has its own.
+      T.ok(
+        '317 F1 · each confidence of the event table has its grade, and the title has none',
+        /<th>Confidence<\/th>/.test(pgApp) && /_pgThumb\(THUMB_CONF\[e\.impulse\]\) : _pgColDisc\(_PG_CONF_CITE\)\}\$\{e\.conf\}/.test(pgApp)
+      );
       T.ok('317 F1 · the summary chips grade the count they are', /_pgColDisc\(_PG_COUNT_CITE\)/.test(pgApp));
       T.ok('317 F1 · the review timeline grades its conf column too', /_pgColDisc\(_PG_CONF_CITE\) \+\n\s*'conf<\/span>/.test(pgApp));
-      T.eq('317 F1 · …and never one disc per row, which would draw a disc per event', (pgApp.match(/_pgColDisc\(/g) || []).length, 4);
+      T.eq('317 F1 · …and no other column has a disc for each row', (pgApp.match(/_pgColDisc\(/g) || []).length, 4);
       T.ok('317 F1 · an absent engine names the untiered column', /function _pgColDisc[\s\S]{0,260}ev-none[^\n]*tier not stated/.test(pgApp));
 
       /* ── 323 · the spine hook and the chart decorator ───────────────────────────────────── */
@@ -217269,7 +217278,7 @@
         });
       }
       function rows(src, n, list, more) {
-        var html = load(src).nightsSummary(Object.assign({ n: n, dates: ['11 Jan', '17 Jan'], undated: 0, asked: 2, limit: 1.2, facts: list }, more));
+        var html = load(src).nightsSummary(Object.assign({ n: n, dates: ['11 Jan', '17 Jan'], undated: 0, asked: ['rMSSD', 'Pulse rate'], limit: 1.2, facts: list }, more));
         var out = {};
         html.replace(/<th scope="row">([^<]*)<\/th><td>(.*?)<\/td><td><span[^>]*>([^<]*)</g, function (_, a, b, c) {
           out[a] = b + ' {' + c + '}';
@@ -217292,7 +217301,7 @@
       T.eq(
         'seven · the newest recording takes the text of its card',
         r['Newest recording'],
-        env.PPGProfile.baselineText(1, 1.2, 2) + ' rMSSD [rMSSD] is ' + seven[0].z + ' from the mean of the 6 recordings before. {Estimated}'
+        'In 1 of the 2 metrics with a baseline, the newest recording is within ±1.2σ. rMSSD [rMSSD] is ' + seven[0].z + ' from the mean of the 6 recordings before. {Estimated}'
       );
       T.eq(
         'seven · the trend',
@@ -217301,8 +217310,8 @@
       );
       T.eq('seven · the two halves', r['First and second half'], 'rMSSD [rMSSD] shifted by +' + up.deltaHalves + ' ms. The 95 % range of this shift does not include 0. {Estimated}');
 
-      r = rows(js, 5, facts(5), { asked: 3 });
-      T.eq('five · the trend counts the number with too few values', (/1 number has .*$/.exec(r.Trend) || [r.Trend])[0], '1 number has too few values. {Estimated}');
+      r = rows(js, 5, facts(5), { asked: ['rMSSD', 'Pulse rate', 'Augmentation index'] });
+      T.eq('five · the trend names the number with too few values', (/Aug.*$/.exec(r.Trend) || [r.Trend])[0], 'Augmentation index has too few values. {Estimated}');
       T.eq('five · the halves need seven', r['First and second half'], 'This comparison needs seven recordings with a value. {Not measured}');
       r = rows(js, 3, facts(3));
       T.eq('three · a trend needs four', r.Trend, 'A trend needs four recordings with a value. {Not measured}');
@@ -217330,6 +217339,7 @@
       [
         ['a direction from the grade', "f.st.tau > 0 ? 'up' : 'down'", "f.st.trendLabel === 'improving' ? 'down' : 'up'", 'Trend'],
         ['a far value that is lost', 'Math.abs(f.st.zLatest) >= x.limit', 'false', 'Newest recording'],
+        ['a number with no answer that has no name', 'list.some((f) => f.name === n)', 'false', 'Trend'],
         ['a shift whose range includes 0', 'f.st.ci[0] > 0 || f.st.ci[1] < 0', 'true', 'First and second half']
       ].forEach(function (p) {
         var bad = js.replace(p[1], p[2]);

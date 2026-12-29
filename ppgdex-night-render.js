@@ -675,9 +675,12 @@
 
   // ── the summary of the recordings together (Tern #30881) ─────────────────
   const and = (list) => (list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]);
-  const count = (n, one, many) => (n === 1 ? '1 number ' + one : n + ' numbers ' + many);
   const named = (f) => `${esc(f.name)} ${badge(f.label)}`;
-  const few = (n) => (n > 0 ? ' ' + count(n, 'has', 'have') + ' too few values.' : '');
+  /** Names each number of the page that has no answer in `list`. */
+  function few(asked, list) {
+    const out = asked.filter((n) => !list.some((f) => f.name === n));
+    return out.length ? ` ${esc(and(out))} ${out.length === 1 ? 'has' : 'have'} too few values.` : '';
+  }
   /** The cause when the order of the recordings is not known, in the words of the shared trend text. */
   function noOrder(list) {
     const f = list.find((x) => x.st.trendLabelReason);
@@ -687,8 +690,8 @@
     return `The order of the recordings is not known: ${esc(why)}.`;
   }
   /**
-   * @param {{ n: number, dates: string[], undated: number, asked: number, limit: number, facts: {name: string, label: string, unit: string, st: any, own: boolean, z: string}[] }} x
-   *   `asked` = all numbers of the page. `facts` = those with two values or more. `z` = the text of the card.
+   * @param {{ n: number, dates: string[], undated: number, asked: string[], limit: number, facts: {name: string, label: string, unit: string, st: any, own: boolean, z: string}[] }} x
+   *   `asked` = the name of each number of the page. `facts` = those with two values or more. `z` = the text of the card.
    */
   function nightsSummary(x) {
     const row = (name, text, tag) => [name, text, tag, tag === 'Measured' ? 'teal' : tag === 'Estimated' ? 'blue' : 'amber'];
@@ -700,7 +703,7 @@
     const own = facts.filter((f) => f.own),
       far = own.filter((f) => Math.abs(f.st.zLatest) >= x.limit),
       based = facts.filter((f) => f.st.n >= 3).length;
-    // The baseline text speaks of the numbers inside the limit, so it takes the count of those only.
+    // The baseline text counts the numbers inside the limit. The next sentence names the others.
     const near = own.length - far.length || !own.length ? PROF().baselineText(own.length - far.length, x.limit, based) : '';
     const same = far.every((f) => f.st.n === far[0].st.n);
     const before = (f) => `from the mean of the ${f.st.n - 1} recordings before`;
@@ -720,14 +723,14 @@
             ? `${way(moved[0])} over these recordings (Mann–Kendall ${p(moved[0])}).`
             : `${and(moved.map((f) => `${way(f)} (${p(f)})`))} over these recordings (Mann–Kendall).`) +
         (moved.length && still ? (still === 1 ? ' The other number shows no clear trend.' : ` The other ${still} numbers show no clear trend.`) : '') +
-        few(x.asked - ruled.length);
+        few(x.asked, ruled);
 
     const cut = facts.filter((f) => f.st.ci && f.st.n >= 7),
       shift = cut.filter((f) => f.st.ci[0] > 0 || f.st.ci[1] < 0);
     const by = (f) => `${named(f)} shifted by ${(f.st.deltaHalves > 0 ? '+' : '') + String(f.st.deltaHalves).replace('-', '−')} ${f.unit}`;
     const halves = !cut.length
       ? noOrder(facts.filter((f) => f.st.n >= 7)) || 'This comparison needs seven recordings with a value.'
-      : (!shift.length ? 'No number shows a clear shift.' : `${and(shift.map(by))}. The 95 % range of ${shift.length === 1 ? 'this' : 'each'} shift does not include 0.`) + few(x.asked - cut.length);
+      : (!shift.length ? 'No number shows a clear shift.' : `${and(shift.map(by))}. The 95 % range of ${shift.length === 1 ? 'this' : 'each'} shift does not include 0.`) + few(x.asked, cut);
 
     return summary(
       [
