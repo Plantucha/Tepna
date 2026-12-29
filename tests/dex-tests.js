@@ -85986,6 +85986,97 @@
        input box, after the drop had cleared the filename and the seam sidecar. So a record refused as
        `clock-seam` came back with an rMSSD, and a drop of two files moved the view to the last one.
        This group RUNS the shipped drop lane, `calculate` and the control, over a stub page. */
+    /* D5 — a window where a premature beat stands beside every difference has no rMSSD. The night
+       median ranked that null as 0. Each made-up night below has 36 windows of 375 beats, a sinus
+       rMSSD of 9.25 ms, and `bad` windows at its end with a premature beat every 3 beats. */
+    group('PulseDex — a window with no rMSSD leaves the night medians, and never ranks as 0', 'pulsedex-dsp · pulsedex-render · windows · absence · §∅', function (T) {
+      var B = (env.PulseDex && env.PulseDex._bare) || {},
+        caption = env.PulseDex && env.PulseDex.trendCaption,
+        J = JSON.stringify;
+      if (typeof B.pdComputeResult !== 'function' || typeof B.pdWindowMedians !== 'function') {
+        T.ok('PulseDex._bare.pdComputeResult and pdWindowMedians available', false, 'not wired');
+        return;
+      }
+      var night = function (bad) {
+        var v = [],
+          per = 375;
+        for (var i = 0; i < 36 * per; i++) v.push(Math.round(800 + 15 * Math.sin(i * 0.9)));
+        for (var k = (36 - bad) * per; k < 36 * per - 1; k += 3) {
+          v[k] = Math.round(0.85 * v[k]);
+          v[k + 1] = Math.round(1.15 * v[k + 1]);
+        }
+        return B.pdComputeResult({ intervals: v });
+      };
+      var absent = function (r) {
+        return r.windows.filter(function (w) {
+          return w.rmssd === null;
+        }).length;
+      };
+      var clean = night(0),
+        few = night(15),
+        most = night(21);
+      T.eq('CONTROL · the made-up nights hold 0, 15 and 21 windows with no rMSSD, of 36', J([absent(clean), absent(few), absent(most), most.windows.length]), '[0,15,21,36]');
+      T.ok('CONTROL · the clean night has a coherence and an ln rMSSD', clean.coherence > 50 && clean.lnrmssd > 2, J([clean.coherence, clean.lnrmssd]));
+      [
+        [few, '15 of 36'],
+        [most, '21 of 36']
+      ].forEach(function (c) {
+        T.ok(
+          'with ' + c[1] + ' windows absent, the coherence stays within 2 of the clean night',
+          c[0].coherence !== null && Math.abs(c[0].coherence - clean.coherence) <= 2,
+          J([c[0].coherence, clean.coherence])
+        );
+        T.ok(
+          '…and ln rMSSD stays within 0.02, with no reason for an absence',
+          c[0].lnrmssd !== null && Math.abs(c[0].lnrmssd - clean.lnrmssd) <= 0.02 && c[0].lnrmssdReason === null,
+          J([c[0].lnrmssd, clean.lnrmssd, c[0].lnrmssdReason])
+        );
+      });
+      T.eq(
+        'the result states how many windows the medians read',
+        J([clean.rmssdWindows, few.rmssdWindows, most.rmssdWindows]),
+        J([
+          { read: 36, of: 36 },
+          { read: 21, of: 36 },
+          { read: 15, of: 36 }
+        ])
+      );
+      // a flat record refuses its medians, so it has no share of windows to state
+      var flat = B.pdComputeResult({ intervals: new Array(36 * 375).fill(800) });
+      T.eq('a flat record with 5-min windows refuses the medians, and states no share', J([flat.windows.length >= 3, flat.lnrmssd, flat.rmssdWindows, B.pdMedianShare(flat)]), '[true,null,null,""]');
+      // ── the helper itself: the pick, the shared population, and no window at all
+      var w = function (rm, sd, pn) {
+        return { rmssd: rm, sdnn: sd, pnn: pn };
+      };
+      var m = B.pdWindowMedians([w(null, 90, null), w(2, 10, 1), w(4, 20, 3), w(null, 95, null), w(3, 15, 2)]);
+      T.eq('rMSSD, SDNN and pNN50 read the same three windows', J([m.rmssd, m.sdnn, m.pnn, m.read, m.of]), '[3,15,2,3,5]');
+      T.eq('the representative window is the nearest measured one', m.pick, 4);
+      T.eq('…and a window with no rMSSD is never the pick, even when it stands as near as a measured 0', B.pdWindowMedians([w(null, 9, null), w(0, 9, 0), w(10, 9, 0)]).pick, 1);
+      T.eq('a measured rMSSD of 0 stays in the median', B.pdWindowMedians([w(0, 0, 0), w(0, 0, 0), w(5, 5, 5)]).rmssd, 0);
+      var none = B.pdWindowMedians([w(null, 9, null), w(null, 9, null), w(null, 9, null)]);
+      T.eq('no window with an rMSSD gives null, not 0', J([none.rmssd, none.sdnn, none.pnn, none.read, none.of]), '[null,null,null,0,3]');
+      T.eq('…and ln rMSSD names that case', J([B.lnRReason(null, 9.25), B.lnRReason(null, null)]), '["no-window-rmssd",null]');
+      // ── the share reaches each reader
+      T.eq(
+        'the share text is empty on a full night and counts the windows on a partial one',
+        J([B.pdMedianShare(clean), B.pdMedianShare(most)]),
+        J(['', ' · median of the 15 of 36 windows that hold an rMSSD'])
+      );
+      var note = function (r) {
+        return B.pdBuildNodeExport(r).hrv.time.windowNote;
+      };
+      T.ok('the export note carries the share, and a full night keeps its note', note(most).indexOf('15 of 36 windows') > 0 && note(clean).indexOf(' of 36 windows') < 0, note(most).slice(-120));
+      if (typeof caption === 'function') {
+        T.eq('the trend caption counts the windows with no rMSSD', caption(B.pdTrendSeries(most)), '36 × 5-min windows · 21 with no rMSSD');
+        T.eq('CONTROL · …and a full night keeps its caption', caption(B.pdTrendSeries(clean)), '36 × 5-min windows');
+      } else T.skip('the trend caption counts the windows with no rMSSD', 'Node-lane only: the browser lane runs pulsedex-render.js in iframe rigs');
+      var rnd = (env.sources || {})['pulsedex-render.js'];
+      if (rnd) {
+        T.eq('the ln rMSSD row and the coherence row both print the share', (rnd.match(/pdMedianShare\(r\)/g) || []).length, 2);
+        T.ok('the ln rMSSD row has words for the new reason', /'no-window-rmssd'/.test(rnd));
+      } else T.skip('pulsedex-render.js source readable', 'env.sources entry missing in this lane');
+    });
+
     group('PulseDex Mode control — it computes the record on the screen, and a refused record keeps no spread', 'pulsedex-app · pulsedex-dsp · runs the drop lane', function (T) {
       var app = (env.sources || {})['pulsedex-app.js'] || '',
         B = (env.PulseDex && env.PulseDex._bare) || null;
@@ -86157,7 +86248,69 @@
       r = P.r() || {};
       T.ok('PRE · a longer record publishes 5-min windows', r.longRec === true && r.hrvReason === 'clock-seam', r.longRec + ' ' + r.hrvReason);
       T.eq('its figures over ALL windows refuse', [r.sdann, r.sdnnIdx, r.respRate, r.lsTP].join(), ',,,');
+      T.eq('🔴 …and the page states no share for a median that it refuses', JSON.stringify([r.windows.length >= 3, r.dispRm, r.rmssdWindows]), '[true,null,null]');
       T.ok('…and its SI stays, and names the one window it reads', r.si > 0 && r.siBasis === 'representative-window' && Number.isFinite(r.siWindowTMin), [r.si, r.siBasis, r.siWindowTMin].join());
+      /* D5 — the page road reads the same windows as the export road. 21 of 36 windows of this
+         made-up night hold a premature beat beside every difference, so they have no rMSSD. */
+      var early = function (bad, atStart) {
+        var t = Date.UTC(2026, 5, 1, 7),
+          v = [];
+        for (var i = 0; i < 13500; i++) v.push(Math.round(800 + 15 * Math.sin(i * 0.9)));
+        for (var k = atStart ? 1 : (36 - bad) * 375, end = atStart ? bad * 375 : 13499; k < end; k += 3) {
+          v[k] = Math.round(0.85 * v[k]);
+          v[k + 1] = Math.round(1.15 * v[k + 1]);
+        }
+        return ['Phone timestamp;RR-interval [ms]']
+          .concat(
+            v.map(function (x) {
+              t += x;
+              return new Date(t).toISOString().slice(0, 23) + ';' + x;
+            })
+          )
+          .join('\n');
+      };
+      var nightOf = function (bad, atStart) {
+        P = page();
+        P.drop([[NAME, early(bad, atStart)]]);
+        return P.r() || {};
+      };
+      var full = nightOf(0),
+        part = nightOf(21),
+        nNull = (part.windows || []).filter(function (w) {
+          return w.rmssd === null;
+        }).length;
+      T.ok('PRE · the page holds a long record, and over half of its windows have no rMSSD', part.longRec === true && nNull * 2 > part.windows.length, nNull + ' of ' + (part.windows || []).length);
+      T.ok('🔴 the page keeps the coherence of the clean windows', part.coherence !== null && Math.abs(part.coherence - full.coherence) <= 2, [part.coherence, full.coherence].join());
+      T.ok('🔴 …and their ln rMSSD', part.lnrmssd !== null && Math.abs(part.lnrmssd - full.lnrmssd) <= 0.02, [part.lnrmssd, full.lnrmssd].join());
+      T.ok(
+        '🔴 …and their median rMSSD and SDNN',
+        Math.abs(part.dispRm - full.dispRm) <= 0.3 && Math.abs(part.dispSd - full.dispSd) <= 0.3,
+        [part.dispRm, full.dispRm, part.dispSd, full.dispSd].join()
+      );
+      // 12 of 36 windows swing by over 50 ms from beat to beat, so the whole record and the median differ
+      var swing = (function () {
+        var t = Date.UTC(2026, 5, 1, 7),
+          rows = ['Phone timestamp;RR-interval [ms]'];
+        for (var i = 0; i < 13500; i++) {
+          var v = Math.round(800 + (i < 4500 ? 45 * Math.sin(i * 2) : 15 * Math.sin(i * 0.9)));
+          t += v;
+          rows.push(new Date(t).toISOString().slice(0, 23) + ';' + v);
+        }
+        return rows.join('\n');
+      })();
+      P = page();
+      P.drop([[NAME, swing]]);
+      var sw = P.r() || {};
+      T.ok('PRE · the pNN50 of the whole record is not 0', sw.longRec === true && sw.pnn50 > 5, [sw.longRec, sw.pnn50].join());
+      T.eq('🔴 the pNN50 beside the medians is the median of the windows', sw.dispPn, 0);
+      var head = nightOf(9, true);
+      T.ok('PRE · the first window of this night has no rMSSD', !!head.windows && head.windows[0].rmssd === null, JSON.stringify((head.windows || [])[0]));
+      T.ok(
+        '🔴 the page draws DFA α1 and sample entropy from a window that holds an rMSSD',
+        Math.abs(head.dfa1 - full.dfa1) <= 0.1 && Math.abs(head.sampen - full.sampen) <= 0.2,
+        [head.dfa1, full.dfa1, head.sampen, full.sampen].join()
+      );
+      T.eq('the page states the share of the windows', JSON.stringify(part.rmssdWindows), JSON.stringify({ read: part.windows.length - nNull, of: part.windows.length }));
       /* A record with a slow heart-rate cycle, so the index has a signature to report. */
       var slow = (function () {
         var t = Date.UTC(2026, 5, 1, 7),
@@ -224498,7 +224651,8 @@
             return { rows: [], published: r.windows.length, refused: ref, total: r.windows.length + ref, byReason: ref ? { 'clock-seam': ref } : {} };
           },
           // MSX-32 — the real note function, so the row legs below read the shipped text.
-          pdCutNote: (env.PulseDex && env.PulseDex._bare && env.PulseDex._bare.pdCutNote) || null
+          pdCutNote: (env.PulseDex && env.PulseDex._bare && env.PulseDex._bare.pdCutNote) || null,
+          pdMedianShare: (env.PulseDex && env.PulseDex._bare && env.PulseDex._bare.pdMedianShare) || null
         };
         try {
           /* `pdTrendCaption` escapes each reason token it names, so this realm needs the one
